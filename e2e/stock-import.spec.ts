@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { signalBack } from './signal.ts'
 
 /**
  * Bringing in the stock list (ADR 0026) end to end, with sign-in off: the
@@ -21,6 +22,11 @@ async function ready(page: Page, hash: string) {
   await page.goto(`/${hash}`)
   await expect(page.locator('.conn')).toHaveText('Up to date')
 }
+
+// One story, each test on what the one before it left: when one fails the rest are left unrun. Run on, they started
+// fresh again (a failure gives the file a new worker, and with it the start below) and failed for want of the stock list
+// the first test brings in, two failures that said nothing of the one that mattered (main's run, 28 November 2026).
+test.describe.configure({ mode: 'serial' })
 
 test.beforeAll(async ({ request }) => {
   expect((await request.post('/api/data/start-fresh', { data: { confirm: 'delete everything' } })).ok()).toBe(true)
@@ -162,8 +168,7 @@ test('shows an item’s log: scanned out and back, a fault with no signal, and w
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
 
   // Signal back: the fault syncs, and the server fills in the rest.
-  await context.setOffline(false)
-  await expect(page.locator('.conn')).toHaveText('Up to date')
+  await signalBack(context, page)
   await expect(entries).toHaveText(["Reported damaged, can't go out: Grille dented", 'Back in from Harbour gig', 'Out to Harbour gig', 'Added as 0001-001 at Bay A1'])
   await expect(log.locator('.hint')).toHaveCount(0)
   await expect(log.locator('.log li').first()).not.toContainText('Waiting to sync')

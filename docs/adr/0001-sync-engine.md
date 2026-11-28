@@ -71,6 +71,16 @@
   whose push fails still pulls, so a phone that can't get its own
   changes through still hears everyone else's. Every change is still
   applied under the one lock, once, with its answer kept by its id.
+- **Amended:** 28 November 2026: the backing off starts again when the
+  browser says the signal is back. A spell with no signal stretches the
+  wait between tries to 30 seconds, and the first try as the signal
+  returns often fails all the same (a phone says it's back a moment
+  before it is any use). That one failure then kept "No signal" showing
+  for the 8 to 30 seconds the spell had built up to. The try made as the
+  signal returns (`back` in `shared/src/sync/retry.ts`) now counts
+  failures afresh, so the next is two seconds on, then four. A sync asked
+  for any other way (a change made, the page shown again) leaves the wait
+  where it was, and there is still one retry at a time.
 
 ## Context
 

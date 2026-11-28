@@ -3,6 +3,64 @@
 Newest first. Each entry says what changed, what was checked, and what is
 waiting on someone.
 
+## 28 November 2026: "No signal" clears sooner once the signal is back, and a check that failed once
+
+**Done (1.250.1, #479, [ADR 0001](adr/0001-sync-engine.md) amended)**
+
+- Why: main's checks failed once after #478 merged, in a browser test of an
+  item's log (`e2e/stock-import.spec.ts`): five seconds after the signal was
+  given back, the top bar still said "No signal · 1 waiting". Railway skips
+  a deploy the moment main's checks fail, and a green re-run does not bring
+  it back, so 1.250.0 stayed off live. Colly chose to have the test looked
+  into, as 1.250.1, whose merge puts both live.
+- What the failed run shows. In those five seconds the page answered the
+  test once, where it answers nine times. A page stopped on purpose for
+  five seconds as the signal returns fails with the same words and no more
+  than that one answer; the app merely slow to try again does not (nine
+  answers, the bar reading "No signal" in each). So the page, or the
+  machine under it, stood still. Why can't be read from that run: nothing
+  of it was kept.
+- It could not be made to happen: over 650 rounds of the test's own steps,
+  each on a freshly opened page, on a quiet machine and a busy one, in the
+  browser installed here and in the very build GitHub ran (Chromium
+  141.0.7390.37). Every round caught up in about a tenth of a second. Also
+  ruled out by reading: the page reloading itself, a second tab holding the
+  data, a part of the app not yet fetched, the server's write lock and its
+  "busy" answer.
+- A fault in the app turned up on the way, by forcing it, and is not claimed
+  as what happened on GitHub. When the first try after the signal returns
+  fails, the app waited out the pause the time with no signal had built up
+  to: 8 seconds in this test, up to 30 after a longer spell, the bar saying
+  "No signal" with the signal back. Phones do this for real: they say they
+  are back a moment before the signal is any use.
+- The fix in the app (`shared/src/sync/retry.ts`, `web/src/sync.ts`): the
+  try made as the signal returns counts failures afresh (`back`), so the
+  next is two seconds on, then four. Asked for any other way, a sync leaves
+  the wait where it was; there is still one retry at a time.
+- The tests of this step (`e2e/signal.ts`, used by the item log, counts,
+  inspections, faults and quote tests): one helper gives the signal back and
+  waits for "Up to date" for 20 seconds, as the older tests do. From the
+  moment it is called the page keeps an account (when it heard the signal
+  was back, the longest it went without running at all) and the test notes
+  each request that fails. A catch-up that never comes says all three in its
+  failure; one that comes but takes over three seconds says them on the
+  run's output and passes. So the next one is read, not guessed at.
+- The two failures that came after it in the same file were only knock-ons:
+  a failure gives the file a new worker, which started fresh again, and the
+  later tests then lacked the stock list the first one brings in. The file
+  is one story now (`serial`): when a test fails the rest are left unrun.
+- GitHub now keeps what a failed browser test left (`test-results/`, the
+  page as it stood) for 14 days. Nothing is kept from a run that passed.
+- Checked: the retry's unit test (new: tries at 0, 2, 6, 14 and 30 seconds,
+  the signal back at 40, then 42 and 46; it fails with the fix taken out);
+  a new browser test in `e2e/offline.spec.ts` that makes the first try after
+  the signal returns fail (it fails on the app as it was, "No signal" for 15
+  seconds, and passes now); the five changed browser test files; the
+  helper's two rare paths, on purpose (a page stopped for four seconds: slow,
+  said so, passed; the server out of reach: failed, with its account); the
+  typecheck.
+- Open: why the page stood still on GitHub's machine that once is not known.
+
 ## 28 November 2026: a wiring plan for the crew who cable an LED screen
 
 **Done (1.250.0, #478, [ADR 0212](adr/0212-a-wiring-plan-for-the-crew-who-cable-an-led-screen.md))**

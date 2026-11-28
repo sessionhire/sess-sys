@@ -1,4 +1,5 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
+import { signalBack } from './signal.ts'
 
 /** The rarer ways to add sit under More, and the terms read as a line with Change, until opened (ADR 0140, part 4). */
 async function openMore(at: import('@playwright/test').Locator) {
@@ -157,8 +158,7 @@ test("a quote marked sent with no signal says its number is a guess, and prints 
   await expect(sheet).not.toContainText('as the reference')
 
   // Back online, the server's number stands, and the quote is a quote.
-  await context.setOffline(false)
-  await expect(office.locator('.conn')).toHaveText('Up to date')
+  await signalBack(context, office)
   await expect(sent.locator('.quote-facts')).not.toContainText("(once it's saved)")
   await expect(sent.locator('.quote-facts')).toContainText(/Quote \d+/)
 })

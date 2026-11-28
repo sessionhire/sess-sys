@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { signalBack } from './signal.ts'
 
 /** A row of the pick list, whether it's still to do or folded under the done ones (audit, 20 October 2026, finding 5). */
 const pickRow = (page: Page, name: string) => page.locator('article.pick-row').filter({ has: page.locator('header b').getByText(name, { exact: true }) })
@@ -207,8 +208,7 @@ test('damaged and missing kit, reported on return, then fixed, found and written
   await page.screenshot(shot('faults-back'))
 
   // Signal back; the missing speaker turns up in the van and is scanned: found.
-  await context.setOffline(false)
-  await expect(page.locator('.conn')).toHaveText('Up to date')
+  await signalBack(context, page)
   await expect(missingRow.locator('.pill')).toHaveCount(0)
   await expect(backRow.locator('.pill')).toHaveCount(0)
   await expect(backRow.locator('.flag.bad')).toHaveText("Damaged, can't go out")
