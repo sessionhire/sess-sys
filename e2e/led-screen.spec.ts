@@ -956,8 +956,11 @@ test('the processor’s line says where a picture is scaled up and what to hire,
     }
   }
 
-  // Listing one is a press: it's a dry hire product in the stock list under that name, a pop-up says so, and the part now has it,
-  // ticked, with no price yet. The focus goes to its tick, since the button went with the press.
+  // Listing one is a press, and never done unasked: until it is pressed the part is unticked and nothing of that name is in the
+  // stock list. Pressed, it's a dry hire product under that name, a pop-up says so, and the part now has it, ticked, with no price
+  // yet. The focus goes to its tick, since the button went with the press.
+  await expect(processor.getByRole('checkbox')).not.toBeChecked()
+  expect((await kept(request)).filter((c) => c.entity === 'model' && c.data?.name === 'Brompton Tessera SX40' && !c.data.mistake)).toEqual([])
   await hire.nth(1).getByRole('button', { name: 'List Brompton Tessera SX40 as dry hire' }).click()
   await expect(page.getByRole('region', { name: 'Notifications' })).toContainText('Brompton Tessera SX40 is in the stock list')
   await expect(processor).toContainText('2 × Brompton Tessera SX40')
