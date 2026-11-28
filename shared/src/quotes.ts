@@ -148,6 +148,14 @@ export const lineScreen = z.object({
 })
 export type LineScreen = z.infer<typeof lineScreen>
 
+/**
+ * The quote a job's LED screens are wired from (ADR 0212): the one that counts (the invoiced one, else the newest that
+ * has been sent), or with none sent yet its newest draft. `quotes` is the job's, newest first.
+ */
+export function quoteToWire<Q extends { status: string; invoicedOn?: string | null | undefined }>(quotes: readonly Q[]): Q | undefined {
+  return quotes.find((q) => q.invoicedOn) ?? quotes.find((q) => q.status !== 'draft') ?? quotes[0]
+}
+
 export const quoteLine = z.object({
   id,
   kind: z.enum(LINE_KINDS),

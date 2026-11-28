@@ -77,6 +77,11 @@ export async function getModel(q: Queryable, id: string, lock = false) {
   const { rows } = await q.query(`SELECT ${MODEL} FROM models WHERE id = $1${lock ? ' FOR UPDATE' : ''}`, [id])
   return rows[0] ? toModel(rows[0]) : undefined
 }
+/** Every product but those added by mistake: what the LED screen's sums look through for a screen's parts (ADR 0212). */
+export async function liveModels(q: Queryable): Promise<Model[]> {
+  const { rows } = await q.query(`SELECT ${MODEL} FROM models WHERE NOT mistake`)
+  return rows.map(toModel)
+}
 export async function getPlace(q: Queryable, id: string) {
   const { rows } = await q.query(`SELECT ${PLACE} FROM places WHERE id = $1`, [id])
   return rows[0] ? toPlace(rows[0]) : undefined

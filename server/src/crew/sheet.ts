@@ -94,7 +94,7 @@ const tel = (phone: string) => `<a href="tel:${h(phone.replace(/[^\d+]/g, ''))}"
 const venueContactHtml = (c: { name: string; role: string; phone: string | null }) =>
   `At the venue, ask for <b>${h(c.name)}</b>${c.role ? ` (${h(c.role)})` : ''}${c.phone ? ` on ${tel(c.phone)}` : ''}.`
 
-export function renderSheet(s: CallSheet, base: string, office: OfficeDetails | null | undefined, callId: string): string {
+export function renderSheet(s: CallSheet, base: string, office: OfficeDetails | null | undefined, callId: string, screens = 0): string {
   const mine = s.calls.filter((c) => c.crew.some((p) => p.me))
   return `<!doctype html>
 <html lang="en-IE">
@@ -171,6 +171,16 @@ export function renderSheet(s: CallSheet, base: string, office: OfficeDetails | 
             return `<li><a class="sheet-link" href="${href}"${d.file ? '' : ' rel="noreferrer noopener" target="_blank"'}>${h(d.title)} ›</a><small>${h(about)}</small></li>`
           })
           .join('')}</ul></section>`
+      : ''
+  }
+
+  ${
+    // The job's LED screens, wired (ADR 0212): with the documents, as what the screen is built by. Drawn through this
+    // link from the quote, which a crew phone is never sent.
+    screens
+      ? `<section id="wiring"><h2>${screens > 1 ? 'LED screens' : 'LED screen'}</h2><ul class="docs"><li><a class="sheet-link" href="${h(base)}/sheet/${encodeURIComponent(callId)}/wiring">Wiring plan ›</a><small>${
+          screens > 1 ? 'Each screen' : 'The screen'
+        } from behind: every data line with its port, every power circuit with its way.</small></li></ul></section>`
       : ''
   }
 

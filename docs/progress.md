@@ -3,6 +3,64 @@
 Newest first. Each entry says what changed, what was checked, and what is
 waiting on someone.
 
+## 28 November 2026: a wiring plan for the crew who cable an LED screen
+
+**Done (1.250.0, #478, [ADR 0212](adr/0212-a-wiring-plan-for-the-crew-who-cable-an-led-screen.md))**
+
+- The sixth of the steps Colly chose for the LED screen builder, on Colly's
+  "go for step 6".
+- The sums (`shared/src/led-screen.ts`): `screenPlan` hands back `wires`,
+  what a wiring needs; `screenWiring` lays every panel on one data line and
+  one power circuit, with each line's port, its backup's port and its
+  converter or box, and each circuit's way; `keptPlan` builds both from a
+  screen kept on a quote. The layout decisions were lifted out of the
+  counting into helpers both use.
+- The drawing and its words (`shared/src/led-wiring.ts`, exported as
+  `@sh/shared/led-wiring`): one SVG from behind for the data lines and one
+  for the power, a list under each, what it is in three sentences, what
+  wants a look, and how to read it. `quoteToWire` says which of a job's
+  quotes it is read from.
+- In the app, a Wiring plan card on a job's Show pack tab
+  (`web/src/jobs/WiringPlan.tsx`), with a tick to draw it from the other end
+  and Print the wiring plan.
+- For the crew, `/f/<token>/sheet/<call>/wiring` (`server/src/crew/wiring.ts`),
+  linked from the call sheet under "LED screen": for whoever the call sheet
+  is for, with no price, and no script.
+- Power circuits are drawn in whole columns wherever the distro on the quote
+  has the ways, and the plan says when that is more than the fewest.
+- Put right in the builder: a processor with one port is no longer counted
+  as carrying a line with its backup.
+
+**Checked**
+
+- The sums: 14 tests in `shared/test/led-wiring.test.ts`. One lays out 6,144
+  screens and holds each to the builder's own counts: every panel on one
+  line and one circuit, nothing over what a line, a port or a circuit
+  carries. The builder's 82 still pass.
+- The server: three tests in `server/test/callsheet.test.ts` (linked and
+  drawn with no price; only for whoever the call sheet is for; gone with a
+  cancelled call or a screen taken off the quote).
+- In a browser: three tests in `e2e/led-wiring.spec.ts`, at a desk, on a
+  phone and on a freelancer's link with scripts off. Both were printed to
+  PDF and looked at.
+- The pictures found four things, each put right before this was opened: the
+  drawing's numbers were under 12px on a phone, so it is never shrunk now; a
+  printed page laid its notes over its drawing; lists folded on the crew's
+  page didn't print; and a wide screen opened at its far end, away from
+  port 1.
+- Types check. The rest runs in the pull request's checks.
+
+**Not here**
+
+- The fed end isn't kept with the screen: it is a tick on each copy.
+- Signed-in staff whose role doesn't see money have the plan from their call
+  sheet, not in the app.
+- The builder still counts the fewest power circuits; the plan may draw one
+  or two more to keep columns whole, and says so.
+- The links between panels, phases, and anything electrical.
+- Step 7 (frame rate and colour depth) and the last part of step 5 wait for
+  Colly's go.
+
 ## 28 November 2026: what to hire where our own processors won't drive a screen
 
 **Done (1.249.0, #477, [ADR 0211](adr/0211-what-to-hire-where-our-processors-wont-drive-a-screen.md))**

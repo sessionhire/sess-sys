@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.250.0',
+    date: '2026-11-28',
+    title: 'A wiring plan for the crew who cable an LED screen',
+    what: 'A job with an LED screen on its quote now has a Wiring plan on its Show pack tab, for the crew who cable it. It draws the screen from behind, as they stand to plug it: each data line from its first panel to its last, with the processor’s port it goes into, the port its backup comes back into where the quote has backups, and by fibre which converter and which output; then each power circuit, with its way on the distro. Under each drawing the same is written out a line at a time, so it can be read without the picture. A hung screen is drawn fed from the top and a ground-stacked one from the bottom, and one tick draws it from the other end. Print the wiring plan prints it on its own, on its side where the screen is wide. Everyone who has said yes to a call on the job has the same plan on their call sheet, on their own link, with no price on it. It is worked out from the quote that counts (the one sent to the client, or the draft until one is) by the same sums that counted the screen, so it never says a different number, and it changes when the quote does. A power circuit takes whole columns wherever the distro on the quote has the ways, which can be a circuit or two more than the fewest the builder counts; the plan says so when it is. It is a first pass to cable from, not an electrical check. Also put right in the builder: a processor with a single port, such as Brompton’s Tessera T1, is no longer suggested to hire for a screen with a backup on every line, and one chosen by hand says it can’t take a backup.',
+    prs: [478],
+    adrs: [212],
+  },
+  {
     version: '1.249.0',
     date: '2026-11-28',
     title: 'The LED screen builder says what to hire when our own processors won’t drive a screen',

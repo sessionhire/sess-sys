@@ -20,6 +20,7 @@ import { sendFeed, type Feeds } from './feeds.ts'
 import { getLate, lateFor, lateOf } from './late.ts'
 import { renderGone, renderPage, type Flash, type Kept, type OnTheDay, type PagePayment, type PageWhatsApp } from './page.ts'
 import { renderNoSheet, renderSheet, sheetFor } from './sheet.ts'
+import { renderWiring, screensOfCall, wiringFor } from './wiring.ts'
 import { awayFor, endedOn, getAway, getCall, getOffer, getPerson, heldByCall, heldElsewhereIn, jobsNotYetAgreed, offersFor, personByToken, yesLogs } from './store.ts'
 import { renderTimesheet, type TimesheetPage } from './timesheet-page.ts'
 import { paidOnFor } from '../finance/store.ts'
@@ -442,7 +443,20 @@ export function registerCrewLinks(app: FastifyInstance, db: Db, onChange: () => 
     if (!person) return gone(reply)
     const sheet = await sheetFor(db, person.id, req.params.id ?? '')
     if (!sheet) return reply.code(404).type('text/html').send(renderNoSheet(base(req, person.linkToken)))
-    return reply.type('text/html').send(renderSheet(sheet, base(req, person.linkToken), await officeFor(db), req.params.id ?? ''))
+    return reply.type('text/html').send(renderSheet(sheet, base(req, person.linkToken), await officeFor(db), req.params.id ?? '', await screensOfCall(db, req.params.id ?? '')))
+  })
+
+  // The wiring plan of the LED screens on that job's quote (ADR 0212): for whoever the call sheet is for, drawn here
+  // because their phone is never sent a quote to draw it from.
+  app.get('/f/:token/sheet/:id/wiring', async (req: Req, reply) => {
+    noStore(reply)
+    const person = await personByToken(db, req.params.token)
+    if (!person) return gone(reply)
+    const turned = new URLSearchParams(req.url.split('?')[1] ?? '').get('fed') === 'other'
+    const wiring = await wiringFor(db, person.id, req.params.id ?? '', turned)
+    if (!wiring) return reply.code(404).type('text/html').send(renderNoSheet(base(req, person.linkToken), 'call sheet', "There's no wiring plan here for you: you may not be booked on it any more, or the job has no LED screen on its quote now."))
+    const { WIRING_CSS, wiringPaper } = await import('@sh/shared/led-wiring')
+    return reply.type('text/html').send(renderWiring(wiring, base(req, person.linkToken), req.params.id ?? '', WIRING_CSS, wiringPaper(wiring.sheets)))
   })
 
   /** A booking's timesheet page, with a message, and with what a refused post typed drawn back into the form. */
