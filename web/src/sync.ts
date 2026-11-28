@@ -51,7 +51,9 @@ try {
 } catch {
   // A browser that won't open a WebSocket here: the 30-second tick still syncs.
 }
-addEventListener('online', syncSoon)
+// The signal back, or so the browser says: a sync now, and should that one fail, the next two seconds on, not after the
+// wait the time with no signal had stretched to (retry.ts).
+addEventListener('online', retry.back)
 // The signal gone: a sync now fails at once and the bar says No signal, rather than Up to date for the minute the live
 // connection takes to be given up on (audit, 5 November 2026, finding 34).
 addEventListener('offline', syncSoon)

@@ -82,3 +82,23 @@ test('two devices, one offline, the same four speakers', async ({ browser, reque
   await expect(counted(phone, bay)).toHaveCount(0)
   await expect(phone.locator('.conn')).toHaveText('Up to date')
 })
+
+test('a first try that fails as the signal comes back is tried again two seconds on', async ({ browser }) => {
+  const context = await browser.newContext()
+  const page = await context.newPage()
+  await ready(page, '#stock')
+
+  // A spell with no signal, and try after try failing in it: the next is half a minute off by the end.
+  await context.setOffline(true)
+  await expect(page.locator('.conn')).toHaveText('No signal')
+  const failedPull = () => page.waitForEvent('requestfailed', (r) => r.url().includes('/api/sync/pull'))
+  for (let i = 0; i < 5; i++) await Promise.all([failedPull(), page.evaluate(() => dispatchEvent(new Event('offline')))])
+
+  // The signal is back, but the first try doesn't get through, as on a phone that says it's back a moment before it is
+  // any use. The next is two seconds on, not the half minute the spell had built up to: left at that, the bar went on
+  // saying "No signal" with the signal back.
+  await page.route('**/api/sync/pull**', (route) => route.abort('internetdisconnected'), { times: 1 })
+  await context.setOffline(false)
+  await expect(page.locator('.conn')).toHaveText('Up to date', { timeout: 15_000 })
+  await context.close()
+})

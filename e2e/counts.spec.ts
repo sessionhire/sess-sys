@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { signalBack } from './signal.ts'
 
 /**
  * Counting a place end to end (ADR 0030), at phone size: Bay Q has three
@@ -161,8 +162,7 @@ test('a place counted with no signal, its differences put right, and the week mo
   await expect(page.locator('.conn')).toContainText('No signal')
 
   // Back in signal, each put right with a tap.
-  await context.setOffline(false)
-  await expect(page.locator('.conn')).toHaveText('Up to date')
+  await signalBack(context, page)
   await notFound.getByRole('button', { name: 'Report missing' }).click()
   await expect(notFound.locator('.count-line p')).toHaveText('Reported missing.')
   await wrongPlace.getByRole('button', { name: 'Move here' }).click()

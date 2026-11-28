@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.250.1',
+    date: '2026-11-28',
+    title: 'No signal clears sooner once the signal is back',
+    what: 'When a phone comes back into signal, its first try at catching up often fails, because a phone says it is back a moment before the signal is any use. The app then waited as long as it had got used to waiting with no signal, up to half a minute, with the top bar still saying No signal and its changes still waiting. It now tries again two seconds later, then four. Found while looking into one of the app’s own checks that failed once on this step; those checks now also say what they saw when it is slow.',
+    prs: [479],
+    adrs: [1],
+  },
+  {
     version: '1.250.0',
     date: '2026-11-28',
     title: 'A wiring plan for the crew who cable an LED screen',

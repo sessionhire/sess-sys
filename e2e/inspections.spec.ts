@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { signalBack } from './signal.ts'
 
 /**
  * Inspections end to end (ADR 0020), at phone size: a speaker product is
@@ -130,8 +131,7 @@ test('PAT tests recorded one at a time and in a batch; failed and overdue kit ca
   await expect(page.getByRole('region', { name: 'Tested' })).toContainText('Tested here: 4')
   await expect(page.locator('.conn')).toContainText('No signal')
   await page.screenshot(shot('inspections-batch'))
-  await context.setOffline(false)
-  await expect(page.locator('.conn')).toHaveText('Up to date')
+  await signalBack(context, page)
 
   // The one that failed can't go out.
   await page.goto('/#stock/testing')

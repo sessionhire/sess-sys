@@ -648,6 +648,44 @@ describe('trying again with no signal', () => {
       vi.useRealTimers()
     }
   })
+
+  it('starts backing off again when the signal comes back, so a first try that fails then is tried again two seconds on', async () => {
+    // Proves: a spell with no signal stretches the wait to 30 seconds (tries at 0, 2, 6, 14 and 30 seconds, the next due at
+    // 60); the signal coming back at 40 gets a try at once, and when that one fails too, as a first try on a signal only just
+    // back often does, the next are two and then four seconds on, not the 30 the spell had built up to, which left "No
+    // signal" on a phone back in range for half a minute; asking for a sync the ordinary way leaves the wait as it was.
+    vi.useFakeTimers()
+    try {
+      const pushedAt: number[] = []
+      const transport: Transport = {
+        push: () => {
+          pushedAt.push(Date.now())
+          return Promise.reject(new Error('No signal'))
+        },
+        pull: () => Promise.reject(new Error('No signal')),
+      }
+      const phone = await device(transport)
+      await phone.mutate('place.upsert', place('a3'))
+      const start = Date.now()
+      const tries = () => pushedAt.map((t) => (t - start) / 1000)
+      const retry = keepSyncing(() => phone.sync(), { may: () => true, stop: () => false })
+      retry.soon()
+      await vi.advanceTimersByTimeAsync(40_000)
+      expect(tries()).toEqual([0, 2, 6, 14, 30])
+
+      retry.back()
+      await vi.advanceTimersByTimeAsync(10_000)
+      expect(tries()).toEqual([0, 2, 6, 14, 30, 40, 42, 46])
+
+      // Asked for the ordinary way (a change made, the page shown again): a try now, and the wait carries on from where it was.
+      retry.soon()
+      await vi.advanceTimersByTimeAsync(20_000)
+      expect(tries()).toEqual([0, 2, 6, 14, 30, 40, 42, 46, 50, 66])
+      retry.pause()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
 })
 
 describe('a push the server calls stale', () => {
