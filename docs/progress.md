@@ -3,6 +3,56 @@
 Newest first. Each entry says what changed, what was checked, and what is
 waiting on someone.
 
+## 28 November 2026: the page of a product kept before lengths opens again
+
+**Done (1.248.1, #476, no ADR)**
+
+- Colly, 28 November: "I just went to the gloshine in the product page and
+  clicked change details and the page isn't loaded in the web app."
+- The cause, found by giving a test server the product as the live list
+  keeps it: a product's record holds what the app knew of products the day
+  it was last saved, and the device fills in every fact added since with
+  what a product made today starts with (`warehouseView` in
+  `shared/src/sync/stock-view.ts`). A cable's length (ADR 0106) was never
+  added to that list, so a product kept before then had a length that was
+  neither a number nor none. Nothing read it closely until lengths went
+  beside names (ADR 0202, 1.238.0): the product page's Length row took
+  anything but none for a length and printed it, which threw, and with it
+  the whole page went blank. The row shows for a cable by its name or
+  category, and for anything with a length in its name, so the Gloshine
+  panel, named with its size, was one. It was not step 3 (1.248.0) that
+  broke it; step 3 is what sent Colly to that page.
+- The fix is where the product is read, not in the row: the device now
+  gives such a product a length of none, as it does every other fact, so
+  every screen that reads a length gets a number or none. The other
+  readers that told the two apart (the cable labels' length from the name,
+  Give its length, Move it out of the name) work for those products again
+  too, and saving Change details on one no longer sends "no length" as if
+  it had been changed.
+- A test holds the device's reading of an old product to the product's own
+  schema: every fact the schema gives a start value must be read as that
+  value. It fails without the fix, on the length alone, and will fail for
+  the next fact added to a product and forgotten there.
+
+**Checked**
+
+- `shared/test/stock-view.test.ts` (3 tests) fails without the fix and
+  passes with it. A browser test in `e2e/cable-length.spec.ts` sends the
+  device two products cut back to what an older record holds (a lead, and
+  the panel as the stock list names it), opens each one's page and Change
+  details, and gives the lead its length. On the build without the fix the
+  page is blank and it fails; with it both tests of the file pass.
+- Types check.
+
+**Not here**
+
+- A panel named with its size ("1m x 0.5m") is read as kit with a length,
+  so its page offers to move 0.5 m out of its name and shows a Cable labels
+  tab. That is ADR 0202's rule doing what it says for a name it was not
+  written for. Noted for Colly, not changed.
+- The app has nothing that catches a fault in one part of a page, so any
+  such fault blanks all of it. Noted for Colly, not changed.
+
 ## 28 November 2026: a panel's receiving card, and the processors that drive it
 
 **Done (1.248.0, #475, [ADR 0210](adr/0210-a-panels-receiving-card-and-the-processors-that-drive-it.md))**

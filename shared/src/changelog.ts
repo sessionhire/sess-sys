@@ -28,6 +28,13 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.248.1',
+    date: '2026-11-28',
+    title: 'The page of a product kept from before lengths were asked for opens again',
+    what: 'Some products’ pages went blank when they were opened, and stayed blank. It was any product whose page shows a length, which is a cable or lead, or anything with a length in its name, that has been in the stock list since before lengths were asked for and was never given one. The Gloshine LED panel was one, because its name holds its size. Such a product had no length at all, and its page tried to print one. This had been so since lengths went beside names, in version 1.238.0. Those pages open again and say Length: Not given, with a way to give it beside that. Nothing in the stock list was changed or lost, and nothing has to be done to those products.',
+    prs: [476],
+  },
+  {
     version: '1.248.0',
     date: '2026-11-28',
     title: 'An LED panel says which receiving card is inside it, and only the processors that drive it are offered',
