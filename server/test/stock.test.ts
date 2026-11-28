@@ -272,7 +272,7 @@ describe('products and places', () => {
     ])
   })
 
-  it("keeps an LED panel's size on its product, put right or taken away, and says so in the history (ADR 0207)", async () => {
+  it("keeps an LED panel's size and its receiving card on its product, put right or taken away, and says so in the history (ADRs 0207, 0210)", async () => {
     const { app, db } = await warehouse()
     const panel = (name: string, extra: Partial<Model> = {}) => product(name, { department: 'video', category: 'Video equipment', tracking: 'bulk', ...extra })
     // Given as the product is made, or later, as the screen builder on a quote does the first time a panel is used.
@@ -290,6 +290,16 @@ describe('products and places', () => {
     expect(await refused(app, 'model.update', { id: roe.id, panel: { widthMm: 600, heightMm: 1200, pixelsW: 104, pixelsH: null } })).toBe('Give the pixels both across and down, or neither.')
     expect(await refused(app, 'model.update', { id: roe.id, panel: { widthMm: 10, heightMm: 1200 } })).toBe("A panel's width in mm is a whole number from 50 to 3,000.")
     expect(await kept(roe.id)).toEqual({ widthMm: 600, heightMm: 1200, pixelsW: null, pixelsH: null })
+    // The receiving card inside it is kept with its size, by its name.
+    await ok(app, 'model.update', { id: roe.id, panel: { widthMm: 600, heightMm: 1200, card: ' Brompton ' } })
+    expect(await kept(roe.id)).toEqual({ widthMm: 600, heightMm: 1200, pixelsW: null, pixelsH: null, card: 'Brompton' })
+    // A size sent without a word about the card, as a phone on the version before cards sends it, leaves the card it has.
+    await ok(app, 'model.update', { id: roe.id, panel: { widthMm: 600, heightMm: 1250 } })
+    expect(await kept(roe.id)).toEqual({ widthMm: 600, heightMm: 1250, pixelsW: null, pixelsH: null, card: 'Brompton' })
+    // Given as not known, it goes.
+    await ok(app, 'model.update', { id: roe.id, panel: { widthMm: 600, heightMm: 1200, card: '' } })
+    expect(await kept(roe.id)).toEqual({ widthMm: 600, heightMm: 1200, pixelsW: null, pixelsH: null, card: null })
+    expect(await refused(app, 'model.update', { id: roe.id, panel: { widthMm: 600, heightMm: 1200, card: 'x'.repeat(41) } })).toBe('The receiving card can be up to 40 characters.')
     // A change to anything else leaves it be, and null takes it away: not a panel after all.
     await ok(app, 'model.update', { id: absen.id, weightKg: 7.5, powerW: 160 })
     expect(await kept(absen.id)).toEqual({ widthMm: 500, heightMm: 500, pixelsW: 128, pixelsH: 128 })
@@ -299,6 +309,9 @@ describe('products and places', () => {
     expect(entries.filter((e) => e.command === 'model.update' && e.outcome !== 'turned-down').map((e) => e.what)).toEqual([
       'Changed the product Absen NT 3.9: not an LED panel',
       'Changed the product Absen NT 3.9: its size',
+      'Changed the product ROE CB5: its panel size to 600 × 1,200 mm',
+      'Changed the product ROE CB5: its panel size to 600 × 1,250 mm',
+      'Changed the product ROE CB5: its panel size to 600 × 1,200 mm (Brompton receiving card)',
       'Changed the product ROE CB5: its panel size to 600 × 1,200 mm',
     ])
   })

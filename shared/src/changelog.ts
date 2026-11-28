@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.248.0',
+    date: '2026-11-28',
+    title: 'An LED panel says which receiving card is inside it, and only the processors that drive it are offered',
+    what: "Inside every LED panel is a receiving card, and a processor only drives the cards it knows. Our MX30 and MX40 drive some of NovaStar's cards (the A5s Plus, the A7s Plus, any A8s, the A10s Plus-N, the A10s Pro and the B6s) and not the rest, so they drive a panel with A5s Plus cards and not one with A4s cards. The VX4S, the pro HD and the UHD Jnr drive every NovaStar card. A panel now says which card it has. It is picked from a list, once, and kept on the panel's product with its size: in the LED screen builder the first time a panel is used, or on the product's page under Change its size or card. A panel that has its size and no card yet says so under the panels in the builder, with Add it beside it. From then on a processor that does not drive that card is never offered for that panel, and the Processor line says which were left out and why, with Change the card beside it in case the card was given wrong. Where nothing in the stock list drives the card, the line says that. Until a panel's card is given every processor is still offered: one that drives any card is sent first, and an MX picked all the same asks for the card to be checked. A screen already on a quote with a processor that is no longer offered opens as the quote has it, and lists the swap and the reason before anything is changed.",
+    prs: [475],
+    adrs: [210],
+  },
+  {
     version: '1.247.0',
     date: '2026-11-28',
     title: 'An LED screen can have a backup on every data line',

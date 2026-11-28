@@ -6,6 +6,7 @@ import { ProductPicker } from '../ProductPicker.tsx'
 import { refuseField, settleField, settleRefusals, wholeIn } from '../required.ts'
 import { useAccess } from '../role.ts'
 import { client } from '../sync.ts'
+import { CardField } from '../stock/CardField.tsx'
 import { readPanel, typedFrom, type PanelField, type PanelRead, type PanelTyped } from '../stock/panelTyped.ts'
 import { UnitBox } from '../UnitBox.tsx'
 import { lineStands, screenChanges, screenComesTo, screenLines, type ScreenSet } from './screenLines.ts'
@@ -16,15 +17,17 @@ import { lineStands, screenChanges, screenComesTo, screenLines, type ScreenSet }
  * its count and what it comes to. One press puts the screen on the quote with that kit under it.
  *
  * It asks the least it can. The panels we hold are offered first and the one used last time is already chosen; a
- * panel's size is asked the first time it's used and kept on its product; nothing else has to be typed. Every part is
- * ticked to begin with, since kit left off a quote is the mistake that costs, and taking a part off is one tick. Two
- * parts start unticked, each on when it was used last time. Fibre to the screen (ADR 0208) isn't kit a screen is short
- * without but another way to carry its data lines, and one tick swaps the long data cables for it. A backup on every
- * data line (ADR 0209) is a second way to every line: one tick adds as much again of what carries them, and counts a
- * second port on the processor for each. Unticked, either says what ticking it would add.
+ * panel's size is asked the first time it's used and kept on its product, and with it which receiving card is inside
+ * it (ADR 0210), which says which processors drive it: only those are offered, and the processor's line names the ones
+ * left out and why. Nothing else has to be typed. Every part is ticked to begin with, since kit left off a quote is
+ * the mistake that costs, and taking a part off is one tick. Two parts start unticked, each on when it was used last
+ * time. Fibre to the screen (ADR 0208) isn't kit a screen is short without but another way to carry its data lines,
+ * and one tick swaps the long data cables for it. A backup on every data line (ADR 0209) is a second way to every
+ * line: one tick adds as much again of what carries them, and counts a second port on the processor for each.
+ * Unticked, either says what ticking it would add.
  *
  * The sums are in the shared code (`@sh/shared/led-screen`), which only this file reads. It comes with the rest of the
- * app, not as a file fetched when first shown (lazyPart.tsx): it's small (about 23 KB as it travels), and so the sheet
+ * app, not as a file fetched when first shown (lazyPart.tsx): it's small (about 24 KB as it travels), and so the sheet
  * opens at once, with no signal too. The lines it makes are worked out by screenLines.ts as they're shown, so what the
  * foot says the screen comes to is what the quote says once it's there.
  */
@@ -160,7 +163,9 @@ function startOf(models: readonly ModelView[], was: ScreenSet | undefined, usual
     const productsOf = (choice: string) => (row.part === 'truss' ? (pieces.get(choice) ?? []) : [choice])
     const onQuote = row.choices.find((c) => productsOf(c.id).some((id) => had.has(id)))
     if (onQuote) start.picks[row.part] = onQuote.id
-    else if (row.items.length) start.off.push(row.part)
+    // A product that does the part and is no longer offered, as a processor that doesn't drive the panel's receiving card: the
+    // screen had the part, so it stays ticked with what is offered now, and the change is listed before it's made.
+    else if (row.items.length && !row.left?.ids.some((id) => had.has(id))) start.off.push(row.part)
   }
   return start
 }
@@ -224,7 +229,7 @@ export function ScreenBuilder({ view, days, free, room, was, count: asked, kept,
     const as = { ...panel, panel: read.facts, weightKg: read.weightKg, powerW: read.powerW }
     return screenPlan({ panel: as, facts: read.facts, cols: grid.cols, rows: grid.rows, count: screens, stands, fibre, backup }, models, picks, { price: (x) => m.productPrice(x), free, ...(usualPicks ? { usual: usualPicks } : {}) })
     // What's read of the panel is made afresh each draw: the plan turns on its numbers.
-  }, [models, panel, read?.facts?.widthMm, read?.facts?.heightMm, read?.facts?.pixelsW, read?.facts?.pixelsH, read?.weightKg, read?.powerW, grid?.cols, grid?.rows, stands, screens, fibre, backup, picks, m, free, usualPicks])
+  }, [models, panel, read?.facts?.widthMm, read?.facts?.heightMm, read?.facts?.pixelsW, read?.facts?.pixelsH, read?.facts?.card, read?.weightKg, read?.powerW, grid?.cols, grid?.rows, stands, screens, fibre, backup, picks, m, free, usualPicks])
 
   // The kit the ticked parts come to, each product once, in the order it's listed.
   const built = useMemo(() => {
@@ -248,6 +253,9 @@ export function ScreenBuilder({ view, days, free, room, was, count: asked, kept,
   const set = built ? screenLines(built, { ...prices, newId: () => `new-${made++}` }, was) : undefined
   const comesTo = set ? screenComesTo(set) : undefined
   const changes = set && was ? screenChanges(was, set) : undefined
+  // A product the quote has that's no longer offered for its part, as a processor that doesn't drive the panel's receiving
+  // card (ADR 0210): its going is a change nobody here asked for, so the reason is said with the change, not only up the list.
+  const swapped = was && changes?.length ? plan?.rows.find((r) => r.left?.ids.some((id) => was.under.some((u) => u.modelId === id)))?.left?.why : undefined
   // Changing a screen: how much more or less it comes to than it does on the quote now, said by the button that makes the change.
   const dearer = comesTo && was ? comesTo.cents - screenComesTo(was).cents : 0
   const nameOf = (modelId: string) => nameWithLength(models.find((x) => x.id === modelId) ?? { name: 'A product no longer in the stock list' })
@@ -293,8 +301,38 @@ export function ScreenBuilder({ view, days, free, room, was, count: asked, kept,
     settleField(form.current, `input[name="${panelRadios}"][value=""]`)
     settleField(form.current, '.screen-ask-panel [role="combobox"]')
   }
-  // What a panel that has its size still lacks, said once under the list with the way to give it.
-  const gaps = panel?.panel && !asking ? [!panel.weightKg && 'weight', !panel.powerW && 'power', !panel.panel.pixelsW && 'pixels'].filter((x): x is string => !!x) : []
+  // What a panel that has its size still lacks, said once under the list with the way to give it: each by its field and its name.
+  const gaps: (readonly [PanelField, string])[] =
+    panel?.panel && !asking
+      ? ([[!panel.weightKg, 'weightKg', 'weight'], [!panel.powerW, 'powerW', 'power'], [!panel.panel.pixelsW, 'pixelsW', 'pixels'], [!panel.panel.card, 'card', 'receiving card']] as const).flatMap(([lacks, field, said]) => (lacks ? [[field, said] as const] : []))
+      : []
+  // "Add it" opens the panel's facts again on the first one that's missing: the button went with the press, so the focus would fall
+  // to the page, and on a phone the field that's wanted is a screen further down.
+  const [toFill, setToFill] = useState<PanelField>()
+  useEffect(() => {
+    if (!toFill) return
+    const field = form.current?.querySelector<HTMLElement>(`.screen-panel-facts [name="${toFill}"]`)
+    field?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+    field?.focus({ preventScroll: true })
+    setToFill(undefined)
+  }, [toFill])
+  // Where a processor is left out for the panel's receiving card, the card is put right from the line that says so: a card
+  // given wrong would otherwise be found only on the panel's product page. Not while its facts are open already.
+  const fixCard = panel?.panel && !asking && (
+    <>
+      {' '}
+      <button
+        type="button"
+        className="link"
+        onClick={() => {
+          setChanging(true)
+          setToFill('card')
+        }}
+      >
+        Change the card
+      </button>
+    </>
+  )
 
   const sizeWords = !grid
     ? 'Built from whole panels, so its size is taken to the nearest panel.'
@@ -337,7 +375,8 @@ export function ScreenBuilder({ view, days, free, room, was, count: asked, kept,
     const keep: { panel?: PanelFacts; weightKg?: number | null; powerW?: number | null } = {}
     if (asking) {
       const had = panel.panel
-      if (!had || had.widthMm !== read.facts.widthMm || had.heightMm !== read.facts.heightMm || (had.pixelsW ?? null) !== read.facts.pixelsW || (had.pixelsH ?? null) !== read.facts.pixelsH) keep.panel = read.facts
+      if (!had || had.widthMm !== read.facts.widthMm || had.heightMm !== read.facts.heightMm || (had.pixelsW ?? null) !== read.facts.pixelsW || (had.pixelsH ?? null) !== read.facts.pixelsH || (had.card ?? null) !== (read.facts.card ?? null))
+        keep.panel = read.facts
       if ((panel.weightKg || null) !== read.weightKg) keep.weightKg = read.weightKg
       if ((panel.powerW || null) !== read.powerW) keep.powerW = read.powerW
     }
@@ -490,13 +529,26 @@ export function ScreenBuilder({ view, days, free, room, was, count: asked, kept,
                   </UnitBox>
                 </label>
               </div>
-              <p className="hint">Its weight sizes the motors and uprights, its power the circuits and distro, and its pixels the processor. Any left out is said as not worked out, never guessed.</p>
+              <div className="screen-pair">
+                <CardField value={typedNow.card} onChange={(card) => setFact('card', card)} />
+              </div>
+              <p className="hint">
+                Its weight sizes the motors and uprights, its power the circuits and distro, and its pixels the processor. Its receiving card, named on the card inside the panel, says which processors drive it. Any left out is said as not
+                worked out, never guessed.
+              </p>
             </div>
           )}
           {gaps.length > 0 && (
             <p className="hint screen-panel-gaps">
-              Not on this panel’s product yet: its {listOf(gaps)}.{' '}
-              <button type="button" className="link" onClick={() => setChanging(true)}>
+              Not on this panel’s product yet: its {listOf(gaps.map(([, said]) => said))}.{' '}
+              <button
+                type="button"
+                className="link"
+                onClick={() => {
+                  setChanging(true)
+                  setToFill(gaps[0]![0])
+                }}
+              >
                 Add {gaps.length === 1 ? 'it' : 'them'}
               </button>
             </p>
@@ -581,7 +633,10 @@ export function ScreenBuilder({ view, days, free, room, was, count: asked, kept,
                     <span className={`amount${amount === NO_PRICE ? ' unpriced' : ''}`}>{amount}</span>
                     <div className="screen-part-what" id={`${id}-${row.part}`}>
                       {none ? (
-                        <p className="how">{row.none}</p>
+                        <p className="how">
+                          {row.none}
+                          {row.left && fixCard}
+                        </p>
                       ) : (
                         <>
                           {pick && (
@@ -598,6 +653,12 @@ export function ScreenBuilder({ view, days, free, room, was, count: asked, kept,
                           )}
                           {(!pick || row.items.length > 1) && <p className="screen-part-items">{row.items.map((i) => `${i.qty.toLocaleString('en-IE')} × ${nameOf(i.modelId)}`).join(', ')}</p>}
                           <p className="how">{row.why}</p>
+                          {row.left && (
+                            <p className="how">
+                              {row.left.why}
+                              {fixCard}
+                            </p>
+                          )}
                           {on && row.check && <p className="check">{row.check}</p>}
                           {short.map((words) => (
                             <p key={words} className="check">
@@ -617,11 +678,14 @@ export function ScreenBuilder({ view, days, free, room, was, count: asked, kept,
                   What this changes on the quote
                 </p>
                 {changes.length ? (
-                  <ul>
-                    {changes.map((c) => (
-                      <li key={c}>{c}</li>
-                    ))}
-                  </ul>
+                  <>
+                    <ul>
+                      {changes.map((c) => (
+                        <li key={c}>{c}</li>
+                      ))}
+                    </ul>
+                    {swapped && <p className="screen-changes-why">{swapped}</p>}
+                  </>
                 ) : (
                   <p>Nothing: the screen is as the quote has it.</p>
                 )}

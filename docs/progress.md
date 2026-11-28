@@ -3,6 +3,65 @@
 Newest first. Each entry says what changed, what was checked, and what is
 waiting on someone.
 
+## 28 November 2026: a panel's receiving card, and the processors that drive it
+
+**Done (1.248.0, #475, [ADR 0210](adr/0210-a-panels-receiving-card-and-the-processors-that-drive-it.md))**
+
+- The fourth of the steps Colly chose for the LED screen builder to be built,
+  the third in the research's list. A processor only drives its own maker's
+  receiving cards, and NovaStar's MX range only some of NovaStar's: the A5s
+  Plus, the A7s Plus, any A8s, the A10s Plus-N, the A10s Pro and the B6s.
+  Colly, of our panels: "The absen has A5 receiving cards, the gloshine has
+  A4", then "they are a5 plus". So an MX30 or MX40 drives the Absen and not
+  the Gloshine, and until now the builder offered one for both.
+- The card is one of a panel's facts, kept on its product with its size. It
+  is picked from a list, not typed: NovaStar's one by one, so an A5s and an
+  A5s Plus are two choices, and another maker's by the make.
+- It is asked in the builder the first time a panel is used, and is on the
+  product's page under "Change its size or card". A panel with its size and
+  no card says so under the panels, with "Add it", which opens its facts on
+  the one that is missing.
+- A processor that doesn't drive the card is never offered, and the
+  processor's line says which were left out and why: "Novastar MX30 and
+  Novastar MX40 aren't offered: they don't drive the A4s receiving card in
+  this panel." For an A5s it adds "only the A5s Plus". Where nothing we hold
+  drives it, the line says that in place of a processor. Beside either is
+  "Change the card", which opens the panel's facts on its card, so a card
+  given wrong is put right from the line that shows what it did.
+- Not known, every processor is offered. One that drives any card is sent
+  before one that drives only some, and an MX sent all the same asks for the
+  card to be checked.
+- A screen already on a quote with a processor that is no longer offered
+  opens as the quote has it. The swap is listed under "What this changes on
+  the quote", with the reason, before anything changes.
+- A phone still on the version before this can change a panel's size without
+  taking its card away: the server keeps the card where a change doesn't
+  mention it.
+
+**Checked**
+
+- 75 tests of the sums, 14 of them new: every card on the list, no card, a
+  card of another make, a name a later version might add, nothing to drive
+  it, and processors told by their names. One more on the server.
+- Eight browser tests, two new and one extended: the card asked with a
+  panel's size at a desk, and changed from the processor's line; given from
+  "Add it" on a phone, with the quoted screen's swap and its reason, at 390
+  and 320 pixels wide; and the card read and put right on the product's
+  page. Each was looked at.
+
+**Left for later** (in the ADR): other makers' processors known by what they
+load, and a processor the list doesn't know asking once for its pixels and
+ports. Both go with step 5, what to hire past ours.
+
+**Waiting on Colly**
+
+- To pick each panel's card once this is live: "A5s Plus" on the Absen and
+  "A4s" on the Gloshine, in the builder or on each product's page.
+- Whether a backup on every data line is the house standard.
+- Counts for the MX30s, MX40s, UHD Jnrs and CVT Pros; whether the MX40s are
+  on VMP and firmware 1.4.0 or later; the VMP question on the 4.8 mm panel;
+  the Gloshine's size, weight and power; the list of what is hired in.
+
 ## 28 November 2026: a backup on every data line
 
 **Done (1.247.0, #474, [ADR 0209](adr/0209-a-backup-on-every-data-line.md))**

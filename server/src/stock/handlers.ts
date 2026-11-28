@@ -467,7 +467,9 @@ export const stockHandlers: { [N in StockCommand]: Handler<N> } = {
             ? JSON.stringify(aliasesOf(a.aliases!.join(','), next.name))
             : k === 'panel'
               ? a.panel
-                ? JSON.stringify(a.panel)
+                ? // A change that doesn't say the receiving card leaves the one the panel has (ADR 0210): a phone still on the
+                  // version before cards were asked for sends a panel's size without one, and mustn't take the card away.
+                  JSON.stringify(a.panel.card === undefined && m.panel?.card ? { ...a.panel, card: m.panel.card } : a.panel)
                 : null
               : a[k]
       ),

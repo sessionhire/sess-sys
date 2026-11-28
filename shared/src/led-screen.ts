@@ -1,5 +1,5 @@
 import { lengthFromName, nameWithLength, nameWithoutLength } from './cable-colours.ts'
-import { looksLikePanel } from './led-panel.ts'
+import { cardOf, cardWords, COEX_CARDS_SAID, looksLikePanel, type CardMake } from './led-panel.ts'
 import { MOST_SCREEN_COLS, MOST_SCREEN_ROWS, type ScreenStands } from './quotes.ts'
 import type { Model, PanelFacts } from './stock.ts'
 import LedWall from './vendor/ledwall.js'
@@ -17,6 +17,8 @@ import LedWall from './vendor/ledwall.js'
  * The data lines are counted as a screen is cabled (ADR 0208): each a tidy block of whole panels, no more than a port
  * carries, with a data cable for every line or, by one tick, fibre converters and a fibre in their place. A backup on
  * every line (ADR 0209) is one more tick: a second port for each, and as much again of what carries them to the screen.
+ * A processor is offered only where it drives the receiving card inside the panel (ADR 0210): one of the card's own make,
+ * and of NovaStar's MX and KU range only for the cards that range drives.
  *
  * It's a first pass to quote from, and says so: it is not a structural check.
  *
@@ -64,6 +66,7 @@ const num = (x: number, places = 0) => x.toLocaleString('en-IE', { maximumFracti
 export const metresWords = (m: number) => `${num(m, 2)} m`
 const kg = (x: number) => `${num(Math.round(x))} kg`
 const plural = (n: number, one: string, many = `${one}s`) => `${num(n)} ${n === 1 ? one : many}`
+const listed = (words: readonly string[]) => (words.length < 2 ? (words[0] ?? '') : `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`)
 const said = (m: ScreenProduct) => [m.name, ...(m.aliases ?? [])].join(', ')
 const live = (models: readonly ScreenProduct[]) => models.filter((m) => !m.mistake && !m.isCase)
 const lengthOf = (m: ScreenProduct) => m.lengthM ?? lengthFromName(m.name)
@@ -199,10 +202,12 @@ interface Drives {
   fibre?: number
   /** Its maker's sheet doesn't say it backs up one port with another: asked to be checked where a backup is wanted. */
   backupUnsaid?: true
+  /** One of NovaStar's COEX range, which drives only some of its receiving cards (led-panel.ts). */
+  coex?: true
 }
 
-/** What NovaStar's COEX range (MX, KU) has in common, from its own wiki: what a port carries, and how a line is counted. */
-const COEX = { line: COEX_PORT_PIXELS, thin: COEX_THIN_PIXELS, runsOn: true } as const
+/** What NovaStar's COEX range (MX, KU) has in common, from its own wiki: what a port carries, how a line is counted, and that it drives only some cards. */
+const COEX = { line: COEX_PORT_PIXELS, thin: COEX_THIN_PIXELS, runsOn: true, coex: true } as const
 
 /**
  * What the processors we're likely to meet drive, each from its maker's own sheet (the research and its sources are in
@@ -237,6 +242,23 @@ const PROCESSORS: readonly ({ is: RegExp } & Drives)[] = [
   { is: /\bnova ?(?:star)? ?pro[ -]?uhd/i, pixels: 8_800_000, ports: 16, widest: 8_192, tallest: 8_192 },
   { is: /\bnova ?(?:star)? ?pro[ -]?hd/i, pixels: 2_300_000, ports: 4, widest: 3_840, tallest: 1_920 },
 ]
+
+/**
+ * Whose a processor is, by its name, for one that isn't in the list above: every one there is NovaStar's. A processor
+ * drives only its own maker's receiving cards (ADR 0210).
+ */
+const PROCESSOR_MAKES: readonly { make: CardMake; is: RegExp }[] = [
+  { make: 'NovaStar', is: /\bnova ?star|\bnovapro|\bvx ?\d|\bmctrl|\b(?:mx|ku|cx) ?\d\d/i },
+  { make: 'Brompton', is: /\bbrompton|\btessera/i },
+  { make: 'Colorlight', is: /\bcolou?rlight/i },
+  { make: 'Linsn', is: /\blinsn/i },
+  { make: 'Megapixel', is: /\bmegapixel|\bhelios\b/i },
+]
+/** NovaStar's COEX range by its models' names, for the ones not in the list above: an MX2000 Pro, a CX40 Pro. */
+const COEX_RANGE = /\b(?:mx|ku|cx) ?\d\d/i
+
+/** Whether a processor drives a panel's receiving card: it does, it doesn't, or that isn't known and wants a look. */
+type Fit = 'drives' | 'check' | 'no'
 
 /**
  * A name as the two readers below take it: in lower case, with each run of spaces as one. Their patterns then ask for
@@ -361,6 +383,11 @@ export interface PlanRow {
   chosen: string | null
   /** Said in place of products when nothing in the stock list fits. */
   none?: string
+  /**
+   * Products that do this part and aren't offered for this screen, and why: a processor that doesn't drive the panel's
+   * receiving card. One of them already on the quote was the screen's, not a part left off.
+   */
+  left?: { ids: string[]; why: string }
 }
 
 export interface ScreenAsk {
@@ -496,26 +523,56 @@ export function screenPlan(ask: ScreenAsk, models: readonly ScreenProduct[], pic
   const cables = all.filter((m) => DATA_CABLE.test(m.name) && !NOT_A_DATA_CABLE.test(m.name) && (lengthOf(m) ?? 0) <= MOST_DATA_CABLE_M)
   // A backup is asked for only where there's something to run it with: a data cable, or the converters.
   const backed = !!ask.backup && (byFibre || cables.length > 0)
+  // The receiving card inside the panel, where its product names one known here (ADR 0210): a processor is offered only
+  // where it drives it.
+  const cardGiven = (ask.facts.card ?? '').trim()
+  const card = cardOf(cardGiven)
+  const cardSaid = cardGiven ? cardWords(cardGiven) : ''
+  /** Whether a processor of this make, and of NovaStar's COEX range or not, drives that card. */
+  const fits = (make: CardMake | null, coex: boolean): Fit => {
+    // No card to go by: every processor is offered, and one that drives only some cards asks for a look.
+    if (!card) return coex ? 'check' : 'drives'
+    // A card of a make not known here: nothing whose make is known drives it.
+    if (!card.make) return make ? 'no' : 'check'
+    if (!make) return 'check'
+    if (make !== card.make) return 'no'
+    return !coex || card.coex ? 'drives' : card.coex === false ? 'no' : 'check'
+  }
+  /** Every LED processor in the stock list, with whose it is and whether it drives the panel's card. */
+  const every = all
+    .map((m) => ({ m, can: PROCESSORS.find((p) => p.is.test(said(m))) }))
+    // Named as one, filed as one ("LED Processor"), or video kit with a model we know in its name: "MX30" says neither
+    // NovaStar nor processor.
+    .filter(
+      (p) =>
+        !FIBRE_CONVERTER.test(said(p.m)) &&
+        !RECEIVING_CARD.test(p.m.name) &&
+        (LED_PROCESSOR.test(said(p.m)) || LED_PROCESSOR.test(p.m.category) || (p.m.department === 'video' && (!!p.can || /\bprocessors?\b/i.test(p.m.name))))
+    )
+    .map((p) => {
+      const make: CardMake | null = p.can ? 'NovaStar' : (PROCESSOR_MAKES.find((x) => x.is.test(said(p.m)))?.make ?? null)
+      const coex = p.can ? !!p.can.coex : make === 'NovaStar' && COEX_RANGE.test(said(p.m))
+      return { ...p, make, fit: fits(make, coex) }
+    })
+  // The ones that don't drive the card are never offered: the processor's row names them and says why.
+  const left = every.filter((p) => p.fit === 'no')
+  const leftNames = left.length > 3 ? `${num(left.length)} processors` : listed(left.map((p) => nameWithLength(p.m)))
+  // Left out for their range alone, where the card has a sister that range drives: said, since it's the thing to look for on the card.
+  const sister = card?.plus && left.length > 0 && left.every((p) => p.make === card.make) ? card.plus : ''
   /** The processor, and how it takes the screen's data lines: each with a backup, or without. */
   const processors = (backup: boolean) => {
     const found = preferred(
-      all
-        .map((m) => ({ m, can: PROCESSORS.find((p) => p.is.test(said(m))) }))
-        // Named as one, filed as one ("LED Processor"), or video kit with a model we know in its name: "MX30" says neither
-        // NovaStar nor processor.
-        .filter(
-          (p) =>
-            !FIBRE_CONVERTER.test(said(p.m)) &&
-            !RECEIVING_CARD.test(p.m.name) &&
-            (LED_PROCESSOR.test(said(p.m)) || LED_PROCESSOR.test(p.m.category) || (p.m.department === 'video' && (!!p.can || /\bprocessors?\b/i.test(p.m.name))))
-        )
+      every
+        .filter((p) => p.fit !== 'no')
         // Worked out once for each: the lines are a search, and putting them in order asks for them many times over.
         .map((p) => ({ ...p, d: p.can && picture ? drivenBy(p.can, picture, count, byFibre, backup) : null })),
       (p) => (p.can ? 0 : 1),
-      // The fewest that drive it, ours before one hired in, one that takes its lines as they're cabled before one that has to
-      // carry them on, then the smallest that does: a big processor isn't sent to a small screen.
+      // The fewest that drive it, ours before one hired in, one known to drive the panel's card before one to check, one that
+      // takes its lines as they're cabled before one that has to carry them on, then the smallest that does: a big processor
+      // isn't sent to a small screen.
       (p) => p.d?.units ?? 1,
       (p) => (p.m.dryHire ? 1 : 0),
+      (p) => (p.fit === 'drives' ? 0 : 1),
       (p) => (p.d?.runsOn ? 1 : 0),
       (p) => priced(p.m.id),
       (p) => p.can?.pixels ?? 0,
@@ -524,8 +581,24 @@ export function screenPlan(ask: ScreenAsk, models: readonly ScreenProduct[], pic
     const p = pick('processor', found, (x) => x.m.id, (x) => x.d?.units ?? 1)
     const d = p?.d ?? null
     const checks: string[] = []
+    // Whether it drives the panel's card comes first: where it doesn't, nothing else about it matters. One whose make isn't
+    // known is one whose load isn't either, and where the pixels are given the two are asked for as one.
+    const strange = p?.fit === 'check' && !p.make
+    if (p?.fit === 'check' && !(strange && picture))
+      checks.push(
+        strange
+          ? `Check it drives the ${cardSaid} in this panel: this processor's maker isn't known here.`
+          : card
+            ? `Check it drives the panel's receiving card: it drives only ${COEX_CARDS_SAID}.`
+            : `Check the panel's receiving card, which ${cardGiven ? "isn't one known here" : "isn't given"}: this drives only ${COEX_CARDS_SAID}.`
+      )
     if (p && !picture) checks.push("The panel's pixels aren't given, so check it drives this screen.")
-    else if (p && !p.can) checks.push(`Check it drives ${num(picture!.pixelsW * picture!.pixelsH * count)} pixels${backup ? ', with a second port for every data line' : ''}: what it loads isn't known here.`)
+    else if (p && !p.can)
+      checks.push(
+        `Check it drives ${num(picture!.pixelsW * picture!.pixelsH * count)} pixels${backup ? ', with a second port for every data line' : ''}${
+          strange ? `, and the ${cardSaid} in this panel: what it loads and who makes it aren't known here.` : ": what it loads isn't known here."
+        }`
+      )
     else if (p?.can && picture && d) {
       const kind = tidyKind(d.laid)
       if (d.runsOn)
@@ -553,7 +626,23 @@ export function screenPlan(ask: ScreenAsk, models: readonly ScreenProduct[], pic
       ...(checks.length ? { check: checks.join(' ') } : {}),
       choices: found.map((x) => ({ id: x.m.id, name: nameWithLength(x.m) })),
       chosen: p?.m.id ?? null,
-      ...(p ? {} : { none: 'No LED processor found in the stock list.' }),
+      ...(p
+        ? {}
+        : {
+            none: !left.length
+              ? 'No LED processor found in the stock list.'
+              : card?.make
+                ? `No processor in the stock list drives the ${cardSaid} in this panel${sister ? `: ${leftNames} ${left.length === 1 ? 'drives' : 'drive'} only the ${sister}` : ''}.`
+                : 'No processor in the stock list drives this panel: its receiving card is of another make.',
+          }),
+      ...(left.length
+        ? {
+            left: {
+              ids: left.map((x) => x.m.id),
+              why: `${leftNames} ${left.length === 1 ? "isn't" : "aren't"} offered: ${left.length === 1 ? "it doesn't" : "they don't"} drive the ${cardSaid} in this panel${sister ? `, only the ${sister}` : ''}.`,
+            },
+          }
+        : {}),
     }
     return { row, can: p?.can, driven: d }
   }
@@ -872,6 +961,18 @@ export function screenPlan(ask: ScreenAsk, models: readonly ScreenProduct[], pic
 
   const data = dataRow()
   rows.push(drive.row, data, ...(converters.length ? [fibreRow()] : []), backupRow(data), distroRow())
+  if (every.length)
+    working.push(
+      `A processor drives only its own maker's receiving cards${
+        !card
+          ? `, and NovaStar's MX and KU processors only ${COEX_CARDS_SAID}. This panel's ${cardGiven ? "isn't one known here" : "isn't given"}, so every processor is offered.`
+          : card.make === 'NovaStar'
+            ? `, and this panel's is NovaStar's. Its MX and KU processors drive only ${COEX_CARDS_SAID}; its others drive every NovaStar card.`
+            : card.make
+              ? `, and this panel's is ${card.make}'s.`
+              : ', and this panel has one of a make not known here.'
+      }`
+    )
   if (lined)
     working.push(
       `A data line is counted at ${num(drive.can?.line ?? PORT_PIXELS)} pixels, for 60 Hz in 8-bit colour, ${

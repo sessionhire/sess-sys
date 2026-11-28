@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { lineMark, linesByGroup, looksLikePanel, needsPrice, panelPitch, panelWords, quoteLine, setCents, stockCommandSchemas, type PanelFacts, type QuoteLine } from '../src/index.ts'
+import { cardOf, cardWords, COEX_CARDS_SAID, lineMark, linesByGroup, looksLikePanel, needsPrice, panelPitch, panelWords, quoteLine, RECEIVING_CARDS, setCents, stockCommandSchemas, type PanelFacts, type QuoteLine } from '../src/index.ts'
 import { gridFor, lengthsFor, liftFromName, panelChoices, screenFacts, screenIncludes, screenPlan, screenWhat, standsOn, trussFamilies, waysFromName, type PlanLookups, type ScreenPicks, type ScreenProduct } from '../src/led-screen.ts'
 
 /**
  * The LED screen builder's sums (ADR 0207), against a stock list named the way a hire company's really is: lengths in
  * the names, a maker and a series for a panel, a typing slip in a motor control. Its data lines, the cables for them and
- * fibre to the screen are ADR 0208, and a backup on every line is ADR 0209.
+ * fibre to the screen are ADR 0208, a backup on every line is ADR 0209, and the panel's receiving card, which says
+ * which processors are offered at all, is ADR 0210.
  */
 
 const product = (name: string, more: Partial<ScreenProduct> = {}): ScreenProduct => ({
@@ -20,7 +21,8 @@ const product = (name: string, more: Partial<ScreenProduct> = {}): ScreenProduct
   ...more,
 })
 
-const HALF: PanelFacts = { widthMm: 500, heightMm: 500, pixelsW: 128, pixelsH: 128 }
+// With a receiving card every NovaStar processor drives, so that what's offered turns on the screen alone: the card has its own tests.
+const HALF: PanelFacts = { widthMm: 500, heightMm: 500, pixelsW: 128, pixelsH: 128, card: 'A8s' }
 const video = { department: 'video', category: 'Video equipment' } as const
 
 const stock: ScreenProduct[] = [
@@ -321,7 +323,9 @@ describe('a hung screen', () => {
     expect(sent(36, 16)).toEqual([[id('Novastar UHD Jnr'), 1]])
     // Filed as an LED processor, one whose name says nothing of it is still offered, to be checked.
     const odd = product('Kystar U4', filed)
-    expect(row(screenPlan(ask(10, 6, 'hung'), [...list, odd], { processor: odd.id }, look), 'processor').check).toBe("Check it drives 983,040 pixels: what it loads isn't known here.")
+    expect(row(screenPlan(ask(10, 6, 'hung'), [...list, odd], { processor: odd.id }, look), 'processor').check).toBe(
+      "Check it drives 983,040 pixels, and the A8s receiving card in this panel: what it loads and who makes it aren't known here."
+    )
     expect(row(screenPlan(ask(10, 6, 'hung'), [...list, product('Kystar U4', video)], {}, look), 'processor').choices.map((c) => c.name)).not.toContain('Kystar U4')
   })
   it('counts every screen, and shares what can be shared', () => {
@@ -503,7 +507,7 @@ describe("a screen's data lines, and what takes them to it", () => {
     expect(data(two)).toEqual([12, [[reel.id, 12]], 'One for each of the 12 data lines, from the processor to the screen. A line takes up to 3 columns of panels.'])
   })
   it('counts a panel narrower than 128 pixels as that wide on an MX line, and by its own pixels on an older one', () => {
-    const narrow = { ...stock[1]!, panel: { widthMm: 500, heightMm: 1000, pixelsW: 104, pixelsH: 208 } }
+    const narrow = { ...stock[1]!, panel: { widthMm: 500, heightMm: 1000, pixelsW: 104, pixelsH: 208, card: 'A8s' } }
     // A column six tall is 129,792 pixels, five to a line. An MX30 counts each panel 128 wide: 159,744, four to a line.
     const mx = planOf(24, 6, { panel: narrow })
     expect(items(mx, 'processor')).toEqual([[mx30.id, 1]])
@@ -690,7 +694,7 @@ describe("a screen's data lines, and what takes them to it", () => {
       const six = planOf(2, 2, { count: 6, backup: true, picks: { processor: mx30.id } })
       expect([items(six, 'processor'), row(six, 'processor').why]).toEqual([[[mx30.id, 2]], 'One has 10 ports, which is 5 of these screens at 1 data line each, every line with a backup'])
       // A processor we don't know is asked to be checked for its ports too.
-      const other = product('Linsn TS802 sending box', video)
+      const other = product('NovaStar H2 sending box', video)
       const unknown = planOf(16, 7, { list: [...held.filter((m) => m.category !== 'LED Processor'), other], backup: true })
       expect(row(unknown, 'processor').check).toBe("Check it drives 1,835,008 pixels, with a second port for every data line: what it loads isn't known here.")
       expect(items(unknown, 'backup')).toEqual([[reel.id, 4]])
@@ -769,6 +773,167 @@ describe("a screen's data lines, and what takes them to it", () => {
       expect(backup(blank)).toEqual([[[reel.id, 2]], `A second data cable for each screen, ${second}.`])
     })
   })
+
+  // The receiving card inside the panel (ADR 0210): a processor is offered only where it drives it.
+  describe("with the panel's receiving card on its product", () => {
+    const coex = 'the A5s Plus, the A7s Plus, any A8s, the A10s Plus-N, the A10s Pro and the B6s'
+    const carded = (card: string | null) => ({ ...absen, panel: { ...HALF, card } })
+    /** The processor's row for a screen of panels with this card: 16 by 4 metres unless said, which a VX4S is too small for. */
+    const of = (card: string | null, more: Parameters<typeof planOf>[2] & { cols?: number; rows?: number } = {}) => row(planOf(more.cols ?? 32, more.rows ?? 8, { ...more, panel: carded(card) }), 'processor')
+    const offered = (r: ReturnType<typeof of>) => r.choices.map((c) => c.name)
+    const working = (card: string | null) => planOf(16, 7, { panel: carded(card) }).working.find((w) => /receiving card/.test(w))
+    const none = held.filter((m) => m.category !== 'LED Processor')
+    const tessera = product('Brompton Tessera SX40', filed)
+    const odd = product('Kystar U4 LED processor', video)
+
+    it('offers every processor while the card is not given, and sends one that drives any card before one that drives only some', () => {
+      const unsaid = of(null)
+      expect(offered(unsaid)).toEqual(['Novastar UHD Jnr', 'Novastar MX30', 'Novastar MX40', 'Novastar VX4S', 'Novastar pro HD'])
+      expect([unsaid.chosen, unsaid.check, unsaid.left]).toEqual([uhd.id, undefined, undefined])
+      // Given as a card an MX drives, the smaller MX30 is sent: one of either drives this screen.
+      expect([of('A8s').chosen, of('A8s').check]).toEqual([mx30.id, undefined])
+      // A panel kept before cards were asked for has none, and reads as one whose card isn't known.
+      const before = { ...absen, panel: { widthMm: 500, heightMm: 500, pixelsW: 128, pixelsH: 128 } }
+      expect(row(planOf(32, 8, { panel: before }), 'processor').chosen).toBe(uhd.id)
+    })
+    it('asks for the card to be looked at where an MX is sent without it: picked by hand, the usual one, or the fewest', () => {
+      const lookAt = `Check the panel's receiving card, which isn't given: this drives only ${coex}.`
+      const picked = of(null, { picks: { processor: mx30.id } })
+      expect([picked.chosen, picked.check]).toEqual([mx30.id, lookAt])
+      const usual = of(null, { look: { usual: { processor: mx30.id } } })
+      expect([usual.chosen, usual.check]).toEqual([mx30.id, lookAt])
+      // A 16 by 6 metre screen with a backup on every line: one MX40 does what takes two of anything else we hold.
+      const fewest = of(null, { rows: 12, backup: true })
+      expect(fewest.items).toEqual([{ modelId: mx40.id, qty: 1 }])
+      expect(fewest.check).toContain(lookAt)
+      // The card is the first thing asked: where it isn't one the MX drives, nothing else about it matters.
+      expect(fewest.check!.indexOf(lookAt)).toBe(0)
+    })
+    it('never offers an MX for a card it does not drive, and says which were left out and why', () => {
+      const a4 = of('A4s')
+      expect(offered(a4)).toEqual(['Novastar UHD Jnr', 'Novastar VX4S', 'Novastar pro HD'])
+      expect(a4.left).toEqual({ ids: [mx30.id, mx40.id], why: "Novastar MX30 and Novastar MX40 aren't offered: they don't drive the A4s receiving card in this panel." })
+      // One picked before the card was given isn't kept to.
+      expect(of('A4s', { picks: { processor: mx30.id } }).chosen).toBe(uhd.id)
+      expect(of('A4s', { look: { usual: { processor: mx30.id } } }).chosen).toBe(uhd.id)
+      // The older MRV and DH cards, and the Armor cards that aren't on the MX's list.
+      for (const card of ['MRV or DH', 'A7s', 'A9s', 'A10s Plus']) expect([card, of(card).left?.ids]).toEqual([card, [mx30.id, mx40.id]])
+      // An A5s has a sister the MX does drive, which is the thing to look for on the card.
+      expect(of('A5s').left?.why).toBe("Novastar MX30 and Novastar MX40 aren't offered: they don't drive the A5s receiving card in this panel, only the A5s Plus.")
+      // A screen an MX40 alone would do with one: without it, two of what does drive the card.
+      const big = of('A4s', { rows: 12, backup: true })
+      expect([big.items, big.left?.ids]).toEqual([[{ modelId: uhd.id, qty: 2 }], [mx30.id, mx40.id]])
+    })
+    it('offers an MX for a card it drives, however the name was written', () => {
+      for (const card of ['A5s Plus', 'a5s-plus', 'A7s Plus', 'A8s', 'A8s-N', 'A8s Pro', 'A10s Plus-N', 'A10s Pro', 'B6s']) {
+        const drives = of(card)
+        expect([card, drives.chosen, drives.left, drives.check]).toEqual([card, mx30.id, undefined, undefined])
+      }
+    })
+    it("asks for a look where the card is NovaStar's and no more is known, or is a name not known here", () => {
+      const other = of('NovaStar')
+      expect([other.chosen, other.check, other.left]).toEqual([uhd.id, undefined, undefined])
+      expect(of('NovaStar', { picks: { processor: mx30.id } }).check).toBe(`Check it drives the panel's receiving card: it drives only ${coex}.`)
+      // A name a later version adds reads as not known in this one, and is said so.
+      const later = of('A12s Ultra', { picks: { processor: mx30.id } })
+      expect([offered(later).length, later.left, later.check]).toEqual([5, undefined, `Check the panel's receiving card, which isn't one known here: this drives only ${coex}.`])
+    })
+    it('says so where nothing in the stock list drives the card', () => {
+      const a5 = of('A5s', { list: [...none, mx30, mx40] })
+      expect([a5.items, a5.chosen, a5.choices]).toEqual([[], null, []])
+      expect(a5.none).toBe('No processor in the stock list drives the A5s receiving card in this panel: Novastar MX30 and Novastar MX40 drive only the A5s Plus.')
+      expect(of('A5s', { list: [...none, mx30] }).none).toBe('No processor in the stock list drives the A5s receiving card in this panel: Novastar MX30 drives only the A5s Plus.')
+      expect(of('A5s', { list: [...none, mx30] }).left?.why).toBe("Novastar MX30 isn't offered: it doesn't drive the A5s receiving card in this panel, only the A5s Plus.")
+      expect(of('A4s', { list: [...none, mx30, mx40] }).none).toBe('No processor in the stock list drives the A4s receiving card in this panel.')
+      // With nothing to drive it there are still its data lines, counted as any processor's are.
+      expect(planOf(16, 7, { list: [...none, mx30, mx40], panel: carded('A4s') }).lines).toBe(4)
+      // No processor at all is said as that, as it was.
+      expect([of('A4s', { list: none }).none, of('A4s', { list: none }).left]).toEqual(['No LED processor found in the stock list.', undefined])
+    })
+    it("offers only its own maker's processors for another maker's card", () => {
+      const theirs = of('Brompton')
+      expect([theirs.items, theirs.none]).toEqual([[], 'No processor in the stock list drives the Brompton receiving card in this panel.'])
+      // More than three left out are counted, not named.
+      expect(theirs.left).toEqual({ ids: [vx4s, proHd, mx30, mx40, uhd].map((m) => m.id), why: "5 processors aren't offered: they don't drive the Brompton receiving card in this panel." })
+      // Their own is offered, and one whose maker isn't known after it. What theirs loads isn't known here, as any we don't know.
+      const held2 = of('Brompton', { cols: 16, rows: 7, list: [...held, tessera, odd] })
+      expect([offered(held2), held2.chosen, held2.check]).toEqual([['Brompton Tessera SX40', 'Kystar U4 LED processor'], tessera.id, "Check it drives 1,835,008 pixels: what it loads isn't known here."])
+      // And theirs is left out for a NovaStar card, with the MXs.
+      expect(of('A4s', { list: [...held, tessera] }).left?.why).toBe("Novastar MX30, Novastar MX40 and Brompton Tessera SX40 aren't offered: they don't drive the A4s receiving card in this panel.")
+      // An A5s's sister is no help where another maker's is left out too: only the plain reason is given.
+      expect(of('A5s', { list: [...held, tessera] }).left?.why).toBe("Novastar MX30, Novastar MX40 and Brompton Tessera SX40 aren't offered: they don't drive the A5s receiving card in this panel.")
+    })
+    it('tells whose a processor is by its name, and an MX or KU the list has no figures for by its', () => {
+      const named = ['Colorlight Z6 Pro', 'Colourlight X16', 'Linsn TS802', 'Megapixel Helios', 'Novastar MX2000 Pro', 'NovaStar H2', 'Tessera S8'].map((name) => product(name, filed))
+      const list = [...held, ...named]
+      expect(offered(of('Colorlight', { list }))).toEqual(['Colorlight Z6 Pro', 'Colourlight X16'])
+      expect(offered(of('Linsn', { list }))).toEqual(['Linsn TS802'])
+      expect(offered(of('Megapixel', { list }))).toEqual(['Megapixel Helios'])
+      expect(offered(of('Brompton', { list }))).toEqual(['Tessera S8'])
+      // For an A4s: NovaStar's own, less its MX range. An H2 is NovaStar's and not of that range.
+      expect(offered(of('A4s', { list }))).toEqual(['Novastar UHD Jnr', 'Novastar VX4S', 'Novastar pro HD', 'NovaStar H2'])
+      // Not given, an MX with no figures here still asks for the card, and then for what it loads.
+      const mx2000 = of(null, { cols: 16, rows: 7, list, picks: { processor: named[4]!.id } })
+      expect(mx2000.check).toBe(`Check the panel's receiving card, which isn't given: this drives only ${coex}. Check it drives 1,835,008 pixels: what it loads isn't known here.`)
+    })
+    it('asks whether a processor of no known make drives the card, with what it loads', () => {
+      // Offered last for a NovaStar card, and asked about as one thing where it's picked.
+      const picked = of('A4s', { cols: 16, rows: 7, list: [...held, odd], picks: { processor: odd.id } })
+      expect([offered(picked).at(-1), picked.check]).toEqual(['Kystar U4 LED processor', "Check it drives 1,835,008 pixels, and the A4s receiving card in this panel: what it loads and who makes it aren't known here."])
+      // A card of a make not known here: nothing whose make is known drives it, and the one that might is to be checked.
+      const other = of('Another make', { cols: 16, rows: 7, list: [...held, tessera, odd] })
+      expect([offered(other), other.left?.why]).toEqual([['Kystar U4 LED processor'], "6 processors aren't offered: they don't drive the receiving card of another make in this panel."])
+      expect(other.check).toBe("Check it drives 1,835,008 pixels, and the receiving card of another make in this panel: what it loads and who makes it aren't known here.")
+      expect(of('Another make').none).toBe('No processor in the stock list drives this panel: its receiving card is of another make.')
+      // The pixels not given either, the two are asked for apart.
+      const blank = row(screenPlan({ ...ask(16, 7, 'hung', 1, carded('Another make')), facts: { ...HALF, card: 'Another make', pixelsW: null, pixelsH: null } }, [...held, odd]), 'processor')
+      expect(blank.check).toBe("Check it drives the receiving card of another make in this panel: this processor's maker isn't known here. The panel's pixels aren't given, so check it drives this screen.")
+      // Not given a card, it's offered as it was, and asked only for what it loads.
+      expect(of(null, { cols: 16, rows: 7, list: [...none, odd] }).check).toBe("Check it drives 1,835,008 pixels: what it loads isn't known here.")
+    })
+    it('says in the working what was gone by', () => {
+      const own = "A processor drives only its own maker's receiving cards"
+      expect(working(null)).toBe(`${own}, and NovaStar's MX and KU processors only ${coex}. This panel's isn't given, so every processor is offered.`)
+      expect(working('A12s Ultra')).toBe(`${own}, and NovaStar's MX and KU processors only ${coex}. This panel's isn't one known here, so every processor is offered.`)
+      expect(working('A4s')).toBe(`${own}, and this panel's is NovaStar's. Its MX and KU processors drive only ${coex}; its others drive every NovaStar card.`)
+      expect(working('Brompton')).toBe(`${own}, and this panel's is Brompton's.`)
+      expect(working('Another make')).toBe(`${own}, and this panel has one of a make not known here.`)
+      // Nothing to say it of where the stock list has no processor.
+      expect(planOf(16, 7, { list: none, panel: carded('A4s') }).working.join(' ')).not.toMatch(/receiving card/)
+    })
+  })
+})
+
+describe("a panel's receiving card", () => {
+  it('is found by its name however that was written, and is not known where it is none of them', () => {
+    expect([cardOf('A5s Plus')?.name, cardOf(' a5s-plus ')?.name, cardOf('A5S')?.name, cardOf('brompton')?.make]).toEqual(['A5s Plus', 'A5s Plus', 'A5s', 'Brompton'])
+    expect([cardOf(null), cardOf(undefined), cardOf(''), cardOf(' - '), cardOf('A12s Ultra')]).toEqual([null, null, null, null, null])
+    // No two are one name once it's read that way.
+    const keys = RECEIVING_CARDS.map((c) => c.name.toLowerCase().replace(/[^a-z0-9]/g, ''))
+    expect(new Set(keys).size).toBe(keys.length)
+    // Every name fits where it's kept.
+    for (const c of RECEIVING_CARDS) expect(stockCommandSchemas['model.update'].parse({ id: 'absen', panel: { widthMm: 500, heightMm: 500, card: c.name } }).panel?.card).toBe(c.name)
+  })
+  it('is read back as a card', () => {
+    expect(['A5s Plus', 'a5s plus', 'brompton', 'MRV or DH', 'NovaStar', 'Another make', ' A12s Ultra '].map(cardWords)).toEqual([
+      'A5s Plus receiving card',
+      'A5s Plus receiving card',
+      'Brompton receiving card',
+      'MRV or DH receiving card',
+      'NovaStar receiving card',
+      'receiving card of another make',
+      'A12s Ultra receiving card',
+    ])
+  })
+  it("names the cards NovaStar's MX range drives as the list has them, and gives a card's sister only where the range drives her", () => {
+    const drives = RECEIVING_CARDS.filter((c) => c.coex).map((c) => (c.name.startsWith('A8s') ? 'any A8s' : `the ${c.name}`))
+    expect(COEX_CARDS_SAID.split(/, | and /)).toEqual([...new Set(drives)])
+    for (const c of RECEIVING_CARDS) {
+      // Only NovaStar's are told apart by that range; a card of another make isn't.
+      if (c.make !== 'NovaStar') expect([c.name, c.coex]).toEqual([c.name, undefined])
+      if (c.plus) expect([c.name, c.coex, cardOf(c.plus)?.coex]).toEqual([c.name, false, true])
+    }
+  })
 })
 
 describe('an LED screen on a quote', () => {
@@ -805,6 +970,15 @@ describe("a panel's size on its product", () => {
   it('is saved with a change to the product, and taken off with null', () => {
     expect(update.parse({ id: 'absen', panel: { widthMm: 500, heightMm: 500 } }).panel).toEqual({ widthMm: 500, heightMm: 500, pixelsW: null, pixelsH: null })
     expect(update.parse({ id: 'absen', panel: null }).panel).toBeNull()
+  })
+  it('keeps its receiving card by name, and none where that is left empty', () => {
+    const size = { widthMm: 500, heightMm: 500 }
+    expect(update.parse({ id: 'absen', panel: { ...size, card: ' A5s Plus ' } }).panel?.card).toBe('A5s Plus')
+    expect([update.parse({ id: 'absen', panel: { ...size, card: '' } }).panel?.card, update.parse({ id: 'absen', panel: { ...size, card: null } }).panel?.card]).toEqual([null, null])
+    // A panel kept before cards were asked for has no card at all, and is read as it was.
+    expect('card' in update.parse({ id: 'absen', panel: size }).panel!).toBe(false)
+    const long = update.safeParse({ id: 'absen', panel: { ...size, card: 'x'.repeat(41) } })
+    expect(long.success ? '' : long.error.issues[0]!.message).toBe('The receiving card can be up to 40 characters.')
   })
   it('wants a size that could be a panel, and pixels both ways or neither', () => {
     expect(update.safeParse({ id: 'absen', panel: { widthMm: 5, heightMm: 500 } }).success).toBe(false)

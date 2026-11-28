@@ -1359,7 +1359,9 @@ dialog.screen-sheet[open] { display: flex; flex-direction: column; }
 dialog.screen-sheet .screen-ask { display: grid; gap: var(--ds-space-2); min-width: 0; }
 dialog.screen-sheet .screen-ask > legend { margin-bottom: var(--ds-space-2); font-size: var(--text-small); font-weight: 700; color: var(--ink); }
 .screen-field { display: grid; gap: var(--stack); min-width: 0; font-size: var(--text-hint); color: var(--muted); }
-.screen-field input { width: 100%; }
+.screen-field input, .screen-field select { width: 100%; min-width: 0; }
+/* A panel's receiving card (ADR 0210) is one answer on a line of its own, as wide as the two boxes above it. */
+.screen-pair > .screen-card { grid-column: 1 / -1; }
 /* Two answers that are one thing share a line, on a phone too: width and height, across and down. A refusal under either takes
    the whole line below them, and the second box keeps its place beside the first. */
 .screen-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-flow: dense; gap: var(--ds-space-2) var(--group); align-items: end; }
@@ -1411,7 +1413,7 @@ dialog.screen-sheet .screen-answer > h3 { margin: 0; font-size: var(--text-pill)
 .screen-part-pick select { flex: 0 1 auto; min-width: 0; max-width: 100%; }
 /* Changing a screen says what the change does to the quote before it's made. */
 .screen-changes { display: grid; gap: var(--ds-space-1); padding: var(--ds-space-3); border-radius: var(--radius-box); background: var(--ds-surface-inset); font-size: var(--text-small); }
-.screen-changes-head { margin: 0; font-size: var(--text-hint); color: var(--muted); }
+.screen-changes-head, .screen-changes .screen-changes-why { margin: 0; font-size: var(--text-hint); color: var(--muted); }
 .screen-changes ul { margin: 0; padding-inline-start: var(--ds-space-4); display: grid; gap: var(--ds-space-half); }
 .screen-changes p { margin: 0; }
 .screen-working ul { margin: 0; padding-inline-start: var(--ds-space-4); display: grid; gap: var(--ds-space-1); font-size: var(--text-small); color: var(--muted); }

@@ -4,7 +4,8 @@ import { wholeIn } from '../required.ts'
 /**
  * An LED panel's facts as they're typed and as they're read (ADR 0207), for the two places that ask for them: the screen
  * builder on a quote the first time a panel is used (ScreenBuilder.tsx), and the panel's own product page (PanelFact.tsx).
- * One reading, so both refuse the same things in the same words.
+ * One reading, so both refuse the same things in the same words. Its receiving card (ADR 0210) is picked, not typed
+ * (CardField.tsx), and is with them here so that it's kept and compared as they are.
  */
 
 /** A panel's facts as they're typed, before they're numbers. */
@@ -15,6 +16,8 @@ export interface PanelTyped {
   pixelsH: string
   weightKg: string
   powerW: string
+  /** Its receiving card by name, as the list has it: empty for not known. */
+  card: string
 }
 export type PanelField = keyof PanelTyped
 export const typedFrom = (m: ModelView): PanelTyped => ({
@@ -24,6 +27,7 @@ export const typedFrom = (m: ModelView): PanelTyped => ({
   pixelsH: m.panel?.pixelsH ? String(m.panel.pixelsH) : '',
   weightKg: m.weightKg ? String(m.weightKg) : '',
   powerW: m.powerW ? String(m.powerW) : '',
+  card: m.panel?.card ?? '',
 })
 
 export interface PanelRead {
@@ -63,5 +67,5 @@ export function readPanel(t: PanelTyped): PanelRead {
     if (watts === undefined) return fault('powerW', "A panel's power is a whole number of watts, such as 150.")
     powerW = watts
   }
-  return { facts: { widthMm, heightMm, pixelsW, pixelsH }, weightKg, powerW }
+  return { facts: { widthMm, heightMm, pixelsW, pixelsH, card: t.card.trim() || null }, weightKg, powerW }
 }
