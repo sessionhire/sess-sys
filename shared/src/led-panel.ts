@@ -5,7 +5,12 @@ import type { Model, PanelFacts } from './stock.ts'
  * the screen builder on a quote asks for once. Until then a panel can only be guessed at from its name, so that the
  * builder can offer the likely ones first with "size not given yet" rather than a search of the whole list.
  *
- * The screen's own sums (how many panels, what hangs or stands it) are in led-screen.ts, which only the builder loads.
+ * The receiving card inside a panel is here too (ADR 0210): the cards a panel is asked for, and which of them
+ * NovaStar's MX range drives. The builder and the panel's product page both pick from that list, and the history reads
+ * a card back from it.
+ *
+ * The screen's own sums (how many panels, what hangs or stands it, which processors drive it) are in led-screen.ts,
+ * which only the builder loads.
  */
 
 type Named = Pick<Model, 'name' | 'department' | 'category'> & { aliases?: readonly string[]; panel?: PanelFacts | null }
@@ -44,4 +49,71 @@ export function panelWords(p: PanelFacts): string {
 export function panelPitch(p: PanelFacts): number | null {
   if (!p.pixelsW) return null
   return Math.round((p.widthMm / p.pixelsW) * 10) / 10
+}
+
+// The receiving card inside a panel (ADR 0210).
+
+/** Whose receiving card a panel has, and so whose processors drive it: a processor only talks to its own maker's card. */
+export const CARD_MAKES = ['NovaStar', 'Brompton', 'Colorlight', 'Linsn', 'Megapixel'] as const
+export type CardMake = (typeof CARD_MAKES)[number]
+
+export interface ReceivingCard {
+  /** As it's kept on the panel's product: its maker's name for it ("A5s Plus"), or the make where that is all that's known. */
+  name: string
+  /** Its maker. Null for a make that isn't one of these. */
+  make: CardMake | null
+  /** One of NovaStar's: whether its MX and KU processors, the range it calls COEX, drive it. Left out where that isn't known. */
+  coex?: boolean
+  /** The card of its own family that those processors do drive: the A5s Plus for an A5s. */
+  plus?: string
+  /** How it's offered in the list, where its name alone wouldn't say: "Another NovaStar card". */
+  label?: string
+}
+
+/**
+ * The receiving cards a panel is asked for, by maker. NovaStar's are named one by one, since which of its processors drives
+ * a panel turns on the card: its MX and KU range drives the A5s Plus, A7s Plus, the A8s and its series, the A10s Plus-N, the
+ * A10s Pro and the B6s (its wiki, coex.wiki, and the MX40 Pro's own sheet, V1.5.1 of April 2026, table 4-2), and not the
+ * older MRV and DH cards, nor an Armor card that isn't on that list. Its VX, NovaPro and MCTRL processors drive every
+ * NovaStar card. Another maker's cards are told by the make alone, which is all that decides it.
+ */
+export const RECEIVING_CARDS: readonly ReceivingCard[] = [
+  { name: 'A4s', make: 'NovaStar', coex: false },
+  { name: 'A5s', make: 'NovaStar', coex: false, plus: 'A5s Plus' },
+  { name: 'A5s Plus', make: 'NovaStar', coex: true },
+  { name: 'A7s', make: 'NovaStar', coex: false, plus: 'A7s Plus' },
+  { name: 'A7s Plus', make: 'NovaStar', coex: true },
+  { name: 'A8s', make: 'NovaStar', coex: true },
+  { name: 'A8s-N', make: 'NovaStar', coex: true },
+  { name: 'A8s Pro', make: 'NovaStar', coex: true },
+  { name: 'A9s', make: 'NovaStar', coex: false },
+  { name: 'A10s Plus', make: 'NovaStar', coex: false, plus: 'A10s Plus-N' },
+  { name: 'A10s Plus-N', make: 'NovaStar', coex: true },
+  { name: 'A10s Pro', make: 'NovaStar', coex: true },
+  { name: 'B6s', make: 'NovaStar', coex: true },
+  { name: 'MRV or DH', make: 'NovaStar', coex: false, label: 'MRV or DH series' },
+  { name: 'NovaStar', make: 'NovaStar', label: 'Another NovaStar card' },
+  { name: 'Brompton', make: 'Brompton' },
+  { name: 'Colorlight', make: 'Colorlight' },
+  { name: 'Linsn', make: 'Linsn' },
+  { name: 'Megapixel', make: 'Megapixel' },
+  { name: 'Another make', make: null },
+]
+
+/** The cards NovaStar's MX and KU processors drive, as they're said in a sentence: the three A8s cards as one. */
+export const COEX_CARDS_SAID = 'the A5s Plus, the A7s Plus, any A8s, the A10s Plus-N, the A10s Pro and the B6s'
+
+/** A card's name as it's matched: its letters and digits only, so "a5s plus" and "A5s-Plus" are one card. */
+const cardKey = (name: string) => name.toLowerCase().replace(/[^a-z0-9]/g, '')
+
+/** The card a panel's product names, where it's one known here: null for none given, and for a name this version doesn't know. */
+export function cardOf(name: string | null | undefined): ReceivingCard | null {
+  const key = name ? cardKey(name) : ''
+  return key ? (RECEIVING_CARDS.find((c) => cardKey(c.name) === key) ?? null) : null
+}
+
+/** A panel's receiving card as it's read back: "A5s Plus receiving card", "Brompton receiving card". */
+export function cardWords(name: string): string {
+  const card = cardOf(name)
+  return card && card.make === null ? 'receiving card of another make' : `${card?.name ?? name.trim()} receiving card`
 }

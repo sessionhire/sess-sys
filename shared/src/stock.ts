@@ -50,6 +50,10 @@ const metres = z
  * What makes a product an LED panel (ADR 0207): one cabinet's size in mm, and how many pixels it has across and down
  * where they're known. Asked once, by the screen builder on a quote or on the product's page, since a stock list says
  * neither; a screen is then worked out from it in whole panels.
+ *
+ * Its receiving card is with them (ADR 0210): the card inside the panel that takes its data, as its maker names it
+ * ("A5s Plus"), which says which processors drive it (led-panel.ts). Kept as its name, so a card a later version adds
+ * reads here as one not known. Null or left out where it isn't given, as on every panel kept before it was asked.
  */
 export const panelFacts = z
   .object({
@@ -57,6 +61,10 @@ export const panelFacts = z
     heightMm: whole(50, 3000, "A panel's height in mm"),
     pixelsW: whole(1, 4000, 'The pixels across').nullable().default(null),
     pixelsH: whole(1, 4000, 'The pixels down').nullable().default(null),
+    card: text(40, 'The receiving card')
+      .transform((s) => s || null)
+      .nullable()
+      .optional(),
   })
   .refine((p) => (p.pixelsW === null) === (p.pixelsH === null), 'Give the pixels both across and down, or neither.')
 export type PanelFacts = z.infer<typeof panelFacts>
@@ -214,8 +222,9 @@ export const model = z.object({
    */
   lengthM: metres.nullable().default(null),
   /**
-   * An LED panel's size and pixels (ADR 0207), which the screen builder on a quote works a screen out from. Null or
-   * left out for everything that isn't one.
+   * An LED panel's size and pixels (ADR 0207), which the screen builder on a quote works a screen out from, and the
+   * receiving card inside it (ADR 0210), which says which processors drive it. Null or left out for everything that
+   * isn't one.
    */
   panel: panelFacts.nullable().optional(),
 })

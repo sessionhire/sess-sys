@@ -6,8 +6,8 @@ hold mx30s and mx40 and uhd juniors too", then "We also hold CVT 10 Pros in
 stock if that affects things", then "The mx30 should be in the stock list".
 Then, on the MX40: "you can connect 4 cvt10 pros to effectively make it a 40
 port processor", and "https://coex.wiki/ has great up to date documentation".
-And in the afternoon: "The absen has A5 receiving cards, the gloshine has A4."
-All of it is worked in below.
+And in the afternoon: "The absen has A5 receiving cards, the gloshine has A4",
+and of the Absen's, "they are a5 plus". All of it is worked in below.
 
 What each processor we hold or are likely to hire can drive, from its maker's
 own sheet; what the LED screen builder ([ADR 0207](../adr/0207-an-led-screen-built-on-a-quote.md))
@@ -41,14 +41,17 @@ them to the screen: a data cable for every line, or the CVT Pros and fibre
 ([ADR 0208](../adr/0208-a-screens-data-lines-and-what-takes-them-to-it.md)).
 Since 1.247.0 one tick puts a backup on every line, with the second port and
 the second cable each one takes
-([ADR 0209](../adr/0209-a-backup-on-every-data-line.md)).
+([ADR 0209](../adr/0209-a-backup-on-every-data-line.md)). Since 1.248.0 a
+panel says which receiving card is inside it, and a processor that doesn't
+drive that card is never offered
+([ADR 0210](../adr/0210-a-panels-receiving-card-and-the-processors-that-drive-it.md)).
 
 NovaStar's own wiki for the MX range is newer than the sheets this research
 first read, and it changed five things here: the MX40 Pro drives 9 million
 pixels, not 8.8; its four fibre outputs can carry 40 separate data lines, not
 only 20 and their copies; an MX30 or MX40 Pro sends a screen up to 16,384
 pixels wide or tall; a line from one carries 659,722 pixels, not 650,000; and
-the range only drives panels fitted with NovaStar's A series receiving cards.
+the range only drives panels fitted with some of NovaStar's receiving cards.
 [The MX range in full](#the-mx-range-in-full-novastars-coex-wiki) has the rest.
 
 All five are in the stock list, filed as LED processors: "Novastar VX4S",
@@ -137,16 +140,17 @@ would add, and the processor it would take where that changes.
 talks to its own maker's receiving card inside the panel. Every processor we
 hold is NovaStar, so the panels they drive must have NovaStar cards, and a
 hired Brompton or Colorlight would not drive them. Within NovaStar there are
-two ranges. The MX30 and MX40 Pro only drive its A series cards (A5s Plus,
-A7s Plus, A8s, A8s-N, A8s Pro, A10s Plus-N, A10s Pro), not the older MRV or DH
-cards. The VX4S, the NovaPro HD and the UHD Jr drive every NovaStar card.
+two ranges. The MX30 and MX40 Pro only drive some of its cards (the A5s Plus,
+A7s Plus, A8s, A8s-N, A8s Pro, A10s Plus-N, A10s Pro and B6s), not the older
+MRV or DH cards, nor the A4s, A5s, A7s or A9s. The VX4S, the NovaPro HD and
+the UHD Jr drive every NovaStar card.
 
-**Our two panels (Colly, 28 November): the Absen has A5 cards, the Gloshine
-A4.** The A4s isn't a card an MX drives, so a Gloshine screen goes on a VX4S,
-a NovaPro HD or a UHD Jr. The Absen goes on an MX only if its card is the A5s
-Plus and not the plain A5s, which the card's label or NovaLCT says. The
-builder doesn't hold a panel's card yet, so it still offers an MX for both:
-step 3 puts that right, and is built next.
+**Our two panels (Colly, 28 November): the Absen has A5s Plus cards, the
+Gloshine A4.** The A5s Plus is a card an MX drives, so every processor we
+hold drives the Absen. The A4s isn't, so a Gloshine screen goes on a VX4S, a
+NovaPro HD or a UHD Jr. Since 1.248.0 the builder holds each panel's card on
+its product and offers only the processors that drive it, once the card has
+been picked there.
 
 **All-in-one or sending only.** The VX, NovaPro and MX units scale any source
 to fit the screen. The MCTRL units send the picture pixel for pixel, so their
@@ -378,19 +382,25 @@ pixels. 3D halves a line, to 325,000 pixels, and an MX40 Pro to 4.5 million.
 ### Which panels an MX can drive
 
 This is the finding with the most weight. An MX30 or MX40 Pro drives only
-panels fitted with NovaStar's A series receiving cards: the A5s Plus, A7s
-Plus, A8s, A8s-N, A8s Pro, A10s Plus-N and A10s Pro. Asked whether a COEX
-controller can run a panel that has only the older kind of settings file,
-NovaStar says yes for those cards, and "for MRV series and DH series, the
-answer is no". The older ranges, set up in NovaLCT, drive the older cards as
-they always have, and the A series too: "There is no limitation on
-controllers", the wiki says of the MCTRL, H and VX series. Our VX4S, NovaPro
-HD and UHD Jr are of that family.
+panels fitted with certain of NovaStar's receiving cards: the A5s Plus, A7s
+Plus, A8s, A8s-N, A8s Pro, A10s Plus-N and A10s Pro, by the wiki, and the B6s
+with them by the MX40 Pro's own sheet (V1.5.1, table 4-2, "Supported
+receiving card models"). Asked whether a COEX controller can run a panel that
+has only the older kind of settings file, NovaStar says yes for those cards,
+and "for MRV series and DH series, the answer is no". The older ranges, set
+up in NovaLCT, drive the older cards as they always have, and the newer ones
+too: "There is no limitation on controllers", the wiki says of the MCTRL, H
+and VX series. Our VX4S, NovaPro HD and UHD Jr are of that family.
+
+One letter decides it. The A5s and the A5s Plus are different cards, as are
+the A7s and the A7s Plus, and the A10s Plus and the A10s Plus-N that replaced
+it. An MX drives the second of each pair and not the first.
 
 So the builder has to know which card each panel has, and offer an MX only
-where it can drive the panel. The office has said which (A5 in the Absen, A4
-in the Gloshine), and until step 3 is built every processor is still offered
-for every panel. Step 3 is no longer only about hired kit.
+where it can drive the panel. The office has said which (A5s Plus in the
+Absen, A4 in the Gloshine). Since 1.248.0 the card is kept on each panel's
+product, picked from a list, and a processor that doesn't drive it is never
+offered ([ADR 0210](../adr/0210-a-panels-receiving-card-and-the-processors-that-drive-it.md)).
 
 The card sets the extras too. 10-bit colour at three quarters of a line,
 rather than half, takes an A10s Pro or A8s Pro. The work for cameras (frame
@@ -462,7 +472,8 @@ smallest, the
 and the half-width [KU20](https://coex.wiki/en/Processor/KU20), each drive 3.9
 million pixels from 6 ports, no wider or taller than 4,096, and the card-built
 [MX2000 Pro](https://cdn.shopify.com/s/files/1/0099/2260/9218/files/MX2000_Pro_LED_Display_Controller_Specifications-V1.0.0-1.pdf)
-up to 35 million. All of them drive only A series receiving cards.
+up to 35 million. All of them drive only the receiving cards the range
+lists, which are named [further down](#which-panels-an-mx-can-drive).
 
 ### NovaStar units that only send
 
@@ -636,23 +647,23 @@ as the others: its name says NovaStar.
 | --- | --- | --- | --- | --- |
 | 1 | Every limit checked | The processor line says which limit a screen breaks, in words. The three wrong readings are corrected | None | Small |
 | 2 | Data lines as they are cabled, and what takes them to the screen. Built in 1.246.0 | "4 data lines" in the screen's facts, and how they lie beside the cables: "A line takes 4 columns of panels." A long data cable for every line, picked from the lengths in the stock list, or one tick, "Fibre to the screen", which swaps them for CVT Pros, the fibre reel and a short cable for every line. It also settles MX30 or MX40 where a screen fits one by pixels and not by ports: an MX line is counted at its own 659,722 pixels and no panel thinner than 128, and where an MX30 has the ports only if lines run on from one column into the next, the line says so. With the tick on, an MX40 Pro is counted with all 40 ports | None | Medium |
-| 3 | Processors matched to the panel's receiving card | A panel says which card it has. An MX30 or MX40 Pro is offered only for NovaStar's A series cards, and the wrong make is never offered. About 35 processors known by name; one the list doesn't know asks once for its pixels and ports, as a panel does | Once for each panel and each unknown processor | Medium |
+| 3 | Processors matched to the panel's receiving card. Built in 1.248.0 | A panel says which card it has, picked from a list and kept on its product: in the builder the first time the panel is used, or on its product's page. An MX30 or MX40 Pro is offered only for the cards it drives, and another maker's processor never for ours. The processor's line says which were left out and why: "Novastar MX30 and Novastar MX40 aren't offered: they don't drive the A4s receiving card in this panel." Until a panel's card is given every processor is offered, one that drives any card first, and an MX sent all the same asks for the card to be checked | Once for each panel | Medium |
 | 4 | Backup lines. Built in 1.247.0 | One tick, "Backup on every data line", which says what it would add before it is pressed. Every line takes a second port and a second cable: as many long cables again, or by fibre as many short ones with converters and fibre of their own. An MX40 Pro keeps all 20 lines by fibre, in its 40-port mode. On any other the ports halve, and a bigger processor or a second one is sent when they run out. The quote says "a backup on every data line" under the screen's line | One tick, off the first time and kept as it was left | Small |
-| 5 | The right one of ours, and what to hire past them | The smallest of ours that drives the screen whole is offered first, which is built with step 1. A note when a VX4S or NovaPro HD would stretch a picture wider than HD, naming the one of ours that shows it pixel for pixel. Past our biggest, a hired unit added as a line to price | None on the quote. The office lists what it hires | Small |
+| 5 | The right one of ours, and what to hire past them | The smallest of ours that drives the screen whole is offered first, which is built with step 1. A note when a VX4S or NovaPro HD would stretch a picture wider than HD, naming the one of ours that shows it pixel for pixel. Past our biggest, or where nothing of ours drives the panel's card, a hired unit added as a line to price. About 35 processors known by name, other makers' among them; one the list doesn't know asks once for its pixels and ports, as a panel does | None on the quote. The office lists what it hires. Once for each unknown processor | Medium |
 | 6 | A wiring plan for the crew | A drawing on the show pack: the screen from behind, each data line numbered with its port, each power circuit with its way on the distro | None | Large |
 | 7 | Frame rate and colour depth | Two choices under "More": 50, 60 or 120 Hz, and 8, 10 or 12-bit. They change what a line carries, and on an MX40 Pro what the unit loads. The wiki gives every figure | Two, hidden unless opened | Small |
 
-**Steps 1, 2 and 4 are built (1.245.3, 1.246.0 and 1.247.0), and Colly chose
-the rest on 28 November: "All of it, hired kit included", which is steps 2 to
-6.** They are built in this order, each on its own. Step 2 came first, the
-data lines with the data cables or the CVT Pros and fibre: the stock list
-holds everything it adds (data cables at 20, 30 and 50 metres and a 100 metre
-reel, the CVT Pros, a 100 metre single-mode fibre reel and its patch leads),
-and on our biggest screens it decides between the MX30 and the MX40. Then 4,
-the backup lines, which lean on 2. Next is 3, the processors matched to each
-panel's card, now that the office has said which cards our panels have. Then
-5, what to hire past ours, and 6, the crew's wiring plan, which draws what
-the others count.
+**Steps 1 to 4 are built (1.245.3, 1.246.0, 1.248.0 and 1.247.0), and Colly
+chose the rest on 28 November: "All of it, hired kit included", which is
+steps 2 to 6.** They are built in this order, each on its own. Step 2 came
+first, the data lines with the data cables or the CVT Pros and fibre: the
+stock list holds everything it adds (data cables at 20, 30 and 50 metres and
+a 100 metre reel, the CVT Pros, a 100 metre single-mode fibre reel and its
+patch leads), and on our biggest screens it decides between the MX30 and the
+MX40. Then 4, the backup lines, which lean on 2. Then 3, the processors
+matched to each panel's card, once the office had said which cards our panels
+have. Next is 5, what to hire past ours, and then 6, the crew's wiring plan,
+which draws what the others count.
 
 What step 2 leaves for later, each said on the sheet where it bears on a
 screen: an MX40 Pro with some lines on its own sockets and the rest by fibre
@@ -668,10 +679,17 @@ standing by, which is added as kit; the CVT10 Pro's own second fibre, which
 isn't counted; and a setting in Admin that starts the tick on for everybody,
 which waits on whether backups are the house standard.
 
-Step 3 has more to it since the wiki was read. It was for hired kit, and now
-it bears on our own: an MX drives only A series cards, and the Gloshine's A4s
-isn't one. So it is built next, ahead of 5 and 6: each panel's card is kept
-on its product, and only the processors that drive it are offered.
+Step 3 had more to it once the wiki was read. It was for hired kit, and it
+bears on our own: an MX drives only some of NovaStar's cards, and the
+Gloshine's A4s isn't one. So it was built ahead of 5 and 6: each panel's card
+is kept on its product, and only the processors that drive it are offered.
+What it leaves for step 5: other makers' processors known by what they load,
+and a processor the list doesn't know asking once for its pixels and ports.
+Until then one the builder has no figures for is offered with its capacity to
+be checked, and is told by its name to be NovaStar's, Brompton's, Colorlight's,
+Linsn's or Megapixel's. The card's list is NovaStar's as it stood in April
+2026; its 5G cards aren't on it, and a card that isn't is given as "Another
+NovaStar card", which asks for a look where an MX is sent.
 
 Step 7 was not in what Colly chose. It is proposed after 6, now that the wiki
 gives its sums. Until then, counting at 60 Hz in 8-bit colour is the safe
@@ -699,7 +717,7 @@ pixel for pixel gets one of those, however few panels there are.
 | Question | Why it matters | Assumed until answered |
 | --- | --- | --- |
 | How many pixels across and down is the 4.8 mm panel? | Every panel count is worked from them. The 3.9 mm panel's 128 × 128 is on its product now | 104 × 208 |
-| Which receiving card is in each panel, by its model (A8s, A5s Plus, MRV…)? Answered 28 November: A5 in the Absen, A4 in the Gloshine. Still to check: whether the Absen's is the A5s or the A5s Plus | A processor only drives its own make, and an MX30 or MX40 Pro only NovaStar's A series. The A4s and the plain A5s aren't among them | Until step 3 is built, every processor we hold is offered for both |
+| Which receiving card is in each panel, by its model (A8s, A5s Plus, MRV…)? Answered 28 November: A5s Plus in the Absen, A4 in the Gloshine. Each is still to be picked once on its product, in the builder or on the product's page | A processor only drives its own make, and an MX30 or MX40 Pro only some of NovaStar's cards. The A5s Plus is among them and the A4s isn't | Until a panel's card is picked, every processor we hold is offered for it, one that drives any card first |
 | Are the MX40s on VMP and firmware 1.4.0 or later? | The 40-port mode needs both | Yes |
 | What is the widest and tallest screen the VX4S's menu allows? | Its own sheet doesn't say | 3,840 wide and 1,920 tall, as its sister units |
 | Do shows run at 50 or 60 Hz? | 50 Hz carries a fifth more on each line | 60 Hz, the safe side |
@@ -722,7 +740,7 @@ above. The rest:
 
 - VX4S: [specifications, Rev1.0.5](https://www.fullcompass.com/common/files/47354-VX4SBLZSpecSheet.pdf); the [VX4U cut sheet](https://cdn.shopify.com/s/files/1/1741/5055/files/novastar-vx4u_cutsheet.pdf) and the VX4S-N page of [NovaStar's 2021 catalogue](https://www.ac-et.com/storage/product_images/novastar/novastar-mctrlr5-led-controller/novastar-mctrlr5-novastar-catalog-2021.pdf) for 3,840 wide and 1,920 tall.
 - NovaPro HD: [cut sheet](https://cdn.shopify.com/s/files/1/1741/5055/files/iris-nova-novaprohd_cutsheet.pdf) and [user manual](https://www.fullcompass.com/common/files/62167-NOVAPROHDBLZUserManual.pdf).
-- MX30 and MX40 Pro: NovaStar's COEX wiki, linked from the table of the three big ones, and the MX40 Pro's [specifications V1.5.1](https://ret.de/wp-content/uploads/2026/07/MX40-Pro-LED-Display-Controller-Specifications-V1.5.1.pdf) of April 2026. The first sheets read for this, V1.0.0 of the [MX30](https://goknight.com/content/documentation/MX30%20LED%20Display%20Controller%20Specifications-V1.0.0.pdf) and the [MX40 Pro](https://cdn.shopify.com/s/files/1/0150/7190/3844/files/MX40_Pro_LED_Display_Controller_Specifications-V1.0.0.pdf), are out of date on the MX40 Pro's pixels and its fibre outputs.
+- MX30 and MX40 Pro: NovaStar's COEX wiki, linked from the table of the three big ones, and the MX40 Pro's [specifications V1.5.1](https://ret.de/wp-content/uploads/2026/07/MX40-Pro-LED-Display-Controller-Specifications-V1.5.1.pdf) of April 2026, whose table 4-2 lists the receiving cards the range drives. The first sheets read for this, V1.0.0 of the [MX30](https://goknight.com/content/documentation/MX30%20LED%20Display%20Controller%20Specifications-V1.0.0.pdf) and the [MX40 Pro](https://cdn.shopify.com/s/files/1/0150/7190/3844/files/MX40_Pro_LED_Display_Controller_Specifications-V1.0.0.pdf), are out of date on the MX40 Pro's pixels and its fibre outputs.
 - The rest of the MX range: [coex.wiki](https://coex.wiki/), read whole on 28 November 2026. The pages leaned on are [loading capacity](https://coex.wiki/en/Intro_Info/Loading-Capacity-Instructions) (the canvas, what a line carries, the 40-port mode, the notes on fibre), [the NCP file](https://coex.wiki/en/Intro_Info/NCP-File) (which receiving cards), [function compatibility](https://coex.wiki/en/Solution/Function-Compatibility) (a line in any shape), [xR](https://coex.wiki/en/Intro_Info/xR) (low latency), VMP's [layout](https://coex.wiki/en/VMP/Layout-Interface) and [backup](https://coex.wiki/en/VMP/Backup-Interface) pages, and the [MX20](https://coex.wiki/en/Processor/MX20), [KU20](https://coex.wiki/en/Processor/KU20) and [CVT10 Pro](https://coex.wiki/en/Accessory/CVT10-Pro).
 - NovaPro UHD Jr: specifications [V1.0.1](https://cdn.shopify.com/s/files/1/0150/7190/3844/files/NovaPro-UHD-Jr-All-in-One-Controller-Specifications-V1.0.1.pdf) and [V1.3.0](https://jpleisure.co.uk/Data/novastar_novapro-uhd-jr_datasheet.pdf), which differ on the fibre ports.
 - CVT10 Pro: [specifications V1.0.0](https://cdn.shopify.com/s/files/1/0099/2260/9218/files/CVT10_Pro_Fiber_Converter_Specifications-V1.0.0.T2.pdf). The 100 metres for a data cable is Gigabit Ethernet's own limit, and the wiki's figure for a CAT5E cable.

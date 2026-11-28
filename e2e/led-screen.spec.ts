@@ -6,10 +6,12 @@ import { expect, test, type APIRequestContext, type Locator, type Page } from '@
  * makes the screen is listed with the reason for each count and what it comes to; and one press puts the screen on the quote
  * with that kit under it, in an LED screen group. Its line opens the builder again to change it, which says what the change
  * does before it's made. Its data lines are counted as it's cabled, with a data cable for each or, by one tick, fibre and
- * its converters (ADR 0208), and by another a backup on every line (ADR 0209).
+ * its converters (ADR 0208), and by another a backup on every line (ADR 0209). A panel's receiving card is one of its facts,
+ * picked from a list, and a processor that doesn't drive it is never offered (ADR 0210).
  *
  * The stock is made once for all the tests, named as a hire company's really is. The tests run in order: the first gives the
- * panel its size, and the second finds it kept.
+ * panel its size, and the second finds it kept; the two about the receiving card each give a panel its card, and the product
+ * page's finds both.
  */
 
 test.describe.configure({ mode: 'serial' })
@@ -568,16 +570,211 @@ test('a backup on every data line is one tick: a second port and a second cable 
   await expect(backup).toContainText(`2 × ${reel}`)
 })
 
-test('a panel’s size is on its product page, where it can be put right', async ({ page }) => {
+/**
+ * The receiving card inside a panel (ADR 0210): the card that takes the panel's data, and a processor drives only the cards
+ * it knows. One of NovaStar's MX range joins the VX4S in the stock list here, named and filed as it is there: it drives only
+ * some of NovaStar's cards, where the VX4S drives them all.
+ */
+test('a panel’s receiving card is asked with its size, and a processor that doesn’t drive it is never offered', async ({ browser, request }) => {
+  await push(request, 'card-stock', [
+    ['model.create', { id: `mx30-${run}`, name: named('Novastar MX30'), tracking: 'bulk', isCase: false, valueCents: null, notes: '', department: 'video', category: 'LED Processor' }],
+    ['stock.set', { modelId: `mx30-${run}`, placeId: `bay-${run}`, caseId: null, qty: 2 }],
+    ['price.product', { modelId: `mx30-${run}`, dayCents: 15_000 }],
+  ])
+  const page = await (await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: shots ? 2 : 1 })).newPage()
+  const draft = await quoteFor(request, page, 'card')
+  await draft.getByRole('button', { name: 'Add LED screen' }).click()
+  const sheet = page.getByRole('dialog', { name: 'Add an LED screen' })
+  const form = sheet.getByRole('form', { name: 'Add an LED screen' })
+  await form.getByLabel('Width, m', { exact: true }).fill('4')
+  await form.getByLabel('Height, m', { exact: true }).fill('2')
+  // A panel that hasn't been used yet: its card is asked with its size, and is picked from a list, not typed.
+  const gloshine = form.getByRole('radio', { name: named('Gloshine LS 4.8 led panel') })
+  await gloshine.check()
+  const facts = form.getByRole('group', { name: new RegExp(`^One ${named('Gloshine LS 4.8 led panel')}`) })
+  await facts.getByLabel('Panel width, mm').fill('500')
+  await facts.getByLabel('Panel height, mm').fill('1000')
+  await facts.getByLabel('Pixels across').fill('104')
+  await facts.getByLabel('Pixels down').fill('208')
+  await facts.getByLabel('Weight of one panel, kg').fill('12')
+  await facts.getByLabel('Most power one panel draws, W').fill('300')
+  const card = facts.getByLabel('Receiving card')
+  await expect(card).toHaveValue('')
+  // NovaStar's one by one, an A5s and an A5s Plus apart, since different processors drive them; another maker's by the make.
+  await expect(card.getByRole('option')).toHaveText([
+    'Not known',
+    ...['A4s', 'A5s', 'A5s Plus', 'A7s', 'A7s Plus', 'A8s', 'A8s-N', 'A8s Pro', 'A9s', 'A10s Plus', 'A10s Plus-N', 'A10s Pro', 'B6s', 'MRV or DH series', 'Another NovaStar card'],
+    ...['Brompton', 'Colorlight', 'Linsn', 'Megapixel', 'Another make'],
+  ])
+  await expect(facts).toContainText('Its receiving card, named on the card inside the panel, says which processors drive it.')
+  await form.getByRole('radio', { name: 'Hung' }).check()
+
+  // Not known yet: every processor is offered, the one that drives any card first.
+  const takes = form.getByRole('region', { name: 'What it takes' })
+  const processor = takes.getByRole('list', { name: 'Kit to add to the quote' }).getByRole('listitem').nth(5)
+  const which = processor.getByRole('combobox', { name: 'Processor: which' })
+  await expect(processor.locator('.screen-part-name')).toHaveText('Processor')
+  await expect(which.getByRole('option')).toHaveText([named('Novastar vx4s Processor'), named('Novastar MX30')])
+  await expect(which).toHaveValue(`processor-${run}`)
+
+  // An A4s is a card the MX range doesn't drive: the MX30 goes from what's offered, and the part says which went and why.
+  await card.selectOption('A4s')
+  await expect(which).toHaveCount(0)
+  await expect(processor).toContainText(`1 × ${named('Novastar vx4s Processor')}`)
+  await expect(processor).toContainText(`${named('Novastar MX30')} isn't offered: it doesn't drive the A4s receiving card in this panel.`)
+  await takes.getByText('How it was worked out').click()
+  await expect(takes.locator('.screen-working')).toContainText(
+    "A processor drives only its own maker's receiving cards, and this panel's is NovaStar's. Its MX and KU processors drive only the A5s Plus, the A7s Plus, any A8s, the A10s Plus-N, the A10s Pro and the B6s; its others drive every NovaStar card."
+  )
+  if (shots) {
+    // The panel's facts with its card, beside the processor's part that the card decides.
+    await facts.evaluate((el) => el.scrollIntoView({ block: 'start' }))
+    await sheet.evaluate((d) => d.scrollBy(0, -96))
+    await shot(page, 'card-desk')
+  }
+  // Another maker's card: nothing we hold drives it, which is said in place of a processor, and the part can't be ticked.
+  await card.selectOption('Brompton')
+  await expect(processor).toContainText('No processor in the stock list drives the Brompton receiving card in this panel.')
+  await expect(processor.getByRole('checkbox')).toBeDisabled()
+  await card.selectOption('A4s')
+  await expect(processor.getByRole('checkbox')).toBeChecked()
+
+  // Kept on the panel's product with its size: the next screen of it asks nothing, and still leaves the MX out.
+  await form.getByRole('button', { name: 'Add to quote' }).click()
+  await expect(sheet).toHaveCount(0)
+  await expect(page.locator('.conn')).toHaveText('Up to date')
+  await draft.getByRole('button', { name: 'More to add…' }).click()
+  await draft.getByRole('button', { name: 'Add LED screen' }).click()
+  await expect(gloshine).toBeChecked()
+  // Sixteen of the 40 are on this quote's first screen.
+  await expect(gloshine).toHaveAccessibleDescription('500 × 1,000 mm, 104 × 208 pixels · 4.8 mm pitch · €18.00 a day · 24 free')
+  await expect(form.getByLabel('Receiving card')).toHaveCount(0)
+  await expect(form.getByText('Not on this panel’s product yet')).toHaveCount(0)
+  await form.getByLabel('Width, m', { exact: true }).fill('6')
+  await form.getByLabel('Height, m', { exact: true }).fill('3')
+  await form.getByRole('radio', { name: 'Hung' }).check()
+  await expect(processor).toContainText(`1 × ${named('Novastar vx4s Processor')}`)
+  await expect(processor).toContainText(`${named('Novastar MX30')} isn't offered: it doesn't drive the A4s receiving card in this panel.`)
+
+  // A card given wrong is put right from the line that says what it left out: the panel's facts open on its card.
+  if (shots) {
+    await processor.evaluate((el) => el.scrollIntoView({ block: 'center' }))
+    await shot(page, 'card-fix-desk')
+  }
+  await processor.getByRole('button', { name: 'Change the card' }).click()
+  const kept = form.getByLabel('Receiving card')
+  await expect(kept).toBeFocused()
+  await expect(kept).toHaveValue('A4s')
+  await expect(processor.getByRole('button', { name: 'Change the card' })).toHaveCount(0)
+  await kept.selectOption('A5s Plus')
+  await expect(which.getByRole('option')).toHaveText([named('Novastar vx4s Processor'), named('Novastar MX30')])
+  await expect(processor).not.toContainText('offered')
+})
+
+test('a panel that has its size is given its card from the builder, and a screen already quoted says what that changes and why', async ({ browser, request }) => {
+  const page = await (await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: shots ? 2 : 1, hasTouch: true, isMobile: true })).newPage()
+  const draft = await quoteFor(request, page, 'card-later')
+  await draft.getByRole('button', { name: 'Add LED screen' }).click()
+  const sheet = page.getByRole('dialog', { name: 'Add an LED screen' })
+  const form = sheet.getByRole('form', { name: 'Add an LED screen' })
+  await form.getByLabel('Width, m', { exact: true }).fill('5')
+  await form.getByLabel('Height, m', { exact: true }).fill('3')
+  await form.getByRole('radio', { name: named('Absen NT 3.9') }).check()
+  await form.getByRole('radio', { name: 'Hung' }).check()
+  // Its size was given in the first test, before cards were asked for: what's missing is said under the panels, with the way to give it.
+  await expect(form.locator('.screen-panel-gaps')).toHaveText('Not on this panel’s product yet: its receiving card. Add it')
+
+  // Until it's given every processor is offered. An MX picked all the same asks for the card to be looked at, and goes on the quote.
+  const part = (within: Locator) => within.getByRole('list', { name: 'Kit to add to the quote' }).getByRole('listitem').nth(5)
+  const which = part(form).getByRole('combobox', { name: 'Processor: which' })
+  await expect(which).toHaveValue(`processor-${run}`)
+  await expect(part(form).locator('.check')).toHaveCount(0)
+  await which.selectOption(`mx30-${run}`)
+  await expect(part(form).locator('.check')).toContainText("Check the panel's receiving card, which isn't given: this drives only the A5s Plus, the A7s Plus, any A8s, the A10s Plus-N, the A10s Pro and the B6s.")
+  await form.getByRole('button', { name: 'Add to quote' }).click()
+  await expect(sheet).toHaveCount(0)
+  const head = draft.getByRole('button', { name: 'Line 1: LED screen 5 × 3 m, hung, change the screen' })
+  await expect(head).toBeVisible()
+  await expect(draft.locator('.save-state')).toHaveText('Saved')
+  await expect(page.locator('.conn')).toHaveText('Up to date')
+
+  // Opened from its line it's as the quote has it, the MX with it. "Add it" asks for the panel's facts as they're kept, with its card to pick.
+  await head.click()
+  const changing = page.getByRole('dialog', { name: 'Change the LED screen' })
+  const again = changing.getByRole('form', { name: 'Change the LED screen' })
+  const does = again.getByRole('group', { name: 'What this changes on the quote' })
+  await expect(does).toContainText('Nothing: the screen is as the quote has it.')
+  await expect(part(again).getByRole('combobox', { name: 'Processor: which' })).toHaveValue(`mx30-${run}`)
+  await again.getByRole('button', { name: 'Add it' }).click()
+  const facts = again.getByRole('group', { name: new RegExp(`^One ${named('Absen NT 3.9')}`) })
+  await expect(facts.getByLabel('Panel width, mm')).toHaveValue('500')
+  const card = facts.getByLabel('Receiving card')
+  await expect(card).toHaveValue('')
+  // The one thing missing is where the press lands: in view, and with the focus.
+  await expect(card).toBeFocused()
+  await expect(card).toBeInViewport({ ratio: 1 })
+  if (shots) {
+    await card.scrollIntoViewIfNeeded()
+    await shot(page, 'card-phone')
+  }
+
+  // An A5s: the MX drives only its sister, the A5s Plus, which is the thing to look for on the card. The processor that does
+  // drive it takes the MX's place, still ticked, and what that does to the quote is listed with the reason.
+  await card.selectOption('A5s')
+  const why = `${named('Novastar MX30')} isn't offered: it doesn't drive the A5s receiving card in this panel, only the A5s Plus.`
+  await expect(part(again).getByRole('checkbox')).toBeChecked()
+  await expect(part(again)).toContainText(`1 × ${named('Novastar vx4s Processor')}`)
+  await expect(part(again)).toContainText(why)
+  await expect(does.getByRole('listitem')).toHaveText([`Added: 1 × ${named('Novastar vx4s Processor')}.`, `Taken off: 1 × ${named('Novastar MX30')}.`])
+  await expect(does).toContainText(why)
+  if (shots) {
+    await does.scrollIntoViewIfNeeded()
+    await shot(page, 'card-change-phone')
+  }
+  // The new field and what it says fit the narrowest phone: nothing runs off the side.
+  await page.setViewportSize({ width: 320, height: 640 })
+  await expect.poll(async () => Math.round((await changing.boundingBox())!.width)).toBe(320)
+  await card.scrollIntoViewIfNeeded()
+  expect(await runsOff(changing)).toEqual({ sideways: 0, past: [] })
+  await does.scrollIntoViewIfNeeded()
+  expect(await runsOff(changing)).toEqual({ sideways: 0, past: [] })
+  await page.setViewportSize({ width: 390, height: 844 })
+
+  // Its sister is a card the MX drives: the screen is as the quote has it again, and nothing asks for a look.
+  await card.selectOption('A5s Plus')
+  await expect(does).toContainText('Nothing: the screen is as the quote has it.')
+  await expect(part(again).getByRole('combobox', { name: 'Processor: which' })).toHaveValue(`mx30-${run}`)
+  await expect(part(again)).not.toContainText('receiving card')
+
+  // Updated as an A5s, the card is kept on the panel's product and the quote has the processor that drives it.
+  await card.selectOption('A5s')
+  await again.getByRole('button', { name: 'Update the screen' }).click()
+  await expect(changing).toHaveCount(0)
+  await expect(page.getByRole('region', { name: 'Notifications' })).toContainText('Changed LED screen 5 × 3 m, hung')
+  // The draft saves itself, the screen with it.
+  await expect(draft.locator('.save-state')).toHaveText('Saved')
+  await expect(page.locator('.conn')).toHaveText('Up to date')
+  await page.reload()
+  await expect(page.locator('.conn')).toHaveText('Up to date')
+  await head.click()
+  await expect(does).toContainText('Nothing: the screen is as the quote has it.')
+  await expect(again.getByLabel('Receiving card')).toHaveCount(0)
+  await expect(again.locator('.screen-panel-gaps')).toHaveCount(0)
+  await expect(part(again)).toContainText(`1 × ${named('Novastar vx4s Processor')}`)
+  await expect(part(again)).toContainText(why)
+})
+
+test('a panel’s size and receiving card are on its product page, where they can be put right', async ({ page }) => {
   await page.goto(`/#stock/product/panel-${run}`)
   await expect(page.locator('.conn')).toHaveText('Up to date')
-  // What the builder was told the first time the panel was used.
+  // What the builder was told: its size the first time the panel was used, and its card since.
   const row = page.getByRole('region', { name: 'Details' }).locator('.panel-fact')
-  await expect(row).toContainText('500 × 500 mm, 128 × 128 pixels · 3.9 mm pitch')
-  await row.getByRole('button', { name: 'Change its size' }).click()
-  const form = row.getByRole('form', { name: `The size of one ${named('Absen NT 3.9')}` })
+  await expect(row).toContainText('500 × 500 mm, 128 × 128 pixels · 3.9 mm pitch · A5s receiving card')
+  await row.getByRole('button', { name: 'Change its size or card' }).click()
+  const form = row.getByRole('form', { name: `The size and receiving card of one ${named('Absen NT 3.9')}` })
   await expect(form.getByLabel('Panel width, mm')).toBeFocused()
   await expect(form.getByLabel('Panel width, mm')).toHaveValue('500')
+  await expect(form.getByLabel('Receiving card')).toHaveValue('A5s')
   // Pixels are given both ways or not at all, said on the box that's missing.
   await form.getByLabel('Pixels down').fill('')
   await form.getByRole('button', { name: 'Save' }).click()
@@ -585,13 +782,26 @@ test('a panel’s size is on its product page, where it can be put right', async
   await expect(form.getByLabel('Pixels down')).toBeFocused()
   await form.getByLabel('Pixels down').fill('256')
   await form.getByLabel('Panel height, mm').fill('1000')
+  // "Not known" is an answer too, and is said as the card not being given.
+  await form.getByLabel('Receiving card').selectOption('')
   await form.getByRole('button', { name: 'Save' }).click()
-  await expect(row).toContainText('500 × 1,000 mm, 128 × 256 pixels · 3.9 mm pitch')
+  await expect(row).toContainText('500 × 1,000 mm, 128 × 256 pixels · 3.9 mm pitch · receiving card not given')
+  await expect(form).toHaveCount(0)
+  // And the card is put right here as the size is.
+  await row.getByRole('button', { name: 'Change its size or card' }).click()
+  await expect(form.getByLabel('Receiving card')).toHaveValue('')
+  await form.getByLabel('Receiving card').selectOption('A4s')
+  if (shots) await shot(page, 'panel-card-on-its-product')
+  await form.getByRole('button', { name: 'Save' }).click()
+  await expect(row).toContainText('500 × 1,000 mm, 128 × 256 pixels · 3.9 mm pitch · A4s receiving card')
   await expect(form).toHaveCount(0)
   if (shots) await shot(page, 'panel-on-its-product')
 
-  // A product that reads like a panel and hasn't its size yet says so, and one that isn't a panel has no such row.
+  // The panel given its size and card in the builder has both here.
   await page.goto(`/#stock/product/second-${run}`)
+  await expect(page.getByRole('region', { name: 'Details' }).locator('.panel-fact')).toContainText('500 × 1,000 mm, 104 × 208 pixels · 4.8 mm pitch · A4s receiving card')
+  // A product that reads like a panel and hasn't its size yet says so, and one that isn't a panel has no such row.
+  await page.goto(`/#stock/product/hired-${run}`)
   await expect(page.getByRole('region', { name: 'Details' }).locator('.panel-fact')).toContainText('Size not given')
   await page.goto(`/#stock/product/truss2-${run}`)
   await expect(page.getByRole('region', { name: 'Details' })).toContainText('Rigging')

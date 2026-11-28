@@ -1,9 +1,10 @@
-import { looksLikePanel, panelPitch, panelWords, type ModelView } from '@sh/shared'
+import { cardWords, looksLikePanel, panelPitch, panelWords, type ModelView } from '@sh/shared'
 import { useRef, useState, type FormEvent } from 'react'
 import { Refusal, useAct } from '../act.tsx'
 import { refuseField, settleRefusals } from '../required.ts'
 import { client } from '../sync.ts'
 import { UnitBox } from '../UnitBox.tsx'
+import { CardField } from './CardField.tsx'
 import { readPanel, typedFrom, type PanelField, type PanelTyped } from './panelTyped.ts'
 
 /**
@@ -11,6 +12,9 @@ import { readPanel, typedFrom, type PanelField, type PanelTyped } from './panelT
  * down, which the screen builder on a quote works a screen out from. The builder asks for them the first time a panel
  * is used; here they're seen, and put right. The row is there for a product that has them, or one that reads like a
  * panel that hasn't yet (led-panel.ts), and for nothing else: a truss or a cable never shows it.
+ *
+ * Its receiving card is with them (ADR 0210): which card is inside the panel, which says which processors drive it. A
+ * panel that hasn't one says so, since until it has, the builder offers every processor for it.
  *
  * A panel's weight and power are with the rest of its size, under Change details, as every product's are.
  */
@@ -62,16 +66,19 @@ export function PanelFact({ m, mayChange }: { m: ModelView; mayChange: boolean }
       <dd>
         {m.panel ? <b>{panelWords(m.panel)}</b> : 'Size not given'}
         {pitch !== null && ` · ${pitch} mm pitch`}
+        {m.panel && ` · ${m.panel.card ? cardWords(m.panel.card) : 'receiving card not given'}`}
         {mayChange && !typed && (
-          <>
-            {' · '}
+          // Under its facts where it has them: with the card they run to a line or more, and a link at the end of a line that
+          // wraps leaves its dot behind.
+          <span className={m.panel ? 'panel-change' : undefined}>
+            {!m.panel && ' · '}
             <button type="button" className="link" onClick={() => setTyped(typedFrom(m))}>
-              {m.panel ? 'Change its size' : 'Give its size'}
+              {m.panel ? 'Change its size or card' : 'Give its size'}
             </button>
-          </>
+          </span>
         )}
         {typed && (
-          <form className="panel-add" ref={form} onSubmit={save} noValidate aria-label={`The size of one ${m.name}`}>
+          <form className="panel-add" ref={form} onSubmit={save} noValidate aria-label={`The size and receiving card of one ${m.name}`}>
             <div className="screen-pair">
               {box('widthMm', 'Panel width', 'mm')}
               {box('heightMm', 'Panel height', 'mm')}
@@ -80,7 +87,13 @@ export function PanelFact({ m, mayChange }: { m: ModelView; mayChange: boolean }
               {box('pixelsW', 'Pixels across')}
               {box('pixelsH', 'Pixels down')}
             </div>
-            <p className="hint">One panel, as it's built into a screen. An LED screen on a quote is worked out from it in whole panels.</p>
+            <div className="screen-pair">
+              <CardField value={typed.card} onChange={(card) => setTyped((now) => now && { ...now, card })} />
+            </div>
+            <p className="hint">
+              One panel, as it's built into a screen. An LED screen on a quote is worked out from it in whole panels, and only the processors that drive its receiving card are offered for it. The card is named on the card inside the
+              panel.
+            </p>
             <div className="actions">
               <button type="submit" className="primary">
                 Save
