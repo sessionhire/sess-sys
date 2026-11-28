@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { quoteToWire, type PanelFacts } from '../src/index.ts'
 import { CIRCUIT_W, keptPlan, PORT_PIXELS, screenPlan, screenWiring, type PanelAt, type ScreenPicks, type ScreenProduct, type ScreenWiring } from '../src/led-screen.ts'
-import { quoteWiring, screensOn, wiringPaper, wiringSheet, type WiringLine } from '../src/led-wiring.ts'
+import { MOST_WIRED_PANELS, quoteWiring, screensOn, wiringPaper, wiringSheet, type WiringLine } from '../src/led-wiring.ts'
 
 /**
  * The crew's wiring plan (ADR 0212): every data line and power circuit of a screen laid out by the figures that counted
@@ -369,6 +369,11 @@ describe("the crew's wiring plan", () => {
       expect(sheetOf({}, [mystery.id, distro.id], [absen, distro, mystery, reel]).warns).toEqual(["Mystery box processor isn't a processor with figures known here, so the lines are laid at 650,000 pixels each and numbered in turn. Check them against the processor."])
       // Its panel is gone from the stock list.
       expect(sheetOf({ panel: 'gone' }, [], held)).toMatchObject({ screens: [], warns: ["Its panel isn't in the stock list with a size any more, so its wiring can't be drawn. Open the screen on the quote and choose its panel again."] })
+      // A screen far past any that is hired, as a slip on the quote makes: said, and not worked out. Up to the most, it is drawn.
+      expect(MOST_WIRED_PANELS).toBe(10_000)
+      expect(sheetOf({ cols: 400, rows: 26 }, [vx4s.id, distro.id], held)).toMatchObject({ screens: [], facts: [], wide: 0, warns: ["At 10,400 panels this is more than a wiring plan is drawn for, which is 10,000. Check the screen's size on the quote."] })
+      expect(wiringSheet(line({ id: 's', qty: 90, screen }) as Parameters<typeof wiringSheet>[0], new Set([vx4s.id]), held).warns[0]).toBe("At 10,080 panels this is more than a wiring plan is drawn for, which is 10,000. Check the screen's size on the quote.")
+      expect(sheetOf({ cols: 100, rows: 100 }, [mx40.id, distro.id], held).screens).toHaveLength(1)
       // A name with a mark in it is drawn as text.
       const odd = { ...absen, name: 'Absen <b>"NT"</b> & co' }
       expect(sheetOf({}, [vx4s.id], [odd, ...held.slice(1)]).facts[0]).toBe('16 panels across by 7 down of Absen <b>"NT"</b> & co: 112 panels.')

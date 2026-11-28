@@ -30,6 +30,9 @@ waiting on someone.
   has the ways, and the plan says when that is more than the fewest.
 - Put right in the builder: a processor with one port is no longer counted
   as carrying a line with its backup.
+- A line of more than 10,000 panels isn't worked out: the biggest screen the
+  form allows took a second and a half and three megabytes to draw, which a
+  slip on the quote could ask of the server.
 
 **Checked**
 

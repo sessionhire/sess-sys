@@ -208,11 +208,22 @@ export function quoteWiring(lines: readonly WiringLine[], models: readonly Scree
   return screensOn(lines).map(({ head, had }) => wiringSheet(head, had, models, turned))
 }
 
+/**
+ * The most panels a plan is worked out and drawn for, over every screen on its line. It is several times the biggest
+ * screen anybody hires (26 m by 10 m of half-metre panels is 1,040), and what keeps a slip on the quote, 400 across for
+ * 40, from stalling a phone or the server: the builder lets a screen be 400 by 200, which is a second and a half of sums
+ * and three megabytes of drawing.
+ */
+export const MOST_WIRED_PANELS = 10_000
+
 /** One screen's wiring plan, from its line on the quote and the products on the lines under it. */
 export function wiringSheet(head: WiringLine & { screen: NonNullable<WiringLine['screen']> }, had: ReadonlySet<string>, models: readonly ScreenProduct[], turned = false): WiringSheet {
-  const kept = keptPlan(head.screen, head.qty, had, models)
   const usual: ScreenFed = head.screen.stands === 'ground' ? 'bottom' : 'top'
   const fed: ScreenFed = turned ? (usual === 'top' ? 'bottom' : 'top') : usual
+  const panels = head.screen.cols * head.screen.rows * Math.max(1, head.qty)
+  if (panels > MOST_WIRED_PANELS)
+    return { id: head.id, title: head.what, wide: 0, facts: [], warns: [`At ${num(panels)} panels this is more than a wiring plan is drawn for, which is ${num(MOST_WIRED_PANELS)}. Check the screen's size on the quote.`], screens: [], notes: [], fed }
+  const kept = keptPlan(head.screen, head.qty, had, models)
   if (!kept)
     return { id: head.id, title: head.what, wide: 0, facts: [], warns: ["Its panel isn't in the stock list with a size any more, so its wiring can't be drawn. Open the screen on the quote and choose its panel again."], screens: [], notes: [], fed }
   const w = kept.plan.wires

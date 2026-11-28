@@ -104,7 +104,9 @@ only where its role sees money. So the people the drawing is for are the people 
     with no power no circuits. A quote with no processor under the screen has its ports numbered as the builder's
     choice would carry them, and says so; one with no distro, or a distro whose name doesn't say its ways, has its
     circuits numbered and not given a way. A panel gone from the stock list has no plan and says to open the screen
-    on the quote.
+    on the quote. A line of more than 10,000 panels isn't worked out at all and says to check its size: that is
+    several times any screen that is hired, and it is what a slip on the quote makes (400 across for 40), which
+    would otherwise stall a phone, or the server for everybody.
 
 13. **A processor with one port can't take a backup, and the builder now knows it.** Laying out every screen found
     it: with a Brompton Tessera T1, which has a single port, the builder counted a line "with a backup". It is no
