@@ -68,6 +68,25 @@ test.beforeAll(async ({ request }) => {
   ])
 })
 
+// What the last test adds to the stock list is taken back out when the file is done, so that a second go at it starts as the
+// first did: the processor it lists from the builder is named as a hire company names it, with none of this run's letters.
+const LISTED = ['Brompton Tessera SX40', 'Brompton Tessera SQ200']
+type Kept = { entity: string; id: string; data: { name?: string; mistake?: boolean; projectId?: string; dryHire?: boolean; department?: string; category?: string } | null }
+/** Every record the server keeps. Each change comes back, the newest last: a record is as its last one leaves it. */
+const kept = async (request: APIRequestContext) => [...new Map(((await (await request.get('/api/sync/pull?after=0')).json()) as { changes: Kept[] }).changes.map((c) => [`${c.entity} ${c.id}`, c])).values()]
+test.afterAll(async ({ request }) => {
+  const added = (all: Kept[]) => all.filter((c) => c.entity === 'model' && c.data && !c.data.mistake && (LISTED.includes(c.data.name ?? '') || [`v4st-${run}`, `wide-${run}`, `uhd-${run}`].includes(c.id)))
+  const all = await kept(request)
+  const back = added(all)
+  if (!back.length) return
+  // A product on a job's kit can't be taken back, so the kit its screen put on the job comes off first.
+  const kit = all.filter((c) => c.entity === 'kitLine' && c.data?.projectId === `job-${run}-hire`)
+  const key = `back-${Date.now()}`
+  const mutations = [...kit.map((c) => ['kit.remove', { id: c.id }] as const), ...back.map((c) => ['model.mistake', { id: c.id }] as const)]
+  await request.post('/api/sync/push', { data: { clientId: `led-${run}-${key}`, mutations: mutations.map(([name, args], i) => ({ id: `led-${run}-${key}-${i}`, name, args, createdAt: new Date().toISOString() })) } })
+  expect(added(await kept(request)).map((c) => c.data?.name)).toEqual([])
+})
+
 /** How far a sheet scrolls sideways, and whatever in it reaches past its own right edge: nothing should, at any width. */
 const runsOff = (sheet: Locator) =>
   sheet.evaluate((d) => {
@@ -856,4 +875,110 @@ test('a part with long-named products to choose from never makes the sheet scrol
       await shot(page, `builder-phone-${width}-long-names`)
     }
   }
+})
+
+test('the processor’s line says where a picture is scaled up and what to hire, and a processor to hire is listed from it as dry hire', async ({ browser, request }) => {
+  // A panel on a card no MX drives and one hired in on Brompton cards, each with its size on its product, and the biggest
+  // processor we hold. ROE's V4ST is as its brochure gives it: the hired screen the research worked through, 26 metres by 10.
+  const more = { tracking: 'bulk', isCase: false, valueCents: null, notes: '', department: 'video' }
+  await push(request, 'hire-stock', [
+    ['model.create', { ...more, id: `wide-${run}`, name: named('Gloshine LS 4.8 wide led panel'), category: 'Video equipment', weightKg: 12, powerW: 300, panel: { widthMm: 1000, heightMm: 500, pixelsW: 208, pixelsH: 104, card: 'A4s' } }],
+    ['model.create', { ...more, id: `v4st-${run}`, name: named('ROE Vanish V4ST led panel'), category: 'Video equipment', dryHire: true, supplier: 'PixelHire', weightKg: 27.5, powerW: 700, panel: { widthMm: 1000, heightMm: 1000, pixelsW: 216, pixelsH: 216, card: 'Brompton' } }],
+    ['model.create', { ...more, id: `uhd-${run}`, name: named('Novastar UHD Jnr'), category: 'LED Processor' }],
+    ['stock.set', { modelId: `wide-${run}`, placeId: `bay-${run}`, caseId: null, qty: 60 }],
+    ['stock.set', { modelId: `uhd-${run}`, placeId: `bay-${run}`, caseId: null, qty: 1 }],
+    ['price.product', { modelId: `wide-${run}`, dayCents: 1_800 }],
+    ['price.product', { modelId: `v4st-${run}`, dayCents: 4_000 }],
+    ['price.product', { modelId: `uhd-${run}`, dayCents: 25_000 }],
+  ])
+  const page = await (await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: shots ? 2 : 1 })).newPage()
+  const draft = await quoteFor(request, page, 'hire')
+  await draft.getByRole('button', { name: 'Add LED screen' }).click()
+  const sheet = page.getByRole('dialog', { name: 'Add an LED screen' })
+  const form = sheet.getByRole('form', { name: 'Add an LED screen' })
+  await form.getByLabel('Width, m', { exact: true }).fill('12')
+  await form.getByLabel('Height, m', { exact: true }).fill('3')
+  await form.getByRole('radio', { name: named('Gloshine LS 4.8 wide led panel') }).check()
+  await form.getByRole('radio', { name: 'Hung' }).check()
+  const takes = form.getByRole('region', { name: 'What it takes' })
+  const part = (name: string) => takes.getByRole('list', { name: 'Kit to add to the quote' }).getByRole('listitem').filter({ has: page.locator('.screen-part-name', { hasText: new RegExp(`^${name}$`) }) })
+  const processor = part('Processor')
+  const which = processor.getByRole('combobox', { name: 'Processor: which' })
+
+  // 12 metres of a 4.8 mm panel is 2,496 pixels wide. A VX4S drives that, from a picture no wider than 1,920: its line says
+  // so, and names the one of ours that takes a picture as big as the screen.
+  await which.selectOption(`processor-${run}`)
+  await expect(processor.locator('.check')).toHaveText(
+    `It takes in a picture of 1,920 × 1,200 pixels at most, and scales that up to fill this screen, which is 2,496 × 624. ${named('Novastar UHD Jnr')} takes one of 3,840 × 2,160, enough to show it pixel for pixel.`
+  )
+  if (shots) {
+    await processor.evaluate((el) => el.scrollIntoView({ block: 'center' }))
+    await shot(page, 'scaled-up-desk')
+  }
+  // Picked, that one has nothing to say of it. One of ours drives the screen, so there's nothing to hire, and fibre is offered.
+  await which.selectOption(`uhd-${run}`)
+  await expect(processor.locator('.check')).toHaveCount(0)
+  await expect(processor.locator('.screen-part-hire')).toHaveCount(0)
+  await expect(part('Fibre to the screen')).toHaveCount(1)
+
+  // The hired screen, on Brompton cards: nothing in the stock list drives it, so the part can't be ticked, and says what to hire:
+  // the one that drives it whole, or two of the next size down, each with the boxes its lines leave by and why that many.
+  await form.getByLabel('Width, m', { exact: true }).fill('26')
+  await form.getByLabel('Height, m', { exact: true }).fill('10')
+  await form.getByRole('radio', { name: named('ROE Vanish V4ST led panel') }).check()
+  await expect(processor).toContainText('No processor in the stock list drives the Brompton receiving card in this panel.')
+  await expect(processor.getByRole('checkbox')).toBeDisabled()
+  const hire = processor.locator('.screen-part-hire')
+  const whole = '1 × Brompton Tessera SQ200 with 3 XD boxes and 1 QD-S box, licensed for 18 million pixels or more. Drives 36 million pixels; this screen has 12,130,560 in 26 data lines.'
+  await expect(hire).toHaveText([
+    `To hire for it: ${whole} List it as dry hire`,
+    'Or 2 × Brompton Tessera SX40 with 4 XD boxes. One drives a picture 4,096 pixels wide at most and this screen is 5,616: 2 side by side, each driving part of it. List it as dry hire',
+  ])
+  // Its data lines are counted as that processor carries them, and its cables start at a box.
+  await expect(part('Data cables')).toContainText('One for each of the 26 data lines, from its XD box to the screen.')
+  // A fibre converter in the stock list is NovaStar's: fibre to the screen isn't offered for this panel, and the working says why.
+  await expect(part('Fibre to the screen')).toHaveCount(0)
+  await takes.getByText('How it was worked out').click()
+  await expect(takes.locator('.screen-working')).toContainText("Fibre to the screen isn't offered: a fibre converter in the stock list is taken as NovaStar's, and this panel's receiving card is Brompton's.")
+  if (shots) {
+    await processor.evaluate((el) => el.scrollIntoView({ block: 'center' }))
+    await shot(page, 'hire-desk')
+  }
+  // On a phone the long line and its button wrap inside the sheet: nothing runs off its edge.
+  for (const [width, height] of [[320, 640], [390, 844], [1440, 900]] as const) {
+    await page.setViewportSize({ width, height })
+    await expect.poll(async () => Math.round((await sheet.boundingBox())!.x + (await sheet.boundingBox())!.width)).toBe(width)
+    await processor.scrollIntoViewIfNeeded()
+    expect({ width, ...(await runsOff(sheet)) }).toEqual({ width, sideways: 0, past: [] })
+    if (shots && width === 390) {
+      await processor.evaluate((el) => el.scrollIntoView({ block: 'center' }))
+      await shot(page, 'hire-phone')
+    }
+  }
+
+  // Listing one is a press: it's a dry hire product in the stock list under that name, a pop-up says so, and the part now has it,
+  // ticked, with no price yet. The focus goes to its tick, since the button went with the press.
+  await hire.nth(1).getByRole('button', { name: 'List Brompton Tessera SX40 as dry hire' }).click()
+  await expect(page.getByRole('region', { name: 'Notifications' })).toContainText('Brompton Tessera SX40 is in the stock list')
+  await expect(processor).toContainText('2 × Brompton Tessera SX40')
+  await expect(processor.getByRole('checkbox')).toBeChecked()
+  await expect(processor.getByRole('checkbox')).toBeFocused()
+  await expect(processor.locator('.amount')).toHaveText('No price yet')
+  await expect(processor.locator('.check')).toHaveText("Its data lines leave by 4 XD boxes on fibre, 10 lines to a box. Those aren't counted here: add them where they're priced apart from the processor.")
+  // One of the next size up would still do it with fewer, and is still said.
+  await expect(hire).toHaveText([`Hired in, fewer would drive it: ${whole} List it as dry hire`])
+  if (shots) {
+    await processor.evaluate((el) => el.scrollIntoView({ block: 'center' }))
+    await shot(page, 'hire-listed-desk')
+  }
+
+  // On the quote it's a line of the screen's kit like any other, to price there.
+  await form.getByRole('button', { name: 'Add to quote' }).click()
+  await expect(sheet).toHaveCount(0)
+  const group = draft.getByRole('group', { name: 'LED screen', exact: true })
+  await expect(group.getByText('Brompton Tessera SX40', { exact: true })).toBeVisible()
+  await expect(draft.locator('.save-state')).toHaveText('Saved')
+  // And in the stock list it's dry hire, filed with the processors.
+  const listed = (await kept(request)).filter((c) => c.entity === 'model' && c.data?.name === 'Brompton Tessera SX40' && !c.data.mistake)
+  expect(listed.map((c) => [c.data?.dryHire, c.data?.department, c.data?.category])).toEqual([[true, 'video', 'LED Processor']])
 })

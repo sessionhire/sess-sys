@@ -420,7 +420,8 @@ what step 4 counts, built in 1.247.0.
 ### Past an MX40 Pro
 
 The bigger units of the range are built from cards and send everything by
-fibre, so they come in with step 5, as things to hire. An MX2000 Pro loads up
+fibre, so they would only ever be hired. Step 5 doesn't suggest them: what
+one loads depends on the cards fitted to it. An MX2000 Pro loads up
 to 35 million pixels at 60 Hz and an MX6000 Pro up to 141 million. Each fibre
 output card in one makes a picture of 8,192 × 2,160, which is 17.7 million
 pixels, and feeds 40 data lines through four CVT10 Pros. The CX40 Pro is an
@@ -518,6 +519,13 @@ and no processor more than 2,000
 runs the backup loop, and the SX40 and SQ200 can run a second processor as a
 standby.
 
+Each lays its panels out on a canvas, and a screen has to fit it. From each
+unit's data sheet: 1,920 × 1,080 on the T1 and the S4 (the T1 has a few
+custom ones too, 2,880 × 720 and 1,080 × 1,920 among them), 4,096 × 2,160 on
+the S8 and the SX40, and 8,192 × 4,320 on the SQ200. The builder holds a
+screen to those, and on the T1 to 2,880 either way, since its one line
+carries 525,000 pixels at most whatever the shape.
+
 ### Colorlight and Linsn
 
 Colorlight's processors drive only Colorlight cards. The
@@ -580,6 +588,14 @@ What it asks of the builder, for steps 3 and 5: a hired panel says which
 makes of processing it is built for, the builder offers none of ours for it,
 and the line says what to hire, "2 Brompton SX40 and 4 XD", with the reason.
 
+Both are built, in 1.248.0 and 1.249.0. With the panel's card given as
+Brompton's, the processor's line reads "To hire for it: 1 × Brompton Tessera
+SQ200 with 3 XD boxes and 1 QD-S box, licensed for 18 million pixels or
+more", and then "Or 2 × Brompton Tessera SX40 with 4 XD boxes". With a backup
+on every line it is six XD boxes either way. Given as Colorlight's, it reads
+"2 × Colorlight X16". Beside each is "List it as dry hire", which puts it in
+the stock list for the quote to price.
+
 The V4ST's figures are from ROE's
 [brochure](https://www.roevisual.com/uploads/files/Product%20File/Vanish%20ST/vanish-st-brochure-nov-7_-2025.pdf)
 of November 2025. Brompton's are from its
@@ -625,14 +641,15 @@ as the others: its name says NovaStar.
   once.
 - **It assumes 60 Hz in 8-bit colour.** That is the right default. A 10-bit or
   120 Hz show carries half as much on a line or less.
-- **It doesn't match the processor's make to the panel.** A Brompton or
-  Colorlight unit in the stock list would be offered for a NovaStar panel.
+- **It didn't match the processor's make to the panel (put right in
+  1.248.0).** A Brompton or Colorlight unit in the stock list would have been
+  offered for a NovaStar panel.
 - **It didn't send the right one of ours.** With no figures for the bigger
   three, a screen past a VX4S was given two of them side by side, when an
   MX30 drives it whole with one picture and no join. The builder now sends
   the smallest of ours that drives the screen, which is built with step 1.
-  What is left for step 5 is small: a note when a picture is stretched from
-  HD, and what to hire past our biggest.
+  What was left for step 5, a note when a picture is stretched from HD and
+  what to hire past our biggest, is built in 1.249.0.
 - **Three MX figures were out of date (put right in 1.245.5).** Step 1 took
   the MX30 and the MX40 Pro from their first sheets. NovaStar's wiki gives
   the MX40 Pro 9 million pixels, not 8.8. It gives both a widest and tallest
@@ -649,21 +666,21 @@ as the others: its name says NovaStar.
 | 2 | Data lines as they are cabled, and what takes them to the screen. Built in 1.246.0 | "4 data lines" in the screen's facts, and how they lie beside the cables: "A line takes 4 columns of panels." A long data cable for every line, picked from the lengths in the stock list, or one tick, "Fibre to the screen", which swaps them for CVT Pros, the fibre reel and a short cable for every line. It also settles MX30 or MX40 where a screen fits one by pixels and not by ports: an MX line is counted at its own 659,722 pixels and no panel thinner than 128, and where an MX30 has the ports only if lines run on from one column into the next, the line says so. With the tick on, an MX40 Pro is counted with all 40 ports | None | Medium |
 | 3 | Processors matched to the panel's receiving card. Built in 1.248.0 | A panel says which card it has, picked from a list and kept on its product: in the builder the first time the panel is used, or on its product's page. An MX30 or MX40 Pro is offered only for the cards it drives, and another maker's processor never for ours. The processor's line says which were left out and why: "Novastar MX30 and Novastar MX40 aren't offered: they don't drive the A4s receiving card in this panel." Until a panel's card is given every processor is offered, one that drives any card first, and an MX sent all the same asks for the card to be checked | Once for each panel | Medium |
 | 4 | Backup lines. Built in 1.247.0 | One tick, "Backup on every data line", which says what it would add before it is pressed. Every line takes a second port and a second cable: as many long cables again, or by fibre as many short ones with converters and fibre of their own. An MX40 Pro keeps all 20 lines by fibre, in its 40-port mode. On any other the ports halve, and a bigger processor or a second one is sent when they run out. The quote says "a backup on every data line" under the screen's line | One tick, off the first time and kept as it was left | Small |
-| 5 | The right one of ours, and what to hire past them | The smallest of ours that drives the screen whole is offered first, which is built with step 1. A note when a VX4S or NovaPro HD would stretch a picture wider than HD, naming the one of ours that shows it pixel for pixel. Past our biggest, or where nothing of ours drives the panel's card, a hired unit added as a line to price. About 35 processors known by name, other makers' among them; one the list doesn't know asks once for its pixels and ports, as a panel does | None on the quote. The office lists what it hires. Once for each unknown processor | Medium |
+| 5 | The right one of ours, and what to hire past them. Built in 1.249.0, bar its last part | The smallest of ours that drives the screen whole is offered first, which is built with step 1. A processor that takes in a smaller picture than the screen has says it scales the picture up, and names the one of ours that shows it pixel for pixel. Where nothing in the stock list drives the panel's card, the processor's line says what to hire: the fewest of a processor known by its maker's figures, with the boxes and the licence that go with it, and two of a smaller one as a second choice. "To hire for it: 1 × Brompton Tessera SQ200 with 3 XD boxes and 1 QD-S box, licensed for 18 million pixels or more", then "Or 2 × Brompton Tessera SX40 with 4 XD boxes". Where ours take two or more it says when fewer of a bigger one would do it. One press, "List it as dry hire", puts that processor in the stock list with no price, picked for the screen, and it goes on the quote as a line to price. 30 processors are known by name, Brompton's Tessera range and two of Colorlight's among them. Not built: one the list doesn't know asking once for its pixels and ports, as a panel does | None on the quote. One press to list a processor as dry hire, and then its price | Medium |
 | 6 | A wiring plan for the crew | A drawing on the show pack: the screen from behind, each data line numbered with its port, each power circuit with its way on the distro | None | Large |
 | 7 | Frame rate and colour depth | Two choices under "More": 50, 60 or 120 Hz, and 8, 10 or 12-bit. They change what a line carries, and on an MX40 Pro what the unit loads. The wiki gives every figure | Two, hidden unless opened | Small |
 
-**Steps 1 to 4 are built (1.245.3, 1.246.0, 1.248.0 and 1.247.0), and Colly
-chose the rest on 28 November: "All of it, hired kit included", which is
-steps 2 to 6.** They are built in this order, each on its own. Step 2 came
+**Steps 1 to 5 are built (1.245.3, 1.246.0, 1.248.0, 1.247.0 and 1.249.0).
+Colly chose steps 2 to 6 on 28 November: "All of it, hired kit included".**
+They are built in this order, each on its own. Step 2 came
 first, the data lines with the data cables or the CVT Pros and fibre: the
 stock list holds everything it adds (data cables at 20, 30 and 50 metres and
 a 100 metre reel, the CVT Pros, a 100 metre single-mode fibre reel and its
 patch leads), and on our biggest screens it decides between the MX30 and the
 MX40. Then 4, the backup lines, which lean on 2. Then 3, the processors
 matched to each panel's card, once the office had said which cards our panels
-have. Next is 5, what to hire past ours, and then 6, the crew's wiring plan,
-which draws what the others count.
+have. Then 5, what to hire past ours. Next is 6, the crew's wiring plan,
+which draws what the others count. Each step now waits for Colly's go.
 
 What step 2 leaves for later, each said on the sheet where it bears on a
 screen: an MX40 Pro with some lines on its own sockets and the rest by fibre
@@ -683,13 +700,22 @@ Step 3 had more to it once the wiki was read. It was for hired kit, and it
 bears on our own: an MX drives only some of NovaStar's cards, and the
 Gloshine's A4s isn't one. So it was built ahead of 5 and 6: each panel's card
 is kept on its product, and only the processors that drive it are offered.
-What it leaves for step 5: other makers' processors known by what they load,
-and a processor the list doesn't know asking once for its pixels and ports.
-Until then one the builder has no figures for is offered with its capacity to
-be checked, and is told by its name to be NovaStar's, Brompton's, Colorlight's,
-Linsn's or Megapixel's. The card's list is NovaStar's as it stood in April
+What it left for step 5: other makers' processors known by what they load,
+which step 5 built, and a processor the list doesn't know asking once for its
+pixels and ports, which it did not. One the builder has no figures for is
+still offered with its capacity to be checked, and is told by its name to be
+NovaStar's, Brompton's, Colorlight's, Linsn's or Megapixel's. The card's list is NovaStar's as it stood in April
 2026; its 5G cards aren't on it, and a card that isn't is given as "Another
 NovaStar card", which asks for a look where an MX is sent.
+
+What step 5 leaves for later: a processor the list doesn't know asking once
+for its pixels and ports, which needs a new fact kept on a product and waits
+for its own go; Brompton's XD and QD-S boxes as lines of their own (the
+builder says how many in words, and doesn't count them as kit, since whether
+a box is priced with its processor is the supplier's to say); a unit driving
+a tall screen with its canvas turned on its side; Colorlight's bigger units,
+whose figures came only from distributors' pages; and suggesting only what
+the office can get, with its price, which waits on the hire list.
 
 Step 7 was not in what Colly chose. It is proposed after 6, now that the wiki
 gives its sums. Until then, counting at 60 Hz in 8-bit colour is the safe
@@ -706,11 +732,13 @@ The sheet stays as simple as it is. It keeps its four questions: size, panel,
 hung or stacked, and how many. Everything above shows as a reason beside the
 processor in the kit list, or sits behind one tick.
 
-One thing from step 5 is worth knowing now. The VX4S and the NovaPro HD take
+One thing from step 5 is worth knowing. The VX4S and the NovaPro HD take
 an HD picture and scale it, so on them a screen wider than 1,920 pixels, which
 is 7.5 metres of the 3.9 mm panel, shows a picture stretched from HD. The MX30,
 the MX40 Pro and the UHD Jr take 4K at 60 Hz. A client who wants 4K shown
-pixel for pixel gets one of those, however few panels there are.
+pixel for pixel gets one of those, however few panels there are. Since
+1.249.0 the processor's line says so wherever it happens, and names the one
+of ours that takes a picture as big as the screen.
 
 ## What is needed from the office
 
@@ -724,7 +752,7 @@ pixel for pixel gets one of those, however few panels there are.
 | On an MX30 or MX40, does VMP count two columns of the 4.8 mm panel side by side on one line as one area, or as two narrower than 128 pixels? | One area loses nothing, 30 panels a line. Two are counted wider, 24 a line | Two, the safe side: 24 a line |
 | Is a backup on every data line the house standard? | It takes a second port and a second long cable for every line. If it is, the tick can start on for everybody | No backup the first time, then as it was left on each phone or computer |
 | Do the short data and power links travel in the panels' cases, or are they picked on their own? | Picked on their own, the builder can count them | They travel with the panels, so none is added |
-| Which processors are hired in, from whom, and at what price? | The builder can only suggest what the office can get | Nothing suggested |
+| Which processors are hired in, from whom, and at what price? | Since 1.249.0 the builder suggests what to hire by makers' figures alone. With the list it could suggest only what the office can get, already priced | Suggested by the figures, whatever the office can get, and listed as dry hire with no price |
 | How many MX30s, MX40s, UHD Jnrs and CVT Pros are there? | They are in the stock list with no count, and the builder counts what is free on the day | None, so each shows as none free |
 | Does the run to the screen usually go by data cable or by fibre, and are the CVT Pros the single-mode kind? | It sets which cables the builder adds | Data cable, with fibre one tick away; single-mode, as the fibre in the stock list is |
 

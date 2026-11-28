@@ -24,7 +24,9 @@ import { lineStands, screenChanges, screenComesTo, screenLines, type ScreenSet }
  * time. Fibre to the screen (ADR 0208) isn't kit a screen is short without but another way to carry its data lines,
  * and one tick swaps the long data cables for it. A backup on every data line (ADR 0209) is a second way to every
  * line: one tick adds as much again of what carries them, and counts a second port on the processor for each.
- * Unticked, either says what ticking it would add.
+ * Unticked, either says what ticking it would add. Where nothing in the stock list drives the panel's card, or fewer
+ * hired in would, the processor's line says what to hire (ADR 0211), and whoever looks after the stock list can list it
+ * from there as dry hire, which puts it on the quote as a line to price.
  *
  * The sums are in the shared code (`@sh/shared/led-screen`), which only this file reads. It comes with the rest of the
  * app, not as a file fetched when first shown (lazyPart.tsx): it's small (about 24 KB as it travels), and so the sheet
@@ -334,6 +336,47 @@ export function ScreenBuilder({ view, days, free, room, was, count: asked, kept,
     </>
   )
 
+  // What to hire, where nothing in the stock list drives the screen or fewer hired in would (ADR 0211), is listed from the line
+  // that says it: a dry hire product under the name the plan knows it by. The plan then finds it as it finds any processor, so
+  // it goes on the quote as a line to price. Asked for by name, it's the one picked and its part is ticked.
+  const [listing, setListing] = useState<string>()
+  const [listed, setListed] = useState<string>()
+  const list = (name: string) => {
+    if (listing) return
+    setListing(name)
+    const made = newId()
+    void run(() => client.mutate('model.create', { id: made, name, department: 'video', category: 'LED Processor', tracking: 'bulk', isCase: false, valueCents: null, notes: '', dryHire: true })).then((ok) => {
+      setListing(undefined)
+      if (!ok) return
+      setPicks((now) => ({ ...now, processor: made }))
+      setOff((now) => now.filter((part) => part !== 'processor'))
+      setListed(made)
+      void import('../notices.ts').then(({ showToast }) => showToast({ id: `listed-${made}`, title: `${name} is in the stock list`, body: 'As dry hire, with no price yet. Price its line on the quote, or give it a hire price on its product.' }))
+    })
+  }
+  // The button went with the press: the focus goes to the line the processor landed on, once the stock list holds it.
+  useEffect(() => {
+    if (!listed || !models.some((x) => x.id === listed)) return
+    const part = form.current?.querySelector(`[id="${id}-processor"]`)?.closest('li')
+    const to = part?.querySelector<HTMLElement>('select') ?? part?.querySelector<HTMLElement>('input[type="checkbox"]:not(:disabled)')
+    to?.focus({ preventScroll: true })
+    setListed(undefined)
+  }, [listed, models])
+  const hireLines = (row: PlanRow) =>
+    row.hire?.map((h) => (
+      <p key={h.name} className="screen-part-hire">
+        {h.says}
+        {mayKeep && (
+          <>
+            {' '}
+            <button type="button" className="link" aria-label={`List ${h.name} as dry hire`} aria-busy={listing === h.name || undefined} onClick={() => list(h.name)}>
+              List it as dry hire
+            </button>
+          </>
+        )}
+      </p>
+    ))
+
   const sizeWords = !grid
     ? 'Built from whole panels, so its size is taken to the nearest panel.'
     : (() => {
@@ -633,10 +676,13 @@ export function ScreenBuilder({ view, days, free, room, was, count: asked, kept,
                     <span className={`amount${amount === NO_PRICE ? ' unpriced' : ''}`}>{amount}</span>
                     <div className="screen-part-what" id={`${id}-${row.part}`}>
                       {none ? (
-                        <p className="how">
-                          {row.none}
-                          {row.left && fixCard}
-                        </p>
+                        <>
+                          <p className="how">
+                            {row.none}
+                            {row.left && fixCard}
+                          </p>
+                          {hireLines(row)}
+                        </>
                       ) : (
                         <>
                           {pick && (
@@ -665,6 +711,7 @@ export function ScreenBuilder({ view, days, free, room, was, count: asked, kept,
                               {words}
                             </p>
                           ))}
+                          {hireLines(row)}
                         </>
                       )}
                     </div>
