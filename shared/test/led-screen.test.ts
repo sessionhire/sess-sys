@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { cardOf, cardWords, COEX_CARDS_SAID, lineMark, linesByGroup, looksLikePanel, needsPrice, panelPitch, panelWords, quoteLine, RECEIVING_CARDS, setCents, stockCommandSchemas, type PanelFacts, type QuoteLine } from '../src/index.ts'
-import { gridFor, lengthsFor, liftFromName, panelChoices, screenFacts, screenIncludes, screenPlan, screenWhat, standsOn, trussFamilies, waysFromName, type PlanLookups, type ScreenPicks, type ScreenProduct } from '../src/led-screen.ts'
+import { gridFor, lengthsFor, liftFromName, panelChoices, PROCESSORS_TO_HIRE, screenFacts, screenIncludes, screenPlan, screenWhat, standsOn, trussFamilies, waysFromName, type PlanLookups, type ScreenPicks, type ScreenProduct } from '../src/led-screen.ts'
 
 /**
  * The LED screen builder's sums (ADR 0207), against a stock list named the way a hire company's really is: lengths in
  * the names, a maker and a series for a panel, a typing slip in a motor control. Its data lines, the cables for them and
- * fibre to the screen are ADR 0208, a backup on every line is ADR 0209, and the panel's receiving card, which says
- * which processors are offered at all, is ADR 0210.
+ * fibre to the screen are ADR 0208, a backup on every line is ADR 0209, the panel's receiving card, which says
+ * which processors are offered at all, is ADR 0210, and what to hire where none of them does it is ADR 0211.
  */
 
 const product = (name: string, more: Partial<ScreenProduct> = {}): ScreenProduct => ({
@@ -855,9 +855,11 @@ describe("a screen's data lines, and what takes them to it", () => {
       expect([theirs.items, theirs.none]).toEqual([[], 'No processor in the stock list drives the Brompton receiving card in this panel.'])
       // More than three left out are counted, not named.
       expect(theirs.left).toEqual({ ids: [vx4s, proHd, mx30, mx40, uhd].map((m) => m.id), why: "5 processors aren't offered: they don't drive the Brompton receiving card in this panel." })
-      // Their own is offered, and one whose maker isn't known after it. What theirs loads isn't known here, as any we don't know.
+      // Their own is offered, and one whose maker isn't known after it. What an SX40 drives is known here (ADR 0211), and that
+      // its lines leave by a box.
       const held2 = of('Brompton', { cols: 16, rows: 7, list: [...held, tessera, odd] })
-      expect([offered(held2), held2.chosen, held2.check]).toEqual([['Brompton Tessera SX40', 'Kystar U4 LED processor'], tessera.id, "Check it drives 1,835,008 pixels: what it loads isn't known here."])
+      expect([offered(held2), held2.chosen, held2.why]).toEqual([['Brompton Tessera SX40', 'Kystar U4 LED processor'], tessera.id, 'Drives 9 million pixels; this screen has 1,835,008 in 4 data lines'])
+      expect(held2.check).toBe("Its data lines leave by 1 XD box on fibre, 10 lines to a box. That isn't counted here: add it where it's priced apart from the processor.")
       // And theirs is left out for a NovaStar card, with the MXs.
       expect(of('A4s', { list: [...held, tessera] }).left?.why).toBe("Novastar MX30, Novastar MX40 and Brompton Tessera SX40 aren't offered: they don't drive the A4s receiving card in this panel.")
       // An A5s's sister is no help where another maker's is left out too: only the plain reason is given.
@@ -866,7 +868,8 @@ describe("a screen's data lines, and what takes them to it", () => {
     it('tells whose a processor is by its name, and an MX or KU the list has no figures for by its', () => {
       const named = ['Colorlight Z6 Pro', 'Colourlight X16', 'Linsn TS802', 'Megapixel Helios', 'Novastar MX2000 Pro', 'NovaStar H2', 'Tessera S8'].map((name) => product(name, filed))
       const list = [...held, ...named]
-      expect(offered(of('Colorlight', { list }))).toEqual(['Colorlight Z6 Pro', 'Colourlight X16'])
+      // One known by what it drives comes before one that isn't.
+      expect(offered(of('Colorlight', { list }))).toEqual(['Colourlight X16', 'Colorlight Z6 Pro'])
       expect(offered(of('Linsn', { list }))).toEqual(['Linsn TS802'])
       expect(offered(of('Megapixel', { list }))).toEqual(['Megapixel Helios'])
       expect(offered(of('Brompton', { list }))).toEqual(['Tessera S8'])
@@ -884,7 +887,8 @@ describe("a screen's data lines, and what takes them to it", () => {
       const other = of('Another make', { cols: 16, rows: 7, list: [...held, tessera, odd] })
       expect([offered(other), other.left?.why]).toEqual([['Kystar U4 LED processor'], "6 processors aren't offered: they don't drive the receiving card of another make in this panel."])
       expect(other.check).toBe("Check it drives 1,835,008 pixels, and the receiving card of another make in this panel: what it loads and who makes it aren't known here.")
-      expect(of('Another make').none).toBe('No processor in the stock list drives this panel: its receiving card is of another make.')
+      // What drives it comes with the screen: said, with how it gets offered here.
+      expect(of('Another make').none).toBe('No processor in the stock list drives this panel: its receiving card is of another make. List the one hired with it as a dry hire product in the LED Processor category, and it is offered here.')
       // The pixels not given either, the two are asked for apart.
       const blank = row(screenPlan({ ...ask(16, 7, 'hung', 1, carded('Another make')), facts: { ...HALF, card: 'Another make', pixelsW: null, pixelsH: null } }, [...held, odd]), 'processor')
       expect(blank.check).toBe("Check it drives the receiving card of another make in this panel: this processor's maker isn't known here. The panel's pixels aren't given, so check it drives this screen.")
@@ -900,6 +904,140 @@ describe("a screen's data lines, and what takes them to it", () => {
       expect(working('Another make')).toBe(`${own}, and this panel has one of a make not known here.`)
       // Nothing to say it of where the stock list has no processor.
       expect(planOf(16, 7, { list: none, panel: carded('A4s') }).working.join(' ')).not.toMatch(/receiving card/)
+    })
+  })
+
+  describe('with a processor to hire (ADR 0211)', () => {
+    const carded = (card: string | null) => ({ ...absen, panel: { ...HALF, card } })
+    const none = held.filter((m) => m.category !== 'LED Processor')
+    const hired = (name: string) => product(name, { ...filed, dryHire: true })
+    // ROE's V4ST as its brochure gives it, on Brompton cards: the hired screen the research worked through, 26 metres by 10.
+    const v4st = product('ROE Vanish V4ST', { ...video, dryHire: true, weightKg: 27.5, powerW: 700, panel: { widthMm: 1000, heightMm: 1000, pixelsW: 216, pixelsH: 216, card: 'Brompton' } })
+    // The 4.8 mm panel a metre wide and half a metre tall, on a card no MX drives.
+    const wide = product('Gloshine LS 4.8 led 1m x 0.5m led panel', { ...video, panel: { widthMm: 1000, heightMm: 500, pixelsW: 208, pixelsH: 104, card: 'A4s' } })
+    const processor = (cols: number, rows: number, more: Parameters<typeof planOf>[2] = {}) => row(planOf(cols, rows, more), 'processor')
+    const sq200 = 'Brompton Tessera SQ200 with 3 XD boxes and 1 QD-S box, licensed for 18 million pixels or more. Drives 36 million pixels; this screen has 12,130,560 in 26 data lines.'
+
+    it('knows each processor it suggests by the name it lists it under', () => {
+      const drives: Record<string, string> = {
+        'NovaStar VX2000 Pro': 'Drives 13 million pixels from 20 ports',
+        'NovaStar VX1000 Pro': 'Drives 6.5 million pixels from 10 ports',
+        'NovaStar VX600 Pro': 'Drives 3.9 million pixels from 6 ports',
+        'NovaStar VX400 Pro': 'Drives 2.6 million pixels from 4 ports',
+        'NovaStar VX16s': 'Drives 10.4 million pixels from 16 ports',
+        'NovaStar MX40 Pro': 'Drives 9 million pixels from 20 ports',
+        'NovaStar MX30': 'Drives 6.5 million pixels from 10 ports',
+        'NovaStar MX20': 'Drives 3.9 million pixels from 6 ports',
+        'NovaStar NovaPro UHD Jr': 'Drives 10.4 million pixels from 16 ports',
+        'NovaStar NovaPro UHD': 'Drives 8.8 million pixels from 16 ports',
+        // An SX40 and an SQ200 send no line themselves: what leaves them is said in data lines.
+        'Brompton Tessera SQ200': 'Drives 36 million pixels',
+        'Brompton Tessera SX40': 'Drives 9 million pixels',
+        'Brompton Tessera S8': 'Drives 4.5 million pixels from 8 ports',
+        'Brompton Tessera S4': 'Drives 2.1 million pixels from 4 ports',
+        'Brompton Tessera T1': 'Drives 525,000 pixels from 1 port',
+        'Colorlight X16': 'Drives 8.9 million pixels from 16 ports',
+        'Colorlight X8': 'Drives 5 million pixels from 8 ports',
+      }
+      expect(PROCESSORS_TO_HIRE.map((x) => x.name)).toEqual(Object.keys(drives))
+      // Listed under that name, each is read with its own figures: a screen of two panels, on a card its maker's every one drives.
+      for (const { name, make } of PROCESSORS_TO_HIRE) {
+        const listed = hired(name)
+        const r = processor(2, 1, { list: [...none, listed], panel: carded(make === 'NovaStar' ? 'A8s' : make) })
+        expect([name, r.chosen, r.why]).toEqual([name, listed.id, `${drives[name]}; this screen has 32,768 in 1 data line`])
+      }
+    })
+
+    it('says what to hire where nothing in the stock list drives the card: the fewest, and two of the next size down', () => {
+      const r = processor(26, 10, { panel: v4st })
+      expect([r.items, r.none]).toEqual([[], 'No processor in the stock list drives the Brompton receiving card in this panel.'])
+      expect(r.hire).toEqual([
+        { name: 'Brompton Tessera SQ200', qty: 1, says: `To hire for it: 1 × ${sq200}` },
+        { name: 'Brompton Tessera SX40', qty: 2, says: 'Or 2 × Brompton Tessera SX40 with 4 XD boxes. One drives a picture 4,096 pixels wide at most and this screen is 5,616: 2 side by side, each driving part of it.' },
+      ])
+      // Its lines are counted as the first of them carries them, 525,000 pixels a line, and its cables start at a box.
+      const plan = planOf(26, 10, { panel: v4st })
+      expect([plan.lines, row(plan, 'data').why]).toEqual([26, 'One for each of the 26 data lines, from its XD box to the screen. A line takes one column of panels.'])
+      expect(plan.working).toContain('A data line is counted at 525,000 pixels, for 60 Hz in 8-bit colour, as a tidy block of whole panels: whole columns, cut shorter only where a column is more than one line carries or that saves a processor.')
+      expect(plan.working).toContain("What to hire is the fewest of a processor known here by its maker's sheet that drive this screen, and the smallest of those: check it with whoever supplies it.")
+      // A backup on every line takes a second port on a box for each.
+      expect(processor(26, 10, { panel: v4st, backup: true }).hire?.map((h) => h.says)).toEqual([
+        'To hire for it: 1 × Brompton Tessera SQ200 with 6 XD boxes and 1 QD-S box, licensed for 18 million pixels or more. Drives 36 million pixels; this screen has 12,130,560 in 26 data lines, each with a backup: 52 ports.',
+        'Or 2 × Brompton Tessera SX40 with 6 XD boxes. One drives a picture 4,096 pixels wide at most and this screen is 5,616: 2 side by side, each driving part of it.',
+      ])
+    })
+
+    it('suggests the smallest that drives a screen whole, and only what the card is driven by', () => {
+      // 4 metres by 2 is one line of a T1; 8 by 4 is an S4's four, and takes four T1s, which is not said.
+      expect(processor(4, 2, { panel: v4st }).hire).toEqual([{ name: 'Brompton Tessera T1', qty: 1, says: 'To hire for it: 1 × Brompton Tessera T1. Drives 525,000 pixels from 1 port; this screen has 373,248 in 1 data line.' }])
+      expect(processor(8, 4, { panel: v4st }).hire).toEqual([{ name: 'Brompton Tessera S4', qty: 1, says: 'To hire for it: 1 × Brompton Tessera S4. Drives 2.1 million pixels from 4 ports; this screen has 1,492,992 in 4 data lines.' }])
+      // On Colorlight's card, Colorlight's: two of its biggest known here, and nothing after it.
+      const theirs = { ...v4st, panel: { ...v4st.panel!, card: 'Colorlight' } }
+      expect(processor(26, 10, { panel: theirs }).hire).toEqual([{ name: 'Colorlight X16', qty: 2, says: 'To hire for it: 2 × Colorlight X16. One drives 8.9 million pixels and this screen has 12,130,560: 2 side by side, each driving part of it.' }])
+      // A make none of whose processors is known here by what it drives: nothing is suggested, and how to have one offered is said.
+      const linsn = processor(26, 10, { panel: { ...v4st, panel: { ...v4st.panel!, card: 'Linsn' } } })
+      expect([linsn.hire, linsn.none]).toEqual([undefined, 'No processor in the stock list drives the Linsn receiving card in this panel. List the one hired with it as a dry hire product in the LED Processor category, and it is offered here.'])
+      // No card given and no processor in the stock list: there's no make to go by.
+      expect(processor(26, 10, { list: none, panel: carded(null) }).hire).toBeUndefined()
+    })
+
+    it('is offered as any processor is once it is in the stock list, with the boxes its lines leave by and its licence to check', () => {
+      const sx40 = hired('Brompton Tessera SX40')
+      const two = processor(26, 10, { list: [...held, sx40], panel: v4st })
+      expect([two.items, two.why]).toEqual([[{ modelId: sx40.id, qty: 2 }], 'One drives a picture 4,096 pixels wide at most and this screen is 5,616: 2 side by side, each driving part of it'])
+      expect(two.check).toBe("Its data lines leave by 4 XD boxes on fibre, 10 lines to a box. Those aren't counted here: add them where they're priced apart from the processor.")
+      // One of the next size up would still do it with fewer, and is still said.
+      expect(two.hire).toEqual([{ name: 'Brompton Tessera SQ200', qty: 1, says: `Hired in, fewer would drive it: 1 × ${sq200}` }])
+      const one = processor(26, 10, { list: [...held, sx40, hired('Brompton Tessera SQ200')], panel: v4st })
+      expect([one.items, one.why, one.hire]).toEqual([[{ modelId: 'brompton-tessera-sq200', qty: 1 }], 'Drives 36 million pixels; this screen has 12,130,560 in 26 data lines', undefined])
+      expect(one.check).toBe(
+        "Its data lines leave by 3 XD boxes and 1 QD-S box on fibre, 10 lines to a box. Those aren't counted here: add them where they're priced apart from the processor. Check it's licensed for 18 million pixels or more: its maker sells it by the pixels it sends."
+      )
+      // A box its lines leave by is filed and named as a processor is, and is never offered as one.
+      const boxed = processor(26, 10, { list: [...held, hired('Brompton Tessera XD'), hired('Tessera QD-S')], panel: v4st })
+      expect([boxed.items, boxed.choices, boxed.left?.ids.length]).toEqual([[], [], 5])
+    })
+
+    it('says so past our biggest: one hired in that drives whole what takes two of ours', () => {
+      // 30 metres by 6 of the 3.9 mm panel on a card no MX drives: 11.8 million pixels, more than a UHD Jr loads.
+      const big = processor(60, 12, { panel: carded('A4s') })
+      expect([big.items, big.why]).toEqual([[{ modelId: uhd.id, qty: 2 }], 'One drives 10.4 million pixels and this screen has 11,796,480: 2 side by side, each driving part of it'])
+      expect(big.hire).toEqual([{ name: 'NovaStar VX2000 Pro', qty: 1, says: 'Hired in, fewer would drive it: 1 × NovaStar VX2000 Pro. Drives 13 million pixels from 20 ports; this screen has 11,796,480 in 20 data lines.' }])
+      // Not given a card, the make is the one chosen's; and nothing is said while one of ours drives it.
+      expect(processor(60, 12, { panel: carded(null) }).hire?.map((h) => h.name)).toEqual(['NovaStar VX2000 Pro'])
+      expect(processor(32, 8, { panel: carded('A4s') }).hire).toBeUndefined()
+      // One already in the stock list isn't suggested: it was weighed with the rest.
+      expect(processor(60, 12, { list: [...held, hired('Novastar VX2000 Pro')], panel: carded('A4s') }).hire).toBeUndefined()
+    })
+
+    it('says where a processor that takes in an HD picture scales it up, and names the one of ours that shows it pixel for pixel', () => {
+      // 12 metres by 3 at 4.8 mm is 2,496 pixels wide: the smallest that drives it takes a picture no wider than 1,920.
+      const banner = processor(12, 6, { panel: wide })
+      expect(banner.chosen).toBe(vx4s.id)
+      expect(banner.check).toBe('It takes in a picture of 1,920 × 1,200 pixels at most, and scales that up to fill this screen, which is 2,496 × 624. Novastar UHD Jnr takes one of 3,840 × 2,160, enough to show it pixel for pixel.')
+      expect(processor(12, 6, { panel: wide, picks: { processor: proHd.id } }).check).toBe(
+        'It takes in a picture of 1,920 × 1,080 pixels at most, and scales that up to fill this screen, which is 2,496 × 624. Novastar UHD Jnr takes one of 3,840 × 2,160, enough to show it pixel for pixel.'
+      )
+      // Taller than it takes counts as wider does; inside what it takes, nothing is said; nor of one that takes 4K.
+      expect(processor(6, 12, { panel: wide }).check).toContain('scales that up to fill this screen, which is 1,248 × 1,248.')
+      expect(processor(8, 4, { panel: wide }).check).toBeUndefined()
+      expect(processor(12, 6, { panel: wide, picks: { processor: uhd.id } }).check).toBeUndefined()
+      // Two side by side each take their own half: said of the half, and nothing of ours takes a picture as wide as the whole.
+      expect(processor(20, 8, { panel: wide, picks: { processor: vx4s.id } }).check).toBe('It takes in a picture of 1,920 × 1,200 pixels at most, and scales that up to fill its part of the screen, which is 2,080 × 832.')
+      // A Pro takes a 4K picture where the plain one of its name takes HD.
+      const plain = hired('Novastar VX400')
+      const pro = hired('Novastar VX400 Pro')
+      expect(processor(12, 6, { list: [...none, plain], panel: wide }).check).toBe('It takes in a picture of 1,920 × 1,200 pixels at most, and scales that up to fill this screen, which is 2,496 × 624.')
+      expect(processor(12, 6, { list: [...none, pro], panel: wide }).check).toBeUndefined()
+    })
+
+    it("offers no fibre to the screen for a panel on another maker's card, and says why", () => {
+      const plan = planOf(26, 10, { list: wired, panel: v4st, fibre: true })
+      expect(plan.rows.map((r) => r.part)).not.toContain('fibre')
+      expect(plan.working).toContain("Fibre to the screen isn't offered: a fibre converter in the stock list is taken as NovaStar's, and this panel's receiving card is Brompton's.")
+      // As it was for a card of NovaStar's, and for one not given.
+      expect(planOf(26, 10, { list: wired, panel: carded('A4s'), fibre: true }).rows.map((r) => r.part)).toContain('fibre')
+      expect(planOf(26, 10, { list: wired, panel: carded(null), fibre: true }).rows.map((r) => r.part)).toContain('fibre')
     })
   })
 })

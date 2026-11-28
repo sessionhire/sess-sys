@@ -3,6 +3,58 @@
 Newest first. Each entry says what changed, what was checked, and what is
 waiting on someone.
 
+## 28 November 2026: what to hire where our own processors won't drive a screen
+
+**Done (1.249.0, #477, [ADR 0211](adr/0211-what-to-hire-where-our-processors-wont-drive-a-screen.md))**
+
+- The fifth of the steps Colly chose for the LED screen builder, on Colly's
+  "Go for step 5".
+- Thirty processors are known by name now (`PROCESSORS` in
+  `shared/src/led-screen.ts`): Brompton's Tessera T1, S4, S8, SX40 and SQ200
+  from its own data sheets, Colorlight's X8 and X16, and NovaStar's VX400
+  Pro, VX600 Pro and VX1000 Pro added. Each has its make, what one of its
+  lines carries and the picture it takes in. A short name ("S8", "X8") is
+  read only beside its maker's.
+- Where nothing in the stock list drives the screen, the processor's line
+  says what to hire: the fewest units of a known processor of the card's
+  make, the smallest of those, with its boxes and its licence, and "Or 2 ×
+  …" where two of a smaller one do it. Where ours take two or more, "Hired
+  in, fewer would drive it". It is `hire` on the plan's row.
+- "List it as dry hire" beside each, for whoever may keep stock: a dry hire
+  product in Video › LED Processor with no price, picked for the screen,
+  with a toast, and the place moved to its line.
+- A processor that takes in a smaller picture than the screen has says it
+  scales the picture up, and names the one of ours that takes one big
+  enough.
+- With no processor in the stock list the data lines are counted as the
+  first to hire carries them. Fibre to the screen isn't offered for a panel
+  on another maker's card, and How it was worked out says why.
+- Brompton's canvases were read again from its sheets: the T1 and the S4 lay
+  out HD, the S8 and the SX40 4K, the SQ200 8K.
+
+**Checked**
+
+- The sums: 82 tests in `shared/test/led-screen.test.ts`, seven of them new
+  (each name read with its own figures; the hired V4ST at 26 by 10 metres
+  with and without backups; the smallest that drives a screen whole; past
+  our biggest; the scaled picture; no fibre for another maker's card).
+- In a browser: all 9 tests of `e2e/led-screen.spec.ts`. The new one reads
+  both lines at a desk, checks for no sideways scroll at 320, 390 and 1440
+  wide, lists an SX40 and adds the screen to the quote, and clears up the
+  products it made.
+- Types check. The rest runs in the pull request's checks.
+
+**Not here**
+
+- A processor the list doesn't know asking once for its pixels and ports.
+  It was the last part of this step as planned. It needs a new fact kept on
+  a product, the server and the product's page, and waits for its own go.
+- Brompton's XD and QD-S boxes are said in words and not added as lines.
+- What the office can hire, from whom and for how much, isn't known to the
+  builder: it suggests by the figures.
+- Steps 6 (the crew's wiring plan) and 7 (frame rate and colour depth) wait
+  for Colly's go.
+
 ## 28 November 2026: the page of a product kept before lengths opens again
 
 **Done (1.248.1, #476, no ADR)**

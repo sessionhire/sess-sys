@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.249.0',
+    date: '2026-11-28',
+    title: 'The LED screen builder says what to hire when our own processors won’t drive a screen',
+    what: 'Where nothing in the stock list drives a screen, the processor’s line in the LED screen builder used to say so and stop. It now says what to hire: the fewest of a processor it knows by its maker’s figures that drive the screen, with how it would be loaded, and where two of a smaller one would do it, those as a second choice. For a hired panel on Brompton’s cards that might be one Tessera SQ200 with its XD and QD-S boxes and the licence it needs, or two SX40s with four XD boxes; for one on Colorlight’s cards, its X16s. Where ours would take two or more and fewer of a bigger one would do it, the line says that as well. Beside each is a button, List it as dry hire, which puts that processor in the stock list as a dry hire product with no price yet and picks it for the screen, so it goes on the quote as a line to price. A VX4S or NovaPro HD sent to a screen with more pixels than the picture it takes in now says that the picture is scaled up, and names the one of ours that would show it pixel for pixel. Thirty processors are known by name now, Brompton’s Tessera range and two of Colorlight’s among them. One thing planned for this step is left for later: a processor the builder has never heard of is still offered with its capacity to be checked, rather than asking once for its pixels and ports.',
+    prs: [477],
+    adrs: [211],
+  },
+  {
     version: '1.248.1',
     date: '2026-11-28',
     title: 'The page of a product kept from before lengths were asked for opens again',
