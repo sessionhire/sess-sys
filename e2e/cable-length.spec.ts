@@ -6,7 +6,8 @@ import { expect, test } from '@playwright/test'
  * over; the product's page shows the length in its heading and as a fact;
  * two cables of one name and different lengths are two products; and
  * Lengths in names moves a length out of a name once it's picked and
- * confirmed.
+ * confirmed. And a product kept in the stock list from before lengths were
+ * asked for opens as any other does, with no length, and can be given one.
  */
 
 const phoneSize = { width: 390, height: 844 }
@@ -71,4 +72,69 @@ test("a cable's length is asked for under its name, shown after it, and tidied o
   await page.goto('/#stock')
   await page.getByRole('searchbox').first().fill(`speakon ${id} 15`)
   await expect(page.locator('.job-row b', { hasText: `Speakon ${id} 15 m` })).toBeVisible()
+})
+
+/** What a stock list brought in before lengths were asked for holds of a product: nothing the app has learned of products since. */
+const KEPT_BEFORE = ['id', 'name', 'notes', 'isCase', 'mistake', 'category', 'tracking', 'patMonths', 'codeNumber', 'department', 'valueCents', 'liftingMonths']
+
+test('a product kept before lengths were asked for opens, says it has no length, and can be given one', async ({ browser, request }) => {
+  const id = tag()
+  // Two whose pages show a length: a lead, by the word in its name, and an LED panel, by the size in its name as a stock list writes it.
+  const lead = { id: `lead-${id}`, name: `IEC lead ${id}`, department: 'power', category: 'Power' }
+  const panel = { id: `panel-${id}`, name: `Gloshine ${id} LS 4.8 led 1m x 0.5m led panel`, department: 'video', category: 'Video equipment' }
+  const made = await request.post('/api/sync/push', {
+    data: {
+      clientId: `kept-${id}`,
+      mutations: [lead, panel].map((m, i) => ({ id: `kept-${id}-${i}`, name: 'model.create', args: { ...m, tracking: 'bulk', isCase: false, valueCents: null, notes: '' }, createdAt: new Date().toISOString() })),
+    },
+  })
+  expect(((await made.json()) as { results: { status: string }[] }).results.map((r) => r.status)).toEqual(['applied', 'applied'])
+
+  // The server keeps a product made today whole. What this device is sent of these two is cut back to what an older record holds.
+  const page = await (await browser.newContext({ viewport: phoneSize, serviceWorkers: 'block' })).newPage()
+  let cut = 0
+  await page.route(/\/api\/sync\/pull/, async (route) => {
+    const res = await route.fetch()
+    const body = (await res.json()) as { changes: { entity: string; id: string; op: string; data: Record<string, unknown> }[] }
+    for (const c of body.changes) {
+      if (c.entity !== 'model' || c.op !== 'put' || (c.id !== lead.id && c.id !== panel.id)) continue
+      c.data = Object.fromEntries(Object.entries(c.data).filter(([k]) => KEPT_BEFORE.includes(k)))
+      cut++
+    }
+    await route.fulfill({ response: res, json: body })
+  })
+
+  // Its page opens. The length that was never asked for reads as none, not as a length to print, which left the page blank.
+  await page.goto(`/#stock/product/${lead.id}`)
+  await expect(page.getByRole('heading', { level: 1, name: lead.name })).toBeVisible()
+  expect(cut).toBe(2)
+  await page.getByRole('tab', { name: 'Details' }).click()
+  const details = page.getByRole('region', { name: 'Details' })
+  await expect(details.locator('.length-fact dd')).toContainText('Not given')
+  await expect(details.getByRole('button', { name: 'Give its length' })).toBeVisible()
+
+  // Change details opens on what it has, the length box empty, and closes having changed nothing.
+  await details.getByRole('button', { name: 'Change details' }).click()
+  await expect(details.getByLabel('Name', { exact: true })).toHaveValue(lead.name)
+  await expect(details.getByLabel('Length, in metres')).toHaveValue('')
+  await details.getByRole('button', { name: 'Cancel' }).click()
+
+  // So does the panel's, the one a stock list names with its size.
+  await page.goto(`/#stock/product/${panel.id}`)
+  await expect(page.getByRole('heading', { level: 1, name: panel.name })).toBeVisible()
+  await page.getByRole('tab', { name: 'Details' }).click()
+  await expect(details.locator('.length-fact dd')).toContainText('Not given')
+  await details.getByRole('button', { name: 'Change details' }).click()
+  await expect(details.getByLabel('Name', { exact: true })).toHaveValue(panel.name)
+  await details.getByRole('button', { name: 'Cancel' }).click()
+
+  // And the lead is given its length there, as a product made today is.
+  await page.unroute(/\/api\/sync\/pull/)
+  await page.goto(`/#stock/product/${lead.id}`)
+  await page.getByRole('tab', { name: 'Details' }).click()
+  await details.getByRole('button', { name: 'Give its length' }).click()
+  await details.getByLabel(`Length of ${lead.name}, in metres`).fill('2')
+  await details.getByRole('button', { name: 'Save length' }).click()
+  await expect(details.locator('.length-fact dd b')).toHaveText('2 m')
+  await expect(page.getByRole('heading', { level: 1, name: `${lead.name} 2 m` })).toBeVisible()
 })

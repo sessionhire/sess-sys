@@ -93,7 +93,8 @@ const byNumber = (a: Asset, b: Asset) => (a.number ? 0 : 1) - (b.number ? 0 : 1)
 export function warehouseView(entities: Partial<Tables>, outbox: readonly (Mutation & { appliedSeq?: number })[], cursor: number): WarehouseView {
   const models = new Map<string, Model & { pending: boolean }>()
   // Products saved before inspections (ADR 0020) have no intervals yet, and before audit finding 19 no mistake flag.
-  // And before racks (ADR 0074), no rack, code or size.
+  // And before racks (ADR 0074), no rack, code or size. Every fact the product's schema gives a default has a line here, so that
+  // a product kept by an older version reads as one made today does (shared/test/stock-view.test.ts holds it to that).
   const checks = (m: Partial<Model>) => ({
     patMonths: m.patMonths ?? null,
     liftingMonths: m.liftingMonths ?? null,
@@ -119,6 +120,9 @@ export function warehouseView(entities: Partial<Tables>, outbox: readonly (Mutat
     powerLimitA: m.powerLimitA ?? null,
     // And before rack parts (ADR 0079), none were.
     rackPart: m.rackPart ?? null,
+    // And before a cable's length (ADR 0106), none had one. Left out here, a product kept before then had a length that was
+    // neither a number nor none: its page read that as a length to print, and went blank (28 November 2026).
+    lengthM: m.lengthM ?? null,
   })
   for (const m of Object.values(entities.model ?? {})) models.set(m.id, { ...m, ...checks(m), pending: false })
   const places = new Map<string, Place & { pending: boolean }>()
