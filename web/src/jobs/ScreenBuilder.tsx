@@ -1,5 +1,5 @@
 import { daysWord, money, nameWithLength, newId, NO_CHARGE, panelPitch, panelWords, plural, SCREEN_STANDS, SCREEN_STANDS_LABELS, type ModelView, type PanelFacts, type ScreenStands, type View } from '@sh/shared'
-import { gridFor, metresWords, panelChoices, screenIncludes, screenPlan, screenWhat, trussFamilies, type PlanRow, type ScreenFacts, type ScreenPart, type ScreenPicks } from '@sh/shared/led-screen'
+import { gridFor, metresWords, panelChoices, partsKept, screenIncludes, screenPlan, screenWhat, type PlanRow, type ScreenFacts, type ScreenPart, type ScreenPicks } from '@sh/shared/led-screen'
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Refusal, useAct } from '../act.tsx'
 import { ProductPicker } from '../ProductPicker.tsx'
@@ -152,24 +152,9 @@ function startOf(models: readonly ModelView[], was: ScreenSet | undefined, usual
     off: [],
   }
   if (!panel?.panel) return start
-  const had = new Set(was.under.map((u) => u.modelId))
-  const pieces = new Map(trussFamilies(models).map((f) => [f.key, f.pieces.map((p) => p.model.id)]))
-  for (const row of screenPlan({ panel, facts: panel.panel, cols: screen.cols, rows: screen.rows, count: made, stands: screen.stands }, models).rows) {
-    if (row.part === 'panels') continue
-    // A backup is more of the kit the other parts have, so it's told by the answer kept on the screen's line.
-    if (row.part === 'backup') {
-      if (!screen.backup) start.off.push('backup')
-      continue
-    }
-    // Truss is chosen by its kind, which is several products: the one any of whose lengths is on the quote.
-    const productsOf = (choice: string) => (row.part === 'truss' ? (pieces.get(choice) ?? []) : [choice])
-    const onQuote = row.choices.find((c) => productsOf(c.id).some((id) => had.has(id)))
-    if (onQuote) start.picks[row.part] = onQuote.id
-    // A product that does the part and is no longer offered, as a processor that doesn't drive the panel's receiving card: the
-    // screen had the part, so it stays ticked with what is offered now, and the change is listed before it's made.
-    else if (row.items.length && !row.left?.ids.some((id) => had.has(id))) start.off.push(row.part)
-  }
-  return start
+  // Each part as its line has it: the product on it, and unticked where the screen was built without it.
+  const had = new Set(was.under.flatMap((u) => (u.modelId ? [u.modelId] : [])))
+  return { ...start, ...partsKept({ panel, facts: panel.panel, cols: screen.cols, rows: screen.rows, count: made, stands: screen.stands, backup: screen.backup }, had, models) }
 }
 
 export function ScreenBuilder({ view, days, free, room, was, count: asked, kept, onKeep, onFresh, onDone, onRemove, onClose }: ScreenBuilderProps) {

@@ -330,3 +330,85 @@ describe('documents for the crew on the call sheet (ADR 0196)', () => {
     for (const role of ['office', 'director', 'head'] as const) expect(readsAttachmentOf(readingFor(role), { owner: 'job', crew: false })).toBe(true)
   })
 })
+
+describe("an LED screen's wiring plan on the call sheet (ADR 0212)", () => {
+  const product = (id: string, name: string, more: Partial<CommandInput<'model.create'>> = {}) =>
+    m('model.create', { id, name, department: 'video', category: 'Video equipment', tracking: 'bulk', isCase: false, valueCents: 0, notes: '', ...more })
+  const line = (id: string, what: string, qty: number, unitCents: number, more: Record<string, unknown> = {}) => ({ id, kind: 'kit' as const, what, ref: null, group: 'LED screen', qty, days: 2, unitCents, vat: '23' as const, ...more })
+  /** The festival with a hung screen 16 panels by 7 on its quote, and its processor and its distro under it, each at a price. */
+  async function screened() {
+    const f = await festival()
+    await ok(
+      f.app,
+      product('nt39', 'Absen NT 3.9', { weightKg: 7.5, powerW: 160, panel: { widthMm: 500, heightMm: 500, pixelsW: 128, pixelsH: 128, card: 'A8s' } }),
+      product('mx30', 'Novastar MX30', { category: 'LED Processor' }),
+      product('ses18', 'SES 18 way video distro', { department: 'power', category: 'Power' }),
+      m('quote.save', {
+        id: 'q1',
+        projectId: 'harbour',
+        lines: [
+          line('head', 'LED screen 8 m × 3.5 m, hung', 1, 0, { screen: { panel: 'nt39', cols: 16, rows: 7, stands: 'hung' } }),
+          line('panels', 'Absen NT 3.9', 112, 987_654, { modelId: 'nt39', under: 'head' }),
+          line('processor', 'Novastar MX30', 1, 12_345, { modelId: 'mx30', under: 'head' }),
+          line('distro', 'SES 18 way video distro', 1, 4_567, { modelId: 'ses18', under: 'head' }),
+        ],
+        discountPct: 0,
+        notes: '',
+      })
+    )
+    return f
+  }
+
+  it('is linked from the sheet of whoever is on a call, and drawn there with no price', async () => {
+    const { app, token } = await screened()
+    const dara = await token('dara')
+    const sheet = await page(app, `/f/${dara}/sheet/sound`)
+    expect(sheet.html).toContain(`<a class="sheet-link" href="http://localhost:80/f/${dara}/sheet/sound/wiring">Wiring plan ›</a>`)
+    expect(sheet.html).toContain('<h2>LED screen</h2>')
+
+    const res = await app.inject({ url: `/f/${dara}/sheet/sound/wiring` })
+    expect(res.statusCode).toBe(200)
+    expect(res.headers['cache-control']).toBe('no-store')
+    expect(res.headers['content-security-policy']).toContain("default-src 'none'")
+    const html = res.body
+    expect(html).toContain('<title>Wiring plan: Harbour Lights Festival</title>')
+    expect(html).toContain('<h2>LED screen 8 m × 3.5 m, hung</h2>')
+    expect(html).toContain('<p>16 panels across by 7 down of Absen NT 3.9: 112 panels.</p>')
+    expect(html).toContain('<p>4 data lines from 1 × Novastar MX30. No line has more than 28 panels.</p>')
+    expect(html.match(/<svg class="wire-fig"/g)).toHaveLength(2)
+    expect(html).toContain('<li><b>Port 1</b><span>28 panels: column 1, row 1 to column 4, row 1</span></li>')
+    expect(html).toContain('<li><b>Way 8</b>')
+    // What it is cabled with, and nothing of what it costs.
+    for (const price of ['€', '9,876', '9876', 'unitCents']) expect(html).not.toContain(price)
+    // Folded lists are written again for paper, which can't open them.
+    expect(html.match(/<div class="wire-paper">/g)).toHaveLength(3)
+    // The other end is a link, on a page with no script.
+    expect(html).toContain(`href="http://localhost:80/f/${dara}/sheet/sound/wiring?fed=other">Draw it fed from the bottom ›</a>`)
+    const turned = (await page(app, `/f/${dara}/sheet/sound/wiring?fed=other`)).html
+    expect(turned).toContain('<li><b>Port 1</b><span>28 panels: column 1, row 7 to column 4, row 7</span></li>')
+    expect(turned).toContain(`href="http://localhost:80/f/${dara}/sheet/sound/wiring">Back to how it was drawn ›</a>`)
+  })
+
+  it('is only for whoever the call sheet is for, while the call goes ahead and the quote has a screen', async () => {
+    const { app, token } = await screened()
+    const [eimear, fionn, dara] = [await token('eimear'), await token('fionn'), await token('dara')]
+    // Accepted, not yet confirmed: theirs, as the call sheet is.
+    expect((await page(app, `/f/${eimear}/sheet/hands/wiring`)).status).toBe(200)
+    // Only offered, someone else's call, no such call, and a link that isn't anyone's.
+    expect((await page(app, `/f/${fionn}/sheet/lx/wiring`)).status).toBe(404)
+    expect((await page(app, `/f/${dara}/sheet/hands/wiring`)).status).toBe(404)
+    expect((await page(app, `/f/${dara}/sheet/nothing/wiring`)).html).toContain('no wiring plan here for you: you may not be booked on it any more, or the job has no LED screen on its quote now.')
+    expect((await page(app, `/f/not-a-real-token-at-all/sheet/sound/wiring`)).status).toBe(404)
+    // The screen taken off the quote: no link on the sheet, and no plan behind the old one.
+    await ok(app, m('quote.save', { id: 'q1', projectId: 'harbour', lines: [line('pa', 'PA system', 1, 50_000, { kind: 'other' as const, group: 'Other' })], discountPct: 0, notes: '' }))
+    expect((await page(app, `/f/${dara}/sheet/sound`)).html).not.toContain('Wiring plan')
+    expect((await page(app, `/f/${dara}/sheet/sound/wiring`)).status).toBe(404)
+  })
+
+  it('goes with the call: a cancelled call has no plan', async () => {
+    const { app, token } = await screened()
+    const dara = await token('dara')
+    await ok(app, m('call.cancel', { id: 'sound' }))
+    expect((await page(app, `/f/${dara}/sheet/sound/wiring`)).status).toBe(404)
+  })
+})

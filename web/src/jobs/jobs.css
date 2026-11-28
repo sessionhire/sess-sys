@@ -1445,3 +1445,51 @@ dialog.screen-sheet .screen-answer > h3 { margin: 0; font-size: var(--text-pill)
 @container (max-width: 619px) {
   .quote-screen .quote-line-shut.screen-head { grid-template-areas: 'what amount mark' 'how how how'; }
 }
+
+/*
+ * The crew's wiring plan (ADR 0212), on a job's Show pack tab and on paper. The drawing's own marks are styled by the shared code
+ * (WIRING_CSS in led-wiring.ts), from the page's ink, panel and line and three run colours: here those are the design system's series
+ * colours, taken in turn so that two runs side by side part. Which run is which is said by its number, never by its colour.
+ */
+.wiring { --wire-1: var(--ds-chart-series-1); --wire-2: var(--ds-chart-series-2); --wire-3: var(--ds-chart-series-3); }
+.wiring .wire-sheet { display: grid; gap: var(--ds-space-3); min-width: 0; }
+.wiring .wire-sheet + .wire-sheet { padding-top: var(--ds-space-4); border-top: 1px solid var(--line); }
+.wiring :is(h3, h4, p, figure) { margin: 0; }
+.wiring h4 { font-size: var(--text-small); font-weight: 600; color: var(--muted); }
+.wiring :is(.wire-screen, .wire-part-of, .wire-figure, .wire-group) { display: grid; gap: var(--ds-space-2); min-width: 0; }
+.wiring .wire-screen { gap: var(--ds-space-4); }
+/* The drawing's own box, pushed sideways where the screen is wide, is styled with the drawing (WIRING_CSS in led-wiring.ts). */
+.wiring .wire-words > div { display: grid; gap: var(--ds-space-3); }
+.wiring .wire-unit { font-weight: 600; }
+/* A list of runs is two columns the whole list shares: what it plugs into, as wide as the longest, then what it feeds. */
+.wiring .wire-runs { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--ds-space-2) var(--ds-space-3); font-variant-numeric: tabular-nums; }
+.wiring .wire-runs li { display: grid; grid-template-columns: subgrid; grid-column: 1 / -1; }
+.wiring .wire-runs li > b { grid-column: 1; grid-row: 1 / span 3; }
+.wiring .wire-runs li > :is(span, small) { grid-column: 2; }
+.wiring .wire-runs small, .wiring .wire-notes { color: var(--muted); font-size: var(--text-hint); }
+.wiring .wire-notes { margin: 0; padding-left: 1.1em; display: grid; gap: var(--ds-space-1); }
+.wiring label.tick { display: flex; gap: var(--ds-space-3); align-items: flex-start; min-height: 44px; color: var(--ink); cursor: pointer; }
+.wiring label.tick input { width: 22px; height: 22px; flex: none; margin-top: var(--ds-space-half); accent-color: var(--accent); }
+.wiring label.tick small { display: block; color: var(--muted); font-size: var(--text-hint); }
+@media print {
+  .print-sheet.wiring-paper {
+    --ink: #000; --muted: #444; --line: #999; --panel: #fff;
+    color: #000; background: #fff; font: 9.5pt/1.35 var(--ds-font-sans);
+  }
+  /* Paper flows as blocks with margins between them: a grid broken across pages lays its later rows over its earlier ones. */
+  .print-sheet.wiring-paper, .wiring-paper :is(.wire-sheet, .wire-screen, .wire-part-of, .wire-figure, .wire-group, .wire-notes) { display: block; }
+  .wiring-paper > * + *, .wiring-paper :is(.wire-sheet, .wire-screen) > * + * { margin-top: 9pt; }
+  .wiring-paper :is(.wire-part-of, .wire-figure, .wire-group) > * + * { margin-top: 4pt; }
+  .wiring-paper .wire-notes li + li { margin-top: 2pt; }
+  .wiring-paper .kicker { font-size: 8pt; letter-spacing: .08em; text-transform: uppercase; color: #444; }
+  .wiring-paper h1 { margin: 2pt 0 3pt; font: 700 17pt/1.15 var(--ds-font-display, var(--ds-font-sans)); }
+  .wiring-paper > header { padding-bottom: 8pt; border-bottom: 1.5pt solid #000; }
+  .wiring-paper h3 { font-size: 12pt; }
+  .wiring-paper h4 { font-size: 9.5pt; color: #000; }
+  .wiring-paper .wire-sheet + .wire-sheet { break-before: page; border-top: 0; padding-top: 0; margin-top: 0; }
+  /* A drawing stays whole with its heading and its key, and a line in words is never cut in two. The lists break where a page ends. */
+  .wiring-paper .wire-figure, .wiring-paper .wire-runs li { break-inside: avoid; }
+  .wiring-paper :is(h3, h4, .wire-unit) { break-after: avoid; }
+  .wiring-paper .hint, .wiring-paper .wire-runs small, .wiring-paper .wire-notes { color: #444; font-size: 8.5pt; }
+  .wiring-paper .warn-line { background: none; color: #000; border: 1pt solid #000; padding: 3pt 5pt; }
+}

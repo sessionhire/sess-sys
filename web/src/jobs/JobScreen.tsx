@@ -72,6 +72,7 @@ import { KitCard, kitSummary } from './Kit.tsx'
 import { VansCard } from './Vans.tsx'
 import { QuotePart } from './Quote.tsx'
 import { ShowPackCard } from './ShowPack.tsx'
+import { WiringCard } from './WiringPlan.tsx'
 import { Attachments } from './Attachments.tsx'
 import { JobPosition } from './JobPosition.tsx'
 import { NextDock, type Landing } from './NextDock.tsx'
@@ -366,6 +367,9 @@ export function JobScreen({ view, id, part: asked, task: askedTask }: { view: Vi
         {part === 'pack' && (
           <Attachments owner={{ owner: 'job', id: job.id, name: job.name }} hint="Those the crew can see are on the call sheet of everyone who has said yes to a call on this job." />
         )}
+        {/* The crew's wiring plan for an LED screen on its quote (ADR 0212), with its documents as what crew build by: only
+            where this device holds the quote. */}
+        {part === 'pack' && <WiringCard view={view} job={job} />}
         {part === 'pack' &&
           (job.phases.length > 0 ? (
             <ShowPackCard view={view} job={job} />
