@@ -32,7 +32,7 @@ export const CHANGELOG: readonly Release[] = [
     date: '2026-11-29',
     title: 'Admin › Use shows who used the app, which screens, and where they went next',
     what: 'Directors have a new tab in Admin, Use, that reads the record of screens opened. Pick the last 7, 30 or 90 days. It shows how many people on staff used the app each day (each week over 90 days), who they were with how many screens and visits, and the screens opened, the most opened first. Pick any screen to see where people were just before it and where they went next, as a share of the times it was opened, including how often a visit started or stopped there. Pages opened from a link, such as a freelancer’s own page or a client’s quote page, are listed with a count and no names. The switch for the record has moved here from Admin › Data. It is there to find where the app gets in people’s way, not to measure anyone.',
-    prs: [0],
+    prs: [483],
     adrs: [216],
   },
   {

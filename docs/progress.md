@@ -5,7 +5,7 @@ waiting on someone.
 
 ## 29 November 2026: Admin › Use (use analytics, step 2 of 3)
 
-**Done (1.254.0, [ADR 0216](adr/0216-admin-use-who-which-screens-and-where-next.md))**
+**Done (1.254.0, #483, [ADR 0216](adr/0216-admin-use-who-which-screens-and-where-next.md))**
 
 - Colly's go for step 2 came the same evening. A new Admin tab for
   directors, **Use**, reads the record of screens opened (ADR 0215): a
