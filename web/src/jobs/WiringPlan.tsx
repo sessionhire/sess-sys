@@ -1,8 +1,27 @@
-import { quoteToWire, spanLabel, type JobView, type View } from '@sh/shared'
-import { CABLED_FROM, CABLED_LABEL, quoteWiring, WIRING_CSS, wiringPaper, type CabledFrom, type WiringAsk, type WiringChoice, type WiringGroup, type WiringSheet } from '@sh/shared/led-wiring'
+import { cabledKey, CABLED_SAYS, dsTiming, quoteToWire, spanLabel, type JobView, type ScreenCabling, type View } from '@sh/shared'
+import {
+  CABLED_FROM,
+  CABLED_LABEL,
+  cabledMark,
+  cablingWith,
+  officeHasWay,
+  opensOn,
+  quoteWiring,
+  WIRING_CSS,
+  wiringPaper,
+  type CabledFrom,
+  type WiringAsk,
+  type WiringChoice,
+  type WiringGroup,
+  type WiringSheet,
+} from '@sh/shared/led-wiring'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal, flushSync } from 'react-dom'
+import { act, Refusal, useAct } from '../act.tsx'
 import { Heading } from '../Icon.tsx'
+import { dismissToast, showToast } from '../notices.ts'
+import { useAccess } from '../role.ts'
+import { client } from '../sync.ts'
 
 /**
  * The crew's wiring plan for the LED screens on a job's quote (ADR 0212), on its Show pack tab: each screen from
@@ -13,8 +32,9 @@ import { Heading } from '../Icon.tsx'
  * crew open the same plan from their call sheet, where the server draws it.
  *
  * The data lines and the power circuits are each cabled one of five ways (ADR 0214): the plan takes its own for each,
- * and whoever is looking can choose another. The choice is a way of looking: it is on this copy while it's open, and
- * the crew make their own on theirs.
+ * and the office can choose another. What the office chooses is kept with the job (ADR 0217), as it's chosen and with
+ * an Undo: it is what every crew member's copy opens on, and each of them can still look at the other ways on theirs,
+ * for when something changes on site. Someone who can't change the job looks without keeping, as the crew do.
  */
 
 /** A list is open while it's short enough to read at a glance, and folded behind its count when it's long. */
@@ -64,7 +84,7 @@ function Figure({ title, figure, groups, what, paper }: { title: string; figure:
   )
 }
 
-/** One of a screen's two choices: the way its data lines, or its power circuits, are cabled. The plan's own way is marked. */
+/** One of a screen's two choices: the way its data lines, or its power circuits, are cabled. The plan's own way is marked, and the office's where it has one. */
 function Cabling({ label, choice, onPick }: { label: string; choice: WiringChoice; onPick: (from: CabledFrom) => void }) {
   return (
     <label className="wire-way">
@@ -73,7 +93,7 @@ function Cabling({ label, choice, onPick }: { label: string; choice: WiringChoic
         {CABLED_FROM.map((from) => (
           <option key={from} value={from}>
             {CABLED_LABEL[from]}
-            {from === choice.suggested ? ' (suggested)' : ''}
+            {cabledMark(from, choice)}
           </option>
         ))}
       </select>
@@ -81,10 +101,16 @@ function Cabling({ label, choice, onPick }: { label: string; choice: WiringChoic
   )
 }
 
-/** What a sheet's choices do: one way asked for, or with nothing, back to the plan's own. `changed` is while either isn't the plan's own. */
+/**
+ * What a sheet's choices do: one way asked for, or with nothing, the way back. `keeps` is the office, whose choice is
+ * kept with the job; `back` is the way back's words, there while there is somewhere to go back to; `error` is why this
+ * screen's last choice couldn't be kept.
+ */
 interface Asking {
-  changed: boolean
+  keeps: boolean
+  back: string | undefined
   ask: (more: WiringAsk | null) => void
+  error: string
 }
 
 function Sheet({ sheet, paper, asking }: { sheet: WiringSheet; paper: boolean; asking?: Asking }) {
@@ -104,8 +130,12 @@ function Sheet({ sheet, paper, asking }: { sheet: WiringSheet; paper: boolean; a
         <div className="wire-ways" role="group" aria-label={`How ${sheet.title} is cabled`} ref={ways}>
           {sheet.cabled.data && <Cabling label="Data cabled" choice={sheet.cabled.data} onPick={(data) => asking.ask({ data })} />}
           {sheet.cabled.power && <Cabling label="Power cabled" choice={sheet.cabled.power} onPick={(power) => asking.ask({ power })} />}
-          <p className="hint">Left and right are as it's drawn, from behind. The choice isn't kept: the crew make their own on their copy.</p>
-          {asking.changed && (
+          <p className="hint">
+            {asking.keeps
+              ? "Left and right are as it's drawn, from behind. A choice here is kept with the job: the crew's copy opens on it, and they can still look at the other ways."
+              : "Left and right are as it's drawn, from behind. It opens as the office has it: another way is on this copy only, and isn't kept."}
+          </p>
+          {asking.back && (
             <button
               type="button"
               className="link"
@@ -115,9 +145,10 @@ function Sheet({ sheet, paper, asking }: { sheet: WiringSheet; paper: boolean; a
                 ways.current?.querySelector('select')?.focus({ preventScroll: true })
               }}
             >
-              Back to the suggested cabling
+              {asking.back}
             </button>
           )}
+          <Refusal error={asking.error} />
         </div>
       )}
       {sheet.facts.map((f) => (
@@ -174,9 +205,28 @@ function WiringPaper({ job, sheets }: { job: JobView; sheets: readonly WiringShe
 export function WiringCard({ view, job }: { view: View; job: JobView }) {
   const quote = quoteToWire(view.money.quotesOf(job.id))
   const models = view.warehouse.models
-  /** The ways asked for on this copy, by the screen's line on the quote. */
+  /** Whoever can change the job keeps a way for the crew; anyone else only looks. */
+  const keeps = useAccess().can('jobs')
+  const { run, error } = useAct()
+  /** The screen whose choice was last sent to be kept: a refusal is said beside it. */
+  const [askedAt, setAskedAt] = useState('')
+  /**
+   * The ways asked for on this copy, by the screen's line on the quote. For the office it is only the choice just made,
+   * drawn at once: it stands until the job's own list says otherwise (the save landing, an Undo, someone else's choice).
+   */
   const [asks, setAsks] = useState<Readonly<Record<string, WiringAsk>>>({})
-  const sheets = useMemo(() => (quote?.lines.some((l) => l.screen) ? quoteWiring(quote.lines, models, (head) => asks[head.id]) : []), [quote, models, asks])
+  const kept = job.cabled
+  const keptAs = cabledKey(kept)
+  /** The job's list as it will be once what was last sent has landed: the next choice is made over that, so two made in a hurry both stand. */
+  const sent = useRef(kept)
+  useEffect(() => {
+    sent.current = kept
+    if (keeps) setAsks({})
+    // By what the list says, not by which copy of it this is: the same list read again changes nothing.
+  }, [keeps, keptAs])
+  /** The pop-up of the last choice kept here: the next one takes its place, so there is one Undo and it is the last change's. */
+  const said = useRef('')
+  const sheets = useMemo(() => (quote?.lines.some((l) => l.screen) ? quoteWiring(quote.lines, models, (head) => asks[head.id], kept) : []), [quote, models, asks, kept])
   const [printing, setPrinting] = useState<false | 'button' | 'browser'>(false)
   const any = sheets.length > 0
   useEffect(() => {
@@ -197,16 +247,53 @@ export function WiringCard({ view, job }: { view: View; job: JobView }) {
     }
   }, [printing])
   if (!any) return null
+  const lines = quote!.lines
+  const look = (s: WiringSheet, more: WiringAsk | null) =>
+    setAsks((now) => {
+      const { [s.id]: was, ...rest } = now
+      return more ? { ...rest, [s.id]: { ...was, ...more } } : rest
+    })
+  /** The office's choice, kept with the job as it's made: the whole list goes, so two screens never cross. */
+  const keep = async (s: WiringSheet, more: WiringAsk | null) => {
+    const was = sent.current ?? []
+    // The plan's own way isn't kept: the crew's copy then follows the plan if the screen changes.
+    const own = (c: WiringChoice | null, from: CabledFrom | undefined) => (from && from !== c?.suggested ? from : undefined)
+    const change = more && { ...('data' in more ? { data: own(s.cabled.data, more.data) } : {}), ...('power' in more ? { power: own(s.cabled.power, more.power) } : {}) }
+    const next = cablingWith(lines, was, s.id, change)
+    if (cabledKey(next) === cabledKey(was)) return
+    const send = (cabled: readonly ScreenCabling[]) => client.mutate('project.update', { id: job.id, cabled: [...cabled] })
+    look(s, more)
+    setAskedAt(s.id)
+    sent.current = next
+    if (!(await run(() => send(next)))) {
+      sent.current = was
+      return look(s, null)
+    }
+    dismissToast(said.current)
+    said.current = `wiring-kept-${Date.now()}`
+    const now = (what: string, from: CabledFrom | undefined, c: WiringChoice | null) => (from && c ? [`${what} cabled ${from === c.suggested ? 'as the plan suggests' : CABLED_SAYS[from]}`] : [])
+    showToast(
+      {
+        id: said.current,
+        title: more ? 'Kept for the crew' : 'Back to the suggested cabling',
+        body: more ? `${s.title}: ${[...now('data', more.data, s.cabled.data), ...now('power', more.power, s.cabled.power)].join(', ')}.` : `${s.title}: the crew's copy opens as the plan suggests.`,
+        undo: () => act(() => send(was)),
+        undone: `${s.title} is cabled as it was.`,
+      },
+      dsTiming.undo
+    )
+  }
+  const differs = (way: CabledFrom | undefined, c: WiringChoice | null) => !!way && !!c && way !== opensOn(c)
   const asking = (s: WiringSheet): Asking => {
     const asked = asks[s.id]
+    // The office goes back from a way of its own to the plan's; someone looking goes back to what it opened on.
+    // A way that can't be cabled is still one to go back from: its warning stays until then.
+    const back = keeps ? officeHasWay(s) : differs(asked?.data, s.cabled.data) || differs(asked?.power, s.cabled.power)
     return {
-      // A way that was asked for and can't be cabled is still a change to go back from: its warning stays until then.
-      changed: !!asked && ((!!asked.data && asked.data !== s.cabled.data?.suggested) || (!!asked.power && asked.power !== s.cabled.power?.suggested)),
-      ask: (more) =>
-        setAsks((now) => {
-          const { [s.id]: was, ...rest } = now
-          return more ? { ...rest, [s.id]: { ...was, ...more } } : rest
-        }),
+      keeps,
+      back: !back ? undefined : keeps || !officeHasWay(s) ? 'Back to the suggested cabling' : "Back to the office's cabling",
+      ask: (more) => (keeps ? void keep(s, more) : look(s, more)),
+      error: askedAt === s.id ? error : '',
     }
   }
   return (

@@ -224,6 +224,8 @@ const CASES: Case[] = [
   c('project.update', { id: 'gala', name: 'Autumn Gala 2026', status: 'quoted', notes: 'Black tie' }, { known: [CALL_NAMES] }),
   c('project.update', { id: 'gala', prepDays: 2, returnDays: 0 }, { as: 'days to get kit ready' }),
   c('project.update', { id: 'gala', officeNotes: 'Pays late: chase the deposit' }, { as: 'office notes' }),
+  c('project.update', { id: 'gala', cabled: [{ line: 'head', panel: 'nt39', cols: 16, rows: 7, stands: 'hung', nth: 1, like: 1, of: 2, data: 'left' }, { line: 'floor', panel: 'nt39', cols: 4, rows: 4, stands: 'ground', nth: 1, like: 1, of: 2, power: 'fewest' }] }, { as: 'its LED screens cabled the office’s way' }),
+  c('project.update', { id: 'gala', cabled: [] }, { as: 'its LED screens back to the plan’s own cabling', before: [m('project.update', { id: 'gala', cabled: [{ line: 'head', panel: 'nt39', cols: 16, rows: 7, stands: 'hung', nth: 1, like: 1, of: 1, data: 'left', power: 'bottom' }] })] }),
   c('project.update', { id: 'gala', kind: 'hire', hire: { handover: 'delivery', outTime: '09:00', backTime: '18:00', address: 'Ballybrit, Galway', pin: { lat: 53.2985, lng: -8.9839 } } }, { as: 'a dry hire delivered' }),
   c('phase.add', { id: 'out', projectId: 'gala', name: 'Load out', start: day(6), end: day(6), venueId: 'nb', notes: '' }),
   c('phase.update', { id: 'show', name: 'Show day', start: day(6), end: day(6), moveCrew: true }, { known: [CALL_NAMES] }),

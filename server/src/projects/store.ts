@@ -18,7 +18,7 @@ const QUOTE_HOLD = `(SELECT CASE
     ELSE '{}'::jsonb END
    FROM quotes q WHERE q.project_id = projects.id AND q.status <> 'draft'
   ORDER BY (q.deleted_at IS NULL) DESC, q.version DESC LIMIT 1) AS quote_hold`
-const PROJECT = `id, name, client_id, venue_id, status, kind, notes, office_notes, source_calendar, prep_days, return_days, hire, ${QUOTE_HOLD}`
+const PROJECT = `id, name, client_id, venue_id, status, kind, notes, office_notes, source_calendar, prep_days, return_days, hire, cabled, ${QUOTE_HOLD}`
 const PHASE = `id, project_id, name, start_day::text, end_day::text, venue_id, notes, contact_id, local_crew`
 
 type Row = Record<string, any>
@@ -58,6 +58,8 @@ export const toProject = (r: Row): Project => ({
   ...(r.source_calendar ? { sourceCalendar: r.source_calendar } : {}),
   // Only on a dry hire that has one (ADR 0183), so other jobs read as before.
   ...(r.hire ? { hire: r.hire } : {}),
+  // Only where the office has a way of its own for a screen (ADR 0217), so other jobs read as before.
+  ...(r.cabled?.length ? { cabled: r.cabled } : {}),
   // Only on a job with a quote sent (ADR 0194), so others read as before.
   ...(r.quote_hold ? { quoteHold: r.quote_hold } : {}),
 })

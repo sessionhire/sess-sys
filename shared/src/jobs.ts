@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { dayLabel, eachDay, somethingToChange } from './crew.ts'
 import { day } from './day.ts'
 import { needed, text } from './plain.ts'
+import { CABLED_FROM, MOST_SCREEN_COLS, MOST_SCREEN_ROWS, SCREEN_STANDS } from './quotes.ts'
 
 /**
  * Jobs (ADR 0007): who a job is for, where it is, and its phases. The code
@@ -223,6 +224,40 @@ export function hireHandover(job: { kind?: ProjectKind; hire?: HireTerms | null 
     : { out: `Client collects${at(h.outTime)}`, back: `Client returns${at(h.backTime)}`, delivered: false }
 }
 
+/** More screens than this with a way of their own on one job is more likely a slip than a show. */
+export const MOST_SCREENS_CABLED = 50
+
+/**
+ * How the office has one LED screen on a job's quote cabled (ADR 0217): its data lines, its power circuits or both, each
+ * one of the wiring plan's ways (ADR 0214). The crew's copy of the plan opens on it, and each of them can still look at
+ * the other ways on their own. Only a way that isn't the plan's own is kept: with none, the plan takes its own.
+ *
+ * It is kept with the job and not on the quote: it is settled after a quote is with the client, when a quote changes
+ * only by a new version, and no client reads it. It belongs to the screen's line on the quote. A new version gives every
+ * line a new id, so it also says what the screen was built of, where it stood among the quote's screens and how many
+ * they were: what finds it again there (`officeCabling`, led-wiring.ts).
+ */
+export const screenCabling = z
+  .object({
+    line: id,
+    panel: id,
+    cols: z.number().int().min(1).max(MOST_SCREEN_COLS),
+    rows: z.number().int().min(1).max(MOST_SCREEN_ROWS),
+    stands: z.enum(SCREEN_STANDS),
+    /** Which of the quote's screens built this way it was, from 1, and how many were built this way. */
+    nth: z.number().int().min(1).max(1000),
+    like: z.number().int().min(1).max(1000),
+    /** How many screens the quote had. */
+    of: z.number().int().min(1).max(1000),
+    data: z.enum(CABLED_FROM).optional(),
+    power: z.enum(CABLED_FROM).optional(),
+  })
+  .refine((c) => c.data !== undefined || c.power !== undefined, { message: 'A screen kept says how its data or its power is cabled.' })
+export type ScreenCabling = z.infer<typeof screenCabling>
+/** What a list of kept cabling says, the same whatever order its fields came back in: two lists that say the same have the same key. */
+export const cabledKey = (list: readonly ScreenCabling[] | undefined): string =>
+  JSON.stringify((list ?? []).map((k) => [k.line, k.panel, k.cols, k.rows, k.stands, k.nth, k.like, k.of, k.data ?? null, k.power ?? null]))
+
 export const project = z.object({
   id,
   name: needed(200, "The job's name", "The job's name"),
@@ -245,6 +280,8 @@ export const project = z.object({
   returnDays: kitDays.optional(),
   /** A dry hire's handover (ADR 0183); missing on anything else, and on a dry hire from before, which was collected. */
   hire: hireTerms.nullable().optional(),
+  /** How the office has its LED screens cabled (ADR 0217), a screen each; missing where the wiring plan takes its own way for all. */
+  cabled: z.array(screenCabling).max(MOST_SCREENS_CABLED).optional(),
 })
 
 /** A job's days for getting kit ready and checking it back, the usual ones when it doesn't say. */
@@ -358,6 +395,8 @@ export const jobCommandSchemas = {
       prepDays: kitDays.optional(),
       returnDays: kitDays.optional(),
       hire: hireTerms.nullable().optional(),
+      /** Every screen the office has a way for, said whole (ADR 0217): an empty list is the plan's own way for all. */
+      cabled: project.shape.cabled,
     })
     .refine(...somethingToChange),
   'phase.add': phase.refine(...phaseFits).refine(...phaseNotTooLong),

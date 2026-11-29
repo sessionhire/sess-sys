@@ -3,6 +3,65 @@
 Newest first. Each entry says what changed, what was checked, and what is
 waiting on someone.
 
+## 29 November 2026: the office's cabling kept with the job
+
+**Done (1.255.0, #484, [ADR 0217](adr/0217-the-offices-cabling-kept-with-the-job.md))**
+
+- Colly, on the day: "Can keep the offices as the default but make it
+  possible for the crew to be able to see the alternatives in case something
+  changes on site."
+- Kept with the job, not the quote (a quote with the client can't change): a
+  list, `cabled`, of each screen that has a way of its own, set whole by
+  `project.update`. Only a way that isn't the plan's own is kept. The check
+  on an edit made over someone else's newer one covers it, and the job's
+  history says it in words.
+- Found again when the quote is sent again (`officeCabling` in
+  `shared/src/led-wiring.ts`): a quote's next version gives every line a new
+  id, so a way is found by its line, else by how its screen is built (the
+  same one, in their order, of the screens built that way), and a job's one
+  screen keeps its way however it is changed. Anything else is left out: a
+  way is never given to a screen by its place among several.
+- On the office's card (`web/src/jobs/WiringPlan.tsx`): a choice is kept as
+  it's made, with a pop-up, "Kept for the crew", that offers Undo. The list
+  marks the plan's way "(suggested)" and the office's "(office's choice)".
+  "Back to the suggested cabling" clears it.
+- On the crew's page (`server/src/crew/wiring.ts`): it opens on the office's
+  way. Another way is still one choice away, on that copy alone: the words
+  then say "The office has them cabled …", and the way back reads "Back to
+  the office's cabling".
+- The app's pop-ups (`web/src/notices.ts`, `web/src/Notices.tsx`) can carry
+  Undo in place of a link, as the design system's toast does: it stays nine
+  seconds, and Undo answers "Undone". A failure stays until it's dismissed.
+- The two choices have room for their whole wording at a desk: "From the top
+  (suggested)" was cut short there in 1.252.0.
+
+**Checked**
+
+- `shared/test/led-wiring.test.ts`: 5 new tests, of what is kept, what a
+  copy opens on, a way found again by its line and by its build, a job's one
+  screen changed, and two screens built the same told apart by their order.
+  Reading the code before this was opened found that a way kept for the
+  second of two screens built the same moved to the first when the quote was
+  sent again; the entry now says which of them it was.
+- The server: the crew's page opening on the office's way and through two
+  new versions of the quote (`server/test/callsheet.test.ts`), the field kept,
+  emptied and said in the history (`jobs.test.ts`), a choice made over
+  someone else's turned down (`seen.test.ts`), joined jobs (`tidy.test.ts`),
+  and two cases that the device shows what the server keeps (`parity.ts`).
+- In a browser, `e2e/led-wiring.spec.ts`: at a desk a choice is kept, undone,
+  kept again and still there when the page is opened again; on a phone at 390
+  and 320 wide the pop-up fits; the office chooses at its desk and the crew's
+  page opens on it, another way is drawn with the office's in words, and one
+  link leads back. Pictures were looked at in the dark theme at a desk, on a
+  phone and on the crew's light page.
+- Keeping a way writes nothing to the calendar and sends no message.
+- Types check. The rest runs in the pull request's checks.
+
+**Not here**
+
+- A crew member sending their way back to the office, a note of why the
+  office chose a way, or one way chosen for every screen of a job at once.
+
 ## 29 November 2026: Admin › Use (use analytics, step 2 of 3)
 
 **Done (1.254.0, #483, [ADR 0216](adr/0216-admin-use-who-which-screens-and-where-next.md))**

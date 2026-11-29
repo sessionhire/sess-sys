@@ -108,7 +108,12 @@ export function jobsView(
       case 'project.update': {
         const a = m.args as CommandArgs<'project.update'>
         const p = projects.get(a.id)
-        if (p) projects.set(a.id, { ...patch(p, a), pending: true })
+        if (p) {
+          const next = { ...patch(p, a), pending: true }
+          // No screen with a way of its own reads as a job that never had one, as the server keeps it (ADR 0217).
+          if (a.cabled && !a.cabled.length) delete next.cabled
+          projects.set(a.id, next)
+        }
         break
       }
       case 'phase.add': {

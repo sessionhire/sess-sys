@@ -86,6 +86,8 @@ const MIGRATIONS: string[] = [
   `ALTER TABLE projects ADD COLUMN IF NOT EXISTS office_notes text NOT NULL DEFAULT '';`,
   // A dry hire's handover (ADR 0183): delivery or collection, its times, and where it's delivered to, as one record.
   `ALTER TABLE projects ADD COLUMN IF NOT EXISTS hire jsonb;`,
+  // How the office has a job's LED screens cabled (ADR 0217): a list, a screen each, with none where the wiring plan takes its own way.
+  `ALTER TABLE projects ADD COLUMN IF NOT EXISTS cabled jsonb;`,
 ]
 
 export const PROJECTS: Module = { versionTable: 'projects_schema_version', migrations: MIGRATIONS }

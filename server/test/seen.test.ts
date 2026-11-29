@@ -126,6 +126,20 @@ describe('an edit made against an older copy', () => {
     expect(phone.client.view().problems[0]?.reason.message).toMatch(/^Someone changed the status of the job Electric Picnic/)
   })
 
+  it("is turned down for a job's LED screen cabling changed since, so one way isn't saved over another's", async () => {
+    const { app, ids, office, phone } = await setup()
+    const screen = { line: newId(), panel: newId(), cols: 16, rows: 7, stands: 'hung' as const, nth: 1, like: 1, of: 1 }
+    phone.signal.on = false
+    await phone.client.mutate('project.update', { id: ids.job, cabled: [{ ...screen, data: 'left' }] })
+    await office.client.mutate('project.update', { id: ids.job, cabled: [{ ...screen, data: 'bottom' }] })
+    await office.client.sync()
+    phone.signal.on = true
+    await phone.client.sync()
+    expect((await latest<Project>(app, 'project', ids.job))?.cabled).toEqual([{ ...screen, data: 'bottom' }])
+    expect(phone.client.view().problems[0]?.reason.message).toMatch(/^Someone changed the LED screen cabling of the job Electric Picnic/)
+    expect(phone.client.view().jobs.jobs.find((j) => j.id === ids.job)?.cabled).toEqual([{ ...screen, data: 'bottom' }])
+  })
+
   it('applies when it was made against the latest version', async () => {
     const { app, ids, office, phone } = await setup()
     // The office changed it before the phone last synced, so the phone's edit is made against the newest.

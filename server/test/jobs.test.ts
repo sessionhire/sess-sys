@@ -552,4 +552,35 @@ describe('the history of a job', () => {
     ])
     expect(JSON.stringify(entries)).not.toContain('chase the deposit')
   })
+
+  it("keeps how the office has a job's LED screens cabled for the crew, and says it in words (ADR 0217)", async () => {
+    const { app, db } = await server()
+    const ids = await nissan(app)
+    const screen = { line: newId(), panel: newId(), cols: 16, rows: 7, stands: 'hung' as const }
+    const one = [{ ...screen, nth: 1, like: 1, of: 2, data: 'left' as const, power: 'fewest' as const }]
+    await send(app, 'project.update', { id: ids.job, cabled: one })
+    expect((await latest<Project>(app, 'project', ids.job))?.cabled).toEqual(one)
+    // Another change to the job leaves it as it is.
+    await send(app, 'project.update', { id: ids.job, notes: 'Load in by the side gate.' })
+    expect((await latest<Project>(app, 'project', ids.job))?.cabled).toEqual(one)
+    const two = [{ ...screen, nth: 1, like: 1, of: 2, data: 'left' as const }, { ...screen, line: newId(), cols: 4, rows: 4, nth: 1, like: 1, of: 2, power: 'bottom' as const }]
+    await send(app, 'project.update', { id: ids.job, cabled: two })
+    expect((await latest<Project>(app, 'project', ids.job))?.cabled).toEqual(two)
+    // None with a way of its own is a job that never had one.
+    await send(app, 'project.update', { id: ids.job, cabled: [] })
+    expect(await latest<Project>(app, 'project', ids.job)).not.toHaveProperty('cabled')
+    const { entries } = await readHistory(db)
+    expect(entries.slice(0, 4).map((e) => e.what).reverse()).toEqual([
+      "Changed the job Nissan launch: an LED screen cabled for the crew with data from the left as it's drawn and power in the fewest cables",
+      'Changed the job Nissan launch: the notes for the crew',
+      "Changed the job Nissan launch: 2 LED screens cabled for the crew: data from the left as it's drawn; power from the bottom",
+      'Changed the job Nissan launch: its LED screens cabled as the wiring plan suggests',
+    ])
+    // A screen kept says a way, and a way is one of the five.
+    for (const bad of [[{ ...screen, nth: 1, like: 1, of: 1 }], [{ ...screen, nth: 1, like: 1, of: 1, data: 'sideways' }]]) {
+      const res = await app.inject({ method: 'POST', url: '/api/sync/push', payload: { clientId: 'office', mutations: [{ id: newId(), name: 'project.update', args: { id: ids.job, cabled: bad }, createdAt: new Date().toISOString() }] } })
+      expect(JSON.stringify(res.json()), res.body).toContain('rejected')
+    }
+    expect(await latest<Project>(app, 'project', ids.job)).not.toHaveProperty('cabled')
+  })
 })

@@ -4,9 +4,11 @@ import { expect, test, type APIRequestContext, type Page } from '@playwright/tes
  * The crew's wiring plan for the LED screens on a job's quote (ADR 0212), end to end. The office reads it on the job's Show
  * pack tab, drawn on the device from the quote: the screen from behind, every data line with its port and every power circuit
  * with its way on the distro, the same in words, and printed on its own. Its lines and its circuits are each cabled one of
- * five ways, from an edge of the screen or in the fewest (ADR 0214): two choices on each person's own copy. Whoever has said
- * yes to a call on the job opens the same plan from their call sheet, on their own link, where the server draws it: a
- * freelancer's phone holds no quote to draw it from. Nobody else's link shows it, and it never says a price.
+ * five ways, from an edge of the screen or in the fewest (ADR 0214): two choices, which the office's card keeps with the job
+ * as they're made, with an Undo (ADR 0217). Whoever has said yes to a call on the job opens the same plan from their call
+ * sheet, on their own link, where the server draws it: a freelancer's phone holds no quote to draw it from. It opens as the
+ * office has it, and the other ways are one choice away on that copy alone. Nobody else's link shows it, and it never says
+ * a price.
  *
  * One job for the three tests, made once: a hung screen 16 panels by 7 with a backup on every line, its processor, its data
  * cable and its distro under it on a quote that has gone to the client, and a call on it that one freelancer has said yes to.
@@ -169,8 +171,25 @@ test('at a desk, the Show pack draws the wiring plan from the quote, cables it e
   await expect(sheet).toContainText("Cabled from the left as it's drawn (the audience's right) in whole rows: no line has more than 32 panels.")
   await expect(circuits.getByRole('listitem').first()).toHaveText('Way 114 panels, 2,240 W at most: column 1, row 1 to column 2, row 1')
   await expect(sheet.locator('.wire-notes')).toContainText("Every data line starts at the left as it's drawn, which is the audience's right.")
+  // The office's choice is kept with the job as it's made, with no Save to press: a pop-up says so and offers Undo, the
+  // list marks it beside the plan's own, and the way back to the plan's is there.
+  await expect(ways).toContainText("A choice here is kept with the job: the crew's copy opens on it, and they can still look at the other ways.")
+  const kept = page.locator('.toast:not([data-leaving])').filter({ hasText: 'Kept for the crew' })
+  await expect(kept).toContainText(`${SCREEN}: data cabled from the left as it's drawn.`)
+  await expect(data.locator('option')).toHaveText(WAYS.map((way, i) => (i === 0 ? `${way} (suggested)` : i === 2 ? `${way} (office's choice)` : way)))
+  await expect(back).toBeVisible()
+  await shotAt(page, 'kept-desk', ways)
+  // Undo takes it back, and says so.
+  await kept.getByRole('button', { name: 'Undo' }).click()
+  await expect(page.locator('.toast:not([data-leaving])').filter({ hasText: 'Undone' })).toContainText(`${SCREEN} is cabled as it was.`)
+  await expect(data).toHaveValue('top')
+  await expect(back).toHaveCount(0)
+  await expect(lines.getByRole('listitem').first()).toHaveText('Port 128 panels: column 1, row 1 to column 4, row 1Backup into port 5')
+  await data.selectOption('left')
+  await expect(lines.getByRole('listitem').first()).toHaveText('Port 132 panels: column 16, row 1 to column 16, row 2Backup into port 5')
   // The circuits in the fewest: seven whole rows where whole columns took eight.
   await power.selectOption('fewest')
+  await expect(page.locator('.toast:not([data-leaving])').filter({ hasText: 'Kept for the crew' })).toContainText(`${SCREEN}: power cabled in the fewest cables.`)
   await expect(circuits.locator('summary')).toHaveText('Each circuit in words (7)')
   await expect(circuits.getByRole('listitem').first()).toHaveText('Way 116 panels, 2,560 W at most: column 1, row 1 to column 16, row 1')
   await expect(sheet).toContainText('7 power circuits of 16 A from 1 × ')
@@ -182,15 +201,24 @@ test('at a desk, the Show pack draws the wiring plan from the quote, cables it e
   await shotAt(page, 'ways-desk', sheet.locator('.wire-figure').first())
   await shotAt(page, 'ways-desk-whole', sheet, 'start')
   await shotAt(page, 'ways-desk-power', sheet.locator('.wire-figure').nth(1))
-  // One press is the way back to the plan's own, and the focus goes to the first choice, since the button goes with its press.
+  // Kept with the job, not with this copy: the page opened again has both as the office chose them.
+  await expect(page.locator('.conn')).toHaveText('Up to date')
+  await page.reload()
+  await expect(data).toHaveValue('left')
+  await expect(power).toHaveValue('fewest')
+  await expect(power.locator('option').last()).toHaveText("Fewest cables (office's choice)")
+  await expect(circuits.locator('summary')).toHaveText('Each circuit in words (7)')
+  // One press is the way back to the plan's own, and the focus goes to the first choice, since the button goes with its
+  // press. It is a change as any other is: said in a pop-up, with an Undo.
   await back.click()
+  await expect(page.locator('.toast:not([data-leaving])').filter({ hasText: 'Back to the suggested cabling' })).toContainText(`${SCREEN}: the crew's copy opens as the plan suggests.`)
   await expect(lines.getByRole('listitem').first()).toHaveText('Port 128 panels: column 1, row 1 to column 4, row 1Backup into port 5')
   await expect(circuits.locator('summary')).toHaveText('Each circuit in words (8)')
   await expect(data).toHaveValue('top')
   await expect(power).toHaveValue('top')
   await expect(back).toHaveCount(0)
   await expect(data).toBeFocused()
-  // Asked for by name, the plan's own way is no change to go back from.
+  // The plan's own way chosen by name keeps nothing, so there is nothing to go back from.
   await data.selectOption('bottom')
   await expect(back).toBeVisible()
   await expect(lines.getByRole('listitem').first()).toHaveText('Port 128 panels: column 1, row 7 to column 4, row 7Backup into port 5')
@@ -218,6 +246,10 @@ test('at a desk, the Show pack draws the wiring plan from the quote, cables it e
   await page.emulateMedia({ media: 'screen' })
   await page.evaluate(() => dispatchEvent(new Event('afterprint')))
   await expect(printed).toHaveCount(0)
+  // Left as the plan suggests, for whoever opens the job next.
+  await back.click()
+  await expect(back).toHaveCount(0)
+  await expect(page.locator('.conn')).toHaveText('Up to date')
 })
 
 test('on a phone the drawing scrolls sideways alone, and nothing else on the page does', async ({ browser }) => {
@@ -258,6 +290,16 @@ test('on a phone the drawing scrolls sideways alone, and nothing else on the pag
   await page.setViewportSize({ width: 320, height: 700 })
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
   await shotAt(page, 'ways-phone-320', ways)
+  // The pop-up that says it was kept is no wider than the phone either, and its Undo is a thumb's height.
+  const undo = page.locator('.toast:not([data-leaving])').filter({ hasText: 'Kept for the crew' }).getByRole('button', { name: 'Undo' })
+  await ways.getByLabel('Data cabled').selectOption('bottom')
+  expect((await undo.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
+  await shot(page, 'kept-phone-320')
+  // Left as the plan suggests, for whoever opens the job next.
+  await ways.getByRole('button', { name: 'Back to the suggested cabling' }).click()
+  await expect(ways.getByRole('button', { name: 'Back to the suggested cabling' })).toHaveCount(0)
+  await expect(page.locator('.conn')).toHaveText('Up to date')
 })
 
 test('whoever said yes to a call opens the plan from their call sheet, and nobody else has it', async ({ browser, request }) => {
@@ -321,6 +363,41 @@ test('whoever said yes to a call opens the plan from their call sheet, and nobod
   await expect(sheet.locator('.wire-words').nth(0).getByRole('listitem').first()).toHaveText('Port 128 panels: column 1, row 1 to column 4, row 1Backup into port 5')
   await phone.getByRole('link', { name: '‹ Call sheet' }).click()
   await expect(phone).toHaveURL(new RegExp(`${link}/sheet/${k('call')}$`))
+
+  // The office chooses a way at its desk. It is kept with the job, so this copy opens on it: drawn that way, and marked in
+  // the list beside the plan's own, with nothing to go back from.
+  const office = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage()
+  await office.goto(`/#jobs/${k('job')}/pack`)
+  await expect(office.locator('.conn')).toHaveText('Up to date')
+  await office.getByRole('group', { name: `How ${SCREEN} is cabled` }).getByLabel('Data cabled').selectOption('bottom')
+  await expect(office.locator('.toast:not([data-leaving])').filter({ hasText: 'Kept for the crew' })).toBeVisible()
+  await expect
+    .poll(async () => {
+      await phone.goto(`${link}/sheet/${k('call')}/wiring`)
+      return data.inputValue()
+    })
+    .toBe('bottom')
+  await expect(data.locator('option')).toHaveText(WAYS.map((way, i) => (i === 0 ? `${way} (suggested)` : i === 1 ? `${way} (office's choice)` : way)))
+  await expect(power).toHaveValue('top')
+  await expect(sheet.locator('.wire-words').nth(0).getByRole('listitem').first()).toHaveText('Port 128 panels: column 1, row 7 to column 4, row 7Backup into port 5')
+  await expect(sheet).toContainText("It opens as the office has it: another way is on this copy only, and isn't kept.")
+  await expect(sheet.getByRole('link', { name: /^Back to the/ })).toHaveCount(0)
+  await expect(sheet).not.toContainText('The office has them')
+  await shotAt(phone, 'office-way-crew-phone', sheet.locator('form.wire-ways'), 'start')
+  // Something changes on site: another way is one choice away on this copy, with the office's said in words and one link back to it.
+  await data.selectOption('right')
+  await sheet.getByRole('button', { name: 'Draw it this way' }).click()
+  await expect(phone).toHaveURL(/\/wiring\?data1=right&power1=top#screen-1$/)
+  await expect(data).toHaveValue('right')
+  await expect(sheet).toContainText('The office has them cabled from the bottom')
+  expect(await phone.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(phoneSize.width)
+  await shotAt(phone, 'other-way-crew-phone', sheet.locator('form.wire-ways'), 'start')
+  await sheet.getByRole('link', { name: "Back to the office's cabling ›" }).click()
+  await expect(phone).toHaveURL(/\/wiring#screen-1$/)
+  await expect(data).toHaveValue('bottom')
+  // The office's way isn't changed by anyone looking: its own card has it still.
+  await office.reload()
+  await expect(office.getByRole('group', { name: `How ${SCREEN} is cabled` }).getByLabel('Data cabled')).toHaveValue('bottom')
 
   // Somebody who isn't on the call has no call sheet for it, and no plan.
   const theirs = await linkOf(request, k('other'))

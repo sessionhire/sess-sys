@@ -108,6 +108,9 @@ on a NovaStar MX30 with an 18 way distro, unless another is named.
     the page drawn again is the same page, and the plain link draws the plan's own. Nothing is written to the job,
     the quote or the call. This is what ADR 0212 decided of its tick, for the same reason: the
     plan is read from the quote each time and holds nothing of its own.
+    *Replaced on 29 November 2026 by [ADR 0217](0217-the-offices-cabling-kept-with-the-job.md): the office's choice
+    is kept with the job, and is the way every crew copy opens. A crew member's own choice is still in the address
+    alone.*
 
 13. **On the office's card each screen has two choices under its name: "Data cabled" and "Power cabled".** Each
     is a select of the five ways. A row of five buttons is what the design system gives a choice of up to five,
@@ -115,6 +118,8 @@ on a NovaStar MX30 with an 18 way distro, unless another is named.
     don't fit is a select. Under them: "Left and right are as it's drawn, from behind. The choice isn't kept: the
     crew make their own on their copy." Once either is changed, a button, "Back to the suggested cabling", puts both
     back. It goes as it is pressed, so focus moves to the first choice.
+    *Changed by [ADR 0217](0217-the-offices-cabling-kept-with-the-job.md): a choice here is kept as it is made, and
+    the words under the choices say so.*
 
 14. **The choices come before everything they change.** A choice changes the facts ("Cabled from the left as it's
     drawn…"), may add a warning, and redraws the drawing. All of that sits under the two choices, so choosing never
@@ -156,7 +161,8 @@ on a NovaStar MX30 with an 18 way distro, unless another is named.
   ways, for data and for power, puts every panel on exactly one line and one circuit, never more on a line than it
   carries, and starts every run where it says it does.
 - Not here: the office's choice kept with the job, so that every crew phone opens on it. That needs a field kept
-  and synced with the job, and was not asked for. Nor the builder counting a screen's lines from a side, so that
+  and synced with the job, and was not asked for. *(Asked for the same day, and built:
+  [ADR 0217](0217-the-offices-cabling-kept-with-the-job.md).)* Nor the builder counting a screen's lines from a side, so that
   the quote and the plan agree where a side takes fewer. Nor one edge for one screen and another for the next
   chosen in one go, a line drawn by hand, or a cable's length.
 - The crew's page is drawn again by the server for each choice, which needs a signal. The plan as it first opened

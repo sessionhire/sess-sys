@@ -52,6 +52,8 @@ const CHECKED: Partial<Record<CommandName, Checked>> = {
       notes: 'notes',
       prepDays: 'days to get the kit ready',
       returnDays: 'days to check the kit back',
+      // Said whole each time (ADR 0217), so one person's way for a screen isn't saved over another's made since.
+      cabled: 'LED screen cabling',
     },
     what: named('job'),
   },

@@ -133,6 +133,21 @@ export const SCREEN_GROUP = 'LED screen'
 export const MOST_SCREEN_COLS = 400
 export const MOST_SCREEN_ROWS = 200
 /**
+ * The ways a screen's data lines, or its power circuits, are cabled on its wiring plan (ADR 0214): from one of its four
+ * edges, or in the fewest cables. Left and right are as the plan is drawn, which is from behind, where a crew cables it:
+ * the left is the audience's right.
+ */
+export const CABLED_FROM = ['top', 'bottom', 'left', 'right', 'fewest'] as const
+export type CabledFrom = (typeof CABLED_FROM)[number]
+/** A way in a few words, after "cabled": for a line of the history, or a notice that one was kept. */
+export const CABLED_SAYS: Record<CabledFrom, string> = {
+  top: 'from the top',
+  bottom: 'from the bottom',
+  left: "from the left as it's drawn",
+  right: "from the right as it's drawn",
+  fewest: 'in the fewest cables',
+}
+/**
  * What a screen's processor sends (ADR 0213): so many pictures a second, each colour in so many bits. A data line carries
  * so many bits a second, so a faster frame rate or a deeper colour leaves it fewer pixels. 60 Hz in 8-bit colour is what
  * every maker sizes a processor by, and what a screen is counted for unless its line says otherwise.

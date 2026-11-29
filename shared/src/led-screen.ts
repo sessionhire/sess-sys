@@ -1,6 +1,6 @@
 import { lengthFromName, nameWithLength, nameWithoutLength } from './cable-colours.ts'
 import { cardOf, cardWords, COEX_CARDS_SAID, looksLikePanel, type CardMake, type ReceivingCard } from './led-panel.ts'
-import { MOST_SCREEN_COLS, MOST_SCREEN_ROWS, SCREEN_BITS, SCREEN_HZ, USUAL_SCREEN_BITS, USUAL_SCREEN_HZ, type ScreenBits, type ScreenHz, type ScreenStands } from './quotes.ts'
+import { CABLED_FROM, MOST_SCREEN_COLS, MOST_SCREEN_ROWS, SCREEN_BITS, SCREEN_HZ, USUAL_SCREEN_BITS, USUAL_SCREEN_HZ, type CabledFrom, type ScreenBits, type ScreenHz, type ScreenStands } from './quotes.ts'
 import type { Model, PanelFacts } from './stock.ts'
 import LedWall from './vendor/ledwall.js'
 
@@ -683,11 +683,10 @@ export type PanelAt = readonly [col: number, row: number]
 /**
  * The way a screen's data lines, or its power circuits, are cabled (ADR 0214): from one of its four edges, where every
  * run then starts, or in the fewest runs whichever way those go. Left and right are as the plan is drawn, from behind:
- * the left is the audience's right.
+ * the left is the audience's right. The five are named beside the screen's other words (quotes.ts), where a job that
+ * keeps one (ADR 0217) reads them without these sums.
  */
-export type CabledFrom = 'top' | 'bottom' | 'left' | 'right' | 'fewest'
-
-export const CABLED_FROM: readonly CabledFrom[] = ['top', 'bottom', 'left', 'right', 'fewest']
+export { CABLED_FROM, type CabledFrom }
 
 /** The ways asked for on a plan, the data lines' and the power circuits' apart. Left out, the plan takes its own. */
 export interface WiringAsk {

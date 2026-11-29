@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { quoteToWire, type PanelFacts } from '../src/index.ts'
 import { CIRCUIT_W, keptPlan, PORT_PIXELS, screenPlan, screenWiring, type CabledFrom, type PanelAt, type ScreenPicks, type ScreenProduct, type ScreenWiring, type WiringAsk } from '../src/led-screen.ts'
-import { CABLED_FROM, CABLED_LABEL, cabledFrom, MOST_WIRED_PANELS, quoteWiring, screensOn, wiringPaper, wiringSheet, type WiringLine } from '../src/led-wiring.ts'
+import { CABLED_FROM, CABLED_LABEL, cabledFrom, cabledMark, cablingWith, MOST_WIRED_PANELS, officeCabling, officeHasWay, opensOn, quoteWiring, screensOn, wiringPaper, wiringSheet, type WiringLine } from '../src/led-wiring.ts'
 
 /**
  * The crew's wiring plan (ADR 0212): every data line and power circuit of a screen laid out by the figures that counted
@@ -465,6 +465,124 @@ describe("the crew's wiring plan", () => {
       expect(quoteToWire([q('draft'), q('sent'), q('declined')])).toEqual(q('sent'))
       expect(quoteToWire([q('draft')])).toEqual(q('draft'))
       expect(quoteToWire([])).toBeUndefined()
+    })
+
+    describe("the office's way, kept with the job (ADR 0217)", () => {
+      const other = line({ id: 'other', what: 'LED screen 2 m × 2 m, ground stacked', qty: 2, screen: { panel: absen.id, cols: 4, rows: 4, stands: 'ground' } })
+      const lines = [line({ id: 'desk', modelId: 'desk' }), head, ...under(mx30, reel, distro), other, line({ id: 'x', modelId: vx4s.id, under: 'other' })]
+      const big = { panel: absen.id, cols: 16, rows: 7, stands: 'hung' }
+      const small = { panel: absen.id, cols: 4, rows: 4, stands: 'ground' }
+      // A quote's next version has the same lines under new ids.
+      const again = (ls: readonly WiringLine[], tag = '2') => ls.map((l) => ({ ...l, id: `${l.id}${tag}`, ...(l.under ? { under: `${l.under}${tag}` } : {}) }))
+      const kept = cablingWith(lines, undefined, 'screen', { data: 'bottom' })
+
+      it('keeps only a way that is not the plan’s own, one screen at a time', () => {
+        expect(kept).toEqual([{ line: 'screen', ...big, nth: 1, like: 1, of: 2, data: 'bottom' }])
+        // The other screen's power joins it, and the first keeps what it had.
+        const both = cablingWith(lines, kept, 'other', { power: 'left' })
+        expect(both).toEqual([
+          { line: 'screen', ...big, nth: 1, like: 1, of: 2, data: 'bottom' },
+          { line: 'other', ...small, nth: 1, like: 1, of: 2, power: 'left' },
+        ])
+        // One kind set back to the plan's own leaves the other kind kept; a screen with neither is no longer on the list.
+        expect(cablingWith(lines, cablingWith(lines, kept, 'screen', { power: 'left' }), 'screen', { data: undefined })).toEqual([{ line: 'screen', ...big, nth: 1, like: 1, of: 2, power: 'left' }])
+        expect(cablingWith(lines, both, 'screen', null)).toEqual([{ line: 'other', ...small, nth: 1, like: 1, of: 2, power: 'left' }])
+        expect(cablingWith(lines, kept, 'screen', { data: undefined })).toEqual([])
+        // A line that is no screen changes nothing.
+        expect(cablingWith(lines, kept, 'desk', { data: 'left' })).toEqual(kept)
+      })
+
+      it('is the way every copy opens on, with the others one choice away', () => {
+        expect(officeCabling(lines, kept)).toEqual([{ data: 'bottom', power: undefined }, undefined])
+        const opened = quoteWiring(lines, held, undefined, kept)
+        expect(opened.map((s) => s.cabled)).toEqual([
+          { data: { from: 'bottom', suggested: 'top', office: 'bottom' }, power: { from: 'top', suggested: 'top' } },
+          { data: { from: 'bottom', suggested: 'bottom' }, power: { from: 'bottom', suggested: 'bottom' } },
+        ])
+        expect(opened.map(officeHasWay)).toEqual([true, false])
+        const data = opened[0]!.cabled.data!
+        expect([opensOn(data), opensOn(opened[0]!.cabled.power!)]).toEqual(['bottom', 'top'])
+        // Both are marked in the list: the plan's own, and the office's.
+        expect(CABLED_FROM.map((from) => cabledMark(from, data))).toEqual([' (suggested)', " (office's choice)", '', '', ''])
+        // Drawn as the office has it, the plan says nothing of the office: it is what is on the page.
+        expect(opened.flatMap((s) => s.facts).join(' ')).not.toContain('The office has')
+        // Someone looks at another way on their own copy: it is drawn, the office's is still marked, and the words say what the office has.
+        const looked = quoteWiring(lines, held, (h) => (h.id === 'screen' ? { data: 'left', power: 'fewest' } : undefined), kept)
+        expect(looked[0]!.cabled).toEqual({ data: { from: 'left', suggested: 'top', office: 'bottom' }, power: { from: 'fewest', suggested: 'top' } })
+        expect(looked[0]!.facts.filter((f) => f.includes('The office has'))).toEqual([expect.stringContaining('The office has them cabled from the bottom')])
+        // Back at the plan's own, the same: the office's way is another.
+        expect(quoteWiring(lines, held, (h) => (h.id === 'screen' ? { data: 'top' } : undefined), kept)[0]!.facts.join(' ')).toContain('The office has them cabled from the bottom')
+      })
+
+      it("is found again on the quote's next version by how its screen is built, and never by a guess", () => {
+        // Every line has a new id, and both screens are as they were.
+        const next = again(lines)
+        expect(officeCabling(next, kept)).toEqual([{ data: 'bottom', power: undefined }, undefined])
+        expect(quoteWiring(next, held, undefined, kept).map((s) => [s.id, s.cabled.data?.from])).toEqual([
+          ['screen2', 'bottom'],
+          ['other2', 'bottom'],
+        ])
+        // The next choice is kept under the new lines.
+        expect(cablingWith(next, kept, 'other2', { power: 'left' })).toEqual([
+          { line: 'screen2', ...big, nth: 1, like: 1, of: 2, data: 'bottom' },
+          { line: 'other2', ...small, nth: 1, like: 1, of: 2, power: 'left' },
+        ])
+        // The screens changed places, or another was taken away: the one built the same has it, wherever it is.
+        const swapped = [...next.filter((l) => l.id === 'other2' || l.under === 'other2'), ...next.filter((l) => l.id === 'screen2' || l.under === 'screen2')]
+        expect(officeCabling(swapped, kept)).toEqual([undefined, { data: 'bottom', power: undefined }])
+        expect(officeCabling(next.filter((l) => l.id !== 'other2' && l.under !== 'other2'), kept)).toEqual([{ data: 'bottom', power: undefined }])
+        // Its screen is gone from the quote: the way goes with it, and is never given to the screen that is left.
+        const gone = next.filter((l) => l.id !== 'screen2' && l.under !== 'screen2')
+        expect(officeCabling(gone, kept)).toEqual([undefined])
+        expect(cablingWith(gone, kept, 'other2', { data: 'left' })).toEqual([{ line: 'other2', ...small, nth: 1, like: 1, of: 1, data: 'left' }])
+        // One of several made narrower is no longer the screen the way was chosen for, and no place among them says it is.
+        const narrower = (ls: readonly WiringLine[], id: string) => ls.map((l) => (l.screen && l.id === id ? { ...l, screen: { ...l.screen, cols: 12 } } : l))
+        expect(officeCabling(narrower(next, 'screen2'), kept)).toEqual([undefined, undefined])
+        // While its line is there, it stays with its line however the screen is built.
+        expect(officeCabling(narrower(lines, 'screen'), kept)).toEqual([{ data: 'bottom', power: undefined }, undefined])
+        // Nothing kept, or a quote with no screen: nothing to open on.
+        expect(officeCabling(lines, undefined)).toEqual([undefined, undefined])
+        expect(officeCabling([line({ id: 'desk', modelId: 'desk' })], kept)).toEqual([])
+      })
+
+      it('stays with the one screen of a job however that screen is changed', () => {
+        const alone = [head, ...under(mx30, reel, distro)]
+        const its = cablingWith(alone, undefined, 'screen', { data: 'left' })
+        expect(its).toEqual([{ line: 'screen', ...big, nth: 1, like: 1, of: 1, data: 'left' }])
+        // Sent again and made narrower: there is no other screen to take it for.
+        const changed = again(alone).map((l) => (l.screen ? { ...l, screen: { ...l.screen, cols: 12 } } : l))
+        expect(officeCabling(changed, its)).toEqual([{ data: 'left', power: undefined }])
+        // A second screen beside it, built another way, and it is one of several again: nothing says which it was.
+        expect(officeCabling([...changed, line({ id: 'floor', what: 'LED screen 2 m × 2 m, ground stacked', screen: { panel: absen.id, cols: 4, rows: 4, stands: 'ground' } })], its)).toEqual([undefined, undefined])
+        // A second screen beside it while it is built as it was: found by its build.
+        expect(officeCabling([...again(alone), line({ id: 'floor', what: 'LED screen 2 m × 2 m, ground stacked', screen: { panel: absen.id, cols: 4, rows: 4, stands: 'ground' } })], its)).toEqual([{ data: 'left', power: undefined }, undefined])
+      })
+
+      it('tells apart two screens built the same by their order, and drops a way once one of them has gone', () => {
+        const twin = line({ id: 'twin', what: 'LED screen 8 m × 3.5 m, hung', screen: { ...screen, backup: true } })
+        const twins = [head, ...under(mx30, reel, distro), twin, line({ id: 't0', modelId: mx30.id, under: 'twin' })]
+        // Each has a way of its own: each has its own again.
+        const each = cablingWith(twins, cablingWith(twins, undefined, 'screen', { data: 'left' }), 'twin', { data: 'right' })
+        expect(each.map((k) => [k.line, k.nth, k.like, k.of, k.data])).toEqual([
+          ['screen', 1, 2, 2, 'left'],
+          ['twin', 2, 2, 2, 'right'],
+        ])
+        expect(officeCabling(again(twins), each).map((w) => w?.data)).toEqual(['left', 'right'])
+        // Only the second has one: it is the second's still, and not the first's for being built the same.
+        const second = cablingWith(twins, undefined, 'twin', { data: 'right' })
+        expect(officeCabling(twins, second).map((w) => w?.data)).toEqual([undefined, 'right'])
+        expect(officeCabling(again(twins), second).map((w) => w?.data)).toEqual([undefined, 'right'])
+        // A screen built another way put before them changes nothing of their order.
+        const floor = line({ id: 'floor', what: 'LED screen 2 m × 2 m, ground stacked', screen: { panel: absen.id, cols: 4, rows: 4, stands: 'ground' } })
+        expect(officeCabling([floor, ...again(twins)], second).map((w) => w?.data)).toEqual([undefined, undefined, 'right'])
+        // One of the two taken away: nothing says which is left, so neither way is given to it.
+        const one = again(twins).filter((l) => l.id !== 'twin2' && l.under !== 'twin2')
+        expect(officeCabling(one, each)).toEqual([undefined])
+        expect(officeCabling(one, second)).toEqual([undefined])
+        // A third built the same, added after them: the two that were there keep theirs.
+        const third = [...again(twins), line({ id: 'third', what: 'LED screen 8 m × 3.5 m, hung', screen: { ...screen, backup: true } })]
+        expect(officeCabling(third, each).map((w) => w?.data)).toEqual(['left', 'right', undefined])
+      })
     })
 
     it('says it in words that match the drawing', () => {

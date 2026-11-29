@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.255.0',
+    date: '2026-11-29',
+    title: 'How the office wants an LED screen cabled is kept with the job, and is what the crew’s plan opens on',
+    what: 'A job’s wiring plan for an LED screen: when you choose how a screen’s data or its power is cabled, on the job’s Show pack tab, the choice is now kept with the job as you make it, with nothing to save. A pop-up says “Kept for the crew” and offers Undo. Every crew member’s wiring plan then opens cabled that way, with your choice marked “(office’s choice)” beside the one the plan suggests. Crew can still pick any of the other ways on their own copy if something changes on site: that is on their copy alone, the plan says how the office has it, and one press takes them back to the office’s cabling. Back to the suggested cabling on your card clears your choice. If the quote is changed and sent again, the choice stays with its screen. Nothing is sent to anyone when a choice is kept. The two choices also have room for their whole wording at a desk now.',
+    prs: [484],
+    adrs: [217],
+  },
+  {
     version: '1.254.0',
     date: '2026-11-29',
     title: 'Admin › Use shows who used the app, which screens, and where they went next',
