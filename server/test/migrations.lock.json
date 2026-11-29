@@ -186,6 +186,9 @@
     "30b2c98c4330e350",
     "c64398a9a497c026"
   ],
+  "use_schema_version": [
+    "390cd2ca30cbe1e8"
+  ],
   "erasure_schema_version": [
     "b7f0097eec410d25"
   ]

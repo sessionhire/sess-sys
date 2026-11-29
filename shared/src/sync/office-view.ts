@@ -1,6 +1,6 @@
 import type { CommandArgs, Mutation } from '../commands.ts'
 import { DEFAULT_CABLE_COLOURS, type CableColourStep } from '../cable-colours.ts'
-import { APPLICATIONS_SETTING_ID, ASSISTANT_SETTING_ID, CABLES_SETTING_ID, LINKS_SETTING_ID, LOGO_SETTING_ID, WHATSAPP_SETTING_ID, type WhatsAppMode, MESSAGES_SETTING_ID, OFFICE_NAME, OFFICE_SETTING_ID, READING_SETTING_ID, TIMESHEETS_SETTING_ID, type Setting, type SettingEntities } from '../office.ts'
+import { USE_SETTING_ID, APPLICATIONS_SETTING_ID, ASSISTANT_SETTING_ID, CABLES_SETTING_ID, LINKS_SETTING_ID, LOGO_SETTING_ID, WHATSAPP_SETTING_ID, type WhatsAppMode, MESSAGES_SETTING_ID, OFFICE_NAME, OFFICE_SETTING_ID, READING_SETTING_ID, TIMESHEETS_SETTING_ID, type Setting, type SettingEntities } from '../office.ts'
 
 /**
  * The office's details on a device: what the server has said, with this
@@ -56,6 +56,10 @@ export interface OfficeView {
   askPpsn: boolean
   /** That choice changed on this device and not yet on the server. */
   applicationsPending: boolean
+  /** The screens people open are recorded (ADR 0215). On unless a director said not. */
+  recordUse: boolean
+  /** That choice changed on this device and not yet on the server. */
+  usePending: boolean
 }
 
 type Tables = { [E in keyof SettingEntities]: Record<string, SettingEntities[E]> }
@@ -87,6 +91,8 @@ export function officeView(entities: Partial<Tables>, outbox: readonly (Mutation
   let emailApplicants = entities.setting?.[APPLICATIONS_SETTING_ID]?.emailApplicants === true
   let askPpsn = entities.setting?.[APPLICATIONS_SETTING_ID]?.noPpsn !== true
   let applicationsPending = false
+  let recordUse = entities.setting?.[USE_SETTING_ID]?.noUseRecord !== true
+  let usePending = false
   for (const m of outbox) {
     if (m.appliedSeq !== undefined && m.appliedSeq <= cursor) continue
     if (m.name === 'reading.heads') {
@@ -130,6 +136,10 @@ export function officeView(entities: Partial<Tables>, outbox: readonly (Mutation
       askPpsn = (m.args as CommandArgs<'applications.ppsn'>).on
       applicationsPending = true
     }
+    if (m.name === 'use.record') {
+      recordUse = (m.args as CommandArgs<'use.record'>).on
+      usePending = true
+    }
     if (m.name === 'logo.blackWhite') {
       logoBlackWhite = (m.args as CommandArgs<'logo.blackWhite'>).on
       logoPending = true
@@ -159,5 +169,5 @@ export function officeView(entities: Partial<Tables>, outbox: readonly (Mutation
     if (args.address === null || args.address === '') delete details.address
     pending = true
   }
-  return { details, pending, headsSeeRates, headsPending, promptMessages, messagesPending, useTimesheets, timesheetsPending, timesheetsFrom, useAssistant, assistantPending, checkLinks, linksPending, whatsapp, whatsappTestTo, whatsappPending, cableColours, cablesPending, logo, logoBlackWhite, logoPending, takeApplications, emailApplicants, askPpsn, applicationsPending }
+  return { details, pending, headsSeeRates, headsPending, promptMessages, messagesPending, useTimesheets, timesheetsPending, timesheetsFrom, useAssistant, assistantPending, checkLinks, linksPending, whatsapp, whatsappTestTo, whatsappPending, cableColours, cablesPending, logo, logoBlackWhite, logoPending, takeApplications, emailApplicants, askPpsn, applicationsPending, recordUse, usePending }
 }

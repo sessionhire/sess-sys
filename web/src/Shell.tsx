@@ -29,6 +29,7 @@ import { YouScreen } from './YouScreen.tsx'
 import { shortcutHint, ShortcutsSheet, usePaletteKey, useShortcuts } from './shortcuts.tsx'
 import { ChangesScreen } from './ChangesScreen.tsx'
 import { sayDaysWith } from './required.ts'
+import { useRecordOn, useRecordScreens } from './use.ts'
 
 // A form's refusals say a day as the rest of the app does; required.ts can't take the shared code itself (it's in the page's first script).
 sayDaysWith((day) => dayLabel(day, irishToday()))
@@ -157,6 +158,9 @@ export function Shell() {
     setHash('#home')
     openSearch()
   }, [hash])
+  // The screens opened are noted for the directors (ADR 0215), by their shape alone, once someone is in and unless they turned it off.
+  const recordOn = useRecordOn()
+  useRecordScreens(hash, signedIn && recordOn && hash !== '#search', desk)
   const within = (root: string) => hash === root || hash.startsWith(`${root}/`)
   // Every address starts with its area (ADR 0041), so its tab is the one it starts with; Admin, History and You keep the Menu's.
   const menu = AREAS[5]

@@ -46,6 +46,8 @@ export const LINKS_SETTING_ID = 'links'
 export const WHATSAPP_SETTING_ID = 'whatsapp'
 /** Whether the public Apply page takes applications (ADR 0190): the tenth setting, with only `takeApplications` to it. */
 export const APPLICATIONS_SETTING_ID = 'applications'
+/** Whether the app keeps a record of the screens people open (ADR 0215): the eleventh setting, with only `noUseRecord` to it. */
+export const USE_SETTING_ID = 'use'
 
 /** Offers on WhatsApp (ADR 0125): off; only to the numbers listed, for trying it out; or to everyone who hasn't turned them off. */
 export const WHATSAPP_MODES = ['off', 'test', 'on'] as const
@@ -143,6 +145,8 @@ export const setting = z.object({
   emailApplicants: z.boolean().optional(),
   /** On the "applications" setting (ADR 0193): PPS numbers aren't asked for, where the company won't use them with Revenue. Asked unless the office says. */
   noPpsn: z.boolean().optional(),
+  /** On the "use" setting (ADR 0215): the screens people open aren't recorded. Recorded unless a director says. */
+  noUseRecord: z.boolean().optional(),
 })
 export type Setting = z.infer<typeof setting>
 
@@ -220,6 +224,8 @@ export const officeCommandSchemas = {
   'applications.email': z.object({ on: z.boolean() }),
   /** Whether PPS numbers are asked for with payment details (ADR 0193): only where the company uses them with Revenue. */
   'applications.ppsn': z.object({ on: z.boolean() }),
+  /** Whether the app keeps a record of the screens people open (ADR 0215). The directors' to decide, under Admin › Data. */
+  'use.record': z.object({ on: z.boolean() }),
 } as const
 
 /** The details when there is a way back in them: a phone or an email. A name alone is nothing to show. */

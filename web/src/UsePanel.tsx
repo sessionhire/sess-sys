@@ -1,0 +1,253 @@
+import { dayLabel, irishToday, screenWords, USE_RANGES, type Column, type OfficeView, type UseAround, type UseRange, type UseSummary } from '@sh/shared'
+import { useState } from 'react'
+import { Chart, type Series } from './home/Chart.tsx'
+import { Heading } from './Icon.tsx'
+import { getJson, useAsked, type Loaded } from './jobs/rms.ts'
+import { UseCard } from './UseCard.tsx'
+
+/**
+ * Admin › Use (ADR 0216), for directors: who used the app, which screens
+ * they opened, and where they went from each, read from the record of
+ * screens opened (ADR 0215). One stretch of days for the whole page. It is
+ * for finding where the way people work differs from the way the app
+ * expects, so everything here is a count and a path, never a score.
+ */
+
+const RANGE_KEY = 'sh.useRange'
+const STAFF: readonly Series[] = [{ name: 'on staff', tone: 'settled' }]
+const SHOWN = 12
+
+function lastRange(): UseRange {
+  try {
+    const n = Number(localStorage.getItem(RANGE_KEY))
+    return USE_RANGES.find((r) => r === n) ?? 30
+  } catch {
+    return 30
+  }
+}
+
+const times = (n: number) => (n === 1 ? 'once' : `${n.toLocaleString('en-IE')} times`)
+const people = (n: number) => (n === 1 ? '1 person' : `${n} people`)
+const share = (n: number, of: number) => (of > 0 ? `${Math.round((n / of) * 100)}%` : '')
+
+/** What every card says while its numbers aren't there. */
+function Waiting<T>({ loaded, what }: { loaded: Loaded<T>; what: string }) {
+  if (loaded.state === 'loading')
+    return (
+      <p className="hint" role="status" aria-busy="true">
+        Getting {what}…
+      </p>
+    )
+  if (loaded.state === 'offline') return <p className="hint">Needs signal: {what} is kept on the server.</p>
+  if (loaded.state === 'gone')
+    return (
+      <p className="alert" role="alert">
+        {loaded.error}
+      </p>
+    )
+  return null
+}
+
+export function UsePanel({ office }: { office: OfficeView }) {
+  const [days, setDays] = useState<UseRange>(lastRange)
+  const [again, setAgain] = useState(0)
+  const [screen, setScreen] = useState<string>()
+  const summary = useAsked(true, String(days), () => getJson<UseSummary>(`/api/use/summary?days=${days}`), again)
+  const s = summary.state === 'ready' ? summary.data : undefined
+  const today = irishToday()
+  const pick = (d: UseRange) => {
+    setDays(d)
+    try {
+      localStorage.setItem(RANGE_KEY, String(d))
+    } catch {
+      // Storage that's off just doesn't remember.
+    }
+  }
+  // A day a column up to a month; past that a week a column, where a person who came on three days is one.
+  const weekly = days > 30
+  const date = (day: string) => String(Number(day.slice(8)))
+  const columns: Column[] = weekly
+    ? (s?.byWeek ?? []).map((w, i, all) => ({ key: w.week, tick: date(w.week), name: `Week of ${dayLabel(w.week, today)}`, parts: [w.people], ...(i === all.length - 1 ? { now: true } : {}) }))
+    : (s?.byDay ?? []).map((d) => ({ key: d.day, tick: date(d.day), name: dayLabel(d.day, today), parts: [d.people], ...(d.day === today ? { now: true } : {}) }))
+  const nothing = !!s && s.screens.length === 0 && s.pages.length === 0
+  // The screen whose before and after are shown: the one picked, or the most opened.
+  const around = screen && s?.screens.some((x) => x.screen === screen) ? screen : s?.screens[0]?.screen
+
+  return (
+    <div className="use">
+      <section className="card" aria-label="The days looked at">
+        <div className="filters" role="group" aria-label="How far back">
+          {USE_RANGES.map((d) => (
+            <button key={d} type="button" aria-pressed={d === days} onClick={() => pick(d)}>
+              Last {d} days
+            </button>
+          ))}
+        </div>
+        <Waiting loaded={summary} what="how the app was used" />
+        {nothing && (
+          <p className="empty">
+            {office.recordUse
+              ? 'Nothing recorded in these days yet. It fills as people open the app.'
+              : 'Nothing recorded in these days, and the record is off: turn it on below to start.'}
+          </p>
+        )}
+        {s && !nothing && (
+          <div className="actions">
+            <button type="button" className="link" onClick={() => setAgain((n) => n + 1)}>
+              Check again
+            </button>
+          </div>
+        )}
+      </section>
+
+      {s && !nothing && (
+        <>
+          <Chart
+            title={weekly ? 'People using the app each week' : 'People using the app each day'}
+            icon="people"
+            series={STAFF}
+            columns={columns}
+            empty="No one on staff opened the app in these days."
+            {...(weekly ? { pages: ['Earlier weeks', 'Later weeks'] } : {})}
+          />
+
+          <section className="card" aria-label="Who used it">
+            <Heading icon="person">Who used it</Heading>
+            {s.people.length === 0 ? (
+              <p className="empty">No one on staff opened the app in these days.</p>
+            ) : (
+              <ul className="use-rows">
+                {s.people.map((p) => (
+                  <li key={p.userId ?? ''}>
+                    <b>{p.name}</b>
+                    <small className="hint">
+                      {[`${p.opens.toLocaleString('en-IE')} ${p.opens === 1 ? 'screen' : 'screens'}`, `${p.visits} ${p.visits === 1 ? 'visit' : 'visits'}`, `on ${p.days} ${p.days === 1 ? 'day' : 'days'}`, `last ${dayLabel(irishToday(new Date(p.lastAt)), today)}`].join(' · ')}
+                    </small>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+
+          <Screens screens={s.screens} picked={around} onPick={setScreen} />
+
+          {around && <Around key={`${around} ${days} ${again}`} screen={around} days={days} screens={s.screens} onPick={setScreen} />}
+
+          {s.pages.length > 0 && (
+            <section className="card" aria-label="Pages opened from a link">
+              <Heading icon="link">Pages opened from a link</Heading>
+              <p className="hint">Freelancers’ own pages, clients’ quote pages and the Apply page. Counted only: nothing says who opened them.</p>
+              <ul className="use-rows">
+                {s.pages.map((p) => (
+                  <li key={`${p.who} ${p.screen}`}>
+                    <span>{screenWords(p.screen)}</span>
+                    <small className="hint">{times(p.opens)}</small>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+        </>
+      )}
+
+      <UseCard office={office} />
+    </div>
+  )
+}
+
+/** The screens staff opened, the most first: names down, read like a list, each with a bar as long as its share of the most opened. */
+function Screens({ screens, picked, onPick }: { screens: UseSummary['screens']; picked: string | undefined; onPick: (screen: string) => void }) {
+  const [all, setAll] = useState(false)
+  const most = screens[0]?.opens ?? 0
+  const shown = all ? screens : screens.slice(0, SHOWN)
+  return (
+    <section className="card" aria-label="Screens opened">
+      <Heading icon="count">Screens opened</Heading>
+      {screens.length === 0 ? (
+        <p className="empty">No screens opened by staff in these days.</p>
+      ) : (
+        <>
+          <p className="hint">The most opened first. Pick one to see where people came from and went next.</p>
+          <ul className="use-rows use-screens">
+            {shown.map((x) => (
+              <li key={x.screen}>
+                <button type="button" className="use-screen" aria-pressed={x.screen === picked} onClick={() => onPick(x.screen)}>
+                  <span className="use-screen-name">{screenWords(x.screen)}</span>
+                  <small className="hint">
+                    {times(x.opens)} · {people(x.people)}
+                  </small>
+                  <span className="use-bar" aria-hidden="true">
+                    <span style={{ width: `${most ? Math.max(2, (x.opens / most) * 100) : 0}%` }} />
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+          {screens.length > SHOWN && (
+            <div className="actions">
+              <button type="button" className="link" onClick={() => setAll(!all)}>
+                {all ? 'Show fewer' : `Show all ${screens.length}`}
+              </button>
+            </div>
+          )}
+        </>
+      )}
+    </section>
+  )
+}
+
+/** Around one screen: where people were just before it, and where they went next, within the same visit. */
+function Around({ screen, days, screens, onPick }: { screen: string; days: UseRange; screens: UseSummary['screens']; onPick: (screen: string) => void }) {
+  const loaded = useAsked(true, `${screen} ${days}`, () => getJson<UseAround>(`/api/use/around?days=${days}&screen=${encodeURIComponent(screen)}`))
+  const a = loaded.state === 'ready' ? loaded.data : undefined
+  const side = (rows: UseAround['before'], none: string) => (
+    <ul className="use-rows">
+      {rows.map((r) => (
+        <li key={r.screen ?? ''}>
+          {r.screen === null ? (
+            <span className="muted">{none}</span>
+          ) : (
+            // In a span, so it reads as words in a list of them (app.css: a link-button inside text stays a link).
+            <span>
+              <button type="button" className="link" onClick={() => onPick(r.screen!)}>
+                {screenWords(r.screen)}
+              </button>
+            </span>
+          )}
+          <small className="hint">
+            {share(r.count, a!.opens)} · {times(r.count)}
+          </small>
+        </li>
+      ))}
+    </ul>
+  )
+  return (
+    <section className="card" aria-label="Before and after a screen">
+      <Heading icon="history">Before and after</Heading>
+      <label className="field">
+        Screen
+        <select value={screen} onChange={(e) => onPick(e.target.value)}>
+          {screens.map((x) => (
+            <option key={x.screen} value={x.screen}>
+              {screenWords(x.screen)}
+            </option>
+          ))}
+        </select>
+      </label>
+      <Waiting loaded={loaded} what="where people went" />
+      {a && a.opens === 0 && <p className="empty">Not opened in these days.</p>}
+      {a && a.opens > 0 && (
+        <div className="use-around">
+          <div>
+            <h3>Where they came from</h3>
+            {side(a.before, 'Started here')}
+          </div>
+          <div>
+            <h3>Where they went next</h3>
+            {side(a.after, 'Stopped here')}
+          </div>
+        </div>
+      )}
+    </section>
+  )
+}

@@ -3,6 +3,60 @@
 Newest first. Each entry says what changed, what was checked, and what is
 waiting on someone.
 
+## 29 November 2026: Admin › Use (use analytics, step 2 of 3)
+
+**Done (1.254.0, #483, [ADR 0216](adr/0216-admin-use-who-which-screens-and-where-next.md))**
+
+- Colly's go for step 2 came the same evening. A new Admin tab for
+  directors, **Use**, reads the record of screens opened (ADR 0215): a
+  stretch of 7, 30 or 90 days; people on staff each day (each week at 90);
+  who, with screens, visits and days; screens opened, the most first, each
+  with a bar; and for any screen, where people were just before and where
+  they went next within the visit, with visits that started or stopped
+  there. Pages opened from a link are counted with no names. The record's
+  switch moved here from Admin › Data.
+- Screens are said in words (`screenWords`: "Jobs › a job › Crew").
+
+**Checked:** counts, order and before/after against made-up paths; the
+three addresses are the directors' alone once roles are on; phone at 390
+and 320, desk, both themes, no sideways scroll.
+
+**Next:** step 3, the journeys from the flows map set beside what people
+do, with the actions from History tied in. On Colly's go, and better with
+some days of real use in.
+
+## 29 November 2026: a record of the screens people open (step 1 of 3)
+
+**Done (1.253.0, #483, [ADR 0215](adr/0215-a-record-of-the-screens-people-open.md))**
+
+- Colly, on the day: "Can you build some basic analytics into the app,
+  users/page views/paths/flows? I want there to be a source of data we can
+  use for investigation where the expected user path through the app is
+  different to what is observed." Plan agreed in three steps, a check-in
+  after each; staff recorded by name, for directors only (Colly's choice).
+- Step 1, the record: each screen opened is kept as its shape
+  (`#jobs/:id/crew`, never which job), with when, the visit, the device,
+  phone or desk and the version, and for staff the account and role. In the
+  app's own database (`use_screens`), no outside service. The server's own
+  pages (freelancers' links, a client's quote, Apply) are counted with
+  nobody to them. 90 days, then a count a day (`use_days`). Erasing a
+  person deletes their account's rows.
+- Admin › Data › How the app is used: the switch (directors; on by
+  default) and how much is kept.
+- The privacy page and the record of processing say so.
+
+**Checked:** the shape never lets typed words through and the server takes
+only shapes; rows land under the account and visit in order; nothing is
+kept while off; a link page is counted by its route, never the link; rows
+past 90 days become counts once.
+
+**Next:** step 2, Admin pages that read it (people active by day, most
+opened screens, where people go next); step 3, the journeys from the flows
+map of 13 November set beside what people do. Each on Colly's go.
+
+**Waiting on Colly:** telling staff the app notes the screens they open,
+and why, before launch.
+
 ## 29 November 2026: a wiring plan cabled from any edge
 
 **Done (1.252.0, #482, [ADR 0214](adr/0214-a-wiring-plan-cabled-from-any-edge-its-data-and-its-power-apart.md))**
