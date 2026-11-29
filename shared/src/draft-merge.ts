@@ -1,4 +1,4 @@
-import { MAX_LINES, type DeliveryBy, type DeliveryTrips, type Quote, type QuoteLine } from './quotes.ts'
+import { MAX_LINES, USUAL_SCREEN_BITS, USUAL_SCREEN_HZ, type DeliveryBy, type DeliveryTrips, type Quote, type QuoteLine } from './quotes.ts'
 
 /**
  * Two people on one draft keep both their changes (ADR 0113). A save says what the draft held when the device's
@@ -35,8 +35,19 @@ export function lineMark(l: QuoteLine): string {
     // The same, for a line given as included (audit of the quote flow, 8 November 2026, finding 1).
     ...(l.included ? ['included'] : []),
     // And for an LED screen's answers (ADR 0207): a screen built again is a changed line. Its backup (ADR 0209) only where
-    // it has one, so a screen marked before there were backups reads the same.
-    ...(l.screen ? [l.screen.panel, l.screen.cols, l.screen.rows, l.screen.stands, ...(l.screen.backup ? ['backup'] : [])] : []),
+    // it has one, so a screen marked before there were backups reads the same; its frame rate and colour depth (ADR 0213)
+    // only where they aren't the usual ones, for the same reason.
+    ...(l.screen
+      ? [
+          l.screen.panel,
+          l.screen.cols,
+          l.screen.rows,
+          l.screen.stands,
+          ...(l.screen.backup ? ['backup'] : []),
+          ...(l.screen.hz && l.screen.hz !== USUAL_SCREEN_HZ ? [`${l.screen.hz} Hz`] : []),
+          ...(l.screen.bits && l.screen.bits !== USUAL_SCREEN_BITS ? [`${l.screen.bits} bit`] : []),
+        ]
+      : []),
   ]
   return hash(JSON.stringify(fields))
 }

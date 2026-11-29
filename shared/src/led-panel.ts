@@ -66,6 +66,11 @@ export interface ReceivingCard {
   coex?: boolean
   /** The card of its own family that those processors do drive: the A5s Plus for an A5s. */
   plus?: string
+  /**
+   * One of NovaStar's that takes 10-bit colour from those processors in 32 bits a pixel, where its other cards take 48
+   * (ADR 0213): a data line to it then carries half as many pixels again.
+   */
+  deep?: true
   /** How it's offered in the list, where its name alone wouldn't say: "Another NovaStar card". */
   label?: string
 }
@@ -75,7 +80,8 @@ export interface ReceivingCard {
  * a panel turns on the card: its MX and KU range drives the A5s Plus, A7s Plus, the A8s and its series, the A10s Plus-N, the
  * A10s Pro and the B6s (its wiki, coex.wiki, and the MX40 Pro's own sheet, V1.5.1 of April 2026, table 4-2), and not the
  * older MRV and DH cards, nor an Armor card that isn't on that list. Its VX, NovaPro and MCTRL processors drive every
- * NovaStar card. Another maker's cards are told by the make alone, which is all that decides it.
+ * NovaStar card. Another maker's cards are told by the make alone, which is all that decides it. The wiki's loading
+ * tables name the A10s Pro, and the MX40 Pro's page the A8s Pro with it, as the cards that carry 10-bit colour lighter.
  */
 export const RECEIVING_CARDS: readonly ReceivingCard[] = [
   { name: 'A4s', make: 'NovaStar', coex: false },
@@ -85,11 +91,11 @@ export const RECEIVING_CARDS: readonly ReceivingCard[] = [
   { name: 'A7s Plus', make: 'NovaStar', coex: true },
   { name: 'A8s', make: 'NovaStar', coex: true },
   { name: 'A8s-N', make: 'NovaStar', coex: true },
-  { name: 'A8s Pro', make: 'NovaStar', coex: true },
+  { name: 'A8s Pro', make: 'NovaStar', coex: true, deep: true },
   { name: 'A9s', make: 'NovaStar', coex: false },
   { name: 'A10s Plus', make: 'NovaStar', coex: false, plus: 'A10s Plus-N' },
   { name: 'A10s Plus-N', make: 'NovaStar', coex: true },
-  { name: 'A10s Pro', make: 'NovaStar', coex: true },
+  { name: 'A10s Pro', make: 'NovaStar', coex: true, deep: true },
   { name: 'B6s', make: 'NovaStar', coex: true },
   { name: 'MRV or DH', make: 'NovaStar', coex: false, label: 'MRV or DH series' },
   { name: 'NovaStar', make: 'NovaStar', label: 'Another NovaStar card' },

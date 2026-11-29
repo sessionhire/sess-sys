@@ -311,7 +311,7 @@ describe("the crew's wiring plan", () => {
         "Every line and circuit starts at the top, where a hung screen's cables come down.",
         "The ports are a suggestion, taken in order with none left idle: cable it this way and lay the processor's screen out to match, or cable it to the layout the processor already has.",
         "A backup runs from a line's last panel back into a second port, which takes over if the first feed fails.",
-        'The lines are counted for 60 Hz in 8-bit colour.',
+        'The lines are counted for 60 Hz in 8-bit colour: a faster frame rate or a deeper colour may be more than they carry.',
         'A circuit is 16 A loaded to four fifths: 2,944 W at most.',
         "It's a first pass to cable from: the links between panels and the mains cables aren't counted, and it is not an electrical check.",
       ])

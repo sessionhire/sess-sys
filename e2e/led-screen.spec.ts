@@ -985,3 +985,221 @@ test('the processor’s line says where a picture is scaled up and what to hire,
   const listed = (await kept(request)).filter((c) => c.entity === 'model' && c.data?.name === 'Brompton Tessera SX40' && !c.data.mistake)
   expect(listed.map((c) => [c.data?.dryHire, c.data?.department, c.data?.category])).toEqual([[true, 'video', 'LED Processor']])
 })
+
+/**
+ * The frame rate and the colour depth a screen is run at (ADR 0213): two choices folded under the questions, at 60 Hz in
+ * 8-bit colour unless changed. They change what a data line carries, and on some processors what one drives in all, so the
+ * lines, their cables and the processor are counted again, and a processor that doesn't take them is left out with the
+ * reason. The quote keeps them on the screen's line, and the crew's wiring plan says what its lines are counted for.
+ * Last in the file, with a panel and an MX40 of its own, so nothing above is changed by them.
+ */
+test('the frame rate and colour depth are two choices under a fold: counted into the lines and the processor, kept by the quote, said on the wiring plan', async ({ browser, request }) => {
+  await push(request, 'show-stock', [
+    ['model.create', { id: `pl-${run}`, name: named('Absen PL 3.9 Pro'), tracking: 'bulk', isCase: false, valueCents: null, notes: '', department: 'video', category: 'Video equipment', weightKg: 8.5, powerW: 147, panel: { widthMm: 500, heightMm: 500, pixelsW: 128, pixelsH: 128, card: 'A5s Plus' } }],
+    ['model.create', { id: `mx40-${run}`, name: named('Novastar MX40'), tracking: 'bulk', isCase: false, valueCents: null, notes: '', department: 'video', category: 'LED Processor' }],
+    ['stock.set', { modelId: `pl-${run}`, placeId: `bay-${run}`, caseId: null, qty: 300 }],
+    ['stock.set', { modelId: `mx40-${run}`, placeId: `bay-${run}`, caseId: null, qty: 2 }],
+    ['price.product', { modelId: `pl-${run}`, dayCents: 2_200 }],
+    ['price.product', { modelId: `mx40-${run}`, dayCents: 30_000 }],
+  ])
+  const page = await (await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: shots ? 2 : 1 })).newPage()
+  const draft = await quoteFor(request, page, 'show')
+  await draft.getByRole('button', { name: 'Add LED screen' }).click()
+  const sheet = page.getByRole('dialog', { name: 'Add an LED screen' })
+  const form = sheet.getByRole('form', { name: 'Add an LED screen' })
+  // Ten metres by six of a half-metre panel: 20 by 12 of them, 2,560 by 1,536 pixels.
+  await form.getByLabel('Width, m', { exact: true }).fill('10')
+  await form.getByLabel('Height, m', { exact: true }).fill('6')
+  await form.getByRole('radio', { name: named('Absen PL 3.9 Pro') }).check()
+  await form.getByRole('radio', { name: 'Hung' }).check()
+  const takes = form.getByRole('region', { name: 'What it takes' })
+  const facts = takes.locator('.screen-facts')
+  const processor = takes.getByRole('list', { name: 'Kit to add to the quote' }).getByRole('listitem').filter({ has: page.locator('.screen-part-name', { hasText: /^Processor$/ }) })
+  const which = processor.getByRole('combobox', { name: 'Processor: which' })
+  const [vx4s, hd, mx30, mx40] = [named('Novastar vx4s Processor'), named('Nova star pro HD video processor'), named('Novastar MX30'), named('Novastar MX40')]
+
+  // The two choices are folded away, and the fold says where they stand: nobody has to open it to know.
+  const fold = form.locator('details.screen-show')
+  const now = fold.locator('.screen-show-now')
+  await expect(fold).toHaveJSProperty('open', false)
+  await expect(fold.locator('summary')).toContainText('Frame rate and colour depth')
+  await expect(now).toHaveText('60 Hz, 8-bit')
+  // As it always was: the smallest processor that drives it, an MX30, three columns to a line.
+  await expect(which).toHaveValue(`mx30-${run}`)
+  await expect(processor).toContainText('1 ×')
+  await expect(processor).toContainText('Drives 6.5 million pixels from 10 ports; this screen has 3,932,160 in 7 data lines')
+  await expect(facts).toContainText('7 data lines')
+  await expect(facts).not.toContainText('Hz')
+
+  // Opened: three frame rates and three depths, the usual of each picked, and nothing to go back to yet.
+  await fold.locator('summary').click()
+  const rate = fold.getByRole('group', { name: 'Frame rate' })
+  const depth = fold.getByRole('group', { name: 'Colour depth' })
+  const hz = (n: number) => rate.getByRole('radio', { name: `${n} Hz`, exact: true })
+  const bits = (n: number) => depth.getByRole('radio', { name: `${n}-bit`, exact: true })
+  await expect(rate.getByRole('radio')).toHaveCount(3)
+  await expect(depth.getByRole('radio')).toHaveCount(3)
+  await expect(hz(60)).toBeChecked()
+  await expect(bits(8)).toBeChecked()
+  const back = fold.getByRole('button', { name: 'Back to 60 Hz in 8-bit colour' })
+  await expect(back).toHaveCount(0)
+  await expect(fold).toContainText('Set them as the processor will run.')
+
+  // At 50 Hz a line of NovaStar's MX range carries more: four columns where there were three, so five lines for seven. The
+  // fold says it's changed, and the lines are said with what they're counted for.
+  await hz(50).check()
+  await expect(now).toHaveText('50 Hz, 8-bit · changed')
+  await expect(processor).toContainText('Drives 6.5 million pixels from 10 ports; this screen has 3,932,160 in 5 data lines')
+  await expect(facts).toContainText('5 data lines at 50 Hz')
+  // An MX40 Pro loads more at 50 Hz than at 60, as its maker's table gives it.
+  await which.selectOption(`mx40-${run}`)
+  await expect(processor).toContainText('1 ×')
+  await expect(processor).toContainText('Drives 10.8 million pixels from 20 ports; this screen has 3,932,160 in 5 data lines')
+  await takes.getByText('How it was worked out').click()
+  const working = takes.locator('.screen-working')
+  await expect(working).toContainText('A data line is counted at 791,666 pixels, for 50 Hz in 8-bit colour, ')
+  await expect(working).toContainText("That is NovaStar's own sum for its MX and KU range: a line's pixels × 24 bits × 50 Hz, under 95% of a gigabit.")
+
+  // At 120 Hz a line carries half: one column, twenty lines, all its ports. The two that take nothing faster than 60 Hz go
+  // from what's offered, and the part says which and why.
+  await hz(120).check()
+  await expect(processor).toContainText('Drives 4.5 million pixels from 20 ports; this screen has 3,932,160 in 20 data lines')
+  await expect(processor).toContainText(`${hd} and ${vx4s} aren't offered for 120 Hz in 8-bit colour: each takes 60 Hz at most.`)
+  // What's left is in the order it would be picked: the one that drives it with one by its maker's own figures, the one
+  // counted by a rule of thumb, then the one it takes two of.
+  await expect(which.getByRole('option')).toHaveText([mx40, named('Novastar UHD Jnr'), mx30])
+  // In 12-bit colour as well a line is ten panels: more lines than one has ports, so two of it, or one by fibre.
+  await bits(12).check()
+  await expect(now).toHaveText('120 Hz, 12-bit · changed')
+  await expect(which).toHaveValue(`mx40-${run}`)
+  await expect(processor).toContainText('2 ×')
+  await expect(processor).toContainText('One has 20 ports and this screen takes 24 data lines: 2 side by side, each driving part of it')
+  await expect(processor).toContainText('It has 20 more ports that only leave by fibre: with Fibre to the screen ticked, one drives this screen.')
+  await expect(processor).toContainText(`${mx30} and ${vx4s} aren't offered for 120 Hz in 12-bit colour: each takes 10-bit colour at most.`)
+  await expect(processor).toContainText(`${hd} isn't offered for 120 Hz in 12-bit colour: it takes 60 Hz at most.`)
+  // One whose maker's sheet wasn't read for it is still offered, counted by a rule of thumb that asks for a look.
+  await which.selectOption(`uhd-${run}`)
+  await expect(processor).toContainText('Counted for 120 Hz in 12-bit colour at 160,000 pixels a line and 2.56 million in all, by a rule of thumb: check what its maker gives for it.')
+  await which.selectOption(`mx40-${run}`)
+
+  // One press goes back to the usual, and the focus goes to the frame rate it set, since the button went with the press.
+  await back.click()
+  await expect(now).toHaveText('60 Hz, 8-bit')
+  await expect(back).toHaveCount(0)
+  await expect(hz(60)).toBeFocused()
+  await expect(processor).toContainText('Drives 9 million pixels from 20 ports; this screen has 3,932,160 in 7 data lines')
+  await expect(processor).not.toContainText('offered for')
+
+  // 50 Hz in 10-bit colour, as a broadcast in Europe is shot: on this panel's card a pixel takes 48 bits, so two columns a
+  // line, ten lines.
+  await hz(50).check()
+  await bits(10).check()
+  await expect(processor).toContainText('Drives 10.8 million pixels from 20 ports; this screen has 3,932,160 in 10 data lines')
+  await expect(facts).toContainText('10 data lines at 50 Hz, 10-bit colour')
+  await expect(working).toContainText("In 10-bit colour a pixel takes 48 bits on this panel's card: an A10s Pro or an A8s Pro takes it in 32.")
+  if (shots) {
+    await fold.evaluate((el) => el.scrollIntoView({ block: 'center' }))
+    await shot(page, 'show-desk')
+    await page.evaluate(() => (document.documentElement.dataset.theme = 'light'))
+    await shot(page, 'show-desk-light')
+    await page.evaluate(() => (document.documentElement.dataset.theme = 'dark'))
+    await processor.evaluate((el) => el.scrollIntoView({ block: 'center' }))
+    await shot(page, 'show-desk-processor')
+  }
+
+  // On the quote the screen's line says what it's counted for, and its kit is the ten cables.
+  await form.getByRole('button', { name: 'Add to quote' }).click()
+  await expect(sheet).toHaveCount(0)
+  const group = draft.getByRole('group', { name: 'LED screen', exact: true })
+  const head = group.getByRole('button', { name: 'Line 1: LED screen 10 × 6 m, hung, change the screen' })
+  await expect(head).toContainText('20 panels wide by 12 high · 2,560 × 1,536 pixels · 50 Hz, 10-bit colour')
+  await expect(draft.locator('.save-state')).toHaveText('Saved')
+  await expect(page.locator('.conn')).toHaveText('Up to date')
+  if (shots) {
+    await head.evaluate((el) => el.scrollIntoView({ block: 'center' }))
+    await shot(page, 'show-on-the-quote-desk')
+  }
+
+  // Opened again from its line, it is as the quote has it: the fold open, since it holds something other than the usual.
+  await page.reload()
+  await expect(page.locator('.conn')).toHaveText('Up to date')
+  await head.click()
+  const changing = page.getByRole('dialog', { name: 'Change the LED screen' })
+  const again = changing.getByRole('form', { name: 'Change the LED screen' })
+  const kept = again.locator('details.screen-show')
+  await expect(kept).toHaveJSProperty('open', true)
+  await expect(kept.locator('.screen-show-now')).toHaveText('50 Hz, 10-bit · changed')
+  await expect(kept.getByRole('radio', { name: '50 Hz', exact: true })).toBeChecked()
+  await expect(kept.getByRole('radio', { name: '10-bit', exact: true })).toBeChecked()
+  const does = again.getByRole('group', { name: 'What this changes on the quote' })
+  await expect(does).toContainText('Nothing: the screen is as the quote has it.')
+  await expect(again.getByRole('combobox', { name: 'Processor: which' })).toHaveValue(`mx40-${run}`)
+  // Back at the usual it is seven lines again, and what that does to the quote is said before it's done: three cables fewer.
+  await kept.getByRole('button', { name: 'Back to 60 Hz in 8-bit colour' }).click()
+  await expect(does).not.toContainText('Nothing: the screen is as the quote has it.')
+  await expect(does).toContainText(': 7, where there were 10.')
+  await again.getByRole('button', { name: 'Cancel' }).click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+
+  // The next screen starts at the usual, whatever the last one was: a show is asked for, never assumed.
+  await draft.getByRole('button', { name: 'More to add…' }).click()
+  await draft.getByRole('button', { name: 'Add LED screen' }).click()
+  await expect(fold).toHaveJSProperty('open', false)
+  await expect(now).toHaveText('60 Hz, 8-bit')
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+
+  // The crew's wiring plan, drawn from the quote, says what its lines are counted for.
+  await page.goto(`/#jobs/job-${run}-show/pack`)
+  await expect(page.locator('.conn')).toHaveText('Up to date')
+  const plan = page.getByRole('region', { name: 'Wiring plan' })
+  await expect(plan).toContainText(`10 data lines from 1 × ${mx40}, counted for 50 Hz in 10-bit colour. No line has more than 24 panels.`)
+  await expect(plan).toContainText('The lines are counted for 50 Hz in 10-bit colour: a faster frame rate or a deeper colour may be more than they carry.')
+  if (shots) {
+    await page.waitForTimeout(900)
+    await plan.evaluate((el) => el.scrollIntoView({ block: 'start' }))
+    await shot(page, 'show-wiring-desk')
+  }
+
+  // On a phone the fold and its two rows of three fit, at the narrowest too: nothing runs off the side.
+  const phone = await (await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: shots ? 2 : 1, hasTouch: true, isMobile: true })).newPage()
+  await phone.goto(`/#jobs/job-${run}-show/quote`)
+  await expect(phone.locator('.conn')).toHaveText('Up to date')
+  await phone.getByRole('form', { name: 'Version 1, a draft' }).getByRole('button', { name: 'Line 1: LED screen 10 × 6 m, hung, change the screen' }).click()
+  const small = phone.getByRole('dialog', { name: 'Change the LED screen' })
+  const smallFold = small.locator('details.screen-show')
+  await expect(smallFold).toHaveJSProperty('open', true)
+  // The longest of each, which is what the rows have to hold.
+  await smallFold.getByRole('radio', { name: '120 Hz', exact: true }).check()
+  await smallFold.getByRole('radio', { name: '12-bit', exact: true }).check()
+  await expect(smallFold.locator('.screen-show-now')).toHaveText('120 Hz, 12-bit · changed')
+  await smallFold.evaluate((el) => el.scrollIntoView({ block: 'center' }))
+  expect(await runsOff(small)).toEqual({ sideways: 0, past: [] })
+  // Each choice is big enough for a thumb, none's words run out of its own box, and the three of each share a row.
+  const choices = smallFold.locator('label.signal')
+  const spills = () => choices.evaluateAll((els) => els.filter((el) => el.scrollWidth > el.clientWidth + 1).map((el) => el.textContent))
+  const rowsOf = () => choices.evaluateAll((els) => [...new Set(els.map((el) => Math.round(el.getBoundingClientRect().top)))].length)
+  for (const label of await choices.all()) expect((await label.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+  expect(await spills()).toEqual([])
+  expect(await rowsOf()).toBe(2)
+  if (shots) {
+    await shot(phone, 'show-phone')
+    await phone.evaluate(() => (document.documentElement.dataset.theme = 'light'))
+    await shot(phone, 'show-phone-light')
+    await phone.evaluate(() => (document.documentElement.dataset.theme = 'dark'))
+  }
+  await phone.setViewportSize({ width: 320, height: 640 })
+  await expect.poll(async () => Math.round((await small.boundingBox())!.width)).toBe(320)
+  await smallFold.evaluate((el) => el.scrollIntoView({ block: 'center' }))
+  expect(await runsOff(small)).toEqual({ sideways: 0, past: [] })
+  // On the narrowest phone they sit tighter, and still none is cut short.
+  expect(await spills()).toEqual([])
+  for (const label of await choices.all()) expect((await label.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+  if (shots) await shot(phone, 'show-phone-320')
+  // Shut, the fold still says what's set, on one line beside its name or under it.
+  await smallFold.locator('summary').click()
+  await expect(smallFold).toHaveJSProperty('open', false)
+  await expect(smallFold.locator('.screen-show-now')).toBeVisible()
+  expect(await runsOff(small)).toEqual({ sideways: 0, past: [] })
+  if (shots) await shot(phone, 'show-phone-320-shut')
+})

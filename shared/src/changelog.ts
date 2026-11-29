@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.251.0',
+    date: '2026-11-29',
+    title: 'An LED screen says its frame rate and colour depth, and is counted for them',
+    what: 'Building an LED screen on a quote: under How many like this there is a new fold, Frame rate and colour depth, which says what the screen is counted for. That is 60 Hz in 8-bit colour, until it is opened and changed to 50 or 120 Hz, or to 10-bit or 12-bit. A data line carries fewer pixels at a faster frame rate or in deeper colour, so the screen then takes more data lines and cables, and sometimes a bigger processor or a second one; at 50 Hz some processors carry more. Each processor is counted by its maker’s own figures where they were read. One that doesn’t take the frame rate or the depth is left out, with the reason said, and one counted by a rule of thumb says so. The quote’s line and the crew’s wiring plan say what the screen was counted for where it isn’t the usual, and every new screen starts at the usual again. A processor’s pixels are now said to the thousand, so 3.25 million no longer reads as 3.3.',
+    prs: [481],
+    adrs: [213],
+  },
+  {
     version: '1.250.2',
     date: '2026-11-29',
     title: 'A length typed for kit that isn’t a cable stays put and is saved',

@@ -1,6 +1,6 @@
 import { lengthFromName, nameWithLength, nameWithoutLength } from './cable-colours.ts'
-import { cardOf, cardWords, COEX_CARDS_SAID, looksLikePanel, type CardMake } from './led-panel.ts'
-import { MOST_SCREEN_COLS, MOST_SCREEN_ROWS, type ScreenStands } from './quotes.ts'
+import { cardOf, cardWords, COEX_CARDS_SAID, looksLikePanel, type CardMake, type ReceivingCard } from './led-panel.ts'
+import { MOST_SCREEN_COLS, MOST_SCREEN_ROWS, SCREEN_BITS, SCREEN_HZ, USUAL_SCREEN_BITS, USUAL_SCREEN_HZ, type ScreenBits, type ScreenHz, type ScreenStands } from './quotes.ts'
 import type { Model, PanelFacts } from './stock.ts'
 import LedWall from './vendor/ledwall.js'
 
@@ -18,7 +18,9 @@ import LedWall from './vendor/ledwall.js'
  * carries, with a data cable for every line or, by one tick, fibre converters and a fibre in their place. A backup on
  * every line (ADR 0209) is one more tick: a second port for each, and as much again of what carries them to the screen.
  * A processor is offered only where it drives the receiving card inside the panel (ADR 0210): one of the card's own make,
- * and of NovaStar's MX and KU range only for the cards that range drives.
+ * and of NovaStar's MX and KU range only for the cards that range drives. All of it is counted for 60 Hz in 8-bit colour
+ * unless the screen is asked for at another frame rate or colour depth (ADR 0213): then each processor is taken as its
+ * maker says it stands at that, or left out where it doesn't take it.
  *
  * It's a first pass to quote from, and says so: it is not a structural check.
  *
@@ -55,6 +57,18 @@ export const PORT_PIXELS = 650_000
 export const COEX_PORT_PIXELS = 659_722
 /** The narrowest a panel is counted on a COEX line, in pixels: one narrower takes as much of the line as if it were this wide. */
 export const COEX_THIN_PIXELS = 128
+/** That sum's other side: the bits a second a COEX line is held to, 95% of a gigabit. */
+const COEX_LINE_BITS = 950_000_000
+/** What NovaStar's own tables take a COEX port to carry at 60 Hz: in 8-bit colour, in 10-bit on a card that takes it in 32 bits a pixel, and deeper than that. */
+const COEX_NOMINAL = { plain: 650_000, light: 480_000, deep: 325_000 } as const
+/** A Tessera port by Brompton's own sum: this many, over the frame rate times the bits a colour. */
+const TESSERA_LINE_BITS = 252_000_000
+/**
+ * What a line of NovaStar's older ranges carries in colour deeper than 8-bit, of the 650,000 it carries in 8-bit: its
+ * NovaPro UHD Jr's sheet gives it for 10-bit and 12-bit alike. The share is the rule of thumb for a processor whose own
+ * sheet doesn't say.
+ */
+export const DEEP_PORT_PIXELS = 320_000
 /** The longest data cable sent from a processor to a screen, in metres: as far as CAT5e carries a line. */
 export const MOST_DATA_CABLE_M = 100
 /** The data lines one fibre converter carries: ten on NovaStar's CVT10 Pro, the one whose sheet was read. */
@@ -149,11 +163,35 @@ export function screenWhat(f: Pick<ScreenFacts, 'widthM' | 'heightM'>, stands: S
   return `LED screen ${num(f.widthM, 2)} × ${num(f.heightM, 2)} m, ${stands === 'hung' ? 'hung' : 'ground stacked'}`
 }
 
-/** What's printed under it: "10 panels wide by 6 high · 1,280 × 768 pixels", "each" for more than one, and that its data lines have a backup where they do. */
-export function screenIncludes(f: ScreenFacts, count: number, backup = false): string {
+/**
+ * What's printed under it: "10 panels wide by 6 high · 1,280 × 768 pixels", "each" for more than one, that its data lines
+ * have a backup where they do, and its frame rate and colour depth where either isn't the usual one.
+ */
+export function screenIncludes(f: ScreenFacts, count: number, backup = false, show: ScreenShow = USUAL_SHOW): string {
   const grid = `${count > 1 ? 'Each ' : ''}${plural(f.cols, 'panel')} wide by ${num(f.rows)} high`
-  return [grid, ...(f.pixelsW && f.pixelsH ? [`${num(f.pixelsW)} × ${num(f.pixelsH)} pixels`] : []), ...(backup ? ['a backup on every data line'] : [])].join(' · ')
+  const shown = showSaid(show)
+  return [grid, ...(f.pixelsW && f.pixelsH ? [`${num(f.pixelsW)} × ${num(f.pixelsH)} pixels`] : []), ...(backup ? ['a backup on every data line'] : []), ...(shown ? [shown] : [])].join(' · ')
 }
+
+/** What a screen's processor sends (ADR 0213): so many pictures a second, each colour in so many bits. */
+export interface ScreenShow {
+  hz: ScreenHz
+  bits: ScreenBits
+}
+/** What every maker sizes a processor by, and what a screen is counted for unless it's asked for otherwise. */
+export const USUAL_SHOW: ScreenShow = { hz: USUAL_SCREEN_HZ, bits: USUAL_SCREEN_BITS }
+export const usualShow = (s: ScreenShow) => s.hz === USUAL_SCREEN_HZ && s.bits === USUAL_SCREEN_BITS
+/** As a screen's line keeps it: each only where it isn't the usual one, so a screen kept before there was a choice reads the same. */
+export const showKept = (s: ScreenShow): { hz?: ScreenHz; bits?: ScreenBits } => ({ ...(s.hz !== USUAL_SCREEN_HZ ? { hz: s.hz } : {}), ...(s.bits !== USUAL_SCREEN_BITS ? { bits: s.bits } : {}) })
+/** And as it's read back from one: the usual for whatever isn't kept, or isn't one a screen is counted for. */
+export const showOf = (kept: { hz?: number | undefined; bits?: number | undefined } | null | undefined): ScreenShow => ({
+  hz: SCREEN_HZ.find((x) => x === kept?.hz) ?? USUAL_SCREEN_HZ,
+  bits: SCREEN_BITS.find((x) => x === kept?.bits) ?? USUAL_SCREEN_BITS,
+})
+/** In full, for whoever counts or cables by it: "50 Hz in 10-bit colour". */
+export const showWords = (s: ScreenShow) => `${s.hz} Hz in ${s.bits}-bit colour`
+/** Only what isn't usual about it, for the quote: "50 Hz", "10-bit colour", "120 Hz, 12-bit colour". Nothing for the usual. */
+export const showSaid = (s: ScreenShow) => [...(s.hz !== USUAL_SCREEN_HZ ? [`${s.hz} Hz`] : []), ...(s.bits !== USUAL_SCREEN_BITS ? [`${s.bits}-bit colour`] : [])].join(', ')
 
 // The kit that goes with panels, found in the stock list by what it's called.
 
@@ -221,6 +259,19 @@ export interface Drives {
   box?: { name: string; lines: number; via?: { name: string; feeds: number } }
   /** The pixels it's licensed to send, in its maker's steps, where it's sold that way. */
   licences?: readonly number[]
+  /**
+   * The deepest colour it takes, in bits, where its maker says (ADR 0213). Left out where the sheet wasn't read for it:
+   * deeper than 8-bit is then counted by the rule of thumb, and asks for a look.
+   */
+  deepest?: ScreenBits
+  /** The fastest frame rate it takes, in Hz, where its maker says. Left out, faster than 60 Hz asks for a look. */
+  fastest?: number
+  /** The most it loads at a frame rate slower than 60 Hz, where that is more than `pixels`: an MX40 Pro's 18 million. */
+  most?: number
+  /** The pixels it sends in a second at most, where that is more than `pixels` sixty times over: a Tessera S8's 540 million, which is no less at 120 Hz. */
+  rate?: number
+  /** What a line of it carries in colour deeper than 8-bit, where it's none of a range with a sum of its own and its sheet says. */
+  deepLine?: number
 }
 
 /** A processor known by its name. */
@@ -245,6 +296,12 @@ const TAKES_4K = [3_840, 2_160] as const
 /** Brompton's Tessera range by its maker's name, and what a line of it carries at 60 Hz in 8-bit colour. */
 const BROMPTON = /\bbrompton|\btessera/i
 const TESSERA = { make: 'Brompton', line: 525_000 } as const
+/**
+ * The Tessera processors in Brompton's own capacity calculator, which takes each in 8, 10 or 12-bit colour: a T1 and an S4
+ * at 60 Hz or slower, an S8 and an SX40 by the pixels they send a second. An SQ200 isn't in it.
+ */
+const TESSERA_60 = { deepest: 12, fastest: 60 } as const
+const TESSERA_FAST = { deepest: 12, fastest: 120, rate: 540_000_000 } as const
 /** The box an SX40's and an SQ200's lines leave by: ten to a box. */
 const XD = { name: 'XD', lines: 10 } as const
 const COLORLIGHT = /\bcolou?rlight/i
@@ -270,14 +327,17 @@ const PROCESSORS: readonly Known[] = [
   { is: /\bvx ?400/i, pixels: 2_600_000, ports: 4, widest: 10_240, tallest: 8_192, takes: TAKES_1200 },
   { is: /\bvx ?16s/i, name: 'NovaStar VX16s', pixels: 10_400_000, ports: 16, widest: 16_384, tallest: 8_192, takes: TAKES_4K },
   { is: /\bvx ?6s/i, pixels: 3_900_000, ports: 6, widest: 4_096, tallest: 4_096, takes: TAKES_1200 },
-  { is: /\bvx ?4[su]?\b/i, pixels: 2_300_000, ports: 4, widest: 3_840, tallest: 1_920, backupUnsaid: true, takes: TAKES_1200 },
+  // Its sheet takes a 10-bit picture in and gives no figure for a line of one; nothing it takes in is faster than 60 Hz.
+  { is: /\bvx ?4[su]?\b/i, pixels: 2_300_000, ports: 4, widest: 3_840, tallest: 1_920, backupUnsaid: true, takes: TAKES_1200, deepest: 10, fastest: 60 },
   // NovaStar's COEX range, from its own wiki (coex.wiki) rather than the first sheets: what each loads at 60 Hz, what a port
   // carries, and the widest and tallest screen each sends. Each sends all its ports down one fibre. An MX40 Pro sends ten
   // down each of four in its 40-port mode, where ports 21 to 40 only leave by fibre: still 9 million pixels in all.
-  { is: /\bmx ?40(?!\d)/i, name: 'NovaStar MX40 Pro', pixels: 9_000_000, ports: 20, ...COEX, widest: 16_384, tallest: 16_384, byFibre: 20, byFibreWants: 'VMP and its firmware at 1.4.0 or later', fibre: 10, takes: TAKES_4K },
-  { is: /\bmx ?30(?!\d)/i, name: 'NovaStar MX30', pixels: 6_500_000, ports: 10, ...COEX, widest: 16_384, tallest: 16_384, fibre: 10, takes: TAKES_4K },
-  { is: /\bmx ?20(?!\d)/i, name: 'NovaStar MX20', pixels: 3_900_000, ports: 6, ...COEX, widest: 4_096, tallest: 4_096, fibre: 6 },
-  { is: /\bku ?20(?!\d)/i, pixels: 3_900_000, ports: 6, ...COEX, widest: 4_096, tallest: 4_096, fibre: 6 },
+  // The wiki's loading tables give each at other frame rates and depths: an MX40 Pro loads up to 18 million at 30 Hz and
+  // takes 12-bit colour, an MX30 and an MX20 take 10-bit and no deeper, a KU20 8-bit only.
+  { is: /\bmx ?40(?!\d)/i, name: 'NovaStar MX40 Pro', pixels: 9_000_000, ports: 20, ...COEX, widest: 16_384, tallest: 16_384, byFibre: 20, byFibreWants: 'VMP and its firmware at 1.4.0 or later', fibre: 10, takes: TAKES_4K, deepest: 12, fastest: 240, most: 18_000_000 },
+  { is: /\bmx ?30(?!\d)/i, name: 'NovaStar MX30', pixels: 6_500_000, ports: 10, ...COEX, widest: 16_384, tallest: 16_384, fibre: 10, takes: TAKES_4K, deepest: 10, fastest: 240 },
+  { is: /\bmx ?20(?!\d)/i, name: 'NovaStar MX20', pixels: 3_900_000, ports: 6, ...COEX, widest: 4_096, tallest: 4_096, fibre: 6, deepest: 10, fastest: 144 },
+  { is: /\bku ?20(?!\d)/i, pixels: 3_900_000, ports: 6, ...COEX, widest: 4_096, tallest: 4_096, fibre: 6, deepest: 8, fastest: 120 },
   // 3840 by 2160 on its own sheet; the maker's 2021 catalogue says 4096 by 2160, and the sheet is the one kept to.
   { is: /\bmctrl ?4k/i, pixels: 3_840 * 2_160, ports: 16, widest: 3_840, tallest: 3_840 },
   { is: /\bmctrl ?660 ?pro/i, pixels: 2_300_000, ports: 6, widest: 3_840, tallest: 3_840 },
@@ -285,19 +345,21 @@ const PROCESSORS: readonly Known[] = [
   { is: /\bmctrl ?600/i, pixels: 2_300_000, ports: 4, widest: 3_840, tallest: 2_560 },
   { is: /\bmctrl ?300/i, pixels: 1_300_000, ports: 2, widest: 2_048, tallest: 1_200 },
   // As they're said as well as as they're sold: "UHD Junior", "UHD Jnr", "NovaPro UHD Jr", "Nova star pro UHD". A UHD Jr
-  // sends eight lines down each of its two fibres.
-  { is: /uhd[ -]?j(?:r|nr|unior)/i, name: 'NovaStar NovaPro UHD Jr', pixels: 10_400_000, ports: 16, widest: 16_384, tallest: 8_192, fibre: 8, takes: TAKES_4K },
+  // sends eight lines down each of its two fibres. Its sheet gives a line 320,000 pixels in 10-bit or 12-bit colour, and
+  // lists frame rates up to 120 Hz without what it loads at them.
+  { is: /uhd[ -]?j(?:r|nr|unior)/i, name: 'NovaStar NovaPro UHD Jr', pixels: 10_400_000, ports: 16, widest: 16_384, tallest: 8_192, fibre: 8, takes: TAKES_4K, deepest: 12, deepLine: DEEP_PORT_PIXELS, fastest: 120 },
   { is: /\bnova ?(?:star)? ?pro[ -]?uhd/i, name: 'NovaStar NovaPro UHD', pixels: 8_800_000, ports: 16, widest: 8_192, tallest: 8_192, takes: TAKES_4K },
-  { is: /\bnova ?(?:star)? ?pro[ -]?hd/i, pixels: 2_300_000, ports: 4, widest: 3_840, tallest: 1_920, takes: TAKES_HD },
+  // Its sheet takes a picture of up to 12 bits a colour in, none faster than 60 Hz, and gives no figure for a line of one.
+  { is: /\bnova ?(?:star)? ?pro[ -]?hd/i, pixels: 2_300_000, ports: 4, widest: 3_840, tallest: 1_920, takes: TAKES_HD, deepest: 12, fastest: 60 },
   // Brompton's Tessera range, each from its own data sheet. The screen has to fit the canvas its panels are laid on: HD for
   // an S4, 4K for an S8 and an SX40, 8K for an SQ200; a T1's is HD, or as wide or as tall as 2,880 from a picture made
   // that shape. An SX40 sends no line itself: each of its four fibre trunks feeds an XD box of ten. An SQ200's two trunks
   // each feed a QD-S box, and that up to twelve XD boxes; it's sold licensed for 9, 18, 27 or 36 million pixels.
   { is: /\bsq ?200\b/i, of: BROMPTON, name: 'Brompton Tessera SQ200', ...TESSERA, pixels: 36_000_000, ports: 240, widest: 8_192, tallest: 4_320, box: { ...XD, via: { name: 'QD-S', feeds: 12 } }, licences: [9_000_000, 18_000_000, 27_000_000, 36_000_000] },
-  { is: /\bsx ?40\b/i, of: BROMPTON, name: 'Brompton Tessera SX40', ...TESSERA, pixels: 9_000_000, ports: 40, widest: 4_096, tallest: 2_160, box: XD },
-  { is: /\bs ?8\b/i, of: BROMPTON, name: 'Brompton Tessera S8', ...TESSERA, pixels: 4_500_000, ports: 8, widest: 4_096, tallest: 2_160 },
-  { is: /\bs ?4\b/i, of: BROMPTON, name: 'Brompton Tessera S4', ...TESSERA, pixels: 2_100_000, ports: 4, widest: 1_920, tallest: 1_080 },
-  { is: /\bt ?1\b/i, of: BROMPTON, name: 'Brompton Tessera T1', ...TESSERA, pixels: 525_000, ports: 1, widest: 2_880, tallest: 2_880 },
+  { is: /\bsx ?40\b/i, of: BROMPTON, name: 'Brompton Tessera SX40', ...TESSERA, ...TESSERA_FAST, pixels: 9_000_000, ports: 40, widest: 4_096, tallest: 2_160, box: XD },
+  { is: /\bs ?8\b/i, of: BROMPTON, name: 'Brompton Tessera S8', ...TESSERA, ...TESSERA_FAST, pixels: 4_500_000, ports: 8, widest: 4_096, tallest: 2_160 },
+  { is: /\bs ?4\b/i, of: BROMPTON, name: 'Brompton Tessera S4', ...TESSERA, ...TESSERA_60, pixels: 2_100_000, ports: 4, widest: 1_920, tallest: 1_080 },
+  { is: /\bt ?1\b/i, of: BROMPTON, name: 'Brompton Tessera T1', ...TESSERA, ...TESSERA_60, pixels: 525_000, ports: 1, widest: 2_880, tallest: 2_880 },
   // Colorlight's, from its sheets as a distributor publishes them.
   { is: /\bx ?16\b/i, of: COLORLIGHT, name: 'Colorlight X16', ...COLORLIGHT_LINE, pixels: 8_880_000, ports: 16, widest: 8_192, tallest: 8_192 },
   { is: /\bx ?8\b/i, of: COLORLIGHT, name: 'Colorlight X8', ...COLORLIGHT_LINE, pixels: 5_000_000, ports: 8, widest: 8_192, tallest: 8_192 },
@@ -305,6 +367,69 @@ const PROCESSORS: readonly Known[] = [
 
 /** The processor known here that a product is, by what it's called. */
 const processorOf = (name: string): Known | undefined => PROCESSORS.find((p) => p.is.test(name) && (!p.of || p.of.test(name)))
+
+/** A processor at a frame rate and colour depth: what it drives then, or why it isn't one for it. */
+interface AtShow {
+  can: Drives
+  /** Why it isn't offered for it, said after its name: "takes 8-bit colour only". */
+  no?: string
+  /** Its figures there are the rule of thumb and not its maker's: said under it, to be checked. */
+  thumb?: true
+}
+
+/**
+ * What a line is counted at where there's no processor known to go by: the planning figure, by the rule of thumb. In colour
+ * deeper than 8-bit a line carries the share NovaStar gives its older ranges; at a frame rate faster than 60 Hz as much less as
+ * it is faster; at a slower one no more, since only some makers say it then carries more.
+ */
+const thumbLine = (line: number, show: ScreenShow) => Math.floor(((show.bits > 8 ? (line * DEEP_PORT_PIXELS) / PORT_PIXELS : line) * 60) / Math.max(60, show.hz))
+
+/**
+ * A processor as it stands at a frame rate and colour depth (ADR 0213), by its maker's own figures where they were read.
+ * NovaStar's COEX range by its wiki: a line by the sum it's held to, at 24 bits a pixel in 8-bit colour, 32 in 10-bit on
+ * the cards that take it so and 48 otherwise; and a unit no more than its picture has room for at that frame rate, nor
+ * than its ports' worth as the wiki's tables count them. Brompton's Tessera range by its capacity calculator: a line by
+ * its own sum, a unit by the pixels it sends a second. Any other by the rule of thumb, which wants a look, save for a
+ * line whose sheet gives it in deeper colour. None drives more than its ports carry between them, which is how Brompton's
+ * calculator counts a unit too: so what is said of one there is what it does. At 60 Hz in 8-bit colour it is the
+ * processor as it's listed, untouched.
+ */
+function atShow(can: Drives, show: ScreenShow, card: ReceivingCard | null): AtShow {
+  if (usualShow(show)) return { can }
+  if (can.deepest !== undefined && show.bits > can.deepest) return { can, no: can.deepest === 8 ? 'takes 8-bit colour only' : `takes ${can.deepest}-bit colour at most` }
+  if (can.fastest !== undefined && show.hz > can.fastest) return { can, no: `takes ${num(can.fastest)} Hz at most` }
+  const deep = show.bits > 8
+  const fast = show.hz > 60
+  const tessera = can.make === 'Brompton'
+  /** A 10-bit picture that this panel's card takes in 32 bits a pixel. */
+  const light = show.bits === 10 && !!card?.deep
+  const slowed = 60 / Math.max(60, show.hz)
+  const line = can.coex
+    ? Math.floor(COEX_LINE_BITS / ((show.bits === 8 ? 24 : light ? 32 : 48) * show.hz))
+    : tessera
+      ? Math.floor(TESSERA_LINE_BITS / (show.hz * show.bits))
+      : deep && can.deepLine
+        ? Math.floor(can.deepLine * slowed)
+        : thumbLine(can.line ?? PORT_PIXELS, show)
+  const room = Math.min(can.most ?? can.pixels, (can.rate ?? can.pixels * 60) / show.hz)
+  const nominal = show.bits === 8 ? COEX_NOMINAL.plain : light ? COEX_NOMINAL.light : COEX_NOMINAL.deep
+  const pixels = Math.floor(Math.min(room, (can.ports + (can.byFibre ?? 0)) * (can.coex ? nominal * slowed : line)))
+  // Its maker's own: a range with a sum of its own, for a unit whose sheet says it takes that; or a line its sheet gives.
+  const sure = (deep ? (can.coex || tessera ? can.deepest !== undefined : can.deepLine !== undefined) : true) && (fast ? (!!can.coex || tessera) && can.fastest !== undefined : true)
+  return { can: { ...can, line, pixels }, ...(sure ? {} : { thumb: true }) }
+}
+
+/**
+ * What a processor drives at a frame rate and colour depth, by a name it goes by, into a panel on the card named: the
+ * pixels a line and in all, and whether those are a rule of thumb; why it isn't one for it; nothing for one not known
+ * here. For the tests, which hold each to its maker's own tables.
+ */
+export function processorAt(name: string, show: ScreenShow, card?: string): { line: number; pixels: number; thumb: boolean } | { no: string } | null {
+  const known = processorOf(name)
+  if (!known) return null
+  const at = atShow(known, show, cardOf(card))
+  return at.no ? { no: at.no } : { line: at.can.line ?? PORT_PIXELS, pixels: at.can.pixels, thumb: !!at.thumb }
+}
 
 /** The processors suggested for hire, by the name each is listed under and its maker: for the tests, which hold each name to its own figures. */
 export const PROCESSORS_TO_HIRE: readonly { name: string; make: CardMake }[] = PROCESSORS.flatMap((p) => (p.name ? [{ name: p.name, make: p.make ?? 'NovaStar' }] : []))
@@ -486,6 +611,9 @@ export interface ScreenAsk {
   fibre?: boolean
   /** Every data line has a backup: it runs through its panels and back into a second port, which takes over if the first feed fails. */
   backup?: boolean
+  /** The frame rate and colour depth it's counted for (ADR 0213): 60 Hz and 8-bit where left out. */
+  hz?: ScreenHz | undefined
+  bits?: ScreenBits | undefined
 }
 
 /** What picks between products that could each do a part, by part: a product's id, or a truss family's key. */
@@ -530,8 +658,11 @@ export interface PlanWires {
   stands: ScreenStands
   /** One screen's pixels; none where the panel's aren't given, and then no data line is drawn. */
   picture: { pixelsW: number; pixelsH: number } | null
-  /** What the lines are counted by; none where there's no processor known to go by, and they're laid by the planning figure. */
+  /** What the lines are counted by, as it stands at `show`; none where there's no processor known to go by, and they're laid by the planning figure. */
   can: Drives | null
+  /** The frame rate and colour depth the lines are counted for, and the pixels one is counted at: the processor's, or the planning figure. */
+  show: ScreenShow
+  perLine: number
   /** The processor as it's named: the product chosen, or the first to hire. */
   processor: string | null
   /** The lines go to the screen by fibre, and through which converter. */
@@ -626,6 +757,9 @@ function preferred<T>(list: readonly T[], ...keys: ((x: T) => number)[]): T[] {
 export function screenPlan(ask: ScreenAsk, models: readonly ScreenProduct[], picks: ScreenPicks = {}, look: PlanLookups = {}): ScreenPlan {
   const { panel, stands } = ask
   const count = Math.max(1, Math.round(ask.count))
+  const show = showOf(ask)
+  /** What a data line is counted at where there's no processor known to go by. */
+  const plain = thumbLine(PORT_PIXELS, show)
   const f = screenFacts(ask.facts, panel.weightKg, panel.powerW, ask.cols, ask.rows)
   const all = live(models).filter((m) => m.id !== panel.id && !m.panel)
   const priced = (id: string) => ((look.price?.(id) ?? 0) > 0 ? 0 : 1)
@@ -719,24 +853,34 @@ export function screenPlan(ask: ScreenAsk, models: readonly ScreenProduct[], pic
   }
   /** Every LED processor in the stock list, with whose it is and whether it drives the panel's card. */
   const every = all
-    .map((m) => ({ m, can: processorOf(said(m)) }))
+    .map((m) => ({ m, known: processorOf(said(m)) }))
     // Named as one, filed as one ("LED Processor"), or video kit with a model we know in its name: "MX30" says neither
     // NovaStar nor processor. A box its lines leave by is named and filed as its processor is, and is none.
     .filter(
       (p) =>
         !FIBRE_CONVERTER.test(said(p.m)) &&
         !RECEIVING_CARD.test(p.m.name) &&
-        !(PROCESSOR_BOX.test(said(p.m)) && !p.can) &&
-        (LED_PROCESSOR.test(said(p.m)) || LED_PROCESSOR.test(p.m.category) || (p.m.department === 'video' && (!!p.can || /\bprocessors?\b/i.test(p.m.name))))
+        !(PROCESSOR_BOX.test(said(p.m)) && !p.known) &&
+        (LED_PROCESSOR.test(said(p.m)) || LED_PROCESSOR.test(p.m.category) || (p.m.department === 'video' && (!!p.known || /\bprocessors?\b/i.test(p.m.name))))
     )
     .map((p) => {
-      const make: CardMake | null = p.can ? (p.can.make ?? 'NovaStar') : (PROCESSOR_MAKES.find((x) => x.is.test(said(p.m)))?.make ?? null)
-      const coex = p.can ? !!p.can.coex : make === 'NovaStar' && COEX_RANGE.test(said(p.m))
-      return { ...p, make, fit: fits(make, coex) }
+      const make: CardMake | null = p.known ? (p.known.make ?? 'NovaStar') : (PROCESSOR_MAKES.find((x) => x.is.test(said(p.m)))?.make ?? null)
+      const coex = p.known ? !!p.known.coex : make === 'NovaStar' && COEX_RANGE.test(said(p.m))
+      // As it stands at the frame rate and colour depth asked for (ADR 0213): what it drives then, or why it's not one for it.
+      const at = p.known ? atShow(p.known, show, card) : null
+      return { ...p, can: at?.can, no: at?.no, thumb: !!at?.thumb, make, fit: fits(make, coex) }
     })
   // The ones that don't drive the card are never offered: the processor's row names them and says why.
   const left = every.filter((p) => p.fit === 'no')
   const leftNames = left.length > 3 ? `${num(left.length)} processors` : listed(left.map((p) => nameWithLength(p.m)))
+  // Nor are the ones that drive it and don't take the frame rate or the colour depth: said by what each takes.
+  const slow = every.filter((p) => p.fit !== 'no' && p.no)
+  const slowWhy = [...new Set(slow.map((p) => p.no!))]
+    .map((why) => {
+      const names = slow.filter((p) => p.no === why).map((p) => nameWithLength(p.m))
+      return `${names.length > 3 ? `${num(names.length)} processors` : listed(names)} ${names.length === 1 ? "isn't" : "aren't"} offered for ${showWords(show)}: ${names.length === 1 ? 'it' : 'each'} ${why}.`
+    })
+    .join(' ')
   // Left out for their range alone, where the card has a sister that range drives: said, since it's the thing to look for on the card.
   const sister = card?.plus && left.length > 0 && left.every((p) => p.make === card.make) ? card.plus : ''
   /**
@@ -745,33 +889,39 @@ export function screenPlan(ask: ScreenAsk, models: readonly ScreenProduct[], pic
    * first, and of those the smallest. Where that is one, the smallest of which two do it is said too: two of a maker's
    * common processor are easier to find than one of its biggest. Where the card isn't given, the make is the one chosen's.
    */
-  const toHire = (ours: { make: CardMake | null; units: number } | null, backup: boolean): { hire: PlanHire[]; first?: { c: Known; d: Driven } } => {
+  const toHire = (ours: { make: CardMake | null; units: number } | null, backup: boolean): { hire: PlanHire[]; first?: { c: Drives; d: Driven } } => {
     const make = card ? card.make : (ours?.make ?? null)
     if (!picture || !make) return { hire: [] }
-    // One with a single port can't take a line and its backup, so it's never what to hire for a screen that has them.
-    const fewer = PROCESSORS.filter((c) => c.name && (c.make ?? 'NovaStar') === make && fits(make, !!c.coex) === 'drives' && !every.some((p) => p.can === c) && !(backup && onePort(c)))
-      .map((c) => ({ c, d: drivenBy(c, picture, count, byFibre, backup) }))
+    // One with a single port can't take a line and its backup, so it's never what to hire for a screen that has them. Nor is
+    // one that doesn't take the frame rate or the colour depth; each is counted as it stands at them.
+    const fewer = PROCESSORS.filter((c) => c.name && (c.make ?? 'NovaStar') === make && fits(make, !!c.coex) === 'drives' && !every.some((p) => p.known === c) && !(backup && onePort(c)))
+      .map((known) => ({ name: known.name!, ...atShow(known, show, card) }))
+      .filter((x) => !x.no)
+      .map((x) => ({ name: x.name, thumb: !!x.thumb, c: x.can, d: drivenBy(x.can, picture, count, byFibre, backup) }))
       .filter((x) => !ours || x.d.units < ours.units)
+    // Of those that take the fewest, one whose figures at this frame rate and depth are its maker's before one counted by
+    // the rule of thumb, then the smallest.
     const first = preferred(
       fewer,
       (x) => x.d.units,
+      (x) => (x.thumb ? 1 : 0),
       (x) => x.c.pixels
     )[0]
     if (!first) return { hire: [] }
-    const second = first.d.units === 1 ? preferred(fewer.filter((x) => x.d.units === 2), (x) => x.c.pixels)[0] : undefined
+    const second = first.d.units === 1 ? preferred(fewer.filter((x) => x.d.units === 2), (x) => (x.thumb ? 1 : 0), (x) => x.c.pixels)[0] : undefined
     const lead = ours ? 'Hired in, fewer would drive it: ' : 'To hire for it: '
-    const says = ({ c, d }: { c: Known; d: Driven }, at: number) => {
+    const says = ({ name, thumb, c, d }: (typeof fewer)[number], at: number) => {
       const boxes = boxWords(c, d)
       const licence = licenceFor(c, d, picture, count)
-      return `${at ? 'Or ' : lead}${num(d.units)} × ${c.name}${boxes ? ` with ${boxes}` : ''}${licence ? `, licensed for ${millions(licence)} pixels or more` : ''}. ${drivenWords(c, d, picture, count)}.`
+      return `${at ? 'Or ' : lead}${num(d.units)} × ${name}${boxes ? ` with ${boxes}` : ''}${licence ? `, licensed for ${millions(licence)} pixels or more` : ''}. ${drivenWords(c, d, picture, count)}.${thumb ? ` ${thumbWords(c, show)}` : ''}`
     }
-    return { hire: [first, ...(second ? [second] : [])].map((x, at) => ({ name: x.c.name!, qty: x.d.units, says: says(x, at) })), first }
+    return { hire: [first, ...(second ? [second] : [])].map((x, at) => ({ name: x.name, qty: x.d.units, says: says(x, at) })), first }
   }
   /** The processor, and how it takes the screen's data lines: each with a backup, or without. */
   const processors = (backup: boolean) => {
     const found = preferred(
       every
-        .filter((p) => p.fit !== 'no')
+        .filter((p) => p.fit !== 'no' && !p.no)
         // Worked out once for each: the lines are a search, and putting them in order asks for them many times over.
         .map((p) => ({ ...p, d: p.can && picture ? drivenBy(p.can, picture, count, byFibre, backup) : null })),
       (p) => (p.can ? 0 : 1),
@@ -783,6 +933,8 @@ export function screenPlan(ask: ScreenAsk, models: readonly ScreenProduct[], pic
       (p) => p.d?.units ?? 1,
       (p) => (p.m.dryHire ? 1 : 0),
       (p) => (p.fit === 'drives' ? 0 : 1),
+      // One whose figures at this frame rate and colour depth are its maker's before one counted by the rule of thumb.
+      (p) => (p.thumb ? 1 : 0),
       (p) => (p.d?.runsOn ? 1 : 0),
       (p) => priced(p.m.id),
       (p) => p.can?.pixels ?? 0,
@@ -803,10 +955,12 @@ export function screenPlan(ask: ScreenAsk, models: readonly ScreenProduct[], pic
             : `Check the panel's receiving card, which ${cardGiven ? "isn't one known here" : "isn't given"}: this drives only ${COEX_CARDS_SAID}.`
       )
     if (backup && p?.can && onePort(p.can)) checks.push('It has one port, so it can\'t take a backup on its data line: choose one with a second port.')
+    // Its figures at this frame rate or colour depth aren't its maker's: said before what follows from them.
+    if (p?.can && p.thumb) checks.push(thumbWords(p.can, show))
     if (p && !picture) checks.push("The panel's pixels aren't given, so check it drives this screen.")
     else if (p && !p.can)
       checks.push(
-        `Check it drives ${num(picture!.pixelsW * picture!.pixelsH * count)} pixels${backup ? ', with a second port for every data line' : ''}${
+        `Check it drives ${num(picture!.pixelsW * picture!.pixelsH * count)} pixels${usualShow(show) ? '' : ` at ${showWords(show)}`}${backup ? ', with a second port for every data line' : ''}${
           strange ? `, and the ${cardSaid} in this panel: what it loads and who makes it aren't known here.` : ": what it loads isn't known here."
         }`
       )
@@ -867,17 +1021,22 @@ export function screenPlan(ask: ScreenAsk, models: readonly ScreenProduct[], pic
         ? {}
         : {
             none:
-              (!left.length
-                ? 'No LED processor found in the stock list.'
-                : card?.make
-                  ? `No processor in the stock list drives the ${cardSaid} in this panel${sister ? `: ${leftNames} ${left.length === 1 ? 'drives' : 'drive'} only the ${sister}` : ''}.`
-                  : 'No processor in the stock list drives this panel: its receiving card is of another make.') + listIt,
+              (slow.length
+                ? `No processor in the stock list drives this screen at ${showWords(show)}.`
+                : !left.length
+                  ? 'No LED processor found in the stock list.'
+                  : card?.make
+                    ? `No processor in the stock list drives the ${cardSaid} in this panel${sister ? `: ${leftNames} ${left.length === 1 ? 'drives' : 'drive'} only the ${sister}` : ''}.`
+                    : 'No processor in the stock list drives this panel: its receiving card is of another make.') + listIt,
           }),
-      ...(left.length
+      ...(left.length || slow.length
         ? {
             left: {
-              ids: left.map((x) => x.m.id),
-              why: `${leftNames} ${left.length === 1 ? "isn't" : "aren't"} offered: ${left.length === 1 ? "it doesn't" : "they don't"} drive the ${cardSaid} in this panel${sister ? `, only the ${sister}` : ''}.`,
+              ids: [...left, ...slow].map((x) => x.m.id),
+              why: [
+                ...(left.length ? [`${leftNames} ${left.length === 1 ? "isn't" : "aren't"} offered: ${left.length === 1 ? "it doesn't" : "they don't"} drive the ${cardSaid} in this panel${sister ? `, only the ${sister}` : ''}.`] : []),
+                ...(slowWhy ? [slowWhy] : []),
+              ].join(' '),
             },
           }
         : {}),
@@ -890,7 +1049,7 @@ export function screenPlan(ask: ScreenAsk, models: readonly ScreenProduct[], pic
   // As it would be with a backup on every line, for saying what that tick adds while it's off.
   const backedDrive = backed ? drive : processors(true)
   // How a screen's lines are laid: by the processor chosen, or by the planning figures where there's none we know.
-  const lined: Lined | null = drive.driven ?? (picture ? plainLines(picture, count) : null)
+  const lined: Lined | null = drive.driven ?? (picture ? plainLines(picture, count, plain) : null)
   /** Every screen's data lines; one a screen where they can't be counted. */
   const lines = lined ? lined.lines * count : count
   /** How far a data cable goes from a converter at one corner of the screen to a line that starts at the far one, in metres. */
@@ -941,7 +1100,7 @@ export function screenPlan(ask: ScreenAsk, models: readonly ScreenProduct[], pic
    */
   const fibreKit = (of: Pick<typeof drive, 'can' | 'driven'>, backup: boolean) => {
     const converter = pick('fibre', converters, (m) => m.id)!
-    const loads = of.can && picture ? drivenBy(of.can, picture, count, true, backup).loads : ((of.driven ?? (picture ? plainLines(picture, count) : null))?.loads ?? [{ units: 1, lines: count }])
+    const loads = of.can && picture ? drivenBy(of.can, picture, count, true, backup).loads : ((of.driven ?? (picture ? plainLines(picture, count, plain) : null))?.loads ?? [{ units: 1, lines: count }])
     const own = of.can?.fibre
     const perFibre = Math.min(own ?? CONVERTER_LINES, CONVERTER_LINES)
     const atScreen = own ? loads.reduce((n, x) => n + x.units * Math.ceil(x.lines / perFibre), 0) : Math.ceil(loads.reduce((n, x) => n + x.units * x.lines, 0) / CONVERTER_LINES)
@@ -977,7 +1136,7 @@ export function screenPlan(ask: ScreenAsk, models: readonly ScreenProduct[], pic
    */
   const backupRow = (data: PlanRow): PlanRow => {
     const of = backedDrive
-    const run: Lined | null = of.driven ?? (picture ? plainLines(picture, count) : null)
+    const run: Lined | null = of.driven ?? (picture ? plainLines(picture, count, plain) : null)
     const backups = run ? run.lines * count : count
     const kit = byFibre ? fibreKit(of, true) : null
     // By fibre a second cable at the screen for every line, and one more at the processor where that has no fibre output of its own.
@@ -1212,6 +1371,8 @@ export function screenPlan(ask: ScreenAsk, models: readonly ScreenProduct[], pic
     stands,
     picture: picture ? { pixelsW: picture.pixelsW, pixelsH: picture.pixelsH } : null,
     can: drive.can ?? null,
+    show,
+    perLine: drive.can?.line ?? plain,
     processor: named(drive.row.chosen) ? nameWithLength(named(drive.row.chosen)!) : (drive.row.hire?.[0]?.name ?? null),
     byFibre,
     converter: byFibre && named(fibre?.chosen) ? nameWithLength(named(fibre?.chosen)!) : null,
@@ -1233,11 +1394,24 @@ export function screenPlan(ask: ScreenAsk, models: readonly ScreenProduct[], pic
     )
   if (lined)
     working.push(
-      `A data line is counted at ${num(drive.can?.line ?? PORT_PIXELS)} pixels, for 60 Hz in 8-bit colour, ${
+      `A data line is counted at ${num(drive.can?.line ?? plain)} pixels, for ${showWords(show)}, ${
         lined.runsOn
           ? "by its panels' own pixels: this processor doesn't ask for a line to be a tidy block of panels."
           : 'as a tidy block of whole panels: whole columns, cut shorter only where a column is more than one line carries or that saves a processor.'
       }`
+    )
+  // At another frame rate or colour depth (ADR 0213): whose sum that figure is.
+  if (lined && !usualShow(show))
+    working.push(
+      drive.can?.coex
+        ? `That is NovaStar's own sum for its MX and KU range: a line's pixels × ${num(Math.round(COEX_LINE_BITS / (drive.can.line ?? 1) / show.hz))} bits × ${num(show.hz)} Hz, under 95% of a gigabit.${
+            show.bits !== 10 ? '' : card?.deep ? " This panel's card takes 10-bit colour in 32 bits a pixel." : ` In 10-bit colour a pixel takes 48 bits ${card ? "on this panel's card" : "where the panel's card isn't given"}: an A10s Pro or an A8s Pro takes it in 32.`
+          }`
+        : drive.can?.make === 'Brompton'
+          ? "That is Brompton's own sum for a Tessera port: 252 million, over the frame rate times the bits a colour."
+          : drive.can?.deepLine && show.bits > 8 && show.hz <= 60
+            ? "That is what this processor's own sheet gives a line in 10-bit or 12-bit colour."
+            : `Where a maker's figures for a frame rate or a colour depth weren't read, a line is counted by a rule of thumb: ${num(DEEP_PORT_PIXELS)} pixels of every ${num(PORT_PIXELS)} in colour deeper than 8-bit, as NovaStar gives for its NovaPro UHD Jr, as much less as the frame rate is faster than 60 Hz, and no more at a slower one.`
     )
   if (lined && picture && drive.can?.thin && picture.pixelsW / picture.cols < drive.can.thin)
     working.push(`This processor counts a panel narrower than ${num(drive.can.thin)} pixels as ${num(drive.can.thin)} wide, so each of these takes more of a line than its own ${num(picture.pixelsW / picture.cols)}.`)
@@ -1259,7 +1433,7 @@ export function screenPlan(ask: ScreenAsk, models: readonly ScreenProduct[], pic
   return { facts: f, lines: lined?.lines ?? null, rows, stands: how, warns, working, wires }
 }
 
-const millions = (pixels: number) => (pixels < 1_000_000 ? num(pixels) : `${num(pixels / 1_000_000, 1)} million`)
+const millions = (pixels: number) => (pixels < 1_000_000 ? num(pixels) : `${num(Math.floor(pixels / 1_000) / 1_000, 3)} million`)
 
 /** A screen as a processor sees it: its panels across and down, and its picture in pixels. */
 interface Picture {
@@ -1383,8 +1557,8 @@ interface Driven {
 type Lined = Pick<Driven, 'lines' | 'laid' | 'runsOn' | 'runEach' | 'across' | 'down' | 'loads'>
 
 /** A screen's lines by the planning figures, where there's no processor we know to count them by. */
-function plainLines(s: Picture, count: number): Lined {
-  const way = waysToLay(linesFor(undefined, s.cols, s.rows, s.pixelsW / s.cols, s.pixelsH / s.rows))[0]!
+function plainLines(s: Picture, count: number, perLine: number): Lined {
+  const way = waysToLay(linesFor({ line: perLine }, s.cols, s.rows, s.pixelsW / s.cols, s.pixelsH / s.rows))[0]!
   return { lines: way.lines, laid: way.laid, runsOn: false, runEach: 0, across: 1, down: 1, loads: [{ units: 1, lines: way.lines * count }] }
 }
 
@@ -1585,7 +1759,7 @@ export function screenWiring(w: PlanWires, fed: ScreenFed = w.stands === 'ground
     if (!can || !breaks(can, s.cols, s.rows, panelW, panelH, carries)) {
       // With no processor to go by the lines are laid by the planning figure, and numbered on from one screen to the next.
       const one = can ? wholeScreens(can, s, w.count, carries) : null
-      const l = one?.l ?? linesFor(undefined, s.cols, s.rows, panelW, panelH)
+      const l = one?.l ?? linesFor({ line: w.perLine }, s.cols, s.rows, panelW, panelH)
       const way = one?.way ?? waysToLay(l)[0]!
       const each = one?.each ?? w.count
       units = one?.units ?? 1
@@ -1700,14 +1874,14 @@ export function screenWiring(w: PlanWires, fed: ScreenFed = w.stands === 'ground
  * told by the answer kept on the screen's own line.
  */
 export function partsKept(
-  kept: { panel: ScreenProduct; facts: PanelFacts; cols: number; rows: number; count: number; stands: ScreenStands; backup?: boolean | undefined },
+  kept: { panel: ScreenProduct; facts: PanelFacts; cols: number; rows: number; count: number; stands: ScreenStands; backup?: boolean | undefined; hz?: number | undefined; bits?: number | undefined },
   had: ReadonlySet<string>,
   models: readonly ScreenProduct[]
 ): { picks: ScreenPicks; off: ScreenPart[] } {
   const picks: ScreenPicks = {}
   const off: ScreenPart[] = []
   const pieces = new Map(trussFamilies(models).map((f) => [f.key, f.pieces.map((p) => p.model.id)]))
-  for (const row of screenPlan({ panel: kept.panel, facts: kept.facts, cols: kept.cols, rows: kept.rows, count: kept.count, stands: kept.stands }, models).rows) {
+  for (const row of screenPlan({ panel: kept.panel, facts: kept.facts, cols: kept.cols, rows: kept.rows, count: kept.count, stands: kept.stands, ...showOf(kept) }, models).rows) {
     if (row.part === 'panels') continue
     if (row.part === 'backup') {
       if (!kept.backup) off.push('backup')
@@ -1729,17 +1903,21 @@ export function partsKept(
  * parts it was built without. None where its panel is gone from the stock list or has no size.
  */
 export function keptPlan(
-  screen: { panel: string; cols: number; rows: number; stands: ScreenStands; backup?: boolean | undefined },
+  screen: { panel: string; cols: number; rows: number; stands: ScreenStands; backup?: boolean | undefined; hz?: number | undefined; bits?: number | undefined },
   count: number,
   had: ReadonlySet<string>,
   models: readonly ScreenProduct[]
 ): { plan: ScreenPlan; off: ScreenPart[]; panel: ScreenProduct } | null {
   const panel = models.find((m) => m.id === screen.panel)
   if (!panel?.panel) return null
-  const ask = { panel, facts: panel.panel, cols: screen.cols, rows: screen.rows, count: Math.max(1, Math.round(count) || 1), stands: screen.stands }
+  const ask = { panel, facts: panel.panel, cols: screen.cols, rows: screen.rows, count: Math.max(1, Math.round(count) || 1), stands: screen.stands, ...showOf(screen) }
   const { picks, off } = partsKept({ ...ask, backup: screen.backup }, had, models)
   return { plan: screenPlan({ ...ask, fibre: !off.includes('fibre'), backup: !off.includes('backup') }, models, picks), off, panel }
 }
+
+/** Said of a processor whose figures at a frame rate or colour depth are the rule of thumb: what it's counted at, to be checked. */
+const thumbWords = (can: Drives, show: ScreenShow) =>
+  `Counted for ${showWords(show)} at ${num(can.line ?? PORT_PIXELS)} pixels a line and ${millions(can.pixels)} in all, by a rule of thumb: check what its maker gives for it.`
 
 /** Why this many processors, naming the limit that decides it. */
 function drivenWords(can: Drives, d: Driven, s: Picture, count: number): string {
@@ -1821,6 +1999,9 @@ function laidWords(d: Lined, s: Picture, count: number): string {
   const some = (n: number, parts: number, of: number) => `${!split && n * parts === of ? '' : 'up to '}${num(n)}`
   if (l.down === 1) return l.colsEach === 1 ? 'A line takes one column of panels.' : `A line takes ${some(l.colsEach, l.across, s.cols)} columns of panels.`
   if (l.across === 1) return l.rowsEach === 1 ? 'A line takes one row of panels.' : `A line takes ${some(l.rowsEach, l.down, s.rows)} rows of panels.`
+  // A column or a row that is more than one line carries, cut into lengths: said as that, not as a block one panel wide.
+  if (l.colsEach === 1) return `A line takes up to ${plural(l.rowsEach, 'panel')} of one column.`
+  if (l.rowsEach === 1) return `A line takes up to ${plural(l.colsEach, 'panel')} of one row.`
   return `A line takes a block of up to ${num(l.colsEach)} panels across by ${num(l.rowsEach)} down.`
 }
 

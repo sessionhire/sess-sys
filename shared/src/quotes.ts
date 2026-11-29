@@ -132,12 +132,25 @@ export const SCREEN_GROUP = 'LED screen'
 /** The most panels across and down a screen is built from: 200 m of half-metre panels, which is more than any truss holds. */
 export const MOST_SCREEN_COLS = 400
 export const MOST_SCREEN_ROWS = 200
+/**
+ * What a screen's processor sends (ADR 0213): so many pictures a second, each colour in so many bits. A data line carries
+ * so many bits a second, so a faster frame rate or a deeper colour leaves it fewer pixels. 60 Hz in 8-bit colour is what
+ * every maker sizes a processor by, and what a screen is counted for unless its line says otherwise.
+ */
+export const SCREEN_HZ = [50, 60, 120] as const
+export type ScreenHz = (typeof SCREEN_HZ)[number]
+export const SCREEN_BITS = [8, 10, 12] as const
+export type ScreenBits = (typeof SCREEN_BITS)[number]
+export const USUAL_SCREEN_HZ: ScreenHz = 60
+export const USUAL_SCREEN_BITS: ScreenBits = 8
+const oneOf = <T extends number>(values: readonly T[], what: string) => z.number().refine((n): n is T => (values as readonly number[]).includes(n), `${what} isn't one a screen is counted for.`)
 
 /**
  * The answers an LED screen was built from (ADR 0207), kept on its line so that pressing it opens the builder on them
  * again: which panel, how many across and down for one screen, and how it stands. The line's quantity is how many
  * screens like it. Its kit is the lines under it, counted for all of them. Whether every data line has a backup (ADR
- * 0209) is kept here too, only where it has: the kit says it by its counts alone, which the office can change.
+ * 0209) is kept here too, only where it has: the kit says it by its counts alone, which the office can change. So are
+ * its frame rate and colour depth (ADR 0213), each only where it isn't the usual one: the kit can't say them at all.
  */
 export const lineScreen = z.object({
   panel: id,
@@ -145,6 +158,8 @@ export const lineScreen = z.object({
   rows: whole(1, MOST_SCREEN_ROWS, 'Panels down'),
   stands: z.enum(SCREEN_STANDS),
   backup: z.boolean().optional(),
+  hz: oneOf(SCREEN_HZ, 'That frame rate').optional(),
+  bits: oneOf(SCREEN_BITS, 'That colour depth').optional(),
 })
 export type LineScreen = z.infer<typeof lineScreen>
 

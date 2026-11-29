@@ -1,5 +1,5 @@
 import { nameWithLength } from './cable-colours.ts'
-import { CIRCUIT_W, keptPlan, screenWiring, type PanelAt, type PlanWires, type ScreenFed, type ScreenPart, type ScreenProduct, type ScreenWiring, type WiredBox } from './led-screen.ts'
+import { CIRCUIT_W, keptPlan, screenWiring, showWords, usualShow, type PanelAt, type PlanWires, type ScreenFed, type ScreenPart, type ScreenProduct, type ScreenWiring, type WiredBox } from './led-screen.ts'
 import type { ScreenStands } from './quotes.ts'
 
 /**
@@ -22,7 +22,7 @@ export interface WiringLine {
   qty: number
   modelId?: string | null | undefined
   under?: string | undefined
-  screen?: { panel: string; cols: number; rows: number; stands: ScreenStands; backup?: boolean | undefined } | undefined
+  screen?: { panel: string; cols: number; rows: number; stands: ScreenStands; backup?: boolean | undefined; hz?: number | undefined; bits?: number | undefined } | undefined
 }
 
 /** One line of the list beside a drawing: a data line or a power circuit. */
@@ -251,7 +251,7 @@ function sheetOf(w: PlanWires, wiring: ScreenWiring, panel: string, size: { widt
     facts.push(
       `${plural(lines, 'data line')}${each} from ${w.processor ? `${num(wiring.units)} × ${w.processor}` : 'the processor'}${w.byFibre ? `, by fibre${w.converter ? ` through ${w.converter}` : ''}` : ''}${
         backed ? `, ${lines === 1 && !several ? 'with a backup' : 'each with a backup'}` : ''
-      }. No line has more than ${plural(wiring.mostOnLine, 'panel')}.`
+      }${usualShow(w.show) ? '' : `, counted for ${showWords(w.show)}`}. No line has more than ${plural(wiring.mostOnLine, 'panel')}.`
     )
   if (circuits) {
     /** Every circuit is whole columns: none starts part of the way along one. */
@@ -267,7 +267,7 @@ function sheetOf(w: PlanWires, wiring: ScreenWiring, panel: string, size: { widt
   const warns: string[] = []
   if (!w.picture) warns.push("The panel's pixels aren't on its product, so its data lines can't be drawn. Add them on the quote, in the screen builder.")
   else if (undrawn) warns.push('One panel alone is more than a data line carries, so its data lines can\'t be drawn.')
-  else if (!w.can) warns.push(`${w.processor ? `${w.processor} isn't a processor with figures known here` : 'No processor here has figures to count by'}, so the lines are laid at 650,000 pixels each and numbered in turn. Check them against the processor.`)
+  else if (!w.can) warns.push(`${w.processor ? `${w.processor} isn't a processor with figures known here` : 'No processor here has figures to count by'}, so the lines are laid at ${num(w.perLine)} pixels each and numbered in turn. Check them against the processor.`)
   else if (off.includes('processor') && w.processor) warns.push(`The quote has no processor for this screen. The ports are as ${num(wiring.units)} × ${w.processor} would carry them.`)
   if (w.backed && lines && !undrawn && !backed) warns.push(`${w.processor ?? 'The processor'} has one port, so no backup is drawn: a backup wants a second port to go back into.`)
   if (!w.panelW) warns.push("The panel's power isn't on its product, so its circuits can't be drawn.")
@@ -348,7 +348,7 @@ function sheetOf(w: PlanWires, wiring: ScreenWiring, panel: string, size: { widt
     notes.push("The ports are a suggestion, taken in order with none left idle: cable it this way and lay the processor's screen out to match, or cable it to the layout the processor already has.")
     if (backed) notes.push("A backup runs from a line's last panel back into a second port, which takes over if the first feed fails.")
     if (w.byFibre) notes.push("Wipe each fibre's end with alcohol before it goes in, and plug it no more often than the job needs: NovaStar rates an optical module for 200 plug-ins.")
-    notes.push('The lines are counted for 60 Hz in 8-bit colour.')
+    notes.push(`The lines are counted for ${showWords(w.show)}: a faster frame rate or a deeper colour may be more than they carry.`)
   }
   if (circuits) notes.push(`A circuit is 16 A loaded to four fifths: ${num(Math.round(CIRCUIT_W))} W at most.`)
   notes.push("It's a first pass to cable from: the links between panels and the mains cables aren't counted, and it is not an electrical check.")

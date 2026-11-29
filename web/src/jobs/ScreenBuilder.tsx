@@ -1,5 +1,5 @@
-import { daysWord, money, nameWithLength, newId, NO_CHARGE, panelPitch, panelWords, plural, SCREEN_STANDS, SCREEN_STANDS_LABELS, type ModelView, type PanelFacts, type ScreenStands, type View } from '@sh/shared'
-import { gridFor, metresWords, panelChoices, partsKept, screenIncludes, screenPlan, screenWhat, type PlanRow, type ScreenFacts, type ScreenPart, type ScreenPicks } from '@sh/shared/led-screen'
+import { daysWord, money, nameWithLength, newId, NO_CHARGE, panelPitch, panelWords, plural, SCREEN_BITS, SCREEN_HZ, SCREEN_STANDS, SCREEN_STANDS_LABELS, type ModelView, type PanelFacts, type ScreenBits, type ScreenHz, type ScreenStands, type View } from '@sh/shared'
+import { gridFor, metresWords, panelChoices, partsKept, screenIncludes, screenPlan, screenWhat, showKept, showOf, showSaid, showWords, USUAL_SHOW, usualShow, type PlanRow, type ScreenFacts, type ScreenPart, type ScreenPicks, type ScreenShow } from '@sh/shared/led-screen'
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Refusal, useAct } from '../act.tsx'
 import { ProductPicker } from '../ProductPicker.tsx'
@@ -28,6 +28,12 @@ import { lineStands, screenChanges, screenComesTo, screenLines, type ScreenSet }
  * hired in would, the processor's line says what to hire (ADR 0211), and whoever looks after the stock list can list it
  * from there as dry hire, which puts it on the quote as a line to price.
  *
+ * Everything is counted for 60 Hz in 8-bit colour, which is how a screen is run unless somebody asks for more. The frame
+ * rate and the colour depth (ADR 0213) are two choices in a fold after the questions, shut and saying what they stand
+ * at: opened by whoever has a show at 50 Hz, a camera that wants 120, or a picture in 10-bit. It opens on its own on a
+ * screen that was built at something else, and nothing remembers a choice from one screen to the next: the usual is the
+ * safe one to count by, and a faster or deeper show is said by whoever is quoting it.
+ *
  * The sums are in the shared code (`@sh/shared/led-screen`), which only this file reads. It comes with the rest of the
  * app, not as a file fetched when first shown (lazyPart.tsx): it's small (about 24 KB as it travels), and so the sheet
  * opens at once, with no signal too. The lines it makes are worked out by screenLines.ts as they're shown, so what the
@@ -44,6 +50,9 @@ export interface ScreenDraft {
   typed: Record<string, PanelTyped>
   picks: ScreenPicks
   off: ScreenPart[]
+  /** Its frame rate and colour depth, each only where it isn't the usual one: so a draft kept before there was a choice opens the same. */
+  hz?: ScreenHz
+  bits?: ScreenBits
 }
 
 export interface ScreenBuilderProps {
@@ -150,11 +159,12 @@ function startOf(models: readonly ModelView[], was: ScreenSet | undefined, usual
     typed: {},
     picks: {},
     off: [],
+    ...showKept(showOf(screen)),
   }
   if (!panel?.panel) return start
   // Each part as its line has it: the product on it, and unticked where the screen was built without it.
   const had = new Set(was.under.flatMap((u) => (u.modelId ? [u.modelId] : [])))
-  return { ...start, ...partsKept({ panel, facts: panel.panel, cols: screen.cols, rows: screen.rows, count: made, stands: screen.stands, backup: screen.backup }, had, models) }
+  return { ...start, ...partsKept({ panel, facts: panel.panel, cols: screen.cols, rows: screen.rows, count: made, stands: screen.stands, backup: screen.backup, hz: screen.hz, bits: screen.bits }, had, models) }
 }
 
 export function ScreenBuilder({ view, days, free, room, was, count: asked, kept, onKeep, onFresh, onDone, onRemove, onClose }: ScreenBuilderProps) {
@@ -179,6 +189,10 @@ export function ScreenBuilder({ view, days, free, room, was, count: asked, kept,
   const [changing, setChanging] = useState(!!start.typed[start.panelId])
   const [picks, setPicks] = useState(start.picks)
   const [off, setOff] = useState<readonly ScreenPart[]>(start.off)
+  // What the processor sends: 60 Hz in 8-bit colour unless the screen was built at something else.
+  const [show, setShow] = useState<ScreenShow>(() => showOf(start))
+  // Its fold is shut on the usual, and open on a screen that came with another: what's in it then needs reading.
+  const [showOpen, setShowOpen] = useState(() => !usualShow(showOf(start)))
   const [sending, setSending] = useState(false)
 
   // With a mouse and keys the cursor starts in the first box; on a touch screen that would put the keyboard over the questions before they're read.
@@ -187,7 +201,7 @@ export function ScreenBuilder({ view, days, free, room, was, count: asked, kept,
   }, [])
 
   // A new screen's answers are kept as they're typed, so a stray press outside the sheet loses nothing: it opens on them next time.
-  const answers = JSON.stringify({ width, height, panelId, stands, count, typed, picks, off: [...off] } satisfies ScreenDraft)
+  const answers = JSON.stringify({ width, height, panelId, stands, count, typed, picks, off: [...off], ...showKept(show) } satisfies ScreenDraft)
   const [untouched] = useState(() => JSON.stringify(startOf(models, undefined, usual, asked)))
   useEffect(() => {
     if (!was) onKeep(answers === untouched ? undefined : (JSON.parse(answers) as ScreenDraft))
@@ -214,9 +228,9 @@ export function ScreenBuilder({ view, days, free, room, was, count: asked, kept,
   const plan = useMemo(() => {
     if (!panel || !read?.facts || !grid || !stands || screens === undefined) return undefined
     const as = { ...panel, panel: read.facts, weightKg: read.weightKg, powerW: read.powerW }
-    return screenPlan({ panel: as, facts: read.facts, cols: grid.cols, rows: grid.rows, count: screens, stands, fibre, backup }, models, picks, { price: (x) => m.productPrice(x), free, ...(usualPicks ? { usual: usualPicks } : {}) })
+    return screenPlan({ panel: as, facts: read.facts, cols: grid.cols, rows: grid.rows, count: screens, stands, fibre, backup, ...show }, models, picks, { price: (x) => m.productPrice(x), free, ...(usualPicks ? { usual: usualPicks } : {}) })
     // What's read of the panel is made afresh each draw: the plan turns on its numbers.
-  }, [models, panel, read?.facts?.widthMm, read?.facts?.heightMm, read?.facts?.pixelsW, read?.facts?.pixelsH, read?.facts?.card, read?.weightKg, read?.powerW, grid?.cols, grid?.rows, stands, screens, fibre, backup, picks, m, free, usualPicks])
+  }, [models, panel, read?.facts?.widthMm, read?.facts?.heightMm, read?.facts?.pixelsW, read?.facts?.pixelsH, read?.facts?.card, read?.weightKg, read?.powerW, grid?.cols, grid?.rows, stands, screens, fibre, backup, show.hz, show.bits, picks, m, free, usualPicks])
 
   // The kit the ticked parts come to, each product once, in the order it's listed.
   const built = useMemo(() => {
@@ -232,8 +246,8 @@ export function ScreenBuilder({ view, days, free, room, was, count: asked, kept,
     }
     // Kept on the screen's line, and said under it, where the backup is ticked and there's kit in the stock list to make it.
     const backed = plan.rows.some((r) => r.part === 'backup' && r.items.length > 0 && !off.includes('backup'))
-    return { screen: { panel: panel.id, cols: grid.cols, rows: grid.rows, stands, ...(backed ? { backup: true as const } : {}) }, count: screens, what: screenWhat(plan.facts, stands), includes: screenIncludes(plan.facts, screens, backed), items }
-  }, [plan, off, panel, stands, grid?.cols, grid?.rows, screens])
+    return { screen: { panel: panel.id, cols: grid.cols, rows: grid.rows, stands, ...(backed ? { backup: true as const } : {}), ...showKept(show) }, count: screens, what: screenWhat(plan.facts, stands), includes: screenIncludes(plan.facts, screens, backed, show), items }
+  }, [plan, off, panel, stands, grid?.cols, grid?.rows, screens, show.hz, show.bits])
   const prices = { days, model: (x: string) => models.find((y) => y.id === x), price: (x: string) => m.productPrice(x), rate: (x: string) => m.productRate(x) }
   // As it would land, with stand-in ids: the real ones are made when it's added.
   let made = 0
@@ -347,6 +361,14 @@ export function ScreenBuilder({ view, days, free, room, was, count: asked, kept,
     to?.focus({ preventScroll: true })
     setListed(undefined)
   }, [listed, models])
+  // "Back to 60 Hz in 8-bit colour" goes with its press too: the focus goes to the frame rate it set, so the keys carry on from
+  // the choice and don't start again at the top of the page.
+  const [wentBack, setWentBack] = useState(false)
+  useEffect(() => {
+    if (!wentBack) return
+    form.current?.querySelector<HTMLInputElement>(`input[name="${id}-hz"]:checked`)?.focus({ preventScroll: true })
+    setWentBack(false)
+  }, [wentBack])
   const hireLines = (row: PlanRow) =>
     row.hire?.map((h) => (
       <p key={h.name} className="screen-part-hire">
@@ -610,6 +632,55 @@ export function ScreenBuilder({ view, days, free, room, was, count: asked, kept,
           How many like this
           <input name="count" inputMode="numeric" autoComplete="off" value={count} onChange={(e) => setCount(e.target.value)} />
         </label>
+
+        {/* The frame rate and the colour depth (ADR 0213): a fold whose summary says where they stand, so shut it still answers. */}
+        <details className="screen-show" open={showOpen} onToggle={(e) => setShowOpen(e.currentTarget.open)}>
+          <summary>
+            <span className="screen-show-head">
+              <span>Frame rate and colour depth</span>
+              <span className={`screen-show-now${usualShow(show) ? '' : ' changed'}`}>
+                {show.hz} Hz, {show.bits}-bit{usualShow(show) ? '' : ' · changed'}
+              </span>
+            </span>
+          </summary>
+          <div className="screen-show-body">
+            <fieldset className="choices screen-ask screen-three">
+              <legend>Frame rate</legend>
+              {SCREEN_HZ.map((hz) => (
+                <label className="signal" key={hz}>
+                  <input type="radio" name={`${id}-hz`} value={hz} checked={show.hz === hz} onChange={() => setShow((s) => ({ ...s, hz }))} />
+                  <span>
+                    <b>{hz} Hz</b>
+                  </span>
+                </label>
+              ))}
+            </fieldset>
+            <fieldset className="choices screen-ask screen-three">
+              <legend>Colour depth</legend>
+              {SCREEN_BITS.map((bits) => (
+                <label className="signal" key={bits}>
+                  <input type="radio" name={`${id}-bits`} value={bits} checked={show.bits === bits} onChange={() => setShow((s) => ({ ...s, bits }))} />
+                  <span>
+                    <b>{bits}-bit</b>
+                  </span>
+                </label>
+              ))}
+            </fieldset>
+            <p className="hint">Set them as the processor will run. A data line carries fewer pixels at a faster frame rate or in deeper colour, and on some processors more at 50 Hz, so count for the fastest and deepest the show uses.</p>
+            {!usualShow(show) && (
+              <button
+                type="button"
+                className="link"
+                onClick={() => {
+                  setShow(USUAL_SHOW)
+                  setWentBack(true)
+                }}
+              >
+                Back to {showWords(USUAL_SHOW)}
+              </button>
+            )}
+          </div>
+        </details>
       </div>
 
       <section className="screen-answer" aria-labelledby={`${id}-takes`}>
@@ -620,7 +691,7 @@ export function ScreenBuilder({ view, days, free, room, was, count: asked, kept,
           <p className="hint screen-waits">The kit that makes the screen is listed here as the questions are answered: its panels, what it hangs from or stands on, and what drives and powers it.</p>
         ) : (
           <>
-            <Facts facts={plan.facts} lines={plan.lines} count={screens ?? 1} />
+            <Facts facts={plan.facts} lines={plan.lines} count={screens ?? 1} show={show} />
             <div className="screen-how">
               {plan.stands.map((words) => (
                 <p key={words}>{words}</p>
@@ -775,11 +846,13 @@ export function ScreenBuilder({ view, days, free, room, was, count: asked, kept,
 const kilowatts = (w: number) => (w >= 1000 ? `${(w / 1000).toLocaleString('en-IE', { maximumFractionDigits: 1 })} kW` : `${w.toLocaleString('en-IE')} W`)
 
 /** One screen at a glance. What isn't known of it is said as that, never as nothing. */
-function Facts({ facts: f, lines, count }: { facts: ScreenFacts; lines: number | null; count: number }) {
+function Facts({ facts: f, lines, count, show }: { facts: ScreenFacts; lines: number | null; count: number; show: ScreenShow }) {
+  // The lines are said with what they're counted for, where that isn't the usual: the number means nothing without it.
+  const at = showSaid(show)
   const figures: [label: string, value: string, more?: string][] = [
     ['Panels', f.panels.toLocaleString('en-IE'), `${f.cols} × ${f.rows}`],
     ['Size', `${metresWords(f.widthM).replace(/ m$/, '')} × ${metresWords(f.heightM)}`, f.ratio],
-    ['Pixels', f.pixelsW && f.pixelsH ? `${f.pixelsW.toLocaleString('en-IE')} × ${f.pixelsH.toLocaleString('en-IE')}` : 'Not given', lines === null ? undefined : plural(lines, 'data line')],
+    ['Pixels', f.pixelsW && f.pixelsH ? `${f.pixelsW.toLocaleString('en-IE')} × ${f.pixelsH.toLocaleString('en-IE')}` : 'Not given', lines === null ? undefined : `${plural(lines, 'data line')}${at ? ` at ${at}` : ''}`],
     ['Weight', f.weightKg === null ? 'Not given' : `${Math.round(f.weightKg).toLocaleString('en-IE')} kg`, f.weightKg === null ? undefined : 'panels only'],
     ['Power', f.powerW === null ? 'Not given' : kilowatts(f.powerW), f.circuits === null ? undefined : `${plural(f.circuits, 'circuit')} of 16 A`],
   ]
