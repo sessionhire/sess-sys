@@ -1074,6 +1074,8 @@ dialog.palette::backdrop { transition: opacity var(--ds-duration-slow) var(--ds-
 .app .use-screen-name { font-weight: 600; }
 .app .use-bar { display: block; width: 100%; height: 4px; border-radius: 2px; background: var(--ds-chart-grid); overflow: hidden; }
 .app .use-bar > span { display: block; height: 100%; border-radius: 2px; background: var(--ds-chart-mark); }
+.app .use-steps > li { padding-left: 0; }
+.app .use-stop { margin: var(--ds-space-1) 0 0; color: var(--muted); }
 .app .use-around { display: grid; gap: var(--ds-space-4); }
 .app .use-around h3 { margin: 0 0 var(--ds-space-1); }
 @media (min-width: 720px) { .app .use-around { grid-template-columns: 1fr 1fr; } }

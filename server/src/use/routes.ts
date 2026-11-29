@@ -1,4 +1,4 @@
-import { irishToday, USE_KEPT_DAYS, USE_RANGES, USE_SETTING_ID, useReport, type UseAround, type UseRange, type UseStatus, type UseSummary } from '@sh/shared'
+import { csvText, eventWords, irishToday, JOURNEY_ACTIONS, journeysSeen, USE_KEPT_DAYS, USE_RANGES, USE_SETTING_ID, useReport, visitsOf, type UseAround, type UseEvent, type UseJourneys, type UseRange, type UseStatus, type UseSummary } from '@sh/shared'
 import type { FastifyInstance } from 'fastify'
 import type { Db, Queryable } from '../db.ts'
 
@@ -97,6 +97,29 @@ export function registerUse(app: FastifyInstance, db: Db, options: { now?: () =>
     return useAround(db.reads, screen, rangeOf(req.query.days), now())
   })
 
+  // The journeys the app expects, set beside what visits did (ADR 0218). Counts of visits; nobody is named.
+  app.get<{ Querystring: { days?: string } }>('/api/use/journeys', { config: { needs: 'company' } }, async (req, reply): Promise<UseJourneys> => {
+    reply.header('cache-control', 'no-store')
+    const days = rangeOf(req.query.days)
+    const visits = await useVisits(db.reads, days, now(), JOURNEY_ACTIONS)
+    return { days, visits: visits.size, journeys: journeysSeen([...visits.values()].map((v) => v.events)) }
+  })
+
+  // Every visit's path, a row a screen or a thing done, for a spreadsheet: the source to look into when a journey reads oddly.
+  app.get<{ Querystring: { days?: string } }>('/api/use/paths.csv', { config: { needs: 'company' } }, async (req, reply) => {
+    const days = rangeOf(req.query.days)
+    const visits = await useVisits(db.reads, days, now())
+    const ordered = [...visits].sort((a, b) => a[1].events[0]!.at - b[1].events[0]!.at)
+    const body = ordered.flatMap(([visit, v], n) =>
+      v.events.map((e, i) => [String(n + 1), visit, String(i + 1), new Date(e.at).toISOString(), e.kind === 'screen' ? 'Screen' : 'Done', e.what, eventWords(e), v.name, v.role, v.desk ? 'Desk' : 'Phone', v.version])
+    )
+    return reply
+      .header('cache-control', 'no-store')
+      .header('content-type', 'text/csv; charset=utf-8')
+      .header('content-disposition', `attachment; filename="paths-last-${days}-days-${irishToday(now())}.csv"`)
+      .send(csvText(['Visit', 'Visit id', 'Step', 'When (UTC)', 'Kind', 'What', 'In words', 'Who', 'Role', 'On', 'Version'], body))
+  })
+
   // The server's own pages: counted once answered, when they answered with a page or took what was sent.
   app.addHook('onResponse', async (req, reply) => {
     const who = serverPage(req.routeOptions.url)
@@ -189,4 +212,44 @@ export async function useAround(q: Queryable, screen: string, days: UseRange, no
   const side = (s: 'before' | 'after') => rows.filter((r) => r.side === s).map((r) => ({ screen: r.screen, count: r.count }))
   const before = side('before')
   return { screen, opens: before.reduce((n, r) => n + r.count, 0), before, after: side('after') }
+}
+
+/** A visit by staff: who and on what, and what happened in it, in order. */
+interface Visit {
+  name: string
+  role: string
+  desk: boolean
+  version: string
+  events: UseEvent[]
+}
+
+/**
+ * Each staff visit in the stretch with the history's actions placed among
+ * its screens (visitsOf). `only` keeps the read of the history to the
+ * actions asked about; without it every action kept is placed. An action
+ * is put at the time its device said it happened, unless that is after it
+ * arrived or more than a week before, when the arrival is believed.
+ */
+export async function useVisits(q: Queryable, days: UseRange, now = new Date(), only?: readonly string[]): Promise<Map<string, Visit>> {
+  const range = [now.toISOString(), days]
+  const { rows: screens } = await q.query<{ at: string; visit: string; client_id: string | null; screen: string; name: string | null; role: string | null; desk: boolean | null; version: string | null }>(
+    `SELECT s.at::text, s.visit, s.client_id, s.screen, u.name, s.role, s.desk, s.version
+       FROM use_screens s LEFT JOIN users u ON u.id = s.user_id
+      WHERE s.who = 'staff' AND s.visit IS NOT NULL AND ${IN_RANGE.replace('(at', '(s.at')} ORDER BY s.at, s.id`,
+    range
+  )
+  const { rows: actions } = await q.query<{ at: string; client_id: string; name: string }>(
+    `SELECT CASE WHEN created_at <= received_at AND created_at > received_at - interval '7 days' THEN created_at ELSE received_at END::text AS at, client_id,
+            CASE WHEN name = 'move.record' THEN name || ':' || coalesce(args->>'direction', '') ELSE name END AS name
+       FROM mutations
+      WHERE status = 'applied' AND received_at > $1::timestamptz - make_interval(days => $2::int + 1) AND ($3::text[] IS NULL OR name = ANY($3::text[]))`,
+    [...range, only ? [...new Set(only.map((n) => n.split(':')[0]!))] : null]
+  )
+  const events = visitsOf(
+    screens.map((s) => ({ at: Date.parse(s.at), visit: s.visit, client: s.client_id, screen: s.screen })),
+    actions.map((a) => ({ at: Date.parse(a.at), client: a.client_id, name: a.name }))
+  )
+  const visits = new Map<string, Visit>()
+  for (const s of screens) if (!visits.has(s.visit)) visits.set(s.visit, { name: s.name ?? 'Not signed in', role: s.role ?? '', desk: s.desk ?? false, version: s.version ?? '', events: events.get(s.visit)! })
+  return visits
 }
