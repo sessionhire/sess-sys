@@ -241,7 +241,7 @@ describe('a hung screen', () => {
     expect(why('Novastar MCTRL660')).toBe('Drives 2.3 million pixels from 4 ports; this screen has 983,040 in 2 data lines')
     expect(why('Novastar MCTRL600')).toBe('Drives 2.3 million pixels from 4 ports; this screen has 983,040 in 2 data lines')
     // 3840 by 2160, as its sheet has it.
-    expect(why('Novastar MCTRL4K')).toBe('Drives 8.3 million pixels from 16 ports; this screen has 983,040 in 2 data lines')
+    expect(why('Novastar MCTRL4K')).toBe('Drives 8.294 million pixels from 16 ports; this screen has 983,040 in 2 data lines')
     expect(why('Novastar VX4S-N')).toBe('Drives 2.3 million pixels from 4 ports; this screen has 983,040 in 2 data lines')
   })
   it('holds the MX range to what its maker says today: the screen it sends, and what one of its ports carries', () => {
@@ -936,7 +936,7 @@ describe("a screen's data lines, and what takes them to it", () => {
         'Brompton Tessera S8': 'Drives 4.5 million pixels from 8 ports',
         'Brompton Tessera S4': 'Drives 2.1 million pixels from 4 ports',
         'Brompton Tessera T1': 'Drives 525,000 pixels from 1 port',
-        'Colorlight X16': 'Drives 8.9 million pixels from 16 ports',
+        'Colorlight X16': 'Drives 8.88 million pixels from 16 ports',
         'Colorlight X8': 'Drives 5 million pixels from 8 ports',
       }
       expect(PROCESSORS_TO_HIRE.map((x) => x.name)).toEqual(Object.keys(drives))
@@ -973,7 +973,7 @@ describe("a screen's data lines, and what takes them to it", () => {
       expect(processor(8, 4, { panel: v4st }).hire).toEqual([{ name: 'Brompton Tessera S4', qty: 1, says: 'To hire for it: 1 × Brompton Tessera S4. Drives 2.1 million pixels from 4 ports; this screen has 1,492,992 in 4 data lines.' }])
       // On Colorlight's card, Colorlight's: two of its biggest known here, and nothing after it.
       const theirs = { ...v4st, panel: { ...v4st.panel!, card: 'Colorlight' } }
-      expect(processor(26, 10, { panel: theirs }).hire).toEqual([{ name: 'Colorlight X16', qty: 2, says: 'To hire for it: 2 × Colorlight X16. One drives 8.9 million pixels and this screen has 12,130,560: 2 side by side, each driving part of it.' }])
+      expect(processor(26, 10, { panel: theirs }).hire).toEqual([{ name: 'Colorlight X16', qty: 2, says: 'To hire for it: 2 × Colorlight X16. One drives 8.88 million pixels and this screen has 12,130,560: 2 side by side, each driving part of it.' }])
       // A make none of whose processors is known here by what it drives: nothing is suggested, and how to have one offered is said.
       const linsn = processor(26, 10, { panel: { ...v4st, panel: { ...v4st.panel!, card: 'Linsn' } } })
       expect([linsn.hire, linsn.none]).toEqual([undefined, 'No processor in the stock list drives the Linsn receiving card in this panel. List the one hired with it as a dry hire product in the LED Processor category, and it is offered here.'])

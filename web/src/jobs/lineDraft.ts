@@ -1,4 +1,4 @@
-import { euroText, parseEuro, type LinePer, type LineKind, type LineScreen, type QuoteLine, type VatRate, chargedFor, type RateRule, SUPPLIER_LENGTH, RATE_LABELS } from '@sh/shared'
+import { euroText, parseEuro, type LinePer, type LineKind, type LineScreen, type QuoteLine, type VatRate, chargedFor, type RateRule, SUPPLIER_LENGTH, RATE_LABELS, USUAL_SCREEN_BITS, USUAL_SCREEN_HZ } from '@sh/shared'
 
 /**
  * A quote's line as it's being typed (ADR 0042): the numbers as text until
@@ -93,7 +93,16 @@ export const sameLine = (a: QuoteLine, b: QuoteLine) =>
   !!a.included === !!b.included &&
   !!a.words === !!b.words &&
   sameScreen(a.screen, b.screen)
-const sameScreen = (a: LineScreen | undefined, b: LineScreen | undefined) => (!a || !b ? !a === !b : a.panel === b.panel && a.cols === b.cols && a.rows === b.rows && a.stands === b.stands && !a.backup === !b.backup)
+const sameScreen = (a: LineScreen | undefined, b: LineScreen | undefined) =>
+  !a || !b
+    ? !a === !b
+    : a.panel === b.panel &&
+      a.cols === b.cols &&
+      a.rows === b.rows &&
+      a.stands === b.stands &&
+      !a.backup === !b.backup &&
+      (a.hz ?? USUAL_SCREEN_HZ) === (b.hz ?? USUAL_SCREEN_HZ) &&
+      (a.bits ?? USUAL_SCREEN_BITS) === (b.bits ?? USUAL_SCREEN_BITS)
 export const num = (s: string) => Number(s.trim().replace(',', '.'))
 
 /** The field of a typed line that stops it saving, so the error can sit by its cause (design system rule 18). */

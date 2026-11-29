@@ -3,6 +3,66 @@
 Newest first. Each entry says what changed, what was checked, and what is
 waiting on someone.
 
+## 29 November 2026: an LED screen's frame rate and colour depth
+
+**Done (1.251.0, #481, [ADR 0213](adr/0213-the-frame-rate-and-colour-depth-a-screen-is-counted-for.md))**
+
+- The seventh and last of the steps for the LED screen builder, on Colly's
+  "Start on step 7".
+- A screen keeps a frame rate (50, 60 or 120 Hz) and a colour depth (8, 10
+  or 12-bit) on its quote line, each only where it isn't the usual
+  (`shared/src/quotes.ts`). A screen kept before reads as 60 Hz in 8-bit.
+- The sums (`shared/src/led-screen.ts`): `atShow` gives each processor as it
+  stands at a frame rate and depth, or why it isn't one for it. NovaStar's
+  MX and KU range by its wiki's sum and tables, with the panel's receiving
+  card deciding what a 10-bit pixel weighs; Brompton's Tessera range by its
+  capacity calculator; a NovaPro UHD Jr's line in deeper colour by its
+  sheet; everything else by a rule of thumb, which says it is one. Away from
+  60 Hz in 8-bit no unit is said to drive more than its ports carry.
+- A processor that doesn't take the frame rate or the depth isn't offered,
+  and the processor's line says which and why. One whose figures are its
+  maker's comes before one counted by the rule of thumb.
+- In the builder (`web/src/jobs/ScreenBuilder.tsx`): a fold under "How many
+  like this" whose name carries the value, shut on a screen at the usual
+  and open on one that isn't. Nothing remembers the choice between screens.
+- The quote line's head says what isn't usual ("50 Hz, 10-bit colour"), and
+  the wiring plan says what its lines were counted for
+  (`shared/src/led-wiring.ts`).
+- A unit's pixels are said to the thousand, rounded down: "3.25 million".
+
+**Checked**
+
+- The sums: 54 new tests in `shared/test/led-show.test.ts`, each figure held
+  to its maker's own table, and the 96 in the builder's and the wiring
+  plan's files still pass.
+- In a browser: one new test in `e2e/led-screen.spec.ts`, at a desk and on a
+  phone at 390 and 320 wide, through 50 Hz, 120 Hz, 12-bit, back to the
+  usual, kept on the quote, reopened, and read on the wiring plan. Pictures
+  were looked at in both themes.
+- The pictures found two things, each put right before this was opened:
+  under about 390 wide the three choices' words ran out of their boxes, and
+  at 320 the fold's name was squeezed into four lines. The test now checks
+  that no choice's words spill.
+- Types check. The rest runs in the pull request's checks.
+
+**Not here**
+
+- Frame rates other than the three; 3D and ultra-low latency, which halve a
+  line again; Brompton's 50 panels a port without switches.
+- With what we hold, a 12-bit screen is given the NovaPro UHD Jr before the
+  MX40 Pro, being the smallest of ours that drives it. The office picks the
+  other from the list.
+- The last part of step 5 waits for Colly's go.
+
+**Waiting on Colly**
+
+- Asked on the day: why the wiring plan puts 15 of the 3.9 mm panels on a
+  power circuit where crew cable 20. It is the panel's power on its product:
+  196 W is its maker's average for a square metre, and one half-metre panel
+  draws 147 W at most. At 147 the plan gives 20 a circuit. Nothing was
+  changed in the app; the figure is Colly's to set on the product. Offered:
+  the field asking for the most one panel draws.
+
 ## 28 November 2026: "No signal" clears sooner once the signal is back, and a check that failed once
 
 **Done (1.250.1, #479, [ADR 0001](adr/0001-sync-engine.md) amended)**

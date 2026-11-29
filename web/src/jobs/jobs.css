@@ -1379,6 +1379,24 @@ dialog.screen-sheet .screen-ask > legend { margin-bottom: var(--ds-space-2); fon
 .screen-panel-facts-head b { display: block; overflow-wrap: anywhere; }
 .screen-panel-facts-head span { color: var(--muted); font-size: var(--text-hint); }
 .screen-count input { max-width: 6rem; }
+/* The frame rate and the colour depth (ADR 0213): one fold after the questions. Its summary is the app's own (app.css) with where
+   the two stand at its far end, in the muted ink while they're the usual and in the ink once they're not; where the two don't
+   fit one line, on a phone, where they stand goes under the name whole. Inside, each is three answers on one line, as a quote's
+   delivery is (.delivery-by): short words that fit a phone side by side. */
+.screen-show { min-width: 0; }
+.screen-show > summary { font-size: var(--text-small); }
+.screen-show-head { flex: 1 1 auto; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 var(--ds-space-3); }
+.screen-show-now { font-weight: 400; color: var(--muted); font-variant-numeric: tabular-nums; }
+.screen-show-now.changed { font-weight: 600; color: var(--ink); }
+.screen-show-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--group); padding-bottom: var(--ds-space-4); }
+.screen-show-body > .hint { margin: 0; }
+.screen-show-body > button.link { justify-self: start; }
+dialog.screen-sheet .screen-three { display: flex; flex-wrap: wrap; gap: var(--ds-space-2); }
+/* As tight as a quote's delivery choices, so three share a row on a phone, each the same width where there's room; none is ever
+   narrower than its own words, so where three don't fit a row the third goes under the first two. */
+.screen-builder .screen-three .signal { flex: 1 1 0; min-width: max-content; padding: var(--ds-space-1) var(--ds-space-2); gap: var(--ds-space-2); white-space: nowrap; }
+.screen-builder .screen-three .signal input { width: 18px; height: 18px; }
+.screen-builder .screen-three .signal b { overflow-wrap: normal; }
 .screen-kept { margin: 0; }
 /* What it takes: the screen's figures, how it hangs or stands, then the kit, a row to a part. */
 .screen-answer { display: grid; gap: var(--group); align-content: start; min-width: 0; padding-top: var(--section); border-top: 1px solid var(--line); }

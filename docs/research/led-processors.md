@@ -45,6 +45,9 @@ the second cable each one takes
 panel says which receiving card is inside it, and a processor that doesn't
 drive that card is never offered
 ([ADR 0210](../adr/0210-a-panels-receiving-card-and-the-processors-that-drive-it.md)).
+Since 1.251.0 a screen says its frame rate and colour depth, and its data
+lines and processor are counted for them
+([ADR 0213](../adr/0213-the-frame-rate-and-colour-depth-a-screen-is-counted-for.md)).
 
 NovaStar's own wiki for the MX range is newer than the sheets this research
 first read, and it changed five things here: the MX40 Pro drives 9 million
@@ -84,6 +87,15 @@ pages print the sum, and 650,000 for the rest.
 
 So a screen run at 50 Hz carries a fifth more on each line, and 10-bit colour
 halves a line on most panels.
+
+12-bit colour is counted as the last column is, at 48 bits a pixel. Not every
+unit takes every depth. By the wiki an MX40 Pro takes 12-bit, an MX30 and an
+MX20 take 10-bit and no deeper, and a KU20 takes 8-bit only. Of the older
+units, a NovaPro UHD Jr's sheet gives a line 320,000 pixels in 10-bit or
+12-bit colour. A VX4S takes a 10-bit picture in and a NovaPro HD a 12-bit one,
+neither faster than 60 Hz, and neither sheet says what a line of one carries.
+Since 1.251.0 the builder counts a screen by all of this
+([step 7](#what-the-builder-can-do-next)).
 
 **In our panels.** The 3.9 mm half-metre panel is 128 × 128 pixels, so one line
 carries 40 panels from an MX30 or MX40 Pro and 39 from the older units. The
@@ -351,7 +363,10 @@ So an MX40 Pro drives a fifth more at 50 Hz than at 60, and an MX30 the same
 at either. Colour depth leaves the canvas alone and cuts what each line
 carries, so a 10-bit show wants more lines, not a bigger picture. On an MX30
 the lines run out first: its ten carry 4.8 million pixels in 10-bit on A10s
-Pro or A8s Pro cards and 3.25 million on any other card.
+Pro or A8s Pro cards and 3.25 million on any other card. The wiki's table of
+what each unit drives in deeper colour gives an MX20 2.95 million, which
+looks like a slip for 1.95 million, its six ports at 325,000. The builder
+holds an MX20 to 1.95.
 
 ### What one line carries
 
@@ -520,6 +535,17 @@ and no processor more than 2,000
 runs the backup loop, and the SX40 and SQ200 can run a second processor as a
 standby.
 
+**By frame rate and colour depth.** Brompton's capacity calculator works a
+port out as 252 million over the frame rate times the bits a colour, and half
+of that with ultra-low latency on. That is 525,000 pixels at 60 Hz in 8-bit,
+630,000 at 50 Hz, 420,000 in 10-bit, 350,000 in 12-bit and 262,500 at 120 Hz.
+It takes a T1 and an S4 no faster than 60 Hz, and an S8 and an SX40 to 540
+million pixels a second, which is 4.5 million at 120 Hz. It counts a unit as
+no more than its ports carry between them. It also holds a port to 50 panels
+unless network switches are used, and on an S8 or an SX40 counts a panel
+under 64 pixels a side as 64; the builder holds to neither of those two. An
+SQ200 isn't in the calculator.
+
 Each lays its panels out on a canvas, and a screen has to fit it. From each
 unit's data sheet: 1,920 × 1,080 on the T1 and the S4 (the T1 has a few
 custom ones too, 2,880 × 720 and 1,080 × 1,920 among them), 4,096 × 2,160 on
@@ -640,8 +666,9 @@ as the others: its name says NovaStar.
   sets the long cables, and the ports once every line has a backup.
 - **It had no backup lines (put right in 1.247.0).** Every line was counted
   once.
-- **It assumes 60 Hz in 8-bit colour.** That is the right default. A 10-bit or
-  120 Hz show carries half as much on a line or less.
+- **It assumed 60 Hz in 8-bit colour (put right in 1.251.0).** That is the
+  right default, and still where every screen starts. A 10-bit or 120 Hz show
+  carries half as much on a line or less, and a screen now says which it is.
 - **It didn't match the processor's make to the panel (put right in
   1.248.0).** A Brompton or Colorlight unit in the stock list would have been
   offered for a NovaStar panel.
@@ -669,11 +696,12 @@ as the others: its name says NovaStar.
 | 4 | Backup lines. Built in 1.247.0 | One tick, "Backup on every data line", which says what it would add before it is pressed. Every line takes a second port and a second cable: as many long cables again, or by fibre as many short ones with converters and fibre of their own. An MX40 Pro keeps all 20 lines by fibre, in its 40-port mode. On any other the ports halve, and a bigger processor or a second one is sent when they run out. The quote says "a backup on every data line" under the screen's line | One tick, off the first time and kept as it was left | Small |
 | 5 | The right one of ours, and what to hire past them. Built in 1.249.0, bar its last part | The smallest of ours that drives the screen whole is offered first, which is built with step 1. A processor that takes in a smaller picture than the screen has says it scales the picture up, and names the one of ours that shows it pixel for pixel. Where nothing in the stock list drives the panel's card, the processor's line says what to hire: the fewest of a processor known by its maker's figures, with the boxes and the licence that go with it, and two of a smaller one as a second choice. "To hire for it: 1 × Brompton Tessera SQ200 with 3 XD boxes and 1 QD-S box, licensed for 18 million pixels or more", then "Or 2 × Brompton Tessera SX40 with 4 XD boxes". Where ours take two or more it says when fewer of a bigger one would do it. One press, "List it as dry hire", puts that processor in the stock list with no price, picked for the screen, and it goes on the quote as a line to price. 30 processors are known by name, Brompton's Tessera range and two of Colorlight's among them. Not built: one the list doesn't know asking once for its pixels and ports, as a panel does | None on the quote. One press to list a processor as dry hire, and then its price | Medium |
 | 6 | A wiring plan for the crew. Built in 1.250.0 | A Wiring plan card on the job's Show pack tab, and the same plan on the call sheet of everyone who has said yes to a call on the job, with no price. The screen from behind: each data line from its first panel to its last with its port, the port its backup goes back into, and by fibre its converter and output; each power circuit with its way on the distro, in whole columns where the distro has the ways. The same again in words under each drawing. Fed from the top where hung and the bottom where ground stacked, turned by a tick. Printed on its own | None on the quote. One tick to draw it from the other end, which isn't kept | Large |
-| 7 | Frame rate and colour depth | Two choices under "More": 50, 60 or 120 Hz, and 8, 10 or 12-bit. They change what a line carries, and on an MX40 Pro what the unit loads. The wiki gives every figure | Two, hidden unless opened | Small |
+| 7 | Frame rate and colour depth. Built in 1.251.0 | A fold under "How many like this", shut unless opened, which says what the screen is counted for: "60 Hz, 8-bit". Inside, 50, 60 or 120 Hz and 8, 10 or 12-bit. The data lines, the processor and what takes the lines to the screen are counted for what is chosen, each processor by its maker's own figures: the wiki for the MX range, Brompton's calculator for the Tessera range, its sheet's one figure for the UHD Jr, and for the rest a rule of thumb that says it is one. A processor that doesn't take the frame rate or the depth is left out, with the reason: "each takes 10-bit colour at most". The quote's line and the wiring plan say what the screen was counted for where it isn't the usual | Two, hidden unless opened | Small |
 
-**Steps 1 to 6 are built (1.245.3, 1.246.0, 1.248.0, 1.247.0, 1.249.0 and
-1.250.0). Colly chose steps 2 to 6 on 28 November: "All of it, hired kit
-included".** They were built in this order, each on its own. Step 2 came
+**All seven are built (1.245.3, 1.246.0, 1.248.0, 1.247.0, 1.249.0, 1.250.0
+and 1.251.0). Colly chose steps 2 to 6 on 28 November: "All of it, hired kit
+included", and step 7 the day after: "Start on step 7".** They were built in
+this order, each on its own. Step 2 came
 first, the data lines with the data cables or the CVT Pros and fibre: the
 stock list holds everything it adds (data cables at 20, 30 and 50 metres and
 a 100 metre reel, the CVT Pros, a 100 metre single-mode fibre reel and its
@@ -681,8 +709,8 @@ patch leads), and on our biggest screens it decides between the MX30 and the
 MX40. Then 4, the backup lines, which lean on 2. Then 3, the processors
 matched to each panel's card, once the office had said which cards our panels
 have. Then 5, what to hire past ours. Then 6, the crew's wiring plan, which
-draws what the others count. What is left is step 7, which waits for Colly's
-go, as does the last part of step 5.
+draws what the others count. Then 7, the frame rate and colour depth. What is
+left is the last part of step 5, which waits for Colly's go.
 
 What step 2 leaves for later, each said on the sheet where it bears on a
 screen: an MX40 Pro with some lines on its own sockets and the rest by fibre
@@ -735,9 +763,26 @@ match what the plan draws; and the plan handed to the processor's own
 software. Signed-in staff whose role doesn't see money have the plan from
 their call sheet, not in the app, since their phone holds no quote.
 
-Step 7 was not in what Colly chose. It is proposed after 6, now that the wiki
-gives its sums. Until then, counting at 60 Hz in 8-bit colour is the safe
-side for nearly every show, since 50 Hz carries more.
+Step 7 was not in what Colly first chose, and was built on Colly's go the day
+after ([ADR 0213](../adr/0213-the-frame-rate-and-colour-depth-a-screen-is-counted-for.md)).
+Reading for it found that no one rule fits. The MX range has the wiki's sum
+and tables, the Tessera range has Brompton's calculator, the UHD Jr has one
+figure on its sheet, and the VX4S and the NovaPro HD have only the depths they
+take in. So each is counted by its maker's figures where there are any. Where
+there are none it is counted by a rule of thumb, and says so: the UHD Jr's
+share in deeper colour, as much less as the frame rate is faster than 60 Hz,
+and no more at a slower one. Away from 60 Hz in 8-bit, no unit is said to
+drive more than its ports carry between them, which is how Brompton's
+calculator counts too: a UHD Jr in 10-bit is 16 lines of 320,000, which is
+5.12 million pixels and not its 10.4 million.
+
+What step 7 leaves for later: frame rates other than the three (a show at 25
+or 30 Hz is counted at 50 or 60, and one at 100 Hz at 120); 3D, which by the
+wiki halves a line and a unit on the MX range, and Brompton's ultra-low
+latency, which halves a Tessera line, neither of which is asked for;
+Brompton's 50 panels a port without switches, which bears on coarse panels
+of under about 100 pixels a side, and its counting a small panel as 64 pixels
+a side; and Colorlight's units, which are counted by the rule of thumb.
 
 The short links between panels are in the stock list too, as "Absen Data Link"
 and a half-metre "Powercon True1". Step 2 doesn't count them, and the sheet
@@ -766,7 +811,7 @@ of ours that takes a picture as big as the screen.
 | Which receiving card is in each panel, by its model (A8s, A5s Plus, MRV…)? Answered 28 November: A5s Plus in the Absen, A4 in the Gloshine. Each is still to be picked once on its product, in the builder or on the product's page | A processor only drives its own make, and an MX30 or MX40 Pro only some of NovaStar's cards. The A5s Plus is among them and the A4s isn't | Until a panel's card is picked, every processor we hold is offered for it, one that drives any card first |
 | Are the MX40s on VMP and firmware 1.4.0 or later? | The 40-port mode needs both | Yes |
 | What is the widest and tallest screen the VX4S's menu allows? | Its own sheet doesn't say | 3,840 wide and 1,920 tall, as its sister units |
-| Do shows run at 50 or 60 Hz? | 50 Hz carries a fifth more on each line | 60 Hz, the safe side |
+| Do shows run at 50 or 60 Hz? Since 1.251.0 each screen says its own, under Frame rate and colour depth | 50 Hz carries a fifth more on each line | 60 Hz in 8-bit colour, where every screen starts |
 | On an MX30 or MX40, does VMP count two columns of the 4.8 mm panel side by side on one line as one area, or as two narrower than 128 pixels? | One area loses nothing, 30 panels a line. Two are counted wider, 24 a line | Two, the safe side: 24 a line |
 | Is a backup on every data line the house standard? | It takes a second port and a second long cable for every line. If it is, the tick can start on for everybody | No backup the first time, then as it was left on each phone or computer |
 | Do the short data and power links travel in the panels' cases, or are they picked on their own? | Picked on their own, the builder can count them | They travel with the panels, so none is added |
@@ -793,12 +838,15 @@ above. The rest:
 - The table of pixels a port carries: the [MX30](https://goknight.com/content/documentation/MX30%20LED%20Display%20Controller%20Specifications-V1.0.0.pdf) and [KU20](https://www.ac-et.com/storage/product_images/novastar/ku20-led-display-controller/ku20-led-display-controller-specification-sheet-ku20-led-display-controller-specifications-v1.1.0.pdf) sheets.
 - MCTRL4K: [Rev1.0.1](https://www.rentex.com/wp-content/uploads/2018/02/NovaStar-Controller-MCTRL4K-Specifications-Rev1.0.1.pdf) and [V1.0.3](https://www.fullcompass.com/common/files/62199-MCTRL4KSpecSheet.pdf), both 3840 × 2160.
 - The VX1000 Pro and the MCTRL300 are from a reseller's and a distributor's page, not a sheet.
-- Brompton: the maker's [compare chart](https://www.bromptontech.com/compare/), data sheets and [capacity note](https://dl.bromptontech.com/tessera/docs/processor_capacity/?filter=all); and [ROE Visual's processor comparison](https://www.roevisual.com/uploads/files/Downloads/processor-mar-30-2021.pdf), a panel maker's figures (350,000 pixels a port at 60 Hz in 12-bit).
+- Brompton: the maker's [compare chart](https://www.bromptontech.com/compare/), data sheets and [capacity note](https://dl.bromptontech.com/tessera/docs/processor_capacity/?filter=all), whose calculator's own sums for a port and a unit at each frame rate and colour depth were read from the page on 29 November 2026; and [ROE Visual's processor comparison](https://www.roevisual.com/uploads/files/Downloads/processor-mar-30-2021.pdf), a panel maker's figures (350,000 pixels a port at 60 Hz in 12-bit).
 
 What could not be read:
 
 - The makers' sheets for our two panels. Absen's site refused the request and
   no Gloshine sheet turned up, so both pixel counts are worked from the pitch.
+  Absen's manual for its NT series was read since, on 29 November, from a
+  manuals site: it gives the 3.9 mm panel 588 W a square metre at most and
+  196 W on average, so a half-metre panel draws 147 W at most.
 - NovaStar's VX4S user manual, which is said to give its widest and tallest
   picture.
 - Any Linsn sheet.
