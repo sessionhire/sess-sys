@@ -32,7 +32,7 @@ export const CHANGELOG: readonly Release[] = [
     date: '2026-11-29',
     title: 'A length typed for kit that isn’t a cable stays put and is saved',
     what: 'Giving a length to kit that isn’t a cable, such as a fly bar, under Change details: the Length box under its size jumped up under the name at the first number typed, so the box seemed to vanish and the length was easy to leave unsaved. The box now stays where it was while the form is open, and once kit has a length, its page shows it under Length as a cable’s does.',
-    prs: [0],
+    prs: [480],
     adrs: [202],
   },
   {
