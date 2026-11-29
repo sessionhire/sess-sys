@@ -22,6 +22,7 @@ import {
   setToastsOn,
   showToast,
   toastsOn,
+  undoToast,
   useNotices,
   useToasts,
 } from './notices.ts'
@@ -42,8 +43,8 @@ import { useToday, useView } from './view.ts'
 /**
  * Where pop-ups arrive: one region, there from the start so a screen reader
  * hears each as it's added, at the bottom corner, above the phone's bar.
- * Each has one action (Open, See them, or What's changed) and Dismiss, and waits while the
- * pointer or the keyboard is on it.
+ * Each has one action (Open, See them, What's changed, or Undo after a change of the person's own that can be taken
+ * back) and Dismiss, and waits while the pointer or the keyboard is on it.
  */
 export function Toaster() {
   const toasts = useToasts()
@@ -58,6 +59,7 @@ export function Toaster() {
             key={t.id}
             className="toast"
             data-leaving={t.leaving ? 'true' : undefined}
+            data-bad={t.bad ? 'true' : undefined}
             onPointerEnter={() => pauseToast(t.id)}
             onPointerLeave={() => resumeToast(t.id)}
             onFocus={() => pauseToast(t.id)}
@@ -67,7 +69,13 @@ export function Toaster() {
               <b>{t.title}</b>
               <small>{t.body}</small>
             </div>
-            {t.href && (
+            {t.undo ? (
+              <div className="toast-actions">
+                <button type="button" className="button" onClick={() => undoToast(t.id)}>
+                  Undo
+                </button>
+              </div>
+            ) : t.href && (
               <div className="toast-actions">
                 <a className="button" href={t.href} onClick={() => dismissToast(t.id)} {...(t.away ? { target: '_blank', rel: 'noreferrer' } : {})}>
                   {t.action}

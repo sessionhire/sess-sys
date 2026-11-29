@@ -453,6 +453,7 @@ export function registerCrewLinks(app: FastifyInstance, db: Db, onChange: () => 
     const person = await personByToken(db, req.params.token)
     if (!person) return gone(reply)
     // How this person asked for each screen to be cabled, if they did (ADR 0214): in the address alone, and kept nowhere.
+    // With nothing asked, each is cabled as the office has it with the job (ADR 0217).
     const wiring = await wiringFor(db, person.id, req.params.id ?? '', new URLSearchParams(req.url.split('?')[1] ?? ''))
     if (!wiring) return reply.code(404).type('text/html').send(renderNoSheet(base(req, person.linkToken), 'call sheet', "There's no wiring plan here for you: you may not be booked on it any more, or the job has no LED screen on its quote now."))
     const { WIRING_CSS, wiringPaper } = await import('@sh/shared/led-wiring')

@@ -43,6 +43,14 @@ export interface Toast {
   /** Its place is a page of its own, their link, opened beside the app as Home opens it. */
   away?: boolean
   action?: string
+  /**
+   * What takes back the change the pop-up is about: its one action is then Undo (the system's toast), in place of
+   * Open. `undone` is what the pop-up that follows says was undone, its title where it doesn't say.
+   */
+  undo?: () => unknown
+  undone?: string
+  /** A failure: edged in the colour for bad, and it stays until it's dismissed. */
+  bad?: boolean
   leaving?: boolean
 }
 
@@ -260,13 +268,35 @@ function arrived(news: Notice[]) {
 // Each pop-up's timer: how long it has left, and when it last started counting, so a pause picks up where it stopped (WCAG 2.2.1).
 const timers = new Map<string, { left: number; since: number; handle?: ReturnType<typeof setTimeout> }>()
 
-/** A pop-up at the screen's edge, for `stay` (news leaves after `timing.notice`) unless the pointer or the keyboard is on it. */
+/**
+ * A pop-up at the screen's edge, for `stay` (news leaves after `timing.notice`) unless the pointer or the keyboard is on it.
+ * A failure has no timer: it stays until it's dismissed, since one that left before anyone looked did not say it.
+ */
 export function showToast(t: Toast, stay: number = dsTiming.notice) {
   if (toasts.some((x) => x.id === t.id)) return
   toasts = [...toasts, t]
-  timers.set(t.id, { left: stay, since: Date.now() })
-  resumeToast(t.id)
+  if (!t.bad) {
+    timers.set(t.id, { left: stay, since: Date.now() })
+    resumeToast(t.id)
+  }
   tell()
+}
+
+/**
+ * Undo on a pop-up: the change is taken back, and a pop-up in its place says so and leaves on its own, as the design
+ * system's toast does. One that couldn't be taken back says why, and stays until it's dismissed.
+ */
+export function undoToast(id: string) {
+  const t = toasts.find((x) => x.id === id)
+  if (!t?.undo) return
+  const undo = t.undo
+  dismissToast(id)
+  void Promise.resolve()
+    .then(undo)
+    .then(
+      () => showToast({ id: `${id}-undone`, title: 'Undone', body: t.undone ?? t.title }),
+      (err: unknown) => showToast({ id: `${id}-not-undone`, title: "That couldn't be undone", body: err instanceof Error ? err.message : String(err), bad: true })
+    )
 }
 
 /** The pointer or the keyboard is on it: it waits. */

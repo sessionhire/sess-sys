@@ -44,6 +44,7 @@ const PROJECT_COLUMNS = {
   prepDays: 'prep_days',
   returnDays: 'return_days',
   hire: 'hire',
+  cabled: 'cabled',
 } as const
 const PHASE_COLUMNS = { name: 'name', start: 'start_day', end: 'end_day', venueId: 'venue_id', notes: 'notes', contactId: 'contact_id', localCrew: 'local_crew' } as const
 
@@ -192,7 +193,12 @@ export const projectHandlers: { [N in JobCommand]: Handler<N> } = {
     if (!before) throw new Refused({ code: 'not-found', message: 'That job no longer exists.' })
     await checkClient(ctx, a.clientId)
     await checkVenue(ctx, a.venueId)
-    await setFields(ctx, 'projects', PROJECT_COLUMNS, { ...a, hire: a.hire === undefined ? undefined : a.hire && JSON.stringify(a.hire) })
+    await setFields(ctx, 'projects', PROJECT_COLUMNS, {
+      ...a,
+      hire: a.hire === undefined ? undefined : a.hire && JSON.stringify(a.hire),
+      // No screen with a way of its own is kept as nothing (ADR 0217), as on a job that never had one.
+      cabled: a.cabled === undefined ? undefined : a.cabled.length ? JSON.stringify(a.cabled) : null,
+    })
     await emit(ctx, 'project', a.id, await getProject(ctx.tx, a.id))
     if (a.name !== undefined || a.venueId !== undefined) await renameCalls(ctx, { projectId: a.id })
     // Crew asked to hold the day hear it's confirmed, and crew asked or booked hear it's stopped, on WhatsApp (ADR 0125, HOLD).
@@ -358,7 +364,7 @@ export const projectHandlers: { [N in JobCommand]: Handler<N> } = {
     }
     const first = <T,>(pick: (j: (typeof all)[number]) => T | null | undefined) => all.map(pick).find((v) => v !== null && v !== undefined) ?? null
     await ctx.tx.query(
-      'UPDATE projects SET name = $2, notes = $3, client_id = $4, venue_id = $5, prep_days = $6, return_days = $7, office_notes = $8 WHERE id = $1',
+      'UPDATE projects SET name = $2, notes = $3, client_id = $4, venue_id = $5, prep_days = $6, return_days = $7, office_notes = $8, cabled = $9 WHERE id = $1',
       [
         a.id,
         a.name,
@@ -368,6 +374,8 @@ export const projectHandlers: { [N in JobCommand]: Handler<N> } = {
         Math.max(...all.map((j) => kitDaysOf(j).prep)),
         Math.max(...all.map((j) => kitDaysOf(j).back)),
         joined((j) => j.officeNotes ?? ''),
+        // How its screens are cabled goes with the quote they are on (ADR 0217): only one of the jobs has a quote.
+        first((j) => (j.cabled?.length ? JSON.stringify(j.cabled) : null)),
       ]
     )
     await ctx.tx.query('DELETE FROM projects WHERE id = ANY($1::text[])', [ids])

@@ -397,7 +397,7 @@ describe("an LED screen's wiring plan on the call sheet (ADRs 0212 and 0214)", (
     expect(html).toContain(
       `<form class="wire-ways" method="get" action="${at}#screen-1"><label>Data cabled<select name="data1">${ways('top', 'top')}</select></label><label>Power cabled<select name="power1">${ways('top', 'top')}</select></label><button type="submit">Draw it this way</button>`
     )
-    expect(html).toContain("Left and right are as it's drawn, from behind. The choice is on this copy only: it isn't kept.")
+    expect(html).toContain("Left and right are as it's drawn, from behind. It opens as the office has it: another way is on this copy only, and isn't kept.")
     expect(html).not.toContain('Back to the suggested cabling')
     // Under the screen's name and before the facts a choice changes, as on the office's card.
     expect(html.indexOf('<form class="wire-ways"')).toBeGreaterThan(html.indexOf('<h2>'))
@@ -439,6 +439,57 @@ describe("an LED screen's wiring plan on the call sheet (ADRs 0212 and 0214)", (
     expect(both).toContain(`<a class="sheet-link" href="${at}?data2=left#screen-1">Back to the suggested cabling ›</a>`)
     expect(both).toContain(`<a class="sheet-link" href="${at}?power1=fewest#screen-2">Back to the suggested cabling ›</a>`)
     expect(both).toContain('<section class="wire-sheet" id="screen-2" aria-label="LED screen 2 m × 2 m, ground stacked">')
+  })
+
+  it('opens on the way the office kept with the job, with the other ways still one choice away', async () => {
+    const { app, token } = await screened()
+    const dara = await token('dara')
+    const at = `http://localhost:80/f/${dara}/sheet/sound/wiring`
+    const head = { line: 'head', panel: 'nt39', cols: 16, rows: 7, stands: 'hung' as const, nth: 1, like: 1, of: 1 }
+    await ok(app, m('project.update', { id: 'harbour', cabled: [{ ...head, data: 'bottom' }] }))
+    // Drawn as the office has it, with the plan's way and the office's both marked in the list.
+    const html = (await page(app, `/f/${dara}/sheet/sound/wiring`)).html
+    expect(html).toContain('<li><b>Port 1</b><span>28 panels: column 1, row 7 to column 4, row 7</span></li>')
+    expect(html).toContain('<select name="data1"><option value="top">From the top (suggested)</option><option value="bottom" selected>From the bottom (office&#39;s choice)</option><option value="left">')
+    expect(html).toContain('<select name="power1"><option value="top" selected>From the top (suggested)</option><option value="bottom">From the bottom</option>')
+    expect(html).toContain("It opens as the office has it: another way is on this copy only, and isn't kept.")
+    // Nothing to go back from, and nothing to say of the office: its way is what is on the page.
+    expect(html).not.toContain('Back to the')
+    expect(html).not.toContain('The office has')
+    // The form sends both choices, so the office's way arriving in the address is no change either.
+    expect((await page(app, `/f/${dara}/sheet/sound/wiring?data1=bottom&power1=top`)).html).not.toContain('Back to the')
+    // Something changed on site: another way on this copy, with the office's in words and one press back to it.
+    const looked = (await page(app, `/f/${dara}/sheet/sound/wiring?data1=left&power1=top`)).html
+    expect(looked).toContain('<option value="bottom">From the bottom (office&#39;s choice)</option><option value="left" selected>From the left</option>')
+    expect(looked).toMatch(/Cabled from the left as it&#39;s drawn[^<]*The office has them cabled from the bottom[^<]*<\/p>/)
+    expect(looked).toContain(`<a class="sheet-link" href="${at}#screen-1">Back to the office's cabling ›</a>`)
+    // The plan's own way asked for by name is another way too, now the office has one.
+    const plans = (await page(app, `/f/${dara}/sheet/sound/wiring?data1=top`)).html
+    expect(plans).toContain('<li><b>Port 1</b><span>28 panels: column 1, row 1 to column 4, row 1</span></li>')
+    expect(plans).toContain("Back to the office's cabling ›")
+    // The quote's next version has new lines: the screen built the same opens the office's way still.
+    const again = (tag: string, cols = 16) =>
+      m('quote.save', {
+        id: 'q1',
+        projectId: 'harbour',
+        lines: [
+          line(`head${tag}`, 'LED screen 8 m × 3.5 m, hung', 1, 0, { screen: { panel: 'nt39', cols, rows: 7, stands: 'hung' } }),
+          line(`processor${tag}`, 'Novastar MX30', 1, 12_345, { modelId: 'mx30', under: `head${tag}` }),
+          line(`distro${tag}`, 'SES 18 way video distro', 1, 4_567, { modelId: 'ses18', under: `head${tag}` }),
+        ],
+        discountPct: 0,
+        notes: '',
+      })
+    await ok(app, again('2'))
+    expect((await page(app, `/f/${dara}/sheet/sound/wiring`)).html).toContain('<option value="bottom" selected>From the bottom (office&#39;s choice)</option>')
+    // Made narrower, it is still the only screen there is.
+    await ok(app, again('3', 12))
+    expect((await page(app, `/f/${dara}/sheet/sound/wiring`)).html).toContain('<option value="bottom" selected>From the bottom (office&#39;s choice)</option>')
+    // The office sets it back: the page opens on the plan's own again, with one mark in the list.
+    await ok(app, m('project.update', { id: 'harbour', cabled: [] }))
+    const back = (await page(app, `/f/${dara}/sheet/sound/wiring`)).html
+    expect(back).toContain('<select name="data1"><option value="top" selected>From the top (suggested)</option><option value="bottom">From the bottom</option>')
+    expect(back).not.toContain('office&#39;s choice')
   })
 
   it('is only for whoever the call sheet is for, while the call goes ahead and the quote has a screen', async () => {

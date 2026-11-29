@@ -44,6 +44,7 @@ import { RACK_PART_LABELS, type RackPart } from '@sh/shared'
 import { ATTACHMENT_FILE_ACTION, ATTACHMENT_KINDS, ATTACHMENT_TITLES, attachmentTitleInSentence } from '@sh/shared'
 import { ITEM_CERTIFICATE_FILE_ACTION, ITEM_CERTIFICATE_KINDS, ITEM_CERTIFICATE_LABELS } from '@sh/shared'
 import { JOB_PHOTO_ADD_ACTION } from '@sh/shared'
+import { CABLED_SAYS, type CabledFrom } from '@sh/shared'
 
 /**
  * The history's words (ADR 0006): what each recorded change did, said as a
@@ -113,6 +114,13 @@ const runRange = (r: Data | undefined) =>
     : undefined
 /** "a", "a and b", "a, b and c". */
 const inWords = (parts: string[]) => (parts.length < 2 ? (parts[0] ?? 'nothing') : `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}`)
+/** How the office has a job's LED screens cabled (ADR 0217), as a job's change says it: "an LED screen cabled for the crew with data from the top". */
+function cabledWords(list: unknown): string {
+  const way = (from: unknown) => (typeof from === 'string' && from in CABLED_SAYS ? CABLED_SAYS[from as CabledFrom] : 'another way')
+  const says = (Array.isArray(list) ? (list as Data[]) : []).map((k) => inWords([...(k.data ? [`data ${way(k.data)}`] : []), ...(k.power ? [`power ${way(k.power)}`] : [])]))
+  if (!says.length) return 'its LED screens cabled as the wiring plan suggests'
+  return says.length === 1 ? `an LED screen cabled for the crew with ${says[0]}` : `${says.length} LED screens cabled for the crew: ${says.join('; ')}`
+}
 
 /**
  * What an entry did, in words, as the History tab and the exported history
@@ -424,6 +432,7 @@ export function describe(command: string, a: Data, look: Look, left?: Data, from
       if (a.prepDays !== undefined) parts.push(`kit held ${a.prepDays ? plural(Number(a.prepDays), 'day') : 'no days'} before, to get it ready`)
       if (a.returnDays !== undefined) parts.push(`kit held ${a.returnDays ? plural(Number(a.returnDays), 'day') : 'no days'} after, to check it back in`)
       if (a.hire !== undefined) parts.push(a.hire && (a.hire as { handover?: string }).handover === 'delivery' ? 'the delivery, its times and address' : 'the collection and its times')
+      if (a.cabled !== undefined) parts.push(cabledWords(a.cabled))
       if (parts.length === 1 && a.status === 'cancelled') return `Cancelled the job ${job(a.id)}`
       if (parts.length === 1 && a.status === 'confirmed') return `Confirmed the job ${job(a.id)}`
       return `Changed the job ${job(a.id)}: ${inWords(parts)}`

@@ -1486,10 +1486,11 @@ dialog.screen-sheet .screen-answer > h3 { margin: 0; font-size: var(--text-pill)
 .wiring .wire-runs li > :is(span, small) { grid-column: 2; }
 .wiring .wire-runs small, .wiring .wire-notes { color: var(--muted); font-size: var(--text-hint); }
 .wiring .wire-notes { margin: 0; padding-left: 1.1em; display: grid; gap: var(--ds-space-1); }
-/* The two choices of how a screen is cabled: side by side where there's room for both, one above the other on a phone. */
-.wiring .wire-ways { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: var(--ds-space-2) var(--ds-space-3); align-items: end; min-width: 0; }
+/* The two choices of how a screen is cabled: side by side where there's room for both with the longest of their wordings whole
+   ("From the bottom (office's choice)"), one above the other on a phone. */
+.wiring .wire-ways { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); gap: var(--ds-space-2) var(--ds-space-3); align-items: end; min-width: 0; }
 .wiring .wire-way { display: grid; gap: var(--stack); font-size: var(--text-hint); color: var(--muted); min-width: 0; }
-.wiring .wire-ways > :is(.hint, button) { grid-column: 1 / -1; justify-self: start; }
+.wiring .wire-ways > :is(.hint, button, .alert) { grid-column: 1 / -1; justify-self: start; }
 @media print {
   .print-sheet.wiring-paper {
     --ink: #000; --muted: #444; --line: #999; --panel: #fff;

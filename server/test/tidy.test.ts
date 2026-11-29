@@ -104,10 +104,13 @@ describe('making one job of several', () => {
     // Each kind of note is joined with its own (ADR 0151): the office's never become the crew's.
     ok(await send(app, 'project.update', { id: a.job, notes: 'Rigging from 08:00.', officeNotes: 'Deposit paid.' }))
     ok(await send(app, 'project.update', { id: b.job, notes: 'Two vans.', officeNotes: 'Client pays late.' }))
+    // How the office has an LED screen cabled goes with its quote, which only one of the jobs can have (ADR 0217).
+    const cabled = [{ line: 'head', panel: 'nt39', cols: 16, rows: 7, stands: 'hung' as const, nth: 1, like: 1, of: 1, data: 'left' as const }]
+    ok(await send(app, 'project.update', { id: b.job, cabled }))
     ok(await send(app, 'project.merge', { id: a.job, from: [b.job], name: 'Riverside' }))
     expect(await latest<Phase>(app, 'phase', b.phase)).toMatchObject({ name: 'Load in (FLY Travel)' })
     expect(await latest<Phase>(app, 'phase', a.phase)).toMatchObject({ name: 'FLY' })
-    expect(await latest<Project>(app, 'project', a.job)).toMatchObject({ notes: 'Rigging from 08:00.\n\nTwo vans.', officeNotes: 'Deposit paid.\n\nClient pays late.' })
+    expect(await latest<Project>(app, 'project', a.job)).toMatchObject({ notes: 'Rigging from 08:00.\n\nTwo vans.', officeNotes: 'Deposit paid.\n\nClient pays late.', cabled })
   })
 
   it("won't mix a job made in the app with one brought in from the calendar", async () => {

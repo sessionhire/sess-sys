@@ -16,9 +16,10 @@ import { getCall, offersForCall } from './store.ts'
  * drawn here, from the quote as it stands, by the same code that draws it in the app (led-wiring.ts): the screen's
  * shape and what feeds it, and never a price.
  *
- * Each screen's data lines and power circuits are cabled the way the plan takes for them, or the way this person asks
- * for on their own copy (ADR 0214): the page has no script, so the two choices are a form that draws the page again,
- * and what was asked is in the address alone (`data1=left&power1=fewest`, the screens counted from 1).
+ * Each screen's data lines and power circuits are cabled the way the office has them, which is kept with the job (ADR
+ * 0217), or with none the way the plan takes for them. This person can ask for another way on their own copy, for when
+ * something changes on site (ADR 0214): the page has no script, so the two choices are a form that draws the page
+ * again, and what was asked is in the address alone (`data1=left&power1=fewest`, the screens counted from 1).
  */
 
 /** The lines of the quote a job's screens are wired from; none where it has no quote. */
@@ -38,10 +39,15 @@ export async function screensOfCall(q: Queryable, callId: string): Promise<numbe
 export interface WiringPage {
   job: string
   sheets: WiringSheet[]
-  /** The ways this person asked for, each screen's in turn: nothing where the plan's own way is drawn. */
+  /** The ways this person asked for, each screen's in turn: nothing where the page is as it opens. */
   asks: WiringAsk[]
   /** The five ways a screen is cabled, each with the words a choice names it by. */
   ways: readonly (readonly [CabledFrom, string])[]
+  /**
+   * What a choice's list marks a way with, the way a copy opens on, and whether the office has a way of its own for a
+   * screen: the plan's own words for them (led-wiring.ts), carried here since its sums come in only once a plan is drawn.
+   */
+  says: { mark: (from: CabledFrom, c: WiringChoice) => string; opensOn: (c: WiringChoice) => CabledFrom; officeHasWay: (s: WiringSheet) => boolean }
 }
 
 /**
@@ -56,10 +62,10 @@ export async function wiringFor(q: Queryable, personId: string, callId: string, 
   const lines = project ? await linesToWire(q, project.id) : []
   if (!project || !lines.some((l) => l.screen)) return undefined
   // The sums, and the solver they carry, come in only now: no other page of the server's loads them.
-  const { quoteWiring, cabledFrom, CABLED_FROM, CABLED_LABEL } = await import('@sh/shared/led-wiring')
+  const { quoteWiring, cabledFrom, cabledMark, opensOn, officeHasWay, CABLED_FROM, CABLED_LABEL } = await import('@sh/shared/led-wiring')
   const asks: WiringAsk[] = []
-  const sheets = quoteWiring(lines, await liveModels(q), (_, at) => (asks[at] = { data: cabledFrom(said.get(`data${at + 1}`)), power: cabledFrom(said.get(`power${at + 1}`)) }))
-  return { job: project.name, sheets, asks, ways: CABLED_FROM.map((from) => [from, CABLED_LABEL[from]] as const) }
+  const sheets = quoteWiring(lines, await liveModels(q), (_, at) => (asks[at] = { data: cabledFrom(said.get(`data${at + 1}`)), power: cabledFrom(said.get(`power${at + 1}`)) }), project.cabled)
+  return { job: project.name, sheets, asks, ways: CABLED_FROM.map((from) => [from, CABLED_LABEL[from]] as const), says: { mark: cabledMark, opensOn, officeHasWay } }
 }
 
 /** A list is open while it's short enough to read at a glance, and folded behind its count when it's long: as in the app (WiringPlan.tsx). */
@@ -97,22 +103,24 @@ export function renderWiring(w: WiringPage, base: string, callId: string, wiring
   const others = (but: number): [string, CabledFrom][] =>
     w.asks.flatMap((a, i) => (i === but ? [] : [...(a.data ? [[`data${i + 1}`, a.data] as [string, CabledFrom]] : []), ...(a.power ? [[`power${i + 1}`, a.power] as [string, CabledFrom]] : [])]))
   const pick = (name: string, label: string, c: WiringChoice) =>
-    `<label>${label}<select name="${name}">${w.ways.map(([from, says]) => `<option value="${h(from)}"${from === c.from ? ' selected' : ''}>${h(says)}${from === c.suggested ? ' (suggested)' : ''}</option>`).join('')}</select></label>`
+    `<label>${label}<select name="${name}">${w.ways.map(([from, says]) => `<option value="${h(from)}"${from === c.from ? ' selected' : ''}>${h(says)}${h(w.says.mark(from, c))}</option>`).join('')}</select></label>`
   /**
    * One screen's two choices: a form that draws the page again where it stood. Its way back is there while either isn't
-   * the plan's own, one that was asked for and can't be cabled included, since its warning stays until then. It sits
-   * under the screen's name and before the facts, as on the office's card, where a choice changes what comes after it.
+   * the way the page opens on (the office's, else the plan's own), one that was asked for and can't be cabled included,
+   * since its warning stays until then. It sits under the screen's name and before the facts, as on the office's card,
+   * where a choice changes what comes after it.
    */
   const choices = (s: WiringSheet, i: number) => {
     if (!s.cabled.data && !s.cabled.power) return ''
     const asked = w.asks[i]
-    const changed = (!!asked?.data && asked.data !== s.cabled.data?.suggested) || (!!asked?.power && asked.power !== s.cabled.power?.suggested)
+    const differs = (way: CabledFrom | undefined, c: WiringChoice | null) => !!way && !!c && way !== w.says.opensOn(c)
+    const changed = differs(asked?.data, s.cabled.data) || differs(asked?.power, s.cabled.power)
     const kept = others(i)
     const back = `${sheet}/wiring${kept.length ? `?${kept.map(([k, v]) => `${k}=${h(v)}`).join('&amp;')}` : ''}#screen-${i + 1}`
     return `<form class="wire-ways" method="get" action="${sheet}/wiring#screen-${i + 1}">${kept.map(([k, v]) => `<input type="hidden" name="${k}" value="${h(v)}">`).join('')}${
       s.cabled.data ? pick(`data${i + 1}`, 'Data cabled', s.cabled.data) : ''
-    }${s.cabled.power ? pick(`power${i + 1}`, 'Power cabled', s.cabled.power) : ''}<button type="submit">Draw it this way</button><p class="small">Left and right are as it's drawn, from behind. The choice is on this copy only: it isn't kept.</p>${
-      changed ? `<a class="sheet-link" href="${back}">Back to the suggested cabling ›</a>` : ''
+    }${s.cabled.power ? pick(`power${i + 1}`, 'Power cabled', s.cabled.power) : ''}<button type="submit">Draw it this way</button><p class="small">Left and right are as it's drawn, from behind. It opens as the office has it: another way is on this copy only, and isn't kept.</p>${
+      changed ? `<a class="sheet-link" href="${back}">${w.says.officeHasWay(s) ? "Back to the office's cabling" : 'Back to the suggested cabling'} ›</a>` : ''
     }</form>`
   }
   return `<!doctype html>
@@ -184,7 +192,7 @@ main.wiring{max-width:880px}
 .wiring .wire-runs li>b{grid-column:1;grid-row:1/span 3}
 .wiring .wire-runs li>span,.wiring .wire-runs li>small{grid-column:2}
 .wiring .wire-notes{margin:0;padding-left:1.1em;display:grid;gap:4px}
-.wiring .wire-ways{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr));gap:8px 12px;align-items:end;min-width:0}
+.wiring .wire-ways{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,20rem),1fr));gap:8px 12px;align-items:end;min-width:0}
 .wiring .wire-ways label{color:var(--muted);min-width:0}
 .wiring .wire-ways>:is(.small,button,.sheet-link){grid-column:1/-1;justify-self:start}
 .wiring .wire-ways .sheet-link{display:inline-flex;align-items:center;min-height:44px}

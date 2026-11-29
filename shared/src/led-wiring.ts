@@ -1,4 +1,5 @@
 import { nameWithLength } from './cable-colours.ts'
+import type { ScreenCabling } from './jobs.ts'
 import { CABLED_FROM, CIRCUIT_W, keptPlan, screenWiring, showWords, usualShow, type CabledFrom, type PanelAt, type PlanWires, type ScreenPart, type ScreenProduct, type ScreenWiring, type WiredBox, type WiringAsk } from './led-screen.ts'
 import type { ScreenStands } from './quotes.ts'
 
@@ -11,8 +12,9 @@ import type { ScreenStands } from './quotes.ts'
  * are never sent one. What is drawn is one string of SVG and plain lines of words, so both say the same thing.
  *
  * The data lines and the power circuits are each cabled one of five ways (ADR 0214): from the top, the bottom, the left
- * or the right, or in the fewest cables. The plan takes its own way for each, and a person looking at it can ask for
- * another: it is a way of looking, kept nowhere.
+ * or the right, or in the fewest cables. The plan takes its own way for each, unless the office has another for the
+ * screen, which is kept with the job and is what every copy opens on (ADR 0217). A person looking at a copy can still
+ * ask for another way: that is a way of looking, kept nowhere.
  */
 
 export { CABLED_FROM, type CabledFrom, type WiringAsk }
@@ -23,11 +25,24 @@ export const CABLED_LABEL: Record<CabledFrom, string> = { top: 'From the top', b
 /** One of the five, read from an address or a form: anything else is no choice. */
 export const cabledFrom = (said: unknown): CabledFrom | undefined => CABLED_FROM.find((from) => from === said)
 
-/** The way a sheet's lines, or its circuits, are drawn, and the way the plan takes where nobody asks: what a choice is drawn from. */
+/**
+ * The way a sheet's lines, or its circuits, are drawn, the way the plan takes where nobody asks, and the way the office
+ * has them where it has one (ADR 0217): what a choice is drawn from.
+ */
 export interface WiringChoice {
   from: CabledFrom
   suggested: CabledFrom
+  office?: CabledFrom
 }
+
+/** The way a copy of the plan opens on: the office's where it has one, else the plan's own. */
+export const opensOn = (c: WiringChoice): CabledFrom => c.office ?? c.suggested
+
+/** What a way is marked with in a choice's list: the plan's own, and the office's where it has another. */
+export const cabledMark = (from: CabledFrom, c: WiringChoice): string => (from === c.suggested ? ' (suggested)' : from === c.office ? " (office's choice)" : '')
+
+/** Whether the office has a way of its own for a sheet's lines or its circuits: one that isn't the plan's. */
+export const officeHasWay = (s: Pick<WiringSheet, 'cabled'>): boolean => [s.cabled.data, s.cabled.power].some((c) => !!c?.office && c.office !== c.suggested)
 
 const num = (x: number) => x.toLocaleString('en-IE', { maximumFractionDigits: 0 })
 const plural = (n: number, one: string, many = `${one}s`) => `${num(n)} ${n === 1 ? one : many}`
@@ -219,12 +234,89 @@ export function screensOn(lines: readonly WiringLine[]): { head: WiringLine & { 
   )
 }
 
+type Head = WiringLine & { screen: NonNullable<WiringLine['screen']> }
+
+/** How a screen is built: its panel, how many across and down, and how it stands. Two built the same have the same words. */
+const builtAs = (s: Pick<ScreenCabling, 'panel' | 'cols' | 'rows' | 'stands'>) => [s.panel, s.cols, s.rows, s.stands].join(' ')
+
 /**
- * The wiring plan of every LED screen on a quote, in the quote's order. Each is cabled the way the plan takes for it,
- * unless `asks` says another for that screen: by its line, and its place among the quote's screens from 0.
+ * The way the office has each screen of a quote cabled (ADR 0217), in the quote's order: nothing for a screen it has no
+ * way for. `lines` is the quote the plan is drawn from and `kept` what its job holds.
+ *
+ * A kept way belongs to a screen's line. A new version of a quote gives every line a new id, so a way whose line isn't
+ * on this quote is found again by how its screen was built: the same one, in their order, of the screens built that way,
+ * so long as none of them has gone. And a job that had one screen and has one still keeps its way on that screen however
+ * it is built now, since there is no other to take it for. Anything else is left out: a way is never given to a screen
+ * by its place among several, because one cabled the wrong way by a guess is worse than one cabled the plan's own.
  */
-export function quoteWiring(lines: readonly WiringLine[], models: readonly ScreenProduct[], asks: (head: WiringLine, at: number) => WiringAsk | undefined = () => undefined): WiringSheet[] {
-  return screensOn(lines).map(({ head, had }, at) => wiringSheet(head, had, models, asks(head, at) ?? {}))
+export function officeCabling(lines: readonly WiringLine[], kept: readonly ScreenCabling[] | undefined): (WiringAsk | undefined)[] {
+  const heads = screensOn(lines).map((s) => s.head)
+  const found: (ScreenCabling | undefined)[] = heads.map((h) => kept?.find((k) => k.line === h.id))
+  if (kept?.length) {
+    const here = new Set(lines.map((l) => l.id))
+    const byBuild = (k: ScreenCabling) => {
+      const alike = heads.flatMap((h, i) => (builtAs(h.screen) === builtAs(k) ? [i] : []))
+      return alike.length >= k.like ? alike[k.nth - 1] : undefined
+    }
+    const theOnlyOne = (k: ScreenCabling) => (k.of === 1 && heads.length === 1 ? 0 : undefined)
+    let lost = kept.filter((k) => !here.has(k.line))
+    for (const where of [byBuild, theOnlyOne])
+      lost = lost.filter((k) => {
+        const at = where(k)
+        if (at === undefined || found[at]) return true
+        found[at] = k
+        return false
+      })
+  }
+  return found.map((k) => (k ? { data: k.data, power: k.power } : undefined))
+}
+
+/**
+ * What the job keeps once one screen's way is changed (ADR 0217): every screen of the quote the office has a way for,
+ * each under its line on this quote, so that a way found again on a new version is kept under that version's line from
+ * then on. `change` is the screen's lines' way, its circuits' or both; a way said as `undefined` is the plan's own for
+ * that one, and `null` the plan's own for both.
+ */
+export function cablingWith(lines: readonly WiringLine[], kept: readonly ScreenCabling[] | undefined, line: string, change: WiringAsk | null): ScreenCabling[] {
+  const heads = screensOn(lines).map((s) => s.head)
+  const office = officeCabling(lines, kept)
+  return heads.flatMap((h, i) => {
+    const way: WiringAsk = h.id === line ? (change ? { ...office[i], ...change } : {}) : (office[i] ?? {})
+    if (!way.data && !way.power) return []
+    const alike = heads.map((x) => builtAs(x.screen) === builtAs(h.screen))
+    return [
+      {
+        line: h.id,
+        panel: h.screen.panel,
+        cols: h.screen.cols,
+        rows: h.screen.rows,
+        stands: h.screen.stands,
+        nth: alike.slice(0, i + 1).filter(Boolean).length,
+        like: alike.filter(Boolean).length,
+        of: heads.length,
+        ...(way.data ? { data: way.data } : {}),
+        ...(way.power ? { power: way.power } : {}),
+      },
+    ]
+  })
+}
+
+/**
+ * The wiring plan of every LED screen on a quote, in the quote's order. Each is cabled the way the office has it
+ * (`kept`, the job's, ADR 0217), else the way the plan takes for it, unless `asks` says another for that screen on this
+ * copy: by its line, and its place among the quote's screens from 0.
+ */
+export function quoteWiring(
+  lines: readonly WiringLine[],
+  models: readonly ScreenProduct[],
+  asks: (head: WiringLine, at: number) => WiringAsk | undefined = () => undefined,
+  kept?: readonly ScreenCabling[]
+): WiringSheet[] {
+  const office = officeCabling(lines, kept)
+  return screensOn(lines).map(({ head, had }, at) => {
+    const own = asks(head, at)
+    return wiringSheet(head, had, models, { data: own?.data ?? office[at]?.data, power: own?.power ?? office[at]?.power }, office[at])
+  })
 }
 
 /**
@@ -235,8 +327,11 @@ export function quoteWiring(lines: readonly WiringLine[], models: readonly Scree
  */
 export const MOST_WIRED_PANELS = 10_000
 
-/** One screen's wiring plan, from its line on the quote and the products on the lines under it. */
-export function wiringSheet(head: WiringLine & { screen: NonNullable<WiringLine['screen']> }, had: ReadonlySet<string>, models: readonly ScreenProduct[], ask: WiringAsk = {}): WiringSheet {
+/**
+ * One screen's wiring plan, from its line on the quote and the products on the lines under it: cabled as `ask` says, and
+ * saying the way the office has it (`office`) where that isn't what is drawn.
+ */
+export function wiringSheet(head: Head, had: ReadonlySet<string>, models: readonly ScreenProduct[], ask: WiringAsk = {}, office: WiringAsk = {}): WiringSheet {
   const cabled = { data: null, power: null }
   const panels = head.screen.cols * head.screen.rows * Math.max(1, head.qty)
   if (panels > MOST_WIRED_PANELS)
@@ -245,14 +340,21 @@ export function wiringSheet(head: WiringLine & { screen: NonNullable<WiringLine[
   if (!kept)
     return { id: head.id, title: head.what, wide: 0, facts: [], warns: ["Its panel isn't in the stock list with a size any more, so its wiring can't be drawn. Open the screen on the quote and choose its panel again."], screens: [], notes: [], cabled }
   const w = kept.plan.wires
-  return { id: head.id, title: head.what, ...sheetOf(w, screenWiring(w, ask), nameWithLength(kept.panel), kept.panel.panel!, kept.off) }
+  return { id: head.id, title: head.what, ...sheetOf(w, screenWiring(w, ask), nameWithLength(kept.panel), kept.panel.panel!, kept.off, office) }
 }
 
 /** A way of cabling in a sentence, after "cabled". A side is said both ways, since it is the thing to get wrong. */
 const cabledSays = (from: CabledFrom, what: 'lines' | 'circuits') =>
   from === 'fewest' ? `in the fewest ${what}` : from === 'left' ? "from the left as it's drawn (the audience's right)" : from === 'right' ? "from the right as it's drawn (the audience's left)" : `from the ${from}`
 
-function sheetOf(w: PlanWires, wiring: ScreenWiring, panel: string, size: { widthMm: number; heightMm: number }, off: readonly ScreenPart[]): Pick<WiringSheet, 'facts' | 'warns' | 'screens' | 'notes' | 'wide' | 'cabled'> {
+function sheetOf(
+  w: PlanWires,
+  wiring: ScreenWiring,
+  panel: string,
+  size: { widthMm: number; heightMm: number },
+  off: readonly ScreenPart[],
+  office: WiringAsk
+): Pick<WiringSheet, 'facts' | 'warns' | 'screens' | 'notes' | 'wide' | 'cabled'> {
   const cell = cellOf(size.widthMm, size.heightMm)
   const several = w.count > 1
   const each = several ? ' a screen' : ''
@@ -271,6 +373,13 @@ function sheetOf(w: PlanWires, wiring: ScreenWiring, panel: string, size: { widt
   const power = circuits ? wiring.power : null
   /** The runs that start or end away from the screen's edge, said where a way leaves any: the plan takes a way that leaves none where it can. */
   const offEdge = (c: NonNullable<ScreenWiring['data']>) => (c.off ? ` ${c.off === c.runs ? 'Each starts or ends' : `${num(c.off)} of them ${c.off === 1 ? 'starts or ends' : 'start or end'}`} away from the screen's edge.` : '')
+  /**
+   * The office's way, said where another is drawn (ADR 0217): on a copy somebody asked another way of, on paper too,
+   * so that a way tried on site is never taken for the one the office settled. Not where the office's can't be cabled:
+   * the warning says that.
+   */
+  const officeHas = (c: NonNullable<ScreenWiring['data']>, has: CabledFrom | undefined, what: 'lines' | 'circuits') =>
+    has && has !== c.from && c.cant?.from !== has ? ` The office has them cabled ${cabledSays(has, what)}.` : ''
   /** "in whole columns", where there is more than one run and each is. */
   const inWhole = (c: NonNullable<ScreenWiring['data']>, runs: number) => (c.whole && runs > 1 ? `${c.from === 'fewest' ? ',' : ''} in whole ${c.whole}` : '')
 
@@ -282,7 +391,7 @@ function sheetOf(w: PlanWires, wiring: ScreenWiring, panel: string, size: { widt
       }${usualShow(w.show) ? '' : `, counted for ${showWords(w.show)}`}.${data.runs < data.counted ? ` That is ${num(data.counted - data.runs)} fewer than the quote counts.` : ''} Cabled ${cabledSays(data.from, 'lines')}${inWhole(
         data,
         lines
-      )}: no line has more than ${plural(wiring.mostOnLine, 'panel')}.${offEdge(data)}`
+      )}: no line has more than ${plural(wiring.mostOnLine, 'panel')}.${offEdge(data)}${officeHas(data, office.data, 'lines')}`
     )
   if (power) {
     /** Why it is more circuits than the fewest: so that each is whole columns or rows, or stops where its own column or row does. */
@@ -290,7 +399,7 @@ function sheetOf(w: PlanWires, wiring: ScreenWiring, panel: string, size: { widt
     facts.push(
       `${plural(circuits, 'power circuit')} of 16 A${each}${w.distro && !off.includes('distro') ? ` from ${num(w.distro.qty)} × ${w.distro.name}` : ''}.${
         wiring.circuitsOver ? ` That is ${num(wiring.circuitsOver)} more than the fewest, so that ${sake}.` : ''
-      } Cabled ${cabledSays(power.from, 'circuits')}${inWhole(power, circuits)}: none feeds more than ${plural(wiring.mostOnCircuit, 'panel')}.${offEdge(power)}`
+      } Cabled ${cabledSays(power.from, 'circuits')}${inWhole(power, circuits)}: none feeds more than ${plural(wiring.mostOnCircuit, 'panel')}.${offEdge(power)}${officeHas(power, office.power, 'circuits')}`
     )
   }
 
@@ -413,6 +522,6 @@ function sheetOf(w: PlanWires, wiring: ScreenWiring, panel: string, size: { widt
   }
   if (circuits) notes.push(`A circuit is 16 A loaded to four fifths: ${num(Math.round(CIRCUIT_W))} W at most.`)
   notes.push("It's a first pass to cable from: the links between panels and the mains cables aren't counted, and it is not an electrical check.")
-  const choice = (c: ScreenWiring['data']) => (c ? { from: c.from, suggested: c.suggested } : null)
-  return { facts, warns, screens, notes, wide: screens.some((x) => x.data || x.power) ? LEFT + w.cols * cell[0] + LEFT : 0, cabled: { data: choice(data), power: choice(power) } }
+  const choice = (c: ScreenWiring['data'], has: CabledFrom | undefined): WiringChoice | null => (c ? { from: c.from, suggested: c.suggested, ...(has ? { office: has } : {}) } : null)
+  return { facts, warns, screens, notes, wide: screens.some((x) => x.data || x.power) ? LEFT + w.cols * cell[0] + LEFT : 0, cabled: { data: choice(data, office.data), power: choice(power, office.power) } }
 }

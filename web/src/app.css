@@ -836,6 +836,8 @@ button[aria-busy='true']:not(.who, .past-job, .personas button) > :is(.icon, .ne
 @starting-style {
   .toast { opacity: 0; translate: 0 var(--ds-motion-offset-medium); }
 }
+/* A failure is edged in the colour for bad, and has no timer. */
+.toast[data-bad='true'] { border-inline-start-color: var(--bad); }
 .toast[data-leaving='true'] { opacity: 0; translate: 0 var(--ds-motion-offset-medium); transition-duration: var(--ds-duration-base); transition-timing-function: var(--ds-ease-exit); }
 .toast-body { min-width: 0; display: grid; gap: var(--ds-space-1); padding-inline-end: calc(44px + var(--ds-space-2)); text-align: start; }
 .toast-body b { overflow-wrap: anywhere; }
