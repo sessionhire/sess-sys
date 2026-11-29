@@ -32,7 +32,7 @@ export const CHANGELOG: readonly Release[] = [
     date: '2026-11-29',
     title: 'The app keeps a record of the screens people open',
     what: 'From this update the app notes each screen a person opens, in the order they open them, so we can see where the way people really work differs from the way the app expects. It notes the kind of screen (a job’s Crew tab, say), never which job or person, along with when, phone or desk, and for staff who it was. Only directors can see it. A freelancer’s own page, a client’s quote page and the Apply page are only counted, with no names. It is kept in the app’s own database and sent nowhere else; each screen is kept 90 days, then only the day’s counts stay. Directors have a new card under Admin › Data, How the app is used, with a switch to turn it off and a line saying how much has been kept. This is the first of three steps: the pages that show who is using the app, which screens, and where people go next come after it.',
-    prs: [0],
+    prs: [483],
     adrs: [215],
   },
   {

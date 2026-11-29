@@ -5,7 +5,7 @@ waiting on someone.
 
 ## 29 November 2026: a record of the screens people open (step 1 of 3)
 
-**Done (1.253.0, [ADR 0215](adr/0215-a-record-of-the-screens-people-open.md))**
+**Done (1.253.0, #483, [ADR 0215](adr/0215-a-record-of-the-screens-people-open.md))**
 
 - Colly, on the day: "Can you build some basic analytics into the app,
   users/page views/paths/flows? I want there to be a source of data we can
