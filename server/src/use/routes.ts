@@ -1,4 +1,4 @@
-import { USE_KEPT_DAYS, USE_SETTING_ID, useReport, type UseStatus } from '@sh/shared'
+import { irishToday, USE_KEPT_DAYS, USE_RANGES, USE_SETTING_ID, useReport, type UseAround, type UseRange, type UseStatus, type UseSummary } from '@sh/shared'
 import type { FastifyInstance } from 'fastify'
 import type { Db, Queryable } from '../db.ts'
 
@@ -83,6 +83,20 @@ export function registerUse(app: FastifyInstance, db: Db, options: { now?: () =>
     return { on: await recordsUse(db.reads), screens: r?.screens ?? 0, people: r?.people ?? 0, since: r?.since ? new Date(r.since).toISOString() : null, keptDays: USE_KEPT_DAYS }
   })
 
+  // Admin › Use (ADR 0216), for directors: who used the app and which screens, over the last so many days.
+  app.get<{ Querystring: { days?: string } }>('/api/use/summary', { config: { needs: 'company' } }, async (req, reply): Promise<UseSummary> => {
+    reply.header('cache-control', 'no-store')
+    return useSummary(db.reads, rangeOf(req.query.days), now())
+  })
+
+  // Where people were before a screen and where they went after, within a visit.
+  app.get<{ Querystring: { days?: string; screen?: string } }>('/api/use/around', { config: { needs: 'company' } }, async (req, reply): Promise<UseAround | void> => {
+    reply.header('cache-control', 'no-store')
+    const screen = String(req.query.screen ?? '')
+    if (!screen || screen.length > 160) return reply.code(400).send({ error: 'Which screen?' })
+    return useAround(db.reads, screen, rangeOf(req.query.days), now())
+  })
+
   // The server's own pages: counted once answered, when they answered with a page or took what was sent.
   app.addHook('onResponse', async (req, reply) => {
     const who = serverPage(req.routeOptions.url)
@@ -95,4 +109,84 @@ export function registerUse(app: FastifyInstance, db: Db, options: { now?: () =>
       req.log.warn({ err }, 'Could not record a page opened')
     }
   })
+}
+
+/** The stretch asked for, when it is one the pages offer; a month otherwise. */
+function rangeOf(asked: string | undefined): UseRange {
+  const n = Number(asked)
+  return USE_RANGES.find((r) => r === n) ?? 30
+}
+
+/** A day as Ireland has it, which is how the office counts them. */
+const IRISH_DAY = `(at AT TIME ZONE 'Europe/Dublin')::date`
+/** The stretch: the last `$2` days in Ireland, today among them, as a condition on `at` with now as `$1`. */
+const IN_RANGE = `${IRISH_DAY} > ($1::timestamptz AT TIME ZONE 'Europe/Dublin')::date - $2::int`
+
+export async function useSummary(q: Queryable, days: UseRange, now = new Date()): Promise<UseSummary> {
+  const range = [now.toISOString(), days]
+  const { rows: counted } = await q.query<{ day: string; people: number; opens: number }>(
+    `SELECT ${IRISH_DAY}::text AS day, count(DISTINCT coalesce(user_id, client_id, visit))::int AS people, count(*)::int AS opens
+       FROM use_screens WHERE who = 'staff' AND ${IN_RANGE} GROUP BY 1`,
+    range
+  )
+  const by = new Map(counted.map((r) => [r.day, r]))
+  const today = irishToday(now)
+  const byDay = Array.from({ length: days }, (_, i) => {
+    const day = new Date(Date.parse(`${today}T12:00:00Z`) - (days - 1 - i) * 86_400_000).toISOString().slice(0, 10)
+    return { day, people: by.get(day)?.people ?? 0, opens: by.get(day)?.opens ?? 0 }
+  })
+  // By week from its Monday; a person who came on three days of a week is one that week, which the days can't be added up to say.
+  const { rows: weeks } = await q.query<{ week: string; people: number; opens: number }>(
+    `SELECT date_trunc('week', at AT TIME ZONE 'Europe/Dublin')::date::text AS week, count(DISTINCT coalesce(user_id, client_id, visit))::int AS people, count(*)::int AS opens
+       FROM use_screens WHERE who = 'staff' AND ${IN_RANGE} GROUP BY 1`,
+    range
+  )
+  const inWeek = new Map(weeks.map((r) => [r.week, r]))
+  const monday = (day: string) => {
+    const at = new Date(`${day}T12:00:00Z`)
+    return new Date(at.getTime() - ((at.getUTCDay() + 6) % 7) * 86_400_000).toISOString().slice(0, 10)
+  }
+  const byWeek = [...new Set(byDay.map((d) => monday(d.day)))].map((week) => ({ week, people: inWeek.get(week)?.people ?? 0, opens: inWeek.get(week)?.opens ?? 0 }))
+  const { rows: people } = await q.query<{ user_id: string | null; name: string | null; opens: number; visits: number; days: number; last_at: string }>(
+    `SELECT s.user_id, u.name, count(*)::int AS opens, count(DISTINCT s.visit)::int AS visits, count(DISTINCT ${IRISH_DAY.replace('at', 's.at')})::int AS days, max(s.at)::text AS last_at
+       FROM use_screens s LEFT JOIN users u ON u.id = s.user_id
+      WHERE s.who = 'staff' AND ${IN_RANGE.replace('(at', '(s.at')} GROUP BY s.user_id, u.name ORDER BY opens DESC, u.name`,
+    range
+  )
+  const { rows: screens } = await q.query<{ screen: string; opens: number; people: number }>(
+    `SELECT screen, count(*)::int AS opens, count(DISTINCT coalesce(user_id, client_id, visit))::int AS people
+       FROM use_screens WHERE who = 'staff' AND ${IN_RANGE} GROUP BY screen ORDER BY opens DESC, screen LIMIT 200`,
+    range
+  )
+  const { rows: pages } = await q.query<{ screen: string; who: 'link' | 'client' | 'public'; opens: number }>(
+    `SELECT screen, who, count(*)::int AS opens FROM use_screens WHERE who <> 'staff' AND ${IN_RANGE} GROUP BY screen, who ORDER BY opens DESC, screen LIMIT 100`,
+    range
+  )
+  return {
+    days,
+    byDay,
+    byWeek,
+    // Sign-in off, or a copy on a passcode, has nobody to name.
+    people: people.map((p) => ({ userId: p.user_id, name: p.name ?? 'Not signed in', opens: p.opens, visits: p.visits, days: p.days, lastAt: new Date(p.last_at).toISOString() })),
+    screens,
+    pages,
+  }
+}
+
+export async function useAround(q: Queryable, screen: string, days: UseRange, now = new Date()): Promise<UseAround> {
+  // Each screen beside the ones before and after it in its visit; the stretch is cut after, so a visit over midnight keeps its order.
+  const { rows } = await q.query<{ side: 'before' | 'after'; screen: string | null; count: number }>(
+    `WITH steps AS (
+       SELECT at, screen, lag(screen) OVER w AS before, lead(screen) OVER w AS after
+         FROM use_screens WHERE who = 'staff' AND visit IS NOT NULL AND at > $1::timestamptz - make_interval(days => $2::int + 1)
+       WINDOW w AS (PARTITION BY visit ORDER BY at, id)
+     ), here AS (SELECT * FROM steps WHERE screen = $3 AND ${IN_RANGE})
+     SELECT 'before' AS side, before AS screen, count(*)::int AS count FROM here GROUP BY before
+     UNION ALL SELECT 'after', after, count(*)::int FROM here GROUP BY after
+     ORDER BY 3 DESC, 2 NULLS LAST`,
+    [now.toISOString(), days, screen]
+  )
+  const side = (s: 'before' | 'after') => rows.filter((r) => r.side === s).map((r) => ({ screen: r.screen, count: r.count }))
+  const before = side('before')
+  return { screen, opens: before.reduce((n, r) => n + r.count, 0), before, after: side('after') }
 }

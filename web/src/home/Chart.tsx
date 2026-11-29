@@ -48,6 +48,7 @@ export function Chart({
   format = (n) => n.toLocaleString('en-IE'),
   empty,
   more,
+  pages = WEEKS,
 }: {
   title: string
   icon: IconName
@@ -58,6 +59,8 @@ export function Chart({
   empty: string
   /** A link under the chart to where it's sorted out. */
   more?: ReactNode
+  /** What each screenful of seven columns is called on a phone: weeks of days unless said. */
+  pages?: readonly string[]
 }) {
   const copying = useCopying()
   const totals = columns.map((c) => c.parts.reduce((s, n) => s + n, 0))
@@ -137,8 +140,8 @@ export function Chart({
             </div>
           </div>
           {paged && (
-            <div className="filters chart-weeks" role="group" aria-label="Which week">
-              {WEEKS.slice(0, Math.ceil(columns.length / WEEK)).map((name, w) => (
+            <div className="filters chart-weeks" role="group" aria-label={pages === WEEKS ? 'Which week' : 'Which part'}>
+              {pages.slice(0, Math.ceil(columns.length / WEEK)).map((name, w) => (
                 <button key={name} type="button" aria-pressed={from === w * WEEK} onClick={() => setPicked(w * WEEK)}>
                   {name}
                 </button>

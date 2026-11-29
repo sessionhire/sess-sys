@@ -3,6 +3,28 @@
 Newest first. Each entry says what changed, what was checked, and what is
 waiting on someone.
 
+## 29 November 2026: Admin › Use (use analytics, step 2 of 3)
+
+**Done (1.254.0, [ADR 0216](adr/0216-admin-use-who-which-screens-and-where-next.md))**
+
+- Colly's go for step 2 came the same evening. A new Admin tab for
+  directors, **Use**, reads the record of screens opened (ADR 0215): a
+  stretch of 7, 30 or 90 days; people on staff each day (each week at 90);
+  who, with screens, visits and days; screens opened, the most first, each
+  with a bar; and for any screen, where people were just before and where
+  they went next within the visit, with visits that started or stopped
+  there. Pages opened from a link are counted with no names. The record's
+  switch moved here from Admin › Data.
+- Screens are said in words (`screenWords`: "Jobs › a job › Crew").
+
+**Checked:** counts, order and before/after against made-up paths; the
+three addresses are the directors' alone once roles are on; phone at 390
+and 320, desk, both themes, no sideways scroll.
+
+**Next:** step 3, the journeys from the flows map set beside what people
+do, with the actions from History tied in. On Colly's go, and better with
+some days of real use in.
+
 ## 29 November 2026: a record of the screens people open (step 1 of 3)
 
 **Done (1.253.0, #483, [ADR 0215](adr/0215-a-record-of-the-screens-people-open.md))**

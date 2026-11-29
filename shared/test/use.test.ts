@@ -36,3 +36,20 @@ describe('the shape of a screen', () => {
     expect(useReport.safeParse({ visit, desk: true, version: '1.0.0', screens: [{ screen: '#jobs/Dara Kelly', ago: 0 }] }).success).toBe(false)
   })
 })
+
+describe('a screen in words', () => {
+  it('says the place, the kind of record and the tab', async () => {
+    const { screenWords } = await import('../src/use.ts')
+    expect(screenWords('#home')).toBe('Home')
+    expect(screenWords('#jobs/:id/crew')).toBe('Jobs › a job › Crew')
+    expect(screenWords('#jobs/plan/:day')).toBe('Jobs › Plan › a day')
+    expect(screenWords('#crew/person/:id')).toBe('Crew › Person › a person')
+    expect(screenWords('#jobs/money/current-rms/:id')).toBe('Jobs › Money › Current rms › a past quote')
+    expect(screenWords('#admin/data')).toBe('Admin › Data')
+    expect(screenWords('/f/:token')).toBe('A freelancer’s page')
+    expect(screenWords('/f/:token/sheet/:id')).toBe('A freelancer’s page › Sheet')
+    expect(screenWords('sent /f/:token/offers/:id')).toBe('A freelancer’s page › Offers › sent')
+    expect(screenWords('/q/:token')).toBe('A client’s quote page')
+    expect(screenWords('/join')).toBe('The Apply page')
+  })
+})

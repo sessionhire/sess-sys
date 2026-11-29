@@ -78,3 +78,42 @@ describe('the screens people open', () => {
     expect((await db.query(`SELECT day::text, who, screen, opens FROM use_days`)).rows).toEqual([{ day: '2026-08-01', who: 'staff', screen: '#jobs', opens: 2 }])
   })
 })
+
+describe('Admin › Use (ADR 0216)', () => {
+  it('says who used the app, which screens, and where they went next, for directors', async () => {
+    const { app, db, colly, report } = await setUp()
+    const maeve = await staff(app, db, 'Maeve Daly', WINDOWS, 'office-maeve')
+    const v1 = newId()
+    await report(colly, [{ screen: '#home', ago: 50_000 }, { screen: '#jobs', ago: 40_000 }, { screen: '#jobs/:id', ago: 30_000 }, { screen: '#jobs', ago: 20_000 }, { screen: '#jobs/:id/crew', ago: 10_000 }], v1)
+    await report(maeve, [{ screen: '#jobs', ago: 9_000 }, { screen: '#jobs/:id', ago: 8_000 }], newId())
+    await db.query(`INSERT INTO use_screens (at, who, screen) VALUES (now(), 'link', '/f/:token')`)
+    const summary = (await app.inject({ url: '/api/use/summary?days=7', cookies: colly.cookies })).json()
+    expect(summary.days).toBe(7)
+    expect(summary.byDay).toHaveLength(7)
+    expect(summary.byDay[6]).toMatchObject({ people: 2, opens: 7 })
+    expect(summary.people).toEqual([expect.objectContaining({ name: 'Colly Hewson', opens: 5, visits: 1, days: 1 }), expect.objectContaining({ name: 'Maeve Daly', opens: 2, visits: 1 })])
+    expect(summary.screens[0]).toEqual({ screen: '#jobs', opens: 3, people: 2 })
+    expect(summary.pages).toEqual([{ screen: '/f/:token', who: 'link', opens: 1 }])
+
+    const around = (await app.inject({ url: `/api/use/around?days=7&screen=${encodeURIComponent('#jobs')}`, cookies: colly.cookies })).json()
+    expect(around.opens).toBe(3)
+    expect(around.after).toEqual([{ screen: '#jobs/:id', count: 2 }, { screen: '#jobs/:id/crew', count: 1 }])
+    expect(around.before).toEqual(expect.arrayContaining([{ screen: '#home', count: 1 }, { screen: '#jobs/:id', count: 1 }, { screen: null, count: 1 }]))
+    const end = (await app.inject({ url: `/api/use/around?days=7&screen=${encodeURIComponent('#jobs/:id/crew')}`, cookies: colly.cookies })).json()
+    expect(end.after).toEqual([{ screen: null, count: 1 }])
+  })
+
+  it('is the directors’ alone once roles are on', async () => {
+    const { app, db, colly } = await setUp()
+    const maeve = await staff(app, db, 'Maeve Daly', WINDOWS, 'office-maeve')
+    await colly.send('person.upsert', { id: 'colly', name: 'Colly Hewson', kind: 'staff', email: colly.email, ...PERSON })
+    await colly.send('person.upsert', { id: 'maeve', name: 'Maeve Daly', kind: 'staff', email: maeve.email, ...PERSON })
+    await colly.send('person.role', { id: 'colly', role: 'director' })
+    await colly.send('person.role', { id: 'maeve', role: 'office' })
+    for (const url of ['/api/use', '/api/use/summary', '/api/use/around?screen=%23jobs']) {
+      expect((await app.inject({ url, cookies: maeve.cookies })).statusCode, url).toBe(403)
+      expect((await app.inject({ url, cookies: colly.cookies })).statusCode, url).toBe(200)
+    }
+    expect((await maeve.send('use.record', { on: false })).status).toBe('rejected')
+  })
+})

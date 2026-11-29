@@ -78,3 +78,66 @@ export interface UseStatus {
   since: string | null
   keptDays: number
 }
+
+/** The stretches the Use pages look back over, in days; the longest is as long as a screen is kept. */
+export const USE_RANGES = [7, 30, USE_KEPT_DAYS] as const
+export type UseRange = (typeof USE_RANGES)[number]
+
+/** Admin › Use (ADR 0216): who used the app, which screens, over the last so many days. For directors. */
+export interface UseSummary {
+  days: number
+  /** Each day in the stretch, oldest first: how many staff opened the app, and how many screens between them. */
+  byDay: { day: string; people: number; opens: number }[]
+  /** The same by week, each from its Monday, oldest first: for a stretch too long to read a day at a time. */
+  byWeek: { week: string; people: number; opens: number }[]
+  /** Each member of staff who opened anything, the most first. The name is the account's, as the history says it. */
+  people: { userId: string | null; name: string; opens: number; visits: number; days: number; lastAt: string }[]
+  /** Each screen staff opened, the most first. */
+  screens: { screen: string; opens: number; people: number }[]
+  /** The server's own pages (freelancers' links, clients' quotes, the Apply page): counted, with nobody to them. */
+  pages: { screen: string; who: 'link' | 'client' | 'public'; opens: number }[]
+}
+
+/** Where people were before a screen and where they went after it, within a visit. */
+export interface UseAround {
+  screen: string
+  /** Times it was opened in the stretch. */
+  opens: number
+  /** The screen before, the most first; `null` is a visit that started here. */
+  before: { screen: string | null; count: number }[]
+  /** The screen after, the most first; `null` is a visit that ended here. */
+  after: { screen: string | null; count: number }[]
+}
+
+const AREA_WORDS: Record<string, string> = { home: 'Home', jobs: 'Jobs', stock: 'Stock', crew: 'Crew', menu: 'Menu', admin: 'Admin', me: 'You', history: 'History', notifications: 'Notifications' }
+const ONE_OF: Record<string, string> = { jobs: 'a job', stock: 'a product', crew: 'a person', person: 'a person', people: 'a person', clients: 'a client', venues: 'a venue', vehicles: 'a vehicle', racks: 'a rack', places: 'a place', quotes: 'a quote', 'current-rms': 'a past quote', item: 'an item', count: 'a count' }
+const SERVER_PAGES: [RegExp, string][] = [
+  [/^\/f\/:token/, 'A freelancer’s page'],
+  [/^\/q\/:token/, 'A client’s quote page'],
+  [/^\/join/, 'The Apply page'],
+  [/^\/privacy/, 'The privacy page'],
+  [/^\/link/, 'The lost link page'],
+]
+const sentence = (word: string) => (word ? word[0]!.toUpperCase() + word.slice(1).replace(/-/g, ' ') : word)
+
+/**
+ * A screen's shape in words: "#jobs/:id/crew" is "Jobs › a job › Crew", and
+ * the server's "/f/:token/sheet/:id" is "A freelancer’s page › Sheet". The
+ * shape itself stays the key; this is only how it's said.
+ */
+export function screenWords(shape: string): string {
+  const sent = shape.startsWith('sent ')
+  const path = sent ? shape.slice(5) : shape
+  if (path.startsWith('/')) {
+    const page = SERVER_PAGES.find(([re]) => re.test(path))
+    const rest = path
+      .split('/')
+      .filter(Boolean)
+      .slice(page && /^\/[fq]\//.test(path) ? 2 : 1)
+      .filter((p) => !p.startsWith(':'))
+      .map(sentence)
+    return [page?.[1] ?? path, ...rest, ...(sent ? ['sent'] : [])].join(' › ')
+  }
+  const parts = path.replace(/^#/, '').split('/').filter(Boolean)
+  return parts.map((p, i) => (p === ':id' ? (ONE_OF[parts[i - 1] ?? ''] ?? 'one of them') : p === ':day' ? 'a day' : i === 0 ? (AREA_WORDS[p] ?? sentence(p)) : sentence(p))).join(' › ') || 'Home'
+}

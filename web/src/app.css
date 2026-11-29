@@ -1058,3 +1058,23 @@ dialog.palette::backdrop { transition: opacity var(--ds-duration-slow) var(--ds-
 .printer-status, .printer-setup { display: grid; gap: var(--ds-space-3); margin-top: var(--ds-space-3); }
 .printer-setup .warn-line { margin: 0; }
 .printer-address { overflow-wrap: anywhere; }
+
+/* Admin › Use (ADR 0216): counts as lists, names down. A row is a name with its numbers under it; a screen's row is a button with a bar as
+   long as its share of the most opened, in the chart's one neutral mark (the design system's charts.md: one series is neutral). */
+.app .use-rows { list-style: none; margin: 0; padding: 0; display: grid; }
+.app .use-rows > li { display: grid; gap: var(--ds-space-half); padding: var(--ds-space-2) 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; min-width: 0; }
+.app .use-rows > li:first-child { border-top: 0; }
+.app .use-screens > li { padding: 0; }
+.app .use-screen { display: grid; gap: var(--ds-space-half); width: 100%; min-height: var(--control); height: auto; padding: var(--ds-space-2) var(--ds-space-2); border: 0; border-radius: var(--radius-control); background: transparent; color: var(--ink); font: inherit; text-align: left; justify-items: start; white-space: normal; }
+.app .use-screen:active { background: var(--ds-wash-pressed); }
+.app .use-screen:hover { background: var(--ds-wash-hover); }
+.app .use-screen[aria-pressed='true'] { background: var(--ds-wash-pressed); }
+.app .use-screen-name { font-weight: 600; }
+.app .use-bar { display: block; width: 100%; height: 4px; border-radius: 2px; background: var(--ds-chart-grid); overflow: hidden; }
+.app .use-bar > span { display: block; height: 100%; border-radius: 2px; background: var(--ds-chart-mark); }
+.app .use-around { display: grid; gap: var(--ds-space-4); }
+.app .use-around h3 { margin: 0 0 var(--ds-space-1); }
+@media (min-width: 720px) { .app .use-around { grid-template-columns: 1fr 1fr; } }
+@media (forced-colors: active) { .app .use-bar > span { forced-color-adjust: none; background: CanvasText; } }
+/* The chart's columns fill their share of the width here as on Home, where a card's buttons otherwise sit at its start. */
+.app .use .chart-col { width: 100%; justify-self: stretch; }

@@ -9,7 +9,7 @@ import { client } from './sync.ts'
  * open are recorded, and that something is coming in. On unless a director
  * says: it is kept in the app's own database and sent nowhere, and it is
  * what shows where the paths people take differ from the ones the app was
- * drawn for. The pages that read it come with the next steps.
+ * drawn for. It sits at the foot of Admin › Use, under the pages that read it (ADR 0216).
  */
 export function UseCard({ office }: { office: OfficeView }) {
   const { run, error } = useAct()
