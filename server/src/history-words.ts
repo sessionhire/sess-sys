@@ -225,6 +225,8 @@ export function describe(command: string, a: Data, look: Look, left?: Data, from
       return 'Turned down an application to join; what they sent was deleted'
     case 'applications.email':
       return a.on === true ? 'Turned on emailing people who apply when they’re taken on or turned down' : 'Turned off emailing people who apply'
+    case 'use.record':
+      return a.on === true ? 'Turned on the record of the screens people open' : 'Turned off the record of the screens people open'
     case 'applications.ppsn':
       return a.on === true ? 'Turned on asking for PPS numbers with payment details' : 'Turned off asking for PPS numbers with payment details'
     case 'applications.use':

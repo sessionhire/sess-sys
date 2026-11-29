@@ -181,6 +181,7 @@ export function renderPrivacy(office: OfficeDetails | null | undefined, ppsn: bo
 <ul>
   <li><b>If you apply to join our crew:</b> your name, email, mobile, what you do, your day rate, where you're based, what you tell us about your experience and, if you give them, your ${numbers}.</li>
   <li><b>If you're on our crew list:</b> the same, and the work we offer you and your answers, the days you're booked and can't work, timesheets, documents you send us such as certificates, and when you tell us you're running late.</li>
+  <li><b>When you open one of our pages:</b> we count that the page was opened, to see which ones get used. The count doesn't say it was you, and goes nowhere outside our app.</li>
 </ul>
 <h2>Why</h2>
 <p>To read your application and, if we add you, to offer you work, run the days you're booked for, and pay you${ppsn ? ', telling Revenue what we paid you where the law asks us to' : ''}. We use your PPS number for nothing else, and never as a way to identify you.</p>

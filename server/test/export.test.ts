@@ -182,6 +182,8 @@ describe('download everything', () => {
       'tracker_settings',
       'trackers',
       'unavailability',
+      'use_days',
+      'use_screens',
       'users',
       'vehicle_bookings',
       'vehicles',

@@ -430,6 +430,8 @@ async function eraseAccount(ctx: Ctx, userId: string) {
   const was = rows[0]
   if (!was) return
   await tx.query(`DELETE FROM sessions WHERE user_id = $1`, [userId])
+  // The screens they opened (ADR 0215) are about how they worked, and go with the account.
+  await tx.query(`DELETE FROM use_screens WHERE user_id = $1`, [userId])
   await tx.query(`UPDATE users SET name = $2, email = '', picture = NULL, google_sub = 'erased:' || id, disabled = true WHERE id = $1`, [userId, ERASED_NAME])
   // The calendar connection names who connected it, by the account's name: devices are sent it again, and its earlier copies lose it.
   if (was.name !== ERASED_NAME) {

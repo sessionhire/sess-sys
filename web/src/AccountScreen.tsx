@@ -33,6 +33,7 @@ import { ReadingCard } from './ReadingCard.tsx'
 import { TrackersCard } from './stock/Trackers.tsx'
 import { LabelPrinterCard } from './LabelPrinterCard.tsx'
 import { StatusPanel } from './StatusPanel.tsx'
+import { UseCard } from './UseCard.tsx'
 import { ClaudeLogCard } from './ClaudeLog.tsx'
 import { useAccess } from './role.ts'
 import { TabPanel, Tabs, useTab } from './Tabs.tsx'
@@ -139,6 +140,7 @@ export function AccountScreen() {
                 {settings && <ExportCard />}
                 {settings && <ListsCard calendar={access.can('jobs')} />}
                 {access.can('stock') && <ValuesFromListCard view={view} />}
+                {company && <UseCard office={view.office} />}
                 {company && <DataCard view={view} />}
               </>
             )}

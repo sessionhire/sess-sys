@@ -18,6 +18,7 @@ import { APPLICATIONS } from './applications/schema.ts'
 import { RMS } from './rms/schema.ts'
 import { ASSISTANT } from './assistant/schema.ts'
 import { TRACKERS } from './trackers/schema.ts'
+import { USE } from './use/schema.ts'
 
 /**
  * Every module's tables, in the order they are set up: crew calls refer to
@@ -33,10 +34,11 @@ import { TRACKERS } from './trackers/schema.ts'
  * what Claude was asked (ADR 0096). Trackers (ADR 0107) are put on
  * items, so they come after the warehouse. Applications to join (ADR 0190)
  * refer to nothing, and add a column to the office's settings, so they come
- * after those. The
+ * after those. The record of the screens people open (ADR 0215) names
+ * staff accounts and adds a column to the settings too. The
  * list of erasures (ADR 0027) refers to nothing, on purpose, and comes last.
  */
-export const MODULES: readonly Module[] = [CORE, PROJECTS, CREW, AUTH, CALENDAR, STOCK, LEAVE, OFFICE, DOCUMENTS, FINANCE, VEHICLES, STEPS, PURCHASES, RMS, ASSISTANT, TRACKERS, APPLICATIONS, ERASURE]
+export const MODULES: readonly Module[] = [CORE, PROJECTS, CREW, AUTH, CALENDAR, STOCK, LEAVE, OFFICE, DOCUMENTS, FINANCE, VEHICLES, STEPS, PURCHASES, RMS, ASSISTANT, TRACKERS, APPLICATIONS, USE, ERASURE]
 
 /** Set up or upgrade the whole database. */
 export async function migrateAll(db: Db) {
