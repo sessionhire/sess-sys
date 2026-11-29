@@ -426,7 +426,8 @@ function EditProduct({ m, w, view, onDone }: { m: ModelView; w: WarehouseView; v
   })
   const [size, setSize] = useState(sizeTypedOf(m))
   const [whose, setWhose] = useState(whoseTypedOf(m))
-  const cable = !(f.isRack && f.isCase) && asksLength(f.name, f.category, size.length)
+  const [openedWith] = useState(size.length)
+  const cable = !(f.isRack && f.isCase) && asksLength(f.name, f.category, openedWith)
   const { run, error, refuse } = useAct()
   const save = (e: FormEvent) => {
     e.preventDefault()

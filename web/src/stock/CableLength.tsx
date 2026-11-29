@@ -26,8 +26,15 @@ export function metresTyped(text: string): number | null {
   return Number.isFinite(n) && n >= 0.1 && n <= 1000 ? Math.round(n * 10) / 10 : NaN
 }
 
-/** Whether the forms ask for a length under the name: a cable by its name or category, or anything with a length already. */
-export const asksLength = (name: string, category: string, length: string) => length.trim() !== '' || isCable({ name, category })
+/**
+ * Whether the forms ask for a length under the name: a cable by its name or
+ * category, or anything that had a length when the form opened. The length
+ * the form opened with, not the one being typed: typing a length into the
+ * box under size used to move the box up under the name at the first key,
+ * taking the typing with it, so the box seemed to vanish and the length
+ * went unsaved (Colly, 29 November 2026, on the Absen Fly Bar).
+ */
+export const asksLength = (name: string, category: string, openedWith: string) => openedWith.trim() !== '' || isCable({ name, category })
 
 /**
  * The Length field for a product's form, under its name, with the length the
@@ -85,7 +92,7 @@ export function LengthFact({ m, models, mayChange }: { m: ModelView; models: rea
     if (n === null || Number.isNaN(n)) return refuse('The length is a number of metres, such as 10 or 0.5.')
     save(n)
   }
-  if (!isCable(m)) return null
+  if (!isCable(m) && m.lengthM === null) return null
   return (
     <div className="wide length-fact">
       <dt>Length</dt>

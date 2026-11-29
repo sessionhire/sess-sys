@@ -637,7 +637,7 @@ function NewProduct({ view, department }: { view: View; department: Department }
   const [f, setF] = useState(blank)
   const [whose, setWhose] = useState(whoseTypedOf())
   const [size, setSize] = useState(sizeTypedOf())
-  const cable = asksLength(f.name, f.category, size.length)
+  const cable = asksLength(f.name, f.category, '')
   const { run, error, refuse } = useAct()
   const submit = (e: FormEvent) => {
     e.preventDefault()
