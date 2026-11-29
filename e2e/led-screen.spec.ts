@@ -1153,7 +1153,7 @@ test('the frame rate and colour depth are two choices under a fold: counted into
   await page.goto(`/#jobs/job-${run}-show/pack`)
   await expect(page.locator('.conn')).toHaveText('Up to date')
   const plan = page.getByRole('region', { name: 'Wiring plan' })
-  await expect(plan).toContainText(`10 data lines from 1 × ${mx40}, counted for 50 Hz in 10-bit colour. No line has more than 24 panels.`)
+  await expect(plan).toContainText(`10 data lines from 1 × ${mx40}, counted for 50 Hz in 10-bit colour. Cabled from the top in whole columns: no line has more than 24 panels.`)
   await expect(plan).toContainText('The lines are counted for 50 Hz in 10-bit colour: a faster frame rate or a deeper colour may be more than they carry.')
   if (shots) {
     await page.waitForTimeout(900)

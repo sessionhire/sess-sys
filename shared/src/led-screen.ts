@@ -647,8 +647,9 @@ export interface ScreenPlan {
 }
 
 /**
- * What a wiring plan is drawn from: kept on the plan, so the lines are laid by the very figures that counted them and
- * the drawing never says another number than the quote.
+ * What a wiring plan is drawn from: kept on the plan, so the lines are laid by the very figures that counted them.
+ * Cabled the way the builder counted, the drawing has the quote's own numbers; cabled another way (ADR 0214) it says
+ * how many more or fewer that takes.
  */
 export interface PlanWires {
   cols: number
@@ -679,8 +680,37 @@ export interface PlanWires {
 /** A panel's place in a screen: its column from the audience's left and its row from the top, each counted from 0. */
 export type PanelAt = readonly [col: number, row: number]
 
-/** The end of the screen its cables reach it at: every data line and power circuit starts there. */
-export type ScreenFed = 'top' | 'bottom'
+/**
+ * The way a screen's data lines, or its power circuits, are cabled (ADR 0214): from one of its four edges, where every
+ * run then starts, or in the fewest runs whichever way those go. Left and right are as the plan is drawn, from behind:
+ * the left is the audience's right.
+ */
+export type CabledFrom = 'top' | 'bottom' | 'left' | 'right' | 'fewest'
+
+export const CABLED_FROM: readonly CabledFrom[] = ['top', 'bottom', 'left', 'right', 'fewest']
+
+/** The ways asked for on a plan, the data lines' and the power circuits' apart. Left out, the plan takes its own. */
+export interface WiringAsk {
+  data?: CabledFrom | undefined
+  power?: CabledFrom | undefined
+}
+
+/** How a screen's data lines, or its power circuits, are cabled on a plan. */
+export interface Cabled {
+  /** The way they're drawn, and the way the plan takes where nobody asks for another. */
+  from: CabledFrom
+  suggested: CabledFrom
+  /** One screen's runs that way, and what the quote counts it: its data lines as the builder counted them, its circuits at the fewest. */
+  runs: number
+  counted: number
+  /** Every run is whole columns of the screen, or whole rows. */
+  whole: 'columns' | 'rows' | null
+  /** One screen's runs that start or end off its edge, and those that start further in than the edge they're cabled from. */
+  off: number
+  startsIn: number
+  /** A way that was asked for and can't be cabled, with the runs one screen would take that way: it's drawn the suggested way. */
+  cant?: { from: CabledFrom; runs: number }
+}
 
 /** A box at the screen a line leaves by, and which of its outputs: a fibre converter, or the processor's maker's own box. */
 export interface WiredBox {
@@ -727,7 +757,9 @@ export interface WiredScreen {
 }
 
 export interface ScreenWiring {
-  fed: ScreenFed
+  /** How the data lines and the power circuits are cabled, each its own way; none where none is drawn. */
+  data: Cabled | null
+  power: Cabled | null
   /** Each screen in turn. */
   screens: WiredScreen[]
   /** The processors the lines leave, over every screen; none where no line is drawn. */
@@ -735,8 +767,10 @@ export interface ScreenWiring {
   /** The most panels on any one line, and on any one circuit. */
   mostOnLine: number
   mostOnCircuit: number
-  /** How many more circuits a screen takes in whole columns than the fewest the plan counted; none where it's drawn in the fewest. */
+  /** How many more circuits a screen takes than the fewest the plan counted, so that each is whole columns or rows; none where it's drawn in the fewest. */
   circuitsOver: number
+  /** The circuits, over every screen, that the distro on the quote has no way for: then none is given a way. */
+  waysShort: number
 }
 
 /** In order of preference: the lowest of each key first, the keys in turn. */
@@ -1676,18 +1710,32 @@ function partWay(can: Drives, cols: number, rows: number, panelW: number, panelH
   return { way: ways.find((w) => w.lines <= carries) ?? ways.at(-1)!, l }
 }
 
+/** An edge of the screen that a run starts at. */
+type Edge = Exclude<CabledFrom, 'fewest'>
+
+const upright = (from: Edge): from is 'top' | 'bottom' => from === 'top' || from === 'bottom'
+
+/** The side a run starts at where nobody asks for one: column 1's, the audience's left, which from behind is the right. */
+const USUAL_SIDE = 'right' satisfies Edge
+
 /**
- * The panels of a block in the order a cable runs through them, from the end the screen is fed at. Along its columns:
+ * The corner a run from an edge starts at. From the top or the bottom it is the block's first column, the audience's
+ * left; from a side it is the top. `first` is that first column's end: from behind, the right.
+ */
+const cornerOf = (from: Edge) => ({ top: from !== 'bottom', first: from !== 'left' })
+
+/**
+ * The panels of a block in the order a cable runs through them, from the corner it starts at. Along its columns:
  * through the first from that end to the far one, back through the next, and so on. Along its rows: through the row
  * at that end, back through the next one in.
  */
-function snake(col: number, row: number, cols: number, rows: number, fed: ScreenFed, along: 'columns' | 'rows'): PanelAt[] {
+function snake(col: number, row: number, cols: number, rows: number, at: { top: boolean; first: boolean }, along: 'columns' | 'rows'): PanelAt[] {
   const out: PanelAt[] = []
-  /** The rows in turn from the fed end. */
-  const fromFed = (i: number) => (fed === 'top' ? row + i : row + rows - 1 - i)
-  if (along === 'columns')
-    for (let c = 0; c < cols; c++) for (let i = 0; i < rows; i++) out.push([col + c, fromFed(c % 2 ? rows - 1 - i : i)])
-  else for (let i = 0; i < rows; i++) for (let c = 0; c < cols; c++) out.push([col + (i % 2 ? cols - 1 - c : c), fromFed(i)])
+  /** The columns and the rows in turn from the corner. */
+  const c = (i: number) => (at.first ? col + i : col + cols - 1 - i)
+  const r = (i: number) => (at.top ? row + i : row + rows - 1 - i)
+  if (along === 'columns') for (let x = 0; x < cols; x++) for (let i = 0; i < rows; i++) out.push([c(x), r(x % 2 ? rows - 1 - i : i)])
+  else for (let y = 0; y < rows; y++) for (let i = 0; i < cols; i++) out.push([c(y % 2 ? cols - 1 - i : i), r(y)])
   return out
 }
 
@@ -1702,18 +1750,29 @@ function cut<T>(run: readonly T[], parts: number): T[][] {
   return out
 }
 
+/** A part of a screen that one processor drives: all of it, unless the screen is more than one drives. */
+interface Block {
+  col: number
+  row: number
+  cols: number
+  rows: number
+}
+
+/** A part's lines where a line needn't be a tidy block: one run from an edge, along the columns or the rows, cut where a line is full. */
+function runOn(p: Block, runEach: number, from: Edge): PanelAt[][] {
+  const run = snake(p.col, p.row, p.cols, p.rows, cornerOf(from), upright(from) ? 'columns' : 'rows')
+  return Array.from({ length: Math.ceil(run.length / runEach) }, (_, i) => run.slice(i * runEach, (i + 1) * runEach))
+}
+
 /**
- * One part's data lines, each with its panels in the order the cable runs. Tidy blocks are numbered from the end the
- * screen is fed at and, across it, from the audience's left. A block runs along its columns, and a line of whole rows
- * along those where it is wider than it's tall. Lines that needn't be tidy blocks are one run along the columns, cut
- * where a line is full.
+ * One part's data lines from the top or the bottom, each with its panels in the order the cable runs. Tidy blocks are
+ * numbered from the end the screen is fed at and, across it, from the audience's left. A block runs along its columns,
+ * and a line of whole rows along those where it is wider than it's tall. Lines that needn't be tidy blocks are one run
+ * along the columns, cut where a line is full.
  */
-function linesLaid(p: { col: number; row: number; cols: number; rows: number }, way: Way, runEach: number, fed: ScreenFed): PanelAt[][] {
+function linesLaid(p: Block, way: Way, runEach: number, fed: 'top' | 'bottom'): PanelAt[][] {
   // Only where that is the count the plan took: a way of last resort is laid in its tidy blocks.
-  if (way.runsOn && runEach >= 1 && Math.ceil((p.cols * p.rows) / runEach) === way.lines) {
-    const run = snake(p.col, p.row, p.cols, p.rows, fed, 'columns')
-    return Array.from({ length: way.lines }, (_, i) => run.slice(i * runEach, (i + 1) * runEach))
-  }
+  if (way.runsOn && runEach >= 1 && Math.ceil((p.cols * p.rows) / runEach) === way.lines) return runOn(p, runEach, fed)
   if (!way.laid) return []
   const widths = sizesOf(p.cols, way.laid.across)
   const heights = sizesOf(p.rows, way.laid.down)
@@ -1725,7 +1784,7 @@ function linesLaid(p: { col: number; row: number; cols: number; rows: number }, 
     let col = p.col
     for (const wide of widths) {
       // A line of whole rows runs along them where that is its longer side, as its cable would.
-      out.push(snake(col, row, wide, tall, fed, way.laid.across === 1 && way.laid.down > 1 && wide > tall ? 'rows' : 'columns'))
+      out.push(snake(col, row, wide, tall, cornerOf(fed), way.laid.across === 1 && way.laid.down > 1 && wide > tall ? 'rows' : 'columns'))
       col += wide
     }
     down += tall
@@ -1734,18 +1793,80 @@ function linesLaid(p: { col: number; row: number; cols: number; rows: number }, 
 }
 
 /**
- * The crew's wiring plan (ADR 0212): every screen's data lines and power circuits, each with the panels it takes in the
- * order its cable runs, laid out by the figures the plan counted with. It is a first pass to cable from, as the plan is
- * a first pass to quote from.
+ * The tidy ways to lay a part's lines from a side: `tidyWays` with the screen turned on its side, so whole rows first,
+ * as many to a line as it carries, then the rows cut in two and so on, and the fewest lines last. Not the rows cut so
+ * short that each line is whole columns taller than they're wide: that is cabled from the top or the bottom, and no way
+ * from a side.
+ */
+function tidyAcross(can: Pick<Drives, 'line' | 'thin'>, cols: number, rows: number, panelW: number, panelH: number): Laid[] {
+  const panel = Math.max(panelW, can.thin ?? 0) * panelH
+  return tidyWays(rows, cols, panel, can.line ?? PORT_PIXELS)
+    .map((t) => ({ lines: t.lines, across: t.down, down: t.across, colsEach: t.rowsEach, rowsEach: t.colsEach }))
+    .filter((t) => t.across === 1 || t.down > 1 || t.colsEach >= t.rowsEach)
+}
+
+/**
+ * One part's data lines from a side, in tidy blocks: `linesLaid` turned on its side. Blocks are numbered from the side
+ * the screen is fed at and, down it, from the top, and each runs along its rows.
+ */
+function linesAcross(p: Block, laid: Laid, from: 'left' | 'right'): PanelAt[][] {
+  const widths = sizesOf(p.cols, laid.across)
+  const heights = sizesOf(p.rows, laid.down)
+  const out: PanelAt[][] = []
+  // The strip at the fed side first: its blocks from the top. The right, from behind, is the part's first column.
+  let across = 0
+  for (const wide of widths) {
+    const col = from === 'right' ? p.col + across : p.col + p.cols - across - wide
+    let row = p.row
+    for (const tall of heights) {
+      out.push(snake(col, row, wide, tall, cornerOf(from), 'rows'))
+      row += tall
+    }
+    across += wide
+  }
+  return out
+}
+
+/** Whether every run is whole columns of a screen, or whole rows: all of each one it touches. The one asked first is said where both are so. */
+function wholeOf(runs: readonly (readonly PanelAt[])[], cols: number, rows: number, first: 'columns' | 'rows'): 'columns' | 'rows' | null {
+  const all = (of: 'columns' | 'rows') => {
+    const long = of === 'columns' ? rows : cols
+    return runs.every((run) => run.length % long === 0 && new Set(run.map((p) => p[of === 'columns' ? 0 : 1])).size === run.length / long)
+  }
+  const second = first === 'columns' ? 'rows' : 'columns'
+  return all(first) ? first : all(second) ? second : null
+}
+
+/**
+ * The crew's wiring plan (ADR 0212, and its ways of cabling ADR 0214): every screen's data lines and power circuits,
+ * each with the panels it takes in the order its cable runs, laid out by the figures the plan counted with. It is a
+ * first pass to cable from, as the plan is a first pass to quote from.
+ *
+ * A run starts at the edge it is cabled from and ends on an edge of the screen wherever the kit on the quote carries it
+ * that way. The data lines are laid as the builder counted them, from the end the cables come from: the top of a hung
+ * screen, the bottom of a ground-stacked one. Where that leaves a line starting further in or ending off an edge, and
+ * from a side none does in no more lines, they're laid from the side. A power circuit takes whole columns from that end
+ * where a column fits one and the distro has the ways, else whole rows from a side likewise, and else the fewest
+ * circuits carry on from one column into the next. `ask` lays either another way: from any edge, or in the fewest runs.
  *
  * A line's port is its number on its own processor. A backup goes back into a second port: by fibre the same port in
  * the second half of the processor's, so the backups ride converters and fibres of their own; otherwise the next ports
- * after the lines, so no port, and no box of the maker's, is left idle between them. A circuit takes whole columns
- * where a column fits one and the distro has the ways, and else the fewest circuits carry on from one column into the next.
+ * after the lines, so no port, and no box of the maker's, is left idle between them.
  */
-export function screenWiring(w: PlanWires, fed: ScreenFed = w.stands === 'ground' ? 'bottom' : 'top'): ScreenWiring {
+export function screenWiring(w: PlanWires, ask: WiringAsk = {}): ScreenWiring {
   const screens: WiredScreen[] = Array.from({ length: w.count }, () => ({ parts: [], circuits: [] }))
+  /** The end a screen's cables come from. */
+  const usualEnd = w.stands === 'ground' ? 'bottom' : 'top'
+  const onEdge = ([c, r]: PanelAt) => c === 0 || c === w.cols - 1 || r === 0 || r === w.rows - 1
+  /** How many of some runs' ends, the first panel and the last, are off the screen's edge. */
+  const endsOff = (runs: readonly PanelAt[][]) => runs.reduce((n, run) => n + (run.length ? Number(!onEdge(run[0]!)) + Number(!onEdge(run.at(-1)!)) : 0), 0)
+  /** What a plan says of where its runs start and end: how many have an end off the edge, and how many cabled from an edge start further in than it. */
+  const edges = (runs: readonly PanelAt[][], from: CabledFrom): Pick<Cabled, 'off' | 'startsIn'> => ({
+    off: runs.filter((run) => run.length && !(onEdge(run[0]!) && onEdge(run.at(-1)!))).length,
+    startsIn: from === 'fewest' ? 0 : runs.filter(([first]) => first && (upright(from) ? first[1] !== (from === 'top' ? 0 : w.rows - 1) : first[0] !== (from === 'right' ? 0 : w.cols - 1))).length,
+  })
   let units = 0
+  let data: Cabled | null = null
   if (w.picture) {
     const s: Picture = { cols: w.cols, rows: w.rows, ...w.picture }
     const panelW = s.pixelsW / s.cols
@@ -1754,8 +1875,10 @@ export function screenWiring(w: PlanWires, fed: ScreenFed = w.stands === 'ground
     const carries = can ? carriedBy(portsOf(can, w.byFibre), w.backed) : Infinity
     // A processor with a single port has no second one for a backup to go back into: none is drawn, and the plan says so.
     const backed = w.backed && !(can && onePort(can))
-    /** Each screen's parts: the processor that drives it, the port before its first line, and the way its lines are laid. */
-    const laid: { unit: number; before: number; col: number; row: number; cols: number; rows: number; way: Way; runEach: number }[][] = []
+    /** One screen's parts, every screen alike: the way each part's lines were counted, and the ports its processor has for them. */
+    const parts: (Block & { way: Way; l: Lines; ports: number })[] = []
+    /** The processor that drives each part of each screen. */
+    const unitOf: number[][] = []
     if (!can || !breaks(can, s.cols, s.rows, panelW, panelH, carries)) {
       // With no processor to go by the lines are laid by the planning figure, and numbered on from one screen to the next.
       const one = can ? wholeScreens(can, s, w.count, carries) : null
@@ -1763,31 +1886,84 @@ export function screenWiring(w: PlanWires, fed: ScreenFed = w.stands === 'ground
       const way = one?.way ?? waysToLay(l)[0]!
       const each = one?.each ?? w.count
       units = one?.units ?? 1
-      for (let i = 0; i < w.count; i++) laid.push([{ unit: Math.floor(i / each) + 1, before: (i % each) * way.lines, col: 0, row: 0, cols: s.cols, rows: s.rows, way, runEach: l.runEach }])
+      // One processor's ports are shared between the screens it drives: as many as it can, or all there are.
+      parts.push({ col: 0, row: 0, cols: s.cols, rows: s.rows, way, l, ports: Math.floor(carries / Math.min(each, w.count)) })
+      for (let i = 0; i < w.count; i++) unitOf.push([Math.floor(i / each) + 1])
     } else {
       const best = splitFor(can, s, carries)
       const widths = sizesOf(s.cols, best.across)
       const heights = sizesOf(s.rows, best.down)
       units = widths.length * heights.length * w.count
-      for (let i = 0; i < w.count; i++) {
-        const parts: (typeof laid)[number] = []
-        let row = 0
-        for (const tall of heights) {
-          let col = 0
-          for (const wide of widths) {
-            const { way, l } = partWay(can, wide, tall, panelW, panelH, carries)
-            parts.push({ unit: i * widths.length * heights.length + parts.length + 1, before: 0, col, row, cols: wide, rows: tall, way, runEach: l.runEach })
-            col += wide
-          }
-          row += tall
+      let row = 0
+      for (const tall of heights) {
+        let col = 0
+        for (const wide of widths) {
+          parts.push({ col, row, cols: wide, rows: tall, ...partWay(can, wide, tall, panelW, panelH, carries), ports: carries })
+          col += wide
         }
-        laid.push(parts)
+        row += tall
       }
+      for (let i = 0; i < w.count; i++) unitOf.push(parts.map((_, j) => i * parts.length + j + 1))
     }
-    const runs = laid.map((parts) => parts.map((p) => linesLaid(p, p.way, p.runEach, fed)))
+    /** The tidy ways to lay each part's lines from a side. */
+    const sides = parts.map((p) => tidyAcross(can ?? { line: w.perLine }, p.cols, p.rows, panelW, panelH))
+    /** The lines a part takes where a line needn't be a tidy block; none where it must. */
+    const running = (p: (typeof parts)[number]) => (p.l.runEach >= 1 ? Math.ceil((p.cols * p.rows) / p.l.runEach) : Infinity)
+    /**
+     * A part's lines in the fewest it takes, whichever way they then go. Of the ways that are the fewest it is the one
+     * with the fewest ends off an edge of the screen, each part from whichever edge that is: so the two halves of a
+     * screen that two processors drive are each cabled from their own side. Between ways alike in both, the usual end
+     * comes before the usual side, and those before the far side and the far end.
+     */
+    const inFewest = (p: (typeof parts)[number], j: number): PanelAt[][] => {
+      const tidy = p.l.ways.at(-1)
+      const side = sides[j]!.at(-1)
+      const onward = (from: Edge) => (p.l.runEach >= 1 ? [runOn(p, p.l.runEach, from)] : [])
+      const ways = ([usualEnd, USUAL_SIDE, 'left', usualEnd === 'top' ? 'bottom' : 'top'] as const)
+        .flatMap((from) =>
+          upright(from)
+            ? [linesLaid(p, p.way, p.l.runEach, from), ...(tidy ? [linesLaid(p, { lines: tidy.lines, laid: tidy, runsOn: false }, 0, from)] : []), ...onward(from)]
+            : [...(side ? [linesAcross(p, side, from)] : []), ...onward(from)]
+        )
+        .filter((runs) => runs.length)
+      return preferred(ways, (runs) => runs.length, endsOff)[0] ?? []
+    }
+    /** One screen's lines, part by part, cabled a way. Null where a part can't be: its processor hasn't the ports. */
+    const layAs = (from: CabledFrom): PanelAt[][][] | null => {
+      const out: PanelAt[][][] = []
+      for (const [j, p] of parts.entries()) {
+        if (from === 'fewest') out.push(inFewest(p, j))
+        else if (upright(from)) out.push(linesLaid(p, p.way, p.l.runEach, from))
+        else {
+          // From a side: the first tidy way its processor has the ports for, whole rows before the rows cut shorter; then,
+          // where a line needn't be a tidy block, one run along the rows.
+          const side = sides[j]!.find((x) => x.lines <= p.ports)
+          if (side) out.push(linesAcross(p, side, from))
+          else if (running(p) <= p.ports) out.push(runOn(p, p.l.runEach, from))
+          else return null
+        }
+      }
+      return out
+    }
+    const total = (runs: readonly PanelAt[][][]) => runs.reduce((n, r) => n + r.length, 0)
+    const counted = layAs(usualEnd)!
+    /** What a plan would rather not have: the lines that don't start at the edge they're cabled from, or have an end off the screen's edge. */
+    const astray = (runs: readonly PanelAt[][][], from: CabledFrom) => {
+      const e = edges(runs.flat(), from)
+      return e.off + e.startsIn
+    }
+    let suggested: CabledFrom = usualEnd
+    if (astray(counted, usualEnd)) {
+      const side = layAs(USUAL_SIDE)
+      if (side && !astray(side, USUAL_SIDE) && total(side) <= total(counted)) suggested = USUAL_SIDE
+    }
+    const asked = ask.data ?? suggested
+    const tried = layAs(asked)
+    const from = tried ? asked : suggested
+    const drawn = tried ?? layAs(suggested)!
     /** The lines each processor carries, and the lines on the processors before it. */
     const onUnit = new Map<number, number>()
-    laid.forEach((parts, i) => parts.forEach((p, j) => onUnit.set(p.unit, (onUnit.get(p.unit) ?? 0) + runs[i]![j]!.length)))
+    unitOf.forEach((of) => of.forEach((unit, j) => onUnit.set(unit, (onUnit.get(unit) ?? 0) + drawn[j]!.length)))
     const beforeUnit = new Map<number, number>()
     let sofar = 0
     for (let u = 1; u <= units; u++) {
@@ -1812,59 +1988,103 @@ export function screenWiring(w: PlanWires, fed: ScreenFed = w.stands === 'ground
       }
       return can?.box ? { n: Math.ceil(port / can.box.lines), out: ((port - 1) % can.box.lines) + 1 } : undefined
     }
-    laid.forEach((parts, i) =>
-      parts.forEach((p, j) => {
-        const lines = runs[i]![j]!.map((panels, k): WiredLine => {
-          const port = p.before + k + 1
-          const box = boxOf(p.unit, port)
+    /** The last port taken on each processor: its lines number on from one of its screens to the next. */
+    const taken = new Map<number, number>()
+    unitOf.forEach((of, i) =>
+      of.forEach((unit, j) => {
+        const p = parts[j]!
+        const lines = drawn[j]!.map((panels): WiredLine => {
+          const port = (taken.get(unit) ?? 0) + 1
+          taken.set(unit, port)
+          const box = boxOf(unit, port)
           if (!backed) return { port, ...(box ? { box } : {}), panels }
           // By fibre the backup's port is the same one in the second half, and its converter the same one of a second set.
-          const back = w.byFibre && Number.isFinite(carries) ? port + carries : (onUnit.get(p.unit) ?? 0) + port
-          const backBox = w.byFibre ? box : boxOf(p.unit, back)
+          const back = w.byFibre && Number.isFinite(carries) ? port + carries : (onUnit.get(unit) ?? 0) + port
+          const backBox = w.byFibre ? box : boxOf(unit, back)
           return { port, back, ...(box ? { box } : {}), ...(backBox ? { backBox } : {}), panels }
         })
-        screens[i]!.parts.push({ unit: p.unit, col: p.col, row: p.row, cols: p.cols, rows: p.rows, lines })
+        screens[i]!.parts.push({ unit, col: p.col, row: p.row, cols: p.cols, rows: p.rows, lines })
       })
     )
+    if (drawn.every((runs) => runs.length)) {
+      /** What one screen would take from the side that was asked for: the fewest its lines come to that way. */
+      const wanted = parts.reduce((n, p, j) => n + Math.min(sides[j]!.at(-1)?.lines ?? Infinity, running(p)), 0)
+      data = {
+        from,
+        suggested,
+        runs: total(drawn),
+        counted: total(counted),
+        whole: wholeOf(drawn.flat(), w.cols, w.rows, from === 'left' || from === 'right' ? 'rows' : 'columns'),
+        ...edges(drawn.flat(), from),
+        ...(tried ? {} : { cant: { from: asked, runs: Number.isFinite(wanted) ? wanted : 0 } }),
+      }
+    }
   }
+  let power: Cabled | null = null
   let circuitsOver = 0
+  let waysShort = 0
   if (w.panelW) {
     const panels = w.cols * w.rows
     const perCircuit = Math.max(1, Math.floor(CIRCUIT_W / w.panelW))
-    /** The fewest circuits a screen takes, as the plan counts them, and what it takes in whole columns. */
+    /** The fewest circuits a screen takes, as the plan counts them. */
     const fewest = Math.ceil(panels / perCircuit)
-    const colsEach = Math.floor(perCircuit / w.rows)
-    const whole = colsEach >= 1 ? Math.ceil(w.cols / colsEach) : 0
-    // Whole columns are how a crew feeds a screen from one edge: taken wherever the distro on the quote has the ways for
-    // them, though it be a circuit or two more than the fewest.
     const room = w.distro?.ways ? w.distro.ways * Math.max(1, w.distro.qty) : Infinity
-    const tidy = whole > 0 && (whole === fewest || whole * w.count <= room)
-    const circuits = tidy ? whole : fewest
+    /** A screen's circuits from an edge: whole columns to a circuit from the top or the bottom, whole rows from a side. */
+    const fromEdge = (from: Edge): PanelAt[][] => {
+      const tall = upright(from)
+      const long = tall ? w.rows : w.cols
+      const many = tall ? w.cols : w.rows
+      const strip = (at: number, n: number) => (tall ? snake(at, 0, n, w.rows, cornerOf(from), 'columns') : snake(0, at, w.cols, n, cornerOf(from), 'rows'))
+      // One column alone, or one row, is more than a circuit feeds: each is cut on its own into as few as feed it, so
+      // that no circuit runs on from one into the next.
+      if (long > perCircuit) return Array.from({ length: many }, (_, i) => cut(strip(i, 1), Math.ceil(long / perCircuit))).flat()
+      let at = 0
+      return sizesOf(many, Math.ceil(many / Math.floor(perCircuit / long))).map((n) => {
+        const run = strip(at, n)
+        at += n
+        return run
+      })
+    }
+    /** In the fewest: from the usual end or the usual side where either is the fewest already, and else one run along the columns from the usual end, cut evenly, each circuit carrying on from one column into the next. */
+    const inFewest = (): PanelAt[][] => {
+      for (const from of [usualEnd, USUAL_SIDE] as const) {
+        const runs = fromEdge(from)
+        if (runs.length === fewest) return runs
+      }
+      return cut(snake(0, 0, w.cols, w.rows, cornerOf(usualEnd), 'columns'), fewest)
+    }
+    /** Whole columns, or whole rows, are how a crew feeds a screen from one edge: taken wherever that is the fewest, or the distro on the quote has the ways for a circuit or two more. */
+    const carried = (from: Edge) => {
+      if ((upright(from) ? w.rows : w.cols) > perCircuit) return false
+      const circuits = fromEdge(from).length
+      return circuits === fewest || circuits * w.count <= room
+    }
+    const suggested: CabledFrom = carried(usualEnd) ? usualEnd : carried(USUAL_SIDE) ? USUAL_SIDE : 'fewest'
+    const from = ask.power ?? suggested
+    const runs = from === 'fewest' ? inFewest() : fromEdge(from)
+    const circuits = runs.length
     circuitsOver = circuits - fewest
+    // More circuits than the distro on the quote has ways: none is given a way, and the plan says how many it's short.
+    waysShort = Math.max(0, circuits * w.count - room)
+    const ways = waysShort ? undefined : w.distro?.ways
     screens.forEach((screen, i) => {
-      let col = 0
-      const runs = tidy
-        ? sizesOf(w.cols, circuits).map((wide) => {
-            const run = snake(col, 0, wide, w.rows, fed, 'columns')
-            col += wide
-            return run
-          })
-        : cut(snake(0, 0, w.cols, w.rows, fed, 'columns'), circuits)
       screen.circuits = runs.map((run, k) => {
         const n = i * circuits + k + 1
-        const ways = w.distro?.ways
         return { n, ...(ways ? { way: { distro: Math.ceil(n / ways), way: ((n - 1) % ways) + 1 } } : {}), panels: run, watts: run.length * w.panelW! }
       })
     })
+    power = { from, suggested, runs: circuits, counted: fewest, whole: wholeOf(runs, w.cols, w.rows, from === 'left' || from === 'right' ? 'rows' : 'columns'), ...edges(runs, from) }
   }
   const most = (lists: PanelAt[][]) => lists.reduce((n, l) => Math.max(n, l.length), 0)
   return {
-    fed,
+    data,
+    power,
     screens,
     units: screens.some((x) => x.parts.some((p) => p.lines.length)) ? units : 0,
     mostOnLine: most(screens.flatMap((x) => x.parts.flatMap((p) => p.lines.map((l) => l.panels)))),
     mostOnCircuit: most(screens.flatMap((x) => x.circuits.map((c) => c.panels))),
     circuitsOver,
+    waysShort,
   }
 }
 

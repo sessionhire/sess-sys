@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { quoteToWire, type PanelFacts } from '../src/index.ts'
-import { CIRCUIT_W, keptPlan, PORT_PIXELS, screenPlan, screenWiring, type PanelAt, type ScreenPicks, type ScreenProduct, type ScreenWiring } from '../src/led-screen.ts'
-import { MOST_WIRED_PANELS, quoteWiring, screensOn, wiringPaper, wiringSheet, type WiringLine } from '../src/led-wiring.ts'
+import { CIRCUIT_W, keptPlan, PORT_PIXELS, screenPlan, screenWiring, type CabledFrom, type PanelAt, type ScreenPicks, type ScreenProduct, type ScreenWiring, type WiringAsk } from '../src/led-screen.ts'
+import { CABLED_FROM, CABLED_LABEL, cabledFrom, MOST_WIRED_PANELS, quoteWiring, screensOn, wiringPaper, wiringSheet, type WiringLine } from '../src/led-wiring.ts'
 
 /**
  * The crew's wiring plan (ADR 0212): every data line and power circuit of a screen laid out by the figures that counted
- * it, and the same said in words and drawn from behind. Against a stock list named as a hire company's is.
+ * it, and the same said in words and drawn from behind. Each is cabled one of five ways (ADR 0214): from an edge of the
+ * screen, or in the fewest. Against a stock list named as a hire company's is.
  */
 
 const product = (name: string, more: Partial<ScreenProduct> = {}): ScreenProduct => ({
@@ -24,6 +25,8 @@ const filed = { department: 'video', category: 'LED Processor' } as const
 // Half a metre square at 3.9 mm, 160 W, on a card every NovaStar processor drives.
 const HALF: PanelFacts = { widthMm: 500, heightMm: 500, pixelsW: 128, pixelsH: 128, card: 'A8s' }
 const absen = product('Absen NT 3.9', { ...video, weightKg: 7.5, powerW: 160, panel: HALF })
+// The same panel where the most one draws is 147 W: 20 to a circuit, which is how many a crew puts on one.
+const lean = product('Absen PL 3.9', { ...video, weightKg: 7.5, powerW: 147, panel: HALF })
 // ROE's V4ST as its brochure gives it, on Brompton cards: a metre square, 700 W.
 const v4st = product('ROE Vanish V4ST', { ...video, dryHire: true, weightKg: 27.5, powerW: 700, panel: { widthMm: 1000, heightMm: 1000, pixelsW: 216, pixelsH: 216, card: 'Brompton' } })
 const [vx4s, mx30, mx40] = ['Novastar VX4S', 'Novastar MX30', 'Novastar MX40'].map((name) => product(name, filed)) as [ScreenProduct, ScreenProduct, ScreenProduct]
@@ -31,7 +34,7 @@ const reel = product('Cat 5 reel', { department: 'other', category: 'Cables', le
 const cvt = product('Novastar CVT Pro', { department: 'video', category: '' })
 const fibre = product('Single Mode Fibre', { ...video, lengthM: 100 })
 const distro = product('SES 18 way video distro', { department: 'power', category: 'Power' })
-const held = [absen, distro, vx4s, product('Novastar pro HD', filed), mx30, mx40, product('Novastar UHD Jnr', filed), reel]
+const held = [absen, lean, distro, vx4s, product('Novastar pro HD', filed), mx30, mx40, product('Novastar UHD Jnr', filed), reel]
 const wired = [...held, cvt, fibre]
 
 const planOf = (cols: number, rows: number, more: { count?: number; fibre?: boolean; backup?: boolean; stands?: 'hung' | 'ground'; list?: ScreenProduct[]; picks?: ScreenPicks; panel?: ScreenProduct } = {}) => {
@@ -39,6 +42,7 @@ const planOf = (cols: number, rows: number, more: { count?: number; fibre?: bool
   return screenPlan({ panel, facts: panel.panel!, cols, rows, count: more.count ?? 1, stands: more.stands ?? 'hung', ...(more.fibre ? { fibre: true } : {}), ...(more.backup ? { backup: true } : {}) }, more.list ?? held, more.picks ?? {})
 }
 const wiringOf = (...of: Parameters<typeof planOf>) => screenWiring(planOf(...of).wires)
+const EDGES = ['top', 'bottom', 'left', 'right'] as const
 /** A screen's lines as "port/backup first>last panels", and its circuits as "way first>last panels". */
 const linesOf = (w: ScreenWiring, screen = 0) => w.screens[screen]!.parts.flatMap((p) => p.lines.map((l) => `${l.port}${l.back ? `/${l.back}` : ''} ${l.panels[0]}>${l.panels.at(-1)} ${l.panels.length}`))
 const circuitsOf = (w: ScreenWiring, screen = 0) => w.screens[screen]!.circuits.map((c) => `${c.way ? `${c.way.distro}.${c.way.way}` : `#${c.n}`} ${c.panels[0]}>${c.panels.at(-1)} ${c.panels.length}`)
@@ -46,7 +50,7 @@ const near = (a: PanelAt, b: PanelAt) => Math.abs(a[0] - b[0]) + Math.abs(a[1] -
 
 describe("the crew's wiring plan", () => {
   it(
-    'lays exactly what the plan counted, over thousands of screens',
+    'lays every panel on one line and one circuit, each of the five ways, over thousands of screens',
     () => {
       const sizes: [string, PanelFacts, number][] = [
         ['half', HALF, 160],
@@ -57,7 +61,11 @@ describe("the crew's wiring plan", () => {
       ]
       const processors = ['Novastar VX4S', 'Novastar MX40', 'Novastar UHD Jnr', 'Brompton Tessera SX40', 'Brompton Tessera T1', 'Colorlight X16', 'Mystery box processor'].map((n) => product(n, filed))
       const bad: string[] = []
-      const seen = { screens: 0, split: 0, shared: 0, carriedOn: 0, boxed: 0, tidied: 0 }
+      const seen = { screens: 0, split: 0, shared: 0, carriedOn: 0, boxed: 0, tidied: 0, fromSide: 0, cant: 0, fewer: 0, more: 0, inRows: 0, short: 0, offEdge: 0 }
+      // Each screen is asked a way for its lines and a way for its circuits, or none, in an order that mixes them all.
+      const WAYS: (CabledFrom | undefined)[] = [undefined, ...CABLED_FROM]
+      let turn = 7
+      const next = () => WAYS[(turn = (turn * 1103515245 + 12345) % 2147483648) % WAYS.length]
       for (const [name, facts, powerW] of sizes) {
         const panel = product(`Panel ${name}`, { ...video, powerW, panel: facts })
         for (const processor of [...processors, null])
@@ -67,27 +75,99 @@ describe("the crew's wiring plan", () => {
                 for (const [byFibre, backup] of [[false, false], [true, false], [false, true], [true, true]] as const) {
                   const plan = screenPlan({ panel, facts, cols, rows, count, stands: 'hung', fibre: byFibre, backup }, [panel, distro, reel, cvt, fibre, ...(processor ? processors : [])], processor ? { processor: processor.id } : {})
                   const w = plan.wires
-                  const wiring = screenWiring(w, (cols + rows) % 2 ? 'top' : 'bottom')
-                  const tag = `${name} ${processor?.name ?? 'to hire'} ${cols}×${rows} ×${count}${byFibre ? ' fibre' : ''}${backup ? ' backup' : ''}`
+                  const ask: WiringAsk = { data: next(), power: next() }
+                  const wiring = screenWiring(w, ask)
+                  const tag = `${name} ${processor?.name ?? 'to hire'} ${cols}×${rows} ×${count}${byFibre ? ' fibre' : ''}${backup ? ' backup' : ''}, data ${ask.data ?? 'as it comes'}, power ${ask.power ?? 'as it comes'}`
                   seen.screens++
                   const perLine = w.can?.line ?? PORT_PIXELS
                   const panelPixels = Math.max(facts.pixelsW!, w.can?.thin ?? 0) * facts.pixelsH!
                   const ports = w.can ? w.can.ports + (w.byFibre ? (w.can.byFibre ?? 0) : 0) : Infinity
                   const onePort = !!w.can && w.can.ports + (w.can.byFibre ?? 0) < 2
+                  const onEdge = ([c, r]: PanelAt) => c === 0 || c === cols - 1 || r === 0 || r === rows - 1
+                  /** Said of some runs cabled a way, worked out apart from the plan: those with an end off the edge, and those that start further in than the edge they're cabled from. */
+                  const edges = (runs: PanelAt[][], from: CabledFrom) => ({
+                    off: runs.filter((run) => !onEdge(run[0]!) || !onEdge(run.at(-1)!)).length,
+                    startsIn: runs.filter((run) => {
+                      const [c, r] = run[0]!
+                      return from === 'top' ? r !== 0 : from === 'bottom' ? r !== rows - 1 : from === 'right' ? c !== 0 : from === 'left' ? c !== cols - 1 : false
+                    }).length,
+                  })
+                  /** The corner of a block that a run from an edge starts at: its first column, the audience's left, or from the left as it's drawn its last. */
+                  const corner = (from: CabledFrom, b: { col: number; row: number; cols: number; rows: number }) => [from === 'left' ? b.col + b.cols - 1 : b.col, from === 'bottom' ? b.row + b.rows - 1 : b.row].join()
+
+                  // The power circuits, which are drawn whether or not a line is.
+                  const pw = wiring.power!
+                  const perCircuit = Math.floor(CIRCUIT_W / powerW)
+                  const room = w.distro?.ways ? w.distro.ways * w.distro.qty : Infinity
+                  if (pw.from !== (ask.power ?? pw.suggested)) bad.push(`${tag}: its circuits are cabled ${pw.from}`)
+                  if (pw.counted !== plan.facts.circuits || wiring.circuitsOver !== pw.runs - pw.counted || wiring.circuitsOver < 0) bad.push(`${tag}: ${pw.runs} circuits, the plan ${plan.facts.circuits}`)
+                  if (wiring.waysShort !== Math.max(0, pw.runs * count - room)) bad.push(`${tag}: ${wiring.waysShort} ways short`)
+                  // In the fewest it is the fewest. The plan's own way is that, or whole columns or rows the distro has the ways for.
+                  if (pw.from === 'fewest' && wiring.circuitsOver) bad.push(`${tag}: more circuits than the fewest, in the fewest`)
+                  if (!ask.power && wiring.circuitsOver && (!pw.whole || wiring.waysShort)) bad.push(`${tag}: more circuits than the fewest, and not for whole columns or rows the distro has ways for`)
+                  if (!ask.power && pw.from !== 'fewest' && (pw.off || pw.startsIn)) bad.push(`${tag}: the plan takes circuits ${pw.from} that leave the edge`)
+                  for (const screen of wiring.screens) {
+                    const circuits = screen.circuits.map((c) => c.panels)
+                    if (circuits.length !== pw.runs) bad.push(`${tag}: ${circuits.length} circuits drawn, ${pw.runs} said`)
+                    const fed = new Set<string>()
+                    for (const c of screen.circuits) {
+                      if (c.watts > CIRCUIT_W) bad.push(`${tag}: a circuit over 16 A at four fifths`)
+                      if (!!c.way !== (Number.isFinite(room) && !wiring.waysShort)) bad.push(`${tag}: a circuit's way`)
+                      if (c.way && (c.way.distro > w.distro!.qty || c.way.way > w.distro!.ways!)) bad.push(`${tag}: way ${c.way.distro}.${c.way.way}`)
+                      c.panels.forEach((at, i) => {
+                        if (fed.has(at.join())) bad.push(`${tag}: a panel on two circuits`)
+                        fed.add(at.join())
+                        if (i && !near(c.panels[i - 1]!, at)) bad.push(`${tag}: a circuit jumps a panel`)
+                      })
+                    }
+                    if (fed.size !== cols * rows) bad.push(`${tag}: ${fed.size} of ${cols * rows} panels on a circuit`)
+                    const said = edges(circuits, pw.from)
+                    if (said.off !== pw.off || said.startsIn !== pw.startsIn) bad.push(`${tag}: ${pw.off} circuits off the edge and ${pw.startsIn} starting further in, where it is ${said.off} and ${said.startsIn}`)
+                    if (pw.from !== 'fewest') {
+                      const upright = pw.from === 'top' || pw.from === 'bottom'
+                      if (circuits[0]![0]!.join() !== corner(pw.from, { col: 0, row: 0, cols, rows })) bad.push(`${tag}: the first circuit starts at ${circuits[0]![0]}`)
+                      // Whole columns from the top or the bottom, whole rows from a side; and where one of those is more than
+                      // a circuit feeds, no circuit leaves the one it starts in.
+                      if ((upright ? rows : cols) <= perCircuit ? pw.whole !== (upright ? 'columns' : 'rows') : circuits.some((c) => new Set(c.map((at) => at[upright ? 0 : 1])).size > 1)) bad.push(`${tag}: circuits ${pw.from} that aren't whole ${upright ? 'columns' : 'rows'}`)
+                    }
+                  }
+                  if (wiring.circuitsOver) seen.tidied++
+                  if (wiring.waysShort) seen.short++
+                  if (!ask.power && (pw.from === 'left' || pw.from === 'right')) seen.inRows++
+
                   // One panel alone more than a line carries: no line is drawn, and that is all that isn't.
                   if (wiring.screens[0]!.parts.some((p) => !p.lines.length)) {
                     if (panelPixels <= perLine) bad.push(`${tag}: no lines though a panel fits one`)
+                    if (wiring.data) bad.push(`${tag}: says how lines are cabled that aren't drawn`)
                     continue
                   }
+                  const d = wiring.data!
+                  const quoted = plan.lines!
                   const row = plan.rows.find((r) => r.part === 'processor')!
                   if (w.can && row.chosen && wiring.units !== row.items[0]!.qty) bad.push(`${tag}: ${wiring.units} processors, the plan ${row.items[0]!.qty}`)
+                  // Drawn the way asked, or the plan's own: and a way a processor hasn't the ports for is from a side, and said.
+                  if (d.from !== (d.cant ? d.suggested : (ask.data ?? d.suggested))) bad.push(`${tag}: its lines are cabled ${d.from}`)
+                  if (d.cant && (d.cant.from !== ask.data || (ask.data !== 'left' && ask.data !== 'right') || d.cant.runs <= ports / (backup && !onePort ? 2 : 1) / count)) bad.push(`${tag}: can't be cabled ${d.cant.from} in ${d.cant.runs}`)
+                  if (d.counted !== quoted) bad.push(`${tag}: counted ${d.counted} lines, the plan ${quoted}`)
+                  // From the top or the bottom the lines are the ones the quote counted. The plan's own way, and the fewest, are never more.
+                  if ((d.from === 'top' || d.from === 'bottom') && d.runs !== quoted) bad.push(`${tag}: ${d.runs} lines ${d.from}, the plan ${quoted}`)
+                  if ((d.from === d.suggested || d.from === 'fewest') && d.runs > quoted) bad.push(`${tag}: ${d.runs} lines ${d.from}, more than the plan's ${quoted}`)
+                  // The plan takes a side only where every line then starts at it and ends on an edge.
+                  if (d.suggested !== 'top' && (d.suggested !== 'right' || (d.from === 'right' && (d.off || d.startsIn)))) bad.push(`${tag}: the plan takes lines ${d.suggested}`)
+                  if (d.suggested === 'right') seen.fromSide++
+                  if (d.cant) seen.cant++
+                  if (d.runs < quoted) seen.fewer++
+                  if (d.runs > quoted) seen.more++
+                  if (d.off) seen.offEdge++
                   const used = new Map<number, Set<number>>()
                   for (const screen of wiring.screens) {
                     const lines = screen.parts.flatMap((p) => p.lines)
-                    if (lines.length !== plan.lines) bad.push(`${tag}: ${lines.length} lines, the plan ${plan.lines}`)
+                    if (lines.length !== d.runs) bad.push(`${tag}: ${lines.length} lines drawn, ${d.runs} said`)
                     if (screen.parts.length > 1) seen.split++
                     const lit = new Set<string>()
-                    for (const p of screen.parts)
+                    for (const p of screen.parts) {
+                      // From an edge, a processor's first line starts in that corner of what it drives.
+                      if (d.from !== 'fewest' && p.lines[0]!.panels[0]!.join() !== corner(d.from, p)) bad.push(`${tag}: a first line starts at ${p.lines[0]!.panels[0]}`)
                       for (const l of p.lines) {
                         if (l.panels.length * panelPixels > perLine) bad.push(`${tag}: a line over what it carries`)
                         l.panels.forEach((at, i) => {
@@ -107,21 +187,10 @@ describe("the crew's wiring plan", () => {
                         if (!!l.box !== (w.byFibre || !!w.can?.box)) bad.push(`${tag}: its box`)
                         if (l.box) seen.boxed++
                       }
-                    if (lit.size !== cols * rows) bad.push(`${tag}: ${lit.size} of ${cols * rows} panels on a line`)
-                    const fed = new Set<string>()
-                    for (const c of screen.circuits) {
-                      if (c.watts > CIRCUIT_W) bad.push(`${tag}: a circuit over 16 A at four fifths`)
-                      c.panels.forEach((at, i) => {
-                        fed.add(at.join())
-                        if (i && !near(c.panels[i - 1]!, at)) bad.push(`${tag}: a circuit jumps a panel`)
-                      })
                     }
-                    if (fed.size !== cols * rows) bad.push(`${tag}: ${fed.size} of ${cols * rows} panels on a circuit`)
-                    // The fewest circuits, or whole columns where the distro on the quote has the ways for them.
-                    const over = screen.circuits.length - plan.facts.circuits!
-                    if (over !== wiring.circuitsOver || over < 0) bad.push(`${tag}: ${screen.circuits.length} circuits, the plan ${plan.facts.circuits}`)
-                    if (over > 0 && (screen.circuits.some((c) => c.panels.length % rows) || screen.circuits.length * count > w.distro!.ways! * w.distro!.qty)) bad.push(`${tag}: more circuits than the fewest, and not for whole columns the distro has ways for`)
-                    if (over > 0) seen.tidied++
+                    if (lit.size !== cols * rows) bad.push(`${tag}: ${lit.size} of ${cols * rows} panels on a line`)
+                    const said = edges(lines.map((l) => l.panels), d.from)
+                    if (said.off !== d.off || said.startsIn !== d.startsIn) bad.push(`${tag}: ${d.off} lines off the edge and ${d.startsIn} starting further in, where it is ${said.off} and ${said.startsIn}`)
                   }
                   if (w.can && used.size !== wiring.units) bad.push(`${tag}: ${used.size} processors carry a line, of ${wiring.units}`)
                   if (used.size < count && wiring.screens[0]!.parts.length === 1) seen.shared++
@@ -131,7 +200,9 @@ describe("the crew's wiring plan", () => {
       expect(bad.slice(0, 10)).toEqual([])
       // Every kind of screen was among them.
       expect(seen.screens).toBe(6144)
-      for (const kind of ['split', 'shared', 'carriedOn', 'boxed', 'tidied'] as const) expect(seen[kind], kind).toBeGreaterThan(100)
+      for (const kind of ['split', 'shared', 'carriedOn', 'boxed', 'tidied', 'fromSide', 'fewer', 'more', 'inRows', 'short', 'offEdge'] as const) expect(seen[kind], kind).toBeGreaterThan(100)
+      // A side its processor hasn't the ports for is rare, and there.
+      expect(seen.cant).toBeGreaterThan(10)
     },
     60_000
   )
@@ -140,19 +211,86 @@ describe("the crew's wiring plan", () => {
     // 4 by 2.5 metres on a VX4S: two lines of four columns. Hung, each starts at the top of its first column, on the
     // audience's left, comes down it, goes back up the next, and ends at the top of its fourth.
     const hung = wiringOf(8, 5)
-    expect([hung.fed, hung.units, hung.mostOnLine]).toEqual(['top', 1, 20])
+    expect([hung.data!.from, hung.units, hung.mostOnLine]).toEqual(['top', 1, 20])
     expect(linesOf(hung)).toEqual(['1 0,0>3,0 20', '2 4,0>7,0 20'])
     expect(hung.screens[0]!.parts[0]!.lines[0]!.panels.slice(0, 7)).toEqual([[0, 0], [0, 1], [0, 2], [0, 3], [0, 4], [1, 4], [1, 3]])
     // Ground stacked, from the bottom: the cables come along the floor.
     const stacked = wiringOf(8, 5, { stands: 'ground' })
-    expect([stacked.fed, linesOf(stacked)]).toEqual(['bottom', ['1 0,4>3,4 20', '2 4,4>7,4 20']])
-    // Either can be turned to the other end.
-    expect(linesOf(screenWiring(planOf(8, 5).wires, 'bottom'))).toEqual(linesOf(stacked))
+    expect([stacked.data!.from, linesOf(stacked)]).toEqual(['bottom', ['1 0,4>3,4 20', '2 4,4>7,4 20']])
+    // Either can be cabled from the other end.
+    expect(linesOf(screenWiring(planOf(8, 5).wires, { data: 'bottom' }))).toEqual(linesOf(stacked))
     // With a backup a VX4S carries two lines, and 6.5 by 3 metres is two only as whole rows, three panels high: each runs
-    // along its rows, out and back and out again.
+    // along its rows, out and back and out again. Whole rows start down the side, so the plan takes it as cabled from there.
     const rows = wiringOf(13, 6, { backup: true, picks: { processor: vx4s.id } })
     expect(linesOf(rows)).toEqual(['1/3 0,0>12,2 39', '2/4 0,3>12,5 39'])
     expect(rows.screens[0]!.parts[0]!.lines[0]!.panels.slice(11, 15)).toEqual([[11, 0], [12, 0], [12, 1], [11, 1]])
+    expect(rows.data).toEqual({ from: 'right', suggested: 'right', runs: 2, counted: 2, whole: 'rows', off: 0, startsIn: 0 })
+  })
+
+  it('cables the data lines from any edge of the screen, or in the fewest', () => {
+    // 10 by 6 metres on an MX40. From the top or the bottom it is as the builder counted it: seven lines of three columns.
+    const wires = planOf(20, 12, { picks: { processor: mx40.id } }).wires
+    const from = (data: CabledFrom) => screenWiring(wires, { data })
+    expect(from('top').data).toEqual({ from: 'top', suggested: 'top', runs: 7, counted: 7, whole: 'columns', off: 0, startsIn: 0 })
+    expect([linesOf(from('top')), linesOf(from('top')).at(-1)]).toEqual([linesOf(screenWiring(wires)), '7 18,0>19,0 24'])
+    expect(linesOf(from('bottom')).slice(0, 2)).toEqual(['1 0,11>2,0 36', '2 3,11>5,0 36'])
+    // From a side a line is whole rows, two of them: six lines where the quote counted seven. The left is the left as it's
+    // drawn, from behind, which is the audience's right and the last column: out along the top row and back along the next.
+    expect(from('left').data).toEqual({ from: 'left', suggested: 'top', runs: 6, counted: 7, whole: 'rows', off: 0, startsIn: 0 })
+    expect([linesOf(from('left')).slice(0, 2), linesOf(from('left')).at(-1)]).toEqual([['1 19,0>19,1 40', '2 19,2>19,3 40'], '6 19,10>19,11 40'])
+    expect(from('left').screens[0]!.parts[0]!.lines[0]!.panels.slice(18, 22)).toEqual([[1, 0], [0, 0], [0, 1], [1, 1]])
+    expect(linesOf(from('right')).slice(0, 2)).toEqual(['1 0,0>0,1 40', '2 0,2>0,3 40'])
+    // In the fewest it is those six, from the side the first port is on.
+    expect([from('fewest').data, linesOf(from('fewest'))]).toEqual([{ from: 'fewest', suggested: 'top', runs: 6, counted: 7, whole: 'rows', off: 0, startsIn: 0 }, linesOf(from('right'))])
+    // A side can take more lines than the quote counted: 13 by 5 metres is seven lines of four columns, or ten of a row each.
+    expect(screenWiring(planOf(26, 10, { picks: { processor: mx40.id } }).wires, { data: 'right' }).data).toEqual({ from: 'right', suggested: 'top', runs: 10, counted: 7, whole: 'rows', off: 0, startsIn: 0 })
+    // Ground stacked, the plan's own is the bottom, and every way is there all the same.
+    const stacked = planOf(8, 5, { stands: 'ground' }).wires
+    expect(CABLED_FROM.map((data) => linesOf(screenWiring(stacked, { data })).join(' | '))).toEqual([
+      '1 0,0>3,0 20 | 2 4,0>7,0 20',
+      '1 0,4>3,4 20 | 2 4,4>7,4 20',
+      '1 7,0>0,2 24 | 2 7,3>7,4 16',
+      '1 0,0>7,2 24 | 2 0,3>0,4 16',
+      '1 0,4>3,4 20 | 2 4,4>7,4 20',
+    ])
+  })
+
+  it('takes the way that starts every line at the edge it is cabled from and ends it on one', () => {
+    // 6 by 12 metres on an MX30. From the top its eight lines are columns cut in two, so four start half way down. From
+    // the side they are whole rows, three to a line, and no more of them: the plan takes the side.
+    const tall = planOf(12, 24, { picks: { processor: mx30.id } }).wires
+    expect(screenWiring(tall).data).toEqual({ from: 'right', suggested: 'right', runs: 8, counted: 8, whole: 'rows', off: 0, startsIn: 0 })
+    expect([linesOf(screenWiring(tall)).slice(0, 2), linesOf(screenWiring(tall)).at(-1)]).toEqual([['1 0,0>11,2 36', '2 0,3>11,5 36'], '8 0,21>11,23 36'])
+    expect(screenWiring(tall, { data: 'top' }).data).toEqual({ from: 'top', suggested: 'right', runs: 8, counted: 8, whole: null, off: 6, startsIn: 4 })
+    expect(linesOf(screenWiring(tall, { data: 'top' })).filter((_, i) => i === 0 || i === 4)).toEqual(['1 0,0>2,11 36', '5 0,12>2,23 36'])
+    // Where no way does, it stays at the end the cables come from and says how many don't: 20 by 5 metres on three VX4S.
+    expect(screenWiring(planOf(40, 10, { picks: { processor: vx4s.id } }).wires).data).toEqual({ from: 'top', suggested: 'top', runs: 12, counted: 12, whole: null, off: 9, startsIn: 6 })
+  })
+
+  it('cables each half of a screen that two processors drive from its own side, in the fewest', () => {
+    // 9 by 4 metres is two VX4S side by side, three lines of three columns each.
+    const two = planOf(18, 8, { picks: { processor: vx4s.id } }).wires
+    expect(linesOf(screenWiring(two))).toEqual(['1 0,0>2,7 24', '2 3,0>5,7 24', '3 6,0>8,7 24', '1 9,0>11,7 24', '2 12,0>14,7 24', '3 15,0>17,7 24'])
+    // From a side each half's lines are whole rows of its own nine columns, two to a processor: the far half's start at the join.
+    const side = screenWiring(two, { data: 'right' })
+    expect([side.data, linesOf(side)]).toEqual([{ from: 'right', suggested: 'top', runs: 4, counted: 6, whole: null, off: 2, startsIn: 2 }, ['1 0,0>0,3 36', '2 0,4>0,7 36', '1 9,0>9,3 36', '2 9,4>9,7 36']])
+    // In the fewest each half is cabled from its own side of the screen, so every line starts and ends on an edge.
+    const fewest = screenWiring(two, { data: 'fewest' })
+    expect([fewest.data, linesOf(fewest)]).toEqual([{ from: 'fewest', suggested: 'top', runs: 4, counted: 6, whole: null, off: 0, startsIn: 0 }, ['1 0,0>0,3 36', '2 0,4>0,7 36', '1 17,0>17,3 36', '2 17,4>17,7 36']])
+  })
+
+  it("draws the plan's own way where a processor hasn't the ports for a side", () => {
+    // 10 by 3.5 metres on a VX4S is four lines of five columns, on its four ports. In whole rows it would be seven lines,
+    // and with the rows cut in two six: from a side it can't be cabled, so it's drawn as the plan takes it, and says so.
+    const wide = planOf(20, 7, { picks: { processor: vx4s.id } }).wires
+    const cant = screenWiring(wide, { data: 'left' })
+    expect(cant.data).toEqual({ from: 'top', suggested: 'top', runs: 4, counted: 4, whole: 'columns', off: 0, startsIn: 0, cant: { from: 'left', runs: 6 } })
+    expect(linesOf(cant)).toEqual(['1 0,0>4,6 35', '2 5,0>9,6 35', '3 10,0>14,6 35', '4 15,0>19,6 35'])
+    // The fewest is those four: whole columns of five are no way from a side.
+    expect(screenWiring(wide, { data: 'fewest' }).data).toEqual({ from: 'fewest', suggested: 'top', runs: 4, counted: 4, whole: 'columns', off: 0, startsIn: 0 })
+    // One screen of several shares its processor's ports: three of 2 by 2 metres on a VX4S have a port each, and take it any way.
+    const three = planOf(4, 4, { count: 3, picks: { processor: vx4s.id } }).wires
+    expect(EDGES.map((data) => linesOf(screenWiring(three, { data }), 2)[0])).toEqual(['3 0,0>3,0 16', '3 0,3>3,3 16', '3 3,0>3,3 16', '3 0,0>0,3 16'])
   })
 
   it('takes a backup back into the next ports after the lines, and by fibre into the same port of the second half', () => {
@@ -209,15 +347,24 @@ describe("the crew's wiring plan", () => {
     expect([lines[25]!.port, lines[25]!.back, lines[25]!.box, lines[25]!.backBox]).toEqual([26, 52, { n: 3, out: 6 }, { n: 6, out: 2 }])
   })
 
-  it('feeds power in whole columns where the distro has the ways, and else in the fewest circuits', () => {
+  it('feeds power in whole columns where the distro has the ways, else in whole rows, and else in the fewest circuits', () => {
     // 4 by 2.5 metres of 160 W panels: 18 to a circuit is three whole columns, and three circuits is the fewest too.
     expect([wiringOf(8, 5).circuitsOver, circuitsOf(wiringOf(8, 5))]).toEqual([0, ['1.1 0,0>2,4 15', '1.2 3,0>5,4 15', '1.3 6,0>7,0 10']])
     // 8 by 3.5 metres is 7 circuits at the fewest, which would split columns: 8 of two columns each, and the distro has 18 ways.
     const tidy = wiringOf(16, 7)
     expect([tidy.circuitsOver, tidy.mostOnCircuit, circuitsOf(tidy).slice(0, 2), circuitsOf(tidy).at(-1)]).toEqual([1, 14, ['1.1 0,0>1,0 14', '1.2 2,0>3,0 14'], '1.8 14,0>15,0 14'])
-    // 13 by 5 metres would take 26 ways in whole columns and the distro on the quote has 18: the fewest, 15, each carrying on.
+    expect(tidy.power).toEqual({ from: 'top', suggested: 'top', runs: 8, counted: 7, whole: 'columns', off: 0, startsIn: 0 })
+    // 13 by 5 metres would take 26 ways in whole columns and the distro on the quote has 18, and a row of 26 is more than
+    // a circuit feeds: the fewest, 15, each carrying on from one column into the next.
     const fewest = wiringOf(26, 10, { picks: { processor: mx40.id } })
     expect([fewest.circuitsOver, fewest.screens[0]!.circuits.length, circuitsOf(fewest).slice(0, 2)]).toEqual([0, 15, ['1.1 0,0>1,2 18', '1.2 1,1>3,4 18']])
+    expect(fewest.power).toEqual({ from: 'fewest', suggested: 'fewest', runs: 15, counted: 15, whole: null, off: 15, startsIn: 0 })
+    // A panel that draws 147 W at most is 20 to a circuit. 10 by 6 metres of it in whole columns is 20 circuits of a
+    // column each, where the distro on the quote has 18 ways; in whole rows it is 12 of 20 panels, which is the fewest
+    // there is. So the plan feeds it from the side.
+    const rows = wiringOf(20, 12, { panel: lean, picks: { processor: mx40.id } })
+    expect(rows.power).toEqual({ from: 'right', suggested: 'right', runs: 12, counted: 12, whole: 'rows', off: 0, startsIn: 0 })
+    expect([rows.mostOnCircuit, circuitsOf(rows).slice(0, 2), circuitsOf(rows).at(-1)]).toEqual([20, ['1.1 0,0>19,0 20', '1.2 0,1>19,1 20'], '1.12 0,11>19,11 20'])
     // The ways run on from one distro to the next, and from one screen to the next.
     const two = wiringOf(40, 10, { picks: { processor: vx4s.id } })
     expect(planOf(40, 10, { picks: { processor: vx4s.id } }).wires.distro).toEqual({ name: 'SES 18 way video distro', qty: 2, ways: 18 })
@@ -226,7 +373,37 @@ describe("the crew's wiring plan", () => {
     const unsaid = [absen, product('Video distro', { department: 'power', category: 'Power' }), vx4s, reel]
     expect(circuitsOf(wiringOf(8, 5, { list: unsaid })).map((c) => c.split(' ')[0])).toEqual(['#1', '#2', '#3'])
     // A panel with no power on its product has no circuit drawn.
-    expect(wiringOf(8, 5, { panel: { ...absen, powerW: null } }).screens[0]!.circuits).toEqual([])
+    const unfed = wiringOf(8, 5, { panel: { ...absen, powerW: null } })
+    expect([unfed.screens[0]!.circuits, unfed.power]).toEqual([[], null])
+  })
+
+  it('feeds power from any edge of the screen, or in the fewest circuits', () => {
+    // 4 by 2.5 metres at 18 to a circuit: three whole columns from the top or the bottom, two whole rows from a side.
+    const small = planOf(8, 5).wires
+    expect(CABLED_FROM.map((power) => circuitsOf(screenWiring(small, { power })).join(' | '))).toEqual([
+      '1.1 0,0>2,4 15 | 1.2 3,0>5,4 15 | 1.3 6,0>7,0 10',
+      '1.1 0,4>2,0 15 | 1.2 3,4>5,0 15 | 1.3 6,4>7,4 10',
+      '1.1 7,0>7,1 16 | 1.2 7,2>7,3 16 | 1.3 7,4>0,4 8',
+      '1.1 0,0>0,1 16 | 1.2 0,2>0,3 16 | 1.3 0,4>7,4 8',
+      '1.1 0,0>2,4 15 | 1.2 3,0>5,4 15 | 1.3 6,0>7,0 10',
+    ])
+    // The lines and the circuits are each cabled their own way.
+    const apart = screenWiring(small, { data: 'left', power: 'bottom' })
+    expect([apart.data!.from, apart.power!.from, linesOf(apart)[0], circuitsOf(apart)[0]]).toEqual(['left', 'bottom', '1 7,0>0,2 24', '1.1 0,4>2,0 15'])
+    // 10 by 6 metres at 20 to a circuit, which the plan feeds in 12 whole rows. From the top it is 20 circuits of a column
+    // each: 8 more than the fewest, and 2 more than the distro on the quote has ways, so each is numbered and none given one.
+    const big = planOf(20, 12, { panel: lean, picks: { processor: mx40.id } }).wires
+    const top = screenWiring(big, { power: 'top' })
+    expect([top.power, top.circuitsOver, top.waysShort]).toEqual([{ from: 'top', suggested: 'right', runs: 20, counted: 12, whole: 'columns', off: 0, startsIn: 0 }, 8, 2])
+    expect([circuitsOf(top).slice(0, 2), circuitsOf(top).at(-1)]).toEqual([['#1 0,0>0,11 12', '#2 1,0>1,11 12'], '#20 19,0>19,11 12'])
+    expect(circuitsOf(screenWiring(big, { power: 'left' })).slice(0, 2)).toEqual(['1.1 19,0>0,0 20', '1.2 19,1>0,1 20'])
+    // In the fewest it is the 12 rows, which are the fewest already.
+    expect(circuitsOf(screenWiring(big, { power: 'fewest' }))).toEqual(circuitsOf(screenWiring(big)))
+    // A row longer than a circuit feeds is cut on its own, so that none runs on from one row into the next: 13 by 5
+    // metres at 18 to a circuit is each row in two from a side. Half of them start in the middle, and it says so.
+    const wide = screenWiring(planOf(26, 10, { picks: { processor: mx40.id } }).wires, { power: 'right' })
+    expect([wide.power, wide.circuitsOver, wide.waysShort]).toEqual([{ from: 'right', suggested: 'fewest', runs: 20, counted: 15, whole: null, off: 16, startsIn: 10 }, 5, 2])
+    expect(circuitsOf(wide).slice(0, 3)).toEqual(['#1 0,0>12,0 13', '#2 13,0>25,0 13', '#3 0,1>12,1 13'])
   })
 
   it("never gives a backup to a processor with one port, and doesn't suggest hiring one for it", () => {
@@ -266,14 +443,21 @@ describe("the crew's wiring plan", () => {
     it('finds every screen on a quote, with what is under each', () => {
       const lines = [line({ id: 'desk', modelId: 'desk' }), head, ...under(mx30, reel, distro), line({ id: 'other', what: 'LED screen 2 m × 2 m, ground stacked', qty: 2, screen: { panel: absen.id, cols: 4, rows: 4, stands: 'ground' } }), line({ id: 'x', modelId: vx4s.id, under: 'other' })]
       expect(screensOn(lines).map((s) => [s.head.id, [...s.had]])).toEqual([['screen', [mx30.id, reel.id, distro.id]], ['other', [vx4s.id]]])
-      expect(quoteWiring(lines, held).map((s) => [s.id, s.title, s.fed, s.screens.map((x) => x.name)])).toEqual([
-        ['screen', 'LED screen 8 m × 3.5 m, hung', 'top', [null]],
-        ['other', 'LED screen 2 m × 2 m, ground stacked', 'bottom', ['Screen 1 of 2', 'Screen 2 of 2']],
+      expect(quoteWiring(lines, held).map((s) => [s.id, s.title, s.cabled.data?.from, s.cabled.power?.from, s.screens.map((x) => x.name)])).toEqual([
+        ['screen', 'LED screen 8 m × 3.5 m, hung', 'top', 'top', [null]],
+        ['other', 'LED screen 2 m × 2 m, ground stacked', 'bottom', 'bottom', ['Screen 1 of 2', 'Screen 2 of 2']],
       ])
-      // Turned, each is fed from the other end than it's taken to be.
-      expect(quoteWiring(lines, held, true).map((s) => [s.fed, s.notes[1]])).toEqual([
-        ['bottom', 'Every line and circuit starts at the bottom.'],
-        ['top', 'Every line and circuit starts at the top.'],
+      // Each screen is cabled the way asked for it, by its line and its place among the quote's screens: here, from the
+      // other end than it's taken to be.
+      const turned = quoteWiring(lines, held, (head, at) => (head.id === 'screen' && at === 0 ? { data: 'bottom', power: 'bottom' } : { data: 'top', power: 'top' }))
+      expect(turned.map((s) => [s.cabled, s.notes[1]])).toEqual([
+        [{ data: { from: 'bottom', suggested: 'top' }, power: { from: 'bottom', suggested: 'top' } }, 'Every line and circuit starts at the bottom.'],
+        [{ data: { from: 'top', suggested: 'bottom' }, power: { from: 'top', suggested: 'bottom' } }, 'Every line and circuit starts at the top.'],
+      ])
+      // One screen asked for and the other not: the other keeps the plan's own way.
+      expect(quoteWiring(lines, held, (head) => (head.id === 'other' ? { power: 'left' } : undefined)).map((s) => [s.cabled.data?.from, s.cabled.power?.from])).toEqual([
+        ['top', 'top'],
+        ['bottom', 'left'],
       ])
       // The quote that counts is the invoiced one, else the newest sent, else the newest draft.
       const q = (status: string, invoicedOn: string | null = null) => ({ status, invoicedOn })
@@ -287,10 +471,11 @@ describe("the crew's wiring plan", () => {
       const sheet = wiringSheet(head as Parameters<typeof wiringSheet>[0], new Set([mx30.id, reel.id, distro.id]), held)
       expect(sheet.facts).toEqual([
         '16 panels across by 7 down of Absen NT 3.9: 112 panels.',
-        '4 data lines from 1 × Novastar MX30, each with a backup. No line has more than 28 panels.',
-        '8 power circuits of 16 A, each whole columns, from 1 × SES 18 way video distro. None feeds more than 14 panels. That is 1 more than the fewest, so that no column is split between two.',
+        '4 data lines from 1 × Novastar MX30, each with a backup. Cabled from the top in whole columns: no line has more than 28 panels.',
+        '8 power circuits of 16 A from 1 × SES 18 way video distro. That is 1 more than the fewest, so that no column is split between two. Cabled from the top in whole columns: none feeds more than 14 panels.',
       ])
       expect(sheet.warns).toEqual([])
+      expect(sheet.cabled).toEqual({ data: { from: 'top', suggested: 'top' }, power: { from: 'top', suggested: 'top' } })
       const { data, power } = sheet.screens[0]!
       expect(data!.groups).toEqual([
         {
@@ -335,7 +520,7 @@ describe("the crew's wiring plan", () => {
 
     it('says a line by fibre, a screen split between processors, and several distros', () => {
       const byFibre = wiringSheet(line({ id: 's', screen: { ...screen, backup: true } }) as Parameters<typeof wiringSheet>[0], new Set([mx30.id, cvt.id, fibre.id, reel.id, distro.id]), wired)
-      expect(byFibre.facts[1]).toBe('4 data lines from 1 × Novastar MX30, by fibre through Novastar CVT Pro, each with a backup. No line has more than 28 panels.')
+      expect(byFibre.facts[1]).toBe('4 data lines from 1 × Novastar MX30, by fibre through Novastar CVT Pro, each with a backup. Cabled from the top in whole columns: no line has more than 28 panels.')
       expect(byFibre.screens[0]!.data!.groups[0]!.runs[0]!.also).toEqual(['Converter 1, output 1', 'Backup into port 6, backup converter 1, output 1'])
       expect(byFibre.notes).toContain("Wipe each fibre's end with alcohol before it goes in, and plug it no more often than the job needs: NovaStar rates an optical module for 200 plug-ins.")
       const split = wiringSheet(line({ id: 's', screen: { panel: absen.id, cols: 40, rows: 10, stands: 'ground' } }) as Parameters<typeof wiringSheet>[0], new Set([vx4s.id, distro.id]), held)
@@ -349,9 +534,76 @@ describe("the crew's wiring plan", () => {
       expect(ways).toContain('>2.1</text>')
       // 40 panels across is wider than an upright page takes at its own size, so the page is turned.
       expect([split.wide, wiringPaper([{ wide: 692 }, split])]).toEqual([1652, 'A4 landscape'])
-      expect(split.notes[1]).toBe("Every line and circuit starts at the bottom, where a ground-stacked screen's cables come along the floor.")
+      // Its columns are cut in two, so half its lines start half way up; and its circuits are the fewest, each carrying on.
+      expect(split.facts.slice(1)).toEqual([
+        "12 data lines from 3 × Novastar VX4S. Cabled from the bottom: no line has more than 35 panels. 9 of them start or end away from the screen's edge.",
+        "23 power circuits of 16 A from 2 × SES 18 way video distro. Cabled in the fewest circuits: none feeds more than 18 panels. Each starts or ends away from the screen's edge.",
+      ])
+      expect(split.notes.slice(1, 3)).toEqual([
+        "The data lines are cabled from the bottom, where a ground-stacked screen's cables come along the floor: 6 of the 12 start further in.",
+        'The power circuits are the fewest that feed the screen, whichever way each then runs.',
+      ])
       const boxed = wiringSheet(line({ id: 's', screen: { panel: v4st.id, cols: 26, rows: 10, stands: 'hung', backup: true } }) as Parameters<typeof wiringSheet>[0], new Set(), [v4st, distro, reel])
       expect(boxed.screens[0]!.data!.groups[0]!.runs[0]!.also).toEqual(['XD box 1, output 1', 'Backup into port 27, XD box 3, output 7'])
+    })
+
+    it('says how it is cabled, each way', () => {
+      const sheetOf = (s: object, had: ScreenProduct[], ask: WiringAsk = {}, qty = 1) => wiringSheet(line({ id: 's', qty, screen: { ...screen, ...s } }) as Parameters<typeof wiringSheet>[0], new Set(had.map((m) => m.id)), held, ask)
+      // 10 by 6 metres of the 147 W panel on an MX40, every line with a backup. Left alone: its lines from the top, as the
+      // quote counted them, and its circuits in whole rows from the side the first column is on.
+      const big = { panel: lean.id, cols: 20, rows: 12, backup: true }
+      const own = sheetOf(big, [mx40, reel, distro])
+      expect(own.cabled).toEqual({ data: { from: 'top', suggested: 'top' }, power: { from: 'right', suggested: 'right' } })
+      expect(own.facts.slice(1)).toEqual([
+        '7 data lines from 1 × Novastar MX40, each with a backup. Cabled from the top in whole columns: no line has more than 36 panels.',
+        "12 power circuits of 16 A from 1 × SES 18 way video distro. Cabled from the right as it's drawn (the audience's left) in whole rows: none feeds more than 20 panels.",
+      ])
+      expect([own.warns, own.notes.slice(1, 3)]).toEqual([[], ["Every data line starts at the top, where a hung screen's cables come down.", "Every power circuit starts at the right as it's drawn, which is the audience's left."]])
+      // Its lines from the left and its circuits from the top: a line fewer than the quote counts, and more circuits than
+      // the distro on the quote has ways, so each has its number and the plan says what to do.
+      const asked = sheetOf(big, [mx40, reel, distro], { data: 'left', power: 'top' })
+      expect(asked.cabled).toEqual({ data: { from: 'left', suggested: 'top' }, power: { from: 'top', suggested: 'right' } })
+      expect(asked.facts.slice(1)).toEqual([
+        "6 data lines from 1 × Novastar MX40, each with a backup. That is 1 fewer than the quote counts. Cabled from the left as it's drawn (the audience's right) in whole rows: no line has more than 40 panels.",
+        '20 power circuits of 16 A from 1 × SES 18 way video distro. That is 8 more than the fewest, so that no column is split between two. Cabled from the top in whole columns: none feeds more than 12 panels.',
+      ])
+      expect(asked.warns).toEqual(['Cabled from the top this takes 20 circuits, and 1 × SES 18 way video distro has 18 ways: each is numbered and not given a way. Cable it another way, or change the distro on the quote.'])
+      expect(asked.notes.slice(1, 3)).toEqual(["Every data line starts at the left as it's drawn, which is the audience's right.", "Every power circuit starts at the top, where a hung screen's cables come down."])
+      expect(asked.screens[0]!.data!.groups[0]!.runs[0]).toEqual({ label: 'Port 1', says: '40 panels: column 20, row 1 to column 20, row 2', also: ['Backup into port 7'] })
+      expect([asked.screens[0]!.power!.groups[0]!.runs[0]!.label, asked.screens[0]!.power!.figure.key]).toEqual(['Circuit 1', "From behind: column 1, the audience's left, is on the right. A ring is a circuit's first panel, with its number. An arrowhead is its last."])
+      // Both in the fewest: one note says so of both.
+      const fewest = sheetOf(big, [mx40, reel, distro], { data: 'fewest', power: 'fewest' })
+      expect(fewest.facts.slice(1)).toEqual([
+        '6 data lines from 1 × Novastar MX40, each with a backup. That is 1 fewer than the quote counts. Cabled in the fewest lines, in whole rows: no line has more than 40 panels.',
+        '12 power circuits of 16 A from 1 × SES 18 way video distro. Cabled in the fewest circuits, in whole rows: none feeds more than 20 panels.',
+      ])
+      expect(fewest.notes[1]).toBe('The lines and the circuits are the fewest that carry the screen, whichever way each then runs.')
+      // A way that takes more lines than the quote counted its cables for, and circuits that start in the middle of a row.
+      const more = sheetOf({ cols: 26, rows: 10 }, [mx40, reel, distro], { data: 'left', power: 'left' })
+      expect(more.facts.slice(1)).toEqual([
+        "10 data lines from 1 × Novastar MX40. Cabled from the left as it's drawn (the audience's right) in whole rows: no line has more than 26 panels.",
+        "20 power circuits of 16 A from 1 × SES 18 way video distro. That is 5 more than the fewest, so that none runs on from one row into the next. Cabled from the left as it's drawn (the audience's right): none feeds more than 13 panels. 16 of them start or end away from the screen's edge.",
+      ])
+      expect(more.warns).toEqual([
+        "Cabled from the left as it's drawn (the audience's right) this takes 3 more data lines than the quote counts its cables for. Add what they take to the quote, or cable it another way.",
+        "Cabled from the left as it's drawn (the audience's right) this takes 20 circuits, and 1 × SES 18 way video distro has 18 ways: each is numbered and not given a way. Cable it another way, or change the distro on the quote.",
+      ])
+      expect(more.notes.slice(1, 3)).toEqual(["Every data line starts at the left as it's drawn, which is the audience's right.", "The power circuits are cabled from the left as it's drawn, which is the audience's right: 10 of the 20 start further in."])
+      // A side its processor hasn't the ports for: drawn the plan's own way, which the choice then shows, and said.
+      const cant = sheetOf({ cols: 20, rows: 7 }, [vx4s, distro], { data: 'left' })
+      expect(cant.warns).toEqual(["Cabled from the left as it's drawn (the audience's right) this would take 6 data lines, more than Novastar VX4S has ports for. It's drawn from the top."])
+      expect([cant.cabled.data, cant.notes[1]]).toEqual([{ from: 'top', suggested: 'top' }, "Every line and circuit starts at the top, where a hung screen's cables come down."])
+      // Two screens alike, ground stacked, their lines asked from the top: each kind has its own note, and only the usual end its reason.
+      const pair = sheetOf({ cols: 4, rows: 4, stands: 'ground' }, [vx4s, distro], { data: 'top' }, 2)
+      expect(pair.facts.slice(1)).toEqual(['1 data line a screen from 1 × Novastar VX4S. Cabled from the top: no line has more than 16 panels.', '1 power circuit of 16 A a screen from 1 × SES 18 way video distro. Cabled from the bottom: none feeds more than 16 panels.'])
+      expect(pair.notes.slice(1, 3)).toEqual(['Every data line starts at the top.', "Every power circuit starts at the bottom, where a ground-stacked screen's cables come along the floor."])
+      // One of several lines that leaves the edge is said as one: 8 by 3.5 metres on an MX30 in the fewest, three lines running on.
+      expect(sheetOf({}, [mx30, reel, distro], { data: 'fewest' }).facts[1]).toBe("3 data lines from 1 × Novastar MX30. That is 1 fewer than the quote counts. Cabled in the fewest lines: no line has more than 40 panels. 2 of them start or end away from the screen's edge.")
+    })
+
+    it('names the five ways, and reads one from an address', () => {
+      expect(CABLED_FROM.map((from) => CABLED_LABEL[from])).toEqual(['From the top', 'From the bottom', 'From the left', 'From the right', 'Fewest cables'])
+      expect(['left', 'fewest', 'Left', 'sideways', '', undefined, null, 3].map(cabledFrom)).toEqual(['left', 'fewest', undefined, undefined, undefined, undefined, undefined, undefined])
     })
 
     it("says what it can't draw, and why", () => {

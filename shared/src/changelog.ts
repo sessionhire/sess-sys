@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.252.0',
+    date: '2026-11-29',
+    title: 'An LED screen’s wiring plan can be cabled from any edge, the data and the power apart',
+    what: 'A job’s wiring plan for an LED screen: under each screen’s name there are now two choices, Data cabled and Power cabled. Each can be From the top, From the bottom, From the left, From the right or Fewest cables, so the data can come down from the truss while the power comes in from a side. Left and right are as the plan is drawn, from behind, and the plan says which side that is for the audience. Left alone, the plan now takes the way that starts and ends every cable on an edge of the screen wherever the kit on the quote allows it, and marks that way as suggested. A tall screen’s data lines run along the rows where down the columns they would start or end in the middle, and the power is whole columns or whole rows where the distro has the ways. Where a way leaves cables starting or ending in the middle, takes more or fewer data lines than the quote counts, or takes more circuits than the distro has ways, the plan says so. The crew have the same two choices on their own copy, with a Draw it this way button. The choice isn’t kept: every copy opens at the suggested way, and what is printed is what is on the screen. The two choices take the place of the Fed from the bottom tick.',
+    prs: [482],
+    adrs: [214],
+  },
+  {
     version: '1.251.0',
     date: '2026-11-29',
     title: 'An LED screen says its frame rate and colour depth, and is counted for them',

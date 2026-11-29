@@ -87,6 +87,8 @@ only where its role sees money. So the people the drawing is for are the people 
 9. **Fed from the top where it is hung, from the bottom where it is ground stacked, and turned by a tick.** That
    is where the cables come from on each. "Fed from the bottom" (or the top) draws every line and circuit from the
    other end. It isn't kept: it is a way of looking, and each person's copy has its own.
+   *Replaced on 29 November 2026 by [ADR 0214](0214-a-wiring-plan-cabled-from-any-edge-its-data-and-its-power-apart.md):
+   the data lines and the power circuits are each cabled from any edge of the screen, or in the fewest.*
 
 10. **The office has it on the job's Show pack tab.** A Wiring plan card, on a device that holds the job's quote,
     drawn there with no signal. Print the wiring plan prints it alone, under the job's name: black on white, every

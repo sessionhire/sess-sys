@@ -695,7 +695,7 @@ as the others: its name says NovaStar.
 | 3 | Processors matched to the panel's receiving card. Built in 1.248.0 | A panel says which card it has, picked from a list and kept on its product: in the builder the first time the panel is used, or on its product's page. An MX30 or MX40 Pro is offered only for the cards it drives, and another maker's processor never for ours. The processor's line says which were left out and why: "Novastar MX30 and Novastar MX40 aren't offered: they don't drive the A4s receiving card in this panel." Until a panel's card is given every processor is offered, one that drives any card first, and an MX sent all the same asks for the card to be checked | Once for each panel | Medium |
 | 4 | Backup lines. Built in 1.247.0 | One tick, "Backup on every data line", which says what it would add before it is pressed. Every line takes a second port and a second cable: as many long cables again, or by fibre as many short ones with converters and fibre of their own. An MX40 Pro keeps all 20 lines by fibre, in its 40-port mode. On any other the ports halve, and a bigger processor or a second one is sent when they run out. The quote says "a backup on every data line" under the screen's line | One tick, off the first time and kept as it was left | Small |
 | 5 | The right one of ours, and what to hire past them. Built in 1.249.0, bar its last part | The smallest of ours that drives the screen whole is offered first, which is built with step 1. A processor that takes in a smaller picture than the screen has says it scales the picture up, and names the one of ours that shows it pixel for pixel. Where nothing in the stock list drives the panel's card, the processor's line says what to hire: the fewest of a processor known by its maker's figures, with the boxes and the licence that go with it, and two of a smaller one as a second choice. "To hire for it: 1 × Brompton Tessera SQ200 with 3 XD boxes and 1 QD-S box, licensed for 18 million pixels or more", then "Or 2 × Brompton Tessera SX40 with 4 XD boxes". Where ours take two or more it says when fewer of a bigger one would do it. One press, "List it as dry hire", puts that processor in the stock list with no price, picked for the screen, and it goes on the quote as a line to price. 30 processors are known by name, Brompton's Tessera range and two of Colorlight's among them. Not built: one the list doesn't know asking once for its pixels and ports, as a panel does | None on the quote. One press to list a processor as dry hire, and then its price | Medium |
-| 6 | A wiring plan for the crew. Built in 1.250.0 | A Wiring plan card on the job's Show pack tab, and the same plan on the call sheet of everyone who has said yes to a call on the job, with no price. The screen from behind: each data line from its first panel to its last with its port, the port its backup goes back into, and by fibre its converter and output; each power circuit with its way on the distro, in whole columns where the distro has the ways. The same again in words under each drawing. Fed from the top where hung and the bottom where ground stacked, turned by a tick. Printed on its own | None on the quote. One tick to draw it from the other end, which isn't kept | Large |
+| 6 | A wiring plan for the crew. Built in 1.250.0 | A Wiring plan card on the job's Show pack tab, and the same plan on the call sheet of everyone who has said yes to a call on the job, with no price. The screen from behind: each data line from its first panel to its last with its port, the port its backup goes back into, and by fibre its converter and output; each power circuit with its way on the distro, in whole columns where the distro has the ways. The same again in words under each drawing. Since 1.252.0 its data lines and its power circuits are each cabled from the top, the bottom, the left or the right, or in the fewest cables. Printed on its own | None on the quote. Two choices under each screen's name of how it is cabled, which aren't kept | Large |
 | 7 | Frame rate and colour depth. Built in 1.251.0 | A fold under "How many like this", shut unless opened, which says what the screen is counted for: "60 Hz, 8-bit". Inside, 50, 60 or 120 Hz and 8, 10 or 12-bit. The data lines, the processor and what takes the lines to the screen are counted for what is chosen, each processor by its maker's own figures: the wiki for the MX range, Brompton's calculator for the Tessera range, its sheet's one figure for the UHD Jr, and for the rest a rule of thumb that says it is one. A processor that doesn't take the frame rate or the depth is left out, with the reason: "each takes 10-bit colour at most". The quote's line and the wiring plan say what the screen was counted for where it isn't the usual | Two, hidden unless opened | Small |
 
 **All seven are built (1.245.3, 1.246.0, 1.248.0, 1.247.0, 1.249.0, 1.250.0
@@ -755,13 +755,28 @@ out every screen to test it found one thing wrong in the builder, now put
 right: a processor with a single port, such as Brompton's Tessera T1, was
 counted as carrying a line with its backup.
 
-What step 6 leaves for later: the end a screen is fed from kept with the
-screen (it is a tick on each person's copy); a line fed from the side; the
-short links between panels counted and drawn; phases balanced across a three
-phase distro; the builder's own count of circuits moved to whole columns, to
-match what the plan draws; and the plan handed to the processor's own
-software. Signed-in staff whose role doesn't see money have the plan from
-their call sheet, not in the app, since their phone holds no quote.
+What step 6 leaves for later: the way a screen is cabled kept with the job
+(it is a choice on each person's copy); the short links between panels
+counted and drawn; phases balanced across a three phase distro; the
+builder's own count of circuits moved to whole columns, to match what the
+plan draws; and the plan handed to the processor's own software. Signed-in
+staff whose role doesn't see money have the plan from their call sheet, not
+in the app, since their phone holds no quote.
+
+The plan's ways of cabling came a day later, when Colly asked for lines that
+start and end on an edge, and for a choice of edge for the data and for the
+power apart ([ADR 0214](../adr/0214-a-wiring-plan-cabled-from-any-edge-its-data-and-its-power-apart.md)).
+Each is cabled from the top, the bottom, the left or the right, or in the
+fewest cables, and left and right are as the plan is drawn, from behind. Left
+alone, the plan takes the way that starts and ends every run on an edge
+wherever the kit on the quote carries it that way: the data lines from a side
+where the usual end leaves any in the middle of the screen, the power in
+whole columns or whole rows where the distro has the ways. Trying it on real
+sizes found one thing worth knowing. From a side a screen sometimes takes a
+data line fewer than the builder counts, since the builder counts along the
+columns alone: 20 panels by 12 of the 3.9 mm panel is 6 lines of two rows
+each, where the quote counts 7 of three columns. The plan says so, and the
+builder's count is left as it is.
 
 Step 7 was not in what Colly first chose, and was built on Colly's go the day
 after ([ADR 0213](../adr/0213-the-frame-rate-and-colour-depth-a-screen-is-counted-for.md)).

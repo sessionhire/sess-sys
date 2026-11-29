@@ -334,12 +334,18 @@ describe("a screen's frame rate and colour depth", () => {
               const plan = planOf(cols, rows, show, list, { panel, backup })
               const w = plan.wires
               expect(w.show).toEqual(show)
-              const wiring = screenWiring(w)
               const each = panel.panel!.pixelsW! * panel.panel!.pixelsH!
-              const lines = wiring.screens[0]!.parts.flatMap((p) => p.lines)
-              for (const l of lines) expect(l.panels.length * each, `${showWords(show)} ${list[0]?.name ?? 'none'} ${cols}×${rows}`).toBeLessThanOrEqual(w.perLine)
-              // And the drawing lays the lines the plan counted.
-              if (plan.lines !== null && lines.length) expect(lines.length, `${showWords(show)} ${list[0]?.name ?? 'none'} ${cols}×${rows}`).toBe(plan.lines)
+              const tag = `${showWords(show)} ${list[0]?.name ?? 'none'} ${cols}×${rows}`
+              // From the top, where a hung screen's cables come from, the drawing lays the lines the plan counted.
+              const lines = screenWiring(w, { data: 'top' }).screens[0]!.parts.flatMap((p) => p.lines)
+              for (const l of lines) expect(l.panels.length * each, tag).toBeLessThanOrEqual(w.perLine)
+              if (plan.lines !== null && lines.length) expect(lines.length, tag).toBe(plan.lines)
+              // Cabled any other way, the plan's own included, no line has more either; and its own way is never more lines.
+              for (const data of [undefined, 'bottom', 'left', 'right', 'fewest'] as const) {
+                const other = screenWiring(w, { data }).screens[0]!.parts.flatMap((p) => p.lines)
+                for (const l of other) expect(l.panels.length * each, `${tag} ${data ?? 'as it comes'}`).toBeLessThanOrEqual(w.perLine)
+                if (!data || data === 'fewest') expect(other.length, `${tag} ${data ?? 'as it comes'}`).toBeLessThanOrEqual(lines.length)
+              }
               seen.plans++
               seen.lines += lines.length
             }
@@ -472,11 +478,11 @@ describe("a screen's frame rate and colour depth", () => {
         return wiringSheet(all[0] as Parameters<typeof wiringSheet>[0], had, list)
       }
       const usual = sheetOf({})
-      expect(usual.facts[1]).toBe('7 data lines from 1 × Novastar MX40. No line has more than 36 panels.')
+      expect(usual.facts[1]).toBe('7 data lines from 1 × Novastar MX40. Cabled from the top in whole columns: no line has more than 36 panels.')
       expect(usual.notes).toContain('The lines are counted for 60 Hz in 8-bit colour: a faster frame rate or a deeper colour may be more than they carry.')
       const slower = sheetOf({ hz: 50, bits: 10 })
       // 395,833 pixels is 24 of the panels: two columns of 12.
-      expect(slower.facts[1]).toBe('10 data lines from 1 × Novastar MX40, counted for 50 Hz in 10-bit colour. No line has more than 24 panels.')
+      expect(slower.facts[1]).toBe('10 data lines from 1 × Novastar MX40, counted for 50 Hz in 10-bit colour. Cabled from the top in whole columns: no line has more than 24 panels.')
       expect(slower.notes).toContain('The lines are counted for 50 Hz in 10-bit colour: a faster frame rate or a deeper colour may be more than they carry.')
       expect(slower.notes).not.toContain('The lines are counted for 60 Hz in 8-bit colour: a faster frame rate or a deeper colour may be more than they carry.')
       // With no processor known, the planning figure it's laid by is the one for that frame rate and depth.
