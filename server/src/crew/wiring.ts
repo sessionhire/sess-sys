@@ -1,5 +1,5 @@
 import { dsColor, HOLDING, LOGO_SVG, quoteToWire, type QuoteLine } from '@sh/shared'
-import type { WiringGroup, WiringSheet } from '@sh/shared/led-wiring'
+import type { CabledFrom, WiringAsk, WiringChoice, WiringGroup, WiringSheet } from '@sh/shared/led-wiring'
 import type { Queryable } from '../db.ts'
 import { quotesOf } from '../finance/store.ts'
 import { getProject } from '../projects/store.ts'
@@ -15,6 +15,10 @@ import { getCall, offersForCall } from './store.ts'
  * A freelancer's phone, and any phone that isn't sent quotes (ADR 0042), holds nothing to draw the plan from. So it is
  * drawn here, from the quote as it stands, by the same code that draws it in the app (led-wiring.ts): the screen's
  * shape and what feeds it, and never a price.
+ *
+ * Each screen's data lines and power circuits are cabled the way the plan takes for them, or the way this person asks
+ * for on their own copy (ADR 0214): the page has no script, so the two choices are a form that draws the page again,
+ * and what was asked is in the address alone (`data1=left&power1=fewest`, the screens counted from 1).
  */
 
 /** The lines of the quote a job's screens are wired from; none where it has no quote. */
@@ -34,12 +38,17 @@ export async function screensOfCall(q: Queryable, callId: string): Promise<numbe
 export interface WiringPage {
   job: string
   sheets: WiringSheet[]
-  /** Drawn fed from the other end than each screen is taken to be. */
-  turned: boolean
+  /** The ways this person asked for, each screen's in turn: nothing where the plan's own way is drawn. */
+  asks: WiringAsk[]
+  /** The five ways a screen is cabled, each with the words a choice names it by. */
+  ways: readonly (readonly [CabledFrom, string])[]
 }
 
-/** A call's wiring plan for one of the people on it; nothing where the sheet isn't theirs or the job has no screen. */
-export async function wiringFor(q: Queryable, personId: string, callId: string, turned: boolean): Promise<WiringPage | undefined> {
+/**
+ * A call's wiring plan for one of the people on it; nothing where the sheet isn't theirs or the job has no screen.
+ * `said` is the address's own words for how each screen is cabled: anything that isn't one of the five ways is no choice.
+ */
+export async function wiringFor(q: Queryable, personId: string, callId: string, said: URLSearchParams): Promise<WiringPage | undefined> {
   const call = await getCall(q, callId)
   if (!call || call.status !== 'open' || !call.projectId) return undefined
   if (!(await offersForCall(q, call.id)).some((o) => o.personId === personId && HOLDING.includes(o.status))) return undefined
@@ -47,8 +56,10 @@ export async function wiringFor(q: Queryable, personId: string, callId: string, 
   const lines = project ? await linesToWire(q, project.id) : []
   if (!project || !lines.some((l) => l.screen)) return undefined
   // The sums, and the solver they carry, come in only now: no other page of the server's loads them.
-  const { quoteWiring } = await import('@sh/shared/led-wiring')
-  return { job: project.name, sheets: quoteWiring(lines, await liveModels(q), turned), turned }
+  const { quoteWiring, cabledFrom, CABLED_FROM, CABLED_LABEL } = await import('@sh/shared/led-wiring')
+  const asks: WiringAsk[] = []
+  const sheets = quoteWiring(lines, await liveModels(q), (_, at) => (asks[at] = { data: cabledFrom(said.get(`data${at + 1}`)), power: cabledFrom(said.get(`power${at + 1}`)) }))
+  return { job: project.name, sheets, asks, ways: CABLED_FROM.map((from) => [from, CABLED_LABEL[from]] as const) }
 }
 
 /** A list is open while it's short enough to read at a glance, and folded behind its count when it's long: as in the app (WiringPlan.tsx). */
@@ -82,9 +93,28 @@ const figure = (title: string, f: { svg: string; key: string }, groups: readonly
 
 export function renderWiring(w: WiringPage, base: string, callId: string, wiringCss: string, paper: string): string {
   const sheet = `${h(base)}/sheet/${encodeURIComponent(callId)}`
-  // What the link turns it to: the end one screen isn't taken to be fed at, or with screens of both kinds, the other.
-  const ends = new Set(w.sheets.map((s) => (w.turned ? s.fed : s.fed === 'top' ? 'bottom' : 'top')))
-  const other = ends.size === 1 ? `the ${[...ends][0]}` : 'the other end'
+  /** What every other screen was asked for, which one screen's form and its way back carry along. */
+  const others = (but: number): [string, CabledFrom][] =>
+    w.asks.flatMap((a, i) => (i === but ? [] : [...(a.data ? [[`data${i + 1}`, a.data] as [string, CabledFrom]] : []), ...(a.power ? [[`power${i + 1}`, a.power] as [string, CabledFrom]] : [])]))
+  const pick = (name: string, label: string, c: WiringChoice) =>
+    `<label>${label}<select name="${name}">${w.ways.map(([from, says]) => `<option value="${h(from)}"${from === c.from ? ' selected' : ''}>${h(says)}${from === c.suggested ? ' (suggested)' : ''}</option>`).join('')}</select></label>`
+  /**
+   * One screen's two choices: a form that draws the page again where it stood. Its way back is there while either isn't
+   * the plan's own, one that was asked for and can't be cabled included, since its warning stays until then. It sits
+   * under the screen's name and before the facts, as on the office's card, where a choice changes what comes after it.
+   */
+  const choices = (s: WiringSheet, i: number) => {
+    if (!s.cabled.data && !s.cabled.power) return ''
+    const asked = w.asks[i]
+    const changed = (!!asked?.data && asked.data !== s.cabled.data?.suggested) || (!!asked?.power && asked.power !== s.cabled.power?.suggested)
+    const kept = others(i)
+    const back = `${sheet}/wiring${kept.length ? `?${kept.map(([k, v]) => `${k}=${h(v)}`).join('&amp;')}` : ''}#screen-${i + 1}`
+    return `<form class="wire-ways" method="get" action="${sheet}/wiring#screen-${i + 1}">${kept.map(([k, v]) => `<input type="hidden" name="${k}" value="${h(v)}">`).join('')}${
+      s.cabled.data ? pick(`data${i + 1}`, 'Data cabled', s.cabled.data) : ''
+    }${s.cabled.power ? pick(`power${i + 1}`, 'Power cabled', s.cabled.power) : ''}<button type="submit">Draw it this way</button><p class="small">Left and right are as it's drawn, from behind. The choice is on this copy only: it isn't kept.</p>${
+      changed ? `<a class="sheet-link" href="${back}">Back to the suggested cabling ›</a>` : ''
+    }</form>`
+  }
   return `<!doctype html>
 <html lang="en-IE">
 <head>
@@ -106,8 +136,9 @@ export function renderWiring(w: WiringPage, base: string, callId: string, wiring
   </section>
   ${w.sheets
     .map(
-      (s) => `<section class="wire-sheet" aria-label="${h(s.title)}">
+      (s, i) => `<section class="wire-sheet" id="screen-${i + 1}" aria-label="${h(s.title)}">
     <h2>${h(s.title)}</h2>
+    ${choices(s, i)}
     ${s.facts.map((f) => `<p>${h(f)}</p>`).join('')}
     ${s.warns.map((x) => `<p class="flash warn">${h(x)}</p>`).join('')}
     ${s.screens
@@ -122,7 +153,6 @@ export function renderWiring(w: WiringPage, base: string, callId: string, wiring
   </section>`
     )
     .join('')}
-  <p class="turn"><a class="sheet-link" href="${sheet}/wiring${w.turned ? '' : '?fed=other'}">${w.turned ? 'Back to how it was drawn ›' : `Draw it fed from ${other} ›`}</a></p>
   <footer>
     <span>This plan shows the quote as the office has it as you open it: open it again on the day for any changes.</span>
     <span>Keep this link to yourself: anyone with it can answer for you.</span>
@@ -154,10 +184,13 @@ main.wiring{max-width:880px}
 .wiring .wire-runs li>b{grid-column:1;grid-row:1/span 3}
 .wiring .wire-runs li>span,.wiring .wire-runs li>small{grid-column:2}
 .wiring .wire-notes{margin:0;padding-left:1.1em;display:grid;gap:4px}
-.wiring .turn{margin:0}.wiring .turn .sheet-link{display:inline-flex;align-items:center;min-height:44px}
+.wiring .wire-ways{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr));gap:8px 12px;align-items:end;min-width:0}
+.wiring .wire-ways label{color:var(--muted);min-width:0}
+.wiring .wire-ways>:is(.small,button,.sheet-link){grid-column:1/-1;justify-self:start}
+.wiring .wire-ways .sheet-link{display:inline-flex;align-items:center;min-height:44px}
 .wiring .wire-paper{display:none}
 @media print{
-  .wiring .turn,.wiring details.wire-words{display:none}
+  .wiring .wire-ways,.wiring details.wire-words{display:none}
   main.wiring,.wiring .wire-paper,.wiring section.wire-sheet,.wiring .wire-part-of,.wiring .wire-figure,.wiring .wire-notes{display:block}
   .wiring section.wire-sheet{break-inside:auto;border:0;padding:0;background:none}
   main.wiring>*+*,.wiring section.wire-sheet>*+*{margin-top:12px}

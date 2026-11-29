@@ -3,6 +3,66 @@
 Newest first. Each entry says what changed, what was checked, and what is
 waiting on someone.
 
+## 29 November 2026: a wiring plan cabled from any edge
+
+**Done (1.252.0, #482, [ADR 0214](adr/0214-a-wiring-plan-cabled-from-any-edge-its-data-and-its-power-apart.md))**
+
+- Colly, on the day: "can we prefer that lines start and end on an edge for
+  both data and power", and "give a few options - Cable from top, cable from
+  bottom, cable from left, cable from right, and least cables", for the data
+  and the power apart.
+- The sums (`screenWiring(wires, ask)` in `shared/src/led-screen.ts`): each
+  of a screen's data lines and power circuits is cabled one of five ways.
+  From the top or the bottom the data lines are the ones the builder
+  counted. From a side they run along the rows: whole rows to a line, then
+  rows cut in blocks where the processor hasn't the ports. In the fewest,
+  each part of a screen takes the fewest from any edge. Power from an edge
+  is whole columns or whole rows to a circuit; in the fewest it is as it was
+  drawn before.
+- Left alone, the plan takes the way that starts and ends every run on an
+  edge wherever the kit on the quote carries it that way: data from the side
+  where the usual end leaves a line in the middle of the screen and the side
+  leaves none in no more lines; power in whole columns from the usual end,
+  or whole rows from the side, where the distro has the ways. The usual end
+  comes first.
+- The plan's words (`shared/src/led-wiring.ts`) say the way, and what it
+  takes: fewer lines than the quote counts, more circuits than the fewest,
+  runs that start or end away from the edge, a side the processor hasn't the
+  ports for (then it's drawn the plan's own way), more circuits than the
+  distro has ways.
+- On the office's card (`web/src/jobs/WiringPlan.tsx`): two selects a screen,
+  "Data cabled" and "Power cabled", the plan's own marked "(suggested)", and
+  "Back to the suggested cabling" once either is changed. The print follows
+  what is on the screen. The "Fed from the bottom" tick is gone.
+- On the crew's page (`server/src/crew/wiring.ts`), which has no script: the
+  same two as a form with "Draw it this way", the choice in the address
+  alone. Nothing is kept on the job, the quote or the call.
+
+**Checked**
+
+- The laying, in `shared/test/led-wiring.test.ts`: over 6,144 screens, each
+  asked a way for its lines and one for its circuits, every panel is on one
+  line and one circuit, no line holds more than it carries, and every run
+  starts where the plan says. 21 tests there, and the 54 of
+  `shared/test/led-show.test.ts` still pass.
+- The crew's page: 4 tests in `server/test/callsheet.test.ts`, the form, the
+  address and two screens among them.
+- In a browser: `e2e/led-wiring.spec.ts` at a desk, on a phone at 390 and
+  320 wide and on the crew's page, with the keyboard focus after "Back to
+  the suggested cabling" and the print. Pictures were looked at in the dark
+  theme at a desk, on a phone, on the crew's light page and on paper.
+- Tried on real sizes at 147 W and 160 W a panel. That found a lone screen
+  given too few of its processor's ports, columns passed off as a way from a
+  side, and runs left in the middle of a screen with nothing said. Each was
+  put right before this was opened.
+- Types check. The rest runs in the pull request's checks.
+
+**Not here**
+
+- The office's choice kept with the job, so that every crew phone opens on
+  it: it needs a field kept with the job.
+- The builder counting a screen's lines from a side, where that takes fewer.
+
 ## 29 November 2026: an LED screen's frame rate and colour depth
 
 **Done (1.251.0, #481, [ADR 0213](adr/0213-the-frame-rate-and-colour-depth-a-screen-is-counted-for.md))**

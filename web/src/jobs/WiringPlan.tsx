@@ -1,6 +1,6 @@
 import { quoteToWire, spanLabel, type JobView, type View } from '@sh/shared'
-import { quoteWiring, WIRING_CSS, wiringPaper, type WiringGroup, type WiringSheet } from '@sh/shared/led-wiring'
-import { useEffect, useMemo, useState } from 'react'
+import { CABLED_FROM, CABLED_LABEL, quoteWiring, WIRING_CSS, wiringPaper, type CabledFrom, type WiringAsk, type WiringChoice, type WiringGroup, type WiringSheet } from '@sh/shared/led-wiring'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal, flushSync } from 'react-dom'
 import { Heading } from '../Icon.tsx'
 
@@ -11,6 +11,10 @@ import { Heading } from '../Icon.tsx'
  * It is drawn on this device from the quote, by the sums that counted the screen, so it is there with no signal and
  * never says another number than the quote. A phone that is sent no quotes (ADR 0042) holds nothing to draw it from:
  * crew open the same plan from their call sheet, where the server draws it.
+ *
+ * The data lines and the power circuits are each cabled one of five ways (ADR 0214): the plan takes its own for each,
+ * and whoever is looking can choose another. The choice is a way of looking: it is on this copy while it's open, and
+ * the crew make their own on theirs.
  */
 
 /** A list is open while it's short enough to read at a glance, and folded behind its count when it's long. */
@@ -60,7 +64,31 @@ function Figure({ title, figure, groups, what, paper }: { title: string; figure:
   )
 }
 
-function Sheet({ sheet, paper }: { sheet: WiringSheet; paper: boolean }) {
+/** One of a screen's two choices: the way its data lines, or its power circuits, are cabled. The plan's own way is marked. */
+function Cabling({ label, choice, onPick }: { label: string; choice: WiringChoice; onPick: (from: CabledFrom) => void }) {
+  return (
+    <label className="wire-way">
+      {label}
+      <select value={choice.from} onChange={(e) => onPick(e.target.value as CabledFrom)}>
+        {CABLED_FROM.map((from) => (
+          <option key={from} value={from}>
+            {CABLED_LABEL[from]}
+            {from === choice.suggested ? ' (suggested)' : ''}
+          </option>
+        ))}
+      </select>
+    </label>
+  )
+}
+
+/** What a sheet's choices do: one way asked for, or with nothing, back to the plan's own. `changed` is while either isn't the plan's own. */
+interface Asking {
+  changed: boolean
+  ask: (more: WiringAsk | null) => void
+}
+
+function Sheet({ sheet, paper, asking }: { sheet: WiringSheet; paper: boolean; asking?: Asking }) {
+  const ways = useRef<HTMLDivElement>(null)
   const notes = (
     <ul className="wire-notes">
       {sheet.notes.map((n) => (
@@ -71,6 +99,27 @@ function Sheet({ sheet, paper }: { sheet: WiringSheet; paper: boolean }) {
   return (
     <article className="wire-sheet" aria-label={sheet.title}>
       <h3>{sheet.title}</h3>
+      {/* The two choices come before everything they change, the facts and the warnings included, so that choosing never moves them. */}
+      {asking && (sheet.cabled.data || sheet.cabled.power) && (
+        <div className="wire-ways" role="group" aria-label={`How ${sheet.title} is cabled`} ref={ways}>
+          {sheet.cabled.data && <Cabling label="Data cabled" choice={sheet.cabled.data} onPick={(data) => asking.ask({ data })} />}
+          {sheet.cabled.power && <Cabling label="Power cabled" choice={sheet.cabled.power} onPick={(power) => asking.ask({ power })} />}
+          <p className="hint">Left and right are as it's drawn, from behind. The choice isn't kept: the crew make their own on their copy.</p>
+          {asking.changed && (
+            <button
+              type="button"
+              className="link"
+              onClick={() => {
+                asking.ask(null)
+                // The button goes with its press: the focus goes to the first choice it set back, so the keys carry on from there.
+                ways.current?.querySelector('select')?.focus({ preventScroll: true })
+              }}
+            >
+              Back to the suggested cabling
+            </button>
+          )}
+        </div>
+      )}
       {sheet.facts.map((f) => (
         <p key={f}>{f}</p>
       ))}
@@ -125,8 +174,9 @@ function WiringPaper({ job, sheets }: { job: JobView; sheets: readonly WiringShe
 export function WiringCard({ view, job }: { view: View; job: JobView }) {
   const quote = quoteToWire(view.money.quotesOf(job.id))
   const models = view.warehouse.models
-  const [turned, setTurned] = useState(false)
-  const sheets = useMemo(() => (quote?.lines.some((l) => l.screen) ? quoteWiring(quote.lines, models, turned) : []), [quote, models, turned])
+  /** The ways asked for on this copy, by the screen's line on the quote. */
+  const [asks, setAsks] = useState<Readonly<Record<string, WiringAsk>>>({})
+  const sheets = useMemo(() => (quote?.lines.some((l) => l.screen) ? quoteWiring(quote.lines, models, (head) => asks[head.id]) : []), [quote, models, asks])
   const [printing, setPrinting] = useState<false | 'button' | 'browser'>(false)
   const any = sheets.length > 0
   useEffect(() => {
@@ -147,9 +197,18 @@ export function WiringCard({ view, job }: { view: View; job: JobView }) {
     }
   }, [printing])
   if (!any) return null
-  // What the tick turns it to: the end one screen isn't taken to be fed at, or with screens of both kinds, the other.
-  const ends = new Set(sheets.map((s) => (turned ? s.fed : s.fed === 'top' ? 'bottom' : 'top')))
-  const other = ends.size === 1 ? `the ${[...ends][0]}` : 'the other end'
+  const asking = (s: WiringSheet): Asking => {
+    const asked = asks[s.id]
+    return {
+      // A way that was asked for and can't be cabled is still a change to go back from: its warning stays until then.
+      changed: !!asked && ((!!asked.data && asked.data !== s.cabled.data?.suggested) || (!!asked.power && asked.power !== s.cabled.power?.suggested)),
+      ask: (more) =>
+        setAsks((now) => {
+          const { [s.id]: was, ...rest } = now
+          return more ? { ...rest, [s.id]: { ...was, ...more } } : rest
+        }),
+    }
+  }
   return (
     <section className="card wiring" aria-label="Wiring plan">
       <style>{WIRING_CSS}</style>
@@ -158,15 +217,8 @@ export function WiringCard({ view, job }: { view: View; job: JobView }) {
         For the crew who cable {sheets.reduce((n, s) => n + Math.max(1, s.screens.length), 0) > 1 ? 'the LED screens' : 'the LED screen'} on this job's quote. Everyone who has said yes to a call on this job has it on their call sheet too.
       </p>
       {sheets.map((s) => (
-        <Sheet key={s.id} sheet={s} paper={false} />
+        <Sheet key={s.id} sheet={s} paper={false} asking={asking(s)} />
       ))}
-      <label className="tick">
-        <input type="checkbox" checked={turned} onChange={(e) => setTurned(e.target.checked)} />
-        <span>
-          Fed from {other}
-          <small>Draws every line and circuit starting there. It isn't kept: the crew turn their own copy the same way.</small>
-        </span>
-      </label>
       <div className="actions">
         <button type="button" onClick={() => setPrinting('button')} disabled={!!printing}>
           Print the wiring plan

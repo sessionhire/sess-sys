@@ -1,5 +1,5 @@
 import { nameWithLength } from './cable-colours.ts'
-import { CIRCUIT_W, keptPlan, screenWiring, showWords, usualShow, type PanelAt, type PlanWires, type ScreenFed, type ScreenPart, type ScreenProduct, type ScreenWiring, type WiredBox } from './led-screen.ts'
+import { CABLED_FROM, CIRCUIT_W, keptPlan, screenWiring, showWords, usualShow, type CabledFrom, type PanelAt, type PlanWires, type ScreenPart, type ScreenProduct, type ScreenWiring, type WiredBox, type WiringAsk } from './led-screen.ts'
 import type { ScreenStands } from './quotes.ts'
 
 /**
@@ -9,7 +9,25 @@ import type { ScreenStands } from './quotes.ts'
  * It is drawn from the screen as it's kept on the job's quote, by the sums that counted it (led-screen.ts), and it holds
  * no price: the app draws it for whoever holds the quote, and the server draws it on a call sheet for crew whose phones
  * are never sent one. What is drawn is one string of SVG and plain lines of words, so both say the same thing.
+ *
+ * The data lines and the power circuits are each cabled one of five ways (ADR 0214): from the top, the bottom, the left
+ * or the right, or in the fewest cables. The plan takes its own way for each, and a person looking at it can ask for
+ * another: it is a way of looking, kept nowhere.
  */
+
+export { CABLED_FROM, type CabledFrom, type WiringAsk }
+
+/** A way of cabling, as a choice names it. Left and right are as the plan is drawn, from behind. */
+export const CABLED_LABEL: Record<CabledFrom, string> = { top: 'From the top', bottom: 'From the bottom', left: 'From the left', right: 'From the right', fewest: 'Fewest cables' }
+
+/** One of the five, read from an address or a form: anything else is no choice. */
+export const cabledFrom = (said: unknown): CabledFrom | undefined => CABLED_FROM.find((from) => from === said)
+
+/** The way a sheet's lines, or its circuits, are drawn, and the way the plan takes where nobody asks: what a choice is drawn from. */
+export interface WiringChoice {
+  from: CabledFrom
+  suggested: CabledFrom
+}
 
 const num = (x: number) => x.toLocaleString('en-IE', { maximumFractionDigits: 0 })
 const plural = (n: number, one: string, many = `${one}s`) => `${num(n)} ${n === 1 ? one : many}`
@@ -66,7 +84,8 @@ export interface WiringSheet {
   screens: WiringScreen[]
   /** How to read it, and what it takes as read. */
   notes: string[]
-  fed: ScreenFed
+  /** How its data lines and its power circuits are cabled; none where none is drawn. */
+  cabled: { data: WiringChoice | null; power: WiringChoice | null }
   /** How wide its drawings are in px, 0 with none: what a page is turned on its side for (`wiringPaper`). */
   wide: number
 }
@@ -201,11 +220,11 @@ export function screensOn(lines: readonly WiringLine[]): { head: WiringLine & { 
 }
 
 /**
- * The wiring plan of every LED screen on a quote, in the quote's order. A hung screen is taken to be fed from the top
- * and a ground-stacked one from the bottom: `turned` draws each from the other end.
+ * The wiring plan of every LED screen on a quote, in the quote's order. Each is cabled the way the plan takes for it,
+ * unless `asks` says another for that screen: by its line, and its place among the quote's screens from 0.
  */
-export function quoteWiring(lines: readonly WiringLine[], models: readonly ScreenProduct[], turned = false): WiringSheet[] {
-  return screensOn(lines).map(({ head, had }) => wiringSheet(head, had, models, turned))
+export function quoteWiring(lines: readonly WiringLine[], models: readonly ScreenProduct[], asks: (head: WiringLine, at: number) => WiringAsk | undefined = () => undefined): WiringSheet[] {
+  return screensOn(lines).map(({ head, had }, at) => wiringSheet(head, had, models, asks(head, at) ?? {}))
 }
 
 /**
@@ -217,21 +236,23 @@ export function quoteWiring(lines: readonly WiringLine[], models: readonly Scree
 export const MOST_WIRED_PANELS = 10_000
 
 /** One screen's wiring plan, from its line on the quote and the products on the lines under it. */
-export function wiringSheet(head: WiringLine & { screen: NonNullable<WiringLine['screen']> }, had: ReadonlySet<string>, models: readonly ScreenProduct[], turned = false): WiringSheet {
-  const usual: ScreenFed = head.screen.stands === 'ground' ? 'bottom' : 'top'
-  const fed: ScreenFed = turned ? (usual === 'top' ? 'bottom' : 'top') : usual
+export function wiringSheet(head: WiringLine & { screen: NonNullable<WiringLine['screen']> }, had: ReadonlySet<string>, models: readonly ScreenProduct[], ask: WiringAsk = {}): WiringSheet {
+  const cabled = { data: null, power: null }
   const panels = head.screen.cols * head.screen.rows * Math.max(1, head.qty)
   if (panels > MOST_WIRED_PANELS)
-    return { id: head.id, title: head.what, wide: 0, facts: [], warns: [`At ${num(panels)} panels this is more than a wiring plan is drawn for, which is ${num(MOST_WIRED_PANELS)}. Check the screen's size on the quote.`], screens: [], notes: [], fed }
+    return { id: head.id, title: head.what, wide: 0, facts: [], warns: [`At ${num(panels)} panels this is more than a wiring plan is drawn for, which is ${num(MOST_WIRED_PANELS)}. Check the screen's size on the quote.`], screens: [], notes: [], cabled }
   const kept = keptPlan(head.screen, head.qty, had, models)
   if (!kept)
-    return { id: head.id, title: head.what, wide: 0, facts: [], warns: ["Its panel isn't in the stock list with a size any more, so its wiring can't be drawn. Open the screen on the quote and choose its panel again."], screens: [], notes: [], fed }
+    return { id: head.id, title: head.what, wide: 0, facts: [], warns: ["Its panel isn't in the stock list with a size any more, so its wiring can't be drawn. Open the screen on the quote and choose its panel again."], screens: [], notes: [], cabled }
   const w = kept.plan.wires
-  const wiring = screenWiring(w, fed)
-  return { id: head.id, title: head.what, ...sheetOf(w, wiring, nameWithLength(kept.panel), kept.panel.panel!, kept.off), fed: wiring.fed }
+  return { id: head.id, title: head.what, ...sheetOf(w, screenWiring(w, ask), nameWithLength(kept.panel), kept.panel.panel!, kept.off) }
 }
 
-function sheetOf(w: PlanWires, wiring: ScreenWiring, panel: string, size: { widthMm: number; heightMm: number }, off: readonly ScreenPart[]): Pick<WiringSheet, 'facts' | 'warns' | 'screens' | 'notes' | 'wide'> {
+/** A way of cabling in a sentence, after "cabled". A side is said both ways, since it is the thing to get wrong. */
+const cabledSays = (from: CabledFrom, what: 'lines' | 'circuits') =>
+  from === 'fewest' ? `in the fewest ${what}` : from === 'left' ? "from the left as it's drawn (the audience's right)" : from === 'right' ? "from the right as it's drawn (the audience's left)" : `from the ${from}`
+
+function sheetOf(w: PlanWires, wiring: ScreenWiring, panel: string, size: { widthMm: number; heightMm: number }, off: readonly ScreenPart[]): Pick<WiringSheet, 'facts' | 'warns' | 'screens' | 'notes' | 'wide' | 'cabled'> {
   const cell = cellOf(size.widthMm, size.heightMm)
   const several = w.count > 1
   const each = several ? ' a screen' : ''
@@ -245,22 +266,31 @@ function sheetOf(w: PlanWires, wiring: ScreenWiring, panel: string, size: { widt
   const boxSays = (b: WiredBox, backup = false) => `${backup && w.byFibre ? 'backup ' : ''}${boxName} ${num(b.n)}, output ${num(b.out)}`
   const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
   const distros = w.distro?.ways ? Math.max(1, w.distro.qty) : 0
+  /** How the lines and the circuits that are drawn are cabled. */
+  const data = lines && !undrawn ? wiring.data : null
+  const power = circuits ? wiring.power : null
+  /** The runs that start or end away from the screen's edge, said where a way leaves any: the plan takes a way that leaves none where it can. */
+  const offEdge = (c: NonNullable<ScreenWiring['data']>) => (c.off ? ` ${c.off === c.runs ? 'Each starts or ends' : `${num(c.off)} of them ${c.off === 1 ? 'starts or ends' : 'start or end'}`} away from the screen's edge.` : '')
+  /** "in whole columns", where there is more than one run and each is. */
+  const inWhole = (c: NonNullable<ScreenWiring['data']>, runs: number) => (c.whole && runs > 1 ? `${c.from === 'fewest' ? ',' : ''} in whole ${c.whole}` : '')
 
   const facts = [`${num(w.cols)} ${w.cols === 1 ? 'panel' : 'panels'} across by ${num(w.rows)} down of ${panel}: ${plural(w.cols * w.rows, 'panel')}${several ? `, and ${num(w.count)} screens like it` : ''}.`]
-  if (lines && !undrawn)
+  if (data)
     facts.push(
       `${plural(lines, 'data line')}${each} from ${w.processor ? `${num(wiring.units)} × ${w.processor}` : 'the processor'}${w.byFibre ? `, by fibre${w.converter ? ` through ${w.converter}` : ''}` : ''}${
         backed ? `, ${lines === 1 && !several ? 'with a backup' : 'each with a backup'}` : ''
-      }${usualShow(w.show) ? '' : `, counted for ${showWords(w.show)}`}. No line has more than ${plural(wiring.mostOnLine, 'panel')}.`
+      }${usualShow(w.show) ? '' : `, counted for ${showWords(w.show)}`}.${data.runs < data.counted ? ` That is ${num(data.counted - data.runs)} fewer than the quote counts.` : ''} Cabled ${cabledSays(data.from, 'lines')}${inWhole(
+        data,
+        lines
+      )}: no line has more than ${plural(wiring.mostOnLine, 'panel')}.${offEdge(data)}`
     )
-  if (circuits) {
-    /** Every circuit is whole columns: none starts part of the way along one. */
-    const wholeColumns = first.circuits.every((c) => c.panels.length % w.rows === 0)
+  if (power) {
+    /** Why it is more circuits than the fewest: so that each is whole columns or rows, or stops where its own column or row does. */
+    const sake = power.whole ? `no ${power.whole === 'columns' ? 'column' : 'row'} is split between two` : `none runs on from one ${power.from === 'left' || power.from === 'right' ? 'row' : 'column'} into the next`
     facts.push(
-      `${plural(circuits, 'power circuit')} of 16 A${each}${wholeColumns && circuits > 1 ? ', each whole columns' : ''}${w.distro && !off.includes('distro') ? `, from ${num(w.distro.qty)} × ${w.distro.name}` : ''}. None feeds more than ${plural(
-        wiring.mostOnCircuit,
-        'panel'
-      )}.${wiring.circuitsOver ? ` That is ${num(wiring.circuitsOver)} more than the fewest, so that no column is split between two.` : ''}`
+      `${plural(circuits, 'power circuit')} of 16 A${each}${w.distro && !off.includes('distro') ? ` from ${num(w.distro.qty)} × ${w.distro.name}` : ''}.${
+        wiring.circuitsOver ? ` That is ${num(wiring.circuitsOver)} more than the fewest, so that ${sake}.` : ''
+      } Cabled ${cabledSays(power.from, 'circuits')}${inWhole(power, circuits)}: none feeds more than ${plural(wiring.mostOnCircuit, 'panel')}.${offEdge(power)}`
     )
   }
 
@@ -270,11 +300,28 @@ function sheetOf(w: PlanWires, wiring: ScreenWiring, panel: string, size: { widt
   else if (!w.can) warns.push(`${w.processor ? `${w.processor} isn't a processor with figures known here` : 'No processor here has figures to count by'}, so the lines are laid at ${num(w.perLine)} pixels each and numbered in turn. Check them against the processor.`)
   else if (off.includes('processor') && w.processor) warns.push(`The quote has no processor for this screen. The ports are as ${num(wiring.units)} × ${w.processor} would carry them.`)
   if (w.backed && lines && !undrawn && !backed) warns.push(`${w.processor ?? 'The processor'} has one port, so no backup is drawn: a backup wants a second port to go back into.`)
+  // A way that was asked for and its processor hasn't the ports for, and one that takes more lines than the quote has cables for.
+  if (data?.cant)
+    warns.push(
+      `Cabled ${cabledSays(data.cant.from, 'lines')} this would take ${data.cant.runs ? `${plural(data.cant.runs, 'data line')}${each}, more than` : 'more data lines than'} ${w.processor ?? 'the processor'} has ports for. It's drawn ${cabledSays(
+        data.from,
+        'lines'
+      )}.`
+    )
+  else if (data && data.runs > data.counted) {
+    const over = data.runs - data.counted
+    warns.push(`Cabled ${cabledSays(data.from, 'lines')} this takes ${num(over)} more data ${over === 1 ? 'line' : 'lines'}${each} than the quote counts its cables for. Add what ${over === 1 ? 'it takes' : 'they take'} to the quote, or cable it another way.`)
+  }
   if (!w.panelW) warns.push("The panel's power isn't on its product, so its circuits can't be drawn.")
   else if (!w.distro || off.includes('distro')) warns.push('The quote has no power distro for this screen, so each circuit is numbered and not given a way.')
   else if (!w.distro.ways) warns.push(`${w.distro.name} doesn't say its ways in its name, so each circuit is numbered and not given a way.`)
+  else if (wiring.waysShort)
+    warns.push(
+      // The distros on a quote are counted for the fewest circuits, so only a way that takes more comes short of them.
+      `Cabled ${cabledSays(power?.from ?? 'fewest', 'circuits')} this takes ${plural(circuits * w.count, 'circuit')}, and ${num(w.distro.qty)} × ${w.distro.name} has ${plural(w.distro.ways * Math.max(1, w.distro.qty), 'way')}: each is numbered and not given a way. Cable it another way, or change the distro on the quote.`
+    )
 
-  const ways = !!w.distro?.ways && !off.includes('distro')
+  const ways = !!w.distro?.ways && !off.includes('distro') && !wiring.waysShort
   const screens = wiring.screens.map((screen, i): WiringScreen => {
     const drawn = screen.parts.some((p) => p.lines.length) && !undrawn
     const split = screen.parts.length > 1
@@ -338,12 +385,26 @@ function sheetOf(w: PlanWires, wiring: ScreenWiring, panel: string, size: { widt
     }
   })
 
-  const end = wiring.fed === 'top' ? 'top' : 'bottom'
-  const asTaken = wiring.fed === (w.stands === 'ground' ? 'bottom' : 'top')
-  const notes = [
-    "It's drawn from behind, as you stand to cable it: the audience's left is on your right. Columns are counted from the audience's left, rows from the top.",
-    `Every line and circuit starts at the ${end}${asTaken ? (end === 'top' ? ", where a hung screen's cables come down" : ", where a ground-stacked screen's cables come along the floor") : ''}.`,
-  ]
+  /** Where a run cabled from an edge starts: the end a screen's cables come from says why. */
+  const startsAt = (from: Exclude<CabledFrom, 'fewest'>) =>
+    from === 'left'
+      ? "the left as it's drawn, which is the audience's right"
+      : from === 'right'
+        ? "the right as it's drawn, which is the audience's left"
+        : `the ${from}${from === (w.stands === 'ground' ? 'bottom' : 'top') ? (from === 'top' ? ", where a hung screen's cables come down" : ", where a ground-stacked screen's cables come along the floor") : ''}`
+  /** Where the runs of a kind start: at the edge they're cabled from, every one unless some are said to start further in. */
+  const starts = (what: string, c: NonNullable<ScreenWiring['data']>, runs: number, fewest: string) =>
+    c.from === 'fewest'
+      ? `${fewest}, whichever way each then runs.`
+      : c.startsIn
+        ? `The ${what}s are cabled from ${startsAt(c.from)}: ${num(c.startsIn)} of ${several ? "each screen's" : 'the'} ${num(runs)} ${c.startsIn === 1 ? 'starts' : 'start'} further in.`
+        : `Every ${what} starts at ${startsAt(c.from)}.`
+  const notes = ["It's drawn from behind, as you stand to cable it: the audience's left is on your right. Columns are counted from the audience's left, rows from the top."]
+  if (data && power && data.from === power.from && !data.startsIn && !power.startsIn) notes.push(starts('line and circuit', data, lines, 'The lines and the circuits are the fewest that carry the screen'))
+  else {
+    if (data) notes.push(starts('data line', data, lines, 'The data lines are the fewest the processor carries the screen in'))
+    if (power) notes.push(starts('power circuit', power, circuits, 'The power circuits are the fewest that feed the screen'))
+  }
   if (lines && !undrawn) {
     notes.push("The ports are a suggestion, taken in order with none left idle: cable it this way and lay the processor's screen out to match, or cable it to the layout the processor already has.")
     if (backed) notes.push("A backup runs from a line's last panel back into a second port, which takes over if the first feed fails.")
@@ -352,5 +413,6 @@ function sheetOf(w: PlanWires, wiring: ScreenWiring, panel: string, size: { widt
   }
   if (circuits) notes.push(`A circuit is 16 A loaded to four fifths: ${num(Math.round(CIRCUIT_W))} W at most.`)
   notes.push("It's a first pass to cable from: the links between panels and the mains cables aren't counted, and it is not an electrical check.")
-  return { facts, warns, screens, notes, wide: screens.some((x) => x.data || x.power) ? LEFT + w.cols * cell[0] + LEFT : 0 }
+  const choice = (c: ScreenWiring['data']) => (c ? { from: c.from, suggested: c.suggested } : null)
+  return { facts, warns, screens, notes, wide: screens.some((x) => x.data || x.power) ? LEFT + w.cols * cell[0] + LEFT : 0, cabled: { data: choice(data), power: choice(power) } }
 }

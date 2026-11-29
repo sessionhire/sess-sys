@@ -3,7 +3,8 @@ import { expect, test, type APIRequestContext, type Page } from '@playwright/tes
 /**
  * The crew's wiring plan for the LED screens on a job's quote (ADR 0212), end to end. The office reads it on the job's Show
  * pack tab, drawn on the device from the quote: the screen from behind, every data line with its port and every power circuit
- * with its way on the distro, the same in words, turned to the other end by a tick and printed on its own. Whoever has said
+ * with its way on the distro, the same in words, and printed on its own. Its lines and its circuits are each cabled one of
+ * five ways, from an edge of the screen or in the fewest (ADR 0214): two choices on each person's own copy. Whoever has said
  * yes to a call on the job opens the same plan from their call sheet, on their own link, where the server draws it: a
  * freelancer's phone holds no quote to draw it from. Nobody else's link shows it, and it never says a price.
  *
@@ -26,12 +27,12 @@ async function shot(page: Page, name: string, fullPage = false) {
   await page.waitForTimeout(600)
   await page.screenshot({ path: `${shots}/${name}.png`, fullPage })
 }
-/** A picture with something in the middle of the screen, where a page is longer than it. */
-async function shotAt(page: Page, name: string, middle: ReturnType<Page['locator']>) {
+/** A picture with something in the middle of the screen, where a page is longer than it, or with it at the top. */
+async function shotAt(page: Page, name: string, middle: ReturnType<Page['locator']>, block: 'center' | 'start' = 'center') {
   if (!shots) return
   // Once the app has finished gliding to the tab it opened on, which would carry the page back.
   await page.waitForTimeout(900)
-  await middle.evaluate((el) => el.scrollIntoView({ block: 'center' }))
+  await middle.evaluate((el, at) => el.scrollIntoView({ block: at }), block)
   await shot(page, name)
 }
 const phoneSize = { width: 390, height: 844 }
@@ -95,11 +96,12 @@ test.beforeAll(async ({ request }) => {
 /** The words the plan says of this screen, on whichever page draws it. */
 const FACTS = () => [
   `16 panels across by 7 down of ${named('Absen NT 3.9')}: 112 panels.`,
-  `4 data lines from 1 × ${named('Novastar MX30')}, each with a backup. No line has more than 28 panels.`,
-  `8 power circuits of 16 A, each whole columns, from 1 × ${named('SES 18 way video distro')}. None feeds more than 14 panels. That is 1 more than the fewest, so that no column is split between two.`,
+  `4 data lines from 1 × ${named('Novastar MX30')}, each with a backup. Cabled from the top in whole columns: no line has more than 28 panels.`,
+  `8 power circuits of 16 A from 1 × ${named('SES 18 way video distro')}. That is 1 more than the fewest, so that no column is split between two. Cabled from the top in whole columns: none feeds more than 14 panels.`,
 ]
+const WAYS = ['From the top', 'From the bottom', 'From the left', 'From the right', 'Fewest cables']
 
-test('at a desk, the Show pack draws the wiring plan from the quote, turns it to the other end and prints it on its own', async ({ browser }) => {
+test('at a desk, the Show pack draws the wiring plan from the quote, cables it each way that is asked and prints it on its own', async ({ browser }) => {
   const page = await (await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: shots ? 2 : 1 })).newPage()
   // Printing opens the browser's own dialog; here it's counted instead.
   await page.addInitScript(() => {
@@ -134,15 +136,68 @@ test('at a desk, the Show pack draws the wiring plan from the quote, turns it to
   await shotAt(page, 'wiring-desk', sheet.locator('.wire-figure').first())
   await shotAt(page, 'wiring-desk-power', sheet.locator('.wire-figure').nth(1))
 
-  // A hung screen is fed from the top. One tick draws it from the bottom and says so, under a label that stays as it was.
-  const turn = card.getByRole('checkbox', { name: /^Fed from the bottom/ })
-  await turn.check()
-  await expect(lines.getByRole('listitem').first()).toHaveText('Port 128 panels: column 1, row 7 to column 4, row 7Backup into port 5')
-  await expect(turn).toBeChecked()
+  // A hung screen is cabled from the top, its lines and its circuits both: each has its own choice of five, the plan's own marked.
+  const ways = sheet.getByRole('group', { name: `How ${SCREEN} is cabled` })
+  const data = ways.getByLabel('Data cabled')
+  const power = ways.getByLabel('Power cabled')
+  for (const choice of [data, power]) {
+    await expect(choice).toHaveValue('top')
+    await expect(choice.locator('option')).toHaveText(WAYS.map((way, i) => (i ? way : `${way} (suggested)`)))
+  }
+  const back = ways.getByRole('button', { name: 'Back to the suggested cabling' })
+  await expect(back).toHaveCount(0)
   await sheet.getByText('How to read it').click()
-  await expect(sheet.locator('.wire-notes')).toContainText('Every line and circuit starts at the bottom.')
-  await turn.uncheck()
   await expect(sheet.locator('.wire-notes')).toContainText("Every line and circuit starts at the top, where a hung screen's cables come down.")
+  // The two choices come before the facts, which a choice changes: so choosing doesn't move the choice just made. Where
+  // it stands is measured from the top of its screen's plan, since the page itself may have been carried along.
+  const placed = () =>
+    sheet.evaluate((el) => {
+      const choice = el.querySelector('.wire-ways select')!.getBoundingClientRect()
+      const fact = el.querySelector(':scope > p')!.getBoundingClientRect()
+      return { choice: Math.round(choice.top - el.getBoundingClientRect().top), under: fact.top >= choice.bottom }
+    })
+  const before = await placed()
+  expect(before.under).toBe(true)
+  // The lines from the left as it's drawn: whole rows from column 16, the audience's right. The circuits stay as they were.
+  await data.selectOption('left')
+  await expect(lines.getByRole('listitem')).toHaveText([
+    'Port 132 panels: column 16, row 1 to column 16, row 2Backup into port 5',
+    'Port 232 panels: column 16, row 3 to column 16, row 4Backup into port 6',
+    'Port 332 panels: column 16, row 5 to column 16, row 6Backup into port 7',
+    'Port 416 panels: column 16, row 7 to column 1, row 7Backup into port 8',
+  ])
+  await expect(sheet).toContainText("Cabled from the left as it's drawn (the audience's right) in whole rows: no line has more than 32 panels.")
+  await expect(circuits.getByRole('listitem').first()).toHaveText('Way 114 panels, 2,240 W at most: column 1, row 1 to column 2, row 1')
+  await expect(sheet.locator('.wire-notes')).toContainText("Every data line starts at the left as it's drawn, which is the audience's right.")
+  // The circuits in the fewest: seven whole rows where whole columns took eight.
+  await power.selectOption('fewest')
+  await expect(circuits.locator('summary')).toHaveText('Each circuit in words (7)')
+  await expect(circuits.getByRole('listitem').first()).toHaveText('Way 116 panels, 2,560 W at most: column 1, row 1 to column 16, row 1')
+  await expect(sheet).toContainText('7 power circuits of 16 A from 1 × ')
+  await expect(sheet).toContainText('Cabled in the fewest circuits, in whole rows: none feeds more than 16 panels.')
+  await expect(sheet.locator('.wire-notes')).toContainText('The power circuits are the fewest that feed the screen, whichever way each then runs.')
+  await expect(data).toHaveValue('left')
+  await expect(power).toHaveValue('fewest')
+  expect(await placed()).toEqual(before)
+  await shotAt(page, 'ways-desk', sheet.locator('.wire-figure').first())
+  await shotAt(page, 'ways-desk-whole', sheet, 'start')
+  await shotAt(page, 'ways-desk-power', sheet.locator('.wire-figure').nth(1))
+  // One press is the way back to the plan's own, and the focus goes to the first choice, since the button goes with its press.
+  await back.click()
+  await expect(lines.getByRole('listitem').first()).toHaveText('Port 128 panels: column 1, row 1 to column 4, row 1Backup into port 5')
+  await expect(circuits.locator('summary')).toHaveText('Each circuit in words (8)')
+  await expect(data).toHaveValue('top')
+  await expect(power).toHaveValue('top')
+  await expect(back).toHaveCount(0)
+  await expect(data).toBeFocused()
+  // Asked for by name, the plan's own way is no change to go back from.
+  await data.selectOption('bottom')
+  await expect(back).toBeVisible()
+  await expect(lines.getByRole('listitem').first()).toHaveText('Port 128 panels: column 1, row 7 to column 4, row 7Backup into port 5')
+  await data.selectOption('top')
+  await expect(back).toHaveCount(0)
+  // What is printed is the plan as it's cabled on the screen: here, its lines from the left.
+  await data.selectOption('left')
 
   // Printed: only the plan is on the page, under the job's name, every list open.
   await card.getByRole('button', { name: 'Print the wiring plan' }).click()
@@ -155,6 +210,10 @@ test('at a desk, the Show pack draws the wiring plan from the quote, turns it to
   await expect(printed.getByText('Port 4', { exact: true })).toBeVisible()
   await expect(printed.getByText('Way 8', { exact: true })).toBeVisible()
   await expect(printed.locator('details')).toHaveCount(0)
+  // The plan as it's cabled, and how to read it, with nothing to choose on paper.
+  await expect(printed).toContainText("Cabled from the left as it's drawn (the audience's right) in whole rows: no line has more than 32 panels.")
+  await expect(printed).toContainText("Every data line starts at the left as it's drawn, which is the audience's right.")
+  await expect(printed.locator('select')).toHaveCount(0)
   if (shots) await page.pdf({ path: `${shots}/wiring-paper.pdf`, preferCSSPageSize: true })
   await page.emulateMedia({ media: 'screen' })
   await page.evaluate(() => dispatchEvent(new Event('afterprint')))
@@ -186,6 +245,19 @@ test('on a phone the drawing scrolls sideways alone, and nothing else on the pag
   })
   expect(opened).toEqual({ portOneInView: true, atRightEnd: 0 })
   await shotAt(page, 'wiring-phone', card.locator('.wire-figure').first())
+  // The two choices are each a thumb's height, and choosing one leaves the page no wider than the phone.
+  const ways = card.getByRole('group', { name: `How ${SCREEN} is cabled` })
+  for (const label of ['Data cabled', 'Power cabled']) expect((await ways.getByLabel(label).boundingBox())!.height).toBeGreaterThanOrEqual(44)
+  await ways.getByLabel('Power cabled').selectOption('right')
+  await expect(card).toContainText("Cabled from the right as it's drawn (the audience's left) in whole rows: none feeds more than 16 panels.")
+  await expect(ways.getByRole('button', { name: 'Back to the suggested cabling' })).toBeVisible()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(phoneSize.width)
+  await shotAt(page, 'ways-phone', ways)
+  await shotAt(page, 'ways-phone-power', card.locator('.wire-figure').nth(1))
+  // The narrowest phone: the choices and the way back still fit the page.
+  await page.setViewportSize({ width: 320, height: 700 })
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
+  await shotAt(page, 'ways-phone-320', ways)
 })
 
 test('whoever said yes to a call opens the plan from their call sheet, and nobody else has it', async ({ browser, request }) => {
@@ -219,15 +291,34 @@ test('whoever said yes to a call opens the plan from their call sheet, and nobod
   for (const folded of await sheet.locator('details').all()) await expect(folded).toBeHidden()
   await expect(sheet.locator('.wire-paper').nth(0)).toContainText('Backup into port 8')
   await expect(sheet.locator('.wire-paper').nth(2)).toContainText("It's drawn from behind, as you stand to cable it")
-  await expect(phone.getByRole('link', { name: 'Draw it fed from the bottom ›' })).toBeHidden()
+  await expect(sheet.getByRole('button', { name: 'Draw it this way' })).toBeHidden()
   await phone.emulateMedia({ media: 'screen' })
 
-  // The other end is a link, since the page has no script: it draws the same plan fed from the bottom, and leads back.
-  await phone.getByRole('link', { name: 'Draw it fed from the bottom ›' }).click()
-  await expect(phone).toHaveURL(/\/wiring\?fed=other$/)
+  // The two choices are a form, since the page has no script: it draws the same plan cabled as asked, where the page
+  // stood, with what was asked in the address alone, and one link leads back.
+  const data = sheet.getByLabel('Data cabled')
+  const power = sheet.getByLabel('Power cabled')
+  await expect(data).toHaveValue('top')
+  await expect(data.locator('option')).toHaveText(WAYS.map((way, i) => (i ? way : `${way} (suggested)`)))
+  await expect(sheet.getByRole('link', { name: 'Back to the suggested cabling ›' })).toHaveCount(0)
+  await data.selectOption('bottom')
+  await power.selectOption('left')
+  await sheet.getByRole('button', { name: 'Draw it this way' }).click()
+  await expect(phone).toHaveURL(/\/wiring\?data1=bottom&power1=left#screen-1$/)
   await expect(sheet.locator('.wire-words').nth(0).getByRole('listitem').first()).toHaveText('Port 128 panels: column 1, row 7 to column 4, row 7Backup into port 5')
-  await phone.getByRole('link', { name: 'Back to how it was drawn ›' }).click()
-  await expect(phone).toHaveURL(/\/wiring$/)
+  await expect(sheet.locator('.wire-words').nth(1).getByRole('listitem').first()).toHaveText('Way 116 panels, 2,560 W at most: column 16, row 1 to column 1, row 1')
+  await expect(sheet).toContainText("Cabled from the left as it's drawn (the audience's right) in whole rows: none feeds more than 16 panels.")
+  await expect(data).toHaveValue('bottom')
+  await expect(power).toHaveValue('left')
+  expect(await phone.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(phoneSize.width)
+  await shotAt(phone, 'ways-crew-phone', sheet.locator('form.wire-ways'))
+  await phone.setViewportSize({ width: 320, height: 700 })
+  expect(await phone.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
+  await shotAt(phone, 'ways-crew-phone-320', sheet.locator('form.wire-ways'))
+  await phone.setViewportSize(phoneSize)
+  await sheet.getByRole('link', { name: 'Back to the suggested cabling ›' }).click()
+  await expect(phone).toHaveURL(/\/wiring#screen-1$/)
+  await expect(sheet.locator('.wire-words').nth(0).getByRole('listitem').first()).toHaveText('Port 128 panels: column 1, row 1 to column 4, row 1Backup into port 5')
   await phone.getByRole('link', { name: '‹ Call sheet' }).click()
   await expect(phone).toHaveURL(new RegExp(`${link}/sheet/${k('call')}$`))
 

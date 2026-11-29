@@ -331,7 +331,7 @@ describe('documents for the crew on the call sheet (ADR 0196)', () => {
   })
 })
 
-describe("an LED screen's wiring plan on the call sheet (ADR 0212)", () => {
+describe("an LED screen's wiring plan on the call sheet (ADRs 0212 and 0214)", () => {
   const product = (id: string, name: string, more: Partial<CommandInput<'model.create'>> = {}) =>
     m('model.create', { id, name, department: 'video', category: 'Video equipment', tracking: 'bulk', isCase: false, valueCents: 0, notes: '', ...more })
   const line = (id: string, what: string, qty: number, unitCents: number, more: Record<string, unknown> = {}) => ({ id, kind: 'kit' as const, what, ref: null, group: 'LED screen', qty, days: 2, unitCents, vat: '23' as const, ...more })
@@ -374,7 +374,7 @@ describe("an LED screen's wiring plan on the call sheet (ADR 0212)", () => {
     expect(html).toContain('<title>Wiring plan: Harbour Lights Festival</title>')
     expect(html).toContain('<h2>LED screen 8 m × 3.5 m, hung</h2>')
     expect(html).toContain('<p>16 panels across by 7 down of Absen NT 3.9: 112 panels.</p>')
-    expect(html).toContain('<p>4 data lines from 1 × Novastar MX30. No line has more than 28 panels.</p>')
+    expect(html).toContain('<p>4 data lines from 1 × Novastar MX30. Cabled from the top in whole columns: no line has more than 28 panels.</p>')
     expect(html.match(/<svg class="wire-fig"/g)).toHaveLength(2)
     expect(html).toContain('<li><b>Port 1</b><span>28 panels: column 1, row 1 to column 4, row 1</span></li>')
     expect(html).toContain('<li><b>Way 8</b>')
@@ -382,11 +382,63 @@ describe("an LED screen's wiring plan on the call sheet (ADR 0212)", () => {
     for (const price of ['€', '9,876', '9876', 'unitCents']) expect(html).not.toContain(price)
     // Folded lists are written again for paper, which can't open them.
     expect(html.match(/<div class="wire-paper">/g)).toHaveLength(3)
-    // The other end is a link, on a page with no script.
-    expect(html).toContain(`href="http://localhost:80/f/${dara}/sheet/sound/wiring?fed=other">Draw it fed from the bottom ›</a>`)
-    const turned = (await page(app, `/f/${dara}/sheet/sound/wiring?fed=other`)).html
-    expect(turned).toContain('<li><b>Port 1</b><span>28 panels: column 1, row 7 to column 4, row 7</span></li>')
-    expect(turned).toContain(`href="http://localhost:80/f/${dara}/sheet/sound/wiring">Back to how it was drawn ›</a>`)
+  })
+
+  it('is cabled the way whoever is looking asks for, on a page with no script', async () => {
+    const { app, token } = await screened()
+    const dara = await token('dara')
+    const at = `http://localhost:80/f/${dara}/sheet/sound/wiring`
+    const ways = (picked: string, suggested: string) =>
+      [['top', 'From the top'], ['bottom', 'From the bottom'], ['left', 'From the left'], ['right', 'From the right'], ['fewest', 'Fewest cables']]
+        .map(([from, says]) => `<option value="${from}"${from === picked ? ' selected' : ''}>${says}${from === suggested ? ' (suggested)' : ''}</option>`)
+        .join('')
+    // Two choices a screen, in a form that draws the page again where it stood: the plan's own way is the one picked, and marked.
+    const html = (await page(app, `/f/${dara}/sheet/sound/wiring`)).html
+    expect(html).toContain(
+      `<form class="wire-ways" method="get" action="${at}#screen-1"><label>Data cabled<select name="data1">${ways('top', 'top')}</select></label><label>Power cabled<select name="power1">${ways('top', 'top')}</select></label><button type="submit">Draw it this way</button>`
+    )
+    expect(html).toContain("Left and right are as it's drawn, from behind. The choice is on this copy only: it isn't kept.")
+    expect(html).not.toContain('Back to the suggested cabling')
+    // Under the screen's name and before the facts a choice changes, as on the office's card.
+    expect(html.indexOf('<form class="wire-ways"')).toBeGreaterThan(html.indexOf('<h2>'))
+    expect(html.indexOf('<form class="wire-ways"')).toBeLessThan(html.indexOf('panels across by'))
+    // Asked for in the address, each its own way: the lines from the bottom, the circuits from the left as it's drawn.
+    const asked = (await page(app, `/f/${dara}/sheet/sound/wiring?data1=bottom&power1=left`)).html
+    expect(asked).toContain('<li><b>Port 1</b><span>28 panels: column 1, row 7 to column 4, row 7</span></li>')
+    expect(asked).toContain('<li><b>Way 1</b><span>16 panels, 2,560 W at most: column 16, row 1 to column 1, row 1</span></li>')
+    expect(asked).toContain("<p>7 power circuits of 16 A from 1 × SES 18 way video distro. Cabled from the left as it&#39;s drawn (the audience&#39;s right) in whole rows: none feeds more than 16 panels.</p>")
+    expect(asked).toContain(`<select name="data1">${ways('bottom', 'top')}</select>`)
+    expect(asked).toContain(`<select name="power1">${ways('left', 'top')}</select>`)
+    expect(asked).toContain(`<a class="sheet-link" href="${at}#screen-1">Back to the suggested cabling ›</a>`)
+    // Anything else in the address is no choice, and the plan's own way asked for by name is no change to go back from.
+    for (const said of ['data1=sideways&power1=', 'data1=top&power9=left', 'fed=other']) {
+      const plain = (await page(app, `/f/${dara}/sheet/sound/wiring?${said}`)).html
+      expect(plain).toContain('<li><b>Port 1</b><span>28 panels: column 1, row 1 to column 4, row 1</span></li>')
+      expect(plain).not.toContain('Back to the suggested cabling')
+    }
+    // A second screen on the quote: each has its own two, and one screen's form carries what the other was asked for.
+    await ok(
+      app,
+      m('quote.save', {
+        id: 'q1',
+        projectId: 'harbour',
+        lines: [
+          line('head', 'LED screen 8 m × 3.5 m, hung', 1, 0, { screen: { panel: 'nt39', cols: 16, rows: 7, stands: 'hung' } }),
+          line('processor', 'Novastar MX30', 1, 12_345, { modelId: 'mx30', under: 'head' }),
+          line('floor', 'LED screen 2 m × 2 m, ground stacked', 1, 0, { screen: { panel: 'nt39', cols: 4, rows: 4, stands: 'ground' } }),
+          line('processor2', 'Novastar MX30', 1, 12_345, { modelId: 'mx30', under: 'floor' }),
+        ],
+        discountPct: 0,
+        notes: '',
+      })
+    )
+    const both = (await page(app, `/f/${dara}/sheet/sound/wiring?data2=left&power1=fewest`)).html
+    expect(both).toContain(`<form class="wire-ways" method="get" action="${at}#screen-1"><input type="hidden" name="data2" value="left"><label>Data cabled<select name="data1">${ways('top', 'top')}</select>`)
+    expect(both).toContain(`<form class="wire-ways" method="get" action="${at}#screen-2"><input type="hidden" name="power1" value="fewest"><label>Data cabled<select name="data2">${ways('left', 'bottom')}</select>`)
+    // The way back from one screen's choice keeps the other's.
+    expect(both).toContain(`<a class="sheet-link" href="${at}?data2=left#screen-1">Back to the suggested cabling ›</a>`)
+    expect(both).toContain(`<a class="sheet-link" href="${at}?power1=fewest#screen-2">Back to the suggested cabling ›</a>`)
+    expect(both).toContain('<section class="wire-sheet" id="screen-2" aria-label="LED screen 2 m × 2 m, ground stacked">')
   })
 
   it('is only for whoever the call sheet is for, while the call goes ahead and the quote has a screen', async () => {
