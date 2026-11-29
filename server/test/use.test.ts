@@ -103,6 +103,43 @@ describe('Admin › Use (ADR 0216)', () => {
     expect(end.after).toEqual([{ screen: null, count: 1 }])
   })
 
+  it('sets the journeys the app expects beside what visits did, and gives the paths to download (ADR 0218)', async () => {
+    const { app, db, colly, report } = await setUp()
+    const done = (name: string, secondsAgo: number, args: object = {}, client = 'office-c0ffee') =>
+      db.query(`INSERT INTO mutations (id, client_id, name, args, created_at, received_at, status, result, user_id) VALUES ($1, $2, $3, $4, now() - make_interval(secs => $5), now() - make_interval(secs => $5), 'applied', '{}', $6)`, [newId(), client, name, JSON.stringify(args), secondsAgo, colly.id])
+    // One visit asked crew as drawn; one added a role, looked at a person and stopped; one picked a job out.
+    const [asked, stopped, picked] = [newId(), newId(), newId()]
+    await report(colly, [{ screen: '#jobs', ago: 600_000 }, { screen: '#jobs/:id/crew', ago: 540_000 }], asked)
+    await done('call.create', 500)
+    await done('offer.send', 480)
+    await report(colly, [{ screen: '#jobs/:id/crew', ago: 300_000 }, { screen: '#crew/person/:id', ago: 200_000 }], stopped)
+    await done('call.create', 250)
+    await report(colly, [{ screen: '#jobs/:id/pick', ago: 100_000 }], picked)
+    await done('move.record', 90, { direction: 'out' })
+    // Someone else's device, and a thing that was turned away: neither is part of these visits.
+    await done('offer.send', 240, {}, 'another-device')
+    await db.query(`UPDATE mutations SET status = 'rejected' WHERE client_id = 'another-device'`)
+
+    const seen = (await app.inject({ url: '/api/use/journeys?days=7', cookies: colly.cookies })).json()
+    expect(seen).toMatchObject({ days: 7, visits: 3 })
+    const journey = (key: string) => seen.journeys.find((j: { key: string }) => j.key === key)
+    expect(journey('crew').steps.map((s: { reached: number }) => s.reached)).toEqual([2, 2, 1])
+    expect(journey('crew').minutes).toBe(1)
+    expect(journey('crew').stops).toEqual([{ step: 1, count: 1, next: [{ screen: '#crew/person/:id', count: 1 }] }])
+    expect(journey('pick').steps.map((s: { reached: number }) => s.reached)).toEqual([1, 1])
+    expect(journey('leave').steps.map((s: { reached: number }) => s.reached)).toEqual([0, 0])
+    expect(JSON.stringify(seen)).not.toContain('Colly')
+
+    const csv = await app.inject({ url: '/api/use/paths.csv?days=7', cookies: colly.cookies })
+    expect(csv.headers['content-type']).toContain('text/csv')
+    expect(csv.headers['content-disposition']).toMatch(/attachment; filename="paths-last-7-days-\d{4}-\d{2}-\d{2}\.csv"/)
+    const lines = csv.body.trim().split('\r\n')
+    expect(lines[0]).toBe('Visit,Visit id,Step,When (UTC),Kind,What,In words,Who,Role,On,Version')
+    expect(lines).toHaveLength(1 + 9)
+    expect(lines.slice(1, 5).map((l) => l.split(',').slice(4, 8).join(','))).toEqual(['Screen,#jobs,Jobs,Colly Hewson', 'Screen,#jobs/:id/crew,Jobs › a job › Crew,Colly Hewson', 'Done,call.create,Call: create,Colly Hewson', 'Done,offer.send,Offer: send,Colly Hewson'])
+    expect(lines.at(-1)).toContain('Done,move.record:out,Move: record out,Colly Hewson')
+  })
+
   it('is the directors’ alone once roles are on', async () => {
     const { app, db, colly } = await setUp()
     const maeve = await staff(app, db, 'Maeve Daly', WINDOWS, 'office-maeve')
@@ -110,7 +147,7 @@ describe('Admin › Use (ADR 0216)', () => {
     await colly.send('person.upsert', { id: 'maeve', name: 'Maeve Daly', kind: 'staff', email: maeve.email, ...PERSON })
     await colly.send('person.role', { id: 'colly', role: 'director' })
     await colly.send('person.role', { id: 'maeve', role: 'office' })
-    for (const url of ['/api/use', '/api/use/summary', '/api/use/around?screen=%23jobs']) {
+    for (const url of ['/api/use', '/api/use/summary', '/api/use/around?screen=%23jobs', '/api/use/journeys', '/api/use/paths.csv']) {
       expect((await app.inject({ url, cookies: maeve.cookies })).statusCode, url).toBe(403)
       expect((await app.inject({ url, cookies: colly.cookies })).statusCode, url).toBe(200)
     }

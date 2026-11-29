@@ -1,5 +1,6 @@
-import { dayLabel, irishToday, screenWords, USE_RANGES, type Column, type OfficeView, type UseAround, type UseRange, type UseSummary } from '@sh/shared'
+import { dayLabel, irishToday, screenWords, USE_RANGES, type Column, type JourneySeen, type OfficeView, type UseAround, type UseJourneys, type UseRange, type UseSummary } from '@sh/shared'
 import { useState } from 'react'
+import { GetFile } from './GetFile.tsx'
 import { Chart, type Series } from './home/Chart.tsx'
 import { Heading } from './Icon.tsx'
 import { getJson, useAsked, type Loaded } from './jobs/rms.ts'
@@ -13,6 +14,7 @@ import { UseCard } from './UseCard.tsx'
  * expects, so everything here is a count and a path, never a score.
  */
 
+const base = import.meta.env.VITE_API_BASE ?? ''
 const RANGE_KEY = 'sh.useRange'
 const STAFF: readonly Series[] = [{ name: 'on staff', tone: 'settled' }]
 const SHOWN = 12
@@ -128,6 +130,8 @@ export function UsePanel({ office }: { office: OfficeView }) {
               </ul>
             )}
           </section>
+
+          <Journeys key={`${days} ${again}`} days={days} />
 
           <Screens screens={s.screens} picked={around} onPick={setScreen} />
 
@@ -249,5 +253,109 @@ function Around({ screen, days, screens, onPick }: { screen: string; days: UseRa
         </div>
       )}
     </section>
+  )
+}
+
+const visits = (n: number) => (n === 1 ? '1 visit' : `${n.toLocaleString('en-IE')} visits`)
+
+/**
+ * The journeys the app was drawn for, beside what visits did (ADR 0218):
+ * how many started each, how many got to the end, and for the one picked,
+ * each step, where visits stopped and what they opened instead. A visit
+ * is counted; nobody is named.
+ */
+function Journeys({ days }: { days: UseRange }) {
+  const loaded = useAsked(true, `journeys ${days}`, () => getJson<UseJourneys>(`/api/use/journeys?days=${days}`))
+  const [picked, setPicked] = useState<string>()
+  const all = loaded.state === 'ready' ? loaded.data.journeys : undefined
+  const started = (j: JourneySeen) => j.steps[0]!.reached
+  const finished = (j: JourneySeen) => j.steps[j.steps.length - 1]!.reached
+  // The one picked, or the first anyone started.
+  const open = all?.find((j) => j.key === picked) ?? all?.find((j) => started(j) > 0)
+  return (
+    <>
+      <section className="card" aria-label="Journeys">
+        <Heading icon="trend">Journeys</Heading>
+        <p className="hint">Work the app expects to be done in one sitting, step by step, beside what visits did. Pick one to see where visits stopped.</p>
+        <Waiting loaded={loaded} what="the journeys" />
+        {all && (
+          <ul className="use-rows use-screens">
+            {all.map((j) => (
+              <li key={j.key}>
+                <button type="button" className="use-screen" aria-pressed={j.key === open?.key} onClick={() => setPicked(j.key)}>
+                  <span className="use-screen-name">{j.name}</span>
+                  <small className="hint">{started(j) === 0 ? 'Not started in these days' : `${visits(started(j))} started · ${finished(j)} finished (${share(finished(j), started(j))})`}</small>
+                  <span className="use-bar" aria-hidden="true">
+                    <span style={{ width: `${started(j) ? (finished(j) / started(j)) * 100 : 0}%` }} />
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        <div className="actions">
+          <GetFile href={`${base}/api/use/paths.csv?days=${days}`} name={`paths-last-${days}-days.csv`} label="Download every path" working="Getting the paths…" className="link" />
+        </div>
+        <p className="hint">The download is every visit in these days, a row for each screen opened and each thing done, with who it was. It opens in a spreadsheet.</p>
+      </section>
+
+      {open && (
+        <section className="card" aria-label="A journey, step by step">
+          <Heading icon="forward">{open.name}</Heading>
+          <p className="hint">
+            {open.who}. From the map of user flows: {open.from}.
+          </p>
+          {started(open) === 0 ? (
+            <p className="empty">No visit started this in these days.</p>
+          ) : (
+            <>
+              <ol className="use-rows use-steps">
+                {open.steps.map((step, i) => {
+                  const stop = open.stops.find((x) => x.step === i)
+                  return (
+                    <li key={step.label}>
+                      <b>
+                        {i + 1}. {step.label}
+                      </b>
+                      <small className="hint">
+                        {visits(step.reached)}
+                        {i > 0 && ` · ${share(step.reached, started(open))} of those that started`}
+                      </small>
+                      <span className="use-bar" aria-hidden="true">
+                        <span style={{ width: `${(step.reached / started(open)) * 100}%` }} />
+                      </span>
+                      {stop && (
+                        <p className="use-stop">
+                          {visits(stop.count)} stopped here. Next: {stop.next.map((n) => `${n.screen === null ? 'left the app' : screenWords(n.screen)} (${n.count})`).join(', ')}.
+                        </p>
+                      )}
+                    </li>
+                  )
+                })}
+              </ol>
+              {open.minutes !== null && (
+                <p className="hint">
+                  Start to finish took {open.minutes < 1 ? 'under a minute' : `${Math.round(open.minutes)} ${Math.round(open.minutes) === 1 ? 'minute' : 'minutes'}`} for the visit in the middle of those that finished.
+                </p>
+              )}
+              {open.aside.length > 0 && (
+                <>
+                  <h3>Opened on the way</h3>
+                  <p className="hint">Screens the journey doesn’t have, that visits opened after starting it.</p>
+                  <ul className="use-rows">
+                    {open.aside.map((a) => (
+                      <li key={a.screen}>
+                        <span>{screenWords(a.screen)}</span>
+                        <small className="hint">{visits(a.count)}</small>
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
+            </>
+          )}
+        </section>
+      )}
+    </>
   )
 }

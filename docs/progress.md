@@ -3,6 +3,35 @@
 Newest first. Each entry says what changed, what was checked, and what is
 waiting on someone.
 
+## 29 November 2026: expected journeys beside what visits did (use analytics, step 3)
+
+**Done (1.256.0, [ADR 0218](adr/0218-expected-journeys-beside-what-visits-did.md))**
+
+- Colly's "Go" for step 3, once steps 1 and 2 were live.
+- Nine expected journeys as step lists in `shared/src/journeys.ts`, from the
+  flows map of 13 November: a step is a screen opened or a thing done.
+- Things done are read from the history and placed among a device's screens
+  by time (`visitsOf`); nothing new is recorded.
+- `/api/use/journeys?days=`: for each journey, visits that started, reached
+  each step, where the rest stopped and what they opened next, screens
+  opened on the way, and the middle time. Counts only, no names.
+- `/api/use/paths.csv?days=`: every visit, a row a screen or a thing done,
+  with who. Directors only, as the rest.
+- Admin › Use: a Journeys section, list and detail, and Download every path.
+
+**Checked**
+
+- `shared/test/journeys.test.ts` (7) and `server/test/use.test.ts` (8, one
+  new): a visit walked as drawn, stopped, out of order; actions placed by
+  device and time; another device's and a turned-away action left out;
+  directors only.
+- Walked on a local copy with made-up visits at 320, 390 and 1280 wide, dark
+  and light: no sideways scroll, no console errors.
+
+**Waiting on**
+
+- Colly: tell staff the app notes the screens they open, before launch.
+
 ## 29 November 2026: the office's cabling kept with the job
 
 **Done (1.255.0, #484, [ADR 0217](adr/0217-the-offices-cabling-kept-with-the-job.md))**

@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.256.0',
+    date: '2026-11-29',
+    title: 'Admin › Use sets the journeys the app expects beside what people did',
+    what: 'Admin › Use, for directors, has a new Journeys section. It lists nine pieces of work the app expects to be done in one sitting, such as starting a job, making a quote and sending it, asking crew for a job, scanning kit out or back and counting stock, each as its steps in order. For the days you pick it shows how many visits started each one and how many got to the end. Pick a journey to see it step by step: how many visits reached each step, where the others stopped, what they opened next or whether they left the app, the screens opened on the way that the journey doesn’t have, and how long start to finish took. These are counts of visits, with nobody named. Download every path gives the detail behind them as a spreadsheet file: every visit in those days, a row for each screen opened and each thing done, with who it was. The things done come from the history the app already keeps, so nothing new is recorded.',
+    prs: [485],
+    adrs: [218],
+  },
+  {
     version: '1.255.0',
     date: '2026-11-29',
     title: 'How the office wants an LED screen cabled is kept with the job, and is what the crew’s plan opens on',
