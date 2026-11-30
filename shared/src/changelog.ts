@@ -28,12 +28,19 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
-    version: '1.261.0',
+    version: '1.262.0',
     date: '2026-11-30',
     title: 'Day, week and month prices on every product',
     what: "Every product is now charged the same way: you set its price for a day, a week out is charged as 3 days and a month as 8. A product's page shows the office what it hires out at for a day, a week and a month. The price list asks only for the day price and shows the week and month under each product. Prices that were for a week have become day prices, the week's divided by 3, and prices filled in from Current RMS come in the same way. Quotes already made are as they were.",
     prs: [491],
     adrs: [222],
+  },
+  {
+    version: '1.261.0',
+    date: '2026-11-30',
+    title: 'Packages are kept in Stock',
+    what: 'Packages have a page of their own under Stock, beside Racks, where they are added, changed and priced as before. The price list under Money now says where they went and links across. Saving a draft quote\'s kit as a package now shows a heading on its form, and each product\'s name sits apart from its "How many" box instead of running into it.',
+    prs: [492],
   },
   {
     version: '1.260.0',
