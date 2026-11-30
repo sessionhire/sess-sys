@@ -141,9 +141,10 @@ describe('hire prices from Current RMS', () => {
 
     const { plan } = await get<RmsPricesStatus>('/api/rms/prices')
     expect(plan!.fill.map((r) => [r.modelId, r.dayCents, r.rate])).toEqual([
-      ['y10p', 9000, 'week3'],
-      ['lxmulti', 15000, 'weekly'],
-      ['sm58', 1200, 'daily'],
+      // Every product by its day price (ADR 0222): Current RMS's price for a week over the three days a week is charged.
+      ['y10p', 9000, 'month8'],
+      ['lxmulti', 5000, 'month8'],
+      ['sm58', 1200, 'month8'],
     ])
     expect(plan!.fill.find((r) => r.modelId === 'lxmulti')!.rmsName).toBe('100m Lighting multi core')
     expect(plan!.differs.map((r) => [r.modelId, r.was?.dayCents, r.dayCents])).toEqual([['di', 2500, 3000]])
@@ -153,11 +154,11 @@ describe('hire prices from Current RMS', () => {
 
     await send(['price.fromRms', { overwrite: false }])
     let now = await prices()
-    expect(now.y10p).toEqual({ id: 'y10p', dayCents: 9000, rate: 'week3', fromRms: true })
-    expect(now.sm58).toEqual({ id: 'sm58', dayCents: 1200, rate: 'daily', fromRms: true })
-    expect(now.lxmulti).toMatchObject({ dayCents: 15000, rate: 'weekly' })
+    expect(now.y10p).toEqual({ id: 'y10p', dayCents: 9000, rate: 'month8', fromRms: true })
+    expect(now.sm58).toEqual({ id: 'sm58', dayCents: 1200, rate: 'month8', fromRms: true })
+    expect(now.lxmulti).toMatchObject({ dayCents: 5000, rate: 'month8' })
     // Set by hand, kept.
-    expect(now.di).toEqual({ id: 'di', dayCents: 2500 })
+    expect(now.di).toEqual({ id: 'di', dayCents: 2500, rate: 'month8' })
     expect((await get<RmsPricesStatus>('/api/rms/prices')).plan).toMatchObject({ fill: [], update: [], same: 3 })
 
     // Current RMS's own follows a change there; a price typed here becomes the office's.
@@ -169,7 +170,7 @@ describe('hire prices from Current RMS', () => {
     // Ticked, the office's are replaced too.
     await send(['price.fromRms', { overwrite: true }])
     now = await prices()
-    expect(now.di).toEqual({ id: 'di', dayCents: 3000, rate: 'daily', fromRms: true })
+    expect(now.di).toEqual({ id: 'di', dayCents: 3000, rate: 'month8', fromRms: true })
     expect(now.sm58).toMatchObject({ dayCents: 1200, fromRms: true })
 
     const history: HistoryPage = await get('/api/history?limit=20')

@@ -20,6 +20,11 @@ import {
   stillOutReason,
   stockId,
   valueLabel,
+  hireRates,
+  money,
+  MONTH_CHARGED_DAYS,
+  NO_CHARGE,
+  WEEK_CHARGED_DAYS,
   type CommandInput,
   type Department,
   type KitLineView,
@@ -276,6 +281,7 @@ function Summary({ m, w, view }: { m: ModelView; w: WarehouseView; view: View })
             </dd>
           </div>
         )}
+        {money && !m.dryHire && <HireRates dayCents={view.money.productPrice(m.id)} />}
         <div>
           <dt>{m.dryHire ? 'To buy one' : 'Value of one'}</dt>
           <dd>{m.valueCents === null ? 'Not given' : valueLabel(m.valueCents)}</dd>
@@ -386,6 +392,38 @@ function OnJobs({ m, lines }: { m: ModelView; lines: readonly KitLineView[] }) {
 const every = (n: number) => (n === 1 ? 'every month' : `every ${n} months`)
 
 /** "PAT every 12 months; thorough examination every 6 months", or "None". */
+/**
+ * What it hires out at, for the office (ADR 0222): its day price, and the week and month worked out from it, as a quote
+ * charges them. Only the day price is set, on the price list.
+ */
+function HireRates({ dayCents }: { dayCents: number | undefined }) {
+  const r = dayCents === undefined ? undefined : hireRates(dayCents)
+  return (
+    <div className="wide">
+      <dt>To hire</dt>
+      <dd>
+        {r === undefined ? (
+          <>
+            No price yet · <a href="#jobs/money/prices">Price it</a>
+          </>
+        ) : r.day === 0 ? (
+          <>
+            {NO_CHARGE} · <a href="#jobs/money/prices">Change</a>
+          </>
+        ) : (
+          <>
+            {money(r.day)} a day · {money(r.week)} a week · {money(r.month)} a month
+            <p className="hint">
+              Out for the whole job: a week is charged as {WEEK_CHARGED_DAYS} days, a month as {MONTH_CHARGED_DAYS}. Set the day price on the{' '}
+              <a href="#jobs/money/prices">price list</a>.
+            </p>
+          </>
+        )}
+      </dd>
+    </div>
+  )
+}
+
 function checksLabel(m: ModelView): string {
   const parts = [m.patMonths && `PAT ${every(m.patMonths)}`, m.liftingMonths && `thorough examination ${every(m.liftingMonths)}`].filter(Boolean) as string[]
   if (parts.length === 0) return 'None'
