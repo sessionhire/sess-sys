@@ -9,6 +9,7 @@ import { useAccess } from '../role.ts'
 import { client } from '../sync.ts'
 import { StockViews } from '../Views.tsx'
 import { departmentIcon } from './kitIcon.ts'
+import { useCelebrateWhen } from '../celebrate.ts'
 
 /**
  * Products the office added, for the warehouse to finish (ADR 0224): Stock ›
@@ -32,6 +33,8 @@ export function ToFinishScreen({ view }: { view: View }) {
   const list = toFinish(view.warehouse.models)
   const mayStock = useAccess().can('stock')
   const { run, error } = useAct()
+  // The last one finished while the list is open: To finish is empty, and that's worth a moment (ADR 0229).
+  useCelebrateWhen(list.length === 0, '.to-finish .empty', 'to-finish', 'big')
   return (
     <div className="app warehouse to-finish">
       <Top view={view} title="Stock" views={<StockViews view={view} current="finish" />} heading="To finish" />

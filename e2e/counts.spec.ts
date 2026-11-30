@@ -152,6 +152,11 @@ test('a place counted with no signal, its differences put right, and the week mo
 
   // Its page: what it found, each with its fix.
   await expect(page.getByRole('heading', { level: 1, name: `Count of ${bay}` })).toBeVisible()
+  // A place counted is worth a moment: sparks over its page, on a canvas that takes no presses and goes once they fade (ADR 0229).
+  const sparks = page.locator('canvas[aria-hidden="true"]')
+  await expect(sparks).toHaveCount(1)
+  await expect(sparks).toHaveCSS('pointer-events', 'none')
+  await expect(sparks).toHaveCount(0, { timeout: 5_000 })
   await expect(page.locator('.facts')).toContainText('2 of 3 found, 1 not found, 1 in the wrong place, 1 count short')
   const notFound = page.getByRole('region', { name: 'Not found' })
   const wrongPlace = page.getByRole('region', { name: 'In the wrong place' })
