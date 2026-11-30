@@ -32,7 +32,7 @@ export const CHANGELOG: readonly Release[] = [
     date: '2026-11-30',
     title: 'Crew subsistence has its own switch on a quote',
     what: 'On a draft quote, the "Crew subsistence" row now has a switch on it. It starts on, as quotes always have, charging the per diem for each crew day. Turn it off and subsistence comes off that quote and its printed copy, without opening anything. It replaces "Meals provided", and crew are told per diems are not approved when it is off.',
-    prs: [0],
+    prs: [494],
     adrs: [223],
   },
   {
