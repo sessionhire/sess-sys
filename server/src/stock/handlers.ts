@@ -37,6 +37,8 @@ import {
   getModel,
   getPlace,
   getStock,
+  mergedWords,
+  keptProduct,
   levelsIn,
   nameTaken,
   productTaken,
@@ -133,6 +135,7 @@ const dryHireRefusal = (name: string) => `${name} is dry hire, hired in when nee
 async function mustModel(ctx: Ctx, id: string, lock = false) {
   const m = await getModel(ctx.tx, id, lock)
   if (!m) throw new Refused({ code: 'not-found', message: 'That product no longer exists.' })
+  if (m.mistake && m.mergedInto) throw new Refused({ code: 'conflict', message: await mergedWords(ctx.tx, m) })
   if (m.mistake) throw new Refused({ code: 'conflict', message: `${m.name} was added by mistake, so nothing more can be done as it.` })
   return m
 }
@@ -202,11 +205,12 @@ async function numberFor(ctx: Ctx, typed: string | null, modelId: string): Promi
     const owner = rows[0]
     if (!owner)
       throw new Refused({ code: 'not-found', message: `No product's codes start ${code.prefix}, so check the label.` })
-    if (owner.id !== modelId) {
+    // A code printed for a product since made part of another (ADR 0231) is the kept one's; its numbers still count on the one printed for.
+    if (owner.id !== modelId && (await keptProduct(ctx.tx, owner.id)) !== modelId) {
       const mine = await getModel(ctx.tx, modelId)
       throw new Refused({ code: 'conflict', message: `${number} is a label for ${owner.name}${mine ? `, not ${mine.name}` : ''}.` })
     }
-    if (code.item > owner.code_last) await ctx.tx.query('UPDATE models SET code_last = $2 WHERE id = $1', [modelId, code.item])
+    if (code.item > owner.code_last) await ctx.tx.query('UPDATE models SET code_last = $2 WHERE id = $1', [owner.id, code.item])
   }
   const used = await numberUse(ctx.tx, number)
   if (used) {
