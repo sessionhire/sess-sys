@@ -32,7 +32,7 @@ export const CHANGELOG: readonly Release[] = [
     date: '2026-11-30',
     title: 'The quote lined up: subsistence box, cards and Delete',
     what: 'On a quote, the tick box that charges crew subsistence now sits in the same column as the pencils and the sort button down the right of the quote, at the same size, instead of a little to their left. The cards on a job’s Quote tab have space between them again rather than touching, and Delete version sits below the last card on its left edge, instead of pressed against the card above in the right corner.',
-    prs: [0],
+    prs: [505],
   },
   {
     version: '1.271.1',
