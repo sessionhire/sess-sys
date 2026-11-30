@@ -28,12 +28,20 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
-    version: '1.272.0',
+    version: '1.273.0',
     date: '2026-11-30',
     title: 'A few things hidden around the app',
     what: 'There are eleven small games tucked away in the app, for a quiet minute in the van. Each one is behind something you already use, on a screen everyone has, and none of them gets in the way of the work. Find one and it is kept on your Trophies page, on that phone, to play again. Nothing about them is recorded anywhere, and nobody is told where they are.',
     prs: [507],
     adrs: [232],
+  },
+  {
+    version: '1.272.0',
+    date: '2026-11-30',
+    title: 'Several photos of a product',
+    what: "A product can have up to 12 photos: the front, the back panel, the label, how it sits in its case. They run in a row across the top of its Details, scrolling sideways when there are more than fit. Open one to see it whole, make it the cover or take it off. The cover is the one shown in the stock lists, on kit and in the rack designer; each product's photo until now is its cover. Add products now keeps every photo of an item on it, not only the first.",
+    prs: [508],
+    adrs: [233],
   },
   {
     version: '1.271.2',

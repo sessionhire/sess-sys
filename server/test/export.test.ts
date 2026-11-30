@@ -147,6 +147,7 @@ describe('download everything', () => {
       'mail_reads',
       'mail_seen',
       'mail_threads',
+      'model_photos',
       'models',
       'movements',
       'mutations',
