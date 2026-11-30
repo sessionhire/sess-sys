@@ -261,6 +261,22 @@ const MIGRATIONS: string[] = [
   ALTER TABLE quotes ADD COLUMN IF NOT EXISTS delivery_trips text CHECK (delivery_trips IN ('both', 'delivery', 'collection'));
   ALTER TABLE quote_settings ADD COLUMN IF NOT EXISTS delivery_one_way_pct integer CHECK (delivery_one_way_pct BETWEEN 10 AND 100);
   `,
+  // One rule for every product (ADR 0222, Colly, 30 November 2026): its day price, a week out charged as 3 days and a
+  // month as 8. A price that was for a week becomes a day price, the week's over 3; every price takes the rule, and each
+  // device is told. Packages may be charged by it too.
+  `
+  ALTER TABLE product_prices DROP CONSTRAINT IF EXISTS product_prices_rate_check;
+  ALTER TABLE product_prices ADD CONSTRAINT product_prices_rate_check CHECK (rate IN ('month8', 'daily', 'week3', 'weekly'));
+  ALTER TABLE packages DROP CONSTRAINT IF EXISTS packages_rate_check;
+  ALTER TABLE packages ADD CONSTRAINT packages_rate_check CHECK (rate IN ('month8', 'daily', 'week3', 'weekly'));
+  UPDATE product_prices SET day_cents = round(day_cents / 3.0) WHERE rate = 'weekly';
+  UPDATE product_prices SET rate = 'month8' WHERE rate IS DISTINCT FROM 'month8';
+  INSERT INTO changes (entity, entity_id, op, data)
+  SELECT 'productPrice', model_id, 'put',
+         jsonb_build_object('id', model_id, 'dayCents', day_cents, 'rate', rate) || CASE WHEN from_rms THEN '{"fromRms": true}'::jsonb ELSE '{}'::jsonb END
+    FROM product_prices
+   ORDER BY model_id;
+  `,
 ]
 
 export const FINANCE: Module = { versionTable: 'finance_schema_version', migrations: MIGRATIONS }

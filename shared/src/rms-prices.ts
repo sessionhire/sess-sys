@@ -1,4 +1,4 @@
-import { RATE_LABELS, RATE_UNIT, type RateRule } from './quotes.ts'
+import { PRODUCT_RULE, RATE_LABELS, RATE_UNIT, WEEK_CHARGED_DAYS, type RateRule } from './quotes.ts'
 import { valueLabel } from './stock.ts'
 
 /**
@@ -12,6 +12,10 @@ import { valueLabel } from './stock.ts'
  * kept on it (ADR 0056), else by its name or one of its other names. A
  * price someone set here is kept unless they tick to take Current RMS's
  * over it; one that came from Current RMS before follows Current RMS.
+ *
+ * Every product is charged here by its day price (ADR 0222), so a price
+ * Current RMS has for a week becomes a day price: the week's divided by
+ * the three days a week is charged as.
  *
  * Each product's replacement charge comes with it, and fills in the
  * product's replacement value where it has none yet; a value here is
@@ -40,8 +44,12 @@ export function ruleOfRateDefinition(name: string): RateRule | null {
   return null
 }
 
-/** "€55 a day, 3 Day Week", "€120 a week, Weekly". */
-export const hirePriceLabel = (cents: number, rule: RateRule) => `${valueLabel(cents)} a ${RATE_UNIT[rule]}, ${RATE_LABELS[rule]}`
+/** The day price here from Current RMS's price under its rule (ADR 0222): a week's price over the three days a week is charged. */
+export const dayPriceFromRms = (cents: number, rule: RateRule) => (RATE_UNIT[rule] === 'week' ? Math.round(cents / WEEK_CHARGED_DAYS) : cents)
+
+/** "€55 a day" by the one rule (ADR 0222), and a price from before it with its rule: "€120 a week, Weekly". */
+export const hirePriceLabel = (cents: number, rule: RateRule = PRODUCT_RULE) =>
+  rule === PRODUCT_RULE ? `${valueLabel(cents)} a day` : `${valueLabel(cents)} a ${RATE_UNIT[rule]}, ${RATE_LABELS[rule]}`
 
 export interface PriceModel {
   id: string
@@ -135,14 +143,15 @@ export function rmsPricePlan(rms: readonly RmsProductPrice[], models: readonly P
       plan.noPrice.push({ modelId: m.id, name: m.name })
       continue
     }
-    const row: RmsPriceRow = { modelId: m.id, name: m.name, rmsName, dayCents: p.priceCents, rate: rule }
+    const dayCents = dayPriceFromRms(p.priceCents, rule)
+    const row: RmsPriceRow = { modelId: m.id, name: m.name, rmsName, dayCents, rate: PRODUCT_RULE }
     const here = prices(m.id)
     if (!here) plan.fill.push(row)
-    else if (here.dayCents === p.priceCents && (here.rate ?? 'daily') === rule) plan.same++
+    else if (here.dayCents === dayCents) plan.same++
     else {
       const was = { dayCents: here.dayCents, ...(here.rate ? { rate: here.rate } : {}) }
-      // The same price with only the rule to add, or one Current RMS gave before: it follows Current RMS.
-      if (here.fromRms || (here.dayCents === p.priceCents && here.rate === undefined)) plan.update.push({ ...row, was })
+      // One Current RMS gave before follows Current RMS.
+      if (here.fromRms) plan.update.push({ ...row, was })
       else plan.differs.push({ ...row, was })
     }
   }

@@ -28,12 +28,20 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
-    version: '1.262.0',
+    version: '1.263.0',
     date: '2026-11-30',
     title: 'Crew subsistence has its own switch on a quote',
     what: 'On a draft quote, the "Crew subsistence" row now has a switch on it. It starts on, as quotes always have, charging the per diem for each crew day. Turn it off and subsistence comes off that quote and its printed copy, without opening anything. It replaces "Meals provided", and crew are told per diems are not approved when it is off.',
     prs: [494],
     adrs: [223],
+  },
+  {
+    version: '1.262.0',
+    date: '2026-11-30',
+    title: 'Day, week and month prices on every product',
+    what: "Every product is now charged the same way: you set its price for a day, a week out is charged as 3 days and a month as 8. A product's page shows the office what it hires out at for a day, a week and a month. The price list asks only for the day price and shows the week and month under each product. Prices that were for a week have become day prices, the week's divided by 3, and prices filled in from Current RMS come in the same way. Quotes already made are as they were.",
+    prs: [491],
+    adrs: [222],
   },
   {
     version: '1.261.0',

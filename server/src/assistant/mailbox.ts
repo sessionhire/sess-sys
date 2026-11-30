@@ -28,6 +28,7 @@ import {
   type QuoteAdvice,
   type QuoteLine,
   type RateRule,
+  PRODUCT_RULE,
   roleKey,
 } from '@sh/shared'
 import type { FastifyBaseLogger } from 'fastify'
@@ -607,7 +608,8 @@ export async function pricingFrom(q: Queryable): Promise<Pricing> {
     matcher: matcherFor(models.map((m) => ({ ...m, aliases: m.aliases ?? [] }))),
     model: (id) => byId.get(id),
     productPrice: (id) => prices.get(id)?.day_cents,
-    productRate: (id) => prices.get(id)?.rate ?? undefined,
+    // Every product by the one rule (ADR 0222).
+    productRate: () => PRODUCT_RULE,
     rolePrice: (role) => roles.find((r) => r.day_cents != null && roleKey(r.role) === roleKey(role))?.day_cents ?? undefined,
     roles: [...new Set(roles.map((r) => r.role))],
   }

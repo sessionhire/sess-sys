@@ -451,9 +451,8 @@ const CASES: Case[] = [
   c('quote.paid', { id: 'q1', on: today }, { before: [m('quote.answer', { id: 'q1', answer: 'accepted', on: today }), m('quote.invoiced', { id: 'q1', on: today, ref: 'SH-1042' })] }),
   c('price.product', { modelId: 'xlr', dayCents: 300 }),
   c('price.product', { modelId: 'y10p', dayCents: null }, { as: 'taken off' }),
-  c('price.product', { modelId: 'xlr', dayCents: 1200, rate: 'weekly' }, { as: 'charged by the week' }),
-  c('price.product', { modelId: 'xlr', dayCents: 1500 }, { as: 'keeping its rule', before: [m('price.product', { modelId: 'xlr', dayCents: 1200, rate: 'week3' })] }),
-  c('price.rulesFromRms', { all: false }),
+  // Every product by the one rule (ADR 0222), whatever rule an older device sends.
+  c('price.product', { modelId: 'xlr', dayCents: 1200, rate: 'weekly' }, { as: 'from an older device, saying a rule' }),
   c('package.save', { id: 'mics', name: 'Mic package', department: 'audio', dayCents: 10000, rate: 'weekly', items: [{ modelId: 'xlr', qty: 4 }], notes: 'with clips' }),
   c('package.remove', { id: 'mics' }, { before: [m('package.save', { id: 'mics', name: 'Mic package', department: 'audio', dayCents: 10000, rate: 'daily', items: [], notes: '' })] }),
   c('price.role', { role: '  Sound   No.1 ', dayCents: 35000 }),
@@ -509,7 +508,7 @@ const CASES: Case[] = [
  * (rms.fillMembers, ADR 0136, rms-members.test.ts), so the device waits for
  * the server's answer.
  */
-const NOT_LAID_OVER: CommandName[] = ['person.newLink', 'person.erase', 'ownCalendar.stop', 'price.fromRms', 'rms.fillMembers']
+const NOT_LAID_OVER: CommandName[] = ['person.newLink', 'person.erase', 'ownCalendar.stop', 'price.fromRms', 'rms.fillMembers', 'price.rulesFromRms']
 
 /**
  * Each case builds a company of its own, a few seconds apiece, so the cases

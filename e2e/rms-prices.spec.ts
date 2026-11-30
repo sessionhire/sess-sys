@@ -16,11 +16,11 @@ const status: RmsPricesStatus = {
   products: 304,
   plan: {
     fill: [
-      { modelId: 'y10p', name: 'd&b Y10P', rmsName: '', dayCents: 9000, rate: 'week3' },
-      { modelId: 'lx', name: 'Lighting multicore 100 m', rmsName: '100m Lighting multi core', dayCents: 15000, rate: 'weekly' },
+      { modelId: 'y10p', name: 'd&b Y10P', rmsName: '', dayCents: 9000, rate: 'month8' },
+      { modelId: 'lx', name: 'Lighting multicore 100 m', rmsName: '100m Lighting multi core', dayCents: 5000, rate: 'month8' },
     ],
-    update: [{ modelId: 'sm58', name: 'Shure SM58', rmsName: '', dayCents: 1200, rate: 'daily', was: { dayCents: 1000, rate: 'daily' } }],
-    differs: [{ modelId: 'di', name: 'DI box', rmsName: '', dayCents: 3000, rate: 'daily', was: { dayCents: 2500 } }],
+    update: [{ modelId: 'sm58', name: 'Shure SM58', rmsName: '', dayCents: 1200, rate: 'month8', was: { dayCents: 1000, rate: 'month8' } }],
+    differs: [{ modelId: 'di', name: 'DI box', rmsName: '', dayCents: 3000, rate: 'month8', was: { dayCents: 2500 } }],
     same: 180,
     unmatched: [{ id: 155, name: 'Mystery haze machine' }],
     noPrice: [{ modelId: 'tape', name: 'Gaffer tape' }],
@@ -40,10 +40,10 @@ test('the card says what filling in would do before anything changes', async ({ 
   await expect(card.getByRole('button', { name: 'Fill in 3 prices and 1 replacement value' })).toBeVisible()
 
   await card.getByText('to fill in').first().click()
-  await expect(card.getByText('€150 a week, Weekly')).toBeVisible()
+  await expect(card.getByText('€50 a day')).toBeVisible()
   await expect(card.getByText('(100m Lighting multi core in Current RMS)')).toBeVisible()
   await card.getByText('set here by hand, and different').click()
-  await expect(card.getByText('€25 a day, Daily here, €30 a day, Daily in Current RMS')).toBeVisible()
+  await expect(card.getByText('€25 a day here, €30 a day in Current RMS')).toBeVisible()
 
   await card.getByText('replacement value to fill in').click()
   await expect(card.getByText('€2,500')).toBeVisible()
