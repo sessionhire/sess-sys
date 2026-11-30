@@ -309,6 +309,7 @@ export function AddProductsScreen({ view }: { view: View }) {
                 }
               }}
               canTake={shots.length < MOST_PRODUCT_PHOTOS}
+              takeIsMain={!shots.length}
               status={
                 shots.length === 0
                   ? "Hold the item up to the camera and take a photo, then one of its maker's label if it has one."
@@ -319,6 +320,7 @@ export function AddProductsScreen({ view }: { view: View }) {
             >
               <button
                 type="button"
+                className={shots.length ? 'primary' : undefined}
                 disabled={!shots.length}
                 onClick={() => {
                   void start(shots.map((s) => s.file))

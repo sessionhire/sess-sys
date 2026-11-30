@@ -388,6 +388,16 @@ export function whoSignsInRefusal(name: string, held: Role, role?: Role): string
   return `Only ${whoCan(signInAbility(held))} can change ${name}'s email or type: it's how they sign in as ${ROLE_LABELS[held]}.${role ? ` Your role is ${ROLE_LABELS[role]}.` : ''}`
 }
 
+/**
+ * Why someone can't change a staff person's addresses or type, or put
+ * someone on Crew as staff with an address (ADR 0226): any staff address
+ * signs in to the app, a personal Gmail as well as a company one, so it's
+ * for the office and directors, as anything about who gets in is.
+ */
+export function staffAddressRefusal(name: string, role?: Role): string {
+  return `Only ${whoCan('settings')} can change the email or type of staff such as ${name}: staff sign in to the app with their addresses.${role ? ` Your role is ${ROLE_LABELS[role]}.` : ''}`
+}
+
 /** Why the address someone signs in with can't be given to another person: their account would become that person (audit, 20 October 2026, finding 10). */
 export const ownAddressRefusal = (email: string) => `${email} is the address you sign in with, so it can't be given to someone else. Sign in with another address first, or ask a director.`
 

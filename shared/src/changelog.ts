@@ -28,12 +28,27 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
-    version: '1.266.0',
+    version: '1.267.0',
     date: '2026-11-30',
     title: 'Google Drive links on a show\'s documents',
     what: "A job's Documents card, on its Show pack tab, now has two buttons side by side: Add a file and Add a link. Add a link takes the address of a Google Drive file or folder, a Dropbox or any web page, a title, and the same Crew can see it tick. Paste a Drive folder's link and it's kept as a shared folder. The line under its title says what it is, such as Google Drive folder or Google Doc, and Open takes you there in a new tab. Crew see it on their call sheet the same way. The same two buttons are on a venue's and a client's documents. The app never opens or copies what's in the folder: share it in Drive as Anyone with the link so crew can open it.",
     prs: [496],
     adrs: [196],
+  },
+  {
+    version: '1.266.0',
+    date: '2026-11-30',
+    title: 'Staff can sign in with their own Google account',
+    what: 'Anyone set as Staff on Crew can now sign in with a personal Google account, such as a Gmail, as long as that address is on their page. Freelancers still use their links, and nobody else gets in. Archiving someone, making them a freelancer or taking the address off their page signs them out at once. Only the office and directors can change a staff person’s addresses now, and directors see who signs in this way under Admin › Connections.',
+    prs: [499],
+    adrs: [226],
+  },
+  {
+    version: '1.265.1',
+    date: '2026-11-30',
+    title: 'Look this item up stands out on the webcam',
+    what: 'On Stock › Add products with a laptop’s webcam, Take photo only gathers photos of the item, and Claude starts once Look this item up is pressed. Once there’s a photo, Look this item up is now the bright button and Take photo goes plain, so it isn’t missed.',
+    prs: [497],
   },
   {
     version: '1.265.0',

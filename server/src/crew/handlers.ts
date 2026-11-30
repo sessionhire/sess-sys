@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto'
 import { whatsappSetting } from '../office/store.ts'
 import { reachOf } from '../whatsapp/whatsapp.ts'
 import { queueBooked, queueCallTime, queueNotNeeded } from '../whatsapp/follow-ups.ts'
-import { ADD_A_PHASE, certificateRefusal, certificatesAfter, companyAfter, daysBetween, daysLabel, daysOffPhase, DEFAULT_LEVEL, MOVE_THE_PHASE, phaseDaysRule, departmentForRole, eachDay, RATES_REFUSAL, tidyDepartment, HOLDING, irishToday, LIVE, movedCallSpan, namesAfter, needsOf, offerDaysAfter, REPLY_BY_AFTER, STOPPED, tidyNeeds, roleCan, ROLE_LABELS, emailInUseRefusal, emailBackRefusal, hasEmail, holdsARole, OFFER_NOT_YOURS, offerRateFor, ownSharePct, QUOTE_SETTINGS_ID, OFFER_WAIT_GRACE_SECONDS, OFFER_WAIT_SECONDS, MAX_PHASE_DAYS, mayChangeWhoSignsIn, ownAddressRefusal, sameEmail, whoSignsInRefusal, type CommandArgs, type CrewCall, type Offer, type Person, type Role } from '@sh/shared'
+import { ADD_A_PHASE, certificateRefusal, certificatesAfter, companyAfter, daysBetween, daysLabel, daysOffPhase, DEFAULT_LEVEL, MOVE_THE_PHASE, phaseDaysRule, departmentForRole, eachDay, RATES_REFUSAL, tidyDepartment, HOLDING, irishToday, LIVE, movedCallSpan, namesAfter, needsOf, offerDaysAfter, REPLY_BY_AFTER, STOPPED, tidyNeeds, roleCan, ROLE_LABELS, emailInUseRefusal, emailBackRefusal, hasEmail, holdsARole, OFFER_NOT_YOURS, offerRateFor, ownSharePct, QUOTE_SETTINGS_ID, OFFER_WAIT_GRACE_SECONDS, OFFER_WAIT_SECONDS, MAX_PHASE_DAYS, mayChangeWhoSignsIn, ownAddressRefusal, staffAddressRefusal, sameEmail, whoSignsInRefusal, type CommandArgs, type CrewCall, type Offer, type Person, type Role } from '@sh/shared'
 import { emit, emitRemoved, Refused, type Ctx } from '../kernel.ts'
 import type { Queryable } from '../db.ts'
 import { getPhase, getProject, namesForCall } from '../projects/store.ts'
@@ -381,6 +381,12 @@ async function checkWhoSignsIn(ctx: Ctx, was: Person | undefined, next: { id: st
     if (holdsARole({ role: held }) && (ctx.via === 'link' || !mayChangeWhoSignsIn(ctx.role, held)))
       throw new Refused({ code: 'forbidden', message: whoSignsInRefusal(was.name, held!, ctx.role) })
   }
+  // Every staff address signs in to the app, a personal Gmail too (ADR 0226), so a staff person's addresses and type, and
+  // someone put on Crew as staff with an address, are the office's and directors' to change, as a role holder's are.
+  const staff = was?.kind === 'staff' || next.kind === 'staff'
+  const changesWhoGetsIn = was ? (emailChanged && (!!next.email?.trim() || !!was.email?.trim())) || was.kind !== next.kind : !!next.email?.trim()
+  if (staff && changesWhoGetsIn && (ctx.via === 'link' || !mayChangeWhoSignsIn(ctx.role)))
+    throw new Refused({ code: 'forbidden', message: staffAddressRefusal(was?.name ?? next.name, ctx.role ?? undefined) })
   if (!emailChanged || !next.email?.trim()) return
   // The address the sender signs in with goes to nobody else here, even once they've let it go in the same push (audit, 20 October
   // 2026, finding 10); a person made new with it holds no role, so putting yourself on the Crew tab is still yours to do.
@@ -496,6 +502,11 @@ export const crewHandlers: { [N in CrewCommand]: Handler<N> } = {
     const person = await getPerson(ctx.tx, a.id)
     if (!person) throw new Refused({ code: 'not-found', message: 'That person no longer exists.' })
     if (person.archived === a.archived) return
+    // Back from the archive, a member of staff signs in again with every address on their page (ADR 0226), so bringing
+    // one back is the office's and directors'.
+    const addresses = !!person.email?.trim() || (person.otherEmails ?? []).length > 0
+    if (!a.archived && person.kind === 'staff' && addresses && (ctx.via === 'link' || !mayChangeWhoSignsIn(ctx.role)))
+      throw new Refused({ code: 'forbidden', message: staffAddressRefusal(person.name, ctx.role ?? undefined) })
     if (a.archived) {
       // Archiving the last director would switch roles off for everyone (ADR 0034).
       if (person.role === 'director' && person.kind === 'staff') await keepADirector(ctx, person.id)

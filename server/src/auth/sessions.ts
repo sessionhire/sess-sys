@@ -14,14 +14,18 @@ export const SESSION_DAYS = 400
 
 const hash = (token: string) => createHash('sha256').update(token).digest('hex')
 
-/** Add or refresh a staff account from what Google says about it. */
-export async function upsertUser(db: Queryable, id: Identity): Promise<{ id: string; disabled: boolean }> {
+/**
+ * Add or refresh a staff account from what Google says about it. `outside`
+ * says it came in as staff on Crew rather than by the company's Workspace
+ * (ADR 0226), which its sessions are then held to.
+ */
+export async function upsertUser(db: Queryable, id: Identity, outside = false): Promise<{ id: string; disabled: boolean }> {
   const { rows } = await db.query<{ id: string; disabled: boolean }>(
-    `INSERT INTO users (id, google_sub, email, name, picture) VALUES ($1, $2, $3, $4, $5)
+    `INSERT INTO users (id, google_sub, email, name, picture, outside) VALUES ($1, $2, $3, $4, $5, $6)
      ON CONFLICT (google_sub) DO UPDATE
-       SET email = EXCLUDED.email, name = EXCLUDED.name, picture = EXCLUDED.picture, last_sign_in_at = now()
+       SET email = EXCLUDED.email, name = EXCLUDED.name, picture = EXCLUDED.picture, outside = EXCLUDED.outside, last_sign_in_at = now()
      RETURNING id, disabled`,
-    [newId(), id.subject, id.email, id.name, id.picture ?? null]
+    [newId(), id.subject, id.email, id.name, id.picture ?? null, outside]
   )
   return rows[0]!
 }
@@ -40,15 +44,31 @@ export async function createSession(db: Queryable, userId: string, userAgent: st
 }
 
 /**
+ * Whether someone on Crew is staff, not archived, with the account's address: what lets an account in from outside the
+ * company's Workspace (ADR 0226), at sign-in and on every request after. `address` is SQL for the lower-cased address.
+ */
+export const ON_CREW_AS_STAFF = (address: string) =>
+  `EXISTS (SELECT 1 FROM people p WHERE p.kind = 'staff' AND NOT p.archived AND (lower(trim(p.email)) = ${address} OR p.other_emails ? ${address}))`
+
+/** Whether someone on Crew is staff with this address (ADR 0226). */
+export async function staffOnCrew(db: Queryable, email: string): Promise<boolean> {
+  const wanted = email.trim().toLowerCase()
+  if (!wanted) return false
+  const { rows } = await db.query<{ yes: boolean }>(`SELECT ${ON_CREW_AS_STAFF('$1')} AS yes`, [wanted])
+  return rows[0]?.yes === true
+}
+
+/**
  * Who a session cookie belongs to: nobody if it is unknown, expired, or
- * the account has been switched off. Once a day of use, the expiry moves
+ * the account has been switched off. An account let in as staff on Crew
+ * (ADR 0226) is nobody once nobody on Crew is staff with its address. Once a day of use, the expiry moves
  * forward and `renewed` says the cookie should be sent again to match.
  */
 export async function sessionUser(db: Queryable, token: string): Promise<{ user: StaffUser; renewed: boolean } | undefined> {
   const { rows } = await db.query<{ id: string; email: string; name: string; picture: string | null; start: string | null; stale: boolean }>(
     `SELECT u.id, u.email, u.name, u.picture, u.start_screen AS start, s.last_seen_at < now() - interval '1 day' AS stale
      FROM sessions s JOIN users u ON u.id = s.user_id
-     WHERE s.id = $1 AND s.expires_at > now() AND NOT u.disabled`,
+     WHERE s.id = $1 AND s.expires_at > now() AND NOT u.disabled AND (NOT u.outside OR ${ON_CREW_AS_STAFF('lower(u.email)')})`,
     [hash(token)]
   )
   const r = rows[0]

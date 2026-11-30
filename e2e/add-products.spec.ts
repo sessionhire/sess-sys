@@ -244,6 +244,9 @@ test('on a laptop, the webcam takes the item and its label, and one more for the
   // The item, then its label: two photos for one item, either can be taken out again.
   await cam.getByRole('button', { name: 'Take photo' }).click()
   await expect(page.getByRole('list', { name: 'Photos of this item' }).getByRole('img')).toHaveCount(1)
+  // With a photo to send, Look this item up is the main button, so it isn't missed (1.265.1).
+  await expect(cam.getByRole('button', { name: 'Look this item up' })).toHaveClass(/primary/)
+  await expect(cam.getByRole('button', { name: 'Take photo' })).not.toHaveClass(/primary/)
   await cam.getByRole('button', { name: 'Take photo' }).click()
   await expect(page.getByRole('list', { name: 'Photos of this item' }).getByRole('img')).toHaveCount(2)
   await expect(cam.getByRole('status')).toContainText('Two photos of this item')

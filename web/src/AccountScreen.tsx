@@ -23,6 +23,7 @@ import { TimesheetsUseCard } from './TimesheetsUseCard.tsx'
 import { AssistantCard } from './AssistantCard.tsx'
 import { MailboxCard } from './MailboxCard.tsx'
 import { CompanyAccountsCard } from './CompanyAccountsCard.tsx'
+import { OutsideSignInsCard } from './OutsideSignInsCard.tsx'
 import { WhatsAppCard } from './WhatsAppCard.tsx'
 import { OnlineCard } from './OnlineCard.tsx'
 import { TravelCard } from './TravelCard.tsx'
@@ -129,6 +130,8 @@ export function AccountScreen() {
                 {settings && <LabelPrinterCard />}
                 {/* Who holds a company email address (ADR 0221): the directors', as everything about who can get in is. */}
                 {company && <CompanyAccountsCard />}
+                {/* Staff signing in with their own Google account (ADR 0226): the directors', for the same reason. */}
+                {company && auth.status === 'signed-in' && <OutsideSignInsCard />}
               </>
             )}
             {part === 'claude' && claude && (
