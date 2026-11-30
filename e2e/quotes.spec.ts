@@ -525,7 +525,7 @@ test('kit charged by the week, a line discounted, and a total agreed with the cl
   expect((await request.post('/api/data/start-fresh', fresh)).ok()).toBe(true)
 })
 
-test("the crew's travel to a venue far from Dublin, and their subsistence unless meals are provided (ADR 0086)", async ({ browser, request }) => {
+test("the crew's travel to a venue far from Dublin, and their subsistence unless it's switched off (ADR 0086, ADR 0223)", async ({ browser, request }) => {
   expect((await request.post('/api/data/start-fresh', fresh)).ok()).toBe(true)
   expect((await request.post('/api/data/made-up')).ok()).toBe(true)
   const office = await (await browser.newContext({ viewport: phoneSize })).newPage()
@@ -567,10 +567,12 @@ test("the crew's travel to a venue far from Dublin, and their subsistence unless
   await expect(extras).toContainText('€69.96')
   await expect(draft.locator('.save-state')).toHaveText('Saved')
 
-  // The job feeds the crew: no subsistence.
-  await extras.getByRole('button', { name: /^Crew subsistence/ }).click()
-  await extras.getByRole('switch', { name: /Meals provided/ }).check()
-  await expect(extras).toContainText('No subsistence')
+  // Subsistence switched off on its row, without opening anything: no subsistence.
+  const sub = extras.getByRole('switch', { name: 'Charge crew subsistence' })
+  await expect(sub).toBeChecked()
+  await sub.uncheck()
+  await expect(extras).toContainText('Not charged on this quote.')
+  await expect(extras).not.toContainText(/Crew subsistence, \d+ crew day/)
   await expect(draft.locator('.save-state')).toHaveText('Saved')
   await draft.getByRole('button', { name: 'Print a draft' }).click()
   const printed = office.locator('.print-sheet.quote-sheet')

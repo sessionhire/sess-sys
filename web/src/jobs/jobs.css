@@ -498,6 +498,9 @@ a.blk:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
    press's box, its right edge a step past the line's, so the grip and the pencils make one column down the quote. */
 .quote-screen .quote-line-shut .opener { grid-area: mark; box-sizing: border-box; width: var(--control); height: var(--control); padding: var(--icon-inset); margin-block: calc(-1 * var(--ds-space-2)); margin-inline-end: calc(-1 * var(--ds-space-2)); color: var(--muted); }
 .quote-screen .quote-line-shut.needs .how, .quote-screen .quote-line .warn { color: var(--warn); }
+/* Subsistence's row is its switch (ADR 0223): the box sits where other rows have their pencil, the whole row presses it. */
+.quote-screen .quote-line-shut.switched { cursor: pointer; }
+.quote-screen .quote-line-shut.switched input { grid-area: mark; justify-self: center; width: 22px; height: 22px; margin: 0; margin-inline: calc((var(--control) - 22px) / 2); accent-color: var(--accent); cursor: pointer; }
 .quote-screen .group-total { display: flex; justify-content: space-between; gap: var(--ds-space-3); margin: 0; padding: var(--ds-space-2) calc(var(--control) + var(--ds-space-3)) var(--ds-space-2) 0; border-top: 1px solid var(--line); font-variant-numeric: tabular-nums; color: var(--muted); }
 .quote-screen .group-total b { color: var(--ink); font-weight: 700; }
 .quote-screen .group-total { align-items: center; }

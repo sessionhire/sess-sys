@@ -28,12 +28,20 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
-    version: '1.263.0',
+    version: '1.264.0',
     date: '2026-11-30',
     title: 'Google Drive links on a show\'s documents',
     what: "A job's Documents card, on its Show pack tab, now has two buttons side by side: Add a file and Add a link. Add a link takes the address of a Google Drive file or folder, a Dropbox or any web page, a title, and the same Crew can see it tick. Paste a Drive folder's link and it's kept as a shared folder. The line under its title says what it is, such as Google Drive folder or Google Doc, and Open takes you there in a new tab. Crew see it on their call sheet the same way. The same two buttons are on a venue's and a client's documents. The app never opens or copies what's in the folder: share it in Drive as Anyone with the link so crew can open it.",
     prs: [496],
     adrs: [196],
+  },
+  {
+    version: '1.263.0',
+    date: '2026-11-30',
+    title: 'Crew subsistence has its own switch on a quote',
+    what: 'On a draft quote, the "Crew subsistence" row now has a switch on it. It starts on, as quotes always have, charging the per diem for each crew day. Turn it off and subsistence comes off that quote and its printed copy, without opening anything. It replaces "Meals provided", and crew are told per diems are not approved when it is off.',
+    prs: [494],
+    adrs: [223],
   },
   {
     version: '1.262.0',
