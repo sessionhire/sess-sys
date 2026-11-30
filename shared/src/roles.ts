@@ -168,6 +168,9 @@ export const COMMAND_NEEDS: Record<CommandName, Ability> = {
   'model.update': 'stock',
   'model.remove': 'stock',
   'model.mistake': 'stock',
+  // Combining products (ADR 0231) changes stock, jobs, quotes and prices at once and can't be undone: the office's and directors'.
+  'model.merge': 'settings',
+  'model.notSame': 'settings',
   'asset.add': 'stock',
   'asset.update': 'stock',
   'asset.move': 'stock',

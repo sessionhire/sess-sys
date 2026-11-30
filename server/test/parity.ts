@@ -264,6 +264,8 @@ const CASES: Case[] = [
   c('model.update', { id: 'xlr', name: 'XLR 10m', category: 'Cable', valueCents: 1500 }),
   c('model.remove', { id: 'unused' }, { before: [m('model.create', { id: 'unused', name: 'Old desk', department: 'audio', category: 'Desks', tracking: 'bulk', isCase: false, valueCents: null, notes: '' })] }),
   c('model.mistake', { id: 'unused' }, { before: [m('model.create', { id: 'unused', name: 'Old desk', department: 'audio', category: 'Desks', tracking: 'bulk', isCase: false, valueCents: null, notes: '' })] }),
+  // Two that look alike, said not to be the same product (ADR 0231).
+  c('model.notSame', { id: 'xlr', other: 'y10p' }),
   // Racks (ADR 0074).
   c('model.create', { id: 'monrack', name: 'Monitor rack', department: 'audio', category: 'Racks', tracking: 'serialised', isCase: true, isRack: true, code: 'RK-MON', units: 12, depthMm: 450, weightKg: 18.25, powerW: null, valueCents: null, notes: '' }, { as: 'a rack' }),
   c('model.update', { id: 'rack', isRack: true, units: 12, depthMm: 500, code: ' RK-AMP ' }, { as: 'made a rack, its kit no longer free on its own' }),
@@ -508,9 +510,11 @@ const CASES: Case[] = [
  * kept on the server only (price.fromRms, ADR 0132, tested in
  * rms-prices.test.ts), as does filling clients and venues in from it
  * (rms.fillMembers, ADR 0136, rms-members.test.ts), so the device waits for
- * the server's answer.
+ * the server's answer. Combining products (model.merge, ADR 0231) moves
+ * stock, kit, quotes, packages and prices at once, which only the server
+ * holds all of, so it too waits (merge-products.test.ts).
  */
-const NOT_LAID_OVER: CommandName[] = ['person.newLink', 'person.erase', 'ownCalendar.stop', 'price.fromRms', 'rms.fillMembers', 'price.rulesFromRms']
+const NOT_LAID_OVER: CommandName[] = ['person.newLink', 'person.erase', 'ownCalendar.stop', 'price.fromRms', 'rms.fillMembers', 'price.rulesFromRms', 'model.merge']
 
 /**
  * Each case builds a company of its own, a few seconds apiece, so the cases

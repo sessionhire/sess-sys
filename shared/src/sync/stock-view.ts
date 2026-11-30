@@ -206,6 +206,18 @@ export function warehouseView(entities: Partial<Tables>, outbox: readonly (Mutat
         for (const s of stock.values()) if (s.modelId === a.id) stock.delete(s.id)
         break
       }
+      case 'model.notSame': {
+        // Each says so of the other, as the server keeps it (ADR 0231). Combining itself waits for the server, which moves too much to lay over.
+        const a = m.args as CommandArgs<'model.notSame'>
+        for (const [id, other] of [
+          [a.id, a.other],
+          [a.other, a.id],
+        ] as const) {
+          const found = models.get(id)
+          if (found && !(found.notSame ?? []).includes(other)) models.set(id, { ...found, notSame: [...(found.notSame ?? []), other], pending: true })
+        }
+        break
+      }
       case 'place.upsert': {
         const a = m.args as CommandArgs<'place.upsert'>
         places.set(a.id, { ...a, pending: true })

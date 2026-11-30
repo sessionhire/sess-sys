@@ -28,12 +28,20 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
-    version: '1.273.0',
+    version: '1.274.0',
     date: '2026-11-30',
     title: 'Grades on skills, in place of the level',
     what: "Each of a person's skills now has its own grade: Trainee, Junior, Mid, Senior or Lead. On their page, under Details, press a skill and pick its grade; it saves at once, and the line under it says what that grade means so everyone grades alike. The crew list and the Offer picker say each skill's grade beside it. Grades are the office's own: crew never see them. The single Level is gone. All that's left of it is whether someone is vetted: an applicant stays out of Offer until you press Mark as vetted. Anyone who was above Level 1 starts with a grade on each skill (Level 2 Junior, 3 Mid, 4 and 5 Senior) for you to adjust. Still to come: grading one skill across everyone, and suggested crew for a role.",
     prs: [509],
     adrs: [234],
+  },
+  {
+    version: '1.273.0',
+    date: '2026-11-30',
+    title: 'Combine products typed in twice',
+    what: 'A product in the stock list twice, such as “PIONEER RMX1000” and “Pioneer RMX 1000”, can now be made one. Admin › Data lists pairs that look like the same product; pick which to keep and combine them, or say they aren’t the same and they won’t be offered again. A product’s page has Combine with… for any other. Everything moves to the one kept: counts (added together where they’re in the same place), numbered items with their labels, kit on jobs, quotes, packages, faults and rack layouts. Its price and details are kept, filled in from the other where it has none, and the other’s name becomes another name it goes by. A code already printed for the other still opens the one kept. Only the office and directors can do it, and it can’t be undone.',
+    prs: [506],
+    adrs: [231],
   },
   {
     version: '1.272.0',
