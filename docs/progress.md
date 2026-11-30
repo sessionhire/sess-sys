@@ -5,7 +5,7 @@ waiting on someone.
 
 ## 30 November 2026: Undo for half a minute after cancelling a job
 
-**Done (1.258.0, #487, [ADR 0220](adr/0220-undo-just-after-cancelling-a-job.md))**
+**Done (1.258.0, #488, [ADR 0220](adr/0220-undo-just-after-cancelling-a-job.md))**
 
 Colly: "put in the undo", the step ADR 0205 left open.
 
