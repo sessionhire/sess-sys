@@ -104,8 +104,12 @@ test('a product holds several photos in a row across its Details, and any of the
   await expect(row.getByRole('button', { name: 'Open photo 1 of 3, the cover' }).locator('img')).toHaveAttribute('src', now)
 
   // At a desk, the same row.
+  // The desk's layout draws the page afresh, so the row is found again once it's there.
   await page.setViewportSize(deskSize)
-  await row.evaluate((el) => el.scrollTo({ left: 0 }))
-  await page.locator('.product-photo').screenshot(shot('product-photos-desk'))
+  await expect(row.getByRole('button', { name: /^Open photo/ })).toHaveCount(3)
+  if (process.env.SHOTS) {
+    await row.evaluate((el) => el.scrollTo({ left: 0 }))
+    await page.locator('.product-photo').screenshot(shot('product-photos-desk'))
+  }
   await context.close()
 })
