@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.268.0',
+    date: '2026-11-30',
+    title: 'A leaderboard under Crew',
+    what: 'Crew › Leaderboard shows who did the most of each count this month, this year and of all time: gigs worked, items picked and checked back in, items counted, labels printed and the rest, with the trophy score over all time. Each shows the top five, with first, second and third in gold, silver and bronze, and your own place below if you are further down. Everyone who signs in sees it. Anyone can leave it with the switch on You or the link at the foot of the board, and a director can turn the whole board off in Admin › Company. Names show as first name and initial.',
+    prs: [500],
+    adrs: [227],
+  },
+  {
     version: '1.267.0',
     date: '2026-11-30',
     title: 'Trophies for the everyday work',

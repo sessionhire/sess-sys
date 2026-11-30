@@ -1,4 +1,4 @@
-import { JOB_PHOTO_ADD_ACTION, NO_COUNTS, newId, newlyEarned, scoreOf, type AchievementsMe, type Person } from '@sh/shared'
+import { JOB_PHOTO_ADD_ACTION, NO_COUNTS, newId, newlyEarned, scoreOf, type AchievementsMe, type LeaderBoard, type Person } from '@sh/shared'
 import { describe, expect, it } from 'vitest'
 import { countsOf } from '../src/achievements/routes.ts'
 import type { Db } from '../src/db.ts'
@@ -112,5 +112,51 @@ describe('achievements', () => {
     const { app } = await server()
     expect((await app.inject({ url: '/api/achievements' })).statusCode).toBe(401)
     expect((await app.inject({ method: 'POST', url: '/api/achievements/seen', payload: { keys: [] } })).statusCode).toBe(401)
+  })
+})
+
+describe('the leaderboard', () => {
+  it('ranks everyone who signs in for each count in a period, names them shortly, and shows your own place', async () => {
+    const { app, db } = await server()
+    const colly = await staff(app, db, 'Colly Hewson', WINDOWS, 'office-c0ffee')
+    const aoife = await staff(app, db, 'Aoife Byrne', IPHONE, 'phone-a1b2c3')
+    const dara = await staff(app, db, 'Dara Kelly', IPHONE, 'phone-d4e5f6')
+    await kept(db, aoife.id, 'move.record', move('a', 'out', 30))
+    await kept(db, dara.id, 'move.record', move('b', 'out', 30))
+    await kept(db, colly.id, 'move.record', move('c', 'out', 4))
+    // Last year's work counts for all time, not this month.
+    await kept(db, colly.id, 'labels.reserve', { id: 'r1', count: 50, name: '', notes: '' })
+    await db.query(`UPDATE mutations SET received_at = now() - interval '400 days' WHERE name = 'labels.reserve'`)
+
+    const board = async (who: { cookies: Record<string, string> }, period = 'month'): Promise<LeaderBoard> =>
+      (await app.inject({ url: `/api/achievements/board?period=${period}`, cookies: who.cookies })).json()
+    const month = await board(colly)
+    expect(month.on).toBe(true)
+    const picked = month.boards.find((b) => b.stat === 'picked')!
+    // A tie shares first place; the next is third.
+    expect(picked.top.map((r) => [r.name, r.count, r.place, r.me])).toEqual([
+      ['Aoife B.', 30, 1, false],
+      ['Dara K.', 30, 1, false],
+      ['Colly H.', 4, 3, true],
+    ])
+    expect(month.boards.find((b) => b.stat === 'labels')!.top).toEqual([])
+    expect(month.boards.some((b) => b.stat === 'score')).toBe(false)
+    const all = await board(colly, 'all')
+    expect(all.boards.find((b) => b.stat === 'labels')!.top.map((r) => r.name)).toEqual(['Colly H.'])
+    expect(all.boards[0]!.stat).toBe('score')
+
+    // Aoife leaves the board: nobody sees her on it, and she's told she's off it.
+    expect((await app.inject({ method: 'POST', url: '/api/achievements/board/me', cookies: aoife.cookies, payload: { off: true } })).statusCode).toBe(200)
+    expect((await board(colly)).boards.find((b) => b.stat === 'picked')!.top.map((r) => r.name)).toEqual(['Dara K.', 'Colly H.'])
+    expect((await board(aoife)).off).toBe(true)
+  })
+
+  it('can be turned off by a director, for everyone', async () => {
+    const { app, db } = await server()
+    const colly = await staff(app, db, 'Colly Hewson', WINDOWS, 'office-c0ffee')
+    const res = await app.inject({ method: 'POST', url: '/api/achievements/board/setting', cookies: colly.cookies, payload: { on: false } })
+    expect(res.statusCode).toBe(200)
+    const board: LeaderBoard = (await app.inject({ url: '/api/achievements/board', cookies: colly.cookies })).json()
+    expect(board).toMatchObject({ on: false, boards: [] })
   })
 })

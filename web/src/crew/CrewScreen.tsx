@@ -61,6 +61,7 @@ import { CallCard, OfferForm } from './Calls.tsx'
 import { NewPerson, PersonRow, found, wordsOf } from './People.tsx'
 import { type Share, SharePanelFor, promptFor } from './Messages.tsx'
 import { AnswerActions, BookedNoActions } from './AnswerActions.tsx'
+import { LeaderboardScreen } from '../Leaderboard.tsx'
 
 /**
  * Ops' crew screen: jobs that need people, the offers out for them, and
@@ -299,6 +300,8 @@ export function CrewScreen() {
   if (hash === '#crew/leave') return <LeaveScreen view={view} />
   // Applications to join from the public Apply page (ADR 0190), for those who read them.
   if (hash === '#crew/applications') return <ApplicationsScreen view={view} />
+  // The leaderboard (ADR 0227): for everyone who signs in, crew ability or not.
+  if (hash === '#crew/leaderboard') return <LeaderboardScreen />
   // Bringing in the crew list (ADR 0025), under Crew where the list lives (ADR 0041).
   if (hash === '#crew/import') return <ImportPeopleScreen view={view} />
 

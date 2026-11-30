@@ -16,6 +16,14 @@ const MIGRATIONS: string[] = [
     PRIMARY KEY (user_id, key)
   );
   `,
+  // The leaderboard (ADR 0227): who asked to be left off it, and a director's switch for the whole board, on unless turned off.
+  `
+  ALTER TABLE users ADD COLUMN IF NOT EXISTS off_board boolean;
+  CREATE TABLE IF NOT EXISTS achievements_board (
+    id   text PRIMARY KEY,
+    off  boolean NOT NULL DEFAULT false
+  );
+  `,
 ]
 
 export const TROPHIES: Module = { versionTable: 'achievements_schema_version', migrations: MIGRATIONS }
