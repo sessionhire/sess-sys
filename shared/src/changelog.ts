@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.258.0',
+    date: '2026-11-30',
+    title: 'Freelancers can add several things from one photo too',
+    what: 'On a freelancer’s link, Add products now lists each kind of thing in a photo of a shelf or an open case, with how many were seen. Each can be added, marked as one already on the list, or left out, and one button does them all; any of them can be checked on its own first. Kit already on the list gets anything it was missing filled in, and its photo when it has none, for the office to look over. Things added from a photo of several go on without a photo, which the office can add.',
+    prs: [],
+    adrs: [219],
+  },
+  {
     version: '1.257.0',
     date: '2026-11-30',
     title: 'Add products lists everything in a photo, and fills in kit already on the list',

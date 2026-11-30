@@ -3,6 +3,21 @@
 Newest first. Each entry says what changed, what was checked, and what is
 waiting on someone.
 
+## 30 November 2026: several things in one photo on a freelancer's link
+
+**Done (1.258.0, [ADR 0219](adr/0219-several-things-in-one-photo.md), step 2)**
+
+- `/f/<link>/add`: a photo read as several things opens a list page, each
+  row with its name, how many were seen and add / on the list / leave out;
+  Check it on its own opens the usual form; one button does them all, and
+  what couldn't be added stays listed with why.
+- It's this one (one item or one of a list) fills in what the product is
+  missing and puts the photo on when it has none, waiting to be looked over.
+- Products added from a list go on without a photo (the page can't cut
+  each one's part out); the office can put one on.
+- Checked: server tests for the list and the fill; an end-to-end test of the
+  list page at phone size.
+
 ## 30 November 2026: several things in one photo on Add products
 
 **Done (1.257.0, [ADR 0219](adr/0219-several-things-in-one-photo.md))**

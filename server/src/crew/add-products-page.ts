@@ -232,6 +232,61 @@ export function renderAddStart(d: AddStart): string {
 
 const value = (s: string) => ` value="${h(s)}"`
 
+/** One kind of item on the page listing what a photo showed (ADR 0219). */
+export interface SeveralRow {
+  name: string
+  seen: number
+  sure: 'sure' | 'likely' | 'guess'
+  /** add, skip, or same:<product id>. */
+  choice: string
+  alike: { id: string; name: string }[]
+}
+
+export interface AddSeveral {
+  base: string
+  /** The list's own id, by which what Claude read is held. */
+  id: string
+  rows: SeveralRow[]
+  office?: OfficeDetails | null
+  flash?: { ok: boolean; text: string }
+}
+
+/**
+ * What a photo of several things showed (ADR 0219): a row for each, its name to correct, how many were seen, and what's done
+ * with it (add it, it's one on the list, leave it out), with a link to check one on its own; one button does them all.
+ */
+export function renderAddSeveral(d: AddSeveral): string {
+  const refusal = d.flash && !d.flash.ok
+  const adds = d.rows.filter((r) => r.choice === 'add').length
+  return `${head('Session Hire: what was in the photo', d.flash)}
+  ${officeBlock(d.office)}
+  <a class="back" href="${h(d.base)}/add">‹ Another photo</a>
+  ${d.flash ? `<div${landing(refusal)}>${flash(d.flash)}</div>` : ''}
+  <section id="several">
+    <h2>${d.rows.length === 1 ? 'One thing in this photo' : `${d.rows.length} things in this photo`}</h2>
+    <p class="small">Choose what to do with each, then do them all at once. Kit already on the list isn't counted here (that's done with the labels), but anything it's missing is filled in from the photo.</p>
+    <form method="post" action="${h(d.base)}/add/several#${REFUSED}">
+      <input type="hidden" name="id"${value(d.id)}>
+      <ol class="several">${d.rows
+        .map(
+          (r, n) => `<li>
+        <label>Name <input name="n${n}" maxlength="200"${value(r.name)}></label>
+        <p class="small">${r.seen > 1 ? `${r.seen} seen` : 'One seen'}${r.sure === 'sure' ? '' : r.sure === 'likely' ? ', likely: check it' : ', a guess: check it'}. <a href="${h(d.base)}/add/one?${new URLSearchParams({ g: d.id, i: String(n) })}">Check it on its own</a></p>
+        <label>What to do with it <select name="c${n}">
+          <option value="add"${r.choice === 'add' ? ' selected' : ''}>Add it as a new product</option>
+          ${r.alike.map((a) => `<option value="same:${h(a.id)}"${r.choice === `same:${a.id}` ? ' selected' : ''}>Already on the list: ${h(a.name)}</option>`).join('')}
+          <option value="skip"${r.choice === 'skip' ? ' selected' : ''}>Leave it out</option>
+        </select></label>
+      </li>`
+        )
+        .join('')}</ol>
+      <button class="yes">${adds ? `Add ${adds === 1 ? 'one new product' : `${adds} new products`}` : 'Done with this photo'}</button>
+    </form>
+    <p class="small">The office looks over what's added or filled in here. Each goes on without a photo: the office can put one on.</p>
+  </section>
+  ${foot}`
+}
+
 export function renderAddCheck(d: AddCheck): string {
   const f = d.draft
   const r = d.reading
@@ -287,7 +342,7 @@ export function renderAddCheck(d: AddCheck): string {
       <label>Notes <span class="small">(optional)</span><textarea name="notes" rows="2" maxlength="2000">${h(f.notes)}</textarea></label>
       <button class="yes">Add product</button>
     </form>
-    <p class="small">${d.hasPhoto ? 'Its photo goes on it too. ' : ''}The office looks over what's added here.</p>
+    <p class="small">${d.hasPhoto ? 'Its photo goes on it too. ' : ''}The office looks over what's added here. If it's on the list already, anything it's missing is filled in from here.</p>
   </section>
   ${foot}`
 }
@@ -316,4 +371,8 @@ legend{font-weight:600;padding:0 4px}
 #alike ul{list-style:none;padding:0;margin:0;display:grid;gap:8px}
 #alike li{display:flex;gap:12px;align-items:center;justify-content:space-between}
 #alike li span{display:grid;min-width:0}
+#several form{display:grid;gap:16px}
+.several{list-style:none;padding:0;margin:0;display:grid;gap:16px}
+.several li{display:grid;gap:8px;padding-bottom:16px;border-bottom:1px solid var(--line)}
+.several p{margin:0}
 `
