@@ -243,6 +243,8 @@ test('a pick list: kit found, scanned and counted out, then back with no signal'
   await expect(said).toHaveText(`${speakers[1]} ${speaker}: 2 of 2 out.`)
   await expect(page.locator('.pick-total')).toHaveText('All 14 out: ready to load.')
   await expect(dock).toContainText('All 14 out: ready to load. On the job from')
+  // The whole list out while it was open: sparks from the line that says so, once (ADR 0229).
+  await expect(page.locator('canvas[aria-hidden="true"]')).toHaveCount(1)
   await apart()
   await expect(speakerRow.locator('.out-items')).toContainText(speakers[1]!)
   await hold(page, null)

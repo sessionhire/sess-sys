@@ -51,6 +51,7 @@ import { JOBS } from '../Up.tsx'
 import { useUnderTop } from '../useUnderTop.ts'
 import { departmentOfRow, heldText, rowDone, walk } from './pickRows.ts'
 import { PrintPickList } from './PickSheet.tsx'
+import { useCelebrateWhen } from '../celebrate.ts'
 
 /**
  * A job's pick list (ADR 0017): what its kit needs from Session Hire's
@@ -257,6 +258,9 @@ function Pick({ view, job }: { view: View; job: JobView }) {
   const shown = part === 'all' ? inMode : inMode.filter((r) => departmentOfRow(r) === part)
   const byPlace = mode === 'out' && prefs.order === 'place'
   const total = totalLine(pick, shown, mode, part)
+  // The whole list out, or all of it back, while this screen is open: sparks from the line that says so (ADR 0229). The whole
+  // job's kit out is the big one; a department's part, or everything back, a small one.
+  useCelebrateWhen(total.done, '.pick .pick-total', `${job.id}:${mode}:${part}`, mode === 'out' && part === 'all' ? 'big' : 'small')
   // Picking under way, the list opens on the first thing still to pick (ADR 0140, part 6), marked, in the middle of the screen so
   // the scan box docked above doesn't cover it; a list not started opens at its top, where Before you start is.
   useEffect(() => {

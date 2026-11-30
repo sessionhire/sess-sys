@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.271.0',
+    date: '2026-11-30',
+    title: 'A moment when a job of work is done',
+    what: 'Finishing a real chunk of work now gets a short burst of sparks: the last item of a pick list going out (the bigger one, for the whole job), all of it checked back in, a department’s part picked, a place or case counted, and the last product on Stock › To finish marked finished. It shows once, only when it happens while you are on that screen, never for a list that was already done when you opened it. With less motion asked for on the phone, there are no sparks; the words already say it is done.',
+    prs: [502],
+    adrs: [229],
+  },
+  {
     version: '1.270.0',
     date: '2026-11-30',
     title: 'A leaderboard under Crew',

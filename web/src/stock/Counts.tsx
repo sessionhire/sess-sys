@@ -36,6 +36,7 @@ import { itemName, jobName, keptWords, targetName, time } from './countWords.ts'
 import { CountedKit, itemWords, Numbers } from './CountKit.tsx'
 import { LabelOnCount, labelToPut, type Labelled } from './CountLabel.tsx'
 import { Stocktake } from './Stocktake.tsx'
+import { celebrateDone } from '../celebrate.ts'
 
 export { CountPage } from './CountPage.tsx'
 
@@ -445,6 +446,8 @@ function Counting({ view, d }: { view: View; d: CountDraft }) {
       if (!ok) return
       saveDraft(undefined)
       location.hash = `#stock/count/${d.id}`
+      // A place or case counted: sparks over its count's page as it opens (ADR 0229).
+      celebrateDone('.app h1')
     })
   }
 

@@ -1,4 +1,5 @@
 import { sparks } from '@sh/shared'
+import { useEffect, useRef } from 'react'
 
 /**
  * Where the last press was, so the sparks for a booking can start at the button that made it (23 November 2026) when
@@ -51,4 +52,37 @@ export function celebrateBooked(): void {
     pressed = undefined
     sparks(at.x, at.y, 'small')
   }, SETTLED_MS)
+}
+
+/**
+ * The end of a real chunk of work (ADR 0229, Colly 30 November 2026): a pick list all out, all of it back, a stock count
+ * finished, To finish emptied. Sparks from the words that say so (the first element `at` names on screen), or where the
+ * last press was. Nothing with less motion: the words already say it.
+ */
+export function celebrateDone(at: string, size: 'big' | 'small' = 'small'): void {
+  window.setTimeout(() => {
+    const el = document.querySelector(at)
+    let point: { x: number; y: number } | undefined
+    if (el) {
+      const r = el.getBoundingClientRect()
+      if (onScreen(r)) point = centre(r)
+    }
+    point ??= pressed && Date.now() - pressed.at < 15_000 ? pressed : { x: window.innerWidth / 2, y: window.innerHeight / 3 }
+    pressed = undefined
+    sparks(point.x, point.y, size)
+  }, SETTLED_MS)
+}
+
+/**
+ * Sparks once when `done` turns true while the screen is open: never for a list that was already done when it opened,
+ * and again only after it stopped being done. `key` is what's being looked at (the job and its direction, say): a
+ * different one starts afresh.
+ */
+export function useCelebrateWhen(done: boolean, at: string, key: string, size: 'big' | 'small' = 'small'): void {
+  const was = useRef<{ key: string; done: boolean } | undefined>(undefined)
+  useEffect(() => {
+    const before = was.current
+    was.current = { key, done }
+    if (before && before.key === key && !before.done && done) celebrateDone(at, size)
+  }, [done, key, at, size])
 }
