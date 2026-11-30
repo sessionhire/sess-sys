@@ -14,7 +14,8 @@ import { STANDARD_VAT, type LineExtra, type QuoteLine, type QuoteSettings } from
  *   then a fifth more for the roads, unless the office types the real
  *   one on the quote.
  * - **Subsistence**: a per diem for each of the crew for each day they're
- *   quoted for, unless the job gives them their meals.
+ *   quoted for, unless it's switched off on the quote (ADR 0223; the
+ *   switch is kept as `mealsProvided`, its first meaning).
  * - **Accommodation** (ADR 0156): further than so many km again, the crew
  *   stay over: a room for each crew day, unless the job puts them up. When
  *   they stay, they drive there and back once rather than each day, so the
@@ -140,6 +141,7 @@ export function extrasFor(o: {
   pin: Pin | null | undefined
   /** The distance typed on the quote, which wins over the map. */
   typedKm: number | null | undefined
+  /** Subsistence is switched off on this quote (ADR 0223): kept under its first name, from when it meant the job fed the crew. */
   mealsProvided: boolean
   /** The job puts the crew up (ADR 0156). Left out, it doesn't. */
   accommodationProvided?: boolean
@@ -177,7 +179,7 @@ export function extrasFor(o: {
       extra: 'travel',
     })
   let subNone: string | null = null
-  if (o.mealsProvided) subNone = 'The job gives the crew their meals.'
+  if (o.mealsProvided) subNone = 'Not charged on this quote.'
   else if (days === 0) subNone = 'No crew on the quote yet.'
   else if (s.perDiemCents === null) subNone = 'No per diem set yet: set it in Admin › Company › Travel and subsistence.'
   else if (days > 10_000) subNone = 'More crew days than a line has room for.'
