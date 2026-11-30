@@ -1036,6 +1036,15 @@ dialog.palette::backdrop { transition: opacity var(--ds-duration-slow) var(--ds-
 }
 
 /* Hire prices from Current RMS (ADR 0132): what filling in would do, a kind a line, each opening in place to grow the page. */
+/* Company email addresses under Admin › Connections (ADR 0221): one account a row, who first, why it's worth a look in attention's colour. */
+.app .company-accounts h3 { margin: var(--ds-space-4) 0 var(--ds-space-2); }
+.app .account-list { list-style: none; margin: 0 0 var(--ds-space-3); padding: 0; }
+.app .account-list > li { display: grid; gap: var(--ds-space-1); padding-block: var(--ds-space-3); border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+.app .account-list .account-who { display: grid; }
+.app .account-list small { color: var(--muted); }
+.app .account-list small.account-why { color: var(--warn); font-weight: 600; }
+.app .company-accounts details { margin-block: var(--ds-space-2); }
+.app .company-accounts summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 600; }
 .app .rms-price-plan { list-style: none; margin: var(--ds-space-3) 0; padding: 0; }
 .app .rms-price-plan > li { padding-block: var(--ds-space-1); border-top: 1px solid var(--line); }
 .app .rms-price-plan > li:not(:has(details)) { min-height: 44px; display: flex; align-items: center; padding-inline-start: calc(16px + var(--ds-space-2)); }

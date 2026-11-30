@@ -22,6 +22,7 @@ import { QuotingCard } from './QuotingCard.tsx'
 import { TimesheetsUseCard } from './TimesheetsUseCard.tsx'
 import { AssistantCard } from './AssistantCard.tsx'
 import { MailboxCard } from './MailboxCard.tsx'
+import { CompanyAccountsCard } from './CompanyAccountsCard.tsx'
 import { WhatsAppCard } from './WhatsAppCard.tsx'
 import { OnlineCard } from './OnlineCard.tsx'
 import { TravelCard } from './TravelCard.tsx'
@@ -126,6 +127,8 @@ export function AccountScreen() {
                 {access.can('jobs') && <RmsMembersCard view={view} canRead={settings} />}
                 {settings && <TrackersCard view={view} />}
                 {settings && <LabelPrinterCard />}
+                {/* Who holds a company email address (ADR 0221): the directors', as everything about who can get in is. */}
+                {company && <CompanyAccountsCard />}
               </>
             )}
             {part === 'claude' && claude && (

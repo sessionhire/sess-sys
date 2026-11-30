@@ -28,12 +28,20 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
-    version: '1.260.0',
+    version: '1.261.0',
     date: '2026-11-30',
     title: 'Day, week and month prices on every product',
     what: "Every product is now charged the same way: you set its price for a day, a week out is charged as 3 days and a month as 8. A product's page shows the office what it hires out at for a day, a week and a month. The price list asks only for the day price and shows the week and month under each product. Prices that were for a week have become day prices, the week's divided by 3, and prices filled in from Current RMS come in the same way. Quotes already made are as they were.",
     prs: [491],
     adrs: [222],
+  },
+  {
+    version: '1.260.0',
+    date: '2026-11-30',
+    title: 'Who holds a company email address',
+    what: 'Directors have a new card under Admin › Connections, Company email addresses. Once a Google Workspace admin connects it, it lists every sessionhire.com account beside who is on Crew and who signs in to the app, and puts first the ones worth a look: someone archived on Crew whose address is still live, an address nobody has used for 60 days, and one that nobody on Crew has. Each links to Google Admin to suspend or delete it. The app only reads the list and changes nothing in Google.',
+    prs: [490],
+    adrs: [221],
   },
   {
     version: '1.259.1',

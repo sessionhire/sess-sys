@@ -32,7 +32,7 @@ const NOT_EXPORTED = new Set(['sessions', 'link_devices', 'link_codes', 'link_lo
  * times stay in. And a quote's link for its client (ADR 0121): whoever held
  * it could accept the quote.
  */
-const SECRET_COLUMNS: Record<string, string[]> = { people: ['link_token'], quotes: ['accept_token'], person_merges: ['link_token'], calendar_link: ['refresh_token'], assistant_mailbox: ['refresh_token'], own_calendars: ['address'], label_printers: ['secret_hash'] }
+const SECRET_COLUMNS: Record<string, string[]> = { people: ['link_token'], quotes: ['accept_token'], person_merges: ['link_token'], calendar_link: ['refresh_token'], assistant_mailbox: ['refresh_token'], company_accounts_link: ['refresh_token'], own_calendars: ['address'], label_printers: ['secret_hash'] }
 /** Not secret, but no use in a spreadsheet and far too big for one: the PDF that went with each emailed quote (ADR 0101). The backups keep it. */
 SECRET_COLUMNS.quote_emails = ['pdf_base64']
 const SECRET_FIELDS: Record<string, string[]> = { person: ['linkToken'], quote: ['acceptToken'] }
@@ -328,6 +328,7 @@ const ABOUT: Record<string, string> = {
   trackers: "Trackers on kit: the maker and serial number, the name the office gave it, the item it's on, when it was first and last heard from, where it last said it was and how accurately, its battery, where that is against where the item should be and since when, and whether it's been put away.",
   tracker_reports: 'Every report a tracker sent, as it came: when, its number, where it was and how accurately, its battery and why it reported.',
   tracker_settings: 'Whether the company uses trackers, where the warehouse is on the map, and how near counts as there.',
+  company_accounts_link: 'The Google Workspace admin account connected so directors can see who holds a company email address: which account, by whom and when. Its key is left out, and the list of accounts is never kept.',
   users: 'Staff who have signed in with Google, and the screen the app opens on for each when they chose one.',
   // A job's steps (ADR 0073).
   // Applications to join the crew (ADR 0190).
