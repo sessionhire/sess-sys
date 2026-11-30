@@ -33,7 +33,7 @@ the wrong side of its line (behavioural.md). Colly asked for exactly that, so th
    moment: the higher one. A first look with several is one pop-up that names two and counts the rest.
 4. **The pop-up** drops in at the top, away from the bar and the page's own pop-ups at the foot: the trophy, "Achievement
    unlocked" and its tier, its name, what it took and the points. It never takes the focus, is said once to a screen
-   reader (`role="status"`), stays six seconds unless the pointer or focus is on it, has a close button, and opens the
+   reader (a polite live region, not a status role: the app bar's sync word is the page's one status), stays six seconds unless the pointer or focus is on it, has a close button, and opens the
    trophy list when pressed. **Confetti** goes up behind it from both lower corners, in the brand's reds, the tier's metal
    and the page's ink, about two and a half seconds, on a canvas that takes no presses. With reduced motion there is no
    confetti, no drop and no sheen: the words say it.

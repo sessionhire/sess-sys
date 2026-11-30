@@ -59,7 +59,7 @@ export function Unlocked() {
     <div className="unlocked-layer">
       <div
         className="unlocked"
-        role="status"
+        aria-live="polite"
         data-tier={first.tier}
         data-leaving={leaving || undefined}
         onPointerEnter={() => hold(true)}

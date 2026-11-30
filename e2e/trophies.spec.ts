@@ -28,7 +28,7 @@ test('reaching a tier pops it up once, with confetti, and it stays on the trophy
   const unlocked = page.locator('.unlocked')
   await expect(unlocked).toBeVisible()
   await expect(unlocked).toContainText(next.name)
-  await expect(unlocked).toHaveAttribute('role', 'status')
+  await expect(unlocked).toHaveAttribute('aria-live', 'polite')
   await expect(page.locator('canvas[aria-hidden="true"]')).toHaveCount(1)
   // It takes no press itself, and goes once closed.
   await unlocked.getByRole('button', { name: 'Close' }).click()
