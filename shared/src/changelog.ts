@@ -32,7 +32,7 @@ export const CHANGELOG: readonly Release[] = [
     date: '2026-11-30',
     title: 'A few things hidden around the app',
     what: 'There are eleven small games tucked away in the app, for a quiet minute in the van. Each one is behind something you already use, on a screen everyone has, and none of them gets in the way of the work. Find one and it is kept on your Trophies page, on that phone, to play again. Nothing about them is recorded anywhere, and nobody is told where they are.',
-    prs: [0],
+    prs: [507],
     adrs: [232],
   },
   {
