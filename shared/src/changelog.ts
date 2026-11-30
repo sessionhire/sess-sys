@@ -32,7 +32,7 @@ export const CHANGELOG: readonly Release[] = [
     date: '2026-11-30',
     title: 'Products the office adds, for the warehouse to finish',
     what: 'A product the office adds, on a quote, from the notes or on New product, now goes on a new Stock › To finish list, saying who added it and what it still needs: a photo, its weight and power, its rack size, and labels or a count. Its page says the same at the top. It comes off the list by itself once nothing is missing, or when someone who runs the stock presses Finished. Warehouse crew can fill in the weight and power there, and what they give stands without the office checking it.',
-    prs: [0],
+    prs: [495],
     adrs: [223],
   },
   {
