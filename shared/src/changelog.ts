@@ -32,7 +32,7 @@ export const CHANGELOG: readonly Release[] = [
     date: '2026-11-30',
     title: 'Claude fills in products to finish',
     what: 'Stock › To finish has a Fill in with Claude card. Claude looks each product up on the web, the maker’s page first, for its weight, the most it draws, its rack size and what one costs new, all at once or one at a time, and shows what it found under each product with how sure it is and where it came from. Nothing is saved until you tick and fill them in, the sure ones ticked already, and only what’s empty is filled. A product’s own page has the same. A photo, labels and a count still need the kit in hand.',
-    prs: [0],
+    prs: [504],
     adrs: [230],
   },
   {
