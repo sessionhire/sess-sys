@@ -40,6 +40,7 @@ export function ProductPicker({
   hint?: string
   className?: string
   autoFocus?: boolean
+  actionsWhenTyped?: boolean
 }) {
   const meta = about ? (f: RecordOffer<Product>) => [metaOf(f), about(f.record.id)].filter(Boolean).join(' · ') : metaOf
   return <RecordPicker {...rest} records={products} placeholder={placeholder} find={findIn} meta={meta} nothingFound={nothing} />

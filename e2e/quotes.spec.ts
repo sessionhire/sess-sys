@@ -691,14 +691,13 @@ test('Add kit takes the cursor and stays open for the next product, Done closing
   await draft.getByRole('button', { name: 'Add kit', exact: true }).click()
   const picker = draft.getByRole('combobox', { name: 'Kit to add' })
   await expect(picker).toBeFocused()
+  // The first found is the one Enter takes (New product… is last, below it).
   await office.keyboard.type('SM58')
-  await office.keyboard.press('ArrowDown')
   await office.keyboard.press('Enter')
   // Still open, with the cursor in it for the next.
   await expect(draft.getByRole('combobox', { name: 'Kit to add' })).toBeFocused()
   await expect(draft).toContainText('1 line added. Pick the next, or Done.')
   await office.keyboard.type('Spiider')
-  await office.keyboard.press('ArrowDown')
   await office.keyboard.press('Enter')
   await expect(draft).toContainText('2 lines added.')
   await expect(draft.getByRole('button', { name: /Shure SM58, change it$/ })).toBeVisible()

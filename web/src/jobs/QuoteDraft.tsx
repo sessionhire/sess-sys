@@ -1231,6 +1231,7 @@ export function Draft({ q, view, job, onPrint, printing }: { q: QuoteView; view:
                 value=""
                 onPick={pickKit}
                 actions={mayStock ? [{ key: 'new', label: 'New product…' }] : []}
+                actionsWhenTyped
                 onAction={(key, typed, count) => key === 'new' && setMaking({ name: typed, count })}
                 counted
                 about={aboutKit}

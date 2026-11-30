@@ -63,6 +63,7 @@ export function RecordPicker<T extends PickRecord>({
   keepOpen,
   toggle,
   saving,
+  actionsWhenTyped,
 }: {
   label: string
   records: readonly T[]
@@ -99,6 +100,9 @@ export function RecordPicker<T extends PickRecord>({
   /** A pick being saved where it is, said in the chevron's place (job page head, 12 November 2026): a spinner while it's sent,
    * then a tick once it's kept, then the chevron again. */
   saving?: 'busy' | 'saved'
+  /** The actions are offered only once something is typed: a list that stays open for the next pick (Add kit) doesn't then cover
+   * what's under it with nothing to choose but them. */
+  actionsWhenTyped?: boolean
 }) {
   const chosen = records.find((p) => p.id === value)
   const said = chosen?.name ?? shownAs ?? ''
@@ -120,7 +124,7 @@ export function RecordPicker<T extends PickRecord>({
   const more = found.length - offers.length
   const rows: ({ kind: 'record'; f: RecordOffer<T> } | { kind: 'action'; a: PickerAction })[] = [
     ...offers.map((f) => ({ kind: 'record' as const, f })),
-    ...actions.map((a) => ({ kind: 'action' as const, a })),
+    ...(actionsWhenTyped && !typed ? [] : actions).map((a) => ({ kind: 'action' as const, a })),
   ]
   const shown = open && !disabled && (rows.length > 0 || typed)
   const active = shown ? (moved ?? (typed && offers.length ? 0 : -1)) : -1
@@ -292,7 +296,7 @@ export function RecordPicker<T extends PickRecord>({
               </li>,
             ]
           })}
-          {more > 0 && actions.length === 0 && (
+          {more > 0 && rows.length === offers.length && (
             <li className="note" role="presentation">
               {more.toLocaleString('en-IE')} more: type more to narrow it down
             </li>

@@ -88,6 +88,7 @@ for (const [where, width] of [
 
     // And in the stock list.
     await page.goto('/#stock')
-    await expect(page.getByText(name).first()).toBeVisible()
+    await page.getByRole('searchbox', { name: 'Find' }).fill(name)
+    await expect(page.getByRole('link', { name }).first()).toBeVisible()
   })
 }
