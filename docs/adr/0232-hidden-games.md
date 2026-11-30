@@ -33,6 +33,7 @@ work itself, there for everyone, and never in the way of anyone who isn't lookin
    | Cable wrap | a cable's page, its length | held |
    | Load-out rush | Stock, a department's chip | held |
    | Follow spot | You, your own name | pressed five times |
+   | Follow spot | a freelancer's own page (the link in their messages), their name in "Hi Niamh" | pressed five times |
    | Hold the mix | the trophy score (You, Trophies), the star on the leaderboard | pressed five times |
 
    Five presses are within two and a half seconds; a hold is a second and a half. The press that opens a game doesn't
@@ -55,8 +56,11 @@ work itself, there for everyone, and never in the way of anyone who isn't lookin
 
 ## Consequences
 
-- A freelancer who signs in to the app has every one of them. The pages crew open from a link in a message
-  (their own page, a call sheet) are drawn by the server and have none.
+- A freelancer who signs in to the app has every one of them. Their own page, opened from a link in a message, has
+  one (Colly, 30 November: "Add one to the freelancers too?"): the page's script, named in its policy by its hash,
+  sends five presses on their name to the app at `#play/spot`, and the app plays a game's address without a
+  sign-in. That is the one address it draws signed out: the game reads nothing of the office's (Higher or lower
+  falls back to its examples), and every other address still asks for the sign-in. Back returns to their page.
 - A departure from the design system's line on points and levels (`behavioural.md`, "Where the line is"), of a piece
   with the one logged for trophies: these score, and name a rank after a round. They are play beside the work, never
   a score on the work, and nothing of them is shared.

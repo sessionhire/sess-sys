@@ -726,6 +726,24 @@ function earlierLine(j: PageData['jobs'][number], how: string, today: string): s
 }
 
 /**
+ * The freelancer's own page hides one of the games (ADR 0232): their name in the greeting, pressed five times within
+ * two and a half seconds, opens Follow spot in the app, which plays it without a sign-in. Nothing on the page says so.
+ * Named by its hash in the page's policy (app.ts), so it is kept exactly as it is here.
+ */
+export const EGG_SCRIPT = `
+    (function () {
+      var el = document.querySelector('[data-egg-taps]'), at = []
+      if (!el) return
+      el.addEventListener('click', function () {
+        var now = Date.now()
+        at = at.filter(function (t) { return now - t < 2500 })
+        at.push(now)
+        if (at.length >= 5) { at = []; location.href = '/#play/' + el.getAttribute('data-egg-taps') }
+      })
+    })()
+    `
+
+/**
  * The Copy button's script, the one script on any of these pages. The pages' content security policy lets in this
  * script by its hash and no other (audit finding 24), so it is kept exactly as it is here.
  */
@@ -1083,7 +1101,7 @@ export function renderPage(d: PageData): string {
 <body>
 ${d.demo ? `<p class="demo-bar" role="note"><span>Seeing it as <b>a freelancer</b>: ${h(d.person.name)}'s own page</span><a href="/#preview">Choose someone else</a></p>` : ''}
 <main>
-  <header class="top"><span class="mark">${LOGO_SVG}</span><div><b>Session Hire</b><h1>Hi ${h(first)}</h1><small>This page is just for you.</small></div></header>
+  <header class="top"><span class="mark">${LOGO_SVG}</span><div><b>Session Hire</b><h1 data-egg-taps="spot">Hi ${h(first)}</h1><small>This page is just for you.</small></div></header>
   ${officeBlock(d.office)}
   ${d.flash && !inCard ? flash(d.flash) : ''}
   ${newHere(d, waiting, booked)}
@@ -1135,6 +1153,7 @@ ${d.demo ? `<p class="demo-bar" role="note"><span>Seeing it as <b>a freelancer</
   </footer>
 </main>
 ${d.flash?.celebrate ? `<script>${CELEBRATE_SCRIPT}</script>` : ''}
+<script>${EGG_SCRIPT}</script>
 </body>
 </html>`
 }

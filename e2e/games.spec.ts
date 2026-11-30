@@ -177,3 +177,43 @@ test('every game plays on a phone without a fault', async ({ browser }) => {
   expect(faults).toEqual([])
   await context.close()
 })
+
+test('a freelancer’s own page hides one too: their name, five times, and Back returns to their page', async ({ browser, request }) => {
+  const run = Math.random().toString(36).replace(/[^a-z]/g, '').slice(0, 6).padEnd(6, 'x')
+  await push(request, `games-f-${run}`, [
+    ['messages.prompt', { on: false }],
+    ['person.upsert', { id: `niamh-${run}`, name: `Niamh ${run}`, kind: 'freelancer', email: `niamh.${run}@example.com`, phone: '+353 87 555 0143', skills: ['lighting'], dayRateCents: 25000, notes: '' }],
+  ])
+  const { changes } = (await (await request.get('/api/sync/pull?after=0')).json()) as { changes: { entity: string; id: string; data: { linkToken: string } }[] }
+  const link = `/f/${changes.findLast((c) => c.entity === 'person' && c.id === `niamh-${run}`)!.data.linkToken}`
+  const page = await (await browser.newContext({ viewport: phoneSize })).newPage()
+  const faults: string[] = []
+  page.on('pageerror', (e) => faults.push(e.message))
+  page.on('console', (m) => {
+    if (m.type() === 'error' && !/401/.test(m.text())) faults.push(m.text())
+  })
+  // Sign-in is on, and this phone isn't signed in: the game still plays, and nothing else of the app shows.
+  await page.route('**/api/me', (route) => route.fulfill({ status: 401, json: { auth: 'google', error: 'Sign in first.' } }))
+  await page.route(/\/api\/sync\/(push|pull)/, (route) => route.fulfill({ status: 401, json: { error: 'Sign in first.' } }))
+  await page.goto(link)
+  const hello = page.getByRole('heading', { name: 'Hi Niamh' })
+  // Four presses are nothing.
+  await taps(page, hello, 4)
+  await page.waitForTimeout(2600)
+  await expect(page).toHaveURL(new RegExp(`${link}$`))
+  await taps(page, hello)
+  await opened(page, 'Follow spot')
+  await expect(page.getByText('You found a hidden game.')).toHaveCount(0)
+  await expect(page.getByRole('navigation', { name: 'Areas' })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Start' }).click()
+  await expect(page.locator('.game')).toHaveAttribute('data-phase', /play/, { timeout: 5000 })
+  await page.getByRole('button', { name: 'Back' }).click()
+  await expect(page).toHaveURL(new RegExp(`${link}$`))
+  // Any other address of the app still asks for the sign-in.
+  await page.goto('/#me/trophies')
+  await expect(page.locator('.game')).toHaveCount(0)
+  await expect(page.getByRole('navigation', { name: 'Areas' })).toHaveCount(0)
+  await page.goto(link)
+  await expect(hello).toBeVisible()
+  expect(faults).toEqual([])
+})

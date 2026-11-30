@@ -1,7 +1,7 @@
 import { SearchPalette } from './SearchPalette.tsx'
 import { closeSearch, openSearch, useSearchOpen } from './searchOpen.ts'
 import { useCallback, useEffect, useRef, useState, type MouseEvent } from 'react'
-import { APP_VERSION, dayLabel, irishToday } from '@sh/shared'
+import { APP_VERSION, dayLabel, gameOf, irishToday } from '@sh/shared'
 import { AccountScreen } from './AccountScreen.tsx'
 import { useAuth } from './auth.ts'
 import { CrewBadge } from './crew/CrewBadge.tsx'
@@ -216,7 +216,12 @@ export function Shell() {
 
   // Only once the server has said so: offline, the device carries on. A new version is offered here too.
   if (auth.status === 'signed-out')
-    return (
+    // A hidden game opened from a freelancer's own page (ADR 0232) plays without a sign-in: it reads and keeps nothing of the office's.
+    return gameOf(hash.split('/')[1] ?? '') && hash.startsWith('#play/') ? (
+      <main ref={main}>
+        <PlayScreen guest />
+      </main>
+    ) : (
       <>
         <UpdateBar unkept={unkept} version={APP_VERSION} />
         <main ref={main}>

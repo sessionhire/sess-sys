@@ -17,8 +17,10 @@ import './games.css'
 const MAKERS: Record<string, MakeGame> = { ...GAMES_A, ...GAMES_B }
 
 /** Back to where the game was opened from, when that was in the app; otherwise to Trophies, where the found ones are. */
+const landedOnAGame = location.hash.startsWith('#play/')
 function leave() {
-  if (cameFrom() && history.length > 1) history.back()
+  // Opened inside the app, or the app itself was opened on the game from another page (a freelancer's own): back is where it came from.
+  if ((cameFrom() || landedOnAGame) && history.length > 1) history.back()
   else location.hash = '#me/trophies'
 }
 
