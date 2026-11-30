@@ -5,7 +5,9 @@ import type { Queryable } from '../db.ts'
 
 const MODEL = `id, name, department, category, tracking, is_case, value_cents, notes, pat_months, lifting_months, margin_pct::float8 AS margin_pct, mistake, aliases, list_id,
   is_rack, code, units, depth_mm, weight_kg::float8 AS weight_kg, power_w, dry_hire, supplier, hire_day_cents,
-  rack_mount, rack_width, case_width_mm, case_height_mm, case_depth_mm, castors, power_limit_a, rack_part, length_m::float8 AS length_m, photo_at, code_number, to_check, to_finish, finish_by, panel, merged_into, not_same`
+  rack_mount, rack_width, case_width_mm, case_height_mm, case_depth_mm, castors, power_limit_a, rack_part, length_m::float8 AS length_m, photo_at, code_number, to_check, to_finish, finish_by, panel,
+  (SELECT json_agg(json_build_object('id', p.id, 'at', p.photo_at) ORDER BY p.photo_at, p.id) FROM model_photos p WHERE p.model_id = models.id) AS more_photos,
+  merged_into, not_same`
 const PLACE = `id, name, notes`
 const STOCK = `id, model_id, place_id, case_id, qty`
 // An item with its current number and the ones it had before, oldest first.
@@ -58,6 +60,8 @@ export const toModel = (r: Row): Model => ({
   // Combined (ADR 0231): there only where it says something.
   ...(r.merged_into ? { mergedInto: r.merged_into } : {}),
   ...(r.not_same?.length ? { notSame: r.not_same } : {}),
+  // Its other photos (ADR 0233), there only when it has some.
+  ...(r.more_photos?.length ? { morePhotos: r.more_photos.map((p: { id: string; at: string }) => ({ id: p.id, at: new Date(p.at).toISOString() })) } : {}),
 })
 export const toPlace = (r: Row): Place => ({ id: r.id, name: r.name, notes: r.notes })
 export const toStock = (r: Row): Stock => ({ id: r.id, modelId: r.model_id, placeId: r.place_id, caseId: r.case_id, qty: r.qty })

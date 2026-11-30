@@ -536,6 +536,9 @@ export const stockHandlers: { [N in StockCommand]: Handler<N> } = {
     // Its photo (ADR 0083) goes on the list of files to delete with it.
     const { rows: photo } = await ctx.tx.query<{ photo_key: string | null }>('SELECT photo_key FROM models WHERE id = $1', [a.id])
     if (photo[0]?.photo_key) await queueFile(ctx.tx, photo[0].photo_key, true)
+    // Its other photos (ADR 0233) too; their rows go with it.
+    const { rows: more } = await ctx.tx.query<{ photo_key: string }>('SELECT photo_key FROM model_photos WHERE model_id = $1', [a.id])
+    for (const p of more) await queueFile(ctx.tx, p.photo_key, true)
     await dropPrice(ctx, a.id)
     await ctx.tx.query('DELETE FROM models WHERE id = $1', [a.id])
     await emitRemoved(ctx, 'model', a.id)

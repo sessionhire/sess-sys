@@ -19,9 +19,12 @@ import {
   photoMime,
   PRODUCT_PHOTO_ACTIONS,
   PRODUCT_PHOTO_REFUSAL,
+  PRODUCT_PHOTOS_FULL,
+  PRODUCT_PHOTOS_MOST,
   readsPhotoOf,
   type PhotoType,
 } from '@sh/shared'
+import { randomUUID } from 'node:crypto'
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import { getPerson } from '../crew/store.ts'
 import { getModel } from '../stock/store.ts'
@@ -133,14 +136,101 @@ export function putProductPhoto(db: Db, files: DocumentFiles, id: string, data: 
   )
 }
 
-/** A product's photo taken down: its icon again, and the file on the list of files to delete. */
+/**
+ * A product's cover taken down: the oldest of its other photos (ADR 0233) becomes the cover, or, with none, its icon comes back. The file
+ * goes on the list of files to delete.
+ */
 export function removeProductPhoto(db: Db, id: string, who: Who) {
   return serverChange(db, { name: PRODUCT_PHOTO_ACTIONS.remove, args: { id }, ...who }, async (ctx) => {
     if (!(await getModel(ctx.tx, id, true))) throw NO_PRODUCT()
     const old = await photoOf(ctx.tx, id, 'models')
     if (!old) return
     await queueFile(ctx.tx, old.key, true)
-    await ctx.tx.query('UPDATE models SET photo_key = NULL, photo_type = NULL, photo_bytes = NULL, photo_at = NULL WHERE id = $1', [id])
+    const { rows } = await ctx.tx.query<MorePhoto>(`SELECT ${MORE} FROM model_photos WHERE model_id = $1 ORDER BY photo_at, id LIMIT 1`, [id])
+    const next = rows[0]
+    if (next) {
+      await ctx.tx.query('DELETE FROM model_photos WHERE id = $1', [next.id])
+      await ctx.tx.query('UPDATE models SET photo_key = $2, photo_type = $3, photo_bytes = $4, photo_at = $5 WHERE id = $1', [id, next.photo_key, next.photo_type, next.photo_bytes, next.photo_at])
+    } else await ctx.tx.query('UPDATE models SET photo_key = NULL, photo_type = NULL, photo_bytes = NULL, photo_at = NULL WHERE id = $1', [id])
+    await emit(ctx, 'model', id, await getModel(ctx.tx, id))
+  })
+}
+
+/** One of a product's other photos (ADR 0233), as kept. */
+type MorePhoto = { id: string; photo_key: string; photo_type: PhotoType; photo_bytes: number; photo_at: Date }
+const MORE = 'id, photo_key, photo_type, photo_bytes, photo_at'
+
+const NO_SUCH_PHOTO = () => new Refused({ code: 'not-found', message: "That photo isn't on the product any more." })
+
+/**
+ * Another photo put on a product (ADR 0233): its cover when it has none, else one after the cover, up to PRODUCT_PHOTOS_MOST in all.
+ * Someone who adds products but doesn't run the stock (ADR 0203) adds one to a product without a photo, or to one still waiting to be
+ * looked over, as one they've just added from several photos is; either way it then waits to be looked over.
+ */
+export function addProductPhoto(db: Db, files: DocumentFiles, id: string, data: Buffer, type: PhotoType, who: Who, notStock = false) {
+  const args = { id, type, bytes: data.length }
+  return withFile(files, data, (key) =>
+    serverChange(db, { name: PRODUCT_PHOTO_ACTIONS.add, args, ...who }, async (ctx) => {
+      const m = await getModel(ctx.tx, id, true)
+      if (!m) throw NO_PRODUCT()
+      if (notStock && m.photo && !m.toCheck) throw new Refused({ code: 'forbidden', message: PRODUCT_PHOTO_REFUSAL })
+      await claimFile(ctx.tx, key)
+      if (!m.photo) {
+        await ctx.tx.query(`UPDATE models SET photo_key = $2, photo_type = $3, photo_bytes = $4, photo_at = now()${notStock ? ', to_check = true' : ''} WHERE id = $1`, [id, key, type, data.length])
+      } else {
+        if (1 + (m.morePhotos?.length ?? 0) >= PRODUCT_PHOTOS_MOST) throw new Refused({ code: 'conflict', message: PRODUCT_PHOTOS_FULL })
+        // Put up a moment after the one before, even in the same transaction, so they keep the order they were added in.
+        await ctx.tx.query(
+          `INSERT INTO model_photos (id, model_id, photo_key, photo_type, photo_bytes, photo_at)
+             VALUES ($1, $2, $3, $4, $5, greatest(clock_timestamp(), (SELECT max(photo_at) + interval '1 millisecond' FROM model_photos WHERE model_id = $2)))`,
+          [randomUUID(), id, key, type, data.length]
+        )
+        if (notStock) await ctx.tx.query('UPDATE models SET to_check = true WHERE id = $1', [id])
+      }
+      await emit(ctx, 'model', id, await getModel(ctx.tx, id))
+      await recordArgs(ctx, { ...args, cover: !m.photo })
+    })
+  )
+}
+
+/**
+ * One of a product's other photos made its cover (ADR 0233): the cover it had goes back among the others, where its time puts it. Each
+ * moved photo gets a new address, so a browser never shows one where the other was.
+ */
+export function makeProductCover(db: Db, id: string, photoId: string, who: Who) {
+  return serverChange(db, { name: PRODUCT_PHOTO_ACTIONS.cover, args: { id, photoId }, ...who }, async (ctx) => {
+    if (!(await getModel(ctx.tx, id, true))) throw NO_PRODUCT()
+    const { rows } = await ctx.tx.query<MorePhoto>(`SELECT ${MORE} FROM model_photos WHERE id = $1 AND model_id = $2`, [photoId, id])
+    const chosen = rows[0]
+    if (!chosen) throw NO_SUCH_PHOTO()
+    const { rows: was } = await ctx.tx.query<{ photo_key: string | null; photo_type: PhotoType; photo_bytes: number; photo_at: Date }>(
+      'SELECT photo_key, photo_type, photo_bytes, photo_at FROM models WHERE id = $1',
+      [id]
+    )
+    await ctx.tx.query('DELETE FROM model_photos WHERE id = $1', [photoId])
+    const cover = was[0]
+    if (cover?.photo_key)
+      await ctx.tx.query('INSERT INTO model_photos (id, model_id, photo_key, photo_type, photo_bytes, photo_at) VALUES ($1, $2, $3, $4, $5, $6)', [
+        randomUUID(),
+        id,
+        cover.photo_key,
+        cover.photo_type,
+        cover.photo_bytes,
+        cover.photo_at,
+      ])
+    await ctx.tx.query('UPDATE models SET photo_key = $2, photo_type = $3, photo_bytes = $4, photo_at = $5 WHERE id = $1', [id, chosen.photo_key, chosen.photo_type, chosen.photo_bytes, chosen.photo_at])
+    await emit(ctx, 'model', id, await getModel(ctx.tx, id))
+  })
+}
+
+/** One of a product's other photos (ADR 0233) taken off; the cover stays. The file goes on the list of files to delete. */
+export function dropProductPhoto(db: Db, id: string, photoId: string, who: Who) {
+  return serverChange(db, { name: PRODUCT_PHOTO_ACTIONS.drop, args: { id, photoId }, ...who }, async (ctx) => {
+    if (!(await getModel(ctx.tx, id, true))) throw NO_PRODUCT()
+    const { rows } = await ctx.tx.query<{ photo_key: string }>('DELETE FROM model_photos WHERE id = $1 AND model_id = $2 RETURNING photo_key', [photoId, id])
+    // Taken off already, on another device: it's off.
+    if (!rows[0]) return
+    await queueFile(ctx.tx, rows[0].photo_key, true)
     await emit(ctx, 'model', id, await getModel(ctx.tx, id))
   })
 }
@@ -271,6 +361,71 @@ export function registerPhotoRoutes(app: FastifyInstance, { db, files, onChange 
       reads: async () => true,
       put: (id, data, type, w, req) => putProductPhoto(db, files, id, data, type, w, !mayChangeProductPhoto(req.role)),
       remove: (id, w) => removeProductPhoto(db, id, w),
+    })
+    // A product's other photos (ADR 0233): added one at a time, any made the cover, any taken off; read as the cover is.
+    type MoreReq = FastifyRequest<{ Params: { id: string; photoId?: string }; Querystring: { client?: string } }>
+    const refused = (reply: FastifyReply, err: unknown) => {
+      if (err instanceof Refused) return reply.code(err.reason.code === 'forbidden' ? 403 : err.reason.code === 'not-found' ? 404 : 409).send({ error: err.reason.message })
+      if (err instanceof NotKept) return reply.code(502).send({ error: err.message })
+      throw err
+    }
+    scope.post('/api/models/:id/photos', { bodyLimit: ROUTE_LIMIT }, async (req: MoreReq, reply) => {
+      if (!(mayChangeProductPhoto(req.role) || mayAddProducts(req.role))) return reply.code(403).send({ error: PRODUCT_PHOTO_REFUSAL })
+      if (!files.on) return reply.code(409).send({ error: PHOTOS_WAIT })
+      const body = req.body
+      if (!Buffer.isBuffer(body) || body.length === 0) return reply.code(400).send({ error: NO_FILE })
+      if (body.length > MAX_FILE_BYTES) return reply.code(413).send({ error: FILE_TOO_BIG })
+      const found = fileTypeOf(body.subarray(0, FILE_HEAD_BYTES))
+      if ('refused' in found || !isPhotoType(found.type)) return reply.code(415).send({ error: NOT_A_PHOTO })
+      try {
+        await addProductPhoto(db, files, req.params.id, body, found.type, who(req as Req), !mayChangeProductPhoto(req.role))
+      } catch (err) {
+        return refused(reply, err)
+      }
+      onChange()
+      return { ok: true }
+    })
+    scope.post('/api/models/:id/photos/:photoId/cover', async (req: MoreReq, reply) => {
+      if (!mayChangeProductPhoto(req.role)) return reply.code(403).send({ error: PRODUCT_PHOTO_REFUSAL })
+      try {
+        await makeProductCover(db, req.params.id, req.params.photoId!, who(req as Req))
+      } catch (err) {
+        return refused(reply, err)
+      }
+      onChange()
+      return { ok: true }
+    })
+    scope.delete('/api/models/:id/photos/:photoId', async (req: MoreReq, reply) => {
+      if (!mayChangeProductPhoto(req.role)) return reply.code(403).send({ error: PRODUCT_PHOTO_REFUSAL })
+      try {
+        await dropProductPhoto(db, req.params.id, req.params.photoId!, who(req as Req))
+      } catch (err) {
+        return refused(reply, err)
+      }
+      onChange()
+      return { ok: true }
+    })
+    scope.get('/api/models/:id/photos/:photoId', async (req: MoreReq, reply: FastifyReply) => {
+      const notHere = () => reply.code(404).header('cache-control', 'no-store').send({ error: 'There is no photo here.' })
+      const { rows } = await db.reads.query<{ photo_key: string; photo_type: PhotoType }>('SELECT photo_key, photo_type FROM model_photos WHERE id = $1 AND model_id = $2', [
+        req.params.photoId,
+        req.params.id,
+      ])
+      if (!rows[0] || !files.on) return notHere()
+      let data: Buffer
+      try {
+        data = await files.read(rows[0].photo_key)
+      } catch (err) {
+        if (err instanceof FileGone || err instanceof FileLocked) return notHere()
+        throw err
+      }
+      return reply
+        .type(photoMime(rows[0].photo_type))
+        .header('content-disposition', 'inline')
+        .header('x-content-type-options', 'nosniff')
+        .header('content-security-policy', "default-src 'none'; sandbox; frame-ancestors 'none'")
+        .header('cache-control', 'private, max-age=31536000, immutable')
+        .send(data)
     })
     // The company's logo (ADR 0106): one, on the "logo" setting; everyone signed in reads it, as anyone prints labels.
     routes({

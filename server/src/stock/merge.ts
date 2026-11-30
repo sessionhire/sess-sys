@@ -1,4 +1,5 @@
-import { mergedProduct, mergeProductsRefusal, type CommandArgs, type EntityName, type Model, type PackageItem, type QuoteLine } from '@sh/shared'
+import { mergedProduct, mergeProductsRefusal, PRODUCT_PHOTOS_MOST, type CommandArgs, type EntityName, type Model, type PackageItem, type QuoteLine } from '@sh/shared'
+import { randomUUID } from 'node:crypto'
 import { queueFile } from '../documents/store.ts'
 import { emit, emitRemoved, Refused, type Ctx } from '../kernel.ts'
 import type { Queryable } from '../db.ts'
@@ -326,22 +327,47 @@ async function moveCounts(ctx: Ctx, intoId: string, ids: readonly string[]) {
   }
 }
 
-/** Its photo (ADR 0083): the kept one keeps its own; with none, it takes the newest of the others'. Every other photo is deleted. */
+/**
+ * Its photos (ADRs 0083, 0233): the kept one keeps its cover; with none, the newest of the others' covers becomes it. Every other photo,
+ * the others' covers and their other photos, goes among the kept one's other photos, oldest first, up to PRODUCT_PHOTOS_MOST in all. Any
+ * past that are deleted.
+ */
 async function movePhoto(ctx: Ctx, intoId: string, ids: readonly string[]) {
   const { tx } = ctx
-  const { rows } = await tx.query<{ id: string; photo_key: string; photo_type: string; photo_bytes: number; photo_at: Date }>(
+  type Photo = { id: string; photo_key: string; photo_type: string; photo_bytes: number; photo_at: Date }
+  const { rows: covers } = await tx.query<Photo>(
     'SELECT id, photo_key, photo_type, photo_bytes, photo_at FROM models WHERE id = ANY($1::text[]) AND photo_key IS NOT NULL ORDER BY id = $2 DESC, photo_at DESC, id',
     [[intoId, ...ids], intoId]
   )
-  const [kept, ...gone] = rows
-  if (!kept) return
-  for (const g of gone) {
-    await tx.query('UPDATE models SET photo_key = NULL, photo_type = NULL, photo_bytes = NULL, photo_at = NULL WHERE id = $1', [g.id])
-    await queueFile(tx, g.photo_key, true)
+  // Off the others first: a key is kept by one product only.
+  await tx.query('UPDATE models SET photo_key = NULL, photo_type = NULL, photo_bytes = NULL, photo_at = NULL WHERE id = ANY($1::text[])', [ids])
+  const [cover, ...otherCovers] = covers
+  if (cover && cover.id !== intoId)
+    await tx.query('UPDATE models SET photo_key = $2, photo_type = $3, photo_bytes = $4, photo_at = $5 WHERE id = $1', [intoId, cover.photo_key, cover.photo_type, cover.photo_bytes, cover.photo_at])
+
+  const { rows: own } = await tx.query<{ n: number }>('SELECT count(*)::int AS n FROM model_photos WHERE model_id = $1', [intoId])
+  const { rows: theirs } = await tx.query<Photo>('SELECT id, photo_key, photo_type, photo_bytes, photo_at FROM model_photos WHERE model_id = ANY($1::text[])', [ids])
+  const coming = [...otherCovers.map((c) => ({ ...c, row: false })), ...theirs.map((t) => ({ ...t, row: true }))].sort(
+    (a, b) => new Date(a.photo_at).getTime() - new Date(b.photo_at).getTime() || a.photo_key.localeCompare(b.photo_key)
+  )
+  let room = PRODUCT_PHOTOS_MOST - (cover ? 1 : 0) - own[0]!.n
+  for (const p of coming) {
+    if (room > 0) {
+      room--
+      if (p.row) await tx.query('UPDATE model_photos SET model_id = $2 WHERE id = $1', [p.id, intoId])
+      else
+        await tx.query('INSERT INTO model_photos (id, model_id, photo_key, photo_type, photo_bytes, photo_at) VALUES ($1, $2, $3, $4, $5, $6)', [
+          randomUUID(),
+          intoId,
+          p.photo_key,
+          p.photo_type,
+          p.photo_bytes,
+          p.photo_at,
+        ])
+    } else {
+      if (p.row) await tx.query('DELETE FROM model_photos WHERE id = $1', [p.id])
+      await queueFile(tx, p.photo_key, true)
+    }
   }
-  if (kept.id === intoId) return
-  // Off the one it came from first: a key is kept by one product only.
-  await tx.query('UPDATE models SET photo_key = NULL, photo_type = NULL, photo_bytes = NULL, photo_at = NULL WHERE id = $1', [kept.id])
-  await tx.query('UPDATE models SET photo_key = $2, photo_type = $3, photo_bytes = $4, photo_at = $5 WHERE id = $1', [intoId, kept.photo_key, kept.photo_type, kept.photo_bytes, kept.photo_at])
 }
 

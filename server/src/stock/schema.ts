@@ -479,6 +479,18 @@ const MIGRATIONS: string[] = [
   ALTER TABLE models ADD COLUMN IF NOT EXISTS to_finish boolean NOT NULL DEFAULT false;
   ALTER TABLE models ADD COLUMN IF NOT EXISTS finish_by text NOT NULL DEFAULT '';
   `,
+  // A product's other photos (ADR 0233): the cover stays on models, the rest here, kept in the storage as the cover is.
+  `
+  CREATE TABLE IF NOT EXISTS model_photos (
+    id text PRIMARY KEY,
+    model_id text NOT NULL REFERENCES models(id) ON DELETE CASCADE,
+    photo_key text NOT NULL UNIQUE,
+    photo_type text NOT NULL CHECK (photo_type IN ('jpeg', 'png', 'webp')),
+    photo_bytes integer NOT NULL,
+    photo_at timestamptz NOT NULL DEFAULT now()
+  );
+  CREATE INDEX IF NOT EXISTS model_photos_model ON model_photos (model_id, photo_at);
+  `,
   // Products combined (ADR 0231): one made part of another keeps its row, out of every list as one added by mistake is,
   // saying which it is now, so the history still reads it, everything that pointed at it is the kept one's, and a code
   // printed with its number still opens the kept one. And the products someone said aren't the same as it, so they

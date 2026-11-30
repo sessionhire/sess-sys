@@ -28,12 +28,20 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
-    version: '1.272.0',
+    version: '1.273.0',
     date: '2026-11-30',
     title: 'Combine products typed in twice',
     what: 'A product in the stock list twice, such as “PIONEER RMX1000” and “Pioneer RMX 1000”, can now be made one. Admin › Data lists pairs that look like the same product; pick which to keep and combine them, or say they aren’t the same and they won’t be offered again. A product’s page has Combine with… for any other. Everything moves to the one kept: counts (added together where they’re in the same place), numbered items with their labels, kit on jobs, quotes, packages, faults and rack layouts. Its price and details are kept, filled in from the other where it has none, and the other’s name becomes another name it goes by. A code already printed for the other still opens the one kept. Only the office and directors can do it, and it can’t be undone.',
     prs: [506],
     adrs: [231],
+  },
+  {
+    version: '1.272.0',
+    date: '2026-11-30',
+    title: 'Several photos of a product',
+    what: "A product can have up to 12 photos: the front, the back panel, the label, how it sits in its case. They run in a row across the top of its Details, scrolling sideways when there are more than fit. Open one to see it whole, make it the cover or take it off. The cover is the one shown in the stock lists, on kit and in the rack designer; each product's photo until now is its cover. Add products now keeps every photo of an item on it, not only the first.",
+    prs: [508],
+    adrs: [233],
   },
   {
     version: '1.271.2',

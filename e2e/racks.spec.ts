@@ -314,10 +314,9 @@ test("a product's photo on its panel in the rack, and the rack sheet printed", a
   // A photo of its front panel, from its page, kept at its own shape.
   await page.goto(`/#stock/product/amp-${id}`)
   await expect(page.getByRole('heading', { level: 1, name: amp })).toBeVisible()
-  await page.getByText('Add photo').locator('input[type=file]').setInputFiles({ name: 'front.png', mimeType: 'image/png', buffer: WIDE_PNG })
-  const photo = page.getByRole('img', { name: `${amp}, as it looks` })
+  await page.getByText('Add photos').locator('input[type=file]').setInputFiles({ name: 'front.png', mimeType: 'image/png', buffer: WIDE_PNG })
+  const photo = page.getByRole('button', { name: 'Open photo 1 of 1, the cover' }).locator('img')
   await expect(photo).toHaveAttribute('src', new RegExp(`/api/models/amp-${id}/photo\\?v=`))
-  await expect(page.getByText('Change photo')).toBeVisible()
   // Kept at its own shape, once the browser has it.
   await expect.poll(() => photo.evaluate((img: HTMLImageElement) => [img.naturalWidth, img.naturalHeight])).toEqual([40, 4])
 

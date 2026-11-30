@@ -598,6 +598,13 @@ export function describe(command: string, a: Data, look: Look, left?: Data, from
       return `${a.replaced ? 'Put a new photo' : 'Put a photo'} on the product ${model(a.id)}`
     case PRODUCT_PHOTO_ACTIONS.remove:
       return `Took the photo off the product ${model(a.id)}`
+    // Its several photos (ADR 0233).
+    case PRODUCT_PHOTO_ACTIONS.add:
+      return a.cover ? `Put a photo on the product ${model(a.id)}` : `Added a photo to the product ${model(a.id)}`
+    case PRODUCT_PHOTO_ACTIONS.cover:
+      return `Made another photo the cover of the product ${model(a.id)}`
+    case PRODUCT_PHOTO_ACTIONS.drop:
+      return `Took a photo off the product ${model(a.id)}`
     case 'place.upsert':
       return `Saved the place ${text(a.name, 'a place')}`
     case 'place.remove':

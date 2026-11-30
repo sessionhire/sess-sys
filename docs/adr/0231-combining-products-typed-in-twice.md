@@ -29,9 +29,12 @@ stock, the jobs, the quotes and the prices, so neither copy shows what is really
      removed.
    - The text on a quote line stays as it was written, so a quote that was sent still reads as sent.
    - The kept product keeps its own details. Any it lacks are filled in from the others: category, replacement value,
-     test intervals, margin, Current RMS id, stock code, sizes, weight, power, supplier, LED panel and photo. The
+     test intervals, margin, Current RMS id, stock code, sizes, weight, power, supplier and LED panel. The
      others' names become names it also goes by (without commas, since other names are typed split at commas). Their
      notes are added after its own.
+   - Photos ([ADR 0233](0233-several-photos-of-a-product.md)): the kept product keeps its cover; with none, the newest of
+     the others' covers becomes it. Every other photo, the others' covers and their other photos, goes among the kept
+     product's other photos, oldest first, up to 12 in all. Any past 12 are deleted.
 2. **The others keep their rows**, marked as added by mistake and with `merged_into` saying which product they are
    now. Anything a later change adds that names a product can't be left pointing at nothing. The history still reads
    their names, and their product numbers are never given out again.

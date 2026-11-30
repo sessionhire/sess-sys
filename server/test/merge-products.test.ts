@@ -147,4 +147,46 @@ describe('combining products typed in twice', () => {
     expect((await latest<Model>('model', 'sm58'))?.notSame).toEqual(['ax58'])
     expect((await latest<Model>('model', 'ax58'))?.notSame).toEqual(['sm58'])
   })
+
+  it('brings every photo along, the kept one keeping its cover, up to 12 in all', async () => {
+    const { app, db, latest } = await company()
+    const cover = (id: string, key: string, at: string) =>
+      db.query("UPDATE models SET photo_key = $2, photo_type = 'jpeg', photo_bytes = 10, photo_at = $3 WHERE id = $1", [id, key, at])
+    const more = (model: string, n: number, from: number) =>
+      Promise.all(
+        Array.from({ length: n }, (_, i) =>
+          db.query("INSERT INTO model_photos (id, model_id, photo_key, photo_type, photo_bytes, photo_at) VALUES ($1, $2, $3, 'jpeg', 10, $4)", [
+            `${model}-p${i}`,
+            model,
+            `${model}-k${i}`,
+            new Date(Date.UTC(2026, 10, 1, 0, from + i)).toISOString(),
+          ])
+        )
+      )
+    await cover('rmx', 'rmx-cover', '2026-11-01T00:00:00Z')
+    await more('rmx', 4, 0)
+    await cover('rmx2', 'rmx2-cover', '2026-11-02T00:00:00Z')
+    await more('rmx2', 8, 10)
+    await ok(app, m('model.merge', { id: 'rmx', from: ['rmx2'] }))
+
+    // Proves: the kept one's cover stands, and the other's photos come along, oldest first, until it holds 12.
+    const kept = (await latest<Model>('model', 'rmx'))!
+    expect(kept.photo).toBeDefined()
+    expect(kept.morePhotos).toHaveLength(11)
+    const { rows } = await db.query<{ photo_key: string }>("SELECT photo_key FROM model_photos WHERE model_id = 'rmx' ORDER BY photo_at, photo_key")
+    expect(rows.map((r) => r.photo_key)).toEqual([...[0, 1, 2, 3].map((i) => `rmx-k${i}`), ...[0, 1, 2, 3, 4, 5, 6].map((i) => `rmx2-k${i}`)])
+    const { rows: cov } = await db.query<{ photo_key: string | null }>("SELECT photo_key FROM models WHERE id IN ('rmx', 'rmx2') ORDER BY id")
+    expect(cov.map((r) => r.photo_key)).toEqual(['rmx-cover', null])
+    // Proves: what didn't fit is gone, not left on the product out of the list.
+    const { rows: left } = await db.query("SELECT 1 FROM model_photos WHERE model_id = 'rmx2'")
+    expect(left).toHaveLength(0)
+  })
+
+  it('makes the newest of the others\' covers the cover when the kept one has none', async () => {
+    const { app, db, latest } = await company()
+    await db.query("UPDATE models SET photo_key = 'rmx2-cover', photo_type = 'jpeg', photo_bytes = 10, photo_at = now() WHERE id = 'rmx2'")
+    await ok(app, m('model.merge', { id: 'rmx', from: ['rmx2'] }))
+    expect((await latest<Model>('model', 'rmx'))?.photo).toBeDefined()
+    expect((await latest<Model>('model', 'rmx2'))?.photo).toBeUndefined()
+  })
 })
