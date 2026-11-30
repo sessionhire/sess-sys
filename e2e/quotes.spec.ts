@@ -130,7 +130,7 @@ test('the office quotes a job, records the answer and the invoice, and sees who 
   const draft = office.getByRole('form', { name: 'Version 1, a draft' })
   // On a phone the lines read as a list, each opened to change it, one at a time.
   await expect(draft.getByLabel('Line 1: how many')).toHaveValue('12')
-  await expect(draft.getByLabel('Line 1: days charged')).toHaveValue('2')
+  await expect(draft.getByLabel('Line 1: days out')).toHaveValue('2')
   await expect(draft.getByLabel('Line 1: price, a day')).toHaveValue('55')
   await draft.getByRole('button', { name: 'Line 2: LX op (Show), change it' }).click()
   await expect(draft.getByLabel('Line 2: price')).toHaveValue('360')
@@ -139,7 +139,7 @@ test('the office quotes a job, records the answer and the invoice, and sees who 
 
   // The kit charged for one day, and delivery added, charged once, at 13.5%. It saves itself.
   await draft.getByRole('button', { name: 'Line 1: Robe Spiider, change it' }).click()
-  await draft.getByLabel('Line 1: days charged').fill('1')
+  await draft.getByLabel('Line 1: days out').fill('1')
   await openMore(draft)
   await draft.getByRole('button', { name: 'Add something else' }).click()
   await draft.getByLabel('Line 3: what').fill('Delivery')
