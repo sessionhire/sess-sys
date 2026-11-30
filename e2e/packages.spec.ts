@@ -104,10 +104,15 @@ test('a package and a rack go on a quote with their kit under them, and a quote�
   await draft.getByRole('button', { name: 'Save kit as package' }).click()
   const save = draft.getByRole('form', { name: 'Save as a package' })
   await expect(save.getByLabel(`How many Shure SM58 ${id}`)).toHaveValue('5')
+  await expect(save.getByRole('heading', { name: 'Save as a package' })).toBeVisible()
   await save.getByLabel('Name').fill(`Launch kit ${id}`)
   await save.getByLabel('Name').press('Enter')
   await expect(save).toHaveCount(0)
+  // Packages are kept in Stock, beside racks; the price list says where they went.
   await ready(office, '#jobs/money/prices')
+  await office.getByRole('region', { name: 'Packages', exact: true }).getByRole('link', { name: 'Stock › Packages' }).click()
+  await expect(office).toHaveURL(/#stock\/packages$/)
+  await expect(office.getByRole('navigation', { name: 'Stock pages' }).getByRole('link', { name: 'Packages' })).toHaveAttribute('aria-current', 'page')
   await expect(office.getByRole('region', { name: 'Packages', exact: true }).locator('.package-row', { hasText: `Launch kit ${id}` })).toContainText('€210.00 a day, its items')
 
   // A package's kit on the job's kit list in one press.
@@ -136,7 +141,7 @@ test('a package starts at its items’ total, and a price of its own is a discou
   ])
 
   const office = await (await browser.newContext({ viewport: phoneSize })).newPage()
-  await ready(office, '#jobs/money/prices')
+  await ready(office, '#stock/packages')
   const card = office.getByRole('region', { name: 'Packages', exact: true })
   const row = card.locator('.package-row', { hasText: `Mic package ${id}` })
   await expect(row).toContainText('€50.00 a day, its items')

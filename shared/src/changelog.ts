@@ -28,6 +28,13 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.261.0',
+    date: '2026-11-30',
+    title: 'Packages are kept in Stock',
+    what: 'Packages have a page of their own under Stock, beside Racks, where they are added, changed and priced as before. The price list under Money now says where they went and links across. Saving a draft quote\'s kit as a package now shows a heading on its form, and each product\'s name sits apart from its "How many" box instead of running into it.',
+    prs: [492],
+  },
+  {
     version: '1.260.0',
     date: '2026-11-30',
     title: 'Who holds a company email address',

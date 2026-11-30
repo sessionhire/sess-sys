@@ -23,7 +23,7 @@ test('the starter packages go on the price list in one press, with the mics and 
   const { results } = (await res.json()) as { results: { status: string }[] }
   expect(results.every((r) => r.status === 'applied')).toBe(true)
 
-  await page.goto('/#jobs/money/prices')
+  await page.goto('/#stock/packages')
   await expect(page.locator('.conn')).toHaveText('Up to date')
   const card = page.getByRole('region', { name: 'Starter packages' })
   await expect(card).toContainText('41 packages drawn from the quotes in Current RMS')
