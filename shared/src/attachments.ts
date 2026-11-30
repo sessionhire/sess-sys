@@ -182,7 +182,7 @@ export function isFolderLink(link: string): boolean {
   try {
     const u = new URL(link)
     const host = u.hostname.replace(/^www\./, '')
-    return (host === 'drive.google.com' && /\/folders\//.test(u.pathname)) || (host.endsWith('dropbox.com') && /^\/(sh|scl\/fo)\//.test(u.pathname))
+    return (host === 'drive.google.com' && /\/folders\//.test(u.pathname)) || ((host === 'dropbox.com' || host.endsWith('.dropbox.com')) && /^\/(sh|scl\/fo)\//.test(u.pathname))
   } catch {
     return false
   }

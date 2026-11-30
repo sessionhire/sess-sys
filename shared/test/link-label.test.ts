@@ -22,5 +22,6 @@ describe('what a document link is, from its address alone', () => {
     expect(isFolderLink('https://drive.google.com/file/d/1AbCdEf/view')).toBe(false)
     expect(isFolderLink('https://www.dropbox.com/scl/fi/abc/plot.pdf')).toBe(false)
     expect(isFolderLink('not a link')).toBe(false)
+    expect(isFolderLink('https://notdropbox.com/sh/abc/xyz')).toBe(false)
   })
 })
