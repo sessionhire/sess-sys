@@ -28,12 +28,20 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
-    version: '1.268.0',
+    version: '1.269.0',
     date: '2026-11-30',
     title: 'A leaderboard under Crew',
     what: 'Crew › Leaderboard shows who did the most of each count this month, this year and of all time: gigs worked, items picked and checked back in, items counted, labels printed and the rest, with the trophy score over all time. Each shows the top five, with first, second and third in gold, silver and bronze, and your own place below if you are further down. Everyone who signs in sees it. Anyone can leave it with the switch on You or the link at the foot of the board, and a director can turn the whole board off in Admin › Company. Names show as first name and initial.',
     prs: [500],
     adrs: [227],
+  },
+  {
+    version: '1.268.0',
+    date: '2026-11-30',
+    title: 'Google Drive links on a show\'s documents',
+    what: "A job's Documents card, on its Show pack tab, now has two buttons side by side: Add a file and Add a link. Add a link takes the address of a Google Drive file or folder, a Dropbox or any web page, a title, and the same Crew can see it tick. Paste a Drive folder's link and it's kept as a shared folder. The line under its title says what it is, such as Google Drive folder or Google Doc, and Open takes you there in a new tab. Crew see it on their call sheet the same way. The same two buttons are on a venue's and a client's documents. The app never opens or copies what's in the folder: share it in Drive as Anyone with the link so crew can open it.",
+    prs: [496],
+    adrs: [196],
   },
   {
     version: '1.267.0',

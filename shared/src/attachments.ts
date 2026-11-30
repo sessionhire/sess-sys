@@ -22,9 +22,9 @@ export type AttachmentOwner = (typeof ATTACHMENT_OWNERS)[number]
 
 /** The kinds each can have, in the order they're offered. */
 export const ATTACHMENT_KINDS_OF = {
-  venue: ['tech-spec', 'floor-plan', 'rigging', 'power', 'access', 'health-safety', 'other'],
-  client: ['contract', 'purchase-order', 'brief', 'brand', 'insurance-terms', 'other'],
-  job: ['stage-plot', 'run-sheet', 'rider', 'site-plan', 'other'],
+  venue: ['tech-spec', 'floor-plan', 'rigging', 'power', 'access', 'health-safety', 'folder', 'other'],
+  client: ['contract', 'purchase-order', 'brief', 'brand', 'insurance-terms', 'folder', 'other'],
+  job: ['stage-plot', 'run-sheet', 'rider', 'site-plan', 'folder', 'other'],
 } as const satisfies Record<AttachmentOwner, readonly string[]>
 
 export const ATTACHMENT_KINDS = [...new Set([...ATTACHMENT_KINDS_OF.job, ...ATTACHMENT_KINDS_OF.venue, ...ATTACHMENT_KINDS_OF.client])] as [
@@ -49,6 +49,7 @@ export const ATTACHMENT_KIND_LABELS: Record<AttachmentKind, string> = {
   brief: 'Brief',
   brand: 'Brand guidelines',
   'insurance-terms': 'Insurance they ask for',
+  folder: 'Shared folder',
   other: 'Something else',
 }
 
@@ -69,6 +70,7 @@ export const ATTACHMENT_TITLES: Record<AttachmentKind, string> = {
   brief: 'Brief',
   brand: 'Brand guidelines',
   'insurance-terms': 'Insurance requirements',
+  folder: 'Shared folder',
   other: '',
 }
 
@@ -146,6 +148,45 @@ export const ATTACHMENT_FILE_ACTION = 'attachment.file'
 /** A title as it reads mid-sentence: "the Heritage's floor plan"; one typed keeps its capitals, as they may be a name. */
 export const attachmentTitleInSentence = (title: string) =>
   Object.values(ATTACHMENT_TITLES).some((t) => t && title.startsWith(t)) ? title.charAt(0).toLowerCase() + title.slice(1) : title
+
+/**
+ * What a link is, as far as its address says, with nothing fetched: "Google Drive folder", "Google Doc", "Dropbox", or
+ * "link to example.com". Said under its title and on the call sheet, so a crew member knows it opens in Drive.
+ */
+export function linkLabel(link: string): string {
+  let u: URL
+  try {
+    u = new URL(link)
+  } catch {
+    return `link to ${link}`
+  }
+  const host = u.hostname.replace(/^www\./, '')
+  if (host === 'drive.google.com') {
+    if (/\/folders\//.test(u.pathname)) return 'Google Drive folder'
+    if (/^\/file\//.test(u.pathname)) return 'Google Drive file'
+    return 'Google Drive'
+  }
+  if (host === 'docs.google.com') {
+    if (u.pathname.startsWith('/document/')) return 'Google Doc'
+    if (u.pathname.startsWith('/spreadsheets/')) return 'Google Sheet'
+    if (u.pathname.startsWith('/presentation/')) return 'Google Slides'
+    if (u.pathname.startsWith('/forms/')) return 'Google Form'
+    return 'Google Drive'
+  }
+  if (host === 'dropbox.com' || host.endsWith('.dropbox.com')) return 'Dropbox'
+  return `link to ${host}`
+}
+
+/** Whether a link is to a folder (Google Drive or Dropbox), so a new one can be called a shared folder. */
+export function isFolderLink(link: string): boolean {
+  try {
+    const u = new URL(link)
+    const host = u.hostname.replace(/^www\./, '')
+    return (host === 'drive.google.com' && /\/folders\//.test(u.pathname)) || ((host === 'dropbox.com' || host.endsWith('.dropbox.com')) && /^\/(sh|scl\/fo)\//.test(u.pathname))
+  } catch {
+    return false
+  }
+}
 
 /** Where a link goes, for a line under its title: "dropbox.com". */
 export function linkHost(link: string): string {

@@ -11,7 +11,8 @@ import {
   fileLabel,
   FILES_WAIT_LINK,
   fileTypeOf,
-  linkHost,
+  isFolderLink,
+  linkLabel,
   MAX_FILE_BYTES,
   newId,
   spanLabel,
@@ -132,9 +133,18 @@ export function Attachments({ owner, hint }: { owner: Owner; hint?: string }) {
       )}
       {storage && !storage.files && <p className="hint">{FILES_WAIT_LINK}</p>}
       {mayChange && (
-        <Fold label="Add document">
-          <AttachmentForm owner={owner} />
-        </Fold>
+        // A file and a link are each their own way in, side by side, so a Google Drive folder isn't a field found under a
+        // form for a file (Colly, 30 November 2026).
+        <div className="doc-adds">
+          {storage?.files !== false && (
+            <Fold label="Add a file">
+              <AttachmentForm owner={owner} as="file" />
+            </Fold>
+          )}
+          <Fold label="Add a link">
+            <AttachmentForm owner={owner} as="link" />
+          </Fold>
+        </div>
       )}
     </section>
   )
@@ -150,7 +160,7 @@ function AttachmentLine({ owner, doc, onChange }: { owner: Owner; doc: Attachmen
       <div>
         <b>{doc.title}</b>
         <p>
-          {[ATTACHMENT_KIND_LABELS[doc.kind], doc.file && fileLabel(doc.file), doc.link && `link to ${linkHost(doc.link)}`, owner.owner !== 'client' && (doc.crew ? 'crew see it' : 'office only')]
+          {[doc.kind === 'folder' && doc.link ? undefined : ATTACHMENT_KIND_LABELS[doc.kind], doc.file && fileLabel(doc.file), doc.link && linkLabel(doc.link), owner.owner !== 'client' && (doc.crew ? 'crew see it' : 'office only')]
             .filter(Boolean)
             .join(' · ')}
         </p>
@@ -195,15 +205,28 @@ function AttachmentLine({ owner, doc, onChange }: { owner: Owner; doc: Attachmen
   )
 }
 
+/** What a link can be on its way in: anything on the web, Google Drive's files and folders the usual. */
+const LINK_HINT: Record<AttachmentOwner, string> = {
+  job: "A Google Drive file or folder, a Dropbox, or any web page. Crew open it with their own account, so share it in Drive as Anyone with the link.",
+  venue: "A Google Drive file or folder, a Dropbox, or any web page. Crew open it with their own account, so share it in Drive as Anyone with the link.",
+  client: 'A Google Drive file or folder, a Dropbox, or any web page.',
+}
+
 /**
- * Adding a document, or changing one: what it is, its title, a link, and a
- * file. A link alone goes through the outbox like any change, so it works
- * with no signal; a file goes straight to the server.
+ * Adding a document, or changing one. Added as a file (`as="file"`): what it is, its title and the file. Added as a link
+ * (`as="link"`): the link first, then what it is and its title, a shared folder offered first. Changed: all of it, as a
+ * document can have both. A link alone goes through the outbox like any change, so it works with no signal; a file goes
+ * straight to the server.
  */
-function AttachmentForm({ owner, doc, onDone }: { owner: Owner; doc?: AttachmentView; onDone?: () => void }) {
+function AttachmentForm({ owner, doc, onDone, as }: { owner: Owner; doc?: AttachmentView; onDone?: () => void; as?: 'file' | 'link' }) {
   const storage = useDocumentStorage()
-  const kinds: readonly AttachmentKind[] = ATTACHMENT_KINDS_OF[owner.owner]
+  const all: readonly AttachmentKind[] = ATTACHMENT_KINDS_OF[owner.owner]
+  // A file is never a folder; a link is most often one, so it's offered first.
+  const kinds: readonly AttachmentKind[] =
+    as === 'file' ? all.filter((k) => k !== 'folder') : as === 'link' ? ['folder', ...all.filter((k) => k !== 'folder')] : all
   const first = kinds[0]!
+  const showLink = as !== 'file'
+  const showFile = as !== 'link' && storage?.files !== false
   const blank = { kind: first, title: ATTACHMENT_TITLES[first], link: '', crew: CREW_BY_DEFAULT[owner.owner] }
   const [f, setF] = useState(doc ? { kind: doc.kind, title: doc.title, link: doc.link ?? '', crew: doc.crew } : blank)
   const [file, setFile] = useState<File | null>(null)
@@ -215,11 +238,30 @@ function AttachmentForm({ owner, doc, onDone }: { owner: Owner; doc?: Attachment
   // A new kind brings its own title, unless one has been typed.
   const setKind = (kind: AttachmentKind) =>
     setF((was) => ({ ...was, kind, title: !was.title.trim() || was.title === ATTACHMENT_TITLES[was.kind] ? ATTACHMENT_TITLES[kind] : was.title }))
+  // A link pasted while the kind and title are still as they started says what it is: a folder's is a shared folder, and
+  // a single file's isn't one, so a Drive file isn't kept as a folder by default.
+  const setLink = (link: string) =>
+    setF((was) => {
+      const untouched = !doc && (!was.title.trim() || was.title === ATTACHMENT_TITLES[was.kind])
+      if (!untouched || !kinds.includes('folder') || !/^https?:\/\/\S+\.\S+\//.test(link.trim())) return { ...was, link }
+      if (isFolderLink(link.trim())) return { ...was, link, kind: 'folder', title: ATTACHMENT_TITLES.folder }
+      if (was.kind === 'folder') return { ...was, link, kind: 'other', title: '' }
+      return { ...was, link }
+    })
   const submit = async (e: FormEvent) => {
     e.preventDefault()
     const parsed = attachmentDetails.safeParse({ id: doc?.id ?? newId(), owner: owner.owner, ownerId: owner.id, kind: f.kind, title: f.title.trim(), link: f.link.trim() || null, crew: f.crew })
     if (!parsed.success) return refuse(parsed.error.issues[0]?.message ?? 'Check the details and try again.')
-    if (!file && !parsed.data.link && !doc?.file) return refuse(storage?.files === false ? 'Add the link to it: files wait on the storage being set up.' : 'Add the link to it, or choose its file.')
+    if (!file && !parsed.data.link && !doc?.file)
+      return refuse(
+        as === 'link'
+          ? 'Paste the link to it, starting https://.'
+          : as === 'file'
+            ? 'Choose its file.'
+            : storage?.files === false
+              ? 'Add the link to it: files wait on the storage being set up.'
+              : 'Add the link to it, or choose its file.'
+      )
     setBusy(true)
     const taken = await run(() => (file ? sendFile(parsed.data, file) : client.mutate('attachment.save', parsed.data)))
     setBusy(false)
@@ -230,8 +272,20 @@ function AttachmentForm({ owner, doc, onDone }: { owner: Owner; doc?: Attachment
     setFile(null)
     if (picker.current) picker.current.value = ''
   }
+  const linkField = (
+    <label className="wide">
+      Link{' '}
+      <input type="url" inputMode="url" value={f.link} onChange={(e) => setLink(e.target.value)} placeholder="https://drive.google.com/…" />
+      <small>{as === 'link' ? LINK_HINT[owner.owner] : 'A Google Drive file or folder, a Dropbox or any web page. Works with no signal.'}</small>
+    </label>
+  )
   return (
-    <form className="grid-form doc-form" onSubmit={submit} aria-label={doc ? `Change ${doc.title}` : `Add a document for ${owner.name}`}>
+    <form
+      className="grid-form doc-form"
+      onSubmit={submit}
+      aria-label={doc ? `Change ${doc.title}` : as === 'link' ? `Add a link for ${owner.name}` : `Add a file for ${owner.name}`}
+    >
+      {as === 'link' && linkField}
       <label>
         What is it
         <select value={f.kind} onChange={(e) => setKind(e.target.value as AttachmentKind)}>
@@ -245,13 +299,10 @@ function AttachmentForm({ owner, doc, onDone }: { owner: Owner; doc?: Attachment
       <label>
         Title <input value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} maxLength={100} />
       </label>
-      <label className="wide">
-        Link <input type="url" inputMode="url" value={f.link} onChange={(e) => setF({ ...f, link: e.target.value })} placeholder="https://… where it's shared" />
-        <small>A Dropbox, Google Drive or website address. Works with no signal.</small>
-      </label>
-      {storage?.files !== false && (
+      {showLink && as !== 'link' && linkField}
+      {showFile && (
         <label className="wide">
-          {doc?.file ? 'A new file, to replace the one it has' : 'Or the file'}
+          {doc?.file ? 'A new file, to replace the one it has' : as === 'file' ? 'The file' : 'Or the file'}
           <input ref={picker} type="file" accept={ACCEPT} onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
           <small>A PDF, or a photo (JPEG, PNG, WebP or HEIC), up to 10 MB. Sending a file needs signal.</small>
         </label>
@@ -267,7 +318,7 @@ function AttachmentForm({ owner, doc, onDone }: { owner: Owner; doc?: Attachment
       )}
       <Refusal error={error} className="wide" />
       <button type="submit" className={doc ? 'primary' : 'wide'} disabled={busy} aria-busy={busy}>
-        {late && file ? 'Sending…' : doc ? 'Save document' : 'Add document'}
+        {late && file ? 'Sending…' : doc ? 'Save document' : as === 'link' ? 'Add link' : 'Add file'}
       </button>
       {doc && (
         <button type="button" onClick={onDone}>
