@@ -32,7 +32,7 @@ export const CHANGELOG: readonly Release[] = [
     date: '2026-11-30',
     title: 'Day, week and month prices on every product',
     what: "Every product is now charged the same way: you set its price for a day, a week out is charged as 3 days and a month as 8. A product's page shows the office what it hires out at for a day, a week and a month. The price list asks only for the day price and shows the week and month under each product. Prices that were for a week have become day prices, the week's divided by 3, and prices filled in from Current RMS come in the same way. Quotes already made are as they were.",
-    prs: [0],
+    prs: [491],
     adrs: [222],
   },
   {
