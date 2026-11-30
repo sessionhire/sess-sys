@@ -39,6 +39,7 @@ import { headsSeeRates } from './office/store.ts'
 import { projectHandlers } from './projects/handlers.ts'
 import { stockHandlers } from './stock/handlers.ts'
 import { kitHandlers } from './stock/kit.ts'
+import { mergeProductHandlers, toKeptProducts } from './stock/merge.ts'
 import { notesKitHandlers } from './stock/notes-kit.ts'
 import { labelHandlers } from './stock/labels.ts'
 import { faultHandlers } from './stock/faults.ts'
@@ -72,6 +73,7 @@ const handlers: { [N in CommandName]: Handler<N> } = {
   ...projectHandlers,
   ...stockHandlers,
   ...kitHandlers,
+  ...mergeProductHandlers,
   ...notesKitHandlers,
   ...labelHandlers,
   ...moveHandlers,
@@ -274,7 +276,9 @@ export async function applyMutationIn(tx: Queryable, clientId: string, m: Mutati
       await tx.query('SAVEPOINT cmd')
       await refuseIfErased(tx, m.name, parsed.data)
       // An edit made against an older copy isn't saved over what someone else has changed since (seen.ts).
-      const args = await notOverwriting(tx, clientId, m, parsed.data as Record<string, unknown>, { seesRates })
+      // A phone offline while products were combined (ADR 0231) still names the ones made part of another: its change is for the kept one.
+      const kept = (await toKeptProducts(tx, parsed.data)) as Record<string, unknown>
+      const args = await notOverwriting(tx, clientId, m, kept, { seesRates })
       await (handlers[m.name] as Handler<CommandName>)(ctx, args as never)
       // A transaction of its own commits what's under the savepoint anyway: one trip fewer.
       if (!opts.own) await tx.query('RELEASE SAVEPOINT cmd')
