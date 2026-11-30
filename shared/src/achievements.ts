@@ -187,3 +187,60 @@ export function newlyEarned(counts: StatCounts, seen: readonly string[]): Achiev
   for (const a of fresh) top.set(a.stat, a) // bronze first, so the last kept is the highest
   return [...top.values()].sort((a, b) => TIERS.indexOf(b.tier) - TIERS.indexOf(a.tier))
 }
+
+/**
+ * The leaderboard (ADR 0227, Colly 30 November 2026): for each count, the
+ * five who did most in a period, and where you are. Everyone who signs in
+ * sees it, and anyone can leave it from You. Only accounts are on it: a
+ * freelancer without one has no way to leave, so isn't put on.
+ */
+export const BOARD_PERIODS = ['month', 'year', 'all'] as const
+export type BoardPeriod = (typeof BOARD_PERIODS)[number]
+export const BOARD_PERIOD_WORDS: Record<BoardPeriod, string> = { month: 'This month', year: 'This year', all: 'All time' }
+/** How many each board names. */
+export const BOARD_TOP = 5
+
+export interface BoardRow {
+  /** "Aoife B.": a first name and the family name's first letter. */
+  name: string
+  count: number
+  /** 1 for the most; a tie shares a place. */
+  place: number
+  me: boolean
+}
+
+export interface Board {
+  stat: StatKey | 'score'
+  top: BoardRow[]
+  /** Your own row when you're on the board and not in its top five; none with nothing to count. */
+  mine?: BoardRow
+}
+
+export interface LeaderBoard {
+  period: BoardPeriod
+  /** A director can turn the whole board off. */
+  on: boolean
+  /** You asked to be left off it. */
+  off: boolean
+  boards: Board[]
+}
+
+/** The first day of a period, by the Irish calendar, or none for all time. */
+export function periodStart(period: BoardPeriod, today: string): string | null {
+  if (period === 'month') return `${today.slice(0, 7)}-01`
+  if (period === 'year') return `${today.slice(0, 4)}-01-01`
+  return null
+}
+
+/** "Aoife B." from "Aoife Byrne"; one word stays as it is. */
+export function boardName(full: string): string {
+  const words = full.trim().split(/\s+/).filter(Boolean)
+  if (words.length < 2) return words[0] ?? 'Someone'
+  return `${words[0]} ${words[words.length - 1]!.charAt(0).toLocaleUpperCase('en-IE')}.`
+}
+
+/** Places for counts, most first: a tie shares its place, and the next place skips (1, 1, 3). Nothing counted, no place. */
+export function rank<T extends { count: number }>(rows: readonly T[]): (T & { place: number })[] {
+  const sorted = rows.filter((r) => r.count > 0).sort((a, b) => b.count - a.count)
+  return sorted.map((r) => ({ ...r, place: sorted.findIndex((s) => s.count === r.count) + 1 }))
+}

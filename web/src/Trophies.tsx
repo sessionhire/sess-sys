@@ -2,6 +2,7 @@ import { ACHIEVEMENTS, bestFor, earnedBy, nextFor, scoreOf, STATS, TIER_WORDS, T
 import { useEffect } from 'react'
 import { lookAgain, useTrophies, type TrophiesState } from './achievements.ts'
 import { Badge } from './Badge.tsx'
+import { OnTheBoard } from './Leaderboard.tsx'
 import { Top } from './jobs/common.tsx'
 import { MENU } from './Up.tsx'
 import { useView } from './view.ts'
@@ -91,9 +92,11 @@ export function TrophiesCard() {
               </li>
             ))}
           </ul>
-          <p>
+          <p className="trophy-links">
             <a href="#me/trophies">All trophies</a>
+            <a href="#crew/leaderboard">Leaderboard</a>
           </p>
+          <OnTheBoard />
         </>
       )}
     </section>

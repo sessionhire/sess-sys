@@ -42,6 +42,8 @@ export function CrewViews({ view, current }: { view: View; current: string }) {
       more={[
         { key: 'leave', href: '#crew/leave', label: 'Leave', count: leave },
         ...(view.office.useTimesheets ? [{ key: 'timesheets', href: '#crew/timesheets', label: 'Timesheets', count: timesheets }] : []),
+        // The leaderboard (ADR 0227): everyone who signs in sees it, unless a director has turned it off.
+        { key: 'leaderboard', href: '#crew/leaderboard', label: 'Leaderboard' },
         ...(showApplications ? [{ key: 'applications', href: '#crew/applications', label: 'Applications', count: mayCrew ? applications : 0 }] : []),
       ]}
     />

@@ -23,6 +23,7 @@ import { TimesheetsUseCard } from './TimesheetsUseCard.tsx'
 import { AssistantCard } from './AssistantCard.tsx'
 import { MailboxCard } from './MailboxCard.tsx'
 import { CompanyAccountsCard } from './CompanyAccountsCard.tsx'
+import { LeaderboardCard } from './Leaderboard.tsx'
 import { OutsideSignInsCard } from './OutsideSignInsCard.tsx'
 import { WhatsAppCard } from './WhatsAppCard.tsx'
 import { OnlineCard } from './OnlineCard.tsx'
@@ -116,6 +117,8 @@ export function AccountScreen() {
                 {settings && access.can('money') && <OnlineCard money={view.money} />}
                 {settings && <TimesheetsUseCard office={view.office} />}
                 {company && !access.rolesOff && <ReadingCard office={view.office} />}
+                {/* The leaderboard (ADR 0227): the directors' to turn off for everyone. */}
+                {company && <LeaderboardCard />}
               </>
             )}
             {part === 'connections' && (
