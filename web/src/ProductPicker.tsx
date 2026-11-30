@@ -34,7 +34,7 @@ export function ProductPicker({
   /** More to say of a product where it's being picked, after its department: on a quote, its price and how many are free. */
   about?: (id: string) => string
   counted?: boolean
-  onAction?: (key: string) => void
+  onAction?: (key: string, typed: string, count?: number) => void
   disabled?: boolean
   placeholder?: string
   hint?: string

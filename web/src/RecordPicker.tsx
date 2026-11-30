@@ -81,7 +81,9 @@ export function RecordPicker<T extends PickRecord>({
   actions?: readonly PickerAction[]
   /** The record picked, and how many when `counted` and a number was typed before it. */
   onPick: (id: string, count?: number) => void
-  onAction?: (key: string) => void
+  /** An action taken, with what was typed to find a record (without a count first) and the count, as New product… names
+   * the product from what found nothing. */
+  onAction?: (key: string, typed: string, count?: number) => void
   disabled?: boolean
   placeholder?: string
   hint?: string
@@ -135,13 +137,18 @@ export function RecordPicker<T extends PickRecord>({
   const take = (i: number) => {
     const row = rows[i]
     if (!row) return
+    // What was looked for and how many, for an action named from it: "4 xyz" finding nothing is four of "xyz", as the line
+    // that says nothing was found reads it.
+    const lead = counted && text !== null ? leadingCount(text) : undefined
+    const many = count ?? (lead && found.length === 0 ? lead.count : undefined)
+    const sought = text === null ? '' : (many && lead ? lead.rest : text).trim()
     done()
     if (keepOpen) setOpen(true)
     if (row.kind === 'record') {
       onPick(row.f.record.id, count)
       setHeard(count ? `Chose ${count} × ${row.f.record.name}.` : `Chose ${row.f.record.name}.`)
     } else {
-      onAction?.(row.a.key)
+      onAction?.(row.a.key, sought, many)
       setHeard(`Chose ${row.a.label.replace(/…$/, '')}.`)
     }
   }
