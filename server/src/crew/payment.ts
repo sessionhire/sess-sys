@@ -19,6 +19,8 @@ import { getPerson } from './store.ts'
 const VERSION = 'p1'
 /** Bound into each, so a locked text from another column can't be passed off as these. */
 const BOUND = 'payment details'
+/** What a passport number and date of birth are bound to (ADR 0228). */
+export const IDENTITY_BOUND = 'identity details'
 /** For a copy with sign-in off (the tests and trials), where anyone who can reach it is in anyway. */
 export const OPEN_PAYMENT_KEY = 'sign-in is off: not a secret'
 
@@ -43,6 +45,16 @@ export function paymentKeysFromEnv(env: NodeJS.ProcessEnv, googleSecret?: string
   }
 }
 
+/** Any locked record, unlocked with whichever key locked it, and whether that was an old one. */
+export function openRecordWithKeys(keys: PaymentKeys, bound: string, sealed: string): { record: Record<string, unknown>; old: boolean } | undefined {
+  const tries = [keys.current, ...(keys.old ?? [])].filter((k): k is string => !!k)
+  for (const [i, k] of tries.entries()) {
+    const record = openRecord(k, bound, sealed)
+    if (record) return { record, old: i > 0 || !keys.current }
+  }
+  return undefined
+}
+
 /** Unlocks with whichever key locked it, and says whether that was an old one. */
 export function openWithKeys(keys: PaymentKeys, sealed: string): { details: PaymentDetails; old: boolean } | undefined {
   const tries = [keys.current, ...(keys.old ?? [])].filter((k): k is string => !!k)
@@ -61,16 +73,18 @@ export async function resealPayments(db: Db, keys: PaymentKeys): Promise<{ resea
   let resealed = 0
   let unreadable = 0
   if (!keys.current) return { resealed, unreadable }
-  for (const [table, idCol, col] of [
-    ['payment_details', 'person_id', 'sealed'],
-    ['applications', 'id', 'payment_sealed'],
+  for (const [table, idCol, col, bound] of [
+    ['payment_details', 'person_id', 'sealed', BOUND],
+    ['applications', 'id', 'payment_sealed', BOUND],
+    // Passport numbers and dates of birth (ADR 0228), locked with the same key.
+    ['identity_details', 'person_id', 'sealed', IDENTITY_BOUND],
   ] as const) {
     const { rows } = await db.query<{ id: string; sealed: string }>(`SELECT ${idCol} AS id, ${col} AS sealed FROM ${table} WHERE ${col} IS NOT NULL`)
     for (const r of rows) {
-      const opened = openWithKeys(keys, r.sealed)
+      const opened = openRecordWithKeys(keys, bound, r.sealed)
       if (!opened) unreadable++
       else if (opened.old) {
-        await db.query(`UPDATE ${table} SET ${col} = $2 WHERE ${idCol} = $1 AND ${col} = $3`, [r.id, sealPayment(keys.current, opened.details), r.sealed])
+        await db.query(`UPDATE ${table} SET ${col} = $2 WHERE ${idCol} = $1 AND ${col} = $3`, [r.id, sealRecord(keys.current, bound, opened.record), r.sealed])
         resealed++
       }
     }
@@ -80,27 +94,35 @@ export async function resealPayments(db: Db, keys: PaymentKeys): Promise<{ resea
 
 const keyFrom = (secret: string) => Buffer.from(hkdfSync('sha256', secret, 'session-hire', 'payment details', 32))
 
-export function sealPayment(secret: string, d: PaymentDetails): string {
+/** Locks any record of someone's with the key, bound to what it is, so a locked text from one table can't be passed off as another's. */
+export function sealRecord(secret: string, bound: string, d: object): string {
   const iv = randomBytes(12)
   const cipher = createCipheriv('aes-256-gcm', keyFrom(secret), iv)
-  cipher.setAAD(Buffer.from(BOUND))
+  cipher.setAAD(Buffer.from(bound))
   const body = Buffer.concat([cipher.update(JSON.stringify(d), 'utf8'), cipher.final()])
   return [VERSION, iv.toString('base64url'), body.toString('base64url'), cipher.getAuthTag().toString('base64url')].join('.')
 }
 
-/** The details, or undefined when they can't be unlocked: the key has changed, or the text was altered. */
-export function openPayment(secret: string, sealed: string): PaymentDetails | undefined {
+/** What sealRecord locked, or undefined when it can't be unlocked: the key has changed, the text was altered, or it was locked as something else. */
+export function openRecord(secret: string, bound: string, sealed: string): Record<string, unknown> | undefined {
   const [version, iv, body, tag] = sealed.split('.')
   if (version !== VERSION || !iv || !body || !tag) return undefined
   try {
     const decipher = createDecipheriv('aes-256-gcm', keyFrom(secret), Buffer.from(iv, 'base64url'))
-    decipher.setAAD(Buffer.from(BOUND))
+    decipher.setAAD(Buffer.from(bound))
     decipher.setAuthTag(Buffer.from(tag, 'base64url'))
-    const read = JSON.parse(Buffer.concat([decipher.update(Buffer.from(body, 'base64url')), decipher.final()]).toString('utf8')) as Partial<PaymentDetails>
-    return { ...NO_PAYMENT_DETAILS, ...read }
+    return JSON.parse(Buffer.concat([decipher.update(Buffer.from(body, 'base64url')), decipher.final()]).toString('utf8')) as Record<string, unknown>
   } catch {
     return undefined
   }
+}
+
+export const sealPayment = (secret: string, d: PaymentDetails): string => sealRecord(secret, BOUND, d)
+
+/** The details, or undefined when they can't be unlocked: the key has changed, or the text was altered. */
+export function openPayment(secret: string, sealed: string): PaymentDetails | undefined {
+  const read = openRecord(secret, BOUND, sealed) as Partial<PaymentDetails> | undefined
+  return read && { ...NO_PAYMENT_DETAILS, ...read }
 }
 
 /** Keeps someone's, or takes them off when there are none: in the same change as whatever gave them. */

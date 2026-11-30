@@ -29,12 +29,12 @@ describe('keeping details only while they are needed', () => {
       )
     await apply('old', '7 months')
     await apply('new', '5 months')
-    expect(await clearUnneededDetails(db)).toEqual({ applications: 1, payments: 0 })
+    expect(await clearUnneededDetails(db)).toEqual({ applications: 1, payments: 0, identities: 0 })
     expect((await db.query<{ id: string }>('SELECT id FROM applications')).rows.map((r) => r.id)).toEqual(['new'])
     const history = await db.query<{ args: unknown }>(`SELECT args FROM mutations WHERE name = 'applications.expire'`)
     expect(history.rows.map((r) => r.args)).toEqual([{ count: 1 }])
     // The second day there's nothing, and no history entry.
-    expect(await clearUnneededDetails(db)).toEqual({ applications: 0, payments: 0 })
+    expect(await clearUnneededDetails(db)).toEqual({ applications: 0, payments: 0, identities: 0 })
     expect((await db.query(`SELECT 1 FROM mutations WHERE name = 'applications.expire'`)).rows).toHaveLength(1)
   })
 
@@ -47,7 +47,7 @@ describe('keeping details only while they are needed', () => {
     await db.query(`UPDATE people SET archived = true WHERE id = 'gone'`)
     await db.query(`INSERT INTO crew_calls (id, project, role, start_day, end_day, needed, status) VALUES ('c1', 'Gig', 'Rigger', current_date - 60, current_date - 59, 1, 'open')`)
     await db.query(`INSERT INTO offers (id, call_id, person_id, status, days) VALUES ('o1', 'c1', 'booked', 'confirmed', '[]')`)
-    expect(await clearUnneededDetails(db)).toEqual({ applications: 0, payments: 2 })
+    expect(await clearUnneededDetails(db)).toEqual({ applications: 0, payments: 2, identities: 0 })
     expect(await kept(db)).toEqual(['booked', 'given'])
   })
 

@@ -371,6 +371,20 @@ const MIGRATIONS: string[] = [
   `,
   // A No on Google Calendar to booked days, noted with them kept booked (27 November 2026): those days' No is settled.
   `ALTER TABLE offers ADD COLUMN IF NOT EXISTS noted_no jsonb NOT NULL DEFAULT '[]';`,
+  // From the crew form (ADR 0228): where they live, who to ring in an emergency, and what they can't eat; empty on everyone
+  // until given. And their date of birth and passport number, locked as their payment details are (ADR 0193), never in
+  // the change feed.
+  `
+  ALTER TABLE people ADD COLUMN IF NOT EXISTS home_address text;
+  ALTER TABLE people ADD COLUMN IF NOT EXISTS emergency_contact jsonb;
+  ALTER TABLE people ADD COLUMN IF NOT EXISTS dietary text;
+  CREATE TABLE IF NOT EXISTS identity_details (
+    person_id   text PRIMARY KEY REFERENCES people(id),
+    sealed      text NOT NULL,
+    changed_at  timestamptz NOT NULL DEFAULT now(),
+    changed_by  text NOT NULL DEFAULT ''
+  );
+  `,
 ]
 
 export const CREW: Module = { versionTable: 'crew_schema_version', migrations: MIGRATIONS }

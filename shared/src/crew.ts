@@ -126,6 +126,19 @@ export const company = z.object({
 export type Company = z.infer<typeof company>
 
 const department = text(60, 'The department').nullable()
+/**
+ * Someone to ring if something happens to them on a job (ADR 0228): a name and a phone, either optional, as the crew
+ * form asks. With the phone in international form, as theirs is.
+ */
+export const emergencyContact = z.object({ name: text(100, "The emergency contact's name"), phone: z.string().max(40).nullable() })
+export type EmergencyContact = z.infer<typeof emergencyContact>
+/** An emergency contact as kept: none when neither the name nor the phone is given. */
+export const emergencyOrNone = (c: EmergencyContact | null | undefined): EmergencyContact | null =>
+  c && (c.name.trim() || c.phone?.trim()) ? { name: c.name.trim(), phone: c.phone?.trim() || null } : null
+/** Where they live, as lines (ADR 0228): for posting a contract or working out travel, never shown to other crew. */
+const homeAddress = text(400, 'The home address').nullable()
+/** Dietary needs or allergies (ADR 0228), for catering on a job. */
+const dietary = text(200, 'The dietary needs').nullable()
 const knownAs = text(100, 'The name they go by').nullable()
 // Trimmed, so spaces alone are no first name.
 const givenName = z.string().transform((s) => s.trim()).pipe(needed(100, 'The first name', 'A first name'))
@@ -181,6 +194,14 @@ export const person = z.object({
   knownAs: knownAs.default(null),
   certificates: certificates.default({}),
   company: company.nullable().default(null),
+  /**
+   * From the crew form (ADR 0228): where they live, who to ring in an emergency, and what they can't eat. Missing on
+   * records synced before they existed, and anyone not asked yet, read as not given. Read as their email and notes are: by the
+   * office, directors and heads of department, never by other crew.
+   */
+  homeAddress: homeAddress.optional(),
+  emergencyContact: emergencyContact.nullable().optional(),
+  dietary: dietary.optional(),
   /**
    * What they can change once signed in (ADR 0034). Staff only; none set
    * is staff crew. Set by a director with person.role, never by an edit.
@@ -526,6 +547,10 @@ export const crewCommandSchemas = {
     knownAs: knownAs.optional(),
     certificates: certificates.optional(),
     company: company.nullable().optional(),
+    /** From the crew form (ADR 0228); likewise, left out keeps what the server has. */
+    homeAddress: homeAddress.optional(),
+    emergencyContact: emergencyContact.nullable().optional(),
+    dietary: dietary.optional(),
     /** True from Jobs › Tidy up when the office names someone (ADR 0068). Never unset: left out or false, what the server has stays. */
     nameChecked: z.boolean().optional(),
     /**

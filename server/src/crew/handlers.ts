@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto'
 import { whatsappSetting } from '../office/store.ts'
 import { reachOf } from '../whatsapp/whatsapp.ts'
 import { queueBooked, queueCallTime, queueNotNeeded } from '../whatsapp/follow-ups.ts'
-import { ADD_A_PHASE, certificateRefusal, certificatesAfter, companyAfter, daysBetween, daysLabel, daysOffPhase, DEFAULT_LEVEL, MOVE_THE_PHASE, phaseDaysRule, departmentForRole, eachDay, RATES_REFUSAL, tidyDepartment, HOLDING, irishToday, LIVE, movedCallSpan, namesAfter, needsOf, offerDaysAfter, REPLY_BY_AFTER, STOPPED, tidyNeeds, roleCan, ROLE_LABELS, emailInUseRefusal, emailBackRefusal, hasEmail, holdsARole, OFFER_NOT_YOURS, offerRateFor, ownSharePct, QUOTE_SETTINGS_ID, OFFER_WAIT_GRACE_SECONDS, OFFER_WAIT_SECONDS, MAX_PHASE_DAYS, mayChangeWhoSignsIn, ownAddressRefusal, staffAddressRefusal, sameEmail, whoSignsInRefusal, type CommandArgs, type CrewCall, type Offer, type Person, type Role } from '@sh/shared'
+import { ADD_A_PHASE, certificateRefusal, certificatesAfter, companyAfter, emergencyOrNone, daysBetween, daysLabel, daysOffPhase, DEFAULT_LEVEL, MOVE_THE_PHASE, phaseDaysRule, departmentForRole, eachDay, RATES_REFUSAL, tidyDepartment, HOLDING, irishToday, LIVE, movedCallSpan, namesAfter, needsOf, offerDaysAfter, REPLY_BY_AFTER, STOPPED, tidyNeeds, roleCan, ROLE_LABELS, emailInUseRefusal, emailBackRefusal, hasEmail, holdsARole, OFFER_NOT_YOURS, offerRateFor, ownSharePct, QUOTE_SETTINGS_ID, OFFER_WAIT_GRACE_SECONDS, OFFER_WAIT_SECONDS, MAX_PHASE_DAYS, mayChangeWhoSignsIn, ownAddressRefusal, staffAddressRefusal, sameEmail, whoSignsInRefusal, type CommandArgs, type CrewCall, type Offer, type Person, type Role } from '@sh/shared'
 import { emit, emitRemoved, Refused, type Ctx } from '../kernel.ts'
 import type { Queryable } from '../db.ts'
 import { getPhase, getProject, namesForCall } from '../projects/store.ts'
@@ -422,17 +422,22 @@ export const crewHandlers: { [N in CrewCommand]: Handler<N> } = {
     const company = companyAfter(was?.company ?? null, ctx.seesRates === false ? undefined : a.company)
     // The usual rate, left out by a role that doesn't read it, or sent by one as it was shown it (none), is kept as it is (ADR 0046).
     const dayRateCents = a.dayRateCents === undefined || ctx.seesRates === false ? (was?.dayRateCents ?? null) : a.dayRateCents
+    // From the crew form (ADR 0228): left out keeps what the server has, as the profile does.
+    const homeAddress = a.homeAddress !== undefined ? a.homeAddress || null : (was?.homeAddress ?? null)
+    const emergencyContact = a.emergencyContact !== undefined ? emergencyOrNone(a.emergencyContact) : (was?.emergencyContact ?? null)
+    const dietary = a.dietary !== undefined ? a.dietary || null : (was?.dietary ?? null)
     await ctx.tx.query(
       `INSERT INTO people (id, name, kind, email, phone, skills, day_rate_cents, notes, link_token, approves_leave,
                            department, level, known_as, certificates, company_name, company_vat_number, company_cro_number, first_name, last_name, name_checked,
-                           trades_as, vat_registered)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22)
+                           trades_as, vat_registered, home_address, emergency_contact, dietary)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25)
        ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name, first_name = EXCLUDED.first_name, last_name = EXCLUDED.last_name, kind = EXCLUDED.kind, email = EXCLUDED.email,
          phone = EXCLUDED.phone, skills = EXCLUDED.skills, day_rate_cents = EXCLUDED.day_rate_cents, notes = EXCLUDED.notes,
          approves_leave = EXCLUDED.approves_leave, department = EXCLUDED.department, level = EXCLUDED.level, known_as = EXCLUDED.known_as,
          certificates = EXCLUDED.certificates, company_name = EXCLUDED.company_name, company_vat_number = EXCLUDED.company_vat_number,
          company_cro_number = EXCLUDED.company_cro_number, name_checked = EXCLUDED.name_checked, trades_as = EXCLUDED.trades_as,
-         vat_registered = EXCLUDED.vat_registered`,
+         vat_registered = EXCLUDED.vat_registered, home_address = EXCLUDED.home_address, emergency_contact = EXCLUDED.emergency_contact,
+         dietary = EXCLUDED.dietary`,
       [
         a.id,
         names.name,
@@ -457,6 +462,9 @@ export const crewHandlers: { [N in CrewCommand]: Handler<N> } = {
         a.nameChecked === true || (was?.nameChecked ?? false),
         company?.as ?? null,
         company?.vatRegistered ?? null,
+        homeAddress,
+        emergencyContact ? JSON.stringify(emergencyContact) : null,
+        dietary,
       ]
     )
     // The address replaced stays one they're found by, and the new one isn't listed twice (audit, 5 November 2026, finding 10).
@@ -517,8 +525,10 @@ export const crewHandlers: { [N in CrewCommand]: Handler<N> } = {
           hold.status === 'confirmed' ? `is booked on ${hold.project}; withdraw their booking on the job's crew first` : hold.status === 'accepted' ? `has accepted ${hold.project}; release them first` : `has an open offer for ${hold.project}; withdraw it first`
         throw new Refused({ code: 'conflict', message: `${person.name} ${what}.` })
       }
-      // Off the crew list, nobody needs their bank details any more (ADR 0193): they go now, as part of the same change.
+      // Off the crew list, nobody needs their bank details any more (ADR 0193): they go now, as part of the same change; so do
+      // their passport number and date of birth (ADR 0228).
       await ctx.tx.query('DELETE FROM payment_details WHERE person_id = $1', [person.id])
+      await ctx.tx.query('DELETE FROM identity_details WHERE person_id = $1', [person.id])
       // A member of staff is signed out of the app everywhere in the same step (user flows of 24 November 2026, gap
       // 12): archived alone, their phone stayed signed in, as an account that matches nobody on the Crew tab.
       const emails = [person.email, ...(person.otherEmails ?? [])].map((e) => e?.trim().toLowerCase()).filter((e): e is string => !!e)

@@ -130,6 +130,9 @@ export function mergedPerson(into: Person, from: readonly Person[]): Person {
     knownAs: first((p) => p.knownAs),
     certificates,
     company: first((p) => p.company),
+    homeAddress: first((p) => p.homeAddress?.trim()),
+    emergencyContact: first((p) => p.emergencyContact),
+    dietary: first((p) => p.dietary?.trim()),
     role: into.kind === 'staff' ? first((p) => (p.kind === 'staff' ? p.role : null)) : null,
     // Checked (ADR 0068) when the name kept is one the office checked.
     ...((realName ?? into).nameChecked ? { nameChecked: true } : {}),
