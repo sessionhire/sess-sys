@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.260.0',
+    date: '2026-11-30',
+    title: 'Who holds a company email address',
+    what: 'Directors have a new card under Admin › Connections, Company email addresses. Once a Google Workspace admin connects it, it lists every sessionhire.com account beside who is on Crew and who signs in to the app, and puts first the ones worth a look: someone archived on Crew whose address is still live, an address nobody has used for 60 days, and one that nobody on Crew has. Each links to Google Admin to suspend or delete it. The app only reads the list and changes nothing in Google.',
+    prs: [0],
+    adrs: [221],
+  },
+  {
     version: '1.259.1',
     date: '2026-11-30',
     title: 'More room in search',
