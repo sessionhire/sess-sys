@@ -28,11 +28,19 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
-    version: '1.262.0',
+    version: '1.263.0',
     date: '2026-11-30',
     title: 'Make a new product from a quote',
     what: "When you type in Add kit on a quote, the list now ends with New product…, for anyone who can add to the stock list. It opens Stock's New product form in a panel over the quote, named from what you typed, with a Hire price a day box for the price list. Add product to the quote puts it in the stock list and on the quote, as many as you typed first, without leaving the quote.",
     prs: [493],
+  },
+  {
+    version: '1.262.0',
+    date: '2026-11-30',
+    title: 'Day, week and month prices on every product',
+    what: "Every product is now charged the same way: you set its price for a day, a week out is charged as 3 days and a month as 8. A product's page shows the office what it hires out at for a day, a week and a month. The price list asks only for the day price and shows the week and month under each product. Prices that were for a week have become day prices, the week's divided by 3, and prices filled in from Current RMS come in the same way. Quotes already made are as they were.",
+    prs: [491],
+    adrs: [222],
   },
   {
     version: '1.261.0',

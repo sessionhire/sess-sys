@@ -130,7 +130,7 @@ test('the office quotes a job, records the answer and the invoice, and sees who 
   const draft = office.getByRole('form', { name: 'Version 1, a draft' })
   // On a phone the lines read as a list, each opened to change it, one at a time.
   await expect(draft.getByLabel('Line 1: how many')).toHaveValue('12')
-  await expect(draft.getByLabel('Line 1: days charged')).toHaveValue('2')
+  await expect(draft.getByLabel('Line 1: days out')).toHaveValue('2')
   await expect(draft.getByLabel('Line 1: price, a day')).toHaveValue('55')
   await draft.getByRole('button', { name: 'Line 2: LX op (Show), change it' }).click()
   await expect(draft.getByLabel('Line 2: price')).toHaveValue('360')
@@ -139,7 +139,7 @@ test('the office quotes a job, records the answer and the invoice, and sees who 
 
   // The kit charged for one day, and delivery added, charged once, at 13.5%. It saves itself.
   await draft.getByRole('button', { name: 'Line 1: Robe Spiider, change it' }).click()
-  await draft.getByLabel('Line 1: days charged').fill('1')
+  await draft.getByLabel('Line 1: days out').fill('1')
   await openMore(draft)
   await draft.getByRole('button', { name: 'Add something else' }).click()
   await draft.getByLabel('Line 3: what').fill('Delivery')
@@ -477,34 +477,37 @@ test('kit charged by the week, a line discounted, and a total agreed with the cl
   const office = await (await browser.newContext({ viewport: phoneSize })).newPage()
   await noPrintDialog(office)
 
-  // The Spiiders are hired by the week: the price list says so beside the price.
+  // Only the day price is set (ADR 0222): the price list works out the week, as 3 days, and the month, as 8.
   await office.goto('/#jobs/money/prices')
   const kit = office.getByRole('region', { name: 'Kit' })
-  await kit.getByLabel('Robe Spiider: charged').selectOption('weekly')
-  await kit.getByLabel('Robe Spiider: price a week').fill('150')
+  await kit.getByLabel('Robe Spiider: price a day').fill('50')
   await kit.getByRole('button', { name: 'Save' }).click()
   await expect(kit.getByRole('button', { name: 'Save' })).toHaveCount(0)
-  await expect(office.locator('.rate-rules')).toContainText('1 Weekly')
+  await expect(kit.locator('.price-row', { hasText: 'Robe Spiider' })).toContainText('€150.00 a week, €400.00 a month')
+  await expect(kit.getByLabel('Robe Spiider: charged')).toHaveCount(0)
 
   await office.goto('/#jobs')
   await office.locator('.job-row', { hasText: 'Liffey Brands Launch' }).click()
   await office.getByRole('tab', { name: 'Quote' }).click()
   await office.getByRole('button', { name: 'Build from job' }).click()
   const draft = office.getByRole('form', { name: 'Version 1, a draft' })
-  // Two days out is one week charged.
+  // Two days out is two days charged.
   await expect(draft.getByLabel('Line 1: how many')).toHaveValue('12')
-  await expect(draft.getByLabel('Line 1: price, a week')).toHaveValue('150')
-  await expect(draft.getByRole('group', { name: 'What it comes to' })).toContainText('Before VAT €2,520.00')
+  await expect(draft.getByLabel('Line 1: price, a day')).toHaveValue('50')
+  await expect(draft.getByRole('group', { name: 'What it comes to' })).toContainText('Before VAT €1,920.00')
 
-  // Half off the Spiiders, then a 3 Day Week for ten days out: six days charged.
+  // Half off the Spiiders, then a 3 Day Week for ten days out: six days charged; then a week out, as 3 days.
   await draft.getByRole('button', { name: 'Line 1: Robe Spiider, change it' }).click()
   await draft.getByLabel('Line 1: discount, %').fill('50')
-  await expect(draft.getByRole('group', { name: 'What it comes to' })).toContainText('Before VAT €1,620.00')
+  await expect(draft.getByRole('group', { name: 'What it comes to' })).toContainText('Before VAT €1,320.00')
   await draft.getByLabel('Line 1: charged').selectOption('week3')
   await draft.getByLabel('Line 1: days out').fill('10')
   await expect(draft).toContainText('Charged 6 days')
-  await draft.getByLabel('Line 1: charged').selectOption('weekly')
-  await draft.getByLabel('Line 1: days out').fill('2')
+  await draft.getByLabel('Line 1: charged').selectOption('month8')
+  await draft.getByLabel('Line 1: days out').fill('35')
+  await expect(draft).toContainText('Charged 11 days')
+  await draft.getByLabel('Line 1: days out').fill('7')
+  await expect(draft).toContainText('Charged 3 days')
 
   // The client agreed €1,500 before VAT: the discount is whatever comes to it.
   await openTerms(draft)
@@ -832,7 +835,7 @@ test("a change from another phone arriving as a line is changed doesn't put the 
   const draft = office.getByRole('form', { name: 'Version 1, a draft' })
   await expect(draft.locator('.save-state')).toHaveText('Saved')
   await draft.getByRole('button', { name: /^Line 1: .*, change it$/ }).click()
-  await expect(draft.getByLabel('Line 1: charged')).toHaveValue('daily')
+  await expect(draft.getByLabel('Line 1: charged')).toHaveValue('month8')
 
   // This phone hears nothing new until let; meanwhile another phone puts notes on the draft.
   let letThrough = () => {}

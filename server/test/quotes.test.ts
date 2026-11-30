@@ -3,6 +3,7 @@ import type { FastifyInstance } from 'fastify'
 import { afterEach, describe, expect, it } from 'vitest'
 import { buildApp } from '../src/app.ts'
 import { pgliteDb } from '../src/db.ts'
+import { FINANCE } from '../src/finance/schema.ts'
 
 /**
  * Quotes and prices (ADR 0042), on the server, whatever the device sends:
@@ -278,7 +279,7 @@ describe('the price list', () => {
     await ok(app, m('price.product', { modelId: 'y10p', dayCents: 4500 }), m('price.role', { role: '  Sound   No.1 ', dayCents: 42000 }), m('price.client', { clientId: 'bw', pct: 12.5 }))
     const changes = (await app.inject({ url: '/api/sync/pull?after=0' })).json().changes as { entity: string; op: string; data: unknown }[]
     expect(changes.filter((c) => ['productPrice', 'rolePrice', 'clientDiscount'].includes(c.entity)).map((c) => c.data)).toEqual([
-      { id: 'y10p', dayCents: 4500 },
+      { id: 'y10p', dayCents: 4500, rate: 'month8' },
       { id: 'sound no.1', role: 'Sound No.1', dayCents: 42000 },
       { id: 'bw', pct: 12.5 },
     ])
@@ -290,31 +291,34 @@ describe('the price list', () => {
 })
 
 describe('rate rules and an agreed price (ADR 0085)', () => {
-  it("keeps a product's rule through a price change that doesn't say one, as from an older app", async () => {
+  it('charges every product by its day price, a week as 3 days and a month as 8, whatever rule an older device sends (ADR 0222)', async () => {
     const { app } = await gala()
     await ok(app, m('model.create', { id: 'y10p', name: 'd&b Y10P', department: 'audio', category: 'Speakers', tracking: 'bulk', isCase: false, valueCents: 0, notes: '' }))
-    await ok(app, m('price.product', { modelId: 'y10p', dayCents: 4500, rate: 'week3' }), m('price.product', { modelId: 'y10p', dayCents: 5000 }))
+    await ok(app, m('price.product', { modelId: 'y10p', dayCents: 4500, rate: 'weekly' }))
     const prices = (await app.inject({ url: '/api/sync/pull?after=0' })).json().changes.filter((c: { entity: string }) => c.entity === 'productPrice')
-    expect(prices.at(-1).data).toEqual({ id: 'y10p', dayCents: 5000, rate: 'week3' })
+    expect(prices.at(-1).data).toEqual({ id: 'y10p', dayCents: 4500, rate: 'month8' })
+    expect(await refused(app, m('price.rulesFromRms', { all: false }))).toMatch(/a week as 3 days, a month as 8/)
   })
 
-  it("takes each priced product's rule from the lines read from Current RMS, by name or other name, leaving one chosen alone", async () => {
+  it('moves the prices kept before onto the one rule, a week price over 3, and devices hear of it (ADR 0222)', async () => {
     const { app, db } = await gala()
-    const model = (id: string, name: string, aliases: string[] = []) =>
-      m('model.create', { id, name, aliases, department: 'audio', category: 'Speakers', tracking: 'bulk', isCase: false, valueCents: 0, notes: '' })
-    await ok(app, model('y10p', 'd&b Y10P'), model('sm58', 'Shure SM58', ['SM58']), model('di', 'DI box'), model('unpriced', 'Hazer'))
-    await ok(app, m('price.product', { modelId: 'y10p', dayCents: 4500 }), m('price.product', { modelId: 'sm58', dayCents: 500 }), m('price.product', { modelId: 'di', dayCents: 300, rate: 'daily' }))
-    await db.query(`INSERT INTO rms_opportunities (id) VALUES (1)`)
-    const rows: [string, string][] = [
-      ['D&B Y10P', 'Weekly Rate'], ['d&b Y10P', 'Weekly Rate'], ['d&b Y10P', '3 Day Week Rate'],
-      ['SM58', '3 Day Week Rate'], ['DI box', 'Weekly Rate'], ['Hazer', 'Weekly Rate'], ['d&b Y10P', 'Sale'],
-    ]
-    for (const [i, [name, rate]] of rows.entries()) await db.query(`INSERT INTO rms_lines (id, opportunity_id, name, rate_definition) VALUES ($1, 1, $2, $3)`, [i + 1, name, rate])
-    await ok(app, m('price.rulesFromRms', { all: false }))
-    const pulled = (await app.inject({ url: '/api/sync/pull?after=0' })).json().changes as { entity: string; id: string; data: { rate?: string } }[]
-    const rule = (id: string) => pulled.filter((c) => c.entity === 'productPrice' && c.id === id).at(-1)!.data.rate
-    expect([rule('y10p'), rule('sm58'), rule('di')]).toEqual(['weekly', 'week3', 'daily'])
-    expect(pulled.some((c) => c.entity === 'productPrice' && c.id === 'unpriced')).toBe(false)
+    const model = (id: string) => m('model.create', { id, name: id, department: 'audio', category: 'Speakers', tracking: 'bulk', isCase: false, valueCents: 0, notes: '' })
+    await ok(app, model('y10p'), model('lx'), model('sm58'), m('price.product', { modelId: 'y10p', dayCents: 1 }), m('price.product', { modelId: 'lx', dayCents: 1 }), m('price.product', { modelId: 'sm58', dayCents: 1 }))
+    // As the rules from Current RMS left them.
+    await db.exec(`
+      ALTER TABLE product_prices DROP CONSTRAINT product_prices_rate_check;
+      UPDATE product_prices SET day_cents = 4500, rate = 'week3' WHERE model_id = 'y10p';
+      UPDATE product_prices SET day_cents = 15001, rate = 'weekly', from_rms = true WHERE model_id = 'lx';
+      UPDATE product_prices SET day_cents = 500, rate = NULL WHERE model_id = 'sm58';
+    `)
+    await db.exec(FINANCE.migrations.findLast((x) => x.includes("SET day_cents = round(day_cents / 3.0) WHERE rate = 'weekly'"))!)
+    const pulled = (await app.inject({ url: '/api/sync/pull?after=0' })).json().changes as { entity: string; id: string; data: unknown }[]
+    const now = (id: string) => pulled.filter((c) => c.entity === 'productPrice' && c.id === id).at(-1)!.data
+    expect([now('y10p'), now('lx'), now('sm58')]).toEqual([
+      { id: 'y10p', dayCents: 4500, rate: 'month8' },
+      { id: 'lx', dayCents: 5000, rate: 'month8', fromRms: true },
+      { id: 'sm58', dayCents: 500, rate: 'month8' },
+    ])
   })
 
   it('holds a price agreed on its draft until it is cleared', async () => {
