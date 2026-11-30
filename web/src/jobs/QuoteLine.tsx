@@ -21,6 +21,7 @@ import {
   type QuoteMargin,
   type RmsCharge,
   type RmsLastCharged,
+  RATE_LABELS,
   RATE_UNIT,
   lineSaving,
 } from '@sh/shared'
@@ -88,7 +89,7 @@ export function chargeWords(r: QuoteLine) {
   const off = r.discountPct ? `, less ${pctWord(r.discountPct)}` : ''
   if (r.per === 'once') return `${r.qty === 1 ? '' : `${r.qty} × `}${each} once${off}`
   if (r.rate === 'weekly') return `${r.qty} × ${each} a week × ${r.days} week${r.days === 1 ? '' : 's'}${off}`
-  const rule = r.rate === 'week3' && r.out !== undefined && r.out !== r.days ? ` (${daysWord(r.out)} out, 3 Day Week)` : ''
+  const rule = (r.rate === 'week3' || r.rate === 'month8') && r.out !== undefined && r.out !== r.days ? ` (${daysWord(r.out)} out, ${RATE_LABELS[r.rate]})` : ''
   return `${r.qty} × ${each} a day × ${daysWord(r.days)}${rule}${off}`
 }
 
@@ -576,7 +577,7 @@ export function LineEditor(p: {
             }}
             aria-label={`Line ${n}: charged`}
           >
-            {(['daily', 'week3', 'weekly', 'once'] as const).map((c) => (
+            {(['month8', 'daily', 'week3', 'weekly', 'once'] as const).map((c) => (
               <option key={c} value={c}>
                 {CHARGE_LABELS[c]}
               </option>

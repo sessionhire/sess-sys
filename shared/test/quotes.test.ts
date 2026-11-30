@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import type { PullResponse, PushRequest, PushResponse } from '../src/protocol.ts'
 import { paymentTerms, paymentTermsLabel, paymentTermsLine } from '../src/jobs.ts'
-import { chargedFor, lineCostOf, ownKitUncosted, quoteMargin, packageIncludes, changesFromJob, csvText, depositCents, quoteNumberLabel, validUntil, versionChanges, lineCents, linesFor, quoteLine, linesByGroup, money, quoteTotals, vatPeriodOf, type Quote, type QuoteLine } from '../src/quotes.ts'
+import { chargedFor, hireRates, lineCostOf, ownKitUncosted, quoteMargin, packageIncludes, changesFromJob, csvText, depositCents, quoteNumberLabel, validUntil, versionChanges, lineCents, linesFor, quoteLine, linesByGroup, money, quoteTotals, vatPeriodOf, type Quote, type QuoteLine } from '../src/quotes.ts'
+import { dayPriceFromRms } from '../src/rms-prices.ts'
 import { MemoryStorage, SyncClient, type Transport } from '../src/sync/client.ts'
 import { belowZero, invoiceOf, invoicesCsv, marginsByMonth, quoteRows, quoteRowShown, quotesToFollow, vatSummaryCsv, type JobMoney, type QuoteView } from '../src/sync/money-view.ts'
 import type { JobView } from '../src/sync/jobs-view.ts'
@@ -92,6 +93,15 @@ describe('rate rules, line discounts and an agreed price (ADR 0085)', () => {
     expect([1, 3, 7, 8, 14, 15].map((d) => chargedFor('weekly', d))).toEqual([1, 1, 1, 2, 2, 3])
     expect([1, 2, 3, 4, 7, 8, 10, 11, 14, 0.5].map((d) => chargedFor('week3', d))).toEqual([1, 2, 3, 3, 3, 4, 6, 6, 6, 1])
     expect([1, 2.5, 9].map((d) => chargedFor('daily', d))).toEqual([1, 2.5, 9])
+  })
+
+  it('charges every product by its day price, a week out as 3 days and a month as 8 (ADR 0222)', () => {
+    // Proves: Colly's rule of 30 November 2026, and what's between: 3 days a week, never more than 8 in a month.
+    const out = [0.5, 1, 2, 3, 4, 7, 8, 10, 14, 15, 21, 28, 30, 31, 33, 37, 60, 365]
+    expect(out.map((d) => chargedFor('month8', d))).toEqual([0.5, 1, 2, 3, 3, 3, 4, 6, 6, 7, 8, 8, 8, 9, 11, 11, 16, 99])
+    expect(hireRates(4500)).toEqual({ day: 4500, week: 13500, month: 36000 })
+    expect(dayPriceFromRms(15000, 'weekly')).toBe(5000)
+    expect(dayPriceFromRms(4500, 'week3')).toBe(4500)
   })
 
   it("takes a line's own discount off it before the whole quote's", () => {
