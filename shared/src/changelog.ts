@@ -28,11 +28,18 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
-    version: '1.261.0',
+    version: '1.262.0',
     date: '2026-11-30',
     title: 'Make a new product from a quote',
-    what: "Add kit on a quote now ends with New product…, for anyone who can add to the stock list. It opens Stock's New product form in a panel over the quote, named from what you typed, with a Hire price a day box for the price list. Add product to the quote puts it in the stock list and on the quote, as many as you typed first, without leaving the quote.",
+    what: "When you type in Add kit on a quote, the list now ends with New product…, for anyone who can add to the stock list. It opens Stock's New product form in a panel over the quote, named from what you typed, with a Hire price a day box for the price list. Add product to the quote puts it in the stock list and on the quote, as many as you typed first, without leaving the quote.",
     prs: [493],
+  },
+  {
+    version: '1.261.0',
+    date: '2026-11-30',
+    title: 'Packages are kept in Stock',
+    what: 'Packages have a page of their own under Stock, beside Racks, where they are added, changed and priced as before. The price list under Money now says where they went and links across. Saving a draft quote\'s kit as a package now shows a heading on its form, and each product\'s name sits apart from its "How many" box instead of running into it.',
+    prs: [492],
   },
   {
     version: '1.260.0',

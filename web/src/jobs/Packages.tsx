@@ -32,14 +32,14 @@ import { client } from '../sync.ts'
  * at what its items come to on the price list; one of its own is a discount from that. On a quote it's a shortcut for its kit: its line, with each product a line under it. One is open
  * to change at a time.
  */
-export function PackagesCard({ view }: { view: View }) {
+export function PackagesCard({ view, onPage }: { view: View; onPage?: boolean }) {
   const m = view.money
   const [open, setOpen] = useState<string>()
   const nameOf = (id: string) => view.warehouse.models.find((x) => x.id === id)?.name
   const worthOf = (p: Package) => packageWorth(p, (id) => ({ cents: m.productPrice(id), rate: m.productRate(id) }))
   return (
-    <section className="card packages" aria-label="Packages">
-      <Heading icon="kit">Packages</Heading>
+    <section className={onPage ? 'card plain packages' : 'card packages'} aria-label="Packages">
+      {!onPage && <Heading icon="kit">Packages</Heading>}
       <p className="hint">
         Named sets of kit, such as a mic package or a small PA: a shortcut for adding the kit. On a quote it's one line with its kit listed under it, each to change for the
         job. It starts at what its kit comes to at the price list's prices; a price of its own is a discount from that, and the quote shows the saving.
@@ -169,6 +169,12 @@ export function PackageEditor({ view, was, start, onDone }: { view: View; was?: 
       onKeyDown={nested ? (e: KeyboardEvent) => e.key === 'Enter' && e.target instanceof HTMLInputElement && save(e) : undefined}
       aria-label={was ? `Change ${was.name}` : start ? 'Save as a package' : 'New package'}
     >
+      {start && (
+        <>
+          <h3>Save as a package</h3>
+          <p className="hint">Each product on the quote once, with how many. It goes on Stock › Packages, to start the next quote from.</p>
+        </>
+      )}
       <div className="package-fields">
         <label className="field">
           Name
@@ -236,7 +242,7 @@ export function PackageEditor({ view, was, start, onDone }: { view: View; was?: 
         </button>
         {was && (
           <button type="button" className="link" onClick={remove}>
-            Remove from price list
+            Remove package
           </button>
         )}
       </div>
