@@ -100,8 +100,8 @@ interface Added {
   key: string
   id: string
   name: string
-  /** Its photo, when it couldn't be sent with it, to try again. */
-  photoLeft?: Blob
+  /** Its photos that couldn't be sent with it (ADR 0233), to try again. */
+  photoLeft?: Blob[]
   photoProblem?: string
   /** It was on the list already, and this is the one. */
   already?: boolean
@@ -209,16 +209,16 @@ async function split(item: Item, found: PhotoItem[], cents: number, view: View) 
 function fillFor(m: ModelView, item: Item) {
   const made = addArgsOf(item.draft, m.id)
   const fill = made.reason === undefined ? fillOf(m, made.args) : {}
-  const photo = productPhotoOf(m) ? undefined : item.photos[0]?.own
-  return { fill, photo, words: [...fillWords(fill), ...(photo ? ['a photo'] : [])] }
+  const photos = productPhotoOf(m) ? [] : item.photos.map((p) => p.own)
+  return { fill, photos, words: [...fillWords(fill), ...(photos.length ? [photos.length === 1 ? 'a photo' : `${photos.length} photos`] : [])] }
 }
 
 /** It's this one on the list: fills in what it was missing, puts its photo up when it had none, and says what's done. */
 async function confirmSame(m: ModelView, item: Item): Promise<Added> {
-  const { fill, photo, words } = fillFor(m, item)
+  const { fill, photos, words } = fillFor(m, item)
   if (Object.keys(fill).length) await act(() => client.mutate('model.fill', { id: m.id, ...fill }))
   const added: Added = { key: item.key, id: m.id, name: m.name, already: true, seen: item.seen, filled: words }
-  if (photo) void sendPhoto(added, photo)
+  if (photos.length) void sendPhotos(added, photos)
   return added
 }
 
@@ -497,8 +497,9 @@ function CheckItem({ view, item }: { view: View; item: Item }) {
     if (!ok) return
     const added: Added = { key: item.key, id, name: args.name }
     done(added)
-    const photo = item.photos[0]?.own
-    if (photo) void sendPhoto(added, photo)
+    // Every photo of it goes on it, the first as its cover (ADR 0233).
+    const photos = item.photos.map((p) => p.own)
+    if (photos.length) void sendPhotos(added, photos)
   }
 
   const sure = r ? (r.sure === 'sure' ? 'Claude is sure of this.' : r.sure === 'likely' ? 'Claude thinks this is likely: check it.' : 'This is Claude’s guess: check it closely.') : ''
@@ -769,8 +770,8 @@ function FoundTogether({ view, group, items, open }: { view: View; group: string
       names.add(key)
       const added: Added = { key: now.key, id, name: made.args.name }
       leave(added)
-      const photo = now.photos[0]?.own
-      if (photo) void sendPhoto(added, photo)
+      const photos = now.photos.map((p) => p.own)
+      if (photos.length) void sendPhotos(added, photos)
     }
     setBusy(false)
   }
@@ -846,25 +847,34 @@ function FoundTogether({ view, group, items, open }: { view: View; group: string
   )
 }
 
-/** Puts an added product's photo up once the server has the product; kept to try again when it couldn't be sent. */
-async function sendPhoto(added: Added, photo: Blob) {
+/**
+ * Puts an added product's photos up once the server has the product, the first as its cover and the rest after it (ADR 0233); what
+ * couldn't be sent is kept to try again.
+ */
+async function sendPhotos(added: Added, photos: Blob[]) {
   const base = import.meta.env.VITE_API_BASE ?? ''
-  const kept = (problem: string) => change({ added: line.added.map((a) => (a.key === added.key ? { ...a, photoLeft: photo, photoProblem: problem } : a)) })
+  const kept = (left: Blob[], problem: string) => change({ added: line.added.map((a) => (a.key === added.key ? { ...a, photoLeft: left, photoProblem: problem } : a)) })
   const clear = () => change({ added: line.added.map((a) => (a.key === added.key ? { ...a, photoLeft: undefined, photoProblem: undefined } : a)) })
+  // The product goes to the server first, so its photos have somewhere to go.
   try {
-    // The product goes to the server first, so its photo has somewhere to go.
     await client.sync()
-    const res = await fetch(`${base}/api/models/${encodeURIComponent(added.id)}/photo?${new URLSearchParams({ client: client.clientId })}`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/octet-stream' },
-      body: photo,
-      signal: AbortSignal.timeout(120_000),
-    })
-    if (res.ok) return clear()
-    kept(((await res.json().catch(() => ({}))) as { error?: string }).error ?? 'The photo wasn’t put up.')
   } catch {
-    kept('The photo needs signal.')
+    return kept(photos, photos.length === 1 ? 'The photo needs signal.' : 'The photos need signal.')
   }
+  for (const [i, photo] of photos.entries()) {
+    try {
+      const res = await fetch(`${base}/api/models/${encodeURIComponent(added.id)}/photos?${new URLSearchParams({ client: client.clientId })}`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/octet-stream' },
+        body: photo,
+        signal: AbortSignal.timeout(120_000),
+      })
+      if (!res.ok) return kept(photos.slice(i), ((await res.json().catch(() => ({}))) as { error?: string }).error ?? 'The photo wasn’t put up.')
+    } catch {
+      return kept(photos.slice(i), 'The photos need signal.')
+    }
+  }
+  clear()
 }
 
 function AddedList({ view, added }: { view: View; added: Added[] }) {
@@ -886,8 +896,8 @@ function AddedList({ view, added }: { view: View; added: Added[] }) {
                 {a.photoLeft && (
                   <span className="hint">
                     {a.photoProblem}{' '}
-                    <button type="button" className="link" onClick={() => void sendPhoto(a, a.photoLeft!)}>
-                      Send the photo again
+                    <button type="button" className="link" onClick={() => void sendPhotos(a, a.photoLeft!)}>
+                      {a.photoLeft.length === 1 ? 'Send the photo again' : `Send the ${a.photoLeft.length} photos again`}
                     </button>
                   </span>
                 )}

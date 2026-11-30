@@ -263,6 +263,12 @@ export type Model = z.infer<typeof model> & {
    */
   photo?: { at: string } | null
   /**
+   * Its other photos (ADR 0233), after the cover, oldest first: each by its
+   * id and when it was put up, which make its address
+   * (productMorePhotoPath). Set by the server; left out when there are none.
+   */
+  morePhotos?: { id: string; at: string }[]
+  /**
    * Its product number (ADR 0195): four digits, given by the server in turn,
    * the first part of its items' codes, "0123-004", never another's.
    * Null on a device until the server has given it.

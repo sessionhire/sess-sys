@@ -1,7 +1,7 @@
 import { existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { NOT_A_PHOTO, PHOTO_REFUSAL, PHOTOS_WAIT, photoPath, PRODUCT_PHOTO_REFUSAL, productPhotoPath, type Person } from '@sh/shared'
+import { NOT_A_PHOTO, PHOTO_REFUSAL, PHOTOS_WAIT, photoPath, PRODUCT_PHOTO_REFUSAL, PRODUCT_PHOTOS_FULL, PRODUCT_PHOTOS_MOST, productMorePhotoPath, productPhotoPath, type Person } from '@sh/shared'
 import type { FastifyInstance } from 'fastify'
 import { afterEach, describe, expect, it } from 'vitest'
 import { dirStore } from '../src/backup/store.ts'
@@ -229,5 +229,103 @@ describe("a product's photo", () => {
     expect(await colly.send('person.role', { id: 'sean', role: 'freelancer' })).toMatchObject({ status: 'applied' })
     const at = (await productPhotoAt(app, sean.cookies, 'ad4d'))!
     expect((await app.inject({ url: productPhotoPath('ad4d', at), cookies: sean.cookies })).statusCode).toBe(200)
+  })
+})
+
+/**
+ * A product's several photos (ADR 0233): the cover first, others after it, any made the cover, any taken off, and none left in the
+ * storage once they're gone.
+ */
+describe("a product's several photos", () => {
+  const AD4D = { id: 'ad4d', name: 'Shure AD4D', department: 'audio', category: 'RF', tracking: 'serialised', isCase: false, valueCents: null, notes: '' } as const
+  const shot = (n: number) => Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.from(`made-up photo ${n}`)])
+  type Seen = { photo?: { at: string }; morePhotos?: { id: string; at: string }[]; toCheck?: boolean }
+  const product = async (app: FastifyInstance, cookies: Record<string, string>): Promise<Seen> => {
+    const res = await app.inject({ url: '/api/sync/pull?after=0', cookies })
+    const copies = res.json().changes.filter((c: { entity: string; id: string }) => c.entity === 'model' && c.id === 'ad4d')
+    return copies[copies.length - 1]?.data ?? {}
+  }
+
+  it('adds a cover then others, makes another the cover, takes them off, and leaves nothing in the storage', async () => {
+    const { app, colly, files } = await company()
+    expect(await colly.send('model.create', AD4D)).toMatchObject({ status: 'applied' })
+    const add = (data: Buffer) =>
+      app.inject({ method: 'POST', url: '/api/models/ad4d/photos?client=phonec0ffee', headers: { 'content-type': 'application/octet-stream', 'user-agent': IPHONE }, cookies: colly.cookies, payload: data })
+    const body = async (path: string) => (await app.inject({ url: path, cookies: colly.cookies })).rawPayload
+
+    // The first is the cover, as a product's one photo always was; the rest follow it in the order they went up.
+    for (const n of [1, 2, 3]) expect((await add(shot(n))).statusCode).toBe(200)
+    let m = await product(app, colly.cookies)
+    expect(m.photo).toBeTruthy()
+    expect(m.morePhotos).toHaveLength(2)
+    expect((await body(productPhotoPath('ad4d', m.photo!.at))).equals(shot(1))).toBe(true)
+    expect((await body(productMorePhotoPath('ad4d', m.morePhotos![0]!.id, m.morePhotos![0]!.at))).equals(shot(2))).toBe(true)
+    expect((await body(productMorePhotoPath('ad4d', m.morePhotos![1]!.id, m.morePhotos![1]!.at))).equals(shot(3))).toBe(true)
+    expect(await files()).toHaveLength(3)
+
+    // The third made the cover: the first goes back among the others, first again by its time.
+    const third = m.morePhotos![1]!
+    expect((await app.inject({ method: 'POST', url: `/api/models/ad4d/photos/${third.id}/cover`, cookies: colly.cookies })).statusCode).toBe(200)
+    m = await product(app, colly.cookies)
+    expect((await body(productPhotoPath('ad4d', m.photo!.at))).equals(shot(3))).toBe(true)
+    expect(m.morePhotos!.map((p) => p.id)).not.toContain(third.id)
+    expect((await body(productMorePhotoPath('ad4d', m.morePhotos![0]!.id, m.morePhotos![0]!.at))).equals(shot(1))).toBe(true)
+    expect((await body(productMorePhotoPath('ad4d', m.morePhotos![1]!.id, m.morePhotos![1]!.at))).equals(shot(2))).toBe(true)
+    expect((await app.inject({ method: 'POST', url: `/api/models/ad4d/photos/${third.id}/cover`, cookies: colly.cookies })).statusCode).toBe(404)
+
+    // One of the others taken off; then the cover, whose place the oldest of the rest takes.
+    expect((await app.inject({ method: 'DELETE', url: `/api/models/ad4d/photos/${m.morePhotos![1]!.id}`, cookies: colly.cookies })).statusCode).toBe(200)
+    expect((await app.inject({ method: 'DELETE', url: '/api/models/ad4d/photo', cookies: colly.cookies })).statusCode).toBe(200)
+    m = await product(app, colly.cookies)
+    expect(m.morePhotos).toBeUndefined()
+    expect((await body(productPhotoPath('ad4d', m.photo!.at))).equals(shot(1))).toBe(true)
+    expect(await files()).toHaveLength(1)
+
+    // The product removed takes every photo with it.
+    expect((await add(shot(4))).statusCode).toBe(200)
+    expect(await colly.send('model.remove', { id: 'ad4d' })).toMatchObject({ status: 'applied' })
+    expect(await files()).toHaveLength(0)
+
+    const said = (await colly.history()).entries.map((e) => e.what)
+    expect(said).toEqual(
+      expect.arrayContaining([
+        'Put a photo on the product Shure AD4D',
+        'Added a photo to the product Shure AD4D',
+        'Made another photo the cover of the product Shure AD4D',
+        'Took a photo off the product Shure AD4D',
+      ])
+    )
+  })
+
+  it(`holds ${PRODUCT_PHOTOS_MOST} at most`, async () => {
+    const { app, colly } = await company()
+    expect(await colly.send('model.create', AD4D)).toMatchObject({ status: 'applied' })
+    const add = (n: number) => app.inject({ method: 'POST', url: '/api/models/ad4d/photos', headers: { 'content-type': 'application/octet-stream' }, cookies: colly.cookies, payload: shot(n) })
+    for (let n = 0; n < PRODUCT_PHOTOS_MOST; n++) expect((await add(n)).statusCode).toBe(200)
+    const full = await add(99)
+    expect(full.statusCode).toBe(409)
+    expect(full.json().error).toBe(PRODUCT_PHOTOS_FULL)
+  })
+
+  it('lets crew add photos only to a product still waiting to be looked over, and leaves the cover and taking off to stock', async () => {
+    const { app, colly, sean } = await company()
+    expect(await colly.send('model.create', AD4D)).toMatchObject({ status: 'applied' })
+    expect(await colly.send('person.role', { id: 'colly', role: 'director' })).toMatchObject({ status: 'applied' })
+    const add = (cookies: Record<string, string>, n: number) =>
+      app.inject({ method: 'POST', url: '/api/models/ad4d/photos', headers: { 'content-type': 'application/octet-stream' }, cookies, payload: shot(n) })
+    // Crew's first photo on it, then more: it waits for the office to look over (ADRs 0203, 0219).
+    expect((await add(sean.cookies, 1)).statusCode).toBe(200)
+    expect((await product(app, colly.cookies)).toCheck).toBe(true)
+    expect((await add(sean.cookies, 2)).statusCode).toBe(200)
+    const m = await product(app, colly.cookies)
+    const other = m.morePhotos![0]!
+    expect((await app.inject({ method: 'POST', url: `/api/models/ad4d/photos/${other.id}/cover`, cookies: sean.cookies })).statusCode).toBe(403)
+    expect((await app.inject({ method: 'DELETE', url: `/api/models/ad4d/photos/${other.id}`, cookies: sean.cookies })).statusCode).toBe(403)
+    // Looked over: crew add no more.
+    expect(await colly.send('model.checked', { id: 'ad4d' })).toMatchObject({ status: 'applied' })
+    const crew = await add(sean.cookies, 3)
+    expect(crew.statusCode).toBe(403)
+    expect(crew.json().error).toBe(PRODUCT_PHOTO_REFUSAL)
+    expect((await add(colly.cookies, 3)).statusCode).toBe(200)
   })
 })
