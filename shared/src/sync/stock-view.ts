@@ -177,6 +177,14 @@ export function warehouseView(entities: Partial<Tables>, outbox: readonly (Mutat
         }
         break
       }
+      case 'model.finished': {
+        const found = models.get((m.args as CommandArgs<'model.finished'>).id)
+        if (found) {
+          const { toFinish: _, ...rest } = found
+          models.set(found.id, { ...rest, pending: true })
+        }
+        break
+      }
       case 'model.update': {
         const a = m.args as CommandArgs<'model.update'>
         const found = models.get(a.id)

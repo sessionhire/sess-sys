@@ -51,6 +51,7 @@ import { RepairList } from './Faults.tsx'
 import { TestingScreen } from './Inspections.tsx'
 import { ImportStockScreen } from './ImportStock.tsx'
 import { AddProductsScreen } from './AddProducts.tsx'
+import { ToFinishScreen } from './ToFinish.tsx'
 import { ClaimLabel, LabelsScreen, RunScreen, type ClaimMemory } from './Labels.tsx'
 import { PlaceScreen } from './PlaceScreen.tsx'
 import { CameraScanner, primeSound } from './Scanner.tsx'
@@ -99,6 +100,7 @@ export function StockScreen() {
   if (hash === '#stock/repairs') return <RepairsScreen view={view} />
   if (hash === '#stock/import') return <ImportStockScreen view={view} />
   if (hash === '#stock/add') return <AddProductsScreen view={view} />
+  if (hash === '#stock/finish') return <ToFinishScreen view={view} />
   if (hash === '#stock/labels') return <LabelsScreen view={view} />
   if (hash === '#stock/testing') return <TestingScreen view={view} />
   if (hash === '#stock/count') return <CountScreen view={view} />

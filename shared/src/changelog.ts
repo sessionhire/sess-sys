@@ -28,11 +28,19 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
-    version: '1.264.0',
+    version: '1.265.0',
     date: '2026-11-30',
     title: 'Make a new product from a quote',
     what: "When you type in Add kit on a quote, the list now ends with New product…, for anyone who can add to the stock list. It opens Stock's New product form in a panel over the quote, named from what you typed, with a Hire price a day box for the price list. Add product to the quote puts it in the stock list and on the quote, as many as you typed first, without leaving the quote.",
     prs: [493],
+  },
+  {
+    version: '1.264.0',
+    date: '2026-11-30',
+    title: 'Products the office adds, for the warehouse to finish',
+    what: 'A product the office adds, on a quote, from the notes or on New product, now goes on a new Stock › To finish list, saying who added it and what it still needs: a photo, its weight and power, its rack size, and labels or a count. Its page says the same at the top. It comes off the list by itself once nothing is missing, or when someone who runs the stock presses Finished. Warehouse crew can fill in the weight and power there, and what they give stands without the office checking it.',
+    prs: [495],
+    adrs: [224],
   },
   {
     version: '1.263.0',
