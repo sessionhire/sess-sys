@@ -12,6 +12,7 @@ import {
   invoicesCsv,
   marginsByMonth,
   money,
+  hireRates,
   moneyMonth,
   namedExactly,
   newId,
@@ -20,9 +21,6 @@ import {
   plural,
   quotesToFollow,
   quoteWantedBy,
-  RATE_LABELS,
-  RATE_RULES,
-  RATE_UNIT,
   standing,
   vatPeriodOf,
   vatSummaryCsv,
@@ -32,7 +30,6 @@ import {
   type OwedBy,
   type Period,
   type QuoteToFollow,
-  type RateRule,
   type View,
   eachDay,
   enquiryPhases,
@@ -65,8 +62,6 @@ import { ByClaude, FromEnquiry, FromMailbox, offer, pricingOf, Suggestions, taki
 import { ClientField, clientNamed, contactAdded, newQuoteHref, NewOrNear, Top, VenueField, venueNamed } from './common.tsx'
 import { NameField } from '../NameField.tsx'
 import { addKitFromQuote, kitToAdd } from './Kit.tsx'
-import { PackagesCard } from './Packages.tsx'
-import { StarterPackagesCard } from './StarterPackages.tsx'
 import { FromPastJob } from './PastJobs.tsx'
 import { takeQuickDraft } from './QuickQuote.tsx'
 import { JobViews } from './PlanScreen.tsx'
@@ -1006,9 +1001,8 @@ export function PricesScreen({ view }: { view: View }) {
       <section className="card" aria-label="Kit">
         <Heading icon="kit">Kit</Heading>
         <p className="hint">
-          {priced} of {plural(view.warehouse.models.length, 'product')} priced. A product with no price goes on a quote for you to price there. One priced at €0 goes on as No charge, as cables and power usually are.
+          {priced} of {plural(view.warehouse.models.length, 'product')} priced, each by its day price: a week out is charged as 3 days, a month as 8. A product with no price goes on a quote for you to price there. One priced at €0 goes on as No charge, as cables and power usually are.
         </p>
-        <RateRules view={view} />
         <input className="search" type="search" placeholder="Find a product" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Find a product" />
         {DEPARTMENTS.map((d) => {
           const here = models.filter((x) => x.department === d)
@@ -1020,12 +1014,12 @@ export function PricesScreen({ view }: { view: View }) {
                 {(rows) =>
                   rows.map((x) => (
                     <PriceRow
-                      key={`${x.id} ${m.productPrice(x.id)} ${m.productRate(x.id)}`}
+                      key={`${x.id} ${m.productPrice(x.id)}`}
                       label={x.name}
                       cents={m.productPrice(x.id)}
-                      rule={m.productRate(x.id) ?? 'daily'}
+                      sub={weekAndMonth(m.productPrice(x.id))}
                       pending={m.pricePending('product', x.id)}
-                      onSave={(cents, rate) => client.mutate('price.product', { modelId: x.id, dayCents: cents, rate })}
+                      onSave={(cents) => client.mutate('price.product', { modelId: x.id, dayCents: cents })}
                     />
                   ))
                 }
@@ -1036,8 +1030,13 @@ export function PricesScreen({ view }: { view: View }) {
         {view.warehouse.models.length === 0 && <Empty>No products yet: they come from the Stock tab.</Empty>}
       </section>
 
-      <StarterPackagesCard view={view} />
-      <PackagesCard view={view} />
+      {/* Packages moved to Stock, beside racks (ADR 0116): what was here says where they went. */}
+      <section className="card" aria-label="Packages">
+        <Heading icon="kit">Packages</Heading>
+        <p className="hint">
+          Packages are on <a href="#stock/packages">Stock › Packages</a> now, beside racks. A package's price is set there; it starts at what its kit comes to at these prices.
+        </p>
+      </section>
 
       <section className="card" aria-label="Crew">
         <Heading icon="people">Crew</Heading>
@@ -1068,56 +1067,35 @@ export function PricesScreen({ view }: { view: View }) {
   )
 }
 
-/**
- * How each product is charged (ADR 0085): the three rate rules Current RMS used, and one press to give every priced
- * product the rule its quotes there were charged by most.
- */
-function RateRules({ view }: { view: View }) {
-  const m = view.money
-  const { run, error } = useAct()
-  const priced = view.warehouse.models.filter((x) => m.productPrice(x.id) !== undefined)
-  const by = (r: RateRule) => priced.filter((x) => (m.productRate(x.id) ?? 'daily') === r).length
-  return (
-    <div className="rate-rules">
-      <p className="hint">
-        Each price is charged by its rule: <b>Daily</b>, by the day; <b>3 Day Week</b>, by the day but never more than three days a week; <b>Weekly</b>, the
-        price is for a week, and up to seven days out is charged once. Now: {RATE_RULES.map((r) => `${by(r)} ${RATE_LABELS[r]}`).join(', ')}.
-      </p>
-      <button type="button" onClick={() => void run(() => client.mutate('price.rulesFromRms', { all: false }))}>
-        Copy rules from Current RMS
-      </button>
-      <p className="hint">Gives each priced product with no rule the one its quotes in Current RMS were charged by most, once Admin has read them.</p>
-      <Refusal error={error} />
-    </div>
-  )
+/** A product's week and month (ADR 0222), from its day price: "€135 a week, €360 a month". */
+const weekAndMonth = (dayCents: number | undefined) => {
+  if (!dayCents) return undefined
+  const r = hireRates(dayCents)
+  return `${money(r.week)} a week, ${money(r.month)} a month`
 }
 
-/** One price, changed in place: nothing typed takes it off the list. A product's has its rate rule beside it. */
+/** One price, changed in place: nothing typed takes it off the list. */
 function PriceRow({
   label,
   sub,
   cents,
-  rule,
   pending,
   onSave,
 }: {
   label: string
   sub?: string
   cents: number | undefined
-  rule?: RateRule
   pending: boolean
-  onSave: (cents: number | null, rate?: RateRule) => Promise<unknown>
+  onSave: (cents: number | null) => Promise<unknown>
 }) {
   const [text, setText] = useState(cents === undefined ? '' : euroText(cents))
-  const [ruleNow, setRule] = useState(rule)
   const { run, error, refuse } = useAct()
   const was = cents === undefined ? '' : euroText(cents)
   const save = (e: FormEvent) => {
     e.preventDefault()
     const p = parseEuro(text)
     if (p.reason) return refuse(p.reason)
-    // The rule goes only once it's chosen, so a price changed alone leaves one still to come from Current RMS.
-    void run(() => onSave(p.cents ?? null, ruleNow !== rule ? ruleNow : undefined))
+    void run(() => onSave(p.cents ?? null))
   }
   return (
     <form className="row price-row" onSubmit={save}>
@@ -1128,26 +1106,11 @@ function PriceRow({
       <div className="actions">
         <label className="euro">
           <span>€</span>
-          <input
-            inputMode="decimal"
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            placeholder="No price"
-            aria-label={`${label}: price a ${ruleNow ? RATE_UNIT[ruleNow] : 'day'}`}
-          />
-          <span className="muted">a {ruleNow ? RATE_UNIT[ruleNow] : 'day'}</span>
+          <input inputMode="decimal" value={text} onChange={(e) => setText(e.target.value)} placeholder="No price" aria-label={`${label}: price a day`} />
+          <span className="muted">a day</span>
         </label>
-        {ruleNow && (
-          <select value={ruleNow} onChange={(e) => setRule(e.target.value as RateRule)} aria-label={`${label}: charged`} disabled={!text.trim()}>
-            {RATE_RULES.map((r) => (
-              <option key={r} value={r}>
-                {RATE_LABELS[r]}
-              </option>
-            ))}
-          </select>
-        )}
         <Pending pending={pending} />
-        {(text.trim() !== was || ruleNow !== rule) && (
+        {text.trim() !== was && (
           <button type="submit" className="primary">
             Save
           </button>

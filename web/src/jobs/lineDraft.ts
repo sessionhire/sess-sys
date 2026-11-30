@@ -173,7 +173,7 @@ export function readLine(d: LineDraft, n: number): QuoteLine | string {
 }
 
 /** How a line is charged, as one choice: by the day, by a rule, or once. */
-export type Charge = 'daily' | 'week3' | 'weekly' | 'once'
+export type Charge = 'month8' | 'daily' | 'week3' | 'weekly' | 'once'
 export const chargeOf = (l: Pick<LineDraft, 'per' | 'rate'>): Charge => (l.per === 'once' ? 'once' : (l.rate ?? 'daily'))
 /** Named as the price list names its rules, so the two read the same. */
 export const CHARGE_LABELS: Record<Charge, string> = { ...RATE_LABELS, once: 'Once' }

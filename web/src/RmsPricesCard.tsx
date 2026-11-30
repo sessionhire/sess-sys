@@ -98,7 +98,7 @@ export function RmsPricesCard({ view, canRead }: { view: View; canRead: boolean 
     <section className="card rms-prices" aria-labelledby="rms-prices-title">
       <h2 id="rms-prices-title">Prices and replacement values from Current RMS</h2>
       <p>
-        Fills in the price list from each product's rental price in Current RMS, and how it's charged there: Daily, 3 Day Week or Weekly. Its replacement charge
+        Fills in the price list from each product's rental price in Current RMS, as a day price: one Current RMS has for a week is divided by 3, as a week is charged here. Its replacement charge
         fills in the replacement value of a product that has none yet. A product is found by the Current RMS id it came in with, else by its name or another name it
         goes by. Nothing changes in Current RMS.
       </p>
@@ -233,7 +233,7 @@ function Rows({ rows }: { rows: readonly RmsPriceRow[] }) {
       {rows.map((r) => (
         <li key={r.modelId}>
           <b>{r.name}</b>
-          {r.rmsName && ` (${r.rmsName} in Current RMS)`}: {r.was ? `${hirePriceLabel(r.was.dayCents, r.was.rate ?? 'daily')} here, ` : ''}
+          {r.rmsName && ` (${r.rmsName} in Current RMS)`}: {r.was ? `${hirePriceLabel(r.was.dayCents, r.was.rate)} here, ` : ''}
           {hirePriceLabel(r.dayCents, r.rate)}
           {r.was ? ' in Current RMS' : ''}
         </li>

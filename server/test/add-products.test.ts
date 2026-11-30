@@ -102,7 +102,7 @@ describe('adding products (ADR 0203)', () => {
     // Added by someone who makes jobs: on the warehouse's To finish list, with who added it.
     expect(await colly.send('model.create', add('dl32', 'Midas DL32'))).toMatchObject({ status: 'applied' })
     expect(await model('dl32')).toMatchObject({ to_finish: true, to_check: false })
-    expect((await model('dl32')).finish_by).toMatch(/@/)
+    expect((await model('dl32'))!.finish_by).toMatch(/@/)
     expect(await colly.send('model.add', add('e935', 'Sennheiser e935'))).toMatchObject({ status: 'applied' })
     expect(await model('e935')).toMatchObject({ to_finish: true })
     // Dry hire isn't ours to weigh or label.

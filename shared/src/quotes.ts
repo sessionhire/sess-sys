@@ -45,19 +45,38 @@ export type LinePer = (typeof LINE_PER)[number]
 /**
  * How a product's price turns the days it's out into what's charged (ADR 0085), as Current RMS's three rate
  * definitions do: by the day; a "3 Day Week", where a week out is charged as three days at most; or by the week,
- * where the price is for a week and anything up to seven days is charged once.
+ * where the price is for a week and anything up to seven days is charged once. Since 30 November 2026 every product
+ * is charged by one rule of the company's own (ADR 0222, Colly): a day price, a week out charged as three days and a
+ * month as eight. The other three stay for quotes made before, a line charged as Current RMS charged it, and packages.
  */
-export const RATE_RULES = ['daily', 'week3', 'weekly'] as const
+export const RATE_RULES = ['month8', 'daily', 'week3', 'weekly'] as const
 export type RateRule = (typeof RATE_RULES)[number]
-export const RATE_LABELS: Record<RateRule, string> = { daily: 'Daily', week3: '3 Day Week', weekly: 'Weekly' }
+export const RATE_LABELS: Record<RateRule, string> = { month8: '3 Day Week, 8 Day Month', daily: 'Daily', week3: '3 Day Week', weekly: 'Weekly' }
 /** What the price is for, as a line says it: "€55.00 a day", "€120.00 a week". */
-export const RATE_UNIT: Record<RateRule, 'day' | 'week'> = { daily: 'day', week3: 'day', weekly: 'week' }
+export const RATE_UNIT: Record<RateRule, 'day' | 'week'> = { month8: 'day', daily: 'day', week3: 'day', weekly: 'week' }
 
-/** What's charged for so many days out under a rule: days for Daily and 3 Day Week, weeks for Weekly. */
+/** The rule every product is charged by (ADR 0222): only its day price is set. */
+export const PRODUCT_RULE: RateRule = 'month8'
+/** Days charged for a week out, and for a month (ADR 0222, Colly, 30 November 2026). */
+export const WEEK_CHARGED_DAYS = 3
+export const MONTH_CHARGED_DAYS = 8
+/** The days a month out is, for the month's eight. */
+export const MONTH_DAYS = 30
+
+/** A product's price for a day, a week and a month (ADR 0222), from its day price. */
+export const hireRates = (dayCents: number) => ({ day: dayCents, week: dayCents * WEEK_CHARGED_DAYS, month: dayCents * MONTH_CHARGED_DAYS })
+
+/** What's charged for so many days out under a rule: days for Daily, 3 Day Week and Day, week, month; weeks for Weekly. */
 export function chargedFor(rule: RateRule, out: number): number {
   const days = Math.max(0.5, out)
   if (rule === 'weekly') return Math.ceil(days / 7)
   if (rule === 'week3') return 3 * Math.floor(days / 7) + Math.min(3, Math.ceil(days % 7))
+  if (rule === 'month8') {
+    // Each whole month out is eight days; what's left is three days a week and the odd days up to three, never more than a month's.
+    const left = days % MONTH_DAYS
+    const inWeeks = WEEK_CHARGED_DAYS * Math.floor(left / 7) + Math.min(WEEK_CHARGED_DAYS, left % 7)
+    return MONTH_CHARGED_DAYS * Math.floor(days / MONTH_DAYS) + Math.min(MONTH_CHARGED_DAYS, inWeeks)
+  }
   return days
 }
 

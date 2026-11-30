@@ -62,6 +62,7 @@ import { RackDesigner } from './RackDesigner.tsx'
 import { BringInPurchasesScreen, PurchaseScreen, PurchasesScreen } from './Purchases.tsx'
 import { asksLength, LengthField, LengthTidyScreen } from './CableLength.tsx'
 import { RacksScreen, sizeFrom, SizeFields, sizeTypedOf, suppliersOf, whoseFrom, WhoseFields, whoseTypedOf } from './Racks.tsx'
+import { PackagesScreen } from './Packages.tsx'
 import './stock.css'
 import { PLACES, STOCK, type Trail } from '../Up.tsx'
 import { StockViews } from '../Views.tsx'
@@ -84,7 +85,8 @@ import { LongOverdue, splitStillOut, StillOutRow } from './StillOut.tsx'
  * #stock/item/<id>, #stock/place/<id>), a run of labels on its own
  * (#stock/labels/<id>), and a count's on #stock/count/<id> (ADR 0030).
  * The company's vehicles are along the row too (#stock/vehicles), each on
- * #stock/vehicles/<id> (ADR 0047). Racks are along it too (#stock/racks, ADR 0074), and the purchase list
+ * #stock/vehicles/<id> (ADR 0047). Racks are along it too (#stock/racks, ADR 0074), and packages beside them
+ * (#stock/packages, ADR 0116; once on Money's price list, which links across), and the purchase list
  * (#stock/buy, each request on #stock/buy/<id>, a list brought in at #stock/buy/bring-in; ADR 0077).
  * The stock list is brought in at #stock/import (ADR 0026).
  * Everything works with no signal and syncs later, like the rest of the app.
@@ -104,6 +106,7 @@ export function StockScreen() {
   if (hash === '#stock/count') return <CountScreen view={view} />
   if (hash === '#stock/vehicles') return <VehiclesScreen view={view} />
   if (hash === '#stock/racks') return <RacksScreen view={view} />
+  if (hash === '#stock/packages') return <PackagesScreen view={view} />
   if (hash === '#stock/lengths') return <LengthTidyScreen view={view} />
   if (hash === '#stock/buy') return <PurchasesScreen view={view} />
   if (hash === '#stock/buy/bring-in') return <BringInPurchasesScreen view={view} />

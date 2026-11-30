@@ -1,4 +1,4 @@
-import { deleteTyped, deleteWord, mergeDraft, QUOTE_SETTINGS_ID, rmsPricePlan, rmsPriceWrites, roleKey, type CommandArgs, type PriceHere, type Quote, type RateRule, type RmsProductPrice } from '@sh/shared'
+import { deleteTyped, deleteWord, mergeDraft, PRODUCT_RULE, QUOTE_SETTINGS_ID, rmsPricePlan, rmsPriceWrites, roleKey, type CommandArgs, type PriceHere, type Quote, type RateRule, type RmsProductPrice } from '@sh/shared'
 import { emit, emitRemoved, Refused, type Ctx } from '../kernel.ts'
 import { getTimesheet } from '../crew/timesheets.ts'
 import { getClient, getProject } from '../projects/store.ts'
@@ -344,43 +344,22 @@ export const financeHandlers: { [N in FinanceCommand]: Handler<N> } = {
       if (gone.length) await emitRemoved(ctx, 'productPrice', a.modelId)
       return
     }
-    // Set here by hand, so a fill-in from Current RMS keeps it (ADR 0132).
+    // Set here by hand, so a fill-in from Current RMS keeps it (ADR 0132). A day price, by the one rule every product is
+    // charged by (ADR 0222), whatever rule an older device sends.
     await ctx.tx.query(
-      `INSERT INTO product_prices (model_id, day_cents) VALUES ($1, $2) ON CONFLICT (model_id) DO UPDATE SET day_cents = EXCLUDED.day_cents, from_rms = false`,
-      [a.modelId, a.dayCents]
+      `INSERT INTO product_prices (model_id, day_cents, rate) VALUES ($1, $2, $3)
+       ON CONFLICT (model_id) DO UPDATE SET day_cents = EXCLUDED.day_cents, rate = EXCLUDED.rate, from_rms = false`,
+      [a.modelId, a.dayCents, PRODUCT_RULE]
     )
-    // Left as it was by a change that doesn't say it, as one from an app older than rules doesn't (ADR 0085).
-    if (a.rate !== undefined) await ctx.tx.query('UPDATE product_prices SET rate = $2 WHERE model_id = $1', [a.modelId, a.rate])
     await emit(ctx, 'productPrice', a.modelId, await getProductPrice(ctx.tx, a.modelId))
   },
 
   /**
-   * Each priced product's rule from the quotes read from Current RMS (ADR 0085): the rate definition its lines were
-   * charged by most, matched by the product's name or one of its other names. Unless asked for all, only those with no
-   * rule chosen yet, so one the office chose stays.
+   * Each priced product's rule from the quotes read from Current RMS (ADR 0085), until every product was charged by the
+   * one rule (ADR 0222): an older device's press is turned down in words.
    */
-  async 'price.rulesFromRms'(ctx, a) {
-    const { rows } = await ctx.tx.query<{ model_id: string; rule: string }>(
-      `WITH names AS (
-         SELECT m.id, lower(m.name) AS name FROM models m JOIN product_prices pp ON pp.model_id = m.id
-         UNION SELECT m.id, lower(alias) FROM models m JOIN product_prices pp ON pp.model_id = m.id, jsonb_array_elements_text(m.aliases) AS alias
-       ),
-       counted AS (
-         SELECT n.id, l.rate_definition, count(*) AS c,
-                row_number() OVER (PARTITION BY n.id ORDER BY count(*) DESC, l.rate_definition) AS rank
-         FROM names n JOIN rms_lines l ON lower(l.name) = n.name
-         WHERE l.rate_definition IN ('Daily Rate', '3 Day Week Rate', 'Weekly Rate')
-         GROUP BY n.id, l.rate_definition
-       )
-       SELECT c.id AS model_id, c.rate_definition AS rule FROM counted c JOIN product_prices pp ON pp.model_id = c.id
-       WHERE c.rank = 1 ${a.all ? '' : 'AND pp.rate IS NULL'}`
-    )
-    const RULE: Record<string, RateRule> = { 'Daily Rate': 'daily', '3 Day Week Rate': 'week3', 'Weekly Rate': 'weekly' }
-    for (const r of rows) {
-      const rule = RULE[r.rule]!
-      const { rows: changed } = await ctx.tx.query('UPDATE product_prices SET rate = $2 WHERE model_id = $1 AND rate IS DISTINCT FROM $2 RETURNING 1', [r.model_id, rule])
-      if (changed.length) await emit(ctx, 'productPrice', r.model_id, await getProductPrice(ctx.tx, r.model_id))
-    }
+  async 'price.rulesFromRms'() {
+    throw new Refused({ code: 'conflict', message: 'Every product is charged by its day price now: a week as 3 days, a month as 8. Load the new version.' })
   },
 
   /**

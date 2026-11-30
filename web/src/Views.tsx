@@ -109,7 +109,9 @@ export function ViewChoice<K extends string>({ label, choices, current, onChoose
 export function StockViews({ view, current }: { view: View; current: string }) {
   const department = useMyKitDepartment()
   const lists = standing(view, useToday(), { department: department || undefined })
-  const mayStock = useAccess().can('stock')
+  const access = useAccess()
+  const mayStock = access.can('stock')
+  const mayMoney = access.can('money')
   const count = (n: number) => (mayStock ? n : 0)
   // Vehicles whose road checks have run out: they can't be booked until someone updates them (ADR 0047).
   const vehicles = new Set(view.vehicles.reminders.filter((r) => r.ranOut && r.kind !== 'service').map((r) => r.vehicle.id)).size
@@ -121,6 +123,9 @@ export function StockViews({ view, current }: { view: View; current: string }) {
         { key: 'catalogue', href: '#stock', label: 'Catalogue' },
         { key: 'places', href: '#stock/places', label: 'Places' },
         { key: 'racks', href: '#stock/racks', label: 'Racks' },
+        // Named sets of kit to put on a quote in one go (ADR 0116), beside racks as the other set of kit built once and used again.
+        // Their prices are money's, so they're for whoever sees money, as the price list was.
+        ...(mayMoney ? [{ key: 'packages', href: '#stock/packages', label: 'Packages' }] : []),
       ]}
       more={[
         { key: 'labels', href: '#stock/labels', label: 'Labels' },

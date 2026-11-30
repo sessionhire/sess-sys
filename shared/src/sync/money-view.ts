@@ -21,6 +21,7 @@ import {
   type KitToQuote,
   type Package,
   type ProductPrice,
+  PRODUCT_RULE,
   type Quote,
   type QuoteEmail,
   type QuoteEntities,
@@ -129,7 +130,7 @@ export interface MoneyView {
   quote(id: string): QuoteView | undefined
   /** A product's day price, a role's, a client's discount: undefined for none set. */
   productPrice(modelId: string): number | undefined
-  /** A product's rate rule (ADR 0085): undefined for none set, which charges it by the day. */
+  /** A product's rate rule: since ADR 0222 the one every product is charged by, a week as three days and a month as eight. */
   productRate(modelId: string): RateRule | undefined
   rolePrice(role: string): number | undefined
   discountOf(clientId: string | null | undefined): number | undefined
@@ -310,9 +311,8 @@ export function moneyView(
         const a = m.args as CommandArgs<'price.product'>
         if (a.dayCents === null) products.delete(a.modelId)
         else {
-          // A change that doesn't say the rule keeps it, as the server does (ADR 0085).
-          const rate = a.rate ?? products.get(a.modelId)?.rate
-          products.set(a.modelId, { id: a.modelId, dayCents: a.dayCents, ...(rate ? { rate } : {}), pending: true })
+          // Every product by the one rule, as the server sets it (ADR 0222).
+          products.set(a.modelId, { id: a.modelId, dayCents: a.dayCents, rate: PRODUCT_RULE, pending: true })
         }
         gone.product.add(a.modelId)
         break
@@ -549,7 +549,8 @@ export function moneyView(
     currentOf,
     quote: (id) => views.get(id),
     productPrice: (modelId) => products.get(modelId)?.dayCents,
-    productRate: (modelId) => products.get(modelId)?.rate,
+    // Every product by the one rule (ADR 0222), whatever an older price's rule was.
+    productRate: () => PRODUCT_RULE,
     packages: [...packages.values()].sort((a, b) => a.name.localeCompare(b.name, 'en-IE')),
     package: (id) => packages.get(id),
     rolePrice: (role) => roles.get(roleKey(role))?.dayCents,
