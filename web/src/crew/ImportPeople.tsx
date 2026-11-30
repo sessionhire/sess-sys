@@ -6,7 +6,7 @@ import {
   emailFromFile,
   euro,
   importCounts,
-  levelLine,
+  vettingLine,
   NAME_HINT,
   parseEuro,
   PHONE_HINT,
@@ -211,7 +211,7 @@ function Preview(p: {
         {p.preview.officeDomain === null ? (
           <p className="warn-line">No office email is set in Admin, so everyone comes in as a freelancer. Set it first to have company emails come in as staff.</p>
         ) : (
-          <p className="hint">New people with emails at {p.preview.officeDomain} come in as staff; the rest as freelancers, their levels from Preferred and Onboarded. Anyone already here keeps the office's kind, level and day rate.</p>
+          <p className="hint">New people with emails at {p.preview.officeDomain} come in as staff; the rest as freelancers, with Preferred and Onboarded as a first grade on each skill (Mid and Junior) until you grade them. Anyone already here keeps the office's kind, level and day rate.</p>
         )}
         {leaving ? (
           <Confirm
@@ -310,7 +310,7 @@ function RowCard({
       : [
           r.kind === 'staff' ? 'Staff' : 'Freelancer',
           r.department ?? 'no department',
-          levelLine(r.level),
+          vettingLine(r.level),
           r.skills.length ? plural(r.skills.length, 'skill', 'skills') : null,
           rate.reason === undefined && rate.cents !== null ? `${euro(rate.cents)}/day` : null,
           r.company ? companyLine(r) : null,
@@ -318,7 +318,7 @@ function RowCard({
           ...aboutThem(r),
         ]
   ).filter(Boolean)
-  const keeps = person && [person.kind === 'staff' ? 'Staff' : 'Freelancer', levelLine(person.level), person.dayRateCents != null ? `${euro(person.dayRateCents)}/day` : 'no day rate'].join(', ')
+  const keeps = person && [person.kind === 'staff' ? 'Staff' : 'Freelancer', vettingLine(person.level), person.dayRateCents != null ? `${euro(person.dayRateCents)}/day` : 'no day rate'].filter(Boolean).join(', ')
   return (
     <li className={r.skip ? 'is-off' : 'is-on'} aria-label={`Row ${r.row}`}>
       <div className="head">

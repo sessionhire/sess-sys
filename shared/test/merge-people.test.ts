@@ -82,6 +82,8 @@ describe('the one person', () => {
       dayRateCents: 25000,
       notes: 'Has a van.',
       level: 3,
+      // The higher grade of each skill, each one's old level standing for their own skills (ADR 0234).
+      skillGrades: { audio: 3, lx: 3 },
       certificates: { 'first-aid': { held: true, expires: '2027-01-01', note: '' } },
       linkToken: into.linkToken,
     })

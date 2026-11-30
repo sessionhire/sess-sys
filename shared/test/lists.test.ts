@@ -139,15 +139,20 @@ describe('people', () => {
     expect(listed(people, peopleFilters(people), peopleSorts(() => 0), { sort: 'name', filters: { department: NO_DEPARTMENT_KEY } }).map((p) => p.name)).toEqual(['Cara Allen'])
   })
 
-  it('sorts by last name, level and bookings ahead', () => {
+  it('sorts by last name and bookings ahead, and no longer by level (ADR 0234)', () => {
     const s = peopleSorts((p) => (p.name === 'Cara Allen' ? 2 : 0))
     expect(listed(people, [], s, { sort: 'surname', filters: {} }).map((p) => p.name)).toEqual(['Cara Allen', 'Brian Byrne', 'Áine Walsh'])
-    expect(listed(people, [], s, { sort: 'level', filters: {} })[0]!.name).toBe('Brian Byrne')
+    expect(s.map((x) => x.key)).not.toContain('level')
     expect(listed(people, [], s, { sort: 'booked', filters: {} })[0]!.name).toBe('Cara Allen')
   })
 
-  it('offers only the levels in use', () => {
-    expect(peopleFilters(people)[2]!.options.map((o) => o.key)).toEqual(['1', '3'])
+  it('offers vetted or not only while someone is an applicant', () => {
+    expect(peopleFilters(people).map((f) => f.key)).toEqual(['department', 'kind'])
+    const withApplicant = [...people, person('Dara Quinn', { level: 0 })]
+    const vetted = peopleFilters(withApplicant)[2]!
+    expect(vetted.options.map((o) => o.label)).toEqual(['Applicants, not vetted', 'Vetted'])
+    expect(listed(withApplicant, peopleFilters(withApplicant), peopleSorts(() => 0), { sort: 'name', filters: { level: '0' } }).map((p) => p.name)).toEqual(['Dara Quinn'])
+    expect(listed(withApplicant, peopleFilters(withApplicant), peopleSorts(() => 0), { sort: 'name', filters: { level: '1' } })).toHaveLength(3)
   })
 })
 

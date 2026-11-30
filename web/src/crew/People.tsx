@@ -8,9 +8,9 @@ import {
   DEFAULT_LEVEL,
   euro,
   euroText,
-  levelLabel,
-  levelLine,
-  LEVELS,
+  gradeOf,
+  GRADE_LABELS,
+  vettingLine,
   newId,
   parseEuro,
   tidyDepartment,
@@ -113,9 +113,10 @@ export function PersonRow({ person, crew }: { person: PersonView; crew: CrewView
               person.kind === 'staff' ? (person.role ? ROLE_LABELS[person.role] : 'Staff') : 'Freelancer',
               person.department,
               // The office's, and not sent to staff crew or freelancers (audit, 5 November 2026, finding 44).
-              person.levelHidden ? null : levelLine(person.level),
+              person.levelHidden ? null : vettingLine(person.level),
               person.kind === 'staff' && person.approvesLeave ? 'approves time off' : null,
-              person.skills.join(', '),
+              // Each skill with its grade (ADR 0234), for those the grades are sent to.
+              person.skills.map((s) => { const g = person.levelHidden ? null : gradeOf(person, s); return g ? `${s} (${GRADE_LABELS[g]})` : s }).join(', '),
               // A rate this device isn't sent (ADR 0046) isn't said in the list; their page says it's hidden.
               person.dayRateCents !== null && !person.rateHidden ? `own rate ${euro(person.dayRateCents)}/day` : null,
             ]
@@ -264,7 +265,7 @@ export function PersonForm({
   // neither shows nor sends them, and the server keeps what it has.
   const readsDetails = !initial?.detailsHidden
   const [aboutOpen] = useState(() => !!initial && !!(initial.homeAddress || initial.emergencyContact || initial.dietary))
-  const [moreOpen] = useState(() => !!initial && (!!initial.department || !!initial.knownAs || initial.level !== DEFAULT_LEVEL || Object.values(initial.certificates).some((c) => c && (c.held !== null || !!c.expires || !!c.note))))
+  const [moreOpen] = useState(() => !!initial && (!!initial.department || !!initial.knownAs || initial.level === APPLICANT_LEVEL || Object.values(initial.certificates).some((c) => c && (c.held !== null || !!c.expires || !!c.note))))
   const listId = useId()
   const { run, error, refuse } = useAct()
   const [badEmail, setBadEmail] = useState(false)
@@ -477,7 +478,7 @@ export function PersonForm({
         </details>
       )}
       <details className="wide more" open={moreOpen}>
-        <summary>More: department, level, certificates</summary>
+        <summary>More: department, certificates</summary>
         <div className="more-grid">
           <label>
             Department <input list={listId} value={f.department} onChange={set('department')} placeholder="Audio, LX…" maxLength={60} />
@@ -490,16 +491,17 @@ export function PersonForm({
           <label>
             Known as <input value={f.knownAs} onChange={set('knownAs')} placeholder="The name they go by" maxLength={100} />
           </label>
-          <label className="wide">
-            Level
-            <select value={f.level} onChange={set('level')}>
-              {LEVELS.map((n) => (
-                <option key={n} value={n}>
-                  {levelLabel(n)}
-                </option>
-              ))}
-            </select>
-            <small>{Number(f.level) === APPLICANT_LEVEL ? 'An applicant, not vetted yet: out of the Offer to… picker unless asked for.' : 'Higher is more preferred. 1 is known.'}</small>
+          {/* What is left of the level since grades on skills took its place (ADR 0234): vetted or not. Unticking keeps the level they had. */}
+          <label className="wide tick">
+            <input
+              type="checkbox"
+              checked={Number(f.level) === APPLICANT_LEVEL}
+              onChange={(e) => setF({ ...f, level: String(e.target.checked ? APPLICANT_LEVEL : Math.max(initial?.level ?? DEFAULT_LEVEL, DEFAULT_LEVEL)) })}
+            />
+            <span>
+              An applicant, not vetted yet
+              <small>Out of the Offer to… picker unless asked for, until you untick this.</small>
+            </span>
           </label>
           {CERTIFICATE_KINDS.map((kind) => (
             <div className="cert wide" key={kind}>

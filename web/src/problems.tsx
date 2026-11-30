@@ -1,4 +1,4 @@
-import { dayLabel, DEPARTMENT_LABELS, levelLabel, normaliseNumber, quoteNumberLabel, ROLE_LABELS, spanLabel, STEP_LABELS, type JobStep, type Department, type Mutation, type Role, type View, shownName } from '@sh/shared'
+import { dayLabel, DEPARTMENT_LABELS, GRADE_LABELS, isGrade, levelLabel, normaliseNumber, quoteNumberLabel, ROLE_LABELS, spanLabel, STEP_LABELS, type JobStep, type Department, type Mutation, type Role, type View, shownName } from '@sh/shared'
 import { attachmentTitleInSentence, titleInSentence } from '@sh/shared'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { reasonOf } from './act.tsx'
@@ -348,7 +348,12 @@ function describer(view: View): (m: Mutation) => string {
         return `Turn down ${view.applications.get(str(a.id, ''))?.name ?? 'an application'}`
       case 'person.level':
         // An erased person's level went with the rest of their details (ADR 0027).
+        if (a.level === 0) return `Mark ${person(a.id)} as an applicant, not vetted`
+        if (a.level === 1) return `Mark ${person(a.id)} as vetted`
         return `Move ${person(a.id)} to ${typeof a.level === 'number' ? levelLabel(a.level) : 'another level'}`
+      case 'person.grade':
+        if (typeof a.skill !== 'string') return `Grade ${person(a.id)} at one of their skills`
+        return isGrade(a.grade) ? `Grade ${person(a.id)} as ${a.skill}: ${GRADE_LABELS[a.grade]}` : `Clear ${person(a.id)}'s grade as ${a.skill}`
       case 'person.newLink':
         return `Give ${person(a.id)} a new private link`
       case 'person.archive':

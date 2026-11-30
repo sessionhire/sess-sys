@@ -13,8 +13,8 @@ export {
   departmentInWords,
   departmentOfPeople,
   levelLabel,
-  levelLine,
   LEVELS,
+  vettingLine,
   sameDepartment,
   tidyDepartment,
 } from './crew-departments.ts'
@@ -102,6 +102,8 @@ export function departmentForRole(
 /** How much the notes hold; the crew list's notes are added to fit it. */
 export const NOTES_LENGTH = 2000
 const level = whole(0, 5, 'The level')
+/** Grades by skill (ADR 0234), under each skill in small letters: 1 to 5, or 0 for one whose grade was cleared. */
+const skillGrades = z.record(z.string().min(1).max(60), whole(0, 5, 'The grade'))
 
 /** How a freelancer works for us: as a sole trader or through a company (ADR 0184). */
 export const TRADES_AS = ['sole-trader', 'company'] as const
@@ -191,6 +193,11 @@ export const person = z.object({
   /** The profile (ADR 0025). Each defaults so records synced before it existed read as not set. */
   department: department.default(null),
   level: level.default(DEFAULT_LEVEL),
+  /**
+   * How well they do each of their skills (ADR 0234), which took the level's place: read through gradeOf, which falls back on
+   * what an old level stands for. Missing on records synced before it existed, and left out for a reader the level is hidden from.
+   */
+  skillGrades: skillGrades.optional(),
   knownAs: knownAs.default(null),
   certificates: certificates.default({}),
   company: company.nullable().default(null),
@@ -544,6 +551,8 @@ export const crewCommandSchemas = {
     /** The profile (ADR 0025), likewise: anything left out keeps what the server has. */
     department: department.optional(),
     level: level.optional(),
+    /** Grades by skill (ADR 0234); left out keeps what the server has, less those of skills taken off. */
+    skillGrades: skillGrades.optional(),
     knownAs: knownAs.optional(),
     certificates: certificates.optional(),
     company: company.nullable().optional(),
@@ -559,8 +568,10 @@ export const crewCommandSchemas = {
      */
     keepEmail: z.boolean().optional(),
   }),
-  /** Move a person up or down a level from their card, so the history says so by name (ADR 0025). */
+  /** Whether a person is vetted (ADR 0025, 0232): 0 is an applicant nobody has vetted, 1 is vetted. Its own command, so the history says so by name. */
   'person.level': z.object({ id, level }),
+  /** Grade one of a person's skills (ADR 0234), or clear its grade with 0, so the history says who was graded at what. */
+  'person.grade': z.object({ id, skill: needed(60, 'A skill', 'A skill'), grade: whole(0, 5, 'The grade') }),
   /** Replace a person's private link, so the old one stops working. */
   'person.newLink': z.object({ id }),
   /** A member of staff's role (ADR 0034). Only a director, once roles are on; there is always one director after that. */

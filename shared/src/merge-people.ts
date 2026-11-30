@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { CERTIFICATE_KINDS, HOLDING, nameParts, NOTES_LENGTH, type Certificate, type Certificates, type Offer, type OfferStatus, type Person } from './crew.ts'
 import { phoneDigits } from './crew-import.ts'
+import { gradeOf, gradesCombined, NOT_GRADED, skillKey } from './grades.ts'
 import { nameFromEmail, nameKey } from './import.ts'
 
 /**
@@ -130,6 +131,8 @@ export function mergedPerson(into: Person, from: readonly Person[]): Person {
     approvesLeave: into.kind === 'staff' && all.some((p) => p.approvesLeave),
     department: first((p) => p.department),
     level: Math.max(...all.map((p) => p.level)),
+    // The higher grade of each skill (ADR 0234), each person's old level counted as it stood for theirs.
+    skillGrades: gradesCombined(all.map((p) => Object.fromEntries(p.skills.map((s) => [skillKey(s), gradeOf(p, s) ?? NOT_GRADED])))),
     knownAs: first((p) => p.knownAs),
     certificates,
     company: first((p) => p.company),

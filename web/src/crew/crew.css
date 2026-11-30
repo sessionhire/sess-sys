@@ -112,6 +112,43 @@ body:has(.foot-dock:not(:empty)) { padding-bottom: calc(68px + 112px + env(safe-
 
 /* The profile (ADR 0025): the department filter over the list, the level on a card, what they've worked, the form's "More", and the picker's applicants tick. */
 .crew .dept-filter { justify-self: start; }
+/* Grades on skills (ADR 0234). A grade is a fact about someone, not a state, so it's drawn in plain ink: bars that rise, filled up to
+   the grade, always beside its word. A skill is a button the height of any other; the one open is ringed in the accent, as "you" is. A
+   skill not graded has a dashed edge, the system's mark for there-but-not-yet. */
+.grade-bars { display: inline-grid; grid-auto-flow: column; align-items: end; gap: var(--ds-space-half); height: var(--ds-space-3); flex: none; }
+.grade-bars i { width: var(--ds-space-1); border-radius: 1px; background: var(--field-line); opacity: .5; }
+.grade-bars i:nth-child(1) { height: 4px; }
+.grade-bars i:nth-child(2) { height: 6px; }
+.grade-bars i:nth-child(3) { height: 8px; }
+.grade-bars i:nth-child(4) { height: 10px; }
+.grade-bars i:nth-child(5) { height: 12px; }
+.grade-bars[data-grade='1'] i:nth-child(-n + 1), .grade-bars[data-grade='2'] i:nth-child(-n + 2), .grade-bars[data-grade='3'] i:nth-child(-n + 3), .grade-bars[data-grade='4'] i:nth-child(-n + 4), .grade-bars[data-grade='5'] i { background: currentColor; opacity: 1; }
+.grade-chips { display: flex; flex-wrap: wrap; gap: var(--ds-space-2); list-style: none; margin: 0; padding: 0; }
+.grade-chips li { min-width: 0; max-width: 100%; }
+.crew .grade-chip { display: inline-flex; align-items: center; gap: var(--ds-space-2); max-width: 100%; min-height: 44px; padding-block: 0; padding-inline: var(--ds-space-3); border-radius: var(--radius-full); font-weight: 400; font-size: var(--text-small); color: var(--ink); text-align: start; }
+.crew .grade-chip b { font-weight: 600; overflow-wrap: anywhere; }
+.crew .grade-chip > span:last-child { color: var(--muted); white-space: nowrap; }
+.crew .grade-chip[data-graded='no'] { border-style: dashed; }
+.crew .grade-chip[aria-expanded='true'] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.grader { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--group); padding: var(--inset-box); border: 1px solid var(--line); border-radius: var(--radius-box); background: var(--bg); }
+.grader p { margin: 0; }
+.grader-head { display: flex; justify-content: space-between; align-items: center; gap: var(--ds-space-3); }
+.grader-saved { display: inline-flex; align-items: center; gap: var(--ds-space-1); color: var(--good); font-size: var(--text-hint); font-weight: 600; white-space: nowrap; }
+.grader-saved .icon { width: 16px; height: 16px; stroke-width: 3; }
+.grader .hint b { color: var(--ink); font-weight: 600; }
+.crew .grader > button.link { justify-self: start; }
+/* One of five, all in view: the Views switcher's look, a radio group underneath. Five fit a 320px phone as words over bars. */
+.grade-pick { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--ds-space-1); padding: var(--ds-space-1); background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-card); }
+.crew .grade-pick button { display: grid; justify-items: center; align-content: center; gap: var(--ds-space-1); min-width: 0; min-height: 56px; padding: 0 var(--ds-space-half); border: 0; background: transparent; color: var(--muted); font-size: var(--text-hint); font-weight: 700; white-space: nowrap; }
+.crew .grade-pick button[aria-checked='true'] { background: var(--ink); color: var(--bg); }
+.crew .grade-pick button[aria-checked='true'] .grade-bars i { background: currentColor; }
+/* Where five words don't fit side by side (a 320px phone: "Trainee" would clip), they stack, one a row, bars then word. Asked of the
+   part's own width, not the page's, so it holds wherever the card is put. */
+.grader { container-type: inline-size; }
+@container (max-width: 279px) {
+  .grade-pick { grid-template-columns: minmax(0, 1fr); }
+  .crew .grade-pick button { grid-auto-flow: column; justify-content: start; justify-items: start; align-items: center; gap: var(--ds-space-3); min-height: 44px; padding-inline: var(--ds-space-3); font-size: var(--text-small); }
+}
 .crew .level-pick { display: flex; gap: var(--ds-space-2); align-items: center; font-size: var(--text-hint); color: var(--muted); }
 .crew .level-pick select { min-width: 9em; }
 .crew .more-grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--ds-space-2); align-items: end; padding-top: var(--ds-space-1); }

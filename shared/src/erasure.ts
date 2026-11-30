@@ -173,6 +173,7 @@ export function erasedPerson(p: Pick<Person, 'id' | 'kind' | 'name'> & Partial<P
     otherEmails: [],
     phone: null,
     skills: [],
+    skillGrades: {},
     dayRateCents: null,
     notes: '',
     linkToken: '',
@@ -225,6 +226,8 @@ export const PERSON_COMMANDS: Partial<Record<CommandName | DocumentAction | OwnC
     keep: (a) => ({ id: a.id, ...(a.email !== undefined ? { email: null } : {}), ...(a.phone !== undefined ? { phone: null } : {}) }),
   },
   'person.level': { names: { field: 'id' }, refused: true, keep: only('id') },
+  // What they were graded at went with their skills (ADR 0234).
+  'person.grade': { names: { field: 'id' }, refused: true, keep: only('id') },
   // Whether they get offers on WhatsApp (ADR 0125): a choice, kept as it was.
   'person.whatsapp': { names: { field: 'id' }, refused: true, keep: as },
   'person.newLink': { names: { field: 'id' }, refused: true, keep: as },

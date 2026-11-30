@@ -109,15 +109,15 @@ test('applying on the Apply page, then taken on or turned down under Crew › Ap
   await office.goto('/#crew/people')
   await office.getByRole('searchbox').first().fill(`Test${id}`)
   const main = office.getByRole('main')
-  await expect(main.getByRole('link', { name: new RegExp(`Fionn Test${id}.*Level 0 \\(applicant\\)`) })).toBeVisible()
+  await expect(main.getByRole('link', { name: new RegExp(`Fionn Test${id}.*Applicant, not vetted`) })).toBeVisible()
   await expect(main.getByText(`Saoirse Test${id}`)).toHaveCount(0)
 
   // Their payment details came with them, masked until asked for in full (ADR 0193).
   await main.getByRole('link', { name: new RegExp(`Fionn Test${id}`) }).click()
   // His page says he's new and not vetted, with his own page ready to send from this phone, the words filled in (gap 6).
   const fresh = office.getByRole('region', { name: 'New on the crew list' })
-  await expect(fresh).toContainText('Level 0 (applicant): not vetted yet')
-  await expect(fresh.getByRole('button', { name: 'Move up to Level 1' })).toBeVisible()
+  await expect(fresh).toContainText('An applicant, not vetted yet')
+  await expect(fresh.getByRole('button', { name: 'Mark as vetted' })).toBeVisible()
   const whatsapp = decodeURIComponent((await fresh.getByRole('link', { name: 'WhatsApp' }).getAttribute('href')) ?? '')
   expect(whatsapp).toContain('Hi Fionn, thanks for applying to work with Session Hire')
   const own = whatsapp.match(/https?:\/\/\S+\/f\/[A-Za-z0-9_-]+/)?.[0] ?? ''

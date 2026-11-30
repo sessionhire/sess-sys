@@ -1,4 +1,4 @@
-import { APPLICANT_LEVEL, DEFAULT_LEVEL, levelLine, notVetted, type ApplicantEmailNotGone, listHeading, STANDING_HEADINGS, APPLICATION_KEPT_MONTHS, APPLICATION_WARN_DAYS, applicationGoesOn, irishToday, newId, phoneShown, TRADES_AS_LABELS, type ApplicationView, type OfficeView, type View } from '@sh/shared'
+import { DEFAULT_LEVEL, notVetted, type ApplicantEmailNotGone, listHeading, STANDING_HEADINGS, APPLICATION_KEPT_MONTHS, APPLICATION_WARN_DAYS, applicationGoesOn, irishToday, newId, phoneShown, TRADES_AS_LABELS, type ApplicationView, type OfficeView, type View } from '@sh/shared'
 import { useState } from 'react'
 import { Confirm, Refusal, useAct } from '../act.tsx'
 import { Empty } from '../Empty.tsx'
@@ -118,7 +118,7 @@ function NotVetted({ view }: { view: View }) {
   return (
     <section className="card" aria-label="Taken on, not vetted yet">
       <Heading icon="people">Taken on, not vetted yet ({people.length})</Heading>
-      <p className="hint">At {levelLine(APPLICANT_LEVEL)} they're on the crew list and out of Offer to…. Move someone up once you're happy to offer them work.</p>
+      <p className="hint">As applicants they're on the crew list and out of Offer to…. Mark someone as vetted once you're happy to offer them work.</p>
       <ul className="plain not-vetted">
         {people.map((p) => (
           <li key={p.id}>
@@ -127,7 +127,7 @@ function NotVetted({ view }: { view: View }) {
             </a>
             <small>{[p.department, p.skills.slice(0, 3).join(', ')].filter(Boolean).join(' · ') || 'No department or skills yet'}</small>
             <button type="button" onClick={() => void run(() => client.mutate('person.level', { id: p.id, level: DEFAULT_LEVEL }))}>
-              Move up<span className="sr-only"> {p.name}</span>
+              Mark as vetted<span className="sr-only">: {p.name}</span>
             </button>
           </li>
         ))}
@@ -190,7 +190,7 @@ function ApplicationCard({ a, mayDecide, emails }: { a: ApplicationView; mayDeci
           id: `taken-${a.id}`,
           title: `Took on ${a.name}`,
           // What happens next is on their page (user flows of 24 November 2026, gap 6): their link to send, and moving them up.
-          body: `On the Crew tab as an applicant, Level 0: out of Offer to… until you move them up a level. ${emails ? 'They’re emailed the link to their page.' : 'Open their page to send them their link.'}`,
+          body: `On the Crew tab as an applicant: out of Offer to… until you mark them as vetted. ${emails ? 'They’re emailed the link to their page.' : 'Open their page to send them their link.'}`,
           href: `#crew/person/${personId}`,
           action: 'Open',
         })

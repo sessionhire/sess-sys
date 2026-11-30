@@ -7,8 +7,7 @@ import {
   daysLabel,
   eachDay,
   euro,
-  levelLine,
-  LEVELS,
+  vettingLine,
   newId,
   type CallView,
   type OfferView,
@@ -19,7 +18,7 @@ import {
   TIME_GROUPS,
 } from '@sh/shared'
 import { DriveRows } from './DriveRows.tsx'
-import { drivesOf, DEFAULT_LEVEL, firstName, levelLabel, notVetted, TRADING_NAME, welcomeWords, CERTIFICATE_SOON_DAYS, certificateName, daysBetween, dayLabel, whatsappNumber } from '@sh/shared'
+import { drivesOf, DEFAULT_LEVEL, firstName, notVetted, TRADING_NAME, welcomeWords, CERTIFICATE_SOON_DAYS, certificateName, daysBetween, dayLabel, whatsappNumber } from '@sh/shared'
 import { holdsARole, ROLE_LABELS, ROLE_LINES, ROLES, roleOfPerson, signInAbility, soonestFirst, type Role } from '@sh/shared'
 import { useEffect, useId, useRef, useState } from 'react'
 import { Confirm, Refusal, useAct } from '../act.tsx'
@@ -47,6 +46,7 @@ import { useFeedAddress } from './feed.ts'
 import { OwnCalendarCard } from './OwnCalendar.tsx'
 import { PersonPhoto } from './PersonPhoto.tsx'
 import { useHoldTheDay } from './reach.tsx'
+import { SkillGrades, showsGrades } from './SkillGrades.tsx'
 
 /**
  * One person on a page of their own (#crew/person/<id>): who they are and
@@ -131,6 +131,7 @@ export function PersonScreen({
         {part === 'details' && (
           <>
             <Who person={person} view={view} />
+            <SkillGrades person={person} crew={view.crew} mayCrew={access.can('crew')} />
             <PaymentCard person={person} />
             <IdentityCard person={person} />
             <SignOutEverywhere person={person} />
@@ -154,12 +155,12 @@ export function PersonScreen({
   )
 }
 
-/** Under their name: staff or freelancer, department and level, and the name they go by. */
+/** Under their name: staff or freelancer, department, an applicant not vetted yet, and the name they go by. */
 function WhoLine({ person }: { person: PersonView }) {
   const kind = person.kind === 'staff' ? (person.role ? ROLE_LABELS[person.role] : 'Staff') : 'Freelancer'
   return (
     <>
-      <p>{[kind, person.department, person.levelHidden ? null : levelLine(person.level)].filter(Boolean).join(' · ')}</p>
+      <p>{[kind, person.department, person.levelHidden ? null : vettingLine(person.level)].filter(Boolean).join(' · ')}</p>
       {person.knownAs && <p>Goes by {person.knownAs}</p>}
     </>
   )
@@ -205,7 +206,7 @@ function Warnings({ person }: { person: PersonView }) {
  * Someone taken on and not vetted yet (user flows of 24 November 2026, gap 6): after Take on nothing carried them
  * forward. Their page's address was two taps away as Copy link, and nothing said they were out of Offer to… until
  * moved up. Whichever part is open, for whoever can do either: send them their page from this phone, with the words
- * filled in, and move them up a level once vetted, which is when this goes.
+ * filled in, and mark them as vetted, which is when this goes.
  */
 function NewOnTheList({ person, emails }: { person: PersonView; emails: boolean }) {
   const mayCrew = useAccess().can('crew')
@@ -217,13 +218,13 @@ function NewOnTheList({ person, emails }: { person: PersonView; emails: boolean 
     <section className="card" aria-label="New on the crew list">
       <Heading icon="person">New on the crew list</Heading>
       <p>
-        {levelLine(person.level)}: not vetted yet, so out of Offer to… until you move them up a level.{' '}
+        An applicant, not vetted yet, so out of Offer to… until you mark them as vetted.{' '}
         {emails ? 'They’re emailed the link to their page when taken on; send it again here if it didn’t reach them.' : 'Nothing has been sent to them: send them their page, where they keep their details, days off and documents.'}
       </p>
       <div className="actions">
         {link && <SendButtons person={person} text={words.text} subject={words.subject} inJob />}
         <button type="button" onClick={() => void run(() => client.mutate('person.level', { id: person.id, level: DEFAULT_LEVEL }))}>
-          Move up to {levelLabel(DEFAULT_LEVEL)}
+          Mark as vetted
         </button>
       </div>
       <Refusal error={error} />
@@ -253,6 +254,7 @@ function Who({ person, view }: { person: PersonView; view: View }) {
   const phone = person.phone?.trim()
   const email = person.email?.trim()
   const kind = person.kind === 'staff' ? (person.role ? ROLE_LABELS[person.role] : 'Staff') : 'Freelancer'
+  const gradesHere = showsGrades(person, access.can('crew'))
   return (
     <section className="card who-card" aria-label="Details">
       <PersonPhoto person={person} />
@@ -322,7 +324,8 @@ function Who({ person, view }: { person: PersonView; view: View }) {
                 <dd>{person.rateHidden ? 'Hidden for your role' : euro(person.dayRateCents)}</dd>
               </div>
             )}
-            {person.skills.length > 0 && (
+            {/* Graded in the card of their own (ADR 0234) by whoever grades; listed here for everyone else. */}
+            {person.skills.length > 0 && !gradesHere && (
               <div>
                 <dt>Skills</dt>
                 <dd>{person.skills.join(', ')}</dd>
@@ -408,22 +411,6 @@ function Who({ person, view }: { person: PersonView; view: View }) {
             )}
           </dl>
           {person.notes && <p className="notes">{person.notes}</p>}
-          {mayEdit && (
-            <label className="level-pick">
-              Level
-              <select
-                value={person.level}
-                onChange={(e) => void run(() => client.mutate('person.level', { id: person.id, level: Number(e.target.value) }))}
-                aria-label={`Level for ${person.name}`}
-              >
-                {LEVELS.map((n) => (
-                  <option key={n} value={n}>
-                    {levelLine(n)}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
           {role && (
             <RolePick
               person={person}
