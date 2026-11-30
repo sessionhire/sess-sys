@@ -406,3 +406,19 @@ body.native-scan #root { position: fixed; inset: var(--cam-band) 0 0 0; overflow
 .add-products .add-shots { list-style: none; margin: var(--ds-space-2) 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--ds-space-2); justify-content: center; }
 .add-products .add-shots li { display: flex; align-items: center; gap: var(--ds-space-1); }
 .add-products .add-shots img { width: 72px; height: 72px; object-fit: cover; border-radius: var(--radius-control); border: 1px solid var(--line); }
+
+/* Looking again with more photos (ADR 0219): the system's spinner beside the words while Claude reads. */
+.add-products .looking { display: flex; align-items: center; gap: var(--ds-space-2); }
+.add-products .looking .picker-spinner { flex: none; }
+/* Everything found in one photo (ADR 0219): the photo, a row for each kind of item with what's done with it, and one button. */
+.add-products .found-together { display: grid; gap: var(--ds-space-3); }
+.add-products .found-head { display: flex; gap: var(--ds-space-3); align-items: flex-start; }
+.add-products .found-head img { width: 96px; height: 72px; object-fit: cover; border-radius: var(--radius-box); flex: none; }
+.add-products .found-head h3 { margin: 0; }
+.add-products .found-together > ul { list-style: none; padding: 0; margin: 0; display: grid; gap: var(--ds-space-3); }
+.add-products .found-row { display: flex; align-items: center; gap: var(--ds-space-2); }
+.add-products .found-row > span:not(.thumb) { display: grid; flex: 1; min-width: 0; }
+.add-products .found-row small { color: var(--ds-ink-secondary); }
+.add-products .found-choice { display: block; margin-block-start: var(--ds-space-2); }
+.add-products .found-choice select { width: 100%; }
+.add-products .alike li > span small + small { color: var(--ds-ink-secondary); }

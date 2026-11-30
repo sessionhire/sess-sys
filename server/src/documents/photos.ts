@@ -121,10 +121,11 @@ export function putProductPhoto(db: Db, files: DocumentFiles, id: string, data: 
       const m = await getModel(ctx.tx, id, true)
       if (!m) throw NO_PRODUCT()
       const old = await photoOf(ctx.tx, id, 'models')
-      // Someone who adds products but doesn't run the stock (ADR 0203) gives the photo of one they've just added, and only its first.
-      if (firstOnly && (old || !m.toCheck)) throw new Refused({ code: 'forbidden', message: PRODUCT_PHOTO_REFUSAL })
+      // Someone who adds products but doesn't run the stock (ADR 0203) gives a product its first photo, never another: one they've just
+      // added, or one on the list without a photo, which then waits to be looked over (ADR 0219).
+      if (firstOnly && old) throw new Refused({ code: 'forbidden', message: PRODUCT_PHOTO_REFUSAL })
       await claimFile(ctx.tx, key)
-      await ctx.tx.query('UPDATE models SET photo_key = $2, photo_type = $3, photo_bytes = $4, photo_at = now() WHERE id = $1', [id, key, type, data.length])
+      await ctx.tx.query(`UPDATE models SET photo_key = $2, photo_type = $3, photo_bytes = $4, photo_at = now()${firstOnly ? ', to_check = true' : ''} WHERE id = $1`, [id, key, type, data.length])
       if (old) await queueFile(ctx.tx, old.key, true)
       await emit(ctx, 'model', id, await getModel(ctx.tx, id))
       await recordArgs(ctx, { ...args, replaced: !!old })

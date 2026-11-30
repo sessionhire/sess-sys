@@ -531,6 +531,15 @@ export const stockCommandSchemas = {
       lengthM: model.shape.lengthM,
     })
     .refine(...caseIsNumbered),
+  /**
+   * What a photo of a product already on the list told (ADR 0219), filled in where the product has nothing: a category, a value,
+   * a weight, power, rack units and depth, and other names added to its own. Anyone who adds products may; what's already there
+   * is never changed, as changing it is stock's.
+   */
+  'model.fill': model
+    .pick({ category: true, valueCents: true, weightKg: true, powerW: true, units: true, depthMm: true })
+    .partial()
+    .extend({ id, aliases: model.shape.aliases.removeDefault().optional() }),
   /** Looked over (ADR 0203): a product added by someone who doesn't run the stock is no longer waiting to be checked. */
   'model.checked': z.object({ id }),
   /** Refused while it has items, retired ones included, or counted stock. */

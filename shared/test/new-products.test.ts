@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addArgsOf, alikeProducts, blankDraft, draftOf, productReading, withoutLength } from '../src/index.ts'
+import { addArgsOf, alikeProducts, blankDraft, draftOf, fillOf, fillWords, photoReading, productReading, withoutLength } from '../src/index.ts'
 
 const product = (id: string, name: string, extra: { lengthM?: number | null; aliases?: string[]; mistake?: boolean } = {}) => ({
   id,
@@ -52,5 +52,33 @@ describe('adding products from a photo (ADR 0203)', () => {
     expect(alikeProducts(list, { name: 'SM58', model: 'SM58' }).map((p) => p.id)).toEqual(['sm58'])
     expect(alikeProducts(list, { name: 'Something', sameAs: 'Shure Beta 58A' })[0]!.id).toBe('beta')
     expect(alikeProducts(list, { name: 'XLR', lengthM: 10 }).map((p) => p.id)).toEqual(['xlr10'])
+  })
+})
+
+describe('several things in one photo (ADR 0219)', () => {
+  it('reads every kind of item, how many show and where, leniently; one item alone is a list of one', () => {
+    const r = photoReading.parse({
+      items: [
+        { name: 'Shure SM58', seen: 4.2, box: { left: 0.5, top: 0.1, right: 0.9, bottom: 0.6 } },
+        { name: 'K&M stand', seen: 0, box: { left: 0, top: 0, right: 1, bottom: 1 } },
+        { name: 'Odd box', box: { left: 0.6, top: 0.1, right: 0.2, bottom: 0.6 } },
+        'not an item',
+      ],
+    })
+    expect(r.items).toHaveLength(3)
+    expect(r.items[0]).toMatchObject({ name: 'Shure SM58', seen: 4, box: { left: 0.5, top: 0.1, right: 0.9, bottom: 0.6 } })
+    // The whole photo, a box the wrong way round, and nothing told are no box; at least one is seen.
+    expect(r.items[1]).toMatchObject({ seen: 1, box: null })
+    expect(r.items[2]!.box).toBeNull()
+    expect(photoReading.parse({ name: 'Shure SM58' }).items).toMatchObject([{ name: 'Shure SM58', seen: 1, box: null }])
+    expect(photoReading.safeParse({ items: [] }).success).toBe(false)
+  })
+
+  it('fills in only what a product on the list has nothing for, and says what', () => {
+    const m = { name: 'Shure SM58', category: '', valueCents: 10_000, weightKg: null, powerW: null, units: null, depthMm: null, aliases: ['58'] }
+    const fill = fillOf(m, { category: 'Microphones', valueCents: 10_900, weightKg: 0.3, aliases: ['58', 'shure sm58', 'Fifty-eight'] })
+    expect(fill).toEqual({ category: 'Microphones', weightKg: 0.3, aliases: ['58', 'Fifty-eight'] })
+    expect(fillWords(fill)).toEqual(['its category', 'its weight', 'other names'])
+    expect(fillOf({ ...m, category: 'Mics', weightKg: 0.3, aliases: ['58', 'Fifty-eight'] }, { category: 'Microphones', weightKg: 1, aliases: ['58'] })).toEqual({})
   })
 })

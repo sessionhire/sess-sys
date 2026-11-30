@@ -4,7 +4,7 @@ import type { CommandArgs } from './commands.ts'
 import { findProducts } from './find-product.ts'
 import { kitKey } from './kit-notes.ts'
 import { parseEuro } from './money.ts'
-import { DEPARTMENTS, MAX_UNITS, type Department, type Model, type Tracking } from './stock.ts'
+import { aliasesOf, DEPARTMENTS, MAX_UNITS, MOST_ALIASES, type Department, type Model, type Tracking } from './stock.ts'
 
 /**
  * Adding many new products quickly (ADR 0203), on Stock › Add products and a
@@ -20,12 +20,18 @@ import { DEPARTMENTS, MAX_UNITS, type Department, type Model, type Tracking } fr
 
 /** Photos of one item: the item, its label, and one more. */
 export const MOST_PRODUCT_PHOTOS = 3
+/** Photos of one item on Stock › Add products, with more added to look again (ADR 0219): the item, its label, and a few more. */
+export const MOST_READ_PHOTOS = 5
 /** How big a photo is sent to be read, on its longest side: what Claude reads at full detail. */
 export const READ_PHOTO_SIDE = 1568
 /** A photo sent to be read, as base64; a few hundred kilobytes once made small on the phone. */
 export const MAX_READ_PHOTO_BYTES = 2_500_000
 /** At most this many web searches for one item: enough for the maker's page and a price. */
 export const MOST_SEARCHES = 3
+/** At most this many web searches for one photo however much is in it: about two for each item, kit already on the list included. */
+export const MOST_PHOTO_SEARCHES = 20
+/** At most this many kinds of item read off one photo, such as a shelf or a case opened up. */
+export const MOST_IN_A_PHOTO = 12
 /** What one web search costs, in US cents ($10 a thousand). */
 export const SEARCH_CENTS = 1
 /** Typed instead of a photo, or beside one: what someone can tell of it, such as "Shure SM58" or "the grey 4-way box". */
@@ -34,7 +40,7 @@ export const TYPED_LENGTH = 300
 export const productReadAsk = z.object({
   photos: z
     .array(z.object({ type: z.enum(['image/jpeg', 'image/png', 'image/webp']), data: z.string().min(1).max(MAX_READ_PHOTO_BYTES) }))
-    .max(MOST_PRODUCT_PHOTOS, `Up to ${MOST_PRODUCT_PHOTOS} photos of one item.`),
+    .max(MOST_READ_PHOTOS, `Up to ${MOST_READ_PHOTOS} photos of one item.`),
   typed: z.string().trim().max(TYPED_LENGTH, `What's typed can be up to ${TYPED_LENGTH} characters.`).default(''),
 }).refine((a) => a.photos.length > 0 || a.typed.length >= 2, { message: 'Take a photo of it, or type what it is.' })
 export type ProductReadAsk = z.input<typeof productReadAsk>
@@ -91,9 +97,51 @@ export const productReading = z.object({
 })
 export type ProductReading = z.infer<typeof productReading>
 
-/** What the server sends back: the reading, and what it cost, so the page can say so. */
+/** Where on the first photo something is, as parts of its width and height from the top left; null when it's the whole photo or not told. */
+export interface PhotoBox {
+  left: number
+  top: number
+  right: number
+  bottom: number
+}
+
+const part = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : null)
+/** A box read leniently: four parts between 0 and 1, the right of the left and below the top, and not the whole photo. */
+const photoBox = z.preprocess((v) => {
+  if (!v || typeof v !== 'object') return null
+  const b = v as Record<string, unknown>
+  const [left, top, right, bottom] = [part(b.left), part(b.top), part(b.right), part(b.bottom)]
+  if (left === null || top === null || right === null || bottom === null) return null
+  if (right - left < 0.05 || bottom - top < 0.05) return null
+  if (right - left > 0.95 && bottom - top > 0.95) return null
+  return { left, top, right, bottom }
+}, z.custom<PhotoBox | null>())
+
+/** One kind of item seen in a photo: what it is, as for one item alone, how many of it show, and where. */
+export const photoItem = productReading.extend({
+  /** How many of it can be seen, at least one. */
+  seen: z.preprocess((v) => (typeof v === 'number' && Number.isFinite(v) && v >= 1 ? Math.min(999, Math.round(v)) : 1), z.number()),
+  box: photoBox,
+})
+export type PhotoItem = z.infer<typeof photoItem>
+
+/**
+ * What Claude made of a photo (ADR 0219): every kind of item in it, the one in front first. A photo of one item is a list of
+ * one, as it always was; an answer in the older shape of one item alone is read as that list of one.
+ */
+export const photoReading = z.preprocess(
+  (v) => {
+    const items = v && typeof v === 'object' && Array.isArray((v as { items?: unknown }).items) ? (v as { items: unknown[] }).items : [v]
+    return { items: items.filter((i) => i && typeof i === 'object').slice(0, MOST_IN_A_PHOTO) }
+  },
+  z.object({ items: z.array(photoItem).min(1) })
+)
+export type PhotoReading = z.infer<typeof photoReading>
+
+/** What the server sends back: everything read off the photos (the first also as `reading`), and what it cost, so the page can say so. */
 export interface ProductRead {
   reading: ProductReading
+  items: PhotoItem[]
   cents: number
 }
 
@@ -133,6 +181,18 @@ export const PRODUCT_READING_SCHEMA = obj({
   said: str,
   sources: { type: 'array', items: obj({ title: str, url: str }) },
   photoToTake: str,
+})
+
+/** What Claude answers for a photo: every kind of item in it (ADR 0219). */
+export const PHOTO_READING_SCHEMA = obj({
+  items: {
+    type: 'array',
+    items: obj({
+      ...PRODUCT_READING_SCHEMA.properties,
+      seen: { type: 'integer' },
+      box: { anyOf: [obj({ left: { type: 'number' }, top: { type: 'number' }, right: { type: 'number' }, bottom: { type: 'number' } }), { type: 'null' }] },
+    }),
+  },
 })
 
 // --- The form a person checks -------------------------------------------------
@@ -247,6 +307,40 @@ export function addArgsOf(f: ProductDraft, id: string): { args: CommandArgs<'mod
   } satisfies CommandArgs<'model.add'>
   return { args }
 }
+
+// --- Filling in a product already on the list ------------------------------------
+
+/** What a photo of a product already on the list may fill in where it has nothing (ADR 0219), and its words. */
+export const FILLABLE = [
+  ['category', 'its category'],
+  ['valueCents', 'its value'],
+  ['weightKg', 'its weight'],
+  ['powerW', 'its power'],
+  ['units', 'its rack units'],
+  ['depthMm', 'its depth'],
+  ['aliases', 'other names'],
+] as const
+
+type Fillable = Pick<Model, 'name' | 'category' | 'valueCents' | 'weightKg' | 'powerW' | 'units' | 'depthMm' | 'aliases'>
+type Fill = Omit<CommandArgs<'model.fill'>, 'id'>
+
+/**
+ * What of `told` fills in something `m` has nothing for: a value where it has none, and other names it doesn't have yet, after its
+ * own. Nothing it already has is changed. Empty when there's nothing to fill.
+ */
+export function fillOf(m: Fillable, told: Fill): Fill {
+  const out: Fill = {}
+  const empty = (v: unknown) => v === null || v === undefined || (typeof v === 'string' && !v.trim())
+  if (empty(m.category) && told.category?.trim()) out.category = told.category.trim()
+  for (const k of ['valueCents', 'weightKg', 'powerW', 'units', 'depthMm'] as const) if (empty(m[k]) && typeof told[k] === 'number') out[k] = told[k]
+  const own = m.aliases ?? []
+  const more = aliasesOf([...own, ...(told.aliases ?? [])].join(','), m.name).slice(0, MOST_ALIASES)
+  if (more.length > own.length) out.aliases = more
+  return out
+}
+
+/** The words for what a fill would fill in, such as "its weight and its value". */
+export const fillWords = (f: Fill) => FILLABLE.filter(([k]) => f[k] !== undefined).map(([, w]) => w)
 
 // --- Already on the list? -------------------------------------------------------
 
