@@ -39,3 +39,18 @@ nothing reached a freelancer, who works through their private link rather than t
 - The copy of the call sheet for a WhatsApp group names the documents and gives the links; files stay behind each
   person's own link.
 - Not done: documents on a phase rather than the whole job, and documents in the Crewbox show pack.
+
+## Amended 30 November 2026: a link is its own way in
+
+Colly asked for a way to put a Google Drive link on a show's documents. A link could already be kept, but only as a
+field under the form for a file, so it wasn't found. Now:
+
+- The Documents card (job, venue and client) has **Add a file** and **Add a link** side by side. A file's form has no
+  link field and no folder kind; a link's form puts the link first. Changing a document still shows both.
+- A new kind, **Shared folder**, for every owner, offered first for a link. A Google Drive or Dropbox folder's link
+  pasted while the kind and title are as they started makes it one; a single Drive file's link pasted over a folder
+  that wasn't chosen makes it "Something else".
+- What a link is is said from its address alone (`linkLabel` in `shared/src/attachments.ts`): Google Drive folder,
+  Google Drive file, Google Doc, Sheet or Slides, Dropbox, or "link to example.com", under its title and on the call
+  sheet. The app never fetches the link or what's in the folder: Drive's own sharing decides who can open it, so the
+  hint says to share it as Anyone with the link.

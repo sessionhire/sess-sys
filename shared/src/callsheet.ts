@@ -92,7 +92,7 @@ export function sheetDocuments(docs: readonly Pick<Attachment, 'id' | 'owner' | 
     .map((d) => ({
       id: d.id,
       title: d.title,
-      kind: d.kind === 'other' ? '' : ATTACHMENT_KIND_LABELS[d.kind],
+      kind: d.kind === 'other' || d.kind === 'folder' ? '' : ATTACHMENT_KIND_LABELS[d.kind],
       of: d.owner === 'job' ? ('job' as const) : ('venue' as const),
       file: d.file ? { type: d.file.type, bytes: d.file.bytes } : null,
       link: d.link,

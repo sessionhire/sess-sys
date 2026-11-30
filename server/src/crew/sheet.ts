@@ -1,4 +1,4 @@
-import { LOGO_SVG, nameWithLength, phoneShown, callSheet, sheetDocuments, fileLabel, HOLDING, irishToday, jobOnHold, lateDayWord, lateLine, roadTimes, vanLine, vehicleName, type CallSheet, type OfficeDetails, type SheetKitLine, type SheetPerson } from '@sh/shared'
+import { LOGO_SVG, nameWithLength, phoneShown, callSheet, sheetDocuments, fileLabel, linkLabel, HOLDING, irishToday, jobOnHold, lateDayWord, lateLine, roadTimes, vanLine, vehicleName, type CallSheet, type OfficeDetails, type SheetKitLine, type SheetPerson } from '@sh/shared'
 import type { Queryable } from '../db.ts'
 import { getClient, getPhase, getProject, getVenue } from '../projects/store.ts'
 import { lateOnOffers } from './late.ts'
@@ -167,7 +167,7 @@ export function renderSheet(s: CallSheet, base: string, office: OfficeDetails | 
       ? `<section id="documents"><h2>Documents</h2><ul class="docs">${s.documents
           .map((d) => {
             const href = d.file ? `${h(base)}/sheet/${encodeURIComponent(callId)}/documents/${encodeURIComponent(d.id)}` : h(d.link ?? '')
-            const about = [d.kind, d.of === 'venue' ? 'from the venue' : '', d.file ? fileLabel(d.file) : 'a link'].filter(Boolean).join(' · ')
+            const about = [d.kind, d.of === 'venue' ? 'from the venue' : '', d.file ? fileLabel(d.file) : d.link ? linkLabel(d.link) : 'a link'].filter(Boolean).join(' · ')
             return `<li><a class="sheet-link" href="${href}"${d.file ? '' : ' rel="noreferrer noopener" target="_blank"'}>${h(d.title)} ›</a><small>${h(about)}</small></li>`
           })
           .join('')}</ul></section>`
