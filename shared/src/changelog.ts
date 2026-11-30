@@ -28,6 +28,13 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.265.1',
+    date: '2026-11-30',
+    title: 'Look this item up stands out on the webcam',
+    what: 'On Stock › Add products with a laptop’s webcam, Take photo only gathers photos of the item, and Claude starts once Look this item up is pressed. Once there’s a photo, Look this item up is now the bright button and Take photo goes plain, so it isn’t missed.',
+    prs: [497],
+  },
+  {
     version: '1.265.0',
     date: '2026-11-30',
     title: 'Make a new product from a quote',
