@@ -28,12 +28,20 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
-    version: '1.267.0',
+    version: '1.268.0',
     date: '2026-11-30',
     title: 'Google Drive links on a show\'s documents',
     what: "A job's Documents card, on its Show pack tab, now has two buttons side by side: Add a file and Add a link. Add a link takes the address of a Google Drive file or folder, a Dropbox or any web page, a title, and the same Crew can see it tick. Paste a Drive folder's link and it's kept as a shared folder. The line under its title says what it is, such as Google Drive folder or Google Doc, and Open takes you there in a new tab. Crew see it on their call sheet the same way. The same two buttons are on a venue's and a client's documents. The app never opens or copies what's in the folder: share it in Drive as Anyone with the link so crew can open it.",
     prs: [496],
     adrs: [196],
+  },
+  {
+    version: '1.267.0',
+    date: '2026-11-30',
+    title: 'Trophies for the everyday work',
+    what: 'Picking, checking kit back in, counting stock, printing labels, finishing products, safety tests, faults and job photos now earn trophies, as do gigs worked. Each has bronze, silver, gold and platinum, with points for each. Reach one and it pops up at the top with confetti, once. You shows your score and the next three you are closest to, and All trophies shows every one. Only your own for now; nothing new is recorded about anyone, it is counted from what the app already keeps.',
+    prs: [498],
+    adrs: [225],
   },
   {
     version: '1.266.0',

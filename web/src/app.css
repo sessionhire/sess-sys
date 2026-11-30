@@ -1096,3 +1096,79 @@ dialog.palette::backdrop { transition: opacity var(--ds-duration-slow) var(--ds-
 @media (forced-colors: active) { .app .use-bar > span { forced-color-adjust: none; background: CanvasText; } }
 /* The chart's columns fill their share of the width here as on Home, where a card's buttons otherwise sit at its start. */
 .app .use .chart-col { width: 100%; justify-self: stretch; }
+
+/*
+ * Trophies (ADR 0225). The tiers' metals are this app's own colours, not the system's roles: a plate is a picture of a
+ * trophy, so it's drawn in its metal in both themes, with its mark in a dark ink that holds 4.5:1 on all four. Words
+ * beside it are always the page's ink; the tier is said in a word too.
+ */
+:root {
+  --tier-bronze: #c07a3f;
+  --tier-silver: #b4bcc6;
+  --tier-gold: #e0ab22;
+  --tier-platinum: #9ad8e6;
+  --tier-mark: #1d1a17;
+}
+.badge { position: relative; display: inline-grid; place-items: center; flex: none; inline-size: 40px; block-size: 44px; --metal: var(--line); }
+.badge[data-size='large'] { inline-size: 56px; block-size: 60px; }
+.badge svg { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; overflow: visible; }
+.badge-plate { fill: var(--metal); stroke: var(--metal); stroke-width: 2; stroke-linejoin: round; }
+.badge-ring { fill: none; stroke: var(--tier-mark); stroke-opacity: 0.28; stroke-width: 1.5; }
+.badge .badge-mark { position: relative; inline-size: 20px; block-size: 20px; color: var(--tier-mark); }
+.badge[data-size='large'] .badge-mark { inline-size: 26px; block-size: 26px; }
+.badge[data-tier='bronze'] { --metal: var(--tier-bronze); }
+.badge[data-tier='silver'] { --metal: var(--tier-silver); }
+.badge[data-tier='gold'] { --metal: var(--tier-gold); }
+.badge[data-tier='platinum'] { --metal: var(--tier-platinum); }
+/* Not reached yet: an outline in the control line, the mark muted. */
+.badge[data-tier='locked'] .badge-plate { fill: none; stroke: var(--field-line); stroke-dasharray: 3 3; stroke-width: 1.5; }
+.badge[data-tier='locked'] .badge-ring { display: none; }
+.badge[data-tier='locked'] .badge-mark { color: var(--muted); }
+/* The platinum one has a sheen that crosses it now and then, the one tier that moves (and only with motion allowed). */
+@media (prefers-reduced-motion: no-preference) {
+  .badge[data-tier='platinum']::after { content: ''; position: absolute; inset: 0; clip-path: polygon(50% 4%, 93% 28%, 93% 72%, 50% 96%, 7% 72%, 7% 28%); background: linear-gradient(115deg, transparent 35%, rgb(255 255 255 / 0.65) 50%, transparent 65%) -60px 0 / 200% 100% no-repeat; animation: badge-sheen 4.5s var(--ds-ease-standard) infinite; }
+}
+@keyframes badge-sheen { 0%, 70% { background-position: 120% 0; } 100% { background-position: -120% 0; } }
+
+.trophy-score { display: grid; gap: var(--stack); }
+.trophy-score p { margin: 0; }
+.trophy-points { font-family: var(--ds-font-mono); font-size: 2rem; font-weight: 600; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.trophies h3 { margin: 0; }
+.trophy-list, .trophy-tiers { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--group); }
+.trophy-list li, .trophy-tiers li { display: flex; align-items: center; gap: var(--ds-space-3); min-width: 0; }
+.trophy-words { display: grid; gap: var(--ds-space-1); min-width: 0; flex: 1; }
+.trophy-words b { overflow-wrap: anywhere; }
+.trophy-words small, .trophy-next small { color: var(--muted); font-size: var(--text-hint); }
+.trophy-tiers li:not([data-got]) b { color: var(--on-line); font-weight: 500; }
+@media (min-width: 360px) { .trophy-tiers { grid-template-columns: 1fr 1fr; } }
+@media (min-width: 900px) { .trophy-tiers { grid-template-columns: repeat(4, 1fr); } }
+.trophy-stat-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--inline); }
+.trophy-stat-head h2 { margin: 0; }
+.trophy-count { font-family: var(--ds-font-mono); font-size: 1.25rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.trophy-next { display: grid; gap: var(--ds-space-1); }
+.trophy-bar { display: block; block-size: var(--ds-space-1); border-radius: var(--radius-full); background: var(--line); overflow: hidden; }
+.trophy-bar > span { display: block; block-size: 100%; border-radius: inherit; background: var(--accent); }
+@media (forced-colors: active) { .trophy-bar > span { forced-color-adjust: none; background: CanvasText; } }
+
+/* The unlock: drops in at the top, centred, over everything but a dialog; the page's own pop-ups stay at the foot. */
+.unlocked-layer { position: fixed; inset-inline: 0; inset-block-start: calc(var(--ds-space-3) + env(safe-area-inset-top)); z-index: var(--ds-layer-toast); display: grid; justify-items: center; padding-inline: var(--ds-space-4); pointer-events: none; }
+.unlocked { position: relative; pointer-events: auto; inline-size: min(26rem, 100%); border: 1px solid var(--ds-line-strong); border-radius: calc(var(--radius-card) * 2); background: var(--ds-surface-overlay); color: var(--ink); box-shadow: var(--ds-elevation-menu); --metal: var(--tier-gold);
+  transition: opacity var(--ds-duration-base) var(--ds-ease-exit), translate var(--ds-duration-base) var(--ds-ease-exit); }
+.unlocked[data-tier='bronze'] { --metal: var(--tier-bronze); }
+.unlocked[data-tier='silver'] { --metal: var(--tier-silver); }
+.unlocked[data-tier='platinum'] { --metal: var(--tier-platinum); }
+.unlocked::before { content: ''; position: absolute; inset: -1px; border-radius: inherit; border: 2px solid var(--metal); pointer-events: none; }
+.unlocked-link { display: flex; align-items: center; gap: var(--ds-space-3); padding: var(--ds-space-2) calc(var(--control) + var(--ds-space-2)) var(--ds-space-2) var(--ds-space-2); color: inherit; text-decoration: none; border-radius: inherit; min-height: var(--control); }
+.unlocked-words { display: grid; gap: 2px; min-width: 0; }
+.unlocked-words b { font-size: 1.0625rem; overflow-wrap: anywhere; }
+.unlocked-words small { color: var(--muted); font-size: var(--text-hint); }
+.unlocked-kicker { text-transform: uppercase; letter-spacing: 0.06em; font-weight: 600; }
+.unlocked-points { white-space: nowrap; color: var(--ink); font-family: var(--ds-font-mono); font-weight: 600; }
+.unlocked-close { position: absolute; inset-block-start: 50%; inset-inline-end: var(--ds-space-1); translate: 0 -50%; color: var(--muted); background: transparent; border-color: transparent; border-radius: var(--radius-full); }
+.unlocked[data-leaving] { opacity: 0; translate: 0 calc(-1 * var(--ds-motion-offset-medium)); }
+@media (prefers-reduced-motion: no-preference) {
+  .unlocked:not([data-leaving]) { animation: unlocked-in var(--ds-duration-slow) var(--ds-ease-emphasized-enter) both; }
+  .unlocked:not([data-leaving]) .badge { animation: unlocked-badge 700ms var(--ds-ease-emphasized-enter) 120ms both; }
+}
+@keyframes unlocked-in { from { opacity: 0; translate: 0 calc(-1 * var(--ds-motion-offset-medium)); } }
+@keyframes unlocked-badge { 0% { scale: 0.3; rotate: -25deg; opacity: 0; } 60% { scale: 1.12; rotate: 6deg; opacity: 1; } 100% { scale: 1; rotate: 0deg; } }
