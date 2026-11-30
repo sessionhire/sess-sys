@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.271.1',
+    date: '2026-11-30',
+    title: 'The privacy page on trophies and the leaderboard',
+    what: 'How we look after your details now says what trophies and the leaderboard show: counts read from what the app already keeps, never how fast, nothing new recorded, and on the leaderboard only a first name and initial. It says anyone can leave the board from You and a director can turn it off.',
+    prs: [503],
+    adrs: [225, 227],
+  },
+  {
     version: '1.271.0',
     date: '2026-11-30',
     title: 'A moment when a job of work is done',

@@ -181,6 +181,7 @@ export function renderPrivacy(office: OfficeDetails | null | undefined, ppsn: bo
 <ul>
   <li><b>If you apply to join our crew:</b> your name, email, mobile, what you do, your day rate, where you're based, what you tell us about your experience and, if you give them, your ${numbers}.</li>
   <li><b>If you're on our crew list:</b> the same, and the work we offer you and your answers, the days you're booked and can't work, timesheets, documents you send us such as certificates, and when you tell us you're running late.</li>
+  <li><b>If you sign in to our app:</b> what you've done in it is kept with your account, as every change is. From that it counts your trophies (items picked, stock counted, gigs worked and the like: how many, never how fast), and nothing new is recorded to do it. Your first name, the first letter of your family name and those counts are on the leaderboard everyone who signs in can see; you can leave it from You in the app at any time, and a director can turn it off for everyone.</li>
   <li><b>When you open one of our pages:</b> we count that the page was opened, to see which ones get used. The count doesn't say it was you, and goes nowhere outside our app.</li>
 </ul>
 <h2>Why</h2>

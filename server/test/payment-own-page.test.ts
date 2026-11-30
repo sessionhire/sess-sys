@@ -105,6 +105,9 @@ describe('the privacy page (ADR 0193)', () => {
     expect(res.body).toContain('European Union')
     expect(res.body).toContain('12 months')
     expect(res.body).toContain('dataprotection.ie')
+    // The trophies and the leaderboard (ADRs 0225, 0227): what they show, and that anyone can leave it.
+    expect(res.body).toContain('never how fast')
+    expect(res.body).toContain('you can leave it from You')
   })
 })
 
