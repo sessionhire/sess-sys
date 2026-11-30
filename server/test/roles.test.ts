@@ -354,18 +354,28 @@ describe('roles', () => {
     expect((await send(app, s, 'person.upsert', staff('colly', 'Colly', 'Colly@SessionHire.com', { notes: 'Keys to the yard' }))).status).toBe('applied')
 
     // Nobody gets an email someone here already has, however it's written: from the form, or a phone change.
-    const taken = await send(app, s, 'person.upsert', staff('dara', 'Dara Kelly', 'COLLY@sessionhire.com'))
+    const taken = await send(app, c, 'person.upsert', staff('dara', 'Dara Kelly', 'COLLY@sessionhire.com'))
     expect(taken).toMatchObject({ status: 'rejected', reason: { code: 'conflict', message: 'Colly already has that email. Each person needs their own, as it\'s how the app knows who signs in.' } })
     expect((await send(app, c, 'person.upsert', staff('dara', 'Dara Kelly', 'sean@sessionhire.com'))).reason?.code).toBe('conflict')
-    // Staff crew's own, a head of department changes, as before.
-    expect((await send(app, s, 'person.upsert', staff('dara', 'Dara Kelly', 'dara@sessionhire.com'))).status).toBe('applied')
-    expect((await send(app, s, 'person.contact', { id: 'dara', email: 'dara.kelly@sessionhire.com' })).status).toBe('applied')
-    expect((await send(app, s, 'person.contact', { id: 'dara', email: 'colly@sessionhire.com' })).reason?.code).toBe('conflict')
+    // Every staff address signs in now, a Gmail too (ADR 0226), so a head can't put staff on Crew with one, change one, or
+    // bring one back from the archive; the office and directors can. A freelancer's a head still changes.
+    const head = await send(app, s, 'person.upsert', staff('dara', 'Dara Kelly', 'dara@gmail.com'))
+    expect(head).toMatchObject({ status: 'rejected', reason: { code: 'forbidden' } })
+    expect(said(head)).toBe('Only the office and directors can change the email or type of staff such as Dara Kelly: staff sign in to the app with their addresses. Your role is Head of department.')
+    expect((await send(app, s, 'person.upsert', staff('dara', 'Dara Kelly', null))).status).toBe('applied')
+    expect((await send(app, s, 'person.contact', { id: 'dara', email: 'dara@gmail.com' })).reason?.code).toBe('forbidden')
+    expect((await send(app, s, 'person.upsert', staff('dara', 'Dara Kelly', 'dara@gmail.com', { kind: 'freelancer' }))).reason?.code).toBe('forbidden')
+    expect((await send(app, s, 'person.upsert', staff('free', 'Fia Doyle', 'fia@gmail.com', { kind: 'freelancer' }))).status).toBe('applied')
+    expect((await send(app, s, 'person.contact', { id: 'free', email: 'fia.doyle@gmail.com' })).status).toBe('applied')
+    expect((await send(app, c, 'person.upsert', staff('dara', 'Dara Kelly', 'dara@sessionhire.com'))).status).toBe('applied')
+    expect((await send(app, c, 'person.contact', { id: 'dara', email: 'dara.kelly@sessionhire.com' })).status).toBe('applied')
+    expect((await send(app, c, 'person.contact', { id: 'dara', email: 'sean@sessionhire.com' })).reason?.code).toBe('conflict')
     // Someone who has left keeps theirs, and it can be given again.
     expect((await send(app, s, 'person.archive', { id: 'dara', archived: true })).status).toBe('applied')
-    expect((await send(app, s, 'person.upsert', staff('dara2', 'Dara Kelly', 'dara.kelly@sessionhire.com'))).status).toBe('applied')
+    expect((await send(app, c, 'person.upsert', staff('dara2', 'Dara Kelly', 'dara.kelly@sessionhire.com'))).status).toBe('applied')
+    expect((await send(app, s, 'person.archive', { id: 'dara', archived: false })).reason?.code).toBe('forbidden')
     // Bringing the old one back would give the email to two people, so it waits until one of them has another.
-    const back = await send(app, s, 'person.archive', { id: 'dara', archived: false })
+    const back = await send(app, c, 'person.archive', { id: 'dara', archived: false })
     expect(back).toMatchObject({ status: 'rejected', reason: { code: 'conflict' } })
     expect(said(back)).toBe("Dara Kelly now has Dara Kelly's email, so Dara Kelly can't be brought back until one of them has another. Each person needs their own, as it's how the app knows who signs in.")
 

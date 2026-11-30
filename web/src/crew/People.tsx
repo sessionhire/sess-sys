@@ -25,6 +25,7 @@ import {
   emailInUseRefusal,
   emailTakenBy,
   holdsARole,
+  staffAddressRefusal,
   signInAbility,
   ROLE_LABELS,
   sameEmail,
@@ -201,6 +202,9 @@ export function PersonForm({
   const mayApprove = access.can('company')
   // The email and type of someone who holds a role are how they sign in as it, so only the office and directors change them (audit finding 12).
   const whoFixed = initial && initial.role && holdsARole(initial) && !access.can(signInAbility(initial.role)) ? initial.role : null
+  // Every staff address signs in to the app, a Gmail too (ADR 0226), so a staff person's email and type are the office's and
+  // directors' as well: fixed here for anyone else, as the server would refuse them.
+  const staffFixed = !whoFixed && initial?.kind === 'staff' && !access.can('settings')
   const people = useView().crew.people
   // A rate this device isn't sent (ADR 0046) isn't in the form, and the server keeps the one it has.
   const seesRates = useSeesRates() && !initial?.rateHidden
@@ -342,7 +346,7 @@ export function PersonForm({
             }
             set('email')(e)
           }}
-          readOnly={!!whoFixed}
+          readOnly={!!whoFixed || staffFixed}
           aria-invalid={badEmail || undefined}
           // Said in a line that stays, with the form's other refusals, not in the browser's bubble that goes as soon as it's read
           // (audit, 20 October 2026, finding 60a).
@@ -369,12 +373,13 @@ export function PersonForm({
       )}
       <label>
         Type
-        <select value={f.kind} onChange={set('kind')} disabled={!!whoFixed}>
+        <select value={f.kind} onChange={set('kind')} disabled={!!whoFixed || staffFixed}>
           <option value="freelancer">Freelancer</option>
           <option value="staff">Staff</option>
         </select>
       </label>
       {whoFixed && <p className="hint wide">{whoSignsInRefusal(initial!.name, whoFixed)}</p>}
+      {staffFixed && <p className="hint wide">{staffAddressRefusal(initial!.name)}</p>}
       {showCompany && readsTrade && (
         <>
           <fieldset className="wide trades-as">

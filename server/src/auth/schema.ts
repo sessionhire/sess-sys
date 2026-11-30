@@ -48,6 +48,9 @@ const MIGRATIONS: string[] = [
     connected_at   timestamptz
   );
   `,
+  // Accounts let in as staff on Crew rather than by the company's Workspace (ADR 0226): their sessions hold only while
+  // someone on Crew is staff with that address, so archiving them, making them a freelancer or taking it off signs them out.
+  `ALTER TABLE users ADD COLUMN IF NOT EXISTS outside boolean NOT NULL DEFAULT false;`,
 ]
 
 export const AUTH: Module = { versionTable: 'auth_schema_version', migrations: MIGRATIONS }

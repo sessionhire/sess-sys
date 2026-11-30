@@ -1163,7 +1163,7 @@ export function renderStaffSignIn(name: string, start: string, said: StaffSignIn
     said.why === 'not-theirs'
       ? `<p class="flash warn">You're signed in as ${h(said.as)}, which isn't ${first}'s account. Sign in as ${first}, or ask the office to check the email they have for you.</p>`
       : said.why === 'denied'
-        ? `<p class="flash bad">That account can't open Session Hire. Use your Session Hire Google account.</p>`
+        ? `<p class="flash bad">That account can't open Session Hire. Use your Session Hire Google account, or the one whose address the office has for you.</p>`
         : said.why === 'failed'
           ? `<p class="flash bad">Signing in didn't work. Please try again.</p>`
           : said.why === 'cancelled'
@@ -1172,7 +1172,7 @@ export function renderStaffSignIn(name: string, start: string, said: StaffSignIn
   return `<!doctype html><html lang="en-IE"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex"><title>Session Hire</title><style>${CSS}</style></head>
 <body><main><header class="top"><span class="mark">${LOGO_SVG}</span><div><b>Session Hire</b><small>${first}'s page</small></div></header>
-${line}<p>Sign in with your Session Hire Google account to see your calls and your leave. You'll stay signed in on this device.</p>
+${line}<p>Sign in with your Session Hire Google account, or the Google account whose address the office has for you, to see your calls and your leave. You'll stay signed in on this device.</p>
 <a class="button yes" href="${h(start)}">Sign in with Google</a>${officeBlock(office)}</main></body></html>`
 }
 
