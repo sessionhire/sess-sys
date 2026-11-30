@@ -28,12 +28,20 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
-    version: '1.266.0',
+    version: '1.267.0',
     date: '2026-11-30',
     title: 'Trophies for the everyday work',
     what: 'Picking, checking kit back in, counting stock, printing labels, finishing products, safety tests, faults and job photos now earn trophies, as do gigs worked. Each has bronze, silver, gold and platinum, with points for each. Reach one and it pops up at the top with confetti, once. You shows your score and the next three you are closest to, and All trophies shows every one. Only your own for now; nothing new is recorded about anyone, it is counted from what the app already keeps.',
     prs: [498],
     adrs: [225],
+  },
+  {
+    version: '1.266.0',
+    date: '2026-11-30',
+    title: 'Staff can sign in with their own Google account',
+    what: 'Anyone set as Staff on Crew can now sign in with a personal Google account, such as a Gmail, as long as that address is on their page. Freelancers still use their links, and nobody else gets in. Archiving someone, making them a freelancer or taking the address off their page signs them out at once. Only the office and directors can change a staff person’s addresses now, and directors see who signs in this way under Admin › Connections.',
+    prs: [499],
+    adrs: [226],
   },
   {
     version: '1.265.1',

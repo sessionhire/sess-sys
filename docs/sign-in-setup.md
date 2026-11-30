@@ -63,7 +63,7 @@ In Railway, open the **shserver** service, then **Variables**, and add:
 | `GOOGLE_CLIENT_ID` | The Client ID from step 1 |
 | `GOOGLE_CLIENT_SECRET` | The Client secret from step 1 |
 | `STAFF_DOMAINS` | Only if the Workspace's address isn't sessionhire.com: the domain your company accounts end in. Leave it out otherwise |
-| `STAFF_EMAILS` | Only if people outside sessionhire.com should sign in (for example a tester): their Google addresses, separated by commas |
+| `STAFF_EMAILS` | Only if someone who isn't staff on Crew should sign in (for example a tester): their Google addresses, separated by commas. Staff on Crew don't need it: they sign in with any Google account whose address is on their page ([Decision 0226](adr/0226-staff-sign-in-with-their-own-google-account.md)) |
 | `SYSTEM_ADMINS` | Whoever builds and sets the app up: their Google addresses, separated by commas. They can change everything whatever their role on the Crew tab ([Decision 0060](adr/0060-system-admins.md)). It lets nobody in who isn't already staff |
 
 Railway then asks to deploy the change; let it.
@@ -366,7 +366,11 @@ Matter, which holds the reports until they're on again.
 
 ## Good to know
 
-- Google is the only way in for staff (ADR 0052). A member of staff's own
+- Google is the only way in for staff (ADR 0052): their sessionhire.com
+  account, or any Google account (a Gmail, say) whose address is on their
+  page on Crew while their type is Staff (ADR 0226). Archiving them, making
+  them a freelancer or taking the address off signs that account out.
+  Directors see these addresses under Admin › Connections. A member of staff's own
   page (their link) asks for their Google sign-in too; freelancers' links
   still open on their own, and so does every calendar feed.
 - A session lasts 400 days after the device was last used, renewed each

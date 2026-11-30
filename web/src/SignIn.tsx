@@ -6,7 +6,7 @@ import { ThemeButton } from './ThemeButton.tsx'
 import { Mark } from './Mark.tsx'
 
 const PROBLEMS = {
-  denied: "That Google account isn't set up for Session Hire. Use your sessionhire.com account, or ask the office to add you.",
+  denied: "That Google account isn't set up for Session Hire. Staff can use their sessionhire.com account, or ask the office to add this address to their page on Crew.",
   cancelled: 'Sign-in was cancelled.',
   failed: "Sign-in didn't work. Please try again.",
 }

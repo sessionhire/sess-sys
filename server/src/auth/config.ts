@@ -36,10 +36,9 @@ export function authFromEnv(env: NodeJS.ProcessEnv = process.env): AuthConfig | 
   const domains = list(env.STAFF_DOMAINS ?? 'sessionhire.com')
   const emails = list(env.STAFF_EMAILS)
   if (domains.length === 0 && emails.length === 0) throw new Error('STAFF_DOMAINS and STAFF_EMAILS are both empty, so nobody could sign in.')
-  // Google's account picker can be narrowed to one company's accounts, but
-  // only when nobody from outside it is allowed in.
-  const hostedDomain = domains.length === 1 && emails.length === 0 ? domains[0] : undefined
-  return { provider: googleProvider({ clientId, clientSecret, hostedDomain }), domains, emails, admins: list(env.SYSTEM_ADMINS) }
+  // Google's account picker is never narrowed to the company's accounts: staff on Crew may sign in with their own
+  // Google account as well (ADR 0226), so the picker offers every account the browser holds.
+  return { provider: googleProvider({ clientId, clientSecret }), domains, emails, admins: list(env.SYSTEM_ADMINS) }
 }
 
 /**
@@ -87,6 +86,19 @@ export function isStaff(auth: AuthConfig, id: Identity): boolean {
   if (!id.emailVerified) return false
   if (auth.emails.includes(id.email)) return true
   return id.hostedDomain !== undefined && auth.domains.includes(id.hostedDomain)
+}
+
+/**
+ * Whether an account could come in as staff on Crew rather than by the
+ * company's Workspace (ADR 0226): a verified address, and not one on a
+ * company domain, which only the Workspace may vouch for (a personal Google
+ * account can be made with a company address). Whether someone on Crew has
+ * it is asked of the database: `staffOnCrew`.
+ */
+export function mayComeInFromOutside(auth: AuthConfig, id: Identity): boolean {
+  if (!id.emailVerified) return false
+  const domain = id.email.split('@')[1] ?? ''
+  return !!domain && !auth.domains.includes(domain)
 }
 
 /**
