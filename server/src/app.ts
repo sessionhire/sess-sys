@@ -73,6 +73,7 @@ import { Assistant, registerAssistantRoutes } from './assistant/routes.ts'
 import { registerProductReadRoutes } from './assistant/products.ts'
 import { registerPriceCheckRoutes } from './assistant/prices.ts'
 import { registerUse } from './use/routes.ts'
+import { registerAchievements } from './achievements/routes.ts'
 import { Todo } from './assistant/todo.ts'
 import type { Gmail } from './assistant/gmail.ts'
 import { Mailbox } from './assistant/mailbox.ts'
@@ -752,6 +753,8 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   registerPriceCheckRoutes(app, { assistant })
   // The screens people open (ADR 0215), kept in the app's own database for the directors.
   registerUse(app, db)
+  // Each person's counts and trophies (ADR 0225), read from the history and the bookings.
+  registerAchievements(app, db, { signIn: !!auth })
   registerAddProductsLink(app, { db, files: documents, assistant, onChange: changed })
   const mailbox = new Mailbox(db, assistant, google, calendar?.clientSecret, () => void poke(), app.log, options.gmail)
   app.decorate('assistantMailbox', mailbox)

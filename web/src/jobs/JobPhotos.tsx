@@ -21,6 +21,7 @@ import {
   type JobView,
 } from '@sh/shared'
 import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
+import { achievementsSoon } from '../achievements.ts'
 import { Confirm, Refusal, useAct } from '../act.tsx'
 import { refusal, useDocumentStorage } from '../crew/Documents.tsx'
 import { Empty } from '../Empty.tsx'
@@ -83,6 +84,8 @@ async function sendPhoto(details: JobPhotoDetails, file: File) {
     throw new Error("Couldn't reach the server. Photos need signal to send: try again when you have it.")
   }
   if (!res.ok) throw await refusal(res)
+  // A photo counts towards the trophies (ADR 0225).
+  achievementsSoon()
 }
 
 const same = (a: string, b: string) => a.toLocaleLowerCase('en-IE') === b.toLocaleLowerCase('en-IE')
