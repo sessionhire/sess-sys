@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.267.0',
+    date: '2026-11-30',
+    title: 'Trophies for the everyday work',
+    what: 'Picking, checking kit back in, counting stock, printing labels, finishing products, safety tests, faults and job photos now earn trophies, as do gigs worked. Each has bronze, silver, gold and platinum, with points for each. Reach one and it pops up at the top with confetti, once. You shows your score and the next three you are closest to, and All trophies shows every one. Only your own for now; nothing new is recorded about anyone, it is counted from what the app already keeps.',
+    prs: [498],
+    adrs: [225],
+  },
+  {
     version: '1.266.0',
     date: '2026-11-30',
     title: 'Staff can sign in with their own Google account',

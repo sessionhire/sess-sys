@@ -5,6 +5,7 @@ import { setStartScreen, signOut, useAuth } from './auth.ts'
 import { FeedCard } from './FeedCard.tsx'
 import { askToKeep, useKept } from './kept.ts'
 import { Top } from './jobs/common.tsx'
+import { TrophiesCard } from './Trophies.tsx'
 import { forgetRecent } from './recent.ts'
 import { useAccess } from './role.ts'
 import { forgetCountDraft } from './stock/Counts.tsx'
@@ -79,6 +80,9 @@ export function YouScreen() {
       )}
 
       {(auth.status === 'signed-in' || (auth.status === 'open' && auth.passcode)) && <RoleCard />}
+
+      {/* Their own score and what's next (ADR 0225): high on the page, as it's the part of You that changes. */}
+      {(auth.status === 'signed-in' || auth.status === 'open') && <TrophiesCard />}
 
       {auth.status === 'signed-in' && (
         <section className="card">

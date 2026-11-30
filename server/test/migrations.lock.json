@@ -195,6 +195,9 @@
   "use_schema_version": [
     "390cd2ca30cbe1e8"
   ],
+  "achievements_schema_version": [
+    "8c31ebd70c20d622"
+  ],
   "erasure_schema_version": [
     "b7f0097eec410d25"
   ]

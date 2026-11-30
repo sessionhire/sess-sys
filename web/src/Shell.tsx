@@ -18,6 +18,9 @@ import { JobsScreen } from './jobs/JobsScreen.tsx'
 import { QuotesScreen } from './jobs/QuotesScreen.tsx'
 import { MenuScreen } from './MenuScreen.tsx'
 import { NoticesScreen, Toaster } from './Notices.tsx'
+import { watchAchievements } from './achievements.ts'
+import { Unlocked } from './Unlocked.tsx'
+import { TrophiesScreen } from './Trophies.tsx'
 import { settlePlace } from './places.ts'
 import { leftAt } from './leftAt.ts'
 import { SignIn } from './SignIn.tsx'
@@ -67,6 +70,7 @@ const UNDER_MENU = [
   { hash: '#admin/changes', Screen: ChangesScreen },
   { hash: '#admin', Screen: AccountScreen },
   { hash: '#history', Screen: HistoryScreen },
+  { hash: '#me/trophies', Screen: TrophiesScreen },
   { hash: '#me', Screen: YouScreen },
   { hash: '#notifications', Screen: NoticesScreen },
 ] as const
@@ -161,6 +165,10 @@ export function Shell() {
   // The screens opened are noted for the directors (ADR 0215), by their shape alone, once someone is in and unless they turned it off.
   const recordOn = useRecordOn()
   useRecordScreens(hash, signedIn && recordOn && hash !== '#search', desk)
+  // Trophies (ADR 0225): looked for once in, and after this person's own counted work lands.
+  useEffect(() => {
+    if (signedIn) watchAchievements()
+  }, [signedIn])
   const within = (root: string) => hash === root || hash.startsWith(`${root}/`)
   // Every address starts with its area (ADR 0041), so its tab is the one it starts with; Admin, History and You keep the Menu's.
   const menu = AREAS[5]
@@ -255,6 +263,7 @@ export function Shell() {
         </FootContext.Provider>
       </main>
       <Toaster />
+      <Unlocked />
       {keys.help && <ShortcutsSheet money={seesMoney} onClose={keys.close} />}
       {searching && signedIn && <SearchPalette onGo={go} onClose={closeSearch} desk={desk} />}
       {grid && <GridOverlay />}
