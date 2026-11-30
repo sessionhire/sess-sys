@@ -20,8 +20,16 @@ const taps = async (page: Page, target: ReturnType<Page['locator']>, times = 5) 
   for (let i = 0; i < times; i++) await target.click()
 }
 const hold = async (page: Page, target: ReturnType<Page['locator']>) => {
-  const box = (await target.boundingBox())!
-  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+  // A page just moved to is still settling (its tabs, its place on the page): wait until the thing has stopped moving,
+  // so the press lands on it and stays on it.
+  let before = ''
+  for (let i = 0; i < 40; i++) {
+    const now = JSON.stringify(await target.boundingBox())
+    if (now === before && now !== 'null') break
+    before = now
+    await page.waitForTimeout(150)
+  }
+  await target.hover()
   await page.mouse.down()
   await page.waitForTimeout(1700)
   await page.mouse.up()
