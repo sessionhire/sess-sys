@@ -1,6 +1,7 @@
 # ADR 0205: Cancelling a job says what it does
 
-- **Status:** accepted
+- **Status:** accepted; its open problem, what's sent going at once, is answered by
+  [ADR 0220](0220-undo-just-after-cancelling-a-job.md) (Undo for half a minute)
 - **Date:** 27 November 2026
 - **Asked for by:** Colly, 27 November 2026, with a screenshot of the form: "This UI for cancelling a gig can be improved
   a lot. Can you have a look at this too?"

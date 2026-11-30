@@ -10,7 +10,8 @@ import { expect, test, type APIRequestContext, type Locator } from '@playwright/
  *
  * Nothing goes to anyone here: the people have no addresses or mobiles, and the test server has no calendar. The last
  * test plays a server with the calendar connected and invites on, as the calendar's own tests do, and stops before the
- * press. SHOTS=1 refreshes the Blueprint's picture of the form from it.
+ * press. SHOTS=1 refreshes the Blueprint's picture of the form from it. After the press the panel offers Undo for half a
+ * minute (ADR 0220), which the first test presses.
  */
 
 const shot = (name: string) => (process.env.SHOTS ? { path: `docs/hub/img/${name}.png` } : undefined)
@@ -156,6 +157,24 @@ test('Cancel this job says what the press does before it is made, and one press 
   const sent = page.getByRole('region', { name: 'Crew calls cancelled: what was sent' })
   await expect(sent).toBeFocused()
   await expect(sent).toContainText('Nothing was sent to')
+
+  // For half a minute it can be undone (Colly, 30 November 2026; ADR 0220): nothing would go by itself here, so the panel says
+  // only how long. Undo puts the job back as it was, its note and crew with it, and says nobody heard.
+  await expect(sent.locator('.offer-wait p')).toHaveText(/^It can be undone for \d+ seconds?\.$/)
+  await sent.getByRole('button', { name: 'Undo' }).click()
+  const undone = page.getByRole('region', { name: 'Undone' })
+  await expect(undone.locator('p')).toHaveText(new RegExp(`^${job} isn't cancelled after all\\. ${both(aoife, tommo)} were sent nothing, and their offers are as they were\\.$`))
+  await expect(page.locator('.corner-status')).toHaveText('Confirmed')
+  await expect(details.getByText(/^Office notes:/)).toHaveCount(0)
+  await expect(page.getByRole('status')).toHaveText('Up to date')
+  await page.reload()
+  await expect(page.locator('.corner-status')).toHaveText('Confirmed')
+
+  // Stopped again and left to go: the server keeps it.
+  await opener.click()
+  await press.click()
+  await expect(page.locator('.corner-status')).toHaveText('Cancelled')
+  await expect(sent).toBeFocused()
   await expect(form).toHaveCount(0)
   await expect(opener).toHaveCount(0)
   await expect(details.getByRole('button', { name: 'Change details' })).toBeVisible()

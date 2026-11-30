@@ -3,6 +3,29 @@
 Newest first. Each entry says what changed, what was checked, and what is
 waiting on someone.
 
+## 30 November 2026: Undo for half a minute after cancelling a job
+
+**Done (1.258.0, #487, [ADR 0220](adr/0220-undo-just-after-cancelling-a-job.md))**
+
+Colly: "put in the undo", the step ADR 0205 left open.
+
+- Cancel the job or Mark lost on a job with crew stops it at once, but what it
+  sends them waits 30 seconds (and 5 of grace): the calendar keeps its days and
+  invites, and the WhatsApps saying it's off stay queued (`job_stops`, woken
+  by the same watch as Offer's wait).
+- The panel after the press counts down ("The cancellations go in 27
+  seconds.") with Undo, as after Offer; Undo (`project.undoStop`) puts back
+  the status, office notes, calls and every offer as it stood, deletes the
+  waiting WhatsApps, and says nobody heard. After the wait it's refused, and
+  Change details takes the job up again as before.
+- Checked: shared tests for the words; a server calendar test (no email or
+  cancellation while it waits or once undone, cancellations once the wait is
+  over, Undo refused then, History); parity cases for the stop and Undo with
+  and without signal; the cancel form's browser tests, now pressing Undo.
+
+**Open:** the other doors (Change details › Status, the client's answer,
+quotes to follow up) still go at once.
+
 ## 30 November 2026: several things in one photo on Add products
 
 **Done (1.257.0, [ADR 0219](adr/0219-several-things-in-one-photo.md))**

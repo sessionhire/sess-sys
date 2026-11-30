@@ -88,6 +88,18 @@ const MIGRATIONS: string[] = [
   `ALTER TABLE projects ADD COLUMN IF NOT EXISTS hire jsonb;`,
   // How the office has a job's LED screens cabled (ADR 0217): a list, a screen each, with none where the wiring plan takes its own way.
   `ALTER TABLE projects ADD COLUMN IF NOT EXISTS cabled jsonb;`,
+  // Undo just after Cancel this job (ADR 0220): what the press sends crew waits until goes_at, and what it changed is kept
+  // till then, to put back. One a job, the latest; a row whose wait is over is only history, and the next stop replaces it.
+  `
+  CREATE TABLE IF NOT EXISTS job_stops (
+    project_id text PRIMARY KEY REFERENCES projects (id) ON DELETE CASCADE,
+    goes_at timestamptz NOT NULL,
+    status text NOT NULL,
+    office_notes text NOT NULL,
+    calls jsonb NOT NULL,
+    offers jsonb NOT NULL
+  );
+  `,
 ]
 
 export const PROJECTS: Module = { versionTable: 'projects_schema_version', migrations: MIGRATIONS }

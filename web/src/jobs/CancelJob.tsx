@@ -20,7 +20,7 @@ import {
 } from '@sh/shared'
 import { useEffect, useId, useRef, useState } from 'react'
 import { Refusal, useAct } from '../act.tsx'
-import type { TellTo } from '../crew/Messages.tsx'
+import type { StopMade, TellTo } from '../crew/Messages.tsx'
 import { useReach } from '../crew/reach.tsx'
 import { Icon, type IconName } from '../Icon.tsx'
 import { client } from '../sync.ts'
@@ -29,6 +29,17 @@ import { crewOnJob, stopFacts } from './jobStatus.ts'
 
 /** A job that can still be stopped: one going ahead or pencilled in. */
 export const canCancel = (job: Pick<JobView, 'status'>) => !STOPPED.includes(job.status)
+
+/** Its open crew calls and the offers stopping it ends, as they stand, for Undo to put back (ADR 0220). */
+function crewAsItIs(job: JobView): Pick<StopMade['was'], 'calls' | 'offers'> {
+  const open = job.calls.filter((c) => c.status === 'open')
+  return {
+    calls: open.map((c) => c.id),
+    offers: open.flatMap((c) =>
+      c.offers.flatMap((o) => (o.status === 'offered' || o.status === 'countered' || o.status === 'accepted' || o.status === 'confirmed' ? [{ id: o.id, status: o.status, asked: [...(o.asked ?? [])] }] : []))
+    ),
+  }
+}
 
 /** Each line's part of the job, as its tab and the rest of the app draw it. */
 const ICONS: Record<StopLine['key'], IconName> = { crew: 'people', kit: 'kit', transport: 'van', calendar: 'calendar', quote: 'document' }
@@ -51,7 +62,16 @@ const ICONS: Record<StopLine['key'], IconName> = { crew: 'people', kit: 'kit', t
  * in the reason box does nothing, so a stray key never cancels a gig. Keep the job is the plain way out, and gives the
  * focus back to where it came from. After it, the panel under the details says what was sent to whom (ADR 0149).
  */
-export function CancelJob({ job, onKeep, onDone }: { job: JobView; onKeep: () => void; /** The job is stopped: who was on it, to say what they were sent. */ onDone: (people: TellTo[]) => void }) {
+export function CancelJob({
+  job,
+  onKeep,
+  onDone,
+}: {
+  job: JobView
+  onKeep: () => void
+  /** The job is stopped: who was on it, to say what they were sent, and the press, while it can be undone. */
+  onDone: (people: TellTo[], stop: StopMade | undefined) => void
+}) {
   // Only a gig or a dry hire can be lost to a no: an errand or a meeting is called off.
   const ways: readonly StopStatus[] = hasSteps(job) ? STOP_STATUSES : ['cancelled']
   const [status, setStatus] = useState<StopStatus>(job.status === 'confirmed' || !hasSteps(job) ? 'cancelled' : 'lost')
@@ -77,9 +97,15 @@ export function CancelJob({ job, onKeep, onDone }: { job: JobView; onKeep: () =>
     if (sending) return
     setSending(true)
     const officeNotes = stopNote(STATUS_LABELS[status], dayLabel(today), why, job.officeNotes)
-    void run(() => client.mutate('project.update', { id: job.id, status, officeNotes })).then((ok) => {
+    // With anyone on it, what it sends them waits half a minute, and the panel after offers Undo till then (ADR 0220): the
+    // job as it is now is what Undo puts back. With nobody on it, nothing goes to anyone, and Change details takes it up again.
+    const stop: StopMade | undefined =
+      people.length && job.status !== 'cancelled' && job.status !== 'lost'
+        ? { at: Date.now(), job: job.name, status, was: { id: job.id, status: job.status, officeNotes: job.officeNotes ?? '', ...crewAsItIs(job) } }
+        : undefined
+    void run(() => client.mutate('project.update', { id: job.id, status, officeNotes, ...(stop ? { waits: true as const } : {}) })).then((ok) => {
       setSending(false)
-      if (ok) onDone(people)
+      if (ok) onDone(people, stop)
     })
   }
 

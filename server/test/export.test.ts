@@ -128,6 +128,7 @@ describe('download everything', () => {
       'job_photos',
       'job_ranks',
       'job_steps',
+      'job_stops',
       'kit_lines',
       'kit_names',
       'kit_notes_read',

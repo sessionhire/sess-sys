@@ -482,8 +482,13 @@ export class CalendarSync {
         )
           ops.push({ kind: 'write', wanted: w, row, event: found.get(w.key) })
       }
+      // A job just stopped from Cancel this job keeps its days, and everyone's invites to them, while the press can be
+      // undone (ADR 0220): nobody is sent a cancellation for a slip that's taken back.
+      const { rows: waiting } = await db.query<{ project_id: string }>('SELECT project_id FROM job_stops WHERE goes_at > now()')
+      const stopsWaiting = new Set(waiting.map((r) => r.project_id))
       for (const row of rows) {
         if (row.state === 'removed' || wanted.has(row.id)) continue
+        if (stopsWaiting.has(row.projectId)) continue
         // Invites switched off: everyone's own copies stay as they are, as their invites did on the shared day (ADR 0009).
         if (personalRow(row) && !link.invites && link.state === 'on') continue
         // Someone who said No to their own copy of a day that's still on keeps it, as a No, rather than being sent a
