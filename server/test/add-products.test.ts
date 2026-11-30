@@ -218,6 +218,47 @@ describe('adding products from a freelancer’s link (ADR 0203)', () => {
     expect((await db.query(`SELECT count(*)::int AS n FROM models WHERE name = 'Shure SM58'`)).rows[0]).toMatchObject({ n: 1 })
   })
 
+  it('lists several things in one photo, adds the new and fills in what is on the list, in one go (ADR 0219)', async () => {
+    const hazer = { ...reading, name: 'Chauvet Hurricane Haze 4D', maker: 'Chauvet', model: 'Hurricane Haze 4D', department: 'lighting', category: 'Hazers', otherNames: [], seen: 1, box: null }
+    const mics = { ...reading, sameAs: 'Shure SM58', seen: 4, box: null }
+    const { app, colly, dara, model, db } = await company({ answer: { items: [hazer, mics] } })
+    await colly.send('assistant.use', { on: true })
+    await colly.send('model.create', add('sm58', 'Shure SM58', { category: '' }))
+    const id = newId()
+    const list = await app.inject({ method: 'POST', url: `${dara}/add/read`, headers: FORM, payload: new URLSearchParams({ id, typed: 'a shelf' }).toString() })
+    expect(list.statusCode).toBe(200)
+    expect(list.body).toContain('2 things in this photo')
+    expect(list.body).toContain('4 seen')
+    expect(list.body).toContain('<option value="same:sm58" selected>Already on the list: Shure SM58</option>')
+    expect(list.body).toContain('Add one new product')
+
+    // One opened on its own is the usual form.
+    const one = await app.inject({ url: `${dara}/add/one?${new URLSearchParams({ g: id, i: '0' })}` })
+    expect(one.body).toContain('value="Chauvet Hurricane Haze 4D"')
+
+    const done = await app.inject({ method: 'POST', url: `${dara}/add/several`, headers: FORM, payload: new URLSearchParams({ id, n0: 'Chauvet Hurricane Haze 4D', c0: 'add', n1: 'Shure SM58', c1: 'same:sm58' }).toString() })
+    expect(done.statusCode).toBe(303)
+    expect(await model(`${id}-0`)).toMatchObject({ name: 'Chauvet Hurricane Haze 4D', to_check: true })
+    expect((await db.query('SELECT category, weight_kg::float8 AS weight_kg, value_cents, to_check FROM models WHERE id = $1', ['sm58'])).rows[0]).toMatchObject({ category: 'Microphones', weight_kg: 0.3, value_cents: 10_900, to_check: true })
+    const after = await app.inject({ url: (done.headers.location as string).replace(/^https?:\/\/[^/]+/, '') })
+    expect(flashOf(after.body)).toMatchObject({ ok: true, message: expect.stringContaining('One product added, 1 already on the list, with what it was missing filled in') })
+    // The list is done with: sent again, it goes back to the start.
+    expect((await app.inject({ method: 'POST', url: `${dara}/add/several`, headers: FORM, payload: new URLSearchParams({ id, c0: 'add' }).toString() })).statusCode).toBe(303)
+    expect((await db.query(`SELECT count(*)::int AS n FROM models WHERE name = 'Chauvet Hurricane Haze 4D'`)).rows[0]).toMatchObject({ n: 1 })
+  })
+
+  it("fills in what a product on the list is missing when it's this one (ADR 0219)", async () => {
+    const { app, colly, dara, db } = await company()
+    await colly.send('assistant.use', { on: true })
+    await colly.send('model.create', add('sm58', 'Shure SM58', { valueCents: 9_900 }))
+    const id = newId()
+    const check = await app.inject({ method: 'POST', url: `${dara}/add/read`, headers: FORM, payload: new URLSearchParams({ id, typed: 'shure 58' }).toString() })
+    expect(check.body).toContain(`k=${id}`)
+    const already = await app.inject({ url: `${dara}/add?${new URLSearchParams({ m: 'already', p: 'sm58', k: id })}` })
+    expect(flashOf(already.body)).toMatchObject({ ok: true, message: expect.stringContaining('Filled in its weight and other names') })
+    expect((await db.query('SELECT weight_kg::float8 AS weight_kg, value_cents, aliases FROM models WHERE id = $1', ['sm58'])).rows[0]).toMatchObject({ weight_kg: 0.3, value_cents: 9_900, aliases: ['58'] })
+  })
+
   it('keeps what was typed when it is refused, and says why', async () => {
     const { app, dara, db } = await company({ claude: false })
     const page = await app.inject({ url: `${dara}/add` })
