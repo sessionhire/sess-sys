@@ -183,9 +183,6 @@ export function erasedPerson(p: Pick<Person, 'id' | 'kind' | 'name'> & Partial<P
     knownAs: null,
     certificates: {},
     company: null,
-    homeAddress: null,
-    emergencyContact: null,
-    dietary: null,
     role: null,
   }
 }
