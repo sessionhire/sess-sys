@@ -28,11 +28,19 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
-    version: '1.263.0',
+    version: '1.264.0',
     date: '2026-11-30',
     title: 'Products the office adds, for the warehouse to finish',
     what: 'A product the office adds, on a quote, from the notes or on New product, now goes on a new Stock › To finish list, saying who added it and what it still needs: a photo, its weight and power, its rack size, and labels or a count. Its page says the same at the top. It comes off the list by itself once nothing is missing, or when someone who runs the stock presses Finished. Warehouse crew can fill in the weight and power there, and what they give stands without the office checking it.',
     prs: [495],
+    adrs: [224],
+  },
+  {
+    version: '1.263.0',
+    date: '2026-11-30',
+    title: 'Crew subsistence has its own switch on a quote',
+    what: 'On a draft quote, the "Crew subsistence" row now has a switch on it. It starts on, as quotes always have, charging the per diem for each crew day. Turn it off and subsistence comes off that quote and its printed copy, without opening anything. It replaces "Meals provided", and crew are told per diems are not approved when it is off.',
+    prs: [494],
     adrs: [223],
   },
   {

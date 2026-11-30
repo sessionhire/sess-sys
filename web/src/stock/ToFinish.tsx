@@ -11,7 +11,7 @@ import { StockViews } from '../Views.tsx'
 import { departmentIcon } from './kitIcon.ts'
 
 /**
- * Products the office added, for the warehouse to finish (ADR 0223): Stock ›
+ * Products the office added, for the warehouse to finish (ADR 0224): Stock ›
  * To finish lists each with what it still lacks, and the product's page says
  * the same at the top. A product leaves the list by itself once nothing is
  * missing; whoever runs the stock can say Finished sooner, for kit that
@@ -76,7 +76,7 @@ export function ToFinishScreen({ view }: { view: View }) {
 /**
  * At the top of a product's page while it's on To finish: who added it and what it lacks. Whoever runs the stock changes its
  * details as ever, or says Finished; anyone else who adds products fills in the weight, power and rack size it has none of, and
- * what they fill in stands (ADR 0223).
+ * what they fill in stands (ADR 0224).
  */
 export function FinishNote({ m, view }: { m: ModelView; view: View }) {
   const access = useAccess()

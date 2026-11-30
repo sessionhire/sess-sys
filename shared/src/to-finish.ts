@@ -1,7 +1,7 @@
 import type { ModelView } from './sync/stock-view.ts'
 
 /**
- * Products the office adds, for the warehouse to finish (ADR 0223). The
+ * Products the office adds, for the warehouse to finish (ADR 0224). The
  * office adds a product while quoting or planning, knowing its name and
  * little else; the warehouse has it in hand and fills in the rest. What's
  * missing is worked out from the product as it stands, so a product leaves

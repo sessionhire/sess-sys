@@ -16,7 +16,6 @@ const daysSince = (from: string, today: string) => Math.round((Date.parse(`${tod
 
 /** The ids the two worked-out rows open under, beside the lines' own, so one row is open at a time. */
 export const TRAVEL_ROW = 'extra:travel'
-export const SUBSISTENCE_ROW = 'extra:subsistence'
 export const ACCOMMODATION_ROW = 'extra:accommodation'
 export const DELIVERY_ROW = 'extra:delivery'
 
@@ -135,10 +134,11 @@ export function DeliveryRow(p: {
 /**
  * The crew's travel and subsistence (ADR 0086), worked out by the quote, as two rows like any line: the line each comes
  * to, or why there isn't one. Pressing a row opens the one thing the office says about this job for it: the distance,
- * if the map's is wrong, and whether the job gives the crew their meals.
+ * if the map's is wrong, and whether the job puts the crew up. Subsistence has its switch on the row itself (ADR 0223).
  */
 export function TravelAndSubsistence(p: {
   extras: Extras
+  /** Subsistence switched off on this quote (ADR 0223), kept under its first name. */
   meals: boolean
   setMeals: (b: boolean) => void
   rooms: boolean
@@ -154,6 +154,7 @@ export function TravelAndSubsistence(p: {
 }) {
   const { travel, subsistence, accommodation, lines } = p.extras
   const kmId = useId()
+  const subId = useId()
   const line = (extra: LineExtra) => lines.find((l) => l.extra === extra)
   const t = line('travel')
   const s = line('subsistence')
@@ -211,21 +212,16 @@ export function TravelAndSubsistence(p: {
         </label>
       )}
       {old && <p className="kit-note warn-line">The fuel price was set {daysSince(p.fuelSetOn!, p.today)} days ago. Check it in <a href="#admin/company">Admin › Company</a>.</p>}
-      {row(
-        SUBSISTENCE_ROW,
-        s ? s.what : 'No subsistence',
-        // Said once (audit of the quote flow, finding 21): where it's set goes on the link under the row, not on the row too.
-        s ? `${s.qty} × ${money(s.unitCents)} a day` : (subsistence.none?.replace(/: .*$/, '.') ?? ''),
-        s ? money(lineCents(s)) : '–',
-        `${s ? s.what : 'No subsistence'}: say if meals are provided`,
-        <label className="signal">
-          <input type="checkbox" role="switch" checked={p.meals} onChange={(e) => p.setMeals(e.target.checked)} />
-          <span>
-            <b>Meals provided</b>
-            <small>{p.meals ? 'The job gives the crew their meals, so no subsistence is charged.' : 'On if the job gives the crew their meals.'}</small>
-          </span>
+      {/* Subsistence is switched on or off on its row (ADR 0223), seen and changed without opening anything: off takes its
+          line off the quote and the printed copy. The switch is the row, so its name says what it charges or why not. */}
+      <div className="quote-line-row extra">
+        <label className="quote-line-shut switched">
+          <span className="what">{s ? s.what : 'Crew subsistence'}</span>
+          <span className="how" id={subId}>{s ? `${s.qty} × ${money(s.unitCents)} a day` : (subsistence.none?.replace(/: .*$/, '.') ?? '')}</span>
+          <span className="amount">{s ? money(lineCents(s)) : '–'}</span>
+          <input type="checkbox" role="switch" aria-label="Charge crew subsistence" aria-describedby={subId} checked={!p.meals} onChange={(e) => p.setMeals(!e.target.checked)} />
         </label>
-      )}
+      </div>
       {/* The crew's rooms (ADR 0156): only on a job far enough that they'd stay over, so a job near home doesn't say so. */}
       {(a || accommodation.far) &&
         row(

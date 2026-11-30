@@ -20,7 +20,7 @@ const product = (more: Record<string, unknown> = {}) =>
     ...more,
   }) as never
 
-describe('what the warehouse has to finish (ADR 0223)', () => {
+describe('what the warehouse has to finish (ADR 0224)', () => {
   it('lists what a product lacks, and nothing a cable or plain kit has no need of', () => {
     expect(finishGaps(product())).toEqual(['photo', 'weight', 'power', 'stock'])
     expect(finishGaps(product({ lengthM: 10 }))).toEqual(['photo', 'weight', 'stock'])

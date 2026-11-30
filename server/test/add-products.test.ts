@@ -94,7 +94,7 @@ describe('adding products (ADR 0203)', () => {
     expect(await sean.send('model.add', add('sm58b', 'shure sm58'))).toMatchObject({ status: 'rejected' })
   })
 
-  it('flags what the office adds for the warehouse to finish (ADR 0223)', async () => {
+  it('flags what the office adds for the warehouse to finish (ADR 0224)', async () => {
     const { colly, sean, model } = await company()
     expect(await colly.send('person.role', { id: 'colly', role: 'director' })).toMatchObject({ status: 'applied' })
     expect(await colly.send('person.role', { id: 'sean', role: 'crew' })).toMatchObject({ status: 'applied' })
@@ -202,7 +202,7 @@ describe('several things in one photo, and kit already on the list (ADR 0219)', 
     expect(await colly.send('person.role', { id: 'colly', role: 'director' })).toMatchObject({ status: 'applied' })
     expect(await colly.send('person.role', { id: 'sean', role: 'crew' })).toMatchObject({ status: 'applied' })
     expect(await colly.send('model.create', add('sm58', 'Shure SM58', { category: '', valueCents: 10_000, aliases: ['58'] }))).toMatchObject({ status: 'applied' })
-    // Finished, so off the warehouse's To finish list (ADR 0223), where what crew fill in would stand.
+    // Finished, so off the warehouse's To finish list (ADR 0224), where what crew fill in would stand.
     expect(await colly.send('model.finished', { id: 'sm58' })).toMatchObject({ status: 'applied' })
     expect(await sean.send('model.fill', { id: 'sm58', category: 'Microphones', valueCents: 10_900, weightKg: 0.3, aliases: ['58', 'Fifty-eight'] })).toMatchObject({ status: 'applied' })
     const row = (await db.query('SELECT category, value_cents, weight_kg::float8 AS weight_kg, aliases, to_check FROM models WHERE id = $1', ['sm58'])).rows[0]

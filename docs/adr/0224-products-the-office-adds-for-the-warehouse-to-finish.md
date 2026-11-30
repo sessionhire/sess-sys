@@ -1,4 +1,4 @@
-# ADR 0223: Products the office adds, for the warehouse to finish
+# ADR 0224: Products the office adds, for the warehouse to finish
 
 - **Status:** accepted
 - **Date:** 30 November 2026

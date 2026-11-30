@@ -55,9 +55,9 @@ describe("a quote's travel and subsistence (ADR 0086)", () => {
     expect(extras({ pin: null, typedKm: 120 }).travel).toMatchObject({ km: 120, from: 'typed', none: null })
   })
 
-  it('charges no subsistence when the job provides meals, or with no crew', () => {
+  it('charges no subsistence when it is switched off on the quote, or with no crew', () => {
     expect(extras({ mealsProvided: true }).lines.map((l) => l.extra)).toEqual(['travel'])
-    expect(extras({ mealsProvided: true }).subsistence.none).toBe('The job gives the crew their meals.')
+    expect(extras({ mealsProvided: true }).subsistence.none).toBe('Not charged on this quote.')
     expect(extras({ lines: [] }).subsistence.none).toBe('No crew on the quote yet.')
     expect(extras({ lines: [] }).travel.none).toBe('No crew on the quote yet.')
   })

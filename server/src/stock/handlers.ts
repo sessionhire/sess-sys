@@ -399,7 +399,7 @@ async function createModel(ctx: Ctx, a: CommandArgs<'model.create'>, toCheck: bo
 }
 
 /**
- * Added by the office, for the warehouse to finish (ADR 0223): in the app by someone who makes jobs. Not while roles are off,
+ * Added by the office, for the warehouse to finish (ADR 0224): in the app by someone who makes jobs. Not while roles are off,
  * as nothing then says who is office and who is warehouse. Dry hire isn't ours to weigh or label, and racks and rack parts are
  * built in the warehouse already.
  */
@@ -424,7 +424,7 @@ export const stockHandlers: { [N in StockCommand]: Handler<N> } = {
     const fill = fillOf(m, told)
     if (!Object.keys(fill).length) return
     const sets = Object.entries(fill).map(([k, v], n) => ({ sql: `${MODEL_COLUMNS[k as keyof typeof MODEL_COLUMNS]} = $${n + 2}`, v: k === 'aliases' ? JSON.stringify(v) : v }))
-    // Except on a product the office asked the warehouse to finish (ADR 0223): what warehouse crew fill in there stands.
+    // Except on a product the office asked the warehouse to finish (ADR 0224): what warehouse crew fill in there stands.
     const toCheck = ctx.via === 'link' || (!!ctx.role && !roleCan(ctx.role, 'stock') && !m.toFinish)
     await ctx.tx.query(`UPDATE models SET ${sets.map((s) => s.sql).join(', ')}${toCheck ? ', to_check = true' : ''} WHERE id = $1`, [a.id, ...sets.map((s) => s.v)])
     await emit(ctx, 'model', a.id, await getModel(ctx.tx, a.id))
