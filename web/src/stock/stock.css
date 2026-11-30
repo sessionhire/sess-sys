@@ -422,3 +422,18 @@ body.native-scan #root { position: fixed; inset: var(--cam-band) 0 0 0; overflow
 .add-products .found-choice { display: block; margin-block-start: var(--ds-space-2); }
 .add-products .found-choice select { width: 100%; }
 .add-products .alike li > span small + small { color: var(--ds-ink-secondary); }
+
+/* Claude's suggestion for a product on To finish (ADR 0230): under its row, said as Claude's in words, ticked or taken on the page. */
+.to-finish .to-finish-row { display: flex; flex-wrap: wrap; gap: var(--ds-space-2); padding-block-end: var(--ds-space-2); }
+.to-finish .to-finish-row > :not(button) { flex-basis: 100%; }
+.warehouse .finish-suggested { display: grid; gap: var(--ds-space-1); }
+.warehouse .finish-suggested p { margin: 0; }
+.warehouse .finish-suggested small { display: block; color: var(--ds-ink-secondary); }
+.warehouse .finish-suggested .by-claude { color: var(--ds-ink-secondary); }
+.warehouse .finish-suggested a { overflow-wrap: anywhere; }
+.warehouse .finish-ask { justify-self: start; }
+.warehouse .finish-asking, .to-finish .to-finish-row > p { margin: 0; font-size: var(--text-hint); color: var(--ds-ink-secondary); }
+.to-finish label.tick.finish-suggested { display: flex; gap: var(--ds-space-3); align-items: flex-start; min-height: 44px; cursor: pointer; }
+.to-finish label.tick.finish-suggested input { width: 22px; height: 22px; flex: none; margin-top: var(--ds-space-half); accent-color: var(--accent); }
+.to-finish label.tick.finish-suggested > span { flex: 1; min-width: 0; }
+.to-finish label.tick.finish-suggested small { font-size: var(--text-hint); margin-block-start: var(--ds-space-half); }
