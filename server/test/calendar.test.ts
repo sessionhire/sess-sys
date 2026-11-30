@@ -420,7 +420,7 @@ describe('what goes on the calendar', () => {
     expect(show!.description).toContain('Pick list\n\nAudio\n• 6 × Shure SM58\n• 8 × d&b Y10P\n\nThe job')
     expect(show!.description).not.toContain('Written by')
     expect(allowancesText({ perDiemCents: null, mealsProvided: true, fuelCents: null, km: null })).toBe(
-      'Per diems and fuel\nPer diems: not approved, as meals are provided\nFuel: not covered'
+      'Per diems and fuel\nPer diems: not approved\nFuel: not covered'
     )
     // The crew's rooms (ADR 0156), said only on a job they stay over for.
     expect(allowancesText({ perDiemCents: 3500, mealsProvided: false, fuelCents: 4810, km: 223, rooms: true })).toBe(
