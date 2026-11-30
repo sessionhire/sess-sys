@@ -437,6 +437,9 @@ export function describe(command: string, a: Data, look: Look, left?: Data, from
       if (parts.length === 1 && a.status === 'confirmed') return `Confirmed the job ${job(a.id)}`
       return `Changed the job ${job(a.id)}: ${inWords(parts)}`
     }
+    // Taken back before anything went to its crew (ADR 0220).
+    case 'project.undoStop':
+      return `Took back stopping the job ${job(a.id)} before its crew heard: ${status(a.status)} again`
     case 'phase.add':
       return `Added ${text(a.name, 'a phase')} to ${job(a.projectId)}, ${dates(a.start, a.end)}`
     case 'phase.update': {

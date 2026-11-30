@@ -159,6 +159,37 @@ export async function cancelCall(ctx: Ctx, callId: string, stoppedOn?: string) {
     if (!OVER.includes(o.status)) await setOffer(ctx, o.id, { status: 'cancelled', asked: [], ...(stoppedOn ? { stopped_on: stoppedOn } : {}) })
 }
 
+/** What stopping a job changes of its crew (ADR 0220): its open calls, and each offer on them it ends, as it stood. */
+export interface StopKept {
+  calls: string[]
+  offers: { id: string; status: Offer['status']; asked: string[] }[]
+}
+
+/** The job's crew as they stand, kept as Cancel this job stops it, so Undo can put them back while what it sends waits. */
+export async function crewBeforeStop(q: Queryable, projectId: string): Promise<StopKept> {
+  const kept: StopKept = { calls: [], offers: [] }
+  for (const c of await openCallsFor(q, { projectId })) {
+    kept.calls.push(c.id)
+    for (const o of await offersForCall(q, c.id)) if (!OVER.includes(o.status)) kept.offers.push({ id: o.id, status: o.status, asked: [...(o.asked ?? [])] })
+  }
+  return kept
+}
+
+/**
+ * Undo, just after Cancel this job (ADR 0220): its calls open again and their offers as they stood, as if it had never
+ * been stopped. Only what is still cancelled along with it: nothing else has happened to them while it waited.
+ */
+export async function undoCrewStop(ctx: Ctx, kept: StopKept) {
+  for (const id of kept.calls) {
+    const { rows } = await ctx.tx.query(`UPDATE crew_calls SET status = 'open', stopped_on = NULL WHERE id = $1 AND status = 'cancelled' AND stopped_on IS NOT NULL RETURNING id`, [id])
+    if (rows.length) await emit(ctx, 'crewCall', id, await getCall(ctx.tx, id))
+  }
+  for (const was of kept.offers) {
+    const o = await getOffer(ctx.tx, was.id)
+    if (o?.status === 'cancelled' && o.stoppedOn) await setOffer(ctx, was.id, { status: was.status, asked: was.asked, stopped_on: null })
+  }
+}
+
 /**
  * A call cancelled along with its job keeps to its phase while the job is stopped (ADR 0164): nobody is on it, so it moves
  * whenever the phase does, and is asked for again on the phase's days as they are then. Its old offers keep theirs.

@@ -89,6 +89,7 @@ export const ROLE_CAN: Record<Role, readonly Ability[]> = {
 export const COMMAND_NEEDS: Record<CommandName, Ability> = {
   'project.create': 'jobs',
   'project.update': 'jobs',
+  'project.undoStop': 'jobs',
   'phase.add': 'jobs',
   'phase.update': 'jobs',
   'phase.remove': 'jobs',

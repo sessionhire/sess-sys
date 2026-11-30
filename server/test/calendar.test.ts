@@ -21,6 +21,7 @@ import {
   type Project,
   type ReachContext,
   YES_WHILE_ASKING,
+  STOP_GONE,
 } from '@sh/shared'
 import type { FastifyInstance, LightMyRequestResponse } from 'fastify'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -1230,6 +1231,45 @@ describe('crew invites (ADR 0009)', () => {
     expect(late).toMatchObject({ status: 'rejected', reason: { code: 'conflict', message: 'The offer has already gone to Orla Byrne, so it can\'t be undone. Withdraw it instead.' } })
     const history = await s.app.inject({ url: '/api/history', cookies: s.colly.cookies })
     expect(history.json().entries.map((e: { what: string }) => e.what)).toContain('Took back the offer of Audio tech on Nissan to Dara Quinn before it went')
+  })
+
+  it('sends no cancellation for half a minute after Cancel this job, and none at all once it is undone (ADR 0220)', async () => {
+    // Proves: Colly, 30 November 2026, "put in the undo". The job stops at once, but its days and everyone's invites stay on the
+    // calendar while the press can be undone; undone, the job, its calls and its offers are as they were, and nobody heard.
+    const s = await setup()
+    const job = await invited(s)
+    const from = s.google.sent.length
+    const before = titles(s.google)
+    const guests = s.google.guests(TEST_CAL, job.events.build1)
+    const was = (await offer(s, job.offers.niamh))!
+    const asItWas = { id: job.jobId, status: 'confirmed' as const, officeNotes: '', calls: [], offers: [] }
+
+    expect((await s.colly.send('project.update', { id: job.jobId, status: 'cancelled', officeNotes: 'Cancelled: the wrong job', waits: true })).status).toBe('applied')
+    expect((await offer(s, job.offers.niamh))!.status).toBe('cancelled')
+    await s.sync()
+    expect(emails(s, from)).toEqual([])
+    expect(titles(s.google)).toEqual(before)
+
+    expect((await s.colly.send('project.undoStop', asItWas)).status).toBe('applied')
+    expect((await offer(s, job.offers.niamh))!).toMatchObject({ status: was.status })
+    expect((await offer(s, job.offers.niamh))!.stoppedOn).toBeUndefined()
+    await s.sync()
+    expect(emails(s, from)).toEqual([])
+    expect(titles(s.google)).toEqual(before)
+    expect(s.google.guests(TEST_CAL, job.events.build1)).toEqual(guests)
+    // A second press, or one from another device, finds it done already.
+    expect((await s.colly.send('project.undoStop', asItWas)).status).toBe('applied')
+
+    // Stopped again and left: once the wait is over, the cancellations go, and it's too late for Undo.
+    expect((await s.colly.send('project.update', { id: job.jobId, status: 'cancelled', waits: true })).status).toBe('applied')
+    await s.db.query(`UPDATE job_stops SET goes_at = now() - interval '1 second' WHERE project_id = $1`, [job.jobId])
+    await s.sync()
+    expect(emails(s, from).length).toBeGreaterThan(0)
+    expect(titles(s.google)).not.toEqual(before)
+    const late = await s.colly.send('project.undoStop', asItWas)
+    expect(late).toMatchObject({ status: 'rejected', reason: { code: 'conflict', message: STOP_GONE } })
+    const history = await s.app.inject({ url: '/api/history', cookies: s.colly.cookies })
+    expect(history.json().entries.map((e: { what: string }) => e.what)).toContain('Took back stopping the job Nissan before its crew heard: confirmed again')
   })
 
   it('needs a calendar to turn on, and a plain yes or no', async () => {

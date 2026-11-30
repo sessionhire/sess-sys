@@ -5,6 +5,7 @@ import type { Db } from '../db.ts'
  * office can take a wrong pick back with Undo before an invite or a WhatsApp reaches anyone. The calendar and WhatsApp
  * leave it out until then; this wakes them as the soonest wait ends, since nothing else would until their next look. It
  * looks again after each change and at start-up, so a wait that a restart cut across still ends with what it held going.
+ * A job stopped from Cancel this job waits the same way (ADR 0220), and its wait ends here too.
  */
 export class OfferWaits {
   private timer: NodeJS.Timeout | undefined
@@ -22,7 +23,8 @@ export class OfferWaits {
     if (this.stopped) return
     let left: number | undefined
     try {
-      const { rows } = await this.db.query<{ left: number | string | null }>(`SELECT extract(epoch FROM min(goes_at) - now()) * 1000 AS left FROM offers WHERE goes_at > now()`)
+      const { rows } = await this.db.query<{ left: number | string | null }>(`SELECT extract(epoch FROM min(goes_at) - now()) * 1000 AS left
+           FROM (SELECT goes_at FROM offers WHERE goes_at > now() UNION ALL SELECT goes_at FROM job_stops WHERE goes_at > now()) w`)
       const ms = rows[0]?.left
       left = ms === null || ms === undefined ? undefined : Number(ms)
     } catch (err) {

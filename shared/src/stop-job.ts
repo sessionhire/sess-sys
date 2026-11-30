@@ -147,3 +147,40 @@ export function stopNote(label: string, day: string, why: string, notes: string 
   const reason = why.trim()
   return [`${label} ${day}${reason ? `: ${reason}` : ''}`, notes ?? ''].filter(Boolean).join('\n').slice(0, 4000)
 }
+
+// ---- Undo, just after the press (ADR 0220) ----
+
+/**
+ * After Cancel the job or Mark lost, nothing the app sends crew goes for this long (ADR 0220): Google's cancellations
+ * and the WhatsApp saying it's off wait, so a slip of the thumb can be undone before anyone hears of it. The server waits
+ * OFFER_WAIT_GRACE_SECONDS more, as after Offer (ADR 0162), so an Undo pressed in the last second still arrives in time.
+ */
+export const STOP_WAIT_SECONDS = 30
+
+/**
+ * Over what the press sent, while it waits: when it goes, counted down. "The cancellations go in 27 seconds.", "The
+ * cancellation and WhatsApp go in 12 seconds."; or, when the app sends nothing by itself, "It can be undone for 8 seconds."
+ */
+export function stopWaitWords(waiting: { cancellations: number; whatsapps: number }, seconds: number): string {
+  const s = seconds === 1 ? '1 second' : `${seconds} seconds`
+  const { cancellations, whatsapps } = waiting
+  const things = [cancellations ? (cancellations === 1 ? 'cancellation' : 'cancellations') : '', whatsapps ? (whatsapps === 1 ? 'WhatsApp' : 'WhatsApps') : ''].filter(Boolean)
+  if (!things.length) return `It can be undone for ${s}.`
+  return `The ${things.join(' and ')} ${things.length === 1 && cancellations + whatsapps === 1 ? 'goes' : 'go'} in ${s}.`
+}
+
+/**
+ * After Undo: the job is as it was, and nobody heard. With messages to crew on, the office may have sent one from the
+ * panel before Undo, and that one is theirs to put right.
+ */
+export function stopUndoneWords(job: string, status: StopStatus, names: readonly string[], prompts: boolean): string {
+  const was = status === 'lost' ? 'marked lost' : 'cancelled'
+  const crew = names.length
+    ? ` ${namesInWords(names)} ${names.length === 1 ? 'was' : 'were'} sent nothing, and ${names.length === 1 ? 'their offer is' : 'their offers are'} as ${names.length === 1 ? 'it was' : 'they were'}.`
+    : ''
+  const said = `${job} isn't ${was} after all.${crew}`
+  return prompts && names.length ? `${said} If you sent anyone a message yourself, tell them it's still on.` : said
+}
+
+/** Undo pressed once what the press sends has gone. */
+export const STOP_GONE = "What the press sends has already gone to the crew, so it can't be undone. Take the job up again under Change details instead."

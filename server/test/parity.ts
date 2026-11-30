@@ -169,6 +169,20 @@ const twoPlaces = [m('call.update', { id: 'chief', needed: 2 }), m('offer.send',
 const saidYesToOne = m('offer.respond', { id: 'eimear-chief', answer: 'accept', days: [day(3)], asked: [day(4)], note: '' })
 /** The gala cancelled, its crew calls with it, then set going again (ADR 0164). */
 const stoppedAndGoing = [m('project.update', { id: 'gala', status: 'cancelled' }), m('project.update', { id: 'gala', status: 'confirmed' })]
+/** The gala cancelled from Cancel this job, what it sends waiting (ADR 0220), and the gala as it was, which Undo puts back. */
+const stoppedToUndo = m('project.update', { id: 'gala', status: 'cancelled', officeNotes: 'Cancelled Mon 30 Nov: The venue double-booked', waits: true })
+const galaAsItWas = {
+  id: 'gala',
+  status: 'confirmed' as const,
+  officeNotes: '',
+  calls: ['sound', 'chief', 'now'],
+  offers: [
+    { id: 'eimear-sound', status: 'offered' as const, asked: [] },
+    { id: 'dara-sound', status: 'confirmed' as const, asked: [] },
+    { id: 'aoife-chief', status: 'confirmed' as const, asked: [] },
+    { id: 'dara-now', status: 'confirmed' as const, asked: [] },
+  ],
+}
 
 const CASES: Case[] = [
   // People and crew.
@@ -186,6 +200,10 @@ const CASES: Case[] = [
   c('call.cancel', { id: 'chief' }, { before: [m('offer.cancel', { id: 'aoife-chief' })] }),
   // A job cancelled takes its crew, marked with the day, and they can be asked for again once it's going again (ADR 0164).
   c('project.update', { id: 'gala', status: 'cancelled' }, { as: 'cancelled, its crew with it' }),
+  // Cancelled from Cancel this job, what it sends waits, and Undo puts it all back meanwhile (ADR 0220).
+  c('project.update', { id: 'gala', status: 'cancelled', waits: true }, { as: 'cancelled from Cancel this job, what it sends waiting' }),
+  c('project.undoStop', galaAsItWas, { before: [stoppedToUndo] }),
+  c('project.undoStop', galaAsItWas, { as: 'cancelled and undone with no signal', queued: [stoppedToUndo] }),
   c('call.reopen', { id: 'sound' }, { before: [...stoppedAndGoing] }),
   c('call.reopen', { id: 'sound' }, { as: 'cancelled, going again and asked for again with no signal', queued: [...stoppedAndGoing] }),
   c('phase.update', { id: 'show', start: day(6), end: day(6) }, { as: 'a day later while its job is cancelled, its crew call with it', before: [stoppedAndGoing[0]!] }),

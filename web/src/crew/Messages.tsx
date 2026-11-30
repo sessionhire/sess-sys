@@ -10,6 +10,10 @@ import {
   LIVE,
   newId,
   OFFER_WAIT_SECONDS,
+  STOP_WAIT_SECONDS,
+  STOPPED,
+  stopUndoneWords,
+  stopWaitWords,
   offerHeard,
   offerMessage,
   offerReach,
@@ -27,6 +31,8 @@ import {
   whatsappNumber,
   whatsappReach,
   type CallView,
+  type CommandInput,
+  type StopStatus,
   type OfferView,
   type Person,
   type PersonView,
@@ -75,6 +81,19 @@ export interface Tell {
    * said among what was sent, as their offers end, and never sent this event's message.
    */
   closed?: TellTo[]
+  /** For a job just stopped from Cancel this job: the press, while what it sends waits, for Undo (ADR 0220). */
+  stop?: StopMade
+}
+
+/**
+ * A job stopped from Cancel this job (ADR 0220): when the press was made, how, and the job as it was then, which Undo
+ * puts back while what the press sends crew still waits.
+ */
+export interface StopMade {
+  at: number
+  job: string
+  status: StopStatus
+  was: CommandInput<'project.undoStop'>
 }
 
 /**
@@ -228,6 +247,52 @@ function WaitLine({ wait }: { wait: Wait }) {
       </button>
       <Refusal error={wait.error} />
     </div>
+  )
+}
+
+/**
+ * A job just stopped from Cancel this job (ADR 0220), while what it sends crew waits: when it goes, counted down from the
+ * press as Offer's is, with Undo, which puts the job back as it was. Nothing once the wait is over, or once the job is
+ * going again (undone on another device, or taken up again).
+ */
+function useStopWait(tell: Tell, onUndone: () => void): Wait | undefined {
+  const { stop } = tell
+  const reach = useReach()
+  const job = useView().jobs.jobs.find((j) => j.id === stop?.was.id)
+  const [clock, setClock] = useState(() => Date.now())
+  const { run, error } = useAct()
+  const end = stop ? stop.at + STOP_WAIT_SECONDS * 1000 : 0
+  const left = Math.ceil((end - clock) / 1000)
+  useEffect(() => {
+    if (left <= 0) return
+    // On the second, counted from the press, so the number steps as a clock does.
+    const t = setTimeout(() => setClock(Date.now()), Math.max(50, ((end - Date.now()) % 1000) + 20))
+    return () => clearTimeout(t)
+  }, [clock, end, left])
+  if (!stop || left <= 0 || !job || !STOPPED.includes(job.status)) return undefined
+  // What goes as the wait ends: a cancellation for each day still on someone's calendar, and each WhatsApp that follows.
+  let cancellations = 0
+  let whatsapps = 0
+  for (const t of tell.to) {
+    if (t.context.offerId) cancellations += daysToCancel(reach, t.context.offerId).length
+    if (whatsappFollowsTell(reach, t)) whatsapps++
+  }
+  const undo = () => void run(() => client.mutate('project.undoStop', stop.was)).then((ok) => ok && onUndone())
+  return { words: stopWaitWords({ cancellations, whatsapps }, left), undo, error }
+}
+
+/** After Undo on a job just stopped (ADR 0220): it's as it was, and nobody heard. */
+function StopUndone({ stop, names, onClose }: { stop: StopMade; names: readonly string[]; onClose: () => void }) {
+  const panel = useInView()
+  const prompts = usePromptsMessages()
+  return (
+    <section className="card share sent" aria-label="Undone" ref={panel} tabIndex={-1}>
+      <h2>Undone</h2>
+      <p>{stopUndoneWords(stop.job, stop.status, [...new Set(names)], prompts)}</p>
+      <button type="button" onClick={onClose}>
+        Done
+      </button>
+    </section>
   )
 }
 
@@ -423,7 +488,7 @@ const ENDED: readonly TellEvent[] = ['withdrawn', 'released', 'call-cancelled', 
  * held are read as the panel opens: the server takes them off the calendar a moment later, and the panel then says
  * Google has emailed them, where until then it says it is.
  */
-function TellSent({ tell, onClose }: { tell: Tell; onClose: () => void }) {
+function TellSent({ tell, wait, onClose }: { tell: Tell; wait?: Wait | undefined; onClose: () => void }) {
   const reach = useReach()
   const holdTheDay = useHoldTheDay()
   const everyone = [...tell.to, ...(tell.closed ?? [])]
@@ -473,6 +538,7 @@ function TellSent({ tell, onClose }: { tell: Tell; onClose: () => void }) {
       title={holds ? `${tell.to[0]!.person.name} holds the day` : (DONE[tell.event]?.(tell.to) ?? 'Done')}
       people={people}
       links={ENDED.includes(tell.event) ? (many ? 'Their links say so, whenever they open them.' : 'Their link says so, whenever they open it.') : undefined}
+      wait={wait}
       onClose={onClose}
     />
   )
@@ -574,13 +640,16 @@ function SendTo({
  */
 export function TellPanel({ tell, onClose, inJob = false }: { tell: Tell; onClose: () => void; inJob?: boolean }) {
   const [at, setAt] = useState(0)
+  const [undone, setUndone] = useState(false)
   const prompts = usePromptsMessages()
   const holdTheDay = useHoldTheDay()
+  const wait = useStopWait(tell, () => setUndone(true))
   const to = tell.to[at]
+  if (undone && tell.stop) return <StopUndone stop={tell.stop} names={tell.to.map((t) => t.person.name)} onClose={onClose} />
   if (!to) return null
   if (!prompts)
     return DONE[tell.event] ? (
-      <TellSent tell={tell} onClose={onClose} />
+      <TellSent tell={tell} wait={wait} onClose={onClose} />
     ) : (
       <QuietPanel names={tell.to.map((t) => t.person.name)} what={tellMessage(tell.event, to.person, to.context, '').what} onClose={onClose} />
     )
@@ -592,7 +661,7 @@ export function TellPanel({ tell, onClose, inJob = false }: { tell: Tell; onClos
   // Picked for a job the client hasn't said yes to yet: the message asks them to hold the day (ADR 0150).
   const { text, subject, what } = tellMessage(tell.event, person, { ...context, hold: holdTheDay(context.call.projectId) }, link)
   return (
-    <TellOne key={at} label={`Send ${what} to ${person.name}`} title={n === 1 ? `Tell ${person.name}` : `Tell ${n} people: ${person.name} (${at + 1} of ${n})`} more={at + 1 < n} onNext={next}>
+    <TellOne key={at} label={`Send ${what} to ${person.name}`} title={n === 1 ? `Tell ${person.name}` : `Tell ${n} people: ${person.name} (${at + 1} of ${n})`} more={at + 1 < n} onNext={next} wait={wait}>
       <textarea readOnly value={text} rows={6} />
       <SendButtons key={person.id} person={person} text={text} subject={subject} inJob={inJob} />
     </TellOne>

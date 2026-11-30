@@ -57,7 +57,7 @@ no value that the photo and Claude's look on the web had just found.
   a better one up from the product's page.
 - A freelancer's link page still reads one item per photo; it gets the same in a later step.
 
-## Later: on a freelancer's link (1.258.0)
+## Later: on a freelancer's link (1.259.0)
 
 The link page `/f/<link>/add` got the same, as step 2 of Colly's ask. A photo read as several things opens a page listing
 each, with its name to correct, how many were seen, and the same choice (add it, already on the list: …, leave it out),

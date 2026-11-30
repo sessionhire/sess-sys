@@ -397,8 +397,25 @@ export const jobCommandSchemas = {
       hire: hireTerms.nullable().optional(),
       /** Every screen the office has a way for, said whole (ADR 0217): an empty list is the plan's own way for all. */
       cabled: project.shape.cabled,
+      /**
+       * Stopped from Cancel this job (ADR 0220): what it sends crew waits STOP_WAIT_SECONDS, so it can be undone. Stopped
+       * anywhere else, it goes at once, as before.
+       */
+      waits: z.literal(true).optional(),
     })
     .refine(...somethingToChange),
+  /**
+   * Undo, just after Cancel this job (ADR 0220): while what it sends crew still waits, the job is as it was, with its
+   * status, its office notes, its crew calls open and their offers as they stood. The device says what it was, from what
+   * it showed as the press was made, so it can lay the change over its copy; the server puts back what it kept itself.
+   */
+  'project.undoStop': z.object({
+    id,
+    status: z.enum(['enquiry', 'quoted', 'confirmed']),
+    officeNotes: text(4000, 'The office notes'),
+    calls: z.array(id).max(500),
+    offers: z.array(z.object({ id, status: z.enum(['offered', 'countered', 'accepted', 'confirmed']), asked: z.array(day).max(400) })).max(2000),
+  }),
   'phase.add': phase.refine(...phaseFits).refine(...phaseNotTooLong),
   /**
    * Field by field, as for jobs. Its crew keep their own dates unless the
