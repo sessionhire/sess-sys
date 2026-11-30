@@ -732,13 +732,13 @@ function earlierLine(j: PageData['jobs'][number], how: string, today: string): s
  */
 export const EGG_SCRIPT = `
     (function () {
-      var el = document.querySelector('[data-egg-taps]'), at = []
+      var el = document.querySelector('header.top h1'), at = []
       if (!el) return
       el.addEventListener('click', function () {
         var now = Date.now()
         at = at.filter(function (t) { return now - t < 2500 })
         at.push(now)
-        if (at.length >= 5) { at = []; location.href = '/#play/' + el.getAttribute('data-egg-taps') }
+        if (at.length >= 5) { at = []; location.href = '/#play/spot' }
       })
     })()
     `
@@ -1101,7 +1101,7 @@ export function renderPage(d: PageData): string {
 <body>
 ${d.demo ? `<p class="demo-bar" role="note"><span>Seeing it as <b>a freelancer</b>: ${h(d.person.name)}'s own page</span><a href="/#preview">Choose someone else</a></p>` : ''}
 <main>
-  <header class="top"><span class="mark">${LOGO_SVG}</span><div><b>Session Hire</b><h1 data-egg-taps="spot">Hi ${h(first)}</h1><small>This page is just for you.</small></div></header>
+  <header class="top"><span class="mark">${LOGO_SVG}</span><div><b>Session Hire</b><h1>Hi ${h(first)}</h1><small>This page is just for you.</small></div></header>
   ${officeBlock(d.office)}
   ${d.flash && !inCard ? flash(d.flash) : ''}
   ${newHere(d, waiting, booked)}

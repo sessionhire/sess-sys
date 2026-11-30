@@ -1,5 +1,5 @@
 import { addDays, dayLabel, daysLabel, feedCodeFor, feedPath, irishToday, MemoryStorage, newId, SyncClient, type CommandInput, type CommandName, type CrewCall, type HistoryPage, type MutationResult, type Offer, type Person } from '@sh/shared'
-import { CELEBRATE_SCRIPT } from '../src/crew/page.ts'
+import { CELEBRATE_SCRIPT, EGG_SCRIPT } from '../src/crew/page.ts'
 import type { FastifyInstance } from 'fastify'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { buildApp } from '../src/app.ts'
@@ -144,8 +144,10 @@ describe('freelancer link', () => {
     expect(page.body).toContain('Stradbally Hall')
     expect(page.body).toContain('€250 a day')
     expect(page.body).toContain('Waiting on you')
-    // The one piece of script is the Copy button beside the calendar address; everything else works without any.
-    expect(page.body.match(/<script/g)).toHaveLength(1)
+    // The script is the Copy button beside the calendar address and the hidden game behind their name (ADR 0232);
+    // everything else works without any.
+    expect(page.body.match(/<script/g)).toHaveLength(2)
+    expect(page.body).toContain(`<script>${EGG_SCRIPT}</script>`)
 
     const r = await answer(app, aoife.linkToken, o.id, { answer: 'accept', picker: '1', days: ['2026-10-02', '2026-10-03', '2026-10-04'] })
     expect(r).toMatchObject({ ok: true })
