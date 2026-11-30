@@ -82,7 +82,7 @@ describe('products that might be the same', () => {
 
 describe('combining them', () => {
   it('keeps the one most used, and fills in what it lacks from the other', () => {
-    const a = { id: 'a', name: 'Pioneer RMX 1000', category: '', valueCents: null, weightKg: 4.2, aliases: ['RMX'], notes: '' }
+    const a = { id: 'a', name: 'Pioneer RMX 1000', category: '', valueCents: null as number | null, weightKg: 4.2, aliases: ['RMX'], notes: '' }
     const b = { id: 'b', name: 'PIONEER RMX1000', category: 'DJ', valueCents: 90000, weightKg: 5, aliases: ['rmx', 'Remix 1000'], notes: 'Bought 2019' }
     expect(keptProductOf([a, b], (m) => (m.id === 'b' ? 3 : 1)).id).toBe('b')
     expect(mergedProduct(a, [b])).toEqual({
@@ -98,7 +98,7 @@ describe('combining them', () => {
   })
 
   it('takes a name with a comma in among the other names without it, as other names are typed split at commas', () => {
-    expect(mergedProduct({ id: 'a', name: 'Active DI box' }, [{ id: 'b', name: 'DI box, active' }]).aliases).toEqual(['DI box active'])
+    expect(mergedProduct<{ id: string; name: string; aliases?: string[] }>({ id: 'a', name: 'Active DI box' }, [{ id: 'b', name: 'DI box, active' }]).aliases).toEqual(['DI box active'])
   })
 
   it('says why two can’t be combined', () => {
