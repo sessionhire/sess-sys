@@ -241,6 +241,9 @@ body:has(.foot-dock:not(:empty)) { padding-bottom: calc(68px + 112px + env(safe-
 .crew .documents .row.doc .warn { color: var(--warn); font-weight: 600; }
 .crew .documents .row.doc .bad { color: var(--bad); font-weight: 600; }
 .crew .doc-form input[type='file'] { min-height: 44px; padding: var(--ds-space-2) 0; border: 0; background: none; }
+.documents .doc-adds { display: flex; flex-wrap: wrap; gap: var(--ds-space-2); }
+.documents .doc-adds > button { flex: 1 1 7em; }
+.documents .doc-adds > .fold { flex: 1 1 100%; }
 .crew .doc-form small { color: var(--muted); }
 .crew .doc-check .field { display: flex; gap: var(--ds-space-2); align-items: center; font-size: var(--text-hint); color: var(--muted); }
 

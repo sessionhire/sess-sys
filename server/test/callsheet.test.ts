@@ -265,6 +265,7 @@ describe('documents for the crew on the call sheet (ADR 0196)', () => {
       f.app,
       // The office's own, a venue's for the crew, a venue's kept for the office, and a client's.
       m('attachment.save', { id: 'budget', owner: 'job', ownerId: 'harbour', kind: 'other', title: 'Production budget', link: 'https://example.com/budget', crew: false }),
+      m('attachment.save', { id: 'folder', owner: 'job', ownerId: 'harbour', kind: 'folder', title: 'Show folder', link: 'https://drive.google.com/drive/folders/made-up-harbour', crew: true }),
       m('attachment.save', { id: 'access', owner: 'venue', ownerId: 'riverside', kind: 'access', title: 'North gate access', link: 'https://example.com/access' }),
       m('attachment.save', { id: 'power', owner: 'venue', ownerId: 'riverside', kind: 'power', title: 'Generator hire terms', link: 'https://example.com/power', crew: false }),
       m('attachment.save', { id: 'contract', owner: 'client', ownerId: 'shannon', kind: 'contract', title: 'Festival contract', link: 'https://example.com/contract' })
@@ -283,6 +284,8 @@ describe('documents for the crew on the call sheet (ADR 0196)', () => {
     expect(html.indexOf('Main stage plot')).toBeLessThan(html.indexOf('North gate access'))
     expect(html).toContain("Stage plot · PDF")
     expect(html).toContain('from the venue')
+    // A Google Drive folder opens in Drive, in a new tab, said as what it is.
+    expect(html).toContain('href="https://drive.google.com/drive/folders/made-up-harbour" rel="noreferrer noopener" target="_blank">Show folder ›</a><small>Google Drive folder</small>')
     for (const text of ['Production budget', 'Generator hire terms', 'Festival contract']) expect(html).not.toContain(text)
 
     const file = await app.inject({ url: `/f/${dara}/sheet/sound/documents/plot` })
