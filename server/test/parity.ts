@@ -258,6 +258,7 @@ const CASES: Case[] = [
   c('model.add', { id: 'sm58', name: 'Shure SM58', department: 'audio', category: 'Microphones', tracking: 'serialised', isCase: false, valueCents: 11000, notes: '', patMonths: null, aliases: ['58'], weightKg: 0.3, lengthM: null }),
   c('model.add', { id: 'nl4', name: 'NL4 cable', department: 'audio', category: 'Cables', tracking: 'bulk', isCase: false, valueCents: null, notes: '', lengthM: 10, patMonths: null }, { as: 'a cable by length' }),
   c('model.checked', { id: 'xlr' }),
+  c('model.finished', { id: 'xlr' }),
   c('model.fill', { id: 'y10p', category: 'Speakers', weightKg: 12.4, powerW: 200, aliases: ['Y10', 'Y10P'] }, { as: 'filled in where it had nothing' }),
   c('model.update', { id: 'xlr', name: 'XLR 10m', category: 'Cable', valueCents: 1500 }),
   c('model.remove', { id: 'unused' }, { before: [m('model.create', { id: 'unused', name: 'Old desk', department: 'audio', category: 'Desks', tracking: 'bulk', isCase: false, valueCents: null, notes: '' })] }),

@@ -163,6 +163,7 @@ export const COMMAND_NEEDS: Record<CommandName, Ability> = {
   // Filling in what a product on the list is missing from a photo of it (ADR 0219): anyone who adds products; nothing is overwritten.
   'model.fill': 'products',
   'model.checked': 'stock',
+  'model.finished': 'stock',
   'model.update': 'stock',
   'model.remove': 'stock',
   'model.mistake': 'stock',
