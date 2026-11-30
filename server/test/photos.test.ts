@@ -220,6 +220,8 @@ describe("a product's photo", () => {
     expect(await colly.send('person.role', { id: 'colly', role: 'director' })).toMatchObject({ status: 'applied' })
     const put = (cookies: Record<string, string>) =>
       app.inject({ method: 'POST', url: '/api/models/ad4d/photo', headers: { 'content-type': 'application/octet-stream' }, cookies, payload: JPEG })
+    expect((await put(colly.cookies)).statusCode).toBe(200)
+    // Crew give a product only its first photo (ADRs 0203, 0219); changing one is stock's.
     const crew = await put(sean.cookies)
     expect(crew.statusCode).toBe(403)
     expect(crew.json().error).toBe(PRODUCT_PHOTO_REFUSAL)

@@ -1,4 +1,5 @@
 import type { CommandArgs, Mutation } from '../commands.ts'
+import { fillOf } from '../new-products.ts'
 import { MAX_PRODUCT_NUMBER, normaliseNumber, stockId, type Asset, type Model, type Place, type Stock, type StockEntities, type Where } from '../stock.ts'
 
 /**
@@ -159,6 +160,13 @@ export function warehouseView(entities: Partial<Tables>, outbox: readonly (Mutat
         const n = Math.max(0, ...[...models.values()].map((x) => x.codeNumber ?? 0)) + 1
         const coded = n <= MAX_PRODUCT_NUMBER ? { codeNumber: n } : {}
         models.set(a.id, { ...a, ...checks(a), ...coded, pending: true })
+        break
+      }
+      case 'model.fill': {
+        // Only what the product has nothing for (ADR 0219), as the server fills it.
+        const a = m.args as CommandArgs<'model.fill'>
+        const found = models.get(a.id)
+        if (found) models.set(a.id, { ...found, ...fillOf(found, a), pending: true })
         break
       }
       case 'model.checked': {

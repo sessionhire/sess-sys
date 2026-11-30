@@ -6,7 +6,10 @@ import {
   DEPARTMENT_LABELS,
   DEPARTMENTS,
   draftOf,
+  fillOf,
+  fillWords,
   MOST_PRODUCT_PHOTOS,
+  MOST_READ_PHOTOS,
   newId,
   productNameKey,
   PRODUCT_PHOTO_SIDE,
@@ -17,10 +20,12 @@ import {
   type ProductRead,
   type ProductReading,
   type ProductReadStatus,
+  type PhotoBox,
+  type PhotoItem,
   type View,
 } from '@sh/shared'
 import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from 'react'
-import { Refusal, useAct } from '../act.tsx'
+import { act, Refusal, useAct } from '../act.tsx'
 import { Heading, Icon } from '../Icon.tsx'
 import { Top } from '../jobs/common.tsx'
 import { getJson, postJson, useAsked } from '../jobs/rms.ts'
@@ -41,6 +46,13 @@ import { departmentIcon } from './kitIcon.ts'
  * to check: what it is, whether it's on the list already, and what Claude
  * found. Adding it gives it the photo too. Nothing is counted here: that's
  * the stocktake's, with the labels (ADRs 0175-0178).
+ *
+ * A photo with several things in it (a shelf, a case opened up) comes back
+ * as each kind of item in it (ADR 0219), each with its own part of the photo,
+ * listed together: each is to be added, is one already on the list, or is
+ * left out, chosen on its row, and one button does them all. Kit already on
+ * the list is only confirmed, with how many were seen; it's counted at the
+ * stocktake, as everything is.
  *
  * The line lives on this device while the app is open, so stepping to a
  * product's page and back keeps it; the photos never wait anywhere else.
@@ -73,7 +85,16 @@ interface Item {
   base: ProductDraft
   /** Products already on the list it might be. */
   alike: string[]
+  /** Found in a photo with other things (ADR 0219): that photo's key, how many of it show, and what's to be done with it. */
+  group?: string
+  seen?: number
+  choice?: Choice
+  /** Why it wasn't added with the others. */
+  problem?: string
 }
+
+/** What's to be done with an item found among others: add it, it's this product already on the list, or leave it out. */
+type Choice = { to: 'add' } | { to: 'skip' } | { to: 'same'; id: string }
 
 interface Added {
   key: string
@@ -84,11 +105,15 @@ interface Added {
   photoProblem?: string
   /** It was on the list already, and this is the one. */
   already?: boolean
+  /** How many of it a photo showed. */
+  seen?: number
+  /** What the photo filled in on it, being on the list already (ADR 0219), in words. */
+  filled?: string[]
 }
 
 // --- The line of items, kept while the app is open ---------------------------------
 
-let line: { items: Item[]; added: Added[]; open: string | null } = { items: [], added: [], open: null }
+let line: { items: Item[]; added: Added[]; open: string | null; whole: Record<string, string> } = { items: [], added: [], open: null, whole: {} }
 const listeners = new Set<() => void>()
 const change = (next: Partial<typeof line>) => {
   line = { ...line, ...next }
@@ -118,6 +143,85 @@ async function photoOf(file: File): Promise<Photo> {
   return { url: URL.createObjectURL(read), data: await base64Of(read), own }
 }
 
+/** The part of a photo something is in, with a little room round it, as a photo of its own; undefined when it can't be cut. */
+async function cropOf(photo: Photo, box: PhotoBox): Promise<Photo | undefined> {
+  const img = new Image()
+  img.src = photo.url
+  await img.decode()
+  const [w, h] = [img.naturalWidth, img.naturalHeight]
+  const room = 0.03
+  const x = Math.max(0, box.left - room) * w
+  const y = Math.max(0, box.top - room) * h
+  const cw = Math.min(1, box.right + room) * w - x
+  const ch = Math.min(1, box.bottom + room) * h - y
+  if (cw < 32 || ch < 32) return undefined
+  const canvas = document.createElement('canvas')
+  canvas.width = Math.round(cw)
+  canvas.height = Math.round(ch)
+  const g = canvas.getContext('2d')
+  if (!g) return undefined
+  g.drawImage(img, x, y, cw, ch, 0, 0, canvas.width, canvas.height)
+  const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, 'image/jpeg', 0.85))
+  if (!blob) return undefined
+  return { url: URL.createObjectURL(blob), data: await base64Of(blob), own: blob }
+}
+
+/**
+ * A photo read as several things (ADR 0219): the item becomes one item for each, in its place in the line, each with its part of
+ * the photo, ready to check. One Claude said is already on the list is set as that one; one it couldn't tell is left out.
+ */
+async function split(item: Item, found: PhotoItem[], cents: number, view: View) {
+  const parts = await Promise.all(
+    found.map(async (r, n): Promise<Item> => {
+      const crop = r.box && item.photos[0] ? await cropOf(item.photos[0], r.box).catch(() => undefined) : undefined
+      const draft = draftOf(r, view.warehouse.categories)
+      const alike = alikeProducts(view.warehouse.models, { name: r.name, maker: r.maker, model: r.model, sameAs: r.sameAs, lengthM: r.lengthM }).map((m) => m.id)
+      const named = r.sameAs.trim().toLowerCase()
+      const same = named ? view.warehouse.models.find((m) => alike.includes(m.id) && m.name.trim().toLowerCase() === named) : undefined
+      const choice: Choice = same ? { to: 'same', id: same.id } : r.known && draft.name ? { to: 'add' } : { to: 'skip' }
+      return {
+        key: `${item.key}-${n}`,
+        photos: crop ? [crop] : [],
+        typed: '',
+        status: 'ready',
+        reading: r,
+        // What it cost is said once, on the first.
+        cents: n === 0 ? cents : 0,
+        draft,
+        base: draft,
+        alike,
+        group: item.key,
+        seen: r.seen,
+        choice,
+      }
+    })
+  )
+  const at = line.items.findIndex((i) => i.key === item.key)
+  if (at < 0) return
+  const items = [...line.items.slice(0, at), ...parts, ...line.items.slice(at + 1)]
+  change({ items, whole: { ...line.whole, [item.key]: item.photos[0]?.url ?? '' }, open: line.open === item.key ? null : line.open })
+}
+
+/**
+ * For a product already on the list (ADR 0219): what this item's form would fill in that it has nothing for, and its photo when it
+ * has none, with the words for both. Nothing it already has is changed.
+ */
+function fillFor(m: ModelView, item: Item) {
+  const made = addArgsOf(item.draft, m.id)
+  const fill = made.reason === undefined ? fillOf(m, made.args) : {}
+  const photo = productPhotoOf(m) ? undefined : item.photos[0]?.own
+  return { fill, photo, words: [...fillWords(fill), ...(photo ? ['a photo'] : [])] }
+}
+
+/** It's this one on the list: fills in what it was missing, puts its photo up when it had none, and says what's done. */
+async function confirmSame(m: ModelView, item: Item): Promise<Added> {
+  const { fill, photo, words } = fillFor(m, item)
+  if (Object.keys(fill).length) await act(() => client.mutate('model.fill', { id: m.id, ...fill }))
+  const added: Added = { key: item.key, id: m.id, name: m.name, already: true, seen: item.seen, filled: words }
+  if (photo) void sendPhoto(added, photo)
+  return added
+}
+
 /** Sends an item to be read, and fills in its form from what comes back, keeping anything typed into it meanwhile. */
 async function read(key: string, view: View) {
   const item = line.items.find((i) => i.key === key)
@@ -130,6 +234,8 @@ async function read(key: string, view: View) {
     update(key, { status: 'failed', error: l.state === 'gone' ? l.error : 'Claude didn’t answer in time, or there’s no signal. Try again, or fill it in yourself.' })
     return
   }
+  // Several things in one photo, read as each (ADR 0219); an item already split, or read before and looked at again, stays one.
+  if (!now.group && !now.reading && l.data.items?.length > 1) return void split(now, l.data.items, l.data.cents, view)
   const r = l.data.reading
   const filled = draftOf(r, view.warehouse.categories)
   // What someone changed in the form while it was being read stays as they changed it.
@@ -187,7 +293,7 @@ export function AddProductsScreen({ view }: { view: View }) {
       <section className="card">
         <Heading icon="camera">Photograph an item</Heading>
         <p>
-          One item at a time: a photo of it, and of its maker's label if it has one. {reads ? 'Claude reads it and looks it up while you photograph the next.' : ''} Nothing
+          A photo of an item, and of its maker's label if it has one; or of a shelf or an open case, and each thing in it is listed. {reads ? 'Claude reads it and looks it up while you photograph the next.' : ''} Nothing
           is counted here: that's done with the labels, at the stocktake.
         </p>
         {!reads && why && <p className="hint">Photos can't be read just now: {why} You can still add products here, and fill them in yourself.</p>}
@@ -309,7 +415,14 @@ export function AddProductsScreen({ view }: { view: View }) {
           </h2>
           {waiting > 0 && <p className="hint">{waiting === 1 ? 'Claude is reading one.' : `Claude is reading ${waiting}.`} Carry on photographing: each opens here once it's read.</p>}
           <ul className="add-line">
-            {items.map((i) => (
+            {items.map((i, n) =>
+              i.group ? (
+                items.findIndex((x) => x.group === i.group) === n && (
+                  <li key={i.group}>
+                    <FoundTogether view={view} group={i.group} items={items.filter((x) => x.group === i.group)} open={open} />
+                  </li>
+                )
+              ) : (
               <li key={i.key}>
                 {open === i.key ? (
                   <CheckItem view={view} item={i} />
@@ -318,12 +431,13 @@ export function AddProductsScreen({ view }: { view: View }) {
                     <Thumb icon={departmentIcon(i.draft.department)} src={i.photos[0]?.url} />
                     <span>
                       <b>{i.draft.name || i.typed || 'An item'}</b>
-                      <small>{i.status === 'reading' ? 'Being read…' : i.status === 'failed' ? 'Couldn’t be read: open it to try again' : 'Ready to check'}</small>
+                      <small>{i.status === 'reading' ? (i.reading ? 'Looking again with the new photos…' : 'Being read…') : i.status === 'failed' ? 'Couldn’t be read: open it to try again' : 'Ready to check'}</small>
                     </span>
                   </button>
                 )}
               </li>
-            ))}
+              )
+            )}
           </ul>
         </section>
       )}
@@ -354,12 +468,13 @@ function CheckItem({ view, item }: { view: View; item: Item }) {
   const next = (left: Item[]) => left.find((i) => i.status === 'ready')?.key ?? left.find((i) => i.status !== 'reading')?.key ?? null
   const done = (also?: Added) => {
     const left = line.items.filter((i) => i.key !== item.key)
-    change({ items: left, added: also ? [also, ...line.added] : line.added, open: next(left) })
+    // One of several found in a photo goes back to their list, rather than opening another.
+    change({ items: left, added: also ? [also, ...line.added] : line.added, open: item.group ? null : next(left) })
   }
 
   const addPhoto = async (files: File[]) => {
     try {
-      const photos = await Promise.all(files.slice(0, MOST_PRODUCT_PHOTOS - item.photos.length).map(photoOf))
+      const photos = await Promise.all(files.slice(0, MOST_READ_PHOTOS - item.photos.length).map(photoOf))
       update(item.key, { photos: [...item.photos, ...photos] })
       void read(item.key, view)
     } catch (err) {
@@ -391,21 +506,22 @@ function CheckItem({ view, item }: { view: View; item: Item }) {
         {item.photos.map((p, n) => (
           <img key={n} src={p.url} alt={n === 0 ? 'The item' : 'Another photo of it'} />
         ))}
-        {item.photos.length < MOST_PRODUCT_PHOTOS && webcam && !camOn && (
+        {item.photos.length < MOST_READ_PHOTOS && webcam && !camOn && (
           <button type="button" onClick={() => setCamOn(true)}>
             <Icon name="camera" />
-            {item.photos.length ? 'Photograph its label' : 'Use the webcam'}
+            {item.photos.length ? 'Take more photos' : 'Use the webcam'}
           </button>
         )}
-        {item.photos.length < MOST_PRODUCT_PHOTOS && (
+        {item.photos.length < MOST_READ_PHOTOS && (
           <label className="button">
             <Icon name={webcam ? 'upload' : 'camera'} />
-            {webcam ? (item.photos.length ? 'Upload its label' : 'Upload a photo') : item.photos.length ? 'Add a photo of its label' : 'Add a photo'}
+            {webcam ? (item.photos.length ? 'Upload more photos' : 'Upload a photo') : item.photos.length ? 'Add more photos' : 'Add a photo'}
             <input
               ref={more}
               type="file"
               accept="image/*"
               capture={webcam ? undefined : 'environment'}
+              multiple
               className="sr-only"
               onChange={(e) => {
                 const files = [...(e.target.files ?? [])]
@@ -424,11 +540,21 @@ function CheckItem({ view, item }: { view: View; item: Item }) {
             void addPhoto([file])
           }}
           onClose={() => setCamOn(false)}
-          status={item.photos.length ? "Hold its maker's label up to the camera." : 'Hold the item up to the camera.'}
+          status={item.photos.length ? "Another side of it, or its maker's label or serial plate." : 'Hold the item up to the camera.'}
         />
       )}
 
-      {item.status === 'reading' && <p className="hint" role="status">Claude is reading this one and looking it up. You can fill it in meanwhile.</p>}
+      {item.status === 'reading' && (
+        <p className="hint looking" role="status">
+          <span className="picker-spinner" aria-hidden="true" />
+          <span>
+            {item.reading
+              ? `Claude is looking again, with all ${item.photos.length} photos, and searching on from what they show.`
+              : 'Claude is reading this one and looking it up.'}{' '}
+            You can fill it in meanwhile.
+          </span>
+        </p>
+      )}
       {item.status === 'failed' && (
         <div className="alert" role="alert">
           <p>{item.error}</p>
@@ -462,7 +588,7 @@ function CheckItem({ view, item }: { view: View; item: Item }) {
       {alike.length > 0 && (
         <div className="alike" role="group" aria-label="Already on the stock list?">
           <h3>Already on the stock list?</h3>
-          <p className="hint">If it's one of these, it doesn't need adding again.</p>
+          <p className="hint">If it's one of these, it doesn't need adding again: anything it's missing is filled in from here.</p>
           <ul>
             {alike.map((m) => (
               <li key={m.id}>
@@ -476,8 +602,9 @@ function CheckItem({ view, item }: { view: View; item: Item }) {
                     {DEPARTMENT_LABELS[m.department]}
                     {m.category ? `, ${m.category}` : ''}
                   </small>
+                  {fillFor(m, item).words.length > 0 && <small>Fills in what it's missing: {inWords(fillFor(m, item).words)}.</small>}
                 </span>
-                <button type="button" onClick={() => done({ key: item.key, id: m.id, name: m.name, already: true })}>
+                <button type="button" onClick={() => void run(async () => done(await confirmSame(m, item)))}>
                   It's this one
                 </button>
               </li>
@@ -555,9 +682,15 @@ function CheckItem({ view, item }: { view: View; item: Item }) {
           <button type="submit" className="primary">
             Add product
           </button>
-          <button type="button" className="link" onClick={() => done()}>
-            Skip this one
-          </button>
+          {item.group ? (
+            <button type="button" className="link" onClick={() => change({ open: null })}>
+              Back to the photo's list
+            </button>
+          ) : (
+            <button type="button" className="link" onClick={() => done()}>
+              Skip this one
+            </button>
+          )}
         </div>
         <datalist id="add-category-names">
           {[...new Set([...w.categories, ...CATEGORY_IDEAS])].map((c) => (
@@ -566,6 +699,147 @@ function CheckItem({ view, item }: { view: View; item: Item }) {
         </datalist>
       </form>
       {item.cents !== undefined && item.cents > 0 && <p className="hint">Reading this one cost about {item.cents} US cents, counted toward Claude's monthly limit.</p>}
+    </div>
+  )
+}
+
+const inWords = (parts: string[]) => (parts.length < 2 ? (parts[0] ?? '') : `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}`)
+
+const choiceKey = (c: Choice | undefined) => (c?.to === 'same' ? `same:${c.id}` : (c?.to ?? 'add'))
+const choiceOf = (key: string): Choice => (key.startsWith('same:') ? { to: 'same', id: key.slice(5) } : key === 'skip' ? { to: 'skip' } : { to: 'add' })
+
+/**
+ * Everything found in one photo (ADR 0219): the photo, then a row for each kind of item, choosing what's done with it (add it,
+ * it's one already on the list, leave it out), with Check to open its form; one button does them all. One that can't be added as
+ * it is stays, with why, for its form.
+ */
+function FoundTogether({ view, group, items, open }: { view: View; group: string; items: Item[]; open: string | null }) {
+  const w = view.warehouse
+  const whole = useLine().whole[group]
+  const [busy, setBusy] = useState(false)
+  const toAdd = items.filter((i) => i.choice?.to === 'add').length
+  const same = items.filter((i) => i.choice?.to === 'same').length
+  const skip = items.filter((i) => i.choice?.to === 'skip').length
+
+  const doAll = async () => {
+    setBusy(true)
+    const names = new Set<string>()
+    for (const i of items) {
+      const now = line.items.find((x) => x.key === i.key)
+      if (!now) continue
+      const c = now.choice ?? { to: 'add' }
+      const leave = (also?: Added) => change({ items: line.items.filter((x) => x.key !== now.key), added: also ? [also, ...line.added] : line.added })
+      if (c.to === 'skip') {
+        leave()
+        continue
+      }
+      if (c.to === 'same') {
+        const m = w.models.find((x) => x.id === c.id)
+        if (!m) {
+          update(now.key, { problem: 'That product isn’t on the list any more: choose another, or add it.' })
+          continue
+        }
+        try {
+          leave(await confirmSame(m, now))
+        } catch (err) {
+          update(now.key, { problem: err instanceof Error ? err.message : 'What it was missing wasn’t filled in. Try again.' })
+        }
+        continue
+      }
+      const id = newId()
+      const made = addArgsOf(now.draft, id)
+      if (made.reason !== undefined) {
+        update(now.key, { problem: made.reason })
+        continue
+      }
+      const key = productNameKey(made.args)
+      const taken = w.models.find((m) => !m.mistake && productNameKey(m) === key)
+      if (taken || names.has(key)) {
+        update(now.key, { problem: taken ? `There's already a product called ${taken.name}${taken.lengthM ? ` (${taken.lengthM} m)` : ''}: choose it, or change the name.` : 'Another in this photo has the same name: change one, or leave one out.' })
+        continue
+      }
+      try {
+        await act(() => client.mutate('model.add', made.args))
+      } catch (err) {
+        update(now.key, { problem: err instanceof Error ? err.message : 'It wasn’t added. Try again.' })
+        continue
+      }
+      names.add(key)
+      const added: Added = { key: now.key, id, name: made.args.name }
+      leave(added)
+      const photo = now.photos[0]?.own
+      if (photo) void sendPhoto(added, photo)
+    }
+    setBusy(false)
+  }
+
+  const summary = [
+    toAdd && `${toAdd} to add`,
+    same && `${same} already on the list`,
+    skip && `${skip} left out`,
+  ].filter(Boolean)
+  return (
+    <div className="found-together" role="group" aria-label="Found in one photo">
+      <div className="found-head">
+        {whole && <img src={whole} alt="The photo" />}
+        <div>
+          <h3>{items.length === 1 ? 'One more thing in this photo' : `${items.length} things in this photo`}</h3>
+          <p className="hint">Choose what to do with each, open one to check it, then do them all at once. Kit already on the list is counted at the stocktake.</p>
+        </div>
+      </div>
+      <ul>
+        {items.map((i) =>
+          open === i.key ? (
+            <li key={i.key} className="found-open">
+              <CheckItem view={view} item={i} />
+            </li>
+          ) : (
+            <li key={i.key}>
+              <div className="found-row">
+                <Thumb icon={departmentIcon(i.draft.department)} src={i.photos[0]?.url} />
+                <span>
+                  <b>{i.draft.name || 'Something Claude couldn’t tell'}</b>
+                  <small>
+                    {i.seen && i.seen > 1 ? `${i.seen} seen` : 'One seen'}
+                    {i.reading && i.reading.sure !== 'sure' ? (i.reading.sure === 'likely' ? ', likely: check it' : ', a guess: check it') : ''}
+                    {i.choice?.to === 'same' && (() => {
+                      const m = w.models.find((x) => x.id === (i.choice as { id: string }).id)
+                      const words = m ? fillFor(m, i).words : []
+                      return words.length ? `. Fills in ${inWords(words)}` : ''
+                    })()}
+                  </small>
+                </span>
+                <button type="button" onClick={() => change({ open: i.key })}>
+                  Check
+                </button>
+              </div>
+              <label className="found-choice">
+                <span className="sr-only">What to do with {i.draft.name || 'this one'}</span>
+                <select value={choiceKey(i.choice)} onChange={(e) => update(i.key, { choice: choiceOf(e.target.value), problem: undefined })}>
+                  <option value="add">Add it as a new product</option>
+                  {i.alike
+                    .map((id) => w.models.find((m) => m.id === id))
+                    .filter((m): m is ModelView => !!m && !m.mistake)
+                    .map((m) => (
+                      <option key={m.id} value={`same:${m.id}`}>
+                        Already on the list: {m.name}
+                        {m.lengthM ? ` (${m.lengthM} m)` : ''}
+                      </option>
+                    ))}
+                  <option value="skip">Leave it out</option>
+                </select>
+              </label>
+              <Refusal error={i.problem ?? ''} />
+            </li>
+          )
+        )}
+      </ul>
+      <p className="hint" role="status">
+        {summary.join(', ')}.
+      </p>
+      <button type="button" className="primary" aria-busy={busy || undefined} disabled={busy} onClick={() => void doAll()}>
+        {toAdd ? `Add ${toAdd === 1 ? 'one new product' : `${toAdd} new products`}` : 'Done with this photo'}
+      </button>
     </div>
   )
 }
@@ -606,7 +880,7 @@ function AddedList({ view, added }: { view: View; added: Added[] }) {
                   {m?.name ?? a.name}
                   {m?.lengthM ? ` (${m.lengthM} m)` : ''}
                 </a>
-                <small>{a.already ? 'Already on the list' : m?.pending ? 'Added, waiting to sync' : m?.toCheck ? 'Added, for the office to check' : 'Added'}</small>
+                <small>{a.already ? `Already on the list${a.seen && a.seen > 1 ? `, ${a.seen} seen` : ''}${a.filled?.length ? `; filled in ${inWords(a.filled)}` : ''}` : m?.pending ? 'Added, waiting to sync' : m?.toCheck ? 'Added, for the office to check' : 'Added'}</small>
                 {a.photoLeft && (
                   <span className="hint">
                     {a.photoProblem}{' '}

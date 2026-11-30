@@ -104,8 +104,12 @@ describe('adding products (ADR 0203)', () => {
       app.inject({ method: 'POST', url: `/api/models/${id}/photo?client=phonebeef`, cookies: sean.cookies, headers: { 'content-type': 'application/octet-stream' }, payload: JPEG })
     expect((await put('sm58')).statusCode).toBe(200)
     expect((await model('sm58'))?.photo_key).toBeTruthy()
-    // Not a second time, nor on a product already looked over, nor taking one down.
+    // Not a second time, nor taking one down.
     expect((await put('sm58')).statusCode).toBe(403)
+    // A product on the list without a photo gets its first from a photo of it (ADR 0219), and waits to be looked over; not a second.
+    expect((await model('ours'))?.to_check).toBe(false)
+    expect((await put('ours')).statusCode).toBe(200)
+    expect((await model('ours'))?.to_check).toBe(true)
     expect((await put('ours')).statusCode).toBe(403)
     expect((await app.inject({ method: 'DELETE', url: '/api/models/sm58/photo?client=phonebeef', cookies: sean.cookies })).statusCode).toBe(403)
   })
@@ -141,6 +145,41 @@ describe('adding products (ADR 0203)', () => {
     await colly.send('assistant.use', { on: true })
     const got = (await app.inject({ method: 'POST', url: '/api/products/read', cookies: colly.cookies, payload: { photos: [], typed: 'SM58' } })).json() as ProductRead
     expect(got.reading).toMatchObject({ weightKg: null, department: 'other', tracking: 'serialised', sources: [] })
+  })
+})
+
+describe('several things in one photo, and kit already on the list (ADR 0219)', () => {
+  it('reads each kind of item in a photo, with how many show and where; an answer of one item is a list of one', async () => {
+    const desk = { ...reading, name: 'Allen & Heath SQ-5', maker: 'Allen & Heath', model: 'SQ-5', category: 'Mixing desks', weightKg: 14, seen: 1, box: { left: 0.1, top: 0.2, right: 0.6, bottom: 0.7 } }
+    const mics = { ...reading, sameAs: 'Shure SM58', seen: 4, box: { left: 0.6, top: 0.5, right: 0.95, bottom: 0.9 } }
+    const { app, colly, asked } = await company({ answer: { items: [desk, mics] } })
+    await colly.send('assistant.use', { on: true })
+    const got = (await app.inject({ method: 'POST', url: '/api/products/read', cookies: colly.cookies, payload: { photos: [{ type: 'image/jpeg', data: JPEG.toString('base64') }], typed: '' } })).json() as ProductRead
+    expect(got.items).toHaveLength(2)
+    expect(got.reading).toMatchObject({ name: 'Allen & Heath SQ-5' })
+    expect(got.items[1]).toMatchObject({ name: 'Shure SM58', sameAs: 'Shure SM58', seen: 4, box: { left: 0.6, top: 0.5, right: 0.95, bottom: 0.9 } })
+    // Told to list each kind of item, and not to search for what's on the list.
+    expect(asked[0]!.system).toContain('list each kind of item')
+    expect(asked[0]!.system).toContain('Search for an item that is already on the list (below) too')
+
+    const one = await company()
+    await one.colly.send('assistant.use', { on: true })
+    const single = (await one.app.inject({ method: 'POST', url: '/api/products/read', cookies: one.colly.cookies, payload: { photos: [], typed: 'SM58' } })).json() as ProductRead
+    expect(single.items).toHaveLength(1)
+    expect(single.items[0]).toMatchObject({ name: 'Shure SM58', seen: 1, box: null })
+  })
+
+  it('fills in only what a product on the list has nothing for; filled by crew, it waits to be looked over', async () => {
+    const { colly, sean, db } = await company()
+    expect(await colly.send('person.role', { id: 'colly', role: 'director' })).toMatchObject({ status: 'applied' })
+    expect(await colly.send('person.role', { id: 'sean', role: 'crew' })).toMatchObject({ status: 'applied' })
+    expect(await colly.send('model.create', add('sm58', 'Shure SM58', { category: '', valueCents: 10_000, aliases: ['58'] }))).toMatchObject({ status: 'applied' })
+    expect(await sean.send('model.fill', { id: 'sm58', category: 'Microphones', valueCents: 10_900, weightKg: 0.3, aliases: ['58', 'Fifty-eight'] })).toMatchObject({ status: 'applied' })
+    const row = (await db.query('SELECT category, value_cents, weight_kg::float8 AS weight_kg, aliases, to_check FROM models WHERE id = $1', ['sm58'])).rows[0]
+    // Its value stays as it was; the rest was empty and is filled in.
+    expect(row).toMatchObject({ category: 'Microphones', value_cents: 10_000, weight_kg: 0.3, aliases: ['58', 'Fifty-eight'], to_check: true })
+    // Changing it is still stock's.
+    expect(await sean.send('model.update', { id: 'sm58', weightKg: 1 })).toMatchObject({ status: 'rejected' })
   })
 })
 

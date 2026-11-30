@@ -3,6 +3,28 @@
 Newest first. Each entry says what changed, what was checked, and what is
 waiting on someone.
 
+## 30 November 2026: several things in one photo on Add products
+
+**Done (1.257.0, [ADR 0219](adr/0219-several-things-in-one-photo.md))**
+
+- Claude answers a photo as a list of every kind of item in it, with how many
+  show and where (`photoReading`); one item is a list of one, and an answer in
+  the old shape still reads.
+- Stock › Add products: a photo of several things becomes a row each under
+  the photo, each with its own part of the photo, a choice of add it, it's one
+  on the list, or leave it out, and one button for them all.
+- Kit on the list is confirmed with how many were seen (Colly chose to count
+  later) and filled in where it has nothing (`model.fill`), with its photo
+  when it has none; crew filling one in marks it to look over.
+- Add more photos (up to five) with a spinner while Claude looks again; a
+  web search for every item, on the list or not; power the most it draws.
+- Checked: shared and server tests for the reading, the fill and the photo
+  rule; the Add products end-to-end tests at phone size, with a new one for a
+  photo of two things.
+
+**Waiting:** Colly to try it on a real shelf; step 2 (the freelancers' link
+page) on Colly's go.
+
 ## 29 November 2026: expected journeys beside what visits did (use analytics, step 3)
 
 **Done (1.256.0, [ADR 0218](adr/0218-expected-journeys-beside-what-visits-did.md))**

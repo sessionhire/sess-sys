@@ -159,6 +159,8 @@ export const COMMAND_NEEDS: Record<CommandName, Ability> = {
   'model.create': 'stock',
   // Adding a product on Stock › Add products (ADR 0203): anyone may; it waits to be checked unless they run the stock.
   'model.add': 'products',
+  // Filling in what a product on the list is missing from a photo of it (ADR 0219): anyone who adds products; nothing is overwritten.
+  'model.fill': 'products',
   'model.checked': 'stock',
   'model.update': 'stock',
   'model.remove': 'stock',

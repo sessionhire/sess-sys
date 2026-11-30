@@ -413,6 +413,8 @@ function describer(view: View): (m: Mutation) => string {
         return `Add the product ${str(a.name, 'a product')}`
       case 'model.add':
         return `Add the product ${str(a.name, 'a product')}`
+      case 'model.fill':
+        return `Fill in what ${model(a.id)} was missing`
       case 'model.checked':
         return `Mark ${model(a.id)} as looked over`
       case 'model.update':

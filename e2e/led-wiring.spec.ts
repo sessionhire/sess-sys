@@ -293,7 +293,8 @@ test('on a phone the drawing scrolls sideways alone, and nothing else on the pag
   // The pop-up that says it was kept is no wider than the phone either, and its Undo is a thumb's height.
   const undo = page.locator('.toast:not([data-leaving])').filter({ hasText: 'Kept for the crew' }).getByRole('button', { name: 'Undo' })
   await ways.getByLabel('Data cabled').selectOption('bottom')
-  expect((await undo.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+  // Measured once the toast has come in: mid-way it's drawn a hair smaller (43.99997 on CI).
+  await expect.poll(async () => (await undo.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
   await shot(page, 'kept-phone-320')
   // Left as the plan suggests, for whoever opens the job next.

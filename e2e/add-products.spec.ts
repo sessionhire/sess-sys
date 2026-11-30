@@ -63,7 +63,8 @@ test.beforeAll(async () => {
     req.on('end', () => {
       if (req.method !== 'POST' || !req.url?.startsWith('/v1/messages')) return res.writeHead(404).end()
       const sent = JSON.parse(body) as { model: string }
-      const answer = body.includes('Hurricane') ? hazer : mic
+      // A shelf of kit (ADR 0219): the SM58s on the list, and a hazer that isn't.
+      const answer = body.includes('Shelf of kit') ? { items: [{ ...hazer, seen: 1, box: null }, { ...mic, seen: 4, box: null }] } : body.includes('Hurricane') ? hazer : mic
       res.writeHead(200, { 'content-type': 'application/json' }).end(
         JSON.stringify({
           id: 'msg_stand_in',
@@ -152,6 +153,44 @@ test('a photo read as kit already on the list adds nothing; a typed item is read
   await expect(page.getByText('Chauvet Hurricane Haze 4D').first()).toBeVisible()
 })
 
+test('a photo of several things lists each: kit on the list is confirmed and filled in, the new added together', async ({ browser, request }) => {
+  expect((await request.post('/api/data/start-fresh', fresh)).ok()).toBe(true)
+  expect((await request.post('/api/data/made-up')).ok()).toBe(true)
+  const page = await (await browser.newContext({ viewport: phoneSize, deviceScaleFactor: shots ? 2 : 1 })).newPage()
+  page.on('pageerror', (e) => console.log('PAGEERROR', e.message, e.stack))
+  await page.goto('/#admin/claude')
+  const toggle = page.getByRole('region', { name: 'Claude', exact: true }).getByRole('switch', { name: /Turn Claude on/ })
+  await toggle.click()
+  await expect(toggle).toBeChecked()
+  await page.goto('/#stock')
+  await expect(page.locator('.conn')).toHaveText('Up to date')
+  await page.goto('/#stock/add')
+
+  await page.getByLabel(/Or type what it is/).fill('Shelf of kit')
+  await page.getByRole('button', { name: 'Look it up' }).click()
+  const found = page.getByRole('group', { name: 'Found in one photo' })
+  await expect(found.getByRole('heading', { name: '2 things in this photo' })).toBeVisible()
+  // The hazer is to be added; the SM58s are the one on the list, four seen.
+  await expect(found.getByRole('combobox', { name: /Chauvet Hurricane Haze 4D/ })).toHaveValue('add')
+  await expect(found.getByRole('combobox', { name: /Shure SM58/ })).toHaveValue(/^same:/)
+  await expect(found).toContainText('4 seen')
+  await expect(found.getByRole('status')).toHaveText('1 to add, 1 already on the list.')
+  if (shots) await page.locator('section.card').nth(1).screenshot({ path: `${shots}/add-products-several-phone.png` })
+
+  // One opens to check, and goes back to the list.
+  await found.getByRole('button', { name: 'Check' }).first().click()
+  await expect(page.getByLabel(/^Name/)).toHaveValue('Chauvet Hurricane Haze 4D')
+  await page.getByRole('button', { name: "Back to the photo's list" }).click()
+  await expect(page.getByLabel(/^Name/)).toHaveCount(0)
+
+  await found.getByRole('button', { name: 'Add one new product' }).click()
+  const done = page.locator('section.card').filter({ has: page.getByRole('heading', { name: /Done just now/ }) })
+  await expect(done).toContainText('Chauvet Hurricane Haze 4D')
+  await expect(done).toContainText(/Shure SM58\s*Already on the list, 4 seen/)
+  await expect(page.getByRole('heading', { name: /To check/ })).toHaveCount(0)
+  if (shots) await page.locator('section.card').nth(1).screenshot({ path: `${shots}/add-products-several-done-phone.png` })
+})
+
 test('on a laptop, the webcam takes the item and its label, and one more for the label of an item being checked', async ({ browser, request }) => {
   expect((await request.post('/api/data/start-fresh', fresh)).ok()).toBe(true)
   expect((await request.post('/api/data/made-up')).ok()).toBe(true)
@@ -218,15 +257,18 @@ test('on a laptop, the webcam takes the item and its label, and one more for the
   await expect(item.locator('.add-photos img')).toHaveCount(2)
   await expect(cam.getByRole('button', { name: 'Take photo' })).toBeEnabled()
 
-  // One more of its label from the item being checked: the webcam there takes one and closes.
-  await item.getByRole('button', { name: 'Photograph its label' }).click()
-  const itemCam = item.getByRole('group', { name: 'Webcam' })
-  await expect(itemCam.getByRole('status')).toContainText("Hold its maker's label up to the camera.")
-  await itemCam.getByRole('button', { name: 'Take photo' }).click()
-  await expect(item.locator('.add-photos img')).toHaveCount(3)
-  await expect(item.getByRole('group', { name: 'Webcam' })).toHaveCount(0)
-  // Three is the most, so there's no more to take.
-  await expect(item.getByRole('button', { name: 'Photograph its label' })).toHaveCount(0)
+  // More photos from the item being checked (ADR 0219): the webcam there takes one and closes, and Claude looks again with them all.
+  for (const n of [3, 4, 5]) {
+    await item.getByRole('button', { name: 'Take more photos' }).click()
+    const itemCam = item.getByRole('group', { name: 'Webcam' })
+    await expect(itemCam.getByRole('status')).toContainText("Another side of it, or its maker's label or serial plate.")
+    await itemCam.getByRole('button', { name: 'Take photo' }).click()
+    await expect(item.locator('.add-photos img')).toHaveCount(n)
+    await expect(item.getByRole('group', { name: 'Webcam' })).toHaveCount(0)
+  }
+  // Five is the most, so there's no more to take.
+  await expect(item.getByRole('button', { name: 'Take more photos' })).toHaveCount(0)
+  await expect(page.getByLabel(/^Name/)).toHaveValue('Shure SM58')
 
   await cam.getByRole('button', { name: 'Close camera' }).click()
   await expect(page.getByRole('button', { name: 'Use the webcam' })).toBeVisible()

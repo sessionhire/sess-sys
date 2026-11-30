@@ -1,5 +1,6 @@
 import {
   aliasesOf,
+  fillOf,
   PLAIN_PRODUCT,
   roleCan,
   inShForm,
@@ -68,6 +69,7 @@ type StockCommand =
   | 'model.create'
   | 'model.add'
   | 'model.checked'
+  | 'model.fill'
   | 'model.update'
   | 'model.remove'
   | 'model.mistake'
@@ -402,6 +404,19 @@ export const stockHandlers: { [N in StockCommand]: Handler<N> } = {
   // A new product from Stock › Add products (ADR 0203): one of our own, waiting to be checked when whoever added it doesn't run the stock.
   async 'model.add'(ctx, a) {
     await createModel(ctx, { ...PLAIN_PRODUCT, liftingMonths: null, ...a }, ctx.via === 'link' || (!!ctx.role && !roleCan(ctx.role, 'stock')))
+  },
+
+  async 'model.fill'(ctx, a) {
+    // Only what the product has nothing for (ADR 0219): what's there is stock's to change. Filled by someone who doesn't run the
+    // stock, it waits to be looked over, as what they add does.
+    const m = await mustModel(ctx, a.id, true)
+    const { id: _, ...told } = a
+    const fill = fillOf(m, told)
+    if (!Object.keys(fill).length) return
+    const sets = Object.entries(fill).map(([k, v], n) => ({ sql: `${MODEL_COLUMNS[k as keyof typeof MODEL_COLUMNS]} = $${n + 2}`, v: k === 'aliases' ? JSON.stringify(v) : v }))
+    const toCheck = ctx.via === 'link' || (!!ctx.role && !roleCan(ctx.role, 'stock'))
+    await ctx.tx.query(`UPDATE models SET ${sets.map((s) => s.sql).join(', ')}${toCheck ? ', to_check = true' : ''} WHERE id = $1`, [a.id, ...sets.map((s) => s.v)])
+    await emit(ctx, 'model', a.id, await getModel(ctx.tx, a.id))
   },
 
   async 'model.checked'(ctx, a) {

@@ -39,7 +39,7 @@ import { APPLICATION_KEPT_MONTHS, PAYMENT_KEPT_IDLE_MONTHS } from '@sh/shared'
 import { VEHICLE_KIND_LABELS, type VehicleKind } from '@sh/shared'
 import { STAGE_LABELS, STEP_LABELS, type JobStage, type JobStep } from '@sh/shared'
 import { PURCHASE_STATUS_LABELS, type PurchaseStatus } from '@sh/shared'
-import { aliasesOf } from '@sh/shared'
+import { aliasesOf, FILLABLE } from '@sh/shared'
 import { RACK_PART_LABELS, type RackPart } from '@sh/shared'
 import { ATTACHMENT_FILE_ACTION, ATTACHMENT_KINDS, ATTACHMENT_TITLES, attachmentTitleInSentence } from '@sh/shared'
 import { ITEM_CERTIFICATE_FILE_ACTION, ITEM_CERTIFICATE_KINDS, ITEM_CERTIFICATE_LABELS } from '@sh/shared'
@@ -518,6 +518,10 @@ export function describe(command: string, a: Data, look: Look, left?: Data, from
       return `Added the product ${text(a.name, 'a product')} (${department(a.department)}, ${tracking(a.tracking)}${a.isRack ? ', a rack' : a.isCase ? ', holds other kit' : ''}${a.rackMount ? ', rack-mount' : ''}${typeof a.rackPart === 'string' ? `, ${RACK_PART_LABELS[a.rackPart as RackPart]?.toLowerCase() ?? 'a rack part'}` : ''}${typeof a.code === 'string' && a.code.trim() ? `, stock code ${clip(a.code.trim())}` : ''}${a.dryHire ? `, dry hire${typeof a.supplier === 'string' && a.supplier.trim() ? ` from ${clip(a.supplier.trim())}` : ''}` : ''})`
     case 'model.add':
       return `Added the product ${text(a.name, 'a product')} (${department(a.department)}, ${tracking(a.tracking)}${a.isCase ? ', holds other kit' : ''}) on Add products`
+    case 'model.fill': {
+      const told = FILLABLE.filter(([k]) => a[k] !== undefined).map(([, w]) => w)
+      return `Filled in ${told.length ? inWords(told) : 'nothing new'} on ${model(a.id)} from a photo, on Add products`
+    }
     case 'model.checked':
       return `Looked over ${model(a.id)}, added on Add products`
     case 'model.update': {
