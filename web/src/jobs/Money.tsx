@@ -65,8 +65,6 @@ import { ByClaude, FromEnquiry, FromMailbox, offer, pricingOf, Suggestions, taki
 import { ClientField, clientNamed, contactAdded, newQuoteHref, NewOrNear, Top, VenueField, venueNamed } from './common.tsx'
 import { NameField } from '../NameField.tsx'
 import { addKitFromQuote, kitToAdd } from './Kit.tsx'
-import { PackagesCard } from './Packages.tsx'
-import { StarterPackagesCard } from './StarterPackages.tsx'
 import { FromPastJob } from './PastJobs.tsx'
 import { takeQuickDraft } from './QuickQuote.tsx'
 import { JobViews } from './PlanScreen.tsx'
@@ -1036,8 +1034,13 @@ export function PricesScreen({ view }: { view: View }) {
         {view.warehouse.models.length === 0 && <Empty>No products yet: they come from the Stock tab.</Empty>}
       </section>
 
-      <StarterPackagesCard view={view} />
-      <PackagesCard view={view} />
+      {/* Packages moved to Stock, beside racks (ADR 0116): what was here says where they went. */}
+      <section className="card" aria-label="Packages">
+        <Heading icon="kit">Packages</Heading>
+        <p className="hint">
+          Packages are on <a href="#stock/packages">Stock › Packages</a> now, beside racks. A package's price is set there; it starts at what its kit comes to at these prices.
+        </p>
+      </section>
 
       <section className="card" aria-label="Crew">
         <Heading icon="people">Crew</Heading>
