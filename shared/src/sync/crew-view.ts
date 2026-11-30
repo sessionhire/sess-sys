@@ -280,6 +280,25 @@ export function crewView(
         for (const c of [...calls.values()]) if (c.projectId === a.id && c.status === 'open') cancelCall(c.id, today)
         break
       }
+      case 'project.undoStop': {
+        // Undo just after Cancel this job (ADR 0220): its calls open again and their offers as they stood, as the server
+        // puts them back. Only those still cancelled along with it; the server alone knows whether it's still waiting.
+        const a = m.args as CommandArgs<'project.undoStop'>
+        for (const id of a.calls) {
+          const c = calls.get(id)
+          if (!c || c.status !== 'cancelled' || !c.stoppedOn) continue
+          const { stoppedOn: _, ...rest } = c
+          calls.set(id, { ...rest, status: 'open', pending: true })
+        }
+        for (const was of a.offers) {
+          const o = offers.get(was.id)
+          if (!o || o.status !== 'cancelled' || !o.stoppedOn) continue
+          const { stoppedOn: _, asked: __, ...rest } = o
+          // Days still asked, where any were, as the server keeps them (ADR 0152).
+          offers.set(o.id, { ...rest, status: was.status, ...(was.asked.length ? { asked: [...was.asked] } : {}), pending: true })
+        }
+        break
+      }
       case 'call.cancel':
         cancelCall((m.args as CommandArgs<'call.cancel'>).id)
         break

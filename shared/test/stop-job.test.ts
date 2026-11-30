@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { STOP_ABOUT, STOP_BUTTON, STOP_NOTHING, STOP_STATUSES, stopAfterWords, stopLines, stopNote, type StopFacts } from '../src/stop-job.ts'
+import { STOP_ABOUT, STOP_BUTTON, STOP_NOTHING, STOP_STATUSES, stopAfterWords, stopLines, stopNote, stopUndoneWords, stopWaitWords, type StopFacts } from '../src/stop-job.ts'
 
 /** A job with nothing on it, to add to. */
 const bare: StopFacts = { status: 'cancelled', calls: 0, people: [], sends: '' }
@@ -136,5 +136,23 @@ describe('the cancel form', () => {
     expect(stopNote('Cancelled', 'Fri 27 Nov', '  The venue double-booked ', null)).toBe('Cancelled Fri 27 Nov: The venue double-booked')
     expect(stopNote('Lost', 'Fri 27 Nov', '', 'Deposit paid in June.')).toBe('Lost Fri 27 Nov\nDeposit paid in June.')
     expect(stopNote('Cancelled', 'Fri 27 Nov', 'x', 'y'.repeat(4000))).toHaveLength(4000)
+  })
+})
+
+describe('Undo just after the press (ADR 0220)', () => {
+  it('says what waits and for how long, counted down', () => {
+    expect(stopWaitWords({ cancellations: 3, whatsapps: 0 }, 27)).toBe('The cancellations go in 27 seconds.')
+    expect(stopWaitWords({ cancellations: 1, whatsapps: 1 }, 12)).toBe('The cancellation and WhatsApp go in 12 seconds.')
+    expect(stopWaitWords({ cancellations: 0, whatsapps: 1 }, 1)).toBe('The WhatsApp goes in 1 second.')
+    expect(stopWaitWords({ cancellations: 0, whatsapps: 0 }, 8)).toBe('It can be undone for 8 seconds.')
+  })
+
+  it('says after Undo that the job is as it was and nobody heard', () => {
+    expect(stopUndoneWords('Harbour Lights', 'cancelled', ['Aoife Brennan', 'Tommo Daly'], false)).toBe(
+      "Harbour Lights isn't cancelled after all. Aoife Brennan and Tommo Daly were sent nothing, and their offers are as they were."
+    )
+    expect(stopUndoneWords('Harbour Lights', 'lost', ['Aoife Brennan'], true)).toBe(
+      "Harbour Lights isn't marked lost after all. Aoife Brennan was sent nothing, and their offer is as it was. If you sent anyone a message yourself, tell them it's still on."
+    )
   })
 })

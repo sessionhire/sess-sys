@@ -139,6 +139,8 @@ export class WhatsAppSender {
          WHERE state = 'queued' AND (tried_at IS NULL OR tried_at < $1)
            -- An offer still waiting, so it can be undone (ADR 0162), sends nothing yet.
            AND NOT EXISTS (SELECT 1 FROM offers o WHERE o.id = w.offer_id AND o.goes_at > now())
+           -- Nor a job just stopped from Cancel this job, so it can be undone (ADR 0220).
+           AND NOT EXISTS (SELECT 1 FROM job_stops s WHERE s.project_id = w.project_id AND s.goes_at > now())
          ORDER BY made_at LIMIT 1 FOR UPDATE OF w SKIP LOCKED`,
         [new Date(this.now().getTime() - AGAIN_MS)]
       )

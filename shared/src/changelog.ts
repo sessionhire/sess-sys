@@ -28,11 +28,19 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
-    version: '1.257.1',
+    version: '1.258.1',
     date: '2026-11-30',
     title: 'More room in search',
     what: 'The search that opens with Ctrl K, Command K or the magnifier has more room to breathe. The box where you type is a little taller, every row has more space around its words, the groups of results (jobs, clients, venues and so on) sit further apart so each kind stands out, and everything lines up one even step in from the edge. On a desk the box can be a little taller before it scrolls.',
     prs: [489],
+  },
+  {
+    version: '1.258.0',
+    date: '2026-11-30',
+    title: 'Undo for half a minute after cancelling a job',
+    what: "After Cancel the job or Mark lost on a job with crew, the panel that says what was sent now has Undo for 30 seconds, counting down. Until then nothing goes to the crew: Google's cancellations and the WhatsApp saying it's off wait, and the job's days stay on the calendar. Undo puts the job back as it was, with its status, its office notes, its crew calls open and everyone's offer or booking as it stood, and says nobody heard. After the half minute it can be taken up again under Change details as before. Stopping a job anywhere else still goes at once.",
+    prs: [488],
+    adrs: [220],
   },
   {
     version: '1.257.0',

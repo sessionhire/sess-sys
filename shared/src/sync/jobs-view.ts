@@ -1,5 +1,5 @@
 import type { CommandArgs, Mutation } from '../commands.ts'
-import { byWhen, jobSpan, type Client, type JobEntities, type Phase, type Project, type Venue } from '../jobs.ts'
+import { byWhen, jobSpan, STOPPED, type Client, type JobEntities, type Phase, type Project, type Venue } from '../jobs.ts'
 import type { Quote } from '../quotes.ts'
 import { joinedPhaseName, tailOf } from '../tidy.ts'
 import { waitingQuoteHolds } from './quote-hold.ts'
@@ -109,10 +109,24 @@ export function jobsView(
         const a = m.args as CommandArgs<'project.update'>
         const p = projects.get(a.id)
         if (p) {
-          const next = { ...patch(p, a), pending: true }
+          // Whether what it sends waits is the server's business (ADR 0220), not the job's.
+          const { waits: _, ...changes } = a
+          const next = { ...patch(p, changes), pending: true }
           // No screen with a way of its own reads as a job that never had one, as the server keeps it (ADR 0217).
           if (a.cabled && !a.cabled.length) delete next.cabled
           projects.set(a.id, next)
+        }
+        break
+      }
+      case 'project.undoStop': {
+        // Back as it was before Cancel this job (ADR 0220). Only while it's still stopped: the server alone knows whether
+        // what it sent is still waiting, and says so if not.
+        const a = m.args as CommandArgs<'project.undoStop'>
+        const p = projects.get(a.id)
+        if (p && STOPPED.includes(p.status)) {
+          const { officeNotes: _, ...rest } = p
+          // No office notes is kept as none, as the server keeps it.
+          projects.set(a.id, { ...rest, status: a.status, ...(a.officeNotes ? { officeNotes: a.officeNotes } : {}), pending: true })
         }
         break
       }

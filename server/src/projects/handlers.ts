@@ -1,5 +1,5 @@
-import { daysLabel, daysOffPhase, departmentInWords, irishToday, joinedPhaseName, kindOf, kitDaysOf, MAX_PHASE_DAYS, spanLabel, stepId, STOPPED, tailOf, type CommandArgs, type JobStep } from '@sh/shared'
-import { cancelCall, moveCallsWithPhase, moveStoppedCallsWithPhase } from '../crew/handlers.ts'
+import { daysLabel, daysOffPhase, departmentInWords, irishToday, joinedPhaseName, kindOf, kitDaysOf, MAX_PHASE_DAYS, spanLabel, stepId, OFFER_WAIT_GRACE_SECONDS, STOP_GONE, STOP_WAIT_SECONDS, STOPPED, tailOf, type CommandArgs, type JobStep, type ProjectStatus } from '@sh/shared'
+import { cancelCall, crewBeforeStop, moveCallsWithPhase, moveStoppedCallsWithPhase, undoCrewStop, type StopKept } from '../crew/handlers.ts'
 import { getCall, getCalls, getPerson, openCallsFor } from '../crew/store.ts'
 import { emit, emitAll, emitRemoved, emitRemovedAll, Refused, type Ctx } from '../kernel.ts'
 import { getKitLine, kitOnPhase } from '../stock/kit.ts'
@@ -29,7 +29,7 @@ import { queueJobWhatsApp } from '../whatsapp/follow-ups.ts'
  *   them, and the others go (ADR 0050).
  */
 
-type JobCommand = 'client.upsert' | 'venue.upsert' | 'venue.pin' | 'rms.fillMembers' | 'project.create' | 'project.update' | 'phase.add' | 'phase.update' | 'phase.remove' | 'project.merge'
+type JobCommand = 'client.upsert' | 'venue.upsert' | 'venue.pin' | 'rms.fillMembers' | 'project.create' | 'project.update' | 'project.undoStop' | 'phase.add' | 'phase.update' | 'phase.remove' | 'project.merge'
 type Handler<N extends JobCommand> = (ctx: Ctx, args: CommandArgs<N>) => Promise<void>
 
 /** The columns each field of a job or phase is kept in. */
@@ -203,9 +203,43 @@ export const projectHandlers: { [N in JobCommand]: Handler<N> } = {
     if (a.name !== undefined || a.venueId !== undefined) await renameCalls(ctx, { projectId: a.id })
     // Crew asked to hold the day hear it's confirmed, and crew asked or booked hear it's stopped, on WhatsApp (ADR 0125, HOLD).
     await queueJobWhatsApp(ctx, a.id, before.status, a.status)
+    const stopping = a.status !== undefined && STOPPED.includes(a.status) && !STOPPED.includes(before.status)
+    // Stopped from Cancel this job, what it sends crew waits, and what it changes is kept till then to put back (ADR 0220).
+    if (stopping && a.waits) {
+      const kept = await crewBeforeStop(ctx.tx, a.id)
+      await ctx.tx.query(
+        `INSERT INTO job_stops (project_id, goes_at, status, office_notes, calls, offers)
+         VALUES ($1, now() + make_interval(secs => $2), $3, $4, $5, $6)
+         ON CONFLICT (project_id) DO UPDATE SET goes_at = EXCLUDED.goes_at, status = EXCLUDED.status, office_notes = EXCLUDED.office_notes,
+           calls = EXCLUDED.calls, offers = EXCLUDED.offers`,
+        [a.id, STOP_WAIT_SECONDS + OFFER_WAIT_GRACE_SECONDS, before.status, before.officeNotes ?? '', JSON.stringify(kept.calls), JSON.stringify(kept.offers)]
+      )
+    }
     // Stopping a job takes its crew with it, marked with the day, so they can be asked for again once it's going again (ADR 0164).
-    if (a.status && STOPPED.includes(a.status) && !STOPPED.includes(before.status))
-      for (const c of await openCallsFor(ctx.tx, { projectId: a.id })) await cancelCall(ctx, c.id, irishToday())
+    if (stopping) for (const c of await openCallsFor(ctx.tx, { projectId: a.id })) await cancelCall(ctx, c.id, irishToday())
+  },
+
+  /**
+   * Undo, just after Cancel this job (ADR 0220): while what it sends crew waits, the job is as it was, its crew calls open
+   * and their offers as they stood, and the WhatsApps saying it's off are never sent. After that it's taken up again
+   * under Change details instead, which can't unsay what they've been told.
+   */
+  async 'project.undoStop'(ctx, a) {
+    const job = await getProject(ctx.tx, a.id, true)
+    if (!job) throw new Refused({ code: 'not-found', message: 'That job no longer exists.' })
+    const { rows } = await ctx.tx.query<{ status: ProjectStatus; office_notes: string; calls: string[]; offers: StopKept['offers']; waiting: boolean }>(
+      'SELECT status, office_notes, calls, offers, goes_at > now() AS waiting FROM job_stops WHERE project_id = $1 FOR UPDATE',
+      [a.id]
+    )
+    const kept = rows[0]
+    // Undone already, by a second press or another device: nothing more to do.
+    if (!STOPPED.includes(job.status)) return
+    if (!kept?.waiting) throw new Refused({ code: 'conflict', message: STOP_GONE })
+    await setFields(ctx, 'projects', PROJECT_COLUMNS, { id: a.id, status: kept.status, officeNotes: kept.office_notes })
+    await emit(ctx, 'project', a.id, await getProject(ctx.tx, a.id))
+    await undoCrewStop(ctx, { calls: kept.calls, offers: kept.offers })
+    await ctx.tx.query(`DELETE FROM whatsapp_messages WHERE project_id = $1 AND kind = 'cancelled' AND state = 'queued'`, [a.id])
+    await ctx.tx.query('DELETE FROM job_stops WHERE project_id = $1', [a.id])
   },
 
   async 'phase.add'(ctx, a) {
