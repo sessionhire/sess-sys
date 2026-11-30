@@ -112,6 +112,7 @@ export class DueErasures {
         this.doneFor = today
         if (unneeded.applications) this.options.log?.info({ applications: unneeded.applications }, 'Deleted applications nobody acted on for 6 months')
         if (unneeded.payments) this.options.log?.info({ payments: unneeded.payments }, 'Deleted payment details nobody needs any more')
+        if (unneeded.identities) this.options.log?.info({ identities: unneeded.identities }, 'Deleted passport numbers and dates of birth nobody needs any more')
         if (n || late || unneeded.applications) this.options.changed()
         if (n) this.options.log?.info({ people: n }, 'Erased what the law no longer asks to keep of people erased on request')
         if (late) this.options.log?.info({ records: late }, 'Cleared running late more than 30 days after its day')

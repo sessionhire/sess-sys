@@ -32,6 +32,7 @@ import { Avatar, photoOf } from '../Picture.tsx'
 import { Pending } from '../StatusPill.tsx'
 import { useAccess } from '../role.ts'
 import { PaymentCard } from './PaymentCard.tsx'
+import { IdentityCard } from './IdentityCard.tsx'
 import { SignOutEverywhere } from './SignOutEverywhere.tsx'
 import { client } from '../sync.ts'
 import { CREW, PEOPLE } from '../Up.tsx'
@@ -131,6 +132,7 @@ export function PersonScreen({
           <>
             <Who person={person} view={view} />
             <PaymentCard person={person} />
+            <IdentityCard person={person} />
             <SignOutEverywhere person={person} />
           </>
         )}
@@ -258,7 +260,7 @@ function Who({ person, view }: { person: PersonView; view: View }) {
       {/* Not sent to staff crew or freelancers (ADR 0062): said, so it isn't taken for none. */}
       {person.detailsHidden && (
         <p className="hint">
-          {person.phone ? 'Email, notes and company' : 'Phone, email, notes and company'}: {HIDDEN_FOR_YOUR_ROLE.toLowerCase()}. The office has them.
+          {person.phone ? 'Email, notes, company, address and emergency contact' : 'Phone, email, notes, company, address and emergency contact'}: {HIDDEN_FOR_YOUR_ROLE.toLowerCase()}. The office has them.
         </p>
       )}
       {editing ? (
@@ -342,6 +344,33 @@ function Who({ person, view }: { person: PersonView; view: View }) {
               <div>
                 <dt>CRO number</dt>
                 <dd>{person.company.croNumber}</dd>
+              </div>
+            )}
+            {/* From the crew form (ADR 0228). */}
+            {person.homeAddress && (
+              <div>
+                <dt>Home address</dt>
+                <dd className="lines">{person.homeAddress}</dd>
+              </div>
+            )}
+            {person.emergencyContact && (
+              <div>
+                <dt>Emergency contact</dt>
+                <dd>
+                  {[person.emergencyContact.name, person.emergencyContact.phone ? phoneShown(person.emergencyContact.phone) : null].filter(Boolean).join(', ')}
+                  {person.emergencyContact.phone && (
+                    <>
+                      {' '}
+                      <a href={`tel:${person.emergencyContact.phone}`}>Call</a>
+                    </>
+                  )}
+                </dd>
+              </div>
+            )}
+            {person.dietary && (
+              <div>
+                <dt>Dietary needs</dt>
+                <dd>{person.dietary}</dd>
               </div>
             )}
             {/* Offers on WhatsApp (ADR 0125), once the office sends them: theirs to choose on their own page. The office turns them off

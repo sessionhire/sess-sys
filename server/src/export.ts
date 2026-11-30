@@ -337,6 +337,8 @@ const ABOUT: Record<string, string> = {
   // Payment details and emails to people who applied (ADR 0193).
   payment_details:
     "Each person's PPS number, VAT number and bank account, locked: the text here can't be read without the server's key. Read on the person's page by directors and the office.",
+  // Passport numbers and dates of birth (ADR 0228).
+  identity_details: "Each person's date of birth and passport number, locked as payment details are. Read on the person's page by directors and the office.",
   applicant_emails:
     "Emails to people who applied, sent when the office took them on or turned them down: which, when, and whether it went. Who each was for is cleared once it has gone.",
   // The purchase list (ADR 0077).

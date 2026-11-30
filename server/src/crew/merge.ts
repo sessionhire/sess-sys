@@ -106,12 +106,21 @@ export const mergeHandlers = {
       [into.id, ids]
     )
     await tx.query('DELETE FROM payment_details WHERE person_id = ANY($1::text[])', [ids])
+    // Their passport number and date of birth (ADR 0228) likewise.
+    await tx.query(
+      `UPDATE identity_details SET person_id = $1
+       WHERE person_id = (SELECT person_id FROM identity_details WHERE person_id = ANY($2::text[]) ORDER BY changed_at DESC, person_id LIMIT 1)
+         AND NOT EXISTS (SELECT 1 FROM identity_details WHERE person_id = $1)`,
+      [into.id, ids]
+    )
+    await tx.query('DELETE FROM identity_details WHERE person_id = ANY($1::text[])', [ids])
     const one = mergedPerson(into, from)
     await tx.query('DELETE FROM people WHERE id = ANY($1::text[])', [ids])
     await tx.query(
       `UPDATE people SET name = $2, email = $3, other_emails = $4, phone = $5, skills = $6, day_rate_cents = $7, notes = $8, archived = $9, approves_leave = $10,
          department = $11, level = $12, known_as = $13, certificates = $14, company_name = $15, company_vat_number = $16, company_cro_number = $17, role = $18,
-         first_name = $19, last_name = $20, name_checked = $21, trades_as = $22, vat_registered = $23
+         first_name = $19, last_name = $20, name_checked = $21, trades_as = $22, vat_registered = $23,
+         home_address = $24, emergency_contact = $25, dietary = $26
        WHERE id = $1`,
       [
         one.id,
@@ -137,6 +146,9 @@ export const mergeHandlers = {
         one.nameChecked ?? false,
         one.company?.as ?? null,
         one.company?.vatRegistered ?? null,
+        one.homeAddress ?? null,
+        one.emergencyContact ? JSON.stringify(one.emergencyContact) : null,
+        one.dietary ?? null,
       ]
     )
     // The others' earlier copies stay in the feed, so the history still reads their names as they were.

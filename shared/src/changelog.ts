@@ -28,12 +28,20 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
-    version: '1.269.0',
+    version: '1.270.0',
     date: '2026-11-30',
     title: 'A leaderboard under Crew',
     what: 'Crew › Leaderboard shows who did the most of each count this month, this year and of all time: gigs worked, items picked and checked back in, items counted, labels printed and the rest, with the trophy score over all time. Each shows the top five, with first, second and third in gold, silver and bronze, and your own place below if you are further down. Everyone who signs in sees it. Anyone can leave it with the switch on You or the link at the foot of the board, and a director can turn the whole board off in Admin › Company. Names show as first name and initial.',
     prs: [500],
     adrs: [227],
+  },
+  {
+    version: '1.269.0',
+    date: '2026-11-30',
+    title: 'Bring in the crew form',
+    what: "Crew › Bring in the crew list now reads the crew form's results as they come: names, phones, addresses, departments and skills, certificates, sole trader or company, bank details, and the new details below. A person's page now holds their home address, an emergency contact and dietary needs or allergies, under Change. Their passport number and date of birth are kept locked like bank details: only directors and the office see them, masked until a director shows them in full. The list never replaces bank, passport or date of birth details already kept, keeps the names and departments the office has set, and contacts nobody.",
+    prs: [501],
+    adrs: [228],
   },
   {
     version: '1.268.0',

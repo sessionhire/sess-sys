@@ -71,6 +71,12 @@ export const PAYMENT_SEEN_ACTION = 'person.payment-seen'
 export const APPLICATIONS_EXPIRED_ACTION = 'applications.expire'
 /** Payment details nobody needs any more, gone (ADR 0193): how many, never whose. */
 export const PAYMENTS_IDLE_ACTION = 'person.payment-idle'
+/** Someone's passport number and date of birth given or changed by the office (ADR 0228): only whose, never what. */
+export const IDENTITY_DETAILS_ACTION = 'person.identity'
+/** Someone's passport number and date of birth looked at in full (ADR 0228): who looked, and whose. */
+export const IDENTITY_SEEN_ACTION = 'person.identity-seen'
+/** Passport numbers and dates of birth nobody needs any more, gone (ADR 0228): how many, never whose. */
+export const IDENTITIES_IDLE_ACTION = 'person.identity-idle'
 /** A member of staff signed out of the app on every device by a director (the breach plan, ADR 0193): whose, and how many. */
 export const SIGNED_OUT_EVERYWHERE_ACTION = 'person.sign-out'
 /** And clearing running late 30 days after its day (ADR 0028). */
@@ -221,6 +227,12 @@ export function describe(command: string, a: Data, look: Look, left?: Data, from
       return `Deleted ${plural(Number(a.count) || 1, 'application')} to join that nobody had taken on or turned down in ${APPLICATION_KEPT_MONTHS} months`
     case PAYMENTS_IDLE_ACTION:
       return `Deleted the payment details of ${plural(Number(a.count) || 1, 'person', 'people')} who had left or hadn't been booked or asked for in ${PAYMENT_KEPT_IDLE_MONTHS} months`
+    case IDENTITY_DETAILS_ACTION:
+      return a.gone === true ? `Took ${person(a.personId)}'s passport number and date of birth off` : `Changed ${person(a.personId)}'s passport number and date of birth`
+    case IDENTITY_SEEN_ACTION:
+      return `Looked at ${person(a.personId)}'s passport number and date of birth in full`
+    case IDENTITIES_IDLE_ACTION:
+      return `Deleted the passport numbers and dates of birth of ${plural(Number(a.count) || 1, 'person', 'people')} who had left or hadn't been booked or asked for in ${PAYMENT_KEPT_IDLE_MONTHS} months`
     case SIGNED_OUT_EVERYWHERE_ACTION:
       return `Signed ${person(a.personId)} out of the app on every phone and computer${Number(a.count) ? ` (${plural(Number(a.count), 'device')})` : ''}`
     case PAYMENT_SEEN_ACTION:
@@ -485,6 +497,7 @@ export function describe(command: string, a: Data, look: Look, left?: Data, from
       const parts = [`${n(a.added)} added`, `${n(a.updated)} updated`]
       if (n(a.unchanged) > 0) parts.push(`${n(a.unchanged)} unchanged`)
       if (n(a.skipped) > 0) parts.push(`${n(a.skipped)} skipped`)
+      if (n(a.locked) > 0) parts.push(`locked details kept for ${n(a.locked)}`)
       return `Brought in the crew list: ${parts.join(', ')}`
     }
     case IMPORT_STOCK_ACTION: {
