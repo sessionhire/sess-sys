@@ -274,6 +274,14 @@ export type Model = z.infer<typeof model> & {
    * never by an edit; left out when it isn't.
    */
   toCheck?: boolean
+  /**
+   * Added by the office, for the warehouse to finish (ADR 0223): its weight,
+   * power, photo, labels or a count. `by` is the email of who added it, empty
+   * while sign-in is off. Set by the server, never by an edit; left out when
+   * it isn't, or once marked finished. It leaves Stock › To finish by itself
+   * once nothing is missing (finishGaps).
+   */
+  toFinish?: { by: string }
 }
 
 /** Why an item is no longer stock. `mistake` is for one that never was: it's hidden everywhere but the history. */
@@ -542,6 +550,8 @@ export const stockCommandSchemas = {
     .extend({ id, aliases: model.shape.aliases.removeDefault().optional() }),
   /** Looked over (ADR 0203): a product added by someone who doesn't run the stock is no longer waiting to be checked. */
   'model.checked': z.object({ id }),
+  /** Finished (ADR 0223): a product the office added is no longer on the warehouse's To finish list, whatever it still lacks. */
+  'model.finished': z.object({ id }),
   /** Refused while it has items, retired ones included, or counted stock. */
   'model.remove': z.object({ id }),
   /**

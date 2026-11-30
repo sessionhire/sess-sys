@@ -69,6 +69,7 @@ type StockCommand =
   | 'model.create'
   | 'model.add'
   | 'model.checked'
+  | 'model.finished'
   | 'model.fill'
   | 'model.update'
   | 'model.remove'
@@ -393,8 +394,17 @@ async function createModel(ctx: Ctx, a: CommandArgs<'model.create'>, toCheck: bo
   )
   await giveProductNumber(ctx, a.id)
   if (toCheck) await ctx.tx.query('UPDATE models SET to_check = true WHERE id = $1', [a.id])
+  else if (officeAdded(ctx, a)) await ctx.tx.query('UPDATE models SET to_finish = true, finish_by = $2 WHERE id = $1', [a.id, ctx.user?.email ?? ''])
   await emit(ctx, 'model', a.id, await getModel(ctx.tx, a.id))
 }
+
+/**
+ * Added by the office, for the warehouse to finish (ADR 0223): in the app by someone who makes jobs. Not while roles are off,
+ * as nothing then says who is office and who is warehouse. Dry hire isn't ours to weigh or label, and racks and rack parts are
+ * built in the warehouse already.
+ */
+const officeAdded = (ctx: Ctx, a: CommandArgs<'model.create'>) =>
+  ctx.via === 'app' && !!ctx.role && roleCan(ctx.role, 'jobs') && !a.dryHire && !a.isRack && !a.rackPart
 
 export const stockHandlers: { [N in StockCommand]: Handler<N> } = {
   async 'model.create'(ctx, a) {
@@ -414,7 +424,8 @@ export const stockHandlers: { [N in StockCommand]: Handler<N> } = {
     const fill = fillOf(m, told)
     if (!Object.keys(fill).length) return
     const sets = Object.entries(fill).map(([k, v], n) => ({ sql: `${MODEL_COLUMNS[k as keyof typeof MODEL_COLUMNS]} = $${n + 2}`, v: k === 'aliases' ? JSON.stringify(v) : v }))
-    const toCheck = ctx.via === 'link' || (!!ctx.role && !roleCan(ctx.role, 'stock'))
+    // Except on a product the office asked the warehouse to finish (ADR 0223): what warehouse crew fill in there stands.
+    const toCheck = ctx.via === 'link' || (!!ctx.role && !roleCan(ctx.role, 'stock') && !m.toFinish)
     await ctx.tx.query(`UPDATE models SET ${sets.map((s) => s.sql).join(', ')}${toCheck ? ', to_check = true' : ''} WHERE id = $1`, [a.id, ...sets.map((s) => s.v)])
     await emit(ctx, 'model', a.id, await getModel(ctx.tx, a.id))
   },
@@ -423,6 +434,13 @@ export const stockHandlers: { [N in StockCommand]: Handler<N> } = {
     const m = await mustModel(ctx, a.id, true)
     if (!m.toCheck) return
     await ctx.tx.query('UPDATE models SET to_check = false WHERE id = $1', [a.id])
+    await emit(ctx, 'model', a.id, await getModel(ctx.tx, a.id))
+  },
+
+  async 'model.finished'(ctx, a) {
+    const m = await mustModel(ctx, a.id, true)
+    if (!m.toFinish) return
+    await ctx.tx.query(`UPDATE models SET to_finish = false, finish_by = '' WHERE id = $1`, [a.id])
     await emit(ctx, 'model', a.id, await getModel(ctx.tx, a.id))
   },
 

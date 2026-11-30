@@ -67,7 +67,7 @@ async function company({ answer = reading as unknown, claude = true } = {}) {
     expect(await colly.send('person.upsert', { id, name, kind: 'staff', email: `${id}@sessionhire.com`, ...PERSON })).toMatchObject({ status: 'applied' })
   expect(await colly.send('person.upsert', { id: 'dara', name: 'Dara Kelly', kind: 'freelancer', email: null, ...PERSON })).toMatchObject({ status: 'applied' })
   const token = (await db.query<{ link_token: string }>('SELECT link_token FROM people WHERE id = $1', ['dara'])).rows[0]!.link_token
-  const model = async (id: string) => (await db.query('SELECT name, to_check, photo_key, length_m::float8 AS length_m, pat_months, aliases FROM models WHERE id = $1', [id])).rows[0]
+  const model = async (id: string) => (await db.query('SELECT name, to_check, to_finish, finish_by, weight_kg::float8 AS weight_kg, photo_key, length_m::float8 AS length_m, pat_months, aliases FROM models WHERE id = $1', [id])).rows[0]
   return { app, db, colly, sean, asked, dara: `/f/${token}`, model }
 }
 
@@ -92,6 +92,34 @@ describe('adding products (ADR 0203)', () => {
 
     // A name taken is turned down, as on New product.
     expect(await sean.send('model.add', add('sm58b', 'shure sm58'))).toMatchObject({ status: 'rejected' })
+  })
+
+  it('flags what the office adds for the warehouse to finish (ADR 0223)', async () => {
+    const { colly, sean, model } = await company()
+    expect(await colly.send('person.role', { id: 'colly', role: 'director' })).toMatchObject({ status: 'applied' })
+    expect(await colly.send('person.role', { id: 'sean', role: 'crew' })).toMatchObject({ status: 'applied' })
+
+    // Added by someone who makes jobs: on the warehouse's To finish list, with who added it.
+    expect(await colly.send('model.create', add('dl32', 'Midas DL32'))).toMatchObject({ status: 'applied' })
+    expect(await model('dl32')).toMatchObject({ to_finish: true, to_check: false })
+    expect((await model('dl32')).finish_by).toMatch(/@/)
+    expect(await colly.send('model.add', add('e935', 'Sennheiser e935'))).toMatchObject({ status: 'applied' })
+    expect(await model('e935')).toMatchObject({ to_finish: true })
+    // Dry hire isn't ours to weigh or label.
+    expect(await colly.send('model.create', add('led', 'Hired LED wall', { dryHire: true, supplier: 'Someone' }))).toMatchObject({ status: 'applied' })
+    expect(await model('led')).toMatchObject({ to_finish: false })
+    // What warehouse crew add waits to be looked over instead.
+    expect(await sean.send('model.add', add('sm58', 'Shure SM58'))).toMatchObject({ status: 'applied' })
+    expect(await model('sm58')).toMatchObject({ to_check: true, to_finish: false })
+
+    // What warehouse crew fill in on one the office asked them to finish stands, with no look-over.
+    expect(await sean.send('model.fill', { id: 'dl32', weightKg: 7.6, powerW: 100 })).toMatchObject({ status: 'applied' })
+    expect(await model('dl32')).toMatchObject({ weight_kg: 7.6, to_check: false, to_finish: true })
+
+    // Finished is stock's to say.
+    expect(await sean.send('model.finished', { id: 'dl32' })).toMatchObject({ status: 'rejected' })
+    expect(await colly.send('model.finished', { id: 'dl32' })).toMatchObject({ status: 'applied' })
+    expect(await model('dl32')).toMatchObject({ to_finish: false, finish_by: '' })
   })
 
   it('gives the first photo of a product they added, and no other', async () => {
@@ -174,6 +202,8 @@ describe('several things in one photo, and kit already on the list (ADR 0219)', 
     expect(await colly.send('person.role', { id: 'colly', role: 'director' })).toMatchObject({ status: 'applied' })
     expect(await colly.send('person.role', { id: 'sean', role: 'crew' })).toMatchObject({ status: 'applied' })
     expect(await colly.send('model.create', add('sm58', 'Shure SM58', { category: '', valueCents: 10_000, aliases: ['58'] }))).toMatchObject({ status: 'applied' })
+    // Finished, so off the warehouse's To finish list (ADR 0223), where what crew fill in would stand.
+    expect(await colly.send('model.finished', { id: 'sm58' })).toMatchObject({ status: 'applied' })
     expect(await sean.send('model.fill', { id: 'sm58', category: 'Microphones', valueCents: 10_900, weightKg: 0.3, aliases: ['58', 'Fifty-eight'] })).toMatchObject({ status: 'applied' })
     const row = (await db.query('SELECT category, value_cents, weight_kg::float8 AS weight_kg, aliases, to_check FROM models WHERE id = $1', ['sm58'])).rows[0]
     // Its value stays as it was; the rest was empty and is filled in.

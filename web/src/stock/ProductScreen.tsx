@@ -54,6 +54,7 @@ import {
   whereProblem,
   whereText,
 } from './common.tsx'
+import { FinishNote } from './ToFinish.tsx'
 import { FaultsCard, ReportButtons } from './Faults.tsx'
 import { ItemRow } from './ItemRow.tsx'
 import { Heading } from '../Icon.tsx'
@@ -207,6 +208,7 @@ function Summary({ m, w, view }: { m: ModelView; w: WarehouseView; view: View })
   return (
     <section className="card" aria-label="Details">
       {m.toCheck && <LookOver m={m} />}
+      <FinishNote m={m} view={view} />
       <ProductPhoto m={m} />
       <dl className="facts">
         {m.aliases.length > 0 && (

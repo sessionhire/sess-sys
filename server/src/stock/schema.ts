@@ -473,6 +473,12 @@ const MIGRATIONS: string[] = [
   `
   ALTER TABLE models ADD COLUMN IF NOT EXISTS panel jsonb;
   `,
+  // Products the office adds, for the warehouse to finish (ADR 0223): weight, power, a photo, labels or a count. finish_by is the
+  // email of who added it, empty while sign-in is off.
+  `
+  ALTER TABLE models ADD COLUMN IF NOT EXISTS to_finish boolean NOT NULL DEFAULT false;
+  ALTER TABLE models ADD COLUMN IF NOT EXISTS finish_by text NOT NULL DEFAULT '';
+  `,
 ]
 
 export const STOCK: Module = { versionTable: 'stock_schema_version', migrations: MIGRATIONS }

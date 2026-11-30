@@ -17,7 +17,7 @@
  * edge with nothing to say so (audit P2 23).
  */
 
-import { standing, type View } from '@sh/shared'
+import { standing, toFinish, type View } from '@sh/shared'
 import { useLayoutEffect, useRef } from 'react'
 import { useMoreEdges } from './more.tsx'
 import { useMyKitDepartment } from './Narrowed.tsx'
@@ -131,6 +131,8 @@ export function StockViews({ view, current }: { view: View; current: string }) {
         { key: 'buy', href: '#stock/buy', label: 'Purchase list' },
         // Anyone adds products (ADR 0203); whoever runs the stock sees how many others added are waiting to be looked over.
         { key: 'add', href: '#stock/add', label: 'Add products', count: count(view.warehouse.models.filter((m) => m.toCheck && !m.mistake).length) },
+        // Products the office added, for the warehouse to fill in with them in hand (ADR 0223).
+        { key: 'finish', href: '#stock/finish', label: 'To finish', count: count(toFinish(view.warehouse.models).length) },
       ]}
     />
   )
