@@ -403,6 +403,8 @@ function describer(view: View): (m: Mutation) => string {
         return `Add the job ${str(a.name, 'a job')}`
       case 'project.update':
         return `Change the job ${job(a.id)}`
+      case 'project.undoStop':
+        return `Undo stopping the job ${job(a.id)}`
       case 'phase.add':
         return `Add ${str(a.name, 'a phase')} to ${job(a.projectId)}${span(a)}`
       case 'phase.update':

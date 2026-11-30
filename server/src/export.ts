@@ -369,6 +369,9 @@ const ABOUT: Record<string, string> = {
   // Photos of jobs (ADR 0182): what's said about each here, the pictures in the storage.
   job_photos:
     "Photos of jobs, of what each show looked like: the job, the caption and tags, its size in pixels and the storage it takes, who put it up and when. The photos stay in the storage: see Left out on purpose.",
+  // Undo just after Cancel this job (ADR 0220).
+  job_stops:
+    "Each job stopped from Cancel this job: when what it sends its crew went (half a minute after the press, so it could be undone), and the job as it was before, its status, office notes, crew calls and offers, which Undo put back. One a job, the latest.",
   job_ranks: "Each job put in order by hand on the Board (ADR 0143): the job, the stage whose column it was put in order in, and its place there. A job nobody put in order isn't kept, and goes by its days.",
   // Vans and drivers (ADR 0047).
   vehicle_bookings: 'Vehicles booked on jobs: the vehicle, the job and the phase (blank for the whole job), the days, who drives, a note, and whether it was booked despite a clash.',

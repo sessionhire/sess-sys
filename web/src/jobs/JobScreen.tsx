@@ -680,9 +680,11 @@ function Summary({ job, view, onTell }: { job: JobView; view: View; onTell: (sha
             setStopping(false)
             setFocusOn('opener')
           }}
-          onDone={(people) => {
+          onDone={(people, stop) => {
             setStopping(false)
             const share = promptFor('job-stopped', people)
+            // Undo in the panel while what the press sends waits (ADR 0220).
+            if (share?.kind === 'tell' && stop) share.tell.stop = stop
             if (share) onTell(share)
             else setFocusOn('first')
           }}
