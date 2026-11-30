@@ -527,6 +527,8 @@ export function describe(command: string, a: Data, look: Look, left?: Data, from
     }
     case 'model.checked':
       return `Looked over ${model(a.id)}, added on Add products`
+    case 'model.finished':
+      return `Marked ${model(a.id)} finished, off the warehouse's To finish list`
     case 'model.update': {
       const parts: string[] = []
       if (a.name !== undefined) parts.push(`name to ${text(a.name, 'a product')}`)
