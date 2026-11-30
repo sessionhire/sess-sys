@@ -34,6 +34,11 @@ export const CHANGELOG: readonly Release[] = [
     what: 'There are eleven small games tucked away in the app, for a quiet minute in the van. Each one is behind something you already use, on a screen everyone has, and none of them gets in the way of the work. Find one and it is kept on your Trophies page, on that phone, to play again. Nothing about them is recorded anywhere, and nobody is told where they are.',
     prs: [507],
     adrs: [232],
+    version: '1.271.2',
+    date: '2026-11-30',
+    title: 'The quote lined up: subsistence box, cards and Delete',
+    what: 'On a quote, the tick box that charges crew subsistence now sits in the same column as the pencils and the sort button down the right of the quote, at the same size, instead of a little to their left. The cards on a job’s Quote tab have space between them again rather than touching, and Delete version sits below the last card on its left edge, instead of pressed against the card above in the right corner.',
+    prs: [505],
   },
   {
     version: '1.271.1',
