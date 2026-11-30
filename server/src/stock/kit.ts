@@ -2,7 +2,7 @@ import type { CommandArgs, KitLine } from '@sh/shared'
 import type { Queryable } from '../db.ts'
 import { emit, emitRemoved, Refused, type Ctx } from '../kernel.ts'
 import { getPhase, getProject } from '../projects/store.ts'
-import { getModel } from './store.ts'
+import { getModel, mergedWords } from './store.ts'
 
 /**
  * Kit on jobs (ADR 0014): the rules the server keeps, whichever device a
@@ -71,6 +71,7 @@ async function checkPhase(ctx: Ctx, projectId: string, phaseId: string | null) {
 async function mustModel(ctx: Ctx, modelId: string) {
   const m = await getModel(ctx.tx, modelId)
   if (!m) throw new Refused({ code: 'not-found', message: 'That product is no longer in the stock list.' })
+  if (m.mistake && m.mergedInto) throw new Refused({ code: 'conflict', message: await mergedWords(ctx.tx, m) })
   if (m.mistake) throw new Refused({ code: 'conflict', message: `${m.name} was added by mistake, so it can't go on a job's kit.` })
   return m
 }

@@ -12,6 +12,7 @@ import { labelCommandSchemas } from './labels.ts'
 import { lateCommandSchemas } from './late.ts'
 import { leaveCommandSchemas } from './leave.ts'
 import { mergeCommandSchemas } from './merge-people.ts'
+import { mergeProductCommandSchemas } from './merge-products.ts'
 import { moveCommandSchemas } from './moves.ts'
 import { officeCommandSchemas } from './office.ts'
 import { stockCommandSchemas } from './stock.ts'
@@ -41,6 +42,7 @@ export const commandSchemas = {
   ...mergeCommandSchemas,
   ...jobCommandSchemas,
   ...stockCommandSchemas,
+  ...mergeProductCommandSchemas,
   ...kitCommandSchemas,
   ...notesKitCommandSchemas,
   ...labelCommandSchemas,

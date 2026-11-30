@@ -5,7 +5,7 @@ import type { Queryable } from '../db.ts'
 
 const MODEL = `id, name, department, category, tracking, is_case, value_cents, notes, pat_months, lifting_months, margin_pct::float8 AS margin_pct, mistake, aliases, list_id,
   is_rack, code, units, depth_mm, weight_kg::float8 AS weight_kg, power_w, dry_hire, supplier, hire_day_cents,
-  rack_mount, rack_width, case_width_mm, case_height_mm, case_depth_mm, castors, power_limit_a, rack_part, length_m::float8 AS length_m, photo_at, code_number, to_check, to_finish, finish_by, panel`
+  rack_mount, rack_width, case_width_mm, case_height_mm, case_depth_mm, castors, power_limit_a, rack_part, length_m::float8 AS length_m, photo_at, code_number, to_check, to_finish, finish_by, panel, merged_into, not_same`
 const PLACE = `id, name, notes`
 const STOCK = `id, model_id, place_id, case_id, qty`
 // An item with its current number and the ones it had before, oldest first.
@@ -55,6 +55,9 @@ export const toModel = (r: Row): Model => ({
   ...(r.to_check ? { toCheck: true } : {}),
   ...(r.to_finish ? { toFinish: { by: r.finish_by ?? '' } } : {}),
   ...(r.photo_at ? { photo: { at: new Date(r.photo_at).toISOString() } } : {}),
+  // Combined (ADR 0231): there only where it says something.
+  ...(r.merged_into ? { mergedInto: r.merged_into } : {}),
+  ...(r.not_same?.length ? { notSame: r.not_same } : {}),
 })
 export const toPlace = (r: Row): Place => ({ id: r.id, name: r.name, notes: r.notes })
 export const toStock = (r: Row): Stock => ({ id: r.id, modelId: r.model_id, placeId: r.place_id, caseId: r.case_id, qty: r.qty })
@@ -272,3 +275,21 @@ export async function casesInUse(q: Queryable, modelId: string): Promise<number>
 }
 
 export const whereOf = (w: Where) => ({ placeId: w.placeId ?? null, caseId: w.caseId ?? null })
+
+/** Why nothing more is done as a product made part of another (ADR 0231): it's that other now. */
+export async function mergedWords(q: Queryable, m: { name: string; mergedInto?: string }) {
+  const kept = m.mergedInto ? await getModel(q, m.mergedInto) : undefined
+  return `${m.name} is now part of ${kept?.name ?? 'another product'}, so make the change there.`
+}
+
+/** The product a merged one is now, following one made part of another that was later made part of a third. */
+export async function keptProduct(q: Queryable, id: string): Promise<string> {
+  let at = id
+  for (let i = 0; i < 20; i++) {
+    const { rows } = await q.query<{ merged_into: string | null }>('SELECT merged_into FROM models WHERE id = $1', [at])
+    const next = rows[0]?.merged_into
+    if (!next) return at
+    at = next
+  }
+  return at
+}

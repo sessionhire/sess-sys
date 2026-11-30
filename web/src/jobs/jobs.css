@@ -270,6 +270,10 @@ a.blk:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 :is(.import, .combine) .tick .name { width: 100%; font-weight: 700; }
 :is(.import, .combine) .found .kind { display: flex; gap: var(--ds-space-2); align-items: center; font-size: var(--text-small); color: var(--muted); }
 :is(.import, .combine) .found .kind select { flex: none; width: auto; }
+/* Which of two products is kept (ADR 0231): the pick above the button that combines them. */
+.combine .keep-choice { display: grid; gap: var(--ds-space-1); }
+.combine .keep-choice > p { margin: 0; font-size: var(--text-hint); color: var(--muted); }
+.combine .found > li.pair { gap: var(--ds-space-2); }
 .import .left-out { margin: var(--ds-space-1) 0 0; padding-left: var(--ds-space-5); display: grid; gap: var(--ds-space-2); font-size: var(--text-small); }
 .import .left-out small { display: block; color: var(--muted); overflow-wrap: anywhere; }
 /* Kept in reach above the area tabs while scrolling through what was found; kit from the notes keeps its Add in the same bar (audit, P3). */

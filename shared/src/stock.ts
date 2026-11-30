@@ -282,6 +282,17 @@ export type Model = z.infer<typeof model> & {
    * once nothing is missing (finishGaps).
    */
   toFinish?: { by: string }
+  /**
+   * Made part of another product (ADR 0231): the one it is now. Set by the
+   * server, never by an edit, and only with `mistake`, as it's out of every
+   * list; left out for every other product.
+   */
+  mergedInto?: string
+  /**
+   * Products someone said look like it but aren't the same thing (ADR 0231),
+   * so they aren't offered for combining with it again. Left out when none.
+   */
+  notSame?: string[]
 }
 
 /** Why an item is no longer stock. `mistake` is for one that never was: it's hidden everywhere but the history. */

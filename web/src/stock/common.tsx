@@ -82,7 +82,17 @@ export function whereText(x: Where, w: WarehouseView): string {
 /** The product a code names (ADR 0195), "0123-004" or "0123": undefined for an SH- number, or a code no product here has. */
 export function productOfCode(text: string, w: WarehouseView): WarehouseView['models'][number] | undefined {
   const prefix = readCode(text)?.prefix ?? readProductCode(text)
-  return prefix ? w.models.find((m) => productCode(m) === prefix) : undefined
+  if (!prefix) return undefined
+  // A code printed for a product since made part of another (ADR 0231) names the one kept.
+  const gone = [...w.mistakes.values()].find((m) => m.mergedInto && productCode(m) === prefix)
+  return w.models.find((m) => (gone ? m.id === keptOf(gone, w) : productCode(m) === prefix))
+}
+
+/** The product one made part of another is now (ADR 0231), following it along if that one was made part of a third. */
+export function keptOf(m: { id: string; mergedInto?: string }, w: WarehouseView): string {
+  let at = m
+  for (let i = 0; i < 20 && at.mergedInto; i++) at = w.mistakes.get(at.mergedInto) ?? { id: at.mergedInto }
+  return at.id
 }
 
 /** The item a typed or scanned number is on, now or before. */

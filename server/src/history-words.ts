@@ -584,6 +584,15 @@ export function describe(command: string, a: Data, look: Look, left?: Data, from
       return `Removed the product ${model(a.id)}`
     case 'model.mistake':
       return `Marked the product ${model(a.id)} as added by mistake`
+    // The others' names as they were: they keep their rows, out of every list (ADR 0231).
+    case 'model.merge': {
+      const others = Array.isArray(a.from) ? a.from : []
+      const names = others.slice(0, 5).map(model)
+      if (others.length > 5) names.push(`${others.length - 5} more`)
+      return `Made ${inWords(names.length ? names : ['other products'])} part of ${model(a.id)}, as one product`
+    }
+    case 'model.notSame':
+      return `Said ${model(a.id)} and ${model(a.other)} aren't the same product`
     // A product's photo (ADR 0083): that it changed, never the picture.
     case PRODUCT_PHOTO_ACTIONS.put:
       return `${a.replaced ? 'Put a new photo' : 'Put a photo'} on the product ${model(a.id)}`

@@ -479,6 +479,16 @@ const MIGRATIONS: string[] = [
   ALTER TABLE models ADD COLUMN IF NOT EXISTS to_finish boolean NOT NULL DEFAULT false;
   ALTER TABLE models ADD COLUMN IF NOT EXISTS finish_by text NOT NULL DEFAULT '';
   `,
+  // Products combined (ADR 0231): one made part of another keeps its row, out of every list as one added by mistake is,
+  // saying which it is now, so the history still reads it, everything that pointed at it is the kept one's, and a code
+  // printed with its number still opens the kept one. And the products someone said aren't the same as it, so they
+  // aren't offered for combining with it again.
+  `
+  ALTER TABLE models ADD COLUMN IF NOT EXISTS merged_into text REFERENCES models(id);
+  ALTER TABLE models ADD CONSTRAINT models_merged_out CHECK (merged_into IS NULL OR (mistake AND merged_into <> id));
+  ALTER TABLE models ADD COLUMN IF NOT EXISTS not_same jsonb NOT NULL DEFAULT '[]';
+  CREATE INDEX IF NOT EXISTS models_merged_into ON models (merged_into) WHERE merged_into IS NOT NULL;
+  `,
 ]
 
 export const STOCK: Module = { versionTable: 'stock_schema_version', migrations: MIGRATIONS }

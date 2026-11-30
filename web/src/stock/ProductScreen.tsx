@@ -60,6 +60,7 @@ import {
   whereText,
 } from './common.tsx'
 import { FinishNote } from './ToFinish.tsx'
+import { CombineWith, MergedNote } from './CombineProducts.tsx'
 import { FaultsCard, ReportButtons } from './Faults.tsx'
 import { ItemRow } from './ItemRow.tsx'
 import { Heading } from '../Icon.tsx'
@@ -108,7 +109,9 @@ export function ProductScreen({ view, id, part: asked, bare, inSheet }: { view: 
       <Page view={view} title="Stock" className="warehouse" up={up} bare={bare}>
         <section className="card">
           <p className="empty">
-            {mistake
+            {mistake?.mergedInto ? (
+              <MergedNote m={mistake} w={w} />
+            ) : mistake
               ? `${mistake.name} was marked as added by mistake, so it's kept only in the history.`
               : "This product isn't on this device. It may still be on its way, or it was removed: check again once it says “Up to date”."}
           </p>
@@ -167,9 +170,12 @@ function Summary({ m, w, view }: { m: ModelView; w: WarehouseView; view: View })
   const [editing, setEditing] = useState(false)
   const [removing, setRemoving] = useState(false)
   const [mistaking, setMistaking] = useState(false)
+  const [combining, setCombining] = useState(false)
   const { run, error, refuse } = useAct()
   const access = useAccess()
   const mayChange = access.can('stock')
+  // Combining products (ADR 0231) changes jobs, quotes and prices too, and can't be undone: the office's and directors'.
+  const mayCombine = access.can('settings')
   const money = access.can('money')
   const onKit = view.kit.lines.filter((l) => l.modelId === m.id)
   const unusable = view.faults.unusable(m.id)
@@ -334,11 +340,18 @@ function Summary({ m, w, view }: { m: ModelView; w: WarehouseView; view: View })
           onYes={mistake}
           onNo={() => setMistaking(false)}
         />
+      ) : combining ? (
+        <CombineWith m={m} view={view} onClose={() => setCombining(false)} />
       ) : (
         <div className="actions">
           <button type="button" onClick={() => setEditing(true)}>
             Change details
           </button>
+          {mayCombine && (
+            <button type="button" className="link" onClick={() => setCombining(true)}>
+              Combine with…
+            </button>
+          )}
           {removable ? (
             <button type="button" className="link" onClick={() => setRemoving(true)}>
               Remove product
