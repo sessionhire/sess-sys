@@ -1,4 +1,23 @@
-import { addArgsOf, alikeProducts, blankDraft, DEPARTMENT_LABELS, DEPARTMENTS, draftOf, FILE_HEAD_BYTES, fileTypeOf, MAX_FILE_BYTES, MOST_PRODUCT_PHOTOS, newId, type Department, type Person, type ProductDraft, type ProductReading } from '@sh/shared'
+import {
+  addArgsOf,
+  alikeProducts,
+  blankDraft,
+  DEPARTMENT_LABELS,
+  DEPARTMENTS,
+  draftOf,
+  FILE_HEAD_BYTES,
+  fileTypeOf,
+  fillOf,
+  fillWords,
+  MAX_FILE_BYTES,
+  MOST_PRODUCT_PHOTOS,
+  newId,
+  type Department,
+  type Person,
+  type PhotoItem,
+  type ProductDraft,
+  type ProductReading,
+} from '@sh/shared'
 import type { FastifyError, FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import { NoAnswer } from '../assistant/claude.ts'
 import { productReadStatus, readProduct } from '../assistant/products.ts'
@@ -13,7 +32,7 @@ import { publicOrigin } from '../http.ts'
 import { reportError } from '../monitoring.ts'
 import { officeFor } from '../office/store.ts'
 import { getModel } from '../stock/store.ts'
-import { renderAddCheck, renderAddStart } from './add-products-page.ts'
+import { renderAddCheck, renderAddSeveral, renderAddStart, type SeveralRow } from './add-products-page.ts'
 import { renderGone } from './page.ts'
 import { personByToken } from './store.ts'
 
@@ -23,6 +42,12 @@ import { personByToken } from './store.ts'
  * memory, by the form's id, until the product is added or an hour has gone,
  * so it can go on the product as its photo without being sent twice. A
  * restart forgets it, and the product is added without one.
+ *
+ * A photo of several things (ADR 0219) is held the same way, as what Claude
+ * read of each, for the page that lists them; each is added, said to be one
+ * on the list (filled in where it has nothing), or left out, in one go.
+ * The page doesn't cut each one's part out of the photo, so what's added
+ * from it goes without a photo, and the office can put one on.
  */
 
 /** Three photos made small on the phone, and room for one that sends them larger. */
@@ -31,7 +56,7 @@ const HELD_MS = 60 * 60 * 1000
 /** At most this many photos wait at once across every link, the oldest let go first. */
 const MOST_HELD = 200
 
-type Req = FastifyRequest<{ Params: { token: string }; Querystring: { m?: string; p?: string; k?: string } }>
+type Req = FastifyRequest<{ Params: { token: string }; Querystring: { m?: string; p?: string; k?: string; s?: string } }>
 type Form = URLSearchParams
 
 const isJpeg = (b: Buffer) => {
@@ -67,12 +92,16 @@ export function draftFromForm(form: { get(name: string): string | null }): Produ
 export function registerAddProductsLink(app: FastifyInstance, { db, files, assistant, onChange }: { db: Db; files: DocumentFiles; assistant: Assistant; onChange: () => void }) {
   const noStore = (reply: FastifyReply) => reply.header('cache-control', 'no-store').header('x-robots-tag', 'noindex')
   const base = (req: FastifyRequest, token: string) => `${publicOrigin(req)}/f/${token}`
-  const held = new Map<string, { personId: string; photo: Buffer; until: number }>()
+  const held = new Map<string, { personId: string; photo?: Buffer; draft?: ProductDraft; until: number }>()
+  /** Photos read as several things (ADR 0219): what Claude read of each, by the list's id, for the hour. */
+  const groups = new Map<string, { personId: string; items: PhotoItem[]; drafts: ProductDraft[]; until: number }>()
   /** What each link added this hour, to say on the first page. */
   const done = new Map<string, { name: string; already: boolean; at: number }[]>()
   const tidy = (now = Date.now()) => {
     for (const [k, v] of held) if (v.until < now) held.delete(k)
     while (held.size > MOST_HELD) held.delete(held.keys().next().value!)
+    for (const [k, v] of groups) if (v.until < now) groups.delete(k)
+    while (groups.size > MOST_HELD) groups.delete(groups.keys().next().value!)
     for (const [k, v] of done) {
       const kept = v.filter((d) => d.at > now - HELD_MS)
       if (kept.length) done.set(k, kept)
@@ -114,14 +143,18 @@ export function registerAddProductsLink(app: FastifyInstance, { db, files, assis
     if (!person) return reply.code(404).type('text/html').send(renderGone())
     tidy()
     let flash: { ok: boolean; text: string } | undefined
-    const { m, p, k } = req.query
+    const { m, p, k, s } = req.query
+    if (m === 'several' && s) flash = { ok: true, text: `${s.slice(0, 300)}. On to the next.` }
     if ((m === 'added' || m === 'already') && p) {
       const model = await getModel(db.reads, p)
       if (model) {
         flash = { ok: true, text: m === 'added' ? `${model.name} is on the stock list. Thanks: on to the next.` : `${model.name} is on the list already, so it wasn't added again.` }
-        // Said once, however often the page is opened again.
-        if (m === 'already' && k && held.has(k)) {
-          held.delete(k)
+        // Said once, however often the page is opened again; what it was missing is filled in, and its photo put on when it has none (ADR 0219).
+        const kept = m === 'already' && k ? held.get(k) : undefined
+        if (kept && kept.personId === person.id) {
+          held.delete(k!)
+          const filled = await fillIn(req, person, model, kept.draft, kept.photo)
+          if (filled.length) flash = { ok: true, text: `${model.name} is on the list already, so it wasn't added again. Filled in ${inWords(filled)}.` }
           did(person, model.name, true)
         }
       }
@@ -131,6 +164,53 @@ export function registerAddProductsLink(app: FastifyInstance, { db, files, assis
       renderAddStart({ base: base(req, person.linkToken), reads: status.ok, why: status.why, office: await officeFor(db), flash, added: done.get(person.id) })
     )
   })
+
+  const inWords = (parts: string[]) => (parts.length < 2 ? (parts[0] ?? '') : `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}`)
+
+  /**
+   * A product on the list that a photo showed (ADR 0219): what the form says that it has nothing for is filled in, and the photo goes
+   * on it when it has none, both waiting for the office to look over. Says what was filled in; nothing when nothing was.
+   */
+  const fillIn = async (req: FastifyRequest, person: Person, model: NonNullable<Awaited<ReturnType<typeof getModel>>>, draft?: ProductDraft, photo?: Buffer) => {
+    const words: string[] = []
+    const made = draft && addArgsOf(draft, model.id)
+    const fill = made && made.reason === undefined ? fillOf(model, made.args) : {}
+    const device = describeDevice(req.headers['user-agent'])
+    if (Object.keys(fill).length) {
+      const result = await applyMutation(db, `link:${person.id}`, { id: newId(), name: 'model.fill', args: { id: model.id, ...fill }, createdAt: new Date().toISOString() }, { via: 'link', device })
+      if (result.status !== 'rejected') words.push(...fillWords(fill))
+    }
+    if (photo && files.on) {
+      try {
+        await putProductPhoto(db, files, model.id, photo, 'jpeg', { link: person.id, device }, true)
+        words.push('a photo')
+      } catch {
+        // It has a photo already, or it couldn't go up: the product is as it was.
+      }
+    }
+    if (words.length) onChange()
+    return words
+  }
+
+  /** The page listing what a photo showed (ADR 0219). */
+  const severalPage = async (req: FastifyRequest, person: Person, g: string, flashed?: { ok: boolean; text: string }, choices?: Map<number, string>, names?: Map<number, string>) => {
+    const group = groups.get(g)!
+    const all = await models()
+    const rows: SeveralRow[] = group.items.map((r, n) => {
+      const alike = alikeProducts(all, { name: r.name, maker: r.maker, model: r.model, sameAs: r.sameAs, lengthM: r.lengthM })
+      const named = r.sameAs.trim().toLowerCase()
+      const same = named ? alike.find((m) => m.name.trim().toLowerCase() === named) : undefined
+      const choice = choices?.get(n) ?? (same ? `same:${same.id}` : r.known && group.drafts[n]!.name ? 'add' : 'skip')
+      return {
+        name: names?.get(n) ?? group.drafts[n]!.name,
+        seen: r.seen,
+        sure: r.sure,
+        choice,
+        alike: alike.map((m) => ({ id: m.id, name: m.lengthM ? `${m.name} (${m.lengthM} m)` : m.name })),
+      }
+    })
+    return renderAddSeveral({ base: base(req, person.linkToken), id: g, rows, office: await officeFor(db), flash: flashed })
+  }
 
   /** Whose link a form is being sent on, found before its body is read. */
   const sender = new WeakMap<FastifyRequest, Person>()
@@ -145,7 +225,17 @@ export function registerAddProductsLink(app: FastifyInstance, { db, files, assis
     try {
       const r = await readProduct(assistant, { photos: photos.map((b) => ({ type: 'image/jpeg' as const, data: b.toString('base64') })), typed })
       const all = await models()
-      const filled = draftOf(r.reading, [...new Set(all.map((x) => x.category.trim()).filter(Boolean))])
+      const categories = [...new Set(all.map((x) => x.category.trim()).filter(Boolean))]
+      // Several things in one photo (ADR 0219): listed together, the photo let go, as each goes without one.
+      if (r.items.length > 1) {
+        held.delete(id)
+        groups.set(id, { personId: person.id, items: r.items, drafts: r.items.map((x) => draftOf(x, categories)), until: Date.now() + HELD_MS })
+        return noStore(reply).type('text/html').send(await severalPage(req, person, id))
+      }
+      const filled = draftOf(r.reading, categories)
+      const kept = held.get(id)
+      // What Claude found, to fill in a product on the list should it be one.
+      held.set(id, { ...(kept ?? { personId: person.id }), draft: filled, until: Date.now() + HELD_MS })
       return noStore(reply).type('text/html').send(await checkPage(req, person, { id, draft: { ...filled, name: filled.name || typed }, reading: r.reading }))
     } catch (err) {
       if (!(err instanceof NoAnswer)) reportError(err, { route: '/f/:token/add/read', method: 'POST' })
@@ -200,6 +290,90 @@ export function registerAddProductsLink(app: FastifyInstance, { db, files, assis
     )
   })
 
+  // One of several from a photo, opened on its own (ADR 0219): the usual form, its "already" and Add product as for one item.
+  app.get('/f/:token/add/one', async (req: FastifyRequest<{ Params: { token: string }; Querystring: { g?: string; i?: string } }>, reply) => {
+    noStore(reply)
+    const person = await personByToken(db, req.params.token)
+    if (!person) return reply.code(404).type('text/html').send(renderGone())
+    tidy()
+    const group = groups.get(req.query.g ?? '')
+    const n = Number(req.query.i)
+    if (!group || group.personId !== person.id || !Number.isInteger(n) || !group.drafts[n]) return reply.redirect(`/f/${person.linkToken}/add`, 303)
+    const id = `${req.query.g}-${n}`
+    held.set(id, { personId: person.id, draft: group.drafts[n], until: Date.now() + HELD_MS })
+    return reply.type('text/html').send(await checkPage(req, person, { id, draft: group.drafts[n]!, reading: group.items[n] }))
+  })
+
+  // The list's form (ADR 0219): each row added, said to be one on the list and filled in, or left out, in one go.
+  app.post('/f/:token/add/several', async (req: Req, reply) => {
+    const person = await personByToken(db, req.params.token)
+    if (!person) return reply.code(404).type('text/html').send(renderGone())
+    tidy()
+    const form = (req.body ?? new URLSearchParams()) as Form
+    const g = form.get('id') ?? ''
+    const group = groups.get(g)
+    if (!group || group.personId !== person.id) return reply.redirect(`/f/${person.linkToken}/add`, 303)
+    const device = describeDevice(req.headers['user-agent'])
+    const choices = new Map<number, string>()
+    const names = new Map<number, string>()
+    const problems: string[] = []
+    let added = 0
+    let already = 0
+    const filledOn: string[] = []
+    const left: number[] = []
+    for (const [n, draft] of group.drafts.entries()) {
+      const choice = form.get(`c${n}`) ?? 'skip'
+      const name = (form.get(`n${n}`) ?? draft.name).replace(/\s+/g, ' ').trim().slice(0, 200)
+      choices.set(n, choice)
+      names.set(n, name)
+      if (choice === 'skip') continue
+      if (choice.startsWith('same:')) {
+        const model = await getModel(db.reads, choice.slice(5))
+        if (!model || model.mistake) {
+          problems.push(`${name || 'One'}: that product isn't on the list any more.`)
+          left.push(n)
+          continue
+        }
+        const words = await fillIn(req, person, model, draft)
+        if (words.length) filledOn.push(model.name)
+        did(person, model.name, true)
+        already++
+        continue
+      }
+      const id = `${g}-${n}`
+      if (await getModel(db.reads, id)) {
+        added++
+        continue
+      }
+      const made = addArgsOf({ ...draft, name }, id)
+      if (made.reason !== undefined) {
+        problems.push(`${name || 'One'}: ${made.reason}`)
+        left.push(n)
+        continue
+      }
+      const result = await applyMutation(db, `link:${person.id}`, { id: newId(), name: 'model.add', args: made.args, createdAt: new Date().toISOString() }, { via: 'link', device })
+      if (result.status === 'rejected') {
+        problems.push(`${name}: ${result.reason.message}`)
+        left.push(n)
+        continue
+      }
+      did(person, made.args.name, false)
+      added++
+    }
+    if (added || already) onChange()
+    const said = [added && `${added === 1 ? 'One product' : `${added} products`} added`, already && `${already} already on the list${filledOn.length ? `, with what ${filledOn.length === 1 ? 'it was' : 'they were'} missing filled in` : ''}`].filter(Boolean).join(', ')
+    if (problems.length) {
+      // What couldn't be added stays on the list, with why; the rest is done.
+      group.items = left.map((n) => group.items[n]!)
+      group.drafts = left.map((n) => ({ ...group.drafts[n]!, name: names.get(n)! }))
+      const keep = new Map(left.map((n, at) => [at, choices.get(n)!]))
+      const text = `${said ? `${said}. ` : ''}${problems.join(' ')}`
+      return noStore(reply).code(422).type('text/html').send(await severalPage(req, person, g, { ok: false, text }, keep))
+    }
+    groups.delete(g)
+    return reply.redirect(`/f/${person.linkToken}/add?${new URLSearchParams({ m: 'several', s: said || 'Nothing added: every one was left out.' })}`, 303)
+  })
+
   // The second page's form: the product, added as anyone adds one, waiting for the office to look over, and the photo put on it.
   app.post('/f/:token/add', async (req: Req, reply) => {
     const person = await personByToken(db, req.params.token)
@@ -216,7 +390,7 @@ export function registerAddProductsLink(app: FastifyInstance, { db, files, assis
     const result = await applyMutation(db, `link:${person.id}`, { id: newId(), name: 'model.add', args: made.args, createdAt: new Date().toISOString() }, { via: 'link', device: describeDevice(req.headers['user-agent']) })
     if (result.status === 'rejected') return refuse(result.reason.message)
     const photo = held.get(id)
-    if (photo && photo.personId === person.id && files.on) {
+    if (photo?.photo && photo.personId === person.id && files.on) {
       try {
         await putProductPhoto(db, files, id, photo.photo, 'jpeg', { link: person.id, device: describeDevice(req.headers['user-agent']) }, true)
       } catch (err) {

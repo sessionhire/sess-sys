@@ -353,3 +353,34 @@ test("on a laptop, a freelancer's link takes the item's photos with the webcam, 
   await expect(laptop.getByLabel(/^Name/)).toHaveValue('Shure SM58')
   expect(refused.filter((t) => /Content Security Policy|Refused/i.test(t))).toEqual([])
 })
+
+test("a freelancer's link lists several things in one photo and does them in one go (ADR 0219)", async ({ browser, request }) => {
+  const id = Math.random().toString(36).slice(2, 8)
+  expect((await request.post('/api/data/start-fresh', fresh)).ok()).toBe(true)
+  expect((await request.post('/api/data/made-up')).ok()).toBe(true)
+  const office = await (await browser.newContext({ viewport: phoneSize })).newPage()
+  await office.goto('/#admin/claude')
+  const toggle = office.getByRole('region', { name: 'Claude', exact: true }).getByRole('switch', { name: /Turn Claude on/ })
+  await toggle.click()
+  await expect(toggle).toBeChecked()
+  const res = await request.post('/api/sync/push', {
+    data: {
+      clientId: `e2e${id}`,
+      mutations: [{ id: `${id}fl`, name: 'person.upsert', args: { id: `p${id}`, name: `Shelf Freelancer ${id}`, kind: 'freelancer', email: `shelf-${id}@example.com`, phone: null, skills: [], dayRateCents: 30000, notes: '' }, createdAt: new Date().toISOString() }],
+    },
+  })
+  expect((await res.json()).results[0].status).toBe('applied')
+  const { changes } = (await (await request.get('/api/sync/pull?after=0')).json()) as { changes: { entity: string; id: string; data: { linkToken: string } }[] }
+  const link = `/f/${changes.filter((c) => c.entity === 'person' && c.id === `p${id}`).pop()!.data.linkToken}`
+
+  const page = await (await browser.newContext({ viewport: phoneSize, deviceScaleFactor: shots ? 2 : 1 })).newPage()
+  await page.goto(`${link}/add`)
+  await page.getByLabel(/No photo\? Type what it is/).fill('Shelf of kit')
+  await page.getByRole('button', { name: 'Look it up' }).click()
+  await expect(page.getByRole('heading', { name: '2 things in this photo' })).toBeVisible()
+  await expect(page.getByText('4 seen')).toBeVisible()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(phoneSize.width)
+  if (shots) await page.screenshot({ path: `${shots}/add-products-link-several-phone.png`, fullPage: true })
+  await page.getByRole('button', { name: 'Add one new product' }).click()
+  await expect(page.getByRole('status').or(page.locator('.flash')).first()).toContainText('One product added, 1 already on the list')
+})

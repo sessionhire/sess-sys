@@ -28,11 +28,19 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
-    version: '1.258.1',
+    version: '1.259.1',
     date: '2026-11-30',
     title: 'More room in search',
     what: 'The search that opens with Ctrl K, Command K or the magnifier has more room to breathe. The box where you type is a little taller, every row has more space around its words, the groups of results (jobs, clients, venues and so on) sit further apart so each kind stands out, and everything lines up one even step in from the edge. On a desk the box can be a little taller before it scrolls.',
     prs: [489],
+  },
+  {
+    version: '1.259.0',
+    date: '2026-11-30',
+    title: 'Freelancers can add several things from one photo too',
+    what: 'On a freelancer’s link, Add products now lists each kind of thing in a photo of a shelf or an open case, with how many were seen. Each can be added, marked as one already on the list, or left out, and one button does them all; any of them can be checked on its own first. Kit already on the list gets anything it was missing filled in, and its photo when it has none, for the office to look over. Things added from a photo of several go on without a photo, which the office can add.',
+    prs: [487],
+    adrs: [219],
   },
   {
     version: '1.258.0',

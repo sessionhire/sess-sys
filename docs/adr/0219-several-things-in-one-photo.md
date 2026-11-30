@@ -56,3 +56,13 @@ no value that the photo and Claude's look on the web had just found.
 - Claude's boxes are approximate: a product's photo cut from a shelf can be loose or clip an edge. The office can put
   a better one up from the product's page.
 - A freelancer's link page still reads one item per photo; it gets the same in a later step.
+
+## Later: on a freelancer's link (1.259.0)
+
+The link page `/f/<link>/add` got the same, as step 2 of Colly's ask. A photo read as several things opens a page listing
+each, with its name to correct, how many were seen, and the same choice (add it, already on the list: …, leave it out),
+with **Check it on its own** opening the usual form for one; one button does them all, and what couldn't be added stays
+listed with why. What Claude read is held in the server's memory for the hour by the list's id, as a photo is for one
+item. The page has no script to cut each thing's part out of the photo, so products added from a list go on without a
+photo, and the office can put one on. **It's this one**, for one item or one of a list, fills in what that product is
+missing and gives it the photo when it has none, as in the app; both wait for the office to look over.
