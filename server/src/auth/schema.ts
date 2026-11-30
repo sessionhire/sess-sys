@@ -33,6 +33,21 @@ const MIGRATIONS: string[] = [
   `,
   // The screen the app opens on for each person (ADR 0122): null is Home, the default.
   `ALTER TABLE users ADD COLUMN IF NOT EXISTS start_screen text;`,
+  // The company's Google accounts beside the app's staff (ADR 0221): a director connects once, letting the app read the
+  // Workspace's list of accounts. One row, its key locked as the calendar's and the mailbox's are. The list itself is read
+  // from Google each time it's looked at and never kept.
+  `
+  CREATE TABLE IF NOT EXISTS company_accounts_link (
+    id             text PRIMARY KEY,
+    state          text NOT NULL CHECK (state IN ('off', 'on', 'reconnect')),
+    account_email  text,
+    account_sub    text,
+    refresh_token  text,
+    problem        text,
+    connected_by   text,
+    connected_at   timestamptz
+  );
+  `,
 ]
 
 export const AUTH: Module = { versionTable: 'auth_schema_version', migrations: MIGRATIONS }

@@ -34,6 +34,7 @@ import { registerAddProductsLink } from './crew/add-products-link.ts'
 import { PILLS_SCRIPT } from './applications/page.ts'
 import { OPEN_PAYMENT_KEY, registerPaymentRoutes } from './crew/payment.ts'
 import { registerSignOutEverywhere } from './auth/sign-out-everywhere.ts'
+import { CompanyAccounts, registerCompanyAccountsRoutes } from './auth/company-accounts.ts'
 import { ApplicantEmails } from './applications/emails.ts'
 import { registerPageFonts } from './crew/fonts.ts'
 import { OwnCalendars, type OwnCalendarsOptions } from './crew/own-calendars.ts'
@@ -456,7 +457,7 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
     if (status === 429) {
       // Connecting Google is a page visit, not a call from the app: sent back to Admin with the same words, never a page of
       // raw JSON (audit, 5 November 2026, finding 99).
-      const visit = { '/api/calendar/connect': 'calendar', '/api/assistant/mailbox/connect': 'mailbox' }[req.routeOptions.url ?? '']
+      const visit = { '/api/calendar/connect': 'calendar', '/api/assistant/mailbox/connect': 'mailbox', '/api/company-accounts/connect': 'accounts' }[req.routeOptions.url ?? '']
       if (visit) {
         reply.redirect(`/?${visit}=busy#admin/connections`, 303)
         return
@@ -768,6 +769,8 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   registerJoin(app, db, { onChange: () => void poke(), paymentKey })
   registerPaymentRoutes(app, db, { keys: { current: paymentKey, old: options.paymentOldKeys } })
   registerSignOutEverywhere(app, db)
+  // Who holds a company email address (ADR 0221), beside Crew and the app's sign-ins, for the directors.
+  registerCompanyAccountsRoutes(app, { accounts: new CompanyAccounts(db, google, calendar?.clientSecret, calendar?.fetch, app.log), google, secret: calendar?.clientSecret })
   registerTrackerRoutes(app, { db, key: options.trackersKey, onChange: () => void poke() })
   // The label printer over the internet (ADR 0191): the ZT411 connects out to the app with Zebra's WebLink.
   registerPrinterRoutes(app, { db, log: app.log, ...options.printer })

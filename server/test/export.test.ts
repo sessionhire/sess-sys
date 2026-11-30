@@ -113,6 +113,7 @@ describe('download everything', () => {
       'changes',
       'client_discounts',
       'clients',
+      'company_accounts_link',
       'cost_payments',
       'count_starts',
       'counts',
