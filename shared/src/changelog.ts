@@ -32,7 +32,7 @@ export const CHANGELOG: readonly Release[] = [
     date: '2026-11-30',
     title: 'Combine products typed in twice',
     what: 'A product in the stock list twice, such as “PIONEER RMX1000” and “Pioneer RMX 1000”, can now be made one. Admin › Data lists pairs that look like the same product; pick which to keep and combine them, or say they aren’t the same and they won’t be offered again. A product’s page has Combine with… for any other. Everything moves to the one kept: counts (added together where they’re in the same place), numbered items with their labels, kit on jobs, quotes, packages, faults and rack layouts. Its price and details are kept, filled in from the other where it has none, and the other’s name becomes another name it goes by. A code already printed for the other still opens the one kept. Only the office and directors can do it, and it can’t be undone.',
-    prs: [0],
+    prs: [506],
     adrs: [231],
   },
   {
