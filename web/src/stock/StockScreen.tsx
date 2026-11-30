@@ -422,7 +422,7 @@ function StockCard({ view, current, onSearching }: { view: View; current?: strin
           All ({w.models.length})
         </button>
         {chips.map((d) => (
-          <button key={d} type="button" aria-pressed={department === d} onClick={() => setDepartment(d)}>
+          <button key={d} type="button" data-egg-hold="loadout" aria-pressed={department === d} onClick={() => setDepartment(d)}>
             <Icon name={departmentIcon(d)} />
             {DEPARTMENT_LABELS[d]} ({count(d)})
           </button>

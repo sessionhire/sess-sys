@@ -43,7 +43,7 @@ function BoardCard({ board, period }: { board: Board; period: BoardPeriod }) {
   return (
     <section className="card rank-board" aria-labelledby={id}>
       <h2 id={id} className="rank-head">
-        {stat ? <Badge stat={stat.key} tier="gold" /> : <span className="rank-score-mark" aria-hidden="true">★</span>}
+        {stat ? <Badge stat={stat.key} tier="gold" /> : <span className="rank-score-mark" data-egg-taps="mix" aria-hidden="true">★</span>}
         <span>{title}</span>
       </h2>
       {board.top.length === 0 ? (

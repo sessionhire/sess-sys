@@ -250,7 +250,7 @@ function Summary({ m, w, view }: { m: ModelView; w: WarehouseView; view: View })
         {(sizeLabel(m) || weightPowerLabel(m)) && (
           <div>
             <dt>{m.isRack ? 'Room in it' : 'Size'}</dt>
-            <dd>{[sizeLabel(m), weightPowerLabel(m)].filter(Boolean).join(', ')}</dd>
+            <dd data-egg-taps="hilo">{[sizeLabel(m), weightPowerLabel(m)].filter(Boolean).join(', ')}</dd>
           </div>
         )}
         <PanelFact m={m} mayChange={mayChange} />
