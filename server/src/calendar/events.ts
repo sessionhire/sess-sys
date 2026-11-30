@@ -115,7 +115,7 @@ export interface KitItem {
 export interface Allowances {
   /** The per diem a day when the quote charges subsistence, else null. */
   perDiemCents: number | null
-  /** The job gives the crew their meals, so there's no per diem. */
+  /** Subsistence is switched off on the quote (ADR 0223), so there's no per diem. */
   mealsProvided: boolean
   /** Fuel for a car there and back when the quote charges travel, else null. */
   fuelCents: number | null
@@ -277,12 +277,8 @@ const euro = (cents: number) => `€${euroText(cents)}`
 
 /** Per diems and fuel in words for crew: what the quote covers, never what the client is charged for anything else. */
 export function allowancesText(a: Allowances): string {
-  const pd =
-    a.perDiemCents !== null
-      ? `Per diems: approved, ${euro(a.perDiemCents)} a day each`
-      : a.mealsProvided
-        ? 'Per diems: not approved, as meals are provided'
-        : 'Per diems: not approved'
+  // Switched off on the quote says no more than not approved (ADR 0223): the office may switch it off for any reason.
+  const pd = a.perDiemCents !== null ? `Per diems: approved, ${euro(a.perDiemCents)} a day each` : 'Per diems: not approved'
   const fuel = a.fuelCents !== null ? `Fuel: covered, about ${euro(a.fuelCents)} a car there and back${a.km !== null ? ` (${a.km} km each way)` : ''}` : 'Fuel: not covered'
   // Said only on a job the crew stay over for (ADR 0156), so a job nearer home reads as it always has.
   const stay = a.rooms ? 'Accommodation: covered' : a.accommodationProvided ? 'Accommodation: provided by the job' : null
