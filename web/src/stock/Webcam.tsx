@@ -62,6 +62,7 @@ export function Webcam({
   onClose,
   canTake = true,
   status,
+  takeIsMain = true,
   children,
 }: {
   onTake: (photo: File) => void
@@ -69,6 +70,8 @@ export function Webcam({
   canTake?: boolean
   /** Said under the picture once it's on: what to photograph, or what was taken. */
   status?: string
+  /** Whether Take photo is the main button. Once there's a photo to send, the button that sends it is, and Take photo goes plain. */
+  takeIsMain?: boolean
   children?: ReactNode
 }) {
   const video = useRef<HTMLVideoElement>(null)
@@ -157,7 +160,7 @@ export function Webcam({
         </p>
       )}
       <div className="webcam-controls">
-        <button type="button" className="primary" onClick={take} disabled={!ready || !canTake}>
+        <button type="button" className={takeIsMain ? 'primary' : undefined} onClick={take} disabled={!ready || !canTake}>
           <Icon name="camera" />
           Take photo
         </button>
