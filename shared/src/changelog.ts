@@ -28,11 +28,18 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
-    version: '1.264.1',
+    version: '1.265.1',
     date: '2026-11-30',
     title: 'Look this item up stands out on the webcam',
     what: 'On Stock › Add products with a laptop’s webcam, Take photo only gathers photos of the item, and Claude starts once Look this item up is pressed. Once there’s a photo, Look this item up is now the bright button and Take photo goes plain, so it isn’t missed.',
     prs: [497],
+  },
+  {
+    version: '1.265.0',
+    date: '2026-11-30',
+    title: 'Make a new product from a quote',
+    what: "When you type in Add kit on a quote, the list now ends with New product…, for anyone who can add to the stock list. It opens Stock's New product form in a panel over the quote, named from what you typed, with a Hire price a day box for the price list. Add product to the quote puts it in the stock list and on the quote, as many as you typed first, without leaving the quote.",
+    prs: [493],
   },
   {
     version: '1.264.0',
