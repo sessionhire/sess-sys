@@ -32,7 +32,7 @@ export const CHANGELOG: readonly Release[] = [
     date: '2026-11-30',
     title: 'Add products lists everything in a photo, and fills in kit already on the list',
     what: 'A photo on Stock › Add products of a shelf, a table or an open case now lists each kind of thing in it, with how many were seen and its own part of the photo. Claude looks each one up on the web, kit already on the list too, for its weight, the most power it draws, its size and a price. Each row says whether to add it as a new product, that it is one already on the list, or to leave it out, and one button does them all. Kit already on the list is not counted here, as counting is done with the labels at the stocktake, but anything the product was missing, such as its weight, value or photo, is filled in from the photo; nothing it already has is changed. An item being checked now has Add more photos rather than only its label, up to five, and shows that Claude is looking again with them.',
-    prs: [],
+    prs: [486],
     adrs: [219],
   },
   {
