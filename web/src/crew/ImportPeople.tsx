@@ -3,6 +3,7 @@ import {
   bringInLabel,
   companyLine,
   EMAIL_HINT,
+  emailFromFile,
   euro,
   importCounts,
   levelLine,
@@ -196,7 +197,7 @@ function Preview(p: {
   ].filter(Boolean)
   const question = [
     counts.new > 0 && `${plural(counts.new, 'new person', 'new people')} added`,
-    counts.updates > 0 && `${plural(counts.updates, 'person', 'people')} already here updated with the file's name and details`,
+    counts.updates > 0 && `${plural(counts.updates, 'person', 'people')} already here updated with the file's details`,
   ]
     .filter(Boolean)
     .join(', ')
@@ -231,7 +232,12 @@ function Preview(p: {
       <section className="card" aria-label="Rows">
         <ul className="found people-rows">
           {rows.map((r) => (
-            <RowCard key={r.row} row={r} person={r.matched ? p.view.crew.people.find((x) => x.id === r.matched!.id) : undefined} onTyped={(field, value) => typed(r.row, field, value)} onSkip={(on) => skip(r.row, on)} />
+            <RowCard
+              key={r.row}
+              row={r}
+              officeDomain={p.preview.officeDomain}
+              person={r.matched ? p.view.crew.people.find((x) => x.id === r.matched!.id) : undefined}
+              onTyped={(field, value) => typed(r.row, field, value)} onSkip={(on) => skip(r.row, on)} />
           ))}
         </ul>
       </section>
@@ -261,21 +267,33 @@ function Preview(p: {
   )
 }
 
+/** What the crew form adds about someone (ADR 0228), in a word each: the locked ones only say they're coming, never what. */
+const aboutThem = (r: Row) => [
+  r.homeAddress ? 'home address' : null,
+  r.emergencyContact ? 'emergency contact' : null,
+  r.dietary ? `dietary: ${r.dietary}` : null,
+  r.sealed?.payment ? 'bank details, locked' : null,
+  r.sealed?.identity ? 'passport and date of birth, locked' : null,
+]
+
 /** One row as the app read it, with its fields to fix where it couldn't, and Skip. */
 function RowCard({
   row: r,
   person,
+  officeDomain,
   onTyped,
   onSkip,
 }: {
   row: Row
+  officeDomain: string | null
   /** The matched person as they are now, to say what the file changes and what it keeps. */
   person: PersonView | undefined
   onTyped: (field: keyof Row['typed'], value: string) => void
   onSkip: (on: boolean) => void
 }) {
   const was = person?.email
-  const newEmail = r.matched && r.email && was && r.email.trim().toLowerCase() !== was.trim().toLowerCase() ? r.email : undefined
+  // As the server lays it: one they're found by already, or a sign-in address at the office's domain, stays main (ADR 0228).
+  const newEmail = r.matched && person && was && emailFromFile(r.email, person, officeDomain).keepEmail ? r.email : undefined
   const by = (field: 'name' | 'email' | 'phone' | null) => r.problems.filter((x) => fieldOf(x) === field)
   const rate = parseEuro(r.dayRate)
   // Someone already here keeps the office's kind, level and rate, whatever the file says (server/src/crew/import.ts), so their
@@ -287,6 +305,7 @@ function RowCard({
           r.skills.length ? plural(r.skills.length, 'skill', 'skills') : null,
           r.company ? companyLine(r) : null,
           r.knownAs ? `goes by ${r.knownAs}` : null,
+          ...aboutThem(r),
         ]
       : [
           r.kind === 'staff' ? 'Staff' : 'Freelancer',
@@ -296,6 +315,7 @@ function RowCard({
           rate.reason === undefined && rate.cents !== null ? `${euro(rate.cents)}/day` : null,
           r.company ? companyLine(r) : null,
           r.knownAs ? `goes by ${r.knownAs}` : null,
+          ...aboutThem(r),
         ]
   ).filter(Boolean)
   const keeps = person && [person.kind === 'staff' ? 'Staff' : 'Freelancer', levelLine(person.level), person.dayRateCents != null ? `${euro(person.dayRateCents)}/day` : 'no day rate'].join(', ')
@@ -324,6 +344,12 @@ function RowCard({
       )}
       {by(null).map((x) => (
         <p key={x} className="warn-line">
+          {x}
+        </p>
+      ))}
+      {/* Worth a look, but nothing to fix before bringing it in (ADR 0228). */}
+      {(r.warnings ?? []).map((x) => (
+        <p key={x} className="hint">
           {x}
         </p>
       ))}
@@ -364,6 +390,7 @@ function Done({ result, onAgain }: { result: CrewListResult; onAgain: () => void
       <p role="status">
         Added {result.added}, updated {result.updated}, skipped {result.skipped}.
         {result.unchanged > 0 && ` ${result.unchanged} ${result.unchanged === 1 ? 'was' : 'were'} already up to date.`}
+        {!!result.locked && ` Bank details or passports kept locked for ${result.locked} ${result.locked === 1 ? 'person' : 'people'}.`}
       </p>
       <div className="actions">
         <a className="button primary" href="#crew/people">

@@ -92,6 +92,8 @@ export const GONE: readonly Gone[] = [
   { table: 'person_merges', column: 'into_id', theirs: 'into_id = $1' },
   // Their PPS number, VAT number and bank account (ADR 0193), which devices never see: kept to pay them, so they go at once.
   { table: 'payment_details' },
+  // Their passport number and date of birth (ADR 0228), likewise.
+  { table: 'identity_details' },
   // The email telling them they were taken on (ADR 0193), which devices never see: its address is theirs.
   { table: 'applicant_emails' },
 ]
@@ -210,6 +212,9 @@ const PERSON_COLUMNS: { [K in Exclude<keyof Person, 'id' | 'kind' | 'company' | 
   level: 'level',
   knownAs: 'known_as',
   certificates: 'certificates',
+  homeAddress: 'home_address',
+  emergencyContact: 'emergency_contact',
+  dietary: 'dietary',
   role: 'role',
 }
 

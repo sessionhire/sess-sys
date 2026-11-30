@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.269.0',
+    date: '2026-11-30',
+    title: 'Bring in the crew form',
+    what: "Crew › Bring in the crew list now reads the crew form's results as they come: names, phones, addresses, departments and skills, certificates, sole trader or company, bank details, and the new details below. A person's page now holds their home address, an emergency contact and dietary needs or allergies, under Change. Their passport number and date of birth are kept locked like bank details: only directors and the office see them, masked until a director shows them in full. The list never replaces bank, passport or date of birth details already kept, keeps the names and departments the office has set, and contacts nobody.",
+    prs: [501],
+    adrs: [228],
+  },
+  {
     version: '1.268.0',
     date: '2026-11-30',
     title: 'Google Drive links on a show\'s documents',

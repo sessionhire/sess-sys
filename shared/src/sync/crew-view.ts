@@ -1,6 +1,6 @@
 import type { CommandArgs, Mutation } from '../commands.ts'
 import { irishToday } from '../calendar.ts'
-import { certificatesAfter, companyAfter, daysBetween, DEFAULT_LEVEL, departmentForRole, departmentOf, eachDay, HOLDING, LIVE, movedCallSpan, nameParts, namesAfter, offerDaysAfter, OPEN, tidyDepartment, tidyNeeds, type CrewCall, type CrewEntities, type Offer, type Person, type Unavailability } from '../crew.ts'
+import { certificatesAfter, companyAfter, daysBetween, emergencyOrNone, DEFAULT_LEVEL, departmentForRole, departmentOf, eachDay, HOLDING, LIVE, movedCallSpan, nameParts, namesAfter, offerDaysAfter, OPEN, tidyDepartment, tidyNeeds, type CrewCall, type CrewEntities, type Offer, type Person, type Unavailability } from '../crew.ts'
 import { applicantAsPerson, type Application } from '../applications.ts'
 import { certificateOf, type Document } from '../documents.ts'
 import { STOPPED, type Phase, type Project } from '../jobs.ts'
@@ -60,6 +60,9 @@ function changed(a: object): Record<string, unknown> {
   for (const [k, v] of Object.entries(a)) if (k !== 'id' && v !== undefined) out[k] = v
   return out
 }
+
+/** A field set only when it has something in it, as the server sends a person (ADR 0228). */
+const given = <K extends string, V>(k: K, v: V | null | undefined): Partial<Record<K, V>> => (v ? ({ [k]: v } as Record<K, V>) : {})
 
 /** A person synced before the profile existed (ADR 0025) reads as not archived, not approving leave, Level 1, with nothing else set. */
 const withDefaults = (p: Person): Person => ({
@@ -162,6 +165,13 @@ export function crewView(
       // As the server lays it (ADR 0184).
       company: companyAfter(was?.company ?? null, a.company),
       ...(a.company === undefined && was?.companyHidden ? { companyHidden: true } : {}),
+      // From the crew form (ADR 0228): left out keeps what was there; none given is left off, as the server sends it.
+      homeAddress: undefined,
+      emergencyContact: undefined,
+      dietary: undefined,
+      ...given('homeAddress', a.homeAddress !== undefined ? a.homeAddress : was?.homeAddress),
+      ...given('emergencyContact', a.emergencyContact !== undefined ? emergencyOrNone(a.emergencyContact) : was?.emergencyContact),
+      ...given('dietary', a.dietary !== undefined ? a.dietary : was?.dietary),
       // Set only by person.role (ADR 0034); a freelancer has none.
       role: a.kind === 'staff' ? (was?.role ?? null) : null,
       pending: true,

@@ -33,6 +33,7 @@ import { ADD_PHOTOS_SCRIPT } from './crew/add-products-page.ts'
 import { registerAddProductsLink } from './crew/add-products-link.ts'
 import { PILLS_SCRIPT } from './applications/page.ts'
 import { OPEN_PAYMENT_KEY, registerPaymentRoutes } from './crew/payment.ts'
+import { registerIdentityRoutes } from './crew/identity.ts'
 import { registerSignOutEverywhere } from './auth/sign-out-everywhere.ts'
 import { registerOutsideSignIns } from './auth/outside.ts'
 import { CompanyAccounts, registerCompanyAccountsRoutes } from './auth/company-accounts.ts'
@@ -728,7 +729,7 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   registerLinkPhotoRoutes(app, { db, files: documents, onChange: changed })
   registerBackupRoutes(app, backups)
   registerDataRoutes(app, { db, backups, documents, onChange: changed })
-  registerPeopleImportRoutes(app, { db, onChange: changed })
+  registerPeopleImportRoutes(app, { db, onChange: changed, keys: { current: paymentKey, old: options.paymentOldKeys } })
   registerStockImportRoutes(app, { db, onChange: changed, round: options.stockImport })
   registerItemLogRoutes(app, { db })
   registerNoticeRoutes(app, { db })
@@ -772,6 +773,7 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   // The public Apply page (ADR 0190): anyone can apply to join the crew, while the office has it on.
   registerJoin(app, db, { onChange: () => void poke(), paymentKey })
   registerPaymentRoutes(app, db, { keys: { current: paymentKey, old: options.paymentOldKeys } })
+  registerIdentityRoutes(app, db, { keys: { current: paymentKey, old: options.paymentOldKeys } })
   registerSignOutEverywhere(app, db)
   // Staff on Crew who sign in with their own Google account, not the company's (ADR 0226), for the directors.
   registerOutsideSignIns(app, db, auth)

@@ -1,6 +1,11 @@
-import { APPLICANT_LEVEL, DEFAULT_LEVEL, fullName, NOTES_LENGTH, tidyDepartment, type Certificates, type Company, type Person } from './crew.ts'
+import { APPLICANT_LEVEL, DEFAULT_LEVEL, fullName, NOTES_LENGTH, tidyDepartment, type Certificates, type Company, type EmergencyContact, type Person, type TradesAs } from './crew.ts'
 import { blankRecord, parseCsv } from './csv.ts'
+import { irishToday } from './day.ts'
+import { readDateOfBirth, readPassport, type IdentityDetails } from './identity.ts'
 import { parseEuro } from './money.ts'
+import { isPpsn, readPaymentDetails, type PaymentDetails } from './payment.ts'
+import { nameKey } from './import.ts'
+import { namedFromAddress } from './tidy.ts'
 
 /**
  * Bringing in the crew list (ADR 0025): a spreadsheet of staff, freelancers
@@ -17,6 +22,23 @@ import { parseEuro } from './money.ts'
 export interface CrewListPerson extends Pick<Person, 'name' | 'kind' | 'email' | 'phone' | 'department' | 'level' | 'knownAs' | 'skills' | 'notes'> {
   certificates: Certificates
   company: Company | null
+  /** From the crew form (ADR 0228): where they live, who to ring, what they can't eat; null for none given. */
+  homeAddress?: string | null
+  emergencyContact?: EmergencyContact | null
+  dietary?: string | null
+  /** Sole trader or company, as the form's "invoicing as" says it; null for an answer that's neither. */
+  tradesAs?: TradesAs | null
+  /**
+   * Their bank details, date of birth and passport number, when the file has them and they read (ADR 0228). Read by the
+   * shared reader; the server locks them before the preview goes to the device (`sealed`), so the device never holds
+   * them in the open, and drops these.
+   */
+  payment?: PaymentDetails
+  identity?: IdentityDetails
+  /** The same, locked by the server for the preview, and opened again by it as the rows go in. */
+  sealed?: { payment?: string; identity?: string }
+  /** What the reader noticed but needn't stop the row: left out, or worth a look. Never blocks bringing it in. */
+  warnings?: string[]
   /** The day rate as the file has it, read into cents when the person goes in; kept as text so a cell that can't be read is shown as it is. */
   dayRate: string
   /**
@@ -44,6 +66,8 @@ export interface KnownPerson {
   otherEmails?: readonly string[]
   phone: string | null
   archived: boolean
+  /** Their name was given or checked in Tidy up (ADR 0068), so it's theirs even where their address spells it. */
+  nameChecked?: boolean
 }
 
 /** Someone already on the Crew tab that a row would update. */
@@ -83,6 +107,8 @@ export interface CrewListResult {
   /** Matched people the file would change nothing about, so nothing was sent for them. */
   unchanged: number
   skipped: number
+  /** People whose bank details, or passport number and date of birth, were kept locked from the file (ADR 0228). */
+  locked?: number
 }
 
 // Phones.
@@ -155,25 +181,44 @@ const HEADERS = {
   firstName: ['first name', 'first', 'forename'],
   lastName: ['last name', 'last', 'surname'],
   name: ['name', 'full name'],
-  department: ['department', 'dept'],
+  department: ['department', 'dept', 'which department(s) do you specialise in?', 'departments'],
   phone: ['phone', 'mobile', 'phone number', 'mobile number'],
   email: ['email', 'email address', 'e-mail'],
   preferred: ['preferred'],
   onboarded: ['onboarded'],
-  firstAid: ['first aider', 'first aid'],
-  manualHandling: ['manual handling cert', 'manual handling'],
-  drivingLicence: ['driving licence', 'driving license'],
+  firstAid: ['first aider', 'first aid', 'are you a first aider?'],
+  manualHandling: ['manual handling cert', 'manual handling', 'do you currently hold a manual handling certificate?'],
+  drivingLicence: ['driving licence', 'driving license', 'do you currently hold a full irish driving license?', 'do you currently hold a full irish driving licence?'],
   // Safe Pass, working at height and IPAF (ADR 0028), under the names a spreadsheet might give them.
   safePass: ['safe pass', 'safepass', 'safe-pass', 'safe pass card'],
   workingAtHeight: ['working at height', 'working at heights', 'wah'],
   ipaf: ['ipaf', 'ipaf card', 'pal card', 'ipaf pal card'],
   dayRate: ['day rate (eur)', 'day rate', 'rate'],
-  companyName: ['company name', 'company'],
-  vatNumber: ['vat number', 'vat'],
-  croNumber: ['cro number', 'cro'],
+  companyName: ['company name', 'company', 'what is your company name?'],
+  vatNumber: ['vat number', 'vat', 'what is your vat number?', 'vat identification number'],
+  croNumber: ['cro number', 'cro', 'what is your cro number?'],
   notes: ['notes', 'note'],
   skills: ['skillsets / tags', 'skillsets', 'skills', 'tags'],
   knownAs: ['known as', 'goes by'],
+  // The crew form's own questions (ADR 0228), and the names a crew-planning spreadsheet gives the same things.
+  dateOfBirth: ['what is your date of birth?', 'date of birth', 'birthdate', 'dob'],
+  passport: ['passport number', 'passport'],
+  dietary: ['any dietary restrictions or allergies?', 'dietary needs', 'dietary', 'allergies'],
+  tradesAs: ['are you currently invoicing session hire as :', 'are you currently invoicing session hire as:', 'are you currently invoicing session hire as', 'invoicing as', 'trades as'],
+  homeAddress: ['home address'],
+  houseNumber: ['house number'],
+  street: ['address', 'street', 'address line 1'],
+  address2: ['address line 2', 'extra address line'],
+  city: ['city/town', 'city', 'town'],
+  county: ['state/region/province', 'state/province', 'county'],
+  postcode: ['zip/post code', 'postal code', 'postcode', 'eircode'],
+  country: ['country'],
+  emergencyName: ['emergency contact name'],
+  emergencyPhone: ['emergency contact phone', 'emergency contact', 'emergency phone'],
+  accountName: ["account holder's full name", 'account holder', 'name on the account', 'account name'],
+  iban: ['iban'],
+  bic: ['bic/ swift code', 'bic/swift code', 'bic', 'swift', 'swift code'],
+  ppsn: ['pps number', 'ppsn', 'pps'],
 } as const
 type Field = keyof typeof HEADERS
 
@@ -182,19 +227,45 @@ export const SKILL_LENGTH = 60
 
 const tidy = (s: string) => s.trim().toLowerCase().replace(/\s+/g, ' ')
 
-/** Which column holds each field, by the header row. */
-function columnsOf(header: readonly string[]): Partial<Record<Field, number>> {
-  const at = new Map<string, number>()
-  header.forEach((h, i) => {
-    if (!at.has(tidy(h))) at.set(tidy(h), i)
-  })
-  const out: Partial<Record<Field, number>> = {}
+/**
+ * Which columns hold each field, by the header row: every column headed with the first of its names that the file
+ * uses. A form that asks the same question down two branches (the crew form asks "What is your company name?" of a
+ * sole trader and of a company) has it twice, and a row's answer is in whichever was filled.
+ */
+function columnsOf(header: readonly string[]): Partial<Record<Field, number[]>> {
+  const at = new Map<string, number[]>()
+  header.forEach((h, i) => at.set(tidy(h), [...(at.get(tidy(h)) ?? []), i]))
+  const out: Partial<Record<Field, number[]>> = {}
   for (const field of Object.keys(HEADERS) as Field[]) {
-    const i = HEADERS[field].map((name) => at.get(name)).find((n) => n !== undefined)
-    if (i !== undefined) out[field] = i
+    const cols = HEADERS[field].map((name) => at.get(name)).find((n) => n !== undefined)
+    if (cols) out[field] = cols
   }
   return out
 }
+
+/** Every column the crew form asks a department's own skills in: "Audio. Which specific areas do your proficiencies lie?" */
+const skillColumns = (header: readonly string[]) => header.flatMap((h, i) => (/which specific areas do your proficiencies lie/i.test(h) ? [i] : []))
+
+/** The fields a form asks twice of the same person, where only the first is theirs: the crew form's second name and phone are the emergency contact's. */
+const THEIRS_FIRST: readonly Field[] = ['firstName', 'lastName', 'name', 'phone', 'email']
+
+/** A name typed all in capitals or all in small letters, written as names are: "SONG DU" is Song Du. One already mixed is left as typed. */
+export function nameCase(typed: string): string {
+  const t = typed.trim().replace(/\s+/g, ' ')
+  if (!/\p{L}/u.test(t) || (t !== t.toUpperCase() && t !== t.toLowerCase())) return t
+  return t.toLowerCase().replace(/(^|[\s'’-])(\p{L})/gu, (_m, before: string, letter: string) => before + letter.toUpperCase())
+}
+
+/** Sole trader or company, as people answer "invoicing as"; null for anything else ("Full time", "Self employed"). */
+export function readTradesAs(typed: string): TradesAs | null {
+  const t = tidy(typed)
+  if (/\bsole\s*trader\b/.test(t) && !/\bincorporat/.test(t)) return 'sole-trader'
+  if (/\b(limited|ltd|company)\b/.test(t) && !/\bincorporat/.test(t)) return 'company'
+  return null
+}
+
+/** Answers that mean nothing given: "None", "N/A", "X", "?", "Not applicable". */
+const nothing = (typed: string) => /^(none|n\/?a|na|nil|no|x|\?|-|not applicable|0+)$/i.test(typed.trim())
 
 /** Yes or no as a spreadsheet says it; null for blank or anything else. */
 export function yesNo(cell: string): boolean | null {
@@ -238,7 +309,7 @@ export function namesOfRow(r: Pick<CrewListPerson, 'name' | 'firstName' | 'lastN
  * can't be read at all. `officeDomain` is the office email's domain, which
  * makes a row staff.
  */
-export function readCrewList(text: string, officeDomain: string | null): { rows: CrewListRow[]; problem?: string } {
+export function readCrewList(text: string, officeDomain: string | null, today = irishToday()): { rows: CrewListRow[]; problem?: string } {
   // A spreadsheet saved as plain CSV on Windows isn't UTF-8, and its accented letters arrive as the replacement mark.
   if (text.includes('�')) return { rows: [], problem: BAD_LETTERS_HINT }
   const lines = parseCsv(text)
@@ -247,10 +318,23 @@ export function readCrewList(text: string, officeDomain: string | null): { rows:
   const col = columnsOf(header)
   if (col.firstName === undefined && col.lastName === undefined && col.name === undefined)
     return { rows: [], problem: 'No name column was found. The first row needs First Name and Last Name, or Name.' }
+  // The crew form asks for the emergency contact as a second First name, Last name and Phone number.
+  const second = (f: Field) => col[f]?.[1]
+  const emergency = {
+    first: col.emergencyName ? undefined : second('firstName'),
+    last: col.emergencyName ? undefined : second('lastName'),
+    phone: col.emergencyPhone ? undefined : second('phone'),
+  }
+  const skillCols = skillColumns(header)
   const rows: CrewListRow[] = []
   lines.forEach((line, i) => {
     if (i === 0 || blankRecord(line)) return
-    const cell = (f: Field) => (col[f] === undefined ? '' : (line[col[f]] ?? '').trim())
+    const at = (c: number | undefined) => (c === undefined ? '' : (line[c] ?? '').trim())
+    const cell = (f: Field) => {
+      const cols = col[f] ?? []
+      return THEIRS_FIRST.includes(f) ? at(cols[0]) : (cols.map(at).find(Boolean) ?? '')
+    }
+    const warnings: string[] = []
     const notes = cell('notes')
     const held = (f: Field) => yesNo(cell(f))
     const certificates: Certificates = {}
@@ -265,27 +349,74 @@ export function readCrewList(text: string, officeDomain: string | null): { rows:
       const h = held(f)
       if (h !== null) certificates[kind] = { held: h, expires: null, note: '' }
     }
-    const companyName = cell('companyName')
-    const vatNumber = cell('vatNumber')
-    const croNumber = cell('croNumber')
+    const said = (f: Field) => (nothing(cell(f)) ? '' : cell(f))
+    const companyName = said('companyName')
+    const vatNumber = said('vatNumber')
+    const croNumber = said('croNumber')
+    const tradesAsTyped = cell('tradesAs')
+    const tradesAs = tradesAsTyped ? readTradesAs(tradesAsTyped) : null
+    if (tradesAsTyped && !tradesAs) warnings.push(`"${tradesAsTyped.slice(0, 60)}" isn't sole trader or company, so how they invoice is left as it was.`)
     const company: Company | null =
-      companyName || vatNumber || croNumber ? { name: companyName.slice(0, 200), vatNumber: vatNumber.slice(0, 40) || null, croNumber: croNumber.slice(0, 40) || null } : null
+      companyName || vatNumber || croNumber || tradesAs
+        ? { ...(tradesAs ? { as: tradesAs } : {}), name: companyName.slice(0, 200), vatNumber: vatNumber.slice(0, 40) || null, croNumber: croNumber.slice(0, 40) || null }
+        : null
+    // Departments, several to a cell on the form: the first is their department and the others are kept as skills, with
+    // what they do in each.
+    const departments = readSkills(cell('department')).map((d) => tidyDepartment(d.slice(0, 60))!)
+    const skills = readSkills([cell('skills'), ...departments.slice(1), ...skillCols.map(at)].filter(Boolean).join(', '))
+    const firstName = nameCase(cell('firstName'))
+    const lastName = nameCase(cell('lastName'))
+    // Where they live, from the form's lines, one to a line.
+    const street = [said('houseNumber'), said('street')].filter(Boolean).join(' ')
+    const homeAddress = (said('homeAddress') || [street, said('address2'), said('city'), said('county'), said('postcode'), said('country')].filter(Boolean).join('\n')).slice(0, 400) || null
+    const emergencyName = [at(emergency.first), at(emergency.last)].filter(Boolean).join(' ') || said('emergencyName')
+    const emergencyTyped = emergency.phone !== undefined ? at(emergency.phone) : said('emergencyPhone')
+    const emergencyRead = normalisePhone(emergencyTyped)
+    if (emergencyRead.problem) warnings.push(`Couldn't read the emergency contact's phone "${emergencyTyped.slice(0, 40)}", so it's left out.`)
+    const emergencyPhone = emergencyRead.problem ? null : emergencyRead.phone
+    const ownPhone = normalisePhone(cell('phone'))
+    if (emergencyPhone && ownPhone.phone === emergencyPhone) warnings.push("The emergency contact's phone is their own number.")
+    const emergencyContact = emergencyName || emergencyPhone ? { name: nameCase(emergencyName).slice(0, 100), phone: emergencyPhone } : null
+    const dietary = said('dietary').slice(0, 200) || null
+    // Bank details, date of birth and passport: kept locked (ADRs 0193, 0228), and only when they read; else left out, said.
+    const bank = { accountName: said('accountName'), iban: said('iban'), bic: said('bic'), ppsn: said('ppsn') }
+    let payment: PaymentDetails | undefined
+    if (bank.iban || bank.ppsn) {
+      const read = readPaymentDetails({ ...bank, vatNumber: '' })
+      if (read.ok) payment = read.details
+      else warnings.push(`Bank details left out: ${Object.values(read.errors)[0]}`)
+    } else if (bank.accountName) warnings.push('Bank details left out: there is no IBAN.')
+    const dobTyped = said('dateOfBirth')
+    const dateOfBirth = dobTyped ? readDateOfBirth(dobTyped, today) : ''
+    if (dateOfBirth === undefined) warnings.push(`Couldn't read the date of birth "${dobTyped.slice(0, 20)}", so it's left out.`)
+    const passTyped = said('passport')
+    const passport = passTyped ? readPassport(passTyped) : ''
+    if (passport === undefined) warnings.push(`"${passTyped.slice(0, 20)}" doesn't look like a passport number, so it's left out.`)
+    else if (passport && isPpsn(passport)) warnings.push('The passport number looks like a PPS number. Check it on their page.')
+    const identity = dateOfBirth || passport ? { dateOfBirth: dateOfBirth ?? '', passport: passport ?? '' } : undefined
     rows.push({
       // The line in the file, so "row 4" is line 4 of the spreadsheet even after a blank line.
       row: i + 1,
-      name: [cell('firstName'), cell('lastName')].filter(Boolean).join(' ') || cell('name'),
-      ...(cell('firstName') ? { firstName: cell('firstName').slice(0, 100), lastName: cell('lastName').slice(0, 100) } : {}),
+      name: [firstName, lastName].filter(Boolean).join(' ') || nameCase(cell('name')),
+      ...(firstName ? { firstName: firstName.slice(0, 100), lastName: lastName.slice(0, 100) } : {}),
       kind: 'freelancer',
       email: cell('email') || null,
       phone: cell('phone') || null,
-      department: tidyDepartment(cell('department').slice(0, 60)),
+      department: departments[0] ?? null,
       level: levelFrom({ preferred: held('preferred'), onboarded: held('onboarded'), notes }),
       knownAs: cell('knownAs').slice(0, 100) || null,
-      skills: readSkills(cell('skills')),
+      skills,
       certificates,
       company,
       dayRate: cell('dayRate'),
       notes: notes.slice(0, NOTES_LENGTH),
+      ...(homeAddress ? { homeAddress } : {}),
+      ...(emergencyContact ? { emergencyContact } : {}),
+      ...(dietary ? { dietary } : {}),
+      ...(tradesAs ? { tradesAs } : {}),
+      ...(payment ? { payment } : {}),
+      ...(identity ? { identity } : {}),
+      ...(warnings.length ? { warnings } : {}),
       problems: [],
     })
   })
@@ -357,6 +488,14 @@ export function matchRows<R extends CrewListRow & { skip?: boolean }>(rows: read
     const byCall = r.phone ? byPhone.get(phoneDigits(r.phone)) : undefined
     const hit = byMail ?? byCall
     let matched: CrewListMatch | null = null
+    const warnings = [...(r.warnings ?? [])]
+    // Someone of the same name found by neither: most likely them under another address, which would make two of them.
+    const namesake = !hit && r.name ? known.find((k) => !k.archived && nameKey(k.name) === nameKey(r.name)) : undefined
+    const namesakeSaid = namesake
+      ? `${namesake.name} is already on the Crew tab with ${namesake.email ? `the email ${namesake.email}` : 'other details'}. If it's them, skip this row and give them this email on their page first, then choose the file again.`
+      : ''
+    // Matched again on the device as rows are fixed: said once.
+    if (namesakeSaid && !warnings.includes(namesakeSaid)) warnings.push(namesakeSaid)
     if (hit?.archived) problems.push(archivedHint(hit.name))
     else if (hit) {
       matched = { id: hit.id, name: hit.name, by: byMail ? 'email' : 'phone' }
@@ -367,8 +506,33 @@ export function matchRows<R extends CrewListRow & { skip?: boolean }>(rows: read
         else taken.set(hit.id, r.row)
       }
     }
-    return { ...r, matched, problems }
+    return { ...r, matched, problems, ...(warnings.length ? { warnings } : {}) }
   })
+}
+
+/**
+ * Whether someone already here keeps the name the app has for them, rather than the file's (ADR 0228): they do, unless
+ * the app's is only what their email address spelt ("Danpaulfitz"). A form people filled in themselves writes names
+ * every which way, and the office has usually set theirs right.
+ */
+export const keepsName = (was: Pick<Person, 'name' | 'email' | 'archived'> & Partial<Pick<Person, 'nameChecked'>>) => !!was.name.trim() && !namedFromAddress(was)
+
+/**
+ * The email someone already here ends up with when the file gives one (audit, 5 November 2026, finding 10; ADR 0228):
+ * the file's becomes their main one and the old one still finds them, except where the file's is one they're already
+ * found by, or theirs is at the office's own domain, which is how they sign in: then theirs stays main.
+ */
+export function emailFromFile(
+  file: string | null,
+  was: { email: string | null; otherEmails?: readonly string[] },
+  officeDomain: string | null
+): { email: string | null; keepEmail?: true; kept?: 'theirs' | 'office' } {
+  const typed = file?.trim().toLowerCase() || null
+  const theirs = was.email?.trim().toLowerCase() || null
+  if (!typed || typed === theirs) return { email: was.email ?? typed }
+  if ((was.otherEmails ?? []).includes(typed)) return { email: was.email, kept: 'theirs' }
+  if (theirs && officeDomain && domainOf(theirs) === officeDomain && domainOf(typed) !== officeDomain) return { email: was.email, kept: 'office' }
+  return { email: typed, ...(theirs ? { keepEmail: true as const } : {}) }
 }
 
 /** The rows as the preview shows them: checked, then matched. The device runs this again as the office fixes or skips a row, with the people it holds. */

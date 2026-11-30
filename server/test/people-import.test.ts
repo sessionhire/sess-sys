@@ -30,7 +30,8 @@ const FILE = [
 
 /** Colly signed in, the office email set, and the Crew tab holding Dara (by email), Eimear (by phone) and an archived Old Timer. */
 async function company() {
-  const { app, db } = await server()
+  // With a key, so bank details, passports and dates of birth can be kept (ADRs 0193, 0228).
+  const { app, db } = await server({ paymentKey: 'a test key that is long enough to lock' })
   const colly = await staff(app, db, 'Colly Hewson', IPHONE, 'phone-c0ffee')
   expect(await colly.send('office.update', { name: 'Session Hire office', phone: null, email: 'office@sessionhire.com' })).toMatchObject({ status: 'applied' })
   const person = (id: string, name: string, email: string | null, phone: string | null, more = {}) =>
@@ -254,7 +255,8 @@ describe('bringing the list in', () => {
     const seen = await bringIn(app, colly.cookies, fixed({ id: 'dara', name: 'Dara Quinn', by: 'phone' }))
     expect(seen.statusCode).toBe(200)
     expect(seen.json()).toEqual({ added: 1, updated: 2, unchanged: 0, skipped: 2 })
-    expect(await colly.record<Person>('person', 'dara')).toMatchObject({ name: 'Niamh Walsh', phone: '+353871111111', level: 4 })
+    // The name the office set stays theirs (ADR 0228); the phone is the file's.
+    expect(await colly.record<Person>('person', 'dara')).toMatchObject({ name: 'Dara Quinn', phone: '+353871111111', level: 4 })
   })
 })
 
@@ -332,5 +334,83 @@ describe('the profile', () => {
     // The shared reader is what the server uses; a row's shape here is the row's shape there.
     const { rows } = readCrewList(FILE, 'sessionhire.com')
     expect(rows.map((r) => r.level)).toEqual([3, 2, 1, 3, 0])
+  })
+})
+
+/** The crew form's own columns (ADR 0228), cut down: a second name and phone are the emergency contact. Everyone made up. */
+const FORM = [
+  'First name,Last name,Phone number,Email,What is your date of birth?,Passport Number,Address,City/Town,Country,First name,Last name,Phone number,Any dietary restrictions or allergies?,Are you currently invoicing Session Hire as :,Which Department(s) do you specialise in?,Account Holder\'s Full Name,IBAN,BIC/ Swift Code',
+  'DARA,QUINN,+353871111111,dara.quinn@gmail.com,18/08/1998,PA1234567,1 Main Street,Cavan,Ireland,Mary,Quinn,+353861111111,Vegan,Sole Trader,"Audio, Video",Dara Quinn,IE29 AIBK 9311 5212 3456 78,AIBKIE2D',
+  'Sinéad,Ní Bhriain,+353877000009,sinead@example.ie,05041987,PB7654321,2 Quay Street,Galway,Ireland,Seán,Ó Briain,+353867000009,None,Limited Company,Lighting,Sinéad Ní Bhriain,IE29 AIBK 9311 5212 3456 78,',
+  'Niamh,Walsh,+353877000004,niamh.home@example.ie,,,,,,,,,Peanut allergy,FTE,Production,,,',
+].join('\r\n')
+
+describe('the crew form', () => {
+  it('brings in where they live, their emergency contact and dietary needs, and their bank details, passport and date of birth locked', async () => {
+    const { app, db, colly } = await company()
+    // Niamh is on staff already, signing in with the office's address.
+    expect(await colly.send('person.upsert', { id: 'niamh', name: 'Niamh Walsh', kind: 'staff', email: 'niamh@sessionhire.com', phone: '+353877000004', skills: [], notes: '' })).toMatchObject({ status: 'applied' })
+    // Dara already has bank details kept: the file's are left out, said.
+    expect((await app.inject({ method: 'PUT', url: '/api/people/dara/payment', cookies: colly.cookies, payload: { accountName: 'Dara Quinn', iban: 'IE29AIBK93115212345678' } })).statusCode).toBe(200)
+    const p = await preview(app, colly.cookies, FORM)
+    const [dara, sinead, niamh] = p.rows
+    expect(dara!.matched).toEqual({ id: 'dara', name: 'Dara Quinn', by: 'phone' })
+    // Nothing locked reaches the device in the open.
+    for (const r of p.rows) expect(r).not.toHaveProperty('payment')
+    expect(JSON.stringify(p)).not.toContain('PA1234567')
+    expect(JSON.stringify(p)).not.toContain('93115212345678')
+    expect(dara!.sealed).toEqual({ identity: expect.any(String) })
+    expect(dara!.warnings).toContain('Bank details from the file are left out: theirs are already kept. Change them on their page if they\'ve changed.')
+    expect(sinead!.sealed).toEqual({ payment: expect.any(String), identity: expect.any(String) })
+    expect(niamh!.matched).toEqual({ id: 'niamh', name: 'Niamh Walsh', by: 'phone' })
+    expect(niamh!.warnings).toContain(`"FTE" isn't sole trader or company, so how they invoice is left as it was.`)
+    expect(niamh!.warnings).toContain("Keeps niamh@sessionhire.com as their email, as they sign in with it; niamh.home@example.ie isn't added.")
+
+    const res = await bringIn(app, colly.cookies, p.rows.map((r) => ({ ...r, skip: false })))
+    expect(res.statusCode).toBe(200)
+    expect(res.json()).toEqual({ added: 1, updated: 2, unchanged: 0, skipped: 0, locked: 2 })
+
+    // Dara keeps the name and department the office set; the form adds the rest.
+    expect(await colly.record<Person>('person', 'dara')).toMatchObject({
+      name: 'Dara Quinn',
+      email: 'dara.quinn@gmail.com',
+      homeAddress: '1 Main Street\nCavan\nIreland',
+      emergencyContact: { name: 'Mary Quinn', phone: '+353861111111' },
+      dietary: 'Vegan',
+      company: { as: 'sole-trader' },
+    })
+    expect(await colly.record<Person>('person', 'niamh')).toMatchObject({ email: 'niamh@sessionhire.com', phone: '+353877000004', dietary: 'Peanut allergy', department: 'Production' })
+    const id = (await db.query<{ id: string }>(`SELECT id FROM people WHERE email = 'sinead@example.ie'`)).rows[0]!.id
+    expect(await colly.record<Person>('person', id)).toMatchObject({ name: 'Sinéad Ní Bhriain', company: { as: 'company' }, emergencyContact: { name: 'Seán Ó Briain', phone: '+353867000009' } })
+    expect(await colly.record<Person>('person', id)).not.toHaveProperty('dietary')
+
+    // Locked on the server: masked when asked, in full for a director, and Dara's own bank details untouched.
+    const shown = (await app.inject({ method: 'GET', url: `/api/people/${id}/identity`, cookies: colly.cookies })).json()
+    expect(shown).toMatchObject({ kept: true, full: false, details: { dateOfBirth: '••/••/1987', passport: '••••••321' }, changedBy: 'Colly Hewson, from the crew list' })
+    expect((await app.inject({ method: 'GET', url: `/api/people/${id}/identity?full=1`, cookies: colly.cookies })).json().details).toEqual({ dateOfBirth: '1987-04-05', passport: 'PB7654321' })
+    expect((await app.inject({ method: 'GET', url: `/api/people/${id}/payment?full=1`, cookies: colly.cookies })).json().details).toMatchObject({ accountName: 'Sinéad Ní Bhriain', iban: 'IE29AIBK93115212345678' })
+    expect((await app.inject({ method: 'GET', url: '/api/people/dara/payment', cookies: colly.cookies })).json().changedBy).toBe('Colly Hewson')
+    const rows = await db.query<{ sealed: string }>('SELECT sealed FROM identity_details')
+    expect(rows.rows).toHaveLength(2)
+    for (const r of rows.rows) expect(r.sealed).not.toContain('PB7654321')
+
+    // The same file again changes nothing, and keeps nothing twice.
+    const again = await preview(app, colly.cookies, FORM)
+    const twice = await bringIn(app, colly.cookies, again.rows.map((r) => ({ ...r, skip: false })))
+    expect(twice.json()).toEqual({ added: 0, updated: 0, unchanged: 3, skipped: 0 })
+
+    // Archived, their passport and date of birth go with their bank details.
+    expect(await colly.send('person.archive', { id, archived: true })).toMatchObject({ status: 'applied' })
+    expect((await db.query(`SELECT 1 FROM identity_details WHERE person_id = $1`, [id])).rows).toHaveLength(0)
+  })
+
+  it('refuses a passport and date of birth that make no sense typed on the page, and only a director takes them off', async () => {
+    const { app, colly } = await company()
+    const put = (payload: object) => app.inject({ method: 'PUT', url: '/api/people/dara/identity', cookies: colly.cookies, payload })
+    const bad = await put({ dateOfBirth: '31/02/1990', passport: 'x' })
+    expect(bad.statusCode).toBe(422)
+    expect(Object.keys(bad.json().errors)).toEqual(['dateOfBirth', 'passport'])
+    expect((await put({ dateOfBirth: '18/08/1998', passport: 'pa 1234567' })).json()).toMatchObject({ kept: true, details: { dateOfBirth: '••/••/1998', passport: '••••••567' } })
+    expect((await put({ dateOfBirth: '', passport: '' })).json()).toMatchObject({ kept: false })
   })
 })

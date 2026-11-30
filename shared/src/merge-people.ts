@@ -94,6 +94,9 @@ export function otherPhones(into: Pick<Person, 'phone'>, from: readonly Pick<Per
   return all.filter((p, i) => digits(p) !== digits(kept ?? '') && all.findIndex((q) => digits(q) === digits(p)) === i)
 }
 
+const given = <K extends string, V>(key: K, value: V | null | undefined): Partial<Record<K, V>> =>
+  value == null || value === '' ? {} : ({ [key]: value } as Record<K, V>)
+
 export function mergedPerson(into: Person, from: readonly Person[]): Person {
   const all = [into, ...from]
   const first = <T,>(pick: (p: Person) => T | null | undefined): T | null => all.map(pick).find((v) => v !== null && v !== undefined && v !== '') ?? null
@@ -130,6 +133,10 @@ export function mergedPerson(into: Person, from: readonly Person[]): Person {
     knownAs: first((p) => p.knownAs),
     certificates,
     company: first((p) => p.company),
+    // Only when someone has them, as the server sends them (ADR 0228).
+    ...given('homeAddress', first((p) => p.homeAddress?.trim())),
+    ...given('emergencyContact', first((p) => p.emergencyContact)),
+    ...given('dietary', first((p) => p.dietary?.trim())),
     role: into.kind === 'staff' ? first((p) => (p.kind === 'staff' ? p.role : null)) : null,
     // Checked (ADR 0068) when the name kept is one the office checked.
     ...((realName ?? into).nameChecked ? { nameChecked: true } : {}),

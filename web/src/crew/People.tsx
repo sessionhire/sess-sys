@@ -228,6 +228,10 @@ export function PersonForm({
     companyName: '',
     vatNumber: '',
     croNumber: '',
+    homeAddress: '',
+    emergencyName: '',
+    emergencyPhone: '',
+    dietary: '',
   }
   const from = (p: PersonView) => ({
     // Someone from before the two were asked for comes split from their whole name, to correct if it's wrong.
@@ -249,9 +253,17 @@ export function PersonForm({
     companyName: p.company?.name ?? '',
     vatNumber: p.company?.vatNumber ?? '',
     croNumber: p.company?.croNumber ?? '',
+    homeAddress: p.homeAddress ?? '',
+    emergencyName: p.emergencyContact?.name ?? '',
+    emergencyPhone: p.emergencyContact?.phone ?? '',
+    dietary: p.dietary ?? '',
   })
   const [f, setF] = useState(initial ? from(initial) : blank)
   // The profile (ADR 0025) folds away on a phone, open when any of it is set; once open or shut by hand it stays so.
+  // Where they live, who to ring and what they can't eat (ADR 0228): read as their email is, so a device not sent them
+  // neither shows nor sends them, and the server keeps what it has.
+  const readsDetails = !initial?.detailsHidden
+  const [aboutOpen] = useState(() => !!initial && !!(initial.homeAddress || initial.emergencyContact || initial.dietary))
   const [moreOpen] = useState(() => !!initial && (!!initial.department || !!initial.knownAs || initial.level !== DEFAULT_LEVEL || Object.values(initial.certificates).some((c) => c && (c.held !== null || !!c.expires || !!c.note))))
   const listId = useId()
   const { run, error, refuse } = useAct()
@@ -282,6 +294,8 @@ export function PersonForm({
     if (other) return refuse(emailInUseRefusal(other.name))
     const phoneWrong = phoneProblem(f.phone)
     if (phoneWrong) return refuse(phoneWrong)
+    const emergencyWrong = phoneProblem(f.emergencyPhone)
+    if (emergencyWrong) return refuse(`The emergency contact's phone: ${emergencyWrong}`)
     void run(() =>
       onSubmit({
         name: fullName(names),
@@ -299,6 +313,13 @@ export function PersonForm({
         level: Number(f.level),
         certificates: certificatesOf(f.certs),
         ...(readsTrade ? { company: showCompany ? trade : null } : {}),
+        ...(readsDetails
+          ? {
+              homeAddress: f.homeAddress.trim() || null,
+              emergencyContact: f.emergencyName.trim() || f.emergencyPhone.trim() ? { name: f.emergencyName.trim(), phone: f.emergencyPhone.trim() || null } : null,
+              dietary: f.dietary.trim() || null,
+            }
+          : {}),
       })
     ).then((taken) => {
       if (!taken) return
@@ -437,6 +458,24 @@ export function PersonForm({
         Notes <textarea rows={2} value={f.notes} onChange={set('notes')} placeholder="Notes for the office" />
       </label>
       <p className="hint wide">They can read these in their own data download.</p>
+      {readsDetails && (
+        <details className="wide more" open={aboutOpen}>
+          <summary>Home, emergency contact, dietary needs</summary>
+          <div className="more-grid">
+            <label className="wide">
+              Home address <textarea rows={3} value={f.homeAddress} onChange={set('homeAddress')} maxLength={400} autoComplete="off" />
+            </label>
+            <label>
+              Emergency contact <input value={f.emergencyName} onChange={set('emergencyName')} placeholder="Their name" maxLength={100} autoComplete="off" />
+            </label>
+            <PhoneField label="Their phone" value={f.emergencyPhone} onChange={(emergencyPhone) => setF((was) => ({ ...was, emergencyPhone }))} />
+            <label className="wide">
+              Dietary needs or allergies <input value={f.dietary} onChange={set('dietary')} placeholder="Vegan, peanut allergy…" maxLength={200} />
+            </label>
+            <p className="hint wide">Only the office, directors and heads of department see these.</p>
+          </div>
+        </details>
+      )}
       <details className="wide more" open={moreOpen}>
         <summary>More: department, level, certificates</summary>
         <div className="more-grid">

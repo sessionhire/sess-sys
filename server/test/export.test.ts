@@ -124,6 +124,7 @@ describe('download everything', () => {
       'erasures',
       'faults',
       'identifiers',
+      'identity_details',
       'inspections',
       'item_certificate_items',
       'item_certificates',
@@ -268,6 +269,9 @@ describe('download everything', () => {
       'whatsapp_off',
       'trades_as',
       'vat_registered',
+      'home_address',
+      'emergency_contact',
+      'dietary',
     ])
     expect(people[0]).toMatchObject({
       name: 'Seán Ó Briain',
