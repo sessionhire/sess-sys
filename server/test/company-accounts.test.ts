@@ -87,7 +87,7 @@ describe('who holds a company email address (ADR 0221)', () => {
     await connect()
     await colly.send('person.archive', { id: 'sean', archived: true })
     const s = await look()
-    expect(google.asked.filter((u) => u.startsWith('https://admin.googleapis.com'))).toHaveLength(2)
+    expect(google.asked.filter((u) => new URL(u).host === 'admin.googleapis.com')).toHaveLength(2)
     const by = Object.fromEntries((s.accounts ?? []).map((a) => [a.email, a]))
     expect(Object.keys(by)).toHaveLength(6)
     // In use: on Crew, signed in to Google and the app lately.
