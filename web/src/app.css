@@ -989,25 +989,30 @@ dialog.palette::backdrop { background: var(--veil); -webkit-backdrop-filter: blu
 .palette-box { display: flex; flex-direction: column; width: min(640px, 100%); max-height: calc(var(--palette-room, 100dvh) - 2 * var(--ds-space-3) - env(safe-area-inset-top)); margin-top: env(safe-area-inset-top); border: 1px solid var(--ds-line-strong); border-radius: var(--ds-radius-overlay); background: var(--ds-surface-overlay); box-shadow: var(--ds-elevation-modal); overflow: hidden; }
 @media (min-width: 900px) {
   dialog.palette { padding-top: 12vh; }
-  .palette-box { max-height: min(560px, calc(var(--palette-room, 100dvh) - 12vh - var(--ds-space-6))); }
+  .palette-box { max-height: min(640px, calc(var(--palette-room, 100dvh) - 12vh - var(--ds-space-6))); }
 }
-.palette-field { flex: none; display: flex; align-items: center; gap: var(--inline); min-height: var(--control); padding: 0 0 0 var(--icon-inset); border-bottom: 1px solid var(--line); color: var(--muted); }
+/* Room to breathe (Colly, 30 November 2026: "quite cramped looking"). Everything in the box starts one inset in from its edge, as
+   in any dialog: the field's magnifier, each row's icon and words, the group heads, the note and the foot. The field is a step
+   taller than a control, as the box's head; rows get a group step around their words, and the groups sit twice a group apart,
+   so the eye reads the kinds before the rows (group by proximity, about 2x). */
+.palette-field { flex: none; display: flex; align-items: center; gap: var(--ds-space-3); min-height: calc(var(--control) + var(--ds-space-3)); padding: 0 var(--ds-space-1) 0 var(--inset); border-bottom: 1px solid var(--line); color: var(--muted); }
 .palette-field > .icon { flex: none; width: var(--icon-control); height: var(--icon-control); }
 .palette-field input { flex: 1; min-width: 0; padding: 0; border: 0; background: transparent; color: var(--ink); font-size: var(--text-body); outline: none; }
 .palette-field input::-webkit-search-cancel-button { display: none; }
 .palette-field:has(input:focus-visible) { box-shadow: inset 0 -2px 0 var(--ds-focus, var(--accent)); }
-.palette-close { flex: none; align-self: stretch; height: auto; background: transparent; border-color: transparent; color: var(--muted); }
+.palette-close { flex: none; align-self: center; background: transparent; border-color: transparent; color: var(--muted); }
 /* On a desk it says Esc instead: a key, wider than an icon, with the same 12px either side as any button's words. */
 .palette-close:has(> kbd) { width: auto; padding-inline: var(--ds-space-3); }
 /* The list scrolls inside the box: it's an overlay, so the no-captive-scroll rule for phones doesn't hold here, and the page
    under it stays put. */
-.palette-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: var(--ds-space-1); }
+.palette-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: var(--ds-space-1) var(--ds-space-2) var(--ds-space-2); }
 .palette-list:empty { display: none; }
-.palette-group { display: flex; align-items: center; gap: var(--ds-space-2); padding: var(--ds-space-2) var(--ds-space-2) var(--ds-space-1); color: var(--muted); font-size: var(--text-hint); font-weight: 600; }
-.palette-group .icon { width: 16px; height: 16px; }
-.palette-row { display: flex; align-items: center; gap: var(--ds-space-3); min-height: 44px; padding: var(--ds-space-1) var(--ds-space-2); border-radius: var(--radius-control); color: var(--ink); cursor: pointer; }
+.palette-group { display: flex; align-items: center; gap: var(--ds-space-3); padding: var(--section) var(--ds-space-2) var(--ds-space-2); color: var(--muted); font-size: var(--text-hint); font-weight: 600; }
+.palette-list > :first-child > .palette-group { padding-top: var(--group); }
+.palette-group .icon { flex: none; width: 18px; height: 18px; }
+.palette-row { display: flex; align-items: center; gap: var(--ds-space-3); min-height: var(--ds-space-12); padding: var(--ds-space-2); margin-top: var(--ds-space-half); border-radius: var(--radius-control); color: var(--ink); cursor: pointer; }
 .palette-row > .icon { flex: none; width: 18px; height: 18px; color: var(--muted); }
-.palette-words { flex: 1; min-width: 0; display: grid; }
+.palette-words { flex: 1; min-width: 0; display: grid; gap: var(--ds-space-half); }
 .palette-words b, .palette-words small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .palette-words small { color: var(--muted); font-size: var(--text-hint); }
 .palette-row.more { color: var(--ds-ink-secondary); font-weight: 600; }
@@ -1019,9 +1024,9 @@ dialog.palette::backdrop { background: var(--veil); -webkit-backdrop-filter: blu
 .palette-row[aria-selected='true'] { background: var(--ds-wash-pressed); box-shadow: inset 3px 0 0 var(--accent); }
 /* Tertiary ink on a wash steps up to secondary (design system 0.12.0): the second line was 3.5:1 on the highlighted row in the dark theme. */
 .palette-row:is([aria-selected='true'], :hover) { --muted: var(--ds-ink-secondary); }
-.palette-note { flex: none; margin: 0; padding: var(--ds-space-3); color: var(--muted); font-size: var(--text-hint); }
+.palette-note { flex: none; margin: 0; padding: var(--group) var(--inset); color: var(--muted); font-size: var(--text-hint); }
 .palette-list:not(:empty) ~ .palette-note { border-top: 1px solid var(--line); }
-.palette-foot { flex: none; display: flex; flex-wrap: wrap; gap: var(--ds-space-2) var(--ds-space-4); margin: 0; padding: var(--ds-space-2) var(--ds-space-3); border-top: 1px solid var(--line); color: var(--muted); font-size: var(--text-hint); }
+.palette-foot { flex: none; display: flex; flex-wrap: wrap; gap: var(--ds-space-2) var(--ds-space-4); margin: 0; padding: var(--group) var(--inset); border-top: 1px solid var(--line); color: var(--muted); font-size: var(--text-hint); }
 /* It settles in as the system's dialog does, from a little smaller and higher, while the veil fades; with reduced motion it fades. */
 .palette-box { transition: opacity var(--ds-duration-slow) var(--ds-ease-emphasized-enter), scale var(--ds-duration-slow) var(--ds-ease-emphasized-enter), translate var(--ds-duration-slow) var(--ds-ease-emphasized-enter); }
 dialog.palette::backdrop { transition: opacity var(--ds-duration-slow) var(--ds-ease-standard); }

@@ -28,6 +28,13 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.259.1',
+    date: '2026-11-30',
+    title: 'More room in search',
+    what: 'The search that opens with Ctrl K, Command K or the magnifier has more room to breathe. The box where you type is a little taller, every row has more space around its words, the groups of results (jobs, clients, venues and so on) sit further apart so each kind stands out, and everything lines up one even step in from the edge. On a desk the box can be a little taller before it scrolls.',
+    prs: [489],
+  },
+  {
     version: '1.259.0',
     date: '2026-11-30',
     title: 'Freelancers can add several things from one photo too',
