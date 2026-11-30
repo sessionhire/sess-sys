@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.266.0',
+    date: '2026-11-30',
+    title: 'Staff can sign in with their own Google account',
+    what: 'Anyone set as Staff on Crew can now sign in with a personal Google account, such as a Gmail, as long as that address is on their page. Freelancers still use their links, and nobody else gets in. Archiving someone, making them a freelancer or taking the address off their page signs them out at once. Only the office and directors can change a staff person’s addresses now, and directors see who signs in this way under Admin › Connections.',
+    prs: [499],
+    adrs: [226],
+  },
+  {
     version: '1.265.1',
     date: '2026-11-30',
     title: 'Look this item up stands out on the webcam',

@@ -563,10 +563,10 @@ describe('sign-in settings', () => {
     expect(() => authFromEnv({ GOOGLE_CLIENT_ID: 'id', GOOGLE_CLIENT_SECRET: 'secret', STAFF_DOMAINS: '' })).toThrow('nobody')
   })
 
-  it('narrows Google’s account picker to the company only when nobody else is allowed', () => {
+  it('never narrows Google’s account picker to the company, as staff may use their own accounts (ADR 0226)', () => {
     const hint = (env: NodeJS.ProcessEnv) =>
       new URL(authFromEnv({ GOOGLE_CLIENT_ID: 'id', GOOGLE_CLIENT_SECRET: 'secret', ...env })!.provider.authorizeUrl({ state: 's', codeChallenge: 'c', redirectUri: 'https://x/cb' })).searchParams.get('hd')
-    expect(hint({})).toBe('sessionhire.com')
+    expect(hint({})).toBeNull()
     expect(hint({ STAFF_EMAILS: 'colly@gmail.com' })).toBeNull()
   })
 
@@ -594,5 +594,79 @@ describe('the ways in, limited by address (ADR 0105)', () => {
     expect((await app.inject({ url: '/api/auth/google/start', headers: { 'x-forwarded-for': '198.51.100.9, 203.0.113.7' } })).statusCode).toBe(429)
     // Routes that don't ask for a limit have none: every phone in the warehouse shares one address.
     expect((await app.inject({ url: '/api/health', headers: { 'x-forwarded-for': '203.0.113.7' } })).statusCode).toBe(200)
+  })
+})
+
+describe('staff signing in with their own Google account (ADR 0226)', () => {
+  const gmail: Identity = { subject: '2001', email: 'niamh.walsh@gmail.com', emailVerified: true, name: 'Niamh Walsh' }
+  const person = (id: string, name: string, kind: 'staff' | 'freelancer', email: string | null) => ({ id, name, kind, email, phone: null, skills: [], dayRateCents: null, notes: '' })
+
+  async function withNiamh(kind: 'staff' | 'freelancer' = 'staff') {
+    const s = await server()
+    const { session: office } = await signIn(s.app, s.google, aoife)
+    expect((await push(s.app, office, 'person.upsert', person('p-niamh', 'Niamh Walsh', kind, 'niamh.walsh@gmail.com'))).json().results[0].status).toBe('applied')
+    return { ...s, office: office! }
+  }
+
+  it('lets in staff on Crew with the address on their page, and nobody is added by signing in', async () => {
+    const { app, google, db } = await withNiamh()
+    const { back, session } = await signIn(app, google, gmail)
+    expect(back.headers.location).toBe('/#crew')
+    expect((await pull(app, session)).statusCode).toBe(200)
+    const { rows } = await db.query<{ n: string }>(`SELECT count(*) AS n FROM people`)
+    expect(Number(rows[0]!.n)).toBe(1)
+  })
+
+  it('lets in an address kept among their other addresses', async () => {
+    const { app, google, office } = await withNiamh()
+    // Their company address becomes the main one, and the Gmail is kept as another.
+    await push(app, office, 'person.upsert', { ...person('p-niamh', 'Niamh Walsh', 'staff', 'niamh@sessionhire.com'), keepEmail: true })
+    expect((await signIn(app, google, gmail)).session).toBeDefined()
+  })
+
+  it.each([
+    ['an address nobody on Crew has', { ...gmail, email: 'stranger@gmail.com' }, 'staff' as const],
+    ['an address Google has not verified', { ...gmail, emailVerified: false }, 'staff' as const],
+    ['a freelancer, who keeps their link', gmail, 'freelancer' as const],
+    ['a personal account made with a company address, even one on Crew', { ...gmail, email: 'aoife@sessionhire.com' }, 'staff' as const],
+  ])('turns away %s', async (_label, identity, kind) => {
+    const { app, google, office } = await withNiamh(kind)
+    await push(app, office, 'person.upsert', person('p-aoife', 'Aoife Byrne', 'staff', 'aoife@sessionhire.com'))
+    const { back, session } = await signIn(app, google, identity)
+    expect(back.headers.location).toBe('/?signin=denied#crew')
+    expect(session).toBeUndefined()
+  })
+
+  it.each([
+    ['archived', 'person.archive', { id: 'p-niamh', archived: true }],
+    ['made a freelancer', 'person.upsert', { ...person('p-niamh', 'Niamh Walsh', 'freelancer', 'niamh.walsh@gmail.com') }],
+    ['given another address', 'person.upsert', { ...person('p-niamh', 'Niamh Walsh', 'staff', 'niamh@sessionhire.com') }],
+  ])('signs them out at once when they are %s', async (_label, command, args) => {
+    const { app, google, office } = await withNiamh()
+    const { session } = await signIn(app, google, gmail)
+    expect((await pull(app, session)).statusCode).toBe(200)
+    const res = await push(app, office, command, args)
+    expect(res.json().results[0].status).toBe('applied')
+    expect((await pull(app, session)).statusCode).toBe(401)
+    expect((await app.inject({ url: '/api/me', cookies: { sh_session: session! } })).statusCode).toBe(401)
+    // The company's own accounts are not held to Crew.
+    expect((await pull(app, office)).statusCode).toBe(200)
+  })
+
+  it('lists for Admin the addresses that can sign in from outside, and when each last did', async () => {
+    const { app, google, office } = await withNiamh()
+    await push(app, office, 'person.upsert', person('p-aoife', 'Aoife Byrne', 'staff', 'aoife@sessionhire.com'))
+    await push(app, office, 'person.upsert', person('p-dara', 'Dara Kelly', 'freelancer', 'dara@gmail.com'))
+    await push(app, office, 'person.upsert', person('p-sean', 'Sean Roche', 'staff', 'sean@icloud.com'))
+    await signIn(app, google, gmail)
+    const list = (await app.inject({ url: '/api/outside-sign-ins', cookies: { sh_session: office } })).json()
+    expect(list).toEqual({
+      available: true,
+      domains: ['sessionhire.com'],
+      people: [
+        { personId: 'p-niamh', name: 'Niamh Walsh', email: 'niamh.walsh@gmail.com', lastSignIn: expect.any(String) },
+        { personId: 'p-sean', name: 'Sean Roche', email: 'sean@icloud.com' },
+      ],
+    })
   })
 })

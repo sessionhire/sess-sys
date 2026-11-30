@@ -3,9 +3,9 @@ import { refusalFor, roleCan, ROLES, type Ability, type MeResponse, type ReaderO
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import { faultForLog, type Db } from '../db.ts'
 import { clearCookie, clientAddress, publicOrigin, readCookie, setCookie, SIGN_IN_LIMIT } from '../http.ts'
-import { isStaff, type AuthConfig } from './config.ts'
+import { isStaff, mayComeInFromOutside, type AuthConfig } from './config.ts'
 import { roleOfAccount } from './roles.ts'
-import { createSession, endSession, SESSION_DAYS, sessionUser, setStartScreen, upsertUser } from './sessions.ts'
+import { createSession, endSession, SESSION_DAYS, sessionUser, setStartScreen, staffOnCrew, upsertUser } from './sessions.ts'
 
 declare module 'fastify' {
   interface FastifyContextConfig {
@@ -293,11 +293,15 @@ export function registerAuth(app: FastifyInstance, db: Db, auth: AuthConfig | un
         req.log.warn({ err: faultForLog(err) }, 'Sign-in with Google failed')
         return fail('failed')
       }
-      if (!isStaff(auth, identity)) {
+      // The company's Workspace (or an account the server's settings name), or else someone on Crew as staff with the
+      // address (ADR 0226): a personal Gmail, say. Nobody is added to Crew by signing in.
+      const workspace = isStaff(auth, identity)
+      const outside = !workspace && mayComeInFromOutside(auth, identity) && (await staffOnCrew(db, identity.email))
+      if (!workspace && !outside) {
         req.log.info({ domain: identity.hostedDomain ?? identity.email.split('@')[1] }, 'Sign-in refused: not a staff account')
         return fail('denied')
       }
-      const user = await upsertUser(db, identity)
+      const user = await upsertUser(db, identity, outside)
       if (user.disabled) return fail('denied')
       const token = await createSession(db, user.id, String(req.headers['user-agent'] ?? '').slice(0, 300))
       if (toApp) {

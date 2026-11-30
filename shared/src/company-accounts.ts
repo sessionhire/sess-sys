@@ -63,3 +63,23 @@ export function accountFlag(a: Pick<CompanyAccount, 'suspended' | 'archived' | '
   if (!a.person) return 'not-on-crew'
   return null
 }
+
+/**
+ * A staff person's address that signs in from outside the company's
+ * Workspace (ADR 0226): a personal Gmail, say, on their page on Crew. With
+ * when that account last signed in to the app, if it has.
+ */
+export interface OutsideSignIn {
+  personId: string
+  name: string
+  email: string
+  lastSignIn?: string
+}
+
+/** Admin › Connections' list of them: `available` is false while Google sign-in is off. */
+export interface OutsideSignInsStatus {
+  available: boolean
+  /** The company's own domains, whose addresses sign in only through the Workspace. */
+  domains: string[]
+  people: OutsideSignIn[]
+}

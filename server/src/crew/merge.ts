@@ -1,4 +1,4 @@
-import { hasEmail, holdsARole, mayChangeWhoSignsIn, mergedPerson, ownAddressRefusal, signInAbility, mergeRefusal, nameParts, offerKept, ROLE_LABELS, voteId, whoSignsInRefusal, withMainEmail, type CommandArgs, type EntityName, type Offer, type Person } from '@sh/shared'
+import { hasEmail, holdsARole, mayChangeWhoSignsIn, mergedPerson, ownAddressRefusal, staffAddressRefusal, signInAbility, mergeRefusal, nameParts, offerKept, ROLE_LABELS, voteId, whoSignsInRefusal, withMainEmail, type CommandArgs, type EntityName, type Offer, type Person } from '@sh/shared'
 import { getDocument, queueFile } from '../documents/store.ts'
 import { getJobPhoto } from '../documents/job-photos.ts'
 import { emit, emitAll, emitRemoved, emitRemovedAll, Refused, type Ctx } from '../kernel.ts'
@@ -71,6 +71,9 @@ export const mergeHandlers = {
         code: 'forbidden',
         message: `${holder.name} signs in as ${ROLE_LABELS[holder.role!]}, so only ${signInAbility(holder.role) === 'company' ? 'directors' : 'the office and directors'} can combine them with someone.${ctx.role ? ` Your role is ${ROLE_LABELS[ctx.role]}.` : ''}`,
       })
+    // A staff person given someone else's addresses signs in with them too (ADR 0226), so that's the office's and directors'.
+    const gains = from.some((p) => !!p.email?.trim() || (p.otherEmails ?? []).length > 0)
+    if (into.kind === 'staff' && gains && !mayChangeWhoSignsIn(ctx.role)) throw new Refused({ code: 'forbidden', message: staffAddressRefusal(into.name, ctx.role ?? undefined) })
     // Combining someone with the sender's own address into another person would hand the sender's account to them.
     // A director may still combine her own two records, as a director may change anyone's addresses.
     if (ctx.user && !mayChangeWhoSignsIn(ctx.role, 'director') && !hasEmail(into, ctx.user.email) && from.some((p) => hasEmail(p, ctx.user!.email)))
