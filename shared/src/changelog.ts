@@ -34,6 +34,11 @@ export const CHANGELOG: readonly Release[] = [
     what: "A product can have up to 12 photos: the front, the back panel, the label, how it sits in its case. They run in a row across the top of its Details, scrolling sideways when there are more than fit. Open one to see it whole, make it the cover or take it off. The cover is the one shown in the stock lists, on kit and in the rack designer; each product's photo until now is its cover. Add products now keeps every photo of an item on it, not only the first.",
     prs: [508],
     adrs: [233],
+    version: '1.271.2',
+    date: '2026-11-30',
+    title: 'The quote lined up: subsistence box, cards and Delete',
+    what: 'On a quote, the tick box that charges crew subsistence now sits in the same column as the pencils and the sort button down the right of the quote, at the same size, instead of a little to their left. The cards on a job’s Quote tab have space between them again rather than touching, and Delete version sits below the last card on its left edge, instead of pressed against the card above in the right corner.',
+    prs: [505],
   },
   {
     version: '1.271.1',

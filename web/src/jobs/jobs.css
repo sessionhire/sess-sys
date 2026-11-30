@@ -162,7 +162,12 @@ dialog.quick-quote[open] { animation: quick-in var(--ds-duration-base) var(--ds-
 /* Deleting a version of a quote (ADR 0135), an admin's alone. The opener is a quiet danger at the foot of the quote: the bad ink, no fill,
    so it never competes with the page's one red. It opens the design system's dialog (a blocking decision, the safe answer focused), a
    sheet up from the foot on a phone; what makes this version matter is listed first, and Delete waits for its number to be typed. */
-.app .delete-quote { display: flex; justify-content: flex-end; }
+/* The job's Quote tab is one box in the page's grid, so its cards keep the page's space between them as cards elsewhere do,
+   rather than touching (Colly, 30 November 2026). */
+.app .job-quote { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--section); min-width: 0; }
+/* Deleting a version sits at the foot, a section below the last card, its left edge on the cards' edge like every other
+   action that starts a line, not alone in the right corner. */
+.app .delete-quote { display: flex; justify-content: flex-start; }
 .app button.link.delete-quote-open { color: var(--bad); }
 dialog.delete-quote-dialog { width: min(440px, calc(100vw - 2 * var(--ds-space-4))); max-height: calc(100dvh - 2 * var(--ds-space-4)); overflow: auto; padding: var(--ds-space-4); border: 1px solid var(--ds-line-strong); border-radius: var(--ds-radius-overlay); background: var(--ds-surface-overlay); color: var(--ink); box-shadow: var(--ds-elevation-modal); }
 dialog.delete-quote-dialog::backdrop { background: var(--ds-veil); }
@@ -498,9 +503,11 @@ a.blk:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
    press's box, its right edge a step past the line's, so the grip and the pencils make one column down the quote. */
 .quote-screen .quote-line-shut .opener { grid-area: mark; box-sizing: border-box; width: var(--control); height: var(--control); padding: var(--icon-inset); margin-block: calc(-1 * var(--ds-space-2)); margin-inline-end: calc(-1 * var(--ds-space-2)); color: var(--muted); }
 .quote-screen .quote-line-shut.needs .how, .quote-screen .quote-line .warn { color: var(--warn); }
-/* Subsistence's row is its switch (ADR 0223): the box sits where other rows have their pencil, the whole row presses it. */
+/* Subsistence's row is its switch (ADR 0223): the box sits where other rows have their pencil, the whole row presses it.
+   It is drawn the pencil's size in the pencil's box: 18px, the icon inset either side, and that box's right edge the same
+   step past the line's, so the box lines up in the column of pencils (Colly, 30 November 2026). */
 .quote-screen .quote-line-shut.switched { cursor: pointer; }
-.quote-screen .quote-line-shut.switched input { grid-area: mark; justify-self: center; width: 22px; height: 22px; margin: 0; margin-inline: calc((var(--control) - 22px) / 2); accent-color: var(--accent); cursor: pointer; }
+.quote-screen .quote-line-shut.switched input { grid-area: mark; justify-self: center; box-sizing: border-box; width: var(--icon-control); height: var(--icon-control); margin: 0; margin-inline: var(--icon-inset) calc(var(--icon-inset) - var(--ds-space-2)); accent-color: var(--accent); cursor: pointer; }
 .quote-screen .group-total { display: flex; justify-content: space-between; gap: var(--ds-space-3); margin: 0; padding: var(--ds-space-2) calc(var(--control) + var(--ds-space-3)) var(--ds-space-2) 0; border-top: 1px solid var(--line); font-variant-numeric: tabular-nums; color: var(--muted); }
 .quote-screen .group-total b { color: var(--ink); font-weight: 700; }
 .quote-screen .group-total { align-items: center; }
