@@ -85,5 +85,6 @@ test('the Skills field offers the skills in use and takes new ones as chips', as
   await people.getByLabel('Find a person').fill(`dara spark ${id}`)
   await people.getByRole('link', { name: new RegExp(`^${name}`) }).click()
   await page.getByRole('tab', { name: /^Details/ }).click()
-  await expect(page.locator('dd').filter({ hasText: 'Forklift' })).toHaveText(`Forklift ${id}, Rigger`)
+  // On their page each skill is in the Skills card, with its grade (ADR 0234).
+  await expect(page.getByRole('region', { name: 'Skills and grades' }).getByRole('listitem')).toHaveText([`Forklift ${id}Not graded`, 'RiggerNot graded'])
 })
