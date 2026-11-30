@@ -53,7 +53,7 @@ export const readsPhotoOf = (r: Reading, personId: string) => (r.details ?? 'all
  * longer side PRODUCT_PHOTO_SIDE. Nobody's personal data, so everyone signed
  * in sees it; whoever changes stock puts one up or takes it down.
  */
-export const PRODUCT_PHOTO_ACTIONS = { put: 'model.photo', remove: 'model.photoRemove' } as const
+export const PRODUCT_PHOTO_ACTIONS = { put: 'model.photo', remove: 'model.photoRemove', add: 'model.photoAdd', cover: 'model.photoCover', drop: 'model.photoDrop' } as const
 export type ProductPhotoAction = (typeof PRODUCT_PHOTO_ACTIONS)[keyof typeof PRODUCT_PHOTO_ACTIONS]
 
 /** The longer side of a product's photo as the device sends it: wide enough for a 19-inch panel on a large screen. */
@@ -63,6 +63,20 @@ export const PRODUCT_PHOTO_REFUSAL = 'Only the office, directors and heads of de
 
 /** The address of a product's photo: a new one is a new address. */
 export const productPhotoPath = (modelId: string, at: string) => `/api/models/${encodeURIComponent(modelId)}/photo?v=${encodeURIComponent(at)}`
+
+/**
+ * A product's several photos (ADR 0233): its cover, the one above, shown
+ * everywhere the product is, and others after it, shown in a row across the
+ * top of its page. Any of them can be made the cover. The most a product
+ * holds, cover included.
+ */
+export const PRODUCT_PHOTOS_MOST = 12
+
+export const PRODUCT_PHOTOS_FULL = `A product holds ${PRODUCT_PHOTOS_MOST} photos at most. Take one off to add another.`
+
+/** The address of one of a product's other photos (ADR 0233): a new one, or one moved off the cover, is a new address. */
+export const productMorePhotoPath = (modelId: string, photoId: string, at: string) =>
+  `/api/models/${encodeURIComponent(modelId)}/photos/${encodeURIComponent(photoId)}?v=${encodeURIComponent(at)}`
 
 /** Whether someone can put up or take down a product's photo: whoever changes stock. No role is held to nothing. */
 export const mayChangeProductPhoto = (role: Role | null | undefined) => !role || roleCan(role, 'stock')

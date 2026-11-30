@@ -479,6 +479,18 @@ const MIGRATIONS: string[] = [
   ALTER TABLE models ADD COLUMN IF NOT EXISTS to_finish boolean NOT NULL DEFAULT false;
   ALTER TABLE models ADD COLUMN IF NOT EXISTS finish_by text NOT NULL DEFAULT '';
   `,
+  // A product's other photos (ADR 0233): the cover stays on models, the rest here, kept in the storage as the cover is.
+  `
+  CREATE TABLE IF NOT EXISTS model_photos (
+    id text PRIMARY KEY,
+    model_id text NOT NULL REFERENCES models(id) ON DELETE CASCADE,
+    photo_key text NOT NULL UNIQUE,
+    photo_type text NOT NULL CHECK (photo_type IN ('jpeg', 'png', 'webp')),
+    photo_bytes integer NOT NULL,
+    photo_at timestamptz NOT NULL DEFAULT now()
+  );
+  CREATE INDEX IF NOT EXISTS model_photos_model ON model_photos (model_id, photo_at);
+  `,
 ]
 
 export const STOCK: Module = { versionTable: 'stock_schema_version', migrations: MIGRATIONS }
