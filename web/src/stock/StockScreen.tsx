@@ -636,10 +636,28 @@ function PickLists({ view }: { view: View }) {
   )
 }
 
-function NewProduct({ view, department }: { view: View; department: Department }) {
+/**
+ * A new product for the stock list. On Stock it opens the new product's page; from a quote's Add kit (in a sheet over the quote)
+ * it starts with the name that found nothing, can take its hire price a day for the price list, and hands the new product back
+ * to go on the quote.
+ */
+export function NewProduct({
+  view,
+  department,
+  name: start = '',
+  priced,
+  onMade,
+}: {
+  view: View
+  department: Department
+  name?: string
+  /** Asks its hire price a day too, for the price list: where it's made for a quote, by someone who prices them. */
+  priced?: boolean
+  onMade?: (id: string) => void
+}) {
   const w = view.warehouse
-  const blank = { name: '', department, category: '', tracking: 'serialised' as Tracking, isCase: false, value: '' }
-  const [f, setF] = useState(blank)
+  const blank = { name: '', department, category: '', tracking: 'serialised' as Tracking, isCase: false, value: '', day: '' }
+  const [f, setF] = useState({ ...blank, name: start })
   const [whose, setWhose] = useState(whoseTypedOf())
   const [size, setSize] = useState(sizeTypedOf())
   const cable = asksLength(f.name, f.category, '')
@@ -651,6 +669,8 @@ function NewProduct({ view, department }: { view: View; department: Department }
     const value = parseEuro(f.value)
     if (value.reason !== undefined) return refuse(value.reason)
     const valueCents = value.cents
+    const day = parseEuro(f.day)
+    if (day.reason !== undefined) return refuse(day.reason)
     const owned = whoseFrom(whose)
     if (!owned.whose) return refuse(owned.reason)
     const sized = sizeFrom(size, w.models)
@@ -674,8 +694,12 @@ function NewProduct({ view, department }: { view: View; department: Department }
     // A refusal brings what was typed back, unless the next thing has been typed since.
     const cleared = { ...blank, department: f.department }
     setF(cleared)
-    void run(() => client.mutate('model.create', args)).then((ok) => {
-      if (ok) {
+    void run(async () => {
+      await client.mutate('model.create', args)
+      if (priced && day.cents !== null) await client.mutate('price.product', { modelId: id, dayCents: day.cents })
+    }).then((ok) => {
+      if (ok && onMade) onMade(id)
+      else if (ok) {
         setSize(sizeTypedOf())
         // A new product of our own has nothing yet, so it opens where its items and counts go in (ADR 0082).
         location.hash = args.dryHire ? `#stock/product/${id}` : `#stock/product/${id}/items`
@@ -716,10 +740,19 @@ function NewProduct({ view, department }: { view: View; department: Department }
           onChange={(e) => setF({ ...f, value: e.target.value })}
         />
       </label>
+      {priced && (
+        <label className="wide">
+          Hire price a day, in euro <span className="optional">(optional)</span>
+          <span className="hint" id="product-day-hint" aria-hidden="true">
+            Goes on the price list, and prices it on this quote.
+          </span>
+          <input aria-describedby="product-day-hint" inputMode="decimal" value={f.day} onChange={(e) => setF({ ...f, day: e.target.value })} />
+        </label>
+      )}
       <SizeFields f={size} onChange={setSize} rack={false} lengthAbove={cable} />
       <Refusal error={error} className="wide" />
       <button type="submit" className="primary wide">
-        Add product
+        {onMade ? 'Add product to the quote' : 'Add product'}
       </button>
       <datalist id="category-names">
         {categories.map((c) => (

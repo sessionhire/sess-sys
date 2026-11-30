@@ -28,12 +28,19 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
-    version: '1.265.0',
+    version: '1.266.0',
     date: '2026-11-30',
     title: 'Google Drive links on a show\'s documents',
     what: "A job's Documents card, on its Show pack tab, now has two buttons side by side: Add a file and Add a link. Add a link takes the address of a Google Drive file or folder, a Dropbox or any web page, a title, and the same Crew can see it tick. Paste a Drive folder's link and it's kept as a shared folder. The line under its title says what it is, such as Google Drive folder or Google Doc, and Open takes you there in a new tab. Crew see it on their call sheet the same way. The same two buttons are on a venue's and a client's documents. The app never opens or copies what's in the folder: share it in Drive as Anyone with the link so crew can open it.",
     prs: [496],
     adrs: [196],
+  },
+  {
+    version: '1.265.0',
+    date: '2026-11-30',
+    title: 'Make a new product from a quote',
+    what: "When you type in Add kit on a quote, the list now ends with New product…, for anyone who can add to the stock list. It opens Stock's New product form in a panel over the quote, named from what you typed, with a Hire price a day box for the price list. Add product to the quote puts it in the stock list and on the quote, as many as you typed first, without leaving the quote.",
+    prs: [493],
   },
   {
     version: '1.264.0',

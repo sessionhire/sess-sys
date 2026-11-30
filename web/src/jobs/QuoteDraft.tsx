@@ -84,6 +84,7 @@ import { OrderedList } from './BoardOrder.tsx'
 import { Totals } from './QuoteSheet.tsx'
 import { Amending } from './QuoteRecords.tsx'
 import { ProductSheet } from '../stock/ProductSheet.tsx'
+import { NewProductSheet } from '../stock/NewProductSheet.tsx'
 import type { ScreenDraft } from './ScreenBuilder.tsx'
 import { ScreenSheet } from './ScreenSheet.tsx'
 import type { ScreenSet } from './screenLines.ts'
@@ -285,6 +286,10 @@ export function Draft({ q, view, job, onPrint, printing }: { q: QuoteView; view:
   const [wantCost, setWantCost] = useState(false)
   // A line's product open in a sheet over the quote, beside the form rather than in it, so the product page's own forms aren't the quote's.
   const [looking, setLooking] = useState<string>()
+  // A new product being made from Add kit, in a sheet as a product's page is (30 November 2026): named from what found nothing,
+  // and how many were typed before it. Once made, it waits here until the view has it, then goes on the quote.
+  const [making, setMaking] = useState<{ name: string; count?: number }>()
+  const [made, setMade] = useState<{ id: string; count?: number }>()
   // The LED screen builder open in its sheet (ADR 0207): for a new screen, or the one whose line this is.
   const [screening, setScreening] = useState<{ was?: string; count?: number }>()
   // What was typed of a new screen when the sheet was last shut without adding it, opened on again while this quote is open.
@@ -695,6 +700,17 @@ export function Draft({ q, view, job, onPrint, printing }: { q: QuoteView; view:
     ],
     [view.warehouse.models, m.packages]
   )
+  // Who can add to the stock list is offered New product… under what Add kit finds; whoever prices quotes can price it there too.
+  const mayStock = useAccess().can('stock')
+  const mayPrice = useAccess().can('money')
+  useEffect(() => {
+    if (!made || !view.warehouse.models.some((x) => x.id === made.id)) return
+    setMade(undefined)
+    addKit(made.id, made.count ?? 1)
+  })
+  // A new product starts in the department of the last kit on the quote: the one being added to.
+  const lastKit = [...lines].reverse().find((l) => l.kind === 'kit' && l.modelId)
+  const newDepartment = view.warehouse.models.find((x) => x.id === lastKit?.modelId)?.department ?? 'audio'
   const pickKit = (id: string, count?: number) =>
     id === SCREEN_PICK ? setScreening(count ? { count } : {}) : id.startsWith(PACKAGE_PICK) ? addPackage(id.slice(PACKAGE_PICK.length), count ?? 1, true) : addKit(id, count ?? 1)
   // The quote's kit, as a package to start the next one from (ADR 0116): each product once, with how many.
@@ -1214,6 +1230,9 @@ export function Draft({ q, view, job, onPrint, printing }: { q: QuoteView; view:
                 products={kitFinds}
                 value=""
                 onPick={pickKit}
+                actions={mayStock ? [{ key: 'new', label: 'New product…' }] : []}
+                actionsWhenTyped
+                onAction={(key, typed, count) => key === 'new' && setMaking({ name: typed, count })}
                 counted
                 about={aboutKit}
                 hint={
@@ -1615,6 +1634,16 @@ export function Draft({ q, view, job, onPrint, printing }: { q: QuoteView; view:
       </section>
     </form>
     {looking && <ProductSheet view={view} id={looking} onClose={() => setLooking(undefined)} />}
+    {making && (
+      <NewProductSheet
+        view={view}
+        name={making.name}
+        department={newDepartment}
+        priced={mayPrice}
+        onMade={(id) => setMade({ id, count: making.count })}
+        onClose={() => setMaking(undefined)}
+      />
+    )}
     {screening && (
       <ScreenSheet
         view={view}
