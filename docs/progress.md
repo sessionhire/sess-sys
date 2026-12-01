@@ -3,6 +3,33 @@
 Newest first. Each entry says what changed, what was checked, and what is
 waiting on someone.
 
+## 1 December 2026: grades on skills, in place of the level
+
+**Done (1.275.0, #509, [ADR 0234](adr/0234-grades-on-skills-in-place-of-a-level.md), step 1 of 4)**
+
+Colly: drop the crew Level and grade each skill instead, so the Crew tab can
+suggest who suits a role. Colly chose five grades: Trainee, Junior, Mid,
+Senior, Lead.
+
+- A person's page, Details: a Skills and grades card. Press a skill and pick
+  its grade in place; it saves at once with a tick, and a line says what the
+  grade means and how many jobs they have done with us in that role.
+- The crew list and the Offer picker say each skill's grade beside it.
+  Grades are the office's own: crew never see them.
+- The Level select is gone. What is left of it is vetted or not: an
+  applicant stays out of Offer until Mark as vetted.
+- Anyone above Level 1 starts with a grade on each skill (Level 2 Junior,
+  3 Mid, 4 and 5 Senior), read from the old level until someone grades them,
+  so no record was rewritten.
+- Checked: shared tests for the grades and the carry-over; server tests for
+  grading, combining people, erasure, History and the export; browser tests
+  at 390 and 320 px wide. The test company's holiday no longer crosses the
+  year end, which had failed every server run from 1 December.
+
+**Open (each on Colly's go):** grade one skill across everyone on Crew ›
+Skills; the grade a role needs, with suggested crew in Offer; who is free at
+that grade on a quote's crew lines.
+
 ## 30 November 2026: several things in one photo on a freelancer's link
 
 **Done (1.259.0, #487, [ADR 0219](adr/0219-several-things-in-one-photo.md), step 2)**
