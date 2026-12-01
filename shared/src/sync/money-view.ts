@@ -615,7 +615,9 @@ export function moneyView(
       const role = (w: string) => roleList.get(roleKey(w))?.booked
       // Nobody asked for it at a rate yet: what its crew are usually asked for at (ADR 0235).
       const usual = (w: string) => roles.get(roleKey(w))?.payCents ?? undefined
-      const bare = line.what.replace(/\s*\([^)]*\)$/, '')
+      // Read without a pattern: a pattern that starts at any space is slow on a long run of them.
+      const at = line.what.endsWith(')') ? line.what.lastIndexOf('(') : -1
+      const bare = at >= 0 && !line.what.slice(at + 1, -1).includes(')') ? line.what.slice(0, at).trimEnd() : line.what
       return role(line.what) ?? role(bare) ?? usual(line.what) ?? usual(bare)
     },
     jobs: jobList,
