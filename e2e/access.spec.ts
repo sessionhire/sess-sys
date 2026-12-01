@@ -177,7 +177,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
     const page = await (await browser.newContext({ viewport: phoneSize, colorScheme })).newPage()
     await page.goto('/#crew/people')
     await expect(page.getByRole('status')).toHaveText('Up to date')
-    // Dara's page holds the days-off form and the level picker, which the list alone doesn't show. Her name heads her row in People.
+    // Dara's page holds the days-off form and the grades on her skills, which the list alone doesn't show. Her name heads her row in People.
     await page.getByRole('region', { name: 'People' }).getByRole('link', { name: /^Dara Quinn/ }).click()
     await page.getByRole('button', { name: 'Mark days off' }).click()
     await expect(page.getByLabel('Off from')).toBeVisible()

@@ -13,6 +13,8 @@ import {
   lateWords,
   leaveDays,
   levelLabel,
+  GRADE_LABELS,
+  isGrade,
   needsLabel,
   normaliseNumber,
   numberText,
@@ -253,7 +255,14 @@ export function describe(command: string, a: Data, look: Look, left?: Data, from
       return a.on === true ? 'Turned on applications to join on the Apply page' : 'Turned off applications to join on the Apply page'
     case 'person.level':
       // An erased person's level went with the rest of their details (ADR 0027).
+      // Since grades took the level's place (ADR 0234) it only says vetted or not; an older entry keeps the level it moved them to.
+      if (a.level === 0) return `Marked ${person(a.id)} as an applicant, not vetted`
+      if (a.level === 1) return `Marked ${person(a.id)} as vetted`
       return `Moved ${person(a.id)} to ${typeof a.level === 'number' ? levelLabel(a.level) : 'another level'}`
+    case 'person.grade':
+      // An erased person's skills and grades went with the rest of their details (ADR 0027).
+      if (typeof a.skill !== 'string') return `Graded ${person(a.id)} at one of their skills`
+      return isGrade(a.grade) ? `Graded ${person(a.id)} as ${a.skill}: ${GRADE_LABELS[a.grade]}` : `Cleared ${person(a.id)}'s grade as ${a.skill}`
     case 'person.role':
       // Warehouse was a role until ADR 0051, and the history still says so.
       if (a.role === 'warehouse') return `Gave ${person(a.id)} the role Warehouse`

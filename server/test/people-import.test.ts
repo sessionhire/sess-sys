@@ -1,4 +1,4 @@
-import { archivedHint, readCrewList, type CrewListPreview, type CrewListResult, type MutationResult, type Person } from '@sh/shared'
+import { archivedHint, gradeOf, readCrewList, type CrewListPreview, type CrewListResult, type MutationResult, type Person } from '@sh/shared'
 import { unzipSync } from 'fflate'
 import type { FastifyInstance } from 'fastify'
 import { describe, expect, it } from 'vitest'
@@ -309,9 +309,28 @@ describe('the profile', () => {
     expect(refused(await colly.send('person.level', { id: 'p1', level: -1 }))).toBe('The level is a whole number from 0 to 5.')
     expect(refused(await colly.send('person.level', { id: 'nobody', level: 2 }))).toBe('That person no longer exists.')
     expect((await colly.history()).entries.map((e) => e.what)).toContain('Moved Dara Quinn to Level 5')
+    // Grades on skills (ADR 0234): Level 5 stands for Senior on each skill until the office grades it, whatever its spelling.
+    expect(gradeOf(await colly.record<Person>('person', 'p1'), 'Audio')).toBe(4)
+    expect(await colly.send('person.grade', { id: 'p1', skill: 'audio', grade: 5 })).toMatchObject({ status: 'applied' })
+    expect((await colly.record<Person>('person', 'p1')).skillGrades).toEqual({ audio: 5 })
+    expect((await colly.history()).entries.map((e) => e.what)).toContain('Graded Dara Quinn as audio: Lead')
+    // Cleared stays cleared: the old level doesn't grade it again.
+    expect(await colly.send('person.grade', { id: 'p1', skill: 'Audio', grade: 0 })).toMatchObject({ status: 'applied' })
+    expect(gradeOf(await colly.record<Person>('person', 'p1'), 'Audio')).toBeNull()
+    expect((await colly.history()).entries.map((e) => e.what)).toContain("Cleared Dara Quinn's grade as Audio")
+    expect(refused(await colly.send('person.grade', { id: 'p1', skill: 'Rigger', grade: 3 }))).toBe("Rigger is no longer one of Dara Quinn's skills. Add it under Change details first.")
+    expect(refused(await colly.send('person.grade', { id: 'p1', skill: 'Audio', grade: 6 }))).toBe('The grade is a whole number from 0 to 5.')
+    // A grade goes with its skill: taken off the person, it goes too; a save that says nothing of grades keeps the rest.
+    expect(await colly.send('person.grade', { id: 'p1', skill: 'Audio', grade: 3 })).toMatchObject({ status: 'applied' })
+    expect(await colly.send('person.upsert', { id: 'p1', name: 'Dara Quinn', kind: 'freelancer', email: null, phone: '+353871234567', skills: ['Audio', 'LX'], dayRateCents: 30000, notes: '' })).toMatchObject({ status: 'applied' })
+    expect((await colly.record<Person>('person', 'p1')).skillGrades).toEqual({ audio: 3 })
+    expect(await colly.send('person.upsert', { id: 'p1', name: 'Dara Quinn', kind: 'freelancer', email: null, phone: '+353871234567', skills: ['LX'], dayRateCents: 30000, notes: '' })).toMatchObject({ status: 'applied' })
+    expect((await colly.record<Person>('person', 'p1')).skillGrades).toBeUndefined()
+    expect(await colly.send('person.upsert', { id: 'p1', name: 'Dara Quinn', kind: 'freelancer', email: null, phone: '+353871234567', skills: ['Audio'], dayRateCents: 30000, notes: '' })).toMatchObject({ status: 'applied' })
     // The archived list stays as it was.
     expect(await colly.send('person.archive', { id: 'p1', archived: true })).toMatchObject({ status: 'applied' })
     expect(refused(await colly.send('person.level', { id: 'p1', level: 2 }))).toBe('Dara Quinn has been archived. Bring them back on the Crew tab to change their level.')
+    expect(refused(await colly.send('person.grade', { id: 'p1', skill: 'Audio', grade: 3 }))).toBe('Dara Quinn has been archived. Bring them back on the Crew tab to grade them.')
     // A person added by hand, with nothing said, is Level 1.
     expect(await colly.send('person.upsert', { id: 'p2', name: 'Eimear Nolan', kind: 'freelancer', email: null, phone: '+353871234568', skills: [], dayRateCents: null, notes: '' })).toMatchObject({ status: 'applied' })
     expect(await colly.record<Person>('person', 'p2')).toMatchObject({ level: 1, department: null, knownAs: null, certificates: {}, company: null })
@@ -323,7 +342,7 @@ describe('the profile', () => {
     expect(res.statusCode).toBe(200)
     const text = new TextDecoder('utf-8', { ignoreBOM: true })
     const files = Object.fromEntries(Object.entries(unzipSync(new Uint8Array(res.rawPayload))).map(([name, data]) => [name, text.decode(data)]))
-    expect(files['README.txt']).toMatch(/people +3 rows +Staff and freelancers on the crew list: contact details, department, level, the name they go by, certificates, whether they trade as a sole trader or a company, whether a sole trader is VAT-registered, the company and VAT and CRO numbers/)
+    expect(files['README.txt']).toMatch(/people +3 rows +Staff and freelancers on the crew list: contact details, department, whether they are vetted \(level 0 is an applicant not vetted yet\), the grade of each skill from 1 Trainee to 5 Lead, the name they go by, certificates, whether they trade as a sole trader or a company, whether a sole trader is VAT-registered, the company and VAT and CRO numbers/)
     const header = files['tables/people.csv']!.split('\r\n')[0]!
     for (const column of ['department', 'level', 'known_as', 'certificates', 'company_name', 'company_vat_number', 'company_cro_number']) expect(header).toContain(column)
     const json = JSON.parse(files['everything.json']!) as { people: { name: string; level: number; department: string | null }[] }

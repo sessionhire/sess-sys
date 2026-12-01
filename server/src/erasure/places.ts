@@ -203,6 +203,7 @@ const PERSON_COLUMNS: { [K in Exclude<keyof Person, 'id' | 'kind' | 'company' | 
   otherEmails: 'other_emails',
   phone: 'phone',
   skills: 'skills',
+  skillGrades: 'skill_grades',
   dayRateCents: 'day_rate_cents',
   notes: 'notes',
   linkToken: 'link_token',
@@ -314,6 +315,7 @@ export async function erasePerson(ctx: Ctx, personId: string, how: EraseHow): Pr
   const values: Record<string, unknown> = {}
   for (const [field, column] of Object.entries(PERSON_COLUMNS)) values[column] = after[field as keyof typeof PERSON_COLUMNS]
   values.skills = JSON.stringify(after.skills)
+  values.skill_grades = JSON.stringify(after.skillGrades ?? {})
   values.other_emails = JSON.stringify(after.otherEmails ?? [])
   values.certificates = JSON.stringify(after.certificates)
   values.link_token = `erased-${randomBytes(18).toString('base64url')}`

@@ -153,6 +153,8 @@ export function personAsRead(p: Person, r: Reading): Person {
     Object.assign(rest, { email: null, notes: '', company: null, homeAddress: null, emergencyContact: null, dietary: null, detailsHidden: true, level: DEFAULT_LEVEL, levelHidden: true }, details === 'own' ? { phone: null } : {})
     // Their face goes with their phone (ADR 0065): staff crew see who they're ringing, a freelancer signed in neither.
     if (details === 'own') delete (rest as Person).photo
+    // Grades are the office's judgement of them, as the level was (ADR 0234).
+    delete (rest as Person).skillGrades
     return rest
   }
   return out

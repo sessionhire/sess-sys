@@ -6,7 +6,7 @@ import { nameWithLength } from './cable-colours.ts'
 import { KIND_LABELS, PROJECT_KINDS, PROJECT_STATUSES, STATUS_LABELS, STOPPED } from './jobs.ts'
 import { JOB_STAGES, STAGE_LABELS } from './steps.ts'
 import { stageHolder, type JobSteps } from './sync/steps-view.ts'
-import { APPLICANT_LEVEL, LEVELS, levelLine } from './crew-departments.ts'
+import { APPLICANT_LEVEL } from './crew-departments.ts'
 
 /**
  * Filter and sort for the long lists (ADR 0099): Jobs, Quotes, People,
@@ -345,22 +345,19 @@ export function quoteFilters(today: string): ListFilter<QuoteRow>[] {
 const surname = (p: PersonView) => (p.lastName?.trim() || p.name.trim().split(/\s+/).slice(1).join(' ') || p.name).trim()
 
 /** People's orders; `ahead` counts someone's bookings from today on, for "Most booked". */
-export function peopleSorts(ahead: (p: PersonView) => number, levels = true): ListSort<PersonView>[] {
-  const all: ListSort<PersonView>[] = [
+export function peopleSorts(ahead: (p: PersonView) => number): ListSort<PersonView>[] {
+  return [
     { key: 'name', label: 'First name, A to Z', compare: (a, b) => byName(a.name, b.name) },
     { key: 'surname', label: 'Last name, A to Z', compare: (a, b) => byName(surname(a), surname(b)) || byName(a.name, b.name) },
     { key: 'department', label: 'Department', compare: (a, b) => lastIfNone(a.department, b.department, byName) || byName(a.name, b.name) },
-    { key: 'level', label: 'Highest level first', compare: (a, b) => b.level - a.level || byName(a.name, b.name) },
     { key: 'booked', label: 'Most booked ahead', compare: (a, b) => ahead(b) - ahead(a) || byName(a.name, b.name) },
   ]
-  // A reader the levels aren't sent to (audit, 5 November 2026, finding 44) isn't offered an order by them.
-  return levels ? all : all.filter((s) => s.key !== 'level')
 }
 
 /** No department, as a filter's choice; a department can't be typed with the tilde. */
 export const NO_DEPARTMENT_KEY = '~none'
 
-/** People's filters: the departments in use (and none), staff or freelancer, and level. */
+/** People's filters: the departments in use (and none), staff or freelancer, and vetted or not while anyone is an applicant. */
 export function peopleFilters(people: readonly PersonView[]): ListFilter<PersonView>[] {
   const departments = new Map<string, string>()
   for (const p of people) if (p.department && !departments.has(p.department.toLowerCase())) departments.set(p.department.toLowerCase(), p.department)
@@ -379,18 +376,20 @@ export function peopleFilters(people: readonly PersonView[]): ListFilter<PersonV
         { key: 'freelancer', label: 'Freelancers', test: (p) => p.kind === 'freelancer' },
       ],
     },
-    // Not for a reader the levels aren't sent to (audit, 5 November 2026, finding 44).
-    ...(people.some((p) => p.levelHidden) ? [] : [levelFilter(people)]),
+    // Not for a reader it isn't sent to (audit, 5 November 2026, finding 44), nor when everyone is vetted.
+    ...(people.some((p) => p.levelHidden) || !people.some((p) => p.level === APPLICANT_LEVEL) ? [] : [vettedFilter]),
   ]
 }
 
-function levelFilter(people: readonly PersonView[]): ListFilter<PersonView> {
-  return {
-      key: 'level',
-      label: 'Level',
-      any: 'Any level',
-      options: LEVELS.filter((l) => people.some((p) => p.level === l)).map((l) => ({ key: String(l), label: l === APPLICANT_LEVEL ? levelLine(l) : `Level ${l}`, test: (p) => p.level === l })),
-  }
+/** Vetted or not (ADR 0234): what is left of the level, which grades on skills took the place of. */
+const vettedFilter: ListFilter<PersonView> = {
+  key: 'level',
+  label: 'Vetted',
+  any: 'Vetted or not',
+  options: [
+    { key: '0', label: 'Applicants, not vetted', test: (p) => p.level === APPLICANT_LEVEL },
+    { key: '1', label: 'Vetted', test: (p) => p.level !== APPLICANT_LEVEL },
+  ],
 }
 
 // The catalogue

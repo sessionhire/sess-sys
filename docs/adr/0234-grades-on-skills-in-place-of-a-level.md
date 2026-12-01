@@ -1,0 +1,54 @@
+# ADR 0234: Grades on skills, in place of one level
+
+- **Status:** accepted
+- **Date:** 30 November 2026
+- **Asked for by:** Colly, 30 November 2026: "For the crew can we get rid of the level and instead add a grading structure to
+  the skills/roles? Using the skills chips and assigning the level values to that? This is mainly to tie into the crew quoting
+  tab to help automate the selection of crew that suit based on their skills needed for the role." Colly chose five grades,
+  with Trainee, from the mockups shown the same day.
+- **Replaces:** the level of [ADR 0025](0025-crew-profiles-and-bringing-in-the-list.md), except for what it says about applicants.
+- **Builds on:** skills as picks ([ADR 0063](0063-skills-as-picks.md)).
+
+## Context
+
+A person had one level, 0 to 5, meaning how much the office preferred them. It said nothing about what they were good at: a
+lighting operator who can also push a flight case was "Level 3" at both. On the live app it had hardly been used: of 106
+people, 102 were on the default Level 1 and 4 on Level 5, and 86 had no skills at all. To have the app suggest who suits a role,
+it has to know how well each person does each thing.
+
+## Decision
+
+1. **Five grades, on each skill:** Trainee, Junior, Mid, Senior, Lead, or not graded. Each has one line saying what it means
+   (`GRADE_MEANS`), shown where it is picked, so two people in the office grade alike. Kept as numbers 1 to 5 so "Senior or
+   above" is a comparison; said in words on every screen.
+2. **Kept on the person** as `skillGrades`, under each skill in small letters, so "LX  Op" and "lx op" are one. A grade goes
+   with its skill: take the skill off and the grade goes; put it back and it starts not graded.
+3. **Its own command, `person.grade`,** so the history says "Graded Dara Quinn as LX op: Senior", and a grade is changed in
+   one press without sending the rest of the person.
+4. **Graded on the person's page,** in a Skills card: each skill is a button with its grade as rising bars and a word. Pressing
+   one opens its five grades under the list, in the page (no pop-up, no scroll inside the page). A press saves, and says so with
+   the brief green tick. Where five words don't fit side by side (a 320px phone) they stack.
+5. **The office's own.** Grades are sent to whoever the level was sent to and left out for everyone else (`levelHidden`): crew
+   never see how they are graded, on their page or anyone's.
+6. **The level is no longer shown or set.** What stays of it is whether someone is vetted: 0 is still an applicant, out of
+   Offer until marked as vetted (ADR 0025, ADR 0190). The person's form has a tick, "An applicant, not vetted yet"; the crew
+   list filters by vetted or not while anyone is an applicant, and no longer sorts by level.
+7. **An old level stands for a first grade** on each of that person's skills until the office grades it: Level 2 Junior, 3
+   Mid, 4 and 5 Senior. Never Lead: nobody runs a department on the strength of a number that meant "preferred". Level 1 was
+   everyone's default, so it says nothing. This is read (`gradeOf`), not rewritten, so no record changes until someone grades
+   it; a grade the office clears is kept as cleared, so the old level doesn't grade it again. The crew list's Preferred and
+   Onboarded flags still come in as levels 3 and 2, so they arrive as Mid and Junior.
+8. **Combining two people** keeps the higher grade of each skill, each person's old level counted for their own skills only.
+
+## Still to come (Colly's go after each)
+
+- Grading one skill across everyone who has it, side by side (Crew › Skills).
+- A grade needed on a role, and suggested crew when it is offered.
+- Who is free at that grade, on the quote's crew lines.
+
+## Consequences
+
+- "How much we prefer them" as a single number is gone. If the office misses it, it is a different fact from skill and would
+  come back as its own mark, not as a grade.
+- Until step three, the Offer picker no longer puts higher levels first; it says each skill's grade on the person's line.
+- The `level` field and `person.level` stay in the data and the history; an older history entry still reads "Moved … to Level 3".

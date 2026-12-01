@@ -274,6 +274,7 @@ describe('download everything', () => {
       'home_address',
       'emergency_contact',
       'dietary',
+      'skill_grades',
     ])
     expect(people[0]).toMatchObject({
       name: 'Seán Ó Briain',

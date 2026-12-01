@@ -24,7 +24,8 @@ import {
   euroText,
   firstName,
   HOLDING,
-  levelLabel,
+  gradeOf,
+  GRADE_LABELS,
   newId,
   OPEN,
   parseEuro,
@@ -102,19 +103,20 @@ function heldOn(crew: CrewView, personId: string, days: readonly string[], excep
   return { jobs: [...jobs], days: [...held] }
 }
 
-/** The picker's order (ADR 0025): by department, then the highest level first, then by name. */
+/** The picker's order (ADR 0025): by department, then by name. The level that once came between is gone (ADR 0234). */
 function byDepartmentThenLevel(a: PersonView, b: PersonView): number {
   if (dept(a) !== dept(b)) {
     if (!a.department) return 1
     if (!b.department) return -1
     return dept(a).localeCompare(dept(b))
   }
-  return b.level - a.level || a.name.localeCompare(b.name)
+  return a.name.localeCompare(b.name)
 }
 
-/** "Audio · Level 3 (Sound No.1, Audio)", the line under someone's name in the Offer to picker. */
+/** "Audio · Sound No.1 (Senior), Rigger", the line under someone's name in the Offer to picker: their department, and their skills with the grade of each (ADR 0234). */
 function pickerLine(p: PersonView): string {
-  return `${p.department ? `${p.department} · ` : ''}${levelLabel(p.level)}${p.skills.length ? ` (${p.skills.join(', ')})` : ''}`
+  const skills = p.skills.map((s) => { const g = p.levelHidden ? null : gradeOf(p, s); return g ? `${s} (${GRADE_LABELS[g]})` : s })
+  return [p.department, skills.join(', ')].filter(Boolean).join(' · ')
 }
 
 /** Offered, holding or booked: the people a call's one line names. */

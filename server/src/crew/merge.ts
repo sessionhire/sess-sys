@@ -120,7 +120,7 @@ export const mergeHandlers = {
       `UPDATE people SET name = $2, email = $3, other_emails = $4, phone = $5, skills = $6, day_rate_cents = $7, notes = $8, archived = $9, approves_leave = $10,
          department = $11, level = $12, known_as = $13, certificates = $14, company_name = $15, company_vat_number = $16, company_cro_number = $17, role = $18,
          first_name = $19, last_name = $20, name_checked = $21, trades_as = $22, vat_registered = $23,
-         home_address = $24, emergency_contact = $25, dietary = $26
+         home_address = $24, emergency_contact = $25, dietary = $26, skill_grades = $27
        WHERE id = $1`,
       [
         one.id,
@@ -149,6 +149,7 @@ export const mergeHandlers = {
         one.homeAddress ?? null,
         one.emergencyContact ? JSON.stringify(one.emergencyContact) : null,
         one.dietary ?? null,
+        JSON.stringify(one.skillGrades ?? {}),
       ]
     )
     // The others' earlier copies stay in the feed, so the history still reads their names as they were.

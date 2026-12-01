@@ -247,6 +247,16 @@ describe('what staff crew and freelancers read of other people', () => {
     expect(read).toMatchObject({ name: someone.name, department: 'Audio', certificates: {} })
   })
 
+  it('keeps how they are graded from crew, as the level is, and sends it to the office (ADR 0234)', () => {
+    const graded = { ...someone, skills: ['Audio'], skillGrades: { audio: 4 }, level: 5 }
+    for (const r of [crew, freelancer]) {
+      const read = personAsRead(graded, r)
+      expect(read.skillGrades).toBeUndefined()
+      expect(read).toMatchObject({ skills: ['Audio'], level: 1, levelHidden: true })
+    }
+    expect(personAsRead(graded, head).skillGrades).toEqual({ audio: 4 })
+  })
+
   it('gives a freelancer none of it, and everyone their own', () => {
     expect(personAsRead(someone, freelancer)).toMatchObject({ phone: null, email: null, detailsHidden: true })
     expect(personAsRead(person(own, { email: 'me@example.com' }), freelancer)).toMatchObject({ email: 'me@example.com' })

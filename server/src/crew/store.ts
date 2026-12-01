@@ -5,7 +5,7 @@ import { sortByIds } from '../projects/store.ts'
 
 /** Reading crew rows back as the entities devices and pages see. */
 
-const PERSON = `id, name, first_name, last_name, kind, email, other_emails, phone, skills, day_rate_cents, notes, link_token, archived, approves_leave, department, level, known_as, certificates, company_name, company_vat_number, company_cro_number, trades_as, vat_registered, home_address, emergency_contact, dietary, role, photo_at, name_checked, whatsapp_off`
+const PERSON = `id, name, first_name, last_name, kind, email, other_emails, phone, skills, day_rate_cents, notes, link_token, archived, approves_leave, department, level, skill_grades, known_as, certificates, company_name, company_vat_number, company_cro_number, trades_as, vat_registered, home_address, emergency_contact, dietary, role, photo_at, name_checked, whatsapp_off`
 const CALL = `id, project_id, phase_id, project, phase, venue, role, start_day::text, end_day::text, call_time, needed, day_rate_cents, details, reply_by::text, status, needs_certificates, department, stopped_on::text`
 // The offer's own WhatsApp message, newest first (ADR 0125): where Meta says it has got to. And the newest that followed it
 // (ADR 0154): that they're booked, the new call time, no longer needed, the job going ahead or off.
@@ -36,6 +36,8 @@ export const toPerson = (r: Row): Person => ({
   approvesLeave: r.approves_leave ?? false,
   department: r.department ?? null,
   level: r.level ?? DEFAULT_LEVEL,
+  // Only once something is graded (ADR 0234), so everyone else is sent as before.
+  ...(r.skill_grades && Object.keys(r.skill_grades).length ? { skillGrades: r.skill_grades } : {}),
   knownAs: r.known_as ?? null,
   certificates: r.certificates ?? {},
   // How they trade is there when any of its columns is (ADRs 0025, 0184); the two newer ones only once set, so older records read as before.
