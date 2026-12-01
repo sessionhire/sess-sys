@@ -461,6 +461,7 @@ const CASES: Case[] = [
   c('package.save', { id: 'mics', name: 'Mic package', department: 'audio', dayCents: 10000, rate: 'weekly', items: [{ modelId: 'xlr', qty: 4 }], notes: 'with clips' }),
   c('package.remove', { id: 'mics' }, { before: [m('package.save', { id: 'mics', name: 'Mic package', department: 'audio', dayCents: 10000, rate: 'daily', items: [], notes: '' })] }),
   c('price.role', { role: '  Sound   No.1 ', dayCents: 35000 }),
+  c('role.defaults', { role: 'sound no.1', payCents: 28000, gradeNeeded: 4, department: 'audio', needsCertificates: ['ipaf', 'safe-pass'] }),
   c('price.client', { clientId: 'bw', pct: 10 }),
   c('cost.paid', { id: 'dara-then', on: today }, { before: [m('timesheet.approve', { id: 'dara-then', days: [day(-3), day(-2)], dayRateCents: 32000, extras: [], officeNote: '' })] }),
 

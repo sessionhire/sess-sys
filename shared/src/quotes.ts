@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { day } from './day.ts'
 import { euroCents, needed, text, whole, wrongType } from './plain.ts'
 import { DEPARTMENTS, marginTargetPct, type Department } from './stock.ts'
+import { needs, type CertificateKind } from './crew-certificates.ts'
 
 /**
  * Light finance (ADR 0042): a price list, quotes built from a job's kit and
@@ -459,12 +460,29 @@ export interface ProductPrice {
   fromRms?: boolean
 }
 
-/** A crew role's price for a day, by the role as `roleKey` writes it, with the role as it was typed. */
+/**
+ * What a crew role starts from when it is quoted or asked for, by the role as `roleKey` writes it, with the role as it was
+ * typed: its price for a day to the client, and (ADR 0235) what a call for it starts with. Each is left out or null until
+ * set; a role with none set has no record.
+ */
 export interface RolePrice {
   id: string
   role: string
-  dayCents: number
+  /** Its price for a day to the client; null quotes it at the rate its crew were asked for at. */
+  dayCents: number | null
+  /** The day rate its crew are asked for at, which Add a role starts from and a quote costs it at until someone is booked. */
+  payCents?: number | null
+  /** The lowest grade that suits it (ADR 0234), 2 Junior to 5 Lead; none is any. */
+  gradeNeeded?: number | null
+  /** Its department, over the one its name suggests. */
+  department?: string | null
+  /** The certificates its crew need. */
+  needsCertificates?: CertificateKind[]
 }
+
+/** Whether anything is set for a role: with nothing, its record goes. */
+export const roleHasDefaults = (r: Omit<RolePrice, 'id' | 'role'>) =>
+  r.dayCents != null || r.payCents != null || r.gradeNeeded != null || !!r.department || (r.needsCertificates?.length ?? 0) > 0
 
 /** A client's usual discount, by the client's id. */
 export interface ClientDiscount {
@@ -759,6 +777,17 @@ export const quoteCommandSchemas = {
   'package.remove': z.object({ id }),
   /** A crew role's day price; null quotes it at its booked rate again. */
   'price.role': z.object({ role: needed(100, 'The role', 'A role'), dayCents: dayPrice.nullable() }),
+  /**
+   * What a call for a role starts with (ADR 0235): the day rate its crew are asked for at, the grade it needs, its
+   * department and the certificates its crew need. Only what's sent changes; null, or no certificates, clears one.
+   */
+  'role.defaults': z.object({
+    role: needed(100, 'The role', 'A role'),
+    payCents: dayPrice.nullable().optional(),
+    gradeNeeded: whole(2, 5, 'The grade needed').nullable().optional(),
+    department: text(60, 'The department').nullable().optional(),
+    needsCertificates: needs.optional(),
+  }),
   /** A client's usual discount; null for none. */
   'price.client': z.object({ clientId: id, pct: discountPct.nullable() }),
   /** The day a freelancer was paid for an approved timesheet, or null to take it back. */

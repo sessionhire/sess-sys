@@ -1,3 +1,4 @@
+import { roleHasDefaults, tidyDepartment, tidyNeeds } from '@sh/shared'
 import { deleteTyped, deleteWord, mergeDraft, PRODUCT_RULE, QUOTE_SETTINGS_ID, rmsPricePlan, rmsPriceWrites, roleKey, type CommandArgs, type PriceHere, type Quote, type RateRule, type RmsProductPrice } from '@sh/shared'
 import { emit, emitRemoved, Refused, type Ctx } from '../kernel.ts'
 import { getTimesheet } from '../crew/timesheets.ts'
@@ -25,7 +26,7 @@ import { jobAgain } from './hold.ts'
  * Sending the same change twice, as a phone may, changes nothing.
  */
 
-type FinanceCommand = 'quote.save' | 'quote.sent' | 'quote.delete' | 'quote.drop' | 'quoting.update' | 'quoting.travel' | 'quoting.email' | 'quoting.online' | 'quoting.ownKit' | 'quoting.marginTarget' | 'quoting.delivery' | 'quoting.reducedDays' | 'quote.answer' | 'quote.invoiced' | 'quote.paid' | 'price.product' | 'price.rulesFromRms' | 'price.fromRms' | 'package.save' | 'package.remove' | 'price.role' | 'price.client' | 'cost.paid'
+type FinanceCommand = 'quote.save' | 'quote.sent' | 'quote.delete' | 'quote.drop' | 'quoting.update' | 'quoting.travel' | 'quoting.email' | 'quoting.online' | 'quoting.ownKit' | 'quoting.marginTarget' | 'quoting.delivery' | 'quoting.reducedDays' | 'quote.answer' | 'quote.invoiced' | 'quote.paid' | 'price.product' | 'price.rulesFromRms' | 'price.fromRms' | 'package.save' | 'package.remove' | 'price.role' | 'role.defaults' | 'price.client' | 'cost.paid'
 type Handler<N extends FinanceCommand> = (ctx: Ctx, args: CommandArgs<N>) => Promise<void>
 
 /** A quote to the devices, and its job when that changes how long the job's quote holds (ADR 0194). */
@@ -70,6 +71,14 @@ export async function numberIt(ctx: Ctx, q: Quote) {
 
 const settled = (q: Quote) =>
   q.status === 'accepted' ? `Version ${q.version} has been accepted` : q.status === 'declined' ? `Version ${q.version} was turned down` : `Version ${q.version} has gone to the client`
+
+/** A role's record after a change (ADR 0235): sent on, or gone once nothing is set for the role. */
+async function roleSaved(ctx: Ctx, key: string) {
+  const now = await getRolePrice(ctx.tx, key)
+  if (now && roleHasDefaults(now)) return emit(ctx, 'rolePrice', key, now)
+  const { rows: gone } = await ctx.tx.query('DELETE FROM role_prices WHERE id = $1 RETURNING 1', [key])
+  if (gone.length) await emitRemoved(ctx, 'rolePrice', key)
+}
 
 export const financeHandlers: { [N in FinanceCommand]: Handler<N> } = {
   async 'quote.save'(ctx, a) {
@@ -420,9 +429,9 @@ export const financeHandlers: { [N in FinanceCommand]: Handler<N> } = {
   async 'price.role'(ctx, a) {
     const key = roleKey(a.role)
     if (a.dayCents === null) {
-      const { rows: gone } = await ctx.tx.query('DELETE FROM role_prices WHERE id = $1 RETURNING 1', [key])
-      if (gone.length) await emitRemoved(ctx, 'rolePrice', key)
-      return
+      // No price, and the record goes unless something else is set for the role (ADR 0235).
+      await ctx.tx.query('UPDATE role_prices SET day_cents = NULL WHERE id = $1', [key])
+      return roleSaved(ctx, key)
     }
     await ctx.tx.query(`INSERT INTO role_prices (id, role, day_cents) VALUES ($1, $2, $3) ON CONFLICT (id) DO UPDATE SET role = EXCLUDED.role, day_cents = EXCLUDED.day_cents`, [
       key,
@@ -430,6 +439,24 @@ export const financeHandlers: { [N in FinanceCommand]: Handler<N> } = {
       a.dayCents,
     ])
     await emit(ctx, 'rolePrice', key, await getRolePrice(ctx.tx, key))
+  },
+
+  async 'role.defaults'(ctx, a) {
+    const key = roleKey(a.role)
+    const was = await getRolePrice(ctx.tx, key)
+    const next = {
+      payCents: a.payCents !== undefined ? a.payCents : (was?.payCents ?? null),
+      gradeNeeded: a.gradeNeeded !== undefined ? a.gradeNeeded : (was?.gradeNeeded ?? null),
+      department: a.department !== undefined ? (a.department ? tidyDepartment(a.department) : null) : (was?.department ?? null),
+      needsCertificates: a.needsCertificates !== undefined ? tidyNeeds(a.needsCertificates) : (was?.needsCertificates ?? []),
+    }
+    // The role keeps the spelling it has; a new one is kept as typed.
+    await ctx.tx.query(
+      `INSERT INTO role_prices (id, role, day_cents, pay_cents, grade_needed, department, needs_certificates) VALUES ($1, $2, NULL, $3, $4, $5, $6)
+       ON CONFLICT (id) DO UPDATE SET pay_cents = EXCLUDED.pay_cents, grade_needed = EXCLUDED.grade_needed, department = EXCLUDED.department, needs_certificates = EXCLUDED.needs_certificates`,
+      [key, a.role.trim().replace(/\s+/g, ' '), next.payCents, next.gradeNeeded, next.department, JSON.stringify(next.needsCertificates)]
+    )
+    await roleSaved(ctx, key)
   },
 
   async 'price.client'(ctx, a) {

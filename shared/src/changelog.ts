@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.280.0',
+    date: '2026-12-01',
+    title: 'Set each role up once, on Crew › Roles',
+    what: 'Crew has a new page, Roles, under Also here. It lists every role you price or have asked crew for. Open one and set, in one place: its price a day to the client, the day rate its crew are paid, the grade it needs, its department and the certificates its crew need. From then on, Add a role on a job fills these in as soon as you type the role, and you can still change any of them for that job. A draft quote also costs a crew line at the role’s day rate until someone is booked, so its margin is not blank. These are starting points, not rules: nothing already added, offered or quoted changes. The price list in Money still shows each role’s price and points here for the rest.',
+    prs: [516],
+    adrs: [235],
+  },
+  {
     version: '1.279.0',
     date: '2026-12-01',
     title: 'A quote’s crew lines say who is free',

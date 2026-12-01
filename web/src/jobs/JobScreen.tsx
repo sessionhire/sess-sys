@@ -41,6 +41,7 @@ import {
   venueLabel,
   type CallView,
   type CertificateKind,
+  euroText,
   type Grade,
   type CommandInput,
   type JobStep,
@@ -1273,20 +1274,26 @@ function AskForCrew({ job, onAdded }: { job: JobView; onAdded: (callId: string) 
     // Kept as typed, so the box can be cleared to type another number (Colly, 14 November 2026); read as a number on Add role.
     needed: '1',
     callTime: '',
-    rate: '',
+    rate: undefined as string | undefined,
     details: '',
     replyBy: undefined as string | undefined,
-    needs: [] as CertificateKind[],
+    // What the role's own set-up says (ADR 0235) until changed here: its certificates, its grade and, with an empty box, its day rate.
+    needs: undefined as CertificateKind[] | undefined,
     // The lowest grade that suits the role (ADR 0234); none is any.
-    need: null as Grade | null,
+    need: undefined as Grade | null | undefined,
     // Follows the role until picked (ADR 0046).
     department: undefined as string | null | undefined,
   }
   const [f, setF] = useState(blank)
   const view = useView()
   const seesRates = useSeesRates()
-  const suggested = departmentForRole(f.role, { calls: view.crew.calls, people: view.crew.people })
+  // What's set for the role on Crew › Roles (ADR 0235) fills what hasn't been changed here; with nothing set, as before.
+  const starts = view.money.roleDefaults(f.role)
+  const suggested = starts.department ?? departmentForRole(f.role, { calls: view.crew.calls, people: view.crew.people })
   const readsGrades = useReadsGrades(view.crew)
+  const needs = f.needs ?? starts.needsCertificates
+  const rateText = f.rate ?? (seesRates && starts.payCents !== undefined ? euroText(starts.payCents) : '')
+  const need = f.need === undefined ? (starts.gradeNeeded ?? null) : f.need
   // The phase picked ('' is across several), while the job still has it. Until then, the job's first phase as it is
   // now rather than when the page opened, so a job that had no phases then starts on the first one added.
   const picked = f.phaseId === '' || job.phases.some((p) => p.id === f.phaseId) ? f.phaseId : undefined
@@ -1301,7 +1308,7 @@ function AskForCrew({ job, onAdded }: { job: JobView; onAdded: (callId: string) 
   // A travel or warehouse day (ADR 0174): the rate typed is the standard one, and the call is offered its share of it.
   const reduced = reducedDay(phase?.name ?? f.across)
   const pct = reducedDayPct(view.money.quoting)
-  const typedRate = parseEuro(f.rate)
+  const typedRate = parseEuro(rateText)
   const replyBy = f.replyBy ?? (start ? (suggestedReplyBy(start, end < start ? start : end, today) ?? '') : '')
   const { run, error, refuse } = useAct()
 
@@ -1316,7 +1323,7 @@ function AskForCrew({ job, onAdded }: { job: JobView; onAdded: (callId: string) 
     if (!start) return refuse('Add a phase first: roles are added by phase and day.')
     const needed = wholeIn(f.needed, 1, 100)
     if (needed === undefined) return void refuseField(form, '[name="needed"]', 'How many is a whole number from 1 to 100.')
-    const rate = parseEuro(f.rate)
+    const rate = parseEuro(rateText)
     if (rate.reason !== undefined) return void refuseField(form, 'input[aria-label="Day rate €"]', rate.reason)
     // Ready for the next call; a refusal brings what was typed back, unless the next thing has been typed since.
     const cleared = { ...blank, phaseId: f.phaseId }
@@ -1341,9 +1348,9 @@ function AskForCrew({ job, onAdded }: { job: JobView; onAdded: (callId: string) 
         dayRateCents: seesRates ? (reduced && rate.cents != null ? shareOf(rate.cents, pct) : rate.cents) : null,
         details: f.details.trim(),
         replyBy: replyBy || null,
-        needsCertificates: f.needs,
+        needsCertificates: needs,
         department: f.department === undefined ? suggested : f.department,
-        ...(readsGrades && f.need ? { gradeNeeded: f.need } : {}),
+        ...(readsGrades && need ? { gradeNeeded: need } : {}),
       })
     ).then((ok) => {
       // Said where the person is looking: the new call lands above, out of sight on a phone, so the page goes to it and a pop-up at
@@ -1424,7 +1431,7 @@ function AskForCrew({ job, onAdded }: { job: JobView; onAdded: (callId: string) 
       </label>
       {seesRates ? (
         <label>
-          {reduced ? 'Standard day rate' : 'Day rate'} <UnitBox unit="€" before><input aria-label="Day rate €" inputMode="decimal" value={f.rate} onChange={(e) => setF({ ...f, rate: e.target.value })} placeholder="250" aria-describedby={reduced ? `ask-rate-${job.id}` : undefined} /></UnitBox>
+          {reduced ? 'Standard day rate' : 'Day rate'} <UnitBox unit="€" before><input aria-label="Day rate €" inputMode="decimal" value={rateText} onChange={(e) => setF({ ...f, rate: e.target.value })} placeholder="250" aria-describedby={reduced ? `ask-rate-${job.id}` : undefined} /></UnitBox>
           {reduced && (
             <small id={`ask-rate-${job.id}`}>
               {`The standard rate. A ${REDUCED_DAY_LABELS[reduced]} is offered at ${pct}%${typedRate.cents != null ? `, ${euro(shareOf(typedRate.cents, pct))} a day` : ''}, or ${pct}% of someone's own day rate.`}
@@ -1442,8 +1449,8 @@ function AskForCrew({ job, onAdded }: { job: JobView; onAdded: (callId: string) 
       <label className="wide">
         Details for crew <textarea rows={2} value={f.details} onChange={(e) => setF({ ...f, details: e.target.value })} placeholder="Travel, food, parking, dress" />
       </label>
-      {readsGrades && <GradeNeededField role={f.role} value={f.need} onChange={(need) => setF((now) => ({ ...now, need }))} crew={view.crew} />}
-      <NeedsField value={f.needs} onChange={(needs) => setF({ ...f, needs })} />
+      {readsGrades && <GradeNeededField role={f.role} value={need} onChange={(need) => setF((now) => ({ ...now, need }))} crew={view.crew} />}
+      <NeedsField value={needs} onChange={(needs) => setF({ ...f, needs })} />
       <Refusal error={error} className="wide" />
       {/* Plain: the Next dock holds the job page's one filled red (ADR 0104; UX sweep, 6 November 2026, move 1). */}
       <button type="submit" className="wide">
