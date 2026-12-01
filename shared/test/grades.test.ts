@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { freeForRole, type CallView, type CrewView } from '../src/sync/crew-view.ts'
 import { gradeNeededOf, gradeNeededWords, roleFit, gradedCount, gradeFromLevel, gradeLabel, gradeOf, gradesAfter, gradesCombined, NOT_GRADED, skillKey, skillTallies, withGrade, withSkill } from '../src/grades.ts'
 import { vettingLine } from '../src/crew-departments.ts'
 
@@ -101,5 +102,42 @@ describe('the grade a role needs', () => {
     expect(roleFit(niamh, 'LX op', 4)).toEqual({ does: true, grade: null, meets: false })
     expect(roleFit(niamh, 'LX op', null)).toEqual({ does: true, grade: null, meets: true })
     expect(roleFit(cian, 'LX op', null)).toEqual({ does: false, grade: null, meets: false })
+  })
+})
+
+describe('who is free for a role', () => {
+  const person = (id: string, name: string, skills: string[], skillGrades: Record<string, number> = {}, more: object = {}) => ({ id, name, skills, skillGrades, level: 1, ...more })
+  const offer = (personId: string, status: string, days: string[]) => ({ personId, status, days })
+  const view = (calls: object[] = [], unavailability: object[] = []) =>
+    ({
+      people: [
+        person('t', 'Tomás', ['LX op'], { 'lx op': 5 }),
+        person('a', 'Aoife', ['Lx-Op'], { 'lx-op': 4 }),
+        person('s', 'Seán', ['LX op'], { 'lx op': 3 }),
+        person('n', 'Niamh', ['LX op']),
+        person('c', 'Cian', ['Audio tech']),
+        person('x', 'Gone', ['LX op'], { 'lx op': 5 }, { archived: true }),
+        person('y', 'Applicant', ['LX op'], { 'lx op': 5 }, { level: 0 }),
+      ],
+      calls,
+      unavailability,
+    }) as unknown as CrewView
+  const days = ['2027-01-10', '2027-01-11']
+  it('counts those at the grade with nothing in the way, the highest grade first', () => {
+    const r = freeForRole(view(), 'LX op', 4, days)
+    expect(r.does).toBe(4)
+    expect(r.free.map((p) => p.name)).toEqual(['Tomás', 'Aoife'])
+    expect(r.under).toBe(2)
+    expect(freeForRole(view(), 'LX op', null, days).free.map((p) => p.name)).toEqual(['Tomás', 'Aoife', 'Seán', 'Niamh'])
+    expect(freeForRole(view(), 'Juggler', null, days)).toEqual({ does: 0, free: [], under: 0 })
+  })
+  it('leaves out anyone with a day off or another job on any of the days, and whoever is already on the call', () => {
+    const elsewhere = { id: 'other', status: 'open', project: 'Elsewhere', offers: [offer('a', 'offered', ['2027-01-11'])] }
+    const away = [{ personId: 't', start: '2027-01-10', end: '2027-01-10', note: '' }]
+    expect(freeForRole(view([elsewhere], away), 'LX op', 4, days).free).toEqual([])
+    const mine = { id: 'mine', status: 'open', project: 'Here', offers: [offer('t', 'confirmed', days), offer('s', 'declined', days)] }
+    const r = freeForRole(view([mine]), 'LX op', 4, days, mine as unknown as CallView)
+    expect(r.free.map((p) => p.name)).toEqual(['Aoife'])
+    expect(r.under).toBe(2)
   })
 })

@@ -1,6 +1,7 @@
 import type { CommandArgs, Mutation } from '../commands.ts'
 import { irishToday } from '../calendar.ts'
-import { gradesAfter, skillKey, withGrade } from '../grades.ts'
+import { gradesAfter, roleFit, skillKey, withGrade, type Grade } from '../grades.ts'
+import { APPLICANT_LEVEL } from '../crew-departments.ts'
 import { certificatesAfter, companyAfter, daysBetween, emergencyOrNone, DEFAULT_LEVEL, departmentForRole, departmentOf, eachDay, HOLDING, LIVE, movedCallSpan, nameParts, namesAfter, offerDaysAfter, OPEN, tidyDepartment, tidyNeeds, type CrewCall, type CrewEntities, type Offer, type Person, type Unavailability } from '../crew.ts'
 import { applicantAsPerson, type Application } from '../applications.ts'
 import { certificateOf, type Document } from '../documents.ts'
@@ -651,5 +652,39 @@ export function personConflicts(view: CrewView, personId: string, days: string[]
       else if (OPEN.includes(o.status)) out.push(`Also offered ${c.project} (${hit.join(', ')})`)
     }
   }
+  return out
+}
+
+/** Who could fill a role on some days (ADR 0234, step 4), for a quote's crew line: counted, never picked. */
+export interface FreeForRole {
+  /** Everyone who has the role as a skill, not archived and vetted. */
+  does: number
+  /** Of them, those at the grade needed (anyone who does it, when any will do) with nothing in the way on any of the days, the highest grade first. */
+  free: PersonView[]
+  /** Free on the days and doing the role, but below the grade or not graded yet. */
+  under: number
+}
+
+/**
+ * Who does a role at the grade it needs and is free on every one of these days: no day off, and not booked on or offered
+ * another job then. Whoever is already on this call (offered, or holding it) is left out, since they are not still to find.
+ */
+export function freeForRole(view: CrewView, role: string, need: Grade | null, days: string[], call?: Pick<CallView, 'id' | 'offers'>): FreeForRole {
+  const on = new Set((call?.offers ?? []).filter((o) => HOLDING.includes(o.status) || OPEN.includes(o.status)).map((o) => o.personId))
+  const out: FreeForRole = { does: 0, free: [], under: 0 }
+  const grades = new Map<string, number>()
+  for (const p of view.people) {
+    if (p.archived || p.level === APPLICANT_LEVEL) continue
+    const fit = roleFit(p, role, need)
+    if (!fit.does) continue
+    out.does++
+    if (on.has(p.id) || personConflicts(view, p.id, days, call?.id).length) continue
+    if (!fit.meets) out.under++
+    else {
+      out.free.push(p)
+      grades.set(p.id, fit.grade ?? 0)
+    }
+  }
+  out.free.sort((a, b) => grades.get(b.id)! - grades.get(a.id)! || a.name.localeCompare(b.name))
   return out
 }

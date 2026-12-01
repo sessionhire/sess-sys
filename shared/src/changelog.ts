@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.279.0',
+    date: '2026-12-01',
+    title: 'A quote’s crew lines say who is free',
+    what: 'On a draft quote, each crew line now says under it how many people who do that role are free on its days, at the grade the role asks for, and names the first few: “2 free at Senior or above on its days, for the 2 needed: Tomás and Aoife.” It turns amber when there are too few or nobody, and says how many more could do it below the grade or not graded yet. Someone with a day off, or booked on or offered another job that day, is not counted as free. A role nobody has as a skill yet says nothing until you open the line, where a link takes you to add the people who do it. It only counts: nobody is picked, held or told anything.',
+    prs: [514],
+    adrs: [234],
+  },
+  {
     version: '1.278.0',
     date: '2026-12-01',
     title: 'A role can ask for a grade, and Offer suggests who suits it',
