@@ -32,7 +32,7 @@ export const CHANGELOG: readonly Release[] = [
     date: '2026-12-01',
     title: 'Grade one skill across everyone',
     what: 'Crew has a new page, Skills, under Also here. It lists every skill on the crew list with how many people have it and how many are still to grade, the most first. Open one and everyone who does it is in a list, each with their department, how many jobs they have done with us in that role, and the five grades: one press grades them, so you can compare people side by side instead of opening each page. Someone who does it but is not listed can be added from the same page, and the usual roles nobody has yet are there to start from. On a person’s page, each skill now links to everyone who has it. Grades are still the office’s own: crew never see them, and nothing is sent to anyone.',
-    prs: [0],
+    prs: [511],
     adrs: [234],
   },
   {
