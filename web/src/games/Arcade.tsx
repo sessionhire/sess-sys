@@ -1,0 +1,165 @@
+import { gameRank, weighable, type GameInfo } from '@sh/shared'
+import { useEffect, useRef, useState } from 'react'
+import { useView } from '../view.ts'
+import { createRunner, type Ended, type MakeGame, type Phase, type Runner } from './engine.ts'
+import { GAMES_A } from './games-a.ts'
+import { GAMES_B } from './games-b.ts'
+import { cameFrom } from './secrets.ts'
+import { bestOf, keepBest, useBest } from './store.ts'
+import './games.css'
+
+/**
+ * One hidden game, played (ADR 0232): a bar with the way back, its name, the sound and the score; under it the game on
+ * the design system's canvas, dark in both themes; and over that a card before a round (how to play, Start), when the
+ * app was put away mid-round, and after it (the score, how it reads, Play again). It covers the screen while it's
+ * open, places and all, as a game should have the whole phone.
+ */
+const MAKERS: Record<string, MakeGame> = { ...GAMES_A, ...GAMES_B }
+
+/** Back to where the game was opened from, when that was in the app; otherwise to Trophies, where the found ones are. */
+const landedOnAGame = location.hash.startsWith('#play/')
+function leave() {
+  // Opened inside the app, or the app itself was opened on the game from another page (a freelancer's own): back is where it came from.
+  if ((cameFrom() || landedOnAGame) && history.length > 1) history.back()
+  else location.hash = '#me/trophies'
+}
+
+export default function Arcade({ info, fresh }: { info: GameInfo; fresh: boolean }) {
+  const view = useView()
+  const stage = useRef<HTMLDivElement>(null)
+  const canvas = useRef<HTMLCanvasElement>(null)
+  const runner = useRef<Runner | undefined>(undefined)
+  const [phase, setPhase] = useState<Phase>('ready')
+  const [ended, setEnded] = useState<Ended | undefined>()
+  const [score, setScore] = useState(0)
+  const [sound, setSound] = useState(true)
+  const best = useBest()[info.id] ?? 0
+  // What Higher or lower weighs is read once, as the round opens: the stock list changing under a round changes nothing in it.
+  const [weighed] = useState(() => weighable(view.warehouse.models))
+
+  useEffect(() => {
+    const make = MAKERS[info.id]
+    if (!canvas.current || !stage.current || !make) return
+    const r = createRunner(canvas.current, stage.current, {
+      info,
+      make,
+      best: () => bestOf(info.id),
+      kit: weighed.kit,
+      kitReal: weighed.real,
+      onScore: setScore,
+      onPhase: (p, e) => {
+        if (e) {
+          if (e.newBest) keepBest(info.id, e.score)
+          setEnded(e)
+        }
+        setPhase(p)
+      },
+    })
+    runner.current = r
+    return () => {
+      r.destroy()
+      runner.current = undefined
+    }
+  }, [info, weighed])
+
+  // Escape leaves, as it shuts anything laid over the app.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !document.querySelector('dialog[open]')) leave()
+    }
+    addEventListener('keydown', onKey)
+    return () => removeEventListener('keydown', onKey)
+  }, [])
+
+  const start = () => runner.current?.start()
+  const toggleSound = () => {
+    runner.current?.setMuted(sound)
+    setSound(!sound)
+  }
+  const rank = ended && gameRank(ended.score, info.ranks)
+  return (
+    <div className="game" data-phase={phase}>
+      <header className="game-bar">
+        <button type="button" onClick={leave}>
+          Back
+        </button>
+        <h1>{info.name}</h1>
+        <button type="button" aria-pressed={sound} onClick={toggleSound}>
+          Sound
+        </button>
+        <p className="game-num">
+          <span>Score</span>
+          <b data-testid="game-score">{score}</b>
+        </p>
+        <p className="game-num game-best">
+          <span>Best</span>
+          <b>{best}</b>
+        </p>
+      </header>
+      <div className="game-stage" ref={stage}>
+        <canvas ref={canvas} role="img" aria-label={`${info.name}: ${info.blurb}`} />
+        {phase === 'ready' && (
+          <div className="game-veil">
+            <section className="card game-sheet" aria-labelledby="game-how">
+              {fresh && <p className="game-found">You found a hidden game. It’s kept on your Trophies page.</p>}
+              <h2 id="game-how">How to play</h2>
+              <ul>
+                {info.how.map((line) => (
+                  <li key={line}>{line}</li>
+                ))}
+              </ul>
+              <p className="hint">{info.keys}</p>
+              {info.id === 'hilo' && !weighed.real && <p className="hint">The stock list hasn’t enough weights on it yet, so these are rough examples.</p>}
+              <button type="button" className="primary" onClick={start} autoFocus>
+                Start
+              </button>
+            </section>
+          </div>
+        )}
+        {phase === 'paused' && (
+          <div className="game-veil">
+            <section className="card game-sheet" aria-labelledby="game-paused">
+              <h2 id="game-paused">Paused</h2>
+              <div className="game-actions">
+                <button type="button" className="primary" onClick={() => runner.current?.resume()} autoFocus>
+                  Carry on
+                </button>
+                <button type="button" onClick={leave}>
+                  Leave the game
+                </button>
+              </div>
+            </section>
+          </div>
+        )}
+        {phase === 'over' && ended && rank && (
+          <div className="game-veil">
+            <section className="card game-sheet" aria-labelledby="game-over">
+              <h2 id="game-over">{ended.title}</h2>
+              <p className="game-score">
+                <b>{ended.score}</b> <span>{ended.newBest ? 'New best' : `Best ${ended.best}`}</span>
+              </p>
+              <p>{ended.line}</p>
+              <div className="game-rank">
+                <p>
+                  You played like <b>{rank.name}</b>
+                </p>
+                <span className="trophy-bar" aria-hidden="true">
+                  <span style={{ inlineSize: `${Math.round(rank.share * 100)}%` }} />
+                </span>
+                <p className="hint">{rank.next ? `${rank.next.name} at ${rank.next.at}` : 'Top of the call sheet.'}</p>
+              </div>
+              <div className="game-actions">
+                <button type="button" className="primary" onClick={start} autoFocus>
+                  Play again
+                </button>
+                <button type="button" onClick={leave}>
+                  Leave the game
+                </button>
+              </div>
+            </section>
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}

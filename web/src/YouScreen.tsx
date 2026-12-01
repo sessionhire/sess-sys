@@ -88,7 +88,7 @@ export function YouScreen() {
         <section className="card">
           <h2>Signed in</h2>
           <p className="who">
-            <b>{auth.user.name}</b>
+            <b data-egg-taps="spot">{auth.user.name}</b>
             <span>{auth.user.email}</span>
           </p>
           {asking ? (

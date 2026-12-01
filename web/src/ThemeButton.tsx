@@ -9,7 +9,7 @@ export function ThemeButton() {
   const to = shown === 'dark' ? 'light' : 'dark'
   const words = `Switch to ${to}`
   return (
-    <button type="button" className="theme-button" onClick={() => setTheme(to)} aria-label={words} title={words}>
+    <button type="button" className="theme-button" data-egg-taps="focus" onClick={() => setTheme(to)} aria-label={words} title={words}>
       <Icon name={to} />
     </button>
   )
