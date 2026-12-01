@@ -62,5 +62,9 @@ test('names typed for several people named from their address are each saved', a
   await expect(page.getByRole('status').first()).toHaveText('Up to date')
   for (const h of handles) await expect(page.getByRole('form', { name: `Name for ${h}@gmail.com` })).toHaveCount(0)
   await page.goto('/#crew/people')
-  for (const [first, last] of given) await expect(page.getByText(`${first} ${last}`).first()).toBeVisible()
+  // Searched for, not scrolled to: the list draws only the rows near the screen, and other tests add people too.
+  for (const [first, last] of given) {
+    await page.getByRole('searchbox').first().fill(`${first} ${last}`)
+    await expect(page.getByText(`${first} ${last}`).first()).toBeVisible()
+  }
 })
