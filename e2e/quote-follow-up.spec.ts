@@ -85,7 +85,7 @@ test('the office starts a quote from Quotes, sends it, and puts the job in step 
   await office.goto(back)
 
   // Sent: the job is quoted now, and Quotes lists it as waiting.
-  await draft.getByRole('button', { name: 'Generate PDF' }).click()
+  await office.getByRole('region', { name: 'Next' }).getByRole('button', { name: 'Generate PDF' }).click()
   const records = office.getByRole('region', { name: 'What happened' })
   await expect(records).toBeVisible()
   // It's numbered and opened to print or save at once; until it has been printed, printing it is the one red press, not the answer.
@@ -159,12 +159,12 @@ test('before a quote goes it says what to look at, and a quote whose prices ran 
   const sentOn = new Date(Date.now() - 40 * 86_400_000).toISOString().slice(0, 10)
   await draft.getByLabel('Sent to the client on').fill(sentOn)
   if (process.env.SHOTS_DIR) await draft.locator('section').filter({ has: office.getByRole('heading', { name: 'Send', exact: true }) }).screenshot({ path: `${process.env.SHOTS_DIR}/quote-send-section-email-off.png` })
-  await draft.getByRole('button', { name: 'Generate PDF' }).click()
+  await office.getByRole('region', { name: 'Next' }).getByRole('button', { name: 'Generate PDF' }).click()
   const ask = draft.locator('.before-it-goes')
   await expect(ask).toContainText("Before it goes: No travel for the crew: the venue isn't on the map, so the distance isn't known.")
   await ask.getByRole('button', { name: 'Look first' }).click()
   await expect(draft.getByRole('button', { name: /^No travel/ })).toHaveAttribute('aria-expanded', 'true')
-  await draft.getByRole('button', { name: 'Generate PDF' }).click()
+  await office.getByRole('region', { name: 'Next' }).getByRole('button', { name: 'Generate PDF' }).click()
   await ask.getByRole('button', { name: 'Get the PDF anyway' }).click()
   const records = office.getByRole('region', { name: 'What happened' })
   await expect(records).toBeVisible()
