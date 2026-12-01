@@ -10,6 +10,7 @@ import { client } from '../sync.ts'
 import { StockViews } from '../Views.tsx'
 import { departmentIcon } from './kitIcon.ts'
 import { useCelebrateWhen } from '../celebrate.ts'
+import { FinishLookupCard, FinishSuggestion, useFinishStatus } from './FinishLookup.tsx'
 
 /**
  * Products the office added, for the warehouse to finish (ADR 0224): Stock ›
@@ -31,13 +32,19 @@ const missingWords = (m: ModelView) => inWords(finishGaps(m).map((g) => finishGa
 
 export function ToFinishScreen({ view }: { view: View }) {
   const list = toFinish(view.warehouse.models)
-  const mayStock = useAccess().can('stock')
+  const access = useAccess()
+  const mayStock = access.can('stock')
+  // Claude fills in what it can find on the web (ADR 0230), for anyone who adds products.
+  const mayLook = access.can('products') && list.length > 0
+  const status = useFinishStatus(mayLook)
+  const canAsk = status.state === 'ready' && status.data.ok
   const { run, error } = useAct()
   // The last one finished while the list is open: To finish is empty, and that's worth a moment (ADR 0229).
   useCelebrateWhen(list.length === 0, '.to-finish .empty', 'to-finish', 'big')
   return (
     <div className="app warehouse to-finish">
       <Top view={view} title="Stock" views={<StockViews view={view} current="finish" />} heading="To finish" />
+      {mayLook && <FinishLookupCard list={list} status={status} />}
       <section className="card">
         <h2>{list.length ? `Added by the office (${list.length})` : 'Added by the office'}</h2>
         <p className="hint">
@@ -61,6 +68,7 @@ export function ToFinishScreen({ view }: { view: View }) {
                     <small>Added by {addedBy(view, m)}</small>
                   </div>
                 </a>
+                {mayLook && <FinishSuggestion m={m} on="list" canAsk={canAsk} />}
                 {mayStock && (
                   <button type="button" onClick={() => void run(() => client.mutate('model.finished', { id: m.id }))}>
                     Finished
@@ -87,11 +95,14 @@ export function FinishNote({ m, view }: { m: ModelView; view: View }) {
   const mayFill = !mayStock && access.can('products')
   const { run, error, refuse } = useAct()
   const gaps = finishGaps(m)
+  const onList = !!m.toFinish && !m.mistake && gaps.length > 0
+  const status = useFinishStatus(onList && access.can('products'))
+  const canAsk = status.state === 'ready' && status.data.ok
   const [weight, setWeight] = useState('')
   const [power, setPower] = useState('')
   const [units, setUnits] = useState('')
   const [depth, setDepth] = useState('')
-  if (!m.toFinish || m.mistake || gaps.length === 0) return null
+  if (!onList) return null
   const fills = gaps.includes('weight') || gaps.includes('power') || gaps.includes('size')
 
   const fill = (e: FormEvent<HTMLFormElement>) => {
@@ -129,6 +140,7 @@ export function FinishNote({ m, view }: { m: ModelView; view: View }) {
         <b>Added by {addedBy(view, m)}, for the warehouse to finish.</b> Still missing {missingWords(m)}.
         {mayStock ? ' Change its details with it in hand, or say it’s finished if there’s nothing more to give.' : ''}
       </p>
+      {access.can('products') && <FinishSuggestion m={m} on="page" canAsk={canAsk} />}
       {mayFill && fills && (
         <form className="grid-form" onSubmit={fill} noValidate>
           {gaps.includes('weight') && (

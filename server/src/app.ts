@@ -74,6 +74,7 @@ import type { ClaudeConfig } from './assistant/claude.ts'
 import { Assistant, registerAssistantRoutes } from './assistant/routes.ts'
 import { registerProductReadRoutes } from './assistant/products.ts'
 import { registerPriceCheckRoutes } from './assistant/prices.ts'
+import { registerFinishLookupRoutes } from './assistant/finish.ts'
 import { registerUse } from './use/routes.ts'
 import { registerAchievements } from './achievements/routes.ts'
 import { Todo } from './assistant/todo.ts'
@@ -753,6 +754,7 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   registerAssistantRoutes(app, { assistant, todo })
   registerProductReadRoutes(app, { assistant })
   registerPriceCheckRoutes(app, { assistant })
+  registerFinishLookupRoutes(app, { assistant })
   // The screens people open (ADR 0215), kept in the app's own database for the directors.
   registerUse(app, db)
   // Each person's counts and trophies (ADR 0225), read from the history and the bookings.
