@@ -74,19 +74,19 @@ test('changes asked for: Amend quote makes the next version and the job goes bac
   // Version 2, a copy of what the client has, open to change on the Quote tab; sending it is the task again.
   await expect(office.getByRole('tab', { name: /^Quote/ })).toHaveAttribute('aria-selected', 'true')
   const v2 = office.getByRole('form', { name: 'Version 2, a draft' })
-  await expect(v2).toContainText('Amending version 1, which the client has. It stays the quote until this one is sent.')
+  await expect(v2).toContainText('Changes to version 1. The client still has version 1, and it counts until you send this one.')
   await expect(next).not.toContainText("Record the client's answer")
   await expect(office.locator('.job-position').first()).toContainText('Quoting')
   if (process.env.SHOTS_DIR) await office.screenshot({ path: `${process.env.SHOTS_DIR}/amending-version-2.png` })
   await office.goto('/#jobs')
-  await expect(office.locator('.job-row', { hasText: 'Corrib Arts Week' })).toContainText('Version 2 being amended')
+  await expect(office.locator('.job-row', { hasText: 'Corrib Arts Week' })).toContainText('Version 2 not sent yet')
 
-  // A slip is put right in place: Drop changes asks first, and version 1 is the quote again, its answer what's next.
+  // A slip is put right in place: Discard changes asks first, and version 1 is the quote again, its answer what's next.
   await office.locator('.job-row', { hasText: 'Corrib Arts Week' }).click()
-  await v2.getByRole('button', { name: 'Drop changes' }).click()
-  await expect(v2).toContainText('Drop version 2 and its changes? Version 1 stays as the client has it.')
+  await v2.getByRole('button', { name: 'Discard changes' }).click()
+  await expect(v2).toContainText('Discard version 2? The client keeps version 1 as it is.')
   if (process.env.SHOTS_DIR) await office.screenshot({ path: `${process.env.SHOTS_DIR}/drop-changes-question.png` })
-  await v2.getByRole('button', { name: 'Drop changes' }).click()
+  await v2.getByRole('button', { name: 'Discard changes' }).click()
   await expect(v2).toHaveCount(0)
   await expect(office.getByRole('region', { name: 'Version 1' })).toBeVisible()
   await expect(next).toContainText("Record the client's answer below, under What happened.")

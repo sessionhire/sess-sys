@@ -109,9 +109,9 @@ describe("a job's quote task", () => {
   it('is the task again once the quote is amended, until the client says yes (ADR 0173)', async () => {
     const office = await phone(true)
     // Version 2, made from the one the client has: sending it is what's next, so the job opens on it and Next sends it.
-    expect(quoteTask(office, 'amended')).toBe('Version 2 is an amendment, not sent yet')
+    expect(quoteTask(office, 'amended')).toBe('Send version 2: the client still has version 1')
     expect(office.steps.of('amended')!.current?.key).toBe('quote')
-    expect(office.steps.of('amended')!.selling).toBe('Version 2 being amended')
+    expect(office.steps.of('amended')!.selling).toBe('Version 2 not sent yet')
     // Once the client has said yes, a new version doesn't take the job back: the yes is what's next.
     expect(quoteTask(office, 'amendedAfterYes')).toBe('Sent Sun 18 Oct')
     expect(office.steps.of('amendedAfterYes')!.current?.key).toBe('confirmed')
@@ -124,10 +124,10 @@ describe("a job's quote task", () => {
     const steps = office.steps.of('turnedDown')!
     expect(steps.current).toMatchObject({ key: 'confirmed', hint: 'The client turned it down: mark it lost, or amend the quote' })
     expect(steps.current!.facts.turnedDown).toBe(true)
-    expect(steps.selling).toBe('Turned down · mark it lost or amend')
+    expect(steps.selling).toBe('Turned down · mark it lost or amend the quote')
     // Amended after the no: the new version is the one to send, as after any answer short of a yes (ADR 0173).
-    expect(quoteTask(office, 'turnedDownAmended')).toBe('Version 2 is an amendment, not sent yet')
-    expect(office.steps.of('turnedDownAmended')!.selling).toBe('Version 2 being amended')
+    expect(quoteTask(office, 'turnedDownAmended')).toBe('Send version 2: the client still has version 1')
+    expect(office.steps.of('turnedDownAmended')!.selling).toBe('Version 2 not sent yet')
   })
 
   it("says it's with the office, never missing, on a device that isn't sent them", async () => {

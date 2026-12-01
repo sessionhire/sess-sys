@@ -487,7 +487,7 @@ describe('deleting a quote (ADR 0135)', () => {
     await ok(app, m('quote.drop', { id: 'v2' }))
     expect(await quote('v1')).toMatchObject({ status: 'sent', version: 1 })
     const history: HistoryPage = (await app.inject({ url: '/api/history' })).json()
-    expect(history.entries.find((e) => e.command === 'quote.drop')?.what).toBe('Dropped the changes in version 2 of the quote for Autumn Gala, never sent')
+    expect(history.entries.find((e) => e.command === 'quote.drop')?.what).toBe('Discarded version 2 of the quote for Autumn Gala before it was sent')
     // The next amendment is version 3, so putting version 2 back never finds its number taken.
     await ok(app, save('v3'))
     expect(await quote('v3')).toMatchObject({ version: 3, status: 'draft' })

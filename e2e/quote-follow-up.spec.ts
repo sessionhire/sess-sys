@@ -171,7 +171,7 @@ test('before a quote goes it says what to look at, and a quote whose prices ran 
   await expect(records).toContainText(/Its prices held until .+\. If the client accepts now, check they still stand/)
 
   await office.goto('/#quotes')
-  await expect(quotes.getByRole('listitem').filter({ hasText: 'Quayside Gala' })).toContainText(/Prices held until .+: check they stand, or start a new version/)
+  await expect(quotes.getByRole('listitem').filter({ hasText: 'Quayside Gala' })).toContainText(/Prices held until .+: check they stand, or amend the quote/)
   expect((await request.post('/api/data/start-fresh', fresh)).ok()).toBe(true)
 })
 

@@ -195,10 +195,10 @@ export function sellingLine(s: {
   if (s.answered) return `The client said yes${s.answeredOn ? ` ${dayLabel(s.answeredOn)}` : ''}`
   // Turned down and nothing new drafted: the job is still quoted, so it says what's left, not "No quote yet" (user flows of
   // 13 November 2026, finding 1). A new version being drafted says so below instead.
-  if (s.turnedDown && !s.draft) return `Turned down${s.turnedDown.on ? ` ${dayLabel(s.turnedDown.on)}` : ''} · mark it lost or amend`
+  if (s.turnedDown && !s.draft) return `Turned down${s.turnedDown.on ? ` ${dayLabel(s.turnedDown.on)}` : ''} · mark it lost or amend the quote`
   if (s.sentDays !== undefined)
     return s.sentDays === 0 ? 'Quote with the client since today' : `Quote with the client ${plural(s.sentDays, 'day')}${s.sentDays >= CHASE_AFTER_DAYS ? ' · worth a call' : ''}`
-  if (s.draft) return `${s.amending ? `Version ${s.amending} being amended` : 'Draft started'}${s.unpriced ? ` · ${plural(s.unpriced, 'line')} ${s.unpriced === 1 ? 'needs' : 'need'} a price` : ''}`
+  if (s.draft) return `${s.amending ? `Version ${s.amending} not sent yet` : 'Draft started'}${s.unpriced ? ` · ${plural(s.unpriced, 'line')} ${s.unpriced === 1 ? 'needs' : 'need'} a price` : ''}`
   return 'No quote yet'
 }
 
@@ -340,7 +340,7 @@ export function stepsView(
       // Amended (ADR 0173): a new version drafted after one went, with no yes yet, is the quote to send, so sending it is the
       // task again and the job opens on it; the version the client has still takes their answer meanwhile.
       quote: amending
-        ? { hint: `Version ${amending.version} is an amendment, not sent yet`, facts: quoteFacts }
+        ? { hint: `Send version ${amending.version}: the client still has version ${sent!.version}`, facts: quoteFacts }
         : sent
         ? { auto: sent.sentOn ? `Sent ${dayLabel(sent.sentOn)}` : 'Sent', facts: quoteFacts }
         : // A confirmed job needs no quote here to be past it. A job marked quoted with no quote in the app (one from the calendars,

@@ -248,7 +248,7 @@ export function NextDock({
               : () =>
                   void run(() => client.mutate('project.update', { id: job.id, status: 'confirmed' })).then((ok) => ok && holding.length > 0 && onTell?.(promptFor('job-confirmed', holding))),
           }
-        : { label: turnedDown ? 'Mark lost or amend' : steps.lapsed ? 'Record what happened' : "Record the client's answer", onPress: () => onOpenTask('confirmed') }
+        : { label: turnedDown ? 'Mark lost or amend quote' : steps.lapsed ? 'Record what happened' : "Record the client's answer", onPress: () => onOpenTask('confirmed') }
       break
     }
     case 'crew': {
