@@ -199,7 +199,7 @@ export function QuotePart({ view, job }: { view: View; job: JobView }) {
                 {q.latest && !settled && <NewVersion q={q} onMade={setPicked} />}
               </div>
             )}
-            {settled && q.latest && <p className="hint">The quote is invoiced, so it's settled: no new version.</p>}
+            {settled && q.latest && <p className="hint">It's invoiced, so it can't be amended.</p>}
           </section>
           {q.latest && q.id === current?.id && !settled && <SinceSent q={q} view={view} onMade={setPicked} />}
           {q.id === current?.id && <Records q={q} job={job} canEmail={byEmail} quiet={toSend || (onTheJob && (next === 'invoice' || next === 'paid'))} />}
@@ -328,7 +328,7 @@ function SinceBefore({ q, versions }: { q: QuoteView; versions: QuoteView[] }) {
     <section className="card version-changes" aria-label={`What changed since version ${before.version}`}>
       <h2>What changed since version {before.version}</h2>
       {none ? (
-        <p>Nothing in the lines or the discount: the same {money(q.totals.gross)}.</p>
+        <p>No changes yet: still {money(q.totals.gross)}, the same as version {before.version}.</p>
       ) : (
         <>
           <ul>

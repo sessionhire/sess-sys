@@ -124,7 +124,7 @@ function standingLine(d: AcceptPage, until: string): string {
     case 'declined':
       return `<p class="flash warn">This quote was turned down. To go ahead after all, get in touch and we'll look at it again.</p>`
     case 'replaced':
-      return `<p class="flash warn">There's a newer version of this quote. Use the link in the latest email, or get in touch.</p>`
+      return `<p class="flash warn">This quote has been updated. Use the link in our latest email, or get in touch.</p>`
     case 'lapsed':
       return `<p class="flash warn">The prices on this quote held until ${letterDay(until)}. Get in touch for an up-to-date quote.</p>`
     case 'draft':

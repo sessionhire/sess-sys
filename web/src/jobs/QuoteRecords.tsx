@@ -85,7 +85,7 @@ export function NewVersion({ q, onMade }: { q: QuoteView; onMade: (id: string) =
 
 /**
  * An amendment's line under its heading (ADR 0173): which version the client has, that it stays the quote until this one goes,
- * and Drop changes, which asks first and takes the draft away, so a slip on Amend quote is put right by the office itself.
+ * and Discard changes, which asks first and takes the draft away, so a slip on Amend quote is put right by the office itself.
  */
 export function Amending({ q, versions, onDropped }: { q: QuoteView; versions: readonly QuoteView[]; onDropped?: () => void }) {
   const [asking, setAsking] = useState(false)
@@ -99,13 +99,13 @@ export function Amending({ q, versions, onDropped }: { q: QuoteView; versions: r
   return (
     <div className="amending">
       <p className="hint">
-        Amending version {before.version}, which the client has. It stays the quote until this one is sent.
+        Changes to version {before.version}. The client still has version {before.version}, and it counts until you send this one.
       </p>
       {asking ? (
-        <Confirm question={`Drop version ${q.version} and its changes? Version ${before.version} stays as the client has it.`} yes="Drop changes" loss no="Keep amending" onYes={drop} onNo={() => setAsking(false)} />
+        <Confirm question={`Discard version ${q.version}? The client keeps version ${before.version} as it is.`} yes="Discard changes" loss no="Keep editing" onYes={drop} onNo={() => setAsking(false)} />
       ) : (
         <button type="button" className="link" onClick={() => setAsking(true)}>
-          Drop changes
+          Discard changes
         </button>
       )}
       <Refusal error={error} />
@@ -205,7 +205,7 @@ export function Records({ q, job, canEmail, quiet }: { q: QuoteView; job: JobVie
       {next === 'lost' && <InStep job={job} want="lost" />}
       {/* Accepting after the prices ran out (research/quoting.md, feature 4) is allowed, with a word first: they may not stand. */}
       {q.status === 'sent' && q.sentOn && validUntil(q, today) < today && (
-        <p className="warn-line">Its prices held until {dayLabel(validUntil(q, today))}. If the client accepts now, check they still stand, or start a new version.</p>
+        <p className="warn-line">Its prices held until {dayLabel(validUntil(q, today))}. If the client accepts now, check they still stand, or amend the quote.</p>
       )}
       {q.status === 'sent' && confirms && (
         <p className="hint">Their yes confirms the job: it goes on the jobs calendar and its kit is held.</p>

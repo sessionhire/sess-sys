@@ -127,7 +127,7 @@ describe("a quote's own link for the client (ADR 0121)", () => {
     const old = (await quote('v1')).acceptToken!
     await ok(app, m('quote.save', { id: 'v2', projectId: 'gala', lines: [line({ qty: 10 })], discountPct: 0, notes: '' }), m('quote.sent', { id: 'v2', on: today }))
     const page = await app.inject({ url: `/q/${old}` })
-    expect(page.body).toContain("There's a newer version of this quote")
+    expect(page.body).toContain("This quote has been updated")
     expect((await accept(old, { name: 'Aoife Byrne', agree: 'yes' })).statusCode).toBe(409)
     expect(await quote('v1')).toMatchObject({ status: 'sent' })
 

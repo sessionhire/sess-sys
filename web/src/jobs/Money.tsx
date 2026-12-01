@@ -165,7 +165,7 @@ function FollowRow({ f, what, chase, late, when, children }: { f: QuoteToFollow;
           {f.ranOut && (
             <>
               <br />
-              <span className="warn">Prices held until {dayLabel(f.ranOut)}: check they stand, or start a new version</span>
+              <span className="warn">Prices held until {dayLabel(f.ranOut)}: check they stand, or amend the quote</span>
             </>
           )}
         </p>
