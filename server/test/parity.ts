@@ -189,6 +189,7 @@ const CASES: Case[] = [
   c('person.upsert', { id: 'dara', name: 'Dara Quinn', kind: 'freelancer', email: 'dara@example.ie', phone: '+353861111111', skills: ['Audio', 'LX'], dayRateCents: 35000, notes: 'Prefers mornings', department: 'audio', level: 4, knownAs: 'D' }, { as: 'an edit' }),
   c('person.upsert', { id: 'niamh', name: 'Niamh Walsh', kind: 'freelancer', email: 'niamh@example.com', phone: null, skills: [], dayRateCents: null, notes: '' }, { as: 'someone new', ignore: ['linkToken'] }),
   c('person.level', { id: 'eimear', level: 5 }),
+  c('person.grade', { id: 'dara', skill: 'audio', grade: 4 }),
   c('person.role', { id: 'aoife', role: 'office' }),
   c('person.archive', { id: 'eimear', archived: true }, { before: [m('offer.cancel', { id: 'eimear-sound' })] }),
   c('person.contact', { id: 'eimear', phone: '+353869999999' }),

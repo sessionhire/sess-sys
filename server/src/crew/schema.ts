@@ -385,6 +385,9 @@ const MIGRATIONS: string[] = [
     changed_by  text NOT NULL DEFAULT ''
   );
   `,
+  // Grades by skill (ADR 0234), which took the level's place: under each skill in small letters, 1 to 5, or 0 where a grade
+  // was cleared. Empty on everyone until graded; an old level stands in until then (gradeOf), so nothing is rewritten here.
+  `ALTER TABLE people ADD COLUMN IF NOT EXISTS skill_grades jsonb NOT NULL DEFAULT '{}';`,
 ]
 
 export const CREW: Module = { versionTable: 'crew_schema_version', migrations: MIGRATIONS }

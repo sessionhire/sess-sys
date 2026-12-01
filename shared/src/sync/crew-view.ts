@@ -1,5 +1,6 @@
 import type { CommandArgs, Mutation } from '../commands.ts'
 import { irishToday } from '../calendar.ts'
+import { gradesAfter, withGrade } from '../grades.ts'
 import { certificatesAfter, companyAfter, daysBetween, emergencyOrNone, DEFAULT_LEVEL, departmentForRole, departmentOf, eachDay, HOLDING, LIVE, movedCallSpan, nameParts, namesAfter, offerDaysAfter, OPEN, tidyDepartment, tidyNeeds, type CrewCall, type CrewEntities, type Offer, type Person, type Unavailability } from '../crew.ts'
 import { applicantAsPerson, type Application } from '../applications.ts'
 import { certificateOf, type Document } from '../documents.ts'
@@ -63,6 +64,9 @@ function changed(a: object): Record<string, unknown> {
 
 /** A field set only when it has something in it, as the server sends a person (ADR 0228). */
 const given = <K extends string, V>(k: K, v: V | null | undefined): Partial<Record<K, V>> => (v ? ({ [k]: v } as Record<K, V>) : {})
+
+/** Grades as the server sends them: only once something is graded (ADR 0234). */
+const someGrades = (g: Record<string, number>) => (Object.keys(g).length ? g : undefined)
 
 /** A person synced before the profile existed (ADR 0025) reads as not archived, not approving leave, Level 1, with nothing else set. */
 const withDefaults = (p: Person): Person => ({
@@ -159,6 +163,8 @@ export function crewView(
       approvesLeave,
       department: a.department !== undefined ? (a.department ? tidyDepartment(a.department) : null) : (was?.department ?? null),
       level: a.level ?? was?.level ?? DEFAULT_LEVEL,
+      // As the server lays them (ADR 0234): those of skills still held.
+      skillGrades: someGrades(gradesAfter(a.skills, a.skillGrades ?? was?.skillGrades)),
       knownAs: a.knownAs !== undefined ? a.knownAs : (was?.knownAs ?? null),
       // As the server lays them (ADR 0028).
       certificates: certificatesAfter(was?.certificates, a.certificates),
@@ -203,6 +209,12 @@ export function crewView(
         const a = m.args as CommandArgs<'person.level'>
         const p = people.get(a.id)
         if (p) people.set(p.id, { ...p, level: a.level, pending: true })
+        break
+      }
+      case 'person.grade': {
+        const a = m.args as CommandArgs<'person.grade'>
+        const p = people.get(a.id)
+        if (p) people.set(p.id, { ...p, skillGrades: withGrade(p.skillGrades, a.skill, a.grade), pending: true })
         break
       }
       // A certificate's card saved or checked sets the certificate on the person, which holds its date (ADR 0029).

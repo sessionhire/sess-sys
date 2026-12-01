@@ -12,8 +12,12 @@ export const LEVELS = [0, 1, 2, 3, 4, 5] as const
 export const APPLICANT_LEVEL = 0
 export const DEFAULT_LEVEL = 1
 export const levelLabel = (level: number) => `Level ${level}`
-/** The level with "applicant" said for 0, where nothing else on the screen says it: the crew list, the card's select and the import's preview. */
-export const levelLine = (level: number) => (level === APPLICANT_LEVEL ? `${levelLabel(level)} (applicant)` : levelLabel(level))
+/**
+ * Since grades on skills took the level's place (ADR 0234) the number is no longer shown or set: it only says whether someone is
+ * vetted. "Applicant, not vetted" for 0 and nothing for anyone else, where nothing else on the screen says it: the crew list, their
+ * page and the import's preview. levelLabel stays for the history's older entries.
+ */
+export const vettingLine = (level: number) => (level === APPLICANT_LEVEL ? 'Applicant, not vetted' : '')
 
 /**
  * The older spellings of a department, read as the one the rest of the app uses (user flows of 13 November 2026, finding 8):

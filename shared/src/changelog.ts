@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.275.0',
+    date: '2026-12-01',
+    title: 'Grades on skills, in place of the level',
+    what: "Each of a person's skills now has its own grade: Trainee, Junior, Mid, Senior or Lead. On their page, under Details, press a skill and pick its grade; it saves at once, and the line under it says what that grade means so everyone grades alike. The crew list and the Offer picker say each skill's grade beside it. Grades are the office's own: crew never see them. The single Level is gone. All that's left of it is whether someone is vetted: an applicant stays out of Offer until you press Mark as vetted. Anyone who was above Level 1 starts with a grade on each skill (Level 2 Junior, 3 Mid, 4 and 5 Senior) for you to adjust. Still to come: grading one skill across everyone, and suggested crew for a role.",
+    prs: [509],
+    adrs: [234],
+  },
+  {
     version: '1.274.0',
     date: '2026-11-30',
     title: 'A few things hidden around the app',

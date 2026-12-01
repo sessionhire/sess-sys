@@ -79,7 +79,7 @@ test('on a phone a call is one line that opens on a tap, the picker narrows as y
   await expect(ronan).toHaveCount(0)
 
   // Offered to Maeve, who takes it on her link; confirmed, the call is filled.
-  await expect(maeve.locator('small')).toHaveText('Level 1 (audio, monitors)')
+  await expect(maeve.locator('small')).toHaveText('audio, monitors')
   await maeve.click()
   // Picked is listed under the box to offer it to, with others to add if wanted (review of 11 November 2026, finding 12).
   await expect(call.getByRole('list', { name: 'To offer it to' })).toContainText(`Maeve Doyle ${id}`)

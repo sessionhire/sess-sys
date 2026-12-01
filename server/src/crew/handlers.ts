@@ -3,6 +3,7 @@ import { whatsappSetting } from '../office/store.ts'
 import { reachOf } from '../whatsapp/whatsapp.ts'
 import { queueBooked, queueCallTime, queueNotNeeded } from '../whatsapp/follow-ups.ts'
 import { ADD_A_PHASE, certificateRefusal, certificatesAfter, companyAfter, emergencyOrNone, daysBetween, daysLabel, daysOffPhase, DEFAULT_LEVEL, MOVE_THE_PHASE, phaseDaysRule, departmentForRole, eachDay, RATES_REFUSAL, tidyDepartment, HOLDING, irishToday, LIVE, movedCallSpan, namesAfter, needsOf, offerDaysAfter, REPLY_BY_AFTER, STOPPED, tidyNeeds, roleCan, ROLE_LABELS, emailInUseRefusal, emailBackRefusal, hasEmail, holdsARole, OFFER_NOT_YOURS, offerRateFor, ownSharePct, QUOTE_SETTINGS_ID, OFFER_WAIT_GRACE_SECONDS, OFFER_WAIT_SECONDS, MAX_PHASE_DAYS, mayChangeWhoSignsIn, ownAddressRefusal, staffAddressRefusal, sameEmail, whoSignsInRefusal, type CommandArgs, type CrewCall, type Offer, type Person, type Role } from '@sh/shared'
+import { gradesAfter, skillKey, withGrade } from '@sh/shared'
 import { emit, emitRemoved, Refused, type Ctx } from '../kernel.ts'
 import type { Queryable } from '../db.ts'
 import { getPhase, getProject, namesForCall } from '../projects/store.ts'
@@ -25,6 +26,7 @@ import { awayFor, awayOn, getAway, getCall, getCalls, getOffer, getPerson, HAS_E
 type CrewCommand =
   | 'person.upsert'
   | 'person.level'
+  | 'person.grade'
   | 'person.newLink'
   | 'person.role'
   | 'person.archive'
@@ -412,6 +414,8 @@ export const crewHandlers: { [N in CrewCommand]: Handler<N> } = {
     if (a.kind !== 'staff' && was?.role === 'director') await keepADirector(ctx, a.id)
     const department = a.department !== undefined ? a.department : (was?.department ?? null)
     const level = a.level ?? was?.level ?? DEFAULT_LEVEL
+    // Grades go with their skills (ADR 0234): an edit that says nothing keeps them, less those of skills taken off.
+    const skillGrades = gradesAfter(a.skills, a.skillGrades ?? was?.skillGrades)
     const knownAs = a.knownAs !== undefined ? a.knownAs : (was?.knownAs ?? null)
     // The first and last name make the whole name; a whole name alone keeps the two they have, or is split.
     const names = namesAfter(a, was)
@@ -429,15 +433,15 @@ export const crewHandlers: { [N in CrewCommand]: Handler<N> } = {
     await ctx.tx.query(
       `INSERT INTO people (id, name, kind, email, phone, skills, day_rate_cents, notes, link_token, approves_leave,
                            department, level, known_as, certificates, company_name, company_vat_number, company_cro_number, first_name, last_name, name_checked,
-                           trades_as, vat_registered, home_address, emergency_contact, dietary)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25)
+                           trades_as, vat_registered, home_address, emergency_contact, dietary, skill_grades)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26)
        ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name, first_name = EXCLUDED.first_name, last_name = EXCLUDED.last_name, kind = EXCLUDED.kind, email = EXCLUDED.email,
          phone = EXCLUDED.phone, skills = EXCLUDED.skills, day_rate_cents = EXCLUDED.day_rate_cents, notes = EXCLUDED.notes,
          approves_leave = EXCLUDED.approves_leave, department = EXCLUDED.department, level = EXCLUDED.level, known_as = EXCLUDED.known_as,
          certificates = EXCLUDED.certificates, company_name = EXCLUDED.company_name, company_vat_number = EXCLUDED.company_vat_number,
          company_cro_number = EXCLUDED.company_cro_number, name_checked = EXCLUDED.name_checked, trades_as = EXCLUDED.trades_as,
          vat_registered = EXCLUDED.vat_registered, home_address = EXCLUDED.home_address, emergency_contact = EXCLUDED.emergency_contact,
-         dietary = EXCLUDED.dietary`,
+         dietary = EXCLUDED.dietary, skill_grades = EXCLUDED.skill_grades`,
       [
         a.id,
         names.name,
@@ -465,6 +469,7 @@ export const crewHandlers: { [N in CrewCommand]: Handler<N> } = {
         homeAddress,
         emergencyContact ? JSON.stringify(emergencyContact) : null,
         dietary,
+        JSON.stringify(skillGrades),
       ]
     )
     // The address replaced stays one they're found by, and the new one isn't listed twice (audit, 5 November 2026, finding 10).
@@ -484,6 +489,17 @@ export const crewHandlers: { [N in CrewCommand]: Handler<N> } = {
     // The archived list is kept as it was, as offers are.
     if (person.archived) throw new Refused({ code: 'conflict', message: `${person.name} has been archived. Bring them back on the Crew tab to change their level.` })
     await ctx.tx.query('UPDATE people SET level = $2 WHERE id = $1', [a.id, a.level])
+    await emit(ctx, 'person', a.id, await getPerson(ctx.tx, a.id))
+  },
+
+  async 'person.grade'(ctx, a) {
+    const person = await getPerson(ctx.tx, a.id)
+    if (!person) throw new Refused({ code: 'not-found', message: 'That person no longer exists.' })
+    if (person.archived) throw new Refused({ code: 'conflict', message: `${person.name} has been archived. Bring them back on the Crew tab to grade them.` })
+    // Only what they do is graded: a skill taken off on another device since is said, not quietly graded.
+    if (!person.skills.some((s) => skillKey(s) === skillKey(a.skill)))
+      throw new Refused({ code: 'conflict', message: `${a.skill} is no longer one of ${person.name}'s skills. Add it under Change details first.` })
+    await ctx.tx.query('UPDATE people SET skill_grades = $2 WHERE id = $1', [a.id, JSON.stringify(withGrade(gradesAfter(person.skills, person.skillGrades), a.skill, a.grade))])
     await emit(ctx, 'person', a.id, await getPerson(ctx.tx, a.id))
   },
 
