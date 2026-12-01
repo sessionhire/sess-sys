@@ -79,9 +79,22 @@ puts the people who are that good, and free, in front of it.
     sent a call's either, and only those who change crew, and are sent grades, see the field.
 18. A role nobody left to ask has as a skill says so, with a link to that skill's page to add the people who do it.
 
-## Still to come (Colly's go)
+## Step 4, 1 December 2026: who is free, on a quote's crew lines (1.279.0)
 
-- Who is free at that grade, on the quote's crew lines.
+Colly's go, 1 December. A quote prices crew before anyone is asked; this says, while it is being priced, whether they can
+be found.
+
+19. **Under each crew line of a draft quote**, where a kit line says what is short: how many people have the line's role
+    as a skill, at the grade its call needs, with nothing in the way on its days (no day off, not booked on or offered
+    another job), and the first three by name, highest grade first. A line built from a call uses that call's days and
+    grade and leaves out whoever is already on it; a line typed in uses the job's days at any grade. The grade stays on
+    the call: a quote line carries none of its own.
+20. **Quiet when there are enough, amber when there are too few or none**, with how many more could do it below the grade
+    or not graded yet. A role nobody has as a skill says nothing until its line is opened, where it links to that skill's
+    page: live, most people have no skills yet and most calls are for "Crew", so anything louder would turn every quote
+    amber and teach the office to ignore it.
+21. It counts and names; it never picks, holds or asks anyone. Travel, subsistence and accommodation lines, and jobs whose
+    days are past, say nothing.
 
 ## Consequences
 

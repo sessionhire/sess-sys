@@ -70,6 +70,7 @@ import { client } from '../sync.ts'
 import { useLate } from '../useLate.ts'
 import { GetFile } from '../GetFile.tsx'
 import { useToday } from '../view.ts'
+import { CrewNote } from './CrewNote.tsx'
 import { glideTo } from '../glide.ts'
 import { useUnderTop } from '../useUnderTop.ts'
 import { usePhone } from '../foot.tsx'
@@ -945,7 +946,7 @@ export function Draft({ q, view, job, onPrint, printing }: { q: QuoteView; view:
       )
     const setTotal = done && under.length && underDone.every(Boolean) ? lineCents(done) + underDone.reduce((t, u) => t + lineCents(u!), 0) : undefined
     const included = !!done && !needsPrice(done, good) && done.unitCents === 0 && !!l.under
-    const kit = done && <KitNote l={done} checks={checks} items={under.length ? undefined : m.package(l.packageId ?? '')?.items} names={(id) => shownName(view.warehouse.models.find((x) => x.id === id))} onHire={l.modelId ? (k) => hireIn(l, k) : undefined} full={open === l.id} span={job.span} />
+    const kit = done && (done.kind === 'crew' ? <CrewNote l={done} crew={view.crew} job={job} today={today} full={open === l.id} /> : <KitNote l={done} checks={checks} items={under.length ? undefined : m.package(l.packageId ?? '')?.items} names={(id) => shownName(view.warehouse.models.find((x) => x.id === id))} onHire={l.modelId ? (k) => hireIn(l, k) : undefined} full={open === l.id} span={job.span} />)
     const cost = done ? costOf(done) : undefined
     return open !== l.id ? (
       <div key={l.id} className="quote-line-row">
