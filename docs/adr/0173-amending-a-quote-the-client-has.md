@@ -66,7 +66,7 @@ until then it held the job back.
 ## Amended 1 December 2026: the words
 
 Colly asked for the wording in this flow to be reviewed and took every
-change (1.278.1, #513). "Amend" had pointed two ways: the Jobs list said
+change (1.280.1, #513). "Amend" had pointed two ways: the Jobs list said
 "Version 2 being amended" while the draft said "Amending version 1". Amend
 quote is now only the button; after it the new version is "version 2, with
 the changes", not sent yet:

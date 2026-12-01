@@ -28,11 +28,27 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
-    version: '1.278.1',
+    version: '1.280.1',
     date: '2026-12-01',
     title: 'Clearer words when a quote is changed',
     what: 'The words around a changed quote now say one thing everywhere. Amend quote is the button; after it, the Jobs list and Board say "Version 2 not sent yet", the quote task says "Send version 2: the client still has version 1", and the new version says it holds changes to version 1, which still counts until you send it. Drop changes is now Discard changes (Keep editing to back out), and the Confirmed task offers Finish version 2. Where prices have run out or a quote was turned down, the way on is to amend the quote, and a client opening an older link is told the quote has been updated, without version numbers.',
     prs: [513],
+  },
+  {
+    version: '1.280.0',
+    date: '2026-12-01',
+    title: 'Set each role up once, on Crew › Roles',
+    what: 'Crew has a new page, Roles, under Also here. It lists every role you price or have asked crew for. Open one and set, in one place: its price a day to the client, the day rate its crew are paid, the grade it needs, its department and the certificates its crew need. From then on, Add a role on a job fills these in as soon as you type the role, and you can still change any of them for that job. A draft quote also costs a crew line at the role’s day rate until someone is booked, so its margin is not blank. These are starting points, not rules: nothing already added, offered or quoted changes. The price list in Money still shows each role’s price and points here for the rest.',
+    prs: [516],
+    adrs: [235],
+  },
+  {
+    version: '1.279.0',
+    date: '2026-12-01',
+    title: 'A quote’s crew lines say who is free',
+    what: 'On a draft quote, each crew line now says under it how many people who do that role are free on its days, at the grade the role asks for, and names the first few: “2 free at Senior or above on its days, for the 2 needed: Tomás and Aoife.” It turns amber when there are too few or nobody, and says how many more could do it below the grade or not graded yet. Someone with a day off, or booked on or offered another job that day, is not counted as free. A role nobody has as a skill yet says nothing until you open the line, where a link takes you to add the people who do it. It only counts: nobody is picked, held or told anything.',
+    prs: [514],
+    adrs: [234],
   },
   {
     version: '1.278.0',

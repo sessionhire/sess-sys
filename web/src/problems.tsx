@@ -277,6 +277,8 @@ function describer(view: View): (m: Mutation) => string {
         return `Remove the package ${pkg(a.id)}`
       case 'price.role':
         return `Price ${str(a.role, 'a crew role')}`
+      case 'role.defaults':
+        return `Set what ${str(a.role, 'a crew role')} starts with`
       case 'price.client':
         return `Set ${client(a.clientId)}'s usual discount`
       case 'cost.paid':

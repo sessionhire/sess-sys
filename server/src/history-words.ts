@@ -979,6 +979,14 @@ export function describe(command: string, a: Data, look: Look, left?: Data, from
     }
     case 'price.role':
       return a.dayCents === null ? `Took ${text(a.role, 'a role')} off the price list, to quote it at its booked rate` : `Set the day price for ${text(a.role, 'a role')}`
+    case 'role.defaults': {
+      const parts: string[] = []
+      if (a.payCents !== undefined) parts.push(a.payCents === null ? 'no day rate' : !rates ? 'the day rate' : `day rate to ${euro(a.payCents as number)}`)
+      if (a.gradeNeeded !== undefined) parts.push(isGrade(a.gradeNeeded) && a.gradeNeeded >= 2 ? `grade needed to ${gradeNeededWords(a.gradeNeeded)}` : 'any grade')
+      if (a.department !== undefined) parts.push(typeof a.department === 'string' && a.department ? `department to ${clip(a.department)}` : 'the department its name suggests')
+      if (a.needsCertificates !== undefined) parts.push(needsIn(a.needsCertificates).length ? `certificates needed to ${needsLabel(needsIn(a.needsCertificates))}` : 'no certificates needed')
+      return `Changed what a call for ${typeof a.role === 'string' && a.role.trim() ? clip(a.role.trim().replace(/\s+/g, ' ')) : 'a role'} starts with: ${inWords(parts)}`
+    }
     case 'price.client':
       return a.pct === null ? `Took ${client(a.clientId)}'s discount off` : `Set ${client(a.clientId)}'s discount`
     case 'cost.paid': {

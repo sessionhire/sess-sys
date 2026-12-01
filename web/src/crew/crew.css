@@ -384,3 +384,9 @@ body:has(.foot-dock:not(:empty)) { padding-bottom: calc(68px + 112px + env(safe-
 .app .suggested-group li > button { flex: none; min-height: 44px; }
 .app .suggested-top { justify-self: start; min-height: 44px; max-width: 100%; white-space: normal; text-align: start; }
 @media (max-width: 639px) { .app .suggested-top { justify-self: stretch; } }
+
+/* Crew › Roles (ADR 0235): the skills list's rows, with what's set for the role under its name. */
+.crew .skill-list.role-list a { grid-template-columns: minmax(0, 1fr) auto; row-gap: var(--ds-space-half); }
+.crew .skill-list.role-list a .role-set { grid-column: 1; font-size: var(--text-hint); white-space: normal; overflow-wrap: anywhere; }
+.crew .skill-list.role-list a .chevron { grid-column: 2; grid-row: 1 / span 2; align-self: center; }
+.roles-page .grid-form label small { display: block; color: var(--muted); font-size: var(--text-hint); font-weight: 400; }

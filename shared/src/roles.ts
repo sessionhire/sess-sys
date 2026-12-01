@@ -252,6 +252,7 @@ export const COMMAND_NEEDS: Record<CommandName, Ability> = {
   'package.save': 'money',
   'package.remove': 'money',
   'price.role': 'money',
+  'role.defaults': 'money',
   'price.client': 'money',
   'cost.paid': 'money',
 

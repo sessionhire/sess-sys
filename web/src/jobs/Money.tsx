@@ -1040,7 +1040,10 @@ export function PricesScreen({ view }: { view: View }) {
 
       <section className="card" aria-label="Crew">
         <Heading icon="people">Crew</Heading>
-        <p className="hint">A day's price for each role, to the client. A role with none is quoted at the rate its crew were asked for at.</p>
+        <p className="hint">
+          A day's price for each role, to the client. A role with none is quoted at the rate its crew were asked for at. What a role's crew are paid, the grade it needs, its department and its
+          certificates are set on <a href="#crew/roles">Crew › Roles</a>.
+        </p>
         {m.roles.map((r) => (
           <PriceRow
             key={`${r.role} ${r.cents}`}
