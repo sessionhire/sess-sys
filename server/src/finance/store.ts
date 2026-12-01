@@ -1,3 +1,4 @@
+import { tidyNeeds } from '@sh/shared'
 import { DEFAULT_CREW_PER_CAR, QUOTE_SETTINGS_ID, type ClientDiscount, type CostPaid, type Department, type Package, type PackageItem, type ProductPrice, type Quote, type QuoteEmail, type QuoteSettings, type RateRule, type RolePrice } from '@sh/shared'
 import { randomBytes } from 'node:crypto'
 import type { Queryable } from '../db.ts'
@@ -111,8 +112,23 @@ export async function getPackage(q: Queryable, id: string): Promise<Package | un
 }
 
 export async function getRolePrice(q: Queryable, id: string): Promise<RolePrice | undefined> {
-  const { rows } = await q.query<{ id: string; role: string; day_cents: number }>('SELECT id, role, day_cents FROM role_prices WHERE id = $1', [id])
-  return rows[0] ? { id: rows[0].id, role: rows[0].role, dayCents: rows[0].day_cents } : undefined
+  const { rows } = await q.query<{ id: string; role: string; day_cents: number | null; pay_cents: number | null; grade_needed: number | null; department: string | null; needs_certificates: string[] | null }>(
+    'SELECT id, role, day_cents, pay_cents, grade_needed, department, needs_certificates FROM role_prices WHERE id = $1',
+    [id]
+  )
+  const r = rows[0]
+  if (!r) return undefined
+  // Only what's set is sent (ADR 0235), so a role with a price alone is sent as it always was.
+  const needsCertificates = tidyNeeds(r.needs_certificates)
+  return {
+    id: r.id,
+    role: r.role,
+    dayCents: r.day_cents,
+    ...(r.pay_cents != null ? { payCents: r.pay_cents } : {}),
+    ...(r.grade_needed != null ? { gradeNeeded: r.grade_needed } : {}),
+    ...(r.department ? { department: r.department } : {}),
+    ...(needsCertificates.length ? { needsCertificates } : {}),
+  }
 }
 
 export async function getClientDiscount(q: Queryable, clientId: string): Promise<ClientDiscount | undefined> {

@@ -28,11 +28,19 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
-    version: '1.279.1',
+    version: '1.280.1',
     date: '2026-12-01',
     title: 'More of the quote on a phone',
     what: 'The figures that stay at the top of a quote while you work on it take about half the room they did on a phone. Before VAT, Total and Margin sit side by side, each with its small label over it, and the margin percentage rides on its label. The Send quote button there is gone when the same press is already at the foot of the screen, so it is no longer shown twice. Nothing about how a quote is worked out or sent has changed.',
     prs: [515],
+  },
+  {
+    version: '1.280.0',
+    date: '2026-12-01',
+    title: 'Set each role up once, on Crew › Roles',
+    what: 'Crew has a new page, Roles, under Also here. It lists every role you price or have asked crew for. Open one and set, in one place: its price a day to the client, the day rate its crew are paid, the grade it needs, its department and the certificates its crew need. From then on, Add a role on a job fills these in as soon as you type the role, and you can still change any of them for that job. A draft quote also costs a crew line at the role’s day rate until someone is booked, so its margin is not blank. These are starting points, not rules: nothing already added, offered or quoted changes. The price list in Money still shows each role’s price and points here for the rest.',
+    prs: [516],
+    adrs: [235],
   },
   {
     version: '1.279.0',

@@ -277,6 +277,15 @@ const MIGRATIONS: string[] = [
     FROM product_prices
    ORDER BY model_id;
   `,
+  // What a call for a role starts with (ADR 0235), beside its price to the client: the day rate its crew are asked for at,
+  // the grade it needs, its department and the certificates its crew need. A role can now have these and no price.
+  `
+  ALTER TABLE role_prices ALTER COLUMN day_cents DROP NOT NULL;
+  ALTER TABLE role_prices ADD COLUMN IF NOT EXISTS pay_cents integer CHECK (pay_cents >= 0);
+  ALTER TABLE role_prices ADD COLUMN IF NOT EXISTS grade_needed smallint CHECK (grade_needed BETWEEN 2 AND 5);
+  ALTER TABLE role_prices ADD COLUMN IF NOT EXISTS department text;
+  ALTER TABLE role_prices ADD COLUMN IF NOT EXISTS needs_certificates jsonb NOT NULL DEFAULT '[]';
+  `,
 ]
 
 export const FINANCE: Module = { versionTable: 'finance_schema_version', migrations: MIGRATIONS }

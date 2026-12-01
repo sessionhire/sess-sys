@@ -3,6 +3,26 @@
 Newest first. Each entry says what changed, what was checked, and what is
 waiting on someone.
 
+## 1 December 2026: each role set up once, on Crew › Roles
+
+**Done (1.280.0, #516, [ADR 0235](adr/0235-what-a-role-starts-with.md))**
+
+Colly: a section on Crew to set specifics for each role when quoted, such as
+its default day rate. Colly chose that a role holds its price to the client,
+the day rate its crew are paid, the grade it needs, its department and its
+certificates.
+
+- Crew › Roles lists every role priced or asked for, with what is set. A
+  role's own page sets all five with one Save.
+- Add a role on a job fills them in once the role is typed; each can still
+  be changed there. What is already typed is never overwritten.
+- A draft quote costs a crew line at the role's day rate until someone is
+  booked.
+- Defaults, never rules: nothing already added, offered or quoted changes.
+- Checked: server tests for keeping, changing and clearing each; browser
+  tests at 390, 320 and 1280 px wide.
+
+
 ## 1 December 2026: grades on skills, in place of the level
 
 **Done (1.275.0, #509, [ADR 0234](adr/0234-grades-on-skills-in-place-of-a-level.md), step 1 of 4)**
