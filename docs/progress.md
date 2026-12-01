@@ -26,9 +26,27 @@ Senior, Lead.
   at 390 and 320 px wide. The test company's holiday no longer crosses the
   year end, which had failed every server run from 1 December.
 
-**Open (each on Colly's go):** grade one skill across everyone on Crew ›
-Skills; the grade a role needs, with suggested crew in Offer; who is free at
-that grade on a quote's crew lines.
+**Step 2 (1.277.0, #511): one skill across everyone.** Crew › Skills lists
+every skill with how many have it and how many are left to grade, the most
+first. A skill's page has a row a person with the five grades, a press each,
+and adds someone who does it but is not listed.
+
+**Step 3 (1.278.0, #512): the grade a role needs, and suggested crew.**
+
+- Add a role and Change the call ask for Grade needed: Any, Junior, Mid,
+  Senior or Lead, meaning that or above, with how many of those who do the
+  role are graded that high. The call's line says it.
+- Offer lists who suits the role above its search: Suggested (at the grade
+  and free on its days, highest grade first), Could do it (below the grade
+  or not graded), Not free (with why). Pick on each row, and Pick the top N
+  for the places not yet asked for.
+- Nobody is ever picked for the office, and nothing goes until Offer is
+  pressed. The grade rules nobody out, and crew are not sent it.
+- Checked: server tests for the grade kept, changed, cleared and refusing
+  nobody; browser tests at 390, 320 and 1280 px wide.
+
+**Open (on Colly's go):** who is free at that grade on a quote's crew
+lines.
 
 ## 30 November 2026: several things in one photo on a freelancer's link
 

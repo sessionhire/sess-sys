@@ -170,6 +170,9 @@ describe('what each role reads', () => {
 
   it("leaves rates out of calls and others' offers, and amounts out of others' timesheets", () => {
     expect(callAsRead(call('c'), crew)).toMatchObject({ dayRateCents: null, rateHidden: true })
+    // The grade a role needs goes with people's grades (ADR 0234): crew aren't sent it.
+    expect('gradeNeeded' in callAsRead(call('c', { gradeNeeded: 4 }), crew)).toBe(false)
+    expect(callAsRead(call('c', { gradeNeeded: 4 }), readingFor('office')).gradeNeeded).toBe(4)
     expect(offerAsRead(offer('o', 'other'), crew)).toMatchObject({ dayRateCents: null, counterRateCents: null, rateHidden: true })
     expect(offerAsRead(offer('o', own), crew)).toEqual(offer('o', own))
     const sheet = {
