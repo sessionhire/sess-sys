@@ -5,7 +5,7 @@ waiting on someone.
 
 ## 1 December 2026: each role set up once, on Crew › Roles
 
-**Done (1.280.0, #515, [ADR 0235](adr/0235-what-a-role-starts-with.md))**
+**Done (1.280.0, #516, [ADR 0235](adr/0235-what-a-role-starts-with.md))**
 
 Colly: a section on Crew to set specifics for each role when quoted, such as
 its default day rate. Colly chose that a role holds its price to the client,
