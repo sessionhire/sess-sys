@@ -20,6 +20,7 @@ export function CrewViews({ view, current }: { view: View; current: string }) {
   const today = useToday()
   const { me } = useMe(view)
   const mayCrew = useAccess().can('crew')
+  const mayMoney = useAccess().can('money')
   // A head's own department's, as the page starts on them (audit, 5 November 2026, finding 6).
   const department = useMyDepartment()
   const calls = mayCrew ? crewToCheck(view, today, department) : 0
@@ -42,6 +43,8 @@ export function CrewViews({ view, current }: { view: View; current: string }) {
       more={[
         // Grading a skill across everyone (ADR 0234): the office's, as grades are.
         ...(mayCrew ? [{ key: 'skills', href: '#crew/skills', label: 'Skills' }] : []),
+        // What each role starts from when quoted or asked for (ADR 0235): for those who set prices.
+        ...(mayMoney ? [{ key: 'roles', href: '#crew/roles', label: 'Roles' }] : []),
         { key: 'leave', href: '#crew/leave', label: 'Leave', count: leave },
         ...(view.office.useTimesheets ? [{ key: 'timesheets', href: '#crew/timesheets', label: 'Timesheets', count: timesheets }] : []),
         // The leaderboard (ADR 0227): everyone who signs in sees it, unless a director has turned it off.

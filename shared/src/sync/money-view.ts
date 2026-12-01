@@ -1,5 +1,6 @@
 import type { CommandArgs, Mutation } from '../commands.ts'
-import { daysBetween, eachDay, tradesAs } from '../crew.ts'
+import { daysBetween, eachDay, tidyDepartment, tidyNeeds, tradesAs, type CertificateKind } from '../crew.ts'
+import { isGrade, type Grade } from '../grades.ts'
 import { irishToday } from '../day.ts'
 import { STOPPED } from '../jobs.ts'
 import { DEFAULT_CREW_PER_CAR } from '../travel.ts'
@@ -12,6 +13,7 @@ import {
   moneyMonth,
   quoteTotals,
   roleKey,
+  roleHasDefaults,
   VAT_LABELS,
   VAT_RATES,
   vatPeriodOf,
@@ -121,6 +123,14 @@ export interface OwedBy {
   quotes: { job: JobView; quote: QuoteView }[]
 }
 
+/** What a call for a role starts with, as far as it's set (ADR 0235). */
+export interface RoleDefaults {
+  payCents?: number
+  gradeNeeded?: Grade
+  department?: string
+  needsCertificates: CertificateKind[]
+}
+
 export interface MoneyView {
   /** A job's versions, newest first. */
   quotesOf(jobId: string): QuoteView[]
@@ -141,6 +151,8 @@ export interface MoneyView {
   pricePending(kind: 'product' | 'role' | 'client', key: string): boolean
   /** Every role with a price, and every role crew have been asked for, by name. */
   roles: { role: string; cents: number | undefined; booked: number | undefined }[]
+  /** What a call for a role starts with (ADR 0235): what's set for it, each left out until it is. */
+  roleDefaults(role: string): RoleDefaults
   /**
    * The day rate a crew line's crew are booked at (ADR 0089): its crew call's, with those holding a place at their own rate (ADR 0167), else the rate anyone's been booked at
    * for its role; undefined when nobody has.
@@ -330,8 +342,30 @@ export function moneyView(
       case 'price.role': {
         const a = m.args as CommandArgs<'price.role'>
         const key = roleKey(a.role)
-        if (a.dayCents === null) roles.delete(key)
-        else roles.set(key, { id: key, role: a.role.trim().replace(/\s+/g, ' '), dayCents: a.dayCents, pending: true })
+        const next = { ...roles.get(key), id: key, role: a.role.trim().replace(/\s+/g, ' '), dayCents: a.dayCents, pending: true }
+        // With nothing else set for the role (ADR 0235), no price is no record.
+        if (roleHasDefaults(next)) roles.set(key, next)
+        else roles.delete(key)
+        gone.role.add(key)
+        break
+      }
+      case 'role.defaults': {
+        const a = m.args as CommandArgs<'role.defaults'>
+        const key = roleKey(a.role)
+        const was = roles.get(key)
+        const next = {
+          dayCents: null,
+          ...was,
+          id: key,
+          role: was?.role ?? a.role.trim().replace(/\s+/g, ' '),
+          ...(a.payCents !== undefined ? { payCents: a.payCents } : {}),
+          ...(a.gradeNeeded !== undefined ? { gradeNeeded: a.gradeNeeded } : {}),
+          ...(a.department !== undefined ? { department: a.department ? tidyDepartment(a.department) : null } : {}),
+          ...(a.needsCertificates !== undefined ? { needsCertificates: tidyNeeds(a.needsCertificates) } : {}),
+          pending: true,
+        }
+        if (roleHasDefaults(next)) roles.set(key, next)
+        else roles.delete(key)
         gone.role.add(key)
         break
       }
@@ -503,7 +537,7 @@ export function moneyView(
 
   // Who's been asked for, so a role can be priced before anyone is booked at it.
   const roleList = new Map<string, { role: string; cents: number | undefined; booked: number | undefined }>()
-  for (const r of roles.values()) roleList.set(r.id, { role: r.role, cents: r.dayCents, booked: undefined })
+  for (const r of roles.values()) roleList.set(r.id, { role: r.role, cents: r.dayCents ?? undefined, booked: undefined })
   for (const c of crew.calls) {
     const key = roleKey(c.role)
     const known = roleList.get(key)
@@ -553,7 +587,16 @@ export function moneyView(
     productRate: () => PRODUCT_RULE,
     packages: [...packages.values()].sort((a, b) => a.name.localeCompare(b.name, 'en-IE')),
     package: (id) => packages.get(id),
-    rolePrice: (role) => roles.get(roleKey(role))?.dayCents,
+    rolePrice: (role) => roles.get(roleKey(role))?.dayCents ?? undefined,
+    roleDefaults: (role) => {
+      const r = roles.get(roleKey(role))
+      return {
+        ...(r?.payCents != null ? { payCents: r.payCents } : {}),
+        ...(isGrade(r?.gradeNeeded) && r.gradeNeeded >= 2 ? { gradeNeeded: r.gradeNeeded } : {}),
+        ...(r?.department ? { department: r.department } : {}),
+        needsCertificates: tidyNeeds(r?.needsCertificates),
+      }
+    },
     discountOf: (clientId) => (clientId ? discounts.get(clientId)?.pct : undefined),
     pricePending: (kind, key) => (kind === 'product' ? gone.product.has(key) : kind === 'role' ? gone.role.has(roleKey(key)) : gone.client.has(key)),
     roles: [...roleList.values()].sort((a, b) => a.role.localeCompare(b.role, 'en-IE')),
@@ -570,7 +613,10 @@ export function moneyView(
       if (call?.dayRateCents != null) return call.dayRateCents
       // "Audio tech (Show)": the role, without the phase it's for.
       const role = (w: string) => roleList.get(roleKey(w))?.booked
-      return role(line.what) ?? role(line.what.replace(/\s*\([^)]*\)$/, ''))
+      // Nobody asked for it at a rate yet: what its crew are usually asked for at (ADR 0235).
+      const usual = (w: string) => roles.get(roleKey(w))?.payCents ?? undefined
+      const bare = line.what.replace(/\s*\([^)]*\)$/, '')
+      return role(line.what) ?? role(bare) ?? usual(line.what) ?? usual(bare)
     },
     jobs: jobList,
     job: (jobId) => jobMoney.get(jobId),

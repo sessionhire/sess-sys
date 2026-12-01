@@ -42,6 +42,7 @@ export const BUY: Step = { href: '#stock/buy', label: 'Purchase list' }
 export const LABELS: Step = { href: '#stock/labels', label: 'Labels' }
 export const PEOPLE: Step = { href: '#crew/people', label: 'People', up: 'All people' }
 export const SKILLS: Step = { href: '#crew/skills', label: 'Skills', up: 'All skills' }
+export const ROLES: Step = { href: '#crew/roles', label: 'Roles', up: 'All roles' }
 export const TIMESHEETS: Step = { href: '#crew/timesheets', label: 'Timesheets' }
 
 export interface Trail {
