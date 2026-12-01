@@ -37,10 +37,14 @@ export const today = irishToday()
 export const day = (n: number) => addDays(today, n)
 /** A two-day leave span of working days on or after day n, so it holds weekdays whatever today is (audit 20 Oct, finding 57). */
 export const leaveSpanFrom = (n: number): { start: string; end: string } => {
-  const [start, end] = workingDays(day(n), day(n + 14))
-  return { start: start!, end: end! }
+  const days = workingDays(day(n), day(n + 21))
+  // A request can't cross the year end, so both days are in one year: the later one when the first two straddle it.
+  const at = days.findIndex((d, i) => days[i + 1]?.slice(0, 4) === d.slice(0, 4))
+  return { start: days[at]!, end: days[at + 1]! }
 }
 export const year = Number(today.slice(0, 4))
+/** The year the company's holiday falls in: next year once today is in December. */
+export const holYear = Number(leaveSpanFrom(30).start.slice(0, 4))
 
 export function m<N extends CommandName>(name: N, args: CommandInput<N>): Mutation {
   return { id: newId(), name, args, createdAt: new Date().toISOString() } as Mutation
@@ -146,6 +150,8 @@ export async function company(more: { documentStore?: BackupStore } = {}) {
     m('price.product', { modelId: 'y10p', dayCents: 4500 }),
     m('leave.open', { year, by: 'aoife' }),
     m('leave.allowance', { personId: 'aoife', year, days: 21, carriedOver: 0, note: '', by: 'cian' }),
+    // Near the year end the holiday is in the year after, which has to be open to ask for it.
+    ...(holYear > year ? [m('leave.open', { year: holYear, by: 'aoife' }), m('leave.allowance', { personId: 'aoife', year: holYear, days: 21, carriedOver: 0, note: '', by: 'cian' })] : []),
     m('leave.request', { id: 'hol', personId: 'aoife', type: 'annual', ...leaveSpanFrom(30), note: '' }),
     m('unavailability.add', { id: 'away', personId: 'eimear', start: day(10), end: day(11), note: '' }),
     m('fault.report', { id: 'f1', kind: 'damaged', assetId: 'a2', modelId: 'y10p', qty: 1, projectId: null, usable: true, note: 'Grille dented', at: new Date().toISOString() }),
