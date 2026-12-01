@@ -637,13 +637,35 @@ a.blk:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .quote-screen .quote-summary .figure.lead b { font-size: var(--text-title); }
 .quote-screen .quote-summary .figure.bad b { color: var(--bad); }
 .quote-screen .quote-summary .figure .pct { color: var(--muted); font-size: var(--text-small); }
-.quote-screen .quote-summary .send-state { margin-left: auto; display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--ds-space-2) var(--ds-space-3); }
+.quote-screen .quote-summary .send-state { justify-self: end; display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--ds-space-2) var(--ds-space-3); }
 .quote-screen .quote-summary .save-state { font-size: var(--text-small); color: var(--muted); }
 .quote-screen .quote-summary .save-state .link.quiet { margin-block: calc(-1 * var(--ds-space-3)); font-size: var(--text-small); }
 .quote-screen .quote-summary .send-now { margin-block: 0; }
 .quote-screen .quote-summary .chips { display: flex; flex-wrap: wrap; gap: var(--ds-space-2); }
 .quote-screen .quote-summary .chip { position: relative; min-height: 32px; padding: var(--ds-space-half) var(--ds-space-3); border: 1px solid var(--warn); border-radius: var(--radius-full); background: var(--warn-soft); color: var(--warn); font-size: var(--text-pill); font-weight: 700; }
 .quote-screen .quote-summary .chip::before { content: ''; position: absolute; inset: -6px 0; }
+/* The figures on the left and the save state with Send on the right, on one row, and the chips under both. */
+@media (min-width: 640px) {
+  .quote-screen .quote-summary { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+  .quote-screen .quote-summary .chips { grid-column: 1 / -1; }
+}
+/* A phone keeps the readout to two short rows so the quote has the screen (Colly, 1 December 2026): the figures side by side, each
+   its small label over its amount, two to a row on the narrowest phones; then the chips with the save state at their right. Send is
+   left to Next in the foot when Next is this draft's own Send (ADR 0166), the same press drawn twice; any other Next keeps it here. */
+@media (max-width: 639px) {
+  .quote-screen .quote-summary { grid-template-columns: minmax(0, 1fr) auto; gap: var(--ds-space-1) var(--ds-space-3); align-items: center; padding-block: var(--ds-space-2); }
+  .quote-screen .quote-summary .figures { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fit, minmax(6rem, 1fr)); gap: var(--ds-space-1) var(--ds-space-3); align-items: start; }
+  .quote-screen .quote-summary .figure { display: flex; gap: 0 var(--ds-space-1); line-height: 1.25; }
+  .quote-screen .quote-summary .figure.lead b { font-size: inherit; }
+  /* The margin's percentage rides on its label's line, the amount takes a line of its own, and "own kit not costed" goes under it. */
+  .quote-screen .quote-summary .figure b { order: 1; flex-basis: 100%; }
+  .quote-screen .quote-summary .figure a.pct { order: 2; }
+  .quote-screen .quote-summary .figure .pct { font-size: var(--text-pill); }
+  .quote-screen .quote-summary .wide-only { display: none; }
+  .quote-screen .quote-summary .send-state { grid-column: 2; grid-row: 2; }
+  .quote-screen .quote-summary .chips { grid-column: 1; grid-row: 2; }
+  :root:has(.next-dock [data-draft-send]) .quote-screen .quote-summary .send-now { display: none; }
+}
 @media (hover: hover) {
   .quote-screen .quote-summary .chip:hover { border-color: var(--warn); }
 }
@@ -1415,7 +1437,7 @@ dialog.screen-sheet .screen-three { display: flex; flex-wrap: wrap; gap: var(--d
 /* What it takes: the screen's figures, how it hangs or stands, then the kit, a row to a part. */
 .screen-answer { display: grid; gap: var(--group); align-content: start; min-width: 0; padding-top: var(--section); border-top: 1px solid var(--line); }
 dialog.screen-sheet .screen-answer > h3 { margin: 0; font-size: var(--text-pill); font-weight: 700; line-height: var(--ds-text-label-leading); text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
-.screen-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(6.5rem, 1fr)); gap: var(--ds-space-3) var(--ds-space-4); margin: 0; }
+.screen-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(6rem, 1fr)); gap: var(--ds-space-3) var(--ds-space-4); margin: 0; }
 .screen-facts > div { min-width: 0; }
 .screen-facts dt { font-size: var(--text-hint); color: var(--muted); }
 .screen-facts dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }

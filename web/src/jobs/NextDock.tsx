@@ -155,7 +155,7 @@ export function NextDock({
 
   const prep = steps.steps.find((s) => s.key === 'prep')
   /** What to press for the task, or why there's nothing to. */
-  let press: { label: string; href?: string; onPress?: () => void; done?: Done; pdf?: string; busy?: boolean } | undefined
+  let press: { label: string; href?: string; onPress?: () => void; done?: Done; pdf?: string; busy?: boolean; draft?: boolean } | undefined
   let why: string | undefined
   // A finished quote is sent from Next (ADR 0166), first version or a later one: on the Quote tab it's the draft's own Send,
   // which opens the email to the client with the PDF attached, or gets the numbered PDF while quotes don't go by email; from
@@ -165,7 +165,7 @@ export function NextDock({
   const pdf = draft ? serverUrl(`/api/quotes/${encodeURIComponent(draft.id)}/pdf?download=1`) : undefined
   const sendQuote = (): typeof press | 'composing' | undefined => {
     if (!draft) return undefined
-    if (quoteHere && draftSend) return draftSend.composing ? 'composing' : { label: draftSend.label, onPress: draftSend.press, busy: !!draftSend.busy, ...(draftSend.ready && pdf ? { pdf } : {}) }
+    if (quoteHere && draftSend) return draftSend.composing ? 'composing' : { label: draftSend.label, onPress: draftSend.press, busy: !!draftSend.busy, draft: true, ...(draftSend.ready && pdf ? { pdf } : {}) }
     if (quoteHere || !draft.lines.length) return undefined
     return {
       label: byEmail ? 'Send quote' : 'Generate PDF',
@@ -421,7 +421,8 @@ export function NextDock({
           {inside}
         </a>
       ) : (
-        <button type="button" className="primary" onClick={press.onPress} aria-busy={press.busy || undefined}>
+        // Marked when it's the open draft's own Send, so the draft's readout leaves its copy out on a phone (jobs.css).
+        <button type="button" className="primary" onClick={press.onPress} aria-busy={press.busy || undefined} data-draft-send={press.draft || undefined}>
           {inside}
         </button>
       )}

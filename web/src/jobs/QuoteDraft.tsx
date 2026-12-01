@@ -1020,7 +1020,10 @@ export function Draft({ q, view, job, onPrint, printing }: { q: QuoteView; view:
             </span>
             {boss && (
               <span className={`figure${margin.margin < 0 ? ' bad' : ''}`}>
-                <small>Expected margin</small> <b>{money(margin.margin)}</b>
+                <small>
+                  <span className="wide-only">Expected </span>margin
+                </small>{' '}
+                <b>{money(margin.margin)}</b>
                 {margin.pct !== null && <span className="pct">{pctWord(margin.pct)}</span>}
                 {/* Said beside it, so own kit at no cost doesn't read as a margin that high (finding 19 of the quote flow audit). */}
                 {margin.ownUncosted && (
@@ -1030,7 +1033,8 @@ export function Draft({ q, view, job, onPrint, printing }: { q: QuoteView; view:
                 )}
               </span>
             )}
-            <span className="send-state">
+          </div>
+          <span className="send-state">
             <span className="save-state" aria-live="polite">
               {termKey ? (
                 'Not saved yet'
@@ -1059,8 +1063,7 @@ export function Draft({ q, view, job, onPrint, printing }: { q: QuoteView; view:
                   {sendLabel}
                 </button>
               ))}
-            </span>
-          </div>
+          </span>
           {unpricedLines.length + shortLines.length + noCostLines.length > 0 && (
             <div className="chips">
               {unpricedLines.length > 0 && (
