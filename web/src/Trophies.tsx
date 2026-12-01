@@ -1,7 +1,8 @@
-import { ACHIEVEMENTS, bestFor, earnedBy, nextFor, scoreOf, STATS, TIER_WORDS, TIERS, type Achievement, type Stat, type StatCounts } from '@sh/shared'
+import { ACHIEVEMENTS, bestFor, earnedBy, gameOf, GAMES, nextFor, scoreOf, STATS, TIER_WORDS, TIERS, type Achievement, type Stat, type StatCounts } from '@sh/shared'
 import { useEffect } from 'react'
 import { lookAgain, useTrophies, type TrophiesState } from './achievements.ts'
 import { Badge } from './Badge.tsx'
+import { useBest, useFound } from './games/store.ts'
 import { OnTheBoard } from './Leaderboard.tsx'
 import { Top } from './jobs/common.tsx'
 import { MENU } from './Up.tsx'
@@ -52,7 +53,7 @@ function Score({ counts }: { counts: StatCounts }) {
   return (
     <div className="trophy-score">
       <p>
-        <span className="trophy-points">{n(scoreOf(counts))}</span> <span>points</span>
+        <span className="trophy-points" data-egg-taps="mix">{n(scoreOf(counts))}</span> <span>points</span>
       </p>
       <p className="hint">
         {got} of {ACHIEVEMENTS.length} trophies · {tally(counts)}
@@ -167,6 +168,41 @@ export function TrophiesScreen() {
           })}
         </>
       )}
+      <FoundGames />
     </div>
+  )
+}
+
+/**
+ * The hidden games this device has found (ADR 0232): nothing at all until one is, so the page doesn't say there's
+ * anything to look for; then each one found, to play again, with how many there are. Where the rest are isn't said.
+ */
+function FoundGames() {
+  const found = useFound()
+  const best = useBest()
+  if (!found.length) return null
+  return (
+    <section className="card" aria-labelledby="games-found">
+      <div className="trophy-stat-head">
+        <h2 id="games-found">Hidden games</h2>
+        <span className="trophy-count">
+          {found.length} of {GAMES.length}
+        </span>
+      </div>
+      <ul className="games-found">
+        {found.map((id) => {
+          const game = gameOf(id)
+          return (
+            game && (
+              <li key={id}>
+                <a href={`#play/${id}`}>{game.name}</a>
+                <small>{best[id] ? `Best ${n(best[id])}` : 'Not played yet'}</small>
+              </li>
+            )
+          )
+        })}
+      </ul>
+      <p className="hint">{found.length < GAMES.length ? 'Found on this phone. The rest are around the app somewhere.' : 'Every one found, on this phone.'}</p>
+    </section>
   )
 }

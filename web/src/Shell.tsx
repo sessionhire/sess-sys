@@ -1,7 +1,7 @@
 import { SearchPalette } from './SearchPalette.tsx'
 import { closeSearch, openSearch, useSearchOpen } from './searchOpen.ts'
 import { useCallback, useEffect, useRef, useState, type MouseEvent } from 'react'
-import { APP_VERSION, dayLabel, irishToday } from '@sh/shared'
+import { APP_VERSION, dayLabel, gameOf, irishToday } from '@sh/shared'
 import { AccountScreen } from './AccountScreen.tsx'
 import { useAuth } from './auth.ts'
 import { CrewBadge } from './crew/CrewBadge.tsx'
@@ -29,6 +29,8 @@ import { StorageBanner, useUnkept } from './StorageBanner.tsx'
 import { UpdateBar } from './update.tsx'
 import { useAccess } from './role.ts'
 import { YouScreen } from './YouScreen.tsx'
+import { PlayScreen } from './games/PlayScreen.tsx'
+import { watchSecrets } from './games/secrets.ts'
 import { shortcutHint, ShortcutsSheet, usePaletteKey, useShortcuts } from './shortcuts.tsx'
 import { ChangesScreen } from './ChangesScreen.tsx'
 import { sayDaysWith } from './required.ts'
@@ -73,6 +75,7 @@ const UNDER_MENU = [
   { hash: '#me/trophies', Screen: TrophiesScreen },
   { hash: '#me', Screen: YouScreen },
   { hash: '#notifications', Screen: NoticesScreen },
+  { hash: '#play', Screen: PlayScreen },
 ] as const
 
 /**
@@ -144,7 +147,8 @@ export function Shell() {
   // Keys at a desk (ADR 0120): G then J for Jobs, N then Q for a new quote, ? for the list.
   const crewOk = access.can('crew')
   const go = useCallback((to: string) => void (location.hash = to === '#crew' && !crewOk ? '#crew/people' : to), [crewOk])
-  const keys = useShortcuts({ on: desk, money: seesMoney, go })
+  // A hidden game (ADR 0232) has the keys while it's open.
+  const keys = useShortcuts({ on: desk && !location.hash.startsWith('#play/'), money: seesMoney, go })
   // Search is a palette over the screen (ADR 0147), from the magnifier, Ctrl K or Command K, or / at a desk.
   const signedIn = auth.status === 'signed-in' || auth.status === 'open'
   usePaletteKey(signedIn)
@@ -168,6 +172,10 @@ export function Shell() {
   // Trophies (ADR 0225): looked for once in, and after this person's own counted work lands.
   useEffect(() => {
     if (signedIn) watchAchievements()
+  }, [signedIn])
+  // The hidden games (ADR 0232): the presses that open them are listened for once in.
+  useEffect(() => {
+    if (signedIn) return watchSecrets()
   }, [signedIn])
   const within = (root: string) => hash === root || hash.startsWith(`${root}/`)
   // Every address starts with its area (ADR 0041), so its tab is the one it starts with; Admin, History and You keep the Menu's.
@@ -208,7 +216,12 @@ export function Shell() {
 
   // Only once the server has said so: offline, the device carries on. A new version is offered here too.
   if (auth.status === 'signed-out')
-    return (
+    // A hidden game opened from a freelancer's own page (ADR 0232) plays without a sign-in: it reads and keeps nothing of the office's.
+    return gameOf(hash.split('/')[1] ?? '') && hash.startsWith('#play/') ? (
+      <main ref={main}>
+        <PlayScreen guest />
+      </main>
+    ) : (
       <>
         <UpdateBar unkept={unkept} version={APP_VERSION} />
         <main ref={main}>

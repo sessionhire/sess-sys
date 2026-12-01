@@ -1,4 +1,4 @@
-import { plural, quoteNumberLabel, spanLabel, type View, shownName } from '@sh/shared'
+import { gameFromSearch, plural, quoteNumberLabel, spanLabel, type View, shownName } from '@sh/shared'
 import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent, type MouseEvent } from 'react'
 import { personHref } from './crew/PersonScreen.tsx'
 import { plain, wordsOf } from './crew/People.tsx'
@@ -342,9 +342,12 @@ export function SearchPalette({ onGo, onClose, desk }: { onGo: (hash: string) =>
     const go = places(query, { money })
     // Nothing typed: Recent first, its own short group above the places (design system, behavioural.md, Availability Bias).
     if (!asked) return [recentGroup(view, opened, openedAt(location.hash)), go].filter((g): g is Group => !!g)
-    if (!go) return found
+    // A hidden game by its name, or by its word (ADR 0232): last, under whatever the words really found.
+    const game = gameFromSearch(query)
+    const hidden: Group[] = game ? [{ key: 'games', label: 'Hidden', icon: 'favourite', found: [{ key: game.id, href: `#play/${game.id}`, title: game.name, line: game.blurb, first: false }] }] : []
+    if (!go) return [...found, ...hidden]
     // A place whose name starts with what's typed ("jobs") comes first; one that only has the word in it, after the records.
-    return asked && !go.found.some((f) => f.first) ? [...found, go] : [go, ...found]
+    return [...(asked && !go.found.some((f) => f.first) ? [...found, go] : [go, ...found]), ...hidden]
   }, [view, query, money, asked, opened])
 
   const rows: Row[] = useMemo(

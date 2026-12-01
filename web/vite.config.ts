@@ -22,7 +22,7 @@ function versionFile(): Plugin {
 }
 
 /** The files of parts most phones never open, fetched the first time they're shown rather than with the app (finding 65). */
-const ON_FIRST_USE = ['leaflet', 'Map', 'Rack3D']
+const ON_FIRST_USE = ['leaflet', 'Map', 'Rack3D', 'Arcade']
 
 export default defineConfig({
   define: {

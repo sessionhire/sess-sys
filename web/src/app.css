@@ -1150,6 +1150,13 @@ dialog.palette::backdrop { transition: opacity var(--ds-duration-slow) var(--ds-
 .trophy-bar { display: block; block-size: var(--ds-space-1); border-radius: var(--radius-full); background: var(--line); overflow: hidden; }
 .trophy-bar > span { display: block; block-size: 100%; border-radius: inherit; background: var(--accent); }
 @media (forced-colors: active) { .trophy-bar > span { forced-color-adjust: none; background: CanvasText; } }
+/* The hidden games found (ADR 0232): each a link to play it again, its best score at the row's end. */
+.games-found { list-style: none; margin: 0; padding: 0; display: grid; }
+.games-found li { display: flex; align-items: baseline; justify-content: space-between; gap: var(--inline); min-block-size: 44px; align-items: center; border-top: 1px solid var(--line); }
+.games-found small { color: var(--muted); font-variant-numeric: tabular-nums; }
+/* Something a hidden game sits behind when it's held: a long press there doesn't select its words or ask for the phone's menu. */
+[data-egg-hold] { -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
+
 
 /* The unlock: drops in at the top, centred, over everything but a dialog; the page's own pop-ups stay at the foot. */
 .unlocked-layer { position: fixed; inset-inline: 0; inset-block-start: calc(var(--ds-space-3) + env(safe-area-inset-top)); z-index: var(--ds-layer-toast); display: grid; justify-items: center; padding-inline: var(--ds-space-4); pointer-events: none; }
