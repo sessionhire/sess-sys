@@ -572,6 +572,8 @@ export const crewCommandSchemas = {
   'person.level': z.object({ id, level }),
   /** Grade one of a person's skills (ADR 0234), or clear its grade with 0, so the history says who was graded at what. */
   'person.grade': z.object({ id, skill: needed(60, 'A skill', 'A skill'), grade: whole(0, 5, 'The grade') }),
+  /** Give a person one more skill, from the page that grades a skill across everyone (ADR 0234): a no-op when they have it already. */
+  'person.skill': z.object({ id, skill: needed(60, 'A skill', 'A skill') }),
   /** Replace a person's private link, so the old one stops working. */
   'person.newLink': z.object({ id }),
   /** A member of staff's role (ADR 0034). Only a director, once roles are on; there is always one director after that. */

@@ -106,6 +106,7 @@ export const COMMAND_NEEDS: Record<CommandName, Ability> = {
   'person.upsert': 'crew',
   'person.level': 'crew',
   'person.grade': 'crew',
+  'person.skill': 'crew',
   'person.newLink': 'crew',
   'person.archive': 'crew',
   'person.contact': 'crew',

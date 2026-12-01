@@ -65,3 +65,47 @@ export function gradesCombined(all: readonly (Readonly<Record<string, number>> |
 
 /** How many of someone's skills have a grade, for "2 of 5 graded". */
 export const gradedCount = (p: { skills: readonly string[]; skillGrades?: Readonly<Record<string, number>>; level?: number }) => p.skills.filter((s) => gradeOf(p, s) !== null).length
+
+type Graded = { skills: readonly string[]; skillGrades?: Readonly<Record<string, number>>; level?: number }
+
+/** One skill on the crew list, as the page that grades it across everyone lists it: who has it, and how many of them are graded. */
+export interface SkillTally {
+  /** In the spelling most people have. */
+  skill: string
+  people: number
+  graded: number
+}
+
+/**
+ * Every skill anyone not archived has, each once whatever its case or spacing, with how many have it and how many of
+ * those are graded: those with the most still to grade first, then the most people, then by name, so the list is the
+ * office's grading left to do.
+ */
+export function skillTallies(people: readonly (Graded & { archived?: boolean })[]): SkillTally[] {
+  const tallies = new Map<string, { spellings: Map<string, number>; people: number; graded: number }>()
+  for (const p of people) {
+    if (p.archived) continue
+    const seen = new Set<string>()
+    for (const raw of p.skills) {
+      const key = skillKey(raw)
+      if (!key || seen.has(key)) continue
+      seen.add(key)
+      const t = tallies.get(key) ?? { spellings: new Map<string, number>(), people: 0, graded: 0 }
+      t.people++
+      if (gradeOf(p, raw) !== null) t.graded++
+      const spelt = raw.trim().replace(/\s+/g, ' ')
+      t.spellings.set(spelt, (t.spellings.get(spelt) ?? 0) + 1)
+      tallies.set(key, t)
+    }
+  }
+  const spelling = (s: Map<string, number>) => [...s].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0]![0]
+  return [...tallies.values()]
+    .map((t) => ({ skill: spelling(t.spellings), people: t.people, graded: t.graded }))
+    .sort((a, b) => b.people - b.graded - (a.people - a.graded) || b.people - a.people || a.skill.localeCompare(b.skill))
+}
+
+/** Everyone not archived who has a skill, by name: the rows graded side by side. They stay in this order as they're graded, so a row never moves under a thumb. */
+export function withSkill<P extends Graded & { name: string; archived?: boolean }>(people: readonly P[], skill: string): P[] {
+  const key = skillKey(skill)
+  return people.filter((p) => !p.archived && p.skills.some((s) => skillKey(s) === key)).sort((a, b) => a.name.localeCompare(b.name))
+}

@@ -40,6 +40,8 @@ export function CrewViews({ view, current }: { view: View; current: string }) {
         { key: 'people', href: '#crew/people', label: 'People' },
       ]}
       more={[
+        // Grading a skill across everyone (ADR 0234): the office's, as grades are.
+        ...(mayCrew ? [{ key: 'skills', href: '#crew/skills', label: 'Skills' }] : []),
         { key: 'leave', href: '#crew/leave', label: 'Leave', count: leave },
         ...(view.office.useTimesheets ? [{ key: 'timesheets', href: '#crew/timesheets', label: 'Timesheets', count: timesheets }] : []),
         // The leaderboard (ADR 0227): everyone who signs in sees it, unless a director has turned it off.

@@ -136,7 +136,7 @@ body:has(.foot-dock:not(:empty)) { padding-bottom: calc(68px + 112px + env(safe-
 .grader-saved { display: inline-flex; align-items: center; gap: var(--ds-space-1); color: var(--good); font-size: var(--text-hint); font-weight: 600; white-space: nowrap; }
 .grader-saved .icon { width: 16px; height: 16px; stroke-width: 3; }
 .grader .hint b { color: var(--ink); font-weight: 600; }
-.crew .grader > button.link { justify-self: start; }
+.grader-more { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--ds-space-3); }
 /* One of five, all in view: the Views switcher's look, a radio group underneath. Five fit a 320px phone as words over bars. */
 .grade-pick { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--ds-space-1); padding: var(--ds-space-1); background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-card); }
 .crew .grade-pick button { display: grid; justify-items: center; align-content: center; gap: var(--ds-space-1); min-width: 0; min-height: 56px; padding: 0 var(--ds-space-half); border: 0; background: transparent; color: var(--muted); font-size: var(--text-hint); font-weight: 700; white-space: nowrap; }
@@ -146,8 +146,8 @@ body:has(.foot-dock:not(:empty)) { padding-bottom: calc(68px + 112px + env(safe-
    part's own width, not the page's, so it holds wherever the card is put. */
 .grader { container-type: inline-size; }
 @container (max-width: 279px) {
-  .grade-pick { grid-template-columns: minmax(0, 1fr); }
-  .crew .grade-pick button { grid-auto-flow: column; justify-content: start; justify-items: start; align-items: center; gap: var(--ds-space-3); min-height: 44px; padding-inline: var(--ds-space-3); font-size: var(--text-small); }
+  .grader .grade-pick { grid-template-columns: minmax(0, 1fr); }
+  .crew .grader .grade-pick button { grid-auto-flow: column; justify-content: start; justify-items: start; align-items: center; gap: var(--ds-space-3); min-height: 44px; padding-inline: var(--ds-space-3); font-size: var(--text-small); }
 }
 .crew .level-pick { display: flex; gap: var(--ds-space-2); align-items: center; font-size: var(--text-hint); color: var(--muted); }
 .crew .level-pick select { min-width: 9em; }
@@ -327,3 +327,35 @@ body:has(.foot-dock:not(:empty)) { padding-bottom: calc(68px + 112px + env(safe-
 /* Where their payment details stand, under a row where someone decides to pay (user flows of 24 November 2026, gap 8). */
 .pay-line { margin-top: var(--ds-space-1); }
 .pay-line.warn-line { display: inline-block; }
+
+/* Crew › Skills (ADR 0234, step 2): the skills as a list of doors, then one skill's people graded side by side. A row is the
+   person on the left and the five grades on the right at a desk; on a phone the grades go under, full width, so each is a thumb
+   wide. Rows keep their order as they're graded. */
+.skill-list, .skill-rows, .skill-unused { list-style: none; margin: 0; padding: 0; }
+.skill-list li + li, .skill-rows li + li { border-top: 1px solid var(--line); }
+.crew .skill-list a { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; align-items: center; gap: var(--ds-space-3); min-height: 56px; padding-block: var(--ds-space-2); color: var(--ink); text-decoration: none; }
+.crew .skill-list a b { overflow-wrap: anywhere; }
+.crew .skill-list a span { color: var(--muted); font-size: var(--text-small); white-space: nowrap; }
+.crew .skill-list a .skill-left[data-done='no'] { color: var(--ink); font-weight: 600; }
+.crew .skill-list a .icon { color: var(--muted); }
+.skill-unused { display: flex; flex-wrap: wrap; gap: var(--ds-space-2); }
+.skill-rows li { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ds-space-3); padding-block: var(--ds-space-4); container-type: inline-size; }
+.skill-rows li:first-child { padding-top: 0; }
+.skill-rows li:last-child { padding-bottom: 0; }
+.skill-who { display: grid; gap: var(--ds-space-1); min-width: 0; }
+.skill-who p { margin: 0; }
+.skill-who > p:first-child { display: flex; justify-content: space-between; align-items: center; gap: var(--ds-space-3); }
+.skill-who a { color: var(--ink); overflow-wrap: anywhere; }
+.skill-who .hint b { color: var(--ink); font-weight: 600; }
+@media (min-width: 900px) {
+  .skill-rows li { grid-template-columns: minmax(0, 1fr) minmax(360px, 440px); align-items: center; gap: var(--ds-space-5); }
+}
+/* A narrow phone: the five grades as three and two, each still a thumb high, rather than words cut short. */
+@container (max-width: 279px) {
+  .skill-rows .grade-pick { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+.grade-key summary { cursor: pointer; font-weight: 600; min-height: 44px; display: flex; align-items: center; }
+.grade-key dl { display: grid; gap: var(--ds-space-2); margin: 0; }
+.grade-key dl > div { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr); gap: var(--ds-space-3); align-items: baseline; }
+.grade-key dt { display: inline-flex; align-items: baseline; gap: var(--ds-space-2); font-weight: 600; }
+.grade-key dd { margin: 0; color: var(--muted); }
