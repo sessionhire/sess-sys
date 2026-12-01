@@ -10,6 +10,9 @@ const SAVED_MS = 4000
 /** Whether this reader grades this person: whoever changes crew, on someone not archived, whose grades they are sent (ADR 0234). */
 export const showsGrades = (person: PersonView, mayCrew: boolean) => mayCrew && !person.archived && !person.levelHidden
 
+/** A skill's own page under Crew › Skills, where everyone who does it is graded side by side. */
+export const skillHref = (skill: string) => `#crew/skills/${encodeURIComponent(skill)}`
+
 /** A grade as four-to-five bars rising, filled up to the grade: read at a glance beside its word, never instead of it. */
 export function GradeBars({ grade }: { grade: Grade | null }) {
   return (
@@ -24,10 +27,49 @@ export function GradeBars({ grade }: { grade: Grade | null }) {
 /** A role as it's compared: "Stage hand" and "stagehand " are the same. */
 const roleWords = (role: string) => role.trim().replace(/[\s-]+/g, '').toLowerCase()
 
-/** How many jobs they've been booked on in this role: what the office goes on when it grades. */
-function jobsAs(crew: CrewView, personId: string, skill: string): number {
+/** The jobs they've been booked on in this role, and the last day of the latest one done: what the office goes on when it grades. */
+export function jobsAs(crew: CrewView, personId: string, skill: string, today?: string): { jobs: number; last: string | null } {
   const role = roleWords(skill)
-  return crew.calls.filter((c) => roleWords(c.role) === role && c.offers.some((o) => o.personId === personId && o.status === 'confirmed')).length
+  const calls = crew.calls.filter((c) => roleWords(c.role) === role && c.offers.some((o) => o.personId === personId && o.status === 'confirmed'))
+  const done = today ? calls.map((c) => c.end).filter((d) => d <= today) : []
+  return { jobs: calls.length, last: done.length ? done.reduce((a, d) => (d > a ? d : a)) : null }
+}
+
+/**
+ * The five grades as one choice: a radio group with one Tab stop, where the arrows move and choose, and a press on a grade
+ * saves it at once. Used on a person's page for one skill and on Crew › Skills for one person's row (ADR 0234).
+ */
+export function GradePick({ label, grade, onSet }: { label: string; grade: Grade | null; onSet: (grade: Grade) => void }) {
+  const radios = useRef<(HTMLButtonElement | null)[]>([])
+  const onKey = (e: React.KeyboardEvent) => {
+    const at = grade ? GRADES.indexOf(grade) : -1
+    const to = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? Math.min(at + 1, GRADES.length - 1) : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? Math.max(at - 1, 0) : e.key === 'Home' ? 0 : e.key === 'End' ? GRADES.length - 1 : -1
+    if (to < 0) return
+    e.preventDefault()
+    radios.current[to]?.focus()
+    if (GRADES[to] !== grade) onSet(GRADES[to]!)
+  }
+  return (
+    <div className="grade-pick" role="radiogroup" aria-label={label}>
+      {GRADES.map((g, i) => (
+        <button
+          key={g}
+          type="button"
+          role="radio"
+          aria-checked={g === grade}
+          tabIndex={g === grade || (!grade && i === 0) ? 0 : -1}
+          ref={(el) => {
+            radios.current[i] = el
+          }}
+          onKeyDown={onKey}
+          onClick={() => g !== grade && onSet(g)}
+        >
+          <GradeBars grade={g} />
+          {GRADE_LABELS[g]}
+        </button>
+      ))}
+    </div>
+  )
 }
 
 /**
@@ -40,7 +82,6 @@ export function SkillGrades({ person, crew, mayCrew }: { person: PersonView; cre
   const [saved, setSaved] = useState<string | null>(null)
   const { run, error } = useAct()
   const panel = useId()
-  const radios = useRef<(HTMLButtonElement | null)[]>([])
   useEffect(() => {
     if (!saved) return
     const t = setTimeout(() => setSaved(null), SAVED_MS)
@@ -54,16 +95,7 @@ export function SkillGrades({ person, crew, mayCrew }: { person: PersonView; cre
     setSaved(null)
     void run(() => client.mutate('person.grade', { id: person.id, skill: s, grade: g })).then((ok) => ok && setSaved(skillKey(s)))
   }
-  // One Tab stop, arrows move and choose, as a radio group does.
-  const onKey = (e: React.KeyboardEvent, s: string) => {
-    const at = grade ? GRADES.indexOf(grade) : -1
-    const to = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? Math.min(at + 1, GRADES.length - 1) : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? Math.max(at - 1, 0) : e.key === 'Home' ? 0 : e.key === 'End' ? GRADES.length - 1 : -1
-    if (to < 0) return
-    e.preventDefault()
-    radios.current[to]?.focus()
-    if (GRADES[to] !== grade) set(s, GRADES[to]!)
-  }
-  const jobs = skill ? jobsAs(crew, person.id, skill) : 0
+  const jobs = skill ? jobsAs(crew, person.id, skill).jobs : 0
   const graded = gradedCount(person)
   return (
     <section className="card skill-grades" aria-label="Skills and grades">
@@ -104,25 +136,7 @@ export function SkillGrades({ person, crew, mayCrew }: { person: PersonView; cre
                   )}
                 </span>
               </p>
-              <div className="grade-pick" role="radiogroup" aria-label={`Grade for ${first} as ${skill}`}>
-                {GRADES.map((g, i) => (
-                  <button
-                    key={g}
-                    type="button"
-                    role="radio"
-                    aria-checked={g === grade}
-                    tabIndex={g === grade || (!grade && i === 0) ? 0 : -1}
-                    ref={(el) => {
-                      radios.current[i] = el
-                    }}
-                    onKeyDown={(e) => onKey(e, skill)}
-                    onClick={() => g !== grade && set(skill, g)}
-                  >
-                    <GradeBars grade={g} />
-                    {GRADE_LABELS[g]}
-                  </button>
-                ))}
-              </div>
+              <GradePick label={`Grade for ${first} as ${skill}`} grade={grade} onSet={(g) => set(skill, g)} />
               <p className="hint">
                 {grade ? (
                   <>
@@ -133,11 +147,14 @@ export function SkillGrades({ person, crew, mayCrew }: { person: PersonView; cre
                 )}{' '}
                 {jobs ? `${jobs} job${jobs === 1 ? '' : 's'} with us as ${skill}.` : `No jobs with us as ${skill} yet.`}
               </p>
-              {grade && (
-                <button type="button" className="link quiet" onClick={() => set(skill, NOT_GRADED)}>
-                  Clear the grade
-                </button>
-              )}
+              <p className="grader-more">
+                <a href={skillHref(skill)}>Everyone as {skill}</a>
+                {grade && (
+                  <button type="button" className="link quiet" onClick={() => set(skill, NOT_GRADED)}>
+                    Clear the grade
+                  </button>
+                )}
+              </p>
               <Refusal error={error} />
             </div>
           )}

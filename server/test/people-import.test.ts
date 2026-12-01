@@ -320,6 +320,12 @@ describe('the profile', () => {
     expect((await colly.history()).entries.map((e) => e.what)).toContain("Cleared Dara Quinn's grade as Audio")
     expect(refused(await colly.send('person.grade', { id: 'p1', skill: 'Rigger', grade: 3 }))).toBe("Rigger is no longer one of Dara Quinn's skills. Add it under Change details first.")
     expect(refused(await colly.send('person.grade', { id: 'p1', skill: 'Audio', grade: 6 }))).toBe('The grade is a whole number from 0 to 5.')
+    // One more skill from the page that grades a skill across everyone: added once, in the spelling sent, and not graded.
+    expect(await colly.send('person.skill', { id: 'p1', skill: 'Rigger' })).toMatchObject({ status: 'applied' })
+    expect(await colly.send('person.skill', { id: 'p1', skill: 'rigger ' })).toMatchObject({ status: 'applied' })
+    expect((await colly.record<Person>('person', 'p1')).skills).toEqual(['Audio', 'Rigger'])
+    expect((await colly.history()).entries.map((e) => e.what)).toContain("Added Rigger to Dara Quinn's skills")
+    expect(refused(await colly.send('person.skill', { id: 'nobody', skill: 'Rigger' }))).toBe('That person no longer exists.')
     // A grade goes with its skill: taken off the person, it goes too; a save that says nothing of grades keeps the rest.
     expect(await colly.send('person.grade', { id: 'p1', skill: 'Audio', grade: 3 })).toMatchObject({ status: 'applied' })
     expect(await colly.send('person.upsert', { id: 'p1', name: 'Dara Quinn', kind: 'freelancer', email: null, phone: '+353871234567', skills: ['Audio', 'LX'], dayRateCents: 30000, notes: '' })).toMatchObject({ status: 'applied' })
@@ -331,6 +337,7 @@ describe('the profile', () => {
     expect(await colly.send('person.archive', { id: 'p1', archived: true })).toMatchObject({ status: 'applied' })
     expect(refused(await colly.send('person.level', { id: 'p1', level: 2 }))).toBe('Dara Quinn has been archived. Bring them back on the Crew tab to change their level.')
     expect(refused(await colly.send('person.grade', { id: 'p1', skill: 'Audio', grade: 3 }))).toBe('Dara Quinn has been archived. Bring them back on the Crew tab to grade them.')
+    expect(refused(await colly.send('person.skill', { id: 'p1', skill: 'Rigger' }))).toBe('Dara Quinn has been archived. Bring them back on the Crew tab to add a skill.')
     // A person added by hand, with nothing said, is Level 1.
     expect(await colly.send('person.upsert', { id: 'p2', name: 'Eimear Nolan', kind: 'freelancer', email: null, phone: '+353871234568', skills: [], dayRateCents: null, notes: '' })).toMatchObject({ status: 'applied' })
     expect(await colly.record<Person>('person', 'p2')).toMatchObject({ level: 1, department: null, knownAs: null, certificates: {}, company: null })

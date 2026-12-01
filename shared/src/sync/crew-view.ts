@@ -1,6 +1,6 @@
 import type { CommandArgs, Mutation } from '../commands.ts'
 import { irishToday } from '../calendar.ts'
-import { gradesAfter, withGrade } from '../grades.ts'
+import { gradesAfter, skillKey, withGrade } from '../grades.ts'
 import { certificatesAfter, companyAfter, daysBetween, emergencyOrNone, DEFAULT_LEVEL, departmentForRole, departmentOf, eachDay, HOLDING, LIVE, movedCallSpan, nameParts, namesAfter, offerDaysAfter, OPEN, tidyDepartment, tidyNeeds, type CrewCall, type CrewEntities, type Offer, type Person, type Unavailability } from '../crew.ts'
 import { applicantAsPerson, type Application } from '../applications.ts'
 import { certificateOf, type Document } from '../documents.ts'
@@ -215,6 +215,12 @@ export function crewView(
         const a = m.args as CommandArgs<'person.grade'>
         const p = people.get(a.id)
         if (p) people.set(p.id, { ...p, skillGrades: withGrade(p.skillGrades, a.skill, a.grade), pending: true })
+        break
+      }
+      case 'person.skill': {
+        const a = m.args as CommandArgs<'person.skill'>
+        const p = people.get(a.id)
+        if (p && !p.skills.some((s) => skillKey(s) === skillKey(a.skill))) people.set(p.id, { ...p, skills: [...p.skills, a.skill], pending: true })
         break
       }
       // A certificate's card saved or checked sets the certificate on the person, which holds its date (ADR 0029).

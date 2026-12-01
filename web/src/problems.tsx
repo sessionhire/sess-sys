@@ -354,6 +354,8 @@ function describer(view: View): (m: Mutation) => string {
       case 'person.grade':
         if (typeof a.skill !== 'string') return `Grade ${person(a.id)} at one of their skills`
         return isGrade(a.grade) ? `Grade ${person(a.id)} as ${a.skill}: ${GRADE_LABELS[a.grade]}` : `Clear ${person(a.id)}'s grade as ${a.skill}`
+      case 'person.skill':
+        return typeof a.skill === 'string' ? `Add ${a.skill} to ${person(a.id)}'s skills` : `Add a skill to ${person(a.id)}`
       case 'person.newLink':
         return `Give ${person(a.id)} a new private link`
       case 'person.archive':

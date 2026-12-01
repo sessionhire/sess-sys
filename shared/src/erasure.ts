@@ -228,6 +228,7 @@ export const PERSON_COMMANDS: Partial<Record<CommandName | DocumentAction | OwnC
   'person.level': { names: { field: 'id' }, refused: true, keep: only('id') },
   // What they were graded at went with their skills (ADR 0234).
   'person.grade': { names: { field: 'id' }, refused: true, keep: only('id') },
+  'person.skill': { names: { field: 'id' }, refused: true, keep: only('id') },
   // Whether they get offers on WhatsApp (ADR 0125): a choice, kept as it was.
   'person.whatsapp': { names: { field: 'id' }, refused: true, keep: as },
   'person.newLink': { names: { field: 'id' }, refused: true, keep: as },

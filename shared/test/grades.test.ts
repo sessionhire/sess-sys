@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { gradedCount, gradeFromLevel, gradeLabel, gradeOf, gradesAfter, gradesCombined, NOT_GRADED, skillKey, withGrade } from '../src/grades.ts'
+import { gradedCount, gradeFromLevel, gradeLabel, gradeOf, gradesAfter, gradesCombined, NOT_GRADED, skillKey, skillTallies, withGrade, withSkill } from '../src/grades.ts'
 import { vettingLine } from '../src/crew-departments.ts'
 
 describe('grades on skills (ADR 0234)', () => {
@@ -57,5 +57,25 @@ describe('grades on skills (ADR 0234)', () => {
   it('says only whether someone is vetted, now the level is not shown', () => {
     expect(vettingLine(0)).toBe('Applicant, not vetted')
     expect([1, 2, 5].map(vettingLine)).toEqual(['', '', ''])
+  })
+})
+
+describe('one skill across everyone', () => {
+  const people = [
+    { name: 'Tomás', skills: ['LX op', 'Rigger'], skillGrades: { 'lx op': 5 } },
+    { name: 'Aoife', skills: ['lx  op'], level: 3 },
+    { name: 'Cian', skills: ['LX op', 'Audio tech'] },
+    { name: 'Gone', skills: ['LX op', 'Rigger'], archived: true },
+  ]
+  it('lists each skill once, with who has it and how many are graded, the most left to grade first', () => {
+    expect(skillTallies(people)).toEqual([
+      { skill: 'LX op', people: 3, graded: 2 },
+      { skill: 'Audio tech', people: 1, graded: 0 },
+      { skill: 'Rigger', people: 1, graded: 0 },
+    ])
+  })
+  it('finds everyone with a skill whatever its spelling, by name, never the archived', () => {
+    expect(withSkill(people, 'LX Op').map((p) => p.name)).toEqual(['Aoife', 'Cian', 'Tomás'])
+    expect(withSkill(people, 'Video')).toEqual([])
   })
 })

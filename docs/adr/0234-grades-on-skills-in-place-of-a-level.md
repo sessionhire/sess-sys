@@ -40,9 +40,25 @@ it has to know how well each person does each thing.
    Onboarded flags still come in as levels 3 and 2, so they arrive as Mid and Junior.
 8. **Combining two people** keeps the higher grade of each skill, each person's old level counted for their own skills only.
 
+## Step 2, 1 December 2026: one skill across everyone (1.277.0)
+
+Colly's go, 1 December. Live, 86 of 106 people have no skill at all and nobody is graded, so the work is the office's, and
+grading is a comparison: is Cian as good an LX op as Aoife? One person's page can't answer that.
+
+9. **Crew › Skills** (`#crew/skills`, under Also here, for those who change crew) lists every skill anyone not archived has,
+   each once whatever its case or spacing, with how many have it and how many are left to grade: the most left first, so the
+   list is the grading still to do. The trade's usual roles nobody has yet are under it.
+10. **A skill's page** (`#crew/skills/<skill>`) has a row for each person who has it, by name, with what the office goes on
+    (department, how many jobs with us in the role, when the last was), what their grade means, and the same five-grade
+    choice as on a person's page. A press saves at once and says so on that row. Rows keep their order as they are graded, so
+    none moves under a thumb. On a phone the grades go under the name, five across; at a desk they sit to the right.
+11. **Adding someone to the skill** is on the same page (`person.skill`): one more skill on that person, in the page's
+    spelling, not graded. It adds nothing when they have it already, and is refused for someone archived or already at
+    thirty skills. Taking a skill off stays on the person's own form.
+12. A person's page links each skill to its page ("Everyone as LX op").
+
 ## Still to come (Colly's go after each)
 
-- Grading one skill across everyone who has it, side by side (Crew › Skills).
 - A grade needed on a role, and suggested crew when it is offered.
 - Who is free at that grade, on the quote's crew lines.
 

@@ -3,7 +3,7 @@ import { whatsappSetting } from '../office/store.ts'
 import { reachOf } from '../whatsapp/whatsapp.ts'
 import { queueBooked, queueCallTime, queueNotNeeded } from '../whatsapp/follow-ups.ts'
 import { ADD_A_PHASE, certificateRefusal, certificatesAfter, companyAfter, emergencyOrNone, daysBetween, daysLabel, daysOffPhase, DEFAULT_LEVEL, MOVE_THE_PHASE, phaseDaysRule, departmentForRole, eachDay, RATES_REFUSAL, tidyDepartment, HOLDING, irishToday, LIVE, movedCallSpan, namesAfter, needsOf, offerDaysAfter, REPLY_BY_AFTER, STOPPED, tidyNeeds, roleCan, ROLE_LABELS, emailInUseRefusal, emailBackRefusal, hasEmail, holdsARole, OFFER_NOT_YOURS, offerRateFor, ownSharePct, QUOTE_SETTINGS_ID, OFFER_WAIT_GRACE_SECONDS, OFFER_WAIT_SECONDS, MAX_PHASE_DAYS, mayChangeWhoSignsIn, ownAddressRefusal, staffAddressRefusal, sameEmail, whoSignsInRefusal, type CommandArgs, type CrewCall, type Offer, type Person, type Role } from '@sh/shared'
-import { gradesAfter, skillKey, withGrade } from '@sh/shared'
+import { gradesAfter, MOST_SKILLS, skillKey, withGrade } from '@sh/shared'
 import { emit, emitRemoved, Refused, type Ctx } from '../kernel.ts'
 import type { Queryable } from '../db.ts'
 import { getPhase, getProject, namesForCall } from '../projects/store.ts'
@@ -27,6 +27,7 @@ type CrewCommand =
   | 'person.upsert'
   | 'person.level'
   | 'person.grade'
+  | 'person.skill'
   | 'person.newLink'
   | 'person.role'
   | 'person.archive'
@@ -500,6 +501,17 @@ export const crewHandlers: { [N in CrewCommand]: Handler<N> } = {
     if (!person.skills.some((s) => skillKey(s) === skillKey(a.skill)))
       throw new Refused({ code: 'conflict', message: `${a.skill} is no longer one of ${person.name}'s skills. Add it under Change details first.` })
     await ctx.tx.query('UPDATE people SET skill_grades = $2 WHERE id = $1', [a.id, JSON.stringify(withGrade(gradesAfter(person.skills, person.skillGrades), a.skill, a.grade))])
+    await emit(ctx, 'person', a.id, await getPerson(ctx.tx, a.id))
+  },
+
+  async 'person.skill'(ctx, a) {
+    const person = await getPerson(ctx.tx, a.id)
+    if (!person) throw new Refused({ code: 'not-found', message: 'That person no longer exists.' })
+    if (person.archived) throw new Refused({ code: 'conflict', message: `${person.name} has been archived. Bring them back on the Crew tab to add a skill.` })
+    // Added on another device since: it's theirs, which is all that was asked.
+    if (person.skills.some((s) => skillKey(s) === skillKey(a.skill))) return
+    if (person.skills.length >= MOST_SKILLS) throw new Refused({ code: 'invalid', message: `${person.name} has ${MOST_SKILLS} skills already, the most a person can have. Take one off under Change details first.` })
+    await ctx.tx.query('UPDATE people SET skills = $2 WHERE id = $1', [a.id, JSON.stringify([...person.skills, a.skill])])
     await emit(ctx, 'person', a.id, await getPerson(ctx.tx, a.id))
   },
 

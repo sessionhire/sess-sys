@@ -263,6 +263,8 @@ export function describe(command: string, a: Data, look: Look, left?: Data, from
       // An erased person's skills and grades went with the rest of their details (ADR 0027).
       if (typeof a.skill !== 'string') return `Graded ${person(a.id)} at one of their skills`
       return isGrade(a.grade) ? `Graded ${person(a.id)} as ${a.skill}: ${GRADE_LABELS[a.grade]}` : `Cleared ${person(a.id)}'s grade as ${a.skill}`
+    case 'person.skill':
+      return typeof a.skill === 'string' ? `Added ${a.skill} to ${person(a.id)}'s skills` : `Added a skill to ${person(a.id)}`
     case 'person.role':
       // Warehouse was a role until ADR 0051, and the history still says so.
       if (a.role === 'warehouse') return `Gave ${person(a.id)} the role Warehouse`

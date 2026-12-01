@@ -1,4 +1,5 @@
 import { ApplicationsScreen } from './Applications.tsx'
+import { SkillsScreen } from './Skills.tsx'
 import {
   addDays,
   plural,
@@ -300,6 +301,9 @@ export function CrewScreen() {
   if (hash === '#crew/leave') return <LeaveScreen view={view} />
   // Applications to join from the public Apply page (ADR 0190), for those who read them.
   if (hash === '#crew/applications') return <ApplicationsScreen view={view} />
+  // Skills, and one skill graded across everyone (ADR 0234).
+  const [, skillsPage, oneSkill] = /^#crew\/skills(\/(.+))?$/.exec(hash) ?? []
+  if (hash === '#crew/skills' || skillsPage) return <SkillsScreen view={view} skill={oneSkill ? decodeURIComponent(oneSkill) : undefined} />
   // The leaderboard (ADR 0227): for everyone who signs in, crew ability or not.
   if (hash === '#crew/leaderboard') return <LeaderboardScreen />
   // Bringing in the crew list (ADR 0025), under Crew where the list lives (ADR 0041).
