@@ -366,7 +366,7 @@ test('the office quotes a job, records the answer and the invoice, and sees who 
   // payment is recorded, plain, once it comes.
   await expect(office.getByRole('region', { name: 'Next' })).toBeVisible()
   await expect(records.getByRole('button', { name: 'Mark paid' })).not.toHaveClass(/\bprimary\b/)
-  await expect(office.getByText("The quote is invoiced, so it's settled: no new version.")).toBeVisible()
+  await expect(office.getByText("It's invoiced, so it can't be amended.")).toBeVisible()
   await office.getByRole('button', { name: 'Version 1 · Sent' }).click()
   await expect(office.getByText('An older version, kept as it went to the client. The newest is version 2.')).toBeVisible()
   // While the quote that counts still waits on its payment, printing an older version isn't the next thing either.

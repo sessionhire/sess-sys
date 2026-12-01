@@ -62,3 +62,25 @@ until then it held the job back.
   the common third outcome, so the office doesn't record a no or a yes to
   get to changes) and user control and freedom (a slip on Amend quote is
   undone in place, not by asking an admin).
+
+## Amended 1 December 2026: the words
+
+Colly asked for the wording in this flow to be reviewed and took every
+change (1.280.1, #513). "Amend" had pointed two ways: the Jobs list said
+"Version 2 being amended" while the draft said "Amending version 1". Amend
+quote is now only the button; after it the new version is "version 2, with
+the changes", not sent yet:
+
+- Jobs list and Board: "Version 2 not sent yet". Quote task: "Send version
+  2: the client still has version 1".
+- Under the draft's heading: "Changes to version 1. The client still has
+  version 1, and it counts until you send this one."
+- Drop changes is **Discard changes**, asking "Discard version 2? The client
+  keeps version 1 as it is." with Discard changes and Keep editing. History:
+  "Discarded version 2 of the quote for … before it was sent". The command
+  stays `quote.drop`.
+- The Confirmed task: "Version 2, with the changes, isn't sent yet." and
+  **Finish version 2** in place of Open version 2.
+- Prices run out, invoiced and turned down all say "amend the quote" (no more
+  "start a new version"), and the client's page on an older link says "This
+  quote has been updated" without version numbers.

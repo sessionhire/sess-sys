@@ -416,7 +416,7 @@ function ClientsAnswer({
           : waiting?.status === 'declined'
             ? 'The client turned the quote down. Mark the job lost, or confirm it if they came back.'
             : `Confirming the job puts it on the jobs calendar and holds its kit${waiting ? `, and records the yes on version ${waiting.version} of the quote` : ''}.`}
-        {amending && amendable && ` Version ${amending.version}, its amendment, isn't sent yet.`}
+        {amending && amendable && ` Version ${amending.version}, with the changes, isn't sent yet.`}
       </p>
       {asking === 'no' ? (
         <Confirm
@@ -442,7 +442,7 @@ function ClientsAnswer({
           </button>
           {amendable && (
             <button type="button" onClick={amend} disabled={job.pending}>
-              {amending ? `Open version ${amending.version}` : 'Amend quote'}
+              {amending ? `Finish version ${amending.version}` : 'Amend quote'}
             </button>
           )}
         </div>

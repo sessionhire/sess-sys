@@ -28,6 +28,13 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.280.1',
+    date: '2026-12-01',
+    title: 'Clearer words when a quote is changed',
+    what: 'The words around a changed quote now say one thing everywhere. Amend quote is the button; after it, the Jobs list and Board say "Version 2 not sent yet", the quote task says "Send version 2: the client still has version 1", and the new version says it holds changes to version 1, which still counts until you send it. Drop changes is now Discard changes (Keep editing to back out), and the Confirmed task offers Finish version 2. Where prices have run out or a quote was turned down, the way on is to amend the quote, and a client opening an older link is told the quote has been updated, without version numbers.',
+    prs: [513],
+  },
+  {
     version: '1.280.0',
     date: '2026-12-01',
     title: 'Set each role up once, on Crew › Roles',
