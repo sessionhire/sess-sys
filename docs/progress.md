@@ -45,8 +45,15 @@ and adds someone who does it but is not listed.
 - Checked: server tests for the grade kept, changed, cleared and refusing
   nobody; browser tests at 390, 320 and 1280 px wide.
 
-**Open (on Colly's go):** who is free at that grade on a quote's crew
-lines.
+**Step 4 (1.279.0, #514): who is free, on a quote's crew lines.** Under each
+crew line of a draft quote: how many do the role at the grade its call needs
+and have nothing in the way on its days, with the first few by name. Quiet
+when there are enough, amber when too few or none; a role nobody has as a
+skill says nothing until the line is opened. It counts and names, and never
+picks or asks anyone. Checked: shared tests for the count; browser tests at
+390, 320 and 1280 px wide.
+
+All four steps are built.
 
 ## 30 November 2026: several things in one photo on a freelancer's link
 
