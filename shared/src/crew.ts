@@ -128,6 +128,8 @@ export const company = z.object({
 export type Company = z.infer<typeof company>
 
 const department = text(60, 'The department').nullable()
+/** The lowest grade at a call's role that suits it (ADR 0234), 2 Junior to 5 Lead; null is any. */
+const gradeNeeded = whole(2, 5, 'The grade needed').nullable()
 /**
  * Someone to ring if something happens to them on a job (ADR 0228): a name and a phone, either optional, as the crew
  * form asks. With the phone in international form, as theirs is.
@@ -350,6 +352,8 @@ export const crewCall = z.object({
   needsCertificates: needs.optional(),
   /** The department it's for (ADR 0046), from the crew profiles' list; none for a call nobody has given one. Missing on calls synced before. */
   department: department.optional(),
+  /** The lowest grade at the role that suits it (ADR 0234): who is suggested when it's offered, never who may be offered it. None, or missing on calls synced before, is any. */
+  gradeNeeded: gradeNeeded.optional(),
   /** Set by the server on what it sends a role that doesn't read rates (ADR 0046): the rate is left out. Never stored. */
   rateHidden: z.boolean().optional(),
   /**
@@ -620,6 +624,8 @@ export const crewCommandSchemas = {
       needsCertificates: needs.optional(),
       /** The department (ADR 0046). Left out, the server gives the one the role suggests; null is none. */
       department: department.optional(),
+      /** The grade the role needs (ADR 0234); left out or null is any. */
+      gradeNeeded: gradeNeeded.optional(),
     })
     .refine((c) => c.start <= c.end, { message: 'The call ends before it starts.' })
     // A day typed before the dates were changed can be left behind them; an answer asked for after the job is no use (audit finding 21).
@@ -648,6 +654,7 @@ export const crewCommandSchemas = {
       venue: text(300, 'The venue').optional(),
       needsCertificates: needs.optional(),
       department: department.optional(),
+      gradeNeeded: gradeNeeded.optional(),
     })
     .refine(...somethingToChange)
     .refine((c) => !c.start || !c.end || c.start <= c.end, { message: 'The call ends before it starts.' }),

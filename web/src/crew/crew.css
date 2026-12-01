@@ -359,3 +359,28 @@ body:has(.foot-dock:not(:empty)) { padding-bottom: calc(68px + 112px + env(safe-
 .grade-key dl > div { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr); gap: var(--ds-space-3); align-items: baseline; }
 .grade-key dt { display: inline-flex; align-items: baseline; gap: var(--ds-space-2); font-weight: 600; }
 .grade-key dd { margin: 0; color: var(--muted); }
+
+/* The grade a role needs (ADR 0234, step 3): one choice across the form, Any to Lead, the chosen one filled as on the grade picker. */
+.grade-need { display: grid; gap: var(--ds-space-2); min-width: 0; margin: 0; padding: 0; border: 0; }
+.grade-need .hint { margin: 0; }
+.grade-need-pick { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--ds-space-1); padding: var(--ds-space-1); background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-card); }
+.app .grade-need-pick button { min-width: 0; min-height: 44px; padding: 0 var(--ds-space-half); border: 0; background: transparent; color: var(--muted); font-size: var(--text-hint); font-weight: 700; white-space: nowrap; }
+.app .grade-need-pick button[aria-checked='true'] { background: var(--ink); color: var(--bg); }
+
+/* Who suits a call, above the Offer search: rows in the page, never a list that scrolls inside it. */
+.suggested { display: grid; gap: var(--ds-space-3); min-width: 0; padding-block: var(--ds-space-2) var(--ds-space-3); border-bottom: 1px solid var(--line); }
+.suggested .hint, .suggested-none { margin: 0; }
+.suggested-group { display: grid; gap: var(--ds-space-1); min-width: 0; }
+.suggested-group h4 { margin: 0; font-size: var(--text-small); font-weight: 700; }
+.suggested-group h4 small { font-weight: 400; color: var(--muted); }
+.suggested-group[data-group='busy'] h4, .suggested-group[data-group='could'] h4 { color: var(--muted); }
+.suggested-group ul { list-style: none; margin: 0; padding: 0; display: grid; }
+.suggested-group li { display: flex; align-items: center; justify-content: space-between; gap: var(--ds-space-3); padding: var(--ds-space-2) 0; border-top: 1px solid var(--line); }
+.suggested-who { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--ds-space-2); row-gap: var(--ds-space-half); align-items: baseline; min-width: 0; flex: 1; }
+.suggested-who b { min-width: 0; overflow-wrap: anywhere; }
+.suggested-who small { grid-column: 1 / -1; color: var(--muted); font-size: var(--text-hint); overflow-wrap: anywhere; }
+.suggested-grade { display: inline-flex; align-items: center; gap: var(--ds-space-1); font-size: var(--text-hint); font-weight: 600; white-space: nowrap; }
+.suggested-grade[data-graded='no'] { color: var(--muted); font-weight: 400; }
+.app .suggested-group li > button { flex: none; min-height: 44px; }
+.app .suggested-top { justify-self: start; min-height: 44px; max-width: 100%; white-space: normal; text-align: start; }
+@media (max-width: 639px) { .app .suggested-top { justify-self: stretch; } }

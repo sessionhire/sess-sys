@@ -57,9 +57,30 @@ grading is a comparison: is Cian as good an LX op as Aoife? One person's page ca
     thirty skills. Taking a skill off stays on the person's own form.
 12. A person's page links each skill to its page ("Everyone as LX op").
 
-## Still to come (Colly's go after each)
+## Step 3, 1 December 2026: the grade a role needs, and suggested crew (1.278.0)
 
-- A grade needed on a role, and suggested crew when it is offered.
+Colly's go, 1 December. This is what the grades were for: the office says how good someone has to be for a role, and Offer
+puts the people who are that good, and free, in front of it.
+
+13. **A call can say the lowest grade that suits its role** (`gradeNeeded`, 2 Junior to 5 Lead; none is any). It is asked
+    on Add a role and Change the call as one choice, Any, Junior, Mid, Senior, Lead, each meaning that or above. Trainee is
+    not offered: Trainee or above is everyone graded, which Any says. Under the choice, what it does with the crew list as
+    it is: "Senior or above: 3 of the 6 people who do LX op". The call's line says it.
+14. **It refuses nobody.** The grade only orders who is suggested. Anyone can still be offered the call from the search, as
+    before, and the server checks no grade on an offer: the office knows things a grade doesn't.
+15. **Offer suggests, above its search.** Of those not yet asked who have the call's role as a skill and hold any
+    certificate it needs: *Suggested* are at the grade (anyone who does it, when any will do) and free on its days, the
+    highest grade first, then whoever has done the role most with us, then by name; *Could do it* are free but below the
+    grade or not graded yet; *Not free* suit it but have a day off or another job then, with the reason. Each row has
+    Pick, and "Pick the top N" picks the first N suggested, N being the places not yet asked for.
+16. **Nobody is ever picked for the office, and Pick sends nothing.** An offer emails a real calendar invite, so a pick only
+    moves someone to "To offer it to", where the form already says they are not offered yet; Offer is still the one press.
+17. **Crew are not sent it.** The grade a role needs goes with the grades: a reader who isn't sent people's grades isn't
+    sent a call's either, and only those who change crew, and are sent grades, see the field.
+18. A role nobody left to ask has as a skill says so, with a link to that skill's page to add the people who do it.
+
+## Still to come (Colly's go)
+
 - Who is free at that grade, on the quote's crew lines.
 
 ## Consequences

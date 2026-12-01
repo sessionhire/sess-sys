@@ -41,6 +41,7 @@ import {
   venueLabel,
   type CallView,
   type CertificateKind,
+  type Grade,
   type CommandInput,
   type JobStep,
   type JobView,
@@ -55,6 +56,7 @@ import { Fragment, useEffect, useRef, useState, type FormEvent, type KeyboardEve
 import { Confirm, Refusal, useAct } from '../act.tsx'
 import { refuseField, wholeIn } from '../required.ts'
 import { NeedsField } from '../crew/Certificates.tsx'
+import { GradeNeededField, useReadsGrades } from '../crew/Suggested.tsx'
 import { RoleField } from '../crew/RoleField.tsx'
 import { CallCard, peopleOn, promptFor, SharePanelFor, type Made, type Share } from '../crew/CrewScreen.tsx'
 import { TellHere } from '../crew/Messages.tsx'
@@ -1275,6 +1277,8 @@ function AskForCrew({ job, onAdded }: { job: JobView; onAdded: (callId: string) 
     details: '',
     replyBy: undefined as string | undefined,
     needs: [] as CertificateKind[],
+    // The lowest grade that suits the role (ADR 0234); none is any.
+    need: null as Grade | null,
     // Follows the role until picked (ADR 0046).
     department: undefined as string | null | undefined,
   }
@@ -1282,6 +1286,7 @@ function AskForCrew({ job, onAdded }: { job: JobView; onAdded: (callId: string) 
   const view = useView()
   const seesRates = useSeesRates()
   const suggested = departmentForRole(f.role, { calls: view.crew.calls, people: view.crew.people })
+  const readsGrades = useReadsGrades(view.crew)
   // The phase picked ('' is across several), while the job still has it. Until then, the job's first phase as it is
   // now rather than when the page opened, so a job that had no phases then starts on the first one added.
   const picked = f.phaseId === '' || job.phases.some((p) => p.id === f.phaseId) ? f.phaseId : undefined
@@ -1338,6 +1343,7 @@ function AskForCrew({ job, onAdded }: { job: JobView; onAdded: (callId: string) 
         replyBy: replyBy || null,
         needsCertificates: f.needs,
         department: f.department === undefined ? suggested : f.department,
+        ...(readsGrades && f.need ? { gradeNeeded: f.need } : {}),
       })
     ).then((ok) => {
       // Said where the person is looking: the new call lands above, out of sight on a phone, so the page goes to it and a pop-up at
@@ -1436,6 +1442,7 @@ function AskForCrew({ job, onAdded }: { job: JobView; onAdded: (callId: string) 
       <label className="wide">
         Details for crew <textarea rows={2} value={f.details} onChange={(e) => setF({ ...f, details: e.target.value })} placeholder="Travel, food, parking, dress" />
       </label>
+      {readsGrades && <GradeNeededField role={f.role} value={f.need} onChange={(need) => setF((now) => ({ ...now, need }))} crew={view.crew} />}
       <NeedsField value={f.needs} onChange={(needs) => setF({ ...f, needs })} />
       <Refusal error={error} className="wide" />
       {/* Plain: the Next dock holds the job page's one filled red (ADR 0104; UX sweep, 6 November 2026, move 1). */}

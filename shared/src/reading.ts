@@ -162,7 +162,11 @@ export function personAsRead(p: Person, r: Reading): Person {
 
 /** A call as this reader is sent it: its rate left out where they don't read rates, or not its department's. */
 export function callAsRead(c: CrewCall, r: Reading): CrewCall {
-  return readsRatesIn(r, c.department) ? c : { ...c, dayRateCents: null, rateHidden: true }
+  const out = readsRatesIn(r, c.department) ? c : { ...c, dayRateCents: null, rateHidden: true }
+  // The grade a role needs goes with the grades (ADR 0234): a reader who isn't sent people's grades isn't sent it either.
+  if (readsEverything(r) || (r.details ?? 'all') === 'all' || out.gradeNeeded === undefined) return out
+  const { gradeNeeded: _, ...rest } = out
+  return rest
 }
 
 /** An offer or booking as this reader is sent it: both rates left out unless they read its call's, or it's their own. */

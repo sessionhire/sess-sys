@@ -109,3 +109,32 @@ export function withSkill<P extends Graded & { name: string; archived?: boolean 
   const key = skillKey(skill)
   return people.filter((p) => !p.archived && p.skills.some((s) => skillKey(s) === key)).sort((a, b) => a.name.localeCompare(b.name))
 }
+
+/** A role or skill as the two are matched: "Stage hand", "stagehand" and "Stage-hand" are one. */
+export const roleWordsOf = (role: string) => role.trim().replace(/[\s-]+/g, '').toLowerCase()
+
+/** The grades a role can ask for: Junior up. Trainee or above is everyone graded, which "Any" already says. */
+export const GRADES_NEEDED = [2, 3, 4, 5] as const
+
+/** The grade a call needs, reading none, or one synced before, as any. */
+export const gradeNeededOf = (c: { gradeNeeded?: number | null }): Grade | null => (isGrade(c.gradeNeeded) && c.gradeNeeded >= 2 ? c.gradeNeeded : null)
+
+/** "Senior or above", "Lead", or nothing for any: the grade a role needs, in words. */
+export const gradeNeededWords = (need: Grade | null) => (!need ? '' : need === 5 ? GRADE_LABELS[5] : `${GRADE_LABELS[need]} or above`)
+
+/** How someone fits a role at the grade it needs (ADR 0234): whether it's one of their skills, their grade at it, and whether that meets the need. */
+export interface RoleFit {
+  /** The role is one of their skills, however each is spelt. */
+  does: boolean
+  /** Their grade at it; none when not graded, or not theirs. */
+  grade: Grade | null
+  /** They do it at the grade needed: anyone who does it when any grade will do, else only those graded that or above. */
+  meets: boolean
+}
+export function roleFit(p: Graded, role: string, need: Grade | null): RoleFit {
+  const words = roleWordsOf(role)
+  const skill = words ? p.skills.find((s) => roleWordsOf(s) === words) : undefined
+  if (skill === undefined) return { does: false, grade: null, meets: false }
+  const grade = gradeOf(p, skill)
+  return { does: true, grade, meets: need === null || (grade !== null && grade >= need) }
+}

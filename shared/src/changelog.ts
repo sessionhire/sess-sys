@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.278.0',
+    date: '2026-12-01',
+    title: 'A role can ask for a grade, and Offer suggests who suits it',
+    what: 'Add a role and Change the call have a new choice, Grade needed: Any, Junior, Mid, Senior or Lead, each meaning that grade or above. Under it you see how many of the people who do that role are graded that high. When you press Offer… on the role, the people who suit it are listed above the search: Suggested are those who do the role at that grade and are free on its days, the highest grade first, then Could do it for those below the grade or not graded yet, then Not free. Pick adds one person, and Pick the top 2 (or however many places are left) adds the best fits in one press. Nobody is ever picked for you, picking tells nobody anything, and nothing goes to anyone until you press Offer. The grade rules nobody out: anyone can still be offered the role from the search. Crew never see grades or the grade a role needs.',
+    prs: [512],
+    adrs: [234],
+  },
+  {
     version: '1.277.0',
     date: '2026-12-01',
     title: 'Grade one skill across everyone',

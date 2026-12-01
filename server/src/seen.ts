@@ -104,6 +104,7 @@ const CHECKED: Partial<Record<CommandName, Checked>> = {
       venue: 'venue',
       needsCertificates: 'certificates needed',
       department: 'department',
+      gradeNeeded: 'grade needed',
     },
     what: (d) => (typeof d?.role === 'string' && typeof d.project === 'string' ? `the call for ${d.role} on ${d.project}` : 'this call'),
     // A call synced before certificates were asked for needs none.

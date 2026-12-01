@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { gradedCount, gradeFromLevel, gradeLabel, gradeOf, gradesAfter, gradesCombined, NOT_GRADED, skillKey, skillTallies, withGrade, withSkill } from '../src/grades.ts'
+import { gradeNeededOf, gradeNeededWords, roleFit, gradedCount, gradeFromLevel, gradeLabel, gradeOf, gradesAfter, gradesCombined, NOT_GRADED, skillKey, skillTallies, withGrade, withSkill } from '../src/grades.ts'
 import { vettingLine } from '../src/crew-departments.ts'
 
 describe('grades on skills (ADR 0234)', () => {
@@ -77,5 +77,29 @@ describe('one skill across everyone', () => {
   it('finds everyone with a skill whatever its spelling, by name, never the archived', () => {
     expect(withSkill(people, 'LX Op').map((p) => p.name)).toEqual(['Aoife', 'Cian', 'Tomás'])
     expect(withSkill(people, 'Video')).toEqual([])
+  })
+})
+
+describe('the grade a role needs', () => {
+  const tomas = { name: 'Tomás', skills: ['LX op'], skillGrades: { 'lx op': 5 } }
+  const aoife = { name: 'Aoife', skills: ['Lx-Op'], skillGrades: { 'lx-op': 4 } }
+  const sean = { name: 'Seán', skills: ['LX op'], skillGrades: { 'lx op': 3 } }
+  const niamh = { name: 'Niamh', skills: ['LX op'] }
+  const cian = { name: 'Cian', skills: ['Audio tech'] }
+  it('reads none, Trainee or an odd number as any', () => {
+    expect(gradeNeededOf({})).toBeNull()
+    expect(gradeNeededOf({ gradeNeeded: null })).toBeNull()
+    expect(gradeNeededOf({ gradeNeeded: 1 })).toBeNull()
+    expect(gradeNeededOf({ gradeNeeded: 4 })).toBe(4)
+    expect(gradeNeededWords(4)).toBe('Senior or above')
+    expect(gradeNeededWords(5)).toBe('Lead')
+    expect(gradeNeededWords(null)).toBe('')
+  })
+  it('says who does the role and whether their grade meets it, however the skill is spelt', () => {
+    expect(roleFit(aoife, 'LX op', 4)).toEqual({ does: true, grade: 4, meets: true })
+    expect(roleFit(sean, 'LX op', 4)).toEqual({ does: true, grade: 3, meets: false })
+    expect(roleFit(niamh, 'LX op', 4)).toEqual({ does: true, grade: null, meets: false })
+    expect(roleFit(niamh, 'LX op', null)).toEqual({ does: true, grade: null, meets: true })
+    expect(roleFit(cian, 'LX op', null)).toEqual({ does: false, grade: null, meets: false })
   })
 })

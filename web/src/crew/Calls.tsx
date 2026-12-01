@@ -42,6 +42,9 @@ import {
   certificateUnknowns,
   gapMarks,
   needsLabel,
+  roleWordsOf,
+  gradeNeededOf,
+  gradeNeededWords,
   needsOf,
   type LateView,
   callEndingWords,
@@ -68,6 +71,7 @@ import { RoleField } from './RoleField.tsx'
 import { client } from '../sync.ts'
 import { useToday, useView } from '../view.ts'
 import { certificateWarnings, NeedsField } from './Certificates.tsx'
+import { GradeNeededField, SuggestedCrew, useReadsGrades } from './Suggested.tsx'
 import { LateFor, LateLinesFor, lateToNote } from './Late.tsx'
 import { personHref } from './PersonScreen.tsx'
 import { Avatar, photoOf } from '../Picture.tsx'
@@ -376,6 +380,7 @@ export function CallCard({
               rateText(call.dayRateCents, call.rateHidden),
               departmentOf(call) ?? 'no department',
               needsOf(call).length && `needs ${needsLabel(needsOf(call))}`,
+              gradeNeededWords(gradeNeededOf(call)),
             ]
               .filter(Boolean)
               .join(' · ')}
@@ -539,6 +544,8 @@ function EditCall({
   })
   // What the call needs (ADR 0028): kept apart, as it's ticks rather than text.
   const [needs, setNeeds] = useState(needsOf(call))
+  const [need, setNeed] = useState(gradeNeededOf(call))
+  const readsGrades = useReadsGrades(view.crew)
   const { run, error, refuse } = useAct()
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value })
   const booked = Math.max(0, ...call.days.map((d) => call.heldByDay[d] ?? 0))
@@ -574,6 +581,7 @@ function EditCall({
     if (f.details.trim() !== call.details) changes.details = f.details.trim()
     if ((f.replyBy || null) !== call.replyBy) changes.replyBy = f.replyBy || null
     if (needs.join() !== needsOf(call).join()) changes.needsCertificates = needs
+    if (need !== gradeNeededOf(call)) changes.gradeNeeded = need
     if (!tied) {
       if (f.project.trim() !== call.project) changes.project = f.project.trim()
       if (f.phase.trim() !== call.phase) changes.phase = f.phase.trim()
@@ -659,6 +667,7 @@ function EditCall({
       <label className="wide">
         Details for crew <textarea rows={2} value={f.details} onChange={set('details')} placeholder="Travel, food, parking, dress" />
       </label>
+      {readsGrades && <GradeNeededField role={f.role} value={need} onChange={setNeed} crew={view.crew} />}
       <NeedsField value={needs} onChange={setNeeds} />
       {needs.some((k) => !needsOf(call).includes(k)) && agreed + call.offers.filter((o) => o.status === 'offered').length > 0 && (
         <p className="hint wide">Nobody already on it is taken off: anyone without it is warned about on the call's line.</p>
@@ -692,8 +701,10 @@ function EditCall({
   )
 }
 
-/** A role as it's compared: "Stage hand" and "stagehand " are the same. */
-const roleWords = (role: string) => role.trim().replace(/[\s-]+/g, '').toLowerCase()
+const roleWords = roleWordsOf
+
+/** Why someone isn't free, short enough for a row: a day off as that, a booking in its own words. */
+const notFreeWords = (clash: string | undefined) => (!clash ? 'not free then' : clash.startsWith('Marked unavailable') ? 'marked unavailable then' : clash)
 
 /**
  * Offer a call to people not yet offered it, several in one press (review of 11 November 2026, finding 12), with a warning when
@@ -751,6 +762,14 @@ export function OfferForm({ call, crew, onShare }: { call: CallView; crew: CrewV
   const firstLabel = fits ? `Free and doing ${call.role} first` : 'Free first'
   // Those already chosen stay out of the list, so each pick is the next person.
   const pickable = ordered.filter((p) => !ids.includes(p.id))
+  const pick = (picked: string[]) => {
+    setIds((now) => [...now, ...picked.filter((id) => !now.includes(id))])
+    // A reason given for someone else no longer applies.
+    refuse('')
+    settleRefusals(formRef.current)
+  }
+  // Who suits the role at the grade it needs (ADR 0234), above the search. Never picked for the office.
+  const suggests = pickable.some(doesIt)
   const findIn = (_: readonly PersonView[], text: string) => {
     const words = wordsOf(text)
     return pickable.filter((p) => found(p, words)).map((record) => ({ record }))
@@ -885,8 +904,20 @@ export function OfferForm({ call, crew, onShare }: { call: CallView; crew: CrewV
           {whatsappOut ? ". A WhatsApp tells anyone it reaches that they're no longer needed. Nothing else tells them." : '; nothing else tells them.'}
         </p>
       )}
+      <SuggestedCrew
+        role={call.role}
+        need={gradeNeededOf(call)}
+        crew={crew}
+        people={pickable}
+        isFree={(p) => free.get(p.id) !== false}
+        blocked={(p) => gapsOf(p).some(blocks)}
+        noteOf={(p) => [gapMarks(gapsOf(p)), free.get(p.id) === false ? notFreeWords(clashOf(p)[0]) : '', own.busyOn(p.id, call.days).size ? 'busy in own calendar' : ''].filter(Boolean).join(' · ')}
+        places={call.needed - offered.size - chosen.length}
+        picked={chosen.length}
+        onPick={pick}
+      />
       <RecordPicker
-        label={chosen.length ? 'Offer to someone else too' : 'Offer to'}
+        label={chosen.length ? 'Offer to someone else too' : suggests ? 'Offer to someone else' : 'Offer to'}
         records={pickable}
         value=""
         find={findIn}
@@ -895,12 +926,7 @@ export function OfferForm({ call, crew, onShare }: { call: CallView; crew: CrewV
         firstLabel={firstLabel}
         keepOpen
         nothingFound={(t) => `Nobody matches “${t}”${!applicants && hidden > 0 ? ': applicants are left out unless shown' : ''}`}
-        onPick={(id) => {
-          setIds((now) => (now.includes(id) ? now : [...now, id]))
-          // A reason given for someone else no longer applies.
-          refuse('')
-          settleRefusals(formRef.current)
-        }}
+        onPick={(id) => pick([id])}
         placeholder="Name, phone, email, department or skill"
       />
       {(hidden > 0 || applicants) && (

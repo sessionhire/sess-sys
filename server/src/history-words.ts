@@ -15,6 +15,7 @@ import {
   levelLabel,
   GRADE_LABELS,
   isGrade,
+  gradeNeededWords,
   needsLabel,
   normaliseNumber,
   numberText,
@@ -328,7 +329,7 @@ export function describe(command: string, a: Data, look: Look, left?: Data, from
       return u ? `Removed ${person(u.personId)}'s days off, ${dates(u.start, u.end)}` : 'Removed some days off'
     }
     case 'call.create':
-      return `Added ${a.needed} × ${text(a.role, 'crew')} to ${text(a.project, 'a job')}${typeof a.phase === 'string' && a.phase ? ` (${a.phase})` : ''}, ${dates(a.start, a.end)}${needing(a.needsCertificates)}`
+      return `Added ${a.needed} × ${text(a.role, 'crew')} to ${text(a.project, 'a job')}${typeof a.phase === 'string' && a.phase ? ` (${a.phase})` : ''}, ${dates(a.start, a.end)}${needing(a.needsCertificates)}${isGrade(a.gradeNeeded) && a.gradeNeeded >= 2 ? `, ${gradeNeededWords(a.gradeNeeded)}` : ''}`
     case 'call.cancel':
       return `Cancelled the call for ${call(a.id)}`
     // Asked for again once its job was going again (ADR 0164).
@@ -348,6 +349,7 @@ export function describe(command: string, a: Data, look: Look, left?: Data, from
       if (a.needed !== undefined) parts.push(`how many to ${a.needed}`)
       if (a.dayRateCents !== undefined) parts.push(!rates ? 'the day rate' : typeof a.dayRateCents === 'number' ? `day rate to ${euro(a.dayRateCents)}` : 'rate to agree')
       if (a.department !== undefined) parts.push(typeof a.department === 'string' && a.department ? `department to ${clip(a.department)}` : 'no department')
+      if (a.gradeNeeded !== undefined) parts.push(isGrade(a.gradeNeeded) && a.gradeNeeded >= 2 ? `grade needed to ${gradeNeededWords(a.gradeNeeded)}` : 'any grade')
       if (a.details !== undefined) parts.push('the details')
       if (a.replyBy !== undefined) parts.push(typeof a.replyBy === 'string' ? `reply by ${dayLabel(a.replyBy)}` : 'no reply-by day')
       if (a.project !== undefined) parts.push(`job to ${text(a.project, 'a job')}`)

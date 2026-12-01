@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { firstName, GRADE_LABELS, GRADE_MEANS, gradedCount, gradeLabel, gradeOf, GRADES, NOT_GRADED, skillKey, type CrewView, type Grade, type PersonView } from '@sh/shared'
+import { firstName, GRADE_LABELS, GRADE_MEANS, gradedCount, gradeLabel, gradeOf, GRADES, NOT_GRADED, roleWordsOf, skillKey, type CrewView, type Grade, type PersonView } from '@sh/shared'
 import { client } from '../sync.ts'
 import { Refusal, useAct } from '../act.tsx'
 import { Heading, Icon } from '../Icon.tsx'
@@ -24,8 +24,7 @@ export function GradeBars({ grade }: { grade: Grade | null }) {
   )
 }
 
-/** A role as it's compared: "Stage hand" and "stagehand " are the same. */
-const roleWords = (role: string) => role.trim().replace(/[\s-]+/g, '').toLowerCase()
+const roleWords = roleWordsOf
 
 /** The jobs they've been booked on in this role, and the last day of the latest one done: what the office goes on when it grades. */
 export function jobsAs(crew: CrewView, personId: string, skill: string, today?: string): { jobs: number; last: string | null } {

@@ -6,7 +6,7 @@ import { sortByIds } from '../projects/store.ts'
 /** Reading crew rows back as the entities devices and pages see. */
 
 const PERSON = `id, name, first_name, last_name, kind, email, other_emails, phone, skills, day_rate_cents, notes, link_token, archived, approves_leave, department, level, skill_grades, known_as, certificates, company_name, company_vat_number, company_cro_number, trades_as, vat_registered, home_address, emergency_contact, dietary, role, photo_at, name_checked, whatsapp_off`
-const CALL = `id, project_id, phase_id, project, phase, venue, role, start_day::text, end_day::text, call_time, needed, day_rate_cents, details, reply_by::text, status, needs_certificates, department, stopped_on::text`
+const CALL = `id, project_id, phase_id, project, phase, venue, role, start_day::text, end_day::text, call_time, needed, day_rate_cents, details, reply_by::text, status, needs_certificates, department, grade_needed, stopped_on::text`
 // The offer's own WhatsApp message, newest first (ADR 0125): where Meta says it has got to. And the newest that followed it
 // (ADR 0154): that they're booked, the new call time, no longer needed, the job going ahead or off.
 const OFFER = `id, call_id, person_id, status, days, asked, day_rate_cents, counter_rate_cents, note, responded_at, responded_via, override, seen_at, noted_no, no_own_invite, stopped_on::text,
@@ -81,6 +81,8 @@ export const toCall = (r: Row): CrewCall => ({
   status: r.status,
   needsCertificates: tidyNeeds(r.needs_certificates),
   department: r.department ?? null,
+  // Only on a call that asks for a grade (ADR 0234), so every other call is sent as before.
+  ...(r.grade_needed ? { gradeNeeded: r.grade_needed } : {}),
   // Only on a call cancelled along with its job (ADR 0164), so every other call is sent as before.
   ...(r.stopped_on ? { stoppedOn: r.stopped_on } : {}),
 })
@@ -212,7 +214,7 @@ const OFFER_WITH_CALL = `o.id, o.call_id, o.person_id, o.status, o.days, o.asked
             c.start_day::text AS c_start_day, c.end_day::text AS c_end_day, c.call_time AS c_call_time,
             c.needed AS c_needed, c.day_rate_cents AS c_day_rate_cents, c.details AS c_details,
             c.reply_by::text AS c_reply_by, c.status AS c_status, c.needs_certificates AS c_needs_certificates,
-            c.department AS c_department`
+            c.department AS c_department, c.grade_needed AS c_grade_needed`
 
 const withCalls = (rows: Row[]) =>
   rows.map((r) => {

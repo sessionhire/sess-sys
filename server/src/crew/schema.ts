@@ -388,6 +388,9 @@ const MIGRATIONS: string[] = [
   // Grades by skill (ADR 0234), which took the level's place: under each skill in small letters, 1 to 5, or 0 where a grade
   // was cleared. Empty on everyone until graded; an old level stands in until then (gradeOf), so nothing is rewritten here.
   `ALTER TABLE people ADD COLUMN IF NOT EXISTS skill_grades jsonb NOT NULL DEFAULT '{}';`,
+  // The lowest grade that suits a call's role (ADR 0234, step 3), 2 Junior to 5 Lead; none is any. It only orders who the
+  // Offer form suggests: nobody is refused by it.
+  `ALTER TABLE crew_calls ADD COLUMN IF NOT EXISTS grade_needed smallint CHECK (grade_needed BETWEEN 2 AND 5);`,
 ]
 
 export const CREW: Module = { versionTable: 'crew_schema_version', migrations: MIGRATIONS }
