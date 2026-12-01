@@ -97,7 +97,7 @@ export function LengthFact({ m, models, mayChange }: { m: ModelView; models: rea
     <div className="wide length-fact">
       <dt>Length</dt>
       <dd>
-        {m.lengthM !== null ? <b>{lengthLabel(m.lengthM)}</b> : 'Not given'}
+        {m.lengthM !== null ? <b data-egg-hold="wrap">{lengthLabel(m.lengthM)}</b> : 'Not given'}
         {m.lengthM !== null && named !== null && named !== m.lengthM && <span className="flag warn"> · the name says {lengthLabel(named)}</span>}
         {mayChange && movable && (
           <>

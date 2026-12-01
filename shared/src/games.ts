@@ -1,0 +1,302 @@
+/**
+ * The hidden games (ADR 0232): eleven small games about the work, each behind a control somewhere in the app that does
+ * something else too, so nobody meets one by accident. What they are and how to play, here; the games themselves are
+ * web/src/games, fetched the first time one is opened. Nothing about them is kept on the server: which ones a person
+ * has found, and their best scores, stay on the device.
+ */
+
+export const GAME_IDS = ['van', 'patch', 'wrap', 'loadout', 'focus', 'ringout', 'hilo', 'truss', 'spot', 'backin', 'mix'] as const
+export type GameId = (typeof GAME_IDS)[number]
+
+export interface GameInfo {
+  id: GameId
+  name: string
+  /** One line on what it is, for the shelf of games found. */
+  blurb: string
+  /** Three lines read before Start. */
+  how: readonly [string, string, string]
+  /** What the keyboard does, or that it takes a pointer. */
+  keys: string
+  /** The scores at which a round reads as Local crew, Crew chief and Production manager. */
+  ranks: readonly [number, number, number]
+}
+
+export const GAMES: readonly GameInfo[] = [
+  {
+    id: 'van',
+    name: 'Van pack',
+    blurb: 'Fit the cases into the van floor. Send it full for a bigger score.',
+    how: [
+      'Drag a case from the tray into the van. Tap a case in the tray to turn it.',
+      'Send the van when you like. 80% full scores ×1.5, 90% ×2, a full van ×3 and 5 extra seconds.',
+      'You have 90 seconds for as many vans as you can send.',
+    ],
+    keys: 'Space sends the van.',
+    ranks: [400, 900, 1500],
+  },
+  {
+    id: 'patch',
+    name: 'Patch it',
+    blurb: 'Memorise the patch sheet, then cable every channel before doors.',
+    how: [
+      'The sheet shows which channel each instrument goes to, then hides.',
+      'Drag from the instrument to its channel on the stage box, or tap one then the other.',
+      'A wrong patch costs 3 seconds. So does a peek. Each round adds a channel.',
+    ],
+    keys: 'Touch or mouse only.',
+    ranks: [100, 220, 380],
+  },
+  {
+    id: 'wrap',
+    name: 'Cable wrap',
+    blurb: 'Over, under, over, under. Keep the rhythm as the hand speeds up.',
+    how: [
+      'Tap OVER or UNDER as the dot passes the green mark at the top.',
+      'Always alternate. Dead on the mark scores most and builds a streak.',
+      'After ten loops the hints stop. Three kinks and the cable is a mess.',
+    ],
+    keys: 'Left arrow is over, right arrow is under.',
+    ranks: [200, 500, 900],
+  },
+  {
+    id: 'loadout',
+    name: 'Load-out rush',
+    blurb: 'Cases come off stage. Send each one to its own department’s dolly.',
+    how: [
+      'The ringed case is next. Tap the dolly it belongs on.',
+      'Circle is Audio, triangle is Lights, rectangle is Video.',
+      'Five on a dolly rolls it away for a bonus. Later on the dollies swap places.',
+    ],
+    keys: 'Left, down and right arrows, or 1, 2 and 3.',
+    ranks: [150, 350, 600],
+  },
+  {
+    id: 'focus',
+    name: 'Focus',
+    blurb: 'Stop the sweeping beam dead on the performer’s mark.',
+    how: [
+      'The moving head sweeps the stage. Tap anywhere to lock it.',
+      'The closer to the centre of the mark, the more you score.',
+      'Each cue is faster with a smaller mark. Three misses is a blackout.',
+    ],
+    keys: 'Space locks the beam.',
+    ranks: [100, 250, 450],
+  },
+  {
+    id: 'ringout',
+    name: 'Ring out',
+    blurb: 'Catch the frequency that is taking off before the room hears it.',
+    how: [
+      'One band starts climbing. Tap it to pull it down. With sound on you can hear it coming.',
+      'Leave it later for more points, but if it reaches the top it squeals.',
+      'Cutting a band that is not ringing costs 10 points.',
+    ],
+    keys: 'Keys 1 to 8 for the eight bands.',
+    ranks: [150, 350, 600],
+  },
+  {
+    id: 'hilo',
+    name: 'Higher or lower',
+    blurb: 'Which bit of kit weighs more? Answer before the clock runs out.',
+    how: [
+      'The top one shows its weight. Say if the next one is heavier or lighter.',
+      'A streak scores more each time. The clock gets shorter as you go.',
+      'Three wrong and you are off the scale. The weights are the ones on the stock list.',
+    ],
+    keys: 'Up arrow is heavier, down arrow is lighter.',
+    ranks: [80, 250, 500],
+  },
+  {
+    id: 'truss',
+    name: 'Truss span',
+    blurb: 'Bridge the span exactly with the lengths left on the rack.',
+    how: [
+      'Tap lengths on the rack to build across the gap. Tap a piece again to take it back.',
+      'Hit the span exactly. Using the fewest pieces possible scores 30 more.',
+      'Each span adds 6 seconds. Later spans need more pieces.',
+    ],
+    keys: 'Touch or mouse only.',
+    ranks: [100, 220, 380],
+  },
+  {
+    id: 'spot',
+    name: 'Follow spot',
+    blurb: 'Keep the spot on a singer who will not stand still.',
+    how: [
+      'Drag anywhere to steer the spot. The lamp is heavy and lags behind your hand.',
+      'Staying on the singer builds a multiplier up to ×3. Losing them drains the crowd.',
+      'The singer gets faster and the spot gets tighter. It ends when the crowd runs out.',
+    ],
+    keys: 'Arrow keys steer the spot.',
+    ranks: [150, 400, 800],
+  },
+  {
+    id: 'backin',
+    name: 'Back it in',
+    blurb: 'Reverse the van onto the dock without touching a cone.',
+    how: [
+      'The van reverses by itself. Hold the left or right side of the screen to steer its back end.',
+      'Stop square and centred in the bay for the most points.',
+      'Bays get tighter and the van faster. Touch a cone, a pallet or the wall and you lose a life.',
+    ],
+    keys: 'Left and right arrows steer.',
+    ranks: [80, 200, 350],
+  },
+  {
+    id: 'mix',
+    name: 'Hold the mix',
+    blurb: 'Ride four faders so every meter stays in the green.',
+    how: [
+      'Each channel drifts louder and quieter by itself. Drag its fader to keep the meter between the green lines.',
+      'All channels in the green scores double. Any channel out drains the mix.',
+      'You start with two channels. Bass and drums join in.',
+    ],
+    keys: 'Touch or mouse only. Two fingers work.',
+    ranks: [200, 500, 900],
+  },
+]
+
+export const isGameId = (id: string): id is GameId => (GAME_IDS as readonly string[]).includes(id)
+export const gameOf = (id: string): GameInfo | undefined => GAMES.find((g) => g.id === id)
+
+/** How a round reads, lowest first. */
+export const GAME_RANKS = ['Work experience', 'Local crew', 'Crew chief', 'Production manager'] as const
+
+/** The rank a score reaches, the next one and the score it takes, and how far along the way it is (0 to 1). */
+export function gameRank(score: number, ranks: readonly number[]): { name: string; next?: { name: string; at: number }; share: number } {
+  const reached = ranks.filter((at) => score >= at).length
+  const name = GAME_RANKS[Math.min(reached, GAME_RANKS.length - 1)]!
+  const at = ranks[reached]
+  if (at === undefined) return { name, share: 1 }
+  const from = reached ? ranks[reached - 1]! : 0
+  return { name, next: { name: GAME_RANKS[reached + 1]!, at }, share: Math.max(0, Math.min(1, (score - from) / (at - from))) }
+}
+
+/** Words typed into search that open a game: its whole name, or the one word for the two that hide there. */
+const SEARCH_WORDS: Readonly<Record<string, GameId>> = { patch: 'patch', truss: 'truss' }
+
+/** The game a search is for, when what's typed is exactly its name ("follow spot") or its hiding word; nothing for anything looser. */
+export function gameFromSearch(typed: string): GameInfo | undefined {
+  const q = typed.trim().toLowerCase().replace(/\s+/g, ' ')
+  if (!q) return undefined
+  return GAMES.find((g) => g.name.toLowerCase() === q) ?? gameOf(SEARCH_WORDS[q] ?? '')
+}
+
+/** The games found, as kept on the device (a JSON list of ids), in the order of GAMES; anything else reads as none. */
+export function foundGames(kept: string | null): GameId[] {
+  if (!kept) return []
+  try {
+    const list: unknown = JSON.parse(kept)
+    if (!Array.isArray(list)) return []
+    return GAME_IDS.filter((id) => list.includes(id))
+  } catch {
+    return []
+  }
+}
+
+/** Best scores as kept on the device (a JSON object of id to score); anything that isn't a game's whole number is dropped. */
+export function bestScores(kept: string | null): Partial<Record<GameId, number>> {
+  const out: Partial<Record<GameId, number>> = {}
+  if (!kept) return out
+  try {
+    const map: unknown = JSON.parse(kept)
+    if (!map || typeof map !== 'object') return out
+    for (const id of GAME_IDS) {
+      const n = (map as Record<string, unknown>)[id]
+      if (typeof n === 'number' && Number.isFinite(n) && n > 0) out[id] = Math.round(n)
+    }
+  } catch {
+    // Nothing kept that reads.
+  }
+  return out
+}
+
+/** One thing to weigh in Higher or lower. */
+export interface Weighed {
+  name: string
+  kg: number
+}
+
+/** Rough weights for when the stock list hasn't enough of its own: said to be examples where they're used. */
+export const EXAMPLE_WEIGHTS: readonly Weighed[] = [
+  ['Vocal mic', 0.3],
+  ['DI box', 0.5],
+  ['10 m mic cable', 0.7],
+  ['Laptop stand', 2],
+  ['Mic stand', 3],
+  ['LED par can', 4],
+  ['50 cm mirror ball', 6],
+  ['LED wall panel', 8],
+  ['Smoke machine', 9],
+  ['2 m truss length', 11],
+  ['Wireless rack', 14],
+  ['Wedge monitor', 16],
+  ['Truss base plate', 18],
+  ['12-inch speaker', 20],
+  ['Moving head', 23],
+  ['20 m multicore', 26],
+  ['Followspot', 29],
+  ['One-tonne hoist', 32],
+  ['Stage deck, 2 × 1 m', 37],
+  ['Mixing desk in its case', 42],
+  ['18-inch sub', 48],
+  ['Full cable trunk', 58],
+].map(([name, kg]) => ({ name: name as string, kg: kg as number }))
+
+/** Fewer products with a weight than this and the game can't ask enough different questions. */
+export const WEIGHED_ENOUGH = 8
+
+/**
+ * What Higher or lower asks about: the stock list's own products that have a weight, one of each name, when there are
+ * enough that differ; otherwise the examples, and `real` says which. Two things within a fifth of each other are never
+ * asked against one another (the game picks), so enough means enough different weights too.
+ */
+export function weighable(models: readonly { name: string; weightKg: number | null; lengthM?: number | null; archived?: boolean }[]): { kit: Weighed[]; real: boolean } {
+  const seen = new Set<string>()
+  const kit: Weighed[] = []
+  for (const m of models) {
+    if (m.archived || m.weightKg === null || !(m.weightKg > 0)) continue
+    const name = m.lengthM ? `${m.name} ${m.lengthM} m` : m.name
+    const key = name.trim().toLowerCase()
+    if (!key || seen.has(key)) continue
+    seen.add(key)
+    kit.push({ name: name.trim(), kg: m.weightKg })
+  }
+  // Enough to ask about: each needs at least three others a fifth heavier or lighter, or the game runs out of pairs.
+  const apart = (a: Weighed, b: Weighed) => Math.max(a.kg, b.kg) / Math.min(a.kg, b.kg) >= 1.2
+  const askable = kit.filter((a) => kit.filter((b) => apart(a, b)).length >= 3)
+  return askable.length >= WEIGHED_ENOUGH ? { kit: askable, real: true } : { kit: [...EXAMPLE_WEIGHTS], real: false }
+}
+
+/** Truss lengths on the rack, in half metres: 0.5, 1, 2 and 3 m. */
+export const TRUSS_LENGTHS = [1, 2, 4, 6] as const
+
+/**
+ * One span to bridge in Truss span: the gap, the lengths on the rack (longest first, a way across among them and three
+ * that aren't needed), and the fewest pieces that do it. All in half metres. `rnd` gives numbers from 0 up to 1.
+ */
+export function trussRound(round: number, rnd: () => number = Math.random): { target: number; stock: number[]; par: number } {
+  const from = <T>(list: readonly T[]) => list[Math.min(list.length - 1, Math.floor(rnd() * list.length))]!
+  const pieces = Math.min(3 + Math.floor(round / 2), 6)
+  const way = Array.from({ length: pieces }, () => from([1, 2, 2, 4, 4, 6, 6]))
+  const target = way.reduce((a, b) => a + b, 0)
+  const stock = [...way, from(TRUSS_LENGTHS), from(TRUSS_LENGTHS), from([2, 4, 6])].sort((a, b) => b - a)
+  return { target, stock, par: fewestPieces(stock, target) }
+}
+
+/** The fewest of these lengths that add up to the span exactly; more than there are if none do. */
+export function fewestPieces(stock: readonly number[], target: number): number {
+  let best = stock.length + 1
+  for (let pick = 1; pick < 1 << stock.length; pick++) {
+    let sum = 0
+    let count = 0
+    for (let i = 0; i < stock.length; i++) {
+      if (pick & (1 << i)) {
+        sum += stock[i]!
+        count++
+      }
+    }
+    if (sum === target && count < best) best = count
+  }
+  return best
+}

@@ -28,12 +28,20 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
-    version: '1.274.0',
-    date: '2026-11-30',
+    version: '1.275.0',
+    date: '2026-12-01',
     title: 'Claude fills in products to finish',
     what: 'Stock › To finish has a Fill in with Claude card. Claude looks each product up on the web, the maker’s page first, for its weight, the most it draws, its rack size and what one costs new, all at once or one at a time, and shows what it found under each product with how sure it is and where it came from. Nothing is saved until you tick and fill them in, the sure ones ticked already, and only what’s empty is filled. A product’s own page has the same. A photo, labels and a count still need the kit in hand.',
     prs: [504],
     adrs: [230],
+  },
+  {
+    version: '1.274.0',
+    date: '2026-11-30',
+    title: 'A few things hidden around the app',
+    what: 'There are eleven small games tucked away in the app, for a quiet minute in the van. Each one is behind something you already use, on a screen everyone has, and none of them gets in the way of the work. Find one and it is kept on your Trophies page, on that phone, to play again. Nothing about them is recorded anywhere, and nobody is told where they are.',
+    prs: [507],
+    adrs: [232],
   },
   {
     version: '1.273.0',

@@ -18,6 +18,7 @@ export function NoticesButton({ view }: { view: View }) {
     <a
       className="notices-button"
       href="#notifications"
+      data-egg-hold="ringout"
       aria-label={words}
       title={words}
       aria-current={location.hash === '#notifications' ? 'page' : undefined}

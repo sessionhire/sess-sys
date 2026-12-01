@@ -82,7 +82,9 @@ export function VehiclesScreen({ view }: { view: View }) {
       </div>
       <Split side={<VehicleReminders view={view} />}>
         <section className="card" aria-label="Vehicles">
-          <Heading icon="van">Vans and the rest</Heading>
+          <div data-egg-taps="van" data-egg-hold="backin">
+            <Heading icon="van">Vans and the rest</Heading>
+          </div>
           {/* First in the list, as every list's add is (UX sweep, 6 November 2026, move 1). */}
           {mayChange && (
             <Fold label="New vehicle" from="vehicle">
