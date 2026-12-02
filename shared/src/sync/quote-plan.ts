@@ -22,7 +22,30 @@ export function workDays(job: { phases: readonly { start: string; end: string }[
 }
 
 type QuoteKitLine = { id?: string; kind: string; modelId?: string | null; qty: number; subhireQty?: number; supplier?: string; packageId?: string; under?: string | null }
-type JobKitLine = { id: string; modelId: string; qty: number; subhireQty: number; phaseId: string | null; notes: string }
+type JobKitLine = { id: string; modelId: string; qty: number; subhireQty: number; phaseId: string | null; notes: string; supplier?: string }
+
+/** A line the quote put on the kit list: for the whole job, noted as the quote's. */
+const fromQuote = (k: JobKitLine) => k.phaseId === null && k.notes === FROM_THE_QUOTE
+
+/**
+ * A product the quote put on the kit list more than once, as one line (Kormac, 2 December 2026): a quote line made 1 and
+ * then 20 put on a line of 1 and then another of 19, and the kit card and pick list read "1 × Absen Data Link" with
+ * "19 × Absen Data Link" under it. The oldest of each product's quote lines (same supplier) takes the others' counts, and
+ * the others come off. Scans and counts out are kept by product, not by line, so nothing picked is lost.
+ */
+export function quoteLinesToFold(kit: readonly JobKitLine[]): { change: { id: string; qty: number; subhireQty: number }[]; remove: string[] } {
+  const groups = new Map<string, JobKitLine[]>()
+  for (const k of kit) if (fromQuote(k)) groups.set(`${k.modelId} ${k.supplier ?? ''}`, [...(groups.get(`${k.modelId} ${k.supplier ?? ''}`) ?? []), k])
+  const change: { id: string; qty: number; subhireQty: number }[] = []
+  const remove: string[] = []
+  for (const list of groups.values()) {
+    if (list.length < 2) continue
+    const [keep, ...rest] = [...list].sort((a, b) => a.id.localeCompare(b.id))
+    change.push({ id: keep!.id, qty: list.reduce((n, k) => n + k.qty, 0), subhireQty: list.reduce((n, k) => n + k.subhireQty, 0) })
+    remove.push(...rest.map((k) => k.id))
+  }
+  return { change, remove }
+}
 
 /** What to do to a job's kit list for it to hold what its draft quote wants. */
 export interface KitToMatch {
@@ -45,17 +68,23 @@ export function kitToMatch(
   packageItems: (packageId: string) => readonly { modelId: string; qty: number }[] | undefined,
   kit: readonly JobKitLine[]
 ): KitToMatch {
-  const add = kitFromQuote(lines, packageItems, kit)
+  // More of a product the quote already put on goes on that line, not a new one beside it (Kormac, 2 December 2026).
+  const change: KitToMatch['change'] = []
+  const add: KitToAdd[] = []
+  for (const a of kitFromQuote(lines, packageItems, kit)) {
+    const ours = kit.filter((k) => fromQuote(k) && k.modelId === a.modelId && (k.supplier ?? '') === a.supplier).sort((x, y) => x.id.localeCompare(y.id))[0]
+    if (ours) change.push({ id: ours.id, qty: ours.qty + a.qty, subhireQty: ours.subhireQty + a.subhireQty })
+    else add.push(a)
+  }
   // What the quote wants of each product, as kitFromQuote counts it: an empty list shows all of it.
   const wanted = new Map(kitFromQuote(lines, packageItems, []).map((k) => [k.modelId, k.qty]))
-  const change: KitToMatch['change'] = []
   const remove: string[] = []
   const byModel = new Map<string, JobKitLine[]>()
   for (const k of kit) byModel.set(k.modelId, [...(byModel.get(k.modelId) ?? []), k])
   for (const [modelId, list] of byModel) {
     let over = list.reduce((n, k) => n + k.qty, 0) - (wanted.get(modelId) ?? 0)
     if (over <= 0) continue
-    const ours = list.filter((k) => k.phaseId === null && k.notes === FROM_THE_QUOTE).sort((a, b) => b.id.localeCompare(a.id))
+    const ours = list.filter(fromQuote).sort((a, b) => b.id.localeCompare(a.id))
     for (const k of ours) {
       if (over <= 0) break
       const less = Math.min(over, k.qty)
