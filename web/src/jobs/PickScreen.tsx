@@ -49,7 +49,7 @@ import { PickDock } from './NextDock.tsx'
 import { PageAction } from '../foot.tsx'
 import { JOBS } from '../Up.tsx'
 import { useUnderTop } from '../useUnderTop.ts'
-import { departmentOfRow, heldText, rowDone, walk } from './pickRows.ts'
+import { departmentOfRow, heldText, notInStockList, rowDone, rowSplitAndNotes, walk } from './pickRows.ts'
 import { PrintPickList } from './PickSheet.tsx'
 import { useCelebrateWhen } from '../celebrate.ts'
 
@@ -711,11 +711,13 @@ function Row({ view, row, job, mode, say, mayMove }: { view: View; row: PickRow;
   const [damage, setDamage] = useState(false)
   const { run, error } = useAct()
   // Coming back, a count only where something counted went out (audit, 5 November 2026, finding 92).
+  // Going out, kit not in the stock list yet is counted out too: until the first stock count much of it isn't labelled or
+  // counted, and a pick list that can't take it off the shelf doesn't work (Colly, Kormac, 2 December 2026).
   const countable =
-    mode === 'in' ? row.counted > 0 || row.countedBack > 0 : row.model?.tracking === 'bulk' || (row.model?.countedTotal ?? 0) > 0 || row.counted > 0 || row.countedBack > 0
-  const lines = row.lines.length > 1 ? row.lines.map((l) => `${l.own} for ${l.phase?.name ?? (l.phaseId ? 'a phase' : 'the whole job')}`).join(', ') : ''
-  // Whoever put the kit on knew why; whoever picks it may not (ADR 0072).
-  const notes = row.lines.filter((l) => l.notes?.trim()).map((l) => (row.lines.length > 1 ? `${l.phase?.name ?? 'Whole job'}: ${l.notes!.trim()}` : l.notes!.trim()))
+    mode === 'in'
+      ? row.counted > 0 || row.countedBack > 0
+      : row.model?.tracking === 'bulk' || (row.model?.countedTotal ?? 0) > 0 || row.counted > 0 || row.countedBack > 0 || (!extra && notInStockList(row))
+  const { split: lines, notes } = rowSplitAndNotes(row)
   return (
     <article className={`pick-row${done ? ' done' : ''}`} aria-label={name}>
       <header>
@@ -771,7 +773,9 @@ function Row({ view, row, job, mode, say, mayMove }: { view: View; row: PickRow;
         <p className="kit-state warn">
           {row.held.length
             ? `None fit to go out: ${row.held.map(heldText).join('; ')}. Subhire them on the job's page, or sort them out on Repairs or Testing.`
-            : "None in the stock list that aren't out. Subhire them on the job's page, or count them in the Stock tab."}
+            : notInStockList(row)
+              ? "Not in the stock list yet. Count them out below as they go, or subhire them on the job's page."
+              : "None in the stock list that aren't out. Count them out below if they're on the shelf, or subhire them on the job's page."}
         </p>
       )}
       {row.items.length > 0 && (
@@ -934,8 +938,11 @@ function Count({ row, job, mode, say }: { row: PickRow; job: JobView; mode: Dire
   }
   const label = mode === 'out' ? 'Count out' : 'Count back'
   // The rest in one tap, with gloves on (ADR 0072): going out, what the kit still needs and is counted on the shelves; coming back, all counted out.
+  // A product not in the stock list yet (none numbered, none counted): the rest the kit needs, as they're on the shelf all the same.
   const onShelf = row.from.reduce((n, f) => n + f.counted, 0)
-  const rest = mode === 'out' ? (row.lines.length ? Math.min(Math.max(0, row.need - row.out), onShelf) : 0) : row.counted
+  const unlisted = notInStockList(row)
+  const left = Math.max(0, row.need - row.out)
+  const rest = mode === 'out' ? (row.lines.length ? (unlisted ? left : Math.min(left, onShelf)) : 0) : row.counted
   return (
     <form className="count-row" onSubmit={submit} aria-label={`${label} ${name}`}>
       <p>
@@ -944,7 +951,9 @@ function Count({ row, job, mode, say }: { row: PickRow; job: JobView; mode: Dire
             ? `${row.counted.toLocaleString('en-IE')} counted out`
             : row.model?.tracking === 'bulk'
               ? 'Counted, not numbered'
-              : 'Some not labelled yet'
+              : row.model?.items.length
+                ? 'Some not labelled yet'
+                : 'Not labelled yet'
           : row.counted
             ? `${row.counted.toLocaleString('en-IE')} counted out, ${row.countedBack.toLocaleString('en-IE')} back`
             : `${row.countedBack.toLocaleString('en-IE')} counted back`}
