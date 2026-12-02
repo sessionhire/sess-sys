@@ -1,4 +1,4 @@
-# ADR 0236: A leaderboard on each hidden game, shown when a round ends
+# ADR 0237: A leaderboard on each hidden game, shown when a round ends
 
 - **Status:** accepted
 - **Date:** 2 December 2026

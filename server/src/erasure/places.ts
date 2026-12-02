@@ -441,7 +441,7 @@ async function eraseAccount(ctx: Ctx, userId: string) {
   await tx.query(`DELETE FROM use_screens WHERE user_id = $1`, [userId])
   // And the trophies they were shown (ADR 0225).
   await tx.query(`DELETE FROM achievements_seen WHERE user_id = $1`, [userId])
-  // And their best scores at the hidden games (ADR 0236).
+  // And their best scores at the hidden games (ADR 0237).
   await tx.query(`DELETE FROM game_scores WHERE user_id = $1`, [userId])
   await tx.query(`UPDATE users SET name = $2, email = '', picture = NULL, google_sub = 'erased:' || id, disabled = true WHERE id = $1`, [userId, ERASED_NAME])
   // The calendar connection names who connected it, by the account's name: devices are sent it again, and its earlier copies lose it.

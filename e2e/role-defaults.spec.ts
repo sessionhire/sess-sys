@@ -33,14 +33,18 @@ for (const width of [390, 320, 1280]) {
     await row.click()
     await expect(page.getByRole('heading', { level: 1, name: role })).toBeVisible()
     const form = page.getByRole('form', { name: `What ${role} starts with` })
-    await expect(form.getByLabel('Price a day to the client, €')).toHaveValue('380')
+    await expect(form.getByLabel('Price a day to the client, €', { exact: true })).toHaveValue('380')
 
     // A press with nothing changed says so, rather than doing nothing.
     await form.getByRole('button', { name: 'Save' }).click()
     await expect(form.getByRole('alert')).toContainText('Nothing to save')
 
     // Set once: what its crew are asked for at, the grade, the department and a certificate.
-    await form.getByLabel('Day rate to crew, €').fill('250')
+    await form.getByLabel('Day rate to crew, €', { exact: true }).fill('250')
+    // A grade with a price and a day rate of its own (ADR 0236): the others show the role's as what they take.
+    await expect(form.getByLabel('Senior: day rate to crew, €')).toHaveAttribute('placeholder', '250')
+    await form.getByLabel('Lead: price a day to the client, €').fill('480')
+    await form.getByLabel('Lead: day rate to crew, €').fill('320')
     await form.getByRole('radio', { name: 'Senior' }).click()
     await form.getByLabel('Department').selectOption({ label: 'Lighting' })
     await form.getByLabel('Working at height').check()
@@ -52,7 +56,7 @@ for (const width of [390, 320, 1280]) {
 
     // Back on the list, the role says all of it.
     await page.goto('/#crew/roles')
-    await expect(row).toContainText('€380.00 to the client · €250.00 to crew · Senior or above · Lighting · needs working at height')
+    await expect(row).toContainText('€380.00 to the client · €250.00 to crew · 1 grade at its own rates · Senior or above · Lighting · needs working at height')
     if (shots && width !== 320) await page.getByRole('region', { name: 'Roles' }).screenshot({ path: `${shots}/11-roles-${width}.png` })
 
     // Add a role on a job starts from them once the role is typed, and each can still be changed there.
@@ -64,6 +68,11 @@ for (const width of [390, 320, 1280]) {
     await expect(add.getByRole('radio', { name: 'Senior' })).toHaveAttribute('aria-checked', 'true')
     await expect(add.getByLabel('Department')).toHaveValue('Lighting')
     await expect(add.getByLabel('Working at height')).toBeChecked()
+    // The grade picked here picks the day rate, until one is typed.
+    await add.getByRole('radio', { name: 'Lead' }).click()
+    await expect(add.getByLabel('Day rate €')).toHaveValue('320')
+    await add.getByRole('radio', { name: 'Senior' }).click()
+    await expect(add.getByLabel('Day rate €')).toHaveValue('250')
     await add.getByLabel('Day rate €').fill('275')
     await add.getByRole('button', { name: 'Add role' }).click()
     await asked(page)

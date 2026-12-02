@@ -390,3 +390,11 @@ body:has(.foot-dock:not(:empty)) { padding-bottom: calc(68px + 112px + env(safe-
 .crew .skill-list.role-list a .role-set { grid-column: 1; font-size: var(--text-hint); white-space: normal; overflow-wrap: anywhere; }
 .crew .skill-list.role-list a .chevron { grid-column: 2; grid-row: 1 / span 2; align-self: center; }
 .roles-page .grid-form label small { display: block; color: var(--muted); font-size: var(--text-hint); font-weight: 400; }
+/* A role's price and pay by grade (ADR 0236): the role's own row, then a row a grade, each with what the client pays and what crew are paid. */
+.roles-page .role-rates { border: 0; margin: 0; padding: 0; min-width: 0; display: grid; gap: var(--ds-space-2); }
+.roles-page .role-rates legend { padding: 0; }
+.roles-page .role-rates small { color: var(--muted); font-size: var(--text-hint); }
+.roles-page .role-rates-grid { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr); gap: var(--ds-space-2) var(--ds-space-3); align-items: center; max-width: 34rem; }
+.roles-page .role-rates-grid .role-rates-head { align-self: end; color: var(--muted); font-size: var(--text-hint); }
+.roles-page .role-rates-grid b { font-weight: 600; }
+.roles-page .role-rates-grid b:first-of-type { padding-block: var(--ds-space-1); }

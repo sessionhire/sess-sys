@@ -24,7 +24,7 @@ const MIGRATIONS: string[] = [
     off  boolean NOT NULL DEFAULT false
   );
   `,
-  // The hidden games' boards (ADR 0236): each account's best score at each game, and when it was set.
+  // The hidden games' boards (ADR 0237): each account's best score at each game, and when it was set.
   `
   CREATE TABLE IF NOT EXISTS game_scores (
     user_id  text NOT NULL,

@@ -161,7 +161,7 @@ describe('the leaderboard', () => {
   })
 })
 
-describe("the hidden games' boards (ADR 0236)", () => {
+describe("the hidden games' boards (ADR 0237)", () => {
   it("keeps each account's best at a game and gives the game's board back with the score", async () => {
     const { app, db } = await server()
     const colly = await staff(app, db, 'Colly Hewson', WINDOWS, 'office-c0ffee')

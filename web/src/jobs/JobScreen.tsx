@@ -1292,8 +1292,10 @@ function AskForCrew({ job, onAdded }: { job: JobView; onAdded: (callId: string) 
   const suggested = starts.department ?? departmentForRole(f.role, { calls: view.crew.calls, people: view.crew.people })
   const readsGrades = useReadsGrades(view.crew)
   const needs = f.needs ?? starts.needsCertificates
-  const rateText = f.rate ?? (seesRates && starts.payCents !== undefined ? euroText(starts.payCents) : '')
   const need = f.need === undefined ? (starts.gradeNeeded ?? null) : f.need
+  // The day rate for the grade needed where that grade has its own (ADR 0236), until one is typed here.
+  const usualPay = view.money.rolePay(f.role, need)
+  const rateText = f.rate ?? (seesRates && usualPay !== undefined ? euroText(usualPay) : '')
   // The phase picked ('' is across several), while the job still has it. Until then, the job's first phase as it is
   // now rather than when the page opened, so a job that had no phases then starts on the first one added.
   const picked = f.phaseId === '' || job.phases.some((p) => p.id === f.phaseId) ? f.phaseId : undefined

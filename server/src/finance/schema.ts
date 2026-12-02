@@ -286,6 +286,10 @@ const MIGRATIONS: string[] = [
   ALTER TABLE role_prices ADD COLUMN IF NOT EXISTS department text;
   ALTER TABLE role_prices ADD COLUMN IF NOT EXISTS needs_certificates jsonb NOT NULL DEFAULT '[]';
   `,
+  // Each grade of a role with a price and a day rate of its own (ADR 0236): {"4": {"dayCents": 45000, "payCents": 30000}}.
+  `
+  ALTER TABLE role_prices ADD COLUMN IF NOT EXISTS by_grade jsonb NOT NULL DEFAULT '{}';
+  `,
 ]
 
 export const FINANCE: Module = { versionTable: 'finance_schema_version', migrations: MIGRATIONS }

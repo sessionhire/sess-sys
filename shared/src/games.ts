@@ -3,7 +3,7 @@
  * something else too, so nobody meets one by accident. What they are and how to play, here; the games themselves are
  * web/src/games, fetched the first time one is opened. Which ones a person has found stays on the device, with its
  * best scores; the server keeps one number a game for each account, its best, for the board a round ends with
- * (ADR 0236).
+ * (ADR 0237).
  */
 import type { BoardRow } from './achievements.ts'
 
@@ -214,7 +214,7 @@ export function bestScores(kept: string | null): Partial<Record<GameId, number>>
 }
 
 /**
- * A game's leaderboard (ADR 0236): the five best scores at it, each account's best once, and your own place. Shown on
+ * A game's leaderboard (ADR 0237): the five best scores at it, each account's best once, and your own place. Shown on
  * the card a round ends with and nowhere else. It follows the Crew leaderboard's two switches: a director's, for
  * everyone, and your own.
  */

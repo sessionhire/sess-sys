@@ -14,7 +14,7 @@ import './games.css'
  * One hidden game, played (ADR 0232): a bar with the way back, its name, the sound and the score; under it the game on
  * the design system's canvas, dark in both themes; and over that a card before a round (how to play, Start), when the
  * app was put away mid-round, and after it (the score, how it reads, Play again, and the game's leaderboard, ADR
- * 0236). It covers the screen while it's open, places and all, as a game should have the whole phone.
+ * 0237). It covers the screen while it's open, places and all, as a game should have the whole phone.
  */
 const MAKERS: Record<string, MakeGame> = { ...GAMES_A, ...GAMES_B }
 
@@ -27,7 +27,7 @@ function leave() {
 }
 
 /**
- * The game's leaderboard, under a round's score (ADR 0236): the only place it's shown. Sending the score is what asks
+ * The game's leaderboard, under a round's score (ADR 0237): the only place it's shown. Sending the score is what asks
  * for it, and what's sent is this device's best, so a best set with no signal gets there the next time a round ends
  * with some. It comes after the buttons, so Play again is where it was when the board arrives.
  */

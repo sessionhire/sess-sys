@@ -5,7 +5,7 @@ import type { Db, Queryable } from '../db.ts'
 import { accountOf, boardOff, boardPeople } from './routes.ts'
 
 /**
- * The hidden games' boards (ADR 0236, Colly 2 December 2026): each account's best score at each game, and the five
+ * The hidden games' boards (ADR 0237, Colly 2 December 2026): each account's best score at each game, and the five
  * best at a game with your own place, given back when a round's score is sent. That is the only time it's asked for:
  * the board is on the card a round ends with and nowhere else, so it gives no game's hiding place away.
  *
