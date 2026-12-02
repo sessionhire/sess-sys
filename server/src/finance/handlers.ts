@@ -1,4 +1,4 @@
-import { roleHasDefaults, tidyDepartment, tidyNeeds } from '@sh/shared'
+import { roleHasDefaults, tidyDepartment, tidyNeeds, gradeRatesWith } from '@sh/shared'
 import { deleteTyped, deleteWord, mergeDraft, PRODUCT_RULE, QUOTE_SETTINGS_ID, rmsPricePlan, rmsPriceWrites, roleKey, type CommandArgs, type PriceHere, type Quote, type RateRule, type RmsProductPrice } from '@sh/shared'
 import { emit, emitRemoved, Refused, type Ctx } from '../kernel.ts'
 import { getTimesheet } from '../crew/timesheets.ts'
@@ -449,12 +449,13 @@ export const financeHandlers: { [N in FinanceCommand]: Handler<N> } = {
       gradeNeeded: a.gradeNeeded !== undefined ? a.gradeNeeded : (was?.gradeNeeded ?? null),
       department: a.department !== undefined ? (a.department ? tidyDepartment(a.department) : null) : (was?.department ?? null),
       needsCertificates: a.needsCertificates !== undefined ? tidyNeeds(a.needsCertificates) : (was?.needsCertificates ?? []),
+      byGrade: a.grades !== undefined ? gradeRatesWith(was?.byGrade, a.grades) : (was?.byGrade ?? {}),
     }
     // The role keeps the spelling it has; a new one is kept as typed.
     await ctx.tx.query(
-      `INSERT INTO role_prices (id, role, day_cents, pay_cents, grade_needed, department, needs_certificates) VALUES ($1, $2, NULL, $3, $4, $5, $6)
-       ON CONFLICT (id) DO UPDATE SET pay_cents = EXCLUDED.pay_cents, grade_needed = EXCLUDED.grade_needed, department = EXCLUDED.department, needs_certificates = EXCLUDED.needs_certificates`,
-      [key, a.role.trim().replace(/\s+/g, ' '), next.payCents, next.gradeNeeded, next.department, JSON.stringify(next.needsCertificates)]
+      `INSERT INTO role_prices (id, role, day_cents, pay_cents, grade_needed, department, needs_certificates, by_grade) VALUES ($1, $2, NULL, $3, $4, $5, $6, $7)
+       ON CONFLICT (id) DO UPDATE SET pay_cents = EXCLUDED.pay_cents, grade_needed = EXCLUDED.grade_needed, department = EXCLUDED.department, needs_certificates = EXCLUDED.needs_certificates, by_grade = EXCLUDED.by_grade`,
+      [key, a.role.trim().replace(/\s+/g, ' '), next.payCents, next.gradeNeeded, next.department, JSON.stringify(next.needsCertificates), JSON.stringify(next.byGrade)]
     )
     await roleSaved(ctx, key)
   },

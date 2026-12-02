@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.282.0',
+    date: '2026-12-02',
+    title: 'A price and a day rate for each grade of a role',
+    what: "On Crew › Roles, a role's page now has a row for each grade: Any grade, then Junior, Mid, Senior and Lead, each with its own price to the client and its own day rate to crew. Before, a role had one of each, and choosing a grade and changing the figures changed them for every grade. A grade left empty takes the Any grade figures. Add a role on a job starts at the day rate for the grade picked, and a quote charges and costs a crew line at the figures for the grade its call needs. Nothing already added or quoted changes.",
+    prs: [520],
+    adrs: [236],
+  },
+  {
     version: '1.281.0',
     date: '2026-12-02',
     title: 'Pick what to keep when combining products',

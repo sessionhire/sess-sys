@@ -478,11 +478,56 @@ export interface RolePrice {
   department?: string | null
   /** The certificates its crew need. */
   needsCertificates?: CertificateKind[]
+  /** A grade's own price and day rate (ADR 0236), over the role's; a grade with neither is left out. */
+  byGrade?: GradeRates
 }
+
+/** What one grade of a role is priced and paid at, where that differs from the role's own. */
+export interface GradeRate {
+  dayCents?: number
+  payCents?: number
+}
+/** By grade, 2 Junior to 5 Lead. */
+export type GradeRates = { [grade: number]: GradeRate }
+
+/** A role's grades with a price or a day rate of their own, tidied: whole grades 2 to 5, and nothing empty. */
+export function tidyGradeRates(raw: unknown): GradeRates {
+  const out: GradeRates = {}
+  if (!raw || typeof raw !== 'object') return out
+  for (const g of [2, 3, 4, 5]) {
+    const r = (raw as Record<string, unknown>)[g] as GradeRate | undefined
+    if (!r || typeof r !== 'object') continue
+    const one: GradeRate = {}
+    if (typeof r.dayCents === 'number' && Number.isInteger(r.dayCents) && r.dayCents >= 0) one.dayCents = r.dayCents
+    if (typeof r.payCents === 'number' && Number.isInteger(r.payCents) && r.payCents >= 0) one.payCents = r.payCents
+    if (one.dayCents !== undefined || one.payCents !== undefined) out[g] = one
+  }
+  return out
+}
+
+/** A role's grades after a change to some of them: each grade named takes what's given, null clearing it. */
+export function gradeRatesWith(was: GradeRates | undefined, changes: readonly { grade: number; dayCents?: number | null; payCents?: number | null }[]): GradeRates {
+  const next: Record<number, { dayCents?: number | null; payCents?: number | null }> = {}
+  for (const [g, r] of Object.entries(tidyGradeRates(was))) next[Number(g)] = { ...r }
+  for (const c of changes) {
+    const one = { ...next[c.grade] }
+    if (c.dayCents !== undefined) one.dayCents = c.dayCents
+    if (c.payCents !== undefined) one.payCents = c.payCents
+    next[c.grade] = one
+  }
+  return tidyGradeRates(next)
+}
+
+/** The price for a day of a role at a grade: the grade's own, else the role's. */
+export const priceAtGrade = (r: Pick<RolePrice, 'dayCents' | 'byGrade'> | undefined, grade: number | null | undefined): number | undefined =>
+  (grade != null ? r?.byGrade?.[grade]?.dayCents : undefined) ?? r?.dayCents ?? undefined
+/** The day rate to crew for a role at a grade: the grade's own, else the role's. */
+export const payAtGrade = (r: Pick<RolePrice, 'payCents' | 'byGrade'> | undefined, grade: number | null | undefined): number | undefined =>
+  (grade != null ? r?.byGrade?.[grade]?.payCents : undefined) ?? r?.payCents ?? undefined
 
 /** Whether anything is set for a role: with nothing, its record goes. */
 export const roleHasDefaults = (r: Omit<RolePrice, 'id' | 'role'>) =>
-  r.dayCents != null || r.payCents != null || r.gradeNeeded != null || !!r.department || (r.needsCertificates?.length ?? 0) > 0
+  r.dayCents != null || r.payCents != null || r.gradeNeeded != null || !!r.department || (r.needsCertificates?.length ?? 0) > 0 || Object.keys(tidyGradeRates(r.byGrade)).length > 0
 
 /** A client's usual discount, by the client's id. */
 export interface ClientDiscount {
@@ -787,6 +832,11 @@ export const quoteCommandSchemas = {
     gradeNeeded: whole(2, 5, 'The grade needed').nullable().optional(),
     department: text(60, 'The department').nullable().optional(),
     needsCertificates: needs.optional(),
+    /** Grades with a price or a day rate of their own (ADR 0236): each one named takes what's given, null for the role's own. */
+    grades: z
+      .array(z.object({ grade: whole(2, 5, 'The grade'), dayCents: dayPrice.nullable().optional(), payCents: dayPrice.nullable().optional() }))
+      .max(4)
+      .optional(),
   }),
   /** A client's usual discount; null for none. */
   'price.client': z.object({ clientId: id, pct: discountPct.nullable() }),
@@ -1032,11 +1082,13 @@ export interface CrewToQuote {
   days: number
   /** The rate its crew were asked for at, which it's quoted at with no price for the role. */
   bookedCents: number | null
+  /** The grade the call needs (ADR 0234), which picks the role's price for that grade (ADR 0236). */
+  grade?: number | null
 }
 
 export interface PriceList {
   product(modelId: string): number | undefined
-  role(role: string): number | undefined
+  role(role: string, grade?: number | null): number | undefined
   /** A crew call's own price for a day, over its role's: a travel or warehouse day's, at its share of the role's (ADR 0174). */
   crew?(c: CrewToQuote): number | undefined
   /** A product's rate rule (ADR 0085); Daily when none is set. */
@@ -1083,7 +1135,7 @@ export function linesFor(kit: readonly KitToQuote[], crew: readonly CrewToQuote[
         group: 'Crew',
         qty: c.needed,
         days: Math.max(1, c.days),
-        unitCents: prices.crew?.(c) ?? prices.role(c.role) ?? c.bookedCents ?? 0,
+        unitCents: prices.crew?.(c) ?? prices.role(c.role, c.grade) ?? c.bookedCents ?? 0,
         vat: STANDARD_VAT,
         per: 'day',
       })

@@ -3,6 +3,21 @@
 Newest first. Each entry says what changed, what was checked, and what is
 waiting on someone.
 
+## 2 December 2026: a price and a day rate for each grade of a role
+
+**Done (1.282.0, #520, [ADR 0236](adr/0236-a-roles-price-and-pay-by-grade.md))**
+
+Colly changed the price and pay of one grade of a role on Crew › Roles and found
+it changed for all of them. A role held one price and one day rate; the Grade
+needed choice under them read as a switch between grades. Now a role's page has
+a row for Any grade and one each for Junior, Mid, Senior and Lead, with a price
+to the client and a day rate to crew on each. An empty grade takes the Any grade
+figures. Add a role starts at the day rate for the grade picked, and a quote
+prices and costs a crew line by the grade its call needs.
+
+Checked: server and shared tests for one grade changing without the others, and
+the browser test on a phone and at the desk.
+
 ## 1 December 2026: each role set up once, on Crew › Roles
 
 **Done (1.280.0, #516, [ADR 0235](adr/0235-what-a-role-starts-with.md))**
