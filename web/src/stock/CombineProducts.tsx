@@ -1,4 +1,19 @@
-import { euroText, keptProductOf, mergeProductsRefusal, nameWithLength, plural, sameProducts, type ModelView, type SameProducts, type View, type WarehouseView } from '@sh/shared'
+import {
+  euroText,
+  keptProductOf,
+  mergeProductsRefusal,
+  money,
+  nameWithLength,
+  PICKED_FACTS,
+  plural,
+  sameProducts,
+  type KeptDetails,
+  type ModelView,
+  type PickedFact,
+  type SameProducts,
+  type View,
+  type WarehouseView,
+} from '@sh/shared'
 import { useMemo, useState, type ReactNode } from 'react'
 import { Confirm, Refusal, useAct } from '../act.tsx'
 import { Heading } from '../Icon.tsx'
@@ -9,7 +24,8 @@ import { keptOf } from './common.tsx'
 /**
  * Combining products that are the same thing (ADR 0231): a product typed in
  * twice is two products with half the stock, jobs and prices each. The
- * office picks which is kept and confirms; everything of the others becomes
+ * office sees both side by side, picks whose name and whose of each other
+ * detail to keep where they differ, and confirms; everything of the others becomes
  * its, and their names become names it also goes by, so a search, a scan of
  * an old code and Kit from the notes still find it. It can't be split again
  * in one go, so it's a press and a question, never a single tap. The Admin ›
@@ -75,7 +91,7 @@ export function usesLine(m: ModelView, u: ProductUses): string {
     u.jobs ? `on ${plural(u.jobs, 'job')}` : '',
     u.quotes ? `on ${plural(u.quotes, 'quote')}` : '',
     u.packages ? `in ${plural(u.packages, 'package')}` : '',
-    u.price !== undefined ? `${euroText(u.price)} a day` : '',
+    u.price !== undefined ? `€${euroText(u.price)} a day` : '',
     u.faults ? plural(u.faults, 'fault') : '',
   ]
     .filter(Boolean)
@@ -89,11 +105,14 @@ const listed = (names: readonly string[]) => (names.length < 2 ? (names[0] ?? ''
 export function CombineProductsButton({
   into,
   from,
+  keep,
   onDone,
   children,
 }: {
   into: ModelView | undefined
   from: readonly ModelView[]
+  /** Whose each detail is kept, where it differs, as picked side by side. */
+  keep?: KeptDetails
   onDone: (said: string, keptId: string) => void
   /** More buttons beside it, such as Not the same or Not now. */
   children?: ReactNode
@@ -112,7 +131,7 @@ export function CombineProductsButton({
   const combine = () => {
     setAsking(false)
     if (!into) return
-    void run(() => client.mutate('model.merge', { id: into.id, from: from.map((m) => m.id) })).then(
+    void run(() => client.mutate('model.merge', { id: into.id, from: from.map((m) => m.id), ...(keep && Object.keys(keep).length ? { keep } : {}) })).then(
       (ok) => ok && onDone(`${listed(names)} ${from.length === 1 ? 'is' : 'are'} now part of ${nameWithLength(into)}.`, into.id)
     )
   }
@@ -124,8 +143,8 @@ export function CombineProductsButton({
         <Confirm question={`Make ${listed(names)} part of ${kept}, as one product?`} yes="Combine them" no="Not now" loss onYes={combine} onNo={() => setAsking(false)}>
           <p>
             {from.length === 1 ? 'Its' : 'Their'} items, counts, kit on jobs, quotes, packages, faults, labels and rack layouts become {kept}'s. What's counted in the same place is
-            added together, and numbered items keep their labels. {kept}'s details and price are kept, filled in from {from.length === 1 ? 'the other' : 'the others'} where it has none,
-            and {listed(names)} {from.length === 1 ? 'becomes another name' : 'become other names'} it goes by, so searching for {from.length === 1 ? 'it' : 'them'} still finds it.
+            added together, and numbered items keep their labels. {keep ? 'The details picked above are kept' : `${kept}'s details and price are kept`}, filled in from{' '}
+            {from.length === 1 ? 'the other' : 'the others'} where {keep ? 'nothing was picked' : 'it has none'}, notes and photos come from both, and {listed(names)} {from.length === 1 ? 'becomes another name' : 'become other names'} it goes by, so searching for {from.length === 1 ? 'it' : 'them'} still finds it.
             Quotes already sent still read as they were sent. It can't be split again in one go.
           </p>
         </Confirm>
@@ -141,21 +160,126 @@ export function CombineProductsButton({
   )
 }
 
-/** Which of two is kept, as a pick of one; the one most used starts picked, by the Default Effect. */
-function KeepChoice({ products, keep, setKeep, uses, name }: { products: readonly ModelView[]; keep: string; setKeep: (id: string) => void; uses: (id: string) => ProductUses; name: string }) {
+/** How each detail a product can be picked by is named and written, side by side. */
+const FACT_WORDS: Record<PickedFact, { label: string; shown: (v: number | string) => string }> = {
+  category: { label: 'Category', shown: String },
+  code: { label: 'Stock code', shown: String },
+  price: { label: 'Price a day', shown: (v) => money(Number(v)) },
+  valueCents: { label: 'Value of one', shown: (v) => money(Number(v)) },
+  marginPct: { label: 'Margin target', shown: (v) => `${v}%` },
+  supplier: { label: 'Supplier', shown: String },
+  hireDayCents: { label: 'Hire price a day', shown: (v) => money(Number(v)) },
+  patMonths: { label: 'PAT', shown: (v) => `Every ${plural(Number(v), 'month')}` },
+  liftingMonths: { label: 'Thorough examination', shown: (v) => `Every ${plural(Number(v), 'month')}` },
+  units: { label: 'Rack units', shown: (v) => `${v} U` },
+  depthMm: { label: 'Depth', shown: (v) => `${v} mm` },
+  weightKg: { label: 'Weight', shown: (v) => `${v} kg` },
+  powerW: { label: 'Power', shown: (v) => `${v} W` },
+  caseWidthMm: { label: 'Case width', shown: (v) => `${v} mm` },
+  caseHeightMm: { label: 'Case height', shown: (v) => `${v} mm` },
+  caseDepthMm: { label: 'Case depth', shown: (v) => `${v} mm` },
+  powerLimitA: { label: 'Power limit', shown: (v) => `${v} A` },
+}
+
+/** A detail's value on a product, or null for none: a price is the product's price a day (ADR 0042), the rest its own facts. */
+function factOf(m: ModelView, k: PickedFact, uses: (id: string) => ProductUses): number | string | null {
+  const v = k === 'price' ? uses(m.id).price : m[k]
+  return v === undefined || v === null || v === '' || v === 0 ? null : (v as number | string)
+}
+
+/**
+ * What two being combined differ by, a detail at a time, and whose each is kept: the one picked, else the kept product's
+ * own where it has one, else the other's, as combining has always filled it in (the Default Effect, so a press of Combine
+ * with nothing picked does what it did).
+ */
+export function detailsToPick(products: readonly ModelView[], keep: string, picked: KeptDetails, uses: (id: string) => ProductUses) {
+  const into = products.find((m) => m.id === keep) ?? products[0]!
+  const rows: { fact: PickedFact; values: (number | string | null)[]; whose: string }[] = []
+  const same: PickedFact[] = []
+  for (const fact of PICKED_FACTS) {
+    const values = products.map((m) => factOf(m, fact, uses))
+    if (values.every((v) => v === null)) continue
+    if (values.every((v) => v === values[0])) {
+      same.push(fact)
+      continue
+    }
+    const fallback = factOf(into, fact, uses) !== null ? into.id : (products[values.findIndex((v) => v !== null)]?.id ?? into.id)
+    const whose = picked[fact] && products.some((m) => m.id === picked[fact]) ? picked[fact]! : fallback
+    rows.push({ fact, values, whose })
+  }
+  const keepMap: KeptDetails = Object.fromEntries(rows.map((r) => [r.fact, r.whose]))
+  return { rows, same, keepMap }
+}
+
+/**
+ * Both products side by side, a row for each detail where they differ, each a pick of one (Colly, 2 December 2026): the
+ * name first, which says which product is kept, the one most used starting picked by the Default Effect, then each other
+ * detail starting at the kept one's. On a phone each row's two choices stand one under the other; from 600px they sit in
+ * two columns under the products' names, so the eye runs across, never a captive scroll.
+ */
+function PickDetails({
+  products,
+  keep,
+  setKeep,
+  picked,
+  setPicked,
+  uses,
+  name,
+}: {
+  products: readonly ModelView[]
+  keep: string
+  setKeep: (id: string) => void
+  picked: KeptDetails
+  setPicked: (p: KeptDetails) => void
+  uses: (id: string) => ProductUses
+  name: string
+}) {
+  const { rows, same } = detailsToPick(products, keep, picked, uses)
   return (
-    <div className="keep-choice" role="radiogroup" aria-label="Keep the name and details of">
-      <p>Keep the name and details of</p>
-      {products.map((m) => (
-        <label key={m.id} className="tick">
-          <input type="radio" name={name} checked={keep === m.id} onChange={() => setKeep(m.id)} />
-          <span>
-            <b>{nameWithLength(m)}</b>
-            <small>{usesLine(m, uses(m.id))}</small>
+    <fieldset className="pick-details">
+      <legend>Pick what to keep</legend>
+      <div className="pick-row pick-names" role="radiogroup" aria-labelledby={`${name}-name`}>
+        <span id={`${name}-name`} className="what">
+          Name
+        </span>
+        {products.map((m) => (
+          <label key={m.id} className="tick">
+            <input type="radio" name={`${name}-name`} checked={keep === m.id} onChange={() => setKeep(m.id)} />
+            <span>
+              <b>{nameWithLength(m)}</b>
+              <small>{usesLine(m, uses(m.id))}</small>
+            </span>
+          </label>
+        ))}
+      </div>
+      {rows.map((r) => (
+        <div key={r.fact} className="pick-row" role="radiogroup" aria-labelledby={`${name}-${r.fact}`}>
+          <span id={`${name}-${r.fact}`} className="what">
+            {FACT_WORDS[r.fact].label}
           </span>
-        </label>
+          {products.map((m, i) => {
+            const v = r.values[i] ?? null
+            return (
+              <label key={m.id} className="tick">
+                <input
+                  type="radio"
+                  name={`${name}-${r.fact}`}
+                  checked={r.whose === m.id}
+                  onChange={() => setPicked({ ...picked, [r.fact]: m.id })}
+                  aria-label={`${FACT_WORDS[r.fact].label}: ${v === null ? 'none' : FACT_WORDS[r.fact].shown(v)}, from ${nameWithLength(m)}`}
+                />
+                <span>{v === null ? <i className="none">None</i> : <b>{FACT_WORDS[r.fact].shown(v)}</b>}</span>
+              </label>
+            )
+          })}
+        </div>
       ))}
-    </div>
+      <p className="hint">
+        {rows.length ? '' : 'Nothing else differs. '}
+        {same.length ? `The same on both: ${listed(same.map((f) => FACT_WORDS[f].label.toLowerCase()))}. ` : ''}
+        Notes and photos come from both, and the other name becomes another name it goes by.
+      </p>
+    </fieldset>
   )
 }
 
@@ -203,6 +327,7 @@ export function SameProductsCard({ view }: { view: View }) {
 
 function SamePair({ pair, uses, onDone }: { pair: SameProducts<ModelView>; uses: (id: string) => ProductUses; onDone: (d: { said: string; id: string }) => void }) {
   const [keep, setKeep] = useState(() => keptProductOf(pair.products, (m) => usesWeight(uses(m.id))).id)
+  const [picked, setPicked] = useState<KeptDetails>({})
   const { run, error } = useAct()
   const into = pair.products.find((m) => m.id === keep)
   const from = pair.products.filter((m) => m.id !== keep)
@@ -210,9 +335,9 @@ function SamePair({ pair, uses, onDone }: { pair: SameProducts<ModelView>; uses:
   return (
     <li className="pair">
       <p>{pair.sure ? 'The same name, written differently.' : 'One name says all the other does, and more.'}</p>
-      <KeepChoice products={pair.products} keep={keep} setKeep={setKeep} uses={uses} name={`keep-${pair.key}`} />
+      <PickDetails products={pair.products} keep={keep} setKeep={setKeep} picked={picked} setPicked={setPicked} uses={uses} name={`keep-${pair.key}`} />
       <Refusal error={error} />
-      <CombineProductsButton into={into} from={from} onDone={(said, id) => onDone({ said, id })}>
+      <CombineProductsButton into={into} from={from} keep={detailsToPick(pair.products, keep, picked, uses).keepMap} onDone={(said, id) => onDone({ said, id })}>
         <button type="button" className="link" onClick={notSame}>
           Not the same
         </button>
@@ -231,6 +356,7 @@ export function CombineWith({ m, view, onClose }: { m: ModelView; view: View; on
   const [otherId, setOtherId] = useState('')
   const other = w.models.find((x) => x.id === otherId)
   const [keep, setKeep] = useState(m.id)
+  const [picked, setPicked] = useState<KeptDetails>({})
   const products = other ? [m, other] : [m]
   const into = products.find((x) => x.id === keep) ?? m
   const from = products.filter((x) => x.id !== into.id)
@@ -244,6 +370,7 @@ export function CombineWith({ m, view, onClose }: { m: ModelView; view: View; on
         shownAs={other ? nameWithLength(other) : ''}
         onPick={(id) => {
           setOtherId(id)
+          setPicked({})
           // The one most used is kept unless someone says otherwise.
           const picked = w.models.find((x) => x.id === id)
           if (picked) setKeep(keptProductOf([m, picked], (x) => usesWeight(uses(x.id))).id)
@@ -251,10 +378,11 @@ export function CombineWith({ m, view, onClose }: { m: ModelView; view: View; on
         hint="Type its name, or another name it goes by."
         autoFocus
       />
-      {other && <KeepChoice products={products} keep={keep} setKeep={setKeep} uses={uses} name={`keep-${m.id}`} />}
+      {other && <PickDetails products={products} keep={keep} setKeep={setKeep} picked={picked} setPicked={setPicked} uses={uses} name={`keep-${m.id}`} />}
       <CombineProductsButton
         into={other ? into : undefined}
         from={other ? from : []}
+        keep={other ? detailsToPick(products, keep, picked, uses).keepMap : undefined}
         onDone={(_, id) => {
           onClose()
           if (id !== m.id) location.hash = productHref(id)

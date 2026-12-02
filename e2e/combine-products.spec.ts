@@ -4,7 +4,8 @@ import { expect, test, type APIRequestContext } from '@playwright/test'
  * Combining products typed in twice (ADR 0231), at phone size: Admin › Data
  * offers two names for one product with the most-used one picked to keep,
  * asks before combining, and says what became of them; "Not the same" takes
- * a pair off the list for good; and a product's page combines it with any
+ * a pair off the list for good; both are shown side by side, a pick for each
+ * detail that differs, and the one picked is kept; and a product's page combines it with any
  * other, picked by name, and the old product's page then points to the kept one.
  */
 
@@ -19,9 +20,9 @@ async function push(request: APIRequestContext, mutations: { name: string; args:
   })
   for (const r of (await res.json()).results) expect(r.status, JSON.stringify(r)).toBe('applied')
 }
-const product = (id: string, name: string) => ({
+const product = (id: string, name: string, over: Record<string, unknown> = {}) => ({
   name: 'model.create',
-  args: { id, name, department: 'audio', category: 'DJ', tracking: 'bulk', isCase: false, valueCents: null, notes: '' },
+  args: { id, name, department: 'audio', category: 'DJ', tracking: 'bulk', isCase: false, valueCents: null, notes: '', ...over },
 })
 
 test('products typed in twice are offered, combined into the one kept, or said not to be the same', async ({ browser }) => {
@@ -31,8 +32,10 @@ test('products typed in twice are offered, combined into the one kept, or said n
   await expect(page.locator('.conn')).toHaveText('Up to date')
   await push(page.request, [
     { name: 'place.upsert', args: { id: `wh-${id}`, name: `Bay ${id}`, notes: '' } },
-    product(`a-${id}`, `Pioneer RMX 1000 ${id}`),
-    product(`b-${id}`, `PIONEER RMX1000 ${id}`),
+    product(`a-${id}`, `Pioneer RMX 1000 ${id}`, { category: 'DJ mixers', valueCents: 120000, weightKg: 4.2 }),
+    product(`b-${id}`, `PIONEER RMX1000 ${id}`, { valueCents: 90000 }),
+    { name: 'price.product', args: { modelId: `a-${id}`, dayCents: 4500 } },
+    { name: 'price.product', args: { modelId: `b-${id}`, dayCents: 4000 } },
     { name: 'stock.set', args: { modelId: `b-${id}`, placeId: `wh-${id}`, caseId: null, qty: 3 } },
     { name: 'stock.set', args: { modelId: `a-${id}`, placeId: `wh-${id}`, caseId: null, qty: 1 } },
     product(`c-${id}`, `Shure SM58 ${id}`),
@@ -43,7 +46,15 @@ test('products typed in twice are offered, combined into the one kept, or said n
   const card = page.getByRole('region', { name: 'Products that might be the same' })
   const pair = card.locator('.pair').filter({ hasText: `Pioneer RMX 1000 ${id}` })
   // The one with more counted starts picked to keep, by the Default Effect.
-  await expect(pair.getByRole('radio', { name: new RegExp(`PIONEER RMX1000 ${id}`) })).toBeChecked()
+  await expect(pair.getByRole('radio', { name: new RegExp(`^PIONEER RMX1000 ${id}`) })).toBeChecked()
+  // Each detail that differs is a pick between the two, starting at the kept one's own, else the other's.
+  const value = pair.getByRole('radiogroup', { name: 'Value of one' })
+  await expect(value.getByRole('radio', { name: /€900\.00/ })).toBeChecked()
+  await expect(pair.getByRole('radiogroup', { name: 'Category' }).getByRole('radio', { name: /DJ mixers/ })).not.toBeChecked()
+  await expect(pair.getByRole('radiogroup', { name: 'Weight' }).getByRole('radio', { name: /4\.2 kg/ })).toBeChecked()
+  await pair.getByRole('radiogroup', { name: 'Category' }).getByRole('radio', { name: /DJ mixers/ }).check()
+  await pair.getByRole('radiogroup', { name: 'Price a day' }).getByRole('radio', { name: /€45\.00/ }).check()
+  if (shots) await pair.screenshot({ path: `${shots}/pick-details-phone.png` })
   await pair.getByRole('button', { name: 'Combine them' }).click()
   await expect(pair.getByText(`Make Pioneer RMX 1000 ${id} part of PIONEER RMX1000 ${id}, as one product?`)).toBeVisible()
   if (shots) await page.screenshot({ path: `${shots}/same-products-confirm-phone.png` })
@@ -59,6 +70,9 @@ test('products typed in twice are offered, combined into the one kept, or said n
   await page.goto(`/#stock/product/b-${id}/details`)
   const details = page.getByRole('region', { name: 'Details' })
   await expect(details.getByText(`Pioneer RMX 1000 ${id}`)).toBeVisible()
+  // The details picked are the kept one's: the other's category and price, its own value.
+  await expect(details.getByText('DJ mixers')).toBeVisible()
+  await expect(details.getByText('€900')).toBeVisible()
   await page.goto(`/#stock/product/b-${id}/items`)
   await expect(page.getByText('4 counted').first()).toBeVisible()
   // The old product's page says where it went.
@@ -72,6 +86,7 @@ test('products typed in twice are offered, combined into the one kept, or said n
   await details.getByLabel('The same product as').fill(`Session Hire Drive Rack ${id}`)
   await page.getByRole('option', { name: new RegExp(`Session Hire Drive Rack ${id}`) }).click()
   await details.getByRole('radio', { name: new RegExp(`^Session Hire Drive Rack ${id}`) }).check()
+  await expect(details.getByText('Nothing else differs.')).toBeVisible()
   if (shots) await details.screenshot({ path: `${shots}/combine-with-phone.png` })
   await details.getByRole('button', { name: 'Combine them' }).click()
   await details.getByRole('button', { name: 'Combine them' }).click()

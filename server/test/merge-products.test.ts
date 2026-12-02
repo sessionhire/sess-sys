@@ -125,6 +125,22 @@ describe('combining products typed in twice', () => {
     expect(await latest('productPrice', 'dj9b')).toBeUndefined()
   })
 
+  it('keeps the details and price picked side by side, from either', async () => {
+    const { app, latest } = await company()
+    await ok(app, m('model.merge', { id: 'rmx', from: ['rmx2'], keep: { price: 'rmx2', category: 'rmx2', valueCents: 'rmx' } }))
+    // Proves: the other's price a day is kept over the kept one's own, and the other's is gone.
+    expect((await latest<ProductPrice>('productPrice', 'rmx'))?.dayCents).toBe(3000)
+    expect(await latest('productPrice', 'rmx2')).toBeUndefined()
+    // Proves: each detail is the one picked as it is, the other's empty category over its own and its own empty value.
+    expect(await latest<Model>('model', 'rmx')).toMatchObject({ category: '', valueCents: null })
+  })
+
+  it('refuses details picked from a product not being combined', async () => {
+    const { app } = await company()
+    await ok(app, product('other', 'Other'))
+    expect(await refused(app, m('model.merge', { id: 'rmx', from: ['rmx2'], keep: { category: 'other' } }))).toBe('Keep details only from the products being combined.')
+  })
+
   it("won't combine cables of different lengths, or numbered items onto a counted product", async () => {
     const { app, db } = await company()
     await ok(app, product('xlr5', 'XLR', { lengthM: 5 }), product('xlr10', 'XLR cable', { lengthM: 10 }))
