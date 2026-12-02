@@ -45,7 +45,9 @@ work itself, there for everyone, and never in the way of anyone who isn't lookin
    to play again, and their best scores.
 5. **Kept on the device, and nowhere else.** Which are found and the best scores are in the browser's own storage
    (`sh.games.found`, `sh.games.best`). Nothing is sent to the server, nothing is counted towards trophies or the
-   leaderboard, and nothing is recorded about who plays or when.
+   leaderboard, and nothing is recorded about who plays or when. (Changed by
+   [ADR 0237](0237-a-leaderboard-on-each-hidden-game.md): each account's best at each game is now kept on the
+   server, for the board a round ends with.)
 6. **Higher or lower weighs the real stock list**, when it has enough products with weights far enough apart to ask
    about; until then, rough examples, and it says so.
 7. **Not in anyone's download until found.** The games are a part fetched the first time one is opened and kept on

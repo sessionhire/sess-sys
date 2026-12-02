@@ -19,7 +19,8 @@ const n = (x: number) => x.toLocaleString('en-IE')
 /** The places with a medal: first, second and third, in the trophies' metals. */
 const MEDAL = { 1: 'gold', 2: 'silver', 3: 'bronze' } as const
 
-function Row({ row }: { row: BoardRow }) {
+/** One place on a board: also the rows of a hidden game's board (games/Arcade.tsx). */
+export function Row({ row }: { row: BoardRow }) {
   const medal = MEDAL[row.place as 1 | 2 | 3]
   return (
     <li className="rank-row" data-me={row.me || undefined}>

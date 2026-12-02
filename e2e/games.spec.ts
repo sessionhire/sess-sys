@@ -186,6 +186,32 @@ test('every game plays on a phone without a fault', async ({ browser }) => {
   await context.close()
 })
 
+test("a round ends with the game's leaderboard, under buttons that stay where they were", async ({ browser }) => {
+  const page = await (await browser.newContext({ viewport: phoneSize, hasTouch: true })).newPage()
+  // Focus ends on three misses: three presses with the beam off the mark are a quick round.
+  await page.goto('/#play/focus')
+  await opened(page, 'Focus')
+  // Nothing of a leaderboard before a round is played.
+  await expect(page.getByRole('heading', { name: 'Leaderboard' })).toHaveCount(0)
+  // This device's best from an earlier day goes up with the round, so the board has a row whatever this round scores.
+  await page.evaluate(() => localStorage.setItem('sh.games.best', JSON.stringify({ focus: 77 })))
+  await page.getByRole('button', { name: 'Start' }).click()
+  const again = page.getByRole('button', { name: 'Play again' })
+  for (let i = 0; i < 200 && !(await again.isVisible()); i++) {
+    await page.keyboard.press('Space')
+    await page.waitForTimeout(250)
+  }
+  await expect(again).toBeVisible()
+  const board = page.locator('.game-board')
+  await expect(board.getByRole('heading', { name: 'Leaderboard' })).toBeVisible()
+  await expect(board.locator('.rank-row')).toHaveCount(1)
+  await expect(board.locator('.rank-row')).toContainText('You')
+  expect(Number((await board.locator('.rank-count').innerText()).replace(/\D/g, ''))).toBeGreaterThanOrEqual(77)
+  // The board is under the buttons, and the card fits the phone's width.
+  expect((await board.boundingBox())!.y).toBeGreaterThan((await again.boundingBox())!.y)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+})
+
 test('a freelancer’s own page hides one too: their name, five times, and Back returns to their page', async ({ browser, request }) => {
   const run = Math.random().toString(36).replace(/[^a-z]/g, '').slice(0, 6).padEnd(6, 'x')
   await push(request, `games-f-${run}`, [
