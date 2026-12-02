@@ -36,7 +36,7 @@ import type { Db, Queryable } from '../db.ts'
  */
 
 /** The account a request counts for: its own, or `''` with no sign-in. Undefined when someone should be signed in and isn't. */
-function accountOf(req: FastifyRequest, signIn: boolean): string | undefined {
+export function accountOf(req: FastifyRequest, signIn: boolean): string | undefined {
   if (req.user) return req.user.id
   return signIn ? undefined : ''
 }
@@ -111,7 +111,7 @@ export async function countsOf(q: Queryable, account: string, personId: string |
 }
 
 /** Everyone on the board: accounts not disabled or left off, with the person each is on the Crew tab, if any. */
-async function boardPeople(q: Queryable): Promise<{ id: string; name: string; personId: string | null }[]> {
+export async function boardPeople(q: Queryable): Promise<{ id: string; name: string; personId: string | null }[]> {
   const [users, people] = await Promise.all([
     q.query<{ id: string; email: string; name: string }>(`SELECT id, email, name FROM users WHERE NOT disabled AND off_board IS NOT TRUE`),
     q.query<RolePerson & { name: string }>(`SELECT id, kind, email, other_emails AS "otherEmails", archived, role, name FROM people`),
@@ -148,7 +148,7 @@ export async function leaderBoard(q: Queryable, me: string | null, period: Board
 }
 
 /** Whether a director turned the board off. */
-async function boardOff(q: Queryable): Promise<boolean> {
+export async function boardOff(q: Queryable): Promise<boolean> {
   const { rows } = await q.query<{ off: boolean }>(`SELECT off FROM achievements_board WHERE id = 'board'`)
   return rows[0]?.off === true
 }

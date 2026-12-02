@@ -24,6 +24,16 @@ const MIGRATIONS: string[] = [
     off  boolean NOT NULL DEFAULT false
   );
   `,
+  // The hidden games' boards (ADR 0236): each account's best score at each game, and when it was set.
+  `
+  CREATE TABLE IF NOT EXISTS game_scores (
+    user_id  text NOT NULL,
+    game     text NOT NULL,
+    best     integer NOT NULL,
+    at       timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (user_id, game)
+  );
+  `,
 ]
 
 export const TROPHIES: Module = { versionTable: 'achievements_schema_version', migrations: MIGRATIONS }

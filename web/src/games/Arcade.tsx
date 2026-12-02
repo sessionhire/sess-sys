@@ -1,5 +1,7 @@
-import { gameRank, weighable, type GameInfo } from '@sh/shared'
+import { gameRank, weighable, type GameBoard, type GameInfo } from '@sh/shared'
 import { useEffect, useRef, useState } from 'react'
+import { Row } from '../Leaderboard.tsx'
+import { ask } from '../server.ts'
 import { useView } from '../view.ts'
 import { createRunner, type Ended, type MakeGame, type Phase, type Runner } from './engine.ts'
 import { GAMES_A } from './games-a.ts'
@@ -11,8 +13,8 @@ import './games.css'
 /**
  * One hidden game, played (ADR 0232): a bar with the way back, its name, the sound and the score; under it the game on
  * the design system's canvas, dark in both themes; and over that a card before a round (how to play, Start), when the
- * app was put away mid-round, and after it (the score, how it reads, Play again). It covers the screen while it's
- * open, places and all, as a game should have the whole phone.
+ * app was put away mid-round, and after it (the score, how it reads, Play again, and the game's leaderboard, ADR
+ * 0236). It covers the screen while it's open, places and all, as a game should have the whole phone.
  */
 const MAKERS: Record<string, MakeGame> = { ...GAMES_A, ...GAMES_B }
 
@@ -24,7 +26,49 @@ function leave() {
   else location.hash = '#me/trophies'
 }
 
-export default function Arcade({ info, fresh }: { info: GameInfo; fresh: boolean }) {
+/**
+ * The game's leaderboard, under a round's score (ADR 0236): the only place it's shown. Sending the score is what asks
+ * for it, and what's sent is this device's best, so a best set with no signal gets there the next time a round ends
+ * with some. It comes after the buttons, so Play again is where it was when the board arrives.
+ */
+type BoardState = { status: 'asking' } | { status: 'here'; board: GameBoard } | { status: 'no-signal' }
+
+function GameBoardList({ state }: { state: BoardState }) {
+  if (state.status === 'here' && !state.board.on) return null
+  return (
+    <div className="game-board">
+      <h3 id="game-board">Leaderboard</h3>
+      {state.status === 'asking' ? (
+        <p className="hint">Looking up the leaderboard…</p>
+      ) : state.status === 'no-signal' ? (
+        <p className="hint">The leaderboard needs signal. Your score is kept on this phone and goes up next time.</p>
+      ) : (
+        <>
+          {state.board.top.length === 0 ? (
+            <p className="hint">Nobody is on it yet.</p>
+          ) : (
+            <ol className="rank-list" aria-labelledby="game-board">
+              {state.board.top.map((r, i) => (
+                <Row key={i} row={r} />
+              ))}
+              {state.board.mine && (
+                <>
+                  <li className="rank-gap" aria-hidden="true">
+                    ⋯
+                  </li>
+                  <Row row={state.board.mine} />
+                </>
+              )}
+            </ol>
+          )}
+          {state.board.off && <p className="hint">You've left the leaderboard, so your own score isn't shown on it.</p>}
+        </>
+      )}
+    </div>
+  )
+}
+
+export default function Arcade({ info, fresh, guest }: { info: GameInfo; fresh: boolean; guest: boolean }) {
   const view = useView()
   const stage = useRef<HTMLDivElement>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
@@ -61,6 +105,24 @@ export default function Arcade({ info, fresh }: { info: GameInfo; fresh: boolean
       runner.current = undefined
     }
   }, [info, weighed])
+
+  // A round ended: its score goes up, and the game's board comes back. Not for a guest, who has no account to be on it.
+  const [board, setBoard] = useState<BoardState>({ status: 'asking' })
+  useEffect(() => {
+    if (phase !== 'over' || !ended || guest) return
+    let live = true
+    setBoard({ status: 'asking' })
+    ask<GameBoard>(
+      '/api/games/score',
+      { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ game: info.id, score: Math.max(ended.score, bestOf(info.id)) }) },
+      10_000
+    )
+      .then((b) => live && setBoard({ status: 'here', board: b }))
+      .catch(() => live && setBoard({ status: 'no-signal' }))
+    return () => {
+      live = false
+    }
+  }, [phase, ended, guest, info.id])
 
   // Escape leaves, as it shuts anything laid over the app.
   useEffect(() => {
@@ -132,7 +194,7 @@ export default function Arcade({ info, fresh }: { info: GameInfo; fresh: boolean
           </div>
         )}
         {phase === 'over' && ended && rank && (
-          <div className="game-veil">
+          <div className="game-veil game-veil-over">
             <section className="card game-sheet" aria-labelledby="game-over">
               <h2 id="game-over">{ended.title}</h2>
               <p className="game-score">
@@ -156,6 +218,7 @@ export default function Arcade({ info, fresh }: { info: GameInfo; fresh: boolean
                   Leave the game
                 </button>
               </div>
+              {!guest && <GameBoardList state={board} />}
             </section>
           </div>
         )}

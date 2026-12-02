@@ -1,4 +1,4 @@
-import { JOB_PHOTO_ADD_ACTION, NO_COUNTS, newId, newlyEarned, scoreOf, type AchievementsMe, type LeaderBoard, type Person } from '@sh/shared'
+import { JOB_PHOTO_ADD_ACTION, NO_COUNTS, newId, newlyEarned, scoreOf, type AchievementsMe, type GameBoard, type LeaderBoard, type Person } from '@sh/shared'
 import { describe, expect, it } from 'vitest'
 import { countsOf } from '../src/achievements/routes.ts'
 import type { Db } from '../src/db.ts'
@@ -158,5 +158,44 @@ describe('the leaderboard', () => {
     expect(res.statusCode).toBe(200)
     const board: LeaderBoard = (await app.inject({ url: '/api/achievements/board', cookies: colly.cookies })).json()
     expect(board).toMatchObject({ on: false, boards: [] })
+  })
+})
+
+describe("the hidden games' boards (ADR 0236)", () => {
+  it("keeps each account's best at a game and gives the game's board back with the score", async () => {
+    const { app, db } = await server()
+    const colly = await staff(app, db, 'Colly Hewson', WINDOWS, 'office-c0ffee')
+    const aoife = await staff(app, db, 'Aoife Byrne', IPHONE, 'phone-a1b2c3')
+    const send = async (who: { cookies: Record<string, string> }, game: string, score: number) =>
+      app.inject({ method: 'POST', url: '/api/games/score', cookies: who.cookies, payload: { game, score } })
+    const board = async (who: { cookies: Record<string, string> }, game: string, score: number): Promise<GameBoard> => (await send(who, game, score)).json()
+
+    expect(await board(colly, 'focus', 120)).toEqual({ game: 'focus', on: true, off: false, top: [{ name: 'Colly H.', count: 120, place: 1, me: true }] })
+    // A lower score later doesn't replace the best, and each game has its own board.
+    expect((await board(colly, 'focus', 40)).top[0]!.count).toBe(120)
+    expect((await board(colly, 'truss', 0)).top).toEqual([])
+    const both = await board(aoife, 'focus', 300)
+    expect(both.top).toEqual([
+      { name: 'Aoife B.', count: 300, place: 1, me: true },
+      { name: 'Colly H.', count: 120, place: 2, me: false },
+    ])
+
+    // What isn't a game or a score is turned away, and so is nobody.
+    expect((await send(colly, 'pong', 10)).statusCode).toBe(400)
+    expect((await send(colly, 'focus', 10_000_000)).statusCode).toBe(400)
+    expect((await send(colly, 'focus', 1.5)).statusCode).toBe(400)
+    expect((await app.inject({ method: 'POST', url: '/api/games/score', payload: { game: 'focus', score: 5 } })).statusCode).toBe(401)
+
+    // Aoife leaves the board: she sees the others and not herself, and her best is kept for when she's back.
+    await app.inject({ method: 'POST', url: '/api/achievements/board/me', cookies: aoife.cookies, payload: { off: true } })
+    expect(await board(aoife, 'focus', 0)).toEqual({ game: 'focus', on: true, off: true, top: [{ name: 'Colly H.', count: 120, place: 1, me: false }] })
+    await app.inject({ method: 'POST', url: '/api/achievements/board/me', cookies: aoife.cookies, payload: { off: false } })
+    expect((await board(aoife, 'focus', 0)).top[0]).toMatchObject({ name: 'Aoife B.', count: 300 })
+
+    // A director's switch turns the games' boards off with the rest; scores are still kept.
+    await app.inject({ method: 'POST', url: '/api/achievements/board/setting', cookies: colly.cookies, payload: { on: false } })
+    expect(await board(colly, 'focus', 500)).toEqual({ game: 'focus', on: false, off: false, top: [] })
+    await app.inject({ method: 'POST', url: '/api/achievements/board/setting', cookies: colly.cookies, payload: { on: true } })
+    expect((await board(colly, 'focus', 0)).top.map((r) => r.count)).toEqual([500, 300])
   })
 })

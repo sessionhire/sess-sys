@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.282.0',
+    date: '2026-12-02',
+    title: 'A leaderboard at the end of each hidden game',
+    what: "When a round of one of the hidden games ends, the card with your score now shows that game's leaderboard under it: the five best scores, each person's best once, and your own place. It is shown there and nowhere else. Each person's best at each game is now kept with their account, so it follows them from phone to phone; a best already set on a phone goes up the next time a round ends there. Anyone who has left the Crew leaderboard is left off these too, and turning the leaderboard off in Admin › Company turns these off with it.",
+    prs: [0],
+    adrs: [236],
+  },
+  {
     version: '1.281.0',
     date: '2026-12-02',
     title: 'Pick what to keep when combining products',

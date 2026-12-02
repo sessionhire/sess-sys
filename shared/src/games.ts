@@ -1,9 +1,11 @@
 /**
  * The hidden games (ADR 0232): eleven small games about the work, each behind a control somewhere in the app that does
  * something else too, so nobody meets one by accident. What they are and how to play, here; the games themselves are
- * web/src/games, fetched the first time one is opened. Nothing about them is kept on the server: which ones a person
- * has found, and their best scores, stay on the device.
+ * web/src/games, fetched the first time one is opened. Which ones a person has found stays on the device, with its
+ * best scores; the server keeps one number a game for each account, its best, for the board a round ends with
+ * (ADR 0236).
  */
+import type { BoardRow } from './achievements.ts'
 
 export const GAME_IDS = ['van', 'patch', 'wrap', 'loadout', 'focus', 'ringout', 'hilo', 'truss', 'spot', 'backin', 'mix'] as const
 export type GameId = (typeof GAME_IDS)[number]
@@ -210,6 +212,25 @@ export function bestScores(kept: string | null): Partial<Record<GameId, number>>
   }
   return out
 }
+
+/**
+ * A game's leaderboard (ADR 0236): the five best scores at it, each account's best once, and your own place. Shown on
+ * the card a round ends with and nowhere else. It follows the Crew leaderboard's two switches: a director's, for
+ * everyone, and your own.
+ */
+export interface GameBoard {
+  game: GameId
+  /** A director can turn every board off. */
+  on: boolean
+  /** You asked to be left off the boards: you see everyone else. */
+  off: boolean
+  top: BoardRow[]
+  /** Your own row when you're on the board and not in its top five. */
+  mine?: BoardRow
+}
+
+/** No round of any game scores near this: a number past it isn't a score. */
+export const GAME_SCORE_MAX = 100_000
 
 /** One thing to weigh in Higher or lower. */
 export interface Weighed {
