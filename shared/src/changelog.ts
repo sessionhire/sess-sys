@@ -32,7 +32,7 @@ export const CHANGELOG: readonly Release[] = [
     date: '2026-12-02',
     title: 'Pick what to keep when combining products',
     what: "When two products are combined, in Admin › Data or with Combine with… on a product, both are shown side by side with a row for each detail where they differ: the name, category, stock code, price a day, value, sizes, weight, power, tests and the rest. Pick which of the two to keep on each row. Each starts at the kept product's own, or the other's where it has none, so pressing Combine without changing anything does what it did before. Notes and photos still come from both.",
-    prs: [0],
+    prs: [518],
     adrs: [231],
   },
   {
