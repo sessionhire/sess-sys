@@ -2,6 +2,7 @@ import {
   FROM_THE_QUOTE,
   kitFromQuote,
   kitToMatch,
+  quoteLinesToFold,
   packageIncludes,
   type KitToAdd,
   type QuoteLine,
@@ -183,6 +184,7 @@ export function KitCard({ job, view, subhireOpened }: { job: JobView; view: View
   // A button the role can't use isn't drawn (audit finding 9): the lines are kit's, the days held are the job's own.
   const access = useAccess()
   const mayKit = access.can('kit')
+  useFoldQuoteLines(job.id, lines, mayKit && !STOPPED.includes(job.status))
   const department = (l: KitLineView): Department => l.model?.department ?? 'other'
   // In the order they're shown, so "Show all" adds to the end, not in among them; a line short or at risk stays in view.
   const byDepartment = DEPARTMENTS.flatMap((d) => lines.filter((l) => department(l) === d))
@@ -622,11 +624,33 @@ export async function addKitFromQuote(jobId: string, adds: readonly KitToAdd[]):
  * on, and what the quote put on and no longer wants comes off. Kit added or changed by hand stays as it is.
  */
 export async function matchKitToQuote(view: View, jobId: string, lines: readonly QuoteLine[]): Promise<void> {
+  await foldQuoteLines(view.kit.byJob.get(jobId) ?? [])
   const m = kitToMatch(lines, (id) => view.money.package(id)?.items, view.kit.byJob.get(jobId) ?? [])
   await addKitFromQuote(jobId, m.add)
   for (const c of m.change) await client.mutate('kit.update', { id: c.id, qty: c.qty, subhireQty: c.subhireQty })
   for (const id of m.remove) await client.mutate('kit.remove', { id })
 }
+
+/** A product the quote put on more than once, made one line again (`quoteLinesToFold`). */
+async function foldQuoteLines(kit: readonly KitLineView[]): Promise<void> {
+  const f = quoteLinesToFold(kit)
+  for (const c of f.change) await client.mutate('kit.update', { id: c.id, qty: Math.min(MAX_QTY, c.qty), subhireQty: Math.min(MAX_QTY, c.subhireQty) })
+  for (const id of f.remove) await client.mutate('kit.remove', { id })
+}
+
+/**
+ * Jobs whose quote already put a product on twice (before 1.283.1) are tidied the first time someone who changes kit opens
+ * them: once a job a device, as it's the same answer on every device and the server keeps the first.
+ */
+function useFoldQuoteLines(jobId: string, lines: readonly KitLineView[], on: boolean) {
+  const twice = on && quoteLinesToFold(lines).remove.length > 0
+  useEffect(() => {
+    if (!twice || folded.has(jobId)) return
+    folded.add(jobId)
+    void foldQuoteLines(lines).catch(() => folded.delete(jobId))
+  }, [twice, jobId, lines])
+}
+const folded = new Set<string>()
 
 /**
  * The kit on the job's quote that isn't on its kit list yet (ADR 0102), its newest version, to put on in one press:

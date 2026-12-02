@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { callsFromQuote, FROM_THE_QUOTE, kitToMatch, workDays } from '../src/sync/quote-plan.ts'
+import { callsFromQuote, FROM_THE_QUOTE, kitToMatch, quoteLinesToFold, workDays } from '../src/sync/quote-plan.ts'
 
 /** The quote is the job's plan (ADR 0126): its kit pencilled on the job, its crew as calls, its days the days worked. */
 
@@ -23,7 +23,10 @@ const none = () => undefined
 
 describe('kitToMatch', () => {
   it('adds what the quote wants that the list has not got', () => {
-    expect(kitToMatch([line('d20', 4)], none, [kit('a', 'd20', 1)])).toEqual({ add: [{ modelId: 'd20', qty: 3, subhireQty: 0, supplier: '' }], change: [], remove: [] })
+    expect(kitToMatch([line('d20', 4)], none, [kit('a', 'd20', 1, '')])).toEqual({ add: [{ modelId: 'd20', qty: 3, subhireQty: 0, supplier: '' }], change: [], remove: [] })
+  })
+  it('grows the line it put on rather than adding another beside it (Kormac)', () => {
+    expect(kitToMatch([line('link', 20)], none, [kit('a', 'link', 1)])).toEqual({ add: [], change: [{ id: 'a', qty: 20, subhireQty: 0 }], remove: [] })
   })
   it('takes back what the quote put on and no longer wants', () => {
     expect(kitToMatch([], none, [kit('a', 'd20', 4)])).toEqual({ add: [], change: [], remove: ['a'] })
@@ -41,6 +44,16 @@ describe('kitToMatch', () => {
   it("counts a package's kit as the quote's", () => {
     const items = (id: string) => (id === 'pack' ? [{ modelId: 'sm58', qty: 4 }] : undefined)
     expect(kitToMatch([{ kind: 'kit', packageId: 'pack', qty: 2 }], items, [kit('a', 'sm58', 8)])).toEqual({ add: [], change: [], remove: [] })
+  })
+})
+
+describe('quoteLinesToFold', () => {
+  it("makes a product the quote put on twice one line, its oldest, and leaves the rest alone", () => {
+    const r = quoteLinesToFold([kit('q1', 'link', 1), kit('q2', 'link', 19, FROM_THE_QUOTE, null, 2), kit('q3', 'panel', 16), kit('hand', 'link', 3, ''), kit('show', 'link', 2, FROM_THE_QUOTE, 'show')])
+    expect(r).toEqual({ change: [{ id: 'q1', qty: 20, subhireQty: 2 }], remove: ['q2'] })
+  })
+  it('keeps lines from different suppliers apart', () => {
+    expect(quoteLinesToFold([{ ...kit('q1', 'link', 1), supplier: 'A' }, { ...kit('q2', 'link', 2), supplier: 'B' }])).toEqual({ change: [], remove: [] })
   })
 })
 

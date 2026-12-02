@@ -28,6 +28,13 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.283.1',
+    date: '2026-12-02',
+    title: 'Kit from a quote no longer listed twice',
+    what: 'When a quote line went from 1 to more, the job’s kit got a second line for the rest, so the kit and pick list showed “1 × Absen Data Link” with “19 × Absen Data Link” under it. Now the quote grows its own line. Jobs that already have it twice are put back to one line the next time someone who looks after kit opens the job. Anything already counted or scanned out stays as it is.',
+    prs: [522],
+  },
+  {
     version: '1.283.0',
     date: '2026-12-02',
     title: 'A leaderboard at the end of each hidden game',
