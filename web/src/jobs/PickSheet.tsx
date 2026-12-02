@@ -65,16 +65,20 @@ export function PrintPickList(props: Props) {
     if (!printing) return
     const done = () => setPrinting(false)
     addEventListener('afterprint', done)
-    const frame = printing === 'button' ? requestAnimationFrame(() => print()) : 0
-    return () => {
-      cancelAnimationFrame(frame)
-      removeEventListener('afterprint', done)
-    }
+    return () => removeEventListener('afterprint', done)
   }, [printing])
+  // The sheet is drawn and Print asked for in the press itself: Safari on an iPhone prints only straight from a press, and
+  // asked a frame later it did nothing at all (Colly, Kormac, 2 December 2026). Never greyed out while printing either, as an
+  // iPhone doesn't always say when its print sheet is put away, and a second press must still work.
+  const press = () => {
+    flushSync(() => setPrinting('button'))
+    addEventListener('afterprint', () => setPrinting(false), { once: true })
+    print()
+  }
   return (
     <>
       <div className="actions print-pick">
-        <button type="button" onClick={() => setPrinting('button')} disabled={!!printing}>
+        <button type="button" onClick={press}>
           Print to {props.mode === 'out' ? 'pick' : 'check back'} by hand
         </button>
       </div>
