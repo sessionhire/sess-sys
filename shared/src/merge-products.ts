@@ -17,14 +17,51 @@ import type { Model } from './stock.ts'
 
 const id = z.string().min(1).max(64)
 
+/**
+ * The details someone can pick between when two are combined, side by side: the product's own facts, and its price a
+ * day (`price`, kept apart from the product, ADR 0042). Its id in a list brought in and an LED panel's facts are filled
+ * in only, as nobody reads them to choose; notes and photos come from both.
+ */
+export const PICKED_FACTS = [
+  'category',
+  'code',
+  'price',
+  'valueCents',
+  'marginPct',
+  'supplier',
+  'hireDayCents',
+  'patMonths',
+  'liftingMonths',
+  'units',
+  'depthMm',
+  'weightKg',
+  'powerW',
+  'caseWidthMm',
+  'caseHeightMm',
+  'caseDepthMm',
+  'powerLimitA',
+] as const
+export type PickedFact = (typeof PICKED_FACTS)[number]
+/** Whose each detail is kept, by product id, where someone picked. */
+export type KeptDetails = Partial<Record<PickedFact, string>>
+
 /** At most this many products made part of one at a time: one typed in twice or three times, not a list. */
 export const PRODUCTS_AT_ONCE = 10
 
 export const mergeProductCommandSchemas = {
-  /** Make `from` part of `id`: `id`'s details are kept, any it lacks filled in from the others. It can't be split again in one go. */
+  /**
+   * Make `from` part of `id`: `id`'s details are kept, any it lacks filled in from the others. It can't be split again in
+   * one go. `keep` says, detail by detail, whose to keep where someone picked (one of `id` and `from`); a detail left out
+   * is filled in as before.
+   */
   'model.merge': z
-    .object({ id, from: z.array(id).min(1, 'Pick a product to combine it with.').max(PRODUCTS_AT_ONCE, `Up to ${PRODUCTS_AT_ONCE} products at a time, please.`) })
-    .refine((m) => !m.from.includes(m.id) && new Set(m.from).size === m.from.length, { message: 'Pick each product once.' }),
+    .object({
+      id,
+      from: z.array(id).min(1, 'Pick a product to combine it with.').max(PRODUCTS_AT_ONCE, `Up to ${PRODUCTS_AT_ONCE} products at a time, please.`),
+      keep: z.partialRecord(z.enum(PICKED_FACTS), id).optional(),
+    })
+    .refine((m) => !m.from.includes(m.id) && new Set(m.from).size === m.from.length, { message: 'Pick each product once.' })
+    .refine((m) => Object.values(m.keep ?? {}).every((k) => k === m.id || m.from.includes(k)), { message: 'Keep details only from the products being combined.' }),
   /** Two products that look alike but aren't the same thing, so they aren't offered for combining again. */
   'model.notSame': z.object({ id, other: id }).refine((m) => m.id !== m.other, { message: 'Pick two different products.' }),
 }
@@ -87,11 +124,18 @@ const empty = (v: unknown) => v === undefined || v === null || v === '' || v ===
 /**
  * The kept product as it will be: its own details, any it lacks filled in
  * from the others in the order given, the others' names and other names among
- * its own other names, and their notes after its own.
+ * its own other names, and their notes after its own. A detail in `keep` is
+ * the one picked, the product's value as it is, even none.
  */
-export function mergedProduct<M extends Partial<Model> & Pick<Model, 'id' | 'name'>>(into: M, from: readonly M[]): M {
+export function mergedProduct<M extends Partial<Model> & Pick<Model, 'id' | 'name'>>(into: M, from: readonly M[], keep: KeptDetails = {}): M {
   const one: M = { ...into }
   for (const k of FILLED) {
+    const picked = (keep as Record<string, string | undefined>)[k]
+    const whose = picked && [into, ...from].find((m) => m.id === picked)
+    if (whose) {
+      ;(one as Record<string, unknown>)[k] = whose[k] ?? null
+      continue
+    }
     if (!empty(one[k])) continue
     const got = from.find((m) => !empty(m[k]))
     if (got) (one as Record<string, unknown>)[k] = got[k]

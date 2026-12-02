@@ -275,9 +275,24 @@ a.blk:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 :is(.import, .combine) .tick .name { width: 100%; font-weight: 700; }
 :is(.import, .combine) .found .kind { display: flex; gap: var(--ds-space-2); align-items: center; font-size: var(--text-small); color: var(--muted); }
 :is(.import, .combine) .found .kind select { flex: none; width: auto; }
-/* Which of two products is kept (ADR 0231): the pick above the button that combines them. */
-.combine .keep-choice { display: grid; gap: var(--ds-space-1); }
-.combine .keep-choice > p { margin: 0; font-size: var(--text-hint); color: var(--muted); }
+/* Both products side by side (ADR 0231, 2 December 2026): a row for each detail that differs, each a pick of one, each
+   product a column of its own at every width, so the eye runs down one product or across one detail. On a phone the
+   detail's name sits over its row; from 600px beside it. Long words wrap in their column, never a captive scroll. */
+.combine .pick-details { display: grid; gap: 0; }
+.combine .pick-details legend { padding: 0; margin-bottom: var(--ds-space-1); font-size: var(--text-hint); color: var(--muted); }
+.combine .pick-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0 var(--ds-space-3); padding: var(--ds-space-2) 0; border-top: 1px solid var(--line); }
+.combine .pick-row .what { grid-column: 1 / -1; }
+.combine .pick-row:first-of-type { border-top: 0; }
+.combine .pick-row .what { font-size: var(--text-hint); color: var(--muted); }
+.combine .pick-row .tick b { font-weight: 400; }
+.combine .pick-row .tick:has(input:checked) b { font-weight: 700; }
+.combine .pick-row.pick-names .tick b { font-weight: 700; }
+.combine .pick-row .none { color: var(--muted); }
+.combine .pick-details > .hint { margin: var(--ds-space-1) 0 0; }
+@media (min-width: 600px) {
+  .combine .pick-row { grid-template-columns: minmax(7rem, 10rem) 1fr 1fr; align-items: start; }
+  .combine .pick-row .what { grid-column: auto; padding-top: var(--ds-space-1); }
+}
 .combine .found > li.pair { gap: var(--ds-space-2); }
 .import .left-out { margin: var(--ds-space-1) 0 0; padding-left: var(--ds-space-5); display: grid; gap: var(--ds-space-2); font-size: var(--text-small); }
 .import .left-out small { display: block; color: var(--muted); overflow-wrap: anywhere; }

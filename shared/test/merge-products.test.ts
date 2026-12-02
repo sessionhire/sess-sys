@@ -97,6 +97,16 @@ describe('combining them', () => {
     })
   })
 
+  it('keeps the detail picked from either, even none, side by side', () => {
+    const a = { id: 'a', name: 'Pioneer RMX 1000', category: 'Mixers', valueCents: 80000 as number | null, weightKg: 4.2 as number | null, aliases: [], notes: '' }
+    const b = { id: 'b', name: 'PIONEER RMX1000', category: 'DJ', valueCents: 90000 as number | null, weightKg: null as number | null, aliases: [], notes: '' }
+    // Proves: a pick of the other's takes its value over the kept one's own, and a pick of the kept one's none stays none.
+    expect(mergedProduct(a, [b], { category: 'b', valueCents: 'a' })).toMatchObject({ category: 'DJ', valueCents: 80000, weightKg: 4.2 })
+    expect(mergedProduct(b, [a], { weightKg: 'b' }).weightKg).toBeNull()
+    // Proves: a detail not picked is filled in as before.
+    expect(mergedProduct(b, [a]).weightKg).toBe(4.2)
+  })
+
   it('takes a name with a comma in among the other names without it, as other names are typed split at commas', () => {
     expect(mergedProduct<{ id: string; name: string; aliases?: string[] }>({ id: 'a', name: 'Active DI box' }, [{ id: 'b', name: 'DI box, active' }]).aliases).toEqual(['DI box active'])
   })

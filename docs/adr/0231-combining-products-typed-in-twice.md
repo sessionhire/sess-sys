@@ -73,6 +73,23 @@ stock, the jobs, the quotes and the prices, so neither copy shows what is really
    - A product's page has "Combine with…", which combines it with any other product picked by name.
    - None of this goes on Stock or Home, following the rule of no tidy-up notices on main views.
 
+## Amended 2 December 2026: pick each detail side by side
+
+Colly asked to see both products and choose, detail by detail, which to keep. The single "Keep the name and details
+of" pick became a side-by-side view: each product a column, a row for each detail where they differ, each row a pick
+of one.
+
+- The **name** row says which product is kept (the record whose id, items and type stay); it starts at the most used.
+- Every other row (`PICKED_FACTS` in `shared/src/merge-products.ts`: category, stock code, price a day, value, margin
+  target, supplier, hire price, PAT and thorough-examination months, sizes, weight, power, power limit) starts at the
+  kept one's own value, or the other's where it has none, so an unchanged press does what combining always did
+  (Default Effect).
+- `model.merge` takes `keep`, a detail-to-product-id map; a picked value is taken as it is, even none. The price a
+  day (ADR 0042) is picked the same way and moved by `movePrice`. Details nobody reads to choose (the list id, an LED
+  panel's facts) are still only filled in, and notes, photos and other names still come from both.
+- What kind of product it is (counted or numbered, a case, a rack, dry hire, a length) isn't a pick: it goes with the
+  name row, and the refusals above still apply.
+
 ## Consequences
 
 - Combining can't be undone in one go. The confirm says so, and the history keeps a record of it ("Made X part of Y, as

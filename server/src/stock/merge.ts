@@ -159,7 +159,7 @@ export const mergeProductHandlers = {
     const { rows: names } = await tx.query<{ id: string; text: string }>('UPDATE kit_names SET model_id = $1 WHERE model_id = ANY($2::text[]) RETURNING id, text', [into.id, ids])
     for (const n of names.sort((x, y) => x.id.localeCompare(y.id))) await emit(ctx, 'kitName', n.id, { id: n.id, text: n.text, modelId: into.id })
 
-    await movePrice(ctx, into.id, ids)
+    await movePrice(ctx, into.id, ids, a.keep?.price)
     await movePackages(ctx, into.id, ids)
     await moveQuotes(ctx, into.id, ids)
     await moveCabling(ctx, into.id, ids)
@@ -167,7 +167,7 @@ export const mergeProductHandlers = {
     await movePhoto(ctx, into.id, ids)
 
     // The kept one, filled in from the others where it has nothing, their names among its other names.
-    const one = mergedProduct(into, from)
+    const one = mergedProduct(into, from, a.keep)
     const codeTaken = one.code && one.code !== into.code ? (await tx.query('SELECT 1 FROM models WHERE lower(code) = lower($1) AND NOT mistake AND id <> $2', [one.code, into.id])).rows.length > 0 : false
     await tx.query(
       `UPDATE models SET category = $2, value_cents = $3, pat_months = $4, lifting_months = $5, margin_pct = $6, list_id = $7, code = $8, units = $9,
@@ -225,16 +225,29 @@ export const mergeProductHandlers = {
   },
 }
 
-/** Its price (ADR 0042): the kept one's stands; with none, the first of the others' that has one comes with it. The rest go. */
-async function movePrice(ctx: Ctx, intoId: string, ids: readonly string[]) {
+/**
+ * Its price (ADR 0042): the one picked, when someone picked one (the kept one's own, even none, or another's); else the
+ * kept one's stands, and with none the first of the others' that has one comes with it. The rest go.
+ */
+async function movePrice(ctx: Ctx, intoId: string, ids: readonly string[], picked?: string) {
   const { tx } = ctx
   const kept = await getProductPrice(tx, intoId)
-  if (!kept) {
-    const { rows } = await tx.query<{ model_id: string }>('SELECT model_id FROM product_prices WHERE model_id = ANY($1::text[]) ORDER BY array_position($1::text[], model_id) LIMIT 1', [ids])
+  const other = picked && picked !== intoId ? picked : undefined
+  if (other || (!kept && !picked)) {
+    const { rows } = other
+      ? await tx.query<{ model_id: string }>('SELECT model_id FROM product_prices WHERE model_id = $1', [other])
+      : await tx.query<{ model_id: string }>('SELECT model_id FROM product_prices WHERE model_id = ANY($1::text[]) ORDER BY array_position($1::text[], model_id) LIMIT 1', [ids])
     if (rows[0]) {
       const { rows: price } = await tx.query<{ day_cents: number; rate: string | null; from_rms: boolean }>('SELECT day_cents, rate, from_rms FROM product_prices WHERE model_id = $1', [rows[0].model_id])
-      await tx.query('INSERT INTO product_prices (model_id, day_cents, rate, from_rms) VALUES ($1, $2, $3, $4)', [intoId, price[0]!.day_cents, price[0]!.rate, price[0]!.from_rms])
+      await tx.query(
+        'INSERT INTO product_prices (model_id, day_cents, rate, from_rms) VALUES ($1, $2, $3, $4) ON CONFLICT (model_id) DO UPDATE SET day_cents = EXCLUDED.day_cents, rate = EXCLUDED.rate, from_rms = EXCLUDED.from_rms',
+        [intoId, price[0]!.day_cents, price[0]!.rate, price[0]!.from_rms]
+      )
       await emit(ctx, 'productPrice', intoId, await getProductPrice(tx, intoId))
+    } else if (other && kept) {
+      // The one picked has no price, so the kept one has none either.
+      await tx.query('DELETE FROM product_prices WHERE model_id = $1', [intoId])
+      await emitRemoved(ctx, 'productPrice', intoId)
     }
   }
   const { rows: gone } = await tx.query<{ model_id: string }>('DELETE FROM product_prices WHERE model_id = ANY($1::text[]) RETURNING model_id', [ids])
