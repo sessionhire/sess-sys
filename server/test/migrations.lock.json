@@ -203,7 +203,8 @@
   ],
   "achievements_schema_version": [
     "8c31ebd70c20d622",
-    "b32a4bbbeac7ec4f"
+    "b32a4bbbeac7ec4f",
+    "f124013e1e60407f"
   ],
   "erasure_schema_version": [
     "b7f0097eec410d25"
