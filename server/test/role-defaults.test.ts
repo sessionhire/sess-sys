@@ -33,8 +33,23 @@ describe("a role's defaults", () => {
     expect(await colly.record<RolePrice>('rolePrice', 'rigger')).toEqual({ id: 'rigger', role: 'Rigger', dayCents: 30000 })
     expect(said(await colly.send('price.role', { role: 'Rigger', dayCents: null }))).toBe('applied')
     expect(await colly.record<RolePrice>('rolePrice', 'rigger')).toBeFalsy()
+    // Each grade its own price and day rate (ADR 0236): one grade changes without the others or the role's own.
+    expect(said(await colly.send('price.role', { role: 'Sound No.1', dayCents: 42000 }))).toBe('applied')
+    expect(said(await colly.send('role.defaults', { role: 'Sound No.1', payCents: 28000, grades: [{ grade: 5, dayCents: 52000, payCents: 35000 }, { grade: 2, payCents: 20000 }] }))).toBe('applied')
+    expect(await colly.record<RolePrice>('rolePrice', 'sound no.1')).toEqual({ id: 'sound no.1', role: 'Sound No.1', dayCents: 42000, payCents: 28000, byGrade: { 2: { payCents: 20000 }, 5: { dayCents: 52000, payCents: 35000 } } })
+    expect(said(await colly.send('role.defaults', { role: 'Sound No.1', grades: [{ grade: 5, payCents: 36000 }] }))).toBe('applied')
+    expect((await colly.record<RolePrice>('rolePrice', 'sound no.1')).byGrade).toEqual({ 2: { payCents: 20000 }, 5: { dayCents: 52000, payCents: 36000 } })
+    // A grade cleared takes the role's own again; a grade outside the four is refused.
+    expect(said(await colly.send('role.defaults', { role: 'Sound No.1', grades: [{ grade: 2, payCents: null }] }))).toBe('applied')
+    expect((await colly.record<RolePrice>('rolePrice', 'sound no.1')).byGrade).toEqual({ 5: { dayCents: 52000, payCents: 36000 } })
+    expect((await colly.send('role.defaults', { role: 'Sound No.1', grades: [{ grade: 1, payCents: 100 }] })).status).toBe('rejected')
+    // The grades alone keep the record.
+    expect(said(await colly.send('price.role', { role: 'Sound No.1', dayCents: null }))).toBe('applied')
+    expect(said(await colly.send('role.defaults', { role: 'Sound No.1', payCents: null }))).toBe('applied')
+    expect(await colly.record<RolePrice>('rolePrice', 'sound no.1')).toEqual({ id: 'sound no.1', role: 'Sound No.1', dayCents: null, byGrade: { 5: { dayCents: 52000, payCents: 36000 } } })
     const words = (await colly.history()).entries.map((e) => e.what)
     expect(words).toContain('Changed what a call for LX op starts with: day rate to €250, grade needed to Senior or above, department to lighting and certificates needed to Safe Pass and IPAF')
     expect(words).toContain('Changed what a call for lx op starts with: any grade')
+    expect(words).toContain('Changed what a call for Sound No.1 starts with: day rate for Lead to €360')
   })
 })

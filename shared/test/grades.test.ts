@@ -141,3 +141,15 @@ describe('who is free for a role', () => {
     expect(r.under).toBe(2)
   })
 })
+
+describe("a role's price and pay by grade (ADR 0236)", () => {
+  it('takes the grade’s own where it has one, else the role’s', async () => {
+    const { gradeRatesWith, payAtGrade, priceAtGrade, tidyGradeRates } = await import('../src/quotes.ts')
+    const role = { dayCents: 42000, payCents: 28000, byGrade: { 5: { dayCents: 52000 }, 2: { payCents: 20000 } } }
+    expect([priceAtGrade(role, 5), priceAtGrade(role, 4), priceAtGrade(role, null), priceAtGrade(undefined, 5)]).toEqual([52000, 42000, 42000, undefined])
+    expect([payAtGrade(role, 5), payAtGrade(role, 2), payAtGrade(role, undefined)]).toEqual([28000, 20000, 28000])
+    // One grade changes without the others; clearing both of a grade's figures drops the grade.
+    expect(gradeRatesWith(role.byGrade, [{ grade: 5, payCents: 36000 }, { grade: 2, payCents: null }])).toEqual({ 5: { dayCents: 52000, payCents: 36000 } })
+    expect(tidyGradeRates({ 1: { dayCents: 5 }, 3: { dayCents: -1 }, 4: { payCents: 1.5 }, 5: {} })).toEqual({})
+  })
+})

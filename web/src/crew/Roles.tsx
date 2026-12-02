@@ -1,5 +1,5 @@
-import { useEffect, useState, type FormEvent } from 'react'
-import { departmentForRole, euroText, gradeNeededWords, money, needsLabel, parseEuro, roleKey, withSkill, type CertificateKind, type Grade, type View } from '@sh/shared'
+import { Fragment, useEffect, useState, type FormEvent } from 'react'
+import { departmentForRole, euroText, GRADE_LABELS, GRADES_NEEDED, gradeNeededWords, money, needsLabel, parseEuro, roleKey, withSkill, type CertificateKind, type Grade, type View } from '@sh/shared'
 import { Refusal, useAct } from '../act.tsx'
 import { Icon } from '../Icon.tsx'
 import { Top } from '../jobs/common.tsx'
@@ -20,9 +20,11 @@ export const roleHref = (role: string) => `#crew/roles/${encodeURIComponent(role
 /** What's set for a role, in a line: "€380 to the client · €250 to crew · Senior or above · Lighting · needs Safe Pass". */
 function setLine(view: View, role: string, cents: number | undefined): string {
   const d = view.money.roleDefaults(role)
+  const own = Object.keys(d.byGrade).length
   return [
     cents !== undefined && `${money(cents)} to the client`,
     d.payCents !== undefined && `${money(d.payCents)} to crew`,
+    own > 0 && `${own} ${own === 1 ? 'grade' : 'grades'} at ${own === 1 ? 'its' : 'their'} own rates`,
     gradeNeededWords(d.gradeNeeded ?? null),
     d.department,
     d.needsCertificates.length > 0 && `needs ${needsLabel(d.needsCertificates)}`,
@@ -118,13 +120,19 @@ function OneRole({ view, typed }: { view: View; typed: string }) {
     need: (d.gradeNeeded ?? null) as Grade | null,
     department: d.department ?? null,
     needs: d.needsCertificates,
+    // Each grade's own price and day rate (ADR 0236), empty where it takes the role's.
+    grades: Object.fromEntries(
+      GRADES_NEEDED.map((g) => [g, { price: d.byGrade[g]?.dayCents === undefined ? '' : euroText(d.byGrade[g]!.dayCents!), pay: d.byGrade[g]?.payCents === undefined ? '' : euroText(d.byGrade[g]!.payCents!) }])
+    ) as Record<number, { price: string; pay: string }>,
   }
-  const [f, setF] = useState<{ price: string; pay: string; need: Grade | null; department: string | null | undefined; needs: CertificateKind[] }>({ ...was, department: d.department })
+  const [f, setF] = useState<{ price: string; pay: string; need: Grade | null; department: string | null | undefined; needs: CertificateKind[]; grades: Record<number, { price: string; pay: string }> }>({ ...was, department: d.department })
+  const gradeChanged = (g: number, k: 'price' | 'pay') => f.grades[g]![k].trim() !== was.grades[g]![k]
+  const gradesChanged = GRADES_NEEDED.some((g) => gradeChanged(g, 'price') || gradeChanged(g, 'pay'))
   const [saved, setSaved] = useState(false)
   const { run, error, refuse } = useAct()
   const suggested = departmentForRole(role, { calls: view.crew.calls, people: view.crew.people })
   const department = f.department === undefined ? null : f.department
-  const changed = f.price.trim() !== was.price || f.pay.trim() !== was.pay || f.need !== was.need || (department ?? null) !== was.department || f.needs.join() !== was.needs.join()
+  const changed = f.price.trim() !== was.price || f.pay.trim() !== was.pay || f.need !== was.need || (department ?? null) !== was.department || f.needs.join() !== was.needs.join() || gradesChanged
   useEffect(() => {
     if (!changed) return
     setSaved(false)
@@ -141,6 +149,15 @@ function OneRole({ view, typed }: { view: View; typed: string }) {
     if (p.reason) return void refuseField(form, 'input[aria-label="Price a day to the client, €"]', p.reason)
     const pay = parseEuro(f.pay)
     if (pay.reason) return void refuseField(form, 'input[aria-label="Day rate to crew, €"]', pay.reason)
+    const grades: { grade: number; dayCents?: number | null; payCents?: number | null }[] = []
+    for (const g of GRADES_NEEDED) {
+      const gp = parseEuro(f.grades[g]!.price)
+      if (gp.reason) return void refuseField(form, `input[aria-label="${GRADE_LABELS[g]}: price a day to the client, €"]`, gp.reason)
+      const gpay = parseEuro(f.grades[g]!.pay)
+      if (gpay.reason) return void refuseField(form, `input[aria-label="${GRADE_LABELS[g]}: day rate to crew, €"]`, gpay.reason)
+      if (gradeChanged(g, 'price') || gradeChanged(g, 'pay'))
+        grades.push({ grade: g, ...(gradeChanged(g, 'price') ? { dayCents: gp.cents ?? null } : {}), ...(gradeChanged(g, 'pay') ? { payCents: gpay.cents ?? null } : {}) })
+    }
     if (!changed) return refuse('Nothing to save: nothing here has changed.')
     void run(async () => {
       if (f.price.trim() !== was.price) await client.mutate('price.role', { role, dayCents: p.cents ?? null })
@@ -149,6 +166,7 @@ function OneRole({ view, typed }: { view: View; typed: string }) {
         ...(f.need !== was.need ? { gradeNeeded: f.need } : {}),
         ...((department ?? null) !== was.department ? { department } : {}),
         ...(f.needs.join() !== was.needs.join() ? { needsCertificates: f.needs } : {}),
+        ...(grades.length ? { grades } : {}),
       }
       if (Object.keys(defaults).length) await client.mutate('role.defaults', { role, ...defaults })
     }).then((ok) => ok && setSaved(true))
@@ -162,22 +180,55 @@ function OneRole({ view, typed }: { view: View; typed: string }) {
           <a href={skillHref(role)}>Everyone as {role}</a>
         </p>
         <form className="grid-form" onSubmit={save} aria-label={`What ${role} starts with`}>
-          <label>
-            Price a day to the client{' '}
-            <UnitBox unit="€" before>
-              <input aria-label="Price a day to the client, €" inputMode="decimal" value={f.price} onChange={(e) => setF({ ...f, price: e.target.value })} placeholder="No price" />
-            </UnitBox>
-            <small>What a quote charges for it. With none, it is quoted at what its crew are asked for at.</small>
-          </label>
-          <label>
-            Day rate to crew{' '}
-            <UnitBox unit="€" before>
-              <input aria-label="Day rate to crew, €" inputMode="decimal" value={f.pay} onChange={(e) => setF({ ...f, pay: e.target.value })} placeholder="To agree" />
-            </UnitBox>
+          <fieldset className="role-rates wide">
+            <legend>Price and pay, by grade</legend>
+            <p className="hint">
+              The first row is the role's own. A grade with its own figure uses that; a grade left empty takes the first row's. A call that needs Senior or above is priced and paid as Senior.
+            </p>
+            <div className="role-rates-grid" role="group" aria-label="Price and pay, by grade">
+              <span className="role-rates-head" aria-hidden="true" />
+              <span className="role-rates-head" aria-hidden="true">
+                Price to the client
+              </span>
+              <span className="role-rates-head" aria-hidden="true">
+                Day rate to crew
+              </span>
+              <b>Any grade</b>
+              <UnitBox unit="€" before>
+                <input aria-label="Price a day to the client, €" inputMode="decimal" value={f.price} onChange={(e) => setF({ ...f, price: e.target.value })} placeholder="No price" />
+              </UnitBox>
+              <UnitBox unit="€" before>
+                <input aria-label="Day rate to crew, €" inputMode="decimal" value={f.pay} onChange={(e) => setF({ ...f, pay: e.target.value })} placeholder="To agree" />
+              </UnitBox>
+              {GRADES_NEEDED.map((g) => (
+                <Fragment key={g}>
+                  <b>{GRADE_LABELS[g]}</b>
+                  <UnitBox unit="€" before>
+                    <input
+                      aria-label={`${GRADE_LABELS[g]}: price a day to the client, €`}
+                      inputMode="decimal"
+                      value={f.grades[g]!.price}
+                      onChange={(e) => setF({ ...f, grades: { ...f.grades, [g]: { ...f.grades[g]!, price: e.target.value } } })}
+                      placeholder={f.price.trim() || 'As any grade'}
+                    />
+                  </UnitBox>
+                  <UnitBox unit="€" before>
+                    <input
+                      aria-label={`${GRADE_LABELS[g]}: day rate to crew, €`}
+                      inputMode="decimal"
+                      value={f.grades[g]!.pay}
+                      onChange={(e) => setF({ ...f, grades: { ...f.grades, [g]: { ...f.grades[g]!, pay: e.target.value } } })}
+                      placeholder={f.pay.trim() || 'As any grade'}
+                    />
+                  </UnitBox>
+                </Fragment>
+              ))}
+            </div>
             <small>
-              What Add a role starts at, and what a quote costs it at until someone is booked.{booked !== undefined ? ` Last asked for at ${money(booked)}.` : ''} Someone on their own rate keeps it.
+              The price is what a quote charges; with none, the role is quoted at what its crew are asked for at. The day rate is what Add a role starts at, and what a quote costs it at until someone is booked.
+              {booked !== undefined ? ` Last asked for at ${money(booked)}.` : ''} Someone on their own rate keeps it.
             </small>
-          </label>
+          </fieldset>
           <GradeNeededField role={role} value={f.need} onChange={(need) => setF((now) => ({ ...now, need }))} crew={view.crew} />
           <DepartmentField view={view} value={f.department} suggested={suggested} onChange={(dep) => setF({ ...f, department: dep })} className="wide" />
           <NeedsField value={f.needs} onChange={(needs) => setF({ ...f, needs })} />

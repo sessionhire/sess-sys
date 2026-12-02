@@ -985,6 +985,13 @@ export function describe(command: string, a: Data, look: Look, left?: Data, from
       if (a.gradeNeeded !== undefined) parts.push(isGrade(a.gradeNeeded) && a.gradeNeeded >= 2 ? `grade needed to ${gradeNeededWords(a.gradeNeeded)}` : 'any grade')
       if (a.department !== undefined) parts.push(typeof a.department === 'string' && a.department ? `department to ${clip(a.department)}` : 'the department its name suggests')
       if (a.needsCertificates !== undefined) parts.push(needsIn(a.needsCertificates).length ? `certificates needed to ${needsLabel(needsIn(a.needsCertificates))}` : 'no certificates needed')
+      if (Array.isArray(a.grades))
+        for (const g of a.grades as { grade?: unknown; dayCents?: unknown; payCents?: unknown }[]) {
+          if (!isGrade(g?.grade) || g.grade < 2) continue
+          const name = GRADE_LABELS[g.grade]
+          if (g.dayCents !== undefined) parts.push(g.dayCents === null ? `no price of its own for ${name}` : !rates ? `the price for ${name}` : `price for ${name} to ${euro(g.dayCents as number)}`)
+          if (g.payCents !== undefined) parts.push(g.payCents === null ? `no day rate of its own for ${name}` : !rates ? `the day rate for ${name}` : `day rate for ${name} to ${euro(g.payCents as number)}`)
+        }
       return `Changed what a call for ${typeof a.role === 'string' && a.role.trim() ? clip(a.role.trim().replace(/\s+/g, ' ')) : 'a role'} starts with: ${inWords(parts)}`
     }
     case 'price.client':

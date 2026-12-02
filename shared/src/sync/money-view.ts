@@ -14,6 +14,11 @@ import {
   quoteTotals,
   roleKey,
   roleHasDefaults,
+  gradeRatesWith,
+  payAtGrade,
+  priceAtGrade,
+  tidyGradeRates,
+  type GradeRates,
   VAT_LABELS,
   VAT_RATES,
   vatPeriodOf,
@@ -129,6 +134,8 @@ export interface RoleDefaults {
   gradeNeeded?: Grade
   department?: string
   needsCertificates: CertificateKind[]
+  /** Grades with a price or a day rate of their own (ADR 0236). */
+  byGrade: GradeRates
 }
 
 export interface MoneyView {
@@ -142,7 +149,10 @@ export interface MoneyView {
   productPrice(modelId: string): number | undefined
   /** A product's rate rule: since ADR 0222 the one every product is charged by, a week as three days and a month as eight. */
   productRate(modelId: string): RateRule | undefined
-  rolePrice(role: string): number | undefined
+  /** A role's price for a day; with a grade, that grade's own where it has one (ADR 0236). */
+  rolePrice(role: string, grade?: number | null): number | undefined
+  /** The day rate a role's crew are asked for at; with a grade, that grade's own where it has one. */
+  rolePay(role: string, grade?: number | null): number | undefined
   discountOf(clientId: string | null | undefined): number | undefined
   /** The packages on the price list (ADR 0087), by name, each marked while this device's change is on its way. */
   packages: (Package & { pending: boolean })[]
@@ -362,6 +372,7 @@ export function moneyView(
           ...(a.gradeNeeded !== undefined ? { gradeNeeded: a.gradeNeeded } : {}),
           ...(a.department !== undefined ? { department: a.department ? tidyDepartment(a.department) : null } : {}),
           ...(a.needsCertificates !== undefined ? { needsCertificates: tidyNeeds(a.needsCertificates) } : {}),
+          ...(a.grades !== undefined ? { byGrade: gradeRatesWith(was?.byGrade, a.grades) } : {}),
           pending: true,
         }
         if (roleHasDefaults(next)) roles.set(key, next)
@@ -568,6 +579,7 @@ export function moneyView(
           (c): CrewToQuote => ({
             id: c.id,
             role: c.role,
+            grade: c.gradeNeeded ?? null,
             ...(c.phase ? { phase: c.phase } : {}),
             needed: c.needed,
             days: c.days.length || 1,
@@ -587,7 +599,8 @@ export function moneyView(
     productRate: () => PRODUCT_RULE,
     packages: [...packages.values()].sort((a, b) => a.name.localeCompare(b.name, 'en-IE')),
     package: (id) => packages.get(id),
-    rolePrice: (role) => roles.get(roleKey(role))?.dayCents ?? undefined,
+    rolePrice: (role, grade) => priceAtGrade(roles.get(roleKey(role)), grade),
+    rolePay: (role, grade) => payAtGrade(roles.get(roleKey(role)), grade),
     roleDefaults: (role) => {
       const r = roles.get(roleKey(role))
       return {
@@ -595,6 +608,7 @@ export function moneyView(
         ...(isGrade(r?.gradeNeeded) && r.gradeNeeded >= 2 ? { gradeNeeded: r.gradeNeeded } : {}),
         ...(r?.department ? { department: r.department } : {}),
         needsCertificates: tidyNeeds(r?.needsCertificates),
+        byGrade: tidyGradeRates(r?.byGrade),
       }
     },
     discountOf: (clientId) => (clientId ? discounts.get(clientId)?.pct : undefined),
@@ -614,7 +628,7 @@ export function moneyView(
       // "Audio tech (Show)": the role, without the phase it's for.
       const role = (w: string) => roleList.get(roleKey(w))?.booked
       // Nobody asked for it at a rate yet: what its crew are usually asked for at (ADR 0235).
-      const usual = (w: string) => roles.get(roleKey(w))?.payCents ?? undefined
+      const usual = (w: string) => payAtGrade(roles.get(roleKey(w)), call?.gradeNeeded)
       // Read without a pattern: a pattern that starts at any space is slow on a long run of them.
       const at = line.what.endsWith(')') ? line.what.lastIndexOf('(') : -1
       const bare = at >= 0 && !line.what.slice(at + 1, -1).includes(')') ? line.what.slice(0, at).trimEnd() : line.what
