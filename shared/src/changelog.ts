@@ -28,6 +28,13 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.280.3',
+    date: '2026-12-02',
+    title: 'Print to pick by hand works on an iPhone',
+    what: 'Pressing Print to pick by hand, or Print to check back by hand, on a pick list did nothing on an iPhone. It now opens the phone’s print sheet straight away, from where the list prints or saves as a PDF. The button also stays ready, so pressing it again always works.',
+    prs: [517],
+  },
+  {
     version: '1.280.2',
     date: '2026-12-01',
     title: 'More of the quote on a phone',
