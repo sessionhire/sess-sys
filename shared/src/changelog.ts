@@ -32,7 +32,7 @@ export const CHANGELOG: readonly Release[] = [
     date: '2026-12-02',
     title: 'Pick kit that isn’t in the stock list yet',
     what: 'On a pick list, kit with nothing in the stock list (not labelled and never counted) could not be taken out at all: it only said to subhire it. Now it says it is not in the stock list yet and has a Count out button for what the job needs, so the list can be picked before the first stock count. The printed list says to count it as it goes. A product the quote put on the kit more than once now shows one figure and its note once, not the same line twice.',
-    prs: [0],
+    prs: [519],
   },
   {
     version: '1.280.3',
