@@ -36,3 +36,23 @@ export function heldText(h: PickRow['held'][number]): string {
 
 /** All out that's needed, or all back: nothing left to do on the row. */
 export const rowDone = (row: PickRow, mode: Direction) => (mode === 'out' ? row.lines.length > 0 && row.out >= row.need : row.out === 0 && row.missing === 0)
+
+/**
+ * How the kit's lines for a row read, on the phone and on paper: one figure a phase ("5 for Build, 20 for Show"), said only
+ * when it's split, and each note once. A quote puts each of its lines on the kit, so one product can be on it three times
+ * for the same days; that read "1 for the whole job, 19 for the whole job" with the same note twice (Kormac, 2 December 2026).
+ */
+export function rowSplitAndNotes(r: PickRow): { split: string; notes: string[] } {
+  const byDays = new Map<string, { name: string; own: number }>()
+  for (const l of r.lines) {
+    const d = byDays.get(l.phaseId ?? '') ?? { name: l.phase?.name ?? (l.phaseId ? 'a phase' : 'the whole job'), own: 0 }
+    d.own += l.own
+    byDays.set(l.phaseId ?? '', d)
+  }
+  const split = byDays.size > 1 ? [...byDays.values()].map((d) => `${d.own.toLocaleString('en-IE')} for ${d.name}`).join(', ') : ''
+  const notes = r.lines.filter((l) => l.notes?.trim()).map((l) => (byDays.size > 1 ? `${l.phase?.name ?? 'Whole job'}: ${l.notes!.trim()}` : l.notes!.trim()))
+  return { split, notes: [...new Set(notes)] }
+}
+
+/** A product with nothing in the stock list, numbered or counted: it's on the shelf all the same, so it's counted out as it goes. */
+export const notInStockList = (r: PickRow) => !r.model?.items.length && !r.model?.countedTotal

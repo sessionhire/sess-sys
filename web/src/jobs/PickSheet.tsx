@@ -21,7 +21,7 @@ import {
 } from '@sh/shared'
 import { useEffect, useState } from 'react'
 import { createPortal, flushSync } from 'react-dom'
-import { departmentOfRow, heldText, rowDone, walk } from './pickRows.ts'
+import { departmentOfRow, heldText, notInStockList, rowDone, rowSplitAndNotes, walk } from './pickRows.ts'
 
 /**
  * A pick list on paper (Colly, 24 November 2026), for when it's picked by
@@ -232,8 +232,7 @@ const plural = (count: number, word: string) => `${n(count)} ${word}${count === 
 /** What a row is: its name and product code, the phases it's split over, the kit's notes, and what's subhired besides. */
 function What({ r }: { r: PickRow }) {
   const code = r.model ? productCode(r.model) : ''
-  const split = r.lines.length > 1 ? r.lines.map((l) => `${n(l.own)} for ${l.phase?.name ?? (l.phaseId ? 'a phase' : 'the whole job')}`).join(', ') : ''
-  const notes = r.lines.filter((l) => l.notes?.trim()).map((l) => (r.lines.length > 1 ? `${l.phase?.name ?? 'Whole job'}: ${l.notes!.trim()}` : l.notes!.trim()))
+  const { split, notes } = rowSplitAndNotes(r)
   const hired = r.lines.filter((l) => l.subhireQty > 0)
   return (
     <>
@@ -291,7 +290,7 @@ function OutRow({ r }: { r: PickRow }) {
             </span>
           ))
         ) : (
-          <span className="warn">{r.held.length ? `None fit to go: ${r.held.map(heldText).join('; ')}` : 'None in stock: ask the office about a subhire'}</span>
+          <span className="warn">{r.held.length ? `None fit to go: ${r.held.map(heldText).join('; ')}` : notInStockList(r) ? 'Not in the stock list yet: count as they go' : 'None in stock: ask the office about a subhire'}</span>
         )}
       </td>
       <td className="write">{done ? '' : <span className="blank" />}</td>
