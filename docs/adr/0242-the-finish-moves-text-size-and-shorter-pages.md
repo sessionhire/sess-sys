@@ -27,12 +27,18 @@ against.
 
 ## Decision
 
-1. **A press that goes deeper, or back out, moves the screen a short way, on a phone.** Into a job, a client or a
-   product the new screen comes in from the end as the old one leaves toward the start; the way up runs the other way.
-   It is the design system's shared axis: one large offset (24px) with a fade, the new screen over 240ms and the old
-   gone in 120ms. Only a press on a link in the screen moves it. The bar's places are side by side, so they change at
+1. **A press that goes deeper, or back out, slides the screen across, on a phone.** Into a job, a client or a
+   product the new screen comes in from the end across the whole width, over the old one, which gives way a quarter
+   of the width and dims by half; the way up runs the other way, the deeper screen sliding off the one it came from.
+   Both take the design system's time for a transition (240ms) on its standard easing. Only a press on a link in the
+   screen moves it.
+   *Amended the same day (1.283.10).* As first built it was the system's forward and reverse to the letter: one large
+   offset (24px) with a fade, the new screen over 240ms on an easing that does most of its travel at the start. On
+   Colly's iPhone that was over before the eye caught it, and read as no move at all: measured, the new screen was
+   within 4px of its place and four fifths drawn 60ms in. The distance is now the screen's own width, multiplied by
+   the system's travel so reduced motion still takes it to nothing. The bar's places are side by side, so they change at
    once; so does the browser's own Back, which a phone already draws its own way; and a desk, where the places and the
-   list stay put, has no move. Under reduced motion nothing travels and the screens fade.
+   list stay put, has no move. Under reduced motion nothing travels and the screens fade (in 120ms).
    The browser draws it (a view transition), so nothing in the page is out of its place while it runs and a quick hand
    lands on the new screen. The bars stay still: the places, the top bar and a new version's notice. A browser without
    view transitions changes the screen at once, as before.
@@ -70,6 +76,9 @@ against.
 ## Consequences
 
 - The move cannot be seen in a browser without view transitions; nothing else changes there.
+- The move was checked in Chrome's engine and, for the screen's own slide, in Safari's (the copy of it that runs on
+  a test machine draws the slide but not the bars' pictures, so the bars were checked in Chrome's only). A real
+  iPhone is still the proof.
 - The move waits for the new screen to be drawn before it starts, at most 400ms, so a slow screen still changes.
 - Where a move is drawn, the address changes a frame or so after the press, once the browser has its picture of the
   old screen. If the address changes again in that gap (a second press, a place on the bar, a link opened from

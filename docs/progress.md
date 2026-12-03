@@ -69,6 +69,20 @@ a bench copy.
 Checked: measured each on a bench copy at phone and desk widths; a server test
 for the order of offers; the full suite in the pull request's checks.
 
+**Done (1.283.10, a move between screens you can see, [ADR 0242](adr/0242-the-finish-moves-text-size-and-shorter-pages.md) amended)**
+
+- Colly, on an iPhone (iOS 27.2), saw no move between screens. In Safari's
+  engine on the bench the move ran as built: 24px and a fade, the new screen
+  within 4px of its place 60ms in. Not broken, too small and quick to see.
+- The new screen now slides in across the whole width over the old one, which
+  gives way a quarter of the width and dims; the way back slides it off again.
+  Same 240ms, on the system's standard easing. Reduced motion is still a fade.
+
+Checked: the browser test for the move now proves how far the new screen
+comes from, forward, back and under reduced motion; frames at 20ms steps on
+the bench copy in Chrome's engine, and the screen's slide in Safari's.
+Not checked on a real iPhone.
+
 **Done (1.283.9, the finish, [ADR 0242](adr/0242-the-finish-moves-text-size-and-shorter-pages.md))**
 
 - On a phone a press into a record moves the screen forward and the way up moves it back (the design system's shared

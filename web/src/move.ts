@@ -1,10 +1,12 @@
 /**
- * A press that goes deeper, or back out, moves the screen a short way on a
- * phone (audit of 3 December 2026, U9; the design system's shared axis,
- * navigation.md "Motion between views"): into a job, a client, a product,
- * the new screen comes in from the end as the old one leaves toward the
- * start, and the way back runs the other way, so which way you went is seen
- * as well as read. It is over inside the system's ceiling for a transition
+ * A press that goes deeper, or back out, slides the screen across on a
+ * phone (audit of 3 December 2026, U9; the design system's forward and
+ * reverse, navigation.md "Motion between views"): into a job, a client, a
+ * product, the new screen comes in from the end across the whole width,
+ * over the old one, and the way back slides it off again, so which way you
+ * went is seen as well as read. The whole width, not the system's large
+ * offset, which on a phone was over before the eye caught it (ADR 0242,
+ * amended). It is over inside the system's ceiling for a transition
  * (`--ds-duration-slow`), and under reduced motion nothing travels: the
  * screens fade.
  *
