@@ -1071,6 +1071,11 @@ export interface KitToQuote {
   /** How many of them the job hires in, and who from (ADR 0014), which the quote's line starts with (ADR 0089). */
   subhireQty?: number
   supplier?: string
+  /**
+   * Added at the pick list (Colly, 3 December 2026): why, as the picker said it ('' when they didn't). The office
+   * puts it on the quote or says it isn't charged; until then it's offered as new, even for a product the quote has.
+   */
+  atPick?: string
 }
 
 /** A crew call as a quote needs it. */
@@ -1175,7 +1180,7 @@ export function changesFromJob(
   const kitIds = new Set(kit.map((k) => k.id))
   const quoted = new Set([...packaged, ...lines.filter((l) => l.kind === 'kit' && l.modelId && !(l.ref && kitIds.has(l.ref))).map((l) => l.modelId!)])
   const fresh = linesFor(
-    kit.filter((k) => !refs.has(k.id) && !quoted.has(k.modelId)),
+    kit.filter((k) => !refs.has(k.id) && (k.atPick !== undefined || !quoted.has(k.modelId))),
     crew.filter((c) => !refs.has(c.id)),
     prices,
     newId

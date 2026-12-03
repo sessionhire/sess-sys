@@ -45,6 +45,28 @@ export function addedAtPickNote(why: string): string {
   return (w ? `${ADDED_AT_PICK}: ${w}` : ADDED_AT_PICK).slice(0, 500)
 }
 
+/**
+ * The office's answer to kit added at the pick list that isn't for the client to pay for (spares, a cable): said in its
+ * note, as "From the quote" is, so it's read the same on every device and in the History, and the quote stops offering it.
+ */
+export const NOT_CHARGED = 'not charged'
+
+/** Why kit was added at the pick list ('' when nobody said); undefined for kit that wasn't, or that the office said isn't charged. */
+export function atPickWhy(notes: string): string | undefined {
+  const n = notes.trim()
+  if (!n.startsWith(ADDED_AT_PICK) || notCharged(n)) return undefined
+  return n.slice(ADDED_AT_PICK.length).replace(/^:\s*/, '').trim()
+}
+
+/** Kit the office said isn't for the quote. */
+export const notCharged = (notes: string) => notes.trim().startsWith(`${ADDED_AT_PICK}, ${NOT_CHARGED}`)
+
+/** The note of kit added at the pick list once the office says it isn't charged: "Added at the pick list, not charged: spares". */
+export function notChargedNote(notes: string): string {
+  const why = atPickWhy(notes) ?? ''
+  return (why ? `${ADDED_AT_PICK}, ${NOT_CHARGED}: ${why}` : `${ADDED_AT_PICK}, ${NOT_CHARGED}`).slice(0, 500)
+}
+
 export interface KitEntities {
   kitLine: KitLine
 }

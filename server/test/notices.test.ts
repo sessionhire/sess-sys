@@ -290,6 +290,26 @@ describe('notifications', () => {
     expect((await notices(nora)).notices.filter((n) => n.forYou?.startsWith('Gone out'))).toHaveLength(0)
   })
 
+  it('tells the office and directors of kit the warehouse added at the pick list, never whoever added it (Colly, 3 December 2026)', async () => {
+    // Proves: the office approves kit added at the pick list onto the quote, so they hear of it; the head who added it doesn't.
+    const { app, db, colly, notices } = await setUp()
+    const nora = await staff(app, db, 'Nora Quinn', IPHONE, 'phone-n0ra')
+    const person = { phone: null, skills: [], dayRateCents: 25000, notes: '' }
+    await colly.send('person.upsert', { id: 'colly', name: 'Colly Hewson', kind: 'staff', email: 'colly@sessionhire.com', ...person } as never)
+    await colly.send('person.upsert', { id: 'nora', name: 'Nora Quinn', kind: 'staff', email: 'nora@sessionhire.com', ...person, department: 'Warehouse' } as never)
+    expect((await colly.send('person.role', { id: 'colly', role: 'office' })).status).toBe('applied')
+    expect((await colly.send('person.role', { id: 'nora', role: 'head' })).status).toBe('applied')
+    await colly.send('model.create', { id: 'm2', name: 'Socapex 20 m', department: 'lighting', category: '', tracking: 'bulk', isCase: false, valueCents: null, notes: '' } as never)
+    const line = (id: string, notes: string) => ({ id, projectId: 'j1', phaseId: null, modelId: 'm2', qty: 2, subhireQty: 0, supplier: '', notes })
+    expect((await colly.send('kit.add', line('k1', '') as never)).status).toBe('applied')
+    expect((await nora.send('kit.add', line('k2', 'Added at the pick list: spares') as never)).status).toBe('applied')
+    const added = (n: { forYou?: string }) => n.forYou?.startsWith('Kit added at the pick list')
+    expect((await notices(colly)).notices.filter(added).map((n) => n.forYou)).toEqual([
+      'Kit added at the pick list: 2 × Socapex 20 m on Electric Picnic. Put it on the quote, or leave it off.',
+    ])
+    expect((await notices(nora)).notices.filter(added)).toHaveLength(0)
+  })
+
   it('keeps how far each person has read, on every device, and never goes back', async () => {
     const { app, colly, aoife, notices } = await setUp()
     await colly.send('offer.send', { id: 'o1', callId: 'c1', personId: 'aoife', override: false })

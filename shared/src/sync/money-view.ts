@@ -40,6 +40,7 @@ import {
   validUntil,
 } from '../quotes.ts'
 import { mergeDraft } from '../draft-merge.ts'
+import { atPickWhy, notCharged } from '../kit.ts'
 import { DEPARTMENT_LABELS } from '../stock.ts'
 import { timesheetTotal } from '../timesheets.ts'
 import type { CrewView } from './crew-view.ts'
@@ -561,7 +562,8 @@ export function moneyView(
     if (!job) return { kit: [], crew: [] }
     const span = (s: { start: string; end: string } | undefined) => (s ? eachDay(s.start, s.end).length : 1)
     return {
-      kit: (kit.byJob.get(jobId) ?? []).map(
+      // Kit the office said isn't charged isn't for the quote (Colly, 3 December 2026).
+      kit: (kit.byJob.get(jobId) ?? []).filter((l) => !notCharged(l.notes)).map(
         (l): KitToQuote => ({
           id: l.id,
           modelId: l.modelId,
@@ -571,6 +573,7 @@ export function moneyView(
           qty: l.qty,
           days: span(l.span),
           ...(l.subhireQty ? { subhireQty: l.subhireQty, supplier: l.supplier } : {}),
+          ...(atPickWhy(l.notes) !== undefined ? { atPick: atPickWhy(l.notes) } : {}),
         })
       ),
       crew: job.calls

@@ -216,6 +216,11 @@ describe('a quote against its job as the job changes', () => {
     expect(changesFromJob([typed], fromQuote, [], prices, ids, new Set(['sm58']))).toEqual({ added: [], gone: [], changed: [] })
     expect(changesFromJob([typed], fromQuote, [], prices, ids).added.map((l) => l.what)).toEqual(['Shure SM58'])
   })
+  it('offers kit added at the pick list even for a product the quote has, as the office decides what is charged (Colly, 3 December 2026)', () => {
+    const typed = line({ id: 't', kind: 'kit', what: 'd&b Y10P', modelId: 'y10p', qty: 8 })
+    const atPick = [{ id: 'k7', modelId: 'y10p', name: 'd&b Y10P', group: 'Audio', qty: 2, days: 3, atPick: 'spares' }]
+    expect(changesFromJob([typed], atPick, [], prices, ids).added.map((l) => [l.what, l.qty, l.ref])).toEqual([['d&b Y10P', 2, 'k7']])
+  })
 })
 
 describe('VAT periods', () => {

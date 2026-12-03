@@ -1,4 +1,5 @@
 import {
+  ADDED_AT_PICK,
   CLAUDE_CLIENT,
   dayLabel,
   documentsRead,
@@ -348,6 +349,18 @@ export async function handOffs(q: Queryable, person: string, user: string | null
       [CLAUDE_CLIENT, NOTICE_DAYS],
     )
     out.push(...rows.map((r) => ({ id: r.id, project: r.project, say: `New enquiry from the operations mailbox: ${r.name}. Claude drafted the job and its quote; check both.` })))
+  }
+  // Kit the warehouse added at the pick list (Colly, 3 December 2026), to directors and the office, who put it on the quote or
+  // say it isn't charged: the price is theirs, so nothing changes it behind them. While the line is still on the job.
+  if (money && (role === 'director' || role === 'office')) {
+    const { rows } = await q.query<{ id: string; project: string; name: string; qty: number; product: string }>(
+      `SELECT m.id, p.id AS project, p.name, k.qty, md.name AS product
+         FROM mutations m JOIN kit_lines k ON k.id = m.args->>'id' JOIN projects p ON p.id = k.project_id JOIN models md ON md.id = k.model_id
+        WHERE m.name = 'kit.add' AND m.status = 'applied' AND m.received_at > now() - make_interval(days => $1::int)
+          AND m.args->>'notes' LIKE $2 AND NOT ($3::text IS NOT NULL AND m.user_id IS NOT DISTINCT FROM $3::text) AND m.client_id <> ALL($4::text[])`,
+      [NOTICE_DAYS, `${ADDED_AT_PICK}%`, user, own],
+    )
+    out.push(...rows.map((r) => ({ id: r.id, project: r.project, say: `Kit added at the pick list: ${r.qty} × ${r.product} on ${r.name}. Put it on the quote, or leave it off.` })))
   }
   if (!head && role !== 'office') return out
   const notMine = `m.status = 'applied' AND NOT ($1::text IS NOT NULL AND m.user_id IS NOT DISTINCT FROM $1::text) AND m.client_id <> ALL($2::text[])`
