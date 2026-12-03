@@ -11,7 +11,14 @@ import { expect, test } from '@playwright/test'
  */
 
 const phoneSize = { width: 390, height: 844 }
-const tag = () => Math.random().toString(36).slice(2, 8).toUpperCase()
+// Letters only: a tag with digits before an M ("3M851R", "HLC14M") reads as a length in the name, about one run in seventy,
+// and the product then counts as a cable, which the test of kit that isn't one can't have.
+const tag = () =>
+  Math.random()
+    .toString(36)
+    .slice(2, 8)
+    .toUpperCase()
+    .replace(/\d/g, (d) => 'GHJKLNPQRS'[Number(d)]!)
 const shots = process.env.E2E_SHOTS
 
 test("a cable's length is asked for under its name, shown after it, and tidied out of names", async ({ browser }) => {
