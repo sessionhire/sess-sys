@@ -1284,23 +1284,30 @@ dialog.palette::backdrop { transition: opacity var(--ds-duration-slow) var(--ds-
 .rank-count { font-family: var(--ds-font-mono); font-weight: 600; font-variant-numeric: tabular-nums; }
 .rank-gap { text-align: center; color: var(--muted); line-height: 1; }
 
-/* A move between screens on a phone (move.ts; the design system's shared axis): the new screen comes in from the side it
-   is on, the last one leaves the other way, both by one large offset with a fade. The bars stay where they are: the
-   places at the foot, the bar at the top and a new version's notice each keep their own picture, while the page's one
-   action above the places travels with its screen. Under reduced motion
-   the offset is nothing and the time short (the system's tokens), so the screens fade. */
+/* A move between screens on a phone (move.ts; the design system's forward and reverse along X): the new screen slides
+   in across the whole width from the side it is on, over the last one, which gives way a quarter of the width and dims;
+   the way back runs the other way, the deeper screen sliding off the one it came from. The whole width rather than the
+   system's large offset, which on a phone was over before the eye caught it (Colly's iPhone, 3 December 2026; ADR 0242).
+   The bars stay where they are: the places at the foot, the bar at the top and a new version's notice each keep their
+   own picture, while the page's one action above the places travels with its screen. Under reduced motion the
+   system's travel is nothing and its time short, so the distances fall to nothing and the screens fade. */
 html[data-move] .foot .tabs { view-transition-name: places; background: var(--panel); }
 html[data-move] main .top { view-transition-name: top-bar; }
 html[data-move] .update { view-transition-name: update-bar; }
-html[data-move='forward'] { --move-in: var(--ds-motion-offset-large); --move-out: calc(-1 * var(--ds-motion-offset-large)); }
-html[data-move='back'] { --move-in: calc(-1 * var(--ds-motion-offset-large)); --move-out: var(--ds-motion-offset-large); }
+/* The screen on top travels the width and stays whole; the one beneath shifts a quarter and dims by half. With no travel
+   (reduced motion) both distances are nothing and both start or end clear, which is a fade. */
+html[data-move] { --move-over: calc(100% * var(--ds-motion-travel)); --move-under: calc(-25% * var(--ds-motion-travel)); --move-over-ink: var(--ds-motion-travel); --move-under-ink: calc(0.5 * var(--ds-motion-travel)); }
+html[data-move='forward'] { --move-in: var(--move-over); --move-in-ink: var(--move-over-ink); --move-out: var(--move-under); --move-out-ink: var(--move-under-ink); }
+html[data-move='back'] { --move-in: var(--move-under); --move-in-ink: var(--move-under-ink); --move-out: var(--move-over); --move-out-ink: var(--move-over-ink); }
 /* A quick hand lands on the new screen, which is already in its place under the pictures. */
 html[data-move]::view-transition { pointer-events: none; }
 /* The bars change in place, and nothing outlasts the screen's own move. */
 html[data-move]::view-transition-group(*),
 html[data-move]::view-transition-old(*),
 html[data-move]::view-transition-new(*) { animation-duration: var(--ds-duration-base); }
-html[data-move]::view-transition-old(root) { animation: move-out var(--ds-duration-fast) var(--ds-ease-exit) both; mix-blend-mode: normal; }
-html[data-move]::view-transition-new(root) { animation: move-in var(--ds-duration-slow) var(--ds-ease-emphasized-enter) both; mix-blend-mode: normal; }
-@keyframes move-in { from { opacity: 0; translate: var(--move-in, 0) 0; } }
-@keyframes move-out { to { opacity: 0; translate: var(--move-out, 0) 0; } }
+html[data-move]::view-transition-old(root) { animation: move-out var(--ds-duration-slow) var(--ds-ease-standard) both; mix-blend-mode: normal; }
+html[data-move]::view-transition-new(root) { animation: move-in var(--ds-duration-slow) var(--ds-ease-standard) both; mix-blend-mode: normal; }
+/* Going back, the screen that leaves is the one on top. */
+html[data-move='back']::view-transition-old(root) { z-index: 1; }
+@keyframes move-in { from { opacity: var(--move-in-ink, 0); translate: var(--move-in, 0) 0; } }
+@keyframes move-out { to { opacity: var(--move-out-ink, 0); translate: var(--move-out, 0) 0; } }

@@ -54,26 +54,32 @@ test('on a phone the way up is one link in the top bar, still there at the foot 
   await expect(page.getByRole('heading', { level: 1, name: 'Menu' })).toBeVisible()
 })
 
-/** Notes each move the screen is given (move.ts), as the page says it on its root while the move is drawn. */
+/** Notes each move the screen is given (move.ts), as the page says it on its root while the move is drawn, and how far the new screen comes in from. */
 const watchMoves = (page: Page) =>
   page.evaluate(() => {
-    const w = window as unknown as { moves: string[] }
+    const w = window as unknown as { moves: string[]; from: string[] }
     w.moves = []
+    w.from = []
     const root = document.documentElement
-    new MutationObserver(() => root.dataset.move && w.moves.push(root.dataset.move)).observe(root, { attributes: true, attributeFilter: ['data-move'] })
+    new MutationObserver(() => {
+      if (!root.dataset.move) return
+      w.moves.push(root.dataset.move)
+      w.from.push(getComputedStyle(root).getPropertyValue('--move-in').replace(/\s/g, ''))
+    }).observe(root, { attributes: true, attributeFilter: ['data-move'] })
   })
 const movesOf = (page: Page) => page.evaluate(() => (window as unknown as { moves: string[] }).moves)
-const offsetOf = (page: Page) => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--ds-motion-offset-large').trim())
+/** Where the new screen started from in each move: a share of the screen's width times the system's travel (1, or 0 for less motion). */
+const cameFrom = (page: Page) => page.evaluate(() => (window as unknown as { from: string[] }).from)
 
 test('on a phone a press into a job moves the screen forward and the way up moves it back; the places, less motion and a desk do not travel', async ({ browser }) => {
   // Proves (audit of 3 December 2026, U9): a press on a row goes forward and the way up goes back, each over when the screen
   // has landed, with the title focused as before; a place on the bar changes at once; asked for less motion the move is still
-  // made but travels nothing (the system's offset is 0), so it is a fade; and on a desk no move is drawn.
+  // made but travels nothing (the system's travel is 0), so it is a fade; and on a desk no move is drawn. Forward, the new
+  // screen comes in across the whole width; back, it comes up from a quarter of the width behind the one that leaves.
   const page = await (await browser.newContext({ viewport: phoneSize })).newPage()
   await page.goto('/#jobs')
   await expect(page.getByRole('status')).toHaveText('Up to date')
   await watchMoves(page)
-  expect(await offsetOf(page)).toBe('24px')
   await page.locator('.job-row').first().click()
   const up = page.locator('.top').getByRole('link', { name: '‹ All jobs' })
   await expect(up).toBeVisible()
@@ -84,6 +90,7 @@ test('on a phone a press into a job moves the screen forward and the way up move
   await expect(page).toHaveURL(/#jobs$/)
   await expect(page.locator('html')).not.toHaveAttribute('data-move')
   expect(await movesOf(page)).toEqual(['forward', 'back'])
+  expect(await cameFrom(page)).toEqual(['calc(100%*1)', 'calc(-25%*1)'])
   // Side by side: the bar's places change at once.
   await page.getByRole('navigation', { name: 'Areas' }).getByRole('link', { name: 'Stock' }).click()
   await expect(page).toHaveURL(/#stock/)
@@ -94,11 +101,11 @@ test('on a phone a press into a job moves the screen forward and the way up move
   await calm.goto('/#jobs')
   await expect(calm.getByRole('status')).toHaveText('Up to date')
   await watchMoves(calm)
-  expect(await offsetOf(calm)).toBe('0px')
   await calm.locator('.job-row').first().click()
   await expect(calm.locator('.top').getByRole('link', { name: '‹ All jobs' })).toBeVisible()
   await expect(calm.locator('html')).not.toHaveAttribute('data-move')
   expect(await movesOf(calm)).toEqual(['forward'])
+  expect(await cameFrom(calm)).toEqual(['calc(100%*0)'])
 
   const desk = await (await browser.newContext({ viewport: deskSize })).newPage()
   await desk.goto('/#jobs')

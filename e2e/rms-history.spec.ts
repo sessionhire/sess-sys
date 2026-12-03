@@ -91,6 +91,9 @@ test('the office matches past quotes to jobs and prices a line from what it was 
   await expect(rms.getByRole('link', { name: /Liffey Brands launch/ })).toHaveAttribute('href', '#jobs/money/current-rms/1')
 
   const draft = office.getByRole('form', { name: 'Version 1, a draft' })
+  // Once the server has the new draft: "Saved on this device" turning to "Saved" moves the lines up a little, and a press
+  // made as they move lands beside the line.
+  await expect(draft.locator('.save-state')).toHaveText('Saved')
   await draft.getByRole('button', { name: 'Line 1: Robe Spiider, change it' }).click()
   const last = draft.getByLabel('Line 1: last charged in Current RMS')
   await expect(last).toContainText('Last charged to Liffey Brands: €50.00 on the weekly rate, 10% off')
