@@ -3,7 +3,10 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#ee3744" />
+    <!-- Text follows the phone's own text size where the browser offers it (web/src/textSize.ts reads the rest). -->
+    <meta name="text-scale" content="scale" />
+    <!-- The phone's status bar is the page's own ground (written in as the page is built, vite.config.ts): dark, or light where this device chose it. -->
+    <meta name="theme-color" content="__GROUND_DARK__" />
     <link rel="icon" href="/icon.svg" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <title>Session Hire</title>
@@ -12,6 +15,7 @@
       try {
         var kept = localStorage.getItem('sh.theme')
         if (kept === 'light' || kept === 'auto') document.documentElement.dataset.theme = kept
+        if (kept === 'light' || (kept === 'auto' && matchMedia('(prefers-color-scheme: light)').matches)) document.querySelector('meta[name="theme-color"]').content = '__GROUND_LIGHT__'
       } catch (e) {}
     </script>
   </head>

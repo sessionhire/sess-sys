@@ -1,6 +1,6 @@
 import { SearchPalette } from './SearchPalette.tsx'
 import { closeSearch, openSearch, useSearchOpen } from './searchOpen.ts'
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
 import { APP_VERSION, dayLabel, gameOf, irishToday } from '@sh/shared'
 import { AccountScreen } from './AccountScreen.tsx'
 import { useAuth } from './auth.ts'
@@ -13,6 +13,7 @@ import { PreviewSplash, useHoldPersona, usePreview } from './home/Preview.tsx'
 // Holds every change to the person's role (ADR 0034).
 import './role.ts'
 import { FootContext, RailContext, useDesk } from './foot.tsx'
+import { screenDrawn } from './move.ts'
 import { canSeeGrid, GridButton, GridOverlay, useGrid } from './GridOverlay.tsx'
 import { JobsScreen } from './jobs/JobsScreen.tsx'
 import { QuotesScreen } from './jobs/QuotesScreen.tsx'
@@ -202,6 +203,10 @@ export function Shell() {
   const shown = AREAS.filter((a) => !('hidden' in a))
   const lit = shown.includes(area) ? area : AREAS[1]
   const Screen = under?.Screen ?? area.Screen
+
+  // A move between screens (move.ts) waits for the new one to be drawn: said as it lands in the page, not a frame later,
+  // as the browser holds its frames back until the move has both pictures.
+  useLayoutEffect(() => screenDrawn(), [hash])
 
   const main = useRef<HTMLElement>(null)
   // The address the last move was to: the page's own load keeps focus where the browser put it, and a sign-in on the same address isn't a move.

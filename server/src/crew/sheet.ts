@@ -2,7 +2,7 @@ import { LOGO_SVG, nameWithLength, phoneShown, callSheet, sheetDocuments, fileLa
 import type { Queryable } from '../db.ts'
 import { getClient, getPhase, getProject, getVenue } from '../projects/store.ts'
 import { lateOnOffers } from './late.ts'
-import { CSS, officeBlock } from './page.ts'
+import { CSS, officeBlock, STATUS_BAR } from './page.ts'
 import { getCall, getPerson, offersForCall, openCallsFor } from './store.ts'
 import { toBooking, vehiclesFor } from '../vehicles/store.ts'
 import { roadOf } from '../vehicles/drives.ts'
@@ -103,7 +103,7 @@ export function renderSheet(s: CallSheet, base: string, office: OfficeDetails | 
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
-<meta name="theme-color" content="#ee3744">
+${STATUS_BAR}
 <title>Call sheet: ${h(s.job)}${s.phase ? `, ${h(s.phase)}` : ''}</title>
 <style>${CSS}${SHEET_CSS}</style>
 </head>

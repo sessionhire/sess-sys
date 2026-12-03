@@ -4,7 +4,7 @@ import type { Queryable } from '../db.ts'
 import { quotesOf } from '../finance/store.ts'
 import { getProject } from '../projects/store.ts'
 import { liveModels } from '../stock/store.ts'
-import { CSS, h } from './page.ts'
+import { CSS, h, STATUS_BAR } from './page.ts'
 import { SHEET_CSS } from './sheet.ts'
 import { getCall, offersForCall } from './store.ts'
 
@@ -130,7 +130,7 @@ export function renderWiring(w: WiringPage, base: string, callId: string, wiring
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
-<meta name="theme-color" content="#ee3744">
+${STATUS_BAR}
 <title>Wiring plan: ${h(w.job)}</title>
 <style>${CSS}${SHEET_CSS}${wiringCss}${WIRING_PAGE_CSS}@page{size:${paper};margin:12mm}</style>
 </head>

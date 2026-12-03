@@ -78,7 +78,7 @@
    taller than its box (a month by person was) caught the thumb (1.108.2). On a desk with a mouse it ends at the foot of the screen, so a
    long month scrolls inside it with its days and names kept in view; a phone on its side or a tablet is as wide but has only a thumb, so
    it keeps the phone's planner. */
-.plan .scroller { position: relative; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; border: 1px solid var(--line); border-radius: 10px; }
+.plan .scroller { position: relative; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; border: 1px solid var(--line); border-radius: var(--radius-tab); }
 /* Its own layer: the days row and names sticky inside it keep their order among themselves and never rise above the app's bar as the page
    scrolls the planner under it (1.212.1). */
 .plan .scroller { isolation: isolate; }
@@ -120,7 +120,8 @@
 .plan .timeline th[scope='row'] a::after { content: ''; position: absolute; inset: 0; }
 .plan .timeline th[scope='row'] a:focus-visible { outline: none; }
 .plan .timeline th[scope='row'] a:focus-visible::after { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 4px; }
-.plan .timeline th[scope='row'] small { display: block; color: var(--muted); font-weight: 500; }
+/* The row's second line at the caption's size: a bare <small> is the browser's "smaller", which made it 10.8px (audit of 3 December 2026, U5). */
+.plan .timeline th[scope='row'] small { display: block; color: var(--muted); font-weight: 500; font-size: inherit; }
 .plan .timeline .weekend { background-color: color-mix(in srgb, var(--bg) 60%, var(--panel)); }
 /* A public holiday (ADR 0024): a faint band in the off tone, a shade deeper than a weekend, named under its date. */
 .plan .timeline .holiday { background-color: color-mix(in srgb, var(--line) 55%, var(--panel)); }
@@ -213,6 +214,13 @@ a.blk:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .plan .blk small { color: var(--on-line); font-size: var(--text-hint); }
 .plan .blk.short small, .plan .blk.stray small { color: var(--warn); }
 .plan .month .blk { padding: var(--ds-space-1) 0; place-items: center; align-content: center; min-height: 1.9rem; font-weight: 700; font-size: var(--text-pill); border-radius: 4px; box-shadow: none; }
+/* Under a finger a month's day is 36px wide and 44px tall, where it was 25 by 30: the day at the head and the job's block under it
+   are both pressed. Not the full 44 across, which would make a month three and a half screens wide; a mouse keeps the tighter month
+   (audit of 3 December 2026, U5). */
+@media (pointer: coarse) {
+  .plan .timeline.month { min-width: calc(var(--names) + var(--days) * 2.25rem); }
+  .plan .month .blk { min-height: 44px; }
+}
 .plan .month .blk.solid:not(.stray) { border-width: 1px 1px 1px 3px; }
 /* The days of one phase, or of one job for a person or a van, join into one bar over the lines between them: square where they meet,
    the start marked once. */
@@ -1155,7 +1163,7 @@ body:has(.foot-dock:not(:empty)) .cancel-job { scroll-margin-bottom: 112px; }
  * schedule: the date on the left, what's on to the right, adding to the page's height. Nothing scrolls inside the page.
  */
 .master-cal .cal-steps { display: flex; align-items: center; gap: var(--ds-space-2); }
-.master-cal .cal-steps .cal-step { border-radius: 999px; }
+.master-cal .cal-steps .cal-step { border-radius: var(--radius-full); }
 .master-cal .cal-steps [aria-current] { color: var(--muted); }
 .master-cal .cal-key { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-space-2); margin: 0; }
 .master-cal .cal-swatch { display: inline-block; width: 1.4rem; height: .9rem; border-radius: 4px; background: var(--ink); }
@@ -1186,6 +1194,8 @@ body:has(.foot-dock:not(:empty)) .cancel-job { scroll-margin-bottom: 112px; }
 .master-cal .cal-day .holiday-name { display: block; text-align: center; font-size: var(--text-pill); color: var(--muted); }
 .master-cal .cal-day .hint { margin: var(--ds-space-2) 0 0; }
 .master-cal .cal-day .cal-job { padding-block: var(--ds-space-1); }
+/* On a phone each job in the day's list is a row to press: 44px, where one line of it was 26 (audit of 3 December 2026, U5). */
+@media (pointer: coarse) { .master-cal .cal-day .cal-job { min-height: 44px; align-items: center; } }
 /* In the phone's list a day has the width to itself: a long name wraps, whole, and its part (Show 2/4) stays beside it. */
 .master-cal .cal-day .cal-job b { white-space: normal; overflow-wrap: break-word; }
 .master-cal .cal-day .cal-job small { flex: 0 1 auto; min-width: min-content; max-width: 40%; white-space: normal; overflow-wrap: break-word; }
@@ -1206,7 +1216,7 @@ body:has(.foot-dock:not(:empty)) .cancel-job { scroll-margin-bottom: 112px; }
   .master-cal .cal-cell:nth-child(7) { border-right: 0; }
   .master-cal .cal-cell.out { background: color-mix(in srgb, var(--ink) 3%, var(--panel)); }
   .master-cal .cal-cell.out .cal-date { color: var(--muted); }
-  .master-cal .cal-date { display: grid; place-items: center; min-width: 1.75rem; height: 1.75rem; padding-inline: var(--ds-space-1); border-radius: 999px; color: var(--ink); text-decoration: none; font-size: var(--text-pill); font-weight: 600; }
+  .master-cal .cal-date { display: grid; place-items: center; min-width: 1.75rem; height: 1.75rem; padding-inline: var(--ds-space-1); border-radius: var(--radius-full); color: var(--ink); text-decoration: none; font-size: var(--text-pill); font-weight: 600; }
   .master-cal .cal-date:hover { background: color-mix(in srgb, var(--ink) 8%, var(--panel)); }
   .master-cal .cal-cell.today .cal-date { background: var(--accent-fill); color: var(--on-accent); }
   .master-cal .cal-cell .holiday-name { line-height: 1.75rem; font-size: var(--text-pill); color: var(--muted); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-inline: var(--ds-space-1); }

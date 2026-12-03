@@ -14,7 +14,7 @@ test('a day on the planner starts a quote on that day, from a card on the day', 
   const desk = await (await browser.newContext({ viewport: deskSize })).newPage()
   // This week, whose days from today on each offer one (made-up jobs fill it).
   await desk.goto('/#jobs/plan')
-  const day = desk.getByRole('button', { name: /^New quote starting/ }).last()
+  const day = desk.getByRole('button', { name: /^Quote: a new one starting/ }).last()
   const on = /starting (.+)$/.exec((await day.getAttribute('aria-label'))!)![1]!
   await day.click()
   // The card opens on the day (ADR 0123), with the day filled in and the job's name waiting to be typed; the week stays where it was.

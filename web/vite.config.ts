@@ -10,6 +10,18 @@ import { SERVER_PAGES } from './src/serverPages.ts'
  * never in the code: compiled in, it changed the biggest file and every file naming it on each deploy (audit finding 14).
  * Railway says which commit it builds.
  */
+/**
+ * The phone's status bar takes the page's own ground (audit of 3 December 2026, U9): index.html names the two grounds by
+ * these words, and they are written in from the design system's tokens as the page is built, so the colour is never
+ * typed twice. theme.ts keeps it in step once the app is up.
+ */
+function groundColours(): Plugin {
+  return {
+    name: 'sh-ground-colours',
+    transformIndexHtml: (html) => html.replaceAll('__GROUND_DARK__', color.dark.surface.ground).replaceAll('__GROUND_LIGHT__', color.light.surface.ground),
+  }
+}
+
 function versionFile(): Plugin {
   return {
     name: 'version-file',
@@ -44,14 +56,16 @@ export default defineConfig({
   plugins: [
     react(),
     versionFile(),
+    groundColours(),
     VitePWA({
       // A new version waits until someone taps Reload (update.tsx), so the page that's open keeps its files.
       registerType: 'prompt',
       manifest: {
         name: 'Session Hire',
         short_name: 'Session Hire',
-        // The brand red tints the phone's status bar; the splash behind the icon is the light theme's page.
-        theme_color: '#ee3744',
+        // The phone's status bar takes the page's ground, dark as the app opens (index.html and theme.ts keep it in step with
+        // the theme); the splash behind the icon is the light theme's page.
+        theme_color: color.dark.surface.ground,
         background_color: color.light.surface.ground,
         display: 'standalone',
         // The app's own address, whatever page it was put on the home screen from: it opens on the screen the person chose under You (ADR 0122).

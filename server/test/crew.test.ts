@@ -1,5 +1,5 @@
 import { addDays, dayLabel, daysLabel, feedCodeFor, feedPath, irishToday, MemoryStorage, newId, SyncClient, type CommandInput, type CommandName, type CrewCall, type HistoryPage, type MutationResult, type Offer, type Person } from '@sh/shared'
-import { CELEBRATE_SCRIPT, EGG_SCRIPT } from '../src/crew/page.ts'
+import { CELEBRATE_SCRIPT, EGG_SCRIPT, TEXT_SIZE_SCRIPT } from '../src/crew/page.ts'
 import type { FastifyInstance } from 'fastify'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { buildApp } from '../src/app.ts'
@@ -144,10 +144,15 @@ describe('freelancer link', () => {
     expect(page.body).toContain('Stradbally Hall')
     expect(page.body).toContain('€250 a day')
     expect(page.body).toContain('Waiting on you')
-    // The script is the Copy button beside the calendar address and the hidden game behind their name (ADR 0232);
-    // everything else works without any.
-    expect(page.body.match(/<script/g)).toHaveLength(2)
+    // The script is the Copy button beside the calendar address, the hidden game behind their name (ADR 0232) and the
+    // reading of an iPhone's text size (ADR 0242); everything else works without any.
+    expect(page.body.match(/<script/g)).toHaveLength(3)
     expect(page.body).toContain(`<script>${EGG_SCRIPT}</script>`)
+    expect(page.body).toContain(`<script>${TEXT_SIZE_SCRIPT}</script>`)
+    // The page asks for the phone's own text size, and its status bar is the page's ground in light and in dark.
+    expect(page.body).toContain('<meta name="text-scale" content="scale">')
+    expect(page.body.match(/<meta name="theme-color" media="\(prefers-color-scheme: (light|dark)\)"/g)).toHaveLength(2)
+    expect(page.body).toContain('--ts:clamp(1,max(env(preferred-text-scale,1),var(--text-asked,1)),1.3)')
 
     const r = await answer(app, aoife.linkToken, o.id, { answer: 'accept', picker: '1', days: ['2026-10-02', '2026-10-03', '2026-10-04'] })
     expect(r).toMatchObject({ ok: true })
@@ -455,16 +460,17 @@ describe('freelancer link', () => {
     expect(page).toContain('<dt>Dates</dt><dd>Fri 2 Oct to Sun 4 Oct</dd>')
   })
 
-  it('draws the next three bookings in full and the rest as a line each, opening in place (audit, 20 October 2026, finding 48)', async () => {
-    // Proves: at volume the page doesn't draw every booking as a full card; the soonest three are, and the rest fold to
-    // the row the app draws, the job, then role · phase · days · call, then the status, opening with no script; one a
-    // refused post is about opens by itself.
+  it("draws the next booking and this week's in full and the rest as a line each, opening in place (audit, 20 October 2026, finding 48; 3 December 2026, U6)", async () => {
+    // Proves: at volume the page doesn't draw every booking as a full card; the next one is, with any other inside a week,
+    // and the rest fold to the row the app draws, the job, then role · phase · days · call, then the status, opening with
+    // no script; one a refused post is about opens by itself.
     const app = await server()
     const aoife = await person(app, 'Aoife Byrne')
     const booked: string[] = []
     // Made out of order, so the page has to put them soonest first.
     for (const n of [9, 3, 7, 1, 5]) {
-      const dayOf = `2026-10-${String(10 + n).padStart(2, '0')}`
+      // Today is 28 September: Gig 1 and Gig 3 are this week (1 and 3 October), the rest from the 15th on.
+      const dayOf = n <= 3 ? `2026-10-0${n}` : `2026-10-${String(10 + n).padStart(2, '0')}`
       const o = await offer(app, await call(app, { project: `Gig ${n}`, start: dayOf, end: dayOf }), aoife.id)
       await answer(app, aoife.linkToken, o.id, { answer: 'accept' })
       await send(app, 'offer.confirm', { id: o.id })
@@ -473,9 +479,11 @@ describe('freelancer link', () => {
     const page = (await app.inject({ url: `/f/${aoife.linkToken}` })).body
     const section = page.slice(page.indexOf('<section id="bookings">'), page.indexOf('<section id="away">'))
     const full = [...section.matchAll(/<article class="offer confirmed" id="o-(\w+)">/g)].map((m) => m[1])
-    expect(full.slice(0, 3)).toEqual([booked[1], booked[3], booked[5]])
-    expect(section).toContain('2 more bookings after these, a line each: tap one to open it.')
-    expect(section.match(/<details class="later">/g)).toHaveLength(2)
+    // In full: the two this week. Gig 5 is the third soonest, but over a week off, so it is a row like the ones after it.
+    expect(full.slice(0, 2)).toEqual([booked[1], booked[3]])
+    expect(section).toContain('3 more bookings after these, a line each: tap one to open it.')
+    expect(section.match(/<details class="later">/g)).toHaveLength(3)
+    expect(section.indexOf('<details class="later">')).toBeLessThan(section.indexOf('Gig 5'))
     // As it reads; the spaces a line never breaks at are the shared row's own (shared/test/bookings.test.ts).
     expect(said(section)).toContain('<summary><b>Gig 7</b><span class="line">Audio tech · Build · Sat 17 Oct · call 08:00 <span class="tag confirmed">Booked</span></span></summary>')
     expect(section.indexOf('Gig 7')).toBeLessThan(section.indexOf('Gig 9'))
@@ -758,10 +766,13 @@ describe('the freelancer page (audit finding 21)', () => {
     const turned = page.slice(page.indexOf('<h2>Offers that ended</h2>'))
     expect(turned).toContain(`<li>Electric Picnic (Build) · Audio tech · ${daysLabel(['2026-10-02', '2026-10-03', '2026-10-04'])} <small>You declined on ${dayLabel(today)}</small></li>`)
     expect(turned).not.toContain('Autumn Gala')
-    // Withdrawn and filled are the office's doing, so news: each a card at the top of her offers, saying how it ended.
+    // Withdrawn and filled are the office's doing, so news at the top of her offers. Two of them are one card, a line each
+    // saying how it ended (audit of 3 December 2026, U6); one alone is its own card.
     const top = page.slice(page.indexOf('<h2>Offers waiting on you</h2>'), page.indexOf('</section>', page.indexOf('<h2>Offers waiting on you</h2>')))
-    expect(cardOf(top, withdrawn.id)).toContain('<h3><span class="news">Withdrawn by the office</span> Vicar Street</h3>')
-    expect(cardOf(top, lost.id)).toContain('<h3><span class="news">Filled by someone else</span> Olympia</h3>')
+    expect(top.match(/<article class="offer ended/g)).toHaveLength(1)
+    expect(top).toContain('<h3><span class="news">2 offers ended</span></h3>')
+    expect(top.replace(/\u00a0/g, ' ')).toMatch(new RegExp(`<li id="o-${withdrawn.id}"><b>Vicar Street</b> <small>Withdrawn by the office · Audio tech · [^<]*</small></li>`))
+    expect(top.replace(/\u00a0/g, ' ')).toMatch(new RegExp(`<li id="o-${lost.id}"><b>Olympia</b> <small>Filled by someone else · Audio tech · [^<]*</small></li>`))
     expect(top).toContain('Nothing else waiting right now.')
     expect(turned).not.toContain('Vicar Street')
     expect(turned).not.toContain('Olympia')

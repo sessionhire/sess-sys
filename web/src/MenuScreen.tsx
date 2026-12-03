@@ -10,7 +10,10 @@ import { Icon, type IconName } from './Icon.tsx'
  * is one tap behind it. Everyone reads everything (ADR 0034) but money
  * (ADR 0042), so a place is left out only when it is for changing things
  * the person's role can't, or for money: `needs` names the kinds of change,
- * checked as the screens check theirs.
+ * checked as the screens check theirs. Three places that hold only the
+ * office's or the warehouse's work (Clients, Labels, Counting) are left out
+ * for staff crew the same way (audit of 3 December 2026, U8): a job still
+ * links to its client, and each still opens by its address.
  */
 
 export interface Place {
@@ -37,6 +40,9 @@ export interface PlaceGroup {
   label: string
   places: Place[]
 }
+
+/** Anyone who runs jobs, crew, kit or stock: the office, directors and heads, and everyone while roles are off. Not staff crew. */
+const OFFICE_OR_HEAD: readonly Ability[] = ['jobs', 'crew', 'kit', 'stock']
 
 export const MENU: PlaceGroup[] = [
   {
@@ -65,6 +71,7 @@ export const MENU: PlaceGroup[] = [
         href: '#jobs/clients',
         label: 'Clients',
         about: 'Who the jobs are for, their contacts and documents',
+        needs: OFFICE_OR_HEAD,
       },
       {
         key: 'venues',
@@ -139,6 +146,7 @@ export const MENU: PlaceGroup[] = [
         label: 'Labels',
         about: 'Print labels for kit',
         reading: { unless: 'stock', about: 'The labels on the kit, and what they say' },
+        needs: OFFICE_OR_HEAD,
       },
       {
         key: 'count',
@@ -147,6 +155,7 @@ export const MENU: PlaceGroup[] = [
         label: 'Counting',
         about: 'Stocktakes and rolling counts',
         reading: { unless: 'stock', about: 'The counts under way, which the warehouse and heads of department do' },
+        needs: OFFICE_OR_HEAD,
       },
       {
         key: 'testing',

@@ -24,9 +24,25 @@ function read(): Theme {
   }
 }
 
+/**
+ * The phone's status bar takes the page's ground as it is drawn now, light or dark (audit of 3 December 2026, U9): the
+ * brand red sat over a dark app as a stripe of another colour. index.html sets it before the app is up.
+ */
+function tintBar() {
+  const ground = getComputedStyle(document.documentElement).backgroundColor
+  if (ground) document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')?.setAttribute('content', ground)
+}
+
+/** Keeps the status bar in step with the theme; called once, as the app starts. */
+export function followThemeInBar() {
+  tintBar()
+  matchMedia('(prefers-color-scheme: light)').addEventListener('change', tintBar)
+}
+
 export function setTheme(theme: Theme) {
   current = theme
   document.documentElement.dataset.theme = theme
+  tintBar()
   try {
     if (theme === 'dark') localStorage.removeItem(KEY)
     else localStorage.setItem(KEY, theme)

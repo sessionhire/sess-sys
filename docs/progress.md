@@ -69,6 +69,25 @@ a bench copy.
 Checked: measured each on a bench copy at phone and desk widths; a server test
 for the order of offers; the full suite in the pull request's checks.
 
+**Done (1.283.9, the finish, [ADR 0242](adr/0242-the-finish-moves-text-size-and-shorter-pages.md))**
+
+- On a phone a press into a record moves the screen forward and the way up moves it back (the design system's shared
+  axis, drawn by the browser as a view transition); the bar's places and a desk change at once; reduced motion fades (U9).
+- Text follows a larger-text setting up to 1.3 times, in the app and on a freelancer's page: the phone's own size on
+  Android, the system's on an iPhone, the browser's default where raised. Measured at 1.3 on a 390px phone across the
+  main screens with nothing cut (U9).
+- The status bar is the page's ground, by theme; the link pages follow the phone's light or dark (U9).
+- The planner's steppers and "+ Quote" say names that start with the words shown (U9).
+- Planner row names at the caption's size; under a finger a month's days are 36px wide and blocks 44px tall; Views
+  links 44px (U5).
+- A freelancer's page draws in full the next booking and up to three within seven days, the rest a line each; two or
+  more ended offers share one card. The busiest page on the test copy went from 5,765px to 4,849px (U6).
+- Staff crew: Home is Me with no Views row; the Menu leaves out Clients, Labels and Counting (U8).
+
+Checked: browser tests for the move (forward, back, the bar, reduced motion, a desk) and for staff crew's Home and
+Menu; server tests for the freelancer's page; each measured on a bench copy; the full suite in the pull request's checks.
+Left open: text sizes past 1.3; a month's two-letter day heads.
+
 **Done (1.283.8, five small locks, [ADR 0241](adr/0241-what-a-role-without-money-is-told.md))**
 
 - A role without money (staff crew, freelancers, heads) is no longer told of money's changes in the history or its

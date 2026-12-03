@@ -14,6 +14,7 @@
 
 import type { MouseEvent, ReactNode } from 'react'
 import { leftAt } from './leftAt.ts'
+import { moveTo } from './move.ts'
 import { cameFrom } from './places.ts'
 
 export interface Step {
@@ -64,7 +65,8 @@ function StepLink({ step, className, children }: { step: Step; className?: strin
     if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || cameFrom() !== href) return
     e.preventDefault()
     addEventListener('hashchange', () => location.hash !== href && location.assign(href), { once: true })
-    history.back()
+    // The way up moves the screen back out, on a phone (move.ts).
+    moveTo('back', () => history.back())
   }
   return (
     <a className={className} href={href} onClick={back}>
