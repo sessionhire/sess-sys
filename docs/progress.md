@@ -3,6 +3,38 @@
 Newest first. Each entry says what changed, what was checked, and what is
 waiting on someone.
 
+## 3 December 2026: full audit, and the first of its fixes
+
+Colly asked for an audit of the whole app (bugs, reliability, security, and the
+design against Material 3 and Apple's guidelines, persona by persona), then a
+second pass to check every finding and walk each feature. Both are in one
+report, with the fixes in five steps; Colly said to build them all, merging as
+each goes green.
+
+**Done (1.283.2, server safety)**
+
+- The server waits for the database at start-up rather than stopping at its
+  first refusal. On 29 November the database refused connections for three
+  hours; a deploy in that time replaced the running copy with one that gave up
+  after eleven tries, and the app stayed down until the next deploy.
+- The uptime address (`/api/up`) answers 503 once the database has not answered
+  for a minute, learnt from the server's own queries, so the alert sees a
+  database failure without keeping the database awake.
+- A copy told to stop keeps answering for five seconds first, so a deploy no
+  longer refuses the requests on their way to the old copy.
+- `ws`, `glob` and `minimatch` updated for their advisories.
+- Railway had not been running a health check on deploys: the path in
+  `railway.json` was not applied. Colly set it in the service's settings, and
+  the next deploy waited for a healthy answer before the old copy was removed.
+
+Checked: server tests for the wait, the note of the database's answers and the
+uptime address; the full suite in the pull request's checks.
+
+**Waiting on**
+
+- Colly: in Railway, shserver › Settings › Deploy, set Overlap to 10 seconds
+  and Draining to 30 seconds, since the file's values may not be applied.
+
 ## 2 December 2026: a price and a day rate for each grade of a role
 
 **Done (1.282.0, #520, [ADR 0236](adr/0236-a-roles-price-and-pay-by-grade.md))**

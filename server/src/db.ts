@@ -39,6 +39,11 @@ export interface Db extends Queryable {
    */
   transaction<T>(fn: (tx: Queryable) => Promise<T>, options?: TransactionOptions): Promise<T>
   close(): Promise<void>
+  /**
+   * Whether the database has been answering, learnt from the queries the server makes anyway (see `reachWatch`).
+   * Only real Postgres has it: PGlite runs inside the server, so there is nothing to lose touch with.
+   */
+  reach?: Reach
 }
 
 export interface TransactionOptions {
@@ -47,6 +52,108 @@ export interface TransactionOptions {
 
 /** The statements that take the write lock, waiting at most `ms`: the limit is for the rest of the transaction only. */
 export const writeLockSql = (ms: number) => `SET LOCAL lock_timeout = ${Math.max(1, Math.round(ms))}; SELECT pg_advisory_xact_lock(7331)`
+
+/** What the server knows of the database from its last answers. `failingSince` is set while nothing has answered since a failure. */
+export interface ReachState {
+  /** ISO time of the first failure with no answer since; undefined while the database answers. */
+  failingSince?: string
+  /** What the latest failure said, cleaned as the log's faults are. */
+  problem?: string
+}
+
+export interface Reach {
+  state(): ReachState
+  /** While it is failing, asks the database one small thing, at most once every `RECHECK_MS`, so a failure nobody followed up isn't taken for an outage. */
+  recheck(): Promise<ReachState>
+}
+
+/** While failing, how often `recheck` may ask again. */
+export const RECHECK_MS = 20_000
+
+/**
+ * Whether an error means the database couldn't be reached or wouldn't take the connection, rather than that it answered
+ * with a fault in what was asked. Anything that isn't Postgres's own error is the connection (refused, timed out, cut
+ * off). Of Postgres's own: class 08 (connection), class 53 (out of resources, which is how Neon says a plan's quota is
+ * used up) and class 57 bar 57014 (shutting down, starting up; 57014 is a statement stopped by its own time limit).
+ */
+export function cannotReach(err: unknown): boolean {
+  if (!isDatabaseError(err)) return true
+  return err.code.startsWith('08') || err.code.startsWith('53') || (err.code.startsWith('57') && err.code !== '57014')
+}
+
+/**
+ * Keeps note of whether the database is answering from the outcome of every query the server makes anyway, so the
+ * uptime check can say the database is down without asking it anything itself (the live outage of 29 November 2026:
+ * the check said "up" for the eight minutes the database refused every connection, and a check that asked the database
+ * each minute would keep Neon awake, and billing, all night).
+ */
+export function reachWatch(ask: () => Promise<unknown>, now: () => number = Date.now) {
+  let failingSince: number | undefined
+  let problem: string | undefined
+  let asked = 0
+  const ok = () => {
+    failingSince = undefined
+    problem = undefined
+  }
+  const failed = (err: unknown) => {
+    failingSince ??= now()
+    problem = redact(err instanceof Error ? err.message : String(err))
+  }
+  const state = (): ReachState => (failingSince === undefined ? {} : { failingSince: new Date(failingSince).toISOString(), problem })
+  /** The promise as it was, with its outcome noted. A fault in what was asked still means the database answered. */
+  const seen = <T>(p: Promise<T>): Promise<T> =>
+    p.then(
+      (r) => {
+        ok()
+        return r
+      },
+      (err: unknown) => {
+        if (cannotReach(err)) failed(err)
+        else ok()
+        throw err
+      }
+    )
+  const reach: Reach = {
+    state,
+    async recheck() {
+      if (failingSince === undefined || now() - asked < RECHECK_MS) return state()
+      asked = now()
+      await seen(ask()).catch(() => {})
+      return state()
+    },
+  }
+  return { reach, seen }
+}
+
+/** How long start-up waits between tries at the database: a second, doubling, never more than half a minute. */
+export const startUpWaitMs = (tries: number) => Math.min(30_000, 1_000 * 2 ** Math.min(tries, 10))
+
+/**
+ * Start-up waits here until the database answers, rather than stopping at the first refusal. On 29 November 2026 the
+ * database refused every connection for three hours (its plan's quota); each new copy of the server tried it once, gave
+ * up, and after ten quick restarts the host stopped trying, so the app stayed down until someone deployed it again by
+ * hand. Waiting costs nothing: a deploy that never gets an answer fails its health check and leaves the running copy
+ * in place, and a copy restarted on its own comes back the moment the database does. `select 1` can only fail because
+ * the database can't be reached, so anything it throws is waited out; a fault in the app's own start-up still stops it.
+ */
+export async function waitForDatabase(
+  db: Queryable,
+  { log = console, sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms)), onFirstFailure }: { log?: Pick<Console, 'warn' | 'info'>; sleep?: (ms: number) => Promise<void>; onFirstFailure?: (err: unknown) => void } = {}
+): Promise<number> {
+  for (let tries = 0; ; tries++) {
+    try {
+      await db.query('select 1')
+      if (tries) log.info(`The database is answering again, after ${tries} ${tries === 1 ? 'try' : 'tries'}. Starting.`)
+      return tries
+    } catch (err) {
+      if (!tries) onFirstFailure?.(err)
+      const wait = startUpWaitMs(tries)
+      const said = redact(err instanceof Error ? err.message : String(err))
+      log.warn(`The database isn't answering (${said}). Trying again in ${Math.round(wait / 1000)}s; the server starts once it does.`)
+      await sleep(wait)
+    }
+  }
+}
 
 export async function pgliteDb(dataDir?: string): Promise<Db> {
   const lite = await PGlite.create(dataDir)
@@ -109,16 +216,19 @@ export function postgresDb(connectionString: string, options: PostgresOptions | 
   const begin = limits
     ? `BEGIN; SET LOCAL statement_timeout = ${limits.statementMs}; SET LOCAL lock_timeout = ${limits.lockMs}; SET LOCAL idle_in_transaction_session_timeout = ${limits.idleInTransactionMs}`
     : 'BEGIN'
+  // Every outcome is noted, so the uptime check knows whether the database is answering without asking it (reachWatch).
+  const { reach, seen } = reachWatch(() => readPool.query('select 1'))
   return {
     kind: 'postgres',
-    query: (sql, params) => pool.query(sql, params as unknown[]) as never,
-    exec: async (sql) => void (await pool.query(sql)),
+    reach,
+    query: (sql, params) => seen(pool.query(sql, params as unknown[])) as never,
+    exec: async (sql) => void (await seen(pool.query(sql))),
     reads: {
-      query: (sql, params) => readPool.query(sql, params as unknown[]) as never,
-      exec: async (sql) => void (await readPool.query(sql)),
+      query: (sql, params) => seen(readPool.query(sql, params as unknown[])) as never,
+      exec: async (sql) => void (await seen(readPool.query(sql))),
     },
     async transaction(fn, options) {
-      const client = await pool.connect()
+      const client = await seen(pool.connect())
       // Out of the pool, a connection that fails raises the same event with
       // nobody listening, which would stop the process. The statement it cut
       // off, or the next, fails too, so whoever asked hears of it; the

@@ -8,7 +8,7 @@ import { assertSignInKept, authFromEnv, googleClientFromEnv, passcodeFromEnv, pa
 import { backupKeyFromEnv } from './backup/crypto.ts'
 import { restoreFrom } from './backup/service.ts'
 import { dirStore, storeFromEnv } from './backup/store.ts'
-import { dbFromEnv, faultForLog } from './db.ts'
+import { dbFromEnv, faultForLog, waitForDatabase } from './db.ts'
 import { eraseAgainFromStore } from './erasure/list.ts'
 import { nominatim } from './projects/places.ts'
 import { outsideLooks } from './status.ts'
@@ -40,6 +40,8 @@ async function main() {
   const documentStore = backupStore ?? (process.env.DOCUMENTS_DIR ? dirStore(process.env.DOCUMENTS_DIR) : undefined)
   const commit = process.env.RAILWAY_GIT_COMMIT_SHA?.slice(0, 12)
   const db = await dbFromEnv()
+  // Waits for the database rather than giving up at its first refusal (the outage of 29 November 2026); told to Sentry once.
+  await waitForDatabase(db, { onFirstFailure: (err) => reportError(err, { area: 'start-up' }) })
 
   // Putting the data back after a disaster (ADR 0004): deploy against a new,
   // empty database with RESTORE_FROM set. Ignored once the database has tables.
@@ -153,16 +155,29 @@ async function main() {
     app.log.info('Google Calendar: available; connect a calendar on the Admin tab')
   } else app.log.info('Google Calendar: needs GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET, like sign-in.')
 
+  let stopping = false
   for (const signal of ['SIGINT', 'SIGTERM'] as const) {
     process.on(signal, async () => {
+      if (stopping) return
+      stopping = true
       // Said, so a deploy that stops a backup or a push part way can be told from a crash (audit, 20 October 2026, finding 54).
       app.log.info({ signal }, 'Shutting down: finishing the requests and any backup under way')
+      // A deploy tells the old copy to stop a second or two after the new one is up, while the host still sends it
+      // requests: closing at once refused them (a handful of 502s on every deploy, audit of 3 December 2026). So it
+      // keeps answering for a few seconds first. Ctrl-C at a desk stops at once.
+      if (signal === 'SIGTERM') await new Promise((r) => setTimeout(r, stopLingerMs()))
       await app.close()
       await db.close()
       await flushReports()
       process.exit(0)
     })
   }
+}
+
+/** How long the server keeps answering after it's told to stop: five seconds, or STOP_LINGER_MS (0 in tests). */
+function stopLingerMs(): number {
+  const given = Number(process.env.STOP_LINGER_MS)
+  return process.env.STOP_LINGER_MS !== undefined && Number.isFinite(given) && given >= 0 ? Math.min(given, 25_000) : 5_000
 }
 
 /** The Current RMS API key, by the name it was saved under on Railway or the name it was meant to have. */
