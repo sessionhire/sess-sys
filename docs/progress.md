@@ -69,6 +69,25 @@ a bench copy.
 Checked: measured each on a bench copy at phone and desk widths; a server test
 for the order of offers; the full suite in the pull request's checks.
 
+**Done (1.283.7, a layout for the desk, [ADR 0240](adr/0240-a-desk-layout.md))**
+
+- From 900px an area's views and its "Also here" places are a list in the
+  sidebar under the area's place, the same part under the same name; they stay
+  beside a record, drawn by the sidebar where the screen has no row of its own.
+- A switcher is as wide as its words from 640px; a field stops at 640px from
+  900px; the Board's columns are at least 248px and its row scrolls sideways.
+- Admin › Company is a list of sections that each open at an address of their
+  own: a page each on a phone, side by side on a desk. One filled Save at a
+  time. Links elsewhere in the app land on the section they mean.
+- Clients and Venues show their first twenty, Repairs five of each kind, the
+  price list four of each department.
+- Left as it is, and put to Colly: a job keeps the page's width and is not
+  opened beside the jobs list.
+
+Checked: every screen measured on a bench copy at 1,440px and 390px (no field
+over 640px, no sideways overflow); `e2e/desk.spec.ts`; the full suite in the
+pull request's checks.
+
 **Done (1.283.6, three levels of button and More, [ADR 0239](adr/0239-three-levels-of-button-and-more.md))**
 
 - Three levels: the filled red for the one thing to do next in a region; a

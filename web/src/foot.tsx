@@ -10,6 +10,21 @@ import { createPortal } from 'react-dom'
  */
 export const FootContext = createContext<HTMLElement | null>(null)
 
+/**
+ * The place in the sidebar under the area that's open (Shell.tsx), on a desk only: the area's views and its other places are drawn
+ * there (Views.tsx), as a drawer's places within a place, and not as a row across the page (audit of 3 December 2026, U2; ADR 0240).
+ * Null on a phone or a tablet, where the places are the bar along the foot and the row stays in the page. A screen that draws no
+ * row of its own (a job, a person, the price list) leaves the slot unclaimed, and the sidebar draws the area's row itself, so the
+ * places under an area stay put while moving between its list and a record in it.
+ */
+export interface Rail {
+  /** Where a screen's own row is drawn; null until the sidebar has been drawn once. */
+  slot: HTMLElement | null
+  /** A screen says it has drawn its row there, and gives back the way to say it's gone: the sidebar then leaves its own out. */
+  claim: () => () => void
+}
+export const RailContext = createContext<Rail | null>(null)
+
 const phoneWide = typeof matchMedia === 'function' ? matchMedia('(max-width: 639px)') : undefined
 
 /** True on a phone's width, where the foot holds the page's action. */

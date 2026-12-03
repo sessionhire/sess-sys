@@ -271,6 +271,11 @@ p.stage-owner { min-height: 44px; }
   .app .board-card:hover b { text-decoration: underline; text-underline-offset: 3px; }
   .app .board-owned:has(> .board-card:hover) { border-color: var(--field-line); }
 }
+/* On a desk a column is wide enough to read a card in: six shared the page at 185px each, a card's words 130px wide and one line
+   spilling out of its card (audit of 3 December 2026, U2; ADR 0240). The row scrolls sideways past the page's edge instead. */
+@media (min-width: 900px) {
+  .board { grid-template-columns: repeat(6, minmax(248px, 1fr)); }
+}
 @media (max-width: 639px) {
   .board { grid-template-columns: repeat(6, 78vw); scroll-snap-type: x proximity; }
   .board-col { scroll-snap-align: start; }

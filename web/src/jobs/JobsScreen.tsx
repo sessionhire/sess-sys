@@ -53,7 +53,7 @@ import {
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from 'react'
 import { Refusal, useAct } from '../act.tsx'
 import { Empty } from '../Empty.tsx'
-import { Fold } from '../Fold.tsx'
+import { Fold, ShowAll } from '../Fold.tsx'
 import { Pending } from '../StatusPill.tsx'
 import { useAccess } from '../role.ts'
 import { useMyDepartment } from '../Narrowed.tsx'
@@ -292,13 +292,18 @@ function ClientsScreen({ view }: { view: View }) {
           </>
         )}
         {clients.length > 0 && shown.length === 0 && <p className="empty">No client matches.</p>}
-        <ul className="job-list">
-          {shown.map((c) => (
-            <li key={c.of.id}>
-              <ClientRow view={view} c={c.of} jobs={c.jobs} docs={c.docs} />
-            </li>
-          ))}
-        </ul>
+        {/* The first twenty, the rest a press away (audit of 3 December 2026, U7): the search over it finds any of them. */}
+        <ShowAll items={shown} limit={20} what="clients" name="clients">
+          {(rows) => (
+            <ul className="job-list">
+              {rows.map((c) => (
+                <li key={c.of.id}>
+                  <ClientRow view={view} c={c.of} jobs={c.jobs} docs={c.docs} />
+                </li>
+              ))}
+            </ul>
+          )}
+        </ShowAll>
       </section>
     </div>
   )
@@ -394,13 +399,18 @@ function VenuesScreen({ view }: { view: View }) {
           </>
         )}
         {venues.length > 0 && shown.length === 0 && <p className="empty">No venue matches.</p>}
-        <ul className="job-list">
-          {shown.map((v) => (
-            <li key={v.of.id}>
-              <VenueRow view={view} v={v.of} jobs={v.jobs} docs={v.docs} />
-            </li>
-          ))}
-        </ul>
+        {/* The first twenty, the rest a press away (audit of 3 December 2026, U7): seven screens of a phone came down to two. */}
+        <ShowAll items={shown} limit={20} what="venues" name="venues">
+          {(rows) => (
+            <ul className="job-list">
+              {rows.map((v) => (
+                <li key={v.of.id}>
+                  <VenueRow view={view} v={v.of} jobs={v.jobs} docs={v.docs} />
+                </li>
+              ))}
+            </ul>
+          )}
+        </ShowAll>
       </section>
     </div>
   )

@@ -110,7 +110,7 @@ test('a fault while one screen draws stays in that screen, is reported, and the 
   await expect(page.locator('.conn')).toHaveText('Up to date')
   await reporting(page)
 
-  await page.goto('/#admin/company')
+  await page.goto('/#admin/company/office')
   const fault = page.getByRole('alert').filter({ has: page.getByRole('heading', { level: 1, name: "This screen couldn't be shown" }) })
   await expect(fault).toBeVisible()
   await expect(fault).toContainText('Nothing you saved is lost')

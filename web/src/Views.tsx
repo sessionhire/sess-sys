@@ -18,7 +18,9 @@
  */
 
 import { standing, toFinish, type View } from '@sh/shared'
-import { useLayoutEffect, useRef } from 'react'
+import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { RailContext } from './foot.tsx'
 import { useMoreEdges } from './more.tsx'
 import { useMyKitDepartment } from './Narrowed.tsx'
 import { useAccess } from './role.ts'
@@ -32,7 +34,50 @@ export interface AreaPage {
   count?: number
 }
 
-export function Views({ label, pages, more, current }: { label: string; pages: readonly AreaPage[]; more?: readonly AreaPage[]; current: string }) {
+interface ViewsProps {
+  label: string
+  pages: readonly AreaPage[]
+  more?: readonly AreaPage[]
+  current: string
+}
+
+/**
+ * On a desk the row is drawn in the sidebar, under the area's place (Shell.tsx's slot, ADR 0240; audit of 3 December 2026, U2): the
+ * same links under the same name, so whatever finds them by their navigation still does, and the page starts with its title and its
+ * list rather than a switcher 1,200px wide. On a phone or a tablet, where the places are a bar along the foot, it stays in the page.
+ * Drawn afresh when it moves between the two (a window dragged narrower), so the row's own listeners are on the one that's shown.
+ */
+export function Views(props: ViewsProps) {
+  const rail = useContext(RailContext)
+  const claim = rail?.claim
+  // Before the browser draws, so the sidebar's own row (Shell.tsx's, for a screen with none) and this one are never both shown.
+  useLayoutEffect(() => claim?.(), [claim])
+  if (!rail) return <ViewsNav key="page" {...props} />
+  return rail.slot ? createPortal(<ViewsNav key="rail" {...props} />, rail.slot) : null
+}
+
+/** The address, kept up with as it changes. */
+function useAddress(): string {
+  const [hash, setHash] = useState(location.hash)
+  useEffect(() => {
+    const on = () => setHash(location.hash)
+    addEventListener('hashchange', on)
+    return () => removeEventListener('hashchange', on)
+  }, [])
+  return hash
+}
+
+function ViewsNav({ label, pages, more, current: named }: ViewsProps) {
+  // A screen names the page it is. One that isn't any of them (the sidebar's own row on a desk, beside a job or a client) marks the
+  // page the address is beneath, the longest that fits: a client's page marks Clients, the price list Money. The area's first page
+  // is left out, as every address in the area is beneath it: a job opened from the Board isn't on the List.
+  const hash = useAddress()
+  const all = [...pages, ...(more ?? [])]
+  const beneath = all
+    .slice(1)
+    .filter((p) => hash.startsWith(`${p.href}/`))
+    .sort((a, b) => b.href.length - a.href.length)[0]
+  const current = all.some((p) => p.key === named) ? named : (beneath?.key ?? '')
   const row = useRef<HTMLDivElement>(null)
   // The current page brought into view; the edge with more past it fades (more.tsx).
   useLayoutEffect(() => {

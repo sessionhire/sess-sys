@@ -372,6 +372,14 @@ html { scroll-padding-top: calc(var(--top-bar, 0px) + var(--on-screen, 0px) + va
 /* The area's views under a small heading of their own (Colly, 10 November 2026), after the title and the search, so the row reads as a choice
    of how to see the page rather than as its title. The heading is the label face, as a week's head in a list is. */
 .views-part { display: grid; gap: var(--ds-space-1); }
+/* On a desk an area's views are in the sidebar (Views.tsx, ADR 0240), so their part of the page holds a heading and nothing under it: gone. */
+.views-part:not(:has(> :not(.views-heading))) { display: none; }
+/* Where there is the width, a switcher is as wide as its words (audit of 3 December 2026, U2): four views shared 1,168px of a desk,
+   each a button 290px wide. On a phone they still share the row, so it fills the width a thumb works across. */
+@media (min-width: 640px) {
+  .views { justify-self: start; max-width: 100%; }
+  .views a, .views button { flex: 0 0 auto; }
+}
 .app .views-heading { margin: 0; font-size: var(--text-pill); font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
 .app .page-head .page-sub { margin: 0; color: var(--muted); display: grid; gap: var(--ds-space-half); }
 .app .page-head .page-sub p { margin: 0; }
@@ -761,6 +769,15 @@ input:not([type='checkbox']):not([type='radio']), select { min-height: 44px; }
 @media (min-width: 900px) {
   .app:not(.signin) { max-width: 1200px; }
 }
+/* On a desk a field is as wide as what's typed in it reads well at, not as the page (audit of 3 December 2026, U2; ADR 0240): a name
+   or a note box ran 1,134px across Admin, Leave and Roles, the phone's form stretched. 640px is a form's column; a field in a
+   narrower column or a table keeps that column's width, and a search box stops there too, with its list the full width under it.
+   Admin's cards, which are forms and what they say, are held to a width that goes with it rather than stretching to the page's. */
+:root { --form-measure: 640px; }
+@media (min-width: 900px) {
+  .app :is(input:not([type='checkbox'], [type='radio'], [type='range'], [type='file'], [type='color']), select, textarea) { max-inline-size: var(--form-measure); }
+  .account .tab-part > section.card { max-inline-size: calc(var(--form-measure) + 2 * var(--inset) + 96px); }
+}
 .app .card > p { max-width: 75ch; }
 @media (min-width: 1200px) {
   .menu .places { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
@@ -946,6 +963,30 @@ body:has(.foot-dock:not(:empty)) .toaster { inset-block-end: calc(76px + 112px +
 
 /* A page's parts as tabs (Tabs.tsx, ADR 0082): the open part's cards one after another under the row, as a job's (jobs.css draws the row). */
 .tab-part { display: grid; gap: var(--record); min-width: 0; }
+/* Settings as a list of sections that each open (Sections.tsx; audit of 3 December 2026, U7; ADR 0240). The list is the Menu's: groups
+   as cards, each section a row with a line on what it holds, a switch's On or Off at its end, and the mark that a press goes on. On
+   a phone the list and a section are a page each. On a desk they stand side by side, the design system's list and detail: the list
+   down the left as names alone under quiet headings, kept in view as the section beside it scrolls, the open one marked with the
+   accent at its edge as the open record is in Stock's list, and the section held to a width its fields read well at. */
+.sections-list { display: grid; gap: var(--section); min-width: 0; }
+.sections-list .job-row > div:not(.side) { flex: 1; min-width: 0; }
+.sections-list .job-row .side { grid-auto-flow: column; align-items: center; align-content: center; gap: var(--ds-space-2); color: var(--muted); }
+.sections-list .job-row .side .icon { width: 18px; height: 18px; }
+.sections-open { display: grid; gap: var(--record); min-width: 0; }
+@media (min-width: 900px) {
+  .sections { display: grid; grid-template-columns: minmax(0, 300px) minmax(0, 640px); gap: var(--ds-space-8); align-items: start; }
+  .sections-list { position: sticky; top: calc(var(--top-bar, 64px) + var(--ds-space-2)); max-height: calc(100vh - var(--top-bar, 64px) - var(--ds-space-6)); overflow: auto; gap: var(--ds-space-4); }
+  .app .sections-list .card { padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; gap: var(--ds-space-1); }
+  .app .sections-list h2 { margin: 0; padding-inline: var(--ds-space-3); font-size: var(--text-pill); font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
+  .app .sections-list .job-row { align-items: center; min-height: 40px; padding: var(--ds-space-1) var(--ds-space-3); border-top: 0; border-radius: var(--radius-control); font-weight: 400; }
+  .app .sections-list .job-row b { font-weight: 600; }
+  .app .sections-list .job-row p, .sections-list .job-row .side .icon { display: none; }
+  .app .sections-list .job-row[aria-current='page'] { box-shadow: inset 3px 0 0 var(--accent); background-color: var(--ds-wash-hover); }
+}
+@media (min-width: 900px) and (hover: hover) {
+  .app .sections-list .job-row:not([aria-current='page']):hover { background-color: var(--ds-wash-hover); }
+  .app .sections-list .job-row:not([aria-current='page']):hover b { text-decoration: none; }
+}
 
 /* Admin › Status (ADR 0093): one row a check, its name and word on a line, then what it says and what to do. */
 .status-checks, .status-wrong { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--ds-space-4); }

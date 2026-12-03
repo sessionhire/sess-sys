@@ -42,7 +42,8 @@ import { ClaudeLogCard } from './ClaudeLog.tsx'
 import { useAccess } from './role.ts'
 import { TabPanel, Tabs, useTab } from './Tabs.tsx'
 import { useView } from './view.ts'
-import { MENU } from './Up.tsx'
+import { ADMIN, MENU } from './Up.tsx'
+import { sectionAsked, Sections, type SectionGroup, type SectionOf } from './Sections.tsx'
 
 /** The company's settings, at #admin from the Menu: how sign-in stands, the office, Google Calendar, backups and data, made-up data and starting fresh, Current RMS (ADR 0078), the way to where each list is brought in (ADR 0041), and the app's version with what changed in it (ADR 0071). A person's own things (their role, signing out, their feed, this device) are under You (YouScreen.tsx). */
 
@@ -54,7 +55,8 @@ export function AccountScreen() {
   const auth = useAuth()
   const view = useView()
   const access = useAccess()
-  const [, asked] = /^#admin\/([a-z]+)$/.exec(location.hash) ?? []
+  // A part, and under Company the one section of it that's open (Sections.tsx): #admin/company/quotes.
+  const [, asked, section] = /^#admin\/([a-z]+)(?:\/([a-z-]+))?$/.exec(location.hash) ?? []
   const settings = access.can('settings')
   const company = access.can('company')
   const shown = auth.status === 'signed-in' || auth.status === 'open'
@@ -63,9 +65,107 @@ export function AccountScreen() {
   const parts: AdminPart[] = !shown ? [] : settings ? ['company', 'connections', ...(claude ? (['claude'] as const) : []), 'data', ...(company ? (['use'] as const) : []), 'status'] : company ? ['company', 'data', 'use'] : []
   const [part, pick] = useTab({ parts: parts.length ? parts : (['company'] as AdminPart[]), asked, remember: 'sh.adminPart', address: (p) => `#admin/${p}` })
 
+  // Company's settings as a list of sections that each open (audit of 3 December 2026, U7; ADR 0240), in the order the cards stood in
+  // and grouped by what they're about. Each is shown to whoever its card was: the office's, money's for the prices, the directors'.
+  const money = settings && access.can('money')
+  const onOff = (on: boolean) => (on ? 'On' : 'Off')
+  const maybe = (show: boolean, s: SectionOf) => (show ? [s] : [])
+  const companyGroups: SectionGroup[] = [
+    {
+      key: 'company',
+      label: 'The company',
+      sections: [
+        ...maybe(settings, { key: 'office', label: 'Office details', about: 'The phone and email on every freelancer\'s page', body: <OfficeCard office={view.office} /> }),
+        ...maybe(settings, { key: 'details', label: 'Company details', about: 'Names, numbers and addresses along the foot of every quote', body: <CompanyCard office={view.office} /> }),
+        ...maybe(settings, { key: 'logo', label: 'Logo', about: 'Heads every quote and prints on every label', body: <LogoCard office={view.office} /> }),
+        ...maybe(settings, { key: 'warehouse', label: 'Warehouse', about: 'Where the vans leave from, on the map', body: <WarehouseCard trackers={view.trackers} /> }),
+      ],
+    },
+    {
+      key: 'quotes',
+      label: 'Quotes and prices',
+      sections: [
+        ...maybe(money, { key: 'quotes', label: 'Printed quotes', about: 'The next number, terms and bank details', body: <QuotingCard money={view.money} /> }),
+        ...maybe(money, { key: 'travel', label: 'Travel and subsistence', about: 'Fuel, per diems and rooms a quote works out', body: <TravelCard money={view.money} /> }),
+        ...maybe(money, { key: 'delivery', label: 'Delivery and collection', about: 'What a van\'s trip is charged at', body: <DeliveryCard money={view.money} /> }),
+        ...maybe(money, { key: 'days', label: 'Travel and warehouse days', about: 'The share of a day rate they pay', body: <ReducedDaysCard money={view.money} /> }),
+        ...maybe(money, { key: 'own-kit', label: 'Own kit in the margin', about: 'What our own kit costs to run', body: <OwnKitCard money={view.money} /> }),
+        ...maybe(money, { key: 'margin', label: 'Margin target', about: 'What a product should make a day', body: <MarginTargetCard money={view.money} /> }),
+        ...maybe(money, {
+          key: 'online',
+          label: 'Quotes accepted online',
+          about: 'Clients accept from the quote\'s own link',
+          state: onOff(!!view.money.quoting.acceptOnline),
+          body: <OnlineCard money={view.money} />,
+        }),
+      ],
+    },
+    {
+      key: 'stock',
+      label: 'Stock',
+      sections: [...maybe(settings, { key: 'labels', label: 'Labels', about: 'The colours cable labels print in', body: <LabelsCard office={view.office} /> })],
+    },
+    {
+      key: 'crew',
+      label: 'Crew',
+      sections: [
+        ...maybe(settings, {
+          key: 'messages',
+          label: 'Messages to crew',
+          about: 'Offers and call sheets open a message to send',
+          state: onOff(view.office.promptMessages),
+          body: <MessagesCard office={view.office} />,
+        }),
+        ...maybe(settings, {
+          key: 'links',
+          label: 'Freelancers\' links',
+          about: 'A new phone is asked for an emailed code',
+          state: onOff(view.office.checkLinks),
+          body: <LinksCard office={view.office} />,
+        }),
+        ...maybe(settings, {
+          key: 'applications',
+          label: 'Applications to join',
+          about: 'A page anyone can open to apply',
+          state: onOff(view.office.takeApplications),
+          body: <ApplicationsCard office={view.office} />,
+        }),
+        ...maybe(settings, {
+          key: 'timesheets',
+          label: 'Timesheets',
+          about: 'Crew send their days from their own link',
+          state: onOff(view.office.useTimesheets),
+          body: <TimesheetsUseCard office={view.office} />,
+        }),
+      ],
+    },
+    {
+      key: 'sees',
+      label: 'Who sees what',
+      sections: [
+        ...maybe(company && !access.rolesOff, {
+          key: 'heads',
+          label: 'What heads of department see',
+          about: 'Crew rates and timesheet amounts',
+          state: onOff(view.office.headsSeeRates),
+          body: <ReadingCard office={view.office} />,
+        }),
+        // The leaderboard (ADR 0227): the directors' to turn off for everyone.
+        ...maybe(company, { key: 'leaderboard', label: 'Leaderboard', about: 'Trophies counted up for everyone to see', body: <LeaderboardCard /> }),
+      ],
+    },
+  ]
+  const open = part === 'company' ? sectionAsked(companyGroups, section) : undefined
+
   return (
     <div className="app account">
-      <Top view={view} title="Admin" up={{ steps: [MENU], here: 'Admin' }} heading="Admin" />
+      {/* A section open under Company is a step further down: on a phone the bar's way up goes back to the list of them. */}
+      <Top
+        view={view}
+        title="Admin"
+        up={open ? { steps: [MENU, ADMIN, { href: '#admin/company', label: 'Company', up: 'All of Company' }], here: open.label } : { steps: [MENU], here: 'Admin' }}
+        heading="Admin"
+      />
 
       {auth.status === 'open' && auth.passcode && (
         <section className="card">
@@ -99,29 +199,7 @@ export function AccountScreen() {
         <>
           <Tabs label="Parts of Admin" id="admin" parts={parts} labels={ADMIN_LABELS} current={part} onPick={pick} />
           <TabPanel id="admin" current={part}>
-            {part === 'company' && (
-              <>
-                {settings && <OfficeCard office={view.office} />}
-                {settings && <CompanyCard office={view.office} />}
-                {settings && <LogoCard office={view.office} />}
-                {settings && <WarehouseCard trackers={view.trackers} />}
-                {settings && access.can('money') && <QuotingCard money={view.money} />}
-                {settings && access.can('money') && <TravelCard money={view.money} />}
-                {settings && access.can('money') && <DeliveryCard money={view.money} />}
-                {settings && access.can('money') && <ReducedDaysCard money={view.money} />}
-                {settings && access.can('money') && <OwnKitCard money={view.money} />}
-                {settings && access.can('money') && <MarginTargetCard money={view.money} />}
-                {settings && <LabelsCard office={view.office} />}
-                {settings && <MessagesCard office={view.office} />}
-                {settings && <LinksCard office={view.office} />}
-                {settings && <ApplicationsCard office={view.office} />}
-                {settings && access.can('money') && <OnlineCard money={view.money} />}
-                {settings && <TimesheetsUseCard office={view.office} />}
-                {company && !access.rolesOff && <ReadingCard office={view.office} />}
-                {/* The leaderboard (ADR 0227): the directors' to turn off for everyone. */}
-                {company && <LeaderboardCard />}
-              </>
-            )}
+            {part === 'company' && <Sections label="Company settings" base="#admin/company" groups={companyGroups} asked={section} />}
             {part === 'connections' && (
               <>
                 <CalendarCard view={view} available={auth.status === 'signed-in'} />

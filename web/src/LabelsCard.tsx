@@ -139,7 +139,7 @@ export function LabelsCard({ office }: { office: OfficeView }) {
   return (
     <section className="card labels-card" aria-label="Labels">
       <h2>Labels</h2>
-      <p className="hint">Each label prints the company's logo in black, from Logo above, or Session Hire in words until there is one.</p>
+      <p className="hint">Each label prints the company's logo in black, from Admin › Company › Logo, or Session Hire in words until there is one.</p>
       <Colours office={office} />
     </section>
   )

@@ -1010,7 +1010,8 @@ export function PricesScreen({ view }: { view: View }) {
           return (
             <div key={d} className="price-group" role="group" aria-label={DEPARTMENT_LABELS[d]}>
               <h3 className="group">{DEPARTMENT_LABELS[d]}</h3>
-              <ShowAll items={here} limit={8} what="products">
+              {/* Four of each department, the rest a press away or found by the search over them (audit of 3 December 2026, U7). */}
+              <ShowAll items={here} limit={search.trim() ? 8 : 4} what="products" name={`prices ${d}`}>
                 {(rows) =>
                   rows.map((x) => (
                     <PriceRow

@@ -159,7 +159,7 @@ export function DrivesFrom({ view }: { view: View }) {
       <p className="hint">Drive times are estimated from Dublin city centre until the warehouse is on the map. A drive typed on a booking is used instead.</p>
       {may && (
         <div className="actions">
-          <a className="button" href="#admin/company">
+          <a className="button" href="#admin/company/warehouse">
             Put the warehouse on the map
           </a>
         </div>

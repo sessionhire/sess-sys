@@ -366,7 +366,7 @@ function useInView() {
 /** Where messages to crew are turned on, for whoever can: said wherever the mode bites (rule 14). */
 function TurnedOn() {
   const admin = useAccess().can('settings')
-  return admin ? <a href="#admin/company">Admin › Company</a> : <>Admin, by the office</>
+  return admin ? <a href="#admin/company/messages">Admin › Company</a> : <>Admin, by the office</>
 }
 
 /**

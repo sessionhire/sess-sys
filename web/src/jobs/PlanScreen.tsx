@@ -95,7 +95,7 @@ const daysOf = (scale: Scale, day: string) => (scale === 'week' ? weekOf(day) : 
  * they're for and the money (review of 11 November 2026, finding 8). From the planner, the other
  * scale opens on the same days.
  */
-export function JobViews({ place, current }: { place?: Place; current?: 'board' | 'calendar' | 'clients' | 'venues' | 'photos' | 'money' }) {
+export function JobViews({ place, current }: { place?: Place; current?: 'board' | 'calendar' | 'clients' | 'venues' | 'photos' | 'money' | 'none' }) {
   const now = useToday()
   // Money is the office's and directors' (ADR 0042): a role that isn't sent it has no page for it.
   const money = useAccess().can('money')

@@ -408,6 +408,11 @@ body.native-scan #root { position: fixed; inset: var(--cam-band) 0 0 0; overflow
    and the item's photos so far, each with its own ×. */
 .add-products .add-photo { display: flex; flex-wrap: wrap; gap: var(--ds-space-2); }
 .add-products .add-photo > * { flex: 1 1 12em; }
+/* On a desk the button is as wide as its words, not the page (audit of 3 December 2026, U2): it ran 1,134px across. */
+@media (min-width: 900px) {
+  .add-products .add-photo > * { flex: 0 1 auto; }
+  .add-products .add-photo label.button.primary { width: auto; }
+}
 .webcam { display: grid; gap: var(--ds-space-2); }
 .webcam .alert { display: grid; gap: var(--ds-space-2); justify-items: start; }
 .webcam .alert p { margin: 0; }

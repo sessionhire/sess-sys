@@ -8,13 +8,13 @@ body:has(.foot-dock:not(:empty)) { padding-bottom: calc(68px + 112px + env(safe-
 .foot-dock:empty { display: none; }
 .foot-dock { padding: var(--ds-space-2) var(--gutter) var(--ds-space-3); border-bottom: 1px solid var(--line); }
 .tabs { display: flex; justify-content: center; gap: var(--ds-space-1); padding: var(--ds-space-2) var(--ds-space-2) calc(var(--ds-space-2) + env(safe-area-inset-bottom)); }
-.tabs a { position: relative; flex: 1; max-width: 160px; min-height: 52px; display: grid; justify-items: center; align-content: center; gap: var(--ds-space-half); padding: var(--ds-space-1) var(--ds-space-half); border-radius: var(--radius-tab); font-weight: 700; font-size: var(--text-small); color: var(--muted); text-decoration: none; }
-.tabs .area-icon { display: block; width: 24px; height: 24px; }
+.tabs > a { position: relative; flex: 1; max-width: 160px; min-height: 52px; display: grid; justify-items: center; align-content: center; gap: var(--ds-space-half); padding: var(--ds-space-1) var(--ds-space-half); border-radius: var(--radius-tab); font-weight: 700; font-size: var(--text-small); color: var(--muted); text-decoration: none; }
+.tabs > a .area-icon { display: block; width: 24px; height: 24px; }
 /* The current tab is white on accent-fill, 5.7:1; on the brand red it was 4.0:1 (audit finding 22). */
-.tabs a[aria-current='page'] { background: var(--accent-fill); color: var(--on-accent); }
+.tabs > a[aria-current='page'] { background: var(--accent-fill); color: var(--on-accent); }
 /* Answers waiting for the office, on the Crew tab (audit finding 9), on the picture's shoulder. */
-.tabs .badge { position: absolute; top: var(--ds-space-half); left: calc(50% + var(--ds-space-2)); display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 var(--ds-space-1); border-radius: var(--radius-full); background: var(--accent-fill); color: var(--on-accent); font-size: var(--text-pill); font-weight: 800; line-height: 1; box-shadow: 0 0 0 2px var(--panel); }
-.tabs a[aria-current='page'] .badge { background: var(--on-accent); color: var(--accent-fill); box-shadow: 0 0 0 2px var(--accent-fill); }
+.tabs > a .badge { position: absolute; top: var(--ds-space-half); left: calc(50% + var(--ds-space-2)); display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 var(--ds-space-1); border-radius: var(--radius-full); background: var(--accent-fill); color: var(--on-accent); font-size: var(--text-pill); font-weight: 800; line-height: 1; box-shadow: 0 0 0 2px var(--panel); }
+.tabs > a[aria-current='page'] .badge { background: var(--on-accent); color: var(--accent-fill); box-shadow: 0 0 0 2px var(--accent-fill); }
 /* On a desk (900px and up, ADR 0036) the same five go down the left, a picture beside each word, always in view: the design system's expanded rail. The page moves over for it. */
 @media (min-width: 900px) {
   body { padding-bottom: 0; padding-left: var(--rail); }
@@ -22,12 +22,26 @@ body:has(.foot-dock:not(:empty)) { padding-bottom: calc(68px + 112px + env(safe-
   .foot { inset: 0 auto 0 0; width: var(--rail); border-top: 0; border-right: 1px solid var(--line); overflow-y: auto; }
   .foot-dock { display: none; }
   .tabs { flex-direction: column; justify-content: flex-start; gap: var(--ds-space-1); padding: max(var(--ds-space-4), env(safe-area-inset-top)) var(--ds-space-3) var(--ds-space-4) max(var(--ds-space-3), env(safe-area-inset-left)); }
-  .tabs a { flex: none; max-width: none; min-height: 48px; display: flex; align-items: center; justify-content: flex-start; gap: var(--ds-space-3); padding: 0 var(--ds-space-3); font-size: var(--text-body); }
-  .tabs .badge { position: static; margin-left: auto; }
+  .tabs > a { flex: none; max-width: none; min-height: 48px; display: flex; align-items: center; justify-content: flex-start; gap: var(--ds-space-3); padding: 0 var(--ds-space-3); font-size: var(--text-body); }
+  .tabs > a .badge { position: static; margin-left: auto; }
   /* The 4px grid's switch (GridOverlay.tsx), for the one account that has it, at the sidebar's foot, drawn as a place is. */
   .foot:has(.grid-button) { display: flex; flex-direction: column; }
   .grid-button { margin: auto var(--ds-space-3) max(var(--ds-space-4), env(safe-area-inset-bottom)); min-height: 48px; display: flex; align-items: center; justify-content: flex-start; gap: var(--ds-space-3); padding: 0 var(--ds-space-3); border-radius: var(--radius-tab); border-color: transparent; background: transparent; color: var(--muted); font-weight: 700; font-size: var(--text-body); text-align: left; }
   .grid-button[aria-pressed='true'] { color: var(--ink); background: var(--ds-accent-soft); }
+  /* The open area's views and its other places, under its place (Views.tsx draws them here on a desk; ADR 0240; audit of 3 December
+     2026, U2): the design system's expanded rail with places within a place, so the page starts with its title and its list and not
+     a switcher across 1,200px. A line down from the area's picture ties them to it; the one you're on is in the ink, bold, with the
+     accent on that line, the app's "here". Rows are 36px for a mouse and a thumb's 44px where the pointer is a finger (a tablet on
+     its side). Nothing here on a screen without views, so the slot takes no room. */
+  .tabs-sub:empty { display: none; }
+  .tabs-sub { margin: 0 0 var(--ds-space-2) calc(var(--ds-space-3) + 11px); border-inline-start: 1px solid var(--line); }
+  .tabs-sub .views-nav { gap: var(--ds-space-1); }
+  .tabs-sub .views, .tabs-sub .views-more { display: grid; justify-self: stretch; gap: 0; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; overflow: visible; mask-image: none; }
+  .tabs-sub .views a, .tabs-sub .views-more a { display: flex; align-items: center; justify-content: flex-start; gap: var(--ds-space-2); min-height: 36px; margin-inline-start: -1px; padding: 0 var(--ds-space-3); border-inline-start: 2px solid transparent; border-radius: 0 var(--radius-control) var(--radius-control) 0; background: none; color: var(--muted); font-size: var(--text-small); font-weight: 600; text-decoration: none; white-space: nowrap; }
+  .tabs-sub .views a[aria-current='page'], .tabs-sub .views-more a[aria-current='page'] { border-inline-start-color: var(--accent); background: none; color: var(--ink); font-weight: 700; text-decoration: none; }
+  @media (pointer: coarse) { .tabs-sub .views a, .tabs-sub .views-more a { min-height: 44px; } }
+  .tabs-sub .views-count { margin-inline-start: auto; }
+  .tabs-sub .views-more-word { padding: var(--ds-space-2) var(--ds-space-3) var(--ds-space-1); color: var(--muted); font-size: var(--text-pill); font-weight: 700; letter-spacing: .05em; text-transform: uppercase; }
   /* A new version's line runs across the top, the sidebar starting under it. */
   .update ~ .foot { top: calc(56px + env(safe-area-inset-top)); }
 }

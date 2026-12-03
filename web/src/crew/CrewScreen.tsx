@@ -780,7 +780,7 @@ function TimesheetsOff() {
       <h2>Timesheets are off</h2>
       <p className="empty">
         Crew aren't asked for timesheets, and none can be sent from their links. Any already sent are kept. Timesheets are turned on under{' '}
-        {admin ? <a href="#admin/company">Admin › Company</a> : 'Admin, by the office'}.
+        {admin ? <a href="#admin/company/timesheets">Admin › Company</a> : 'Admin, by the office'}.
       </p>
     </section>
   )

@@ -248,7 +248,7 @@ function Warehouse({ trackers }: { trackers: TrackersView }) {
       <p className="hint">
         Kit on no job belongs here.{' '}
         {saved.home ? `It's at ${where || pinText(saved.home)}.` : 'It isn’t on the map yet, so no tracker can be said to be home.'}{' '}
-        <a href="#admin/company">{saved.home ? 'Change it' : 'Put it on the map'} under Admin › Company</a>.
+        <a href="#admin/company/warehouse">{saved.home ? 'Change it' : 'Put it on the map'} under Admin › Company</a>.
       </p>
       <label className="field">
         How near counts as there, in metres

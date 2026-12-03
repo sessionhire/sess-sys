@@ -24,7 +24,7 @@ test('a client accepts a quote on its link, once the office has turned it on', a
   const quoteAt = office.url()
 
   // Turned on under Admin › Company.
-  await office.goto('/#admin')
+  await office.goto('/#admin/company/online')
   const card = office.getByRole('region', { name: 'Quotes accepted online' })
   await card.getByRole('switch', { name: /Let clients accept quotes online/ }).click()
   await expect(card).toContainText('On: each quote with the client has its link')

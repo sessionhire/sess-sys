@@ -227,7 +227,7 @@ test('the warehouse is set under Admin › Company, and the vans measure their d
   const phone = await (await browser.newContext({ viewport: phoneSize })).newPage()
   await ready(phone, '#stock/vehicles/week')
   await phone.getByRole('region', { name: 'Where drives are measured from' }).getByRole('link', { name: 'Put the warehouse on the map' }).click()
-  await expect(phone).toHaveURL(/#admin\/company$/)
+  await expect(phone).toHaveURL(/#admin\/company\/warehouse$/)
   const card = phone.getByRole('region', { name: 'Warehouse', exact: true })
   await card.getByLabel('Address').fill('Unit 4, Park West\nDublin 12')
   await card.getByLabel('Or paste a map link or coordinates').fill('53.3249, -6.3368')
@@ -242,7 +242,7 @@ test('the warehouse is set under Admin › Company, and the vans measure their d
   await expect(phone.getByRole('region', { name: 'Where drives are measured from' })).toHaveCount(0)
 
   // Changed again: the address alone.
-  await ready(phone, '#admin/company')
+  await ready(phone, '#admin/company/warehouse')
   await card.getByLabel('Address').fill('Unit 9, Ballymount\nDublin 24')
   await card.getByRole('button', { name: 'Save the warehouse' }).click()
   // On the server before the page is opened again, so the reload reads it back from there.
