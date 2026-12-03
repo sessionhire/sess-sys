@@ -32,7 +32,7 @@ export const CHANGELOG: readonly Release[] = [
     date: '2026-12-03',
     title: 'The office hears of kit added at the pick list',
     what: 'When the warehouse adds kit at the pick list, the office and directors get a notification saying what was added and to which job. On the quote, that kit is listed first among what\'s new on the job, with "added at the pick list" and the reason the picker gave. Put it on with Amend quote, as before, or press Leave it off the quote for spares and the like that the client doesn\'t pay for. Nothing added at the pick list changes a price by itself.',
-    prs: [0],
+    prs: [533],
   },
   {
     version: '1.284.0',
