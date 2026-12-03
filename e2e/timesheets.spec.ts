@@ -66,6 +66,8 @@ test('the office approves timesheets, and a freelancer sends theirs from their l
   await expect(card.getByRole('group', { name: 'To approve' })).toContainText('Laoise Keane')
 
   // And Dara sees on their link what was approved, and what changed.
+  // On a phone a page under Crew shows the way back, not the area's row (ADR 0238): up to Crew, then People from its row.
+  await office.locator('.top .up-link').click()
   await office.getByRole('navigation', { name: 'Crew pages' }).getByRole('link', { name: 'People' }).click()
   await office.getByRole('region', { name: 'People' }).getByRole('link', { name: /^Dara Quinn/ }).click()
   await office.getByRole('tab', { name: /^Their link/ }).click()
