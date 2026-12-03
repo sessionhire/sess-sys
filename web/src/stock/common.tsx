@@ -233,7 +233,7 @@ export function ScanMisses({ misses, onDismiss }: { misses: readonly { id: numbe
             {misses.map((m) => (
               <li key={m.id}>
                 <span>{m.text}</span>
-                <button type="button" className="link" onClick={() => onDismiss(m.id)} aria-label={`Dismiss: ${m.text}`}>
+                <button type="button" className="link quiet" onClick={() => onDismiss(m.id)} aria-label={`Dismiss: ${m.text}`}>
                   Dismiss
                 </button>
               </li>

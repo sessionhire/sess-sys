@@ -488,7 +488,7 @@ function OffRoadForm({ v, onDone }: { v: VehicleView; onDone: () => void }) {
         <button type="submit" className="primary">
           Take off road
         </button>
-        <button type="button" onClick={onDone}>
+        <button type="button" className="link quiet" onClick={onDone}>
           Cancel
         </button>
       </div>

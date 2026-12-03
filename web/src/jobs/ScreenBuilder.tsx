@@ -829,11 +829,11 @@ export function ScreenBuilder({ view, days, free, room, was, count: asked, kept,
           <button type="submit" className="primary" aria-busy={sending || undefined}>
             {was ? 'Update the screen' : 'Add to quote'}
           </button>
-          <button type="button" onClick={onClose}>
+          <button type="button" className="link quiet" onClick={onClose}>
             Cancel
           </button>
           {was && onRemove && (
-            <button type="button" className="link quiet screen-remove" onClick={onRemove}>
+            <button type="button" className="link danger screen-remove" onClick={onRemove}>
               Remove from the quote
             </button>
           )}

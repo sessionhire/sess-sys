@@ -92,7 +92,7 @@ function Summary({ p, w }: { p: PlaceView; w: WarehouseView }) {
             <button type="submit" className="primary">
               Save
             </button>
-            <button type="button" onClick={() => setEditing(false)}>
+            <button type="button" className="link quiet" onClick={() => setEditing(false)}>
               Cancel
             </button>
           </div>
@@ -107,7 +107,7 @@ function Summary({ p, w }: { p: PlaceView; w: WarehouseView }) {
               Change details
             </button>
             {empty && (
-              <button type="button" className="link" onClick={() => setRemoving(true)}>
+              <button type="button" className="link danger" onClick={() => setRemoving(true)}>
                 Remove place
               </button>
             )}

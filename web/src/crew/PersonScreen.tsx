@@ -295,7 +295,7 @@ function Who({ person, view }: { person: PersonView; view: View }) {
                           {e}{' '}
                           <button
                             type="button"
-                            className="link"
+                            className="link quiet"
                             aria-label={`Make ${e} ${person.name}'s main email`}
                             onClick={() =>
                               void run(() => client.mutate('person.mainEmail', { id: person.id, email: e })).then((ok) => ok && setMainSaid(`${e} is ${person.name}'s main email now.`))
@@ -522,7 +522,7 @@ function ComingUp({ person, view, own, onArchived }: { person: PersonView; view:
           ) : (
             <>
               {' '}
-              <button type="button" className="link" onClick={() => void run(() => client.mutate('unavailability.remove', { id: u.id }))}>
+              <button type="button" className="link quiet" onClick={() => void run(() => client.mutate('unavailability.remove', { id: u.id }))}>
                 Remove
               </button>
             </>

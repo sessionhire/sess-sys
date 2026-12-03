@@ -96,6 +96,7 @@ import { showToast } from '../notices.ts'
 import { landOn } from '../places.ts'
 import { JOBS } from '../Up.tsx'
 import { ClaudeMark } from './Claude.tsx'
+import { More } from '../MoreMenu.tsx'
 
 /**
  * One job: what it is, the stage it's in and the tasks inside it, who each
@@ -698,11 +699,8 @@ function Summary({ job, view, onTell }: { job: JobView; view: View; onTell: (sha
             <button type="button" onClick={() => setEditing(true)}>
               Change details
             </button>
-            {canCancel(job) && (
-              <button type="button" className="cancel-job-open" onClick={() => setStopping(true)} disabled={job.pending}>
-                Cancel this job…
-              </button>
-            )}
+            {/* Stopping a job is done once, if ever, and loses it: one press further than Change details (audit of 3 December 2026, U4). */}
+            <More openClass="cancel-job-open" disabled={job.pending} items={[canCancel(job) && { key: 'cancel', label: 'Cancel this job…', loss: true, onChoose: () => setStopping(true) }]} />
           </div>
         )
       )}
@@ -840,7 +838,7 @@ function EditJob({ job, view, onDone, onTell }: { job: JobView; view: View; onDo
           <button type="submit">
             Save job
           </button>
-          <button type="button" onClick={onDone}>
+          <button type="button" className="link quiet" onClick={onDone}>
             Cancel
           </button>
         </div>
@@ -950,7 +948,7 @@ function Phase({
         <div className="actions">
           <Pending pending={phase.pending} />
           {mayChange && (
-            <button type="button" className="link" onClick={() => setEditing(!editing)} aria-expanded={editing}>
+            <button type="button" className="link quiet" onClick={() => setEditing(!editing)} aria-expanded={editing}>
               Change
             </button>
           )}
@@ -1136,7 +1134,7 @@ function EditPhase({ phase, view, onDone, onTell }: { phase: PhaseView; view: Vi
                 Keep their dates
               </button>
             )}
-            <button type="button" className="link" onClick={() => setAsk(undefined)}>
+            <button type="button" className="link quiet" onClick={() => setAsk(undefined)}>
               Back
             </button>
           </>
@@ -1145,10 +1143,10 @@ function EditPhase({ phase, view, onDone, onTell }: { phase: PhaseView; view: Vi
             <button type="submit">
               Save phase
             </button>
-            <button type="button" onClick={onDone}>
+            <button type="button" className="link quiet" onClick={onDone}>
               Cancel
             </button>
-            <button type="button" className="link" onClick={remove}>
+            <button type="button" className="link danger" onClick={remove}>
               Remove phase
             </button>
           </>

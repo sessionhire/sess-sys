@@ -145,7 +145,7 @@ function IdentityForm({ person, was, afresh, onDone, onCancel }: { person: Perso
       <button type="submit" className="primary" aria-busy={busy || undefined} disabled={busy}>
         Save
       </button>
-      <button type="button" onClick={onCancel}>
+      <button type="button" className="link quiet" onClick={onCancel}>
         Cancel
       </button>
     </form>

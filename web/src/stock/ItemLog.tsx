@@ -97,7 +97,7 @@ export function ItemLog({ view, a }: { view: View; a: AssetView }) {
       )}
       {olderFailed && next && <p className="hint">Couldn't reach the server for older entries. What's here stays; try again with signal.</p>}
       {next && !offline && (
-        <button type="button" className="link" onClick={showOlder}>
+        <button type="button" className="link quiet" onClick={showOlder}>
           Show older
         </button>
       )}

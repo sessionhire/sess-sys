@@ -166,7 +166,8 @@ test('counted, labelled, put in a case, found by number, and kept at a place', a
 
   // A worn label replaced: the old number stays with it, and finds it.
   await here.getByRole('link', { name: second }).click()
-  await page.getByRole('button', { name: 'New label' }).click()
+  await page.getByRole('button', { name: 'More', exact: true }).click()
+  await page.getByRole('menuitem', { name: 'New label' }).click()
   await page.getByLabel('New number').fill(sh(first))
   await page.getByRole('button', { name: 'Save new label' }).click()
   await expect(page.locator('.alert')).toHaveText(`${sh(first)} is already in use (${speaker}).`)
@@ -183,7 +184,8 @@ test('counted, labelled, put in a case, found by number, and kept at a place', a
 
   // Retired as lost, then found again.
   await page.getByLabel('Find').press('Enter')
-  await page.getByRole('button', { name: 'Retire' }).click()
+  await page.getByRole('button', { name: 'More', exact: true }).click()
+  await page.getByRole('menuitem', { name: 'Retire' }).click()
   await page.getByRole('radio', { name: 'Lost' }).check()
   await page.getByLabel('Note').fill('Not back from the Point')
   await page.getByRole('button', { name: `Retire ${relabelled}` }).click()
@@ -260,10 +262,11 @@ test('a product added by mistake is hidden with its items and counts, and its la
   await count.getByRole('button', { name: 'Save count' }).click()
   await expect(page.locator('.page-sub')).toContainText('3 in all: 2 not labelled yet')
   await page.getByRole('tab', { name: /^Details/ }).click()
-  await expect(page.getByRole('button', { name: 'Remove product' })).toHaveCount(0)
 
   // Asked first, with what goes; then it's gone from the list, the place and the search, but its label still answers.
-  await page.getByRole('button', { name: 'Added by mistake' }).click()
+  await page.getByRole('button', { name: 'More', exact: true }).click()
+  await expect(page.getByRole('menuitem', { name: 'Remove product' })).toHaveCount(0)
+  await page.getByRole('menuitem', { name: 'Added by mistake' }).click()
   await expect(
     page.getByRole('group', {
       name: `Mark ${light} as added by mistake? It leaves every list and count, with its 1 item and 2 counted, and is kept only in the history. This can't be undone.`,
@@ -300,13 +303,15 @@ test('a product added by mistake is hidden with its items and counts, and its la
   // The number comes back with a sync round trip, slower when the machine is busy (audit, 20 October 2026, finding 109).
   await expect(add.locator('.added')).toHaveText(/^Added (?:SH-\d{6}|\d{4}-\d{3})\.$/, { timeout: 20_000 })
   await add.locator('.added a').click()
-  await page.getByRole('button', { name: 'Retire' }).click()
+  await page.getByRole('button', { name: 'More', exact: true }).click()
+  await page.getByRole('menuitem', { name: 'Retire' }).click()
   await page.getByRole('radio', { name: 'Added by mistake' }).check()
   await page.getByRole('button', { name: /^Retire (?:SH-|)/ }).click()
   await expect(page.locator('.facts')).toContainText('RetiredAdded by mistake')
   await page.getByRole('link', { name: `‹ ${spot}` }).click()
-  await expect(page.getByRole('button', { name: 'Remove product' })).toHaveCount(0)
-  await page.getByRole('button', { name: 'Added by mistake' }).click()
+  await page.getByRole('button', { name: 'More', exact: true }).click()
+  await expect(page.getByRole('menuitem', { name: 'Remove product' })).toHaveCount(0)
+  await page.getByRole('menuitem', { name: 'Added by mistake' }).click()
   await page.getByRole('button', { name: 'It was a mistake' }).click()
   await expect(page).toHaveURL(/#stock$/)
   await expect(page.locator('.conn')).toHaveText('Up to date')

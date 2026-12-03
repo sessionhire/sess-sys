@@ -174,11 +174,11 @@ function PlacePin({ venue, onDone }: { venue: VenueView; onDone: () => void }) {
         <button type="button" className="primary" onClick={save} disabled={!draft || (!!venue.pin && draft.lat === venue.pin.lat && draft.lng === venue.pin.lng)}>
           Save the pin
         </button>
-        <button type="button" onClick={onDone}>
+        <button type="button" className="link quiet" onClick={onDone}>
           Cancel
         </button>
         {venue.pin && (
-          <button type="button" onClick={takeOff}>
+          <button type="button" className="link danger" onClick={takeOff}>
             Remove from map
           </button>
         )}

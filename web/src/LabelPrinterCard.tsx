@@ -130,7 +130,7 @@ function Pairing({ printer, set }: { printer: PrinterState; set: (s: PrinterStat
             {printer.paired ? 'Make a new setup file' : 'Make the setup file'}
           </button>
           {printer.paired && (
-            <button type="button" onClick={() => setAsking('forget')}>
+            <button type="button" className="link danger" onClick={() => setAsking('forget')}>
               Forget the printer
             </button>
           )}

@@ -457,7 +457,7 @@ function RunSummary({ r, product }: { r: LabelRunView; product?: WarehouseView['
             Change details
           </button>
           {r.used === 0 && r.firstNumber && (
-            <button type="button" className="link" onClick={() => setCancelling(true)}>
+            <button type="button" className="link danger" onClick={() => setCancelling(true)}>
               Cancel the run
             </button>
           )}
@@ -491,7 +491,7 @@ function EditRun({ r, onDone }: { r: LabelRunView; onDone: () => void }) {
         <button type="submit" className="primary">
           Save
         </button>
-        <button type="button" onClick={onDone}>
+        <button type="button" className="link quiet" onClick={onDone}>
           Cancel
         </button>
       </div>

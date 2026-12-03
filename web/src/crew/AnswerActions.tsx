@@ -206,7 +206,7 @@ export function useAnswerActions({ o, call, run, onDone, onPress }: AnswerProps)
         <button type="button" onClick={() => setAsking('refuse')}>
           Say no
         </button>
-        <button type="button" className="link" onClick={() => setAsking('withdraw')}>
+        <button type="button" className="link quiet" onClick={() => setAsking('withdraw')}>
           Withdraw
         </button>
       </div>

@@ -75,7 +75,7 @@ export function Narrowed({ department, onWiden, kit = false }: { department: str
   return (
     <p className="hint narrowed">
       Showing {kit ? bothNames(department, stock && DEPARTMENT_LABELS[stock]) : department} only.{' '}
-      <button type="button" className="link" onClick={onWiden}>
+      <button type="button" className="link quiet" onClick={onWiden}>
         Show all departments
       </button>
     </p>

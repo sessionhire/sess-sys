@@ -140,7 +140,7 @@ export function TrackerCard({ view, a }: { view: View; a: AssetView }) {
           </a>
         )}
         {mayChange && (
-          <button type="button" onClick={() => void run(() => client.mutate('tracker.attach', { id: t.id, assetId: null }))}>
+          <button type="button" className="link danger" onClick={() => void run(() => client.mutate('tracker.attach', { id: t.id, assetId: null }))}>
             Remove tracker
           </button>
         )}
@@ -352,7 +352,7 @@ function TrackerRow({ t, view }: { t: TrackerView; view: View }) {
             <button type="submit" className="primary">
               Save
             </button>
-            <button type="button" onClick={() => setEditing(false)}>
+            <button type="button" className="link quiet" onClick={() => setEditing(false)}>
               Cancel
             </button>
           </form>

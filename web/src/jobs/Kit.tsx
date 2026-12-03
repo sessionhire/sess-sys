@@ -313,7 +313,7 @@ function KitDays({ job, mayChange }: { job: JobView; mayChange: boolean }) {
         )}
         {daysWord(prep)} before to get it ready, {daysWord(back)} after to check it back in.{' '}
         {!editing && mayChange && (
-          <button type="button" className="link" onClick={() => setEditing(true)}>
+          <button type="button" className="link quiet" onClick={() => setEditing(true)}>
             Change
           </button>
         )}
@@ -338,7 +338,7 @@ function KitDays({ job, mayChange }: { job: JobView; mayChange: boolean }) {
               Save kit days
             </button>
             <button
-              type="button"
+              type="button" className="link quiet"
               onClick={() => {
                 setF({ prep: String(prep), back: String(back) })
                 refuse('')
@@ -451,7 +451,7 @@ function ShortKit({ job, short, mayChange, opened }: { job: JobView; short: read
             <button type="submit">
               {chosen.length === 0 ? 'Subhire' : `Subhire ${plural(chosen.length, 'line')}`}
             </button>
-            <button type="button" onClick={close}>
+            <button type="button" className="link quiet" onClick={close}>
               Cancel
             </button>
           </div>
@@ -479,7 +479,7 @@ function KitLine({ line, job, today, mayChange, brief }: { line: KitLineView; jo
           {line.notes && <p>{line.notes}</p>}
         </div>
         {mayChange && (
-          <button type="button" className="link" onClick={() => setEditing(!editing)} aria-expanded={editing}>
+          <button type="button" className="link quiet" onClick={() => setEditing(!editing)} aria-expanded={editing}>
             Change
           </button>
         )}
@@ -596,10 +596,10 @@ function EditKit({ line, job, onDone }: { line: KitLineView; job: JobView; onDon
           <button type="submit">
             Save line
           </button>
-          <button type="button" onClick={onDone}>
+          <button type="button" className="link quiet" onClick={onDone}>
             Cancel
           </button>
-          <button type="button" className="link" onClick={() => setRemoving(true)}>
+          <button type="button" className="link danger" onClick={() => setRemoving(true)}>
             Remove kit
           </button>
         </div>

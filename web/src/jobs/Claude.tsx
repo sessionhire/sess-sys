@@ -335,7 +335,7 @@ export function AdviceCard({
             {count === 1 ? 'Make this change' : `Make ${count} changes`}
           </button>
         )}
-        <button type="button" className="link" onClick={onLeave}>
+        <button type="button" className="link quiet" onClick={onLeave}>
           {nothing ? 'Close' : 'Leave as is'}
         </button>
       </div>

@@ -169,7 +169,7 @@ function PaymentForm({ person, was, afresh, ppsn = true, onDone, onCancel }: { p
       <button type="submit" className="primary" aria-busy={busy || undefined} disabled={busy}>
         Save payment details
       </button>
-      <button type="button" onClick={onCancel}>
+      <button type="button" className="link quiet" onClick={onCancel}>
         Cancel
       </button>
     </form>

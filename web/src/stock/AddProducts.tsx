@@ -686,11 +686,11 @@ function CheckItem({ view, item }: { view: View; item: Item }) {
             Add product
           </button>
           {item.group ? (
-            <button type="button" className="link" onClick={() => change({ open: null })}>
+            <button type="button" className="link quiet" onClick={() => change({ open: null })}>
               Back to the photo's list
             </button>
           ) : (
-            <button type="button" className="link" onClick={() => done()}>
+            <button type="button" className="link quiet" onClick={() => done()}>
               Skip this one
             </button>
           )}

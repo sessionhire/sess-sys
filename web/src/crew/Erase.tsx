@@ -100,7 +100,7 @@ export function ArchivedPerson({ person, onBringBack }: { person: PersonView; on
               </button>
             )}
             {mayErase && (
-              <button type="button" className="link" onClick={erase}>
+              <button type="button" className="link danger" onClick={erase}>
                 Erase details…
               </button>
             )}

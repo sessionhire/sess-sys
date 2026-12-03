@@ -506,7 +506,7 @@ function RequestRow({ r, me }: { r: LeaveRequestView; me: PersonView }) {
       <div className="actions">
         <LeavePill status={r.status} pending={r.pending} />
         {canCancel && !asking && (
-          <button type="button" className="link" onClick={() => (r.status === 'approved' ? setAsking(true) : cancel())} aria-label={`Cancel ${what}`}>
+          <button type="button" className="link quiet" onClick={() => (r.status === 'approved' ? setAsking(true) : cancel())} aria-label={`Cancel ${what}`}>
             Cancel
           </button>
         )}
@@ -542,7 +542,7 @@ function EntryRow({ e, me }: { e: LieuEntryView; me: PersonView }) {
       <div className="actions">
         <LeavePill status={e.status} pending={e.pending} />
         {canCancel && !asking && (
-          <button type="button" className="link" onClick={() => (e.status === 'approved' ? setAsking(true) : cancel())} aria-label={`Cancel the day in lieu for ${dayLabel(e.day)}`}>
+          <button type="button" className="link quiet" onClick={() => (e.status === 'approved' ? setAsking(true) : cancel())} aria-label={`Cancel the day in lieu for ${dayLabel(e.day)}`}>
             Cancel
           </button>
         )}

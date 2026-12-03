@@ -187,7 +187,7 @@ function EditClient({ c, onDone }: { c: ClientView; onDone: () => void }) {
       <button type="submit" className="primary">
         Save client
       </button>
-      <button type="button" onClick={onDone}>
+      <button type="button" className="link quiet" onClick={onDone}>
         Cancel
       </button>
     </form>

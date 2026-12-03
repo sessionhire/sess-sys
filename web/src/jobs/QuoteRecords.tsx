@@ -104,7 +104,7 @@ export function Amending({ q, versions, onDropped }: { q: QuoteView; versions: r
       {asking ? (
         <Confirm question={`Discard version ${q.version}? The client keeps version ${before.version} as it is.`} yes="Discard changes" loss no="Keep editing" onYes={drop} onNo={() => setAsking(false)} />
       ) : (
-        <button type="button" className="link" onClick={() => setAsking(true)}>
+        <button type="button" className="link danger" onClick={() => setAsking(true)}>
           Discard changes
         </button>
       )}
@@ -262,7 +262,7 @@ export function Records({ q, job, canEmail, quiet }: { q: QuoteView; job: JobVie
             >
               Record it as turned down
             </button>
-            <button type="button" className="link" onClick={() => setWhy(undefined)}>
+            <button type="button" className="link quiet" onClick={() => setWhy(undefined)}>
               Cancel
             </button>
           </div>

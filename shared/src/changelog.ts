@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.283.6',
+    date: '2026-12-03',
+    title: 'Buttons say which one matters',
+    what: 'Every button used to be either filled red or outlined in red, so Change, Close and Remove all looked alike and a little like warnings. Now there are three kinds. The one thing to do next is filled red. Other actions have a plain outline. Cancel, Close, and the Change or Remove on each line of a list are plain words. Anything that takes something away for good, such as Remove kit, Delete version or Disconnect, is outlined in burnt orange. Things you do once in a while are under a new More button: New label and Retire on an item, Cancel this job on a job, and Combine or Remove on a product. On an item, Print label now comes first.',
+    prs: [527],
+    adrs: [239],
+  },
+  {
     version: '1.283.5',
     date: '2026-12-03',
     title: 'On a phone, the list starts sooner',

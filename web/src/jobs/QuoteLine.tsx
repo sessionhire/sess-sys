@@ -74,7 +74,7 @@ export function GroupDiscount({ group, onApply, onCancel, refuse }: { group: str
       <button type="button" onClick={apply} disabled={!off.trim()}>
         Apply
       </button>
-      <button type="button" className="link" onClick={onCancel}>
+      <button type="button" className="link quiet" onClick={onCancel}>
         Cancel
       </button>
     </div>

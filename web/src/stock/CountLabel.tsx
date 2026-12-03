@@ -138,7 +138,7 @@ export function LabelOnCount({
         Maker's serial <small>If it has one worth keeping, before the button above. A scanner can read it in here.</small>
         <input value={serial} onChange={(e) => setSerial(e.target.value)} autoComplete="off" maxLength={100} enterKeyHint="done" />
       </label>
-      <button type="button" className="link wide" onClick={onClose}>
+      <button type="button" className="link quiet wide" onClick={onClose}>
         Not now
       </button>
       <ProductChoices w={w} />

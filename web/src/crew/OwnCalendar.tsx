@@ -123,7 +123,7 @@ export function OwnCalendarCard({ person, view }: { person: PersonView; view: Vi
               <button type="button" onClick={readNow} aria-busy={reading || undefined} disabled={reading}>
                 {reading ? 'Reading it…' : 'Read now'}
               </button>
-              <button type="button" className="link" onClick={() => setStopping(true)}>
+              <button type="button" className="link danger" onClick={() => setStopping(true)}>
                 Stop reading it
               </button>
             </div>

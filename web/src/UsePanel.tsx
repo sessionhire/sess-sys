@@ -189,7 +189,7 @@ function Screens({ screens, picked, onPick }: { screens: UseSummary['screens']; 
           </ul>
           {screens.length > SHOWN && (
             <div className="actions">
-              <button type="button" className="link" onClick={() => setAll(!all)}>
+              <button type="button" className="link quiet" onClick={() => setAll(!all)}>
                 {all ? 'Show fewer' : `Show all ${screens.length}`}
               </button>
             </div>

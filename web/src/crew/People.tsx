@@ -540,7 +540,7 @@ export function PersonForm({
         {submitLabel}
       </button>
       {initial && (
-        <button type="button" onClick={onDone}>
+        <button type="button" className="link quiet" onClick={onDone}>
           Cancel
         </button>
       )}

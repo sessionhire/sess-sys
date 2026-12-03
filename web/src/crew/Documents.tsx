@@ -197,12 +197,12 @@ function DocumentLine({ doc, onChange }: { doc: DocumentView; onChange?: () => v
           </button>
         )}
         {doc.checkedAt && onChange && (
-          <button type="button" className="link" onClick={onChange} aria-label={`Change ${name}'s ${titleInSentence(doc.title)}`}>
+          <button type="button" className="link quiet" onClick={onChange} aria-label={`Change ${name}'s ${titleInSentence(doc.title)}`}>
             Change
           </button>
         )}
         {!removing && onChange && (
-          <button type="button" className="link" onClick={() => setRemoving(true)} aria-label={`Remove ${name}'s ${titleInSentence(doc.title)}`}>
+          <button type="button" className="link quiet" onClick={() => setRemoving(true)} aria-label={`Remove ${name}'s ${titleInSentence(doc.title)}`}>
             Remove
           </button>
         )}
@@ -297,7 +297,7 @@ function DocumentForm({ person, doc, onDone }: { person: PersonView; doc?: Docum
         {late && file ? 'Sending…' : doc ? 'Save' : 'Add document'}
       </button>
       {doc && (
-        <button type="button" onClick={onDone}>
+        <button type="button" className="link quiet" onClick={onDone}>
           Cancel
         </button>
       )}

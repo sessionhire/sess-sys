@@ -440,7 +440,7 @@ function PhotoWords({ photo, onDone }: { photo: JobPhotoView; onDone: () => void
         <button type="submit" className="primary">
           Save
         </button>
-        <button type="button" onClick={onDone}>
+        <button type="button" className="link quiet" onClick={onDone}>
           Cancel
         </button>
       </div>

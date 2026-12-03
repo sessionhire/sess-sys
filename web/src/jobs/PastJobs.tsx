@@ -293,7 +293,7 @@ export function FromPastGig({
             </button>
           )}
           {onCancel && (
-            <button type="button" className="link" onClick={onCancel}>
+            <button type="button" className="link quiet" onClick={onCancel}>
               Cancel
             </button>
           )}

@@ -185,7 +185,7 @@ function ByClient() {
         ))}
       </ul>
       {!all && loaded.data.length > CLIENTS_SHOWN && (
-        <button type="button" className="link" onClick={() => setAll(true)}>
+        <button type="button" className="link quiet" onClick={() => setAll(true)}>
           Show all {loaded.data.length} clients
         </button>
       )}
@@ -419,7 +419,7 @@ function Days({ o, onDays }: { o: RmsOpportunity; onDays: (d: Pick<RmsOpportunit
           <button type="submit" className="primary" disabled={busy || !from || !to || to < from}>
             Save the days
           </button>
-          <button type="button" onClick={() => setOpen(false)}>
+          <button type="button" className="link quiet" onClick={() => setOpen(false)}>
             Cancel
           </button>
         </form>
@@ -620,7 +620,7 @@ function MakeJob({
           <button type="submit" className="primary">
             {taking.length ? `Make job with ${takingWords(lines)}` : 'Make job'}
           </button>
-          <button type="button" className="link" onClick={onCancel}>
+          <button type="button" className="link quiet" onClick={onCancel}>
             Cancel
           </button>
         </div>
@@ -713,7 +713,7 @@ function OntoJob({ view, past, first, onCancel }: { view: View; past: RmsOpportu
           <button type="submit" className="primary" disabled={!job || !taking.length}>
             {taking.length ? `Add ${takingWords(lines)} to quote` : 'Tick lines to add'}
           </button>
-          <button type="button" className="link" onClick={onCancel}>
+          <button type="button" className="link quiet" onClick={onCancel}>
             Cancel
           </button>
         </div>
@@ -843,7 +843,7 @@ export function MatchScreen({ view }: { view: View }) {
               </ul>
             )}
             {list.length > shown && (
-              <button type="button" className="link" onClick={() => setShown(shown + MATCH_PAGE)}>
+              <button type="button" className="link quiet" onClick={() => setShown(shown + MATCH_PAGE)}>
                 Show {Math.min(MATCH_PAGE, list.length - shown)} more of {list.length}
               </button>
             )}
@@ -873,7 +873,7 @@ function MatchRow({ r, jobs, busy, onLink }: { r: RmsMatchRow; jobs: RmsMatches[
           <p>
             For <a href={`#jobs/${encodeURIComponent(r.linked)}`}>{linked?.name ?? 'a job'}</a>
             {linked ? ` · ${daysOf(linked)}` : ''}{' '}
-            <button type="button" className="link" disabled={busy} onClick={() => void onLink([{ opportunityId: o.id, projectId: null }], `Unlinked ${name}.`)}>
+            <button type="button" className="link quiet" disabled={busy} onClick={() => void onLink([{ opportunityId: o.id, projectId: null }], `Unlinked ${name}.`)}>
               Unlink
             </button>
           </p>

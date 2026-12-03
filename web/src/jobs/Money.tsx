@@ -606,7 +606,7 @@ function NewQuote({ view, on, onCancel }: { view: View; on?: string | undefined;
         <button type="submit" className="primary">
           {taking.length ? `Start quote with ${takingWords(offered)}` : 'Start quote'}
         </button>
-        <button type="button" className="link" onClick={onCancel}>
+        <button type="button" className="link quiet" onClick={onCancel}>
           Cancel
         </button>
       </div>

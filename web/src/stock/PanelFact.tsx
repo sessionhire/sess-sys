@@ -98,7 +98,7 @@ export function PanelFact({ m, mayChange }: { m: ModelView; mayChange: boolean }
               <button type="submit" className="primary">
                 Save
               </button>
-              <button type="button" onClick={() => setTyped(undefined)}>
+              <button type="button" className="link quiet" onClick={() => setTyped(undefined)}>
                 Cancel
               </button>
               {m.panel && (

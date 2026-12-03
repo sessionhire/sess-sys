@@ -316,7 +316,7 @@ export function SameProductsCard({ view }: { view: View }) {
       </ul>
       {pairs.length > shown.length && (
         <div className="actions">
-          <button type="button" className="link" onClick={() => setMore(true)}>
+          <button type="button" className="link quiet" onClick={() => setMore(true)}>
             Show all {pairs.length}
           </button>
         </div>
@@ -388,7 +388,7 @@ export function CombineWith({ m, view, onClose }: { m: ModelView; view: View; on
           if (id !== m.id) location.hash = productHref(id)
         }}
       >
-        <button type="button" className="link" onClick={onClose}>
+        <button type="button" className="link quiet" onClick={onClose}>
           Not now
         </button>
       </CombineProductsButton>

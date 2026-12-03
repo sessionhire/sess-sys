@@ -111,7 +111,7 @@ export function DataCard({ view }: { view: View }) {
         </p>
       )}
       {!showing ? (
-        <button type="button" className="link" onClick={() => setOpen(true)}>
+        <button type="button" className="link danger" onClick={() => setOpen(true)}>
           Start fresh…
         </button>
       ) : (

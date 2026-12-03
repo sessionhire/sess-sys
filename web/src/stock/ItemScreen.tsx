@@ -28,6 +28,7 @@ import { dueText, InspectionsCard } from './Inspections.tsx'
 import { CertificatesCard } from './Certificates.tsx'
 import { ItemLog } from './ItemLog.tsx'
 import { CountsOf } from './Counts.tsx'
+import { More } from '../MoreMenu.tsx'
 import { PrintLabels } from './Labels.tsx'
 import { ZebraPrint } from './ZebraPrint.tsx'
 import {
@@ -172,7 +173,7 @@ function Summary({ a, w, view }: { a: AssetView; w: WarehouseView; view: View })
   const reinstate = () => void run(() => client.mutate('asset.reinstate', { id: a.id }))
   // Changing an item is stock's (audit finding 9); printing its label is anyone's.
   const mayChange = useAccess().can('stock')
-  const modes = mayChange ? (['move', 'details', 'label', 'print', 'retire'] as const) : (['print'] as const)
+  const modes = mayChange ? (['print', 'move', 'details'] as const) : (['print'] as const)
   return (
     <section className="card" aria-label="Details">
       <dl className="facts">
@@ -264,12 +265,22 @@ function Summary({ a, w, view }: { a: AssetView; w: WarehouseView; view: View })
           )
         )
       ) : (
+        // Print label is the press an item's page is opened for, so it leads and is the filled one until something is open, when
+        // that form's own button is. A new label and retiring happen once in an item's life: under More (audit of 3 December 2026, U4).
         <div className="actions">
           {modes.map((m) => (
-            <button key={m} type="button" aria-pressed={mode === m} onClick={() => toggle(m)}>
-              {{ move: 'Move', details: 'Change details', label: 'New label', print: 'Print label', retire: 'Retire' }[m]}
+            <button key={m} type="button" className={m === 'print' && !mode ? 'primary' : undefined} aria-pressed={mode === m} onClick={() => toggle(m)}>
+              {{ print: 'Print label', move: 'Move', details: 'Change details' }[m]}
             </button>
           ))}
+          {mayChange && (
+            <More
+              items={[
+                { key: 'label', label: 'New label', onChoose: () => setMode('label') },
+                { key: 'retire', label: 'Retire', onChoose: () => setMode('retire') },
+              ]}
+            />
+          )}
         </div>
       )}
       {!retired && mayChange && mode === 'move' && <Move a={a} w={w} onDone={done} />}
@@ -346,7 +357,7 @@ function Move({ a, w, onDone }: { a: AssetView; w: WarehouseView; onDone: () => 
           <button type="submit" className="primary">
             Move {numberLabel(a)}
           </button>
-          <button type="button" onClick={onDone}>
+          <button type="button" className="link quiet" onClick={onDone}>
             Cancel
           </button>
         </div>
@@ -411,7 +422,7 @@ function Details({ a, w, onDone }: { a: AssetView; w: WarehouseView; onDone: () 
         <button type="submit" className="primary">
           Save
         </button>
-        <button type="button" onClick={onDone}>
+        <button type="button" className="link quiet" onClick={onDone}>
           Cancel
         </button>
       </div>
@@ -483,7 +494,7 @@ function Relabel({ a, w, onDone }: { a: AssetView; w: WarehouseView; onDone: () 
           <button type="submit" className="primary">
             {typed.trim() ? 'Save new label' : `Use ${next}`}
           </button>
-          <button type="button" onClick={onDone}>
+          <button type="button" className="link quiet" onClick={onDone}>
             Cancel
           </button>
         </div>
@@ -527,7 +538,7 @@ function Retire({ a, onDone }: { a: AssetView; onDone: () => void }) {
         <button type="submit" className="primary">
           Retire {numberLabel(a)}
         </button>
-        <button type="button" onClick={onDone}>
+        <button type="button" className="link quiet" onClick={onDone}>
           Cancel
         </button>
       </div>

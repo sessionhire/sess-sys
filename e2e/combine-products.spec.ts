@@ -82,7 +82,8 @@ test('products typed in twice are offered, combined into the one kept, or said n
   // From a product's page, with any other picked by name.
   await push(page.request, [product(`e-${id}`, `Drive Rack ${id}`), product(`f-${id}`, `Session Hire Drive Rack ${id}`)])
   await page.goto(`/#stock/product/e-${id}/details`)
-  await details.getByRole('button', { name: 'Combine with…' }).click()
+  await details.getByRole('button', { name: 'More', exact: true }).click()
+  await details.getByRole('menuitem', { name: 'Combine with…' }).click()
   await details.getByLabel('The same product as').fill(`Session Hire Drive Rack ${id}`)
   await page.getByRole('option', { name: new RegExp(`Session Hire Drive Rack ${id}`) }).click()
   await details.getByRole('radio', { name: new RegExp(`^Session Hire Drive Rack ${id}`) }).check()

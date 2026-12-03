@@ -281,7 +281,7 @@ export function AddTransport({ vans, onAdd, onCancel }: { vans: { id: string; wh
       <button type="button" onClick={() => onAdd(van ? van.what : 'Transport', van ? van.id : null)}>
         Add
       </button>
-      <button type="button" className="link" onClick={onCancel}>
+      <button type="button" className="link quiet" onClick={onCancel}>
         Cancel
       </button>
     </div>
@@ -313,7 +313,7 @@ export function AddPackage({ packages, onAdd, onCancel }: { packages: readonly P
       <button type="button" onClick={() => onAdd(chosen)} disabled={!chosen}>
         Add
       </button>
-      <button type="button" className="link" onClick={onCancel}>
+      <button type="button" className="link quiet" onClick={onCancel}>
         Cancel
       </button>
     </div>
@@ -366,7 +366,7 @@ export function AddCrew({ roles, onAdd, onCancel }: { roles: readonly string[]; 
       <button type="button" onClick={add} disabled={!typed.trim() || !countOk}>
         Add
       </button>
-      <button type="button" className="link" onClick={onCancel}>
+      <button type="button" className="link quiet" onClick={onCancel}>
         Cancel
       </button>
     </div>
@@ -429,7 +429,7 @@ export function JobChangesCard({ changes, quoteId, onTake }: { changes: JobChang
         <button type="button" className="primary" onClick={take}>
           Update the quote
         </button>
-        <button type="button" className="link" onClick={leave}>
+        <button type="button" className="link quiet" onClick={leave}>
           Leave as is
         </button>
       </div>

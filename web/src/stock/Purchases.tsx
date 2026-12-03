@@ -258,7 +258,7 @@ function AskForm({ r, onDone }: { r?: PurchaseView; onDone?: () => void }) {
           {r ? 'Save request' : 'Ask for it'}
         </button>
         {r && (
-          <button type="button" onClick={onDone}>
+          <button type="button" className="link quiet" onClick={onDone}>
             Cancel
           </button>
         )}
@@ -350,7 +350,7 @@ function About({ r }: { r: PurchaseView }) {
                   {r.voters.length ? <p>Its {plural(r.voters.length, 'vote')} go with it.</p> : null}
                 </Confirm>
               ) : (
-                <button type="button" onClick={() => setDoing('remove')}>
+                <button type="button" className="link danger" onClick={() => setDoing('remove')}>
                   Remove from list
                 </button>
               )}

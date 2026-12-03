@@ -99,7 +99,7 @@ export function LateFor({ call, offer, late, inJob = false, onClose }: { call: C
   return (
     <div className="fold">
       <LateForm call={call} booked={[offer]} late={late} inJob={inJob} />
-      <button type="button" className="link" onClick={onClose}>
+      <button type="button" className="link quiet" onClick={onClose}>
         Close
       </button>
     </div>

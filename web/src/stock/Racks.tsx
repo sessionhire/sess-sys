@@ -426,7 +426,7 @@ export function RackCard({ view, r }: { view: View; r: RackView }) {
                 <div className="side">
                   <Pending pending={s.pending} />
                   {mayChange && (
-                    <button type="button" className="link" onClick={() => remove(s)} aria-label={`Take ${shownName(s.model) ?? 'it'} out of the layout`}>
+                    <button type="button" className="link quiet" onClick={() => remove(s)} aria-label={`Take ${shownName(s.model) ?? 'it'} out of the layout`}>
                       Take out
                     </button>
                   )}

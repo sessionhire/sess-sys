@@ -116,7 +116,7 @@ export function MailboxCard({ money }: { money: MoneyView }) {
                   Connect again
                 </a>
               )}
-              <button type="button" className="link" onClick={() => setAsking(true)}>
+              <button type="button" className="link danger" onClick={() => setAsking(true)}>
                 Disconnect
               </button>
             </div>

@@ -138,7 +138,7 @@ export function ReportFault({
         <button type="submit" className="primary">
           {kind === 'missing' ? 'Report missing' : 'Report damage'}
         </button>
-        <button type="button" onClick={onDone}>
+        <button type="button" className="link quiet" onClick={onDone}>
           Cancel
         </button>
       </div>
@@ -340,7 +340,7 @@ function EditFault({ f, onDone }: { f: FaultView; onDone: () => void }) {
         <button type="submit" className="primary">
           Save
         </button>
-        <button type="button" onClick={onDone}>
+        <button type="button" className="link quiet" onClick={onDone}>
           Cancel
         </button>
       </div>
