@@ -109,6 +109,24 @@ test('on a phone a press into a job moves the screen forward and the way up move
   expect(await movesOf(desk)).toEqual([])
 })
 
+test('a press that moves the screen gives way to an address changed straight after it', async ({ browser }) => {
+  // Proves: the browser changes the address for a move a frame or more after the press, once it has its picture of the old
+  // screen. A second change of address in that gap (another press, a place on the bar, a link opened from outside) is the one
+  // that stands: the first press does not land on top of it a moment later.
+  const page = await (await browser.newContext({ viewport: phoneSize })).newPage()
+  await page.goto('/#jobs')
+  await expect(page.getByRole('status')).toHaveText('Up to date')
+  await page.evaluate(() => {
+    document.querySelector<HTMLAnchorElement>('main .job-row')!.click()
+    location.hash = '#stock'
+  })
+  await expect(page.locator('html')).not.toHaveAttribute('data-move')
+  await expect(page).toHaveURL(/#stock$/)
+  await expect(page.locator('.top').getByRole('link', { name: '‹ All jobs' })).toHaveCount(0)
+  await page.waitForTimeout(500)
+  await expect(page).toHaveURL(/#stock$/)
+})
+
 test('on a desk the way up is breadcrumbs, from the area down to the page', async ({ browser }) => {
   // Proves: an item opened from its product says Stock › its product › its number, each above it a link and the item itself the current page; a job's pick list says Jobs › the job › Pick list; Admin's crew list says Menu › Admin › Bring in the crew list; no phone link is drawn.
   const page = await (await browser.newContext({ viewport: deskSize })).newPage()

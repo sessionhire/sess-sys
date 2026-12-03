@@ -71,6 +71,10 @@ against.
 
 - The move cannot be seen in a browser without view transitions; nothing else changes there.
 - The move waits for the new screen to be drawn before it starts, at most 400ms, so a slow screen still changes.
+- Where a move is drawn, the address changes a frame or so after the press, once the browser has its picture of the
+  old screen. If the address changes again in that gap (a second press, a place on the bar, a link opened from
+  outside), the later one stands and the first press is dropped. A browser test that presses a link on a phone waits
+  for the screen it pressed for before it reads the address or goes elsewhere.
 - The text size on an iPhone could only be checked by reading the rule, not on a phone: the number is held between 1
   and 1.3 whatever the phone says, so the worst a wrong reading can do is text 1.3 times the size.
 - A month on a phone is wider than before (31 days at 36px) and scrolls sideways, as it already did.

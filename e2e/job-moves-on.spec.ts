@@ -119,6 +119,8 @@ test('a past quote for a job already here goes on its quote, not on a second job
 
   await office.goto('/#jobs')
   await office.locator('.job-row', { hasText: 'Corrib Arts Week' }).click()
+  // The address follows the press a moment later on a phone, where the screen moves.
+  await expect(office).toHaveURL(/#jobs\/[^/]+/)
   jobId = decodeURIComponent(/#jobs\/([^/]+)/.exec(office.url())![1]!)
 
   await office.goto('/#jobs/money/current-rms/9')

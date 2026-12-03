@@ -242,6 +242,8 @@ test('set aside, printed, sent to a label maker, and put on items by scanning', 
 
   // A run with labels on items can't be cancelled; one set aside by mistake can, and its numbers are never given out again.
   await page.getByRole('region', { name: 'Set aside' }).locator('.job-row', { hasText: roll }).click()
+  // On the run's own page, so the button that isn't there is looked for where it would be.
+  await expect(page).toHaveURL(/#stock\/labels\/.+/)
   await expect(page.getByRole('button', { name: 'Cancel the run' })).toHaveCount(0)
   await page.goto('/#stock/labels')
   await form.getByLabel('How many labels').fill('40')

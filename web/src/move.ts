@@ -65,7 +65,8 @@ export function screenDrawn() {
 
 /**
  * Changes the screen with a move: `go` is what changes the address. Where a
- * move isn't drawn, `go` runs at once and that is all.
+ * move isn't drawn, `go` runs at once and that is all. Where it is, `go` runs
+ * a moment later, and not at all if the address has changed by then.
  */
 export function moveTo(dir: Move, go: () => void) {
   if (!movesDrawn()) return go()
@@ -79,8 +80,12 @@ export function moveTo(dir: Move, go: () => void) {
   const end = () => {
     if (turn === mine) delete root.dataset.move
   }
+  const from = location.href
   try {
     const t = (document as Starts).startViewTransition!(() => {
+      // The browser calls this a frame or more after the press, once it has its picture of the old screen. If the
+      // address changed in between (a second press, a place in the bar, Back), that later move stands and this one is dropped.
+      if (location.href !== from) return
       go()
       return settled
     })
