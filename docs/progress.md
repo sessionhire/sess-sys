@@ -48,6 +48,27 @@ Checked: unit tests for the defaults; browser tests for the fault card and for
 a change typed just before the app is put away; the missing-field run again on
 a bench copy.
 
+**Done (1.283.4, small fixes)**
+
+- A freelancer's page puts the offers still to answer above the ones that
+  ended on the office's side, with one line at the top saying some ended and
+  landing on the first of them. With nothing left to answer, the ended ones
+  are the top of the section as before (ADR 0153, amended).
+- The count on the bell and the Crew tab had taken the trophy badge's width
+  (both are `.badge`), so it was 40px wide and covered the bell. The trophy's
+  size now applies only to trophies, and the counts take the design system's
+  badge padding.
+- The second choice under Next in a job's head is a link, and the link's own
+  padding left its words a pixel from its edge, two pixels under the button.
+- Hints for an item's number show a stock code (0123-004).
+- The focus ring on a job's tabs is drawn inside the tab, where the strip's
+  sideways scroll had clipped it.
+- The line under a planner block is in the secondary ink at the caption's
+  size (4.29:1 at under 11px before, 6.4:1 at 13px now).
+
+Checked: measured each on a bench copy at phone and desk widths; a server test
+for the order of offers; the full suite in the pull request's checks.
+
 **Waiting on**
 
 - Colly: in Railway, shserver › Settings › Deploy, set Overlap to 10 seconds

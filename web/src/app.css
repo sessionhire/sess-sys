@@ -818,7 +818,7 @@ button[aria-busy='true']:not(.who, .past-job, .personas button) > :is(.icon, .ne
 .notices-button { position: relative; flex: none; display: grid; place-items: center; width: 44px; min-height: 44px; border-radius: var(--radius-control); color: var(--muted); }
 .notices-button .icon { width: 22px; height: 22px; }
 .notices-button[aria-current='page'] { color: var(--ink); }
-.notices-button .badge { position: absolute; top: 2px; right: 0; display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 var(--ds-space-2); border-radius: var(--radius-full); background: var(--accent-fill); color: var(--on-accent); font-size: var(--text-pill); font-weight: 800; line-height: 1; box-shadow: 0 0 0 2px var(--bg); }
+.notices-button .badge { position: absolute; top: 2px; right: 0; display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 var(--ds-space-1); border-radius: var(--radius-full); background: var(--accent-fill); color: var(--on-accent); font-size: var(--text-pill); font-weight: 800; line-height: 1; box-shadow: 0 0 0 2px var(--bg); }
 @media (hover: hover) {
   .notices-button:hover { background: var(--ds-wash-hover); color: var(--ink); }
 }
@@ -1110,7 +1110,9 @@ dialog.palette::backdrop { transition: opacity var(--ds-duration-slow) var(--ds-
   --tier-platinum: #9ad8e6;
   --tier-mark: #1d1a17;
 }
-.badge { position: relative; display: inline-grid; place-items: center; flex: none; inline-size: 40px; block-size: 44px; --metal: var(--line); }
+/* Only the trophy (it always says its tier): a count on the bell or a tab is a .badge too, and took this width (audit of
+   3 December 2026, B2). */
+.badge[data-tier] { position: relative; display: inline-grid; place-items: center; flex: none; inline-size: 40px; block-size: 44px; --metal: var(--line); }
 .badge[data-size='large'] { inline-size: 56px; block-size: 60px; }
 .badge svg { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; overflow: visible; }
 .badge-plate { fill: var(--metal); stroke: var(--metal); stroke-width: 2; stroke-linejoin: round; }

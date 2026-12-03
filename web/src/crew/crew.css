@@ -13,7 +13,7 @@ body:has(.foot-dock:not(:empty)) { padding-bottom: calc(68px + 112px + env(safe-
 /* The current tab is white on accent-fill, 5.7:1; on the brand red it was 4.0:1 (audit finding 22). */
 .tabs a[aria-current='page'] { background: var(--accent-fill); color: var(--on-accent); }
 /* Answers waiting for the office, on the Crew tab (audit finding 9), on the picture's shoulder. */
-.tabs .badge { position: absolute; top: var(--ds-space-half); left: calc(50% + 6px); display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 var(--ds-space-2); border-radius: var(--radius-full); background: var(--accent-fill); color: var(--on-accent); font-size: var(--text-pill); font-weight: 800; line-height: 1; box-shadow: 0 0 0 2px var(--panel); }
+.tabs .badge { position: absolute; top: var(--ds-space-half); left: calc(50% + var(--ds-space-2)); display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 var(--ds-space-1); border-radius: var(--radius-full); background: var(--accent-fill); color: var(--on-accent); font-size: var(--text-pill); font-weight: 800; line-height: 1; box-shadow: 0 0 0 2px var(--panel); }
 .tabs a[aria-current='page'] .badge { background: var(--on-accent); color: var(--accent-fill); box-shadow: 0 0 0 2px var(--accent-fill); }
 /* On a desk (900px and up, ADR 0036) the same five go down the left, a picture beside each word, always in view: the design system's expanded rail. The page moves over for it. */
 @media (min-width: 900px) {

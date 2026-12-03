@@ -259,6 +259,20 @@ const answerLine = (j: Pick<PageData['jobs'][number], 'offer'>, staff: boolean, 
 const ENDED_TEXT: Record<EndedBy, string> = ENDED_WORDS
 
 /**
+ * One line at the top of "Offers waiting on you" when offers ended on the office's side while others still wait for an
+ * answer (audit of 3 December 2026, U6). What waits on the reader goes first, since an offer to several people goes to
+ * whoever answers, and three ended cards had pushed the one to answer a screen and a half down a phone. The line keeps the
+ * news at the top, as ADR 0153 asks, and lands on the first ended card under the live ones. One ended offer is named;
+ * more are counted. Drawn as a "Since you said yes" line, which is the same news about a booking.
+ */
+function endedNote(ended: readonly Ending[]): string {
+  const [first] = ended
+  if (!first) return ''
+  const what = ended.length === 1 ? `<b>${h(first.call.project)}</b> ${h(ENDED_TEXT[first.end.by].toLowerCase())}` : `<b>${ended.length} other offers</b> ended`
+  return `<p class="since-list ended-note"><a href="#o-${h(first.offer.id)}">${what} ›</a></p>`
+}
+
+/**
  * The way out of a job they said yes to (audit finding 10), folded away so
  * it's never pressed by accident: a note and one button, in a form of its
  * own so the day picker and the rate stay out of it. "Can't make it" on the
@@ -1067,8 +1081,10 @@ export function renderPage(d: PageData): string {
     return j.offer.status === 'cancelled' && end?.held && isNews(new Date(end.at), { days: j.offer.days, callTime: j.call.callTime }, d.now) ? [{ ...j, end }] : []
   })
   // Offers that were waiting on them and ended on the office's side, filled, withdrawn or the job stopped, said in their place
-  // the same way (ADR 0153; audit of 12 November 2026, finding 8), so the page they open after Google's cancellation says why
-  // at the top. Their own No or Can't make it is theirs, and only in the list of what ended.
+  // the same way (ADR 0153; audit of 12 November 2026, finding 8), so the page they open after Google's cancellation says why.
+  // With nothing left to answer they are the top of the section; with offers still to answer, those come first and one line
+  // above them says some ended (audit of 3 December 2026, U6). Their own No or Can't make it is theirs, and only in the list
+  // of what ended.
   const endedWaiting: Ending[] = d.jobs.flatMap((j) => {
     const end = d.ended.get(j.offer.id)
     const days = j.offer.days.length ? j.offer.days : eachDay(j.call.start, j.call.end)
@@ -1112,9 +1128,10 @@ ${d.demo ? `<p class="demo-bar" role="note"><span>Seeing it as <b>a freelancer</
 
   <section id="offers">
     <h2>Offers waiting on you</h2>
-    ${endedWaiting.map((j) => endedCard(d, j, j.end)).join('')}
-    ${waiting.length ? offers(d, waiting) : `<p class="empty">Nothing ${endedWaiting.length ? 'else ' : ''}waiting right now.</p>`}
+    ${waiting.length ? `${endedNote(endedWaiting)}${offers(d, waiting)}` : ''}
     ${waiting.some((j) => d.invites?.offers.has(j.offer.id)) ? invitesNote(d) : ''}
+    ${endedWaiting.map((j) => endedCard(d, j, j.end)).join('')}
+    ${waiting.length ? '' : `<p class="empty">Nothing ${endedWaiting.length ? 'else ' : ''}waiting right now.</p>`}
   </section>
 
   ${sinceYes(d, booked, ending)}

@@ -209,7 +209,9 @@ a.blk { color: inherit; text-decoration: none; }
   a.blk:hover b { text-decoration: underline; }
 }
 a.blk:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.plan .blk small { color: var(--muted); }
+/* The secondary ink at the caption's size: the tertiary at under 11px was 4.29:1 on a block in the dark (audit of 3 December
+   2026, B5). */
+.plan .blk small { color: var(--on-line); font-size: var(--text-hint); }
 .plan .blk.short small, .plan .blk.stray small { color: var(--warn); }
 .plan .month .blk { padding: var(--ds-space-1) 0; place-items: center; align-content: center; min-height: 1.9rem; font-weight: 700; font-size: var(--text-pill); border-radius: 4px; box-shadow: none; }
 .plan .month .blk.solid:not(.stray) { border-width: 1px 1px 1px 3px; }
@@ -956,6 +958,9 @@ a.blk:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
   .app .part-tabs [role='tab']:hover { color: var(--ink); }
 }
 .app .part-tabs [role='tab'][aria-selected='true'] { color: var(--ink); border-bottom-color: var(--accent); }
+/* The strip scrolls sideways, so it clips what is drawn outside a tab: the focus ring goes flush inside, as on any dense bar
+   (audit of 3 December 2026, B4). */
+.app .part-tabs [role='tab']:focus-visible { outline-offset: calc(-1 * var(--ds-size-focus-ring)); }
 .part-count { font-weight: 600; font-variant-numeric: tabular-nums; }
 .job-part { display: grid; gap: var(--ds-space-4); min-width: 0; }
 .jobs .phase-crew { margin: 0; }

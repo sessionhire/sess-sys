@@ -361,7 +361,7 @@ function TrackerRow({ t, view }: { t: TrackerView; view: View }) {
           <form className="paste-pin" onSubmit={putOn} aria-label={`Put ${t.label} on an item`}>
             <label className="field">
               Put it on item number
-              <input value={number} onChange={(e) => setNumber(e.target.value)} placeholder="SH-000123" autoComplete="off" />
+              <input value={number} onChange={(e) => setNumber(e.target.value)} placeholder="0123-004" autoComplete="off" />
             </label>
             <button type="submit" disabled={!number.trim()}>
               Put it on
