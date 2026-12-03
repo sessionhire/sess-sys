@@ -32,7 +32,7 @@ export const CHANGELOG: readonly Release[] = [
     date: '2026-12-03',
     title: 'A move between screens you can see',
     what: 'When you open a job, a client or a product on a phone, the new screen now slides in across the whole width, over the one you were on, and the way back slides it off again. As first made this morning it moved only a finger’s width in a quarter of a second, which on a real phone was over before anyone could see it. It takes the same time as before, the bars at the top and the foot stay still, and a phone set to reduce motion still gets a fade.',
-    prs: [],
+    prs: [531],
     adrs: [242],
   },
   {
