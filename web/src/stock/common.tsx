@@ -301,7 +301,7 @@ export function PutByNumber({ w, heading, label, button, why, to, done }: {
           <input
             value={number}
             onChange={(e) => setNumber(e.target.value)}
-            placeholder="e.g. SH-000123"
+            placeholder="e.g. 0123-004"
             autoComplete="off"
             autoCapitalize="characters"
             enterKeyHint="done"

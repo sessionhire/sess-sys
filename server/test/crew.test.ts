@@ -1047,6 +1047,31 @@ describe('booking rules', () => {
     expect(cardOf(page.body, o.id)).not.toContain('<form')
     expect(page.body).toContain('Nothing else waiting right now')
   })
+
+  it('puts the offers still to answer above the ones that ended, with one line at the top saying some ended', async () => {
+    // Proves: what waits on them comes first (audit of 3 December 2026, U6). Three ended cards used to sit above the one to answer.
+    const app = await server()
+    const aoife = await person(app, 'Aoife Byrne')
+    const live = await offer(app, await call(app, { project: 'Harbour Lights' }), aoife.id)
+    const gone = await offer(app, await call(app, { project: 'Vicar Street' }), aoife.id)
+    await send(app, 'offer.cancel', { id: gone.id })
+    const section = (body: string) => body.slice(body.indexOf('<h2>Offers waiting on you</h2>'), body.indexOf('</section>', body.indexOf('<h2>Offers waiting on you</h2>')))
+    const one = section((await app.inject({ method: 'GET', url: `/f/${aoife.linkToken}` })).body)
+    // One ended offer is named in the line, which lands on its card.
+    expect(one).toContain(`<p class="since-list ended-note"><a href="#o-${gone.id}"><b>Vicar Street</b> withdrawn by the office ›</a></p>`)
+    const order = (body: string) => [body.indexOf('ended-note'), body.indexOf(`id="o-${live.id}"`), body.indexOf(`id="o-${gone.id}"`)]
+    expect(order(one)).toEqual([...order(one)].sort((a, b) => a - b))
+    expect(order(one).every((at) => at > 0)).toBe(true)
+    expect(one).not.toContain('waiting right now')
+    expect(cardOf(one, gone.id)).toContain('<h3><span class="news">Withdrawn by the office</span> Vicar Street</h3>')
+
+    // More than one is counted, and the line lands on the first of them.
+    const also = await offer(app, await call(app, { project: 'Olympia' }), aoife.id)
+    await send(app, 'offer.cancel', { id: also.id })
+    const two = section((await app.inject({ method: 'GET', url: `/f/${aoife.linkToken}` })).body)
+    expect(two).toMatch(/<p class="since-list ended-note"><a href="#o-[^"]+"><b>2 other offers<\/b> ended ›<\/a><\/p>/)
+    expect(two.indexOf(`id="o-${live.id}"`)).toBeLessThan(two.indexOf(`id="o-${also.id}"`))
+  })
 })
 
 /**

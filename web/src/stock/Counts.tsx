@@ -480,7 +480,7 @@ function Counting({ view, d }: { view: View; d: CountDraft }) {
             type="search"
             enterKeyHint="go"
             autoComplete="off"
-            placeholder="SH-000123"
+            placeholder="0123-004"
             value={typed}
             onChange={(e) => setTyped(e.target.value)}
             aria-label="Number or serial"

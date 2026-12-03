@@ -28,6 +28,13 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.283.4',
+    date: '2026-12-03',
+    title: 'Offers to answer come first on a freelancer’s link, and five small fixes',
+    what: 'On a freelancer’s own page, the offers still waiting for an answer are now above the ones that were filled or withdrawn, with one line at the top saying some ended. Before, three ended offers could sit above the one to answer. The count on the bell and on the Crew tab is now a small round mark on the corner, where it was wide enough to cover the bell. On a job, the second choice under the Next button has room round its words and a little space above it. The boxes for typing an item’s number now show a stock code, 0123-004, as their example. The outline on a job’s tabs when using a keyboard is no longer cut off at the top and bottom. The small line under each block in the week planner is larger and easier to read in the dark.',
+    prs: [525],
+  },
+  {
     version: '1.283.3',
     date: '2026-12-03',
     title: 'One broken screen no longer takes the whole app with it',

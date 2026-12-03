@@ -2,6 +2,12 @@
 
 - **Status:** accepted
 - **Date:** 12 November 2026
+- **Amended:** 3 December 2026, from the audit of that day (finding U6):
+  point 6's card is at the top of "Offers waiting on you" only when nothing
+  there still waits for an answer. With offers still to answer, those come
+  first, since an offer to several people goes to whoever answers, and one
+  line above them says some ended ("Olympia filled by someone else", or
+  "3 other offers ended") and lands on the first ended card under them.
 - **Asked for by:** Colly, 12 November 2026, who answered the seven
   questions of the [audit of crew offers](../audit-crew-offers-2026-11-12.md)
   with "Go with yours". This is question 4 ("Tell people when they're

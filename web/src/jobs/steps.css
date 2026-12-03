@@ -106,7 +106,9 @@
 .next-dock .line { grid-column: 1 / -1; margin: 0; font-size: var(--text-small); color: var(--muted); }
 .next-dock .line b { color: var(--ink); }
 .app .next-dock .primary { min-height: 48px; padding-inline: var(--ds-space-4); font-size: var(--text-body); white-space: nowrap; text-align: center; justify-content: center; }
-.app .next-dock .second { font-size: var(--text-small); }
+/* Drawn as a link in the head and a button in the foot: the quiet button's side padding either way, where a link's own (none)
+   left its words a pixel from its edge (audit of 3 December 2026, B1). */
+.app .next-dock .second { padding: 0 var(--ds-space-3); font-size: var(--text-small); }
 /* Nothing to press: one quiet line of words under the stage line, not a box shaped like a button that isn't there (review of 11
    November 2026, finding 19). */
 .next-dock .rest { grid-column: 1 / -1; margin: 0; color: var(--muted); font-size: var(--text-small); }
@@ -159,6 +161,8 @@
   /* A long label wraps inside its button rather than running out of the dock over the job's stage line (review of 11 November
      2026, finding 2). */
   .app .page-head .next-dock .primary { white-space: normal; }
+  /* Under the button, a step's space from it rather than the hair between the line and the button (B1). */
+  .page-head .next-dock .primary + .second { margin-top: calc(var(--ds-space-2) - var(--ds-space-half)); }
 }
 /* A phone: the dock is in the foot (foot.tsx), over the places, one footer: the button full width with its words centred. */
 /* The quiet second choice sits beside it on the same row, so the dock keeps a row less of the screen (audit, 5 November 2026,

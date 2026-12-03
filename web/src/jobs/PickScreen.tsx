@@ -319,7 +319,7 @@ function Pick({ view, job }: { view: View; job: JobView }) {
               enterKeyHint="go"
               autoComplete="off"
               // An example that fits at phone width, where a sentence was cut short (audit, 20 October 2026, finding 95).
-              placeholder="SH-000123"
+              placeholder="0123-004"
               value={typed}
               onChange={(e) => setTyped(e.target.value)}
               aria-label="Number or serial"
