@@ -121,6 +121,12 @@ export const LIVE_BEAT_MS = 25_000
  * uptime checks made two lines each, and the ones worth reading were lost among them.
  */
 export const SLOW_REQUEST_MS = 1_000
+/**
+ * How long the database may go without answering before the uptime check says so (audit of 3 December 2026, R7). A
+ * minute: longer than a connection that timed out once or a database waking from sleep, shorter than anyone waits to
+ * be told the app is down.
+ */
+export const UP_GRACE_MS = 60_000
 
 export interface AppOptions {
   db: Db
@@ -528,10 +534,17 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
     }
   })
 
-  // For uptime checks every few minutes: answers without asking the database
-  // anything, so the checks don't keep Neon awake (and billing) all night.
+  // For uptime checks every minute: answers without asking the database anything, so the checks don't keep Neon awake
+  // (and billing) all night. It still says when the database is down: every query the server makes anyway leaves a note
+  // of whether it was answered (db.ts, reachWatch), and after UP_GRACE_MS of nothing but failures this answers 503, so
+  // the check raises its alert (the outage of 29 November 2026 went unseen for the eight minutes the server was up and
+  // the database wasn't). Only while it is failing does it ask the database one small thing, to be sure it still is.
   app.get('/api/up', { config: { public: true } }, async (_req, reply) => {
     reply.header('cache-control', 'no-store')
+    const reach = await db.reach?.recheck()
+    if (reach?.failingSince && Date.now() - Date.parse(reach.failingSince) >= UP_GRACE_MS) {
+      return reply.code(503).send({ ok: false, database: 'unreachable', since: reach.failingSince })
+    }
     return { ok: true }
   })
 

@@ -28,6 +28,13 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.283.2',
+    date: '2026-12-03',
+    title: 'The app waits for its database, and the alert knows when it is down',
+    what: 'If the database is not answering when the app’s server starts, the server now waits and starts the moment it is back. Before, it gave up, which is how the app stayed down for three hours on 29 November. The uptime alert can now tell when the database is down, not only the server. An update going live no longer drops the few requests under way at that moment. Three of the packages the server is built on are brought up to date for their security fixes. From the audit of 3 December.',
+    prs: [523],
+  },
+  {
     version: '1.283.1',
     date: '2026-12-02',
     title: 'Kit from a quote no longer listed twice',

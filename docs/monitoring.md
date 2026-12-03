@@ -133,5 +133,21 @@ each, and whether the server runs the newest version merged into main.
 - To switch reporting off, remove `SENTRY_DSN`. Phones stop reporting the
   next time they open the app with signal.
 - The health check at `/api/health` still asks the database, and Railway
-  uses it on each deploy. Sentry uses `/api/up`, which doesn't, so its
-  checks every minute don't keep the database awake.
+  uses it on each deploy (set in the service's **Settings › Deploy ›
+  Healthcheck Path**; the path in `railway.json` alone was not applied, see
+  the audit of 3 December 2026). Sentry uses `/api/up`, which doesn't, so
+  its checks every minute don't keep the database awake.
+- `/api/up` still says when the database is down. Every query the server
+  makes anyway leaves a note of whether it was answered; after a minute of
+  nothing but failures `/api/up` answers 503, and Sentry raises its issue
+  after three of those in a row. Only while it is failing does `/api/up`
+  ask the database one small thing, at most every 20 seconds, to be sure it
+  still is. A quiet night with nobody using the app makes no queries and
+  raises nothing.
+- The server waits for the database at start-up, trying again after 1, 2, 4
+  … up to 30 seconds, for as long as it takes. A deploy made while the
+  database is down fails its health check and leaves the running copy in
+  place.
+- When Railway tells a copy to stop, it keeps answering for 5 seconds
+  (`STOP_LINGER_MS` to change it) before it closes, so requests already on
+  their way to it are answered.

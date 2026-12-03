@@ -7,7 +7,7 @@ import { gunzipSync } from 'node:zlib'
 import * as Sentry from '@sentry/node'
 import { newId, redact } from '@sh/shared'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
-import { buildApp } from '../src/app.ts'
+import { buildApp, UP_GRACE_MS } from '../src/app.ts'
 import { Backups } from '../src/backup/service.ts'
 import { dirStore, type BackupStore } from '../src/backup/store.ts'
 import { pgliteDb, type Db } from '../src/db.ts'
@@ -96,6 +96,32 @@ describe('uptime checks', () => {
     expect(up.statusCode).toBe(200)
     expect(up.json()).toEqual({ ok: true })
     expect(up.headers['cache-control']).toBe('no-store')
+  })
+
+  it('are told when the database has not answered for a minute', async () => {
+    // Proves: the check that said "up" all through the database refusing connections (29 November 2026) now fails,
+    // from what the server's own queries found, and is well again the moment one is answered (audit of 3 December 2026, R7).
+    const db = await database()
+    let state: { failingSince?: string; problem?: string } = {}
+    let rechecks = 0
+    const app = await server({ ...db, reach: { state: () => state, recheck: async () => (rechecks++, state) } })
+    expect((await app.inject({ method: 'GET', url: '/api/up' })).statusCode).toBe(200)
+
+    // Failing for a few seconds (a connection that timed out once) is not an outage.
+    state = { failingSince: new Date(Date.now() - UP_GRACE_MS / 2).toISOString(), problem: 'connect ECONNREFUSED' }
+    expect((await app.inject({ method: 'GET', url: '/api/up' })).statusCode).toBe(200)
+
+    state = { failingSince: new Date(Date.now() - UP_GRACE_MS - 1_000).toISOString(), problem: 'connect ECONNREFUSED' }
+    const down = await app.inject({ method: 'GET', url: '/api/up' })
+    expect(down.statusCode).toBe(503)
+    expect(down.json()).toEqual({ ok: false, database: 'unreachable', since: state.failingSince })
+    expect(down.headers['cache-control']).toBe('no-store')
+    // What the database said stays in the server's log, not on a public address.
+    expect(down.body).not.toContain('ECONNREFUSED')
+
+    state = {}
+    expect((await app.inject({ method: 'GET', url: '/api/up' })).statusCode).toBe(200)
+    expect(rechecks).toBe(4)
   })
 })
 
