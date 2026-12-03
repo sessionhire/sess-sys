@@ -69,6 +69,23 @@ a bench copy.
 Checked: measured each on a bench copy at phone and desk widths; a server test
 for the order of offers; the full suite in the pull request's checks.
 
+**Done (1.283.5, content first on a phone, [ADR 0238](adr/0238-content-first-on-a-phone.md))**
+
+- A page under an area (Repairs, Testing, Clients, Leave and the rest) shows
+  its way back and its title on a phone, not the area's row of views and the
+  "Also here" line again: 256px of Stock's screen on each of them.
+- "Also here" is one line on a phone, scrolled sideways, with the fade at the
+  edge that has more.
+- The departments on the catalogue and on Repairs are pills in Filter, as the
+  Jobs list's are, with a chip under Filter for the one that is on.
+- The line about bringing in the crew list is inside New person.
+- At 390 by 844 on the bench copy: Stock's first screen shows three products
+  where it showed none; the first repair is 420px down (about 750px before);
+  the first person 610px down (709px before). Nothing changes from 900px.
+
+Checked: browser tests for the row, the way back and the pills; before and
+after pictures at phone width; the desk width unchanged.
+
 **Waiting on**
 
 - Colly: in Railway, shserver › Settings › Deploy, set Overlap to 10 seconds

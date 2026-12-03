@@ -85,8 +85,10 @@ test('Stock › Vehicles lists the vans and their checks, and a van off the road
   // The server keeps registrations in capitals.
   await expect(phone.locator('.facts')).toContainText('06-D-1234')
   await expect(phone.getByRole('region', { name: 'Checks' }).locator('.due.overdue')).toContainText('CVRT')
-  await ready(phone, '#stock/vehicles')
+  // Counted on Stock's row, which a phone shows on Stock's own views.
+  await ready(phone, '#stock')
   await expect(row.getByRole('link', { name: 'Vehicles' })).toHaveText('Vehicles 1')
+  await ready(phone, '#stock/vehicles')
   await expect(phone.locator('.vehicle-row', { hasText: 'Old Van' })).toContainText("CVRT run out: it can't be booked until updated.")
 })
 

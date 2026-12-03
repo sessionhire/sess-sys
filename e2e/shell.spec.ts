@@ -31,7 +31,7 @@ async function ready(page: Page, hash: string) {
 }
 
 test('on a phone an area row is one line that scrolls, counts stand apart, and the strip is a thumb high', async ({ browser }) => {
-  // Proves: the views of Stock, Jobs and Crew stay one line at 390px (ADR 0082): the current page is in view, the row scrolls to the last, and the edge with more past it fades, so no page is hidden with nothing to say so (audit P2 23); the area's other places are on a line under it, wrapping, every one on the screen (review of 11 November 2026, finding 8); a count has a gap before it ("Calls 4", not "Calls4"); the "On this screen" parts are 44px tall and drawn without the row's box.
+  // Proves: the views of Stock, Jobs and Crew stay one line at 390px (ADR 0082): the current page is in view, the row scrolls to the last, and the edge with more past it fades, so no page is hidden with nothing to say so (audit P2 23); the area's other places are on one line under it that scrolls the same way, the edge with more past it faded and the last one reached by scrolling (review of 11 November 2026, finding 8; audit of 3 December 2026, U1), and a page under the area shows neither on a phone, only its way back and its title; a count has a gap before it ("Calls 4", not "Calls4"); the "On this screen" parts are 44px tall and drawn without the row's box.
   const page = await (await browser.newContext({ viewport: phoneSize })).newPage()
   for (const [hash, label, current, last, also] of [
     ['#stock/places', 'Stock pages', 'Places', 'Racks', 'Purchase list'],
@@ -48,11 +48,23 @@ test('on a phone an area row is one line that scrolls, counts stand apart, and t
     if (more) expect(await row.getAttribute('data-more')).not.toBe('')
     await row.getByRole('link', { name: last }).scrollIntoViewIfNeeded()
     await expect(row.getByRole('link', { name: last })).toBeInViewport({ ratio: 1 })
-    // The other places wrap rather than run off the edge.
-    const right = await nav.locator('.views-more').evaluate((p) => Math.max(...[...p.querySelectorAll('a')].map((a) => a.getBoundingClientRect().right)))
-    expect(right, `${label}'s other places on the screen`).toBeLessThanOrEqual(phoneSize.width)
-    await expect(nav.locator('.views-more').getByRole('link', { name: also })).toBeVisible()
+    // The other places are one line too, however many: it scrolls sideways, says so at the edge, and reaches the last of them.
+    const others = nav.locator('.views-more')
+    const lines = await others.evaluate((el) => new Set([...el.querySelectorAll('a')].map((a) => Math.round(a.getBoundingClientRect().top))).size)
+    expect(lines, `${label}'s other places on one line`).toBe(1)
+    if (await others.evaluate((el) => el.scrollWidth > el.clientWidth)) expect(await others.getAttribute('data-more')).not.toBe('')
+    await others.getByRole('link', { name: also }).scrollIntoViewIfNeeded()
+    await expect(others.getByRole('link', { name: also })).toBeInViewport({ ratio: 1 })
   }
+  // A page under an area, on a phone: the way back and the title, and no row; at a desk the row is there.
+  await ready(page, '#stock/repairs')
+  await expect(page.getByRole('heading', { name: 'Repairs', level: 1 })).toBeVisible()
+  await expect(page.getByRole('navigation', { name: 'Stock pages' })).toBeHidden()
+  await expect(page.getByRole('link', { name: 'All stock' })).toBeVisible()
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await expect(page.getByRole('navigation', { name: 'Stock pages' }).getByRole('link', { name: /^Repairs/ })).toHaveAttribute('aria-current', 'page')
+  await page.setViewportSize(phoneSize)
+  await ready(page, '#crew')
   // The Calls count, apart from its word.
   const calls = page.getByRole('navigation', { name: 'Crew pages' }).getByRole('link', { name: /^Calls/ })
   const gap = await calls.evaluate((a) => {

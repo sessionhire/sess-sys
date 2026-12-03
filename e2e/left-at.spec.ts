@@ -66,6 +66,11 @@ test('on a phone, back from a job opened from Week is Week, by the way up and by
   await expect(page.locator('.top .up-link')).toHaveText('‹ All jobs')
   await expect(page.locator('.top .up-link')).toHaveAttribute('href', week)
 
+  // A page under Jobs has no row of views on a phone (audit of 3 December 2026, U1): the way up is the way back to them.
+  await expect(page.getByRole('navigation', { name: 'Jobs pages' })).toBeHidden()
+  await page.locator('.top .up-link').click()
+  await expect.poll(() => hashOf(page)).toBe(week)
+
   // List chosen again: back to the list from then on.
   await page.getByRole('navigation', { name: 'Jobs pages' }).getByRole('link', { name: 'List' }).click()
   await expect(tab).toHaveAttribute('href', '#jobs')

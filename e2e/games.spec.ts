@@ -79,6 +79,7 @@ test('each game opens from its hiding place, and from its name in search', async
 
   // Stock: a department's chip, held, is Load-out rush, and the list isn't filtered by it.
   await page.goto('/#stock')
+  await page.getByRole('region', { name: 'Catalogue' }).getByRole('button', { name: 'Filter' }).click()
   const chip = page.getByRole('group', { name: 'Department' }).getByRole('button', { name: /^Audio/ })
   await hold(page, chip)
   await opened(page, 'Load-out rush')

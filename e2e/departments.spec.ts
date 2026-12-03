@@ -183,9 +183,10 @@ test('a head of department is told what is hidden for their role, and never show
   await expect(page.getByText("Your role doesn't see crew rates, so the amounts are hidden")).toBeVisible()
   await expect(page.getByRole('group', { name: 'To approve' })).toHaveCount(0)
   await expect(page.getByRole('group', { name: 'Waiting on the office' }).getByRole('heading')).toHaveText(/^Waiting on the office \(\d+\)$/)
-  await expect(page.getByRole('navigation', { name: 'Crew pages' }).getByRole('link', { name: /^Timesheets/ })).toHaveText('Timesheets')
   await expect(page.locator('main')).not.toContainText('NaN')
   await expect(page.locator('main')).not.toContainText('€')
+  await page.goto('/#crew/people')
+  await expect(page.getByRole('navigation', { name: 'Crew pages' }).getByRole('link', { name: /^Timesheets/ })).toHaveText('Timesheets')
 
   // You says what this role reads.
   await page.goto('/#me')
@@ -211,11 +212,14 @@ test("a head's own department is where Stock's lists and counts and the job's cr
   await expect(page.getByRole('heading', { level: 1, name: 'Home' })).toBeVisible()
 
   // Stock's row counts Lighting's kit, as the lists it opens start on it: one of the company's two repairs, and the test it failed.
-  await page.goto('/#stock/repairs')
+  // The row is on Stock's own views on a phone; a page under Stock has the way back to them (audit of 3 December 2026, U1).
+  await page.goto('/#stock')
   const row = page.getByRole('navigation', { name: 'Stock pages' })
   const rowRepairs = row.getByRole('link', { name: /^Repairs/ })
+  const up = page.locator('.top .up-link')
   await expect(rowRepairs).toHaveText('Repairs 1')
   await expect(row.getByRole('link', { name: /^Testing/ })).toHaveText('Testing 1')
+  await rowRepairs.click()
   const repairs = page.getByRole('region', { name: 'Repairs open' })
   const repairsHead = repairs.getByRole('heading', { name: /^Repairs open/ })
   await expect(repairsHead).toHaveText('Repairs open (1)')
@@ -232,18 +236,20 @@ test("a head's own department is where Stock's lists and counts and the job's cr
   await expect(repairs).not.toContainText('Showing Lighting only.')
 
   // Kit short starts on Lighting's kit too: the moving heads the arts week would be short of, not Audio's speakers.
-  await row.getByRole('link', { name: 'Catalogue' }).click()
+  await up.click()
+  await expect(row.getByRole('link', { name: 'Catalogue' })).toHaveAttribute('aria-current', 'page')
   const short = page.getByRole('region', { name: 'Kit short' })
   await expect(short).toContainText('Showing Lighting only.')
   await expect(short).toContainText('Robe Spiider')
   await expect(short).not.toContainText('d&b Y10P')
   // Opened again from the row, Repairs starts on Lighting's once more: the row's number is the list's as it opens.
-  await rowRepairs.click()
   await expect(rowRepairs).toHaveText('Repairs 1')
+  await rowRepairs.click()
   await expect(repairsHead).toHaveText('Repairs open (1)')
   await expect(repairs).toContainText('Showing Lighting only.')
 
   // So does Testing.
+  await up.click()
   await row.getByRole('link', { name: /^Testing/ }).click()
   const due = page.getByRole('region', { name: 'Inspections due' })
   await expect(due).toContainText('Showing Lighting only.')

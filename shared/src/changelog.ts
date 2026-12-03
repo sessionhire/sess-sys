@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.283.5',
+    date: '2026-12-03',
+    title: 'On a phone, the list starts sooner',
+    what: 'On a phone, Stock now shows products on its first screen, where the links and the department buttons used to fill it. The other places under Stock, Jobs and Crew (“Also here”) are one line you slide sideways, not three. The departments on the catalogue and on Repairs are inside Filter, and one that is on shows under it with a cross to take it off. Pages under an area, such as Repairs, Testing, Clients or Leave, show only the way back and their title on a phone, so what they list starts at the top. The line about bringing in the crew list from a spreadsheet is now inside New person. Nothing changes on a computer.',
+    prs: [526],
+    adrs: [238],
+  },
+  {
     version: '1.283.4',
     date: '2026-12-03',
     title: 'Offers to answer come first on a freelancer’s link, and five small fixes',

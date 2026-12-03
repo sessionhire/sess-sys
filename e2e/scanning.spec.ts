@@ -250,7 +250,8 @@ test('testing a batch holds each pass for five seconds with Undo; a second read,
   // Leaving the screen while one is held records it at once: only Undo drops a pass.
   await typeIn(b!)
   await expect(held).toContainText(`Passed: ${b}`)
-  await page.getByRole('navigation', { name: 'Stock pages' }).getByRole('link', { name: 'Catalogue' }).click()
+  // Leaving by the way back, which is how a phone leaves a page under Stock.
+  await page.locator('.top .up-link').click()
   await page.getByLabel('Find').fill(b!)
   await expect(page.getByRole('heading', { level: 1, name: b })).toBeVisible()
   await page.getByRole('tab', { name: 'Tests and certificates' }).click()
