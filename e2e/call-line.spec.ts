@@ -64,13 +64,15 @@ test('a big call says how many it holds in words, and names the first eight acro
   await row.getByRole('link', { name: /^People/ }).click()
   await expect(office.getByRole('heading', { level: 1, name: 'People' })).toBeVisible()
   await expect(office).toHaveTitle('People · Session Hire')
-  await row.getByRole('link', { name: /^Timesheets/ }).click()
-  await expect(office.getByRole('heading', { level: 1, name: 'Timesheets' })).toBeVisible()
-  await expect(office).toHaveTitle('Timesheets · Session Hire')
   // The office has answers to check: the tab and Calls count them.
   const badge = office.getByRole('navigation', { name: 'Areas' }).getByRole('link', { name: /^Crew/ }).locator('.badge')
   await expect(badge).toBeVisible()
   await expect(row.getByRole('link', { name: /^Calls/ }).locator('.views-count')).toBeVisible()
+  // Timesheets is a page under Crew: on a phone it has its title and the way back, and the row stays with Crew's own views.
+  await row.getByRole('link', { name: /^Timesheets/ }).click()
+  await expect(office.getByRole('heading', { level: 1, name: 'Timesheets' })).toBeVisible()
+  await expect(office).toHaveTitle('Timesheets · Session Hire')
+  await expect(row).toBeHidden()
 })
 
 test("staff crew aren't shown counts of what only the office can act on", async ({ browser }) => {
@@ -89,7 +91,8 @@ test("staff crew aren't shown counts of what only the office can act on", async 
   await expect(row.getByRole('link', { name: /^Calls/ }).locator('.views-count')).toHaveCount(0)
   await expect(row.getByRole('link', { name: /^Timesheets/ }).locator('.views-count')).toHaveCount(0)
   // Nor Stock's: the repairs, tests, counting and vehicles are the warehouse's to sort out (ADR 0034).
-  await page.goto('/#stock/repairs')
-  await expect(page.getByRole('heading', { level: 1, name: 'Repairs' })).toBeVisible()
+  await page.goto('/#stock')
+  await expect(page.getByRole('heading', { level: 1, name: 'Catalogue' })).toBeVisible()
+  await expect(page.getByRole('navigation', { name: 'Stock pages' }).getByRole('link', { name: /^Repairs/ })).toHaveText('Repairs')
   await expect(page.getByRole('navigation', { name: 'Stock pages' }).locator('.views-count')).toHaveCount(0)
 })

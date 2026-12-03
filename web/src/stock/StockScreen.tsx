@@ -36,7 +36,7 @@ import { Empty } from '../Empty.tsx'
 import { Fold, ShowAll } from '../Fold.tsx'
 import { glideTo } from '../glide.ts'
 import { useWindowed } from '../windowed.ts'
-import { ListTools, useListChoices } from '../ListTools.tsx'
+import { ListTools, PillGroup, useListChoices } from '../ListTools.tsx'
 import { Beside, JobStatusPill, Top, useHash } from '../jobs/common.tsx'
 import { productName } from '../jobs/Kit.tsx'
 import { Pending } from '../StatusPill.tsx'
@@ -278,7 +278,7 @@ function StockCard({ view, current, onSearching }: { view: View; current?: strin
   const mayBring = access.can('settings')
   const wide = useWide()
   const [department, setDepartment] = useState<Department | 'all'>('all')
-  // Filter and sort (ADR 0099) under the department's chips: ours or dry hire (ADR 0075) once there's any dry hire to tell apart, the
+  // Filter and sort (ADR 0099), the department first among the filters: ours or dry hire (ADR 0075) once there's any dry hire to tell apart, the
   // category, and whether any is in stock; in the order chosen.
   const [choices, setChoices] = useListChoices('products')
   const filters = useMemo(() => productFilters(w.models), [w.models])
@@ -306,15 +306,24 @@ function StockCard({ view, current, onSearching }: { view: View; current?: strin
     const text = `${nameWithLength(m)} ${m.code} ${productCode(m)} ${m.category} ${DEPARTMENT_LABELS[m.department]}`.toLowerCase()
     return words.every((x) => text.includes(x))
   }
-  const searched = w.models.filter((m) => (department === 'all' || m.department === department) && matches(m))
+  const found = w.models.filter(matches)
+  const searched = found.filter((m) => department === 'all' || m.department === department)
   const shown = listed(searched, filters, PRODUCT_SORTS, choices)
   const count = (d: Department) => w.models.filter((m) => m.department === d).length
-  // A department with one product takes a whole chip, and on a phone a row, to reach one thing (audit, 5 November 2026, finding 93):
-  // they wait behind More, unless one is the chosen department or every department has just one.
-  const [allChips, setAllChips] = useState(false)
+  // The departments are in Filter, as pills (audit of 3 December 2026, U1), where the Jobs list keeps its own: on the page they
+  // were three or four rows on a phone between the search and the first product. One on shows as a chip under Filter, as every
+  // filter does, so a catalogue that is only Lighting never looks like the whole of it. Pressing the one that's on takes it off.
   const stocked = DEPARTMENTS.filter((d) => count(d) > 0)
-  const big = stocked.filter((d) => count(d) > 1 || d === department)
-  const chips = allChips || big.length === 0 || stocked.length - big.length < 2 ? stocked : big
+  const departmentPills = stocked.length > 0 && (
+    <PillGroup label="Department">
+      {stocked.map((d) => (
+        <button key={d} type="button" data-egg-hold="loadout" aria-pressed={department === d} onClick={() => setDepartment(department === d ? 'all' : d)}>
+          <Icon name={departmentIcon(d)} />
+          {DEPARTMENT_LABELS[d]} ({count(d)})
+        </button>
+      ))}
+    </PillGroup>
+  )
 
   // A scanner types a label's number and Enter: straight to the item, or to saying what a new label is on.
   const go = (e: FormEvent) => {
@@ -417,24 +426,21 @@ function StockCard({ view, current, onSearching }: { view: View; current?: strin
       {/* Putting a label on an item is stock's (audit finding 9): a role without it is told the label is free. */}
       {unclaimed && !mayAdd && <p className="hint">{unclaimed} isn't on an item yet.</p>}
       {unclaimed && mayAdd && <ClaimLabel key={unclaimed} number={unclaimed} view={view} memory={memory} productField={claimField} onClaimed={onClaimed} />}
-      <div className="filters" role="group" aria-label="Department">
-        <button type="button" aria-pressed={department === 'all'} onClick={() => setDepartment('all')}>
-          All ({w.models.length})
-        </button>
-        {chips.map((d) => (
-          <button key={d} type="button" data-egg-hold="loadout" aria-pressed={department === d} onClick={() => setDepartment(d)}>
-            <Icon name={departmentIcon(d)} />
-            {DEPARTMENT_LABELS[d]} ({count(d)})
-          </button>
-        ))}
-        {chips.length < stocked.length && (
-          <button type="button" aria-expanded={false} onClick={() => setAllChips(true)}>
-            {stocked.length - chips.length} more
-          </button>
-        )}
-      </div>
       {w.models.length > 0 && (
-        <ListTools name="products" items={searched} filters={filters} sorts={PRODUCT_SORTS} choices={choices} onChange={setChoices} shown={shown.length} what="products" />
+        <ListTools
+          name="products"
+          items={searched}
+          filters={filters}
+          sorts={PRODUCT_SORTS}
+          choices={choices}
+          onChange={setChoices}
+          shown={shown.length}
+          what="products"
+          lead={departmentPills || undefined}
+          leadActive={department === 'all' ? [] : [{ key: 'department', label: DEPARTMENT_LABELS[department], off: () => setDepartment('all') }]}
+          onClear={() => setDepartment('all')}
+          total={found.length}
+        />
       )}
       {(exact || items.length > 0) && (
         <ul className="item-list" aria-label="Items found">

@@ -42,6 +42,10 @@ export function Views({ label, pages, more, current }: { label: string; pages: r
       el.scrollLeft = at.offsetLeft - (el.clientWidth - at.offsetWidth) / 2
   }, [current])
   useMoreEdges(row)
+  // The other places are one line on a phone as well, scrolling sideways with the same fade (audit of 3 December 2026, U1): nine
+  // of them wrapped over three rows on Stock, above the first product.
+  const others = useRef<HTMLParagraphElement>(null)
+  useMoreEdges(others, more?.length)
   const link = (p: AreaPage) => (
     <a key={p.key} href={p.href} aria-current={p.key === current ? 'page' : undefined}>
       {p.label}
@@ -49,14 +53,17 @@ export function Views({ label, pages, more, current }: { label: string; pages: r
     </a>
   )
   return (
-    <nav className="views-nav" aria-label={label}>
+    // On one of the "Also here" places, a page under the area and not a view of it, a phone shows the way back and the title only
+    // (app.css): the row and the line under it were 256px of Stock's first screen on every one of them (audit of 3 December 2026, U1).
+    <nav className="views-nav" data-under={pages.some((p) => p.key === current) ? undefined : ''} aria-label={label}>
       <div className="views more-edges" ref={row}>
         {pages.map(link)}
       </div>
       {/* The area's other places, not ways of seeing its list (review of 11 November 2026, finding 8): on a line of their own
-          under the row, quieter, so the row holds only the views and fits a phone, and none of them is hidden behind a press. */}
+          under the row, quieter, so the row holds only the views and fits a phone, and none of them is hidden behind a press.
+          One line on a phone, scrolled sideways; wrapping at a desk, where there is the room. */}
       {!!more?.length && (
-        <p className="views-more">
+        <p className="views-more more-edges" ref={others}>
           <span className="views-more-word">Also here</span>
           {more.map(link)}
         </p>

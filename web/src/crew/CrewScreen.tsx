@@ -706,13 +706,14 @@ export function CrewScreen() {
                 <NewPerson onAdded={(p) => setAdded((was) => [...was, p])} />
                 {/* Read out as it changes, as it's there from the form's opening; not a second "status", which is the top bar's. */}
                 <div aria-live="polite">{added.length > 0 && <p className="added">Added {added.at(-1)!.name}.</p>}</div>
+                {/* The way to bring many in, where people are added (audit, 5 November 2026, finding 94): in the form, once New
+                    person is pressed, not a line over the list every day (Colly, 10 November 2026; audit of 3 December 2026, U1). */}
+                {access.can('settings') && (
+                  <p className="hint">
+                    Many at once? <a href="#crew/import">Bring in the crew list</a> from a spreadsheet.
+                  </p>
+                )}
               </Fold>
-            )}
-            {/* The way to bring many in, where people are added, not only under Menu and Admin (audit, 5 November 2026, finding 94). */}
-            {access.can('settings') && (
-              <p className="hint">
-                Many at once? <a href="#crew/import">Bring in the crew list</a> from a spreadsheet.
-              </p>
             )}
             {active.length > 0 && (
               <input

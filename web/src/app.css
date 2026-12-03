@@ -336,6 +336,15 @@ html { scroll-padding-top: calc(var(--top-bar, 0px) + var(--on-screen, 0px) + va
 }
 /* The count in the muted ink alone, never faded below it: it's what says whether a view needs a look (audit, 5 November 2026, finding 55). */
 .views-count { font-weight: 600; }
+/* On a phone the line is one row that scrolls sideways, the edge with more past it faded, as the row of views over it is, and a
+   page under the area shows neither: its way back is in the bar, and what it lists starts under its title (audit of 3 December
+   2026, U1). From 900px, where the places are a sidebar and there is the width, both stay and the line wraps. */
+@media (max-width: 899px) {
+  .views-more { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; overscroll-behavior-x: contain; }
+  .views-more::-webkit-scrollbar { display: none; }
+  .views-more > * { flex: none; }
+  .views-part:has(> .views-nav[data-under]) { display: none; }
+}
 /* The way up (Up.tsx), in the bar so it stays in view down a long page: one link to the parent on a phone, as tall as a thumb; from 900px, where the places are a sidebar, the whole way down as breadcrumbs, the page itself last and not a link. The separators are drawn here and not read out. */
 .top .up { grid-column: 1 / -1; min-width: 0; margin-top: calc(-1 * var(--ds-space-2)); }
 .top .up-link { display: inline-flex; align-items: center; min-height: 44px; color: var(--muted); font-weight: 600; text-decoration: none; }

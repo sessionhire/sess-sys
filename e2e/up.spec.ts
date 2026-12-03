@@ -106,14 +106,17 @@ test('every area names its pages in a row, and the old addresses land on the new
   await expect(jobs.getByRole('link')).toHaveText(['List', 'Board', 'Calendar', 'Week', 'Month', 'Clients', 'Venues', 'Photos', 'Money'])
   await jobs.getByRole('link', { name: 'Venues' }).click()
   await expect(page).toHaveURL(/#jobs\/venues$/)
-  await expect(jobs.getByRole('link', { name: 'Venues' })).toHaveAttribute('aria-current', 'page')
+  // A page under the area: on a phone its title and the way back, not the row again (audit of 3 December 2026, U1).
   await expect(page.getByRole('heading', { level: 1, name: 'Venues' })).toBeVisible()
+  await expect(jobs).toBeHidden()
+  await expect(page.locator('.top .up-link')).toHaveText('‹ All jobs')
 
   await page.goto('/#stock')
   const stock = page.getByRole('navigation', { name: 'Stock pages' })
   await expect(stock.getByRole('link')).toHaveText(['Catalogue', 'Places', 'Racks', 'Packages', 'Labels', /^Counting/, /^Testing/, /^Repairs/, /^Vehicles/, 'Purchase list', /^Add products/, /^To finish/])
   await stock.getByRole('link', { name: /^Places/ }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Places' })).toBeVisible()
+  await expect(stock.getByRole('link', { name: /^Places/ })).toHaveAttribute('aria-current', 'page')
   await page.screenshot(shot('rows-phone'))
 
   await page.goto('/#crew')

@@ -19,6 +19,7 @@ import {
   shownName,
 } from '@sh/shared'
 import { useState, type FormEvent, type ReactNode } from 'react'
+import { PillGroup, ViewFilter } from '../ListTools.tsx'
 import { Confirm, Refusal, useAct } from '../act.tsx'
 import { when } from '../format.ts'
 import { Empty } from '../Empty.tsx'
@@ -379,17 +380,24 @@ export function RepairList({ view }: { view: View }) {
       ) : (
         <p className="hint">Kit that can't go out is taken off what's free for jobs until it's fixed or found.</p>
       )}
+      {/* The departments in Filter, as the catalogue's are (audit of 3 December 2026, U1): eight pills were three rows of a phone
+          over the first repair. One on shows as a chip that takes it off. */}
       {!narrowed && present.length > 1 && (
-        <div className="filters" role="group" aria-label="Department">
-          <button type="button" aria-pressed={chosen === 'all'} onClick={() => setDepartment('all')}>
-            All ({inNarrowed.length.toLocaleString('en-IE')})
-          </button>
-          {present.map((d) => (
-            <button key={d} type="button" aria-pressed={chosen === d} onClick={() => setDepartment(d)}>
-              {DEPARTMENT_LABELS[d]} ({inNarrowed.filter((f) => departmentOf(f) === d).length.toLocaleString('en-IE')})
-            </button>
-          ))}
-        </div>
+        <ViewFilter
+          name="repairs"
+          what="repairs"
+          pills={
+            <PillGroup label="Department">
+              {present.map((d) => (
+                <button key={d} type="button" aria-pressed={chosen === d} onClick={() => setDepartment(chosen === d ? 'all' : d)}>
+                  {DEPARTMENT_LABELS[d]} ({inNarrowed.filter((f) => departmentOf(f) === d).length.toLocaleString('en-IE')})
+                </button>
+              ))}
+            </PillGroup>
+          }
+          active={chosen === 'all' ? [] : [{ key: 'department', label: DEPARTMENT_LABELS[chosen], off: () => setDepartment('all') }]}
+          onClear={() => setDepartment('all')}
+        />
       )}
       {groups
         .filter(([, faults]) => faults.length > 0)
