@@ -30,6 +30,24 @@ each goes green.
 Checked: server tests for the wait, the note of the database's answers and the
 uptime address; the full suite in the pull request's checks.
 
+**Done (1.283.3, a fault stays in its screen)**
+
+- A safety net round each screen: a fault while one draws shows a card in that
+  screen's place (what happened, Try again, Reload the app), is reported like
+  any other, and leaves the bar and menu working. Moving to another screen
+  clears it.
+- A record that arrives without a field the app reads is filled with an empty
+  value as it enters the device copy (and the kept copy is made safe when it
+  is opened), because the shared view is built once for every screen and one
+  such record blanked them all. A missing-field run over 85 fields had 14 that
+  blanked a screen; none do now.
+- A quote being edited is saved when the page is hidden or put away, not only
+  1.2 seconds after the last key.
+
+Checked: unit tests for the defaults; browser tests for the fault card and for
+a change typed just before the app is put away; the missing-field run again on
+a bench copy.
+
 **Waiting on**
 
 - Colly: in Railway, shserver › Settings › Deploy, set Overlap to 10 seconds

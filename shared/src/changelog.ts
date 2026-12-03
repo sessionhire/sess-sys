@@ -28,6 +28,13 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.283.3',
+    date: '2026-12-03',
+    title: 'One broken screen no longer takes the whole app with it',
+    what: 'If something goes wrong while one screen is being drawn, that screen now says so, with Try again and Reload the app, and the bar and menu stay so every other screen still opens. Before, the whole app went blank. A record that is missing something the app expects, such as a job with no notes or a quote with no lines, is now filled in with an empty value on the device, so it can no longer blank a screen. A change typed into a quote is now saved the moment the app is put away or closed, where before a change made in the last second could be lost.',
+    prs: [524],
+  },
+  {
     version: '1.283.2',
     date: '2026-12-03',
     title: 'The app waits for its database, and the alert knows when it is down',
