@@ -61,7 +61,7 @@ test('the logo and a cable length with its colour go on cable labels', async ({ 
   expect((await res.json()).results.map((r: { status: string }) => r.status)).toEqual(['applied', 'applied', 'applied'])
 
   // The logo, put up under Admin › Company › Logo, as a quote and a label have it.
-  await page.goto('/#admin/company')
+  await page.goto('/#admin/company/logo')
   const card = page.getByRole('region', { name: 'Labels' })
   const logoCard = page.getByRole('region', { name: 'Logo' })
   await expect(logoCard.getByText('None yet. Quotes and labels say Session Hire')).toBeVisible()
@@ -106,7 +106,7 @@ test('the logo and a cable length with its colour go on cable labels', async ({ 
     expect(sh).toBeLessThanOrEqual(ch! + 1)
     expect(sw).toBeLessThanOrEqual(cw! + 1)
   }
-  await page.goto('/#admin/company')
+  await page.goto('/#admin/company/labels')
 
   // The usual colours, and 10 m made pink.
   await expect(card.getByRole('listitem').filter({ hasText: 'Over 5 m, up to 10 m' })).toContainText('Green')
@@ -148,11 +148,12 @@ test('the logo and a cable length with its colour go on cable labels', async ({ 
   await expect(labels.getByLabel('This printer prints colour')).toBeChecked()
 
   // Back as it was, for the tests after this one.
-  await page.goto('/#admin/company')
+  await page.goto('/#admin/company/labels')
   await card.getByRole('button', { name: 'Change colours' }).click()
   await card.getByRole('button', { name: 'Reset to usual list' }).click()
   await card.getByRole('button', { name: 'Save colours' }).click()
   await expect(card.getByRole('listitem').filter({ hasText: 'Over 5 m, up to 10 m' })).toContainText('Green')
+  await page.goto('/#admin/company/logo')
   await pure.click()
   await expect(pure).not.toBeChecked()
   await expect(shown).not.toHaveClass(/pure/)

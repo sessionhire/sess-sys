@@ -476,7 +476,7 @@ function SetUp({ view }: { view: View }) {
   const stock = view.warehouse.models.length > 0
   if (people && stock) return null
   const steps = [
-    !view.office.details && { href: '#admin/company', what: 'Office details', why: 'So freelancer links can ring the office' },
+    !view.office.details && { href: '#admin/company/office', what: 'Office details', why: 'So freelancer links can ring the office' },
     !people && { href: '#crew/import', what: 'The crew list', why: 'From a spreadsheet, or one at a time under Crew' },
     !stock && { href: '#stock/import', what: 'The stock list', why: 'From Current RMS or a spreadsheet, or one at a time under Stock' },
     view.vehicles.vehicles.length === 0 && { href: '#stock/vehicles', what: 'The vans', why: 'So they can be booked on jobs with a driver' },

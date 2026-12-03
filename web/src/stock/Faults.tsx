@@ -1,3 +1,4 @@
+import { ShowAll } from '../Fold.tsx'
 import {
   DEPARTMENT_LABELS,
   DEPARTMENTS,
@@ -404,11 +405,17 @@ export function RepairList({ view }: { view: View }) {
         .map(([title, faults]) => (
           <div className="repair-group" key={title}>
             <h3 className="group">{listHeading(title, faults.length)}</h3>
-            <ul className="fault-list">
-              {faults.map((f) => (
-                <FaultItem key={f.id} f={f} linked />
-              ))}
-            </ul>
+            {/* The first five of each kind, the rest a press away (audit of 3 December 2026, U7): the kit that can't go out
+                comes first, so what stops a job is never behind the press. */}
+            <ShowAll items={faults} limit={5} what="in this group" name={`repairs ${title}`}>
+              {(rows) => (
+                <ul className="fault-list">
+                  {rows.map((f) => (
+                    <FaultItem key={f.id} f={f} linked />
+                  ))}
+                </ul>
+              )}
+            </ShowAll>
           </div>
         ))}
     </section>

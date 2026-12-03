@@ -107,7 +107,7 @@ export function MarginWords({ margin, unknown = true, label = 'Margin' }: { marg
       {margin.ownUncosted && (
         <small>
           {' · '}
-          <a href="#admin/company">own kit not costed</a>
+          <a href="#admin/company/own-kit">own kit not costed</a>
         </small>
       )}
     </span>

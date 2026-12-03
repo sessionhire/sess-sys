@@ -1042,7 +1042,7 @@ export function Draft({ q, view, job, onPrint, printing }: { q: QuoteView; view:
                 {margin.pct !== null && <span className="pct">{pctWord(margin.pct)}</span>}
                 {/* Said beside it, so own kit at no cost doesn't read as a margin that high (finding 19 of the quote flow audit). */}
                 {margin.ownUncosted && (
-                  <a className="pct" href="#admin/company">
+                  <a className="pct" href="#admin/company/own-kit">
                     own kit not costed
                   </a>
                 )}

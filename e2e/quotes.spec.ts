@@ -56,7 +56,7 @@ test('the office quotes a job, records the answer and the invoice, and sees who 
   })
   // The company's details from Admin › Company go along the foot of the printed quote (ADR 0181): its VAT number, the address it trades
   // from, and the company as the law names it.
-  await office.goto('/#admin')
+  await office.goto('/#admin/company/details')
   const company = office.getByRole('region', { name: 'Company details' })
   await company.getByLabel('Registered name').fill('Session Hire Productions Limited')
   await company.getByLabel('CRO number').fill('612345')
@@ -68,6 +68,7 @@ test('the office quotes a job, records the answer and the invoice, and sees who 
   await company.getByRole('button', { name: 'Save company details' }).click()
   await expect(company.getByRole('button', { name: 'Save company details' })).toBeDisabled()
   // Numbers carry on from the last system's, and the terms and bank details go under every quote (ADR 0084).
+  await office.goto('/#admin/company/quotes')
   const quoting = office.getByRole('region', { name: 'Printed quotes' })
   await quoting.getByLabel('Next quote number').fill('1115')
   await quoting.getByLabel('Terms').fill('Payment within 30 days of the invoice.')
@@ -532,7 +533,7 @@ test("the crew's travel to a venue far from Dublin, and their subsistence unless
   await noPrintDialog(office)
 
   // Admin says how they're charged: past 50 km, diesel at €1.749, a car using 10 litres for 100 km, €39.08 a day each.
-  await office.goto('/#admin')
+  await office.goto('/#admin/company/travel')
   const travel = office.getByRole('region', { name: 'Travel and subsistence' })
   await travel.getByLabel('Travel after').fill('50')
   await travel.getByLabel('Fuel price, € a litre').fill('1.749')

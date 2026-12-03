@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.283.7',
+    date: '2026-12-03',
+    title: 'A layout for the desk',
+    what: 'On a computer, the pages under Jobs, Stock and Crew (List, Board, Clients, Repairs and the rest) are now in the sidebar under their area, so each page starts with its title and its list. On a phone they are where they were. Admin › Company is a list of sections, such as Printed quotes or Messages to crew, and you open the one you want; the list says which switches are on. On a computer the list stays beside the section you have open. Boxes you type in no longer stretch across the whole screen. The Board’s columns are wide enough to read, and the row slides sideways. Clients and Venues show their first twenty, Repairs the first five of each kind and the price list four of each department, with “Show all” for the rest and the search finding any of them.',
+    prs: [528],
+    adrs: [240],
+  },
+  {
     version: '1.283.6',
     date: '2026-12-03',
     title: 'Buttons say which one matters',

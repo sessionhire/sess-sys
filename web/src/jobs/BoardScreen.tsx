@@ -1,5 +1,6 @@
 import { addDays, bouncedEmail, byBoardOrder, dayLabel, rankedAfterDrop, type JobStage, JOB_STAGES, jobPosition, plural, spanLabel, STAGE_LABELS, standing, STANDING_HEADINGS, listHeading, type JobSteps, type JobView, type KitToCheck, type View } from '@sh/shared'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
+import { useMoreEdges } from '../more.tsx'
 import { client } from '../sync.ts'
 import { useAct, Refusal } from '../act.tsx'
 import { useAccess } from '../role.ts'
@@ -80,6 +81,8 @@ export function BoardScreen({ view }: { view: View }) {
   // The most recent first: the ones still worth a call before the ones long gone.
   const lapsed = lists['no-answer']
   const through = all.filter((s) => s.finished && s.job.span && s.job.span.end >= monthAgo).sort((a, b) => bySoonest(b, a))
+  const row = useRef<HTMLDivElement>(null)
+  useMoreEdges(row)
   return (
     <div className="app crew jobs board-page">
       <Top
@@ -124,7 +127,9 @@ export function BoardScreen({ view }: { view: View }) {
       <p className="sr-only" aria-live="polite">
         {said}
       </p>
-      <div className="board">
+      {/* Six columns each wide enough to read a card in (audit of 3 December 2026, U2): on a desk the row scrolls sideways, as it
+          does on a phone, and the edge with more past it fades (more.tsx). */}
+      <div className="board more-edges" ref={row}>
         {columns.map((c) => (
           <section key={c.key} className="board-col" aria-labelledby={`board-${c.key}`}>
             <header>

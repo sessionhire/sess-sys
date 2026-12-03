@@ -37,7 +37,7 @@ test('the discount box goes green, orange or red by the margin a line makes agai
   const page = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage()
 
   // Admin › Company: the target for every product.
-  await ready(page, '#admin/company')
+  await ready(page, '#admin/company/margin')
   const card = page.getByRole('region', { name: 'Margin target' })
   await card.getByLabel('Each product should make').fill('200')
   await card.getByRole('button', { name: 'Save' }).click()
@@ -79,7 +79,7 @@ test('the discount box goes green, orange or red by the margin a line makes agai
     await expect(box(1)).toHaveClass(/tone-short/)
   } finally {
     // Back as it was, for the other tests.
-    await page.goto('/#admin/company')
+    await page.goto('/#admin/company/margin')
     await card.getByLabel('Each product should make').fill('')
     await card.getByRole('button', { name: 'Save' }).click()
     await expect(card.getByLabel('Each product should make')).toHaveValue('')

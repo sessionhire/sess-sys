@@ -85,7 +85,7 @@ test('a half-made line holds back only itself, and own kit is costed once the of
   await expect(theirs.getByRole('button', { name: /, change it$/ })).toHaveCount(2)
 
   // Admin › Company: own kit costs 15% of its price to run, and the margin takes it off: €40 of kit costs €6.
-  await second.goto('/#admin/company')
+  await second.goto('/#admin/company/own-kit')
   const card = second.getByRole('region', { name: 'Own kit in the margin' })
   await card.getByLabel('Own kit costs to run').fill('15')
   await card.getByRole('button', { name: 'Save' }).click()

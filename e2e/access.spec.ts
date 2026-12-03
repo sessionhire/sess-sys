@@ -182,7 +182,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await page.getByRole('button', { name: 'Mark days off' }).click()
     await expect(page.getByLabel('Off from')).toBeVisible()
 
-    for (const hash of ['#crew/person', '#crew/people', '#jobs', '#stock', '#admin']) {
+    for (const hash of ['#crew/person', '#crew/people', '#jobs', '#stock', '#admin/company/office']) {
       if (hash !== '#crew/person') await page.goto(`/${hash}`)
       const fields = await fieldBorders(page)
       expect(fields.length, `${hash} has fields`).toBeGreaterThan(0)

@@ -150,7 +150,7 @@ test("a dry hire that's delivered puts a delivery line on its quote, by the km a
   await office.evaluate(() => dispatchEvent(new Event('afterprint')))
 
   // Admin › Company: a set amount covers the first 20 km, and each km after is €1.50 (Colly, 15 November 2026).
-  await office.goto('/#admin/company')
+  await office.goto('/#admin/company/delivery')
   const card = office.getByRole('region', { name: 'Delivery and collection' })
   await card.getByLabel('Set amount').fill('60')
   await card.getByLabel('Covers up to').fill('20')

@@ -211,7 +211,7 @@ export function TravelAndSubsistence(p: {
           )}
         </label>
       )}
-      {old && <p className="kit-note warn-line">The fuel price was set {daysSince(p.fuelSetOn!, p.today)} days ago. Check it in <a href="#admin/company">Admin › Company</a>.</p>}
+      {old && <p className="kit-note warn-line">The fuel price was set {daysSince(p.fuelSetOn!, p.today)} days ago. Check it in <a href="#admin/company/travel">Admin › Company</a>.</p>}
       {/* Subsistence is switched on or off on its row (ADR 0223), seen and changed without opening anything: off takes its
           line off the quote and the printed copy. The switch is the row, so its name says what it charges or why not. */}
       <div className="quote-line-row extra">

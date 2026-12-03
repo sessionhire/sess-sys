@@ -148,7 +148,7 @@ function ApplyLink({ office, waiting }: { office: OfficeView; waiting: number })
           The Apply page is off, so nobody can send a new application{waiting ? ': those already in stay here until you decide them' : ''}.{' '}
           {settings ? (
             <>
-              Turn it on under <a href="#admin/company">Admin › Company › Applications to join</a>.
+              Turn it on under <a href="#admin/company/applications">Admin › Company › Applications to join</a>.
             </>
           ) : (
             'The office or a director turns it on under Admin.'

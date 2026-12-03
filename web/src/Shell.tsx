@@ -1,6 +1,6 @@
 import { SearchPalette } from './SearchPalette.tsx'
 import { closeSearch, openSearch, useSearchOpen } from './searchOpen.ts'
-import { useCallback, useEffect, useRef, useState, type MouseEvent } from 'react'
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
 import { APP_VERSION, dayLabel, gameOf, irishToday } from '@sh/shared'
 import { AccountScreen } from './AccountScreen.tsx'
 import { useAuth } from './auth.ts'
@@ -12,7 +12,7 @@ import { AreaIcon } from './home/icons.tsx'
 import { PreviewSplash, useHoldPersona, usePreview } from './home/Preview.tsx'
 // Holds every change to the person's role (ADR 0034).
 import './role.ts'
-import { FootContext, useDesk } from './foot.tsx'
+import { FootContext, RailContext, useDesk } from './foot.tsx'
 import { canSeeGrid, GridButton, GridOverlay, useGrid } from './GridOverlay.tsx'
 import { JobsScreen } from './jobs/JobsScreen.tsx'
 import { QuotesScreen } from './jobs/QuotesScreen.tsx'
@@ -24,6 +24,7 @@ import { TrophiesScreen } from './Trophies.tsx'
 import { settlePlace } from './places.ts'
 import { leftAt } from './leftAt.ts'
 import { ScreenFault } from './ScreenFault.tsx'
+import { AreaViews } from './AreaViews.tsx'
 import { SignIn } from './SignIn.tsx'
 import { StockScreen } from './stock/StockScreen.tsx'
 import { StorageBanner, useUnkept } from './StorageBanner.tsx'
@@ -86,6 +87,10 @@ const UNDER_MENU = [
  */
 function headingIn(root: HTMLElement | null): { el: HTMLElement; name: string } | undefined {
   if (!root) return undefined
+  // A section opened beside or under its list (Sections.tsx) is where the move went: its own heading, under the name its list gives it.
+  const lands = root.querySelector<HTMLElement>('[data-lands]')
+  const landed = lands?.querySelector<HTMLElement>('h2, h3')
+  if (lands && landed && landed.getClientRects().length > 0) return { el: landed, name: lands.dataset.lands || landed.textContent?.trim() || '' }
   const h1 = [...root.querySelectorAll<HTMLElement>('h1')].find((h) => h.getClientRects().length > 0)
   if (h1) return { el: h1, name: h1.textContent?.trim() ?? '' }
   const name = root.querySelector<HTMLElement>('.top .brand .where')
@@ -134,6 +139,16 @@ export function Shell() {
   const gridAllowed = canSeeGrid(auth)
   const [grid, toggleGrid] = useGrid(gridAllowed)
   const [dock, setDock] = useState<HTMLElement | null>(null)
+  // On a desk the open area's views are drawn under its place in the sidebar (foot.tsx's RailContext, ADR 0240).
+  const [sub, setSub] = useState<HTMLElement | null>(null)
+  // How many rows the screen has drawn there: with none, the sidebar draws the area's own (AreaViews), so the places under an area
+  // stay where they are from its list to a record in it.
+  const [claimed, setClaimed] = useState(0)
+  const claim = useCallback(() => {
+    setClaimed((n) => n + 1)
+    return () => setClaimed((n) => n - 1)
+  }, [])
+  const rail = useMemo(() => (desk ? { slot: sub, claim } : null), [desk, sub, claim])
   const access = useAccess()
   const seesMoney = access.can('money')
   // A role without crew opens Crew on People: the calls and answers are the office's to-do list (audit, 20 October 2026, finding 34).
@@ -262,21 +277,33 @@ export function Shell() {
         <div className="foot-dock" ref={setDock} />
         <nav className="tabs" aria-label="Areas">
           {shown.map((a) => (
-            <a key={a.hash} href={areaHref(a.hash)} aria-current={a === lit ? 'page' : undefined} title={desk ? shortcutHint(a.hash) : undefined}>
-              <AreaIcon area={a.hash} />
-              <span className="tab-word">{a.label}</span>
-              {a.hash === '#crew' && <CrewBadge />}
-            </a>
+            <Fragment key={a.hash}>
+              <a href={areaHref(a.hash)} aria-current={a === lit ? 'page' : undefined} title={desk ? shortcutHint(a.hash) : undefined}>
+                <AreaIcon area={a.hash} />
+                <span className="tab-word">{a.label}</span>
+                {a.hash === '#crew' && <CrewBadge />}
+              </a>
+              {/* The open area's views and other places, on a desk (Views.tsx draws them here): straight after its place, so a
+                  keyboard meets them there too. Empty, and so not shown, for an area or a screen without any. */}
+              {desk && a === lit && <div className="tabs-sub" ref={setSub} />}
+              {desk && a === lit && claimed === 0 && signedIn && (
+                <div className="tabs-sub">
+                  <AreaViews area={a.hash} />
+                </div>
+              )}
+            </Fragment>
           ))}
         </nav>
         {desk && gridAllowed && <GridButton on={grid} onToggle={toggleGrid} />}
       </footer>
       <main ref={main}>
         <FootContext.Provider value={dock}>
-          {/* A fault in one screen stays in it: the places above still work, and a move tries again (ScreenFault.tsx). */}
-          <ScreenFault at={hash}>
-            <Screen />
-          </ScreenFault>
+          <RailContext.Provider value={rail}>
+            {/* A fault in one screen stays in it: the places above still work, and a move tries again (ScreenFault.tsx). */}
+            <ScreenFault at={hash}>
+              <Screen />
+            </ScreenFault>
+          </RailContext.Provider>
         </FootContext.Provider>
       </main>
       <Toaster />

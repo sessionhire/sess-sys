@@ -13,7 +13,7 @@ const phoneSize = { width: 390, height: 844 }
 test('applying on the Apply page, then taken on or turned down under Crew › Applications', async ({ browser }) => {
   const id = Date.now().toString(36)
   const office = await (await browser.newContext({ viewport: phoneSize })).newPage()
-  await office.goto('/#admin/company')
+  await office.goto('/#admin/company/applications')
   await expect(office.locator('.conn')).toHaveText('Up to date')
   const card = office.getByRole('region', { name: 'Applications to join' })
   // By the keyboard, as the long Company tab can still move under a pointer while its pictures load.
@@ -147,7 +147,7 @@ test('applying on the Apply page, then taken on or turned down under Crew › Ap
   await office.screenshot({ fullPage: true, ...shot('person-payment-details') })
 
   // Off again for the tests after this one: the page says to get in touch instead.
-  await office.goto('/#admin/company')
+  await office.goto('/#admin/company/applications')
   await expect(office.locator('.conn')).toHaveText('Up to date')
   const off = office.getByRole('region', { name: 'Applications to join' })
   const offSwitch = off.getByRole('switch', { name: /Take applications/ })

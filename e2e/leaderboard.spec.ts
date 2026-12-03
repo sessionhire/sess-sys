@@ -15,7 +15,7 @@ test('the leaderboard shows a board for each count, by period, and a director ca
   await page.getByRole('group', { name: 'Period' }).getByRole('button', { name: 'All time' }).click()
   await expect(page.locator('.rank-board').first().getByRole('heading')).toHaveAccessibleName('Trophy score')
 
-  await page.goto('/#admin/company')
+  await page.goto('/#admin/company/leaderboard')
   const card = page.locator('section.card', { has: page.getByRole('heading', { name: 'Leaderboard', exact: true }) })
   const show = card.getByRole('switch', { name: 'Show the leaderboard' })
   await expect(show).toBeChecked()
@@ -24,7 +24,7 @@ test('the leaderboard shows a board for each count, by period, and a director ca
   await page.goto('/#crew/leaderboard')
   await expect(page.getByText('A director has turned the leaderboard off.')).toBeVisible()
 
-  await page.goto('/#admin/company')
+  await page.goto('/#admin/company/leaderboard')
   await card.getByRole('switch', { name: 'Show the leaderboard' }).check()
   await expect(card.getByRole('switch', { name: 'Show the leaderboard' })).toBeChecked()
 })
