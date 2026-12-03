@@ -95,6 +95,50 @@ test.describe(() => {
   })
 })
 
+test('a fault while one screen draws stays in that screen, is reported, and the rest of the app carries on', async ({ context, page }) => {
+  // Proves: a screen that can't draw no longer blanks the whole app (audit of 3 December 2026, R3). The office's
+  // details arrive with a name that isn't words, which only Admin › Company reads as words.
+  const sentry = await standIn(context)
+  await context.route('**/api/sync/pull*', async (route) => {
+    const res = await route.fetch()
+    const pulled = (await res.json()) as { changes: unknown[]; cursor: number; more: boolean }
+    if (!pulled.more) pulled.changes.push({ seq: pulled.cursor, entity: 'setting', id: 'office', op: 'put', data: { id: 'office', name: 42, phone: '01 234 5678', email: '' } })
+    await route.fulfill({ response: res, json: pulled })
+  })
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/#home')
+  await expect(page.locator('.conn')).toHaveText('Up to date')
+  await reporting(page)
+
+  await page.goto('/#admin/company')
+  const fault = page.getByRole('alert').filter({ has: page.getByRole('heading', { level: 1, name: "This screen couldn't be shown" }) })
+  await expect(fault).toBeVisible()
+  await expect(fault).toContainText('Nothing you saved is lost')
+  // The heading is the screen's: the title and the focus go to it, as on any move.
+  await expect(page).toHaveTitle("This screen couldn't be shown · Session Hire")
+  await expect(fault.getByRole('heading', { level: 1 })).toBeFocused()
+  // What the app said is behind a fold, not in the way.
+  await expect(fault.getByText(/trim is not a function/)).toBeHidden()
+  await fault.getByText('What the app said').click()
+  await expect(fault.getByText(/trim is not a function/)).toBeVisible()
+  await expect.poll(() => messages(sentry).filter((m) => /trim is not a function/.test(m ?? '')).length).toBeGreaterThan(0)
+
+  // Trying again draws it again, and it still can't: the card stays.
+  await fault.getByRole('button', { name: 'Try again' }).click()
+  await expect(fault).toBeVisible()
+
+  // The places are still there, and the next screen draws.
+  const places = page.getByRole('navigation', { name: 'Areas' })
+  await expect(places.getByRole('link')).toHaveCount(5)
+  await places.getByRole('link', { name: 'Home' }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Home' })).toBeVisible()
+  await expect(fault).toHaveCount(0)
+
+  // Coming back tries the screen again.
+  await page.goBack()
+  await expect(fault).toBeVisible()
+})
+
 test('keeps a report made with no signal on the device, and sends it when the signal is back', async ({ context, page }) => {
   const sentry = await standIn(context)
   await page.goto('/')

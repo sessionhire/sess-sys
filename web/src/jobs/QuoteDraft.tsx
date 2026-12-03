@@ -563,6 +563,20 @@ export function Draft({ q, view, job, onPrint, printing }: { q: QuoteView; view:
     return () => clearTimeout(t)
   }, [key])
   useEffect(() => () => flush(), [])
+  // Closing the tab, or the app going to the background on a phone (often the last a page hears before it's put away),
+  // saves what's waiting too: what was typed in the moment before was otherwise lost (audit of 3 December 2026, R9).
+  const flushNow = useRef(flush)
+  flushNow.current = flush
+  useEffect(() => {
+    const leaving = () => flushNow.current()
+    const hidden = () => void (document.visibilityState === 'hidden' && flushNow.current())
+    addEventListener('pagehide', leaving)
+    document.addEventListener('visibilitychange', hidden)
+    return () => {
+      removeEventListener('pagehide', leaving)
+      document.removeEventListener('visibilitychange', hidden)
+    }
+  }, [])
   // With email off, sending is getting the numbered PDF (audit of the quote flow, 8 November 2026, finding 14): one press
   // marks it sent, which gives it its number, and opens it to print or save, so it's never marked sent with nothing to send.
   // Busy while it's marked (Colly, 13 November 2026: a press with nothing moving reads as one that didn't land), so a second

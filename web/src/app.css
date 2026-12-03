@@ -208,7 +208,7 @@ body { margin: 0; background: var(--bg); color: var(--ink); }
 .pictured { display: flex; align-items: center; gap: var(--ds-space-4); }
 .pictured > :not(.thumb, .avatar) { min-width: 0; }
 .attention { border-color: var(--bad); }
-.attention h2 { color: var(--bad); }
+.attention :is(h1, h2) { color: var(--bad); }
 .row { display: flex; justify-content: space-between; gap: var(--ds-space-3); align-items: flex-start; padding-top: var(--group); border-top: 1px solid var(--line); flex-wrap: wrap; }
 .row:first-of-type { border-top: 0; padding-top: 0; }
 /* A row that opens a record leads with its name drawn as Jobs' rows draw theirs, in the ink and bold, not as a link in a sentence: the

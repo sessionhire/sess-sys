@@ -33,7 +33,7 @@ import { trackersView } from './trackers-view.ts'
 import { MONEY_ENTITY_NAMES } from '../quotes.ts'
 import { READS_EVERYTHING, sameReading } from '../reading.ts'
 import { ServerBusy, type Connection, type PendingMutation, type Snapshot, type Storage, type Transport, type View } from './client-types.ts'
-import { applyChange, emptySnapshot } from './client-snapshot.ts'
+import { applyChange, emptySnapshot, floorAll } from './client-snapshot.ts'
 
 export {
   ServerBusy,
@@ -160,6 +160,8 @@ export class SyncClient {
     if (!saved) this.dirty = 'all'
     // Saved before the flag: a copy that has read anything has been read to the end before, or is mid-read with `latest`.
     if (saved && saved.readToEnd === undefined && saved.cursor > 0 && saved.latest === undefined) this.state.readToEnd = true
+    // A copy kept from before records were made safe to draw as they arrive (client-snapshot.ts, FLOORS): made safe now, and kept so.
+    if (saved) for (const table of floorAll(this.state)) if (this.dirty !== 'all') this.dirty.add(table)
     await this.unbrick()
     return this
   }

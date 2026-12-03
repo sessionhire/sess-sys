@@ -54,6 +54,11 @@ function report(err: Error) {
   sdk?.report(err)
 }
 
+/** A fault a screen's safety net caught (ScreenFault.tsx): caught, it never reaches the reporter's own listener. */
+export function reportFault(err: Error) {
+  report(err)
+}
+
 /** Sending this device's changes has kept failing while it says it has a signal (audit findings 2 and 19). */
 class PushFailing extends Error {
   override name = 'PushFailing'

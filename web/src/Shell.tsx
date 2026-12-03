@@ -23,6 +23,7 @@ import { Unlocked } from './Unlocked.tsx'
 import { TrophiesScreen } from './Trophies.tsx'
 import { settlePlace } from './places.ts'
 import { leftAt } from './leftAt.ts'
+import { ScreenFault } from './ScreenFault.tsx'
 import { SignIn } from './SignIn.tsx'
 import { StockScreen } from './stock/StockScreen.tsx'
 import { StorageBanner, useUnkept } from './StorageBanner.tsx'
@@ -272,7 +273,10 @@ export function Shell() {
       </footer>
       <main ref={main}>
         <FootContext.Provider value={dock}>
-          <Screen />
+          {/* A fault in one screen stays in it: the places above still work, and a move tries again (ScreenFault.tsx). */}
+          <ScreenFault at={hash}>
+            <Screen />
+          </ScreenFault>
         </FootContext.Provider>
       </main>
       <Toaster />

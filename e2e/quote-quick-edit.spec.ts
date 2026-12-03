@@ -256,3 +256,26 @@ test('a department is dragged into place by the grip at the right of its head, o
     await page.close()
   }
 })
+
+test('a change typed just before the app is put away is kept', async ({ browser, request }) => {
+  // Proves: the draft saves itself 1.2 seconds after the last key, and a phone's app put in the background inside that
+  // time lost what was typed (audit of 3 December 2026, R9). Going to the background now saves what is waiting.
+  const id = await setUp(request)
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 } })
+  const page = await context.newPage()
+  await ready(page, `#jobs/job-${id}/quote`)
+  const qty = (p: Page) => p.getByRole('form', { name: 'Version 1, a draft' }).getByLabel('Line 1: how many')
+  await expect(qty(page)).toHaveValue('2')
+  await qty(page).fill('7')
+  // The app goes to the background (the last a page is sure to hear), and the page is closed before the 1.2 seconds are up.
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true })
+    document.dispatchEvent(new Event('visibilitychange'))
+  })
+  await page.waitForTimeout(300)
+  await page.close()
+
+  const again = await context.newPage()
+  await ready(again, `#jobs/job-${id}/quote`)
+  await expect(qty(again)).toHaveValue('7')
+})
