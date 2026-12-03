@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ABILITIES, COMMAND_NAMES, COMMAND_NEEDS, emailTakenBy, holdsARole, isSystemAdmin, mayChangeWhoSignsIn, refusalFor, ROLES, ROLE_CAN, roleForEmail, roleMayRun, whoSignsInRefusal, type RolePerson } from '../src/index.ts'
+import { ABILITIES, COMMAND_NAMES, COMMAND_NEEDS, emailTakenBy, holdsARole, isMoneyChange, isSystemAdmin, mayChangeWhoSignsIn, refusalFor, ROLES, ROLE_CAN, roleForEmail, roleMayRun, whoSignsInRefusal, type RolePerson } from '../src/index.ts'
 
 const p = (id: string, email: string | null, extra: Partial<RolePerson> = {}): RolePerson => ({ id, kind: 'staff', email, archived: false, role: null, ...extra })
 
@@ -34,6 +34,13 @@ describe('roles', () => {
     // Job steps (ADR 0073) are staff's: a freelancer has none.
     expect(roleMayRun('freelancer', 'jobStep.set')).toBe(false)
     expect(roleMayRun('office', 'person.role')).toBe(false)
+  })
+
+  it("name money's changes, so a role that isn't sent money isn't told of them (audit of 3 December 2026, S1)", () => {
+    // Every command that needs money, and the server's own changes to a quote, by one rule the history and the notices share.
+    for (const name of Object.keys(COMMAND_NEEDS) as (keyof typeof COMMAND_NEEDS)[]) if (COMMAND_NEEDS[name] === 'money') expect(isMoneyChange(name), name).toBe(true)
+    for (const name of ['quote.email', 'quote.emailNews', 'quote.acceptedOnline', 'quote.putBack', 'quote.delete', 'quoting.fuel-from-aa']) expect(isMoneyChange(name), name).toBe(true)
+    for (const name of ['project.update', 'offer.send', 'call.create', 'move.record', 'person.upsert', 'quotes', 'prices.x']) expect(isMoneyChange(name), name).toBe(false)
   })
 
   it('are off until someone not archived is a director', () => {

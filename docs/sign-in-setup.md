@@ -62,6 +62,7 @@ In Railway, open the **shserver** service, then **Variables**, and add:
 |---|---|
 | `GOOGLE_CLIENT_ID` | The Client ID from step 1 |
 | `GOOGLE_CLIENT_SECRET` | The Client secret from step 1 |
+| `PUBLIC_URL` | The address people open the app at, such as `https://server.letissier.ie`. Needed once sign-in is on: the server won't start without it, so that links in emails and Google's way back never take their address from a request (audit of 3 December 2026) |
 | `STAFF_DOMAINS` | Only if the Workspace's address isn't sessionhire.com: the domain your company accounts end in. Leave it out otherwise |
 | `STAFF_EMAILS` | Only if someone who isn't staff on Crew should sign in (for example a tester): their Google addresses, separated by commas. Staff on Crew don't need it: they sign in with any Google account whose address is on their page ([Decision 0226](adr/0226-staff-sign-in-with-their-own-google-account.md)) |
 | `SYSTEM_ADMINS` | Whoever builds and sets the app up: their Google addresses, separated by commas. They can change everything whatever their role on the Crew tab ([Decision 0060](adr/0060-system-admins.md)). It lets nobody in who isn't already staff |

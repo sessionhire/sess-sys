@@ -1,4 +1,4 @@
-import { newId, OFFLINE_AFTER_SECONDS, type HistoryEntry, type HistoryPage } from '@sh/shared'
+import { MONEY_CHANGE_PATTERN, MONEY_COMMANDS, newId, OFFLINE_AFTER_SECONDS, type HistoryEntry, type HistoryPage } from '@sh/shared'
 import { CLAUDE_CLIENT } from '@sh/shared'
 import type { Queryable } from './db.ts'
 import { describe, EXPORT_COMMAND, type Data, type DocumentsRead, type Look } from './history-words.ts'
@@ -89,12 +89,14 @@ export const SELECT = `
 
 /** One page of the history, newest first. */
 
-export async function readHistory(q: Queryable, query: HistoryQuery = {}, rates = true, notes = true, docs: DocumentsRead = true): Promise<HistoryPage> {
+export async function readHistory(q: Queryable, query: HistoryQuery = {}, rates = true, notes = true, docs: DocumentsRead = true, money = true): Promise<HistoryPage> {
   const limit = Math.min(Math.max(1, Math.floor(Number(query.limit) || PAGE)), MAX_PAGE)
   const where: string[] = []
   const params: unknown[] = []
   const param = (value: unknown) => `$${params.push(value)}`
 
+  // Money's changes aren't told to a role that isn't sent money (ADR 0042; audit of 3 December 2026, S1).
+  if (!money) where.push(`NOT (m.name = ANY(${param(MONEY_COMMANDS)}::text[]) OR m.name ~ ${param(MONEY_CHANGE_PATTERN)})`)
   if (query.before) {
     const cursor = readCursor(query.before)
     where.push(`(m.received_at, m.id) < (${param(cursor.at)}::timestamptz, ${param(cursor.id)}::text)`)

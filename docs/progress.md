@@ -69,6 +69,21 @@ a bench copy.
 Checked: measured each on a bench copy at phone and desk widths; a server test
 for the order of offers; the full suite in the pull request's checks.
 
+**Done (1.283.8, five small locks, [ADR 0241](adr/0241-what-a-role-without-money-is-told.md))**
+
+- A role without money (staff crew, freelancers, heads) is no longer told of money's changes in the history or its
+  notifications: a quote saved, sent, accepted, emailed or invoiced. One rule names them, and a test fails if a new
+  money command is not covered (S1).
+- A freelancer's link is sent six codes in any 24 hours; fifteen wrong codes lock it for the day; a lost link is
+  emailed four times a day at most. A new link from the office starts clean (S2).
+- With sign-in on, the server will not start without `PUBLIC_URL` (S3).
+- When a client pays is not sent to staff crew or freelancers; a crew phone that holds it reads again, once, and lets
+  it go. Contacts stay, and so do replacement values and colleagues' phone numbers, each for its reason in the ADR (S5).
+- Admin › Status has a Roles line: on, with how many directors, or off, with what to do (S6).
+
+Checked: server tests for each (the history and notifications as staff crew and as a director; the cap, the lock and
+a new link; the start-up check; the feed as each role; the Status line), shared tests for the rule and the reading.
+
 **Done (1.283.7, a layout for the desk, [ADR 0240](adr/0240-a-desk-layout.md))**
 
 - From 900px an area's views and its "Also here" places are a list in the

@@ -3,6 +3,7 @@ import {
   readsApplications,
   type Application,
   callAsRead,
+  clientAsRead,
   offerAsRead,
   personAsRead,
   readingFor,
@@ -29,7 +30,7 @@ import { headsSeeRates } from './office/store.ts'
 /**
  * The change feed narrowed to what a role reads of crew rates and private
  * links (ADR 0046), of other people's details, documents and time off
- * (ADR 0062), and of jobs' office notes (ADR 0151). The feed keeps every record as it was written; each one
+ * (ADR 0062), of jobs' office notes (ADR 0151), and of when clients pay (audit of 3 December 2026, S5). The feed keeps every record as it was written; each one
  * is cut down as it goes out, so a device holds only what it may show. The
  * rules are shared/src/reading.ts's.
  */
@@ -76,6 +77,8 @@ export async function asRead<C extends { entity: string; op: 'put' | 'delete'; d
         return [{ ...c, data: callAsRead(c.data as CrewCall, reading) }]
       case 'project':
         return [{ ...c, data: projectAsRead(c.data as Project, reading) }]
+      case 'client':
+        return [{ ...c, data: clientAsRead(c.data as { paymentTerms?: unknown }, reading) }]
       case 'offer': {
         const o = c.data as Offer
         return [{ ...c, data: offerAsRead(o, reading, departments.get(o.id)) }]

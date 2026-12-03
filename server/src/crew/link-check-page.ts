@@ -26,6 +26,10 @@ export type PhoneCheck =
   | 'wait'
   /** The mailbox couldn't send it just now. */
   | 'not-sent'
+  /** A day's worth of codes has gone to this link already (audit of 3 December 2026, S2). */
+  | 'capped'
+  /** Too many wrong codes in a day: the link takes no more until the day has passed, or the office gives a new one. */
+  | 'locked'
 
 /** "a•••@gmail.com": enough for them to know which address, no more for whoever holds the link. */
 export function maskEmail(email: string): string {
@@ -41,6 +45,8 @@ const SAID: Record<PhoneCheck, string> = {
   expired: '<p class="flash bad" role="alert">That code has run out. Send yourself a new one.</p>',
   wait: '<p class="flash warn" role="status">A code went a moment ago. Give it a minute before asking for another.</p>',
   'not-sent': '<p class="flash bad" role="alert">The code couldn\'t be sent just now. Try again in a few minutes, or ring the office.</p>',
+  capped: '<p class="flash bad" role="alert">We\'ve sent as many codes as we send in one day. Use the newest one in your email if it came in the last 15 minutes, or try again tomorrow. To get in sooner, ring the office and ask for a new link.</p>',
+  locked: '<p class="flash bad" role="alert">Too many wrong codes, so this link is locked until tomorrow to keep your page safe. To get in sooner, ring the office and ask for a new link: a new link opens on the first phone that uses it.</p>',
 }
 
 /**
@@ -55,6 +61,8 @@ export function renderCheckPhone(d: { name: string; base: string; email: string 
   if (!d.email || !d.canSend)
     return `${top}${intro}
 <p class="flash warn">We can't send you a code just now. Ring the office and ask for a new link: a new link opens on the first phone that uses it.</p>${officeBlock(d.office)}${foot}`
+  // Locked for the day: nothing to press that would work, so only what happened and who to ring.
+  if (d.state === 'locked') return `${top}${intro}${SAID.locked}${officeBlock(d.office)}${foot}`
   const codeSent = d.state !== 'ask' && d.state !== 'expired' && d.state !== 'not-sent'
   const enter = `<form method="post" action="${h(d.base)}/code">
   <div class="field"><label for="code">The code from the email</label>
@@ -66,7 +74,7 @@ export function renderCheckPhone(d: { name: string; base: string; email: string 
 </form>`
   return `${top}${intro}${SAID[d.state]}
 <p>${codeSent ? "We've emailed" : "We'll email"} a six-digit code to <b>${h(maskEmail(d.email))}</b>, the address the office has for you. It works for 15 minutes.</p>
-${codeSent ? `${enter}${send(true)}` : send(false)}
+${d.state === 'capped' ? enter : codeSent ? `${enter}${send(true)}` : send(false)}
 <p class="small">Not your address any more? Ring the office to change it.</p>${officeBlock(d.office)}${foot}`
 }
 

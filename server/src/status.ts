@@ -5,7 +5,7 @@ import { PREFIX as BACKUPS, type Backups } from './backup/service.ts'
 import type { BackupStore } from './backup/store.ts'
 import { readLink } from './calendar/store.ts'
 import { Halt, type CalendarSync } from './calendar/sync.ts'
-import type { Db } from './db.ts'
+import type { Db, Queryable } from './db.ts'
 import type { DocumentFiles } from './documents/files.ts'
 import type { FuelLookup } from './finance/fuel.ts'
 import { getQuoteSettings } from './finance/store.ts'
@@ -129,6 +129,7 @@ export class Status {
       this.updates(),
       this.database(),
       this.signIn(),
+      this.roles(),
       this.errors(),
       this.liveConnections(),
       this.backups(),
@@ -208,6 +209,10 @@ export class Status {
     }
     if (passcode) return { ...base, state: 'warn', says: 'A shared passcode, as for a demo copy, so anyone with it can get in.', todo: 'For real data, set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in Railway.' }
     return { ...base, state: 'bad', says: 'Off: anyone with the address can use the app.', todo: 'Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in Railway (docs/sign-in-setup.md).' }
+  }
+
+  private roles(): Promise<StatusCheck> {
+    return rolesCheck(this.s.db.reads, this.s.auth ? 'google' : this.s.passcode ? 'passcode' : 'off')
   }
 
   private async errors(): Promise<StatusCheck> {
@@ -411,6 +416,28 @@ export class Status {
       // Theirs to fix, not ours, so it isn't counted among what needs a look (audit, 5 November 2026, finding 82).
       return { ...base, state: 'off', says: `OpenStreetMap’s search isn’t answering (${why(err)}), so finding new venues on the map waits. Venues already pinned still show. Nothing to do: it’s theirs, and usually back within the hour.` }
     }
+  }
+}
+
+/**
+ * Whether roles are on (audit of 3 December 2026, S6). They come on when someone on Crew is a staff director; until
+ * then everyone who signs in can see and change everything, money included, which is right while setting up and
+ * can't be seen from anywhere else once the app is in use.
+ */
+export async function rolesCheck(q: Queryable, signIn: 'google' | 'passcode' | 'off'): Promise<StatusCheck> {
+  const base = { id: 'roles', group: 'app' as const, name: 'Roles' }
+  if (signIn !== 'google')
+    return { ...base, state: 'off', says: signIn === 'passcode' ? 'A demo copy: a role is tried on from You, and nobody is held to one.' : 'Need sign-in: without it nobody is known, so everyone can see and change everything.' }
+  const { rows } = await q.query<{ directors: number; staff: number }>(
+    `SELECT count(*) FILTER (WHERE role = 'director')::int AS directors, count(*)::int AS staff FROM people WHERE kind = 'staff' AND NOT archived`
+  )
+  const { directors = 0, staff = 0 } = rows[0] ?? {}
+  if (directors > 0) return { ...base, state: 'ok', says: `On: ${plural(directors, 'director')} among ${plural(staff, 'member')} of staff on Crew. Everyone else sees and changes what their role allows.` }
+  return {
+    ...base,
+    state: 'warn',
+    says: 'Off: nobody on Crew is a director, so everyone who signs in can see and change everything, money included.',
+    todo: "Open a member of staff on Crew and make them a director. From then each person's role applies.",
   }
 }
 

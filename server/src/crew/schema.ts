@@ -391,6 +391,18 @@ const MIGRATIONS: string[] = [
   // The lowest grade that suits a call's role (ADR 0234, step 3), 2 Junior to 5 Lead; none is any. It only orders who the
   // Offer form suggests: nobody is refused by it.
   `ALTER TABLE crew_calls ADD COLUMN IF NOT EXISTS grade_needed smallint CHECK (grade_needed BETWEEN 2 AND 5);`,
+  // What a link's emails and wrong codes add up to in a day (audit of 3 December 2026, S2): each code sent, each wrong code
+  // typed and each lost link emailed, under the link it was for, so a day's cap and a lock outlast the one waiting code,
+  // and a new link from the office starts clean. Rows older than two days are cleared as new ones are written.
+  `
+  CREATE TABLE IF NOT EXISTS link_code_events (
+    person_id  text NOT NULL,
+    link_hash  text NOT NULL,
+    kind       text NOT NULL,
+    at         timestamptz NOT NULL DEFAULT now()
+  );
+  CREATE INDEX IF NOT EXISTS link_code_events_person ON link_code_events (person_id, at);
+  `,
 ]
 
 export const CREW: Module = { versionTable: 'crew_schema_version', migrations: MIGRATIONS }

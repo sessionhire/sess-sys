@@ -4,7 +4,7 @@ import { buildApp } from './app.ts'
 import { whatsappConfig } from './whatsapp/api.ts'
 import type { ClaudeConfig } from './assistant/claude.ts'
 import { DEFAULT_MODEL } from '@sh/shared'
-import { assertSignInKept, authFromEnv, googleClientFromEnv, passcodeFromEnv, passcodeWarning } from './auth/config.ts'
+import { assertPublicAddress, assertSignInKept, authFromEnv, googleClientFromEnv, passcodeFromEnv, passcodeWarning } from './auth/config.ts'
 import { backupKeyFromEnv } from './backup/crypto.ts'
 import { restoreFrom } from './backup/service.ts'
 import { dirStore, storeFromEnv } from './backup/store.ts'
@@ -31,6 +31,8 @@ try {
 async function main() {
   const webDist = process.env.WEB_ROOT ?? fileURLToPath(new URL('../../web/dist', import.meta.url))
   const auth = authFromEnv()
+  // Its own address, before anything else: with sign-in on it is never taken from a request (audit of 3 December 2026, S3).
+  assertPublicAddress(auth)
   const passcode = auth ? undefined : passcodeFromEnv()
   const google = googleClientFromEnv()
   const payment = paymentKeysFromEnv(process.env, google?.clientSecret)

@@ -96,10 +96,13 @@ function ClientSummary({ c }: { c: ClientView }) {
           <dt>Address for quotes</dt>
           <dd className="lines">{c.address?.trim() || 'None yet'}</dd>
         </div>
-        <div>
-          <dt>Pays</dt>
-          <dd>{c.paymentTerms != null ? paymentTermsLabel(c.paymentTerms) : "On the company's terms"}</dd>
-        </div>
+        {/* When they pay isn't sent to staff crew or freelancers (audit of 3 December 2026, S5): nothing is said, where "On the company's terms" would be a guess. */}
+        {!(c as { termsHidden?: boolean }).termsHidden && (
+          <div>
+            <dt>Pays</dt>
+            <dd>{c.paymentTerms != null ? paymentTermsLabel(c.paymentTerms) : "On the company's terms"}</dd>
+          </div>
+        )}
       </dl>
       {c.notes && <p className="notes">{c.notes}</p>}
       {/* Changing it is the jobs' (audit finding 9): a role without them reads it. */}

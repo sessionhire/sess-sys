@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { buildApp, type AppOptions } from '../src/app.ts'
 import { dirStore } from '../src/backup/store.ts'
 import { pgliteDb } from '../src/db.ts'
-import { outsideLooks } from '../src/status.ts'
+import { outsideLooks, rolesCheck } from '../src/status.ts'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -43,7 +43,7 @@ describe('the status of everything the app relies on (ADR 0093)', () => {
     const app = await server({ outside: { maps: async () => {}, latest: async () => APP_VERSION } })
     const s = await read(app)
     expect(s.version).toBe(APP_VERSION)
-    expect(s.checks.map((c) => c.id)).toEqual(['server', 'updates', 'database', 'sign-in', 'errors', 'live', 'backups', 'storage', 'calendar', 'own-calendars', 'current-rms', 'claude', 'mailbox', 'whatsapp', 'fuel', 'maps'])
+    expect(s.checks.map((c) => c.id)).toEqual(['server', 'updates', 'database', 'sign-in', 'roles', 'errors', 'live', 'backups', 'storage', 'calendar', 'own-calendars', 'current-rms', 'claude', 'mailbox', 'whatsapp', 'fuel', 'maps'])
     expect(check(s, 'updates')).toMatchObject({ state: 'ok' })
     // Offers on WhatsApp (ADR 0125): not set up without Meta's token, and said what to set.
     expect(check(s, 'whatsapp')).toMatchObject({ state: 'off', todo: expect.stringMatching(/WHATSAPP_TOKEN/) })
@@ -60,6 +60,25 @@ describe('the status of everything the app relies on (ADR 0093)', () => {
     expect(check(s, 'fuel')).toMatchObject({ state: 'ok' })
     expect(check(s, 'maps')).toMatchObject({ state: 'ok' })
     for (const c of s.checks) if (c.state === 'bad' || c.state === 'warn') expect(c.todo, c.id).toBeTruthy()
+  })
+
+  it('says whether roles are on, which nothing else shows from outside (audit of 3 December 2026, S6)', async () => {
+    // Proves: with sign-in on and no director on Crew, Status warns that everyone signed in can see and change everything, and says how to turn roles on.
+    const open = await server()
+    expect(check(await read(open), 'roles')).toMatchObject({ state: 'off', says: expect.stringMatching(/^Need sign-in/) })
+
+    const db = await pgliteDb()
+    const app = await buildApp({ db, fuel })
+    cleanup.push(() => db.close())
+    cleanup.push(() => app.close())
+    expect((await rolesCheck(db, 'passcode')).state).toBe('off')
+    const status = () => rolesCheck(db, 'google')
+    expect(await status()).toMatchObject({ state: 'warn', says: expect.stringMatching(/^Off: nobody on Crew is a director/), todo: expect.stringMatching(/make them a director/) })
+    await db.query(`INSERT INTO people (id, name, kind, role, link_token) VALUES ('p1', 'Aoife Byrne', 'staff', 'director', 't1'), ('p2', 'Sean Walsh', 'staff', NULL, 't2'), ('p3', 'Dara Kelly', 'freelancer', NULL, 't3')`)
+    expect(await status()).toMatchObject({ state: 'ok', says: 'On: 1 director among 2 members of staff on Crew. Everyone else sees and changes what their role allows.' })
+    // A director who has left doesn't keep roles on.
+    await db.query(`UPDATE people SET archived = true WHERE id = 'p1'`)
+    expect((await status()).state).toBe('warn')
   })
 
   it('says whether error reports stay in the EU (ADR 0193)', async () => {

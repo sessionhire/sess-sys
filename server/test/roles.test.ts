@@ -536,7 +536,7 @@ describe('what each role reads', () => {
     await ok('offer.send', { id: 'sean-lx', callId: 'lx', personId: 'sean', override: false })
     const s = { sh_session: await signIn(sean) }
     const feed = await pull(s)
-    expect(feed.reading).toEqual({ rates: false, links: 'own', personId: 'sean', details: 'phones', documents: 'own', clientDocuments: false })
+    expect(feed.reading).toEqual({ rates: false, links: 'own', personId: 'sean', details: 'phones', documents: 'own', clientDocuments: false, clientTerms: false })
     expect(leaks(feed, 'sean')).toEqual({ rates: [], links: [] })
     // The records are all there, so the screens work, and say what's left out.
     expect(feed.of('crewCall', 'lx')).toMatchObject({ role: 'Stagehand', dayRateCents: null, rateHidden: true })
@@ -572,6 +572,24 @@ describe('what each role reads', () => {
       expect(feed.of('project', 'gala')).toMatchObject({ name: 'Autumn Gala', notes: 'Load in by the side gate.' })
       expect(feed.of('project', 'gala')).not.toHaveProperty('officeNotes')
       expect(JSON.stringify(feed.all)).not.toContain('price sensitive')
+    }
+  })
+
+  it('sends when a client pays to the office, directors and heads, and never to staff crew or freelancers (audit of 3 December 2026, S5)', async () => {
+    // Proves: a crew phone holds a client's name and contacts, which crew ring on site, and not their payment terms.
+    const { c, signIn, ok, pull } = await crewed()
+    const acme = { id: 'acme', name: 'Acme Events', contacts: [{ name: 'Niamh Walsh', email: 'niamh@acme.example', phone: '+353871112222', role: '' }], notes: '', address: '1 Main St', paymentTerms: 45 }
+    await ok('client.upsert', acme as never)
+    expect((await pull(c)).of('client', 'acme')).toMatchObject({ paymentTerms: 45 })
+    expect((await pull({ sh_session: await signIn(aine) })).of('client', 'acme')).toMatchObject({ paymentTerms: 45 })
+    for (const role of ['crew', 'freelancer']) {
+      await ok('person.role', { id: 'sean', role })
+      const feed = await pull({ sh_session: await signIn(sean) })
+      expect(feed.reading).toMatchObject({ clientTerms: false })
+      const sent = feed.of('client', 'acme') as { name: string; contacts: { name: string }[]; termsHidden?: boolean }
+      expect(sent).toMatchObject({ name: 'Acme Events', termsHidden: true })
+      expect(sent.contacts[0]!.name).toBe('Niamh Walsh')
+      expect(sent).not.toHaveProperty('paymentTerms')
     }
   })
 
