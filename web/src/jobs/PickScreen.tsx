@@ -28,6 +28,8 @@ import {
   type View,
   NOT_YOURS,
   shownName,
+  STOPPED,
+  ADDED_AT_PICK,
 } from '@sh/shared'
 import { useEffect, useRef, useState, type FocusEvent, type FormEvent } from 'react'
 import { glideTo } from '../glide.ts'
@@ -52,6 +54,8 @@ import { useUnderTop } from '../useUnderTop.ts'
 import { departmentOfRow, heldText, notInStockList, rowDone, rowSplitAndNotes, walk } from './pickRows.ts'
 import { PrintPickList } from './PickSheet.tsx'
 import { useCelebrateWhen } from '../celebrate.ts'
+import { Fold } from '../Fold.tsx'
+import { AddKit } from './Kit.tsx'
 
 /**
  * A job's pick list (ADR 0017): what its kit needs from Session Hire's
@@ -159,6 +163,8 @@ function Pick({ view, job }: { view: View; job: JobView }) {
   // Sending kit out and back is stock's (audit finding 9): a role without it reads the list, and can still report damage or a loss.
   const access = useAccess()
   const mayMove = access.can('stock')
+  // Kit the quote missed, put on by whoever picks it (Colly, 3 December 2026): those who may change a job's kit, while it's going out.
+  const mayAdd = access.can('kit') && !STOPPED.includes(job.status)
   const dock = useUnderTop(mayMove)
   const say: Say = (tone, text, more) => setSaid({ tone, text, at: Date.now(), ...more })
   useWakeLock(mayMove)
@@ -409,7 +415,7 @@ function Pick({ view, job }: { view: View; job: JobView }) {
         )}
         {mode === 'in' && rows.length > 0 && inMode.length === 0 && <Empty>Kit shows here once it has gone out with this job.</Empty>}
         {(() => {
-          const row = (r: PickRow) => <Row key={r.modelId} view={view} row={r} job={job} mode={mode} say={say} mayMove={mayMove} />
+          const row = (r: PickRow) => <Row key={r.modelId} view={view} row={r} job={job} mode={mode} say={say} mayMove={mayMove} mayAdd={mayAdd} />
           // What's done folds under one line, which says when anything in it is still only on this phone.
           const doneLine = (done: PickRow[], of: number) => (
             <summary>
@@ -463,6 +469,11 @@ function Pick({ view, job }: { view: View; job: JobView }) {
               )
             })
         })()}
+        {mode === 'out' && mayAdd && (
+          <Fold label="Add kit" className="pick-add">
+            <AddKit job={job} view={view} lines={view.kit.byJob.get(job.id) ?? []} atPick />
+          </Fold>
+        )}
       </section>
     </div>
   )
@@ -693,7 +704,7 @@ const damagedText = (what: string, usable: boolean, many = false) =>
 /** What a scan or a tap on the list did, said in the scan line at the top, where the eye already goes. */
 type Say = (tone: Tone, text: string, more?: { back?: AssetView; undo?: Undo; outOf?: OutOfCase; about?: About }) => void
 
-function Row({ view, row, job, mode, say, mayMove }: { view: View; row: PickRow; job: JobView; mode: Direction; say: Say; mayMove: boolean }) {
+function Row({ view, row, job, mode, say, mayMove, mayAdd }: { view: View; row: PickRow; job: JobView; mode: Direction; say: Say; mayMove: boolean; mayAdd: boolean }) {
   const name = rowName(row)
   const extra = row.lines.length === 0
   const missing = row.missing ? `, ${row.missing} missing` : ''
@@ -741,6 +752,23 @@ function Row({ view, row, job, mode, say, mayMove }: { view: View; row: PickRow;
         <p className={`kit-state ${row.model?.isCase ? 'quiet' : 'warn'}`}>
           {row.model?.isCase ? "A case: what's in it counts on its own rows." : `Not on the kit for ${job.name}.`}
         </p>
+      )}
+      {/* Scanned out though the kit hadn't got it: one press puts as many as went on the kit, for the whole job, so the list and what
+          the office sees agree (Colly, 3 December 2026). */}
+      {extra && !row.model?.isCase && mode === 'out' && mayAdd && row.out > 0 && (
+        <div className="actions">
+          <button
+            type="button"
+            className="secondary"
+            onClick={() =>
+              void run(() =>
+                client.mutate('kit.add', { id: newId(), projectId: job.id, phaseId: null, modelId: row.modelId, qty: Math.min(MAX_QTY, row.out), subhireQty: 0, supplier: '', notes: ADDED_AT_PICK })
+              ).then((ok) => ok && say('ok', `${row.out.toLocaleString('en-IE')} × ${name} on the kit for ${job.name} now.`))
+            }
+          >
+            Add {row.out > 1 ? `the ${row.out}` : 'it'} to the kit
+          </button>
+        </div>
       )}
       {mode === 'out' && !extra && row.out < row.need && row.from.length > 0 && (
         <ul className="from" aria-label="Where to find them">
