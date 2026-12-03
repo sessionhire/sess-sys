@@ -32,7 +32,7 @@ export const CHANGELOG: readonly Release[] = [
     date: '2026-12-03',
     title: 'The finish: a move between screens, larger text, and shorter pages for crew',
     what: 'On a phone, opening a job, a client or a product now slides the new screen in from the side, and the way back slides it out again, so you can see which way you went; the bar at the foot changes at once as before, and a phone set to reduce motion gets a fade. If your phone or browser is set to larger text, the app and a freelancer’s own page now follow it, up to about a third bigger. The phone’s status bar is the colour of the page rather than a red stripe. On the planner the names down the side are bigger, and on a phone a month’s days and blocks are big enough to press. A freelancer’s page shows in full only the bookings in the next week, with later ones a line each that opens, and offers that ended share one card: a busy freelancer’s page is about a screen shorter. Staff crew get Home as their own day with no views to choose from, and a Menu without Clients, Labels and Counting, which still open from a job or by their address.',
-    prs: [0],
+    prs: [530],
     adrs: [242],
   },
   {
