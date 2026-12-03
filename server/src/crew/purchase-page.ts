@@ -1,6 +1,6 @@
 import { LOGO_SVG, dayLabel, PURCHASE_DETAILS_LENGTH, PURCHASE_LINK_LENGTH, PURCHASE_OPEN, PURCHASE_SETTLED, PURCHASE_STATUS_LABELS, PURCHASE_TITLE_LENGTH, newId, type OfficeDetails, dsText } from '@sh/shared'
 import type { PurchaseOnLink } from '../purchases/store.ts'
-import { CSS, fieldError, flash, h, invalid, landing, officeBlock, REFUSED, titled } from './page.ts'
+import { CSS, fieldError, flash, h, invalid, landing, officeBlock, REFUSED, titled, STATUS_BAR } from './page.ts'
 
 /**
  * The purchase list on a freelancer's private link, /f/<token>/buy (ADR
@@ -41,7 +41,7 @@ export function renderPurchases(d: PurchasePage): string {
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
-<meta name="theme-color" content="#ee3744">
+${STATUS_BAR}
 <title>${titled('Session Hire: kit to buy', d.flash)}</title>
 <style>${CSS}${BUY_CSS}</style>
 </head>

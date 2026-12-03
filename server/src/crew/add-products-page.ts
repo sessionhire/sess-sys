@@ -1,5 +1,5 @@
 import { CATEGORY_IDEAS, DEPARTMENT_LABELS, DEPARTMENTS, LOGO_SVG, MOST_PRODUCT_PHOTOS, newId, READ_PHOTO_SIDE, type OfficeDetails, type ProductDraft, type ProductReading } from '@sh/shared'
-import { CSS, flash, h, landing, officeBlock, REFUSED, titled } from './page.ts'
+import { CSS, flash, h, landing, officeBlock, REFUSED, titled, STATUS_BAR } from './page.ts'
 
 /**
  * Add products from a private link, /f/<token>/add (ADR 0203; Colly, 27
@@ -49,7 +49,7 @@ const head = (title: string, f?: { ok: boolean }) => `<!doctype html>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
-<meta name="theme-color" content="#ee3744">
+${STATUS_BAR}
 <title>${titled(title, f)}</title>
 <style>${CSS}${ADD_CSS}</style>
 </head>

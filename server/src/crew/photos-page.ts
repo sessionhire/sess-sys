@@ -1,6 +1,6 @@
 import { JOB_PHOTO_SIDE, JOB_PHOTO_THUMB_SIDE, LINK_PHOTOS_AT_ONCE, LOGO_SVG, newId, type OfficeDetails } from '@sh/shared'
 import { dayLabel } from '@sh/shared'
-import { CSS, flash, h, officeBlock, titled } from './page.ts'
+import { CSS, flash, h, officeBlock, titled, STATUS_BAR } from './page.ts'
 
 /**
  * Photos of a job, put up from a freelancer's private link,
@@ -105,7 +105,7 @@ export function renderPhotos(d: PhotosPage): string {
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
-<meta name="theme-color" content="#ee3744">
+${STATUS_BAR}
 <title>${titled(`Session Hire: photos of ${d.job}`, d.flash)}</title>
 <style>${CSS}${PHOTOS_CSS}</style>
 </head>

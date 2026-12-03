@@ -57,7 +57,7 @@ async function settled(page: Page) {
     .toBe(true)
 }
 
-async function as(page: Page, role: 'director' | 'office' | 'head', persona: RegExp) {
+async function as(page: Page, role: 'director' | 'office' | 'head' | 'crew', persona: RegExp) {
   await page.route('**/api/me', (route) => route.fulfill({ json: { auth: 'passcode', role } }))
   await page.route('**/api/auth/preview', (route) => route.fulfill({ json: { role } }))
   await page.goto('/')
@@ -319,6 +319,22 @@ test('a head of department is not offered the quotes worth a call, a count for w
   await expect(attention.getByRole('heading', { level: 3 })).toHaveText(['The next fortnight', /^Housekeeping \(\d+\)$/])
   await expect(attention.getByRole('link', { name: /answers? to check/ })).toBeVisible()
   await expect(attention.getByRole('link', { name: /worth a call/ })).toHaveCount(0)
+})
+
+test('staff crew get Home as their own day with no switcher, and a Menu without the office and warehouse places', async ({ browser }) => {
+  // Proves (audit of 3 December 2026, U8): for a role that doesn't run crew, Home is Me with no Views row to choose from,
+  // and the Menu leaves out Clients, Labels and Counting, which hold work that isn't theirs; each still opens by its address.
+  const page = await (await browser.newContext({ viewport: phoneSize })).newPage()
+  await as(page, 'crew', /^Staff crew/)
+  await expect(page.getByRole('heading', { level: 1, name: 'Home' })).toBeVisible()
+  await expect(page.getByRole('group', { name: 'Show for' })).toHaveCount(0)
+  await page.goto('/#menu')
+  const places = page.getByRole('navigation', { name: 'Every place' })
+  await expect(places.getByRole('link', { name: /^Jobs/ })).toBeVisible()
+  await expect(places.getByRole('link', { name: /^Venues/ })).toBeVisible()
+  for (const gone of [/^Clients/, /^Labels/, /^Counting/]) await expect(places.getByRole('link', { name: gone })).toHaveCount(0)
+  await page.goto('/#jobs/clients')
+  await expect(page.getByRole('heading', { level: 1, name: 'Clients' })).toBeVisible()
 })
 
 test('the Menu names every place, and Admin, History and You keep its tab with the way back', async ({ browser }) => {

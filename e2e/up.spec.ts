@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 
 /**
  * The way up (Up.tsx): every page under an area's own screen has it in the
@@ -52,6 +52,79 @@ test('on a phone the way up is one link in the top bar, still there at the foot 
   await page.goto('/#history')
   await page.locator('.top').getByRole('link', { name: '‹ Menu' }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Menu' })).toBeVisible()
+})
+
+/** Notes each move the screen is given (move.ts), as the page says it on its root while the move is drawn. */
+const watchMoves = (page: Page) =>
+  page.evaluate(() => {
+    const w = window as unknown as { moves: string[] }
+    w.moves = []
+    const root = document.documentElement
+    new MutationObserver(() => root.dataset.move && w.moves.push(root.dataset.move)).observe(root, { attributes: true, attributeFilter: ['data-move'] })
+  })
+const movesOf = (page: Page) => page.evaluate(() => (window as unknown as { moves: string[] }).moves)
+const offsetOf = (page: Page) => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--ds-motion-offset-large').trim())
+
+test('on a phone a press into a job moves the screen forward and the way up moves it back; the places, less motion and a desk do not travel', async ({ browser }) => {
+  // Proves (audit of 3 December 2026, U9): a press on a row goes forward and the way up goes back, each over when the screen
+  // has landed, with the title focused as before; a place on the bar changes at once; asked for less motion the move is still
+  // made but travels nothing (the system's offset is 0), so it is a fade; and on a desk no move is drawn.
+  const page = await (await browser.newContext({ viewport: phoneSize })).newPage()
+  await page.goto('/#jobs')
+  await expect(page.getByRole('status')).toHaveText('Up to date')
+  await watchMoves(page)
+  expect(await offsetOf(page)).toBe('24px')
+  await page.locator('.job-row').first().click()
+  const up = page.locator('.top').getByRole('link', { name: '‹ All jobs' })
+  await expect(up).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1 })).toBeFocused()
+  await expect(page.locator('html')).not.toHaveAttribute('data-move')
+  expect(await movesOf(page)).toEqual(['forward'])
+  await up.click()
+  await expect(page).toHaveURL(/#jobs$/)
+  await expect(page.locator('html')).not.toHaveAttribute('data-move')
+  expect(await movesOf(page)).toEqual(['forward', 'back'])
+  // Side by side: the bar's places change at once.
+  await page.getByRole('navigation', { name: 'Areas' }).getByRole('link', { name: 'Stock' }).click()
+  await expect(page).toHaveURL(/#stock/)
+  await expect(page.getByRole('heading', { level: 1 })).toBeFocused()
+  expect(await movesOf(page)).toEqual(['forward', 'back'])
+
+  const calm = await (await browser.newContext({ viewport: phoneSize, reducedMotion: 'reduce' })).newPage()
+  await calm.goto('/#jobs')
+  await expect(calm.getByRole('status')).toHaveText('Up to date')
+  await watchMoves(calm)
+  expect(await offsetOf(calm)).toBe('0px')
+  await calm.locator('.job-row').first().click()
+  await expect(calm.locator('.top').getByRole('link', { name: '‹ All jobs' })).toBeVisible()
+  await expect(calm.locator('html')).not.toHaveAttribute('data-move')
+  expect(await movesOf(calm)).toEqual(['forward'])
+
+  const desk = await (await browser.newContext({ viewport: deskSize })).newPage()
+  await desk.goto('/#jobs')
+  await expect(desk.getByRole('status')).toHaveText('Up to date')
+  await watchMoves(desk)
+  await desk.locator('.job-row').first().click()
+  await expect(desk.getByRole('navigation', { name: 'Breadcrumb' })).toBeVisible()
+  expect(await movesOf(desk)).toEqual([])
+})
+
+test('a press that moves the screen gives way to an address changed straight after it', async ({ browser }) => {
+  // Proves: the browser changes the address for a move a frame or more after the press, once it has its picture of the old
+  // screen. A second change of address in that gap (another press, a place on the bar, a link opened from outside) is the one
+  // that stands: the first press does not land on top of it a moment later.
+  const page = await (await browser.newContext({ viewport: phoneSize })).newPage()
+  await page.goto('/#jobs')
+  await expect(page.getByRole('status')).toHaveText('Up to date')
+  await page.evaluate(() => {
+    document.querySelector<HTMLAnchorElement>('main .job-row')!.click()
+    location.hash = '#stock'
+  })
+  await expect(page.locator('html')).not.toHaveAttribute('data-move')
+  await expect(page).toHaveURL(/#stock$/)
+  await expect(page.locator('.top').getByRole('link', { name: '‹ All jobs' })).toHaveCount(0)
+  await page.waitForTimeout(500)
+  await expect(page).toHaveURL(/#stock$/)
 })
 
 test('on a desk the way up is breadcrumbs, from the area down to the page', async ({ browser }) => {

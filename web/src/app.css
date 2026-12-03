@@ -59,20 +59,25 @@
      page's title (fonts.ts bundles them), at the touch density's sizes (index.html). Each old name points at the style that does its
      job, so a screen has five sizes, not thirteen, and weight and colour do the ranking before size does. Field text stays 16px,
      so iOS never zooms into a field. */
-  --text-title: var(--ds-text-heading-size); /* a record's own title */
-  --text-brand: var(--ds-text-title-size);
-  --text-heading: var(--ds-text-title-size); /* a card's heading */
-  --text-subheading: var(--ds-text-title-size);
-  --text-body: var(--ds-text-field-size);
-  --text-small: var(--ds-text-body-size); /* a row's second line: quieter by colour, not smaller */
-  --text-hint: var(--ds-text-caption-size);
-  --text-button: var(--ds-text-control-size);
-  --text-link: var(--ds-text-control-size);
-  --text-tab: var(--ds-text-control-size);
-  --text-status: var(--ds-text-caption-size);
-  --text-pill: var(--ds-text-label-size);
-  --text-footer: var(--ds-text-caption-size);
-  font: var(--ds-weight-regular) var(--ds-text-prose-size)/var(--ds-text-prose-leading) var(--ds-font-sans);
+  /* Text follows a larger-text setting (audit of 3 December 2026, U9): the phone's own, where the browser says it, or the
+     browser's default size and iOS's Dynamic Type as textSize.ts reads them (--text-asked). Never smaller than the
+     system's sizes, and at most 1.3 times them, about the largest of a phone's everyday sizes, which the screens are
+     checked to hold on a phone without clipping; past that a pinch still zooms. */
+  --text-scale: clamp(1, max(env(preferred-text-scale, 1), var(--text-asked, 1)), 1.3);
+  --text-title: calc(var(--ds-text-heading-size) * var(--text-scale)); /* a record's own title */
+  --text-brand: calc(var(--ds-text-title-size) * var(--text-scale));
+  --text-heading: calc(var(--ds-text-title-size) * var(--text-scale)); /* a card's heading */
+  --text-subheading: calc(var(--ds-text-title-size) * var(--text-scale));
+  --text-body: calc(var(--ds-text-field-size) * var(--text-scale));
+  --text-small: calc(var(--ds-text-body-size) * var(--text-scale)); /* a row's second line: quieter by colour, not smaller */
+  --text-hint: calc(var(--ds-text-caption-size) * var(--text-scale));
+  --text-button: calc(var(--ds-text-control-size) * var(--text-scale));
+  --text-link: calc(var(--ds-text-control-size) * var(--text-scale));
+  --text-tab: calc(var(--ds-text-control-size) * var(--text-scale));
+  --text-status: calc(var(--ds-text-caption-size) * var(--text-scale));
+  --text-pill: calc(var(--ds-text-label-size) * var(--text-scale));
+  --text-footer: calc(var(--ds-text-caption-size) * var(--text-scale));
+  font: var(--ds-weight-regular) calc(var(--ds-text-prose-size) * var(--text-scale))/var(--ds-text-prose-leading) var(--ds-font-sans);
   font-variant-numeric: tabular-nums;
 }
 :root[data-theme='dark'] { --accent: #ee3744; --accent-ink: #ff737d; --accent-fill: #c8202e; --on-accent: #ffffff; --bad: #f0a064; --bad-soft: #3a2414; }
@@ -313,7 +318,7 @@ html { scroll-padding-top: calc(var(--top-bar, 0px) + var(--on-screen, 0px) + va
 .more-edges[data-more='right'] { mask-image: linear-gradient(to right, #000 calc(100% - 48px), transparent); }
 .more-edges[data-more='left'] { mask-image: linear-gradient(to right, #000 var(--more-at), transparent var(--more-at), #000 calc(var(--more-at) + 48px)); }
 .more-edges[data-more='both'] { mask-image: linear-gradient(to right, #000 var(--more-at), transparent var(--more-at), #000 calc(var(--more-at) + 48px), #000 calc(100% - 48px), transparent); }
-.views a, .views button { flex: 1 0 auto; display: grid; grid-auto-flow: column; place-items: center; place-content: center; gap: var(--ds-space-2); min-height: 44px; padding-inline: var(--ds-space-3); border-radius: var(--radius-control); font-weight: 700; color: var(--muted); text-decoration: none; white-space: nowrap; }
+.views a, .views button { flex: 1 0 auto; display: grid; grid-auto-flow: column; place-items: center; place-content: center; gap: var(--ds-space-2); min-height: 44px; min-width: 44px; padding-inline: var(--ds-space-3); border-radius: var(--radius-control); font-weight: 700; color: var(--muted); text-decoration: none; white-space: nowrap; }
 /* On a phone a view's word has less room round it, so Jobs' five fit the width without the row scrolling. */
 @media (max-width: 599px) {
   .views a, .views button { padding-inline: var(--ds-space-2); }
@@ -329,7 +334,7 @@ html { scroll-padding-top: calc(var(--top-bar, 0px) + var(--on-screen, 0px) + va
 .views-nav { display: grid; gap: 0; min-width: 0; }
 .views-more { display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--ds-space-3); margin: 0; padding-inline: var(--ds-space-2); }
 .app .views-more-word { font-size: var(--text-pill); font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
-.views-more a { display: inline-flex; align-items: center; gap: var(--ds-space-1); min-height: 44px; color: var(--muted); font-weight: 600; text-decoration: none; white-space: nowrap; }
+.views-more a { display: inline-flex; align-items: center; gap: var(--ds-space-1); min-height: 44px; min-width: 44px; color: var(--muted); font-weight: 600; text-decoration: none; white-space: nowrap; }
 .views-more a[aria-current='page'] { color: var(--ink); text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 6px; }
 @media (hover: hover) {
   .views-more a:not([aria-current]):hover { color: var(--ink); }
@@ -384,7 +389,7 @@ html { scroll-padding-top: calc(var(--top-bar, 0px) + var(--on-screen, 0px) + va
 .app .page-head .page-sub { margin: 0; color: var(--muted); display: grid; gap: var(--ds-space-half); }
 .app .page-head .page-sub p { margin: 0; }
 /* The page's title, large, so Home, Calls, Catalogue and Admin read as different places (ADR 0033), and the biggest words on the screen. */
-.app h1.page-title, .app h1.area-title { font-family: var(--ds-font-display); font-size: var(--ds-text-heading-size); font-weight: 800; letter-spacing: -.01em; }
+.app h1.page-title, .app h1.area-title { font-family: var(--ds-font-display); font-size: var(--text-title); font-weight: 800; letter-spacing: -.01em; }
 .app h1.area-title { margin-top: calc(-1 * var(--ds-space-2)); }
 /* On this screen: the parts of a long screen by name, scrolling sideways on a phone (ADR 0033). Drawn as a page's contents rather than as a
    row of pages, so it doesn't read as the area's row (Views.tsx): plain words, no box round them, the part in view underlined in ink. It
@@ -445,13 +450,13 @@ html { scroll-padding-top: calc(var(--top-bar, 0px) + var(--on-screen, 0px) + va
 .app .list-filters label { display: grid; gap: var(--stack); font-size: var(--text-hint); color: var(--muted); }
 .app .list-filters select { color: var(--ink); width: 100%; }
 .app .list-active { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-space-2) var(--ds-space-2); font-size: var(--text-small); }
-.app .list-chip { display: inline-flex; align-items: center; gap: var(--inline); min-height: 44px; padding: var(--ds-space-1) var(--ds-space-3); border-radius: 999px; background: var(--ink); color: var(--bg); border-color: var(--ink); font-size: var(--text-small); }
+.app .list-chip { display: inline-flex; align-items: center; gap: var(--inline); min-height: 44px; padding: var(--ds-space-1) var(--ds-space-3); border-radius: var(--radius-full); background: var(--ink); color: var(--bg); border-color: var(--ink); font-size: var(--text-small); }
 /* A filter whose choices are few and can be seen at once (Colly, 10 November 2026): pills across the filter panel, pressed to narrow, as many
    as wanted, each with how many it would show; the panel's selects follow them. */
 .app .list-filters .pill-group { grid-column: 1 / -1; display: grid; gap: var(--stack); }
 .app .list-filters .pill-label { font-size: var(--text-hint); color: var(--muted); }
 .app .pills { display: flex; flex-wrap: wrap; gap: var(--ds-space-2); }
-.app .pills button { display: inline-flex; align-items: center; min-height: 44px; padding: var(--ds-space-1) var(--ds-space-3); border-radius: 999px; font-size: var(--text-small); white-space: nowrap; }
+.app .pills button { display: inline-flex; align-items: center; min-height: 44px; padding: var(--ds-space-1) var(--ds-space-3); border-radius: var(--radius-full); font-size: var(--text-small); white-space: nowrap; }
 .app .pills button[aria-pressed='true'] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
 .app .list-count { color: var(--muted); }
 .menu .places { display: grid; gap: var(--section); }
@@ -470,6 +475,9 @@ html { scroll-padding-top: calc(var(--top-bar, 0px) + var(--on-screen, 0px) + va
 .app .job-row p { margin: var(--ds-space-half) 0 0; color: var(--muted); font-size: var(--text-small); }
 .app .job-row .side { display: grid; justify-items: end; align-content: start; gap: var(--ds-space-1); text-align: right; }
 .app .job-row small { color: var(--muted); font-size: var(--text-hint); white-space: nowrap; }
+/* At a larger text size (textSize.ts) a row's side keeps to about half the row and wraps, so the name beside it isn't squeezed to a word a line. */
+html[data-text='larger'] .app .job-row .side { max-width: 55%; }
+html[data-text='larger'] .app .job-row .side small { white-space: normal; }
 .app .job-row:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
 .app .job-row .kit-note { font-size: var(--text-hint); }
 .app .job-row .kit-note.bad, .app .job-row small.flag.bad { color: var(--bad); }
@@ -1275,3 +1283,24 @@ dialog.palette::backdrop { transition: opacity var(--ds-duration-slow) var(--ds-
 .rank-you { color: var(--ds-ink-secondary); }
 .rank-count { font-family: var(--ds-font-mono); font-weight: 600; font-variant-numeric: tabular-nums; }
 .rank-gap { text-align: center; color: var(--muted); line-height: 1; }
+
+/* A move between screens on a phone (move.ts; the design system's shared axis): the new screen comes in from the side it
+   is on, the last one leaves the other way, both by one large offset with a fade. The bars stay where they are: the
+   places at the foot, the bar at the top and a new version's notice each keep their own picture, while the page's one
+   action above the places travels with its screen. Under reduced motion
+   the offset is nothing and the time short (the system's tokens), so the screens fade. */
+html[data-move] .foot .tabs { view-transition-name: places; background: var(--panel); }
+html[data-move] main .top { view-transition-name: top-bar; }
+html[data-move] .update { view-transition-name: update-bar; }
+html[data-move='forward'] { --move-in: var(--ds-motion-offset-large); --move-out: calc(-1 * var(--ds-motion-offset-large)); }
+html[data-move='back'] { --move-in: calc(-1 * var(--ds-motion-offset-large)); --move-out: var(--ds-motion-offset-large); }
+/* A quick hand lands on the new screen, which is already in its place under the pictures. */
+html[data-move]::view-transition { pointer-events: none; }
+/* The bars change in place, and nothing outlasts the screen's own move. */
+html[data-move]::view-transition-group(*),
+html[data-move]::view-transition-old(*),
+html[data-move]::view-transition-new(*) { animation-duration: var(--ds-duration-base); }
+html[data-move]::view-transition-old(root) { animation: move-out var(--ds-duration-fast) var(--ds-ease-exit) both; mix-blend-mode: normal; }
+html[data-move]::view-transition-new(root) { animation: move-in var(--ds-duration-slow) var(--ds-ease-emphasized-enter) both; mix-blend-mode: normal; }
+@keyframes move-in { from { opacity: 0; translate: var(--move-in, 0) 0; } }
+@keyframes move-out { to { opacity: 0; translate: var(--move-out, 0) 0; } }

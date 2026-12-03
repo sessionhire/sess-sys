@@ -12,9 +12,11 @@ import { Opening } from './Opening.tsx'
 import { listenForSignIn } from './native.ts'
 import { openOnStart } from './start.ts'
 import { keepPlaces } from './places.ts'
+import { watchMoves } from './move.ts'
+import { followTextSize } from './textSize.ts'
 import { noteViews } from './leftAt.ts'
 import { keepRecent } from './recent.ts'
-import { printLight } from './theme.ts'
+import { followThemeInBar, printLight } from './theme.ts'
 import { refuseEmptyFieldsInWords } from './required.ts'
 import { leaveShellForServerPage } from './serverPages.ts'
 import { watchForUpdates } from './update.tsx'
@@ -27,9 +29,12 @@ function start() {
   followMovedAddresses()
   openOnStart()
   keepPlaces()
+  watchMoves()
+  followTextSize()
   noteViews()
   keepRecent()
   printLight()
+  followThemeInBar()
   refuseEmptyFieldsInWords()
   void startErrorReporting()
   watchForUpdates()

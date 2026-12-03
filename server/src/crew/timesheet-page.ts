@@ -1,5 +1,5 @@
 import { LOGO_SVG, dayLabel, daysLabel, euro, irishToday, MAX_EXTRAS, timesheetChanges, timesheetTotal, type CrewCall, type Offer, type OfficeDetails, type Timesheet, dsText } from '@sh/shared'
-import { CSS, fieldError, flash, invalid, landing, officeBlock, REFUSED, titled } from './page.ts'
+import { CSS, fieldError, flash, invalid, landing, officeBlock, REFUSED, titled, STATUS_BAR } from './page.ts'
 import { SHEET_CSS } from './sheet.ts'
 
 /**
@@ -54,7 +54,7 @@ export function renderTimesheet(d: TimesheetPage): string {
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
-<meta name="theme-color" content="#ee3744">
+${STATUS_BAR}
 <title>${titled(`Timesheet: ${h(call.project)}${call.phase ? `, ${h(call.phase)}` : ''}`, d.flash)}</title>
 <style>${CSS}${SHEET_CSS}${TIMESHEET_CSS}</style>
 </head>

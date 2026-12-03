@@ -4,7 +4,7 @@
 .home .tiles > li { display: grid; }
 .home .tiles { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: var(--ds-space-2); }
 .home .tile { display: grid; align-content: start; gap: var(--ds-space-half); min-height: 88px; padding: var(--inset-box); border: 1px solid var(--line); border-radius: var(--radius-box); background: var(--bg); color: inherit; text-decoration: none; }
-.home .tile b { font-size: var(--ds-text-heading-size); line-height: 1.1; font-weight: 800; font-variant-numeric: tabular-nums; }
+.home .tile b { font-size: var(--text-title); line-height: 1.1; font-weight: 800; font-variant-numeric: tabular-nums; }
 .home .tile span { color: var(--muted); font-size: var(--text-small); line-height: 1.3; }
 .home .tile.bad b { color: var(--bad); }
 /* Late, wanting a look rather than stopping anything: kit to check back in past its days (ADR 0109). */
@@ -49,7 +49,8 @@
 :is(.home, .use) .chart-part.settled, :is(.home, .use) .chart-swatch.settled { background: var(--chart-settled); }
 :is(.home, .use) .chart-part.pending, :is(.home, .use) .chart-swatch.pending { background: var(--chart-pending); }
 :is(.home, .use) .chart-part.short, :is(.home, .use) .chart-swatch.short { background: var(--chart-short); }
-:is(.home, .use) .chart-tick { font-size: var(--text-pill); line-height: 1.2; text-align: center; white-space: nowrap; overflow: hidden; font-variant-numeric: tabular-nums; }
+/* A column is as wide as the chart leaves it, so its date stays the system's size whatever text size is asked for (textSize.ts): larger, it would be cut. */
+:is(.home, .use) .chart-tick { font-size: calc(var(--text-pill) / var(--text-scale)); line-height: 1.2; text-align: center; white-space: nowrap; overflow: hidden; font-variant-numeric: tabular-nums; }
 :is(.home, .use) .chart-col.now .chart-tick { color: var(--ink); font-weight: 700; }
 /* The column being read: its month in ink with a 2px ink bar under it, as the part of a page in view is marked, not the wash a pointer
    resting on it gives (UX sweep, 6 November 2026, ds-2). */
@@ -67,7 +68,7 @@
   :is(.home, .use) .chart-part.short, :is(.home, .use) .chart-swatch.short { background: Highlight; }
   :is(.home, .use) .chart-col[aria-pressed='true']::after { forced-color-adjust: none; background: CanvasText; }
 }
-:is(.home, .use) .chart-more { justify-self: start; font-size: var(--text-link); }
+:is(.home, .use) .chart-more { justify-self: start; min-width: 44px; font-size: var(--text-link); }
 /* The same numbers as a table, folded under the chart in the one fold (app.css; charts.md: a table is one press away). */
 :is(.home, .use) .chart-table table { width: 100%; border-collapse: collapse; font-size: var(--text-small); font-variant-numeric: tabular-nums; }
 :is(.home, .use) .chart-table th, :is(.home, .use) .chart-table td { padding: var(--ds-space-1) var(--ds-space-2); border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }

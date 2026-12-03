@@ -1,5 +1,5 @@
 import { LOGO_SVG, newId, type OfficeDetails } from '@sh/shared'
-import { CSS, fieldError, flash, h, invalid, landing, officeBlock, REFUSED, titled } from './page.ts'
+import { CSS, fieldError, flash, h, invalid, landing, officeBlock, REFUSED, titled, STATUS_BAR } from './page.ts'
 
 /**
  * Broken or missing kit, reported from a freelancer's private link,
@@ -34,7 +34,7 @@ export function renderBroken(d: BrokenPage): string {
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
-<meta name="theme-color" content="#ee3744">
+${STATUS_BAR}
 <title>${titled('Session Hire: broken or missing kit', d.flash)}</title>
 <style>${CSS}${BROKEN_CSS}</style>
 </head>

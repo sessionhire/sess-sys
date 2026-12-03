@@ -98,6 +98,8 @@ test('the office turns Claude on, pastes an enquiry, and sees what the mailbox a
   await office.goto('/#quotes')
   const quotes = office.getByRole('region', { name: 'To follow up' })
   await quotes.page().locator('.page-add', { hasText: 'New quote' }).click()
+  // On the new quote's screen, so what isn't there is looked for where it would be (a press moves the screen a moment later on a phone).
+  await expect(office).toHaveURL(/#quotes\/new/)
   await expect(office.getByRole('region', { name: 'From an enquiry' })).toHaveCount(0)
 
   // Turned on under Admin › Claude (ADR 0200), with what it's doing now and what it read under the switch.

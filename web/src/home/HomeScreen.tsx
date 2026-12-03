@@ -76,7 +76,9 @@ export function HomeScreen() {
   // finding 34); a head of department on their own; everyone else on the company.
   const mayCrew = useAccess().can('crew')
   // The head of the warehouse lands on the Warehouse view, which is their department's work (Move 10 of the sweep of 6 November 2026).
-  const shownFor: HomeFor = saved?.for ?? (!mayCrew ? 'me' : me?.department ? (/^warehouse$/i.test(me.department.trim()) ? 'warehouse' : 'department') : 'company')
+  // Staff crew and a freelancer signed in have one Home, their own (audit of 3 December 2026, U8): the Company, Department and
+  // Warehouse views are the office's and the heads' work read-only, so the switcher isn't drawn for them, whatever was saved before.
+  const shownFor: HomeFor = !mayCrew ? 'me' : (saved?.for ?? (me?.department ? (/^warehouse$/i.test(me.department.trim()) ? 'warehouse' : 'department') : 'company'))
   const department = saved?.department ?? me?.department ?? departments[0]
   const choose = (next: Saved) => {
     saveHomeFor(next)
@@ -94,7 +96,7 @@ export function HomeScreen() {
           root
           aside={<span className="top-date">{dayLabel(today)}</span>}
           sub={me ? <p>Hello, {firstName(me)}</p> : undefined}
-          views={<ViewChoice label="Show for" choices={FOR} current={shownFor} onChoose={(f) => choose({ for: f, department })} />}
+          views={mayCrew ? <ViewChoice label="Show for" choices={FOR} current={shownFor} onChoose={(f) => choose({ for: f, department })} /> : undefined}
         />
 
         {/* An offer waiting on whoever is looking, on top of whichever view (audit of 12 November 2026, finding 17); Me lists them under

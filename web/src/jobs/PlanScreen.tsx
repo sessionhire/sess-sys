@@ -190,12 +190,12 @@ export function PlanScreen({ view, hash, home = 'jobs' }: { view: View; hash: st
                     <button
                       type="button"
                       className="day-quote"
-                      aria-label={`New quote starting ${dayLabel(d)}`}
+                      aria-label={`Quote: a new one starting ${dayLabel(d)}`}
                       title={`New quote starting ${dayLabel(d)}`}
                       aria-haspopup="dialog"
                       onClick={(e) => setQuick({ day: d, anchor: e.currentTarget })}
                     >
-                      + Quote
+                      <span aria-hidden="true">+ </span>Quote
                     </button>
                   )}
                 </>
@@ -290,13 +290,13 @@ export function PlanScreen({ view, hash, home = 'jobs' }: { view: View; hash: st
           <div className="plan-bar">
             <div className="steps">
               <a className="button" href={at({ day: step(-1) })} aria-label={`Previous ${scale}`}>
-                ‹ Previous
+                <span aria-hidden="true">‹ </span>Previous
               </a>
               <a className="button" href={at({ day: now })} aria-current={days.includes(now) ? 'date' : undefined}>
                 This {scale}
               </a>
               <a className="button" href={at({ day: step(1) })} aria-label={`Next ${scale}`}>
-                Next ›
+                Next<span aria-hidden="true"> ›</span>
               </a>
             </div>
           </div>
@@ -360,13 +360,13 @@ export function PlanScreen({ view, hash, home = 'jobs' }: { view: View; hash: st
       <div className="plan-bar">
         <div className="steps">
           <a className="button" href={at({ day: step(-1) })} aria-label={`Previous ${scale}`}>
-            ‹ Previous
+            <span aria-hidden="true">‹ </span>Previous
           </a>
           <a className="button" href={at({ day: now })} aria-current={days.includes(now) ? 'date' : undefined}>
             This {scale}
           </a>
           <a className="button" href={at({ day: step(1) })} aria-label={`Next ${scale}`}>
-            Next ›
+            Next<span aria-hidden="true"> ›</span>
           </a>
         </div>
       </div>
@@ -492,8 +492,8 @@ function DaysList({ days, now, p, picked, quoting, onQuote }: { days: readonly s
                 {p.holidays[d] && <small> · {p.holidays[d]}</small>}
               </h3>
               {quoting && d >= now && (
-                <button type="button" className="day-quote" aria-label={`New quote starting ${dayLabel(d)}`} aria-haspopup="dialog" onClick={(e) => onQuote(d, e.currentTarget)}>
-                  + Quote
+                <button type="button" className="day-quote" aria-label={`Quote: a new one starting ${dayLabel(d)}`} aria-haspopup="dialog" onClick={(e) => onQuote(d, e.currentTarget)}>
+                  <span aria-hidden="true">+ </span>Quote
                 </button>
               )}
             </div>

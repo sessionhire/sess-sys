@@ -158,7 +158,7 @@
 .warehouse .scanner.small .viewfinder { max-width: 180px; }
 .warehouse .scan-row button[aria-pressed='true'], .warehouse .scan-controls button[aria-pressed='true'] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
 .warehouse .viewfinder video { width: 100%; height: 100%; object-fit: cover; display: block; }
-.warehouse .viewfinder .frame { position: absolute; inset: 14%; border: 3px solid #fff8; border-radius: 10px; box-shadow: 0 0 0 999px #0005; pointer-events: none; }
+.warehouse .viewfinder .frame { position: absolute; inset: 14%; border: 3px solid #fff8; border-radius: var(--radius-tab); box-shadow: 0 0 0 999px #0005; pointer-events: none; }
 .warehouse .viewfinder .frame[data-read] { animation: scan-read var(--ds-duration-slow) ease-out; }
 @keyframes scan-read { from { border-color: var(--good); background: var(--good-soft); } to { border-color: #fff8; background: transparent; } }
 .warehouse .viewfinder .starting { position: absolute; inset: auto 0 var(--ds-space-3); margin: 0; text-align: center; color: #fff; font-size: var(--text-small); }
@@ -175,7 +175,7 @@
 html:has(body.native-scan), body.native-scan { background: transparent; }
 body.native-scan #root { position: fixed; inset: var(--cam-band) 0 0 0; overflow-y: auto; overscroll-behavior: contain; background: var(--bg); }
 .cam-band { position: fixed; inset: 0 0 auto 0; height: var(--cam-band); z-index: 4; display: grid; grid-template-rows: 1fr auto; padding-top: env(safe-area-inset-top); }
-.cam-band .frame { justify-self: center; align-self: center; width: min(58vw, calc(var(--cam-band) - 120px)); aspect-ratio: 1; border: 3px solid #fff8; border-radius: 10px; pointer-events: none; }
+.cam-band .frame { justify-self: center; align-self: center; width: min(58vw, calc(var(--cam-band) - 120px)); aspect-ratio: 1; border: 3px solid #fff8; border-radius: var(--radius-tab); pointer-events: none; }
 .cam-band .frame[data-read] { animation: scan-read var(--ds-duration-slow) ease-out; }
 .cam-band .cam-strip { display: grid; gap: var(--ds-space-2); padding: var(--ds-space-2) var(--ds-space-4); background: var(--panel); border-bottom: 1px solid var(--line); }
 .cam-band .scan-status { margin: 0; text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; }
@@ -349,7 +349,7 @@ body.native-scan #root { position: fixed; inset: var(--cam-band) 0 0 0; overflow
 .warehouse .product-photos img { display: block; height: var(--photo-h); width: auto; min-width: 4rem; max-width: min(80vw, 44rem); object-fit: contain; }
 /* The cover's mark, on the photo's corner: words beside the star, never the star alone. */
 .warehouse .product-photos .cover-tag { position: absolute; top: var(--ds-space-1); left: var(--ds-space-1); display: inline-flex; align-items: center; gap: var(--ds-space-1);
-  padding: var(--ds-space-half) var(--ds-space-2); border-radius: 999px; background: var(--ds-surface-overlay); color: var(--ink); font-size: var(--text-small); font-weight: 700;
+  padding: var(--ds-space-half) var(--ds-space-2); border-radius: var(--radius-full); background: var(--ds-surface-overlay); color: var(--ink); font-size: var(--text-small); font-weight: 700;
   box-shadow: var(--ds-elevation-menu); pointer-events: none; }
 .warehouse .product-photos .cover-tag svg { width: 14px; height: 14px; }
 .warehouse .product-photos .add-tile { display: flex; }

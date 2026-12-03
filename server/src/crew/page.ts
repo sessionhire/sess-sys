@@ -1,5 +1,5 @@
 import { APPLICANT_LEVEL, LOGO_SVG, DIAL_CODES, phoneShown, splitPhone, dayLabel, daysLabel, eachDay, euro, firstName, HOLDING, irishClock, noTimesheetReason, timesheetDue, timesheetTotal, type TimesheetAsking, type CrewCall, type Offer, type Person, type Timesheet, type Unavailability } from '@sh/shared'
-import { bookingLine, FACT_GAP, glanceParts, leaveLabel, nextBooking, nextDayOf, soonestFirst, wholeFact, type BookingOf, type GlancePart, type LeaveRequest } from '@sh/shared'
+import { addDays, bookingLine, FACT_GAP, glanceParts, leaveLabel, nextBooking, nextDayOf, soonestFirst, wholeFact, type BookingOf, type GlancePart, type LeaveRequest } from '@sh/shared'
 import { LATE_BY, LATE_BY_LABELS, LATE_NOTE_LENGTH, lateDayWord, lateLine, needsLabel, needsOf, officeContact, telHref, type OfficeDetails, type RunningLate } from '@sh/shared'
 import { driveFacts, driveTitle, type Drive } from '@sh/shared'
 import { dsColor, dsSize, dsSpace, dsText, newId, ownColours, sparks, type PaymentDetails, type PaymentField } from '@sh/shared'
@@ -429,6 +429,24 @@ function endedCard(d: PageData, j: PageData['jobs'][number], end: Ended) {
     ${mine ? flash(mine) : ''}
     <h3><span class="news">${h(ENDED_TEXT[end.by])}</span> ${h(call.project)}</h3>
     <p class="small">${h(bookingLine(offer, call, d.today))}</p>
+  </article>`
+}
+
+/**
+ * Offers that were waiting on them and ended, under the ones still to answer (audit of 3 December 2026, U6). One is its
+ * own card, as ADR 0153 drew it. Two or more are one quiet card, a line each with how it ended, where three cards were a
+ * screen of a phone about things there is nothing to do with. Each line keeps its offer's id, so the line at the top of
+ * the section and a message about one still land on it.
+ */
+function endedOffers(d: PageData, ended: readonly Ending[]): string {
+  if (ended.length < 2) return ended.map((j) => endedCard(d, j, j.end)).join('')
+  const mine = d.flash && !d.flash.section && ended.some((j) => j.offer.id === d.flash?.offer) ? d.flash : undefined
+  return `<article class="offer ended ended-group">
+    ${mine ? flash(mine) : ''}
+    <h3><span class="news">${ended.length} offers ended</span></h3>
+    <ul class="closed">${ended
+      .map((j) => `<li id="o-${h(j.offer.id)}"><b>${h(j.call.project)}</b> <small>${h(ENDED_TEXT[j.end.by])} · ${h(bookingLine(j.offer, j.call, d.today))}</small></li>`)
+      .join('')}</ul>
   </article>`
 }
 
@@ -883,6 +901,15 @@ function sinceYes(d: PageData, booked: PageData['jobs'], ending: readonly Ending
 
 /** How many of the next bookings are drawn as full cards; the rest are a line each, opening in place. */
 const BOOKINGS_IN_FULL = 3
+/**
+ * Which bookings are drawn in full (audit of 3 December 2026, U6): the next one, and up to two more that start within a
+ * week. A booking three weeks off drawn as a card, with its venue, notes and call sheet, was a screen of a phone each
+ * above everything under it; as a row it says the job, the days and where it stands, and opens in place. This week's
+ * work stays in full, since that is what the page is opened for.
+ */
+const FULL_WITHIN_DAYS = 7
+const drawnInFull = (sorted: readonly PageData['jobs'][number][], today: string) =>
+  sorted.filter((j, i) => i === 0 || (i < BOOKINGS_IN_FULL && (nextDayOf(j.offer, j.call, today) ?? j.call.start) <= addDays(today, FULL_WITHIN_DAYS)))
 
 /**
  * A booking or an offer folded to its row, the row Home › Me and their own page in the app draw (UX sweep, 6 November
@@ -926,14 +953,16 @@ function offers(d: PageData, waiting: PageData['jobs']): string {
 }
 
 /**
- * Their bookings, soonest first (audit, 20 October 2026, finding 48): the next few as full cards, and the rest folded to
+ * Their bookings, soonest first (audit, 20 October 2026, finding 48): the next one and this week's as full cards, and the rest folded to
  * one line each, the job, the role, the days and where it stands, opening in place with no script. Forty bookings drawn
  * in full was a thirty-five-screen scroll. One a message or a refused post is about opens, so the page lands on it.
  */
 function bookings(d: PageData, booked: PageData['jobs'], ending: readonly Ending[]): string {
   // In the order Home › Me and their page in the app list them (UX sweep, 6 November 2026, move 6).
-  const later = soonestFirst(booked, d.today, asBooking).slice(BOOKINGS_IN_FULL)
-  const more = `<p class="small">${later.length === 1 ? 'One more booking' : `${later.length} more bookings`} after these, a line each: tap one to open it.</p>`
+  const sorted = soonestFirst(booked, d.today, asBooking)
+  const full = drawnInFull(sorted, d.today)
+  const later = sorted.filter((j) => !full.includes(j))
+  const more = `<p class="small">${later.length === 1 ? 'One more booking' : `${later.length} more bookings`} after ${full.length === 1 ? 'this' : 'these'}, a line each: tap one to open it.</p>`
   // One that ended on the office's side is in its place among them, as their page in the app has it: a card wherever it falls, as it's news.
   return soonestFirst<PageData['jobs'][number] & { end?: Ended }>([...booked, ...ending], d.today, asBooking)
     .map((j) => {
@@ -1110,7 +1139,8 @@ export function renderPage(d: PageData): string {
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
-<meta name="theme-color" content="#ee3744">
+${TEXT_SIZE_META}
+${STATUS_BAR}
 <title>${titled('Session Hire: your work', d.flash)}</title>
 <style>${CSS}</style>
 </head>
@@ -1130,7 +1160,7 @@ ${d.demo ? `<p class="demo-bar" role="note"><span>Seeing it as <b>a freelancer</
     <h2>Offers waiting on you</h2>
     ${waiting.length ? `${endedNote(endedWaiting)}${offers(d, waiting)}` : ''}
     ${waiting.some((j) => d.invites?.offers.has(j.offer.id)) ? invitesNote(d) : ''}
-    ${endedWaiting.map((j) => endedCard(d, j, j.end)).join('')}
+    ${endedOffers(d, endedWaiting)}
     ${waiting.length ? '' : `<p class="empty">Nothing ${endedWaiting.length ? 'else ' : ''}waiting right now.</p>`}
   </section>
 
@@ -1171,6 +1201,7 @@ ${d.demo ? `<p class="demo-bar" role="note"><span>Seeing it as <b>a freelancer</
 </main>
 ${d.flash?.celebrate ? `<script>${CELEBRATE_SCRIPT}</script>` : ''}
 <script>${EGG_SCRIPT}</script>
+<script>${TEXT_SIZE_SCRIPT}</script>
 </body>
 </html>`
 }
@@ -1213,6 +1244,13 @@ ${line}<p>Sign in with your Session Hire Google account, or the Google account w
 }
 
 /**
+ * The phone's status bar takes the page's own ground, light or dark as the phone is set, so it reads as part of the page
+ * (audit of 3 December 2026, U9): the brand red sat over a dark page as a stripe of another colour.
+ */
+export const STATUS_BAR = `<meta name="theme-color" media="(prefers-color-scheme: light)" content="${dsColor.light.surface.ground}">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="${dsColor.dark.surface.ground}">`
+
+/**
  * The page's colour names pointed at the shared design system's roles, as
  * web/src/app.css does for the app, written out as values: the page has no
  * stylesheet of its own to import. The red accent and the bad tone are
@@ -1245,50 +1283,72 @@ const roles = (theme: keyof typeof ownColours) => {
  * tall as a thumb.
  */
 const FIELD_TEXT = `max(${dsText.touch.field.size}px,1rem)`
+/**
+ * Text follows a larger-text setting, as the app's does (audit of 3 December 2026, U9): every size is the design
+ * system's times one number, between 1 and 1.3. The number comes from the phone's own text size where the browser says
+ * it (a page that asks with TEXT_SIZE_META) and, on an iPhone, from TEXT_SIZE_SCRIPT, which reads the system's body
+ * text style. A page with neither stays at the system's sizes.
+ */
+const TEXT_SCALE = 'clamp(1,max(env(preferred-text-scale,1),var(--text-asked,1)),1.3)'
+const sized = (px: number) => `calc(${px}px*var(--ts))`
+export const TEXT_SIZE_META = '<meta name="text-scale" content="scale">'
+/** Named by its hash in the pages' policy (app.ts), so it is kept exactly as it is here. */
+export const TEXT_SIZE_SCRIPT = `
+    (function () {
+      try {
+        var probe = document.createElement('span')
+        probe.style.cssText = 'position:absolute;visibility:hidden;font:-apple-system-body'
+        document.body.appendChild(probe)
+        var asked = parseFloat(getComputedStyle(probe).fontSize) / 17
+        document.body.removeChild(probe)
+        if (asked > 1) document.documentElement.style.setProperty('--text-asked', String(Math.round(asked * 100) / 100))
+      } catch (e) {}
+    })()
+    `
 export const CONTROL = `${dsSize.touch.control}px`
 const CONTROL_PAD = `${dsSpace[2]}px ${dsSpace[3]}px`
 
 export const CSS = `
 ${FONT_FACES}
-:root{${roles('light')};color-scheme:light;font:${dsText.touch.body.size}px/${dsText.touch.body.leading} ${FONT_STACK}}
+:root{${roles('light')};color-scheme:light;--ts:${TEXT_SCALE};font:${sized(dsText.touch.body.size)}/${dsText.touch.body.leading} ${FONT_STACK}}
 @media (prefers-color-scheme:dark){:root{${roles('dark')};color-scheme:dark}}
 @media print{:root{${roles('light')};color-scheme:light}}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink)}
 main{max-width:560px;margin:0 auto;padding:max(16px,env(safe-area-inset-top)) 16px 48px;display:grid;gap:24px}
 a{color:inherit;text-decoration-color:var(--accent);text-underline-offset:2px}
-.top{display:flex;gap:12px;align-items:center}.top b{display:block;text-transform:uppercase;letter-spacing:.03em}.top small{display:block;color:var(--muted)}.top h1{margin:0;font-size:${dsText.touch.title.size}px;line-height:1.2}
+.top{display:flex;gap:12px;align-items:center}.top b{display:block;text-transform:uppercase;letter-spacing:.03em}.top small{display:block;color:var(--muted)}.top h1{margin:0;font-size:${sized(dsText.touch.title.size)};line-height:1.2}
 .mark{height:40px;aspect-ratio:764/501;color:var(--accent);flex:none}.mark svg{display:block;width:100%;height:100%}
-h2{font-size:${dsText.touch.caption.size}px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:0 0 8px}
+h2{font-size:${sized(dsText.touch.caption.size)};text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:0 0 8px}
 section{display:grid;gap:12px}
 .offer{background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--line);border-radius:12px;padding:16px;display:grid;gap:12px}
 .offer.offered{border-left-color:var(--accent)}.offer.confirmed{border-left-color:var(--ink)}.offer.accepted,.offer.countered{border-left-color:var(--warn)}
-.office{margin:0;font-size:${dsText.touch.body.size}px;color:var(--muted)}.office a{font-weight:600;white-space:nowrap}
+.office{margin:0;font-size:${sized(dsText.touch.body.size)};color:var(--muted)}.office a{font-weight:600;white-space:nowrap}
 .pull-out summary,.decline summary{color:var(--bad)}.decline[open]{display:grid;gap:8px}.pull-out[open]{display:grid;gap:8px}.tag.pulled-out{background:var(--bad-soft);color:var(--bad)}
 .buttons.one{grid-template-columns:1fr}
 .offer header{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap}
-h3{margin:0;font-size:${dsText.touch.title.size}px}h3 span{font-weight:500;color:var(--muted)}
-.tag{font-size:${dsText.touch.label.size}px;font-weight:700;padding:4px 8px;border-radius:999px;background:var(--line);white-space:nowrap}
+h3{margin:0;font-size:${sized(dsText.touch.title.size)}}h3 span{font-weight:500;color:var(--muted)}
+.tag{font-size:${sized(dsText.touch.label.size)};font-weight:700;padding:4px 8px;border-radius:999px;background:var(--line);white-space:nowrap}
 .tag.offered{background:var(--accent-fill);color:var(--on-accent)}.tag.confirmed,.tag.approved{background:var(--line);color:var(--ink)}.tag.accepted,.tag.countered,.tag.waiting,.tag.hold{background:var(--warn-soft);color:var(--warn)}
 .facts{display:grid;grid-template-columns:auto 1fr;gap:2px 16px;margin:0}.facts dt{color:var(--muted)}.facts dd{margin:0}
-.details{margin:0;padding:12px;background:var(--bg);border-radius:8px;font-size:${dsText.touch.body.size}px}
+.details{margin:0;padding:12px;background:var(--bg);border-radius:8px;font-size:${sized(dsText.touch.body.size)}}
 form{display:grid;gap:12px;margin:0}
-fieldset.days{border:0;padding:0;margin:0;display:flex;flex-wrap:wrap;gap:8px}fieldset.days legend{font-size:${dsText.touch.caption.size}px;color:var(--muted);margin-bottom:4px}
+fieldset.days{border:0;padding:0;margin:0;display:flex;flex-wrap:wrap;gap:8px}fieldset.days legend{font-size:${sized(dsText.touch.caption.size)};color:var(--muted);margin-bottom:4px}
 fieldset.days label{display:flex;gap:8px;align-items:center;min-height:${CONTROL};padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
 fieldset.days label.gone{opacity:.55}fieldset.days label{flex-wrap:wrap}fieldset.days .day{white-space:nowrap}fieldset.days small{flex-basis:100%;padding-left:28px;color:var(--muted)}fieldset.days input{width:20px;height:20px;accent-color:var(--accent)}
 .buttons{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-button{font:600 ${dsText.touch.control.size}px/${dsText.touch.control.leading} ${FONT_STACK};padding:${CONTROL_PAD};border-radius:8px;border:1px solid var(--field-line);background:var(--panel);color:var(--ink);cursor:pointer;min-height:${CONTROL}}
+button{font:600 ${sized(dsText.touch.control.size)}/${dsText.touch.control.leading} ${FONT_STACK};padding:${CONTROL_PAD};border-radius:8px;border:1px solid var(--field-line);background:var(--panel);color:var(--ink);cursor:pointer;min-height:${CONTROL}}
 .on-enter{position:absolute;width:1px;height:1px;min-height:0;margin:-1px;padding:0;border:0;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap}
 /* The one thing to do next in a card is the app's primary, the brand red's fill. Giving a job up is quiet, in the bad tone, behind the fold that asks first. */
 button.yes,a.button.yes{background:var(--accent-fill);border-color:var(--accent-fill);color:var(--on-accent)}
 button.no{background:transparent;border-color:transparent;color:var(--bad)}
-details{border-top:1px solid var(--line);padding-top:8px}summary{cursor:pointer;color:var(--muted);font-size:${dsText.touch.body.size}px;padding:12px 0;min-height:44px}
+details{border-top:1px solid var(--line);padding-top:8px}summary{cursor:pointer;color:var(--muted);font-size:${sized(dsText.touch.body.size)};padding:12px 0;min-height:44px}
 details[open]{display:grid;gap:8px}
 /* The fields in a fold, spaced as a form's are: a browser draws what a fold holds as one box, so the fold's own gap falls only under its summary. */
 .fold{display:grid;gap:8px}
-label{display:grid;gap:4px;font-size:${dsText.touch.body.size}px}input,textarea,select{font:inherit;font-size:${FIELD_TEXT};min-height:${CONTROL};padding:${CONTROL_PAD};border-radius:8px;border:1px solid var(--field-line);background:var(--bg);color:var(--ink);min-width:0;width:100%}
+label{display:grid;gap:4px;font-size:${sized(dsText.touch.body.size)}}input,textarea,select{font:inherit;font-size:${FIELD_TEXT};min-height:${CONTROL};padding:${CONTROL_PAD};border-radius:8px;border:1px solid var(--field-line);background:var(--bg);color:var(--ink);min-width:0;width:100%}
 input[type=checkbox],input[type=radio]{min-height:0}fieldset.days input{width:20px}
 /* A field with a hint: the hint under the label, read with the field. */
-.field{display:grid;gap:4px}.hint{margin:0;color:var(--muted);font-size:${dsText.touch.caption.size}px}
+.field{display:grid;gap:4px}.hint{margin:0;color:var(--muted);font-size:${sized(dsText.touch.caption.size)}}
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 /* A sum with its euro drawn in the box, before it, never typed, as the app's quote draws it. */
 .unit-box{display:flex;align-items:center;min-height:${CONTROL};border:1px solid var(--field-line);border-radius:8px;background:var(--bg);color:var(--ink)}
@@ -1301,20 +1361,20 @@ input[type=checkbox],input[type=radio]{min-height:0}fieldset.days input{width:20
 .field-error{margin:-4px 0 0;padding:${CONTROL_PAD};border-radius:8px;background:var(--bad-soft);color:var(--bad)}input[aria-invalid=true],textarea[aria-invalid=true],.unit-box:has([aria-invalid=true]){border-color:var(--bad);box-shadow:inset 0 0 0 1px var(--bad)}.unit-box input[aria-invalid=true]{box-shadow:none}
 .clash,.news,.hold-line{margin:0;padding:12px 12px;border-radius:10px;background:var(--warn-soft);color:var(--warn);font-weight:600}.offer.confirmed.hold{border-left-color:var(--warn)}
 /* A booking's change since the yes, "07:30 (was 09:00)", and how one that ended went, as its first line: attention, as each needs a look (UX sweep, 6 November 2026, move 6). */
-.was{color:var(--warn);font-weight:600}.offer.ended{border-left-color:var(--warn)}.offer.ended h3 .news{display:block;margin-bottom:12px;font-size:${dsText.touch.body.size}px}
-.empty,.small{color:var(--muted);margin:0;font-size:${dsText.touch.body.size}px}
-.demo-bar{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:0;padding:8px 16px;background:var(--ink);color:var(--bg);font-size:${dsText.touch.body.size}px}
+.was{color:var(--warn);font-weight:600}.offer.ended{border-left-color:var(--warn)}.offer.ended h3 .news{display:block;margin-bottom:12px;font-size:${sized(dsText.touch.body.size)}}
+.empty,.small{color:var(--muted);margin:0;font-size:${sized(dsText.touch.body.size)}}
+.demo-bar{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:0;padding:8px 16px;background:var(--ink);color:var(--bg);font-size:${sized(dsText.touch.body.size)}}
 .demo-bar a{color:inherit;font-weight:700;white-space:nowrap}
 /* A jump down the page (an answer's card, a section) lands under the glance, which sticks at the top: room for it as it wraps on a
    phone to two or three lines, and for one line on a wider screen (audit, 5 November 2026, finding 7). */
 html:has(.glance){scroll-padding-top:104px}@media (min-width:600px){html:has(.glance){scroll-padding-top:76px}}
-.glance{display:flex;flex-wrap:wrap;gap:4px;font-weight:600;font-size:${dsText.touch.body.size}px;position:sticky;top:0;z-index:1;margin:0 -16px;padding:8px 16px;background:var(--bg);border-bottom:1px solid var(--line)}
+.glance{display:flex;flex-wrap:wrap;gap:4px;font-weight:600;font-size:${sized(dsText.touch.body.size)};position:sticky;top:0;z-index:1;margin:0 -16px;padding:8px 16px;background:var(--bg);border-bottom:1px solid var(--line)}
 details.later{border:1px solid var(--line);border-radius:12px;background:var(--panel);padding:0 12px}details.later[open]{padding-bottom:12px}
-details.later summary{color:var(--ink);font-size:${dsText.touch.body.size}px;padding:12px 0}details.later summary .tag{margin-left:4px}details.later .offer{border:0;padding:0;background:none}
+details.later summary{color:var(--ink);font-size:${sized(dsText.touch.body.size)};padding:12px 0}details.later summary .tag{margin-left:4px}details.later .offer{border:0;padding:0;background:none}
 /* Giving a job up keeps its bad tone inside a folded booking too, where the row's summary rule would draw it in ink. */
 details.later :is(.pull-out,.decline) summary{color:var(--bad)}
 /* A folded row as the app draws one: the job, then role · phase · days · call under it, then where it stands. */
-details.later summary .line{display:block;margin-top:2px;color:var(--muted);font-size:${dsText.touch.body.size}px;text-wrap:pretty}.me summary .line{display:block;margin-top:2px;color:var(--muted);font-size:${dsText.touch.body.size}px;text-wrap:pretty}.since-list{list-style:none;margin:0;padding:0;display:grid;gap:8px}.since-list a{display:block;padding:12px;border:1px solid var(--line);border-left:4px solid var(--warn);border-radius:12px;background:var(--panel);color:var(--ink);text-decoration:none}.feed-fold{margin-top:12px}
+details.later summary .line{display:block;margin-top:2px;color:var(--muted);font-size:${sized(dsText.touch.body.size)};text-wrap:pretty}.me summary .line{display:block;margin-top:2px;color:var(--muted);font-size:${sized(dsText.touch.body.size)};text-wrap:pretty}.since-list{list-style:none;margin:0;padding:0;display:grid;gap:8px}.since-list a{display:block;padding:12px;border:1px solid var(--line);border-left:4px solid var(--warn);border-radius:12px;background:var(--panel);color:var(--ink);text-decoration:none}.feed-fold{margin-top:12px}
 .drives{list-style:none;margin:0;padding:0;display:grid;gap:8px}.drives li{padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}.drives .line{display:block;margin-top:2px;color:var(--muted);text-wrap:pretty}.drives .tag{margin-left:4px}
 .glance a{color:inherit}
 .feed{display:grid;gap:8px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px}.feed input{color:var(--muted)}
@@ -1328,12 +1388,14 @@ button:not(.yes,.no):active,a.button:not(.yes):active{background-image:linear-gr
 .away li{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 8px 8px 12px}
 /* Leave keeps where it stands, or Remove, at the end of its first line, the days and what's said of them wrapping beside it. */
 .away.leave li>span:first-child{flex:1;min-width:0}
-.away li .clash{flex-basis:100%;margin-right:8px;font-size:${dsText.touch.body.size}px}.away li button{min-height:44px;padding:8px 12px;font-size:${dsText.touch.caption.size}px}.away small,.closed small{color:var(--muted);display:block}
-.closed li{font-size:${dsText.touch.body.size}px}
+.away li .clash{flex-basis:100%;margin-right:8px;font-size:${sized(dsText.touch.body.size)}}.away li button{min-height:44px;padding:8px 12px;font-size:${sized(dsText.touch.caption.size)}}.away small,.closed small{color:var(--muted);display:block}
+.closed li{font-size:${sized(dsText.touch.body.size)}}
+/* Several offers that ended, as one card (audit of 3 December 2026, U6): a line each, and room above a line the page lands on. */
+.ended-group h3 .news{margin-bottom:0}.ended-group .closed{margin-top:4px}.ended-group .closed li{scroll-margin-top:96px}
 .add-away{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px}
 /* Two fields that belong together, such as From and Until: one under the other on a phone, side by side where both fit. */
 .pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,12em),1fr));gap:12px}.pair>div{display:grid;gap:12px;align-content:start}
-footer{display:grid;gap:8px;font-size:${dsText.touch.caption.size}px;color:var(--muted);border-top:1px solid var(--line);padding-top:16px}
+footer{display:grid;gap:8px;font-size:${sized(dsText.touch.caption.size)};color:var(--muted);border-top:1px solid var(--line);padding-top:16px}
 .sheet-link{font-weight:600;padding:12px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);text-decoration:none}
 .me details{border:1px solid var(--line);border-radius:12px;background:var(--panel);padding:4px 16px}.me details[open]{padding-bottom:16px}
 .me summary{padding:12px 0;list-style-position:inside}.me dl.pay-facts{display:grid;gap:4px;margin:8px 0}.me dl.pay-facts div{display:flex;gap:8px;flex-wrap:wrap}.me dl.pay-facts dt{color:var(--muted);min-width:9em}.me dl.pay-facts dd{margin:0;font-variant-numeric:tabular-nums}.me form.remove{margin-top:12px}.me summary h2{display:inline;margin:0}.me form{margin-top:4px}
@@ -1343,12 +1405,12 @@ footer{display:grid;gap:8px;font-size:${dsText.touch.caption.size}px;color:var(-
 .ts-list small{color:var(--muted)}.ts-list b span{font-weight:500;color:var(--muted)}.ts-list a>span{font-weight:600}
 .offer.today-card{border-left-color:var(--ink)}
 .late-said{margin:0;padding:12px 12px;border-radius:10px;background:var(--warn-soft);color:var(--warn);font-weight:600}
-fieldset.choice{border:0;padding:0;margin:0;display:flex;flex-wrap:wrap;gap:8px}fieldset.choice legend{font-size:${dsText.touch.caption.size}px;color:var(--muted);margin-bottom:4px;padding:0}
+fieldset.choice{border:0;padding:0;margin:0;display:flex;flex-wrap:wrap;gap:8px}fieldset.choice legend{font-size:${sized(dsText.touch.caption.size)};color:var(--muted);margin-bottom:4px;padding:0}
 fieldset.choice label{display:flex;gap:8px;align-items:center;min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
 fieldset.choice input{width:20px;height:20px;accent-color:var(--accent)}
 .doc h3{overflow-wrap:anywhere}
 .share-cal{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px}
-.where ul{margin:0;padding-left:24px;display:grid;gap:8px;font-size:${dsText.touch.body.size}px}
+.where ul{margin:0;padding-left:24px;display:grid;gap:8px;font-size:${sized(dsText.touch.body.size)}}
 .again{border:0;padding:0}
 .glance a,.office a,a[href^="tel:"],.facts a,.demo-bar a,footer a{position:relative}.glance a::after,.office a::after,a[href^="tel:"]::after,.facts a::after,.demo-bar a::after,footer a::after{content:'';position:absolute;inset:-12px -4px}
 .dial{display:grid;gap:${dsSpace[2]}px;grid-template-columns:fit-content(11.5rem) minmax(7rem,1fr)}.dial select{min-width:0;width:100%}
