@@ -178,12 +178,12 @@ function AttachmentLine({ owner, doc, onChange }: { owner: Owner; doc: Attachmen
           </a>
         )}
         {onChange && (
-          <button type="button" className="link" onClick={onChange} aria-label={`Change ${what}`}>
+          <button type="button" className="link quiet" onClick={onChange} aria-label={`Change ${what}`}>
             Change
           </button>
         )}
         {!removing && onChange && (
-          <button type="button" className="link" onClick={() => setRemoving(true)} aria-label={`Remove ${what}`}>
+          <button type="button" className="link quiet" onClick={() => setRemoving(true)} aria-label={`Remove ${what}`}>
             Remove
           </button>
         )}
@@ -321,7 +321,7 @@ function AttachmentForm({ owner, doc, onDone, as }: { owner: Owner; doc?: Attach
         {late && file ? 'Sending…' : doc ? 'Save document' : as === 'link' ? 'Add link' : 'Add file'}
       </button>
       {doc && (
-        <button type="button" onClick={onDone}>
+        <button type="button" className="link quiet" onClick={onDone}>
           Cancel
         </button>
       )}

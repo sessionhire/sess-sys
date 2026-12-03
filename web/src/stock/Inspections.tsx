@@ -254,7 +254,7 @@ function RecordOne({ a, kinds, onDone }: { a: AssetView; kinds: InspectionKind[]
           Record {INSPECTION_SHORT[kind] === 'PAT' ? 'PAT' : 'examination'}
           {passed !== undefined && `: ${passed ? 'passed' : 'failed'}`}
         </button>
-        <button type="button" onClick={onDone}>
+        <button type="button" className="link quiet" onClick={onDone}>
           Cancel
         </button>
       </div>

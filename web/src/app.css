@@ -232,7 +232,7 @@ button.primary { background: var(--accent-fill); border-color: var(--accent-fill
 button.danger { background: var(--bad); border-color: var(--bad); color: var(--bad-soft); }
 /* A row's own action, the same on every row down a list, such as Check on each timesheet (the design system's quiet button): no fill
    and no edge until a pointer hovers, in the secondary ink, so fifty of them don't outshout the one next thing, and the heading's count
-   says how many. Still 44px to hit, with the same focus ring. A quiet link (button.link.quiet) is a link, drawn as links are. */
+   says how many. Still 44px to hit, with the same focus ring. A quiet ghost (button.link.quiet) is the same level (the three levels, below). */
 button.quiet:not(.link), a.button.quiet { background: transparent; border-color: transparent; color: var(--on-line); }
 /*
  * Icons at a control's sides (Colly, 13 November 2026; the design system's icon inset): an icon at either end of a button, a chip, a
@@ -602,23 +602,46 @@ html { scroll-padding-top: calc(var(--top-bar, 0px) + var(--on-screen, 0px) + va
 }
 /* A link-like button sits on the text's own edge, so it lines up with the words above it; its 44px height is still the target. It looks like every other link (Links, below). */
 /*
- * A second choice beside the main one is a ghost button (Colly, 13 November 2026), not underlined words: the accent's ink with an edge
- * of the same ink and nothing behind but a blur of what it's over, so its whole 44px can be seen to be pressed, and it still steps back
- * from the filled red of the one next thing. It follows the icon rule above, and a quiet one (.quiet) takes the secondary ink, edge
- * and all. Inside a sentence, a table cell or a figure, a link-button stays words, drawn as links are (below).
+ * Three levels of button, and one for a loss (audit of 3 December 2026, U3; ADR 0239). Every press on a screen used to be either the
+ * filled red or an edge in the same red, so nothing said which mattered, and the red that means "you" read as danger on Change, Close
+ * and Remove alike.
+ *   1. Filled (.primary): the one thing to do next in a region. One a region.
+ *   2. Outline (a plain button, and .link, the ghost of 13 November 2026): anything else that does something. The ink and the
+ *      control's own edge, nothing behind a ghost but a blur of what it's over, so its whole 44px can be seen to be pressed.
+ *   3. Text (.quiet): the way out (Cancel, Close, Not now), a line's own action repeated down a list (Change, Remove), and showing
+ *      more. No edge and the secondary ink, so fifty of them don't outshout the one next thing.
+ * A loss on a whole record (Remove product, Archive, Disconnect, Withdraw) is an outline in the bad tone (.link.danger), never the
+ * brand red; the yes that can't be undone is still the filled one (button.danger, above). Inside a sentence, a table cell or a
+ * figure, a link-button stays words, drawn as links are (below).
  */
 .app button.link, .next-dock .second {
   display: inline-flex; align-items: center; justify-content: center; gap: var(--inline);
   min-height: var(--control); padding: 0 var(--ds-space-3);
-  border: 1px solid currentColor; border-radius: var(--radius-control);
+  border: 1px solid var(--field-line); border-radius: var(--radius-control);
   background: transparent; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
-  color: var(--accent-ink); font: 600 var(--text-button) var(--ds-font-sans); text-decoration: none; text-align: center;
+  color: var(--ink); font: 600 var(--text-button) var(--ds-font-sans); text-decoration: none; text-align: center;
 }
-.app button.link.quiet { color: var(--on-line); }
+/* Before the words-in-a-sentence rule: there a quiet one is a link like any other. */
+.app button.link.quiet { border-color: transparent; color: var(--on-line); -webkit-backdrop-filter: none; backdrop-filter: none; }
 .app :is(p, span, small, dd, td, th, h2, h3, .warn-line, .alert, .hint, .form-problems, .vat-cell, .included-word, .amount, .kit-note, .save-state, .out-items, .sheet-call, .group-head) button.link {
   display: inline; min-height: 0; padding: 0; border: 0; border-radius: 0; background: none; -webkit-backdrop-filter: none; backdrop-filter: none;
-  font: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; text-align: inherit;
+  color: var(--accent-ink); font: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; text-align: inherit;
 }
+/* After the words-in-a-sentence rule: on a warning's amber a link is in the ink (the red is 4.1:1 there), and a loss keeps its own. */
+.app .warn-line button.link { color: var(--ink); }
+.app button.link.danger { border-color: currentColor; color: var(--bad); }
+/*
+ * More (MoreMenu.tsx): the rest of a record's presses behind one button, as the design system's menu is drawn (its overlay surface, edge
+ * and shadow, a row a control high, the hover wash on the item under the pointer or the keys). It hangs from the button's start edge,
+ * or from its end where it would cross the screen's edge, over whatever is under it, and the page scrolls to it; it never scrolls
+ * in itself. A loss is in the bad tone.
+ */
+.more { position: relative; display: inline-flex; }
+.more-menu { position: absolute; z-index: var(--ds-layer-popover); inset-block-start: calc(100% + var(--ds-space-1)); inset-inline-start: 0; display: grid; min-width: 12rem; padding: var(--ds-space-1); border: 1px solid var(--ds-line-strong); border-radius: var(--ds-radius-overlay); background: var(--ds-surface-overlay); box-shadow: var(--ds-elevation-menu); }
+.more-menu[data-end] { inset-inline: auto 0; }
+.more-menu [role='menuitem'] { justify-content: flex-start; min-height: var(--control); padding: 0 var(--ds-space-3); border: 0; background-color: transparent; color: var(--ink); font-weight: 400; text-align: start; white-space: nowrap; }
+.more-menu [role='menuitem'].loss { color: var(--bad); }
+.more-menu [role='menuitem']:focus-visible { background-image: linear-gradient(var(--ds-wash-hover), var(--ds-wash-hover)); outline-offset: calc(-1 * var(--ds-size-focus-ring)); }
 .app a.link { display: inline-flex; align-items: center; min-height: 44px; padding: var(--ds-space-1) 0; color: var(--accent-ink); font: 600 var(--text-link) var(--ds-font-sans); text-underline-offset: 2px; }
 .app .end { justify-content: flex-end; }
 /* A row that opens on a tap: the name as the button, its detail under it. */
@@ -784,18 +807,19 @@ button, a.button, label.button, .tabs a, .app .job-row, .app .who, .app a.link, 
 }
 @media (hover: hover) {
   button:not(:disabled, .primary, .danger, .link, .who, .run-line, [aria-pressed='true']):hover, a.button:not(.primary):hover, label.button:not([aria-busy='true']):hover { background-image: linear-gradient(var(--ds-wash-hover), var(--ds-wash-hover)); border-color: var(--field-line); }
-  button.primary:not(:disabled):hover, a.button.primary:hover, button.danger:not(:disabled):hover { filter: brightness(.92); }
+  button.primary:not(:disabled):hover, a.button.primary:hover, button.danger:not(:disabled, .link):hover { filter: brightness(.92); }
   /* A quiet button shows its wash, and its words come up to ink, with no edge (the design system's quiet hover). */
   button.quiet:not(:disabled, .link):hover, a.button.quiet:hover { border-color: transparent; color: var(--ink); }
   .app .back:hover, .top .up-link:hover, .crumbs a:hover { color: var(--ink); }
   .app a.link:hover, :where(a:not([class])):hover { text-decoration-thickness: 2px; }
   :is(.app button.link, .next-dock .second):not(:disabled):hover { background-image: linear-gradient(var(--ds-wash-hover), var(--ds-wash-hover)); }
+  .app button.link.quiet:not(:disabled):hover { color: var(--ink); }
   .tabs a:not([aria-current='page']):hover { background: var(--ds-wash-hover); color: var(--ink); }
   .app .job-row:not([aria-current='page']):hover b, .app .who:not(:disabled):hover b, .history .run-line:hover .what { text-decoration: underline; text-underline-offset: 3px; }
 }
 button:not(:disabled, .primary, .danger, .link, .who, .run-line, [aria-pressed='true']):active, a.button:not(.primary):active, label.button:not([aria-busy='true']):active { background-image: linear-gradient(var(--ds-wash-pressed), var(--ds-wash-pressed)); transition-duration: var(--ds-duration-instant); }
 :is(.app button.link, .next-dock .second):not(:disabled):active { background-image: linear-gradient(var(--ds-wash-pressed), var(--ds-wash-pressed)); transition-duration: var(--ds-duration-instant); }
-button.primary:not(:disabled):active, a.button.primary:active, button.danger:not(:disabled):active { filter: brightness(.84); transition-duration: var(--ds-duration-instant); }
+button.primary:not(:disabled):active, a.button.primary:active, button.danger:not(:disabled, .link):active { filter: brightness(.84); transition-duration: var(--ds-duration-instant); }
 .tabs a:not([aria-current='page']):active { background: var(--ds-wash-pressed); }
 /* Work under way (aria-busy, useLate.ts): no second press, without the faded look of a button that can't be used. */
 button[aria-busy='true'] { cursor: progress; opacity: 1; }

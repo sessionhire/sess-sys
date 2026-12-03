@@ -138,7 +138,7 @@ function Sheet({ sheet, paper, asking }: { sheet: WiringSheet; paper: boolean; a
           {asking.back && (
             <button
               type="button"
-              className="link"
+              className="link quiet"
               onClick={() => {
                 asking.ask(null)
                 // The button goes with its press: the focus goes to the first choice it set back, so the keys carry on from there.

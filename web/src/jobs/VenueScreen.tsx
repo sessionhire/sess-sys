@@ -185,7 +185,7 @@ function EditVenue({ venue, onDone }: { venue: VenueView; onDone: () => void }) 
       <button type="submit" className="primary">
         Save venue
       </button>
-      <button type="button" onClick={onDone}>
+      <button type="button" className="link quiet" onClick={onDone}>
         Cancel
       </button>
     </form>

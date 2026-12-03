@@ -99,7 +99,7 @@ export function CurrentRmsCard() {
           </p>
           <progress max={progress.total || 1} value={progress.done} aria-label={STAGE_WORDS[progress.stage]} />
           <p className="hint">Current RMS answers about a request a second, so the first read can take half an hour. You can leave this page; it carries on.</p>
-          <button type="button" className="secondary" onClick={() => post('stop')} disabled={busy !== undefined}>
+          <button type="button" className="link danger" onClick={() => post('stop')} disabled={busy !== undefined}>
             Stop reading
           </button>
         </div>

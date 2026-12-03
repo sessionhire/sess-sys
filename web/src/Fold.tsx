@@ -94,7 +94,7 @@ export function Fold({
           {children}
           <button
             type="button"
-            className="link"
+            className="link quiet"
             onClick={() => {
               closed.current = true
               setOpen(false)
@@ -154,7 +154,7 @@ export function ShowAll<T>({
     <>
       {children(shown)}
       {shown.length < items.length && (
-        <button type="button" className="link show-all" onClick={(e) => showAll(e.currentTarget)}>
+        <button type="button" className="link quiet show-all" onClick={(e) => showAll(e.currentTarget)}>
           Show all {items.length.toLocaleString('en-IE')} {what}
         </button>
       )}

@@ -178,7 +178,7 @@ export function CompanyAccountsCard() {
                   Read the list again
                 </button>
               )}
-              <button type="button" className="link" onClick={() => setAsking(true)}>
+              <button type="button" className="link danger" onClick={() => setAsking(true)}>
                 Disconnect
               </button>
             </div>

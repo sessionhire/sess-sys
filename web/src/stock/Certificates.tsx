@@ -184,12 +184,12 @@ function CertificateLine({ view, a, c, onChange }: { view: View; a: AssetView; c
       <div className="actions">
         <OpenCertificate a={a} c={c} what={what} />
         {onChange && (
-          <button type="button" className="link" onClick={onChange} aria-label={`Change ${what}`}>
+          <button type="button" className="link quiet" onClick={onChange} aria-label={`Change ${what}`}>
             Change
           </button>
         )}
         {!removing && onChange && (
-          <button type="button" className="link" onClick={() => setRemoving(true)} aria-label={`Remove ${what}`}>
+          <button type="button" className="link quiet" onClick={() => setRemoving(true)} aria-label={`Remove ${what}`}>
             Remove
           </button>
         )}
@@ -335,7 +335,7 @@ export function CertificateForm({
         {late && file ? 'Sending…' : cert ? 'Save certificate' : 'Add certificate'}
       </button>
       {onDone && (
-        <button type="button" onClick={onDone}>
+        <button type="button" className="link quiet" onClick={onDone}>
           Cancel
         </button>
       )}

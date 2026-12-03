@@ -368,7 +368,7 @@ function NewProduct({ p, view, onMade, onCancel }: { p: RowPlan; view: View; onM
         <button type="submit" className="primary">
           Add the product
         </button>
-        <button type="button" onClick={onCancel}>
+        <button type="button" className="link quiet" onClick={onCancel}>
           Cancel
         </button>
       </div>

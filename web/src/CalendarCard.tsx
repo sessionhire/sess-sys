@@ -194,7 +194,7 @@ export function CalendarCard({ view, available }: { view: View; available: boole
             <a className="button primary" href={connectUrl()}>
               Connect again
             </a>
-            <button type="button" className="link" onClick={disconnect} disabled={busy}>
+            <button type="button" className="link danger" onClick={disconnect} disabled={busy}>
               Disconnect
             </button>
           </div>
@@ -238,7 +238,7 @@ export function CalendarCard({ view, available }: { view: View; available: boole
                 Keep {link.calendarName}
               </button>
             )}
-            <button type="button" className="link" onClick={disconnect} disabled={busy}>
+            <button type="button" className="link danger" onClick={disconnect} disabled={busy}>
               Disconnect
             </button>
           </div>
@@ -317,7 +317,7 @@ export function CalendarCard({ view, available }: { view: View; available: boole
           <button type="button" onClick={() => setPicking(true)} disabled={busy}>
             Change calendar
           </button>
-          <button type="button" className="link" onClick={disconnect} disabled={busy}>
+          <button type="button" className="link danger" onClick={disconnect} disabled={busy}>
             Disconnect
           </button>
         </div>

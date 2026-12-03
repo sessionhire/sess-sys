@@ -220,7 +220,7 @@ export function PackageEditor({ view, was, start, onDone }: { view: View; was?: 
                 aria-label={`How many ${nameOf(i.modelId)}`}
               />
             </label>
-            <button type="button" className="link" onClick={() => setItems((is) => is.filter((_, k) => k !== n))} aria-label={`Take ${nameOf(i.modelId)} out`}>
+            <button type="button" className="link quiet" onClick={() => setItems((is) => is.filter((_, k) => k !== n))} aria-label={`Take ${nameOf(i.modelId)} out`}>
               Take out
             </button>
           </div>
@@ -237,11 +237,11 @@ export function PackageEditor({ view, was, start, onDone }: { view: View; was?: 
         <button type={nested ? 'button' : 'submit'} className="primary" onClick={nested ? save : undefined}>
           {was ? 'Save package' : 'Add package'}
         </button>
-        <button type="button" className="link" onClick={() => onDone()}>
+        <button type="button" className="link quiet" onClick={() => onDone()}>
           Cancel
         </button>
         {was && (
-          <button type="button" className="link" onClick={remove}>
+          <button type="button" className="link danger" onClick={remove}>
             Remove package
           </button>
         )}

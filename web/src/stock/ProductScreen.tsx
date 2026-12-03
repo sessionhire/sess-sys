@@ -75,6 +75,7 @@ import { pctText, pctTyped } from '../MarginTargetCard.tsx'
 import { asksLength, LengthFact, LengthField } from './CableLength.tsx'
 import { PanelFact } from './PanelFact.tsx'
 import { caseLabel, RackCard, sizeFrom, SizeFields, sizeLabel, sizeTypedOf, suppliersOf, weightPowerLabel, whoseFrom, WhoseFields, whoseTypedOf } from './Racks.tsx'
+import { More } from '../MoreMenu.tsx'
 
 /**
  * One product: what it is, the jobs it's on (ADR 0014), its numbered items,
@@ -347,20 +348,13 @@ function Summary({ m, w, view }: { m: ModelView; w: WarehouseView; view: View })
           <button type="button" onClick={() => setEditing(true)}>
             Change details
           </button>
-          {mayCombine && (
-            <button type="button" className="link" onClick={() => setCombining(true)}>
-              Combine with…
-            </button>
-          )}
-          {removable ? (
-            <button type="button" className="link" onClick={() => setRemoving(true)}>
-              Remove product
-            </button>
-          ) : (
-            <button type="button" className="link" onClick={askMistake}>
-              Added by mistake
-            </button>
-          )}
+          {/* Done once to a product, if ever, and two of them lose it: one press further than Change details (audit of 3 December 2026, U4). */}
+          <More
+            items={[
+              mayCombine && { key: 'combine', label: 'Combine with…', onChoose: () => setCombining(true) },
+              removable ? { key: 'remove', label: 'Remove product', loss: true, onChoose: () => setRemoving(true) } : { key: 'mistake', label: 'Added by mistake', loss: true, onChoose: askMistake },
+            ]}
+          />
         </div>
       )}
     </section>
@@ -629,7 +623,7 @@ function EditProduct({ m, w, view, onDone }: { m: ModelView; w: WarehouseView; v
         <button type="submit" className="primary">
           Save product
         </button>
-        <button type="button" onClick={onDone}>
+        <button type="button" className="link quiet" onClick={onDone}>
           Cancel
         </button>
       </div>

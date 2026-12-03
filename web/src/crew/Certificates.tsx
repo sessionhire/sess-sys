@@ -143,7 +143,7 @@ function AskPanel({ reminder, today, onClose }: { reminder: RunningOut<PersonVie
       {!person.phone && !person.email && <p className="hint">There's no number or email for {person.name}: copy it, or add one on their card.</p>}
       <div className="actions">
         <SendButtons person={person} text={text} subject={subject} />
-        <button type="button" className="link" onClick={onClose}>
+        <button type="button" className="link quiet" onClick={onClose}>
           Done
         </button>
       </div>

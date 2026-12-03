@@ -157,7 +157,7 @@ export function LogoCard({ office }: { office: OfficeView }) {
             />
           </label>
           {src && (
-            <button type="button" onClick={() => setRemoving(true)} disabled={busy}>
+            <button type="button" className="link danger" onClick={() => setRemoving(true)} disabled={busy}>
               Remove logo
             </button>
           )}

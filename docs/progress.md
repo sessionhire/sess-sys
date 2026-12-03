@@ -69,6 +69,28 @@ a bench copy.
 Checked: measured each on a bench copy at phone and desk widths; a server test
 for the order of offers; the full suite in the pull request's checks.
 
+**Done (1.283.6, three levels of button and More, [ADR 0239](adr/0239-three-levels-of-button-and-more.md))**
+
+- Three levels: the filled red for the one thing to do next in a region; a
+  plain outline (the ink and the control's edge) for anything else that does
+  something, which the ghost button now is; words alone for the way out
+  (Cancel, Close, Not now), a line's own action down a list (Change, Remove)
+  and showing more.
+- A loss on a whole record or a connection (Remove kit, Delete version…,
+  Disconnect, Erase details…) is an outline in the burnt orange, never the
+  brand's red. Putting something away with a way back (Archive, Retire) is
+  plain.
+- More, the design system's menu in its keys: New label and Retire on an
+  item, Cancel this job… on a job, Combine with… and Remove product on a
+  product. Print label leads on an item and is its filled button.
+- Left for step 4: Admin › Company's nine filled Saves, settled by making
+  that page a list of sections.
+
+Checked: browser tests for the menu's keys, its tone, and its place on a
+phone; the tests that pressed the moved buttons press More first; contrast
+measured in both themes on a bench copy; the full suite in the pull
+request's checks.
+
 **Done (1.283.5, content first on a phone, [ADR 0238](adr/0238-content-first-on-a-phone.md))**
 
 - A page under an area (Repairs, Testing, Clients, Leave and the rest) shows

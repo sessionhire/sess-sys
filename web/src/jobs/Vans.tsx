@@ -147,10 +147,10 @@ function Booking({ b, job, view, mayBook }: { b: BookingView; job: JobView; view
       )}
       {mayBook && !doing && (
         <div className="actions">
-          <button type="button" className="link" onClick={() => setDoing('edit')}>
+          <button type="button" className="link quiet" onClick={() => setDoing('edit')}>
             Change
           </button>
-          <button type="button" className="link" onClick={() => setDoing('remove')}>
+          <button type="button" className="link quiet" onClick={() => setDoing('remove')}>
             Remove
           </button>
         </div>
@@ -421,7 +421,7 @@ function BookingForm({ job, view, booking, onDone }: { job: JobView; view: View;
             {booking ? 'Save booking' : 'Book vehicle'}
           </button>
           {onDone && (
-            <button type="button" onClick={onDone}>
+            <button type="button" className="link quiet" onClick={onDone}>
               Cancel
             </button>
           )}

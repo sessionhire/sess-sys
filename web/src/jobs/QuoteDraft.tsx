@@ -1104,7 +1104,7 @@ export function Draft({ q, view, job, onPrint, printing }: { q: QuoteView; view:
         {bothChanged.length > 0 && (
           <p className="warn-line both-changed" role="status">
             Someone else changed {bothChanged.length === 1 ? `“${bothChanged[0]}”` : `${bothChanged.length} of the same lines`} while you were on it. Yours is kept, and the rest of their changes are in.{' '}
-            <button type="button" className="link" onClick={() => setBothChanged([])}>
+            <button type="button" className="link quiet" onClick={() => setBothChanged([])}>
               OK
             </button>
           </p>
@@ -1259,7 +1259,7 @@ export function Draft({ q, view, job, onPrint, printing }: { q: QuoteView; view:
                     : `Type how many first, as 12 y10. Priced from the price list; free counts are for the job's days. ${m.packages.length ? 'Packages and the LED screen builder' : 'The LED screen builder'} ${m.packages.length ? 'are' : 'is'} found here too.`
                 }
               />
-              <button type="button" className="link" onClick={() => setAdding(undefined)}>
+              <button type="button" className="link quiet" onClick={() => setAdding(undefined)}>
                 {kitPicks ? 'Done' : 'Cancel'}
               </button>
             </div>
@@ -1360,7 +1360,7 @@ export function Draft({ q, view, job, onPrint, printing }: { q: QuoteView; view:
               <button type="button" onClick={allKitDays} disabled={!kitDays.trim()}>
                 Apply
               </button>
-              <button type="button" className="link" onClick={() => setKitDaysOpen(false)}>
+              <button type="button" className="link quiet" onClick={() => setKitDaysOpen(false)}>
                 Cancel
               </button>
               <p className="hint">A week's hire charged as three days, say. Each line's days can still be changed on its own.</p>
@@ -1639,7 +1639,7 @@ export function Draft({ q, view, job, onPrint, printing }: { q: QuoteView; view:
                           Mark accepted
                         </button>
                       )}
-                      <button type="button" className="link" onClick={() => setRecording(undefined)}>
+                      <button type="button" className="link quiet" onClick={() => setRecording(undefined)}>
                         Cancel
                       </button>
                     </div>

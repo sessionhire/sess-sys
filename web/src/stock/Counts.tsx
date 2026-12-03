@@ -577,7 +577,7 @@ function Counting({ view, d }: { view: View; d: CountDraft }) {
         ) : (
           <>
             <p className="hint">Finishing compares it with the record and keeps it. What's different is put right afterwards, one tap each.</p>
-            <button type="button" className="link" onClick={() => setDiscarding(true)}>
+            <button type="button" className="link danger" onClick={() => setDiscarding(true)}>
               Discard this count
             </button>
           </>

@@ -191,7 +191,7 @@ export function ListTools<T>({
                 {shown.toLocaleString('en-IE')} of {(total ?? items.length).toLocaleString('en-IE')} {what}.
               </span>
             )}
-            <button type="button" className="link" onClick={() => {
+            <button type="button" className="link quiet" onClick={() => {
                 onClear?.()
                 onChange({ ...choices, filters: {} })
               }}

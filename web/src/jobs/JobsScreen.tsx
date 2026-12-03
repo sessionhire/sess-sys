@@ -637,7 +637,7 @@ function JobsCard({ view, phone = false, table = false }: { view: View; phone?: 
       {listedCount < shownCount && (
         <button
           type="button"
-          className="link show-all"
+          className="link quiet show-all"
           onClick={() => {
             showingAll = true
             setAll(true)
@@ -932,7 +932,7 @@ function NewJob({ view }: { view: View }) {
               <input list="phase-names" value={p.name} onChange={(e) => setPhase(p.key, { name: e.target.value })} aria-label={`Phase ${i + 1}`} placeholder="Build, Show…" />
               <input type="date" value={p.start} onChange={(e) => setPhase(p.key, { start: e.target.value })} aria-label={`Phase ${i + 1} from`} />
               <input type="date" value={p.end} min={p.start} onChange={(e) => setPhase(p.key, { end: e.target.value })} aria-label={`Phase ${i + 1} to`} />
-              <button type="button" className="link" onClick={() => setPhases(phases.filter((x) => x.key !== p.key))} aria-label={`Remove phase ${i + 1}`}>
+              <button type="button" className="link quiet" onClick={() => setPhases(phases.filter((x) => x.key !== p.key))} aria-label={`Remove phase ${i + 1}`}>
                 Remove
               </button>
             </div>

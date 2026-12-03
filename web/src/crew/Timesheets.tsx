@@ -479,7 +479,7 @@ function Check({ view, r, onTell, onRestart }: { view: View; r: TimesheetRow; on
           <div key={i} className="ts-extra">
             <input aria-label="What" value={e.what} onChange={(x) => setExtra(i, { what: x.target.value })} placeholder="e.g. Parking" maxLength={100} />
             <input aria-label="€" inputMode="decimal" value={e.euro} onChange={(x) => setExtra(i, { euro: x.target.value })} placeholder="€" />
-            <button type="button" className="link" onClick={() => (setTouched(true), setExtras(extras.filter((_, j) => j !== i)))} aria-label={`Remove ${e.what || 'this extra'}`}>
+            <button type="button" className="link quiet" onClick={() => (setTouched(true), setExtras(extras.filter((_, j) => j !== i)))} aria-label={`Remove ${e.what || 'this extra'}`}>
               Remove
             </button>
           </div>

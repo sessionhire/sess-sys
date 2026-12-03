@@ -289,7 +289,7 @@ function Designer({ view, r }: { view: View; r: RackView }) {
             <p className="holding" role="status">
               Holding {heldSlot?.label || heldModel.name}. Press where it goes{held.kind === 'slot' ? ', or Take out' : ''}.{' '}
               {held.kind === 'slot' && (
-                <button type="button" className="link" onClick={() => takeOut(held.slotId)}>
+                <button type="button" className="link quiet" onClick={() => takeOut(held.slotId)}>
                   Take out
                 </button>
               )}{' '}
@@ -410,7 +410,7 @@ function CopyRack({ view, r }: { view: View; r: RackView }) {
       <button type="submit" className="primary">
         Copy it
       </button>
-      <button type="button" className="link" onClick={() => setOpen(false)}>
+      <button type="button" className="link quiet" onClick={() => setOpen(false)}>
         Cancel
       </button>
       <Refusal error={error} />

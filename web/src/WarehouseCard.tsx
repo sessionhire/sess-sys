@@ -106,7 +106,7 @@ function WarehouseForm({ trackers }: { trackers: TrackersView }) {
           Save the warehouse
         </button>
         {saved.home && (
-          <button type="button" onClick={() => save(null)}>
+          <button type="button" className="link danger" onClick={() => save(null)}>
             Remove from map
           </button>
         )}

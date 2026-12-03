@@ -38,7 +38,7 @@ export function SendQuote({ q, onSent, onCancel, after }: { q: QuoteView; onSent
             <button type="button" onClick={() => setAgain((n) => n + 1)}>
               Try again
             </button>
-            <button type="button" className="link" onClick={onCancel}>
+            <button type="button" className="link quiet" onClick={onCancel}>
               Cancel
             </button>
           </div>
@@ -295,7 +295,7 @@ function Compose({ q, start, after, onSent, onCancel, onAgain }: { q: QuoteView;
             </>
           )}
         </button>
-        <button type="button" className="link" onClick={onCancel} disabled={busy}>
+        <button type="button" className="link quiet" onClick={onCancel} disabled={busy}>
           Cancel
         </button>
         {error && !busy && (
@@ -430,7 +430,7 @@ function EmailPreview({ quoteId, message }: { quoteId: string; message: string }
                 <Icon name="refresh" /> Show my changes
               </button>
             )}
-            <button type="button" className="link" onClick={() => setHtml(null)}>
+            <button type="button" className="link quiet" onClick={() => setHtml(null)}>
               Hide the email
             </button>
           </>

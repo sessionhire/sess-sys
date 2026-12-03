@@ -74,7 +74,7 @@ export function PersonPhoto({ person }: { person: PersonView }) {
             <input ref={picker} type="file" accept="image/*" className="sr-only" disabled={busy} onChange={(e) => void send(e.target.files?.[0])} />
           </label>
           {person.photo && (
-            <button type="button" onClick={() => setRemoving(true)} disabled={busy}>
+            <button type="button" className="link danger" onClick={() => setRemoving(true)} disabled={busy}>
               Remove photo
             </button>
           )}

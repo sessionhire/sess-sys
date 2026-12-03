@@ -397,7 +397,7 @@ export function CallCard({
         </ul>
       )}
       {!open && more > 0 && (
-        <button type="button" className="link more-crew" aria-expanded={false} onClick={() => setOpen(true)}>
+        <button type="button" className="link quiet more-crew" aria-expanded={false} onClick={() => setOpen(true)}>
           Show {more} more
         </button>
       )}
@@ -448,12 +448,12 @@ export function CallCard({
             <div className="actions end">
               {/* A cancelled call, kept on the job's page for the record, can't be changed or cancelled again. */}
               {live && !call.pending && (
-                <button type="button" className="link" onClick={() => setEditing(!editing)} aria-expanded={editing}>
+                <button type="button" className="link quiet" onClick={() => setEditing(!editing)} aria-expanded={editing}>
                   Change
                 </button>
               )}
               {live && (
-                <button type="button" className="link" onClick={() => setCancelling(true)}>
+                <button type="button" className="link danger" onClick={() => setCancelling(true)}>
                   Cancel crew call
                 </button>
               )}
@@ -859,7 +859,7 @@ export function OfferForm({ call, crew, onShare }: { call: CallView; crew: CrewV
                 {marginOf(p) && <small className="warn-line">{marginOf(p)}</small>}
                 {own.warning(p.id, call.days) && <small className="warn-line">{own.warning(p.id, call.days)}. The offer can still go: it may be something they can move, and they can still say yes.</small>}
               </span>
-              <button type="button" className="link" aria-label={`Take ${p.name} off`} onClick={() => (setIds((now) => now.filter((x) => x !== p.id)), refuse(''), settleRefusals(formRef.current))}>
+              <button type="button" className="link quiet" aria-label={`Take ${p.name} off`} onClick={() => (setIds((now) => now.filter((x) => x !== p.id)), refuse(''), settleRefusals(formRef.current))}>
                 Take off
               </button>
             </li>

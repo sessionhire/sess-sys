@@ -24,7 +24,7 @@ export function DeleteQuote({ q, job, versions, onDeleted }: { q: QuoteView; job
   if (!may || q.pending) return null
   return (
     <div className="delete-quote">
-      <button type="button" className="link delete-quote-open" aria-haspopup="dialog" onClick={() => setOpen(true)}>
+      <button type="button" className="link danger delete-quote-open" aria-haspopup="dialog" onClick={() => setOpen(true)}>
         <Icon name="delete" />
         Delete version {q.version}…
       </button>

@@ -164,7 +164,7 @@ export function SuggestedCrew({
           ))}
         </ul>
         {list.length > SHOWN && !all[key] && (
-          <button type="button" className="link" onClick={() => setAll((now) => ({ ...now, [key]: true }))}>
+          <button type="button" className="link quiet" onClick={() => setAll((now) => ({ ...now, [key]: true }))}>
             Show all {list.length}
           </button>
         )}

@@ -86,7 +86,7 @@ function Colours({ office }: { office: OfficeView }) {
                 <Swatch colour={r.colour} />
                 <button
                   type="button"
-                  className="link"
+                  className="link quiet"
                   aria-label={`Take out the length ${i + 1}`}
                   onClick={() => setEditing(editing.filter((_, j) => j !== i))}
                 >
@@ -109,7 +109,7 @@ function Colours({ office }: { office: OfficeView }) {
             <button type="submit" className="primary">
               Save colours
             </button>
-            <button type="button" onClick={() => setEditing(null)}>
+            <button type="button" className="link quiet" onClick={() => setEditing(null)}>
               Cancel
             </button>
           </div>

@@ -633,7 +633,7 @@ export function CrewScreen() {
             {soon.length < inView.length && (
               <button
                 type="button"
-                className="link show-all"
+                className="link quiet show-all"
                 onClick={() => {
                   showingAllCalls = true
                   setAllCalls(true)

@@ -107,7 +107,7 @@ export function RmsMembersCard({ view, canRead }: { view: View; canRead: boolean
           <progress max={progress.total || 1} value={progress.done} aria-label={STAGE_WORDS[progress.stage]} />
           <p className="hint">Current RMS answers about a request a second, so this takes a minute or two. You can leave this page; it carries on.</p>
           {canRead && (
-            <button type="button" className="secondary" onClick={() => void post('stop')} disabled={busy}>
+            <button type="button" className="link danger" onClick={() => void post('stop')} disabled={busy}>
               Stop reading
             </button>
           )}

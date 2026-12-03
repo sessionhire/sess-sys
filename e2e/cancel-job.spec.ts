@@ -2,7 +2,7 @@ import { expect, test, type APIRequestContext, type Locator } from '@playwright/
 
 /**
  * Stopping a job from its own page (Colly, 27 November 2026: "This UI for cancelling a gig can be improved a lot").
- * Cancel this job… under a job's details opens a card in the buttons' place. It asks what happened, as two choices each
+ * Cancel this job…, under More in a job's details, opens a card in the buttons' place. It asks what happened, as two choices each
  * with a line of what it is, and why, with the box saying where the words go. Beside them it says what the press does to
  * this job, a line for each part and only what's true of it: who sees what and how it reaches them, the kit and vehicles
  * free for other jobs again, the days that come off the calendar, the quote. One press then does it: the form has said everything a second
@@ -68,8 +68,12 @@ test('Cancel this job says what the press does before it is made, and one press 
   await page.goto(`/#jobs/j-${id}`)
   await expect(page.getByRole('status')).toHaveText('Up to date')
   const details = page.getByRole('region', { name: 'Details', exact: true })
-  const opener = details.getByRole('button', { name: 'Cancel this job…' })
+  // One press further than Change details, under More, where a loss is last and in the bad tone.
+  const opener = details.getByRole('button', { name: 'More', exact: true })
   await opener.click()
+  const choice = details.getByRole('menuitem', { name: 'Cancel this job…' })
+  await expect(choice).toBeFocused()
+  await choice.click()
 
   // A card of its own in the buttons' place, as wide as the details, named for the job, with the focus on its name.
   const form = details.getByRole('form', { name: 'Cancel this job' })
@@ -149,6 +153,7 @@ test('Cancel this job says what the press does before it is made, and one press 
   // Opened again it starts afresh. One press stops the job: its status says so, the reason is kept with the day at the top of
   // the office notes, and the panel that says what was sent to whom opens with the focus.
   await opener.click()
+  await choice.click()
   await expect(why).toHaveValue('')
   await why.fill('The venue double-booked')
   await press.click()
@@ -172,6 +177,7 @@ test('Cancel this job says what the press does before it is made, and one press 
 
   // Stopped again and left to go: the server keeps it.
   await opener.click()
+  await choice.click()
   await press.click()
   await expect(page.locator('.corner-status')).toHaveText('Cancelled')
   await expect(sent).toBeFocused()
@@ -199,7 +205,8 @@ test('on a phone the form is one column in the page, a job with nothing on it sa
   await page.goto(`/#jobs/g-${id}`)
   await expect(page.getByRole('status')).toHaveText('Up to date')
   const details = page.getByRole('region', { name: 'Details', exact: true })
-  await details.getByRole('button', { name: 'Cancel this job…' }).click()
+  await details.getByRole('button', { name: 'More', exact: true }).click()
+  await details.getByRole('menuitem', { name: 'Cancel this job…' }).click()
   const form = details.getByRole('form', { name: 'Cancel this job' })
   await expect(form.locator('.cancel-job-head .hint')).toHaveText(`${gala} · Wed 5 Mar`)
 
@@ -242,13 +249,14 @@ test('on a phone the form is one column in the page, a job with nothing on it sa
   await expect(details.getByRole('button', { name: 'Change details' })).toBeFocused()
   await expect(details.getByText(/^Office notes: Lost \w{3} \d{1,2} \w{3}\sNiamh rang about it in October\.$/)).toBeVisible()
   await expect(page.getByRole('region', { name: /what was sent/ })).toHaveCount(0)
-  await expect(details.getByRole('button', { name: 'Cancel this job…' })).toHaveCount(0)
+  await expect(details.getByRole('button', { name: 'More', exact: true })).toHaveCount(0)
   await expect(page.getByRole('status')).toHaveText('Up to date')
 
   // An errand is called off, never lost to a no: it isn't asked which.
   await page.goto(`/#jobs/e-${id}`)
   await expect(page.getByRole('status')).toHaveText('Up to date')
-  await details.getByRole('button', { name: 'Cancel this job…' }).click()
+  await details.getByRole('button', { name: 'More', exact: true }).click()
+  await details.getByRole('menuitem', { name: 'Cancel this job…' }).click()
   await expect(form.getByRole('heading', { name: 'Cancel this job' })).toBeFocused()
   await expect(form.getByRole('radio')).toHaveCount(0)
   await expect(form.getByRole('group', { name: 'What happened?' })).toHaveCount(0)
@@ -293,7 +301,8 @@ test('with the calendar connected the form says what Google emails each person, 
   await page.goto(`/#jobs/j-${id}`)
   await expect(page.getByRole('status')).toHaveText('Up to date')
   const details = page.getByRole('region', { name: 'Details', exact: true })
-  await details.getByRole('button', { name: 'Cancel this job…' }).click()
+  await details.getByRole('button', { name: 'More', exact: true }).click()
+  await details.getByRole('menuitem', { name: 'Cancel this job…' }).click()
   const form = details.getByRole('form', { name: 'Cancel this job' })
 
   // Who sees what, then what Google emails them: no "and why" beside a Why box that is the office's alone.
