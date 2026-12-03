@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.283.8',
+    date: '2026-12-03',
+    title: 'Five small locks from the audit',
+    what: 'Staff who do not see money are no longer told in History or in their notifications that a quote was saved, sent, accepted or invoiced. Their phones are no longer sent when each client pays; clients’ names and contacts stay, as crew ring them on site. A freelancer’s link can be sent six codes in a day and no more, and fifteen wrong codes lock it until the next day or until the office gives a new link, so a link in the wrong hands cannot fill someone’s inbox or keep guessing. Admin › Status has a new line, Roles, that says whether roles are on and what to do if they are not. And the app will not start if it does not know its own address, so a link in an email can never point somewhere else.',
+    prs: [529],
+    adrs: [241],
+  },
+  {
     version: '1.283.7',
     date: '2026-12-03',
     title: 'A layout for the desk',

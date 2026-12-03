@@ -207,6 +207,44 @@ describe('notifications', () => {
     expect(NOTICE_ENTITIES).toContain('quote')
   })
 
+  it("keeps money's changes from a role that isn't sent money, in notifications and the history (audit of 3 December 2026, S1)", async () => {
+    // Proves: staff crew aren't told that a quote was saved, sent or invoiced on a job they're on, nor can read it in the history; a director still is.
+    const { app, colly, aoife, notices } = await setUp()
+    const person = { phone: null, skills: [], dayRateCents: 25000, notes: '' }
+    await colly.send('offer.send', { id: 'o1', callId: 'c1', personId: 'aoife', override: false })
+    await aoife.send('offer.respond', { id: 'o1', answer: 'accept', days: null, note: '' } as never)
+    await colly.send('offer.confirm', { id: 'o1' } as never)
+    const line = { id: 'l1', kind: 'kit', what: 'd&b Y10P', ref: null, group: 'Audio', qty: 8, days: 2, unitCents: 4500, vat: '23' }
+    const history = async (who: { cookies: Record<string, string> }) => (await app.inject({ url: '/api/history?limit=200', cookies: who.cookies })).json().entries.map((e: { what: string }) => e.what) as string[]
+    const aboutMoney = (what: string) => /quote|invoice/i.test(what)
+
+    // While nobody is a director, roles are off and everyone reads everything, as before.
+    expect((await colly.send('quote.save', { id: 'q1', projectId: 'j1', lines: [line], discountPct: 0, notes: '' } as never)).status).toBe('applied')
+    expect((await history(aoife)).some(aboutMoney)).toBe(true)
+
+    // With roles on, Aoife is staff crew: no money.
+    await colly.send('person.upsert', { id: 'colly', name: 'Colly Hewson', kind: 'staff', email: 'colly@sessionhire.com', ...person } as never)
+    expect((await colly.send('person.role', { id: 'colly', role: 'director' })).status).toBe('applied')
+    expect((await colly.send('quote.sent', { id: 'q1', on: '2026-09-20' } as never)).status).toBe('applied')
+    expect((await colly.send('quote.answer', { id: 'q1', answer: 'accepted', on: '2026-09-21' } as never)).status).toBe('applied')
+    expect((await colly.send('quote.invoiced', { id: 'q1', on: '2026-10-06', ref: 'INV-204' } as never)).status).toBe('applied')
+    await colly.send('project.update', { id: 'j1', name: 'Electric Picnic 2026' })
+
+    const hers = (await notices(aoife)).notices.map((n) => n.what)
+    expect(hers).toContain('Changed the job Electric Picnic 2026: name to Electric Picnic 2026')
+    expect(hers.filter(aboutMoney)).toEqual([])
+    const read = await history(aoife)
+    expect(read).toContain('Changed the job Electric Picnic 2026: name to Electric Picnic 2026')
+    expect(read.filter(aboutMoney)).toEqual([])
+    // One record's history, and one job's, are the same list narrowed: still none.
+    const ofJob = (await app.inject({ url: '/api/history?job=j1&limit=200', cookies: aoife.cookies })).json().entries.map((e: { what: string }) => e.what) as string[]
+    expect(ofJob.length).toBeGreaterThan(0)
+    expect(ofJob.filter(aboutMoney)).toEqual([])
+
+    // The director reads all of it.
+    expect((await history(colly)).filter(aboutMoney).length).toBeGreaterThanOrEqual(4)
+  })
+
   it("tells the heads of a job's departments and the warehouse's that it's confirmed, and the office that its kit went out, once each", async () => {
     // Proves: move 12 of the UX sweep of 6 November 2026: the two hand-offs reach the people whose turn it is, in the app, once per transition per job, never to the one who did it.
     const { app, db, colly, notices } = await setUp()

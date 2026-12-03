@@ -7,10 +7,13 @@ import {
   jobOnHold,
   KIT_OF,
   LIVE,
+  MONEY_CHANGE_PATTERN,
+  MONEY_COMMANDS,
   NOTICE_WHY,
   offerNews,
   PROJECT_STATUSES,
   readsEveryRate,
+  roleSeesMoney,
   STOPPED,
   type Notice,
   type NoticesPage,
@@ -95,7 +98,7 @@ interface Hit {
 }
 
 /** The changes, newest first, that others made to what's this reader's own. */
-export async function readNotices(q: Queryable, reader: NoticeReader, rates = true, notes = true, timesheets = true, docs: DocumentsRead = true): Promise<Notice[]> {
+export async function readNotices(q: Queryable, reader: NoticeReader, rates = true, notes = true, timesheets = true, docs: DocumentsRead = true, money = true): Promise<Notice[]> {
   const user = reader.userId ?? null
   const person = reader.personId ?? null
   // What they did themselves, wherever they did it.
@@ -146,11 +149,13 @@ export async function readNotices(q: Queryable, reader: NoticeReader, rates = tr
         AND NOT ($1::text IS NOT NULL AND m.user_id IS NOT DISTINCT FROM $1::text)
         AND m.client_id <> ALL($4::text[])
         AND m.name <> ALL($6::text[])
+        AND NOT ($8::boolean AND (m.name = ANY($9::text[]) OR m.name ~ $10::text))
       ORDER BY m.received_at DESC, m.id DESC
       LIMIT ${NOTICE_LIMIT}`,
-    [user, person, LIVE, own, NOTICE_DAYS, timesheets ? QUIET : [...QUIET, ...TIMESHEET_CHANGES], reader.clientId ?? null],
+    // Money's changes aren't news to a role that isn't sent money (ADR 0042; audit of 3 December 2026, S1).
+    [user, person, LIVE, own, NOTICE_DAYS, timesheets ? QUIET : [...QUIET, ...TIMESHEET_CHANGES], reader.clientId ?? null, !money, MONEY_COMMANDS, MONEY_CHANGE_PATTERN],
   )
-  const turns = person ? await handOffs(q, person, user, own) : []
+  const turns = person ? await handOffs(q, person, user, own, money) : []
   const told = new Map(turns.map((t) => [t.id, t.say]))
   // A hand-off is said as one even when the same change also touched a job they're on or made: a client's yes online sends
   // the job again with its quote's hold (ADR 0194), which would otherwise read as a change to the job.
@@ -298,7 +303,7 @@ interface HandOff {
  * warehouse; and the change that scanned a job's first kit out, for the office. In the app only: nobody is emailed
  * (ADR 0048).
  */
-export async function handOffs(q: Queryable, person: string, user: string | null, own: string[]): Promise<HandOff[]> {
+export async function handOffs(q: Queryable, person: string, user: string | null, own: string[], money = true): Promise<HandOff[]> {
   const { rows: me } = await q.query<{ role: string | null; department: string | null }>('SELECT role, department FROM people WHERE id = $1 AND NOT archived', [person])
   const role = me[0]?.role
   const department = me[0]?.department?.trim().toLowerCase() || null
@@ -306,8 +311,8 @@ export async function handOffs(q: Queryable, person: string, user: string | null
   const out: HandOff[] = []
   // A client's yes on their quote's link (ADR 0121), to whoever has the job's Quoting tasks and whoever emailed that
   // quote (user flows of 24 November 2026, gap 4): the client's page says "We're told straight away", and the change is
-  // the server's own, to a quote, so it reached nobody's list.
-  {
+  // the server's own, to a quote, so it reached nobody's list. Not to a role that isn't sent money, which can't open the quote.
+  if (money) {
     const { rows } = await q.query<{ id: string; project: string; name: string; who: string | null }>(
       `SELECT m.id, p.id AS project, p.name, m.args->>'name' AS who
          FROM changes c JOIN mutations m ON m.id = c.mutation_id JOIN projects p ON p.id = m.args->>'projectId'
@@ -431,7 +436,7 @@ export function registerNoticeRoutes(app: FastifyInstance, { db }: { db: Db }) {
     const reading = await readingOf(db.reads, req.role, req.reader ?? {})
     const timesheets = await usesTimesheets(db.reads)
     const [notices, upTo] = await Promise.all([
-      readNotices(db.reads, reader, readsEveryRate(reading), (reading.details ?? 'all') === 'all', timesheets, documentsRead(reading)),
+      readNotices(db.reads, reader, readsEveryRate(reading), (reading.details ?? 'all') === 'all', timesheets, documentsRead(reading), roleSeesMoney(req.role)),
       readUpTo(db.reads, reader),
     ])
     return { notices, readUpTo: upTo, found: reader.personId !== undefined }

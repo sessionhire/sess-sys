@@ -69,6 +69,11 @@ export interface Reading {
    * on 29 October. Venues' are everyone's. Absent is all.
    */
   clientDocuments?: false
+  /**
+   * When each client pays (ADR 0119): false for staff crew and freelancers, who aren't sent money or clients' documents
+   * either (audit of 3 December 2026, S5). A client's contacts stay: crew ring them on site. Absent is all.
+   */
+  clientTerms?: false
 }
 
 /** What a device reads with roles off, sign-in off, or for the office and directors. */
@@ -93,7 +98,7 @@ export function readingFor(role: Role | null | undefined, who: ReaderOf = {}): R
     const rates = who.headsSeeRates === true
     return { rates, ...(rates ? { ratesBy: 'department' as const } : {}), links: 'department', ...own, department: who.department?.trim() || null }
   }
-  return { rates: false, links: 'own', ...own, details: role === 'crew' ? 'phones' : 'own', documents: 'own', clientDocuments: false }
+  return { rates: false, links: 'own', ...own, details: role === 'crew' ? 'phones' : 'own', documents: 'own', clientDocuments: false, clientTerms: false }
 }
 
 /** Whether this reader reads the rates of a person or call in this department: every one, their own department's, or none. */
@@ -136,6 +141,8 @@ export function sameReading(a: Reading | undefined, b: Reading | undefined): boo
           r!.ratesBy ?? null,
           r!.details ?? 'all',
           r!.documents ?? 'all',
+          // Added on 3 December 2026: a device that last read without it reads its copy again, once, which takes the terms it holds away.
+          r!.clientTerms !== false,
         ])
   return key(a) === key(b)
 }
@@ -198,6 +205,16 @@ export function projectAsRead<P extends Pick<Project, 'officeNotes'>>(p: P, r: R
   if (r.clientDocuments !== false || !p.officeNotes) return p
   const { officeNotes: _, ...rest } = p
   return rest as P
+}
+
+/**
+ * A client as this reader is sent them: when they pay left out for staff crew and freelancers (audit of 3 December 2026,
+ * S5), and marked so the page says nothing about terms, where "On the company's terms" would be a guess.
+ */
+export function clientAsRead<C extends { paymentTerms?: unknown }>(c: C, r: Reading): C {
+  if (r.clientTerms !== false) return c
+  const { paymentTerms: _, ...rest } = c
+  return { ...rest, termsHidden: true } as unknown as C
 }
 
 /** Whether this reader is sent someone's document: all of them, or their own only (ADR 0062). */

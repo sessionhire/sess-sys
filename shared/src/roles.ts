@@ -294,6 +294,17 @@ export const OFFER_NOT_YOURS = 'You can only answer your own offers. The office 
 
 /** Whether a role sees money at all (ADR 0042): without it, its devices are sent no prices or quotes. None is held to nothing. */
 export const roleSeesMoney = (role: Role | null | undefined) => !role || roleCan(role, 'money')
+
+/**
+ * The changes that are money's news (audit of 3 December 2026, S1): every command that needs money, and the server's
+ * own changes to a quote, the price list or what quoting is set to (a quote emailed, accepted online, deleted or put
+ * back). A role that isn't sent money's records isn't told about these either, in the history or its notifications:
+ * "Marked the quote for Harbour Lights invoiced, as INV-204" says nothing in euro, but it is the office's business.
+ */
+export const MONEY_COMMANDS: readonly string[] = (Object.keys(COMMAND_NEEDS) as CommandName[]).filter((name) => COMMAND_NEEDS[name] === 'money')
+/** The same, for the changes that aren't a device's commands, as a pattern Postgres and JavaScript both read. */
+export const MONEY_CHANGE_PATTERN = '^(quote|quoting|price|package|cost)\\.'
+export const isMoneyChange = (name: string) => MONEY_COMMANDS.includes(name) || new RegExp(MONEY_CHANGE_PATTERN).test(name)
 export const roleMayRun = (role: Role, name: CommandName) => {
   const needs = COMMAND_NEEDS[name]
   return needs !== undefined && roleCan(role, needs)

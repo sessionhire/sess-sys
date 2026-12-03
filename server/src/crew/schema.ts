@@ -282,6 +282,18 @@ const MIGRATIONS: string[] = [
     sent_at    timestamptz NOT NULL
   );
   `,
+  // What a link's emails and wrong codes add up to in a day (audit of 3 December 2026, S2): each code sent, each wrong code
+  // typed and each lost link emailed, under the link it was for, so a day's cap and a lock outlast the one waiting code,
+  // and a new link from the office starts clean. Rows older than two days are cleared as new ones are written.
+  `
+  CREATE TABLE IF NOT EXISTS link_code_events (
+    person_id  text NOT NULL,
+    link_hash  text NOT NULL,
+    kind       text NOT NULL,
+    at         timestamptz NOT NULL DEFAULT now()
+  );
+  CREATE INDEX IF NOT EXISTS link_code_events_person ON link_code_events (person_id, at);
+  `,
   // Offers on WhatsApp, for one person (ADR 0125): on unless they, or the office when asked, turned them off.
   `ALTER TABLE people ADD COLUMN IF NOT EXISTS whatsapp_off boolean NOT NULL DEFAULT false;`,
   // What went to crew on WhatsApp (ADR 0125): queued as the offer is made, sent by the server just after, then

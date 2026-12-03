@@ -3,7 +3,7 @@ import { newId } from '@sh/shared'
 import type { FastifyInstance, LightMyRequestResponse } from 'fastify'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { buildApp } from '../src/app.ts'
-import { assertSignInKept, authFromEnv, passcodeFromEnv, passcodeWarning, type AuthConfig } from '../src/auth/config.ts'
+import { assertPublicAddress, assertSignInKept, authFromEnv, passcodeFromEnv, passcodeWarning, type AuthConfig } from '../src/auth/config.ts'
 import { googleProvider, identityFromIdToken, type Identity, type IdentityProvider } from '../src/auth/google.ts'
 import { pgliteDb } from '../src/db.ts'
 import { SIGN_IN_LIMIT, TOO_MANY } from '../src/http.ts'
@@ -577,6 +577,19 @@ describe('sign-in settings', () => {
     await expect(assertSignInKept(db, undefined, {})).rejects.toThrow('Refusing to start without sign-in')
     await expect(assertSignInKept(db, undefined, { AUTH_MODE: 'open' })).resolves.toBeUndefined()
     await expect(assertSignInKept(db, { provider: google.provider, domains: ['sessionhire.com'], emails: [] }, {})).resolves.toBeUndefined()
+  })
+
+  it('will not start with sign-in on and no address of its own (audit of 3 December 2026, S3)', async () => {
+    // Proves: a lost PUBLIC_URL stops the deploy, so an emailed link never takes its address from a request someone could forge.
+    const { google } = await server()
+    const on: AuthConfig = { provider: google.provider, domains: ['sessionhire.com'], emails: [] }
+    expect(() => assertPublicAddress(on, {})).toThrow('PUBLIC_URL is not set')
+    expect(() => assertPublicAddress(on, { PUBLIC_URL: '  ' })).toThrow('PUBLIC_URL is not set')
+    expect(() => assertPublicAddress(on, { PUBLIC_URL: 'app.example.com' })).toThrow("isn't a web address")
+    expect(() => assertPublicAddress(on, { PUBLIC_URL: 'https://app.example.com/' })).not.toThrow()
+    expect(() => assertPublicAddress(on, { PUBLIC_URL: 'http://localhost:3030' })).not.toThrow()
+    // Sign-in off (a demo copy, a developer's machine): nothing is emailed with a link, so nothing is asked.
+    expect(() => assertPublicAddress(undefined, {})).not.toThrow()
   })
 })
 

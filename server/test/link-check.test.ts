@@ -127,6 +127,80 @@ describe('a freelancer’s link, made safer (ADR 0114)', () => {
     expect((await other.post(`${dara}/code`, { code: code! })).body).toContain('That code has run out')
   })
 
+  it('sends a link six codes in a day and no more, and locks it for the day after fifteen wrong codes (audit of 3 December 2026, S2)', async () => {
+    // Proves: a leaked link can't fill its freelancer's inbox or keep guessing: the day's cap and the lock hold across codes, and a new link from the office starts clean.
+    const { db, colly, token, phone, sent, lastCode } = await setUp()
+    await colly.send('links.check', { on: true })
+    const dara = `/f/${await token('dara')}`
+    const mine = phone()
+    await mine.get(dara)
+    await mine.get(dara)
+    const other = phone()
+    /** A minute passes, so the next code may be asked for. */
+    const later = () => db.query(`UPDATE link_codes SET sent_at = sent_at - interval '2 minutes'`)
+    const bad = () => (lastCode().code === '000000' ? '111111' : '000000')
+
+    // Three codes, each used up by five wrong tries: the fifteenth wrong code locks the link.
+    for (let n = 0; n < 3; n++) {
+      await later()
+      expect((await other.post(`${dara}/code/send`)).body).toContain('Sent.')
+      for (let i = 0; i < 4; i++) expect((await other.post(`${dara}/code`, { code: bad() })).body).toContain("That isn't the code")
+      const fifth = await other.post(`${dara}/code`, { code: bad() })
+      if (n < 2) expect(fifth.body).toContain('That code has run out')
+      else {
+        expect(fifth.statusCode).toBe(429)
+        expect(fifth.body).toContain('locked until tomorrow')
+        // Nothing left to press but the office's number.
+        expect(fifth.body).not.toContain('Email me a code')
+        expect(fifth.body).not.toContain('Send a new code')
+      }
+    }
+    expect(sent).toHaveLength(3)
+    await later()
+    expect((await other.post(`${dara}/code/send`)).body).toContain('locked until tomorrow')
+    expect((await other.post(`${dara}/code`, { code: lastCode().code! })).body).toContain('locked until tomorrow')
+    expect(sent).toHaveLength(3)
+    // The phone it already knows goes on working.
+    expect((await mine.get(dara)).statusCode).toBe(200)
+
+    // A day on, it takes codes again: six in the day, and the seventh isn't sent.
+    await db.query(`UPDATE link_code_events SET at = at - interval '25 hours'`)
+    for (let n = 0; n < 6; n++) {
+      await later()
+      expect((await other.post(`${dara}/code/send`)).body).toContain('Sent.')
+    }
+    expect(sent).toHaveLength(9)
+    await later()
+    const seventh = await other.post(`${dara}/code/send`)
+    expect(seventh.statusCode).toBe(429)
+    expect(seventh.body).toContain('as many codes as we send in one day')
+    expect(sent).toHaveLength(9)
+    // The newest code still works.
+    expect((await other.post(`${dara}/code`, { code: lastCode().code! })).statusCode).toBe(303)
+
+    // A new link from the office starts clean: nothing of the old link's day counts against it.
+    expect(await colly.send('person.newLink', { id: 'dara' })).toMatchObject({ status: 'applied' })
+    const fresh = `/f/${await token('dara')}`
+    const first = phone()
+    await first.get(fresh)
+    await first.get(fresh)
+    const second = phone()
+    expect((await second.post(`${fresh}/code/send`)).body).toContain('Sent.')
+    expect(sent).toHaveLength(10)
+  })
+
+  it('emails a lost link to one person four times in a day at most (audit of 3 December 2026, S2)', async () => {
+    const { app, db, colly, sent } = await setUp()
+    await colly.send('links.check', { on: true })
+    const ask = () => app.inject({ method: 'POST', url: '/link', headers: FORM, payload: new URLSearchParams({ email: 'dara@example.com' }).toString() })
+    for (let n = 0; n < 6; n++) {
+      // The same answer every time, whether it went or not.
+      expect((await ask()).body).toContain('Check your email')
+      await db.query(`UPDATE link_lost SET sent_at = sent_at - interval '11 minutes'`)
+    }
+    expect(sent).toHaveLength(4)
+  })
+
   it('sends the office’s way back when there is no email or no mailbox, and a new link opens on the next phone', async () => {
     const { colly, token, phone, sent } = await setUp({ mailbox: false })
     await colly.send('links.check', { on: true })

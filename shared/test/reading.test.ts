@@ -17,6 +17,7 @@ import {
   readingFor,
   readsEverything,
   sameReading,
+  clientAsRead,
   setsRates,
   timesheetAsRead,
   readsAttachmentOf,
@@ -144,8 +145,8 @@ describe('what each role reads', () => {
     for (const role of ['director', 'office', null] as const) expect(readsEverything(readingFor(role))).toBe(true)
     expect(head).toEqual({ rates: false, links: 'department', personId: own, department: 'Audio' })
     expect(readingFor('head', { department: 'Audio', headsSeeRates: true })).toMatchObject({ rates: true, ratesBy: 'department' })
-    expect(readingFor('freelancer')).toEqual({ rates: false, links: 'own', details: 'own', documents: 'own', clientDocuments: false })
-    expect(crew).toEqual({ rates: false, links: 'own', personId: own, details: 'phones', documents: 'own', clientDocuments: false })
+    expect(readingFor('freelancer')).toEqual({ rates: false, links: 'own', details: 'own', documents: 'own', clientDocuments: false, clientTerms: false })
+    expect(crew).toEqual({ rates: false, links: 'own', personId: own, details: 'phones', documents: 'own', clientDocuments: false, clientTerms: false })
   })
 
   it('leaves a rate and link out of a person, saying so, and never out of their own', () => {
@@ -217,6 +218,11 @@ describe('what each role reads', () => {
     expect(sameReading(head, { ...head, department: 'AUDIO' })).toBe(true)
     expect(sameReading(head, { ...head, department: 'LX' })).toBe(false)
     expect(sameReading(crew, readingFor('crew', { personId: 'someone else' }))).toBe(false)
+    // A crew phone that last read before clients' terms were held back reads again, once (audit of 3 December 2026, S5).
+    const { clientTerms: _, ...before } = crew
+    expect(sameReading(crew, before)).toBe(false)
+    expect(clientAsRead({ id: 'c', name: 'Acme', paymentTerms: 30 }, crew)).toEqual({ id: 'c', name: 'Acme', termsHidden: true })
+    expect(clientAsRead({ id: 'c', name: 'Acme', paymentTerms: 30 }, head)).toEqual({ id: 'c', name: 'Acme', paymentTerms: 30 })
     expect(sameReading(crew, undefined)).toBe(false)
     // What's read of other people (ADR 0062) counts too, so a device reads its copy again when it changes.
     expect(sameReading(crew, { ...crew, details: 'own' })).toBe(false)

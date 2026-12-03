@@ -118,3 +118,20 @@ export async function assertSignInKept(db: Queryable, auth: AuthConfig | undefin
     )
   }
 }
+
+/**
+ * With sign-in on, the app's own address has to be set (audit of 3 December 2026, S3). Without PUBLIC_URL the address
+ * in an email (a lost link, a quote's link) and the one Google is sent back to would be taken from the request that
+ * asked, which whoever sends it can write. So the server refuses to start rather than guess: a lost variable is found
+ * at the deploy, which Railway then doesn't switch to, and not in an email to a freelancer.
+ */
+export function assertPublicAddress(auth: AuthConfig | undefined, env: NodeJS.ProcessEnv = process.env) {
+  if (!auth) return
+  const url = env.PUBLIC_URL?.trim()
+  if (!url)
+    throw new Error(
+      "Sign-in is on but PUBLIC_URL is not set, so the app doesn't know its own address for links in emails and for Google sign-in. " +
+        'Refusing to start. Set PUBLIC_URL to the address people open, such as https://app.example.com (http://localhost:3030 on your own machine).'
+    )
+  if (!URL.canParse(url) || !/^https?:$/.test(new URL(url).protocol)) throw new Error(`PUBLIC_URL (${url}) isn't a web address. Set it to the address people open, starting https://.`)
+}

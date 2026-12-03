@@ -33,6 +33,15 @@ const CODE_TRIES = 5
 const RESEND_SECONDS = 60
 /** A lost link is emailed at most this often to one person, whoever asks. */
 const LOST_MINUTES = 10
+/**
+ * And over a day (audit of 3 December 2026, S2): a leaked link could otherwise ask for a code every minute, 1,440 emails
+ * a day to its freelancer, with five guesses at each. So a link is sent this many codes in any 24 hours, which is more
+ * than anyone setting up a new phone needs; this many wrong codes in that time, three codes' worth, locks it until the
+ * day has passed or the office gives a new link; and a lost link goes to one person this often.
+ */
+export const CODES_A_DAY = 6
+export const WRONG_A_DAY = 15
+export const LOST_A_DAY = 4
 /** Phones that never came back with their cookie (a link preview, a one-off look) are forgotten after this. */
 const UNSEEN_DAYS = 30
 const FEED = '/f/:token/calendar.ics'
@@ -81,6 +90,21 @@ export function registerLinkCheck(app: FastifyInstance, db: Db, { mailbox }: { m
   async function anyPhone(q: Queryable, person: Person): Promise<boolean> {
     const { rows } = await q.query(`SELECT 1 FROM link_devices WHERE person_id = $1 AND link_hash = $2 AND seen LIMIT 1`, [person.id, linkHash(person.linkToken)])
     return rows.length > 0
+  }
+
+  /** What this link has had in the last 24 hours: codes sent, wrong codes typed, lost links emailed. */
+  async function lately(person: Person): Promise<{ sent: number; wrong: number; lost: number }> {
+    const { rows } = await db.reads.query<{ kind: string; n: number }>(
+      `SELECT kind, count(*)::int AS n FROM link_code_events WHERE person_id = $1 AND link_hash = $2 AND at > now() - interval '24 hours' GROUP BY kind`,
+      [person.id, linkHash(person.linkToken)]
+    )
+    const of = (kind: string) => rows.find((r) => r.kind === kind)?.n ?? 0
+    return { sent: of('sent'), wrong: of('wrong'), lost: of('lost') }
+  }
+
+  async function note(person: Person, kind: 'sent' | 'wrong' | 'lost') {
+    await db.query(`DELETE FROM link_code_events WHERE person_id = $1 AND at < now() - interval '2 days'`, [person.id])
+    await db.query(`INSERT INTO link_code_events (person_id, link_hash, kind) VALUES ($1, $2, $3)`, [person.id, linkHash(person.linkToken), kind])
   }
 
   /** Whether a code can go out now: an address to send it to, and a mailbox that may send. */
@@ -148,7 +172,10 @@ export function registerLinkCheck(app: FastifyInstance, db: Db, { mailbox }: { m
     const person = await personByToken(db.reads, req.params.token)
     if (!person || person.kind === 'staff' || !(await checksLinks(db.reads))) return reply.redirect(`/f/${req.params.token}`, 303)
     const { rows } = await db.reads.query<{ sent_at: Date }>(`SELECT sent_at FROM link_codes WHERE person_id = $1`, [person.id])
+    const day = await lately(person)
+    if (day.wrong >= WRONG_A_DAY) return checkPage(req, reply, person, 'locked', 429)
     if (rows[0] && Date.now() - new Date(rows[0].sent_at).getTime() < RESEND_SECONDS * 1000) return checkPage(req, reply, person, 'wait')
+    if (day.sent >= CODES_A_DAY) return checkPage(req, reply, person, 'capped', 429)
     if (!person.email || !(await canSend(person))) return checkPage(req, reply, person, 'not-sent')
     const code = String(randomInt(0, 1_000_000)).padStart(6, '0')
     const sent = await mail(
@@ -162,6 +189,7 @@ export function registerLinkCheck(app: FastifyInstance, db: Db, { mailbox }: { m
        ON CONFLICT (person_id) DO UPDATE SET link_hash = EXCLUDED.link_hash, code_hash = EXCLUDED.code_hash, sent_at = now(), expires_at = EXCLUDED.expires_at, tries = 0`,
       [person.id, linkHash(person.linkToken), sha(`${person.id}:${code}`), CODE_MINUTES]
     )
+    await note(person, 'sent')
     return checkPage(req, reply, person, 'sent', 200)
   })
 
@@ -170,6 +198,11 @@ export function registerLinkCheck(app: FastifyInstance, db: Db, { mailbox }: { m
     const person = await personByToken(db.reads, req.params.token)
     if (!person || person.kind === 'staff' || !(await checksLinks(db.reads))) return reply.redirect(`/f/${req.params.token}`, 303)
     const typed = String(req.body?.get?.('code') ?? '').replace(/\D/g, '')
+    // Locked for the day by wrong codes: not even the right one opens it, so a guesser gains nothing by asking for more.
+    if ((await lately(person)).wrong >= WRONG_A_DAY) {
+      await db.query(`DELETE FROM link_codes WHERE person_id = $1`, [person.id])
+      return checkPage(req, reply, person, 'locked', 429)
+    }
     const { rows } = await db.reads.query<{ code_hash: string; link_hash: string; expired: boolean; tries: number }>(
       `SELECT code_hash, link_hash, expires_at < now() AS expired, tries FROM link_codes WHERE person_id = $1`,
       [person.id]
@@ -181,6 +214,12 @@ export function registerLinkCheck(app: FastifyInstance, db: Db, { mailbox }: { m
     }
     if (typed.length !== 6 || !same(sha(`${person.id}:${typed}`), waiting.code_hash)) {
       await db.query(`UPDATE link_codes SET tries = tries + 1 WHERE person_id = $1`, [person.id])
+      await note(person, 'wrong')
+      if ((await lately(person)).wrong >= WRONG_A_DAY) {
+        await db.query(`DELETE FROM link_codes WHERE person_id = $1`, [person.id])
+        app.log.warn({ person: person.id }, "A freelancer's link is locked for a day after too many wrong codes")
+        return checkPage(req, reply, person, 'locked', 429)
+      }
       return checkPage(req, reply, person, waiting.tries + 1 >= CODE_TRIES ? 'expired' : 'wrong', 422)
     }
     await db.query(`DELETE FROM link_codes WHERE person_id = $1`, [person.id])
@@ -207,15 +246,17 @@ export function registerLinkCheck(app: FastifyInstance, db: Db, { mailbox }: { m
     const person = rows.length === 1 ? await getPerson(db.reads, rows[0]!.id) : undefined
     if (person && hasEmail(person, email)) {
       const { rows: recent } = await db.reads.query(`SELECT 1 FROM link_lost WHERE person_id = $1 AND sent_at > now() - make_interval(mins => $2)`, [person.id, LOST_MINUTES])
-      if (!recent.length) {
+      if (!recent.length && (await lately(person)).lost < LOST_A_DAY) {
         const sent = await mail(
           email,
           'Your Session Hire link',
           `Hi ${person.name.split(' ')[0]},\n\nHere's your Session Hire page, with your offers, bookings and days off:\n\n${publicOrigin(req)}/f/${person.linkToken}\n\nKeep it to yourself: it's your way in. If you didn't ask for it, you can ignore this email.\n\nSession Hire`
         )
         // Kept, so asking again within the ten minutes sends nothing more.
-        if (sent)
+        if (sent) {
           await db.query(`INSERT INTO link_lost (person_id, sent_at) VALUES ($1, now()) ON CONFLICT (person_id) DO UPDATE SET sent_at = now()`, [person.id])
+          await note(person, 'lost')
+        }
       }
     }
     return lost(reply, 'sent')
