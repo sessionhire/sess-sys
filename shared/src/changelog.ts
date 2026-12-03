@@ -28,6 +28,13 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.284.0',
+    date: '2026-12-03',
+    title: 'Add kit the quote missed, from the pick list',
+    what: 'Whoever picks a job can now put kit on it from the pick list, for anything the quote missed: Add kit at the foot of the list finds the product, takes how many and why (spares, say), and the new row is there to scan or count out. An item scanned out that wasn\'t on the kit gets Add it to the kit, which puts it on in one press. Either way its note says it was added at the pick list, so the office can tell it from their own. Heads of department and the office can do it; crew still see the list as before.',
+    prs: [0],
+  },
+  {
     version: '1.283.10',
     date: '2026-12-03',
     title: 'A move between screens you can see',

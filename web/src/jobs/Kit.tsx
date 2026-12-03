@@ -29,6 +29,7 @@ import {
   type QuoteHold,
   shownName,
   nameWithLength,
+  addedAtPickNote,
 } from '@sh/shared'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Confirm, Refusal, useAct } from '../act.tsx'
@@ -734,9 +735,14 @@ function AddPackageKit({ job, view, lines }: { job: JobView; view: View; lines: 
 }
 
 /** A product from the stock list, for the whole job or a phase. One already on the job for the same days is added to. */
-function AddKit({ job, view, lines }: { job: JobView; view: View; lines: readonly KitLineView[] }) {
+/**
+ * Kit put on the job by hand, from the stock list. At the pick list (`atPick`, Colly, 3 December 2026) it's what the warehouse
+ * noticed the quote missed: always for the whole job, with why in its note after "Added at the pick list", so the office can tell
+ * it from their own; the row turns up on the list, ready to scan or count out.
+ */
+export function AddKit({ job, view, lines, atPick }: { job: JobView; view: View; lines: readonly KitLineView[]; atPick?: boolean }) {
   const w = view.warehouse
-  const [f, setF] = useState({ product: '', qty: '1', phaseId: '' })
+  const [f, setF] = useState({ product: '', qty: '1', phaseId: '', why: '' })
   const { run, error, refuse } = useAct()
   const [added, setAdded] = useState('')
 
@@ -752,29 +758,38 @@ function AddKit({ job, view, lines }: { job: JobView; view: View; lines: readonl
     const already = lines.find((l) => l.modelId === m.id && l.phaseId === phaseId)
     if (already && already.qty + n > MAX_QTY) return refuse(`That would make ${(already.qty + n).toLocaleString('en-IE')}, more than a line can hold.`)
     // Ready for the next product; a refusal brings what was typed back, unless the next thing has been typed since.
-    const cleared = { ...f, product: '', qty: '1' }
+    const cleared = { ...f, product: '', qty: '1', why: '' }
     setF(cleared)
+    const notes = atPick ? addedAtPickNote(f.why) : ''
     void run(() =>
       already
         ? client.mutate('kit.update', { id: already.id, qty: already.qty + n })
-        : client.mutate('kit.add', { id: newId(), projectId: job.id, phaseId, modelId: m.id, qty: n, subhireQty: 0, supplier: '', notes: '' })
+        : client.mutate('kit.add', { id: newId(), projectId: job.id, phaseId, modelId: m.id, qty: n, subhireQty: 0, supplier: '', notes })
     ).then((ok) => {
-      if (ok) setAdded(already ? `Now ${already.qty + n} × ${nameWithLength(m)} ${days}.` : `Added ${n} × ${nameWithLength(m)} ${days}.`)
+      const then = atPick ? ' Scan or count them out on the list.' : ''
+      if (ok) setAdded(already ? `Now ${already.qty + n} × ${nameWithLength(m)} ${days}.${then}` : `Added ${n} × ${nameWithLength(m)} ${days}.${then}`)
       else setF((now) => (now === cleared ? f : now))
     })
   }
 
   return (
     <form className="grid-form add-kit" onSubmit={submit} aria-label="Add kit">
-      <h3 className="wide">Add kit</h3>
+      <h3 className="wide">{atPick ? 'Add kit the job needs' : 'Add kit'}</h3>
+      {atPick && <p className="hint wide">Something the quote missed? Put it on the kit here. The office sees it was added at the pick list.</p>}
       {w.models.length === 0 && <p className="hint wide">Kit comes from the stock list, which is empty so far. Add products on the Stock tab.</p>}
       <ProductPicker label="Product" className="wide" products={w.models} value={f.product} onPick={(product) => setF((now) => ({ ...now, product }))} />
       <label>
         How many <input type="number" inputMode="numeric" min={1} max={MAX_QTY} value={f.qty} onChange={(e) => setF({ ...f, qty: e.target.value })} required />
       </label>
-      <label>
-        For <ForChoice job={job} value={f.phaseId} onChange={(phaseId) => setF({ ...f, phaseId })} />
-      </label>
+      {atPick ? (
+        <label>
+          Why <input value={f.why} maxLength={400} onChange={(e) => setF({ ...f, why: e.target.value })} placeholder="e.g. spares, DI for the keys" />
+        </label>
+      ) : (
+        <label>
+          For <ForChoice job={job} value={f.phaseId} onChange={(phaseId) => setF({ ...f, phaseId })} />
+        </label>
+      )}
       <Refusal error={error} className="wide" />
       {added && !error && (
         <p className="added wide" role="status">

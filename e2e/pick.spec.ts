@@ -641,3 +641,69 @@ test('kit not in the stock list yet is counted out', async ({ browser }) => {
   await expect(page.locator('.conn')).toHaveText('Up to date')
   await context.close()
 })
+
+/**
+ * Kit the office's quote missed, put on the job from its pick list by whoever picks it (Colly, 3 December 2026): a product found
+ * and added with why, which turns up on the list ready to count out, its note saying it was added there; and an item scanned out
+ * that wasn't on the kit, put on it in one press.
+ */
+test('kit the quote missed is added at the pick list', async ({ browser }) => {
+  const id = tag()
+  const truss = named('H30V truss 3 m', id)
+  const cable = named('Socapex 20 m', id)
+  const di = named('Radial DI', id)
+  const job = named('Kormac encore', id)
+  const context = await browser.newContext({ viewport: phoneSize })
+  const page = await context.newPage()
+  await ready(page)
+  await newProduct(page, truss)
+  await newProduct(page, cable, 10)
+  await newProduct(page, di)
+  const diNumber = (await newItems(page, 'Shelf D', 1))[0]!
+
+  await page.goto('/#jobs')
+  await page.getByRole('button', { name: 'New', exact: true }).click()
+  const form = page.locator('form').filter({ has: page.getByRole('button', { name: 'Add gig' }) })
+  await form.getByLabel('Name', { exact: true }).fill(job)
+  await form.getByLabel('Status').selectOption({ label: 'Confirmed' })
+  await form.getByLabel('Phase 1', { exact: true }).fill('Show')
+  await form.getByLabel('Phase 1 from').fill(fromToday(2))
+  await form.getByLabel('Phase 1 to').fill(fromToday(2))
+  await form.getByRole('button', { name: 'Add gig' }).click()
+  await expect(page.getByRole('heading', { level: 1, name: job })).toBeVisible()
+  await page.getByRole('tab', { name: 'Kit', exact: true }).click()
+  await page.getByRole('button', { name: 'Add kit', exact: true }).click()
+  const onJob = page.getByRole('form', { name: 'Add kit' })
+  await onJob.getByLabel('Product').fill(truss)
+  await onJob.getByLabel('How many').fill('4')
+  await onJob.getByRole('button', { name: 'Add to kit' }).click()
+  await page.getByRole('region', { name: 'Kit' }).getByRole('link', { name: 'Pick list' }).click()
+  await expect(page.locator('.pick-total')).toContainText('4')
+
+  // Found on the stock list, with why.
+  await page.getByRole('button', { name: 'Add kit', exact: true }).click()
+  const add = page.getByRole('form', { name: 'Add kit' })
+  await expect(add.getByRole('heading', { name: 'Add kit the job needs' })).toBeVisible()
+  await add.getByLabel('Product').fill(cable)
+  await add.getByLabel('How many').fill('2')
+  await add.getByLabel('Why').fill('spares')
+  await add.getByRole('button', { name: 'Add to kit' }).click()
+  await expect(add.locator('.added')).toHaveText(`Added 2 × ${cable} for the whole job. Scan or count them out on the list.`)
+  const row = pickRow(page, cable)
+  await expect(row.locator('.count')).toHaveText('0 of 2 out')
+  await expect(row.locator('.pick-note')).toContainText('Added at the pick list: spares')
+  await row.getByRole('button', { name: 'Count out 2' }).click()
+  await expect(row.locator('.count')).toHaveText('2 of 2 out')
+
+  // Scanned out though it wasn't on the kit, then put on it in one press.
+  await page.getByLabel('Number or serial').fill(diNumber)
+  await page.getByLabel('Number or serial').press('Enter')
+  const extra = pickRow(page, di)
+  await expect(extra.locator('.kit-state')).toHaveText(`Not on the kit for ${job}.`)
+  await extra.getByRole('button', { name: 'Add it to the kit' }).click()
+  await expect(page.getByRole('status', { name: 'Last scan' })).toHaveText(`1 × ${di} on the kit for ${job} now.`)
+  await expect(extra.locator('.count')).toHaveText('1 of 1 out')
+  await expect(extra.locator('.pick-note')).toContainText('Added at the pick list')
+  await expect(page.locator('.conn')).toHaveText('Up to date')
+  await context.close()
+})

@@ -33,6 +33,18 @@ export const kitLine = z.object({
 })
 export type KitLine = z.infer<typeof kitLine>
 
+/**
+ * The note on kit the warehouse put on the job from its pick list (Colly, 3 December 2026): kit the office's quote missed,
+ * noticed by whoever picks it. It starts the line's note, with why after it, so the office can tell it from their own.
+ */
+export const ADDED_AT_PICK = 'Added at the pick list'
+
+/** The note for kit added at the pick list, with why if one was typed. */
+export function addedAtPickNote(why: string): string {
+  const w = why.trim()
+  return (w ? `${ADDED_AT_PICK}: ${w}` : ADDED_AT_PICK).slice(0, 500)
+}
+
 export interface KitEntities {
   kitLine: KitLine
 }
