@@ -79,6 +79,11 @@ export interface PastKit {
   listed: number
   subhired: number
   wentOut: number
+  /**
+   * How many of its kit list were added at the pick list and left off the quote by the office (Colly, 3 December 2026):
+   * spares and the like, which a quote started from this job marks so whoever quotes decides again what to charge.
+   */
+  notCharged?: number
 }
 
 export interface PastJobLines {
@@ -131,7 +136,10 @@ export function pastJobSuggestions(input: PastJobLines, p: Pricing): { s: Sugges
     let s = withModel(p, base, modelId)
     if (s.cents === undefined && charged !== undefined) s = { ...s, cents: charged }
     if (discountPct) s = { ...s, discountPct }
+    const free = kit.get(modelId)?.notCharged ?? 0
+    if (!q && free) return { s: { ...s, note: `Not charged last time: ${n} ${went}, added at the pick list`, beyond: true }, take: true }
     if (!q) return { s: { ...s, note: `Not on the quote: ${n} ${went}`, beyond: true }, take: true }
+    if (n > q && free) return { s: { ...s, note: `${q} quoted, ${n} ${went}: ${free} added at the pick list, not charged`, beyond: true }, take: true }
     if (!n) return { s: { ...s, note: `${q} quoted, none ${went}` }, take: false }
     if (n > q) return { s: { ...s, note: `${q} quoted, ${n} ${went}`, beyond: true }, take: true }
     if (n < q) return { s: { ...s, note: `${q} quoted, ${n} ${went}` }, take: true }
