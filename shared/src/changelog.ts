@@ -32,7 +32,7 @@ export const CHANGELOG: readonly Release[] = [
     date: '2026-12-04',
     title: 'Past gigs remember kit you didn\'t charge for',
     what: 'Starting a quote from a past gig already brings in the kit that actually went out, including anything the warehouse added at the pick list. Now kit the office left off that gig\'s quote (spares, say) says "Not charged last time" on the new quote\'s list, so you can decide again what to charge rather than it slipping in at the full price unnoticed.',
-    prs: [0],
+    prs: [534],
   },
   {
     version: '1.285.0',
