@@ -755,7 +755,8 @@ export function AddKit({ job, view, lines, atPick }: { job: JobView; view: View;
     if (!Number.isInteger(n) || n < 1 || n > MAX_QTY) return refuse('How many? A whole number, please.')
     const phaseId = f.phaseId || null
     const days = phaseId ? `for ${job.phases.find((p) => p.id === phaseId)?.name ?? 'that phase'}` : 'for the whole job'
-    const already = lines.find((l) => l.modelId === m.id && l.phaseId === phaseId)
+    // At the pick list it's a line of its own, so the office can tell it from what they put on and quoted.
+    const already = atPick ? undefined : lines.find((l) => l.modelId === m.id && l.phaseId === phaseId)
     if (already && already.qty + n > MAX_QTY) return refuse(`That would make ${(already.qty + n).toLocaleString('en-IE')}, more than a line can hold.`)
     // Ready for the next product; a refusal brings what was typed back, unless the next thing has been typed since.
     const cleared = { ...f, product: '', qty: '1', why: '' }

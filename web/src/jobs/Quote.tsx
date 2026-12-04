@@ -40,6 +40,7 @@ import { InCurrentRms, NewVersion, nextRecord, Records } from './QuoteRecords.ts
 import { Draft } from './QuoteDraft.tsx'
 import { FromPastGig } from './PastJobs.tsx'
 import { addKitFromQuote, kitToAdd } from './Kit.tsx'
+import { NewOnJob, pickFirst } from './QuoteAdd.tsx'
 import { DeleteQuote } from './QuoteDelete.tsx'
 import { Emails, SendQuote } from './QuoteEmail.tsx'
 import { useEmailAgainAsked } from './quoteSend.ts'
@@ -255,10 +256,8 @@ function SinceSent({ q, view, onMade }: { q: QuoteView; view: View; onMade: (id:
         </b>
       </p>
       <ul>
-        {added.map((l) => (
-          <li key={l.id}>
-            New on the job: {l.qty} × {l.what}
-          </li>
+        {pickFirst(added, source.kit).map((l) => (
+          <NewOnJob key={l.id} line={l} kit={source.kit} />
         ))}
         {changed.map((c) => (
           <li key={c.line.id}>

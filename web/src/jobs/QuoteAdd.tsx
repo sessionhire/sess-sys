@@ -1,6 +1,9 @@
-import { lineCents, money, type JobChanges, type LineExtra, RATE_UNIT, type Package, FUEL_PRICE_FRESH_DAYS, type Extras, VEHICLE_KIND_LABELS, type Delivery, type JobView, type DeliveryBy, DELIVERY_BY, DELIVERY_BY_LABELS, DELIVERY_GROUP, type DeliveryTrips, DELIVERY_TRIPS, DELIVERY_TRIPS_LABELS, FLAT_FEE } from '@sh/shared'
+import { lineCents, money, type JobChanges, type LineExtra, RATE_UNIT, type Package, FUEL_PRICE_FRESH_DAYS, type Extras, VEHICLE_KIND_LABELS, type Delivery, type JobView, type DeliveryBy, DELIVERY_BY, DELIVERY_BY_LABELS, DELIVERY_GROUP, type DeliveryTrips, DELIVERY_TRIPS, DELIVERY_TRIPS_LABELS, FLAT_FEE, type KitToQuote, type QuoteLine, ADDED_AT_PICK, notChargedNote } from '@sh/shared'
 import { useId, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { AdminWords } from '../AdminWords.tsx'
+import { Refusal, useAct } from '../act.tsx'
+import { useAccess } from '../role.ts'
+import { client } from '../sync.ts'
 import { Icon } from '../Icon.tsx'
 import { toDraft, type LineDraft } from './lineDraft.ts'
 import { UnitBox } from './QuoteLine.tsx'
@@ -377,7 +380,48 @@ export function AddCrew({ roles, onAdd, onCancel }: { roles: readonly string[]; 
  * The job's kit and crew since the quote was built from them: what's new on the job, what's gone, and how many have
  * changed, to take in with one press. "Leave as is" hides these until the job changes again, on this device.
  */
-export function JobChangesCard({ changes, quoteId, onTake }: { changes: JobChanges; quoteId: string; onTake: (next: (ls: LineDraft[]) => LineDraft[]) => void }) {
+/**
+ * A line of kit or crew new on the job since the quote, in a list of what's changed. Kit the warehouse added at the pick
+ * list (Colly, 3 December 2026) says so, with why, and those who may change kit can leave it off the quote: spares, say,
+ * that the client doesn't pay for. Putting it on is the list's own Update the quote, or Amend quote once it has gone.
+ */
+/** What's new on the job with kit added at the pick list first, as it's the office's to decide on. */
+export function pickFirst(added: readonly QuoteLine[], kit: readonly KitToQuote[]): QuoteLine[] {
+  const atPick = (l: QuoteLine) => (kit.some((k) => k.id === l.ref && k.atPick !== undefined) ? 0 : 1)
+  return [...added].sort((a, b) => atPick(a) - atPick(b))
+}
+
+export function NewOnJob({ line, kit }: { line: QuoteLine; kit: readonly KitToQuote[] }) {
+  const why = kit.find((k) => k.id === line.ref)?.atPick
+  const mayKit = useAccess().can('kit')
+  const { run, error } = useAct()
+  return (
+    <li>
+      New on the job: {line.qty} × {line.what}
+      {why !== undefined && (
+        <>
+          {' · '}
+          <span className="at-pick">added at the pick list{why ? `: ${why}` : ''}</span>
+          {mayKit && (
+            <>
+              {' '}
+              <button
+                type="button"
+                className="link"
+                onClick={() => void run(() => client.mutate('kit.update', { id: line.ref!, notes: notChargedNote(why ? `${ADDED_AT_PICK}: ${why}` : ADDED_AT_PICK) }))}
+              >
+                Leave it off the quote
+              </button>
+            </>
+          )}
+          <Refusal error={error} />
+        </>
+      )}
+    </li>
+  )
+}
+
+export function JobChangesCard({ changes, quoteId, onTake, kit = [] }: { changes: JobChanges; quoteId: string; onTake: (next: (ls: LineDraft[]) => LineDraft[]) => void; kit?: readonly KitToQuote[] }) {
   const { added, gone, changed } = changes
   const print = JSON.stringify([added.map((l) => l.ref), gone.map((l) => l.id), changed.map((c) => [c.line.id, c.qty])])
   const storeKey = `sh.quoteLeft.${quoteId}`
@@ -413,8 +457,8 @@ export function JobChangesCard({ changes, quoteId, onTake }: { changes: JobChang
         <b>The job has changed since this quote was built.</b>
       </p>
       <ul>
-        {added.map((l) => (
-          <li key={l.id}>New on the job: {l.qty} × {l.what}</li>
+        {pickFirst(added, kit).map((l) => (
+          <NewOnJob key={l.id} line={l} kit={kit} />
         ))}
         {changed.map((c) => (
           <li key={c.line.id}>

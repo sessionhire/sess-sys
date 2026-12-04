@@ -1100,7 +1100,7 @@ export function Draft({ q, view, job, onPrint, printing }: { q: QuoteView; view:
           )}
         </div>
 
-        <JobChangesCard changes={changes} quoteId={q.id} onTake={(next) => setLines((ls) => next(ls))} />
+        <JobChangesCard changes={changes} quoteId={q.id} onTake={(next) => setLines((ls) => next(ls))} kit={source.kit} />
         {bothChanged.length > 0 && (
           <p className="warn-line both-changed" role="status">
             Someone else changed {bothChanged.length === 1 ? `“${bothChanged[0]}”` : `${bothChanged.length} of the same lines`} while you were on it. Yours is kept, and the rest of their changes are in.{' '}
