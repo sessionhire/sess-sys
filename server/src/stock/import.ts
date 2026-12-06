@@ -152,7 +152,7 @@ function stepsOf(plan: StockPlan): Step[] {
   const placed = (w: PlannedWhere) => ({ placeId: w.place ? idOf(w.place) : null, caseId: w.case ? idOf(w.case) : null })
 
   for (const p of plan.places) steps.push({ name: 'place.upsert', args: { id: idOf(p), name: p.name, notes: '' }, row: p.row, tally: 'places' })
-  for (const { key, row, ...p } of plan.products) steps.push({ name: 'model.create', args: { ...p, id: idOf({ key }), liftingMonths: null }, row, tally: 'products' })
+  for (const { key, row, ...p } of plan.products) steps.push({ name: 'model.create', args: { ...p, id: idOf({ key }), liftingMonths: null, functionMonths: null }, row, tally: 'products' })
   for (const { id, name: _name, rename, row, ...changes } of plan.productChanges) steps.push({ name: 'model.update', args: { id, ...(rename ? { name: rename } : {}), ...changes }, row })
   for (const p of plan.prices) steps.push({ name: 'price.product', args: { modelId: idOf(p.model), dayCents: p.dayCents }, row: p.row })
 

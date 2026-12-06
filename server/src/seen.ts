@@ -136,6 +136,7 @@ const CHECKED: Partial<Record<CommandName, Checked>> = {
       notes: 'notes',
       patMonths: 'months between PAT tests',
       liftingMonths: 'months between lifting checks',
+      functionMonths: 'months between function tests',
       marginPct: 'margin target',
       aliases: 'other names',
       listId: 'list',

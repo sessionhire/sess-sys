@@ -6,7 +6,8 @@ import { needed, text } from './plain.ts'
 
 /**
  * Inspections (ADR 0020): the electrical test (PAT) and the thorough
- * examination of lifting gear, recorded on numbered items. A product says
+ * examination of lifting gear, recorded on numbered items, and our own
+ * function test, that it works as it should (ADR 0243). A product says
  * how often its items need each; an item whose last one failed, or that's
  * overdue, can't go out until it passes again. A record says something that
  * already happened, so it's kept, as a scan is.
@@ -14,14 +15,21 @@ import { needed, text } from './plain.ts'
 
 const id = z.string().min(1).max(64)
 
-/** Electrical testing (PAT), and the thorough examination lifting gear needs by law (S.I. 299/2007). */
-export const INSPECTION_KINDS = ['pat', 'lifting'] as const
+/**
+ * Electrical testing (PAT), the thorough examination lifting gear needs by law (S.I. 299/2007), and the function test
+ * (ADR 0243): our own check that it powers up and does what it's for, which no law asks for and no certificate comes from.
+ */
+export const INSPECTION_KINDS = ['pat', 'lifting', 'function'] as const
 export type InspectionKind = (typeof INSPECTION_KINDS)[number]
-export const INSPECTION_LABELS: Record<InspectionKind, string> = { pat: 'Electrical test (PAT)', lifting: 'Thorough examination' }
-/** As a sentence says it: "its PAT", "its thorough examination". */
-export const INSPECTION_SHORT: Record<InspectionKind, string> = { pat: 'PAT', lifting: 'thorough examination' }
-/** What to suggest: a year between electrical tests, and six months for lifting gear, as the law sets for accessories. */
-export const INSPECTION_MONTHS: Record<InspectionKind, number> = { pat: 12, lifting: 6 }
+export const INSPECTION_LABELS: Record<InspectionKind, string> = { pat: 'Electrical test (PAT)', lifting: 'Thorough examination', function: 'Function test' }
+/** As a heading or a button says it: "PAT", "Thorough examination", "Function test". */
+export const INSPECTION_NAMES: Record<InspectionKind, string> = { pat: 'PAT', lifting: 'Thorough examination', function: 'Function test' }
+/** As a sentence says it: "its PAT", "its thorough examination", "its function test". */
+export const INSPECTION_SHORT: Record<InspectionKind, string> = { pat: 'PAT', lifting: 'thorough examination', function: 'function test' }
+/** What to suggest: a year between electrical tests, six months for lifting gear, as the law sets for accessories, and six between function tests. */
+export const INSPECTION_MONTHS: Record<InspectionKind, number> = { pat: 12, lifting: 6, function: 6 }
+/** The kinds a certificate is kept for: a function test is our own, with none. */
+export const CERTIFIED_KINDS: readonly InspectionKind[] = ['pat', 'lifting']
 /** How soon before it's due the Stock tab starts listing it. */
 export const DUE_SOON_DAYS = 30
 export const MAX_MONTHS = 60

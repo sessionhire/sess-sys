@@ -172,7 +172,7 @@ export const mergeProductHandlers = {
     await tx.query(
       `UPDATE models SET category = $2, value_cents = $3, pat_months = $4, lifting_months = $5, margin_pct = $6, list_id = $7, code = $8, units = $9,
          depth_mm = $10, weight_kg = $11, power_w = $12, supplier = $13, hire_day_cents = $14, case_width_mm = $15, case_height_mm = $16,
-         case_depth_mm = $17, power_limit_a = $18, panel = $19, aliases = $20, notes = $21
+         case_depth_mm = $17, power_limit_a = $18, panel = $19, aliases = $20, notes = $21, function_months = $22
        WHERE id = $1`,
       [
         into.id,
@@ -196,6 +196,7 @@ export const mergeProductHandlers = {
         one.panel ? JSON.stringify(one.panel) : null,
         JSON.stringify(one.aliases),
         one.notes,
+        one.functionMonths,
       ]
     )
     // Not the same as something one of them wasn't the same as: said once, it holds for the kept one too.

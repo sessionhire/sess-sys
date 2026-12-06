@@ -434,7 +434,7 @@ function HireRates({ dayCents }: { dayCents: number | undefined }) {
 }
 
 function checksLabel(m: ModelView): string {
-  const parts = [m.patMonths && `PAT ${every(m.patMonths)}`, m.liftingMonths && `thorough examination ${every(m.liftingMonths)}`].filter(Boolean) as string[]
+  const parts = [m.patMonths && `PAT ${every(m.patMonths)}`, m.liftingMonths && `thorough examination ${every(m.liftingMonths)}`, m.functionMonths && `function test ${every(m.functionMonths)}`].filter(Boolean) as string[]
   if (parts.length === 0) return 'None'
   const text = parts.join('; ')
   return text[0]!.toUpperCase() + text.slice(1)
@@ -469,6 +469,7 @@ function EditProduct({ m, w, view, onDone }: { m: ModelView; w: WarehouseView; v
     notes: m.notes,
     pat: m.patMonths === null ? '' : String(m.patMonths),
     lifting: m.liftingMonths === null ? '' : String(m.liftingMonths),
+    function: m.functionMonths === null ? '' : String(m.functionMonths),
     isRack: m.isRack,
   })
   const [size, setSize] = useState(sizeTypedOf(m))
@@ -499,7 +500,8 @@ function EditProduct({ m, w, view, onDone }: { m: ModelView; w: WarehouseView; v
     const numbered = f.tracking === 'serialised'
     const patMonths = numbered ? monthsTyped(f.pat) : m.patMonths
     const liftingMonths = numbered ? monthsTyped(f.lifting) : m.liftingMonths
-    if (Number.isNaN(patMonths) || Number.isNaN(liftingMonths)) return refuse(`How often is a whole number of months, from 1 to ${MAX_MONTHS}, or blank for never.`)
+    const functionMonths = numbered ? monthsTyped(f.function) : m.functionMonths
+    if (Number.isNaN(patMonths) || Number.isNaN(liftingMonths) || Number.isNaN(functionMonths)) return refuse(`How often is a whole number of months, from 1 to ${MAX_MONTHS}, or blank for never.`)
     const sized = sizeFrom(size, w.models, m.id, f.isRack && f.isCase && f.tracking === 'serialised')
     if (!sized.size) return refuse(sized.reason)
     // A name and a length together make a product (ADR 0202): "XLR" 5 m long and "XLR" 10 m long are two.
@@ -524,6 +526,7 @@ function EditProduct({ m, w, view, onDone }: { m: ModelView; w: WarehouseView; v
       notes: f.notes.trim(),
       patMonths,
       liftingMonths,
+      functionMonths,
       isRack,
       ...sized.size,
       ...(isRack ? { dryHire: false } : owned.whose),
@@ -598,7 +601,19 @@ function EditProduct({ m, w, view, onDone }: { m: ModelView; w: WarehouseView; v
               onChange={(e) => setF({ ...f, lifting: e.target.value })}
             />
           </label>
-          <p className="hint wide">Blank for never. PAT for anything that plugs in; a thorough examination for lifting gear such as hoists, chain and truss.</p>
+          <label>
+            Function test every, in months
+            <input
+              inputMode="numeric"
+              value={f.function}
+              placeholder={`Never, or e.g. ${INSPECTION_MONTHS.function}`}
+              onChange={(e) => setF({ ...f, function: e.target.value })}
+            />
+          </label>
+          <p className="hint wide">
+            Blank for never. PAT for anything that plugs in; a thorough examination for lifting gear such as hoists, chain and truss; a function test
+            for kit that has to be checked it works, such as amps, desks, moving lights and screens.
+          </p>
         </>
       )}
       <label className="wide">

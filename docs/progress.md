@@ -3,6 +3,20 @@
 Newest first. Each entry says what changed, what was checked, and what is
 waiting on someone.
 
+## 6 December 2026: function tests, that kit works (step 1 of 2)
+
+Colly asked for a test like the PAT that checks kit actually works, and chose
+both ways for one to fall due: every so many months, set on the product, and
+after every job. Step 1 is the months
+([ADR 0243](adr/0243-function-tests.md)): a function test is a third kind of
+inspection, recorded on an item's page or on the Testing page, and kit that
+failed one, or is overdue, can't go out. No certificate is asked for.
+
+Checked: server tests for keeping, due days, stopping and the history; a
+browser test at phone size for setting the months, a fail on an item's page
+and a pass on the Testing page. Waiting on Colly: the go for step 2, a tick for
+kit that needs a function test after every job.
+
 ## 3 December 2026: full audit, and the first of its fixes
 
 Colly asked for an audit of the whole app (bugs, reliability, security, and the

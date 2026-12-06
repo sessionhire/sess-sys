@@ -150,6 +150,8 @@ export const model = z.object({
   /** How often its items need an electrical test (PAT), and a thorough examination, in months; null for never (ADR 0020). */
   patMonths: months.default(null),
   liftingMonths: months.default(null),
+  /** How often its items need a function test, that they work as they should, in months; null for never (ADR 0243). */
+  functionMonths: months.default(null),
   /**
    * What it should make a day it's charged (ADR 0188), as a percentage of what one cost to buy, when that's above the
    * office's target for every product; null or left out to take the office's.
@@ -228,8 +230,12 @@ export const model = z.object({
    */
   panel: panelFacts.nullable().optional(),
 })
-/** A product of our own that isn't a rack and has no size or stock code given (ADR 0074), as products made before racks read. */
+/**
+ * A product of our own that isn't a rack and has no size or stock code given (ADR 0074), as products made before racks read,
+ * and no function test (ADR 0243), as products made before those read.
+ */
 export const PLAIN_PRODUCT = {
+  functionMonths: null,
   isRack: false,
   code: '',
   units: null,
@@ -510,6 +516,7 @@ export const stockCommandSchemas = {
       notes: model.shape.notes.optional(),
       patMonths: months.optional(),
       liftingMonths: months.optional(),
+      functionMonths: months.optional(),
       marginPct: marginTargetPct.nullable().optional(),
       aliases: model.shape.aliases.removeDefault().optional(),
       listId: model.shape.listId,

@@ -1,6 +1,7 @@
 import { irishToday } from '../calendar.ts'
 import type { CommandArgs, Mutation } from '../commands.ts'
 import {
+  CERTIFIED_KINDS,
   DUE_SOON_DAYS,
   INSPECTION_KINDS,
   ITEM_CERTIFICATE_KINDS,
@@ -85,7 +86,7 @@ export interface InspectionsView {
   certificateFor(i: Pick<Inspection, 'assetId' | 'kind'> & { day: string }): ItemCertificateView | undefined
   /** Where another certificate stands today. */
   certificateState(c: ItemCertificate): ItemCertificateState
-  /** Items in stock whose last test passed with no certificate kept for it, the oldest test first. */
+  /** Items in stock whose last PAT or thorough examination passed with no certificate kept for it, the oldest test first. */
   uncertified: Due[]
   /** Other certificates on items in stock that ran out, or run out within 30 days, soonest first. */
   certificatesDue: CertificateDue[]
@@ -93,7 +94,10 @@ export interface InspectionsView {
 
 type Tables = { [E in keyof InspectionEntities]: Record<string, InspectionEntities[E]> }
 
-const monthsFor = (m: Model | undefined, kind: InspectionKind) => (kind === 'pat' ? m?.patMonths : m?.liftingMonths) ?? null
+const monthsFor = (m: Model | undefined, kind: InspectionKind) =>
+  (kind === 'pat' ? m?.patMonths : kind === 'lifting' ? m?.liftingMonths : m?.functionMonths) ?? null
+/** A product whose items need any inspection. */
+export const testedProduct = (m: Pick<Model, 'patMonths' | 'liftingMonths' | 'functionMonths'>) => !!(m.patMonths || m.liftingMonths || m.functionMonths)
 const newest = (a: Inspection, b: Inspection) => b.at.localeCompare(a.at) || b.id.localeCompare(a.id)
 const rank: Record<DueState, number> = { failed: 0, overdue: 1, soon: 2, unrecorded: 3, ok: 4 }
 
@@ -181,7 +185,7 @@ export function inspectionsView(
   }
   const blocks = (assetId: string) => dueOf(assetId).find((d) => d.state === 'failed' || d.state === 'overdue')
 
-  const all = warehouse.models.flatMap((m) => (m.patMonths || m.liftingMonths ? m.items.flatMap((a) => dueOf(a.id)) : []))
+  const all = warehouse.models.flatMap((m) => (testedProduct(m) ? m.items.flatMap((a) => dueOf(a.id)) : []))
   const attention = all
     .filter((d) => d.state === 'failed' || d.state === 'overdue' || d.state === 'soon')
     .sort(
@@ -192,7 +196,7 @@ export function inspectionsView(
     )
   const unrecorded = all.filter((d) => d.state === 'unrecorded')
   const uncertified = all
-    .filter((d) => d.last?.passed && !d.certificate)
+    .filter((d) => CERTIFIED_KINDS.includes(d.kind) && d.last?.passed && !d.certificate)
     .sort((a, b) => a.last!.day.localeCompare(b.last!.day) || a.asset.number.localeCompare(b.asset.number) || a.kind.localeCompare(b.kind))
 
   const certificateState = (c: ItemCertificate): ItemCertificateState =>

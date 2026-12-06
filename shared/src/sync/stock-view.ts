@@ -99,6 +99,7 @@ export function warehouseView(entities: Partial<Tables>, outbox: readonly (Mutat
   const checks = (m: Partial<Model>) => ({
     patMonths: m.patMonths ?? null,
     liftingMonths: m.liftingMonths ?? null,
+    functionMonths: m.functionMonths ?? null,
     mistake: m.mistake ?? false,
     aliases: m.aliases ?? [],
     isRack: m.isRack ?? false,
