@@ -32,7 +32,7 @@ export const CHANGELOG: readonly Release[] = [
     date: '2026-12-06',
     title: 'Function tests, to check kit works',
     what: 'Beside the PAT and the thorough examination there\'s now a function test, for checking kit actually works: a desk\'s faders, an amp\'s channels, a moving light\'s movement. Set how often a product needs one with Change details on its page, record one on an item\'s page or a batch at a time on the Testing page, with a note of anything wrong. Kit that failed its function test, or is overdue one, can\'t go out until it passes, and it shows under Inspections due with the rest. No certificate is asked for, as it\'s your own check.',
-    prs: [0],
+    prs: [535],
     adrs: [243],
   },
   {
