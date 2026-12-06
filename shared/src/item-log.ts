@@ -97,7 +97,7 @@ export function itemLogWords(e: ItemEvent): string {
       if (e.outcome === 'written-off') return `Written off${e.fault === 'missing' ? ' as lost' : e.fault === 'damaged' ? ' as scrapped' : ''}`
       return { fixed: 'Marked fixed', 'not-faulty': 'Marked not faulty', found: 'Found' }[e.outcome]
     case 'test': {
-      const by = e.by.trim() ? `, ${e.test === 'pat' ? 'tested' : 'examined'} by ${e.by.trim()}` : ''
+      const by = e.by.trim() ? `, ${e.test === 'lifting' ? 'examined' : 'tested'} by ${e.by.trim()}` : ''
       return `${e.passed ? 'Passed' : 'Failed'} its ${INSPECTION_SHORT[e.test]}${by}${e.note.trim() ? `: ${e.note.trim()}` : ''}`
     }
     case 'retired':

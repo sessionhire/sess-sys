@@ -11,7 +11,7 @@ import type { Module } from '../migrations.ts'
  * what the stock list brings in that items didn't hold before (ADR 0026);
  * counts of places and cases (ADR 0030); and kit read from jobs' notes
  * (ADR 0043); racks and their layouts (ADR 0074); dry hire stock (ADR 0075);
- * and certificates on items (ADR 0094).
+ * and certificates on items (ADR 0094); and function tests (ADR 0243).
  * Versioned on its own (stock_schema_version), like the other modules.
  *
  * Items and their labels are never deleted, so a number is never used
@@ -500,6 +500,13 @@ const MIGRATIONS: string[] = [
   ALTER TABLE models ADD CONSTRAINT models_merged_out CHECK (merged_into IS NULL OR (mistake AND merged_into <> id));
   ALTER TABLE models ADD COLUMN IF NOT EXISTS not_same jsonb NOT NULL DEFAULT '[]';
   CREATE INDEX IF NOT EXISTS models_merged_into ON models (merged_into) WHERE merged_into IS NOT NULL;
+  `,
+  // The function test (ADR 0243): our own check that an item works as it should, as often as its product says, kept with the
+  // electrical tests and thorough examinations.
+  `
+  ALTER TABLE models ADD COLUMN IF NOT EXISTS function_months integer CHECK (function_months BETWEEN 1 AND 60);
+  ALTER TABLE inspections DROP CONSTRAINT IF EXISTS inspections_kind_check;
+  ALTER TABLE inspections ADD CONSTRAINT inspections_kind_check CHECK (kind IN ('pat', 'lifting', 'function'));
   `,
 ]
 

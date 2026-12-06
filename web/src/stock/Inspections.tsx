@@ -1,7 +1,10 @@
 import {
+  CERTIFIED_KINDS,
   INSPECTION_KINDS,
   INSPECTION_LABELS,
+  INSPECTION_NAMES,
   INSPECTION_SHORT,
+  testedProduct,
   itemByCode,
   newId,
   normaliseNumber,
@@ -32,8 +35,8 @@ import { inKitOf, Narrowed, useMyKitDepartment, useNarrowed } from '../Narrowed.
 import { CertificateForm, OpenCertificate } from './Certificates.tsx'
 
 /**
- * Inspections (ADR 0020): the electrical test (PAT) and the thorough
- * examination of lifting gear. A product says how often its items need
+ * Inspections (ADR 0020): the electrical test (PAT), the thorough
+ * examination of lifting gear, and the function test (ADR 0243). A product says how often its items need
  * each; each one done is recorded on the item's page, or a batch at a
  * time by scanning (#stock/testing), where each pass is held for a few
  * seconds with Undo before it's recorded (audit finding 17), and the
@@ -44,9 +47,9 @@ import { CertificateForm, OpenCertificate } from './Certificates.tsx'
  */
 
 
-/** "PAT overdue since 2 Oct 2026", "PAT failed on 1 Sep 2026", "PAT due 2 Oct 2026"; a day the stock list gave says so, as no test here set it. */
+/** "PAT overdue since 2 Oct 2026", "Function test failed on 1 Sep 2026", "PAT due 2 Oct 2026"; a day the stock list gave says so, as no test here set it. */
 export function dueText(d: Due): string {
-  const what = d.kind === 'pat' ? 'PAT' : 'Thorough examination'
+  const what = INSPECTION_NAMES[d.kind]
   const listed = d.fromList ? ', as the stock list says' : ''
   switch (d.state) {
     case 'failed':
@@ -121,7 +124,7 @@ export function InspectionsCard({ view, a }: { view: View; a: AssetView }) {
                     ? 'Record the last one, if it was done on paper.'
                     : d.fromList
                       ? `None recorded here yet; then every ${d.months === 1 ? 'month' : `${d.months} months`}.`
-                      : `Every ${d.months === 1 ? 'month' : `${d.months} months`}; last passed ${dateLabel(d.last!.day)}${d.certificate ? ', certificate kept' : ', no certificate kept yet'}.`}
+                      : `Every ${d.months === 1 ? 'month' : `${d.months} months`}; last passed ${dateLabel(d.last!.day)}${!CERTIFIED_KINDS.includes(d.kind) ? '' : d.certificate ? ', certificate kept' : ', no certificate kept yet'}.`}
               </span>
             </li>
           ))}
@@ -157,6 +160,8 @@ function TestLine({ view, a, i, mayAdd }: { view: View; a: AssetView; i: Inspect
   const cert = view.inspections.certificateFor(i)
   const [adding, setAdding] = useState(false)
   const name = `${INSPECTION_LABELS[i.kind]} on ${dateLabel(i.day)}`
+  // A function test is our own check, with no certificate to keep (ADR 0243).
+  const certKind = i.kind === 'function' ? undefined : i.kind
   return (
     <li className="inspection">
       <div>
@@ -178,6 +183,7 @@ function TestLine({ view, a, i, mayAdd }: { view: View; a: AssetView; i: Inspect
           // A pass is what a certificate is asked for; a fail's report goes on the Certificates card if there is one.
           mayAdd &&
           i.passed &&
+          certKind &&
           !adding && (
             <button type="button" className="link" onClick={() => setAdding(true)} aria-label={`Add the certificate for the ${name}`}>
               Add certificate
@@ -185,11 +191,18 @@ function TestLine({ view, a, i, mayAdd }: { view: View; a: AssetView; i: Inspect
           )
         )}
       </div>
-      {adding && !cert && (
-        <CertificateForm a={a} kind={i.kind} day={i.day} label={`Add the certificate for the ${name}`} onDone={() => setAdding(false)} />
+      {adding && !cert && certKind && (
+        <CertificateForm a={a} kind={certKind} day={i.day} label={`Add the certificate for the ${name}`} onDone={() => setAdding(false)} />
       )}
     </li>
   )
+}
+
+/** What a note might say, for a pass and for a fail. */
+const NOTE_IDEAS: Record<InspectionKind, [string, string]> = {
+  pat: ['e.g. Earth 0.08 Ω', 'e.g. Earth fault on the IEC inlet'],
+  lifting: ['e.g. Chain and hooks checked, no wear', 'e.g. Chain stretched past its limit'],
+  function: ['e.g. All channels pass audio', 'e.g. Left channel crackles'],
 }
 
 function RecordOne({ a, kinds, onDone }: { a: AssetView; kinds: InspectionKind[]; onDone: () => void }) {
@@ -243,7 +256,7 @@ function RecordOne({ a, kinds, onDone }: { a: AssetView; kinds: InspectionKind[]
         <input
           value={note}
           onChange={(e) => setNote(e.target.value)}
-          placeholder={passed === false ? 'e.g. Earth fault on the IEC inlet' : 'e.g. Earth 0.08 Ω'}
+          placeholder={NOTE_IDEAS[kind][passed === false ? 1 : 0]}
           maxLength={2000}
         />
       </label>
@@ -251,7 +264,7 @@ function RecordOne({ a, kinds, onDone }: { a: AssetView; kinds: InspectionKind[]
       <div className="actions wide">
         <button type="submit" className="primary">
           {/* The result is said on the button, so what's recorded is read back as it's pressed. */}
-          Record {INSPECTION_SHORT[kind] === 'PAT' ? 'PAT' : 'examination'}
+          Record {kind === 'lifting' ? 'examination' : INSPECTION_SHORT[kind]}
           {passed !== undefined && `: ${passed ? 'passed' : 'failed'}`}
         </button>
         <button type="button" className="link quiet" onClick={onDone}>
@@ -272,7 +285,7 @@ export function InspectionsDue({ view, recent }: { view: View; recent?: Readonly
   const [department, widen] = useNarrowed('#stock/testing', useMyKitDepartment())
   const attention = view.inspections.attention.filter((d) => inKitOf(department)(d.asset.model))
   const unrecorded = view.inspections.unrecorded.filter((d) => inKitOf(department)(d.asset.model))
-  const needed = view.warehouse.models.some((m) => m.patMonths || m.liftingMonths)
+  const needed = view.warehouse.models.some(testedProduct)
   const stopped = attention.filter((d) => d.state !== 'soon')
   const soon = attention.filter((d) => d.state === 'soon')
   const keep = (d: Due) => !!recent?.has(d.asset.id)
@@ -296,7 +309,7 @@ export function InspectionsDue({ view, recent }: { view: View; recent?: Readonly
       <Narrowed department={department} onWiden={widen} kit />
       {stopped.length === 0 && soon.length === 0 && certsDue.length === 0 && (
         // Said rather than left blank, so the page isn't one card on the right of nothing (polish, 9 November 2026).
-        <p className="empty">{needed ? 'Nothing failed, overdue or due in the next 30 days.' : 'No product has a testing round set yet. Give a product PAT or lifting months, and what is due shows here.'}</p>
+        <p className="empty">{needed ? 'Nothing failed, overdue or due in the next 30 days.' : 'No product has a testing round set yet. Give a product PAT, thorough examination or function test months, and what is due shows here.'}</p>
       )}
       {stopped.length > 0 && (
         <>
@@ -358,7 +371,8 @@ function RoundCertificate({ view, done, kind, day }: { view: View; done: { a: As
   for (const d of [...done].reverse()) if (d.kind === kind && d.day === day) last.set(d.a.id, d.passed)
   const passed = [...last].filter(([, ok]) => ok).map(([id]) => id)
   const without = passed.filter((id) => !view.inspections.certificateFor({ assetId: id, kind, day }))
-  if (passed.length === 0) return null
+  // A function test is our own check, with no certificate (ADR 0243).
+  if (passed.length === 0 || kind === 'function') return null
   const what = kind === 'pat' ? 'PAT certificate' : 'report of thorough examination'
   if (without.length === 0) return <p className="hint">Each one that passed here has its {what}.</p>
   return (
@@ -572,7 +586,7 @@ export function TestingScreen({ view }: { view: View }) {
               <div className="filters" role="group" aria-label="Which test">
                 {INSPECTION_KINDS.map((k) => (
                   <button key={k} type="button" aria-pressed={kind === k} onClick={() => setKind(k)}>
-                    {k === 'pat' ? 'PAT' : 'Thorough examination'}
+                    {INSPECTION_NAMES[k]}
                   </button>
                 ))}
               </div>

@@ -256,3 +256,37 @@ describe('what a device shows', () => {
     expect(later.client.view().inspections.blocks(speakers[0]!)).toMatchObject({ state: 'overdue', due: '2026-10-02' })
   })
 })
+
+describe('function tests (ADR 0243)', () => {
+  it('fall due as a product says, stop an item that failed or is overdue, are described, and ask for no certificate', async () => {
+    const { app, db, y10p, speakers, number } = await warehouse()
+    await ok(app, 'model.update', { id: y10p.id, functionMonths: 3 })
+    expect((await records(app)).models.get(y10p.id)).toMatchObject({ patMonths: null, liftingMonths: null, functionMonths: 3 })
+    expect(await refused(app, 'model.update', { id: y10p.id, functionMonths: 61 })).toMatch(/<=60/)
+
+    await ok(app, 'inspection.record', test(speakers[0]!, true, '2026-09-15T10:00:00Z', { kind: 'function', by: 'Aoife' }))
+    await ok(app, 'inspection.record', test(speakers[1]!, true, '2026-06-01T10:00:00Z', { kind: 'function' }))
+    await ok(app, 'inspection.record', test(speakers[2]!, false, '2026-09-30T10:00:00Z', { kind: 'function', note: 'Left channel crackles' }))
+    const phone = await device(app)
+    const view = phone.client.view()
+    const states = speakers.map((id) => view.inspections.dueOf(id).map((d) => [d.kind, d.state, d.due]))
+    expect(states).toEqual([
+      [['function', 'ok', '2026-12-15']],
+      [['function', 'overdue', '2026-09-01']],
+      [['function', 'failed', undefined]],
+      [['function', 'unrecorded', undefined]],
+    ])
+    expect(view.inspections.blocks(speakers[1]!)).toMatchObject({ kind: 'function', state: 'overdue' })
+    expect(view.inspections.blocks(speakers[2]!)).toMatchObject({ kind: 'function', state: 'failed' })
+    expect(view.faults.unusable(y10p.id)).toBe(2)
+    // Our own check: nothing to say it's missing a certificate.
+    expect(view.inspections.uncertified).toEqual([])
+
+    const { entries } = await readHistory(db)
+    expect(entries.filter((e) => e.outcome === 'done').slice(0, 2).map((e) => e.what)).toEqual([
+      `Recorded ${number(speakers[2]!)} (d&b Y10P) failing its function test on Wed 30 Sep: Left channel crackles`,
+      `Recorded ${number(speakers[1]!)} (d&b Y10P) passing its function test on Mon 1 Jun`,
+    ])
+    expect(entries.some((e) => e.what === 'Changed the product d&b Y10P: a function test every 3 months')).toBe(true)
+  })
+})

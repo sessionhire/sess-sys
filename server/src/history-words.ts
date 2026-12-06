@@ -568,6 +568,8 @@ export function describe(command: string, a: Data, look: Look, left?: Data, from
       if (a.marginPct !== undefined) parts.push(typeof a.marginPct === 'number' ? `margin target to ${a.marginPct}% of its value a day` : "the office's margin target")
       if (a.liftingMonths !== undefined)
         parts.push(typeof a.liftingMonths === 'number' ? `a thorough examination every ${monthsText(a.liftingMonths)}` : 'no thorough examination')
+      if (a.functionMonths !== undefined)
+        parts.push(typeof a.functionMonths === 'number' ? `a function test every ${monthsText(a.functionMonths)}` : 'no function test')
       if (Array.isArray(a.aliases))
         parts.push(a.aliases.length ? `other names to ${aliasesOf(a.aliases.filter((x) => typeof x === 'string').join(',')).join(', ')}` : 'no other names')
       // Racks (ADR 0074).
@@ -736,7 +738,7 @@ export function describe(command: string, a: Data, look: Look, left?: Data, from
       return `Marked ${on} as fixed`
     }
     case 'inspection.record': {
-      const what = a.kind === 'lifting' ? 'thorough examination' : 'PAT'
+      const what = a.kind === 'lifting' ? 'thorough examination' : a.kind === 'function' ? 'function test' : 'PAT'
       const by = typeof a.by === 'string' && a.by.trim() ? ` by ${clip(a.by.trim())}` : ''
       const note = typeof a.note === 'string' && a.note.trim() ? `: ${clip(a.note.trim())}` : ''
       const day = typeof a.at === 'string' ? ` on ${dayLabel(irishToday(new Date(a.at)))}` : ''
