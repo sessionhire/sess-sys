@@ -3,6 +3,37 @@
 Newest first. Each entry says what changed, what was checked, and what is
 waiting on someone.
 
+## 7 December 2026: accessories wherever kit is added (step 2 of 4)
+
+On Colly's "Proceed" ([ADR 0245](adr/0245-kit-that-brings-its-accessories.md),
+step 2). Add kit on a job's Kit tab and at the pick list lists what goes with
+the product chosen, a tick each: always-comes ticked, offered unticked, how
+many following how many of the product. A package brings the accessories of
+the products inside it, on a quote and on the kit list, leaving out what the
+package already holds.
+
+Checked: shared tests for what a set of products brings; a browser test
+through the Kit tab, a package onto the kit list, the pick list and a package
+on a quote. Next, each on Colly's go: a starter list from past Current RMS
+quotes (step 3); swapping a product and its accessories following (step 4).
+
+## 7 December 2026: kit that brings its accessories (step 1 of 4)
+
+Colly said to start on item A4 of the gap analysis, and chose that each
+accessory says for itself whether it's included or charged
+([ADR 0245](adr/0245-kit-that-brings-its-accessories.md)). A product's page
+has an Accessories card: what goes out with each one, how many, always or
+offered, included or charged. Put on a quote, the product brings the ones
+that always come as lines under its own, their count following its count,
+and names the rest to add in a press. They print under it and are kit of
+their own for the kit check, the job's kit list and the pick list.
+
+Checked: shared tests for the list, the price asked for and what a quote
+wants; server tests for keeping, removing, a mistake and combining; a
+browser test at phone size from the product's page to the printed quote.
+Waiting on Colly: the go for step 2, the same on the Kit tab, at the pick
+list and inside packages.
+
 ## 7 December 2026: a function test after every job (step 2 of 2)
 
 On Colly's go, a product can need a function test each time it comes back from

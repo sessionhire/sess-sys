@@ -250,6 +250,12 @@ export const quoteLine = z.object({
    */
   under: id.optional(),
   /**
+   * An accessory of the product whose line it's under (ADR 0245): how many go with each one of that product, so its
+   * count follows that line's until someone changes it. It goes out with the product, so the job's kit wants it, as it
+   * doesn't what's built into a rack.
+   */
+  accessory: z.number().int().min(1).max(1000).optional(),
+  /**
    * An LED screen (ADR 0207): the line the screen builder made, with the answers it was built from. Its kit is the
    * lines under it at their own prices, as for a package charged by its kit, and it has no price of its own.
    */
@@ -1224,13 +1230,13 @@ export const headsKit = (l: { packageId?: string | null; screen?: unknown }): bo
  * Whether a line still wants a price: one at nothing, unless it's given as included, a package's or a screen's line
  * whose kit is priced under it, or kit in a package priced as a whole (ADR 0116).
  */
-export function needsPrice<L extends { id: string; unitCents: number; under?: string | null; modelId?: string | null; packageId?: string; screen?: unknown; included?: true; words?: true }>(l: L, lines: readonly L[]): boolean {
+export function needsPrice<L extends { id: string; unitCents: number; under?: string | null; modelId?: string | null; packageId?: string; screen?: unknown; included?: true; words?: true; accessory?: number }>(l: L, lines: readonly L[]): boolean {
   if (l.unitCents !== 0 || l.included || l.words) return false
   // A package or a screen charged by its kit: the kit under it has the prices.
   if (headsKit(l) && lines.some((x) => x.under === l.id && x.id !== l.id)) return false
   const head = l.under ? lines.find((x) => x.id === l.under) : undefined
-  // Built into a rack: the rack's price is for it, whatever that is.
-  if (head && (head.unitCents > 0 || head.modelId)) return false
+  // Built into a rack: the rack's price is for it, whatever that is. An accessory that's charged (ADR 0245) has its own.
+  if (head && !l.accessory && (head.unitCents > 0 || head.modelId)) return false
   return true
 }
 

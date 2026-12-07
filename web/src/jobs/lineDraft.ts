@@ -39,6 +39,8 @@ export interface LineDraft {
   words?: boolean
   /** An LED screen (ADR 0207): the answers it was built from, which the builder opens on again. Its kit is the lines under it. */
   screen?: LineScreen
+  /** An accessory of the product it's under (ADR 0245): how many go with each one, so its count follows that line's. */
+  accessory?: number
 }
 export const toDraft = (l: QuoteLine): LineDraft => ({
   id: l.id,
@@ -65,6 +67,7 @@ export const toDraft = (l: QuoteLine): LineDraft => ({
   ...(l.included ? { included: true } : {}),
   ...(l.words ? { words: true } : {}),
   ...(l.screen ? { screen: l.screen } : {}),
+  ...(l.accessory ? { accessory: l.accessory } : {}),
 })
 /** The same line, saved as what's typed reads: a field the app before this didn't write counts as its default. */
 export const sameLine = (a: QuoteLine, b: QuoteLine) =>
@@ -92,6 +95,7 @@ export const sameLine = (a: QuoteLine, b: QuoteLine) =>
   (a.fullCents ?? 0) === (b.fullCents ?? 0) &&
   !!a.included === !!b.included &&
   !!a.words === !!b.words &&
+  (a.accessory ?? 0) === (b.accessory ?? 0) &&
   sameScreen(a.screen, b.screen)
 const sameScreen = (a: LineScreen | undefined, b: LineScreen | undefined) =>
   !a || !b
@@ -162,8 +166,26 @@ export function checkLine(d: LineDraft, n: number): { line: QuoteLine; fault?: u
       ...(d.full && d.packageId ? { fullCents: d.full } : {}),
       ...(d.included ? { included: true as const } : {}),
       ...(d.screen ? { screen: d.screen } : {}),
+      ...(d.accessory && d.under ? { accessory: d.accessory } : {}),
     },
   }
+}
+
+/**
+ * A change to a line, with the accessories under it following (ADR 0245): when how many of a product changes, each
+ * accessory still at its share of the old count goes to its share of the new one. One whose count someone changed by
+ * hand is left as they set it.
+ */
+export function changeLine(lines: readonly LineDraft[], id: string, changes: Partial<LineDraft>): LineDraft[] {
+  const was = lines.find((l) => l.id === id)
+  const before = was ? num(was.qty) : NaN
+  const after = changes.qty === undefined ? NaN : num(changes.qty)
+  const follows = was && !was.under && Number.isInteger(before) && Number.isInteger(after) && after >= 1 && after !== before
+  return lines.map((l) => {
+    if (l.id === id) return { ...l, ...changes }
+    if (follows && l.under === id && l.accessory && num(l.qty) === l.accessory * before) return { ...l, qty: String(Math.min(10_000, l.accessory * after)) }
+    return l
+  })
 }
 
 /** What a typed line comes to, or why it can't be saved. */
