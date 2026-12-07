@@ -185,3 +185,100 @@ export function ownShortRest(call: { callTime: string | null; finishTime?: strin
 
 /** Under the Finish box on a call's forms: what it's for, and that it isn't sent. */
 export const FINISH_HINT = "About when the day ends, de-rig included. Only used to check people's rest between days: crew aren't sent it."
+
+/**
+ * Step 3 (ADR 0250): the same two measures over what someone is already
+ * booked for, so a long run or a short night is seen on the planner and on
+ * their page before the Offer form is ever opened.
+ */
+
+/** Every run of booked days in a row past the limit, earliest first. */
+export function longRuns(booked: ReadonlySet<string> | undefined, most = MOST_DAYS_IN_A_ROW): DaysInARow[] {
+  const all = [...(booked ?? [])].sort()
+  const out: DaysInARow[] = []
+  let from = 0
+  for (let i = 0; i < all.length; i++) {
+    if (i < all.length - 1 && daysBetween(all[i]!, all[i + 1]!) === 1) continue
+    if (i - from + 1 > most) out.push({ start: all[from]!, end: all[i]!, days: i - from + 1 })
+    from = i + 1
+  }
+  return out
+}
+
+/** Every pair of booked days in a row with too little rest between them, earliest first: the shortest gap of each pair. */
+export function shortRests(shifts: ReadonlyMap<string, readonly Shift[]> | undefined, least = LEAST_HOURS_BETWEEN): ShortRest[] {
+  const out: ShortRest[] = []
+  for (const d of [...(shifts?.keys() ?? [])].sort()) {
+    const next = new Date(Date.parse(`${d}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10)
+    let worst: ShortRest | null = null
+    for (const a of shifts!.get(d) ?? []) {
+      if (!a.finishTime) continue
+      const late = finishesNextMorning(a)
+      for (const b of shifts!.get(next) ?? []) {
+        if (!b.callTime) continue
+        const gap = minutes(b.callTime) + (late ? 0 : 24 * 60) - minutes(a.finishTime)
+        if (gap >= least * 60 || (worst && gap >= worst.minutes)) continue
+        worst = { minutes: Math.max(0, gap), finish: { day: late ? next : d, time: a.finishTime, project: a.project, nextMorning: late }, call: { day: next, time: b.callTime, project: b.project } }
+      }
+    }
+    if (worst) out.push(worst)
+  }
+  return out
+}
+
+const shiftBack = (d: string) => new Date(Date.parse(`${d}T12:00:00Z`) - 86_400_000).toISOString().slice(0, 10)
+
+/** "7th", "21st", "22nd", "23rd". */
+export function ordinal(n: number): string {
+  const tens = n % 100
+  const end = tens >= 11 && tens <= 13 ? 'th' : (['th', 'st', 'nd', 'rd'][n % 10] ?? 'th')
+  return `${n}${end}`
+}
+
+/**
+ * What the planner says on a person's day, in a few words: "7th day in a
+ * row" from the seventh day of a run on, and "9 hours after a 23:00
+ * finish" on the day a call comes too soon after the day before.
+ */
+export function restNotesByDay(booked: ReadonlySet<string> | undefined, shifts: ReadonlyMap<string, readonly Shift[]> | undefined): Map<string, string[]> {
+  const out = new Map<string, string[]>()
+  const add = (d: string, words: string) => out.set(d, [...(out.get(d) ?? []), words])
+  for (const run of longRuns(booked)) {
+    let d = run.start
+    for (let n = 1; n <= run.days; n++) {
+      if (n > MOST_DAYS_IN_A_ROW) add(d, `${ordinal(n)} day in a row`)
+      d = new Date(Date.parse(`${d}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10)
+    }
+  }
+  for (const r of shortRests(shifts)) add(r.call.day, `${hoursWords(r.minutes)} after a ${r.finish.time} finish`)
+  return out
+}
+
+/**
+ * What a person's page says of the days they're booked for that are still
+ * to come: "Booked 8 days in a row, Mon 7 Dec to Mon 14 Dec, with no day
+ * off." and "9 hours between a 23:00 finish on Long build, Fri 11 Dec, and
+ * the 08:00 call on Show after, Sat 12 Dec." The same short night several
+ * times over is said once: "9 hours between a 23:00 finish and the 08:00
+ * call the next day, 6 nights from Mon 7 Dec."
+ */
+export function restOutlook(booked: ReadonlySet<string> | undefined, shifts: ReadonlyMap<string, readonly Shift[]> | undefined, today: string): string[] {
+  const runs = longRuns(booked)
+    .filter((r) => r.end >= today)
+    .map((r) => `Booked ${inARowWords(r)}, ${dayLabel(r.start, today)} to ${dayLabel(r.end, today)}, with no day off.`)
+  const groups = new Map<string, ShortRest[]>()
+  for (const r of shortRests(shifts)) {
+    if (r.call.day < today) continue
+    const key = [r.finish.project, r.finish.time, r.call.project, r.call.time, r.finish.nextMorning].join('|')
+    groups.set(key, [...(groups.get(key) ?? []), r])
+  }
+  const shorts = [...groups.values()].map((g) => {
+    const r = g[0]!
+    const same = r.finish.project === r.call.project
+    const finish = `a ${r.finish.time} finish${same ? '' : ` on ${r.finish.project}`}`
+    const call = `the ${r.call.time} call${same ? '' : ` on ${r.call.project}`}`
+    if (g.length > 1) return `${hoursWords(r.minutes)} between ${finish} and ${call} ${r.finish.nextMorning ? 'the same day' : 'the next day'}, ${g.length} nights from ${dayLabel(r.finish.nextMorning ? shiftBack(r.finish.day) : r.finish.day, today)}.`
+    return `${hoursWords(r.minutes)} between ${finish}, ${dayLabel(r.finish.day, today)}, and ${call}, ${r.finish.day === r.call.day ? 'the same day' : dayLabel(r.call.day, today)}.`
+  })
+  return [...runs, ...shorts]
+}

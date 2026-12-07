@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bookedDaysByPerson, hoursWords, ownShortRest, restWarning, shiftsByPerson, shortRest, shortRestWarning, shortRestWords, tooManyDaysInARow } from '../src/rest.ts'
+import { bookedDaysByPerson, hoursWords, ordinal, ownShortRest, restNotesByDay, restOutlook, restWarning, shiftsByPerson, shortRest, shortRestWarning, shortRestWords, tooManyDaysInARow } from '../src/rest.ts'
 import { eachDay } from '../src/crew-days.ts'
 
 const set = (start: string, end: string) => new Set(eachDay(start, end))
@@ -107,5 +107,39 @@ describe('the hours between days', () => {
     expect(ownShortRest({ callTime: '08:00', finishTime: '18:00', start: '2026-12-11', end: '2026-12-12' })).toBe('')
     expect(hoursWords(45)).toBe('45 minutes')
     expect(hoursWords(60)).toBe('1 hour')
+  })
+})
+
+describe('rest over what someone is already booked for', () => {
+  const shift = (project: string, callTime: string | null, finishTime: string | null) => [{ project, callTime, finishTime }]
+
+  it('marks the planner from the seventh day of a run on, and the morning after a late finish', () => {
+    const booked = new Set(eachDay('2026-12-07', '2026-12-14'))
+    const shifts = new Map([
+      ['2026-12-07', shift('Build', '08:00', '23:00')],
+      ['2026-12-08', shift('Show', '08:00', '18:00')],
+    ])
+    const notes = restNotesByDay(booked, shifts)
+    expect(notes.get('2026-12-12')).toBeUndefined()
+    expect(notes.get('2026-12-13')).toEqual(['7th day in a row'])
+    expect(notes.get('2026-12-14')).toEqual(['8th day in a row'])
+    expect(notes.get('2026-12-08')).toEqual(['9 hours after a 23:00 finish'])
+    expect([21, 22, 23, 11, 12, 13, 101].map(ordinal)).toEqual(['21st', '22nd', '23rd', '11th', '12th', '13th', '101st'])
+  })
+
+  it("says it on a person's page for days still to come, and nothing of runs gone by", () => {
+    const booked = new Set([...eachDay('2026-11-01', '2026-11-08'), ...eachDay('2026-12-07', '2026-12-14')])
+    const shifts = new Map([
+      ['2026-12-07', shift('Build', '08:00', '23:00')],
+      ['2026-12-08', shift('Show', '08:00', '18:00')],
+    ])
+    expect(restOutlook(booked, shifts, '2026-12-01')).toEqual([
+      'Booked 8 days in a row, Mon 7 Dec to Mon 14 Dec, with no day off.',
+      '9 hours between a 23:00 finish on Build, Mon 7 Dec, and the 08:00 call on Show, Tue 8 Dec.',
+    ])
+    expect(restOutlook(new Set(eachDay('2026-12-07', '2026-12-12')), undefined, '2026-12-01')).toEqual([])
+    // The same short night on every day of one call is said once.
+    const tour = new Map(eachDay('2026-12-07', '2026-12-09').map((d) => [d, shift('Tour', '08:00', '23:00')]))
+    expect(restOutlook(new Set(tour.keys()), tour, '2026-12-01')).toEqual(['9 hours between a 23:00 finish and the 08:00 call the next day, 2 nights from Mon 7 Dec.'])
   })
 })

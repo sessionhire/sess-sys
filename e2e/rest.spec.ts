@@ -9,7 +9,9 @@ import { pickRecord } from './names.ts'
  * booked for nothing is offered the same call without a word. Step 2: a call
  * is given a finish time on its Change form, which says when its own days
  * are too close; and someone whose day ends at 23:00 is offered an 08:00
- * call the morning after, which the list and the form say. The people
+ * call the morning after, which the list and the form say. Step 3: someone
+ * booked seven days running, each ending late, has it said on their page
+ * and on their days in the planner. The people
  * and calls are made through the sync API with this run's own names, since
  * the test server is shared.
  */
@@ -30,6 +32,9 @@ const SEVENTH = addDays(FIRST, 6)
 // A fortnight on from those, so the two don't run together.
 const LATE = addDays(FIRST, 14)
 const MORNING = addDays(LATE, 1)
+// And a week of its own a fortnight after that.
+const RUN = addDays(LATE, 14)
+const RUN_END = addDays(RUN, 6)
 // As the app says a day: with its year when that isn't this one.
 const label = (d: string) =>
   new Date(`${d}T12:00:00Z`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).replace(',', '') + (d.slice(0, 4) !== today.slice(0, 4) ? ` ${d.slice(0, 4)}` : '')
@@ -72,6 +77,11 @@ test.beforeAll(async ({ browser }) => {
     ['call.create', call('early', 'Early get-in', MORNING, MORNING)],
     ['offer.send', { id: k('late-held'), callId: k('late'), personId: k('cara'), override: false }],
     ['offer.respond', { id: k('late-held'), answer: 'accept', days: null, note: '' }],
+    // Step 3: someone booked seven days running on a call whose days end at 23:00 and start at 08:00.
+    ['person.upsert', person('dee', 'Dee Week')],
+    ['call.create', { ...call('week', 'Week run', RUN, RUN_END), finishTime: '23:00' }],
+    ['offer.send', { id: k('week-held'), callId: k('week'), personId: k('dee'), override: false }],
+    ['offer.respond', { id: k('week-held'), answer: 'accept', days: null, note: '' }],
   ])
   await context.close()
 })
@@ -145,4 +155,19 @@ test('a finish time on a call, and an offer that leaves nine hours between two d
   await expect(call.locator('.warn input[type="checkbox"]')).toHaveCount(0)
   await call.getByRole('button', { name: `Offer to Cara Late ${id}` }).click()
   await expect(call).toContainText('Offered')
+})
+
+test("a long run and short nights already booked are said on the person's page and the planner", async ({ page }) => {
+  await page.goto(`/#crew/person/${k('dee')}`)
+  await expect(page.getByRole('status')).toHaveText('Up to date')
+  const coming = page.getByRole('region', { name: 'Coming up' })
+  await expect(coming).toContainText(`Booked 7 days in a row, ${label(RUN)} to ${label(RUN_END)}, with no day off.`)
+  await expect(coming).toContainText(`9 hours between a 23:00 finish and the 08:00 call the next day, 6 nights from ${label(RUN)}.`)
+
+  // The planner, by person, on the week the run ends in: the seventh day says so, and each morning after a late night.
+  await page.goto(`/#jobs/plan/week/${RUN_END}/people`)
+  await expect(page.getByRole('status')).toHaveText('Up to date')
+  const row = page.locator('tbody tr', { has: page.getByRole('rowheader', { name: new RegExp(`^Dee Week ${id}`) }) })
+  await expect(row).toContainText('7th day in a row')
+  await expect(row).toContainText('9 hours after a 23:00 finish')
 })

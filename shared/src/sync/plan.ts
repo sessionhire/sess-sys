@@ -1,4 +1,5 @@
 import { eachDay, firstName, HOLDING, OPEN } from '../crew.ts'
+import { bookedDaysByPerson, restNotesByDay, shiftsByPerson } from '../rest.ts'
 import { publicHolidaysAmong } from '../holidays.ts'
 import { STOPPED, type ProjectStatus } from '../jobs.ts'
 import { lateLine } from '../late.ts'
@@ -119,6 +120,11 @@ export interface PersonCell {
   problem: string | null
   /** A clash is booked twice, or booked while marked unavailable; a check is an offer that would clash if they said yes. */
   severity: Severity | null
+  /**
+   * What the rest guard says of the day (ADR 0250): "7th day in a row", "9 hours after a 23:00 finish". Said on the
+   * day, never a clash or a check and not in the list to sort out: it's something to know. Missing when there's nothing.
+   */
+  rest?: string[]
 }
 
 export interface PersonLane {
@@ -293,6 +299,11 @@ export function plan(view: { jobs: JobsView; crew: CrewView; late?: LateView; ow
     }
   }
   for (const lane of people) for (const [d, words] of view.ownCalendars?.busyOn(lane.person.id, days) ?? []) at(lane, d).busy = words
+
+  // The rest guard over what each person is booked for (ADR 0250), counted past the days in view so a run that began before them is whole.
+  const bookedDays = bookedDaysByPerson(view.crew)
+  const shifts = shiftsByPerson(view.crew)
+  for (const lane of people) for (const [d, words] of restNotesByDay(bookedDays.get(lane.person.id), shifts.get(lane.person.id))) if (range.has(d) && lane.days[d]) lane.days[d].rest = words
 
   const problems: PlanProblem[] = []
   for (const lane of people) {
