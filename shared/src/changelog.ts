@@ -28,12 +28,28 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
-    version: '1.295.0',
+    version: '1.297.0',
     date: '2026-12-07',
     title: 'The Offer form says when someone would work too many days in a row',
     what: "When you offer crew a call, the app now counts the days that person is already booked for on every job. If taking this one would mean more than six days in a row with no day off, it says so: in a few words beside their name in the list (“8 days in a row”), and in full under their name once picked, with the first and last day of the run. It's a warning only: there's no box to tick and the offer still goes, as you know the days and the person. Offers they haven't answered yet aren't counted.",
     prs: [546],
     adrs: [250],
+  },
+  {
+    version: '1.296.0',
+    date: '2026-12-07',
+    title: 'Help with kit from a freelancer’s link',
+    what: "Freelancers now get the same help on site from their own link, with no sign-in. Their page has Help with kit: they type the number on the label, or the product's name when there's no label, and see its set-up notes, Open the manual and what fixed it before. From there one press takes them on to telling the warehouse it's broken or missing, with the number already filled in. It shows nothing of where kit is kept, what it's worth, or who reported a fault.",
+    prs: [547],
+    adrs: [248],
+  },
+  {
+    version: '1.295.0',
+    date: '2026-12-07',
+    title: 'Help on site when you scan a label',
+    what: "Each product can now hold set-up notes and a link to its manual: open the product, and under its details the Help on site card has Add a manual or notes. Scan or type an item's label and its page opens with that help first: the notes, which are on the phone even with no signal, Open the manual, and Gone wrong before, which lists what went wrong with any of that product before and what fixed it, taken from the repair notes on its faults. Kit with nothing to say shows no card.",
+    prs: [544],
+    adrs: [248],
   },
   {
     version: '1.294.0',

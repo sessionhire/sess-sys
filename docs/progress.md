@@ -17,6 +17,31 @@ days who is offered the two after. Next, each on Colly's go: a finish time on
 calls so the form can say when there are under 11 hours between two days
 (step 2); the same warning on the planner and a person's page (step 3).
 
+## 7 December 2026: help with kit from a freelancer's link (step 2 of 2)
+
+On Colly's "Proceed" ([ADR 0248](adr/0248-help-on-site-from-a-scanned-label.md),
+step 2). A freelancer's page has Help with kit: the number on the label, or
+the product's name, gives its set-up notes, its manual and what fixed it
+before, and leads on to reporting it broken with the number filled in. It
+says nothing of where kit is, its value, or who reported a fault.
+
+Checked: a server test of the look-up by number, product code and name, what
+it leaves out and the prefilled report; a browser test at phone size with
+scripts off. Both steps are done.
+
+## 7 December 2026: help on site from a scanned label (step 1 of 2)
+
+Colly's pick from the gap analysis (B1, [ADR 0248](adr/0248-help-on-site-from-a-scanned-label.md)).
+A product holds set-up notes and a link to its manual, filled in on the Help
+on site card on its page. An item's page, which a scan opens, leads with that
+card: the notes, Open the manual, and Gone wrong before, what went wrong with
+any of the product and what fixed it, read from its faults' repair notes.
+
+Checked: shared tests for the link and the past fixes, a server test of
+saving and the history, and a browser test at phone size from filling it in
+to the label typed in Stock. Next, on Colly's go: the same help on a
+freelancer's call sheet (step 2).
+
 ## 7 December 2026: swap a product, and what usually goes with it (step 4 of 4)
 
 On Colly's "Go with step 4" ([ADR 0245](adr/0245-kit-that-brings-its-accessories.md),

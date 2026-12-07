@@ -73,6 +73,7 @@ import { ProductLabels } from './Labels.tsx'
 import { STOCK } from '../Up.tsx'
 import { pctText, pctTyped } from '../MarginTargetCard.tsx'
 import { asksLength, LengthFact, LengthField } from './CableLength.tsx'
+import { HelpCard } from './Help.tsx'
 import { AnotherColour, ColourFact, ColourField, colourFrom } from './ProductColour.tsx'
 import { PanelFact } from './PanelFact.tsx'
 import { AccessoriesCard } from './Accessories.tsx'
@@ -146,6 +147,8 @@ export function ProductScreen({ view, id, part: asked, bare, inSheet }: { view: 
         {part === 'details' && (
           <>
             <Summary m={m} w={w} view={view} />
+            {/* Help on site (ADR 0248): its manual, set-up notes and what fixed these before; not for a rack part. */}
+            {!m.rackPart && <HelpCard key={`help-${m.id}`} m={m} view={view} mayChange={mayLabel} />}
             {/* What goes out with it (ADR 0245): not for a rack part, which is never hired on its own. */}
             {!m.rackPart && <AccessoriesCard key={m.id} m={m} view={view} mayChange={mayLabel} />}
             {m.isRack && view.racks.of(m.id) && <RackCard view={view} r={view.racks.of(m.id)!} />}

@@ -372,6 +372,17 @@ describe('products and places', () => {
     expect([models.get(black.id)?.colour, models.get(white.id)?.colour]).toEqual(['Black', 'White'])
     expect((await readHistory(db)).entries.map((e) => e.what)).toContain('Changed the product Pipe & Drape: name to Pipe & Drape and colour to Black')
 
+    // Help on site (ADR 0248): a manual's link and set-up notes, each changed on its own; a link that isn't a web address is refused.
+    await ok(app, 'model.update', { id: y10p.id, manualLink: 'https://www.dbaudio.com/y10p-manual.pdf', setupNotes: ' Flown: pins in before the load comes on. ' })
+    await ok(app, 'model.update', { id: y10p.id, setupNotes: 'Flown: pins in before the load comes on.\nNo output: check the NL4 is 1+/1-.' })
+    expect(await refused(app, 'model.update', { id: y10p.id, manualLink: 'javascript:alert(1)' })).toContain("That link doesn't look right")
+    const helped = (await all<Model>(app, 'model')).get(y10p.id)
+    expect([helped?.manualLink, helped?.setupNotes]).toEqual(['https://www.dbaudio.com/y10p-manual.pdf', 'Flown: pins in before the load comes on.\nNo output: check the NL4 is 1+/1-.'])
+    expect([(await all<Model>(app, 'model')).get(xlr.id)?.manualLink, (await all<Model>(app, 'model')).get(xlr.id)?.setupNotes]).toEqual(['', ''])
+    expect((await readHistory(db)).entries.map((e) => e.what)).toContain('Changed the product d&b Y10P: the link to its manual and the set-up notes')
+    await ok(app, 'model.update', { id: y10p.id, manualLink: '' })
+    expect((await all<Model>(app, 'model')).get(y10p.id)?.manualLink).toBe('')
+
     const a = item(y10p.id, { placeId: bay.id })
     await ok(app, 'asset.add', a)
     await ok(app, 'stock.set', { modelId: xlr.id, placeId: bay.id, caseId: null, qty: 40 })

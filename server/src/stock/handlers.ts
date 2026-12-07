@@ -123,6 +123,8 @@ const MODEL_COLUMNS = {
   rackPart: 'rack_part',
   lengthM: 'length_m',
   colour: 'colour',
+  manualLink: 'manual_link',
+  setupNotes: 'setup_notes',
   panel: 'panel',
   accessories: 'accessories',
 } as const
@@ -385,9 +387,9 @@ async function createModel(ctx: Ctx, a: CommandArgs<'model.create'>, toCheck: bo
   await ctx.tx.query(
     `INSERT INTO models (id, name, department, category, tracking, is_case, value_cents, notes, pat_months, lifting_months, function_months, function_after_job, aliases, list_id,
                          is_rack, code, units, depth_mm, weight_kg, power_w, dry_hire, supplier, hire_day_cents,
-                         rack_mount, rack_width, case_width_mm, case_height_mm, case_depth_mm, castors, power_limit_a, rack_part, length_m, panel, colour)
+                         rack_mount, rack_width, case_width_mm, case_height_mm, case_depth_mm, castors, power_limit_a, rack_part, length_m, panel, colour, manual_link, setup_notes)
      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21,
-             $22, $23, $24, $25, $26, $27, $28, $29, $30, $31, $32, $33, $34)`,
+             $22, $23, $24, $25, $26, $27, $28, $29, $30, $31, $32, $33, $34, $35, $36)`,
     [
       a.id,
       a.name.trim(),
@@ -423,6 +425,8 @@ async function createModel(ctx: Ctx, a: CommandArgs<'model.create'>, toCheck: bo
       a.lengthM,
       a.panel ? JSON.stringify(a.panel) : null,
       a.colour ?? null,
+      a.manualLink ?? '',
+      a.setupNotes ?? '',
     ]
   )
   await giveProductNumber(ctx, a.id)

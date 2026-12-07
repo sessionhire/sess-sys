@@ -51,6 +51,7 @@ import { kitIcon } from './kitIcon.ts'
 import { STOCK } from '../Up.tsx'
 import { BuiltRackCheck } from './Racks.tsx'
 import { TrackerCard } from './Trackers.tsx'
+import { HelpCard } from './Help.tsx'
 
 /**
  * One numbered item: its label, its product, where it's kept, the labels
@@ -108,6 +109,8 @@ export function ItemScreen({ view, id, part: asked, bare }: { view: View; id: st
       badge={a.pending ? <Pending pending /> : a.status === 'retired' ? <StatusPill tone="cancelled">Retired</StatusPill> : undefined}
       sub={<p>{itemLine(a, w)}</p>}
     >
+      {/* Help on site (ADR 0248): what a scan on site is for, so it comes first, and only when there's some. */}
+      {active && a.model && !a.model.mistake && <HelpCard m={a.model} view={view} itemId={a.id} />}
       <Summary a={a} w={w} view={view} />
       <TrackerCard view={view} a={a} />
       <Tabs
