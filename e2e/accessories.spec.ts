@@ -218,3 +218,64 @@ test('accessories come with a product added to the kit list or at the pick list,
   // Two speakers at €40, a desk at €60 and four cables at €5.
   await expect(draft.getByRole('group', { name: 'What it comes to' })).toContainText('Before VAT €160.00')
 })
+
+test('accessories the past quotes suggest are added or dropped, on the product and on Stock › Packages', async ({ browser, request }) => {
+  const id = `s${Date.now().toString(36)}`
+  const bulk = { department: 'audio', category: 'Sound', tracking: 'bulk', isCase: false, valueCents: null, notes: '' }
+  await push(request, id, [
+    ['model.create', { id: `spk-${id}`, name: `Speaker ${id}`, ...bulk }],
+    ['model.create', { id: `stand-${id}`, name: `Stand ${id}`, ...bulk }],
+    ['model.create', { id: `pole-${id}`, name: `Pole ${id}`, ...bulk }],
+    ['model.create', { id: `desk-${id}`, name: `Desk ${id}`, ...bulk }],
+    ['model.create', { id: `rack-${id}`, name: `Stage rack ${id}`, ...bulk }],
+  ])
+  const office = await (await browser.newContext({ viewport: phoneSize })).newPage()
+  // The server's copy of Current RMS comes from a real account, so its answer is stood in for, as in rms-history.spec.ts.
+  const dropped: unknown[] = []
+  await office.route('**/api/rms/accessories', (route) =>
+    route.fulfill({
+      json: {
+        ideas: [
+          { of: `desk-${id}`, modelId: `rack-${id}`, qty: 1, offered: false, charged: false, quotes: 10, outOf: 12 },
+          { of: `spk-${id}`, modelId: `stand-${id}`, qty: 1, offered: true, charged: false, quotes: 17, outOf: 448 },
+          { of: `spk-${id}`, modelId: `pole-${id}`, qty: 2, offered: true, charged: true, quotes: 13, outOf: 448 },
+        ],
+      },
+    })
+  )
+  await office.route('**/api/rms/accessories/dropped', (route) => {
+    dropped.push(route.request().postDataJSON())
+    return route.fulfill({ json: { dropped: (route.request().postDataJSON() as { dropped: boolean }).dropped } })
+  })
+
+  // On the speaker's page: its two, with how often each was seen. The stand is added in a press and is on its list.
+  await ready(office, `#stock/product/spk-${id}/details`)
+  const card = office.getByRole('region', { name: 'Accessories' })
+  const ideas = card.getByRole('group', { name: 'From past quotes' })
+  await expect(ideas.getByRole('listitem')).toHaveCount(2)
+  await expect(ideas.getByRole('listitem').first()).toContainText(`1 × Stand ${id}`)
+  await expect(ideas.getByRole('listitem').first()).toContainText('With it on 17 of its 448 past quotes. Would be offered, included in its price.')
+  await ideas.getByRole('button', { name: `Add Stand ${id} as an accessory of Speaker ${id}` }).click()
+  await expect(ideas.getByRole('status')).toHaveText(`Added: 1 × Stand ${id} goes with Speaker ${id}.`)
+  await expect(ideas.getByRole('listitem')).toHaveCount(1)
+  await expect(card.locator('.accessory-list:not(.accessory-ideas) li')).toContainText(`1 × Stand ${id}`)
+  await expect(card.locator('.accessory-list:not(.accessory-ideas) li')).toContainText('Offered, included in its price')
+
+  // On Stock › Packages: every product's, a group each. The pole isn't the speaker's, said so and brought back.
+  await ready(office, '#stock/packages')
+  const all = office.getByRole('region', { name: 'Accessories from past quotes' })
+  const speaker = all.getByRole('group', { name: `Speaker ${id}` })
+  await expect(speaker.getByRole('listitem')).toHaveCount(1)
+  await speaker.getByRole('button', { name: `Pole ${id} is not an accessory of Speaker ${id}` }).click()
+  await expect(all.getByRole('status')).toContainText(`Pole ${id} won't be suggested for Speaker ${id} again.`)
+  await expect(speaker).toHaveCount(0)
+  expect(dropped).toEqual([{ of: `spk-${id}`, modelId: `pole-${id}`, dropped: true }])
+  await all.getByRole('button', { name: 'Undo' }).click()
+  await expect(speaker.getByRole('listitem')).toHaveCount(1)
+  // The desk's rack is added from here, and its group goes.
+  await all.getByRole('button', { name: `Add Stage rack ${id} as an accessory of Desk ${id}` }).click()
+  await expect(all.getByRole('status')).toHaveText(`Added: 1 × Stage rack ${id} goes with Desk ${id}.`)
+  await expect(all.getByRole('group', { name: `Desk ${id}` })).toHaveCount(0)
+  await ready(office, `#stock/product/desk-${id}/details`)
+  await expect(office.getByRole('region', { name: 'Accessories' }).locator('.accessory-list li')).toContainText('Always comes, included in its price')
+})

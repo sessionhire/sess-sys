@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.293.0',
+    date: '2026-12-07',
+    title: 'A starter list of accessories from past quotes',
+    what: "The app now reads the quotes in Current RMS for what went out with what, and suggests it as accessories: a speaker's stand, a desk's stage rack, a split's looms. Each product's page lists its suggestions on the Accessories card, and Stock › Packages has them all in one place, under Accessories from past quotes. Each says how many past quotes it was on and how it would be set; press Add to put it on the product's list, or Not an accessory and it isn't suggested again. Nothing is added by itself.",
+    prs: [0],
+    adrs: [245],
+  },
+  {
     version: '1.292.0',
     date: '2026-12-07',
     title: 'Colours of a product side by side',

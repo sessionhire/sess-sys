@@ -2,6 +2,7 @@ import { csvText, irishToday, rmsPricePlan, type PriceHere, type RmsMembersStatu
 import type { FastifyInstance } from 'fastify'
 import type { Db, Queryable } from '../db.ts'
 import { RmsRefused } from './api.ts'
+import { registerRmsAccessoryRoutes } from './accessories.ts'
 import { registerRmsHistoryRoutes } from './history.ts'
 import { memberPlan, type RmsMemberReader } from './members.ts'
 import type { RmsPriceReader } from './prices.ts'
@@ -143,6 +144,7 @@ export function registerRmsRoutes(
   { db, reader, prices, members }: { db: Db; reader: RmsReader; prices: RmsPriceReader; members: RmsMemberReader }
 ) {
   registerRmsHistoryRoutes(app, { db })
+  registerRmsAccessoryRoutes(app, { db })
 
   app.get('/api/rms', { config: { needs: 'money' } }, async (_req, reply): Promise<RmsStatus> => {
     reply.header('cache-control', 'no-store')

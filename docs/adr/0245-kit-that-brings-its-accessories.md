@@ -46,7 +46,7 @@ product is added.
 - A phone on the version before this saves a draft without the new field, so an accessory line it touches reads as
   something built into its product until it's added again. The app updates itself, so this is a matter of minutes.
 - Starting a quote from a past gig brings an accessory as a line of its own, priced from the price list.
-- Not yet (the next steps, each on Colly's go): a starter list from the accessory lines in past Current RMS quotes; swapping a product and its
+- Not yet (the next step, on Colly's go): swapping a product and its
   accessories following.
 
 ## Step 2, 7 December 2026: everywhere kit is added
@@ -67,3 +67,24 @@ On Colly's "Proceed", the same list follows a product wherever else kit is added
    which case it is charged on top of the package. On the kit list they are added with the package's kit, and the form
    says which before it's pressed. Offered accessories aren't brought by a package; the product's own line on a quote
    still names them.
+
+## Step 3, 7 December 2026: a starter list from past quotes
+
+On Colly's "go with step 3". Current RMS's quotes hold 661 accessory lines, each under the product it went out with,
+and the server keeps a copy (ADR 0078). They are the nearest thing to a list of what goes with what, but a thin one: the
+commonest pair (a speaker and its stand) is on 17 of the speaker's 448 quotes, because most quotes there listed stands
+as lines of their own. So the history is evidence to offer, not a rule to load.
+
+1. **The server reads its copy for pairs**: an accessory line and the product line it is under, both matched to the
+   stock list by their id in Current RMS, then by name or another name they go by (`accessoryIdeas`). Anything not on
+   the stock list says nothing. A pair seen on fewer than two quotes is left out.
+2. **Each suggestion is set as the history reads**: how many for each one is the count most often written, at least
+   one; it always comes where it was on at least half of the product's quotes and is offered otherwise; it's charged
+   where most of those quotes charged for it. No price leaves the server, only that it was charged.
+3. **The office answers each one**: Add puts it on the product's list as suggested, to change there afterwards; Not an
+   accessory keeps the answer on the server (`rms_accessories_dropped`), so it isn't suggested again, with Undo beside
+   it. Nothing is added on its own, unlike the starter packages (ADR 0117), which were a list Colly had read first.
+4. **In two places**: on the product's own Accessories card, for whoever is on that product; and on Stock › Packages,
+   every product's in one list, for going through the lot once. Neither is a notice on a main view: both say nothing
+   with nothing to suggest, with no signal, or to a role that doesn't run the stock.
+

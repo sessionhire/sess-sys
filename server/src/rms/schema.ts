@@ -163,6 +163,17 @@ const MIGRATIONS: string[] = [
   `
   ALTER TABLE rms_products ADD COLUMN IF NOT EXISTS replacement_cents integer CHECK (replacement_cents > 0);
   `,
+  // An accessory the past quotes suggest for a product that the office said isn't one (ADR 0245, step 3), so it isn't
+  // suggested again. By the app's own product ids, with no reference to them: a product that goes takes nothing with it.
+  `
+  CREATE TABLE IF NOT EXISTS rms_accessories_dropped (
+    model_id      text NOT NULL,
+    accessory_id  text NOT NULL,
+    set_by        text NOT NULL DEFAULT '',
+    set_at        timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (model_id, accessory_id)
+  );
+  `,
 ]
 
 export const RMS: Module = { versionTable: 'rms_schema_version', migrations: MIGRATIONS }
