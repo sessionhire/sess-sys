@@ -53,6 +53,13 @@ describe('adding products from a photo (ADR 0203)', () => {
     expect(alikeProducts(list, { name: 'Something', sameAs: 'Shure Beta 58A' })[0]!.id).toBe('beta')
     expect(alikeProducts(list, { name: 'XLR', lengthM: 10 }).map((p) => p.id)).toEqual(['xlr10'])
   })
+
+  it('finds a product whose whole name is in a longer one Claude gave, as Tank trap in Steel tank trap base', () => {
+    const list = [product('tt', 'Tank trap'), product('truss', 'Truss'), product('base', 'Base plate'), product('xlr', 'XLR', { aliases: ['Mic cable'] })]
+    expect(alikeProducts(list, { name: 'Steel tank trap base' }).map((p) => p.id)).toEqual(['tt'])
+    expect(alikeProducts(list, { name: 'Truss tank trap' }).map((p) => p.id)).toEqual(['tt', 'truss'])
+    expect(alikeProducts(list, { name: 'Neutrik mic cable' }).map((p) => p.id)).toEqual(['xlr'])
+  })
 })
 
 describe('several things in one photo (ADR 0219)', () => {
