@@ -519,6 +519,14 @@ const MIGRATIONS: string[] = [
   `
   ALTER TABLE models ADD COLUMN IF NOT EXISTS accessories jsonb NOT NULL DEFAULT '[]';
   `,
+  // A product's own colour (ADR 0247): black drape and white drape are two products, as a 5 m and a 10 m XLR are, so a name,
+  // a length and a colour together make one. The app also checks the name without its colour ("Pipe & Drape Black" is
+  // "Pipe & Drape" in black); the database keeps the plain three apart.
+  `
+  ALTER TABLE models ADD COLUMN IF NOT EXISTS colour text CHECK (colour IS NULL OR length(colour) BETWEEN 1 AND 30);
+  DROP INDEX IF EXISTS models_name;
+  CREATE UNIQUE INDEX IF NOT EXISTS models_name ON models (lower(name), coalesce(length_m, 0), lower(coalesce(colour, ''))) WHERE NOT mistake;
+  `,
 ]
 
 export const STOCK: Module = { versionTable: 'stock_schema_version', migrations: MIGRATIONS }

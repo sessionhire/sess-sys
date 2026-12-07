@@ -5,7 +5,7 @@ import type { Queryable } from '../db.ts'
 
 const MODEL = `id, name, department, category, tracking, is_case, value_cents, notes, pat_months, lifting_months, function_months, function_after_job, margin_pct::float8 AS margin_pct, mistake, aliases, list_id,
   is_rack, code, units, depth_mm, weight_kg::float8 AS weight_kg, power_w, dry_hire, supplier, hire_day_cents,
-  rack_mount, rack_width, case_width_mm, case_height_mm, case_depth_mm, castors, power_limit_a, rack_part, length_m::float8 AS length_m, photo_at, code_number, to_check, to_char(function_after_job_from AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS function_after_job_from, to_finish, finish_by, panel,
+  rack_mount, rack_width, case_width_mm, case_height_mm, case_depth_mm, castors, power_limit_a, rack_part, length_m::float8 AS length_m, colour, photo_at, code_number, to_check, to_char(function_after_job_from AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS function_after_job_from, to_finish, finish_by, panel,
   (SELECT json_agg(json_build_object('id', p.id, 'at', p.photo_at) ORDER BY p.photo_at, p.id) FROM model_photos p WHERE p.model_id = models.id) AS more_photos,
   merged_into, not_same, accessories`
 const PLACE = `id, name, notes`
@@ -53,6 +53,7 @@ export const toModel = (r: Row): Model => ({
   powerLimitA: r.power_limit_a,
   rackPart: r.rack_part,
   lengthM: r.length_m,
+  colour: r.colour ?? null,
   // An LED panel's size (ADR 0207): there only for a panel.
   ...(r.panel ? { panel: r.panel } : {}),
   codeNumber: r.code_number,
@@ -118,18 +119,20 @@ export async function nameTaken(q: Queryable, table: 'models' | 'places', name: 
 }
 
 /**
- * Which other product has this name and length (ADR 0202), as it's shown: "XLR" 10 m long and "XLR" 5 m long are two
- * products, and "XLR 10m" is the same as "XLR" 10 m long. Only names that could match are read, by their first word.
+ * Which other product has this name, length and colour (ADR 0202, 0247), as it's shown: "XLR" 10 m long and "XLR" 5 m long
+ * are two products, and "XLR 10m" is the same as "XLR" 10 m long; "Pipe & Drape Black" is "Pipe & Drape" in black. Only
+ * names that could match are read, by their first word.
  */
-export async function productTaken(q: Queryable, m: { name: string; lengthM: number | null }, except: string) {
+export async function productTaken(q: Queryable, m: { name: string; lengthM: number | null; colour?: string | null }, except: string) {
   const key = productNameKey(m)
   const first = key.split(/[\s|]/)[0] ?? ''
-  const { rows } = await q.query<{ name: string; length_m: number | null }>(
-    `SELECT name, length_m FROM models WHERE id <> $1 AND NOT mistake AND lower(name) LIKE '%' || $2 || '%'`,
+  const { rows } = await q.query<{ name: string; length_m: number | null; colour: string | null }>(
+    `SELECT name, length_m, colour FROM models WHERE id <> $1 AND NOT mistake AND lower(name) LIKE '%' || $2 || '%'`,
     [except, first.replace(/[\\%_]/g, '\\$&')]
   )
-  const hit = rows.find((r) => productNameKey({ name: r.name, lengthM: r.length_m === null ? null : Number(r.length_m) }) === key)
-  return hit && nameWithLength({ name: hit.name, lengthM: hit.length_m === null ? null : Number(hit.length_m) })
+  const read = (r: { name: string; length_m: number | null; colour: string | null }) => ({ name: r.name, lengthM: r.length_m === null ? null : Number(r.length_m), colour: r.colour })
+  const hit = rows.find((r) => productNameKey(read(r)) === key)
+  return hit && nameWithLength(read(hit))
 }
 
 /** Which other product has this stock code, whatever the capitals (ADR 0074). */

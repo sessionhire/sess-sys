@@ -479,3 +479,7 @@ body.native-scan #root { position: fixed; inset: var(--cam-band) 0 0 0; overflow
 .accessory-row label select { color: var(--ink); }
 
 .accessory-row .accessory-note { color: var(--muted); font-size: var(--text-small); }
+
+/* A product's colour (ADR 0247): the field's hint, and its one-press move, as the length's. */
+.warehouse .colour-field small { display: block; }
+.warehouse .colour-field small .link { min-height: 44px; }

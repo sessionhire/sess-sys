@@ -73,6 +73,7 @@ import { ProductLabels } from './Labels.tsx'
 import { STOCK } from '../Up.tsx'
 import { pctText, pctTyped } from '../MarginTargetCard.tsx'
 import { asksLength, LengthFact, LengthField } from './CableLength.tsx'
+import { ColourFact, ColourField, colourFrom } from './ProductColour.tsx'
 import { PanelFact } from './PanelFact.tsx'
 import { AccessoriesCard } from './Accessories.tsx'
 import { caseLabel, RackCard, sizeFrom, SizeFields, sizeLabel, sizeTypedOf, suppliersOf, weightPowerLabel, whoseFrom, WhoseFields, whoseTypedOf } from './Racks.tsx'
@@ -233,6 +234,7 @@ function Summary({ m, w, view }: { m: ModelView; w: WarehouseView; view: View })
           </div>
         )}
         <LengthFact m={m} models={w.models} mayChange={mayChange} />
+        <ColourFact m={m} models={w.models} mayChange={mayChange} />
         <div>
           <dt>Department</dt>
           <dd>{DEPARTMENT_LABELS[m.department]}</dd>
@@ -475,6 +477,7 @@ function EditProduct({ m, w, view, onDone }: { m: ModelView; w: WarehouseView; v
     function: m.functionMonths === null ? '' : String(m.functionMonths),
     afterJob: m.functionAfterJob,
     isRack: m.isRack,
+    colour: m.colour ?? '',
   })
   const [size, setSize] = useState(sizeTypedOf(m))
   const [whose, setWhose] = useState(whoseTypedOf(m))
@@ -508,8 +511,10 @@ function EditProduct({ m, w, view, onDone }: { m: ModelView; w: WarehouseView; v
     if (Number.isNaN(patMonths) || Number.isNaN(liftingMonths) || Number.isNaN(functionMonths)) return refuse(`How often is a whole number of months, from 1 to ${MAX_MONTHS}, or blank for never.`)
     const sized = sizeFrom(size, w.models, m.id, f.isRack && f.isCase && f.tracking === 'serialised')
     if (!sized.size) return refuse(sized.reason)
-    // A name and a length together make a product (ADR 0202): "XLR" 5 m long and "XLR" 10 m long are two.
-    const taken = w.models.find((x) => x.id !== m.id && productNameKey(x) === productNameKey({ name, lengthM: sized.size.lengthM }))
+    const hue = colourFrom(f.colour)
+    if (hue.reason !== undefined) return refuse(hue.reason)
+    // A name, a length and a colour together make a product (ADR 0202, 0247): "XLR" 5 m long and "XLR" 10 m long are two.
+    const taken = w.models.find((x) => x.id !== m.id && productNameKey(x) === productNameKey({ name, lengthM: sized.size.lengthM, colour: hue.colour }))
     if (taken) return refuse(`There's already a product called ${nameWithLength(taken)}.`)
     const owned = whoseFrom(whose)
     if (!owned.whose) return refuse(owned.reason)
@@ -533,6 +538,7 @@ function EditProduct({ m, w, view, onDone }: { m: ModelView; w: WarehouseView; v
       functionMonths,
       functionAfterJob: numbered ? f.afterJob : m.functionAfterJob,
       isRack,
+      colour: hue.colour,
       ...sized.size,
       ...(isRack ? { dryHire: false } : owned.whose),
     }
@@ -574,6 +580,7 @@ function EditProduct({ m, w, view, onDone }: { m: ModelView; w: WarehouseView; v
       <label>
         Category <input list="edit-category-names" value={f.category} onChange={(e) => setF({ ...f, category: e.target.value })} />
       </label>
+      <ColourField name={f.name} colour={f.colour} models={w.models} onChange={(n) => setF({ ...f, ...n })} />
       <TrackingChoice tracking={f.tracking} isCase={f.isCase} onChange={(t) => setF({ ...f, ...t, isRack: f.isRack && t.isCase })} />
       {f.isCase && f.tracking === 'serialised' && (
         <label className="choice wide">
