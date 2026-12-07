@@ -21,6 +21,18 @@ what isn't, and a browser test of the view on a phone. Read against the live
 copy on 7 December: about €1.41m of hire on 668 orders is tied to a product,
 and about €540k was typed in by hand or under a name not on the stock list.
 
+## 7 December 2026: help with kit from a freelancer's link (step 2 of 2)
+
+On Colly's "Proceed" ([ADR 0248](adr/0248-help-on-site-from-a-scanned-label.md),
+step 2). A freelancer's page has Help with kit: the number on the label, or
+the product's name, gives its set-up notes, its manual and what fixed it
+before, and leads on to reporting it broken with the number filled in. It
+says nothing of where kit is, its value, or who reported a fault.
+
+Checked: a server test of the look-up by number, product code and name, what
+it leaves out and the prefilled report; a browser test at phone size with
+scripts off. Both steps are done.
+
 ## 7 December 2026: help on site from a scanned label (step 1 of 2)
 
 Colly's pick from the gap analysis (B1, [ADR 0248](adr/0248-help-on-site-from-a-scanned-label.md)).

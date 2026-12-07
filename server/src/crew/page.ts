@@ -1091,6 +1091,15 @@ function addProductsBlock(base: string): string {
   </section>`
 }
 
+/** The way to help with kit on site (ADR 0248): its set-up notes, its manual and what fixed it before, from the number on its label. */
+function helpBlock(base: string): string {
+  return `<section id="help">
+    <h2>Help with kit</h2>
+    <a class="sheet-link" href="${base}/help">Look it up ›</a>
+    <p class="small">Set-up notes, the manual and what fixed it before, from the number on its label.</p>
+  </section>`
+}
+
 /** The way to report broken or missing kit (audit, 5 November 2026, finding 75), as their role allows. */
 function brokenBlock(base: string): string {
   return `<section id="broken">
@@ -1184,6 +1193,7 @@ ${d.demo ? `<p class="demo-bar" role="note"><span>Seeing it as <b>a freelancer</
   ${d.documents ?? ''}
 
   ${d.purchases === undefined ? '' : purchasesBlock(d.base, d.purchases)}
+  ${d.purchases === undefined ? '' : helpBlock(d.base)}
   ${d.purchases === undefined ? '' : brokenBlock(d.base)}
   ${d.purchases === undefined ? '' : addProductsBlock(d.base)}
 
