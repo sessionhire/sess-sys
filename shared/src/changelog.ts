@@ -28,6 +28,22 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.299.0',
+    date: '2026-12-07',
+    title: 'How much of the year each product was out, and the earnings list as a spreadsheet',
+    what: "Stock › Earnings now says how much of the last 12 months each product was out: its days out, counting one for each one of it for each day of a job, against the days all of it could have been out. Sort the list to see what was out most or least, and a product's page says it in days. A button under the list downloads it as a spreadsheet, in the order and with the filters you have set, with the days out beside what each product earned and what it would cost to replace.",
+    prs: [0],
+    adrs: [249],
+  },
+  {
+    version: '1.298.0',
+    date: '2026-12-07',
+    title: "A product's earnings on its own page",
+    what: "A product's page, under On jobs, has a new card for the office and directors: Earned. It says what the product has earned from hire in all, how that compares with what all of it would cost to replace, what it earned each year and on how many jobs, and lists the jobs it earned on with what it earned on each, latest first. Tap a job to open it; a job from Current RMS opens the past quote kept of it.",
+    prs: [0],
+    adrs: [249],
+  },
+  {
     version: '1.297.0',
     date: '2026-12-07',
     title: 'What each product has earned',
