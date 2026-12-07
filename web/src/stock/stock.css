@@ -483,3 +483,10 @@ body.native-scan #root { position: fixed; inset: var(--cam-band) 0 0 0; overflow
 /* A product's colour (ADR 0247): the field's hint, and its one-press move, as the length's. */
 .warehouse .colour-field small { display: block; }
 .warehouse .colour-field small .link { min-height: 44px; }
+
+/* Accessories the past quotes suggest (ADR 0245, step 3): the list's own rows, each with its two answers under it. */
+.accessory-ideas-block { display: grid; gap: var(--ds-space-2); margin-top: var(--ds-space-3); }
+.accessory-ideas-block h3, .accessory-ideas-of h3 { margin: 0; font-size: var(--text-body); }
+.accessory-ideas-of { display: grid; gap: var(--ds-space-1); margin-top: var(--ds-space-4); }
+.accessory-ideas li > small, .accessory-ideas li > .actions { flex-basis: 100%; }
+.accessory-ideas li > .actions { margin: var(--ds-space-1) 0 0; }

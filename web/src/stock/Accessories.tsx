@@ -6,6 +6,7 @@ import { ProductPicker } from '../ProductPicker.tsx'
 import { useAccess } from '../role.ts'
 import { Pending } from '../StatusPill.tsx'
 import { client } from '../sync.ts'
+import { ProductAccessoryIdeas } from './AccessoryIdeas.tsx'
 
 /**
  * A product's accessories on its page (ADR 0245): what goes out with each one, such as a speaker's stand, cable and
@@ -135,6 +136,7 @@ export function AccessoriesCard({ m, view, mayChange }: { m: ModelView; view: Vi
         </form>
       )}
       {!rows && <Refusal error={error} />}
+      {!rows && mayChange && <ProductAccessoryIdeas view={view} modelId={m.id} />}
       {!rows && mayChange && (
         <div className="actions">
           <button type="button" onClick={() => setRows((m.accessories ?? []).filter((a) => models.some((x) => x.id === a.modelId)).map((a) => ({ modelId: a.modelId, qty: String(a.qty), offered: a.offered, charged: a.charged })))}>

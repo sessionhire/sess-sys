@@ -3,6 +3,18 @@
 Newest first. Each entry says what changed, what was checked, and what is
 waiting on someone.
 
+## 7 December 2026: a starter list of accessories from past quotes (step 3 of 4)
+
+On Colly's "go with step 3" ([ADR 0245](adr/0245-kit-that-brings-its-accessories.md),
+step 3). The server reads its copy of Current RMS's quotes for which product
+went out under which, and suggests each pair seen on two quotes or more: on
+the product's Accessories card and, all together, on Stock › Packages. Add
+puts it on the product's list; Not an accessory drops it for good, with Undo.
+
+Checked: shared tests for the matching and the sums, a server test from the
+copy to the answer, and a browser test of adding and dropping in both places.
+Next, on Colly's go: swapping a product and its accessories following (step 4).
+
 ## 7 December 2026: accessories wherever kit is added (step 2 of 4)
 
 On Colly's "Proceed" ([ADR 0245](adr/0245-kit-that-brings-its-accessories.md),
