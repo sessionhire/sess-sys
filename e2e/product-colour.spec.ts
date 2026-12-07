@@ -84,3 +84,45 @@ test("a product's colour has its own field, is shown after the name, and is tidi
   await page.getByRole('tab', { name: 'Details' }).click()
   await expect(details.locator('.colour-fact dd b')).toHaveText('Silver')
 })
+
+test('another colour of a product is made from its page, and each says the other is there', async ({ browser }) => {
+  const id = tag()
+  const page = await (await browser.newContext({ viewport: phoneSize, deviceScaleFactor: shots ? 2 : 1 })).newPage()
+  await page.goto('/#stock')
+  await expect(page.locator('.conn')).toHaveText('Up to date')
+
+  // A product with no colour of its own: making another asks what this one is too.
+  await page.getByRole('button', { name: 'New product' }).click()
+  const form = page.locator('form').filter({ has: page.getByRole('button', { name: 'Add product' }) })
+  await form.getByLabel('Name', { exact: true }).fill(`Mic ${id}`)
+  await form.getByRole('button', { name: 'Add product' }).click()
+  await expect(page.getByRole('heading', { level: 1, name: `Mic ${id}` })).toBeVisible()
+  await page.getByRole('tab', { name: 'Details' }).click()
+  const details = page.getByRole('region', { name: 'Details' })
+  await details.getByRole('button', { name: 'More' }).click()
+  await page.getByRole('menuitem', { name: 'Another colour…' }).click()
+  const another = page.getByRole('form', { name: 'Another colour of it' })
+  await another.getByLabel("The new one's colour").fill('silver')
+  await another.getByRole('button', { name: 'Make it' }).click()
+  await expect(another.getByText(`Say what colour this Mic ${id} is too, so the two read apart.`)).toBeVisible()
+  await another.getByLabel("This one's colour").fill('black')
+  if (shots) await page.screenshot({ path: `${shots}/4-another-colour-phone.png` })
+  await another.getByRole('button', { name: 'Make it' }).click()
+
+  // The new one opens, in its colour; each page says the other is there.
+  await expect(page.getByRole('heading', { level: 1, name: `Mic ${id} Silver` })).toBeVisible()
+  await page.getByRole('tab', { name: 'Details' }).click()
+  await expect(details.locator('.colour-fact dd b')).toHaveText('Silver')
+  await expect(details.locator('.also-in')).toHaveText('Black (0 in all)')
+  if (shots) await page.screenshot({ path: `${shots}/5-also-in-phone.png` })
+  await details.locator('.also-in a').click()
+  await expect(page.getByRole('heading', { level: 1, name: `Mic ${id} Black` })).toBeVisible()
+  await expect(details.locator('.also-in')).toHaveText('Silver (0 in all)')
+
+  // Black again is refused.
+  await details.getByRole('button', { name: 'More' }).click()
+  await page.getByRole('menuitem', { name: 'Another colour…' }).click()
+  await another.getByLabel("The new one's colour").fill('Silver')
+  await another.getByRole('button', { name: 'Make it' }).click()
+  await expect(another.getByText(`There's already a product called Mic ${id} Silver.`)).toBeVisible()
+})

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { colourFromName, colourTidies, coloursToOffer, mergeProductsRefusal, model, nameWithLength, nameWithoutColour, productNameKey, sameProducts, tidyColour } from '../src/index.ts'
+import { otherColours, colourFromName, colourTidies, coloursToOffer, mergeProductsRefusal, model, nameWithLength, nameWithoutColour, productNameKey, sameProducts, tidyColour } from '../src/index.ts'
 
 // A product's own colour (ADR 0247), with names as the live stock list wrote them on 7 December 2026.
 describe("a product's colour", () => {
@@ -72,5 +72,19 @@ describe("a product's colour", () => {
     expect(mergeProductsRefusal(black, [white])).toMatch(/Different colours stay apart/)
     expect(mergeProductsRefusal(black, [named])).toBeUndefined()
     expect(sameProducts([black, white])).toEqual([])
+  })
+
+  it('finds the same thing in its other colours, of the same length', () => {
+    const all = [
+      { id: 'b5', name: 'Pipe & Drape', colour: 'Black', lengthM: 5 },
+      { id: 'w5', name: 'Pipe & Drape White', lengthM: 5 },
+      { id: 'b3', name: 'Pipe & Drape', colour: 'Black', lengthM: 3.5 },
+      { id: 'r5', name: 'Pipe & Drape', colour: 'Red', lengthM: 5, mistake: true },
+      { id: 'n5', name: 'Pipe & Drape', lengthM: 5 },
+      { id: 'x', name: 'Pipe & Drape Base plate small' },
+    ]
+    expect(otherColours(all[0]!, all).map((m) => m.id)).toEqual(['n5', 'w5'])
+    expect(otherColours(all[2]!, all)).toEqual([])
+    expect(otherColours(all[1]!, all).map((m) => m.id)).toEqual(['n5', 'b5'])
   })
 })
