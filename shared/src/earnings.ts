@@ -175,3 +175,44 @@ export const wholeEuros = (cents: number) => `€${Math.round(cents / 100).toLoc
 export function monthWords(day: string): string {
   return new Date(`${day}T12:00:00Z`).toLocaleDateString('en-IE', { month: 'long', year: 'numeric', timeZone: 'UTC' })
 }
+
+/** A job a product earned on, as its page names it: a job here, or an order in Current RMS. */
+export interface HireJob {
+  job: string
+  name: string
+  client: string
+  on: string | null
+  /** The job here, to open; or the order in Current RMS, with its number there. */
+  projectId?: string
+  rmsId?: number
+  number?: string
+}
+
+/** One product's earnings, for its own page (ADR 0249, step 2). */
+export interface ProductEarnings {
+  earned: ProductEarned
+  /** By the year the job started, latest first; jobs with no day said are left out of these and counted in `earned`. */
+  years: { year: string; cents: number; jobs: number }[]
+  /** Each job it earned on, latest first, with what it earned there. */
+  jobs: (HireJob & { cents: number })[]
+  today: string
+}
+
+export function productEarned(hires: readonly Hire[], jobs: ReadonlyMap<string, HireJob>, modelId: string, today: string): ProductEarnings {
+  const earned = productEarnings(hires, today)[0] ?? { modelId, earnedCents: 0, yearCents: 0, jobs: 0, firstOn: null, lastOn: null }
+  const byJob = new Map<string, number>()
+  for (const h of hires) byJob.set(h.job, (byJob.get(h.job) ?? 0) + h.cents)
+  const list = [...byJob].map(([job, cents]) => ({ ...(jobs.get(job) ?? { job, name: '', client: '', on: hires.find((h) => h.job === job)?.on ?? null }), cents: Math.round(cents) }))
+  // Latest first; a job with no day said goes last.
+  list.sort((a, b) => (b.on ?? '').localeCompare(a.on ?? '') || a.job.localeCompare(b.job))
+  const years = new Map<string, { year: string; cents: number; jobs: number }>()
+  for (const j of list) {
+    if (!j.on) continue
+    const year = j.on.slice(0, 4)
+    const y = years.get(year) ?? { year, cents: 0, jobs: 0 }
+    y.cents += j.cents
+    y.jobs++
+    years.set(year, y)
+  }
+  return { earned, years: [...years.values()].sort((a, b) => b.year.localeCompare(a.year)), jobs: list, today }
+}

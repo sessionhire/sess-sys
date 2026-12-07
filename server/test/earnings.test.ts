@@ -1,8 +1,8 @@
-import { newId, type CommandInput, type CommandName, type Earnings, type Mutation } from '@sh/shared'
+import { newId, type CommandInput, type CommandName, type Earnings, type Mutation, type ProductEarnings } from '@sh/shared'
 import { afterEach, expect, it } from 'vitest'
 import { buildApp } from '../src/app.ts'
 import { pgliteDb } from '../src/db.ts'
-import { earnings } from '../src/finance/earnings.ts'
+import { earnings, earningsOf } from '../src/finance/earnings.ts'
 
 /**
  * What each product has earned from hire (ADR 0249): the quotes accepted here and Current RMS's orders, each job once,
@@ -106,4 +106,21 @@ it('adds up what each product earned, from the quotes here and the orders in Cur
   const res = await app.inject({ url: '/api/earnings' })
   expect(res.statusCode).toBe(200)
   expect((res.json() as Earnings).products.map((p) => p.modelId)).toEqual(['desk', 'mic'])
+
+  // One product's own story (step 2): the jobs it earned on, latest first, each by its name and whose it was.
+  const desk = await earningsOf(db.reads, 'desk', '2026-12-07')
+  expect(desk.earned).toEqual({ modelId: 'desk', earnedCents: 58_000, yearCents: 18_000, jobs: 2, firstOn: '2024-03-10', lastOn: '2026-10-01' })
+  expect(desk.years).toEqual([
+    { year: '2026', cents: 18_000, jobs: 1 },
+    { year: '2024', cents: 40_000, jobs: 1 },
+  ])
+  expect(desk.jobs.map((j) => [j.job, j.name, j.on, j.cents, j.projectId, j.rmsId])).toEqual([
+    ['gala', 'gala', '2026-10-01', 18_000, 'gala', undefined],
+    ['rms:1', expect.any(String), '2024-03-10', 40_000, undefined, 1],
+  ])
+  const one = await app.inject({ url: '/api/earnings/mic' })
+  expect(one.statusCode).toBe(200)
+  expect((one.json() as ProductEarnings).jobs.map((j) => j.job)).toEqual(['rms:2'])
+  // A product that has never been out, or isn't one, has nothing to tell.
+  expect((await earningsOf(db.reads, 'nothing', '2026-12-07')).jobs).toEqual([])
 })

@@ -85,6 +85,25 @@ test('Stock › Earnings lists what each product earned beside its value', async
   await rows.nth(0).getByRole('link').click()
   await expect(office).toHaveURL(new RegExp(`#stock/product/desk-${id}`))
 
+  // On the product's own page, under the jobs it's on: what it earned, year by year, and the job it earned on (step 2).
+  await ready(office, `#stock/product/desk-${id}/jobs`)
+  const earned = office.getByRole('region', { name: 'Earned' })
+  await expect(earned).toContainText('€360 from hire on 1 job, before VAT and after discounts: 0.1 times what all 2 would cost to replace.')
+  await expect(earned.getByLabel('Year by year')).toContainText(`${day.slice(0, 4)} · 1 job`)
+  await expect(earned.locator('.job-list > li')).toHaveCount(1)
+  await expect(earned.locator('.job-list > li')).toContainText(`Gala ${id}`)
+  expect(await office.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true)
+  if (process.env.E2E_SHOTS) {
+    // Once the page has finished moving in.
+    await office.waitForTimeout(800)
+    await office.screenshot({ path: `${process.env.E2E_SHOTS}/2-product-earned-phone.png`, fullPage: true })
+  }
+  await earned.getByRole('link', { name: new RegExp(`Gala ${id}`) }).click()
+  await expect(office).toHaveURL(new RegExp(`#jobs/job-${id}`))
+  // A product that has never been out says so.
+  await ready(office, `#stock/product/fog-${id}/jobs`)
+  await expect(office.getByRole('region', { name: 'Earned' })).toContainText('Not on any job that went ahead yet.')
+
   // With no signal it says so, rather than showing nothing earned.
   await office.route('**/api/earnings', (route) => route.abort())
   await ready(office, '#stock/earnings')

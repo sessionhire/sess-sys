@@ -15,10 +15,12 @@ import {
   type ListSort,
   type ModelView,
   type ProductEarned,
+  type ProductEarnings,
   type View,
 } from '@sh/shared'
 import { useMemo, useState } from 'react'
 import { ShowAll } from '../Fold.tsx'
+import { Heading } from '../Icon.tsx'
 import { getJson, useAsked } from '../jobs/rms.ts'
 import { Top } from '../jobs/common.tsx'
 import { ListTools, useListChoices } from '../ListTools.tsx'
@@ -187,5 +189,65 @@ function EarningRows({ rows }: { rows: readonly Row[] }) {
         )
       })}
     </ul>
+  )
+}
+
+/**
+ * On a product's own page, under the jobs it's on (ADR 0249, step 2): what it has earned, year by year, and the jobs
+ * it earned on, latest first. For whoever sees money; anyone else sees nothing here. Asked of the server, so with no
+ * signal it says so.
+ */
+export function ProductEarningsCard({ m }: { m: ModelView }) {
+  const mayMoney = useAccess().can('money')
+  const asked = useAsked<ProductEarnings>(mayMoney, `earnings-${m.id}`, () => getJson(`/api/earnings/${encodeURIComponent(m.id)}`))
+  if (!mayMoney) return null
+  const data = asked.state === 'ready' ? asked.data : undefined
+  const times = data ? timesItsValue(data.earned.earnedCents, m.valueCents, m.total) : null
+  const row = (j: ProductEarnings['jobs'][number]) => (
+    <li key={j.job}>
+      <a className="job-row" href={j.projectId ? `#jobs/${encodeURIComponent(j.projectId)}` : `#jobs/money/current-rms/${j.rmsId}`}>
+        <div>
+          <b>{j.name || 'A job with no name'}</b>
+          <p>{[j.client, j.on && monthWords(j.on), j.rmsId !== undefined && `Current RMS ${j.number ?? ''}`.trim()].filter(Boolean).join(' · ')}</p>
+        </div>
+        <div className="side">
+          <small>{wholeEuros(j.cents)}</small>
+        </div>
+      </a>
+    </li>
+  )
+  return (
+    <section className="card" aria-label="Earned" aria-busy={asked.state === 'loading'}>
+      <Heading icon="trend">Earned</Heading>
+      {asked.state === 'loading' && <p className="hint">Adding it up…</p>}
+      {asked.state === 'offline' && <p className="hint">Earnings are added up on the server, so they need signal. Try again when you have it.</p>}
+      {asked.state === 'gone' && <p className="alert">{asked.error}</p>}
+      {data && data.jobs.length === 0 && <p className="empty">Not on any job that went ahead yet.</p>}
+      {data && data.jobs.length > 0 && (
+        <>
+          <p className="hint">
+            <b>{wholeEuros(data.earned.earnedCents)}</b> from hire on {plural(data.earned.jobs, 'job')}, before VAT and after discounts
+            {times !== null ? `: ${timesWords(times)} what ${m.total === 1 ? 'it' : `all ${m.total.toLocaleString('en-IE')}`} would cost to replace.` : !m.valueCents ? '. It has no replacement value to set that beside.' : '. None are counted, so there is no value to set that beside.'}
+          </p>
+          <dl className="facts money-facts" aria-label="Year by year">
+            {data.years.map((y) => (
+              <div key={y.year}>
+                <dt>
+                  {y.year} <small>· {plural(y.jobs, 'job')}</small>
+                </dt>
+                <dd>{wholeEuros(y.cents)}</dd>
+              </div>
+            ))}
+          </dl>
+          <ul className="job-list">{data.jobs.slice(0, 5).map(row)}</ul>
+          {data.jobs.length > 5 && (
+            <details>
+              <summary>{data.jobs.length - 5} more</summary>
+              <ul className="job-list">{data.jobs.slice(5).map(row)}</ul>
+            </details>
+          )}
+        </>
+      )}
+    </section>
   )
 }

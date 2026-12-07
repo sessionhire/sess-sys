@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { productEarnings, productFinder, quoteHires, rmsHires, timesItsValue, timesWords, yearBefore, type QuoteLine } from '../src/index.ts'
+import { productEarned, productEarnings, productFinder, quoteHires, rmsHires, timesItsValue, timesWords, yearBefore, type HireJob, type QuoteLine } from '../src/index.ts'
 
 /** What each product has earned from hire (ADR 0249). */
 describe('what each product has earned', () => {
@@ -108,5 +108,37 @@ describe('what each product has earned', () => {
       null
     )
     expect(hires).toEqual([{ modelId: 'desk', job: 'job-b', on: null, cents: 15_000 }])
+  })
+
+  it("tells one product's own story: year by year, and the jobs it earned on, latest first", () => {
+    const jobs = new Map<string, HireJob>([
+      ['rms:1', { job: 'rms:1', name: 'Spring tour', client: 'Acme', on: '2024-03-10', rmsId: 1, number: '0101' }],
+      ['gala', { job: 'gala', name: 'Gala', client: 'Bright', on: '2026-10-01', projectId: 'gala' }],
+    ])
+    const told = productEarned(
+      [
+        { modelId: 'desk', job: 'rms:1', on: '2024-03-10', cents: 40_000 },
+        { modelId: 'desk', job: 'gala', on: '2026-10-01', cents: 10_000.4 },
+        // Two lines of one job are one job, with what both came to.
+        { modelId: 'desk', job: 'gala', on: '2026-10-01', cents: 8_000.4 },
+        // A job nothing is known about still counts, last, and in no year.
+        { modelId: 'desk', job: 'rms:9', on: null, cents: 500 },
+      ],
+      jobs,
+      'desk',
+      '2026-12-07'
+    )
+    expect(told.earned).toEqual({ modelId: 'desk', earnedCents: 58_501, yearCents: 18_001, jobs: 3, firstOn: '2024-03-10', lastOn: '2026-10-01' })
+    expect(told.years).toEqual([
+      { year: '2026', cents: 18_001, jobs: 1 },
+      { year: '2024', cents: 40_000, jobs: 1 },
+    ])
+    expect(told.jobs).toEqual([
+      { job: 'gala', name: 'Gala', client: 'Bright', on: '2026-10-01', projectId: 'gala', cents: 18_001 },
+      { job: 'rms:1', name: 'Spring tour', client: 'Acme', on: '2024-03-10', rmsId: 1, number: '0101', cents: 40_000 },
+      { job: 'rms:9', name: '', client: '', on: null, cents: 500 },
+    ])
+    // Never out: nothing earned, and nothing to list.
+    expect(productEarned([], jobs, 'fog', '2026-12-07')).toEqual({ earned: { modelId: 'fog', earnedCents: 0, yearCents: 0, jobs: 0, firstOn: null, lastOn: null }, years: [], jobs: [], today: '2026-12-07' })
   })
 })

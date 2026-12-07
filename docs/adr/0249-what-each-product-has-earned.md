@@ -66,3 +66,13 @@ under a name the list doesn't have.
 1. The view on Stock (this ADR's first PR).
 2. On each product's page: what it has earned, year by year, and the jobs it was on.
 3. Days out against days owned, and the list as a download.
+
+## Step 2: on the product's own page
+
+On a product's page, under the jobs it's on (`#stock/product/<id>/jobs`), a card named Earned, for whoever sees money:
+what it has earned in all, set beside what all of it would cost to replace, then year by year (the year a job started,
+with how many jobs), then the jobs it earned on, latest first, each with what this product earned on it. The first
+five jobs show; the rest are folded under "N more". A job here opens the job; an order in Current RMS opens the past
+quote the app keeps of it. It is counted exactly as the list is (the same code reads the hires), asked of the server
+when the tab is opened (`GET /api/earnings/<product>`), and kept nowhere. A product merged into another shows its
+earnings on the one it became.

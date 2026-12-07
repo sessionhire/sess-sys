@@ -3,6 +3,16 @@
 Newest first. Each entry says what changed, what was checked, and what is
 waiting on someone.
 
+## 7 December 2026: a product's earnings on its own page (step 2 of 3)
+
+Step 2 of [ADR 0249](adr/0249-what-each-product-has-earned.md), on Colly's
+"proceed with all remaining steps". A product's page has an Earned card under
+the jobs it's on, for whoever sees money: what it has earned in all beside
+what it would cost to replace, year by year, and the jobs it earned on with
+what it earned on each, latest first. A job opens the job; a Current RMS
+order opens the past quote. Step 3 (days out against days owned, and a
+download) is next.
+
 ## 7 December 2026: what each product has earned (step 1 of 3)
 
 Gap A1 of the gap analysis of 6 December, on Colly's "Do product earnings"
