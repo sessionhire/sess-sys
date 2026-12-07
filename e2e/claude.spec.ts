@@ -61,11 +61,13 @@ test.beforeAll(async () => {
     req.on('data', (c) => (body += c))
     req.on('end', () => {
       if (req.method !== 'POST' || !req.url?.startsWith('/v1/messages')) return res.writeHead(404).end()
-      const sent = JSON.parse(body) as { model: string; system: string; messages: { content: string }[] }
-      asked.push({ system: sent.system, user: sent.messages[0]!.content })
+      const sent = JSON.parse(body) as { model: string; system: string | { text: string }[]; messages: { content: string }[] }
+      // The stock list goes as a block of its own, ahead of the rest (ADR 0246).
+      const system = typeof sent.system === 'string' ? sent.system : sent.system.map((b) => b.text).join('\n')
+      asked.push({ system, user: sent.messages[0]!.content })
       // The to-do list names the first job in the facts, by its id.
       const job = sent.messages[0]!.content.match(/"jobId":"([^"]+)","job":"([^"]+)"/)
-      const answer = sent.system.includes('writing the to-do list')
+      const answer = system.includes('writing the to-do list')
         ? { summary: 'One quote to chase.', items: [{ jobId: job?.[1] ?? '', where: 'quote', title: `Chase the quote for ${job?.[2] ?? 'the job'}`, why: 'Sent over a week ago with no answer.' }, { jobId: 'not-a-job', where: 'crew', title: 'Book a lighting tech', why: '' }] }
         : reading
       res.writeHead(200, { 'content-type': 'application/json' }).end(
