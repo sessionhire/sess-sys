@@ -32,7 +32,7 @@ export const CHANGELOG: readonly Release[] = [
     date: '2026-12-07',
     title: 'Colours of a product side by side',
     what: "A product's page now says which other colours the same thing comes in, such as Also in White, with how many there are, and each opens that one. More › Another colour… makes the same product in another colour in one go: same name, length, department, category, sizes, tests, value, price a day and accessories, with its own counts and items. If the product had no colour of its own yet, it asks for that too, so the two read apart. Every product picker, on quotes, kit lists and packages, now shows each product with its colour and length, so two colours of one thing are never two offers of the same name.",
-    prs: [0],
+    prs: [541],
     adrs: [247],
   },
   {
