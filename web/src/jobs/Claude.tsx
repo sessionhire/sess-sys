@@ -6,6 +6,7 @@ import {
   changeWords,
   euroText,
   matcherFor,
+  stockList,
   money,
   plural,
   withModel,
@@ -63,6 +64,8 @@ export function pricingOf(view: View): Pricing {
     rolePrice: view.money.rolePrice,
     roles: view.money.roles.map((r) => r.role),
     byListId: (listId) => models.find((x) => x.listId === listId && !x.mistake)?.id,
+    // The product Claude picked from the stock list it was shown (ADR 0246).
+    byName: stockList(models).byName,
   }
 }
 
