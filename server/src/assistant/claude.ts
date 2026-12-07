@@ -16,6 +16,11 @@ export interface Asked {
   images?: { type: 'image/jpeg' | 'image/png' | 'image/webp'; data: string }[]
   /** How many web searches it may make (ADR 0203); none when left out. */
   searches?: number
+  /**
+   * The company's stock list, to pick kit from (ADR 0246): sent ahead of `system` and kept at Anthropic for the next
+   * ask, as it reads the same until a product changes. Left out, or "", when there's none to send.
+   */
+  stock?: string
   /** The system prompt is the same from one ask to the next, so it's kept at Anthropic for the next, at a tenth of the price. */
   cacheSystem?: boolean
 }
@@ -55,7 +60,7 @@ export interface ClaudeConfig {
 /** Anthropic's API, asked once with a retry or two for a busy moment; a minute and a half at most. */
 export function anthropicAsk(apiKey: string, model: string): Ask {
   const client = new Anthropic({ apiKey, maxRetries: 2, timeout: 90_000 })
-  return async ({ system, user, schema, maxTokens, images, searches, cacheSystem }) => {
+  return async ({ system, user, schema, maxTokens, images, searches, cacheSystem, stock }) => {
     // Words alone go as they always did; photos go first, then the words.
     const content: string | Anthropic.ContentBlockParam[] = images?.length
       ? [...images.map((i): Anthropic.ImageBlockParam => ({ type: 'image', source: { type: 'base64', media_type: i.type, data: i.data } })), { type: 'text', text: user }]
@@ -69,7 +74,7 @@ export function anthropicAsk(apiKey: string, model: string): Ask {
       res = await client.messages.create({
         model,
         max_tokens: maxTokens,
-        system: cacheSystem ? [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }] : system,
+        system: systemOf(system, cacheSystem, stock),
         messages,
         ...(tools.length ? { tools } : {}),
         // Low effort: reading an enquiry into lines is quick work, and the office is waiting on the screen.
@@ -94,4 +99,14 @@ export function anthropicAsk(apiKey: string, model: string): Ask {
       throw new NoAnswer('Claude’s answer couldn’t be read. Try again.', used)
     }
   }
+}
+
+/** What Claude is told: the stock list first, kept for the next ask, then the rest, kept too when asked. */
+function systemOf(system: string, cache: boolean | undefined, stock: string | undefined): string | Anthropic.TextBlockParam[] {
+  const kept = { cache_control: { type: 'ephemeral' as const } }
+  if (!stock) return cache ? [{ type: 'text', text: system, ...kept }] : system
+  return [
+    { type: 'text', text: stock, ...kept },
+    { type: 'text', text: system, ...(cache ? kept : {}) },
+  ]
 }

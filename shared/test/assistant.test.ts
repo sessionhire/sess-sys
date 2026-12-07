@@ -7,6 +7,7 @@ import {
   enquiryReading,
   enquirySuggestions,
   matcherFor,
+  stockList,
   suggestionLine,
   withModel,
   type AssistantStatus,
@@ -56,6 +57,31 @@ describe('an enquiry read by Claude', () => {
     // Choosing a product follows its name and price; choosing none goes back to the words.
     expect(withModel(pricing, haze!, 'spiider')).toMatchObject({ what: 'Robe Spiider', modelId: 'spiider', cents: undefined })
     expect(withModel(pricing, y10!, null)).toMatchObject({ what: 'Y10P', modelId: null, cents: undefined, rate: null })
+  })
+
+  it('takes the product Claude picked from the stock list first, and matches the words when it picked none (ADR 0246)', () => {
+    const list = stockList([...STOCK, { id: 'old', name: 'Shure SM58', department: 'audio' as const, mistake: true }, { id: 'xlr', name: 'XLR cable', department: 'audio' as const, lengthM: 10 }])
+    expect(list.lines).toEqual(['Audio: d&b Y10P; Shure SM58; XLR cable 10 m', 'Lighting: Robe Spiider'])
+    const p = { ...pricing, byName: list.byName }
+    const [tops, mics, haze, odd] = enquirySuggestions(
+      read({
+        kit: [
+          { qty: 8, what: 'Line array tops', department: 'audio', product: 'd&b y10p' },
+          { qty: 4, what: 'SM58 mics', department: 'audio', product: '' },
+          { qty: 1, what: 'Hazer', department: 'lighting' },
+          { qty: 1, what: 'Mirror ball', department: 'lighting', product: 'Mirror ball 50cm' },
+        ],
+      }),
+      p,
+      3
+    )
+    expect(tops).toMatchObject({ what: 'd&b Y10P', said: 'Line array tops', modelId: 'y10p', how: 'name', cents: 4_000, rate: 'week3' })
+    expect(mics).toMatchObject({ modelId: 'sm58', cents: 1_000 })
+    expect(haze).toMatchObject({ what: 'Hazer', modelId: null, how: 'none' })
+    // A name that isn't on the list is quoted as asked.
+    expect(odd).toMatchObject({ what: 'Mirror ball', modelId: null })
+    // An answer from before the stock list was sent reads as having picked none.
+    expect(enquiryReading.parse({ kit: [{ qty: 1, what: 'Y10P', department: 'audio' }] }).kit[0]!.product ?? '').toBe('')
   })
 
   it('names crew as the company does, priced by role, and charges the rest once', () => {
