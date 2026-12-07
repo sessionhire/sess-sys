@@ -3,6 +3,23 @@
 Newest first. Each entry says what changed, what was checked, and what is
 waiting on someone.
 
+## 7 December 2026: kit that brings its accessories (step 1 of 4)
+
+Colly said to start on item A4 of the gap analysis, and chose that each
+accessory says for itself whether it's included or charged
+([ADR 0245](adr/0245-kit-that-brings-its-accessories.md)). A product's page
+has an Accessories card: what goes out with each one, how many, always or
+offered, included or charged. Put on a quote, the product brings the ones
+that always come as lines under its own, their count following its count,
+and names the rest to add in a press. They print under it and are kit of
+their own for the kit check, the job's kit list and the pick list.
+
+Checked: shared tests for the list, the price asked for and what a quote
+wants; server tests for keeping, removing, a mistake and combining; a
+browser test at phone size from the product's page to the printed quote.
+Waiting on Colly: the go for step 2, the same on the Kit tab, at the pick
+list and inside packages.
+
 ## 7 December 2026: a function test after every job (step 2 of 2)
 
 On Colly's go, a product can need a function test each time it comes back from

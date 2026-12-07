@@ -85,14 +85,17 @@ export function quoteKit(job: Pick<JobView, 'id' | 'span' | 'prepDays' | 'return
 }
 
 /** How many of each product a quote's lines want from our own stock: a kit line's, less those hired in, and each package's pieces. */
-/** The lines under a rack's line on a quote (ADR 0116): what's built into it, which goes where the rack goes. */
-export function inRacks<L extends { id?: string; modelId?: string | null; under?: string | null }>(lines: readonly L[]): Set<L> {
+/**
+ * The lines under a rack's line on a quote (ADR 0116): what's built into it, which goes where the rack goes. Not a
+ * product's accessories (ADR 0245), which are under its line too but are picked and counted on their own.
+ */
+export function inRacks<L extends { id?: string; modelId?: string | null; under?: string | null; accessory?: number }>(lines: readonly L[]): Set<L> {
   const racks = new Set(lines.filter((l) => l.modelId && !l.under && l.id).map((l) => l.id))
-  return new Set(lines.filter((l) => l.under && racks.has(l.under)))
+  return new Set(lines.filter((l) => l.under && !l.accessory && racks.has(l.under)))
 }
 
 export function quoteWants(
-  lines: readonly { id?: string; kind: string; modelId?: string | null; qty: number; subhireQty?: number; packageId?: string; under?: string | null }[],
+  lines: readonly { id?: string; kind: string; modelId?: string | null; qty: number; subhireQty?: number; packageId?: string; under?: string | null; accessory?: number }[],
   packageItems: (packageId: string) => readonly { modelId: string; qty: number }[] | undefined
 ): Map<string, number> {
   const wanted = new Map<string, number>()
@@ -125,7 +128,7 @@ export interface KitToAdd {
  * kit on the list that isn't on the quote, or more of it, stays, since the list is the warehouse's to change.
  */
 export function kitFromQuote(
-  lines: readonly { id?: string; kind: string; modelId?: string | null; qty: number; subhireQty?: number; supplier?: string; packageId?: string; under?: string | null }[],
+  lines: readonly { id?: string; kind: string; modelId?: string | null; qty: number; subhireQty?: number; supplier?: string; packageId?: string; under?: string | null; accessory?: number }[],
   packageItems: (packageId: string) => readonly { modelId: string; qty: number }[] | undefined,
   kit: readonly { modelId: string; qty: number; subhireQty: number }[]
 ): KitToAdd[] {

@@ -514,6 +514,11 @@ const MIGRATIONS: string[] = [
   ALTER TABLE models ADD COLUMN IF NOT EXISTS function_after_job boolean NOT NULL DEFAULT false;
   ALTER TABLE models ADD COLUMN IF NOT EXISTS function_after_job_from timestamptz;
   `,
+  // A product's accessories (ADR 0245): what goes out with each one, how many, and whether each always comes or is offered,
+  // included or charged. One list, read and written whole from the product's page, so it's kept as it is given.
+  `
+  ALTER TABLE models ADD COLUMN IF NOT EXISTS accessories jsonb NOT NULL DEFAULT '[]';
+  `,
 ]
 
 export const STOCK: Module = { versionTable: 'stock_schema_version', migrations: MIGRATIONS }

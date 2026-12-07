@@ -1578,3 +1578,7 @@ dialog.screen-sheet .screen-answer > h3 { margin: 0; font-size: var(--text-pill)
   .wiring-paper .hint, .wiring-paper .wire-runs small, .wiring-paper .wire-notes { color: #444; font-size: 8.5pt; }
   .wiring-paper .warn-line { background: none; color: #000; border: 1pt solid #000; padding: 3pt 5pt; }
 }
+
+/* What else goes with a line's product (ADR 0245): named under it, each a press to add. */
+.quote-screen .accessory-offers { display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--ds-space-3); row-gap: 0; }
+.app .quote-screen .accessory-offers button.link { min-height: 44px; }

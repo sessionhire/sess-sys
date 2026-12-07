@@ -159,6 +159,7 @@ const CHECKED: Partial<Record<CommandName, Checked>> = {
       powerLimitA: 'power limit',
       rackPart: 'rack part setting',
       panel: 'panel size',
+      accessories: 'accessories',
     },
     what: named('product'),
   },

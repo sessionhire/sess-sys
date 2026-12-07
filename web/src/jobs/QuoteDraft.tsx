@@ -13,6 +13,10 @@ import {
   irishToday,
   linesByGroup,
   linesUnder,
+  headsKit,
+  accessoriesOf,
+  type Accessory,
+  type ModelView,
   groupBands,
   orderGroups,
   moveLine,
@@ -78,7 +82,7 @@ import { MailOnQuote, useClaude, type Advice, type Offered } from './Claude.tsx'
 import { FromPastGig } from './PastJobs.tsx'
 import { useLastCharged } from './rms.ts'
 import { QuotePill } from './QuoteStatus.tsx'
-import { checkLine, num, sameLine, toDraft, type LineDraft } from './lineDraft.ts'
+import { changeLine, checkLine, num, sameLine, toDraft, type LineDraft } from './lineDraft.ts'
 import { matchKitToQuote } from './Kit.tsx'
 import { GroupDiscount, KitNote, LastCharged, lastOf, LineEditor, linesShort, LineSummary, rmsNames, ScreenRow, UnitBox } from './QuoteLine.tsx'
 import { OrderedList } from './BoardOrder.tsx'
@@ -330,7 +334,8 @@ export function Draft({ q, view, job, onPrint, printing }: { q: QuoteView; view:
   const [touched, setTouched] = useState<ReadonlySet<string>>(() => new Set(kept ? [...kept.lines.map((l) => l.id), ...TERM_KEYS] : []))
   const touch = (k: string) => setTouched((s) => (s.has(k) ? s : new Set(s).add(k)))
   const { run, error, refuse } = useAct()
-  const set = (id: string, changes: Partial<LineDraft>) => setLines((ls) => ls.map((l) => (l.id === id ? { ...l, ...changes } : l)))
+  // How many of a product changing takes its accessories with it (ADR 0245).
+  const set = (id: string, changes: Partial<LineDraft>) => setLines((ls) => changeLine(ls, id, changes))
 
   // Two people on one draft (ADR 0113). `opened` is the draft as this device's typing began from: when the draft changes
   // elsewhere, what wasn't touched here takes the change, and what was is kept, so neither person's work is lost. A line
@@ -610,6 +615,51 @@ export function Draft({ q, view, job, onPrint, printing }: { q: QuoteView; view:
     openLine(id)
     setAdding(undefined)
   }
+  // An accessory's line under its product's (ADR 0245): how many for each one times how many of the product, out for the
+  // same days. Included in the product's price, at nothing, unless it's charged, when it's at its own price from the list.
+  const accessoryLine = (head: LineDraft, a: Accessory & { model: ModelView }): LineDraft => {
+    const cents = a.charged ? m.productPrice(a.modelId) : undefined
+    const rate = a.charged ? m.productRate(a.modelId) : undefined
+    const each = Math.max(1, Math.round(num(head.qty)) || 1)
+    return {
+      id: newId(),
+      kind: 'kit',
+      what: nameWithLength(a.model),
+      ref: null,
+      modelId: a.modelId,
+      group: DEPARTMENT_LABELS[a.model.department],
+      qty: String(Math.min(10_000, a.qty * each)),
+      days: String(days),
+      out: String(days),
+      price: cents ? euroText(cents) : '',
+      vat: STANDARD_VAT,
+      per: 'day',
+      rate: rate && rate !== 'daily' ? rate : null,
+      discount: '',
+      packageId: null,
+      includes: '',
+      subhire: '',
+      supplier: '',
+      cost: '',
+      under: head.id,
+      accessory: a.qty,
+      ...(!a.charged || cents === 0 ? { included: true } : {}),
+    }
+  }
+  // The accessories of a line's product that aren't under it: the ones that are only offered, and any taken off since.
+  const accessoriesLeft = (l: LineDraft, under: readonly LineDraft[]) =>
+    l.kind === 'kit' && l.modelId && !l.under ? accessoriesOf(view.warehouse.models.find((x) => x.id === l.modelId), view.warehouse.models).filter((a) => !under.some((u) => u.modelId === a.modelId)) : []
+  const addAccessory = (head: LineDraft, a: Accessory & { model: ModelView }) => {
+    setLines((ls) => {
+      if (ls.length >= MAX_LINES || ls.some((x) => x.under === head.id && x.modelId === a.modelId)) return ls
+      const now = ls.find((x) => x.id === head.id)
+      if (!now) return ls
+      // After the last line under it, so it's listed with the rest of what comes with it.
+      const at = ls.reduce((n, x, i) => (x.id === head.id || x.under === head.id ? i : n), -1)
+      return [...ls.slice(0, at + 1), accessoryLine(now, a), ...ls.slice(at + 1)]
+    })
+    setShownSets((now) => new Set(now).add(head.id))
+  }
   const addKit = (modelId: string, count = 1) => {
     const model = view.warehouse.models.find((x) => x.id === modelId)
     if (!model) return
@@ -649,6 +699,12 @@ export function Draft({ q, view, job, onPrint, printing }: { q: QuoteView; view:
         return [...ls, ...kids].slice(0, MAX_LINES)
       })
     }
+    // Its accessories (ADR 0245), the ones that always come, as lines under its own, after anything built into it.
+    setLines((ls) => {
+      const head = ls.findLast((l) => l.modelId === modelId && !l.under)
+      if (!head || ls.some((l) => l.under === head.id && l.accessory)) return ls
+      return [...ls, ...accessoriesOf(model, view.warehouse.models).filter((a) => !a.offered).map((a) => accessoryLine(head, a))].slice(0, MAX_LINES)
+    })
   }
   // A package (ADR 0087) is a shortcut for adding its kit (ADR 0116): its line, named for it, and each product it holds as a
   // line under it, to change for this job. A package with its own price is charged at that, with its kit included; one
@@ -962,10 +1018,23 @@ export function Draft({ q, view, job, onPrint, printing }: { q: QuoteView; view:
     const included = !!done && !needsPrice(done, good) && done.unitCents === 0 && !!l.under
     const kit = done && (done.kind === 'crew' ? <CrewNote l={done} crew={view.crew} job={job} today={today} full={open === l.id} /> : <KitNote l={done} checks={checks} items={under.length ? undefined : m.package(l.packageId ?? '')?.items} names={(id) => shownName(view.warehouse.models.find((x) => x.id === id))} onHire={l.modelId ? (k) => hireIn(l, k) : undefined} full={open === l.id} span={job.span} />)
     const cost = done ? costOf(done) : undefined
+    // What else goes with its product (ADR 0245), each a press to add under it.
+    const left = accessoriesLeft(l, under)
+    const offers = left.length > 0 && (
+      <p className="kit-note hint accessory-offers">
+        <span>Goes with it:</span>
+        {left.map((a) => (
+          <button key={a.modelId} type="button" className="link" onClick={() => addAccessory(l, a)} aria-label={`Line ${n}: add ${a.qty * Math.max(1, Math.round(num(l.qty)) || 1)} × ${nameWithLength(a.model)}`}>
+            Add {(a.qty * Math.max(1, Math.round(num(l.qty)) || 1)).toLocaleString('en-IE')} × {nameWithLength(a.model)}
+          </button>
+        ))}
+      </p>
+    )
     return open !== l.id ? (
       <div key={l.id} className="quote-line-row">
         <LineSummary l={l} n={n} done={done} onOpen={() => openLine(l.id)} focus={shut === l.id} total={setTotal} included={included} heads={under.length > 0} margin={done && !included ? markOf(done) : undefined} set={(ch) => set(l.id, ch)} fault={c.fault} left={touched.has(l.id)} onLeave={() => touch(l.id)} />
         {kit}
+        {offers}
       </div>
     ) : (
       <div key={l.id} className="quote-line-row open">
@@ -984,7 +1053,12 @@ export function Draft({ q, view, job, onPrint, printing }: { q: QuoteView; view:
             setOpen(undefined)
           }}
           onLeave={() => touch(l.id)}
-          kit={kit}
+          kit={
+            <>
+              {kit}
+              {offers}
+            </>
+          }
           last={<LastCharged found={lastOf(last, namesOf(l))} n={n} price={l.price} onUse={(cents) => set(l.id, { price: euroText(cents) })} />}
           cost={cost}
           boss={boss}
@@ -1164,7 +1238,8 @@ export function Draft({ q, view, job, onPrint, printing }: { q: QuoteView; view:
                 <div key={l.id} className="quote-set">
                   {row(l, under)}
                   <button type="button" className="link quiet set-toggle" aria-expanded={shown} onClick={() => toggleSet(l.id)}>
-                    {shown ? 'Hide what’s in it' : `What’s in it (${plural(under.length, 'line')})`}
+                    {/* A package's kit is in it; a product's accessories (ADR 0245) come with it. */}
+                    {headsKit(l) || !under.some((u) => u.accessory) ? (shown ? 'Hide what’s in it' : `What’s in it (${plural(under.length, 'line')})`) : shown ? 'Hide what comes with it' : `What comes with it (${plural(under.length, 'line')})`}
                   </button>
                   {shown && <div className="set-lines">{under.map((u) => row(u))}</div>}
                 </div>

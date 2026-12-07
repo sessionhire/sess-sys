@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.288.0',
+    date: '2026-12-07',
+    title: 'Kit that brings its accessories',
+    what: 'A product can now have accessories: what goes out with each one, such as a speaker\'s stand, cable and cover. Set them on the product\'s page, on the new Accessories card: which product, how many for each one, whether it always comes or is only offered, and whether it\'s included in the price or charged at its own price from the price list. Add the product to a quote and the ones that always come are listed under it, as a package\'s kit is, and change with it: six speakers bring six stands. The ones that are offered are named under the line, each a press to add. They print under the product on the quote, and the warehouse sees them as kit to pick.',
+    prs: [0],
+    adrs: [245],
+  },
+  {
     version: '1.287.0',
     date: '2026-12-07',
     title: 'A function test after every job',

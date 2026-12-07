@@ -7,7 +7,7 @@ import { getPackage, getProductPrice, getQuote } from '../finance/store.ts'
 import { getProject } from '../projects/store.ts'
 import { getCount } from './counts.ts'
 import { getFault } from './faults.ts'
-import { adjust } from './handlers.ts'
+import { adjust, moveAccessories } from './handlers.ts'
 import { getKitLine } from './kit.ts'
 import { getMovement } from './moves.ts'
 import { getSlot } from './racks.ts'
@@ -165,6 +165,14 @@ export const mergeProductHandlers = {
     await moveCabling(ctx, into.id, ids)
     await moveCounts(ctx, into.id, ids)
     await movePhoto(ctx, into.id, ids)
+    // Accessories (ADR 0245): where one of them was another product's, the kept one is; and the kept one, with none of its
+    // own, takes the first of theirs that has some.
+    await moveAccessories(ctx, ids, into.id)
+    if (!into.accessories?.length) {
+      const theirs = from.find((f) => f.accessories?.length)?.accessories?.filter((x) => x.modelId !== into.id && !ids.includes(x.modelId))
+      if (theirs?.length) await tx.query('UPDATE models SET accessories = $2 WHERE id = $1', [into.id, JSON.stringify(theirs)])
+    }
+    await tx.query(`UPDATE models SET accessories = '[]' WHERE id = ANY($1::text[])`, [ids])
 
     // The kept one, filled in from the others where it has nothing, their names among its other names.
     const one = mergedProduct(into, from, a.keep)

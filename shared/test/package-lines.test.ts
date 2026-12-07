@@ -104,3 +104,31 @@ describe('a line given as included (audit of the quote flow, 8 November 2026, fi
     expect(lines.filter((l) => needsPrice(l, lines)).map((l) => l.id)).toEqual(['desk'])
   })
 })
+
+describe('a product with its accessories under it (ADR 0245)', () => {
+  const lines = [
+    line({ id: 'speaker', modelId: 'y10p', qty: 4, unitCents: 4_000 }),
+    line({ id: 'stand', modelId: 'stand', qty: 4, under: 'speaker', accessory: 1, included: true }),
+    line({ id: 'cable', modelId: 'nl4', qty: 8, under: 'speaker', accessory: 2 }),
+  ]
+  it('wants each accessory as kit of its own, as it does not what is built into a rack', () => {
+    expect([...inRacks(lines)]).toEqual([])
+    expect([...quoteWants(lines, () => undefined)]).toEqual([
+      ['y10p', 4],
+      ['stand', 4],
+      ['nl4', 8],
+    ])
+    expect(kitFromQuote(lines, () => undefined, []).map((k) => [k.modelId, k.qty])).toEqual([
+      ['y10p', 4],
+      ['stand', 4],
+      ['nl4', 8],
+    ])
+  })
+  it('asks for the price of an accessory that is charged and has none, not of one that is included', () => {
+    expect(lines.filter((l) => needsPrice(l, lines)).map((l) => l.id)).toEqual(['cable'])
+  })
+  it('comes to the product and what its charged accessories come to', () => {
+    const priced = lines.map((l) => (l.id === 'cable' ? { ...l, unitCents: 500 } : l))
+    expect(setCents(priced[0]!, priced)).toBe(4 * 4_000 + 8 * 500)
+  })
+})
