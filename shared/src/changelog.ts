@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.296.0',
+    date: '2026-12-07',
+    title: 'Help with kit from a freelancer’s link',
+    what: "Freelancers now get the same help on site from their own link, with no sign-in. Their page has Help with kit: they type the number on the label, or the product's name when there's no label, and see its set-up notes, Open the manual and what fixed it before. From there one press takes them on to telling the warehouse it's broken or missing, with the number already filled in. It shows nothing of where kit is kept, what it's worth, or who reported a fault.",
+    prs: [547],
+    adrs: [248],
+  },
+  {
     version: '1.295.0',
     date: '2026-12-07',
     title: 'Help on site when you scan a label',

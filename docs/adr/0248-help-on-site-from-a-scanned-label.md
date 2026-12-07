@@ -35,12 +35,29 @@ fault (its repair notes) and read by nobody again once it was closed.
    card says where the manual opens and that it needs a signal, so nobody presses it in a basement and waits.
 6. **Combining products** keeps the kept one's manual and notes, and takes the other's where it has none.
 
+## Step 2: freelancers, from their link
+
+Freelancers have no sign-in, no stock list and no camera scan ([ADR 0108](0108-the-purchase-list-on-a-freelancers-link.md)),
+and only the contact on the day sees a job's kit on the call sheet ([ADR 0021](0021-call-sheets.md)). So the help comes
+by the road they already report broken kit by:
+
+7. **Help with kit on their page** opens `/f/<token>/help`: the number on the label, or with no label the product's
+   name, gives the product's set-up notes, Open the manual and Gone wrong before. A product's own code (as on a bag of
+   cables) works as a number; part of a name works, and when several products match each is offered to pick.
+8. **It's a read, so the form is a GET**: the address can be kept and going back works. Nothing matched is said under
+   the field it's about, with what was typed still in it.
+9. **It says only what helps.** Not where the item is, its serial, its value, the office's notes or which job it's on.
+   A past fix says what was wrong and what was done, and never who reported it: a report made from someone's link
+   starts with their name, which is taken off here.
+10. **On to reporting it**: the help ends with "It's broken or missing: tell the warehouse", which opens the report
+    with the number already in it.
+
 ## What it doesn't do yet
 
-- **Freelancers on their link** have no camera scan and no stock list; they see none of this yet. Step 2 gives the
-  call sheet's kit list the same help.
 - **A manual kept as a file**, for sites with no signal, and **Claude finding the manual's address** when a product is
   finished, are left until the links have been used for a while.
+- **Scanning with the camera from the link.** The label's code holds only the number ([ADR 0015](0015-printing-labels.md)),
+  so a phone's own camera can't open it; the number is typed.
 
 ## Consequences
 

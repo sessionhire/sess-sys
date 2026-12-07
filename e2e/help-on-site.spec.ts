@@ -98,3 +98,49 @@ test('a scanned label opens with its product’s set-up notes, its manual and wh
   await expect(page.getByRole('region', { name: 'Help on site' })).toHaveCount(0)
   await context.close()
 })
+
+test('a freelancer looks kit up from their link: the notes, the manual, what fixed it before, and on to reporting it', async ({ browser, request }) => {
+  // Step 2 (ADR 0248): no sign-in, no stock list and no camera, so the number on the label is typed on their own page.
+  const id = tag()
+  const desk = `Midas M32 ${id}`
+  const ids = { model: `fhelp-m-${id}`, item: `fhelp-a-${id}`, person: `fhelp-p-${id}` }
+  const at = (mins: number) => new Date(Date.now() - mins * 60_000).toISOString()
+  await push(request, `fhelp-${id}`, [
+    ['person.upsert', { id: ids.person, name: `Dara Kelly ${id}`, kind: 'freelancer', email: null, department: 'Audio', phone: null, skills: [], dayRateCents: null, notes: '' }],
+    ['model.create', { id: ids.model, name: desk, department: 'audio', category: 'Consoles', tracking: 'serialised', isCase: false, valueCents: null, notes: '', manualLink: 'https://www.midasconsoles.com/m32-manual.pdf', setupNotes: 'AES50 A to the stage box, never B.\nNo sound: check the Main LR fader and Mute Groups first.' }],
+    ['asset.add', { id: ids.item, modelId: ids.model, number: null, serial: '', placeId: null, caseId: null, notes: '', fromCount: false }],
+    ['fault.report', { id: `fhelp-f-${id}`, kind: 'damaged', assetId: ids.item, modelId: ids.model, qty: 1, projectId: null, usable: false, note: 'Stage box not seen', at: at(90) }],
+    ['fault.update', { id: `fhelp-f-${id}`, repair: 'Clock was set to Local. Set Synchronisation to AES50 A.' }],
+    ['fault.close', { id: `fhelp-f-${id}`, outcome: 'fixed', at: at(60) }],
+  ])
+  const { changes } = (await (await request.get('/api/sync/pull?after=0')).json()) as { changes: { entity: string; id: string; data: { linkToken?: string; number?: string } }[] }
+  const token = changes.filter((c) => c.entity === 'person' && c.id === ids.person).at(-1)!.data.linkToken!
+  const number = changes.filter((c) => c.entity === 'asset' && c.id === ids.item).at(-1)!.data.number!
+
+  const context = await browser.newContext({ viewport: phoneSize, javaScriptEnabled: false })
+  const phone = await context.newPage()
+  await phone.goto(`/f/${token}`)
+  await phone.getByRole('link', { name: 'Look it up ›' }).click()
+  await expect(phone.getByRole('heading', { level: 1, name: 'Help with kit' })).toBeVisible()
+  await phone.getByLabel('Its number, from the label').fill(number)
+  await phone.getByRole('button', { name: 'Look it up' }).click()
+  const found = phone.getByRole('region', { name: `Help with ${desk}` })
+  await expect(found.getByRole('heading', { level: 3 })).toHaveText(`${desk} ${number}`)
+  await expect(found.locator('.setup-notes')).toContainText('AES50 A to the stage box, never B.')
+  await expect(found.getByRole('link', { name: 'Open the manual ›' })).toHaveAttribute('href', 'https://www.midasconsoles.com/m32-manual.pdf')
+  await expect(found.locator('.fixes li')).toContainText('Stage box not seenFixed by: Clock was set to Local.')
+  expect(await phone.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth).catch(() => true)).toBe(true)
+  await phone.screenshot({ ...shot('3-freelancer-help'), fullPage: true })
+
+  // On to telling the warehouse, with its number already in the form.
+  await found.getByRole('link', { name: /broken or missing/ }).click()
+  await expect(phone.getByLabel('Its number, from the label')).toHaveValue(number)
+
+  // A number nothing has is said under the field, with what was typed still in it.
+  await phone.goto(`/f/${token}/help`)
+  await phone.getByLabel('Its number, from the label').fill('SH-999998')
+  await phone.getByRole('button', { name: 'Look it up' }).click()
+  await expect(phone.getByRole('alert')).toContainText('Nothing here has that number.')
+  await expect(phone.getByLabel('Its number, from the label')).toHaveValue('SH-999998')
+  await context.close()
+})
