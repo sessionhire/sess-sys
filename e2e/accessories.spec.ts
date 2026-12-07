@@ -148,7 +148,7 @@ test('accessories come with a product added to the kit list or at the pick list,
         ],
       },
     ],
-    ['package.save', { id: `pkg-${id}`, name: `Small PA ${id}`, department: 'audio', dayCents: 0, rate: 'daily', items: [{ modelId: `spk-${id}`, qty: 2 }, { modelId: `desk-${id}`, qty: 1 }, { modelId: `stand-${id}`, qty: 2 }], notes: '' }],
+    ['package.save', { id: `pkg-${id}`, name: `Touring PA ${id}`, department: 'audio', dayCents: 0, rate: 'daily', items: [{ modelId: `spk-${id}`, qty: 2 }, { modelId: `desk-${id}`, qty: 1 }, { modelId: `stand-${id}`, qty: 2 }], notes: '' }],
     ['project.create', { id: `job-${id}`, name: `Fair ${id}`, clientId: null, venueId: null, status: 'confirmed', notes: '' }],
     ['phase.add', { id: `ph-${id}`, projectId: `job-${id}`, name: 'Show', start: day, end: day, venueId: null, notes: '' }],
     ['quote.save', { id: `q-${id}`, projectId: `job-${id}`, lines: [], discountPct: 0, notes: '' }],
@@ -178,10 +178,10 @@ test('accessories come with a product added to the kit list or at the pick list,
 
   // A package's kit brings what its products go out with: the cables, but no more stands than the package holds itself.
   const addPackage = office.getByRole('form', { name: 'Add a package' })
-  await addPackage.getByLabel('Package').selectOption({ label: `Small PA ${id}` })
+  await addPackage.getByLabel('Package').selectOption({ label: `Touring PA ${id}` })
   await expect(addPackage).toContainText(`With their accessories: 4 × Speaker cable ${id}.`)
   await addPackage.getByRole('button', { name: 'Add its kit' }).click()
-  await expect(addPackage.getByRole('status')).toHaveText(`Added what Small PA ${id} holds: 3 products, and 1 accessory that goes with them.`)
+  await expect(addPackage.getByRole('status')).toHaveText(`Added what Touring PA ${id} holds: 3 products, and 1 accessory that goes with them.`)
   // Five lines now, so the list folds past the first few.
   await kit.getByRole('button', { name: 'Show all' }).click()
   await expect(kit.getByRole('article', { name: `10 × Speaker cable ${id}` })).toBeVisible()
@@ -210,7 +210,7 @@ test('accessories come with a product added to the kit list or at the pick list,
   await draft.getByLabel('Package to add').selectOption({ value: `pkg-${id}` })
   await draft.getByRole('button', { name: 'Add', exact: true }).click()
   await draft.getByRole('button', { name: 'Done' }).click()
-  const set = draft.locator('.quote-set', { hasText: `Small PA ${id}` })
+  const set = draft.locator('.quote-set', { hasText: `Touring PA ${id}` })
   const under = set.locator('.set-lines .quote-line-shut')
   await expect(under).toHaveCount(4)
   await expect(under.nth(3)).toContainText(`Speaker cable ${id}`)
@@ -278,4 +278,76 @@ test('accessories the past quotes suggest are added or dropped, on the product a
   await expect(all.getByRole('group', { name: `Desk ${id}` })).toHaveCount(0)
   await ready(office, `#stock/product/desk-${id}/details`)
   await expect(office.getByRole('region', { name: 'Accessories' }).locator('.accessory-list li')).toContainText('Always comes, included in its price')
+})
+
+test('a product swapped on a quote takes its accessories with it, and what usually goes with a product is offered', async ({ browser, request }) => {
+  const id = `w${Date.now().toString(36)}`
+  const day = new Date(Date.now() + 24 * 86_400_000).toISOString().slice(0, 10)
+  const today = new Date().toISOString().slice(0, 10)
+  const bulk = { department: 'audio', category: 'Sound', tracking: 'bulk', isCase: false, valueCents: null, notes: '' }
+  const kit = (n: string, modelId: string, qty: number) => ({ id: `${n}-${modelId}`, kind: 'kit', what: modelId, ref: null, group: 'Audio', qty, days: 1, unitCents: 1_000, vat: '23', modelId })
+  await push(request, id, [
+    ['model.create', { id: `y10-${id}`, name: `Speaker ten ${id}`, ...bulk }],
+    ['model.create', { id: `y8-${id}`, name: `Speaker eight ${id}`, ...bulk }],
+    ['model.create', { id: `stand-${id}`, name: `Stand ${id}`, ...bulk }],
+    ['model.create', { id: `frame-${id}`, name: `Flying frame ${id}`, ...bulk }],
+    ['model.create', { id: `amp-${id}`, name: `Amplifier ${id}`, ...bulk }],
+    ['price.product', { modelId: `y10-${id}`, dayCents: 4_000 }],
+    ['price.product', { modelId: `y8-${id}`, dayCents: 6_000 }],
+    ['price.product', { modelId: `amp-${id}`, dayCents: 3_000 }],
+    ['model.update', { id: `y10-${id}`, accessories: [{ modelId: `stand-${id}`, qty: 1 }] }],
+    ['model.update', { id: `y8-${id}`, accessories: [{ modelId: `frame-${id}`, qty: 2 }] }],
+    // Four jobs before this one, each quoted and sent with an amplifier for every two of the eights.
+    ...[1, 2, 3, 4].flatMap((n): [string, Record<string, unknown>][] => [
+      ['project.create', { id: `old${n}-${id}`, name: `Earlier ${n} ${id}`, clientId: null, venueId: null, status: 'confirmed', notes: '' }],
+      ['quote.save', { id: `oq${n}-${id}`, projectId: `old${n}-${id}`, lines: [kit(`o${n}`, `y8-${id}`, 2 * n), kit(`o${n}`, `amp-${id}`, n)], discountPct: 0, notes: '' }],
+      ['quote.sent', { id: `oq${n}-${id}`, on: today }],
+    ]),
+    ['project.create', { id: `job-${id}`, name: `Hall ${id}`, clientId: null, venueId: null, status: 'enquiry', notes: '' }],
+    ['phase.add', { id: `ph-${id}`, projectId: `job-${id}`, name: 'Show', start: day, end: day, venueId: null, notes: '' }],
+    ['quote.save', { id: `q-${id}`, projectId: `job-${id}`, lines: [], discountPct: 0, notes: '' }],
+  ])
+  const office = await (await browser.newContext({ viewport: phoneSize })).newPage()
+  await ready(office, `#jobs/job-${id}/quote`)
+  const draft = office.getByRole('form', { name: 'Version 1, a draft' })
+  await draft.getByRole('button', { name: 'Add kit', exact: true }).click()
+  await draft.getByLabel('Kit to add').fill(`Speaker ten ${id}`)
+  await draft.getByRole('option', { name: new RegExp(`^Speaker ten ${id}`) }).click()
+  await draft.getByRole('button', { name: 'Done' }).click()
+  const tens = draft.locator('.quote-set', { hasText: `Speaker ten ${id}` })
+  await tens.getByRole('button', { name: `Line 1: Speaker ten ${id}, change it` }).click()
+  await draft.locator('.quote-line').getByLabel(/^Line \d+: how many$/).fill('4')
+  await expect(draft.getByRole('group', { name: 'What it comes to' })).toContainText('Before VAT €160.00')
+
+  // Swapped for the eights: four of them at their price, their eight frames under them, and the stands gone.
+  await draft.getByRole('button', { name: 'Line 1: swap it for another product' }).click()
+  await draft.getByLabel(`Swap Speaker ten ${id} for`).fill(`Speaker eight ${id}`)
+  await draft.getByRole('option', { name: new RegExp(`^Speaker eight ${id}`) }).click()
+  await draft.getByRole('button', { name: 'Done' }).click()
+  const eights = draft.locator('.quote-set', { hasText: `Speaker eight ${id}` })
+  await expect(draft.locator('.quote-set', { hasText: `Stand ${id}` })).toHaveCount(0)
+  await eights.getByRole('button', { name: 'What comes with it (1 line)' }).click()
+  const under = eights.locator('.set-lines .quote-line-shut')
+  await expect(under).toHaveCount(1)
+  await expect(under.first()).toContainText(`Flying frame ${id}`)
+  await expect(under.first().getByLabel('Line 2: how many')).toHaveValue('8')
+  await expect(draft.getByRole('group', { name: 'What it comes to' })).toContainText('Before VAT €240.00')
+  await expect(draft.locator('.undo-line')).toContainText(`Swapped “Speaker ten ${id}” for “Speaker eight ${id}”, with what comes with it.`)
+
+  // Undo puts the tens and their stands back as they were.
+  await draft.locator('.undo-line').getByRole('button', { name: 'Undo' }).click()
+  await expect(draft.locator('.quote-set', { hasText: `Speaker ten ${id}` })).toBeVisible()
+  await expect(draft.getByRole('group', { name: 'What it comes to' })).toContainText('Before VAT €160.00')
+
+  // Swapped again, the eights say what the other quotes had with them: an amplifier for every two, added in a press.
+  await draft.locator('.quote-set', { hasText: `Speaker ten ${id}` }).getByRole('button', { name: `Line 1: Speaker ten ${id}, change it` }).click()
+  await draft.getByRole('button', { name: 'Line 1: swap it for another product' }).click()
+  await draft.getByLabel(`Swap Speaker ten ${id} for`).fill(`Speaker eight ${id}`)
+  await draft.getByRole('option', { name: new RegExp(`^Speaker eight ${id}`) }).click()
+  await draft.getByRole('button', { name: 'Done' }).click()
+  await eights.getByRole('button', { name: `Line 1: add 4 × Amplifier ${id}, on 4 of 4 quotes with it` }).click()
+  await expect(draft.locator('.quote-line-shut', { hasText: `Amplifier ${id}` })).toContainText('€120.00')
+  await expect(eights.getByRole('button', { name: /Amplifier/ })).toHaveCount(0)
+  await expect(draft.getByRole('group', { name: 'What it comes to' })).toContainText('Before VAT €360.00')
+  await expect(draft.locator('.save-state')).toHaveText('Saved')
 })

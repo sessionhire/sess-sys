@@ -28,12 +28,20 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
-    version: '1.294.0',
+    version: '1.295.0',
     date: '2026-12-07',
     title: 'The Offer form says when someone would work too many days in a row',
     what: "When you offer crew a call, the app now counts the days that person is already booked for on every job. If taking this one would mean more than six days in a row with no day off, it says so: in a few words beside their name in the list (“8 days in a row”), and in full under their name once picked, with the first and last day of the run. It's a warning only: there's no box to tick and the offer still goes, as you know the days and the person. Offers they haven't answered yet aren't counted.",
     prs: [546],
     adrs: [250],
+  },
+  {
+    version: '1.294.0',
+    date: '2026-12-07',
+    title: 'Swap a product on a quote, and what usually goes with it',
+    what: "A product's line on a quote now has Swap product: pick another and the line keeps how many and its days, takes the new product's price, and what comes with the new product replaces what came with the old one, its accessories included. Undo puts it back. And under a line, Usually with it names what your own past quotes most often had beside that product, such as an amplifier with a speaker, each a press to add with how many it usually takes. It says nothing until a product has been on at least four quotes.",
+    prs: [543],
+    adrs: [245],
   },
   {
     version: '1.293.0',
