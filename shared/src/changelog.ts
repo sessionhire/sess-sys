@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.294.0',
+    date: '2026-12-07',
+    title: 'The Offer form says when someone would work too many days in a row',
+    what: "When you offer crew a call, the app now counts the days that person is already booked for on every job. If taking this one would mean more than six days in a row with no day off, it says so: in a few words beside their name in the list (“8 days in a row”), and in full under their name once picked, with the first and last day of the run. It's a warning only: there's no box to tick and the offer still goes, as you know the days and the person. Offers they haven't answered yet aren't counted.",
+    prs: [0],
+    adrs: [248],
+  },
+  {
     version: '1.293.0',
     date: '2026-12-07',
     title: 'A starter list of accessories from past quotes',
