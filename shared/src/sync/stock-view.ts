@@ -128,6 +128,9 @@ export function warehouseView(entities: Partial<Tables>, outbox: readonly (Mutat
     lengthM: m.lengthM ?? null,
     // And before a product's colour (ADR 0247), none had one.
     colour: m.colour ?? null,
+    // And before help on site (ADR 0248), none had a manual or set-up notes.
+    manualLink: m.manualLink ?? '',
+    setupNotes: m.setupNotes ?? '',
   })
   for (const m of Object.values(entities.model ?? {})) models.set(m.id, { ...m, ...checks(m), pending: false })
   const places = new Map<string, Place & { pending: boolean }>()

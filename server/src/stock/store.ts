@@ -5,7 +5,7 @@ import type { Queryable } from '../db.ts'
 
 const MODEL = `id, name, department, category, tracking, is_case, value_cents, notes, pat_months, lifting_months, function_months, function_after_job, margin_pct::float8 AS margin_pct, mistake, aliases, list_id,
   is_rack, code, units, depth_mm, weight_kg::float8 AS weight_kg, power_w, dry_hire, supplier, hire_day_cents,
-  rack_mount, rack_width, case_width_mm, case_height_mm, case_depth_mm, castors, power_limit_a, rack_part, length_m::float8 AS length_m, colour, photo_at, code_number, to_check, to_char(function_after_job_from AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS function_after_job_from, to_finish, finish_by, panel,
+  rack_mount, rack_width, case_width_mm, case_height_mm, case_depth_mm, castors, power_limit_a, rack_part, length_m::float8 AS length_m, colour, manual_link, setup_notes, photo_at, code_number, to_check, to_char(function_after_job_from AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS function_after_job_from, to_finish, finish_by, panel,
   (SELECT json_agg(json_build_object('id', p.id, 'at', p.photo_at) ORDER BY p.photo_at, p.id) FROM model_photos p WHERE p.model_id = models.id) AS more_photos,
   merged_into, not_same, accessories`
 const PLACE = `id, name, notes`
@@ -54,6 +54,8 @@ export const toModel = (r: Row): Model => ({
   rackPart: r.rack_part,
   lengthM: r.length_m,
   colour: r.colour ?? null,
+  manualLink: r.manual_link ?? '',
+  setupNotes: r.setup_notes ?? '',
   // An LED panel's size (ADR 0207): there only for a panel.
   ...(r.panel ? { panel: r.panel } : {}),
   codeNumber: r.code_number,

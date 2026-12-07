@@ -527,6 +527,11 @@ const MIGRATIONS: string[] = [
   DROP INDEX IF EXISTS models_name;
   CREATE UNIQUE INDEX IF NOT EXISTS models_name ON models (lower(name), coalesce(length_m, 0), lower(coalesce(colour, ''))) WHERE NOT mistake;
   `,
+  // Help on site (ADR 0248): a link to a product's manual and its set-up notes, shown on the page a scan of its label opens.
+  `
+  ALTER TABLE models ADD COLUMN IF NOT EXISTS manual_link text NOT NULL DEFAULT '' CHECK (length(manual_link) <= 2000);
+  ALTER TABLE models ADD COLUMN IF NOT EXISTS setup_notes text NOT NULL DEFAULT '' CHECK (length(setup_notes) <= 4000);
+  `,
 ]
 
 export const STOCK: Module = { versionTable: 'stock_schema_version', migrations: MIGRATIONS }
