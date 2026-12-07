@@ -66,3 +66,30 @@ under a name the list doesn't have.
 1. The view on Stock (this ADR's first PR).
 2. On each product's page: what it has earned, year by year, and the jobs it was on.
 3. Days out against days owned, and the list as a download.
+
+## Step 2: on the product's own page
+
+On a product's page, under the jobs it's on (`#stock/product/<id>/jobs`), a card named Earned, for whoever sees money:
+what it has earned in all, set beside what all of it would cost to replace, then year by year (the year a job started,
+with how many jobs), then the jobs it earned on, latest first, each with what this product earned on it. The first
+five jobs show; the rest are folded under "N more". A job here opens the job; an order in Current RMS opens the past
+quote the app keeps of it. It is counted exactly as the list is (the same code reads the hires), asked of the server
+when the tab is opened (`GET /api/earnings/<product>`), and kept nowhere. A product merged into another shows its
+earnings on the one it became.
+
+## Step 3: days out against the days it could have been, and a download
+
+- **A day out is one of it out for one day of a job**: four out for three days is twelve. The days are the job's
+  first day to its last, both counted (the order's start and end in Current RMS; the first and last day of a job
+  here), and how many is the line's count, less the part hired in. Loading and travel days inside those dates count:
+  the kit wasn't on the shelf.
+- **Counted over the twelve months to today**, and set against the days all of it could have been out: how many there
+  are times the days in the year. Twelve months, not all time, because nothing says when a product was bought, so
+  "days owned" can only be said of a stretch we know it was here for; and how many there are is today's count.
+- **Never said as more than all of it.** More out than is counted means the count is behind or kit hired in wasn't
+  marked so; the list says 100% and the days themselves are in the download.
+- **Where it is seen:** on the list's row ("out 12% of them", after the last twelve months' earnings), as two orders
+  of the list (out most, out least), and on the product's Earned card as days of days.
+- **The download** is the list as it stands, in its order and with its filters, as a spreadsheet (.csv) made on the
+  device from what the page already holds: product, department, category, how many, value, earned, the last twelve
+  months, times its value, jobs, first and last out, days out and the days it could have been.

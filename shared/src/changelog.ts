@@ -28,12 +28,28 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
-    version: '1.298.0',
+    version: '1.300.0',
     date: '2026-12-07',
     title: 'The Offer form says when someone would work too many days in a row',
     what: "When you offer crew a call, the app now counts the days that person is already booked for on every job. If taking this one would mean more than six days in a row with no day off, it says so: in a few words beside their name in the list (“8 days in a row”), and in full under their name once picked, with the first and last day of the run. It's a warning only: there's no box to tick and the offer still goes, as you know the days and the person. Offers they haven't answered yet aren't counted.",
     prs: [546],
     adrs: [250],
+  },
+  {
+    version: '1.299.0',
+    date: '2026-12-07',
+    title: 'How much of the year each product was out, and the earnings list as a spreadsheet',
+    what: "Stock › Earnings now says how much of the last 12 months each product was out: its days out, counting one for each one of it for each day of a job, against the days all of it could have been out. Sort the list to see what was out most or least, and a product's page says it in days. A button under the list downloads it as a spreadsheet, in the order and with the filters you have set, with the days out beside what each product earned and what it would cost to replace.",
+    prs: [548],
+    adrs: [249],
+  },
+  {
+    version: '1.298.0',
+    date: '2026-12-07',
+    title: "A product's earnings on its own page",
+    what: "A product's page, under On jobs, has a new card for the office and directors: Earned. It says what the product has earned from hire in all, how that compares with what all of it would cost to replace, what it earned each year and on how many jobs, and lists the jobs it earned on with what it earned on each, latest first. Tap a job to open it; a job from Current RMS opens the past quote kept of it.",
+    prs: [548],
+    adrs: [249],
   },
   {
     version: '1.297.0',

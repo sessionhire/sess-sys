@@ -77,6 +77,7 @@ import { HelpCard } from './Help.tsx'
 import { AnotherColour, ColourFact, ColourField, colourFrom } from './ProductColour.tsx'
 import { PanelFact } from './PanelFact.tsx'
 import { AccessoriesCard } from './Accessories.tsx'
+import { ProductEarningsCard } from './Earnings.tsx'
 import { caseLabel, RackCard, sizeFrom, SizeFields, sizeLabel, sizeTypedOf, suppliersOf, weightPowerLabel, whoseFrom, WhoseFields, whoseTypedOf } from './Racks.tsx'
 import { More } from '../MoreMenu.tsx'
 
@@ -154,7 +155,13 @@ export function ProductScreen({ view, id, part: asked, bare, inSheet }: { view: 
             {m.isRack && view.racks.of(m.id) && <RackCard view={view} r={view.racks.of(m.id)!} />}
           </>
         )}
-        {part === 'jobs' && <OnJobs m={m} lines={onJobs} />}
+        {part === 'jobs' && (
+          <>
+            <OnJobs m={m} lines={onJobs} />
+            {/* What it has earned on the jobs behind it (ADR 0249), for whoever sees money. */}
+            <ProductEarningsCard key={`earned-${m.id}`} m={m} />
+          </>
+        )}
         {part === 'items' && (
           <>
             {m.tracking === 'serialised' && <Items m={m} view={view} />}

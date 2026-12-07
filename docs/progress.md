@@ -3,6 +3,7 @@
 Newest first. Each entry says what changed, what was checked, and what is
 waiting on someone.
 
+<<<<<<< HEAD
 ## 7 December 2026: a rest guard on crew offers (step 1 of 3)
 
 Colly picked the rest guard from the gap analysis (idea B2;
@@ -16,6 +17,25 @@ Checked: shared tests for the count, and a browser test of someone booked five
 days who is offered the two after. Next, each on Colly's go: a finish time on
 calls so the form can say when there are under 11 hours between two days
 (step 2); the same warning on the planner and a person's page (step 3).
+=======
+## 7 December 2026: days out, and the earnings list as a spreadsheet (step 3 of 3)
+
+The last step of [ADR 0249](adr/0249-what-each-product-has-earned.md). Each
+product now says how much of the last twelve months it was out: its days out
+(one of it out for one day) against the days all of it could have been. The
+list can be ordered by it, the product's page says it in days, and the list
+as it stands downloads as a spreadsheet. That finishes gap A1.
+
+## 7 December 2026: a product's earnings on its own page (step 2 of 3)
+
+Step 2 of [ADR 0249](adr/0249-what-each-product-has-earned.md), on Colly's
+"proceed with all remaining steps". A product's page has an Earned card under
+the jobs it's on, for whoever sees money: what it has earned in all beside
+what it would cost to replace, year by year, and the jobs it earned on with
+what it earned on each, latest first. A job opens the job; a Current RMS
+order opens the past quote. Step 3 (days out against days owned, and a
+download) is next.
+>>>>>>> origin/main
 
 ## 7 December 2026: what each product has earned (step 1 of 3)
 
