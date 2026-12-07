@@ -16,6 +16,7 @@ import {
   headsKit,
   accessoriesOf,
   accessoriesWith,
+  usuallyWith,
   type Accessory,
   type ModelView,
   groupBands,
@@ -305,6 +306,9 @@ export function Draft({ q, view, job, onPrint, printing }: { q: QuoteView; view:
   // The line just shut, which keeps the focus so the keyboard carries on from it.
   const [shut, setShut] = useState<string>()
   const [removed, setRemoved] = useState<{ line: LineDraft; at: number; under: LineDraft[] }>()
+  // A product's line being swapped for another (ADR 0245, step 4), and the last swap, to put back.
+  const [swapping, setSwapping] = useState<string>()
+  const [swapped, setSwapped] = useState<{ was: LineDraft; under: LineDraft[]; now: string }>()
   // The packages whose kit is shown under their line (ADR 0116); folded otherwise.
   const [shownSets, setShownSets] = useState<ReadonlySet<string>>(() => new Set())
   // A long draft on a phone opens with each group folded to its title and total, a tap to open (audit of the quote flow,
@@ -707,6 +711,59 @@ export function Draft({ q, view, job, onPrint, printing }: { q: QuoteView; view:
       return [...ls, ...accessoriesOf(model, view.warehouse.models).filter((a) => !a.offered).map((a) => accessoryLine(head, a))].slice(0, MAX_LINES)
     })
   }
+  // Another product in a line's place (ADR 0245, step 4): the line keeps how many, its days and its discount, and takes
+  // the new product's name, price and rule from the price list. What came with the old one goes with it (its accessories,
+  // what was built into it), and what comes with the new one takes their place, as if it had been added afresh. Hired-in
+  // counts and costs were the old product's, so they go too.
+  const swapProduct = (l: LineDraft, modelId: string) => {
+    const model = view.warehouse.models.find((x) => x.id === modelId)
+    const was = view.warehouse.models.find((x) => x.id === l.modelId)
+    setSwapping(undefined)
+    if (!model || modelId === l.modelId) return
+    const cents = m.productPrice(modelId)
+    const rate = m.productRate(modelId)
+    setSwapped({ was: l, under: linesUnder(lines, l.id), now: nameWithLength(model) })
+    setRemoved(undefined)
+    setLines((ls) => {
+      const at = ls.find((x) => x.id === l.id)
+      if (!at) return ls
+      const { included: _was, ...rest } = at
+      const head: LineDraft = {
+        ...rest,
+        what: nameWithLength(model),
+        modelId,
+        // Under its department still, where that's where it was; a group someone named is kept.
+        group: was && at.group === DEPARTMENT_LABELS[was.department] ? DEPARTMENT_LABELS[model.department] : at.group,
+        price: cents === undefined || cents === 0 ? '' : euroText(cents),
+        rate: rate && rate !== 'daily' ? rate : null,
+        subhire: '',
+        supplier: '',
+        cost: '',
+        ...(cents === 0 ? { included: true as const } : {}),
+      }
+      const count = Math.max(1, Math.round(num(head.qty)) || 1)
+      const inIt = new Map<string, number>()
+      if (model.isRack) for (const sl of view.racks.of(modelId)?.slots ?? []) inIt.set(sl.modelId, (inIt.get(sl.modelId) ?? 0) + sl.qty)
+      const built = [...inIt].flatMap(([id, n]): LineDraft[] => {
+        const x = view.warehouse.models.find((y) => y.id === id)
+        return x ? [{ ...head, id: newId(), what: nameWithLength(x), modelId: id, group: DEPARTMENT_LABELS[x.department], qty: String(n * count), price: euroText(0), rate: null, discount: '', under: head.id }] : []
+      })
+      const comes = accessoriesOf(model, view.warehouse.models).filter((a) => !a.offered).map((a) => accessoryLine(head, a))
+      return ls.flatMap((x) => (x.id === l.id ? [head, ...built, ...comes] : x.under === l.id ? [] : [x])).slice(0, MAX_LINES)
+    })
+  }
+  const undoSwap = () => {
+    if (!swapped) return
+    setLines((ls) => ls.flatMap((x) => (x.id === swapped.was.id ? [swapped.was, ...swapped.under] : x.under === swapped.was.id ? [] : [x])))
+    setSwapped(undefined)
+  }
+  // What usually goes with a product (ADR 0245, step 4), from every other job's quote that counts (its newest that isn't
+  // a draft): read once for the draft, then asked a product at a time as its line is drawn.
+  const otherQuotes = useMemo(() => view.money.jobs.flatMap((x) => (x.job.id !== job.id && x.current ? [x.current] : [])), [view.money.jobs, job.id])
+  const usualOf = useMemo(() => {
+    const found = new Map<string, ReturnType<typeof usuallyWith>>()
+    return (modelId: string) => found.get(modelId) ?? found.set(modelId, usuallyWith(otherQuotes, modelId)).get(modelId)!
+  }, [otherQuotes])
   // A package (ADR 0087) is a shortcut for adding its kit (ADR 0116): its line, named for it, and each product it holds as a
   // line under it, to change for this job. A package with its own price is charged at that, with its kit included; one
   // without is its kit at the price list's prices. What else it includes in words is written on its line.
@@ -1055,11 +1112,47 @@ export function Draft({ q, view, job, onPrint, printing }: { q: QuoteView; view:
         ))}
       </p>
     )
+    // What usually goes with it (ADR 0245, step 4), from other quotes: not on this one yet, and not its accessory, which the line above offers.
+    const head = l.kind === 'kit' && l.modelId && !l.under ? l.modelId : undefined
+    const each = Math.max(1, Math.round(num(l.qty)) || 1)
+    const usual = head
+      ? usualOf(head).flatMap((u) => {
+          const x = view.warehouse.models.find((y) => y.id === u.modelId)
+          return x && !lines.some((o) => o.modelId === u.modelId) && !left.some((a) => a.modelId === u.modelId) ? [{ ...u, model: x }] : []
+        })
+      : []
+    const usually = usual.length > 0 && (
+      <p className="kit-note hint accessory-offers usually-with">
+        <span>Usually with it:</span>
+        {usual.map((u) => (
+          <button key={u.modelId} type="button" className="link" onClick={() => addKit(u.modelId, Math.min(10_000, u.qty * each))} aria-label={`Line ${n}: add ${u.qty * each} × ${nameWithLength(u.model)}, on ${u.quotes} of ${u.outOf} quotes with it`}>
+            Add {(u.qty * each).toLocaleString('en-IE')} × {nameWithLength(u.model)}
+          </button>
+        ))}
+      </p>
+    )
+    const swapFor = swapping === l.id && head && (
+      <div className="swap-product">
+        <ProductPicker
+          autoFocus
+          label={`Swap ${l.what || 'it'} for`}
+          products={view.warehouse.models.filter((x) => x.id !== head)}
+          value=""
+          onPick={(id) => swapProduct(l, id)}
+          about={aboutKit}
+        />
+        <p className="hint">It keeps how many and its days, takes the new product's price, and what comes with the new one replaces what came with this one.</p>
+        <button type="button" className="link quiet" onClick={() => setSwapping(undefined)}>
+          Keep {l.what || 'it'}
+        </button>
+      </div>
+    )
     return open !== l.id ? (
       <div key={l.id} className="quote-line-row">
         <LineSummary l={l} n={n} done={done} onOpen={() => openLine(l.id)} focus={shut === l.id} total={setTotal} included={included} heads={under.length > 0} margin={done && !included ? markOf(done) : undefined} set={(ch) => set(l.id, ch)} fault={c.fault} left={touched.has(l.id)} onLeave={() => touch(l.id)} />
         {kit}
         {offers}
+        {usually}
       </div>
     ) : (
       <div key={l.id} className="quote-line-row open">
@@ -1080,10 +1173,13 @@ export function Draft({ q, view, job, onPrint, printing }: { q: QuoteView; view:
           onLeave={() => touch(l.id)}
           kit={
             <>
+              {swapFor}
               {kit}
               {offers}
+              {usually}
             </>
           }
+          onSwap={head && swapping !== l.id ? () => setSwapping(l.id) : undefined}
           last={<LastCharged found={lastOf(last, namesOf(l))} n={n} price={l.price} onUse={(cents) => set(l.id, { price: euroText(cents) })} />}
           cost={cost}
           boss={boss}
@@ -1096,6 +1192,14 @@ export function Draft({ q, view, job, onPrint, printing }: { q: QuoteView; view:
       </div>
     )
   }
+  const undoSwapLine = swapped && lines.some((x) => x.id === swapped.was.id) && (
+    <p className="undo-line" aria-live="polite">
+      Swapped “{swapped.was.what || 'a line'}” for “{swapped.now}”, with what comes with it.{' '}
+      <button type="button" className="link" onClick={undoSwap}>
+        Undo
+      </button>
+    </p>
+  )
   const undoLine = removed && (
     <p className="undo-line" aria-live="polite">
       Removed “{removed.line.what || 'a line'}”.{' '}
@@ -1104,6 +1208,8 @@ export function Draft({ q, view, job, onPrint, printing }: { q: QuoteView; view:
       </button>
     </p>
   )
+  const swappedNow = swapped && lines.find((x) => x.id === swapped.was.id)
+  const swappedIn = swappedNow ? linesByGroup([swappedNow])[0]!.group : undefined
   const removedGroup = removed ? linesByGroup([removed.line])[0]!.group : undefined
 
   return (
@@ -1287,6 +1393,7 @@ export function Draft({ q, view, job, onPrint, printing }: { q: QuoteView; view:
             )}
             {!shut && discounting === g.group && <GroupDiscount group={g.group} onApply={(off) => groupDiscount(g.group, off)} onCancel={() => setDiscounting(undefined)} refuse={refuse} />}
             {removedGroup === g.group && undoLine}
+            {swappedIn === g.group && undoSwapLine}
           </section>
           )
             }}
