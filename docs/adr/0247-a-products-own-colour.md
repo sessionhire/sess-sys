@@ -47,10 +47,21 @@ Colly chose the first.
 The word in the app is "Colour". It is not a cable's length colour (ADR 0106), which is the tape on a cable's ends; the
 product page and the tidy say "colour" only for the thing itself.
 
-## Consequences
+## Step 2: colours side by side (7 December 2026, on Colly's go)
 
-- Seeing the colours of one thing together (a product page saying "Also in White"), a picker that groups them, and
-  "Make a white one" to copy a product into a new colour are step 2, on Colly's go.
+7. **A product's page says its other colours**: "Also in White (12 in all)", each opening that product. The other
+   colours are the products of the same name and length in another colour, or none, from the field or the name
+   (`otherColours`).
+8. **More › Another colour…** makes the same thing in another colour: a new product with this one's name, length,
+   department, category, tracking, value, tests, sizes, dry hire, panel, accessories and price a day (for someone who
+   may price), and none of its stock code, photos, other names, items or counts. A product with no colour of its own is
+   asked for one first, and it's taken out of its name where the name says it, so the two read apart. Not for a rack,
+   whose layout is its own.
+9. **Every product picker offers each product as it's shown**, with its colour and length, so black and white drape, or a
+   5 m and a 10 m XLR, aren't two offers of one name (this came with step 1's PR). Two colours of one thing sort next to
+   each other by name, so no grouping beyond that was added.
+
+## Consequences
 - A quote line for "any colour", with the pick list asking which, is only built if the office quotes that way.
 - A product kept before colours has none: `checks` in `warehouseView` gives it null, and the server reads the column as
   null.

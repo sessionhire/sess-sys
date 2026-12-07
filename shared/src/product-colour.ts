@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { lengthFromName, nameWithoutLength } from './cable-colours.ts'
 
 /**
  * A product's own colour (Colly, 7 December 2026; ADR 0247): the same thing
@@ -122,4 +123,25 @@ export function colourTidies(models: readonly Coloured[]): ColourTidy[] {
 export function coloursToOffer(models: readonly { colour?: string | null }[]): string[] {
   const used = [...new Set(models.map((m) => tidyColour(m.colour)).filter((c): c is string => !!c))].sort((a, b) => a.localeCompare(b, 'en-IE'))
   return [...used, ...COLOUR_IDEAS.filter((c) => !used.some((u) => colourKey(u) === colourKey(c)))]
+}
+
+type Kin = { id: string; name: string; lengthM?: number | null; colour?: string | null; mistake?: boolean }
+
+/** A product's name with neither its length nor its colour, as two colours of one thing share it. */
+const plainName = (m: Kin) => {
+  const colour = m.colour || colourFromName(m.name)
+  return nameWithoutColour(nameWithoutLength(m.name), colour).toLowerCase()
+}
+
+/**
+ * The same thing in its other colours (ADR 0247): the products of this name and length in another colour, or with none,
+ * so a product page can say "Also in White". Each colour once, by name.
+ */
+export function otherColours<M extends Kin>(m: Kin, models: readonly M[]): M[] {
+  const name = plainName(m)
+  const length = m.lengthM ?? lengthFromName(m.name)
+  const colour = colourKey(m.colour || colourFromName(m.name))
+  return models
+    .filter((x) => x.id !== m.id && !x.mistake && plainName(x) === name && (x.lengthM ?? lengthFromName(x.name)) === length && colourKey(x.colour || colourFromName(x.name)) !== colour)
+    .sort((a, b) => (a.colour || colourFromName(a.name) || '').localeCompare(b.colour || colourFromName(b.name) || '', 'en-IE'))
 }

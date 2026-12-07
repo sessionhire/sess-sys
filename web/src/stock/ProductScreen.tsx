@@ -73,7 +73,7 @@ import { ProductLabels } from './Labels.tsx'
 import { STOCK } from '../Up.tsx'
 import { pctText, pctTyped } from '../MarginTargetCard.tsx'
 import { asksLength, LengthFact, LengthField } from './CableLength.tsx'
-import { ColourFact, ColourField, colourFrom } from './ProductColour.tsx'
+import { AnotherColour, ColourFact, ColourField, colourFrom } from './ProductColour.tsx'
 import { PanelFact } from './PanelFact.tsx'
 import { AccessoriesCard } from './Accessories.tsx'
 import { caseLabel, RackCard, sizeFrom, SizeFields, sizeLabel, sizeTypedOf, suppliersOf, weightPowerLabel, whoseFrom, WhoseFields, whoseTypedOf } from './Racks.tsx'
@@ -176,6 +176,7 @@ function Summary({ m, w, view }: { m: ModelView; w: WarehouseView; view: View })
   const [removing, setRemoving] = useState(false)
   const [mistaking, setMistaking] = useState(false)
   const [combining, setCombining] = useState(false)
+  const [colouring, setColouring] = useState(false)
   const { run, error, refuse } = useAct()
   const access = useAccess()
   const mayChange = access.can('stock')
@@ -348,6 +349,8 @@ function Summary({ m, w, view }: { m: ModelView; w: WarehouseView; view: View })
         />
       ) : combining ? (
         <CombineWith m={m} view={view} onClose={() => setCombining(false)} />
+      ) : colouring ? (
+        <AnotherColour m={m} view={view} onClose={() => setColouring(false)} />
       ) : (
         <div className="actions">
           <button type="button" onClick={() => setEditing(true)}>
@@ -356,6 +359,8 @@ function Summary({ m, w, view }: { m: ModelView; w: WarehouseView; view: View })
           {/* Done once to a product, if ever, and two of them lose it: one press further than Change details (audit of 3 December 2026, U4). */}
           <More
             items={[
+              // The same thing in another colour (ADR 0247): not a rack, whose layout is its own.
+              !m.isRack && { key: 'colour', label: 'Another colour…', onChoose: () => setColouring(true) },
               mayCombine && { key: 'combine', label: 'Combine with…', onChoose: () => setCombining(true) },
               removable ? { key: 'remove', label: 'Remove product', loss: true, onChoose: () => setRemoving(true) } : { key: 'mistake', label: 'Added by mistake', loss: true, onChoose: askMistake },
             ]}
