@@ -23,7 +23,8 @@ async function hiresCounted(q: Queryable, today: string): Promise<{ hires: Hire[
     q.query<Row>(
       `SELECT DISTINCT ON (q.project_id) q.project_id, q.lines, q.discount_pct::float8 AS discount_pct, q.agreed_cents, p.name,
               (SELECT name FROM clients WHERE id = p.client_id) AS client,
-              (SELECT to_char(min(start_day), 'YYYY-MM-DD') FROM phases WHERE project_id = q.project_id) AS first_day
+              (SELECT to_char(min(start_day), 'YYYY-MM-DD') FROM phases WHERE project_id = q.project_id) AS first_day,
+              (SELECT to_char(max(end_day), 'YYYY-MM-DD') FROM phases WHERE project_id = q.project_id) AS last_day
          FROM quotes q JOIN projects p ON p.id = q.project_id
         WHERE q.status = 'accepted' AND p.status NOT IN ('cancelled', 'lost')
         ORDER BY q.project_id, q.version DESC`
@@ -31,7 +32,7 @@ async function hiresCounted(q: Queryable, today: string): Promise<{ hires: Hire[
     q.query<Row>('SELECT opportunity_id, project_id FROM rms_matches'),
     // What went ahead there is an order not cancelled (shared/src/rms-history.ts). Hire lines only, of our own kit.
     q.query<Row>(
-      `SELECT l.opportunity_id, l.name, l.total_cents, o.net_cents, o.undiscounted_cents, o.starts_at, o.subject, o.client, o.number
+      `SELECT l.opportunity_id, l.name, l.total_cents, l.quantity::float8 AS quantity, o.net_cents, o.undiscounted_cents, o.starts_at, o.ends_at, o.subject, o.client, o.number
          FROM rms_lines l JOIN rms_opportunities o ON o.id = l.opportunity_id
         WHERE lower(o.state) = 'order' AND lower(o.status) NOT IN ('lost', 'dead', 'cancelled')
           AND l.kind IN ('Principal', 'Accessory') AND l.transaction_type = 'Rental' AND NOT l.sub_rent`
@@ -55,7 +56,7 @@ async function hiresCounted(q: Queryable, today: string): Promise<{ hires: Hire[
     here.add(r.project_id)
     if (r.first_day && r.first_day > today) continue
     jobs.set(r.project_id, { job: r.project_id, name: r.name, client: r.client ?? '', on: r.first_day ?? null, projectId: r.project_id })
-    const found = quoteHires({ projectId: r.project_id, lines: r.lines as QuoteLine[], discountPct: Number(r.discount_pct), agreedCents: r.agreed_cents === null ? null : Number(r.agreed_cents) }, r.first_day ?? null)
+    const found = quoteHires({ projectId: r.project_id, lines: r.lines as QuoteLine[], discountPct: Number(r.discount_pct), agreedCents: r.agreed_cents === null ? null : Number(r.agreed_cents) }, r.first_day ?? null, r.last_day ?? null)
     for (const h of found.hires) {
       const modelId = now(h.modelId)
       if (listed.has(modelId)) hires.push({ ...h, modelId })
@@ -71,7 +72,7 @@ async function hiresCounted(q: Queryable, today: string): Promise<{ hires: Hire[
     const on = rmsDay(r.starts_at ? new Date(r.starts_at).toISOString() : null) ?? null
     if (on && on > today) continue
     if (!jobs.has(`rms:${r.opportunity_id}`)) jobs.set(`rms:${r.opportunity_id}`, { job: `rms:${r.opportunity_id}`, name: r.subject, client: r.client, on, rmsId: r.opportunity_id, number: r.number })
-    past.push({ opportunityId: r.opportunity_id, name: r.name, totalCents: Number(r.total_cents), netCents: Number(r.net_cents), undiscountedCents: Number(r.undiscounted_cents), on })
+    past.push({ opportunityId: r.opportunity_id, name: r.name, totalCents: Number(r.total_cents), netCents: Number(r.net_cents), undiscountedCents: Number(r.undiscounted_cents), on, qty: Number(r.quantity), until: rmsDay(r.ends_at ? new Date(r.ends_at).toISOString() : null) ?? null })
   }
   const find = productFinder(models.rows.map((r) => ({ id: r.id, name: r.name, aliases: r.aliases ?? [], lengthM: r.length_m, colour: r.colour })))
   const there = rmsHires(past, find)

@@ -2,10 +2,15 @@ import {
   byName,
   DEPARTMENT_LABELS,
   DEPARTMENTS,
+  daysInYearTo,
+  earningsCsv,
   listed,
   monthWords,
   nameWithLength,
+  nothingEarned,
+  percentWords,
   plural,
+  shareOut,
   timesItsValue,
   timesWords,
   wholeEuros,
@@ -45,9 +50,9 @@ interface Row {
   earned: ProductEarned
   /** How many times over it has earned what all of it would cost to replace; null with no value or none counted. */
   times: number | null
+  /** The part of the last twelve months it was out (step 3); null with none counted. */
+  out: number | null
 }
-
-const NONE = (modelId: string): ProductEarned => ({ modelId, earnedCents: 0, yearCents: 0, jobs: 0, firstOn: null, lastOn: null })
 
 const name = (r: Row) => nameWithLength(r.model)
 /** Something with nothing to compare goes last whichever way the list runs. */
@@ -58,6 +63,8 @@ const SORTS: readonly ListSort<Row>[] = [
   { key: 'year', label: 'Earned most in the last 12 months', compare: (a, b) => b.earned.yearCents - a.earned.yearCents || byName(name(a), name(b)) },
   { key: 'times', label: 'Earned most against its value', compare: (a, b) => lastIfNone(a.times, b.times, (x, y) => y - x) || byName(name(a), name(b)) },
   { key: 'least', label: 'Earned least against its value', compare: (a, b) => lastIfNone(a.times, b.times, (x, y) => x - y) || byName(name(a), name(b)) },
+  { key: 'out', label: 'Out most of the last 12 months', compare: (a, b) => lastIfNone(a.out, b.out, (x, y) => y - x) || byName(name(a), name(b)) },
+  { key: 'in', label: 'Out least of the last 12 months', compare: (a, b) => lastIfNone(a.out, b.out, (x, y) => x - y) || byName(name(a), name(b)) },
   { key: 'idle', label: 'Longest since it last went out', compare: (a, b) => lastIfNone(a.earned.lastOn, b.earned.lastOn, (x, y) => x.localeCompare(y)) || byName(name(a), name(b)) },
   { key: 'name', label: 'Name, A to Z', compare: (a, b) => byName(name(a), name(b)) },
 ]
@@ -120,8 +127,8 @@ function EarningsCard({ view }: { view: View }) {
   const rows = useMemo(() => {
     const by = new Map((data?.products ?? []).map((p) => [p.modelId, p]))
     return models.map((model): Row => {
-      const earned = by.get(model.id) ?? NONE(model.id)
-      return { model, earned, times: timesItsValue(earned.earnedCents, model.valueCents, model.total) }
+      const earned = by.get(model.id) ?? nothingEarned(model.id)
+      return { model, earned, times: timesItsValue(earned.earnedCents, model.valueCents, model.total), out: data ? shareOut(earned.outDays, model.total, data.today) : null }
     })
   }, [data, models])
   const filters = useMemo(() => filtersFor(rows, data?.today ?? ''), [rows, data?.today])
@@ -156,10 +163,39 @@ function EarningsCard({ view }: { view: View }) {
           <ShowAll items={shown} limit={20} what="products" name="earnings">
             {(some) => <EarningRows rows={some} />}
           </ShowAll>
+          {shown.length > 0 && (
+            <div className="row">
+              {/* The list as it stands, in its order and with its filters, for a spreadsheet (step 3). */}
+              <button
+                type="button"
+                className="secondary"
+                onClick={() =>
+                  download(
+                    `session-hire-earnings-${data.today}.csv`,
+                    earningsCsv(
+                      shown.map((r) => ({ name: name(r), department: DEPARTMENT_LABELS[r.model.department], category: r.model.category, owned: r.model.total, valueCents: r.model.valueCents, earned: r.earned })),
+                      data.today
+                    )
+                  )
+                }
+              >
+                Download {shown.length === rows.length ? 'the list' : `these ${shown.length.toLocaleString('en-IE')}`} as a spreadsheet
+              </button>
+            </div>
+          )}
         </>
       )}
     </section>
   )
+}
+
+function download(name: string, text: string) {
+  const url = URL.createObjectURL(new Blob([text], { type: 'text/csv' }))
+  const a = document.createElement('a')
+  a.href = url
+  a.download = name
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
 function EarningRows({ rows }: { rows: readonly Row[] }) {
@@ -177,7 +213,9 @@ function EarningRows({ rows }: { rows: readonly Row[] }) {
                 <p>
                   {e.jobs === 0
                     ? 'Not on any job counted'
-                    : [plural(e.jobs, 'job'), e.lastOn && `last out ${monthWords(e.lastOn)}`, e.yearCents > 0 && `${wholeEuros(e.yearCents)} in the last 12 months`].filter(Boolean).join(' · ')}
+                    : [plural(e.jobs, 'job'), e.lastOn && `last out ${monthWords(e.lastOn)}`, e.yearCents > 0 && `${wholeEuros(e.yearCents)} in the last 12 months`, r.out !== null && r.out > 0 && `out ${percentWords(r.out)} of them`]
+                        .filter(Boolean)
+                        .join(' · ')}
                 </p>
               </div>
               <div className="side">
@@ -203,6 +241,7 @@ export function ProductEarningsCard({ m }: { m: ModelView }) {
   if (!mayMoney) return null
   const data = asked.state === 'ready' ? asked.data : undefined
   const times = data ? timesItsValue(data.earned.earnedCents, m.valueCents, m.total) : null
+  const out = data ? shareOut(data.earned.outDays, m.total, data.today) : null
   const row = (j: ProductEarnings['jobs'][number]) => (
     <li key={j.job}>
       <a className="job-row" href={j.projectId ? `#jobs/${encodeURIComponent(j.projectId)}` : `#jobs/money/current-rms/${j.rmsId}`}>
@@ -229,6 +268,12 @@ export function ProductEarningsCard({ m }: { m: ModelView }) {
             <b>{wholeEuros(data.earned.earnedCents)}</b> from hire on {plural(data.earned.jobs, 'job')}, before VAT and after discounts
             {times !== null ? `: ${timesWords(times)} what ${m.total === 1 ? 'it' : `all ${m.total.toLocaleString('en-IE')}`} would cost to replace.` : !m.valueCents ? '. It has no replacement value to set that beside.' : '. None are counted, so there is no value to set that beside.'}
           </p>
+          {out !== null && (
+            <p className="hint">
+              In the last 12 months: out for {plural(data.earned.outDays, 'day')} of the {(m.total * daysInYearTo(data.today)).toLocaleString('en-IE')} {m.total === 1 ? 'it' : `all ${m.total.toLocaleString('en-IE')}`} could have been, {percentWords(out)}.
+              {m.total > 1 && ' One out for one day is one day.'}
+            </p>
+          )}
           <dl className="facts money-facts" aria-label="Year by year">
             {data.years.map((y) => (
               <div key={y.year}>

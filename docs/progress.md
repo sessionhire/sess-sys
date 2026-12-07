@@ -3,6 +3,14 @@
 Newest first. Each entry says what changed, what was checked, and what is
 waiting on someone.
 
+## 7 December 2026: days out, and the earnings list as a spreadsheet (step 3 of 3)
+
+The last step of [ADR 0249](adr/0249-what-each-product-has-earned.md). Each
+product now says how much of the last twelve months it was out: its days out
+(one of it out for one day) against the days all of it could have been. The
+list can be ordered by it, the product's page says it in days, and the list
+as it stands downloads as a spreadsheet. That finishes gap A1.
+
 ## 7 December 2026: a product's earnings on its own page (step 2 of 3)
 
 Step 2 of [ADR 0249](adr/0249-what-each-product-has-earned.md), on Colly's

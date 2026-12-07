@@ -67,6 +67,9 @@ it('adds up what each product earned, from the quotes here and the orders in Cur
     ['Staging as discussed', 20_000],
   ])
   await order(2, '2026-06-01', 3_000, 3_000, [['shure sm58', 3_000]])
+  // Four of them, back two days later: twelve days out (step 3).
+  await db.query(`UPDATE rms_opportunities SET ends_at = '2026-06-03T18:00:00Z' WHERE id = 2`)
+  await db.query(`UPDATE rms_lines SET quantity = 4 WHERE opportunity_id = 2`)
   // Not counted: a quote that never became an order, an order cancelled, and an order that hasn't started.
   await order(3, '2025-01-01', 9_000, 9_000, [['Midas M32', 9_000]], { state: 'Quotation', status: 'Provisional' })
   await order(4, '2025-02-01', 9_000, 9_000, [['Midas M32', 9_000]], { status: 'Cancelled' })
@@ -94,8 +97,8 @@ it('adds up what each product earned, from the quotes here and the orders in Cur
 
   expect(await earnings(db.reads, '2026-12-07')).toEqual<Earnings>({
     products: [
-      { modelId: 'desk', earnedCents: 58_000, yearCents: 18_000, jobs: 2, firstOn: '2024-03-10', lastOn: '2026-10-01' },
-      { modelId: 'mic', earnedCents: 3_000, yearCents: 3_000, jobs: 1, firstOn: '2026-06-01', lastOn: '2026-06-01' },
+      { modelId: 'desk', earnedCents: 58_000, yearCents: 18_000, jobs: 2, firstOn: '2024-03-10', lastOn: '2026-10-01', outDays: 1 },
+      { modelId: 'mic', earnedCents: 3_000, yearCents: 3_000, jobs: 1, firstOn: '2026-06-01', lastOn: '2026-06-01', outDays: 12 },
     ],
     since: '2024-03-10',
     jobs: 3,
@@ -109,7 +112,7 @@ it('adds up what each product earned, from the quotes here and the orders in Cur
 
   // One product's own story (step 2): the jobs it earned on, latest first, each by its name and whose it was.
   const desk = await earningsOf(db.reads, 'desk', '2026-12-07')
-  expect(desk.earned).toEqual({ modelId: 'desk', earnedCents: 58_000, yearCents: 18_000, jobs: 2, firstOn: '2024-03-10', lastOn: '2026-10-01' })
+  expect(desk.earned).toEqual({ modelId: 'desk', earnedCents: 58_000, yearCents: 18_000, jobs: 2, firstOn: '2024-03-10', lastOn: '2026-10-01', outDays: 1 })
   expect(desk.years).toEqual([
     { year: '2026', cents: 18_000, jobs: 1 },
     { year: '2024', cents: 40_000, jobs: 1 },
