@@ -11,7 +11,7 @@ import type { Module } from '../migrations.ts'
  * what the stock list brings in that items didn't hold before (ADR 0026);
  * counts of places and cases (ADR 0030); and kit read from jobs' notes
  * (ADR 0043); racks and their layouts (ADR 0074); dry hire stock (ADR 0075);
- * and certificates on items (ADR 0094); and function tests (ADR 0243).
+ * and certificates on items (ADR 0094); and function tests (ADR 0243, 0244).
  * Versioned on its own (stock_schema_version), like the other modules.
  *
  * Items and their labels are never deleted, so a number is never used
@@ -507,6 +507,12 @@ const MIGRATIONS: string[] = [
   ALTER TABLE models ADD COLUMN IF NOT EXISTS function_months integer CHECK (function_months BETWEEN 1 AND 60);
   ALTER TABLE inspections DROP CONSTRAINT IF EXISTS inspections_kind_check;
   ALTER TABLE inspections ADD CONSTRAINT inspections_kind_check CHECK (kind IN ('pat', 'lifting', 'function'));
+  `,
+  // A function test after every job (ADR 0244): its items wait for one each time they come back, before they can go out again;
+  // only from when it was set, so kit back before then isn't stopped.
+  `
+  ALTER TABLE models ADD COLUMN IF NOT EXISTS function_after_job boolean NOT NULL DEFAULT false;
+  ALTER TABLE models ADD COLUMN IF NOT EXISTS function_after_job_from timestamptz;
   `,
 ]
 

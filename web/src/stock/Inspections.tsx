@@ -58,9 +58,20 @@ export function dueText(d: Due): string {
       return `${what} overdue since ${dateLabel(d.due!)}${listed}`
     case 'unrecorded':
       return `${what} not recorded yet`
+    case 'back':
+      return `${what} needed since it came back on ${dateLabel(d.due!)}`
     default:
+      // Needed only after every job (ADR 0244): no day it falls due.
+      if (!d.due) return `${what} passed on ${dateLabel(d.last!.day)}`
       return `${what} due ${dateLabel(d.due!)}${listed}`
   }
+}
+
+/** "Every 6 months", "After every job", "Every 6 months and after every job". */
+function howOften(d: Due): string {
+  const months = d.months && `Every ${d.months === 1 ? 'month' : `${d.months} months`}`
+  if (!d.afterJob) return months || ''
+  return months ? `${months} and after every job` : 'After every job'
 }
 
 const TESTER_KEY = 'sh.tester'
@@ -120,11 +131,15 @@ export function InspectionsCard({ view, a }: { view: View; a: AssetView }) {
               <span>
                 {d.state === 'failed' || d.state === 'overdue'
                   ? "Can't go out until it passes."
-                  : d.state === 'unrecorded'
-                    ? 'Record the last one, if it was done on paper.'
-                    : d.fromList
-                      ? `None recorded here yet; then every ${d.months === 1 ? 'month' : `${d.months} months`}.`
-                      : `Every ${d.months === 1 ? 'month' : `${d.months} months`}; last passed ${dateLabel(d.last!.day)}${!CERTIFIED_KINDS.includes(d.kind) ? '' : d.certificate ? ', certificate kept' : ', no certificate kept yet'}.`}
+                  : d.state === 'back'
+                    ? `Back from ${view.jobs.jobs.find((j) => j.id === d.backFrom?.projectId)?.name ?? 'a job'}: it can't go out again until it passes.`
+                    : d.state === 'unrecorded'
+                      ? d.afterJob && !d.months
+                        ? 'Needed each time it comes back from a job.'
+                        : 'Record the last one, if it was done on paper.'
+                      : d.fromList
+                        ? `None recorded here yet; then every ${d.months === 1 ? 'month' : `${d.months} months`}.`
+                        : `${howOften(d)}; last passed ${dateLabel(d.last!.day)}${!CERTIFIED_KINDS.includes(d.kind) ? '' : d.certificate ? ', certificate kept' : ', no certificate kept yet'}.`}
               </span>
             </li>
           ))}

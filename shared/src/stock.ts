@@ -152,6 +152,8 @@ export const model = z.object({
   liftingMonths: months.default(null),
   /** How often its items need a function test, that they work as they should, in months; null for never (ADR 0243). */
   functionMonths: months.default(null),
+  /** Its items need a function test each time they come back from a job, before they can go out again (ADR 0244). */
+  functionAfterJob: z.boolean().default(false),
   /**
    * What it should make a day it's charged (ADR 0188), as a percentage of what one cost to buy, when that's above the
    * office's target for every product; null or left out to take the office's.
@@ -232,10 +234,11 @@ export const model = z.object({
 })
 /**
  * A product of our own that isn't a rack and has no size or stock code given (ADR 0074), as products made before racks read,
- * and no function test (ADR 0243), as products made before those read.
+ * and no function test (ADR 0243, 0244), as products made before those read.
  */
 export const PLAIN_PRODUCT = {
   functionMonths: null,
+  functionAfterJob: false,
   isRack: false,
   code: '',
   units: null,
@@ -286,6 +289,12 @@ export type Model = z.infer<typeof model> & {
    * never by an edit; left out when it isn't.
    */
   toCheck?: boolean
+  /**
+   * When it was set to need a function test after every job (ADR 0244): only kit back from a job since then waits for one, so
+   * setting it doesn't stop everything that came back before. Set by the server; left out while it isn't set, and on a device
+   * until the server has heard of it.
+   */
+  functionAfterJobFrom?: string
   /**
    * Added by the office, for the warehouse to finish (ADR 0224): its weight,
    * power, photo, labels or a count. `by` is the email of who added it, empty
@@ -517,6 +526,7 @@ export const stockCommandSchemas = {
       patMonths: months.optional(),
       liftingMonths: months.optional(),
       functionMonths: months.optional(),
+      functionAfterJob: z.boolean().optional(),
       marginPct: marginTargetPct.nullable().optional(),
       aliases: model.shape.aliases.removeDefault().optional(),
       listId: model.shape.listId,

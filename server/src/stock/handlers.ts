@@ -99,6 +99,7 @@ const MODEL_COLUMNS = {
   patMonths: 'pat_months',
   liftingMonths: 'lifting_months',
   functionMonths: 'function_months',
+  functionAfterJob: 'function_after_job',
   marginPct: 'margin_pct',
   aliases: 'aliases',
   listId: 'list_id',
@@ -358,11 +359,11 @@ async function createModel(ctx: Ctx, a: CommandArgs<'model.create'>, toCheck: bo
   const coded = code && (await codeTaken(ctx.tx, code, a.id))
   if (coded) throw new Refused({ code: 'conflict', message: `${coded} already has the stock code ${code}.` })
   await ctx.tx.query(
-    `INSERT INTO models (id, name, department, category, tracking, is_case, value_cents, notes, pat_months, lifting_months, function_months, aliases, list_id,
+    `INSERT INTO models (id, name, department, category, tracking, is_case, value_cents, notes, pat_months, lifting_months, function_months, function_after_job, aliases, list_id,
                          is_rack, code, units, depth_mm, weight_kg, power_w, dry_hire, supplier, hire_day_cents,
                          rack_mount, rack_width, case_width_mm, case_height_mm, case_depth_mm, castors, power_limit_a, rack_part, length_m, panel)
      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21,
-             $22, $23, $24, $25, $26, $27, $28, $29, $30, $31, $32)`,
+             $22, $23, $24, $25, $26, $27, $28, $29, $30, $31, $32, $33)`,
     [
       a.id,
       a.name.trim(),
@@ -375,6 +376,7 @@ async function createModel(ctx: Ctx, a: CommandArgs<'model.create'>, toCheck: bo
       a.patMonths,
       a.liftingMonths,
       a.functionMonths,
+      a.functionAfterJob,
       JSON.stringify(aliasesOf((a.aliases ?? []).join(','), a.name)),
       a.listId ?? '',
       a.isRack,
@@ -399,6 +401,7 @@ async function createModel(ctx: Ctx, a: CommandArgs<'model.create'>, toCheck: bo
     ]
   )
   await giveProductNumber(ctx, a.id)
+  if (a.functionAfterJob) await ctx.tx.query('UPDATE models SET function_after_job_from = now() WHERE id = $1', [a.id])
   if (toCheck) await ctx.tx.query('UPDATE models SET to_check = true WHERE id = $1', [a.id])
   else if (officeAdded(ctx, a)) await ctx.tx.query('UPDATE models SET to_finish = true, finish_by = $2 WHERE id = $1', [a.id, ctx.user?.email ?? ''])
   await emit(ctx, 'model', a.id, await getModel(ctx.tx, a.id))
@@ -513,6 +516,9 @@ export const stockHandlers: { [N in StockCommand]: Handler<N> } = {
               : a[k]
       ),
     ])
+    // Only kit back from a job from now on waits for a function test (ADR 0244).
+    if (a.functionAfterJob !== undefined && a.functionAfterJob !== m.functionAfterJob)
+      await ctx.tx.query(`UPDATE models SET function_after_job_from = ${a.functionAfterJob ? 'now()' : 'NULL'} WHERE id = $1`, [a.id])
     await emit(ctx, 'model', a.id, await getModel(ctx.tx, a.id))
   },
 

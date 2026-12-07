@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.287.0',
+    date: '2026-12-07',
+    title: 'A function test after every job',
+    what: 'A product can now need a function test each time it comes back from a job: tick Function test after every job on its Change details, beside the months. From then on, each item scanned back from a job (or in a case scanned back) can\'t go out again until it passes one, and its page says which job it came back from. Scanning it back says it needs testing. Kit that came back before you ticked it isn\'t stopped.',
+    prs: [0],
+    adrs: [244],
+  },
+  {
     version: '1.286.0',
     date: '2026-12-06',
     title: 'Function tests, to check kit works',

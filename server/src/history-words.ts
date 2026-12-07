@@ -570,6 +570,7 @@ export function describe(command: string, a: Data, look: Look, left?: Data, from
         parts.push(typeof a.liftingMonths === 'number' ? `a thorough examination every ${monthsText(a.liftingMonths)}` : 'no thorough examination')
       if (a.functionMonths !== undefined)
         parts.push(typeof a.functionMonths === 'number' ? `a function test every ${monthsText(a.functionMonths)}` : 'no function test')
+      if (a.functionAfterJob !== undefined) parts.push(a.functionAfterJob ? 'a function test after every job' : 'no function test after every job')
       if (Array.isArray(a.aliases))
         parts.push(a.aliases.length ? `other names to ${aliasesOf(a.aliases.filter((x) => typeof x === 'string').join(',')).join(', ')}` : 'no other names')
       // Racks (ADR 0074).
