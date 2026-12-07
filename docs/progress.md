@@ -3,6 +3,24 @@
 Newest first. Each entry says what changed, what was checked, and what is
 waiting on someone.
 
+## 7 December 2026: what each product has earned (step 1 of 3)
+
+Gap A1 of the gap analysis of 6 December, on Colly's "Do product earnings"
+([ADR 0248](adr/0248-what-each-product-has-earned.md)). Stock has an Earnings
+view for whoever sees money: every product with what it earned from hire on
+the jobs that went ahead (the quotes accepted here, and Current RMS's orders
+back to April 2021), beside what all of it would cost to replace, with how
+many jobs, when it last went out and the last 12 months. It sorts by what
+earned most or least against its value and by what has sat longest, and
+filters by department, by when it last went out and by whether it has earned
+its value. Steps 2 (on each product's page, year by year) and 3 (days out,
+and a download) wait for Colly's go.
+
+Checked: shared tests for the sums, a server test of what is counted and
+what isn't, and a browser test of the view on a phone. Read against the live
+copy on 7 December: about €1.41m of hire on 668 orders is tied to a product,
+and about €540k was typed in by hand or under a name not on the stock list.
+
 ## 7 December 2026: swap a product, and what usually goes with it (step 4 of 4)
 
 On Colly's "Go with step 4" ([ADR 0245](adr/0245-kit-that-brings-its-accessories.md),

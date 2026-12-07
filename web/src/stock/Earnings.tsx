@@ -1,0 +1,191 @@
+import {
+  byName,
+  DEPARTMENT_LABELS,
+  DEPARTMENTS,
+  listed,
+  monthWords,
+  nameWithLength,
+  plural,
+  timesItsValue,
+  timesWords,
+  wholeEuros,
+  yearBefore,
+  type Earnings,
+  type ListFilter,
+  type ListSort,
+  type ModelView,
+  type ProductEarned,
+  type View,
+} from '@sh/shared'
+import { useMemo, useState } from 'react'
+import { ShowAll } from '../Fold.tsx'
+import { getJson, useAsked } from '../jobs/rms.ts'
+import { Top } from '../jobs/common.tsx'
+import { ListTools, useListChoices } from '../ListTools.tsx'
+import { productPhotoOf, Thumb } from '../Picture.tsx'
+import { useAccess } from '../role.ts'
+import { StockViews } from '../Views.tsx'
+import { useWindowed } from '../windowed.ts'
+import { kitIcon } from './kitIcon.ts'
+
+/**
+ * Stock › Earnings (#stock/earnings, ADR 0248): what each product has earned from hire, beside what it would cost to
+ * replace, so whoever buys kit can see what pays its way and what sits on the shelf. The list is the catalogue's own,
+ * every product, hired or not; the sums are asked of the server, whose copy of Current RMS's orders it is, so the page
+ * needs signal. It's money, so it's for whoever sees money, as Packages is.
+ *
+ * Nothing here is coloured good or bad: a product that hasn't earned its value may be new, or kept for the one job a
+ * year that needs it. The order and the filters do the pointing; the office does the judging.
+ */
+
+interface Row {
+  model: ModelView
+  earned: ProductEarned
+  /** How many times over it has earned what all of it would cost to replace; null with no value or none counted. */
+  times: number | null
+}
+
+const NONE = (modelId: string): ProductEarned => ({ modelId, earnedCents: 0, yearCents: 0, jobs: 0, firstOn: null, lastOn: null })
+
+const name = (r: Row) => nameWithLength(r.model)
+/** Something with nothing to compare goes last whichever way the list runs. */
+const lastIfNone = <V,>(a: V | null, b: V | null, compare: (a: V, b: V) => number) => (a === null ? (b === null ? 0 : 1) : b === null ? -1 : compare(a, b))
+
+const SORTS: readonly ListSort<Row>[] = [
+  { key: 'most', label: 'Earned most first', compare: (a, b) => b.earned.earnedCents - a.earned.earnedCents || byName(name(a), name(b)) },
+  { key: 'year', label: 'Earned most in the last 12 months', compare: (a, b) => b.earned.yearCents - a.earned.yearCents || byName(name(a), name(b)) },
+  { key: 'times', label: 'Earned most against its value', compare: (a, b) => lastIfNone(a.times, b.times, (x, y) => y - x) || byName(name(a), name(b)) },
+  { key: 'least', label: 'Earned least against its value', compare: (a, b) => lastIfNone(a.times, b.times, (x, y) => x - y) || byName(name(a), name(b)) },
+  { key: 'idle', label: 'Longest since it last went out', compare: (a, b) => lastIfNone(a.earned.lastOn, b.earned.lastOn, (x, y) => x.localeCompare(y)) || byName(name(a), name(b)) },
+  { key: 'name', label: 'Name, A to Z', compare: (a, b) => byName(name(a), name(b)) },
+]
+
+function filtersFor(rows: readonly Row[], today: string): ListFilter<Row>[] {
+  const from = yearBefore(today)
+  const recent = (r: Row) => !!r.earned.lastOn && r.earned.lastOn > from
+  return [
+    {
+      key: 'department',
+      label: 'Department',
+      any: 'Any department',
+      options: DEPARTMENTS.filter((d) => rows.some((r) => r.model.department === d)).map((d) => ({ key: d, label: DEPARTMENT_LABELS[d], test: (r: Row) => r.model.department === d })),
+    },
+    {
+      key: 'out',
+      label: 'Last went out',
+      any: 'Any time, or never',
+      options: [
+        { key: 'recent', label: 'In the last 12 months', test: recent },
+        { key: 'before', label: 'Not in the last 12 months', test: (r) => r.earned.jobs > 0 && !recent(r) },
+        { key: 'never', label: 'Never, on any job counted', test: (r) => r.earned.jobs === 0 },
+      ],
+    },
+    {
+      key: 'value',
+      label: 'Against its value',
+      any: 'Any',
+      options: [
+        { key: 'over', label: 'Has earned its value', test: (r) => r.times !== null && r.times >= 1 },
+        { key: 'under', label: 'Hasn’t earned its value yet', test: (r) => r.times !== null && r.times < 1 },
+        { key: 'none', label: 'No value or none counted', test: (r) => r.times === null },
+      ],
+    },
+  ]
+}
+
+export function EarningsScreen({ view }: { view: View }) {
+  const mayMoney = useAccess().can('money')
+  return (
+    <div className="app warehouse earnings-page">
+      <Top view={view} title="Stock" views={<StockViews view={view} current="earnings" />} heading="Earnings" />
+      {mayMoney ? (
+        <EarningsCard view={view} />
+      ) : (
+        <section className="card">
+          <p className="empty">What kit earns is money, so it's for the office and directors. A director can change your role on the Crew tab.</p>
+        </section>
+      )}
+    </div>
+  )
+}
+
+function EarningsCard({ view }: { view: View }) {
+  const asked = useAsked<Earnings>(true, 'earnings', () => getJson('/api/earnings'))
+  const [find, setFind] = useState('')
+  const [choices, setChoices] = useListChoices('earnings')
+  const models = view.warehouse.models
+  const data = asked.state === 'ready' ? asked.data : undefined
+  const rows = useMemo(() => {
+    const by = new Map((data?.products ?? []).map((p) => [p.modelId, p]))
+    return models.map((model): Row => {
+      const earned = by.get(model.id) ?? NONE(model.id)
+      return { model, earned, times: timesItsValue(earned.earnedCents, model.valueCents, model.total) }
+    })
+  }, [data, models])
+  const filters = useMemo(() => filtersFor(rows, data?.today ?? ''), [rows, data?.today])
+  const words = find.toLowerCase().split(/\s+/).filter(Boolean)
+  const searched = rows.filter((r) => {
+    const text = `${name(r)} ${r.model.category} ${DEPARTMENT_LABELS[r.model.department]}`.toLowerCase()
+    return words.every((w) => text.includes(w))
+  })
+  const shown = listed(searched, filters, SORTS, choices)
+  const placed = (data?.products ?? []).reduce((n, p) => n + p.earnedCents, 0)
+  return (
+    <section className="card plain" aria-label="What each product has earned" aria-busy={asked.state === 'loading'}>
+      {asked.state === 'loading' && <p className="hint">Adding it up…</p>}
+      {asked.state === 'offline' && <p className="hint">Earnings are added up on the server, so they need signal. Try again when you have it.</p>}
+      {asked.state === 'gone' && <p className="alert">{asked.error}</p>}
+      {data && (
+        <>
+          <p className="hint earnings-sum">
+            {data.jobs === 0 ? (
+              'No job that went ahead has any of the stock list on it yet.'
+            ) : (
+              <>
+                <b>{wholeEuros(placed)}</b> earned from hire on {plural(data.jobs, 'job')} that went ahead{data.since && `, since ${monthWords(data.since)}`}, before VAT and after discounts. Kit hired in isn't counted.
+                {data.unplacedCents > 0 && ` Another ${wholeEuros(data.unplacedCents)} of hire was typed in by hand or under a name that isn't on the stock list, so it's against no product.`}
+              </>
+            )}
+          </p>
+          <input className="search" type="search" placeholder="Product, category or department" value={find} onChange={(e) => setFind(e.target.value)} aria-label="Find a product" />
+          <ListTools name="earnings" items={searched} filters={filters} sorts={SORTS} choices={choices} onChange={setChoices} shown={shown.length} what="products" />
+          {models.length === 0 && <p className="empty">Nothing on the stock list yet.</p>}
+          {models.length > 0 && shown.length === 0 && <p className="empty">No product matches.</p>}
+          <ShowAll items={shown} limit={20} what="products" name="earnings">
+            {(some) => <EarningRows rows={some} />}
+          </ShowAll>
+        </>
+      )}
+    </section>
+  )
+}
+
+function EarningRows({ rows }: { rows: readonly Row[] }) {
+  const win = useWindowed('earnings', rows, (r) => r.model.id, 64)
+  return (
+    <ul className="job-list windowed" ref={win.list} style={win.style}>
+      {win.rows.map((r, i) => {
+        const e = r.earned
+        return (
+          <li key={r.model.id} ref={win.row(r.model.id)} data-place={r.model.id} aria-setsize={rows.length} aria-posinset={win.start + i + 1}>
+            <a className="job-row" href={`#stock/product/${r.model.id}`}>
+              <Thumb icon={kitIcon(r.model)} src={productPhotoOf(r.model)} />
+              <div>
+                <b>{name(r)}</b>
+                <p>
+                  {e.jobs === 0
+                    ? 'Not on any job counted'
+                    : [plural(e.jobs, 'job'), e.lastOn && `last out ${monthWords(e.lastOn)}`, e.yearCents > 0 && `${wholeEuros(e.yearCents)} in the last 12 months`].filter(Boolean).join(' · ')}
+                </p>
+              </div>
+              <div className="side">
+                <b className="earned">{wholeEuros(e.earnedCents)}</b>
+                <small>{r.times !== null ? `${timesWords(r.times)} its value` : !r.model.valueCents ? 'No value set' : 'None counted'}</small>
+              </div>
+            </a>
+          </li>
+        )
+      })}
+    </ul>
+  )
+}

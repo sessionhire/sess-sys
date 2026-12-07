@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.295.0',
+    date: '2026-12-07',
+    title: 'What each product has earned',
+    what: "Stock has a new view, Earnings, for the office and directors. It lists every product with what it has earned from hire on jobs that went ahead, from the quotes accepted here and the orders in Current RMS back to 2021, before VAT and after any discount. Beside it is how that compares with what all of that product would cost to replace, how many jobs it was on, when it last went out and what it earned in the last 12 months. Sort it to see what earns most or least against its value or what has sat longest, and filter by department or to what has never been out. Kit hired in from others isn't counted, and a job with a quote in both places is counted once.",
+    prs: [0],
+    adrs: [248],
+  },
+  {
     version: '1.294.0',
     date: '2026-12-07',
     title: 'Swap a product on a quote, and what usually goes with it',
