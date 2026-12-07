@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bookedDaysByPerson, restWarning, tooManyDaysInARow } from '../src/rest.ts'
+import { bookedDaysByPerson, hoursWords, ownShortRest, restWarning, shiftsByPerson, shortRest, shortRestWarning, shortRestWords, tooManyDaysInARow } from '../src/rest.ts'
 import { eachDay } from '../src/crew-days.ts'
 
 const set = (start: string, end: string) => new Set(eachDay(start, end))
@@ -45,5 +45,67 @@ describe('the rest guard', () => {
     expect(restWarning('Aoife', { start: '2026-12-07', end: '2026-12-14', days: 8 }, '2026-12-01')).toBe(
       'With this, Aoife would work 8 days in a row, Mon 7 Dec to Mon 14 Dec, with no day off. The offer can still go.'
     )
+  })
+})
+
+describe('the hours between days', () => {
+  const shift = (project: string, callTime: string | null, finishTime: string | null) => ({ project, callTime, finishTime })
+  const booked = (entries: [string, ReturnType<typeof shift>][]) => new Map(entries.map(([d, s]) => [d, [s]]))
+
+  it('speaks when a late finish meets an early call the next day, across two jobs', () => {
+    const r = shortRest(booked([['2026-12-11', shift('Long build', '08:00', '23:00')]]), shift('Show after', '08:00', null), ['2026-12-12'])
+    expect(r).toEqual({ minutes: 540, finish: { day: '2026-12-11', time: '23:00', project: 'Long build', nextMorning: false }, call: { day: '2026-12-12', time: '08:00', project: 'Show after' } })
+    expect(shortRestWords(r!)).toBe('9 hours between days')
+    expect(shortRestWarning('Aoife', r!, '2026-12-01')).toBe(
+      'With this, Aoife would have 9 hours between a 23:00 finish on Long build, Fri 11 Dec, and the 08:00 call on Show after, Sat 12 Dec. The offer can still go.'
+    )
+  })
+
+  it('looks the other way too: the offered day finishes late before a day they hold', () => {
+    const r = shortRest(booked([['2026-12-12', shift('Get-in', '07:00', '17:00')]]), shift('Late show', '14:00', '02:00'), ['2026-12-11'])
+    // 02:00 is the next morning, the call's own day: five hours.
+    expect(r?.minutes).toBe(300)
+    expect(shortRestWarning('Aoife', r!, '2026-12-01')).toBe(
+      'With this, Aoife would have 5 hours between a 02:00 finish on Late show, Sat 12 Dec, and the 07:00 call on Get-in, the same day. The offer can still go.'
+    )
+  })
+
+  it('says nothing at eleven hours, with a time not known, or with a day between', () => {
+    expect(shortRest(booked([['2026-12-11', shift('A', '08:00', '21:00')]]), shift('B', '08:00', null), ['2026-12-12'])).toBeNull()
+    expect(shortRest(booked([['2026-12-11', shift('A', '08:00', null)]]), shift('B', '08:00', null), ['2026-12-12'])).toBeNull()
+    expect(shortRest(booked([['2026-12-11', shift('A', '08:00', '23:00')]]), shift('B', null, null), ['2026-12-12'])).toBeNull()
+    expect(shortRest(booked([['2026-12-10', shift('A', '08:00', '23:00')]]), shift('B', '08:00', null), ['2026-12-12'])).toBeNull()
+  })
+
+  it("finds the call's own days too close, and leaves gaps it is no part of alone", () => {
+    const r = shortRest(undefined, shift('Tour', '08:00', '23:30'), ['2026-12-11', '2026-12-12'])
+    expect(r?.minutes).toBe(510)
+    expect(shortRestWarning('Aoife', r!, '2026-12-01')).toBe('With this, Aoife would have 8 hours 30 minutes between a 23:30 finish, Fri 11 Dec, and the 08:00 call, Sat 12 Dec. The offer can still go.')
+    const held = new Map([
+      ['2026-12-01', [shift('A', '08:00', '23:00')]],
+      ['2026-12-02', [shift('B', '06:00', '12:00')]],
+    ])
+    expect(shortRest(held, shift('C', '12:00', '18:00'), ['2026-12-05'])).toBeNull()
+  })
+
+  it('reads the times off booked calls only', () => {
+    const view = {
+      calls: [
+        { id: 'a', status: 'open', project: 'A', callTime: '08:00', finishTime: '23:00', offers: [{ personId: 'p', status: 'accepted', days: ['2026-12-07'] }, { personId: 'q', status: 'offered', days: ['2026-12-07'] }] },
+        { id: 'b', status: 'open', project: 'B', callTime: null, offers: [{ personId: 'p', status: 'confirmed', days: ['2026-12-08'] }] },
+      ],
+    } as never
+    const by = shiftsByPerson(view)
+    expect(by.get('p')?.get('2026-12-07')).toEqual([{ project: 'A', callTime: '08:00', finishTime: '23:00' }])
+    expect(by.get('p')?.get('2026-12-08')).toEqual([{ project: 'B', callTime: null, finishTime: null }])
+    expect(by.has('q')).toBe(false)
+  })
+
+  it("says a call's own days are too close, on the call", () => {
+    expect(ownShortRest({ callTime: '08:00', finishTime: '23:00', start: '2026-12-11', end: '2026-12-12' })).toBe("Each day ends about 23:00 and the next call is 08:00: 9 hours between, under the 11 hours' rest a day should leave.")
+    expect(ownShortRest({ callTime: '08:00', finishTime: '23:00', start: '2026-12-11', end: '2026-12-11' })).toBe('')
+    expect(ownShortRest({ callTime: '08:00', finishTime: '18:00', start: '2026-12-11', end: '2026-12-12' })).toBe('')
+    expect(hoursWords(45)).toBe('45 minutes')
+    expect(hoursWords(60)).toBe('1 hour')
   })
 })
