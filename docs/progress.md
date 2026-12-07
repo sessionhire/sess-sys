@@ -16,6 +16,18 @@ saving and the history, and a browser test at phone size from filling it in
 to the label typed in Stock. Next, on Colly's go: the same help on a
 freelancer's call sheet (step 2).
 
+## 7 December 2026: swap a product, and what usually goes with it (step 4 of 4)
+
+On Colly's "Go with step 4" ([ADR 0245](adr/0245-kit-that-brings-its-accessories.md),
+step 4). A product's line on a quote has Swap product: the line keeps how
+many, its days and its discount, takes the new product's price, and what
+comes with the new product replaces what came with the old, with Undo. Under
+a line, Usually with it names what the app's own quotes most often had beside
+that product, each a press to add. That finishes gap A4.
+
+Checked: shared tests for the sums, and a browser test of swapping, Undo and
+adding what usually goes with it.
+
 ## 7 December 2026: a starter list of accessories from past quotes (step 3 of 4)
 
 On Colly's "go with step 3" ([ADR 0245](adr/0245-kit-that-brings-its-accessories.md),

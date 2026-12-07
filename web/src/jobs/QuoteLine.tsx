@@ -461,6 +461,8 @@ export function LineEditor(p: {
   onMove?: { up?: (() => void) | undefined; down?: (() => void) | undefined }
   /** Opens its product's page in a sheet over the quote, for a line that's a product in the catalogue. */
   onProduct?: (() => void) | undefined
+  /** Asks for another product to put in its place (ADR 0245, step 4), for a product's own line. */
+  onSwap?: (() => void) | undefined
 }) {
   const { l, n, done, fault, set, onRemove, onDone } = p
   const groupId = useId()
@@ -506,11 +508,18 @@ export function LineEditor(p: {
         />
       </label>
       {problem(['what'])}
-      {p.onProduct && (
+      {(p.onProduct || p.onSwap) && (
         <p className="line-product">
-          <button type="button" className="link" onClick={p.onProduct} aria-haspopup="dialog" aria-label={`Line ${n}: open its product page`}>
-            Product page
-          </button>
+          {p.onProduct && (
+            <button type="button" className="link" onClick={p.onProduct} aria-haspopup="dialog" aria-label={`Line ${n}: open its product page`}>
+              Product page
+            </button>
+          )}
+          {p.onSwap && (
+            <button type="button" className="link" onClick={p.onSwap} aria-label={`Line ${n}: swap it for another product`}>
+              Swap product
+            </button>
+          )}
         </p>
       )}
       {p.groups && (

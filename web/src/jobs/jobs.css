@@ -1586,3 +1586,8 @@ dialog.screen-sheet .screen-answer > h3 { margin: 0; font-size: var(--text-pill)
 /* What goes out with the product being added to the kit (ADR 0245): a tick each, in the form's own column. */
 .app .grid-form fieldset.goes-with { display: grid; gap: var(--ds-space-1); }
 .app .grid-form fieldset.goes-with legend { color: var(--muted); font-size: var(--text-hint); padding: 0; }
+
+/* Another product in a line's place (ADR 0245, step 4): the picker in the open line, and the two links under What side by side. */
+.quote-screen .quote-line > .line-product { display: flex; flex-wrap: wrap; column-gap: var(--ds-space-5); }
+.quote-screen .swap-product { display: grid; gap: var(--ds-space-2); padding: var(--ds-space-3) 0; border-top: 1px solid var(--line); }
+.quote-screen .swap-product > button { justify-self: start; min-height: 44px; }
