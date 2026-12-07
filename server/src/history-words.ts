@@ -590,6 +590,9 @@ export function describe(command: string, a: Data, look: Look, left?: Data, from
       if (a.lengthM !== undefined) parts.push(typeof a.lengthM === 'number' ? `length to ${lengthLabel(a.lengthM)}` : 'no length')
       // A product's own colour (ADR 0247).
       if (a.colour !== undefined) parts.push(typeof a.colour === 'string' && a.colour.trim() ? `colour to ${clip(a.colour.trim())}` : 'no colour')
+      // Help on site (ADR 0248): the manual's link and the set-up notes.
+      if (a.manualLink !== undefined) parts.push(typeof a.manualLink === 'string' && a.manualLink.trim() ? 'the link to its manual' : 'no manual')
+      if (a.setupNotes !== undefined) parts.push('the set-up notes')
       // An LED panel's size (ADR 0207), and the receiving card inside it where that is given (ADR 0210).
       if (a.panel !== undefined) {
         const panel = panelFacts.safeParse(a.panel)

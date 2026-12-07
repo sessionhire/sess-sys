@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.295.0',
+    date: '2026-12-07',
+    title: 'Help on site when you scan a label',
+    what: "Each product can now hold set-up notes and a link to its manual: open the product, and under its details the Help on site card has Add a manual or notes. Scan or type an item's label and its page opens with that help first: the notes, which are on the phone even with no signal, Open the manual, and Gone wrong before, which lists what went wrong with any of that product before and what fixed it, taken from the repair notes on its faults. Kit with nothing to say shows no card.",
+    prs: [544],
+    adrs: [248],
+  },
+  {
     version: '1.294.0',
     date: '2026-12-07',
     title: 'Swap a product on a quote, and what usually goes with it',

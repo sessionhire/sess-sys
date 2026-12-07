@@ -207,6 +207,10 @@ export const mergeProductHandlers = {
         one.functionMonths,
       ]
     )
+    // Help on site (ADR 0248): the kept one, with no manual or no set-up notes of its own, takes the first of theirs.
+    const manual = into.manualLink || from.find((f) => f.manualLink)?.manualLink || ''
+    const setup = into.setupNotes || from.find((f) => f.setupNotes)?.setupNotes || ''
+    if (manual !== (into.manualLink ?? '') || setup !== (into.setupNotes ?? '')) await tx.query('UPDATE models SET manual_link = $2, setup_notes = $3 WHERE id = $1', [into.id, manual, setup])
     // Not the same as something one of them wasn't the same as: said once, it holds for the kept one too.
     await tx.query(
       `UPDATE models SET not_same = (SELECT coalesce(jsonb_agg(DISTINCT x), '[]') FROM (
