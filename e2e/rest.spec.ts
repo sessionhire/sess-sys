@@ -68,7 +68,14 @@ test('an offer that would make seven days in a row says so, and still goes', asy
   await page.goto('/#crew/calls')
   await expect(page.getByRole('status')).toHaveText('Up to date')
   await page.getByRole('button', { name: /^Show all \d+ calls? still needing something$/ }).click()
-  const call = page.locator('.call-group', { hasText: `Show after ${id}` }).getByRole('article', { name: '2 × Stagehand' })
+  // Only the jobs near the screen are drawn (ADR 0050), and other tests' calls come first: scroll until this one is.
+  const group = page.locator('.call-group', { hasText: `Show after ${id}` })
+  await expect(async () => {
+    if (await group.count()) return
+    await page.mouse.wheel(0, 2000)
+    throw new Error('not drawn yet')
+  }).toPass()
+  const call = group.getByRole('article', { name: '2 × Stagehand' })
   await call.getByRole('button', { name: '2 × Stagehand' }).click()
   await call.getByRole('button', { name: 'Offer…' }).click()
 
