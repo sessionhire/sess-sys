@@ -178,6 +178,8 @@ export function StockViews({ view, current }: { view: View; current: string }) {
         // Named sets of kit to put on a quote in one go (ADR 0116), beside racks as the other set of kit built once and used again.
         // Their prices are money's, so they're for whoever sees money, as the price list was.
         ...(mayMoney ? [{ key: 'packages', href: '#stock/packages', label: 'Packages' }] : []),
+        // The catalogue again, by what each product has earned from hire (ADR 0249): money's too.
+        ...(mayMoney ? [{ key: 'earnings', href: '#stock/earnings', label: 'Earnings' }] : []),
       ]}
       more={[
         { key: 'labels', href: '#stock/labels', label: 'Labels' },
