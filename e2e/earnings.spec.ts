@@ -1,7 +1,7 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
 
 /**
- * Stock › Earnings (ADR 0248): what each product has earned from hire on the jobs that went ahead, beside what it would
+ * Stock › Earnings (ADR 0249): what each product has earned from hire on the jobs that went ahead, beside what it would
  * cost to replace, in the order asked for; for whoever sees money.
  */
 

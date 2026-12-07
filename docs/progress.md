@@ -6,7 +6,7 @@ waiting on someone.
 ## 7 December 2026: what each product has earned (step 1 of 3)
 
 Gap A1 of the gap analysis of 6 December, on Colly's "Do product earnings"
-([ADR 0248](adr/0248-what-each-product-has-earned.md)). Stock has an Earnings
+([ADR 0249](adr/0249-what-each-product-has-earned.md)). Stock has an Earnings
 view for whoever sees money: every product with what it earned from hire on
 the jobs that went ahead (the quotes accepted here, and Current RMS's orders
 back to April 2021), beside what all of it would cost to replace, with how

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { productEarnings, productFinder, quoteHires, rmsHires, timesItsValue, timesWords, yearBefore, type QuoteLine } from '../src/index.ts'
 
-/** What each product has earned from hire (ADR 0248). */
+/** What each product has earned from hire (ADR 0249). */
 describe('what each product has earned', () => {
   it('adds hires up by product, with the last twelve months and the jobs counted once', () => {
     const earned = productEarnings(

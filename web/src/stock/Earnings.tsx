@@ -29,7 +29,7 @@ import { useWindowed } from '../windowed.ts'
 import { kitIcon } from './kitIcon.ts'
 
 /**
- * Stock › Earnings (#stock/earnings, ADR 0248): what each product has earned from hire, beside what it would cost to
+ * Stock › Earnings (#stock/earnings, ADR 0249): what each product has earned from hire, beside what it would cost to
  * replace, so whoever buys kit can see what pays its way and what sits on the shelf. The list is the catalogue's own,
  * every product, hired or not; the sums are asked of the server, whose copy of Current RMS's orders it is, so the page
  * needs signal. It's money, so it's for whoever sees money, as Packages is.

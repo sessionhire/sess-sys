@@ -2,7 +2,7 @@ import { nameWithLength } from './cable-colours.ts'
 import { lineCents, linesUnder, quoteTotals, type QuoteLine } from './quotes.ts'
 
 /**
- * What each product has earned from hire (ADR 0248): the jobs that went ahead, from the quotes accepted here and from
+ * What each product has earned from hire (ADR 0249): the jobs that went ahead, from the quotes accepted here and from
  * Current RMS's orders, each line's part of what the client was charged before VAT, added up by product and set beside
  * what it would cost to replace. Kit hired in from someone else isn't our own kit earning, so it is left out.
  *

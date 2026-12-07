@@ -5,7 +5,7 @@ import { pgliteDb } from '../src/db.ts'
 import { earnings } from '../src/finance/earnings.ts'
 
 /**
- * What each product has earned from hire (ADR 0248): the quotes accepted here and Current RMS's orders, each job once,
+ * What each product has earned from hire (ADR 0249): the quotes accepted here and Current RMS's orders, each job once,
  * only jobs that have started, kit hired in left out.
  */
 

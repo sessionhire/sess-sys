@@ -1,4 +1,4 @@
-# ADR 0248: What each product has earned
+# ADR 0249: What each product has earned
 
 - **Status:** accepted
 - **Date:** 7 December 2026

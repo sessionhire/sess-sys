@@ -89,7 +89,7 @@ import { LongOverdue, splitStillOut, StillOutRow } from './StillOut.tsx'
  * The company's vehicles are along the row too (#stock/vehicles), each on
  * #stock/vehicles/<id> (ADR 0047). Racks are along it too (#stock/racks, ADR 0074), and packages beside them
  * (#stock/packages, ADR 0116; once on Money's price list, which links across), what each product has earned
- * (#stock/earnings, ADR 0248), and the purchase list
+ * (#stock/earnings, ADR 0249), and the purchase list
  * (#stock/buy, each request on #stock/buy/<id>, a list brought in at #stock/buy/bring-in; ADR 0077).
  * The stock list is brought in at #stock/import (ADR 0026).
  * Everything works with no signal and syncs later, like the rest of the app.

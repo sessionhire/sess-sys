@@ -3,7 +3,7 @@ import type { FastifyInstance } from 'fastify'
 import type { Db, Queryable } from '../db.ts'
 
 /**
- * What each product has earned from hire (ADR 0248), for whoever sees money: worked out when asked from the quotes
+ * What each product has earned from hire (ADR 0249), for whoever sees money: worked out when asked from the quotes
  * accepted here and the server's copy of Current RMS's orders (ADR 0078), which stays on the server. Only a product's
  * id and its sums leave here; the device has its name, its value and how many there are.
  *
