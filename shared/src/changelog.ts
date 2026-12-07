@@ -32,7 +32,7 @@ export const CHANGELOG: readonly Release[] = [
     date: '2026-12-07',
     title: 'Accessories come with kit wherever it is added',
     what: "A product's accessories now follow it everywhere, not only on a quote. Add a product on a job's Kit tab or at the pick list and what goes with it is listed with a tick each: the ones that always come are ticked, the ones that are only offered are there to tick, and how many follows how many of the product. A package brings the accessories of the products inside it too, on a quote and on the kit list, leaving out anything the package already holds.",
-    prs: [0],
+    prs: [538],
     adrs: [245],
   },
   {
