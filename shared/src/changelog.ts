@@ -44,6 +44,13 @@ export const CHANGELOG: readonly Release[] = [
     adrs: [245],
   },
   {
+    version: '1.287.1',
+    date: '2026-12-07',
+    title: 'Add products offers the one already on the list',
+    what: "When you add a product from a photo, Add products now spots one already on the stock list whose name is part of what Claude called it, such as Tank trap for a steel tank trap base, and it looks again as you type or change the name. If you press Add product with a name that's already on the list, that product now shows right there with It's this one, so the item goes down as that one and fills in anything it was missing, instead of a message with nowhere to go.",
+    prs: [537],
+  },
+  {
     version: '1.287.0',
     date: '2026-12-07',
     title: 'A function test after every job',

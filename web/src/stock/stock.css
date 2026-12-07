@@ -397,6 +397,9 @@ body.native-scan #root { position: fixed; inset: var(--cam-band) 0 0 0; overflow
 .add-products .alike ul { list-style: none; padding: 0; margin: var(--ds-space-2) 0 0; display: grid; gap: var(--ds-space-2); }
 .add-products .alike li { display: flex; align-items: center; gap: var(--ds-space-2); }
 .add-products .alike li > span { display: grid; flex: 1; min-width: 0; }
+/* Add product refused for a name on the list: that product, to choose, where the button was pressed. */
+.add-products .same-name { padding: var(--ds-space-3); border: 1px solid var(--line); border-radius: var(--radius-control); }
+.add-products .same-name p { margin: var(--ds-space-1) 0 0; }
 .add-products .add-done { display: grid; gap: var(--ds-space-1); padding-block: var(--ds-space-1); }
 .add-products .add-done a { display: inline-flex; align-items: center; gap: var(--ds-space-1); }
 .add-products .to-look-over { display: flex; align-items: center; gap: var(--ds-space-2); }
