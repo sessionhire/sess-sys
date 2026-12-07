@@ -28,12 +28,20 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
-    version: '1.297.0',
+    version: '1.298.0',
     date: '2026-12-07',
     title: 'The Offer form says when someone would work too many days in a row',
     what: "When you offer crew a call, the app now counts the days that person is already booked for on every job. If taking this one would mean more than six days in a row with no day off, it says so: in a few words beside their name in the list (“8 days in a row”), and in full under their name once picked, with the first and last day of the run. It's a warning only: there's no box to tick and the offer still goes, as you know the days and the person. Offers they haven't answered yet aren't counted.",
     prs: [546],
     adrs: [250],
+  },
+  {
+    version: '1.297.0',
+    date: '2026-12-07',
+    title: 'What each product has earned',
+    what: "Stock has a new view, Earnings, for the office and directors. It lists every product with what it has earned from hire on jobs that went ahead, from the quotes accepted here and the orders in Current RMS back to 2021, before VAT and after any discount. Beside it is how that compares with what all of that product would cost to replace, how many jobs it was on, when it last went out and what it earned in the last 12 months. Sort it to see what earns most or least against its value or what has sat longest, and filter by department or to what has never been out. Kit hired in from others isn't counted, and a job with a quote in both places is counted once.",
+    prs: [545],
+    adrs: [249],
   },
   {
     version: '1.296.0',
