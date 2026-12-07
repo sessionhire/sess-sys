@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { MOST_ALIASES } from './stock.ts'
+import { colourFromName, colourKey } from './product-colour.ts'
 import type { Model } from './stock.ts'
 
 /**
@@ -67,10 +68,14 @@ export const mergeProductCommandSchemas = {
   'model.notSame': z.object({ id, other: id }).refine((m) => m.id !== m.other, { message: 'Pick two different products.' }),
 }
 
-type Named = Pick<Model, 'id' | 'name' | 'mistake'> & { lengthM?: number | null; aliases?: readonly string[]; notSame?: readonly string[] }
+type Named = Pick<Model, 'id' | 'name' | 'mistake'> & { lengthM?: number | null; colour?: string | null; aliases?: readonly string[]; notSame?: readonly string[] }
 
 /** A length as the refusal says it. */
 const lengthWords = (m: { lengthM?: number | null }) => (m.lengthM ? `${m.lengthM} m long` : 'without a length')
+/** A colour as the refusal says it. */
+const colourWords = (m: { name: string; colour?: string | null }) => (colourOf(m) ? colourOf(m)!.toLowerCase() : 'without a colour')
+/** Its colour, from its field or else its name, so "Pipe & Drape Black" and "Pipe & Drape" in black are the same colour. */
+const colourOf = (m: { name: string; colour?: string | null }) => m.colour || colourFromName(m.name)
 
 /**
  * Why these can't be combined, in words a person can act on, or nothing. The
@@ -85,6 +90,9 @@ export function mergeProductsRefusal(into: Named, from: readonly Named[]): strin
   // A name and a length make a product (ADR 0202): a 5 m XLR and a 10 m XLR are two, and their labels say so.
   const other = from.find((m) => (m.lengthM ?? null) !== (into.lengthM ?? null))
   if (other) return `${other.name} is ${lengthWords(other)} and ${into.name} is ${lengthWords(into)}. Cables of different lengths stay apart; give them the same length first if they really are one.`
+  // And a colour (ADR 0246): black drape and white drape are two, each with its own counts.
+  const hue = from.find((m) => colourKey(colourOf(m)) !== colourKey(colourOf(into)))
+  if (hue) return `${hue.name} is ${colourWords(hue)} and ${into.name} is ${colourWords(into)}. Different colours stay apart; give them the same colour first if they really are one.`
   return undefined
 }
 
@@ -210,6 +218,7 @@ export function sameProducts<M extends Named>(all: readonly M[]): SameProducts<M
       const pb = parts[j]!
       if (pa.numbers !== pb.numbers) continue
       if ((a.lengthM ?? null) !== (b.lengthM ?? null)) continue
+      if (colourKey(colourOf(a)) !== colourKey(colourOf(b))) continue
       if (a.notSame?.includes(b.id) || b.notSame?.includes(a.id)) continue
       const [small, big] = pa.words.size <= pb.words.size ? [pa, pb] : [pb, pa]
       if (small.words.size < 2 && ![...small.words].some((w) => /[0-9]{2}/.test(w))) continue

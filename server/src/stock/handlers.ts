@@ -121,6 +121,7 @@ const MODEL_COLUMNS = {
   powerLimitA: 'power_limit_a',
   rackPart: 'rack_part',
   lengthM: 'length_m',
+  colour: 'colour',
   panel: 'panel',
 } as const
 
@@ -353,7 +354,7 @@ async function giveProductNumber(ctx: Ctx, modelId: string) {
 /** A new product, from New product or the stock list (model.create), or from Add products (model.add, ADR 0203). */
 async function createModel(ctx: Ctx, a: CommandArgs<'model.create'>, toCheck: boolean) {
   if (await getModel(ctx.tx, a.id)) throw new Refused({ code: 'conflict', message: 'This product already exists.' })
-  const taken = await productTaken(ctx.tx, { name: a.name.trim(), lengthM: a.lengthM }, a.id)
+  const taken = await productTaken(ctx.tx, { name: a.name.trim(), lengthM: a.lengthM, colour: a.colour ?? null }, a.id)
   if (taken) throw new Refused({ code: 'conflict', message: `There's already a product called ${taken}.` })
   const code = a.code.trim()
   const coded = code && (await codeTaken(ctx.tx, code, a.id))
@@ -361,9 +362,9 @@ async function createModel(ctx: Ctx, a: CommandArgs<'model.create'>, toCheck: bo
   await ctx.tx.query(
     `INSERT INTO models (id, name, department, category, tracking, is_case, value_cents, notes, pat_months, lifting_months, function_months, function_after_job, aliases, list_id,
                          is_rack, code, units, depth_mm, weight_kg, power_w, dry_hire, supplier, hire_day_cents,
-                         rack_mount, rack_width, case_width_mm, case_height_mm, case_depth_mm, castors, power_limit_a, rack_part, length_m, panel)
+                         rack_mount, rack_width, case_width_mm, case_height_mm, case_depth_mm, castors, power_limit_a, rack_part, length_m, panel, colour)
      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21,
-             $22, $23, $24, $25, $26, $27, $28, $29, $30, $31, $32, $33)`,
+             $22, $23, $24, $25, $26, $27, $28, $29, $30, $31, $32, $33, $34)`,
     [
       a.id,
       a.name.trim(),
@@ -398,6 +399,7 @@ async function createModel(ctx: Ctx, a: CommandArgs<'model.create'>, toCheck: bo
       a.rackPart,
       a.lengthM,
       a.panel ? JSON.stringify(a.panel) : null,
+      a.colour ?? null,
     ]
   )
   await giveProductNumber(ctx, a.id)
@@ -457,9 +459,9 @@ export const stockHandlers: { [N in StockCommand]: Handler<N> } = {
     const m = await mustModel(ctx, a.id, true)
     const next = { ...m, ...Object.fromEntries(Object.entries(a).filter(([, v]) => v !== undefined)) }
     if (a.name !== undefined) next.name = a.name.trim()
-    // A name and a length together make a product (ADR 0202), so a new length is checked as a new name is.
-    if (a.name !== undefined || a.lengthM !== undefined) {
-      const taken = await productTaken(ctx.tx, { name: next.name, lengthM: next.lengthM }, a.id)
+    // A name, a length and a colour together make a product (ADR 0202, 0246), so a new length or colour is checked as a new name is.
+    if (a.name !== undefined || a.lengthM !== undefined || a.colour !== undefined) {
+      const taken = await productTaken(ctx.tx, { name: next.name, lengthM: next.lengthM, colour: next.colour }, a.id)
       if (taken) throw new Refused({ code: 'conflict', message: `There's already a product called ${taken}.` })
     }
     if (a.code !== undefined) {

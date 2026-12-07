@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { day } from './day.ts'
 import { months } from './inspections.ts'
 import { euroCents, needed, text, whole, wrongType } from './plain.ts'
+import { colourText } from './product-colour.ts'
 
 /**
  * The warehouse catalogue (ADR 0013): products, the numbered items of them,
@@ -226,6 +227,11 @@ export const model = z.object({
    */
   lengthM: metres.nullable().default(null),
   /**
+   * Its own colour, where the same thing is held in more than one (ADR 0246): black drape and white drape are two products,
+   * each with its colour, shown after its name. Null for the rest.
+   */
+  colour: colourText.default(null),
+  /**
    * An LED panel's size and pixels (ADR 0207), which the screen builder on a quote works a screen out from, and the
    * receiving card inside it (ADR 0210), which says which processors drive it. Null or left out for everything that
    * isn't one.
@@ -257,6 +263,7 @@ export const PLAIN_PRODUCT = {
   powerLimitA: null,
   rackPart: null,
   lengthM: null,
+  colour: null,
 } as const
 
 export type Model = z.infer<typeof model> & {
@@ -548,6 +555,7 @@ export const stockCommandSchemas = {
       powerLimitA: model.shape.powerLimitA.removeDefault().optional(),
       rackPart: model.shape.rackPart.removeDefault().optional(),
       lengthM: model.shape.lengthM.removeDefault().optional(),
+      colour: model.shape.colour.removeDefault().optional(),
       panel: panelFacts.nullable().optional(),
     })
     .refine(...somethingToChange)

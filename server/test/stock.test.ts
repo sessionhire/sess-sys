@@ -317,7 +317,7 @@ describe('products and places', () => {
   })
 
   it('keeps names unique and removes only what has nothing left', async () => {
-    const { app, y10p, xlr, bay } = await warehouse()
+    const { app, db, y10p, xlr, bay } = await warehouse()
     expect(await refused(app, 'model.create', product('D&B y10p'))).toBe("There's already a product called d&b Y10P.")
     expect(await refused(app, 'place.upsert', place('bay a3'))).toBe("There's already a place called Bay A3.")
     expect(await refused(app, 'model.update', { id: xlr.id, name: 'd&b Y10P ' })).toBe("There's already a product called d&b Y10P.")
@@ -330,6 +330,17 @@ describe('products and places', () => {
     await ok(app, 'model.update', { id: short.id, name: 'XLR 5m', lengthM: null })
     expect(await refused(app, 'model.create', product('XLR', { lengthM: 5 }))).toBe("There's already a product called XLR 5m.")
     await ok(app, 'model.update', { id: short.id, name: 'XLR', lengthM: 5 })
+    // And a colour (ADR 0246): black drape and white drape are two products; "Pipe & Drape Black" is "Pipe & Drape" in black.
+    const black = product('Pipe & Drape Black', { lengthM: 5 })
+    await ok(app, 'model.create', black)
+    expect(await refused(app, 'model.create', product('Pipe & Drape', { lengthM: 5, colour: 'black' }))).toBe("There's already a product called Pipe & Drape Black 5 m.")
+    const white = product('Pipe & Drape', { lengthM: 5, colour: ' white ' })
+    await ok(app, 'model.create', white)
+    await ok(app, 'model.update', { id: black.id, name: 'Pipe & Drape', colour: 'Black' })
+    expect(await refused(app, 'model.update', { id: white.id, colour: 'Black' })).toBe("There's already a product called Pipe & Drape Black 5 m.")
+    const models = await all<Model>(app, 'model')
+    expect([models.get(black.id)?.colour, models.get(white.id)?.colour]).toEqual(['Black', 'White'])
+    expect((await readHistory(db)).entries.map((e) => e.what)).toContain('Changed the product Pipe & Drape: name to Pipe & Drape and colour to Black')
 
     const a = item(y10p.id, { placeId: bay.id })
     await ok(app, 'asset.add', a)

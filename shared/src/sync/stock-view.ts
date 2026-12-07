@@ -126,6 +126,8 @@ export function warehouseView(entities: Partial<Tables>, outbox: readonly (Mutat
     // And before a cable's length (ADR 0106), none had one. Left out here, a product kept before then had a length that was
     // neither a number nor none: its page read that as a length to print, and went blank (28 November 2026).
     lengthM: m.lengthM ?? null,
+    // And before a product's colour (ADR 0246), none had one.
+    colour: m.colour ?? null,
   })
   for (const m of Object.values(entities.model ?? {})) models.set(m.id, { ...m, ...checks(m), pending: false })
   const places = new Map<string, Place & { pending: boolean }>()

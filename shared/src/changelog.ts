@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.288.0',
+    date: '2026-12-07',
+    title: 'A colour for each product',
+    what: "Where the same thing comes in more than one colour, such as black and white drape, each colour is its own product with a Colour field, so each keeps its own count, items and price, and what's free on a day is right for each. The colour shows after the name everywhere: on the stock list, kit lists, pick lists, quotes and the call sheet. New product and Change details ask for it, and if the name already says a colour they offer to move it into the field with one press. Stock › Colours in names, under Menu, does that for the products already on the list once you've picked which. Black and white of the same name are two products; the same name in the same colour twice is refused.",
+    prs: [0],
+    adrs: [246],
+  },
+  {
     version: '1.287.1',
     date: '2026-12-07',
     title: 'Add products offers the one already on the list',

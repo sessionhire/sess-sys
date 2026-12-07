@@ -462,3 +462,6 @@ body.native-scan #root { position: fixed; inset: var(--cam-band) 0 0 0; overflow
 .to-finish label.tick.finish-suggested input { width: 22px; height: 22px; flex: none; margin-top: var(--ds-space-half); accent-color: var(--accent); }
 .to-finish label.tick.finish-suggested > span { flex: 1; min-width: 0; }
 .to-finish label.tick.finish-suggested small { font-size: var(--text-hint); margin-block-start: var(--ds-space-half); }
+/* A product's colour (ADR 0246): the field's hint, and its one-press move, as the length's. */
+.warehouse .colour-field small { display: block; }
+.warehouse .colour-field small .link { min-height: 44px; }

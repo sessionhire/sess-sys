@@ -588,6 +588,8 @@ export function describe(command: string, a: Data, look: Look, left?: Data, from
       if (a.supplier !== undefined) parts.push(typeof a.supplier === 'string' && a.supplier.trim() ? `hired from ${clip(a.supplier.trim())}` : 'no supplier')
       if (a.hireDayCents !== undefined) parts.push(typeof a.hireDayCents === 'number' ? `hire price to ${valueLabel(a.hireDayCents)} a day` : 'no hire price')
       if (a.lengthM !== undefined) parts.push(typeof a.lengthM === 'number' ? `length to ${lengthLabel(a.lengthM)}` : 'no length')
+      // A product's own colour (ADR 0246).
+      if (a.colour !== undefined) parts.push(typeof a.colour === 'string' && a.colour.trim() ? `colour to ${clip(a.colour.trim())}` : 'no colour')
       // An LED panel's size (ADR 0207), and the receiving card inside it where that is given (ADR 0210).
       if (a.panel !== undefined) {
         const panel = panelFacts.safeParse(a.panel)

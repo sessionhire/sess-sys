@@ -61,6 +61,7 @@ import { PlanScreen } from '../jobs/PlanScreen.tsx'
 import { RackDesigner } from './RackDesigner.tsx'
 import { BringInPurchasesScreen, PurchaseScreen, PurchasesScreen } from './Purchases.tsx'
 import { asksLength, LengthField, LengthTidyScreen } from './CableLength.tsx'
+import { ColourField, colourFrom, ColourTidyScreen } from './ProductColour.tsx'
 import { RacksScreen, sizeFrom, SizeFields, sizeTypedOf, suppliersOf, whoseFrom, WhoseFields, whoseTypedOf } from './Racks.tsx'
 import { PackagesScreen } from './Packages.tsx'
 import './stock.css'
@@ -108,6 +109,7 @@ export function StockScreen() {
   if (hash === '#stock/racks') return <RacksScreen view={view} />
   if (hash === '#stock/packages') return <PackagesScreen view={view} />
   if (hash === '#stock/lengths') return <LengthTidyScreen view={view} />
+  if (hash === '#stock/colours') return <ColourTidyScreen view={view} />
   if (hash === '#stock/buy') return <PurchasesScreen view={view} />
   if (hash === '#stock/buy/bring-in') return <BringInPurchasesScreen view={view} />
   const [, buy] = /^#stock\/buy\/(.+)$/.exec(hash) ?? []
@@ -662,7 +664,7 @@ export function NewProduct({
   onMade?: (id: string) => void
 }) {
   const w = view.warehouse
-  const blank = { name: '', department, category: '', tracking: 'serialised' as Tracking, isCase: false, value: '', day: '' }
+  const blank = { name: '', department, category: '', tracking: 'serialised' as Tracking, isCase: false, value: '', day: '', colour: '' }
   const [f, setF] = useState({ ...blank, name: start })
   const [whose, setWhose] = useState(whoseTypedOf())
   const [size, setSize] = useState(sizeTypedOf())
@@ -681,8 +683,10 @@ export function NewProduct({
     if (!owned.whose) return refuse(owned.reason)
     const sized = sizeFrom(size, w.models)
     if (!sized.size) return refuse(sized.reason)
-    // A name and a length together make a product (ADR 0202): "XLR" 5 m long and "XLR" 10 m long are two.
-    const taken = w.models.find((m) => productNameKey(m) === productNameKey({ name, lengthM: sized.size.lengthM }))
+    const hue = colourFrom(f.colour)
+    if (hue.reason !== undefined) return refuse(hue.reason)
+    // A name, a length and a colour together make a product (ADR 0202, 0246): "XLR" 5 m long and "XLR" 10 m long are two.
+    const taken = w.models.find((m) => productNameKey(m) === productNameKey({ name, lengthM: sized.size.lengthM, colour: hue.colour }))
     if (taken) return refuse(`There's already a product called ${nameWithLength(taken)}.`)
     const id = newId()
     const args = {
@@ -690,6 +694,7 @@ export function NewProduct({
       ...sized.size,
       id,
       name,
+      colour: hue.colour,
       department: f.department,
       category: f.category.trim(),
       tracking: f.tracking,
@@ -732,6 +737,7 @@ export function NewProduct({
       <label>
         Category <input list="category-names" value={f.category} onChange={(e) => setF({ ...f, category: e.target.value })} placeholder="e.g. Speakers" />
       </label>
+      <ColourField name={f.name} colour={f.colour} models={w.models} onChange={(n) => setF({ ...f, ...n })} />
       <TrackingChoice tracking={f.tracking} isCase={f.isCase} onChange={(t) => setF({ ...f, ...t })} />
       <WhoseFields f={whose} onChange={setWhose} suppliers={suppliersOf(view)} />
       <label className="wide">
