@@ -57,6 +57,8 @@ test('Stock › Earnings lists what each product earned beside its value', async
   await expect(rows.nth(0)).toContainText(`Desk ${id}`)
   await expect(rows.nth(0)).toContainText(`1 job · last out ${month} · €360 in the last 12 months`)
   await expect(rows.nth(0)).toContainText('€360')
+  // Both desks out for the one day, of the 730 days the two could have been (step 3).
+  await expect(rows.nth(0)).toContainText('out under 1% of them')
   // €360 against two desks at €2,000 each.
   await expect(rows.nth(0)).toContainText('0.1 times its value')
   await expect(rows.nth(1)).toContainText(`Mic ${id}`)
@@ -79,11 +81,39 @@ test('Stock › Earnings lists what each product earned beside its value', async
   await card.getByLabel('Sort').selectOption({ label: 'Earned most first' })
   await expect(rows).toHaveCount(3)
 
+  if (process.env.E2E_SHOTS) await office.screenshot({ path: `${process.env.E2E_SHOTS}/3-earnings-days-out-phone.png`, fullPage: true })
+  // The list as it stands comes down as a spreadsheet (step 3).
+  const [file] = await Promise.all([office.waitForEvent('download'), card.getByRole('button', { name: 'Download the list as a spreadsheet' }).click()])
+  expect(file.suggestedFilename()).toMatch(/^session-hire-earnings-\d{4}-\d{2}-\d{2}\.csv$/)
+  const sheet = (await (await file.createReadStream()).toArray()).join('')
+  expect(sheet).toContain('Product,Department,Category,How many')
+  expect(sheet).toContain(`Desk ${id},Audio,Sound,2,2000.00,4000.00,360.00,360.00,0.09,1,${day},${day},2,`)
+
   // Nothing on it runs off a phone's edge.
   expect(await office.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true)
   // A row opens the product.
   await rows.nth(0).getByRole('link').click()
   await expect(office).toHaveURL(new RegExp(`#stock/product/desk-${id}`))
+
+  // On the product's own page, under the jobs it's on: what it earned, year by year, and the job it earned on (step 2).
+  await ready(office, `#stock/product/desk-${id}/jobs`)
+  const earned = office.getByRole('region', { name: 'Earned' })
+  await expect(earned).toContainText('€360 from hire on 1 job, before VAT and after discounts: 0.1 times what all 2 would cost to replace.')
+  await expect(earned).toContainText(/In the last 12 months: out for 2 days of the 73\d all 2 could have been, under 1%\./)
+  await expect(earned.getByLabel('Year by year')).toContainText(`${day.slice(0, 4)} · 1 job`)
+  await expect(earned.locator('.job-list > li')).toHaveCount(1)
+  await expect(earned.locator('.job-list > li')).toContainText(`Gala ${id}`)
+  expect(await office.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true)
+  if (process.env.E2E_SHOTS) {
+    // Once the page has finished moving in.
+    await office.waitForTimeout(800)
+    await office.screenshot({ path: `${process.env.E2E_SHOTS}/2-product-earned-phone.png`, fullPage: true })
+  }
+  await earned.getByRole('link', { name: new RegExp(`Gala ${id}`) }).click()
+  await expect(office).toHaveURL(new RegExp(`#jobs/job-${id}`))
+  // A product that has never been out says so.
+  await ready(office, `#stock/product/fog-${id}/jobs`)
+  await expect(office.getByRole('region', { name: 'Earned' })).toContainText('Not on any job that went ahead yet.')
 
   // With no signal it says so, rather than showing nothing earned.
   await office.route('**/api/earnings', (route) => route.abort())
