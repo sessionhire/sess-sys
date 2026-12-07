@@ -1,5 +1,5 @@
 /**
- * The rest guard on crew offers (ADR 0248): before an offer goes, the form
+ * The rest guard on crew offers (ADR 0250): before an offer goes, the form
  * says when taking it would leave someone working more days in a row than
  * is good for them, counted across every job they're booked on. It warns
  * and never stops the offer: the office knows the days and the person, and

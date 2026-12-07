@@ -2,7 +2,7 @@ import { expect, test, type APIRequestContext } from '@playwright/test'
 import { pickRecord } from './names.ts'
 
 /**
- * The rest guard on crew offers (ADR 0248), with sign-in off: someone booked
+ * The rest guard on crew offers (ADR 0250), with sign-in off: someone booked
  * for five days is offered the two days after, which would make seven in a
  * row; the list says so beside her name, the form says it under her once
  * picked, and the offer goes all the same, with no box to tick. Someone

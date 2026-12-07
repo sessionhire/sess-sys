@@ -1,4 +1,4 @@
-# ADR 0248: A rest guard on crew offers
+# ADR 0250: A rest guard on crew offers
 
 - **Status:** accepted
 - **Date:** 7 December 2026

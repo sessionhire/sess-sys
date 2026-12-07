@@ -6,7 +6,7 @@ waiting on someone.
 ## 7 December 2026: a rest guard on crew offers (step 1 of 3)
 
 Colly picked the rest guard from the gap analysis (idea B2;
-[ADR 0248](adr/0248-rest-guard-on-crew-offers.md)). The Offer form now says
+[ADR 0250](adr/0250-rest-guard-on-crew-offers.md)). The Offer form now says
 when taking a call would leave someone working more than six days in a row,
 counted across every job they're booked on: in a few words beside their name
 in the list, and in full under them once picked. It warns and never stops the

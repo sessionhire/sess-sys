@@ -730,7 +730,7 @@ export function OfferForm({ call, crew, onShare }: { call: CallView; crew: CrewV
   const chosen = ids.map((id) => candidates.find((p) => p.id === id)).filter((p): p is PersonView => !!p)
   const clashOf = (p: PersonView) => personConflicts(crew, p.id, call.days, call.id)
   const clashing = chosen.filter((p) => clashOf(p).length > 0)
-  // The rest guard (ADR 0248): who this would leave working more days in a row than is good for them, across every job
+  // The rest guard (ADR 0250): who this would leave working more days in a row than is good for them, across every job
   // they're booked on. Said, never in the way: the office knows the days and the person.
   const booked = useMemo(() => bookedDaysByPerson(crew, call.id), [crew, call.id])
   const inARowOf = (p: PersonView) => tooManyDaysInARow(booked.get(p.id), call.days)
