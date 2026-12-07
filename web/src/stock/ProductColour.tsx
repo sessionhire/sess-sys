@@ -43,7 +43,7 @@ export function ColourField({ name, colour, models, onChange }: { name: string; 
   return (
     <label className="colour-field">
       Colour <span className="optional">(optional)</span>
-      <input list={COLOUR_LIST} value={colour} maxLength={MOST_COLOUR_LETTERS} onChange={(e) => onChange({ name, colour: e.target.value })} placeholder="e.g. Black" autoComplete="off" aria-describedby={`${id}-hint`} />
+      <input list={COLOUR_LIST} value={colour} maxLength={MOST_COLOUR_LETTERS} onChange={(e) => onChange({ name, colour: e.target.value })} placeholder="e.g. Black" autoComplete="off" aria-label="Colour" aria-describedby={`${id}-hint`} />
       <ColourList models={models} />
       {movable ? (
         <small id={`${id}-hint`}>
