@@ -74,6 +74,7 @@ import { STOCK } from '../Up.tsx'
 import { pctText, pctTyped } from '../MarginTargetCard.tsx'
 import { asksLength, LengthFact, LengthField } from './CableLength.tsx'
 import { PanelFact } from './PanelFact.tsx'
+import { AccessoriesCard } from './Accessories.tsx'
 import { caseLabel, RackCard, sizeFrom, SizeFields, sizeLabel, sizeTypedOf, suppliersOf, weightPowerLabel, whoseFrom, WhoseFields, whoseTypedOf } from './Racks.tsx'
 import { More } from '../MoreMenu.tsx'
 
@@ -144,6 +145,8 @@ export function ProductScreen({ view, id, part: asked, bare, inSheet }: { view: 
         {part === 'details' && (
           <>
             <Summary m={m} w={w} view={view} />
+            {/* What goes out with it (ADR 0245): not for a rack part, which is never hired on its own. */}
+            {!m.rackPart && <AccessoriesCard key={m.id} m={m} view={view} mayChange={mayLabel} />}
             {m.isRack && view.racks.of(m.id) && <RackCard view={view} r={view.racks.of(m.id)!} />}
           </>
         )}

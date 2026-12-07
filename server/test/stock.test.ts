@@ -272,6 +272,36 @@ describe('products and places', () => {
     ])
   })
 
+  it("keeps a product's accessories, only ones in the stock list and never itself, and lets go of one that leaves it (ADR 0245)", async () => {
+    const { app, db, y10p } = await warehouse()
+    const stand = product('K&M speaker stand', { tracking: 'bulk' })
+    const cable = product('NL4 cable', { tracking: 'bulk', lengthM: 10 })
+    await ok(app, 'model.create', stand)
+    await ok(app, 'model.create', cable)
+    const kept = async (id: string) => (await all<Model>(app, 'model')).get(id)?.accessories
+    // None until some are given: nothing is kept for it.
+    expect(await kept(y10p.id)).toBeUndefined()
+    await ok(app, 'model.update', { id: y10p.id, accessories: [{ modelId: stand.id, qty: 1 }, { modelId: cable.id, qty: 2, offered: true, charged: true }] })
+    expect(await kept(y10p.id)).toEqual([
+      { modelId: stand.id, qty: 1, offered: false, charged: false },
+      { modelId: cable.id, qty: 2, offered: true, charged: true },
+    ])
+    expect(await refused(app, 'model.update', { id: y10p.id, accessories: [{ modelId: y10p.id, qty: 1 }] })).toBe("A product can't be its own accessory.")
+    expect(await refused(app, 'model.update', { id: y10p.id, accessories: [{ modelId: 'never-made', qty: 1 }] })).toBe(
+      "One of those accessories isn't in the stock list any more. Take it off and save again."
+    )
+    // Another change to the product leaves them be.
+    await ok(app, 'model.update', { id: y10p.id, notes: 'Flown or on a stand' })
+    expect((await kept(y10p.id))?.length).toBe(2)
+    // Removed from the stock list, the cable is nobody's accessory; marked as a mistake, nor is the stand.
+    await ok(app, 'model.remove', { id: cable.id })
+    expect(await kept(y10p.id)).toEqual([{ modelId: stand.id, qty: 1, offered: false, charged: false }])
+    await ok(app, 'model.mistake', { id: stand.id })
+    expect(await kept(y10p.id)).toBeUndefined()
+    const { entries } = await readHistory(db)
+    expect(entries.map((e) => e.what)).toContain('Changed the product d&b Y10P: its accessories to 1 × K&M speaker stand and 2 × NL4 cable')
+  })
+
   it("keeps an LED panel's size and its receiving card on its product, put right or taken away, and says so in the history (ADRs 0207, 0210)", async () => {
     const { app, db } = await warehouse()
     const panel = (name: string, extra: Partial<Model> = {}) => product(name, { department: 'video', category: 'Video equipment', tracking: 'bulk', ...extra })

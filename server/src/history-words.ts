@@ -593,6 +593,11 @@ export function describe(command: string, a: Data, look: Look, left?: Data, from
         const panel = panelFacts.safeParse(a.panel)
         parts.push(panel.success ? `its panel size to ${panelWords(panel.data)}${panel.data.card ? ` (${cardWords(panel.data.card)})` : ''}` : 'not an LED panel')
       }
+      // What goes out with it (ADR 0245): each named, with how many for each one.
+      if (a.accessories !== undefined) {
+        const list = Array.isArray(a.accessories) ? a.accessories.filter((x): x is { modelId: string; qty?: unknown } => !!x && typeof x.modelId === 'string') : []
+        parts.push(list.length ? `its accessories to ${inWords(list.slice(0, 5).map((x) => `${typeof x.qty === 'number' ? x.qty : 1} × ${model(x.modelId)}`))}${list.length > 5 ? ` and ${list.length - 5} more` : ''}` : 'no accessories')
+      }
       if (a.listId !== undefined) parts.push(typeof a.listId === 'string' && a.listId ? `its id in the list it came from to ${a.listId}` : 'no id from a list')
       return `Changed the product ${model(a.id)}: ${inWords(parts)}`
     }
