@@ -1,8 +1,8 @@
-import { newId, type CommandInput, type CommandName, type Earnings, type Mutation } from '@sh/shared'
+import { newId, type CommandInput, type CommandName, type Earnings, type Mutation, type ProductEarnings } from '@sh/shared'
 import { afterEach, expect, it } from 'vitest'
 import { buildApp } from '../src/app.ts'
 import { pgliteDb } from '../src/db.ts'
-import { earnings } from '../src/finance/earnings.ts'
+import { earnings, earningsOf } from '../src/finance/earnings.ts'
 
 /**
  * What each product has earned from hire (ADR 0249): the quotes accepted here and Current RMS's orders, each job once,
@@ -67,6 +67,9 @@ it('adds up what each product earned, from the quotes here and the orders in Cur
     ['Staging as discussed', 20_000],
   ])
   await order(2, '2026-06-01', 3_000, 3_000, [['shure sm58', 3_000]])
+  // Four of them, back two days later: twelve days out (step 3).
+  await db.query(`UPDATE rms_opportunities SET ends_at = '2026-06-03T18:00:00Z' WHERE id = 2`)
+  await db.query(`UPDATE rms_lines SET quantity = 4 WHERE opportunity_id = 2`)
   // Not counted: a quote that never became an order, an order cancelled, and an order that hasn't started.
   await order(3, '2025-01-01', 9_000, 9_000, [['Midas M32', 9_000]], { state: 'Quotation', status: 'Provisional' })
   await order(4, '2025-02-01', 9_000, 9_000, [['Midas M32', 9_000]], { status: 'Cancelled' })
@@ -94,8 +97,8 @@ it('adds up what each product earned, from the quotes here and the orders in Cur
 
   expect(await earnings(db.reads, '2026-12-07')).toEqual<Earnings>({
     products: [
-      { modelId: 'desk', earnedCents: 58_000, yearCents: 18_000, jobs: 2, firstOn: '2024-03-10', lastOn: '2026-10-01' },
-      { modelId: 'mic', earnedCents: 3_000, yearCents: 3_000, jobs: 1, firstOn: '2026-06-01', lastOn: '2026-06-01' },
+      { modelId: 'desk', earnedCents: 58_000, yearCents: 18_000, jobs: 2, firstOn: '2024-03-10', lastOn: '2026-10-01', outDays: 1 },
+      { modelId: 'mic', earnedCents: 3_000, yearCents: 3_000, jobs: 1, firstOn: '2026-06-01', lastOn: '2026-06-01', outDays: 12 },
     ],
     since: '2024-03-10',
     jobs: 3,
@@ -106,4 +109,21 @@ it('adds up what each product earned, from the quotes here and the orders in Cur
   const res = await app.inject({ url: '/api/earnings' })
   expect(res.statusCode).toBe(200)
   expect((res.json() as Earnings).products.map((p) => p.modelId)).toEqual(['desk', 'mic'])
+
+  // One product's own story (step 2): the jobs it earned on, latest first, each by its name and whose it was.
+  const desk = await earningsOf(db.reads, 'desk', '2026-12-07')
+  expect(desk.earned).toEqual({ modelId: 'desk', earnedCents: 58_000, yearCents: 18_000, jobs: 2, firstOn: '2024-03-10', lastOn: '2026-10-01', outDays: 1 })
+  expect(desk.years).toEqual([
+    { year: '2026', cents: 18_000, jobs: 1 },
+    { year: '2024', cents: 40_000, jobs: 1 },
+  ])
+  expect(desk.jobs.map((j) => [j.job, j.name, j.on, j.cents, j.projectId, j.rmsId])).toEqual([
+    ['gala', 'gala', '2026-10-01', 18_000, 'gala', undefined],
+    ['rms:1', expect.any(String), '2024-03-10', 40_000, undefined, 1],
+  ])
+  const one = await app.inject({ url: '/api/earnings/mic' })
+  expect(one.statusCode).toBe(200)
+  expect((one.json() as ProductEarnings).jobs.map((j) => j.job)).toEqual(['rms:2'])
+  // A product that has never been out, or isn't one, has nothing to tell.
+  expect((await earningsOf(db.reads, 'nothing', '2026-12-07')).jobs).toEqual([])
 })
