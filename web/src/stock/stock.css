@@ -490,3 +490,13 @@ body.native-scan #root { position: fixed; inset: var(--cam-band) 0 0 0; overflow
 .accessory-ideas-of { display: grid; gap: var(--ds-space-1); margin-top: var(--ds-space-4); }
 .accessory-ideas li > small, .accessory-ideas li > .actions { flex-basis: 100%; }
 .accessory-ideas li > .actions { margin: var(--ds-space-1) 0 0; }
+
+/* Help on site (ADR 0248): a product's set-up notes, its manual and what fixed these before, first on the page a scan opens. */
+.help-card .setup-notes { margin: 0; white-space: pre-line; overflow-wrap: anywhere; }
+.help-card .manual-where { color: var(--muted); font-size: var(--text-small); }
+.help-card .past-fixes { display: grid; gap: var(--ds-space-2); }
+.help-card .past-fixes h3 { margin: 0; }
+.help-card .past-fixes ul { list-style: none; margin: 0; padding: 0; display: grid; }
+.help-card .past-fixes li { display: grid; gap: var(--ds-space-half); padding: var(--ds-space-2) 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+.help-card .past-fixes li small { color: var(--muted); font-size: var(--text-small); }
+.help-card .past-fixes button { justify-self: start; }

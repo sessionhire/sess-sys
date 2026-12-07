@@ -3,6 +3,7 @@ import { day } from './day.ts'
 import { months } from './inspections.ts'
 import { euroCents, needed, text, whole, wrongType } from './plain.ts'
 import { colourText } from './product-colour.ts'
+import { manualLink, setupNotes } from './product-help.ts'
 
 /**
  * The warehouse catalogue (ADR 0013): products, the numbered items of them,
@@ -255,6 +256,12 @@ export const model = z.object({
    */
   colour: colourText.default(null),
   /**
+   * Help on site (ADR 0248): a link to its manual, and its set-up notes for whoever is standing in front of one, shown on
+   * the page a scan of its label opens. Empty for none, as products made before it read.
+   */
+  manualLink: manualLink.default(''),
+  setupNotes: setupNotes.default(''),
+  /**
    * An LED panel's size and pixels (ADR 0207), which the screen builder on a quote works a screen out from, and the
    * receiving card inside it (ADR 0210), which says which processors drive it. Null or left out for everything that
    * isn't one.
@@ -287,6 +294,8 @@ export const PLAIN_PRODUCT = {
   rackPart: null,
   lengthM: null,
   colour: null,
+  manualLink: '',
+  setupNotes: '',
 } as const
 
 export type Model = z.infer<typeof model> & {
@@ -615,6 +624,8 @@ export const stockCommandSchemas = {
       rackPart: model.shape.rackPart.removeDefault().optional(),
       lengthM: model.shape.lengthM.removeDefault().optional(),
       colour: model.shape.colour.removeDefault().optional(),
+      manualLink: manualLink.optional(),
+      setupNotes: setupNotes.optional(),
       panel: panelFacts.nullable().optional(),
       /** What goes out with it (ADR 0245), the whole list as it should now be; empty for none. */
       accessories: accessories.optional(),

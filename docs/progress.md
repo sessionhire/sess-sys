@@ -21,6 +21,19 @@ what isn't, and a browser test of the view on a phone. Read against the live
 copy on 7 December: about €1.41m of hire on 668 orders is tied to a product,
 and about €540k was typed in by hand or under a name not on the stock list.
 
+## 7 December 2026: help on site from a scanned label (step 1 of 2)
+
+Colly's pick from the gap analysis (B1, [ADR 0248](adr/0248-help-on-site-from-a-scanned-label.md)).
+A product holds set-up notes and a link to its manual, filled in on the Help
+on site card on its page. An item's page, which a scan opens, leads with that
+card: the notes, Open the manual, and Gone wrong before, what went wrong with
+any of the product and what fixed it, read from its faults' repair notes.
+
+Checked: shared tests for the link and the past fixes, a server test of
+saving and the history, and a browser test at phone size from filling it in
+to the label typed in Stock. Next, on Colly's go: the same help on a
+freelancer's call sheet (step 2).
+
 ## 7 December 2026: swap a product, and what usually goes with it (step 4 of 4)
 
 On Colly's "Go with step 4" ([ADR 0245](adr/0245-kit-that-brings-its-accessories.md),
