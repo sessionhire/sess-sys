@@ -30,6 +30,7 @@ import {
   type RateRule,
   PRODUCT_RULE,
   roleKey,
+  stockList,
 } from '@sh/shared'
 import type { FastifyBaseLogger } from 'fastify'
 import { open } from '../calendar/crypto.ts'
@@ -38,7 +39,7 @@ import { applyMutation } from '../commands.ts'
 import type { Db, Queryable } from '../db.ts'
 import { NoAnswer } from './claude.ts'
 import { Gmail, GMAIL_SEND_SCOPE, type Mail } from './gmail.ts'
-import { COMPANY, enquiryRules, adviceRules, NOT_INSTRUCTIONS, type Assistant } from './routes.ts'
+import { COMPANY, enquiryRules, adviceRules, NOT_INSTRUCTIONS, stockBlock, stockModels, type Assistant, type Names } from './routes.ts'
 
 /**
  * Claude reading the operations mailbox (ADR 0098). Every few minutes,
@@ -335,7 +336,7 @@ export class Mailbox {
     const jobs = job ? [] : await openJobs(this.db.reads, today)
     const system = mailSystem(today, names, job ? { id: job.id, name: job.name } : undefined, jobs)
     const user = [`<thread>\n${threadText(mails)}\n</thread>`, shown ? `<quote>\n${JSON.stringify({ status: quote!.status, discountPct: quote!.discountPct, lines: shown })}\n</quote>` : ''].filter(Boolean).join('\n')
-    reading = await this.assistant.run('mail', { system, user, schema: MAIL_SCHEMA, maxTokens: 10_000 }, mailReading, log.tally)
+    reading = await this.assistant.run('mail', { stock: stockBlock(names.stock), system, user, schema: MAIL_SCHEMA, maxTokens: 10_000 }, mailReading, log.tally)
 
     const notes = (advice: QuoteAdvice | null): Notes => ({
       subject: mails[0]!.subject.slice(0, 300),
@@ -550,7 +551,7 @@ function askedLines(lines: readonly QuoteLine[]): AskedLine[] {
   return lines.map((l) => ({ id: l.id, kind: l.kind, what: l.what, group: l.group, qty: l.qty, days: l.out ?? l.days, per: l.per ?? 'day', unitCents: l.unitCents, discountPct: l.discountPct ?? 0 }))
 }
 
-export function mailSystem(today: string, names: { clients: string[]; venues: string[]; roles: string[] }, job: { id: string; name: string } | undefined, jobs: unknown[]): string {
+export function mailSystem(today: string, names: Names, job: { id: string; name: string } | undefined, jobs: unknown[]): string {
   return [
     COMPANY,
     'You read a thread of email cc’d to the office’s operations mailbox, oldest first, for the app to draft a quote the office will check. Mail from @' + OWN_DOMAIN + ' is the office; the rest is clients and others.',
@@ -601,6 +602,8 @@ async function openJobs(q: Queryable, today: string): Promise<{ id: string; name
 /** The stock list and the price list, as the device has them, so Claude's lines are matched and priced as on the screen. */
 export async function pricingFrom(q: Queryable): Promise<Pricing> {
   const models = (await q.query<{ id: string; name: string; department: Department; aliases: string[]; lengthM: number | null }>('SELECT id, name, department, aliases, length_m::float8 AS "lengthM" FROM models')).rows
+  // The product Claude picked, by the name it was shown it under (ADR 0246).
+  const listed = stockList(await stockModels(q))
   const prices = new Map((await q.query<{ model_id: string; day_cents: number; rate: RateRule | null }>('SELECT model_id, day_cents, rate FROM product_prices')).rows.map((p) => [p.model_id, p]))
   const roles = (await q.query<{ role: string; day_cents: number | null }>('SELECT role, day_cents FROM role_prices UNION ALL SELECT DISTINCT role, NULL::integer FROM crew_calls')).rows
   const byId = new Map(models.map((m) => [m.id, m]))
@@ -612,6 +615,7 @@ export async function pricingFrom(q: Queryable): Promise<Pricing> {
     productRate: () => PRODUCT_RULE,
     rolePrice: (role) => roles.find((r) => r.day_cents != null && roleKey(r.role) === roleKey(role))?.day_cents ?? undefined,
     roles: [...new Set(roles.map((r) => r.role))],
+    byName: listed.byName,
   }
 }
 

@@ -161,6 +161,33 @@ describe('Claude reading the operations mailbox (ADR 0098)', () => {
     expect(s.asked).toHaveLength(1)
   })
 
+  it('puts our own product on the draft first when Claude picks one from the stock list, and quotes the rest as asked (ADR 0246)', async () => {
+    // "Line array tops" matches nothing on the list by its words: Claude picked the Y10P for it, by its name there.
+    const s = await setup(() => ({
+      kind: 'enquiry',
+      enquiry: {
+        ...launch,
+        kit: [
+          { qty: 8, what: 'Line array tops', department: 'audio', product: 'D&B Y10P' },
+          { qty: 2, what: 'Kling & Freitag CA 1215', department: 'audio', product: '' },
+          { qty: 1, what: 'Hazer', department: 'lighting', product: 'Not on the list' },
+        ],
+      },
+    }))
+    s.mail({ id: 'm1', threadId: 't1', from: 'aoife@nissan.ie', subject: 'Launch', text: 'Quote for 8 line array tops, 2 CA 1215s and a hazer please, 4 and 5 March.' })
+    await s.connect()
+
+    // Claude was sent the stock list ahead of the rest, under its department, and told to pick from it first.
+    expect(s.asked[0]!.stock).toContain('Audio: d&b Y10P')
+    expect(s.asked[0]!.system).toContain('first look on the company’s own stock list')
+    const { rows } = await s.db.query<{ lines: { what: string; modelId: string | null; unitCents: number }[] }>('SELECT lines FROM quotes')
+    expect(rows[0]!.lines.map((l) => [l.what, l.modelId, l.unitCents])).toEqual([
+      ['d&b Y10P', 'y10p', 4_000],
+      ['Kling & Freitag CA 1215', null, 0],
+      ['Hazer', null, 0],
+    ])
+  })
+
   it('keeps its draft up to date as the thread goes on, then offers changes once someone has changed it', async () => {
     let reading: Partial<MailReading> = { kind: 'enquiry', enquiry: launch }
     const s = await setup(() => reading)
