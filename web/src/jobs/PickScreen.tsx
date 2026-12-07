@@ -239,7 +239,10 @@ function Pick({ view, job }: { view: View; job: JobView }) {
     if (!other && row) text = `${name} back: ${row.back} of ${row.back + row.out} back.`
     if (other) notes.push(`It went out with ${other}, not ${job.name}, so it's back from there.`)
     const undo: Undo = { run: () => record(was.projectId, 'out', { assetId: a.id, modelId: a.modelId }, { undoes: moved }), said: `${name} is out with ${other ?? job.name} again.` }
-    return answer(notes.length ? 'warn' : 'ok', [text, ...notes].join(' '), { back: a, undo })
+    const tone = notes.length ? 'warn' : 'ok'
+    // Its product needs a function test after every job (ADR 0244): said, as what happens next, not as something wrong.
+    if (client.view().inspections.blocks(a.id)?.state === 'back') notes.push("It needs a function test before it goes out again.")
+    return answer(tone, [text, ...notes].join(' '), { back: a, undo })
   }
 
   const read = (code: string) => void onCode(code).catch((err: Error) => setFailed((f) => [...f, `${code.trim()}: ${err.message}`]))

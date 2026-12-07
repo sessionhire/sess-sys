@@ -3,9 +3,9 @@ import type { Queryable } from '../db.ts'
 
 /** Reading warehouse rows back as the records devices see (ADR 0013). */
 
-const MODEL = `id, name, department, category, tracking, is_case, value_cents, notes, pat_months, lifting_months, function_months, margin_pct::float8 AS margin_pct, mistake, aliases, list_id,
+const MODEL = `id, name, department, category, tracking, is_case, value_cents, notes, pat_months, lifting_months, function_months, function_after_job, margin_pct::float8 AS margin_pct, mistake, aliases, list_id,
   is_rack, code, units, depth_mm, weight_kg::float8 AS weight_kg, power_w, dry_hire, supplier, hire_day_cents,
-  rack_mount, rack_width, case_width_mm, case_height_mm, case_depth_mm, castors, power_limit_a, rack_part, length_m::float8 AS length_m, photo_at, code_number, to_check, to_finish, finish_by, panel,
+  rack_mount, rack_width, case_width_mm, case_height_mm, case_depth_mm, castors, power_limit_a, rack_part, length_m::float8 AS length_m, photo_at, code_number, to_check, to_char(function_after_job_from AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS function_after_job_from, to_finish, finish_by, panel,
   (SELECT json_agg(json_build_object('id', p.id, 'at', p.photo_at) ORDER BY p.photo_at, p.id) FROM model_photos p WHERE p.model_id = models.id) AS more_photos,
   merged_into, not_same`
 const PLACE = `id, name, notes`
@@ -30,6 +30,7 @@ export const toModel = (r: Row): Model => ({
   patMonths: r.pat_months,
   liftingMonths: r.lifting_months,
   functionMonths: r.function_months,
+  functionAfterJob: r.function_after_job,
   ...(r.margin_pct != null ? { marginPct: r.margin_pct } : {}),
   mistake: r.mistake,
   aliases: r.aliases ?? [],
@@ -56,6 +57,7 @@ export const toModel = (r: Row): Model => ({
   ...(r.panel ? { panel: r.panel } : {}),
   codeNumber: r.code_number,
   ...(r.to_check ? { toCheck: true } : {}),
+  ...(r.function_after_job && r.function_after_job_from ? { functionAfterJobFrom: r.function_after_job_from } : {}),
   ...(r.to_finish ? { toFinish: { by: r.finish_by ?? '' } } : {}),
   ...(r.photo_at ? { photo: { at: new Date(r.photo_at).toISOString() } } : {}),
   // Combined (ADR 0231): there only where it says something.

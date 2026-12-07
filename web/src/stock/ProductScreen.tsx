@@ -434,7 +434,7 @@ function HireRates({ dayCents }: { dayCents: number | undefined }) {
 }
 
 function checksLabel(m: ModelView): string {
-  const parts = [m.patMonths && `PAT ${every(m.patMonths)}`, m.liftingMonths && `thorough examination ${every(m.liftingMonths)}`, m.functionMonths && `function test ${every(m.functionMonths)}`].filter(Boolean) as string[]
+  const parts = [m.patMonths && `PAT ${every(m.patMonths)}`, m.liftingMonths && `thorough examination ${every(m.liftingMonths)}`, m.functionMonths && `function test ${every(m.functionMonths)}`, m.functionAfterJob && 'function test after every job'].filter(Boolean) as string[]
   if (parts.length === 0) return 'None'
   const text = parts.join('; ')
   return text[0]!.toUpperCase() + text.slice(1)
@@ -470,6 +470,7 @@ function EditProduct({ m, w, view, onDone }: { m: ModelView; w: WarehouseView; v
     pat: m.patMonths === null ? '' : String(m.patMonths),
     lifting: m.liftingMonths === null ? '' : String(m.liftingMonths),
     function: m.functionMonths === null ? '' : String(m.functionMonths),
+    afterJob: m.functionAfterJob,
     isRack: m.isRack,
   })
   const [size, setSize] = useState(sizeTypedOf(m))
@@ -527,6 +528,7 @@ function EditProduct({ m, w, view, onDone }: { m: ModelView; w: WarehouseView; v
       patMonths,
       liftingMonths,
       functionMonths,
+      functionAfterJob: numbered ? f.afterJob : m.functionAfterJob,
       isRack,
       ...sized.size,
       ...(isRack ? { dryHire: false } : owned.whose),
@@ -614,6 +616,16 @@ function EditProduct({ m, w, view, onDone }: { m: ModelView; w: WarehouseView; v
             Blank for never. PAT for anything that plugs in; a thorough examination for lifting gear such as hoists, chain and truss; a function test
             for kit that has to be checked it works, such as amps, desks, moving lights and screens.
           </p>
+          <label className="choice wide">
+            <input type="checkbox" checked={f.afterJob} onChange={(e) => setF({ ...f, afterJob: e.target.checked })} />
+            <span>
+              <b>Function test after every job</b>
+              <small>
+                Each item that comes back from a job, from now on, can't go out again until it passes one. For kit that takes a knock on the road, such as
+                moving lights and screens.
+              </small>
+            </span>
+          </label>
         </>
       )}
       <label className="wide">

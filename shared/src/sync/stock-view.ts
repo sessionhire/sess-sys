@@ -100,6 +100,7 @@ export function warehouseView(entities: Partial<Tables>, outbox: readonly (Mutat
     patMonths: m.patMonths ?? null,
     liftingMonths: m.liftingMonths ?? null,
     functionMonths: m.functionMonths ?? null,
+    functionAfterJob: m.functionAfterJob ?? false,
     mistake: m.mistake ?? false,
     aliases: m.aliases ?? [],
     isRack: m.isRack ?? false,

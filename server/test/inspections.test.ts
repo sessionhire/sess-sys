@@ -290,3 +290,59 @@ describe('function tests (ADR 0243)', () => {
     expect(entries.some((e) => e.what === 'Changed the product d&b Y10P: a function test every 3 months')).toBe(true)
   })
 })
+
+describe('a function test after every job (ADR 0244)', () => {
+  it('stops kit back from a job since its last function test, counting only from when it was set', async () => {
+    const { app, db, y10p, amp, rack, speakers, rackId, amps, number } = await warehouse()
+    const nissan = await job(app, 'Nissan', 'confirmed', '2026-09-20', '2026-09-21')
+    const scan = (assetId: string, modelId: string, direction: 'out' | 'in', at: string, extra: Partial<CommandInput<'move.record'>> = {}) =>
+      ok(app, 'move.record', { id: newId(), projectId: nissan, direction, assetId, modelId, qty: 1, at, ...extra })
+    // Back before the tick was set: not stopped by it.
+    await scan(speakers[0]!, y10p.id, 'out', '2026-09-19T09:00:00Z')
+    await scan(speakers[0]!, y10p.id, 'in', '2026-09-22T09:00:00Z')
+    await ok(app, 'model.update', { id: y10p.id, functionAfterJob: true })
+    await ok(app, 'model.update', { id: amp.id, functionAfterJob: true, functionMonths: 6 })
+    const { models } = await records(app)
+    expect(models.get(y10p.id)).toMatchObject({ functionAfterJob: true, functionMonths: null })
+    expect(models.get(y10p.id)!.functionAfterJobFrom).toMatch(/^\d{4}-\d\d-\d\dT/)
+
+    // From now: one back, one back and tested since, one back and the scan undone, and the amps back in their rack.
+    const now = Date.now()
+    const at = (minutes: number) => new Date(now + minutes * 60_000).toISOString()
+    for (const id of [speakers[1]!, speakers[2]!, speakers[3]!]) await scan(id, y10p.id, 'out', at(1))
+    await scan(speakers[1]!, y10p.id, 'in', at(2))
+    await scan(speakers[2]!, y10p.id, 'in', at(2))
+    await ok(app, 'inspection.record', test(speakers[2]!, true, at(3), { kind: 'function', by: 'Aoife' }))
+    const backAgain = newId()
+    await scan(speakers[3]!, y10p.id, 'in', at(2), { id: backAgain })
+    await scan(speakers[3]!, y10p.id, 'out', at(2.5), { undoes: backAgain })
+    await scan(rackId, rack.id, 'out', at(1))
+    await scan(rackId, rack.id, 'in', at(2))
+
+    const phone = await device(app, new Date(now).toISOString().slice(0, 10))
+    const view = phone.client.view()
+    const state = (id: string) => view.inspections.dueOf(id).map((d) => [d.state, d.months, d.afterJob])
+    expect(state(speakers[0]!)).toEqual([['unrecorded', null, true]])
+    expect(state(speakers[1]!)).toEqual([['back', null, true]])
+    expect(state(speakers[2]!)).toEqual([['ok', null, true]])
+    expect(state(speakers[3]!)).toEqual([['unrecorded', null, true]])
+    expect(view.inspections.blocks(speakers[1]!)).toMatchObject({ kind: 'function', state: 'back', backFrom: { projectId: nissan } })
+    for (const a of amps) expect(view.inspections.blocks(a)).toMatchObject({ state: 'back', months: 6 })
+    expect(view.inspections.blocks(speakers[2]!)).toBeUndefined()
+    expect(view.inspections.attention.filter((d) => d.state === 'back').map((d) => number(d.asset.id)).sort()).toEqual(
+      [number(speakers[1]!), ...amps.map(number)].sort()
+    )
+
+    // Passed since: free to go again. Unticked: nothing owed.
+    await ok(app, 'inspection.record', test(speakers[1]!, true, at(4), { kind: 'function' }))
+    await ok(app, 'model.update', { id: amp.id, functionAfterJob: false })
+    await phone.client.sync()
+    expect(phone.client.view().inspections.blocks(speakers[1]!)).toBeUndefined()
+    expect(phone.client.view().inspections.dueOf(amps[0]!).map((d) => d.state)).toEqual(['unrecorded'])
+    expect((await records(app)).models.get(amp.id)!.functionAfterJobFrom).toBeUndefined()
+
+    const { entries } = await readHistory(db)
+    expect(entries.some((e) => e.what === 'Changed the product d&b Y10P: a function test after every job')).toBe(true)
+  })
+})
+

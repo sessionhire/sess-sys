@@ -3,6 +3,17 @@
 Newest first. Each entry says what changed, what was checked, and what is
 waiting on someone.
 
+## 7 December 2026: a function test after every job (step 2 of 2)
+
+On Colly's go, a product can need a function test each time it comes back from
+a job ([ADR 0244](adr/0244-function-test-after-every-job.md)): kit scanned back
+since its last function test can't go out until it passes one, counting only
+from when the tick was set.
+
+Checked: a server test for scans back of an item and of its case, an Undo, kit
+back before the tick, a pass since and unticking; a browser test at phone size
+for the tick, a scan out and back, the item's page and a pass.
+
 ## 6 December 2026: function tests, that kit works (step 1 of 2)
 
 Colly asked for a test like the PAT that checks kit actually works, and chose

@@ -212,8 +212,8 @@ body.native-scan #root { position: fixed; inset: var(--cam-band) 0 0 0; overflow
 .warehouse .due { display: grid; gap: var(--ds-space-half); padding: var(--inset-box); border: 1px solid var(--line); border-left: 4px solid var(--line); border-radius: var(--radius-box); }
 .warehouse .due span { color: var(--muted); font-size: var(--text-small); }
 .warehouse .due.soon, .warehouse .due.unrecorded { border-left-color: var(--warn); }
-.warehouse .due.failed, .warehouse .due.overdue { border-left-color: var(--bad); }
-.warehouse .due.failed b, .warehouse .due.overdue b { color: var(--bad); }
+.warehouse .due.failed, .warehouse .due.overdue, .warehouse .due.back { border-left-color: var(--bad); }
+.warehouse .due.failed b, .warehouse .due.overdue b, .warehouse .due.back b { color: var(--bad); }
 .warehouse .inspections details { margin-top: var(--ds-space-3); }
 .warehouse .inspections .inspection { display: flex; justify-content: space-between; gap: var(--ds-space-2); padding: var(--ds-space-2) 0; border-top: 1px dashed var(--line); }
 .warehouse .inspections .inspection p { margin: var(--ds-space-half) 0 0; color: var(--muted); font-size: var(--text-hint); }
