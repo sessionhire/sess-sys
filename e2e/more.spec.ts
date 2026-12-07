@@ -43,20 +43,22 @@ test('More opens a menu of the rare presses, worked by the keys, with a loss las
   await page.keyboard.press('Enter')
   await expect(more).toHaveAttribute('aria-expanded', 'true')
   const items = menu.getByRole('menuitem')
-  await expect(items).toHaveText(['Combine with…', 'Remove product'])
+  await expect(items).toHaveText(['Another colour…', 'Combine with…', 'Remove product'])
   await expect(items.nth(0)).toBeFocused()
   await page.keyboard.press('ArrowDown')
   await expect(items.nth(1)).toBeFocused()
+  await page.keyboard.press('ArrowDown')
+  await expect(items.nth(2)).toBeFocused()
   await page.keyboard.press('ArrowDown')
   await expect(items.nth(0)).toBeFocused()
   await page.keyboard.press('ArrowUp')
-  await expect(items.nth(1)).toBeFocused()
+  await expect(items.nth(2)).toBeFocused()
   await page.keyboard.press('Home')
   await expect(items.nth(0)).toBeFocused()
   await page.keyboard.press('End')
-  await expect(items.nth(1)).toBeFocused()
+  await expect(items.nth(2)).toBeFocused()
   await page.keyboard.press('c')
-  await expect(items.nth(0)).toBeFocused()
+  await expect(items.nth(1)).toBeFocused()
 
   // The loss is in the bad tone, never the brand's red; the other is in the ink.
   const tone = (name: string) => page.evaluate((name) => {
@@ -66,21 +68,21 @@ test('More opens a menu of the rare presses, worked by the keys, with a loss las
     probe.remove()
     return drawn
   }, name)
-  await expect(items.nth(1)).toHaveCSS('color', await tone('--bad'))
-  await expect(items.nth(0)).toHaveCSS('color', await tone('--ink'))
+  await expect(items.nth(2)).toHaveCSS('color', await tone('--bad'))
+  await expect(items.nth(1)).toHaveCSS('color', await tone('--ink'))
 
   // Escape closes it and the button has the focus again; Up opens it on the last; a press outside closes it.
   await page.keyboard.press('Escape')
   await expect(menu).toHaveCount(0)
   await expect(more).toBeFocused()
   await page.keyboard.press('ArrowUp')
-  await expect(items.nth(1)).toBeFocused()
+  await expect(items.nth(2)).toBeFocused()
   await page.locator('h1').click()
   await expect(menu).toHaveCount(0)
 
   // Choosing does what the button did: the question, in the buttons' place, with the safe answer beside the loss.
   await more.click()
-  await items.nth(1).click()
+  await items.nth(2).click()
   await expect(menu).toHaveCount(0)
   await expect(details.getByRole('button', { name: 'Remove it' })).toBeVisible()
 })
