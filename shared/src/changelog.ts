@@ -32,7 +32,7 @@ export const CHANGELOG: readonly Release[] = [
     date: '2026-12-07',
     title: 'Claude quotes our own kit first',
     what: "When Claude drafts a quote from the operations mailbox, or from an enquiry pasted in, it now looks at our own stock list first and puts our products on the draft, named and priced from the price list. If the client asks for a kind of thing, such as radio mics or a hazer, it picks what we have; if they name something we don't hold, it puts on ours that does the same job and adds a question to ask them whether it will do. Only when nothing we hold fits does it write the line as the client asked, as it did before, for you to sort out.",
-    prs: [0],
+    prs: [539],
     adrs: [246],
   },
   {
