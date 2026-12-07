@@ -46,6 +46,24 @@ product is added.
 - A phone on the version before this saves a draft without the new field, so an accessory line it touches reads as
   something built into its product until it's added again. The app updates itself, so this is a matter of minutes.
 - Starting a quote from a past gig brings an accessory as a line of its own, priced from the price list.
-- Not yet (the next steps, each on Colly's go): the same on a job's Kit tab and at the pick list, and for products
-  inside a package; a starter list from the accessory lines in past Current RMS quotes; swapping a product and its
+- Not yet (the next steps, each on Colly's go): a starter list from the accessory lines in past Current RMS quotes; swapping a product and its
   accessories following.
+
+## Step 2, 7 December 2026: everywhere kit is added
+
+On Colly's "Proceed", the same list follows a product wherever else kit is added.
+
+1. **Add kit on a job's Kit tab** lists what goes with the product chosen under "Goes with it", a tick each: the ones
+   that always come start ticked (the default is that they come), the ones that are only offered start unticked. How
+   many shows beside each and follows How many of the product. Ticked ones are added for the same days, onto a line
+   already there for those days as the product is. A kit line doesn't remember what it came with: once added it is kit
+   like any other, changed and removed on its own.
+2. **Add kit at the pick list** does the same. Each is a line of its own, as kit added there is, its note saying the
+   reason typed or, with none, "goes with" and the product, so the office sees why it's new on the job. A scanned item
+   that isn't on the kit is added alone: what was scanned is what is in the picker's hand.
+3. **A package brings what its products go out with** (`accessoriesWith`): the accessories that always come, each
+   product once with how many in all, leaving out any product the package holds itself, since whoever built it chose
+   how many. On a quote they are lines under the package with the rest, included unless a product charges for one, in
+   which case it is charged on top of the package. On the kit list they are added with the package's kit, and the form
+   says which before it's pressed. Offered accessories aren't brought by a package; the product's own line on a quote
+   still names them.

@@ -15,6 +15,7 @@ import {
   linesUnder,
   headsKit,
   accessoriesOf,
+  accessoriesWith,
   type Accessory,
   type ModelView,
   groupBands,
@@ -754,7 +755,31 @@ export function Draft({ q, view, job, onPrint, printing }: { q: QuoteView; view:
         },
       ]
     })
-    setLines((ls) => [...ls, title, ...kids].slice(0, MAX_LINES))
+    // What its products go out with (ADR 0245): the accessories that always come, so many for the whole package, as lines
+    // under it with the rest. Included at no charge unless the product charges for one, which is then on top of the package.
+    const extras = accessoriesWith(p.items, view.warehouse.models).flatMap((b): LineDraft[] => {
+      const model = view.warehouse.models.find((x) => x.id === b.modelId)
+      if (!model) return []
+      const cents = b.charged ? m.productPrice(b.modelId) : undefined
+      const rate = cents ? m.productRate(b.modelId) : undefined
+      return [
+        {
+          ...blank,
+          id: newId(),
+          kind: 'kit',
+          what: nameWithLength(model),
+          modelId: b.modelId,
+          group: DEPARTMENT_LABELS[model.department],
+          qty: String(Math.min(10_000, b.qty * count)),
+          price: cents ? euroText(cents) : '',
+          rate: rate && rate !== 'daily' ? rate : null,
+          packageId: null,
+          under: titleId,
+          ...(!cents && !whole ? { included: true } : {}),
+        },
+      ]
+    })
+    setLines((ls) => [...ls, title, ...kids, ...extras].slice(0, MAX_LINES))
     // Found in Add kit (ADR 0129), it waits closed like any kit picked there, the picker open for the next.
     if (keepAdding) return setKitPicks((n) => n + 1)
     setShownSets((now) => new Set(now).add(titleId))

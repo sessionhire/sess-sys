@@ -123,3 +123,98 @@ test('a product’s accessories are set on its page and come onto a quote under 
   await expect(draft.locator('.quote-set', { hasText: `Speaker ${id}` })).toBeVisible()
   await expect(draft.getByRole('group', { name: 'What it comes to' })).toContainText('Before VAT €200.00')
 })
+
+test('accessories come with a product added to the kit list or at the pick list, and with a package', async ({ browser, request }) => {
+  const id = `k${Date.now().toString(36)}`
+  const day = new Date(Date.now() + 23 * 86_400_000).toISOString().slice(0, 10)
+  const bulk = { department: 'audio', category: 'Sound', tracking: 'bulk', isCase: false, valueCents: null, notes: '' }
+  await push(request, id, [
+    ['model.create', { id: `spk-${id}`, name: `Speaker ${id}`, ...bulk }],
+    ['model.create', { id: `stand-${id}`, name: `Stand ${id}`, ...bulk }],
+    ['model.create', { id: `cable-${id}`, name: `Speaker cable ${id}`, ...bulk }],
+    ['model.create', { id: `cover-${id}`, name: `Rain cover ${id}`, ...bulk }],
+    ['model.create', { id: `desk-${id}`, name: `Desk ${id}`, ...bulk }],
+    ['price.product', { modelId: `spk-${id}`, dayCents: 4_000 }],
+    ['price.product', { modelId: `desk-${id}`, dayCents: 6_000 }],
+    ['price.product', { modelId: `cable-${id}`, dayCents: 500 }],
+    [
+      'model.update',
+      {
+        id: `spk-${id}`,
+        accessories: [
+          { modelId: `stand-${id}`, qty: 1 },
+          { modelId: `cable-${id}`, qty: 2, charged: true },
+          { modelId: `cover-${id}`, qty: 1, offered: true },
+        ],
+      },
+    ],
+    ['package.save', { id: `pkg-${id}`, name: `Small PA ${id}`, department: 'audio', dayCents: 0, rate: 'daily', items: [{ modelId: `spk-${id}`, qty: 2 }, { modelId: `desk-${id}`, qty: 1 }, { modelId: `stand-${id}`, qty: 2 }], notes: '' }],
+    ['project.create', { id: `job-${id}`, name: `Fair ${id}`, clientId: null, venueId: null, status: 'confirmed', notes: '' }],
+    ['phase.add', { id: `ph-${id}`, projectId: `job-${id}`, name: 'Show', start: day, end: day, venueId: null, notes: '' }],
+    ['quote.save', { id: `q-${id}`, projectId: `job-${id}`, lines: [], discountPct: 0, notes: '' }],
+  ])
+  const office = await (await browser.newContext({ viewport: phoneSize })).newPage()
+
+  // On the kit list: the speaker's stand and cables are ticked to come, the cover is there to tick, how many following how many speakers.
+  await ready(office, `#jobs/job-${id}/kit`)
+  await office.getByRole('button', { name: 'Add kit', exact: true }).click()
+  const add = office.getByRole('form', { name: 'Add kit' })
+  await add.getByLabel('Product').fill(`Speaker ${id}`)
+  await add.getByRole('option', { name: new RegExp(`^Speaker ${id}`) }).first().click()
+  const goes = add.getByRole('group', { name: 'Goes with it' })
+  await expect(goes.getByLabel(`1 × Stand ${id}`)).toBeChecked()
+  await expect(goes.getByLabel(`1 × Rain cover ${id}`)).not.toBeChecked()
+  await add.getByLabel('How many').fill('3')
+  await expect(goes.getByLabel(`6 × Speaker cable ${id}`)).toBeChecked()
+  // The stands are coming another way: unticked, they stay off.
+  await goes.getByLabel(`3 × Stand ${id}`).uncheck()
+  await goes.getByLabel(`3 × Rain cover ${id}`).check()
+  await add.getByRole('button', { name: 'Add to kit' }).click()
+  await expect(add.locator('.added')).toHaveText(`Added 3 × Speaker ${id} for the whole job, with 6 × Speaker cable ${id}, 3 × Rain cover ${id}.`)
+  const kit = office.getByRole('region', { name: 'Kit' })
+  await expect(kit.getByRole('article', { name: `6 × Speaker cable ${id}` })).toBeVisible()
+  await expect(kit.getByRole('article', { name: `3 × Rain cover ${id}` })).toBeVisible()
+  await expect(kit.getByRole('article', { name: new RegExp(`Stand ${id}`) })).toHaveCount(0)
+
+  // A package's kit brings what its products go out with: the cables, but no more stands than the package holds itself.
+  const addPackage = office.getByRole('form', { name: 'Add a package' })
+  await addPackage.getByLabel('Package').selectOption({ label: `Small PA ${id}` })
+  await expect(addPackage).toContainText(`With their accessories: 4 × Speaker cable ${id}.`)
+  await addPackage.getByRole('button', { name: 'Add its kit' }).click()
+  await expect(addPackage.getByRole('status')).toHaveText(`Added what Small PA ${id} holds: 3 products, and 1 accessory that goes with them.`)
+  // Five lines now, so the list folds past the first few.
+  await kit.getByRole('button', { name: 'Show all' }).click()
+  await expect(kit.getByRole('article', { name: `10 × Speaker cable ${id}` })).toBeVisible()
+  await expect(kit.getByRole('article', { name: `2 × Stand ${id}` })).toBeVisible()
+
+  // At the pick list, one more speaker takes its stand and cables as lines of their own, saying what they go with.
+  await kit.getByRole('link', { name: 'Pick list' }).click()
+  await office.getByRole('button', { name: 'Add kit', exact: true }).click()
+  const atPick = office.getByRole('form', { name: 'Add kit' })
+  await atPick.getByLabel('Product').fill(`Speaker ${id}`)
+  await atPick.getByRole('option', { name: new RegExp(`^Speaker ${id}`) }).first().click()
+  await expect(atPick.getByRole('group', { name: 'Goes with it' }).getByLabel(`2 × Speaker cable ${id}`)).toBeChecked()
+  await atPick.getByRole('button', { name: 'Add to kit' }).click()
+  await expect(atPick.locator('.added')).toHaveText(`Added 1 × Speaker ${id} for the whole job, with 1 × Stand ${id}, 2 × Speaker cable ${id}. Scan or count them out on the list.`)
+  await expect(office.locator('article.pick-row', { hasText: `Speaker cable ${id}` }).locator('.count')).toHaveText('0 of 12 out')
+  await office.goBack()
+  await expect(office.getByRole('region', { name: 'Kit' })).toContainText(`Added at the pick list: goes with Speaker ${id}`)
+
+  // On a quote, the package has the cables under it with its own kit, charged on top as the speaker charges them.
+  await ready(office, `#jobs/job-${id}/quote`)
+  const draft = office.getByRole('form', { name: 'Version 1, a draft' })
+  const more = draft.getByRole('button', { name: 'More to add…' })
+  await expect(more.or(draft.getByRole('button', { name: 'Add something else' }))).toBeVisible()
+  if (await more.isVisible()) await more.click()
+  await draft.getByRole('button', { name: 'Add a package' }).click()
+  await draft.getByLabel('Package to add').selectOption({ value: `pkg-${id}` })
+  await draft.getByRole('button', { name: 'Add', exact: true }).click()
+  await draft.getByRole('button', { name: 'Done' }).click()
+  const set = draft.locator('.quote-set', { hasText: `Small PA ${id}` })
+  const under = set.locator('.set-lines .quote-line-shut')
+  await expect(under).toHaveCount(4)
+  await expect(under.nth(3)).toContainText(`Speaker cable ${id}`)
+  await expect(under.nth(3)).toContainText('€20.00')
+  // Two speakers at €40, a desk at €60 and four cables at €5.
+  await expect(draft.getByRole('group', { name: 'What it comes to' })).toContainText('Before VAT €160.00')
+})

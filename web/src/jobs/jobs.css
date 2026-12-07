@@ -1582,3 +1582,7 @@ dialog.screen-sheet .screen-answer > h3 { margin: 0; font-size: var(--text-pill)
 /* What else goes with a line's product (ADR 0245): named under it, each a press to add. */
 .quote-screen .accessory-offers { display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--ds-space-3); row-gap: 0; }
 .app .quote-screen .accessory-offers button.link { min-height: 44px; }
+
+/* What goes out with the product being added to the kit (ADR 0245): a tick each, in the form's own column. */
+.app .grid-form fieldset.goes-with { display: grid; gap: var(--ds-space-1); }
+.app .grid-form fieldset.goes-with legend { color: var(--muted); font-size: var(--text-hint); padding: 0; }

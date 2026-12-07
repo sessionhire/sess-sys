@@ -352,6 +352,29 @@ export function accessoriesOf<M extends { id: string }>(m: { id: string; accesso
   })
 }
 
+/**
+ * What a set of products brings with it (ADR 0245), as a package's kit does: the accessories of each that always come,
+ * each product once with how many in all, leaving out anything the set already holds, which was put there on purpose.
+ * Charged if any product it comes with charges for it.
+ */
+export function accessoriesWith(
+  items: readonly { modelId: string; qty: number }[],
+  models: readonly { id: string; accessories?: readonly Accessory[] }[]
+): { modelId: string; qty: number; charged: boolean }[] {
+  const held = new Set(items.map((i) => i.modelId))
+  const out: { modelId: string; qty: number; charged: boolean }[] = []
+  for (const i of items)
+    for (const a of accessoriesOf(models.find((m) => m.id === i.modelId), models)) {
+      if (a.offered || held.has(a.modelId)) continue
+      const found = out.find((x) => x.modelId === a.modelId)
+      if (found) {
+        found.qty += a.qty * i.qty
+        found.charged ||= a.charged
+      } else out.push({ modelId: a.modelId, qty: a.qty * i.qty, charged: a.charged })
+    }
+  return out
+}
+
 /** Why an item is no longer stock. `mistake` is for one that never was: it's hidden everywhere but the history. */
 export const RETIRED_REASONS = ['sold', 'scrapped', 'lost', 'stolen', 'mistake'] as const
 export type RetiredReason = (typeof RETIRED_REASONS)[number]

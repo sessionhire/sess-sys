@@ -3,6 +3,20 @@
 Newest first. Each entry says what changed, what was checked, and what is
 waiting on someone.
 
+## 7 December 2026: accessories wherever kit is added (step 2 of 4)
+
+On Colly's "Proceed" ([ADR 0245](adr/0245-kit-that-brings-its-accessories.md),
+step 2). Add kit on a job's Kit tab and at the pick list lists what goes with
+the product chosen, a tick each: always-comes ticked, offered unticked, how
+many following how many of the product. A package brings the accessories of
+the products inside it, on a quote and on the kit list, leaving out what the
+package already holds.
+
+Checked: shared tests for what a set of products brings; a browser test
+through the Kit tab, a package onto the kit list, the pick list and a package
+on a quote. Next, each on Colly's go: a starter list from past Current RMS
+quotes (step 3); swapping a product and its accessories following (step 4).
+
 ## 7 December 2026: kit that brings its accessories (step 1 of 4)
 
 Colly said to start on item A4 of the gap analysis, and chose that each
