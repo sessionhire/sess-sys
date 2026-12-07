@@ -685,7 +685,7 @@ export function NewProduct({
     if (!sized.size) return refuse(sized.reason)
     const hue = colourFrom(f.colour)
     if (hue.reason !== undefined) return refuse(hue.reason)
-    // A name, a length and a colour together make a product (ADR 0202, 0246): "XLR" 5 m long and "XLR" 10 m long are two.
+    // A name, a length and a colour together make a product (ADR 0202, 0247): "XLR" 5 m long and "XLR" 10 m long are two.
     const taken = w.models.find((m) => productNameKey(m) === productNameKey({ name, lengthM: sized.size.lengthM, colour: hue.colour }))
     if (taken) return refuse(`There's already a product called ${nameWithLength(taken)}.`)
     const id = newId()

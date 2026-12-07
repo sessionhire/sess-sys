@@ -28,12 +28,28 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
-    version: '1.288.0',
+    version: '1.290.0',
     date: '2026-12-07',
     title: 'A colour for each product',
     what: "Where the same thing comes in more than one colour, such as black and white drape, each colour is its own product with a Colour field, so each keeps its own count, items and price, and what's free on a day is right for each. The colour shows after the name everywhere: on the stock list, kit lists, pick lists, quotes and the call sheet. New product and Change details ask for it, and if the name already says a colour they offer to move it into the field with one press. Stock › Colours in names, under Menu, does that for the products already on the list once you've picked which. Black and white of the same name are two products; the same name in the same colour twice is refused.",
     prs: [540],
-    adrs: [246],
+    adrs: [247],
+  },
+  {
+    version: '1.289.0',
+    date: '2026-12-07',
+    title: 'Accessories come with kit wherever it is added',
+    what: "A product's accessories now follow it everywhere, not only on a quote. Add a product on a job's Kit tab or at the pick list and what goes with it is listed with a tick each: the ones that always come are ticked, the ones that are only offered are there to tick, and how many follows how many of the product. A package brings the accessories of the products inside it too, on a quote and on the kit list, leaving out anything the package already holds.",
+    prs: [538],
+    adrs: [245],
+  },
+  {
+    version: '1.288.0',
+    date: '2026-12-07',
+    title: 'Kit that brings its accessories',
+    what: 'A product can now have accessories: what goes out with each one, such as a speaker\'s stand, cable and cover. Set them on the product\'s page, on the new Accessories card: which product, how many for each one, whether it always comes or is only offered, and whether it\'s included in the price or charged at its own price from the price list. Add the product to a quote and the ones that always come are listed under it, as a package\'s kit is, and change with it: six speakers bring six stands. The ones that are offered are named under the line, each a press to add. They print under the product on the quote, and the warehouse sees them as kit to pick.',
+    prs: [538],
+    adrs: [245],
   },
   {
     version: '1.287.1',

@@ -109,7 +109,8 @@ export function pastJobSuggestions(input: PastJobLines, p: Pricing): { s: Sugges
   // charged as a whole comes as its line, as one with no kit under it does. What's built into a rack comes with it.
   // An LED screen (ADR 0207) is charged by its kit too, so it comes the same way.
   const byKit = new Set(input.quoteLines.filter((l) => headsKit(l) && !l.unitCents && input.quoteLines.some((x) => x.under === l.id)).map((l) => l.id))
-  const skip = new Set(input.quoteLines.filter((l) => l.under && !byKit.has(l.under)))
+  // A product's accessories (ADR 0245) went out as kit of their own, so each comes as its own line.
+  const skip = new Set(input.quoteLines.filter((l) => l.under && !l.accessory && !byKit.has(l.under)))
   for (const l of inRacks(input.quoteLines)) skip.add(l)
   for (const l of input.quoteLines)
     if (l.packageId && !byKit.has(l.id)) for (const i of input.packageItems?.(l.packageId) ?? []) packaged.set(i.modelId, (packaged.get(i.modelId) ?? 0) + i.qty * l.qty)

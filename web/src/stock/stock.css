@@ -462,6 +462,24 @@ body.native-scan #root { position: fixed; inset: var(--cam-band) 0 0 0; overflow
 .to-finish label.tick.finish-suggested input { width: 22px; height: 22px; flex: none; margin-top: var(--ds-space-half); accent-color: var(--accent); }
 .to-finish label.tick.finish-suggested > span { flex: 1; min-width: 0; }
 .to-finish label.tick.finish-suggested small { font-size: var(--text-hint); margin-block-start: var(--ds-space-half); }
-/* A product's colour (ADR 0246): the field's hint, and its one-press move, as the length's. */
+
+/* A product's accessories (ADR 0245): what goes out with it, a line each; open to change, a group each, its fields on one row where there's room. */
+.accessory-list { list-style: none; margin: 0; padding: 0; display: grid; }
+.accessory-list li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; column-gap: var(--ds-space-3); row-gap: var(--ds-space-half); padding: var(--ds-space-2) 0; border-top: 1px solid var(--line); }
+.accessory-list small { color: var(--muted); font-size: var(--text-small); }
+.accessory-editor { display: grid; gap: var(--ds-space-3); }
+.accessory-row { display: grid; grid-template-columns: minmax(0, 1fr); align-items: end; gap: var(--ds-space-2) var(--ds-space-3); padding-top: var(--ds-space-3); border-top: 1px solid var(--line); }
+.accessory-row > b, .accessory-row > .accessory-note { grid-column: 1 / -1; }
+.accessory-row > button { justify-self: start; }
+@media (min-width: 600px) {
+  .accessory-row { grid-template-columns: max-content max-content; justify-content: start; }
+}
+.accessory-row label { display: grid; gap: var(--ds-space-1); font-size: var(--text-small); color: var(--muted); }
+.accessory-row label input { width: 6em; color: var(--ink); }
+.accessory-row label select { color: var(--ink); }
+
+.accessory-row .accessory-note { color: var(--muted); font-size: var(--text-small); }
+
+/* A product's colour (ADR 0247): the field's hint, and its one-press move, as the length's. */
 .warehouse .colour-field small { display: block; }
 .warehouse .colour-field small .link { min-height: 44px; }

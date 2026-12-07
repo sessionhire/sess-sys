@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 
 /**
- * A product's own colour (ADR 0246), at phone size: New product moves a
+ * A product's own colour (ADR 0247), at phone size: New product moves a
  * colour typed in the name over to its own field; the product's page shows
  * the colour in its heading and as a fact; the same name in two colours is
  * two products, in one colour twice is not; and Colours in names moves a

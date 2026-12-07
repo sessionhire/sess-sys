@@ -588,12 +588,17 @@ export function describe(command: string, a: Data, look: Look, left?: Data, from
       if (a.supplier !== undefined) parts.push(typeof a.supplier === 'string' && a.supplier.trim() ? `hired from ${clip(a.supplier.trim())}` : 'no supplier')
       if (a.hireDayCents !== undefined) parts.push(typeof a.hireDayCents === 'number' ? `hire price to ${valueLabel(a.hireDayCents)} a day` : 'no hire price')
       if (a.lengthM !== undefined) parts.push(typeof a.lengthM === 'number' ? `length to ${lengthLabel(a.lengthM)}` : 'no length')
-      // A product's own colour (ADR 0246).
+      // A product's own colour (ADR 0247).
       if (a.colour !== undefined) parts.push(typeof a.colour === 'string' && a.colour.trim() ? `colour to ${clip(a.colour.trim())}` : 'no colour')
       // An LED panel's size (ADR 0207), and the receiving card inside it where that is given (ADR 0210).
       if (a.panel !== undefined) {
         const panel = panelFacts.safeParse(a.panel)
         parts.push(panel.success ? `its panel size to ${panelWords(panel.data)}${panel.data.card ? ` (${cardWords(panel.data.card)})` : ''}` : 'not an LED panel')
+      }
+      // What goes out with it (ADR 0245): each named, with how many for each one.
+      if (a.accessories !== undefined) {
+        const list = Array.isArray(a.accessories) ? a.accessories.filter((x): x is { modelId: string; qty?: unknown } => !!x && typeof x.modelId === 'string') : []
+        parts.push(list.length ? `its accessories to ${inWords(list.slice(0, 5).map((x) => `${typeof x.qty === 'number' ? x.qty : 1} × ${model(x.modelId)}`))}${list.length > 5 ? ` and ${list.length - 5} more` : ''}` : 'no accessories')
       }
       if (a.listId !== undefined) parts.push(typeof a.listId === 'string' && a.listId ? `its id in the list it came from to ${a.listId}` : 'no id from a list')
       return `Changed the product ${model(a.id)}: ${inWords(parts)}`

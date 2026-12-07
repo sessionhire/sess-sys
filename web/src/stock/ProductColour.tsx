@@ -9,7 +9,7 @@ import { STOCK, type Step } from '../Up.tsx'
 import { client } from '../sync.ts'
 
 /**
- * A product's own colour (Colly, 7 December 2026; ADR 0246): black drape and
+ * A product's own colour (Colly, 7 December 2026; ADR 0247): black drape and
  * white drape are a product each, as a 5 m and a 10 m XLR are, and the colour
  * has its own field, shown after the name everywhere, rather than being typed
  * into the name. A colour the name already holds is offered over to the field
@@ -60,7 +60,7 @@ export function ColourField({ name, colour, models, onChange }: { name: string; 
 }
 
 /**
- * A product's colour on its page (ADR 0246): what it is, and when the name
+ * A product's colour on its page (ADR 0247): what it is, and when the name
  * still holds it, one press to move it out of the name. Nothing is shown for
  * a product with neither: Change details gives it one.
  */
@@ -106,7 +106,7 @@ export function colourFrom(typed: string): { colour: string | null; reason?: und
 export const COLOURS: Step = { href: '#stock/colours', label: 'Colours in names' }
 
 /**
- * Colours in names (ADR 0246): every product whose name holds a colour, with
+ * Colours in names (ADR 0247): every product whose name holds a colour, with
  * what it would be with the colour moved to its own field, "Pipe & Drape
  * Black" to "Pipe & Drape" in black. It reads the same after; nothing changes
  * until a person picks which and presses Move. A colour in brackets, as in

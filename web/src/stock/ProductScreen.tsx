@@ -75,6 +75,7 @@ import { pctText, pctTyped } from '../MarginTargetCard.tsx'
 import { asksLength, LengthFact, LengthField } from './CableLength.tsx'
 import { ColourFact, ColourField, colourFrom } from './ProductColour.tsx'
 import { PanelFact } from './PanelFact.tsx'
+import { AccessoriesCard } from './Accessories.tsx'
 import { caseLabel, RackCard, sizeFrom, SizeFields, sizeLabel, sizeTypedOf, suppliersOf, weightPowerLabel, whoseFrom, WhoseFields, whoseTypedOf } from './Racks.tsx'
 import { More } from '../MoreMenu.tsx'
 
@@ -145,6 +146,8 @@ export function ProductScreen({ view, id, part: asked, bare, inSheet }: { view: 
         {part === 'details' && (
           <>
             <Summary m={m} w={w} view={view} />
+            {/* What goes out with it (ADR 0245): not for a rack part, which is never hired on its own. */}
+            {!m.rackPart && <AccessoriesCard key={m.id} m={m} view={view} mayChange={mayLabel} />}
             {m.isRack && view.racks.of(m.id) && <RackCard view={view} r={view.racks.of(m.id)!} />}
           </>
         )}
@@ -510,7 +513,7 @@ function EditProduct({ m, w, view, onDone }: { m: ModelView; w: WarehouseView; v
     if (!sized.size) return refuse(sized.reason)
     const hue = colourFrom(f.colour)
     if (hue.reason !== undefined) return refuse(hue.reason)
-    // A name, a length and a colour together make a product (ADR 0202, 0246): "XLR" 5 m long and "XLR" 10 m long are two.
+    // A name, a length and a colour together make a product (ADR 0202, 0247): "XLR" 5 m long and "XLR" 10 m long are two.
     const taken = w.models.find((x) => x.id !== m.id && productNameKey(x) === productNameKey({ name, lengthM: sized.size.lengthM, colour: hue.colour }))
     if (taken) return refuse(`There's already a product called ${nameWithLength(taken)}.`)
     const owned = whoseFrom(whose)

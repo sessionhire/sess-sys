@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { colourFromName, colourTidies, coloursToOffer, mergeProductsRefusal, model, nameWithLength, nameWithoutColour, productNameKey, sameProducts, tidyColour } from '../src/index.ts'
 
-// A product's own colour (ADR 0246), with names as the live stock list wrote them on 7 December 2026.
+// A product's own colour (ADR 0247), with names as the live stock list wrote them on 7 December 2026.
 describe("a product's colour", () => {
   it('tidies a colour as typed, and keeps none for blank', () => {
     expect(['black', ' Black ', 'BLACK'].map(tidyColour)).toEqual(['Black', 'Black', 'Black'])

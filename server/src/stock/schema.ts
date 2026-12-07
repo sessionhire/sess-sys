@@ -514,7 +514,12 @@ const MIGRATIONS: string[] = [
   ALTER TABLE models ADD COLUMN IF NOT EXISTS function_after_job boolean NOT NULL DEFAULT false;
   ALTER TABLE models ADD COLUMN IF NOT EXISTS function_after_job_from timestamptz;
   `,
-  // A product's own colour (ADR 0246): black drape and white drape are two products, as a 5 m and a 10 m XLR are, so a name,
+  // A product's accessories (ADR 0245): what goes out with each one, how many, and whether each always comes or is offered,
+  // included or charged. One list, read and written whole from the product's page, so it's kept as it is given.
+  `
+  ALTER TABLE models ADD COLUMN IF NOT EXISTS accessories jsonb NOT NULL DEFAULT '[]';
+  `,
+  // A product's own colour (ADR 0247): black drape and white drape are two products, as a 5 m and a 10 m XLR are, so a name,
   // a length and a colour together make one. The app also checks the name without its colour ("Pipe & Drape Black" is
   // "Pipe & Drape" in black); the database keeps the plain three apart.
   `

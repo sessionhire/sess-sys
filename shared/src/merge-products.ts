@@ -90,7 +90,7 @@ export function mergeProductsRefusal(into: Named, from: readonly Named[]): strin
   // A name and a length make a product (ADR 0202): a 5 m XLR and a 10 m XLR are two, and their labels say so.
   const other = from.find((m) => (m.lengthM ?? null) !== (into.lengthM ?? null))
   if (other) return `${other.name} is ${lengthWords(other)} and ${into.name} is ${lengthWords(into)}. Cables of different lengths stay apart; give them the same length first if they really are one.`
-  // And a colour (ADR 0246): black drape and white drape are two, each with its own counts.
+  // And a colour (ADR 0247): black drape and white drape are two, each with its own counts.
   const hue = from.find((m) => colourKey(colourOf(m)) !== colourKey(colourOf(into)))
   if (hue) return `${hue.name} is ${colourWords(hue)} and ${into.name} is ${colourWords(into)}. Different colours stay apart; give them the same colour first if they really are one.`
   return undefined

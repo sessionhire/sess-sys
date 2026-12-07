@@ -124,7 +124,7 @@ type Lengthed = { name: string; lengthM?: number | null; colour?: string | null 
 
 /**
  * A product's name as people see it, with its colour and length when it has
- * them (ADR 0202, 0246): "XLR" 10 m long is "XLR 10 m", and "Pipe & Drape"
+ * them (ADR 0202, 0247): "XLR" 10 m long is "XLR 10 m", and "Pipe & Drape"
  * in black 5 m long is "Pipe & Drape Black 5 m", so they're beside the name
  * wherever it's listed, picked, quoted or printed. A name that already says
  * that colour or length is left saying it once.
@@ -137,7 +137,7 @@ export function nameWithLength(m: Lengthed): string {
 }
 
 /**
- * What makes two products the same to the stock list (ADR 0202, 0246): the
+ * What makes two products the same to the stock list (ADR 0202, 0247): the
  * name without its length or colour, the length and the colour, each from
  * its field or else the name. So "XLR" 5 m long and "XLR" 10 m long are two
  * products, as are "Pipe & Drape" in black and in white; "XLR 10m" and "XLR"

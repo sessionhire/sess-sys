@@ -1,7 +1,7 @@
 import { z } from 'zod'
 
 /**
- * A product's own colour (Colly, 7 December 2026; ADR 0246): the same thing
+ * A product's own colour (Colly, 7 December 2026; ADR 0247): the same thing
  * held in more than one colour, black drape and white drape, a black and a
  * silver truss, is a product for each colour, as a 5 m and a 10 m XLR are a
  * product for each length (ADR 0202). Each keeps its own counts, items,
@@ -87,7 +87,7 @@ export const nameSaysColour = (name: string, colour: string) => {
 
 type Coloured = { id: string; name: string; colour?: string | null; category?: string }
 
-/** A product whose name holds a colour, and what tidying it would make it (ADR 0246). */
+/** A product whose name holds a colour, and what tidying it would make it (ADR 0247). */
 export interface ColourTidy {
   id: string
   name: string
@@ -101,7 +101,7 @@ export interface ColourTidy {
 }
 
 /**
- * Every product with a colour in its name, for the one-off tidy (ADR 0246):
+ * Every product with a colour in its name, for the one-off tidy (ADR 0247):
  * what its name and colour would be with the colour taken out. Nothing is
  * changed here; a person picks which to change. Two products can't then
  * clash, as the name and colour together say what the name said before.

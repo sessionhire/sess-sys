@@ -125,7 +125,8 @@ export function Lines({ lines }: { lines: readonly QuoteLine[] }) {
                       </small>
                       {under.length > 0 && (
                         <button type="button" className="link quiet set-toggle" aria-expanded={open} onClick={() => toggle(l.id)}>
-                          {open ? 'Hide what’s in it' : `What’s in it (${under.length})`}
+                          {/* A package's kit is in it; a product's accessories (ADR 0245) come with it. */}
+                          {headsKit(l) || !under.some((u) => u.accessory) ? (open ? 'Hide what’s in it' : `What’s in it (${under.length})`) : open ? 'Hide what comes with it' : `What comes with it (${under.length})`}
                         </button>
                       )}
                     </td>

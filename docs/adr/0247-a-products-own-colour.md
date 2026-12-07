@@ -1,4 +1,4 @@
-# ADR 0246: A product's own colour
+# ADR 0247: A product's own colour
 
 - **Status:** accepted
 - **Date:** 7 December 2026
