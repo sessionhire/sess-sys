@@ -46,8 +46,6 @@ product is added.
 - A phone on the version before this saves a draft without the new field, so an accessory line it touches reads as
   something built into its product until it's added again. The app updates itself, so this is a matter of minutes.
 - Starting a quote from a past gig brings an accessory as a line of its own, priced from the price list.
-- Not yet (the next step, on Colly's go): swapping a product and its
-  accessories following.
 
 ## Step 2, 7 December 2026: everywhere kit is added
 
@@ -87,4 +85,32 @@ as lines of their own. So the history is evidence to offer, not a rule to load.
 4. **In two places**: on the product's own Accessories card, for whoever is on that product; and on Stock › Packages,
    every product's in one list, for going through the lot once. Neither is a notice on a main view: both say nothing
    with nothing to suggest, with no signal, or to a role that doesn't run the stock.
+
+## Step 4, 7 December 2026: swapping a product, and what usually goes with it
+
+On Colly's "Go with step 4".
+
+1. **Swap product, on a product's own line of a quote.** The open line has it beside Product page; it asks for the
+   other product in the picker Add kit uses. The line keeps what was decided for the job (how many, its days, its
+   discount, its group where someone named one) and takes what belongs to the product (its name, its price and rule
+   from the price list). What came with the old product goes (its accessories, what was built into a rack) and what
+   comes with the new one takes its place, as if it had been added afresh. Hired-in counts, supplier and cost were the
+   old product's, so they are cleared. Undo, beside the line, puts everything back as it was. Lines inside a package or
+   a screen aren't swapped this way: they belong to their set.
+2. **Usually with it, under a product's line.** Read from the app's own quotes (`usuallyWith`): every other job's
+   quote that counts, the newest that isn't a draft. Another product is named where it was on at least three of the
+   quotes this product was on and at least two in three of them; how many is what was most often quoted for each one
+   of the product. Up to three, each a press to add as a line of its own at its price. Not offered: what is on this
+   quote already, the product's own accessories (offered by the line above), and anything for a product that has been
+   on fewer than four quotes, where there is no habit to read.
+3. **Why not make these accessories too.** An accessory is the office's decision about a product and follows it onto
+   kit lists and the pick list. What usually goes with it is only what quotes have tended to hold; it stays an offer on
+   the quote, costs nothing to keep, and changes as quoting does.
+
+## Consequences
+
+- No storage changes in step 4: the swap is the draft's own lines changing, and the offers are sums over quotes the
+  device already holds.
+- Until the app has its own quotes to go by, Usually with it says nothing. The past quotes in Current RMS aren't read
+  for it: they are on the server, not on every device, and step 3 already offers their accessory lines.
 

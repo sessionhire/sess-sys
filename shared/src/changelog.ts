@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.294.0',
+    date: '2026-12-07',
+    title: 'Swap a product on a quote, and what usually goes with it',
+    what: "A product's line on a quote now has Swap product: pick another and the line keeps how many and its days, takes the new product's price, and what comes with the new product replaces what came with the old one, its accessories included. Undo puts it back. And under a line, Usually with it names what your own past quotes most often had beside that product, such as an amplifier with a speaker, each a press to add with how many it usually takes. It says nothing until a product has been on at least four quotes.",
+    prs: [0],
+    adrs: [245],
+  },
+  {
     version: '1.293.0',
     date: '2026-12-07',
     title: 'A starter list of accessories from past quotes',
