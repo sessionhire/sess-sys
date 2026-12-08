@@ -77,6 +77,7 @@ import { KitCard, kitSummary } from './Kit.tsx'
 import { VansCard } from './Vans.tsx'
 import { LoadCard } from './Load.tsx'
 import { DamageCard } from './Damage.tsx'
+import { SubhireCard } from './Subhire.tsx'
 import { QuotePart } from './Quote.tsx'
 import { ShowPackCard } from './ShowPack.tsx'
 import { WiringCard } from './WiringPlan.tsx'
@@ -367,6 +368,8 @@ export function JobScreen({ view, id, part: asked, task: askedTask }: { view: Vi
             {/* What came back damaged or missing, and the statement for the client (ADR 0252), for whoever sees money. */}
             {seesMoney && <DamageCard job={job} view={view} />}
             <KitCard job={job} view={view} subhireOpened={landing && 'short' in landing ? landing.n : undefined} />
+            {/* Orders to the suppliers the kit hires from (ADR 0254). */}
+            <SubhireCard job={job} view={view} />
           </>
         )}
 

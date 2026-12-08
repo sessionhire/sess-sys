@@ -1,0 +1,236 @@
+import type { CommandArgs, Mutation } from '../commands.ts'
+import { subhireWanted, type SubhireEntities, type SubhireOrder, type SubhireOrderCost } from '../subhire.ts'
+import { supplierKey } from '../suppliers.ts'
+import type { JobView, JobsView } from './jobs-view.ts'
+import type { KitLineView, KitView } from './kit-view.ts'
+import type { ModelView, WarehouseView } from './stock-view.ts'
+import type { SuppliersView, SupplierView } from './suppliers-view.ts'
+
+/**
+ * Orders to suppliers as a device sees them (ADR 0254): each with its job,
+ * its supplier's details, each line's product and, on a device sent money,
+ * what was agreed for it; and for each job, what its kit subhires from each
+ * supplier against what's been ordered, so the job's Kit tab can say what
+ * still needs ordering and where an order no longer matches the kit.
+ */
+
+export interface OrderLineView {
+  modelId: string
+  model: ModelView | undefined
+  qty: number
+  /** What was agreed for the line, for the whole hire; null for not yet; undefined on a device not sent money. */
+  cents: number | null | undefined
+}
+
+export interface OrderView extends SubhireOrder {
+  pending: boolean
+  job: JobView | undefined
+  /** The supplier with its details, if it has them. */
+  from: SupplierView | undefined
+  lines: OrderLineView[]
+  /** Whether this device holds the prices: it's sent money. */
+  priced: boolean
+  /** Every line's price added up, once every line has one. */
+  totalCents: number | undefined
+}
+
+/** A product where the job's kit and its order to a supplier say different numbers. */
+export interface OrderDiffers {
+  modelId: string
+  model: ModelView | undefined
+  /** How many the job's kit subhires from them. */
+  kit: number
+  /** How many the order says. */
+  ordered: number
+}
+
+/** What a job hires in from one supplier, and its order to them. */
+export interface JobSupplier {
+  key: string
+  name: string
+  from: SupplierView | undefined
+  /** What the job's kit subhires from them, by product, in the kit's order. */
+  wanted: { modelId: string; model: ModelView | undefined; qty: number }[]
+  /** The order that stands: the one not cancelled, if any. */
+  order: OrderView | undefined
+  /** Orders to them for this job that were cancelled. */
+  cancelled: OrderView[]
+  /** Where the kit and the standing order disagree; empty when they match or there's no order. */
+  differs: OrderDiffers[]
+  /** The days to suggest for a new order: the first day the kit is held, and the last. */
+  span: { start: string; end: string } | undefined
+}
+
+export interface JobSubhire {
+  suppliers: JobSupplier[]
+  /** Kit lines with some subhired and no supplier named, which can't be ordered until one is. */
+  unnamed: KitLineView[]
+}
+
+export interface SubhireView {
+  /** Every order, the newest number first; ones still waiting for a number first of all. */
+  orders: OrderView[]
+  of(id: string): OrderView | undefined
+  /** What a job hires in, supplier by supplier. */
+  job(jobId: string): JobSubhire
+}
+
+type Tables = { [E in keyof SubhireEntities]: Record<string, SubhireEntities[E]> }
+
+/** The prices a change leaves: each line's own if it says one, else what that product had, else none. */
+export function costAfter(lines: readonly { modelId: string; cents?: number | null }[], before: SubhireOrderCost | undefined): SubhireOrderCost['lines'] {
+  const had = new Map((before?.lines ?? []).map((l) => [l.modelId, l.cents]))
+  return lines.map((l) => ({ modelId: l.modelId, cents: l.cents !== undefined ? l.cents : (had.get(l.modelId) ?? null) }))
+}
+
+export function subhireView(
+  entities: Partial<Tables>,
+  outbox: readonly (Mutation & { appliedSeq?: number })[],
+  cursor: number,
+  jobs: JobsView,
+  kit: KitView,
+  warehouse: WarehouseView,
+  suppliers: SuppliersView,
+  sentMoney: boolean,
+): SubhireView {
+  const orders = new Map<string, SubhireOrder & { pending: boolean }>()
+  const costs = new Map<string, SubhireOrderCost>()
+  for (const o of Object.values(entities.subhireOrder ?? {})) orders.set(o.id, { ...o, pending: false })
+  for (const c of Object.values(entities.subhireOrderCost ?? {})) costs.set(c.id, c)
+  for (const m of outbox) {
+    if (m.appliedSeq !== undefined && m.appliedSeq <= cursor) continue
+    switch (m.name) {
+      case 'subhireOrder.create': {
+        const a = m.args as CommandArgs<'subhireOrder.create'>
+        if (orders.has(a.id)) break
+        orders.set(a.id, {
+          id: a.id,
+          projectId: a.projectId,
+          supplier: a.supplier.trim().replace(/\s+/g, ' '),
+          number: null,
+          status: 'draft',
+          delivery: a.delivery,
+          inDay: a.inDay,
+          backDay: a.backDay,
+          lines: a.lines.map((l) => ({ modelId: l.modelId, qty: l.qty })),
+          supplierRef: '',
+          notes: a.notes.trim(),
+          pending: true,
+        })
+        if (sentMoney) costs.set(a.id, { id: a.id, lines: costAfter(a.lines, undefined) })
+        break
+      }
+      case 'subhireOrder.update': {
+        const a = m.args as CommandArgs<'subhireOrder.update'>
+        const o = orders.get(a.id)
+        if (!o) break
+        orders.set(a.id, {
+          ...o,
+          ...(a.supplier !== undefined ? { supplier: a.supplier.trim().replace(/\s+/g, ' ') } : {}),
+          ...(a.status !== undefined ? { status: a.status } : {}),
+          ...(a.delivery !== undefined ? { delivery: a.delivery } : {}),
+          ...(a.inDay !== undefined ? { inDay: a.inDay } : {}),
+          ...(a.backDay !== undefined ? { backDay: a.backDay } : {}),
+          ...(a.lines !== undefined ? { lines: a.lines.map((l) => ({ modelId: l.modelId, qty: l.qty })) } : {}),
+          ...(a.supplierRef !== undefined ? { supplierRef: a.supplierRef.trim() } : {}),
+          ...(a.notes !== undefined ? { notes: a.notes.trim() } : {}),
+          pending: true,
+        })
+        if (a.lines && sentMoney) costs.set(a.id, { id: a.id, lines: costAfter(a.lines, costs.get(a.id)) })
+        break
+      }
+      case 'subhireOrder.remove': {
+        const id = (m.args as CommandArgs<'subhireOrder.remove'>).id
+        orders.delete(id)
+        costs.delete(id)
+        break
+      }
+    }
+  }
+
+  const models = new Map<string, ModelView>()
+  for (const m of warehouse.models) models.set(m.id, m)
+  for (const m of warehouse.mistakes.values()) models.set(m.id, m)
+  const jobOf = new Map(jobs.jobs.map((j) => [j.id, j]))
+
+  const views: OrderView[] = [...orders.values()].map((o) => {
+    const cost = costs.get(o.id)
+    const cents = new Map((cost?.lines ?? []).map((l) => [l.modelId, l.cents]))
+    const lines = o.lines.map((l) => ({ ...l, model: models.get(l.modelId), cents: sentMoney ? (cents.get(l.modelId) ?? null) : undefined }))
+    const all = lines.every((l) => typeof l.cents === 'number')
+    return {
+      ...o,
+      job: jobOf.get(o.projectId),
+      from: suppliers.named(o.supplier),
+      lines,
+      priced: sentMoney,
+      totalCents: sentMoney && all ? lines.reduce((n, l) => n + (l.cents ?? 0), 0) : undefined,
+    }
+  })
+  views.sort((a, b) => (a.number === null ? 0 : 1) - (b.number === null ? 0 : 1) || (b.number ?? 0) - (a.number ?? 0) || a.id.localeCompare(b.id))
+  const byId = new Map(views.map((v) => [v.id, v]))
+  const byJob = new Map<string, OrderView[]>()
+  for (const v of views) byJob.set(v.projectId, [...(byJob.get(v.projectId) ?? []), v])
+
+  const jobSubhire = (jobId: string): JobSubhire => {
+    const lines = kit.byJob.get(jobId) ?? []
+    const wanted = subhireWanted(
+      lines.filter((l) => l.supplier.trim()),
+      supplierKey,
+    )
+    const unnamed = lines.filter((l) => l.subhireQty > 0 && !l.supplier.trim())
+    const out = new Map<string, JobSupplier>()
+    const entry = (key: string, name: string) => {
+      let s = out.get(key)
+      if (!s) out.set(key, (s = { key, name, from: suppliers.named(name), wanted: [], order: undefined, cancelled: [], differs: [], span: undefined }))
+      return s
+    }
+    for (const [key, w] of wanted) {
+      const s = entry(key, suppliers.named(w.supplier)?.name ?? w.supplier)
+      s.wanted = [...w.lines].map(([modelId, qty]) => ({ modelId, model: models.get(modelId), qty }))
+      for (const l of lines) {
+        if (l.subhireQty <= 0 || supplierKey(l.supplier) !== key || !l.held) continue
+        s.span = {
+          start: s.span && s.span.start < l.held.start ? s.span.start : l.held.start,
+          end: s.span && s.span.end > l.held.end ? s.span.end : l.held.end,
+        }
+      }
+    }
+    for (const o of byJob.get(jobId) ?? []) {
+      const s = entry(supplierKey(o.supplier), o.from?.name ?? o.supplier)
+      if (o.status === 'cancelled') s.cancelled.push(o)
+      else if (!s.order) s.order = o
+    }
+    for (const s of out.values()) {
+      if (!s.order) continue
+      const kitQty = new Map(s.wanted.map((w) => [w.modelId, w.qty]))
+      const ordered = new Map(s.order.lines.map((l) => [l.modelId, l.qty]))
+      for (const modelId of new Set([...kitQty.keys(), ...ordered.keys()])) {
+        const k = kitQty.get(modelId) ?? 0
+        const o = ordered.get(modelId) ?? 0
+        if (k !== o) s.differs.push({ modelId, model: models.get(modelId), kit: k, ordered: o })
+      }
+    }
+    return { suppliers: [...out.values()].sort((a, b) => a.name.localeCompare(b.name)), unnamed }
+  }
+
+  return { orders: views, of: (id) => byId.get(id), job: jobSubhire }
+}
+
+/**
+ * What hiring in `qty` of a product from a supplier costs, from the price agreed on the job's order to them: the
+ * order's price for that product shared out by how many, so a quote line hiring in part of an order costs its part.
+ * Undefined while there's no order to them, it has no price for the product, or the device isn't sent money.
+ */
+export function agreedCost(
+  job: JobSubhire,
+  supplier: string,
+  modelId: string | null | undefined,
+  qty: number,
+): { cents: number; order: OrderView } | undefined {
+  if (!modelId || qty <= 0 || !supplier.trim()) return undefined
+  const order = job.suppliers.find((s) => s.key === supplierKey(supplier))?.order
+  const line = order?.lines.find((l) => l.modelId === modelId)
+  if (!order || !line || typeof line.cents !== 'number' || line.qty <= 0) return undefined
+  return { cents: Math.round((line.cents * qty) / line.qty), order }
+}

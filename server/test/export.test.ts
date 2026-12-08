@@ -187,6 +187,8 @@ describe('download everything', () => {
       'running_late',
       'settings',
       'stock',
+      'subhire_numbers',
+      'subhire_orders',
       'suppliers',
       'timesheets',
       'tracker_reports',

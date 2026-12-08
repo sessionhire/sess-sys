@@ -186,6 +186,10 @@ export const COMMAND_NEEDS: Record<CommandName, Ability> = {
   // Suppliers (ADR 0253) are whoever sub-hires: those who change a job's kit.
   'supplier.upsert': 'kit',
   'supplier.remove': 'kit',
+  // Orders to suppliers (ADR 0254) too; saying a price on one needs money as well, which the handler checks.
+  'subhireOrder.create': 'kit',
+  'subhireOrder.update': 'kit',
+  'subhireOrder.remove': 'kit',
   'move.record': 'stock',
   'labels.reserve': 'stock',
   'labels.update': 'stock',

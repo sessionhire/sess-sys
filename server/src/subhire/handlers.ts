@@ -1,8 +1,9 @@
-import { supplierKey, type CommandArgs, type CommandName } from '@sh/shared'
+import { costAfter, orderNumber, roleSeesMoney, supplierKey, type CommandArgs, type CommandName } from '@sh/shared'
 import { emit, emitRemoved, Refused, type Ctx } from '../kernel.ts'
+import { getProject } from '../projects/store.ts'
 import { getKitLine } from '../stock/kit.ts'
 import { getModel } from '../stock/store.ts'
-import { getSupplier, supplierNamed } from './store.ts'
+import { emitOrder, getOrder, getSupplier, supplierNamed } from './store.ts'
 
 /**
  * Suppliers (ADR 0253). One name, one supplier: a second of the same name
@@ -50,5 +51,100 @@ export const supplierHandlers: { [N in SupplierCommand]: Handler<N> } = {
     if (!(await getSupplier(ctx.tx, a.id))) return
     await ctx.tx.query('DELETE FROM suppliers WHERE id = $1', [a.id])
     await emitRemoved(ctx, 'supplier', a.id)
+  },
+}
+
+/**
+ * Orders to suppliers (ADR 0254). One standing order a supplier a job: a
+ * second while one stands is refused, saying which. The server numbers an
+ * order as it's made, after the highest number given, so a number is never
+ * given twice, not even one cancelled or taken away. What was agreed for a
+ * line is said only by those who see money; a change from anyone else keeps
+ * the prices each product had. An order not sent yet can be taken away; one
+ * sent is cancelled, so its number stays told. Nothing here contacts anyone.
+ */
+
+type OrderCommand = Extract<CommandName, `subhireOrder.${string}`>
+type OrderHandler<N extends OrderCommand> = (ctx: Ctx, args: CommandArgs<N>) => Promise<void>
+
+const tidy = (name: string) => name.trim().replace(/\s+/g, ' ')
+
+async function linesFit(ctx: Ctx, lines: readonly { modelId: string; cents?: number | null }[]) {
+  if (!roleSeesMoney(ctx.role) && lines.some((l) => l.cents !== undefined))
+    throw new Refused({ code: 'forbidden', message: "Only those who see money can say what we're paying for sub-hire." })
+  if (new Set(lines.map((l) => l.modelId)).size !== lines.length) throw new Refused({ code: 'invalid', message: 'Each product goes on an order once.' })
+  const { rows } = await ctx.tx.query<{ id: string }>('SELECT id FROM models WHERE id = ANY($1::text[])', [lines.map((l) => l.modelId)])
+  if (rows.length !== lines.length) throw new Refused({ code: 'not-found', message: "Something on the order isn't one of our products any more." })
+}
+
+/** The order that stands for this job to this supplier, other than this one. */
+async function standing(ctx: Ctx, projectId: string, supplier: string, notId: string) {
+  const { rows } = await ctx.tx.query<{ id: string; supplier: string; number: number }>(
+    `SELECT id, supplier, number FROM subhire_orders WHERE project_id = $1 AND id <> $2 AND status <> 'cancelled' ORDER BY number`,
+    [projectId, notId],
+  )
+  const other = rows.find((r) => supplierKey(r.supplier) === supplierKey(supplier))
+  if (other) throw new Refused({ code: 'conflict', message: `This job already has ${orderNumber(other.number)} to ${other.supplier}. Change that one instead.` })
+}
+
+export const orderHandlers: { [N in OrderCommand]: OrderHandler<N> } = {
+  async 'subhireOrder.create'(ctx, a) {
+    if (await getOrder(ctx.tx, a.id)) return
+    if (!(await getProject(ctx.tx, a.projectId))) throw new Refused({ code: 'not-found', message: "That job isn't here any more." })
+    const supplier = tidy(a.supplier)
+    await linesFit(ctx, a.lines)
+    await standing(ctx, a.projectId, supplier, a.id)
+    const { rows } = await ctx.tx.query<{ last: number }>(
+      `INSERT INTO subhire_numbers (id, last) VALUES ('order', 1) ON CONFLICT (id) DO UPDATE SET last = subhire_numbers.last + 1 RETURNING last`,
+    )
+    const number = rows[0]!.last
+    await ctx.tx.query(
+      `INSERT INTO subhire_orders (id, project_id, supplier, number, status, delivery, in_day, back_day, lines, notes)
+       VALUES ($1, $2, $3, $4, 'draft', $5, $6, $7, $8, $9)`,
+      [a.id, a.projectId, supplier, number, a.delivery, a.inDay, a.backDay, JSON.stringify(costAfter(a.lines, undefined).map((c, i) => ({ modelId: c.modelId, qty: a.lines[i]!.qty, cents: c.cents }))), a.notes.trim()],
+    )
+    await emitOrder(ctx, a.id)
+  },
+
+  async 'subhireOrder.update'(ctx, a) {
+    const o = await getOrder(ctx.tx, a.id, true)
+    if (!o) throw new Refused({ code: 'not-found', message: "That order isn't here any more." })
+    if (o.status === 'cancelled' && Object.keys(a).some((k) => k !== 'id' && a[k as keyof typeof a] !== undefined))
+      throw new Refused({ code: 'conflict', message: `${orderNumber(o.number)} was cancelled. Make a new order instead.` })
+    const supplier = a.supplier !== undefined ? tidy(a.supplier) : o.supplier
+    if (a.supplier !== undefined && supplierKey(supplier) !== supplierKey(o.supplier)) await standing(ctx, o.projectId, supplier, o.id)
+    const inDay = a.inDay !== undefined ? a.inDay : o.inDay
+    const backDay = a.backDay !== undefined ? a.backDay : o.backDay
+    if (inDay && backDay && inDay > backDay) throw new Refused({ code: 'invalid', message: 'The kit goes back on or after the day it comes in.' })
+    let kept = o.kept
+    if (a.lines) {
+      await linesFit(ctx, a.lines)
+      const before = { id: o.id, lines: o.kept.map((l) => ({ modelId: l.modelId, cents: l.cents })) }
+      kept = costAfter(a.lines, before).map((c, i) => ({ modelId: c.modelId, qty: a.lines![i]!.qty, cents: c.cents }))
+    }
+    await ctx.tx.query(
+      `UPDATE subhire_orders SET supplier = $2, status = $3, delivery = $4, in_day = $5, back_day = $6, lines = $7, supplier_ref = $8, notes = $9 WHERE id = $1`,
+      [
+        o.id,
+        supplier,
+        a.status ?? o.status,
+        a.delivery ?? o.delivery,
+        inDay,
+        backDay,
+        JSON.stringify(kept),
+        a.supplierRef !== undefined ? a.supplierRef.trim() : o.supplierRef,
+        a.notes !== undefined ? a.notes.trim() : o.notes,
+      ],
+    )
+    await emitOrder(ctx, o.id)
+  },
+
+  async 'subhireOrder.remove'(ctx, a) {
+    const o = await getOrder(ctx.tx, a.id, true)
+    if (!o) return
+    if (o.status !== 'draft') throw new Refused({ code: 'conflict', message: `${orderNumber(o.number)} has gone to ${o.supplier}, so cancel it instead.` })
+    await ctx.tx.query('DELETE FROM subhire_orders WHERE id = $1', [o.id])
+    await emitRemoved(ctx, 'subhireOrder', o.id)
+    await emitRemoved(ctx, 'subhireOrderCost', o.id)
   },
 }

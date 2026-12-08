@@ -12,6 +12,7 @@ import { getKitLine } from './kit.ts'
 import { getMovement } from './moves.ts'
 import { getSlot } from './racks.ts'
 import { getAsset, getLabelRun, getModel, keptProduct } from './store.ts'
+import { moveOrderLines } from '../subhire/store.ts'
 
 /**
  * Combining products that are the same thing (ADR 0231). One is kept; every
@@ -164,6 +165,8 @@ export const mergeProductHandlers = {
     await moveQuotes(ctx, into.id, ids)
     await moveCabling(ctx, into.id, ids)
     await moveCounts(ctx, into.id, ids)
+    // Orders to suppliers (ADR 0254).
+    await moveOrderLines(ctx, into.id, ids)
     await movePhoto(ctx, into.id, ids)
     // Accessories (ADR 0245): where one of them was another product's, the kept one is; and the kept one, with none of its
     // own, takes the first of theirs that has some.

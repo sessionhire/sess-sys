@@ -206,6 +206,7 @@ export function CostFields({
   left,
   mark,
   problem,
+  agreed,
 }: {
   l: LineDraft
   n: number
@@ -218,6 +219,8 @@ export function CostFields({
   left: (f: LineField) => () => void
   mark: (f: LineField) => Record<string, unknown>
   problem: ReactNode
+  /** What the job's order to the supplier agreed for the hired-in part (ADR 0254), to use as the cost. */
+  agreed?: { cents: number; from: string } | undefined
 }) {
   const listId = useId()
   const typed = l.cost.trim() !== ''
@@ -266,6 +269,11 @@ export function CostFields({
           </UnitBox>
           {typed && <small>As typed. Clear it to work it out again.</small>}
         </label>
+        {l.kind === 'kit' && hiring && agreed && l.cost.trim() !== euroText(agreed.cents) && (
+          <button type="button" className="link agreed" onClick={() => set({ cost: euroText(agreed.cents) })}>
+            Use {money(agreed.cents)}, agreed on {agreed.from}
+          </button>
+        )}
       </div>
       {problem}
     </details>
@@ -452,6 +460,8 @@ export function LineEditor(p: {
   cost: number | undefined
   boss: boolean
   suppliers: readonly string[]
+  /** What the job's order to the supplier agreed for the hired-in part (ADR 0254). */
+  agreed?: { cents: number; from: string } | undefined
   wantCost: boolean
   /** No price of its own wanted: a package's line priced by its kit, or kit in a package priced as a whole (ADR 0116). */
   included?: boolean
@@ -641,7 +651,7 @@ export function LineEditor(p: {
       )}
       {p.kit}
       {p.last}
-      {!l.words && <CostFields l={l} n={n} r={done} cost={p.cost} boss={p.boss} suppliers={p.suppliers} set={set} wantOpen={p.wantCost} left={leave} mark={mark} problem={problem(['subhire', 'cost'])} />}
+      {!l.words && <CostFields l={l} n={n} r={done} cost={p.cost} boss={p.boss} suppliers={p.suppliers} set={set} wantOpen={p.wantCost} left={leave} mark={mark} problem={problem(['subhire', 'cost'])} agreed={p.agreed} />}
       <div className="line-actions">
         <button type="button" className="link quiet" onClick={onRemove} aria-label={`Remove line ${n}`}>
           Remove

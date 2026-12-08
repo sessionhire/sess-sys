@@ -56,7 +56,7 @@ import { purchaseHandlers } from './purchases/handlers.ts'
 import { applicationHandlers } from './applications/handlers.ts'
 import { useHandlers } from './use/handlers.ts'
 import { trackerHandlers } from './trackers/handlers.ts'
-import { supplierHandlers } from './subhire/handlers.ts'
+import { orderHandlers, supplierHandlers } from './subhire/handlers.ts'
 
 /**
  * Where the server decides. Each mutation runs in its own transaction:
@@ -100,6 +100,7 @@ const handlers: { [N in CommandName]: Handler<N> } = {
   ...useHandlers,
   ...trackerHandlers,
   ...supplierHandlers,
+  ...orderHandlers,
 }
 
 /** Whether this reader may make a new link for the person a change names: one whose link they're sent (ADR 0046). */
