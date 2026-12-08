@@ -10,6 +10,8 @@ import {
   SUBHIRE_DELIVERY_LABELS,
   SUBHIRE_STATUS_LABELS,
   type CommandInput,
+  type OrderLineView,
+  type SubhireStage,
   type JobSupplier,
   type JobView,
   type OrderView,
@@ -75,7 +77,8 @@ const TONES: Record<OrderView['status'], PillTone> = { draft: 'pending', ordered
 function FromSupplier({ job, s, mayKit }: { job: JobView; s: JobSupplier; mayKit: boolean }) {
   const today = useToday()
   const o = s.order
-  const [form, setForm] = useState<'make' | 'change' | 'confirm' | undefined>()
+  const mayStock = useAccess().can('stock')
+  const [form, setForm] = useState<'make' | 'change' | 'confirm' | 'in' | 'returned' | undefined>()
   const [asking, setAsking] = useState<'remove' | 'cancel' | undefined>()
   const { run, error } = useAct()
   const what = (o ? o.lines.map((l) => ({ qty: l.qty, name: l.model?.name })) : s.wanted.map((w) => ({ qty: w.qty, name: w.model?.name })))
@@ -130,8 +133,15 @@ function FromSupplier({ job, s, mayKit }: { job: JobView; s: JobSupplier; mayKit
         </div>
       )}
       {s.cancelled.length > 0 && <p className="hint">{s.cancelled.map((c) => orderNumber(c.number)).join(', ')} cancelled.</p>}
+      {o && <KitWhere order={o} />}
 
-      {!mayKit ? null : form === 'make' || form === 'change' ? (
+      {form === 'in' && o ? (
+        <CountForm order={o} stage="in" onDone={() => setForm(undefined)} />
+      ) : form === 'returned' && o ? (
+        <CountForm order={o} stage="returned" onDone={() => setForm(undefined)} />
+      ) : !mayKit && !mayStock ? null : !mayKit ? (
+        o && <StockActions order={o} setForm={setForm} />
+      ) : form === 'make' || form === 'change' ? (
         <OrderForm job={job} s={s} order={form === 'change' ? o : undefined} onDone={() => setForm(undefined)} />
       ) : form === 'confirm' && o ? (
         <ConfirmForm order={o} onDone={() => setForm(undefined)} />
@@ -166,10 +176,11 @@ function FromSupplier({ job, s, mayKit }: { job: JobView; s: JobSupplier; mayKit
             </button>
           )}
           {o?.status === 'ordered' && (
-            <button type="button" className="primary" onClick={() => setForm('confirm')}>
+            <button type="button" className={o.totals.in ? '' : 'primary'} onClick={() => setForm('confirm')}>
               Mark as confirmed
             </button>
           )}
+          {o && mayStock && <StockActions order={o} setForm={setForm} bare />}
           {o &&
             (o.pending || o.number === null ? (
               <span className="hint">The PDF is ready once this has synced.</span>
@@ -328,5 +339,279 @@ function ConfirmForm({ order, onDone }: { order: OrderView; onDone: () => void }
         Cancel
       </button>
     </form>
+  )
+}
+
+/** Where an order's kit is (ADR 0255), all told, then anything short or damaged, product by product. */
+function KitWhere({ order }: { order: OrderView }) {
+  const t = order.totals
+  if (t.in === 0 && t.out === 0) return null
+  const n = (k: number) => k.toLocaleString('en-IE')
+  const name = (l: OrderLineView) => l.model?.name ?? 'a product since removed'
+  const all = [...order.lines, ...order.extra]
+  const parts =
+    t.returned >= t.in
+      ? [`All ${n(t.in)} back to them`]
+      : [
+          `${n(t.in)} of ${n(t.ordered)} in`,
+          t.out > 0 && `${n(t.out)} out with the job`,
+          t.back > 0 && `${n(t.back)} back from it`,
+          t.returned > 0 && `${n(t.returned)} back to them`,
+        ]
+  const short = order.lines.filter((l) => l.got.in < l.qty && l.got.in > 0)
+  // Sent back to them with some never back from the job.
+  const lost = all.filter((l) => l.got.returned > 0 && l.got.back < l.got.out)
+  const damaged = all.filter((l) => l.got.damaged > 0 || l.got.note)
+  return (
+    <div className="subhire-kit">
+      <p>
+        <b>Their kit</b> {parts.filter(Boolean).join(' · ')}
+        {order.pending && <span className="muted"> · waiting to sync</span>}
+      </p>
+      {short.length > 0 && <p className="hint">Short: {short.map((l) => `${n(l.qty - l.got.in)} × ${name(l)}`).join(', ')}.</p>}
+      {lost.length > 0 && <p className="hint">Not back from the job: {lost.map((l) => `${n(l.got.out - l.got.back)} × ${name(l)}`).join(', ')}.</p>}
+      {damaged.length > 0 && (
+        <p className="hint">
+          Back to them:{' '}
+          {damaged
+            .map((l) =>
+              [l.got.damaged > 0 && `${n(l.got.damaged)} × ${name(l)} damaged`, l.got.note && `${l.got.damaged ? '' : `${name(l)}: `}${l.got.note}`]
+                .filter(Boolean)
+                .join(', '),
+            )
+            .join('; ')}
+          .
+        </p>
+      )}
+    </div>
+  )
+}
+
+/** Booking their kit in, and sending it back to them: the warehouse's part, for whoever may change stock. */
+function StockActions({ order, setForm, bare }: { order: OrderView; setForm: (f: 'in' | 'returned') => void; bare?: boolean }) {
+  const t = order.totals
+  if (order.status === 'cancelled' || order.pending || order.number === null) return null
+  // The one next thing: booking in until it has come, then sending it back once it's back from the job.
+  const bookIn = t.in < t.ordered && t.out === 0 && order.status !== 'draft'
+  const sendBack = t.in > t.returned && t.out === t.back
+  const buttons = (
+    <>
+      {t.in === 0 || bookIn ? (
+        <button type="button" className={bookIn && order.status === 'confirmed' ? 'primary' : ''} onClick={() => setForm('in')}>
+          Book in
+        </button>
+      ) : (
+        t.returned < t.in && (
+          <button type="button" onClick={() => setForm('in')}>
+            Change what came in
+          </button>
+        )
+      )}
+      {t.in > 0 && t.returned < t.in && (
+        <button type="button" className={sendBack && t.out > 0 ? 'primary' : ''} onClick={() => setForm('returned')}>
+          Back to the supplier
+        </button>
+      )}
+      {t.in > 0 && t.returned >= t.in && (
+        <button type="button" className="link" onClick={() => setForm('returned')}>
+          Change what went back
+        </button>
+      )}
+    </>
+  )
+  return bare ? buttons : <div className="actions">{buttons}</div>
+}
+
+interface CountText {
+  modelId: string
+  name: string
+  qty: string
+  damaged: string
+  note: string
+  /** What the order says, or how many are with us, said beside the box. */
+  of: number
+}
+
+/**
+ * Their kit counted in from them, or back to them (ADR 0255): each product with how many, filled with what's expected, so
+ * a delivery that's all there is one press. Going back, how many are damaged and a note for anything short or damaged.
+ */
+function CountForm({ order, stage, onDone }: { order: OrderView; stage: Extract<SubhireStage, 'in' | 'returned'>; onDone: () => void }) {
+  const { run, error, refuse } = useAct()
+  const back = stage === 'returned'
+  const all = [...order.lines, ...order.extra]
+  const [lines, setLines] = useState<CountText[]>(() =>
+    all.map((l) => {
+      const g = l.got
+      // Going back: what came back from the job, and what never went out.
+      const here = g.back + (g.in - g.out)
+      const qty = back ? g.returned || here : g.in || l.qty
+      return {
+        modelId: l.modelId,
+        name: l.model?.name ?? 'A product since removed',
+        qty: String(qty),
+        damaged: g.damaged ? String(g.damaged) : '',
+        note: g.note,
+        of: back ? g.in : l.qty,
+      }
+    }),
+  )
+  const setLine = (i: number, l: Partial<CountText>) => setLines(lines.map((x, j) => (j === i ? { ...x, ...l } : x)))
+  const save = (e: FormEvent) => {
+    e.preventDefault()
+    const out: { modelId: string; qty: number; damaged?: number; note?: string }[] = []
+    for (const l of lines) {
+      const qty = Number(l.qty.trim() || '0')
+      if (!Number.isInteger(qty) || qty < 0) return refuse(`How many ${l.name} is a whole number.`)
+      if (!back) {
+        out.push({ modelId: l.modelId, qty })
+        continue
+      }
+      const damaged = Number(l.damaged.trim() || '0')
+      if (!Number.isInteger(damaged) || damaged < 0) return refuse(`How many ${l.name} are damaged is a whole number.`)
+      out.push({ modelId: l.modelId, qty, damaged, note: l.note })
+    }
+    void run(() => client.mutate('subhireOrder.count', { id: order.id, stage, lines: out })).then((ok) => ok && onDone())
+  }
+  const which = `${orderNumber(order.number)} from ${order.supplier}`
+  return (
+    <form className="grid-form subhire-form" onSubmit={save} aria-label={back ? `Back to ${order.supplier}` : `Book in ${which}`}>
+      <fieldset className="wide subhire-lines">
+        <legend>{back ? `What's going back to ${order.supplier}` : `What came in from ${order.supplier}`}</legend>
+        {/* What each box is, said once above them, as the boxes themselves only have room for a number. */}
+        <div className={`subhire-line head${back ? ' back' : ''}`} aria-hidden="true">
+          <span />
+          <small>{back ? 'Going back' : 'Came in'}</small>
+          {back && <small>Damaged</small>}
+        </div>
+        {lines.map((l, i) => (
+          <div key={l.modelId} className={`subhire-line${back ? ' back' : ''}`}>
+            <span>
+              {l.name}
+              <small className="muted"> {back ? `${l.of.toLocaleString('en-IE')} came in` : `${l.of.toLocaleString('en-IE')} ordered`}</small>
+            </span>
+            <label>
+              <span className="sr-only">How many {l.name}</span>
+              <input inputMode="numeric" value={l.qty} onChange={(e) => setLine(i, { qty: e.target.value })} />
+            </label>
+            {back && (
+              <>
+                <label>
+                  <span className="sr-only">How many {l.name} are damaged</span>
+                  <input inputMode="numeric" value={l.damaged} onChange={(e) => setLine(i, { damaged: e.target.value })} placeholder="0" />
+                </label>
+                <label className="subhire-note">
+                  <span className="sr-only">Note on {l.name}</span>
+                  <input value={l.note} onChange={(e) => setLine(i, { note: e.target.value })} placeholder="Anything short or damaged" />
+                </label>
+              </>
+            )}
+          </div>
+        ))}
+      </fieldset>
+      {back && <p className="hint wide">Tell them yourself about anything short or damaged: the app sends nothing.</p>}
+      <Refusal error={error} className="wide" />
+      <button type="submit" className="primary">
+        {back ? 'Back to the supplier' : 'Book in'}
+      </button>
+      <button type="button" className="link quiet" onClick={onDone}>
+        Cancel
+      </button>
+    </form>
+  )
+}
+
+type HiredSay = (tone: 'ok' | 'warn', text: string, more?: { undo?: { run: () => Promise<unknown>; said: string } }) => void
+
+/**
+ * Their kit on a job's pick list (ADR 0255), marked as the supplier's: once booked in, it goes out with ours and comes back
+ * with it, counted in one press a product. What hasn't come in yet says so, and can be booked in from here.
+ */
+export function HiredIn({ view, jobId, mode, say, mayMove }: { view: View; jobId: string; mode: 'out' | 'in'; say: HiredSay; mayMove: boolean }) {
+  const orders = view.subhire
+    .job(jobId)
+    .suppliers.map((s) => s.order)
+    .filter((o): o is OrderView => !!o && o.status !== 'cancelled')
+    .filter((o) => (mode === 'out' ? true : o.totals.out > 0))
+  const [booking, setBooking] = useState<string>()
+  const { run, error } = useAct()
+  if (orders.length === 0) return null
+  const n = (k: number) => k.toLocaleString('en-IE')
+  const count = (o: OrderView, l: OrderLineView, to: number) => {
+    const stage = mode === 'out' ? 'out' : 'back'
+    const was = mode === 'out' ? l.got.out : l.got.back
+    const name = l.model?.name ?? 'A product since removed'
+    void run(() => client.mutate('subhireOrder.count', { id: o.id, stage, lines: [{ modelId: l.modelId, qty: to }] })).then((ok) => {
+      if (!ok) return
+      const many = `${n(Math.abs(to - was))} × ${name} from ${o.supplier}`
+      say('ok', mode === 'out' ? `${many} counted out.` : `${many} counted back.`, {
+        undo: {
+          run: () => client.mutate('subhireOrder.count', { id: o.id, stage, lines: [{ modelId: l.modelId, qty: was }] }),
+          said: mode === 'out' ? `${many} not counted out.` : `${many} not counted back.`,
+        },
+      })
+    })
+  }
+  return (
+    <div className="kit-group hired-in">
+      {orders.map((o) => (
+        <section key={o.id} aria-label={`Hired in from ${o.supplier}`}>
+          <h3 className="group">
+            Hired in from {o.supplier} <span className="muted">· {orderNumber(o.number)}</span>
+          </h3>
+          {booking === o.id ? (
+            <CountForm order={o} stage="in" onDone={() => setBooking(undefined)} />
+          ) : (
+            mode === 'out' &&
+            mayMove &&
+            o.totals.in < o.totals.ordered &&
+            o.totals.out === 0 &&
+            !o.pending &&
+            o.number !== null && (
+              <div className="actions">
+                <button type="button" onClick={() => setBooking(o.id)}>
+                  {o.totals.in ? 'Change what came in' : 'Book in'}
+                </button>
+              </div>
+            )
+          )}
+          {[...o.lines, ...o.extra].map((l) => {
+            const g = l.got
+            const name = l.model?.name ?? 'A product since removed'
+            const left = mode === 'out' ? g.in - g.out : g.out - g.back
+            const done = mode === 'out' ? g.in > 0 && left === 0 : left === 0
+            const state =
+              mode === 'out'
+                ? g.in === 0
+                  ? `Not in from ${o.supplier} yet`
+                  : `${n(g.out)} of ${n(g.in)} out${g.in < l.qty ? `, ${n(l.qty - g.in)} short from them` : ''}`
+                : `${n(g.back)} of ${n(g.out)} back`
+            return (
+              <article key={l.modelId} className={`pick-row hired${done ? ' done' : ''}`} aria-label={`${name} from ${o.supplier}`}>
+                <header>
+                  <div>
+                    <b>{name}</b>
+                    <p>
+                      <span className="hired-tag">{o.supplier}'s</span> {state}
+                    </p>
+                  </div>
+                  <div className="tally">
+                    <span className="count">{mode === 'out' ? `${n(g.out)}/${n(Math.max(g.in, l.qty))}` : `${n(g.back)}/${n(g.out)}`}</span>
+                  </div>
+                </header>
+                {mayMove && left > 0 && (
+                  <div className="actions">
+                    <button type="button" className="secondary" onClick={() => count(o, l, mode === 'out' ? g.in : g.out)}>
+                      {mode === 'out' ? `Count out ${left > 1 ? n(left) : '1'}` : left > 1 ? `Count back all ${n(left)}` : 'Count back 1'}
+                    </button>
+                  </div>
+                )}
+              </article>
+            )
+          })}
+        </section>
+      ))}
+      <Refusal error={error} />
+    </div>
   )
 }

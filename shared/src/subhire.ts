@@ -52,6 +52,27 @@ export const subhireOrderLine = z.object({
 })
 export type SubhireOrderLine = z.infer<typeof subhireOrderLine>
 
+/**
+ * The kit itself (ADR 0255), the third step of sub-hire: for each product on an order, how many came in to our warehouse
+ * from the supplier, went out with the job, came back from it, and went back to the supplier, and of those how many went
+ * back damaged, with a note for anything short or damaged. Counts, not numbered items: their kit carries their labels.
+ */
+export const SUBHIRE_STAGES = ['in', 'out', 'back', 'returned'] as const
+export type SubhireStage = (typeof SUBHIRE_STAGES)[number]
+export const SUBHIRE_GOT_NOTE_LENGTH = 500
+
+const count = (what: string) => whole(0, MAX_QTY, what)
+export const subhireGot = z.object({
+  modelId: id,
+  in: count('How many came in'),
+  out: count('How many went out'),
+  back: count('How many came back'),
+  returned: count('How many went back to them'),
+  damaged: count('How many went back damaged'),
+  note: text(SUBHIRE_GOT_NOTE_LENGTH, 'The note'),
+})
+export type SubhireGot = z.infer<typeof subhireGot>
+
 export const subhireOrder = z.object({
   id,
   projectId: id,
@@ -70,6 +91,8 @@ export const subhireOrder = z.object({
   supplierRef: text(SUBHIRE_REF_LENGTH, 'Their reference'),
   /** For the supplier, printed on the order. */
   notes: text(SUBHIRE_NOTES_LENGTH, 'The notes'),
+  /** The kit itself, product by product, once any of it has come in (ADR 0255). */
+  got: z.array(subhireGot),
 })
 export type SubhireOrder = z.infer<typeof subhireOrder>
 
@@ -126,7 +149,91 @@ export const subhireCommandSchemas = {
     .refine(...datesInOrder),
   /** An order not sent yet, taken away. One sent is cancelled instead, so its number stays told. */
   'subhireOrder.remove': z.object({ id }),
+  /**
+   * The kit counted at one stage (ADR 0255): how many of each product named have come in, gone out with the job, come back,
+   * or gone back to the supplier, all told, not how many more. Going back to them also says how many were damaged and a note.
+   */
+  'subhireOrder.count': z.object({
+    id,
+    stage: z.enum(SUBHIRE_STAGES),
+    lines: z
+      .array(
+        z.object({
+          modelId: id,
+          qty: count('How many'),
+          damaged: count('How many are damaged').optional(),
+          note: text(SUBHIRE_GOT_NOTE_LENGTH, 'The note').optional(),
+        }),
+      )
+      .min(1)
+      .max(SUBHIRE_LINES),
+  }),
 } as const
+
+/** Nothing counted yet for a product. */
+export const noneGot = (modelId: string): SubhireGot => ({ modelId, in: 0, out: 0, back: 0, returned: 0, damaged: 0, note: '' })
+
+/**
+ * The counts after one is said (ADR 0255), on the phone as on the server, or why it can't be: never more out than came
+ * in, more back than went out, or more back to them than came in. `name` says a product as a person knows it.
+ */
+export function countAfter(
+  order: Pick<SubhireOrder, 'lines' | 'got' | 'status' | 'number'>,
+  a: { stage: SubhireStage; lines: readonly { modelId: string; qty: number; damaged?: number; note?: string }[] },
+  name: (modelId: string) => string,
+): { got: SubhireGot[] } | { reason: string } {
+  if (order.status === 'cancelled') return { reason: `${orderNumber(order.number)} was cancelled, so there's nothing to count on it.` }
+  const got = new Map(order.got.map((g) => [g.modelId, { ...g }]))
+  const on = new Set([...order.lines.map((l) => l.modelId), ...got.keys()])
+  for (const l of a.lines) {
+    if (!on.has(l.modelId)) return { reason: `${name(l.modelId)} isn't on ${orderNumber(order.number)}.` }
+    const g = got.get(l.modelId) ?? noneGot(l.modelId)
+    const n = l.qty
+    const say = (k: number) => k.toLocaleString('en-IE')
+    if (a.stage === 'in') {
+      if (n < g.out) return { reason: `${say(g.out)} × ${name(l.modelId)} went out with the job, so at least ${say(g.out)} came in.` }
+      if (n < g.returned) return { reason: `${say(g.returned)} × ${name(l.modelId)} went back to them, so at least ${say(g.returned)} came in.` }
+      g.in = n
+    } else if (a.stage === 'out') {
+      if (n > g.in)
+        return {
+          reason: g.in ? `Only ${say(g.in)} × ${name(l.modelId)} came in from them.` : `${name(l.modelId)} hasn't come in from them yet. Book it in first.`,
+        }
+      if (n < g.back) return { reason: `${say(g.back)} × ${name(l.modelId)} came back from the job, so at least ${say(g.back)} went out.` }
+      g.out = n
+    } else if (a.stage === 'back') {
+      if (n > g.out) return { reason: `Only ${say(g.out)} × ${name(l.modelId)} went out with the job.` }
+      g.back = n
+    } else {
+      if (n > g.in) return { reason: `Only ${say(g.in)} × ${name(l.modelId)} came in from them.` }
+      const damaged = l.damaged ?? g.damaged
+      if (damaged > n) return { reason: `Only ${say(n)} × ${name(l.modelId)} are going back, so no more than ${say(n)} are damaged.` }
+      g.returned = n
+      g.damaged = damaged
+      if (l.note !== undefined) g.note = l.note
+    }
+    got.set(l.modelId, g)
+  }
+  // In the order's own order, then anything counted that's no longer on it.
+  const order_ = [...order.lines.map((l) => l.modelId), ...[...got.keys()].filter((k) => !order.lines.some((l) => l.modelId === k))]
+  return { got: order_.map((k) => got.get(k)).filter((g): g is SubhireGot => !!g) }
+}
+
+/** Where an order's kit is, all told: what was ordered, and how many came in, went out, came back and went back to them. */
+export function gotTotals(order: Pick<SubhireOrder, 'lines' | 'got'>) {
+  const t = { ordered: 0, in: 0, out: 0, back: 0, returned: 0, damaged: 0, short: 0 }
+  for (const l of order.lines) t.ordered += l.qty
+  for (const g of order.got) {
+    t.in += g.in
+    t.out += g.out
+    t.back += g.back
+    t.returned += g.returned
+    t.damaged += g.damaged
+  }
+  // Fewer came in than ordered, product by product.
+  for (const l of order.lines) t.short += Math.max(0, l.qty - (order.got.find((g) => g.modelId === l.modelId)?.in ?? 0))
+  return t
+}
 
 /** "PO 0007": an order's number as it's printed; "New order" before it has one. */
 export const orderNumber = (n: number | null | undefined) => (n ? `PO ${String(n).padStart(4, '0')}` : 'New order')

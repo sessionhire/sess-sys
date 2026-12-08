@@ -87,6 +87,7 @@ describe('orders to suppliers', () => {
       ],
       supplierRef: '',
       notes: 'Deliver to the back gate.',
+      got: [],
     })
     expect(await colly.record<SubhireOrderCost>('subhireOrderCost', 'po1')).toEqual({
       id: 'po1',
@@ -181,6 +182,84 @@ describe('orders to suppliers', () => {
     const hers = (await app.inject({ url: '/api/sync/pull?after=0', cookies: aoife.cookies })).json().changes as { entity: string }[]
     expect(hers.some((c) => c.entity === 'subhireOrder')).toBe(true)
     expect(hers.some((c) => c.entity === 'subhireOrderCost')).toBe(false)
+  })
+
+  it('books their kit in, out and back with the job, and back to them with what was short or damaged', async () => {
+    const { colly, aoife } = await office()
+    await colly.send('person.role', { id: 'colly', role: 'director' })
+    await colly.send('person.role', { id: 'aoife', role: 'crew' })
+    await colly.send('subhireOrder.create', order())
+    await colly.send('subhireOrder.update', { id: 'po1', status: 'confirmed' })
+    const count = (stage: 'in' | 'out' | 'back' | 'returned', lines: { modelId: string; qty: number; damaged?: number; note?: string }[]) =>
+      colly.send('subhireOrder.count', { id: 'po1', stage, lines })
+    // Crew without the warehouse can't count it.
+    expect(await aoife.send('subhireOrder.count', { id: 'po1', stage: 'in', lines: [{ modelId: 'spiider', qty: 4 }] })).toMatchObject({
+      status: 'rejected',
+      reason: { code: 'forbidden' },
+    })
+    expect(await count('out', [{ modelId: 'spiider', qty: 1 }])).toMatchObject({
+      status: 'rejected',
+      reason: { message: "Robe Spiider hasn't come in from them yet. Book it in first." },
+    })
+    // Three of four Spiiders came in, and the hazer.
+    expect(
+      await count('in', [
+        { modelId: 'spiider', qty: 3 },
+        { modelId: 'hazer', qty: 1 },
+      ]),
+    ).toMatchObject({ status: 'applied' })
+    expect(await count('out', [{ modelId: 'spiider', qty: 4 }])).toMatchObject({
+      status: 'rejected',
+      reason: { message: 'Only 3 × Robe Spiider came in from them.' },
+    })
+    expect(
+      await count('out', [
+        { modelId: 'spiider', qty: 3 },
+        { modelId: 'hazer', qty: 1 },
+      ]),
+    ).toMatchObject({ status: 'applied' })
+    // Saying it again changes nothing: counts are all told.
+    expect(await count('out', [{ modelId: 'spiider', qty: 3 }])).toMatchObject({ status: 'applied' })
+    expect(await count('in', [{ modelId: 'spiider', qty: 2 }])).toMatchObject({
+      status: 'rejected',
+      reason: { message: '3 × Robe Spiider went out with the job, so at least 3 came in.' },
+    })
+    expect(
+      await count('back', [
+        { modelId: 'spiider', qty: 3 },
+        { modelId: 'hazer', qty: 1 },
+      ]),
+    ).toMatchObject({ status: 'applied' })
+    // Can't be cancelled or taken away with their kit still here.
+    expect(await colly.send('subhireOrder.update', { id: 'po1', status: 'cancelled' })).toMatchObject({
+      status: 'rejected',
+      reason: { message: "4 of Murt Hire's kit on PO 0001 hasn't gone back to them yet. Send it back before cancelling." },
+    })
+    expect(await count('returned', [{ modelId: 'spiider', qty: 3, damaged: 4 }])).toMatchObject({
+      status: 'rejected',
+      reason: { message: 'Only 3 × Robe Spiider are going back, so no more than 3 are damaged.' },
+    })
+    expect(
+      await count('returned', [
+        { modelId: 'spiider', qty: 3, damaged: 1, note: ' Cracked lens on one ' },
+        { modelId: 'hazer', qty: 1 },
+      ]),
+    ).toMatchObject({ status: 'applied' })
+    expect((await colly.record<SubhireOrder>('subhireOrder', 'po1')).got).toEqual([
+      { modelId: 'spiider', in: 3, out: 3, back: 3, returned: 3, damaged: 1, note: 'Cracked lens on one' },
+      { modelId: 'hazer', in: 1, out: 1, back: 1, returned: 1, damaged: 0, note: '' },
+    ])
+    // Changing the order's lines leaves what was counted.
+    await colly.send('subhireOrder.update', { id: 'po1', lines: [{ modelId: 'spiider', qty: 4 }] })
+    expect((await colly.record<SubhireOrder>('subhireOrder', 'po1')).got).toHaveLength(2)
+    const said = (await colly.history()).entries.filter((e) => e.command === 'subhireOrder.count' && e.outcome === 'done').map((e) => e.what)
+    expect(said).toEqual([
+      'Sent the kit on PO 0001 from Murt Hire back to them',
+      'Counted back the kit on PO 0001 from Murt Hire from the job',
+      'Counted out the kit on PO 0001 from Murt Hire with the job',
+      'Counted out the kit on PO 0001 from Murt Hire with the job',
+      'Booked in the kit on PO 0001 from Murt Hire',
+    ])
   })
 
   it('goes with the job kept when jobs are merged, and with the product kept when products are combined', async () => {
