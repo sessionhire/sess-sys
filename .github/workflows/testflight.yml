@@ -7,7 +7,7 @@ name: iPhone app to TestFlight
 # TestFlight › Run workflow).
 on:
   push:
-    branches: [main, claude/project-thread-7xosrn] # TRIAL: branch comes out before merging
+    branches: [main]
     paths: ['app/**', '.github/workflows/testflight.yml']
   workflow_dispatch:
 
