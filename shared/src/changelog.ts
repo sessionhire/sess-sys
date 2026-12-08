@@ -28,6 +28,13 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.315.1',
+    date: '2026-12-08',
+    title: "No date at the top of Home on a phone",
+    what: "On a phone, in the browser or the iPhone app, Home no longer shows today's date at the top: it was cut short and the phone shows the date anyway. On a computer it's still there.",
+    prs: [0],
+  },
+  {
     version: '1.315.0',
     date: '2026-12-08',
     title: 'The iPhone app on TestFlight',
