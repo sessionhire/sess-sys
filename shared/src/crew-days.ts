@@ -141,6 +141,14 @@ export function offerDaysAfter(held: readonly string[], oldDays: readonly string
   return held.map((d) => (shift ? shiftDay(d, shift) : d)).filter((d) => newDays.includes(d))
 }
 
+/**
+ * Whether someone who'd said yes, or asked for a rate, is asked again once their call's days change to `days` (ADR 0260):
+ * one of them is a day they never answered for, so nobody knows yet if they're free then. A call time that moves isn't.
+ */
+export function askedAgainFor(offer: { status: string; days: readonly string[] }, days: readonly string[]): boolean {
+  return offer.status !== 'offered' && days.length > 0 && days.some((d) => !offer.days.includes(d))
+}
+
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 

@@ -503,7 +503,7 @@ export function describe(command: string, a: Data, look: Look, left?: Data, from
       const p = look('phase', a.id)
       const parts: string[] = []
       if (a.name !== undefined) parts.push(`name to ${text(a.name, 'a phase')}`)
-      if (a.start !== undefined || a.end !== undefined) parts.push(`dates to ${dates(a.start ?? p?.start, a.end ?? p?.end)}${a.moveCrew ? ', with its crew' : ''}`)
+      if (a.start !== undefined || a.end !== undefined) parts.push(`dates to ${dates(a.start ?? p?.start, a.end ?? p?.end)}${a.moveCrew ? ', with its crew, asked again for the new days' : ''}`)
       if (a.venueId !== undefined) parts.push(a.venueId ? `venue to ${venue(a.venueId)}` : "venue to the job's")
       if (a.notes !== undefined) parts.push('the notes')
       if (a.contactId !== undefined) parts.push(a.contactId ? `the contact on the day to ${person(a.contactId)}` : 'no contact on the day')
