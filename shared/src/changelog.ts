@@ -32,7 +32,7 @@ export const CHANGELOG: readonly Release[] = [
     date: '2026-12-08',
     title: 'Damage and loss on a job, as a statement for the client',
     what: "When kit comes back from a job damaged or missing, the job's Kit tab lists it for the office: what each thing is, what's wrong or where it was last seen, and what it costs to replace. Download the statement to get it as a PDF on the company's letterhead, ready to send the client. Kit found after all, or damage found not faulty, comes off it.",
-    prs: [0],
+    prs: [553],
     adrs: [252],
   },
   {
