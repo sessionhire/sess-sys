@@ -99,7 +99,7 @@ import type { ScreenDraft } from './ScreenBuilder.tsx'
 import { ScreenSheet } from './ScreenSheet.tsx'
 import type { ScreenSet } from './screenLines.ts'
 import { SendQuote } from './QuoteEmail.tsx'
-import { setDraftSend, takeAskToSend } from './quoteSend.ts'
+import { setDraftSend, takeAskToSend, type QuoteAdd } from './quoteSend.ts'
 import { serverUrl } from '../server.ts'
 import { useQuotesByEmailKnown } from '../MailboxCard.tsx'
 import { PackageEditor, type PackageStart } from './Packages.tsx'
@@ -1085,9 +1085,37 @@ export function Draft({ q, view, job, onPrint, printing }: { q: QuoteView; view:
   const composing = saved && q.lines.length > 0 && sending === 'email'
   const pressRef = useRef(pressSend)
   pressRef.current = pressSend
+  // How the draft stands, said in the strip and in the phone's quote bar alike.
+  const saveWords = termKey ? 'Not saved yet' : faultAt >= 0 ? `Line ${faultAt + 1} not saved` : payload ? (late ? 'Saving…' : '') : q.pending ? 'Saved on this device' : 'Saved'
+  // Add kit, Add crew and More pressed on the phone's quote bar (ADR 0261): the way in opens at the foot of the lines, as its own
+  // button there opens it, and the page glides down to it, so it reads as the same page.
+  const addHere = useRef<HTMLDivElement>(null)
+  const [toAdd, setToAdd] = useState(0)
   useEffect(() => {
-    setDraftSend(job.id, lines.length > 0 ? { label: sendLabel, ready: !problem, composing, busy: marking, press: () => pressRef.current() } : undefined)
-  }, [job.id, lines.length > 0, sendLabel, !problem, composing, marking])
+    if (toAdd && addHere.current) glideTo(addHere.current, { mark: addHere.current })
+  }, [toAdd])
+  const addRef = useRef((what: QuoteAdd) => {})
+  addRef.current = (what) => {
+    if (what === 'more') {
+      setAdding(undefined)
+      setMoreOpen(true)
+    } else setAdding(what)
+    setToAdd((n) => n + 1)
+  }
+  const net = money(totals.net)
+  // Whether it opened with no lines, so the quote bar starts on Edit while it's built (ADR 0261). Taken again for another
+  // version or job, as the same draft is drawn for the next one opened.
+  const openedAs = useRef({ id: q.id, empty: q.lines.length === 0 })
+  if (openedAs.current.id !== q.id) openedAs.current = { id: q.id, empty: q.lines.length === 0 }
+  const fromEmpty = openedAs.current.empty
+  useEffect(() => {
+    setDraftSend(
+      job.id,
+      lines.length > 0
+        ? { label: sendLabel, ready: !problem, composing, busy: marking, press: () => pressRef.current(), net, saved: saveWords, full, add: (what) => addRef.current(what), fromEmpty }
+        : undefined
+    )
+  }, [job.id, lines.length > 0, sendLabel, !problem, composing, marking, net, saveWords, full, fromEmpty])
   useEffect(() => () => setDraftSend(job.id, undefined), [job.id])
   // Next pressed on another tab opened this one to send: it sends as it opens, as a press here would, once the server has said
   // whether quotes go by email, so it never marks one sent while the email it was pressed for is still being asked about.
@@ -1269,21 +1297,7 @@ export function Draft({ q, view, job, onPrint, printing }: { q: QuoteView; view:
           </div>
           <span className="send-state">
             <span className="save-state" aria-live="polite">
-              {termKey ? (
-                'Not saved yet'
-              ) : faultAt >= 0 ? (
-                `Line ${faultAt + 1} not saved`
-              ) : payload ? (
-                late ? (
-                  'Saving…'
-                ) : (
-                  ''
-                )
-              ) : q.pending ? (
-                'Saved on this device'
-              ) : (
-                'Saved'
-              )}
+              {saveWords}
             </span>
             {lines.length > 0 &&
               // Plain: the job's Next is the same press and holds the page's one red (ADR 0166), docked over the bar on a phone.
@@ -1456,7 +1470,7 @@ export function Draft({ q, view, job, onPrint, printing }: { q: QuoteView; view:
           />
         )}
 
-        <div className="quote-add" role="group" aria-label="Add to the quote">
+        <div className="quote-add" role="group" aria-label="Add to the quote" ref={addHere}>
           {adding === 'kit' ? (
             <div
               className="adding"

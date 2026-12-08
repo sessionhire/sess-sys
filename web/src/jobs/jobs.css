@@ -691,6 +691,9 @@ a.blk:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
   .quote-screen .quote-summary .send-state { grid-column: 2; grid-row: 2; }
   .quote-screen .quote-summary .chips { grid-column: 1; grid-row: 2; }
   :root:has(.next-dock [data-draft-send]) .quote-screen .quote-summary .send-now { display: none; }
+  /* With the quote bar at the foot carrying the total and how it stands (ADR 0261), the strip goes up with the page, leaving the
+     lines more of the screen; the chips and the margin are a scroll up. */
+  :root:has(.foot .quote-bar) .quote-screen .quote-summary { position: static; }
 }
 @media (hover: hover) {
   .quote-screen .quote-summary .chip:hover { border-color: var(--warn); }
