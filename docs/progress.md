@@ -3,6 +3,23 @@
 Newest first. Each entry says what changed, what was checked, and what is
 waiting on someone.
 
+## 8 December 2026: a sub-hire over several shows
+
+**New sub-hire** on Stock › Sub-hire ([ADR 0258](adr/0258-sub-hire-over-several-shows.md))
+is for kit hired in over a stretch and used on whichever shows fall in it, with no
+job: who from, both days, what and, for money, prices. Once marked as ordered, its
+kit counts as ours from the day in to the day back, so jobs in those days aren't
+short for it; their kit lines and pick lists say whose it is, and the pick list
+counts theirs out and back with ours. Its own page confirms, books in, sends back
+and prints it, and lists the jobs in its days. Colly chose this of three ways.
+
+Checked: shared tests (its days only, not while a draft, cancelled or all back,
+what came in rather than what was ordered, both days needed, out and back refused
+on it, its row on the overview), server tests (no job, both days, two to one
+supplier, the PDF's reference), the change-parity cases, and a browser test on a
+phone and a desk (made from New sub-hire, the job no longer short, the kit line,
+the overview row and the pick list).
+
 ## 8 December 2026: a job's debrief (venue memory, step 1 of 3)
 
 Once a gig or a dry hire is over, its page asks **How it went**

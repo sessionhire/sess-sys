@@ -62,7 +62,7 @@ import { RackDesigner } from './RackDesigner.tsx'
 import { BringInPurchasesScreen, PurchaseScreen, PurchasesScreen } from './Purchases.tsx'
 import { asksLength, LengthField, LengthTidyScreen } from './CableLength.tsx'
 import { ColourField, colourFrom, ColourTidyScreen } from './ProductColour.tsx'
-import { SubhireOverviewScreen } from './SubhireOverview.tsx'
+import { LongSubhireScreen, SubhireOverviewScreen } from './SubhireOverview.tsx'
 import { RacksScreen, sizeFrom, SizeFields, sizeTypedOf, suppliersOf, whoseFrom, WhoseFields, whoseTypedOf } from './Racks.tsx'
 import { PackagesScreen } from './Packages.tsx'
 import { EarningsScreen } from './Earnings.tsx'
@@ -94,7 +94,7 @@ import { LongOverdue, splitStillOut, StillOutRow } from './StillOut.tsx'
  * (#stock/earnings, ADR 0249), and the purchase list
  * (#stock/buy, each request on #stock/buy/<id>, a list brought in at #stock/buy/bring-in; ADR 0077); the suppliers we hire kit in
  * from (#stock/suppliers, each on #stock/suppliers/<id>, or ~<name> for a name with no details yet; ADR 0253), and every job's sub-hire
- * by where it's at (#stock/subhire, ADR 0256).
+ * by where it's at (#stock/subhire, ADR 0256), with each sub-hire over several shows on #stock/subhire/<id> (ADR 0258).
  * The stock list is brought in at #stock/import (ADR 0026).
  * Everything works with no signal and syncs later, like the rest of the app.
  */
@@ -120,6 +120,8 @@ export function StockScreen() {
   if (hash === '#stock/buy') return <PurchasesScreen view={view} />
   if (hash === '#stock/suppliers') return <SuppliersScreen view={view} />
   if (hash === '#stock/subhire') return <SubhireOverviewScreen view={view} />
+  const [, long] = /^#stock\/subhire\/(.+)$/.exec(hash) ?? []
+  if (long) return <LongSubhireScreen view={view} id={decodeURIComponent(long)} />
   if (hash === '#stock/buy/bring-in') return <BringInPurchasesScreen view={view} />
   const [, supplier] = /^#stock\/suppliers\/(.+)$/.exec(hash) ?? []
   if (supplier) return <SupplierScreen key={supplier} view={view} said={decodeURIComponent(supplier)} />

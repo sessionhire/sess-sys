@@ -3,10 +3,12 @@ import { eachDay } from '../crew.ts'
 import { kitDaysOf, STOPPED, type ProjectStatus, type QuoteHold } from '../jobs.ts'
 import type { KitEntities, KitLine } from '../kit.ts'
 import { DEPARTMENTS } from '../stock.ts'
+import { hiredIn as hiredInOn, type HiredIn, type SubhireEntities } from '../subhire.ts'
 import type { FaultsView } from './faults-view.ts'
 import type { JobsView, JobView, PhaseView } from './jobs-view.ts'
 import { addDays } from './plan.ts'
 import type { ModelView, WarehouseView } from './stock-view.ts'
+import { ordersOf } from './subhire-view.ts'
 
 /**
  * Kit on jobs (ADR 0014), worked out on a device from what it already has:
@@ -123,6 +125,8 @@ export interface KitLineView extends KitLine {
   owned: number
   /** How many of it are missing or not fit to use. */
   unusable: number
+  /** Sub-hires over several shows whose days meet the line's (ADR 0258): their kit counts as ours on those days. */
+  hiredIn: HiredIn[]
   /** How many are still out with jobs that should have brought them back by now, so aren't free on any day until they're back. */
   late: number
   /** The most it's short on any day from today on; 0 when there are enough. */
@@ -150,9 +154,11 @@ export interface KitView {
   short: KitLineView[]
   /** Suppliers already used, to suggest. */
   suppliers: string[]
+  /** Each product's kit on sub-hires over several shows (ADR 0258), counted as ours for its days. */
+  hiredIn: ReadonlyMap<string, HiredIn[]>
 }
 
-type Tables = { [E in keyof KitEntities]: Record<string, KitEntities[E]> }
+type Tables = { [E in keyof (KitEntities & SubhireEntities)]: Record<string, (KitEntities & SubhireEntities)[E]> }
 
 /** Copy only the fields a change names; the rest stay as they are. */
 function patch<T extends object>(target: T, changes: object): T {
@@ -215,7 +221,9 @@ function othersOn(x: DayUse | undefined, v: KitLineView): KitOther[] {
 }
 
 /** One product's lines that count, worked out against each other day by day: how short each is, its spare, and who else has it out. */
-function shortOf(list: readonly KitLineView[], daysOf: (v: KitLineView) => readonly string[]): KitDays['lines'] {
+function shortOf(list: readonly KitLineView[], daysOf: (v: KitLineView) => readonly string[], hired: readonly HiredIn[]): KitDays['lines'] {
+  // What's hired in over several shows on a day counts as ours that day (ADR 0258).
+  const extra = (d: string) => hired.reduce((n, h) => (h.start <= d && d <= h.end ? n + h.qty : n), 0)
   // What the product has out, day by day.
   const byDay = new Map<string, DayUse>()
   for (const v of list) {
@@ -237,13 +245,14 @@ function shortOf(list: readonly KitLineView[], daysOf: (v: KitLineView) => reado
       const x = byDay.get(d)!
       const heldByOthers = x.held - (v.hold === 'held' ? v.own : 0)
       const pencilledByOthers = x.pencilled - (v.hold === 'pencilled' ? v.own : 0)
-      const free = Math.max(0, v.owned - heldByOthers)
+      const owned = v.owned + (hired.length ? extra(d) : 0)
+      const free = Math.max(0, owned - heldByOthers)
       const short = Math.max(0, v.own - free)
       if (short > 0) {
         r.shortDays++
         if (short > r.short) [r.short, r.shortDay] = [short, d]
       }
-      const ifPencilled = Math.max(0, v.own - Math.max(0, v.owned - heldByOthers - pencilledByOthers))
+      const ifPencilled = Math.max(0, v.own - Math.max(0, owned - heldByOthers - pencilledByOthers))
       if (ifPencilled > short && ifPencilled > r.ifPencilled) [r.ifPencilled, r.pencilledDay] = [ifPencilled, d]
       if (free - v.own < least) [least, tightest] = [free - v.own, d]
     }
@@ -293,6 +302,15 @@ export function kitView(
     }
   }
 
+  // Sub-hires over several shows (ADR 0258), product by product.
+  const hired = new Map<string, HiredIn[]>()
+  for (const o of ordersOf(entities, outbox, cursor, false).orders.values())
+    for (const h of hiredInOn(o)) {
+      const list = hired.get(h.modelId)
+      if (list) list.push(h)
+      else hired.set(h.modelId, [h])
+    }
+
   const jobById = new Map(jobs.jobs.map((j) => [j.id, j]))
   const modelById = new Map(warehouse.models.map((m) => [m.id, m]))
   const perProduct = new Map<string, { unusable: number; late: number }>()
@@ -319,6 +337,7 @@ export function kitView(
       owned: Math.max(0, (model?.total ?? 0) - (model?.racked ?? 0) - unusable - late),
       unusable,
       late,
+      hiredIn: [],
       short: 0,
       shortDay: undefined,
       shortDays: 0,
@@ -345,10 +364,12 @@ export function kitView(
   }
   const kept = new Map<string, KitDays>()
   for (const [modelId, list] of byProduct) {
-    const key: unknown[] = [today, list[0]!.owned]
+    const long = hired.get(modelId) ?? []
+    const key: unknown[] = [today, list[0]!.owned, long.length]
+    for (const h of long) key.push(h.orderId, h.qty, h.start, h.end)
     for (const v of list) key.push(v.id, v.hold, v.own, v.held?.start, v.held?.end, v.projectId, v.job?.name)
     const before = memo?.get(modelId)
-    const found = before && sameKey(before.key, key) ? before : { key, lines: shortOf(list, daysOf) }
+    const found = before && sameKey(before.key, key) ? before : { key, lines: shortOf(list, daysOf, long) }
     kept.set(modelId, found)
     for (const v of list) Object.assign(v, found.lines.get(v.id))
   }
@@ -404,5 +425,11 @@ export function kitView(
     if (s && !suppliers.has(s.toLowerCase())) suppliers.set(s.toLowerCase(), s)
   }
 
-  return { lines: views, byJob, byModel, short, suppliers: [...suppliers.values()].sort((a, b) => a.localeCompare(b)) }
+  for (const v of views) {
+    const held = v.held
+    const long = held && hired.get(v.modelId)
+    if (long) v.hiredIn = long.filter((h) => h.start <= held.end && h.end >= held.start)
+  }
+
+  return { lines: views, byJob, byModel, short, suppliers: [...suppliers.values()].sort((a, b) => a.localeCompare(b)), hiredIn: hired }
 }

@@ -1,5 +1,6 @@
 import {
   dayLabel,
+  LONG_NEEDS_DAYS,
   money,
   newId,
   orderFileName,
@@ -23,6 +24,7 @@ import { Confirm, Refusal, useAct } from '../act.tsx'
 import { GetFile } from '../GetFile.tsx'
 import { Heading } from '../Icon.tsx'
 import { More } from '../MoreMenu.tsx'
+import { ProductPicker } from '../ProductPicker.tsx'
 import { useAccess } from '../role.ts'
 import { serverUrl } from '../server.ts'
 import { StatusPill, type PillTone } from '../StatusPill.tsx'
@@ -74,7 +76,8 @@ export function SubhireCard({ job, view }: { job: JobView; view: View }) {
 
 const TONES: Record<OrderView['status'], PillTone> = { draft: 'pending', ordered: 'pending', confirmed: 'confirmed', cancelled: 'cancelled' }
 
-function FromSupplier({ job, s, mayKit }: { job: JobView; s: JobSupplier; mayKit: boolean }) {
+/** One supplier's hire: on a job's Kit tab, or on a sub-hire over several shows' own page (ADR 0258), where `job` is undefined. */
+export function FromSupplier({ job, s, mayKit, view }: { job: JobView | undefined; s: JobSupplier; mayKit: boolean; view?: View }) {
   const today = useToday()
   const o = s.order
   const mayStock = useAccess().can('stock')
@@ -142,7 +145,7 @@ function FromSupplier({ job, s, mayKit }: { job: JobView; s: JobSupplier; mayKit
       ) : !mayKit && !mayStock ? null : !mayKit ? (
         o && <StockActions order={o} setForm={setForm} />
       ) : form === 'make' || form === 'change' ? (
-        <OrderForm job={job} s={s} order={form === 'change' ? o : undefined} onDone={() => setForm(undefined)} />
+        <OrderForm job={job} s={s} view={view} order={form === 'change' ? o : undefined} onDone={() => setForm(undefined)} />
       ) : form === 'confirm' && o ? (
         <ConfirmForm order={o} onDone={() => setForm(undefined)} />
       ) : asking && o ? (
@@ -222,21 +225,47 @@ interface LineText {
   price: string
 }
 
-/** A new order from what the kit needs from them, or a change to one: the days, how it gets here, how many and, for whoever sees money, the prices. */
-function OrderForm({ job, s, order, onDone }: { job: JobView; s: JobSupplier; order: OrderView | undefined; onDone: () => void }) {
+/**
+ * A new order from what the kit needs from them, or a change to one: the days, how it gets here, how many and, for whoever
+ * sees money, the prices. With no job, a sub-hire over several shows (ADR 0258): who from and what are said here, products
+ * added one by one, and both days needed, as its kit counts as ours between them.
+ */
+export function OrderForm({
+  job,
+  s,
+  order,
+  view,
+  onDone,
+  onMade,
+}: {
+  job: JobView | undefined
+  s: JobSupplier | undefined
+  order: OrderView | undefined
+  view?: View
+  onDone: () => void
+  onMade?: (id: string) => void
+}) {
   const seesMoney = useAccess().can('money')
   const { run, error, refuse } = useAct()
+  const long = !job
+  const [supplier, setSupplier] = useState(order?.supplier ?? s?.name ?? '')
   const [delivery, setDelivery] = useState<SubhireDelivery>(order?.delivery ?? 'deliver')
-  const [inDay, setInDay] = useState(order ? (order.inDay ?? '') : (s.span?.start ?? ''))
-  const [backDay, setBackDay] = useState(order ? (order.backDay ?? '') : (s.span?.end ?? ''))
+  const [inDay, setInDay] = useState(order ? (order.inDay ?? '') : (s?.span?.start ?? ''))
+  const [backDay, setBackDay] = useState(order ? (order.backDay ?? '') : (s?.span?.end ?? ''))
   const [notes, setNotes] = useState(order?.notes ?? '')
   const euro = (c: number | null | undefined) => (typeof c === 'number' ? (c / 100).toFixed(2).replace(/\.00$/, '') : '')
   const [lines, setLines] = useState<LineText[]>(
     order
       ? order.lines.map((l) => ({ modelId: l.modelId, name: l.model?.name ?? 'A product since removed', qty: String(l.qty), price: euro(l.cents) }))
-      : s.wanted.map((w) => ({ modelId: w.modelId, name: w.model?.name ?? 'A product since removed', qty: String(w.qty), price: '' })),
+      : (s?.wanted ?? []).map((w) => ({ modelId: w.modelId, name: w.model?.name ?? 'A product since removed', qty: String(w.qty), price: '' })),
   )
   const setLine = (i: number, l: Partial<LineText>) => setLines(lines.map((x, j) => (j === i ? { ...x, ...l } : x)))
+  const products = view?.warehouse.models ?? []
+  const addLine = (modelId: string) => {
+    if (lines.some((l) => l.modelId === modelId)) return
+    const m = products.find((p) => p.id === modelId)
+    setLines([...lines, { modelId, name: m?.name ?? 'A product', qty: '1', price: '' }])
+  }
 
   const save = (e: FormEvent) => {
     e.preventDefault()
@@ -253,35 +282,59 @@ function OrderForm({ job, s, order, onDone }: { job: JobView; s: JobSupplier; or
       if ('reason' in p) return refuse(`${l.name}: ${p.reason}`)
       out.push({ modelId: l.modelId, qty, cents: p.cents })
     }
+    const from = supplier.trim()
+    if (long && !from) return refuse('Say who the kit is from.')
     if (out.length === 0) return refuse('An order needs something on it.')
+    if (long && (!inDay || !backDay)) return refuse(LONG_NEEDS_DAYS)
     if (inDay && backDay && inDay > backDay) return refuse('The kit goes back on or after the day it comes in.')
     const days = { inDay: inDay || null, backDay: backDay || null }
+    const id = order?.id ?? newId()
     void run(() =>
       order
-        ? client.mutate('subhireOrder.update', { id: order.id, delivery, ...days, lines: out, notes })
-        : client.mutate('subhireOrder.create', { id: newId(), projectId: job.id, supplier: s.name, delivery, ...days, lines: out, notes }),
-    ).then((ok) => ok && onDone())
+        ? client.mutate('subhireOrder.update', { id, delivery, ...days, lines: out, notes, ...(long && from !== order.supplier ? { supplier: from } : {}) })
+        : client.mutate('subhireOrder.create', { id, projectId: job?.id ?? null, supplier: long ? from : s!.name, delivery, ...days, lines: out, notes }),
+    ).then((ok) => {
+      if (!ok) return
+      if (!order && onMade) onMade(id)
+      else onDone()
+    })
   }
 
   return (
-    <form className="grid-form subhire-form" onSubmit={save} aria-label={order ? `Change ${orderNumber(order.number)}` : `Order from ${s.name}`}>
+    <form
+      className="grid-form subhire-form"
+      onSubmit={save}
+      aria-label={order ? `Change ${orderNumber(order.number)}` : long ? 'New sub-hire' : `Order from ${s!.name}`}
+    >
+      {long && (
+        <label className="wide">
+          Who from
+          <input value={supplier} onChange={(e) => setSupplier(e.target.value)} list="subhire-supplier-names" required maxLength={200} autoFocus={!order} />
+          <datalist id="subhire-supplier-names">
+            {(view?.suppliers.names ?? []).map((n) => (
+              <option key={n} value={n} />
+            ))}
+          </datalist>
+        </label>
+      )}
       <fieldset className="choices wide">
         <legend>How it gets here</legend>
         {SUBHIRE_DELIVERY.map((d) => (
           <label className="signal" key={d}>
-            <input type="radio" name={`delivery-${s.key}`} checked={delivery === d} onChange={() => setDelivery(d)} />
+            <input type="radio" name={`delivery-${order?.id ?? s?.key ?? 'new'}`} checked={delivery === d} onChange={() => setDelivery(d)} />
             <span>{SUBHIRE_DELIVERY_LABELS[d]}</span>
           </label>
         ))}
       </fieldset>
       <label>
         In at our warehouse
-        <input type="date" value={inDay} onChange={(e) => setInDay(e.target.value)} />
+        <input type="date" value={inDay} onChange={(e) => setInDay(e.target.value)} required={long} />
       </label>
       <label>
         Back to them
-        <input type="date" value={backDay} min={inDay || undefined} onChange={(e) => setBackDay(e.target.value)} />
+        <input type="date" value={backDay} min={inDay || undefined} onChange={(e) => setBackDay(e.target.value)} required={long} />
       </label>
+      {long && <p className="hint wide">Between these days its kit counts as ours: jobs in them can use it, and pick it with our own.</p>}
       <fieldset className="wide subhire-lines">
         <legend>What{seesMoney ? ', how many, and the price agreed for the whole hire' : ' and how many'}</legend>
         {lines.map((l, i) => (
@@ -299,8 +352,14 @@ function OrderForm({ job, s, order, onDone }: { job: JobView; s: JobSupplier; or
                 </UnitBox>
               </label>
             )}
+            {long && (
+              <button type="button" className="link quiet" onClick={() => setLines(lines.filter((_, j) => j !== i))} aria-label={`Remove ${l.name}`}>
+                Remove
+              </button>
+            )}
           </div>
         ))}
+        {long && <ProductPicker label={lines.length ? 'Add another product' : 'Add a product'} products={products} value="" onPick={addLine} />}
       </fieldset>
       <label className="wide">
         Notes for them
@@ -308,7 +367,7 @@ function OrderForm({ job, s, order, onDone }: { job: JobView; s: JobSupplier; or
       </label>
       <Refusal error={error} className="wide" />
       <button type="submit" className="primary">
-        {order ? 'Save the order' : 'Make the order'}
+        {order ? 'Save the order' : long ? 'Make the sub-hire' : 'Make the order'}
       </button>
       <button type="button" className="link quiet" onClick={onDone}>
         Cancel
