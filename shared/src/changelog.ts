@@ -32,7 +32,7 @@ export const CHANGELOG: readonly Release[] = [
     date: '2026-12-08',
     title: 'Plainer words when a job is too near for travel',
     what: "On a quote, the No travel line now reads, for example, \"2 km away. Within 50 km of Dublin City. No crew travel charged.\" The distance and the 50 km still come from the venue and Admin › Company › Travel and subsistence.",
-    prs: [0],
+    prs: [566],
   },
   {
     version: '1.315.0',
