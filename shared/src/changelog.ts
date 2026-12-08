@@ -32,7 +32,7 @@ export const CHANGELOG: readonly Release[] = [
     date: '2026-12-08',
     title: "Supplier kit in, out and back",
     what: "Sub-hired kit can now be followed through the warehouse. Book it in from the job's Sub-hire card when it arrives, changing any number that came in short. It shows on the job's pick list under the supplier's name, and is counted out and back with the job in one press a product. Then send it back to the supplier, saying how many are damaged and a note, and the card says what was short, not back from the job, or damaged. The app tells the supplier nothing.",
-    prs: [0],
+    prs: [558],
     adrs: [255],
   },
   {
