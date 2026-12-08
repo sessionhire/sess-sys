@@ -478,6 +478,8 @@ function describer(view: View): (m: Mutation) => string {
       }
       case 'fault.report':
         return `Report ${a.assetId ? item(a.assetId) : `${num(a.qty)} × ${model(a.modelId)}`} ${a.kind === 'missing' ? 'missing' : 'damaged'}`
+      case 'damage.charge':
+        return `Set the damage charge for ${faultOn(a.id)}`
       case 'fault.update':
         return `Change the fault on ${faultOn(a.id)}`
       case 'fault.close':
