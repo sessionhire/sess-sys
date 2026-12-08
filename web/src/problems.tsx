@@ -331,6 +331,10 @@ function describer(view: View): (m: Mutation) => string {
         return `Put ${model(a.modelId)} in ${model(a.rackId)}`
       case 'rackSlot.remove':
         return 'Take something out of a rack'
+      case 'supplier.upsert':
+        return `Save the supplier ${a.name}`
+      case 'supplier.remove':
+        return `Take ${view.suppliers.of(String(a.id))?.name ?? 'a supplier'} off the suppliers list`
       case 'jobRank.set':
         return a.clear ? 'Put a column of the Board back in date order' : 'Change the order on the Board'
       case 'jobPhoto.save':

@@ -64,6 +64,11 @@ const CHECKED: Partial<Record<CommandName, Checked>> = {
   },
   'venue.upsert': { entity: 'venue', fields: { name: 'name', address: 'address', notes: 'notes' }, what: named('venue') },
   'venue.pin': { entity: 'venue', fields: { pin: 'place on the map' }, what: named('venue') },
+  'supplier.upsert': {
+    entity: 'supplier',
+    fields: { name: 'name', contacts: 'contacts', address: 'address', website: 'website', hires: 'what we hire from them', notes: 'notes' },
+    what: named('supplier'),
+  },
   'client.upsert': { entity: 'client', fields: { name: 'name', contacts: 'contacts', notes: 'notes' }, what: named('client') },
   'person.upsert': {
     entity: 'person',

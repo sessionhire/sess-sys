@@ -3,6 +3,21 @@
 Newest first. Each entry says what changed, what was checked, and what is
 waiting on someone.
 
+## 8 December 2026: suppliers, the first step of sub-hire (step 1 of 4)
+
+Colly picked sub-hire as a process from the gap analysis (gap 4, A5), in four
+steps: suppliers, orders to them, booking their kit in and out, and an
+overview ([ADR 0253](adr/0253-suppliers-for-sub-hire.md)). Stock › Suppliers
+now lists everyone we hire from, with contacts, where their kit is collected
+from and what we hire from them, and every name typed on a job's sub-hired kit
+until someone adds its details. Renaming a supplier renames it on the jobs.
+The live app has one supplier named on a job (Murt), which shows on the first
+day. Nothing contacts a supplier.
+
+Checked: server tests for a supplier, one name per supplier, renaming on the
+jobs and products, taking one off and the device's list; the change-parity
+cases; a browser test on a phone and a desk.
+
 ## 8 December 2026: charges on the damage and loss statement (step 2 of 3)
 
 On Colly's "Yes an amount on each line" ([ADR 0252](adr/0252-damage-and-loss-statement.md)):
