@@ -498,6 +498,12 @@ const CASES: Case[] = [
   c('subhireOrder.create', { id: 'po', projectId: 'gala', supplier: ' Murt   Hire ', delivery: 'collect', inDay: '2026-09-11', backDay: '2026-09-14', lines: [{ modelId: 'y10p', qty: 2, cents: 12000 }], notes: ' Back gate ' }, { ignore: ['number'] }),
   c('subhireOrder.update', { id: 'po', lines: [{ modelId: 'y10p', qty: 3 }], status: 'confirmed', supplierRef: ' MH-1 ', inDay: '2026-09-10' }, { as: 'confirmed, price kept', before: [m('subhireOrder.create', { id: 'po', projectId: 'gala', supplier: 'Murt Hire', delivery: 'deliver', inDay: null, backDay: null, lines: [{ modelId: 'y10p', qty: 2, cents: 12000 }], notes: '' })] }),
   c('subhireOrder.remove', { id: 'po' }, { before: [m('subhireOrder.create', { id: 'po', projectId: 'gala', supplier: 'Murt Hire', delivery: 'deliver', inDay: null, backDay: null, lines: [{ modelId: 'y10p', qty: 2, cents: 12000 }], notes: '' })] }),
+  // The kit itself (ADR 0255).
+  c('subhireOrder.count', { id: 'po', stage: 'in', lines: [{ modelId: 'y10p', qty: 2 }] }, { as: 'booked in', before: [m('subhireOrder.create', { id: 'po', projectId: 'gala', supplier: 'Murt Hire', delivery: 'deliver', inDay: null, backDay: null, lines: [{ modelId: 'y10p', qty: 2, cents: 12000 }], notes: '' })] }),
+  c('subhireOrder.count', { id: 'po', stage: 'returned', lines: [{ modelId: 'y10p', qty: 2, damaged: 1, note: ' One cracked lens ' }] }, {
+    as: 'back to them, one damaged',
+    before: [m('subhireOrder.create', { id: 'po', projectId: 'gala', supplier: 'Murt Hire', delivery: 'deliver', inDay: null, backDay: null, lines: [{ modelId: 'y10p', qty: 2, cents: 12000 }], notes: '' }), m('subhireOrder.count', { id: 'po', stage: 'in', lines: [{ modelId: 'y10p', qty: 2 }] })],
+  }),
   // The purchase list (ADR 0077).
   c('purchase.ask', { id: 'nl4t', title: '  NL4T connectors ', details: '20', link: 'thomann.de/ie/nl4t.htm', department: 'audio', by: 'aoife' }),
   c('purchase.update', { id: 'nl4t', details: '24, and 4 spare', link: '' }, { before: [m('purchase.ask', { id: 'nl4t', title: 'NL4T connectors', details: '20', link: '', department: 'Audio', by: 'aoife' })] }),

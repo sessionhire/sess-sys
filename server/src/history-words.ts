@@ -460,6 +460,15 @@ export function describe(command: string, a: Data, look: Look, left?: Data, from
     }
     case 'subhireOrder.remove':
       return `Took away an order not sent yet`
+    // The kit itself (ADR 0255).
+    case 'subhireOrder.count': {
+      const o = look('subhireOrder', a.id)
+      const which = `${orderNumber(typeof o?.number === 'number' ? o.number : null)} from ${text(o?.supplier, 'a supplier')}`
+      if (a.stage === 'in') return `Booked in the kit on ${which}`
+      if (a.stage === 'out') return `Counted out the kit on ${which} with the job`
+      if (a.stage === 'back') return `Counted back the kit on ${which} from the job`
+      return `Sent the kit on ${which} back to them`
+    }
     case 'venue.pin': {
       const name = text(look('venue', a.id)?.name, 'a venue')
       return a.pin ? `Put ${name} on the map` : `Took ${name} off the map`

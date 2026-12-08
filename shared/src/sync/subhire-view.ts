@@ -1,5 +1,5 @@
 import type { CommandArgs, Mutation } from '../commands.ts'
-import { subhireWanted, type SubhireEntities, type SubhireOrder, type SubhireOrderCost } from '../subhire.ts'
+import { countAfter, gotTotals, noneGot, subhireWanted, type SubhireEntities, type SubhireGot, type SubhireOrder, type SubhireOrderCost } from '../subhire.ts'
 import { supplierKey } from '../suppliers.ts'
 import type { JobView, JobsView } from './jobs-view.ts'
 import type { KitLineView, KitView } from './kit-view.ts'
@@ -20,6 +20,8 @@ export interface OrderLineView {
   qty: number
   /** What was agreed for the line, for the whole hire; null for not yet; undefined on a device not sent money. */
   cents: number | null | undefined
+  /** The kit itself: how many came in, went out, came back and went back to them (ADR 0255). */
+  got: SubhireGot
 }
 
 export interface OrderView extends SubhireOrder {
@@ -32,6 +34,10 @@ export interface OrderView extends SubhireOrder {
   priced: boolean
   /** Every line's price added up, once every line has one. */
   totalCents: number | undefined
+  /** Where its kit is, all told (ADR 0255). */
+  totals: ReturnType<typeof gotTotals>
+  /** Products counted that are no longer on the order, so what came in of them isn't lost from sight. */
+  extra: OrderLineView[]
 }
 
 /** A product where the job's kit and its order to a supplier say different numbers. */
@@ -115,6 +121,7 @@ export function subhireView(
           lines: a.lines.map((l) => ({ modelId: l.modelId, qty: l.qty })),
           supplierRef: '',
           notes: a.notes.trim(),
+          got: [],
           pending: true,
         })
         if (sentMoney) costs.set(a.id, { id: a.id, lines: costAfter(a.lines, undefined) })
@@ -139,6 +146,14 @@ export function subhireView(
         if (a.lines && sentMoney) costs.set(a.id, { id: a.id, lines: costAfter(a.lines, costs.get(a.id)) })
         break
       }
+      case 'subhireOrder.count': {
+        const a = m.args as CommandArgs<'subhireOrder.count'>
+        const o = orders.get(a.id)
+        if (!o) break
+        const after = countAfter(o, a, () => 'It')
+        if ('got' in after) orders.set(a.id, { ...o, got: after.got, pending: true })
+        break
+      }
       case 'subhireOrder.remove': {
         const id = (m.args as CommandArgs<'subhireOrder.remove'>).id
         orders.delete(id)
@@ -156,10 +171,22 @@ export function subhireView(
   const views: OrderView[] = [...orders.values()].map((o) => {
     const cost = costs.get(o.id)
     const cents = new Map((cost?.lines ?? []).map((l) => [l.modelId, l.cents]))
-    const lines = o.lines.map((l) => ({ ...l, model: models.get(l.modelId), cents: sentMoney ? (cents.get(l.modelId) ?? null) : undefined }))
+    const got = new Map((o.got ?? []).map((g) => [g.modelId, g]))
+    const lines = o.lines.map((l) => ({
+      ...l,
+      model: models.get(l.modelId),
+      cents: sentMoney ? (cents.get(l.modelId) ?? null) : undefined,
+      got: got.get(l.modelId) ?? noneGot(l.modelId),
+    }))
+    const extra = (o.got ?? [])
+      .filter((g) => !o.lines.some((l) => l.modelId === g.modelId) && (g.in > 0 || g.out > 0))
+      .map((g) => ({ modelId: g.modelId, qty: 0, model: models.get(g.modelId), cents: undefined, got: g }))
     const all = lines.every((l) => typeof l.cents === 'number')
     return {
       ...o,
+      got: o.got ?? [],
+      totals: gotTotals({ lines: o.lines, got: o.got ?? [] }),
+      extra,
       job: jobOf.get(o.projectId),
       from: suppliers.named(o.supplier),
       lines,

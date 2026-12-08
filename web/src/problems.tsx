@@ -344,6 +344,12 @@ function describer(view: View): (m: Mutation) => string {
         const which = o ? `${orderNumber(o.number)} to ${o.supplier}` : 'an order to a supplier'
         return m.name === 'subhireOrder.remove' ? `Take away ${which}` : `Change ${which}`
       }
+      case 'subhireOrder.count': {
+        const o = view.subhire.of(String(a.id))
+        const which = o ? `${orderNumber(o.number)} from ${o.supplier}` : 'an order to a supplier'
+        const stage = a.stage === 'in' ? 'Book in' : a.stage === 'out' ? 'Count out' : a.stage === 'back' ? 'Count back' : 'Send back'
+        return `${stage} the kit on ${which}`
+      }
       case 'jobRank.set':
         return a.clear ? 'Put a column of the Board back in date order' : 'Change the order on the Board'
       case 'jobPhoto.save':

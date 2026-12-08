@@ -42,6 +42,11 @@ const MIGRATIONS: string[] = [
   -- The last order number given, so one taken away before it was sent isn't given again.
   CREATE TABLE IF NOT EXISTS subhire_numbers (id text PRIMARY KEY, last integer NOT NULL);
   `,
+  // The kit itself (ADR 0255): for each product on an order, how many came in, went out with the job, came back, and went
+  // back to the supplier, with how many of those were damaged and a note.
+  `
+  ALTER TABLE subhire_orders ADD COLUMN IF NOT EXISTS got jsonb NOT NULL DEFAULT '[]';
+  `,
 ]
 
 export const SUBHIRE: Module = { versionTable: 'subhire_schema_version', migrations: MIGRATIONS }
