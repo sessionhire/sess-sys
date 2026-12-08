@@ -32,7 +32,7 @@ export const CHANGELOG: readonly Release[] = [
     date: '2026-12-08',
     title: 'Email the damage statement to the client',
     what: "The damage and loss statement can be emailed to the client from operations@, with the statement attached, from Email the statement on the job's Damage and loss card. It's off until the office turns it on under Admin › Connections › The operations mailbox, and it won't go while a line still has no charge. The card says when it was last sent and to whom.",
-    prs: [0],
+    prs: [559],
     adrs: [252],
   },
   {
