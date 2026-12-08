@@ -58,7 +58,8 @@ the page (ADR 0016).
    the Android app (and keeps the file for trying on an Android phone by
    hand) and the iPhone app for the simulator whenever the shell
    changes. Signing, TestFlight and Google Play's testing tracks follow
-   once the company's Apple and Google accounts exist.
+   once the company's Apple and Google accounts exist. (The iPhone's
+   came with ADR 0259.)
 
 ## Consequences
 
