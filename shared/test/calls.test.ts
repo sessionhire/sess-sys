@@ -158,10 +158,11 @@ describe('a change to a call, on the device that made it', () => {
     const c = view.calls[0]!
     expect(c).toMatchObject({ pending: true, start: '2026-10-08', end: '2026-10-09', dayRateCents: 28000, days: ['2026-10-08', '2026-10-09'] })
     const by = new Map(c.offers.map((o) => [o.id, o]))
-    expect(by.get('aoife')).toMatchObject({ days: ['2026-10-08', '2026-10-09'], dayRateCents: 25000, pending: true })
-    expect(by.get('dara')).toMatchObject({ days: ['2026-10-08'], dayRateCents: 25000, pending: false })
+    // Aoife held both days and now has the 9th, new to her: asked again for both, at the rate she agreed (ADR 0260).
+    expect(by.get('aoife')).toMatchObject({ status: 'offered', days: ['2026-10-08', '2026-10-09'], dayRateCents: 25000, respondedAt: null, pending: true })
+    expect(by.get('dara')).toMatchObject({ status: 'accepted', days: ['2026-10-08'], dayRateCents: 25000, pending: false })
     expect(by.get('niall')).toMatchObject({ days: ['2026-10-08', '2026-10-09'], dayRateCents: 28000, pending: true })
-    expect(c.openDays).toEqual(['2026-10-09'])
+    expect(c.openDays).toEqual(['2026-10-08', '2026-10-09'])
   })
 
   it('leaves an offer as it was when the change would strand it, since the server will refuse', () => {
@@ -181,8 +182,9 @@ describe('a phase moved with its crew, on the device that moved it', () => {
     const moved = crewView(entities, [m('phase.update', { id: 'build', start: '2026-10-14', end: '2026-10-15', moveCrew: true })], 0)
     const c = moved.calls[0]!
     expect(c).toMatchObject({ pending: true, start: '2026-10-14', end: '2026-10-15' })
-    expect(c.offers.find((o) => o.id === 'aoife')).toMatchObject({ days: ['2026-10-14', '2026-10-15'], pending: true })
-    expect(c.offers.find((o) => o.id === 'dara')).toMatchObject({ days: ['2026-10-15'], pending: true })
+    // Moved to days they never said yes to, those who had are asked again, as the server leaves them (ADR 0260).
+    expect(c.offers.find((o) => o.id === 'aoife')).toMatchObject({ status: 'offered', days: ['2026-10-14', '2026-10-15'], pending: true })
+    expect(c.offers.find((o) => o.id === 'dara')).toMatchObject({ status: 'offered', days: ['2026-10-15'], pending: true })
 
     const kept = crewView(entities, [m('phase.update', { id: 'build', start: '2026-10-14', end: '2026-10-15' })], 0)
     expect(kept.calls[0]).toMatchObject({ pending: false, start: '2026-10-07', end: '2026-10-08' })
