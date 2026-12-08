@@ -32,7 +32,7 @@ export const CHANGELOG: readonly Release[] = [
     date: '2026-12-08',
     title: 'Weigh kit from the load, and the load on the pick list',
     what: "Products with no weight, listed under a job's load weight, each have a box to type one in: weigh one, type it, and the load counts it at once. The pick list says what the load weighs and how it sits against the van's payload, on screen and on the printed list.",
-    prs: [0],
+    prs: [552],
     adrs: [251],
   },
   {
@@ -40,7 +40,7 @@ export const CHANGELOG: readonly Release[] = [
     date: '2026-12-08',
     title: "A job's load against its van's payload",
     what: "A job's load weight now says how it sits against the payload of the vans booked on the day the most kit is out: how much to spare, or, in amber, how much it's over. Two vans on the day are counted together. A van with no payload given says so, with the way to its page to add one.",
-    prs: [0],
+    prs: [552],
     adrs: [251],
   },
   {
