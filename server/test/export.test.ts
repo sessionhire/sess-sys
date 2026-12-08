@@ -120,6 +120,7 @@ describe('download everything', () => {
       'count_starts',
       'counts',
       'crew_calls',
+      'damage_charges',
       'document_files_to_delete',
       'documents',
       'erasures',

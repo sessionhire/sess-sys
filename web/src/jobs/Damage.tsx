@@ -1,13 +1,31 @@
-import { damageFileName, damageOf, money, plural, shownName, type DamageFault, type DamageLine, type JobView, type View } from '@sh/shared'
+import {
+  DAMAGE_ASK_LABELS,
+  DAMAGE_ASKS,
+  damageFileName,
+  damageOf,
+  euroText,
+  money,
+  parseEuro,
+  plural,
+  shownName,
+  type DamageAsk,
+  type DamageFault,
+  type DamageLine,
+  type JobView,
+  type View,
+} from '@sh/shared'
+import { useState, type FormEvent } from 'react'
+import { Refusal, useAct } from '../act.tsx'
 import { GetFile } from '../GetFile.tsx'
 import { Heading } from '../Icon.tsx'
 import { serverUrl } from '../server.ts'
+import { client } from '../sync.ts'
 
 /**
- * A job's damage and loss (ADR 0252): what came back from it damaged, or didn't come back, with what each costs to replace,
- * and the statement for the client as a PDF. Read from the faults reported against the job on the pick list and the
- * products' values; nothing is stored, so changing a fault or a value changes the statement. Drawn only once something
- * on the job came back wrong, for whoever sees money.
+ * A job's damage and loss (ADR 0252): what came back from it damaged, or didn't come back, with what each costs to replace
+ * and what the client is asked for it, and the statement for the client as a PDF. Read from the faults reported against
+ * the job on the pick list, the products' values and the office's choice for each line; changing any of them changes the
+ * statement. Drawn only once something on the job came back wrong, for whoever sees money.
  */
 export function DamageCard({ job, view }: { job: JobView; view: View }) {
   const faults = view.faults.ofJob(job.id)
@@ -24,45 +42,31 @@ export function DamageCard({ job, view }: { job: JobView; view: View }) {
         outcome: f.outcome,
         at: f.at,
         valueCents: f.model?.valueCents ?? null,
+        charge: view.money.damageCharge(f.id) ?? null,
       }),
     ),
   )
   if (!damage) return null
-  const pending = faults.some((f) => f.pending)
+  const pending = faults.some((f) => f.pending) || damage.lines.some((l) => view.money.damageCharge(l.faultId)?.pending)
   const damaged = damage.lines.filter((l) => l.kind === 'damaged').length
   const missing = damage.lines.length - damaged
   const came = [damaged && `${damaged.toLocaleString('en-IE')} damaged`, missing && `${missing.toLocaleString('en-IE')} missing`].filter(Boolean).join(' and ')
-  const hrefOf = (l: DamageLine) => {
-    const f = faults.find((x) => x.id === l.faultId)
-    return f?.assetId ? `#stock/item/${encodeURIComponent(f.assetId)}` : `#stock/product/${encodeURIComponent(f?.modelId ?? '')}`
-  }
+  const open = damage.lines.filter((l) => l.askedCents === null).length
   return (
     <section className="card damage" aria-label="Damage and loss">
       <Heading icon="repair">Damage and loss</Heading>
-      {damage.unvalued === damage.lines.length ? (
-        <p className="damage-figure">Came back {came}. None of it has a value on the stock list yet.</p>
-      ) : (
-        <p className="damage-figure">
-          Came back {came}: <b>{money(damage.valuedCents)}</b> to replace
-          {damage.unvalued ? `, and ${plural(damage.unvalued, 'line')} with no value on the stock list.` : '.'}
-        </p>
-      )}
+      <p className="damage-figure">
+        Came back {came}. Charges come to <b>{money(damage.askedCents)}</b>
+        {open ? `, with ${plural(open, 'line')} still to price.` : '.'}
+      </p>
       <ul className="damage-lines">
         {damage.lines.map((l) => (
-          <li key={l.faultId}>
-            <span>
-              <a href={hrefOf(l)}>{l.what}</a>
-              {l.qty > 1 && <span className="muted"> × {l.qty.toLocaleString('en-IE')}</span>}
-              <br />
-              <span className="muted">{[l.state, l.note].filter(Boolean).join(' · ')}</span>
-            </span>
-            <span className={l.valueCents === null ? 'muted' : 'damage-value'}>{l.valueCents === null ? 'No value' : money(l.valueCents)}</span>
-          </li>
+          <DamageRow key={l.faultId} l={l} href={hrefOf(faults, l)} />
         ))}
       </ul>
       <p className="hint">
-        For the client: each is what one costs to replace, times how many. Change a value on the product's page. Damage marked not faulty, or kit found after
-        all, is taken off.
+        Lost kit is charged at what it costs to replace, from the product's value. Say what to charge for each line of damage: a repair, what it costs to
+        replace, or nothing. Damage marked not faulty, or kit found after all, is taken off.
         {pending && ' Some of this is still on this device: the statement has it once it has synced.'}
       </p>
       <div className="actions">
@@ -74,5 +78,99 @@ export function DamageCard({ job, view }: { job: JobView; view: View }) {
         />
       </div>
     </section>
+  )
+}
+
+const hrefOf = (faults: ReturnType<View['faults']['ofJob']>, l: DamageLine) => {
+  const f = faults.find((x) => x.id === l.faultId)
+  return f?.assetId ? `#stock/item/${encodeURIComponent(f.assetId)}` : `#stock/product/${encodeURIComponent(f?.modelId ?? '')}`
+}
+
+/** What a line charges, in words: the amount, "No charge", or why there's none yet. */
+function chargeWords(l: DamageLine): string {
+  if (l.ask === null) return 'To decide'
+  if (l.ask === 'none') return 'No charge'
+  if (l.askedCents === null) return 'No value'
+  return money(l.askedCents)
+}
+
+function DamageRow({ l, href }: { l: DamageLine; href: string }) {
+  const [changing, setChanging] = useState(false)
+  return (
+    <li aria-label={l.what}>
+      <div className="damage-line">
+        <span>
+          <a href={href}>{l.what}</a>
+          {l.qty > 1 && <span className="muted"> × {l.qty.toLocaleString('en-IE')}</span>}
+          <br />
+          <span className="muted">{[l.state, l.note].filter(Boolean).join(' · ')}</span>
+        </span>
+        <span className="damage-charge">
+          <span className={l.askedCents ? 'damage-value' : 'muted'}>{chargeWords(l)}</span>
+          {!changing && (
+            <button type="button" className="link" onClick={() => setChanging(true)} aria-label={`Change the charge for ${l.what}`}>
+              Change
+            </button>
+          )}
+        </span>
+      </div>
+      {changing && <ChargeForm l={l} onDone={() => setChanging(false)} />}
+    </li>
+  )
+}
+
+/** What to charge for a line: what it costs to replace, an amount typed in, or nothing; or back to the usual. */
+function ChargeForm({ l, onDone }: { l: DamageLine; onDone: () => void }) {
+  const [ask, setAsk] = useState<DamageAsk | null>(l.ask)
+  const [amount, setAmount] = useState(l.ask === 'amount' && l.askedCents !== null ? euroText(l.askedCents) : '')
+  const { run, error, refuse } = useAct()
+  const save = (e: FormEvent) => {
+    e.preventDefault()
+    if (!ask) return refuse('Pick what to charge.')
+    let cents: number | null = null
+    if (ask === 'amount') {
+      const typed = parseEuro(amount)
+      if (typed.reason) return refuse(typed.reason)
+      if (typed.cents === null) return refuse('How much? Type the amount to charge.')
+      cents = typed.cents ?? null
+    }
+    void run(() => client.mutate('damage.charge', { id: l.faultId, ask, cents })).then((ok) => ok && onDone())
+  }
+  const backToUsual = () => void run(() => client.mutate('damage.charge', { id: l.faultId, ask: null, cents: null })).then((ok) => ok && onDone())
+  return (
+    <form className="grid-form damage-form" onSubmit={save} aria-label={`Charge for ${l.what}`}>
+      <fieldset className="wide">
+        <legend>What to charge</legend>
+        {DAMAGE_ASKS.map((a) => (
+          <label key={a} className="tick">
+            <input type="radio" name={`ask-${l.faultId}`} checked={ask === a} onChange={() => setAsk(a)} />
+            <span>
+              {DAMAGE_ASK_LABELS[a]}
+              {a === 'value' && <span className="muted"> ({l.valueCents === null ? 'no value on the stock list' : money(l.valueCents)})</span>}
+            </span>
+          </label>
+        ))}
+      </fieldset>
+      {ask === 'amount' && (
+        <label>
+          Amount for {l.qty > 1 ? `all ${l.qty.toLocaleString('en-IE')}` : 'it'}
+          <input inputMode="decimal" autoComplete="off" placeholder="e.g. 180" value={amount} onChange={(e) => setAmount(e.target.value)} autoFocus />
+        </label>
+      )}
+      <Refusal error={error} className="wide" />
+      <div className="actions wide">
+        <button type="submit" className="primary">
+          Save
+        </button>
+        {l.chosen && (
+          <button type="button" onClick={backToUsual}>
+            Back to the usual
+          </button>
+        )}
+        <button type="button" className="link quiet" onClick={onDone}>
+          Cancel
+        </button>
+      </div>
+    </form>
   )
 }

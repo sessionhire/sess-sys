@@ -1,5 +1,5 @@
 import { tidyNeeds, tidyGradeRates } from '@sh/shared'
-import { DEFAULT_CREW_PER_CAR, QUOTE_SETTINGS_ID, type ClientDiscount, type CostPaid, type Department, type Package, type PackageItem, type ProductPrice, type Quote, type QuoteEmail, type QuoteSettings, type RateRule, type RolePrice } from '@sh/shared'
+import { DEFAULT_CREW_PER_CAR, QUOTE_SETTINGS_ID, type ClientDiscount, type CostPaid, type DamageCharge, type Department, type Package, type PackageItem, type ProductPrice, type Quote, type QuoteEmail, type QuoteSettings, type RateRule, type RolePrice } from '@sh/shared'
 import { randomBytes } from 'node:crypto'
 import type { Queryable } from '../db.ts'
 
@@ -141,6 +141,19 @@ export async function getClientDiscount(q: Queryable, clientId: string): Promise
 export async function getCostPaid(q: Queryable, timesheetId: string): Promise<CostPaid | undefined> {
   const { rows } = await q.query<{ timesheet_id: string; paid_on: string }>('SELECT timesheet_id, paid_on::text AS paid_on FROM cost_payments WHERE timesheet_id = $1', [timesheetId])
   return rows[0] ? { id: rows[0].timesheet_id, paidOn: rows[0].paid_on } : undefined
+}
+
+/** What a damage statement's line asks the client for (ADR 0252), if the office has said. */
+export async function getDamageCharge(q: Queryable, faultId: string): Promise<DamageCharge | undefined> {
+  const { rows } = await q.query<{ fault_id: string; ask: DamageCharge['ask']; cents: number | null }>('SELECT fault_id, ask, cents FROM damage_charges WHERE fault_id = $1', [faultId])
+  return rows[0] ? { id: rows[0].fault_id, ask: rows[0].ask, cents: rows[0].cents } : undefined
+}
+
+/** The office's choices for each of these faults' lines, by fault. */
+export async function damageChargesFor(q: Queryable, faultIds: readonly string[]): Promise<Map<string, DamageCharge>> {
+  if (!faultIds.length) return new Map()
+  const { rows } = await q.query<{ fault_id: string; ask: DamageCharge['ask']; cents: number | null }>('SELECT fault_id, ask, cents FROM damage_charges WHERE fault_id = ANY($1::text[])', [[...faultIds]])
+  return new Map(rows.map((r) => [r.fault_id, { id: r.fault_id, ask: r.ask, cents: r.cents }]))
 }
 
 /** The day each of these timesheets was paid, where the office has said (audit, 5 November 2026, finding 65). */

@@ -1,3 +1,4 @@
+import type { DamageCharge } from '../damage.ts'
 import type { CommandArgs, Mutation } from '../commands.ts'
 import { daysBetween, eachDay, tidyDepartment, tidyNeeds, tradesAs, type CertificateKind } from '../crew.ts'
 import { isGrade, type Grade } from '../grades.ts'
@@ -181,6 +182,8 @@ export interface MoneyView {
   costsOwed: CostRow[]
   /** Paid lately, newest first. */
   costsPaid: CostRow[]
+  /** What a damage statement's line asks the client for (ADR 0252), where the office has said, by its fault; marked while on its way. */
+  damageCharge(faultId: string): (DamageCharge & { pending?: boolean }) | undefined
   /** Anything to show at all: a quote, a price or a cost. */
   any: boolean
   /** What every printed quote says (ADR 0084): the next number, the terms, the bank details. */
@@ -207,6 +210,7 @@ export function moneyView(
   const discounts = new Map<string, ClientDiscount & { pending?: boolean }>(Object.values(entities.clientDiscount ?? {}).map((d) => [d.id, d]))
   const packages = new Map<string, Package & { pending: boolean }>(Object.values(entities.package ?? {}).map((p) => [p.id, { ...p, pending: false }]))
   const paid = new Map<string, CostPaid & { pending?: boolean }>(Object.values(entities.costPaid ?? {}).map((c) => [c.id, c]))
+  const charges = new Map<string, DamageCharge & { pending?: boolean }>(Object.values(entities.damageCharge ?? {}).map((c) => [c.id, c]))
   // The emails each quote went in (ADR 0101), newest first; the server alone makes them, so none is ever waiting here.
   const emails = new Map<string, QuoteEmail[]>()
   for (const e of Object.values(entities.quoteEmail ?? {}).sort((x, y) => y.at.localeCompare(x.at) || y.id.localeCompare(x.id))) {
@@ -461,6 +465,12 @@ export function moneyView(
         gone.cost.add(a.id)
         break
       }
+      case 'damage.charge': {
+        const a = m.args as CommandArgs<'damage.charge'>
+        if (a.ask === null) charges.delete(a.id)
+        else charges.set(a.id, { id: a.id, ask: a.ask, cents: a.ask === 'amount' ? a.cents : null, pending: true })
+        break
+      }
     }
   }
 
@@ -643,6 +653,7 @@ export function moneyView(
     owed: [...owed.values()].sort((a, b) => b.cents - a.cents || a.client.localeCompare(b.client)),
     costsOwed: approved.filter((c) => !c.paidOn).sort((a, b) => (a.row.timesheet?.approvedAt ?? '').localeCompare(b.row.timesheet?.approvedAt ?? '')),
     costsPaid: approved.filter((c) => c.paidOn).sort((a, b) => b.paidOn!.localeCompare(a.paidOn!)),
+    damageCharge: (faultId) => charges.get(faultId),
     any: quotes.size > 0 || products.size > 0 || packages.size > 0 || roles.size > 0 || approved.length > 0,
     quoting,
     nextNumber: Math.max(quoting.nextNumber ?? 1, Math.max(0, ...[...quotes.values()].map((q) => q.number ?? 0)) + 1),

@@ -290,6 +290,16 @@ const MIGRATIONS: string[] = [
   `
   ALTER TABLE role_prices ADD COLUMN IF NOT EXISTS by_grade jsonb NOT NULL DEFAULT '{}';
   `,
+  // What a damage statement's line asks the client for (ADR 0252, step 2), by the fault it's for: what it costs to replace,
+  // an amount for the whole line, or nothing. No row is the default: missing kit at its value, damage undecided.
+  `
+  CREATE TABLE IF NOT EXISTS damage_charges (
+    fault_id  text PRIMARY KEY,
+    ask       text NOT NULL CHECK (ask IN ('value', 'amount', 'none')),
+    cents     integer CHECK (cents >= 0),
+    CHECK ((ask = 'amount') = (cents IS NOT NULL))
+  );
+  `,
 ]
 
 export const FINANCE: Module = { versionTable: 'finance_schema_version', migrations: MIGRATIONS }

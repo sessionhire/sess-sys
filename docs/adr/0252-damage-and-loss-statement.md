@@ -36,15 +36,35 @@ fault reports at all, so the first real one will start it off.
 
 ## Steps
 
-1. The card and the statement (1.305.0).
-2. On each line, what to ask the client for: the replacement value, a repair cost, or nothing (wear and tear, or our
-   own fault), with the amount asked added up on the statement (Colly, 8 December: "Yes an amount on each line"); and a
-   photo taken with a damage report, printed on the statement. Still no invoice.
+1. The card and the statement (1.305.0, #553).
+2. On each line, what to charge the client: the replacement value, an amount, or nothing (1.306.0). A photo taken with
+   a damage report, printed on the statement, follows in a pull request of its own.
 3. Emailing the statement to the client from operations@, behind a switch that stays off until launch.
+
+## Step 2: what to charge
+
+Colly, 8 December: "Yes an amount on each line". Each line charges what it costs to replace, an amount the office
+types for the whole line (a repair, say), or nothing (wear and tear, or our own fault), and the statement adds them up.
+
+1. **The office's choice is a money record** (`damageCharge`, table `damage_charges`, keyed by the fault's id), with
+   the quotes' records ([ADR 0042](0042-quotes-prices-and-a-money-view.md)): only the roles that see money are sent it, and only they can set
+   it (`damage.charge`). No row is the default; setting it back to the usual deletes the row.
+2. **Defaults.** Kit lost, or damaged beyond repair, is charged at what it costs to replace. Damage still being seen to
+   has nothing decided: it may be wear and tear, or a repair whose cost isn't known yet. Rather than charge it at
+   nothing by default, which would send a statement that quietly lets it go, the card says "To decide" and the
+   statement "To be confirmed", and neither is in the total.
+3. **A value the stock list doesn't have** is charged as nothing until it has one, and said the same way: "No value"
+   on the card, "To be confirmed" on the statement.
+4. **The statement** gains a Charge column beside the replacement value, and its total is in the brand's red, as the
+   quote's is: what the client is asked to pay. It still makes no invoice, and says nothing of VAT.
+5. **On the card**, each line has a Change in words, opening the three choices in place, with the value it would
+   charge beside the first; the figure says what the charges come to and how many lines are still to price.
 
 ## Left open
 
 - A report still waiting to sync on one device is on its card but not yet on the statement, which the server draws; the
   card says so.
+- VAT: the statement's charges carry none. Whether damage charged to a client takes VAT is for Colly and the
+  accountant to say.
 - Values come from the stock list as they are now, not as they were on the day: a value changed later changes the
   statement.
