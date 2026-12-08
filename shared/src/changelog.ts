@@ -28,12 +28,19 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
-    version: '1.316.0',
+    version: '1.317.0',
     date: '2026-12-08',
     title: 'Learnt here and Last time here',
     what: "A venue's page has a Learnt here tab: what crews said after each job there, the latest first. And while a job's quote is being made, Last time here shows what the crew said after the latest jobs at that venue or for that client: what went wrong, what wasn't used, and about the venue. Each goes to its job.",
     prs: [562],
     adrs: [257],
+  },
+  {
+    version: '1.316.0',
+    date: '2026-12-08',
+    title: 'Travel and delivery fold like the rest of the quote',
+    what: "On a quote, the Travel and subsistence and the Delivery and collection headings now fold open and shut like the other headings, showing what they come to when shut. The No travel line also reads more plainly, for example \"2 km away. Within 50 km of Dublin City. No crew travel charged.\"",
+    prs: [566],
   },
   {
     version: '1.315.0',
