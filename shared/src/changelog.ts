@@ -32,7 +32,7 @@ export const CHANGELOG: readonly Release[] = [
     date: '2026-12-08',
     title: "Load weight: what a job's kit weighs, for the van",
     what: "A job's Transport tab now opens with its load weight: what its kit weighs, from each product's weight on the stock list, with a rack weighed with the kit built into it. When a phase has kit of its own, it's the day the most kit is out at once. Products with no weight aren't guessed at: the figure says “at least”, says how many things have no weight, and lists those products, each a tap from its page to add one.",
-    prs: [0],
+    prs: [551],
     adrs: [251],
   },
   {
