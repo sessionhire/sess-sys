@@ -505,6 +505,8 @@ const CASES: Case[] = [
     as: 'back to them, one damaged',
     before: [m('subhireOrder.create', { id: 'po', projectId: 'gala', supplier: 'Murt Hire', delivery: 'deliver', inDay: null, backDay: null, lines: [{ modelId: 'y10p', qty: 2, cents: 12000 }], notes: '' }), m('subhireOrder.count', { id: 'po', stage: 'in', lines: [{ modelId: 'y10p', qty: 2 }] })],
   }),
+  // A sub-hire over several shows (ADR 0258): no job, both days.
+  c('subhireOrder.create', { id: 'long', projectId: null, supplier: ' Murt Hire ', delivery: 'deliver', inDay: '2026-09-01', backDay: '2026-10-31', lines: [{ modelId: 'y10p', qty: 4 }], notes: '' }, { as: 'over several shows', ignore: ['number'] }),
   // Jobs' debriefs (ADR 0257): a new one, and one changed; who wrote it stays theirs.
   c('debrief.save', { id: 'gala-aoife', jobId: 'gala', by: 'aoife', wrong: '  A DI box   failed ', unused: '2 of the 8 XLRs', venue: 'Lift is out of order' }),
   c('debrief.save', { id: 'gala-aoife', jobId: 'gala', wrong: '', unused: '', venue: 'Lift fixed' }, { as: 'changed', before: [m('debrief.save', { id: 'gala-aoife', jobId: 'gala', by: 'aoife', wrong: 'A DI box failed', unused: '', venue: '' })] }),

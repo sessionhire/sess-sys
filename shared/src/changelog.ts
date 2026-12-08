@@ -28,12 +28,20 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
-    version: '1.314.0',
+    version: '1.315.0',
     date: '2026-12-08',
     title: 'Learnt here and Last time here',
     what: "A venue's page has a Learnt here tab: what crews said after each job there, the latest first. And while a job's quote is being made, Last time here shows what the crew said after the latest jobs at that venue or for that client: what went wrong, what wasn't used, and about the venue. Each goes to its job.",
     prs: [562],
     adrs: [257],
+  },
+  {
+    version: '1.314.0',
+    date: '2026-12-08',
+    title: 'Sub-hire for several shows',
+    what: "Stock › Sub-hire has New sub-hire, for kit hired in over a stretch and used on whichever shows fall in it, not for one job. Say who from, the day it comes in, the day it goes back and what's on it. Once it's marked as ordered, its kit counts as ours on those days: jobs in them are no longer short, their kit says whose it is, and the pick list counts theirs out and back with ours. It has its own page to confirm, book in, send back and print the order, with the jobs in its days. The app tells the supplier nothing.",
+    prs: [563],
+    adrs: [258],
   },
   {
     version: '1.313.0',

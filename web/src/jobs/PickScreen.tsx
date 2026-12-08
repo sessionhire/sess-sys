@@ -4,6 +4,7 @@ import {
   oneLine,
   telHref,
   dayLabel,
+  orderNumber,
   daysBetween,
   DEPARTMENT_LABELS,
   DEPARTMENTS,
@@ -726,6 +727,7 @@ type Say = (tone: Tone, text: string, more?: { back?: AssetView; undo?: Undo; ou
 
 function Row({ view, row, job, mode, say, mayMove, mayAdd }: { view: View; row: PickRow; job: JobView; mode: Direction; say: Say; mayMove: boolean; mayAdd: boolean }) {
   const name = rowName(row)
+  const today = useToday()
   const extra = row.lines.length === 0
   const missing = row.missing ? `, ${row.missing} missing` : ''
   const count =
@@ -744,10 +746,18 @@ function Row({ view, row, job, mode, say, mayMove, mayAdd }: { view: View; row: 
   // Coming back, a count only where something counted went out (audit, 5 November 2026, finding 92).
   // Going out, kit not in the stock list yet is counted out too: until the first stock count much of it isn't labelled or
   // counted, and a pick list that can't take it off the shelf doesn't work (Colly, Kormac, 2 December 2026).
+  // Kit hired in over several shows (ADR 0258) is ours for its days: it goes out with ours, counted, as it has their labels.
+  const span = job.span
+  const theirs = span ? (view.kit.hiredIn.get(row.modelId) ?? []).filter((h) => h.start <= span.end && h.end >= span.start) : []
   const countable =
     mode === 'in'
       ? row.counted > 0 || row.countedBack > 0
-      : row.model?.tracking === 'bulk' || (row.model?.countedTotal ?? 0) > 0 || row.counted > 0 || row.countedBack > 0 || (!extra && notInStockList(row))
+      : row.model?.tracking === 'bulk' ||
+        (row.model?.countedTotal ?? 0) > 0 ||
+        row.counted > 0 ||
+        row.countedBack > 0 ||
+        theirs.length > 0 ||
+        (!extra && notInStockList(row))
   const { split: lines, notes } = rowSplitAndNotes(row)
   return (
     <article className={`pick-row${done ? ' done' : ''}`} aria-label={name}>
@@ -766,6 +776,12 @@ function Row({ view, row, job, mode, say, mayMove, mayAdd }: { view: View; row: 
       {notes.map((n, i) => (
         <p className="pick-note" key={i}>
           <b>Note</b> {n}
+        </p>
+      ))}
+      {theirs.map((h) => (
+        <p className="pick-note hired-in" key={h.orderId}>
+          <span className="hired-tag">{h.supplier}'s</span> Up to {h.qty.toLocaleString('en-IE')} of these are hired in from {h.supplier} on{' '}
+          {orderNumber(h.number)}, back to them {dayLabel(h.end, today)}. Count theirs {mode === 'out' ? 'out' : 'back'} with ours.
         </p>
       ))}
       {extra && (
@@ -817,7 +833,7 @@ function Row({ view, row, job, mode, say, mayMove, mayAdd }: { view: View; row: 
           ))}
         </ul>
       )}
-      {mode === 'out' && !extra && row.out < row.need && row.from.length === 0 && (
+      {mode === 'out' && !extra && row.out < row.need && row.from.length === 0 && theirs.length === 0 && (
         <p className="kit-state warn">
           {row.held.length
             ? `None fit to go out: ${row.held.map(heldText).join('; ')}. Subhire them on the job's page, or sort them out on Repairs or Testing.`

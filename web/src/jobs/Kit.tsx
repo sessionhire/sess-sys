@@ -7,6 +7,7 @@ import {
   type KitToAdd,
   type QuoteLine,
   dayLabel,
+  orderNumber,
   DEFAULT_PREP_DAYS,
   DEFAULT_RETURN_DAYS,
   DEPARTMENT_LABELS,
@@ -104,7 +105,9 @@ export function kitState(l: KitLineView, today: string): { tone: Tone; text: str
   // Dry hire stock (ADR 0075) is hired in for every job, so it's never short.
   if (l.model?.dryHire) return { tone: 'quiet', text: `Dry hire${l.model.supplier ? ` from ${l.model.supplier}` : ''}: hired in for the job.` }
   const subhired = l.subhireQty > 0 ? `${l.subhireQty === l.qty ? 'All' : l.subhireQty} subhired${l.supplier ? ` from ${l.supplier}` : ''}.` : ''
-  const say = (tone: Tone, text: string) => ({ tone, text: [subhired, text].filter(Boolean).join(' ') })
+  // Kit hired in over several shows (ADR 0258) counts as ours on its days, and the line says whose it is.
+  const long = l.own > 0 && l.hiredIn.length ? `${l.hiredIn.map((h) => `${h.qty} hired in from ${h.supplier} on ${orderNumber(h.number)}`).join(', ')} count as ours.` : ''
+  const say = (tone: Tone, text: string) => ({ tone, text: [subhired, long, text].filter(Boolean).join(' ') })
   if (l.hold === 'none' || (l.held && l.held.end < today)) return subhired ? say('quiet', '') : undefined
   if (!l.span) return say('quiet', l.phaseId ? "Its phase has been removed, so it isn't checked." : "No dates yet, so it isn't checked yet.")
   if (l.own === 0) return say('ok', '')

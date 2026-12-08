@@ -1615,32 +1615,35 @@ dialog.screen-sheet .screen-answer > h3 { margin: 0; font-size: var(--text-pill)
 
 /* Sub-hire on a job's Kit tab (ADR 0254): a block for each supplier, its order's pill beside its name; the lines of an order's form
    name, how many and price in a row. */
-.jobs .subhire .subhire-figure { margin: 0; }
-.jobs .subhire .subhire-suppliers { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--ds-space-4); }
-.jobs .subhire .subhire-suppliers > li + li { border-top: 1px solid var(--line); padding-top: var(--ds-space-4); }
-.jobs .subhire .subhire-supplier { display: grid; gap: var(--ds-space-2); }
-.jobs .subhire .subhire-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--ds-space-2); }
-.jobs .subhire .subhire-head h3 { margin: 0; }
-.jobs .subhire .subhire-what, .jobs .subhire .subhire-supplier > p { margin: 0; }
-.jobs .subhire .subhire-differs { display: grid; gap: var(--ds-space-2); justify-items: start; }
-.jobs .subhire .subhire-differs p { margin: 0; }
-.jobs .subhire .subhire-lines { display: grid; gap: var(--ds-space-2); }
-.jobs .subhire .subhire-line { display: grid; grid-template-columns: minmax(0, 1fr) 5rem 8rem; align-items: center; gap: var(--ds-space-2); }
-.jobs .subhire .subhire-line:not(:has(> label + label)) { grid-template-columns: minmax(0, 1fr) 5rem; }
+:is(.jobs, .warehouse) .subhire .subhire-figure { margin: 0; }
+:is(.jobs, .warehouse) .subhire .subhire-suppliers { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--ds-space-4); }
+:is(.jobs, .warehouse) .subhire .subhire-suppliers > li + li { border-top: 1px solid var(--line); padding-top: var(--ds-space-4); }
+:is(.jobs, .warehouse) .subhire .subhire-supplier { display: grid; gap: var(--ds-space-2); }
+:is(.jobs, .warehouse) .subhire .subhire-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--ds-space-2); }
+:is(.jobs, .warehouse) .subhire .subhire-head h3 { margin: 0; }
+:is(.jobs, .warehouse) .subhire .subhire-what, :is(.jobs, .warehouse) .subhire .subhire-supplier > p { margin: 0; }
+:is(.jobs, .warehouse) .subhire .subhire-differs { display: grid; gap: var(--ds-space-2); justify-items: start; }
+:is(.jobs, .warehouse) .subhire .subhire-differs p { margin: 0; }
+:is(.jobs, .warehouse) .subhire .subhire-lines { display: grid; gap: var(--ds-space-2); }
+:is(.jobs, .warehouse) .subhire .subhire-line { display: grid; grid-template-columns: minmax(0, 1fr) 5rem 8rem; align-items: center; gap: var(--ds-space-2); }
+:is(.jobs, .warehouse) .subhire .subhire-line:not(:has(> label + label)) { grid-template-columns: minmax(0, 1fr) 5rem; }
 .app .subhire .grid-form label.signal { display: flex; align-items: center; font-size: inherit; color: inherit; }
-.jobs .subhire .grid-form .choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: var(--ds-space-2); }
-.jobs .subhire .grid-form .choices legend { font-size: var(--text-hint); color: var(--muted); margin-bottom: var(--stack); }
+:is(.jobs, .warehouse) .subhire .grid-form .choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: var(--ds-space-2); }
+:is(.jobs, .warehouse) .subhire .grid-form .choices legend { font-size: var(--text-hint); color: var(--muted); margin-bottom: var(--stack); }
 /* The supplier's kit itself (ADR 0255): where it is on the Sub-hire card, booked in and sent back in a form that works on the pick list too. */
-.jobs .subhire .subhire-kit { display: grid; gap: var(--ds-space-1); }
-.jobs .subhire .subhire-kit p { margin: 0; }
-.jobs .subhire-form .subhire-lines { display: grid; gap: var(--ds-space-2); }
-.jobs .subhire-form .subhire-line { display: grid; grid-template-columns: minmax(0, 1fr) 5rem; align-items: center; gap: var(--ds-space-2); }
-.jobs .subhire-form .subhire-line.back { grid-template-columns: minmax(0, 1fr) 5rem 6rem; }
-.jobs .subhire-form .subhire-line.back .subhire-note { grid-column: 1 / -1; }
-.jobs .subhire-form .subhire-line small { display: block; }
+:is(.jobs, .warehouse) .subhire .subhire-kit { display: grid; gap: var(--ds-space-1); }
+:is(.jobs, .warehouse) .subhire .subhire-kit p { margin: 0; }
+:is(.jobs, .warehouse) .subhire-form .subhire-lines { display: grid; gap: var(--ds-space-2); }
+:is(.jobs, .warehouse) .subhire-form .subhire-line { display: grid; grid-template-columns: minmax(0, 1fr) 5rem; align-items: center; gap: var(--ds-space-2); }
+:is(.jobs, .warehouse) .subhire-form .subhire-line.back { grid-template-columns: minmax(0, 1fr) 5rem 6rem; }
+:is(.jobs, .warehouse) .subhire-form .subhire-line.back .subhire-note { grid-column: 1 / -1; }
+:is(.jobs, .warehouse) .subhire-form .subhire-line small { display: block; }
 .jobs .hired-in .hired-tag { display: inline-block; padding: 0 var(--ds-space-1); border: 1px solid var(--line); border-radius: var(--radius-control); font-size: var(--text-hint); color: var(--muted); }
 .jobs .hired-in > section + section { margin-top: var(--ds-space-3); }
-.jobs .subhire-form .subhire-line.head small { font-size: var(--text-hint); color: var(--muted); }
+:is(.jobs, .warehouse) .subhire-form .subhire-line.head small { font-size: var(--text-hint); color: var(--muted); }
+/* A sub-hire over several shows (ADR 0258): its products are added one by one, so each line can be taken off again. */
+:is(.jobs, .warehouse) .subhire .subhire-line:has(> button) { grid-template-columns: minmax(0, 1fr) 5rem 8rem auto; }
+:is(.jobs, .warehouse) .subhire .subhire-line:has(> button):not(:has(> label + label)) { grid-template-columns: minmax(0, 1fr) 5rem auto; }
 /* How it went (ADR 0257): each debrief under who wrote it, its answers a line each across the card. */
 .jobs .debrief .debrief-one { display: grid; gap: var(--ds-space-2); }
 .jobs .debrief .debrief-one + .debrief-one { border-top: 1px solid var(--line); padding-top: var(--ds-space-3); }

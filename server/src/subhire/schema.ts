@@ -47,6 +47,12 @@ const MIGRATIONS: string[] = [
   `
   ALTER TABLE subhire_orders ADD COLUMN IF NOT EXISTS got jsonb NOT NULL DEFAULT '[]';
   `,
+  // A sub-hire over several shows (ADR 0258) is for no one job; it always says its days, so its kit counts as ours on them.
+  `
+  ALTER TABLE subhire_orders ALTER COLUMN project_id DROP NOT NULL;
+  ALTER TABLE subhire_orders DROP CONSTRAINT IF EXISTS subhire_orders_long_days;
+  ALTER TABLE subhire_orders ADD CONSTRAINT subhire_orders_long_days CHECK (project_id IS NOT NULL OR (in_day IS NOT NULL AND back_day IS NOT NULL));
+  `,
 ]
 
 export const SUBHIRE: Module = { versionTable: 'subhire_schema_version', migrations: MIGRATIONS }

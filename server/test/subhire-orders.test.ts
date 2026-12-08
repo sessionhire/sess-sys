@@ -326,6 +326,42 @@ describe('orders to suppliers', () => {
     expect((await orderSheetFor(db.reads, 'po1', false, '2026-12-08'))!.priced).toBe(false)
   })
 
+  it('makes a sub-hire over several shows with no job, which needs both its days and goes out with each job, not on the order', async () => {
+    // ADR 0258: kit hired in for a stretch, used on whatever jobs fall in it.
+    const { db, colly } = await office()
+    const long = (extra: Record<string, unknown> = {}) => order({ id: 'long1', projectId: null, inDay: '2026-12-10', backDay: '2027-01-20', ...extra })
+    expect(await colly.send('subhireOrder.create', long({ backDay: null }))).toMatchObject({
+      status: 'rejected',
+      reason: { message: 'A sub-hire for several shows needs the day it comes in and the day it goes back.' },
+    })
+    expect(await colly.send('subhireOrder.create', long())).toMatchObject({ status: 'applied' })
+    // Two to the same supplier is fine: neither is for one job.
+    expect(await colly.send('subhireOrder.create', long({ id: 'long2' }))).toMatchObject({ status: 'applied' })
+    expect(await colly.record<SubhireOrder>('subhireOrder', 'long1')).toMatchObject({
+      projectId: null,
+      supplier: 'Murt Hire',
+      number: 1,
+      inDay: '2026-12-10',
+      backDay: '2027-01-20',
+    })
+    // Its days can move, not go.
+    expect(await colly.send('subhireOrder.update', { id: 'long1', backDay: null })).toMatchObject({
+      status: 'rejected',
+      reason: { message: 'A sub-hire for several shows needs the day it comes in and the day it goes back.' },
+    })
+    expect(await colly.send('subhireOrder.update', { id: 'long1', backDay: '2027-01-27', status: 'confirmed' })).toMatchObject({ status: 'applied' })
+    expect(await colly.send('subhireOrder.count', { id: 'long1', stage: 'in', lines: [{ modelId: 'spiider', qty: 4 }] })).toMatchObject({ status: 'applied' })
+    expect(await colly.send('subhireOrder.count', { id: 'long1', stage: 'out', lines: [{ modelId: 'spiider', qty: 2 }] })).toMatchObject({
+      status: 'rejected',
+      reason: { message: "The kit on PO 0001 goes out and comes back with each job's own kit, on its pick list." },
+    })
+    expect(await colly.send('subhireOrder.count', { id: 'long1', stage: 'returned', lines: [{ modelId: 'spiider', qty: 4 }] })).toMatchObject({
+      status: 'applied',
+    })
+    // Printed with its own number as our reference.
+    expect((await orderSheetFor(db.reads, 'long1', true, '2026-12-08'))!.jobName).toBe('PO 0001')
+  })
+
   it('shows a job what it hires from each supplier against the order, what differs, and the cost a quote line takes from it', async () => {
     const { app, colly } = await office()
     await colly.send('phase.add', { id: 'show', projectId: 'kormac', name: 'Show', start: '2026-12-15', end: '2026-12-15', venueId: null, notes: '' })
