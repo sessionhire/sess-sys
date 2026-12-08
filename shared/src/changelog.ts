@@ -28,7 +28,7 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
-    version: '1.307.0',
+    version: '1.306.0',
     date: '2026-12-08',
     title: 'Suppliers we hire kit in from',
     what: "Stock › Suppliers lists everyone we hire kit in from, with who to ring, where their kit is collected from, their website and what we usually hire from them, and the jobs we hired from them for. A supplier typed on a job's kit shows there too, as only a name, until someone adds its details. Renaming a supplier renames it on the jobs, and every From box suggests from the list. The app contacts nobody.",
