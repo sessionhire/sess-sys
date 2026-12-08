@@ -20,6 +20,20 @@ heads and kept when lines change, cancel and take away, merged jobs and combined
 products, the PDF, and the device's view of a job; the change-parity cases; a
 browser test on a phone and a desk.
 
+## 8 December 2026: photos of damage on the statement (step 2 of 3, part 2)
+
+Damage or loss that came back from a job can have photos ([ADR 0252](adr/0252-damage-and-loss-statement.md)):
+Add a photo under its line on the job's Damage and loss card, or on the fault
+on the kit's page. They're the job's photos, kept the same way, but with the
+fault they show, so they never appear in the job's Photos or Jobs › Photos.
+The statement prints them under the charges, three to a row with what each
+shows, from their small copies (at most 24).
+
+Checked: a server test puts up a photo of a fault and one of the show, turns
+down a fault from another job, and prints the statement with the photo; the
+faults browser test adds a photo to the blown speaker's line. Sample PDF
+looked at.
+
 ## 8 December 2026: suppliers, the first step of sub-hire (step 1 of 4)
 
 Colly picked sub-hire as a process from the gap analysis (gap 4, A5), in four

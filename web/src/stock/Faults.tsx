@@ -31,6 +31,7 @@ import { numberLabel } from './common.tsx'
 import { Heading } from '../Icon.tsx'
 import { inKitOf, Narrowed, useMyKitDepartment, useNarrowed } from '../Narrowed.tsx'
 import { useUnderTop } from '../useUnderTop.ts'
+import { FaultPhotos } from './FaultPhotos.tsx'
 
 /**
  * Faults and missing kit (ADR 0018): reporting damage or kit that's
@@ -276,6 +277,8 @@ function FaultItem({ f, linked = false }: { f: FaultView; linked?: boolean }) {
           <b>Repair notes:</b> {f.repair}
         </p>
       )}
+      {/* Damage or loss on a job is photographed for the client's statement (ADR 0252, step 2). */}
+      {f.job && !editing && <FaultPhotos faultId={f.id} jobId={f.job.id} what={faultWhat(f)} />}
       {!maySort ? null : editing ? (
         <EditFault f={f} onDone={() => setEditing(false)} />
       ) : closing ? (

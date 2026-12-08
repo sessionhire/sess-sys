@@ -28,6 +28,7 @@ import { getAsset, getModel } from '../stock/store.ts'
 import { sendPdf } from './email-routes.ts'
 import { spanOf } from './quote-email.ts'
 import { damageChargesFor, getDamageStatement } from './store.ts'
+import { FileGone, FileLocked, type DocumentFiles } from '../documents/files.ts'
 import { BRAND, drawable, FAINT, INK, MUTED, PANEL, readFaces, RULE } from './quote-pdf.ts'
 
 /**
@@ -47,6 +48,8 @@ export interface DamageSheet {
   today: string
   /** Whether VAT is added to the charges. */
   vat: boolean
+  /** Photos of the damage (step 2), in the order of the lines, each with what it shows: their small copies. */
+  photos?: { what: string; data: Buffer }[]
   logo?: { data: Buffer; type: string }
 }
 
@@ -94,7 +97,30 @@ export async function damageFaultsOf(q: Queryable, projectId: string): Promise<D
 }
 
 /** Everything the statement shows; undefined when the job isn't there or nothing on it came back wrong. */
-export async function damageSheetFor(q: Queryable, projectId: string, today: string): Promise<DamageSheet | undefined> {
+/** How many photos a statement prints, so a job with a lot of damage still makes a PDF that goes by email. */
+export const DAMAGE_PHOTOS_PRINTED = 24
+
+/** The photos of the job's damage that are on its lines, in the lines' order, as their small copies; those that can't be read are left out. */
+async function damagePhotosOf(q: Queryable, files: DocumentFiles | undefined, projectId: string, lines: Damage['lines']) {
+  if (!files?.on) return []
+  const { rows } = await q.query<{ fault_id: string; thumb_key: string }>(
+    'SELECT fault_id, thumb_key FROM job_photos WHERE project_id = $1 AND fault_id IS NOT NULL ORDER BY added_at, id',
+    [projectId],
+  )
+  const order = new Map(lines.map((l, i) => [l.faultId, i]))
+  const kept = rows.filter((r) => order.has(r.fault_id)).sort((a, b) => order.get(a.fault_id)! - order.get(b.fault_id)!)
+  const out: { what: string; data: Buffer }[] = []
+  for (const r of kept.slice(0, DAMAGE_PHOTOS_PRINTED)) {
+    try {
+      out.push({ what: lines[order.get(r.fault_id)!]!.what, data: await files.read(r.thumb_key) })
+    } catch (err) {
+      if (!(err instanceof FileGone || err instanceof FileLocked)) throw err
+    }
+  }
+  return out
+}
+
+export async function damageSheetFor(q: Queryable, projectId: string, today: string, files?: DocumentFiles): Promise<DamageSheet | undefined> {
   const project = await getProject(q, projectId)
   if (!project) return undefined
   const damage = damageOf(await damageFaultsOf(q, projectId))
@@ -106,7 +132,8 @@ export async function damageSheetFor(q: Queryable, projectId: string, today: str
     spanOf(q, projectId),
     getDamageStatement(q, projectId),
   ])
-  return { damage, job: { name: project.name, span, venue: venue ?? undefined, client: client ?? undefined }, office, today, vat: !!statement?.vat }
+  const photos = await damagePhotosOf(q, files, projectId, damage.lines)
+  return { damage, job: { name: project.name, span, venue: venue ?? undefined, client: client ?? undefined }, office, today, vat: !!statement?.vat, photos }
 }
 
 /** 15 mm at the sides; the foot keeps the bottom 22 mm for the letterhead, as on the quote. */
@@ -299,7 +326,34 @@ export function damagePdf(d: DamageSheet): Promise<Buffer> {
   const closing = `Amounts are in euro. Replacement value is what one of each costs to replace, times how many; the charge is what we ask for it${d.vat ? '' : ', with no VAT added'}.${reach ? ` Questions: ${reach}.` : ''}`
   y += 10
   room(tall(closing, width, { size: SMALL }) + 4, false)
-  put(closing, left, y, width, { size: SMALL, color: FAINT })
+  y += put(closing, left, y, width, { size: SMALL, color: FAINT })
+
+  // Photos of the damage, three to a row, each with what it shows under it.
+  const photos = d.photos ?? []
+  if (photos.length) {
+    const gap = 10
+    const perRow = 3
+    const w = (width - gap * (perRow - 1)) / perRow
+    const h = w * 0.75
+    y += 20
+    room(16 + h + 30, false)
+    y += label('Photos', left, y, width) + 6
+    for (let i = 0; i < photos.length; i += perRow) {
+      const row = photos.slice(i, i + perRow)
+      const capH = Math.max(...row.map((p) => tall(p.what, w, { size: SMALL })))
+      room(h + 4 + capH + gap, false)
+      row.forEach((p, j) => {
+        const x = left + j * (w + gap)
+        try {
+          doc.image(p.data, x, y, { fit: [w, h], align: 'center', valign: 'center' })
+        } catch {
+          // A file pdfkit can't read: its words alone.
+        }
+        put(p.what, x, y + h + 4, w, { size: SMALL, color: MUTED })
+      })
+      y += h + 4 + capH + gap
+    }
+  }
 
   // The letterhead along the foot of every page.
   const address = addressOnOneLine(office?.address)
@@ -336,9 +390,9 @@ export function damagePdf(d: DamageSheet): Promise<Buffer> {
 }
 
 /** The statement, for whoever sees money: it opens to look at, or ?download=1 saves it. */
-export function registerDamageRoutes(app: FastifyInstance, m: { db: Db; logo?: () => Promise<{ data: Buffer; type: string } | undefined>; now?: () => Date }) {
+export function registerDamageRoutes(app: FastifyInstance, m: { db: Db; files?: DocumentFiles; logo?: () => Promise<{ data: Buffer; type: string } | undefined>; now?: () => Date }) {
   app.get<{ Params: { id: string }; Querystring: { download?: string } }>('/api/jobs/:id/damage.pdf', { config: { needs: 'money' } }, async (req, reply) => {
-    const sheet = await damageSheetFor(m.db.reads, req.params.id.slice(0, 64), irishToday(m.now?.()))
+    const sheet = await damageSheetFor(m.db.reads, req.params.id.slice(0, 64), irishToday(m.now?.()), m.files)
     if (!sheet) return reply.code(404).send({ error: 'Nothing on that job came back damaged or missing.' })
     const logo = await m.logo?.().catch(() => undefined)
     return sendPdf(

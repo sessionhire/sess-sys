@@ -19,6 +19,7 @@ import {
 import { useState, type FormEvent } from 'react'
 import { Refusal, useAct } from '../act.tsx'
 import { GetFile } from '../GetFile.tsx'
+import { FaultPhotos } from '../stock/FaultPhotos.tsx'
 import { Heading } from '../Icon.tsx'
 import { serverUrl } from '../server.ts'
 import { client } from '../sync.ts'
@@ -67,7 +68,7 @@ export function DamageCard({ job, view }: { job: JobView; view: View }) {
       </p>
       <ul className="damage-lines">
         {damage.lines.map((l) => (
-          <DamageRow key={l.faultId} l={l} href={hrefOf(faults, l)} />
+          <DamageRow key={l.faultId} l={l} jobId={job.id} href={hrefOf(faults, l)} />
         ))}
       </ul>
       <VatSwitch projectId={job.id} on={vat} sums={sums} />
@@ -122,7 +123,7 @@ function chargeWords(l: DamageLine): string {
   return money(l.askedCents)
 }
 
-function DamageRow({ l, href }: { l: DamageLine; href: string }) {
+function DamageRow({ l, jobId, href }: { l: DamageLine; jobId: string; href: string }) {
   const [changing, setChanging] = useState(false)
   return (
     <li aria-label={l.what}>
@@ -143,6 +144,7 @@ function DamageRow({ l, href }: { l: DamageLine; href: string }) {
         </span>
       </div>
       {changing && <ChargeForm l={l} onDone={() => setChanging(false)} />}
+      <FaultPhotos faultId={l.faultId} jobId={jobId} what={l.what} />
     </li>
   )
 }

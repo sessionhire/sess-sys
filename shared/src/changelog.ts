@@ -28,12 +28,20 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
-    version: '1.308.0',
+    version: '1.309.0',
     date: '2026-12-08',
     title: 'Orders to suppliers',
     what: "A job's Kit tab has a Sub-hire card: for each supplier we hire from, what the job needs from them and its order. Make the order in one press, with the days the kit is with us and goes back, and the price agreed for each line if you see money. Mark it ordered, then confirmed with their reference, and download it as a purchase order on our letterhead to send them yourself. If the kit changes after, the card says what differs and puts the order right. On the quote, a hired-in line offers the agreed price as its cost. The app sends nothing to suppliers.",
     prs: [557],
     adrs: [254],
+  },
+  {
+    version: '1.308.0',
+    date: '2026-12-08',
+    title: 'Photos of damage, on the statement',
+    what: "Damage or loss that came back from a job can now have photos: Add a photo under the line on the job's Damage and loss card, or on the fault on the kit's own page. They stay with the fault, not among the photos of the show, and print under the charges on the statement for the client.",
+    prs: [556],
+    adrs: [252],
   },
   {
     version: '1.307.0',

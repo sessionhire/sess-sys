@@ -793,7 +793,7 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   // What each product has earned from hire (ADR 0249), for whoever sees money.
   registerEarningsRoutes(app, { db })
   // A job's damage and loss statement as a PDF (ADR 0252), for whoever sees money.
-  registerDamageRoutes(app, { db, logo: () => readLogo(db.reads, documents) })
+  registerDamageRoutes(app, { db, files: documents, logo: () => readLogo(db.reads, documents) })
   registerOrderRoutes(app, { db, logo: () => readLogo(db.reads, documents) })
   // The public Apply page (ADR 0190): anyone can apply to join the crew, while the office has it on.
   registerJoin(app, db, { onChange: () => void poke(), paymentKey })

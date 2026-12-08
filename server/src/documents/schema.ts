@@ -87,6 +87,12 @@ const MIGRATIONS: string[] = [
   ALTER TABLE attachments ADD CONSTRAINT attachments_client_office CHECK (client_id IS NULL OR NOT crew);
   CREATE INDEX IF NOT EXISTS attachments_project ON attachments (project_id);
   `,
+  // A photo of damage or loss on a job (ADR 0252, step 2): kept with the fault it shows, for the damage statement, and out
+  // of the job's Photos. No reference to faults, whose module may come later; the route checks it's that job's fault.
+  `
+  ALTER TABLE job_photos ADD COLUMN IF NOT EXISTS fault_id text;
+  CREATE INDEX IF NOT EXISTS job_photos_fault ON job_photos (fault_id) WHERE fault_id IS NOT NULL;
+  `,
 ]
 
 export const DOCUMENTS: Module = { versionTable: 'documents_schema_version', migrations: MIGRATIONS }

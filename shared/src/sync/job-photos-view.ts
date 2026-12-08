@@ -13,10 +13,12 @@ export interface JobPhotoView extends JobPhoto {
 }
 
 export interface JobPhotosView {
-  /** Every photo, in the order they were put up. */
+  /** Every photo of a show, in the order they were put up: not those of damage, which are the fault's. */
   all: readonly JobPhotoView[]
   /** A job's, in the order they were put up, which is the order of the show. */
   of(jobId: string): JobPhotoView[]
+  /** Photos of a fault's damage or loss (ADR 0252, step 2), in the order they were put up. */
+  ofFault(faultId: string): JobPhotoView[]
   /** The tags in use, the most used first, each with how many photos have it. */
   tags: readonly { tag: string; count: number }[]
 }
@@ -43,7 +45,16 @@ export function jobPhotosView(entities: { jobPhoto?: Record<string, JobPhoto> },
   }
 
   // Every order ends on the id, so two devices agree.
-  const photos = [...all.values()].sort((a, b) => a.addedAt.localeCompare(b.addedAt) || a.id.localeCompare(b.id))
+  const sorted = [...all.values()].sort((a, b) => a.addedAt.localeCompare(b.addedAt) || a.id.localeCompare(b.id))
+  // A photo of damage is the fault's, not the show's.
+  const photos = sorted.filter((p) => !p.faultId)
+  const byFault = new Map<string, JobPhotoView[]>()
+  for (const p of sorted) {
+    if (!p.faultId) continue
+    const list = byFault.get(p.faultId)
+    if (list) list.push(p)
+    else byFault.set(p.faultId, [p])
+  }
   const byJob = new Map<string, JobPhotoView[]>()
   const counts = new Map<string, { tag: string; count: number }>()
   for (const p of photos) {
@@ -58,5 +69,5 @@ export function jobPhotosView(entities: { jobPhoto?: Record<string, JobPhoto> },
     }
   }
   const tags = [...counts.values()].sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag))
-  return { all: photos, of: (jobId) => byJob.get(jobId) ?? [], tags }
+  return { all: photos, of: (jobId) => byJob.get(jobId) ?? [], ofFault: (faultId) => byFault.get(faultId) ?? [], tags }
 }
