@@ -1,4 +1,4 @@
-import { costAfter, countAfter, gotTotals, orderNumber, roleSeesMoney, supplierKey, type CommandArgs, type CommandName } from '@sh/shared'
+import { costAfter, countAfter, gotTotals, LONG_NEEDS_DAYS, orderNumber, roleSeesMoney, supplierKey, type CommandArgs, type CommandName } from '@sh/shared'
 import { emit, emitRemoved, Refused, type Ctx } from '../kernel.ts'
 import { getProject } from '../projects/store.ts'
 import { getKitLine } from '../stock/kit.ts'
@@ -90,10 +90,12 @@ async function standing(ctx: Ctx, projectId: string, supplier: string, notId: st
 export const orderHandlers: { [N in OrderCommand]: OrderHandler<N> } = {
   async 'subhireOrder.create'(ctx, a) {
     if (await getOrder(ctx.tx, a.id)) return
-    if (!(await getProject(ctx.tx, a.projectId))) throw new Refused({ code: 'not-found', message: "That job isn't here any more." })
+    // A sub-hire over several shows (ADR 0258) is for no one job, so any number of them can stand to one supplier.
+    if (a.projectId !== null && !(await getProject(ctx.tx, a.projectId))) throw new Refused({ code: 'not-found', message: "That job isn't here any more." })
+    if (a.projectId === null && (!a.inDay || !a.backDay)) throw new Refused({ code: 'invalid', message: LONG_NEEDS_DAYS })
     const supplier = tidy(a.supplier)
     await linesFit(ctx, a.lines)
-    await standing(ctx, a.projectId, supplier, a.id)
+    if (a.projectId !== null) await standing(ctx, a.projectId, supplier, a.id)
     const { rows } = await ctx.tx.query<{ last: number }>(
       `INSERT INTO subhire_numbers (id, last) VALUES ('order', 1) ON CONFLICT (id) DO UPDATE SET last = subhire_numbers.last + 1 RETURNING last`,
     )
@@ -119,9 +121,10 @@ export const orderHandlers: { [N in OrderCommand]: OrderHandler<N> } = {
         message: `${(t.in - t.returned).toLocaleString('en-IE')} of ${o.supplier}'s kit on ${orderNumber(o.number)} hasn't gone back to them yet. Send it back before cancelling.`,
       })
     const supplier = a.supplier !== undefined ? tidy(a.supplier) : o.supplier
-    if (a.supplier !== undefined && supplierKey(supplier) !== supplierKey(o.supplier)) await standing(ctx, o.projectId, supplier, o.id)
+    if (o.projectId !== null && a.supplier !== undefined && supplierKey(supplier) !== supplierKey(o.supplier)) await standing(ctx, o.projectId, supplier, o.id)
     const inDay = a.inDay !== undefined ? a.inDay : o.inDay
     const backDay = a.backDay !== undefined ? a.backDay : o.backDay
+    if (o.projectId === null && (!inDay || !backDay)) throw new Refused({ code: 'invalid', message: LONG_NEEDS_DAYS })
     if (inDay && backDay && inDay > backDay) throw new Refused({ code: 'invalid', message: 'The kit goes back on or after the day it comes in.' })
     let kept = o.kept
     if (a.lines) {

@@ -83,6 +83,10 @@ export interface SubhireView {
   job(jobId: string): JobSubhire
   /** Every job that hires anything in, or has an order: what Stock › Sub-hire works from (ADR 0256). */
   jobIds: string[]
+  /** Sub-hires over several shows, not tied to one job (ADR 0258), not cancelled, soonest in first. */
+  long: OrderView[]
+  /** The sub-hires over several shows sent to the supplier whose days meet a job's. */
+  longFor(jobId: string): OrderView[]
 }
 
 type Tables = { [E in keyof SubhireEntities]: Record<string, SubhireEntities[E]> }
@@ -93,20 +97,17 @@ export function costAfter(lines: readonly { modelId: string; cents?: number | nu
   return lines.map((l) => ({ modelId: l.modelId, cents: l.cents !== undefined ? l.cents : (had.get(l.modelId) ?? null) }))
 }
 
-export function subhireView(
+/** The orders on the device's copy with the changes still waiting to go, and, on a device sent money, their prices. */
+export function ordersOf(
   entities: Partial<Tables>,
   outbox: readonly (Mutation & { appliedSeq?: number })[],
   cursor: number,
-  jobs: JobsView,
-  kit: KitView,
-  warehouse: WarehouseView,
-  suppliers: SuppliersView,
   sentMoney: boolean,
-): SubhireView {
+): { orders: Map<string, SubhireOrder & { pending: boolean }>; costs: Map<string, SubhireOrderCost> } {
   const orders = new Map<string, SubhireOrder & { pending: boolean }>()
   const costs = new Map<string, SubhireOrderCost>()
   for (const o of Object.values(entities.subhireOrder ?? {})) orders.set(o.id, { ...o, pending: false })
-  for (const c of Object.values(entities.subhireOrderCost ?? {})) costs.set(c.id, c)
+  if (sentMoney) for (const c of Object.values(entities.subhireOrderCost ?? {})) costs.set(c.id, c)
   for (const m of outbox) {
     if (m.appliedSeq !== undefined && m.appliedSeq <= cursor) continue
     switch (m.name) {
@@ -166,6 +167,20 @@ export function subhireView(
       }
     }
   }
+  return { orders, costs }
+}
+
+export function subhireView(
+  entities: Partial<Tables>,
+  outbox: readonly (Mutation & { appliedSeq?: number })[],
+  cursor: number,
+  jobs: JobsView,
+  kit: KitView,
+  warehouse: WarehouseView,
+  suppliers: SuppliersView,
+  sentMoney: boolean,
+): SubhireView {
+  const { orders, costs } = ordersOf(entities, outbox, cursor, sentMoney)
 
   const models = new Map<string, ModelView>()
   for (const m of warehouse.models) models.set(m.id, m)
@@ -191,7 +206,7 @@ export function subhireView(
       got: o.got ?? [],
       totals: gotTotals({ lines: o.lines, got: o.got ?? [] }),
       extra,
-      job: jobOf.get(o.projectId),
+      job: o.projectId ? jobOf.get(o.projectId) : undefined,
       from: suppliers.named(o.supplier),
       lines,
       priced: sentMoney,
@@ -201,7 +216,11 @@ export function subhireView(
   views.sort((a, b) => (a.number === null ? 0 : 1) - (b.number === null ? 0 : 1) || (b.number ?? 0) - (a.number ?? 0) || a.id.localeCompare(b.id))
   const byId = new Map(views.map((v) => [v.id, v]))
   const byJob = new Map<string, OrderView[]>()
-  for (const v of views) byJob.set(v.projectId, [...(byJob.get(v.projectId) ?? []), v])
+  for (const v of views) if (v.projectId) byJob.set(v.projectId, [...(byJob.get(v.projectId) ?? []), v])
+  // Sub-hires over several shows (ADR 0258), not cancelled, soonest in first.
+  const long = views
+    .filter((v) => v.projectId === null && v.status !== 'cancelled')
+    .sort((a, b) => (a.inDay ?? '').localeCompare(b.inDay ?? '') || a.id.localeCompare(b.id))
 
   const jobSubhire = (jobId: string): JobSubhire => {
     const lines = kit.byJob.get(jobId) ?? []
@@ -248,7 +267,11 @@ export function subhireView(
   const jobIds = [
     ...new Set([...[...kit.byJob].filter(([, ls]) => ls.some((l) => l.subhireQty > 0 && l.supplier.trim())).map(([id]) => id), ...byJob.keys()]),
   ].filter((id) => jobOf.has(id))
-  return { orders: views, of: (id) => byId.get(id), job: jobSubhire, jobIds }
+  const longFor = (jobId: string) => {
+    const span = jobOf.get(jobId)?.span
+    return span ? long.filter((o) => o.status !== 'draft' && o.inDay! <= span.end && o.backDay! >= span.start) : []
+  }
+  return { orders: views, of: (id) => byId.get(id), job: jobSubhire, jobIds, long, longFor }
 }
 
 /**
@@ -269,7 +292,8 @@ export const SUBHIRE_PHASE_LABELS: Record<SubhirePhase, string> = {
 }
 
 export interface SubhireRow {
-  job: JobView
+  /** Undefined for a sub-hire over several shows (ADR 0258). */
+  job: JobView | undefined
   s: JobSupplier
   phase: SubhirePhase
   /** The day it's due by: the job's first day to order or confirm, the order's day in, the job's first day while it's with us, its last day out, the day back. */
@@ -301,6 +325,27 @@ export function subhireRows(view: SubhireView, jobs: JobsView, today: string): S
       else [phase, due] = ['done', o.backDay ?? job.span?.end]
       rows.push({ job, s, phase, due, late: phase !== 'done' && !!due && due < today })
     }
+  }
+  // Sub-hires over several shows (ADR 0258): with us from the day in to the day back, then due back to them.
+  for (const o of view.long) {
+    const t = o.totals
+    let phase: SubhirePhase
+    let due: string | undefined
+    if (o.status === 'draft') [phase, due] = ['order', o.inDay ?? undefined]
+    else if (t.in === 0) [phase, due] = [o.status === 'ordered' ? 'confirm' : 'in', o.inDay ?? undefined]
+    else if (t.in > t.returned) [phase, due] = o.backDay && o.backDay > today ? ['here', o.backDay] : ['back', o.backDay ?? undefined]
+    else [phase, due] = ['done', o.backDay ?? undefined]
+    const s: JobSupplier = {
+      key: supplierKey(o.supplier),
+      name: o.from?.name ?? o.supplier,
+      from: o.from,
+      wanted: o.lines.map((l) => ({ modelId: l.modelId, model: l.model, qty: l.qty })),
+      order: o,
+      cancelled: [],
+      differs: [],
+      span: o.inDay && o.backDay ? { start: o.inDay, end: o.backDay } : undefined,
+    }
+    rows.push({ job: undefined, s, phase, due, late: phase !== 'done' && phase !== 'here' && !!due && due < today })
   }
   return rows
 }
@@ -339,12 +384,15 @@ export function agreedCost(
   return { cents: Math.round((line.cents * qty) / line.qty), order }
 }
 
+/** What Stock › Sub-hire says in place of a job's name for a sub-hire over several shows (ADR 0258). */
+export const LONG_NAME = 'Several shows'
+
 /** Stock › Sub-hire's order and filters (ADR 0256): soonest due first, what still needs doing unless asked otherwise. */
 const dueFirst = (a: SubhireRow, b: SubhireRow) => (a.due ? 0 : 1) - (b.due ? 0 : 1) || (a.due ?? '').localeCompare(b.due ?? '') || byName(a.s.name, b.s.name)
 export const SUBHIRE_ROW_SORTS: readonly ListSort<SubhireRow>[] = [
   { key: 'due', label: 'Soonest due first', compare: dueFirst },
   { key: 'supplier', label: 'Supplier, A to Z', compare: (a, b) => byName(a.s.name, b.s.name) || dueFirst(a, b) },
-  { key: 'job', label: 'Job, A to Z', compare: (a, b) => byName(a.job.name, b.job.name) || dueFirst(a, b) },
+  { key: 'job', label: 'Job, A to Z', compare: (a, b) => byName(a.job?.name ?? LONG_NAME, b.job?.name ?? LONG_NAME) || dueFirst(a, b) },
 ]
 export const SUBHIRE_ROW_FILTERS: readonly ListFilter<SubhireRow>[] = [
   {

@@ -75,7 +75,11 @@ export type SubhireGot = z.infer<typeof subhireGot>
 
 export const subhireOrder = z.object({
   id,
-  projectId: id,
+  /**
+   * The job it's for; null for a sub-hire over several shows (ADR 0258), made from Stock › Sub-hire, whose kit counts as
+   * ours from the day it comes in to the day it goes back, so it always has both days.
+   */
+  projectId: id.nullable(),
   /** The supplier, by name, as a job's kit names them (ADR 0253). */
   supplier: needed(SUPPLIER_NAME_LENGTH, 'The supplier', 'The supplier'),
   /** Given by the server as the order is made; null on a device until then. */
@@ -114,6 +118,9 @@ export const SUBHIRE_MONEY_ENTITY_NAMES = ['subhireOrderCost'] as const
 /** A line as a change gives it: a price only from those who see money; left out, the price stays as it was. */
 const lineIn = subhireOrderLine.extend({ cents: whole(0, SUBHIRE_MAX_CENTS, 'The price').nullable().optional() })
 
+/** A sub-hire for several shows says when its kit is ours (ADR 0258). */
+export const LONG_NEEDS_DAYS = 'A sub-hire for several shows needs the day it comes in and the day it goes back.'
+
 const datesInOrder = [
   (o: { inDay?: string | null; backDay?: string | null }) => !o.inDay || !o.backDay || o.inDay <= o.backDay,
   { message: 'The kit goes back on or after the day it comes in.' },
@@ -124,7 +131,8 @@ export const subhireCommandSchemas = {
   'subhireOrder.create': z
     .object({
       id,
-      projectId: id,
+      /** Null for a sub-hire over several shows (ADR 0258). */
+      projectId: id.nullable(),
       supplier: subhireOrder.shape.supplier,
       delivery: z.enum(SUBHIRE_DELIVERY),
       inDay: day.nullable(),
@@ -132,7 +140,8 @@ export const subhireCommandSchemas = {
       lines: z.array(lineIn).min(1, 'An order needs something on it.').max(SUBHIRE_LINES, `Up to ${SUBHIRE_LINES} lines on an order.`),
       notes: subhireOrder.shape.notes,
     })
-    .refine(...datesInOrder),
+    .refine(...datesInOrder)
+    .refine((o) => o.projectId !== null || (!!o.inDay && !!o.backDay), { message: LONG_NEEDS_DAYS }),
   /** Only what's named changes. */
   'subhireOrder.update': z
     .object({
@@ -178,11 +187,14 @@ export const noneGot = (modelId: string): SubhireGot => ({ modelId, in: 0, out: 
  * in, more back than went out, or more back to them than came in. `name` says a product as a person knows it.
  */
 export function countAfter(
-  order: Pick<SubhireOrder, 'lines' | 'got' | 'status' | 'number'>,
+  order: Pick<SubhireOrder, 'lines' | 'got' | 'status' | 'number'> & { projectId?: string | null },
   a: { stage: SubhireStage; lines: readonly { modelId: string; qty: number; damaged?: number; note?: string }[] },
   name: (modelId: string) => string,
 ): { got: SubhireGot[] } | { reason: string } {
   if (order.status === 'cancelled') return { reason: `${orderNumber(order.number)} was cancelled, so there's nothing to count on it.` }
+  // A sub-hire over several shows is ours for its days (ADR 0258): it goes out and comes back on each job's own pick list.
+  if (order.projectId === null && (a.stage === 'out' || a.stage === 'back'))
+    return { reason: `The kit on ${orderNumber(order.number)} goes out and comes back with each job's own kit, on its pick list.` }
   const got = new Map(order.got.map((g) => [g.modelId, { ...g }]))
   const on = new Set([...order.lines.map((l) => l.modelId), ...got.keys()])
   for (const l of a.lines) {
@@ -257,6 +269,34 @@ export function subhireWanted(
     const s = out.get(k) ?? { supplier: l.supplier.trim().replace(/\s+/g, ' '), lines: new Map<string, number>() }
     s.lines.set(l.modelId, (s.lines.get(l.modelId) ?? 0) + l.subhireQty)
     out.set(k, s)
+  }
+  return out
+}
+
+/**
+ * A sub-hire over several shows (ADR 0258): its kit is ours from the day it comes in to the day it goes back, once it's
+ * gone to them and until it's all gone back. How many of each product: what came in less what went back, once any of it
+ * has come in; what was ordered until then. Nothing while it isn't sent yet, or once cancelled.
+ */
+export interface HiredIn {
+  orderId: string
+  number: number | null
+  supplier: string
+  modelId: string
+  qty: number
+  start: string
+  end: string
+}
+
+export function hiredIn(order: Pick<SubhireOrder, 'id' | 'projectId' | 'status' | 'number' | 'supplier' | 'inDay' | 'backDay' | 'lines' | 'got'>): HiredIn[] {
+  if (order.projectId !== null || !order.inDay || !order.backDay) return []
+  if (order.status !== 'ordered' && order.status !== 'confirmed') return []
+  const got = new Map((order.got ?? []).map((g) => [g.modelId, g]))
+  const out: HiredIn[] = []
+  for (const modelId of new Set([...order.lines.map((l) => l.modelId), ...got.keys()])) {
+    const g = got.get(modelId)
+    const qty = g && g.in > 0 ? Math.max(0, g.in - g.returned) : (order.lines.find((l) => l.modelId === modelId)?.qty ?? 0)
+    if (qty > 0) out.push({ orderId: order.id, number: order.number, supplier: order.supplier, modelId, qty, start: order.inDay, end: order.backDay })
   }
   return out
 }

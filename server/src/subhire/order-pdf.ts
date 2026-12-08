@@ -48,13 +48,17 @@ export async function orderSheetFor(q: Queryable, id: string, priced: boolean, t
   const o = await getOrder(q, id)
   if (!o) return undefined
   const { kept, ...order } = o
-  const [project, supplier, office] = await Promise.all([getProject(q, o.projectId), supplierNamed(q, o.supplier, ''), getSetting(q, OFFICE_SETTING_ID)])
+  const [project, supplier, office] = await Promise.all([
+    o.projectId ? getProject(q, o.projectId) : undefined,
+    supplierNamed(q, o.supplier, ''),
+    getSetting(q, OFFICE_SETTING_ID),
+  ])
   const lines = []
   for (const l of kept) {
     const model = await getModel(q, l.modelId)
     lines.push({ what: shownName(model) ?? 'A product since removed', code: model?.code ?? '', qty: l.qty, cents: l.cents })
   }
-  return { order, supplier, jobName: project?.name ?? '', lines, priced, office, today }
+  return { order, supplier, jobName: project?.name ?? (o.projectId ? '' : orderNumber(o.number)), lines, priced, office, today }
 }
 
 const SIDE = 42.5

@@ -450,7 +450,7 @@ export function describe(command: string, a: Data, look: Look, left?: Data, from
       return `Took ${text(look('supplier', a.id)?.name, 'a supplier')} off the suppliers list`
     // Orders to suppliers (ADR 0254).
     case 'subhireOrder.create':
-      return `Made an order to ${text(String(a.supplier ?? '').trim().replace(/\s+/g, ' '), 'a supplier')} for ${job(a.projectId)}`
+      return `Made an order to ${text(String(a.supplier ?? '').trim().replace(/\s+/g, ' '), 'a supplier')} for ${a.projectId ? job(a.projectId) : 'several shows'}`
     case 'subhireOrder.update': {
       const o = look('subhireOrder', a.id)
       const which = `${orderNumber(typeof o?.number === 'number' ? o.number : null)} to ${text(o?.supplier, 'a supplier')}`
