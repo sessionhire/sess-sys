@@ -494,6 +494,10 @@ const CASES: Case[] = [
   c('supplier.upsert', { id: 'murt', name: '  Murt   Hire ', contacts: [{ name: 'Ciarán Murphy', role: 'Hire desk', email: null, phone: '+353 87 123 4567' }], address: ' Unit 4\nDublin 12 ', website: 'murt.example', hires: ' Hazers ', notes: ' Collect before 4 ' }),
   c('supplier.upsert', { id: 'murt', name: 'Murt Hire', contacts: [], address: '', website: '', hires: '', notes: '' }, { as: 'renamed', before: [m('supplier.upsert', { id: 'murt', name: 'Murt', contacts: [], address: '', website: '', hires: '', notes: '' })] }),
   c('supplier.remove', { id: 'murt' }, { before: [m('supplier.upsert', { id: 'murt', name: 'Murt', contacts: [], address: '', website: '', hires: '', notes: '' })] }),
+  // Orders to suppliers (ADR 0254): the server gives the number.
+  c('subhireOrder.create', { id: 'po', projectId: 'gala', supplier: ' Murt   Hire ', delivery: 'collect', inDay: '2026-09-11', backDay: '2026-09-14', lines: [{ modelId: 'y10p', qty: 2, cents: 12000 }], notes: ' Back gate ' }, { ignore: ['number'] }),
+  c('subhireOrder.update', { id: 'po', lines: [{ modelId: 'y10p', qty: 3 }], status: 'confirmed', supplierRef: ' MH-1 ', inDay: '2026-09-10' }, { as: 'confirmed, price kept', before: [m('subhireOrder.create', { id: 'po', projectId: 'gala', supplier: 'Murt Hire', delivery: 'deliver', inDay: null, backDay: null, lines: [{ modelId: 'y10p', qty: 2, cents: 12000 }], notes: '' })] }),
+  c('subhireOrder.remove', { id: 'po' }, { before: [m('subhireOrder.create', { id: 'po', projectId: 'gala', supplier: 'Murt Hire', delivery: 'deliver', inDay: null, backDay: null, lines: [{ modelId: 'y10p', qty: 2, cents: 12000 }], notes: '' })] }),
   // The purchase list (ADR 0077).
   c('purchase.ask', { id: 'nl4t', title: '  NL4T connectors ', details: '20', link: 'thomann.de/ie/nl4t.htm', department: 'audio', by: 'aoife' }),
   c('purchase.update', { id: 'nl4t', details: '24, and 4 spare', link: '' }, { before: [m('purchase.ask', { id: 'nl4t', title: 'NL4T connectors', details: '20', link: '', department: 'Audio', by: 'aoife' })] }),

@@ -1,5 +1,7 @@
 import {
   NO_CHARGE,
+  agreedCost,
+  orderNumber,
   changesFromJob,
   reducedCharge,
   dayLabel,
@@ -520,6 +522,12 @@ export function Draft({ q, view, job, onPrint, printing }: { q: QuoteView; view:
   const boss = useAccess().can('money')
   const ownPct = m.quoting.ownKitCostPct
   const costOf = (l: QuoteLine) => lineCostOf(l, l.kind === 'crew' ? m.bookedRate(job.id, l) : undefined, ownPct)
+  // The price agreed on the job's order to a line's supplier (ADR 0254), offered as what the hired-in part costs.
+  const hiredIn = boss ? view.subhire.job(job.id) : undefined
+  const agreedOn = (l: LineDraft) => {
+    const a = hiredIn && agreedCost(hiredIn, l.supplier, l.modelId, Number(l.subhire) || 0)
+    return a ? { cents: a.cents, from: `${orderNumber(a.order.number)} to ${a.order.supplier}` } : undefined
+  }
   const margin = quoteMargin(totals.net, all.map(costOf), ownKitUncosted(all, ownPct))
   // How each kit line's margin stands against what its product should make (ADR 0188), on its discount box.
   const markOf = (l: QuoteLine) => {
@@ -1184,6 +1192,7 @@ export function Draft({ q, view, job, onPrint, printing }: { q: QuoteView; view:
           cost={cost}
           boss={boss}
           suppliers={view.suppliers.names}
+          agreed={agreedOn(l)}
           wantCost={wantCost}
           included={included || (under.length > 0 && !!l.packageId)}
           onProduct={l.modelId && view.warehouse.models.some((x) => x.id === l.modelId) ? () => setLooking(l.modelId!) : undefined}
