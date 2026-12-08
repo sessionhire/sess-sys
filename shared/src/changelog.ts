@@ -28,7 +28,7 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
-    version: '1.315.2',
+    version: '1.315.1',
     date: '2026-12-08',
     title: 'Plainer words when a job is too near for travel',
     what: "On a quote, the No travel line now reads, for example, \"2 km away. Within 50 km of Dublin City. No crew travel charged.\" The distance and the 50 km still come from the venue and Admin › Company › Travel and subsistence.",
