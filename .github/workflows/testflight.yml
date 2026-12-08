@@ -14,7 +14,8 @@ on:
 permissions:
   contents: read
 
-# One at a time: each run makes a certificate and revokes it again.
+# One at a time: each run makes a certificate and revokes it again, and a
+# team holds only a few at once.
 concurrency:
   group: testflight
   cancel-in-progress: false
