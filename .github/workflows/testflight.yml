@@ -28,7 +28,6 @@ jobs:
       ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
       ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
       ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
-      SIGN_DIR: ${{ runner.temp }}/signing
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -49,6 +48,8 @@ jobs:
       # A new private key on this runner, and a request for a certificate for it.
       - name: Make a signing key
         run: |
+          SIGN_DIR="$RUNNER_TEMP/signing"
+          echo "SIGN_DIR=$SIGN_DIR" >> "$GITHUB_ENV"
           mkdir -p "$SIGN_DIR"
           cd "$SIGN_DIR"
           /usr/bin/openssl req -new -newkey rsa:2048 -nodes -keyout dist.key -out dist.csr -subj "/CN=Session Hire GitHub/O=Session Hire/C=IE"
@@ -139,6 +140,7 @@ jobs:
       - name: Revoke this run's certificate and profile
         if: always()
         run: |
+          [ -n "$SIGN_DIR" ] || exit 0
           node app/ios/scripts/asc.mjs cleanup "$SIGN_DIR" || true
           security delete-keychain "$SIGN_DIR/signing.keychain-db" 2>/dev/null || true
           rm -rf "$SIGN_DIR" ~/.appstoreconnect/private_keys
