@@ -28,12 +28,19 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
-    version: '1.316.1',
+    version: '1.316.2',
     date: '2026-12-08',
     title: 'The iPhone app no longer leaves you in a browser after signing in',
     what: "Signing in with Google from the iPhone app opened the phone's browser and never came back, so the whole app ran inside that browser with its address bar and buttons round it. The app now opens at the same address Google returns to, so signing in closes the browser and you carry on in the app itself. It needs the new build from TestFlight.",
     prs: [567],
     adrs: [112],
+  },
+  {
+    version: '1.316.1',
+    date: '2026-12-08',
+    title: "No date at the top of Home on a phone",
+    what: "On a phone, in the browser or the iPhone app, Home no longer shows today's date at the top: it was cut short and the phone shows the date anyway. On a computer it's still there.",
+    prs: [565],
   },
   {
     version: '1.316.0',
