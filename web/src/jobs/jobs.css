@@ -1602,3 +1602,8 @@ dialog.screen-sheet .screen-answer > h3 { margin: 0; font-size: var(--text-pill)
 .jobs .load .load-weigh { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-space-2); }
 .jobs .load .load-weigh input { width: 6em; }
 .jobs .load .load-weigh .alert { flex-basis: 100%; }
+/* A job's damage and loss (ADR 0252): each line, its state and note under it, its value at the right. */
+.jobs .damage .damage-figure { margin: 0; font-variant-numeric: tabular-nums; }
+.jobs .damage .damage-lines { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--ds-space-2); }
+.jobs .damage .damage-lines li { display: flex; align-items: baseline; justify-content: space-between; gap: var(--ds-space-3); }
+.jobs .damage .damage-value { font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }

@@ -232,6 +232,21 @@ test('damaged and missing kit, reported on return, then fixed, found and written
   await expect(page.getByRole('region', { name: 'Kit' })).toContainText('Short 1')
   await expect(page.getByRole('region', { name: 'Kit' })).toContainText('2 owned and fit to go out (1 damaged, missing or due a test)')
 
+  // What came back wrong, set out for the client (ADR 0252): the speaker found after all isn't on it, and none has a value yet.
+  const statement = page.getByRole('region', { name: 'Damage and loss' })
+  await expect(statement.locator('.damage-figure')).toHaveText('Came back 2 damaged and 1 missing. None of it has a value on the stock list yet.')
+  await expect(statement.locator('.damage-lines li')).toHaveText([
+    `${speakers[0]} ${speaker}Damaged · Blown driverNo value`,
+    `${cable} × 2Damaged · Cut near the plugNo value`,
+    `${cable} × 3Not returnedNo value`,
+  ])
+  await expect(statement.getByRole('link', { name: speakers[1]! })).toHaveCount(0)
+  await statement.scrollIntoViewIfNeeded()
+  await page.screenshot(shot('damage-statement'))
+  const saved = page.waitForEvent('download')
+  await statement.getByRole('button', { name: 'Download the statement' }).click()
+  expect((await saved).suggestedFilename()).toBe(`Damage and loss - ${job}.pdf`)
+
   // Stock's Repairs page.
   await page.goto('/#stock/repairs')
   const repairs = page.getByRole('region', { name: 'Repairs open' })

@@ -1,0 +1,331 @@
+import PDFDocument from 'pdfkit'
+import {
+  addressOnOneLine,
+  damageFileName,
+  damageOf,
+  irishToday,
+  legalLine,
+  letterDay,
+  money,
+  OFFICE_SETTING_ID,
+  shownName,
+  spanLabel,
+  tradingNameOf,
+  venueLabel,
+  type Client,
+  type Damage,
+  type DamageFault,
+  type Setting,
+  type Venue,
+} from '@sh/shared'
+import type { FastifyInstance } from 'fastify'
+import type { Db, Queryable } from '../db.ts'
+import { getSetting } from '../office/store.ts'
+import { getClient, getProject, getVenue } from '../projects/store.ts'
+import { getAsset, getModel } from '../stock/store.ts'
+import { sendPdf } from './email-routes.ts'
+import { spanOf } from './quote-email.ts'
+import { BRAND, drawable, FAINT, INK, MUTED, PANEL, readFaces, RULE } from './quote-pdf.ts'
+
+/**
+ * A job's damage and loss statement (ADR 0252): the kit that came back from
+ * it damaged, or didn't come back, with what each costs to replace, as a
+ * PDF on the company's letterhead for the office to send the client. Read
+ * from the job's faults when asked; nothing is stored. Drawn as the quote's
+ * PDF is (ADR 0139): the brand's band, the logo, who it's for and the job,
+ * the lines under a shaded head, and the company along the foot.
+ */
+
+export interface DamageSheet {
+  damage: Damage
+  job: { name: string; span: { start: string; end: string } | undefined; venue: Pick<Venue, 'name' | 'address'> | undefined; client: Client | undefined }
+  office: Setting | undefined
+  /** Today in Ireland: the statement's date. */
+  today: string
+  logo?: { data: Buffer; type: string }
+}
+
+/** The faults reported against a job, with their items' numbers and their products' names and values. */
+export async function damageFaultsOf(q: Queryable, projectId: string): Promise<DamageFault[]> {
+  const { rows } = await q.query<{
+    id: string
+    kind: DamageFault['kind']
+    asset_id: string | null
+    model_id: string
+    qty: number
+    note: string
+    outcome: DamageFault['outcome']
+    at: string
+  }>(
+    `SELECT id, kind, asset_id, model_id, qty, note, outcome, to_char(at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS at
+       FROM faults WHERE project_id = $1`,
+    [projectId],
+  )
+  const models = new Map<string, Awaited<ReturnType<typeof getModel>>>()
+  const out: DamageFault[] = []
+  for (const r of rows) {
+    if (!models.has(r.model_id)) models.set(r.model_id, await getModel(q, r.model_id))
+    const model = models.get(r.model_id)
+    const asset = r.asset_id ? await getAsset(q, r.asset_id) : undefined
+    out.push({
+      id: r.id,
+      kind: r.kind,
+      assetId: r.asset_id,
+      number: asset?.number || null,
+      name: shownName(model) ?? 'A product since removed',
+      qty: r.qty,
+      note: r.note,
+      outcome: r.outcome,
+      at: r.at,
+      valueCents: model?.valueCents ?? null,
+    })
+  }
+  return out
+}
+
+/** Everything the statement shows; undefined when the job isn't there or nothing on it came back wrong. */
+export async function damageSheetFor(q: Queryable, projectId: string, today: string): Promise<DamageSheet | undefined> {
+  const project = await getProject(q, projectId)
+  if (!project) return undefined
+  const damage = damageOf(await damageFaultsOf(q, projectId))
+  if (!damage) return undefined
+  const [client, venue, office, span] = await Promise.all([
+    project.clientId ? getClient(q, project.clientId) : undefined,
+    project.venueId ? getVenue(q, project.venueId) : undefined,
+    getSetting(q, OFFICE_SETTING_ID),
+    spanOf(q, projectId),
+  ])
+  return { damage, job: { name: project.name, span, venue: venue ?? undefined, client: client ?? undefined }, office, today }
+}
+
+/** 15 mm at the sides; the foot keeps the bottom 22 mm for the letterhead, as on the quote. */
+const SIDE = 42.5
+const TOP = 40
+const FOOT = 62
+const BODY = 9
+const SMALL = 7.6
+const LABEL = 6.8
+
+export function damagePdf(d: DamageSheet): Promise<Buffer> {
+  const { damage, job, office, today } = d
+  const trade = tradingNameOf(office)
+  const legal = legalLine(office)
+  const title = `Damage and loss, ${job.name}`
+  const doc = new PDFDocument({
+    size: 'A4',
+    margins: { top: TOP, bottom: FOOT, left: SIDE, right: SIDE },
+    bufferPages: true,
+    info: { Title: drawable(title), Author: drawable(trade), Creator: drawable(trade) },
+  })
+  const chunks: Buffer[] = []
+  doc.on('data', (c: Buffer) => chunks.push(c))
+  const done = new Promise<Buffer>((resolve, reject) => {
+    doc.on('end', () => resolve(Buffer.concat(chunks)))
+    doc.on('error', reject)
+  })
+  const read = readFaces()
+  const F = read
+    ? (doc.registerFont('plex', read.regular),
+      doc.registerFont('plex-medium', read.medium),
+      doc.registerFont('plex-bold', read.bold),
+      doc.registerFont('archivo', read.display),
+      { regular: 'plex', medium: 'plex-medium', bold: 'plex-bold', display: 'archivo' })
+    : { regular: 'Helvetica', medium: 'Helvetica', bold: 'Helvetica-Bold', display: 'Helvetica-Bold' }
+
+  const pageW = doc.page.width
+  const pageH = doc.page.height
+  const left = SIDE
+  const width = pageW - SIDE * 2
+  const right = left + width
+  const legalH = legal ? doc.font(F.regular).fontSize(SMALL).heightOfString(drawable(legal), { width, lineGap: 1.2 }) : 0
+  const foot = FOOT + (legal ? Math.ceil(legalH) + 2 : 0)
+  doc.page.margins.bottom = foot
+  ;(doc.options.margins as { bottom: number }).bottom = foot
+  const floor = pageH - foot
+
+  type Style = { size?: number; font?: string; color?: string; align?: 'left' | 'right'; spacing?: number }
+  const style = ({ size = BODY, font = F.regular, color = INK }: Style) => doc.font(font).fontSize(size).fillColor(color)
+  const opts = ({ align = 'left', spacing = 0 }: Style, w: number): PDFKit.Mixins.TextOptions => ({ width: w, align, characterSpacing: spacing, lineGap: 1.2 })
+  const put = (s: string, x: number, y: number, w: number, st: Style = {}) => {
+    const words = drawable(s)
+    if (!words) return 0
+    style(st)
+    const h = doc.heightOfString(words, opts(st, w))
+    doc.text(words, x, y, opts(st, w))
+    return h
+  }
+  const tall = (s: string, w: number, st: Style = {}) => {
+    const words = drawable(s)
+    if (!words) return 0
+    style(st)
+    return doc.heightOfString(words, opts(st, w))
+  }
+  const label = (s: string, x: number, y: number, w: number, st: Style = {}) =>
+    put(s.toUpperCase(), x, y, w, { size: LABEL, font: F.bold, color: FAINT, spacing: 0.7, ...st })
+  const rule = (y: number, color = RULE, weight = 0.6) => doc.save().moveTo(left, y).lineTo(right, y).lineWidth(weight).strokeColor(color).stroke().restore()
+  const band = () => doc.save().rect(0, 0, pageW, 7).fill(BRAND).restore()
+
+  // The head: the logo (or the name) at the left, what the page is at the right.
+  band()
+  let y = TOP
+  let headBottom = y
+  let drawn = false
+  const logo = d.logo && (d.logo.type === 'png' || d.logo.type === 'jpeg') ? d.logo.data : undefined
+  if (logo) {
+    try {
+      doc.image(logo, left, y, { fit: [190, 54] })
+      headBottom = y + 54
+      drawn = true
+    } catch {
+      // A file pdfkit can't read: the name in words, as with none.
+    }
+  }
+  if (!drawn) headBottom = y + put(trade, left, y + 4, width / 2, { size: 22, font: F.display }) + 4
+  const kickerH = put('Damage and loss', left + width / 2, y - 2, width / 2, { size: 22, font: F.display, align: 'right' })
+  put('Statement', left + width / 2, y - 2 + kickerH, width / 2, { size: 10, font: F.medium, color: BRAND, align: 'right' })
+  y = Math.max(headBottom, y + kickerH + 16) + 16
+  rule(y, INK, 0.9)
+  y += 12
+
+  // Who it's for, the job, and the date.
+  const gutter = 18
+  const colFor = width * 0.33
+  const colJob = width * 0.4
+  const colWhen = width - colFor - colJob - gutter * 2
+  const xJob = left + colFor + gutter
+  const xWhen = xJob + colJob + gutter
+  let yFor = y
+  if (job.client) {
+    yFor += label('Prepared for', left, yFor, colFor) + 3
+    yFor += put(job.client.name, left, yFor, colFor, { size: 10.5, font: F.bold })
+    if (job.client.address?.trim()) yFor += put(job.client.address.trim(), left, yFor + 2, colFor, { color: MUTED }) + 2
+  }
+  let yJob = y + label('The job', xJob, y, colJob) + 3
+  yJob += put(job.name, xJob, yJob, colJob, { size: 10.5, font: F.bold })
+  if (job.span) yJob += put(spanLabel(job.span), xJob, yJob, colJob)
+  if (job.venue) yJob += put(venueLabel(job.venue), xJob, yJob + 2, colJob, { color: MUTED }) + 2
+  let yWhen = y + label('Date', xWhen, y, colWhen, { align: 'right' }) + 2
+  yWhen += put(letterDay(today), xWhen, yWhen, colWhen, { font: F.medium, align: 'right' })
+  y = Math.max(yFor, yJob, yWhen) + 18
+
+  y += put("The kit from this job that came back to us damaged, or didn't come back, as it was checked in.", left, y, width, { color: MUTED }) + 12
+
+  // The lines, under a shaded head that comes again on each new page.
+  const cols = [
+    { name: 'What', w: 0, align: 'left' as const },
+    { name: 'How many', w: 58, align: 'right' as const },
+    { name: 'Value of one', w: 84, align: 'right' as const },
+    { name: 'Replacement value', w: 100, align: 'right' as const },
+  ]
+  const pad = 6
+  cols[0]!.w = width - cols.slice(1).reduce((s, c) => s + c.w, 0)
+  const xs = cols.reduce<number[]>((a, c, i) => [...a, i ? a[i - 1]! + cols[i - 1]!.w : left], [])
+  const cellW = (i: number) => cols[i]!.w - pad * 2
+  const head = () => {
+    doc.save().rect(left, y, width, 20).fill(PANEL).restore()
+    cols.forEach((c, i) => label(c.name, xs[i]! + pad, y + 7, cellW(i), { align: c.align, color: MUTED }))
+    y += 20
+  }
+  const room = (h: number, withHead = true) => {
+    if (y + h <= floor) return
+    doc.addPage()
+    band()
+    y = TOP
+    if (withHead) head()
+  }
+  head()
+  for (const l of damage.lines) {
+    // Where it stands, then what's wrong or where it was last seen, on one line under its name.
+    const under = [l.state, l.note].filter(Boolean).join(' · ')
+    const cells = [
+      l.what,
+      String(l.qty),
+      l.valueOfOneCents === null ? '' : money(l.valueOfOneCents),
+      l.valueCents === null ? 'Not on our list' : money(l.valueCents),
+    ]
+    const nameH = tall(l.what, cellW(0), { font: F.medium })
+    const firstH = nameH + tall(under, cellW(0), { size: SMALL }) + 1
+    const h = 5 + Math.max(firstH, ...cells.slice(1).map((c, i) => tall(c, cellW(i + 1)))) + 5
+    room(h)
+    put(l.what, xs[0]! + pad, y + 5, cellW(0), { font: F.medium })
+    put(under, xs[0]! + pad, y + 6 + nameH, cellW(0), { size: SMALL, color: MUTED })
+    cells
+      .slice(1)
+      .forEach((c, i) =>
+        put(c, xs[i + 1]! + pad, y + 5, cellW(i + 1), { align: 'right', ...(i === 2 && l.valueCents !== null ? { font: F.medium } : { color: MUTED }) }),
+      )
+    y += h
+    rule(y)
+  }
+
+  // What it comes to: the replacement value of what's listed, a record of what was lost or damaged, not a bill, so in the
+  // quote's grey panel rather than the red its total has.
+  const sumsW = 260
+  const unvalued = damage.unvalued
+    ? `${damage.unvalued === 1 ? 'One line has' : `${damage.unvalued} lines have`} no value on our list, so ${damage.unvalued === 1 ? "it isn't" : "they aren't"} counted in it.`
+    : ''
+  room(60 + (unvalued ? 20 : 0), false)
+  y += 14
+  doc
+    .save()
+    .rect(right - sumsW, y, sumsW, 36)
+    .fill(PANEL)
+    .restore()
+  put('Replacement value', right - sumsW + 12, y + 13, 130, { size: 9, font: F.bold })
+  put(money(damage.valuedCents), right - sumsW + 120, y + 8, sumsW - 132, { size: 17, font: F.display, align: 'right' })
+  y += 44
+  if (unvalued) y += put(unvalued, right - sumsW, y, sumsW, { size: SMALL, color: MUTED, align: 'right' }) + 4
+  const reach = [office?.phone, office?.email].filter(Boolean).join(' · ')
+  const closing = `Values are in euro: what one of each costs to replace, times how many.${reach ? ` Questions: ${reach}.` : ''}`
+  y += 10
+  room(tall(closing, width, { size: SMALL }) + 4, false)
+  put(closing, left, y, width, { size: SMALL, color: FAINT })
+
+  // The letterhead along the foot of every page.
+  const address = addressOnOneLine(office?.address)
+  const vat = office?.vatNumber?.trim()
+  const from = [trade, address].filter(Boolean).join(' · ')
+  const reachVat = [reach, vat && `VAT number ${vat}`].filter(Boolean).join(' · ')
+  const pages = doc.bufferedPageRange()
+  for (let i = 0; i < pages.count; i++) {
+    doc.switchToPage(pages.start + i)
+    const bottom = doc.page.margins.bottom
+    doc.page.margins.bottom = 0
+    const yf = pageH - foot + 22
+    rule(yf - 8)
+    const where = pages.count > 1 ? `Page ${i + 1} of ${pages.count}` : ''
+    const textW = width - (where ? 140 : 0)
+    style({ size: SMALL, font: F.medium })
+    doc.text(drawable(from), left, yf, { width: textW, lineBreak: false, ellipsis: true })
+    if (reachVat) {
+      style({ size: SMALL, color: MUTED })
+      doc.text(drawable(reachVat), left, yf + 11, { width: textW, lineBreak: false, ellipsis: true })
+    }
+    if (legal) {
+      style({ size: SMALL, color: MUTED })
+      doc.text(drawable(legal), left, yf + 22, { width, lineGap: 1.2 })
+    }
+    if (where) {
+      style({ size: SMALL, color: MUTED })
+      doc.text(drawable(where), right - 140, yf, { width: 140, align: 'right', lineBreak: false })
+    }
+    doc.page.margins.bottom = bottom
+  }
+  doc.end()
+  return done
+}
+
+/** The statement, for whoever sees money: it opens to look at, or ?download=1 saves it. */
+export function registerDamageRoutes(app: FastifyInstance, m: { db: Db; logo?: () => Promise<{ data: Buffer; type: string } | undefined>; now?: () => Date }) {
+  app.get<{ Params: { id: string }; Querystring: { download?: string } }>('/api/jobs/:id/damage.pdf', { config: { needs: 'money' } }, async (req, reply) => {
+    const sheet = await damageSheetFor(m.db.reads, req.params.id.slice(0, 64), irishToday(m.now?.()))
+    if (!sheet) return reply.code(404).send({ error: 'Nothing on that job came back damaged or missing.' })
+    const logo = await m.logo?.().catch(() => undefined)
+    return sendPdf(
+      reply,
+      await damagePdf({ ...sheet, ...(logo ? { logo } : {}) }),
+      damageFileName(sheet.job.name),
+      req.query.download === '1' ? 'attachment' : 'inline',
+    )
+  })
+}
