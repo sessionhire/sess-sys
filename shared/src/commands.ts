@@ -24,6 +24,7 @@ import { ownCalendarCommandSchemas } from './own-calendar.ts'
 import { vehicleCommandSchemas } from './vehicles.ts'
 import { stepCommandSchemas } from './steps.ts'
 import { rackCommandSchemas } from './racks.ts'
+import { supplierCommandSchemas } from './suppliers.ts'
 import { purchaseCommandSchemas } from './purchases.ts'
 import { applicationCommandSchemas } from './applications.ts'
 import { trackerCommandSchemas } from './trackers.ts'
@@ -66,6 +67,7 @@ export const commandSchemas = {
   ...purchaseCommandSchemas,
   ...applicationCommandSchemas,
   ...trackerCommandSchemas,
+  ...supplierCommandSchemas,
 } as const
 
 export type CommandName = keyof typeof commandSchemas

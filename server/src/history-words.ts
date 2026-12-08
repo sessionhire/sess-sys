@@ -440,6 +440,11 @@ export function describe(command: string, a: Data, look: Look, left?: Data, from
       return `Saved the client ${text(a.name, 'a client')}`
     case 'venue.upsert':
       return `Saved the venue ${text(a.name, 'a venue')}`
+    // Suppliers (ADR 0253).
+    case 'supplier.upsert':
+      return `Saved the supplier ${text(a.name, 'a supplier')}`
+    case 'supplier.remove':
+      return `Took ${text(look('supplier', a.id)?.name, 'a supplier')} off the suppliers list`
     case 'venue.pin': {
       const name = text(look('venue', a.id)?.name, 'a venue')
       return a.pin ? `Put ${name} on the map` : `Took ${name} off the map`

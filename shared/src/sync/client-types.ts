@@ -26,6 +26,7 @@ import type { OwnCalendarsView } from './own-calendar-view.ts'
 import type { VehiclesView } from './vehicles-view.ts'
 import type { StepsView } from './steps-view.ts'
 import type { RacksView } from './racks-view.ts'
+import type { SuppliersView } from './suppliers-view.ts'
 import type { PurchasesView } from './purchases-view.ts'
 import type { ApplicationsView } from './applications-view.ts'
 import type { TrackersView } from './trackers-view.ts'
@@ -188,6 +189,8 @@ export interface View {
   steps: StepsView
   /** Racks: each rack product's layout, what it comes to, and each built one against it (ADR 0074). */
   racks: RacksView
+  /** Suppliers we hire kit in from, with their details and the jobs we used them for (ADR 0253). */
+  suppliers: SuppliersView
   /** Kit the crew ask to be bought, with everyone's votes, and where each is at (ADR 0077). */
   purchases: PurchasesView
   /** Applications to join the crew from the public Apply page, waiting on the office (ADR 0190). */

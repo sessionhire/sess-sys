@@ -505,3 +505,41 @@ export function placeFilters(venues: boolean): ListFilter<PlaceForList>[] {
     })
   return filters
 }
+
+/** A supplier in the suppliers list (ADR 0253): its jobs as a client's are, and whether it has details yet. */
+export interface SupplierForList {
+  name: string
+  jobs: number
+  lastJob: string | undefined
+  comingUp: number
+  /** Saved with its details, rather than only a name typed on a job's kit. */
+  details: boolean
+}
+
+export const SUPPLIER_SORTS: readonly ListSort<SupplierForList>[] = [
+  { key: 'name', label: 'Name, A to Z', compare: (a, b) => byName(a.name, b.name) },
+  { key: 'jobs', label: 'Most jobs first', compare: (a, b) => b.jobs - a.jobs || byName(a.name, b.name) },
+  { key: 'recent', label: 'Most recent job first', compare: (a, b) => lastIfNone(a.lastJob, b.lastJob, (x, y) => y.localeCompare(x)) },
+]
+
+export const SUPPLIER_FILTERS: readonly ListFilter<SupplierForList>[] = [
+  {
+    key: 'jobs',
+    label: 'Jobs',
+    any: 'With jobs or none',
+    options: [
+      { key: 'coming', label: 'Has jobs coming up', test: (p) => p.comingUp > 0 },
+      { key: 'some', label: 'Has jobs', test: (p) => p.jobs > 0 },
+      { key: 'none', label: 'No jobs', test: (p) => p.jobs === 0 },
+    ],
+  },
+  {
+    key: 'details',
+    label: 'Details',
+    any: 'With details or not',
+    options: [
+      { key: 'some', label: 'Has details', test: (p) => p.details },
+      { key: 'none', label: 'Only a name so far', test: (p) => !p.details },
+    ],
+  },
+]

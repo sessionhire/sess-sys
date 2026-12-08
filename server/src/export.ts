@@ -347,6 +347,9 @@ const ABOUT: Record<string, string> = {
   purchase_requests:
     "Kit the crew asked to be bought: what, how many and details, a link, the department, who asked (or the name a list brought in gave) and on which day, where it's at (asked for, agreed, ordered, arrived, not buying) and the office's notes.",
   purchase_votes: 'Who voted for each request on the purchase list, one vote each.',
+  // Sub-hire (ADR 0253).
+  suppliers:
+    "The suppliers we hire kit in from: name, who to talk to there (name, role, mobile, email), the address their kit is collected from, their website, what we usually hire from them, and notes. A job's kit names its supplier by name.",
   // Current RMS, read through its API (ADR 0078).
   assistant_lists: "Claude's to-do lists for the office and directors (ADR 0097), the last two weeks of them: when each was written, whether in the morning or on request, its summary, and each thing on it with when it was ticked done.",
   // The operations mailbox (ADR 0098).

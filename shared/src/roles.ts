@@ -183,6 +183,9 @@ export const COMMAND_NEEDS: Record<CommandName, Ability> = {
   // Racks' layouts (ADR 0074) are the stock list's.
   'rackSlot.set': 'stock',
   'rackSlot.remove': 'stock',
+  // Suppliers (ADR 0253) are whoever sub-hires: those who change a job's kit.
+  'supplier.upsert': 'kit',
+  'supplier.remove': 'kit',
   'move.record': 'stock',
   'labels.reserve': 'stock',
   'labels.update': 'stock',

@@ -234,7 +234,7 @@ export function KitCard({ job, view, subhireOpened }: { job: JobView; view: View
       )}
       <ProductChoices w={view.warehouse} />
       <datalist id="supplier-names">
-        {view.kit.suppliers.map((s) => (
+        {view.suppliers.names.map((s) => (
           <option key={s} value={s} />
         ))}
       </datalist>
