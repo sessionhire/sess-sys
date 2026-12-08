@@ -32,7 +32,7 @@ export const CHANGELOG: readonly Release[] = [
     date: '2026-12-08',
     title: 'Photos of damage, on the statement',
     what: "Damage or loss that came back from a job can now have photos: Add a photo under the line on the job's Damage and loss card, or on the fault on the kit's own page. They stay with the fault, not among the photos of the show, and print under the charges on the statement for the client.",
-    prs: [0],
+    prs: [556],
     adrs: [252],
   },
   {
