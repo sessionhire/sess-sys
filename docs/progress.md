@@ -3,6 +3,23 @@
 Newest first. Each entry says what changed, what was checked, and what is
 waiting on someone.
 
+## 8 December 2026: charges on the damage and loss statement (step 2 of 3)
+
+On Colly's "Yes an amount on each line" ([ADR 0252](adr/0252-damage-and-loss-statement.md)):
+each line of a job's damage and loss charges what it costs to replace, an
+amount the office types, or nothing, and the statement adds them up in red as
+a quote's total is. Lost kit is charged at its value by default; damage waits
+for the office ("To decide" on the card, "To be confirmed" on the statement)
+and isn't in the total until it's priced. Kept as a money record, so only the
+office and directors are sent it. On Colly's "Have VAT be toggleable", each
+job's statement has an Add VAT at 23% switch, off unless turned on; on, the
+statement shows the charges before VAT, the VAT, and the total with it. No
+invoice. Photos with a damage report come in a pull request of their own.
+
+Checked: shared tests for the defaults and choices, a server test of setting,
+clearing and refusing a charge, and the faults browser test now prices two
+lines, reads the total, and turns VAT on (€180.00 becomes €221.40).
+
 ## 8 December 2026: damage and loss statement for the client (step 1 of 3)
 
 Colly said yes to damage statements from the gap analysis (gap 5, A3;

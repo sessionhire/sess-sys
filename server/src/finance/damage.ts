@@ -1,8 +1,10 @@
 import PDFDocument from 'pdfkit'
 import {
   addressOnOneLine,
+  DAMAGE_VAT_PERCENT,
   damageFileName,
   damageOf,
+  damageSums,
   irishToday,
   legalLine,
   letterDay,
@@ -25,6 +27,7 @@ import { getClient, getProject, getVenue } from '../projects/store.ts'
 import { getAsset, getModel } from '../stock/store.ts'
 import { sendPdf } from './email-routes.ts'
 import { spanOf } from './quote-email.ts'
+import { damageChargesFor, getDamageStatement } from './store.ts'
 import { BRAND, drawable, FAINT, INK, MUTED, PANEL, readFaces, RULE } from './quote-pdf.ts'
 
 /**
@@ -42,6 +45,8 @@ export interface DamageSheet {
   office: Setting | undefined
   /** Today in Ireland: the statement's date. */
   today: string
+  /** Whether VAT is added to the charges. */
+  vat: boolean
   logo?: { data: Buffer; type: string }
 }
 
@@ -61,6 +66,10 @@ export async function damageFaultsOf(q: Queryable, projectId: string): Promise<D
        FROM faults WHERE project_id = $1`,
     [projectId],
   )
+  const charges = await damageChargesFor(
+    q,
+    rows.map((r) => r.id),
+  )
   const models = new Map<string, Awaited<ReturnType<typeof getModel>>>()
   const out: DamageFault[] = []
   for (const r of rows) {
@@ -78,6 +87,7 @@ export async function damageFaultsOf(q: Queryable, projectId: string): Promise<D
       outcome: r.outcome,
       at: r.at,
       valueCents: model?.valueCents ?? null,
+      charge: charges.get(r.id) ?? null,
     })
   }
   return out
@@ -89,13 +99,14 @@ export async function damageSheetFor(q: Queryable, projectId: string, today: str
   if (!project) return undefined
   const damage = damageOf(await damageFaultsOf(q, projectId))
   if (!damage) return undefined
-  const [client, venue, office, span] = await Promise.all([
+  const [client, venue, office, span, statement] = await Promise.all([
     project.clientId ? getClient(q, project.clientId) : undefined,
     project.venueId ? getVenue(q, project.venueId) : undefined,
     getSetting(q, OFFICE_SETTING_ID),
     spanOf(q, projectId),
+    getDamageStatement(q, projectId),
   ])
-  return { damage, job: { name: project.name, span, venue: venue ?? undefined, client: client ?? undefined }, office, today }
+  return { damage, job: { name: project.name, span, venue: venue ?? undefined, client: client ?? undefined }, office, today, vat: !!statement?.vat }
 }
 
 /** 15 mm at the sides; the foot keeps the bottom 22 mm for the letterhead, as on the quote. */
@@ -108,6 +119,7 @@ const LABEL = 6.8
 
 export function damagePdf(d: DamageSheet): Promise<Buffer> {
   const { damage, job, office, today } = d
+  const sums = damageSums(damage.askedCents, d.vat)
   const trade = tradingNameOf(office)
   const legal = legalLine(office)
   const title = `Damage and loss, ${job.name}`
@@ -211,11 +223,12 @@ export function damagePdf(d: DamageSheet): Promise<Buffer> {
   y += put("The kit from this job that came back to us damaged, or didn't come back, as it was checked in.", left, y, width, { color: MUTED }) + 12
 
   // The lines, under a shaded head that comes again on each new page.
+  // What each costs to replace, and what the client is asked for it (step 2): the value, an amount, or nothing.
   const cols = [
     { name: 'What', w: 0, align: 'left' as const },
-    { name: 'How many', w: 58, align: 'right' as const },
-    { name: 'Value of one', w: 84, align: 'right' as const },
+    { name: 'How many', w: 60, align: 'right' as const },
     { name: 'Replacement value', w: 100, align: 'right' as const },
+    { name: 'Charge', w: 92, align: 'right' as const },
   ]
   const pad = 6
   cols[0]!.w = width - cols.slice(1).reduce((s, c) => s + c.w, 0)
@@ -237,46 +250,53 @@ export function damagePdf(d: DamageSheet): Promise<Buffer> {
   for (const l of damage.lines) {
     // Where it stands, then what's wrong or where it was last seen, on one line under its name.
     const under = [l.state, l.note].filter(Boolean).join(' · ')
-    const cells = [
-      l.what,
-      String(l.qty),
-      l.valueOfOneCents === null ? '' : money(l.valueOfOneCents),
-      l.valueCents === null ? 'Not on our list' : money(l.valueCents),
+    // A line not yet decided says so; one asked at a value we don't have, the same, as it isn't on the total either.
+    const charge = l.askedCents === null ? 'To be confirmed' : l.ask === 'none' ? 'No charge' : money(l.askedCents)
+    const cells: [string, Style][] = [
+      [String(l.qty), { color: MUTED }],
+      [l.valueCents === null ? 'Not on our list' : money(l.valueCents), { color: MUTED }],
+      [charge, l.askedCents ? { font: F.medium } : { color: MUTED }],
     ]
     const nameH = tall(l.what, cellW(0), { font: F.medium })
     const firstH = nameH + tall(under, cellW(0), { size: SMALL }) + 1
-    const h = 5 + Math.max(firstH, ...cells.slice(1).map((c, i) => tall(c, cellW(i + 1)))) + 5
+    const h = 5 + Math.max(firstH, ...cells.map(([c, st], i) => tall(c, cellW(i + 1), st))) + 5
     room(h)
     put(l.what, xs[0]! + pad, y + 5, cellW(0), { font: F.medium })
     put(under, xs[0]! + pad, y + 6 + nameH, cellW(0), { size: SMALL, color: MUTED })
-    cells
-      .slice(1)
-      .forEach((c, i) =>
-        put(c, xs[i + 1]! + pad, y + 5, cellW(i + 1), { align: 'right', ...(i === 2 && l.valueCents !== null ? { font: F.medium } : { color: MUTED }) }),
-      )
+    cells.forEach(([c, st], i) => put(c, xs[i + 1]! + pad, y + 5, cellW(i + 1), { align: 'right', ...st }))
     y += h
     rule(y)
   }
 
-  // What it comes to: the replacement value of what's listed, a record of what was lost or damaged, not a bill, so in the
-  // quote's grey panel rather than the red its total has.
+  // What the charges come to, in the brand's red as the quote's total is; what isn't in it yet said under it.
   const sumsW = 260
-  const unvalued = damage.unvalued
-    ? `${damage.unvalued === 1 ? 'One line has' : `${damage.unvalued} lines have`} no value on our list, so ${damage.unvalued === 1 ? "it isn't" : "they aren't"} counted in it.`
-    : ''
-  room(60 + (unvalued ? 20 : 0), false)
+  const open = damage.lines.filter((l) => l.askedCents === null).length
+  const notYet = open ? `${open === 1 ? 'One line is' : `${open} lines are`} to be confirmed, so ${open === 1 ? "isn't" : "aren't"} in the total yet.` : ''
+  room(60 + (notYet ? 20 : 0) + (d.vat ? 36 : 0), false)
   y += 14
+  // With VAT, what the charges come to before it and the VAT on them, as the quote's sums sit above its total.
+  if (d.vat) {
+    for (const [label, cents] of [
+      ['Charges before VAT', sums.net],
+      [`VAT at ${DAMAGE_VAT_PERCENT}%`, sums.vat],
+    ] as const) {
+      put(label, right - sumsW + 12, y, 150, { color: MUTED })
+      put(money(cents), right - sumsW + 90, y, sumsW - 102, { align: 'right' })
+      y += 16
+    }
+    y += 4
+  }
   doc
     .save()
     .rect(right - sumsW, y, sumsW, 36)
-    .fill(PANEL)
+    .fill(BRAND)
     .restore()
-  put('Replacement value', right - sumsW + 12, y + 13, 130, { size: 9, font: F.bold })
-  put(money(damage.valuedCents), right - sumsW + 120, y + 8, sumsW - 132, { size: 17, font: F.display, align: 'right' })
+  put(d.vat ? 'Total with VAT' : 'Total', right - sumsW + 12, y + 13, 120, { size: 10, font: F.bold, color: '#ffffff' })
+  put(money(sums.gross), right - sumsW + 90, y + 8, sumsW - 102, { size: 17, font: F.display, color: '#ffffff', align: 'right' })
   y += 44
-  if (unvalued) y += put(unvalued, right - sumsW, y, sumsW, { size: SMALL, color: MUTED, align: 'right' }) + 4
+  if (notYet) y += put(notYet, right - sumsW, y, sumsW, { size: SMALL, color: MUTED, align: 'right' }) + 4
   const reach = [office?.phone, office?.email].filter(Boolean).join(' · ')
-  const closing = `Values are in euro: what one of each costs to replace, times how many.${reach ? ` Questions: ${reach}.` : ''}`
+  const closing = `Amounts are in euro. Replacement value is what one of each costs to replace, times how many; the charge is what we ask for it${d.vat ? '' : ', with no VAT added'}.${reach ? ` Questions: ${reach}.` : ''}`
   y += 10
   room(tall(closing, width, { size: SMALL }) + 4, false)
   put(closing, left, y, width, { size: SMALL, color: FAINT })
