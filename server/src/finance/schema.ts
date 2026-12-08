@@ -300,6 +300,13 @@ const MIGRATIONS: string[] = [
     CHECK ((ask = 'amount') = (cents IS NOT NULL))
   );
   `,
+  // A job's damage statement as a whole (ADR 0252, step 2): whether VAT is added to its charges. No row is off.
+  `
+  CREATE TABLE IF NOT EXISTS damage_statements (
+    project_id  text PRIMARY KEY,
+    vat         boolean NOT NULL DEFAULT false
+  );
+  `,
 ]
 
 export const FINANCE: Module = { versionTable: 'finance_schema_version', migrations: MIGRATIONS }

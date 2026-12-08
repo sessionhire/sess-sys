@@ -82,6 +82,15 @@ it('sets out what came back damaged or missing from a job, with what each costs 
   expect(never.json().results[0].status).toBe('rejected')
   expect((await damagePdf(sheet)).subarray(0, 5).toString()).toBe('%PDF-')
 
+  // VAT is off unless it's turned on, and then added to the PDF's total (Colly: "Have VAT be toggleable").
+  expect(sheet.vat).toBe(false)
+  await ok(app, 'damage.vat', { projectId: 'job', on: true })
+  const withVat = (await damageSheetFor(db.reads, 'job', '2026-12-08'))!
+  expect(withVat.vat).toBe(true)
+  expect((await damagePdf(withVat)).subarray(0, 5).toString()).toBe('%PDF-')
+  await ok(app, 'damage.vat', { projectId: 'job', on: false })
+  expect((await damageSheetFor(db.reads, 'job', '2026-12-08'))!.vat).toBe(false)
+
   // Over the wire: the PDF to save, and a job with nothing wrong has none.
   const res = await app.inject({ method: 'GET', url: '/api/jobs/job/damage.pdf?download=1' })
   expect(res.statusCode).toBe(200)
@@ -121,6 +130,7 @@ it('runs over more than one page with the letterhead on each', async () => {
     job: { name: 'Big show', span: undefined, venue: undefined, client: undefined },
     office,
     today: '2026-12-08',
+    vat: false,
   })
   expect(pdf.toString('latin1')).toMatch(/\/Count [2-9]\b/)
 })

@@ -1019,6 +1019,8 @@ export function describe(command: string, a: Data, look: Look, left?: Data, from
       const how = a.ask === 'value' ? 'what it costs to replace' : a.ask === 'amount' ? 'an amount' : a.ask === 'none' ? 'nothing' : 'what is asked by default'
       return `Set the damage statement to ask ${how} for ${faultOn(a.id)}`
     }
+    case 'damage.vat':
+      return a.on ? `Added VAT to the damage statement for ${job(a.projectId)}` : `Took VAT off the damage statement for ${job(a.projectId)}`
     // Vans and drivers (ADR 0047).
     case 'vehicle.save': {
       const kind = typeof a.kind === 'string' && a.kind in VEHICLE_KIND_LABELS ? VEHICLE_KIND_LABELS[a.kind as VehicleKind].toLowerCase() : 'vehicle'

@@ -11,12 +11,14 @@ amount the office types, or nothing, and the statement adds them up in red as
 a quote's total is. Lost kit is charged at its value by default; damage waits
 for the office ("To decide" on the card, "To be confirmed" on the statement)
 and isn't in the total until it's priced. Kept as a money record, so only the
-office and directors are sent it. No invoice. Photos with a damage report come
-in a pull request of their own.
+office and directors are sent it. On Colly's "Have VAT be toggleable", each
+job's statement has an Add VAT at 23% switch, off unless turned on; on, the
+statement shows the charges before VAT, the VAT, and the total with it. No
+invoice. Photos with a damage report come in a pull request of their own.
 
 Checked: shared tests for the defaults and choices, a server test of setting,
 clearing and refusing a charge, and the faults browser test now prices two
-lines and reads the total. Open for Colly: whether charges take VAT.
+lines, reads the total, and turns VAT on (€180.00 becomes €221.40).
 
 ## 8 December 2026: damage and loss statement for the client (step 1 of 3)
 

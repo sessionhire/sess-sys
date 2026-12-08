@@ -1,8 +1,10 @@
 import PDFDocument from 'pdfkit'
 import {
   addressOnOneLine,
+  DAMAGE_VAT_PERCENT,
   damageFileName,
   damageOf,
+  damageSums,
   irishToday,
   legalLine,
   letterDay,
@@ -25,7 +27,7 @@ import { getClient, getProject, getVenue } from '../projects/store.ts'
 import { getAsset, getModel } from '../stock/store.ts'
 import { sendPdf } from './email-routes.ts'
 import { spanOf } from './quote-email.ts'
-import { damageChargesFor } from './store.ts'
+import { damageChargesFor, getDamageStatement } from './store.ts'
 import { BRAND, drawable, FAINT, INK, MUTED, PANEL, readFaces, RULE } from './quote-pdf.ts'
 
 /**
@@ -43,6 +45,8 @@ export interface DamageSheet {
   office: Setting | undefined
   /** Today in Ireland: the statement's date. */
   today: string
+  /** Whether VAT is added to the charges. */
+  vat: boolean
   logo?: { data: Buffer; type: string }
 }
 
@@ -95,13 +99,14 @@ export async function damageSheetFor(q: Queryable, projectId: string, today: str
   if (!project) return undefined
   const damage = damageOf(await damageFaultsOf(q, projectId))
   if (!damage) return undefined
-  const [client, venue, office, span] = await Promise.all([
+  const [client, venue, office, span, statement] = await Promise.all([
     project.clientId ? getClient(q, project.clientId) : undefined,
     project.venueId ? getVenue(q, project.venueId) : undefined,
     getSetting(q, OFFICE_SETTING_ID),
     spanOf(q, projectId),
+    getDamageStatement(q, projectId),
   ])
-  return { damage, job: { name: project.name, span, venue: venue ?? undefined, client: client ?? undefined }, office, today }
+  return { damage, job: { name: project.name, span, venue: venue ?? undefined, client: client ?? undefined }, office, today, vat: !!statement?.vat }
 }
 
 /** 15 mm at the sides; the foot keeps the bottom 22 mm for the letterhead, as on the quote. */
@@ -114,6 +119,7 @@ const LABEL = 6.8
 
 export function damagePdf(d: DamageSheet): Promise<Buffer> {
   const { damage, job, office, today } = d
+  const sums = damageSums(damage.askedCents, d.vat)
   const trade = tradingNameOf(office)
   const legal = legalLine(office)
   const title = `Damage and loss, ${job.name}`
@@ -266,19 +272,31 @@ export function damagePdf(d: DamageSheet): Promise<Buffer> {
   const sumsW = 260
   const open = damage.lines.filter((l) => l.askedCents === null).length
   const notYet = open ? `${open === 1 ? 'One line is' : `${open} lines are`} to be confirmed, so ${open === 1 ? "isn't" : "aren't"} in the total yet.` : ''
-  room(60 + (notYet ? 20 : 0), false)
+  room(60 + (notYet ? 20 : 0) + (d.vat ? 36 : 0), false)
   y += 14
+  // With VAT, what the charges come to before it and the VAT on them, as the quote's sums sit above its total.
+  if (d.vat) {
+    for (const [label, cents] of [
+      ['Charges before VAT', sums.net],
+      [`VAT at ${DAMAGE_VAT_PERCENT}%`, sums.vat],
+    ] as const) {
+      put(label, right - sumsW + 12, y, 150, { color: MUTED })
+      put(money(cents), right - sumsW + 90, y, sumsW - 102, { align: 'right' })
+      y += 16
+    }
+    y += 4
+  }
   doc
     .save()
     .rect(right - sumsW, y, sumsW, 36)
     .fill(BRAND)
     .restore()
-  put('Total', right - sumsW + 12, y + 13, 100, { size: 10, font: F.bold, color: '#ffffff' })
-  put(money(damage.askedCents), right - sumsW + 90, y + 8, sumsW - 102, { size: 17, font: F.display, color: '#ffffff', align: 'right' })
+  put(d.vat ? 'Total with VAT' : 'Total', right - sumsW + 12, y + 13, 120, { size: 10, font: F.bold, color: '#ffffff' })
+  put(money(sums.gross), right - sumsW + 90, y + 8, sumsW - 102, { size: 17, font: F.display, color: '#ffffff', align: 'right' })
   y += 44
   if (notYet) y += put(notYet, right - sumsW, y, sumsW, { size: SMALL, color: MUTED, align: 'right' }) + 4
   const reach = [office?.phone, office?.email].filter(Boolean).join(' · ')
-  const closing = `Amounts are in euro. Replacement value is what one of each costs to replace, times how many; the charge is what we ask for it.${reach ? ` Questions: ${reach}.` : ''}`
+  const closing = `Amounts are in euro. Replacement value is what one of each costs to replace, times how many; the charge is what we ask for it${d.vat ? '' : ', with no VAT added'}.${reach ? ` Questions: ${reach}.` : ''}`
   y += 10
   room(tall(closing, width, { size: SMALL }) + 4, false)
   put(closing, left, y, width, { size: SMALL, color: FAINT })

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { commandSchemas, damageFileName, damageOf, damageState, defaultAsk, type DamageFault } from '../src/index.ts'
+import { commandSchemas, damageFileName, damageOf, damageState, damageSums, defaultAsk, type DamageFault } from '../src/index.ts'
 
 /** Damage and loss on a job (ADR 0252). */
 const fault = (f: Partial<DamageFault> & Pick<DamageFault, 'id'>): DamageFault => ({
@@ -110,5 +110,13 @@ describe('damage and loss on a job', () => {
   it('names the file in characters every system takes', () => {
     expect(damageFileName('Nissan launch / Dublin')).toBe('Damage and loss - Nissan launch Dublin.pdf')
     expect(damageFileName('Céilí')).toBe('Damage and loss - Ceili.pdf')
+  })
+
+  it('adds VAT at the standard rate only when it is turned on', () => {
+    expect(damageSums(18_050, false)).toEqual({ net: 18_050, vat: 0, gross: 18_050 })
+    // 23% of €180.50 is €41.515, to the cent €41.52.
+    expect(damageSums(18_050, true)).toEqual({ net: 18_050, vat: 4_152, gross: 22_202 })
+    expect(commandSchemas['damage.vat'].safeParse({ projectId: 'job', on: true }).success).toBe(true)
+    expect(commandSchemas['damage.vat'].safeParse({ projectId: 'job' }).success).toBe(false)
   })
 })

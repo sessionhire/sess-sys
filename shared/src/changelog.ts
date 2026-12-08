@@ -31,7 +31,7 @@ export const CHANGELOG: readonly Release[] = [
     version: '1.306.0',
     date: '2026-12-08',
     title: 'Charges on a damage and loss statement',
-    what: "Each line of a job's damage and loss now says what the client is charged: what it costs to replace, an amount you type (a repair, say), or nothing. Lost kit is charged at its value unless you change it; damage waits for you to say. The statement adds the charges up into a total. It makes no invoice.",
+    what: "Each line of a job's damage and loss now says what the client is charged: what it costs to replace, an amount you type (a repair, say), or nothing. Lost kit is charged at its value unless you change it; damage waits for you to say. The statement adds the charges up into a total. A switch on the card adds VAT at 23%, off unless you turn it on. It makes no invoice.",
     prs: [554],
     adrs: [252],
   },

@@ -12,6 +12,7 @@
 import { z } from 'zod'
 import type { FaultKind, FaultOutcome } from './faults.ts'
 import { euroCents } from './plain.ts'
+import { STANDARD_VAT } from './quotes.ts'
 
 /**
  * What the client is asked to pay for a line (step 2, Colly, 8 December 2026: "an amount on each line"): what it costs to
@@ -29,8 +30,27 @@ export interface DamageCharge {
   /** The amount for the whole line, when `ask` is amount. */
   cents: number | null
 }
+/**
+ * The statement as a whole, kept by its job's id: for now only whether VAT is added to the charges (Colly, 8 December
+ * 2026: "Have VAT be toggleable"). Off unless the office turns it on, since a charge for loss or damage is often
+ * compensation, outside VAT, and the accountant says which; on, it's added at the standard rate.
+ */
+export interface DamageStatement {
+  id: string
+  vat: boolean
+}
 export interface DamageEntities {
   damageCharge: DamageCharge
+  damageStatement: DamageStatement
+}
+
+/** The rate VAT is added at, when it is: the standard rate, as a quote's lines are by default. */
+export const DAMAGE_VAT_PERCENT = Number(STANDARD_VAT)
+
+/** What the charges come to before VAT, the VAT on them (none when it's off), and the two together, each to the cent. */
+export function damageSums(askedCents: number, vat: boolean): { net: number; vat: number; gross: number } {
+  const v = vat ? Math.round((askedCents * DAMAGE_VAT_PERCENT) / 100) : 0
+  return { net: askedCents, vat: v, gross: askedCents + v }
 }
 
 export const damageCommandSchemas = {
@@ -38,6 +58,8 @@ export const damageCommandSchemas = {
   'damage.charge': z
     .object({ id: z.string().min(1).max(64), ask: z.enum(DAMAGE_ASKS).nullable(), cents: euroCents(1_000_000_00, 'An amount').nullable() })
     .refine((c) => c.ask !== 'amount' || c.cents !== null, { message: 'How much? Type the amount to ask.' }),
+  /** Whether a job's statement adds VAT to its charges. */
+  'damage.vat': z.object({ projectId: z.string().min(1).max(64), on: z.boolean() }),
 } as const
 
 /**

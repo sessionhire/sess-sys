@@ -1,8 +1,10 @@
 import {
   DAMAGE_ASK_LABELS,
   DAMAGE_ASKS,
+  DAMAGE_VAT_PERCENT,
   damageFileName,
   damageOf,
+  damageSums,
   euroText,
   money,
   parseEuro,
@@ -47,7 +49,10 @@ export function DamageCard({ job, view }: { job: JobView; view: View }) {
     ),
   )
   if (!damage) return null
-  const pending = faults.some((f) => f.pending) || damage.lines.some((l) => view.money.damageCharge(l.faultId)?.pending)
+  const statement = view.money.damageStatement(job.id)
+  const vat = !!statement?.vat
+  const sums = damageSums(damage.askedCents, vat)
+  const pending = faults.some((f) => f.pending) || !!statement?.pending || damage.lines.some((l) => view.money.damageCharge(l.faultId)?.pending)
   const damaged = damage.lines.filter((l) => l.kind === 'damaged').length
   const missing = damage.lines.length - damaged
   const came = [damaged && `${damaged.toLocaleString('en-IE')} damaged`, missing && `${missing.toLocaleString('en-IE')} missing`].filter(Boolean).join(' and ')
@@ -56,7 +61,8 @@ export function DamageCard({ job, view }: { job: JobView; view: View }) {
     <section className="card damage" aria-label="Damage and loss">
       <Heading icon="repair">Damage and loss</Heading>
       <p className="damage-figure">
-        Came back {came}. Charges come to <b>{money(damage.askedCents)}</b>
+        Came back {came}. Charges come to <b>{money(sums.gross)}</b>
+        {vat && ' including VAT'}
         {open ? `, with ${plural(open, 'line')} still to price.` : '.'}
       </p>
       <ul className="damage-lines">
@@ -64,6 +70,7 @@ export function DamageCard({ job, view }: { job: JobView; view: View }) {
           <DamageRow key={l.faultId} l={l} href={hrefOf(faults, l)} />
         ))}
       </ul>
+      <VatSwitch projectId={job.id} on={vat} sums={sums} />
       <p className="hint">
         Lost kit is charged at what it costs to replace, from the product's value. Say what to charge for each line of damage: a repair, what it costs to
         replace, or nothing. Damage marked not faulty, or kit found after all, is taken off.
@@ -78,6 +85,27 @@ export function DamageCard({ job, view }: { job: JobView; view: View }) {
         />
       </div>
     </section>
+  )
+}
+
+/** Whether the statement adds VAT to its charges: off unless the office turns it on, as the accountant says. */
+function VatSwitch({ projectId, on, sums }: { projectId: string; on: boolean; sums: ReturnType<typeof damageSums> }) {
+  const { run, error } = useAct()
+  return (
+    <>
+      <label className="signal">
+        <input type="checkbox" role="switch" checked={on} onChange={(e) => void run(() => client.mutate('damage.vat', { projectId, on: e.target.checked }))} />
+        <span>
+          <b>Add VAT at {DAMAGE_VAT_PERCENT}%</b>
+          <small>
+            {on
+              ? `On: ${money(sums.net)} before VAT, and ${money(sums.vat)} VAT.`
+              : 'Off: the charges are asked as they are, with no VAT added. A charge for loss or damage is often outside VAT; ask the accountant.'}
+          </small>
+        </span>
+      </label>
+      <Refusal error={error} />
+    </>
   )
 }
 

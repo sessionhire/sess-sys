@@ -56,15 +56,22 @@ types for the whole line (a repair, say), or nothing (wear and tear, or our own 
 3. **A value the stock list doesn't have** is charged as nothing until it has one, and said the same way: "No value"
    on the card, "To be confirmed" on the statement.
 4. **The statement** gains a Charge column beside the replacement value, and its total is in the brand's red, as the
-   quote's is: what the client is asked to pay. It still makes no invoice, and says nothing of VAT.
+   quote's is: what the client is asked to pay. It still makes no invoice.
 5. **On the card**, each line has a Change in words, opening the three choices in place, with the value it would
    charge beside the first; the figure says what the charges come to and how many lines are still to price.
+6. **VAT is a switch on each job's statement** (Colly, 8 December: "Have VAT be toggleable"), kept as a money record
+   too (`damageStatement`, table `damage_statements`, keyed by the job; set with `damage.vat`). Off unless turned on,
+   because a charge for loss or damage is often compensation, outside VAT, and the accountant says which; the
+   statement then says "with no VAT added". On, VAT is added at the standard 23% on what the charges come to, to the
+   cent, and the statement shows the charges before VAT, the VAT, and "Total with VAT" in red. One rate for the
+   whole statement, not one a line: the lines are one kind of charge, and a choice per line would be a choice nobody
+   makes.
 
 ## Left open
 
 - A report still waiting to sync on one device is on its card but not yet on the statement, which the server draws; the
   card says so.
-- VAT: the statement's charges carry none. Whether damage charged to a client takes VAT is for Colly and the
-  accountant to say.
+- Whether VAT applies to a given job's charges is the office's call each time, with the accountant; the app only adds
+  it when told.
 - Values come from the stock list as they are now, not as they were on the day: a value changed later changes the
   statement.

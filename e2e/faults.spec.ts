@@ -256,6 +256,13 @@ test('damaged and missing kit, reported on return, then fixed, found and written
   await expect(statement.locator('.damage-lines > li').first()).toContainText('€180.00')
   await expect(statement.locator('.damage-lines > li').nth(1)).toContainText('No charge')
   await expect(statement.getByRole('link', { name: speakers[1]! })).toHaveCount(0)
+  // VAT is off until the office turns it on, then added at 23% (Colly: "Have VAT be toggleable").
+  const vat = statement.getByRole('switch', { name: /Add VAT at 23%/ })
+  await expect(vat).not.toBeChecked()
+  await vat.click()
+  await expect(vat).toBeChecked()
+  await expect(statement.locator('.damage-figure')).toHaveText('Came back 2 damaged and 1 missing. Charges come to €221.40 including VAT, with 1 line still to price.')
+  await expect(statement).toContainText('On: €180.00 before VAT, and €41.40 VAT.')
   await statement.scrollIntoViewIfNeeded()
   await page.screenshot(shot('damage-statement'))
   const saved = page.waitForEvent('download')

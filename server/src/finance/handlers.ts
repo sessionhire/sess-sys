@@ -5,7 +5,7 @@ import { getTimesheet } from '../crew/timesheets.ts'
 import { getClient, getProject } from '../projects/store.ts'
 import { getModel } from '../stock/store.ts'
 import { getFault } from '../stock/faults.ts'
-import { emailsOf, getClientDiscount, getCostPaid, getDamageCharge, getPackage, getProductPrice, getQuote, getQuoteEmail, getQuoteSettings, getRolePrice, highestNumber, isDeleted, newAcceptToken, quotesOf, versionsEver } from './store.ts'
+import { emailsOf, getClientDiscount, getCostPaid, getDamageCharge, getDamageStatement, getPackage, getProductPrice, getQuote, getQuoteEmail, getQuoteSettings, getRolePrice, highestNumber, isDeleted, newAcceptToken, quotesOf, versionsEver } from './store.ts'
 import { giveQuotingToWhoStartedIt } from '../steps/handlers.ts'
 import { jobAgain } from './hold.ts'
 
@@ -27,7 +27,7 @@ import { jobAgain } from './hold.ts'
  * Sending the same change twice, as a phone may, changes nothing.
  */
 
-type FinanceCommand = 'quote.save' | 'quote.sent' | 'quote.delete' | 'quote.drop' | 'quoting.update' | 'quoting.travel' | 'quoting.email' | 'quoting.online' | 'quoting.ownKit' | 'quoting.marginTarget' | 'quoting.delivery' | 'quoting.reducedDays' | 'quote.answer' | 'quote.invoiced' | 'quote.paid' | 'price.product' | 'price.rulesFromRms' | 'price.fromRms' | 'package.save' | 'package.remove' | 'price.role' | 'role.defaults' | 'price.client' | 'cost.paid' | 'damage.charge'
+type FinanceCommand = 'quote.save' | 'quote.sent' | 'quote.delete' | 'quote.drop' | 'quoting.update' | 'quoting.travel' | 'quoting.email' | 'quoting.online' | 'quoting.ownKit' | 'quoting.marginTarget' | 'quoting.delivery' | 'quoting.reducedDays' | 'quote.answer' | 'quote.invoiced' | 'quote.paid' | 'price.product' | 'price.rulesFromRms' | 'price.fromRms' | 'package.save' | 'package.remove' | 'price.role' | 'role.defaults' | 'price.client' | 'cost.paid' | 'damage.charge' | 'damage.vat'
 type Handler<N extends FinanceCommand> = (ctx: Ctx, args: CommandArgs<N>) => Promise<void>
 
 /** A quote to the devices, and its job when that changes how long the job's quote holds (ADR 0194). */
@@ -501,6 +501,14 @@ export const financeHandlers: { [N in FinanceCommand]: Handler<N> } = {
       [a.id, a.ask, cents]
     )
     await emit(ctx, 'damageCharge', a.id, await getDamageCharge(ctx.tx, a.id))
+  },
+
+  /** Whether a job's damage statement adds VAT to its charges (ADR 0252, step 2). */
+  async 'damage.vat'(ctx, a) {
+    if (!(await getProject(ctx.tx, a.projectId))) throw new Refused({ code: 'not-found', message: 'That job was never saved.' })
+    if ((await getDamageStatement(ctx.tx, a.projectId))?.vat === a.on) return
+    await ctx.tx.query(`INSERT INTO damage_statements (project_id, vat) VALUES ($1, $2) ON CONFLICT (project_id) DO UPDATE SET vat = EXCLUDED.vat`, [a.projectId, a.on])
+    await emit(ctx, 'damageStatement', a.projectId, await getDamageStatement(ctx.tx, a.projectId))
   },
 }
 

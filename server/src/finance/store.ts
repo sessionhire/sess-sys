@@ -1,5 +1,5 @@
 import { tidyNeeds, tidyGradeRates } from '@sh/shared'
-import { DEFAULT_CREW_PER_CAR, QUOTE_SETTINGS_ID, type ClientDiscount, type CostPaid, type DamageCharge, type Department, type Package, type PackageItem, type ProductPrice, type Quote, type QuoteEmail, type QuoteSettings, type RateRule, type RolePrice } from '@sh/shared'
+import { DEFAULT_CREW_PER_CAR, QUOTE_SETTINGS_ID, type ClientDiscount, type CostPaid, type DamageCharge, type DamageStatement, type Department, type Package, type PackageItem, type ProductPrice, type Quote, type QuoteEmail, type QuoteSettings, type RateRule, type RolePrice } from '@sh/shared'
 import { randomBytes } from 'node:crypto'
 import type { Queryable } from '../db.ts'
 
@@ -154,6 +154,12 @@ export async function damageChargesFor(q: Queryable, faultIds: readonly string[]
   if (!faultIds.length) return new Map()
   const { rows } = await q.query<{ fault_id: string; ask: DamageCharge['ask']; cents: number | null }>('SELECT fault_id, ask, cents FROM damage_charges WHERE fault_id = ANY($1::text[])', [[...faultIds]])
   return new Map(rows.map((r) => [r.fault_id, { id: r.fault_id, ask: r.ask, cents: r.cents }]))
+}
+
+/** A job's damage statement, where the office has set something on it (ADR 0252, step 2): whether VAT is added. */
+export async function getDamageStatement(q: Queryable, projectId: string): Promise<DamageStatement | undefined> {
+  const { rows } = await q.query<{ project_id: string; vat: boolean }>('SELECT project_id, vat FROM damage_statements WHERE project_id = $1', [projectId])
+  return rows[0] ? { id: rows[0].project_id, vat: rows[0].vat } : undefined
 }
 
 /** The day each of these timesheets was paid, where the office has said (audit, 5 November 2026, finding 65). */
