@@ -107,7 +107,8 @@ test('whoever drives a delivery sees it under Your bookings on Home › Me, with
 
   const card = page.locator('section', { has: page.getByRole('heading', { name: /^Your bookings/ }) })
   const row = card.getByRole('list', { name: 'Driving' }).getByRole('link', { name: new RegExp(`^Driving Drop van ${id}`) })
-  await expect(row).toContainText(new RegExp(`Drop off ${id}\\s· \\w{3} \\d{1,2} \\w{3}\\s· leaves the warehouse about \\d\\d:\\d\\d$`))
+  // The day carries its year once it is in the next one (24 days on, from 8 December).
+  await expect(row).toContainText(new RegExp(`Drop off ${id}\\s· \\w{3} \\d{1,2} \\w{3}( \\d{4})?\\s· leaves the warehouse about \\d\\d:\\d\\d$`))
   await expect(card).not.toContainText('No bookings coming up.')
   // Not today's, so Your day doesn't count it.
   await expect(page.getByRole('heading', { name: /^Your day/ })).toHaveText('Your day')
