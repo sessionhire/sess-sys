@@ -38,12 +38,13 @@ On a phone (under 640px), while a draft with lines is open on a job's Quote tab 
 4. **Where it starts.** A draft that opens finished starts on Client, so Send is under the thumb as it was. One being
    built from nothing, or with something still to finish, starts on Edit. Once turned, the side stays where it was left
    for the visit, job by job.
-5. **The switch** is a toggle's change in place, within the system's 240ms (motion.md), in two `fast` halves so the
-   sides never sit on each other. What goes leaves on the exit curve: its buttons tuck towards the round button and
-   fade, the red's words go the way the side went, the round button's icon turns away. What comes arrives on the enter
-   curve: its buttons come out of the round button, the far one first, and the new words and icon land at 240ms. The
-   red never goes: its width changes over `slow` on the standard curve. Under reduced motion every offset and turn is
-   zero (`--ds-motion-*`), so the switch is a fade out and a fade in.
+5. **The switch** takes about half a second, as the canvas's prototype did (Colly, 8 December 2026, told the app's ran at 240ms: "The
+   slower transition is fine for this. Let's go with that"). The round button presses in and pops back, a ring leaves it and
+   a faint glow spreads over the bar from it. The side going tucks into the round button, the nearest button first; the side
+   coming slides out from under it, the far button first. The red never goes: its width springs to the words it now holds, a
+   little past and back, and its words roll, up to Client and down back to Edit. The round button's icon turns over, the new
+   one springing in. Under reduced motion only the fades are left, at `fast`; nothing moves, turns, grows or glows.
+   (First merged at 240ms on the system's curves, in two `fast` halves; changed the same evening.)
 6. **Both sides are drawn all the time**, the one away hidden and inert, so the row's height doesn't jump, and a screen
    reader and the keyboard meet only the side that's out.
 
@@ -63,10 +64,12 @@ an answer from crew to check keeps the plain dock, so it isn't hidden under a si
 - **Departures:** the mode is one button showing the other side, not a toggle with a pressed state (rule 5's
   `aria-pressed`): Colly asked for a one-push button, so its name says what a press does now (rule 10). Rule 17 (a mode
   shows itself twice) is met by the side's own buttons, words that differ, and the round button's icon. The bar's
-  "Saved" stays quiet grey, not the canvas's green: a lasting state at rest isn't a confirmation.
-- **Learnings:** the canvas's prototype of the switch ran about half a second with a springy overshoot; within the
-  system's ceiling it is 240ms on the shared curves, which holds the same story (tuck in, come out, the red stays, the
-  icon turns). A two-sided bar on a phone is a pattern the design system doesn't have yet.
+  "Saved" stays quiet grey, not the canvas's green: a lasting state at rest isn't a confirmation. The switch runs about
+  500ms with a spring that overshoots, past motion.md's 240ms ceiling and off its curves, and the press pops, rings and
+  glows: Colly's call, for a switch made many times a day, once he knew the shipped one ran at 240ms.
+- **Learnings:** a mode switch a person makes over and over was wanted slower and springier than the 240ms ceiling allows,
+  the motion itself being the feedback that the two sides are one bar: a case for motion.md to weigh (a "signature"
+  transition with its own longer budget). A two-sided bar on a phone is a pattern the design system doesn't have yet.
 
 ## Consequences
 

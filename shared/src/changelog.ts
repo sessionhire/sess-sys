@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.318.1',
+    date: '2026-12-08',
+    title: "The quote bar's switch moves the way it did on the design canvas",
+    what: "On a phone, swapping the quote bar between Edit and Client now takes about half a second, as in the design Colly picked: the round button pops, the buttons going tuck into it and the new ones slide out from under it, and the red button springs to its new size. With reduced motion turned on in the phone's settings it's still a quick fade.",
+    prs: [0],
+    adrs: [261],
+  },
+  {
     version: '1.318.0',
     date: '2026-12-08',
     title: "On a phone, the quote's bar has an Edit side and a Client side",
