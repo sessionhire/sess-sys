@@ -29,16 +29,31 @@ rest out would read as the whole load, which is worse than no figure.
 4. **Unweighed is said, never guessed.** With anything unweighed the figure reads "At least 180 kg" and says how many
    things have no weight; the products are listed, most first, each linked to its page, where Change details takes a
    weight. With nothing weighed at all the card says the load can't be worked out yet.
-5. **Subhired and dry hire kit is counted.** It's on the job and usually travels with it; whether a supplier delivers
-   it is not something the kit line says.
+5. **Subhired and dry hire kit is counted.** Colly, 8 December: subhired kit usually comes to our warehouse first and
+   goes out with ours, so it stays on our vans' load.
+6. **A product's weight is the item's own**, without its case (Colly, 8 December), and the card says so.
 
 ## Steps
 
-1. The figure and what isn't weighed (this record).
-2. Set against the payload of each van booked on the job, when it has one.
-3. Weighing what's missing quickly, and the weight on the pick list.
+1. The figure and what isn't weighed (1.302.0, #551).
+2. Set against the payload of each van booked on the job (1.303.0).
+3. Weighing what's missing quickly, and the weight on the pick list (1.304.0).
+
+## Step 2: against the vans
+
+The vans booked on the load's day (every van booked, when the load names no day), each once, their payloads added, as
+a load is split between them (`vanFit`). Three answers: to spare, over (in amber, the one thing on the card that asks
+for attention), or a van with no payload, which says so and links to its page. While some kit has no weight, "to
+spare" is said as so far and "over" as over before the kit with no weight, since the unweighed kit only adds.
+Crew, their bags and the driver aren't counted against the payload.
+
+## Step 3: weighing, and the pick list
+
+Each unweighed product on the card has a box for the weight of one, for those who keep the stock list (`stock`), saved
+as the product's weight the same as Change details would; a rack is weighed by its parts, on its page, so it has a link
+only. A comma is read as a decimal point. The pick list's Before you start says the load and how far under the payload
+it is, or the words for over, from today's bookings; the printed list says the load, and over when it is.
 
 ## Left open
 
-- A product's weight is taken as given; whether it includes its case or flight case is the stock list's to say.
-- Subhired kit a supplier delivers to site would be counted though it isn't in our van.
+- Cases aren't counted: a product's weight is the item alone, and which cases go out is only known once it's picked.

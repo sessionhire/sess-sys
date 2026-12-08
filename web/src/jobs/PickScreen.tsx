@@ -30,6 +30,8 @@ import {
   shownName,
   STOPPED,
   ADDED_AT_PICK,
+  kgWords,
+  vanFitWords,
 } from '@sh/shared'
 import { useEffect, useRef, useState, type FocusEvent, type FormEvent } from 'react'
 import { glideTo } from '../glide.ts'
@@ -53,6 +55,7 @@ import { JOBS } from '../Up.tsx'
 import { useUnderTop } from '../useUnderTop.ts'
 import { departmentOfRow, heldText, notInStockList, rowDone, rowSplitAndNotes, walk } from './pickRows.ts'
 import { PrintPickList } from './PickSheet.tsx'
+import { jobLoad, jobVanFit, loadKg } from './Load.tsx'
 import { useCelebrateWhen } from '../celebrate.ts'
 import { Fold } from '../Fold.tsx'
 import { AddKit } from './Kit.tsx'
@@ -562,6 +565,16 @@ function Brief({ view, job, today }: { view: View; job: JobView; today: string }
   const hire = hireHandover(job)
   const where = oneLine(job.hire?.address)
   const who = job.client?.contacts[0]
+  // What it all weighs, against the vans still to go (ADR 0251, step 3): the warehouse loads the van from this screen.
+  const load = jobLoad(view, job.id)
+  const fit = load && load.kg > 0 ? jobVanFit(view, job.id, load, today) : undefined
+  const loadWords = load && (
+    <>
+      <b>Load</b>: {load.kg > 0 ? `${loadKg(load).replace(/^At least/, 'at least')}` : 'no weights on the stock list yet'}
+      {load.missing > 0 && load.kg > 0 ? `, ${plural(load.missing, 'thing')} not weighed` : ''}
+      {fit && fit.kind !== 'unknown' ? (fit.kind === 'over' ? `. ${vanFitWords(fit, load)}` : `, ${kgWords(fit.byKg)} under the payload`) : ''}
+    </>
+  )
   return (
     <ul className="pick-brief" aria-label="Before you start">
       {hire && job.span ? (
@@ -609,6 +622,7 @@ function Brief({ view, job, today }: { view: View; job: JobView; today: string }
           {[...vans.values()].map((v) => (vans.size > 1 && v.phases.length ? `${v.said} (${v.phases.join(', ')})` : v.said)).join('; ')}
         </li>
       )}
+      {load && <li>{loadWords}</li>}
     </ul>
   )
 }

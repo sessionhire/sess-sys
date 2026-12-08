@@ -18,8 +18,10 @@ import {
   type PickRow,
   type View,
   shownName,
+  vanFitWords,
 } from '@sh/shared'
 import { useEffect, useState } from 'react'
+import { jobLoad, jobVanFit, loadKg } from './Load.tsx'
 import { createPortal, flushSync } from 'react-dom'
 import { departmentOfRow, heldText, notInStockList, rowDone, rowSplitAndNotes, walk } from './pickRows.ts'
 
@@ -110,6 +112,14 @@ function briefLines(view: View, job: JobView, today: string): string[] {
   for (const b of view.vehicles.ofJob(job.id).filter((b) => b.end >= today))
     vans.add(`${b.vehicle ? vehicleName(b.vehicle) : 'a vehicle since removed'}${b.driver ? `, ${b.driver.name} driving` : ''}`)
   if (vans.size) lines.push(`Going in: ${[...vans].join('; ')}`)
+  // What it weighs (ADR 0251, step 3), as the screen says it.
+  const load = jobLoad(view, job.id)
+  if (load && load.kg > 0) {
+    const fit = jobVanFit(view, job.id, load, today)
+    lines.push(
+      `Load: ${loadKg(load).replace(/^At least/, 'at least')}${load.missing ? `, ${n(load.missing)} not weighed` : ''}${fit && fit.kind === 'over' ? `. ${vanFitWords(fit, load)}` : ''}`
+    )
+  }
   return lines
 }
 

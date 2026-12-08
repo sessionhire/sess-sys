@@ -3,6 +3,20 @@
 Newest first. Each entry says what changed, what was checked, and what is
 waiting on someone.
 
+## 8 December 2026: load weight against the van, weighing, the pick list (steps 2 and 3 of 3)
+
+On Colly's "Merge and build steps 2-3" ([ADR 0251](adr/0251-load-weight.md)).
+The load is set against the payloads of the vans booked on its day: to
+spare, over in amber, or a van with no payload to add. Unweighed products
+take a weight right on the card. The pick list, on screen and printed, says
+the load. Colly said a product's weight is the item's own, without its case,
+and subhired kit stays on our vans' load.
+
+Checked: shared tests for the vans on the day, added payloads and the words;
+a browser test of no payload, over, weighing on the card (a slip refused, a
+comma read), fitting, and the pick list. Left open: cases and crew aren't
+counted; none of the live vans has a payload yet.
+
 ## 8 December 2026: load weight of a job's kit (step 1 of 3)
 
 Colly picked load weight from the gap analysis (gap 8, A2;
