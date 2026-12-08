@@ -28,12 +28,27 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
-    version: '1.317.0',
+    version: '1.318.0',
     date: '2026-12-08',
     title: 'Crew are asked again when a job moves day',
     what: "When a phase moves to another day and you move its crew with it, anyone who had said yes, was booked or was picked to hold the day is now asked again for the new days, as nobody knows yet if they're free then. The role shows it needs crew again, their calendar invite for the new day asks whether they're available, a Yes they'd pressed on a day the job still has no longer counts and Google asks them afresh, and their page asks for a yes or no. They stay on the role at the rate they agreed, so there's nothing to add again. The question before you press Move them names who will be asked again. The same goes for changing a role's own dates to a day someone hadn't said yes to. Changing the call time, or taking days off, keeps everyone as they are.",
     prs: [568],
     adrs: [260],
+  },
+  {
+    version: '1.317.0',
+    date: '2026-12-08',
+    title: 'Learnt here and Last time here',
+    what: "A venue's page has a Learnt here tab: what crews said after each job there, the latest first. And while a job's quote is being made, Last time here shows what the crew said after the latest jobs at that venue or for that client: what went wrong, what wasn't used, and about the venue. Each goes to its job.",
+    prs: [562],
+    adrs: [257],
+  },
+  {
+    version: '1.316.1',
+    date: '2026-12-08',
+    title: "No date at the top of Home on a phone",
+    what: "On a phone, in the browser or the iPhone app, Home no longer shows today's date at the top: it was cut short and the phone shows the date anyway. On a computer it's still there.",
+    prs: [565],
   },
   {
     version: '1.316.0',
