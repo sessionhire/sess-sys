@@ -66,6 +66,11 @@ export interface Wanted {
    * `toldOf` has it, to know a change to either as news. Unset when their invites don't tell them.
    */
   told?: string
+  /**
+   * On a person's own copy that holds their Yes from before their call moved, now asked again (ADR 0260): the copy comes off
+   * quietly and a new one goes, as after a No (ADR 0157), so Google asks them afresh.
+   */
+  afresh?: true
 }
 
 export interface CrewLine {
@@ -397,6 +402,8 @@ interface CallRow {
     asked: string[]
     /** Offered again after the office said no to the rate they asked for (ADR 0152). */
     refused: boolean
+    /** Asked again, as their call moved to days they never said yes to (ADR 0260). */
+    again: boolean
     personId: string
     name: string
     first: string
@@ -480,7 +487,7 @@ export async function wantedEvents(
   const { rows: calls } = projectIds.length
     ? await q.query<CallRow>(
         `SELECT cc.id, cc.project_id, cc.phase_id, cc.role, cc.call_time, cc.needed, cc.start_day::text, cc.end_day::text, cc.reply_by::text,
-                coalesce(json_agg(json_build_object('id', o.id, 'status', o.status, 'days', o.days, 'asked', o.asked, 'refused', o.status = 'offered' AND o.counter_rate_cents IS NOT NULL, 'personId', pe.id, 'name', pe.name, 'first', pe.first_name,
+                coalesce(json_agg(json_build_object('id', o.id, 'status', o.status, 'days', o.days, 'asked', o.asked, 'refused', o.status = 'offered' AND o.counter_rate_cents IS NOT NULL, 'again', o.status = 'offered' AND o.asked_again_at IS NOT NULL, 'personId', pe.id, 'name', pe.name, 'first', pe.first_name,
                                                     'knownAs', pe.known_as, 'kind', pe.kind, 'email', pe.email, 'token', pe.link_token,
                                                     'own', o.no_own_invite IS NULL)
                                   ORDER BY pe.name, o.id)
@@ -642,12 +649,15 @@ export async function wantedEvents(
         // What they last pressed on this copy, where the offer doesn't follow it: a Yes not taken, or a No to a day still asked.
         const pressed = saidOn.get(personKey)
         const held = (g.status === 'accepted' || g.status === 'confirmed') && g.offer.days.includes(day)
-        const notTaken = pressed?.offer_id === g.offerId && pressed.response === 'accepted' && !held ? yesNotTaken(pressed.problem) : null
+        // A Yes they gave before their call moved, on a day it still has: they're asked again for it (ADR 0260), so this copy
+        // goes out afresh and the old Yes doesn't stand on it, or count, or read as a Yes not taken.
+        const afresh = g.offer.again === true && pressed?.offer_id === g.offerId && pressed.response === 'accepted' && pressed.problem === null
+        const notTaken = !afresh && pressed?.offer_id === g.offerId && pressed.response === 'accepted' && !held ? yesNotTaken(pressed.problem) : null
         const said = notTaken ? { notTaken } : pressed?.offer_id === g.offerId && pressed.response === 'declined' && g.status === 'offered' ? { no: true as const } : undefined
         // A Yes for the whole day that still doesn't count was pressed while their rate was with the office. A Yes on one of two
         // copies of a day isn't the day's answer yet, and its copy asks as before.
         const yesBefore =
-          !said && pressed?.offer_id === g.offerId && pressed.response === 'accepted' && g.status === 'offered' && !notAllYes.has(`${g.offerId} ${day}`)
+          !afresh && !said && pressed?.offer_id === g.offerId && pressed.response === 'accepted' && g.status === 'offered' && !notAllYes.has(`${g.offerId} ${day}`)
         const hello = greeting({ first, role: g.call.role, callTime: g.call.call_time, status: g.status, day, hold, said, rateRefused: g.offer.refused === true, yesBefore })
         const page = pageLine({
           status: g.status,
@@ -682,6 +692,7 @@ export async function wantedEvents(
           guests: [{ personId: g.personId, offerId: g.offerId, email: g.email }],
           noEmail: [],
           ...(telling ? { told: toldOf(standing, g.call.call_time) } : {}),
+          ...(afresh ? { afresh: true } : {}),
         })
       }
     })
