@@ -35,8 +35,19 @@ client showing "Last time here"; then the crew chief answering on their own link
 5. **Nothing contacts anyone.** No message asks for a debrief. Freelancers will answer on their own link in step 3;
    asking them by message would sit behind a switch that stays off until launch.
 
+## Step 2: what was learnt, where it's needed
+
+Colly's go on 8 December ("Merge then go ahead with step 2").
+
+6. **A venue's page has Learnt here**, a tab of its own beside its map and documents: every job at the venue (its own
+   or a phase's) with something said of it, the latest first, each going to its job. What a reader isn't sent (another
+   person's debrief, for staff crew) isn't there.
+7. **Last time here on a quote.** While a job's quote is being made (none yet, or a draft), the Quote tab shows what
+   was said after the latest three other jobs at any of its venues or for its client, saying which they share. A job
+   for the same client at another venue leaves out what was said about that venue. No card when there's nothing.
+8. Worked out on each device from the jobs and debriefs it already has (`debriefsAtVenue`, `lastTimeHere`); nothing
+   new is stored.
+
 ## Consequences
 
-- Step 2 reads these: the venue's page gathers what's known about it, and a quote for that venue or client shows
-  "Last time here".
 - Someone signed in who isn't on the Crew tab, and anyone with sign-in off, writes one with nobody's name on it.

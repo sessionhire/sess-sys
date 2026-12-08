@@ -1,4 +1,5 @@
 import {
+  lastTimeHere,
   bouncedEmail,
   acceptPath,
   changesFromJob,
@@ -42,6 +43,7 @@ import { FromPastGig } from './PastJobs.tsx'
 import { addKitFromQuote, kitToAdd } from './Kit.tsx'
 import { NewOnJob, pickFirst } from './QuoteAdd.tsx'
 import { DeleteQuote } from './QuoteDelete.tsx'
+import { PastDebriefsList } from './Debrief.tsx'
 import { Emails, SendQuote } from './QuoteEmail.tsx'
 import { useEmailAgainAsked } from './quoteSend.ts'
 import { useQuotesByEmail } from '../MailboxCard.tsx'
@@ -159,6 +161,9 @@ export function QuotePart({ view, job }: { view: View; job: JobView }) {
       )}
 
       {q && <SinceBefore q={q} versions={versions} />}
+
+      {/* What crews said last time at this venue or for this client (ADR 0257, step 2), while the quote is being made. */}
+      {(!q || q.status === 'draft') && <LastTimeHere view={view} job={job} />}
 
       {!q ? (
         <FirstQuote view={view} job={job} plain={onTheJob} />
@@ -424,6 +429,23 @@ function FirstQuote({ view, job, plain }: { view: View; job: JobView; plain?: bo
           await addKitFromQuote(job.id, kitToAdd(view, lines, job.id))
         }}
       />
+    </section>
+  )
+}
+
+/**
+ * Last time here (ADR 0257, step 2): before the kit and crew are priced, what the crews said after the latest jobs at
+ * this venue or for this client: what went wrong, what went out and wasn't used, and about the venue. Nothing to say,
+ * no card. Read-only: each job's own page is where it's changed.
+ */
+function LastTimeHere({ view, job }: { view: View; job: JobView }) {
+  const past = lastTimeHere(view.jobs.jobs, view.debriefs, job)
+  if (!past.length) return null
+  return (
+    <section className="card debrief last-time" aria-label="Last time here">
+      <Heading icon="history">Last time here</Heading>
+      <p className="hint">What the crew said after the latest jobs {job.venueId || job.phases.some((p) => p.venueId) ? 'at this venue or ' : ''}for this client. Worth a look before the kit goes on.</p>
+      <PastDebriefsList view={view} past={past} />
     </section>
   )
 }

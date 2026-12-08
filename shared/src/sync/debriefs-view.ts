@@ -48,3 +48,59 @@ export function debriefsView(entities: { debrief?: Record<string, Debrief> }, ou
     mine: (jobId, personId) => byJob.get(jobId)?.find((d) => d.by === (personId ?? null)),
   }
 }
+
+/** The parts of a job that say where and for whom it was. */
+export interface DebriefJob {
+  id: string
+  name: string
+  clientId: string | null
+  venueId: string | null
+  phases: readonly { venueId: string | null }[]
+  span: { start: string; end: string } | undefined
+}
+
+/** What was said of one past job, and what it shares with the one asking: its venue, its client, or both. */
+export interface PastDebriefs<J extends DebriefJob = DebriefJob> {
+  job: J
+  same: 'venue' | 'client' | 'both'
+  debriefs: DebriefView[]
+}
+
+/** The venues a job is at: its own, and its phases'. */
+const venuesOf = (j: DebriefJob) => new Set([j.venueId, ...j.phases.map((p) => p.venueId)].filter((v): v is string => !!v))
+
+/** Latest first, by the job's last day, then its name and id, so two devices agree. */
+const latestFirst = <J extends DebriefJob>(a: PastDebriefs<J>, b: PastDebriefs<J>) =>
+  (b.job.span?.end ?? '').localeCompare(a.job.span?.end ?? '') || a.job.name.localeCompare(b.job.name) || a.job.id.localeCompare(b.job.id)
+
+/** Every job at a venue with something said of it (ADR 0257, step 2), latest first: what a venue's page has learnt. */
+export function debriefsAtVenue<J extends DebriefJob>(jobs: readonly J[], debriefs: DebriefsView, venueId: string): PastDebriefs<J>[] {
+  return jobs
+    .filter((j) => venuesOf(j).has(venueId))
+    .map((job) => ({ job, same: 'venue' as const, debriefs: debriefs.of(job.id) }))
+    .filter((p) => p.debriefs.length > 0)
+    .sort(latestFirst)
+}
+
+/** How many past jobs "Last time here" shows on a quote: the latest few are what's still true. */
+export const LAST_TIME_HERE = 3
+
+/**
+ * "Last time here" for a job being quoted (ADR 0257, step 2): the latest other jobs at any of its venues or for its
+ * client with something said of them, latest first. A job at the same venue comes first only by
+ * being later; the client's at another venue don't bring their venue's notes (`same` says which it shares).
+ */
+export function lastTimeHere<J extends DebriefJob>(jobs: readonly J[], debriefs: DebriefsView, job: DebriefJob, most = LAST_TIME_HERE): PastDebriefs<J>[] {
+  const venues = venuesOf(job)
+  const out: PastDebriefs<J>[] = []
+  for (const j of jobs) {
+    if (j.id === job.id) continue
+    const atVenue = [...venuesOf(j)].some((v) => venues.has(v))
+    const forClient = !!job.clientId && j.clientId === job.clientId
+    if (!atVenue && !forClient) continue
+    const said = debriefs.of(j.id)
+    if (!said.length) continue
+    out.push({ job: j, same: atVenue && forClient ? 'both' : atVenue ? 'venue' : 'client', debriefs: said })
+  }
+  return out.sort(latestFirst).slice(0, most)
+}

@@ -1,4 +1,4 @@
-import { mapLink, phoneShown, plural, type JobView, type VenueView, type View } from '@sh/shared'
+import { debriefsAtVenue, mapLink, phoneShown, plural, type JobView, type VenueView, type View } from '@sh/shared'
 import { PhoneField, phoneProblem } from '../PhoneField.tsx'
 import { useState, type FormEvent } from 'react'
 import { Refusal, useAct } from '../act.tsx'
@@ -11,6 +11,8 @@ import { TabPanel, Tabs, useTab } from '../Tabs.tsx'
 import { JOBS, VENUES } from '../Up.tsx'
 import { VenueMapCard } from './VenueMaps.tsx'
 import { ClaudeMark } from './Claude.tsx'
+import { PastDebriefsList } from './Debrief.tsx'
+import { Heading } from '../Icon.tsx'
 
 /**
  * One venue on a page of its own (ADR 0032, #jobs/venues/<id>): where it is,
@@ -22,9 +24,9 @@ import { ClaudeMark } from './Claude.tsx'
 /** The jobs at a venue: the job's own, or one of its phases'. */
 export const jobsAt = (jobs: readonly JobView[], venueId: string) => jobs.filter((j) => j.venueId === venueId || j.phases.some((p) => p.venueId === venueId))
 
-type VenuePart = 'details' | 'map' | 'documents' | 'jobs'
-const VENUE_PARTS: readonly VenuePart[] = ['details', 'map', 'documents', 'jobs']
-const VENUE_LABELS: Record<VenuePart, string> = { details: 'Details', map: 'On the map', documents: 'Documents', jobs: 'Jobs here' }
+type VenuePart = 'details' | 'map' | 'learnt' | 'documents' | 'jobs'
+const VENUE_PARTS: readonly VenuePart[] = ['details', 'map', 'learnt', 'documents', 'jobs']
+const VENUE_LABELS: Record<VenuePart, string> = { details: 'Details', map: 'On the map', learnt: 'Learnt here', documents: 'Documents', jobs: 'Jobs here' }
 const venueHref = (id: string) => `#jobs/venues/${encodeURIComponent(id)}`
 
 /** Where it is in a word or two, from its address: the last line that isn't an Eircode or the country. */
@@ -54,6 +56,8 @@ export function VenueScreen({ view, id, part: asked }: { view: View; id: string;
       </Page>
     )
   const jobs = jobsAt(view.jobs.jobs, venue.id)
+  // What crews said of jobs here (ADR 0257, step 2): read whole by the office and heads, by anyone else only their own.
+  const learnt = debriefsAtVenue(jobs, view.debriefs, venue.id)
   return (
     <Page view={view} title="Venue" className="crew jobs" up={up} heading={venue.name} badge={
         <>
@@ -61,10 +65,23 @@ export function VenueScreen({ view, id, part: asked }: { view: View; id: string;
           <ClaudeMark view={view} of="venues" id={venue.id} />
         </>
       } sub={venueLine(venue, jobs.length)}>
-      <Tabs label={`About ${venue.name}`} id="venue" parts={VENUE_PARTS} labels={VENUE_LABELS} current={part} counts={{ jobs: jobs.length || undefined }} onPick={pick} />
+      <Tabs label={`About ${venue.name}`} id="venue" parts={VENUE_PARTS} labels={VENUE_LABELS} current={part} counts={{ jobs: jobs.length || undefined, learnt: learnt.length || undefined }} onPick={pick} />
       <TabPanel id="venue" current={part}>
         {part === 'details' && <VenueSummary venue={venue} onMap={() => pick('map')} />}
         {part === 'map' && <VenueMapCard venue={venue} />}
+        {part === 'learnt' && (
+          <section className="card debrief" aria-label="Learnt here">
+            <Heading icon="message">Learnt here</Heading>
+            {learnt.length ? (
+              <>
+                <p className="hint">What crews said after each job here, the latest first. Anything worth keeping for good goes in the venue's notes.</p>
+                <PastDebriefsList view={view} past={learnt} same={false} />
+              </>
+            ) : (
+              <p className="empty">Nothing yet. After a job here, its page asks the crew how it went, and what they say about the venue is kept here.</p>
+            )}
+          </section>
+        )}
         {part === 'documents' && <Attachments owner={{ owner: 'venue', id: venue.id, name: venue.name }} />}
         {part === 'jobs' && <JobsCard jobs={jobs} title="Jobs here" client />}
       </TabPanel>
