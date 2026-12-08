@@ -3,6 +3,7 @@ import { day } from './day.ts'
 import { euroCents, needed, text, whole, wrongType } from './plain.ts'
 import { DEPARTMENTS, marginTargetPct, type Department } from './stock.ts'
 import { needs, type CertificateKind } from './crew-certificates.ts'
+import type { DamageCharge, DamageStatement } from './damage.ts'
 
 /**
  * Light finance (ADR 0042): a price list, quotes built from a job's kit and
@@ -624,13 +625,17 @@ export interface QuoteEntities {
   costPaid: CostPaid
   quoteSettings: QuoteSettings
   quoteEmail: QuoteEmail
+  /** What a damage statement's line asks the client for (ADR 0252, step 2): money, so kept with it. */
+  damageCharge: DamageCharge
+  /** Whether a job's damage statement adds VAT (ADR 0252, step 2). */
+  damageStatement: DamageStatement
 }
 /**
  * Money's records. A role that can't see money (ADR 0042) is sent none of
  * them, so they never reach its phone: the server leaves them out of its
  * change feed.
  */
-export const QUOTE_ENTITY_NAMES = ['quote', 'package', 'productPrice', 'rolePrice', 'clientDiscount', 'costPaid', 'quoteSettings', 'quoteEmail'] as const
+export const QUOTE_ENTITY_NAMES = ['quote', 'package', 'productPrice', 'rolePrice', 'clientDiscount', 'costPaid', 'quoteSettings', 'quoteEmail', 'damageCharge', 'damageStatement'] as const
 export const MONEY_ENTITY_NAMES: readonly string[] = QUOTE_ENTITY_NAMES
 
 /** The same role however it's typed: "Audio Tech " and "audio tech" are one price. */

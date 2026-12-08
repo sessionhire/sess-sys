@@ -234,13 +234,35 @@ test('damaged and missing kit, reported on return, then fixed, found and written
 
   // What came back wrong, set out for the client (ADR 0252): the speaker found after all isn't on it, and none has a value yet.
   const statement = page.getByRole('region', { name: 'Damage and loss' })
-  await expect(statement.locator('.damage-figure')).toHaveText('Came back 2 damaged and 1 missing. None of it has a value on the stock list yet.')
-  await expect(statement.locator('.damage-lines li')).toHaveText([
-    `${speakers[0]} ${speaker}Damaged · Blown driverNo value`,
-    `${cable} × 2Damaged · Cut near the plugNo value`,
-    `${cable} × 3Not returnedNo value`,
+  // Lost kit is charged at its value, which none has yet; damage waits for the office to say (step 2).
+  await expect(statement.locator('.damage-figure')).toHaveText('Came back 2 damaged and 1 missing. Charges come to €0.00, with 3 lines still to price.')
+  await expect(statement.locator('.damage-lines > li')).toHaveText([
+    `${speakers[0]} ${speaker}Damaged · Blown driverTo decideChange`,
+    `${cable} × 2Damaged · Cut near the plugTo decideChange`,
+    `${cable} × 3Not returnedNo valueChange`,
   ])
+  // A new driver for the speaker, at €180; the cut cables were worn, so nothing.
+  await statement.getByRole('button', { name: `Change the charge for ${speakers[0]} ${speaker}` }).click()
+  const charge = statement.getByRole('form', { name: `Charge for ${speakers[0]} ${speaker}` })
+  await charge.getByRole('radio', { name: 'An amount' }).check()
+  await charge.getByLabel('Amount for it').fill('180')
+  await charge.getByRole('button', { name: 'Save' }).click()
+  await expect(charge).toHaveCount(0)
+  await statement.getByRole('button', { name: `Change the charge for ${cable}` }).first().click()
+  const worn = statement.getByRole('form', { name: `Charge for ${cable}` })
+  await worn.getByRole('radio', { name: 'Nothing' }).check()
+  await worn.getByRole('button', { name: 'Save' }).click()
+  await expect(statement.locator('.damage-figure')).toHaveText('Came back 2 damaged and 1 missing. Charges come to €180.00, with 1 line still to price.')
+  await expect(statement.locator('.damage-lines > li').first()).toContainText('€180.00')
+  await expect(statement.locator('.damage-lines > li').nth(1)).toContainText('No charge')
   await expect(statement.getByRole('link', { name: speakers[1]! })).toHaveCount(0)
+  // VAT is off until the office turns it on, then added at 23% (Colly: "Have VAT be toggleable").
+  const vat = statement.getByRole('switch', { name: /Add VAT at 23%/ })
+  await expect(vat).not.toBeChecked()
+  await vat.click()
+  await expect(vat).toBeChecked()
+  await expect(statement.locator('.damage-figure')).toHaveText('Came back 2 damaged and 1 missing. Charges come to €221.40 including VAT, with 1 line still to price.')
+  await expect(statement).toContainText('On: €180.00 before VAT, and €41.40 VAT.')
   await statement.scrollIntoViewIfNeeded()
   await page.screenshot(shot('damage-statement'))
   const saved = page.waitForEvent('download')

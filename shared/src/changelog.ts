@@ -28,12 +28,20 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
-    version: '1.306.0',
+    version: '1.307.0',
     date: '2026-12-08',
     title: 'Suppliers we hire kit in from',
     what: "Stock › Suppliers lists everyone we hire kit in from, with who to ring, where their kit is collected from, their website and what we usually hire from them, and the jobs we hired from them for. A supplier typed on a job's kit shows there too, as only a name, until someone adds its details. Renaming a supplier renames it on the jobs, and every From box suggests from the list. The app contacts nobody.",
     prs: [555],
     adrs: [253],
+  },
+  {
+    version: '1.306.0',
+    date: '2026-12-08',
+    title: 'Charges on a damage and loss statement',
+    what: "Each line of a job's damage and loss now says what the client is charged: what it costs to replace, an amount you type (a repair, say), or nothing. Lost kit is charged at its value unless you change it; damage waits for you to say. The statement adds the charges up into a total. A switch on the card adds VAT at 23%, off unless you turn it on. It makes no invoice.",
+    prs: [554],
+    adrs: [252],
   },
   {
     version: '1.305.0',

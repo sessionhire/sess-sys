@@ -9,7 +9,66 @@
  * missing kit that was found. An item reported missing twice (two phones,
  * or two taps) is one loss, as the repair list counts it.
  */
+import { z } from 'zod'
 import type { FaultKind, FaultOutcome } from './faults.ts'
+import { euroCents } from './plain.ts'
+import { STANDARD_VAT } from './quotes.ts'
+
+/**
+ * What the client is asked to pay for a line (step 2, Colly, 8 December 2026: "an amount on each line"): what it costs to
+ * replace, an amount the office types (a repair, say), or nothing (wear and tear, or our own fault). It asks; it isn't an
+ * invoice, which stays paused.
+ */
+export const DAMAGE_ASKS = ['value', 'amount', 'none'] as const
+export type DamageAsk = (typeof DAMAGE_ASKS)[number]
+export const DAMAGE_ASK_LABELS: Record<DamageAsk, string> = { value: 'What it costs to replace', amount: 'An amount', none: 'Nothing' }
+
+/** The office's choice for a line, kept by its fault's id: money (ADR 0042), so only the roles that see money are sent it. */
+export interface DamageCharge {
+  id: string
+  ask: DamageAsk
+  /** The amount for the whole line, when `ask` is amount. */
+  cents: number | null
+}
+/**
+ * The statement as a whole, kept by its job's id: for now only whether VAT is added to the charges (Colly, 8 December
+ * 2026: "Have VAT be toggleable"). Off unless the office turns it on, since a charge for loss or damage is often
+ * compensation, outside VAT, and the accountant says which; on, it's added at the standard rate.
+ */
+export interface DamageStatement {
+  id: string
+  vat: boolean
+}
+export interface DamageEntities {
+  damageCharge: DamageCharge
+  damageStatement: DamageStatement
+}
+
+/** The rate VAT is added at, when it is: the standard rate, as a quote's lines are by default. */
+export const DAMAGE_VAT_PERCENT = Number(STANDARD_VAT)
+
+/** What the charges come to before VAT, the VAT on them (none when it's off), and the two together, each to the cent. */
+export function damageSums(askedCents: number, vat: boolean): { net: number; vat: number; gross: number } {
+  const v = vat ? Math.round((askedCents * DAMAGE_VAT_PERCENT) / 100) : 0
+  return { net: askedCents, vat: v, gross: askedCents + v }
+}
+
+export const damageCommandSchemas = {
+  /** What to ask for a line, or null to go back to what's asked by default. */
+  'damage.charge': z
+    .object({ id: z.string().min(1).max(64), ask: z.enum(DAMAGE_ASKS).nullable(), cents: euroCents(1_000_000_00, 'An amount').nullable() })
+    .refine((c) => c.ask !== 'amount' || c.cents !== null, { message: 'How much? Type the amount to ask.' }),
+  /** Whether a job's statement adds VAT to its charges. */
+  'damage.vat': z.object({ projectId: z.string().min(1).max(64), on: z.boolean() }),
+} as const
+
+/**
+ * What's asked when the office hasn't said: what's lost or beyond repair, what it costs to replace; damage still to be
+ * seen to, nothing decided yet, since it may be wear and tear or a repair whose cost isn't known.
+ */
+export function defaultAsk(kind: FaultKind, outcome: FaultOutcome | null): DamageAsk | null {
+  return kind === 'missing' || outcome === 'written-off' ? 'value' : null
+}
 
 /** What the statement needs of a fault, with its item's number and its product's name and value. */
 export interface DamageFault {
@@ -27,6 +86,8 @@ export interface DamageFault {
   at: string
   /** What one of the product costs to replace; null when the stock list has no value for it. */
   valueCents: number | null
+  /** The office's choice of what to ask, if it has made one. */
+  charge?: Pick<DamageCharge, 'ask' | 'cents'> | null
 }
 
 export interface DamageLine {
@@ -41,6 +102,12 @@ export interface DamageLine {
   /** What one costs to replace, and the line's (that times how many); null with no value on the stock list. */
   valueOfOneCents: number | null
   valueCents: number | null
+  /** What's asked: the office's choice, or the default; null while nothing's decided for damage. */
+  ask: DamageAsk | null
+  /** Whether the office chose it, rather than it being the default. */
+  chosen: boolean
+  /** What the line asks the client for; null while undecided, or asked at a value the stock list doesn't have. */
+  askedCents: number | null
   /** When it was reported. */
   at: string
 }
@@ -52,6 +119,12 @@ export interface Damage {
   valuedCents: number
   /** How many lines have no value on the stock list, so aren't in `valuedCents`. */
   unvalued: number
+  /** What the lines ask the client for, added up. */
+  askedCents: number
+  /** Damage with nothing decided yet: not on the total, and not asked on the statement until it is. */
+  undecided: number
+  /** Lines asked at what they cost to replace, with no value on the stock list to ask. */
+  unpriced: number
 }
 
 /** Where a fault stands, said for the client rather than the warehouse. */
@@ -76,6 +149,8 @@ export function damageOf(faults: readonly DamageFault[]): Damage | undefined {
       missingItems.add(f.assetId)
     }
     const qty = f.assetId ? 1 : f.qty
+    const valueCents = f.valueCents === null ? null : f.valueCents * qty
+    const ask = f.charge ? f.charge.ask : defaultAsk(f.kind, f.outcome)
     lines.push({
       faultId: f.id,
       kind: f.kind,
@@ -84,7 +159,10 @@ export function damageOf(faults: readonly DamageFault[]): Damage | undefined {
       note: f.note.trim(),
       state: damageState(f.kind, f.outcome),
       valueOfOneCents: f.valueCents,
-      valueCents: f.valueCents === null ? null : f.valueCents * qty,
+      valueCents,
+      ask,
+      chosen: !!f.charge,
+      askedCents: ask === 'none' ? 0 : ask === 'amount' ? (f.charge?.cents ?? 0) : ask === 'value' ? valueCents : null,
       at: f.at,
     })
   }
@@ -95,6 +173,9 @@ export function damageOf(faults: readonly DamageFault[]): Damage | undefined {
     lines,
     valuedCents: lines.reduce((s, l) => s + (l.valueCents ?? 0), 0),
     unvalued: lines.filter((l) => l.valueCents === null).length,
+    askedCents: lines.reduce((s, l) => s + (l.askedCents ?? 0), 0),
+    undecided: lines.filter((l) => l.ask === null).length,
+    unpriced: lines.filter((l) => l.ask === 'value' && l.valueCents === null).length,
   }
 }
 

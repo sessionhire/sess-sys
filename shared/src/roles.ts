@@ -258,6 +258,9 @@ export const COMMAND_NEEDS: Record<CommandName, Ability> = {
   'role.defaults': 'money',
   'price.client': 'money',
   'cost.paid': 'money',
+  // What a damage statement asks the client for (ADR 0252).
+  'damage.charge': 'money',
+  'damage.vat': 'money',
 
   'office.update': 'settings',
   'company.details': 'settings',

@@ -1019,6 +1019,13 @@ export function describe(command: string, a: Data, look: Look, left?: Data, from
       const o = offer(a.id)
       return a.on === null ? `Took back the payment of ${o.who}'s timesheet for ${o.what}` : `Marked ${o.who}'s timesheet for ${o.what} paid on ${typeof a.on === 'string' ? dayLabel(a.on) : 'a day'}`
     }
+    // What a damage statement asks the client for (ADR 0252).
+    case 'damage.charge': {
+      const how = a.ask === 'value' ? 'what it costs to replace' : a.ask === 'amount' ? 'an amount' : a.ask === 'none' ? 'nothing' : 'what is asked by default'
+      return `Set the damage statement to ask ${how} for ${faultOn(a.id)}`
+    }
+    case 'damage.vat':
+      return a.on ? `Added VAT to the damage statement for ${job(a.projectId)}` : `Took VAT off the damage statement for ${job(a.projectId)}`
     // Vans and drivers (ADR 0047).
     case 'vehicle.save': {
       const kind = typeof a.kind === 'string' && a.kind in VEHICLE_KIND_LABELS ? VEHICLE_KIND_LABELS[a.kind as VehicleKind].toLowerCase() : 'vehicle'
