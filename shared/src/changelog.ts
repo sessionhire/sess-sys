@@ -32,7 +32,7 @@ export const CHANGELOG: readonly Release[] = [
     date: '2026-12-08',
     title: "On a phone, the quote's bar has an Edit side and a Client side",
     what: "On a job's Quote tab on a phone, the bar at the foot now shows what the quote comes to before VAT and whether it's saved, with one of two sets of buttons. Edit has Add kit, Add crew and More, which open at the foot of the lines and take you there. Client has the Send and Download PDF. The round button at the end shows the side that's away, a person for Client and a pencil for Edit, and one press swaps them. A quote you open finished starts on Client; one you're building starts on Edit. The figures at the top of the quote now scroll with the page, leaving more room for the lines.",
-    prs: [0],
+    prs: [570],
     adrs: [261],
   },
   {
