@@ -3,6 +3,7 @@ import { personByEmail } from '../crew/store.ts'
 import type { Db, Queryable } from '../db.ts'
 import { emit, emitRemoved, Refused, serverChange, type Ctx } from '../kernel.ts'
 import { getProject } from '../projects/store.ts'
+import { getFault } from '../stock/faults.ts'
 import { recordArgs, withFile, type Who } from './actions.ts'
 import type { DocumentFiles } from './files.ts'
 import { claimFile, queueFile } from './store.ts'
@@ -15,7 +16,7 @@ import { claimFile, queueFile } from './store.ts'
  * change is turned down, or when the photo is taken down.
  */
 
-const COLS = `id, project_id, caption, tags, width, height, bytes, added_by, added_at`
+const COLS = `id, project_id, caption, tags, width, height, bytes, added_by, added_at, fault_id`
 
 type Row = Record<string, any>
 
@@ -29,6 +30,7 @@ const toPhoto = (r: Row): JobPhoto => ({
   bytes: r.bytes,
   addedBy: r.added_by ?? null,
   addedAt: new Date(r.added_at).toISOString(),
+  faultId: r.fault_id ?? null,
 })
 
 export async function getJobPhoto(q: Queryable, id: string): Promise<JobPhoto | undefined> {
@@ -98,13 +100,16 @@ export function addJobPhoto(db: Db, files: DocumentFiles, details: JobPhotoDetai
         const job = await getProject(ctx.tx, details.jobId, true)
         if (!job) throw new Refused({ code: 'not-found', message: 'That job is no longer in the app.' })
         if (await getJobPhoto(ctx.tx, details.id)) throw new Refused({ code: 'conflict', message: 'That photo is already on a job.' })
+        // A photo of damage is of a fault reported on this job (ADR 0252, step 2).
+        if (details.faultId && (await getFault(ctx.tx, details.faultId))?.projectId !== details.jobId)
+          throw new Refused({ code: 'not-found', message: "That damage or loss isn't on this job any more." })
         const me = sent.personId ? { id: sent.personId } : sent.email ? await personByEmail(ctx.tx, sent.email) : undefined
         await claimFile(ctx.tx, fullKey)
         await claimFile(ctx.tx, thumbKey)
         await ctx.tx.query(
-          `INSERT INTO job_photos (id, project_id, caption, tags, file_key, thumb_key, width, height, bytes, added_by, added_at)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, now())`,
-          [details.id, details.jobId, details.caption, details.tags, fullKey, thumbKey, sent.width, sent.height, bytes, me?.id ?? null]
+          `INSERT INTO job_photos (id, project_id, caption, tags, file_key, thumb_key, width, height, bytes, added_by, added_at, fault_id)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, now(), $11)`,
+          [details.id, details.jobId, details.caption, details.tags, fullKey, thumbKey, sent.width, sent.height, bytes, me?.id ?? null, details.faultId]
         )
         await emitPhoto(ctx, details.id)
         await recordArgs(ctx, args)

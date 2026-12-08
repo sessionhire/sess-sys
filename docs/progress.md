@@ -3,6 +3,20 @@
 Newest first. Each entry says what changed, what was checked, and what is
 waiting on someone.
 
+## 8 December 2026: photos of damage on the statement (step 2 of 3, part 2)
+
+Damage or loss that came back from a job can have photos ([ADR 0252](adr/0252-damage-and-loss-statement.md)):
+Add a photo under its line on the job's Damage and loss card, or on the fault
+on the kit's page. They're the job's photos, kept the same way, but with the
+fault they show, so they never appear in the job's Photos or Jobs › Photos.
+The statement prints them under the charges, three to a row with what each
+shows, from their small copies (at most 24).
+
+Checked: a server test puts up a photo of a fault and one of the show, turns
+down a fault from another job, and prints the statement with the photo; the
+faults browser test adds a photo to the blown speaker's line. Sample PDF
+looked at.
+
 ## 8 December 2026: charges on the damage and loss statement (step 2 of 3)
 
 On Colly's "Yes an amount on each line" ([ADR 0252](adr/0252-damage-and-loss-statement.md)):

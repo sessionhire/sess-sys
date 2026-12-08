@@ -1,6 +1,10 @@
 import { newId, type CommandInput, type CommandName } from '@sh/shared'
 import type { FastifyInstance } from 'fastify'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { afterEach, expect, it } from 'vitest'
+import { dirStore } from '../src/backup/store.ts'
 import { buildApp } from '../src/app.ts'
 import { pgliteDb } from '../src/db.ts'
 import { damageFaultsOf, damagePdf, damageSheetFor } from '../src/finance/damage.ts'
@@ -133,4 +137,42 @@ it('runs over more than one page with the letterhead on each', async () => {
     vat: false,
   })
   expect(pdf.toString('latin1')).toMatch(/\/Count [2-9]\b/)
+})
+
+it('keeps photos of the damage with the fault, out of the show, and prints them on the statement (step 2)', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'sh-damage-photos-'))
+  const db = await pgliteDb()
+  const app = await buildApp({ db, documentStore: dirStore(dir) })
+  cleanup.push(async () => {
+    await app.close()
+    await db.close()
+    rmSync(dir, { recursive: true, force: true })
+  })
+  const base = { department: 'audio', category: '', isCase: false, notes: '' } as const
+  await ok(app, 'model.create', { id: 'xlr', name: 'XLR 10 m', tracking: 'bulk', valueCents: 2_500, ...base })
+  await ok(app, 'project.create', { id: 'job', name: 'Nissan launch', clientId: null, venueId: null, status: 'confirmed', notes: '' })
+  await ok(app, 'project.create', { id: 'other', name: 'Another job', clientId: null, venueId: null, status: 'confirmed', notes: '' })
+  await ok(app, 'fault.report', { id: 'cut', kind: 'damaged', assetId: null, modelId: 'xlr', qty: 2, projectId: 'job', usable: false, note: 'Cut near the plug', at: '2026-12-06T10:00:00.000Z' })
+
+  const jpeg = (what: string) => Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.from(what)])
+  const put = (id: string, jobId: string, faultId?: string) => {
+    const thumb = jpeg('small')
+    const q = new URLSearchParams({ client: 'office', jobId, caption: '', tags: '[]', thumb: String(thumb.length), width: '2560', height: '1920', ...(faultId ? { faultId } : {}) })
+    return app.inject({ method: 'POST', url: `/api/job-photos/${id}?${q}`, headers: { 'content-type': 'application/octet-stream' }, payload: Buffer.concat([thumb, jpeg('whole')]) })
+  }
+  expect((await put('of-cut', 'job', 'cut')).statusCode).toBe(200)
+  expect((await put('of-show', 'job')).statusCode).toBe(200)
+  // A fault is photographed on its own job only.
+  const elsewhere = await put('stray', 'other', 'cut')
+  expect(elsewhere.statusCode).toBe(409)
+  expect(elsewhere.json().error).toBe("That damage or loss isn't on this job any more.")
+
+  const changes = (await app.inject({ url: '/api/sync/pull?after=0' })).json().changes.filter((c: { entity: string }) => c.entity === 'jobPhoto')
+  const sent = Object.fromEntries(changes.map((c: { id: string; data: { faultId: string | null } }) => [c.id, c.data.faultId]))
+  expect(sent).toEqual({ 'of-cut': 'cut', 'of-show': null })
+
+  const sheet = (await damageSheetFor(db.reads, 'job', '2026-12-08', app.documents))!
+  expect(sheet.photos).toEqual([{ what: 'XLR 10 m', data: jpeg('small') }])
+  // A photo pdfkit can't read is left as its words: the statement is still made.
+  expect((await damagePdf(sheet)).subarray(0, 5).toString()).toBe('%PDF-')
 })

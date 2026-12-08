@@ -59,7 +59,7 @@ async function sizeOf(blob: Blob): Promise<{ width: number; height: number }> {
 }
 
 /** One photo made small, with its small copy, and sent as one: the small copy first, its length in the address. */
-async function sendPhoto(details: JobPhotoDetails, file: File) {
+export async function sendPhoto(details: JobPhotoDetails, file: File) {
   const full = await shrinkPhoto(file, { side: JOB_PHOTO_SIDE, square: false })
   const thumb = await shrinkPhoto(file, { side: JOB_PHOTO_THUMB_SIDE, square: false })
   const { width, height } = await sizeOf(full)
@@ -71,6 +71,7 @@ async function sendPhoto(details: JobPhotoDetails, file: File) {
     thumb: String(thumb.size),
     width: String(width),
     height: String(height),
+    ...(details.faultId ? { faultId: details.faultId } : {}),
   })
   let res: Response
   try {
@@ -189,7 +190,7 @@ function AddPhotos({ job }: { job: JobView }) {
     setAt({ done: 0, of: picked.length })
     for (const file of picked) {
       try {
-        await sendPhoto({ id: newId(), jobId: job.id, caption: '', tags: [] }, file)
+        await sendPhoto({ id: newId(), jobId: job.id, faultId: null, caption: '', tags: [] }, file)
         done++
       } catch (err) {
         failed.push({ file, error: err instanceof Error ? err.message : String(err) })
