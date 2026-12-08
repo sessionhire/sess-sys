@@ -464,6 +464,10 @@ const CASES: Case[] = [
   c('role.defaults', { role: 'sound no.1', payCents: 28000, gradeNeeded: 4, department: 'audio', needsCertificates: ['ipaf', 'safe-pass'], grades: [{ grade: 5, dayCents: 45000, payCents: 33000 }, { grade: 2, payCents: null }] }),
   c('price.client', { clientId: 'bw', pct: 10 }),
   c('cost.paid', { id: 'dara-then', on: today }, { before: [m('timesheet.approve', { id: 'dara-then', days: [day(-3), day(-2)], dayRateCents: 32000, extras: [], officeNote: '' })] }),
+  // A damage statement's charges and VAT (ADR 0252).
+  c('damage.charge', { id: 'f1', ask: 'amount', cents: 18000 }),
+  c('damage.charge', { id: 'f1', ask: null, cents: null }, { as: 'back to the usual', before: [m('damage.charge', { id: 'f1', ask: 'none', cents: null })] }),
+  c('damage.vat', { projectId: 'gala', on: true }),
 
   // Vans.
   c('vehicle.save', { id: 'van', name: 'Big Van', registration: '241-d-101', kind: 'van', seats: 2, payloadKg: 1100, notes: 'Roof rack', checks }, { as: 'an edit' }),
