@@ -224,6 +224,9 @@
     "86fd1b5437cd4f82",
     "8b4ad784abef686a"
   ],
+  "debriefs_schema_version": [
+    "6c00ea701fc812de"
+  ],
   "erasure_schema_version": [
     "b7f0097eec410d25"
   ]

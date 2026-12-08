@@ -124,6 +124,7 @@ export async function readHistory(q: Queryable, query: HistoryQuery = {}, rates 
       `SELECT id FROM kit_lines WHERE project_id = ${id}`,
       `SELECT id FROM quotes WHERE project_id = ${id}`,
       `SELECT id FROM job_steps WHERE project_id = ${id}`,
+      `SELECT id FROM debriefs WHERE project_id = ${id}`,
     ].join(' UNION ')
     where.push(
       `(EXISTS (SELECT 1 FROM changes c WHERE c.mutation_id = m.id AND (c.entity_id = ${id} OR c.entity_id IN (${parts}))) OR m.args->>'id' = ${id} OR m.args->>'projectId' = ${id})`

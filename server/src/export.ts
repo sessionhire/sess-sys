@@ -358,6 +358,9 @@ const ABOUT: Record<string, string> = {
   // Orders to suppliers (ADR 0254).
   subhire_orders:
     "Orders to suppliers for kit hired in for a job: the job, the supplier by name, its number, where it's at (not sent yet, ordered, confirmed, cancelled), whether they deliver or we collect, the day it reaches our warehouse and the day it goes back, each product and how many with what we agreed to pay for it, their reference and notes for them.",
+  // Jobs' debriefs (ADR 0257).
+  debriefs:
+    "What each member of staff said of a job afterwards: the job, who wrote it, what went wrong, what went out and wasn't used, what to know about the venue next time, and when it was last saved. Blank answers say it all went to plan.",
   // Current RMS, read through its API (ADR 0078).
   assistant_lists: "Claude's to-do lists for the office and directors (ADR 0097), the last two weeks of them: when each was written, whether in the morning or on request, its summary, and each thing on it with when it was ticked done.",
   // The operations mailbox (ADR 0098).

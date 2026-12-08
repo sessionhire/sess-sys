@@ -151,6 +151,9 @@ export const POINTERS: readonly { table: string; column: string }[] = [
   // Who put a photo on a job (ADR 0182): the job's record, reading "Erased person" once their name goes. The photo is of the
   // show; one of them is taken down by hand, as any photo is.
   { table: 'job_photos', column: 'added_by' },
+  // Who wrote a job's debrief (ADR 0257): the job's record, reading "Erased person" once their name goes. What it says is
+  // about the show; a line naming them is taken out by hand, as a job's notes are.
+  { table: 'debriefs', column: 'by_person' },
 ]
 
 /** Records of theirs the law asks the business to keep for a time: stripped like STRIPPED while it lasts, then gone like GONE. */

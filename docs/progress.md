@@ -3,6 +3,20 @@
 Newest first. Each entry says what changed, what was checked, and what is
 waiting on someone.
 
+## 8 December 2026: a job's debrief (venue memory, step 1 of 3)
+
+Once a gig or a dry hire is over, its page asks **How it went**
+([ADR 0257](adr/0257-job-debrief.md)): what went wrong or nearly did, what went
+out and wasn't used, and what the next crew should know about the venue. Each
+member of staff writes their own, changes it after, or says It all went to plan
+in one press. The office, directors and heads read every one; staff crew read
+their own. Nothing contacts anyone. Next: the venue's page and new quotes show
+what was learnt there.
+
+Checked: server tests (the first day, one each, the writer from who is signed in,
+someone else's refused, who reads what, the history's words, cancelled jobs and
+meetings), the change-parity cases, and a browser test on a phone.
+
 ## 8 December 2026: Stock › Sub-hire, the overview (sub-hire, step 4 of 4)
 
 Stock › Sub-hire ([ADR 0256](adr/0256-sub-hire-overview.md)) lists every job's

@@ -354,6 +354,8 @@ function describer(view: View): (m: Mutation) => string {
       }
       case 'jobRank.set':
         return a.clear ? 'Put a column of the Board back in date order' : 'Change the order on the Board'
+      case 'debrief.save':
+        return `Say how ${job(a.jobId)} went`
       case 'jobPhoto.save':
         return `Change what a photo of ${photoJob(a.id)} says`
       case 'jobPhoto.remove':

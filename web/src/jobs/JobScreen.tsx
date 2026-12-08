@@ -89,6 +89,7 @@ import { crewToCall, makeCallsFromQuote } from './crewFromQuote.ts'
 import { askForCrewAgain, type CrewAgain } from './crewAgain.ts'
 import { confirmQuestion, crewOnJob, holdingTheDay, stopQuestion } from './jobStatus.ts'
 import { YouOnThisJob } from './YouOnThisJob.tsx'
+import { DebriefCard, showsDebriefs } from './Debrief.tsx'
 import { CancelJob, canCancel } from './CancelJob.tsx'
 import { StepsCard } from './Steps.tsx'
 import { HireFields, hireDraftOf, hireTermsOf, placed, sameHire, type HireDraft } from './HireFields.tsx'
@@ -156,6 +157,7 @@ export function JobScreen({ view, id, part: asked, task: askedTask }: { view: Vi
   // An offer to send, or the people to tell after a withdrawal or a stopped job (audit finding 9): one panel at a time.
   const [share, setShare] = useState<Share | undefined>()
   const access = useAccess()
+  const today = useToday()
   const seesMoney = access.can('money')
   const runsJobs = access.can('jobs') || access.can('crew') || access.can('kit')
   // A button the role can't use isn't drawn (audit finding 9): phases are the job's, asking for crew is crew's.
@@ -323,6 +325,8 @@ export function JobScreen({ view, id, part: asked, task: askedTask }: { view: Vi
       {/* Where the job is: its five stages, the tasks inside each and who each is down to (ADR 0073, ADR 0104). */}
       <StepsCard job={job} view={view} openTask={task} onOpenTask={openTask} onPart={go} onTell={setShare} confirmAsked={confirmAsked} />
       {runsJobs && <YouOnThisJob job={job} view={view} />}
+      {/* How it went (ADR 0257): each member of staff's debrief, asked for from the last day, under where the job is. */}
+      {showsDebriefs(view, job, today) && <DebriefCard view={view} job={job} />}
 
       {/* The quote's address, typed or kept from before, for a role that doesn't see money: the job opens, saying why there's no
           quote, rather than a tab that silently isn't there (audit, 5 November 2026, finding 87; ADR 0140, part 4). */}
