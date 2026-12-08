@@ -3,6 +3,21 @@
 Newest first. Each entry says what changed, what was checked, and what is
 waiting on someone.
 
+## 8 December 2026: load weight of a job's kit (step 1 of 3)
+
+Colly picked load weight from the gap analysis (gap 8, A2;
+[ADR 0251](adr/0251-load-weight.md)). A job's Transport tab opens with what
+its kit weighs, from each product's weight on the stock list, a rack with the
+kit built into it, on the day the most of it is out. Products with no weight
+aren't guessed: the figure says "at least", how many things aren't weighed,
+and lists those products to be weighed. On the live list 82 of 493 products
+have a weight, so most jobs will read "at least" until they're weighed.
+
+Checked: shared tests for the sums, racks, phases and products since removed;
+a browser test of the card as kit and a weight are added. Waiting on Colly:
+steps 2 (each booked van's payload) and 3 (weighing what's missing quickly,
+the weight on the pick list).
+
 ## 7 December 2026: rest between days, and on the planner (steps 2 and 3 of 3)
 
 On Colly's "Merge and proceed with last steps"

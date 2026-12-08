@@ -75,6 +75,7 @@ import { useToday, useView } from '../view.ts'
 import { ClientField, clientNamed, NewOrNear, JobStatusPill, Page, VenueField, venueNamed } from './common.tsx'
 import { KitCard, kitSummary } from './Kit.tsx'
 import { VansCard } from './Vans.tsx'
+import { LoadCard } from './Load.tsx'
 import { QuotePart } from './Quote.tsx'
 import { ShowPackCard } from './ShowPack.tsx'
 import { WiringCard } from './WiringPlan.tsx'
@@ -366,7 +367,12 @@ export function JobScreen({ view, id, part: asked, task: askedTask }: { view: Vi
           </>
         )}
 
-        {part === 'vans' && <VansCard job={job} view={view} />}
+        {part === 'vans' && (
+          <>
+            <LoadCard job={job} view={view} />
+            <VansCard job={job} view={view} />
+          </>
+        )}
 
         {/* The files for the on-site box (ADR 0045), once there's a phase to have a crew and a running order. */}
         {/* Its documents (ADR 0196), first, as what crew take to the show: those for the crew go on their call sheets. */}

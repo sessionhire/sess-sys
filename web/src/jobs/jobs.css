@@ -1593,3 +1593,6 @@ dialog.screen-sheet .screen-answer > h3 { margin: 0; font-size: var(--text-pill)
 .quote-screen .quote-line > .line-product { display: flex; flex-wrap: wrap; column-gap: var(--ds-space-5); }
 .quote-screen .swap-product { display: grid; gap: var(--ds-space-2); padding: var(--ds-space-3) 0; border-top: 1px solid var(--line); }
 .quote-screen .swap-product > button { justify-self: start; min-height: 44px; }
+/* A job's load weight (ADR 0251): the figure first, the products with no weight folded under it. */
+.jobs .load .load-figure { margin: 0; font-variant-numeric: tabular-nums; }
+.jobs .load .load-unweighed { margin: 0; padding-left: var(--ds-space-4); display: grid; gap: var(--ds-space-1); }
