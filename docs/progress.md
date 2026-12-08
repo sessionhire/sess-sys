@@ -3,6 +3,19 @@
 Newest first. Each entry says what changed, what was checked, and what is
 waiting on someone.
 
+## 8 December 2026: Stock › Sub-hire, the overview (sub-hire, step 4 of 4)
+
+Stock › Sub-hire ([ADR 0256](adr/0256-sub-hire-overview.md)) lists every job's
+hire from every supplier by where it's at: to order, to confirm, due in, with us,
+out with the job, due back to them, done. Soonest due first, late said in words
+and counted on Stock's Sub-hire link, each row going to the job's Kit tab. It opens
+on what's still to do and filters to Late or any stage. Whoever sees money also
+sees what was agreed with each supplier over the last twelve months. Nothing new
+is stored. This finishes the four steps of sub-hire.
+
+Checked: a browser test on a phone and a desk (order, late, the way to the job,
+spend), and Stock's row of pages.
+
 ## 8 December 2026: supplier kit in, out and back (sub-hire, step 3 of 4)
 
 A supplier's kit can be followed through our warehouse
