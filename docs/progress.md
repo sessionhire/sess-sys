@@ -3,6 +3,20 @@
 Newest first. Each entry says what changed, what was checked, and what is
 waiting on someone.
 
+## 7 December 2026: a rest guard on crew offers (step 1 of 3)
+
+Colly picked the rest guard from the gap analysis (idea B2;
+[ADR 0250](adr/0250-rest-guard-on-crew-offers.md)). The Offer form now says
+when taking a call would leave someone working more than six days in a row,
+counted across every job they're booked on: in a few words beside their name
+in the list, and in full under them once picked. It warns and never stops the
+offer, with no box to tick.
+
+Checked: shared tests for the count, and a browser test of someone booked five
+days who is offered the two after. Next, each on Colly's go: a finish time on
+calls so the form can say when there are under 11 hours between two days
+(step 2); the same warning on the planner and a person's page (step 3).
+
 ## 7 December 2026: days out, and the earnings list as a spreadsheet (step 3 of 3)
 
 The last step of [ADR 0249](adr/0249-what-each-product-has-earned.md). Each

@@ -30,6 +30,10 @@ import {
   OPEN,
   parseEuro,
   personConflicts,
+  bookedDaysByPerson,
+  inARowWords,
+  restWarning,
+  tooManyDaysInARow,
   REPLY_BY_AFTER,
   type CallView,
   type CommandInput,
@@ -57,7 +61,7 @@ import {
   whatsappFollowsOffer,
   whatsappReach,
 } from '@sh/shared'
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Confirm, reasonOf, Refusal, useAct } from '../act.tsx'
 import { forgetPicksWaiting, offerFormId, picksWaiting, setOfferPicks } from './offerPicks.ts'
 import { refuseField, settleRefusals, wholeIn } from '../required.ts'
@@ -726,6 +730,10 @@ export function OfferForm({ call, crew, onShare }: { call: CallView; crew: CrewV
   const chosen = ids.map((id) => candidates.find((p) => p.id === id)).filter((p): p is PersonView => !!p)
   const clashOf = (p: PersonView) => personConflicts(crew, p.id, call.days, call.id)
   const clashing = chosen.filter((p) => clashOf(p).length > 0)
+  // The rest guard (ADR 0250): who this would leave working more days in a row than is good for them, across every job
+  // they're booked on. Said, never in the way: the office knows the days and the person.
+  const booked = useMemo(() => bookedDaysByPerson(crew, call.id), [crew, call.id])
+  const inARowOf = (p: PersonView) => tooManyDaysInARow(booked.get(p.id), call.days)
   // Busy in their own calendar (ADR 0044): said, never in the way. It may be something they can move, and they may still say yes.
   const view = useView()
   const own = view.ownCalendars
@@ -774,10 +782,15 @@ export function OfferForm({ call, crew, onShare }: { call: CallView; crew: CrewV
     const words = wordsOf(text)
     return pickable.filter((p) => found(p, words)).map((record) => ({ record }))
   }
+  const restMark = (p: PersonView) => {
+    const run = inARowOf(p)
+    return run ? inARowWords(run) : ''
+  }
   // What tells two people apart and what to know before offering: their department, level and skills, what they hold of what the
   // call needs, a clash and their own calendar.
-  const metaOf = ({ record: p }: { record: PersonView }) =>
-    [pickerLine(p), gapMarks(gapsOf(p)), free.get(p.id) === false ? '⚠ not free then' : '', own.busyOn(p.id, call.days).size ? 'busy in own calendar' : ''].filter(Boolean).join(' · ')
+  const metaOf = ({ record: p }: { record: PersonView }, picked = false) =>
+    // Once picked, the days in a row are said in full under the name, so not here as well.
+    [pickerLine(p), gapMarks(gapsOf(p)), free.get(p.id) === false ? '⚠ not free then' : '', own.busyOn(p.id, call.days).size ? 'busy in own calendar' : '', picked ? '' : restMark(p)].filter(Boolean).join(' · ')
   // Offering anyway over a booking sends an offer they can only take the free days of: nobody holds two jobs on a day (ADR 0002),
   // so the checkbox says so, rather than reading as it does for days off (audit, 20 October 2026, finding 81).
   const onlyFreeOf = (p: PersonView) => {
@@ -850,13 +863,14 @@ export function OfferForm({ call, crew, onShare }: { call: CallView; crew: CrewV
             <li key={p.id}>
               <span>
                 <b>{p.name}</b>
-                <small>{metaOf({ record: p })}</small>
+                <small>{metaOf({ record: p }, true)}</small>
                 {certificateUnknowns(p, needs, call.days, today).map((w) => (
                   <small key={w} className="warn-line">
                     {w}
                   </small>
                 ))}
                 {marginOf(p) && <small className="warn-line">{marginOf(p)}</small>}
+                {inARowOf(p) && <small className="warn-line">{restWarning(firstName(p), inARowOf(p)!, today)}</small>}
                 {own.warning(p.id, call.days) && <small className="warn-line">{own.warning(p.id, call.days)}. The offer can still go: it may be something they can move, and they can still say yes.</small>}
               </span>
               <button type="button" className="link quiet" aria-label={`Take ${p.name} off`} onClick={() => (setIds((now) => now.filter((x) => x !== p.id)), refuse(''), settleRefusals(formRef.current))}>
@@ -911,7 +925,7 @@ export function OfferForm({ call, crew, onShare }: { call: CallView; crew: CrewV
         people={pickable}
         isFree={(p) => free.get(p.id) !== false}
         blocked={(p) => gapsOf(p).some(blocks)}
-        noteOf={(p) => [gapMarks(gapsOf(p)), free.get(p.id) === false ? notFreeWords(clashOf(p)[0]) : '', own.busyOn(p.id, call.days).size ? 'busy in own calendar' : ''].filter(Boolean).join(' · ')}
+        noteOf={(p) => [gapMarks(gapsOf(p)), free.get(p.id) === false ? notFreeWords(clashOf(p)[0]) : '', own.busyOn(p.id, call.days).size ? 'busy in own calendar' : '', restMark(p)].filter(Boolean).join(' · ')}
         places={call.needed - offered.size - chosen.length}
         picked={chosen.length}
         onPick={pick}
@@ -921,7 +935,7 @@ export function OfferForm({ call, crew, onShare }: { call: CallView; crew: CrewV
         records={pickable}
         value=""
         find={findIn}
-        meta={metaOf}
+        meta={(o) => metaOf(o)}
         first={pickable}
         firstLabel={firstLabel}
         keepOpen
