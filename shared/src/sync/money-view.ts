@@ -431,6 +431,11 @@ export function moneyView(
         quoting = { ...quoting, reducedDayPct: a.pct, pending: true }
         break
       }
+      case 'quoting.damageEmail': {
+        const a = m.args as CommandArgs<'quoting.damageEmail'>
+        quoting = { ...quoting, emailDamage: a.on, pending: true }
+        break
+      }
       case 'quoting.online': {
         const a = m.args as CommandArgs<'quoting.online'>
         quoting = { ...quoting, acceptOnline: a.on, pending: true }

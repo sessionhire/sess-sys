@@ -55,6 +55,13 @@ export function useQuotesByEmailKnown(money: MoneyView): boolean | undefined {
   return loaded.state === 'loading' ? undefined : loaded.state === 'ready' && mailboxSends(loaded.data)
 }
 
+/** Whether a damage statement can go by email now (ADR 0252, step 3): its own switch on, and the mailbox connected to send. */
+export function useDamageByEmail(money: MoneyView): boolean {
+  const on = !!money.quoting.emailDamage
+  const loaded = useAsked(on, 'mailbox', () => getJson<MailboxStatus>('/api/assistant/mailbox'))
+  return on && loaded.state === 'ready' && mailboxSends(loaded.data)
+}
+
 const mailboxSends = (m: MailboxStatus) => m.available && m.state === 'on' && !!m.canSend
 
 export function MailboxCard({ money }: { money: MoneyView }) {
@@ -64,6 +71,7 @@ export function MailboxCard({ money }: { money: MoneyView }) {
   const { run, error } = useAct()
   const m = loaded.state === 'ready' ? loaded.data : undefined
   const on = !!money.quoting.emailQuotes
+  const damageOn = !!money.quoting.emailDamage
   // Asked first, as the calendar's is: connecting again takes the operations@ password (audit, 5 November 2026, finding 83).
   const [asking, setAsking] = useState(false)
   const disconnect = async () => {
@@ -76,7 +84,7 @@ export function MailboxCard({ money }: { money: MoneyView }) {
     <section className="card" aria-label="The operations mailbox">
       <h2>The operations mailbox</h2>
       <p>
-        operations@sessionhire.com, connected once by signing in as it. Claude reads the mail copied to it when Claude is on (under Company), and quotes go to
+        operations@sessionhire.com, connected once by signing in as it. Claude reads the mail copied to it when Claude is on (under Company), and quotes and damage statements go to
         clients from it when that's on below. The app asks Google only to read the mailbox and send from it: it never replies to or files anything there.
       </p>
       {!m ? (
@@ -149,6 +157,29 @@ export function MailboxCard({ money }: { money: MoneyView }) {
               : m && !mailboxSends(m)
                 ? 'Off. Connect operations@ above, allowing sending, to turn this on.'
                 : 'Off: quotes are printed as PDFs and sent by hand, and marked sent here.'}
+          </small>
+        </span>
+      </label>
+      <label className="signal">
+        <input
+          type="checkbox"
+          role="switch"
+          checked={damageOn}
+          disabled={!damageOn && !(m && mailboxSends(m))}
+          onChange={(e) => void run(() => client.mutate('quoting.damageEmail', { on: e.target.checked }))}
+        />
+        <span>
+          <b>
+            Send damage statements by email from operations@ <Pending pending={money.quoting.pending} />
+          </b>
+          <small>
+            {damageOn
+              ? m && !mailboxSends(m)
+                ? "On, but the mailbox can't send yet, so statements are downloaded and sent by hand until it's connected again to send."
+                : "On: a job's Damage and loss has Email the statement, which sends it to the client with the statement as a PDF."
+              : m && !mailboxSends(m)
+                ? 'Off. Connect operations@ above, allowing sending, to turn this on.'
+                : 'Off: damage statements are downloaded as PDFs and sent by hand.'}
           </small>
         </span>
       </label>

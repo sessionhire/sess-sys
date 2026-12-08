@@ -88,6 +88,8 @@ export const LATE_CLEARED_ACTION = 'late.clear-old'
 export const FUEL_FROM_AA_ACTION = 'quoting.fuel-from-aa'
 /** A quote emailed to the client from the operations mailbox (ADR 0101): the server's own record of the send. */
 export const QUOTE_EMAIL_ACTION = 'quote.email'
+/** A job's damage statement emailed to the client from the operations mailbox (ADR 0252, step 3): the server's own record. */
+export const DAMAGE_EMAIL_ACTION = 'damage.email'
 /** What came back to a quote's email (ADR 0172): a bounce, a delay or the client's reply, heard by the app. */
 export const QUOTE_EMAIL_NEWS_ACTION = 'quote.emailNews'
 /** A client accepting a quote on its link (ADR 0121): the server's own change, by nobody signed in. */
@@ -933,6 +935,10 @@ export function describe(command: string, a: Data, look: Look, left?: Data, from
       const to = typeof a.to === 'number' && a.to > 1 ? `, to ${a.to} addresses` : ''
       return `Emailed ${version}the quote for ${job(q?.projectId ?? a.projectId)} to the client${a.again === true ? ' again' : ''}${to}`
     }
+    case DAMAGE_EMAIL_ACTION: {
+      const to = typeof a.to === 'number' && a.to > 1 ? `, to ${a.to} addresses` : ''
+      return `Emailed the damage and loss statement for ${job(a.projectId)} to the client${a.again === true ? ' again' : ''}${to}`
+    }
     case QUOTE_EMAIL_NEWS_ACTION: {
       const q = look('quote', a.quoteId)
       const quote = `the quote for ${job(q?.projectId ?? a.projectId)}`
@@ -943,6 +949,8 @@ export function describe(command: string, a: Data, look: Look, left?: Data, from
     }
     case 'quoting.email':
       return a.on === true ? 'Turned on sending quotes to clients by email from the operations mailbox' : 'Turned off sending quotes by email'
+    case 'quoting.damageEmail':
+      return a.on === true ? 'Turned on sending damage statements to clients by email from the operations mailbox' : 'Turned off sending damage statements by email'
     case 'quoting.delivery':
       return typeof a.baseCents === 'number'
         ? `Set a van's delivery or collection at ${euro(a.baseCents)} a trip for the first ${typeof a.baseKm === 'number' ? a.baseKm : 0} km${typeof a.centsPerKm === 'number' ? `, then ${euro(a.centsPerKm)} a km` : ''}`

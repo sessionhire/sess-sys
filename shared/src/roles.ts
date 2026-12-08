@@ -261,6 +261,7 @@ export const COMMAND_NEEDS: Record<CommandName, Ability> = {
   // What a damage statement asks the client for (ADR 0252).
   'damage.charge': 'money',
   'damage.vat': 'money',
+  'quoting.damageEmail': 'money',
 
   'office.update': 'settings',
   'company.details': 'settings',
@@ -309,7 +310,7 @@ export const roleSeesMoney = (role: Role | null | undefined) => !role || roleCan
  */
 export const MONEY_COMMANDS: readonly string[] = (Object.keys(COMMAND_NEEDS) as CommandName[]).filter((name) => COMMAND_NEEDS[name] === 'money')
 /** The same, for the changes that aren't a device's commands, as a pattern Postgres and JavaScript both read. */
-export const MONEY_CHANGE_PATTERN = '^(quote|quoting|price|package|cost)\\.'
+export const MONEY_CHANGE_PATTERN = '^(quote|quoting|price|package|cost|damage)\\.'
 export const isMoneyChange = (name: string) => MONEY_COMMANDS.includes(name) || new RegExp(MONEY_CHANGE_PATTERN).test(name)
 export const roleMayRun = (role: Role, name: CommandName) => {
   const needs = COMMAND_NEEDS[name]

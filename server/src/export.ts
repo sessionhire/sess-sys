@@ -19,7 +19,7 @@ import { forEachRow, ident, tableLayout, tablesInOrder, useCanonicalOutput } fro
  * own bookkeeping (schema versions, which copy of the data this is, a quote's
  * email while it's being sent, ADR 0171).
  */
-const NOT_EXPORTED = new Set(['sessions', 'link_devices', 'link_codes', 'link_lost', 'link_code_events', 'server_meta', 'quote_email_sends', ...MODULES.map((m) => m.versionTable)])
+const NOT_EXPORTED = new Set(['sessions', 'link_devices', 'link_codes', 'link_lost', 'link_code_events', 'server_meta', 'quote_email_sends', 'damage_email_sends', ...MODULES.map((m) => m.versionTable)])
 
 /**
  * The secret in each freelancer's private link, wherever it turns up: in
@@ -35,6 +35,7 @@ const NOT_EXPORTED = new Set(['sessions', 'link_devices', 'link_codes', 'link_lo
 const SECRET_COLUMNS: Record<string, string[]> = { people: ['link_token'], quotes: ['accept_token'], person_merges: ['link_token'], calendar_link: ['refresh_token'], assistant_mailbox: ['refresh_token'], company_accounts_link: ['refresh_token'], own_calendars: ['address'], label_printers: ['secret_hash'] }
 /** Not secret, but no use in a spreadsheet and far too big for one: the PDF that went with each emailed quote (ADR 0101). The backups keep it. */
 SECRET_COLUMNS.quote_emails = ['pdf_base64']
+SECRET_COLUMNS.damage_emails = ['pdf_base64']
 const SECRET_FIELDS: Record<string, string[]> = { person: ['linkToken'], quote: ['acceptToken'] }
 
 type Row = Record<string, unknown>
@@ -273,7 +274,8 @@ const ABOUT: Record<string, string> = {
   client_discounts: "Each client's usual discount on a quote, as a percentage.",
   cost_payments: "The day each freelancer was paid for an approved timesheet, as the office recorded it.",
   damage_charges: "What a damage statement's line asks the client for, by the fault it's for: what it costs to replace, an amount in cents, or nothing.",
-  damage_statements: "Whether a job's damage statement adds VAT to its charges, by the job.",
+  damage_emails: "Each damage and loss statement emailed to a client from the operations mailbox: the job, when, who sent it, from and to which addresses, the subject and message, what it asked for in all, and whether with VAT. The PDF that went is left out.",
+  damage_statements: "Whether a job's damage statement adds VAT to its charges, and when it was last emailed to the client, to whom and by whom, by the job.",
   // Counts of places and cases (ADR 0030). The fixes a count led to are in the tables they changed: assets, stock and faults.
   counts:
     'Counts of places and cases: where, when they started and finished on the phone, who counted, what the count said of each item (found, not found, away, or found though kept elsewhere), the numbers no item had, each product counted against what was recorded and how many were out, and a summary in numbers.',

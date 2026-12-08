@@ -3,6 +3,21 @@
 Newest first. Each entry says what changed, what was checked, and what is
 waiting on someone.
 
+## 8 December 2026: emailing the damage statement (step 3 of 3)
+
+The statement can go to the client from operations@ with the PDF attached
+([ADR 0252](adr/0252-damage-and-loss-statement.md)): Email the statement on the
+job's Damage and loss card opens a compose box filled in from the job and the
+client's contacts. It has its own switch under Admin › Connections › The
+operations mailbox, off, so nothing goes before launch. It won't send while a
+line has no charge, one press sends once, and the card says when it last went
+and to whom.
+
+Checked: server tests that it stays off and sends nothing, refuses while a
+line is undecided, sends from operations@ with the PDF and keeps the record,
+sends a press twice only once, and says nothing went when Gmail refuses; the
+change-parity case for the switch.
+
 ## 8 December 2026: photos of damage on the statement (step 2 of 3, part 2)
 
 Damage or loss that came back from a job can have photos ([ADR 0252](adr/0252-damage-and-loss-statement.md)):
