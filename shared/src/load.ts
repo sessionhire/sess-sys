@@ -6,6 +6,7 @@
  * that much and the office can see which products to weigh.
  */
 import { eachDay } from './crew-days.ts'
+import { namesInWords } from './reach.ts'
 
 /** What a line of kit needs to be weighed. */
 export interface LoadLine {
@@ -91,3 +92,45 @@ function weigh(lines: readonly LoadLine[], weighs: (modelId: string) => OneWeigh
 
 /** "1,240 kg". */
 export const kgWords = (kg: number) => `${kg.toLocaleString('en-IE')} kg`
+
+/** A van booked on the job, as the load is set against it. */
+export interface LoadVan {
+  vehicleId: string
+  name: string
+  payloadKg: number | null
+  /** The days it's booked for. */
+  days: readonly string[]
+}
+
+/**
+ * The load against the vans booked to carry it (ADR 0251, step 2): those
+ * booked on the load's day, or every one when the load names no day, each
+ * counted once. Their payloads are added, as a load can be split between
+ * them. Undefined with no van booked.
+ */
+export type VanFit = { kind: 'unknown'; vans: LoadVan[]; noPayload: LoadVan[] } | { kind: 'over' | 'fits'; vans: LoadVan[]; payloadKg: number; byKg: number }
+
+export function vanFit(load: Pick<Load, 'kg' | 'day'>, booked: readonly LoadVan[]): VanFit | undefined {
+  const on = booked.filter((v) => !load.day || v.days.includes(load.day))
+  const vans = [...new Map(on.map((v) => [v.vehicleId, v])).values()].sort((a, b) => a.name.localeCompare(b.name))
+  if (vans.length === 0) return undefined
+  const noPayload = vans.filter((v) => v.payloadKg === null)
+  if (noPayload.length) return { kind: 'unknown', vans, noPayload }
+  const payloadKg = vans.reduce((n, v) => n + v.payloadKg!, 0)
+  return load.kg > payloadKg ? { kind: 'over', vans, payloadKg, byKg: load.kg - payloadKg } : { kind: 'fits', vans, payloadKg, byKg: payloadKg - load.kg }
+}
+
+/** The load against the vans in a sentence, as the job's Transport tab and the pick list say it. */
+export function vanFitWords(fit: VanFit, load: Pick<Load, 'missing'>): string {
+  const names = namesInWords(fit.vans.map((v) => v.name))
+  if (fit.kind === 'unknown') {
+    const none = namesInWords(fit.noPayload.map((v) => v.name))
+    return `${none} ${fit.noPayload.length === 1 ? 'has' : 'have'} no payload given, so the load can't be set against ${fit.vans.length === 1 ? 'it' : 'them'}.`
+  }
+  const between = fit.vans.length > 1 ? ' between them' : ''
+  const payload = `${names}${fit.vans.length > 1 ? ' carry' : ' carries'} ${kgWords(fit.payloadKg)}${between}`
+  if (fit.kind === 'over') return `Over by ${kgWords(fit.byKg)}${load.missing ? ' before the kit with no weight' : ''}: ${payload}.`
+  return load.missing
+    ? `${payload}: ${kgWords(fit.byKg)} to spare so far, with the kit that has no weight still to count.`
+    : `${payload}: ${kgWords(fit.byKg)} to spare.`
+}

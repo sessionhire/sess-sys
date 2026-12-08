@@ -1596,3 +1596,9 @@ dialog.screen-sheet .screen-answer > h3 { margin: 0; font-size: var(--text-pill)
 /* A job's load weight (ADR 0251): the figure first, the products with no weight folded under it. */
 .jobs .load .load-figure { margin: 0; font-variant-numeric: tabular-nums; }
 .jobs .load .load-unweighed { margin: 0; padding-left: var(--ds-space-4); display: grid; gap: var(--ds-space-1); }
+.jobs .load .load-fit { margin: 0; }
+.jobs .load .load-fit.warn { color: var(--warn); font-weight: 600; }
+.jobs .load .load-unweighed li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--ds-space-2); }
+.jobs .load .load-weigh { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-space-2); }
+.jobs .load .load-weigh input { width: 6em; }
+.jobs .load .load-weigh .alert { flex-basis: 100%; }
