@@ -32,7 +32,7 @@ export const CHANGELOG: readonly Release[] = [
     date: '2026-12-08',
     title: 'The iPhone app on TestFlight',
     what: "The Session Hire iPhone app is now signed with the company's Apple account and sent to TestFlight, so anyone on the company's App Store Connect team can install it on their phone with Apple's TestFlight app. It opens the same app as the browser, with the phone's own label reader. Nothing changes in the browser.",
-    prs: [0],
+    prs: [564],
     adrs: [259],
   },
   {
