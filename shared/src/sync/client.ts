@@ -28,6 +28,7 @@ import { vehiclesView } from './vehicles-view.ts'
 import { stepsView } from './steps-view.ts'
 import { racksView } from './racks-view.ts'
 import { suppliersView } from './suppliers-view.ts'
+import { subhireView } from './subhire-view.ts'
 import { purchasesView } from './purchases-view.ts'
 import { applicationsView } from './applications-view.ts'
 import { trackersView } from './trackers-view.ts'
@@ -96,6 +97,7 @@ const LAZY = [
   'applications',
   'trackers',
   'suppliers',
+  'subhire',
 ] as const satisfies readonly (keyof View)[]
 type Lazy = (typeof LAZY)[number]
 type MovesKit = { moves: MovesView; kit: KitView }
@@ -428,6 +430,9 @@ export class SyncClient {
       stepsView(e, o, cursor, lazy.jobs(), lazy.crew(), lazy.kit(), lazy.moves(), lazy.money(), lazy.vehicles(), lazy.faults(), today, sentMoney)
     )
 
+    lazy.subhire = part('subhire', () => [lazy.jobs(), lazy.kit(), lazy.warehouse(), lazy.suppliers(), sentMoney], (e, o) =>
+      subhireView(e, o, cursor, lazy.jobs(), lazy.kit(), lazy.warehouse(), lazy.suppliers(), sentMoney),
+    )
     lazy.racks = part('racks', () => [lazy.warehouse()], (e, o) => racksView(e, o, cursor, lazy.warehouse()))
     lazy.purchases = part('purchases', () => [lazy.crew()], (e, o) => purchasesView(e, o, cursor, lazy.crew()))
     lazy.applications = part('applications', () => [lazy.crew()], (e, o) => applicationsView(e, o, cursor, lazy.crew()))

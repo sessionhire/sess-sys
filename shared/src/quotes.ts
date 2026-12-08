@@ -641,7 +641,8 @@ export interface QuoteEntities {
  * change feed.
  */
 export const QUOTE_ENTITY_NAMES = ['quote', 'package', 'productPrice', 'rolePrice', 'clientDiscount', 'costPaid', 'quoteSettings', 'quoteEmail', 'damageCharge', 'damageStatement'] as const
-export const MONEY_ENTITY_NAMES: readonly string[] = QUOTE_ENTITY_NAMES
+/** With what was agreed for kit hired in (ADR 0254), kept apart from its order for the same reason. */
+export const MONEY_ENTITY_NAMES: readonly string[] = [...QUOTE_ENTITY_NAMES, 'subhireOrderCost']
 
 /** The same role however it's typed: "Audio Tech " and "audio tech" are one price. */
 export const roleKey = (role: string) => role.trim().replace(/\s+/g, ' ').toLowerCase()

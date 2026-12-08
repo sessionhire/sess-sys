@@ -35,6 +35,7 @@ import {
 import { RATE_LABELS, TURN_DOWN_LABELS, type RateRule, type TurnDownReason } from '@sh/shared'
 import { certificateName, certificateOf, DOCUMENT_ACTIONS, DOCUMENT_KINDS, DOCUMENT_TITLES, fileLabel, FILE_TYPES, titleInSentence, type FileType } from '@sh/shared'
 import { countSummaryWords, isCountSummary } from '@sh/shared'
+import { orderNumber } from '@sh/shared'
 import { ROLE_LABELS, type Role } from '@sh/shared'
 import { lengthLabel, LOGO_ACTIONS, OWN_CALENDAR_ACTIONS, PHOTO_ACTIONS, PRODUCT_PHOTO_ACTIONS } from '@sh/shared'
 import { LEFT_OUT_REASONS, leftOutLabel, type LeftOutReason } from '@sh/shared'
@@ -447,6 +448,20 @@ export function describe(command: string, a: Data, look: Look, left?: Data, from
       return `Saved the supplier ${text(a.name, 'a supplier')}`
     case 'supplier.remove':
       return `Took ${text(look('supplier', a.id)?.name, 'a supplier')} off the suppliers list`
+    // Orders to suppliers (ADR 0254).
+    case 'subhireOrder.create':
+      return `Made an order to ${text(String(a.supplier ?? '').trim().replace(/\s+/g, ' '), 'a supplier')} for ${job(a.projectId)}`
+    case 'subhireOrder.update': {
+      const o = look('subhireOrder', a.id)
+      const which = `${orderNumber(typeof o?.number === 'number' ? o.number : null)} to ${text(o?.supplier, 'a supplier')}`
+      if (a.status === 'ordered') return `Marked ${which} as ordered`
+      if (a.status === 'confirmed') return `Marked ${which} as confirmed${text(String(a.supplierRef ?? '').trim(), '') ? `, their reference ${String(a.supplierRef).trim()}` : ''}`
+      if (a.status === 'cancelled') return `Cancelled ${which}`
+      if (a.status === 'draft') return `Marked ${which} as not sent yet`
+      return `Changed ${which}`
+    }
+    case 'subhireOrder.remove':
+      return `Took away an order not sent yet`
     case 'venue.pin': {
       const name = text(look('venue', a.id)?.name, 'a venue')
       return a.pin ? `Put ${name} on the map` : `Took ${name} off the map`

@@ -69,6 +69,11 @@ const CHECKED: Partial<Record<CommandName, Checked>> = {
     fields: { name: 'name', contacts: 'contacts', address: 'address', website: 'website', hires: 'what we hire from them', notes: 'notes' },
     what: named('supplier'),
   },
+  'subhireOrder.update': {
+    entity: 'subhireOrder',
+    fields: { supplier: 'supplier', status: 'where it is at', delivery: 'how it gets here', inDay: 'day in', backDay: 'day back', lines: 'what is on it', supplierRef: 'their reference', notes: 'notes' },
+    what: () => 'this order',
+  },
   'client.upsert': { entity: 'client', fields: { name: 'name', contacts: 'contacts', notes: 'notes' }, what: named('client') },
   'person.upsert': {
     entity: 'person',

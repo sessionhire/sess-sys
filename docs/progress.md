@@ -17,6 +17,22 @@ Checked: server tests that it stays off and sends nothing, refuses while a
 line is undecided, sends from operations@ with the PDF and keeps the record,
 sends a press twice only once, and says nothing went when Gmail refuses; the
 change-parity case for the switch.
+## 8 December 2026: orders to suppliers (sub-hire, step 2 of 4)
+
+A job's Kit tab has a Sub-hire card ([ADR 0254](adr/0254-orders-to-suppliers.md)):
+for each supplier the kit hires from, what the job needs from them and the order
+to them. The order is made from the kit in one press, with the days the kit is
+held, and numbered by the server (PO 0001 on). Whoever sees money says the price
+agreed for each line; heads make and move orders on without prices. It's marked
+ordered, then confirmed with the supplier's reference, and downloads as a purchase
+order on the letterhead. Where the kit changes after, the card says what differs
+and puts it right. A quote's hired-in line offers the agreed price as its cost.
+Nothing is emailed: that waits for launch, behind a switch.
+
+Checked: server tests for numbering, one order a supplier a job, prices kept from
+heads and kept when lines change, cancel and take away, merged jobs and combined
+products, the PDF, and the device's view of a job; the change-parity cases; a
+browser test on a phone and a desk.
 
 ## 8 December 2026: photos of damage on the statement (step 2 of 3, part 2)
 

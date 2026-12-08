@@ -39,7 +39,7 @@ fault reports at all, so the first real one will start it off.
 1. The card and the statement (1.305.0, #553).
 2. On each line, what to charge the client: the replacement value, an amount, or nothing, and VAT as a switch
    (1.306.0, #554); photos of the damage, printed on the statement (1.308.0, #556).
-3. Emailing the statement to the client from operations@, behind a switch that stays off until launch (1.309.0).
+3. Emailing the statement to the client from operations@, behind a switch that stays off until launch (1.310.0).
 
 ## Step 2: what to charge
 

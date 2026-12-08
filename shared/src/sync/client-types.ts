@@ -27,6 +27,7 @@ import type { VehiclesView } from './vehicles-view.ts'
 import type { StepsView } from './steps-view.ts'
 import type { RacksView } from './racks-view.ts'
 import type { SuppliersView } from './suppliers-view.ts'
+import type { SubhireView } from './subhire-view.ts'
 import type { PurchasesView } from './purchases-view.ts'
 import type { ApplicationsView } from './applications-view.ts'
 import type { TrackersView } from './trackers-view.ts'
@@ -191,6 +192,8 @@ export interface View {
   racks: RacksView
   /** Suppliers we hire kit in from, with their details and the jobs we used them for (ADR 0253). */
   suppliers: SuppliersView
+  /** Orders to suppliers, and what each job hires in against them (ADR 0254). */
+  subhire: SubhireView
   /** Kit the crew ask to be bought, with everyone's votes, and where each is at (ADR 0077). */
   purchases: PurchasesView
   /** Applications to join the crew from the public Apply page, waiting on the office (ADR 0190). */

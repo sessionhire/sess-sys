@@ -1,5 +1,6 @@
 import { dayLabel, DEPARTMENT_LABELS, GRADE_LABELS, isGrade, levelLabel, normaliseNumber, quoteNumberLabel, ROLE_LABELS, spanLabel, STEP_LABELS, type JobStep, type Department, type Mutation, type Role, type View, shownName } from '@sh/shared'
 import { attachmentTitleInSentence, titleInSentence } from '@sh/shared'
+import { orderNumber } from '@sh/shared'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { reasonOf } from './act.tsx'
 import { when } from './format.ts'
@@ -337,6 +338,14 @@ function describer(view: View): (m: Mutation) => string {
         return `Save the supplier ${a.name}`
       case 'supplier.remove':
         return `Take ${view.suppliers.of(String(a.id))?.name ?? 'a supplier'} off the suppliers list`
+      case 'subhireOrder.create':
+        return `Make an order to ${a.supplier} for ${job(a.projectId)}`
+      case 'subhireOrder.update':
+      case 'subhireOrder.remove': {
+        const o = view.subhire.of(String(a.id))
+        const which = o ? `${orderNumber(o.number)} to ${o.supplier}` : 'an order to a supplier'
+        return m.name === 'subhireOrder.remove' ? `Take away ${which}` : `Change ${which}`
+      }
       case 'jobRank.set':
         return a.clear ? 'Put a column of the Board back in date order' : 'Change the order on the Board'
       case 'jobPhoto.save':
