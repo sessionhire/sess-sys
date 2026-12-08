@@ -11,7 +11,10 @@ describe('roles', () => {
   it('go from most to least: a director can do all, staff crew only their own leave, their own job steps, the purchase list and a fault', () => {
     expect(ROLE_CAN.director).toEqual(ABILITIES)
     for (const r of ROLES) for (const a of ROLE_CAN[r]) expect(ROLE_CAN.director).toContain(a)
-    expect(ROLE_CAN.crew).toEqual(['fault', 'leave', 'steps', 'ask', 'answer', 'photos', 'products'])
+    expect(ROLE_CAN.crew).toEqual(['fault', 'leave', 'steps', 'ask', 'answer', 'photos', 'debrief', 'products'])
+    // Every member of staff says how a job went (ADR 0257); a freelancer does it from their link.
+    expect(roleMayRun('crew', 'debrief.save')).toBe(true)
+    expect(roleMayRun('freelancer', 'debrief.save')).toBe(false)
     // Staff crew put photos on a job (ADR 0182); a freelancer only sees them.
     expect(roleMayRun('crew', 'jobPhoto.save')).toBe(true)
     expect(roleMayRun('freelancer', 'jobPhoto.save')).toBe(false)

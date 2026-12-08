@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.313.0',
+    date: '2026-12-08',
+    title: 'Say how a job went',
+    what: "Once a gig or a dry hire is over, its page asks how it went: what went wrong, what went out and wasn't used, and what the next crew should know about the venue. Each member of staff answers their own, and It all went to plan is one press. The office, directors and heads of department read everyone's; staff read their own. Nobody is sent a message.",
+    prs: [561],
+    adrs: [257],
+  },
+  {
     version: '1.312.0',
     date: '2026-12-08',
     title: 'Stock › Sub-hire',

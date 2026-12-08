@@ -901,6 +901,9 @@ export function describe(command: string, a: Data, look: Look, left?: Data, from
       if (command === 'attachment.save') return `Saved ${whose}${typeof a.link === 'string' ? ', as a link' : ''}`
       return a.added ? `Added ${whose}, with its file${file}` : `${a.replaced ? 'Put a new file on' : 'Put a file on'} ${whose}${file}`
     }
+    // Jobs' debriefs (ADR 0257): who said how a job went, never what they said, which only some readers are sent.
+    case 'debrief.save':
+      return `Said how ${job(a.jobId)} went`
     // Photos of jobs (ADR 0182): "Put a photo on Electric Picnic 2026: “Main stage at dusk”".
     case JOB_PHOTO_ADD_ACTION:
     case 'jobPhoto.save':
