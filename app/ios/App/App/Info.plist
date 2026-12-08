@@ -19,6 +19,7 @@
 	</array>
 	<key>WKAppBoundDomains</key>
 	<array>
+		<string>server.letissier.ie</string>
 		<string>shserver-production.up.railway.app</string>
 	</array>
 	<key>CFBundleDevelopmentRegion</key>
