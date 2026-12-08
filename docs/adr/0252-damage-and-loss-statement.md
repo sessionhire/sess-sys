@@ -39,7 +39,7 @@ fault reports at all, so the first real one will start it off.
 1. The card and the statement (1.305.0, #553).
 2. On each line, what to charge the client: the replacement value, an amount, or nothing, and VAT as a switch
    (1.306.0, #554); photos of the damage, printed on the statement (1.308.0, #556).
-3. Emailing the statement to the client from operations@, behind a switch that stays off until launch.
+3. Emailing the statement to the client from operations@, behind a switch that stays off until launch (1.311.0).
 
 ## Step 2: what to charge
 
@@ -87,6 +87,32 @@ A photo shows the client what came back, where a line of words can be argued wit
    are left off with it.
 6. "Add a photo" is in words under each line, as a line's Change is.
 
+## Step 3: emailing the statement
+
+The office sends the statement to the client from operations@, as a quote goes ([ADR 0101](0101-sending-a-quote-to-the-client-by-email.md)),
+so the client's reply comes back where Claude reads.
+
+1. **Its own switch, off.** Admin › Connections › The operations mailbox has "Send damage statements by email from
+   operations@" under the quote's, offered once the mailbox can send, and off until the office turns it on, as every
+   way the app reaches anyone outside is ([ADR 0048](0048-messages-to-crew-off-until-said.md)). Until then the card is
+   as it was: Download the statement. It's a switch of its own because a statement asks a client for money they
+   didn't agree to on a quote; the office may want quotes going before statements do.
+2. **Email the statement** is the card's filled button once it's on, with Download beside it in outline. It opens a
+   compose box filled in from the job: the client's contacts that have an address, a subject with the job, and a
+   message that says what came back and what's asked in all. The office reads it over, changes what it likes, and
+   presses Send. It goes from operations@, the statement as a PDF attached, replies to whoever sent it and to
+   operations@, and a copy to the sender unless they untick it.
+3. **Never half priced.** While a line of damage has no charge decided, or a line is charged at a value the stock list
+   doesn't have, Send is turned down and the box says which, since the client would be asked for a total that isn't
+   the total. The server checks again as it sends.
+4. **One press, one email.** Each compose box has its own key; pressed again after a lost signal, the server answers
+   with what that press made, or that it's still going, and never sends twice.
+5. **What went is kept.** The card says when it was last emailed, by whom and to whom (on the statement, which every
+   office device has), and each email is kept on the server with the PDF that went in it (`damage_emails`, left out of
+   the spreadsheet export as the quote's PDFs are). The history says it, to those who see money.
+6. **Plain text, not the quote's laid-out email.** The message is the one typed, with the PDF; the quote's layout with
+   the logo and summary ([ADR 0187](0187-the-quote-email-laid-out.md)) is for a document the client chooses to accept.
+
 ## Left open
 
 - A report still waiting to sync on one device is on its card but not yet on the statement, which the server draws; the
@@ -95,5 +121,7 @@ A photo shows the client what came back, where a line of words can be argued wit
   it when told.
 - Pick list reports (on the phone as kit comes back) don't offer a photo yet: the photo is added on the fault after,
   with signal. If the warehouse asks for it at the scan, it goes there.
+- A bounce or a reply to the statement's email isn't watched for as a quote's is (ADR 0172): the reply lands in
+  operations@ and with whoever sent it. If the office wants it on the card, it goes there.
 - Values come from the stock list as they are now, not as they were on the day: a value changed later changes the
   statement.

@@ -12,7 +12,7 @@
 import { z } from 'zod'
 import type { FaultKind, FaultOutcome } from './faults.ts'
 import { euroCents } from './plain.ts'
-import { STANDARD_VAT } from './quotes.ts'
+import { quoteEmailSend, STANDARD_VAT } from './quotes.ts'
 
 /**
  * What the client is asked to pay for a line (step 2, Colly, 8 December 2026: "an amount on each line"): what it costs to
@@ -38,6 +38,13 @@ export interface DamageCharge {
 export interface DamageStatement {
   id: string
   vat: boolean
+  /** The last time the statement was emailed to the client (step 3): when, to whom, and by whom; left out until it has been. */
+  emailed?: DamageEmailed | null
+}
+export interface DamageEmailed {
+  at: string
+  to: string[]
+  by: string | null
 }
 export interface DamageEntities {
   damageCharge: DamageCharge
@@ -60,7 +67,33 @@ export const damageCommandSchemas = {
     .refine((c) => c.ask !== 'amount' || c.cents !== null, { message: 'How much? Type the amount to ask.' }),
   /** Whether a job's statement adds VAT to its charges. */
   'damage.vat': z.object({ projectId: z.string().min(1).max(64), on: z.boolean() }),
+  /** Whether damage statements can be emailed to clients from the operations mailbox (step 3). The office's to decide, under Admin. */
+  'quoting.damageEmail': z.object({ on: z.boolean() }),
 } as const
+
+/**
+ * What the office sends with the statement (step 3): the addresses, the subject and the message above the attached PDF,
+ * as the quote's email is, with this press's own key, so Send pressed again after a lost signal emails the client once.
+ */
+export const damageEmailSend = quoteEmailSend.omit({ number: true }).extend({ key: z.string().regex(/^[A-Za-z0-9_-]{8,64}$/, 'That send has no key.') })
+export type DamageEmailSend = z.infer<typeof damageEmailSend>
+
+/** The compose box for the statement's email as it opens, filled in by the server. */
+export interface DamageEmailPrefill {
+  /** The client's contacts' addresses. */
+  to: string[]
+  subject: string
+  message: string
+  /** The address it goes from, once the mailbox is connected. */
+  from: string | null
+  /** The PDF's name as it will be attached. */
+  fileName: string
+  /** Whether it can go now; when not, why not, in words. */
+  canSend: boolean
+  why: string | null
+  /** Whoever is sending, for a copy to them; null when they're the mailbox itself or not known. */
+  me: string | null
+}
 
 /**
  * What's asked when the office hasn't said: what's lost or beyond repair, what it costs to replace; damage still to be

@@ -28,12 +28,20 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
-    version: '1.311.0',
+    version: '1.312.0',
     date: '2026-12-08',
     title: 'Stock › Sub-hire',
     what: "Stock has a Sub-hire page: every job's hire from every supplier by where it's at, from to order and due in to out with the job and due back to them. The soonest due is first, anything late says so and is counted on Stock's Sub-hire link, and each goes to the job's Kit tab. If you see money, it also shows what we agreed to pay each supplier over the last twelve months.",
     prs: [560],
     adrs: [256],
+  },
+  {
+    version: '1.311.0',
+    date: '2026-12-08',
+    title: 'Email the damage statement to the client',
+    what: "The damage and loss statement can be emailed to the client from operations@, with the statement attached, from Email the statement on the job's Damage and loss card. It's off until the office turns it on under Admin › Connections › The operations mailbox, and it won't go while a line still has no charge. The card says when it was last sent and to whom.",
+    prs: [559],
+    adrs: [252],
   },
   {
     version: '1.310.0',

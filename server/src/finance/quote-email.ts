@@ -351,7 +351,7 @@ async function sendHeld(m: Mailer, quoteIn: Quote, body: QuoteEmailSend, who: Se
 }
 
 /** Gmail's trouble in the words the person sees. Nothing has gone when these are said. */
-function googleWords(err: GoogleError): string {
+export function googleWords(err: GoogleError): string {
   switch (err.problem) {
     case 'busy':
       return 'Gmail is busy or can’t be reached just now. Nothing was sent; try again in a minute.'
