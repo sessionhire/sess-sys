@@ -160,7 +160,7 @@ export function extrasFor(o: {
   const lines: QuoteLine[] = []
   let travelNone: string | null = null
   if (km === null) travelNone = "The venue isn't on the map, so the distance isn't known: put it on the map, or type the distance."
-  else if (km <= s.fromKm) travelNone = `${km} km from Dublin city centre, so within the ${s.fromKm} km travel starts after.`
+  else if (km <= s.fromKm) travelNone = `${km} km away. Within ${s.fromKm} km of Dublin City. No crew travel charged.`
   else if (days === 0) travelNone = 'No crew on the quote yet.'
   else if (trips > 10_000) travelNone = 'More car trips than a line has room for.'
   else if (s.fuelCentsPerLitre === null) travelNone = 'No fuel price set yet: set it in Admin › Company › Travel and subsistence.'
