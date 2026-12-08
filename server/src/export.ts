@@ -382,7 +382,7 @@ const ABOUT: Record<string, string> = {
   job_steps: "Each job's tasks given to someone, given a due date or ticked by hand: the job, the task (quote, confirmed, crew, kit, prep, show, back, deprep), who it's down to, the day it's due by, and when it was ticked and by whom. Tasks the app ticks from the job's own records aren't kept.",
   // Photos of jobs (ADR 0182): what's said about each here, the pictures in the storage.
   job_photos:
-    "Photos of jobs, of what each show looked like: the job, the caption and tags, its size in pixels and the storage it takes, who put it up and when. The photos stay in the storage: see Left out on purpose.",
+    "Photos of jobs, of what each show looked like: the job, the caption and tags, its size in pixels and the storage it takes, who put it up and when, and for a photo of damage or loss the fault it shows. The photos stay in the storage: see Left out on purpose.",
   // Undo just after Cancel this job (ADR 0220).
   job_stops:
     "Each job stopped from Cancel this job: when what it sends its crew went (half a minute after the press, so it could be undone), and the job as it was before, its status, office notes, crew calls and offers, which Undo put back. One a job, the latest.",

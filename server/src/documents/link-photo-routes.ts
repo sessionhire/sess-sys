@@ -134,7 +134,7 @@ export function registerLinkPhotoRoutes(app: FastifyInstance, { db, files, onCha
             continue
           }
           try {
-            await addJobPhoto(db, files, { id: `${given}-${i / 2}`, jobId: booking.jobId, caption: '', tags: [] }, full, thumb, { ...size, personId: person.id }, {
+            await addJobPhoto(db, files, { id: `${given}-${i / 2}`, jobId: booking.jobId, faultId: null, caption: '', tags: [] }, full, thumb, { ...size, personId: person.id }, {
               link: person.id,
               device: describeDevice(req.headers['user-agent']),
             })

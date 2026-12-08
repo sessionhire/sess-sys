@@ -75,6 +75,12 @@ export interface JobPhoto {
   /** Who put it up, while they're in the app. */
   addedBy: string | null
   addedAt: string
+  /**
+   * The damage or loss it shows, when it was taken of a fault reported on the job (ADR 0252, step 2): kept with the
+   * fault and printed on the job's damage and loss statement, never in the job's Photos or Jobs › Photos, which are
+   * the show. Absent on photos from before it was asked.
+   */
+  faultId?: string | null
 }
 
 export interface JobPhotoEntities {
@@ -108,8 +114,8 @@ export const jobPhotoWords = z.object({
 })
 export type JobPhotoWords = z.infer<typeof jobPhotoWords>
 
-/** What a photo is put up with: its job and, as it's sent, what's said about it. */
-export const jobPhotoDetails = jobPhotoWords.extend({ jobId: id })
+/** What a photo is put up with: its job, the fault it shows if it's of damage, and, as it's sent, what's said about it. */
+export const jobPhotoDetails = jobPhotoWords.extend({ jobId: id, faultId: id.nullable().default(null) })
 export type JobPhotoDetails = z.infer<typeof jobPhotoDetails>
 
 export const jobPhotoCommandSchemas = {

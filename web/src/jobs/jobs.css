@@ -1609,3 +1609,6 @@ dialog.screen-sheet .screen-answer > h3 { margin: 0; font-size: var(--text-pill)
 .jobs .damage .damage-charge { display: flex; flex-direction: column; align-items: flex-end; gap: var(--ds-space-1); text-align: right; }
 .jobs .damage .damage-form { margin-top: var(--ds-space-2); }
 .jobs .damage .damage-value { font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
+/* Photos of damage or loss (ADR 0252, step 2): a small grid under the line, and Add a photo in words. */
+.fault-photos { display: grid; justify-items: start; gap: var(--ds-space-1); margin-top: var(--ds-space-1); }
+.fault-photos .photo-grid { width: 100%; margin-top: 0; grid-template-columns: repeat(auto-fill, minmax(72px, 88px)); }

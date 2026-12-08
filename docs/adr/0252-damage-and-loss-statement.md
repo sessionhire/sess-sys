@@ -37,8 +37,8 @@ fault reports at all, so the first real one will start it off.
 ## Steps
 
 1. The card and the statement (1.305.0, #553).
-2. On each line, what to charge the client: the replacement value, an amount, or nothing (1.306.0). A photo taken with
-   a damage report, printed on the statement, follows in a pull request of its own.
+2. On each line, what to charge the client: the replacement value, an amount, or nothing, and VAT as a switch
+   (1.306.0, #554); photos of the damage, printed on the statement (1.308.0, #556).
 3. Emailing the statement to the client from operations@, behind a switch that stays off until launch.
 
 ## Step 2: what to charge
@@ -67,11 +67,33 @@ types for the whole line (a repair, say), or nothing (wear and tear, or our own 
    whole statement, not one a line: the lines are one kind of charge, and a choice per line would be a choice nobody
    makes.
 
+## Step 2: photos of the damage
+
+A photo shows the client what came back, where a line of words can be argued with.
+
+1. **They're the job's photos, kept as the show's are** ([ADR 0182](0182-photos-of-jobs.md)): made smaller on the phone
+   with a small copy, sent with signal in one request, kept in the storage bucket, read only through the server. The
+   one difference is the fault they show (`job_photos.fault_id`, sent as `faultId`), so there's no second way of
+   keeping photos.
+2. **Never among the show's.** The job's Photos tab, Jobs › Photos and the tags leave them out: a dented grille isn't
+   what the next client is shown. They're shown with the fault, on the job's Damage and loss card under its line and on
+   the fault on the kit's own page, and open whole as any photo does.
+3. **Only of a fault reported on a job**, as the statement is the job's; the server turns down a photo whose fault isn't
+   on the job it's sent for. A fault reported outside a job has none for now.
+4. **Who:** anyone who puts photos up (the `photos` ability, all staff), so the warehouse can take them as kit comes
+   back, though only the office sees the statement.
+5. **On the statement**, under the charges, three to a row with what each shows under it, from their small copies so
+   the PDF stays small enough to email; at most 24. Photos of a report taken off the statement (not faulty, found)
+   are left off with it.
+6. "Add a photo" is in words under each line, as a line's Change is.
+
 ## Left open
 
 - A report still waiting to sync on one device is on its card but not yet on the statement, which the server draws; the
   card says so.
 - Whether VAT applies to a given job's charges is the office's call each time, with the accountant; the app only adds
   it when told.
+- Pick list reports (on the phone as kit comes back) don't offer a photo yet: the photo is added on the fault after,
+  with signal. If the warehouse asks for it at the scan, it goes there.
 - Values come from the stock list as they are now, not as they were on the day: a value changed later changes the
   statement.
