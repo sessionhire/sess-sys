@@ -28,12 +28,20 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
-    version: '1.316.2',
+    version: '1.317.1',
     date: '2026-12-08',
     title: 'The iPhone app no longer leaves you in a browser after signing in',
     what: "Signing in with Google from the iPhone app opened the phone's browser and never came back, so the whole app ran inside that browser with its address bar and buttons round it. The app now opens at the same address Google returns to, so signing in closes the browser and you carry on in the app itself. It needs the new build from TestFlight.",
     prs: [567],
     adrs: [112],
+  },
+  {
+    version: '1.317.0',
+    date: '2026-12-08',
+    title: 'Learnt here and Last time here',
+    what: "A venue's page has a Learnt here tab: what crews said after each job there, the latest first. And while a job's quote is being made, Last time here shows what the crew said after the latest jobs at that venue or for that client: what went wrong, what wasn't used, and about the venue. Each goes to its job.",
+    prs: [562],
+    adrs: [257],
   },
   {
     version: '1.316.1',

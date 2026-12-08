@@ -38,7 +38,7 @@ test("a venue opens on its own page, with its documents and its jobs, and keeps 
   await expect(office.getByRole('heading', { level: 1 })).toHaveText('Northbank Conference Centre')
   // Its name heads the page with its kind, area and jobs under it, and its parts are tabs (Move 11 of the sweep of 6 November 2026).
   await expect(office.locator('.page-sub')).toHaveText(/^Venue · .+ · \d+ jobs? here$/)
-  await expect(office.getByRole('tablist', { name: 'About Northbank Conference Centre' }).getByRole('tab')).toHaveText(['Details', 'On the map', 'Documents', /^Jobs here/])
+  await expect(office.getByRole('tablist', { name: 'About Northbank Conference Centre' }).getByRole('tab')).toHaveText(['Details', 'On the map', 'Learnt here', 'Documents', /^Jobs here/])
   await expect(office.getByText('Loading bay 2, booked by the half hour.')).toBeVisible()
   await office.getByRole('tab', { name: 'Jobs here' }).click()
   await expect(office.getByRole('region', { name: 'Jobs here' }).locator('.job-row').first()).toBeVisible()

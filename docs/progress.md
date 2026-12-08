@@ -3,6 +3,19 @@
 Newest first. Each entry says what changed, what was checked, and what is
 waiting on someone.
 
+## 8 December 2026: Learnt here and Last time here (venue memory, step 2 of 3)
+
+What crews say after a job now shows where it's needed
+([ADR 0257](adr/0257-job-debrief.md)): a venue's page has a **Learnt here** tab,
+every job there with what was said of it, latest first; and while a job's quote is
+being made, **Last time here** shows what was said after the latest three jobs at
+that venue or for that client, saying which. A client's job at another venue leaves
+out what was said about that venue. Nothing new is stored. Next: the crew chief
+answers on their own link.
+
+Checked: shared tests for which jobs are listed and in what order, and a browser
+test on a phone (the venue's tab, the quote's card, the way to the job).
+
 ## 8 December 2026: a sub-hire over several shows
 
 **New sub-hire** on Stock › Sub-hire ([ADR 0258](adr/0258-sub-hire-over-several-shows.md))
