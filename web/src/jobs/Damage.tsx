@@ -18,11 +18,14 @@ import {
 } from '@sh/shared'
 import { useState, type FormEvent } from 'react'
 import { Refusal, useAct } from '../act.tsx'
+import { when } from '../format.ts'
 import { GetFile } from '../GetFile.tsx'
+import { useDamageByEmail } from '../MailboxCard.tsx'
 import { FaultPhotos } from '../stock/FaultPhotos.tsx'
-import { Heading } from '../Icon.tsx'
+import { Heading, Icon } from '../Icon.tsx'
 import { serverUrl } from '../server.ts'
 import { client } from '../sync.ts'
+import { SendDamage } from './DamageEmail.tsx'
 
 /**
  * A job's damage and loss (ADR 0252): what came back from it damaged, or didn't come back, with what each costs to replace
@@ -31,6 +34,9 @@ import { client } from '../sync.ts'
  * statement. Drawn only once something on the job came back wrong, for whoever sees money.
  */
 export function DamageCard({ job, view }: { job: JobView; view: View }) {
+  // Offered once the office has turned it on and the mailbox can send (step 3); until then it's downloaded and sent by hand.
+  const byEmail = useDamageByEmail(view.money)
+  const [composing, setComposing] = useState(false)
   const faults = view.faults.ofJob(job.id)
   const damage = damageOf(
     faults.map(
@@ -77,14 +83,32 @@ export function DamageCard({ job, view }: { job: JobView; view: View }) {
         replace, or nothing. Damage marked not faulty, or kit found after all, is taken off.
         {pending && ' Some of this is still on this device: the statement has it once it has synced.'}
       </p>
-      <div className="actions">
-        <GetFile
-          href={serverUrl(`/api/jobs/${encodeURIComponent(job.id)}/damage.pdf?download=1`)}
-          name={damageFileName(job.name)}
-          label="Download the statement"
-          working="Getting the statement…"
-        />
-      </div>
+      {statement?.emailed && (
+        <p className="sent-line">
+          <Icon name="done" />
+          <span>
+            <b>Emailed {when(statement.emailed.at)}</b>
+            {statement.emailed.by ? ` by ${statement.emailed.by}` : ''} to {statement.emailed.to.join(', ')}
+          </span>
+        </p>
+      )}
+      {composing ? (
+        <SendDamage projectId={job.id} onSent={() => setComposing(false)} onCancel={() => setComposing(false)} />
+      ) : (
+        <div className="actions">
+          {byEmail && (
+            <button type="button" className="primary" onClick={() => setComposing(true)}>
+              <Icon name="send" /> {statement?.emailed ? 'Email it again' : 'Email the statement'}
+            </button>
+          )}
+          <GetFile
+            href={serverUrl(`/api/jobs/${encodeURIComponent(job.id)}/damage.pdf?download=1`)}
+            name={damageFileName(job.name)}
+            label="Download the statement"
+            working="Getting the statement…"
+          />
+        </div>
+      )}
     </section>
   )
 }

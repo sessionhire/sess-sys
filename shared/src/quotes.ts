@@ -432,6 +432,11 @@ export interface QuoteSettings {
    */
   emailQuotes?: boolean
   /**
+   * Whether a job's damage statement can be emailed to the client from the operations mailbox, with its PDF attached (ADR
+   * 0252, step 3). Off until the office turns it on under Admin, as every way the app reaches anyone outside is (ADR 0048).
+   */
+  emailDamage?: boolean
+  /**
    * Whether a client can accept a quote on its own link (ADR 0121), and whether the link goes in the email. Off until the
    * office turns it on under Admin, as every way the app reaches anyone outside is (ADR 0048). Left out by a server from
    * before it.

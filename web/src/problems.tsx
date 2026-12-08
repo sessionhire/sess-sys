@@ -254,6 +254,8 @@ function describer(view: View): (m: Mutation) => string {
         return 'Change how travel and subsistence are charged'
       case 'quoting.email':
         return onOff(a.on, 'sending quotes by email')
+      case 'quoting.damageEmail':
+        return onOff(a.on, 'sending damage statements by email')
       case 'quoting.online':
         return onOff(a.on, 'accepting quotes online')
       case 'quoting.reducedDays':
