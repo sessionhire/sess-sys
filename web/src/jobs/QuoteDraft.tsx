@@ -35,6 +35,7 @@ import {
   parseEuro,
   pctWord,
   plural,
+  DELIVERY_GROUP,
   quoteTotals,
   STANDARD_VAT,
   type JobView,
@@ -102,7 +103,7 @@ import { setDraftSend, takeAskToSend } from './quoteSend.ts'
 import { serverUrl } from '../server.ts'
 import { useQuotesByEmailKnown } from '../MailboxCard.tsx'
 import { PackageEditor, type PackageStart } from './Packages.tsx'
-import { AddCrew, AddPackage, AddTransport, DELIVERY_ROW, DeliveryRow, JobChangesCard, transportWords, TRAVEL_ROW, TravelAndSubsistence } from './QuoteAdd.tsx'
+import { AddCrew, AddPackage, AddTransport, ACCOMMODATION_ROW, DELIVERY_ROW, DeliveryRow, JobChangesCard, transportWords, TRAVEL_GROUP, TRAVEL_ROW, TravelAndSubsistence } from './QuoteAdd.tsx'
 
 /**
  * A quote while it's a draft (ADR 0042, redrawn in ADR 0100): the lines as
@@ -323,6 +324,9 @@ export function Draft({ q, view, job, onPrint, printing }: { q: QuoteView; view:
   const fold = (group: string, shut: boolean) => setFoldedByHand((f) => new Map(f).set(group, shut))
   const isFolded = (group: string, groupLines: readonly LineDraft[]) =>
     foldedByHand.get(group) ?? (autoFolded.has(group) && groupLines.every((l) => firstLines.some((f) => f.id === l.id)))
+  // Travel and subsistence, and delivery and collection, fold as the other groups do (Colly, 8 December 2026): shut when a
+  // long draft opens folded, or by hand, and never while one of their rows is open.
+  const isExtraFolded = (group: string, rows: readonly string[]) => (foldedByHand.get(group) ?? autoFolded.size > 0) && !rows.includes(open ?? '')
   const toggleSet = (id: string) =>
     setShownSets((now) => {
       const next = new Set(now)
@@ -1430,6 +1434,8 @@ export function Draft({ q, view, job, onPrint, printing }: { q: QuoteView; view:
             today={today}
             open={open}
             setOpen={openLine}
+            shut={isExtraFolded(TRAVEL_GROUP, [TRAVEL_ROW, ACCOMMODATION_ROW])}
+            onFold={(shut) => fold(TRAVEL_GROUP, shut)}
           />
         )}
 
@@ -1445,6 +1451,8 @@ export function Draft({ q, view, job, onPrint, printing }: { q: QuoteView; view:
             setTruck={setTruckTyped}
             truckProblem={termErr('truck')}
             onLeaveTruck={() => touch('truck')}
+            shut={isExtraFolded(DELIVERY_GROUP, [DELIVERY_ROW])}
+            onFold={(shut) => fold(DELIVERY_GROUP, shut)}
           />
         )}
 

@@ -28,10 +28,10 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
-    version: '1.315.1',
+    version: '1.316.0',
     date: '2026-12-08',
-    title: 'Plainer words when a job is too near for travel',
-    what: "On a quote, the No travel line now reads, for example, \"2 km away. Within 50 km of Dublin City. No crew travel charged.\" The distance and the 50 km still come from the venue and Admin › Company › Travel and subsistence.",
+    title: 'Travel and delivery fold like the rest of the quote',
+    what: "On a quote, the Travel and subsistence and the Delivery and collection headings now fold open and shut like the other headings, showing what they come to when shut. The No travel line also reads more plainly, for example \"2 km away. Within 50 km of Dublin City. No crew travel charged.\"",
     prs: [566],
   },
   {
