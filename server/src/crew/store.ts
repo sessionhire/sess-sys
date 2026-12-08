@@ -6,7 +6,7 @@ import { sortByIds } from '../projects/store.ts'
 /** Reading crew rows back as the entities devices and pages see. */
 
 const PERSON = `id, name, first_name, last_name, kind, email, other_emails, phone, skills, day_rate_cents, notes, link_token, archived, approves_leave, department, level, skill_grades, known_as, certificates, company_name, company_vat_number, company_cro_number, trades_as, vat_registered, home_address, emergency_contact, dietary, role, photo_at, name_checked, whatsapp_off`
-const CALL = `id, project_id, phase_id, project, phase, venue, role, start_day::text, end_day::text, call_time, needed, day_rate_cents, details, reply_by::text, status, needs_certificates, department, grade_needed, stopped_on::text`
+const CALL = `id, project_id, phase_id, project, phase, venue, role, start_day::text, end_day::text, call_time, needed, day_rate_cents, details, reply_by::text, status, needs_certificates, department, grade_needed, stopped_on::text, finish_time`
 // The offer's own WhatsApp message, newest first (ADR 0125): where Meta says it has got to. And the newest that followed it
 // (ADR 0154): that they're booked, the new call time, no longer needed, the job going ahead or off.
 const OFFER = `id, call_id, person_id, status, days, asked, day_rate_cents, counter_rate_cents, note, responded_at, responded_via, override, seen_at, noted_no, no_own_invite, stopped_on::text,
@@ -85,6 +85,8 @@ export const toCall = (r: Row): CrewCall => ({
   ...(r.grade_needed ? { gradeNeeded: r.grade_needed } : {}),
   // Only on a call cancelled along with its job (ADR 0164), so every other call is sent as before.
   ...(r.stopped_on ? { stoppedOn: r.stopped_on } : {}),
+  // Only on a call that has one (ADR 0250), so every other call is sent as before.
+  ...(r.finish_time ? { finishTime: r.finish_time } : {}),
 })
 export const toOffer = (r: Row): Offer => ({
   id: r.id,

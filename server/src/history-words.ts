@@ -346,6 +346,7 @@ export function describe(command: string, a: Data, look: Look, left?: Data, from
       if (a.role !== undefined) parts.push(`role to ${text(a.role, 'a role')}`)
       if (a.start !== undefined || a.end !== undefined) parts.push(`dates to ${dates(a.start ?? c?.start, a.end ?? c?.end)}`)
       if (a.callTime !== undefined) parts.push(typeof a.callTime === 'string' ? `call time to ${a.callTime}` : 'no call time')
+      if (a.finishTime !== undefined) parts.push(typeof a.finishTime === 'string' ? `finish time to ${a.finishTime}` : 'no finish time')
       if (a.needed !== undefined) parts.push(`how many to ${a.needed}`)
       if (a.dayRateCents !== undefined) parts.push(!rates ? 'the day rate' : typeof a.dayRateCents === 'number' ? `day rate to ${euro(a.dayRateCents)}` : 'rate to agree')
       if (a.department !== undefined) parts.push(typeof a.department === 'string' && a.department ? `department to ${clip(a.department)}` : 'no department')

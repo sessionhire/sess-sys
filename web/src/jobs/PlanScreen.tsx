@@ -643,6 +643,7 @@ function PersonDay({ cell, scale, className, join }: { cell: PersonCell | undefi
       ...cell.work.map((w) => `${w.confirmed ? 'Booked on' : w.booked ? 'To confirm on' : 'Offered'} ${w.job}${w.phase ? `, ${w.phase}` : ''}${w.late ? `, ${w.late}` : ''}`),
       cell.away !== null && `Unavailable${cell.away ? ` (${cell.away})` : ''}`,
       cell.busy !== null && `Busy in their own calendar (${cell.busy})`,
+      ...(cell.rest ?? []),
     ]
       .filter(Boolean)
       .join('. ')
@@ -665,6 +666,12 @@ function PersonDay({ cell, scale, className, join }: { cell: PersonCell | undefi
           <small>{[!w.booked && 'Offered', w.phase, w.role].filter(Boolean).join(' · ')}</small>
           {w.late && <small className="late">{w.late}</small>}
         </div>
+      ))}
+      {/* The rest guard (ADR 0250): said on the day, in amber as something to know; never a clash or a check. */}
+      {cell.rest?.map((r) => (
+        <small key={r} className="rest">
+          {r}
+        </small>
       ))}
       {cell.away !== null && (
         <div className="item away">

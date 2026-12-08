@@ -293,8 +293,8 @@ async function changeCall(ctx: Ctx, call: CrewCall, next: CrewCall, shift = 0) {
   }
   await ctx.tx.query(
     `UPDATE crew_calls SET project = $2, phase = $3, venue = $4, role = $5, start_day = $6, end_day = $7, call_time = $8,
-            needed = $9, day_rate_cents = $10, details = $11, reply_by = $12, needs_certificates = $13, department = $14, grade_needed = $15 WHERE id = $1`,
-    [call.id, next.project, next.phase, next.venue, next.role, next.start, next.end, next.callTime, next.needed, next.dayRateCents, next.details, next.replyBy, JSON.stringify(needsOf(next)), next.department ?? null, gradeNeededOf(next)]
+            needed = $9, day_rate_cents = $10, details = $11, reply_by = $12, needs_certificates = $13, department = $14, grade_needed = $15, finish_time = $16 WHERE id = $1`,
+    [call.id, next.project, next.phase, next.venue, next.role, next.start, next.end, next.callTime, next.needed, next.dayRateCents, next.details, next.replyBy, JSON.stringify(needsOf(next)), next.department ?? null, gradeNeededOf(next), next.finishTime ?? null]
   )
   await emit(ctx, 'crewCall', call.id, await getCall(ctx.tx, call.id))
   for (const [id, fields] of changes) await setOffer(ctx, id, fields)
@@ -649,9 +649,9 @@ export const crewHandlers: { [N in CrewCommand]: Handler<N> } = {
     // Sent, or else the one its role suggests (ADR 0046), which the office can change.
     const department = a.department !== undefined ? (a.department ? tidyDepartment(a.department) : null) : await guessDepartment(ctx, a.role)
     await ctx.tx.query(
-      `INSERT INTO crew_calls (id, project_id, phase_id, project, phase, venue, role, start_day, end_day, call_time, needed, day_rate_cents, details, reply_by, status, needs_certificates, department, grade_needed)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, 'open', $15, $16, $17)`,
-      [a.id, job.projectId, job.phaseId, job.project, job.phase, job.venue, a.role, a.start, a.end, a.callTime, a.needed, a.dayRateCents, a.details, a.replyBy, JSON.stringify(tidyNeeds(a.needsCertificates)), department, gradeNeededOf(a)]
+      `INSERT INTO crew_calls (id, project_id, phase_id, project, phase, venue, role, start_day, end_day, call_time, needed, day_rate_cents, details, reply_by, status, needs_certificates, department, grade_needed, finish_time)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, 'open', $15, $16, $17, $18)`,
+      [a.id, job.projectId, job.phaseId, job.project, job.phase, job.venue, a.role, a.start, a.end, a.callTime, a.needed, a.dayRateCents, a.details, a.replyBy, JSON.stringify(tidyNeeds(a.needsCertificates)), department, gradeNeededOf(a), a.finishTime ?? null]
     )
     await emit(ctx, 'crewCall', a.id, await getCall(ctx.tx, a.id))
   },
@@ -668,6 +668,8 @@ export const crewHandlers: { [N in CrewCommand]: Handler<N> } = {
     if (a.department !== undefined) next.department = (a.department ? tidyDepartment(a.department) : null)
     // The grade its role needs only orders who is suggested (ADR 0234): changing it touches nobody already asked.
     if (a.gradeNeeded !== undefined) next.gradeNeeded = a.gradeNeeded
+    // About when the day ends (ADR 0250): the office's own note for the rest check, so nobody on the call is told of a change.
+    if (a.finishTime !== undefined) next.finishTime = a.finishTime
     // One end may have moved on another device, so check the call as it will be.
     if (next.start > next.end) throw new Refused({ code: 'invalid', message: `${next.role} on ${next.project} would end before it starts.` })
     // A call on a phase moves within the phase's days; the phase moves it further, taking its crew along (ADR 0159). A call

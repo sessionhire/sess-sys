@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.301.0',
+    date: '2026-12-07',
+    title: 'Rest between days: a finish time on calls, and long runs on the planner',
+    what: "A crew call can now say about when its days end: Finish, about, under Call time where you add crew to a job and on a call's Change form. It's the office's own note and is never sent to crew. With it, the Offer form says when an offer would leave someone under 11 hours between one day's finish and the next day's call, on one job or across two, and a call whose own days are that close says so as you type the times. The planner's People view now says it on the day, in amber: “7th day in a row”, or “9 hours after a 23:00 finish”. A person's page says it too, under Coming up. All of it is a warning only; nothing is stopped.",
+    prs: [550],
+    adrs: [250],
+  },
+  {
     version: '1.300.0',
     date: '2026-12-07',
     title: 'The Offer form says when someone would work too many days in a row',

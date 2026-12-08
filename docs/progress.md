@@ -3,6 +3,24 @@
 Newest first. Each entry says what changed, what was checked, and what is
 waiting on someone.
 
+## 7 December 2026: rest between days, and on the planner (steps 2 and 3 of 3)
+
+On Colly's "Merge and proceed with last steps"
+([ADR 0250](adr/0250-rest-guard-on-crew-offers.md), steps 2 and 3). A call
+says about when its days end (Finish, about), which is the office's own note
+and never sent to crew. The Offer form says when an offer leaves someone
+under 11 hours between a finish and the next call, and a call's own form says
+when its days are that close. The planner's People view says "7th day in a
+row" and "9 hours after a 23:00 finish" on the day, and a person's page says
+the same under Coming up. None of it stops anything or joins the list to sort
+out.
+
+Checked: shared tests for the hours, the runs and the words; a server test
+that the finish time is kept, changed and cleared; browser tests of the
+Change form, the Offer form, a person's page and the planner. Left open:
+travel time after a late finish isn't counted, and six days and eleven hours
+are fixed.
+
 ## 7 December 2026: a rest guard on crew offers (step 1 of 3)
 
 Colly picked the rest guard from the gap analysis (idea B2;

@@ -19,8 +19,8 @@ and a day off in every seven, or two in fourteen. Freelancers set their own hour
 but the company's duty to keep a site safe covers everyone on it, and a tired rigger is the same hazard whoever pays
 them. So the same measures are the right ones to go by.
 
-A call holds its days and a call time, and no finish time, so the hours between one day's finish and the next day's
-start can't be worked out yet. Days in a row can.
+A call held its days and a call time, and no finish time, so the hours between one day's finish and the next day's
+start couldn't be worked out at first. Days in a row could, so they came first (step 1), and the finish time second.
 
 ## Decision
 
@@ -38,12 +38,35 @@ start can't be worked out yet. Days in a row can.
    already says, so the rest line stays out of it.
 5. **Six is fixed for now.** A setting is only worth adding if the office finds six wrong.
 
-## Steps to come, each on Colly's go
+## Step 2: hours between days (7 December 2026, on Colly's "Merge and proceed with last steps")
 
-- **Step 2: hours between days.** A call gets a finish time beside its call time; the form then says when an offer
-  leaves less than 11 hours between one day's finish and the next day's call, on this job or across two.
-- **Step 3: where else it's seen.** The planner's people view and a person's page say a run past six days, so it's seen
-  before the Offer form is opened; and the limit in Admin, if six turns out wrong.
+6. **A call says about when its days end.** "Finish, about" sits under Call time where crew are added to a job and on a
+   call's Change form: a time of day, de-rig included, or nothing when it isn't known (`finishTime` on the call,
+   `crew_calls.finish_time`). A finish at or before the call time is the next morning (call 14:00, finish 02:00); with
+   no call time, one before six is.
+7. **It is the office's own note.** Nothing sent to crew says it: not the offer, the invite, WhatsApp, their page or the
+   call sheet, and changing it tells nobody. A finish is a guess the crew shouldn't be held to or plan a lift home by.
+   The call's line in the app says "finish about 23:00".
+8. **The Offer form counts the hours.** Between a finish and the call on the day after, where one of the two is a day
+   of the call being offered and both times are known. Under 11 hours is said as the days in a row are: in a few words
+   in the list ("9 hours between days") and in full under the person picked: "With this, Cara would have 9 hours
+   between a 23:00 finish on Late show, Mon 25 Jan, and the 08:00 call on Early get-in, Tue 26 Jan. The offer can still
+   go." (`shortRest`).
+9. **A call whose own days are too close says so on its form**, as the times are typed: "Each day ends about 23:00 and
+   the next call is 08:00: 9 hours between, under the 11 hours' rest a day should leave." It saves all the same.
+10. **A time not known says nothing.** No finish, or no call time the next day, and there is no warning: the guard
+    never guesses a day's length.
+
+## Step 3: where else it's seen (same day)
+
+11. **The planner's people view says it on the day**, in amber under the work: "7th day in a row" from the seventh day
+    of a run on, and "9 hours after a 23:00 finish" on a morning that comes too soon. Runs are counted past the days in
+    view. It is not a clash or a check and isn't in the list to sort out or any count: those are for things that are
+    wrong, and this is something to know.
+12. **A person's page says it on Coming up** (Your bookings on their own): "Booked 8 days in a row, Mon 7 Dec to Mon 14
+    Dec, with no day off." and each short night, the same one several times over said once ("…, 6 nights from Mon 8
+    Feb"). Only for days still to come.
+13. **Six days and eleven hours stay fixed.** No setting was added: one is only worth it if the office finds them wrong.
 
 ## Consequences
 
@@ -51,3 +74,6 @@ start can't be worked out yet. Days in a row can.
 - A person booked through an offer made anyway over a clash is counted like any other booking.
 - Days worked for someone else aren't known unless they share their own calendar, and busy days there aren't counted:
   they may not be work.
+- Calls made before step 2 have no finish time, so the hours are only checked as the office fills them in.
+- Travel isn't counted: a long drive home after a late de-rig shortens the rest further, and the app doesn't know it.
+  Left open, as the road time the vans have (ADR 0179) is per vehicle, not per person.
