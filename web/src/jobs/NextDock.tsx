@@ -16,6 +16,8 @@ import { useQuotesByEmail } from '../MailboxCard.tsx'
 import { serverUrl } from '../server.ts'
 import { GetFile } from '../GetFile.tsx'
 import { celebrateBooked } from '../celebrate.ts'
+import { usePhone } from '../foot.tsx'
+import { QuoteBar } from './QuoteBar.tsx'
 
 /** Where a press of Next lands on the job page (ADR 0140): a call, with its Offer open or not, or the short kit's Subhire. */
 /** Where a press lands on the job's page: a call, opening its Offer or its rows to answer a yes or a rate (ADR 0152); or the short kit. */
@@ -82,6 +84,7 @@ export function NextDock({
   const picked = { callId: askId, names: useOfferPicks(askId) }
   // The draft quote's own Send, while it's open on the Quote tab (ADR 0166), and whether quotes go by email.
   const draftSend = useDraftSend(job.id)
+  const phone = usePhone()
   // While the email goes, Next says where it is, as its own Send does (ADR 0171).
   const sendingWords = useSendingWords(job.id)
   const byEmail = useQuotesByEmail(view.money)
@@ -408,9 +411,14 @@ export function NextDock({
   )
   // How far the task has got, else how many of its stage's tasks are done: the pie in the button, while it's still to do.
   const done = press.done ?? stageDone(steps)
+  const pie = done && done.of > 0 && done.done < done.of ? <Pie {...done} /> : undefined
+  // On a phone, the open draft's Send is the Client side of the quote bar, with its Edit side beside it (ADR 0261). An answer to
+  // check keeps the plain dock, so it isn't lost under a side that's away.
+  if (phone && press.draft && draftSend && !answers)
+    return <QuoteBar jobId={job.id} send={draftSend} label={press.label} pie={pie} busy={press.busy} pdf={press.pdf} error={error} />
   const inside = (
     <>
-      {done && done.of > 0 && done.done < done.of && <Pie {...done} />}
+      {pie}
       <span>{press.label}</span>
     </>
   )

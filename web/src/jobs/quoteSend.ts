@@ -16,7 +16,20 @@ export interface DraftSend {
   /** Its press is under way: marking it sent, before the PDF opens. */
   busy?: boolean
   press: () => void
+  /** What it comes to before VAT, in words, for the phone's quote bar (ADR 0261). */
+  net: string
+  /** How the draft stands, in the strip's words: "Saved", "Saving…", "Line 3 not saved"; empty while there's nothing to say. */
+  saved: string
+  /** The lines are at the most a quote holds, so nothing more can be added. */
+  full: boolean
+  /** Opens the way to add kit, crew or one of the rarer things at the foot of the lines, and goes there (ADR 0261). */
+  add: (what: QuoteAdd) => void
+  /** The draft had no lines when it opened: it's being built now, so the quote bar starts on Edit. */
+  fromEmpty: boolean
 }
+
+/** What the phone's quote bar adds from its Edit side (ADR 0261): kit, crew, or the rest under More. */
+export type QuoteAdd = 'kit' | 'crew' | 'more'
 
 const sends = new Map<string, DraftSend>()
 const heard = new Set<() => void>()
@@ -32,7 +45,16 @@ export function setDraftSend(jobId: string, send: DraftSend | undefined) {
     sends.delete(jobId)
     return tell()
   }
-  if (was && was.label === send.label && was.ready === send.ready && was.composing === send.composing && !!was.busy === !!send.busy) {
+  if (
+    was &&
+    was.label === send.label &&
+    was.ready === send.ready &&
+    was.composing === send.composing &&
+    !!was.busy === !!send.busy &&
+    was.net === send.net &&
+    was.saved === send.saved &&
+    was.full === send.full
+  ) {
     // The same words: keep the newest press without redrawing Next.
     sends.set(jobId, send)
     return
@@ -90,4 +112,32 @@ export function useEmailAgainAsked(jobId: string): number {
     (f) => (heard.add(f), () => void heard.delete(f)),
     () => againAsked.get(jobId) ?? 0
   )
+}
+
+/**
+ * Which side of the phone's quote bar is out, by job (ADR 0261): Edit, with Add kit, Add crew and More, or Client, with the
+ * Send and the PDF. Kept for the visit, so a person who turned it is still where they left it when they come back to the tab.
+ */
+export type QuoteMode = 'edit' | 'client'
+const modes = new Map<string, QuoteMode>()
+
+/**
+ * The bar's side for a job. The first time it's drawn on a visit it starts where the work is: on Client when the draft opened
+ * finished, so Send is under the thumb as it was (ADR 0166); on Edit while there's still something to finish, or when the draft
+ * is being built from nothing, its first line just added.
+ */
+export function useQuoteMode(jobId: string, start: QuoteMode): [QuoteMode, (mode: QuoteMode) => void] {
+  if (!modes.has(jobId)) modes.set(jobId, start)
+  const mode = useSyncExternalStore(
+    (f) => (heard.add(f), () => void heard.delete(f)),
+    () => modes.get(jobId) ?? start
+  )
+  return [
+    mode,
+    (next) => {
+      if (modes.get(jobId) === next) return
+      modes.set(jobId, next)
+      tell()
+    },
+  ]
 }
