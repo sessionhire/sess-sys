@@ -1,4 +1,4 @@
-import { lineCents, money, type JobChanges, type LineExtra, RATE_UNIT, type Package, FUEL_PRICE_FRESH_DAYS, type Extras, VEHICLE_KIND_LABELS, type Delivery, type JobView, type DeliveryBy, DELIVERY_BY, DELIVERY_BY_LABELS, DELIVERY_GROUP, type DeliveryTrips, DELIVERY_TRIPS, DELIVERY_TRIPS_LABELS, FLAT_FEE, type KitToQuote, type QuoteLine, ADDED_AT_PICK, notChargedNote } from '@sh/shared'
+import { lineCents, money, type JobChanges, type LineExtra, RATE_UNIT, type Package, FUEL_PRICE_FRESH_DAYS, type Extras, VEHICLE_KIND_LABELS, type Delivery, type JobView, type DeliveryBy, DELIVERY_BY, DELIVERY_BY_LABELS, DELIVERY_GROUP, type DeliveryTrips, DELIVERY_TRIPS, DELIVERY_TRIPS_LABELS, FLAT_FEE, type KitToQuote, type QuoteLine, ADDED_AT_PICK, notChargedNote, plural } from '@sh/shared'
 import { useId, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { AdminWords } from '../AdminWords.tsx'
 import { Refusal, useAct } from '../act.tsx'
@@ -19,7 +19,25 @@ const daysSince = (from: string, today: string) => Math.round((Date.parse(`${tod
 
 /** The ids the two worked-out rows open under, beside the lines' own, so one row is open at a time. */
 export const TRAVEL_ROW = 'extra:travel'
+export const TRAVEL_GROUP = 'Travel and subsistence'
 export const ACCOMMODATION_ROW = 'extra:accommodation'
+
+/**
+ * The heading of a worked-out group (travel and subsistence, delivery and collection) that folds it, as the quote's other
+ * groups' headings do (Colly, 8 December 2026): its name, and when folded how many lines it charges and what they come to.
+ */
+function FoldHead(p: { name: string; shut: boolean; onFold: (shut: boolean) => void; count: number; cents: number }) {
+  return (
+    <div className="group-head">
+      <h3 className="group">
+        <button type="button" className="fold" aria-expanded={!p.shut} onClick={() => p.onFold(!p.shut)}>
+          {p.name}
+          {p.shut && <small> {p.count ? `${plural(p.count, 'line')} · ${money(p.cents)}` : 'Nothing charged'}</small>}
+        </button>
+      </h3>
+    </div>
+  )
+}
 export const DELIVERY_ROW = 'extra:delivery'
 
 /**
@@ -39,6 +57,9 @@ export function DeliveryRow(p: {
   setTruck: (s: string) => void
   truckProblem: string | undefined
   onLeaveTruck: () => void
+  /** Folded to its heading, as the quote's other groups fold. */
+  shut: boolean
+  onFold: (shut: boolean) => void
 }) {
   const { delivery } = p
   const d = delivery.line
@@ -54,10 +75,10 @@ export function DeliveryRow(p: {
   }
   const what = d ? d.what : delivery.by === 'truck' ? 'Truck' : FLAT_FEE
   return (
-    <section className="quote-group quote-extras" role="group" aria-label={DELIVERY_GROUP}>
-      <div className="group-head">
-        <h3 className="group">{DELIVERY_GROUP}</h3>
-      </div>
+    <section className={`quote-group quote-extras${p.shut ? ' folded' : ''}`} role="group" aria-label={DELIVERY_GROUP}>
+      <FoldHead name={DELIVERY_GROUP} shut={p.shut} onFold={p.onFold} count={d ? 1 : 0} cents={d ? lineCents(d) : 0} />
+      {!p.shut && (
+      <>
       <div className="choices delivery-by" role="radiogroup" aria-label="How it goes">
         {DELIVERY_BY.map((by) => (
           <label key={by} className="signal">
@@ -130,6 +151,8 @@ export function DeliveryRow(p: {
           <AdminWords>{`Set the van's price in ${delivery.none.slice(delivery.none.indexOf('Admin ›'))}`}</AdminWords>
         </p>
       )}
+      </>
+      )}
     </section>
   )
 }
@@ -154,6 +177,9 @@ export function TravelAndSubsistence(p: {
   today: string
   open: string | undefined
   setOpen: (id: string | undefined) => void
+  /** Folded to its heading, as the quote's other groups fold. */
+  shut: boolean
+  onFold: (shut: boolean) => void
 }) {
   const { travel, subsistence, accommodation, lines } = p.extras
   const kmId = useId()
@@ -180,10 +206,10 @@ export function TravelAndSubsistence(p: {
     )
   }
   return (
-    <section className="quote-group quote-extras" role="group" aria-label="Travel and subsistence">
-      <div className="group-head">
-        <h3 className="group">Travel and subsistence</h3>
-      </div>
+    <section className={`quote-group quote-extras${p.shut ? ' folded' : ''}`} role="group" aria-label={TRAVEL_GROUP}>
+      <FoldHead name={TRAVEL_GROUP} shut={p.shut} onFold={p.onFold} count={lines.length} cents={lines.reduce((c, l) => c + lineCents(l), 0)} />
+      {!p.shut && (
+      <>
       {row(
         TRAVEL_ROW,
         t ? t.what : 'No travel',
@@ -246,6 +272,8 @@ export function TravelAndSubsistence(p: {
         <p className="hint">
           <AdminWords>{wants.length === 1 ? setWhere(wants[0]!) : `Set the per diem and the room price in ${wants[0]!.slice(wants[0]!.indexOf('Admin ›'))}`}</AdminWords>
         </p>
+      )}
+      </>
       )}
     </section>
   )
