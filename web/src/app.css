@@ -135,6 +135,8 @@ body { margin: 0; background: var(--bg); color: var(--ink); }
 .conn.offline { background: var(--ink); color: var(--bg); }
 /* Home's date, top right: plain words, the most specific thing a glance at the header wants after the company (ADR 0036). */
 .top .top-date { font-size: var(--text-status); font-weight: 700; white-space: nowrap; }
+/* On a phone, in the browser or the iPhone app, the date went cut short beside the company's name and said nothing a phone's own clock doesn't: it's left off there (Colly, 8 December 2026). */
+@media (max-width: 639px) { .top .top-date { display: none; } }
 /* On a narrow phone the company's name needs the room: beside the date, "Up to date" goes quiet to the eye (still said to a screen reader); waiting and no signal still show. */
 /* With Search beside the bell (review of 11 November 2026, finding 13) the same holds on every screen: on a narrow phone "Up to date" is
    said to a screen reader only, so the company's name keeps its room; healthy is quiet, and what's waiting and no signal still show. */
