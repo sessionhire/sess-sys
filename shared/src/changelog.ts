@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.318.0',
+    date: '2026-12-08',
+    title: 'The crew chief says how it went',
+    what: "Whoever ran the day on a gig or a dry hire, its contact on the day, now finds How it went on their own link once the job is over, for a month: the same three questions, or It all went to plan, and they can change it after. The office reads it as theirs on the job, the venue's Learnt here and Last time here. The page offers it; nobody is sent a message.",
+    prs: [],
+    adrs: [257],
+  },
+  {
     version: '1.317.0',
     date: '2026-12-08',
     title: 'Learnt here and Last time here',

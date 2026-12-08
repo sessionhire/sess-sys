@@ -48,6 +48,21 @@ Colly's go on 8 December ("Merge then go ahead with step 2").
 8. Worked out on each device from the jobs and debriefs it already has (`debriefsAtVenue`, `lastTimeHere`); nothing
    new is stored.
 
+## Step 3: the crew chief, on their own link
+
+Colly's go on 8 December ("Merge them all", then on to step 3).
+
+9. **Whoever ran the day answers too.** The contact on the day of any part of a gig or dry hire (the person the call
+   sheet says crew ring) finds **How it went** on their own link's page from the job's last day until 30 days after,
+   freelancer or staff, with the job's days and the way to it. Its page asks the same three questions, with **It all
+   went to plan** for a first answer; once saved, the line says so and opens the answer to change. They change their
+   own in place; anyone else's link isn't offered it and a post from one is turned away.
+10. **The writer is the link's person.** A link has no sign-in, so the post names them; the server checks the job is
+    theirs to answer now before running the same `debrief.save` the app does. The office reads it as theirs, by name,
+    on the job, the venue's Learnt here and Last time here.
+11. **Still nothing is sent.** The page offers it; no message, email or WhatsApp asks for it. Asking by message would
+    sit behind its own switch, off until launch, and isn't built.
+
 ## Consequences
 
 - Someone signed in who isn't on the Crew tab, and anyone with sign-in off, writes one with nobody's name on it.

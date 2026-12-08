@@ -31,6 +31,8 @@ import { leaveAheadFor } from '../leave/store.ts'
 import { getPurchase, openPurchases, purchasesFor } from '../purchases/store.ts'
 import { renderPurchases } from './purchase-page.ts'
 import { renderBroken, type BrokenPage } from './broken-page.ts'
+import { debriefsBlock, renderDebrief, type DebriefPage } from './debrief-page.ts'
+import { ranTheDayOn, ranTheDayOnJob } from '../debriefs/store.ts'
 import { renderHelp, type HelpPage } from './help-page.ts'
 import { getAsset, getModel, numberUse } from '../stock/store.ts'
 import { offersInvited, readLink } from '../calendar/store.ts'
@@ -137,6 +139,10 @@ const SAID = {
   'buy-gone': { ok: false, text: "That request isn't on the purchase list any more." },
   'buy-settled': { ok: false, text: "That one's been ordered or settled, so it can't be voted for now." },
   // Broken or missing kit (audit, 5 November 2026, finding 75).
+  // A job's debrief from the crew chief's link (ADR 0257, step 3).
+  'debrief-saved': { ok: true, text: 'Thanks, the office has it. You can change it from here for a month.' },
+  'debrief-plan': { ok: true, text: "Thanks: all went to plan. The office has it." },
+  'debrief-gone': { ok: false, text: "That job isn't one to say how it went of here any more: a month has passed, or you're no longer its contact on the day." },
   'broken-told': { ok: true, text: "Thanks, the warehouse has it. It's on their repairs list with your name on it." },
   'broken-what': { ok: false, text: "Give its number from the label, or the product's name if it has no label." },
   'broken-no-number': { ok: false, text: "Nothing here has that number. Check the label, or give the product's name instead." },
@@ -308,6 +314,8 @@ export function registerCrewLinks(app: FastifyInstance, db: Db, onChange: () => 
       })()),
       office: await officeFor(db),
       onTheDay,
+      // Jobs they ran the day on, to say how they went (ADR 0257, step 3): offered here, never sent.
+      debriefs: person.archived ? '' : debriefsBlock(base(req, person.linkToken), await ranTheDayOn(db, person.id, now), now),
       drives: await drivesFor(db, person.id, now),
       // The jobs they can put photos on (gap 11): a booking of theirs from its first day until a week after its last, where files can be kept.
       ...(await (async () => {
@@ -711,6 +719,35 @@ export function registerCrewLinks(app: FastifyInstance, db: Db, onChange: () => 
   // Broken or missing kit, reported from the link (audit, 5 November 2026, finding 75): as the app's Report damage, onto Repairs.
   const brokenPage = async (req: Req, person: Person, flash?: BrokenPage['flash'], kept?: URLSearchParams) =>
     renderBroken({ base: base(req, person.linkToken), office: await officeFor(db), flash, kept })
+
+  /** A job's debrief page, with a message, and with what a refused post typed drawn back into the form. */
+  async function debriefPage(req: Req, job: DebriefPage['job'], person: Person, flash?: DebriefPage['flash'], kept?: URLSearchParams) {
+    return renderDebrief({ base: base(req, person.linkToken), job, today: today(), office: await officeFor(db), ...(flash ? { flash } : {}), ...(kept ? { kept } : {}) })
+  }
+
+  // A job's debrief (ADR 0257, step 3): for whoever ran the day on it, from its last day until a month after.
+  app.get('/f/:token/debrief/:id', async (req: Req, reply) => {
+    noStore(reply)
+    const person = await personByToken(db, req.params.token)
+    if (!person || person.archived) return gone(reply)
+    const job = await ranTheDayOnJob(db, person.id, req.params.id ?? '', today())
+    if (!job) return back(reply, person.linkToken, 'debrief-gone')
+    return reply.type('text/html').send(await debriefPage(req, job, person))
+  })
+
+  app.post('/f/:token/debrief/:id', async (req: Req, reply) => {
+    const person = await personByToken(db, req.params.token)
+    if (!person || person.archived) return gone(reply)
+    const job = await ranTheDayOnJob(db, person.id, req.params.id ?? '', today())
+    if (!job) return back(reply, person.linkToken, 'debrief-gone')
+    const form = (req.body ?? new URLSearchParams()) as Form
+    const plan = form.get('answer') === 'plan' && !job.mine
+    const answer = (key: string) => (plan ? '' : (form.get(key) ?? '').trim())
+    // Theirs is changed in place; a first one gets an id of its own. Their person is the writer: a link has no sign-in.
+    const result = await run(req, person.id, 'debrief.save', { id: job.mine?.id ?? newId(), jobId: job.id, by: person.id, wrong: answer('wrong'), unused: answer('unused'), venue: answer('venue') })
+    if (result.status === 'rejected') return noStore(reply).code(422).type('text/html').send(await debriefPage(req, job, person, { ok: false, text: result.reason.message }, form))
+    return reply.redirect(`/f/${person.linkToken}?${new URLSearchParams(told(plan ? 'debrief-plan' : 'debrief-saved'))}`, 303)
+  })
 
   app.get('/f/:token/broken', async (req: Req, reply) => {
     noStore(reply)
