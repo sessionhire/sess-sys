@@ -109,7 +109,7 @@ export function registerQuoteEmailRoutes(app: FastifyInstance, m: Mailer) {
   })
 }
 
-function sendPdf(reply: FastifyReply, data: Buffer, name: string, how: 'inline' | 'attachment') {
+export function sendPdf(reply: FastifyReply, data: Buffer, name: string, how: 'inline' | 'attachment') {
   const plain = name.normalize('NFD').replace(/\p{M}/gu, '').replace(/[^\x20-\x7e]|["\\]/g, '_')
   const encoded = encodeURIComponent(name).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`)
   return reply

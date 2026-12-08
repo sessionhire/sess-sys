@@ -3,6 +3,21 @@
 Newest first. Each entry says what changed, what was checked, and what is
 waiting on someone.
 
+## 8 December 2026: damage and loss statement for the client (step 1 of 3)
+
+Colly said yes to damage statements from the gap analysis (gap 5, A3;
+[ADR 0252](adr/0252-damage-and-loss-statement.md)). Once kit comes back from a
+job damaged or missing, the job's Kit tab has a Damage and loss card for the
+office: each thing, where it stands, what's wrong or where it was last seen,
+and what it costs to replace from the stock list's values. It downloads as a
+statement on the company's letterhead to send the client. No invoice is made.
+The live app has no fault reports yet.
+
+Checked: shared tests for the lines and wrong reports, a server test of the
+statement and its PDF, and the faults browser test now reads the card and
+downloads the statement. Waiting on Colly: step 2 (an amount asked on each
+line, and photos) and step 3 (emailing it, behind a switch that's off).
+
 ## 8 December 2026: load weight against the van, weighing, the pick list (steps 2 and 3 of 3)
 
 On Colly's "Merge and build steps 2-3" ([ADR 0251](adr/0251-load-weight.md)).

@@ -77,12 +77,12 @@ export interface Sheet {
 const KIND_WORDS: Record<LineKind, string> = { kit: 'Kit', crew: 'Crew', other: 'Other' }
 
 /** Session Hire's red: the band, the group heads and the total, as on the printed page. */
-const BRAND = '#ee3744'
-const INK = '#16181d'
-const MUTED = '#5c636e'
-const FAINT = '#868d97'
-const RULE = '#e2e4e8'
-const PANEL = '#f4f5f7'
+export const BRAND = '#ee3744'
+export const INK = '#16181d'
+export const MUTED = '#5c636e'
+export const FAINT = '#868d97'
+export const RULE = '#e2e4e8'
+export const PANEL = '#f4f5f7'
 
 /** 15 mm at the sides; the foot keeps the bottom 22 mm for the letterhead. */
 const SIDE = 42.5
@@ -102,7 +102,7 @@ const LABEL = 6.8
  */
 interface Faces { regular: string; medium: string; bold: string; display: string }
 let faces: { regular: Buffer; medium: Buffer; bold: Buffer; display: Buffer } | null | undefined
-function readFaces() {
+export function readFaces() {
   if (faces !== undefined) return faces
   try {
     const require = createRequire(import.meta.url)

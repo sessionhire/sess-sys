@@ -1,0 +1,50 @@
+# ADR 0252: A job's damage and loss statement for the client
+
+- **Status:** accepted
+- **Date:** 8 December 2026
+- **Asked for by:** Colly, who on 8 December said yes to damage statements from the gap analysis of 6 December
+  (gap 5, A3 on the work list): a note of what was damaged or lost on a job, to send the client.
+- **Builds on:** faults and missing kit ([ADR 0018](0018-faults-missing-kit-and-repairs.md)), a product's value of one,
+  the cost to replace it ([ADR 0197](0197-replacement-values-from-current-rms.md)), the quote's PDF
+  ([ADR 0139](0139-a-quote-that-looks-like-the-company.md)).
+
+## Context
+
+Kit that comes back from a job damaged, or doesn't come back, is already reported on the pick list against the job,
+and each product can hold what one costs to replace. Nothing put the two together for the client, so the office
+wrote it up by hand, from the repair list, if at all. Every competitor we looked at sets damage and loss out against
+the job; most also charge it.
+
+Invoicing is paused until Colly says how it's done today, so this makes no invoice. On 8 December the live app held no
+fault reports at all, so the first real one will start it off.
+
+## Decision
+
+1. **A Damage and loss card on the job's Kit tab**, drawn only once something on the job came back damaged or missing,
+   and only for those who see money (directors and the office). It's worked out on each device from the job's faults
+   and the products' values (`damageOf`, `shared/src/damage.ts`). Nothing is stored and no schema changes.
+2. **What's on it.** Each report against the job, damage first then what's missing, oldest first: the item's number and
+   product, or the product and how many for counted kit; where it stands in the client's words (Damaged, Damaged,
+   repaired, Damaged beyond repair, Not returned, Lost); what's wrong or where it was last seen; and what one costs to
+   replace times how many. A line with no value on the stock list says so and is counted apart rather than as nothing.
+3. **Wrong reports come off.** Damage marked not faulty, and missing kit that was found, aren't the client's to hear
+   about. An item reported missing twice is one loss, as the repair list counts it.
+4. **The statement as a PDF** (`GET /api/jobs/:id/damage.pdf`, money only), drawn on the server as the quote's is: the
+   brand's band, the logo, who it's for, the job and its dates, the lines under a shaded head, and the company along
+   the foot of every page. The replacement value sits in the quote's grey panel, not the red its total has: in this step
+   it's a record of what was lost or damaged, not a bill.
+
+## Steps
+
+1. The card and the statement (1.305.0).
+2. On each line, what to ask the client for: the replacement value, a repair cost, or nothing (wear and tear, or our
+   own fault), with the amount asked added up on the statement (Colly, 8 December: "Yes an amount on each line"); and a
+   photo taken with a damage report, printed on the statement. Still no invoice.
+3. Emailing the statement to the client from operations@, behind a switch that stays off until launch.
+
+## Left open
+
+- A report still waiting to sync on one device is on its card but not yet on the statement, which the server draws; the
+  card says so.
+- Values come from the stock list as they are now, not as they were on the day: a value changed later changes the
+  statement.
