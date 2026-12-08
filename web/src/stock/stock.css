@@ -500,3 +500,12 @@ body.native-scan #root { position: fixed; inset: var(--cam-band) 0 0 0; overflow
 .help-card .past-fixes li { display: grid; gap: var(--ds-space-half); padding: var(--ds-space-2) 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
 .help-card .past-fixes li small { color: var(--muted); font-size: var(--text-small); }
 .help-card .past-fixes button { justify-self: start; }
+/* Stock › Sub-hire (ADR 0256): what's late said in the warning colour, and what we agreed with each supplier. */
+.subhire-overview .subhire-figure { margin: 0 0 var(--ds-space-2); }
+.subhire-overview .late { color: var(--warn); font-weight: 600; }
+.subhire-overview .job-row p.late, .subhire-overview .job-row p.muted { font-size: var(--text-hint); }
+.subhire-overview .job-row p.late { color: var(--warn); font-weight: 600; }
+.subhire-overview .spend-list { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--ds-space-2); }
+.subhire-overview .spend-list li { display: flex; justify-content: space-between; align-items: baseline; gap: var(--ds-space-3); padding-top: var(--ds-space-2); border-top: 1px solid var(--line); }
+.subhire-overview .spend-list li:first-child { border-top: 0; padding-top: 0; }
+.subhire-overview .spend-list .amount { font-variant-numeric: tabular-nums; white-space: nowrap; }

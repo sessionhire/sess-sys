@@ -1,5 +1,7 @@
 import type { CommandArgs, Mutation } from '../commands.ts'
 import { countAfter, gotTotals, noneGot, subhireWanted, type SubhireEntities, type SubhireGot, type SubhireOrder, type SubhireOrderCost } from '../subhire.ts'
+import { STOPPED } from '../jobs.ts'
+import { byName, type ListFilter, type ListSort } from '../lists.ts'
 import { supplierKey } from '../suppliers.ts'
 import type { JobView, JobsView } from './jobs-view.ts'
 import type { KitLineView, KitView } from './kit-view.ts'
@@ -79,6 +81,8 @@ export interface SubhireView {
   of(id: string): OrderView | undefined
   /** What a job hires in, supplier by supplier. */
   job(jobId: string): JobSubhire
+  /** Every job that hires anything in, or has an order: what Stock › Sub-hire works from (ADR 0256). */
+  jobIds: string[]
 }
 
 type Tables = { [E in keyof SubhireEntities]: Record<string, SubhireEntities[E]> }
@@ -241,7 +245,80 @@ export function subhireView(
     return { suppliers: [...out.values()].sort((a, b) => a.name.localeCompare(b.name)), unnamed }
   }
 
-  return { orders: views, of: (id) => byId.get(id), job: jobSubhire }
+  const jobIds = [
+    ...new Set([...[...kit.byJob].filter(([, ls]) => ls.some((l) => l.subhireQty > 0 && l.supplier.trim())).map(([id]) => id), ...byJob.keys()]),
+  ].filter((id) => jobOf.has(id))
+  return { orders: views, of: (id) => byId.get(id), job: jobSubhire, jobIds }
+}
+
+/**
+ * Where a job's hire from one supplier is at (ADR 0256), for Stock › Sub-hire: still to order (no order, or one not sent),
+ * to confirm, due in at our warehouse, with us waiting for the job, out with it, due back to them, or done. Each with the day it's due, and late
+ * once that day has passed.
+ */
+export const SUBHIRE_PHASES = ['order', 'confirm', 'in', 'here', 'out', 'back', 'done'] as const
+export type SubhirePhase = (typeof SUBHIRE_PHASES)[number]
+export const SUBHIRE_PHASE_LABELS: Record<SubhirePhase, string> = {
+  order: 'To order',
+  confirm: 'To confirm',
+  in: 'Due in',
+  here: 'With us',
+  out: 'Out with the job',
+  back: 'Due back to them',
+  done: 'Done',
+}
+
+export interface SubhireRow {
+  job: JobView
+  s: JobSupplier
+  phase: SubhirePhase
+  /** The day it's due by: the job's first day to order or confirm, the order's day in, the job's first day while it's with us, its last day out, the day back. */
+  due: string | undefined
+  late: boolean
+}
+
+export function subhireRows(view: SubhireView, jobs: JobsView, today: string): SubhireRow[] {
+  const jobOf = new Map(jobs.jobs.map((j) => [j.id, j]))
+  const rows: SubhireRow[] = []
+  for (const id of view.jobIds) {
+    const job = jobOf.get(id)
+    if (!job) continue
+    for (const s of view.job(id).suppliers) {
+      const o = s.order
+      const t = o?.totals
+      const over = !!job.span && job.span.end < today
+      let phase: SubhirePhase
+      let due: string | undefined
+      if (!o || o.status === 'draft') {
+        // Nothing to hire in any more, or a job that's over or not going ahead with nothing ordered: nothing to do.
+        if (s.wanted.length === 0 || STOPPED.includes(job.status) || (over && !o)) continue
+        ;[phase, due] = ['order', o?.inDay ?? job.span?.start]
+      } else if (t!.in === 0 && t!.out === 0)
+        [phase, due] = o.status === 'ordered' ? ['confirm', o.inDay ?? job.span?.start] : ['in', o.inDay ?? job.span?.start]
+      else if (t!.out === 0 && t!.returned === 0) [phase, due] = ['here', job.span?.start]
+      else if (t!.out > t!.back) [phase, due] = ['out', job.span?.end]
+      else if (t!.in > t!.returned) [phase, due] = ['back', o.backDay ?? job.span?.end]
+      else [phase, due] = ['done', o.backDay ?? job.span?.end]
+      rows.push({ job, s, phase, due, late: phase !== 'done' && !!due && due < today })
+    }
+  }
+  return rows
+}
+
+/** What we agreed to pay each supplier on orders not cancelled whose kit comes in from `since` on, for whoever sees money. */
+export function subhireSpend(view: SubhireView, since: string): { name: string; cents: number; orders: number; unpriced: number }[] {
+  const by = new Map<string, { name: string; cents: number; orders: number; unpriced: number }>()
+  for (const o of view.orders) {
+    if (o.status === 'cancelled' || !o.priced) continue
+    const day = o.inDay ?? o.job?.span?.start
+    if (!day || day < since) continue
+    const key = supplierKey(o.supplier)
+    const e = by.get(key) ?? { name: o.from?.name ?? o.supplier, cents: 0, orders: 0, unpriced: 0 }
+    e.orders++
+    for (const l of o.lines) typeof l.cents === 'number' ? (e.cents += l.cents) : e.unpriced++
+    by.set(key, e)
+  }
+  return [...by.values()].sort((a, b) => b.cents - a.cents || a.name.localeCompare(b.name))
 }
 
 /**
@@ -261,3 +338,23 @@ export function agreedCost(
   if (!order || !line || typeof line.cents !== 'number' || line.qty <= 0) return undefined
   return { cents: Math.round((line.cents * qty) / line.qty), order }
 }
+
+/** Stock › Sub-hire's order and filters (ADR 0256): soonest due first, what still needs doing unless asked otherwise. */
+const dueFirst = (a: SubhireRow, b: SubhireRow) => (a.due ? 0 : 1) - (b.due ? 0 : 1) || (a.due ?? '').localeCompare(b.due ?? '') || byName(a.s.name, b.s.name)
+export const SUBHIRE_ROW_SORTS: readonly ListSort<SubhireRow>[] = [
+  { key: 'due', label: 'Soonest due first', compare: dueFirst },
+  { key: 'supplier', label: 'Supplier, A to Z', compare: (a, b) => byName(a.s.name, b.s.name) || dueFirst(a, b) },
+  { key: 'job', label: 'Job, A to Z', compare: (a, b) => byName(a.job.name, b.job.name) || dueFirst(a, b) },
+]
+export const SUBHIRE_ROW_FILTERS: readonly ListFilter<SubhireRow>[] = [
+  {
+    key: 'phase',
+    label: "Where it's at",
+    any: 'Everything',
+    options: [
+      { key: 'open', label: 'Still to do', test: (r) => r.phase !== 'done' },
+      { key: 'late', label: 'Late', test: (r) => r.late },
+      ...SUBHIRE_PHASES.map((p) => ({ key: p, label: SUBHIRE_PHASE_LABELS[p], test: (r: SubhireRow) => r.phase === p })),
+    ],
+  },
+]

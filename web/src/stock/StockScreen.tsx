@@ -62,6 +62,7 @@ import { RackDesigner } from './RackDesigner.tsx'
 import { BringInPurchasesScreen, PurchaseScreen, PurchasesScreen } from './Purchases.tsx'
 import { asksLength, LengthField, LengthTidyScreen } from './CableLength.tsx'
 import { ColourField, colourFrom, ColourTidyScreen } from './ProductColour.tsx'
+import { SubhireOverviewScreen } from './SubhireOverview.tsx'
 import { RacksScreen, sizeFrom, SizeFields, sizeTypedOf, suppliersOf, whoseFrom, WhoseFields, whoseTypedOf } from './Racks.tsx'
 import { PackagesScreen } from './Packages.tsx'
 import { EarningsScreen } from './Earnings.tsx'
@@ -92,7 +93,8 @@ import { LongOverdue, splitStillOut, StillOutRow } from './StillOut.tsx'
  * (#stock/packages, ADR 0116; once on Money's price list, which links across), what each product has earned
  * (#stock/earnings, ADR 0249), and the purchase list
  * (#stock/buy, each request on #stock/buy/<id>, a list brought in at #stock/buy/bring-in; ADR 0077); the suppliers we hire kit in
- * from (#stock/suppliers, each on #stock/suppliers/<id>, or ~<name> for a name with no details yet; ADR 0253).
+ * from (#stock/suppliers, each on #stock/suppliers/<id>, or ~<name> for a name with no details yet; ADR 0253), and every job's sub-hire
+ * by where it's at (#stock/subhire, ADR 0256).
  * The stock list is brought in at #stock/import (ADR 0026).
  * Everything works with no signal and syncs later, like the rest of the app.
  */
@@ -117,6 +119,7 @@ export function StockScreen() {
   if (hash === '#stock/colours') return <ColourTidyScreen view={view} />
   if (hash === '#stock/buy') return <PurchasesScreen view={view} />
   if (hash === '#stock/suppliers') return <SuppliersScreen view={view} />
+  if (hash === '#stock/subhire') return <SubhireOverviewScreen view={view} />
   if (hash === '#stock/buy/bring-in') return <BringInPurchasesScreen view={view} />
   const [, supplier] = /^#stock\/suppliers\/(.+)$/.exec(hash) ?? []
   if (supplier) return <SupplierScreen key={supplier} view={view} said={decodeURIComponent(supplier)} />
