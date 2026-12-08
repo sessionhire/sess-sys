@@ -32,7 +32,7 @@ export const CHANGELOG: readonly Release[] = [
     date: '2026-12-08',
     title: 'Crew are asked again when a job moves day',
     what: "When a phase moves to another day and you move its crew with it, anyone who had said yes, was booked or was picked to hold the day is now asked again for the new days, as nobody knows yet if they're free then. The role shows it needs crew again, their calendar invite for the new day asks whether they're available, a Yes they'd pressed on a day the job still has no longer counts and Google asks them afresh, and their page asks for a yes or no. They stay on the role at the rate they agreed, so there's nothing to add again. The question before you press Move them names who will be asked again. The same goes for changing a role's own dates to a day someone hadn't said yes to. Changing the call time, or taking days off, keeps everyone as they are.",
-    prs: [0],
+    prs: [568],
     adrs: [260],
   },
   {
