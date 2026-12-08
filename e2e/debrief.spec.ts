@@ -83,3 +83,41 @@ test('a gig that ended asks how it went, and keeps the three answers', async ({ 
   await expect(page.getByRole('region', { name: 'How it went' })).toHaveCount(0)
   await context.close()
 })
+
+test("a venue keeps what crews said there, and a new quote there shows it as Last time here", async ({ browser, request }) => {
+  const id = tag()
+  const venue = `debrief-lv-${id}`
+  const [past, quoting] = [`debrief-lp-${id}`, `debrief-lq-${id}`]
+  await push(request, `debrief-l-${id}`, [
+    ['venue.upsert', { id: venue, name: `Helix ${id}`, address: 'Collins Avenue, Dublin 9', notes: '' }],
+    ['client.upsert', { id: `debrief-lc-${id}`, name: `Brightwater ${id}`, contacts: [], notes: '' }],
+    ['project.create', { id: past, name: `Awards Night ${id}`, clientId: `debrief-lc-${id}`, venueId: venue, status: 'confirmed', kind: 'gig', notes: '' }],
+    ['phase.add', { id: `${past}-show`, projectId: past, name: 'Show', start: day(-9), end: day(-8), venueId: null, notes: '' }],
+    ['debrief.save', { id: `${past}-d`, jobId: past, wrong: 'House power tripped twice on the stage left distro.', unused: 'The second hazer.', venue: 'Dock 2 is the only one a 7.5 tonne truck fits. Book it with the venue a week ahead.' }],
+    ['project.create', { id: quoting, name: `Gala Dinner ${id}`, clientId: `debrief-lc-${id}`, venueId: venue, status: 'enquiry', kind: 'gig', notes: '' }],
+    ['phase.add', { id: `${quoting}-show`, projectId: quoting, name: 'Show', start: day(30), end: day(30), venueId: null, notes: '' }],
+  ])
+  const context = await browser.newContext({ viewport: phoneSize })
+  const page = await context.newPage()
+
+  await page.goto(`/#jobs/venues/${venue}/learnt`)
+  await expect(page.locator('.conn')).toHaveText('Up to date')
+  const learnt = page.getByRole('region', { name: 'Learnt here' })
+  await expect(learnt.getByRole('link', { name: `Awards Night ${id}` })).toBeVisible()
+  await expect(learnt).toContainText('Dock 2 is the only one a 7.5 tonne truck fits.')
+  await expect(page.getByRole('tab', { name: /Learnt here/ })).toContainText('1')
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+  await page.screenshot(shot('4-venue-learnt-phone'))
+
+  await page.goto(`/#jobs/${quoting}/quote`)
+  const last = page.getByRole('region', { name: 'Last time here' })
+  await expect(last).toContainText('Same venue and client')
+  await expect(last).toContainText('House power tripped twice')
+  await expect(last).toContainText('The second hazer.')
+  await last.scrollIntoViewIfNeeded()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+  await page.screenshot(shot('5-last-time-here-phone'))
+  await last.getByRole('link', { name: `Awards Night ${id}` }).click()
+  await expect(page.getByRole('heading', { level: 1, name: `Awards Night ${id}` })).toBeVisible()
+  await context.close()
+})

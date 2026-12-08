@@ -10,6 +10,7 @@ import {
   type DebriefKey,
   type DebriefView,
   type JobView,
+  type PastDebriefs,
   type View,
 } from '@sh/shared'
 import { useState, type FormEvent } from 'react'
@@ -53,7 +54,7 @@ export function DebriefCard({ view, job }: { view: View; job: JobView }) {
     setSaid('')
     setEditing(true)
   }
-  const name = (by: string | null) => (by ? (view.crew.people.find((p) => p.id === by)?.name ?? 'Someone') : 'Someone')
+  const name = (by: string | null) => writerName(view, by)
 
   const save = (answers: Answers) =>
     run(() => client.mutate('debrief.save', { id: mine?.id ?? newId(), jobId: job.id, ...(mine ? {} : { by: access.personId ?? null }), ...answers })).then((ok) => {
@@ -121,8 +122,10 @@ function DebriefForm({ was, onSave, onCancel, error }: { was: Answers; onSave: (
   )
 }
 
-function DebriefRead({ d, who, onChange }: { d: DebriefView; who: string; onChange?: () => void }) {
+function DebriefRead({ d, who, onChange, venue = true }: { d: DebriefView; who: string; onChange?: () => void; venue?: boolean }) {
   const when = d.pending ? 'Waiting to send' : dayLabel(irishToday(new Date(d.savedAt)))
+  // Of another venue, what was said about that venue isn't this one's.
+  const shown = venue ? d : { ...d, venue: '' }
   return (
     <article className="debrief-one" aria-label={`${who === 'You' ? 'Your' : `${who}'s`} debrief`}>
       <p className="debrief-who">
@@ -136,11 +139,11 @@ function DebriefRead({ d, who, onChange }: { d: DebriefView; who: string; onChan
           </>
         )}
       </p>
-      {wentToPlan(d) ? (
+      {wentToPlan(shown) ? (
         <p>It all went to plan.</p>
       ) : (
         <dl className="facts debrief-answers">
-          {DEBRIEF_QUESTIONS.filter((q) => d[q.key]).map((q) => (
+          {DEBRIEF_QUESTIONS.filter((q) => shown[q.key]).map((q) => (
             <div key={q.key}>
               <dt>{q.shown}</dt>
               <dd className="lines">{d[q.key]}</dd>
@@ -149,5 +152,37 @@ function DebriefRead({ d, who, onChange }: { d: DebriefView; who: string; onChan
         </dl>
       )}
     </article>
+  )
+}
+
+/** "Sean Walsh" for a debrief's writer, or Someone. */
+const writerName = (view: View, by: string | null) => (by ? (view.crew.people.find((p) => p.id === by)?.name ?? 'Someone') : 'Someone')
+
+/** What it shares with the job or venue asking, in a few words. */
+const SAME_WORDS: Record<PastDebriefs['same'], string> = { venue: 'Same venue', client: 'Same client, another venue', both: 'Same venue and client' }
+
+/**
+ * Past jobs and what was said of them (ADR 0257, step 2), latest first: on a venue's page, and as "Last time here" on a
+ * quote. Each job goes to its own page; a job for the same client at another venue leaves out what was said about that
+ * venue.
+ */
+export function PastDebriefsList({ view, past, same = true }: { view: View; past: readonly PastDebriefs<JobView>[]; same?: boolean }) {
+  return (
+    <ul className="past-debriefs">
+      {past.map((p) => (
+        <li key={p.job.id}>
+          <p className="past-debrief-job">
+            <a href={`#jobs/${encodeURIComponent(p.job.id)}`}>{p.job.name}</a>
+            <span className="muted">
+              {p.job.span ? ` · ${dayLabel(p.job.span.end)}` : ''}
+              {same ? ` · ${SAME_WORDS[p.same]}` : ''}
+            </span>
+          </p>
+          {p.debriefs.map((d) => (
+            <DebriefRead key={d.id} d={d} who={writerName(view, d.by)} venue={p.same !== 'client'} />
+          ))}
+        </li>
+      ))}
+    </ul>
   )
 }
