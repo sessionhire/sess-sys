@@ -18,6 +18,24 @@ line is undecided, sends from operations@ with the PDF and keeps the record,
 sends a press twice only once, and says nothing went when Gmail refuses; the
 change-parity case for the switch.
 ## 8 December 2026: orders to suppliers (sub-hire, step 2 of 4)
+## 8 December 2026: supplier kit in, out and back (sub-hire, step 3 of 4)
+
+A supplier's kit can be followed through our warehouse
+([ADR 0255](adr/0255-supplier-kit-in-out-and-back.md)). The Sub-hire card books it
+in, filled with what was ordered so a full delivery is one press, and says what
+came in short. The job's pick list lists it below our own kit under "Hired in from"
+the supplier, each product marked as theirs, counted out and back with the job in
+one press. **Back to the supplier** says how many go back, how many are damaged and
+a note, and the card then says what was short, not back from the job, or damaged.
+Counts are all told, kept on the order, and checked the same way on the phone and
+the server. An order with their kit still here can't be cancelled or taken away.
+The app tells the supplier nothing.
+
+Checked: a server test for booking in, out, back and back to them, the limits on
+each, who may count, cancelling with kit here, and the history's words; two
+change-parity cases; a browser test on a phone through the Kit tab and pick list.
+
+
 
 A job's Kit tab has a Sub-hire card ([ADR 0254](adr/0254-orders-to-suppliers.md)):
 for each supplier the kit hires from, what the job needs from them and the order

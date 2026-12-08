@@ -1630,3 +1630,14 @@ dialog.screen-sheet .screen-answer > h3 { margin: 0; font-size: var(--text-pill)
 .app .subhire .grid-form label.signal { display: flex; align-items: center; font-size: inherit; color: inherit; }
 .jobs .subhire .grid-form .choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: var(--ds-space-2); }
 .jobs .subhire .grid-form .choices legend { font-size: var(--text-hint); color: var(--muted); margin-bottom: var(--stack); }
+/* The supplier's kit itself (ADR 0255): where it is on the Sub-hire card, booked in and sent back in a form that works on the pick list too. */
+.jobs .subhire .subhire-kit { display: grid; gap: var(--ds-space-1); }
+.jobs .subhire .subhire-kit p { margin: 0; }
+.jobs .subhire-form .subhire-lines { display: grid; gap: var(--ds-space-2); }
+.jobs .subhire-form .subhire-line { display: grid; grid-template-columns: minmax(0, 1fr) 5rem; align-items: center; gap: var(--ds-space-2); }
+.jobs .subhire-form .subhire-line.back { grid-template-columns: minmax(0, 1fr) 5rem 6rem; }
+.jobs .subhire-form .subhire-line.back .subhire-note { grid-column: 1 / -1; }
+.jobs .subhire-form .subhire-line small { display: block; }
+.jobs .hired-in .hired-tag { display: inline-block; padding: 0 var(--ds-space-1); border: 1px solid var(--line); border-radius: var(--radius-control); font-size: var(--text-hint); color: var(--muted); }
+.jobs .hired-in > section + section { margin-top: var(--ds-space-3); }
+.jobs .subhire-form .subhire-line.head small { font-size: var(--text-hint); color: var(--muted); }

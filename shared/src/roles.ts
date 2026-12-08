@@ -190,6 +190,7 @@ export const COMMAND_NEEDS: Record<CommandName, Ability> = {
   'subhireOrder.create': 'kit',
   'subhireOrder.update': 'kit',
   'subhireOrder.remove': 'kit',
+  'subhireOrder.count': 'stock',
   'move.record': 'stock',
   'labels.reserve': 'stock',
   'labels.update': 'stock',

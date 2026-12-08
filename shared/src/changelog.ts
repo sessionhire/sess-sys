@@ -28,12 +28,20 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
-    version: '1.310.0',
+    version: '1.311.0',
     date: '2026-12-08',
     title: 'Email the damage statement to the client',
     what: "The damage and loss statement can be emailed to the client from operations@, with the statement attached, from Email the statement on the job's Damage and loss card. It's off until the office turns it on under Admin › Connections › The operations mailbox, and it won't go while a line still has no charge. The card says when it was last sent and to whom.",
     prs: [559],
     adrs: [252],
+  },
+  {
+    version: '1.310.0',
+    date: '2026-12-08',
+    title: "Supplier kit in, out and back",
+    what: "Sub-hired kit can now be followed through the warehouse. Book it in from the job's Sub-hire card when it arrives, changing any number that came in short. It shows on the job's pick list under the supplier's name, and is counted out and back with the job in one press a product. Then send it back to the supplier, saying how many are damaged and a note, and the card says what was short, not back from the job, or damaged. The app tells the supplier nothing.",
+    prs: [558],
+    adrs: [255],
   },
   {
     version: '1.309.0',

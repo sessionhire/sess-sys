@@ -53,6 +53,7 @@ import { PickDock } from './NextDock.tsx'
 import { PageAction } from '../foot.tsx'
 import { JOBS } from '../Up.tsx'
 import { useUnderTop } from '../useUnderTop.ts'
+import { HiredIn } from './Subhire.tsx'
 import { departmentOfRow, heldText, notInStockList, rowDone, rowSplitAndNotes, walk } from './pickRows.ts'
 import { PrintPickList } from './PickSheet.tsx'
 import { jobLoad, jobVanFit, loadKg } from './Load.tsx'
@@ -154,7 +155,7 @@ function Pick({ view, job }: { view: View; job: JobView }) {
   const over = !!job.span && job.span.end < today
   const pick = view.moves.pickList(job.id)!
   // Coming back is there once something has gone out (ADR 0140, part 6): before that there's only the one way, going out.
-  const wentOut = pick.rows.some((r) => r.out > 0 || r.back > 0 || r.missing > 0)
+  const wentOut = pick.rows.some((r) => r.out > 0 || r.back > 0 || r.missing > 0) || view.subhire.job(job.id).suppliers.some((s) => (s.order?.totals.out ?? 0) > 0)
   const [chosen, setMode] = useState<Direction>(over ? 'in' : 'out')
   const mode: Direction = wentOut ? chosen : 'out'
   const [camera, setCamera] = useState(false)
@@ -475,6 +476,8 @@ function Pick({ view, job }: { view: View; job: JobView }) {
               )
             })
         })()}
+        {/* A supplier's kit, booked in at our warehouse, goes out with ours and comes back with it (ADR 0255). */}
+        <HiredIn view={view} jobId={job.id} mode={mode} say={say} mayMove={mayMove} />
         {mode === 'out' && mayAdd && (
           <Fold label="Add kit" className="pick-add">
             <AddKit job={job} view={view} lines={view.kit.byJob.get(job.id) ?? []} atPick />

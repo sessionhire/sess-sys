@@ -1,4 +1,4 @@
-import { costAfter, orderNumber, roleSeesMoney, supplierKey, type CommandArgs, type CommandName } from '@sh/shared'
+import { costAfter, countAfter, gotTotals, orderNumber, roleSeesMoney, supplierKey, type CommandArgs, type CommandName } from '@sh/shared'
 import { emit, emitRemoved, Refused, type Ctx } from '../kernel.ts'
 import { getProject } from '../projects/store.ts'
 import { getKitLine } from '../stock/kit.ts'
@@ -111,6 +111,13 @@ export const orderHandlers: { [N in OrderCommand]: OrderHandler<N> } = {
     if (!o) throw new Refused({ code: 'not-found', message: "That order isn't here any more." })
     if (o.status === 'cancelled' && Object.keys(a).some((k) => k !== 'id' && a[k as keyof typeof a] !== undefined))
       throw new Refused({ code: 'conflict', message: `${orderNumber(o.number)} was cancelled. Make a new order instead.` })
+    // Their kit is with us: it goes back to them before the order can be cancelled (ADR 0255).
+    const t = gotTotals(o)
+    if (a.status === 'cancelled' && o.status !== 'cancelled' && t.in > t.returned)
+      throw new Refused({
+        code: 'conflict',
+        message: `${(t.in - t.returned).toLocaleString('en-IE')} of ${o.supplier}'s kit on ${orderNumber(o.number)} hasn't gone back to them yet. Send it back before cancelling.`,
+      })
     const supplier = a.supplier !== undefined ? tidy(a.supplier) : o.supplier
     if (a.supplier !== undefined && supplierKey(supplier) !== supplierKey(o.supplier)) await standing(ctx, o.projectId, supplier, o.id)
     const inDay = a.inDay !== undefined ? a.inDay : o.inDay
@@ -143,8 +150,21 @@ export const orderHandlers: { [N in OrderCommand]: OrderHandler<N> } = {
     const o = await getOrder(ctx.tx, a.id, true)
     if (!o) return
     if (o.status !== 'draft') throw new Refused({ code: 'conflict', message: `${orderNumber(o.number)} has gone to ${o.supplier}, so cancel it instead.` })
+    if (gotTotals(o).in > 0) throw new Refused({ code: 'conflict', message: `Kit on ${orderNumber(o.number)} has come in, so it can't be taken away.` })
     await ctx.tx.query('DELETE FROM subhire_orders WHERE id = $1', [o.id])
     await emitRemoved(ctx, 'subhireOrder', o.id)
     await emitRemoved(ctx, 'subhireOrderCost', o.id)
+  },
+
+  /** The kit counted at one stage (ADR 0255): all told, so saying it twice changes nothing. */
+  async 'subhireOrder.count'(ctx, a) {
+    const o = await getOrder(ctx.tx, a.id, true)
+    if (!o) throw new Refused({ code: 'not-found', message: "That order isn't here any more." })
+    const { rows } = await ctx.tx.query<{ id: string; name: string }>('SELECT id, name FROM models WHERE id = ANY($1::text[])', [a.lines.map((l) => l.modelId)])
+    const names = new Map(rows.map((r) => [r.id, r.name]))
+    const after = countAfter(o, a, (id) => names.get(id) ?? 'A product since removed')
+    if ('reason' in after) throw new Refused({ code: 'conflict', message: after.reason })
+    await ctx.tx.query('UPDATE subhire_orders SET got = $2 WHERE id = $1', [o.id, JSON.stringify(after.got)])
+    await emitOrder(ctx, o.id)
   },
 }
