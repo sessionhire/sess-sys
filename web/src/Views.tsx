@@ -187,6 +187,8 @@ export function StockViews({ view, current }: { view: View; current: string }) {
         { key: 'testing', href: '#stock/testing', label: 'Testing', count: count(lists['cant-go'].length) },
         { key: 'repairs', href: '#stock/repairs', label: 'Repairs', count: count(lists.faults.length) },
         { key: 'vehicles', href: '#stock/vehicles', label: 'Vehicles', count: count(vehicles) },
+        // Who we hire kit in from (ADR 0253), beside what we buy.
+        { key: 'suppliers', href: '#stock/suppliers', label: 'Suppliers' },
         { key: 'buy', href: '#stock/buy', label: 'Purchase list' },
         // Anyone adds products (ADR 0203); whoever runs the stock sees how many others added are waiting to be looked over.
         { key: 'add', href: '#stock/add', label: 'Add products', count: count(view.warehouse.models.filter((m) => m.toCheck && !m.mistake).length) },

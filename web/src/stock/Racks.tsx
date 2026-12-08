@@ -704,11 +704,9 @@ export function WhoseFields({ f, onChange, suppliers }: { f: WhoseTyped; onChang
   )
 }
 
-/** Suppliers already in use, on products and on jobs' subhired kit, alphabetically. */
+/** Every supplier (ADR 0253): those with details, and names in use on products and on jobs' subhired kit, alphabetically. */
 export function suppliersOf(view: View): string[] {
-  const all = new Map<string, string>()
-  for (const s of [...view.warehouse.models.map((m) => m.supplier), ...view.kit.suppliers]) if (s.trim()) all.set(s.trim().toLowerCase(), s.trim())
-  return [...all.values()].sort((a, b) => a.localeCompare(b))
+  return view.suppliers.names
 }
 
 /** The dry hire kit in a built rack's layout (ADR 0075): hired in for each job it goes out on, so never missing. */

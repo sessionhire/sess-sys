@@ -1183,7 +1183,7 @@ export function Draft({ q, view, job, onPrint, printing }: { q: QuoteView; view:
           last={<LastCharged found={lastOf(last, namesOf(l))} n={n} price={l.price} onUse={(cents) => set(l.id, { price: euroText(cents) })} />}
           cost={cost}
           boss={boss}
-          suppliers={view.kit.suppliers}
+          suppliers={view.suppliers.names}
           wantCost={wantCost}
           included={included || (under.length > 0 && !!l.packageId)}
           onProduct={l.modelId && view.warehouse.models.some((x) => x.id === l.modelId) ? () => setLooking(l.modelId!) : undefined}

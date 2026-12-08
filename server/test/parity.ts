@@ -490,6 +490,10 @@ const CASES: Case[] = [
   c('jobRank.set', { stage: 'planning', ids: ['gala'] }, { as: 'put in order' }),
   c('jobRank.set', { stage: 'planning', ids: ['gala'], clear: true }, { as: 'back to date order', before: [m('jobRank.set', { stage: 'planning', ids: ['gala'] })] }),
 
+  // Suppliers (ADR 0253): a name and its details; renaming one renames it on a job's kit.
+  c('supplier.upsert', { id: 'murt', name: '  Murt   Hire ', contacts: [{ name: 'Ciarán Murphy', role: 'Hire desk', email: null, phone: '+353 87 123 4567' }], address: ' Unit 4\nDublin 12 ', website: 'murt.example', hires: ' Hazers ', notes: ' Collect before 4 ' }),
+  c('supplier.upsert', { id: 'murt', name: 'Murt Hire', contacts: [], address: '', website: '', hires: '', notes: '' }, { as: 'renamed', before: [m('supplier.upsert', { id: 'murt', name: 'Murt', contacts: [], address: '', website: '', hires: '', notes: '' })] }),
+  c('supplier.remove', { id: 'murt' }, { before: [m('supplier.upsert', { id: 'murt', name: 'Murt', contacts: [], address: '', website: '', hires: '', notes: '' })] }),
   // The purchase list (ADR 0077).
   c('purchase.ask', { id: 'nl4t', title: '  NL4T connectors ', details: '20', link: 'thomann.de/ie/nl4t.htm', department: 'audio', by: 'aoife' }),
   c('purchase.update', { id: 'nl4t', details: '24, and 4 spare', link: '' }, { before: [m('purchase.ask', { id: 'nl4t', title: 'NL4T connectors', details: '20', link: '', department: 'Audio', by: 'aoife' })] }),
