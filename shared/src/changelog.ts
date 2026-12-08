@@ -28,12 +28,20 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
-    version: '1.315.0',
+    version: '1.316.0',
     date: '2026-12-08',
     title: 'Learnt here and Last time here',
     what: "A venue's page has a Learnt here tab: what crews said after each job there, the latest first. And while a job's quote is being made, Last time here shows what the crew said after the latest jobs at that venue or for that client: what went wrong, what wasn't used, and about the venue. Each goes to its job.",
     prs: [562],
     adrs: [257],
+  },
+  {
+    version: '1.315.0',
+    date: '2026-12-08',
+    title: 'The iPhone app on TestFlight',
+    what: "The Session Hire iPhone app is now signed with the company's Apple account and sent to TestFlight, so anyone on the company's App Store Connect team can install it on their phone with Apple's TestFlight app. It opens the same app as the browser, with the phone's own label reader. Nothing changes in the browser.",
+    prs: [564],
+    adrs: [259],
   },
   {
     version: '1.314.0',
