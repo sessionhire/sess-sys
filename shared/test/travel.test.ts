@@ -50,7 +50,7 @@ describe("a quote's travel and subsistence (ADR 0086)", () => {
     expect(extras({ lines: [crew({ qty: 1, days: 1 })] }).lines[0]!.what).toBe('Crew travel, 223 km each way from Dublin, 1 car trip')
     const near = extras({ pin: NAAS })
     expect(near.lines.map((l) => l.extra)).toEqual(['subsistence'])
-    expect(near.travel.none).toBe('37 km from Dublin city centre, so within the 50 km travel starts after.')
+    expect(near.travel.none).toBe('37 km away. Within 50 km of Dublin City. No crew travel charged.')
     expect(extras({ pin: null }).travel.none).toMatch(/isn't on the map/)
     expect(extras({ pin: null, typedKm: 120 }).travel).toMatchObject({ km: 120, from: 'typed', none: null })
   })

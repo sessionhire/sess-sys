@@ -28,12 +28,17 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
-    version: '1.315.1',
+    version: '1.316.1',
     date: '2026-12-08',
     title: 'The iPhone app no longer leaves you in a browser after signing in',
     what: "Signing in with Google from the iPhone app opened the phone's browser and never came back, so the whole app ran inside that browser with its address bar and buttons round it. The app now opens at the same address Google returns to, so signing in closes the browser and you carry on in the app itself. It needs the new build from TestFlight.",
     prs: [567],
     adrs: [112],
+    version: '1.316.0',
+    date: '2026-12-08',
+    title: 'Travel and delivery fold like the rest of the quote',
+    what: "On a quote, the Travel and subsistence and the Delivery and collection headings now fold open and shut like the other headings, showing what they come to when shut. The No travel line also reads more plainly, for example \"2 km away. Within 50 km of Dublin City. No crew travel charged.\"",
+    prs: [566],
   },
   {
     version: '1.315.0',
