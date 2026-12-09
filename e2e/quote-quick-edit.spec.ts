@@ -1,4 +1,4 @@
-import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
+import { expect, test, type APIRequestContext, type Locator, type Page } from '@playwright/test'
 
 /**
  * A quote line's everyday numbers changed on its row (Colly, 18 November 2026): how many, days, price and discount, with
@@ -279,3 +279,45 @@ test('a change typed just before the app is put away is kept', async ({ browser,
   await ready(again, `#jobs/job-${id}/quote`)
   await expect(qty(again)).toHaveValue('7')
 })
+
+/** Each department's subtotal in the quote as the client gets it: its amount at the right, under the lines' amounts, and its name on one line. */
+async function expectSubtotalsUnderAmounts(table: Locator) {
+  await expect(table.locator('tr.group-total')).toHaveCount(2)
+  const rows = await table.locator('tbody tr:not(.group, .words)').evaluateAll((trs) =>
+    trs.map((tr) => {
+      const cells = [...tr.children].filter((c) => getComputedStyle(c).display !== 'none')
+      const name = document.createRange()
+      name.selectNodeContents(tr.firstElementChild!.firstChild!)
+      return { total: tr.classList.contains('group-total'), right: Math.round(cells.at(-1)!.getBoundingClientRect().right), nameLines: name.getClientRects().length }
+    }),
+  )
+  const amounts = rows.filter((r) => !r.total).map((r) => r.right)
+  const totals = rows.filter((r) => r.total)
+  for (const t of totals) {
+    expect(t.right).toBe(amounts[0])
+    expect(t.nameLines).toBe(1)
+  }
+}
+
+// The Client side on a phone and a desk (ADR 0262), at 1.3x text too (ADR 0242); a sent version on a phone and on a desk (Colly, 9 December 2026).
+for (const [width, text, sent] of [[320, 1, false], [390, 1, false], [390, 1.3, false], [390, 1, true], [1280, 1, false], [1280, 1, true]] as const) {
+  test(`${sent ? 'a sent version' : 'the Client side'} at ${width}px, text at ${text}x: each subtotal sits under the amounts`, async ({ browser, request }) => {
+    const id = await setUp(request)
+    if (sent) await push(request, `${id}-sent`, [['quote.sent', { id: `q-${id}`, on: day(0) }]])
+    const page = await (await browser.newContext({ viewport: { width, height: 844 } })).newPage()
+    await ready(page, `#jobs/job-${id}/quote`)
+    if (text !== 1) await page.evaluate((t) => (document.documentElement.style.fontSize = `${t * 100}%`), text)
+    let table: Locator
+    if (sent) table = page.locator('.quote-lines').first()
+    else {
+      const draft = page.getByRole('form', { name: 'Version 1, a draft' })
+      await expect(draft.getByLabel('Line 1: how many')).toBeVisible()
+      // A phone's round button at the foot, a desk's switch in the strip (ADR 0262).
+      await page.getByRole('button', { name: width < 640 ? 'Client: send the quote and its PDF' : 'Client', exact: true }).click()
+      table = draft.getByRole('group', { name: 'The quote as the client gets it' }).locator('.quote-lines')
+    }
+    await expectSubtotalsUnderAmounts(table)
+    if (process.env.SHOTS) await table.screenshot({ path: `${process.env.SHOTS}/${sent ? 'sent' : 'client'}-${width}-${text}.png` })
+    await page.close()
+  })
+}
