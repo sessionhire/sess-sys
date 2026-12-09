@@ -55,6 +55,9 @@ import {
   roleWordsOf,
   gradeNeededOf,
   gradeNeededWords,
+  GRADES,
+  offerRateFor,
+  type Grade,
   needsOf,
   type LateView,
   callEndingWords,
@@ -206,8 +209,10 @@ function CrewRow({
         )}
         {partial && <small> {daysLabel(o.days)}</small>}
         {o.override && <small> (override)</small>}
-        {/* Offered at their own rate rather than the call's (ADR 0167). */}
-        {!o.rateHidden && !call.rateHidden && o.status !== 'countered' && o.dayRateCents !== null && o.dayRateCents !== call.dayRateCents && <small> own rate {euro(o.dayRateCents)}</small>}
+        {/* The grade they're on it at (ADR 0266), held back from whoever isn't sent grades. */}
+        {o.grade && <small> {GRADE_LABELS[o.grade as Grade]}</small>}
+        {/* Offered at a rate of their own rather than the call's (ADR 0167), or one set for them as they were offered it (ADR 0266). */}
+        {!o.rateHidden && !call.rateHidden && o.status !== 'countered' && o.dayRateCents !== null && o.dayRateCents !== call.dayRateCents && <small> at {euro(o.dayRateCents)}</small>}
       </span>
       <StatusPill tone={tone} pending={o.pending}>
         {label}
@@ -763,9 +768,44 @@ export function OfferForm({ call, crew, onShare }: { call: CallView; crew: CrewV
   // the margin may be less. Said only to those who read rates.
   const seesRates = useSeesRates()
   const quoted = call.projectId ? quotedRateFor(view.money.quotesOf(call.projectId)[0]?.lines ?? [], call) : undefined
+  const share = ownSharePct(call.phase, view.money.quoting)
+  // The grade and day rate each person is offered it at (ADR 0266), set here before Offer. The grade starts at theirs in the
+  // role, or else the grade the call needs; the rate at the role's pay for that grade on Crew › Roles, or else the call's,
+  // or their own where it's above it. Either can be changed; a rate typed here stands, whatever the grade.
+  const [terms, setTerms] = useState<Record<string, { grade?: Grade | null; rate?: string }>>({})
+  const readsGrades = useReadsGrades(crew)
+  const gradeFor = (p: PersonView): Grade | null => {
+    const set = terms[p.id]?.grade
+    return set !== undefined ? set : (gradeOf(p, call.role) ?? (gradeNeededOf(call) as Grade | null))
+  }
+  // Rates are set only for freelancers: staff are paid through payroll, and nothing sent to them names a rate.
+  const setsRateFor = (p: PersonView) => seesRates && !call.rateHidden && !p.rateHidden && p.kind === 'freelancer'
+  // What the role pays at this grade, as a share on a travel or warehouse day (ADR 0174), where the role has one for it.
+  const gradePay = (grade: Grade | null) => {
+    if (!grade || grade === gradeNeededOf(call)) return undefined
+    const pay = view.money.rolePay(call.role, grade)
+    return pay === undefined ? undefined : Math.round((pay * share) / 100)
+  }
+  const usualRateFor = (p: PersonView) => offerRateFor(gradePay(gradeFor(p)) ?? call.dayRateCents, p, share)
+  const rateTextFor = (p: PersonView) => terms[p.id]?.rate ?? (usualRateFor(p) === null ? '' : euroText(usualRateFor(p)!))
+  const setTerm = (p: PersonView, t: { grade?: Grade | null; rate?: string }) => (setTerms((now) => ({ ...now, [p.id]: { ...now[p.id], ...t } })), refuse(''))
+  /** The rate to send for them, where it isn't what the server would make it anyway; undefined to leave it to the server. */
+  const sentRate = (p: PersonView): { cents?: number | null; reason?: string } => {
+    if (!setsRateFor(p)) return {}
+    const typed = terms[p.id]?.rate
+    if (typed === undefined) return gradePay(gradeFor(p)) === undefined ? {} : { cents: usualRateFor(p) }
+    const r = parseEuro(typed)
+    return 'reason' in r && r.reason !== undefined ? { reason: r.reason } : { cents: r.cents ?? null }
+  }
   const marginOf = (p: PersonView) => {
     if (!seesRates || call.rateHidden || p.rateHidden) return ''
-    const above = ownRateAbove(call.dayRateCents, quoted, p, ownSharePct(call.phase, view.money.quoting))
+    const set = sentRate(p)
+    if (set.cents !== undefined) {
+      const allowed = call.dayRateCents ?? quoted
+      if (set.cents === null || allowed === undefined || allowed === null || set.cents <= allowed) return ''
+      return `${euro(set.cents)} a day is above ${call.dayRateCents !== null ? `this call's ${euro(allowed)}` : `the ${euro(allowed)} quoted for ${call.role}`}, so the margin may be less. The client is still charged the quote's price.`
+    }
+    const above = ownRateAbove(call.dayRateCents, quoted, p, share)
     if (!above) return ''
     return `${firstName(p)}'s own rate is ${euro(above.own)} a day, above ${above.against === 'call' ? `this call's ${euro(above.allowed)}` : `the ${euro(above.allowed)} quoted for ${call.role}`}, so the margin may be less. The client is still charged the quote's price.`
   }
@@ -851,15 +891,30 @@ export function OfferForm({ call, crew, onShare }: { call: CallView; crew: CrewV
       const short = certificateRefusal(p, needs, call.days, today)
       if (short) return refuse(chosen.length > 1 ? `${p.name}: ${short}` : short)
     }
+    for (const [i, p] of chosen.entries()) {
+      const r = sentRate(p).reason
+      if (r) return refuseField(form, `.offer-to li:nth-child(${i + 1}) input[aria-label^="Day rate"]`, r)
+    }
     const people = chosen
     // What the press made, and when, for the Undo that holds while nothing of the app's has gone to them (ADR 0162).
     const made: Made = { ids: people.map(() => newId()), at: Date.now() }
     void run(async () => {
-      for (const [i, p] of people.entries()) await client.mutate('offer.send', { id: made.ids[i]!, callId: call.id, personId: p.id, override: clashOf(p).length > 0 && override })
+      for (const [i, p] of people.entries()) {
+        const rate = sentRate(p).cents
+        await client.mutate('offer.send', {
+          id: made.ids[i]!,
+          callId: call.id,
+          personId: p.id,
+          override: clashOf(p).length > 0 && override,
+          ...(readsGrades ? { grade: gradeFor(p) } : {}),
+          ...(rate !== undefined ? { dayRateCents: rate } : {}),
+        })
+      }
     }).then((ok) => {
       if (!ok) return
       setIds([])
       setOverride(false)
+      setTerms({})
       onShare(people, made)
     })
   }
@@ -895,8 +950,43 @@ export function OfferForm({ call, crew, onShare }: { call: CallView; crew: CrewV
                 {inARowOf(p) && <small className="warn-line">{restWarning(firstName(p), inARowOf(p)!, today)}</small>}
                 {shortRestOf(p) && <small className="warn-line">{shortRestWarning(firstName(p), shortRestOf(p)!, today)}</small>}
                 {own.warning(p.id, call.days) && <small className="warn-line">{own.warning(p.id, call.days)}. The offer can still go: it may be something they can move, and they can still say yes.</small>}
+                {(readsGrades || setsRateFor(p)) && (
+                  <span className="offer-terms">
+                    {readsGrades && (
+                      <label>
+                        Grade
+                        <select
+                          aria-label={`Grade for ${p.name} as ${call.role}`}
+                          value={gradeFor(p) ?? ''}
+                          onChange={(e) => setTerm(p, { grade: e.target.value ? (Number(e.target.value) as Grade) : null })}
+                        >
+                          <option value="">Not set</option>
+                          {GRADES.map((g) => (
+                            <option key={g} value={g}>
+                              {GRADE_LABELS[g]}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    )}
+                    {setsRateFor(p) && (
+                      <label>
+                        Day rate
+                        <UnitBox unit="€" before>
+                          <input
+                            aria-label={`Day rate for ${p.name} €`}
+                            inputMode="decimal"
+                            value={rateTextFor(p)}
+                            placeholder="To agree"
+                            onChange={(e) => setTerm(p, { rate: e.target.value })}
+                          />
+                        </UnitBox>
+                      </label>
+                    )}
+                  </span>
+                )}
               </span>
-              <button type="button" className="link quiet" aria-label={`Take ${p.name} off`} onClick={() => (setIds((now) => now.filter((x) => x !== p.id)), refuse(''), settleRefusals(formRef.current))}>
+              <button type="button" className="link quiet" aria-label={`Take ${p.name} off`} onClick={() => (setIds((now) => now.filter((x) => x !== p.id)), setTerms(({ [p.id]: _, ...rest }) => rest), refuse(''), settleRefusals(formRef.current))}>
                 Take off
               </button>
             </li>
@@ -921,7 +1011,8 @@ export function OfferForm({ call, crew, onShare }: { call: CallView; crew: CrewV
             {/* A press that tells nobody anything says so, rather than that they don't know until it's pressed. */}
             {promise.silent
               ? `Pressing ${sendLabel} puts the offer on ${chosen.length > 1 ? 'their pages' : 'their page'}.`
-              : `${namesInWords(chosen.map(firstName))} ${chosen.length > 1 ? "don't" : "doesn't"} know until you press ${sendLabel}.`}
+              : // Their whole names, as the button says them: the name they go by reads as someone else here.
+                `${namesInWords(chosen.map((p) => p.name))} ${chosen.length > 1 ? "don't" : "doesn't"} know until you press ${sendLabel}.`}
             {promise.sentences.map((s) => ` ${s}`).join('')}
           </p>
           {clashing.length > 0 && !override && !error && (

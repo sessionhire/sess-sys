@@ -461,6 +461,11 @@ export const offer = z.object({
    * when the same crew are asked for again. Absent on an offer that ended any other way.
    */
   stoppedOn: day.optional(),
+  /**
+   * The grade they're on the role at for this job (ADR 0266), 1 Trainee to 5 Lead, set by the office as it offers. The office's
+   * own judgement, as grades are (ADR 0234), so held back from crew. Absent when none was set.
+   */
+  grade: whole(1, 5, 'The grade').optional(),
 })
 export type Offer = z.infer<typeof offer>
 
@@ -686,7 +691,19 @@ export const crewCommandSchemas = {
    * Its invites and WhatsApp wait OFFER_WAIT_SECONDS (and the grace), so a wrong pick can be
    * taken back first (offer.undo, ADR 0162).
    */
-  'offer.send': z.object({ id, callId: id, personId: id, override: z.boolean() }),
+  'offer.send': z.object({
+    id,
+    callId: id,
+    personId: id,
+    override: z.boolean(),
+    /** The grade they're on it at (ADR 0266); none is not set. Left out by a version that doesn't ask. */
+    grade: whole(1, 5, 'The grade').nullable().optional(),
+    /**
+     * The day rate set for them as they're offered it (ADR 0266), in place of the call's or their own: what the office agreed
+     * with them for this grade. Left out to offer at the call's rate, or their own where it's above it (ADR 0167).
+     */
+    dayRateCents: cents.nullable().optional(),
+  }),
   /**
    * Take back an offer just made, before anything of the app's has gone to its person (ADR 0162): it's gone, as if never
    * made, with no cancellation to send. Only while it waits and nobody has answered; after that it's withdrawn instead.
