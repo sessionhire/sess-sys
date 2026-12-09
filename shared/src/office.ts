@@ -48,6 +48,8 @@ export const WHATSAPP_SETTING_ID = 'whatsapp'
 export const APPLICATIONS_SETTING_ID = 'applications'
 /** Whether the app keeps a record of the screens people open (ADR 0215): the eleventh setting, with only `noUseRecord` to it. */
 export const USE_SETTING_ID = 'use'
+/** Whether the iPhone app is sent a push when a job's stage is given to someone (ADR 0267): the twelfth setting, with only `phonePush` to it. */
+export const PUSH_SETTING_ID = 'push'
 
 /** Offers on WhatsApp (ADR 0125): off; only to the numbers listed, for trying it out; or to everyone who hasn't turned them off. */
 export const WHATSAPP_MODES = ['off', 'test', 'on'] as const
@@ -147,6 +149,11 @@ export const setting = z.object({
   noPpsn: z.boolean().optional(),
   /** On the "use" setting (ADR 0215): the screens people open aren't recorded. Recorded unless a director says. */
   noUseRecord: z.boolean().optional(),
+  /**
+   * On the "push" setting (ADR 0267): whether a member of staff's iPhone app is sent a notification when a job's stage is
+   * given to them by someone else. Off until launch, since it reaches people outside the app.
+   */
+  phonePush: z.boolean().optional(),
 })
 export type Setting = z.infer<typeof setting>
 
@@ -226,6 +233,8 @@ export const officeCommandSchemas = {
   'applications.ppsn': z.object({ on: z.boolean() }),
   /** Whether the app keeps a record of the screens people open (ADR 0215). The directors' to decide, under Admin › Data. */
   'use.record': z.object({ on: z.boolean() }),
+  /** Whether the iPhone app is sent a notification when a job's stage is given to someone (ADR 0267). The office's, under Admin › Connections. Off until launch. */
+  'push.use': z.object({ on: z.boolean() }),
 } as const
 
 /** The details when there is a way back in them: a phone or an email. A name alone is nothing to show. */

@@ -385,6 +385,16 @@ export interface Notice extends HistoryEntry {
   forYou?: string
 }
 
+/** GET /api/push/status (ADR 0267): whether the server can send to phones, and how many of the asker's have the app. */
+export interface PushStatus {
+  /** Apple's push key is on the server. */
+  configured: boolean
+  /** The phones signed in to this account with notifications allowed. */
+  phones: number
+  /** The account is someone on the Crew tab, whom a stage can be given to. */
+  found: boolean
+}
+
 /** GET /api/notices: the last 30 days, newest first. */
 export interface NoticesPage {
   notices: Notice[]

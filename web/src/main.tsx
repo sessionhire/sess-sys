@@ -9,7 +9,8 @@ import './home/home.css'
 import { followMovedAddresses } from './addresses.ts'
 import { startErrorReporting } from './errors.ts'
 import { Opening } from './Opening.tsx'
-import { listenForSignIn } from './native.ts'
+import { listenForSignIn, startPhoneNotifications } from './native.ts'
+import { currentAuth, onAuth, type Auth } from './auth.ts'
 import { openOnStart } from './start.ts'
 import { keepPlaces } from './places.ts'
 import { watchMoves } from './move.ts'
@@ -50,6 +51,11 @@ function start() {
     location.replace(to.href)
     if (samePage) location.reload()
   })
+
+  // Signed in, in the iPhone app: it asks once to show notifications, and says which phone it is (ADR 0267).
+  const notify = (auth: Auth) => auth.status === 'signed-in' && void startPhoneNotifications()
+  notify(currentAuth())
+  onAuth(notify)
 
   const root = createRoot(document.getElementById('root')!)
 

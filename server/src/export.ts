@@ -32,7 +32,7 @@ const NOT_EXPORTED = new Set(['sessions', 'link_devices', 'link_codes', 'link_lo
  * times stay in. And a quote's link for its client (ADR 0121): whoever held
  * it could accept the quote.
  */
-const SECRET_COLUMNS: Record<string, string[]> = { people: ['link_token'], quotes: ['accept_token'], person_merges: ['link_token'], calendar_link: ['refresh_token'], assistant_mailbox: ['refresh_token'], company_accounts_link: ['refresh_token'], own_calendars: ['address'], label_printers: ['secret_hash'] }
+const SECRET_COLUMNS: Record<string, string[]> = { people: ['link_token'], quotes: ['accept_token'], person_merges: ['link_token'], calendar_link: ['refresh_token'], assistant_mailbox: ['refresh_token'], company_accounts_link: ['refresh_token'], own_calendars: ['address'], label_printers: ['secret_hash'], push_devices: ['token'] }
 /** Not secret, but no use in a spreadsheet and far too big for one: the PDF that went with each emailed quote (ADR 0101). The backups keep it. */
 SECRET_COLUMNS.quote_emails = ['pdf_base64']
 SECRET_COLUMNS.damage_emails = ['pdf_base64']
