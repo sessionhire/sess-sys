@@ -32,7 +32,7 @@ export const CHANGELOG: readonly Release[] = [
     date: '2026-12-09',
     title: "A quote's department subtotals sit under the prices",
     what: "On a phone's Client side, and on a sent version on a phone or a desk, each department's subtotal (\"Video subtotal\", \"Rigging subtotal\") now sits at the right under the other prices, with its name on one line and the rule under it running the full width. It had been drifting into the middle of the row.",
-    prs: [0],
+    prs: [582],
   },
   {
     version: '1.323.1',
