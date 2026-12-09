@@ -172,6 +172,83 @@
 .foot .next-dock .second { grid-column: 2; justify-self: end; white-space: nowrap; }
 .foot .next-dock .primary:not(:has(+ .second)) { grid-column: 1 / -1; }
 .next-dock .alert { grid-column: 1 / -1; margin: 0; }
+
+/*
+ * The phone's quote bar (QuoteBar.tsx, ADR 0261): Next on a job's Quote tab while a draft is open. Over the buttons, what the
+ * quote comes to before VAT and how it stands; then one side's buttons and, at the end, the round button that brings the other
+ * side out. Every button of both sides sits in the row's first cell, each at its own place along it, so the side going and the
+ * side coming share the room without pushing each other, and the row is as tall as the tallest words on either side.
+ */
+.foot .quote-bar { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ds-space-2); }
+.quote-bar-sum { display: flex; align-items: baseline; justify-content: space-between; gap: var(--ds-space-3); margin: 0; font-variant-numeric: tabular-nums; }
+.quote-bar-sum .figure { display: inline-flex; align-items: baseline; gap: var(--ds-space-2); min-width: 0; }
+.quote-bar-sum .figure small { font-size: var(--text-pill); text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+.quote-bar-sum .save-state { font-size: var(--text-small); color: var(--muted); text-align: end; }
+/* --a: the room for the side's buttons, the round button and its gap taken off. Edit's three share it as their words need at 390px
+   (Add kit, Add crew, More); Client's two the same (Send quote, Download PDF). A narrower phone or larger text wraps a button's
+   words to a second line inside it rather than losing any. */
+.quote-bar-row { --edit: calc(100% - 2 * var(--ds-space-2)); --client: calc(100% - var(--ds-space-2)); container-type: inline-size; display: grid; grid-template-columns: minmax(0, 1fr) 44px; column-gap: var(--ds-space-2); }
+.foot .quote-bar .quote-bar-row > :is(button, [data-side]) { grid-area: 1 / 1; justify-self: start; align-self: stretch; min-height: 48px; margin: 0; padding: var(--ds-space-1) 6px; white-space: normal; text-wrap: balance; line-height: 1.2; text-align: center; justify-content: center; }
+.foot .quote-bar .quote-bar-row > [data-side='client']:not(button) { display: contents; }
+.foot .quote-bar .quote-bar-row > [data-side='client'] > button { grid-area: 1 / 1; justify-self: start; align-self: stretch; min-height: 48px; margin: 0 0 0 calc(var(--client) * .557 + var(--ds-space-2)); width: calc(var(--client) * .443); padding: var(--ds-space-1) var(--ds-space-2); white-space: normal; text-wrap: balance; line-height: 1.2; }
+.foot .quote-bar .quote-bar-row > [data-side='client'] > :is(.get-file-ready, .alert) { grid-area: 2 / 1 / 3 / -1; margin-top: var(--ds-space-2); }
+.foot .quote-bar .quote-bar-row > [data-side] { display: inline-flex; align-items: center; gap: 6px; }
+.foot .quote-bar .quote-bar-row > :is(.quote-bar-lead, [data-side='edit']) .icon { flex: none; width: 20px; height: 20px; }
+/* A phone under about 390px: the plus signs go, so Add kit and Add crew keep their words on one line; under about 340px, More's
+   dots go too, and its word says it. */
+@container (max-width: 350px) {
+  .foot .quote-bar .quote-bar-row > :is(.quote-bar-lead, [data-side='edit']) .icon:first-child { display: none; }
+}
+@container (max-width: 300px) {
+  .foot .quote-bar .quote-bar-row > [data-side='edit'] .icon { display: none; }
+}
+/* The red: one button for both sides, above the others while they pass under it, its two sets of words in one cell. */
+.foot .quote-bar .quote-bar-row > .quote-bar-lead { z-index: 1; display: grid; width: calc(var(--edit) * .334); padding-inline: 6px; overflow: hidden; }
+.foot .quote-bar[data-mode='client'] .quote-bar-row > .quote-bar-lead { width: calc(var(--client) * .557); }
+.quote-bar-words { grid-area: 1 / 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.foot .quote-bar .quote-bar-row > [data-side='edit']:not([data-far]) { margin-inline-start: calc(var(--edit) * .731 + 2 * var(--ds-space-2)); width: calc(var(--edit) * .269); }
+.foot .quote-bar .quote-bar-row > [data-side='edit'][data-far] { margin-inline-start: calc(var(--edit) * .334 + var(--ds-space-2)); width: calc(var(--edit) * .397); }
+.foot .quote-bar .quote-bar-row > .quote-bar-mode { grid-area: 1 / 2; justify-self: end; align-self: center; position: relative; width: 44px; height: 44px; min-height: 44px; padding: 0; border-radius: var(--radius-full); background: var(--panel); }
+.quote-bar-mode .quote-bar-icon { position: absolute; inset: 0; margin: auto; width: var(--icon-control); height: var(--icon-control); }
+/* Busy after the wait (the system's rule), its spinner at the red's start, so neither set of words moves for it. */
+.foot .quote-bar .quote-bar-row > .quote-bar-lead { position: relative; }
+.foot .quote-bar .quote-bar-row > .quote-bar-lead[aria-busy='true']::before { position: absolute; inset-inline-start: var(--ds-space-2); top: 50%; translate: 0 -50%; }
+
+/*
+ * The switch: a toggle's change in place, inside the system's 240ms (motion.md), as two `fast` halves so the sides never sit
+ * on top of each other. First what goes leaves, on the exit curve: its buttons tuck towards the round button and fade, the red's
+ * words go the way the side went, and the round button's icon turns away. Then what comes arrives, on the enter curve: its
+ * buttons come out of the round button, the far one first, and the new words and icon land at 240ms. The red never goes: its
+ * width changes over `slow` on the standard curve, and the words leaving it hold their line while it does. Reduced motion zeroes
+ * every offset and turn (`--ds-motion-*`) and the width's time, so the two halves are a fade out and a fade in.
+ */
+.quote-bar-row > [data-side='edit'], .quote-bar-row > [data-side='client'] > button, .quote-bar-words, .quote-bar-icon {
+  transition-property: opacity, translate, scale, rotate, visibility;
+  transition-duration: var(--ds-duration-fast), var(--ds-duration-fast), var(--ds-duration-fast), var(--ds-duration-fast), 0s;
+  transition-timing-function: var(--ds-ease-enter);
+  transition-delay: var(--ds-duration-fast);
+  transform-origin: right center;
+}
+.quote-bar-row > [data-side='edit'][data-far] { transition-delay: calc(var(--ds-duration-fast) - 20ms); }
+.foot .quote-bar .quote-bar-row > .quote-bar-lead { transition: width calc(var(--ds-duration-slow) * var(--ds-motion-travel)) var(--ds-ease-standard), filter var(--ds-duration-fast) var(--ds-ease-standard); }
+/* Away: tucked towards the round button, hidden once it has gone, never pressed on its way out. */
+.quote-bar[data-mode='client'] .quote-bar-row > [data-side='edit'],
+.quote-bar[data-mode='edit'] .quote-bar-row > [data-side='client'] > button,
+.quote-bar[data-mode='client'] .quote-bar-words[data-side='edit'], .quote-bar[data-mode='edit'] .quote-bar-words[data-side='client'],
+.quote-bar[data-mode='edit'] .quote-bar-icon:last-child, .quote-bar[data-mode='client'] .quote-bar-icon:first-child {
+  opacity: 0; visibility: hidden; pointer-events: none;
+  transition-timing-function: var(--ds-ease-exit);
+  transition-delay: 0s, 0s, 0s, 0s, var(--ds-duration-fast);
+}
+.quote-bar[data-mode='client'] .quote-bar-row > [data-side='edit'],
+.quote-bar[data-mode='edit'] .quote-bar-row > [data-side='client'] > button { translate: var(--ds-motion-offset-large) 0; scale: var(--ds-motion-scale-enter); }
+/* The red's words: to Client they leave upwards and the new come from below; back to Edit, the other way. Leaving, they keep to
+   one line, clipped by the red as it narrows, rather than wrapping as they go. */
+.quote-bar[data-mode='client'] .quote-bar-words[data-side='edit'] { translate: 0 calc(-1 * var(--ds-motion-offset-medium)); white-space: nowrap; }
+.quote-bar[data-mode='edit'] .quote-bar-words[data-side='client'] { translate: 0 var(--ds-motion-offset-medium); white-space: nowrap; }
+/* The round button shows the side that's away: a person on Edit, a pencil on Client, turned a quarter as one goes and the other comes. */
+.quote-bar[data-mode='client'] .quote-bar-icon:first-child { rotate: calc(-90deg * var(--ds-motion-travel)); scale: calc(1 - .4 * var(--ds-motion-travel)); }
+.quote-bar[data-mode='edit'] .quote-bar-icon:last-child { rotate: calc(90deg * var(--ds-motion-travel)); scale: calc(1 - .4 * var(--ds-motion-travel)); }
 /* A due day passed, in the bad tone (ADR 0104), with the words saying so too. */
 @media print {
   .next-dock { display: none; }

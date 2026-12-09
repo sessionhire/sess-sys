@@ -28,12 +28,44 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
-    version: '1.318.0',
-    date: '2026-12-08',
+    version: '1.320.0',
+    date: '2026-12-09',
     title: 'The crew chief says how it went',
     what: "Whoever ran the day on a gig or a dry hire, its contact on the day, now finds How it went on their own link once the job is over, for a month: the same three questions, or It all went to plan, and they can change it after. The office reads it as theirs on the job, the venue's Learnt here and Last time here. The page offers it; nobody is sent a message.",
     prs: [569],
     adrs: [257],
+  },
+  {
+    version: '1.319.1',
+    date: '2026-12-08',
+    title: 'Signing in from the iPhone app takes you in',
+    what: "After picking your Google account in the iPhone app, the app came back to the Sign in screen and stayed there, though you were in fact signed in. It now opens the app where you were going. Nothing to install: the app picks this up by itself.",
+    prs: [571],
+    adrs: [112],
+  },
+  {
+    version: '1.319.0',
+    date: '2026-12-08',
+    title: 'Crew are asked again when a job moves day',
+    what: "When a phase moves to another day and you move its crew with it, anyone who had said yes, was booked or was picked to hold the day is now asked again for the new days, as nobody knows yet if they're free then. The role shows it needs crew again, their calendar invite for the new day asks whether they're available, a Yes they'd pressed on a day the job still has no longer counts and Google asks them afresh, and their page asks for a yes or no. They stay on the role at the rate they agreed, so there's nothing to add again. The question before you press Move them names who will be asked again. The same goes for changing a role's own dates to a day someone hadn't said yes to. Changing the call time, or taking days off, keeps everyone as they are.",
+    prs: [568],
+    adrs: [260],
+  },
+  {
+    version: '1.318.0',
+    date: '2026-12-08',
+    title: "On a phone, the quote's bar has an Edit side and a Client side",
+    what: "On a job's Quote tab on a phone, the bar at the foot now shows what the quote comes to before VAT and whether it's saved, with one of two sets of buttons. Edit has Add kit, Add crew and More, which open at the foot of the lines and take you there. Client has the Send and Download PDF. The round button at the end shows the side that's away, a person for Client and a pencil for Edit, and one press swaps them. A quote you open finished starts on Client; one you're building starts on Edit. The figures at the top of the quote now scroll with the page, leaving more room for the lines.",
+    prs: [570],
+    adrs: [261],
+  },
+  {
+    version: '1.317.1',
+    date: '2026-12-08',
+    title: 'The iPhone app no longer leaves you in a browser after signing in',
+    what: "Signing in with Google from the iPhone app opened the phone's browser and never came back, so the whole app ran inside that browser with its address bar and buttons round it. The app now opens at the same address Google returns to, so signing in closes the browser and you carry on in the app itself. It needs the new build from TestFlight.",
+    prs: [567],
+    adrs: [112],
   },
   {
     version: '1.317.0',

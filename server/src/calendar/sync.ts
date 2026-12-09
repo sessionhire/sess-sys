@@ -683,7 +683,9 @@ export class CalendarSync {
     const askedAgain =
       known &&
       w.personId !== undefined &&
-      row!.guests.some((g) => g.personId === w.personId && g.response === 'declined' && !w.guests.some((n) => n.offerId === g.offerId))
+      (row!.guests.some((g) => g.personId === w.personId && g.response === 'declined' && !w.guests.some((n) => n.offerId === g.offerId)) ||
+        // Asked again after their call moved (ADR 0260): the Yes on this copy was to days that have since changed.
+        (w.afresh === true && row!.guests.some((g) => g.personId === w.personId && g.response === 'accepted')))
     if (askedAgain) {
       await this.call(link, (t) => google.deleteEvent(t, calendarId, row!.eventId, 'none')).catch(ignoreGone)
       generation++
