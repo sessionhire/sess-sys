@@ -32,7 +32,7 @@ export const CHANGELOG: readonly Release[] = [
     date: '2026-12-09',
     title: 'See and rename product categories',
     what: "Stock › Categories lists every category the products are in, with how many products each holds and in which departments. Rename puts a typo right on every product in it at once, and Undo puts them back. Renamed to another category's name, the two become one, and a category written two ways, such as Microphones and microphones, says so and is put right the same way. Its name opens the catalogue on its products.",
-    prs: [0],
+    prs: [585],
     adrs: [265],
   },
   {
