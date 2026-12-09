@@ -1,4 +1,4 @@
-import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
+import { expect, test, type APIRequestContext, type Locator, type Page } from '@playwright/test'
 
 /**
  * Home and finding your way around (ADR 0033): the bare address opens Home,
@@ -71,6 +71,21 @@ async function push(request: APIRequestContext, id: string, mutations: [string, 
   })
   const { results } = (await res.json()) as { results: { status: string; reason?: { message: string } }[] }
   expect(results.map((r) => r.reason?.message ?? r.status)).toEqual(mutations.map(() => 'applied'))
+}
+
+/**
+ * What was landed on is marked by one line down its left edge, no wider than a few pixels and no taller than the part: a
+ * mark beside it, not a box round it (Colly, 9 December 2026).
+ */
+async function markedBeside(page: Page, part: Locator) {
+  const mark = page.locator('.landed-mark')
+  await expect(mark).toHaveCount(1)
+  await expect
+    .poll(async () => {
+      const [m, p] = [await mark.boundingBox(), await part.boundingBox()]
+      return !!m && !!p && m.width <= 4 && m.x >= p.x && m.x + m.width <= p.x + 8 && m.y >= p.y && m.y + m.height <= p.y + p.height + 1 && m.height > 0
+    })
+    .toBe(true)
 }
 
 /** Whether what was landed on is at the top, just under the bar, or as near it as the page goes when it ends first. */
@@ -387,11 +402,14 @@ test('a long screen names its parts on them, and a tap goes to one', async ({ br
   await parts.getByRole('button', { name: 'Label printer' }).click()
   const lists = page.getByRole('heading', { name: 'Label printer', exact: true })
   await expect(lists).toBeFocused()
-  await expect(page.locator('section.card.landed', { has: lists })).toHaveCount(1)
+  await markedBeside(page, page.locator('section.card', { has: lists }))
   await settled(page)
   const seen = await page.evaluate(() => (window as unknown as { seen: number[] }).seen)
   const end = seen.at(-1)!
   expect(seen.filter((y) => y > seen[0]! && y < end).length, 'places between the start and the end').toBeGreaterThanOrEqual(3)
+  // The whole way is travelled, eased: no one step takes most of it, as the jump before the glide once did (9 December 2026).
+  const steps = seen.slice(1).map((y, i) => Math.abs(y - seen[i]!))
+  expect(Math.max(...steps), 'the longest single step').toBeLessThan((end - seen[0]!) * 0.6)
   await expect(lists).toBeInViewport()
   await expect(parts.getByRole('button', { name: 'Label printer' })).toHaveAttribute('aria-current', 'location')
   // Scrolled to, a part clears the bar and the strip, which stays straight under the bar.
@@ -402,7 +420,7 @@ test('a long screen names its parts on them, and a tap goes to one', async ({ br
 })
 
 test('asked for less motion, a part on the same screen is gone to at once, and still marked', async ({ browser }) => {
-  // Proves: under reduced motion nothing travels (motion.md): the page is at the part on the next frame, and the outline (a colour) still shows where.
+  // Proves: under reduced motion nothing travels (motion.md): the page is at the part on the next frame, and the line beside it (a colour) still shows where.
   const page = await (await browser.newContext({ viewport: phoneSize, reducedMotion: 'reduce' })).newPage()
   // Admin › Connections, whose parts are there whatever the data: Crew › Calls has two now (ADR 0142), and a screen of two has no
   // strip; Admin › Company is a list of sections that each open (ADR 0240), so it has none either.
@@ -417,7 +435,7 @@ test('asked for less motion, a part on the same screen is gone to at once, and s
   })
   await settled(page)
   expect(await page.evaluate(() => scrollY)).toBe(at)
-  await expect(page.locator('section.card.landed', { has: page.getByRole('heading', { name: 'Label printer', exact: true }) })).toHaveCount(1)
+  await markedBeside(page, page.locator('section.card', { has: page.getByRole('heading', { name: 'Label printer', exact: true }) }))
 })
 
 test('Home draws the weeks, days and months ahead as charts, each column said in words (ADR 0054)', async ({ browser }) => {

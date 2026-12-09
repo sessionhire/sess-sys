@@ -5,6 +5,7 @@ import { when } from '../format.ts'
 import { client } from '../sync.ts'
 import { ProductChoices, productOfCode } from './common.tsx'
 import { holdingPlace } from './countSource.ts'
+import { glideTo } from '../glide.ts'
 
 /**
  * A Session Hire label read on a count, as a label to put on something, not
@@ -67,9 +68,9 @@ export function LabelOnCount({
   // A product carried over is ready to press; none yet, and it's asked for.
   useEffect(() => {
     // Its button clear of the Finish bar, which sits over the foot of the screen.
-    form.current?.scrollIntoView?.({ block: 'nearest' })
-    if (last || owner) button.current?.focus({ preventScroll: true })
-    else field.current?.focus({ preventScroll: true })
+    const takes = (last || owner ? button.current : field.current) ?? undefined
+    if (form.current) glideTo(form.current, { block: 'nearest', focus: takes })
+    else takes?.focus({ preventScroll: true })
     // Once for each label: the number is what changes.
   }, [number]) // eslint-disable-line react-hooks/exhaustive-deps
 

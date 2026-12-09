@@ -26,6 +26,7 @@ import { PrintRackSheet } from './RackSheet.tsx'
 import { contentsOf, Groups, NEW_SLOT, slotArgs, SlotDetails, type Op } from './RackSlots.tsx'
 import { Palette } from './RackPalette.tsx'
 import { DropSide, Loose } from './RackDrop.tsx'
+import { glideTo } from '../glide.ts'
 
 export { Groups } from './RackSlots.tsx'
 
@@ -147,7 +148,7 @@ function Designer({ view, r }: { view: View; r: RackView }) {
   // 5 November 2026, finding 71): the line goes in the foot, and the rack
   // comes up to meet it.
   useEffect(() => {
-    if (phone && held && !held.drag && held.kind === 'new') rackCard.current?.scrollIntoView({ block: 'start' })
+    if (phone && held && !held.drag && held.kind === 'new' && rackCard.current) glideTo(rackCard.current)
   }, [phone, held])
   const { run, error, refuse } = useAct()
   const models = new Map(view.warehouse.models.map((m) => [m.id, m]))

@@ -1,3 +1,5 @@
+import { glideTo } from './glide.ts'
+
 /**
  * An empty field a form needs, refused in the app's own words and look rather
  * than the browser's bubble (audit, 5 November 2026, finding 85). The bubble
@@ -131,8 +133,7 @@ function summarise(form: HTMLFormElement | null) {
     const name = nameOf(field).replace(/[^\p{L}\p{N})]+$/u, '')
     go.textContent = name && name.length <= 30 && !words.toLowerCase().includes(name.toLowerCase()) ? `${name}: ${words}` : words
     go.addEventListener('click', () => {
-      field.scrollIntoView({ block: 'center', behavior: 'smooth' })
-      field.focus({ preventScroll: true })
+      glideTo(field, { block: 'center', focus: field })
     })
     li.append(go)
     list.append(li)
@@ -181,8 +182,7 @@ export function refuseField(form: HTMLFormElement | null | undefined, selector: 
   if (!field) return false
   refuse(field, words, 'form')
   if (focus) {
-    field.scrollIntoView({ block: 'center', behavior: 'smooth' })
-    field.focus({ preventScroll: true })
+    glideTo(field, { block: 'center', focus: field })
   }
   return false
 }
