@@ -151,6 +151,7 @@ test("a quote marked sent with no signal says its number is a guess, and prints 
   await context.setOffline(true)
   // On a phone the draft's Send is Next at the foot, drawn once there rather than again in the readout.
   await expect(draft.locator('.send-now')).toBeHidden()
+  await office.getByRole('region', { name: 'Next' }).getByRole('button', { name: 'Client: send the quote and its PDF' }).click()
   await office.getByRole('region', { name: 'Next' }).getByRole('button', { name: 'Generate PDF' }).click()
   const sent = office.getByRole('region', { name: 'Version 1' })
   await expect(sent.locator('.quote-facts')).toContainText("(once it's saved)")

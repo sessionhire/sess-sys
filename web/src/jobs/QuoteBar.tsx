@@ -36,7 +36,7 @@ export function QuoteBar({
   pdf?: string
   error: string
 }) {
-  const [mode, setMode] = useQuoteMode(jobId, send.ready && !send.fromEmpty ? 'client' : 'edit')
+  const [mode, setMode] = useQuoteMode(jobId)
   const edit = mode === 'edit'
   const away = edit ? 'client' : 'edit'
   // Each press takes the other name, so the round button's pop, its ring and the glow run again (steps.css).

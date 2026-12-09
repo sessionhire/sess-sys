@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.323.0',
+    date: '2026-12-09',
+    title: 'On a phone, the Client side of a quote shows what the client gets',
+    what: "On a phone the quote's page now follows the bar at the foot, and a quote opens on Edit. On Edit it is the lines, the ways to add and the terms, and nothing else. Turn to Client with the round button and the page becomes the quote as the client gets it: who it goes to, the job, each line and the totals, the deposit and your notes, to read but not change, with Send, the PDF and Done another way under it. Each side has a link across on the page as well. If something needs putting right before it goes, pressing it takes you back to Edit at the line. A desk shows everything at once, as before.",
+    prs: [576],
+    adrs: [262],
+  },
+  {
     version: '1.322.1',
     date: '2026-12-09',
     title: 'Past gigs remember kit you didn\'t charge for',

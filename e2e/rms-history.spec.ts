@@ -188,7 +188,9 @@ test('the office makes a job from a past quote, its lines matched to the stock l
   await expect(office.getByRole('tab', { name: 'Quote' })).toBeFocused()
   const next = office.getByRole('region', { name: 'Next' })
   await expect(office.locator('.job-position').first()).toContainText('Quoting')
-  // The draft is right there and whole, so Next is its Send (ADR 0166): the numbered PDF while quotes don't go by email.
+  // The draft is right there and whole, so Next is its Send (ADR 0166): the numbered PDF while quotes don't go by email. On a
+  // phone it's on the quote's Client side (ADR 0262).
+  await next.getByRole('button', { name: 'Client: send the quote and its PDF' }).click()
   await expect(next.getByRole('button', { name: 'Generate PDF' })).toBeVisible()
   await expect(next.getByRole('button', { name: 'Download PDF' })).toBeVisible()
   const draft = office.getByRole('form', { name: 'Version 1, a draft' })

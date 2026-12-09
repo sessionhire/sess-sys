@@ -197,6 +197,8 @@ test('the office quotes a job, records the answer and the invoice, and sees who 
   await expect(draft.locator('.save-state')).toHaveText('Saved')
 
   // Printed as an A4 page to save as a PDF: only the quote is on the page. Not sent yet, it says it's a draft.
+  // Print a draft is with the Send, on a phone's Client side (ADR 0262).
+  await draft.getByRole('button', { name: 'See it as the client gets it' }).click()
   await draft.getByRole('button', { name: 'Print a draft' }).click()
   const printed = office.locator('.print-sheet.quote-sheet')
   await expect(printed.locator('.sheet-to')).toContainText('Liffey Brands')
@@ -347,6 +349,8 @@ test('the office quotes a job, records the answer and the invoice, and sees who 
   await expect(since).toContainText('€186.76 less than version 1')
   await openTerms(v2)
   await expect(v2.getByLabel('Deposit, %')).toHaveValue('50')
+  // The next version opens on Edit as any quote does; marking it sent is with the Send, on Client (ADR 0262).
+  await v2.getByRole('button', { name: 'See it as the client gets it' }).click()
   await v2.getByRole('button', { name: 'Mark as sent…' }).click()
   await v2.getByRole('button', { name: 'Mark as sent', exact: true }).click()
   await v2.getByRole('button', { name: 'Mark it sent anyway' }).click()
@@ -517,6 +521,8 @@ test('kit charged by the week, a line discounted, and a total agreed with the cl
   await expect(draft.locator('.quote-totals')).toContainText('Agreed discount, 7.4%−€120.00')
   await expect(draft.locator('.quote-totals')).toContainText('Before VAT€1,500.00')
   await expect(draft.locator('.save-state')).toHaveText('Saved')
+  // Print a draft is with the Send, on a phone's Client side (ADR 0262).
+  await draft.getByRole('button', { name: 'See it as the client gets it' }).click()
   await draft.getByRole('button', { name: 'Print a draft' }).click()
   const printed = office.locator('.print-sheet.quote-sheet')
   await expect(printed).toContainText('less 50%')
@@ -575,6 +581,8 @@ test("the crew's travel to a venue far from Dublin, and their subsistence unless
   await expect(extras).toContainText('Not charged on this quote.')
   await expect(extras).not.toContainText(/Crew subsistence, \d+ crew day/)
   await expect(draft.locator('.save-state')).toHaveText('Saved')
+  // Print a draft is with the Send, on a phone's Client side (ADR 0262).
+  await draft.getByRole('button', { name: 'See it as the client gets it' }).click()
   await draft.getByRole('button', { name: 'Print a draft' }).click()
   const printed = office.locator('.print-sheet.quote-sheet')
   await expect(printed).toContainText('Crew travel, 200 km each way from Dublin')
@@ -623,6 +631,8 @@ test('a package made on the price list goes on a quote at its price, with its ki
   await expect(draft.getByRole('button', { name: /with no price/ })).toHaveCount(0)
   await expect(draft.getByRole('group', { name: 'What it comes to' })).toContainText('Before VAT €2,140.00')
   await expect(draft.locator('.save-state')).toHaveText('Saved')
+  // Print a draft is with the Send, on a phone's Client side (ADR 0262).
+  await draft.getByRole('button', { name: 'See it as the client gets it' }).click()
   await draft.getByRole('button', { name: 'Print a draft' }).click()
   // On paper, its kit is printed under it.
   const printed = office.locator('.print-sheet.quote-sheet')
@@ -676,6 +686,8 @@ test("a line short of kit hires in what it's short of, transport is added at a c
   await expect(draft.locator('.save-state')).toHaveText('Saved')
 
   // The client's copy has none of it.
+  // Print a draft is with the Send, on a phone's Client side (ADR 0262).
+  await draft.getByRole('button', { name: 'See it as the client gets it' }).click()
   await draft.getByRole('button', { name: 'Print a draft' }).click()
   const printed = office.locator('.print-sheet.quote-sheet')
   await expect(printed).toContainText('Luton van and driver')
