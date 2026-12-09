@@ -308,7 +308,7 @@ a.blk:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .import .left-out { margin: var(--ds-space-1) 0 0; padding-left: var(--ds-space-5); display: grid; gap: var(--ds-space-2); font-size: var(--text-small); }
 .import .left-out small { display: block; color: var(--muted); overflow-wrap: anywhere; }
 /* Kept in reach above the area tabs while scrolling through what was found; kit from the notes keeps its Add in the same bar (audit, P3). */
-:is(.import, .notes-kit) .bring { position: sticky; bottom: calc(64px + env(safe-area-inset-bottom)); display: grid; gap: var(--ds-space-2); padding: var(--ds-space-3) 0; background: var(--bg); }
+:is(.import, .notes-kit) .bring { position: sticky; bottom: calc(64px + var(--foot-safe)); display: grid; gap: var(--ds-space-2); padding: var(--ds-space-3) 0; background: var(--bg); }
 .import .bring button { width: 100%; }
 
 @media (max-width: 480px) {

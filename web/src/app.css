@@ -87,12 +87,18 @@
 * { box-sizing: border-box; }
 /* The page stops at its end: iOS otherwise lets it be dragged on past the last card, and the bar pinned to the bottom drifts up with it, loose over a gap. */
 html { overscroll-behavior-y: none; background: var(--bg); }
+/* The glass's own edges, in the iPhone app and a page added to the Home Screen (both draw under the clock and the home bar). The top is the
+   height of the clock's row. The foot keeps a step less than the home bar's row: the tabs sit where an iPhone app's own tabs sit, clear of the
+   bar itself, which takes only the lowest third of that row, rather than a whole row above it. Nothing at all in a browser tab. */
+:root { --safe-top: env(safe-area-inset-top, 0px); --foot-safe: max(0px, calc(env(safe-area-inset-bottom, 0px) - var(--ds-space-2))); }
 body { margin: 0; background: var(--bg); color: var(--ink); }
 /* One column that never grows past the screen: a long name in the bar ends in … rather than pushing the page wider than the phone. */
 .app { max-width: 640px; margin: 0 auto; padding: max(var(--ds-space-3), env(safe-area-inset-top)) var(--gutter) var(--ds-space-10); display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--section); }
 /* It sits above anything the page raises in its own layer (sticky table heads, a card being dragged), so the mark and the page's name are never painted over as the page scrolls under them (1.212.1). Below the new-version line and the phone's bar. */
 /* The name takes what the sync state leaves: the state keeps its one line, and a long screen name ends in … rather than wrapping, so nothing under the bar moves when the state changes. */
-.top { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--ds-space-3); position: sticky; top: 0; background: var(--bg); padding-block: var(--ds-space-2); z-index: 4; }
+.top { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--ds-space-3); position: sticky; top: var(--safe-top); background: var(--bg); padding-block: var(--ds-space-2); z-index: 4; }
+/* The bar stops under the clock, signal and battery rather than behind them, and what scrolls by is covered there too. */
+.top::before { content: ''; position: absolute; inset: calc(-1 * var(--safe-top)) calc(-1 * var(--gutter)) 100%; background: var(--bg); }
 /* A new version arrived while the app was open: one line fixed at the top until they reload. The page and its sticky header move down under it, so it hides nothing. */
 .update { position: fixed; inset: 0 0 auto 0; z-index: 5; display: flex; justify-content: center; align-items: center; gap: var(--ds-space-3); min-height: calc(56px + env(safe-area-inset-top)); padding: env(safe-area-inset-top) var(--ds-space-4) 0; background: var(--panel); border-bottom: 1px solid var(--line); font-weight: 600; white-space: nowrap; }
 /* Its words wrap when there's more to say, such as changes a reload would lose; the button stays whole. */
@@ -301,7 +307,7 @@ select { max-width: 100%; text-overflow: ellipsis; }
 .views::-webkit-scrollbar { display: none; }
 /* Where Tab or a link brings something into view: clear of the bar at the top (its height kept by useUnderTop.ts) and of the tabs along the
    foot of a phone, not half under either (audit, 20 October 2026, finding 78). A desk's tabs are down the side. */
-html { scroll-padding-top: calc(var(--top-bar, 0px) + var(--on-screen, 0px) + var(--ds-space-2)); scroll-padding-bottom: calc(68px + env(safe-area-inset-bottom) + var(--ds-space-2)); }
+html { scroll-padding-top: calc(var(--top-bar, 0px) + var(--on-screen, 0px) + var(--ds-space-2)); scroll-padding-bottom: calc(68px + var(--foot-safe) + var(--ds-space-2)); }
 @media (min-width: 900px) { html { scroll-padding-bottom: var(--ds-space-2); } }
 /* A part of this screen jumped to (glide.ts): the page glides there, and the part is marked where it lands by an edge in the accent, the
    app's "you are here", held long enough to be found at the end of the glide and then faded at the system's slow step (240ms of 1200).
@@ -883,7 +889,7 @@ button[aria-busy='true']:not(.who, .past-job, .personas button) > :is(.icon, .ne
   .notices-button:hover { background: var(--ds-wash-hover); color: var(--ink); }
 }
 .notices-button:active { background: var(--ds-wash-pressed); }
-.toaster { position: fixed; inset-inline-end: var(--ds-space-4); inset-block-end: calc(76px + env(safe-area-inset-bottom)); z-index: var(--ds-layer-toast); width: min(26rem, calc(100% - 2 * var(--ds-space-4))); pointer-events: none; }
+.toaster { position: fixed; inset-inline-end: var(--ds-space-4); inset-block-end: calc(76px + var(--foot-safe)); z-index: var(--ds-layer-toast); width: min(26rem, calc(100% - 2 * var(--ds-space-4))); pointer-events: none; }
 .toaster .toasts { display: grid; justify-items: end; gap: var(--ds-space-2); }
 @media (min-width: 900px) {
   .toaster { inset-block-end: var(--ds-space-4); }
@@ -956,7 +962,7 @@ button[aria-busy='true']:not(.who, .past-job, .personas button) > :is(.icon, .ne
 }
 
 /* Toasts clear the foot's dock when a page has one (ADR 0104). */
-body:has(.foot-dock:not(:empty)) .toaster { inset-block-end: calc(76px + 112px + env(safe-area-inset-bottom)); }
+body:has(.foot-dock:not(:empty)) .toaster { inset-block-end: calc(76px + 112px + var(--foot-safe)); }
 
 /* Admin › What's changed (ADR 0071): one entry per version, newest first. Each is a record of its own, so its title keeps a card
    heading's 20px, under a month's fold too, rather than either kind of head inside a card. */
