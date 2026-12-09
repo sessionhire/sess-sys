@@ -299,8 +299,8 @@ async function expectSubtotalsUnderAmounts(table: Locator) {
   }
 }
 
-// The Client side on a phone (ADR 0262), at 1.3x text too (ADR 0242); a sent version on a phone and on a desk (Colly, 9 December 2026).
-for (const [width, text, sent] of [[320, 1, false], [390, 1, false], [390, 1.3, false], [390, 1, true], [1280, 1, true]] as const) {
+// The Client side on a phone and a desk (ADR 0262), at 1.3x text too (ADR 0242); a sent version on a phone and on a desk (Colly, 9 December 2026).
+for (const [width, text, sent] of [[320, 1, false], [390, 1, false], [390, 1.3, false], [390, 1, true], [1280, 1, false], [1280, 1, true]] as const) {
   test(`${sent ? 'a sent version' : 'the Client side'} at ${width}px, text at ${text}x: each subtotal sits under the amounts`, async ({ browser, request }) => {
     const id = await setUp(request)
     if (sent) await push(request, `${id}-sent`, [['quote.sent', { id: `q-${id}`, on: day(0) }]])
@@ -312,7 +312,8 @@ for (const [width, text, sent] of [[320, 1, false], [390, 1, false], [390, 1.3, 
     else {
       const draft = page.getByRole('form', { name: 'Version 1, a draft' })
       await expect(draft.getByLabel('Line 1: how many')).toBeVisible()
-      await page.getByRole('region', { name: 'Next' }).getByRole('button', { name: 'Client: send the quote and its PDF' }).click()
+      // A phone's round button at the foot, a desk's switch in the strip (ADR 0262).
+      await page.getByRole('button', { name: width < 640 ? 'Client: send the quote and its PDF' : 'Client', exact: true }).click()
       table = draft.getByRole('group', { name: 'The quote as the client gets it' }).locator('.quote-lines')
     }
     await expectSubtotalsUnderAmounts(table)
