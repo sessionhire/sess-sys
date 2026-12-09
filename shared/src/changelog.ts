@@ -28,12 +28,20 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
-    version: '1.328.0',
+    version: '1.329.0',
     date: '2026-12-09',
     title: 'Combine several product categories into one',
     what: "On Stock › Categories, Combine categories lets you tick two or more categories that are the same thing and make them one, under the name you choose (the fullest one's to start with). Undo puts every product back as it was. Undo after renaming a category is also sent at once now, rather than with the next update.",
     prs: [588],
     adrs: [265],
+  },
+  {
+    version: '1.328.0',
+    date: '2026-12-09',
+    title: 'A job given to you, on your iPhone',
+    what: 'The iPhone app can now tell you when someone gives you a job\'s stage, even with the app closed: "Yours now: Quoting on Harbour Lights, Tue 4 Mar". Tapping it opens the job. The app asks once, after you sign in, whether it may show notifications. It sits behind a new switch, Admin › Connections › Phone notifications, which stays off until launch, so nothing is sent to anyone yet. "Send me a test" there sends one to your own phone only. A stage given on or taken back within a few seconds sends nothing, and whoever handed it over isn\'t told.',
+    prs: [589],
+    adrs: [267],
   },
   {
     version: '1.327.0',

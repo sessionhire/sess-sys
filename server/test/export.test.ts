@@ -169,6 +169,8 @@ describe('download everything', () => {
       'projects',
       'purchase_requests',
       'purchase_votes',
+      'push_devices',
+      'push_sent',
       'quote_emails',
       'quote_settings',
       'quotes',
