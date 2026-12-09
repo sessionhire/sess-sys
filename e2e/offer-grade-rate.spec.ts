@@ -39,8 +39,7 @@ for (const width of [390, 1280]) {
       ['person.grade', { id: `a-${id}`, skill: role, grade: 3 }],
       ['person.grade', { id: `b-${id}`, skill: role, grade: 4 }],
     ])
-    // Weeks after the other specs' calls, so the roles it leaves needing crew never come before theirs on Crew › Calls.
-    const job = await jobWithPhase(request, { name: `Terms ${id}`, start: day(75) })
+    const job = await jobWithPhase(request, { name: `Terms ${id}`, start: day(21) })
     const page = await (await browser.newContext({ viewport: { width, height: 900 }, deviceScaleFactor: shots ? 2 : 1 })).newPage()
 
     const form = await askForCrewOn(page, job)
@@ -99,5 +98,11 @@ for (const width of [390, 1280]) {
     await expect(adamRow).toContainText('at €300')
     await expect(card.locator('li').filter({ hasText: brid })).toContainText('at €320')
     if (shots) await card.screenshot({ path: `${shots}/2-offered-${width}.png` })
+
+    // Its role taken off again, so it isn't left among the calls needing crew that the specs after it look through.
+    const { changes } = (await (await request.get('/api/sync/pull?after=0')).json()) as { changes: { entity: string; id: string; data: { role?: string } | null }[] }
+    const made = changes.filter((c) => c.entity === 'crewCall' && c.data?.role === role).map((c) => c.id)
+    expect(made.length).toBeGreaterThan(0)
+    await push(request, `${id}-off`, [...new Set(made)].map((callId) => ['call.cancel', { id: callId }] as [string, Record<string, unknown>]))
   })
 }
