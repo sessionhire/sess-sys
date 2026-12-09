@@ -3,6 +3,18 @@
 Newest first. Each entry says what changed, what was checked, and what is
 waiting on someone.
 
+## 8 December 2026: the crew chief says how it went (venue memory, step 3 of 3)
+
+Whoever ran the day, the contact on the day of any part of a gig or dry hire, finds
+**How it went** on their own link from the job's last day for a month
+([ADR 0257](adr/0257-job-debrief.md)): the same three questions or **It all went to
+plan**, changed after in place. The office reads it as theirs on the job, the venue's
+Learnt here and Last time here. Nothing is sent to anyone. Venue memory is done.
+
+Checked: server tests (offered to the contact on the day once the job is over, saved
+as theirs and changed in place, It all went to plan, not offered to anyone else,
+before the last day or a month after), and the two pages on a phone.
+
 ## 8 December 2026: Learnt here and Last time here (venue memory, step 2 of 3)
 
 What crews say after a job now shows where it's needed

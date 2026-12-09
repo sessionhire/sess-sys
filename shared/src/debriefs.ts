@@ -15,9 +15,9 @@ import type { ProjectKind, ProjectStatus } from './jobs.ts'
  * its last day until a month after. Read by the office, directors and
  * heads, and by whoever wrote it: what went wrong can name people.
  *
- * Nothing here contacts anyone. Asking freelancers by message would stay
- * behind a switch that is off until launch; they answer on their own link
- * (step 3).
+ * Nothing here contacts anyone. Whoever ran the day, the contact on the
+ * day, also answers on their own link (step 3); asking anyone by message
+ * would stay behind a switch that is off until launch.
  */
 
 export const DEBRIEF_ANSWER_LENGTH = 2000

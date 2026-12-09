@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.320.0',
+    date: '2026-12-09',
+    title: 'The crew chief says how it went',
+    what: "Whoever ran the day on a gig or a dry hire, its contact on the day, now finds How it went on their own link once the job is over, for a month: the same three questions, or It all went to plan, and they can change it after. The office reads it as theirs on the job, the venue's Learnt here and Last time here. The page offers it; nobody is sent a message.",
+    prs: [569],
+    adrs: [257],
+  },
+  {
     version: '1.319.3',
     date: '2026-12-09',
     title: "The quote bar's switch moves the way it did on the design canvas",
