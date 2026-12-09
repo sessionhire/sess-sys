@@ -267,6 +267,14 @@ const CASES: Case[] = [
   c('model.mistake', { id: 'unused' }, { before: [m('model.create', { id: 'unused', name: 'Old desk', department: 'audio', category: 'Desks', tracking: 'bulk', isCase: false, valueCents: null, notes: '' })] }),
   // Two that look alike, said not to be the same product (ADR 0231).
   c('model.notSame', { id: 'xlr', other: 'y10p' }),
+  // A category renamed on every product in it, however each wrote it (ADR 0265).
+  c('category.rename', { from: 'Pipe & Drpae', to: 'Pipe & Drape' }, {
+    before: [
+      m('model.create', { id: 'drape1', name: 'Pipe & Drape Black', department: 'staging', category: 'Pipe & Drpae', tracking: 'bulk', isCase: false, valueCents: null, notes: '' }),
+      m('model.create', { id: 'drape2', name: 'Pipe & Drape White', department: 'staging', category: 'pipe & drpae', tracking: 'bulk', isCase: false, valueCents: null, notes: '' }),
+      m('model.create', { id: 'drape3', name: 'Drape bases', department: 'staging', category: 'Pipe & Drape', tracking: 'bulk', isCase: false, valueCents: null, notes: '' }),
+    ],
+  }),
   // Racks (ADR 0074).
   c('model.create', { id: 'monrack', name: 'Monitor rack', department: 'audio', category: 'Racks', tracking: 'serialised', isCase: true, isRack: true, code: 'RK-MON', units: 12, depthMm: 450, weightKg: 18.25, powerW: null, valueCents: null, notes: '' }, { as: 'a rack' }),
   c('model.update', { id: 'rack', isRack: true, units: 12, depthMm: 500, code: ' RK-AMP ' }, { as: 'made a rack, its kit no longer free on its own' }),

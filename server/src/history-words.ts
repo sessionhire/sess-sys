@@ -649,6 +649,9 @@ export function describe(command: string, a: Data, look: Look, left?: Data, from
       if (others.length > 5) names.push(`${others.length - 5} more`)
       return `Made ${inWords(names.length ? names : ['other products'])} part of ${model(a.id)}, as one product`
     }
+    // A category renamed on every product in it (ADR 0265).
+    case 'category.rename':
+      return `Renamed the product category ${text(a.from, 'a category')} to ${text(a.to, 'another name')}`
     case 'model.notSame':
       return `Said ${model(a.id)} and ${model(a.other)} aren't the same product`
     // A product's photo (ADR 0083): that it changed, never the picture.

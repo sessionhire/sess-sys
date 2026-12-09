@@ -55,6 +55,15 @@ export function useListChoices(name: string, start?: Readonly<Record<string, str
   return [choices, set]
 }
 
+/**
+ * Opens another list with one filter chosen and the others cleared, as if picked there: Stock › Categories' link to a
+ * category's products opens the catalogue on it (ADR 0265). Its order stays as it was.
+ */
+export function chooseFilter(name: string, key: string, value: string) {
+  const was = kept.get(name) ?? { sort: savedSort(name), filters: {} }
+  kept.set(name, { ...was, filters: { [key]: value } })
+}
+
 export function ListTools<T>({
   name,
   items,

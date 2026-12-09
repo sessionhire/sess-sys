@@ -1,5 +1,6 @@
 import type { CommandArgs, Mutation } from '../commands.ts'
 import { fillOf } from '../new-products.ts'
+import { renamed } from '../categories.ts'
 import { MAX_PRODUCT_NUMBER, normaliseNumber, stockId, type Asset, type Model, type Place, type Stock, type StockEntities, type Where } from '../stock.ts'
 
 /**
@@ -223,6 +224,12 @@ export function warehouseView(entities: Partial<Tables>, outbox: readonly (Mutat
           const found = models.get(id)
           if (found && !(found.notSame ?? []).includes(other)) models.set(id, { ...found, notSame: [...(found.notSame ?? []), other], pending: true })
         }
+        break
+      }
+      case 'category.rename': {
+        // Every product in it takes the new name, however the category was capitalised there (ADR 0265), as the server renames them.
+        const a = m.args as CommandArgs<'category.rename'>
+        for (const found of renamed(models.values(), a.from, a.to)) models.set(found.id, { ...found, category: a.to, pending: true })
         break
       }
       case 'place.upsert': {
