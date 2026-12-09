@@ -303,7 +303,7 @@ body.native-scan #root { position: fixed; inset: var(--cam-band) 0 0 0; overflow
 .warehouse .add-product { display: grid; grid-template-columns: 1fr auto; gap: var(--ds-space-2); align-items: end; padding-top: var(--ds-space-3); border-top: 1px solid var(--line); }
 .warehouse .finish button.big, .warehouse .finish-bar button.big { min-height: 56px; font-size: var(--text-body); width: 100%; }
 /* Kept in reach above the tabs while scrolling a long count, as the bring-in's bar is (audit, 20 October 2026, finding 43). */
-.warehouse .finish-bar { position: sticky; bottom: calc(64px + env(safe-area-inset-bottom)); z-index: 1; display: grid; gap: var(--ds-space-2); padding: var(--ds-space-3) 0; background: var(--bg); }
+.warehouse .finish-bar { position: sticky; bottom: calc(64px + var(--foot-safe)); z-index: 1; display: grid; gap: var(--ds-space-2); padding: var(--ds-space-3) 0; background: var(--bg); }
 .warehouse .finish .hint { text-align: center; }
 .warehouse .finish > button.link { justify-self: center; }
 .warehouse .count-line { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--ds-space-2); padding: var(--ds-space-3) 0; border-top: 1px solid var(--line); }
@@ -360,7 +360,7 @@ body.native-scan #root { position: fixed; inset: var(--cam-band) 0 0 0; overflow
 .warehouse .product-photo .hint { margin: 0; }
 
 /* Labelling on a count (ADR 0175): scrolled to clear of the Finish bar and the menu bar below it. */
-.warehouse .label-on-count { scroll-margin-bottom: calc(150px + env(safe-area-inset-bottom)); margin-top: var(--ds-space-3); }
+.warehouse .label-on-count { scroll-margin-bottom: calc(150px + var(--foot-safe)); margin-top: var(--ds-space-3); }
 
 /* How far the stocktake has got (ADR 0177). */
 .warehouse .stocktake-line { display: grid; gap: var(--ds-space-1); margin: var(--ds-space-3) 0; }
