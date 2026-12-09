@@ -109,11 +109,14 @@ test('a product’s accessories are set on its page and come onto a quote under 
 
   // On paper, they're printed under the speaker.
   await office.evaluate(() => (window.print = () => undefined))
+  // Print a draft is with the Send, on a phone's Client side (ADR 0262).
+  await office.getByRole('region', { name: 'Next' }).getByRole('button', { name: 'Client: send the quote and its PDF' }).click()
   await draft.getByRole('button', { name: 'Print a draft' }).click()
   const printed = office.locator('.print-sheet.quote-sheet')
   await expect(printed.locator('tr.set-line', { hasText: `Stand ${id}` })).toContainText('Included')
   await expect(printed.locator('tr.set-line', { hasText: `Speaker cable ${id}` })).toContainText('€40.00')
   await office.evaluate(() => dispatchEvent(new Event('afterprint')))
+  await office.getByRole('region', { name: 'Next' }).getByRole('button', { name: 'Edit: add kit, crew and more' }).click()
 
   // Taking the speaker off takes them with it, and Undo brings them all back.
   await set.getByRole('button', { name: `Line 1: Speaker ${id}, change it` }).click()

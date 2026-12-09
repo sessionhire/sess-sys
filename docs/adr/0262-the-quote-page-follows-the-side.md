@@ -24,7 +24,8 @@ lines and the terms. Nothing on the phone showed the quote as the client would r
    - **Client:** who it goes to (the contact, the client, their email) and what for (the job, where, when), the number
      it will take and how long its prices hold, then the lines and totals drawn as a sent quote's are, the deposit and
      how this client pays, and the notes. Under it, the Send section as it was: what Send does, the PDF, Print a draft,
-     and "Done another way". Nothing on this side can be typed into, and nothing only the office sees (margin, cost,
+     and "Done another way". While the job's Next is something else, so the bar isn't there, the Send is a button
+     here too. Nothing on this side can be typed into, and nothing only the office sees (margin, cost,
      what needs a look) is on it.
 2. **What is shown on Client is the draft as saved**, the same thing a Send would send and the PDF would print. A line
    or a term that stops the draft saving is said on both sides, as it was under Send.
@@ -35,13 +36,18 @@ lines and the terms. Nothing on the phone showed the quote as the client would r
 4. **Coming across further down than the new side is long starts it from its top.**
 5. **Both sides stay drawn**, the one away hidden, so an email being written or a line half typed is kept while the
    other side is looked at.
-6. **A draft with no lines is Edit**, whatever the bar last had out for the job.
+6. **A quote opens on Edit**, and the side then stays as it's left for the visit. This changes ADR 0261, where a draft
+   that opened finished started on Client so Send was under the thumb: with the page following, that opened a quote
+   where nothing could be changed, and so did one just built from a job, a past gig or an enquiry. Adding is the common
+   job and sending the rare one (Colly, 8 December 2026), so Send is now two presses on a phone's Quote tab: the round
+   button, then Send. Next's Send pressed from another tab still opens the quote on Client and sends. A draft with no
+   lines is Edit, whatever was last out for the job.
 7. **A desk is unchanged**: it has room for the lines and the Send at once. The switch on a desk's strip is a later step.
 
 ## Design
 
 - **Job:** on a phone, one thing at a time: build the quote, or check what the client will get and send it.
-- **For:** Loss Aversion: a quote can't be taken back once sent, so the last thing seen before Send is the quote as the
+- **For:** Default Effect: a quote opens on the side most visits are for, Edit. Loss Aversion: a quote can't be taken back once sent, so the last thing seen before Send is the quote as the
   client reads it and who it goes to, not a form. Time Scarcity: building, the page is only what is built with, and the
   Send's long section no longer sits between the lines and the foot.
 - **Heuristics:** match with the real world (the Client side reads as the document does); visibility of status (which
@@ -55,6 +61,6 @@ lines and the terms. Nothing on the phone showed the quote as the client would r
 
 ## Consequences
 
-- A phone test that opens a finished draft to change it brings Edit out first.
+- A phone test that sends from the Quote tab, or uses anything in the Send section, brings Client out first.
 - The Send section's wording and controls are the same ones, so a desk and a phone still share them.
 - A phone's Edit side is shorter by the Send section; its Client side has no fields at all.

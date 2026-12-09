@@ -93,11 +93,14 @@ test('a package and a rack go on a quote with their kit under them, and a quote�
 
   // On paper, the package's kit and the rack's are printed under them.
   await office.evaluate(() => (window.print = () => undefined))
+  // Print a draft is with the Send, on a phone's Client side (ADR 0262).
+  await draft.getByRole('button', { name: 'See it as the client gets it' }).click()
   await draft.getByRole('button', { name: 'Print a draft' }).click()
   const printed = office.locator('.print-sheet.quote-sheet')
   await expect(printed.locator('tr.set-line', { hasText: `DI box ${id}` })).toContainText('€10.00')
   await expect(printed.locator('tr.set-line', { hasText: `Lab Gruppen D80 ${id}` })).toContainText('Included')
   await office.evaluate(() => dispatchEvent(new Event('afterprint')))
+  await draft.getByRole('button', { name: 'go back to Edit' }).click()
 
   // The quote's kit saved as a package, to start the next from: each product once, with how many.
   await openMore(draft)
@@ -166,6 +169,8 @@ test('a package starts at its items’ total, and a price of its own is a discou
   await expect(head).toContainText('€10.00 off its items')
   await expect(draft.locator('.save-state')).toHaveText('Saved')
   await office.evaluate(() => (window.print = () => undefined))
+  // Print a draft is with the Send, on a phone's Client side (ADR 0262).
+  await draft.getByRole('button', { name: 'See it as the client gets it' }).click()
   await draft.getByRole('button', { name: 'Print a draft' }).click()
   await expect(office.locator('.print-sheet.quote-sheet tr.set-head')).toContainText('€10.00 off its items’ €50.00')
   await office.evaluate(() => dispatchEvent(new Event('afterprint')))

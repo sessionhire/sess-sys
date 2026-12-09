@@ -454,15 +454,11 @@ export function Draft({ q, view, job, onPrint, printing }: { q: QuoteView; view:
   const problem = parsed[faultAt]?.fault?.why ?? (termKey ? termProblems[termKey] : undefined)
   const problemKey = faultAt >= 0 ? lines[faultAt]!.id : termKey
   const problemShown = problemKey !== undefined && touched.has(problemKey)
-  // Whether it opened with no lines, so the quote bar starts on Edit while it's built (ADR 0261). Taken again for another
-  // version or job, as the same draft is drawn for the next one opened.
-  const openedAs = useRef({ id: q.id, empty: q.lines.length === 0 })
-  if (openedAs.current.id !== q.id) openedAs.current = { id: q.id, empty: q.lines.length === 0 }
-  const fromEmpty = openedAs.current.empty
   // On a phone the page follows the side the quote bar has out (ADR 0262): Edit is the lines, the ways to add and the terms;
   // Client is the quote as the client gets it, read only, with Send under it. Whatever leads to a line or a term brings Edit
-  // out first, and a Send brings Client, so neither is ever a press into something hidden. A desk has both at once.
-  const [mode, setMode] = useQuoteMode(job.id, lines.length > 0 && !problem && !fromEmpty ? 'client' : 'edit')
+  // out first, and a Send brings Client, so neither is ever a press into something hidden. A quote opens on Edit, where it's
+  // changed, and the side then stays as it's left for the visit. A desk has both at once.
+  const [mode, setMode] = useQuoteMode(job.id, q.id)
   const clientSide = phone && mode === 'client' && lines.length > 0
   const sendAway = phone && !clientSide && lines.length > 0
   const toContact = job.client ? quoteContact(job.client.contacts, q.forName) : undefined
@@ -1145,10 +1141,10 @@ export function Draft({ q, view, job, onPrint, printing }: { q: QuoteView; view:
     setDraftSend(
       job.id,
       lines.length > 0
-        ? { label: sendLabel, ready: !problem, composing, busy: marking, press: () => pressRef.current(), net, saved: saveWords, full, add: (what) => addRef.current(what), fromEmpty }
+        ? { label: sendLabel, ready: !problem, composing, busy: marking, press: () => pressRef.current(), net, saved: saveWords, full, add: (what) => addRef.current(what) }
         : undefined
     )
-  }, [job.id, lines.length > 0, sendLabel, !problem, composing, marking, net, saveWords, full, fromEmpty])
+  }, [job.id, lines.length > 0, sendLabel, !problem, composing, marking, net, saveWords, full])
   useEffect(() => () => setDraftSend(job.id, undefined), [job.id])
   // Next pressed on another tab opened this one to send: it sends as it opens, as a press here would, once the server has said
   // whether quotes go by email, so it never marks one sent while the email it was pressed for is still being asked about.
@@ -1876,6 +1872,13 @@ export function Draft({ q, view, job, onPrint, printing }: { q: QuoteView; view:
                   <input type="date" value={sentOn} max={irishToday()} onChange={(e) => setSentOn(e.target.value)} />
                 </label>
               </div>
+            )}
+            {/* On a phone's Client side the figures strip and its Send are away with Edit (ADR 0262): while the job's Next is
+                something else, so the quote bar isn't there, the Send is here. Left out while the bar has it (jobs.css). */}
+            {clientSide && saved && q.lines.length > 0 && (
+              <button type="button" className="send-here" disabled={sendSaved} aria-busy={marking || undefined} onClick={pressSend}>
+                {sendLabel}
+              </button>
             )}
             <div className="actions quote-send-row">
               {/* The PDF as it stands, to keep or send yourself, apart from Send (ADR 0166). A draft's says so on it. */}

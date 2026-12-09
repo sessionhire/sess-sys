@@ -107,8 +107,6 @@ for (const width of [320, 390]) {
     const id = await setUp(request, true)
     const page = await (await browser.newContext({ viewport: { width, height: 844 } })).newPage()
     await ready(page, `#jobs/job-${id}/quote`)
-    // A finished draft opens on its Client side on a phone (ADR 0262): the lines are changed on Edit.
-    await page.getByRole('region', { name: 'Next' }).getByRole('button', { name: 'Edit: add kit, crew and more' }).click()
     const draft = page.getByRole('form', { name: 'Version 1, a draft' })
     const audio = draft.getByRole('group', { name: 'Audio' })
 
@@ -219,7 +217,6 @@ test('a department is dragged into place by the grip at the right of its head, o
   for (const width of [390, 1280]) {
     const page = await (await browser.newContext({ viewport: { width, height: 844 } })).newPage()
     await ready(page, `#jobs/job-${id}/quote`)
-    if (width < 640) await page.getByRole('region', { name: 'Next' }).getByRole('button', { name: 'Edit: add kit, crew and more' }).click()
     const draft = page.getByRole('form', { name: 'Version 1, a draft' })
     const order = () => draft.locator('.quote-group-item .group-head h3').allTextContents()
     await expect.poll(order).toEqual(['Audio', 'Transport'])
@@ -267,7 +264,6 @@ test('a change typed just before the app is put away is kept', async ({ browser,
   const context = await browser.newContext({ viewport: { width: 390, height: 844 } })
   const page = await context.newPage()
   await ready(page, `#jobs/job-${id}/quote`)
-  await page.getByRole('region', { name: 'Next' }).getByRole('button', { name: 'Edit: add kit, crew and more' }).click()
   const qty = (p: Page) => p.getByRole('form', { name: 'Version 1, a draft' }).getByLabel('Line 1: how many')
   await expect(qty(page)).toHaveValue('2')
   await qty(page).fill('7')

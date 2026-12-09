@@ -3,8 +3,8 @@ import { expect, test, type APIRequestContext, type Page } from '@playwright/tes
 /**
  * The phone's quote bar (ADR 0261): on a job's Quote tab with a draft open, Next carries what the quote comes to and how it
  * stands, and one of two sides: Edit (Add kit, Add crew, More) or Client (the Send and the PDF). One round button at the end shows
- * the side that's away and brings it out. A draft that opens finished starts on Client, so Send is under the thumb as it was; one
- * being built from nothing starts on Edit. A desk keeps its Next in the head, unchanged.
+ * the side that's away and brings it out. A quote opens on Edit, and the page follows the side (ADR 0262): Client is the quote as
+ * the client gets it, with the Send under it. A desk keeps its Next in the head, unchanged.
  */
 
 const phoneSize = { width: 390, height: 844 }
@@ -46,7 +46,12 @@ test('on a phone the quote bar turns between Edit and Client with one press, and
   const draft = office.getByRole('form', { name: 'Version 1, a draft' })
   const next = office.getByRole('region', { name: 'Next' })
 
-  // A draft that opens finished is on Client: its Send and the PDF, what it comes to and that it's saved, and a pencil to edit.
+  // A quote opens on Edit, where it's changed (ADR 0262): Add kit under the thumb and the lines on the page.
+  await expect(next.getByRole('button', { name: 'Add kit', exact: true })).toBeVisible()
+  await expect(draft.getByLabel('Line 1: how many')).toBeVisible()
+  await expect(next.getByRole('button', { name: 'Generate PDF' })).toHaveCount(0)
+  // One press brings Client out: its Send and the PDF, what it comes to and that it's saved, and a pencil to edit.
+  await next.getByRole('button', { name: 'Client: send the quote and its PDF' }).click()
   await expect(next.getByRole('button', { name: 'Generate PDF' })).toBeVisible()
   await expect(next.getByRole('button', { name: 'Download PDF' })).toBeVisible()
   await expect(next).toContainText('Before VAT €500.00')
@@ -120,7 +125,7 @@ test('on a phone the quote bar turns between Edit and Client with one press, and
   await expect(next.getByRole('button', { name: 'Add kit', exact: true })).toBeVisible()
   await expect(asSent).toHaveCount(0)
 
-  // A quote built from nothing starts on Edit once its first line is in.
+  // A quote built from nothing is on Edit too, once its first line is in.
   await ready(office, `#jobs/new-${id}/quote`)
   const fresh = office.getByRole('form', { name: 'Version 1, a draft' })
   await fresh.getByRole('button', { name: 'Add kit', exact: true }).click()

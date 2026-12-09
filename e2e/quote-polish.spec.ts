@@ -104,8 +104,6 @@ test('a long draft on a phone opens folded to its groups, and picking kit there 
   await push(request, id, job(id, `Festival ${id}`, lines))
   const office = await (await browser.newContext({ viewport: phoneSize })).newPage()
   await ready(office, `#jobs/job-${id}/quote`)
-  // A finished draft opens on its Client side on a phone (ADR 0262): the lines are on Edit.
-  await office.getByRole('region', { name: 'Next' }).getByRole('button', { name: 'Edit: add kit, crew and more' }).click()
   const draft = office.getByRole('form', { name: 'Version 1, a draft' })
 
   // Each group is its title, how many lines and what they come to; a tap opens it.
@@ -153,6 +151,7 @@ test("a quote marked sent with no signal says its number is a guess, and prints 
   await context.setOffline(true)
   // On a phone the draft's Send is Next at the foot, drawn once there rather than again in the readout.
   await expect(draft.locator('.send-now')).toBeHidden()
+  await office.getByRole('region', { name: 'Next' }).getByRole('button', { name: 'Client: send the quote and its PDF' }).click()
   await office.getByRole('region', { name: 'Next' }).getByRole('button', { name: 'Generate PDF' }).click()
   const sent = office.getByRole('region', { name: 'Version 1' })
   await expect(sent.locator('.quote-facts')).toContainText("(once it's saved)")

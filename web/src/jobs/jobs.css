@@ -506,6 +506,8 @@ a.blk:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .quote-screen .quote-edit { display: contents; }
 .quote-screen .quote-edit[hidden], .quote-screen .quote-side > .quote-head[hidden] { display: none; }
 .quote-screen .quote-main > .quote-edit > button.link.quiet { justify-self: start; }
+/* The Client side's own Send, for when Next is something else: left out while the quote bar has the draft's Send. */
+:root:has(.next-dock [data-draft-send]) .quote-screen .send-here { display: none; }
 /* The Client side: who it goes to and what for, then the quote as it's sent. */
 .quote-screen .quote-client { display: grid; gap: var(--ds-space-3); min-width: 0; }
 .quote-screen .quote-client > * { margin: 0; min-width: 0; }
