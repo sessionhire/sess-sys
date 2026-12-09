@@ -24,8 +24,6 @@ export interface DraftSend {
   full: boolean
   /** Opens the way to add kit, crew or one of the rarer things at the foot of the lines, and goes there (ADR 0261). */
   add: (what: QuoteAdd) => void
-  /** The draft had no lines when it opened: it's being built now, so the quote bar starts on Edit. */
-  fromEmpty: boolean
 }
 
 /** What the phone's quote bar adds from its Edit side (ADR 0261): kit, crew, or the rest under More. */
@@ -120,22 +118,28 @@ export function useEmailAgainAsked(jobId: string): number {
  */
 export type QuoteMode = 'edit' | 'client'
 const modes = new Map<string, QuoteMode>()
+/** The draft each job's side was last kept for. */
+const draftOf = new Map<string, string>()
 
 /**
- * The bar's side for a job. The first time it's drawn on a visit it starts where the work is: on Client when the draft opened
- * finished, so Send is under the thumb as it was (ADR 0166); on Edit while there's still something to finish, or when the draft
- * is being built from nothing, its first line just added.
+ * The side a job's quote is on, on a phone: the bar's and the page's (ADR 0262). It starts on Edit, where the quote is changed,
+ * and stays as it's left for the visit; a Send brings Client out.
  */
-export function useQuoteMode(jobId: string, start: QuoteMode): [QuoteMode, (mode: QuoteMode) => void] {
-  if (!modes.has(jobId)) modes.set(jobId, start)
+export function useQuoteMode(jobId: string, draftId?: string): [QuoteMode, (mode: QuoteMode) => void] {
+  // Another draft of the job's, its next version say, opens on Edit as any quote does. Said by the draft's page as it's drawn,
+  // before the side is read, so the page and the bar never draw the last draft's side.
+  if (draftId !== undefined && draftOf.get(jobId) !== draftId) {
+    draftOf.set(jobId, draftId)
+    modes.delete(jobId)
+  }
   const mode = useSyncExternalStore(
     (f) => (heard.add(f), () => void heard.delete(f)),
-    () => modes.get(jobId) ?? start
+    () => modes.get(jobId) ?? 'edit'
   )
   return [
     mode,
     (next) => {
-      if (modes.get(jobId) === next) return
+      if ((modes.get(jobId) ?? 'edit') === next) return
       modes.set(jobId, next)
       tell()
     },
