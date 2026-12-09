@@ -42,7 +42,11 @@ Colly chose the first.
    in "DI box (blue rubber housing)", is more likely a description, so it isn't picked to start with; one whose Colour
    already says something else is shown but can't be picked.
 6. **Combining products keeps colours apart**: products of different colours aren't suggested as the same and can't be
-   combined, as different lengths can't.
+   combined, as different lengths can't. A product with no colour isn't a different colour (amended 9 December 2026,
+   after Colly couldn't combine a black projector with the same one typed in with none): it is offered and combines, and
+   Colour is one of the details picked side by side (ADR 0231), starting at the one that has a colour, so the kept
+   product takes it. A colour taken that way can't make the kept product a twin of another still in the list; that is
+   refused in words.
 
 The word in the app is "Colour". It is not a cable's length colour (ADR 0106), which is the tape on a cable's ends; the
 product page and the tidy say "colour" only for the thing itself.

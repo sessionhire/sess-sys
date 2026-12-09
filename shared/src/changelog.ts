@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.323.2',
+    date: '2026-12-09',
+    title: 'Combine a product with no colour and the same one in a colour',
+    what: "Combining two products no longer stops because one has a colour and the other has none: that only means nobody gave it one yet. The colour is now a choice beside the others, starting at the one that has it, so the kept product comes out black when the other was. Two different colours, black drape and white drape, still stay apart. The warning, when there is one, now stands clear of the Combine button, and each choice sits on one line.",
+    prs: [579],
+    adrs: [247],
+  },
+  {
     version: '1.323.1',
     date: '2026-12-09',
     title: 'A quieter mark where the page takes you, and no more jumps',
