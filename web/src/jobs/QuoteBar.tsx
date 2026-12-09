@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { GetFile } from '../GetFile.tsx'
 import { Icon } from '../Icon.tsx'
 import { Refusal } from '../act.tsx'
@@ -10,10 +10,11 @@ import { useQuoteMode, type DraftSend } from './quoteSend.ts'
  * foot of the lines and go there. Client: the draft's Send (ADR 0166) and the PDF to download. The round button at the end shows
  * the side that's away, a person for Client and a pencil for Edit, and one press brings it out.
  *
- * The switch moves within the system's 240ms (motion.md): the side going tucks into the round button and fades, the side coming
- * out of it, the far button first; the red stays where it is, its width changing to the words it now holds, and its words roll;
- * the round button's icon turns over. Under reduced motion nothing travels or turns: the two sides fade. Both sides are drawn
- * all the time and the one away is hidden, so a screen reader and the keyboard meet only what is out.
+ * The switch takes about half a second, as on the design canvas (Colly's call, over the system's 240ms; ADR 0261): the round
+ * button pops, the side going tucks into it and the side coming slides out from under it, the far button first; the red stays
+ * where it is, its width springing to the words it now holds, and its words roll; the round button's icon turns over. Under
+ * reduced motion only the fades are left. Both sides are drawn all the time and the one away is hidden, so a screen reader and
+ * the keyboard meet only what is out.
  */
 export function QuoteBar({
   jobId,
@@ -38,6 +39,9 @@ export function QuoteBar({
   const [mode, setMode] = useQuoteMode(jobId, send.ready && !send.fromEmpty ? 'client' : 'edit')
   const edit = mode === 'edit'
   const away = edit ? 'client' : 'edit'
+  // Each press takes the other name, so the round button's pop, its ring and the glow run again (steps.css).
+  const [flips, setFlips] = useState(0)
+  const pop = flips === 0 ? undefined : flips % 2 ? 'a' : 'b'
   return (
     <div className="next-dock quote-bar" role="region" aria-label="Next" data-mode={mode}>
       <p className="quote-bar-sum">
@@ -47,7 +51,9 @@ export function QuoteBar({
         {/* Said in the strip too; heard there, so not twice. */}
         <span className="save-state">{send.saved}</span>
       </p>
-      <div className="quote-bar-row">
+      <div className="quote-bar-row" data-pop={pop}>
+        <span className="quote-bar-wash" aria-hidden="true" />
+        <span className="quote-bar-halo" aria-hidden="true" />
         {/* One red for both sides, so it stays where it is while its words and width change. */}
         <button
           type="button"
@@ -83,7 +89,11 @@ export function QuoteBar({
         <button
           type="button"
           className="quote-bar-mode"
-          onClick={() => setMode(away)}
+          data-pop={pop}
+          onClick={() => {
+            setMode(away)
+            setFlips((n) => n + 1)
+          }}
           aria-label={edit ? 'Client: send the quote and its PDF' : 'Edit: add kit, crew and more'}
           title={edit ? 'Editing the quote. Press for the client side: Send and the PDF' : 'On the client side. Press to edit: Add kit, Add crew, More'}
         >

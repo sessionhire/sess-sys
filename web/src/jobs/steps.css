@@ -215,40 +215,70 @@
 .foot .quote-bar .quote-bar-row > .quote-bar-lead[aria-busy='true']::before { position: absolute; inset-inline-start: var(--ds-space-2); top: 50%; translate: 0 -50%; }
 
 /*
- * The switch: a toggle's change in place, inside the system's 240ms (motion.md), as two `fast` halves so the sides never sit
- * on top of each other. First what goes leaves, on the exit curve: its buttons tuck towards the round button and fade, the red's
- * words go the way the side went, and the round button's icon turns away. Then what comes arrives, on the enter curve: its
- * buttons come out of the round button, the far one first, and the new words and icon land at 240ms. The red never goes: its
- * width changes over `slow` on the standard curve, and the words leaving it hold their line while it does. Reduced motion zeroes
- * every offset and turn (`--ds-motion-*`) and the width's time, so the two halves are a fade out and a fade in.
+ * The switch (Colly, 8 December 2026: the slower one, as on the canvas, over the system's 240ms; a departure named in ADR 0261).
+ * About half a second, the far end of it the settle. The round button presses in and pops back, a ring leaves it and a faint
+ * glow spreads over the bar from it. The side going tucks into the round button, the nearest button first; the side coming
+ * slides out from under it, the far button first. The red stays where it is: its width springs to the words it now holds, a
+ * little past and back, and its words roll, up to Client and down back to Edit. The round button's icon turns over, the new
+ * one springing in. Reduced motion keeps only the fades, at 120ms, and nothing moves, turns, grows or glows.
  */
-.quote-bar-row > [data-side='edit'], .quote-bar-row > [data-side='client'] > button, .quote-bar-words, .quote-bar-icon {
-  transition-property: opacity, translate, scale, rotate, visibility;
-  transition-duration: var(--ds-duration-fast), var(--ds-duration-fast), var(--ds-duration-fast), var(--ds-duration-fast), 0s;
-  transition-timing-function: var(--ds-ease-enter);
-  transition-delay: var(--ds-duration-fast);
-  transform-origin: right center;
+.quote-bar { --qb-out: cubic-bezier(.2, .8, .2, 1); --qb-move: cubic-bezier(.4, 0, .2, 1); --qb-spring: cubic-bezier(.3, 1.35, .45, 1); position: relative; }
+.quote-bar-row > [data-side='edit'], .quote-bar-row > [data-side='client'] > button, .quote-bar-words, .quote-bar-icon { transition-property: opacity, translate, scale, rotate, visibility; transform-origin: right center; }
+.quote-bar-words { transform-origin: center; }
+.quote-bar-icon { transform-origin: center; }
+/* Edit out: its buttons come from under the round button, the far one first; Client's PDF tucks in under it. */
+.quote-bar[data-mode='edit'] .quote-bar-row > [data-side='edit'][data-far] { opacity: 1; visibility: visible; translate: none; scale: none; rotate: none; pointer-events: auto; transition-duration: 240ms, 440ms, 440ms, 440ms, 0s; transition-timing-function: var(--qb-out), var(--qb-out), var(--qb-out), var(--qb-out), linear; transition-delay: 120ms, 120ms, 120ms, 120ms, 120ms; }
+.quote-bar[data-mode='edit'] .quote-bar-row > [data-side='edit']:not([data-far]) { opacity: 1; visibility: visible; translate: none; scale: none; rotate: none; pointer-events: auto; transition-duration: 240ms, 420ms, 420ms, 420ms, 0s; transition-timing-function: var(--qb-out), var(--qb-out), var(--qb-out), var(--qb-out), linear; transition-delay: 160ms, 160ms, 160ms, 160ms, 160ms; }
+.quote-bar[data-mode='edit'] .quote-bar-row > [data-side='client'] > button { opacity: 0; visibility: hidden; pointer-events: none; translate: 48px 0; scale: .85; transition-duration: 150ms, 220ms, 220ms, 220ms, 0s; transition-timing-function: var(--qb-out), var(--qb-move), var(--qb-move), var(--qb-move), linear; transition-delay: 0ms, 0ms, 0ms, 0ms, 220ms; }
+/* Client out: Edit's buttons tuck in, the nearest first; the PDF comes from under the round button. */
+.quote-bar[data-mode='client'] .quote-bar-row > [data-side='edit']:not([data-far]) { opacity: 0; visibility: hidden; pointer-events: none; translate: 48px 0; scale: .85; transition-duration: 150ms, 240ms, 240ms, 240ms, 0s; transition-timing-function: var(--qb-out), var(--qb-move), var(--qb-move), var(--qb-move), linear; transition-delay: 0ms, 0ms, 0ms, 0ms, 240ms; }
+.quote-bar[data-mode='client'] .quote-bar-row > [data-side='edit'][data-far] { opacity: 0; visibility: hidden; pointer-events: none; translate: 56px 0; scale: .85; transition-duration: 150ms, 240ms, 240ms, 240ms, 0s; transition-timing-function: var(--qb-out), var(--qb-move), var(--qb-move), var(--qb-move), linear; transition-delay: 30ms, 30ms, 30ms, 30ms, 270ms; }
+.quote-bar[data-mode='client'] .quote-bar-row > [data-side='client'] > button { opacity: 1; visibility: visible; translate: none; scale: none; rotate: none; pointer-events: auto; transition-duration: 260ms, 420ms, 420ms, 420ms, 0s; transition-timing-function: var(--qb-out), var(--qb-out), var(--qb-out), var(--qb-out), linear; transition-delay: 130ms, 130ms, 130ms, 130ms, 130ms; }
+/* The red: its width springs, and its words roll. Leaving, the words keep to one line, clipped by the red as it narrows. */
+.foot .quote-bar .quote-bar-row > .quote-bar-lead { transition: width 460ms var(--qb-spring) 70ms, filter var(--ds-duration-fast) var(--ds-ease-standard); }
+.foot .quote-bar[data-mode='client'] .quote-bar-row > .quote-bar-lead { transition: width 500ms var(--qb-spring) 50ms, filter var(--ds-duration-fast) var(--ds-ease-standard); }
+.quote-bar[data-mode='edit'] .quote-bar-words[data-side='edit'] { opacity: 1; visibility: visible; translate: none; scale: none; rotate: none; pointer-events: auto; transition-duration: 220ms, 380ms, 380ms, 380ms, 0s; transition-timing-function: var(--qb-out), var(--qb-out), var(--qb-out), var(--qb-out), linear; transition-delay: 110ms, 110ms, 110ms, 110ms, 110ms; }
+.quote-bar[data-mode='edit'] .quote-bar-words[data-side='client'] { opacity: 0; visibility: hidden; pointer-events: none; translate: 0 14px; scale: .9; white-space: nowrap; transition-duration: 110ms, 180ms, 180ms, 180ms, 0s; transition-timing-function: var(--qb-out), var(--ds-ease-exit), var(--ds-ease-exit), var(--ds-ease-exit), linear; transition-delay: 20ms, 20ms, 20ms, 20ms, 200ms; }
+.quote-bar[data-mode='client'] .quote-bar-words[data-side='client'] { opacity: 1; visibility: visible; translate: none; scale: none; rotate: none; pointer-events: auto; transition-duration: 220ms, 380ms, 380ms, 380ms, 0s; transition-timing-function: var(--qb-out), var(--qb-out), var(--qb-out), var(--qb-out), linear; transition-delay: 115ms, 115ms, 115ms, 115ms, 115ms; }
+.quote-bar[data-mode='client'] .quote-bar-words[data-side='edit'] { opacity: 0; visibility: hidden; pointer-events: none; translate: 0 -14px; scale: .9; white-space: nowrap; transition-duration: 110ms, 180ms, 180ms, 180ms, 0s; transition-timing-function: var(--qb-out), var(--ds-ease-exit), var(--ds-ease-exit), var(--ds-ease-exit), linear; transition-delay: 30ms, 30ms, 30ms, 30ms, 210ms; }
+/* The round button shows the side that's away: a person on Edit, a pencil on Client. The old one turns away; the new turns in and
+   springs a little past its size. */
+.quote-bar[data-mode='edit'] .quote-bar-icon:first-child, .quote-bar[data-mode='client'] .quote-bar-icon:last-child { opacity: 1; visibility: visible; translate: none; scale: none; rotate: none; pointer-events: auto; transition-duration: 200ms, 460ms, 460ms, 460ms, 0s; transition-timing-function: var(--qb-out), var(--qb-spring), var(--qb-spring), var(--qb-spring), linear; transition-delay: 85ms, 85ms, 85ms, 85ms, 85ms; }
+.quote-bar[data-mode='client'] .quote-bar-icon:first-child { opacity: 0; visibility: hidden; pointer-events: none; rotate: -90deg; scale: .5; transition-duration: 110ms, 200ms, 200ms, 200ms, 0s; transition-timing-function: var(--qb-out), var(--ds-ease-exit), var(--ds-ease-exit), var(--ds-ease-exit), linear; transition-delay: 0ms, 0ms, 0ms, 0ms, 200ms; }
+.quote-bar[data-mode='edit'] .quote-bar-icon:last-child { opacity: 0; visibility: hidden; pointer-events: none; rotate: 90deg; scale: .5; transition-duration: 110ms, 200ms, 200ms, 200ms, 0s; transition-timing-function: var(--qb-out), var(--ds-ease-exit), var(--ds-ease-exit), var(--ds-ease-exit), linear; transition-delay: 0ms, 0ms, 0ms, 0ms, 200ms; }
+/* The press: in, then a pop back past its size; a ring leaves it and a faint glow spreads over the bar from it. A second press
+   takes the other name, so the pop runs again. */
+.foot .quote-bar .quote-bar-row > .quote-bar-mode { transition: transform 110ms var(--qb-out), background-color var(--ds-duration-fast) var(--ds-ease-standard); }
+.foot .quote-bar .quote-bar-row > .quote-bar-mode:active { transform: scale(.88); }
+.foot .quote-bar .quote-bar-row > .quote-bar-mode[data-pop='a'] { animation: quote-bar-pop-a 420ms var(--qb-out); }
+.foot .quote-bar .quote-bar-row > .quote-bar-mode[data-pop='b'] { animation: quote-bar-pop-b 420ms var(--qb-out); }
+@keyframes quote-bar-pop-a { 0% { transform: scale(.88); } 45% { transform: scale(1.06); } 100% { transform: scale(1); } }
+@keyframes quote-bar-pop-b { 0% { transform: scale(.88); } 45% { transform: scale(1.06); } 100% { transform: scale(1); } }
+.quote-bar-halo, .quote-bar-wash { position: absolute; z-index: -1; border-radius: var(--radius-full); pointer-events: none; opacity: 0; }
+.quote-bar-halo { inset-block-start: 50%; inset-inline-end: 0; width: 44px; height: 44px; margin-block-start: -22px; box-sizing: border-box; border: 1.5px solid color-mix(in srgb, var(--ink) 50%, transparent); }
+.quote-bar-wash { inset-block-start: 50%; inset-inline-end: 22px; width: 920px; height: 920px; margin: -460px -460px 0 0; background: radial-gradient(closest-side, color-mix(in srgb, var(--ink) 7%, transparent), transparent); }
+.quote-bar-row { position: relative; }
+.quote-bar-row[data-pop='a'] > .quote-bar-halo { animation: quote-bar-halo-a 480ms var(--qb-out); }
+.quote-bar-row[data-pop='b'] > .quote-bar-halo { animation: quote-bar-halo-b 480ms var(--qb-out); }
+.quote-bar-row[data-pop='a'] > .quote-bar-wash { animation: quote-bar-wash-a 640ms var(--qb-out); }
+.quote-bar-row[data-pop='b'] > .quote-bar-wash { animation: quote-bar-wash-b 640ms var(--qb-out); }
+@keyframes quote-bar-halo-a { 0% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(1.45); } }
+@keyframes quote-bar-halo-b { 0% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(1.45); } }
+@keyframes quote-bar-wash-a { 0% { opacity: 1; transform: scale(.08); } 100% { opacity: 0; transform: scale(1); } }
+@keyframes quote-bar-wash-b { 0% { opacity: 1; transform: scale(.08); } 100% { opacity: 0; transform: scale(1); } }
+.foot .quote-bar { overflow: hidden; }
+@media (prefers-reduced-motion: reduce) {
+  .quote-bar .quote-bar-row > [data-side='edit'], .quote-bar .quote-bar-row > [data-side='client'] > button, .quote-bar .quote-bar-words, .quote-bar .quote-bar-icon {
+    translate: none !important; scale: none !important; rotate: none !important;
+    transition-duration: var(--ds-duration-fast), 0s, 0s, 0s, 0s !important;
+  }
+  .quote-bar[data-mode='edit'] :is(.quote-bar-row > [data-side='edit'], .quote-bar-words[data-side='edit'], .quote-bar-icon:first-child),
+  .quote-bar[data-mode='client'] :is(.quote-bar-row > [data-side='client'] > button, .quote-bar-words[data-side='client'], .quote-bar-icon:last-child) { transition-delay: var(--ds-duration-fast), 0s, 0s, 0s, var(--ds-duration-fast) !important; }
+  .quote-bar[data-mode='client'] :is(.quote-bar-row > [data-side='edit'], .quote-bar-words[data-side='edit'], .quote-bar-icon:first-child),
+  .quote-bar[data-mode='edit'] :is(.quote-bar-row > [data-side='client'] > button, .quote-bar-words[data-side='client'], .quote-bar-icon:last-child) { transition-delay: 0s, 0s, 0s, 0s, var(--ds-duration-fast) !important; }
+  .foot .quote-bar .quote-bar-row > .quote-bar-lead { transition: filter var(--ds-duration-fast) var(--ds-ease-standard) !important; }
+  .foot .quote-bar .quote-bar-row > .quote-bar-mode, .quote-bar-halo, .quote-bar-wash { animation: none !important; transform: none !important; }
 }
-.quote-bar-row > [data-side='edit'][data-far] { transition-delay: calc(var(--ds-duration-fast) - 20ms); }
-.foot .quote-bar .quote-bar-row > .quote-bar-lead { transition: width calc(var(--ds-duration-slow) * var(--ds-motion-travel)) var(--ds-ease-standard), filter var(--ds-duration-fast) var(--ds-ease-standard); }
-/* Away: tucked towards the round button, hidden once it has gone, never pressed on its way out. */
-.quote-bar[data-mode='client'] .quote-bar-row > [data-side='edit'],
-.quote-bar[data-mode='edit'] .quote-bar-row > [data-side='client'] > button,
-.quote-bar[data-mode='client'] .quote-bar-words[data-side='edit'], .quote-bar[data-mode='edit'] .quote-bar-words[data-side='client'],
-.quote-bar[data-mode='edit'] .quote-bar-icon:last-child, .quote-bar[data-mode='client'] .quote-bar-icon:first-child {
-  opacity: 0; visibility: hidden; pointer-events: none;
-  transition-timing-function: var(--ds-ease-exit);
-  transition-delay: 0s, 0s, 0s, 0s, var(--ds-duration-fast);
-}
-.quote-bar[data-mode='client'] .quote-bar-row > [data-side='edit'],
-.quote-bar[data-mode='edit'] .quote-bar-row > [data-side='client'] > button { translate: var(--ds-motion-offset-large) 0; scale: var(--ds-motion-scale-enter); }
-/* The red's words: to Client they leave upwards and the new come from below; back to Edit, the other way. Leaving, they keep to
-   one line, clipped by the red as it narrows, rather than wrapping as they go. */
-.quote-bar[data-mode='client'] .quote-bar-words[data-side='edit'] { translate: 0 calc(-1 * var(--ds-motion-offset-medium)); white-space: nowrap; }
-.quote-bar[data-mode='edit'] .quote-bar-words[data-side='client'] { translate: 0 var(--ds-motion-offset-medium); white-space: nowrap; }
-/* The round button shows the side that's away: a person on Edit, a pencil on Client, turned a quarter as one goes and the other comes. */
-.quote-bar[data-mode='client'] .quote-bar-icon:first-child { rotate: calc(-90deg * var(--ds-motion-travel)); scale: calc(1 - .4 * var(--ds-motion-travel)); }
-.quote-bar[data-mode='edit'] .quote-bar-icon:last-child { rotate: calc(90deg * var(--ds-motion-travel)); scale: calc(1 - .4 * var(--ds-motion-travel)); }
 /* A due day passed, in the bad tone (ADR 0104), with the words saying so too. */
 @media print {
   .next-dock { display: none; }
