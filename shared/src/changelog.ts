@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.319.1',
+    date: '2026-12-08',
+    title: 'Signing in from the iPhone app takes you in',
+    what: "After picking your Google account in the iPhone app, the app came back to the Sign in screen and stayed there, though you were in fact signed in. It now opens the app where you were going. Nothing to install: the app picks this up by itself.",
+    prs: [571],
+    adrs: [112],
+  },
+  {
     version: '1.319.0',
     date: '2026-12-08',
     title: 'Crew are asked again when a job moves day',
