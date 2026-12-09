@@ -101,6 +101,11 @@ body:has(.foot-dock:not(:empty)) { padding-bottom: calc(68px + 112px + var(--foo
 .crew .offer-form .offer-to small { font-size: var(--text-hint); color: var(--muted); }
 .crew .offer-form .offer-to small.warn-line { color: var(--warn); }
 .crew .offer-form .offer-to button { min-height: 44px; flex: none; }
+/* The grade and day rate each is offered it at (ADR 0266): two small fields on a line under what's known of them, wrapping on a phone. */
+.crew .offer-form .offer-terms { display: flex; flex-wrap: wrap; gap: var(--ds-space-2) var(--ds-space-3); padding-top: var(--ds-space-1); }
+.crew .offer-form .offer-terms label { display: grid; gap: var(--ds-space-half); font-size: var(--text-hint); color: var(--muted); }
+.crew .offer-form .offer-terms select { min-height: 44px; min-width: 9em; }
+.crew .offer-form .offer-terms .unit-box { width: 9em; }
 /* "Offer…" beside a decline or a pull-out in Answers to check: opened, the picker takes its own line under the answer. */
 .crew .actions > .fold, .crew .row > .fold { flex-basis: 100%; }
 .crew .away-form { display: grid; grid-template-columns: 1fr 1fr; gap: var(--ds-space-2); }

@@ -176,6 +176,9 @@ describe('what each role reads', () => {
     expect(callAsRead(call('c', { gradeNeeded: 4 }), readingFor('office')).gradeNeeded).toBe(4)
     expect(offerAsRead(offer('o', 'other'), crew)).toMatchObject({ dayRateCents: null, counterRateCents: null, rateHidden: true })
     expect(offerAsRead(offer('o', own), crew)).toEqual(offer('o', own))
+    // The grade someone is on a role at goes with the grades (ADR 0266): not to crew, their own offer included.
+    expect('grade' in offerAsRead({ ...offer('o', own), grade: 3 }, crew)).toBe(false)
+    expect(offerAsRead({ ...offer('o', 'other'), grade: 3 }, readingFor('office')).grade).toBe(3)
     const sheet = {
       id: 'o',
       offerId: 'o',

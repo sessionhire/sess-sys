@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.327.0',
+    date: '2026-12-09',
+    title: 'A grade and day rate for each person you offer a role to',
+    what: "When you pick people to offer a crew role to, each one now has a Grade and a Day rate under their name before you press Offer. The grade starts at theirs in that role and the rate at what the role pays for that grade, or their own rate if it's higher, and you can change either. The offer is made at that rate, and their row on the role shows the grade they're on. Crew never see grades. The line above Offer now names people by their whole name.",
+    prs: [0],
+    adrs: [266],
+  },
+  {
     version: '1.326.0',
     date: '2026-12-09',
     title: 'See and rename product categories',

@@ -1967,4 +1967,33 @@ describe('own day rates (ADR 0167)', () => {
     const w = await offer(app, warehouse, await rated(app, 'Ciara Walsh', 30000))
     expect((await entity<Offer>(app, 'offer', w.id)).dayRateCents).toBe(18000)
   })
+  it('offers at the grade and day rate the office set for them, whatever the call’s or their own (ADR 0266)', async () => {
+    // Proves: a rate set as they're offered it is what they're paid, even below their own; the grade is kept on the offer.
+    const app = await server()
+    const c = await call(app, { needed: 3 })
+    const set = newId()
+    expect(
+      (await send(app, 'offer.send', { id: set, callId: c, personId: await rated(app, 'Aoife Byrne', 30000), override: false, grade: 4, dayRateCents: 28000 }))
+        .status,
+    ).toBe('applied')
+    const o = await entity<Offer>(app, 'offer', set)
+    expect(o.dayRateCents).toBe(28000)
+    expect(o.grade).toBe(4)
+    // To agree, when the office clears it.
+    const open = newId()
+    expect(
+      (
+        await send(app, 'offer.send', {
+          id: open,
+          callId: c,
+          personId: await rated(app, 'Brian Kelly', null),
+          override: false,
+          grade: null,
+          dayRateCents: null,
+        })
+      ).status,
+    ).toBe('applied')
+    expect((await entity<Offer>(app, 'offer', open)).dayRateCents).toBeNull()
+    expect((await entity<Offer>(app, 'offer', open)).grade).toBeUndefined()
+  })
 })
