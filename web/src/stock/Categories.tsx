@@ -5,7 +5,6 @@ import { plain, wordsOf } from '../crew/People.tsx'
 import { Empty } from '../Empty.tsx'
 import { Top } from '../jobs/common.tsx'
 import { chooseFilter, ListTools, useListChoices } from '../ListTools.tsx'
-import { showToast } from '../notices.ts'
 import { useAccess } from '../role.ts'
 import { client } from '../sync.ts'
 import { StockViews } from '../Views.tsx'
@@ -133,15 +132,18 @@ function Rename({ view, row, all, onDone }: { view: View; row: CategoryRow; all:
     void run(() => client.mutate('category.rename', { from: row.name, to: target })).then((ok) => {
       if (!ok) return
       onDone()
-      showToast({
-        id: `category-${row.key}-${Date.now()}`,
-        title: into ? `${row.name} is part of ${into.name}` : `Renamed ${row.name} to ${target}`,
-        body: `On ${plural(before.filter((m) => !m.mistake).length, 'product')}.`,
-        undo: async () => {
-          for (const m of before) await client.mutate('model.update', { id: m.id, category: m.category })
-        },
-        undone: `${row.name} is back as it was`,
-      })
+      // Loaded when it's needed, as the other pages do: notices.ts reads the whole app, and a static import here makes a loop the app can't start from.
+      void import('../notices.ts').then(({ showToast }) =>
+        showToast({
+          id: `category-${row.key}-${Date.now()}`,
+          title: into ? `${row.name} is part of ${into.name}` : `Renamed ${row.name} to ${target}`,
+          body: `On ${plural(before.filter((m) => !m.mistake).length, 'product')}.`,
+          undo: async () => {
+            for (const m of before) await client.mutate('model.update', { id: m.id, category: m.category })
+          },
+          undone: `${row.name} is back as it was`,
+        }),
+      )
     })
   }
   return (
