@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.322.0',
+    date: '2026-12-09',
+    title: "The iPhone app signs in through the phone's own sheet",
+    what: "Signing in from the iPhone app now uses the iPhone's own sign-in sheet: the phone asks once, Google's page comes up with only Cancel round it, and the sheet closes by itself as you land in the app. It used to open a Safari page with an address bar and buttons that looked like a web browser. Arrives with the next build on TestFlight; until then, and on Android, sign-in works as before.",
+    prs: [575],
+    adrs: [112],
+  },
+  {
     version: '1.321.0',
     date: '2026-12-09',
     title: 'The iPhone app: swipe back, and a launch screen of its own',
