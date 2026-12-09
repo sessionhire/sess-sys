@@ -812,13 +812,14 @@ describe('the freelancer page (audit finding 21)', () => {
     // Confirming it is no change to say.
     expect(await page()).not.toContain('class="was"')
 
-    // The office moves Electric Picnic a day later, to 07:30 and to Punchestown, and drops Vicar Street's call time.
-    await send(app, 'call.update', { id: picnic, start: '2026-10-03', end: '2026-10-05', callTime: '07:30', venue: 'Punchestown' })
+    // The office takes Friday off Electric Picnic, moves it to 07:30 and to Punchestown, and drops Vicar Street's call time. Only
+    // days she'd said yes to are left, so she stays booked: a day new to her would ask her again (ADR 0260).
+    await send(app, 'call.update', { id: picnic, start: '2026-10-03', end: '2026-10-04', callTime: '07:30', venue: 'Punchestown' })
     await send(app, 'call.update', { id: later, callTime: null })
     const [{ n: logged }] = (await db.query<{ n: string }>('SELECT count(*) AS n FROM changes')).rows as [{ n: string }]
     read.length = 0
     let card = cardOf(said(await page()), o.id)
-    expect(card).toContain(`<dt>Dates</dt><dd>${said(daysLabel(['2026-10-03', '2026-10-04', '2026-10-05']))} <span class="was">(was ${said(daysLabel(['2026-10-02', '2026-10-03', '2026-10-04']))})</span></dd>`)
+    expect(card).toContain(`<dt>Dates</dt><dd>${said(daysLabel(['2026-10-03', '2026-10-04']))} <span class="was">(was ${said(daysLabel(['2026-10-02', '2026-10-03', '2026-10-04']))})</span></dd>`)
     expect(card).toContain('<dt>Call time</dt><dd>07:30 <span class="was">(was 09:00)</span></dd>')
     expect(card).toContain('>Punchestown</a> <span class="was">(was Stradbally Hall)</span></dd>')
     expect(card).not.toContain('Changed since you said yes')
@@ -1318,12 +1319,17 @@ describe('changing a call', () => {
     await send(app, 'offer.confirm', { id: a.id })
     await answer(app, niall.linkToken, n.id, { answer: 'accept', picker: '1', days: ['2026-10-04'] })
 
-    // A day later: Aoife, who held every day, holds every new day; Niall keeps the 4th; Dara is offered the new days.
+    // A day later: Aoife, who held every day, is asked again for every new day, as the 5th is new to her (ADR 0260); Niall keeps
+    // the 4th, which he said yes to; Dara is offered the new days.
     expect(await send(app, 'call.update', { id: c, start: '2026-10-03', end: '2026-10-05' })).toMatchObject({ status: 'applied' })
-    expect(await entity<Offer>(app, 'offer', a.id)).toMatchObject({ status: 'confirmed', days: ['2026-10-03', '2026-10-04', '2026-10-05'] })
+    expect(await entity<Offer>(app, 'offer', a.id)).toMatchObject({ status: 'offered', days: ['2026-10-03', '2026-10-04', '2026-10-05'], respondedAt: null })
     expect(await entity<Offer>(app, 'offer', n.id)).toMatchObject({ status: 'accepted', days: ['2026-10-04'] })
     expect(await entity<Offer>(app, 'offer', d.id)).toMatchObject({ status: 'offered', days: ['2026-10-03', '2026-10-04', '2026-10-05'] })
     expect((await app.inject({ url: `/f/${aoife.linkToken}` })).body).toContain('Sat 3 Oct to Mon 5 Oct')
+    expect(await send(app, 'offer.confirm', { id: a.id })).toMatchObject({ status: 'rejected' })
+    await answer(app, aoife.linkToken, a.id, { answer: 'accept' })
+    await send(app, 'offer.confirm', { id: a.id })
+    expect(await entity<Offer>(app, 'offer', a.id)).toMatchObject({ status: 'confirmed', days: ['2026-10-03', '2026-10-04', '2026-10-05'] })
     const ics = (await app.inject({ url: `/f/${aoife.linkToken}/calendar.ics` })).body
     expect(ics).toContain('DTSTART;VALUE=DATE:20261003')
     expect(ics).not.toContain('DTSTART;VALUE=DATE:20261002')

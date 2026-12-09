@@ -39,9 +39,17 @@ function start() {
   void startErrorReporting()
   watchForUpdates()
   // The phone app's sign-in comes back by the app's own address (ADR 0112); the page starts again signed in, or saying why not.
-  void listenForSignIn((outcome) =>
-    location.replace('next' in outcome ? (outcome.next.startsWith('/') ? outcome.next : `/${outcome.next}`) : `/?signin=${outcome.problem}${location.hash}`)
-  )
+  // Starts again in earnest: going to the address it is already at, but for the part after the #, loads nothing, and the
+  // sign-in screen would stay up over a session that is in fact there.
+  void listenForSignIn((outcome) => {
+    const to = new URL(
+      'next' in outcome ? (outcome.next.startsWith('/') ? outcome.next : `/${outcome.next}`) : `/?signin=${outcome.problem}${location.hash}`,
+      location.href
+    )
+    const samePage = to.pathname === location.pathname && to.search === location.search
+    location.replace(to.href)
+    if (samePage) location.reload()
+  })
 
   const root = createRoot(document.getElementById('root')!)
 

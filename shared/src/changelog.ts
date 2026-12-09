@@ -28,12 +28,28 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
-    version: '1.318.1',
-    date: '2026-12-08',
+    version: '1.319.2',
+    date: '2026-12-09',
     title: "The quote bar's switch moves the way it did on the design canvas",
     what: "On a phone, swapping the quote bar between Edit and Client now takes about half a second, as in the design Colly picked: the round button pops, the buttons going tuck into it and the new ones slide out from under it, and the red button springs to its new size. With reduced motion turned on in the phone's settings it's still a quick fade.",
     prs: [572],
     adrs: [261],
+  },
+  {
+    version: '1.319.1',
+    date: '2026-12-08',
+    title: 'Signing in from the iPhone app takes you in',
+    what: "After picking your Google account in the iPhone app, the app came back to the Sign in screen and stayed there, though you were in fact signed in. It now opens the app where you were going. Nothing to install: the app picks this up by itself.",
+    prs: [571],
+    adrs: [112],
+  },
+  {
+    version: '1.319.0',
+    date: '2026-12-08',
+    title: 'Crew are asked again when a job moves day',
+    what: "When a phase moves to another day and you move its crew with it, anyone who had said yes, was booked or was picked to hold the day is now asked again for the new days, as nobody knows yet if they're free then. The role shows it needs crew again, their calendar invite for the new day asks whether they're available, a Yes they'd pressed on a day the job still has no longer counts and Google asks them afresh, and their page asks for a yes or no. They stay on the role at the rate they agreed, so there's nothing to add again. The question before you press Move them names who will be asked again. The same goes for changing a role's own dates to a day someone hadn't said yes to. Changing the call time, or taking days off, keeps everyone as they are.",
+    prs: [568],
+    adrs: [260],
   },
   {
     version: '1.318.0',

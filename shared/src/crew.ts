@@ -35,6 +35,7 @@ export {
 export { fullName, NAME_ARTICLES, NAME_PARTICLES, nameParts, namesAfter, splitName, type NameParts } from './crew-names.ts'
 export {
   ADD_A_PHASE,
+  askedAgainFor,
   dayLabel,
   daysBetween,
   daysLabel,
@@ -1134,8 +1135,8 @@ export function tellMessage(event: TellEvent, p: Addressee, ctx: TellContext, li
       return {
         text: lines([
           `Hi ${first}, ${job} has moved: ${c.role} is now ${when}.`,
-          `The details are on your page: ${link}`,
-          "If the new days don't suit, say so there or ring the office.",
+          `Can you do the new days? Say yes or no on your page: ${link}`,
+          'Or ring the office.',
         ]),
         subject: `Moved: ${job}, ${when}`,
         what: 'change',

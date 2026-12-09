@@ -443,11 +443,14 @@ describe('a phase that moves', () => {
     expect(await send(app, 'phase.update', { id: ids.build, start: '2026-10-07', end: '2026-10-09' })).toMatchObject({ status: 'applied' })
     expect(await latest<CrewCall>(app, 'crewCall', callId)).toMatchObject({ start: '2026-10-07', end: '2026-10-08' })
 
-    // Asked: the call moves by the same shift as the phase's start, and the days each person holds move with it.
+    // Asked: the call moves by the same shift as the phase's start, and the days each person holds move with it. Nobody knows yet
+    // whether they're free on the new days, so Aoife, who was booked, and Dara, who'd said yes, are asked again (ADR 0260).
     expect(await send(app, 'phase.update', { id: ids.build, start: '2026-10-14', end: '2026-10-15', moveCrew: true })).toMatchObject({ status: 'applied' })
     expect(await latest<CrewCall>(app, 'crewCall', callId)).toMatchObject({ start: '2026-10-14', end: '2026-10-15' })
-    expect(await latest<Offer>(app, 'offer', offers.aoife)).toMatchObject({ status: 'confirmed', days: ['2026-10-14', '2026-10-15'] })
-    expect(await latest<Offer>(app, 'offer', offers.dara)).toMatchObject({ status: 'accepted', days: ['2026-10-15'] })
+    expect(await latest<Offer>(app, 'offer', offers.aoife)).toMatchObject({ status: 'offered', days: ['2026-10-14', '2026-10-15'], respondedAt: null, respondedVia: null })
+    expect(await latest<Offer>(app, 'offer', offers.dara)).toMatchObject({ status: 'offered', days: ['2026-10-15'], respondedAt: null })
+    const again = await db.query<{ n: string }>('SELECT count(*) AS n FROM offers WHERE asked_again_at IS NOT NULL')
+    expect(Number(again.rows[0]!.n)).toBe(2)
 
     // A phone sees the call under its phase on the new days (Build now comes after Show), and Aoife's page says so too.
     const phone = await device(app)
@@ -457,7 +460,11 @@ describe('a phase that moves', () => {
     expect((await app.inject({ url: `/f/${aoife.linkToken}` })).body).toContain('Wed 14 Oct to Thu 15 Oct')
 
     const { entries } = await readHistory(db)
-    expect(entries[0]!.what).toBe('Changed Build on Nissan launch: dates to Wed 14 Oct to Thu 15 Oct, with its crew')
+    expect(entries[0]!.what).toBe('Changed Build on Nissan launch: dates to Wed 14 Oct to Thu 15 Oct, with its crew, asked again for the new days')
+
+    // Their yes for the new days counts again, as when they were first asked.
+    expect(await send(app, 'offer.respond', { id: offers.aoife, answer: 'accept', days: null, note: '' })).toMatchObject({ status: 'applied' })
+    expect(await latest<Offer>(app, 'offer', offers.aoife)).toMatchObject({ status: 'accepted', days: ['2026-10-14', '2026-10-15'] })
   })
 
   it('keeps a call inside the phase, and never un-books anyone quietly', async () => {
