@@ -152,6 +152,17 @@ describe('combining products typed in twice', () => {
     expect(await latest<Model>('model', 'rmx')).toMatchObject({ category: '', valueCents: null })
   })
 
+  it('combines one with no colour into one in a colour, the kept one taking the colour, but not into a twin (Colly, 9 December 2026)', async () => {
+    const { app, latest } = await company()
+    await ok(app, product('pj', '20k Projector', { colour: 'Black' }), product('pt', 'Panasonic PT-RQ25K'))
+    await ok(app, m('model.merge', { id: 'pt', from: ['pj'] }))
+    // Proves: a product with no colour isn't a different colour, and the kept one is now black.
+    expect(await latest<Model>('model', 'pt')).toMatchObject({ name: 'Panasonic PT-RQ25K', colour: 'Black' })
+    // Proves: taking a colour can't make it a twin of one still in the list.
+    await ok(app, product('d1', 'Drape', { colour: 'Black' }), product('d2', 'Drape'), product('d3', 'Drape curtain', { colour: 'Black' }))
+    expect(await refused(app, m('model.merge', { id: 'd2', from: ['d3'] }))).toBe("There's already a product called Drape Black. Combine that one in too, or keep Drape's colour.")
+  })
+
   it('refuses details picked from a product not being combined', async () => {
     const { app } = await company()
     await ok(app, product('other', 'Other'))

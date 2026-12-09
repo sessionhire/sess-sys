@@ -305,6 +305,16 @@ a.blk:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
   .combine .pick-row .what { grid-column: auto; padding-top: var(--ds-space-1); }
 }
 .combine .found > li.pair { gap: var(--ds-space-2); }
+/* On a product's page the picker, the details, what stops it and the buttons each stand apart, so a warning never sits on
+   the button under it (Colly, 9 December 2026). */
+.combine-with { display: grid; gap: var(--ds-space-3); }
+.combine-with .pick-details > .hint { margin-top: var(--ds-space-2); }
+/* A pick's choices are half a phone's width each, so the radio sits closer to its words and "Every 12 months" fits on a line. */
+.combine .pick-row .tick { gap: var(--ds-space-2); }
+/* A one-line choice sits in the middle of its 44px target, so no row has a gap under it the others lack. */
+.combine .pick-row:not(.pick-names) .tick { align-items: center; }
+.combine .pick-row:not(.pick-names) .tick input { margin-top: 0; }
+.combine .found > li.pair > .alert + .actions { margin-top: var(--ds-space-1); }
 .import .left-out { margin: var(--ds-space-1) 0 0; padding-left: var(--ds-space-5); display: grid; gap: var(--ds-space-2); font-size: var(--text-small); }
 .import .left-out small { display: block; color: var(--muted); overflow-wrap: anywhere; }
 /* Kept in reach above the area tabs while scrolling through what was found; kit from the notes keeps its Add in the same bar (audit, P3). */
