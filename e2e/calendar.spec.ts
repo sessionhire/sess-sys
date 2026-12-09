@@ -481,7 +481,7 @@ test('crew invites: turned on from Admin, with answers from Google on the job pa
   // Before a press that sends something, the form says what goes by itself, by the rule the server sends by.
   await call.getByRole('button', { name: 'Offer…' }).click()
   await pickRecord(call, 'Offer to', orla)
-  await expect(call.locator('.offer-pending')).toHaveText(`Not offered yet. Orla doesn't know until you press Offer to ${orla}. Pressing it emails them a calendar invite for each day.`)
+  await expect(call.locator('.offer-pending')).toHaveText(`Not offered yet. ${orla} doesn't know until you press Offer to ${orla}. Pressing it emails them a calendar invite for each day.`)
   await call.getByRole('button', { name: /^Offer to / }).click()
   // And afterwards what did: on its way until the server has written her days, then emailed.
   const offered = page.getByRole('region', { name: `Offered to ${orla}: what was sent` })
