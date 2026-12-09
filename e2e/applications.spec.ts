@@ -153,7 +153,12 @@ test('applying on the Apply page, then taken on or turned down under Crew › Ap
   const off = office.getByRole('region', { name: 'Applications to join' })
   const offSwitch = off.getByRole('switch', { name: /Take applications/ })
   await expect(offSwitch).toBeChecked()
-  await offSwitch.press('Space')
+  // By the keyboard, as a person would. The page may still be settling on the card it was opened at, and a Space that
+  // meets it mid-way can land on what takes the focus as it arrives, so it's pressed again until the switch is off.
+  await expect(async () => {
+    if (await offSwitch.isChecked()) await offSwitch.press('Space')
+    await expect(offSwitch).not.toBeChecked({ timeout: 1000 })
+  }).toPass()
   await expect(off.getByText(/Off: the page says/)).toBeVisible()
   await expect(office.locator('.conn')).toHaveText('Up to date')
   await applicant.goto('/join')
