@@ -157,12 +157,14 @@ export function Lines({ lines }: { lines: readonly QuoteLine[] }) {
                 </Fragment>
               )
             })}
-            {/* Each department's subtotal at its end (Colly, 18 November 2026); with one group it's the quote's subtotal. */}
+            {/* Each department's subtotal at its end (Colly, 18 November 2026); with one group it's the quote's subtotal. Its name
+                in the What column and its amount in the Amount column, with the columns between as a cell of their own: a phone
+                folds that cell away as it does a line's middle columns, so the subtotal stays under the amounts (Colly, 9 December
+                2026), where a name across them all left it in a column of its own in the middle. */}
             {groups.length > 1 && (
               <tr className="group-total">
-                <th scope="row" colSpan={cols - 1}>
-                  {g.group || KIND_WORDS[g.lines[0]!.kind]} subtotal
-                </th>
+                <th scope="row">{g.group || KIND_WORDS[g.lines[0]!.kind]} subtotal</th>
+                <td colSpan={cols - 2} />
                 <td className="n">{money(groupCents(g.lines, lines))}</td>
               </tr>
             )}
