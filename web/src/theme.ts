@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { styleStatusBar } from './native.ts'
 
 /**
  * Dark or light (ADR 0036). Dark unless this device has been told
@@ -31,6 +32,8 @@ function read(): Theme {
 function tintBar() {
   const ground = getComputedStyle(document.documentElement).backgroundColor
   if (ground) document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')?.setAttribute('content', ground)
+  // Inside the iPhone or Android app the bar has no colour of its own; its clock and battery are told which ground they sit on.
+  void styleStatusBar(current === 'auto' ? (phoneIsLight() ? 'light' : 'dark') : current)
 }
 
 /** Keeps the status bar in step with the theme; called once, as the app starts. */

@@ -25,6 +25,13 @@ const config: CapacitorConfig = {
   // Shown only if the app's address can't be reached the first time it opens; after that the web app keeps its own copy.
   webDir: 'www',
   server: { url, cleartext: false },
+  // The app's dark ground (the design system's surface.ground), behind the page until it has drawn, so opening the app
+  // goes from the launch screen to the app without a white flash between. The launch screen is the same colour.
+  backgroundColor: '#141415',
+  plugins: {
+    // Pale clock and battery from the start, for the dark theme the app opens in; the page corrects it for a light one (web/src/theme.ts).
+    SystemBars: { style: 'DARK' },
+  },
   ios: {
     // The web app's service worker, which keeps it working with no signal, only runs in an iPhone app for its own
     // listed addresses (WKAppBoundDomains in Info.plist).

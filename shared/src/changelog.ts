@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.321.0',
+    date: '2026-12-09',
+    title: 'The iPhone app: swipe back, and a launch screen of its own',
+    what: "In the iPhone app a swipe in from the left edge now goes back a screen, as it does everywhere else on the phone. The clock and battery at the top are drawn to suit the app's own theme, pale on dark and dark on light, where they used to follow the phone's setting and could vanish into the bar. And the app opens on its own dark screen with the Session Hire mark, with no white flash before the first page. These arrive with the next build on TestFlight.",
+    prs: [0],
+    adrs: [112],
+  },
+  {
     version: '1.320.0',
     date: '2026-12-09',
     title: 'The crew chief says how it went',
