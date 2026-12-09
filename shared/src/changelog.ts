@@ -36,6 +36,13 @@ export const CHANGELOG: readonly Release[] = [
     adrs: [257],
   },
   {
+    version: '1.319.2',
+    date: '2026-12-09',
+    title: "The iPhone app fits the phone's top and bottom edges",
+    what: "In the iPhone app, the bar at the top slid up behind the clock, signal and battery as you scrolled, so the logo and buttons ran into them. It now stops just under them. The places along the bottom also sit a little lower, where an iPhone app's own tabs sit, with less empty space beneath. Nothing to install, and nothing changes in a browser.",
+    prs: [573],
+  },
+  {
     version: '1.319.1',
     date: '2026-12-08',
     title: 'Signing in from the iPhone app takes you in',
