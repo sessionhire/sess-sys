@@ -39,7 +39,8 @@ for (const width of [390, 1280]) {
       ['person.grade', { id: `a-${id}`, skill: role, grade: 3 }],
       ['person.grade', { id: `b-${id}`, skill: role, grade: 4 }],
     ])
-    const job = await jobWithPhase(request, { name: `Terms ${id}`, start: day(21) })
+    // Weeks after the other specs' calls, so the roles it leaves needing crew never come before theirs on Crew › Calls.
+    const job = await jobWithPhase(request, { name: `Terms ${id}`, start: day(75) })
     const page = await (await browser.newContext({ viewport: { width, height: 900 }, deviceScaleFactor: shots ? 2 : 1 })).newPage()
 
     const form = await askForCrewOn(page, job)
