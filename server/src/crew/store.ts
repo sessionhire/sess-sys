@@ -9,7 +9,7 @@ const PERSON = `id, name, first_name, last_name, kind, email, other_emails, phon
 const CALL = `id, project_id, phase_id, project, phase, venue, role, start_day::text, end_day::text, call_time, needed, day_rate_cents, details, reply_by::text, status, needs_certificates, department, grade_needed, stopped_on::text, finish_time`
 // The offer's own WhatsApp message, newest first (ADR 0125): where Meta says it has got to. And the newest that followed it
 // (ADR 0154): that they're booked, the new call time, no longer needed, the job going ahead or off.
-const OFFER = `id, call_id, person_id, status, days, asked, day_rate_cents, counter_rate_cents, note, responded_at, responded_via, override, seen_at, noted_no, no_own_invite, stopped_on::text,
+const OFFER = `id, call_id, person_id, status, days, asked, day_rate_cents, counter_rate_cents, note, responded_at, responded_via, override, seen_at, noted_no, no_own_invite, stopped_on::text, grade,
   (SELECT json_build_object('state', w.state, 'at', coalesce(w.read_at, w.delivered_at, w.sent_at, w.tried_at, w.made_at), 'problem', w.problem)
      FROM whatsapp_messages w WHERE w.offer_id = offers.id AND w.kind = 'offer' ORDER BY w.made_at DESC LIMIT 1) AS whatsapp,
   (SELECT json_build_object('kind', w.kind, 'state', w.state, 'at', coalesce(w.read_at, w.delivered_at, w.sent_at, w.tried_at, w.made_at), 'problem', w.problem)
@@ -109,6 +109,8 @@ export const toOffer = (r: Row): Offer => ({
   ...(r.no_own_invite ? { noOwnInvite: r.no_own_invite } : {}),
   // Only on an offer cancelled along with its job (ADR 0164).
   ...(r.stopped_on ? { stoppedOn: r.stopped_on } : {}),
+  // Only on an offer made at a grade (ADR 0266), so every other offer is sent as before.
+  ...(r.grade ? { grade: r.grade } : {}),
   ...(r.whatsapp ? { whatsapp: { state: r.whatsapp.state, at: new Date(r.whatsapp.at).toISOString(), problem: r.whatsapp.problem ?? null } } : {}),
   // Only a kind this version knows, so a device a version behind is never sent one it can't read.
   ...(r.whatsapp_after && WHATSAPP_AFTER.includes(r.whatsapp_after.kind)
