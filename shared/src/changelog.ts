@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.325.1',
+    date: '2026-12-09',
+    title: 'The desk quote switch moves, and keeps your place',
+    what: "On a desk, the Edit and Client switch on a quote now slides to the side you press rather than jumping, the buttons beside it tuck away as the other side's come out, and the page gives way and comes in from the same direction. The switch stays under your pointer when you press it, however far down the quote you are, so you can go back and forth to check something; and each side keeps its place, so back on Edit you are at the line you were changing. With reduced motion switched on, nothing slides and the two sides fade.",
+    prs: [581],
+    adrs: [264],
+  },
+  {
     version: '1.325.0',
     date: '2026-12-09',
     title: 'On a desk, the quote has the Edit and Client switch too',

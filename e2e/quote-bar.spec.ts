@@ -165,5 +165,24 @@ test('on a phone the quote bar turns between Edit and Client with one press, and
   await expect(whole.getByLabel('Line 1: how many')).toBeHidden()
   await sides.getByRole('button', { name: 'Edit' }).click()
   await expect(whole.getByLabel('Line 1: how many')).toBeVisible()
+  await expect(strip.getByRole('button', { name: 'Add kit', exact: true })).toBeVisible()
+  // The switch stays under the pointer that pressed it, and each side keeps its place (ADR 0264). In a window short enough for
+  // the strip to be stuck to the top, a press leaves the switch where it was; Client starts from its top under the strip, and
+  // back on Edit the page is where it was left.
+  await desk.setViewportSize({ width: 1280, height: 360 })
+  await whole.getByRole('button', { name: 'Add crew' }).last().scrollIntoViewIfNeeded()
+  await desk.evaluate(() => window.scrollBy(0, 40))
+  const switchTop = async () => Math.round((await sides.boundingBox())!.y)
+  const left = { y: await desk.evaluate(() => Math.round(window.scrollY)), top: await switchTop() }
+  await sides.getByRole('button', { name: 'Client' }).click()
+  const deskSent = whole.getByRole('group', { name: 'The quote as the client gets it' })
+  await expect(deskSent).toBeVisible()
+  expect(await switchTop()).toBe(left.top)
+  await expect(deskSent.getByText('This is what the client gets.')).toBeInViewport()
+  await sides.getByRole('button', { name: 'Edit' }).click()
+  await expect(whole.getByLabel('Line 1: how many')).toBeAttached()
+  await expect(deskSent).toHaveCount(0)
+  expect(await switchTop()).toBe(left.top)
+  expect(await desk.evaluate(() => Math.round(window.scrollY))).toBe(left.y)
   await desk.context().close()
 })
