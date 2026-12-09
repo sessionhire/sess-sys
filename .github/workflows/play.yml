@@ -8,10 +8,8 @@ name: Android app for Google Play
 #
 # The upload key and its password are only in the repository's secrets
 # (ANDROID_UPLOAD_KEY_B64, the key file as base64, and
-# ANDROID_UPLOAD_KEY_PASSWORD); neither is in the code. A run that finds
-# the password but no key makes a new key, locked with that password, and
-# offers it as a one-day download to be put into the secrets; every run
-# after that signs with it.
+# ANDROID_UPLOAD_KEY_PASSWORD); neither is in the code, and no run ever
+# offers the key as a download. A run without them (a fork) signs nothing.
 on:
   push:
     branches: [main]
@@ -55,23 +53,9 @@ jobs:
             keytool -list -keystore app/android/upload-key.p12 -storetype PKCS12 -storepass:env ANDROID_UPLOAD_KEY_PASSWORD -alias upload > /dev/null
             echo "state=ready" >> "$GITHUB_OUTPUT"
           else
-            echo "state=make" >> "$GITHUB_OUTPUT"
+            echo "ANDROID_UPLOAD_KEY_PASSWORD is in the secrets but ANDROID_UPLOAD_KEY_B64, the key itself, is not: nothing to sign with." >> "$GITHUB_STEP_SUMMARY"
+            echo "state=none" >> "$GITHUB_OUTPUT"
           fi
-
-      # Once only. The private key never leaves this file, and the file opens only with the password in the secrets.
-      - name: Make the upload key
-        if: steps.key.outputs.state == 'make'
-        run: |
-          keytool -genkeypair -keystore "$RUNNER_TEMP/upload-key.p12" -storetype PKCS12 -alias upload \
-            -keyalg RSA -keysize 2048 -validity 10950 -dname "CN=Session Hire, O=Session Hire, C=IE" \
-            -storepass:env ANDROID_UPLOAD_KEY_PASSWORD -keypass:env ANDROID_UPLOAD_KEY_PASSWORD
-          echo "Made a new upload key. Download upload-key below, put the file into the repository's secrets as ANDROID_UPLOAD_KEY_B64 (base64), keep a copy somewhere safe, and run this again to get a signed app." >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v4
-        if: steps.key.outputs.state == 'make'
-        with:
-          name: upload-key
-          path: ${{ runner.temp }}/upload-key.p12
-          retention-days: 1
 
       - uses: actions/setup-node@v4
         if: steps.key.outputs.state == 'ready'
