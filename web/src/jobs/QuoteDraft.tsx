@@ -45,6 +45,10 @@ import {
   DEFAULT_VALID_DAYS,
   depositCents,
   validUntil,
+  quoteContact,
+  venueLabel,
+  spanLabel,
+  paymentTermsLine,
   packageIncludes,
   extrasFor,
   deliveryFor,
@@ -91,7 +95,7 @@ import { changeLine, checkLine, num, sameLine, toDraft, type LineDraft } from '.
 import { matchKitToQuote } from './Kit.tsx'
 import { GroupDiscount, KitNote, LastCharged, lastOf, LineEditor, linesShort, LineSummary, rmsNames, ScreenRow, UnitBox } from './QuoteLine.tsx'
 import { OrderedList } from './BoardOrder.tsx'
-import { Totals } from './QuoteSheet.tsx'
+import { Lines, Totals } from './QuoteSheet.tsx'
 import { Amending } from './QuoteRecords.tsx'
 import { ProductSheet } from '../stock/ProductSheet.tsx'
 import { NewProductSheet } from '../stock/NewProductSheet.tsx'
@@ -99,7 +103,7 @@ import type { ScreenDraft } from './ScreenBuilder.tsx'
 import { ScreenSheet } from './ScreenSheet.tsx'
 import type { ScreenSet } from './screenLines.ts'
 import { SendQuote } from './QuoteEmail.tsx'
-import { setDraftSend, takeAskToSend, type QuoteAdd } from './quoteSend.ts'
+import { setDraftSend, takeAskToSend, useQuoteMode, type QuoteAdd } from './quoteSend.ts'
 import { serverUrl } from '../server.ts'
 import { useQuotesByEmailKnown } from '../MailboxCard.tsx'
 import { PackageEditor, type PackageStart } from './Packages.tsx'
@@ -387,6 +391,7 @@ export function Draft({ q, view, job, onPrint, printing }: { q: QuoteView; view:
   const openLine = (id: string | undefined, focus: 'what' | 'price' = 'what', cost = false) => {
     // An LED screen's own line is changed in its builder (ADR 0207): its counts are worked out, not typed.
     if (id && lines.some((l) => l.id === id && l.screen)) return setScreening({ was: id })
+    if (id) setMode('edit')
     if (open && open !== id) touch(open)
     setFocusField(focus)
     setWantCost(cost)
@@ -449,6 +454,29 @@ export function Draft({ q, view, job, onPrint, printing }: { q: QuoteView; view:
   const problem = parsed[faultAt]?.fault?.why ?? (termKey ? termProblems[termKey] : undefined)
   const problemKey = faultAt >= 0 ? lines[faultAt]!.id : termKey
   const problemShown = problemKey !== undefined && touched.has(problemKey)
+  // Whether it opened with no lines, so the quote bar starts on Edit while it's built (ADR 0261). Taken again for another
+  // version or job, as the same draft is drawn for the next one opened.
+  const openedAs = useRef({ id: q.id, empty: q.lines.length === 0 })
+  if (openedAs.current.id !== q.id) openedAs.current = { id: q.id, empty: q.lines.length === 0 }
+  const fromEmpty = openedAs.current.empty
+  // On a phone the page follows the side the quote bar has out (ADR 0262): Edit is the lines, the ways to add and the terms;
+  // Client is the quote as the client gets it, read only, with Send under it. Whatever leads to a line or a term brings Edit
+  // out first, and a Send brings Client, so neither is ever a press into something hidden. A desk has both at once.
+  const [mode, setMode] = useQuoteMode(job.id, lines.length > 0 && !problem && !fromEmpty ? 'client' : 'edit')
+  const clientSide = phone && mode === 'client' && lines.length > 0
+  const sendAway = phone && !clientSide && lines.length > 0
+  const toContact = job.client ? quoteContact(job.client.contacts, q.forName) : undefined
+  const toEmail = toContact && 'email' in toContact && typeof toContact.email === 'string' ? toContact.email : undefined
+  // A side brought out further down the page than it's long starts from its top.
+  const sideWas = useRef(clientSide)
+  useEffect(() => {
+    if (sideWas.current === clientSide) return
+    sideWas.current = clientSide
+    if (under.current && under.current.getBoundingClientRect().top < 0) glideTo(under.current)
+  }, [clientSide])
+  useEffect(() => {
+    if (lines.length === 0) setMode('edit')
+  }, [lines.length === 0])
   const termErr = (k: TermKey) => (touched.has(k) ? termProblems[k] : undefined)
   const bad = (k: TermKey) => (termErr(k) ? { 'aria-invalid': true, 'aria-describedby': `${termIds}-${k}` } : {})
   const termNote = (k: TermKey, hint: ReactNode) => {
@@ -1023,6 +1051,15 @@ export function Draft({ q, view, job, onPrint, printing }: { q: QuoteView; view:
   // "Not saved yet" leads to what stops it: the line opens, or the terms field takes the focus, and its fault is said.
   const goToProblem = () => {
     if (problemKey === undefined) return
+    // From the Client side, Edit comes out first and the problem is gone to once it's drawn.
+    if (clientSide) {
+      setMode('edit')
+      return void requestAnimationFrame(showProblem)
+    }
+    showProblem()
+  }
+  const showProblem = () => {
+    if (problemKey === undefined) return
     touch(problemKey)
     if (faultAt >= 0) {
       if (open !== problemKey) return openLine(problemKey)
@@ -1046,6 +1083,7 @@ export function Draft({ q, view, job, onPrint, printing }: { q: QuoteView; view:
     if (toFoot && sendHead.current) glideTo(sendHead.current, { mark: sendHead.current })
   }, [toFoot])
   const send = () => {
+    setMode('client')
     if (canEmail) {
       if (beforeItGoes.length) setFree('email')
       else setSending('email')
@@ -1103,11 +1141,6 @@ export function Draft({ q, view, job, onPrint, printing }: { q: QuoteView; view:
     setToAdd((n) => n + 1)
   }
   const net = money(totals.net)
-  // Whether it opened with no lines, so the quote bar starts on Edit while it's built (ADR 0261). Taken again for another
-  // version or job, as the same draft is drawn for the next one opened.
-  const openedAs = useRef({ id: q.id, empty: q.lines.length === 0 })
-  if (openedAs.current.id !== q.id) openedAs.current = { id: q.id, empty: q.lines.length === 0 }
-  const fromEmpty = openedAs.current.empty
   useEffect(() => {
     setDraftSend(
       job.id,
@@ -1269,6 +1302,56 @@ export function Draft({ q, view, job, onPrint, printing }: { q: QuoteView; view:
           <h2>Version {q.version}</h2>
           <QuotePill q={q} />
         </header>
+        {clientSide && (
+          <div className="quote-client" role="group" aria-label="The quote as the client gets it">
+            <p className="hint">
+              This is what the client gets. To change anything,{' '}
+              <button type="button" className="link" onClick={() => setMode('edit')}>
+                go back to Edit
+              </button>
+              .
+            </p>
+            <dl className="quote-to">
+              {job.client && (
+                <div>
+                  <dt>To</dt>
+                  <dd>
+                    {toContact && <b>{toContact.name}</b>}
+                    <span>{job.client.name}</span>
+                    {toEmail && <span className="muted">{toEmail}</span>}
+                  </dd>
+                </div>
+              )}
+              <div>
+                <dt>For</dt>
+                <dd>
+                  <b>{job.name}</b>
+                  {job.venue && <span>{venueLabel(job.venue)}</span>}
+                  {job.span && <span className="muted">{spanLabel(job.span)}</span>}
+                </dd>
+              </div>
+            </dl>
+            <p className="quote-facts">
+              Quote {nextNumber} · Valid until {dayLabel(validUntil(q, today))} if sent today
+            </p>
+            <Lines lines={q.lines} />
+            <Totals totals={q.totals} agreed={q.agreedCents != null} lines={q.lines} />
+            {q.depositPct ? (
+              <p className="quote-client-term">
+                A deposit of {pctWord(q.depositPct)}, <b>{money(depositCents(q.totals.gross, q.depositPct))}</b>, confirms the booking.
+              </p>
+            ) : null}
+            {paymentTermsLine(job.client?.paymentTerms) && <p className="quote-client-term">{paymentTermsLine(job.client?.paymentTerms)}</p>}
+            {q.notes && (
+              <div className="quote-client-notes">
+                <h3 className="quote-subhead">Notes</h3>
+                <p className="notes">{q.notes}</p>
+              </div>
+            )}
+            <p className="hint">The PDF has this on your letterhead, with your terms and how to pay.</p>
+          </div>
+        )}
+        <div className="quote-edit" hidden={clientSide}>
         <Amending q={q} versions={view.money.quotesOf(job.id)} />
         {/* What it comes to, in view while the lines are changed below, with what needs a look: each a way to the first such line. */}
         <div className="quote-summary" role="group" aria-label="What it comes to">
@@ -1608,9 +1691,11 @@ export function Draft({ q, view, job, onPrint, printing }: { q: QuoteView; view:
               Same days for all kit…
             </button>
           ))}
+        </div>
       </section>
 
       <section className="card quote-side">
+        <div className="quote-edit" hidden={clientSide}>
         <h3 className="quote-head group">Terms</h3>
         {/* Open while a term needs putting right, so what stops the quote saving is never folded away. */}
         {!(termsOpen || termKey) ? (
@@ -1745,8 +1830,9 @@ export function Draft({ q, view, job, onPrint, printing }: { q: QuoteView; view:
         </label>
 
         <Totals totals={totals} agreed={agreedCents !== null} />
+        </div>
 
-        <h3 className="quote-head group" ref={sendHead}>
+        <h3 className="quote-head group" ref={sendHead} hidden={sendAway}>
           Send
         </h3>
         <Refusal error={error} />
@@ -1759,6 +1845,16 @@ export function Draft({ q, view, job, onPrint, printing }: { q: QuoteView; view:
           ) : (
             <p className="hint">Line {faultAt + 1} isn't finished, so it isn't saved. The rest is.</p>
           ))}
+        {/* On a phone's Edit side the Send is away with the Client side (ADR 0262): kept as it stands, and said where it is. */}
+        {sendAway && (
+          <p className="hint">
+            Sending, the PDF and the client’s answer are on the Client side.{' '}
+            <button type="button" className="link" onClick={() => setMode('client')}>
+              See it as the client gets it
+            </button>
+          </p>
+        )}
+        <div className="quote-edit" hidden={sendAway}>
         {saved && q.lines.length > 0 && sending === 'email' ? (
           <SendQuote q={q} onSent={() => setSending(undefined)} onCancel={() => setSending(undefined)} />
         ) : (
@@ -1887,6 +1983,7 @@ export function Draft({ q, view, job, onPrint, printing }: { q: QuoteView; view:
             )}
           </>
         )}
+        </div>
       </section>
     </form>
     {looking && <ProductSheet view={view} id={looking} onClose={() => setLooking(undefined)} />}

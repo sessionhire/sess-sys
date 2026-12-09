@@ -54,6 +54,16 @@ test('on a phone the quote bar turns between Edit and Client with one press, and
   await expect(next.getByRole('button', { name: 'Add crew' })).toHaveCount(0)
   // Its Send is the strip's Send drawn once, in the foot.
   await expect(draft.getByRole('button', { name: 'Generate PDF' })).toBeHidden()
+  // The page follows the side (ADR 0262). Client is the quote as the client gets it, read only, with Send and its ways under it.
+  const asSent = draft.getByRole('group', { name: 'The quote as the client gets it' })
+  await expect(asSent).toContainText('PA system')
+  await expect(asSent).toContainText('€615.00')
+  await expect(asSent).toContainText(`Bar ${id}`)
+  await expect(draft.getByRole('heading', { name: 'Send' })).toBeVisible()
+  await expect(draft.getByRole('button', { name: 'Mark accepted…' })).toBeVisible()
+  await expect(draft.getByLabel('Line 1: how many')).toBeHidden()
+  await expect(draft.getByRole('group', { name: 'Add to the quote' })).toBeHidden()
+  await expect(draft.getByLabel('Notes for the client')).toBeHidden()
 
   // One press brings Edit out; the Send goes away with Client, and the round button now shows the person for Client.
   await next.getByRole('button', { name: 'Edit: add kit, crew and more' }).click()
@@ -62,6 +72,13 @@ test('on a phone the quote bar turns between Edit and Client with one press, and
   await expect(next.getByRole('button', { name: 'More to add' })).toBeVisible()
   await expect(next.getByRole('button', { name: 'Generate PDF' })).toHaveCount(0)
   await expect(next.getByRole('button', { name: 'Download PDF' })).toHaveCount(0)
+  // Edit is the lines, the ways to add and the terms; the Send is away with Client, and the page says where.
+  await expect(draft.getByLabel('Line 1: how many')).toBeVisible()
+  await expect(draft.getByLabel('Notes for the client')).toBeVisible()
+  await expect(asSent).toHaveCount(0)
+  await expect(draft.getByRole('heading', { name: 'Send' })).toBeHidden()
+  await expect(draft.getByRole('button', { name: 'Mark accepted…' })).toBeHidden()
+  await expect(draft).toContainText('Sending, the PDF and the client’s answer are on the Client side.')
 
   // Add kit opens the kit picker at the foot of the lines, where its own button opens it, and the line goes on the quote.
   await next.getByRole('button', { name: 'Add kit', exact: true }).click()
@@ -85,6 +102,23 @@ test('on a phone the quote bar turns between Edit and Client with one press, and
   await next.getByRole('button', { name: 'Client: send the quote and its PDF' }).click()
   await expect(next.getByRole('button', { name: 'Generate PDF' })).toBeVisible()
   await expect(next.getByRole('button', { name: 'Add kit', exact: true })).toHaveCount(0)
+  await expect(asSent).toContainText(`Bar mic ${id}`)
+  // The page has its own way to each side, and the bar goes with it.
+  await asSent.getByRole('button', { name: 'go back to Edit' }).click()
+  await expect(next.getByRole('button', { name: 'Add kit', exact: true })).toBeVisible()
+  await draft.getByRole('button', { name: 'See it as the client gets it' }).click()
+  await expect(next.getByRole('button', { name: 'Generate PDF' })).toBeVisible()
+  await expect(asSent).toBeVisible()
+  // What the Send finds to look at leads to its line, on Edit.
+  await next.getByRole('button', { name: 'Edit: add kit, crew and more' }).click()
+  await draft.getByLabel(/^Line 1: price/).fill('')
+  await draft.getByLabel(/^Line 1: price/).blur()
+  await expect(next).toContainText('Saved')
+  await next.getByRole('button', { name: 'Client: send the quote and its PDF' }).click()
+  await next.getByRole('button', { name: 'Generate PDF' }).click()
+  await draft.getByRole('button', { name: 'Look first' }).click()
+  await expect(next.getByRole('button', { name: 'Add kit', exact: true })).toBeVisible()
+  await expect(asSent).toHaveCount(0)
 
   // A quote built from nothing starts on Edit once its first line is in.
   await ready(office, `#jobs/new-${id}/quote`)
@@ -102,5 +136,10 @@ test('on a phone the quote bar turns between Edit and Client with one press, and
   await ready(desk, `#jobs/job-${id}/quote`)
   await expect(desk.getByRole('region', { name: 'Next' }).getByRole('button', { name: 'Generate PDF' })).toBeVisible()
   await expect(desk.getByRole('button', { name: 'Edit: add kit, crew and more' })).toHaveCount(0)
+  // And the page has both at once: the lines and the Send.
+  const whole = desk.getByRole('form', { name: 'Version 1, a draft' })
+  await expect(whole.getByLabel('Line 1: how many')).toBeVisible()
+  await expect(whole.getByRole('heading', { name: 'Send' })).toBeVisible()
+  await expect(whole.getByRole('group', { name: 'The quote as the client gets it' })).toHaveCount(0)
   await desk.context().close()
 })

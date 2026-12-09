@@ -160,15 +160,17 @@ test('before a quote goes it says what to look at, and a quote whose prices ran 
   await expect(draft.locator('.save-state')).toHaveText('Saved')
 
   const sentOn = new Date(Date.now() - 40 * 86_400_000).toISOString().slice(0, 10)
+  // Built from nothing on a phone, the quote is on Edit until its Client side is brought out, where the Send is (ADR 0261, 0262).
+  await office.getByRole('region', { name: 'Next' }).getByRole('button', { name: 'Client: send the quote and its PDF' }).click()
   await draft.getByLabel('Sent to the client on').fill(sentOn)
   if (process.env.SHOTS_DIR) await draft.locator('section').filter({ has: office.getByRole('heading', { name: 'Send', exact: true }) }).screenshot({ path: `${process.env.SHOTS_DIR}/quote-send-section-email-off.png` })
-  // Built from nothing on a phone, the quote bar is on Edit until its Client side is brought out (ADR 0261).
-  await office.getByRole('region', { name: 'Next' }).getByRole('button', { name: 'Client: send the quote and its PDF' }).click()
   await office.getByRole('region', { name: 'Next' }).getByRole('button', { name: 'Generate PDF' }).click()
   const ask = draft.locator('.before-it-goes')
   await expect(ask).toContainText("Before it goes: No travel for the crew: the venue isn't on the map, so the distance isn't known.")
   await ask.getByRole('button', { name: 'Look first' }).click()
   await expect(draft.getByRole('button', { name: /^No travel/ })).toHaveAttribute('aria-expanded', 'true')
+  // Looking took the page to Edit, where the row is; the Send is back on Client.
+  await office.getByRole('region', { name: 'Next' }).getByRole('button', { name: 'Client: send the quote and its PDF' }).click()
   await office.getByRole('region', { name: 'Next' }).getByRole('button', { name: 'Generate PDF' }).click()
   await ask.getByRole('button', { name: 'Get the PDF anyway' }).click()
   const records = office.getByRole('region', { name: 'What happened' })
@@ -227,6 +229,8 @@ test('a finished quote is sent from Next: the email to the client with the PDF o
   await next.getByRole('button', { name: 'Send: 1 line to finish' }).click()
   await draft.getByLabel('Line 1: what').fill('PA for the awards')
   await expect(draft.locator('.save-state')).toHaveText('Saved')
+  // The line was on Edit, so the press took the page there; the Send is back on Client.
+  await next.getByRole('button', { name: 'Client: send the quote and its PDF' }).click()
 
   // Whole, Next is Send quote, the page's one red, with the PDF to download beside it.
   await expect(next.getByRole('button', { name: 'Send quote' })).toBeVisible()

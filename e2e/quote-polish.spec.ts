@@ -104,6 +104,8 @@ test('a long draft on a phone opens folded to its groups, and picking kit there 
   await push(request, id, job(id, `Festival ${id}`, lines))
   const office = await (await browser.newContext({ viewport: phoneSize })).newPage()
   await ready(office, `#jobs/job-${id}/quote`)
+  // A finished draft opens on its Client side on a phone (ADR 0262): the lines are on Edit.
+  await office.getByRole('region', { name: 'Next' }).getByRole('button', { name: 'Edit: add kit, crew and more' }).click()
   const draft = office.getByRole('form', { name: 'Version 1, a draft' })
 
   // Each group is its title, how many lines and what they come to; a tap opens it.
