@@ -747,6 +747,8 @@ export const crewHandlers: { [N in CrewCommand]: Handler<N> } = {
     const person = await getPerson(ctx.tx, a.personId)
     if (!person) throw new Refused({ code: 'not-found', message: 'That person no longer exists.' })
     if (person.archived) throw new Refused({ code: 'conflict', message: `${person.name} has been archived. Bring them back on the Crew tab to offer them work.` })
+    // A rate set for them is set by someone who reads rates (ADR 0046, ADR 0266).
+    if (a.dayRateCents !== undefined) refuseRates(ctx)
     const offers = await offersForCall(ctx.tx, call.id)
     const live = offers.find((o) => o.personId === person.id && !OVER.includes(o.status))
     if (live) throw new Refused({ code: 'conflict', message: `${person.name} already has this offer (${live.status}).` })
@@ -769,10 +771,20 @@ export const crewHandlers: { [N in CrewCommand]: Handler<N> } = {
     // the office can take a wrong pick back with Undo and nobody is sent a cancellation for it. The offer is made at once.
     // A few seconds more here than the panel offers Undo, so one pressed at the last moment still arrives in time.
     await ctx.tx.query(
-      `INSERT INTO offers (id, call_id, person_id, status, days, day_rate_cents, override, goes_at)
-       VALUES ($1, $2, $3, 'offered', $4, $5, $6, now() + make_interval(secs => $7))`,
-      // At the call's rate, or the person's own where it's above it (ADR 0167): what they're offered is what they're paid.
-      [a.id, call.id, person.id, JSON.stringify(days), offerRateFor(call.dayRateCents, person, await ownShareOn(ctx.tx, call.phase)), a.override, OFFER_WAIT_SECONDS + OFFER_WAIT_GRACE_SECONDS]
+      `INSERT INTO offers (id, call_id, person_id, status, days, day_rate_cents, override, goes_at, grade)
+       VALUES ($1, $2, $3, 'offered', $4, $5, $6, now() + make_interval(secs => $7), $8)`,
+      // At the rate the office set for them (ADR 0266), or else the call's, or the person's own where it's above it (ADR 0167):
+      // what they're offered is what they're paid.
+      [
+        a.id,
+        call.id,
+        person.id,
+        JSON.stringify(days),
+        a.dayRateCents !== undefined ? a.dayRateCents : offerRateFor(call.dayRateCents, person, await ownShareOn(ctx.tx, call.phase)),
+        a.override,
+        OFFER_WAIT_SECONDS + OFFER_WAIT_GRACE_SECONDS,
+        a.grade ?? null,
+      ]
     )
     // On WhatsApp too, once the office sends offers there and this person hasn't turned them off (ADR 0125): queued with
     // the offer, so it goes only if the offer is made, and sent by the server once its wait is over, never holding the office up.

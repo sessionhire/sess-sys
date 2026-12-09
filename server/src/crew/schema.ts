@@ -409,6 +409,9 @@ const MIGRATIONS: string[] = [
   // When someone who'd said yes was asked again, as their call moved to days they never answered for (ADR 0260). Their own
   // invite for a day they'd said yes to then goes out afresh, so the old Yes doesn't stand on it. Cleared by their answer.
   `ALTER TABLE offers ADD COLUMN IF NOT EXISTS asked_again_at timestamptz;`,
+  // The grade someone is on a role at for one job (ADR 0266), 1 Trainee to 5 Lead, set by the office as it offers; none is
+  // not set. The office's own, so never sent to crew.
+  `ALTER TABLE offers ADD COLUMN IF NOT EXISTS grade smallint CHECK (grade BETWEEN 1 AND 5);`,
 ]
 
 export const CREW: Module = { versionTable: 'crew_schema_version', migrations: MIGRATIONS }

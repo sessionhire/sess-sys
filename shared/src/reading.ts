@@ -179,7 +179,11 @@ export function callAsRead(c: CrewCall, r: Reading): CrewCall {
 /** An offer or booking as this reader is sent it: both rates left out unless they read its call's, or it's their own. */
 export function offerAsRead(o: Offer, r: Reading, callDepartment?: string | null): Offer {
   const read = notesAsRead(o, r)
-  return readsRatesIn(r, callDepartment) || o.personId === r.personId ? read : { ...read, dayRateCents: null, counterRateCents: null, rateHidden: true }
+  const rated = readsRatesIn(r, callDepartment) || o.personId === r.personId ? read : { ...read, dayRateCents: null, counterRateCents: null, rateHidden: true }
+  // The grade they're on it at goes with the grades (ADR 0266): a reader who isn't sent people's grades, them included, isn't sent it.
+  if (readsEverything(r) || (r.details ?? 'all') === 'all' || rated.grade === undefined) return rated
+  const { grade: _, ...rest } = rated
+  return rest
 }
 
 /**
