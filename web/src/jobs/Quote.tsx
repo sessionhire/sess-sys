@@ -34,6 +34,9 @@ import { Empty } from '../Empty.tsx'
 import { Heading } from '../Icon.tsx'
 import { client } from '../sync.ts'
 import { useToday } from '../view.ts'
+import { inApp } from '../native.ts'
+import { usePrintSheet } from '../printing.ts'
+import { serverUrl } from '../server.ts'
 import { QuotePill } from './QuoteStatus.tsx'
 import { MarginWords } from './QuoteLine.tsx'
 import { Lines, QuoteSheet, QuoteSheetPage, Totals } from './QuoteSheet.tsx'
@@ -84,7 +87,9 @@ export function QuotePart({ view, job }: { view: View; job: JobView }) {
   const m = view.money
   const versions = m.quotesOf(jobId)
   const [picked, setPicked] = useState<string>()
-  const [printing, setPrinting] = useState(false)
+  // Printed in the press itself, or by the iPhone app's own print (Colly, 9 December 2026: on an iPhone it spun and never printed).
+  const sheet = usePrintSheet()
+  const printing = !!sheet.printing
   const [composing, setComposing] = useState<string>()
   // The versions printed here since the page opened: one sent today and not printed yet keeps Print as its one red press
   // (audit of the quote flow, 8 November 2026, finding 14), since getting it to the client comes before their answer.
@@ -92,24 +97,27 @@ export function QuotePart({ view, job }: { view: View; job: JobView }) {
   const shownId = useRef<string | undefined>(undefined)
   // The file a browser offers to save the PDF as is the tab's title: the quote's, as the emailed PDF is named, while it prints (ADR 0139).
   const fileName = useRef('')
-  useEffect(() => {
-    if (!printing) return
+  const keptTitle = useRef<string | undefined>(undefined)
+  const printQuote = () => {
     const id = shownId.current
-    const title = document.title
+    keptTitle.current ??= document.title
     if (fileName.current) document.title = fileName.current
     const done = () => {
-      document.title = title
-      setPrinting(false)
+      if (keptTitle.current !== undefined) document.title = keptTitle.current
+      keptTitle.current = undefined
       if (id) setPrinted((was) => new Set(was).add(id))
     }
-    addEventListener('afterprint', done)
-    const frame = requestAnimationFrame(() => print())
-    return () => {
-      cancelAnimationFrame(frame)
+    addEventListener('afterprint', done, { once: true })
+    void sheet.press().then((ok) => {
+      if (!inApp()) return
       removeEventListener('afterprint', done)
-      document.title = title
-    }
-  }, [printing])
+      if (ok) return done()
+      if (keptTitle.current !== undefined) document.title = keptTitle.current
+      keptTitle.current = undefined
+      // A copy of the app that can't print yet: the quote's PDF, as the server makes it, which the app opens to print or share.
+      if (id) open(serverUrl(`/api/quotes/${encodeURIComponent(id)}/pdf`), '_blank')
+    })
+  }
   const today = useToday()
   // Send by email only while the mailbox can send (audit, 5 November 2026, finding 49).
   const byEmail = useQuotesByEmail(m)
@@ -168,7 +176,7 @@ export function QuotePart({ view, job }: { view: View; job: JobView }) {
       {!q ? (
         <FirstQuote view={view} job={job} plain={onTheJob} />
       ) : q.status === 'draft' ? (
-        <Draft key={q.id} q={q} view={view} job={job} onPrint={() => setPrinting(true)} printing={printing} />
+        <Draft key={q.id} q={q} view={view} job={job} onPrint={printQuote} />
       ) : (
         <>
           <section className="card" aria-label={`Version ${q.version}`}>
@@ -199,7 +207,7 @@ export function QuotePart({ view, job }: { view: View; job: JobView }) {
                     {bounced ? 'Fix address and resend' : q.emails.length ? 'Send again' : 'Email quote'}
                   </button>
                 )}
-                <button type="button" className={plainSend || (byEmail && q.latest && !q.emails.length) ? undefined : 'primary'} onClick={() => setPrinting(true)} aria-busy={printing || undefined}>
+                <button type="button" className={plainSend || (byEmail && q.latest && !q.emails.length) ? undefined : 'primary'} onClick={printQuote}>
                   Print or save PDF
                 </button>
                 {q.latest && !settled && <NewVersion q={q} onMade={setPicked} />}

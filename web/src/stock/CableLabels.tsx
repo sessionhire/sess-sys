@@ -188,7 +188,7 @@ export function CableLabels({ m }: { m: ModelView }) {
   const [showLength, setShowLength] = useState(true)
   const colour = colourForLength(length, office.cableColours)
   const [count, setCount] = useState('2')
-  const [printing, setPrinting] = usePrinting()
+  const [printing, startPrint] = usePrinting()
   const remember = (next: Partial<Saved>) => {
     try {
       localStorage.setItem(KEY, JSON.stringify({ layout, code: kind, colour: inColour, ...next }))
@@ -308,7 +308,7 @@ export function CableLabels({ m }: { m: ModelView }) {
         {said && <CableLabel s={says} layout={layout} />}
       </div>
       <p className="hint">Print at actual size, not fitted to the page.</p>
-      <button type="button" className="primary" disabled={!said || !many || printing} onClick={() => setPrinting(true)}>
+      <button type="button" className="primary" disabled={!said || !many} onClick={startPrint}>
         {`Print ${plural(many || 0, 'label')}` + (code ? '' : ' without a code')}
       </button>
       {printing && (

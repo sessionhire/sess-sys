@@ -1,5 +1,6 @@
 import { acrossFor, RACK_ACROSS_LABELS, RACK_SIDE_LABELS, TAPE_COLOUR_LABELS, TAPE_COLOUR_SWATCHES, unitsAt, type RackView, type SlotView, nameWithLength, shownName } from '@sh/shared'
-import { useEffect, useState, type CSSProperties } from 'react'
+import { type CSSProperties } from 'react'
+import { usePrintSheet } from '../printing.ts'
 import { createPortal } from 'react-dom'
 import { Groups } from './RackDesigner.tsx'
 import { holderName, holdersIn } from './rack-look.ts'
@@ -129,21 +130,10 @@ export function RackSheet({ r }: { r: RackView }) {
 
 /** The button that prints it, with the sheet put on the page only while it prints. */
 export function PrintRackSheet({ r }: { r: RackView }) {
-  const [printing, setPrinting] = useState(false)
-  useEffect(() => {
-    if (!printing) return
-    const done = () => setPrinting(false)
-    addEventListener('afterprint', done)
-    // Once the sheet is on the page.
-    const frame = requestAnimationFrame(() => print())
-    return () => {
-      cancelAnimationFrame(frame)
-      removeEventListener('afterprint', done)
-    }
-  }, [printing])
+  const { printing, press } = usePrintSheet()
   return (
     <>
-      <button type="button" onClick={() => setPrinting(true)} disabled={printing || r.slots.length === 0}>
+      <button type="button" onClick={() => void press()} disabled={r.slots.length === 0}>
         Print rack sheet
       </button>
       {printing && createPortal(<RackSheet r={r} />, document.body)}
