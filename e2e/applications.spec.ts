@@ -19,8 +19,9 @@ test('applying on the Apply page, then taken on or turned down under Crew › Ap
   // By the keyboard, as the long Company tab can still move under a pointer while its pictures load.
   const on = card.getByRole('switch', { name: /Take applications/ })
   await expect(on).not.toBeChecked()
-  await on.focus()
-  await office.keyboard.press('Space')
+  // Focus and the key in one step: a screen that has just landed moves focus to its title a frame later, and a key pressed
+  // after that went to the title, not the switch (seen in the checks, 9 December 2026).
+  await on.press('Space')
   await expect(card.getByText(/On: anyone with the address can apply/)).toBeVisible()
 
   // Two people apply on their phones, each as a person would, taking their time over it.
@@ -152,8 +153,7 @@ test('applying on the Apply page, then taken on or turned down under Crew › Ap
   const off = office.getByRole('region', { name: 'Applications to join' })
   const offSwitch = off.getByRole('switch', { name: /Take applications/ })
   await expect(offSwitch).toBeChecked()
-  await offSwitch.focus()
-  await office.keyboard.press('Space')
+  await offSwitch.press('Space')
   await expect(off.getByText(/Off: the page says/)).toBeVisible()
   await expect(office.locator('.conn')).toHaveText('Up to date')
   await applicant.goto('/join')

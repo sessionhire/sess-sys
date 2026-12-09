@@ -28,11 +28,19 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
-    version: '1.321.1',
+    version: '1.322.1',
     date: '2026-12-09',
     title: 'Past gigs remember kit you didn\'t charge for',
     what: 'Starting a quote from a past gig already brings in the kit that actually went out, including anything the warehouse added at the pick list. Now kit the office left off that gig\'s quote (spares, say) says "Not charged last time" on the new quote\'s list, so you can decide again what to charge rather than it slipping in at the full price unnoticed.',
     prs: [534],
+  },
+  {
+    version: '1.322.0',
+    date: '2026-12-09',
+    title: "The iPhone app signs in through the phone's own sheet",
+    what: "Signing in from the iPhone app now uses the iPhone's own sign-in sheet: the phone asks once, Google's page comes up with only Cancel round it, and the sheet closes by itself as you land in the app. It used to open a Safari page with an address bar and buttons that looked like a web browser. Arrives with the next build on TestFlight; until then, and on Android, sign-in works as before.",
+    prs: [575],
+    adrs: [112],
   },
   {
     version: '1.321.0',
