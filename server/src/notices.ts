@@ -318,7 +318,14 @@ interface Giving {
 }
 
 /** Changes by one person to one job's tasks this close together are one hand-over: the Board sends a task at a time. */
-const ONE_HAND_OVER_MS = 2 * 60 * 1000
+export const ONE_HAND_OVER_MS = 2 * 60 * 1000
+
+/** "Quoting on Harbour Lights", "Quoting and Planning on Harbour Lights". */
+const stagesOn = (stages: readonly JobStage[], job: string) => `${inWords(stages.map((s) => STAGE_LABELS[s]))} on ${job}`
+
+/** What a stage given to someone says to them, in the bell and on their phone: "Yours now: Quoting on Harbour Lights, Tue 4 Mar". */
+export const yoursNow = (stages: readonly JobStage[], job: string, starts: string | null) =>
+  `Yours now: ${stagesOn(stages, job)}${starts ? `, ${dayLabel(starts, irishToday())}` : ''}`
 
 /**
  * A job's stage given to this person, or taken from them, by someone else, in the last month (Colly, 9 December 2026: "can a
@@ -361,9 +368,9 @@ export async function stageGivings(q: Queryable, person: string, user: string | 
     out.push({ id: r.id, folds: [], about: `jobStep:${r.project}.${r.step}`, say: '', key, since: at, stages: stage ? [stage] : [], to, taker: r.taker, name: r.name, starts: r.starts })
   }
   return out.map((g) => {
-    const what = `${inWords(g.stages.map((s) => STAGE_LABELS[s]))} on ${g.name}`
+    const what = stagesOn(g.stages, g.name)
     const say = g.to
-      ? `Yours now: ${what}${g.starts ? `, ${dayLabel(g.starts, irishToday())}` : ''}`
+      ? yoursNow(g.stages, g.name, g.starts)
       : g.taker
         ? `${what} is with ${g.taker} now`
         : `${what} is no longer yours`

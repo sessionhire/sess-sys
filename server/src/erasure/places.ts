@@ -328,6 +328,8 @@ export async function erasePerson(ctx: Ctx, personId: string, how: EraseHow): Pr
   await tx.query(`DELETE FROM link_lost WHERE person_id = $1`, [personId])
   // What went to them on WhatsApp (ADR 0125), with the number it went to.
   await tx.query(`DELETE FROM whatsapp_messages WHERE person_id = $1`, [personId])
+  // What went to their phone (ADR 0267), with the words it said.
+  await tx.query(`DELETE FROM push_sent WHERE person_id = $1`, [personId])
   Object.assign(values, { company_name: null, company_vat_number: null, company_cro_number: null, trades_as: null, vat_registered: null })
   // Their photo (ADR 0065): its file went on the list of files to delete with their documents' (queueFilesOf).
   Object.assign(values, { photo_key: null, photo_type: null, photo_bytes: null, photo_at: null })
@@ -446,6 +448,8 @@ async function eraseAccount(ctx: Ctx, userId: string) {
   await tx.query(`DELETE FROM achievements_seen WHERE user_id = $1`, [userId])
   // And their best scores at the hidden games (ADR 0237).
   await tx.query(`DELETE FROM game_scores WHERE user_id = $1`, [userId])
+  // And the phones it had the app on (ADR 0267).
+  await tx.query(`DELETE FROM push_devices WHERE user_id = $1`, [userId])
   await tx.query(`UPDATE users SET name = $2, email = '', picture = NULL, google_sub = 'erased:' || id, disabled = true WHERE id = $1`, [userId, ERASED_NAME])
   // The calendar connection names who connected it, by the account's name: devices are sent it again, and its earlier copies lose it.
   if (was.name !== ERASED_NAME) {

@@ -22,6 +22,7 @@ import { USE } from './use/schema.ts'
 import { TROPHIES } from './achievements/schema.ts'
 import { SUBHIRE } from './subhire/schema.ts'
 import { DEBRIEFS } from './debriefs/schema.ts'
+import { PUSH } from './push/schema.ts'
 
 /**
  * Every module's tables, in the order they are set up: crew calls refer to
@@ -41,10 +42,12 @@ import { DEBRIEFS } from './debriefs/schema.ts'
  * staff accounts and adds a column to the settings too. Which trophies
  * each person has been shown (ADR 0225) names accounts too. Suppliers
  * (ADR 0253) refer to nothing: a job's kit names them by name. Jobs'
- * debriefs (ADR 0257) name jobs and people, so come after both. The
+ * debriefs (ADR 0257) name jobs and people, so come after both. Phones
+ * for notifications (ADR 0267) name accounts and add a column to the
+ * settings, so they come after those. The
  * list of erasures (ADR 0027) refers to nothing, on purpose, and comes last.
  */
-export const MODULES: readonly Module[] = [CORE, PROJECTS, CREW, AUTH, CALENDAR, STOCK, LEAVE, OFFICE, DOCUMENTS, FINANCE, VEHICLES, STEPS, PURCHASES, RMS, ASSISTANT, TRACKERS, APPLICATIONS, USE, TROPHIES, SUBHIRE, DEBRIEFS, ERASURE]
+export const MODULES: readonly Module[] = [CORE, PROJECTS, CREW, AUTH, CALENDAR, STOCK, LEAVE, OFFICE, DOCUMENTS, FINANCE, VEHICLES, STEPS, PURCHASES, RMS, ASSISTANT, TRACKERS, APPLICATIONS, USE, TROPHIES, SUBHIRE, DEBRIEFS, PUSH, ERASURE]
 
 /** Set up or upgrade the whole database. */
 export async function migrateAll(db: Db) {

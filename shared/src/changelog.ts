@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.328.0',
+    date: '2026-12-09',
+    title: 'A job given to you, on your iPhone',
+    what: 'The iPhone app can now tell you when someone gives you a job\'s stage, even with the app closed: "Yours now: Quoting on Harbour Lights, Tue 4 Mar". Tapping it opens the job. The app asks once, after you sign in, whether it may show notifications. It sits behind a new switch, Admin › Connections › Phone notifications, which stays off until launch, so nothing is sent to anyone yet. "Send me a test" there sends one to your own phone only. A stage given on or taken back within a few seconds sends nothing, and whoever handed it over isn\'t told.',
+    prs: [589],
+    adrs: [267],
+  },
+  {
     version: '1.327.0',
     date: '2026-12-09',
     title: 'A grade and day rate for each person you offer a role to',
