@@ -509,3 +509,8 @@ body.native-scan #root { position: fixed; inset: var(--cam-band) 0 0 0; overflow
 .subhire-overview .spend-list li { display: flex; justify-content: space-between; align-items: baseline; gap: var(--ds-space-3); padding-top: var(--ds-space-2); border-top: 1px solid var(--line); }
 .subhire-overview .spend-list li:first-child { border-top: 0; padding-top: 0; }
 .subhire-overview .spend-list .amount { font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* Stock › Categories (ADR 0265): the name and its counts open the catalogue on it; Rename sits at the side. */
+.categories .category-row > a { flex: 1; min-width: 0; color: inherit; text-decoration: none; }
+.categories .category-row .ways { color: var(--muted); }
+.categories .rename-category { padding: 0 0 var(--group); }

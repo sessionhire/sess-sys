@@ -66,6 +66,7 @@ import { LongSubhireScreen, SubhireOverviewScreen } from './SubhireOverview.tsx'
 import { RacksScreen, sizeFrom, SizeFields, sizeTypedOf, suppliersOf, whoseFrom, WhoseFields, whoseTypedOf } from './Racks.tsx'
 import { PackagesScreen } from './Packages.tsx'
 import { EarningsScreen } from './Earnings.tsx'
+import { CategoriesScreen } from './Categories.tsx'
 import './stock.css'
 import { PLACES, STOCK, type Trail } from '../Up.tsx'
 import { StockViews } from '../Views.tsx'
@@ -91,7 +92,7 @@ import { LongOverdue, splitStillOut, StillOutRow } from './StillOut.tsx'
  * The company's vehicles are along the row too (#stock/vehicles), each on
  * #stock/vehicles/<id> (ADR 0047). Racks are along it too (#stock/racks, ADR 0074), and packages beside them
  * (#stock/packages, ADR 0116; once on Money's price list, which links across), what each product has earned
- * (#stock/earnings, ADR 0249), and the purchase list
+ * (#stock/earnings, ADR 0249), the products' categories, each renamed on every product in it (#stock/categories, ADR 0265), and the purchase list
  * (#stock/buy, each request on #stock/buy/<id>, a list brought in at #stock/buy/bring-in; ADR 0077); the suppliers we hire kit in
  * from (#stock/suppliers, each on #stock/suppliers/<id>, or ~<name> for a name with no details yet; ADR 0253), and every job's sub-hire
  * by where it's at (#stock/subhire, ADR 0256), with each sub-hire over several shows on #stock/subhire/<id> (ADR 0258).
@@ -115,6 +116,7 @@ export function StockScreen() {
   if (hash === '#stock/racks') return <RacksScreen view={view} />
   if (hash === '#stock/packages') return <PackagesScreen view={view} />
   if (hash === '#stock/earnings') return <EarningsScreen view={view} />
+  if (hash === '#stock/categories') return <CategoriesScreen view={view} />
   if (hash === '#stock/lengths') return <LengthTidyScreen view={view} />
   if (hash === '#stock/colours') return <ColourTidyScreen view={view} />
   if (hash === '#stock/buy') return <PurchasesScreen view={view} />

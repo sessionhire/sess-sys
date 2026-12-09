@@ -195,6 +195,14 @@ export const MENU: PlaceGroup[] = [
         about: 'Kit the crew ask to be bought, and their votes',
       },
       {
+        key: 'categories',
+        icon: 'kit',
+        href: '#stock/categories',
+        label: 'Categories',
+        about: 'The product categories, how many are in each, and renaming one',
+        reading: { unless: 'stock', about: 'The product categories, and how many are in each' },
+      },
+      {
         key: 'lengths',
         icon: 'cable',
         href: '#stock/lengths',

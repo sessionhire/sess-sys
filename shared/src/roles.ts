@@ -175,6 +175,8 @@ export const COMMAND_NEEDS: Record<CommandName, Ability> = {
   // Combining products (ADR 0231) changes stock, jobs, quotes and prices at once and can't be undone: the office's and directors'.
   'model.merge': 'settings',
   'model.notSame': 'settings',
+  // Renaming a category (ADR 0265) changes the products in it, as changing a product does.
+  'category.rename': 'stock',
   'asset.add': 'stock',
   'asset.update': 'stock',
   'asset.move': 'stock',

@@ -185,6 +185,8 @@ export function StockViews({ view, current }: { view: View; current: string }) {
         ...(mayMoney ? [{ key: 'earnings', href: '#stock/earnings', label: 'Earnings' }] : []),
       ]}
       more={[
+        // The products' categories, each renamed on every product in it at once (ADR 0265).
+        { key: 'categories', href: '#stock/categories', label: 'Categories' },
         { key: 'labels', href: '#stock/labels', label: 'Labels' },
         { key: 'count', href: '#stock/count', label: 'Counting', count: count(lists.counts.length) },
         { key: 'testing', href: '#stock/testing', label: 'Testing', count: count(lists['cant-go'].length) },

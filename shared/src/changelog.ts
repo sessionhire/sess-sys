@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.326.0',
+    date: '2026-12-09',
+    title: 'See and rename product categories',
+    what: "Stock › Categories lists every category the products are in, with how many products each holds and in which departments. Rename puts a typo right on every product in it at once, and Undo puts them back. Renamed to another category's name, the two become one, and a category written two ways, such as Microphones and microphones, says so and is put right the same way. Its name opens the catalogue on its products.",
+    prs: [0],
+    adrs: [265],
+  },
+  {
     version: '1.325.3',
     date: '2026-12-09',
     title: 'Print or save PDF works on an iPhone',

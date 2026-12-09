@@ -461,6 +461,8 @@ function describer(view: View): (m: Mutation) => string {
         return `Mark the product ${model(a.id)} as added by mistake`
       case 'model.merge':
         return `Combine ${several(a.from, model, 'products')} into ${model(a.id)}`
+      case 'category.rename':
+        return `Rename the category ${str(a.from, 'a category')} to ${str(a.to, 'another name')}`
       case 'model.notSame':
         return `Say ${model(a.id)} and ${model(a.other)} aren't the same product`
       case 'place.upsert':
