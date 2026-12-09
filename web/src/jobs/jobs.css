@@ -506,6 +506,15 @@ a.blk:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .quote-screen .quote-edit { display: contents; }
 .quote-screen .quote-edit[hidden], .quote-screen .quote-side > .quote-head[hidden] { display: none; }
 .quote-screen .quote-main > .quote-edit > button.link.quiet { justify-self: start; }
+/* The strip is away on a phone's Client side, where the quote bar carries what it comes to. */
+.quote-screen .quote-summary[hidden] { display: none; }
+/* A desk's switch between the sides (ADR 0263), a row of its own on the strip: the switch drawn as the Views are, the chosen side
+   filled in the ink, then that side's plain buttons. */
+.quote-screen .quote-sides { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-space-2) var(--ds-space-3); }
+.quote-screen .quote-side-switch { flex: none; overflow: visible; background: var(--ds-surface-inset); }
+.quote-screen .quote-side-switch button { flex: none; }
+.quote-screen .quote-sides > button, .quote-screen .quote-sides > .get-file button { margin-block: 0; }
+.quote-screen .quote-side-to { color: var(--muted); font-weight: 600; }
 /* The Client side's own Send, for when Next is something else: left out while the quote bar has the draft's Send. */
 :root:has(.next-dock [data-draft-send]) .quote-screen .send-here { display: none; }
 /* The Client side: who it goes to and what for, then the quote as it's sent. */

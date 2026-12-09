@@ -454,13 +454,14 @@ export function Draft({ q, view, job, onPrint, printing }: { q: QuoteView; view:
   const problem = parsed[faultAt]?.fault?.why ?? (termKey ? termProblems[termKey] : undefined)
   const problemKey = faultAt >= 0 ? lines[faultAt]!.id : termKey
   const problemShown = problemKey !== undefined && touched.has(problemKey)
-  // On a phone the page follows the side the quote bar has out (ADR 0262): Edit is the lines, the ways to add and the terms;
+  // The page follows the side that's out (ADR 0262; a desk too, ADR 0263), a phone's from its quote bar and a desk's from the
+  // switch on the strip: Edit is the lines, the ways to add and the terms;
   // Client is the quote as the client gets it, read only, with Send under it. Whatever leads to a line or a term brings Edit
   // out first, and a Send brings Client, so neither is ever a press into something hidden. A quote opens on Edit, where it's
-  // changed, and the side then stays as it's left for the visit. A desk has both at once.
+  // changed, and the side then stays as it's left for the visit.
   const [mode, setMode] = useQuoteMode(job.id, q.id)
-  const clientSide = phone && mode === 'client' && lines.length > 0
-  const sendAway = phone && !clientSide && lines.length > 0
+  const clientSide = mode === 'client' && lines.length > 0
+  const sendAway = !clientSide && lines.length > 0
   const toContact = job.client ? quoteContact(job.client.contacts, q.forName) : undefined
   const toEmail = toContact && 'email' in toContact && typeof toContact.email === 'string' ? toContact.email : undefined
   // A side brought out further down the page than it's long starts from its top.
@@ -1298,59 +1299,12 @@ export function Draft({ q, view, job, onPrint, printing }: { q: QuoteView; view:
           <h2>Version {q.version}</h2>
           <QuotePill q={q} />
         </header>
-        {clientSide && (
-          <div className="quote-client" role="group" aria-label="The quote as the client gets it">
-            <p className="hint">
-              This is what the client gets. To change anything,{' '}
-              <button type="button" className="link" onClick={() => setMode('edit')}>
-                go back to Edit
-              </button>
-              .
-            </p>
-            <dl className="quote-to">
-              {job.client && (
-                <div>
-                  <dt>To</dt>
-                  <dd>
-                    {toContact && <b>{toContact.name}</b>}
-                    <span>{job.client.name}</span>
-                    {toEmail && <span className="muted">{toEmail}</span>}
-                  </dd>
-                </div>
-              )}
-              <div>
-                <dt>For</dt>
-                <dd>
-                  <b>{job.name}</b>
-                  {job.venue && <span>{venueLabel(job.venue)}</span>}
-                  {job.span && <span className="muted">{spanLabel(job.span)}</span>}
-                </dd>
-              </div>
-            </dl>
-            <p className="quote-facts">
-              Quote {nextNumber} · Valid until {dayLabel(validUntil(q, today))} if sent today
-            </p>
-            <Lines lines={q.lines} />
-            <Totals totals={q.totals} agreed={q.agreedCents != null} lines={q.lines} />
-            {q.depositPct ? (
-              <p className="quote-client-term">
-                A deposit of {pctWord(q.depositPct)}, <b>{money(depositCents(q.totals.gross, q.depositPct))}</b>, confirms the booking.
-              </p>
-            ) : null}
-            {paymentTermsLine(job.client?.paymentTerms) && <p className="quote-client-term">{paymentTermsLine(job.client?.paymentTerms)}</p>}
-            {q.notes && (
-              <div className="quote-client-notes">
-                <h3 className="quote-subhead">Notes</h3>
-                <p className="notes">{q.notes}</p>
-              </div>
-            )}
-            <p className="hint">The PDF has this on your letterhead, with your terms and how to pay.</p>
-          </div>
-        )}
         <div className="quote-edit" hidden={clientSide}>
         <Amending q={q} versions={view.money.quotesOf(job.id)} />
+        </div>
         {/* What it comes to, in view while the lines are changed below, with what needs a look: each a way to the first such line. */}
-        <div className="quote-summary" role="group" aria-label="What it comes to">
+        {/* On a phone's Client side it's away: the quote bar carries what it comes to there (ADR 0261, 0262). */}
+        <div className="quote-summary" role="group" aria-label="What it comes to" hidden={phone && clientSide}>
           <div className="figures">
             <span className="figure lead">
               <small>Before VAT</small> <b>{money(totals.net)}</b>
@@ -1409,8 +1363,97 @@ export function Draft({ q, view, job, onPrint, printing }: { q: QuoteView; view:
               )}
             </div>
           )}
+          {/* A desk's way between the two sides (ADR 0263), on the strip that stays in view: Edit with the ways to add beside it,
+              Client with who it goes to. A phone has the quote bar for this (ADR 0261). */}
+          {!phone && lines.length > 0 && (
+            <div className="quote-sides">
+              <div className="views quote-side-switch" role="group" aria-label="Side of the quote">
+                <button type="button" aria-pressed={!clientSide} onClick={() => setMode('edit')}>
+                  <Icon name="edit" />
+                  Edit
+                </button>
+                <button type="button" aria-pressed={clientSide} onClick={() => setMode('client')}>
+                  <Icon name="person" />
+                  Client
+                </button>
+              </div>
+              {clientSide ? (
+                // Its Send is beside the figures above, and the PDF with the Send section: one of each on the page.
+                job.client && (
+                  <span className="quote-side-to">
+                    To {[toContact?.name, job.client.name].filter(Boolean).join(', ')}
+                  </span>
+                )
+              ) : (
+                <>
+                  <button type="button" onClick={() => addRef.current('kit')} disabled={full}>
+                    <Icon name="add" />
+                    Add kit
+                  </button>
+                  <button type="button" onClick={() => addRef.current('crew')} disabled={full}>
+                    <Icon name="add" />
+                    Add crew
+                  </button>
+                  <button type="button" onClick={() => addRef.current('more')} aria-label="More to add">
+                    More
+                    <Icon name="more" />
+                  </button>
+                </>
+              )}
+            </div>
+          )}
         </div>
 
+        {clientSide && (
+          <div className="quote-client" role="group" aria-label="The quote as the client gets it">
+            <p className="hint">
+              This is what the client gets. To change anything,{' '}
+              <button type="button" className="link" onClick={() => setMode('edit')}>
+                go back to Edit
+              </button>
+              .
+            </p>
+            <dl className="quote-to">
+              {job.client && (
+                <div>
+                  <dt>To</dt>
+                  <dd>
+                    {toContact && <b>{toContact.name}</b>}
+                    <span>{job.client.name}</span>
+                    {toEmail && <span className="muted">{toEmail}</span>}
+                  </dd>
+                </div>
+              )}
+              <div>
+                <dt>For</dt>
+                <dd>
+                  <b>{job.name}</b>
+                  {job.venue && <span>{venueLabel(job.venue)}</span>}
+                  {job.span && <span className="muted">{spanLabel(job.span)}</span>}
+                </dd>
+              </div>
+            </dl>
+            <p className="quote-facts">
+              Quote {nextNumber} · Valid until {dayLabel(validUntil(q, today))} if sent today
+            </p>
+            <Lines lines={q.lines} />
+            <Totals totals={q.totals} agreed={q.agreedCents != null} lines={q.lines} />
+            {q.depositPct ? (
+              <p className="quote-client-term">
+                A deposit of {pctWord(q.depositPct)}, <b>{money(depositCents(q.totals.gross, q.depositPct))}</b>, confirms the booking.
+              </p>
+            ) : null}
+            {paymentTermsLine(job.client?.paymentTerms) && <p className="quote-client-term">{paymentTermsLine(job.client?.paymentTerms)}</p>}
+            {q.notes && (
+              <div className="quote-client-notes">
+                <h3 className="quote-subhead">Notes</h3>
+                <p className="notes">{q.notes}</p>
+              </div>
+            )}
+            <p className="hint">The PDF has this on your letterhead, with your terms and how to pay.</p>
+          </div>
+        )}
+        <div className="quote-edit" hidden={clientSide}>
         <JobChangesCard changes={changes} quoteId={q.id} onTake={(next) => setLines((ls) => next(ls))} kit={source.kit} />
         {bothChanged.length > 0 && (
           <p className="warn-line both-changed" role="status">
@@ -1875,7 +1918,7 @@ export function Draft({ q, view, job, onPrint, printing }: { q: QuoteView; view:
             )}
             {/* On a phone's Client side the figures strip and its Send are away with Edit (ADR 0262): while the job's Next is
                 something else, so the quote bar isn't there, the Send is here. Left out while the bar has it (jobs.css). */}
-            {clientSide && saved && q.lines.length > 0 && (
+            {phone && clientSide && saved && q.lines.length > 0 && (
               <button type="button" className="send-here" disabled={sendSaved} aria-busy={marking || undefined} onClick={pressSend}>
                 {sendLabel}
               </button>
