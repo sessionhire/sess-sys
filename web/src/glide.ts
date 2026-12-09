@@ -165,8 +165,11 @@ export interface GlideOptions {
 export function glideTo(el: HTMLElement, { block = 'start', focus, mark }: GlideOptions = {}) {
   stopLast?.()
   if (mark) markLanded(mark)
+  // Where the focus is as the glide sets off: gone somewhere else by the time it arrives (a field tapped, the next thing typed
+  // in), a person has put it there, and it's left with them.
+  const had = document.activeElement
   const take = () => {
-    if (!focus) return
+    if (!focus || (document.activeElement !== had && document.activeElement !== document.body)) return
     if (!focus.matches('a[href], button, input, select, textarea, [tabindex]')) focus.tabIndex = -1
     focus.focus({ preventScroll: true })
   }

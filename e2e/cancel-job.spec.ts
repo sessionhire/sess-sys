@@ -218,6 +218,8 @@ test('on a phone the form is one column in the page, a job with nothing on it sa
   )
 
   // One column, nothing wider than the phone: what it does is under what's asked, and each button is the width of the card.
+  // Measured once the page has stopped: the form is glided into view (glide.ts), and its name takes the focus when it's there.
+  await expect(form.getByRole('heading', { name: 'Cancel this job' })).toBeFocused()
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(phone.width)
   const asked = (await form.locator('.cancel-job-ask').boundingBox())!
   const does = (await form.locator('.cancel-job-does').boundingBox())!
