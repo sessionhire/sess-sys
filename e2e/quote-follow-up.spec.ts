@@ -87,7 +87,8 @@ test('the office starts a quote from Quotes, sends it, and puts the job in step 
   await expect(attention.getByRole('link', { name: /quote wanted today/ })).toBeVisible()
   await office.goto(back)
 
-  // Sent: the job is quoted now, and Quotes lists it as waiting.
+  // Sent: the job is quoted now, and Quotes lists it as waiting. Opened afresh, the quote is on Edit again (ADR 0262).
+  await office.getByRole('region', { name: 'Next' }).getByRole('button', { name: 'Client: send the quote and its PDF' }).click()
   await office.getByRole('region', { name: 'Next' }).getByRole('button', { name: 'Generate PDF' }).click()
   const records = office.getByRole('region', { name: 'What happened' })
   await expect(records).toBeVisible()
@@ -237,7 +238,8 @@ test('a finished quote is sent from Next: the email to the client with the PDF o
   await expect(next.getByRole('button', { name: 'Download PDF' })).toBeVisible()
   const reds = () =>
     office.evaluate(() => [...document.querySelectorAll<HTMLElement>('button.primary, a.button.primary')].filter((b) => b.getClientRects().length > 0).map((b) => b.innerText.trim()))
-  expect(await reds()).toEqual(['Send quote'])
+  // Read once the side has turned: mid-turn the red still holds the words going out.
+  await expect.poll(reds).toEqual(['Send quote'])
   if (process.env.SHOTS_DIR) await office.screenshot({ path: `${process.env.SHOTS_DIR}/next-send-quote-phone.png` })
 
   // From another tab, Next opens the quote with the email to the client in it.
