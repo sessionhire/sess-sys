@@ -24,6 +24,7 @@ const id = z.string().min(1).max(64)
  * in only, as nobody reads them to choose; notes and photos come from both.
  */
 export const PICKED_FACTS = [
+  'colour',
   'category',
   'code',
   'price',
@@ -73,9 +74,9 @@ type Named = Pick<Model, 'id' | 'name' | 'mistake'> & { lengthM?: number | null;
 /** A length as the refusal says it. */
 const lengthWords = (m: { lengthM?: number | null }) => (m.lengthM ? `${m.lengthM} m long` : 'without a length')
 /** A colour as the refusal says it. */
-const colourWords = (m: { name: string; colour?: string | null }) => (colourOf(m) ? colourOf(m)!.toLowerCase() : 'without a colour')
+const colourWords = (m: { name: string; colour?: string | null }) => (productColour(m) ?? '').toLowerCase()
 /** Its colour, from its field or else its name, so "Pipe & Drape Black" and "Pipe & Drape" in black are the same colour. */
-const colourOf = (m: { name: string; colour?: string | null }) => m.colour || colourFromName(m.name)
+export const productColour = (m: { name: string; colour?: string | null }) => m.colour || colourFromName(m.name)
 
 /**
  * Why these can't be combined, in words a person can act on, or nothing. The
@@ -90,9 +91,12 @@ export function mergeProductsRefusal(into: Named, from: readonly Named[]): strin
   // A name and a length make a product (ADR 0202): a 5 m XLR and a 10 m XLR are two, and their labels say so.
   const other = from.find((m) => (m.lengthM ?? null) !== (into.lengthM ?? null))
   if (other) return `${other.name} is ${lengthWords(other)} and ${into.name} is ${lengthWords(into)}. Cables of different lengths stay apart; give them the same length first if they really are one.`
-  // And a colour (ADR 0247): black drape and white drape are two, each with its own counts.
-  const hue = from.find((m) => colourKey(colourOf(m)) !== colourKey(colourOf(into)))
-  if (hue) return `${hue.name} is ${colourWords(hue)} and ${into.name} is ${colourWords(into)}. Different colours stay apart; give them the same colour first if they really are one.`
+  // And a colour (ADR 0247): black drape and white drape are two, each with its own counts. One with no colour said is
+  // only one nobody gave a colour yet (Colly, 9 December 2026: a black projector and the same projector typed in with
+  // none), so it combines, and the colour is picked like any other detail.
+  const hues = [into, ...from].filter((m) => productColour(m))
+  const odd = hues.find((m) => colourKey(productColour(m)) !== colourKey(productColour(hues[0]!)))
+  if (odd) return `${odd.name} is ${colourWords(odd)} and ${hues[0]!.name} is ${colourWords(hues[0]!)}. Different colours stay apart; give them the same colour first if they really are one.`
   return undefined
 }
 
@@ -149,6 +153,14 @@ export function mergedProduct<M extends Partial<Model> & Pick<Model, 'id' | 'nam
     if (!empty(one[k])) continue
     const got = from.find((m) => !empty(m[k]))
     if (got) (one as Record<string, unknown>)[k] = got[k]
+  }
+  // Its colour (ADR 0247), read from the field or else the name: the one picked, else its own, else the first of theirs,
+  // so a product with none takes the colour of the one it's the same as.
+  const pickedColour = keep.colour && [into, ...from].find((m) => m.id === keep.colour)
+  if (pickedColour) one.colour = productColour(pickedColour) ?? null
+  else if (!productColour(into)) {
+    const got = from.find((m) => productColour(m))
+    if (got) one.colour = productColour(got)
   }
   // Each once, whatever its case, never the kept name itself. Other names are typed split at commas, so a name with one
   // ("DI box, active") goes in without it, still found by its words.
@@ -218,7 +230,7 @@ export function sameProducts<M extends Named>(all: readonly M[]): SameProducts<M
       const pb = parts[j]!
       if (pa.numbers !== pb.numbers) continue
       if ((a.lengthM ?? null) !== (b.lengthM ?? null)) continue
-      if (colourKey(colourOf(a)) !== colourKey(colourOf(b))) continue
+      if (productColour(a) && productColour(b) && colourKey(productColour(a)) !== colourKey(productColour(b))) continue
       if (a.notSame?.includes(b.id) || b.notSame?.includes(a.id)) continue
       const [small, big] = pa.words.size <= pb.words.size ? [pa, pb] : [pb, pa]
       if (small.words.size < 2 && ![...small.words].some((w) => /[0-9]{2}/.test(w))) continue

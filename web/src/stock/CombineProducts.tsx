@@ -6,6 +6,7 @@ import {
   nameWithLength,
   PICKED_FACTS,
   plural,
+  productColour,
   sameProducts,
   type KeptDetails,
   type ModelView,
@@ -162,6 +163,7 @@ export function CombineProductsButton({
 
 /** How each detail a product can be picked by is named and written, side by side. */
 const FACT_WORDS: Record<PickedFact, { label: string; shown: (v: number | string) => string }> = {
+  colour: { label: 'Colour', shown: String },
   category: { label: 'Category', shown: String },
   code: { label: 'Stock code', shown: String },
   price: { label: 'Price a day', shown: (v) => money(Number(v)) },
@@ -184,7 +186,8 @@ const FACT_WORDS: Record<PickedFact, { label: string; shown: (v: number | string
 
 /** A detail's value on a product, or null for none: a price is the product's price a day (ADR 0042), the rest its own facts. */
 function factOf(m: ModelView, k: PickedFact, uses: (id: string) => ProductUses): number | string | null {
-  const v = k === 'price' ? uses(m.id).price : m[k]
+  // Its colour from its field or else its name (ADR 0247), as combining reads it.
+  const v = k === 'price' ? uses(m.id).price : k === 'colour' ? productColour(m) : m[k]
   return v === undefined || v === null || v === '' || v === 0 ? null : (v as number | string)
 }
 
@@ -363,7 +366,7 @@ export function CombineWith({ m, view, onClose }: { m: ModelView; view: View; on
   const from = products.filter((x) => x.id !== into.id)
   const offered = useMemo(() => w.models.filter((x) => x.id !== m.id), [w.models, m.id])
   return (
-    <div className="combine" aria-label={`Combine ${nameWithLength(m)} with another product`}>
+    <div className="combine combine-with" aria-label={`Combine ${nameWithLength(m)} with another product`}>
       <ProductPicker
         label="The same product as"
         products={offered}
