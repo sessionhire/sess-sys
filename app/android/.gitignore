@@ -99,3 +99,9 @@ app/src/main/assets/public
 app/src/main/assets/capacitor.config.json
 app/src/main/assets/capacitor.plugins.json
 app/src/main/res/xml/config.xml
+
+# The upload key for Google Play: written here by the build, never committed.
+upload-key.p12
+*.p12
+*.jks
+*.keystore

@@ -6,10 +6,12 @@ name: Android app for Google Play
 # when the shell itself changes, or by hand (Actions › Android app for
 # Google Play › Run workflow).
 #
-# The upload key is app/android/upload-key.p12, locked with a password that
-# is only in the repository's secrets (ANDROID_UPLOAD_KEY_PASSWORD). The
-# first run, finding no key, makes one and offers it as a download to be
-# committed; every run after that signs with it.
+# The upload key and its password are only in the repository's secrets
+# (ANDROID_UPLOAD_KEY_B64, the key file as base64, and
+# ANDROID_UPLOAD_KEY_PASSWORD); neither is in the code. A run that finds
+# the password but no key makes a new key, locked with that password, and
+# offers it as a one-day download to be put into the secrets; every run
+# after that signs with it.
 on:
   push:
     branches: [main]
@@ -32,6 +34,7 @@ jobs:
     timeout-minutes: 30
     env:
       ANDROID_UPLOAD_KEY_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEY_PASSWORD }}
+      ANDROID_UPLOAD_KEY_B64: ${{ secrets.ANDROID_UPLOAD_KEY_B64 }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -45,7 +48,9 @@ jobs:
           if [ -z "$ANDROID_UPLOAD_KEY_PASSWORD" ]; then
             echo "No ANDROID_UPLOAD_KEY_PASSWORD in the repository's secrets yet: nothing to sign with." >> "$GITHUB_STEP_SUMMARY"
             echo "state=none" >> "$GITHUB_OUTPUT"
-          elif [ -f app/android/upload-key.p12 ]; then
+          elif [ -n "$ANDROID_UPLOAD_KEY_B64" ]; then
+            # Written beside the Android project for this run only (it is in .gitignore), where build.gradle looks for it.
+            printf '%s' "$ANDROID_UPLOAD_KEY_B64" | base64 --decode > app/android/upload-key.p12
             # The password has to open the key, or the build would fail much later with less to go on.
             keytool -list -keystore app/android/upload-key.p12 -storetype PKCS12 -storepass:env ANDROID_UPLOAD_KEY_PASSWORD -alias upload > /dev/null
             echo "state=ready" >> "$GITHUB_OUTPUT"
@@ -60,7 +65,7 @@ jobs:
           keytool -genkeypair -keystore "$RUNNER_TEMP/upload-key.p12" -storetype PKCS12 -alias upload \
             -keyalg RSA -keysize 2048 -validity 10950 -dname "CN=Session Hire, O=Session Hire, C=IE" \
             -storepass:env ANDROID_UPLOAD_KEY_PASSWORD -keypass:env ANDROID_UPLOAD_KEY_PASSWORD
-          echo "Made a new upload key. Commit it as app/android/upload-key.p12 and run this again to get a signed app." >> "$GITHUB_STEP_SUMMARY"
+          echo "Made a new upload key. Download upload-key below, put the file into the repository's secrets as ANDROID_UPLOAD_KEY_B64 (base64), keep a copy somewhere safe, and run this again to get a signed app." >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         if: steps.key.outputs.state == 'make'
         with:

@@ -17,8 +17,9 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
-    // The upload key Google Play knows this app's builds by (upload-key.p12, beside this folder). The file is locked
-    // with a password held only in the repository's secrets, so a build without it (a check, a laptop) is unsigned.
+    // The upload key Google Play knows this app's builds by. It and its password are only in the repository's
+    // secrets; the build for Play (play.yml) writes the key beside this folder for its run, and it is never
+    // committed. A build without it (a check, a laptop) is unsigned.
     def uploadKey = rootProject.file('upload-key.p12')
     def uploadKeyPassword = System.getenv('ANDROID_UPLOAD_KEY_PASSWORD')
     def canSign = uploadKey.exists() && uploadKeyPassword
