@@ -118,3 +118,58 @@ test('a category is renamed on every product in it, undone, made part of another
     await desk.screenshot({ path: `${shots}/5-rename-desk.png` })
   }
 })
+
+test('several categories are ticked and made one, and Undo puts them back', async ({ browser, request }) => {
+  const id = tag()
+  await push(request, id, [
+    product(`${id}-1`, `Truss 1m ${id}`, 'rigging', `Truss ${id}`),
+    product(`${id}-2`, `Truss 2m ${id}`, 'rigging', `Truss ${id}`),
+    product(`${id}-3`, `Truss corner ${id}`, 'rigging', `Trussing ${id}`),
+    product(`${id}-4`, `Base plate ${id}`, 'staging', `Truss parts ${id}`),
+    product(`${id}-5`, `Shure SM58 ${id}`, 'audio', `Microphones ${id}`),
+  ])
+  const page = await (await browser.newContext({ viewport: phoneSize, deviceScaleFactor: shots ? 2 : 1 })).newPage()
+  await ready(page)
+  await page.getByRole('searchbox', { name: 'Find a category' }).fill(id)
+  const rows = page.locator('.category-row')
+  await expect(rows).toHaveCount(4)
+
+  await page.getByRole('button', { name: 'Combine categories' }).click()
+  const form = page.getByRole('form', { name: 'Combine categories' })
+  await expect(form.getByText('Tick the categories below that are the same thing.')).toBeVisible()
+  await expect(form.getByRole('button', { name: 'Make them one' })).toBeDisabled()
+  await page.getByRole('checkbox', { name: new RegExp(`^Trussing ${id}`) }).check()
+  await page.getByRole('checkbox', { name: new RegExp(`^Truss ${id}`) }).check()
+  await page.getByRole('checkbox', { name: new RegExp(`^Truss parts ${id}`) }).check()
+  // The fullest one's name to start with.
+  await expect(form.getByLabel('Call them all')).toHaveValue(`Truss ${id}`)
+  await expect(form.getByText(`Puts all 4 products in Truss ${id}: one category.`)).toBeVisible()
+  if (shots) {
+    await form.getByLabel('Call them all').scrollIntoViewIfNeeded()
+    await page.waitForTimeout(400)
+    await page.screenshot({ path: `${shots}/6-combine-phone.png` })
+  }
+  await form.getByRole('button', { name: 'Make 3 into one' }).click()
+
+  await expect(rows).toHaveCount(2)
+  await expect(rows.filter({ hasText: `Truss ${id}` })).toContainText('4 products · Staging, Rigging')
+  const toast = page.locator('.toast').filter({ hasText: `3 categories made one: Truss ${id}` })
+  await expect(toast).toContainText('2 products moved.')
+  if (shots) await page.screenshot({ path: `${shots}/7-combined-phone.png` })
+
+  await toast.getByRole('button', { name: 'Undo' }).click()
+  await expect(rows).toHaveCount(4)
+  await expect(rows.filter({ hasText: `Trussing ${id}` })).toContainText('1 product · Rigging')
+  await expect(page.locator('.conn')).toHaveText('Up to date')
+
+  if (shots) {
+    const desk = await (await browser.newContext({ viewport: deskSize, deviceScaleFactor: 2 })).newPage()
+    await ready(desk)
+    await desk.getByRole('searchbox', { name: 'Find a category' }).fill(id)
+    await desk.getByRole('button', { name: 'Combine categories' }).click()
+    await desk.getByRole('checkbox', { name: new RegExp(`^Trussing ${id}`) }).check()
+    await desk.getByRole('checkbox', { name: new RegExp(`^Truss ${id}`) }).check()
+    await desk.waitForTimeout(400)
+    await desk.screenshot({ path: `${shots}/8-combine-desk.png` })
+  }
+})

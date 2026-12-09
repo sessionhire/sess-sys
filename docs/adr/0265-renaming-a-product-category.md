@@ -32,6 +32,11 @@ product at a time. The live list also writes some categories two ways ("micropho
 5. The device lays the rename over at once, as the server will make it, and the history reads "Renamed the product
    category Pipe & Drpae to Pipe & Drape".
 
+6. **Combine categories** (Colly, 9 December 2026: "can we make it possible to merge catagories together also?"):
+   whoever runs the stock ticks two or more categories in the list and names the one they become, the fullest one's
+   name to start with. It sends a `category.rename` for each, so the history says each, and Undo puts every product
+   back as it was. Undo is sent at once, as every other change is.
+
 ## Consequences
 
 - A typo is put right on every product, pick list, quote and filter at once.

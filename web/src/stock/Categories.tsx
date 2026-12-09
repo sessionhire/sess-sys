@@ -1,6 +1,6 @@
 import { CATEGORY_SORTS, categoryFilters, categoryKey, categoryRows, departmentWords, listed, plural, renamed, type CategoryRow, type View } from '@sh/shared'
 import { useMemo, useState, type FormEvent } from 'react'
-import { Refusal, useAct } from '../act.tsx'
+import { act, Refusal, useAct } from '../act.tsx'
 import { plain, wordsOf } from '../crew/People.tsx'
 import { Empty } from '../Empty.tsx'
 import { Top } from '../jobs/common.tsx'
@@ -17,6 +17,8 @@ import { StockViews } from '../Views.tsx'
  * named as another category, the two made one. A category written more
  * than one way ("Microphones" and "microphones") is one row that says so.
  * Undo, on the pop-up that follows, puts each product back as it was.
+ * Combine picks several categories and makes them one, under the name
+ * chosen, with the same Undo.
  */
 export function CategoriesScreen({ view }: { view: View }) {
   const models = view.warehouse.models
@@ -27,6 +29,14 @@ export function CategoriesScreen({ view }: { view: View }) {
   const [choices, setChoices] = useListChoices('categories')
   const [find, setFind] = useState('')
   const [open, setOpen] = useState('')
+  // Combining: on once Combine is pressed, with the categories ticked, in the order they were ticked.
+  const [combining, setCombining] = useState(false)
+  const [picked, setPicked] = useState<readonly string[]>([])
+  const pick = (key: string, on: boolean) => setPicked((now) => (on ? [...now.filter((k) => k !== key), key] : now.filter((k) => k !== key)))
+  const stopCombining = () => {
+    setCombining(false)
+    setPicked([])
+  }
   const words = wordsOf(find)
   const searched = words.length ? all.filter((r) => words.every((w) => plain(r.spellings.map((s) => s.name).join(' ')).includes(w))) : all
   const shown = listed(searched, filters, CATEGORY_SORTS, choices)
@@ -65,11 +75,31 @@ export function CategoriesScreen({ view }: { view: View }) {
               shown={shown.length}
               what="categories"
             />
+            {mayRename && all.length > 1 && !combining && (
+              <p className="combine-start">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOpen('')
+                    setCombining(true)
+                  }}
+                >
+                  Combine categories
+                </button>
+              </p>
+            )}
+            {combining && <Combine view={view} all={all} picked={picked} onPick={pick} onDone={stopCombining} />}
             {shown.length === 0 && <p className="empty">No category matches.</p>}
             <ul className="job-list">
               {shown.map((r) => (
                 <li key={r.key}>
-                  <CategoryLine row={r} mayRename={mayRename} open={open === r.key} onOpen={(on) => setOpen(on ? r.key : '')} />
+                  <CategoryLine
+                    row={r}
+                    mayRename={mayRename && !combining}
+                    open={open === r.key}
+                    onOpen={(on) => setOpen(on ? r.key : '')}
+                    picking={combining ? { on: picked.includes(r.key), set: (on) => pick(r.key, on) } : undefined}
+                  />
                   {open === r.key && <Rename view={view} row={r} all={all} onDone={() => setOpen('')} />}
                 </li>
               ))}
@@ -83,8 +113,32 @@ export function CategoriesScreen({ view }: { view: View }) {
 }
 
 /** "Pipe & Drape" · 9 products · Staging, and Rename at its side. Its name opens the catalogue on its products. */
-function CategoryLine({ row, mayRename, open, onOpen }: { row: CategoryRow; mayRename: boolean; open: boolean; onOpen: (on: boolean) => void }) {
+function CategoryLine({
+  row,
+  mayRename,
+  open,
+  onOpen,
+  picking,
+}: {
+  row: CategoryRow
+  mayRename: boolean
+  open: boolean
+  onOpen: (on: boolean) => void
+  /** While categories are being combined: whether this one is ticked. Its name is then the tick's label, not a link. */
+  picking?: { on: boolean; set: (on: boolean) => void }
+}) {
   const ways = row.spellings.length > 1 ? `Written ${row.spellings.length} ways: ${row.spellings.map((s) => s.name).join(', ')}` : undefined
+  if (picking)
+    return (
+      <label className={`job-row category-row picking${picking.on ? ' picked' : ''}`}>
+        <input type="checkbox" checked={picking.on} onChange={(e) => picking.set(e.target.checked)} />
+        <span>
+          <b>{row.name}</b>
+          <p>{[plural(row.count, 'product'), departmentWords(row.departments)].join(' · ')}</p>
+          {ways && <p className="ways">{ways}</p>}
+        </span>
+      </label>
+    )
   return (
     <div className="job-row category-row">
       <a href="#stock" onClick={() => chooseFilter('products', 'category', row.key)}>
@@ -138,9 +192,11 @@ function Rename({ view, row, all, onDone }: { view: View; row: CategoryRow; all:
           id: `category-${row.key}-${Date.now()}`,
           title: into ? `${row.name} is part of ${into.name}` : `Renamed ${row.name} to ${target}`,
           body: `On ${plural(before.filter((m) => !m.mistake).length, 'product')}.`,
-          undo: async () => {
-            for (const m of before) await client.mutate('model.update', { id: m.id, category: m.category })
-          },
+          // Through act, as every change is, so it's sent at once rather than with the next round.
+          undo: () =>
+            act(async () => {
+              for (const m of before) await client.mutate('model.update', { id: m.id, category: m.category })
+            }),
           undone: `${row.name} is back as it was`,
         }),
       )
@@ -174,6 +230,107 @@ function Rename({ view, row, all, onDone }: { view: View; row: CategoryRow; all:
       <div className="actions wide">
         <button type="submit" className="primary" disabled={!name || same}>
           {into ? `Make it part of ${into.name}` : 'Rename'}
+        </button>
+        <button type="button" className="link quiet" onClick={onDone}>
+          Cancel
+        </button>
+      </div>
+    </form>
+  )
+}
+
+/**
+ * Combining categories: the ones ticked in the list below, the name they'll all have (the fullest one's to start with, or any
+ * other typed), what that will do, and Make them one. Each is renamed as Rename would, so the history says each, and Undo
+ * puts every product back as it was.
+ */
+function Combine({
+  view,
+  all,
+  picked,
+  onPick,
+  onDone,
+}: {
+  view: View
+  all: readonly CategoryRow[]
+  picked: readonly string[]
+  onPick: (key: string, on: boolean) => void
+  onDone: () => void
+}) {
+  const rows = picked.map((k) => all.find((r) => r.key === k)).filter((r): r is CategoryRow => !!r)
+  const fullest = [...rows].sort((a, b) => b.count - a.count)[0]
+  const [typed, setTyped] = useState<string | undefined>(undefined)
+  const to = typed ?? fullest?.name ?? ''
+  const name = to.trim()
+  const { run, error, refuse } = useAct()
+  const products = rows.reduce((n, r) => n + r.count, 0)
+  const save = (e: FormEvent) => {
+    e.preventDefault()
+    if (rows.length < 2) return refuse('Tick two or more categories in the list to make them one.')
+    if (!name) return refuse('Type the name they should all have.')
+    // A category that isn't ticked but has this name takes them too, as Rename does.
+    const target = all.find((r) => r.key === categoryKey(name) && !picked.includes(r.key))?.name ?? name
+    const before = rows.flatMap((r) => renamed(view.warehouse.models, r.key, target)).map((m) => ({ id: m.id, category: m.category, mistake: !!m.mistake }))
+    void run(async () => {
+      for (const r of rows) await client.mutate('category.rename', { from: r.name, to: target })
+    }).then((ok) => {
+      if (!ok) return
+      onDone()
+      void import('../notices.ts').then(({ showToast }) =>
+        showToast({
+          id: `categories-${Date.now()}`,
+          title: `${plural(rows.length, 'category', 'categories')} made one: ${target}`,
+          body: `${plural(before.filter((m) => !m.mistake).length, 'product')} moved.`,
+          // Through act, as every change is, so it's sent at once rather than with the next round.
+          undo: () =>
+            act(async () => {
+              for (const m of before) await client.mutate('model.update', { id: m.id, category: m.category })
+            }),
+          undone: 'The categories are back as they were',
+        }),
+      )
+    })
+  }
+  const joins = all.find((r) => r.key === categoryKey(name) && !picked.includes(r.key))
+  return (
+    <form className="grid-form combine-categories" onSubmit={save} aria-label="Combine categories">
+      <h2 className="wide">Combine categories</h2>
+      {rows.length === 0 ? (
+        <p className="hint wide">Tick the categories below that are the same thing.</p>
+      ) : (
+        <ul className="picked wide" aria-label="Ticked">
+          {rows.map((r) => (
+            <li key={r.key}>
+              {r.name} <small>({r.count})</small>{' '}
+              <button type="button" className="link quiet" onClick={() => onPick(r.key, false)} aria-label={`Untick ${r.name}`}>
+                ×
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {rows.length >= 2 && (
+        <>
+          <label className="wide">
+            Call them all
+            <input value={to} onChange={(e) => setTyped(e.target.value)} maxLength={100} list="combine-names" aria-describedby="combine-said" />
+          </label>
+          <datalist id="combine-names">
+            {rows.map((r) => (
+              <option key={r.key} value={r.name} />
+            ))}
+          </datalist>
+          <p className="hint wide" id="combine-said" aria-live="polite">
+            {name
+              ? `Puts all ${plural(products, 'product')} in ${joins ? `${joins.name}, with the ${joins.count} there` : name}: one category.`
+              : 'Type the name they should all have.'}
+          </p>
+        </>
+      )}
+      <Refusal error={error} className="wide" />
+      <div className="actions wide">
+        <button type="submit" className="primary" disabled={rows.length < 2 || !name}>
+          {rows.length >= 2 ? `Make ${rows.length} into one` : 'Make them one'}
         </button>
         <button type="button" className="link quiet" onClick={onDone}>
           Cancel
