@@ -94,3 +94,49 @@ test('products typed in twice are offered, combined into the one kept, or said n
   // It lands on the kept product.
   await expect(page.getByRole('heading', { level: 1, name: `Session Hire Drive Rack ${id}` })).toBeVisible()
 })
+
+test('a product with no colour combines with the same one in a colour, the colour picked like any detail (Colly, 9 December 2026)', async ({ browser }) => {
+  const id = tag()
+  const page = await (await browser.newContext({ viewport: phoneSize, deviceScaleFactor: shots ? 2 : 1, colorScheme: 'dark' })).newPage()
+  await page.goto('/#stock')
+  await expect(page.locator('.conn')).toHaveText('Up to date')
+  await push(page.request, [
+    product(`p-${id}`, `Projector ${id}`, { category: 'Projectors', colour: 'Black', weightKg: 23.3, powerW: 1750, patMonths: 12 }),
+    product(`q-${id}`, `Panasonic Projector ${id}`, { category: 'Projectors' }),
+  ])
+  await page.goto(`/#stock/product/p-${id}/details`)
+  const details = page.getByRole('region', { name: 'Details' })
+  await details.getByRole('button', { name: 'More', exact: true }).click()
+  await details.getByRole('menuitem', { name: 'Combine with…' }).click()
+  await details.getByLabel('The same product as').fill(`Panasonic Projector ${id}`)
+  await page.getByRole('option', { name: new RegExp(`Panasonic Projector ${id}`) }).click()
+  // The colour is a detail to pick, starting at the one that has it.
+  await expect(details.getByRole('radio', { name: `Colour: Black, from Projector ${id} Black` })).toBeChecked()
+  await details.getByRole('radio', { name: new RegExp(`^Panasonic Projector ${id}`) }).check()
+  await expect(details.getByRole('radio', { name: `Colour: Black, from Projector ${id} Black` })).toBeChecked()
+  if (shots) await details.locator('.combine-with').screenshot({ path: `${shots}/colour-pick-phone.png` })
+  await details.getByRole('button', { name: 'Combine them' }).click()
+  await expect(page.getByRole('alert')).toHaveCount(0)
+  await details.getByRole('button', { name: 'Combine them' }).click()
+  // It lands on the kept product, now black.
+  await expect(page.getByRole('heading', { level: 1, name: new RegExp(`Panasonic Projector ${id}`) })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Black')
+
+  // Two real colours still stay apart, and what says so stands clear of the button.
+  await push(page.request, [product(`r-${id}`, `Drape ${id}`, { colour: 'Black' }), product(`s-${id}`, `Drape White ${id}`, { colour: 'White' })])
+  await page.goto(`/#stock/product/r-${id}/details`)
+  await details.getByRole('button', { name: 'More', exact: true }).click()
+  await details.getByRole('menuitem', { name: 'Combine with…' }).click()
+  await details.getByLabel('The same product as').fill(`Drape White ${id}`)
+  await page.getByRole('option', { name: new RegExp(`Drape White ${id}`) }).click()
+  await details.getByRole('button', { name: 'Combine them' }).click()
+  const alert = details.getByRole('alert')
+  await expect(alert).toContainText('Different colours stay apart')
+  const gap = await page.evaluate(() => {
+    const a = document.querySelector('.combine-with .alert')!.getBoundingClientRect()
+    const b = document.querySelector('.combine-with .actions')!.getBoundingClientRect()
+    return b.top - a.bottom
+  })
+  expect(gap).toBeGreaterThanOrEqual(8)
+  if (shots) await details.locator('.combine-with').screenshot({ path: `${shots}/colours-apart-phone.png` })
+})

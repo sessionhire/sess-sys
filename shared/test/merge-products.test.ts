@@ -118,4 +118,26 @@ describe('combining them', () => {
     expect(mergeProductsRefusal({ id: 'a', name: 'Old desk', mistake: true }, [{ id: 'b', name: 'Desk', mistake: false }])).toBe("Old desk is out of the stock list already, so it can't be combined with anything.")
     expect(mergeProductsRefusal({ id: 'a', name: 'Desk', mistake: false }, [{ id: 'b', name: 'Desk 2', mistake: false }])).toBeUndefined()
   })
+
+  it('combines one with no colour and one with a colour, and keeps two colours apart (Colly, 9 December 2026)', () => {
+    const black = { id: 'a', name: '20k Projector', colour: 'Black', mistake: false }
+    const none = { id: 'b', name: 'Panasonic PT-RQ25K', colour: null, mistake: false }
+    // Proves: a colour nobody gave yet doesn't stop a combine, either way round.
+    expect(mergeProductsRefusal(black, [none])).toBeUndefined()
+    expect(mergeProductsRefusal(none, [black])).toBeUndefined()
+    // Proves: two real colours still stay apart, also when the kept one has none, and a colour in a name counts.
+    expect(mergeProductsRefusal(none, [black, { id: 'c', name: 'Projector White', mistake: false }])).toBe(
+      'Projector White is white and 20k Projector is black. Different colours stay apart; give them the same colour first if they really are one.'
+    )
+    // Proves: the kept one takes the colour unless the none is picked, and a colour in the other's name is read.
+    expect(mergedProduct({ ...none, aliases: [] }, [{ ...black, aliases: [] }]).colour).toBe('Black')
+    expect(mergedProduct({ ...none, aliases: [] }, [{ ...black, aliases: [] }], { colour: 'b' }).colour).toBeNull()
+    expect(mergedProduct({ ...none, aliases: [] }, [{ id: 'd', name: 'Pipe & Drape Black', colour: null, mistake: false, aliases: [] }]).colour).toBe('Black')
+    expect(mergedProduct({ ...black, aliases: [] }, [{ ...none, aliases: [] }]).colour).toBe('Black')
+  })
+
+  it('offers a pair where only one has a colour, never two colours', () => {
+    const found = sameProducts([p('Pipe & Drape'), p('Pipe & Drape Black'), p('Pipe & Drape White')])
+    expect(names(found)).toEqual(['Pipe & Drape = Pipe & Drape Black', 'Pipe & Drape = Pipe & Drape White'])
+  })
 })

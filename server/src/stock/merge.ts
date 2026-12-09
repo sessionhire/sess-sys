@@ -1,4 +1,4 @@
-import { mergedProduct, mergeProductsRefusal, PRODUCT_PHOTOS_MOST, type CommandArgs, type EntityName, type Model, type PackageItem, type QuoteLine } from '@sh/shared'
+import { colourKey, mergedProduct, mergeProductsRefusal, PRODUCT_PHOTOS_MOST, type CommandArgs, type EntityName, type Model, type PackageItem, type QuoteLine } from '@sh/shared'
 import { randomUUID } from 'node:crypto'
 import { queueFile } from '../documents/store.ts'
 import { emit, emitRemoved, Refused, type Ctx } from '../kernel.ts'
@@ -11,7 +11,7 @@ import { adjust, moveAccessories } from './handlers.ts'
 import { getKitLine } from './kit.ts'
 import { getMovement } from './moves.ts'
 import { getSlot } from './racks.ts'
-import { getAsset, getLabelRun, getModel, keptProduct } from './store.ts'
+import { getAsset, getLabelRun, getModel, keptProduct, productTaken } from './store.ts'
 import { moveOrderLines } from '../subhire/store.ts'
 
 /**
@@ -134,11 +134,16 @@ export const mergeProductHandlers = {
     const why = mergeProductsRefusal(into, from) ?? (await refusal(tx, into, from))
     if (why) throw new Refused({ code: 'conflict', message: why })
     const ids = from.map((m) => m.id)
-
     // Out of every list first, as one added by mistake is, so their names and stock codes are free for the kept one.
     await tx.query('UPDATE models SET mistake = true, merged_into = $1 WHERE id = ANY($2::text[])', [into.id, ids])
     // And anything already made part of one of them is part of the kept one, so no chain is longer than it need be.
     await tx.query('UPDATE models SET merged_into = $1 WHERE merged_into = ANY($2::text[])', [into.id, ids])
+    // A colour it takes from another (ADR 0247) can't make it the same as a product still in the list in that colour.
+    const colour = mergedProduct(into, from, a.keep).colour ?? null
+    if (colourKey(colour) !== colourKey(into.colour)) {
+      const taken = await productTaken(tx, { name: into.name, lengthM: into.lengthM ?? null, colour }, into.id)
+      if (taken) throw new Refused({ code: 'conflict', message: `There's already a product called ${taken}. Combine that one in too, or keep ${into.name}'s colour.` })
+    }
 
     // What's counted: each place's or case's count added to the kept one's there.
     const { rows: counted } = await tx.query<{ id: string; place_id: string | null; case_id: string | null; qty: number }>(
@@ -183,7 +188,7 @@ export const mergeProductHandlers = {
     await tx.query(
       `UPDATE models SET category = $2, value_cents = $3, pat_months = $4, lifting_months = $5, margin_pct = $6, list_id = $7, code = $8, units = $9,
          depth_mm = $10, weight_kg = $11, power_w = $12, supplier = $13, hire_day_cents = $14, case_width_mm = $15, case_height_mm = $16,
-         case_depth_mm = $17, power_limit_a = $18, panel = $19, aliases = $20, notes = $21, function_months = $22
+         case_depth_mm = $17, power_limit_a = $18, panel = $19, aliases = $20, notes = $21, function_months = $22, colour = $23
        WHERE id = $1`,
       [
         into.id,
@@ -208,6 +213,7 @@ export const mergeProductHandlers = {
         JSON.stringify(one.aliases),
         one.notes,
         one.functionMonths,
+        one.colour ?? null,
       ]
     )
     // Help on site (ADR 0248): the kept one, with no manual or no set-up notes of its own, takes the first of theirs.
