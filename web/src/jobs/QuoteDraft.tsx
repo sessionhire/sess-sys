@@ -73,7 +73,7 @@ import {
   nameWithLength,
   shownName,
 } from '@sh/shared'
-import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Confirm, Refusal, useAct } from '../act.tsx'
 import { Empty } from '../Empty.tsx'
 import { Icon } from '../Icon.tsx'
@@ -103,7 +103,7 @@ import type { ScreenDraft } from './ScreenBuilder.tsx'
 import { ScreenSheet } from './ScreenSheet.tsx'
 import type { ScreenSet } from './screenLines.ts'
 import { SendQuote } from './QuoteEmail.tsx'
-import { setDraftSend, takeAskToSend, useQuoteMode, type QuoteAdd } from './quoteSend.ts'
+import { setDraftSend, takeAskToSend, useQuoteMode, type QuoteAdd, type QuoteMode } from './quoteSend.ts'
 import { serverUrl } from '../server.ts'
 import { useQuotesByEmailKnown } from '../MailboxCard.tsx'
 import { PackageEditor, type PackageStart } from './Packages.tsx'
@@ -391,7 +391,7 @@ export function Draft({ q, view, job, onPrint, printing }: { q: QuoteView; view:
   const openLine = (id: string | undefined, focus: 'what' | 'price' = 'what', cost = false) => {
     // An LED screen's own line is changed in its builder (ADR 0207): its counts are worked out, not typed.
     if (id && lines.some((l) => l.id === id && l.screen)) return setScreening({ was: id })
-    if (id) setMode('edit')
+    if (id) bring('edit')
     if (open && open !== id) touch(open)
     setFocusField(focus)
     setWantCost(cost)
@@ -464,12 +464,86 @@ export function Draft({ q, view, job, onPrint, printing }: { q: QuoteView; view:
   const sendAway = !clientSide && lines.length > 0
   const toContact = job.client ? quoteContact(job.client.contacts, q.forName) : undefined
   const toEmail = toContact && 'email' in toContact && typeof toContact.email === 'string' ? toContact.email : undefined
-  // A side brought out further down the page than it's long starts from its top.
+  // How a desk goes between the sides (ADR 0264). A press of the switch shows at once on the switch, the side that's out gives way
+  // over the system's fast step, and the side asked for then comes in from the way the switch moved. Whatever else brings a side
+  // out (a line to open, the Send) does it at once, having somewhere of its own to go.
+  const shown: QuoteMode = clientSide ? 'client' : 'edit'
+  /** The side the switch was pressed for, while the one that's out gives way. */
+  const [wanted, setWanted] = useState<QuoteMode>()
+  /** The side that has just come out, while it settles into place. */
+  const [arrived, setArrived] = useState<QuoteMode>()
+  /** How many times the switch has been pressed: each press takes the other name, so its pop runs again. */
+  const [presses, setPresses] = useState(0)
+  const want = wanted ?? shown
+  const giveWay = useRef<ReturnType<typeof setTimeout>>(undefined)
+  const settle = useRef<ReturnType<typeof setTimeout>>(undefined)
+  useEffect(() => () => (clearTimeout(giveWay.current), clearTimeout(settle.current)), [])
+  const strip = useRef<HTMLDivElement>(null)
+  // Each side keeps its place down the page for the visit, as two sheets of paper would: back on Edit, the line that was being
+  // changed is where it was. And the switch never moves from under the pointer that pressed it: if the strip was stuck to the top
+  // of the window it stays stuck, the side coming out starting no higher than its own top under the strip.
+  const places = useRef<{ edit?: number; client?: number; from?: QuoteMode; stuck?: boolean; at?: number }>({})
+  const bring = (next: QuoteMode) => {
+    clearTimeout(giveWay.current)
+    setWanted(undefined)
+    if (next === shown) return
+    if (!phone) {
+      const at = strip.current
+      places.current[shown] = window.scrollY
+      places.current.from = shown
+      places.current.at = window.scrollY
+      places.current.stuck = !!at && at.getBoundingClientRect().top <= (parseFloat(getComputedStyle(at).top) || 0) + 1
+      setArrived(next)
+      clearTimeout(settle.current)
+      settle.current = setTimeout(() => setArrived(undefined), 600)
+    }
+    setMode(next)
+  }
+  /** The switch, and the page's own words that do the same. */
+  const turnTo = (next: QuoteMode) => {
+    if (phone) return setMode(next)
+    if (next === want) return
+    setPresses((n) => n + 1)
+    clearTimeout(giveWay.current)
+    // Pressed back before the side had gone: it stays, and comes back to full.
+    if (next === shown) return setWanted(undefined)
+    setWanted(next)
+    // The system's fast step (120ms, the same under reduced motion): how long the side that's out takes to go.
+    giveWay.current = setTimeout(() => bring(next), 120)
+  }
   const sideWas = useRef(clientSide)
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (sideWas.current === clientSide) return
     sideWas.current = clientSide
-    if (under.current && under.current.getBoundingClientRect().top < 0) glideTo(under.current)
+    const form = under.current
+    if (!form) return
+    if (phone) {
+      // A side brought out further down the page than it's long starts from its top.
+      if (form.getBoundingClientRect().top < 0) glideTo(form)
+      return
+    }
+    const at = strip.current
+    const was = places.current
+    if (!at || was.from === undefined) return
+    let to = was.at ?? window.scrollY
+    if (was.stuck) {
+      // Where the strip first sticks with this side out: its own place on the page, less where it's held.
+      const held = parseFloat(getComputedStyle(at).top) || 0
+      at.style.position = 'static'
+      const own = at.getBoundingClientRect().top
+      at.style.position = ''
+      to = Math.max(window.scrollY + own - held, places.current[shown] ?? 0)
+    }
+    // A side shorter than the one before can't be scrolled as far: room is left under it, so the strip keeps its place. Looked
+    // at again once the side is drawn, as what it shows can settle a little shorter than it first measured.
+    const hold = () => {
+      const short = to + window.innerHeight - (document.documentElement.scrollHeight - (parseFloat(form.style.paddingBottom) || 0))
+      form.style.paddingBottom = short > 0 ? `${Math.ceil(short)}px` : ''
+      if (Math.abs(window.scrollY - to) >= 1) window.scrollTo({ top: to, behavior: 'instant' })
+    }
+    hold()
+    const again = requestAnimationFrame(hold)
+    return () => cancelAnimationFrame(again)
   }, [clientSide])
   useEffect(() => {
     if (lines.length === 0) setMode('edit')
@@ -1050,7 +1124,7 @@ export function Draft({ q, view, job, onPrint, printing }: { q: QuoteView; view:
     if (problemKey === undefined) return
     // From the Client side, Edit comes out first and the problem is gone to once it's drawn.
     if (clientSide) {
-      setMode('edit')
+      bring('edit')
       return void requestAnimationFrame(showProblem)
     }
     showProblem()
@@ -1080,7 +1154,7 @@ export function Draft({ q, view, job, onPrint, printing }: { q: QuoteView; view:
     if (toFoot && sendHead.current) glideTo(sendHead.current, { mark: sendHead.current })
   }, [toFoot])
   const send = () => {
-    setMode('client')
+    bring('client')
     if (canEmail) {
       if (beforeItGoes.length) setFree('email')
       else setSending('email')
@@ -1288,6 +1362,8 @@ export function Draft({ q, view, job, onPrint, printing }: { q: QuoteView; view:
     <form
       ref={under}
       className={`quote-draft${adding === 'kit' || adding === 'crew' ? ' picking' : ''}`}
+      data-leaving={wanted ? shown : undefined}
+      data-arrived={arrived}
       aria-label={`Version ${q.version}, a draft`}
       onSubmit={(e: FormEvent) => {
         e.preventDefault()
@@ -1304,7 +1380,7 @@ export function Draft({ q, view, job, onPrint, printing }: { q: QuoteView; view:
         </div>
         {/* What it comes to, in view while the lines are changed below, with what needs a look: each a way to the first such line. */}
         {/* On a phone's Client side it's away: the quote bar carries what it comes to there (ADR 0261, 0262). */}
-        <div className="quote-summary" role="group" aria-label="What it comes to" hidden={phone && clientSide}>
+        <div className="quote-summary" role="group" aria-label="What it comes to" hidden={phone && clientSide} ref={strip}>
           <div className="figures">
             <span className="figure lead">
               <small>Before VAT</small> <b>{money(totals.net)}</b>
@@ -1364,28 +1440,27 @@ export function Draft({ q, view, job, onPrint, printing }: { q: QuoteView; view:
             </div>
           )}
           {/* A desk's way between the two sides (ADR 0263), on the strip that stays in view: Edit with the ways to add beside it,
-              Client with who it goes to. A phone has the quote bar for this (ADR 0261). */}
+              Client with who it goes to. A phone has the quote bar for this (ADR 0261). Both sides' things are drawn all the time
+              and the one away is hidden, as on the phone's bar, so one can leave as the other comes (ADR 0264). */}
           {!phone && lines.length > 0 && (
-            <div className="quote-sides">
+            <div className="quote-sides" data-side={want} data-pop={presses === 0 ? undefined : presses % 2 ? 'a' : 'b'}>
               <div className="views quote-side-switch" role="group" aria-label="Side of the quote">
-                <button type="button" aria-pressed={!clientSide} onClick={() => setMode('edit')}>
+                <button type="button" aria-pressed={want === 'edit'} onClick={() => turnTo('edit')} title={want === 'edit' ? 'Editing the quote: its lines, terms and notes' : 'Press to edit the quote: its lines, terms and notes'}>
                   <Icon name="edit" />
                   Edit
                 </button>
-                <button type="button" aria-pressed={clientSide} onClick={() => setMode('client')}>
+                <button
+                  type="button"
+                  aria-pressed={want === 'client'}
+                  onClick={() => turnTo('client')}
+                  title={want === 'client' ? 'The quote as the client gets it, and the Send' : 'Press to see the quote as the client gets it, and send it'}
+                >
                   <Icon name="person" />
                   Client
                 </button>
               </div>
-              {clientSide ? (
-                // Its Send is beside the figures above, and the PDF with the Send section: one of each on the page.
-                job.client && (
-                  <span className="quote-side-to">
-                    To {[toContact?.name, job.client.name].filter(Boolean).join(', ')}
-                  </span>
-                )
-              ) : (
-                <>
+              <div className="quote-side-things">
+                <div className="quote-side-thing" data-for="edit" inert={want !== 'edit'}>
                   <button type="button" onClick={() => addRef.current('kit')} disabled={full}>
                     <Icon name="add" />
                     Add kit
@@ -1398,8 +1473,12 @@ export function Draft({ q, view, job, onPrint, printing }: { q: QuoteView; view:
                     More
                     <Icon name="more" />
                   </button>
-                </>
-              )}
+                </div>
+                {/* Its Send is beside the figures above, and the PDF with the Send section: one of each on the page. */}
+                <div className="quote-side-thing" data-for="client" inert={want !== 'client'}>
+                  {job.client && <span className="quote-side-to">To {[toContact?.name, job.client.name].filter(Boolean).join(', ')}</span>}
+                </div>
+              </div>
             </div>
           )}
         </div>
@@ -1408,7 +1487,7 @@ export function Draft({ q, view, job, onPrint, printing }: { q: QuoteView; view:
           <div className="quote-client" role="group" aria-label="The quote as the client gets it">
             <p className="hint">
               This is what the client gets. To change anything,{' '}
-              <button type="button" className="link" onClick={() => setMode('edit')}>
+              <button type="button" className="link" onClick={() => turnTo('edit')}>
                 go back to Edit
               </button>
               .
@@ -1888,7 +1967,7 @@ export function Draft({ q, view, job, onPrint, printing }: { q: QuoteView; view:
         {sendAway && (
           <p className="hint">
             Sending, the PDF and the client’s answer are on the Client side.{' '}
-            <button type="button" className="link" onClick={() => setMode('client')}>
+            <button type="button" className="link" onClick={() => turnTo('client')}>
               See it as the client gets it
             </button>
           </p>

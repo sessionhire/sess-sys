@@ -510,11 +510,66 @@ a.blk:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .quote-screen .quote-summary[hidden] { display: none; }
 /* A desk's switch between the sides (ADR 0263), a row of its own on the strip: the switch drawn as the Views are, the chosen side
    filled in the ink, then that side's plain buttons. */
-.quote-screen .quote-sides { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-space-2) var(--ds-space-3); }
-.quote-screen .quote-side-switch { flex: none; overflow: visible; background: var(--ds-surface-inset); }
-.quote-screen .quote-side-switch button { flex: none; }
-.quote-screen .quote-sides > button, .quote-screen .quote-sides > .get-file button { margin-block: 0; }
+.quote-screen .quote-sides { --qb-out: cubic-bezier(.2, .8, .2, 1); --qb-move: cubic-bezier(.4, 0, .2, 1); --qb-spring: cubic-bezier(.3, 1.35, .45, 1); grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--ds-space-2) var(--ds-space-3); }
+/*
+ * The switch (ADR 0264), given the care the phone's bar has (steps.css), and its curves and its half second, Colly's call there
+ * over the system's 240ms. One fill for both sides, which slides to the side pressed rather than going out on one and coming
+ * on on the other: its leading edge goes first and its trailing edge springs in after, a little past and back, so it stretches
+ * as it leaves and gathers where it lands. The two sides are the same width, so it's the same journey both ways whatever the
+ * words or the text size. A press pushes the fill in, the words change ink as it passes under them, and the icon of the side
+ * that came out springs up. Under reduced motion nothing travels: the fill is on the side pressed at once and only the inks fade.
+ */
+.quote-screen .quote-side-switch { position: relative; flex: none; display: grid; grid-template-columns: 1fr 1fr; overflow: visible; background: var(--ds-surface-inset); }
+.quote-screen .quote-side-switch::before { content: ''; position: absolute; inset-block: var(--ds-space-1); inset-inline: var(--ds-space-1) calc(50% + var(--ds-space-half)); border-radius: var(--radius-control); background: var(--ink); transition: inset-inline-start 340ms var(--qb-out), inset-inline-end 460ms var(--qb-spring) 30ms, scale var(--ds-duration-instant) var(--qb-out); }
+.quote-screen .quote-sides[data-side='client'] .quote-side-switch::before { inset-inline: calc(50% + var(--ds-space-half)) var(--ds-space-1); transition: inset-inline-end 340ms var(--qb-out), inset-inline-start 460ms var(--qb-spring) 30ms, scale var(--ds-duration-instant) var(--qb-out); }
+.quote-screen .quote-side-switch:has(button:active)::before { scale: .96; }
+.quote-screen .quote-side-switch button { position: relative; flex: none; transition: color 200ms var(--qb-out) 60ms, background-color var(--ds-duration-fast) var(--ds-ease-standard); }
+.quote-screen .quote-side-switch button[aria-pressed='true'] { background: transparent; }
+.quote-screen .quote-side-switch button[aria-pressed='false'] { transition-delay: 0s; }
+.quote-screen .quote-side-switch button[aria-pressed='false']:active { background: var(--ds-wash-pressed); }
+@media (hover: hover) {
+  .quote-screen .quote-side-switch button[aria-pressed='false']:hover:not(:active) { background: var(--ds-wash-hover); }
+}
+.quote-screen .quote-sides[data-pop='a'] .quote-side-switch button[aria-pressed='true'] .icon { animation: quote-side-icon-a 460ms var(--qb-spring) 80ms backwards; }
+.quote-screen .quote-sides[data-pop='b'] .quote-side-switch button[aria-pressed='true'] .icon { animation: quote-side-icon-b 460ms var(--qb-spring) 80ms backwards; }
+@keyframes quote-side-icon-a { from { scale: .7; rotate: -16deg; opacity: .5; } }
+@keyframes quote-side-icon-b { from { scale: .7; rotate: -16deg; opacity: .5; } }
+/* Beside the switch, the side's own things, both drawn in the one place: the side going tucks back toward the switch, the one
+   nearest it first, and the side coming is dealt out from it, the nearest first. The one away takes no room and can't be reached. */
+/* The switch keeps to the top of its row, so it's where it was when one side's things take two lines and the other's one. */
+.quote-screen .quote-side-things { position: relative; flex: 1 1 0; align-self: stretch; display: flex; align-items: center; min-width: min(100%, 12rem); }
+.quote-screen .quote-side-thing { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-space-2) var(--ds-space-3); }
+.quote-screen .quote-side-thing > * { margin-block: 0; transform-origin: left center; transition-property: opacity, translate, scale, visibility; }
+.quote-screen .quote-sides:not([data-side='edit']) .quote-side-thing[data-for='edit'], .quote-screen .quote-sides:not([data-side='client']) .quote-side-thing[data-for='client'] { position: absolute; inset: 0 auto 0 0; width: max-content; max-width: 100%; pointer-events: none; }
+.quote-screen .quote-sides[data-side='edit'] .quote-side-thing[data-for='edit'] > *, .quote-screen .quote-sides[data-side='client'] .quote-side-thing[data-for='client'] > * { opacity: 1; visibility: visible; translate: none; scale: none; transition-duration: 240ms, 420ms, 420ms, 0s; transition-timing-function: var(--qb-out), var(--qb-out), var(--qb-out), linear; transition-delay: calc(130ms + var(--nth, 0) * 40ms); }
+.quote-screen .quote-sides:not([data-side='edit']) .quote-side-thing[data-for='edit'] > *, .quote-screen .quote-sides:not([data-side='client']) .quote-side-thing[data-for='client'] > * { opacity: 0; visibility: hidden; translate: calc(-1 * var(--ds-space-4)) 0; scale: .94; transition-duration: 110ms, 200ms, 200ms, 0s; transition-timing-function: var(--qb-out), var(--qb-move), var(--qb-move), linear; transition-delay: calc(var(--nth, 0) * 15ms), calc(var(--nth, 0) * 15ms), calc(var(--nth, 0) * 15ms), calc(200ms + var(--nth, 0) * 15ms); }
+.quote-screen .quote-side-thing > :nth-child(2) { --nth: 1; }
+.quote-screen .quote-side-thing > :nth-child(3) { --nth: 2; }
 .quote-screen .quote-side-to { color: var(--muted); font-weight: 600; }
+/*
+ * The page between the sides on a desk (ADR 0264), the system's shared axis: Client is to the right of Edit, as on the switch.
+ * The side that's out gives way toward where it lives, over the fast step, while the switch's fill is already on its way; the
+ * side asked for then comes in from its own direction, most of the way at once and a long settle, the card beside a moment
+ * after the lines. The strip and the card's head stay where they are. The distances are the system's, so under reduced motion
+ * nothing travels and the two fades are left.
+ */
+.quote-draft[data-leaving] :is(.quote-main > .quote-edit > *, .quote-main > .quote-client, .quote-side > :not(.quote-edit), .quote-side > .quote-edit > *) { opacity: 0; translate: calc(var(--turn) * var(--ds-motion-offset-medium)) 0; transition: opacity var(--ds-duration-fast) var(--ds-ease-exit), translate var(--ds-duration-fast) var(--ds-ease-exit); }
+.quote-draft[data-leaving='edit'] { --turn: -1; }
+.quote-draft[data-leaving='client'] { --turn: 1; }
+.quote-draft[data-arrived] :is(.quote-main > .quote-edit > *, .quote-main > .quote-client, .quote-side > :not(.quote-edit), .quote-side > .quote-edit > *) { animation: quote-side-in var(--ds-duration-slow) var(--ds-ease-emphasized-enter) backwards; }
+.quote-draft[data-arrived] .quote-side > * { animation-delay: 40ms; }
+.quote-draft[data-arrived] .quote-side > .quote-edit > * { animation-delay: 40ms; }
+.quote-draft[data-arrived='client'] { --turn: 1; }
+.quote-draft[data-arrived='edit'] { --turn: -1; }
+@keyframes quote-side-in { from { opacity: 0; translate: calc(var(--turn) * var(--ds-motion-offset-large)) 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .quote-screen .quote-side-switch::before { transition: none !important; scale: none !important; }
+  .quote-screen .quote-side-switch button { transition: color var(--ds-duration-fast) var(--ds-ease-standard) !important; }
+  .quote-screen .quote-sides .quote-side-switch .icon { animation: none !important; }
+  .quote-screen .quote-side-thing > * { translate: none !important; scale: none !important; transition-duration: var(--ds-duration-fast), 0s, 0s, 0s !important; }
+  .quote-screen .quote-sides[data-side='edit'] .quote-side-thing[data-for='edit'] > *, .quote-screen .quote-sides[data-side='client'] .quote-side-thing[data-for='client'] > * { transition-delay: var(--ds-duration-fast) !important; }
+  .quote-screen .quote-sides:not([data-side='edit']) .quote-side-thing[data-for='edit'] > *, .quote-screen .quote-sides:not([data-side='client']) .quote-side-thing[data-for='client'] > * { transition-delay: 0s, 0s, 0s, var(--ds-duration-fast) !important; }
+}
 /* The Client side's own Send, for when Next is something else: left out while the quote bar has the draft's Send. */
 :root:has(.next-dock [data-draft-send]) .quote-screen .send-here { display: none; }
 /* The Client side: who it goes to and what for, then the quote as it's sent. */
