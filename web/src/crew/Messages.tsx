@@ -48,6 +48,7 @@ import { useAccess } from '../role.ts'
 import { client } from '../sync.ts'
 import { useView } from '../view.ts'
 import { PlainContact, useHoldTheDay, useReach } from './reach.tsx'
+import { glideTo } from '../glide.ts'
 
 /**
  * The messages for crew the office sends itself (audit finding 9): an offer,
@@ -357,8 +358,7 @@ export const usePromptsMessages = () => useView().office.promptMessages
 function useInView() {
   const panel = useRef<HTMLElement>(null)
   useEffect(() => {
-    panel.current?.scrollIntoView?.({ block: 'nearest' })
-    panel.current?.focus({ preventScroll: true })
+    if (panel.current) glideTo(panel.current, { block: 'nearest', focus: panel.current })
   }, [])
   return panel
 }

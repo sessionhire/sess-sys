@@ -3,6 +3,7 @@ import { useMemo, useRef, useState, type ChangeEvent, type ReactNode } from 'rea
 import { Refusal, useAct } from './act.tsx'
 import { PriceCheckCard } from './PriceCheckCard.tsx'
 import { client } from './sync.ts'
+import { glideTo } from './glide.ts'
 
 /**
  * Replacement values from a list, on Admin › Data (ADR 0204). After a price
@@ -70,7 +71,7 @@ export function ValuesFromListCard({ view }: { view: View }) {
     setFileName(label)
     setProblem('')
     setNote('')
-    card.current?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' })
+    if (card.current) glideTo(card.current)
   }
   return (
     <>

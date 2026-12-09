@@ -2,6 +2,7 @@ import { addSkills, AV_ROLES, firstPick, MOST_SKILLS, skillsInUse, suggestSkills
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { Icon } from '../Icon.tsx'
 import { useView } from '../view.ts'
+import { glideTo } from '../glide.ts'
 
 /**
  * Skills as a list of picks (ADR 0063): those chosen sit in the field as
@@ -167,7 +168,7 @@ export function SkillsField({
             onFocus={() => {
               setOpen(true)
               // Clear of the tabs along a phone's foot, with the page's scroll padding (app.css), rather than half under them.
-              anchor.current?.scrollIntoView?.({ block: 'nearest' })
+              if (anchor.current) glideTo(anchor.current, { block: 'nearest' })
             }}
             // What's still typed stays in the field, as typed, and goes with the form (withTyped): adding it here would move
             // the button under a press that has already begun.

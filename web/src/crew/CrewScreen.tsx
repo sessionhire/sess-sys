@@ -64,6 +64,7 @@ import { NewPerson, PersonRow, found, wordsOf } from './People.tsx'
 import { type Share, SharePanelFor, promptFor } from './Messages.tsx'
 import { AnswerActions, BookedNoActions } from './AnswerActions.tsx'
 import { LeaderboardScreen } from '../Leaderboard.tsx'
+import { glideTo } from '../glide.ts'
 
 /**
  * Ops' crew screen: jobs that need people, the offers out for them, and
@@ -179,8 +180,7 @@ export function CrewScreen() {
     requestAnimationFrame(() => {
       if (!next.isConnected) return
       const control = next.matches('button, a[href]') ? next : next.querySelector<HTMLElement>('button, a[href]')
-      control?.focus({ preventScroll: true })
-      control?.scrollIntoView?.({ block: 'nearest' })
+      if (control) glideTo(control, { block: 'nearest', focus: control })
     })
   }
   const panel = share && (
