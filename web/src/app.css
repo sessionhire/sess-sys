@@ -312,13 +312,15 @@ select { max-width: 100%; text-overflow: ellipsis; }
    foot of a phone, not half under either (audit, 20 October 2026, finding 78). A desk's tabs are down the side. */
 html { scroll-padding-top: calc(var(--top-bar, 0px) + var(--on-screen, 0px) + var(--ds-space-2)); scroll-padding-bottom: calc(68px + var(--foot-safe) + var(--ds-space-2)); }
 @media (min-width: 900px) { html { scroll-padding-bottom: var(--ds-space-2); } }
-/* A part of this screen jumped to (glide.ts): the page glides there, and the part is marked where it lands by a short line in the accent,
-   the app's "you are here", down its left edge, as a bullet sits beside what it marks. It was a 2px box right round the part, which read
-   as an alarm and had to be read past (Colly, 9 December 2026). The line is the page's own, laid over the part by glide.ts, which gives
-   it its place and height: just inside a card's edge, or in the space to the left of a heading. It comes in at the system's fast step,
-   is held long enough to be found at the end of the glide, and fades at the slow step. A colour, not movement, so it stays under reduced
-   motion, where it's the only sign of the jump. Under the bar and the strip of parts, which a part scrolled beneath them goes behind. */
-.landed-mark { --landed-gap: var(--ds-space-2); position: absolute; width: calc(var(--ds-size-focus-ring) + var(--ds-space-hairline)); border-radius: var(--ds-space-hairline); background: var(--accent); pointer-events: none; animation: landed 1600ms var(--ds-ease-standard) both; }
+/* A part of this screen jumped to (glide.ts): the page glides there, and the part is marked where it lands by a short bar of light in the
+   accent, the app's "you are here", beside its left edge, as a bullet sits beside what it marks. It was a 2px box right round the part,
+   which read as an alarm and had to be read past; and then a solid line just inside a card's edge, which read as the card's border
+   (Colly, 9 December 2026). So it stands clear of the part, in the space to its left, and glows: a bright core with a soft halo of the
+   same colour round it, a light rather than a rule. The bar is the page's own, placed and sized by glide.ts. It comes in at the system's
+   fast step, is held long enough to be found at the end of the glide, and fades at the slow step. A colour, not movement, so it stays
+   under reduced motion, where it's the only sign of the jump. Under the bar and the strip of parts, which a part scrolled beneath them
+   goes behind. */
+.landed-mark { --landed-gap: var(--ds-space-1); position: absolute; width: calc(var(--ds-size-focus-ring) + var(--ds-space-hairline)); border-radius: var(--ds-size-focus-ring); background: color-mix(in srgb, var(--accent) 82%, white); box-shadow: 0 0 var(--ds-space-half) 0 var(--accent), 0 0 var(--ds-space-2) var(--ds-space-hairline) color-mix(in srgb, var(--accent) 65%, transparent), 0 0 var(--ds-space-4) var(--ds-space-half) color-mix(in srgb, var(--accent) 28%, transparent); pointer-events: none; animation: landed 1600ms var(--ds-ease-standard) both; }
 @keyframes landed {
   0% { opacity: 0; }
   7.5%, 85% { opacity: 1; }

@@ -74,8 +74,8 @@ async function push(request: APIRequestContext, id: string, mutations: [string, 
 }
 
 /**
- * What was landed on is marked by one line down its left edge, no wider than a few pixels and no taller than the part: a
- * mark beside it, not a box round it (Colly, 9 December 2026).
+ * What was landed on is marked by one bar beside its left edge, clear of it, no wider than a few pixels and no taller than the
+ * part: a mark beside it, not a box round it nor a border on it (Colly, 9 December 2026).
  */
 async function markedBeside(page: Page, part: Locator) {
   const mark = page.locator('.landed-mark')
@@ -83,7 +83,7 @@ async function markedBeside(page: Page, part: Locator) {
   await expect
     .poll(async () => {
       const [m, p] = [await mark.boundingBox(), await part.boundingBox()]
-      return !!m && !!p && m.width <= 4 && m.x >= p.x && m.x + m.width <= p.x + 8 && m.y >= p.y && m.y + m.height <= p.y + p.height + 1 && m.height > 0
+      return !!m && !!p && m.width <= 4 && m.x >= 0 && m.x + m.width <= p.x && m.x >= p.x - 16 && m.y >= p.y && m.y + m.height <= p.y + p.height + 1 && m.height > 0
     })
     .toBe(true)
 }

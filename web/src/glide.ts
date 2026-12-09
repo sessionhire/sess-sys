@@ -104,11 +104,11 @@ let stopLast: (() => void) | undefined
 let lastMark: (() => void) | undefined
 
 /**
- * Marks a part as just landed on: a short line down its left edge that fades by itself (app.css, .landed-mark). The line is
- * a thing of the page's own, laid over the part, not a style on the part: so it's drawn the same on a card, a heading, a
- * row or a button, whatever each already draws at its own edges, and takes no room from any of them. A part with an edge or
- * a ground of its own (a card) has it just inside that edge, clear of its corners; one without (a heading, a group of
- * buttons) has it in the space to its left, as a bullet hangs.
+ * Marks a part as just landed on: a short bar of light down its left side that fades by itself (app.css, .landed-mark). The
+ * bar is a thing of the page's own, laid beside the part, not a style on the part: so it's drawn the same beside a card, a
+ * heading, a row or a button, whatever each already draws at its own edges, and takes no room from any of them. It sits in
+ * the space to the part's left, as a bullet hangs, clear of a card's edge so it isn't read as the card's border (Colly,
+ * 9 December 2026).
  */
 export function markLanded(el: HTMLElement) {
   lastMark?.()
@@ -124,9 +124,10 @@ export function markLanded(el: HTMLElement) {
     const wide = mark.offsetWidth
     const gap = px(getComputedStyle(mark).getPropertyValue('--landed-gap'))
     const boxed = px(look.borderLeftWidth) > 0 || !/^(transparent|rgba\(0, 0, 0, 0\))$/.test(look.backgroundColor)
-    // Inside a card's edge the line stops short of its corners; beside a heading it runs the heading's own height.
+    // Beside a card the line stops short of its corners; beside a heading it runs the heading's own height.
     const inset = boxed ? Math.min(box.height / 4, Math.max(px(look.borderTopLeftRadius), gap)) : 0
-    const left = boxed ? box.left + px(look.borderLeftWidth) : Math.max(gap / 2, box.left - gap - wide)
+    // Clear of the part's own edge, so it's never read as the card's border: in the space to its left, kept on the screen.
+    const left = Math.max(gap / 2, box.left - gap - wide)
     mark.style.left = `${Math.round(left + scrollX)}px`
     mark.style.top = `${Math.round(box.top + scrollY + inset)}px`
     mark.style.height = `${Math.max(0, Math.round(box.height - 2 * inset))}px`

@@ -31,7 +31,7 @@ export const CHANGELOG: readonly Release[] = [
     version: '1.323.1',
     date: '2026-12-09',
     title: 'A quieter mark where the page takes you, and no more jumps',
-    what: 'When the app takes you to a part of the screen (a chip under "On this screen", a job\'s Next, a check that needs a look), that part used to get a red box round it for a moment. Now it gets a short red line down its left side, like a bullet, that fades. The page also scrolls the whole way there smoothly rather than jumping most of it, and forms that open or point you at a field scroll the same way. If your phone or computer is set to reduce motion, the page still goes straight there.',
+    what: 'When the app takes you to a part of the screen (a chip under "On this screen", a job\'s Next, a check that needs a look), that part used to get a red box round it for a moment. Now a soft red bar of light glows just to its left, like a bullet, and fades. The page also scrolls the whole way there smoothly rather than jumping most of it, and forms that open or point you at a field scroll the same way. If your phone or computer is set to reduce motion, the page still goes straight there.',
     prs: [577],
   },
   {
