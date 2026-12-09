@@ -28,12 +28,19 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
-    version: '1.319.2',
+    version: '1.319.3',
     date: '2026-12-09',
     title: "The quote bar's switch moves the way it did on the design canvas",
     what: "On a phone, swapping the quote bar between Edit and Client now takes about half a second, as in the design Colly picked: the round button pops, the buttons going tuck into it and the new ones slide out from under it, and the red button springs to its new size. With reduced motion turned on in the phone's settings it's still a quick fade.",
     prs: [572],
     adrs: [261],
+  },
+  {
+    version: '1.319.2',
+    date: '2026-12-09',
+    title: "The iPhone app fits the phone's top and bottom edges",
+    what: "In the iPhone app, the bar at the top slid up behind the clock, signal and battery as you scrolled, so the logo and buttons ran into them. It now stops just under them. The places along the bottom also sit a little lower, where an iPhone app's own tabs sit, with less empty space beneath. Nothing to install, and nothing changes in a browser.",
+    prs: [573],
   },
   {
     version: '1.319.1',
