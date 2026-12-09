@@ -32,7 +32,7 @@ export const CHANGELOG: readonly Release[] = [
     date: '2026-12-09',
     title: 'Combine several product categories into one',
     what: "On Stock › Categories, Combine categories lets you tick two or more categories that are the same thing and make them one, under the name you choose (the fullest one's to start with). Undo puts every product back as it was. Undo after renaming a category is also sent at once now, rather than with the next update.",
-    prs: [0],
+    prs: [588],
     adrs: [265],
   },
   {
