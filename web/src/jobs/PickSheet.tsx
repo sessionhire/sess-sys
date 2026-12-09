@@ -20,9 +20,9 @@ import {
   shownName,
   vanFitWords,
 } from '@sh/shared'
-import { useEffect, useState } from 'react'
 import { jobLoad, jobVanFit, loadKg } from './Load.tsx'
-import { createPortal, flushSync } from 'react-dom'
+import { createPortal } from 'react-dom'
+import { usePrintSheet } from '../printing.ts'
 import { departmentOfRow, heldText, notInStockList, rowDone, rowSplitAndNotes, walk } from './pickRows.ts'
 
 /**
@@ -56,31 +56,13 @@ interface Props {
 
 /** The button that prints it, with the sheet on the page only while it prints; the browser's own Print gets the same sheet. */
 export function PrintPickList(props: Props) {
-  const [printing, setPrinting] = useState<false | 'button' | 'browser'>(false)
-  useEffect(() => {
-    // Drawn before the browser takes its picture of the page, so Ctrl+P prints the list rather than the screen.
-    const before = () => flushSync(() => setPrinting((p) => p || 'browser'))
-    addEventListener('beforeprint', before)
-    return () => removeEventListener('beforeprint', before)
-  }, [])
-  useEffect(() => {
-    if (!printing) return
-    const done = () => setPrinting(false)
-    addEventListener('afterprint', done)
-    return () => removeEventListener('afterprint', done)
-  }, [printing])
-  // The sheet is drawn and Print asked for in the press itself: Safari on an iPhone prints only straight from a press, and
-  // asked a frame later it did nothing at all (Colly, Kormac, 2 December 2026). Never greyed out while printing either, as an
-  // iPhone doesn't always say when its print sheet is put away, and a second press must still work.
-  const press = () => {
-    flushSync(() => setPrinting('button'))
-    addEventListener('afterprint', () => setPrinting(false), { once: true })
-    print()
-  }
+  // The sheet is drawn and Print asked for in the press itself (printing.ts): Safari on an iPhone prints only straight from a
+  // press, and asked a frame later it did nothing at all (Colly, Kormac, 2 December 2026).
+  const { printing, press } = usePrintSheet({ ownPrint: true })
   return (
     <>
       <div className="actions print-pick">
-        <button type="button" onClick={press}>
+        <button type="button" onClick={() => void press()}>
           Print to {props.mode === 'out' ? 'pick' : 'check back'} by hand
         </button>
       </div>

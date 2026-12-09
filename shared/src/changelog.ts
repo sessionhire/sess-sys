@@ -28,6 +28,13 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.325.3',
+    date: '2026-12-09',
+    title: 'Print or save PDF works on an iPhone',
+    what: "On an iPhone, a quote's Print or save PDF spun and never printed, in Safari, from the home screen and in the iPhone app. It now opens the phone's print sheet straight from the press, where Share saves it as a PDF. The same goes for printing pick lists, call sheets, wiring plans, rack sheets and labels. Until the iPhone app is updated, the quote's button there opens its PDF to print or share instead.",
+    prs: [],
+  },
+  {
     version: '1.325.2',
     date: '2026-12-09',
     title: "A quote's department subtotals sit under the prices",

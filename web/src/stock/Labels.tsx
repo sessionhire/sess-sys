@@ -18,7 +18,8 @@ import {
   type View,
   type WarehouseView,
 } from '@sh/shared'
-import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode, type RefObject } from 'react'
+import { usePrintSheet } from '../printing.ts'
+import { useMemo, useRef, useState, type FormEvent, type ReactNode, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import { Confirm, Refusal, useAct } from '../act.tsx'
 import { when } from '../format.ts'
@@ -136,24 +137,12 @@ export function Label({ number, caption, code, logo, layout }: { number: string;
 }
 
 /**
- * Whether labels are printing, and the way to start: the browser's print
- * dialog opens once they're on the page, and they come off it when it
- * closes.
+ * Whether labels are printing, and the way to start: the print opens in the press itself, with the labels put on the page
+ * first, and they come off it when it's done (printing.ts).
  */
-export function usePrinting(): [boolean, (on: boolean) => void] {
-  const [printing, setPrinting] = useState(false)
-  useEffect(() => {
-    if (!printing) return
-    const done = () => setPrinting(false)
-    addEventListener('afterprint', done)
-    // Once the labels are on the page.
-    const frame = requestAnimationFrame(() => print())
-    return () => {
-      cancelAnimationFrame(frame)
-      removeEventListener('afterprint', done)
-    }
-  }, [printing])
-  return [printing, setPrinting]
+export function usePrinting(): [boolean, () => void] {
+  const { printing, press } = usePrintSheet()
+  return [!!printing, () => void press()]
 }
 
 /** What prints: the labels alone, a page the size given, with nothing else of the app on it. */
@@ -177,7 +166,7 @@ export function PrintLabels({ numbers, caption, code }: { numbers: readonly stri
   const { office } = useView()
   const logo = useLabelLogo(office, { pure: office.logoBlackWhite })
   const [layout, setLayout] = useState<Layout>(savedLayout)
-  const [printing, setPrinting] = usePrinting()
+  const [printing, startPrint] = usePrinting()
   const choose = (l: Layout) => {
     setLayout(l)
     try {
@@ -206,7 +195,7 @@ export function PrintLabels({ numbers, caption, code }: { numbers: readonly stri
         ))}
       </div>
       <p className="hint">Print at actual size, not fitted to the page.</p>
-      <button type="button" className="primary" disabled={numbers.length === 0 || printing} onClick={() => setPrinting(true)}>
+      <button type="button" className="primary" disabled={numbers.length === 0} onClick={startPrint}>
         {`Print ${plural(numbers.length, 'label')}`}
       </button>
       {printing && (

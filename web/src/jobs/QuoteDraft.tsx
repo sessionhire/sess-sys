@@ -250,7 +250,7 @@ function takeIn(lines: LineDraft[], was: QuoteView, q: QuoteView): { lines: Line
   return { lines: next, clash }
 }
 
-export function Draft({ q, view, job, onPrint, printing }: { q: QuoteView; view: View; job: JobView; onPrint: () => void; printing?: boolean }) {
+export function Draft({ q, view, job, onPrint }: { q: QuoteView; view: View; job: JobView; onPrint: () => void }) {
   const today = useToday()
   const m = view.money
   const under = useUnderTop<HTMLFormElement>(true)
@@ -2013,7 +2013,7 @@ export function Draft({ q, view, job, onPrint, printing }: { q: QuoteView; view:
                   working="Getting PDF…"
                 />
               )}
-              <button type="button" className="link" onClick={onPrint} disabled={!saved} aria-busy={printing || undefined}>
+              <button type="button" className="link" onClick={onPrint} disabled={!saved}>
                 Print a draft
               </button>
             </div>

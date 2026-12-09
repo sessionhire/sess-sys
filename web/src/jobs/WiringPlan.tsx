@@ -16,7 +16,8 @@ import {
   type WiringSheet,
 } from '@sh/shared/led-wiring'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { createPortal, flushSync } from 'react-dom'
+import { createPortal } from 'react-dom'
+import { usePrintSheet } from '../printing.ts'
 import { act, Refusal, useAct } from '../act.tsx'
 import { Heading } from '../Icon.tsx'
 import { dismissToast, showToast } from '../notices.ts'
@@ -227,25 +228,8 @@ export function WiringCard({ view, job }: { view: View; job: JobView }) {
   /** The pop-up of the last choice kept here: the next one takes its place, so there is one Undo and it is the last change's. */
   const said = useRef('')
   const sheets = useMemo(() => (quote?.lines.some((l) => l.screen) ? quoteWiring(quote.lines, models, (head) => asks[head.id], kept) : []), [quote, models, asks, kept])
-  const [printing, setPrinting] = useState<false | 'button' | 'browser'>(false)
   const any = sheets.length > 0
-  useEffect(() => {
-    if (!any) return
-    // Drawn before the browser takes its picture of the page, so Ctrl+P prints the plan rather than the screen.
-    const before = () => flushSync(() => setPrinting((p) => p || 'browser'))
-    addEventListener('beforeprint', before)
-    return () => removeEventListener('beforeprint', before)
-  }, [any])
-  useEffect(() => {
-    if (!printing) return
-    const done = () => setPrinting(false)
-    addEventListener('afterprint', done)
-    const frame = printing === 'button' ? requestAnimationFrame(() => print()) : 0
-    return () => {
-      cancelAnimationFrame(frame)
-      removeEventListener('afterprint', done)
-    }
-  }, [printing])
+  const { printing, press: printPlan } = usePrintSheet({ ownPrint: any })
   if (!any) return null
   const lines = quote!.lines
   const look = (s: WiringSheet, more: WiringAsk | null) =>
@@ -307,7 +291,7 @@ export function WiringCard({ view, job }: { view: View; job: JobView }) {
         <Sheet key={s.id} sheet={s} paper={false} asking={asking(s)} />
       ))}
       <div className="actions">
-        <button type="button" onClick={() => setPrinting('button')} disabled={!!printing}>
+        <button type="button" onClick={() => void printPlan()}>
           Print the wiring plan
         </button>
       </div>
