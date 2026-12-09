@@ -43,10 +43,33 @@ export async function signInFromApp(area: string) {
     // Kept for this visit only; the swap comes back within seconds.
   }
   memory = verifier
+  const url = `${location.origin}/api/auth/google/start?${new URLSearchParams({ next: area, app: challenge })}`
+  // On an iPhone, the phone's own sign-in sheet: it asks once, shows the Google page with nothing round it but Cancel, and
+  // closes itself as it hands the answer back. An older copy of the app, and Android, open the phone's browser as before.
+  const { Capacitor, registerPlugin } = await import('@capacitor/core')
+  if (Capacitor.isPluginAvailable('SignInSheet')) {
+    try {
+      sheet ??= registerPlugin<SignInSheet>('SignInSheet')
+      const back = await sheet.open({ url })
+      // Closed with Cancel: nothing is said, they are where they were, on Sign in.
+      if (back.url) cameBack?.(back.url)
+      return
+    } catch {
+      // The sheet wouldn't open: the browser still can.
+    }
+  }
   const { Browser } = await import('@capacitor/browser')
-  await Browser.open({ url: `${location.origin}/api/auth/google/start?${new URLSearchParams({ next: area, app: challenge })}` })
+  await Browser.open({ url })
 }
 let memory: string | undefined
+
+/** The iPhone app's own part (SignInSheetPlugin in the app's SceneDelegate.swift): the system's sign-in sheet, answering with the address it was sent back to. */
+interface SignInSheet {
+  open(options: { url: string }): Promise<{ url?: string; cancelled?: boolean }>
+}
+let sheet: SignInSheet | undefined
+/** What to do with the address the phone hands back, once listenForSignIn is up. */
+let cameBack: ((url: string) => void) | undefined
 
 /**
  * Listens for the phone handing the app back its sign-in. Says why when it
@@ -55,7 +78,7 @@ let memory: string | undefined
 export async function listenForSignIn(done: (outcome: { next: string } | { problem: 'denied' | 'cancelled' | 'failed' }) => void) {
   if (!inApp()) return
   const [{ App }, { Browser }] = await Promise.all([import('@capacitor/app'), import('@capacitor/browser')])
-  await App.addListener('appUrlOpen', ({ url }) => {
+  cameBack = (url) => {
     let back: URL
     try {
       back = new URL(url)
@@ -83,7 +106,8 @@ export async function listenForSignIn(done: (outcome: { next: string } | { probl
     })
       .then(async (res) => (res.ok ? done((await res.json()) as { next: string }) : done({ problem: 'failed' })))
       .catch(() => done({ problem: 'failed' }))
-  })
+  }
+  await App.addListener('appUrlOpen', ({ url }) => cameBack?.(url))
 }
 
 function base64url(bytes: Uint8Array) {
