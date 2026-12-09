@@ -10,6 +10,7 @@ import { CardField } from '../stock/CardField.tsx'
 import { readPanel, typedFrom, type PanelField, type PanelRead, type PanelTyped } from '../stock/panelTyped.ts'
 import { UnitBox } from '../UnitBox.tsx'
 import { lineStands, screenChanges, screenComesTo, screenLines, type ScreenSet } from './screenLines.ts'
+import { glideTo } from '../glide.ts'
 
 /**
  * The LED screen builder (ADR 0207), in a sheet over the quote: how big, which panel, and whether it's hung or ground
@@ -313,8 +314,7 @@ export function ScreenBuilder({ view, days, free, room, was, count: asked, kept,
   useEffect(() => {
     if (!toFill) return
     const field = form.current?.querySelector<HTMLElement>(`.screen-panel-facts [name="${toFill}"]`)
-    field?.scrollIntoView({ block: 'center', behavior: 'smooth' })
-    field?.focus({ preventScroll: true })
+    if (field) glideTo(field, { block: 'center', focus: field })
     setToFill(undefined)
   }, [toFill])
   // Where a processor is left out for the panel's receiving card, the card is put right from the line that says so: a card
@@ -405,8 +405,7 @@ export function ScreenBuilder({ view, days, free, room, was, count: asked, kept,
     const group = (name: string, last: string, why: string) => (focus: boolean) => {
       refuseField(f, `input[name="${name}"][value="${last}"]`, why, { focus: false })
       const first = focus ? f?.querySelector<HTMLInputElement>(`input[name="${name}"]`) : null
-      first?.scrollIntoView({ block: 'center', behavior: 'smooth' })
-      first?.focus({ preventScroll: true })
+      if (first) glideTo(first, { block: 'center', focus: first })
     }
     const field = (selector: string, why: string) => (focus: boolean) => void refuseField(f, selector, why, { focus })
     // Every fault at once, each on its field, and the focus on the first: a press that finds one thing at a time is a slow form.

@@ -37,6 +37,7 @@ import { useWebcam, Webcam } from './Webcam.tsx'
 import { StockViews } from '../Views.tsx'
 import { TrackingChoice } from './common.tsx'
 import { departmentIcon } from './kitIcon.ts'
+import { glideTo } from '../glide.ts'
 
 /**
  * Stock › Add products (ADR 0203): many new products, quickly, by anyone.
@@ -476,7 +477,7 @@ function CheckItem({ view, item }: { view: View; item: Item }) {
   const clashing = clash ? w.models.find((m) => m.id === clash && !m.mistake) : undefined
   const r = item.reading
   useEffect(() => {
-    top.current?.scrollIntoView({ block: 'nearest' })
+    if (top.current) glideTo(top.current, { block: 'nearest' })
   }, [])
 
   const next = (left: Item[]) => left.find((i) => i.status === 'ready')?.key ?? left.find((i) => i.status !== 'reading')?.key ?? null

@@ -26,6 +26,7 @@ import { Icon, type IconName } from '../Icon.tsx'
 import { client } from '../sync.ts'
 import { useToday, useView } from '../view.ts'
 import { crewOnJob, stopFacts } from './jobStatus.ts'
+import { glideTo } from '../glide.ts'
 
 /** A job that can still be stopped: one going ahead or pencilled in. */
 export const canCancel = (job: Pick<JobView, 'status'>) => !STOPPED.includes(job.status)
@@ -86,8 +87,8 @@ export function CancelJob({
   // It opens with the focus on its name, so it's read from the top and the choice is the next Tab; and comes into view as far as
   // it fits, a nudge and not a jump, as the panels a press opens do.
   useEffect(() => {
-    title.current?.closest('form')?.scrollIntoView?.({ block: 'nearest' })
-    title.current?.focus({ preventScroll: true })
+    const form = title.current?.closest('form')
+    if (form) glideTo(form, { block: 'nearest', focus: title.current ?? undefined })
   }, [])
 
   const people = crewOnJob(job)

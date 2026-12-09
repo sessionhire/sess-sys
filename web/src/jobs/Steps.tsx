@@ -12,6 +12,7 @@ import type { JobPart } from './JobScreen.tsx'
 import { confirmQuestion, crewOnJob, holdingTheDay, stopQuestion } from './jobStatus.ts'
 import { amendQuote } from './QuoteRecords.tsx'
 import './steps.css'
+import { glideTo } from '../glide.ts'
 
 /**
  * Where a job is (ADR 0073, ADR 0104): five stages across the top of the
@@ -257,8 +258,9 @@ function OpenStep({
   // Opened from the Next dock, the task comes into view and takes the focus, so the eye and the keyboard land on it; unless a
   // question in it already has it, as Confirm the job's does when Next asks it (ADR 0168).
   useEffect(() => {
-    box.current?.scrollIntoView({ block: 'nearest' })
-    if (!box.current?.contains(document.activeElement)) box.current?.querySelector<HTMLElement>('h3')?.focus()
+    if (!box.current) return
+    const name = box.current.contains(document.activeElement) ? undefined : box.current.querySelector<HTMLElement>('h3')
+    glideTo(box.current, { block: 'nearest', focus: name ?? undefined })
   }, [])
   // Staff crew change only their own tasks (ADR 0073); the server says the same.
   const mayChange = access.can('steps') && (access.role !== 'crew' || (!!access.personId && step.ownerId === access.personId)) && !stopped
