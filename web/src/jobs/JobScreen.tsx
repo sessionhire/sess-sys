@@ -2,6 +2,8 @@ import { JobPhotosCard } from './JobPhotos.tsx'
 import { UnitBox } from '../UnitBox.tsx'
 import {
   ADD_A_PHASE,
+  FINISH_HINT,
+  ownShortRest,
   calendarTitles,
   crewAgainWords,
   crewFill,
@@ -13,6 +15,10 @@ import {
   eachDay,
   mapLink,
   movedCallSpan,
+  namesInWords,
+  askedAgainFor,
+  daysBetween,
+  offerDaysAfter,
   newId,
   parseEuro,
   phaseOnCalendar,
@@ -73,6 +79,9 @@ import { useToday, useView } from '../view.ts'
 import { ClientField, clientNamed, NewOrNear, JobStatusPill, Page, VenueField, venueNamed } from './common.tsx'
 import { KitCard, kitSummary } from './Kit.tsx'
 import { VansCard } from './Vans.tsx'
+import { LoadCard } from './Load.tsx'
+import { DamageCard } from './Damage.tsx'
+import { SubhireCard } from './Subhire.tsx'
 import { QuotePart } from './Quote.tsx'
 import { ShowPackCard } from './ShowPack.tsx'
 import { WiringCard } from './WiringPlan.tsx'
@@ -84,6 +93,7 @@ import { crewToCall, makeCallsFromQuote } from './crewFromQuote.ts'
 import { askForCrewAgain, type CrewAgain } from './crewAgain.ts'
 import { confirmQuestion, crewOnJob, holdingTheDay, stopQuestion } from './jobStatus.ts'
 import { YouOnThisJob } from './YouOnThisJob.tsx'
+import { DebriefCard, showsDebriefs } from './Debrief.tsx'
 import { CancelJob, canCancel } from './CancelJob.tsx'
 import { StepsCard } from './Steps.tsx'
 import { HireFields, hireDraftOf, hireTermsOf, placed, sameHire, type HireDraft } from './HireFields.tsx'
@@ -151,6 +161,7 @@ export function JobScreen({ view, id, part: asked, task: askedTask }: { view: Vi
   // An offer to send, or the people to tell after a withdrawal or a stopped job (audit finding 9): one panel at a time.
   const [share, setShare] = useState<Share | undefined>()
   const access = useAccess()
+  const today = useToday()
   const seesMoney = access.can('money')
   const runsJobs = access.can('jobs') || access.can('crew') || access.can('kit')
   // A button the role can't use isn't drawn (audit finding 9): phases are the job's, asking for crew is crew's.
@@ -318,6 +329,8 @@ export function JobScreen({ view, id, part: asked, task: askedTask }: { view: Vi
       {/* Where the job is: its five stages, the tasks inside each and who each is down to (ADR 0073, ADR 0104). */}
       <StepsCard job={job} view={view} openTask={task} onOpenTask={openTask} onPart={go} onTell={setShare} confirmAsked={confirmAsked} />
       {runsJobs && <YouOnThisJob job={job} view={view} />}
+      {/* How it went (ADR 0257): each member of staff's debrief, asked for from the last day, under where the job is. */}
+      {showsDebriefs(view, job, today) && <DebriefCard view={view} job={job} />}
 
       {/* The quote's address, typed or kept from before, for a role that doesn't see money: the job opens, saying why there's no
           quote, rather than a tab that silently isn't there (audit, 5 November 2026, finding 87; ADR 0140, part 4). */}
@@ -360,11 +373,20 @@ export function JobScreen({ view, id, part: asked, task: askedTask }: { view: Vi
         {part === 'kit' && (
           <>
             <SettleKit job={job} view={view} />
+            {/* What came back damaged or missing, and the statement for the client (ADR 0252), for whoever sees money. */}
+            {seesMoney && <DamageCard job={job} view={view} />}
             <KitCard job={job} view={view} subhireOpened={landing && 'short' in landing ? landing.n : undefined} />
+            {/* Orders to the suppliers the kit hires from (ADR 0254). */}
+            <SubhireCard job={job} view={view} />
           </>
         )}
 
-        {part === 'vans' && <VansCard job={job} view={view} />}
+        {part === 'vans' && (
+          <>
+            <LoadCard job={job} view={view} />
+            <VansCard job={job} view={view} />
+          </>
+        )}
 
         {/* The files for the on-site box (ADR 0045), once there's a phase to have a crew and a running order. */}
         {/* Its documents (ADR 0196), first, as what crew take to the show: those for the crew go on their call sheets. */}
@@ -1012,7 +1034,23 @@ function EditPhase({ phase, view, onDone, onTell }: { phase: PhaseView; view: Vi
     })
     return [...new Set(days)].sort()
   }
+  // Who moving them asks again (ADR 0260): anyone who'd said yes, or asked for a rate, given a day they never answered for.
+  const askedAgain = (changes: CommandInput<'phase.update'>) => {
+    const to = { start: changes.start ?? phase.start, end: changes.end ?? phase.end }
+    const shift = daysBetween(phase.start, to.start)
+    const names = openCalls.flatMap((c) => {
+      const span = movedCallSpan(c, phase, to)
+      const from = eachDay(c.start, c.end)
+      const into = eachDay(span.start, span.end)
+      return c.offers.filter((o) => o.person && askedAgainFor(o, offerDaysAfter(o.days, from, into, shift))).map((o) => o.person!.name)
+    })
+    return [...new Set(names)]
+  }
   const stranded = ask ? leftOut(ask) : []
+  const again = ask ? askedAgain(ask) : []
+  const againLine = again.length
+    ? ` ${namesInWords(again)} ${again.length === 1 ? 'is' : 'are'} asked again for the new days, as they haven't said they're free then.`
+    : ''
   const today = useToday()
   const send = (changes: CommandInput<'phase.update'>) =>
     void run(() => client.mutate('phase.update', changes)).then((ok) => {
@@ -1101,11 +1139,11 @@ function EditPhase({ phase, view, onDone, onTell }: { phase: PhaseView; view: Vi
         (stranded.length ? (
           <p className="warn-line wide" role="status">
             {openCalls.length === 1 ? 'Its crew call moves' : `Its ${openCalls.length} crew calls move`} with it, as {daysLabel(stranded, today)} won't be one of its
-            days. The days {openCalls.length === 1 ? 'its' : 'their'} crew hold move too.
+            days. The days {openCalls.length === 1 ? 'its' : 'their'} crew hold move too.{againLine}
           </p>
         ) : (
           <p className="warn-line wide" role="status">
-            Move its {openCalls.length} crew call{openCalls.length === 1 ? '' : 's'} too? The days their crew hold move with them.
+            Move its {openCalls.length} crew call{openCalls.length === 1 ? '' : 's'} too? The days their crew hold move with them.{againLine}
           </p>
         ))}
       <Refusal error={error} className="wide" />
@@ -1272,6 +1310,7 @@ function AskForCrew({ job, onAdded }: { job: JobView; onAdded: (callId: string) 
     // Kept as typed, so the box can be cleared to type another number (Colly, 14 November 2026); read as a number on Add role.
     needed: '1',
     callTime: '',
+    finishTime: '',
     rate: undefined as string | undefined,
     details: '',
     replyBy: undefined as string | undefined,
@@ -1351,6 +1390,7 @@ function AskForCrew({ job, onAdded }: { job: JobView; onAdded: (callId: string) 
         needsCertificates: needs,
         department: f.department === undefined ? suggested : f.department,
         ...(readsGrades && need ? { gradeNeeded: need } : {}),
+        ...(f.finishTime ? { finishTime: f.finishTime } : {}),
       })
     ).then((ok) => {
       // Said where the person is looking: the new call lands above, out of sight on a phone, so the page goes to it and a pop-up at
@@ -1429,6 +1469,15 @@ function AskForCrew({ job, onAdded }: { job: JobView; onAdded: (callId: string) 
       <label>
         Call time <input type="time" value={f.callTime} onChange={(e) => setF({ ...f, callTime: e.target.value })} />
       </label>
+      <label>
+        Finish, about <input type="time" value={f.finishTime} onChange={(e) => setF({ ...f, finishTime: e.target.value })} aria-describedby={`ask-finish-${job.id}`} />
+      </label>
+      <p className="hint wide" id={`ask-finish-${job.id}`}>
+        {FINISH_HINT}
+      </p>
+      {ownShortRest({ callTime: f.callTime || null, finishTime: f.finishTime || null, start, end: end < start ? start : end }) && (
+        <p className="hint warn-line wide">{ownShortRest({ callTime: f.callTime || null, finishTime: f.finishTime || null, start, end: end < start ? start : end })}</p>
+      )}
       {seesRates ? (
         <label>
           {reduced ? 'Standard day rate' : 'Day rate'} <UnitBox unit="€" before><input aria-label="Day rate €" inputMode="decimal" value={rateText} onChange={(e) => setF({ ...f, rate: e.target.value })} placeholder="250" aria-describedby={reduced ? `ask-rate-${job.id}` : undefined} /></UnitBox>

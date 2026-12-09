@@ -35,6 +35,7 @@ import {
 import { RATE_LABELS, TURN_DOWN_LABELS, type RateRule, type TurnDownReason } from '@sh/shared'
 import { certificateName, certificateOf, DOCUMENT_ACTIONS, DOCUMENT_KINDS, DOCUMENT_TITLES, fileLabel, FILE_TYPES, titleInSentence, type FileType } from '@sh/shared'
 import { countSummaryWords, isCountSummary } from '@sh/shared'
+import { orderNumber } from '@sh/shared'
 import { ROLE_LABELS, type Role } from '@sh/shared'
 import { lengthLabel, LOGO_ACTIONS, OWN_CALENDAR_ACTIONS, PHOTO_ACTIONS, PRODUCT_PHOTO_ACTIONS } from '@sh/shared'
 import { LEFT_OUT_REASONS, leftOutLabel, type LeftOutReason } from '@sh/shared'
@@ -88,6 +89,8 @@ export const LATE_CLEARED_ACTION = 'late.clear-old'
 export const FUEL_FROM_AA_ACTION = 'quoting.fuel-from-aa'
 /** A quote emailed to the client from the operations mailbox (ADR 0101): the server's own record of the send. */
 export const QUOTE_EMAIL_ACTION = 'quote.email'
+/** A job's damage statement emailed to the client from the operations mailbox (ADR 0252, step 3): the server's own record. */
+export const DAMAGE_EMAIL_ACTION = 'damage.email'
 /** What came back to a quote's email (ADR 0172): a bounce, a delay or the client's reply, heard by the app. */
 export const QUOTE_EMAIL_NEWS_ACTION = 'quote.emailNews'
 /** A client accepting a quote on its link (ADR 0121): the server's own change, by nobody signed in. */
@@ -346,6 +349,7 @@ export function describe(command: string, a: Data, look: Look, left?: Data, from
       if (a.role !== undefined) parts.push(`role to ${text(a.role, 'a role')}`)
       if (a.start !== undefined || a.end !== undefined) parts.push(`dates to ${dates(a.start ?? c?.start, a.end ?? c?.end)}`)
       if (a.callTime !== undefined) parts.push(typeof a.callTime === 'string' ? `call time to ${a.callTime}` : 'no call time')
+      if (a.finishTime !== undefined) parts.push(typeof a.finishTime === 'string' ? `finish time to ${a.finishTime}` : 'no finish time')
       if (a.needed !== undefined) parts.push(`how many to ${a.needed}`)
       if (a.dayRateCents !== undefined) parts.push(!rates ? 'the day rate' : typeof a.dayRateCents === 'number' ? `day rate to ${euro(a.dayRateCents)}` : 'rate to agree')
       if (a.department !== undefined) parts.push(typeof a.department === 'string' && a.department ? `department to ${clip(a.department)}` : 'no department')
@@ -439,6 +443,34 @@ export function describe(command: string, a: Data, look: Look, left?: Data, from
       return `Saved the client ${text(a.name, 'a client')}`
     case 'venue.upsert':
       return `Saved the venue ${text(a.name, 'a venue')}`
+    // Suppliers (ADR 0253).
+    case 'supplier.upsert':
+      return `Saved the supplier ${text(a.name, 'a supplier')}`
+    case 'supplier.remove':
+      return `Took ${text(look('supplier', a.id)?.name, 'a supplier')} off the suppliers list`
+    // Orders to suppliers (ADR 0254).
+    case 'subhireOrder.create':
+      return `Made an order to ${text(String(a.supplier ?? '').trim().replace(/\s+/g, ' '), 'a supplier')} for ${a.projectId ? job(a.projectId) : 'several shows'}`
+    case 'subhireOrder.update': {
+      const o = look('subhireOrder', a.id)
+      const which = `${orderNumber(typeof o?.number === 'number' ? o.number : null)} to ${text(o?.supplier, 'a supplier')}`
+      if (a.status === 'ordered') return `Marked ${which} as ordered`
+      if (a.status === 'confirmed') return `Marked ${which} as confirmed${text(String(a.supplierRef ?? '').trim(), '') ? `, their reference ${String(a.supplierRef).trim()}` : ''}`
+      if (a.status === 'cancelled') return `Cancelled ${which}`
+      if (a.status === 'draft') return `Marked ${which} as not sent yet`
+      return `Changed ${which}`
+    }
+    case 'subhireOrder.remove':
+      return `Took away an order not sent yet`
+    // The kit itself (ADR 0255).
+    case 'subhireOrder.count': {
+      const o = look('subhireOrder', a.id)
+      const which = `${orderNumber(typeof o?.number === 'number' ? o.number : null)} from ${text(o?.supplier, 'a supplier')}`
+      if (a.stage === 'in') return `Booked in the kit on ${which}`
+      if (a.stage === 'out') return `Counted out the kit on ${which} with the job`
+      if (a.stage === 'back') return `Counted back the kit on ${which} from the job`
+      return `Sent the kit on ${which} back to them`
+    }
     case 'venue.pin': {
       const name = text(look('venue', a.id)?.name, 'a venue')
       return a.pin ? `Put ${name} on the map` : `Took ${name} off the map`
@@ -471,7 +503,7 @@ export function describe(command: string, a: Data, look: Look, left?: Data, from
       const p = look('phase', a.id)
       const parts: string[] = []
       if (a.name !== undefined) parts.push(`name to ${text(a.name, 'a phase')}`)
-      if (a.start !== undefined || a.end !== undefined) parts.push(`dates to ${dates(a.start ?? p?.start, a.end ?? p?.end)}${a.moveCrew ? ', with its crew' : ''}`)
+      if (a.start !== undefined || a.end !== undefined) parts.push(`dates to ${dates(a.start ?? p?.start, a.end ?? p?.end)}${a.moveCrew ? ', with its crew, asked again for the new days' : ''}`)
       if (a.venueId !== undefined) parts.push(a.venueId ? `venue to ${venue(a.venueId)}` : "venue to the job's")
       if (a.notes !== undefined) parts.push('the notes')
       if (a.contactId !== undefined) parts.push(a.contactId ? `the contact on the day to ${person(a.contactId)}` : 'no contact on the day')
@@ -568,6 +600,9 @@ export function describe(command: string, a: Data, look: Look, left?: Data, from
       if (a.marginPct !== undefined) parts.push(typeof a.marginPct === 'number' ? `margin target to ${a.marginPct}% of its value a day` : "the office's margin target")
       if (a.liftingMonths !== undefined)
         parts.push(typeof a.liftingMonths === 'number' ? `a thorough examination every ${monthsText(a.liftingMonths)}` : 'no thorough examination')
+      if (a.functionMonths !== undefined)
+        parts.push(typeof a.functionMonths === 'number' ? `a function test every ${monthsText(a.functionMonths)}` : 'no function test')
+      if (a.functionAfterJob !== undefined) parts.push(a.functionAfterJob ? 'a function test after every job' : 'no function test after every job')
       if (Array.isArray(a.aliases))
         parts.push(a.aliases.length ? `other names to ${aliasesOf(a.aliases.filter((x) => typeof x === 'string').join(',')).join(', ')}` : 'no other names')
       // Racks (ADR 0074).
@@ -585,10 +620,20 @@ export function describe(command: string, a: Data, look: Look, left?: Data, from
       if (a.supplier !== undefined) parts.push(typeof a.supplier === 'string' && a.supplier.trim() ? `hired from ${clip(a.supplier.trim())}` : 'no supplier')
       if (a.hireDayCents !== undefined) parts.push(typeof a.hireDayCents === 'number' ? `hire price to ${valueLabel(a.hireDayCents)} a day` : 'no hire price')
       if (a.lengthM !== undefined) parts.push(typeof a.lengthM === 'number' ? `length to ${lengthLabel(a.lengthM)}` : 'no length')
+      // A product's own colour (ADR 0247).
+      if (a.colour !== undefined) parts.push(typeof a.colour === 'string' && a.colour.trim() ? `colour to ${clip(a.colour.trim())}` : 'no colour')
+      // Help on site (ADR 0248): the manual's link and the set-up notes.
+      if (a.manualLink !== undefined) parts.push(typeof a.manualLink === 'string' && a.manualLink.trim() ? 'the link to its manual' : 'no manual')
+      if (a.setupNotes !== undefined) parts.push('the set-up notes')
       // An LED panel's size (ADR 0207), and the receiving card inside it where that is given (ADR 0210).
       if (a.panel !== undefined) {
         const panel = panelFacts.safeParse(a.panel)
         parts.push(panel.success ? `its panel size to ${panelWords(panel.data)}${panel.data.card ? ` (${cardWords(panel.data.card)})` : ''}` : 'not an LED panel')
+      }
+      // What goes out with it (ADR 0245): each named, with how many for each one.
+      if (a.accessories !== undefined) {
+        const list = Array.isArray(a.accessories) ? a.accessories.filter((x): x is { modelId: string; qty?: unknown } => !!x && typeof x.modelId === 'string') : []
+        parts.push(list.length ? `its accessories to ${inWords(list.slice(0, 5).map((x) => `${typeof x.qty === 'number' ? x.qty : 1} × ${model(x.modelId)}`))}${list.length > 5 ? ` and ${list.length - 5} more` : ''}` : 'no accessories')
       }
       if (a.listId !== undefined) parts.push(typeof a.listId === 'string' && a.listId ? `its id in the list it came from to ${a.listId}` : 'no id from a list')
       return `Changed the product ${model(a.id)}: ${inWords(parts)}`
@@ -736,7 +781,7 @@ export function describe(command: string, a: Data, look: Look, left?: Data, from
       return `Marked ${on} as fixed`
     }
     case 'inspection.record': {
-      const what = a.kind === 'lifting' ? 'thorough examination' : 'PAT'
+      const what = a.kind === 'lifting' ? 'thorough examination' : a.kind === 'function' ? 'function test' : 'PAT'
       const by = typeof a.by === 'string' && a.by.trim() ? ` by ${clip(a.by.trim())}` : ''
       const note = typeof a.note === 'string' && a.note.trim() ? `: ${clip(a.note.trim())}` : ''
       const day = typeof a.at === 'string' ? ` on ${dayLabel(irishToday(new Date(a.at)))}` : ''
@@ -856,6 +901,9 @@ export function describe(command: string, a: Data, look: Look, left?: Data, from
       if (command === 'attachment.save') return `Saved ${whose}${typeof a.link === 'string' ? ', as a link' : ''}`
       return a.added ? `Added ${whose}, with its file${file}` : `${a.replaced ? 'Put a new file on' : 'Put a file on'} ${whose}${file}`
     }
+    // Jobs' debriefs (ADR 0257): who said how a job went, never what they said, which only some readers are sent.
+    case 'debrief.save':
+      return `Said how ${job(a.jobId)} went`
     // Photos of jobs (ADR 0182): "Put a photo on Electric Picnic 2026: “Main stage at dusk”".
     case JOB_PHOTO_ADD_ACTION:
     case 'jobPhoto.save':
@@ -914,6 +962,10 @@ export function describe(command: string, a: Data, look: Look, left?: Data, from
       const to = typeof a.to === 'number' && a.to > 1 ? `, to ${a.to} addresses` : ''
       return `Emailed ${version}the quote for ${job(q?.projectId ?? a.projectId)} to the client${a.again === true ? ' again' : ''}${to}`
     }
+    case DAMAGE_EMAIL_ACTION: {
+      const to = typeof a.to === 'number' && a.to > 1 ? `, to ${a.to} addresses` : ''
+      return `Emailed the damage and loss statement for ${job(a.projectId)} to the client${a.again === true ? ' again' : ''}${to}`
+    }
     case QUOTE_EMAIL_NEWS_ACTION: {
       const q = look('quote', a.quoteId)
       const quote = `the quote for ${job(q?.projectId ?? a.projectId)}`
@@ -924,6 +976,8 @@ export function describe(command: string, a: Data, look: Look, left?: Data, from
     }
     case 'quoting.email':
       return a.on === true ? 'Turned on sending quotes to clients by email from the operations mailbox' : 'Turned off sending quotes by email'
+    case 'quoting.damageEmail':
+      return a.on === true ? 'Turned on sending damage statements to clients by email from the operations mailbox' : 'Turned off sending damage statements by email'
     case 'quoting.delivery':
       return typeof a.baseCents === 'number'
         ? `Set a van's delivery or collection at ${euro(a.baseCents)} a trip for the first ${typeof a.baseKm === 'number' ? a.baseKm : 0} km${typeof a.centsPerKm === 'number' ? `, then ${euro(a.centsPerKm)} a km` : ''}`
@@ -1000,6 +1054,13 @@ export function describe(command: string, a: Data, look: Look, left?: Data, from
       const o = offer(a.id)
       return a.on === null ? `Took back the payment of ${o.who}'s timesheet for ${o.what}` : `Marked ${o.who}'s timesheet for ${o.what} paid on ${typeof a.on === 'string' ? dayLabel(a.on) : 'a day'}`
     }
+    // What a damage statement asks the client for (ADR 0252).
+    case 'damage.charge': {
+      const how = a.ask === 'value' ? 'what it costs to replace' : a.ask === 'amount' ? 'an amount' : a.ask === 'none' ? 'nothing' : 'what is asked by default'
+      return `Set the damage statement to ask ${how} for ${faultOn(a.id)}`
+    }
+    case 'damage.vat':
+      return a.on ? `Added VAT to the damage statement for ${job(a.projectId)}` : `Took VAT off the damage statement for ${job(a.projectId)}`
     // Vans and drivers (ADR 0047).
     case 'vehicle.save': {
       const kind = typeof a.kind === 'string' && a.kind in VEHICLE_KIND_LABELS ? VEHICLE_KIND_LABELS[a.kind as VehicleKind].toLowerCase() : 'vehicle'

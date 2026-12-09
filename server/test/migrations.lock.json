@@ -55,7 +55,9 @@
     "a29926d4608e857d",
     "511693cee1884b71",
     "2666716e4a5a0499",
-    "5429a6a81fa3ddab"
+    "5429a6a81fa3ddab",
+    "9bf21a46d64213a9",
+    "701071ab385e5256"
   ],
   "auth_schema_version": [
     "3df666bf3576be6d",
@@ -102,7 +104,12 @@
     "3f7a60bb82c60373",
     "c8a5d58068534b6e",
     "b133f7ae059f8514",
-    "e6c03d96eecacac9"
+    "e6c03d96eecacac9",
+    "6865397bf24641c1",
+    "c99afcb9bdce2755",
+    "f519c49d73dd637d",
+    "dd1de82c2baf7d97",
+    "1a0c1ee716e3572f"
   ],
   "leave_schema_version": [
     "3bfc477fde228095",
@@ -128,7 +135,8 @@
     "c552237282b147d0",
     "7cab23767d8f5a3e",
     "edf7a2f7371d8b55",
-    "ca125bc25d52ae51"
+    "ca125bc25d52ae51",
+    "52aa1e043d621252"
   ],
   "finance_schema_version": [
     "0082232501d411e7",
@@ -158,7 +166,10 @@
     "ba0958cb02b1cee1",
     "7887d222562dd973",
     "69faa635419a3804",
-    "76eefbca32ca3914"
+    "76eefbca32ca3914",
+    "7e8f258b66c0ac5d",
+    "b55b54044dc51884",
+    "d5bc8b2b00cef89b"
   ],
   "vehicles_schema_version": [
     "3a7fd6aed7422f2e",
@@ -179,7 +190,8 @@
     "716537719f6979f5",
     "f4ccfaa4b8125ec7",
     "df6ad71059ff187d",
-    "9a42398ecaa5720e"
+    "9a42398ecaa5720e",
+    "737c76a40472804c"
   ],
   "assistant_schema_version": [
     "16c47e3882536214",
@@ -207,6 +219,15 @@
     "8c31ebd70c20d622",
     "b32a4bbbeac7ec4f",
     "f124013e1e60407f"
+  ],
+  "subhire_schema_version": [
+    "666fd879f3bbf30a",
+    "86fd1b5437cd4f82",
+    "8b4ad784abef686a",
+    "edca67435ff7f20c"
+  ],
+  "debriefs_schema_version": [
+    "6c00ea701fc812de"
   ],
   "erasure_schema_version": [
     "b7f0097eec410d25"

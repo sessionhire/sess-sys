@@ -77,7 +77,7 @@ export async function sheetFor(q: Queryable, quote: Quote, today: string): Promi
   }
 }
 
-async function spanOf(q: Queryable, projectId: string): Promise<{ start: string; end: string } | undefined> {
+export async function spanOf(q: Queryable, projectId: string): Promise<{ start: string; end: string } | undefined> {
   const { rows } = await q.query<{ a: string | null; b: string | null }>('SELECT min(start_day)::text AS a, max(end_day)::text AS b FROM phases WHERE project_id = $1', [projectId])
   const r = rows[0]
   return r?.a && r.b ? { start: r.a.slice(0, 10), end: r.b.slice(0, 10) } : undefined
@@ -351,7 +351,7 @@ async function sendHeld(m: Mailer, quoteIn: Quote, body: QuoteEmailSend, who: Se
 }
 
 /** Gmail's trouble in the words the person sees. Nothing has gone when these are said. */
-function googleWords(err: GoogleError): string {
+export function googleWords(err: GoogleError): string {
   switch (err.problem) {
     case 'busy':
       return 'Gmail is busy or can’t be reached just now. Nothing was sent; try again in a minute.'

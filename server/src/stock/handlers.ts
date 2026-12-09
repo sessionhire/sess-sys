@@ -1,4 +1,5 @@
 import {
+  type Accessory,
   aliasesOf,
   fillOf,
   PLAIN_PRODUCT,
@@ -98,6 +99,8 @@ const MODEL_COLUMNS = {
   notes: 'notes',
   patMonths: 'pat_months',
   liftingMonths: 'lifting_months',
+  functionMonths: 'function_months',
+  functionAfterJob: 'function_after_job',
   marginPct: 'margin_pct',
   aliases: 'aliases',
   listId: 'list_id',
@@ -119,7 +122,11 @@ const MODEL_COLUMNS = {
   powerLimitA: 'power_limit_a',
   rackPart: 'rack_part',
   lengthM: 'length_m',
+  colour: 'colour',
+  manualLink: 'manual_link',
+  setupNotes: 'setup_notes',
   panel: 'panel',
+  accessories: 'accessories',
 } as const
 
 const described = async (ctx: Ctx, assetId: string) => {
@@ -339,6 +346,27 @@ async function dropPrice(ctx: Ctx, modelId: string) {
   if (rows.length) await emitRemoved(ctx, 'productPrice', modelId)
 }
 
+/**
+ * Products that are accessories of others (ADR 0245) and are leaving the stock list: each list that names one of them
+ * names `intoId` instead, the product they were combined into, or drops it where there is none. Never a product as its
+ * own accessory, and each accessory once, the first kept.
+ */
+export async function moveAccessories(ctx: Ctx, ids: readonly string[], intoId?: string) {
+  const { rows } = await ctx.tx.query<{ id: string; accessories: Accessory[] }>(
+    `SELECT id, accessories FROM models WHERE EXISTS (SELECT 1 FROM jsonb_array_elements(accessories) x WHERE x->>'modelId' = ANY($1::text[])) ORDER BY id`,
+    [ids]
+  )
+  for (const m of rows) {
+    const list: Accessory[] = []
+    for (const x of m.accessories) {
+      const modelId = ids.includes(x.modelId) ? intoId : x.modelId
+      if (modelId && modelId !== m.id && !list.some((y) => y.modelId === modelId)) list.push({ ...x, modelId })
+    }
+    await ctx.tx.query('UPDATE models SET accessories = $2 WHERE id = $1', [m.id, JSON.stringify(list)])
+    await emit(ctx, 'model', m.id, await getModel(ctx.tx, m.id))
+  }
+}
+
 /** A new product's number (ADR 0195), the next after every one given. */
 async function giveProductNumber(ctx: Ctx, modelId: string) {
   const { rows } = await ctx.tx.query<{ n: number }>('SELECT coalesce(max(code_number), 0)::int + 1 AS n FROM models')
@@ -351,17 +379,17 @@ async function giveProductNumber(ctx: Ctx, modelId: string) {
 /** A new product, from New product or the stock list (model.create), or from Add products (model.add, ADR 0203). */
 async function createModel(ctx: Ctx, a: CommandArgs<'model.create'>, toCheck: boolean) {
   if (await getModel(ctx.tx, a.id)) throw new Refused({ code: 'conflict', message: 'This product already exists.' })
-  const taken = await productTaken(ctx.tx, { name: a.name.trim(), lengthM: a.lengthM }, a.id)
+  const taken = await productTaken(ctx.tx, { name: a.name.trim(), lengthM: a.lengthM, colour: a.colour ?? null }, a.id)
   if (taken) throw new Refused({ code: 'conflict', message: `There's already a product called ${taken}.` })
   const code = a.code.trim()
   const coded = code && (await codeTaken(ctx.tx, code, a.id))
   if (coded) throw new Refused({ code: 'conflict', message: `${coded} already has the stock code ${code}.` })
   await ctx.tx.query(
-    `INSERT INTO models (id, name, department, category, tracking, is_case, value_cents, notes, pat_months, lifting_months, aliases, list_id,
+    `INSERT INTO models (id, name, department, category, tracking, is_case, value_cents, notes, pat_months, lifting_months, function_months, function_after_job, aliases, list_id,
                          is_rack, code, units, depth_mm, weight_kg, power_w, dry_hire, supplier, hire_day_cents,
-                         rack_mount, rack_width, case_width_mm, case_height_mm, case_depth_mm, castors, power_limit_a, rack_part, length_m, panel)
+                         rack_mount, rack_width, case_width_mm, case_height_mm, case_depth_mm, castors, power_limit_a, rack_part, length_m, panel, colour, manual_link, setup_notes)
      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21,
-             $22, $23, $24, $25, $26, $27, $28, $29, $30, $31)`,
+             $22, $23, $24, $25, $26, $27, $28, $29, $30, $31, $32, $33, $34, $35, $36)`,
     [
       a.id,
       a.name.trim(),
@@ -373,6 +401,8 @@ async function createModel(ctx: Ctx, a: CommandArgs<'model.create'>, toCheck: bo
       a.notes,
       a.patMonths,
       a.liftingMonths,
+      a.functionMonths,
+      a.functionAfterJob,
       JSON.stringify(aliasesOf((a.aliases ?? []).join(','), a.name)),
       a.listId ?? '',
       a.isRack,
@@ -394,9 +424,13 @@ async function createModel(ctx: Ctx, a: CommandArgs<'model.create'>, toCheck: bo
       a.rackPart,
       a.lengthM,
       a.panel ? JSON.stringify(a.panel) : null,
+      a.colour ?? null,
+      a.manualLink ?? '',
+      a.setupNotes ?? '',
     ]
   )
   await giveProductNumber(ctx, a.id)
+  if (a.functionAfterJob) await ctx.tx.query('UPDATE models SET function_after_job_from = now() WHERE id = $1', [a.id])
   if (toCheck) await ctx.tx.query('UPDATE models SET to_check = true WHERE id = $1', [a.id])
   else if (officeAdded(ctx, a)) await ctx.tx.query('UPDATE models SET to_finish = true, finish_by = $2 WHERE id = $1', [a.id, ctx.user?.email ?? ''])
   await emit(ctx, 'model', a.id, await getModel(ctx.tx, a.id))
@@ -452,9 +486,9 @@ export const stockHandlers: { [N in StockCommand]: Handler<N> } = {
     const m = await mustModel(ctx, a.id, true)
     const next = { ...m, ...Object.fromEntries(Object.entries(a).filter(([, v]) => v !== undefined)) }
     if (a.name !== undefined) next.name = a.name.trim()
-    // A name and a length together make a product (ADR 0202), so a new length is checked as a new name is.
-    if (a.name !== undefined || a.lengthM !== undefined) {
-      const taken = await productTaken(ctx.tx, { name: next.name, lengthM: next.lengthM }, a.id)
+    // A name, a length and a colour together make a product (ADR 0202, 0247), so a new length or colour is checked as a new name is.
+    if (a.name !== undefined || a.lengthM !== undefined || a.colour !== undefined) {
+      const taken = await productTaken(ctx.tx, { name: next.name, lengthM: next.lengthM, colour: next.colour }, a.id)
       if (taken) throw new Refused({ code: 'conflict', message: `There's already a product called ${taken}.` })
     }
     if (a.code !== undefined) {
@@ -494,6 +528,12 @@ export const stockHandlers: { [N in StockCommand]: Handler<N> } = {
           message: `${plural(holding, 'case')} of ${m.name} ${holding === 1 ? 'has' : 'have'} kit in ${holding === 1 ? 'it' : 'them'}. Empty them first.`,
         })
     }
+    // Its accessories (ADR 0245) are products in the stock list, and never itself.
+    if (a.accessories?.length) {
+      if (a.accessories.some((x) => x.modelId === a.id)) throw new Refused({ code: 'invalid', message: `${m.name} can't be its own accessory.` })
+      const { rows } = await ctx.tx.query<{ id: string }>('SELECT id FROM models WHERE id = ANY($1::text[]) AND NOT mistake', [a.accessories.map((x) => x.modelId)])
+      if (rows.length < a.accessories.length) throw new Refused({ code: 'conflict', message: "One of those accessories isn't in the stock list any more. Take it off and save again." })
+    }
     const fields = (Object.keys(MODEL_COLUMNS) as (keyof typeof MODEL_COLUMNS)[]).filter((k) => a[k] !== undefined)
     await ctx.tx.query(`UPDATE models SET ${fields.map((k, i) => `${MODEL_COLUMNS[k]} = $${i + 2}`).join(', ')} WHERE id = $1`, [
       a.id,
@@ -502,7 +542,9 @@ export const stockHandlers: { [N in StockCommand]: Handler<N> } = {
           ? String(a[k]).trim()
           : k === 'aliases'
             ? JSON.stringify(aliasesOf(a.aliases!.join(','), next.name))
-            : k === 'panel'
+            : k === 'accessories'
+              ? JSON.stringify(a.accessories)
+              : k === 'panel'
               ? a.panel
                 ? // A change that doesn't say the receiving card leaves the one the panel has (ADR 0210): a phone still on the
                   // version before cards were asked for sends a panel's size without one, and mustn't take the card away.
@@ -511,6 +553,9 @@ export const stockHandlers: { [N in StockCommand]: Handler<N> } = {
               : a[k]
       ),
     ])
+    // Only kit back from a job from now on waits for a function test (ADR 0244).
+    if (a.functionAfterJob !== undefined && a.functionAfterJob !== m.functionAfterJob)
+      await ctx.tx.query(`UPDATE models SET function_after_job_from = ${a.functionAfterJob ? 'now()' : 'NULL'} WHERE id = $1`, [a.id])
     await emit(ctx, 'model', a.id, await getModel(ctx.tx, a.id))
   },
 
@@ -540,6 +585,8 @@ export const stockHandlers: { [N in StockCommand]: Handler<N> } = {
     const { rows: more } = await ctx.tx.query<{ photo_key: string }>('SELECT photo_key FROM model_photos WHERE model_id = $1', [a.id])
     for (const p of more) await queueFile(ctx.tx, p.photo_key, true)
     await dropPrice(ctx, a.id)
+    // No longer anything's accessory (ADR 0245).
+    await moveAccessories(ctx, [a.id])
     await ctx.tx.query('DELETE FROM models WHERE id = $1', [a.id])
     await emitRemoved(ctx, 'model', a.id)
   },
@@ -564,7 +611,9 @@ export const stockHandlers: { [N in StockCommand]: Handler<N> } = {
     await clearLayout(ctx, a.id)
     // Never stock, so never priced.
     await dropPrice(ctx, a.id)
-    await ctx.tx.query('UPDATE models SET mistake = true WHERE id = $1', [a.id])
+    // Nor anything's accessory (ADR 0245), and nothing is its.
+    await moveAccessories(ctx, [a.id])
+    await ctx.tx.query(`UPDATE models SET mistake = true, accessories = '[]' WHERE id = $1`, [a.id])
     await emit(ctx, 'model', a.id, await getModel(ctx.tx, a.id))
   },
 

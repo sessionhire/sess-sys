@@ -5,7 +5,8 @@ import { expect, test } from '@playwright/test'
  * Adding products from photos (ADR 0203), at phone size: Claude turned on,
  * a photo of an item read as one already on the list, and "It's this one"
  * adds nothing; an item typed in is read, filled in, checked and added, and
- * shows under Done just now. Anthropic is a stand-in on the port the server
+ * shows under Done just now; the same again is offered as the one now on
+ * the list, at Add product too. Anthropic is a stand-in on the port the server
  * was told, as in the Claude test. Uses the made-up data (ADR 0019).
  */
 
@@ -146,6 +147,22 @@ test('a photo read as kit already on the list adds nothing; a typed item is read
   await expect(done).toContainText('Chauvet Hurricane Haze 4D')
   await expect(page.getByRole('heading', { name: /To check/ })).toHaveCount(0)
   if (shots) await page.screenshot({ path: `${shots}/add-products-done-phone.png`, fullPage: true })
+
+  // The same again: the name given is one on the list now, so it's offered by its name, and Add product offers it right there.
+  await page.getByLabel(/Or type what it is/).fill('Chauvet Hurricane hazer')
+  await page.getByRole('button', { name: 'Look it up' }).click()
+  await expect(page.getByLabel(/^Name/)).toHaveValue('Chauvet Hurricane Haze 4D')
+  await expect(page.getByRole('group', { name: 'Already on the stock list?' })).toContainText('Chauvet Hurricane Haze 4D')
+  await page.getByRole('button', { name: 'Add product' }).click()
+  const sameName = page.locator('.same-name')
+  await expect(sameName).toContainText('That name is on the stock list already')
+  if (shots) {
+    await sameName.evaluate((e) => e.scrollIntoView({ block: 'center' }))
+    await page.screenshot({ path: `${shots}/add-products-same-name-phone.png` })
+  }
+  await sameName.getByRole('button', { name: "It's this one" }).click()
+  await expect(done).toContainText('Already on the list')
+  await expect(page.getByRole('heading', { name: /To check/ })).toHaveCount(0)
 
   // It's on the stock list.
   await page.goto('/#stock')

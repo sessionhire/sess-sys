@@ -117,6 +117,23 @@ describe('combining products typed in twice', () => {
     expect(await refused(app, m('model.update', { id: 'rmx2', name: 'RMX' }))).toBe('PIONEER RMX1000 is now part of Pioneer RMX 1000, so make the change there.')
   })
 
+  it("makes the kept one the accessory wherever the other was, and gives it the other's accessories when it has none (ADR 0245)", async () => {
+    const { app, latest } = await company()
+    await ok(app, product('deck', 'CDJ 3000'), product('case', 'RMX flight case'), product('psu', 'RMX power supply'))
+    // The deck goes out with either of the two; only the one to be combined away has accessories of its own.
+    await ok(app, m('model.update', { id: 'deck', accessories: [{ modelId: 'rmx2', qty: 1 }, { modelId: 'rmx', qty: 2 }] }))
+    await ok(app, m('model.update', { id: 'rmx2', accessories: [{ modelId: 'case', qty: 1 }, { modelId: 'rmx', qty: 1 }, { modelId: 'psu', qty: 1, charged: true }] }))
+    await ok(app, m('model.merge', { id: 'rmx', from: ['rmx2'] }))
+    // Proves: named once, the first kept, so nothing goes out twice.
+    expect((await latest<Model>('model', 'deck'))?.accessories).toEqual([{ modelId: 'rmx', qty: 1, offered: false, charged: false }])
+    // Proves: the kept one takes the other's, never itself.
+    expect((await latest<Model>('model', 'rmx'))?.accessories).toEqual([
+      { modelId: 'case', qty: 1, offered: false, charged: false },
+      { modelId: 'psu', qty: 1, offered: false, charged: true },
+    ])
+    expect((await latest<Model>('model', 'rmx2'))?.accessories).toBeUndefined()
+  })
+
   it('brings the price along when the kept one had none', async () => {
     const { app, latest } = await company()
     await ok(app, product('dj9', 'Djm 900 nxs 2'), product('dj9b', 'Pioneer DJ DJM-900NXS2'), m('price.product', { modelId: 'dj9b', dayCents: 6500 }))

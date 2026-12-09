@@ -2,7 +2,7 @@ import type { CommandArgs, Mutation } from '../commands.ts'
 import { irishToday } from '../calendar.ts'
 import { gradesAfter, roleFit, skillKey, withGrade, type Grade } from '../grades.ts'
 import { APPLICANT_LEVEL } from '../crew-departments.ts'
-import { certificatesAfter, companyAfter, daysBetween, emergencyOrNone, DEFAULT_LEVEL, departmentForRole, departmentOf, eachDay, HOLDING, LIVE, movedCallSpan, nameParts, namesAfter, offerDaysAfter, OPEN, tidyDepartment, tidyNeeds, type CrewCall, type CrewEntities, type Offer, type Person, type Unavailability } from '../crew.ts'
+import { certificatesAfter, companyAfter, daysBetween, emergencyOrNone, DEFAULT_LEVEL, departmentForRole, departmentOf, eachDay, HOLDING, LIVE, movedCallSpan, nameParts, namesAfter, offerDaysAfter, askedAgainFor, OPEN, tidyDepartment, tidyNeeds, type CrewCall, type CrewEntities, type Offer, type Person, type Unavailability } from '../crew.ts'
 import { applicantAsPerson, type Application } from '../applications.ts'
 import { certificateOf, type Document } from '../documents.ts'
 import { STOPPED, type Phase, type Project } from '../jobs.ts'
@@ -131,7 +131,11 @@ export function crewView(
       // The days still asked of someone who said yes to others move as theirs do (ADR 0152).
       const asked = o.asked?.length ? offerDaysAfter(o.asked, oldDays, newDays, shift).filter((d) => !days.includes(d)) : undefined
       const { asked: _was, ...rest } = o
-      if (days.join() !== o.days.join() || (asked ?? []).join() !== (o.asked ?? []).join())
+      // Given a day they never said yes to, they're asked again for every day they now have, as on the server (ADR 0260).
+      if (askedAgainFor(o, days)) {
+        const { notedNo: _noted, ...left } = rest
+        offers.set(o.id, { ...left, status: 'offered', days, counterRateCents: null, respondedAt: null, respondedVia: null, pending: true })
+      } else if (days.join() !== o.days.join() || (asked ?? []).join() !== (o.asked ?? []).join())
         offers.set(o.id, { ...rest, ...(asked?.length ? { asked } : {}), days, pending: true })
     }
   }
@@ -289,8 +293,10 @@ export function crewView(
         // A call sent without a department is given the one its role suggests, as the server will (ADR 0046).
         // Tidied as the server keeps it: "audio" is Audio.
         const department = a.department !== undefined ? (a.department ? tidyDepartment(a.department) : null) : departmentForRole(a.role, { calls: [...calls.values()], people: [...people.values()] })
+        // A finish time not given isn't kept, as the server sends a call without one (ADR 0250).
+        const { finishTime, ...rest } = a
         if (!calls.has(a.id))
-          calls.set(a.id, { ...a, department, needsCertificates: tidyNeeds(a.needsCertificates), projectId: a.projectId ?? null, phaseId: a.phaseId ?? null, status: 'open', pending: true })
+          calls.set(a.id, { ...rest, ...(finishTime ? { finishTime } : {}), department, needsCertificates: tidyNeeds(a.needsCertificates), projectId: a.projectId ?? null, phaseId: a.phaseId ?? null, status: 'open', pending: true })
         break
       }
       case 'call.department': {
@@ -347,11 +353,13 @@ export function crewView(
         const next = { ...c, ...(changed(a) as Partial<CrewCall>), pending: true }
         if (a.needsCertificates !== undefined) next.needsCertificates = tidyNeeds(a.needsCertificates)
         if (a.department !== undefined) next.department = a.department ? tidyDepartment(a.department) : null
+        if (a.finishTime === null) delete next.finishTime
         calls.set(c.id, next)
+        // A new rate reaches only offers nobody had answered; the rest keep what was agreed, also when they're asked again (ADR 0260).
+        const unanswered = new Set([...offers.values()].filter((o) => o.callId === c.id && o.status === 'offered').map((o) => o.id))
         if (next.start !== c.start || next.end !== c.end) moveOffers(c.id, eachDay(c.start, c.end), eachDay(next.start, next.end))
-        // A new rate reaches only offers nobody has answered; the rest keep what was agreed.
         if (next.dayRateCents !== c.dayRateCents)
-          for (const o of offers.values()) if (o.callId === c.id && o.status === 'offered') offers.set(o.id, { ...o, dayRateCents: next.dayRateCents, pending: true })
+          for (const o of offers.values()) if (unanswered.has(o.id)) offers.set(o.id, { ...o, dayRateCents: next.dayRateCents, pending: true })
         break
       }
       case 'phase.add': {

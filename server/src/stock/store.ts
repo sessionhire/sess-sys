@@ -3,11 +3,11 @@ import type { Queryable } from '../db.ts'
 
 /** Reading warehouse rows back as the records devices see (ADR 0013). */
 
-const MODEL = `id, name, department, category, tracking, is_case, value_cents, notes, pat_months, lifting_months, margin_pct::float8 AS margin_pct, mistake, aliases, list_id,
+const MODEL = `id, name, department, category, tracking, is_case, value_cents, notes, pat_months, lifting_months, function_months, function_after_job, margin_pct::float8 AS margin_pct, mistake, aliases, list_id,
   is_rack, code, units, depth_mm, weight_kg::float8 AS weight_kg, power_w, dry_hire, supplier, hire_day_cents,
-  rack_mount, rack_width, case_width_mm, case_height_mm, case_depth_mm, castors, power_limit_a, rack_part, length_m::float8 AS length_m, photo_at, code_number, to_check, to_finish, finish_by, panel,
+  rack_mount, rack_width, case_width_mm, case_height_mm, case_depth_mm, castors, power_limit_a, rack_part, length_m::float8 AS length_m, colour, manual_link, setup_notes, photo_at, code_number, to_check, to_char(function_after_job_from AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS function_after_job_from, to_finish, finish_by, panel,
   (SELECT json_agg(json_build_object('id', p.id, 'at', p.photo_at) ORDER BY p.photo_at, p.id) FROM model_photos p WHERE p.model_id = models.id) AS more_photos,
-  merged_into, not_same`
+  merged_into, not_same, accessories`
 const PLACE = `id, name, notes`
 const STOCK = `id, model_id, place_id, case_id, qty`
 // An item with its current number and the ones it had before, oldest first.
@@ -29,6 +29,8 @@ export const toModel = (r: Row): Model => ({
   notes: r.notes,
   patMonths: r.pat_months,
   liftingMonths: r.lifting_months,
+  functionMonths: r.function_months,
+  functionAfterJob: r.function_after_job,
   ...(r.margin_pct != null ? { marginPct: r.margin_pct } : {}),
   mistake: r.mistake,
   aliases: r.aliases ?? [],
@@ -51,15 +53,21 @@ export const toModel = (r: Row): Model => ({
   powerLimitA: r.power_limit_a,
   rackPart: r.rack_part,
   lengthM: r.length_m,
+  colour: r.colour ?? null,
+  manualLink: r.manual_link ?? '',
+  setupNotes: r.setup_notes ?? '',
   // An LED panel's size (ADR 0207): there only for a panel.
   ...(r.panel ? { panel: r.panel } : {}),
   codeNumber: r.code_number,
   ...(r.to_check ? { toCheck: true } : {}),
+  ...(r.function_after_job && r.function_after_job_from ? { functionAfterJobFrom: r.function_after_job_from } : {}),
   ...(r.to_finish ? { toFinish: { by: r.finish_by ?? '' } } : {}),
   ...(r.photo_at ? { photo: { at: new Date(r.photo_at).toISOString() } } : {}),
   // Combined (ADR 0231): there only where it says something.
   ...(r.merged_into ? { mergedInto: r.merged_into } : {}),
   ...(r.not_same?.length ? { notSame: r.not_same } : {}),
+  // What goes out with it (ADR 0245), there only when it has some.
+  ...(r.accessories?.length ? { accessories: r.accessories } : {}),
   // Its other photos (ADR 0233), there only when it has some.
   ...(r.more_photos?.length ? { morePhotos: r.more_photos.map((p: { id: string; at: string }) => ({ id: p.id, at: new Date(p.at).toISOString() })) } : {}),
 })
@@ -113,18 +121,20 @@ export async function nameTaken(q: Queryable, table: 'models' | 'places', name: 
 }
 
 /**
- * Which other product has this name and length (ADR 0202), as it's shown: "XLR" 10 m long and "XLR" 5 m long are two
- * products, and "XLR 10m" is the same as "XLR" 10 m long. Only names that could match are read, by their first word.
+ * Which other product has this name, length and colour (ADR 0202, 0247), as it's shown: "XLR" 10 m long and "XLR" 5 m long
+ * are two products, and "XLR 10m" is the same as "XLR" 10 m long; "Pipe & Drape Black" is "Pipe & Drape" in black. Only
+ * names that could match are read, by their first word.
  */
-export async function productTaken(q: Queryable, m: { name: string; lengthM: number | null }, except: string) {
+export async function productTaken(q: Queryable, m: { name: string; lengthM: number | null; colour?: string | null }, except: string) {
   const key = productNameKey(m)
   const first = key.split(/[\s|]/)[0] ?? ''
-  const { rows } = await q.query<{ name: string; length_m: number | null }>(
-    `SELECT name, length_m FROM models WHERE id <> $1 AND NOT mistake AND lower(name) LIKE '%' || $2 || '%'`,
+  const { rows } = await q.query<{ name: string; length_m: number | null; colour: string | null }>(
+    `SELECT name, length_m, colour FROM models WHERE id <> $1 AND NOT mistake AND lower(name) LIKE '%' || $2 || '%'`,
     [except, first.replace(/[\\%_]/g, '\\$&')]
   )
-  const hit = rows.find((r) => productNameKey({ name: r.name, lengthM: r.length_m === null ? null : Number(r.length_m) }) === key)
-  return hit && nameWithLength({ name: hit.name, lengthM: hit.length_m === null ? null : Number(hit.length_m) })
+  const read = (r: { name: string; length_m: number | null; colour: string | null }) => ({ name: r.name, lengthM: r.length_m === null ? null : Number(r.length_m), colour: r.colour })
+  const hit = rows.find((r) => productNameKey(read(r)) === key)
+  return hit && nameWithLength(read(hit))
 }
 
 /** Which other product has this stock code, whatever the capitals (ADR 0074). */

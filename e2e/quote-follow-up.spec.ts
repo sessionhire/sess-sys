@@ -71,8 +71,11 @@ test('the office starts a quote from Quotes, sends it, and puts the job in step 
   // The quote is the job's Quote tab, under its head and Next (ADR 0140, part 4). With the quote whole, Next is its Send (ADR 0166),
   // and the strip's own Send is plain, so there's one red on the page.
   await expect(office.getByRole('tab', { name: 'Quote' })).toHaveAttribute('aria-selected', 'true')
+  // Built from nothing on a phone, the quote bar is on Edit; its round button brings the Client side out, with the Send (ADR 0261).
+  await office.getByRole('region', { name: 'Next' }).getByRole('button', { name: 'Client: send the quote and its PDF' }).click()
   await expect(office.getByRole('region', { name: 'Next' }).getByRole('button', { name: 'Generate PDF' })).toBeVisible()
-  const onePress = () => office.evaluate(() => [...document.querySelectorAll('button.primary, a.button.primary')].filter((b) => b.getClientRects().length > 0).map((b) => b.textContent))
+  const onePress = () =>
+    office.evaluate(() => [...document.querySelectorAll<HTMLElement>('button.primary, a.button.primary')].filter((b) => b.getClientRects().length > 0).map((b) => b.innerText.trim()))
   expect(await onePress()).toEqual(['Generate PDF'])
 
   // Wanted today, it leads Quotes and Home counts it, until it's sent (ADR 0127; audit of the quote flow, finding 7).
@@ -159,6 +162,8 @@ test('before a quote goes it says what to look at, and a quote whose prices ran 
   const sentOn = new Date(Date.now() - 40 * 86_400_000).toISOString().slice(0, 10)
   await draft.getByLabel('Sent to the client on').fill(sentOn)
   if (process.env.SHOTS_DIR) await draft.locator('section').filter({ has: office.getByRole('heading', { name: 'Send', exact: true }) }).screenshot({ path: `${process.env.SHOTS_DIR}/quote-send-section-email-off.png` })
+  // Built from nothing on a phone, the quote bar is on Edit until its Client side is brought out (ADR 0261).
+  await office.getByRole('region', { name: 'Next' }).getByRole('button', { name: 'Client: send the quote and its PDF' }).click()
   await office.getByRole('region', { name: 'Next' }).getByRole('button', { name: 'Generate PDF' }).click()
   const ask = draft.locator('.before-it-goes')
   await expect(ask).toContainText("Before it goes: No travel for the crew: the venue isn't on the map, so the distance isn't known.")
@@ -216,6 +221,8 @@ test('a finished quote is sent from Next: the email to the client with the PDF o
   await draft.getByLabel('Line 1: price').fill('900')
   await office.goto('/#crew')
   await office.goBack()
+  // Built from nothing on a phone, the quote bar is on Edit; its Client side has the Send (ADR 0261).
+  await next.getByRole('button', { name: 'Client: send the quote and its PDF' }).click()
   // A press of it opens the line, as the draft's own does.
   await next.getByRole('button', { name: 'Send: 1 line to finish' }).click()
   await draft.getByLabel('Line 1: what').fill('PA for the awards')
@@ -224,7 +231,8 @@ test('a finished quote is sent from Next: the email to the client with the PDF o
   // Whole, Next is Send quote, the page's one red, with the PDF to download beside it.
   await expect(next.getByRole('button', { name: 'Send quote' })).toBeVisible()
   await expect(next.getByRole('button', { name: 'Download PDF' })).toBeVisible()
-  const reds = () => office.evaluate(() => [...document.querySelectorAll('button.primary, a.button.primary')].filter((b) => b.getClientRects().length > 0).map((b) => b.textContent))
+  const reds = () =>
+    office.evaluate(() => [...document.querySelectorAll<HTMLElement>('button.primary, a.button.primary')].filter((b) => b.getClientRects().length > 0).map((b) => b.innerText.trim()))
   expect(await reds()).toEqual(['Send quote'])
   if (process.env.SHOTS_DIR) await office.screenshot({ path: `${process.env.SHOTS_DIR}/next-send-quote-phone.png` })
 

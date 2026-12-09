@@ -2,6 +2,8 @@ import { z } from 'zod'
 import { day } from './day.ts'
 import { months } from './inspections.ts'
 import { euroCents, needed, text, whole, wrongType } from './plain.ts'
+import { colourText } from './product-colour.ts'
+import { manualLink, setupNotes } from './product-help.ts'
 
 /**
  * The warehouse catalogue (ADR 0013): products, the numbered items of them,
@@ -132,6 +134,29 @@ export const marginTargetPct = z
   .max(100, MARGIN_TARGET_HINT)
   .refine((n) => Math.abs(Math.round(n * 10) - n * 10) < 1e-9, MARGIN_TARGET_HINT)
 
+/** The most accessories one product can have (ADR 0245). */
+export const MOST_ACCESSORIES = 20
+/** The most of one accessory that can go with each one of a product. */
+export const MOST_OF_AN_ACCESSORY = 1000
+/**
+ * Something that goes out with a product (ADR 0245): a speaker's stand, its cable and its cover. `qty` is how many go
+ * with each one, so four speakers bring four stands. One that isn't `offered` comes whenever the product is put on a
+ * quote; an offered one is named beside the product there, to add in a press. `charged` puts it on at its own price
+ * from the price list; otherwise it's included in the product's price, at nothing.
+ */
+export const accessory = z.object({
+  modelId: id,
+  qty: whole(1, MOST_OF_AN_ACCESSORY, 'How many go with each one'),
+  offered: z.boolean().default(false),
+  charged: z.boolean().default(false),
+})
+export type Accessory = z.infer<typeof accessory>
+/** A product's accessories, each product once. */
+export const accessories = z
+  .array(accessory)
+  .max(MOST_ACCESSORIES, `Up to ${MOST_ACCESSORIES} accessories, please.`)
+  .refine((list) => new Set(list.map((x) => x.modelId)).size === list.length, 'Each accessory once: change how many go with it.')
+
 export const TRACKING = ['serialised', 'bulk'] as const
 export type Tracking = (typeof TRACKING)[number]
 
@@ -150,6 +175,10 @@ export const model = z.object({
   /** How often its items need an electrical test (PAT), and a thorough examination, in months; null for never (ADR 0020). */
   patMonths: months.default(null),
   liftingMonths: months.default(null),
+  /** How often its items need a function test, that they work as they should, in months; null for never (ADR 0243). */
+  functionMonths: months.default(null),
+  /** Its items need a function test each time they come back from a job, before they can go out again (ADR 0244). */
+  functionAfterJob: z.boolean().default(false),
   /**
    * What it should make a day it's charged (ADR 0188), as a percentage of what one cost to buy, when that's above the
    * office's target for every product; null or left out to take the office's.
@@ -222,14 +251,30 @@ export const model = z.object({
    */
   lengthM: metres.nullable().default(null),
   /**
+   * Its own colour, where the same thing is held in more than one (ADR 0247): black drape and white drape are two products,
+   * each with its colour, shown after its name. Null for the rest.
+   */
+  colour: colourText.default(null),
+  /**
+   * Help on site (ADR 0248): a link to its manual, and its set-up notes for whoever is standing in front of one, shown on
+   * the page a scan of its label opens. Empty for none, as products made before it read.
+   */
+  manualLink: manualLink.default(''),
+  setupNotes: setupNotes.default(''),
+  /**
    * An LED panel's size and pixels (ADR 0207), which the screen builder on a quote works a screen out from, and the
    * receiving card inside it (ADR 0210), which says which processors drive it. Null or left out for everything that
    * isn't one.
    */
   panel: panelFacts.nullable().optional(),
 })
-/** A product of our own that isn't a rack and has no size or stock code given (ADR 0074), as products made before racks read. */
+/**
+ * A product of our own that isn't a rack and has no size or stock code given (ADR 0074), as products made before racks read,
+ * and no function test (ADR 0243, 0244), as products made before those read.
+ */
 export const PLAIN_PRODUCT = {
+  functionMonths: null,
+  functionAfterJob: false,
   isRack: false,
   code: '',
   units: null,
@@ -248,6 +293,9 @@ export const PLAIN_PRODUCT = {
   powerLimitA: null,
   rackPart: null,
   lengthM: null,
+  colour: null,
+  manualLink: '',
+  setupNotes: '',
 } as const
 
 export type Model = z.infer<typeof model> & {
@@ -281,6 +329,12 @@ export type Model = z.infer<typeof model> & {
    */
   toCheck?: boolean
   /**
+   * When it was set to need a function test after every job (ADR 0244): only kit back from a job since then waits for one, so
+   * setting it doesn't stop everything that came back before. Set by the server; left out while it isn't set, and on a device
+   * until the server has heard of it.
+   */
+  functionAfterJobFrom?: string
+  /**
    * Added by the office, for the warehouse to finish (ADR 0224): its weight,
    * power, photo, labels or a count. `by` is the email of who added it, empty
    * while sign-in is off. Set by the server, never by an edit; left out when
@@ -299,6 +353,42 @@ export type Model = z.infer<typeof model> & {
    * so they aren't offered for combining with it again. Left out when none.
    */
   notSame?: string[]
+  /**
+   * What goes out with it (ADR 0245), in the order they're listed on a quote. Changed on its own from the product's
+   * page (model.update), never when a product is made. Left out when it has none.
+   */
+  accessories?: Accessory[]
+}
+
+/** A product's accessories that are still in the stock list, each with its product: one removed since is passed over. */
+export function accessoriesOf<M extends { id: string }>(m: { id: string; accessories?: readonly Accessory[] } | undefined, models: readonly M[]): (Accessory & { model: M })[] {
+  return (m?.accessories ?? []).flatMap((a) => {
+    const model = a.modelId === m!.id ? undefined : models.find((x) => x.id === a.modelId)
+    return model ? [{ ...a, model }] : []
+  })
+}
+
+/**
+ * What a set of products brings with it (ADR 0245), as a package's kit does: the accessories of each that always come,
+ * each product once with how many in all, leaving out anything the set already holds, which was put there on purpose.
+ * Charged if any product it comes with charges for it.
+ */
+export function accessoriesWith(
+  items: readonly { modelId: string; qty: number }[],
+  models: readonly { id: string; accessories?: readonly Accessory[] }[]
+): { modelId: string; qty: number; charged: boolean }[] {
+  const held = new Set(items.map((i) => i.modelId))
+  const out: { modelId: string; qty: number; charged: boolean }[] = []
+  for (const i of items)
+    for (const a of accessoriesOf(models.find((m) => m.id === i.modelId), models)) {
+      if (a.offered || held.has(a.modelId)) continue
+      const found = out.find((x) => x.modelId === a.modelId)
+      if (found) {
+        found.qty += a.qty * i.qty
+        found.charged ||= a.charged
+      } else out.push({ modelId: a.modelId, qty: a.qty * i.qty, charged: a.charged })
+    }
+  return out
 }
 
 /** Why an item is no longer stock. `mistake` is for one that never was: it's hidden everywhere but the history. */
@@ -510,6 +600,8 @@ export const stockCommandSchemas = {
       notes: model.shape.notes.optional(),
       patMonths: months.optional(),
       liftingMonths: months.optional(),
+      functionMonths: months.optional(),
+      functionAfterJob: z.boolean().optional(),
       marginPct: marginTargetPct.nullable().optional(),
       aliases: model.shape.aliases.removeDefault().optional(),
       listId: model.shape.listId,
@@ -531,9 +623,15 @@ export const stockCommandSchemas = {
       powerLimitA: model.shape.powerLimitA.removeDefault().optional(),
       rackPart: model.shape.rackPart.removeDefault().optional(),
       lengthM: model.shape.lengthM.removeDefault().optional(),
+      colour: model.shape.colour.removeDefault().optional(),
+      manualLink: manualLink.optional(),
+      setupNotes: setupNotes.optional(),
       panel: panelFacts.nullable().optional(),
+      /** What goes out with it (ADR 0245), the whole list as it should now be; empty for none. */
+      accessories: accessories.optional(),
     })
     .refine(...somethingToChange)
+    .refine((u) => !u.accessories?.some((x) => x.modelId === u.id), { message: "A product can't be its own accessory." })
     .refine(...caseIsNumbered)
     .refine(...rackIsCase)
     .refine(...rackIsOurs)

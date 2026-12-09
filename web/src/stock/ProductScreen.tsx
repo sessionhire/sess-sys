@@ -73,7 +73,11 @@ import { ProductLabels } from './Labels.tsx'
 import { STOCK } from '../Up.tsx'
 import { pctText, pctTyped } from '../MarginTargetCard.tsx'
 import { asksLength, LengthFact, LengthField } from './CableLength.tsx'
+import { HelpCard } from './Help.tsx'
+import { AnotherColour, ColourFact, ColourField, colourFrom } from './ProductColour.tsx'
 import { PanelFact } from './PanelFact.tsx'
+import { AccessoriesCard } from './Accessories.tsx'
+import { ProductEarningsCard } from './Earnings.tsx'
 import { caseLabel, RackCard, sizeFrom, SizeFields, sizeLabel, sizeTypedOf, suppliersOf, weightPowerLabel, whoseFrom, WhoseFields, whoseTypedOf } from './Racks.tsx'
 import { More } from '../MoreMenu.tsx'
 
@@ -144,10 +148,20 @@ export function ProductScreen({ view, id, part: asked, bare, inSheet }: { view: 
         {part === 'details' && (
           <>
             <Summary m={m} w={w} view={view} />
+            {/* Help on site (ADR 0248): its manual, set-up notes and what fixed these before; not for a rack part. */}
+            {!m.rackPart && <HelpCard key={`help-${m.id}`} m={m} view={view} mayChange={mayLabel} />}
+            {/* What goes out with it (ADR 0245): not for a rack part, which is never hired on its own. */}
+            {!m.rackPart && <AccessoriesCard key={m.id} m={m} view={view} mayChange={mayLabel} />}
             {m.isRack && view.racks.of(m.id) && <RackCard view={view} r={view.racks.of(m.id)!} />}
           </>
         )}
-        {part === 'jobs' && <OnJobs m={m} lines={onJobs} />}
+        {part === 'jobs' && (
+          <>
+            <OnJobs m={m} lines={onJobs} />
+            {/* What it has earned on the jobs behind it (ADR 0249), for whoever sees money. */}
+            <ProductEarningsCard key={`earned-${m.id}`} m={m} />
+          </>
+        )}
         {part === 'items' && (
           <>
             {m.tracking === 'serialised' && <Items m={m} view={view} />}
@@ -172,6 +186,7 @@ function Summary({ m, w, view }: { m: ModelView; w: WarehouseView; view: View })
   const [removing, setRemoving] = useState(false)
   const [mistaking, setMistaking] = useState(false)
   const [combining, setCombining] = useState(false)
+  const [colouring, setColouring] = useState(false)
   const { run, error, refuse } = useAct()
   const access = useAccess()
   const mayChange = access.can('stock')
@@ -230,6 +245,7 @@ function Summary({ m, w, view }: { m: ModelView; w: WarehouseView; view: View })
           </div>
         )}
         <LengthFact m={m} models={w.models} mayChange={mayChange} />
+        <ColourFact m={m} models={w.models} mayChange={mayChange} />
         <div>
           <dt>Department</dt>
           <dd>{DEPARTMENT_LABELS[m.department]}</dd>
@@ -343,6 +359,8 @@ function Summary({ m, w, view }: { m: ModelView; w: WarehouseView; view: View })
         />
       ) : combining ? (
         <CombineWith m={m} view={view} onClose={() => setCombining(false)} />
+      ) : colouring ? (
+        <AnotherColour m={m} view={view} onClose={() => setColouring(false)} />
       ) : (
         <div className="actions">
           <button type="button" onClick={() => setEditing(true)}>
@@ -351,6 +369,8 @@ function Summary({ m, w, view }: { m: ModelView; w: WarehouseView; view: View })
           {/* Done once to a product, if ever, and two of them lose it: one press further than Change details (audit of 3 December 2026, U4). */}
           <More
             items={[
+              // The same thing in another colour (ADR 0247): not a rack, whose layout is its own.
+              !m.isRack && { key: 'colour', label: 'Another colour…', onChoose: () => setColouring(true) },
               mayCombine && { key: 'combine', label: 'Combine with…', onChoose: () => setCombining(true) },
               removable ? { key: 'remove', label: 'Remove product', loss: true, onChoose: () => setRemoving(true) } : { key: 'mistake', label: 'Added by mistake', loss: true, onChoose: askMistake },
             ]}
@@ -434,7 +454,7 @@ function HireRates({ dayCents }: { dayCents: number | undefined }) {
 }
 
 function checksLabel(m: ModelView): string {
-  const parts = [m.patMonths && `PAT ${every(m.patMonths)}`, m.liftingMonths && `thorough examination ${every(m.liftingMonths)}`].filter(Boolean) as string[]
+  const parts = [m.patMonths && `PAT ${every(m.patMonths)}`, m.liftingMonths && `thorough examination ${every(m.liftingMonths)}`, m.functionMonths && `function test ${every(m.functionMonths)}`, m.functionAfterJob && 'function test after every job'].filter(Boolean) as string[]
   if (parts.length === 0) return 'None'
   const text = parts.join('; ')
   return text[0]!.toUpperCase() + text.slice(1)
@@ -469,7 +489,10 @@ function EditProduct({ m, w, view, onDone }: { m: ModelView; w: WarehouseView; v
     notes: m.notes,
     pat: m.patMonths === null ? '' : String(m.patMonths),
     lifting: m.liftingMonths === null ? '' : String(m.liftingMonths),
+    function: m.functionMonths === null ? '' : String(m.functionMonths),
+    afterJob: m.functionAfterJob,
     isRack: m.isRack,
+    colour: m.colour ?? '',
   })
   const [size, setSize] = useState(sizeTypedOf(m))
   const [whose, setWhose] = useState(whoseTypedOf(m))
@@ -499,11 +522,14 @@ function EditProduct({ m, w, view, onDone }: { m: ModelView; w: WarehouseView; v
     const numbered = f.tracking === 'serialised'
     const patMonths = numbered ? monthsTyped(f.pat) : m.patMonths
     const liftingMonths = numbered ? monthsTyped(f.lifting) : m.liftingMonths
-    if (Number.isNaN(patMonths) || Number.isNaN(liftingMonths)) return refuse(`How often is a whole number of months, from 1 to ${MAX_MONTHS}, or blank for never.`)
+    const functionMonths = numbered ? monthsTyped(f.function) : m.functionMonths
+    if (Number.isNaN(patMonths) || Number.isNaN(liftingMonths) || Number.isNaN(functionMonths)) return refuse(`How often is a whole number of months, from 1 to ${MAX_MONTHS}, or blank for never.`)
     const sized = sizeFrom(size, w.models, m.id, f.isRack && f.isCase && f.tracking === 'serialised')
     if (!sized.size) return refuse(sized.reason)
-    // A name and a length together make a product (ADR 0202): "XLR" 5 m long and "XLR" 10 m long are two.
-    const taken = w.models.find((x) => x.id !== m.id && productNameKey(x) === productNameKey({ name, lengthM: sized.size.lengthM }))
+    const hue = colourFrom(f.colour)
+    if (hue.reason !== undefined) return refuse(hue.reason)
+    // A name, a length and a colour together make a product (ADR 0202, 0247): "XLR" 5 m long and "XLR" 10 m long are two.
+    const taken = w.models.find((x) => x.id !== m.id && productNameKey(x) === productNameKey({ name, lengthM: sized.size.lengthM, colour: hue.colour }))
     if (taken) return refuse(`There's already a product called ${nameWithLength(taken)}.`)
     const owned = whoseFrom(whose)
     if (!owned.whose) return refuse(owned.reason)
@@ -524,7 +550,10 @@ function EditProduct({ m, w, view, onDone }: { m: ModelView; w: WarehouseView; v
       notes: f.notes.trim(),
       patMonths,
       liftingMonths,
+      functionMonths,
+      functionAfterJob: numbered ? f.afterJob : m.functionAfterJob,
       isRack,
+      colour: hue.colour,
       ...sized.size,
       ...(isRack ? { dryHire: false } : owned.whose),
     }
@@ -566,6 +595,7 @@ function EditProduct({ m, w, view, onDone }: { m: ModelView; w: WarehouseView; v
       <label>
         Category <input list="edit-category-names" value={f.category} onChange={(e) => setF({ ...f, category: e.target.value })} />
       </label>
+      <ColourField name={f.name} colour={f.colour} models={w.models} onChange={(n) => setF({ ...f, ...n })} />
       <TrackingChoice tracking={f.tracking} isCase={f.isCase} onChange={(t) => setF({ ...f, ...t, isRack: f.isRack && t.isCase })} />
       {f.isCase && f.tracking === 'serialised' && (
         <label className="choice wide">
@@ -598,7 +628,29 @@ function EditProduct({ m, w, view, onDone }: { m: ModelView; w: WarehouseView; v
               onChange={(e) => setF({ ...f, lifting: e.target.value })}
             />
           </label>
-          <p className="hint wide">Blank for never. PAT for anything that plugs in; a thorough examination for lifting gear such as hoists, chain and truss.</p>
+          <label>
+            Function test every, in months
+            <input
+              inputMode="numeric"
+              value={f.function}
+              placeholder={`Never, or e.g. ${INSPECTION_MONTHS.function}`}
+              onChange={(e) => setF({ ...f, function: e.target.value })}
+            />
+          </label>
+          <p className="hint wide">
+            Blank for never. PAT for anything that plugs in; a thorough examination for lifting gear such as hoists, chain and truss; a function test
+            for kit that has to be checked it works, such as amps, desks, moving lights and screens.
+          </p>
+          <label className="choice wide">
+            <input type="checkbox" checked={f.afterJob} onChange={(e) => setF({ ...f, afterJob: e.target.checked })} />
+            <span>
+              <b>Function test after every job</b>
+              <small>
+                Each item that comes back from a job, from now on, can't go out again until it passes one. For kit that takes a knock on the road, such as
+                moving lights and screens.
+              </small>
+            </span>
+          </label>
         </>
       )}
       <label className="wide">

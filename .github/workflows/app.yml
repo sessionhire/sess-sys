@@ -2,8 +2,8 @@ name: Phone app
 
 # Builds the iPhone and Android apps (ADR 0112) whenever their shell, or the
 # web app's part that talks to it, changes: proof they still build. Not
-# signed, so not for phones yet: signing and the stores wait on the
-# company's Apple and Google accounts.
+# signed: the iPhone app's signed build goes to TestFlight from
+# testflight.yml (ADR 0259); Google Play waits on the company's account.
 on:
   push:
     branches: [main]

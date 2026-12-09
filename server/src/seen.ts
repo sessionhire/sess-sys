@@ -64,6 +64,16 @@ const CHECKED: Partial<Record<CommandName, Checked>> = {
   },
   'venue.upsert': { entity: 'venue', fields: { name: 'name', address: 'address', notes: 'notes' }, what: named('venue') },
   'venue.pin': { entity: 'venue', fields: { pin: 'place on the map' }, what: named('venue') },
+  'supplier.upsert': {
+    entity: 'supplier',
+    fields: { name: 'name', contacts: 'contacts', address: 'address', website: 'website', hires: 'what we hire from them', notes: 'notes' },
+    what: named('supplier'),
+  },
+  'subhireOrder.update': {
+    entity: 'subhireOrder',
+    fields: { supplier: 'supplier', status: 'where it is at', delivery: 'how it gets here', inDay: 'day in', backDay: 'day back', lines: 'what is on it', supplierRef: 'their reference', notes: 'notes' },
+    what: () => 'this order',
+  },
   'client.upsert': { entity: 'client', fields: { name: 'name', contacts: 'contacts', notes: 'notes' }, what: named('client') },
   'person.upsert': {
     entity: 'person',
@@ -105,6 +115,7 @@ const CHECKED: Partial<Record<CommandName, Checked>> = {
       needsCertificates: 'certificates needed',
       department: 'department',
       gradeNeeded: 'grade needed',
+      finishTime: 'finish time',
     },
     what: (d) => (typeof d?.role === 'string' && typeof d.project === 'string' ? `the call for ${d.role} on ${d.project}` : 'this call'),
     // A call synced before certificates were asked for needs none.
@@ -136,6 +147,8 @@ const CHECKED: Partial<Record<CommandName, Checked>> = {
       notes: 'notes',
       patMonths: 'months between PAT tests',
       liftingMonths: 'months between lifting checks',
+      functionMonths: 'months between function tests',
+      functionAfterJob: 'function test after every job',
       marginPct: 'margin target',
       aliases: 'other names',
       listId: 'list',
@@ -157,6 +170,7 @@ const CHECKED: Partial<Record<CommandName, Checked>> = {
       powerLimitA: 'power limit',
       rackPart: 'rack part setting',
       panel: 'panel size',
+      accessories: 'accessories',
     },
     what: named('product'),
   },

@@ -479,7 +479,7 @@ const DONE: Partial<Record<TellEvent, (to: readonly TellTo[]) => string>> = {
   'job-stopped': () => 'Crew calls cancelled',
   'job-confirmed': (to) => `${to[0]!.context.call.project} is confirmed`,
   'call-changed': () => 'Crew call changed',
-  'phase-moved': () => 'Phase moved',
+  'phase-moved': () => 'Phase moved, crew asked again',
 }
 const ENDED: readonly TellEvent[] = ['withdrawn', 'released', 'call-cancelled', 'job-stopped']
 
@@ -537,7 +537,18 @@ function TellSent({ tell, wait, onClose }: { tell: Tell; wait?: Wait | undefined
     <SentPanel
       title={holds ? `${tell.to[0]!.person.name} holds the day` : (DONE[tell.event]?.(tell.to) ?? 'Done')}
       people={people}
-      links={ENDED.includes(tell.event) ? (many ? 'Their links say so, whenever they open them.' : 'Their link says so, whenever they open it.') : undefined}
+      links={
+        ENDED.includes(tell.event)
+          ? many
+            ? 'Their links say so, whenever they open them.'
+            : 'Their link says so, whenever they open it.'
+          : // Everyone moved is asked about the new days, whatever they'd said before (ADR 0260).
+            tell.event === 'phase-moved'
+            ? many
+              ? 'Their links ask each of them for a yes or no to the new days.'
+              : 'Their link asks them for a yes or no to the new days.'
+            : undefined
+      }
       wait={wait}
       onClose={onClose}
     />

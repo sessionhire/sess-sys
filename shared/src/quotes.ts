@@ -3,6 +3,7 @@ import { day } from './day.ts'
 import { euroCents, needed, text, whole, wrongType } from './plain.ts'
 import { DEPARTMENTS, marginTargetPct, type Department } from './stock.ts'
 import { needs, type CertificateKind } from './crew-certificates.ts'
+import type { DamageCharge, DamageStatement } from './damage.ts'
 
 /**
  * Light finance (ADR 0042): a price list, quotes built from a job's kit and
@@ -250,6 +251,12 @@ export const quoteLine = z.object({
    */
   under: id.optional(),
   /**
+   * An accessory of the product whose line it's under (ADR 0245): how many go with each one of that product, so its
+   * count follows that line's until someone changes it. It goes out with the product, so the job's kit wants it, as it
+   * doesn't what's built into a rack.
+   */
+  accessory: z.number().int().min(1).max(1000).optional(),
+  /**
    * An LED screen (ADR 0207): the line the screen builder made, with the answers it was built from. Its kit is the
    * lines under it at their own prices, as for a package charged by its kit, and it has no price of its own.
    */
@@ -424,6 +431,11 @@ export interface QuoteSettings {
    * a server from before it.
    */
   emailQuotes?: boolean
+  /**
+   * Whether a job's damage statement can be emailed to the client from the operations mailbox, with its PDF attached (ADR
+   * 0252, step 3). Off until the office turns it on under Admin, as every way the app reaches anyone outside is (ADR 0048).
+   */
+  emailDamage?: boolean
   /**
    * Whether a client can accept a quote on its own link (ADR 0121), and whether the link goes in the email. Off until the
    * office turns it on under Admin, as every way the app reaches anyone outside is (ADR 0048). Left out by a server from
@@ -618,14 +630,19 @@ export interface QuoteEntities {
   costPaid: CostPaid
   quoteSettings: QuoteSettings
   quoteEmail: QuoteEmail
+  /** What a damage statement's line asks the client for (ADR 0252, step 2): money, so kept with it. */
+  damageCharge: DamageCharge
+  /** Whether a job's damage statement adds VAT (ADR 0252, step 2). */
+  damageStatement: DamageStatement
 }
 /**
  * Money's records. A role that can't see money (ADR 0042) is sent none of
  * them, so they never reach its phone: the server leaves them out of its
  * change feed.
  */
-export const QUOTE_ENTITY_NAMES = ['quote', 'package', 'productPrice', 'rolePrice', 'clientDiscount', 'costPaid', 'quoteSettings', 'quoteEmail'] as const
-export const MONEY_ENTITY_NAMES: readonly string[] = QUOTE_ENTITY_NAMES
+export const QUOTE_ENTITY_NAMES = ['quote', 'package', 'productPrice', 'rolePrice', 'clientDiscount', 'costPaid', 'quoteSettings', 'quoteEmail', 'damageCharge', 'damageStatement'] as const
+/** With what was agreed for kit hired in (ADR 0254), kept apart from its order for the same reason. */
+export const MONEY_ENTITY_NAMES: readonly string[] = [...QUOTE_ENTITY_NAMES, 'subhireOrderCost']
 
 /** The same role however it's typed: "Audio Tech " and "audio tech" are one price. */
 export const roleKey = (role: string) => role.trim().replace(/\s+/g, ' ').toLowerCase()
@@ -1224,13 +1241,13 @@ export const headsKit = (l: { packageId?: string | null; screen?: unknown }): bo
  * Whether a line still wants a price: one at nothing, unless it's given as included, a package's or a screen's line
  * whose kit is priced under it, or kit in a package priced as a whole (ADR 0116).
  */
-export function needsPrice<L extends { id: string; unitCents: number; under?: string | null; modelId?: string | null; packageId?: string; screen?: unknown; included?: true; words?: true }>(l: L, lines: readonly L[]): boolean {
+export function needsPrice<L extends { id: string; unitCents: number; under?: string | null; modelId?: string | null; packageId?: string; screen?: unknown; included?: true; words?: true; accessory?: number }>(l: L, lines: readonly L[]): boolean {
   if (l.unitCents !== 0 || l.included || l.words) return false
   // A package or a screen charged by its kit: the kit under it has the prices.
   if (headsKit(l) && lines.some((x) => x.under === l.id && x.id !== l.id)) return false
   const head = l.under ? lines.find((x) => x.id === l.under) : undefined
-  // Built into a rack: the rack's price is for it, whatever that is.
-  if (head && (head.unitCents > 0 || head.modelId)) return false
+  // Built into a rack: the rack's price is for it, whatever that is. An accessory that's charged (ADR 0245) has its own.
+  if (head && !l.accessory && (head.unitCents > 0 || head.modelId)) return false
   return true
 }
 

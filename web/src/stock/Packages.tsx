@@ -4,6 +4,7 @@ import { StarterPackagesCard } from '../jobs/StarterPackages.tsx'
 import { Top } from '../jobs/common.tsx'
 import { useAccess } from '../role.ts'
 import { StockViews } from '../Views.tsx'
+import { AccessoryIdeasCard } from './AccessoryIdeas.tsx'
 
 /**
  * Stock › Packages (#stock/packages): named sets of kit, a shortcut for putting their kit on a quote (ADR 0116), beside
@@ -19,6 +20,7 @@ export function PackagesScreen({ view }: { view: View }) {
         <>
           <StarterPackagesCard view={view} />
           <PackagesCard view={view} onPage />
+          <AccessoryIdeasCard view={view} />
         </>
       ) : (
         <section className="card">

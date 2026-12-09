@@ -212,8 +212,8 @@ body.native-scan #root { position: fixed; inset: var(--cam-band) 0 0 0; overflow
 .warehouse .due { display: grid; gap: var(--ds-space-half); padding: var(--inset-box); border: 1px solid var(--line); border-left: 4px solid var(--line); border-radius: var(--radius-box); }
 .warehouse .due span { color: var(--muted); font-size: var(--text-small); }
 .warehouse .due.soon, .warehouse .due.unrecorded { border-left-color: var(--warn); }
-.warehouse .due.failed, .warehouse .due.overdue { border-left-color: var(--bad); }
-.warehouse .due.failed b, .warehouse .due.overdue b { color: var(--bad); }
+.warehouse .due.failed, .warehouse .due.overdue, .warehouse .due.back { border-left-color: var(--bad); }
+.warehouse .due.failed b, .warehouse .due.overdue b, .warehouse .due.back b { color: var(--bad); }
 .warehouse .inspections details { margin-top: var(--ds-space-3); }
 .warehouse .inspections .inspection { display: flex; justify-content: space-between; gap: var(--ds-space-2); padding: var(--ds-space-2) 0; border-top: 1px dashed var(--line); }
 .warehouse .inspections .inspection p { margin: var(--ds-space-half) 0 0; color: var(--muted); font-size: var(--text-hint); }
@@ -303,7 +303,7 @@ body.native-scan #root { position: fixed; inset: var(--cam-band) 0 0 0; overflow
 .warehouse .add-product { display: grid; grid-template-columns: 1fr auto; gap: var(--ds-space-2); align-items: end; padding-top: var(--ds-space-3); border-top: 1px solid var(--line); }
 .warehouse .finish button.big, .warehouse .finish-bar button.big { min-height: 56px; font-size: var(--text-body); width: 100%; }
 /* Kept in reach above the tabs while scrolling a long count, as the bring-in's bar is (audit, 20 October 2026, finding 43). */
-.warehouse .finish-bar { position: sticky; bottom: calc(64px + env(safe-area-inset-bottom)); z-index: 1; display: grid; gap: var(--ds-space-2); padding: var(--ds-space-3) 0; background: var(--bg); }
+.warehouse .finish-bar { position: sticky; bottom: calc(64px + var(--foot-safe)); z-index: 1; display: grid; gap: var(--ds-space-2); padding: var(--ds-space-3) 0; background: var(--bg); }
 .warehouse .finish .hint { text-align: center; }
 .warehouse .finish > button.link { justify-self: center; }
 .warehouse .count-line { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--ds-space-2); padding: var(--ds-space-3) 0; border-top: 1px solid var(--line); }
@@ -360,7 +360,7 @@ body.native-scan #root { position: fixed; inset: var(--cam-band) 0 0 0; overflow
 .warehouse .product-photo .hint { margin: 0; }
 
 /* Labelling on a count (ADR 0175): scrolled to clear of the Finish bar and the menu bar below it. */
-.warehouse .label-on-count { scroll-margin-bottom: calc(150px + env(safe-area-inset-bottom)); margin-top: var(--ds-space-3); }
+.warehouse .label-on-count { scroll-margin-bottom: calc(150px + var(--foot-safe)); margin-top: var(--ds-space-3); }
 
 /* How far the stocktake has got (ADR 0177). */
 .warehouse .stocktake-line { display: grid; gap: var(--ds-space-1); margin: var(--ds-space-3) 0; }
@@ -397,6 +397,9 @@ body.native-scan #root { position: fixed; inset: var(--cam-band) 0 0 0; overflow
 .add-products .alike ul { list-style: none; padding: 0; margin: var(--ds-space-2) 0 0; display: grid; gap: var(--ds-space-2); }
 .add-products .alike li { display: flex; align-items: center; gap: var(--ds-space-2); }
 .add-products .alike li > span { display: grid; flex: 1; min-width: 0; }
+/* Add product refused for a name on the list: that product, to choose, where the button was pressed. */
+.add-products .same-name { padding: var(--ds-space-3); border: 1px solid var(--line); border-radius: var(--radius-control); }
+.add-products .same-name p { margin: var(--ds-space-1) 0 0; }
 .add-products .add-done { display: grid; gap: var(--ds-space-1); padding-block: var(--ds-space-1); }
 .add-products .add-done a { display: inline-flex; align-items: center; gap: var(--ds-space-1); }
 .add-products .to-look-over { display: flex; align-items: center; gap: var(--ds-space-2); }
@@ -459,3 +462,50 @@ body.native-scan #root { position: fixed; inset: var(--cam-band) 0 0 0; overflow
 .to-finish label.tick.finish-suggested input { width: 22px; height: 22px; flex: none; margin-top: var(--ds-space-half); accent-color: var(--accent); }
 .to-finish label.tick.finish-suggested > span { flex: 1; min-width: 0; }
 .to-finish label.tick.finish-suggested small { font-size: var(--text-hint); margin-block-start: var(--ds-space-half); }
+
+/* A product's accessories (ADR 0245): what goes out with it, a line each; open to change, a group each, its fields on one row where there's room. */
+.accessory-list { list-style: none; margin: 0; padding: 0; display: grid; }
+.accessory-list li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; column-gap: var(--ds-space-3); row-gap: var(--ds-space-half); padding: var(--ds-space-2) 0; border-top: 1px solid var(--line); }
+.accessory-list small { color: var(--muted); font-size: var(--text-small); }
+.accessory-editor { display: grid; gap: var(--ds-space-3); }
+.accessory-row { display: grid; grid-template-columns: minmax(0, 1fr); align-items: end; gap: var(--ds-space-2) var(--ds-space-3); padding-top: var(--ds-space-3); border-top: 1px solid var(--line); }
+.accessory-row > b, .accessory-row > .accessory-note { grid-column: 1 / -1; }
+.accessory-row > button { justify-self: start; }
+@media (min-width: 600px) {
+  .accessory-row { grid-template-columns: max-content max-content; justify-content: start; }
+}
+.accessory-row label { display: grid; gap: var(--ds-space-1); font-size: var(--text-small); color: var(--muted); }
+.accessory-row label input { width: 6em; color: var(--ink); }
+.accessory-row label select { color: var(--ink); }
+
+.accessory-row .accessory-note { color: var(--muted); font-size: var(--text-small); }
+
+/* A product's colour (ADR 0247): the field's hint, and its one-press move, as the length's. */
+.warehouse .colour-field small { display: block; }
+.warehouse .colour-field small .link { min-height: 44px; }
+
+/* Accessories the past quotes suggest (ADR 0245, step 3): the list's own rows, each with its two answers under it. */
+.accessory-ideas-block { display: grid; gap: var(--ds-space-2); margin-top: var(--ds-space-3); }
+.accessory-ideas-block h3, .accessory-ideas-of h3 { margin: 0; font-size: var(--text-body); }
+.accessory-ideas-of { display: grid; gap: var(--ds-space-1); margin-top: var(--ds-space-4); }
+.accessory-ideas li > small, .accessory-ideas li > .actions { flex-basis: 100%; }
+.accessory-ideas li > .actions { margin: var(--ds-space-1) 0 0; }
+
+/* Help on site (ADR 0248): a product's set-up notes, its manual and what fixed these before, first on the page a scan opens. */
+.help-card .setup-notes { margin: 0; white-space: pre-line; overflow-wrap: anywhere; }
+.help-card .manual-where { color: var(--muted); font-size: var(--text-small); }
+.help-card .past-fixes { display: grid; gap: var(--ds-space-2); }
+.help-card .past-fixes h3 { margin: 0; }
+.help-card .past-fixes ul { list-style: none; margin: 0; padding: 0; display: grid; }
+.help-card .past-fixes li { display: grid; gap: var(--ds-space-half); padding: var(--ds-space-2) 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+.help-card .past-fixes li small { color: var(--muted); font-size: var(--text-small); }
+.help-card .past-fixes button { justify-self: start; }
+/* Stock › Sub-hire (ADR 0256): what's late said in the warning colour, and what we agreed with each supplier. */
+.subhire-overview .subhire-figure { margin: 0 0 var(--ds-space-2); }
+.subhire-overview .late { color: var(--warn); font-weight: 600; }
+.subhire-overview .job-row p.late, .subhire-overview .job-row p.muted { font-size: var(--text-hint); }
+.subhire-overview .job-row p.late { color: var(--warn); font-weight: 600; }
+.subhire-overview .spend-list { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--ds-space-2); }
+.subhire-overview .spend-list li { display: flex; justify-content: space-between; align-items: baseline; gap: var(--ds-space-3); padding-top: var(--ds-space-2); border-top: 1px solid var(--line); }
+.subhire-overview .spend-list li:first-child { border-top: 0; padding-top: 0; }
+.subhire-overview .spend-list .amount { font-variant-numeric: tabular-nums; white-space: nowrap; }

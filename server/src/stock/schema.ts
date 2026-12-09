@@ -11,7 +11,7 @@ import type { Module } from '../migrations.ts'
  * what the stock list brings in that items didn't hold before (ADR 0026);
  * counts of places and cases (ADR 0030); and kit read from jobs' notes
  * (ADR 0043); racks and their layouts (ADR 0074); dry hire stock (ADR 0075);
- * and certificates on items (ADR 0094).
+ * and certificates on items (ADR 0094); and function tests (ADR 0243, 0244).
  * Versioned on its own (stock_schema_version), like the other modules.
  *
  * Items and their labels are never deleted, so a number is never used
@@ -500,6 +500,37 @@ const MIGRATIONS: string[] = [
   ALTER TABLE models ADD CONSTRAINT models_merged_out CHECK (merged_into IS NULL OR (mistake AND merged_into <> id));
   ALTER TABLE models ADD COLUMN IF NOT EXISTS not_same jsonb NOT NULL DEFAULT '[]';
   CREATE INDEX IF NOT EXISTS models_merged_into ON models (merged_into) WHERE merged_into IS NOT NULL;
+  `,
+  // The function test (ADR 0243): our own check that an item works as it should, as often as its product says, kept with the
+  // electrical tests and thorough examinations.
+  `
+  ALTER TABLE models ADD COLUMN IF NOT EXISTS function_months integer CHECK (function_months BETWEEN 1 AND 60);
+  ALTER TABLE inspections DROP CONSTRAINT IF EXISTS inspections_kind_check;
+  ALTER TABLE inspections ADD CONSTRAINT inspections_kind_check CHECK (kind IN ('pat', 'lifting', 'function'));
+  `,
+  // A function test after every job (ADR 0244): its items wait for one each time they come back, before they can go out again;
+  // only from when it was set, so kit back before then isn't stopped.
+  `
+  ALTER TABLE models ADD COLUMN IF NOT EXISTS function_after_job boolean NOT NULL DEFAULT false;
+  ALTER TABLE models ADD COLUMN IF NOT EXISTS function_after_job_from timestamptz;
+  `,
+  // A product's accessories (ADR 0245): what goes out with each one, how many, and whether each always comes or is offered,
+  // included or charged. One list, read and written whole from the product's page, so it's kept as it is given.
+  `
+  ALTER TABLE models ADD COLUMN IF NOT EXISTS accessories jsonb NOT NULL DEFAULT '[]';
+  `,
+  // A product's own colour (ADR 0247): black drape and white drape are two products, as a 5 m and a 10 m XLR are, so a name,
+  // a length and a colour together make one. The app also checks the name without its colour ("Pipe & Drape Black" is
+  // "Pipe & Drape" in black); the database keeps the plain three apart.
+  `
+  ALTER TABLE models ADD COLUMN IF NOT EXISTS colour text CHECK (colour IS NULL OR length(colour) BETWEEN 1 AND 30);
+  DROP INDEX IF EXISTS models_name;
+  CREATE UNIQUE INDEX IF NOT EXISTS models_name ON models (lower(name), coalesce(length_m, 0), lower(coalesce(colour, ''))) WHERE NOT mistake;
+  `,
+  // Help on site (ADR 0248): a link to a product's manual and its set-up notes, shown on the page a scan of its label opens.
+  `
+  ALTER TABLE models ADD COLUMN IF NOT EXISTS manual_link text NOT NULL DEFAULT '' CHECK (length(manual_link) <= 2000);
+  ALTER TABLE models ADD COLUMN IF NOT EXISTS setup_notes text NOT NULL DEFAULT '' CHECK (length(setup_notes) <= 4000);
   `,
 ]
 

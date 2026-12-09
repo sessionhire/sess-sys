@@ -19,7 +19,7 @@ import { forEachRow, ident, tableLayout, tablesInOrder, useCanonicalOutput } fro
  * own bookkeeping (schema versions, which copy of the data this is, a quote's
  * email while it's being sent, ADR 0171).
  */
-const NOT_EXPORTED = new Set(['sessions', 'link_devices', 'link_codes', 'link_lost', 'link_code_events', 'server_meta', 'quote_email_sends', ...MODULES.map((m) => m.versionTable)])
+const NOT_EXPORTED = new Set(['sessions', 'link_devices', 'link_codes', 'link_lost', 'link_code_events', 'server_meta', 'quote_email_sends', 'damage_email_sends', ...MODULES.map((m) => m.versionTable)])
 
 /**
  * The secret in each freelancer's private link, wherever it turns up: in
@@ -35,6 +35,7 @@ const NOT_EXPORTED = new Set(['sessions', 'link_devices', 'link_codes', 'link_lo
 const SECRET_COLUMNS: Record<string, string[]> = { people: ['link_token'], quotes: ['accept_token'], person_merges: ['link_token'], calendar_link: ['refresh_token'], assistant_mailbox: ['refresh_token'], company_accounts_link: ['refresh_token'], own_calendars: ['address'], label_printers: ['secret_hash'] }
 /** Not secret, but no use in a spreadsheet and far too big for one: the PDF that went with each emailed quote (ADR 0101). The backups keep it. */
 SECRET_COLUMNS.quote_emails = ['pdf_base64']
+SECRET_COLUMNS.damage_emails = ['pdf_base64']
 const SECRET_FIELDS: Record<string, string[]> = { person: ['linkToken'], quote: ['acceptToken'] }
 
 type Row = Record<string, unknown>
@@ -272,6 +273,9 @@ const ABOUT: Record<string, string> = {
   // Money (ADR 0042).
   client_discounts: "Each client's usual discount on a quote, as a percentage.",
   cost_payments: "The day each freelancer was paid for an approved timesheet, as the office recorded it.",
+  damage_charges: "What a damage statement's line asks the client for, by the fault it's for: what it costs to replace, an amount in cents, or nothing.",
+  damage_emails: "Each damage and loss statement emailed to a client from the operations mailbox: the job, when, who sent it, from and to which addresses, the subject and message, what it asked for in all, and whether with VAT. The PDF that went is left out.",
+  damage_statements: "Whether a job's damage statement adds VAT to its charges, and when it was last emailed to the client, to whom and by whom, by the job.",
   // Counts of places and cases (ADR 0030). The fixes a count led to are in the tables they changed: assets, stock and faults.
   counts:
     'Counts of places and cases: where, when they started and finished on the phone, who counted, what the count said of each item (found, not found, away, or found though kept elsewhere), the numbers no item had, each product counted against what was recorded and how many were out, and a summary in numbers.',
@@ -298,7 +302,7 @@ const ABOUT: Record<string, string> = {
   leave_requests: 'Staff requests for annual leave and days in lieu: the days asked for and counted, and whether each was approved, declined or cancelled, by whom and why.',
   leave_years: 'The years the office has opened for leave, and when: staff can ask for leave only in an open year.',
   lieu_entries: 'Days staff worked that earn days in lieu, and whether each was approved.',
-  models: 'Products in the stock list: department, category, other names it goes by, numbered or counted, replacement value, whether it is a rack, its stock code, whether it goes on a rack’s rails and its size (rack units, width, depth, weight, power), a rack case’s outside size, castors and power limit, whether it is a rack part (a blank, vent, shelf or drawer), an LED panel’s size and pixels, whether it is ours or dry hired in and from whom at what a day, whether one was added by mistake and so hidden from the list, and when its photo was put up.',
+  models: 'Products in the stock list: department, category, other names it goes by, numbered or counted, replacement value, whether it is a rack, its stock code, whether it goes on a rack’s rails and its size (rack units, width, depth, weight, power), a rack case’s outside size, castors and power limit, whether it is a rack part (a blank, vent, shelf or drawer), an LED panel’s size and pixels, the link to its manual and its set-up notes for crew on site, the accessories that go out with it (which products, how many for each one, whether each always comes or is offered, and whether it is charged), whether it is ours or dry hired in and from whom at what a day, whether one was added by mistake and so hidden from the list, and when its photo was put up.',
   // A product's other photos (ADR 0233): what's kept here, the pictures in the storage.
   model_photos: "Each product's photos after its cover: the product, the storage it takes and when it was put up. The photos stay in the storage: see Left out on purpose.",
   // Racks (ADR 0074).
@@ -347,6 +351,16 @@ const ABOUT: Record<string, string> = {
   purchase_requests:
     "Kit the crew asked to be bought: what, how many and details, a link, the department, who asked (or the name a list brought in gave) and on which day, where it's at (asked for, agreed, ordered, arrived, not buying) and the office's notes.",
   purchase_votes: 'Who voted for each request on the purchase list, one vote each.',
+  // Sub-hire (ADR 0253).
+  subhire_numbers: 'The last number given to an order to a supplier, so none is given twice.',
+  suppliers:
+    "The suppliers we hire kit in from: name, who to talk to there (name, role, mobile, email), the address their kit is collected from, their website, what we usually hire from them, and notes. A job's kit names its supplier by name.",
+  // Orders to suppliers (ADR 0254).
+  subhire_orders:
+    "Orders to suppliers for kit hired in for a job: the job, the supplier by name, its number, where it's at (not sent yet, ordered, confirmed, cancelled), whether they deliver or we collect, the day it reaches our warehouse and the day it goes back, each product and how many with what we agreed to pay for it, their reference and notes for them.",
+  // Jobs' debriefs (ADR 0257).
+  debriefs:
+    "What each member of staff said of a job afterwards: the job, who wrote it, what went wrong, what went out and wasn't used, what to know about the venue next time, and when it was last saved. Blank answers say it all went to plan.",
   // Current RMS, read through its API (ADR 0078).
   assistant_lists: "Claude's to-do lists for the office and directors (ADR 0097), the last two weeks of them: when each was written, whether in the morning or on request, its summary, and each thing on it with when it was ticked done.",
   // The operations mailbox (ADR 0098).
@@ -366,6 +380,7 @@ const ABOUT: Record<string, string> = {
   rms_opportunities: "Every opportunity read from Current RMS (enquiries, quotes, orders, lost and dead ones): its number, subject, client and venue by name, state, dates (the days to go by, the days Current RMS gives, and its show days), totals in cents and the client's discount and price category there. No contacts.",
   rms_matches: 'Each opportunity read from Current RMS that the office linked to its job: the job, who linked it and when.',
   rms_dates_fixed: 'Each quote from Current RMS whose days the office corrected here: the first and last day, who changed them and when.',
+  rms_accessories_dropped: 'Each accessory the past quotes in Current RMS suggested for a product that the office said is not one, so it is not suggested again: who said so and when.',
   rms_set_aside: 'Each open quote from Current RMS the office said is not going ahead, so it is off the master calendar: who said so and when.',
   rms_reads: 'Each time Current RMS was read: when, how many opportunities and lines, and what went wrong if it did.',
   rms_products: "Each product's hire price as Current RMS had it at the last whole read of its prices (ADR 0132): Current RMS's id and name, the price in cents and its rate definition.",
@@ -376,7 +391,7 @@ const ABOUT: Record<string, string> = {
   job_steps: "Each job's tasks given to someone, given a due date or ticked by hand: the job, the task (quote, confirmed, crew, kit, prep, show, back, deprep), who it's down to, the day it's due by, and when it was ticked and by whom. Tasks the app ticks from the job's own records aren't kept.",
   // Photos of jobs (ADR 0182): what's said about each here, the pictures in the storage.
   job_photos:
-    "Photos of jobs, of what each show looked like: the job, the caption and tags, its size in pixels and the storage it takes, who put it up and when. The photos stay in the storage: see Left out on purpose.",
+    "Photos of jobs, of what each show looked like: the job, the caption and tags, its size in pixels and the storage it takes, who put it up and when, and for a photo of damage or loss the fault it shows. The photos stay in the storage: see Left out on purpose.",
   // Undo just after Cancel this job (ADR 0220).
   job_stops:
     "Each job stopped from Cancel this job: when what it sends its crew went (half a minute after the press, so it could be undone), and the job as it was before, its status, office notes, crew calls and offers, which Undo put back. One a job, the latest.",

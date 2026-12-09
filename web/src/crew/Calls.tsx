@@ -30,6 +30,16 @@ import {
   OPEN,
   parseEuro,
   personConflicts,
+  bookedDaysByPerson,
+  inARowWords,
+  restWarning,
+  tooManyDaysInARow,
+  FINISH_HINT,
+  ownShortRest,
+  shiftsByPerson,
+  shortRest,
+  shortRestWarning,
+  shortRestWords,
   REPLY_BY_AFTER,
   type CallView,
   type CommandInput,
@@ -57,7 +67,7 @@ import {
   whatsappFollowsOffer,
   whatsappReach,
 } from '@sh/shared'
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Confirm, reasonOf, Refusal, useAct } from '../act.tsx'
 import { forgetPicksWaiting, offerFormId, picksWaiting, setOfferPicks } from './offerPicks.ts'
 import { refuseField, settleRefusals, wholeIn } from '../required.ts'
@@ -377,6 +387,7 @@ export function CallCard({
             {[
               daysLabel(call.days),
               call.callTime && `call ${call.callTime}`,
+              call.finishTime && `finish about ${call.finishTime}`,
               rateText(call.dayRateCents, call.rateHidden),
               departmentOf(call) ?? 'no department',
               needsOf(call).length && `needs ${needsLabel(needsOf(call))}`,
@@ -536,6 +547,7 @@ function EditCall({
     start: call.start,
     end: call.end,
     callTime: call.callTime ?? '',
+    finishTime: call.finishTime ?? '',
     // Kept as typed, so the box can be cleared to type another number (Colly, 14 November 2026).
     needed: String(call.needed),
     rate: call.dayRateCents === null ? '' : euroText(call.dayRateCents),
@@ -575,6 +587,7 @@ function EditCall({
     // Dates moved earlier can leave the reply-by day after the job; it's here to fix, as when a call is made (audit finding 21).
     if (f.replyBy && f.replyBy > end) return void refuseField(form, '[name="replyBy"]', `${REPLY_BY_AFTER} Make it ${dayLabel(end)} or before, or clear it.`)
     if ((f.callTime || null) !== call.callTime) changes.callTime = f.callTime || null
+    if ((f.finishTime || null) !== (call.finishTime ?? null)) changes.finishTime = f.finishTime || null
     if (needed !== call.needed) changes.needed = needed
     if (rateChanged && seesRates) changes.dayRateCents = rate.cents
     if (department !== departmentOf(call)) changes.department = department
@@ -653,6 +666,15 @@ function EditCall({
       <label>
         Call time <input type="time" value={f.callTime} onChange={set('callTime')} />
       </label>
+      <label>
+        Finish, about <input type="time" value={f.finishTime} onChange={set('finishTime')} aria-describedby={`call-finish-${call.id}`} />
+      </label>
+      <p className="hint wide" id={`call-finish-${call.id}`}>
+        {FINISH_HINT}
+      </p>
+      {ownShortRest({ callTime: f.callTime || null, finishTime: f.finishTime || null, start: f.start, end: f.end < f.start ? f.start : f.end }) && (
+        <p className="hint warn-line wide">{ownShortRest({ callTime: f.callTime || null, finishTime: f.finishTime || null, start: f.start, end: f.end < f.start ? f.start : f.end })}</p>
+      )}
       {seesRates ? (
         <label>
           Day rate <UnitBox unit="€" before><input aria-label="Day rate €" inputMode="decimal" value={f.rate} onChange={set('rate')} placeholder="250" /></UnitBox>
@@ -726,6 +748,13 @@ export function OfferForm({ call, crew, onShare }: { call: CallView; crew: CrewV
   const chosen = ids.map((id) => candidates.find((p) => p.id === id)).filter((p): p is PersonView => !!p)
   const clashOf = (p: PersonView) => personConflicts(crew, p.id, call.days, call.id)
   const clashing = chosen.filter((p) => clashOf(p).length > 0)
+  // The rest guard (ADR 0250): who this would leave working more days in a row than is good for them, across every job
+  // they're booked on. Said, never in the way: the office knows the days and the person.
+  const booked = useMemo(() => bookedDaysByPerson(crew, call.id), [crew, call.id])
+  const inARowOf = (p: PersonView) => tooManyDaysInARow(booked.get(p.id), call.days)
+  // And who it would leave under eleven hours between a finish and the next call, where the calls say their times (step 2).
+  const shifts = useMemo(() => shiftsByPerson(crew, call.id), [crew, call.id])
+  const shortRestOf = (p: PersonView) => shortRest(shifts.get(p.id), { project: call.project, callTime: call.callTime, finishTime: call.finishTime ?? null }, call.days)
   // Busy in their own calendar (ADR 0044): said, never in the way. It may be something they can move, and they may still say yes.
   const view = useView()
   const own = view.ownCalendars
@@ -774,10 +803,16 @@ export function OfferForm({ call, crew, onShare }: { call: CallView; crew: CrewV
     const words = wordsOf(text)
     return pickable.filter((p) => found(p, words)).map((record) => ({ record }))
   }
+  const restMark = (p: PersonView) => {
+    const run = inARowOf(p)
+    const short = shortRestOf(p)
+    return [run ? inARowWords(run) : '', short ? shortRestWords(short) : ''].filter(Boolean).join(' · ')
+  }
   // What tells two people apart and what to know before offering: their department, level and skills, what they hold of what the
   // call needs, a clash and their own calendar.
-  const metaOf = ({ record: p }: { record: PersonView }) =>
-    [pickerLine(p), gapMarks(gapsOf(p)), free.get(p.id) === false ? '⚠ not free then' : '', own.busyOn(p.id, call.days).size ? 'busy in own calendar' : ''].filter(Boolean).join(' · ')
+  const metaOf = ({ record: p }: { record: PersonView }, picked = false) =>
+    // Once picked, the days in a row are said in full under the name, so not here as well.
+    [pickerLine(p), gapMarks(gapsOf(p)), free.get(p.id) === false ? '⚠ not free then' : '', own.busyOn(p.id, call.days).size ? 'busy in own calendar' : '', picked ? '' : restMark(p)].filter(Boolean).join(' · ')
   // Offering anyway over a booking sends an offer they can only take the free days of: nobody holds two jobs on a day (ADR 0002),
   // so the checkbox says so, rather than reading as it does for days off (audit, 20 October 2026, finding 81).
   const onlyFreeOf = (p: PersonView) => {
@@ -850,13 +885,15 @@ export function OfferForm({ call, crew, onShare }: { call: CallView; crew: CrewV
             <li key={p.id}>
               <span>
                 <b>{p.name}</b>
-                <small>{metaOf({ record: p })}</small>
+                <small>{metaOf({ record: p }, true)}</small>
                 {certificateUnknowns(p, needs, call.days, today).map((w) => (
                   <small key={w} className="warn-line">
                     {w}
                   </small>
                 ))}
                 {marginOf(p) && <small className="warn-line">{marginOf(p)}</small>}
+                {inARowOf(p) && <small className="warn-line">{restWarning(firstName(p), inARowOf(p)!, today)}</small>}
+                {shortRestOf(p) && <small className="warn-line">{shortRestWarning(firstName(p), shortRestOf(p)!, today)}</small>}
                 {own.warning(p.id, call.days) && <small className="warn-line">{own.warning(p.id, call.days)}. The offer can still go: it may be something they can move, and they can still say yes.</small>}
               </span>
               <button type="button" className="link quiet" aria-label={`Take ${p.name} off`} onClick={() => (setIds((now) => now.filter((x) => x !== p.id)), refuse(''), settleRefusals(formRef.current))}>
@@ -911,7 +948,7 @@ export function OfferForm({ call, crew, onShare }: { call: CallView; crew: CrewV
         people={pickable}
         isFree={(p) => free.get(p.id) !== false}
         blocked={(p) => gapsOf(p).some(blocks)}
-        noteOf={(p) => [gapMarks(gapsOf(p)), free.get(p.id) === false ? notFreeWords(clashOf(p)[0]) : '', own.busyOn(p.id, call.days).size ? 'busy in own calendar' : ''].filter(Boolean).join(' · ')}
+        noteOf={(p) => [gapMarks(gapsOf(p)), free.get(p.id) === false ? notFreeWords(clashOf(p)[0]) : '', own.busyOn(p.id, call.days).size ? 'busy in own calendar' : '', restMark(p)].filter(Boolean).join(' · ')}
         places={call.needed - offered.size - chosen.length}
         picked={chosen.length}
         onPick={pick}
@@ -921,7 +958,7 @@ export function OfferForm({ call, crew, onShare }: { call: CallView; crew: CrewV
         records={pickable}
         value=""
         find={findIn}
-        meta={metaOf}
+        meta={(o) => metaOf(o)}
         first={pickable}
         firstLabel={firstLabel}
         keepOpen

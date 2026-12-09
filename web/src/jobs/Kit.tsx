@@ -7,6 +7,7 @@ import {
   type KitToAdd,
   type QuoteLine,
   dayLabel,
+  orderNumber,
   DEFAULT_PREP_DAYS,
   DEFAULT_RETURN_DAYS,
   DEPARTMENT_LABELS,
@@ -15,6 +16,8 @@ import {
   MAX_KIT_DAYS,
   DEPARTMENTS,
   MAX_QTY,
+  accessoriesOf,
+  accessoriesWith,
   newId,
   plural,
   spanLabel,
@@ -102,7 +105,9 @@ export function kitState(l: KitLineView, today: string): { tone: Tone; text: str
   // Dry hire stock (ADR 0075) is hired in for every job, so it's never short.
   if (l.model?.dryHire) return { tone: 'quiet', text: `Dry hire${l.model.supplier ? ` from ${l.model.supplier}` : ''}: hired in for the job.` }
   const subhired = l.subhireQty > 0 ? `${l.subhireQty === l.qty ? 'All' : l.subhireQty} subhired${l.supplier ? ` from ${l.supplier}` : ''}.` : ''
-  const say = (tone: Tone, text: string) => ({ tone, text: [subhired, text].filter(Boolean).join(' ') })
+  // Kit hired in over several shows (ADR 0258) counts as ours on its days, and the line says whose it is.
+  const long = l.own > 0 && l.hiredIn.length ? `${l.hiredIn.map((h) => `${h.qty} hired in from ${h.supplier} on ${orderNumber(h.number)}`).join(', ')} count as ours.` : ''
+  const say = (tone: Tone, text: string) => ({ tone, text: [subhired, long, text].filter(Boolean).join(' ') })
   if (l.hold === 'none' || (l.held && l.held.end < today)) return subhired ? say('quiet', '') : undefined
   if (!l.span) return say('quiet', l.phaseId ? "Its phase has been removed, so it isn't checked." : "No dates yet, so it isn't checked yet.")
   if (l.own === 0) return say('ok', '')
@@ -232,7 +237,7 @@ export function KitCard({ job, view, subhireOpened }: { job: JobView; view: View
       )}
       <ProductChoices w={view.warehouse} />
       <datalist id="supplier-names">
-        {view.kit.suppliers.map((s) => (
+        {view.suppliers.names.map((s) => (
           <option key={s} value={s} />
         ))}
       </datalist>
@@ -690,19 +695,22 @@ function AddPackageKit({ job, view, lines }: { job: JobView; view: View; lines: 
   const { run, error } = useAct()
   const [added, setAdded] = useState('')
   const p = packages.find((x) => x.id === f.packageId)
+  const brings = p ? accessoriesWith(p.items, view.warehouse.models) : []
+  const nameOf = (id: string) => shownName(view.warehouse.models.find((m) => m.id === id)) ?? 'a product'
   const submit = (e: FormEvent) => {
     e.preventDefault()
     if (!p) return
     setAdded('')
     const phaseId = f.phaseId || null
     void run(async () => {
-      for (const i of p.items) {
+      // With what its products go out with (ADR 0245): the accessories that always come, unless the package holds them itself.
+      for (const i of [...p.items, ...brings]) {
         if (!view.warehouse.models.some((m) => m.id === i.modelId)) continue
         const already = lines.find((l) => l.modelId === i.modelId && l.phaseId === phaseId)
         if (already) await client.mutate('kit.update', { id: already.id, qty: Math.min(MAX_QTY, already.qty + i.qty) })
         else await client.mutate('kit.add', { id: newId(), projectId: job.id, phaseId, modelId: i.modelId, qty: Math.min(MAX_QTY, i.qty), subhireQty: 0, supplier: '', notes: p.name.slice(0, 500) })
       }
-    }).then((ok) => ok && setAdded(`Added what ${p.name} holds: ${plural(p.items.length, 'product')}.`))
+    }).then((ok) => ok && setAdded(`Added what ${p.name} holds: ${plural(p.items.length, 'product')}${brings.length ? `, and ${plural(brings.length, 'accessory', 'accessories')} that ${brings.length === 1 ? 'goes' : 'go'} with them` : ''}.`))
   }
   return (
     <form className="grid-form add-kit" onSubmit={submit} aria-label="Add a package">
@@ -720,7 +728,12 @@ function AddPackageKit({ job, view, lines }: { job: JobView; view: View; lines: 
       <label>
         For <ForChoice job={job} value={f.phaseId} onChange={(phaseId) => setF({ ...f, phaseId })} />
       </label>
-      {p && <p className="hint wide">{packageIncludes(p, (id) => view.warehouse.models.find((m) => m.id === id)?.name)}. Change any of them after, as with kit added by hand.</p>}
+      {p && (
+        <p className="hint wide">
+          {packageIncludes(p, (id) => view.warehouse.models.find((m) => m.id === id)?.name)}.{brings.length > 0 && ` With their accessories: ${brings.map((b) => `${b.qty} × ${nameOf(b.modelId)}`).join(', ')}.`} Change any of them after, as with
+          kit added by hand.
+        </p>
+      )}
       <Refusal error={error} className="wide" />
       {added && !error && (
         <p className="added wide" role="status">
@@ -745,6 +758,12 @@ export function AddKit({ job, view, lines, atPick }: { job: JobView; view: View;
   const [f, setF] = useState({ product: '', qty: '1', phaseId: '', why: '' })
   const { run, error, refuse } = useAct()
   const [added, setAdded] = useState('')
+  // What goes out with the product chosen (ADR 0245), each ticked to come with it: the ones that always come start ticked,
+  // the ones that are only offered don't. A tick changed by hand holds until another product is chosen.
+  const goesWith = accessoriesOf(w.models.find((x) => x.id === f.product), w.models)
+  const [ticks, setTicks] = useState<ReadonlyMap<string, boolean>>(() => new Map())
+  const comes = (a: { modelId: string; offered: boolean }) => ticks.get(a.modelId) ?? !a.offered
+  const each = Number.isInteger(Number(f.qty)) && Number(f.qty) >= 1 ? Number(f.qty) : 1
 
   const submit = (e: FormEvent) => {
     e.preventDefault()
@@ -762,13 +781,22 @@ export function AddKit({ job, view, lines, atPick }: { job: JobView; view: View;
     const cleared = { ...f, product: '', qty: '1', why: '' }
     setF(cleared)
     const notes = atPick ? addedAtPickNote(f.why) : ''
-    void run(() =>
-      already
-        ? client.mutate('kit.update', { id: already.id, qty: already.qty + n })
-        : client.mutate('kit.add', { id: newId(), projectId: job.id, phaseId, modelId: m.id, qty: n, subhireQty: 0, supplier: '', notes })
-    ).then((ok) => {
+    // Its accessories that are ticked (ADR 0245), so many for each one: added to a line already there for the same days, as
+    // the product is; at the pick list each is a line of its own, saying what it goes with where no reason was typed.
+    const withIt = goesWith.filter(comes).map((a) => ({ a, qty: Math.min(MAX_QTY, a.qty * n), on: atPick ? undefined : lines.find((l) => l.modelId === a.modelId && l.phaseId === phaseId) }))
+    setTicks(new Map())
+    void run(async () => {
+      if (already) await client.mutate('kit.update', { id: already.id, qty: already.qty + n })
+      else await client.mutate('kit.add', { id: newId(), projectId: job.id, phaseId, modelId: m.id, qty: n, subhireQty: 0, supplier: '', notes })
+      for (const x of withIt) {
+        if (x.on) await client.mutate('kit.update', { id: x.on.id, qty: Math.min(MAX_QTY, x.on.qty + x.qty) })
+        else
+          await client.mutate('kit.add', { id: newId(), projectId: job.id, phaseId, modelId: x.a.modelId, qty: x.qty, subhireQty: 0, supplier: '', notes: atPick ? addedAtPickNote(f.why.trim() || `goes with ${nameWithLength(m)}`.slice(0, 400)) : '' })
+      }
+    }).then((ok) => {
       const then = atPick ? ' Scan or count them out on the list.' : ''
-      if (ok) setAdded(already ? `Now ${already.qty + n} × ${nameWithLength(m)} ${days}.${then}` : `Added ${n} × ${nameWithLength(m)} ${days}.${then}`)
+      const too = withIt.length ? `, with ${withIt.map((x) => `${x.qty} × ${nameWithLength(x.a.model)}`).join(', ')}` : ''
+      if (ok) setAdded(already ? `Now ${already.qty + n} × ${nameWithLength(m)} ${days}${too}.${then}` : `Added ${n} × ${nameWithLength(m)} ${days}${too}.${then}`)
       else setF((now) => (now === cleared ? f : now))
     })
   }
@@ -778,7 +806,16 @@ export function AddKit({ job, view, lines, atPick }: { job: JobView; view: View;
       <h3 className="wide">{atPick ? 'Add kit the job needs' : 'Add kit'}</h3>
       {atPick && <p className="hint wide">Something the quote missed? Put it on the kit here. The office sees it was added at the pick list.</p>}
       {w.models.length === 0 && <p className="hint wide">Kit comes from the stock list, which is empty so far. Add products on the Stock tab.</p>}
-      <ProductPicker label="Product" className="wide" products={w.models} value={f.product} onPick={(product) => setF((now) => ({ ...now, product }))} />
+      <ProductPicker
+        label="Product"
+        className="wide"
+        products={w.models}
+        value={f.product}
+        onPick={(product) => {
+          setTicks(new Map())
+          setF((now) => ({ ...now, product }))
+        }}
+      />
       <label>
         How many <input type="number" inputMode="numeric" min={1} max={MAX_QTY} value={f.qty} onChange={(e) => setF({ ...f, qty: e.target.value })} required />
       </label>
@@ -790,6 +827,19 @@ export function AddKit({ job, view, lines, atPick }: { job: JobView; view: View;
         <label>
           For <ForChoice job={job} value={f.phaseId} onChange={(phaseId) => setF({ ...f, phaseId })} />
         </label>
+      )}
+      {goesWith.length > 0 && (
+        <fieldset className="wide goes-with">
+          <legend>Goes with it</legend>
+          {goesWith.map((a) => (
+            <label key={a.modelId} className="tick">
+              <input type="checkbox" checked={comes(a)} onChange={(e) => setTicks((now) => new Map(now).set(a.modelId, e.target.checked))} />
+              <span>
+                {(a.qty * each).toLocaleString('en-IE')} × {nameWithLength(a.model)}
+              </span>
+            </label>
+          ))}
+        </fieldset>
       )}
       <Refusal error={error} className="wide" />
       {added && !error && (

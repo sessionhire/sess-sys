@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { colourFromName, colourKey, nameSaysColour, nameWithoutColour } from './product-colour.ts'
 
 /**
  * A colour for each cable length (ADR 0106), so a 10 m and a 15 m XLR are
@@ -119,29 +120,34 @@ export function nameWithoutLength(name: string): string {
   return left || name.trim()
 }
 
-type Lengthed = { name: string; lengthM?: number | null }
+type Lengthed = { name: string; lengthM?: number | null; colour?: string | null }
 
 /**
- * A product's name as people see it, with its length when it has one
- * (ADR 0202): "XLR" 10 m long is "XLR 10 m", so the length is beside the
- * name wherever it's listed, picked, quoted or printed. A name that already
- * says that length is left as it is.
+ * A product's name as people see it, with its colour and length when it has
+ * them (ADR 0202, 0247): "XLR" 10 m long is "XLR 10 m", and "Pipe & Drape"
+ * in black 5 m long is "Pipe & Drape Black 5 m", so they're beside the name
+ * wherever it's listed, picked, quoted or printed. A name that already says
+ * that colour or length is left saying it once.
  */
 export function nameWithLength(m: Lengthed): string {
-  if (m.lengthM == null) return m.name
-  if (lengthFromName(m.name) === m.lengthM) return m.name
-  return `${m.name} ${lengthLabel(m.lengthM)}`
+  const coloured = m.colour && !nameSaysColour(m.name, m.colour) ? `${m.name} ${m.colour}` : m.name
+  if (m.lengthM == null) return coloured
+  if (lengthFromName(m.name) === m.lengthM) return coloured
+  return `${coloured} ${lengthLabel(m.lengthM)}`
 }
 
 /**
- * What makes two products the same to the stock list (ADR 0202): the name
- * without its length, and the length, from the field or else the name. So
- * "XLR" 5 m long and "XLR" 10 m long are two products, and "XLR 10m" and
- * "XLR" 10 m long are one.
+ * What makes two products the same to the stock list (ADR 0202, 0247): the
+ * name without its length or colour, the length and the colour, each from
+ * its field or else the name. So "XLR" 5 m long and "XLR" 10 m long are two
+ * products, as are "Pipe & Drape" in black and in white; "XLR 10m" and "XLR"
+ * 10 m long are one, as are "Pipe & Drape Black" and "Pipe & Drape" in black.
  */
 export function productNameKey(m: Lengthed): string {
   const length = m.lengthM ?? lengthFromName(m.name)
-  return `${nameWithoutLength(m.name).toLowerCase()}|${length ?? ''}`
+  const colour = m.colour || colourFromName(m.name)
+  const base = nameWithoutColour(nameWithoutLength(m.name), colour)
+  return `${base.toLowerCase()}|${length ?? ''}|${colourKey(colour)}`
 }
 
 /** Words in a name or category that say a product is a cable: what its picture goes by, and the connectors cables are called by. */

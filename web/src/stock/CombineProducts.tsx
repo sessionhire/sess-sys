@@ -171,6 +171,7 @@ const FACT_WORDS: Record<PickedFact, { label: string; shown: (v: number | string
   hireDayCents: { label: 'Hire price a day', shown: (v) => money(Number(v)) },
   patMonths: { label: 'PAT', shown: (v) => `Every ${plural(Number(v), 'month')}` },
   liftingMonths: { label: 'Thorough examination', shown: (v) => `Every ${plural(Number(v), 'month')}` },
+  functionMonths: { label: 'Function test', shown: (v) => `Every ${plural(Number(v), 'month')}` },
   units: { label: 'Rack units', shown: (v) => `${v} U` },
   depthMm: { label: 'Depth', shown: (v) => `${v} mm` },
   weightKg: { label: 'Weight', shown: (v) => `${v} kg` },

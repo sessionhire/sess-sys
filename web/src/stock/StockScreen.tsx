@@ -61,11 +61,15 @@ import { PlanScreen } from '../jobs/PlanScreen.tsx'
 import { RackDesigner } from './RackDesigner.tsx'
 import { BringInPurchasesScreen, PurchaseScreen, PurchasesScreen } from './Purchases.tsx'
 import { asksLength, LengthField, LengthTidyScreen } from './CableLength.tsx'
+import { ColourField, colourFrom, ColourTidyScreen } from './ProductColour.tsx'
+import { LongSubhireScreen, SubhireOverviewScreen } from './SubhireOverview.tsx'
 import { RacksScreen, sizeFrom, SizeFields, sizeTypedOf, suppliersOf, whoseFrom, WhoseFields, whoseTypedOf } from './Racks.tsx'
 import { PackagesScreen } from './Packages.tsx'
+import { EarningsScreen } from './Earnings.tsx'
 import './stock.css'
 import { PLACES, STOCK, type Trail } from '../Up.tsx'
 import { StockViews } from '../Views.tsx'
+import { SupplierScreen, SuppliersScreen } from './Suppliers.tsx'
 import { productPhotoOf, Thumb } from '../Picture.tsx'
 import { departmentIcon, kitIcon } from './kitIcon.ts'
 import { Heading, Icon } from '../Icon.tsx'
@@ -86,8 +90,11 @@ import { LongOverdue, splitStillOut, StillOutRow } from './StillOut.tsx'
  * (#stock/labels/<id>), and a count's on #stock/count/<id> (ADR 0030).
  * The company's vehicles are along the row too (#stock/vehicles), each on
  * #stock/vehicles/<id> (ADR 0047). Racks are along it too (#stock/racks, ADR 0074), and packages beside them
- * (#stock/packages, ADR 0116; once on Money's price list, which links across), and the purchase list
- * (#stock/buy, each request on #stock/buy/<id>, a list brought in at #stock/buy/bring-in; ADR 0077).
+ * (#stock/packages, ADR 0116; once on Money's price list, which links across), what each product has earned
+ * (#stock/earnings, ADR 0249), and the purchase list
+ * (#stock/buy, each request on #stock/buy/<id>, a list brought in at #stock/buy/bring-in; ADR 0077); the suppliers we hire kit in
+ * from (#stock/suppliers, each on #stock/suppliers/<id>, or ~<name> for a name with no details yet; ADR 0253), and every job's sub-hire
+ * by where it's at (#stock/subhire, ADR 0256), with each sub-hire over several shows on #stock/subhire/<id> (ADR 0258).
  * The stock list is brought in at #stock/import (ADR 0026).
  * Everything works with no signal and syncs later, like the rest of the app.
  */
@@ -107,9 +114,17 @@ export function StockScreen() {
   if (hash === '#stock/vehicles') return <VehiclesScreen view={view} />
   if (hash === '#stock/racks') return <RacksScreen view={view} />
   if (hash === '#stock/packages') return <PackagesScreen view={view} />
+  if (hash === '#stock/earnings') return <EarningsScreen view={view} />
   if (hash === '#stock/lengths') return <LengthTidyScreen view={view} />
+  if (hash === '#stock/colours') return <ColourTidyScreen view={view} />
   if (hash === '#stock/buy') return <PurchasesScreen view={view} />
+  if (hash === '#stock/suppliers') return <SuppliersScreen view={view} />
+  if (hash === '#stock/subhire') return <SubhireOverviewScreen view={view} />
+  const [, long] = /^#stock\/subhire\/(.+)$/.exec(hash) ?? []
+  if (long) return <LongSubhireScreen view={view} id={decodeURIComponent(long)} />
   if (hash === '#stock/buy/bring-in') return <BringInPurchasesScreen view={view} />
+  const [, supplier] = /^#stock\/suppliers\/(.+)$/.exec(hash) ?? []
+  if (supplier) return <SupplierScreen key={supplier} view={view} said={decodeURIComponent(supplier)} />
   const [, buy] = /^#stock\/buy\/(.+)$/.exec(hash) ?? []
   if (buy) return <PurchaseScreen key={buy} view={view} id={decodeURIComponent(buy)} />
   const [, rack] = /^#stock\/racks\/(.+)$/.exec(hash) ?? []
@@ -662,7 +677,7 @@ export function NewProduct({
   onMade?: (id: string) => void
 }) {
   const w = view.warehouse
-  const blank = { name: '', department, category: '', tracking: 'serialised' as Tracking, isCase: false, value: '', day: '' }
+  const blank = { name: '', department, category: '', tracking: 'serialised' as Tracking, isCase: false, value: '', day: '', colour: '' }
   const [f, setF] = useState({ ...blank, name: start })
   const [whose, setWhose] = useState(whoseTypedOf())
   const [size, setSize] = useState(sizeTypedOf())
@@ -681,8 +696,10 @@ export function NewProduct({
     if (!owned.whose) return refuse(owned.reason)
     const sized = sizeFrom(size, w.models)
     if (!sized.size) return refuse(sized.reason)
-    // A name and a length together make a product (ADR 0202): "XLR" 5 m long and "XLR" 10 m long are two.
-    const taken = w.models.find((m) => productNameKey(m) === productNameKey({ name, lengthM: sized.size.lengthM }))
+    const hue = colourFrom(f.colour)
+    if (hue.reason !== undefined) return refuse(hue.reason)
+    // A name, a length and a colour together make a product (ADR 0202, 0247): "XLR" 5 m long and "XLR" 10 m long are two.
+    const taken = w.models.find((m) => productNameKey(m) === productNameKey({ name, lengthM: sized.size.lengthM, colour: hue.colour }))
     if (taken) return refuse(`There's already a product called ${nameWithLength(taken)}.`)
     const id = newId()
     const args = {
@@ -690,6 +707,7 @@ export function NewProduct({
       ...sized.size,
       id,
       name,
+      colour: hue.colour,
       department: f.department,
       category: f.category.trim(),
       tracking: f.tracking,
@@ -732,6 +750,7 @@ export function NewProduct({
       <label>
         Category <input list="category-names" value={f.category} onChange={(e) => setF({ ...f, category: e.target.value })} placeholder="e.g. Speakers" />
       </label>
+      <ColourField name={f.name} colour={f.colour} models={w.models} onChange={(n) => setF({ ...f, ...n })} />
       <TrackingChoice tracking={f.tracking} isCase={f.isCase} onChange={(t) => setF({ ...f, ...t })} />
       <WhoseFields f={whose} onChange={setWhose} suppliers={suppliersOf(view)} />
       <label className="wide">

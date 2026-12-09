@@ -1,5 +1,6 @@
 import { dayLabel, DEPARTMENT_LABELS, GRADE_LABELS, isGrade, levelLabel, normaliseNumber, quoteNumberLabel, ROLE_LABELS, spanLabel, STEP_LABELS, type JobStep, type Department, type Mutation, type Role, type View, shownName } from '@sh/shared'
 import { attachmentTitleInSentence, titleInSentence } from '@sh/shared'
+import { orderNumber } from '@sh/shared'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { reasonOf } from './act.tsx'
 import { when } from './format.ts'
@@ -253,6 +254,8 @@ function describer(view: View): (m: Mutation) => string {
         return 'Change how travel and subsistence are charged'
       case 'quoting.email':
         return onOff(a.on, 'sending quotes by email')
+      case 'quoting.damageEmail':
+        return onOff(a.on, 'sending damage statements by email')
       case 'quoting.online':
         return onOff(a.on, 'accepting quotes online')
       case 'quoting.reducedDays':
@@ -331,8 +334,28 @@ function describer(view: View): (m: Mutation) => string {
         return `Put ${model(a.modelId)} in ${model(a.rackId)}`
       case 'rackSlot.remove':
         return 'Take something out of a rack'
+      case 'supplier.upsert':
+        return `Save the supplier ${a.name}`
+      case 'supplier.remove':
+        return `Take ${view.suppliers.of(String(a.id))?.name ?? 'a supplier'} off the suppliers list`
+      case 'subhireOrder.create':
+        return `Make an order to ${a.supplier} for ${job(a.projectId)}`
+      case 'subhireOrder.update':
+      case 'subhireOrder.remove': {
+        const o = view.subhire.of(String(a.id))
+        const which = o ? `${orderNumber(o.number)} to ${o.supplier}` : 'an order to a supplier'
+        return m.name === 'subhireOrder.remove' ? `Take away ${which}` : `Change ${which}`
+      }
+      case 'subhireOrder.count': {
+        const o = view.subhire.of(String(a.id))
+        const which = o ? `${orderNumber(o.number)} from ${o.supplier}` : 'an order to a supplier'
+        const stage = a.stage === 'in' ? 'Book in' : a.stage === 'out' ? 'Count out' : a.stage === 'back' ? 'Count back' : 'Send back'
+        return `${stage} the kit on ${which}`
+      }
       case 'jobRank.set':
         return a.clear ? 'Put a column of the Board back in date order' : 'Change the order on the Board'
+      case 'debrief.save':
+        return `Say how ${job(a.jobId)} went`
       case 'jobPhoto.save':
         return `Change what a photo of ${photoJob(a.id)} says`
       case 'jobPhoto.remove':
@@ -478,6 +501,10 @@ function describer(view: View): (m: Mutation) => string {
       }
       case 'fault.report':
         return `Report ${a.assetId ? item(a.assetId) : `${num(a.qty)} × ${model(a.modelId)}`} ${a.kind === 'missing' ? 'missing' : 'damaged'}`
+      case 'damage.charge':
+        return `Set the damage charge for ${faultOn(a.id)}`
+      case 'damage.vat':
+        return a.on ? `Add VAT to the damage statement for ${job(a.projectId)}` : `Take VAT off the damage statement for ${job(a.projectId)}`
       case 'fault.update':
         return `Change the fault on ${faultOn(a.id)}`
       case 'fault.close':
@@ -485,7 +512,7 @@ function describer(view: View): (m: Mutation) => string {
           ? `Write off ${faultOn(a.id)}`
           : `Mark ${faultOn(a.id)} as ${a.outcome === 'found' ? 'found' : a.outcome === 'not-faulty' ? 'not faulty' : 'fixed'}`
       case 'inspection.record':
-        return `Record ${item(a.assetId)} ${a.passed ? 'passing' : 'failing'} its ${a.kind === 'lifting' ? 'thorough examination' : 'PAT'}`
+        return `Record ${item(a.assetId)} ${a.passed ? 'passing' : 'failing'} its ${a.kind === 'lifting' ? 'thorough examination' : a.kind === 'function' ? 'function test' : 'PAT'}`
       // Certificates on items (ADR 0094): a file goes straight to the server, so only links and details wait here.
       case 'itemCertificate.save':
         return `Save ${str(a.title, 'a certificate')} for ${Array.isArray(a.assetIds) && a.assetIds.length ? item(a.assetIds[0]) : 'an item'}${Array.isArray(a.assetIds) && a.assetIds.length > 1 ? ` and ${a.assetIds.length - 1} more` : ''}`

@@ -27,6 +27,9 @@ import { ownCalendarsView } from './own-calendar-view.ts'
 import { vehiclesView } from './vehicles-view.ts'
 import { stepsView } from './steps-view.ts'
 import { racksView } from './racks-view.ts'
+import { suppliersView } from './suppliers-view.ts'
+import { subhireView } from './subhire-view.ts'
+import { debriefsView } from './debriefs-view.ts'
 import { purchasesView } from './purchases-view.ts'
 import { applicationsView } from './applications-view.ts'
 import { trackersView } from './trackers-view.ts'
@@ -94,6 +97,9 @@ const LAZY = [
   'purchases',
   'applications',
   'trackers',
+  'suppliers',
+  'subhire',
+  'debriefs',
 ] as const satisfies readonly (keyof View)[]
 type Lazy = (typeof LAZY)[number]
 type MovesKit = { moves: MovesView; kit: KitView }
@@ -426,9 +432,14 @@ export class SyncClient {
       stepsView(e, o, cursor, lazy.jobs(), lazy.crew(), lazy.kit(), lazy.moves(), lazy.money(), lazy.vehicles(), lazy.faults(), today, sentMoney)
     )
 
+    lazy.subhire = part('subhire', () => [lazy.jobs(), lazy.kit(), lazy.warehouse(), lazy.suppliers(), sentMoney], (e, o) =>
+      subhireView(e, o, cursor, lazy.jobs(), lazy.kit(), lazy.warehouse(), lazy.suppliers(), sentMoney),
+    )
     lazy.racks = part('racks', () => [lazy.warehouse()], (e, o) => racksView(e, o, cursor, lazy.warehouse()))
     lazy.purchases = part('purchases', () => [lazy.crew()], (e, o) => purchasesView(e, o, cursor, lazy.crew()))
     lazy.applications = part('applications', () => [lazy.crew()], (e, o) => applicationsView(e, o, cursor, lazy.crew()))
+    lazy.debriefs = part('debriefs', () => [], (e, o) => debriefsView(e, o, cursor))
+    lazy.suppliers = part('suppliers', () => [lazy.kit(), lazy.warehouse()], (e, o) => suppliersView(e, o, cursor, lazy.kit(), lazy.warehouse()))
     lazy.trackers = part('trackers', () => [lazy.warehouse()], (e, o) => trackersView(e, o, cursor, lazy.warehouse()))
 
     const view = {

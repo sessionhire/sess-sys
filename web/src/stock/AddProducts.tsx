@@ -455,13 +455,25 @@ export function AddProductsScreen({ view }: { view: View }) {
 function CheckItem({ view, item }: { view: View; item: Item }) {
   const w = view.warehouse
   const f = item.draft
-  const set = (patch: Partial<ProductDraft>) => update(item.key, { draft: { ...f, ...patch } })
+  const set = (patch: Partial<ProductDraft>) => {
+    update(item.key, { draft: { ...f, ...patch } })
+    if (patch.name !== undefined || patch.length !== undefined) setClash(null)
+  }
   const { run, error, refuse } = useAct()
   const more = useRef<HTMLInputElement>(null)
   const top = useRef<HTMLDivElement>(null)
   const webcam = useWebcam()
   const [camOn, setCamOn] = useState(false)
-  const alike = item.alike.map((id) => w.models.find((m) => m.id === id)).filter((m): m is ModelView => !!m && !m.mistake)
+  // What Claude's reading found, and what the name as it is now finds (ADR 0203): a name typed or changed can be one on the list.
+  const typedLength = Number(f.length.replace(',', '.'))
+  const byName = f.name.trim().length >= 3 ? alikeProducts(w.models, { name: f.name, lengthM: f.length.trim() && Number.isFinite(typedLength) ? typedLength : null }) : []
+  const alike = [...new Set([...byName.slice(0, 2).map((m) => m.id), ...item.alike, ...byName.map((m) => m.id)])]
+    .map((id) => w.models.find((m) => m.id === id))
+    .filter((m): m is ModelView => !!m && !m.mistake)
+    .slice(0, 5)
+  // A product on the list with the name given, when Add product was refused for it: offered right there, to choose.
+  const [clash, setClash] = useState<string | null>(null)
+  const clashing = clash ? w.models.find((m) => m.id === clash && !m.mistake) : undefined
   const r = item.reading
   useEffect(() => {
     top.current?.scrollIntoView({ block: 'nearest' })
@@ -486,13 +498,14 @@ function CheckItem({ view, item }: { view: View; item: Item }) {
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
+    setClash(null)
     const id = newId()
     const made = addArgsOf(f, id)
     if (made.reason !== undefined) return refuse(made.reason)
     const { args } = made
     // A name and a length make a product (ADR 0202): "XLR" 10 m long is "XLR 10m".
     const taken = w.models.find((m) => !m.mistake && productNameKey(m) === productNameKey(args))
-    if (taken) return refuse(`There's already a product called ${taken.name}${taken.lengthM ? ` (${taken.lengthM} m)` : ''}. Open it below if this is one.`)
+    if (taken) return setClash(taken.id)
     const ok = await run(() => client.mutate('model.add', args))
     if (!ok) return
     const added: Added = { key: item.key, id, name: args.name }
@@ -681,8 +694,33 @@ function CheckItem({ view, item }: { view: View; item: Item }) {
           <textarea value={f.notes} onChange={(e) => set({ notes: e.target.value })} rows={2} />
         </label>
         <Refusal error={error} className="wide" />
+        {clashing && (
+          <div className="alike wide same-name" role="alert">
+            <h3>That name is on the stock list already</h3>
+            <p className="hint">If this is one, it doesn't need adding again. If it's something else, change the name.</p>
+            <ul>
+              <li>
+                <Thumb icon={departmentIcon(clashing.department)} src={productPhotoOf(clashing)} />
+                <span>
+                  <a href={`#stock/product/${clashing.id}`}>
+                    {clashing.name}
+                    {clashing.lengthM ? ` (${clashing.lengthM} m)` : ''}
+                  </a>
+                  <small>
+                    {DEPARTMENT_LABELS[clashing.department]}
+                    {clashing.category ? `, ${clashing.category}` : ''}
+                  </small>
+                  {fillFor(clashing, item).words.length > 0 && <small>Fills in what it's missing: {inWords(fillFor(clashing, item).words)}.</small>}
+                </span>
+                <button type="button" className="primary" onClick={() => void run(async () => done(await confirmSame(clashing, item)))}>
+                  It's this one
+                </button>
+              </li>
+            </ul>
+          </div>
+        )}
         <div className="wide actions">
-          <button type="submit" className="primary">
+          <button type="submit" className={clashing ? undefined : 'primary'}>
             Add product
           </button>
           {item.group ? (
@@ -758,7 +796,11 @@ function FoundTogether({ view, group, items, open }: { view: View; group: string
       const key = productNameKey(made.args)
       const taken = w.models.find((m) => !m.mistake && productNameKey(m) === key)
       if (taken || names.has(key)) {
-        update(now.key, { problem: taken ? `There's already a product called ${taken.name}${taken.lengthM ? ` (${taken.lengthM} m)` : ''}: choose it, or change the name.` : 'Another in this photo has the same name: change one, or leave one out.' })
+        update(now.key, {
+          problem: taken ? `There's already a product called ${taken.name}${taken.lengthM ? ` (${taken.lengthM} m)` : ''}: choose it above, or check this one and change its name.` : 'Another in this photo has the same name: change one, or leave one out.',
+          // So it's there to choose, as "Already on the list".
+          ...(taken && !now.alike.includes(taken.id) ? { alike: [taken.id, ...now.alike] } : {}),
+        })
         continue
       }
       try {

@@ -4,6 +4,7 @@ import { crewCommandSchemas } from './crew.ts'
 import { documentCommandSchemas } from './documents.ts'
 import { erasureCommandSchemas } from './erasure.ts'
 import { faultCommandSchemas } from './faults.ts'
+import { damageCommandSchemas } from './damage.ts'
 import { inspectionCommandSchemas } from './inspections.ts'
 import { jobCommandSchemas } from './jobs.ts'
 import { kitCommandSchemas } from './kit.ts'
@@ -24,6 +25,9 @@ import { ownCalendarCommandSchemas } from './own-calendar.ts'
 import { vehicleCommandSchemas } from './vehicles.ts'
 import { stepCommandSchemas } from './steps.ts'
 import { rackCommandSchemas } from './racks.ts'
+import { supplierCommandSchemas } from './suppliers.ts'
+import { debriefCommandSchemas } from './debriefs.ts'
+import { subhireCommandSchemas } from './subhire.ts'
 import { purchaseCommandSchemas } from './purchases.ts'
 import { applicationCommandSchemas } from './applications.ts'
 import { trackerCommandSchemas } from './trackers.ts'
@@ -59,6 +63,7 @@ export const commandSchemas = {
   ...attachmentCommandSchemas,
   ...jobPhotoCommandSchemas,
   ...quoteCommandSchemas,
+  ...damageCommandSchemas,
   ...ownCalendarCommandSchemas,
   ...vehicleCommandSchemas,
   ...stepCommandSchemas,
@@ -66,6 +71,9 @@ export const commandSchemas = {
   ...purchaseCommandSchemas,
   ...applicationCommandSchemas,
   ...trackerCommandSchemas,
+  ...supplierCommandSchemas,
+  ...debriefCommandSchemas,
+  ...subhireCommandSchemas,
 } as const
 
 export type CommandName = keyof typeof commandSchemas

@@ -272,6 +272,36 @@ describe('products and places', () => {
     ])
   })
 
+  it("keeps a product's accessories, only ones in the stock list and never itself, and lets go of one that leaves it (ADR 0245)", async () => {
+    const { app, db, y10p } = await warehouse()
+    const stand = product('K&M speaker stand', { tracking: 'bulk' })
+    const cable = product('NL4 cable', { tracking: 'bulk', lengthM: 10 })
+    await ok(app, 'model.create', stand)
+    await ok(app, 'model.create', cable)
+    const kept = async (id: string) => (await all<Model>(app, 'model')).get(id)?.accessories
+    // None until some are given: nothing is kept for it.
+    expect(await kept(y10p.id)).toBeUndefined()
+    await ok(app, 'model.update', { id: y10p.id, accessories: [{ modelId: stand.id, qty: 1 }, { modelId: cable.id, qty: 2, offered: true, charged: true }] })
+    expect(await kept(y10p.id)).toEqual([
+      { modelId: stand.id, qty: 1, offered: false, charged: false },
+      { modelId: cable.id, qty: 2, offered: true, charged: true },
+    ])
+    expect(await refused(app, 'model.update', { id: y10p.id, accessories: [{ modelId: y10p.id, qty: 1 }] })).toBe("A product can't be its own accessory.")
+    expect(await refused(app, 'model.update', { id: y10p.id, accessories: [{ modelId: 'never-made', qty: 1 }] })).toBe(
+      "One of those accessories isn't in the stock list any more. Take it off and save again."
+    )
+    // Another change to the product leaves them be.
+    await ok(app, 'model.update', { id: y10p.id, notes: 'Flown or on a stand' })
+    expect((await kept(y10p.id))?.length).toBe(2)
+    // Removed from the stock list, the cable is nobody's accessory; marked as a mistake, nor is the stand.
+    await ok(app, 'model.remove', { id: cable.id })
+    expect(await kept(y10p.id)).toEqual([{ modelId: stand.id, qty: 1, offered: false, charged: false }])
+    await ok(app, 'model.mistake', { id: stand.id })
+    expect(await kept(y10p.id)).toBeUndefined()
+    const { entries } = await readHistory(db)
+    expect(entries.map((e) => e.what)).toContain('Changed the product d&b Y10P: its accessories to 1 × K&M speaker stand and 2 × NL4 cable')
+  })
+
   it("keeps an LED panel's size and its receiving card on its product, put right or taken away, and says so in the history (ADRs 0207, 0210)", async () => {
     const { app, db } = await warehouse()
     const panel = (name: string, extra: Partial<Model> = {}) => product(name, { department: 'video', category: 'Video equipment', tracking: 'bulk', ...extra })
@@ -317,7 +347,7 @@ describe('products and places', () => {
   })
 
   it('keeps names unique and removes only what has nothing left', async () => {
-    const { app, y10p, xlr, bay } = await warehouse()
+    const { app, db, y10p, xlr, bay } = await warehouse()
     expect(await refused(app, 'model.create', product('D&B y10p'))).toBe("There's already a product called d&b Y10P.")
     expect(await refused(app, 'place.upsert', place('bay a3'))).toBe("There's already a place called Bay A3.")
     expect(await refused(app, 'model.update', { id: xlr.id, name: 'd&b Y10P ' })).toBe("There's already a product called d&b Y10P.")
@@ -330,6 +360,28 @@ describe('products and places', () => {
     await ok(app, 'model.update', { id: short.id, name: 'XLR 5m', lengthM: null })
     expect(await refused(app, 'model.create', product('XLR', { lengthM: 5 }))).toBe("There's already a product called XLR 5m.")
     await ok(app, 'model.update', { id: short.id, name: 'XLR', lengthM: 5 })
+    // And a colour (ADR 0247): black drape and white drape are two products; "Pipe & Drape Black" is "Pipe & Drape" in black.
+    const black = product('Pipe & Drape Black', { lengthM: 5 })
+    await ok(app, 'model.create', black)
+    expect(await refused(app, 'model.create', product('Pipe & Drape', { lengthM: 5, colour: 'black' }))).toBe("There's already a product called Pipe & Drape Black 5 m.")
+    const white = product('Pipe & Drape', { lengthM: 5, colour: ' white ' })
+    await ok(app, 'model.create', white)
+    await ok(app, 'model.update', { id: black.id, name: 'Pipe & Drape', colour: 'Black' })
+    expect(await refused(app, 'model.update', { id: white.id, colour: 'Black' })).toBe("There's already a product called Pipe & Drape Black 5 m.")
+    const models = await all<Model>(app, 'model')
+    expect([models.get(black.id)?.colour, models.get(white.id)?.colour]).toEqual(['Black', 'White'])
+    expect((await readHistory(db)).entries.map((e) => e.what)).toContain('Changed the product Pipe & Drape: name to Pipe & Drape and colour to Black')
+
+    // Help on site (ADR 0248): a manual's link and set-up notes, each changed on its own; a link that isn't a web address is refused.
+    await ok(app, 'model.update', { id: y10p.id, manualLink: 'https://www.dbaudio.com/y10p-manual.pdf', setupNotes: ' Flown: pins in before the load comes on. ' })
+    await ok(app, 'model.update', { id: y10p.id, setupNotes: 'Flown: pins in before the load comes on.\nNo output: check the NL4 is 1+/1-.' })
+    expect(await refused(app, 'model.update', { id: y10p.id, manualLink: 'javascript:alert(1)' })).toContain("That link doesn't look right")
+    const helped = (await all<Model>(app, 'model')).get(y10p.id)
+    expect([helped?.manualLink, helped?.setupNotes]).toEqual(['https://www.dbaudio.com/y10p-manual.pdf', 'Flown: pins in before the load comes on.\nNo output: check the NL4 is 1+/1-.'])
+    expect([(await all<Model>(app, 'model')).get(xlr.id)?.manualLink, (await all<Model>(app, 'model')).get(xlr.id)?.setupNotes]).toEqual(['', ''])
+    expect((await readHistory(db)).entries.map((e) => e.what)).toContain('Changed the product d&b Y10P: the link to its manual and the set-up notes')
+    await ok(app, 'model.update', { id: y10p.id, manualLink: '' })
+    expect((await all<Model>(app, 'model')).get(y10p.id)?.manualLink).toBe('')
 
     const a = item(y10p.id, { placeId: bay.id })
     await ok(app, 'asset.add', a)

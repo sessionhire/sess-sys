@@ -22,7 +22,7 @@ const ROUTE_LIMIT = MAX_FILE_BYTES + 2 * 1024 * 1024
 /** The largest side a photo's size in pixels can say: a big camera's, with room. */
 const MAX_SIDE = 20_000
 
-type AddReq = FastifyRequest<{ Params: { id: string }; Querystring: { client?: string; jobId?: string; caption?: string; tags?: string; thumb?: string; width?: string; height?: string } }>
+type AddReq = FastifyRequest<{ Params: { id: string }; Querystring: { client?: string; jobId?: string; faultId?: string; caption?: string; tags?: string; thumb?: string; width?: string; height?: string } }>
 type GetReq = FastifyRequest<{ Params: { id: string; size: string } }>
 
 const isJpeg = (b: Buffer) => {
@@ -61,7 +61,7 @@ export function registerJobPhotoRoutes(app: FastifyInstance, { db, files, onChan
       const full = body.subarray(cut)
       if (full.length > MAX_FILE_BYTES) return reply.code(413).send({ error: FILE_TOO_BIG })
       if (!isJpeg(thumb) || !isJpeg(full)) return reply.code(415).send({ error: JOB_PHOTO_NOT_JPEG })
-      const details = jobPhotoDetails.safeParse({ id: req.params.id, jobId: q.jobId, caption: q.caption ?? '', tags: readTags(q.tags) })
+      const details = jobPhotoDetails.safeParse({ id: req.params.id, jobId: q.jobId, faultId: q.faultId || null, caption: q.caption ?? '', tags: readTags(q.tags) })
       if (!details.success) return reply.code(400).send({ error: details.error.issues[0]?.message ?? 'Check the caption and tags, and try again.' })
       try {
         await addJobPhoto(db, files, details.data, Buffer.from(full), Buffer.from(thumb), { width, height, email: req.user?.email }, {

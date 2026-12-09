@@ -4,6 +4,7 @@ import {
   oneLine,
   telHref,
   dayLabel,
+  orderNumber,
   daysBetween,
   DEPARTMENT_LABELS,
   DEPARTMENTS,
@@ -30,6 +31,8 @@ import {
   shownName,
   STOPPED,
   ADDED_AT_PICK,
+  kgWords,
+  vanFitWords,
 } from '@sh/shared'
 import { useEffect, useRef, useState, type FocusEvent, type FormEvent } from 'react'
 import { glideTo } from '../glide.ts'
@@ -51,8 +54,10 @@ import { PickDock } from './NextDock.tsx'
 import { PageAction } from '../foot.tsx'
 import { JOBS } from '../Up.tsx'
 import { useUnderTop } from '../useUnderTop.ts'
+import { HiredIn } from './Subhire.tsx'
 import { departmentOfRow, heldText, notInStockList, rowDone, rowSplitAndNotes, walk } from './pickRows.ts'
 import { PrintPickList } from './PickSheet.tsx'
+import { jobLoad, jobVanFit, loadKg } from './Load.tsx'
 import { useCelebrateWhen } from '../celebrate.ts'
 import { Fold } from '../Fold.tsx'
 import { AddKit } from './Kit.tsx'
@@ -151,7 +156,7 @@ function Pick({ view, job }: { view: View; job: JobView }) {
   const over = !!job.span && job.span.end < today
   const pick = view.moves.pickList(job.id)!
   // Coming back is there once something has gone out (ADR 0140, part 6): before that there's only the one way, going out.
-  const wentOut = pick.rows.some((r) => r.out > 0 || r.back > 0 || r.missing > 0)
+  const wentOut = pick.rows.some((r) => r.out > 0 || r.back > 0 || r.missing > 0) || view.subhire.job(job.id).suppliers.some((s) => (s.order?.totals.out ?? 0) > 0)
   const [chosen, setMode] = useState<Direction>(over ? 'in' : 'out')
   const mode: Direction = wentOut ? chosen : 'out'
   const [camera, setCamera] = useState(false)
@@ -239,7 +244,10 @@ function Pick({ view, job }: { view: View; job: JobView }) {
     if (!other && row) text = `${name} back: ${row.back} of ${row.back + row.out} back.`
     if (other) notes.push(`It went out with ${other}, not ${job.name}, so it's back from there.`)
     const undo: Undo = { run: () => record(was.projectId, 'out', { assetId: a.id, modelId: a.modelId }, { undoes: moved }), said: `${name} is out with ${other ?? job.name} again.` }
-    return answer(notes.length ? 'warn' : 'ok', [text, ...notes].join(' '), { back: a, undo })
+    const tone = notes.length ? 'warn' : 'ok'
+    // Its product needs a function test after every job (ADR 0244): said, as what happens next, not as something wrong.
+    if (client.view().inspections.blocks(a.id)?.state === 'back') notes.push("It needs a function test before it goes out again.")
+    return answer(tone, [text, ...notes].join(' '), { back: a, undo })
   }
 
   const read = (code: string) => void onCode(code).catch((err: Error) => setFailed((f) => [...f, `${code.trim()}: ${err.message}`]))
@@ -469,6 +477,8 @@ function Pick({ view, job }: { view: View; job: JobView }) {
               )
             })
         })()}
+        {/* A supplier's kit, booked in at our warehouse, goes out with ours and comes back with it (ADR 0255). */}
+        <HiredIn view={view} jobId={job.id} mode={mode} say={say} mayMove={mayMove} />
         {mode === 'out' && mayAdd && (
           <Fold label="Add kit" className="pick-add">
             <AddKit job={job} view={view} lines={view.kit.byJob.get(job.id) ?? []} atPick />
@@ -559,6 +569,16 @@ function Brief({ view, job, today }: { view: View; job: JobView; today: string }
   const hire = hireHandover(job)
   const where = oneLine(job.hire?.address)
   const who = job.client?.contacts[0]
+  // What it all weighs, against the vans still to go (ADR 0251, step 3): the warehouse loads the van from this screen.
+  const load = jobLoad(view, job.id)
+  const fit = load && load.kg > 0 ? jobVanFit(view, job.id, load, today) : undefined
+  const loadWords = load && (
+    <>
+      <b>Load</b>: {load.kg > 0 ? `${loadKg(load).replace(/^At least/, 'at least')}` : 'no weights on the stock list yet'}
+      {load.missing > 0 && load.kg > 0 ? `, ${plural(load.missing, 'thing')} not weighed` : ''}
+      {fit && fit.kind !== 'unknown' ? (fit.kind === 'over' ? `. ${vanFitWords(fit, load)}` : `, ${kgWords(fit.byKg)} under the payload`) : ''}
+    </>
+  )
   return (
     <ul className="pick-brief" aria-label="Before you start">
       {hire && job.span ? (
@@ -606,6 +626,7 @@ function Brief({ view, job, today }: { view: View; job: JobView; today: string }
           {[...vans.values()].map((v) => (vans.size > 1 && v.phases.length ? `${v.said} (${v.phases.join(', ')})` : v.said)).join('; ')}
         </li>
       )}
+      {load && <li>{loadWords}</li>}
     </ul>
   )
 }
@@ -706,6 +727,7 @@ type Say = (tone: Tone, text: string, more?: { back?: AssetView; undo?: Undo; ou
 
 function Row({ view, row, job, mode, say, mayMove, mayAdd }: { view: View; row: PickRow; job: JobView; mode: Direction; say: Say; mayMove: boolean; mayAdd: boolean }) {
   const name = rowName(row)
+  const today = useToday()
   const extra = row.lines.length === 0
   const missing = row.missing ? `, ${row.missing} missing` : ''
   const count =
@@ -724,10 +746,18 @@ function Row({ view, row, job, mode, say, mayMove, mayAdd }: { view: View; row: 
   // Coming back, a count only where something counted went out (audit, 5 November 2026, finding 92).
   // Going out, kit not in the stock list yet is counted out too: until the first stock count much of it isn't labelled or
   // counted, and a pick list that can't take it off the shelf doesn't work (Colly, Kormac, 2 December 2026).
+  // Kit hired in over several shows (ADR 0258) is ours for its days: it goes out with ours, counted, as it has their labels.
+  const span = job.span
+  const theirs = span ? (view.kit.hiredIn.get(row.modelId) ?? []).filter((h) => h.start <= span.end && h.end >= span.start) : []
   const countable =
     mode === 'in'
       ? row.counted > 0 || row.countedBack > 0
-      : row.model?.tracking === 'bulk' || (row.model?.countedTotal ?? 0) > 0 || row.counted > 0 || row.countedBack > 0 || (!extra && notInStockList(row))
+      : row.model?.tracking === 'bulk' ||
+        (row.model?.countedTotal ?? 0) > 0 ||
+        row.counted > 0 ||
+        row.countedBack > 0 ||
+        theirs.length > 0 ||
+        (!extra && notInStockList(row))
   const { split: lines, notes } = rowSplitAndNotes(row)
   return (
     <article className={`pick-row${done ? ' done' : ''}`} aria-label={name}>
@@ -746,6 +776,12 @@ function Row({ view, row, job, mode, say, mayMove, mayAdd }: { view: View; row: 
       {notes.map((n, i) => (
         <p className="pick-note" key={i}>
           <b>Note</b> {n}
+        </p>
+      ))}
+      {theirs.map((h) => (
+        <p className="pick-note hired-in" key={h.orderId}>
+          <span className="hired-tag">{h.supplier}'s</span> Up to {h.qty.toLocaleString('en-IE')} of these are hired in from {h.supplier} on{' '}
+          {orderNumber(h.number)}, back to them {dayLabel(h.end, today)}. Count theirs {mode === 'out' ? 'out' : 'back'} with ours.
         </p>
       ))}
       {extra && (
@@ -797,7 +833,7 @@ function Row({ view, row, job, mode, say, mayMove, mayAdd }: { view: View; row: 
           ))}
         </ul>
       )}
-      {mode === 'out' && !extra && row.out < row.need && row.from.length === 0 && (
+      {mode === 'out' && !extra && row.out < row.need && row.from.length === 0 && theirs.length === 0 && (
         <p className="kit-state warn">
           {row.held.length
             ? `None fit to go out: ${row.held.map(heldText).join('; ')}. Subhire them on the job's page, or sort them out on Repairs or Testing.`

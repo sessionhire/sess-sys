@@ -1,6 +1,7 @@
 import { irishToday } from '../calendar.ts'
 import type { CommandArgs, Mutation } from '../commands.ts'
 import {
+  CERTIFIED_KINDS,
   DUE_SOON_DAYS,
   INSPECTION_KINDS,
   ITEM_CERTIFICATE_KINDS,
@@ -10,6 +11,7 @@ import {
   type InspectionKind,
   type ItemCertificate,
 } from '../inspections.ts'
+import type { MoveEntities, Movement } from '../moves.ts'
 import type { Model } from '../stock.ts'
 import { addDays } from './plan.ts'
 import type { AssetView, WarehouseView } from './stock-view.ts'
@@ -20,6 +22,10 @@ import type { AssetView, WarehouseView } from './stock-view.ts'
  * product needs, when it's next due. An item whose last one failed, or
  * that's overdue, can't go out; one never recorded here is listed, but not
  * stopped, since its last test may be on paper.
+ *
+ * A product can need a function test each time its items come back from a
+ * job (ADR 0244): one scanned back, or in a case scanned back, since its
+ * last function test can't go out until it passes one.
  *
  * Certificates (ADR 0094) are laid over the same way: each test's is the
  * one of its kind covering its item, dated the day it was done. A test
@@ -42,18 +48,24 @@ export interface InspectionView extends Inspection {
 
 /**
  * Where an item stands on one inspection: `ok`, `soon` (due within 30
- * days), `overdue`, `failed` (the last one), or `unrecorded` (none here yet).
+ * days), `overdue`, `failed` (the last one), `unrecorded` (none here yet),
+ * or `back` (back from a job since its last function test, for a product
+ * that needs one after every job, ADR 0244).
  */
-export type DueState = 'ok' | 'soon' | 'overdue' | 'failed' | 'unrecorded'
+export type DueState = 'ok' | 'soon' | 'overdue' | 'failed' | 'unrecorded' | 'back'
 
 export interface Due {
   asset: AssetView
   kind: InspectionKind
-  /** How many months apart, as its product says. */
-  months: number
+  /** How many months apart, as its product says; null for a function test needed only after every job (ADR 0244). */
+  months: number | null
+  /** A function test needed each time it comes back from a job (ADR 0244). */
+  afterJob?: boolean
   last: InspectionView | undefined
-  /** The day it's next due; undefined when never recorded, or failed. */
+  /** The day it's next due, or for `back` the day it came back; undefined when never recorded, failed, or due only after a job. */
   due: string | undefined
+  /** The job it came back from since its last function test, and when (ADR 0244). */
+  backFrom?: { projectId: string; day: string }
   state: DueState
   /** Due on the day the stock list gave, with no test recorded here yet (ADR 0026). */
   fromList?: boolean
@@ -73,9 +85,9 @@ export interface InspectionsView {
   ofAsset(assetId: string): InspectionView[]
   /** Each inspection an item's product needs, and where it stands; none for a retired item. */
   dueOf(assetId: string): Due[]
-  /** What keeps an item from going out: the last one failed, or overdue. */
+  /** What keeps an item from going out: the last one failed, overdue, or a function test owed since a job (ADR 0244). */
   blocks(assetId: string): Due | undefined
-  /** Every item in stock failed, overdue, or due within 30 days: failed and overdue first, longest first, then soonest. */
+  /** Every item in stock failed, overdue, back from a job owing a function test, or due within 30 days: the ones stopped first, longest first, then soonest. */
   attention: Due[]
   /** Items in stock needing an inspection with none recorded here yet. */
   unrecorded: Due[]
@@ -85,17 +97,22 @@ export interface InspectionsView {
   certificateFor(i: Pick<Inspection, 'assetId' | 'kind'> & { day: string }): ItemCertificateView | undefined
   /** Where another certificate stands today. */
   certificateState(c: ItemCertificate): ItemCertificateState
-  /** Items in stock whose last test passed with no certificate kept for it, the oldest test first. */
+  /** Items in stock whose last PAT or thorough examination passed with no certificate kept for it, the oldest test first. */
   uncertified: Due[]
   /** Other certificates on items in stock that ran out, or run out within 30 days, soonest first. */
   certificatesDue: CertificateDue[]
 }
 
-type Tables = { [E in keyof InspectionEntities]: Record<string, InspectionEntities[E]> }
+type Entities = InspectionEntities & MoveEntities
+type Tables = { [E in keyof Entities]: Record<string, Entities[E]> }
 
-const monthsFor = (m: Model | undefined, kind: InspectionKind) => (kind === 'pat' ? m?.patMonths : m?.liftingMonths) ?? null
+const monthsFor = (m: Model | undefined, kind: InspectionKind) =>
+  (kind === 'pat' ? m?.patMonths : kind === 'lifting' ? m?.liftingMonths : m?.functionMonths) ?? null
+/** A product whose items need any inspection. */
+export const testedProduct = (m: Pick<Model, 'patMonths' | 'liftingMonths' | 'functionMonths' | 'functionAfterJob'>) =>
+  !!(m.patMonths || m.liftingMonths || m.functionMonths || m.functionAfterJob)
 const newest = (a: Inspection, b: Inspection) => b.at.localeCompare(a.at) || b.id.localeCompare(a.id)
-const rank: Record<DueState, number> = { failed: 0, overdue: 1, soon: 2, unrecorded: 3, ok: 4 }
+const rank: Record<DueState, number> = { failed: 0, overdue: 1, back: 1, soon: 2, unrecorded: 3, ok: 4 }
 
 /**
  * The day in Ireland a record was made: what `irishToday` says, from one
@@ -148,6 +165,36 @@ export function inspectionsView(
   const certificateFor = (i: Pick<Inspection, 'assetId' | 'kind'> & { day: string }) =>
     certsOf.get(i.assetId)?.find((c) => c.kind === i.kind && c.day === i.day)
 
+  // Each item's latest scan back from a job (ADR 0244), from the scans on this device and the ones still to land. An Undo and
+  // the scan it takes back are neither, as for what went out (sync/pick-view.ts).
+  const scans = new Map<string, Movement>()
+  for (const m of Object.values(entities.movement ?? {})) scans.set(m.id, m)
+  for (const m of outbox) {
+    if (m.appliedSeq !== undefined && m.appliedSeq <= cursor) continue
+    if (m.name !== 'move.record') continue
+    const a = m.args as CommandArgs<'move.record'>
+    if (!scans.has(a.id)) scans.set(a.id, { ...a, at: new Date(a.at).toISOString() })
+  }
+  const undone = new Set<string>()
+  for (const m of scans.values()) if (m.undoes) undone.add(m.undoes)
+  const lastBack = new Map<string, Movement>()
+  for (const m of scans.values()) {
+    if (m.direction !== 'in' || !m.assetId || m.undoes || undone.has(m.id)) continue
+    const was = lastBack.get(m.assetId)
+    if (!was || m.at > was.at || (m.at === was.at && m.id > was.id)) lastBack.set(m.assetId, m)
+  }
+  /** When an item last came back from a job: its own scan, or the case it's in now's, or that case's case's. */
+  const backOf = (asset: AssetView): Movement | undefined => {
+    let found: Movement | undefined
+    const seen = new Set<string>()
+    for (let a: AssetView | undefined = asset; a && !seen.has(a.id); a = a.caseId ? warehouse.assets.get(a.caseId) : undefined) {
+      seen.add(a.id)
+      const m = lastBack.get(a.id)
+      if (m && (!found || m.at > found.at)) found = m
+    }
+    return found
+  }
+
   const byAsset = new Map<string, InspectionView[]>()
   for (const i of records.values()) {
     const list = byAsset.get(i.assetId) ?? []
@@ -166,24 +213,52 @@ export function inspectionsView(
     if (asset?.status === 'active') {
       for (const kind of INSPECTION_KINDS) {
         const months = monthsFor(asset.model, kind)
-        if (!months) continue
+        const afterJob = kind === 'function' && !!asset.model?.functionAfterJob
+        if (!months && !afterJob) continue
         const last = byAsset.get(assetId)?.find((i) => i.kind === kind)
         // The stock list's day for its next PAT stands until a test is recorded here (ADR 0026).
         const listed = !last && kind === 'pat' ? (asset.patDue ?? undefined) : undefined
-        const due = last?.passed ? monthsLater(last.day, months) : listed
-        const state: DueState = !last && !listed ? 'unrecorded' : last && !last.passed ? 'failed' : due! < today ? 'overdue' : due! <= soon ? 'soon' : 'ok'
+        // Back from a job since its last function test, or since it was added with none (ADR 0244).
+        // Only since it was set (ADR 0244); while the server hasn't said when, nothing yet.
+        const from = asset.model?.functionAfterJobFrom
+        const back = afterJob && from ? backOf(asset) : undefined
+        const owed = back && back.at >= from! && (!last || back.at > last.at) ? { projectId: back.projectId, day: irishDay(back.at) } : undefined
+        const due = last?.passed && months ? monthsLater(last.day, months) : listed
+        const state: DueState =
+          last && !last.passed
+            ? 'failed'
+            : due && due < today
+              ? 'overdue'
+              : owed
+                ? 'back'
+                : !last && !listed
+                  ? 'unrecorded'
+                  : due && due <= soon
+                    ? 'soon'
+                    : 'ok'
         const certificate = last && certificateFor(last)
-        list.push({ asset, kind, months, last, due, state, ...(listed ? { fromList: true } : {}), ...(certificate ? { certificate } : {}) })
+        list.push({
+          asset,
+          kind,
+          months,
+          last,
+          due: state === 'back' ? owed!.day : due,
+          state,
+          ...(afterJob ? { afterJob } : {}),
+          ...(state === 'back' ? { backFrom: owed } : {}),
+          ...(listed ? { fromList: true } : {}),
+          ...(certificate ? { certificate } : {}),
+        })
       }
     }
     dues.set(assetId, list)
     return list
   }
-  const blocks = (assetId: string) => dueOf(assetId).find((d) => d.state === 'failed' || d.state === 'overdue')
+  const blocks = (assetId: string) => dueOf(assetId).find((d) => d.state === 'failed' || d.state === 'overdue' || d.state === 'back')
 
-  const all = warehouse.models.flatMap((m) => (m.patMonths || m.liftingMonths ? m.items.flatMap((a) => dueOf(a.id)) : []))
+  const all = warehouse.models.flatMap((m) => (testedProduct(m) ? m.items.flatMap((a) => dueOf(a.id)) : []))
   const attention = all
-    .filter((d) => d.state === 'failed' || d.state === 'overdue' || d.state === 'soon')
+    .filter((d) => d.state === 'failed' || d.state === 'overdue' || d.state === 'back' || d.state === 'soon')
     .sort(
       (a, b) =>
         Math.min(rank[a.state], 1) - Math.min(rank[b.state], 1) ||
@@ -192,7 +267,7 @@ export function inspectionsView(
     )
   const unrecorded = all.filter((d) => d.state === 'unrecorded')
   const uncertified = all
-    .filter((d) => d.last?.passed && !d.certificate)
+    .filter((d) => CERTIFIED_KINDS.includes(d.kind) && d.last?.passed && !d.certificate)
     .sort((a, b) => a.last!.day.localeCompare(b.last!.day) || a.asset.number.localeCompare(b.asset.number) || a.kind.localeCompare(b.kind))
 
   const certificateState = (c: ItemCertificate): ItemCertificateState =>

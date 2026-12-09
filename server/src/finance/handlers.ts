@@ -4,7 +4,8 @@ import { emit, emitRemoved, Refused, type Ctx } from '../kernel.ts'
 import { getTimesheet } from '../crew/timesheets.ts'
 import { getClient, getProject } from '../projects/store.ts'
 import { getModel } from '../stock/store.ts'
-import { emailsOf, getClientDiscount, getCostPaid, getPackage, getProductPrice, getQuote, getQuoteEmail, getQuoteSettings, getRolePrice, highestNumber, isDeleted, newAcceptToken, quotesOf, versionsEver } from './store.ts'
+import { getFault } from '../stock/faults.ts'
+import { emailsOf, getClientDiscount, getCostPaid, getDamageCharge, getDamageStatement, getPackage, getProductPrice, getQuote, getQuoteEmail, getQuoteSettings, getRolePrice, highestNumber, isDeleted, newAcceptToken, quotesOf, versionsEver } from './store.ts'
 import { giveQuotingToWhoStartedIt } from '../steps/handlers.ts'
 import { jobAgain } from './hold.ts'
 
@@ -26,7 +27,7 @@ import { jobAgain } from './hold.ts'
  * Sending the same change twice, as a phone may, changes nothing.
  */
 
-type FinanceCommand = 'quote.save' | 'quote.sent' | 'quote.delete' | 'quote.drop' | 'quoting.update' | 'quoting.travel' | 'quoting.email' | 'quoting.online' | 'quoting.ownKit' | 'quoting.marginTarget' | 'quoting.delivery' | 'quoting.reducedDays' | 'quote.answer' | 'quote.invoiced' | 'quote.paid' | 'price.product' | 'price.rulesFromRms' | 'price.fromRms' | 'package.save' | 'package.remove' | 'price.role' | 'role.defaults' | 'price.client' | 'cost.paid'
+type FinanceCommand = 'quote.save' | 'quote.sent' | 'quote.delete' | 'quote.drop' | 'quoting.update' | 'quoting.travel' | 'quoting.email' | 'quoting.online' | 'quoting.ownKit' | 'quoting.marginTarget' | 'quoting.delivery' | 'quoting.reducedDays' | 'quote.answer' | 'quote.invoiced' | 'quote.paid' | 'price.product' | 'price.rulesFromRms' | 'price.fromRms' | 'package.save' | 'package.remove' | 'price.role' | 'role.defaults' | 'price.client' | 'cost.paid' | 'damage.charge' | 'damage.vat' | 'quoting.damageEmail'
 type Handler<N extends FinanceCommand> = (ctx: Ctx, args: CommandArgs<N>) => Promise<void>
 
 /** A quote to the devices, and its job when that changes how long the job's quote holds (ADR 0194). */
@@ -239,6 +240,12 @@ export const financeHandlers: { [N in FinanceCommand]: Handler<N> } = {
 
   async 'quoting.email'(ctx, a) {
     await ctx.tx.query(`INSERT INTO quote_settings (id, email_quotes) VALUES ($1, $2) ON CONFLICT (id) DO UPDATE SET email_quotes = EXCLUDED.email_quotes`, [QUOTE_SETTINGS_ID, a.on])
+    await emit(ctx, 'quoteSettings', QUOTE_SETTINGS_ID, await getQuoteSettings(ctx.tx))
+  },
+
+  /** Whether damage statements can be emailed to clients from the operations mailbox (ADR 0252, step 3). */
+  async 'quoting.damageEmail'(ctx, a) {
+    await ctx.tx.query(`INSERT INTO quote_settings (id, email_damage) VALUES ($1, $2) ON CONFLICT (id) DO UPDATE SET email_damage = EXCLUDED.email_damage`, [QUOTE_SETTINGS_ID, a.on])
     await emit(ctx, 'quoteSettings', QUOTE_SETTINGS_ID, await getQuoteSettings(ctx.tx))
   },
 
@@ -482,6 +489,32 @@ export const financeHandlers: { [N in FinanceCommand]: Handler<N> } = {
     if ((await getCostPaid(ctx.tx, a.id))?.paidOn === a.on) return
     await ctx.tx.query(`INSERT INTO cost_payments (timesheet_id, paid_on) VALUES ($1, $2) ON CONFLICT (timesheet_id) DO UPDATE SET paid_on = EXCLUDED.paid_on`, [a.id, a.on])
     await emit(ctx, 'costPaid', a.id, await getCostPaid(ctx.tx, a.id))
+  },
+
+  /** What a damage statement's line asks the client for (ADR 0252, step 2), kept by its fault's id; null goes back to the default. */
+  async 'damage.charge'(ctx, a) {
+    if (a.ask === null) {
+      const { rows: gone } = await ctx.tx.query('DELETE FROM damage_charges WHERE fault_id = $1 RETURNING 1', [a.id])
+      if (gone.length) await emitRemoved(ctx, 'damageCharge', a.id)
+      return
+    }
+    if (!(await getFault(ctx.tx, a.id))) throw new Refused({ code: 'not-found', message: 'That damage or loss was never saved.' })
+    const cents = a.ask === 'amount' ? a.cents : null
+    const was = await getDamageCharge(ctx.tx, a.id)
+    if (was && was.ask === a.ask && was.cents === cents) return
+    await ctx.tx.query(
+      `INSERT INTO damage_charges (fault_id, ask, cents) VALUES ($1, $2, $3) ON CONFLICT (fault_id) DO UPDATE SET ask = EXCLUDED.ask, cents = EXCLUDED.cents`,
+      [a.id, a.ask, cents]
+    )
+    await emit(ctx, 'damageCharge', a.id, await getDamageCharge(ctx.tx, a.id))
+  },
+
+  /** Whether a job's damage statement adds VAT to its charges (ADR 0252, step 2). */
+  async 'damage.vat'(ctx, a) {
+    if (!(await getProject(ctx.tx, a.projectId))) throw new Refused({ code: 'not-found', message: 'That job was never saved.' })
+    if ((await getDamageStatement(ctx.tx, a.projectId))?.vat === a.on) return
+    await ctx.tx.query(`INSERT INTO damage_statements (project_id, vat) VALUES ($1, $2) ON CONFLICT (project_id) DO UPDATE SET vat = EXCLUDED.vat`, [a.projectId, a.on])
+    await emit(ctx, 'damageStatement', a.projectId, await getDamageStatement(ctx.tx, a.projectId))
   },
 }
 

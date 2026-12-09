@@ -35,6 +35,7 @@ export {
 export { fullName, NAME_ARTICLES, NAME_PARTICLES, nameParts, namesAfter, splitName, type NameParts } from './crew-names.ts'
 export {
   ADD_A_PHASE,
+  askedAgainFor,
   dayLabel,
   daysBetween,
   daysLabel,
@@ -72,6 +73,11 @@ const id = z.string().min(1).max(64)
 const time = z.string().regex(/^\d{2}:\d{2}$/, 'The call time is a time of day, such as 08:00.')
 /** Money in euro cents, so sums never drift. */
 const cents = euroCents(100_000_00, 'A day rate')
+/** About when a call's day ends (ADR 0250): for the office's rest check only, never sent to crew. Null is not known. */
+const finishTime = z
+  .string()
+  .regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'The finish time is a time of day, such as 23:00.')
+  .nullable()
 
 /**
  * The profile (ADR 0025): the department, the level, the name they go by,
@@ -354,6 +360,8 @@ export const crewCall = z.object({
   department: department.optional(),
   /** The lowest grade at the role that suits it (ADR 0234): who is suggested when it's offered, never who may be offered it. None, or missing on calls synced before, is any. */
   gradeNeeded: gradeNeeded.optional(),
+  /** About when each day ends (ADR 0250), for the rest check; missing when not known. A time at or before the call time is the next morning. */
+  finishTime: finishTime.optional(),
   /** Set by the server on what it sends a role that doesn't read rates (ADR 0046): the rate is left out. Never stored. */
   rateHidden: z.boolean().optional(),
   /**
@@ -626,6 +634,8 @@ export const crewCommandSchemas = {
       department: department.optional(),
       /** The grade the role needs (ADR 0234); left out or null is any. */
       gradeNeeded: gradeNeeded.optional(),
+      /** About when each day ends (ADR 0250); left out or null is not known. */
+      finishTime: finishTime.optional(),
     })
     .refine((c) => c.start <= c.end, { message: 'The call ends before it starts.' })
     // A day typed before the dates were changed can be left behind them; an answer asked for after the job is no use (audit finding 21).
@@ -655,6 +665,7 @@ export const crewCommandSchemas = {
       needsCertificates: needs.optional(),
       department: department.optional(),
       gradeNeeded: gradeNeeded.optional(),
+      finishTime: finishTime.optional(),
     })
     .refine(...somethingToChange)
     .refine((c) => !c.start || !c.end || c.start <= c.end, { message: 'The call ends before it starts.' }),
@@ -1124,8 +1135,8 @@ export function tellMessage(event: TellEvent, p: Addressee, ctx: TellContext, li
       return {
         text: lines([
           `Hi ${first}, ${job} has moved: ${c.role} is now ${when}.`,
-          `The details are on your page: ${link}`,
-          "If the new days don't suit, say so there or ring the office.",
+          `Can you do the new days? Say yes or no on your page: ${link}`,
+          'Or ring the office.',
         ]),
         subject: `Moved: ${job}, ${when}`,
         what: 'change',

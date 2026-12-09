@@ -13,6 +13,7 @@ import {
   notesAsRead,
   projectAsRead,
   readsAttachmentOf,
+  readsDebriefOf,
   timesheetAsRead,
   type CrewCall,
   type Document,
@@ -30,7 +31,7 @@ import { headsSeeRates } from './office/store.ts'
 /**
  * The change feed narrowed to what a role reads of crew rates and private
  * links (ADR 0046), of other people's details, documents and time off
- * (ADR 0062), of jobs' office notes (ADR 0151), and of when clients pay (audit of 3 December 2026, S5). The feed keeps every record as it was written; each one
+ * (ADR 0062), of jobs' office notes (ADR 0151) and debriefs (ADR 0257), and of when clients pay (audit of 3 December 2026, S5). The feed keeps every record as it was written; each one
  * is cut down as it goes out, so a device holds only what it may show. The
  * rules are shared/src/reading.ts's.
  */
@@ -97,6 +98,8 @@ export async function asRead<C extends { entity: string; op: 'put' | 'delete'; d
       case 'attachment':
         // One made office-only after it was sent is taken off the device, rather than left as it was (ADR 0196).
         return readsAttachmentOf(reading, c.data as { owner: string; crew?: boolean }) ? [c] : [{ ...c, op: 'delete' as const, data: null }]
+      case 'debrief':
+        return readsDebriefOf(reading, c.data as { by: string | null }) ? [c] : []
       case 'application':
         return readsApplications(reading) ? [{ ...c, data: applicationAsRead(c.data as Application, reading) }] : []
       case 'tracker':

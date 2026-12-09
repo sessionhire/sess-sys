@@ -17,7 +17,7 @@
  * edge with nothing to say so (audit P2 23).
  */
 
-import { standing, toFinish, type View } from '@sh/shared'
+import { standing, subhireRows, toFinish, type View } from '@sh/shared'
 import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { RailContext } from './foot.tsx'
@@ -160,11 +160,14 @@ export function ViewChoice<K extends string>({ label, choices, current, onChoose
  */
 export function StockViews({ view, current }: { view: View; current: string }) {
   const department = useMyKitDepartment()
-  const lists = standing(view, useToday(), { department: department || undefined })
+  const today = useToday()
+  const lists = standing(view, today, { department: department || undefined })
   const access = useAccess()
   const mayStock = access.can('stock')
   const mayMoney = access.can('money')
   const count = (n: number) => (mayStock ? n : 0)
+  // Sub-hire that's late (ADR 0256): not ordered, in, out or back by its day.
+  const subhireLate = subhireRows(view.subhire, view.jobs, today).filter((r) => r.late).length
   // Vehicles whose road checks have run out: they can't be booked until someone updates them (ADR 0047).
   const vehicles = new Set(view.vehicles.reminders.filter((r) => r.ranOut && r.kind !== 'service').map((r) => r.vehicle.id)).size
   return (
@@ -178,6 +181,8 @@ export function StockViews({ view, current }: { view: View; current: string }) {
         // Named sets of kit to put on a quote in one go (ADR 0116), beside racks as the other set of kit built once and used again.
         // Their prices are money's, so they're for whoever sees money, as the price list was.
         ...(mayMoney ? [{ key: 'packages', href: '#stock/packages', label: 'Packages' }] : []),
+        // The catalogue again, by what each product has earned from hire (ADR 0249): money's too.
+        ...(mayMoney ? [{ key: 'earnings', href: '#stock/earnings', label: 'Earnings' }] : []),
       ]}
       more={[
         { key: 'labels', href: '#stock/labels', label: 'Labels' },
@@ -185,6 +190,10 @@ export function StockViews({ view, current }: { view: View; current: string }) {
         { key: 'testing', href: '#stock/testing', label: 'Testing', count: count(lists['cant-go'].length) },
         { key: 'repairs', href: '#stock/repairs', label: 'Repairs', count: count(lists.faults.length) },
         { key: 'vehicles', href: '#stock/vehicles', label: 'Vehicles', count: count(vehicles) },
+        // Who we hire kit in from (ADR 0253), beside what we buy.
+        { key: 'suppliers', href: '#stock/suppliers', label: 'Suppliers' },
+        // Every job's hire from every supplier, by where it's at (ADR 0256): what's late counted, for whoever runs the stock.
+        { key: 'subhire', href: '#stock/subhire', label: 'Sub-hire', count: count(subhireLate) },
         { key: 'buy', href: '#stock/buy', label: 'Purchase list' },
         // Anyone adds products (ADR 0203); whoever runs the stock sees how many others added are waiting to be looked over.
         { key: 'add', href: '#stock/add', label: 'Add products', count: count(view.warehouse.models.filter((m) => m.toCheck && !m.mistake).length) },

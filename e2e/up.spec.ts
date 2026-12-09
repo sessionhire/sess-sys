@@ -193,7 +193,7 @@ test('every area names its pages in a row, and the old addresses land on the new
 
   await page.goto('/#stock')
   const stock = page.getByRole('navigation', { name: 'Stock pages' })
-  await expect(stock.getByRole('link')).toHaveText(['Catalogue', 'Places', 'Racks', 'Packages', 'Labels', /^Counting/, /^Testing/, /^Repairs/, /^Vehicles/, 'Purchase list', /^Add products/, /^To finish/])
+  await expect(stock.getByRole('link')).toHaveText(['Catalogue', 'Places', 'Racks', 'Packages', 'Earnings', 'Labels', /^Counting/, /^Testing/, /^Repairs/, /^Vehicles/, 'Suppliers', /^Sub-hire/, 'Purchase list', /^Add products/, /^To finish/])
   await stock.getByRole('link', { name: /^Places/ }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Places' })).toBeVisible()
   await expect(stock.getByRole('link', { name: /^Places/ })).toHaveAttribute('aria-current', 'page')

@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto'
 import { whatsappSetting } from '../office/store.ts'
 import { reachOf } from '../whatsapp/whatsapp.ts'
 import { queueBooked, queueCallTime, queueNotNeeded } from '../whatsapp/follow-ups.ts'
-import { ADD_A_PHASE, certificateRefusal, certificatesAfter, companyAfter, emergencyOrNone, daysBetween, daysLabel, daysOffPhase, DEFAULT_LEVEL, MOVE_THE_PHASE, phaseDaysRule, departmentForRole, eachDay, RATES_REFUSAL, tidyDepartment, HOLDING, irishToday, LIVE, movedCallSpan, namesAfter, needsOf, offerDaysAfter, REPLY_BY_AFTER, STOPPED, tidyNeeds, roleCan, ROLE_LABELS, emailInUseRefusal, emailBackRefusal, hasEmail, holdsARole, OFFER_NOT_YOURS, offerRateFor, ownSharePct, QUOTE_SETTINGS_ID, OFFER_WAIT_GRACE_SECONDS, OFFER_WAIT_SECONDS, MAX_PHASE_DAYS, mayChangeWhoSignsIn, ownAddressRefusal, staffAddressRefusal, sameEmail, whoSignsInRefusal, type CommandArgs, type CrewCall, type Offer, type Person, type Role } from '@sh/shared'
+import { ADD_A_PHASE, certificateRefusal, certificatesAfter, companyAfter, emergencyOrNone, daysBetween, daysLabel, daysOffPhase, DEFAULT_LEVEL, MOVE_THE_PHASE, phaseDaysRule, departmentForRole, eachDay, RATES_REFUSAL, tidyDepartment, HOLDING, irishToday, LIVE, movedCallSpan, namesAfter, needsOf, offerDaysAfter, askedAgainFor, REPLY_BY_AFTER, STOPPED, tidyNeeds, roleCan, ROLE_LABELS, emailInUseRefusal, emailBackRefusal, hasEmail, holdsARole, OFFER_NOT_YOURS, offerRateFor, ownSharePct, QUOTE_SETTINGS_ID, OFFER_WAIT_GRACE_SECONDS, OFFER_WAIT_SECONDS, MAX_PHASE_DAYS, mayChangeWhoSignsIn, ownAddressRefusal, staffAddressRefusal, sameEmail, whoSignsInRefusal, type CommandArgs, type CrewCall, type Offer, type Person, type Role } from '@sh/shared'
 import { gradeNeededOf, gradesAfter, MOST_SKILLS, skillKey, withGrade } from '@sh/shared'
 import { emit, emitRemoved, Refused, type Ctx } from '../kernel.ts'
 import type { Queryable } from '../db.ts'
@@ -54,6 +54,12 @@ async function keepADirector(ctx: Ctx, leaving: string) {
   const { rows } = await ctx.tx.query(`SELECT 1 FROM people WHERE role = 'director' AND kind = 'staff' AND NOT archived AND id <> $1 LIMIT 1`, [leaving])
   if (!rows.length) throw new Refused({ code: 'conflict', message: 'There has to be at least one director. Make someone else a director first.' })
 }
+
+/**
+ * An offer put back to asked when its call moves to days they never said yes to (ADR 0260): no answer, no rate asked for,
+ * nothing noted, and the day it was asked again, so their own invite for a day they'd said yes to goes out afresh.
+ */
+const ASKED_AGAIN = { status: 'offered', asked: [], counter_rate_cents: null, responded_at: null, responded_via: null, noted_no: [] }
 
 /** Answers that end an offer for good: the person can be offered the same call afresh. */
 const OVER: readonly Offer['status'][] = ['declined', 'filled', 'cancelled', 'pulled-out']
@@ -231,12 +237,14 @@ async function changeCall(ctx: Ctx, call: CrewCall, next: CrewCall, shift = 0) {
   const oldDays = eachDay(call.start, call.end)
   const newDays = eachDay(next.start, next.end)
   const moved = next.start !== call.start || next.end !== call.end
-  const changes = new Map<string, { days?: string[]; asked?: string[]; day_rate_cents?: number | null }>()
+  const changes = new Map<string, Record<string, unknown>>()
+  // Those who'd said yes, or asked for a rate, and are now given a day they never answered for: asked again (ADR 0260).
+  const askedAgain = new Set<string>()
   const stranded: { booked: string[]; countered: string[] } = { booked: [], countered: [] }
   const daysOf = new Map<string, string[]>()
   for (const o of offers) {
     if (!LIVE.includes(o.status)) continue
-    const fields: { days?: string[]; asked?: string[]; day_rate_cents?: number | null } = {}
+    const fields: Record<string, unknown> = {}
     let days = o.days
     if (moved) {
       days = offerDaysAfter(o.days, oldDays, newDays, shift)
@@ -251,6 +259,13 @@ async function changeCall(ctx: Ctx, call: CrewCall, next: CrewCall, shift = 0) {
       if (o.asked?.length) {
         const asked = offerDaysAfter(o.asked, oldDays, newDays, shift).filter((d) => !days.includes(d))
         if (asked.join() !== o.asked.join()) fields.asked = asked
+      }
+      // Nobody knows yet whether they're free on a day new to them, so their yes, or the rate they asked for, no longer
+      // stands: they're asked again for every day they now have, as when they were first asked (ADR 0260). A call time
+      // that moves keeps everyone as they are: that's a change of hours, not of days.
+      if (askedAgainFor(o, days)) {
+        askedAgain.add(o.id)
+        Object.assign(fields, ASKED_AGAIN, { days, asked_again_at: new Date() })
       }
     }
     // A new rate reaches an offer not yet answered, still kept up to their own rate where it's above it (ADR 0167).
@@ -273,6 +288,7 @@ async function changeCall(ctx: Ctx, call: CrewCall, next: CrewCall, shift = 0) {
   // A day new to someone booked may be one they marked off, or hold on another job: the same clashes an offer needs an override for.
   for (const o of offers) {
     if (o.status !== 'accepted' && o.status !== 'confirmed') continue
+    // Asked again, they hold nothing; a day they're away or booked elsewhere is still refused, as asking them for it would be.
     const added = (daysOf.get(o.id) ?? []).filter((d) => !o.days.includes(d))
     if (!added.length) continue
     const reasons: string[] = []
@@ -285,7 +301,8 @@ async function changeCall(ctx: Ctx, call: CrewCall, next: CrewCall, shift = 0) {
   }
   const held: Record<string, number> = {}
   for (const d of newDays) held[d] = 0
-  for (const o of offers) if (o.status === 'accepted' || o.status === 'confirmed') for (const d of daysOf.get(o.id) ?? []) if (d in held) held[d]!++
+  for (const o of offers)
+    if ((o.status === 'accepted' || o.status === 'confirmed') && !askedAgain.has(o.id)) for (const d of daysOf.get(o.id) ?? []) if (d in held) held[d]!++
   const most = Math.max(0, ...Object.values(held))
   if (next.needed < most) {
     const spare = most - next.needed
@@ -293,8 +310,8 @@ async function changeCall(ctx: Ctx, call: CrewCall, next: CrewCall, shift = 0) {
   }
   await ctx.tx.query(
     `UPDATE crew_calls SET project = $2, phase = $3, venue = $4, role = $5, start_day = $6, end_day = $7, call_time = $8,
-            needed = $9, day_rate_cents = $10, details = $11, reply_by = $12, needs_certificates = $13, department = $14, grade_needed = $15 WHERE id = $1`,
-    [call.id, next.project, next.phase, next.venue, next.role, next.start, next.end, next.callTime, next.needed, next.dayRateCents, next.details, next.replyBy, JSON.stringify(needsOf(next)), next.department ?? null, gradeNeededOf(next)]
+            needed = $9, day_rate_cents = $10, details = $11, reply_by = $12, needs_certificates = $13, department = $14, grade_needed = $15, finish_time = $16 WHERE id = $1`,
+    [call.id, next.project, next.phase, next.venue, next.role, next.start, next.end, next.callTime, next.needed, next.dayRateCents, next.details, next.replyBy, JSON.stringify(needsOf(next)), next.department ?? null, gradeNeededOf(next), next.finishTime ?? null]
   )
   await emit(ctx, 'crewCall', call.id, await getCall(ctx.tx, call.id))
   for (const [id, fields] of changes) await setOffer(ctx, id, fields)
@@ -649,9 +666,9 @@ export const crewHandlers: { [N in CrewCommand]: Handler<N> } = {
     // Sent, or else the one its role suggests (ADR 0046), which the office can change.
     const department = a.department !== undefined ? (a.department ? tidyDepartment(a.department) : null) : await guessDepartment(ctx, a.role)
     await ctx.tx.query(
-      `INSERT INTO crew_calls (id, project_id, phase_id, project, phase, venue, role, start_day, end_day, call_time, needed, day_rate_cents, details, reply_by, status, needs_certificates, department, grade_needed)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, 'open', $15, $16, $17)`,
-      [a.id, job.projectId, job.phaseId, job.project, job.phase, job.venue, a.role, a.start, a.end, a.callTime, a.needed, a.dayRateCents, a.details, a.replyBy, JSON.stringify(tidyNeeds(a.needsCertificates)), department, gradeNeededOf(a)]
+      `INSERT INTO crew_calls (id, project_id, phase_id, project, phase, venue, role, start_day, end_day, call_time, needed, day_rate_cents, details, reply_by, status, needs_certificates, department, grade_needed, finish_time)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, 'open', $15, $16, $17, $18)`,
+      [a.id, job.projectId, job.phaseId, job.project, job.phase, job.venue, a.role, a.start, a.end, a.callTime, a.needed, a.dayRateCents, a.details, a.replyBy, JSON.stringify(tidyNeeds(a.needsCertificates)), department, gradeNeededOf(a), a.finishTime ?? null]
     )
     await emit(ctx, 'crewCall', a.id, await getCall(ctx.tx, a.id))
   },
@@ -668,6 +685,8 @@ export const crewHandlers: { [N in CrewCommand]: Handler<N> } = {
     if (a.department !== undefined) next.department = (a.department ? tidyDepartment(a.department) : null)
     // The grade its role needs only orders who is suggested (ADR 0234): changing it touches nobody already asked.
     if (a.gradeNeeded !== undefined) next.gradeNeeded = a.gradeNeeded
+    // About when the day ends (ADR 0250): the office's own note for the rest check, so nobody on the call is told of a change.
+    if (a.finishTime !== undefined) next.finishTime = a.finishTime
     // One end may have moved on another device, so check the call as it will be.
     if (next.start > next.end) throw new Refused({ code: 'invalid', message: `${next.role} on ${next.project} would end before it starts.` })
     // A call on a phase moves within the phase's days; the phase moves it further, taking its crew along (ADR 0159). A call
@@ -798,7 +817,7 @@ export const crewHandlers: { [N in CrewCommand]: Handler<N> } = {
     }
     const call = await openCall(ctx, offer.callId)
     // Every answer is new to the office, so it goes back into "Answers to check".
-    const answered = { responded_at: new Date().toISOString(), responded_via: ctx.via, note: a.note, seen_at: null }
+    const answered = { responded_at: new Date().toISOString(), responded_via: ctx.via, note: a.note, seen_at: null, asked_again_at: null }
     if (a.answer === 'pullOut') {
       // A page left open from before still has the button on a booking the office has since taken them off.
       if (offer.status === 'cancelled') throw new Refused({ code: 'conflict', message: "The office has already taken you off this one, so there's nothing to do." })

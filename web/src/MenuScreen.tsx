@@ -203,6 +203,14 @@ export const MENU: PlaceGroup[] = [
         needs: ['stock'],
       },
       {
+        key: 'colours',
+        icon: 'kit',
+        href: '#stock/colours',
+        label: 'Colours in names',
+        about: 'Move colours such as Black or White out of product names into their own field',
+        needs: ['stock'],
+      },
+      {
         key: 'import-stock',
         icon: 'download',
         href: '#stock/import',

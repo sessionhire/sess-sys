@@ -1188,6 +1188,42 @@ describe('crew invites (ADR 0009)', () => {
     expect((await offer(s, again)).status).toBe('accepted')
   })
 
+  it('moved a day, the crew who had said yes are asked again, their old Yes left behind (ADR 0260)', async () => {
+    // Proves: Colly, 8 December 2026. A show moved to another day kept its crew booked, Filled and Hold the day, though nobody
+    // knew if they were free on the new day. Now they're asked again, and their own copy of a day they'd said yes to goes out
+    // afresh, so their old Yes doesn't stand on it.
+    const s = await setup()
+    const job = await invited(s)
+    s.later(2)
+    s.google.respond(TEST_CAL, job.events.build1, 'aoife@example.com', 'accepted')
+    s.google.respond(TEST_CAL, job.events.build2, 'aoife@example.com', 'accepted')
+    await s.poll()
+    expect((await offer(s, job.offers.aoife)).status).toBe('confirmed')
+    const from = s.google.sent.length
+
+    // Build moves a day later, with its crew: Tue 3 and Wed 4 March.
+    await send(s, 'phase.update', { id: job.phases.build, start: '2030-03-03', end: '2030-03-04', moveCrew: true })
+    expect(await offer(s, job.offers.aoife)).toMatchObject({ status: 'offered', days: ['2030-03-03', '2030-03-04'] })
+    await s.sync()
+    // Monday's copy is cancelled; Tuesday's, which she'd said yes to, goes out afresh, and Wednesday's is new to her.
+    expect(emails(s, from).filter((e) => e.includes('aoife@'))).toEqual([
+      'cancelled aoife@example.com 2030-03-02 Nissan - Build 1/2',
+      'invited aoife@example.com 2030-03-03 Nissan - Build 1/2',
+      'invited aoife@example.com 2030-03-04 Nissan - Build 2/2',
+    ])
+    const [tuesday] = s.google.visible(TEST_CAL).filter((e) => e.start.date === '2030-03-03')
+    expect(s.google.guests(TEST_CAL, tuesday!.id)).toContain('aoife@example.com needsAction')
+    expect(s.google.guests(TEST_CAL, tuesday!.id)).not.toContain('aoife@example.com accepted')
+    // Nothing more goes at the next run, and her Yes now books her again.
+    const after = s.google.sent.length
+    await s.sync()
+    expect(emails(s, after)).toEqual([])
+    s.later(2)
+    s.google.respond(TEST_CAL, tuesday!.id, 'aoife@example.com', 'accepted')
+    await s.poll()
+    expect(await offer(s, job.offers.aoife)).toMatchObject({ status: 'accepted', days: ['2030-03-03'] })
+  })
+
   it('sends nothing for half a minute after Offer, and nothing at all for an offer undone meanwhile (ADR 0162)', async () => {
     // Proves: finding 13 of the audit of 12 November 2026. An offer is on the calendar only once its wait for Undo is over, so a
     // wrong pick taken back is never emailed an invite, nor a cancellation for one; and a job not confirmed yet, asked for only by

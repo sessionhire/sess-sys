@@ -1,5 +1,5 @@
 import { tidyNeeds, tidyGradeRates } from '@sh/shared'
-import { DEFAULT_CREW_PER_CAR, QUOTE_SETTINGS_ID, type ClientDiscount, type CostPaid, type Department, type Package, type PackageItem, type ProductPrice, type Quote, type QuoteEmail, type QuoteSettings, type RateRule, type RolePrice } from '@sh/shared'
+import { DEFAULT_CREW_PER_CAR, QUOTE_SETTINGS_ID, type ClientDiscount, type CostPaid, type DamageCharge, type DamageStatement, type Department, type Package, type PackageItem, type ProductPrice, type Quote, type QuoteEmail, type QuoteSettings, type RateRule, type RolePrice } from '@sh/shared'
 import { randomBytes } from 'node:crypto'
 import type { Queryable } from '../db.ts'
 
@@ -143,6 +143,30 @@ export async function getCostPaid(q: Queryable, timesheetId: string): Promise<Co
   return rows[0] ? { id: rows[0].timesheet_id, paidOn: rows[0].paid_on } : undefined
 }
 
+/** What a damage statement's line asks the client for (ADR 0252), if the office has said. */
+export async function getDamageCharge(q: Queryable, faultId: string): Promise<DamageCharge | undefined> {
+  const { rows } = await q.query<{ fault_id: string; ask: DamageCharge['ask']; cents: number | null }>('SELECT fault_id, ask, cents FROM damage_charges WHERE fault_id = $1', [faultId])
+  return rows[0] ? { id: rows[0].fault_id, ask: rows[0].ask, cents: rows[0].cents } : undefined
+}
+
+/** The office's choices for each of these faults' lines, by fault. */
+export async function damageChargesFor(q: Queryable, faultIds: readonly string[]): Promise<Map<string, DamageCharge>> {
+  if (!faultIds.length) return new Map()
+  const { rows } = await q.query<{ fault_id: string; ask: DamageCharge['ask']; cents: number | null }>('SELECT fault_id, ask, cents FROM damage_charges WHERE fault_id = ANY($1::text[])', [[...faultIds]])
+  return new Map(rows.map((r) => [r.fault_id, { id: r.fault_id, ask: r.ask, cents: r.cents }]))
+}
+
+/** A job's damage statement, where the office has set something on it (ADR 0252, step 2): whether VAT is added. */
+export async function getDamageStatement(q: Queryable, projectId: string): Promise<DamageStatement | undefined> {
+  const { rows } = await q.query<{ project_id: string; vat: boolean; emailed_at: Date | null; emailed_to: string[] | null; by: string | null }>(
+    `SELECT s.project_id, s.vat, s.emailed_at, s.emailed_to, u.name AS by FROM damage_statements s LEFT JOIN users u ON u.id = s.emailed_by WHERE s.project_id = $1`,
+    [projectId],
+  )
+  const r = rows[0]
+  if (!r) return undefined
+  return { id: r.project_id, vat: r.vat, ...(r.emailed_at ? { emailed: { at: new Date(r.emailed_at).toISOString(), to: r.emailed_to ?? [], by: r.by } } : {}) }
+}
+
 /** The day each of these timesheets was paid, where the office has said (audit, 5 November 2026, finding 65). */
 export async function paidOnFor(q: Queryable, timesheetIds: readonly string[]): Promise<Map<string, string>> {
   if (!timesheetIds.length) return new Map()
@@ -155,14 +179,14 @@ export async function paidOnFor(q: Queryable, timesheetIds: readonly string[]): 
 /** What every printed quote says (ADR 0084), once anything about it is saved or a number given. */
 export async function getQuoteSettings(q: Queryable): Promise<QuoteSettings | undefined> {
   const { rows } = await q.query<Row>(
-    `SELECT id, next_number, terms, bank, travel_from_km, fuel_cents_per_litre, litres_per_100_km, per_diem_cents, fuel_set_on::text AS fuel_set_on, fuel_auto, fuel_month, crew_per_car, stay_from_km, room_cents, email_quotes, accept_online, own_kit_cost_pct, reduced_day_pct, margin_target_pct::float8 AS margin_target_pct, delivery_cents_per_km, delivery_base_cents, delivery_base_km
+    `SELECT id, next_number, terms, bank, travel_from_km, fuel_cents_per_litre, litres_per_100_km, per_diem_cents, fuel_set_on::text AS fuel_set_on, fuel_auto, fuel_month, crew_per_car, stay_from_km, room_cents, email_quotes, email_damage, accept_online, own_kit_cost_pct, reduced_day_pct, margin_target_pct::float8 AS margin_target_pct, delivery_cents_per_km, delivery_base_cents, delivery_base_km
      FROM quote_settings WHERE id = $1`,
     [QUOTE_SETTINGS_ID]
   )
   const r = rows[0]
   if (!r) return undefined
   // Sending quotes by email (ADR 0101) only once it's on, so a device or a test that knows nothing of it sees the settings as before.
-  const settings: QuoteSettings = { id: r.id, nextNumber: r.next_number, terms: r.terms, bank: r.bank, ...(r.email_quotes ? { emailQuotes: true } : {}), ...(r.accept_online ? { acceptOnline: true } : {}), ...(r.own_kit_cost_pct !== null && r.own_kit_cost_pct !== undefined ? { ownKitCostPct: r.own_kit_cost_pct } : {}),
+  const settings: QuoteSettings = { id: r.id, nextNumber: r.next_number, terms: r.terms, bank: r.bank, ...(r.email_quotes ? { emailQuotes: true } : {}), ...(r.email_damage ? { emailDamage: true } : {}), ...(r.accept_online ? { acceptOnline: true } : {}), ...(r.own_kit_cost_pct !== null && r.own_kit_cost_pct !== undefined ? { ownKitCostPct: r.own_kit_cost_pct } : {}),
     // Travel and warehouse days' share (ADR 0174), only once set, so a device or a test that knows nothing of it sees the settings as before.
     ...(r.reduced_day_pct !== null && r.reduced_day_pct !== undefined ? { reducedDayPct: r.reduced_day_pct } : {}),
     ...(r.margin_target_pct !== null && r.margin_target_pct !== undefined ? { marginTargetPct: r.margin_target_pct } : {}),

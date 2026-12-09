@@ -1,6 +1,12 @@
 import { expect, test, type Page } from '@playwright/test'
 import { signalBack } from './signal.ts'
 
+/** A small PNG, as a phone's photo picker would hand one over; the phone makes a JPEG of it. */
+const PNG = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR4nGM4YWRDEmIY1TCqYfhqAABa5TYQf4CqjAAAAABJRU5ErkJggg==',
+  'base64'
+)
+
 /** A row of the pick list, whether it's still to do or folded under the done ones (audit, 20 October 2026, finding 5). */
 const pickRow = (page: Page, name: string) => page.locator('article.pick-row').filter({ has: page.locator('header b').getByText(name, { exact: true }) })
 
@@ -231,6 +237,92 @@ test('damaged and missing kit, reported on return, then fixed, found and written
   await page.getByRole('tab', { name: /^Kit/ }).click()
   await expect(page.getByRole('region', { name: 'Kit' })).toContainText('Short 1')
   await expect(page.getByRole('region', { name: 'Kit' })).toContainText('2 owned and fit to go out (1 damaged, missing or due a test)')
+
+  // What came back wrong, set out for the client (ADR 0252): the speaker found after all isn't on it, and none has a value yet.
+  const statement = page.getByRole('region', { name: 'Damage and loss' })
+  // Lost kit is charged at its value, which none has yet; damage waits for the office to say (step 2).
+  await expect(statement.locator('.damage-figure')).toHaveText('Came back 2 damaged and 1 missing. Charges come to €0.00, with 3 lines still to price.')
+  await expect(statement.locator('.damage-lines > li')).toHaveText([
+    `${speakers[0]} ${speaker}Damaged · Blown driverTo decideChangeAdd a photo`,
+    `${cable} × 2Damaged · Cut near the plugTo decideChangeAdd a photo`,
+    `${cable} × 3Not returnedNo valueChangeAdd a photo`,
+  ])
+  // A new driver for the speaker, at €180; the cut cables were worn, so nothing.
+  await statement.getByRole('button', { name: `Change the charge for ${speakers[0]} ${speaker}` }).click()
+  const charge = statement.getByRole('form', { name: `Charge for ${speakers[0]} ${speaker}` })
+  await charge.getByRole('radio', { name: 'An amount' }).check()
+  await charge.getByLabel('Amount for it').fill('180')
+  await charge.getByRole('button', { name: 'Save' }).click()
+  await expect(charge).toHaveCount(0)
+  await statement.getByRole('button', { name: `Change the charge for ${cable}` }).first().click()
+  const worn = statement.getByRole('form', { name: `Charge for ${cable}` })
+  await worn.getByRole('radio', { name: 'Nothing' }).check()
+  await worn.getByRole('button', { name: 'Save' }).click()
+  await expect(statement.locator('.damage-figure')).toHaveText('Came back 2 damaged and 1 missing. Charges come to €180.00, with 1 line still to price.')
+  await expect(statement.locator('.damage-lines > li').first()).toContainText('€180.00')
+  await expect(statement.locator('.damage-lines > li').nth(1)).toContainText('No charge')
+  await expect(statement.getByRole('link', { name: speakers[1]! })).toHaveCount(0)
+  // VAT is off until the office turns it on, then added at 23% (Colly: "Have VAT be toggleable").
+  const vat = statement.getByRole('switch', { name: /Add VAT at 23%/ })
+  await expect(vat).not.toBeChecked()
+  await vat.click()
+  await expect(vat).toBeChecked()
+  await expect(statement.locator('.damage-figure')).toHaveText('Came back 2 damaged and 1 missing. Charges come to €221.40 including VAT, with 1 line still to price.')
+  await expect(statement).toContainText('On: €180.00 before VAT, and €41.40 VAT.')
+  // A photo of the blown speaker, for the statement: kept with the line, not among the show's photos (step 2).
+  const pictured = statement.locator('.damage-lines > li').first()
+  await pictured.locator('input[type=file]').setInputFiles({ name: 'IMG_0420.png', mimeType: 'image/png', buffer: PNG })
+  await expect(pictured.getByRole('list', { name: `Photos of ${speakers[0]} ${speaker}` }).getByRole('listitem')).toHaveCount(1)
+  await expect(pictured.getByRole('button', { name: `Add a photo of ${speakers[0]} ${speaker}` })).toHaveText('Add another photo')
+  await statement.scrollIntoViewIfNeeded()
+  await page.screenshot(shot('damage-statement'))
+  // Emailing it waits for the office's switch, off until launch (step 3): only the download is offered.
+  await expect(statement.getByRole('button', { name: 'Email the statement' })).toHaveCount(0)
+  const saved = page.waitForEvent('download')
+  await statement.getByRole('button', { name: 'Download the statement' }).click()
+  expect((await saved).suggestedFilename()).toBe(`Damage and loss - ${job}.pdf`)
+
+  // With the office's switch on and the mailbox able to send (stood in for here: no Gmail in this test), Email the
+  // statement opens a compose box filled in from the job (step 3). Nothing is sent; the switch goes back off.
+  await page.route('**/api/assistant/mailbox', (route) =>
+    route.fulfill({ json: { available: true, state: 'on', account: 'operations@sessionhire.com', problem: null, connectedAt: null, lookedAt: null, threads: 0, canSend: true, failing: [] } }),
+  )
+  await page.route(/\/api\/jobs\/[^/]+\/damage\/email$/, (route) =>
+    route.fulfill({
+      json: {
+        to: ['ruairi@example.com'],
+        subject: `Damage and loss from ${job}: Session Hire`,
+        message: `Hi Ruairí,\n\nSome of the kit from ${job} came back damaged or didn’t come back: 2 damaged and 1 not returned. Please find the statement attached, with what each item is and what we ask for it, €221.40 including VAT in all.\n\nAny questions, just reply to this email.\n\nKind regards,\nSession Hire`,
+        from: 'operations@sessionhire.com',
+        fileName: `Damage and loss - ${job}.pdf`,
+        canSend: false,
+        why: '1 line is charged at what it costs to replace, but the stock list has no value for it. Give the product a value, or type an amount.',
+        me: null,
+      },
+    }),
+  )
+  await page.goto('/#admin/connections')
+  const damageSwitch = page.getByRole('switch', { name: /Send damage statements by email from operations@/ })
+  await expect(damageSwitch).not.toBeChecked()
+  await damageSwitch.click()
+  await expect(damageSwitch).toBeChecked()
+  await page.goto('/#jobs')
+  await page.getByRole('link', { name: job }).first().click()
+  await page.getByRole('tab', { name: /^Kit/ }).click()
+  const emailIt = statement.getByRole('button', { name: 'Email the statement' })
+  await emailIt.click()
+  const compose = statement.getByRole('form', { name: 'Email the statement' })
+  await expect(compose.getByLabel('To')).toHaveValue('ruairi@example.com')
+  await expect(compose).toContainText('has no value for it')
+  await expect(compose.getByRole('button', { name: 'Send' })).toBeDisabled()
+  await compose.scrollIntoViewIfNeeded()
+  await page.screenshot(shot('damage-email'))
+  await compose.getByRole('button', { name: 'Cancel' }).click()
+  await expect(emailIt).toBeVisible()
+  await page.goto('/#admin/connections')
+  await damageSwitch.click()
+  await expect(damageSwitch).not.toBeChecked()
+  await page.unrouteAll()
 
   // Stock's Repairs page.
   await page.goto('/#stock/repairs')

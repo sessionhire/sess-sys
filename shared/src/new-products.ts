@@ -369,6 +369,18 @@ export function alikeProducts<P extends Findable>(products: readonly P[], seen: 
     if (kitKey(typed).length < 3) continue
     for (const f of findProducts(live, typed).slice(0, 3)) add(f.product)
   }
+  // A name on the list held whole in what was seen, word for word: "Tank trap" in "Steel tank trap base", which a search for the
+  // longer name doesn't find. The longest such name first, as the closest.
+  const said = new Set(kitKey([name, seen.maker, seen.model].filter(Boolean).join(' ')).split(' '))
+  const inside = (n: string) => {
+    const k = kitKey(withoutLength(n))
+    return k.length >= 4 && k.split(' ').every((w) => said.has(w)) ? k.split(' ').length : 0
+  }
+  live
+    .map((p) => ({ p, words: Math.max(inside(p.name), ...(p.aliases ?? []).map(inside)) }))
+    .filter((x) => x.words > 0)
+    .sort((a, b) => b.words - a.words)
+    .forEach((x) => add(x.p))
   const keys = new Set([...modelKeys(name), ...modelKeys(seen.model ?? '')])
   if (keys.size)
     for (const p of live) if ([p.name, ...(p.aliases ?? [])].some((n) => modelKeys(n).some((k) => keys.has(k)))) add(p)

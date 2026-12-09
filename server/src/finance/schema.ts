@@ -290,6 +290,55 @@ const MIGRATIONS: string[] = [
   `
   ALTER TABLE role_prices ADD COLUMN IF NOT EXISTS by_grade jsonb NOT NULL DEFAULT '{}';
   `,
+  // What a damage statement's line asks the client for (ADR 0252, step 2), by the fault it's for: what it costs to replace,
+  // an amount for the whole line, or nothing. No row is the default: missing kit at its value, damage undecided.
+  `
+  CREATE TABLE IF NOT EXISTS damage_charges (
+    fault_id  text PRIMARY KEY,
+    ask       text NOT NULL CHECK (ask IN ('value', 'amount', 'none')),
+    cents     integer CHECK (cents >= 0),
+    CHECK ((ask = 'amount') = (cents IS NOT NULL))
+  );
+  `,
+  // A job's damage statement as a whole (ADR 0252, step 2): whether VAT is added to its charges. No row is off.
+  `
+  CREATE TABLE IF NOT EXISTS damage_statements (
+    project_id  text PRIMARY KEY,
+    vat         boolean NOT NULL DEFAULT false
+  );
+  `,
+  // Emailing the damage statement to the client (ADR 0252, step 3): the office's switch, off until it's turned on; the
+  // last time each statement went, on the statement; a record of each email with the PDF that went; and each press of
+  // Send while it goes, by its key, so the same press never emails twice.
+  `
+  ALTER TABLE quote_settings ADD COLUMN IF NOT EXISTS email_damage boolean NOT NULL DEFAULT false;
+  ALTER TABLE damage_statements ADD COLUMN IF NOT EXISTS emailed_at timestamptz;
+  ALTER TABLE damage_statements ADD COLUMN IF NOT EXISTS emailed_to text[];
+  ALTER TABLE damage_statements ADD COLUMN IF NOT EXISTS emailed_by text;
+  CREATE TABLE IF NOT EXISTS damage_emails (
+    id            text PRIMARY KEY,
+    project_id    text NOT NULL,
+    sent_at       timestamptz NOT NULL,
+    sent_by       text,
+    from_address  text NOT NULL,
+    to_addresses  text[] NOT NULL,
+    copy_to       text,
+    subject       text NOT NULL,
+    message       text NOT NULL,
+    gross_cents   integer NOT NULL,
+    vat           boolean NOT NULL,
+    gmail_id      text,
+    thread_id     text,
+    send_key      text UNIQUE,
+    pdf_base64    text NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS damage_emails_project ON damage_emails (project_id);
+  CREATE TABLE IF NOT EXISTS damage_email_sends (
+    key         text PRIMARY KEY,
+    project_id  text NOT NULL,
+    started_at  timestamptz NOT NULL
+  );
+  `,
 ]
 
 export const FINANCE: Module = { versionTable: 'finance_schema_version', migrations: MIGRATIONS }

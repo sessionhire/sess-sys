@@ -420,6 +420,7 @@ const CASES: Case[] = [
   c('quote.sent', { id: 'q3', on: today }, { as: 'numbered after the next number set', before: [m('quoting.update', { nextNumber: 1115, terms: 'Half up front.', bank: 'IBAN IE00 0000' }), m('quote.save', { id: 'q3', projectId: 'enq', lines: [DELIVERY], discountPct: 0, notes: '', validDays: 14, depositPct: 50 })] }),
   c('quoting.update', { nextNumber: 1115, terms: 'Half up front.', bank: 'IBAN IE00 0000' }),
   c('quoting.email', { on: true }),
+  c('quoting.damageEmail', { on: true }),
   c('quoting.online', { on: true }),
   c('quoting.ownKit', { costPct: 15 }),
   c('quoting.marginTarget', { pct: 2.5 }),
@@ -464,6 +465,10 @@ const CASES: Case[] = [
   c('role.defaults', { role: 'sound no.1', payCents: 28000, gradeNeeded: 4, department: 'audio', needsCertificates: ['ipaf', 'safe-pass'], grades: [{ grade: 5, dayCents: 45000, payCents: 33000 }, { grade: 2, payCents: null }] }),
   c('price.client', { clientId: 'bw', pct: 10 }),
   c('cost.paid', { id: 'dara-then', on: today }, { before: [m('timesheet.approve', { id: 'dara-then', days: [day(-3), day(-2)], dayRateCents: 32000, extras: [], officeNote: '' })] }),
+  // A damage statement's charges and VAT (ADR 0252).
+  c('damage.charge', { id: 'f1', ask: 'amount', cents: 18000 }),
+  c('damage.charge', { id: 'f1', ask: null, cents: null }, { as: 'back to the usual', before: [m('damage.charge', { id: 'f1', ask: 'none', cents: null })] }),
+  c('damage.vat', { projectId: 'gala', on: true }),
 
   // Vans.
   c('vehicle.save', { id: 'van', name: 'Big Van', registration: '241-d-101', kind: 'van', seats: 2, payloadKg: 1100, notes: 'Roof rack', checks }, { as: 'an edit' }),
@@ -486,6 +491,25 @@ const CASES: Case[] = [
   c('jobRank.set', { stage: 'planning', ids: ['gala'] }, { as: 'put in order' }),
   c('jobRank.set', { stage: 'planning', ids: ['gala'], clear: true }, { as: 'back to date order', before: [m('jobRank.set', { stage: 'planning', ids: ['gala'] })] }),
 
+  // Suppliers (ADR 0253): a name and its details; renaming one renames it on a job's kit.
+  c('supplier.upsert', { id: 'murt', name: '  Murt   Hire ', contacts: [{ name: 'Ciarán Murphy', role: 'Hire desk', email: null, phone: '+353 87 123 4567' }], address: ' Unit 4\nDublin 12 ', website: 'murt.example', hires: ' Hazers ', notes: ' Collect before 4 ' }),
+  c('supplier.upsert', { id: 'murt', name: 'Murt Hire', contacts: [], address: '', website: '', hires: '', notes: '' }, { as: 'renamed', before: [m('supplier.upsert', { id: 'murt', name: 'Murt', contacts: [], address: '', website: '', hires: '', notes: '' })] }),
+  c('supplier.remove', { id: 'murt' }, { before: [m('supplier.upsert', { id: 'murt', name: 'Murt', contacts: [], address: '', website: '', hires: '', notes: '' })] }),
+  // Orders to suppliers (ADR 0254): the server gives the number.
+  c('subhireOrder.create', { id: 'po', projectId: 'gala', supplier: ' Murt   Hire ', delivery: 'collect', inDay: '2026-09-11', backDay: '2026-09-14', lines: [{ modelId: 'y10p', qty: 2, cents: 12000 }], notes: ' Back gate ' }, { ignore: ['number'] }),
+  c('subhireOrder.update', { id: 'po', lines: [{ modelId: 'y10p', qty: 3 }], status: 'confirmed', supplierRef: ' MH-1 ', inDay: '2026-09-10' }, { as: 'confirmed, price kept', before: [m('subhireOrder.create', { id: 'po', projectId: 'gala', supplier: 'Murt Hire', delivery: 'deliver', inDay: null, backDay: null, lines: [{ modelId: 'y10p', qty: 2, cents: 12000 }], notes: '' })] }),
+  c('subhireOrder.remove', { id: 'po' }, { before: [m('subhireOrder.create', { id: 'po', projectId: 'gala', supplier: 'Murt Hire', delivery: 'deliver', inDay: null, backDay: null, lines: [{ modelId: 'y10p', qty: 2, cents: 12000 }], notes: '' })] }),
+  // The kit itself (ADR 0255).
+  c('subhireOrder.count', { id: 'po', stage: 'in', lines: [{ modelId: 'y10p', qty: 2 }] }, { as: 'booked in', before: [m('subhireOrder.create', { id: 'po', projectId: 'gala', supplier: 'Murt Hire', delivery: 'deliver', inDay: null, backDay: null, lines: [{ modelId: 'y10p', qty: 2, cents: 12000 }], notes: '' })] }),
+  c('subhireOrder.count', { id: 'po', stage: 'returned', lines: [{ modelId: 'y10p', qty: 2, damaged: 1, note: ' One cracked lens ' }] }, {
+    as: 'back to them, one damaged',
+    before: [m('subhireOrder.create', { id: 'po', projectId: 'gala', supplier: 'Murt Hire', delivery: 'deliver', inDay: null, backDay: null, lines: [{ modelId: 'y10p', qty: 2, cents: 12000 }], notes: '' }), m('subhireOrder.count', { id: 'po', stage: 'in', lines: [{ modelId: 'y10p', qty: 2 }] })],
+  }),
+  // A sub-hire over several shows (ADR 0258): no job, both days.
+  c('subhireOrder.create', { id: 'long', projectId: null, supplier: ' Murt Hire ', delivery: 'deliver', inDay: '2026-09-01', backDay: '2026-10-31', lines: [{ modelId: 'y10p', qty: 4 }], notes: '' }, { as: 'over several shows', ignore: ['number'] }),
+  // Jobs' debriefs (ADR 0257): a new one, and one changed; who wrote it stays theirs.
+  c('debrief.save', { id: 'gala-aoife', jobId: 'gala', by: 'aoife', wrong: '  A DI box   failed ', unused: '2 of the 8 XLRs', venue: 'Lift is out of order' }),
+  c('debrief.save', { id: 'gala-aoife', jobId: 'gala', wrong: '', unused: '', venue: 'Lift fixed' }, { as: 'changed', before: [m('debrief.save', { id: 'gala-aoife', jobId: 'gala', by: 'aoife', wrong: 'A DI box failed', unused: '', venue: '' })] }),
   // The purchase list (ADR 0077).
   c('purchase.ask', { id: 'nl4t', title: '  NL4T connectors ', details: '20', link: 'thomann.de/ie/nl4t.htm', department: 'audio', by: 'aoife' }),
   c('purchase.update', { id: 'nl4t', details: '24, and 4 spare', link: '' }, { before: [m('purchase.ask', { id: 'nl4t', title: 'NL4T connectors', details: '20', link: '', department: 'Audio', by: 'aoife' })] }),

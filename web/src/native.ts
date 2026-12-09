@@ -11,6 +11,21 @@ interface Bridge {
 /** Inside the iPhone or Android app, rather than a browser. The app's shell puts its bridge on the page. */
 export const inApp = (): boolean => !!(globalThis as unknown as { Capacitor?: Bridge }).Capacitor?.isNativePlatform?.()
 
+/**
+ * The clock and battery at the top of the phone, drawn to be read on the app's own ground: pale on the dark theme, dark on
+ * the light one. Left alone they follow the phone's setting, not the app's, so a light phone showing the dark app had a
+ * dark clock on a dark bar. A browser is told the same by the page's theme colour (theme.ts); the app has to be asked.
+ */
+export async function styleStatusBar(shown: 'dark' | 'light') {
+  if (!inApp()) return
+  try {
+    const { SystemBars, SystemBarsStyle } = await import('@capacitor/core')
+    await SystemBars.setStyle({ style: shown === 'dark' ? SystemBarsStyle.Dark : SystemBarsStyle.Light })
+  } catch {
+    // An older copy of the app without it keeps the phone's own choice.
+  }
+}
+
 const VERIFIER_KEY = 'sh.app.signin'
 
 /**

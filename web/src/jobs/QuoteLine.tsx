@@ -206,6 +206,7 @@ export function CostFields({
   left,
   mark,
   problem,
+  agreed,
 }: {
   l: LineDraft
   n: number
@@ -218,6 +219,8 @@ export function CostFields({
   left: (f: LineField) => () => void
   mark: (f: LineField) => Record<string, unknown>
   problem: ReactNode
+  /** What the job's order to the supplier agreed for the hired-in part (ADR 0254), to use as the cost. */
+  agreed?: { cents: number; from: string } | undefined
 }) {
   const listId = useId()
   const typed = l.cost.trim() !== ''
@@ -266,6 +269,11 @@ export function CostFields({
           </UnitBox>
           {typed && <small>As typed. Clear it to work it out again.</small>}
         </label>
+        {l.kind === 'kit' && hiring && agreed && l.cost.trim() !== euroText(agreed.cents) && (
+          <button type="button" className="link agreed" onClick={() => set({ cost: euroText(agreed.cents) })}>
+            Use {money(agreed.cents)}, agreed on {agreed.from}
+          </button>
+        )}
       </div>
       {problem}
     </details>
@@ -452,6 +460,8 @@ export function LineEditor(p: {
   cost: number | undefined
   boss: boolean
   suppliers: readonly string[]
+  /** What the job's order to the supplier agreed for the hired-in part (ADR 0254). */
+  agreed?: { cents: number; from: string } | undefined
   wantCost: boolean
   /** No price of its own wanted: a package's line priced by its kit, or kit in a package priced as a whole (ADR 0116). */
   included?: boolean
@@ -461,6 +471,8 @@ export function LineEditor(p: {
   onMove?: { up?: (() => void) | undefined; down?: (() => void) | undefined }
   /** Opens its product's page in a sheet over the quote, for a line that's a product in the catalogue. */
   onProduct?: (() => void) | undefined
+  /** Asks for another product to put in its place (ADR 0245, step 4), for a product's own line. */
+  onSwap?: (() => void) | undefined
 }) {
   const { l, n, done, fault, set, onRemove, onDone } = p
   const groupId = useId()
@@ -506,11 +518,18 @@ export function LineEditor(p: {
         />
       </label>
       {problem(['what'])}
-      {p.onProduct && (
+      {(p.onProduct || p.onSwap) && (
         <p className="line-product">
-          <button type="button" className="link" onClick={p.onProduct} aria-haspopup="dialog" aria-label={`Line ${n}: open its product page`}>
-            Product page
-          </button>
+          {p.onProduct && (
+            <button type="button" className="link" onClick={p.onProduct} aria-haspopup="dialog" aria-label={`Line ${n}: open its product page`}>
+              Product page
+            </button>
+          )}
+          {p.onSwap && (
+            <button type="button" className="link" onClick={p.onSwap} aria-label={`Line ${n}: swap it for another product`}>
+              Swap product
+            </button>
+          )}
         </p>
       )}
       {p.groups && (
@@ -632,7 +651,7 @@ export function LineEditor(p: {
       )}
       {p.kit}
       {p.last}
-      {!l.words && <CostFields l={l} n={n} r={done} cost={p.cost} boss={p.boss} suppliers={p.suppliers} set={set} wantOpen={p.wantCost} left={leave} mark={mark} problem={problem(['subhire', 'cost'])} />}
+      {!l.words && <CostFields l={l} n={n} r={done} cost={p.cost} boss={p.boss} suppliers={p.suppliers} set={set} wantOpen={p.wantCost} left={leave} mark={mark} problem={problem(['subhire', 'cost'])} agreed={p.agreed} />}
       <div className="line-actions">
         <button type="button" className="link quiet" onClick={onRemove} aria-label={`Remove line ${n}`}>
           Remove

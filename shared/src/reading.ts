@@ -217,6 +217,12 @@ export function clientAsRead<C extends { paymentTerms?: unknown }>(c: C, r: Read
   return { ...rest, termsHidden: true } as unknown as C
 }
 
+/**
+ * Whether this reader is sent a job's debrief (ADR 0257): the office, directors and heads every one, as they read a job's
+ * office notes; anyone else only their own, as what went wrong can name people.
+ */
+export const readsDebriefOf = (r: Reading, d: { by: string | null }) => r.clientDocuments !== false || (!!r.personId && d.by === r.personId)
+
 /** Whether this reader is sent someone's document: all of them, or their own only (ADR 0062). */
 export const readsDocumentOf = (r: Reading, doc: Pick<Document, 'personId'>) => (r.documents ?? 'all') === 'all' || doc.personId === r.personId
 

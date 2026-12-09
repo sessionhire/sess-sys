@@ -78,7 +78,11 @@ export const enquiryReading = z.object({
   end: dayOrNone,
   /** The days the enquiry gives for each part, when it gives them apart: a build, the show, a derig. */
   phases: some(z.object({ name: words(100), start: dayOrNone, end: dayOrNone }), 10),
-  kit: some(z.object({ qty: count, what: words(200), department }), MOST_SUGGESTED),
+  /**
+   * `what` as the enquiry names it; `product` the company's own product Claude picked for it from the stock list it
+   * was shown, exactly as named there, or "" when none of them will do (ADR 0246). Left out by answers from before.
+   */
+  kit: some(z.object({ qty: count, what: words(200), department, product: words(200).optional() }), MOST_SUGGESTED),
   crew: some(z.object({ qty: count, role: words(100), days }), 40),
   other: some(z.object({ qty: count, what: words(200) }), 30),
   /** What the office needs to ask the client before quoting. */
@@ -121,6 +125,8 @@ export const quoteAdvice = z.object({
       per: z.preprocess((v) => (v === 'once' ? 'once' : 'day'), z.enum(LINE_PER)),
       /** Only when the person said a price. */
       priceCents: cents,
+      /** For kit, the company's own product picked for it, as named on the stock list, or "" (ADR 0246). */
+      product: words(200).optional(),
     }),
     60
   ),
@@ -142,6 +148,7 @@ const intOrNull = { anyOf: [{ type: 'integer' }, { type: 'null' }] }
 const date = { type: 'string', description: 'YYYY-MM-DD, or "" when not said' }
 const list = (items: unknown) => ({ type: 'array', items })
 const departments = { type: 'string', enum: [...DEPARTMENTS] }
+const ownProduct = { type: 'string', description: 'the company’s own product for it, written exactly as on the stock list given, or "" when none of them will do' }
 
 export const ENQUIRY_SCHEMA = obj({
   name: str,
@@ -150,7 +157,7 @@ export const ENQUIRY_SCHEMA = obj({
   start: date,
   end: date,
   phases: list(obj({ name: str, start: date, end: date })),
-  kit: list(obj({ qty: int, what: str, department: departments })),
+  kit: list(obj({ qty: int, what: str, department: departments, product: ownProduct })),
   crew: list(obj({ qty: int, role: str, days: numOrNull })),
   other: list(obj({ qty: int, what: str })),
   questions: list(str),
@@ -161,7 +168,7 @@ export const ENQUIRY_SCHEMA = obj({
 
 export const ADVICE_SCHEMA = obj({
   note: str,
-  add: list(obj({ kind: { type: 'string', enum: [...LINE_KINDS] }, what: str, department: departments, qty: int, days: numOrNull, per: { type: 'string', enum: [...LINE_PER] }, priceCents: intOrNull })),
+  add: list(obj({ kind: { type: 'string', enum: [...LINE_KINDS] }, what: str, department: departments, qty: int, days: numOrNull, per: { type: 'string', enum: [...LINE_PER] }, priceCents: intOrNull, product: ownProduct })),
   remove: list(str),
   change: list(obj({ lineId: str, qty: intOrNull, days: numOrNull, discountPct: numOrNull, priceCents: intOrNull })),
   discountPct: numOrNull,
@@ -180,6 +187,48 @@ export interface Pricing {
   roles: readonly string[]
   /** The product here that Current RMS knows by this id, as the stock bring-in kept it (ADR 0102). */
   byListId?(listId: string): string | undefined
+  /** The product written exactly so on the stock list Claude is shown (stockListNames), any case; undefined when none is (ADR 0246). */
+  byName?(name: string): string | undefined
+}
+
+/** At most this many of the company's products are named to Claude to pick from (ADR 0246); the live list holds about 460. */
+export const MOST_STOCK_NAMES = 1500
+
+const nameKey = (name: string) => name.replace(/\s+/g, ' ').trim().toLowerCase()
+
+/** A product as the stock list Claude is shown names it. */
+export interface ListedProduct {
+  id: string
+  name: string
+  department: Department
+  lengthM?: number | null
+  mistake?: boolean
+}
+
+/**
+ * The company's own products as Claude is shown them to pick from (ADR 0246): each name as the screens write it
+ * (a cable with its length), under its department, in a steady order so the list reads the same from one ask to the
+ * next. Products made by mistake or combined into another are left out. `byName` finds a product from the name Claude
+ * gives back, any case.
+ */
+export function stockList(models: readonly ListedProduct[]): { lines: string[]; byName(name: string): string | undefined } {
+  const ids = new Map<string, string>()
+  const named: { name: string; department: Department }[] = []
+  // By id, so two products of one name are told apart the same way on the server and the device.
+  for (const m of [...models].sort((x, y) => (x.id < y.id ? -1 : x.id > y.id ? 1 : 0))) {
+    if (m.mistake || !m.name.trim()) continue
+    const name = nameWithLength(m)
+    // Two products under one name can't be told apart by it: the first is the one picked.
+    if (ids.has(nameKey(name))) continue
+    ids.set(nameKey(name), m.id)
+    named.push({ name, department: m.department })
+  }
+  const shown = named.sort((x, y) => x.name.localeCompare(y.name, 'en')).slice(0, MOST_STOCK_NAMES)
+  const lines = DEPARTMENTS.flatMap((d) => {
+    const here = shown.filter((x) => x.department === d).map((x) => x.name)
+    return here.length ? [`${DEPARTMENT_LABELS[d]}: ${here.join('; ')}`] : []
+  })
+  return { lines, byName: (name) => ids.get(nameKey(name)) }
 }
 
 /** A line Claude suggested, as it would go on the quote, with how sure the match to the stock list is. */
@@ -216,9 +265,17 @@ export interface Suggestion {
   includes?: string
 }
 
-/** A kit line: matched to the stock list, named and priced as the product is when it's found. */
-export function kitSuggestion(p: Pricing, key: string, said: string, dept: Department, qty: number, days: number, cents?: number | null): Suggestion {
+/**
+ * A kit line: named and priced as one of the company's own products when it's found. The product Claude picked from
+ * the stock list comes first (ADR 0246); when it picked none, or one not on the list, the words are matched as before.
+ */
+export function kitSuggestion(p: Pricing, key: string, said: string, dept: Department, qty: number, days: number, cents?: number | null, product?: string): Suggestion {
   const found = p.matcher.match(said, dept)
+  const picked = product ? p.byName?.(product) : undefined
+  if (picked && p.model(picked)) {
+    const likely = [picked, ...found.likely.filter((x) => x !== picked)].slice(0, 4)
+    return withModel(p, { key, kind: 'kit', said, what: said, group: DEPARTMENT_LABELS[dept], qty, days, per: 'day', modelId: null, how: 'name', likely, cents: cents ?? undefined, rate: null }, picked, cents)
+  }
   const sure = found.how === 'name' || found.how === 'code' || found.how === 'chosen'
   return withModel(p, { key, kind: 'kit', said, what: said, group: DEPARTMENT_LABELS[dept], qty, days, per: 'day', modelId: null, how: found.how, likely: found.likely, cents: cents ?? undefined, rate: null }, sure ? (found.modelId ?? null) : null, cents)
 }
@@ -248,7 +305,7 @@ export function otherSuggestion(key: string, said: string, qty: number, per: Lin
 /** Every line an enquiry suggests, for the job's days unless it said otherwise. */
 export function enquirySuggestions(r: EnquiryReading, p: Pricing, jobDays: number): Suggestion[] {
   return [
-    ...r.kit.map((k, i) => kitSuggestion(p, `kit-${i}`, k.what, k.department, k.qty, jobDays)),
+    ...r.kit.map((k, i) => kitSuggestion(p, `kit-${i}`, k.what, k.department, k.qty, jobDays, undefined, k.product)),
     ...r.crew.map((c, i) => crewSuggestion(p, `crew-${i}`, c.role, c.qty, c.days ?? jobDays)),
     ...r.other.map((o, i) => otherSuggestion(`other-${i}`, o.what, o.qty)),
   ].slice(0, MOST_SUGGESTED)
@@ -259,7 +316,7 @@ export function adviceSuggestions(a: QuoteAdvice, p: Pricing, jobDays: number): 
   return a.add.map((l, i) => {
     const key = `add-${i}`
     const d = l.days ?? jobDays
-    if (l.kind === 'kit') return kitSuggestion(p, key, l.what, l.department, l.qty, d, l.priceCents)
+    if (l.kind === 'kit') return kitSuggestion(p, key, l.what, l.department, l.qty, d, l.priceCents, l.product)
     if (l.kind === 'crew') return crewSuggestion(p, key, l.what, l.qty, d, l.priceCents)
     return otherSuggestion(key, l.what, l.qty, l.per, d, l.priceCents)
   })

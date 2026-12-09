@@ -3,6 +3,387 @@
 Newest first. Each entry says what changed, what was checked, and what is
 waiting on someone.
 
+## 8 December 2026: the crew chief says how it went (venue memory, step 3 of 3)
+
+Whoever ran the day, the contact on the day of any part of a gig or dry hire, finds
+**How it went** on their own link from the job's last day for a month
+([ADR 0257](adr/0257-job-debrief.md)): the same three questions or **It all went to
+plan**, changed after in place. The office reads it as theirs on the job, the venue's
+Learnt here and Last time here. Nothing is sent to anyone. Venue memory is done.
+
+Checked: server tests (offered to the contact on the day once the job is over, saved
+as theirs and changed in place, It all went to plan, not offered to anyone else,
+before the last day or a month after), and the two pages on a phone.
+
+## 8 December 2026: Learnt here and Last time here (venue memory, step 2 of 3)
+
+What crews say after a job now shows where it's needed
+([ADR 0257](adr/0257-job-debrief.md)): a venue's page has a **Learnt here** tab,
+every job there with what was said of it, latest first; and while a job's quote is
+being made, **Last time here** shows what was said after the latest three jobs at
+that venue or for that client, saying which. A client's job at another venue leaves
+out what was said about that venue. Nothing new is stored. Next: the crew chief
+answers on their own link.
+
+Checked: shared tests for which jobs are listed and in what order, and a browser
+test on a phone (the venue's tab, the quote's card, the way to the job).
+
+## 8 December 2026: a sub-hire over several shows
+
+**New sub-hire** on Stock › Sub-hire ([ADR 0258](adr/0258-sub-hire-over-several-shows.md))
+is for kit hired in over a stretch and used on whichever shows fall in it, with no
+job: who from, both days, what and, for money, prices. Once marked as ordered, its
+kit counts as ours from the day in to the day back, so jobs in those days aren't
+short for it; their kit lines and pick lists say whose it is, and the pick list
+counts theirs out and back with ours. Its own page confirms, books in, sends back
+and prints it, and lists the jobs in its days. Colly chose this of three ways.
+
+Checked: shared tests (its days only, not while a draft, cancelled or all back,
+what came in rather than what was ordered, both days needed, out and back refused
+on it, its row on the overview), server tests (no job, both days, two to one
+supplier, the PDF's reference), the change-parity cases, and a browser test on a
+phone and a desk (made from New sub-hire, the job no longer short, the kit line,
+the overview row and the pick list).
+
+## 8 December 2026: a job's debrief (venue memory, step 1 of 3)
+
+Once a gig or a dry hire is over, its page asks **How it went**
+([ADR 0257](adr/0257-job-debrief.md)): what went wrong or nearly did, what went
+out and wasn't used, and what the next crew should know about the venue. Each
+member of staff writes their own, changes it after, or says It all went to plan
+in one press. The office, directors and heads read every one; staff crew read
+their own. Nothing contacts anyone. Next: the venue's page and new quotes show
+what was learnt there.
+
+Checked: server tests (the first day, one each, the writer from who is signed in,
+someone else's refused, who reads what, the history's words, cancelled jobs and
+meetings), the change-parity cases, and a browser test on a phone.
+
+## 8 December 2026: Stock › Sub-hire, the overview (sub-hire, step 4 of 4)
+
+Stock › Sub-hire ([ADR 0256](adr/0256-sub-hire-overview.md)) lists every job's
+hire from every supplier by where it's at: to order, to confirm, due in, with us,
+out with the job, due back to them, done. Soonest due first, late said in words
+and counted on Stock's Sub-hire link, each row going to the job's Kit tab. It opens
+on what's still to do and filters to Late or any stage. Whoever sees money also
+sees what was agreed with each supplier over the last twelve months. Nothing new
+is stored. This finishes the four steps of sub-hire.
+
+Checked: a browser test on a phone and a desk (order, late, the way to the job,
+spend), and Stock's row of pages.
+
+## 8 December 2026: emailing the damage statement (step 3 of 3)
+
+The statement can go to the client from operations@ with the PDF attached
+([ADR 0252](adr/0252-damage-and-loss-statement.md)): Email the statement on the
+job's Damage and loss card opens a compose box filled in from the job and the
+client's contacts. It has its own switch under Admin › Connections › The
+operations mailbox, off, so nothing goes before launch. It won't send while a
+line has no charge, one press sends once, and the card says when it last went
+and to whom.
+
+Checked: server tests that it stays off and sends nothing, refuses while a
+line is undecided, sends from operations@ with the PDF and keeps the record,
+sends a press twice only once, and says nothing went when Gmail refuses; the
+change-parity case for the switch.
+
+## 8 December 2026: supplier kit in, out and back (sub-hire, step 3 of 4)
+
+A supplier's kit can be followed through our warehouse
+([ADR 0255](adr/0255-supplier-kit-in-out-and-back.md)). The Sub-hire card books it
+in, filled with what was ordered so a full delivery is one press, and says what
+came in short. The job's pick list lists it below our own kit under "Hired in from"
+the supplier, each product marked as theirs, counted out and back with the job in
+one press. **Back to the supplier** says how many go back, how many are damaged and
+a note, and the card then says what was short, not back from the job, or damaged.
+Counts are all told, kept on the order, and checked the same way on the phone and
+the server. An order with their kit still here can't be cancelled or taken away.
+The app tells the supplier nothing.
+
+Checked: a server test for booking in, out, back and back to them, the limits on
+each, who may count, cancelling with kit here, and the history's words; two
+change-parity cases; a browser test on a phone through the Kit tab and pick list.
+
+## 8 December 2026: orders to suppliers (sub-hire, step 2 of 4)
+
+A job's Kit tab has a Sub-hire card ([ADR 0254](adr/0254-orders-to-suppliers.md)):
+for each supplier the kit hires from, what the job needs from them and the order
+to them. The order is made from the kit in one press, with the days the kit is
+held, and numbered by the server (PO 0001 on). Whoever sees money says the price
+agreed for each line; heads make and move orders on without prices. It's marked
+ordered, then confirmed with the supplier's reference, and downloads as a purchase
+order on the letterhead. Where the kit changes after, the card says what differs
+and puts it right. A quote's hired-in line offers the agreed price as its cost.
+Nothing is emailed: that waits for launch, behind a switch.
+
+Checked: server tests for numbering, one order a supplier a job, prices kept from
+heads and kept when lines change, cancel and take away, merged jobs and combined
+products, the PDF, and the device's view of a job; the change-parity cases; a
+browser test on a phone and a desk.
+
+## 8 December 2026: photos of damage on the statement (step 2 of 3, part 2)
+
+Damage or loss that came back from a job can have photos ([ADR 0252](adr/0252-damage-and-loss-statement.md)):
+Add a photo under its line on the job's Damage and loss card, or on the fault
+on the kit's page. They're the job's photos, kept the same way, but with the
+fault they show, so they never appear in the job's Photos or Jobs › Photos.
+The statement prints them under the charges, three to a row with what each
+shows, from their small copies (at most 24).
+
+Checked: a server test puts up a photo of a fault and one of the show, turns
+down a fault from another job, and prints the statement with the photo; the
+faults browser test adds a photo to the blown speaker's line. Sample PDF
+looked at.
+
+## 8 December 2026: suppliers, the first step of sub-hire (step 1 of 4)
+
+Colly picked sub-hire as a process from the gap analysis (gap 4, A5), in four
+steps: suppliers, orders to them, booking their kit in and out, and an
+overview ([ADR 0253](adr/0253-suppliers-for-sub-hire.md)). Stock › Suppliers
+now lists everyone we hire from, with contacts, where their kit is collected
+from and what we hire from them, and every name typed on a job's sub-hired kit
+until someone adds its details. Renaming a supplier renames it on the jobs.
+The live app has one supplier named on a job (Murt), which shows on the first
+day. Nothing contacts a supplier.
+
+Checked: server tests for a supplier, one name per supplier, renaming on the
+jobs and products, taking one off and the device's list; the change-parity
+cases; a browser test on a phone and a desk.
+
+## 8 December 2026: charges on the damage and loss statement (step 2 of 3)
+
+On Colly's "Yes an amount on each line" ([ADR 0252](adr/0252-damage-and-loss-statement.md)):
+each line of a job's damage and loss charges what it costs to replace, an
+amount the office types, or nothing, and the statement adds them up in red as
+a quote's total is. Lost kit is charged at its value by default; damage waits
+for the office ("To decide" on the card, "To be confirmed" on the statement)
+and isn't in the total until it's priced. Kept as a money record, so only the
+office and directors are sent it. On Colly's "Have VAT be toggleable", each
+job's statement has an Add VAT at 23% switch, off unless turned on; on, the
+statement shows the charges before VAT, the VAT, and the total with it. No
+invoice. Photos with a damage report come in a pull request of their own.
+
+Checked: shared tests for the defaults and choices, a server test of setting,
+clearing and refusing a charge, and the faults browser test now prices two
+lines, reads the total, and turns VAT on (€180.00 becomes €221.40).
+
+## 8 December 2026: damage and loss statement for the client (step 1 of 3)
+
+Colly said yes to damage statements from the gap analysis (gap 5, A3;
+[ADR 0252](adr/0252-damage-and-loss-statement.md)). Once kit comes back from a
+job damaged or missing, the job's Kit tab has a Damage and loss card for the
+office: each thing, where it stands, what's wrong or where it was last seen,
+and what it costs to replace from the stock list's values. It downloads as a
+statement on the company's letterhead to send the client. No invoice is made.
+The live app has no fault reports yet.
+
+Checked: shared tests for the lines and wrong reports, a server test of the
+statement and its PDF, and the faults browser test now reads the card and
+downloads the statement. Waiting on Colly: step 2 (an amount asked on each
+line, and photos) and step 3 (emailing it, behind a switch that's off).
+
+## 8 December 2026: load weight against the van, weighing, the pick list (steps 2 and 3 of 3)
+
+On Colly's "Merge and build steps 2-3" ([ADR 0251](adr/0251-load-weight.md)).
+The load is set against the payloads of the vans booked on its day: to
+spare, over in amber, or a van with no payload to add. Unweighed products
+take a weight right on the card. The pick list, on screen and printed, says
+the load. Colly said a product's weight is the item's own, without its case,
+and subhired kit stays on our vans' load.
+
+Checked: shared tests for the vans on the day, added payloads and the words;
+a browser test of no payload, over, weighing on the card (a slip refused, a
+comma read), fitting, and the pick list. Left open: cases and crew aren't
+counted; none of the live vans has a payload yet.
+
+## 8 December 2026: load weight of a job's kit (step 1 of 3)
+
+Colly picked load weight from the gap analysis (gap 8, A2;
+[ADR 0251](adr/0251-load-weight.md)). A job's Transport tab opens with what
+its kit weighs, from each product's weight on the stock list, a rack with the
+kit built into it, on the day the most of it is out. Products with no weight
+aren't guessed: the figure says "at least", how many things aren't weighed,
+and lists those products to be weighed. On the live list 82 of 493 products
+have a weight, so most jobs will read "at least" until they're weighed.
+
+Checked: shared tests for the sums, racks, phases and products since removed;
+a browser test of the card as kit and a weight are added. Waiting on Colly:
+steps 2 (each booked van's payload) and 3 (weighing what's missing quickly,
+the weight on the pick list).
+
+## 7 December 2026: rest between days, and on the planner (steps 2 and 3 of 3)
+
+On Colly's "Merge and proceed with last steps"
+([ADR 0250](adr/0250-rest-guard-on-crew-offers.md), steps 2 and 3). A call
+says about when its days end (Finish, about), which is the office's own note
+and never sent to crew. The Offer form says when an offer leaves someone
+under 11 hours between a finish and the next call, and a call's own form says
+when its days are that close. The planner's People view says "7th day in a
+row" and "9 hours after a 23:00 finish" on the day, and a person's page says
+the same under Coming up. None of it stops anything or joins the list to sort
+out.
+
+Checked: shared tests for the hours, the runs and the words; a server test
+that the finish time is kept, changed and cleared; browser tests of the
+Change form, the Offer form, a person's page and the planner. Left open:
+travel time after a late finish isn't counted, and six days and eleven hours
+are fixed.
+
+## 7 December 2026: a rest guard on crew offers (step 1 of 3)
+
+Colly picked the rest guard from the gap analysis (idea B2;
+[ADR 0250](adr/0250-rest-guard-on-crew-offers.md)). The Offer form now says
+when taking a call would leave someone working more than six days in a row,
+counted across every job they're booked on: in a few words beside their name
+in the list, and in full under them once picked. It warns and never stops the
+offer, with no box to tick.
+
+Checked: shared tests for the count, and a browser test of someone booked five
+days who is offered the two after. Next, each on Colly's go: a finish time on
+calls so the form can say when there are under 11 hours between two days
+(step 2); the same warning on the planner and a person's page (step 3).
+
+## 7 December 2026: days out, and the earnings list as a spreadsheet (step 3 of 3)
+
+The last step of [ADR 0249](adr/0249-what-each-product-has-earned.md). Each
+product now says how much of the last twelve months it was out: its days out
+(one of it out for one day) against the days all of it could have been. The
+list can be ordered by it, the product's page says it in days, and the list
+as it stands downloads as a spreadsheet. That finishes gap A1.
+
+## 7 December 2026: a product's earnings on its own page (step 2 of 3)
+
+Step 2 of [ADR 0249](adr/0249-what-each-product-has-earned.md), on Colly's
+"proceed with all remaining steps". A product's page has an Earned card under
+the jobs it's on, for whoever sees money: what it has earned in all beside
+what it would cost to replace, year by year, and the jobs it earned on with
+what it earned on each, latest first. A job opens the job; a Current RMS
+order opens the past quote. Step 3 (days out against days owned, and a
+download) is next.
+
+## 7 December 2026: what each product has earned (step 1 of 3)
+
+Gap A1 of the gap analysis of 6 December, on Colly's "Do product earnings"
+([ADR 0249](adr/0249-what-each-product-has-earned.md)). Stock has an Earnings
+view for whoever sees money: every product with what it earned from hire on
+the jobs that went ahead (the quotes accepted here, and Current RMS's orders
+back to April 2021), beside what all of it would cost to replace, with how
+many jobs, when it last went out and the last 12 months. It sorts by what
+earned most or least against its value and by what has sat longest, and
+filters by department, by when it last went out and by whether it has earned
+its value. Steps 2 (on each product's page, year by year) and 3 (days out,
+and a download) wait for Colly's go.
+
+Checked: shared tests for the sums, a server test of what is counted and
+what isn't, and a browser test of the view on a phone. Read against the live
+copy on 7 December: about €1.41m of hire on 668 orders is tied to a product,
+and about €540k was typed in by hand or under a name not on the stock list.
+
+## 7 December 2026: help with kit from a freelancer's link (step 2 of 2)
+
+On Colly's "Proceed" ([ADR 0248](adr/0248-help-on-site-from-a-scanned-label.md),
+step 2). A freelancer's page has Help with kit: the number on the label, or
+the product's name, gives its set-up notes, its manual and what fixed it
+before, and leads on to reporting it broken with the number filled in. It
+says nothing of where kit is, its value, or who reported a fault.
+
+Checked: a server test of the look-up by number, product code and name, what
+it leaves out and the prefilled report; a browser test at phone size with
+scripts off. Both steps are done.
+
+## 7 December 2026: help on site from a scanned label (step 1 of 2)
+
+Colly's pick from the gap analysis (B1, [ADR 0248](adr/0248-help-on-site-from-a-scanned-label.md)).
+A product holds set-up notes and a link to its manual, filled in on the Help
+on site card on its page. An item's page, which a scan opens, leads with that
+card: the notes, Open the manual, and Gone wrong before, what went wrong with
+any of the product and what fixed it, read from its faults' repair notes.
+
+Checked: shared tests for the link and the past fixes, a server test of
+saving and the history, and a browser test at phone size from filling it in
+to the label typed in Stock. Next, on Colly's go: the same help on a
+freelancer's call sheet (step 2).
+
+## 7 December 2026: swap a product, and what usually goes with it (step 4 of 4)
+
+On Colly's "Go with step 4" ([ADR 0245](adr/0245-kit-that-brings-its-accessories.md),
+step 4). A product's line on a quote has Swap product: the line keeps how
+many, its days and its discount, takes the new product's price, and what
+comes with the new product replaces what came with the old, with Undo. Under
+a line, Usually with it names what the app's own quotes most often had beside
+that product, each a press to add. That finishes gap A4.
+
+Checked: shared tests for the sums, and a browser test of swapping, Undo and
+adding what usually goes with it.
+
+## 7 December 2026: a starter list of accessories from past quotes (step 3 of 4)
+
+On Colly's "go with step 3" ([ADR 0245](adr/0245-kit-that-brings-its-accessories.md),
+step 3). The server reads its copy of Current RMS's quotes for which product
+went out under which, and suggests each pair seen on two quotes or more: on
+the product's Accessories card and, all together, on Stock › Packages. Add
+puts it on the product's list; Not an accessory drops it for good, with Undo.
+
+Checked: shared tests for the matching and the sums, a server test from the
+copy to the answer, and a browser test of adding and dropping in both places.
+Next, on Colly's go: swapping a product and its accessories following (step 4).
+
+## 7 December 2026: accessories wherever kit is added (step 2 of 4)
+
+On Colly's "Proceed" ([ADR 0245](adr/0245-kit-that-brings-its-accessories.md),
+step 2). Add kit on a job's Kit tab and at the pick list lists what goes with
+the product chosen, a tick each: always-comes ticked, offered unticked, how
+many following how many of the product. A package brings the accessories of
+the products inside it, on a quote and on the kit list, leaving out what the
+package already holds.
+
+Checked: shared tests for what a set of products brings; a browser test
+through the Kit tab, a package onto the kit list, the pick list and a package
+on a quote. Next, each on Colly's go: a starter list from past Current RMS
+quotes (step 3); swapping a product and its accessories following (step 4).
+
+## 7 December 2026: kit that brings its accessories (step 1 of 4)
+
+Colly said to start on item A4 of the gap analysis, and chose that each
+accessory says for itself whether it's included or charged
+([ADR 0245](adr/0245-kit-that-brings-its-accessories.md)). A product's page
+has an Accessories card: what goes out with each one, how many, always or
+offered, included or charged. Put on a quote, the product brings the ones
+that always come as lines under its own, their count following its count,
+and names the rest to add in a press. They print under it and are kit of
+their own for the kit check, the job's kit list and the pick list.
+
+Checked: shared tests for the list, the price asked for and what a quote
+wants; server tests for keeping, removing, a mistake and combining; a
+browser test at phone size from the product's page to the printed quote.
+Waiting on Colly: the go for step 2, the same on the Kit tab, at the pick
+list and inside packages.
+
+## 7 December 2026: a function test after every job (step 2 of 2)
+
+On Colly's go, a product can need a function test each time it comes back from
+a job ([ADR 0244](adr/0244-function-test-after-every-job.md)): kit scanned back
+since its last function test can't go out until it passes one, counting only
+from when the tick was set.
+
+Checked: a server test for scans back of an item and of its case, an Undo, kit
+back before the tick, a pass since and unticking; a browser test at phone size
+for the tick, a scan out and back, the item's page and a pass.
+
+## 6 December 2026: function tests, that kit works (step 1 of 2)
+
+Colly asked for a test like the PAT that checks kit actually works, and chose
+both ways for one to fall due: every so many months, set on the product, and
+after every job. Step 1 is the months
+([ADR 0243](adr/0243-function-tests.md)): a function test is a third kind of
+inspection, recorded on an item's page or on the Testing page, and kit that
+failed one, or is overdue, can't go out. No certificate is asked for.
+
+Checked: server tests for keeping, due days, stopping and the history; a
+browser test at phone size for setting the months, a fail on an item's page
+and a pass on the Testing page. Waiting on Colly: the go for step 2, a tick for
+kit that needs a function test after every job.
+
 ## 3 December 2026: full audit, and the first of its fixes
 
 Colly asked for an audit of the whole app (bugs, reliability, security, and the

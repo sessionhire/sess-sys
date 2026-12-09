@@ -403,6 +403,12 @@ const MIGRATIONS: string[] = [
   );
   CREATE INDEX IF NOT EXISTS link_code_events_person ON link_code_events (person_id, at);
   `,
+  // About when a call's day ends (ADR 0250), as HH:MM like its call time; none is not known. Only the office's rest check
+  // reads it: nothing sent to crew says it.
+  `ALTER TABLE crew_calls ADD COLUMN IF NOT EXISTS finish_time text;`,
+  // When someone who'd said yes was asked again, as their call moved to days they never answered for (ADR 0260). Their own
+  // invite for a day they'd said yes to then goes out afresh, so the old Yes doesn't stand on it. Cleared by their answer.
+  `ALTER TABLE offers ADD COLUMN IF NOT EXISTS asked_again_at timestamptz;`,
 ]
 
 export const CREW: Module = { versionTable: 'crew_schema_version', migrations: MIGRATIONS }

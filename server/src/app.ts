@@ -90,6 +90,10 @@ import { WhatsAppSender } from './whatsapp/sender.ts'
 import { registerQuoteEmailRoutes } from './finance/email-routes.ts'
 import { QuoteWatch } from './finance/quote-watch.ts'
 import { registerAcceptRoutes } from './finance/accept-routes.ts'
+import { registerEarningsRoutes } from './finance/earnings.ts'
+import { registerDamageRoutes } from './finance/damage.ts'
+import { registerDamageEmailRoutes } from './finance/damage-email.ts'
+import { registerOrderRoutes } from './subhire/order-pdf.ts'
 import { registerStatusRoutes, Status, type OutsideLooks } from './status.ts'
 import { registerTrackerRoutes } from './trackers/routes.ts'
 import { registerPrinterRoutes, type PrinterOptions } from './printer/routes.ts'
@@ -787,6 +791,12 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   registerWhatsAppRoutes(app, { whatsapp, answers: new WhatsAppAnswers(db, whatsapp, { onChange: changed, log: app.log }) })
   // The client accepts a quote on its own link (ADR 0121), while the office has it on.
   registerAcceptRoutes(app, db, { onChange: () => void poke(), logo: () => readLogo(db.reads, documents) })
+  // What each product has earned from hire (ADR 0249), for whoever sees money.
+  registerEarningsRoutes(app, { db })
+  // A job's damage and loss statement as a PDF (ADR 0252), for whoever sees money.
+  registerDamageRoutes(app, { db, files: documents, logo: () => readLogo(db.reads, documents) })
+  registerDamageEmailRoutes(app, { db, mailbox, files: documents, onChange: () => void poke(), logo: () => readLogo(db.reads, documents) })
+  registerOrderRoutes(app, { db, logo: () => readLogo(db.reads, documents) })
   // The public Apply page (ADR 0190): anyone can apply to join the crew, while the office has it on.
   registerJoin(app, db, { onChange: () => void poke(), paymentKey })
   registerPaymentRoutes(app, db, { keys: { current: paymentKey, old: options.paymentOldKeys } })

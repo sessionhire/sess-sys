@@ -244,6 +244,8 @@ a.blk:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 /* Busy in their own calendar (ADR 0044): neutral and hatched, like time blocked out in a calendar, so it reads apart from "unavailable" and is never mistaken for a clash. */
 .plan .item.busy, .plan .code.busy { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--line) 80%, transparent) 0 3px, transparent 3px 7px); box-shadow: inset 0 0 0 1px var(--line); }
 .plan .item.busy b { font-weight: 600; }
+/* The rest guard on a person's day (ADR 0250): amber as something to know, under the work it is about. */
+.plan td > small.rest { display: block; color: var(--warn); font-size: var(--text-hint); margin-top: var(--ds-space-1); }
 .plan .timeline td.clash { background: var(--bad-soft); box-shadow: inset 0 0 0 2px var(--bad); }
 .plan .timeline td.check { background: var(--warn-soft); box-shadow: inset 0 0 0 2px var(--warn); }
 .plan .tag { display: block; margin-bottom: var(--ds-space-1); font-size: var(--text-hint); font-weight: 800; letter-spacing: .05em; text-transform: uppercase; }
@@ -306,7 +308,7 @@ a.blk:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .import .left-out { margin: var(--ds-space-1) 0 0; padding-left: var(--ds-space-5); display: grid; gap: var(--ds-space-2); font-size: var(--text-small); }
 .import .left-out small { display: block; color: var(--muted); overflow-wrap: anywhere; }
 /* Kept in reach above the area tabs while scrolling through what was found; kit from the notes keeps its Add in the same bar (audit, P3). */
-:is(.import, .notes-kit) .bring { position: sticky; bottom: calc(64px + env(safe-area-inset-bottom)); display: grid; gap: var(--ds-space-2); padding: var(--ds-space-3) 0; background: var(--bg); }
+:is(.import, .notes-kit) .bring { position: sticky; bottom: calc(64px + var(--foot-safe)); display: grid; gap: var(--ds-space-2); padding: var(--ds-space-3) 0; background: var(--bg); }
 .import .bring button { width: 100%; }
 
 @media (max-width: 480px) {
@@ -689,6 +691,9 @@ a.blk:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
   .quote-screen .quote-summary .send-state { grid-column: 2; grid-row: 2; }
   .quote-screen .quote-summary .chips { grid-column: 1; grid-row: 2; }
   :root:has(.next-dock [data-draft-send]) .quote-screen .quote-summary .send-now { display: none; }
+  /* With the quote bar at the foot carrying the total and how it stands (ADR 0261), the strip goes up with the page, leaving the
+     lines more of the screen; the chips and the margin are a scroll up. */
+  :root:has(.foot .quote-bar) .quote-screen .quote-summary { position: static; }
 }
 @media (hover: hover) {
   .quote-screen .quote-summary .chip:hover { border-color: var(--warn); }
@@ -736,22 +741,22 @@ a.blk:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .quote-screen .quote-done .hint, .quote-screen .quote-subhead { margin: 0; }
 .quote-screen .quote-subhead { font-size: var(--text-body); font-weight: 600; color: var(--ink); }
 /* Sending by email (ADR 0101): the compose box takes the send row's place, its fields one under the other. */
-.quote-screen .compose { display: grid; gap: var(--ds-space-1); }
-.quote-screen .compose form { display: grid; gap: var(--ds-space-1); }
-.quote-screen .compose .field { margin-top: var(--ds-space-2); }
+:is(.quote-screen, .damage) .compose { display: grid; gap: var(--ds-space-1); }
+:is(.quote-screen, .damage) .compose form { display: grid; gap: var(--ds-space-1); }
+:is(.quote-screen, .damage) .compose .field { margin-top: var(--ds-space-2); }
 /* The email as the client will see it (ADR 0187): drawn by the server, as tall as it is, on its own page colour. */
 .compose .email-frame { display: block; width: 100%; min-height: 320px; border: 1px solid var(--ds-line-subtle); border-radius: var(--ds-radius-panel); background: var(--ds-surface-overlay); }
-.quote-screen .compose input, .quote-screen .compose textarea { width: 100%; }
-.quote-screen .compose textarea { min-height: 11em; line-height: 1.45; }
-.quote-screen .compose .compose-from { margin: 0; }
-.quote-screen .compose .actions { margin-top: var(--ds-space-2); }
-.quote-screen .compose .actions .link.quiet { margin-left: auto; }
+:is(.quote-screen, .damage) .compose input, :is(.quote-screen, .damage) .compose textarea { width: 100%; }
+:is(.quote-screen, .damage) .compose textarea { min-height: 11em; line-height: 1.45; }
+:is(.quote-screen, .damage) .compose .compose-from { margin: 0; }
+:is(.quote-screen, .damage) .compose .actions { margin-top: var(--ds-space-2); }
+:is(.quote-screen, .damage) .compose .actions .link.quiet { margin-left: auto; }
 /* Knowing it went (ADR 0171): a slip in an address, said under the field with the fix one press away; the copy to the sender. */
-.quote-screen .compose .address-slip { margin: 0; }
-.quote-screen .compose label.tick { display: flex; gap: var(--ds-space-3); align-items: center; min-height: 44px; margin-top: var(--ds-space-2); cursor: pointer; }
-.quote-screen .compose label.tick input { width: 22px; height: 22px; flex: none; accent-color: var(--accent); }
-.quote-screen .quote-emails .sent-line { display: flex; gap: var(--ds-space-2); align-items: flex-start; }
-.quote-screen .quote-emails .sent-line svg { flex: none; width: 18px; height: 18px; margin-top: 2px; }
+:is(.quote-screen, .damage) .compose .address-slip { margin: 0; }
+:is(.quote-screen, .damage) .compose label.tick { display: flex; gap: var(--ds-space-3); align-items: center; min-height: 44px; margin-top: var(--ds-space-2); cursor: pointer; }
+:is(.quote-screen, .damage) .compose label.tick input { width: 22px; height: 22px; flex: none; accent-color: var(--accent); }
+.quote-screen .quote-emails .sent-line, .jobs .damage .sent-line { display: flex; gap: var(--ds-space-2); align-items: flex-start; }
+.quote-screen .quote-emails .sent-line svg, .jobs .damage .sent-line svg { flex: none; width: 18px; height: 18px; margin-top: 2px; }
 /* What came back (ADR 0172): a bounce in the app's bad, a delay in amber; a reply, like everything healthy, is quiet. */
 .quote-screen .quote-emails .bad-line { color: var(--bad); }
 .quote-screen .quote-emails .late-line { color: var(--warn); }
@@ -1578,3 +1583,78 @@ dialog.screen-sheet .screen-answer > h3 { margin: 0; font-size: var(--text-pill)
   .wiring-paper .hint, .wiring-paper .wire-runs small, .wiring-paper .wire-notes { color: #444; font-size: 8.5pt; }
   .wiring-paper .warn-line { background: none; color: #000; border: 1pt solid #000; padding: 3pt 5pt; }
 }
+
+/* What else goes with a line's product (ADR 0245): named under it, each a press to add. */
+.quote-screen .accessory-offers { display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--ds-space-3); row-gap: 0; }
+.app .quote-screen .accessory-offers button.link { min-height: 44px; }
+
+/* What goes out with the product being added to the kit (ADR 0245): a tick each, in the form's own column. */
+.app .grid-form fieldset.goes-with { display: grid; gap: var(--ds-space-1); }
+.app .grid-form fieldset.goes-with legend { color: var(--muted); font-size: var(--text-hint); padding: 0; }
+
+/* Another product in a line's place (ADR 0245, step 4): the picker in the open line, and the two links under What side by side. */
+.quote-screen .quote-line > .line-product { display: flex; flex-wrap: wrap; column-gap: var(--ds-space-5); }
+.quote-screen .swap-product { display: grid; gap: var(--ds-space-2); padding: var(--ds-space-3) 0; border-top: 1px solid var(--line); }
+.quote-screen .swap-product > button { justify-self: start; min-height: 44px; }
+/* A job's load weight (ADR 0251): the figure first, the products with no weight folded under it. */
+.jobs .load .load-figure { margin: 0; font-variant-numeric: tabular-nums; }
+.jobs .load .load-unweighed { margin: 0; padding-left: var(--ds-space-4); display: grid; gap: var(--ds-space-1); }
+.jobs .load .load-fit { margin: 0; }
+.jobs .load .load-fit.warn { color: var(--warn); font-weight: 600; }
+.jobs .load .load-unweighed li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--ds-space-2); }
+.jobs .load .load-weigh { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-space-2); }
+.jobs .load .load-weigh input { width: 6em; }
+.jobs .load .load-weigh .alert { flex-basis: 100%; }
+/* A job's damage and loss (ADR 0252): each line, its state and note under it, its value at the right. */
+.jobs .damage .damage-figure { margin: 0; font-variant-numeric: tabular-nums; }
+.jobs .damage .damage-lines { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--ds-space-2); }
+.jobs .damage .damage-line { display: flex; align-items: baseline; justify-content: space-between; gap: var(--ds-space-3); }
+.jobs .damage .damage-charge { display: flex; flex-direction: column; align-items: flex-end; gap: var(--ds-space-1); text-align: right; }
+.jobs .damage .damage-form { margin-top: var(--ds-space-2); }
+.jobs .damage .damage-value { font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
+/* Photos of damage or loss (ADR 0252, step 2): a small grid under the line, and Add a photo in words. */
+.fault-photos { display: grid; justify-items: start; gap: var(--ds-space-1); margin-top: var(--ds-space-1); }
+.fault-photos .photo-grid { width: 100%; margin-top: 0; grid-template-columns: repeat(auto-fill, minmax(72px, 88px)); }
+
+/* Sub-hire on a job's Kit tab (ADR 0254): a block for each supplier, its order's pill beside its name; the lines of an order's form
+   name, how many and price in a row. */
+:is(.jobs, .warehouse) .subhire .subhire-figure { margin: 0; }
+:is(.jobs, .warehouse) .subhire .subhire-suppliers { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--ds-space-4); }
+:is(.jobs, .warehouse) .subhire .subhire-suppliers > li + li { border-top: 1px solid var(--line); padding-top: var(--ds-space-4); }
+:is(.jobs, .warehouse) .subhire .subhire-supplier { display: grid; gap: var(--ds-space-2); }
+:is(.jobs, .warehouse) .subhire .subhire-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--ds-space-2); }
+:is(.jobs, .warehouse) .subhire .subhire-head h3 { margin: 0; }
+:is(.jobs, .warehouse) .subhire .subhire-what, :is(.jobs, .warehouse) .subhire .subhire-supplier > p { margin: 0; }
+:is(.jobs, .warehouse) .subhire .subhire-differs { display: grid; gap: var(--ds-space-2); justify-items: start; }
+:is(.jobs, .warehouse) .subhire .subhire-differs p { margin: 0; }
+:is(.jobs, .warehouse) .subhire .subhire-lines { display: grid; gap: var(--ds-space-2); }
+:is(.jobs, .warehouse) .subhire .subhire-line { display: grid; grid-template-columns: minmax(0, 1fr) 5rem 8rem; align-items: center; gap: var(--ds-space-2); }
+:is(.jobs, .warehouse) .subhire .subhire-line:not(:has(> label + label)) { grid-template-columns: minmax(0, 1fr) 5rem; }
+.app .subhire .grid-form label.signal { display: flex; align-items: center; font-size: inherit; color: inherit; }
+:is(.jobs, .warehouse) .subhire .grid-form .choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: var(--ds-space-2); }
+:is(.jobs, .warehouse) .subhire .grid-form .choices legend { font-size: var(--text-hint); color: var(--muted); margin-bottom: var(--stack); }
+/* The supplier's kit itself (ADR 0255): where it is on the Sub-hire card, booked in and sent back in a form that works on the pick list too. */
+:is(.jobs, .warehouse) .subhire .subhire-kit { display: grid; gap: var(--ds-space-1); }
+:is(.jobs, .warehouse) .subhire .subhire-kit p { margin: 0; }
+:is(.jobs, .warehouse) .subhire-form .subhire-lines { display: grid; gap: var(--ds-space-2); }
+:is(.jobs, .warehouse) .subhire-form .subhire-line { display: grid; grid-template-columns: minmax(0, 1fr) 5rem; align-items: center; gap: var(--ds-space-2); }
+:is(.jobs, .warehouse) .subhire-form .subhire-line.back { grid-template-columns: minmax(0, 1fr) 5rem 6rem; }
+:is(.jobs, .warehouse) .subhire-form .subhire-line.back .subhire-note { grid-column: 1 / -1; }
+:is(.jobs, .warehouse) .subhire-form .subhire-line small { display: block; }
+.jobs .hired-in .hired-tag { display: inline-block; padding: 0 var(--ds-space-1); border: 1px solid var(--line); border-radius: var(--radius-control); font-size: var(--text-hint); color: var(--muted); }
+.jobs .hired-in > section + section { margin-top: var(--ds-space-3); }
+:is(.jobs, .warehouse) .subhire-form .subhire-line.head small { font-size: var(--text-hint); color: var(--muted); }
+/* A sub-hire over several shows (ADR 0258): its products are added one by one, so each line can be taken off again. */
+:is(.jobs, .warehouse) .subhire .subhire-line:has(> button) { grid-template-columns: minmax(0, 1fr) 5rem 8rem auto; }
+:is(.jobs, .warehouse) .subhire .subhire-line:has(> button):not(:has(> label + label)) { grid-template-columns: minmax(0, 1fr) 5rem auto; }
+/* How it went (ADR 0257): each debrief under who wrote it, its answers a line each across the card. */
+.jobs .debrief .debrief-one { display: grid; gap: var(--ds-space-2); }
+.jobs .debrief .debrief-one + .debrief-one { border-top: 1px solid var(--line); padding-top: var(--ds-space-3); }
+.jobs .debrief .debrief-one p { margin: 0; }
+.jobs .debrief .debrief-answers { grid-template-columns: minmax(0, 1fr); }
+/* Past jobs and what was said of them (ADR 0257, step 2): on a venue's Learnt here and a quote's Last time here, a job each. */
+.jobs .past-debriefs { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--ds-space-4); }
+.jobs .past-debriefs > li { display: grid; gap: var(--ds-space-2); }
+.jobs .past-debriefs > li + li { border-top: 1px solid var(--line); padding-top: var(--ds-space-3); }
+.jobs .past-debriefs .past-debrief-job { margin: 0; font-weight: 600; }
+.jobs .past-debriefs .debrief-one + .debrief-one { border-top: 0; padding-top: 0; }
