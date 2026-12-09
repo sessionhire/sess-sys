@@ -14,6 +14,8 @@ import {
   offerNews,
   PROJECT_STATUSES,
   readsEveryRate,
+  STAGE_LABELS,
+  STAGE_OF,
   roleSeesMoney,
   STOPPED,
   type Notice,
@@ -21,6 +23,8 @@ import {
   type OfferNews,
   type OfferStanding,
   type OfferStatus,
+  type JobStage,
+  type JobStep,
 } from '@sh/shared'
 import type { FastifyInstance, FastifyRequest } from 'fastify'
 import { HAS_EMAIL } from './crew/store.ts'
@@ -65,6 +69,9 @@ import { readingOf } from './reading.ts'
  * payment details changed from someone's link go to directors and the
  * office, who pay ("Aoife Brennan changed their payment details on their own
  * page. Ring them before paying to a new account.").
+ *
+ * A job's stage given to them, or taken off them, is said to them once per hand-over ("Yours now: Quoting on Harbour
+ * Lights, Tue 4 Mar"), however many of the stage's tasks went with it (Colly, 9 December 2026).
  *
  * Their own changes are never news to them, on any device, nor on their
  * private link or in Google Calendar. Noting an answer (`offer.seen`) is
@@ -167,6 +174,18 @@ export async function readNotices(q: Queryable, reader: NoticeReader, rates = tr
     // Only over a change to a job they're on or made: one to something of their own still says so.
     else if (Number(hits[at]!.rank) >= NOTICE_WHY.indexOf('on')) hits[at] = turn
   }
+  // A stage given to them, or taken from them, said to them once per hand-over (Colly, 9 December 2026): the Board gives
+  // each open task of the stage in its own change, which the list would otherwise show once a task.
+  const givings = person ? await stageGivings(q, person, user, own) : []
+  const sayGiven = new Map(givings.map((g) => [g.id, g.say]))
+  const folded = new Set(givings.flatMap((g) => g.folds))
+  for (let i = hits.length - 1; i >= 0; i--) if (folded.has(hits[i]!.id)) hits.splice(i, 1)
+  for (const g of givings) {
+    const given = { id: g.id, rank: NOTICE_WHY.indexOf('you'), about: g.about }
+    const at = hits.findIndex((h) => h.id === g.id)
+    if (at < 0) hits.push(given)
+    else hits[at] = given
+  }
   if (hits.length === 0) return []
   const { rows } = await q.query<Row>(`${SELECT} WHERE m.id = ANY($1::text[]) ORDER BY m.received_at DESC, m.id DESC`, [hits.map((h) => h.id)])
   const byId = new Map(hits.map((h) => [h.id, h]))
@@ -176,7 +195,7 @@ export async function readNotices(q: Queryable, reader: NoticeReader, rates = tr
   return entries.map((e) => {
     const hit = byId.get(e.id)!
     const [entity, ...rest] = hit.about.split(':')
-    const said = toThem.get(e.id)
+    const said = toThem.get(e.id) ?? sayGiven.get(e.id)
     const forYou = told.get(e.id)
     return {
       ...e,
@@ -287,6 +306,69 @@ export async function offerNewsFor(q: Queryable, mutations: readonly string[], p
   )
   for (const c of confirmed) if (!out.has(c.mutation_id)) out.set(c.mutation_id, offerNews({ kind: 'job-confirmed' }, inWords(c.roles), c.project))
   return out
+}
+
+interface Giving {
+  /** The first change of the hand-over, which stands for it. */
+  id: string
+  /** The rest of the hand-over's changes, folded into the first. */
+  folds: string[]
+  about: string
+  say: string
+}
+
+/** Changes by one person to one job's tasks this close together are one hand-over: the Board sends a task at a time. */
+const ONE_HAND_OVER_MS = 2 * 60 * 1000
+
+/**
+ * A job's stage given to this person, or taken from them, by someone else, in the last month (Colly, 9 December 2026: "can a
+ * notification be sent when a job is assigned to them"). Said to them ("Yours now: Quoting on Harbour Lights, Mon 9 Nov"),
+ * once per hand-over however many of the stage's tasks it gave, and opening the job. Read from the history's own changes to
+ * the tasks (ADR 0073, ADR 0144), so nothing new is kept. Taking it themselves, or giving it on, is their own change, and
+ * never news to them.
+ */
+export async function stageGivings(q: Queryable, person: string, user: string | null, own: string[]): Promise<Giving[]> {
+  const { rows } = await q.query<{ id: string; at: string; maker: string; project: string; name: string; step: JobStep; owner: string | null; was: string | null; taker: string | null; starts: string | null }>(
+    `WITH lately AS (
+       SELECT DISTINCT entity_id FROM changes WHERE entity = 'jobStep' AND at > now() - make_interval(days => $3::int)
+     ),
+     given AS (
+       SELECT c.mutation_id AS id, c.at, c.data->>'projectId' AS project, c.data->>'step' AS step, c.data->>'ownerId' AS owner,
+              lag(c.data->>'ownerId') OVER (PARTITION BY c.entity_id ORDER BY c.seq) AS was
+         FROM changes c WHERE c.entity = 'jobStep' AND c.op = 'put' AND c.entity_id IN (SELECT entity_id FROM lately)
+     )
+     SELECT g.id, to_char(m.received_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS at, coalesce(m.user_id, m.client_id, '') AS maker,
+            g.project, p.name, g.step, g.owner, g.was, t.name AS taker,
+            (SELECT to_char(min(ph.start_day), 'YYYY-MM-DD') FROM phases ph WHERE ph.project_id = g.project) AS starts
+       FROM given g JOIN mutations m ON m.id = g.id JOIN projects p ON p.id = g.project LEFT JOIN people t ON t.id = g.owner
+      WHERE g.at > now() - make_interval(days => $3::int) AND g.owner IS DISTINCT FROM g.was AND (g.owner = $4::text OR g.was = $4::text)
+        AND m.status = 'applied' AND NOT ($1::text IS NOT NULL AND m.user_id IS NOT DISTINCT FROM $1::text) AND m.client_id <> ALL($2::text[])
+      ORDER BY m.received_at, m.id`,
+    [user, own, NOTICE_DAYS, person],
+  )
+  const out: (Giving & { key: string; since: number; stages: JobStage[]; to: boolean; taker: string | null; name: string; starts: string | null })[] = []
+  for (const r of rows) {
+    const to = r.owner === person
+    const key = `${r.maker}|${r.project}|${to ? 'to' : `from:${r.owner ?? ''}`}`
+    const at = Date.parse(r.at)
+    const stage = STAGE_OF[r.step]
+    const open = out.findLast((g) => g.key === key)
+    if (open && at - open.since <= ONE_HAND_OVER_MS) {
+      open.folds.push(r.id)
+      if (stage && !open.stages.includes(stage)) open.stages.push(stage)
+      continue
+    }
+    out.push({ id: r.id, folds: [], about: `jobStep:${r.project}.${r.step}`, say: '', key, since: at, stages: stage ? [stage] : [], to, taker: r.taker, name: r.name, starts: r.starts })
+  }
+  return out.map((g) => {
+    const what = `${inWords(g.stages.map((s) => STAGE_LABELS[s]))} on ${g.name}`
+    const say = g.to
+      ? `Yours now: ${what}${g.starts ? `, ${dayLabel(g.starts, irishToday())}` : ''}`
+      : g.taker
+        ? `${what} is with ${g.taker} now`
+        : `${what} is no longer yours`
+    return { id: g.id, folds: g.folds, about: g.about, say }
+  })
 }
 
 interface HandOff {

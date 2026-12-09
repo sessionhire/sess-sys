@@ -207,6 +207,29 @@ describe('notifications', () => {
     expect(NOTICE_ENTITIES).toContain('quote')
   })
 
+  it("tells someone a job's stage is theirs now, once per hand-over, and when it's taken off them, never whoever gave it (Colly, 9 December 2026)", async () => {
+    const { colly, aoife, notices } = await setUp()
+    await colly.send('project.create', { id: 'j6', name: 'Harbour Lights', clientId: null, venueId: null, status: 'enquiry', notes: '' })
+    await colly.send('phase.add', { id: 'show6', projectId: 'j6', name: 'Show', start: '2031-03-04', end: '2031-03-04', venueId: null, notes: '' })
+    // The Board gives each open task of the stage in its own change.
+    for (const step of ['quote', 'confirmed'])
+      expect((await colly.send('jobStep.set', { projectId: 'j6', step, ownerId: 'aoife', by: null } as never)).status).toBe('applied')
+    const given = (await notices(aoife)).notices.filter((n) => (n.about.id === 'j6' && n.why === 'you') || n.about.id.startsWith('j6.'))
+    expect(given.map((n) => [n.said, n.why, n.about])).toEqual([['Yours now: Quoting on Harbour Lights, Tue 4 Mar 2031', 'you', { entity: 'jobStep', id: 'j6.quote' }]])
+    expect(given[0]!.what).toContain('Aoife Byrne')
+    // Whoever gave it isn't told of their own change.
+    expect((await notices(colly)).notices.some((n) => n.said?.includes('Harbour Lights'))).toBe(false)
+
+    for (const step of ['quote', 'confirmed'])
+      expect((await colly.send('jobStep.set', { projectId: 'j6', step, ownerId: null, by: null } as never)).status).toBe('applied')
+    const said = (await notices(aoife)).notices.map((n) => n.said).filter((x) => x?.includes('Harbour Lights'))
+    expect(said).toEqual(['Quoting on Harbour Lights is no longer yours', 'Yours now: Quoting on Harbour Lights, Tue 4 Mar 2031'])
+
+    // Taking it herself is her own change: nothing new for her.
+    await aoife.send('jobStep.set', { projectId: 'j6', step: 'quote', ownerId: 'aoife', by: null } as never)
+    expect((await notices(aoife)).notices.filter((n) => n.said?.includes('Harbour Lights'))).toHaveLength(2)
+  })
+
   it("keeps money's changes from a role that isn't sent money, in notifications and the history (audit of 3 December 2026, S1)", async () => {
     // Proves: staff crew aren't told that a quote was saved, sent or invoiced on a job they're on, nor can read it in the history; a director still is.
     const { app, colly, aoife, notices } = await setUp()
