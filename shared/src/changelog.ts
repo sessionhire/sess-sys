@@ -28,6 +28,13 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.324.0',
+    date: '2026-12-09',
+    title: 'Told when a job is given to you',
+    what: 'When someone gives you a job\'s stage, from the Board or the job\'s page, your notifications now say so to you once: "Yours now: Quoting on Harbour Lights, Tue 4 Mar". It pops up while the app is open, and tapping it opens the job. Before, it came in History\'s words, once for every task in the stage. Whoever had it before is told where it went. Whoever handed it over isn\'t told of their own change. It stays in the app: nobody is emailed or texted.',
+    prs: [],
+  },
+  {
     version: '1.323.1',
     date: '2026-12-09',
     title: 'A quieter mark where the page takes you, and no more jumps',
