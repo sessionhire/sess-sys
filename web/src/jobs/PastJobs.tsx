@@ -6,6 +6,7 @@ import {
   pastJobsLike,
   pastMatchWords,
   pastJobSuggestions,
+  notCharged,
   plural,
   rmsMatched,
   rmsSuggestions,
@@ -44,6 +45,7 @@ export function pastJobLines(view: View, job: JobView, days: number): PastJobLin
     const k = of(l.modelId)
     k.listed += l.qty
     k.subhired += l.subhireQty
+    if (notCharged(l.notes)) k.notCharged = (k.notCharged ?? 0) + l.qty
   }
   const pick = view.moves.pickList(job.id)
   for (const r of pick?.rows ?? []) {

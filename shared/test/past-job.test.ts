@@ -129,6 +129,12 @@ describe('pastJobSuggestions', () => {
   it('leaves out travel and subsistence, which are worked out again', () => {
     expect(lines.some((x) => x.s.what === 'Travel')).toBe(false)
   })
+  it('marks kit added at the pick list and left off the quote, so whoever quotes decides again (Colly, 3 December 2026)', () => {
+    const spare = [{ modelId: 'haze', listed: 1, subhired: 0, wentOut: 1, notCharged: 1 }, { modelId: 'sm58', listed: 6, subhired: 0, wentOut: 6, notCharged: 2 }]
+    const r = pastJobSuggestions({ quoteLines, kit: spare, scanned: true, days: 3, pastDays: 2 }, pricing)
+    expect(r.find((x) => x.s.what === 'Hazer')).toMatchObject({ take: true, s: { qty: 1, note: 'Not charged last time: 1 went out, added at the pick list', beyond: true } })
+    expect(r.find((x) => x.s.what === 'Shure SM58')!.s.note).toBe('4 quoted, 6 went out: 2 added at the pick list, not charged')
+  })
   it('falls back to the kit list when nothing was scanned out', () => {
     const r = pastJobSuggestions({ quoteLines, kit, scanned: false, days: 2, pastDays: 2 }, pricing)
     expect(r.find((x) => x.s.what === 'Shure SM58')!.s.note).toBe('4 quoted, 6 on the kit list')
