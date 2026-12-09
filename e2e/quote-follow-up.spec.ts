@@ -76,7 +76,8 @@ test('the office starts a quote from Quotes, sends it, and puts the job in step 
   await expect(office.getByRole('region', { name: 'Next' }).getByRole('button', { name: 'Generate PDF' })).toBeVisible()
   const onePress = () =>
     office.evaluate(() => [...document.querySelectorAll<HTMLElement>('button.primary, a.button.primary')].filter((b) => b.getClientRects().length > 0).map((b) => b.innerText.trim()))
-  expect(await onePress()).toEqual(['Generate PDF'])
+  // Read once the bar has finished turning: part-way through, its filled button holds both sides' words.
+  await expect.poll(onePress).toEqual(['Generate PDF'])
 
   // Wanted today, it leads Quotes and Home counts it, until it's sent (ADR 0127; audit of the quote flow, finding 7).
   const back = office.url()

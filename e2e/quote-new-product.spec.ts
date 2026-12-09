@@ -44,7 +44,8 @@ for (const [where, width] of [
     await expect(page.locator('.conn')).toHaveText('Up to date')
     const draft = page.getByRole('form', { name: 'Version 1, a draft' })
 
-    await draft.getByRole('button', { name: 'Add kit' }).click()
+    // The one at the foot of the lines: a desk's strip has an Add kit too (ADR 0263), which opens the same way in.
+    await draft.getByRole('group', { name: 'Add to the quote' }).getByRole('button', { name: 'Add kit' }).click()
     const picker = draft.getByRole('combobox', { name: 'Kit to add' })
     const name = `Hazer ${id}`
     await picker.fill(`2 ${name}`)
