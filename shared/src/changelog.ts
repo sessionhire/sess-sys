@@ -28,12 +28,19 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
-    version: '1.324.0',
+    version: '1.325.0',
     date: '2026-12-09',
     title: 'On a desk, the quote has the Edit and Client switch too',
     what: "On a desk the strip that stays at the top of a quote now has a switch, Edit and Client. On Edit, Add kit, Add crew and More sit beside it, always in reach however far down the lines you are, and the card at the side holds the terms. On Client the page is the quote as the client gets it, with who it goes to on the strip and Send, the PDF and Done another way in the card at the side. A quote opens on Edit, as on a phone, and pressing Send from anywhere turns it to Client.",
     prs: [578],
     adrs: [263],
+  },
+  {
+    version: '1.324.0',
+    date: '2026-12-09',
+    title: 'Told when a job is given to you',
+    what: 'When someone gives you a job\'s stage, from the Board or the job\'s page, your notifications now say so to you once: "Yours now: Quoting on Harbour Lights, Tue 4 Mar". It pops up while the app is open, and tapping it opens the job. Before, it came in History\'s words, once for every task in the stage. Whoever had it before is told where it went. Whoever handed it over isn\'t told of their own change. It stays in the app: nobody is emailed or texted.',
+    prs: [580],
   },
   {
     version: '1.323.2',
