@@ -1,3 +1,4 @@
+import { keepFile } from './files.ts'
 import { useState } from 'react'
 import { markSignedOut } from './auth.ts'
 import { size } from './format.ts'
@@ -36,12 +37,7 @@ export function ExportCard() {
       if (!res.ok) return setNote({ ok: false, text: `That didn't work: the server answered ${res.status}. Try again in a minute.` })
       const file = await res.blob()
       const name = /filename="([^"]+)"/.exec(res.headers.get('content-disposition') ?? '')?.[1] ?? 'session-hire.zip'
-      const url = URL.createObjectURL(file)
-      const link = Object.assign(document.createElement('a'), { href: url, download: name })
-      document.body.append(link)
-      link.click()
-      link.remove()
-      setTimeout(() => URL.revokeObjectURL(url), 60_000)
+      await keepFile(new File([file], name, { type: file.type || 'application/zip' }))
       setNote({ ok: true, text: `Downloaded ${name} (${size(file.size)}).` })
     } catch {
       setNote({ ok: false, text: "Couldn't reach the server. Try again when you have signal." })

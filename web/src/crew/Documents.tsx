@@ -1,3 +1,4 @@
+import { keepFile } from '../files.ts'
 import {
   CERTIFICATE_SOON_DAYS,
   certificateFollows,
@@ -117,14 +118,7 @@ async function openFile(doc: DocumentView) {
     throw new Error("Couldn't reach the server. A file opens with signal: try again when you have it.")
   }
   if (!res.ok) throw await refusal(res)
-  const url = URL.createObjectURL(await res.blob())
-  const a = document.createElement('a')
-  a.href = url
-  a.download = documentFileName(doc.person?.name ?? '', doc.title, doc.file.type)
-  document.body.append(a)
-  a.click()
-  a.remove()
-  setTimeout(() => URL.revokeObjectURL(url), 60_000)
+  await keepFile(new File([await res.blob()], documentFileName(doc.person?.name ?? '', doc.title, doc.file.type), { type: doc.file.type }))
 }
 
 /** "Runs out Fri 23 Oct 2026", "Ran out …", or "No expiry", in the tone the certificates use. */

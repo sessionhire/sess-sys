@@ -1,3 +1,4 @@
+import { lookInApp } from '../files.ts'
 import { dayLabel, gmailThreadUrl, likelyAddress, newId, QUOTE_EMAIL_LIMITS, QUOTE_EMAIL_WATCH_DAYS, type QuoteAddressCheck, type QuoteEmail, type QuoteEmailPrefill, type QuoteSendState, type QuoteView } from '@sh/shared'
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { when } from '../format.ts'
@@ -230,7 +231,7 @@ function Compose({ q, start, after, onSent, onCancel, onAgain }: { q: QuoteView;
       )}
       <p className="hint compose-from">
         From {start.from ?? 'the operations mailbox'}, with <b>{start.fileName}</b> attached.{' '}
-        <a href={serverUrl(`/api/quotes/${encodeURIComponent(q.id)}/pdf`)} target="_blank" rel="noopener">
+        <a href={serverUrl(`/api/quotes/${encodeURIComponent(q.id)}/pdf`)} target="_blank" rel="noopener" onClick={lookInApp(serverUrl(`/api/quotes/${encodeURIComponent(q.id)}/pdf`), start.fileName)}>
           Look at the PDF
         </a>
         {draft ? `. Sending marks it sent, as quote ${start.number}, and it then stays as it is.` : '.'}

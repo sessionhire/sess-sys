@@ -1,3 +1,4 @@
+import { keepFile } from '../files.ts'
 import {
   boxConnectUrl,
   firstName,
@@ -44,12 +45,7 @@ export function ShowPackCard({ view, job, phase }: { view: View; job: JobView; p
     const files = showPack(packInput(view, job, phase, { phones, box: address.trim() ? { address, pin } : null }))
     const made = new Date()
     const zip = zipSync(Object.fromEntries(files.map((f) => [f.path, strToU8(f.text)])), { level: 6, mtime: made })
-    const url = URL.createObjectURL(new Blob([zip as BlobPart], { type: 'application/zip' }))
-    const a = document.createElement('a')
-    a.href = url
-    a.download = name
-    a.click()
-    setTimeout(() => URL.revokeObjectURL(url), 1000)
+    void keepFile(new File([zip as BlobPart], name, { type: 'application/zip' }))
     setDone(name)
     setTimeout(() => setDone(undefined), 4000)
   }

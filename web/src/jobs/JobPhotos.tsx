@@ -1,3 +1,4 @@
+import { giveToPhone, saveAsDownload } from '../files.ts'
 import {
   JOB_PHOTO_CAPTION,
   JOB_PHOTO_SIDE,
@@ -265,6 +266,8 @@ async function shareOrSave(p: JobPhotoView, jobName: string, n: number) {
   }
   if (!res.ok) throw await refusal(res)
   const file = new File([await res.blob()], jobPhotoFileName(jobName, p, n), { type: 'image/jpeg' })
+  // Inside the app the phone's own sheet, asked for by the app (Android's web view has none of its own).
+  if (await giveToPhone(file, true)) return
   const phone = matchMedia('(pointer: coarse)').matches
   if (phone && navigator.canShare?.({ files: [file] })) {
     try {
@@ -275,14 +278,7 @@ async function shareOrSave(p: JobPhotoView, jobName: string, n: number) {
       if ((err as { name?: string }).name === 'AbortError') return
     }
   }
-  const url = URL.createObjectURL(file)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = file.name
-  document.body.append(a)
-  a.click()
-  a.remove()
-  setTimeout(() => URL.revokeObjectURL(url), 60_000)
+  saveAsDownload(file)
 }
 
 /**

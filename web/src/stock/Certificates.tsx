@@ -1,3 +1,4 @@
+import { keepFile } from '../files.ts'
 import {
   documentFileName,
   FILE_HEAD_BYTES,
@@ -91,14 +92,7 @@ async function openFile(a: AssetView, c: ItemCertificateView) {
     throw new Error("Couldn't reach the server. A file opens with signal: try again when you have it.")
   }
   if (!res.ok) throw await refusal(res)
-  const url = URL.createObjectURL(await res.blob())
-  const link = document.createElement('a')
-  link.href = url
-  link.download = documentFileName([numberLabel(a), shownName(a.model)].filter(Boolean).join(' '), c.title, c.file.type)
-  document.body.append(link)
-  link.click()
-  link.remove()
-  setTimeout(() => URL.revokeObjectURL(url), 60_000)
+  await keepFile(new File([await res.blob()], documentFileName([numberLabel(a), shownName(a.model)].filter(Boolean).join(' '), c.title, c.file.type), { type: c.file.type }))
 }
 
 /** "Covers this and 11 more", for one that covers a round. */

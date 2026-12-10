@@ -1,3 +1,4 @@
+import { keepText } from '../files.ts'
 import { plural, printerWords, ZPL_LAYOUTS, zplLabels, type ZplLabel, type ZplLayout } from '@sh/shared'
 import { useState } from 'react'
 import { useAccess } from '../role.ts'
@@ -92,12 +93,7 @@ export function ZebraPrint({ labels, file }: { labels: readonly ZplLabel[]; file
     }
   }
   const download = () => {
-    const url = URL.createObjectURL(new Blob(jobs(), { type: 'text/plain' }))
-    const a = document.createElement('a')
-    a.href = url
-    a.download = `${file}.zpl`
-    a.click()
-    setTimeout(() => URL.revokeObjectURL(url), 1000)
+    void keepText(`${file}.zpl`, jobs(), 'text/plain')
   }
   const none = labels.length === 0
   return (

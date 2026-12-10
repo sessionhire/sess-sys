@@ -9,6 +9,7 @@ class AppViewController: CAPBridgeViewController {
         webView?.allowsBackForwardNavigationGestures = true
         bridge?.registerPluginInstance(SignInSheetPlugin())
         bridge?.registerPluginInstance(PagePrintPlugin())
+        bridge?.registerPluginInstance(PhoneFilePlugin())
     }
 }
 
@@ -85,6 +86,53 @@ class PagePrintPlugin: CAPPlugin, CAPBridgedPlugin {
             } else {
                 printer.present(animated: true, completionHandler: done)
             }
+        }
+    }
+}
+
+/// A file the page has in hand (a quote's PDF, a job's document, a certificate, a sheet), given to the phone, which a web
+/// view can't do: it has no downloads, so a document's Open did nothing (the review of web, iPhone and Android,
+/// 10 December 2026). The page asks for it as `PhoneFile.give({ name, type, data })` (web/src/files.ts), the file in
+/// base64. It is written to the app's own temporary folder, the last one cleared first, and the phone's share sheet is
+/// shown for it: Save to Files, Print, Save Image for a photo, or on to a message or mail. Answered when the sheet is put away.
+@objc(PhoneFilePlugin)
+class PhoneFilePlugin: CAPPlugin, CAPBridgedPlugin {
+    let identifier = "PhoneFilePlugin"
+    let jsName = "PhoneFile"
+    let pluginMethods: [CAPPluginMethod] = [
+        CAPPluginMethod(name: "give", returnType: CAPPluginReturnPromise)
+    ]
+
+    @objc func give(_ call: CAPPluginCall) {
+        guard let name = call.getString("name"), let text = call.getString("data"), let data = Data(base64Encoded: text, options: .ignoreUnknownCharacters) else {
+            call.reject("No file to give")
+            return
+        }
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("handed", isDirectory: true)
+        // Only the name's last part: a name is never a path out of the folder.
+        let last = (name as NSString).lastPathComponent
+        let file = folder.appendingPathComponent(last.isEmpty ? "file" : last)
+        do {
+            try? FileManager.default.removeItem(at: folder)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try data.write(to: file, options: .atomic)
+        } catch {
+            call.reject("The phone couldn't take the file")
+            return
+        }
+        DispatchQueue.main.async {
+            guard let screen = self.bridge?.viewController else {
+                call.reject("No screen to show it on")
+                return
+            }
+            let sheet = UIActivityViewController(activityItems: [file], applicationActivities: nil)
+            sheet.completionWithItemsHandler = { _, _, _, _ in call.resolve() }
+            if let pop = sheet.popoverPresentationController {
+                pop.sourceView = screen.view
+                pop.sourceRect = CGRect(x: screen.view.bounds.midX, y: screen.view.bounds.midY, width: 0, height: 0)
+                pop.permittedArrowDirections = []
+            }
+            screen.present(sheet, animated: true)
         }
     }
 }

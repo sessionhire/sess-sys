@@ -1,3 +1,4 @@
+import { keepText } from '../files.ts'
 import { TabPanel, Tabs } from '../Tabs.tsx'
 import { UnitBox } from '../UnitBox.tsx'
 import {
@@ -932,14 +933,7 @@ function periodsTo(today: string): (Period & { key: string })[] {
   return out
 }
 
-function download(name: string, text: string) {
-  const url = URL.createObjectURL(new Blob([text], { type: 'text/csv' }))
-  const a = document.createElement('a')
-  a.href = url
-  a.download = name
-  a.click()
-  setTimeout(() => URL.revokeObjectURL(url), 1000)
-}
+const download = (name: string, text: string) => void keepText(name, text)
 
 function ForTheAccountant({ m }: { m: MoneyView }) {
   const today = useToday()
