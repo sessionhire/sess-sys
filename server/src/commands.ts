@@ -56,6 +56,7 @@ import { rackHandlers } from './stock/racks.ts'
 import { purchaseHandlers } from './purchases/handlers.ts'
 import { applicationHandlers } from './applications/handlers.ts'
 import { useHandlers } from './use/handlers.ts'
+import { pushHandlers } from './push/handlers.ts'
 import { trackerHandlers } from './trackers/handlers.ts'
 import { orderHandlers, supplierHandlers } from './subhire/handlers.ts'
 import { debriefHandlers } from './debriefs/handlers.ts'
@@ -101,6 +102,7 @@ const handlers: { [N in CommandName]: Handler<N> } = {
   ...purchaseHandlers,
   ...applicationHandlers,
   ...useHandlers,
+  ...pushHandlers,
   ...trackerHandlers,
   ...supplierHandlers,
   ...debriefHandlers,

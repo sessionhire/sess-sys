@@ -4,7 +4,7 @@
  * App Store Connect API with the key in the repository's secrets
  * (ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8).
  *
- *   node asc.mjs prepare <dir>   app ID, a fresh distribution certificate
+ *   node asc.mjs prepare <dir>   app ID (with push, ADR 0267), a fresh distribution certificate
  *                                from <dir>/dist.csr and an App Store
  *                                profile, written into <dir>
  *   node asc.mjs cleanup <dir>   deletes that profile and revokes that
@@ -77,6 +77,15 @@ async function prepare(dir) {
     bundle = (await api('POST', '/bundleIds', { data: { type: 'bundleIds', attributes: { identifier: BUNDLE_ID, name: APP_NAME, platform: 'IOS' } } })).data
   } else console.log(`App ID ${BUNDLE_ID} is registered`)
   output('team_id', bundle.attributes.seedId)
+
+  // Push notifications on the app ID (ADR 0267), so the profile made below lets the app be sent them. Turned on once.
+  const caps = await api('GET', `/bundleIds/${bundle.id}/bundleIdCapabilities?limit=50`)
+  if (!caps.data.some((c) => c.attributes.capabilityType === 'PUSH_NOTIFICATIONS')) {
+    console.log('Turning on push notifications for the app ID')
+    await api('POST', '/bundleIdCapabilities', {
+      data: { type: 'bundleIdCapabilities', attributes: { capabilityType: 'PUSH_NOTIFICATIONS' }, relationships: { bundleId: { data: { type: 'bundleIds', id: bundle.id } } } },
+    })
+  } else console.log('Push notifications are on for the app ID')
 
   // The app in App Store Connect: Apple's API can't make it, a person does once.
   const apps = await api('GET', `/apps?filter[bundleId]=${BUNDLE_ID}&limit=10`)

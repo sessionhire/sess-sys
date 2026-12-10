@@ -2,6 +2,7 @@
 import type { MeResponse, StaffUser, StartScreen } from '@sh/shared'
 import { useEffect, useState } from 'react'
 import { askToKeep } from './kept.ts'
+import { forgetPhone, inApp } from './native.ts'
 
 /**
  * Who is using this device, as far as it knows. The app never waits on
@@ -118,6 +119,8 @@ export const signInUrl = (area: string) => `${base}/api/auth/google/start?next=$
 
 /** Needs signal: the server has to forget the session. */
 export async function signOut() {
+  // Before the session goes, while the server still knows whose phone it is (ADR 0267).
+  if (inApp()) await forgetPhone()
   const res = await fetch(`${base}/api/auth/signout`, { method: 'POST', signal: AbortSignal.timeout(8_000) })
   if (!res.ok) throw new Error(`Server answered ${res.status}`)
   set({ status: 'signed-out' })

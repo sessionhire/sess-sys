@@ -57,7 +57,8 @@
     "2666716e4a5a0499",
     "5429a6a81fa3ddab",
     "9bf21a46d64213a9",
-    "701071ab385e5256"
+    "701071ab385e5256",
+    "623979a2775a2a33"
   ],
   "auth_schema_version": [
     "3df666bf3576be6d",
@@ -228,6 +229,9 @@
   ],
   "debriefs_schema_version": [
     "6c00ea701fc812de"
+  ],
+  "push_schema_version": [
+    "9b0b9a099f47e0bf"
   ],
   "erasure_schema_version": [
     "b7f0097eec410d25"
