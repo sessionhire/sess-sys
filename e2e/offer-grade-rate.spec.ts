@@ -72,7 +72,7 @@ for (const width of [390, 1280]) {
     await grade.selectOption({ label: 'Senior' })
     await expect(rate).toHaveValue('300')
     // What that makes the offer is read back beside the fields, and follows them (Colly, 10 December 2026).
-    const offered = picked.getByRole('status', { name: `What ${adam} is offered` })
+    const offered = picked.getByRole('group', { name: `What ${adam} is offered` })
     await expect(offered).toContainText('Adam Jnr is offered')
     await expect(offered).toContainText('€300 a day')
     await rate.fill('')
@@ -90,18 +90,18 @@ for (const width of [390, 1280]) {
     const bridRate = picked.getByRole('textbox', { name: `Day rate for ${brid} €` })
     await expect(bridRate).toHaveValue('300')
     await bridRate.fill('320')
-    await expect(picked.getByRole('status', { name: `What ${brid} is offered` })).toContainText('€320 a day')
+    await expect(picked.getByRole('group', { name: `What ${brid} is offered` })).toContainText('€320 a day')
     // Staff are told no rate, and the line says so where the rate box would be.
     await page.getByRole('combobox', { name: 'Offer to someone else too' }).fill(sam)
     await page.getByRole('option', { name: new RegExp(sam) }).click()
     await expect(picked.getByRole('textbox', { name: `Day rate for ${sam} €` })).toHaveCount(0)
-    await expect(picked.getByRole('status', { name: `What ${sam} is offered` })).toContainText('No rate')
-    await expect(picked.getByRole('status', { name: `What ${sam} is offered` })).toContainText('Staff are paid through payroll')
+    await expect(picked.getByRole('group', { name: `What ${sam} is offered` })).toContainText('No rate')
+    await expect(picked.getByRole('group', { name: `What ${sam} is offered` })).toContainText('Staff are paid through payroll')
     // On a desk each person is one line: the fields, the figure and Take off level with each other.
     if (width >= 1200) {
       const mid = async (l: import('@playwright/test').Locator) => (await l.boundingBox().then((b) => b!.y + b!.height / 2))
       const y = await mid(bridRate)
-      for (const part of [picked.getByRole('combobox', { name: `Grade for ${brid} as ${role}` }), picked.getByRole('status', { name: `What ${brid} is offered` }), picked.getByRole('button', { name: `Take ${brid} off` })])
+      for (const part of [picked.getByRole('combobox', { name: `Grade for ${brid} as ${role}` }), picked.getByRole('group', { name: `What ${brid} is offered` }), picked.getByRole('button', { name: `Take ${brid} off` })])
         expect(Math.abs((await mid(part)) - y)).toBeLessThan(24)
     }
     // Above the call's rate: the margin is said.

@@ -997,11 +997,11 @@ export function OfferForm({ call, crew, onShare }: { call: CallView; crew: CrewV
                   )}
                   {/* What the offer will say they're paid, as it stands: it follows the grade and the rate as they change. */}
                   {offeredTo(p) && (
-                    <output className={`offer-pay${offeredTo(p)!.tone ? ' warn' : ''}`} aria-label={`What ${p.name} is offered`}>
+                    <span className={`offer-pay${offeredTo(p)!.tone ? ' warn' : ''}`} role="group" aria-label={`What ${p.name} is offered`}>
                       <small>{firstName(p)} is offered</small>
                       <b>{offeredTo(p)!.value}</b>
                       {offeredTo(p)!.note && <small>{offeredTo(p)!.note}</small>}
-                    </output>
+                    </span>
                   )}
                 </span>
               )}
@@ -1042,7 +1042,7 @@ export function OfferForm({ call, crew, onShare }: { call: CallView; crew: CrewV
           </p>
           {/* Where they read the rate: the invite leaves it out by rule (events.ts, pageLine), so it isn't looked for there. */}
           {promise.invites && chosen.some((p) => p.kind === 'freelancer' && offeredTo(p)) && (
-            <p className="offer-pending">The calendar invite never names a rate: it sends them to their page, which shows the rate above.</p>
+            <p className="offer-rate-note">The calendar invite never names a rate: it sends them to their page, which shows the rate above.</p>
           )}
           {clashing.length > 0 && !override && !error && (
             <p className="hint warn-line">Tick Offer anyway above first, or take {clashing.length === 1 ? firstName(clashing[0]!) : 'those not free'} off.</p>
