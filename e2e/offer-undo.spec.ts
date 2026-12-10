@@ -72,7 +72,8 @@ test('Undo goes once the wait is over, and the focus with it stays on the panel'
   const form = page.locator('form.offer-form')
   await pickRecord(form, 'Offer to', people.fergal)
   // Held still from the press, so a slow runner's own second can't take one off the count before the jump.
-  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1))
+  // A second on, not a millisecond: by the time the call lands the page's clock may have passed the nearer mark, and it won't go back.
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000))
   await form.getByRole('button', { name: `Offer to ${people.fergal}` }).click()
   const sent = page.getByRole('region', { name: `Offered to ${people.fergal}: what was sent` })
   await expect(sent.locator('.offer-wait p')).toHaveText('It can be undone for 30 seconds.')
