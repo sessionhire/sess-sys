@@ -89,7 +89,9 @@ test('their kit is booked in, goes out and back with the job, and back to them w
   await page.screenshot(shot('subhire-pick'))
 
   // And back from the job.
-  await page.getByRole('button', { name: 'Coming back' }).click()
+  // On a phone the way is changed from the pick bar's More (ADR 0272).
+  await page.getByRole('region', { name: 'Next' }).getByRole('button', { name: 'More' }).click()
+  await page.getByRole('menuitem', { name: 'Coming back' }).click()
   await hired
     .getByRole('article', { name: `${spiider} from ${murt}` })
     .getByRole('button', { name: 'Count back all 7' })

@@ -76,6 +76,12 @@ async function fakeCamera(page: Page) {
 const hold = (page: Page, text: string | null) =>
   page.evaluate((modules) => (window as unknown as { camera: FakeCamera }).camera.show(modules), text ? encode(text, { ecc: 'H', border: 0 }).data : null)
 
+/** One of the rare things behind the pick bar's More on a phone (ADR 0272): the other way, printing, a number typed by hand. */
+async function more(page: Page, item: string) {
+  await page.getByRole('region', { name: 'Next' }).getByRole('button', { name: 'More' }).click()
+  await page.getByRole('menuitem', { name: item }).click()
+}
+
 async function ready(page: Page, hash = '#stock') {
   await page.goto(`/${hash}`)
   await expect(page.locator('.conn')).toHaveText('Up to date')
@@ -174,13 +180,20 @@ test('a pick list: kit found, scanned and counted out, then back with no signal'
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(job)
   await expect(page.locator('.page-sub')).toHaveText(/^Pick list · /)
   await expect(page.locator('.pick-total')).toHaveText('0 of 14 out')
-  // The job page's dock, in the floor's words, in the foot (Move 8 of the sweep of 6 November 2026); the scan box under the top
-  // bar and the dock never cover each other at 390px.
+  // On a phone the foot holds the pick bar (ADR 0272): which way and how far, Scan as the one fill, Add kit and More. The scan
+  // box is out of sight until the camera is on or a number is typed, and the list's own Add kit and Print are the bar's.
   const dock = page.getByRole('region', { name: 'Next' })
-  await expect(dock).toHaveText('Next · Pick kit · 0 of 14 out')
+  await expect(dock.locator('.pick-bar-state')).toHaveText('Going out0 of 14 out')
+  await expect(dock.getByRole('button', { name: 'Scan out' })).toHaveClass(/primary/)
+  await expect(dock.getByRole('button', { name: 'Add kit', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Add kit', exact: true })).toHaveCount(1)
+  await expect(page.getByRole('button', { name: 'Print to pick by hand' })).toHaveCount(0)
+  await expect(page.locator('.scan-dock')).toHaveClass(/away/)
+  // Nothing in the bar runs off a phone's side.
   const apart = async () => {
-    const [scan, foot] = await Promise.all([page.locator('.scan-dock').boundingBox(), dock.boundingBox()])
-    expect(scan!.y + scan!.height).toBeLessThanOrEqual(foot!.y)
+    const foot = await dock.boundingBox()
+    expect(foot!.x).toBeGreaterThanOrEqual(0)
+    expect(foot!.x + foot!.width).toBeLessThanOrEqual(phoneSize.width)
   }
   await apart()
   const speakerRow = pickRow(page, speaker)
@@ -242,7 +255,9 @@ test('a pick list: kit found, scanned and counted out, then back with no signal'
   await hold(page, speakers[1]!)
   await expect(said).toHaveText(`${speakers[1]} ${speaker}: 2 of 2 out.`)
   await expect(page.locator('.pick-total')).toHaveText('All 14 out: ready to load.')
-  await expect(dock).toContainText('All 14 out: ready to load. On the job from')
+  // The answer to the scan is in the bar, with its Undo, where the count was.
+  await expect(dock.getByRole('status', { name: 'Last scan' })).toBeVisible()
+  await expect(dock.getByRole('button', { name: 'Undo' })).toBeVisible()
   // The whole list out while it was open: sparks from the line that says so, once (ADR 0229).
   await expect(page.locator('canvas[aria-hidden="true"]')).toHaveCount(1)
   await apart()
@@ -250,9 +265,9 @@ test('a pick list: kit found, scanned and counted out, then back with no signal'
   await hold(page, null)
   await page.getByRole('button', { name: 'Stop camera' }).click()
   await expect(page.locator('.conn')).toHaveText('Up to date')
-  // The scan box stays under the top bar at the foot of the list.
+  // At the foot of the list the bar, with its Scan, is still in reach.
   await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight))
-  await expect(page.getByLabel('Number or serial')).toBeInViewport()
+  await expect(dock.getByRole('button', { name: 'Scan out' })).toBeInViewport()
 
   // All out, the speakers are folded under what's done; the speaker's page says where it is, and the Stock tab lists the job as all out.
   await page.locator('.pick-done', { has: speakerRow }).locator('summary').click()
@@ -274,7 +289,7 @@ test('a pick list: kit found, scanned and counted out, then back with no signal'
   // Coming back, with no signal.
   await page.getByRole('region', { name: 'Pick lists' }).locator('.job-row', { hasText: job }).click()
   await context.setOffline(true)
-  await page.getByRole('button', { name: 'Coming back' }).click()
+  await more(page, 'Coming back')
   // The mic that wasn't going never went, so it isn't counted as back (ADR 0110).
   await expect(page.locator('.pick-total')).toHaveText('0 back, 14 still out')
   // Back and Missing each a 44 px target, apart, so a gloved tap for one doesn't land on the other (audit, 20 October 2026, finding 40):
@@ -347,7 +362,7 @@ test('a pick list: kit found, scanned and counted out, then back with no signal'
   await expect(speakerRow.locator('.tally .pill')).toHaveCount(0)
   await expect(backRow.locator('.pill')).toHaveCount(0)
   await page.reload()
-  await page.getByRole('button', { name: 'Coming back' }).click()
+  await more(page, 'Coming back')
   await expect(page.locator('.pick-total')).toHaveText('12 back, 2 still out')
 })
 
@@ -548,7 +563,7 @@ test('a pick list printed to pick by hand, then to check back', async ({ browser
   await expect(page.locator('.pick-total')).toHaveText('0 of 10 out')
 
   // Printed: only the sheet is on the paper, with a box to tick, how many, where and the codes, and a line to write on.
-  await page.getByRole('button', { name: 'Print to pick by hand' }).click()
+  await more(page, 'Print to pick by hand')
   await expect.poll(() => page.evaluate(() => (window as unknown as { printed: number }).printed)).toBe(1)
   await page.emulateMedia({ media: 'print' })
   const sheet = page.locator('.pick-sheet')
@@ -590,8 +605,8 @@ test('a pick list printed to pick by hand, then to check back', async ({ browser
   await page.emulateMedia({ media: 'screen' })
 
   // Coming back, it prints what's still out to check off.
-  await page.getByRole('button', { name: 'Coming back' }).click()
-  await page.getByRole('button', { name: 'Print to check back by hand' }).click()
+  await more(page, 'Coming back')
+  await more(page, 'Print to check back by hand')
   await expect.poll(() => page.evaluate(() => (window as unknown as { printed: number }).printed)).toBe(2)
   await page.emulateMedia({ media: 'print' })
   await expect(sheet.locator('.kicker')).toHaveText('Session Hire · coming back')

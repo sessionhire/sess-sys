@@ -55,17 +55,22 @@ interface Props {
 }
 
 /** The button that prints it, with the sheet on the page only while it prints; the browser's own Print gets the same sheet. */
-export function PrintPickList(props: Props) {
+export function PrintPickList(props: Props & { pressRef?: { current: (() => void) | undefined } }) {
   // The sheet is drawn and Print asked for in the press itself (printing.ts): Safari on an iPhone prints only straight from a
   // press, and asked a frame later it did nothing at all (Colly, Kormac, 2 December 2026).
   const { printing, press } = usePrintSheet({ ownPrint: true })
+  // On a phone the press is the pick bar's More (ADR 0272), which asks through this: still in the press itself.
+  const { pressRef } = props
+  if (pressRef) pressRef.current = () => void press()
   return (
     <>
-      <div className="actions print-pick">
-        <button type="button" onClick={() => void press()}>
-          Print to {props.mode === 'out' ? 'pick' : 'check back'} by hand
-        </button>
-      </div>
+      {!pressRef && (
+        <div className="actions print-pick">
+          <button type="button" onClick={() => void press()}>
+            Print to {props.mode === 'out' ? 'pick' : 'check back'} by hand
+          </button>
+        </div>
+      )}
       {printing && createPortal(<PickSheet {...props} />, document.body)}
     </>
   )
