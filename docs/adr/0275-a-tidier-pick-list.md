@@ -45,6 +45,14 @@ name ran 13px off the side of the page.
 - **Left open:** the same head on a job's own page may run off a 320-wide phone at large text in the same way; it
   was fixed here only, where it was measured.
 
+## In the phone apps: the bar is put away while the camera is on
+
+Colly, trying step 2 on the iPhone the same day: the app's bar (mark, search, bell, the way back) sat a band down
+the screen, between the camera's buttons and the list, with the room it keeps for the clock empty above it. While
+the phone's camera is on (`body.native-scan`) the bar is not drawn and the page starts under the camera's
+buttons. This holds wherever the apps scan, not only the pick list: it is the same band. Stop camera brings the
+bar back; the foot's tabs stay. Not seen on a phone before merging.
+
 ## Consequences
 
 - Phone tests press a Whose kit button where they chose from Show, and More for the order.

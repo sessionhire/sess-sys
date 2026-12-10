@@ -174,6 +174,11 @@
 :root { --cam-band: min(42vh, 92vw); }
 html:has(body.native-scan), body.native-scan { background: transparent; }
 body.native-scan #root { position: fixed; inset: var(--cam-band) 0 0 0; overflow-y: auto; overscroll-behavior: contain; background: var(--bg); }
+/* While the camera is on, the app's own bar (the mark, search, the bell, the way back) is put away and the page starts straight
+   under the camera's buttons: the bar sat a whole empty band down the screen, between the camera and what is being scanned
+   (Colly on the iPhone, 10 December 2026). Stop camera brings it back. The space kept for the clock is the band's now. */
+body.native-scan .top { display: none; }
+body.native-scan .app { padding-top: var(--ds-space-3); }
 .cam-band { position: fixed; inset: 0 0 auto 0; height: var(--cam-band); z-index: 4; display: grid; grid-template-rows: 1fr auto; padding-top: env(safe-area-inset-top); }
 .cam-band .frame { justify-self: center; align-self: center; width: min(58vw, calc(var(--cam-band) - 120px)); aspect-ratio: 1; border: 3px solid #fff8; border-radius: var(--radius-tab); pointer-events: none; }
 .cam-band .frame[data-read] { animation: scan-read var(--ds-duration-slow) ease-out; }
