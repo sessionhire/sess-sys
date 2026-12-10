@@ -91,6 +91,8 @@ interface Said {
   about?: About
   /** The product whose row a scan counted on, for the list to follow it there. */
   row?: string
+  /** The product that went out though the kit hasn't got it: the answer offers to put it on the kit. */
+  add?: string
 }
 /** An item, by id, or a product counted for a job. */
 type About = string | { projectId: string; modelId: string }
@@ -241,12 +243,14 @@ function Pick({ view, job }: { view: View; job: JobView }) {
       if (row && row.need > 0) text = row.out > row.need ? `${name} out${withIt}: ${row.out} out, and ${job.name} needs ${row.need}.` : `${name}: ${row.out} of ${row.need} out${withIt}.`
       if (other) notes.push(`It was out with ${other}; now it's out with ${job.name}.`)
       if (row && row.lines.length === 0 && !a.model?.isCase)
-        notes.push(`It isn't on the kit for ${job.name}. Add it to the kit, or scan it back in if it isn't going.`)
+        // What to do about it is the buttons beside the answer, where there's one to add it; said in words where there isn't.
+        notes.push(mayAdd ? `It isn't on the kit for ${job.name}.` : `It isn't on the kit for ${job.name}. Scan it back in if it isn't going.`)
       // Out with another job before: undoing puts it back out with that one, as it was.
       const undo: Undo = was
         ? { run: () => record(was.projectId, 'out', { assetId: a.id, modelId: a.modelId }, { undoes: moved }), said: `${name} is out with ${other} again, as it was.` }
         : { run: () => record(job.id, 'in', { assetId: a.id, modelId: a.modelId }, { undoes: moved }), said: `${name} isn't out: it's back in stock.` }
-      return answer(notes.length || (row && row.out > row.need && row.need > 0) ? 'warn' : 'ok', [text, ...notes].join(' '), { undo })
+      const offKit = row && row.lines.length === 0 && !a.model?.isCase
+      return answer(notes.length || (row && row.out > row.need && row.need > 0) ? 'warn' : 'ok', [text, ...notes].join(' '), { undo, add: offKit ? a.modelId : undefined })
     }
 
     if (!was) return answer(found ? 'warn' : 'quiet', [`${name} isn't out, so there's nothing to bring back.`, ...notes].join(' '))
@@ -341,6 +345,8 @@ function Pick({ view, job }: { view: View; job: JobView }) {
     })
     return () => cancelAnimationFrame(frame)
   }, [said?.at])
+  // Scanned out though the kit hasn't got it: the answer offers to put it on, beside its Undo, for as long as that's still so.
+  const offKit = said?.add && mode === 'out' && mayAdd ? pick.rows.find((r) => r.modelId === said.add && r.lines.length === 0 && r.out > 0) : undefined
   const answer = said && (
     <div className="said-row">
       {/* While what it says is still only on this phone, the answer says so too (UX sweep, 6 November 2026, move 3). */}
@@ -356,6 +362,7 @@ function Pick({ view, job }: { view: View; job: JobView }) {
           Report damage<span className="sr-only"> to {said.back.number || 'it'}</span>
         </button>
       )}
+      {offKit && <AddToKit row={offKit} job={job} say={say} />}
       {said.undo && <UndoButton undo={said.undo} about={said.about} say={say} />}
       {said.outOf && <NotInCase key={`out-of-${said.at}`} {...said.outOf} say={say} />}
     </div>
@@ -830,6 +837,42 @@ function useWakeLock(on: boolean) {
 }
 
 /** Takes back the last scan or count, by recording the opposite: what was recorded stays in the history. */
+/**
+ * Puts kit that went out without being on the job's kit onto it, as many as are out, for the whole job, marked as added at
+ * the pick list so the office sees it (Colly, 3 December 2026). Its answer has an Undo, which takes the line off again.
+ */
+function putOnKit(job: JobView, row: PickRow, say: Say) {
+  const id = newId()
+  const name = rowName(row)
+  return {
+    run: () => client.mutate('kit.add', { id, projectId: job.id, phaseId: null, modelId: row.modelId, qty: Math.min(MAX_QTY, row.out), subhireQty: 0, supplier: '', notes: ADDED_AT_PICK }),
+    said: () =>
+      say('ok', `${row.out.toLocaleString('en-IE')} × ${name} on the kit for ${job.name} now.`, {
+        row: row.modelId,
+        undo: { run: () => client.mutate('kit.remove', { id }), said: `${name} is off the kit for ${job.name} again.` },
+      }),
+  }
+}
+
+/** "Add to the kit", beside the answer to a scan of something the kit hasn't got. */
+function AddToKit({ row, job, say }: { row: PickRow; job: JobView; say: Say }) {
+  const { run, error } = useAct()
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => {
+          const put = putOnKit(job, row, say)
+          void run(put.run).then((ok) => ok && put.said())
+        }}
+      >
+        Add to the kit
+      </button>
+      <Refusal error={error} />
+    </>
+  )
+}
+
 function UndoButton({ undo, about, say }: { undo: Undo; about: About | undefined; say: Say }) {
   const { run, error } = useAct()
   return (
@@ -898,7 +941,7 @@ const damagedText = (what: string, usable: boolean, many = false) =>
   `${what} reported damaged: ${usable ? `${many ? 'they' : 'it'} can still go out.` : `can't go out until ${many ? "they're" : "it's"} fixed.`}`
 
 /** What a scan or a tap on the list did, said in the scan line at the top, where the eye already goes. */
-type Say = (tone: Tone, text: string, more?: { back?: AssetView; undo?: Undo; outOf?: OutOfCase; about?: About; row?: string }) => void
+type Say = (tone: Tone, text: string, more?: { back?: AssetView; undo?: Undo; outOf?: OutOfCase; about?: About; row?: string; add?: string }) => void
 
 function Row({ view, row, job, mode, say, mayMove, mayAdd }: { view: View; row: PickRow; job: JobView; mode: Direction; say: Say; mayMove: boolean; mayAdd: boolean }) {
   const name = rowName(row)
@@ -933,7 +976,46 @@ function Row({ view, row, job, mode, say, mayMove, mayAdd }: { view: View; row: 
         row.countedBack > 0 ||
         theirs.length > 0 ||
         (!extra && notInStockList(row))
-  const { split: lines, notes } = rowSplitAndNotes(row)
+  const { split: lines, notes: allNotes } = rowSplitAndNotes(row)
+  // Kit put on at the pick list is tagged as that, with why, and can come off again here while the list is going out (Colly,
+  // 10 December 2026): before, only the office could take it off, on the job's page.
+  const atPick = row.lines.filter((l) => l.notes.trim().startsWith(ADDED_AT_PICK))
+  const notes = allNotes.filter((n) => !n.includes(ADDED_AT_PICK))
+  const takeOff = () => {
+    // With no other line for it, what was scanned out for it isn't going either: each number goes back in stock, as Not going
+    // does. What was counted out stays on the row to be counted back, since a count has no one scan to take back.
+    const sendBack = atPick.length === row.lines.length && mayMove ? row.items.filter((a) => !client.view().moves.outOf(a.id)?.inCase) : []
+    const back = sendBack.map((a) => ({ a, moved: newId(), undoes: client.view().moves.outOf(a.id)?.projectId === job.id ? client.view().moves.outOf(a.id)?.moveId : undefined }))
+    const left = atPick.length === row.lines.length ? row.out - back.length : 0
+    void run(async () => {
+      for (const l of atPick) await client.mutate('kit.remove', { id: l.id })
+      for (const b of back) await record(job.id, 'in', { assetId: b.a.id, modelId: b.a.modelId }, { id: b.moved, undoes: b.undoes })
+    }).then(
+      (ok) =>
+        ok &&
+        say(
+          left ? 'warn' : 'ok',
+          [
+            `${name} is off the kit for ${job.name}.`,
+            back.length ? `${plural(back.length, 'item')} scanned out for it ${back.length === 1 ? 'is' : 'are'} back in stock.` : '',
+            left ? `${left.toLocaleString('en-IE')} still out with the job: count or scan ${left === 1 ? 'it' : 'them'} back if ${left === 1 ? "it isn't" : "they aren't"} going.` : '',
+          ]
+            .filter(Boolean)
+            .join(' '),
+          {
+            row: row.modelId,
+            undo: {
+              run: async () => {
+                for (const l of atPick)
+                  await client.mutate('kit.add', { id: newId(), projectId: job.id, phaseId: l.phaseId, modelId: l.modelId, qty: l.qty, subhireQty: l.subhireQty, supplier: l.supplier, notes: l.notes })
+                for (const b of back) await record(job.id, 'out', { assetId: b.a.id, modelId: b.a.modelId }, { undoes: b.moved })
+              },
+              said: `${name} is on the kit for ${job.name} again.`,
+            },
+          }
+        )
+    )
+  }
   return (
     <article className={`pick-row${done ? ' done' : ''}`} aria-label={name} data-model={row.modelId}>
       <header>
@@ -953,6 +1035,21 @@ function Row({ view, row, job, mode, say, mayMove, mayAdd }: { view: View; row: 
           <b>Note</b> {n}
         </p>
       ))}
+      {atPick.map((l) => {
+        const why = l.notes.trim().slice(ADDED_AT_PICK.length).replace(/^[:,]\s*/, '')
+        return (
+          <p className="pick-note at-pick" key={l.id}>
+            <b>{ADDED_AT_PICK}</b> {[row.lines.length > 1 ? `${l.qty.toLocaleString('en-IE')} of them` : '', why].filter(Boolean).join(': ')}
+          </p>
+        )
+      })}
+      {atPick.length > 0 && mode === 'out' && mayAdd && (
+        <p className="pick-note take-off">
+          <button type="button" className="link" onClick={takeOff}>
+            Take off the kit<span className="sr-only">: {name}</span>
+          </button>
+        </p>
+      )}
       {theirs.map((h) => (
         <p className="pick-note hired-in" key={h.orderId}>
           <span className="hired-tag">{h.supplier}'s</span> Up to {h.qty.toLocaleString('en-IE')} of these are hired in from {h.supplier} on{' '}
@@ -971,11 +1068,10 @@ function Row({ view, row, job, mode, say, mayMove, mayAdd }: { view: View; row: 
           <button
             type="button"
             className="secondary"
-            onClick={() =>
-              void run(() =>
-                client.mutate('kit.add', { id: newId(), projectId: job.id, phaseId: null, modelId: row.modelId, qty: Math.min(MAX_QTY, row.out), subhireQty: 0, supplier: '', notes: ADDED_AT_PICK })
-              ).then((ok) => ok && say('ok', `${row.out.toLocaleString('en-IE')} × ${name} on the kit for ${job.name} now.`))
-            }
+            onClick={() => {
+              const put = putOnKit(job, row, say)
+              void run(put.run).then((ok) => ok && put.said())
+            }}
           >
             Add {row.out > 1 ? `the ${row.out}` : 'it'} to the kit
           </button>
