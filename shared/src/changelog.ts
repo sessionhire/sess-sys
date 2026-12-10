@@ -32,7 +32,7 @@ export const CHANGELOG: readonly Release[] = [
     date: '2026-12-10',
     title: 'Small things the phone apps now do as a browser does',
     what: "Four small fixes from the check of the web, iPhone and Android apps against each other. The screen now stays on while you pick kit in the Android app, as it already did elsewhere. A read label gives a short buzz in the hand in both apps, and so does picking up a card on the Board; before, only Chrome on Android did. On Android, going back from the first screen now steps out to the phone's home screen, as other Android apps do, where it used to do nothing. And the Android app no longer puts its data into the phone's cloud backup. They reach phones with the next build of each app.",
-    prs: [0],
+    prs: [595],
     adrs: [112],
   },
   {
