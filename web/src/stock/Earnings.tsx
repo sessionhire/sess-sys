@@ -1,3 +1,4 @@
+import { keepText } from '../files.ts'
 import {
   byName,
   DEPARTMENT_LABELS,
@@ -189,14 +190,7 @@ function EarningsCard({ view }: { view: View }) {
   )
 }
 
-function download(name: string, text: string) {
-  const url = URL.createObjectURL(new Blob([text], { type: 'text/csv' }))
-  const a = document.createElement('a')
-  a.href = url
-  a.download = name
-  a.click()
-  setTimeout(() => URL.revokeObjectURL(url), 1000)
-}
+const download = (name: string, text: string) => void keepText(name, text)
 
 function EarningRows({ rows }: { rows: readonly Row[] }) {
   const win = useWindowed('earnings', rows, (r) => r.model.id, 64)

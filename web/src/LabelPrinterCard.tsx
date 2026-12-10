@@ -1,3 +1,4 @@
+import { keepText } from './files.ts'
 import { printerWords, type PrinterSetup, type PrinterState } from '@sh/shared'
 import { useState } from 'react'
 import { Confirm, Refusal, useAct } from './act.tsx'
@@ -23,14 +24,7 @@ import { StatusPill } from './StatusPill.tsx'
 
 export const SETUP_GUIDE = 'https://github.com/sessionhire/sess-sys/blob/main/docs/zt411-weblink-setup.md'
 
-const save = (name: string, text: string) => {
-  const url = URL.createObjectURL(new Blob([text], { type: 'text/plain' }))
-  const a = document.createElement('a')
-  a.href = url
-  a.download = name
-  a.click()
-  setTimeout(() => URL.revokeObjectURL(url), 1000)
-}
+const save = (name: string, text: string) => void keepText(name, text, 'text/plain')
 
 export function LabelPrinterCard() {
   const { printer, set } = usePrinter()

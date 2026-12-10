@@ -6,6 +6,8 @@
 	<false/>
 	<key>NSCameraUsageDescription</key>
 	<string>Session Hire uses the camera to read the labels on kit.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Session Hire saves a photo to your library when you choose Save Image.</string>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>

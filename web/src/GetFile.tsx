@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { markSignedOut } from './auth.ts'
+import { giveToPhone, saveAsDownload as save } from './files.ts'
 import { inApp } from './native.ts'
 import { useLate } from './useLate.ts'
 
@@ -61,8 +62,11 @@ export function GetFile({
       if (!res.ok) return setError(`That didn't work: the server answered ${res.status}. Try again in a minute.`)
       const blob = await res.blob()
       const file = new File([blob], fileNameOf(res) ?? name, { type: blob.type || 'application/pdf' })
+      // Inside the iPhone or Android app the app's own part takes it (files.ts): no second press on a slow file, and it
+      // works on Android, whose web view has no share sheet.
+      if (await giveToPhone(file)) return
       if (onPhone() && canShare(file)) return void (await share(file))
-      // Inside the iPhone or Android app a download goes nowhere, so the file opens to look at instead.
+      // A copy of the app from before it could: a download goes nowhere there, so the file opens to look at instead.
       if (inApp()) return void open(href, '_blank')
       save(file)
     } catch {
@@ -120,14 +124,4 @@ function fileNameOf(res: Response): string | undefined {
     }
   }
   return /filename="([^"]+)"/.exec(header)?.[1]
-}
-
-/** Saved as a download, from the file in hand rather than its address, so it isn't made twice. */
-function save(file: File) {
-  const url = URL.createObjectURL(file)
-  const link = Object.assign(document.createElement('a'), { href: url, download: file.name })
-  document.body.append(link)
-  link.click()
-  link.remove()
-  setTimeout(() => URL.revokeObjectURL(url), 60_000)
 }

@@ -1,3 +1,4 @@
+import { lookInApp } from '../files.ts'
 import { newId, QUOTE_EMAIL_LIMITS, type DamageEmailed, type DamageEmailPrefill } from '@sh/shared'
 import { useId, useRef, useState } from 'react'
 import { Icon } from '../Icon.tsx'
@@ -151,7 +152,7 @@ function Compose({
       )}
       <p className="hint compose-from">
         From {start.from ?? 'the operations mailbox'}, with <b>{start.fileName}</b> attached.{' '}
-        <a href={serverUrl(`/api/jobs/${encodeURIComponent(projectId)}/damage.pdf`)} target="_blank" rel="noopener">
+        <a href={serverUrl(`/api/jobs/${encodeURIComponent(projectId)}/damage.pdf`)} target="_blank" rel="noopener" onClick={lookInApp(serverUrl(`/api/jobs/${encodeURIComponent(projectId)}/damage.pdf`), start.fileName)}>
           Look at the PDF
         </a>
       </p>

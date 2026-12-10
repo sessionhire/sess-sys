@@ -1,3 +1,4 @@
+import { keepFile } from '../files.ts'
 import {
   ATTACHMENT_KIND_LABELS,
   ATTACHMENT_KINDS_OF,
@@ -101,14 +102,7 @@ async function openFile(owner: Owner, doc: AttachmentView) {
     throw new Error("Couldn't reach the server. A file opens with signal: try again when you have it.")
   }
   if (!res.ok) throw await refusal(res)
-  const url = URL.createObjectURL(await res.blob())
-  const a = document.createElement('a')
-  a.href = url
-  a.download = documentFileName(owner.name, doc.title, doc.file.type)
-  document.body.append(a)
-  a.click()
-  a.remove()
-  setTimeout(() => URL.revokeObjectURL(url), 60_000)
+  await keepFile(new File([await res.blob()], documentFileName(owner.name, doc.title, doc.file.type), { type: doc.file.type }))
 }
 
 /** The documents card on a venue's, client's or job's page; `hint` says where those for the crew go. */

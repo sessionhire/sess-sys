@@ -1,3 +1,4 @@
+import { keepText } from './files.ts'
 import {
   CONFIDENCE_LABELS,
   DEPARTMENT_LABELS,
@@ -110,14 +111,7 @@ async function checkAll(products: { id: string; name: string; valueCents: number
   })
 }
 
-function download(name: string, text: string) {
-  const url = URL.createObjectURL(new Blob([text], { type: 'text/csv' }))
-  const a = document.createElement('a')
-  a.href = url
-  a.download = name
-  a.click()
-  setTimeout(() => URL.revokeObjectURL(url), 1000)
-}
+const download = (name: string, text: string) => void keepText(name, text)
 
 type Which = 'empty' | 'all'
 

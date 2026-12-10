@@ -1,3 +1,4 @@
+import { keepText } from '../files.ts'
 import {
   labelPayload,
   labelsCsv,
@@ -552,12 +553,7 @@ function PrintRun({ r, caption }: { r: LabelRunView; caption?: string }) {
 /** The whole run as a spreadsheet, made on this device. */
 function ForLabelMaker({ r }: { r: LabelRunView }) {
   const download = () => {
-    const url = URL.createObjectURL(new Blob([labelsCsv(runNumbers(r))], { type: 'text/csv' }))
-    const a = document.createElement('a')
-    a.href = url
-    a.download = `session-hire-labels-${r.firstNumber}-to-${r.lastNumber}.csv`
-    a.click()
-    setTimeout(() => URL.revokeObjectURL(url), 1000)
+    void keepText(`session-hire-labels-${r.firstNumber}-to-${r.lastNumber}.csv`, labelsCsv(runNumbers(r)))
   }
   return (
     <section className="card" aria-label="For a label maker">
