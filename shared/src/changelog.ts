@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.331.0',
+    date: '2026-12-10',
+    title: "A freelancer's calendar invite says the rate",
+    what: "The invite a freelancer gets for a day now names the rate they're offered on its second line (\"The rate offered is €300 a day\"), and once they've said yes, \"Your rate is €300 a day\". It is the same rate their page shows. Staff invites name none, and nor does one where the rate is still to agree or with the office. Only the person's own invite carries it, never the day's shared entry; anyone who can open the company calendar in Google can read it there. Invites already sent for days to come pick it up quietly, with no new email.",
+    prs: [591],
+    adrs: [268],
+  },
+  {
     version: '1.330.0',
     date: '2026-12-10',
     title: 'See what each person is offered before you press Offer',

@@ -482,8 +482,8 @@ test('crew invites: turned on from Admin, with answers from Google on the job pa
   await call.getByRole('button', { name: 'Offer…' }).click()
   await pickRecord(call, 'Offer to', orla)
   await expect(call.locator('.offer-pending')).toHaveText(`Not offered yet. ${orla} doesn't know until you press Offer to ${orla}. Pressing it emails them a calendar invite for each day.`)
-  // And where they read the rate, since the email leaves it out (Colly, 10 December 2026).
-  await expect(call.locator('.offer-rate-note')).toHaveText('The calendar invite never names a rate: it sends them to their page, which shows the rate above.')
+  // And where they read the rate (ADR 0268).
+  await expect(call.locator('.offer-rate-note')).toHaveText('The calendar invite names the rate above, and their page shows it too.')
   await call.getByRole('button', { name: /^Offer to / }).click()
   // And afterwards what did: on its way until the server has written her days, then emailed.
   const offered = page.getByRole('region', { name: `Offered to ${orla}: what was sent` })
