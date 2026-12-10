@@ -39,6 +39,7 @@ import { addKitFromQuote, kitToAdd } from './Kit.tsx'
 import { NotYours } from './Money.tsx'
 import { clientWords, getJson, postJson, useAsked, type Loaded } from './rms.ts'
 import { glideTo } from '../glide.ts'
+import { SearchField } from '../SearchField.tsx'
 
 /**
  * Past quotes from Current RMS (ADR 0078), #jobs/money/current-rms, for
@@ -94,7 +95,7 @@ export function PastQuotesScreen({ view }: { view: View }) {
           Every opportunity read from Current RMS, as it was there: quotes, orders, lost and dead ones. Read only. To read them again, go to{' '}
           <a href="#admin/connections">Admin › Connections</a>.
         </p>
-        <input className="search" type="search" placeholder="Find by number, job, client or venue" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Find a past quote" />
+        <SearchField className="search" type="search" placeholder="Find by number, job, client or venue" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Find a past quote" />
         <p>
           <a href="#jobs/money/current-rms/match">Match them to our jobs ›</a>
         </p>

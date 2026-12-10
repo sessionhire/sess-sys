@@ -4,6 +4,7 @@ import { Refusal, useAct } from '../act.tsx'
 import { Heading } from '../Icon.tsx'
 import { client } from '../sync.ts'
 import { DRAG_TYPE, heldOf, type Held } from './rack-drag.ts'
+import { SearchField } from '../SearchField.tsx'
 
 /**
  * The rack designer's stock list (ADR 0075): ours, with how many are free on
@@ -77,7 +78,7 @@ export function Palette({
       <Heading icon="kit" id="palette-title">
         Kit to build with
       </Heading>
-      <input type="search" value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="Find a product or stock code" aria-label="Find kit" />
+      <SearchField type="search" value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="Find a product or stock code" aria-label="Find kit" />
       <div className="filters" role="group" aria-label="Whose">
         {(
           [

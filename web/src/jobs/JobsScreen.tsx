@@ -87,6 +87,7 @@ import { DepartmentFilter, useJobDepartments } from './Departments.tsx'
 import { HireFields, hireDraftOf, hireTermsOf, placed as placedOnMap, type HireDraft } from './HireFields.tsx'
 import { arrival } from '../arrival.ts'
 import { ClaudeMark } from './Claude.tsx'
+import { SearchField } from '../SearchField.tsx'
 
 /**
  * Jobs (ADR 0007): every job, who it's for, where and when, made of phases.
@@ -217,7 +218,7 @@ function useJobSearch(): [string, (next: string) => void] {
 /** Straight under the title, before the views: finding a job is the first thing most do here. */
 function JobSearch() {
   const [search, setSearch] = useJobSearch()
-  return <input className="search" type="search" placeholder="Find a job, client or venue" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Find" />
+  return <SearchField className="search" type="search" placeholder="Find a job, client or venue" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Find" />
 }
 
 /** Beside the list on a laptop: the new job's form once New job is pressed. Tidying up and kit in the notes live under Menu and Admin, not here (Colly, 10 November 2026). */
@@ -287,7 +288,7 @@ function ClientsScreen({ view }: { view: View }) {
         {clients.length === 0 && <Empty>Add one with New client, at the top, or type a new one into a job.</Empty>}
         {clients.length > 0 && (
           <>
-            <input className="search" type="search" placeholder="Name or contact" value={find} onChange={(e) => setFind(e.target.value)} aria-label="Find a client" />
+            <SearchField className="search" type="search" placeholder="Name or contact" value={find} onChange={(e) => setFind(e.target.value)} aria-label="Find a client" />
             <ListTools name="clients" items={searched} filters={filters} sorts={PLACE_SORTS} choices={choices} onChange={setChoices} shown={shown.length} what="clients" />
           </>
         )}
@@ -394,7 +395,7 @@ function VenuesScreen({ view }: { view: View }) {
         {venues.length === 0 && <Empty>Add one with New venue, at the top, or type a new one into a job.</Empty>}
         {venues.length > 0 && (
           <>
-            <input className="search" type="search" placeholder="Name or address" value={find} onChange={(e) => setFind(e.target.value)} aria-label="Find a venue" />
+            <SearchField className="search" type="search" placeholder="Name or address" value={find} onChange={(e) => setFind(e.target.value)} aria-label="Find a venue" />
             <ListTools name="venues" items={searched} filters={filters} sorts={PLACE_SORTS} choices={choices} onChange={setChoices} shown={shown.length} what="venues" />
           </>
         )}

@@ -65,6 +65,7 @@ import { type Share, SharePanelFor, promptFor } from './Messages.tsx'
 import { AnswerActions, BookedNoActions } from './AnswerActions.tsx'
 import { LeaderboardScreen } from '../Leaderboard.tsx'
 import { glideTo } from '../glide.ts'
+import { SearchField } from '../SearchField.tsx'
 
 /**
  * Ops' crew screen: jobs that need people, the offers out for them, and
@@ -716,7 +717,7 @@ export function CrewScreen() {
               </Fold>
             )}
             {active.length > 0 && (
-              <input
+              <SearchField
                 className="search"
                 type="search"
                 placeholder="Name, phone, email, department or skill"

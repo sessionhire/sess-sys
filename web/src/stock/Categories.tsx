@@ -8,6 +8,7 @@ import { chooseFilter, ListTools, useListChoices } from '../ListTools.tsx'
 import { useAccess } from '../role.ts'
 import { client } from '../sync.ts'
 import { StockViews } from '../Views.tsx'
+import { SearchField } from '../SearchField.tsx'
 
 /**
  * Stock › Categories (#stock/categories, ADR 0265): every category the
@@ -49,7 +50,7 @@ export function CategoriesScreen({ view }: { view: View }) {
         views={<StockViews view={view} current="categories" />}
         lead={
           all.length > 0 && (
-            <input
+            <SearchField
               className="search"
               type="search"
               placeholder="Find a category"

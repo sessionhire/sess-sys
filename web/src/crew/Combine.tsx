@@ -4,6 +4,7 @@ import { Confirm, Refusal, useAct } from '../act.tsx'
 import { Heading } from '../Icon.tsx'
 import { client } from '../sync.ts'
 import { personHref } from './PersonScreen.tsx'
+import { SearchField } from '../SearchField.tsx'
 
 /**
  * Combining people brought in twice (ADR 0055): someone the calendars met
@@ -189,7 +190,7 @@ export function CombineWith({ view, person }: { view: View; person: PersonView }
       {suggested && <p>Looks like {person.name}: {SAME_BECAUSE_WORDS[suggested.because].toLowerCase()}.</p>}
       <label className="field">
         Find them by name or email
-        <input type="search" value={find} onChange={(e) => setFind(e.target.value)} maxLength={200} />
+        <SearchField type="search" value={find} onChange={(e) => setFind(e.target.value)} maxLength={200} />
       </label>
       {wanted.length >= 2 && found.length === 0 && <p className="muted">Nobody else here is called that or has that address.</p>}
       {shown.length > 0 && (

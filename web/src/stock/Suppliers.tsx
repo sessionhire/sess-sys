@@ -30,6 +30,7 @@ import { client } from '../sync.ts'
 import { STOCK, SUPPLIERS } from '../Up.tsx'
 import { useToday } from '../view.ts'
 import { StockViews } from '../Views.tsx'
+import { SearchField } from '../SearchField.tsx'
 
 /**
  * Suppliers (ADR 0253), the first step of sub-hire: Stock › Suppliers lists
@@ -96,7 +97,7 @@ export function SuppliersScreen({ view }: { view: View }) {
         )}
         {suppliers.length > 0 && (
           <>
-            <input
+            <SearchField
               className="search"
               type="search"
               placeholder="Name, contact or what we hire"

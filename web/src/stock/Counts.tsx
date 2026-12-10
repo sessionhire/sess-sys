@@ -37,6 +37,7 @@ import { CountedKit, itemWords, Numbers } from './CountKit.tsx'
 import { LabelOnCount, labelToPut, type Labelled } from './CountLabel.tsx'
 import { Stocktake } from './Stocktake.tsx'
 import { celebrateDone } from '../celebrate.ts'
+import { SearchField } from '../SearchField.tsx'
 
 export { CountPage } from './CountPage.tsx'
 
@@ -476,7 +477,7 @@ function Counting({ view, d }: { view: View; d: CountDraft }) {
           {result.summary.expected ? `${result.summary.found} of ${result.summary.expected} found` : 'No numbered items expected'}
         </p>
         <form className="scan-row" onSubmit={submit}>
-          <input
+          <SearchField
             type="search"
             enterKeyHint="go"
             autoComplete="off"

@@ -71,3 +71,7 @@ html:has(.scan-band) { scroll-padding-top: calc(var(--top-bar, 0px) + var(--scan
   .foot .stock-bar .scan-result { animation: scan-said-in var(--ds-duration-base) var(--ds-ease-emphasized-enter) both; }
 }
 @keyframes scan-said-in { from { opacity: 0; translate: 0 var(--ds-motion-offset-small, 4px); } }
+
+/* In the phone apps the camera's own strip at the top has Stop camera too; with the scan bar in the foot it's the bar's, as in a
+   browser's band, so there's one Stop and it is always in the same place. */
+body:has(.foot .scan-bar) .cam-band .scan-controls > button:last-child { display: none; }

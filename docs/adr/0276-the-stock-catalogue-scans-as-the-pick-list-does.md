@@ -60,3 +60,12 @@ one warehouse app is one too many.
 - The scan bar's and band's styles moved out of the pick list's into `scan.css`, with class names that are no longer the
   pick list's (`scan-bar`, `scan-bar-state`, `scan-band`); the pick list's answers keep theirs.
 - Browser tests of the catalogue camera at phone size go through the bar; the in-page camera is tested at a tablet's width.
+
+## Amendment, 10 December 2026 (1.341.0)
+
+Colly tried it in the iPhone app. Two things changed:
+
+- **The strip of parts lines up under the apps' camera.** It stopped where the app's bar would be, even with the bar put away. On an iPhone that left a gap the height of the clock and island, and the page showed through it. It now stops at the top while the bar is away. It also hears the page scrolling in the app's own box, so it marks the part in view again.
+- **One Stop camera in the apps.** The camera strip's own Stop camera goes while the scan bar has one, as it does in a browser's band.
+- **Every list's search clears in one tap** (`SearchField.tsx`): an × at the field's end once anything is in it. Colly asked for it after a scan had filled the catalogue's search.
+

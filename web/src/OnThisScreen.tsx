@@ -47,10 +47,24 @@ function partsIn(app: Element): Part[] {
 const same = (a: readonly Part[], b: readonly Part[]) =>
   a.length === b.length && a.every((p, i) => p.heading === b[i]!.heading && p.label === b[i]!.label && p.count === b[i]!.count)
 
-/** Where the strip stops under the bar: the bar's own bottom, wherever the bar is held (lower while a new version is waiting). */
+/**
+ * Where the strip stops under the bar: the bar's own bottom, wherever the bar is held (lower while a new version is waiting). With
+ * the bar put away, as the phone apps put it away while their camera is on (ADR 0275), the very top: the bar's place would leave
+ * a gap there with the page showing through it (Colly on the iPhone, 10 December 2026).
+ */
 function underBar(app: Element): number {
   const bar = app.querySelector<HTMLElement>(':scope > .top')
-  return bar ? (parseFloat(getComputedStyle(bar).top) || 0) + bar.offsetHeight : 0
+  return bar && bar.getClientRects().length > 0 ? (parseFloat(getComputedStyle(bar).top) || 0) + bar.offsetHeight : 0
+}
+
+/**
+ * What scrolls the screen: the window, or the app's own box while the phone apps' camera is on, when the page scrolls under it
+ * on its own (stock.css, native-scan).
+ */
+function scroller(): { top: number; height: number; whole: number } {
+  const root = document.getElementById('root')
+  if (root && document.body.classList.contains('native-scan')) return { top: root.scrollTop, height: root.clientHeight, whole: root.scrollHeight }
+  return { top: scrollY, height: innerHeight, whole: document.documentElement.scrollHeight }
 }
 
 /** What stays at the top, the bar and the strip under it, which a part scrolled to has to clear. */
@@ -127,22 +141,26 @@ export function OnThisScreen() {
     const look = () => {
       cancelAnimationFrame(frame)
       frame = requestAnimationFrame(() => {
-        const line = heldBottom(nav.current) + 24
+        // Under the apps' camera the page's own box starts at the band's foot, and the parts are measured from the screen's top.
+        const under = document.body.classList.contains('native-scan') ? (document.getElementById('root')?.getBoundingClientRect().top ?? 0) : 0
+        const line = under + heldBottom(nav.current) + 24
         let at = -1
         parts.forEach((p, i) => {
           const card = p.heading.parentElement ?? p.heading
           if (card.getBoundingClientRect().top <= line) at = i
         })
         // At the very bottom the last part may be too short to reach the bar: it's the one in view.
-        if (innerHeight + scrollY >= document.documentElement.scrollHeight - 2) at = parts.length - 1
+        const s = scroller()
+        if (s.whole > s.height && s.top + s.height >= s.whole - 2) at = parts.length - 1
         setCurrent(at)
       })
     }
     look()
-    addEventListener('scroll', look, { passive: true })
+    // Caught on the way down, so the app's own box scrolling under the apps' camera is heard as well as the window.
+    addEventListener('scroll', look, { passive: true, capture: true })
     addEventListener('resize', look)
     return () => {
-      removeEventListener('scroll', look)
+      removeEventListener('scroll', look, { capture: true })
       removeEventListener('resize', look)
       cancelAnimationFrame(frame)
     }
