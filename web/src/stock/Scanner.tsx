@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { inApp } from '../native.ts'
+import { buzz, inApp } from '../native.ts'
 import { NativeScanner } from './NativeScanner.tsx'
 
 /**
@@ -247,7 +247,7 @@ function PageScanner({ onRead, onStop, small = false }: { onRead: (code: string)
             if (code && alive) {
               if (!recent.has(code)) {
                 setRead({ code, at: now })
-                navigator.vibrate?.(60)
+                buzz(60)
                 if (soundRef.current) beep()
                 latest.current(code)
               }

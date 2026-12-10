@@ -1,5 +1,6 @@
 import { moved, type JobSteps } from '@sh/shared'
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { buzz } from '../native.ts'
 import { Icon } from '../Icon.tsx'
 
 /**
@@ -207,7 +208,7 @@ export function OrderedList<T>({
       } catch {
         // The pointer may already be gone; the drag still ends on the next up.
       }
-      if (p.touch && !p.grip) navigator.vibrate?.(10)
+      if (p.touch && !p.grip) buzz(10)
       p.lift = lift(el, p.id)
       setDrag({ id: p.id })
       follow(p)

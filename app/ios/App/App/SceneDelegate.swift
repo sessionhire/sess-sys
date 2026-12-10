@@ -10,6 +10,7 @@ class AppViewController: CAPBridgeViewController {
         bridge?.registerPluginInstance(SignInSheetPlugin())
         bridge?.registerPluginInstance(PagePrintPlugin())
         bridge?.registerPluginInstance(PhoneFilePlugin())
+        bridge?.registerPluginInstance(PhoneBodyPlugin())
     }
 }
 
@@ -133,6 +134,40 @@ class PhoneFilePlugin: CAPPlugin, CAPBridgedPlugin {
                 pop.permittedArrowDirections = []
             }
             screen.present(sheet, animated: true)
+        }
+    }
+}
+
+/// The phone's own body, for what a web view can't reach (web/src/native.ts): the screen kept on while kit is picked, so
+/// it isn't unlocked again between scans, and a short buzz in the hand when a label is read, which Apple's web view has
+/// no way to ask for. The screen is let sleep again when the page says so, and whenever the page is loaded afresh.
+@objc(PhoneBodyPlugin)
+class PhoneBodyPlugin: CAPPlugin, CAPBridgedPlugin {
+    let identifier = "PhoneBodyPlugin"
+    let jsName = "PhoneBody"
+    let pluginMethods: [CAPPluginMethod] = [
+        CAPPluginMethod(name: "stayAwake", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "buzz", returnType: CAPPluginReturnPromise)
+    ]
+
+    override func load() {
+        // A page loaded afresh has forgotten it asked: the screen sleeps as the phone is set to.
+        DispatchQueue.main.async { UIApplication.shared.isIdleTimerDisabled = false }
+    }
+
+    @objc func stayAwake(_ call: CAPPluginCall) {
+        let on = call.getBool("on") ?? false
+        DispatchQueue.main.async {
+            UIApplication.shared.isIdleTimerDisabled = on
+            call.resolve()
+        }
+    }
+
+    @objc func buzz(_ call: CAPPluginCall) {
+        let ms = call.getInt("ms") ?? 60
+        DispatchQueue.main.async {
+            UIImpactFeedbackGenerator(style: ms < 30 ? .light : .medium).impactOccurred()
+            call.resolve()
         }
     }
 }

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { buzz } from '../native.ts'
 
 /**
  * Scanning in the iPhone or Android app (ADR 0112): the phone's own barcode
@@ -83,7 +84,7 @@ export function NativeScanner({ onRead, onStop, beep }: { onRead: (code: string)
             lastSeen.set(code, now)
             if (before !== undefined && now - before < GONE_AFTER) continue
             setRead({ code, at: now })
-            navigator.vibrate?.(60)
+            buzz(60)
             if (soundRef.current) beep()
             latest.current(code)
           }

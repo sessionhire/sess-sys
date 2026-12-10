@@ -35,6 +35,7 @@ import {
   vanFitWords,
 } from '@sh/shared'
 import { useEffect, useRef, useState, type FocusEvent, type FormEvent } from 'react'
+import { keepScreenOn } from '../native.ts'
 import { glideTo } from '../glide.ts'
 import { useScanKeys } from '../scanKeys.ts'
 import { act, Refusal, useAct } from '../act.tsx'
@@ -634,22 +635,29 @@ function Brief({ view, job, today }: { view: View; job: JobView; today: string }
 /** Keeps the phone's screen on while kit is being picked, so it isn't unlocked again with gloves on between scans. */
 function useWakeLock(on: boolean) {
   useEffect(() => {
+    if (!on) return
     const lock = (navigator as Navigator & { wakeLock?: { request(type: 'screen'): Promise<{ release(): Promise<void> }> } }).wakeLock
-    if (!on || !lock) return
     let held: { release(): Promise<void> } | undefined
+    let sleep: (() => void) | undefined
     let gone = false
     const take = () => {
-      if (document.visibilityState !== 'visible') return
+      if (!lock || document.visibilityState !== 'visible') return
       // Refused (low battery, or a browser that asks): the screen sleeps as it always did.
       lock.request('screen').then((l) => (gone ? void l.release() : (held = l)), () => undefined)
     }
-    // The lock goes when the page is hidden; take it again on coming back.
-    document.addEventListener('visibilitychange', take)
-    take()
+    // Inside the iPhone or Android app the app keeps the screen on itself (Android's web view can't); a browser is asked.
+    void keepScreenOn().then((off) => {
+      if (off) return gone ? off() : void (sleep = off)
+      if (gone || !lock) return
+      // The lock goes when the page is hidden; take it again on coming back.
+      document.addEventListener('visibilitychange', take)
+      take()
+    })
     return () => {
       gone = true
       document.removeEventListener('visibilitychange', take)
       void held?.release().catch(() => undefined)
+      sleep?.()
     }
   }, [on])
 }
