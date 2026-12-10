@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.331.2',
+    date: '2026-12-10',
+    title: 'Android builds can go to Google Play by themselves',
+    what: "Behind the scenes: when the Android app changes, its new build can now be sent straight to Google Play's Internal testing, as iPhone builds go to TestFlight, with nobody uploading a file by hand. It starts once Google's side has been set up to accept builds from us. Nothing changes for anyone using the app.",
+    prs: [593],
+    adrs: [112, 269],
+  },
+  {
     version: '1.331.1',
     date: '2026-12-10',
     title: 'The Android app is made ready for Google Play',
