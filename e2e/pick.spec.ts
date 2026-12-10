@@ -183,7 +183,7 @@ test('a pick list: kit found, scanned and counted out, then back with no signal'
   // On a phone the foot holds the pick bar (ADR 0272): which way and how far, Scan as the one fill, Add kit and More. The scan
   // box is out of sight until the camera is on or a number is typed, and the list's own Add kit and Print are the bar's.
   const dock = page.getByRole('region', { name: 'Next' })
-  await expect(dock.locator('.pick-bar-state')).toHaveText('Going out0 of 14 out')
+  await expect(dock.locator('.scan-bar-state')).toHaveText('Going out0 of 14 out')
   await expect(dock.getByRole('button', { name: 'Scan out' })).toHaveClass(/primary/)
   await expect(dock.getByRole('button', { name: 'Add kit', exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Add kit', exact: true })).toHaveCount(1)
@@ -294,7 +294,8 @@ test('a pick list: kit found, scanned and counted out, then back with no signal'
   await hold(page, speakers[0]!)
   await expect(said.locator('.item-row p')).toHaveText(`Out with ${job} since today · ${bay}`)
   await hold(page, null)
-  await page.getByRole('button', { name: 'Close' }).click()
+  // On a phone the camera is stopped from the Stock bar, as on the pick list (ADR 0276).
+  await page.getByRole('region', { name: 'Next' }).getByRole('button', { name: 'Stop camera' }).click()
   await expect(page.getByRole('region', { name: 'Pick lists' }).locator('.job-row', { hasText: job })).toContainText('14 of 14 out')
 
   // Coming back, with no signal.

@@ -230,7 +230,7 @@ test('a job on its first day with nothing scanned out is due out, not out, and i
   await expect(page.locator('.job-position').first()).toContainText('Going out')
   // Next counts what's out, as the pick list's own dock does.
   await page.getByRole('region', { name: 'Next' }).getByRole('link', { name: 'Pick kit · 6 to go out' }).click()
-  await expect(page.getByRole('region', { name: 'Next' }).locator('.pick-bar-state')).toHaveText('Due out today0 of 6 out')
+  await expect(page.getByRole('region', { name: 'Next' }).locator('.scan-bar-state')).toHaveText('Due out today0 of 6 out')
   await expect(page.getByRole('group', { name: 'Going out or coming back' })).toHaveCount(0)
   await expect(page.getByRole('heading', { name: 'Kit to go out' })).toBeVisible()
 })

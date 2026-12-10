@@ -30,7 +30,7 @@ import {
   shownName,
   nameWithLength,
 } from '@sh/shared'
-import { useMemo, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Refusal, useAct } from '../act.tsx'
 import { Empty } from '../Empty.tsx'
 import { Fold, ShowAll } from '../Fold.tsx'
@@ -55,6 +55,9 @@ import { ToFinishScreen } from './ToFinish.tsx'
 import { ClaimLabel, LabelsScreen, RunScreen, type ClaimMemory } from './Labels.tsx'
 import { PlaceScreen } from './PlaceScreen.tsx'
 import { CameraScanner, primeSound } from './Scanner.tsx'
+import { BandShut, ScanBar, useScanBand } from './ScanBar.tsx'
+import { PageAction, usePhone } from '../foot.tsx'
+import { inApp } from '../native.ts'
 import { ProductScreen } from './ProductScreen.tsx'
 import { VehicleScreen, VehiclesScreen } from './Vehicles.tsx'
 import { PlanScreen } from '../jobs/PlanScreen.tsx'
@@ -318,6 +321,13 @@ function StockCard({ view, current, onSearching }: { view: View; current?: strin
   // The item the camera last read, shown under it while it stays on for the next (audit finding 18).
   const [scanned, setScanned] = useState('')
   const lastRead = camera && scanned ? w.assets.get(scanned) : undefined
+  // On a phone, the pick list's way of scanning (ADR 0276): Scan in the foot's bar, with the answer to the last read over it, and
+  // in a browser the camera a band under the top bar that opens down out of it; the phone apps hold their own camera at the top.
+  const phone = usePhone()
+  const band = useScanBand<HTMLDivElement>(phone && camera && !inApp())
+  /** A code the camera read that isn't an item's, a product's or a new label's: put in the search, and said in the bar. */
+  const [searchedRead, setSearchedRead] = useState('')
+  const searchForm = useRef<HTMLFormElement>(null)
   const justClaimed = claimed && !search.trim() ? w.assets.get(claimed) : undefined
   const matches = (m: ModelView) => {
     const text = `${nameWithLength(m)} ${m.code} ${productCode(m)} ${m.category} ${DEPARTMENT_LABELS[m.department]}`.toLowerCase()
@@ -365,6 +375,7 @@ function StockCard({ view, current, onSearching }: { view: View; current?: strin
     // A cable label's code is its product's stock code (ADR 0095): straight to the product.
     const read = code.trim().toLowerCase()
     const coded = found ? [] : own ? [own] : w.models.filter((m) => m.code && m.code.toLowerCase() === read)
+    setSearchedRead('')
     if (found) {
       setScanned(found.id)
       setSearch('')
@@ -373,15 +384,58 @@ function StockCard({ view, current, onSearching }: { view: View; current?: strin
     } else {
       setScanned('')
       setSearch(code)
+      setSearchedRead(code)
     }
   }
   const closeCamera = () => {
     setCamera(false)
     setScanned('')
+    setSearchedRead('')
   }
+  const switchCamera = () => {
+    if (camera) return closeCamera()
+    primeSound()
+    setCamera(true)
+  }
+  // The camera turned on with the page at its head, where the catalogue's title, views and search are over the band: the page
+  // glides up until the band is held under the top bar, as the apps' camera is held at the top, with the list straight under it.
+  // Scrolled into the list already, the band is held there from the start, and the page stays.
+  const banded = phone && camera && !inApp()
+  useEffect(() => {
+    const el = band.ref.current
+    const next = el?.nextElementSibling
+    if (!banded || !el || !(next instanceof HTMLElement)) return
+    const held = parseFloat(getComputedStyle(el).top) || 0
+    if (el.getBoundingClientRect().top > held + 2) glideTo(next, { block: 'start' })
+  }, [banded])
+  // On a phone a read that asks for more brings the page to it, under the camera: a new label to what it's on, a code that only
+  // the search can place to what the search finds. The answer is in the bar; this is where to act on it.
+  useEffect(() => {
+    if (!phone || !camera || !(unclaimed || searchedRead)) return
+    const frame = requestAnimationFrame(() => {
+      const to = (unclaimed && document.querySelector<HTMLElement>('.app.warehouse form.claim')) || searchForm.current
+      if (to) glideTo(to, { block: 'start', mark: to })
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [phone, camera, unclaimed, searchedRead])
+  // What the bar says about the last read, on a phone with the camera on.
+  const answer = !phone || !camera ? undefined : lastRead ? (
+    <ScanResult>
+      <ItemRow view={view} a={lastRead} />
+    </ScanResult>
+  ) : justClaimed ? (
+    <ScanResult key={`added-${justClaimed.id}`}>
+      Added <a href={`#stock/item/${justClaimed.id}`}>{justClaimed.number}</a> ({shownName(justClaimed.model) ?? 'an item'})
+      {(justClaimed.placeId || justClaimed.caseId) && ` ${atLabel(justClaimed, w)}`}.
+    </ScanResult>
+  ) : unclaimed ? (
+    <ScanResult key={`new-${unclaimed}`}>{mayAdd ? `${unclaimed} isn't on anything yet. Say which product it's on, under the camera.` : `${unclaimed} isn't on an item yet.`}</ScanResult>
+  ) : searchedRead && search === searchedRead ? (
+    <ScanResult key={`read-${searchedRead}`}>{`Read ${searchedRead}. No item has it as its number: what the search finds is under the camera.`}</ScanResult>
+  ) : undefined
 
   return (
-    <section className="card plain" aria-label="Catalogue">
+    <section className="card plain stock-card" aria-label="Catalogue">
       {/* On a phone, a heading of its own, so the strip of parts names it with the day's cards under it (ADR 0033; UX sweep, 6 November
           2026, move 8), with its count once there's one and the copy has arrived, as Home's headed counts have. On a laptop it's the
           column beside them that keeps its place as the page scrolls, unheaded as every list beside a record is, so no strip comes over
@@ -394,7 +448,7 @@ function StockCard({ view, current, onSearching }: { view: View; current?: strin
           <NewProduct view={view} department={department === 'all' ? 'audio' : department} />
         </Fold>
       )}
-      <form role="search" className="scan-row" onSubmit={go}>
+      <form role="search" className="scan-row" onSubmit={go} ref={searchForm}>
         <input
           ref={searchField}
           className="search"
@@ -414,27 +468,36 @@ function StockCard({ view, current, onSearching }: { view: View; current?: strin
           }}
           aria-label="Find"
         />
-        <button
-          type="button"
-          aria-pressed={camera}
-          onClick={() => {
-            if (!camera) primeSound()
-            setCamera(!camera)
-          }}
-        >
-          Scan
-        </button>
+        {/* On a phone Scan is the bar's, in the foot. */}
+        {!phone && (
+          <button type="button" aria-pressed={camera} onClick={switchCamera}>
+            Scan
+          </button>
+        )}
       </form>
-      {camera && <CameraScanner onRead={onRead} onStop={closeCamera} small={!!unclaimed} />}
+      {band.open ? (
+        <div ref={band.ref} className={band.className}>
+          {camera ? <CameraScanner onRead={onRead} onStop={closeCamera} /> : <BandShut />}
+        </div>
+      ) : (
+        camera && <CameraScanner onRead={onRead} onStop={closeCamera} small={!!unclaimed} />
+      )}
+      {phone && (
+        <PageAction>
+          <ScanBar className="stock-bar" scanLabel="Scan a label" camera={camera} onScan={switchCamera}>
+            {answer}
+          </ScanBar>
+        </PageAction>
+      )}
       {/* The item read, on the one item row: whether it's out, missing or can't go out, as well as where it's kept (UX sweep,
-          6 November 2026, move 3). */}
-      {lastRead && (
+          6 November 2026, move 3). On a phone it's in the bar. */}
+      {lastRead && !phone && (
         <ScanResult onClose={closeCamera}>
           <ItemRow view={view} a={lastRead} />
           <p>Scan the next label.</p>
         </ScanResult>
       )}
-      {justClaimed && (
+      {justClaimed && !(phone && camera) && (
         <p className="added" role="status">
           Added <a href={`#stock/item/${justClaimed.id}`}>{justClaimed.number}</a> ({shownName(justClaimed.model) ?? 'an item'})
           {(justClaimed.placeId || justClaimed.caseId) && ` ${atLabel(justClaimed, w)}`}. Scan the next label.
