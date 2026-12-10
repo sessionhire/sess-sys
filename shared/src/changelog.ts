@@ -32,7 +32,7 @@ export const CHANGELOG: readonly Release[] = [
     date: '2026-12-10',
     title: 'Scanning in the Stock catalogue on a phone works as the pick list does',
     what: "On a phone, Scan a label is now a button at the foot of the Stock catalogue, as Scan out is on a pick list. In a phone's browser the camera opens as a band under the top bar, the page sliding up so the list sits straight under it, and stays there while you scroll. What you scanned shows in the bar at the foot, where it stays in sight: the item with where it is, a new label with what to do next, or what the search found. The camera band now opens and closes with a smooth move, on the pick list too, rather than jumping.",
-    prs: [],
+    prs: [604],
     adrs: [276],
   },
   {
