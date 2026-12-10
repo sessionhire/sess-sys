@@ -43,9 +43,9 @@ jobs:
       ANDROID_UPLOAD_KEY_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEY_PASSWORD }}
       ANDROID_UPLOAD_KEY_B64: ${{ secrets.ANDROID_UPLOAD_KEY_B64 }}
       # Where to ask Google, and as whom. Names, not secrets: they open nothing without a run on this repository's main.
-      # Empty until the Google side exists; then nothing is sent and the bundle is only offered as a download.
-      PLAY_PROVIDER: ''
-      PLAY_SERVICE_ACCOUNT: ''
+      # Left empty, nothing is sent and the bundle is only offered as a download.
+      PLAY_PROVIDER: projects/645824022557/locations/global/workloadIdentityPools/github/providers/sess-sys
+      PLAY_SERVICE_ACCOUNT: play-upload@sessionhire-play-99477.iam.gserviceaccount.com
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
