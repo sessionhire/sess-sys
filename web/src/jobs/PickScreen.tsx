@@ -35,7 +35,7 @@ import {
   vanFitWords,
 } from '@sh/shared'
 import { useEffect, useRef, useState, type CSSProperties, type FocusEvent, type FormEvent, type ReactNode } from 'react'
-import { keepScreenOn } from '../native.ts'
+import { inApp, keepScreenOn } from '../native.ts'
 import { glideTo } from '../glide.ts'
 import { useScanKeys } from '../scanKeys.ts'
 import { act, Refusal, useAct } from '../act.tsx'
@@ -89,6 +89,8 @@ interface Said {
   outOf?: OutOfCase
   /** What it's about, so it says "Waiting to sync" while what was recorded is still only on this phone (UX sweep, 6 November 2026, move 3). */
   about?: About
+  /** The product whose row a scan counted on, for the list to follow it there. */
+  row?: string
 }
 /** An item, by id, or a product counted for a job. */
 type About = string | { projectId: string; modelId: string }
@@ -217,7 +219,7 @@ function Pick({ view, job }: { view: View; job: JobView }) {
     // so offers the other answer, that it was taken out of that case (audit, 20 October 2026, finding 102).
     const holder = found && fault.assetId && fault.assetId !== a.id ? w.assets.get(fault.assetId) : undefined
     // Every answer from here is about the item scanned.
-    const answer: Say = (tone, text, more) => say(tone, text, { ...more, about: a.id, ...(holder && fault ? { outOf: { item: a, holder, fault } } : {}) })
+    const answer: Say = (tone, text, more) => say(tone, text, { ...more, about: a.id, row: a.modelId, ...(holder && fault ? { outOf: { item: a, holder, fault } } : {}) })
     if (holder) notes.push(`${holder.number || 'The case'}, the case it's kept in, was reported missing; it's marked found since this was in it.`)
     else if (found) notes.push("It was reported missing, so it's marked found.")
     else if (fault && mode === 'out') notes.push(`It's reported ${faultState(fault).toLowerCase()}${fault.note ? `: ${fault.note}` : ''}. Check it before it goes.`)
@@ -299,11 +301,46 @@ function Pick({ view, job }: { view: View; job: JobView }) {
   const reportingDamage = !!said?.back && mode === 'in' && damageAt === said.at
   const boxOut = camera || typing || reportingDamage
   // The bar's presses bring the page to the box at the top, where the camera, the field or the damage form has opened.
+  // On a phone's browser the camera is a band held under the top bar (ADR 0273), as the phone apps hold theirs at the top of the
+  // screen: the list moves under it, and nothing has to be scrolled to. The apps' own band needs no box in the page at all.
+  const band = bar && camera && !reportingDamage && !inApp()
+  const hidden = bar && (camera && inApp() ? !typing && !reportingDamage : !boxOut)
   useEffect(() => {
     if (!bar || !boxOut || !dock.current) return
-    if (typing && !camera && !reportingDamage) return field.current?.focus()
+    if (typing && !reportingDamage) field.current?.focus({ preventScroll: band })
+    if (band || hidden || (typing && !camera && !reportingDamage)) return
     glideTo(dock.current)
   }, [bar, camera, typing, reportingDamage])
+  // What the band holds at the top is the page's to keep clear of: a row glided to stops under it, not behind it.
+  useEffect(() => {
+    const box = dock.current
+    if (!band || !box || typeof ResizeObserver === 'undefined') return
+    const root = document.documentElement
+    const set = () => root.style.setProperty('--pick-band', `${box.offsetHeight}px`)
+    const watch = new ResizeObserver(set)
+    watch.observe(box)
+    set()
+    return () => {
+      watch.disconnect()
+      root.style.removeProperty('--pick-band')
+    }
+  }, [band])
+  // The list follows the scan: the row the scanned item counts on comes into view, only as far as it takes, marked, and its
+  // count shows for a moment that it took. A row that has just folded away under what's done is left there.
+  useEffect(() => {
+    if (!said?.row) return
+    const frame = requestAnimationFrame(() => {
+      const row = [...document.querySelectorAll<HTMLElement>('.pick-list .pick-row')].find((r) => r.dataset.model === said.row)
+      if (!row || !row.getClientRects().length) return
+      glideTo(row, { block: 'nearest', mark: row })
+      const count = row.querySelector<HTMLElement>('.count')
+      if (!count) return
+      count.classList.remove('ticked')
+      void count.offsetWidth
+      count.classList.add('ticked')
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [said?.at])
   const answer = said && (
     <div className="said-row">
       {/* While what it says is still only on this phone, the answer says so too (UX sweep, 6 November 2026, move 3). */}
@@ -407,7 +444,7 @@ function Pick({ view, job }: { view: View; job: JobView }) {
       {/* The scan box stays under the top bar while the list scrolls (audit, 20 October 2026, finding 5), as Jobs' week headings
           do; not while the camera is on, which would cover the list. */}
       {mayMove && (
-        <section className={`card scan-dock${bar ? (boxOut ? '' : ' away') : camera ? '' : ' docked'}`} aria-label="Scan" ref={dock}>
+        <section className={`card scan-dock${bar ? (hidden ? ' away' : band ? ` band${typing ? ' typing' : ''}` : '') : camera ? '' : ' docked'}`} aria-label="Scan" ref={dock}>
           <form className="scan-row" onSubmit={submit}>
             <input
               ref={field}
@@ -861,7 +898,7 @@ const damagedText = (what: string, usable: boolean, many = false) =>
   `${what} reported damaged: ${usable ? `${many ? 'they' : 'it'} can still go out.` : `can't go out until ${many ? "they're" : "it's"} fixed.`}`
 
 /** What a scan or a tap on the list did, said in the scan line at the top, where the eye already goes. */
-type Say = (tone: Tone, text: string, more?: { back?: AssetView; undo?: Undo; outOf?: OutOfCase; about?: About }) => void
+type Say = (tone: Tone, text: string, more?: { back?: AssetView; undo?: Undo; outOf?: OutOfCase; about?: About; row?: string }) => void
 
 function Row({ view, row, job, mode, say, mayMove, mayAdd }: { view: View; row: PickRow; job: JobView; mode: Direction; say: Say; mayMove: boolean; mayAdd: boolean }) {
   const name = rowName(row)
@@ -898,7 +935,7 @@ function Row({ view, row, job, mode, say, mayMove, mayAdd }: { view: View; row: 
         (!extra && notInStockList(row))
   const { split: lines, notes } = rowSplitAndNotes(row)
   return (
-    <article className={`pick-row${done ? ' done' : ''}`} aria-label={name}>
+    <article className={`pick-row${done ? ' done' : ''}`} aria-label={name} data-model={row.modelId}>
       <header>
         <div>
           <b>{name}</b>

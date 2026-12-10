@@ -217,6 +217,17 @@ test('a pick list: kit found, scanned and counted out, then back with no signal'
   await hold(page, speakers[0]!)
   await expect(said).toHaveText(`${speakers[0]} ${speaker}: 1 of 2 out.`)
   await expect(answer).toHaveClass(/ok/)
+  // On a phone's browser the camera is a band held under the top bar (ADR 0273): with the list read to its foot the picture is
+  // still there, over the bar, and nothing in it runs off the side. The list has followed the scan to the speaker's row, whose
+  // count says for a moment that it took.
+  await expect(page.locator('.scan-dock')).toHaveClass(/band/)
+  await expect(speakerRow).toBeInViewport()
+  await expect(speakerRow.locator('.count')).toHaveClass(/ticked/)
+  await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight))
+  await expect(page.locator('.scan-dock video')).toBeInViewport()
+  const [band, foot] = await Promise.all([page.locator('.scan-dock').boundingBox(), dock.boundingBox()])
+  expect(band!.y + band!.height).toBeLessThan(foot!.y)
+  expect(band!.x + band!.width).toBeLessThanOrEqual(phoneSize.width)
   await page.waitForTimeout(1500)
   await expect(page.locator('.pick-total')).toHaveText('1 of 14 out')
   // Out of sight and back again: it's already out.
