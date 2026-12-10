@@ -797,6 +797,22 @@ export function OfferForm({ call, crew, onShare }: { call: CallView; crew: CrewV
     const r = parseEuro(typed)
     return 'reason' in r && r.reason !== undefined ? { reason: r.reason } : { cents: r.cents ?? null }
   }
+  /**
+   * What the offer will say they're paid, read back beside the fields before the press (Colly, 10 December 2026): the rate
+   * as it stands now, typed or worked out, and what that comes to over the call's days. Staff are told no rate, and that's
+   * said too, so a line with no rate box doesn't read as one that's missing. Only for those who read rates.
+   */
+  const offeredTo = (p: PersonView): { value: string; note: string; tone?: 'warn' } | undefined => {
+    if (!seesRates || call.rateHidden || p.rateHidden) return undefined
+    if (p.kind !== 'freelancer') return { value: 'No rate', note: 'Staff are paid through payroll, so nothing sent names one.' }
+    const typed = terms[p.id]?.rate
+    const r = typed === undefined ? { cents: usualRateFor(p) } : parseEuro(typed)
+    if ('reason' in r && r.reason !== undefined) return { value: 'Not a rate yet', note: r.reason, tone: 'warn' }
+    const cents = r.cents ?? null
+    if (cents === null) return { value: 'Rate to agree', note: 'Their page says the rate is to agree, and they can ask for one.' }
+    const days = call.days.length
+    return { value: `${euro(cents)} a day`, note: days > 1 ? `${euro(cents * days)} for all ${days} days.` : '' }
+  }
   const marginOf = (p: PersonView) => {
     if (!seesRates || call.rateHidden || p.rateHidden) return ''
     const set = sentRate(p)
@@ -938,57 +954,66 @@ export function OfferForm({ call, crew, onShare }: { call: CallView; crew: CrewV
         <ul className="offer-to" aria-label="To offer it to">
           {chosen.map((p) => (
             <li key={p.id}>
-              <span>
+              <Avatar name={p.name} src={photoOf(p)} size="small" />
+              <span className="who">
                 <b>{p.name}</b>
                 <small>{metaOf({ record: p }, true)}</small>
-                {certificateUnknowns(p, needs, call.days, today).map((w) => (
-                  <small key={w} className="warn-line">
-                    {w}
-                  </small>
-                ))}
-                {marginOf(p) && <small className="warn-line">{marginOf(p)}</small>}
-                {inARowOf(p) && <small className="warn-line">{restWarning(firstName(p), inARowOf(p)!, today)}</small>}
-                {shortRestOf(p) && <small className="warn-line">{shortRestWarning(firstName(p), shortRestOf(p)!, today)}</small>}
-                {own.warning(p.id, call.days) && <small className="warn-line">{own.warning(p.id, call.days)}. The offer can still go: it may be something they can move, and they can still say yes.</small>}
-                {(readsGrades || setsRateFor(p)) && (
-                  <span className="offer-terms">
-                    {readsGrades && (
-                      <label>
-                        Grade
-                        <select
-                          aria-label={`Grade for ${p.name} as ${call.role}`}
-                          value={gradeFor(p) ?? ''}
-                          onChange={(e) => setTerm(p, { grade: e.target.value ? (Number(e.target.value) as Grade) : null })}
-                        >
-                          <option value="">Not set</option>
-                          {GRADES.map((g) => (
-                            <option key={g} value={g}>
-                              {GRADE_LABELS[g]}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                    )}
-                    {setsRateFor(p) && (
-                      <label>
-                        Day rate
-                        <UnitBox unit="€" before>
-                          <input
-                            aria-label={`Day rate for ${p.name} €`}
-                            inputMode="decimal"
-                            value={rateTextFor(p)}
-                            placeholder="To agree"
-                            onChange={(e) => setTerm(p, { rate: e.target.value })}
-                          />
-                        </UnitBox>
-                      </label>
-                    )}
-                  </span>
-                )}
               </span>
               <button type="button" className="link quiet" aria-label={`Take ${p.name} off`} onClick={() => (setIds((now) => now.filter((x) => x !== p.id)), setTerms(({ [p.id]: _, ...rest }) => rest), refuse(''), settleRefusals(formRef.current))}>
                 Take off
               </button>
+              {(readsGrades || setsRateFor(p) || offeredTo(p)) && (
+                <span className="offer-terms">
+                  {readsGrades && (
+                    <label>
+                      Grade
+                      <select
+                        aria-label={`Grade for ${p.name} as ${call.role}`}
+                        value={gradeFor(p) ?? ''}
+                        onChange={(e) => setTerm(p, { grade: e.target.value ? (Number(e.target.value) as Grade) : null })}
+                      >
+                        <option value="">Not set</option>
+                        {GRADES.map((g) => (
+                          <option key={g} value={g}>
+                            {GRADE_LABELS[g]}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  )}
+                  {setsRateFor(p) && (
+                    <label>
+                      Day rate
+                      <UnitBox unit="€" before>
+                        <input
+                          aria-label={`Day rate for ${p.name} €`}
+                          inputMode="decimal"
+                          value={rateTextFor(p)}
+                          placeholder="To agree"
+                          onChange={(e) => setTerm(p, { rate: e.target.value })}
+                        />
+                      </UnitBox>
+                    </label>
+                  )}
+                  {/* What the offer will say they're paid, as it stands: it follows the grade and the rate as they change. */}
+                  {offeredTo(p) && (
+                    <span className={`offer-pay${offeredTo(p)!.tone ? ' warn' : ''}`} role="group" aria-label={`What ${p.name} is offered`}>
+                      <small>{firstName(p)} is offered</small>
+                      <b>{offeredTo(p)!.value}</b>
+                      {offeredTo(p)!.note && <small>{offeredTo(p)!.note}</small>}
+                    </span>
+                  )}
+                </span>
+              )}
+              {certificateUnknowns(p, needs, call.days, today).map((w) => (
+                <small key={w} className="warn-line">
+                  {w}
+                </small>
+              ))}
+              {marginOf(p) && <small className="warn-line">{marginOf(p)}</small>}
+              {inARowOf(p) && <small className="warn-line">{restWarning(firstName(p), inARowOf(p)!, today)}</small>}
+              {shortRestOf(p) && <small className="warn-line">{shortRestWarning(firstName(p), shortRestOf(p)!, today)}</small>}
+              {own.warning(p.id, call.days) && <small className="warn-line">{own.warning(p.id, call.days)}. The offer can still go: it may be something they can move, and they can still say yes.</small>}
             </li>
           ))}
         </ul>
@@ -1015,6 +1040,10 @@ export function OfferForm({ call, crew, onShare }: { call: CallView; crew: CrewV
                 `${namesInWords(chosen.map((p) => p.name))} ${chosen.length > 1 ? "don't" : "doesn't"} know until you press ${sendLabel}.`}
             {promise.sentences.map((s) => ` ${s}`).join('')}
           </p>
+          {/* Where they read the rate: the invite leaves it out by rule (events.ts, pageLine), so it isn't looked for there. */}
+          {promise.invites && chosen.some((p) => p.kind === 'freelancer' && offeredTo(p)) && (
+            <p className="offer-rate-note">The calendar invite never names a rate: it sends them to their page, which shows the rate above.</p>
+          )}
           {clashing.length > 0 && !override && !error && (
             <p className="hint warn-line">Tick Offer anyway above first, or take {clashing.length === 1 ? firstName(clashing[0]!) : 'those not free'} off.</p>
           )}

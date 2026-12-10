@@ -29,6 +29,11 @@ same, but the office had no way to say so per person: the only way to pay one of
    through payroll. The offer's `grade` goes with people's grades, so crew are never sent it, their own included.
 5. **The row says it**: an offered person's row on the call shows the grade they're on and the rate when it isn't the
    call's ("at €300").
+6. **The line reads the offer back** (10 December 2026, Colly: "note the rate that will be mailed to the crew"): beside
+   the two fields, what the person is offered as it stands, "€300 a day" and what that comes to over the call's days. It
+   is there for staff too, as "No rate", so a line with no rate box doesn't read as one that's missing; an empty box
+   reads "Rate to agree". The calendar invite never names a rate (it points at their page, which does), and where an
+   invite goes the form says so. On a desk from 1200px the line is one row: who, grade, day rate, the figure, Take off.
 
 Changing a grade or rate on an offer already made is not part of this; a counter still does that.
 
