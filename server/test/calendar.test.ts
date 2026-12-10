@@ -1815,13 +1815,13 @@ describe('crew invites (ADR 0009)', () => {
     // A confirmed job, as before: asked, or told they're booked, by the name they go by. Their page comes second.
     expect(lines('Nissan - Build 1/2', 'niamh@example.com').slice(0, 4)).toEqual([
       'Hi Nim, are you available to work as Audio tech on Sat 2 Mar, call 08:00? Press Yes or No on this invite to let us know.',
-      `Your rate and the details are on your page, where you can answer too: ${link(job.people.niamh)}`,
+      `The rate offered is €250 a day. The details are on your page, where you can answer too: ${link(job.people.niamh)}`,
       '',
       'Job stage: On the job (4 of 5)',
     ])
     expect(lines('Nissan - Build 1/2', 'aoife@example.com').slice(0, 3)).toEqual([
       "Hi Aoife, you're booked as Audio tech on Sat 2 Mar, call 08:00. Here's the info for the day.",
-      `Your rate, the call sheet and the details are on your page: ${link(aoifeId)}`,
+      `Your rate is €250 a day. The call sheet and the details are on your page: ${link(aoifeId)}`,
       '',
     ])
     // The link is said once, at the top: the job's own link, which a freelancer can't open, isn't on their copy at all.
@@ -1835,7 +1835,7 @@ describe('crew invites (ADR 0009)', () => {
     const held = 'HOLD Harbour Lights - Show'
     expect(lines(held, 'niamh@example.com').slice(0, 5)).toEqual([
       'Hi Nim, can you hold Wed 6 Mar for us, to work as LX, call 09:00? Press Yes or No on this invite to let us know.',
-      `Please answer by Mon 4 Mar. Your rate and the details are on your page, where you can answer too: ${link(job.people.niamh)}`,
+      `Please answer by Mon 4 Mar. The rate offered is €300 a day. The details are on your page, where you can answer too: ${link(job.people.niamh)}`,
       '',
       "HOLD means hold the day: the client hasn't said yes yet, so please keep it free. Nothing is booked until they do.",
       'Job stage: Quoting (1 of 5)',
@@ -1850,7 +1850,7 @@ describe('crew invites (ADR 0009)', () => {
     await s.sync()
     expect(lines(held, 'niamh@example.com').slice(0, 2)).toEqual([
       "Thanks Nim, you said yes to LX on Wed 6 Mar, call 09:00. Please hold the day: it isn't booked yet, and we'll confirm it with you.",
-      `Your rate, the call sheet and the details are on your page: ${link(job.people.niamh)}`,
+      `Your rate is €300 a day. The call sheet and the details are on your page: ${link(job.people.niamh)}`,
     ])
     // A rate asked for is with the office: the invite stops asking for a Yes or No, which would settle nothing, and names no figure.
     const conors = copy(held, 'Conor.Walsh@example.ie').description!
@@ -1880,7 +1880,7 @@ describe('crew invites (ADR 0009)', () => {
     await s.sync()
     expect(lines('Harbour Lights - Show', 'niamh@example.com').slice(0, 4)).toEqual([
       "Hi Nim, you're booked as LX on Wed 6 Mar, call 09:00. Here's the info for the day.",
-      `Your rate, the call sheet and the details are on your page: ${link(job.people.niamh)}`,
+      `Your rate is €300 a day. The call sheet and the details are on your page: ${link(job.people.niamh)}`,
       '',
       'Job stage: Planning (2 of 5)',
     ])
@@ -1910,6 +1910,19 @@ describe('crew invites (ADR 0009)', () => {
       'Your rate, the call sheet and the details are on your page: https://app.example/f/abc'
     )
     expect(pageLine({ status: 'confirmed', replyBy: null, staff: true, link: 'https://app.example/f/abc' })).toBe('The call sheet and the details are on your page: https://app.example/f/abc')
+    // The rate is the offer's own, named for a freelancer; none is named while it's to agree, to staff, or while one they asked for is with the office.
+    expect(pageLine({ status: 'offered', replyBy: '2030-03-04', staff: false, link: null, rateCents: 30000 })).toBe('Please answer by Mon 4 Mar. The rate offered is €300 a day.')
+    expect(pageLine({ status: 'offered', replyBy: null, staff: false, link: 'https://app.example/f/abc', rateCents: 27550 })).toBe(
+      'The rate offered is €275.50 a day. The details are on your page, where you can answer too: https://app.example/f/abc'
+    )
+    expect(pageLine({ status: 'offered', replyBy: null, staff: false, link: 'https://app.example/f/abc', rateCents: null })).toBe(
+      'Your rate and the details are on your page, where you can answer too: https://app.example/f/abc'
+    )
+    expect(pageLine({ status: 'confirmed', replyBy: null, staff: false, link: 'https://app.example/f/abc', rateCents: 30000 })).toBe(
+      'Your rate is €300 a day. The call sheet and the details are on your page: https://app.example/f/abc'
+    )
+    expect(pageLine({ status: 'offered', replyBy: null, staff: true, link: 'https://app.example/f/abc', rateCents: 30000 })).toBe('The details are on your page, where you can answer too: https://app.example/f/abc')
+    expect(pageLine({ status: 'countered', replyBy: null, staff: false, link: 'https://app.example/f/abc', rateCents: 30000 })).toBe('To change your answer or see the details, use your page: https://app.example/f/abc')
   })
 
   it('gives someone only asked the short invite until they say yes, and puts the office notes on nothing Google holds', async () => {
@@ -1945,7 +1958,7 @@ describe('crew invites (ADR 0009)', () => {
     expect(copy('niamh@example.com')).toBe(
       [
         'Hi Niamh, are you available to work as Audio tech on Sat 2 Mar, call 08:00? Press Yes or No on this invite to let us know.',
-        `Your rate and the details are on your page, where you can answer too: ${link(job.people.niamh)}`,
+        `The rate offered is €250 a day. The details are on your page, where you can answer too: ${link(job.people.niamh)}`,
         '',
         'Job stage: Going out (3 of 5)',
         '',

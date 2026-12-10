@@ -28,12 +28,20 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
-    version: '1.330.1',
+    version: '1.331.1',
     date: '2026-12-10',
     title: 'The Android app is made ready for Google Play',
     what: "Behind the scenes: the Android app can now be built the way Google Play takes it, signed and numbered, so it can go to testers there as the iPhone app goes to TestFlight. It also opens on the app's own dark screen with the Session Hire mark, as the iPhone app does. Nothing changes for anyone yet; the app reaches Android phones once it is uploaded to Play.",
     prs: [587],
     adrs: [112],
+  },
+  {
+    version: '1.331.0',
+    date: '2026-12-10',
+    title: "A freelancer's calendar invite says the rate",
+    what: "The invite a freelancer gets for a day now names the rate they're offered on its second line (\"The rate offered is €300 a day\"), and once they've said yes, \"Your rate is €300 a day\". It is the same rate their page shows. Staff invites name none, and nor does one where the rate is still to agree or with the office. Only the person's own invite carries it, never the day's shared entry; anyone who can open the company calendar in Google can read it there. Invites already sent for days to come pick it up quietly, with no new email.",
+    prs: [591],
+    adrs: [268],
   },
   {
     version: '1.330.0',

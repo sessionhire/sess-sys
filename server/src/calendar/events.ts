@@ -174,7 +174,7 @@ export function greeting(g: Greeting): string {
   }
   if (g.status === 'confirmed') return `Hi ${g.first}, you're booked as ${what}. Here's the info for the day.`
   if (g.status === 'accepted') return `Thanks ${g.first}, you said yes to ${what}. We'll confirm it with you soon. Here's the info for the day.`
-  // No rate is named on an invite (audit question 5): their page has both.
+  // The rate is named on the next line (pageLine), not in the greeting.
   if (g.status === 'offered' && g.yesBefore)
     return `Hi ${g.first}, we can't agree the rate you asked for, but the offer stands: if you can work as ${what} at the rate offered, say yes on your page.`
   if (g.status === 'offered' && g.rateRefused) return `Hi ${g.first}, we can't agree the rate you asked for, but the offer stands: are you available to work as ${what}? Press Yes or No on this invite to let us know.`
@@ -182,17 +182,23 @@ export function greeting(g: Greeting): string {
 }
 
 /**
- * The second line of a person's own copy (audit of 12 November 2026, finding 10): the day to answer by, and their page,
- * which has what the invite leaves out by rule, their rate and the call's own notes. The way to it was the description's
- * last line, under the crew, the notes and the pick list, and a Yes on the invite is a full acceptance. Staff are paid
- * through payroll, so theirs names no rate. Nothing when there's neither a day to say nor a page to point at.
+ * The second line of a person's own copy (audit of 12 November 2026, finding 10): the day to answer by, their rate, and
+ * their page, which has the call's own notes and the way to answer. The way to it was the description's last line, under
+ * the crew, the notes and the pick list, and a Yes on the invite is a full acceptance.
+ *
+ * The rate is named here since 10 December 2026 (Colly, answering the audit's question 5 with a yes): it is the offer's own
+ * rate, the one their page shows, and only on their own copy, never on the day's shared event. Where none is set yet the
+ * line points at their page for it as before, and a rate they asked for that is with the office names none. Staff are paid
+ * through payroll, so theirs names no rate. Nothing when there's neither a day, a rate nor a page to say.
  */
-export function pageLine(g: { status: string; replyBy: string | null; staff: boolean; link: string | null }): string {
+export function pageLine(g: { status: string; replyBy: string | null; staff: boolean; link: string | null; rateCents?: number | null }): string {
   const by = g.status === 'offered' && g.replyBy ? `Please answer by ${dayLabel(g.replyBy)}.` : ''
-  if (!g.link) return by
+  const asked = g.status === 'offered'
+  const rate = !g.staff && g.status !== 'countered' && g.rateCents !== undefined && g.rateCents !== null ? `${asked ? 'The rate offered is' : 'Your rate is'} ${euro(g.rateCents)} a day.` : ''
+  if (!g.link) return [by, rate].filter(Boolean).join(' ')
   if (g.status === 'countered') return `To change your answer or see the details, use your page: ${g.link}`
-  if (g.status === 'offered') return `${by ? `${by} ` : ''}${g.staff ? 'The details are' : 'Your rate and the details are'} on your page, where you can answer too: ${g.link}`
-  return `${g.staff ? 'The call sheet and the details are' : 'Your rate, the call sheet and the details are'} on your page: ${g.link}`
+  if (asked) return `${[by, rate].filter(Boolean).join(' ')}${by || rate ? ' ' : ''}${g.staff || rate ? 'The details are' : 'Your rate and the details are'} on your page, where you can answer too: ${g.link}`
+  return `${rate ? `${rate} ` : ''}${g.staff || rate ? 'The call sheet and the details are' : 'Your rate, the call sheet and the details are'} on your page: ${g.link}`
 }
 
 const DESCRIPTION_MAX = 8000
@@ -409,6 +415,8 @@ interface CallRow {
     first: string
     knownAs: string | null
     kind: string
+    /** The day rate the offer is made at, as their page shows it; null while it's to agree. */
+    rate: number | null
     email: string | null
     token: string
     /** False on a job brought in from Google Calendar for an offer with no invite of its own (ADR 0157). */
@@ -488,7 +496,7 @@ export async function wantedEvents(
     ? await q.query<CallRow>(
         `SELECT cc.id, cc.project_id, cc.phase_id, cc.role, cc.call_time, cc.needed, cc.start_day::text, cc.end_day::text, cc.reply_by::text,
                 coalesce(json_agg(json_build_object('id', o.id, 'status', o.status, 'days', o.days, 'asked', o.asked, 'refused', o.status = 'offered' AND o.counter_rate_cents IS NOT NULL, 'again', o.status = 'offered' AND o.asked_again_at IS NOT NULL, 'personId', pe.id, 'name', pe.name, 'first', pe.first_name,
-                                                    'knownAs', pe.known_as, 'kind', pe.kind, 'email', pe.email, 'token', pe.link_token,
+                                                    'knownAs', pe.known_as, 'kind', pe.kind, 'rate', o.day_rate_cents, 'email', pe.email, 'token', pe.link_token,
                                                     'own', o.no_own_invite IS NULL)
                                   ORDER BY pe.name, o.id)
                          FILTER (WHERE o.id IS NOT NULL), '[]') AS offers
@@ -664,6 +672,7 @@ export async function wantedEvents(
           // A day to answer by that has gone isn't asked for again.
           replyBy: g.call.reply_by !== null && g.call.reply_by >= today ? g.call.reply_by : null,
           staff: g.offer.kind === 'staff',
+          rateCents: g.offer.rate,
           link: appUrl ? `${appUrl}/f/${g.offer.token}` : null,
         })
         const lead = [hello, page].filter(Boolean).join('\n')
