@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.334.0',
+    date: '2026-12-10',
+    title: 'Links open the phone app',
+    what: "A link to the app tapped in a message or an email now opens the iPhone or Android app, on a phone that has it, instead of the phone's browser: a link to a job goes to that job, and a freelancer's own link opens their page inside the app. The app keeps a freelancer's page once it has been opened, and offers it as Open my page on the sign-in screen, so crew without a company account have a way in. Clients' quote links and the Apply page still open in the browser. iPhones need the next TestFlight build; Android needs one setting from Play Console first. Nothing changes in a browser.",
+    prs: [597],
+    adrs: [271],
+  },
+  {
     version: '1.333.0',
     date: '2026-12-10',
     title: "The camera reads makers' barcodes in a browser too",

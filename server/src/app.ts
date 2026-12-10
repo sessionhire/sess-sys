@@ -26,6 +26,7 @@ import { OfferWaits } from './crew/waits.ts'
 import { registerPeopleImportRoutes } from './crew/import.ts'
 import { registerCrewLinks } from './crew/links.ts'
 import { registerLinkCheck } from './crew/link-check.ts'
+import { registerAppLinks } from './app-links.ts'
 import { registerJoin } from './applications/routes.ts'
 import { CELEBRATE_SCRIPT, COPY_SCRIPT, EGG_SCRIPT, TEXT_SIZE_SCRIPT } from './crew/page.ts'
 import { PHOTOS_SCRIPT } from './crew/photos-page.ts'
@@ -818,6 +819,8 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   registerOrderRoutes(app, { db, logo: () => readLogo(db.reads, documents) })
   // The public Apply page (ADR 0190): anyone can apply to join the crew, while the office has it on.
   registerJoin(app, db, { onChange: () => void poke(), paymentKey })
+  // Links to this address open the phone app (ADR 0271): the two files a phone's maker reads to allow it.
+  registerAppLinks(app)
   registerPaymentRoutes(app, db, { keys: { current: paymentKey, old: options.paymentOldKeys } })
   registerIdentityRoutes(app, db, { keys: { current: paymentKey, old: options.paymentOldKeys } })
   registerSignOutEverywhere(app, db)

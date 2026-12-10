@@ -30,6 +30,19 @@
                 <data android:scheme="com.sessionhire.app" android:host="signed-in" />
             </intent-filter>
 
+            <!-- Links to the app and to a freelancer's own page open the app rather than the browser (ADR 0271), once
+                 Android has checked the address names this app (/.well-known/assetlinks.json on the server). The address
+                 is the one in capacitor.config.ts. -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" />
+                <data android:host="server.letissier.ie" />
+                <data android:path="/" />
+                <data android:pathPrefix="/f/" />
+            </intent-filter>
+
         </activity>
 
         <!-- Notifications (ADR 0270): the mark in the status bar, and the app's own channel for jobs given to you. -->
