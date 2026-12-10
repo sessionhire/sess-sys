@@ -519,6 +519,23 @@ a.blk:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
    Add kit, so the box's and the list's own copies go. */
 .pick .scan-dock.away { position: fixed; inset: 0 auto auto 0; width: 1px; height: 1px; padding: 0; border: 0; overflow: hidden; clip-path: inset(50%); }
 .pick[data-bar] .scan-controls > button:last-child { display: none; }
+/* The camera on, in a phone's browser: a band held under the top bar while the list moves under it (ADR 0273), as the phone apps
+   hold theirs. It is the picture, what was read and the camera's own switches, and no more: the answer is in the bar. The number
+   field stays where a scanner's read lands, out of sight, until Type a number brings it into the band. */
+.pick .scan-dock.band { position: sticky; top: var(--under-top, 0px); z-index: 2; padding: var(--ds-space-2); display: grid; gap: var(--ds-space-2); box-shadow: var(--ds-elevation-menu); }
+.pick .scan-dock.band:not(.typing) .scan-row { position: fixed; inset: 0 auto auto 0; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.pick .scan-dock.band .scanner { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+.pick .scan-dock.band .scanner > :is(.viewfinder, .alert, .zoom) { grid-column: 1 / -1; }
+.pick .scan-dock.band .viewfinder, .pick .scan-dock.band .scanner.small .viewfinder { max-width: none; aspect-ratio: auto; height: clamp(112px, 24vh, 220px); border-radius: var(--radius-tab); }
+.pick .scan-dock.band .viewfinder .frame { inset: 8% auto; left: 50%; aspect-ratio: 1; translate: -50% 0; }
+.pick .scan-dock.band .scan-status { text-align: start; min-height: 0; overflow-wrap: anywhere; }
+.pick .scan-dock.band .scan-controls { flex-wrap: nowrap; }
+/* A screen too short to hold the band, a row and the bar (a phone on its side) lets the band go with the page. */
+@media (max-height: 519px) { .pick .scan-dock.band { position: static; } }
+html:has(.pick .scan-dock.band) { scroll-padding-top: calc(var(--top-bar, 0px) + var(--pick-band, 0px) + var(--ds-space-2)); }
+/* The row a scan counted on says so for a moment in its count: the colour of a thing that took, fading back. */
+.pick .pick-row .count.ticked { animation: pick-ticked 1400ms var(--ds-ease-standard, ease-out); }
+@keyframes pick-ticked { 0%, 55% { color: var(--good); } 100% { color: inherit; } }
 .pick[data-bar] .pick-list > .pick-add { display: none; }
 body:has(.foot .pick-bar) .toaster { inset-block-end: calc(76px + 132px + var(--foot-safe)); }
 .pick .scan-failed, .pick-bar .scan-failed { display: grid; gap: var(--ds-space-2); justify-items: start; }

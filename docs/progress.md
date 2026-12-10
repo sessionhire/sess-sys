@@ -3,6 +3,17 @@
 Newest first. Each entry says what changed, what was checked, and what is
 waiting on someone.
 
+## 10 December 2026: the camera band and the list follows the scan (pick list redesign, step 2 of 4)
+
+In a phone's browser the pick list's camera is a band held under the top bar while the
+list moves under it ([ADR 0273](adr/0273-the-camera-band-and-the-list-follows-the-scan.md)),
+as the phone apps hold theirs. After a scan the list moves to the row it counted on, marks
+it, and the count shows green for a moment.
+
+Checked: the pick, scan, faults, sub-hire, accessories, load and hire handover browser
+tests, and by eye at 390 and at 320 wide with text at 1.3 times. Waiting on Colly: the go
+for step 3 (not on the kit, take off the kit, report damage in the answer).
+
 ## 10 December 2026: the pick bar on a phone (pick list redesign, step 1 of 4)
 
 On a phone, the foot of a job's pick list is the **pick bar**
