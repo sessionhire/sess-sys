@@ -52,6 +52,9 @@ body:has(.foot .scan-bar) .toaster { inset-block-end: calc(76px + 132px + var(--
 @keyframes scan-band-open { from { max-height: 0; padding-block: 0; opacity: 0; overflow: clip; } to { max-height: 340px; overflow: clip; } }
 @keyframes scan-band-shut { from { max-height: var(--band-height, 260px); overflow: clip; } to { max-height: 0; padding-block: 0; margin-block: 0; opacity: 0; overflow: clip; } }
 @keyframes cam-frame-in { from { opacity: 0; scale: .92; } }
+/* A short list (a search that finds two products) still has room under the band for the page to bring the band up to the top bar,
+   so the camera is always where the hand expects it: the box it's in reaches at least the screen's height while it's open. */
+.warehouse .stock-card:has(> .scan-band) { min-height: 100dvh; }
 /* A screen too short to hold the band, a row and the bar (a phone on its side) lets the band go with the page. */
 @media (max-height: 519px) { .warehouse .scan-band { position: static; } }
 html:has(.scan-band) { scroll-padding-top: calc(var(--top-bar, 0px) + var(--scan-band, 0px) + var(--ds-space-2)); }

@@ -435,7 +435,7 @@ function StockCard({ view, current, onSearching }: { view: View; current?: strin
   ) : undefined
 
   return (
-    <section className="card plain" aria-label="Catalogue">
+    <section className="card plain stock-card" aria-label="Catalogue">
       {/* On a phone, a heading of its own, so the strip of parts names it with the day's cards under it (ADR 0033; UX sweep, 6 November
           2026, move 8), with its count once there's one and the copy has arrived, as Home's headed counts have. On a laptop it's the
           column beside them that keeps its place as the page scrolls, unheaded as every list beside a record is, so no strip comes over

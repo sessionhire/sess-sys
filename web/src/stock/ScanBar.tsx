@@ -38,6 +38,8 @@ export function ScanBar({
   children?: ReactNode
 }) {
   const answered = Array.isArray(children) ? children.some(Boolean) : !!children
+  const scan = useRef<HTMLButtonElement>(null)
+  useOneFill(scan)
   return (
     <div className={`scan-bar${className ? ` ${className}` : ''}`} role="region" aria-label="Next">
       {line !== undefined && <span className="scan-bar-line" style={{ '--part': line } as CSSProperties} aria-hidden="true" />}
@@ -49,7 +51,7 @@ export function ScanBar({
         </p>
       )}
       <div className="scan-bar-row">
-        <button type="button" className="primary" onClick={onScan}>
+        <button type="button" className="primary" onClick={onScan} ref={scan}>
           <Icon name={camera ? 'close' : 'scan'} />
           <span>{camera ? 'Stop camera' : scanLabel}</span>
         </button>
@@ -58,6 +60,29 @@ export function ScanBar({
       </div>
     </div>
   )
+}
+
+/**
+ * One red on the screen (ADR 0239): Scan is the filled button while it is the one next thing, and steps down to an outline while
+ * the page shows another (a form opened from the list, a new label's, a report of damage), whose submit is the next thing then.
+ * Looked at as the page changes, before it is painted, so the two are never red together. The class is the button's own, put
+ * back as the other goes.
+ */
+function useOneFill(own: RefObject<HTMLButtonElement | null>) {
+  useEffect(() => {
+    const root = document.getElementById('root') ?? document.body
+    if (typeof MutationObserver === 'undefined') return
+    const look = () => {
+      const button = own.current
+      if (!button) return
+      const other = [...root.querySelectorAll<HTMLElement>('button.primary, a.button.primary')].some((b) => b !== button && b.getClientRects().length > 0)
+      if (button.classList.contains('primary') === other) button.classList.toggle('primary', !other)
+    }
+    const watch = new MutationObserver(look)
+    watch.observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'open', 'hidden'] })
+    look()
+    return () => watch.disconnect()
+  }, [own])
 }
 
 /** How long the band takes to close: the system's base duration, with a little over for a slow phone before it goes anyway. */

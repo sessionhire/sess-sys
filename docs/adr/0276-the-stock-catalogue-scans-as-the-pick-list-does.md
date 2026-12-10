@@ -35,7 +35,10 @@ one warehouse app is one too many.
    it opens down out of the top bar on the system's slow duration and emphasized curve, the list making room as it goes,
    and closes back up into it a little quicker on the exit curve, the list rising into its place rather than jumping.
    Reduced motion: it is there or it isn't.
-7. **In the phone apps** the camera is already the apps' own band, with the app's bar put away and its move (ADR 0275); the
+7. **One red on the screen** (ADR 0239): the bar's Scan is filled while it is the one next thing. While the page shows another
+   filled button (New product's form, a new label's form, the pick list's report of damage), Scan steps down to an outline,
+   since that form's submit is the next thing then. A short list still leaves room for the band to come up to the top bar.
+8. **In the phone apps** the camera is already the apps' own band, with the app's bar put away and its move (ADR 0275); the
    catalogue gets the bar and the answers in it.
 
 ## Design
