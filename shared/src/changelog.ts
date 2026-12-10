@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.338.0',
+    date: '2026-12-10',
+    title: 'Picking: add scanned kit from the answer, and take kit added at the pick list off again',
+    what: "When you scan something that isn't on the job's kit, the answer now has Add to the kit beside Undo, so it goes on in one press without finding its row. Kit added at the pick list is tagged Added at the pick list on its row, with why, and has Take off the kit: it comes off the job, any numbered items scanned out for it go back in stock, and Undo puts it all back. Before, only the office could take it off, on the job's page. Adding it also has an Undo now.",
+    prs: [602],
+    adrs: [274],
+  },
+  {
     version: '1.337.0',
     date: '2026-12-10',
     title: 'Picking on a phone: the camera stays at the top and the list follows each scan',

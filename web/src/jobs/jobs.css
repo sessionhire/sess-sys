@@ -393,6 +393,8 @@ a.blk:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .pick .show-by select { flex: 1; min-width: 0; min-height: 44px; }
 .pick .pick-note { margin: 0; font-size: var(--text-small); }
 .pick .pick-note b { font-size: var(--text-pill); text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin-right: var(--ds-space-1); }
+/* Kit put on at the pick list: tagged, so whoever picks next can tell it from what the office asked for. */
+.pick .pick-note.at-pick b { display: inline-block; padding: 0 var(--ds-space-1); border: 1px solid var(--line); border-radius: var(--radius-control); }
 .pick .said-row, .pick-bar .said-row { display: flex; flex-wrap: wrap; gap: var(--ds-space-2); align-items: stretch; }
 .pick .said-row .said, .pick-bar .said-row .said { flex: 1; }
 .pick .said-row .alert, .pick-bar .said-row .alert { flex: 1 0 100%; }
@@ -508,6 +510,9 @@ a.blk:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .foot .pick-bar .said-row { align-items: stretch; }
 .foot .pick-bar .said-row .said { flex: 1 1 8rem; padding-block: var(--ds-space-1); align-items: center; min-height: var(--control); }
 .foot .pick-bar .said-row > button { flex: none; min-height: var(--control); margin: 0; }
+/* Two things to press beside an answer: the answer takes the row, and the two share the next one. */
+.foot .pick-bar .said-row:has(> button ~ button) .said { flex-basis: 100%; }
+.foot .pick-bar .said-row:has(> button ~ button) > button { flex: 1 1 0; }
 .pick-bar-state[hidden] { display: none; }
 .foot .pick-bar .scan-failed { max-height: 30vh; overflow-y: auto; }
 /* A narrow phone at large text: the words keep the room, and the icons beside them go. */

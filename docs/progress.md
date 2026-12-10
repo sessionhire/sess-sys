@@ -3,6 +3,16 @@
 Newest first. Each entry says what changed, what was checked, and what is
 waiting on someone.
 
+## 10 December 2026: add from the answer, take off the kit (pick list redesign, step 3 of 4)
+
+A scan of kit the job hasn't got offers **Add to the kit** beside Undo in its answer, and
+kit added at the pick list is tagged on its row with **Take off the kit**, which sends
+scanned items back to stock and has an Undo
+([ADR 0274](adr/0274-add-from-the-answer-and-take-off-the-kit.md)).
+
+Checked: the pick, add kit at the pick list, faults and accessories browser tests.
+Waiting on Colly: the go for step 4 (tidy the list).
+
 ## 10 December 2026: the camera band and the list follows the scan (pick list redesign, step 2 of 4)
 
 In a phone's browser the pick list's camera is a band held under the top bar while the
