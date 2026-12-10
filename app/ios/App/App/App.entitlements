@@ -5,5 +5,10 @@
 	<!-- Phone notifications (ADR 0267): TestFlight and the App Store use Apple's production push service. -->
 	<key>aps-environment</key>
 	<string>production</string>
+	<!-- Links to the app's address open the app rather than Safari (ADR 0271). The address is the one in capacitor.config.ts, and the server answers for it at /.well-known/apple-app-site-association. -->
+	<key>com.apple.developer.associated-domains</key>
+	<array>
+		<string>applinks:server.letissier.ie</string>
+	</array>
 </dict>
 </plist>
