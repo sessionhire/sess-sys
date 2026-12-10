@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { deliveryFor } from '../src/delivery.ts'
+import { lineCents } from '../src/quotes.ts'
 import { hireWhen, hireTerms } from '../src/jobs.ts'
 import { kitHoldOf, holdOf } from '../src/sync/kit-view.ts'
 
@@ -87,6 +88,29 @@ describe('delivery and collection on a quote', () => {
     const truck = deliveryFor({ job: gig, venue: null, warehouse, price, by: 'truck', trips: 'delivery', truckCents: 400_00, id: undefined, newId })
     expect(truck.line).toMatchObject({ unitCents: 400_00 })
     expect(truck.line!.what).toBe('Delivery only by truck')
+  })
+  it('charges each day of the job when it goes each day: the trips a day, by the days (Colly, 10 December 2026)', () => {
+    const price = { baseCents: 70_00, baseKm: 500, centsPerKm: 100 }
+    const once = deliveryFor({ job: hire, warehouse, price, days: 3, id: 'keep', newId })
+    expect(once.eachDay).toBe(false)
+    expect(once.line).toMatchObject({ qty: 2, per: 'once', days: 1, unitCents: 70_00 })
+    const daily = deliveryFor({ job: hire, warehouse, price, eachDay: true, days: 3, id: 'keep', newId })
+    expect(daily.line).toMatchObject({ id: 'keep', qty: 2, per: 'day', days: 3, unitCents: 70_00, extra: 'delivery' })
+    expect(lineCents(daily.line!)).toBe(6 * 70_00)
+    expect(daily.line!.what).toBe('Dublin flat fee, delivery and collection each day')
+    expect(daily.how).toBe('€70.00 for up to 500 km, each way, two trips a day, 3 days')
+    // One way each day is a trip a day.
+    const oneWay = deliveryFor({ job: hire, warehouse, price, trips: 'delivery', eachDay: true, days: 2, id: undefined, newId })
+    expect(oneWay.line).toMatchObject({ qty: 1, per: 'day', days: 2 })
+    expect(oneWay.line!.what).toBe('Dublin flat fee, delivery only each day')
+    // A truck's typed price is for a day.
+    const truck = deliveryFor({ job: hire, warehouse, price, by: 'truck', truckCents: 400_00, eachDay: true, days: 4, id: undefined, newId })
+    expect(truck.line).toMatchObject({ qty: 1, per: 'day', days: 4, unitCents: 400_00 })
+    expect(lineCents(truck.line!)).toBe(1600_00)
+    expect(truck.line!.what).toMatch(/^Delivery and collection by truck each day, \d+ km from the warehouse$/)
+    expect(truck.how).toBe('Priced for a day, 4 days')
+    // A job with no days yet counts as one.
+    expect(deliveryFor({ job: hire, warehouse, price, eachDay: true, id: undefined, newId }).line).toMatchObject({ per: 'day', days: 1 })
   })
   it('lets a dry hire we deliver go with no delivery charged, when the quote says so', () => {
     const d = deliveryFor({ job: hire, warehouse, price: { centsPerKm: 100 }, by: 'none', id: undefined, newId })

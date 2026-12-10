@@ -282,6 +282,7 @@ export function moneyView(
           ...((a.accommodationProvided ?? before?.accommodationProvided) ? { accommodationProvided: true } : {}),
           ...((a.deliveryBy !== undefined ? a.deliveryBy : before?.deliveryBy) ? { deliveryBy: (a.deliveryBy !== undefined ? a.deliveryBy : before?.deliveryBy)! } : {}),
           ...((a.deliveryTrips !== undefined ? a.deliveryTrips : before?.deliveryTrips) ? { deliveryTrips: (a.deliveryTrips !== undefined ? a.deliveryTrips : before?.deliveryTrips)! } : {}),
+          ...((a.deliveryEachDay ?? before?.deliveryEachDay) ? { deliveryEachDay: true } : {}),
           ...((a.deliveryCents !== undefined ? a.deliveryCents : before?.deliveryCents) != null ? { deliveryCents: (a.deliveryCents !== undefined ? a.deliveryCents : before?.deliveryCents)! } : {}),
           forName: a.forName !== undefined ? a.forName : (was?.forName ?? before?.forName ?? ''),
           pending: true,

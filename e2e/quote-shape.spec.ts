@@ -198,3 +198,37 @@ test('any quote can go by van or truck, a truck priced for the job (ADR 0201)', 
   await expect(delivery.getByRole('radio', { name: 'Delivery only' })).toBeChecked()
   await expect(delivery.locator('.quote-line-shut .amount')).toHaveText('€950.00')
 })
+
+test("delivery and collection can go on each day of the job, charged for its days (Colly, 10 December 2026)", async ({ browser, request }) => {
+  const id = Date.now().toString(36)
+  const from = new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10)
+  const to = new Date(Date.now() + 32 * 86_400_000).toISOString().slice(0, 10)
+  await push(request, id, [
+    ['project.create', { id: `de-${id}`, name: `Three day show ${id}`, clientId: null, venueId: null, status: 'enquiry', kind: 'gig', notes: '' }],
+    ['phase.add', { id: `de-p-${id}`, projectId: `de-${id}`, name: 'Show', start: from, end: to, venueId: null, notes: '' }],
+    ['quote.save', { id: `de-q-${id}`, projectId: `de-${id}`, lines: [], discountPct: 0, notes: '' }],
+  ])
+  const office = await (await browser.newContext({ viewport: phoneSize })).newPage()
+  await ready(office, `#jobs/de-${id}/quote`)
+  const draft = office.getByRole('form', { name: 'Version 1, a draft' })
+  const delivery = draft.getByRole('group', { name: 'Delivery and collection' })
+  await delivery.getByRole('radio', { name: 'Truck' }).check()
+  // Once for the job is where it starts.
+  await expect(delivery.getByRole('radio', { name: 'Once for the job' })).toBeChecked()
+  await delivery.getByLabel("The truck's price for this job, before VAT").fill('300')
+  await expect(delivery.locator('.quote-line-shut .amount')).toHaveText('€300.00')
+  // Each day names the job's three days, and the truck's price becomes a day's.
+  const eachDay = delivery.getByRole('radio', { name: /^Each day/ })
+  await expect(delivery.getByRole('radiogroup', { name: 'How often' })).toContainText('3 days')
+  await eachDay.check()
+  await expect(delivery.getByLabel("The truck's price for a day, before VAT")).toHaveValue('300')
+  await expect(delivery.locator('.quote-line-shut .what')).toHaveText('Delivery and collection by truck each day')
+  await expect(delivery.locator('.quote-line-shut .how')).toHaveText('Priced for a day, 3 days')
+  await expect(delivery.locator('.quote-line-shut .amount')).toHaveText('€900.00')
+  await expect(draft.locator('.save-state')).toHaveText('Saved')
+  // Kept: read again, it still goes each day.
+  await office.reload()
+  await ready(office, `#jobs/de-${id}/quote`)
+  await expect(delivery.getByRole('radio', { name: /^Each day/ })).toBeChecked()
+  await expect(delivery.locator('.quote-line-shut .amount')).toHaveText('€900.00')
+})

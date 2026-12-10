@@ -339,6 +339,10 @@ const MIGRATIONS: string[] = [
     started_at  timestamptz NOT NULL
   );
   `,
+  // Delivered and collected on each day of the job, not once at its start and end (Colly, 10 December 2026).
+  `
+  ALTER TABLE quotes ADD COLUMN IF NOT EXISTS delivery_each_day boolean NOT NULL DEFAULT false;
+  `,
 ]
 
 export const FINANCE: Module = { versionTable: 'finance_schema_version', migrations: MIGRATIONS }

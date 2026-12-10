@@ -111,6 +111,7 @@ export const financeHandlers: { [N in FinanceCommand]: Handler<N> } = {
       if (a.deliveryBy !== undefined) await ctx.tx.query('UPDATE quotes SET delivery_by = $2 WHERE id = $1', [a.id, a.deliveryBy])
       if (a.deliveryCents !== undefined) await ctx.tx.query('UPDATE quotes SET delivery_cents = $2 WHERE id = $1', [a.id, a.deliveryCents])
       if (a.deliveryTrips !== undefined) await ctx.tx.query('UPDATE quotes SET delivery_trips = $2 WHERE id = $1', [a.id, a.deliveryTrips])
+      if (a.deliveryEachDay !== undefined) await ctx.tx.query('UPDATE quotes SET delivery_each_day = $2 WHERE id = $1', [a.id, a.deliveryEachDay])
       if (a.forName !== undefined) await ctx.tx.query('UPDATE quotes SET for_name = $2 WHERE id = $1', [a.id, a.forName.trim()])
       return emitQuote(ctx, a.id)
     }
@@ -124,8 +125,8 @@ export const financeHandlers: { [N in FinanceCommand]: Handler<N> } = {
     // Numbered after every version the job has had, a deleted one too (ADR 0135).
     const top = (await versionsEver(ctx.tx, a.projectId)).top
     await ctx.tx.query(
-      `INSERT INTO quotes (id, project_id, version, status, lines, discount_pct, notes, valid_days, deposit_pct, agreed_cents, meals_provided, travel_km, accept_token, for_name, accommodation_provided, delivery_by, delivery_cents, delivery_trips)
-       VALUES ($1, $2, $3, 'draft', $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)`,
+      `INSERT INTO quotes (id, project_id, version, status, lines, discount_pct, notes, valid_days, deposit_pct, agreed_cents, meals_provided, travel_km, accept_token, for_name, accommodation_provided, delivery_by, delivery_cents, delivery_trips, delivery_each_day)
+       VALUES ($1, $2, $3, 'draft', $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)`,
       [
         a.id,
         a.projectId,
@@ -150,6 +151,8 @@ export const financeHandlers: { [N in FinanceCommand]: Handler<N> } = {
         a.deliveryBy !== undefined ? a.deliveryBy : (before?.deliveryBy ?? null),
         a.deliveryCents !== undefined ? a.deliveryCents : (before?.deliveryCents ?? null),
         a.deliveryTrips !== undefined ? a.deliveryTrips : (before?.deliveryTrips ?? null),
+        // Delivered on each day of the job, or once, is the job's too.
+        a.deliveryEachDay ?? before?.deliveryEachDay ?? false,
       ]
     )
     await emitQuote(ctx, a.id)

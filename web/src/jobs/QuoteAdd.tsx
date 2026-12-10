@@ -1,4 +1,4 @@
-import { lineCents, money, type JobChanges, type LineExtra, RATE_UNIT, type Package, FUEL_PRICE_FRESH_DAYS, type Extras, VEHICLE_KIND_LABELS, type Delivery, type JobView, type DeliveryBy, DELIVERY_BY, DELIVERY_BY_LABELS, DELIVERY_GROUP, type DeliveryTrips, DELIVERY_TRIPS, DELIVERY_TRIPS_LABELS, FLAT_FEE, type KitToQuote, type QuoteLine, ADDED_AT_PICK, notChargedNote, plural } from '@sh/shared'
+import { lineCents, money, type JobChanges, type LineExtra, RATE_UNIT, type Package, FUEL_PRICE_FRESH_DAYS, type Extras, VEHICLE_KIND_LABELS, type Delivery, type JobView, type DeliveryBy, DELIVERY_BY, DELIVERY_BY_LABELS, DELIVERY_GROUP, type DeliveryTrips, DELIVERY_TRIPS, DELIVERY_TRIPS_LABELS, DELIVERY_OFTEN_LABELS, FLAT_FEE, type KitToQuote, type QuoteLine, ADDED_AT_PICK, notChargedNote, plural } from '@sh/shared'
 import { useId, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { AdminWords } from '../AdminWords.tsx'
 import { Refusal, useAct } from '../act.tsx'
@@ -53,6 +53,8 @@ export function DeliveryRow(p: {
   setOpen: (id: string | undefined) => void
   setBy: (by: DeliveryBy) => void
   setTrips: (t: DeliveryTrips) => void
+  /** Delivered and collected on each day of the job, or once (Colly, 10 December 2026). */
+  setEachDay: (b: boolean) => void
   truck: string
   setTruck: (s: string) => void
   truckProblem: string | undefined
@@ -67,6 +69,7 @@ export function DeliveryRow(p: {
   const where = delivery.to === 'address' ? p.job.hire?.address?.trim() : undefined
   const name = useId()
   const tripsName = useId()
+  const oftenName = useId()
   const truckId = useId()
   const pick = (by: DeliveryBy) => {
     p.setBy(by)
@@ -102,6 +105,23 @@ export function DeliveryRow(p: {
         </div>
       )}
       {delivery.by !== 'none' && (
+        <div className="choices delivery-by" role="radiogroup" aria-label="How often">
+          {([false, true] as const).map((each) => (
+            <label key={String(each)} className="signal">
+              <input type="radio" name={oftenName} checked={delivery.eachDay === each} onChange={() => p.setEachDay(each)} />
+              <span>
+                <b>{DELIVERY_OFTEN_LABELS[each ? 'daily' : 'once']}</b>
+                {each && (
+                  <small>
+                    {delivery.days} {delivery.days === 1 ? 'day' : 'days'}
+                  </small>
+                )}
+              </span>
+            </label>
+          ))}
+        </div>
+      )}
+      {delivery.by !== 'none' && (
         <div className={`quote-line-row extra${shown ? ' open' : ''}`}>
           <button type="button" className="quote-line-shut" aria-expanded={shown} aria-label={`${what}: ${delivery.by === 'truck' ? 'its price' : 'where it goes'}`} onClick={() => p.setOpen(shown ? undefined : DELIVERY_ROW)}>
             <span className="what">{what}</span>
@@ -120,7 +140,7 @@ export function DeliveryRow(p: {
                       value={p.truck}
                       onChange={(e) => p.setTruck(e.target.value)}
                       onBlur={p.onLeaveTruck}
-                      aria-label="The truck's price for this job, before VAT"
+                      aria-label={delivery.eachDay ? "The truck's price for a day, before VAT" : "The truck's price for this job, before VAT"}
                       aria-invalid={p.truckProblem ? true : undefined}
                       aria-describedby={p.truckProblem ? truckId : undefined}
                       autoFocus
@@ -131,7 +151,11 @@ export function DeliveryRow(p: {
                       {p.truckProblem}
                     </small>
                   ) : (
-                    <small>Trucks are priced for each job: the trip as it's asked for, before VAT.</small>
+                    <small>
+                      {delivery.eachDay
+                        ? "Trucks are priced for each job: a day's trips as they're asked for, before VAT."
+                        : "Trucks are priced for each job: the trip as it's asked for, before VAT."}
+                    </small>
                   )}
                 </label>
               )}
