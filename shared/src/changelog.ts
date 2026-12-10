@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.341.0',
+    date: '2026-12-10',
+    title: 'Clear a search in one tap, and the Stock strip lined up under the phone camera',
+    what: "Every list's search box now has an × at its right end once anything is in it, so a scanned serial or a search can be cleared in one tap instead of deleting it a letter at a time. In the phone apps, with the camera on in Stock, the strip of Catalogue, Pick lists and Kit short now sits straight under the camera instead of a gap below it with the list showing through, and it marks the part you're in again. The camera's own Stop camera at the top is gone there, as the one at the foot does it.",
+    prs: [605],
+    adrs: [276],
+  },
+  {
     version: '1.340.0',
     date: '2026-12-10',
     title: 'Scanning in the Stock catalogue on a phone works as the pick list does',

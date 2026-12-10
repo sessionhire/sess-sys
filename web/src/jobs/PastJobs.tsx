@@ -27,6 +27,7 @@ import { useAccess } from '../role.ts'
 import { Refusal, useAct } from '../act.tsx'
 import { pricingOf, Suggestions, takingWords, type Offered } from './Claude.tsx'
 import { getJson, type Loaded } from './rms.ts'
+import { SearchField } from '../SearchField.tsx'
 
 /**
  * Start a quote from a past job (ADR 0115): once the client or the venue is one the company has worked for, the jobs
@@ -169,7 +170,7 @@ export function FromPastJob({
   return (
     <section className="wide past-jobs" aria-label="Start from">
       <h3>{heading}</h3>
-      <input
+      <SearchField
         className="search"
         type="search"
         value={search}

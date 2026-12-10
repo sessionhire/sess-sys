@@ -35,6 +35,7 @@ import { useAccess } from '../role.ts'
 import { StockViews } from '../Views.tsx'
 import { useWindowed } from '../windowed.ts'
 import { kitIcon } from './kitIcon.ts'
+import { SearchField } from '../SearchField.tsx'
 
 /**
  * Stock › Earnings (#stock/earnings, ADR 0249): what each product has earned from hire, beside what it would cost to
@@ -157,7 +158,7 @@ function EarningsCard({ view }: { view: View }) {
               </>
             )}
           </p>
-          <input className="search" type="search" placeholder="Product, category or department" value={find} onChange={(e) => setFind(e.target.value)} aria-label="Find a product" />
+          <SearchField className="search" type="search" placeholder="Product, category or department" value={find} onChange={(e) => setFind(e.target.value)} aria-label="Find a product" />
           <ListTools name="earnings" items={searched} filters={filters} sorts={SORTS} choices={choices} onChange={setChoices} shown={shown.length} what="products" />
           {models.length === 0 && <p className="empty">Nothing on the stock list yet.</p>}
           {models.length > 0 && shown.length === 0 && <p className="empty">No product matches.</p>}

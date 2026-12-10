@@ -79,6 +79,7 @@ import { departmentIcon, kitIcon } from './kitIcon.ts'
 import { Heading, Icon } from '../Icon.tsx'
 import { inKitOf, Narrowed, useMyKitDepartment, useNarrowed } from '../Narrowed.tsx'
 import { LongOverdue, splitStillOut, StillOutRow } from './StillOut.tsx'
+import { SearchField } from '../SearchField.tsx'
 
 /**
  * Stock (ADR 0013): the catalogue of products, the numbered items of each,
@@ -449,7 +450,7 @@ function StockCard({ view, current, onSearching }: { view: View; current?: strin
         </Fold>
       )}
       <form role="search" className="scan-row" onSubmit={go} ref={searchForm}>
-        <input
+        <SearchField
           ref={searchField}
           className="search"
           type="search"

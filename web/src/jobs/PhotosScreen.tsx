@@ -7,6 +7,7 @@ import { useToday } from '../view.ts'
 import { Top } from './common.tsx'
 import { PhotoGrid, PhotoViewer } from './JobPhotos.tsx'
 import { JobViews } from './PlanScreen.tsx'
+import { SearchField } from '../SearchField.tsx'
 
 /**
  * Jobs › Photos (ADR 0182): every job's photos in one place, to find what a
@@ -86,7 +87,7 @@ export function PhotosScreen({ view }: { view: View }) {
         view={view}
         views={<JobViews current="photos" />}
         heading="Photos"
-        lead={<input className="search" type="search" placeholder="Find a caption, tag, job, client or venue" value={find} onChange={(e) => setFind(e.target.value)} aria-label="Find photos" />}
+        lead={<SearchField className="search" type="search" placeholder="Find a caption, tag, job, client or venue" value={find} onChange={(e) => setFind(e.target.value)} aria-label="Find photos" />}
       />
       {tagChoices.length > 0 && (
         <ViewFilter

@@ -29,6 +29,7 @@ import { StatusPill, type PillTone } from '../StatusPill.tsx'
 import { STOCK, SUBHIRE } from '../Up.tsx'
 import { useToday } from '../view.ts'
 import { StockViews } from '../Views.tsx'
+import { SearchField } from '../SearchField.tsx'
 
 /**
  * Stock › Sub-hire (#stock/subhire, ADR 0256), the fourth step of sub-hire: every job's hire from every supplier in one
@@ -101,7 +102,7 @@ export function SubhireOverviewScreen({ view }: { view: View }) {
               {figure.length ? figure.join(' · ') : 'Nothing hired in needs doing.'}
               {late > 0 && <b className="late"> · {plural(late, 'late')}</b>}
             </p>
-            <input
+            <SearchField
               className="search"
               type="search"
               placeholder="Supplier, job, PO or product"

@@ -68,6 +68,7 @@ import { takeQuickDraft } from './QuickQuote.tsx'
 import { JobViews } from './PlanScreen.tsx'
 import { InStep, QuotePill } from './Quote.tsx'
 import { HireFields, hireDraftOf, hireTermsOf, placed, type HireDraft } from './HireFields.tsx'
+import { SearchField } from '../SearchField.tsx'
 
 /**
  * Money (ADR 0042), #jobs/money, on Jobs' row, where the director looks:
@@ -997,7 +998,7 @@ export function PricesScreen({ view }: { view: View }) {
         <p className="hint">
           {priced} of {plural(view.warehouse.models.length, 'product')} priced, each by its day price: a week out is charged as 3 days, a month as 8. A product with no price goes on a quote for you to price there. One priced at €0 goes on as No charge, as cables and power usually are.
         </p>
-        <input className="search" type="search" placeholder="Find a product" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Find a product" />
+        <SearchField className="search" type="search" placeholder="Find a product" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Find a product" />
         {DEPARTMENTS.map((d) => {
           const here = models.filter((x) => x.department === d)
           if (!here.length) return null

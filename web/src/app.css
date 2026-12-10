@@ -1326,3 +1326,15 @@ html[data-move]::view-transition-new(root) { animation: move-in var(--ds-duratio
 html[data-move='back']::view-transition-old(root) { z-index: 1; }
 @keyframes move-in { from { opacity: var(--move-in-ink, 0); translate: var(--move-in, 0) 0; } }
 @keyframes move-out { to { opacity: var(--move-out-ink, 0); translate: var(--move-out, 0) 0; } }
+
+/* A search field with its clear (SearchField.tsx): the × sits at the field's right end, inside it, a whole control's width to
+   press, in the muted ink until it's pointed at; the words stop short of it. The browser's own little cross is put away, as
+   Safari on a phone draws none and two would show on a desk. */
+.search-field { position: relative; display: grid; width: 100%; min-width: 0; flex: 1 1 auto; }
+.search-field > input { width: 100%; min-width: 0; }
+.search-field.filled > input { padding-inline-end: var(--control); }
+.search-field > .search-clear { position: absolute; inset-block: 0; inset-inline-end: 0; width: var(--control); min-height: 0; margin: 0; padding: 0; display: grid; place-items: center; border: 0; border-radius: var(--radius-control); background: transparent; color: var(--muted); }
+.search-field > .search-clear .icon { width: var(--icon-control); height: var(--icon-control); }
+@media (hover: hover) { .search-field > .search-clear:hover { color: var(--ink); background: transparent; } }
+.search-field > .search-clear:focus-visible { outline: 2px solid var(--accent); outline-offset: -4px; }
+input[type='search']::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; display: none; }

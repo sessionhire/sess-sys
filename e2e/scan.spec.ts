@@ -245,6 +245,11 @@ test("on a phone, Scan is in the foot's bar, the camera a band under the top bar
   const bar = page.getByRole('region', { name: 'Next' })
   // The search has no Scan of its own on a phone: the bar's is the one.
   await expect(page.getByRole('search').getByRole('button')).toHaveCount(0)
+  // Anything in the search is cleared in one tap, from the × at its end; empty, there's no ×.
+  await page.getByLabel('Find').fill('motor')
+  await page.getByRole('search').getByRole('button', { name: 'Clear the search' }).click()
+  await expect(page.getByLabel('Find')).toHaveValue('')
+  await expect(page.getByRole('search').getByRole('button')).toHaveCount(0)
   await bar.getByRole('button', { name: 'Scan a label' }).click()
   await expect(bar.getByRole('button', { name: 'Stop camera' })).toBeVisible()
   const camera = page.getByLabel('Camera')

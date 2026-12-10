@@ -65,6 +65,7 @@ import { jobLoad, jobVanFit, loadKg } from './Load.tsx'
 import { useCelebrateWhen } from '../celebrate.ts'
 import { Fold } from '../Fold.tsx'
 import { AddKit } from './Kit.tsx'
+import { SearchField } from '../SearchField.tsx'
 
 /**
  * A job's pick list (ADR 0017): what its kit needs from Session Hire's
@@ -445,7 +446,7 @@ function Pick({ view, job }: { view: View; job: JobView }) {
       {mayMove && (
         <section className={`card scan-dock${bar ? (shutting ? ` ${shut.className}` : hidden ? ' away' : band ? ` ${shut.className} band${typing ? ' typing' : ''}` : '') : camera ? '' : ' docked'}`} aria-label="Scan" ref={dock}>
           <form className="scan-row" onSubmit={submit}>
-            <input
+            <SearchField
               ref={field}
               type="search"
               enterKeyHint="go"

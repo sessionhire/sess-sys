@@ -33,6 +33,7 @@ import { Split } from '../Split.tsx'
 import { Heading } from '../Icon.tsx'
 import { inKitOf, Narrowed, useMyKitDepartment, useNarrowed } from '../Narrowed.tsx'
 import { CertificateForm, OpenCertificate } from './Certificates.tsx'
+import { SearchField } from '../SearchField.tsx'
 
 /**
  * Inspections (ADR 0020): the electrical test (PAT), the thorough
@@ -614,7 +615,7 @@ export function TestingScreen({ view }: { view: View }) {
                 </label>
               </div>
               <form className="scan-row" onSubmit={submit}>
-                <input
+                <SearchField
                   type="search"
                   enterKeyHint="go"
                   autoComplete="off"
