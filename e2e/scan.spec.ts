@@ -16,6 +16,8 @@ import { encode } from 'uqr'
 
 const shot = (name: string) => (process.env.SHOTS ? { path: `docs/hub/img/${name}.png` } : undefined)
 const phoneSize = { width: 390, height: 844 }
+/** Over a phone's width the camera opens in the page, under the search, with Scan beside it; on a phone it's the scan bar's (ADR 0276). */
+const tabletSize = { width: 768, height: 1024 }
 const tag = () => Math.random().toString(36).slice(2, 8)
 const named = (name: string, id: string) => (process.env.SHOTS ? name : `${name} ${id}`)
 const sh = (n: number) => `SH-${String(n).padStart(6, '0')}`
@@ -97,7 +99,7 @@ test('scanning labels with the camera: looking one up, and labelling a shelf', a
   const speaker = named('d&b Y10P', id)
   const bay = named('Bay A3', id)
   const serial = `Y10P-${id}-0042`
-  const page = await (await browser.newContext({ viewport: phoneSize })).newPage()
+  const page = await (await browser.newContext({ viewport: tabletSize })).newPage()
   await fakeCamera(page)
   await ready(page)
 
@@ -219,6 +221,60 @@ test('scanning labels with the camera: looking one up, and labelling a shelf', a
   await page.screenshot(shot('scan-camera'))
   await camera.getByRole('button', { name: 'Stop camera' }).click()
   await expect(camera).toHaveCount(0)
+  await expect
+    .poll(() => page.evaluate(() => (window as unknown as { camera: FakeCamera }).camera.tracks.every((t) => t.readyState === 'ended')))
+    .toBe(true)
+})
+
+test("on a phone, Scan is in the foot's bar, the camera a band under the top bar, and the read item in the bar", async ({ browser }) => {
+  const id = tag()
+  const speaker = `d&b Y10P ${id}`
+  const page = await (await browser.newContext({ viewport: phoneSize })).newPage()
+  await fakeCamera(page)
+  await ready(page)
+  await newProduct(page, speaker)
+  const add = part(page, 'Add an item')
+  await add.getByLabel("Where it's kept").fill(`Bay A3 ${id}`)
+  await add.getByRole('button', { name: 'Add item' }).click()
+  await page.getByRole('button', { name: 'Make the place' }).click()
+  await expect(add.locator('.added')).toHaveText(/^Added (?:SH-\d{6}|\d{4}-\d{3})\.$/, { timeout: 20_000 })
+  const item = (await add.locator('.added').textContent())!.slice(6, -1)
+  await expect(page.locator('.conn')).toHaveText('Up to date')
+
+  await page.goto('/#stock')
+  const bar = page.getByRole('region', { name: 'Next' })
+  // The search has no Scan of its own on a phone: the bar's is the one.
+  await expect(page.getByRole('search').getByRole('button')).toHaveCount(0)
+  await bar.getByRole('button', { name: 'Scan a label' }).click()
+  await expect(bar.getByRole('button', { name: 'Stop camera' })).toBeVisible()
+  const camera = page.getByLabel('Camera')
+  await expect(camera.getByRole('status')).toHaveText('Point the camera at a label.')
+  // The band is held under the top bar, clear of the bar at the foot, and the page has come up to it.
+  const band = page.locator('.scan-band')
+  await expect(band).toBeVisible()
+  await expect(camera.locator('video')).toBeInViewport()
+  await expect.poll(async () => Math.round((await band.boundingBox())!.y)).toBeLessThan(120)
+  const [held, foot] = await Promise.all([band.boundingBox(), bar.boundingBox()])
+  expect(held!.y + held!.height).toBeLessThan(foot!.y)
+  // Its own Stop camera is the bar's.
+  await expect(camera.getByRole('button', { name: 'Stop camera' })).toBeHidden()
+
+  // A read: the item's row in the bar, a tap from its page; the camera stays on for the next.
+  await hold(page, item)
+  const lastScan = bar.getByRole('status', { name: 'Last scan' })
+  await expect(lastScan.locator('.item-row')).toContainText(`${item} ${speaker}`)
+  await expect(lastScan).toBeInViewport()
+  await expect(camera).toBeVisible()
+
+  // Read with the list scrolled: the band is still there, and so is the answer.
+  await page.evaluate(() => scrollTo(0, document.body.scrollHeight))
+  await expect(camera.locator('video')).toBeInViewport()
+
+  // Stop camera: the band closes up and goes, and the bar is back to Scan a label.
+  await bar.getByRole('button', { name: 'Stop camera' }).click()
+  await expect(band).toHaveCount(0)
+  await expect(lastScan).toHaveCount(0)
+  await expect(bar.getByRole('button', { name: 'Scan a label' })).toBeVisible()
   await expect
     .poll(() => page.evaluate(() => (window as unknown as { camera: FakeCamera }).camera.tracks.every((t) => t.readyState === 'ended')))
     .toBe(true)

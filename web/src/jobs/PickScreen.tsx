@@ -34,7 +34,7 @@ import {
   kgWords,
   vanFitWords,
 } from '@sh/shared'
-import { useEffect, useRef, useState, type CSSProperties, type FocusEvent, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type FocusEvent, type FormEvent, type ReactNode } from 'react'
 import { inApp, keepScreenOn } from '../native.ts'
 import { glideTo } from '../glide.ts'
 import { useScanKeys } from '../scanKeys.ts'
@@ -45,6 +45,7 @@ import { closeFault, faultState, reportFault, ReportFault, usableFault } from '.
 import { dueText } from '../stock/Inspections.tsx'
 import { ItemRow, itemWaiting } from '../stock/ItemRow.tsx'
 import { CameraScanner, primeSound } from '../stock/Scanner.tsx'
+import { BandShut, ScanBar, useScanBand } from '../stock/ScanBar.tsx'
 import { useAccess } from '../role.ts'
 import { Pending } from '../StatusPill.tsx'
 import { client } from '../sync.ts'
@@ -315,20 +316,9 @@ function Pick({ view, job }: { view: View; job: JobView }) {
     if (band || hidden || (typing && !camera && !reportingDamage)) return
     glideTo(dock.current)
   }, [bar, camera, typing, reportingDamage])
-  // What the band holds at the top is the page's to keep clear of: a row glided to stops under it, not behind it.
-  useEffect(() => {
-    const box = dock.current
-    if (!band || !box || typeof ResizeObserver === 'undefined') return
-    const root = document.documentElement
-    const set = () => root.style.setProperty('--pick-band', `${box.offsetHeight}px`)
-    const watch = new ResizeObserver(set)
-    watch.observe(box)
-    set()
-    return () => {
-      watch.disconnect()
-      root.style.removeProperty('--pick-band')
-    }
-  }, [band])
+  // The band opens down from the top bar and closes back into it (ADR 0276), and the page keeps clear of it.
+  const shut = useScanBand(band, dock)
+  const shutting = shut.shutting && hidden
   // The list follows the scan: the row the scanned item counts on comes into view, only as far as it takes, marked, and its
   // count shows for a moment that it took. A row that has just folded away under what's done is left there.
   useEffect(() => {
@@ -453,7 +443,7 @@ function Pick({ view, job }: { view: View; job: JobView }) {
       {/* The scan box stays under the top bar while the list scrolls (audit, 20 October 2026, finding 5), as Jobs' week headings
           do; not while the camera is on, which would cover the list. */}
       {mayMove && (
-        <section className={`card scan-dock${bar ? (hidden ? ' away' : band ? ` band${typing ? ' typing' : ''}` : '') : camera ? '' : ' docked'}`} aria-label="Scan" ref={dock}>
+        <section className={`card scan-dock${bar ? (shutting ? ` ${shut.className}` : hidden ? ' away' : band ? ` ${shut.className} band${typing ? ' typing' : ''}` : '') : camera ? '' : ' docked'}`} aria-label="Scan" ref={dock}>
           <form className="scan-row" onSubmit={submit}>
             <input
               ref={field}
@@ -484,6 +474,7 @@ function Pick({ view, job }: { view: View; job: JobView }) {
             )}
           </form>
           {camera && <CameraScanner onRead={read} onStop={() => setCamera(false)} small />}
+          {shutting && <BandShut />}
           {!bar && answer}
           {!bar && scansFailed}
           {reportingDamage && said?.back && (
@@ -642,30 +633,31 @@ function PickBar({
       : went
         ? [pick.back / went, pick.stillOut || pick.missing ? `${n(pick.back)} back, ${n(pick.stillOut)} still out` : `All ${n(pick.back)} back`]
         : [0, 'Nothing has gone out yet']
-  const answered = Array.isArray(children) ? children.some(Boolean) : !!children
   return (
-    <div className="pick-bar" role="region" aria-label="Next" data-mode={mode}>
-      <span className="pick-bar-line" style={{ '--part': part } as CSSProperties} aria-hidden="true" />
-      {children}
-      {/* Heard in the page's own count; here for the eye. */}
-      <p className="pick-bar-state" hidden={answered}>
-        <span className="way">{mode === 'out' ? (due && pick.out < pick.need ? due : 'Going out') : 'Coming back'}</span>
-        <b>{figure}</b>
-      </p>
-      <div className="pick-bar-row">
-        <button type="button" className="primary" onClick={onScan}>
-          <Icon name={camera ? 'close' : 'scan'} />
-          <span>{camera ? 'Stop camera' : mode === 'out' ? 'Scan out' : 'Scan back'}</span>
-        </button>
-        {onAdd && (
+    <ScanBar
+      className="pick-bar"
+      scanLabel={mode === 'out' ? 'Scan out' : 'Scan back'}
+      camera={camera}
+      onScan={onScan}
+      line={part}
+      state={
+        <>
+          <span className="way">{mode === 'out' ? (due && pick.out < pick.need ? due : 'Going out') : 'Coming back'}</span>
+          <b>{figure}</b>
+        </>
+      }
+      actions={
+        onAdd && (
           <button type="button" onClick={onAdd}>
             <Icon name="add" />
             <span>Add kit</span>
           </button>
-        )}
-        <More items={more} />
-      </div>
-    </div>
+        )
+      }
+      more={more}
+    >
+      {children}
+    </ScanBar>
   )
 }
 

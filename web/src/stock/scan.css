@@ -1,0 +1,70 @@
+/*
+ * The parts of a screen that scans on a phone (ScanBar.tsx; ADR 0272, 0273, 0276), shared by the pick list and the Stock catalogue.
+ */
+
+/* The scan bar, in the foot over the places: the answer to the last read, or the screen's state; then Scan, the one fill, and
+   what else there is. A thin line along its top edge is how far along, where the screen has a way to measure it. */
+.foot .scan-bar { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ds-space-2); }
+.scan-bar-line { position: absolute; inset: calc(-1 * var(--ds-space-2) - 1px) calc(-1 * var(--gutter)) auto; height: 3px; background: linear-gradient(to right, var(--ink) calc(var(--part) * 100%), transparent 0); pointer-events: none; }
+.scan-bar-state { display: flex; align-items: center; justify-content: space-between; gap: var(--ds-space-3); min-height: var(--control); margin: 0; padding-inline: var(--ds-space-1); font-size: var(--text-small); font-variant-numeric: tabular-nums; }
+.scan-bar-state b { text-align: end; }
+.scan-bar-state[hidden] { display: none; }
+.scan-bar-row { display: flex; gap: var(--ds-space-2); }
+.foot .scan-bar .scan-bar-row > button, .foot .scan-bar .more-open { min-height: 48px; margin: 0; padding: var(--ds-space-1) var(--ds-space-2); justify-content: center; white-space: normal; line-height: 1.2; text-align: center; }
+.foot .scan-bar .scan-bar-row > .primary { flex: 3 1 0; min-width: 0; }
+.foot .scan-bar .scan-bar-row > button:not(.primary) { flex: 2 1 0; min-width: 0; }
+.foot .scan-bar .more { flex: none; }
+.scan-bar-row .icon { flex: none; }
+/* Its menu opens up, over the page, and from the end of the row. */
+.foot .scan-bar .more-menu { inset-block: auto calc(100% + var(--ds-space-1)); inset-inline: auto 0; max-width: calc(100vw - 2 * var(--gutter)); }
+.foot .scan-bar .more-menu [role='menuitem'] { min-height: 48px; white-space: normal; }
+/* A narrow phone at large text: the words keep the room, and the icons beside them go. */
+@media (max-width: 359px) {
+  .scan-bar-row > button .icon { display: none; }
+}
+/* The page ends clear of the bar at its tallest, an answer with two things to do about it, and toasts rise over it. */
+body:has(.foot .scan-bar) { padding-bottom: calc(68px + 190px + var(--foot-safe)); }
+html:has(.foot .scan-bar) { scroll-padding-bottom: calc(68px + 132px + var(--foot-safe) + var(--ds-space-2)); }
+body:has(.foot .scan-bar) .toaster { inset-block-end: calc(76px + 132px + var(--foot-safe)); }
+
+/*
+ * The camera on, in a phone's browser: a band held under the top bar while the list moves under it (ADR 0273), as the phone apps
+ * hold theirs. It is the picture, what was read and the camera's own switches, and no more: the answer is in the bar, and so is
+ * Stop camera. It opens down out of the top bar and closes back up into it (ADR 0276), the list making room and taking it back
+ * as it goes, on the system's durations and curves: in at the slow one on the emphasized curve, out quicker on the exit curve.
+ * Reduced motion: it is there, or it isn't.
+ */
+.warehouse .scan-band { position: sticky; top: var(--under-top, 0px); z-index: 2; padding: var(--ds-space-2); display: grid; gap: var(--ds-space-2); background: var(--panel); border-radius: var(--radius-card); box-shadow: var(--ds-elevation-menu); }
+.warehouse .scan-band .scanner { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+.warehouse .scan-band .scanner > :is(.viewfinder, .alert, .zoom) { grid-column: 1 / -1; }
+.warehouse .scan-band .scanner .viewfinder { max-width: none; aspect-ratio: auto; height: clamp(112px, 24vh, 220px); border-radius: var(--radius-tab); }
+.warehouse .scan-band .viewfinder .frame { inset: 8% auto; left: 50%; aspect-ratio: 1; translate: -50% 0; }
+.warehouse .scan-band .scan-status { text-align: start; min-height: 0; overflow-wrap: anywhere; }
+.warehouse .scan-band .scan-controls { flex-wrap: nowrap; }
+.warehouse .scan-band .scan-controls > button:last-child { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .warehouse .scan-band { animation: scan-band-open var(--ds-duration-slow) var(--ds-ease-emphasized-enter) both; }
+  .warehouse .scan-band .viewfinder .frame { animation: cam-frame-in var(--ds-duration-slow) var(--ds-ease-emphasized-enter) both; }
+  .warehouse .scan-band .viewfinder .frame[data-read] { animation: scan-read var(--ds-duration-slow) ease-out; }
+  .warehouse .scan-band.shutting { animation: scan-band-shut var(--ds-duration-base) var(--ds-ease-exit) both; pointer-events: none; }
+}
+/* Its height is only known once it's drawn, so it grows to a height it never reaches, and the clip goes once it has opened. */
+@keyframes scan-band-open { from { max-height: 0; padding-block: 0; opacity: 0; overflow: clip; } to { max-height: 340px; overflow: clip; } }
+@keyframes scan-band-shut { from { max-height: var(--band-height, 260px); overflow: clip; } to { max-height: 0; padding-block: 0; margin-block: 0; opacity: 0; overflow: clip; } }
+@keyframes cam-frame-in { from { opacity: 0; scale: .92; } }
+/* A screen too short to hold the band, a row and the bar (a phone on its side) lets the band go with the page. */
+@media (max-height: 519px) { .warehouse .scan-band { position: static; } }
+html:has(.scan-band) { scroll-padding-top: calc(var(--top-bar, 0px) + var(--scan-band, 0px) + var(--ds-space-2)); }
+
+/* The Stock catalogue's bar (ADR 0276): the answer to the last read is the item's row, as the catalogue lists items, or a line of
+   words; each new answer comes up into place, so a second read of the same kind of thing still shows it was heard. */
+.foot .stock-bar .scan-result { display: grid; }
+.foot .stock-bar .added { margin: 0; padding: var(--ds-space-2) var(--ds-space-3); border-radius: var(--radius-control); background: var(--ds-surface-inset); color: var(--ink); font-size: var(--text-small); }
+.foot .stock-bar .item-row { display: flex; align-items: center; gap: var(--ds-space-3); min-height: 44px; color: inherit; text-decoration: none; }
+.foot .stock-bar .item-row > div { min-width: 0; flex: 1; }
+.foot .stock-bar .item-row b { font-variant-numeric: tabular-nums; }
+.foot .stock-bar .item-row p { margin: var(--ds-space-half) 0 0; color: var(--muted); font-size: var(--text-small); }
+@media (prefers-reduced-motion: no-preference) {
+  .foot .stock-bar .scan-result { animation: scan-said-in var(--ds-duration-base) var(--ds-ease-emphasized-enter) both; }
+}
+@keyframes scan-said-in { from { opacity: 0; translate: 0 var(--ds-motion-offset-small, 4px); } }
