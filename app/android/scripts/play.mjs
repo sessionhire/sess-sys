@@ -90,7 +90,8 @@ async function googleToken() {
     })
   )
   const account = await call(
-    `Acting as ${PLAY_SERVICE_ACCOUNT}`,
+    // Named without the address: nothing read from the environment goes into a message that may be logged.
+    'Acting as the Play service account',
     `https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/${encodeURIComponent(PLAY_SERVICE_ACCOUNT)}:generateAccessToken`,
     json(federated.access_token, { scope: ['https://www.googleapis.com/auth/androidpublisher'] })
   )
