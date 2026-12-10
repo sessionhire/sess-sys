@@ -32,7 +32,7 @@ export const CHANGELOG: readonly Release[] = [
     date: '2026-12-10',
     title: 'A job given to you, on Android and in your browser too',
     what: 'When someone gives you a job\'s stage, the Android app can now tell you as the iPhone app does: "Yours now: Quoting on Harbour Lights", and tapping it opens the job. It asks once, after you sign in. On a computer, or with the app on an iPhone\'s Home Screen, you can turn the same on under Notifications › Tell me on this device. All of it waits behind Admin › Connections › Phone notifications, which stays off until launch, so nothing is sent to anyone yet. "Send me a test" there now goes to all your own phones and browsers.',
-    prs: [0],
+    prs: [592],
     adrs: [270],
   },
   {
