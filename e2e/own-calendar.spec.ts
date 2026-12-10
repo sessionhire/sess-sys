@@ -107,7 +107,9 @@ test('a freelancer shares when they are busy from their link, the office sees it
   await section.getByLabel("Your calendar's private address").fill(`http://127.0.0.1:${standInPort}${secretPath}`)
   await section.getByRole('button', { name: "Share when I'm busy" }).click()
   await expect(section.getByRole('status')).toHaveText("Thanks. We've read your calendar, and the office can see when you're busy.")
-  await expect(section.locator('ul.busy li')).toHaveText([`${label(busyDay)} Busy all day`])
+  // Their link says the year of a day that isn't in this one, so the three weeks ahead can cross New Year.
+  const onLink = busyDay.slice(0, 4) === day(0).slice(0, 4) ? label(busyDay) : `${label(busyDay)} ${busyDay.slice(0, 4)}`
+  await expect(section.locator('ul.busy li')).toHaveText([`${onLink} Busy all day`])
   expect(asked).toBe(1)
   // What it is and where never comes back; neither does the address.
   await expect(phone.locator('body')).not.toContainText('wedding')
