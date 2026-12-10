@@ -1,3 +1,4 @@
+import { buzz } from '../native.ts'
 import type { GameInfo, Weighed } from '@sh/shared'
 
 /**
@@ -103,13 +104,7 @@ const sBad = () => {
   beep(110, 0.25, 'sawtooth', 0.06, 0.05)
 }
 const sTick = () => beep(420, 0.04, 'square', 0.03)
-const vib = (ms: number) => {
-  try {
-    navigator.vibrate?.(ms)
-  } catch {
-    // Not every phone buzzes.
-  }
-}
+const vib = (ms: number) => buzz(ms)
 
 /* Drawing. */
 type G = CanvasRenderingContext2D

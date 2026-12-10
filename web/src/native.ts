@@ -196,3 +196,79 @@ export async function forgetPhone() {
   if (!token) return
   await fetch('/api/push/device', { method: 'DELETE', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ token }), signal: AbortSignal.timeout(5_000) }).catch(() => undefined)
 }
+
+/**
+ * The phone's own body, for what a web view can't reach (the review of web, iPhone and Android, 10 December 2026): the
+ * screen kept on, and a buzz in the hand. Through the app's own part (PhoneBodyPlugin, in the iPhone app's
+ * SceneDelegate.swift and the Android app's PhoneBodyPlugin.java); a copy of the app from before it, and a browser, do
+ * what the browser can.
+ */
+interface PhoneBody {
+  stayAwake(options: { on: boolean }): Promise<void>
+  buzz(options: { ms: number }): Promise<void>
+}
+let body: PhoneBody | undefined | null
+
+async function bodyOf(): Promise<PhoneBody | undefined> {
+  if (body !== undefined) return body ?? undefined
+  if (!inApp()) return (body = null) ?? undefined
+  try {
+    const { Capacitor, registerPlugin } = await import('@capacitor/core')
+    body = Capacitor.isPluginAvailable('PhoneBody') ? registerPlugin<PhoneBody>('PhoneBody') : null
+  } catch {
+    body = null
+  }
+  return body ?? undefined
+}
+
+/**
+ * A short buzz in the hand: a label read, a card picked up. Chrome on Android buzzes by itself; inside the apps the web
+ * view can't (Android's wants a permission the page can't ask for, the iPhone's has no buzz at all), so the app does it.
+ * Safari on an iPhone can't buzz, and nothing is lost there.
+ */
+export function buzz(ms: number) {
+  if (inApp()) {
+    void bodyOf().then((b) => (b ? b.buzz({ ms }) : void navigator.vibrate?.(ms))).catch(() => undefined)
+    return
+  }
+  try {
+    navigator.vibrate?.(ms)
+  } catch {
+    // Not every phone buzzes.
+  }
+}
+
+/**
+ * Keeps the screen on in the app, and answers with how to let it sleep again; undefined where the app can't (a browser,
+ * an older copy of the app), and the caller asks the browser instead.
+ */
+export async function keepScreenOn(): Promise<(() => void) | undefined> {
+  const b = await bodyOf()
+  if (!b) return undefined
+  try {
+    await b.stayAwake({ on: true })
+  } catch {
+    return undefined
+  }
+  return () => void b.stayAwake({ on: false }).catch(() => undefined)
+}
+
+/**
+ * Android's back, by its gesture or button, goes back a screen as the iPhone's swipe does, and from the first screen
+ * steps out to the phone's home screen, as every Android app does; left alone, back at the first screen did nothing.
+ * The iPhone has no such button, and nothing changes there.
+ */
+export async function listenForBack() {
+  if (!inApp()) return
+  try {
+    const { Capacitor } = await import('@capacitor/core')
+    if (Capacitor.getPlatform() !== 'android') return
+    const { App } = await import('@capacitor/app')
+    await App.addListener('backButton', ({ canGoBack }) => {
+      if (canGoBack) history.back()
+      else void App.minimizeApp().catch(() => undefined)
+    })
+  } catch {
+    // The phone's own back, as before.
+  }
+}

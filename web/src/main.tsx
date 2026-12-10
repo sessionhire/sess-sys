@@ -9,7 +9,7 @@ import './home/home.css'
 import { followMovedAddresses } from './addresses.ts'
 import { startErrorReporting } from './errors.ts'
 import { Opening } from './Opening.tsx'
-import { listenForSignIn, startPhoneNotifications } from './native.ts'
+import { listenForBack, listenForSignIn, startPhoneNotifications } from './native.ts'
 import { renewBrowser } from './webPush.ts'
 import { currentAuth, onAuth, type Auth } from './auth.ts'
 import { openOnStart } from './start.ts'
@@ -43,6 +43,7 @@ function start() {
   // The phone app's sign-in comes back by the app's own address (ADR 0112); the page starts again signed in, or saying why not.
   // Starts again in earnest: going to the address it is already at, but for the part after the #, loads nothing, and the
   // sign-in screen would stay up over a session that is in fact there.
+  void listenForBack()
   void listenForSignIn((outcome) => {
     const to = new URL(
       'next' in outcome ? (outcome.next.startsWith('/') ? outcome.next : `/${outcome.next}`) : `/?signin=${outcome.problem}${location.hash}`,
