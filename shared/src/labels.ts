@@ -159,17 +159,28 @@ export const barcodeFits = (text: string) => text.length > 0 && text.length <= 4
  * white space either side. Null when the text won't go in one.
  */
 export function barcode(text: string): { width: number; path: string } | null {
+  const b = barcodeBars(text)
+  if (!b) return null
+  return { width: b.width, path: b.bars.map(([x, w]) => `M${x} 0h${w}v1h-${w}z`).join('') }
+}
+
+/**
+ * The same Code 128 barcode as its bars, each [where it starts, how wide] in
+ * modules, for a printer that is sent dots rather than drawn a picture (the
+ * Brother P-touch, ADR 0277). Null when the text won't go in one.
+ */
+export function barcodeBars(text: string): { width: number; bars: [number, number][] } | null {
   if (!barcodeFits(text)) return null
   const values = [...text].map((c) => c.charCodeAt(0) - 32)
   const check = values.reduce((sum, v, i) => sum + v * (i + 1), START_B) % 103
   let x = 0
-  let path = ''
+  const bars: [number, number][] = []
   for (const v of [START_B, ...values, check, STOP]) {
     ;[...CODE128[v]!].forEach((w, i) => {
       // Even places are bars, odd are spaces.
-      if (i % 2 === 0) path += `M${x} 0h${w}v1h-${w}z`
+      if (i % 2 === 0) bars.push([x, Number(w)])
       x += Number(w)
     })
   }
-  return { width: x, path }
+  return { width: x, bars }
 }

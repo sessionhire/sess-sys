@@ -554,3 +554,9 @@ body.native-scan-out #root { position: fixed; inset: 0; overflow-y: auto; oversc
 .categories .category-row.picking { justify-content: flex-start; align-items: flex-start; cursor: pointer; }
 .categories .category-row.picking input { margin-top: var(--ds-space-1); flex: none; }
 .categories .category-row.picking > span { flex: 1; min-width: 0; }
+/* Heat-shrink labels on a Brother P-touch (ADR 0277): the label on the whole width of the tube, its dots shown as they print. */
+.warehouse .ptouch-labels { display: grid; gap: var(--ds-space-3); }
+.warehouse .ptouch-labels > button, .warehouse .ptouch-none > button { justify-self: start; }
+.warehouse .ptouch-none { display: grid; gap: var(--ds-space-2); }
+.warehouse .ptouch-printer { display: grid; gap: var(--stack); font-size: var(--text-hint); color: var(--muted); }
+.warehouse .ptouch-strip { display: block; inline-size: 100%; block-size: auto; image-rendering: pixelated; border-radius: 1mm; box-shadow: 0 0 0 1px var(--line); }

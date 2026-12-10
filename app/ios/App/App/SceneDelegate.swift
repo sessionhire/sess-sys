@@ -1,6 +1,7 @@
 import UIKit
 import Capacitor
 import AuthenticationServices
+import ExternalAccessory
 
 /// The app's one screen. A swipe in from the left edge goes back a screen, as it does in every other app on the
 /// phone and in Safari; a web view leaves that off unless asked.
@@ -11,6 +12,7 @@ class AppViewController: CAPBridgeViewController {
         bridge?.registerPluginInstance(PagePrintPlugin())
         bridge?.registerPluginInstance(PhoneFilePlugin())
         bridge?.registerPluginInstance(PhoneBodyPlugin())
+        bridge?.registerPluginInstance(PtouchPlugin())
     }
 }
 
@@ -168,6 +170,182 @@ class PhoneBodyPlugin: CAPPlugin, CAPBridgedPlugin {
         DispatchQueue.main.async {
             UIImpactFeedbackGenerator(style: ms < 30 ? .light : .medium).impactOccurred()
             call.resolve()
+        }
+    }
+}
+
+/// A Brother P-touch over Bluetooth (ADR 0277), such as the PT-E560BT, an accessory made for the iPhone that speaks
+/// Brother's own protocol (com.brother.ptcbp, listed in Info.plist). The page builds the bytes itself (shared/src/ptouch.ts)
+/// and this only carries them: printers() lists the P-touches the phone is connected to, open({ id }) opens a session
+/// with one, write({ data }) sends base64 bytes, read({ bytes, timeoutMs }) answers what came back in that time, and
+/// close() ends it. find() shows the phone's own picker to pair one. The streams live on a thread of their own with its
+/// own run loop, so a long run of labels never holds up the screen.
+@objc(PtouchPlugin)
+class PtouchPlugin: CAPPlugin, CAPBridgedPlugin {
+    let identifier = "PtouchPlugin"
+    let jsName = "Ptouch"
+    let pluginMethods: [CAPPluginMethod] = [
+        CAPPluginMethod(name: "printers", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "find", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "open", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "write", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "read", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "close", returnType: CAPPluginReturnPromise)
+    ]
+    static let proto = "com.brother.ptcbp"
+    private let line = PtouchLine()
+    private var session: EASession?
+
+    override func load() {
+        line.start()
+    }
+
+    private func paired() -> [EAAccessory] {
+        EAAccessoryManager.shared().connectedAccessories.filter { $0.protocolStrings.contains(PtouchPlugin.proto) }
+    }
+
+    @objc func printers(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            let list = self.paired().map { a -> [String: Any] in
+                ["id": String(a.connectionID), "name": a.name.isEmpty ? a.modelNumber : a.name]
+            }
+            call.resolve(["printers": list])
+        }
+    }
+
+    @objc func find(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            EAAccessoryManager.shared().showBluetoothAccessoryPicker(withNameFilter: nil) { _ in call.resolve() }
+        }
+    }
+
+    @objc func open(_ call: CAPPluginCall) {
+        let id = call.getString("id") ?? ""
+        DispatchQueue.main.async {
+            guard let accessory = self.paired().first(where: { String($0.connectionID) == id }) else {
+                call.reject("Printer not connected")
+                return
+            }
+            self.line.enqueue {
+                self.shut()
+                guard let s = EASession(accessory: accessory, forProtocol: PtouchPlugin.proto),
+                      let input = s.inputStream, let output = s.outputStream else {
+                    call.reject("Couldn't open a session")
+                    return
+                }
+                for stream in [input, output] as [Stream] {
+                    stream.schedule(in: .current, forMode: .default)
+                    stream.open()
+                }
+                let until = Date(timeIntervalSinceNow: 5)
+                while output.streamStatus == .opening || input.streamStatus == .opening, Date() < until { self.line.spin() }
+                guard output.streamStatus == .open else {
+                    self.session = s
+                    self.shut()
+                    call.reject("Couldn't open the printer")
+                    return
+                }
+                self.session = s
+                call.resolve()
+            }
+        }
+    }
+
+    @objc func write(_ call: CAPPluginCall) {
+        let bytes = [UInt8](Data(base64Encoded: call.getString("data") ?? "") ?? Data())
+        line.enqueue {
+            guard let output = self.session?.outputStream else {
+                call.reject("Not open")
+                return
+            }
+            var sent = 0
+            let until = Date(timeIntervalSinceNow: 60)
+            while sent < bytes.count {
+                if Date() > until || output.streamStatus == .error || output.streamStatus == .closed {
+                    call.reject("Couldn't send")
+                    return
+                }
+                if output.hasSpaceAvailable {
+                    let n = bytes[sent...].withUnsafeBufferPointer { output.write($0.baseAddress!, maxLength: min($0.count, 1024)) }
+                    if n < 0 {
+                        call.reject("Couldn't send")
+                        return
+                    }
+                    sent += n
+                } else {
+                    self.line.spin()
+                }
+            }
+            call.resolve()
+        }
+    }
+
+    @objc func read(_ call: CAPPluginCall) {
+        let want = max(1, min(call.getInt("bytes") ?? 32, 4096))
+        let wait = Double(max(0, min(call.getInt("timeoutMs") ?? 1000, 120000))) / 1000
+        line.enqueue {
+            guard let input = self.session?.inputStream else {
+                call.reject("Not open")
+                return
+            }
+            var got = [UInt8]()
+            var buf = [UInt8](repeating: 0, count: want)
+            let until = Date(timeIntervalSinceNow: wait)
+            while got.count < want, Date() < until {
+                if input.hasBytesAvailable {
+                    let n = input.read(&buf, maxLength: want - got.count)
+                    if n < 0 { break }
+                    got.append(contentsOf: buf[0..<n])
+                } else {
+                    self.line.spin()
+                }
+            }
+            call.resolve(["data": Data(got).base64EncodedString()])
+        }
+    }
+
+    @objc func close(_ call: CAPPluginCall) {
+        line.enqueue {
+            self.shut()
+            call.resolve()
+        }
+    }
+
+    /// Run on the line's thread: closes both streams and lets the session go.
+    private func shut() {
+        guard let s = session else { return }
+        for stream in [s.inputStream, s.outputStream].compactMap({ $0 }) as [Stream] {
+            stream.close()
+            stream.remove(from: .current, forMode: .default)
+        }
+        session = nil
+    }
+}
+
+/// A thread with its own run loop, for the printer's streams: jobs run one after another, and a job waiting on the
+/// printer spins the run loop a moment at a time so the streams keep moving.
+final class PtouchLine: Thread {
+    private var jobs: [() -> Void] = []
+    private let lock = NSLock()
+
+    func enqueue(_ job: @escaping () -> Void) {
+        lock.lock()
+        jobs.append(job)
+        lock.unlock()
+    }
+
+    func spin() {
+        RunLoop.current.run(mode: .default, before: Date(timeIntervalSinceNow: 0.01))
+    }
+
+    override func main() {
+        // A port keeps the run loop from returning at once when no stream is scheduled.
+        RunLoop.current.add(Port(), forMode: .default)
+        while !isCancelled {
+            lock.lock()
+            let next = jobs.isEmpty ? nil : jobs.removeFirst()
+            lock.unlock()
+            if let next = next { next() } else { RunLoop.current.run(mode: .default, before: Date(timeIntervalSinceNow: 0.02)) }
         }
     }
 }
