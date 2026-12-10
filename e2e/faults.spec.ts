@@ -148,7 +148,9 @@ test('damaged and missing kit, reported on return, then fixed, found and written
   await context.setOffline(true)
   // Said at once, not a minute later when the live connection is given up on (audit, 5 November 2026, finding 34).
   await expect(page.locator('.conn')).toContainText('No signal', { timeout: 5_000 })
-  await page.getByRole('button', { name: 'Coming back' }).click()
+  // On a phone the way is changed from the pick bar's More (ADR 0272).
+  await page.getByRole('region', { name: 'Next' }).getByRole('button', { name: 'More' }).click()
+  await page.getByRole('menuitem', { name: 'Coming back' }).click()
   await typeIn(speakers[0]!)
   await expect(said).toHaveText(`${speakers[0]} ${speaker} back: 1 of 3 back.`)
   // It came back with a blown driver.

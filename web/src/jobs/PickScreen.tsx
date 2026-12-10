@@ -34,7 +34,7 @@ import {
   kgWords,
   vanFitWords,
 } from '@sh/shared'
-import { useEffect, useRef, useState, type FocusEvent, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type FocusEvent, type FormEvent, type ReactNode } from 'react'
 import { keepScreenOn } from '../native.ts'
 import { glideTo } from '../glide.ts'
 import { useScanKeys } from '../scanKeys.ts'
@@ -52,7 +52,9 @@ import { useToday } from '../view.ts'
 import { JobStatusPill, Top } from './common.tsx'
 import { JobPosition } from './JobPosition.tsx'
 import { PickDock } from './NextDock.tsx'
-import { PageAction } from '../foot.tsx'
+import { PageAction, usePhone } from '../foot.tsx'
+import { Icon } from '../Icon.tsx'
+import { More } from '../MoreMenu.tsx'
 import { JOBS } from '../Up.tsx'
 import { useUnderTop } from '../useUnderTop.ts'
 import { HiredIn } from './Subhire.tsx'
@@ -172,6 +174,14 @@ function Pick({ view, job }: { view: View; job: JobView }) {
   // Kit the quote missed, put on by whoever picks it (Colly, 3 December 2026): those who may change a job's kit, while it's going out.
   const mayAdd = access.can('kit') && !STOPPED.includes(job.status)
   const dock = useUnderTop(mayMove)
+  // On a phone, whoever sends kit out gets the pick bar in the foot (ADR 0272): Scan, the answer to the last scan with Undo, Add
+  // kit and More. The scan box then keeps out of the way at the top until a number is typed by hand or the camera is on.
+  const bar = usePhone() && mayMove
+  const [typing, setTyping] = useState(false)
+  const [addAsked, setAddAsked] = useState(0)
+  /** The answer (by its time) whose item damage is being reported from the bar. */
+  const [damageAt, setDamageAt] = useState<number>()
+  const printRef = useRef<() => void>(undefined)
   const say: Say = (tone, text, more) => setSaid({ tone, text, at: Date.now(), ...more })
   useWakeLock(mayMove)
   // A scanner's first read goes to the scan field (audit, 20 October 2026, finding 98).
@@ -286,8 +296,53 @@ function Pick({ view, job }: { view: View; job: JobView }) {
     if (first) glideTo(first, { block: 'center', mark: first })
   }, [])
 
+  const reportingDamage = !!said?.back && mode === 'in' && damageAt === said.at
+  const boxOut = camera || typing || reportingDamage
+  // The bar's presses bring the page to the box at the top, where the camera, the field or the damage form has opened.
+  useEffect(() => {
+    if (!bar || !boxOut || !dock.current) return
+    if (typing && !camera && !reportingDamage) return field.current?.focus()
+    glideTo(dock.current)
+  }, [bar, camera, typing, reportingDamage])
+  const answer = said && (
+    <div className="said-row">
+      {/* While what it says is still only on this phone, the answer says so too (UX sweep, 6 November 2026, move 3). */}
+      <div className={`said ${said.tone}`}>
+        <p key={said.at} role="status" aria-label="Last scan">
+          {said.text}
+        </p>
+        <Pending pending={answerWaiting(view, said.about)} />
+      </div>
+      {/* In the bar, damage to the item just back is one press beside Undo; its form opens in the box at the top. */}
+      {bar && said.back && mode === 'in' && !reportingDamage && (
+        <button type="button" onClick={() => setDamageAt(said.at)}>
+          Report damage<span className="sr-only"> to {said.back.number || 'it'}</span>
+        </button>
+      )}
+      {said.undo && <UndoButton undo={said.undo} about={said.about} say={say} />}
+      {said.outOf && <NotInCase key={`out-of-${said.at}`} {...said.outOf} say={say} />}
+    </div>
+  )
+  const scansFailed = failed.length > 0 && (
+    <div className="alert scan-failed" role="alert">
+      <p>{failed.length === 1 ? "1 scan wasn't recorded. Scan it again:" : `${failed.length} scans weren't recorded. Scan them again:`}</p>
+      <ul>
+        {failed.map((f, i) => (
+          <li key={i}>{f}</li>
+        ))}
+      </ul>
+      <button type="button" onClick={() => setFailed([])}>
+        Dismiss
+      </button>
+    </div>
+  )
+  const switchCamera = () => {
+    if (!camera) primeSound()
+    setCamera(!camera)
+  }
+
   return (
-    <div className="app jobs warehouse pick">
+    <div className="app jobs warehouse pick" data-bar={bar ? '' : undefined}>
       {/* The job's name heads its pick list, as it heads the job and its quote (Move 11 of the sweep of 6 November 2026). */}
       <Top
         view={view}
@@ -304,7 +359,8 @@ function Pick({ view, job }: { view: View; job: JobView }) {
       />
 
       <section className="card" aria-label="Scanning">
-        {wentOut && (
+        {/* On a phone the way is said in the bar, on its Scan, and changed from its More. */}
+        {wentOut && !bar && (
           <div className="filters" role="group" aria-label="Going out or coming back">
             <button type="button" aria-pressed={mode === 'out'} onClick={() => setMode('out')}>
               Going out
@@ -318,15 +374,40 @@ function Pick({ view, job }: { view: View; job: JobView }) {
         {mode === 'out' && <Brief view={view} job={job} today={today} />}
         {!mayMove && <p className="hint">{NOT_YOURS.scanning}</p>}
         {/* The job page's dock, in the floor's words (Move 8 of the sweep of 6 November 2026): in the foot on a phone. */}
-        <PageAction>
-          <PickDock job={job} view={view} />
-        </PageAction>
+        {bar ? (
+          <PageAction>
+            <PickBar
+              mode={mode}
+              pick={pick}
+              // On its days with kit still to go, it's due out, as the job's own Next says it (ADR 0140, part 6).
+              due={job.span && job.span.start <= today ? (job.span.start === today ? 'Due out today' : `Due out since ${dayLabel(job.span.start)}`) : undefined}
+              camera={camera}
+              onScan={switchCamera}
+              onAdd={mode === 'out' && mayAdd ? () => setAddAsked((n) => n + 1) : undefined}
+              more={[
+                // The box stays out until it is put away: closing it when the field lost focus moved the list under the finger that was
+                // on its way to a row.
+                { key: 'type', label: typing ? 'Put the number box away' : 'Type a number', onChoose: () => setTyping(!typing) },
+                inMode.length > 0 && { key: 'print', label: mode === 'out' ? 'Print to pick by hand' : 'Print to check back by hand', onChoose: () => printRef.current?.() },
+                wentOut && { key: 'way', label: mode === 'out' ? 'Coming back' : 'Going out', onChoose: () => setMode(mode === 'out' ? 'in' : 'out') },
+                { key: 'job', label: 'Open the job', onChoose: () => (location.hash = `#jobs/${encodeURIComponent(job.id)}`) },
+              ]}
+            >
+              {scansFailed}
+              {answer}
+            </PickBar>
+          </PageAction>
+        ) : (
+          <PageAction>
+            <PickDock job={job} view={view} />
+          </PageAction>
+        )}
       </section>
 
       {/* The scan box stays under the top bar while the list scrolls (audit, 20 October 2026, finding 5), as Jobs' week headings
           do; not while the camera is on, which would cover the list. */}
       {mayMove && (
-        <section className={`card scan-dock${camera ? '' : ' docked'}`} aria-label="Scan" ref={dock}>
+        <section className={`card scan-dock${bar ? (boxOut ? '' : ' away') : camera ? '' : ' docked'}`} aria-label="Scan" ref={dock}>
           <form className="scan-row" onSubmit={submit}>
             <input
               ref={field}
@@ -337,53 +418,39 @@ function Pick({ view, job }: { view: View; job: JobView }) {
               placeholder="0123-004"
               value={typed}
               onChange={(e) => setTyped(e.target.value)}
+              // Under the bar the box comes out for a number typed by hand, and goes again when the field is left empty; a scanner's
+              // read (scanKeys.ts, which marks the field) is taken where the box is, out of sight.
+              onFocus={(e) => bar && e.target.inputMode !== 'none' && setTyping(true)}
+              
               aria-label="Number or serial"
             />
             {/* With a number typed, the button enters it, as the Enter key does (user flows of 13 November 2026, finding 9): typing one and
-                pressing Scan opened the camera and left the number unread. With the box empty it's the camera's switch. */}
+                pressing Scan opened the camera and left the number unread. With the box empty it's the camera's switch, which on a
+                phone is the bar's. */}
             {typed.trim() ? (
               <button type="submit">Enter</button>
             ) : (
-              <button
-                type="button"
-                aria-pressed={camera}
-                onClick={() => {
-                  if (!camera) primeSound()
-                  setCamera(!camera)
-                }}
-              >
-                Scan
-              </button>
+              !bar && (
+                <button type="button" aria-pressed={camera} onClick={switchCamera}>
+                  Scan
+                </button>
+              )
             )}
           </form>
           {camera && <CameraScanner onRead={read} onStop={() => setCamera(false)} small />}
-          {said && (
-            <div className="said-row">
-              {/* While what it says is still only on this phone, the answer says so too (UX sweep, 6 November 2026, move 3). */}
-              <div className={`said ${said.tone}`}>
-                <p key={said.at} role="status" aria-label="Last scan">
-                  {said.text}
-                </p>
-                <Pending pending={answerWaiting(view, said.about)} />
-              </div>
-              {said.undo && <UndoButton undo={said.undo} about={said.about} say={say} />}
-              {said.outOf && <NotInCase key={`out-of-${said.at}`} {...said.outOf} say={say} />}
-            </div>
+          {!bar && answer}
+          {!bar && scansFailed}
+          {reportingDamage && said?.back && (
+            <ReportFault
+              kind="damaged"
+              asset={said.back}
+              model={said.back.model}
+              projectId={job.id}
+              onDone={() => setDamageAt(undefined)}
+              onReported={({ usable }) => say('warn', damagedText(said.back!.number || itemName(said.back!), usable), { about: said.back!.id })}
+            />
           )}
-          {failed.length > 0 && (
-            <div className="alert scan-failed" role="alert">
-              <p>{failed.length === 1 ? "1 scan wasn't recorded. Scan it again:" : `${failed.length} scans weren't recorded. Scan them again:`}</p>
-              <ul>
-                {failed.map((f, i) => (
-                  <li key={i}>{f}</li>
-                ))}
-              </ul>
-              <button type="button" onClick={() => setFailed([])}>
-                Dismiss
-              </button>
-            </div>
-          )}
-          {said?.back && mode === 'in' && <DamageTo key={`damage-${said.at}`} a={said.back} job={job} say={say} />}
+          {!bar && said?.back && mode === 'in' && <DamageTo key={`damage-${said.at}`} a={said.back} job={job} say={say} />}
         </section>
       )}
 
@@ -416,7 +483,7 @@ function Pick({ view, job }: { view: View; job: JobView }) {
           </label>
         )}
         {/* On paper, for picking or checking back by hand (Colly, 24 November 2026): what's shown, in the order shown. */}
-        {inMode.length > 0 && <PrintPickList view={view} job={job} pick={pick} rows={shown} mode={mode} part={part} byPlace={byPlace} today={today} />}
+        {inMode.length > 0 && <PrintPickList view={view} job={job} pick={pick} rows={shown} mode={mode} part={part} byPlace={byPlace} today={today} pressRef={bar ? printRef : undefined} />}
         {rows.length === 0 && (
           <Empty>
             Add the job's kit on <a href={`#jobs/${job.id}/kit`}>its page</a>.
@@ -481,11 +548,74 @@ function Pick({ view, job }: { view: View; job: JobView }) {
         {/* A supplier's kit, booked in at our warehouse, goes out with ours and comes back with it (ADR 0255). */}
         <HiredIn view={view} jobId={job.id} mode={mode} say={say} mayMove={mayMove} />
         {mode === 'out' && mayAdd && (
-          <Fold label="Add kit" className="pick-add">
+          <Fold label="Add kit" className="pick-add" opened={addAsked || undefined}>
             <AddKit job={job} view={view} lines={view.kit.byJob.get(job.id) ?? []} atPick />
           </Fold>
         )}
       </section>
+    </div>
+  )
+}
+
+/**
+ * The phone's pick bar (ADR 0272): Next, on a job's pick list, for whoever sends its kit out. Over the buttons, the answer to the
+ * last scan or count with its Undo, or with nothing answered yet which way the kit is going and how far along. Then Scan, the one
+ * filled button, which says the way too (Scan out, Scan back) and stops the camera while it's on; Add kit while it's going out;
+ * and More for what's rare. A thin line along its top edge is how much of the job is out, or back.
+ */
+function PickBar({
+  mode,
+  pick,
+  due,
+  camera,
+  onScan,
+  onAdd,
+  more,
+  children,
+}: {
+  mode: Direction
+  pick: PickList
+  due?: string
+  camera: boolean
+  onScan: () => void
+  onAdd?: () => void
+  more: Parameters<typeof More>[0]['items']
+  /** What wasn't recorded, and the answer to the last scan. */
+  children?: ReactNode
+}) {
+  const n = (x: number) => x.toLocaleString('en-IE')
+  const went = pick.back + pick.stillOut + pick.missing
+  const [part, figure] =
+    mode === 'out'
+      ? pick.need
+        ? [Math.min(1, pick.out / pick.need), pick.out >= pick.need ? `All ${n(pick.need)} out: ready to load` : `${n(pick.out)} of ${n(pick.need)} out`]
+        : [0, 'Nothing on the kit yet']
+      : went
+        ? [pick.back / went, pick.stillOut || pick.missing ? `${n(pick.back)} back, ${n(pick.stillOut)} still out` : `All ${n(pick.back)} back`]
+        : [0, 'Nothing has gone out yet']
+  const answered = Array.isArray(children) ? children.some(Boolean) : !!children
+  return (
+    <div className="pick-bar" role="region" aria-label="Next" data-mode={mode}>
+      <span className="pick-bar-line" style={{ '--part': part } as CSSProperties} aria-hidden="true" />
+      {children}
+      {/* Heard in the page's own count; here for the eye. */}
+      <p className="pick-bar-state" hidden={answered}>
+        <span className="way">{mode === 'out' ? (due && pick.out < pick.need ? due : 'Going out') : 'Coming back'}</span>
+        <b>{figure}</b>
+      </p>
+      <div className="pick-bar-row">
+        <button type="button" className="primary" onClick={onScan}>
+          <Icon name={camera ? 'close' : 'scan'} />
+          <span>{camera ? 'Stop camera' : mode === 'out' ? 'Scan out' : 'Scan back'}</span>
+        </button>
+        {onAdd && (
+          <button type="button" onClick={onAdd}>
+            <Icon name="add" />
+            <span>Add kit</span>
+          </button>
+        )}
+        <More items={more} />
+      </div>
     </div>
   )
 }

@@ -3,6 +3,17 @@
 Newest first. Each entry says what changed, what was checked, and what is
 waiting on someone.
 
+## 10 December 2026: the pick bar on a phone (pick list redesign, step 1 of 4)
+
+On a phone, the foot of a job's pick list is the **pick bar**
+([ADR 0272](adr/0272-the-pick-bar-on-a-phone.md)): which way and how far, the answer to
+the last scan with its Undo, and Scan out or Scan back as the one fill, with Add kit and
+More (Type a number, Print, the other way). A desk is unchanged.
+
+Checked: the pick, add kit at the pick list, faults, sub-hire, steps, accessories, load
+and hire handover browser tests at a phone's size, and by eye at 390 and at 320 wide with
+text at 1.3 times. Waiting on Colly: the go for step 2, the camera pinned at the top.
+
 ## 8 December 2026: the crew chief says how it went (venue memory, step 3 of 3)
 
 Whoever ran the day, the contact on the day of any part of a gig or dry hire, finds

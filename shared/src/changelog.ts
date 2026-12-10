@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.336.0',
+    date: '2026-12-10',
+    title: 'Picking on a phone: Scan, the answer and Add kit in the bar at the foot',
+    what: "On a phone, a job's pick list now keeps what you press most under your thumb. The bar at the foot says which way the kit is going and how far along it is, with a thin line across its top filling as the list does, and holds Scan out (or Scan back), Add kit and More. Each scan's answer shows in the bar with its Undo, so it stays in sight however far down the list you are; coming back, Report damage is beside it. More has Type a number, printing the list to pick by hand, and the switch between Going out and Coming back. A computer's pick list is as it was. Next comes the camera staying put at the top while the list moves under it.",
+    prs: [600],
+    adrs: [272],
+  },
+  {
     version: '1.335.0',
     date: '2026-12-10',
     title: 'Delivery and collection on each day of a job',

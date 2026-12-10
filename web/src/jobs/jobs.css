@@ -339,12 +339,12 @@ a.blk:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .pick .pick-total { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
 /* While what it says is still only on this phone, the answer ends in Waiting to sync (UX sweep, 6 November 2026, move 3), on the panel
    so its ink keeps its contrast on the answer's wash; under the words when they need the width. */
-.pick .said { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--ds-space-1) var(--ds-space-2); margin: 0; padding: var(--ds-space-2) var(--ds-space-3); border-radius: var(--radius-control); font-size: var(--text-small); }
-.pick .said p { flex: 1 1 12rem; margin: 0; }
-.pick .said .pill { margin-inline-start: auto; background: var(--panel); }
-.pick .said.ok { background: var(--good-soft); color: var(--good); }
-.pick .said.warn { background: var(--warn-soft); color: var(--warn); }
-.pick .said.quiet { background: var(--panel); color: var(--muted); border: 1px solid var(--line); }
+.pick .said, .pick-bar .said { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--ds-space-1) var(--ds-space-2); margin: 0; padding: var(--ds-space-2) var(--ds-space-3); border-radius: var(--radius-control); font-size: var(--text-small); }
+.pick .said p, .pick-bar .said p { flex: 1 1 12rem; margin: 0; }
+.pick .said .pill, .pick-bar .said .pill { margin-inline-start: auto; background: var(--panel); }
+.pick .said.ok, .pick-bar .said.ok { background: var(--good-soft); color: var(--good); }
+.pick .said.warn, .pick-bar .said.warn { background: var(--warn-soft); color: var(--warn); }
+.pick .said.quiet, .pick-bar .said.quiet { background: var(--panel); color: var(--muted); border: 1px solid var(--line); }
 .pick .pick-row { display: grid; gap: var(--ds-space-2); }
 .pick .pick-row + .pick-row { padding-top: var(--ds-space-2); border-top: 1px dashed var(--line); }
 .pick .pick-row > header { display: flex; justify-content: space-between; gap: var(--ds-space-3); align-items: flex-start; }
@@ -393,9 +393,9 @@ a.blk:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .pick .show-by select { flex: 1; min-width: 0; min-height: 44px; }
 .pick .pick-note { margin: 0; font-size: var(--text-small); }
 .pick .pick-note b { font-size: var(--text-pill); text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin-right: var(--ds-space-1); }
-.pick .said-row { display: flex; flex-wrap: wrap; gap: var(--ds-space-2); align-items: stretch; }
-.pick .said-row .said { flex: 1; }
-.pick .said-row .alert { flex: 1 0 100%; }
+.pick .said-row, .pick-bar .said-row { display: flex; flex-wrap: wrap; gap: var(--ds-space-2); align-items: stretch; }
+.pick .said-row .said, .pick-bar .said-row .said { flex: 1; }
+.pick .said-row .alert, .pick-bar .said-row .alert { flex: 1 0 100%; }
 
 /* Call sheets (ADR 0021): the office's, and a plain one on paper. */
 .jobs .kicker, .call-sheet .kicker { margin: 0; font-size: var(--text-pill); font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
@@ -486,9 +486,44 @@ a.blk:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .jobs .kit-days p { margin: 0; color: var(--muted); font-size: var(--text-small); }
 .jobs .kit-days p b { color: var(--ink); }
 .jobs .kit-days form { margin-top: var(--ds-space-2); }
-.pick .scan-failed { display: grid; gap: var(--ds-space-2); justify-items: start; }
-.pick .scan-failed p, .pick .scan-failed ul { margin: 0; }
-.pick .scan-failed ul { padding-left: var(--ds-space-4); }
+/*
+ * The phone's pick bar (PickScreen.tsx, ADR 0272), in the foot over the places: the answer to the last scan with its Undo, or which
+ * way the kit is going and how far; then Scan, the one fill, Add kit and More. The line along its top edge is how much is out.
+ */
+.foot .pick-bar { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ds-space-2); }
+.pick-bar-line { position: absolute; inset: calc(-1 * var(--ds-space-2) - 1px) calc(-1 * var(--gutter)) auto; height: 3px; background: linear-gradient(to right, var(--ink) calc(var(--part) * 100%), transparent 0); pointer-events: none; }
+.pick-bar-state { display: flex; align-items: center; justify-content: space-between; gap: var(--ds-space-3); min-height: var(--control); margin: 0; padding-inline: var(--ds-space-1); font-size: var(--text-small); font-variant-numeric: tabular-nums; }
+.pick-bar-state .way { font-size: var(--text-pill); font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+.pick-bar-state b { text-align: end; }
+.pick-bar-row { display: flex; gap: var(--ds-space-2); }
+.foot .pick-bar .pick-bar-row > button, .foot .pick-bar .more-open { min-height: 48px; margin: 0; padding: var(--ds-space-1) var(--ds-space-2); justify-content: center; white-space: normal; line-height: 1.2; text-align: center; }
+.foot .pick-bar .pick-bar-row > .primary { flex: 3 1 0; min-width: 0; }
+.foot .pick-bar .pick-bar-row > button:not(.primary) { flex: 2 1 0; min-width: 0; }
+.foot .pick-bar .more { flex: none; }
+.pick-bar-row .icon { flex: none; }
+/* Its menu opens up, over the page, and from the end of the row. */
+.foot .pick-bar .more-menu { inset-block: auto calc(100% + var(--ds-space-1)); inset-inline: auto 0; max-width: calc(100vw - 2 * var(--gutter)); }
+.foot .pick-bar .more-menu [role='menuitem'] { min-height: 48px; white-space: normal; }
+/* The answer in the bar: the words take the row, and what can be done about it sits under them when there's more than Undo. */
+.foot .pick-bar .said-row { align-items: stretch; }
+.foot .pick-bar .said-row .said { flex: 1 1 8rem; padding-block: var(--ds-space-1); align-items: center; min-height: var(--control); }
+.foot .pick-bar .said-row > button { flex: none; min-height: var(--control); margin: 0; }
+.pick-bar-state[hidden] { display: none; }
+.foot .pick-bar .scan-failed { max-height: 30vh; overflow-y: auto; }
+/* A narrow phone at large text: the words keep the room, and the icons beside them go. */
+@media (max-width: 359px) {
+  .pick-bar-row > button .icon { display: none; }
+}
+/* Under the bar the scan box waits out of sight, where a scanner's read still lands in its field without the page moving to it;
+   it comes out at the top for the camera, a number typed by hand, or damage to report. The bar has the camera's Stop, the way and
+   Add kit, so the box's and the list's own copies go. */
+.pick .scan-dock.away { position: fixed; inset: 0 auto auto 0; width: 1px; height: 1px; padding: 0; border: 0; overflow: hidden; clip-path: inset(50%); }
+.pick[data-bar] .scan-controls > button:last-child { display: none; }
+.pick[data-bar] .pick-list > .pick-add { display: none; }
+body:has(.foot .pick-bar) .toaster { inset-block-end: calc(76px + 132px + var(--foot-safe)); }
+.pick .scan-failed, .pick-bar .scan-failed { display: grid; gap: var(--ds-space-2); justify-items: start; }
+.pick .scan-failed p, .pick .scan-failed ul, .pick-bar .scan-failed p, .pick-bar .scan-failed ul { margin: 0; }
+.pick .scan-failed ul, .pick-bar .scan-failed ul { padding-left: var(--ds-space-4); }
 
 /*
  * Quotes and money (ADR 0042; the draft redrawn in ADR 0100). A draft is its lines as rows that open one at a time to
@@ -1754,3 +1789,6 @@ dialog.screen-sheet .screen-answer > h3 { margin: 0; font-size: var(--text-pill)
 .jobs .past-debriefs > li + li { border-top: 1px solid var(--line); padding-top: var(--ds-space-3); }
 .jobs .past-debriefs .past-debrief-job { margin: 0; font-weight: 600; }
 .jobs .past-debriefs .debrief-one + .debrief-one { border-top: 0; padding-top: 0; }
+/* The page ends clear of the pick bar at its tallest, an answer with two things to do about it. */
+body:has(.foot .pick-bar) { padding-bottom: calc(68px + 190px + var(--foot-safe)); }
+html:has(.foot .pick-bar) { scroll-padding-bottom: calc(68px + 132px + var(--foot-safe) + var(--ds-space-2)); }
