@@ -78,14 +78,22 @@ async function prepare(dir) {
   } else console.log(`App ID ${BUNDLE_ID} is registered`)
   output('team_id', bundle.attributes.seedId)
 
-  // Push notifications on the app ID (ADR 0267), so the profile made below lets the app be sent them. Turned on once.
+  // What the app ID may do, so the profile made below lets the app do it: be sent notifications (ADR 0267), and open
+  // from links to its address (ADR 0271). Each is turned on once.
   const caps = await api('GET', `/bundleIds/${bundle.id}/bundleIdCapabilities`)
-  if (!caps.data.some((c) => c.attributes.capabilityType === 'PUSH_NOTIFICATIONS')) {
-    console.log('Turning on push notifications for the app ID')
+  for (const [capabilityType, said] of [
+    ['PUSH_NOTIFICATIONS', 'push notifications'],
+    ['ASSOCIATED_DOMAINS', 'links to its address'],
+  ]) {
+    if (caps.data.some((c) => c.attributes.capabilityType === capabilityType)) {
+      console.log(`The app ID has ${said} on`)
+      continue
+    }
+    console.log(`Turning on ${said} for the app ID`)
     await api('POST', '/bundleIdCapabilities', {
-      data: { type: 'bundleIdCapabilities', attributes: { capabilityType: 'PUSH_NOTIFICATIONS' }, relationships: { bundleId: { data: { type: 'bundleIds', id: bundle.id } } } },
+      data: { type: 'bundleIdCapabilities', attributes: { capabilityType }, relationships: { bundleId: { data: { type: 'bundleIds', id: bundle.id } } } },
     })
-  } else console.log('Push notifications are on for the app ID')
+  }
 
   // The app in App Store Connect: Apple's API can't make it, a person does once.
   const apps = await api('GET', `/apps?filter[bundleId]=${BUNDLE_ID}&limit=10`)

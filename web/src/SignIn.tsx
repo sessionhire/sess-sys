@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { enterPasscode, signInProblem, signInUrl, useAuth } from './auth.ts'
-import { inApp, signInFromApp } from './native.ts'
+import { inApp, ownPage, signInFromApp } from './native.ts'
 import { client } from './sync.ts'
 import { ThemeButton } from './ThemeButton.tsx'
 import { Mark } from './Mark.tsx'
@@ -21,6 +21,7 @@ export function SignIn() {
   const passcode = auth.status === 'signed-out' && auth.passcode
   const [pending, setPending] = useState(() => client.view().pendingCount)
   useEffect(() => client.subscribe((view) => setPending(view.pendingCount)), [])
+  const own = ownPage()
   const [online, setOnline] = useState(navigator.onLine)
   useEffect(() => {
     const update = () => setOnline(navigator.onLine)
@@ -71,6 +72,15 @@ export function SignIn() {
             >
               Sign in with Google
             </a>
+            {/* A freelancer who opened their link in the phone app has no account to sign in with: their page, kept by the phone, is one press away (ADR 0271). */}
+            {own && (
+              <>
+                <p>Freelance crew: your own page is the link the office sent you. This phone has kept it.</p>
+                <a className="button" href={own}>
+                  Open my page
+                </a>
+              </>
+            )}
           </>
         )}
         {!online && <p className="hint">No signal right now. Sign in when you're back online.</p>}

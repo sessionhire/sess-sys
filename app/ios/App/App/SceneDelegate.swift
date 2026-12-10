@@ -189,7 +189,16 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         SceneDelegateProxy.shared.scene(scene, openURLContexts: URLContexts)
     }
 
+    /// A link to the app tapped somewhere else on the phone (ADR 0271). The app's own page hears of it and goes there
+    /// (web/src/native.ts). A freelancer's page, which the server draws, has no such ear: when one of those is showing,
+    /// the app's own page is loaded again first, and hears of the link as it starts.
     func scene(_ scene: UIScene, continue userActivity: NSUserActivity) {
+        if userActivity.activityType == NSUserActivityTypeBrowsingWeb,
+           let screen = window?.rootViewController as? CAPBridgeViewController,
+           let home = screen.bridge?.config.serverURL,
+           let path = screen.webView?.url?.path, !path.isEmpty, path != "/" {
+            screen.webView?.load(URLRequest(url: home))
+        }
         SceneDelegateProxy.shared.scene(scene, continue: userActivity)
     }
 }

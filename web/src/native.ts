@@ -107,7 +107,50 @@ export async function listenForSignIn(done: (outcome: { next: string } | { probl
       .then(async (res) => (res.ok ? done((await res.json()) as { next: string }) : done({ problem: 'failed' })))
       .catch(() => done({ problem: 'failed' }))
   }
-  await App.addListener('appUrlOpen', ({ url }) => cameBack?.(url))
+  const hear = () => App.addListener('appUrlOpen', ({ url }) => void (openLink(url) || cameBack?.(url)))
+  await hear()
+  // A page brought back whole by a swipe back keeps its code but not the phone's ear, which is dropped whenever the
+  // page changes: asked for again, or a link tapped next would bring the app forward and go nowhere.
+  addEventListener('pageshow', (e) => void (e.persisted && hear()))
+}
+
+const OWN_PAGE_KEY = 'sh.app.ownPage'
+
+/**
+ * A link to the app tapped somewhere else on the phone (a message, an email), which the phone hands to the app rather
+ * than its browser (ADR 0271). A link to a screen goes to that screen where the app is. A freelancer's own link opens
+ * their page, the same page a browser gets, and the phone keeps it so the sign-in screen can offer it next time.
+ * Anything else at this address is left alone. True when the link was the app's to open.
+ */
+function openLink(url: string): boolean {
+  let link: URL
+  try {
+    link = new URL(url)
+  } catch {
+    return false
+  }
+  if (link.origin !== location.origin) return false
+  const own = /^\/f\/[A-Za-z0-9_-]+/.exec(link.pathname)
+  if (own) {
+    try {
+      localStorage.setItem(OWN_PAGE_KEY, own[0])
+    } catch {
+      // Opened all the same; it just isn't offered next time.
+    }
+    location.assign(link.href)
+  } else if (link.pathname === '/' && link.hash.length > 1) location.hash = link.hash
+  return true
+}
+
+/** The freelancer's own page last opened in this app by its link, for the sign-in screen to offer; nothing in a browser. */
+export function ownPage(): string | undefined {
+  if (!inApp()) return undefined
+  try {
+    const kept = localStorage.getItem(OWN_PAGE_KEY)
+    return kept && /^\/f\/[A-Za-z0-9_-]+$/.test(kept) ? kept : undefined
+  } catch {
+    return undefined
+  }
 }
 
 function base64url(bytes: Uint8Array) {
