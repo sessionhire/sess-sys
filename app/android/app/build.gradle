@@ -7,8 +7,9 @@ android {
         applicationId "com.sessionhire.app"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "1.0"
+        // Google Play takes a build only with a number above the last; the build for Play (play.yml) passes both in.
+        versionCode((project.findProperty('shVersionCode') ?: '1') as Integer)
+        versionName(project.findProperty('shVersionName') ?: '1.0')
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -16,8 +17,26 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    // The upload key Google Play knows this app's builds by. It and its password are only in the repository's
+    // secrets; the build for Play (play.yml) writes the key beside this folder for its run, and it is never
+    // committed. A build without it (a check, a laptop) is unsigned.
+    def uploadKey = rootProject.file('upload-key.p12')
+    def uploadKeyPassword = System.getenv('ANDROID_UPLOAD_KEY_PASSWORD')
+    def canSign = uploadKey.exists() && uploadKeyPassword
+    signingConfigs {
+        if (canSign) {
+            play {
+                storeFile uploadKey
+                storeType 'pkcs12'
+                storePassword uploadKeyPassword
+                keyAlias 'upload'
+                keyPassword uploadKeyPassword
+            }
+        }
+    }
     buildTypes {
         release {
+            if (canSign) signingConfig signingConfigs.play
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }

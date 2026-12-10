@@ -16,7 +16,12 @@
     </style>
 
 
+    <!-- Opening the app: its own dark ground (the design system's surface.ground, as on the iPhone's launch screen) with
+         the Session Hire mark on its red, rather than the stock white screen. -->
     <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
-        <item name="android:background">@drawable/splash</item>
+        <item name="windowSplashScreenBackground">#141415</item>
+        <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_launcher_foreground</item>
+        <item name="windowSplashScreenIconBackgroundColor">@color/ic_launcher_background</item>
+        <item name="postSplashScreenTheme">@style/AppTheme.NoActionBar</item>
     </style>
 </resources>

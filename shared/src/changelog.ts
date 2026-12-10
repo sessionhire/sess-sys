@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.331.1',
+    date: '2026-12-10',
+    title: 'The Android app is made ready for Google Play',
+    what: "Behind the scenes: the Android app can now be built the way Google Play takes it, signed and numbered, so it can go to testers there as the iPhone app goes to TestFlight. It also opens on the app's own dark screen with the Session Hire mark, as the iPhone app does. Nothing changes for anyone yet; the app reaches Android phones once it is uploaded to Play.",
+    prs: [587],
+    adrs: [112],
+  },
+  {
     version: '1.331.0',
     date: '2026-12-10',
     title: "A freelancer's calendar invite says the rate",
