@@ -87,9 +87,12 @@ import { WhatsAppAnswers } from './whatsapp/answers.ts'
 import { registerWhatsAppRoutes } from './whatsapp/routes.ts'
 import { WhatsApp } from './whatsapp/whatsapp.ts'
 import { WhatsAppSender } from './whatsapp/sender.ts'
-import { Apns, apnsFromEnv, type PushService } from './push/apns.ts'
+import { Apns, apnsFromEnv } from './push/apns.ts'
+import { Fcm, fcmFromEnv } from './push/fcm.ts'
 import { registerPushRoutes } from './push/routes.ts'
 import { PushSender } from './push/sender.ts'
+import { Pushers, type Channel } from './push/service.ts'
+import { WebPush } from './push/webpush.ts'
 import { registerQuoteEmailRoutes } from './finance/email-routes.ts'
 import { QuoteWatch } from './finance/quote-watch.ts'
 import { registerAcceptRoutes } from './finance/accept-routes.ts'
@@ -204,8 +207,11 @@ export interface AppOptions {
   claude?: ClaudeConfig
   /** Meta's WhatsApp Cloud API (ADR 0125): the token and the number's id, and the rest. Without it, Admin says it isn't set up. */
   whatsapp?: WhatsAppConfig
-  /** Apple's push service for the iPhone app (ADR 0267), when a test stands one in; otherwise APNS_KEY_ID and APNS_KEY_P8. */
-  push?: PushService
+  /**
+   * The push services, when a test stands one in (ADR 0267, ADR 0270); otherwise Apple's from APNS_KEY_ID and APNS_KEY_P8,
+   * Firebase's from FCM_SERVICE_ACCOUNT, and the web's with the server's own key.
+   */
+  push?: { ios?: Channel; android?: Channel; web?: WebPush }
   /** Gmail for the operations mailbox (ADR 0098), when a test stands one in. */
   gmail?: Gmail
   /** Whether a domain takes email (ADR 0171), when a test stands in for the DNS. */
@@ -426,7 +432,9 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   const whatsappSender = new WhatsAppSender(db, whatsapp, { log: app.log, report: (err) => reportError(err, { area: 'whatsapp' }), onSent: () => void poke() })
   app.decorate('whatsappSender', whatsappSender)
   // A job's stage given to someone, on their iPhone (ADR 0267), while the office has that on.
-  const push = options.push ?? new Apns(apnsFromEnv())
+  const web = options.push?.web ?? new WebPush(db, process.env.PUBLIC_URL?.trim().replace(/\/$/, '') || 'mailto:operations@sessionhire.com')
+  void web.load().catch((err: unknown) => app.log.warn({ err: err instanceof Error ? err.message : String(err) }, 'The key for browser notifications could not be read'))
+  const push = new Pushers({ ios: options.push?.ios ?? new Apns(apnsFromEnv()), android: options.push?.android ?? new Fcm(fcmFromEnv()), web })
   const pushSender = new PushSender(db, push, { log: app.log, report: (err) => reportError(err, { area: 'push' }) })
   // An offer made by Offer waits so it can be undone (ADR 0162): as the wait ends, its invites and WhatsApp go.
   const offerWaits = new OfferWaits(
@@ -785,7 +793,7 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   registerFinishLookupRoutes(app, { assistant })
   // The screens people open (ADR 0215), kept in the app's own database for the directors.
   registerUse(app, db)
-  registerPushRoutes(app, { db, push })
+  registerPushRoutes(app, { db, push, web })
   // Each person's counts and trophies (ADR 0225), read from the history and the bookings.
   registerAchievements(app, db, { signIn: !!auth })
   registerGameScores(app, db, { signIn: !!auth })

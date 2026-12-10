@@ -1,7 +1,7 @@
 import { PUSH_SETTING_ID, STAGE_OF, type JobStage, type JobStep } from '@sh/shared'
 import type { Db, Queryable } from '../db.ts'
 import { ONE_HAND_OVER_MS, yoursNow } from '../notices.ts'
-import type { PushMessage, PushService } from './apns.ts'
+import type { PushDevice, PushMessage, PushService } from './service.ts'
 
 /**
  * Phone notifications when a job's stage is given to someone (ADR 0267; Colly, 9 December 2026). The same hand-overs the
@@ -89,25 +89,34 @@ export async function sendsPush(q: Queryable): Promise<boolean> {
   return rows[0]?.phone_push === true
 }
 
-/** The phones of a person on the Crew tab: the apps signed in with an account whose email is theirs. */
-export async function phonesOf(q: Queryable, person: string): Promise<string[]> {
-  const { rows } = await q.query<{ token: string }>(
-    `SELECT d.token FROM push_devices d JOIN users u ON u.id = d.user_id JOIN people p ON p.id = $1
+type DeviceRow = { token: string; platform: PushDevice['platform']; web_keys: PushDevice['keys'] }
+const toDevice = (r: DeviceRow): PushDevice => ({ token: r.token, platform: r.platform, keys: r.web_keys })
+
+/** The phones and browsers of a person on the Crew tab: the apps and browsers signed in with an account whose email is theirs. */
+export async function phonesOf(q: Queryable, person: string): Promise<PushDevice[]> {
+  const { rows } = await q.query<DeviceRow>(
+    `SELECT d.token, d.platform, d.web_keys FROM push_devices d JOIN users u ON u.id = d.user_id JOIN people p ON p.id = $1
       WHERE NOT u.disabled AND (lower(trim(p.email)) = lower(trim(u.email)) OR p.other_emails ? lower(trim(u.email)))`,
     [person],
   )
-  return rows.map((r) => r.token)
+  return rows.map(toDevice)
 }
 
-/** Sends to each phone; forgets a phone Apple says is gone. How many it reached, and Apple's last reason when none. */
-export async function sendToPhones(db: Db, push: PushService, tokens: readonly string[], message: PushMessage): Promise<{ sent: number; problem?: string }> {
+/** The phones and browsers an account itself is signed in on. */
+export async function devicesOfAccount(q: Queryable, userId: string): Promise<PushDevice[]> {
+  const { rows } = await q.query<DeviceRow>('SELECT token, platform, web_keys FROM push_devices WHERE user_id = $1', [userId])
+  return rows.map(toDevice)
+}
+
+/** Sends to each device; forgets one its service says is gone. How many it reached, and the last reason when none. */
+export async function sendToPhones(db: Db, push: PushService, devices: readonly PushDevice[], message: PushMessage): Promise<{ sent: number; problem?: string }> {
   let sent = 0
   let problem: string | undefined
-  for (const token of tokens) {
-    const r = await push.send(token, message)
+  for (const device of devices) {
+    const r = await push.send(device, message)
     if (r.ok) sent++
     else problem = r.problem
-    if (r.gone) await db.query('DELETE FROM push_devices WHERE token = $1', [token])
+    if (r.gone) await db.query('DELETE FROM push_devices WHERE token = $1', [device.token])
   }
   return { sent, ...(sent === 0 && problem ? { problem } : {}) }
 }

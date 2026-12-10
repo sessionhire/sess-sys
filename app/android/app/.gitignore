@@ -1,2 +1,5 @@
 /build/*
 !/build/.npmkeep
+
+# Firebase settings for notifications (ADR 0270): written from a secret as the app is built, never committed.
+google-services.json

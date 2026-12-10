@@ -170,6 +170,7 @@ describe('download everything', () => {
       'purchase_requests',
       'purchase_votes',
       'push_devices',
+      'push_keys',
       'push_sent',
       'quote_emails',
       'quote_settings',

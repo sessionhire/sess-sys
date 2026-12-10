@@ -1,6 +1,9 @@
+import { createDecipheriv, createECDH, generateKeyPairSync, hkdfSync, randomBytes } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
-import type { PushMessage, PushResult, PushService } from '../src/push/apns.ts'
+import { Fcm, fcmFromEnv } from '../src/push/fcm.ts'
 import { PushSender, SETTLE_MS } from '../src/push/sender.ts'
+import { Pushers, type Channel, type PushMessage, type PushResult } from '../src/push/service.ts'
+import { isPushAddress, WebPush } from '../src/push/webpush.ts'
 import { IPHONE, server, staff, WINDOWS } from './people.ts'
 
 /**
@@ -8,7 +11,7 @@ import { IPHONE, server, staff, WINDOWS } from './people.ts'
  * office's switch on, never to whoever gave it, and not at all if it was given on or taken back before it went.
  */
 
-class FakeApple implements PushService {
+class FakeApple implements Channel {
   configured = true
   sent: { token: string; message: PushMessage }[] = []
   gone = new Set<string>()
@@ -23,7 +26,7 @@ const PHONE = 'a1'.repeat(32)
 
 async function setUp() {
   const apple = new FakeApple()
-  const { app, db } = await server({ push: apple })
+  const { app, db } = await server({ push: { ios: apple } })
   const colly = await staff(app, db, 'Colly Hewson', WINDOWS, 'office-c0ffee')
   const aoife = await staff(app, db, 'Aoife Byrne', IPHONE, 'phone-a1b2c3')
   const person = { phone: null, skills: [], dayRateCents: 25000, notes: '' }
@@ -33,7 +36,7 @@ async function setUp() {
   await colly.send('project.create', { id: 'j2', name: 'Autumn Gala', clientId: null, venueId: null, status: 'enquiry', notes: '' })
   // Settled: as the hand-over would be a little later.
   const later = () => new Date(Date.now() + SETTLE_MS + 1000)
-  const settle = () => new PushSender(db, apple, { now: later }).kick()
+  const settle = () => new PushSender(db, new Pushers({ ios: apple }), { now: later }).kick()
   const give = async (who: typeof colly, projectId: string, ownerId: string | null, steps = ['quote', 'confirmed']) => {
     for (const step of steps) expect((await who.send('jobStep.set', { projectId, step, ownerId, by: null } as never)).status).toBe('applied')
   }
@@ -48,7 +51,7 @@ describe('phone notifications', () => {
     expect((await app.inject({ method: 'POST', url: '/api/push/device', payload: { token: 'nope' }, cookies: aoife.cookies })).statusCode).toBe(400)
     expect((await app.inject({ method: 'POST', url: '/api/push/device', payload: { token: PHONE }, cookies: aoife.cookies })).statusCode).toBe(200)
     const status = await app.inject({ url: '/api/push/status', cookies: aoife.cookies })
-    expect(status.json()).toEqual({ configured: true, phones: 1, found: true })
+    expect(status.json()).toEqual({ configured: true, apple: true, android: false, phones: 1, found: true })
     expect((await app.inject({ method: 'DELETE', url: '/api/push/device', payload: { token: PHONE }, cookies: aoife.cookies })).statusCode).toBe(200)
     expect((await db.query('SELECT 1 FROM push_devices')).rows).toHaveLength(0)
   })
@@ -110,3 +113,111 @@ describe('phone notifications', () => {
     expect((await app.inject({ method: 'POST', url: '/api/push/test', cookies: colly.cookies })).statusCode).toBe(409)
   })
 })
+
+describe('phone notifications on Android and in browsers (ADR 0270)', () => {
+  it('go to an Android phone through Firebase, and a browser through its push service, beside the iPhone', async () => {
+    const apple = new FakeApple()
+    const android = new FakeApple()
+    const { app, db } = await server({ push: { ios: apple, android } })
+    const colly = await staff(app, db, 'Colly Hewson', WINDOWS, 'office-c0ffee')
+    const aoife = await staff(app, db, 'Aoife Byrne', IPHONE, 'phone-a1b2c3')
+    await colly.send('person.upsert', { id: 'aoife', name: 'Aoife Byrne', kind: 'staff', email: 'aoife@sessionhire.com', phone: null, skills: [], dayRateCents: 25000, notes: '' })
+    const fcmToken = 'dGhpcyBpcyBhIHRva2Vu:APA91b' + 'x'.repeat(40)
+    expect((await app.inject({ method: 'POST', url: '/api/push/device', payload: { token: fcmToken, platform: 'android' }, cookies: aoife.cookies })).statusCode).toBe(200)
+    expect((await app.inject({ url: '/api/push/status', cookies: aoife.cookies })).json()).toEqual({ configured: true, apple: true, android: true, phones: 1, found: true })
+
+    // A browser's address must be a push service's: never anywhere else the server could be pointed at.
+    const browser = ECDH()
+    const keys = { p256dh: browser.getPublicKey().toString('base64url'), auth: randomBytes(16).toString('base64url') }
+    const nowhere = await app.inject({ method: 'POST', url: '/api/push/device', payload: { token: 'https://example.com/hook', platform: 'web', keys }, cookies: aoife.cookies })
+    expect(nowhere.statusCode).toBe(400)
+    const noKeys = await app.inject({ method: 'POST', url: '/api/push/device', payload: { token: 'https://fcm.googleapis.com/fcm/send/abc', platform: 'web' }, cookies: aoife.cookies })
+    expect(noKeys.statusCode).toBe(400)
+    expect((await app.inject({ url: '/api/push/web-key' })).statusCode).toBe(401)
+    const key = (await app.inject({ url: '/api/push/web-key', cookies: aoife.cookies })).json<{ key: string }>().key
+    expect(Buffer.from(key, 'base64url')).toHaveLength(65)
+    // The same key the next time, and kept out of the export.
+    expect((await app.inject({ url: '/api/push/web-key', cookies: colly.cookies })).json()).toEqual({ key })
+    const endpoint = 'https://fcm.googleapis.com/fcm/send/browser-1'
+    expect((await app.inject({ method: 'POST', url: '/api/push/device', payload: { token: endpoint, platform: 'web', keys }, cookies: aoife.cookies })).statusCode).toBe(200)
+
+    const posted: { url: string; headers: Record<string, string>; body: Buffer }[] = []
+    const web = new WebPush(db, 'https://server.example', async (url, init) => {
+      posted.push({ url: String(url), headers: init!.headers as Record<string, string>, body: Buffer.from(init!.body as Uint8Array) })
+      return new Response(null, { status: 201 })
+    })
+    await web.load()
+    await colly.send('push.use', { on: true })
+    await colly.send('project.create', { id: 'j1', name: 'Harbour Lights', clientId: null, venueId: null, status: 'enquiry', notes: '' })
+    await colly.send('jobStep.set', { projectId: 'j1', step: 'quote', ownerId: 'aoife', by: null } as never)
+    await new PushSender(db, new Pushers({ ios: apple, android, web }), { now: () => new Date(Date.now() + SETTLE_MS + 1000) }).kick()
+
+    expect(android.sent).toEqual([{ token: fcmToken, message: expect.objectContaining({ title: 'Yours now', open: '#jobs/j1' }) }])
+    expect(posted.map((p) => p.url)).toEqual([endpoint])
+    expect(posted[0]!.headers['content-encoding']).toBe('aes128gcm')
+    expect(posted[0]!.headers.authorization).toMatch(new RegExp(`^vapid t=[\\w-]+\\.[\\w-]+\\.[\\w-]+, k=${key}$`))
+    expect(JSON.parse(decrypt(posted[0]!.body, browser, keys.auth).toString())).toEqual({ title: 'Yours now', body: 'Quoting on Harbour Lights', open: '#jobs/j1', group: 'job-j1' })
+    expect((await db.query<{ state: string; phones: number }>('SELECT state, phones FROM push_sent')).rows).toEqual([{ state: 'sent', phones: 2 }])
+  })
+
+  it("sign in to Google with Firebase's key, and forget a phone Firebase no longer knows", async () => {
+    const { privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 })
+    const account = { project_id: 'session-hire', client_email: 'push@session-hire.iam.gserviceaccount.com', private_key: privateKey.export({ format: 'pem', type: 'pkcs8' }).toString() }
+    expect(fcmFromEnv({ FCM_SERVICE_ACCOUNT: Buffer.from(JSON.stringify(account)).toString('base64') })).toEqual(account)
+    expect(fcmFromEnv({ FCM_SERVICE_ACCOUNT: JSON.stringify(account) })).toEqual(account)
+    expect(fcmFromEnv({})).toBeUndefined()
+    const calls: { url: string; body: string }[] = []
+    let answer: Response = new Response('{}', { status: 200 })
+    const fcm = new Fcm(account, async (url, init) => {
+      calls.push({ url: String(url), body: String(init!.body) })
+      if (String(url).includes('oauth2')) return Response.json({ access_token: 'ya29.access', expires_in: 3600 })
+      return answer
+    })
+    const token = 'phone-1:APA91b' + 'y'.repeat(40)
+    expect(await fcm.send(token, { title: 'Yours now', body: 'Quoting on Harbour Lights', open: '#jobs/j1', group: 'job-j1' })).toEqual({ ok: true })
+    expect(calls.map((c) => c.url)).toEqual(['https://oauth2.googleapis.com/token', 'https://fcm.googleapis.com/v1/projects/session-hire/messages:send'])
+    expect(new URLSearchParams(calls[0]!.body).get('grant_type')).toBe('urn:ietf:params:oauth:grant-type:jwt-bearer')
+    expect(JSON.parse(calls[1]!.body)).toEqual({
+      message: {
+        token,
+        notification: { title: 'Yours now', body: 'Quoting on Harbour Lights' },
+        data: { open: '#jobs/j1' },
+        android: { priority: 'high', ttl: '86400s', collapse_key: 'job-j1', notification: { channel_id: 'jobs', icon: 'ic_stat_notify', tag: 'job-j1' } },
+      },
+    })
+    answer = Response.json({ error: { status: 'NOT_FOUND', details: [{ errorCode: 'UNREGISTERED' }] } }, { status: 404 })
+    expect(await fcm.send(token, { title: 'Yours now', body: 'x' })).toEqual({ ok: false, gone: true, problem: 'Google said 404 (UNREGISTERED)' })
+    // The access is kept: Google was asked once.
+    expect(calls.filter((c) => c.url.includes('oauth2'))).toHaveLength(1)
+  })
+
+  it('know a browser push service from anywhere else', () => {
+    for (const ok of ['https://fcm.googleapis.com/fcm/send/x', 'https://updates.push.services.mozilla.com/wpush/v2/x', 'https://web.push.apple.com/x', 'https://wns2-db5p.notify.windows.com/w/?token=x'])
+      expect(isPushAddress(ok)).toBe(true)
+    for (const no of ['http://fcm.googleapis.com/x', 'https://fcm.googleapis.com:8443/x', 'https://evil.com/fcm.googleapis.com', 'https://notify.windows.com.evil.com/x', 'https://localhost/x', 'not a url'])
+      expect(isPushAddress(no)).toBe(false)
+  })
+})
+
+/** A browser's side of RFC 8291, to read what the server wrote for it. */
+function decrypt(body: Buffer, browser: ReturnType<typeof createECDH>, auth: string): Buffer {
+  const salt = body.subarray(0, 16)
+  const idLength = body.readUInt8(20)
+  const theirs = body.subarray(21, 21 + idLength)
+  const sealed = body.subarray(21 + idLength)
+  const shared = browser.computeSecret(theirs)
+  const ikm = Buffer.from(hkdfSync('sha256', shared, Buffer.from(auth, 'base64url'), Buffer.concat([Buffer.from('WebPush: info\0'), browser.getPublicKey(), theirs]), 32))
+  const cek = Buffer.from(hkdfSync('sha256', ikm, salt, Buffer.from('Content-Encoding: aes128gcm\0'), 16))
+  const nonce = Buffer.from(hkdfSync('sha256', ikm, salt, Buffer.from('Content-Encoding: nonce\0'), 12))
+  const decipher = createDecipheriv('aes-128-gcm', cek, nonce)
+  decipher.setAuthTag(sealed.subarray(sealed.length - 16))
+  const plain = Buffer.concat([decipher.update(sealed.subarray(0, sealed.length - 16)), decipher.final()])
+  expect(plain[plain.length - 1]).toBe(2)
+  return plain.subarray(0, plain.length - 1)
+}
+
+function ECDH() {
+  const key = createECDH('prime256v1')
+  key.generateKeys()
+  return key
+}
