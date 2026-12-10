@@ -32,7 +32,7 @@ export const CHANGELOG: readonly Release[] = [
     date: '2026-12-10',
     title: 'Delivery and collection on each day of a job',
     what: "A quote's delivery and collection can now go on each day of the job, not only once at the start and end. Under Delivery and collection, pick Each day under How often: the line is charged for the job's days, so three days by van in Dublin reads 2 trips at €70 for 3 days, €420, and the printed quote and the client's page say so. A truck's price is then for a day. Once for the job is still where every quote starts.",
-    prs: [0],
+    prs: [598],
     adrs: [201],
   },
   {
