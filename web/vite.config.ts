@@ -95,6 +95,8 @@ export default defineConfig({
         navigateFallbackDenylist: SERVER_PAGES,
         // Once Reload lets the new version in, it takes the open page straight away, so the reload lands on it.
         clientsClaim: true,
+        // Notifications in a browser (ADR 0270): shown, and opened on a tap, by the worker's own part.
+        importScripts: ['push-sw.js'],
         // The map's pictures (ADR 0057), kept as they're seen, so a venue's map opened before still shows with no signal.
         // Asked for openly (Map.tsx), so each is kept at its own size; the newest 500, for a month.
         runtimeCaching: [

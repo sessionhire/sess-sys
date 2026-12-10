@@ -385,11 +385,15 @@ export interface Notice extends HistoryEntry {
   forYou?: string
 }
 
-/** GET /api/push/status (ADR 0267): whether the server can send to phones, and how many of the asker's have the app. */
+/** GET /api/push/status (ADR 0267, ADR 0270): whether the server can send to phones and browsers, and how many of the asker's have them on. */
 export interface PushStatus {
-  /** Apple's push key is on the server. */
+  /** Some way of sending is ready: Apple's key, Firebase's, or the server's own key for browsers once made. */
   configured: boolean
-  /** The phones signed in to this account with notifications allowed. */
+  /** Apple's push key is on the server, for the iPhone app. */
+  apple: boolean
+  /** Firebase's key is on the server, for the Android app (ADR 0270). */
+  android: boolean
+  /** The phones and browsers signed in to this account with notifications allowed. */
   phones: number
   /** The account is someone on the Crew tab, whom a stage can be given to. */
   found: boolean

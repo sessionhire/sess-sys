@@ -1,6 +1,7 @@
 import { APP_VERSION, dsTiming, historyDays, historyTime, makerOf, NOTICE_WHY_WORDS, plan, plural, releasesSince, shortSoon, sortOutDays, type Notice, type NoticeLine, type View } from '@sh/shared'
 import { useEffect, useMemo, useState } from 'react'
 import { useAuth } from './auth.ts'
+import { BrowserPushSwitch } from './BrowserPush.tsx'
 import { Empty } from './Empty.tsx'
 import { Icon } from './Icon.tsx'
 import { Top } from './jobs/common.tsx'
@@ -173,6 +174,7 @@ export function NoticesScreen() {
             </small>
           </span>
         </label>
+        {auth.status === 'signed-in' && <BrowserPushSwitch officeOn={view.office.phonePush} />}
         {notices.status === 'ready' && !notices.found && auth.status === 'signed-in' && (
           <p className="hint">Your email isn't on anyone on the Crew tab, so only the jobs you made and the offers you sent are yours here.</p>
         )}

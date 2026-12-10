@@ -1,6 +1,6 @@
 # ADR 0267: Phone notifications when a job's stage is given to someone
 
-- **Status:** accepted
+- **Status:** accepted; extended to Android and browsers by [ADR 0270](0270-notifications-on-android-and-in-browsers.md)
 - **Date:** 9 December 2026
 - **Asked for by:** Colly, 9 December 2026: "Can a notification to the user be sent when a job is assigned to them",
   then "one for the native app is useful" and "start iphone push for assignments".
