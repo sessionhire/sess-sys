@@ -49,6 +49,18 @@ jobs:
       - name: Copy the shell's settings and plugins in
         run: npx cap sync android
         working-directory: app
+      # Firebase's settings for notifications (ADR 0270), from a secret: never in the repository. Without it the app is
+      # built without them, and asks for none (PhonePushPlugin).
+      - name: Firebase settings
+        env:
+          GOOGLE_SERVICES: ${{ secrets.ANDROID_GOOGLE_SERVICES_JSON_B64 }}
+        run: |
+          if [ -n "$GOOGLE_SERVICES" ]; then
+            printf '%s' "$GOOGLE_SERVICES" | base64 --decode > app/android/app/google-services.json
+            echo "Built with Firebase's settings"
+          else
+            echo "No ANDROID_GOOGLE_SERVICES_JSON_B64: built without notifications"
+          fi
       - name: Build
         run: gradle assembleDebug --no-daemon
         working-directory: app/android

@@ -10,26 +10,7 @@ import { connect, constants, type ClientHttp2Session } from 'node:http2'
  * Never logs a key or a token: only Apple's reason.
  */
 
-export interface PushMessage {
-  title: string
-  body: string
-  /** Where tapping it takes them in the app: "#jobs/<id>". */
-  open?: string
-  /** Notifications with the same one replace each other on the phone rather than stack. */
-  group?: string
-}
-
-export interface PushResult {
-  ok: boolean
-  /** Apple says this token is no good any more (the app was removed, or the phone reset): forget it. */
-  gone?: boolean
-  problem?: string
-}
-
-export interface PushService {
-  readonly configured: boolean
-  send(token: string, message: PushMessage): Promise<PushResult>
-}
+import type { Channel, PushMessage, PushResult } from './service.ts'
 
 const TOPIC = 'com.sessionhire.app'
 /** The app's team in the Apple Developer account (ADR 0259). */
@@ -48,7 +29,7 @@ export function apnsFromEnv(env: NodeJS.ProcessEnv = process.env): ApnsOptions {
   return { keyId: env.APNS_KEY_ID?.trim(), key: env.APNS_KEY_P8, teamId: env.APNS_TEAM_ID?.trim() || TEAM_ID, host: env.APNS_HOST?.trim() || 'api.push.apple.com' }
 }
 
-export class Apns implements PushService {
+export class Apns implements Channel {
   private session: ClientHttp2Session | undefined
   private signed: { jwt: string; at: number } | undefined
 

@@ -28,12 +28,28 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
-    version: '1.331.2',
+    version: '1.332.1',
     date: '2026-12-10',
     title: 'Files open and save inside the iPhone and Android apps',
     what: "Inside the phone apps, a file had nowhere to go: on Android a quote's PDF, a job's document, a certificate, a show pack or a sheet for a spreadsheet did nothing when pressed, and on the iPhone only some of them worked. Now the app hands every file to the phone. On an iPhone the share sheet opens, to save it to Files, print it or send it on. On Android a PDF or a photo opens in the phone's own viewer, and anything else is offered to the apps that can take it, such as Drive or mail. Look at the PDF, in the quote and damage emails, opens the same way. Nothing changes in a browser. It reaches phones with the next build of each app.",
     prs: [594],
     adrs: [112],
+  },
+  {
+    version: '1.332.0',
+    date: '2026-12-10',
+    title: 'A job given to you, on Android and in your browser too',
+    what: 'When someone gives you a job\'s stage, the Android app can now tell you as the iPhone app does: "Yours now: Quoting on Harbour Lights", and tapping it opens the job. It asks once, after you sign in. On a computer, or with the app on an iPhone\'s Home Screen, you can turn the same on under Notifications › Tell me on this device. All of it waits behind Admin › Connections › Phone notifications, which stays off until launch, so nothing is sent to anyone yet. "Send me a test" there now goes to all your own phones and browsers.',
+    prs: [592],
+    adrs: [270],
+  },
+  {
+    version: '1.331.2',
+    date: '2026-12-10',
+    title: 'Android builds can go to Google Play by themselves',
+    what: "Behind the scenes: when the Android app changes, its new build can now be sent straight to Google Play's Internal testing, as iPhone builds go to TestFlight, with nobody uploading a file by hand. It starts once Google's side has been set up to accept builds from us. Nothing changes for anyone using the app.",
+    prs: [593],
+    adrs: [112, 269],
   },
   {
     version: '1.331.1',

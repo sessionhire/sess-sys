@@ -117,13 +117,14 @@ function base64url(bytes: Uint8Array) {
 }
 
 /**
- * Phone notifications (ADR 0267): the app asks the phone once, after signing in, whether it may show them, and tells the
- * server which phone it's on, so a job's stage given to this person can reach them with the app closed. What's sent is the
- * server's to decide, behind the office's switch; this only says where. Tapping one opens the screen it names.
+ * Phone notifications (ADR 0267, ADR 0270): the app asks the phone once, after signing in, whether it may show them, and
+ * tells the server which phone it's on, so a job's stage given to this person can reach them with the app closed. What's
+ * sent is the server's to decide, behind the office's switch; this only says where. Tapping one opens the screen it names.
  *
  * Through @capacitor/push-notifications in the app's shell, met here by name: a copy of the app from before it doesn't have
- * it, and nothing changes there. Asked once: a phone that said no is never asked again by the app (the phone's own Settings
- * can turn them on).
+ * it, and nothing changes there. On Android the build must also have Firebase's settings in it, which the app's own
+ * PhonePush says, since asking Firebase without them closes the app. Asked once: a phone that said no is never asked
+ * again by the app (the phone's own Settings can turn them on).
  */
 interface PushPlugin {
   checkPermissions(): Promise<{ receive: 'prompt' | 'prompt-with-rationale' | 'granted' | 'denied' }>
@@ -131,24 +132,32 @@ interface PushPlugin {
   register(): Promise<void>
   addListener(event: 'registration', fn: (token: { value: string }) => void): Promise<unknown>
   addListener(event: 'pushNotificationActionPerformed', fn: (action: { notification: { data?: { open?: unknown } } }) => void): Promise<unknown>
+  createChannel(channel: { id: string; name: string; description: string; importance: 1 | 2 | 3 | 4 | 5; visibility?: -1 | 0 | 1 }): Promise<void>
 }
 const PHONE_KEY = 'sh.app.push'
-let pushPlugin: PushPlugin | undefined
+let pushPlugin: { plugin: PushPlugin; platform: 'ios' | 'android' } | undefined
 let listening = false
 
-async function pushOf(): Promise<PushPlugin | undefined> {
+async function pushOf(): Promise<{ plugin: PushPlugin; platform: 'ios' | 'android' } | undefined> {
   if (!inApp()) return undefined
+  if (pushPlugin) return pushPlugin
   const { Capacitor, registerPlugin } = await import('@capacitor/core')
-  // The iPhone only for now: Android's needs a Firebase project the app doesn't have yet, and would close the app on asking.
-  if (Capacitor.getPlatform() !== 'ios' || !Capacitor.isPluginAvailable('PushNotifications')) return undefined
-  return (pushPlugin ??= registerPlugin<PushPlugin>('PushNotifications'))
+  const platform = Capacitor.getPlatform()
+  if ((platform !== 'ios' && platform !== 'android') || !Capacitor.isPluginAvailable('PushNotifications')) return undefined
+  if (platform === 'android') {
+    if (!Capacitor.isPluginAvailable('PhonePush')) return undefined
+    const { ready } = await registerPlugin<{ ready(): Promise<{ ready: boolean }> }>('PhonePush').ready()
+    if (!ready) return undefined
+  }
+  return (pushPlugin = { plugin: registerPlugin<PushPlugin>('PushNotifications'), platform })
 }
 
 /** Signed in, in the app: ask once, then say which phone this is. Quiet where it can't. */
 export async function startPhoneNotifications() {
   try {
-    const push = await pushOf()
-    if (!push) return
+    const found = await pushOf()
+    if (!found) return
+    const { plugin: push, platform } = found
     if (!listening) {
       listening = true
       await push.addListener('registration', ({ value }) => {
@@ -157,13 +166,16 @@ export async function startPhoneNotifications() {
         } catch {
           // Sent all the same; only signing out can't forget it.
         }
-        void fetch('/api/push/device', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ token: value, platform: 'ios' }) }).catch(() => undefined)
+        void fetch('/api/push/device', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ token: value, platform }) }).catch(() => undefined)
       })
       await push.addListener('pushNotificationActionPerformed', ({ notification }) => {
         const open = notification.data?.open
         if (typeof open === 'string' && open.startsWith('#')) location.hash = open
       })
     }
+    // Android files notifications under the app's channels, which the phone's settings name: this one is for jobs.
+    if (platform === 'android')
+      await push.createChannel({ id: 'jobs', name: 'Jobs given to you', description: 'When someone gives you a job’s stage', importance: 4, visibility: 0 })
     let { receive } = await push.checkPermissions()
     if (receive === 'prompt' || receive === 'prompt-with-rationale') receive = (await push.requestPermissions()).receive
     if (receive === 'granted') await push.register()

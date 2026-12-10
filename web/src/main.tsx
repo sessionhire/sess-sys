@@ -10,6 +10,7 @@ import { followMovedAddresses } from './addresses.ts'
 import { startErrorReporting } from './errors.ts'
 import { Opening } from './Opening.tsx'
 import { listenForSignIn, startPhoneNotifications } from './native.ts'
+import { renewBrowser } from './webPush.ts'
 import { currentAuth, onAuth, type Auth } from './auth.ts'
 import { openOnStart } from './start.ts'
 import { keepPlaces } from './places.ts'
@@ -52,8 +53,13 @@ function start() {
     if (samePage) location.reload()
   })
 
-  // Signed in, in the iPhone app: it asks once to show notifications, and says which phone it is (ADR 0267).
-  const notify = (auth: Auth) => auth.status === 'signed-in' && void startPhoneNotifications()
+  // Signed in, in the iPhone or Android app: it asks once to show notifications, and says which phone it is (ADR 0267,
+  // ADR 0270). In a browser they're turned on from Notifications; where they already are, the server hears it again.
+  const notify = (auth: Auth) => {
+    if (auth.status !== 'signed-in') return
+    void startPhoneNotifications()
+    void renewBrowser().catch(() => undefined)
+  }
   notify(currentAuth())
   onAuth(notify)
 

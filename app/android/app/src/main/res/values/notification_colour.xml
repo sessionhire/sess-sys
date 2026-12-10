@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The brand red behind the mark on a notification (ADR 0270). -->
+    <color name="notification_red">#EE3744</color>
+</resources>
