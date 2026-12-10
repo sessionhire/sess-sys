@@ -51,7 +51,17 @@ Colly, trying step 2 on the iPhone the same day: the app's bar (mark, search, be
 the screen, between the camera's buttons and the list, with the room it keeps for the clock empty above it. While
 the phone's camera is on (`body.native-scan`) the bar is not drawn and the page starts under the camera's
 buttons. This holds wherever the apps scan, not only the pick list: it is the same band. Stop camera brings the
-bar back; the foot's tabs stay. Not seen on a phone before merging.
+bar back; the foot's tabs stay.
+
+Colly, a minute later: the change between the two views should move, as the other new parts do. Opening: the
+page's top edge travels down to the foot of the band (slow, emphasized enter), the camera showing above it as it
+goes; the camera's buttons come down into place and its frame grows in. The page is held where it was: scrolled
+back by the height the bar took, and at the top of a page, where it cannot scroll, it slides that last part.
+Closing runs the other way at the base duration with the exit curve, the bar fading back, and only when it has
+landed does the page go back to scrolling with the window. Only `top` and a margin move: a transform on the
+page's box would carry the fixed foot and the pick bar with it. Reduced motion: the views change at once and the
+camera's buttons fade. Checked in a browser standing in for the app (the row under the finger keeps a steady
+path in and out, at the top of the page and scrolled; the foot never moves). Not seen on a phone before merging.
 
 ## Consequences
 
