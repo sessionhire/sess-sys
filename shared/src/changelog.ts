@@ -32,7 +32,7 @@ export const CHANGELOG: readonly Release[] = [
     date: '2026-12-10',
     title: 'Files open and save inside the iPhone and Android apps',
     what: "Inside the phone apps, a file had nowhere to go: on Android a quote's PDF, a job's document, a certificate, a show pack or a sheet for a spreadsheet did nothing when pressed, and on the iPhone only some of them worked. Now the app hands every file to the phone. On an iPhone the share sheet opens, to save it to Files, print it or send it on. On Android a PDF or a photo opens in the phone's own viewer, and anything else is offered to the apps that can take it, such as Drive or mail. Look at the PDF, in the quote and damage emails, opens the same way. Nothing changes in a browser. It reaches phones with the next build of each app.",
-    prs: [0],
+    prs: [594],
     adrs: [112],
   },
   {
