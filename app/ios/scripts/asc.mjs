@@ -79,7 +79,7 @@ async function prepare(dir) {
   output('team_id', bundle.attributes.seedId)
 
   // Push notifications on the app ID (ADR 0267), so the profile made below lets the app be sent them. Turned on once.
-  const caps = await api('GET', `/bundleIds/${bundle.id}/bundleIdCapabilities?limit=50`)
+  const caps = await api('GET', `/bundleIds/${bundle.id}/bundleIdCapabilities`)
   if (!caps.data.some((c) => c.attributes.capabilityType === 'PUSH_NOTIFICATIONS')) {
     console.log('Turning on push notifications for the app ID')
     await api('POST', '/bundleIdCapabilities', {
