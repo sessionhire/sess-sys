@@ -1,15 +1,22 @@
 name: Android app for Google Play
 
 # Makes the Android app as Google Play takes it: an app bundle, signed with
-# the app's upload key and numbered above the last. The app opens the live
-# web app, so a web change reaches phones without this: it's needed only
-# when the shell itself changes, or by hand (Actions › Android app for
-# Google Play › Run workflow).
+# the app's upload key and numbered above the last, and on main sends it to
+# Play's Internal testing (ADR 0269). The app opens the live web app, so a
+# web change reaches phones without this: it's needed only when the shell
+# itself changes, or by hand (Actions › Android app for Google Play › Run
+# workflow).
 #
 # The upload key and its password are only in the repository's secrets
 # (ANDROID_UPLOAD_KEY_B64, the key file as base64, and
 # ANDROID_UPLOAD_KEY_PASSWORD); neither is in the code, and no run ever
 # offers the key as a download. A run without them (a fork) signs nothing.
+#
+# Sending to Play keeps no Google key at all: a run on main shows Google
+# GitHub's own identity token, and Google's side (PLAY_PROVIDER below) takes
+# it only from this repository's main branch, for one service account that
+# Play Console lets release this app. A pull request's run builds and signs
+# but never sends.
 on:
   push:
     branches: [main]
@@ -20,6 +27,8 @@ on:
 
 permissions:
   contents: read
+  # To ask GitHub for this run's identity token, which is what Google is shown.
+  id-token: write
 
 concurrency:
   group: play-${{ github.ref }}
@@ -33,6 +42,10 @@ jobs:
     env:
       ANDROID_UPLOAD_KEY_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEY_PASSWORD }}
       ANDROID_UPLOAD_KEY_B64: ${{ secrets.ANDROID_UPLOAD_KEY_B64 }}
+      # Where to ask Google, and as whom. Names, not secrets: they open nothing without a run on this repository's main.
+      # Empty until the Google side exists; then nothing is sent and the bundle is only offered as a download.
+      PLAY_PROVIDER: ''
+      PLAY_SERVICE_ACCOUNT: ''
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -113,10 +126,20 @@ jobs:
         run: |
           jarsigner -verify app/android/app/build/outputs/bundle/release/app-release.aab | tee "$RUNNER_TEMP/verify.txt"
           grep -q "jar verified" "$RUNNER_TEMP/verify.txt"
-          echo "Session Hire ${{ steps.version.outputs.version }} (${{ steps.version.outputs.build }}) for Google Play: download session-hire-android-play below and upload app-release.aab in Play Console." >> "$GITHUB_STEP_SUMMARY"
+          echo "Session Hire ${{ steps.version.outputs.version }} (${{ steps.version.outputs.build }}) is built and signed for Google Play. The file is session-hire-android-play below." >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         if: steps.key.outputs.state == 'ready'
         with:
           name: session-hire-android-play
           path: app/android/app/build/outputs/bundle/release/app-release.aab
           retention-days: 30
+
+      # Only from main. A refusal from Play is said loudly here but doesn't fail the run: the hosting skips the web
+      # app's deploy when any run on main's commit fails, and a testers' build is no reason to hold the web app back.
+      - name: Send it to Play's Internal testing
+        if: steps.key.outputs.state == 'ready' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && env.PLAY_PROVIDER != '' && env.PLAY_SERVICE_ACCOUNT != ''
+        continue-on-error: true
+        run: |
+          node app/android/scripts/play.mjs app/android/app/build/outputs/bundle/release/app-release.aab \
+            "${{ steps.version.outputs.version }}" "${{ steps.version.outputs.build }}" \
+            || { echo "**Not sent to Google Play.** The reason is in this run's log, under \"Send it to Play's Internal testing\". The signed file is still below, to upload by hand in Play Console." >> "$GITHUB_STEP_SUMMARY"; exit 1; }
