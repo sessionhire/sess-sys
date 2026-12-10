@@ -3,6 +3,17 @@
 Newest first. Each entry says what changed, what was checked, and what is
 waiting on someone.
 
+## 10 December 2026: a tidier pick list (pick list redesign, step 4 of 4)
+
+Whose kit is the Views buttons with what's left, the order is under More, the brief is
+one line on a phone, more than two scanned numbers fold to a line, Not going is in ink,
+and the head no longer runs off a 320-wide phone
+([ADR 0275](adr/0275-a-tidier-pick-list.md)). The redesign's four steps are done.
+
+Checked: the pick, add kit, faults, sub-hire, accessories, hire handover, load and steps
+browser tests; by eye at 390, at 320 with text at 1.3 times, and on a desk. Waiting on
+Colly: a real pick on a phone with all four.
+
 ## 10 December 2026: add from the answer, take off the kit (pick list redesign, step 3 of 4)
 
 A scan of kit the job hasn't got offers **Add to the kit** beside Undo in its answer, and
