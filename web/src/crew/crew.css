@@ -85,7 +85,7 @@ body:has(.foot-dock:not(:empty)) { padding-bottom: calc(68px + 112px + var(--foo
 /* Picked, not yet offered: what hasn't happened and the one filled button that does it, under the people it names and above
    the search, whose list stays open for the next pick. */
 .crew .offer-form .offer-send { display: grid; gap: var(--ds-space-2); justify-items: start; padding-block: var(--ds-space-2) var(--ds-space-3); border-block: 1px solid var(--line); }
-.crew .offer-form .offer-pending { margin: 0; font-size: var(--text-small); color: var(--muted); }
+.crew .offer-form :is(.offer-pending, .offer-rate-note) { margin: 0; font-size: var(--text-small); color: var(--muted); }
 .crew .offer-form .offer-pending b { color: var(--ink); }
 .crew .offer-form .offer-send .warn-line { margin: 0; color: var(--warn); }
 .crew .offer-form .offer-send button.primary { min-height: 44px; max-width: 100%; }
@@ -93,19 +93,43 @@ body:has(.foot-dock:not(:empty)) { padding-bottom: calc(68px + 112px + var(--foo
 .crew .offer-form .warn { grid-column: 1 / -1; display: flex; gap: var(--ds-space-2); align-items: flex-start; font-size: var(--text-hint); background: var(--warn-soft); color: var(--warn); padding: var(--ds-space-2) var(--ds-space-3); border-radius: var(--radius-control); }
 .crew .offer-form .warn input { accent-color: var(--accent); margin-top: var(--ds-space-half); }
 .crew .offer-form .alert { grid-column: 1 / -1; }
-/* Those picked to offer it to, several in one press (review of 11 November 2026, finding 12): a name a line, what to know under it,
-   and Take off at the right. */
-.crew .offer-form .offer-to { grid-column: 1 / -1; list-style: none; margin: 0; padding: 0; display: grid; }
-.crew .offer-form .offer-to li { display: flex; align-items: center; justify-content: space-between; gap: var(--ds-space-2); padding: var(--ds-space-1) 0; border-top: 1px solid var(--line); }
-.crew .offer-form .offer-to li > span { display: grid; gap: var(--ds-space-half); min-width: 0; }
+/* Those picked to offer it to, several in one press (review of 11 November 2026, finding 12), redrawn 10 December 2026: each
+   a row like the crew rows above it (face, name and what to know, Take off at the right), with anything to weigh under the
+   name and then what they're offered it at. */
+.crew .offer-form .offer-to { grid-column: 1 / -1; list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: var(--ds-space-3); }
+.crew .offer-form .offer-to li { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: center; row-gap: var(--ds-space-2); padding: var(--ds-space-3) 0; border-top: 1px solid var(--line); }
+.crew .offer-form .offer-to li > * { grid-column: 2 / -1; }
+.crew .offer-form .offer-to li > .avatar { grid-column: 1; }
+.crew .offer-form .offer-to li > .who { grid-column: 2; display: grid; gap: var(--ds-space-half); min-width: 0; overflow-wrap: anywhere; }
+.crew .offer-form .offer-to li > button { grid-column: 3; min-height: 44px; }
 .crew .offer-form .offer-to small { font-size: var(--text-hint); color: var(--muted); }
 .crew .offer-form .offer-to small.warn-line { color: var(--warn); }
-.crew .offer-form .offer-to button { min-height: 44px; flex: none; }
-/* The grade and day rate each is offered it at (ADR 0266): two small fields on a line under what's known of them, wrapping on a phone. */
-.crew .offer-form .offer-terms { display: flex; flex-wrap: wrap; gap: var(--ds-space-2) var(--ds-space-3); padding-top: var(--ds-space-1); }
-.crew .offer-form .offer-terms label { display: grid; gap: var(--ds-space-half); font-size: var(--text-hint); color: var(--muted); }
-.crew .offer-form .offer-terms select { min-height: 44px; min-width: 9em; }
-.crew .offer-form .offer-terms .unit-box { width: 9em; }
+/* The grade and day rate each is offered it at (ADR 0266), and beside them what that makes the offer: the figure they'll
+   read, large enough to check at a glance, on an inset so it reads as the answer and not as a third field. */
+.crew .offer-form .offer-terms { display: grid; grid-template-columns: minmax(0, 11em) minmax(0, 9em) minmax(0, 1fr); gap: var(--ds-space-2) var(--ds-space-3); align-items: stretch; }
+.crew .offer-form .offer-terms label { display: grid; gap: var(--ds-space-half); align-content: start; font-size: var(--text-hint); color: var(--muted); }
+.crew .offer-form .offer-terms select { min-height: 44px; width: 100%; }
+.crew .offer-form .offer-terms .unit-box { width: 100%; }
+.crew .offer-form .offer-pay { grid-column: -2 / -1; display: grid; gap: var(--ds-space-half); align-content: center; min-width: 0; padding: var(--ds-space-2) var(--ds-space-3); border-radius: var(--radius-control); background: var(--ds-surface-inset); overflow-wrap: anywhere; }
+.crew .offer-form .offer-pay b { font-size: var(--text-subheading); line-height: 1.2; color: var(--ink); font-variant-numeric: tabular-nums; }
+.crew .offer-form .offer-pay.warn b { color: var(--warn); }
+/* On a desk (from 1200px, where the line has the room at larger text too) it all sits on the one line (Colly, 10 December 2026): who, their grade, their rate, what that makes the offer,
+   and Take off, with the columns lined up from one person to the next. Anything to weigh goes under, the whole width. */
+@media (min-width: 1200px) {
+  .crew .offer-form .offer-to { grid-template-columns: auto minmax(8em, 1fr) auto auto; }
+  .crew .offer-form .offer-to li > .offer-terms { grid-column: 3; grid-row: 1; grid-template-columns: 10em 8em minmax(13em, 17em); justify-content: end; }
+  .crew .offer-form .offer-to li > button { grid-column: 4; grid-row: 1; }
+  .crew .offer-form .offer-to li > .warn-line { grid-column: 2 / -1; }
+}
+/* On a phone the two fields share a line and the figure takes the next, the whole width. */
+@media (max-width: 599px) {
+  .crew .offer-form .offer-to li > * { grid-column: 1 / -1; }
+  .crew .offer-form .offer-to li > .avatar { grid-column: 1; }
+  .crew .offer-form .offer-to li > .who { grid-column: 2; }
+  .crew .offer-form .offer-to li > button { grid-column: 3; }
+  .crew .offer-form .offer-terms { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .crew .offer-form .offer-pay { grid-column: 1 / -1; }
+}
 /* "Offer…" beside a decline or a pull-out in Answers to check: opened, the picker takes its own line under the answer. */
 .crew .actions > .fold, .crew .row > .fold { flex-basis: 100%; }
 .crew .away-form { display: grid; grid-template-columns: 1fr 1fr; gap: var(--ds-space-2); }

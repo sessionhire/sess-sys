@@ -28,12 +28,20 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
-    version: '1.329.1',
+    version: '1.330.1',
     date: '2026-12-10',
     title: 'The Android app is made ready for Google Play',
     what: "Behind the scenes: the Android app can now be built the way Google Play takes it, signed and numbered, so it can go to testers there as the iPhone app goes to TestFlight. It also opens on the app's own dark screen with the Session Hire mark, as the iPhone app does. Nothing changes for anyone yet; the app reaches Android phones once it is uploaded to Play.",
     prs: [587],
     adrs: [112],
+  },
+  {
+    version: '1.330.0',
+    date: '2026-12-10',
+    title: 'See what each person is offered before you press Offer',
+    what: "When you pick someone for a role, their line now reads back what the offer will say they're paid: the day rate as it stands, and what it comes to when the call is more than one day. It follows the grade and rate as you change them. Staff show No rate, because they're paid through payroll and nothing sent to them names one. On a desk each person is one line (who, grade, day rate, what they're offered, Take off) with a face beside the name; on a phone the grade and rate share a line. Where a calendar invite goes, a note says the invite never names a rate: it sends them to their page, which shows it.",
+    prs: [590],
+    adrs: [266],
   },
   {
     version: '1.329.0',

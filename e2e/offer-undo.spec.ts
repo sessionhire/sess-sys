@@ -71,8 +71,8 @@ test('Undo goes once the wait is over, and the focus with it stays on the panel'
   await page.getByRole('region', { name: 'Next' }).getByRole('button', { name: 'Offer Rigger · 1 to offer' }).click()
   const form = page.locator('form.offer-form')
   await pickRecord(form, 'Offer to', people.fergal)
-  // Held still from the press, so a slow runner's own second can't take one off the count before the jump.
-  // A second on, not a millisecond: by the time the call lands the page's clock may have passed the nearer mark, and it won't go back.
+  // Held still from the press, so a slow runner's own second can't take one off the count before the jump. A second ahead of
+  // the page's clock, which runs on while the time comes back: a millisecond ahead was already the past on a slow runner.
   await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000))
   await form.getByRole('button', { name: `Offer to ${people.fergal}` }).click()
   const sent = page.getByRole('region', { name: `Offered to ${people.fergal}: what was sent` })
