@@ -12,6 +12,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(PhoneFilePlugin.class);
         registerPlugin(PhoneBodyPlugin.class);
         registerPlugin(PhonePushPlugin.class);
+        registerPlugin(PtouchPlugin.class);
         super.onCreate(savedInstanceState);
     }
 

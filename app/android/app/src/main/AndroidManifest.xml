@@ -74,4 +74,9 @@
     <uses-permission android:name="android.permission.CAMERA" />
     <!-- A short buzz in the hand when a label is read (PhoneBodyPlugin). -->
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- Printing cable labels on a Brother P-touch paired by Bluetooth (PtouchPlugin, ADR 0277): talking to a paired
+         printer, asked for on Android 12 and later; the older permission before that. No scanning, so no location. -->
+    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <uses-feature android:name="android.hardware.bluetooth" android:required="false" />
 </manifest>

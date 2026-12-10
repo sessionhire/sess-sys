@@ -69,6 +69,7 @@ import { TabPanel, Tabs, useTab } from '../Tabs.tsx'
 import { kitIcon } from './kitIcon.ts'
 import { ProductPhoto } from './ProductPhoto.tsx'
 import { CableLabels } from './CableLabels.tsx'
+import { PtouchLabels } from './PtouchLabels.tsx'
 import { ProductLabels } from './Labels.tsx'
 import { STOCK } from '../Up.tsx'
 import { pctText, pctTyped } from '../MarginTargetCard.tsx'
@@ -169,7 +170,13 @@ export function ProductScreen({ view, id, part: asked, bare, inSheet }: { view: 
             <Counted m={m} w={w} />
           </>
         )}
-        {part === 'cables' && <CableLabels key={m.id} m={m} />}
+        {part === 'cables' && (
+          <>
+            <CableLabels key={m.id} m={m} />
+            {/* The same cable's labels on heat-shrink tube, on a Brother P-touch from the apps (ADR 0277). */}
+            <PtouchLabels key={`ptouch-${m.id}`} m={m} />
+          </>
+        )}
         {part === 'faults' && (
           <FaultsCard faults={faults} title={m.tracking === 'bulk' ? 'Faults' : 'Faults in those not labelled yet'}>
             {m.countedTotal > 0 && <ReportButtons model={m} most={m.countedTotal} />}

@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.342.0',
+    date: '2026-12-10',
+    title: 'Cable labels on heat-shrink tube, printed on a Brother P-touch from the phone apps',
+    what: "A product's Cable labels tab has a new Heat-shrink labels card for a Brother P-touch such as the PT-E560BT. Pick the tube or tape in the printer and how many, and it shows the label as it will print: the length in big type, its colour as a word, the stock code and a barcode along the cable. Print it from the iPhone or Android app with the printer paired by Bluetooth. The app checks the printer first and says plainly if the cover is open, there's no tube in it or it has a different size in it. In a browser the card shows the label and says it prints from the app. Not yet tried on a real printer.",
+    prs: [606],
+    adrs: [277],
+  },
+  {
     version: '1.341.0',
     date: '2026-12-10',
     title: 'Clear a search in one tap, and the Stock strip lined up under the phone camera',

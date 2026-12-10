@@ -19,6 +19,10 @@
 			</array>
 		</dict>
 	</array>
+	<key>UISupportedExternalAccessoryProtocols</key>
+	<array>
+		<string>com.brother.ptcbp</string>
+	</array>
 	<key>WKAppBoundDomains</key>
 	<array>
 		<string>server.letissier.ie</string>

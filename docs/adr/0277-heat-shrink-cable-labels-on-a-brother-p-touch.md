@@ -1,0 +1,58 @@
+# ADR 0277: Heat-shrink cable labels on a Brother P-touch, from the apps
+
+- **Status:** accepted
+- **Date:** 10 December 2026
+- **Asked for by:** Colly, 10 December 2026: recommended a Brother PT-E560 "because it can print on heat shrink tubing.
+  Can you interface with that?", then "Yes please" to building it into the apps.
+- **Builds on:** [ADR 0095](0095-cable-labels.md) (cable labels), [ADR 0106](0106-logo-length-and-colour-on-labels.md)
+  (the length's colour), [ADR 0112](0112-the-phone-app.md) (the apps) and [ADR 0191](0191-the-label-printer-over-the-internet.md)
+  (the Zebra, which stays for kit and case labels).
+
+## Context
+
+The Zebra ZT411 prints flags and self-laminating wraps for cables, but not on heat-shrink tube, which shrinks onto the
+cable and can't peel off. Brother's PT-E560BTVP prints on its HSe tube (2:1 in 5.8 to 23.6 mm, 3:1 in 5.2 to 21 mm) and
+on TZe tape up to 24 mm, at 180 dpi on a 128-pin head. It connects by Bluetooth Classic (the Serial Port Profile on
+Android, an accessory made for the iPhone on iOS) and USB-C. It has no Wi-Fi and speaks no Zebra language.
+
+A web page can't reach a Bluetooth Classic printer (Web Bluetooth is Low Energy only; Web Serial over Bluetooth is in
+desktop Chrome only). Brother's Print SDK for iOS and Android supports the E560BT, but it is downloaded behind Brother's
+licence, which is the company's to accept, and this repository is public, so its files can't be kept here.
+
+## Decision
+
+1. **The app builds the printer's bytes itself** (`shared/src/ptouch.ts`), in Brother's raster format as its *Raster
+   Command Reference* for the PT-E550W, PT-P750W and PT-P710BT (1.02) gives it: the E560BT's predecessors, with the same
+   head, tapes and tubes and the same tables of pins per tube. Initialise, ask its status, then per label the print
+   information, auto cut after each, a 2 mm feed, PackBits lines and a print, the last with a feed. No Brother SDK.
+2. **The apps only carry the bytes**, through a small `Ptouch` plugin of our own: on Android an RFCOMM socket to a paired
+   printer whose name starts `PT-` (asking for Bluetooth on Android 12 and later, no location); on the iPhone an
+   ExternalAccessory session on `com.brother.ptcbp`, its streams on a thread of their own. Both have the same five calls:
+   printers, find (pair one), open, write, read and close. What is said and what the answers mean is in one place, in
+   TypeScript, so both apps behave the same and the logic is tested without a printer.
+3. **It asks first.** Before sending, the app reads the printer's 32-byte status and stops, in plain words, for no
+   cassette, cover open, cutter jam, low battery, too hot or a cassette it doesn't know. When the printer says which tube
+   is in it and it isn't the one picked, the label is remade for that tube and the person is asked to check and print
+   again. A printer that gives no status is sent the labels anyway. After sending, it waits for each label's "printed".
+4. **A Heat-shrink labels card on a product's Cable labels tab**, under the Zebra's: the tube or tape loaded (8.8 mm 2:1
+   by default, the device remembers the last), how many, and a preview of the label as dots on a strip as wide as the tube.
+   The label carries the length in big type, its colour as a word in a black band (the printer prints black only), the
+   stock code, and its Code 128 barcode along the cable at 0.28 mm a module, where the tube stays flat however round the
+   cable is. In a browser the card shows the preview and says it prints from the app on a phone paired with the printer.
+5. **Print is an outline button**, as the Zebra's Print above it is the tab's one filled button.
+
+## Unproven until the printer arrives
+
+- That the E560BT takes the E550W's bytes as they are (`ptouch-print` on Linux lists it as supported over USB).
+- Which way up the picture prints: `pinOf` in `shared/src/ptouch.ts` is the one line to turn round.
+- The width byte a tube reports in its status, read here as its size to the nearest millimetre.
+- Whether the iPhone's streams need anything more than polling on their own run loop.
+- The barcode's size on a shrunk tube: a phone reading 0.28 mm bars on 6.8 mm of print.
+
+## Consequences
+
+- No Brother licence, no SDK files, no third-party plugin: two small plugins and a tested encoder.
+- **App Store:** an app that talks to an accessory made for the iPhone needs a Product Plan ID from Apple, which Brother
+  asks for on the developer's behalf through its MFi approval form; the ID goes in the review notes. TestFlight for the
+  team needs none.
+- Desk printing in Chrome over Web Serial (the printer paired with that computer) can follow with the same bytes.
