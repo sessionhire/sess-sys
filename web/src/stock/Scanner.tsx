@@ -78,8 +78,9 @@ function cornersOf(c: { cornerPoints?: Point[]; boundingBox?: DOMRectReadOnly })
 
 /**
  * The phone's own barcode reader (Android's Chrome has one), or else a
- * QR code reader in the app (iPhones, and laptops), loaded only when the
- * camera is first used and kept for use with no signal.
+ * QR code reader in the app (iPhones, and laptops) with a reader of makers'
+ * barcodes behind it, loaded only when the camera is first used and kept
+ * for use with no signal.
  */
 async function decoder(): Promise<Decode> {
   const Native = (globalThis as unknown as { BarcodeDetector?: DetectorClass }).BarcodeDetector
@@ -99,6 +100,10 @@ async function decoder(): Promise<Decode> {
     }
   }
   const { default: jsQR } = await import('jsqr')
+  // Makers' barcodes (barcodes.ts), fetched beside it; until it's here, or if it can't be fetched, QR codes are read all the same.
+  let barcodes: typeof import('./barcodes.ts').readBarcode | undefined
+  let look = 0
+  void import('./barcodes.ts').then((m) => (barcodes = m.readBarcode)).catch(() => undefined)
   const canvas = document.createElement('canvas')
   const ctx = canvas.getContext('2d', { willReadFrequently: true })!
   return async (video) => {
@@ -110,9 +115,15 @@ async function decoder(): Promise<Decode> {
     ctx.drawImage(video, (video.videoWidth - side) / 2, (video.videoHeight - side) / 2, side, side, 0, 0, size, size)
     const { data } = ctx.getImageData(0, 0, size, size)
     const found = jsQR(data, size, size, { inversionAttempts: 'dontInvert' })
-    if (!found?.data) return undefined
-    const { topLeftCorner, topRightCorner, bottomLeftCorner, bottomRightCorner } = found.location
-    return insideFrame([topLeftCorner, topRightCorner, bottomLeftCorner, bottomRightCorner], frameIn(size, size)) ? found.data : undefined
+    if (found?.data) {
+      const { topLeftCorner, topRightCorner, bottomLeftCorner, bottomRightCorner } = found.location
+      return insideFrame([topLeftCorner, topRightCorner, bottomLeftCorner, bottomRightCorner], frameIn(size, size)) ? found.data : undefined
+    }
+    // No QR code in the picture: a maker's barcode, perhaps. Every other look, since it is the heavier of the two.
+    look += 1
+    if (!barcodes || look % 2) return undefined
+    const bar = barcodes(data, size)
+    return bar && insideFrame(bar.points, frameIn(size, size)) ? bar.text : undefined
   }
 }
 

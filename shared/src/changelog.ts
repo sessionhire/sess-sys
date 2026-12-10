@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.333.0',
+    date: '2026-12-10',
+    title: "The camera reads makers' barcodes in a browser too",
+    what: "Scanning with the camera in a browser on an iPhone, or on most laptops, only read our own square labels; a maker's barcode, such as the serial on a sticker, had to be typed. Now it reads those too, as the phone apps and Android's browser already did: the common striped kinds and the small square kind used on electronics. Hold a striped barcode level in the frame. Our own labels read exactly as before, and it still works with no signal once the camera has been used once.",
+    prs: [0],
+    adrs: [16],
+  },
+  {
     version: '1.332.2',
     date: '2026-12-10',
     title: 'Small things the phone apps now do as a browser does',
