@@ -205,6 +205,7 @@ const CHECKED: Partial<Record<CommandName, Checked>> = {
       deliveryBy: 'delivery and collection',
       deliveryCents: "truck's price",
       deliveryTrips: 'delivery or collection',
+      deliveryEachDay: 'delivery each day',
     },
     what: (d) => (typeof d?.version === 'number' ? `version ${d.version} of this quote` : 'this quote'),
   },

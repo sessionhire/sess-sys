@@ -65,3 +65,21 @@ a delivery only or collection only is one trip, delivery and collection is two (
 reads 2 × €70 = €140), and km past the flat fee are charged on each trip. The One way only share is taken out
 (`quote_settings.delivery_one_way_pct` stays in the database, unread). No setting changes on live: the €70 there is now
 €70 each way.
+
+## Amended, 10 December 2026: each day of the job
+
+Colly: "For multiday events where there is delivery and collection on each day - is there a way to quote this. Right now
+transport just shows as a delivery at the start and then a collection at the end."
+
+- **How often** (`quotes.delivery_each_day`, false until picked): Once for the job, as before, or Each day, a third
+  choice on the delivery row under Which way. Each day names the job's working days beside it (each day of its phases,
+  as a line added on the quote is charged for, ADR 0126), so the office sees what it will be charged for.
+- **Each day is a line by the day**: the trips stay the quantity (2 for delivery and collection, 1 for one way), the
+  price stays a trip's, and the line is charged for the job's days, so a three-day van job in Dublin reads 2 × €70 for
+  3 days, €420, and the printed quote and the client's page show the days as they do for any line by the day. Km past
+  the flat fee are charged on each trip, each day. The line says "each day": "Dublin flat fee, delivery and collection
+  each day".
+- **A truck's typed price is for a day** when it goes each day, and its box says so.
+- The days follow the job: change its phases and a draft works the line out again. A quote already sent keeps its
+  lines as printed. A new version keeps the choice, as it keeps the rest of how it's delivered.
+- Each day's run is not yet put on the van bookings or day sheets: that's a later step if wanted.

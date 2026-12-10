@@ -85,9 +85,11 @@ export interface DraftBase {
   deliveryBy?: DeliveryBy | null
   deliveryCents?: number | null
   deliveryTrips?: DeliveryTrips | null
+  /** Left out by an app older than delivery each day. */
+  deliveryEachDay?: boolean
 }
 
-type DraftTerms = Pick<Quote, 'lines' | 'discountPct' | 'notes' | 'validDays' | 'depositPct' | 'agreedCents' | 'mealsProvided' | 'travelKm' | 'forName' | 'accommodationProvided' | 'deliveryBy' | 'deliveryCents' | 'deliveryTrips'>
+type DraftTerms = Pick<Quote, 'lines' | 'discountPct' | 'notes' | 'validDays' | 'depositPct' | 'agreedCents' | 'mealsProvided' | 'travelKm' | 'forName' | 'accommodationProvided' | 'deliveryBy' | 'deliveryCents' | 'deliveryTrips' | 'deliveryEachDay'>
 
 export function draftBase(q: DraftTerms): DraftBase {
   return {
@@ -104,6 +106,7 @@ export function draftBase(q: DraftTerms): DraftBase {
     deliveryBy: q.deliveryBy ?? null,
     deliveryCents: q.deliveryCents ?? null,
     deliveryTrips: q.deliveryTrips ?? null,
+    deliveryEachDay: q.deliveryEachDay ?? false,
   }
 }
 
@@ -122,6 +125,7 @@ export interface DraftSave {
   deliveryBy?: DeliveryBy | null
   deliveryCents?: number | null
   deliveryTrips?: DeliveryTrips | null
+  deliveryEachDay?: boolean
 }
 
 /**
@@ -186,6 +190,8 @@ export function mergeDraft<S extends DraftSave>(now: DraftTerms, save: S, base: 
   if (save.deliveryBy !== undefined) merged.deliveryBy = base.deliveryBy === undefined ? save.deliveryBy : pick(save.deliveryBy, base.deliveryBy, nowBase.deliveryBy ?? null)
   if (save.deliveryCents !== undefined) merged.deliveryCents = base.deliveryCents === undefined ? save.deliveryCents : pick(save.deliveryCents, base.deliveryCents, nowBase.deliveryCents ?? null)
   if (save.deliveryTrips !== undefined) merged.deliveryTrips = base.deliveryTrips === undefined ? save.deliveryTrips : pick(save.deliveryTrips, base.deliveryTrips, nowBase.deliveryTrips ?? null)
+  if (save.deliveryEachDay !== undefined)
+    merged.deliveryEachDay = base.deliveryEachDay === undefined ? save.deliveryEachDay : pick(save.deliveryEachDay, base.deliveryEachDay, nowBase.deliveryEachDay ?? false)
   if (save.forName !== undefined) merged.forName = base.forName === undefined ? save.forName : pick(save.forName, base.forName, nowBase.forName ?? '')
   return { save: merged, both }
 }

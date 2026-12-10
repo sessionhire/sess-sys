@@ -1,4 +1,4 @@
-import type { HireTerms, Pin, ProjectKind } from './jobs.ts'
+import { MAX_PHASE_DAYS, type HireTerms, type Pin, type ProjectKind } from './jobs.ts'
 import { money, STANDARD_VAT, type DeliveryBy, type DeliveryTrips, type QuoteLine } from './quotes.ts'
 import { roadKm, warehouseFrom } from './road.ts'
 
@@ -20,6 +20,11 @@ import { roadKm, warehouseFrom } from './road.ts'
  * Priced as Colly asked on 15 November 2026 ("a set amount … for a certain distance, and then km after that are charged
  * at an individual rate"): a set amount covers the first so many km (the €160 "within Dublin"), and each km past them is
  * charged at the price a km. With no set amount, every km is charged at the price a km.
+ *
+ * Once for the job, or on each day of it (Colly, 10 December 2026: "multiday events where there is delivery and collection
+ * on each day … Right now transport just shows as a delivery at the start and then a collection at the end"). Each day,
+ * the line is charged for the job's working days as a line by the day is, so the quote shows the trips and the days, and
+ * a truck's typed price is for a day.
  */
 
 /** What Admin › Company › Delivery and collection says a van's delivery costs. */
@@ -36,6 +41,9 @@ export const DELIVERY_BY_LABELS: Record<DeliveryBy, string> = { none: 'No delive
 
 export const DELIVERY_GROUP = 'Delivery and collection'
 export const DELIVERY_TRIPS_LABELS: Record<DeliveryTrips, string> = { both: 'Delivery and collection', delivery: 'Delivery only', collection: 'Collection only' }
+/** How often it goes: once at the start and end, or on each day of the job. */
+export const DELIVERY_OFTEN_LABELS = { once: 'Once for the job', daily: 'Each day' } as const
+
 /** The van's line within the km the set amount covers (Colly, 26 November 2026: "called dublin flat fee"). */
 export const FLAT_FEE = 'Dublin flat fee'
 
@@ -56,6 +64,10 @@ export interface Delivery {
   by: DeliveryBy
   /** There and back, or one way only. */
   trips: DeliveryTrips
+  /** On each day of the job, not once. */
+  eachDay: boolean
+  /** The job's working days, charged for when it goes each day. */
+  days: number
   line: QuoteLine | undefined
   km: number | null
   /** Measured from the warehouse's own pin, not Dublin city centre standing in for it. */
@@ -81,6 +93,10 @@ export function deliveryFor(o: {
   by?: DeliveryBy | null | undefined
   /** There and back, or one way only; left out is both. */
   trips?: DeliveryTrips | null | undefined
+  /** On each day of the job, not once; left out is once. */
+  eachDay?: boolean | null | undefined
+  /** The job's working days (each day of its phases), for a delivery each day. */
+  days?: number | undefined
   id: string | undefined
   newId: () => string
 }): Delivery {
@@ -94,7 +110,12 @@ export function deliveryFor(o: {
   // Admin's van prices are for one trip (Colly, 26 November 2026: "70 euro each way"): delivery and collection is two.
   const trips_ = oneWay ? 1 : 2
   const only = oneWay ? `, ${trips} only` : ''
-  const nothing = { line: undefined, km: null, fromWarehouse: from.set, to, how: '', trips } as const
+  const eachDay = o.eachDay === true
+  const days = Math.max(1, Math.min(MAX_PHASE_DAYS, Math.round(o.days ?? 1)))
+  // Each day: charged by the day, for the job's days, so the quote shows the trips and the days.
+  const daily = eachDay ? ' each day' : ''
+  const perDays = eachDay ? (`, ${days} ${days === 1 ? 'day' : 'days'}` as const) : ''
+  const nothing = { line: undefined, km: null, fromWarehouse: from.set, to, how: '', trips, eachDay, days } as const
   // A dry hire the client collects (or one from before the question) has nobody to deliver it.
   if (hire && h?.handover !== 'delivery') return { ...nothing, shown: false, by, none: null }
   if (by === 'none') return { ...nothing, shown: true, by, none: null }
@@ -108,19 +129,31 @@ export function deliveryFor(o: {
     ref: null,
     group: DELIVERY_GROUP,
     qty,
-    days: 1,
+    days: eachDay ? days : 1,
     unitCents,
     vat: STANDARD_VAT,
-    per: 'once',
+    per: eachDay ? 'day' : 'once',
     extra: 'delivery',
   })
   const missing = hire && !h!.address?.trim() ? 'No delivery address yet: add it under Change details.' : null
   // A truck is priced for each job, as the office types it, so it needs no distance: the km are said when they're known.
   if (by === 'truck') {
     const none = missing ?? (o.truckCents == null ? "No price for the truck yet: trucks are priced for each job, so type this one's." : null)
-    if (none) return { shown: true, by, trips, line: undefined, km, fromWarehouse: from.set, to, none, how: '' }
+    if (none) return { shown: true, by, trips, eachDay, days, line: undefined, km, fromWarehouse: from.set, to, none, how: '' }
     const what = oneWay ? `${trips === 'delivery' ? 'Delivery' : 'Collection'} only by truck` : 'Delivery and collection by truck'
-    return { shown: true, by, trips, line: lineOf(`${what}${at}`, 1, o.truckCents!), km, fromWarehouse: from.set, to, none: null, how: 'Priced for this job' }
+    return {
+      shown: true,
+      by,
+      trips,
+      eachDay,
+      days,
+      line: lineOf(`${what}${daily}${at}`, 1, o.truckCents!),
+      km,
+      fromWarehouse: from.set,
+      to,
+      none: null,
+      how: eachDay ? `Priced for a day, ${days} ${days === 1 ? 'day' : 'days'}` : 'Priced for this job',
+    }
   }
   const { baseCents, centsPerKm: rate } = o.price
   const baseKm = baseCents == null ? 0 : (o.price.baseKm ?? 0)
@@ -136,15 +169,15 @@ export function deliveryFor(o: {
         : over > 0 && rate == null
           ? `No van price a km past the first ${baseKm} km set yet: set it in ${DELIVERY_WHERE}.`
           : null)
-  if (none || km === null) return { shown: true, by, trips, line: undefined, km, fromWarehouse: from.set, to, none, how: '' }
+  if (none || km === null) return { shown: true, by, trips, eachDay, days, line: undefined, km, fromWarehouse: from.set, to, none, how: '' }
   const each = (n: number) => `${n} km at ${money(rate ?? 0)} a km`
   // No set amount: every km at the price a km, as a line of so many km.
   const byTheKm = baseCents == null
   const twice = oneWay ? '' : ', two trips'
-  const how = (byTheKm ? `${km} km × ${money(rate!)} a km` : over > 0 ? `${money(baseCents)} for the first ${baseKm} km, then ${each(over)}` : `${money(baseCents)} for up to ${baseKm} km`) + (oneWay ? ', one trip' : `, each way${twice}`)
+  const how = (byTheKm ? `${km} km × ${money(rate!)} a km` : over > 0 ? `${money(baseCents)} for the first ${baseKm} km, then ${each(over)}` : `${money(baseCents)} for up to ${baseKm} km`) + (oneWay ? ', one trip' : `, each way${twice}`) + (eachDay ? ` a day${perDays}` : '')
   // Within the set amount's km it's the Dublin flat fee; past them, the fee and each km after. A trip each way.
   const line = byTheKm
-    ? lineOf(`Van${oneWay ? `, ${trips} only` : ', delivery and collection'}${at}`, Math.min(km * trips_, 10_000), rate!)
-    : lineOf(`${FLAT_FEE}${over > 0 ? `, then ${each(over)}` : ''}${oneWay ? only : ', delivery and collection'}`, trips_, baseCents + over * (rate ?? 0))
-  return { shown: true, by, trips, line, km, fromWarehouse: from.set, to, none: null, how }
+    ? lineOf(`Van${oneWay ? `, ${trips} only` : ', delivery and collection'}${daily}${at}`, Math.min(km * trips_, 10_000), rate!)
+    : lineOf(`${FLAT_FEE}${over > 0 ? `, then ${each(over)}` : ''}${oneWay ? only : ', delivery and collection'}${daily}`, trips_, baseCents + over * (rate ?? 0))
+  return { shown: true, by, trips, eachDay, days, line, km, fromWarehouse: from.set, to, none: null, how }
 }

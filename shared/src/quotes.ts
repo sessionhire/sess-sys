@@ -345,6 +345,11 @@ export interface Quote {
   deliveryCents?: number | null
   /** Delivery and collection, or one of them only (ADR 0201, amended); left out is both. */
   deliveryTrips?: DeliveryTrips
+  /**
+   * Delivered and collected on each day of the job, not once at its start and end (Colly, 10 December 2026: "multiday
+   * events where there is delivery and collection on each day"); left out is once.
+   */
+  deliveryEachDay?: boolean
   /** How far the venue is from Dublin city centre by road, each way, in km, as the office typed it; none takes it from the map. */
   travelKm?: number | null
   /**
@@ -716,6 +721,7 @@ export const quoteCommandSchemas = {
     deliveryBy: z.enum(DELIVERY_BY).nullable().optional(),
     deliveryCents: euroCents(100_000_00, 'The truck’s price').nullable().optional(),
     deliveryTrips: z.enum(DELIVERY_TRIPS).nullable().optional(),
+    deliveryEachDay: z.boolean().optional(),
     // Who it's for (ADR 0128), left as it was by a save from an app older than it.
     forName: text(200, 'Who the quote is for').optional(),
     /**
@@ -736,6 +742,7 @@ export const quoteCommandSchemas = {
         deliveryBy: z.enum(DELIVERY_BY).nullable().optional(),
         deliveryCents: z.number().nullable().optional(),
         deliveryTrips: z.enum(DELIVERY_TRIPS).nullable().optional(),
+        deliveryEachDay: z.boolean().optional(),
         forName: z.string().max(200).optional(),
       })
       .optional(),
