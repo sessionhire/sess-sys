@@ -1040,9 +1040,9 @@ export function OfferForm({ call, crew, onShare }: { call: CallView; crew: CrewV
                 `${namesInWords(chosen.map((p) => p.name))} ${chosen.length > 1 ? "don't" : "doesn't"} know until you press ${sendLabel}.`}
             {promise.sentences.map((s) => ` ${s}`).join('')}
           </p>
-          {/* Where they read the rate: the invite leaves it out by rule (events.ts, pageLine), so it isn't looked for there. */}
+          {/* Where they read the rate: on their own invite's second line (events.ts, pageLine; ADR 0268) and on their page. */}
           {promise.invites && chosen.some((p) => p.kind === 'freelancer' && offeredTo(p)) && (
-            <p className="offer-rate-note">The calendar invite never names a rate: it sends them to their page, which shows the rate above.</p>
+            <p className="offer-rate-note">The calendar invite names the rate above, and their page shows it too.</p>
           )}
           {clashing.length > 0 && !override && !error && (
             <p className="hint warn-line">Tick Offer anyway above first, or take {clashing.length === 1 ? firstName(clashing[0]!) : 'those not free'} off.</p>
