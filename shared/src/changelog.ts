@@ -32,7 +32,7 @@ export const CHANGELOG: readonly Release[] = [
     date: '2026-12-10',
     title: 'Picking on a phone: the camera stays at the top and the list follows each scan',
     what: "Scanning with a phone's browser, the camera now stays put in a band under the top bar while the pick list moves beneath it, as it already does in the phone apps, so you can read down the list without losing the picture. After each scan the list moves, only as far as it needs to, to the row that item counts on, marks it, and its count turns green for a moment to show it took. This follows scans on a computer and in the apps too. Type a number, under More, brings the number box into the band.",
-    prs: [0],
+    prs: [601],
     adrs: [273],
   },
   {
