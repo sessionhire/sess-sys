@@ -415,7 +415,7 @@ function Pick({ view, job }: { view: View; job: JobView }) {
           </div>
         )}
         <p className={`pick-total${total.done ? ' done' : ''}`}>{total.text}</p>
-        {mode === 'out' && <Brief view={view} job={job} today={today} />}
+        {mode === 'out' && <Brief view={view} job={job} today={today} short={bar} />}
         {!mayMove && <p className="hint">{NOT_YOURS.scanning}</p>}
         {/* The job page's dock, in the floor's words (Move 8 of the sweep of 6 November 2026): in the foot on a phone. */}
         {bar ? (
@@ -433,6 +433,8 @@ function Pick({ view, job }: { view: View; job: JobView }) {
                 // on its way to a row.
                 { key: 'type', label: typing ? 'Put the number box away' : 'Type a number', onChoose: () => setTyping(!typing) },
                 inMode.length > 0 && { key: 'print', label: mode === 'out' ? 'Print to pick by hand' : 'Print to check back by hand', onChoose: () => printRef.current?.() },
+                mode === 'out' &&
+                  rows.length > 0 && { key: 'order', label: byPlace ? 'List by department' : "List by where it's kept", onChoose: () => setPrefs({ order: byPlace ? 'department' : 'place' }) },
                 wentOut && { key: 'way', label: mode === 'out' ? 'Coming back' : 'Going out', onChoose: () => setMode(mode === 'out' ? 'in' : 'out') },
                 { key: 'job', label: 'Open the job', onChoose: () => (location.hash = `#jobs/${encodeURIComponent(job.id)}`) },
               ]}
@@ -500,29 +502,32 @@ function Pick({ view, job }: { view: View; job: JobView }) {
 
       <section className="card pick-list" aria-label="Kit">
         <h2>{mode === 'out' ? 'Kit to go out' : 'Kit coming back'}</h2>
-        {/* Whose kit and in what order, in one choice (ADR 0140, part 6), so the first thing to pick sits right under it. */}
-        {(parts.length > 1 || mode === 'out') && rows.length > 0 && (
+        {/* Whose kit, as the app's Views buttons, each saying how much of it is left (ADR 0275): one press, where the choice in a
+            list was two and hid the counts until it was opened. */}
+        {parts.length > 1 && rows.length > 0 && (
+          <div className="views pick-parts" role="group" aria-label="Whose kit">
+            {(['all', ...parts] as const).map((d) => {
+              const left = inMode.filter((r) => (d === 'all' || departmentOfRow(r) === d) && !rowDone(r, mode)).length
+              return (
+                <button key={d} type="button" aria-pressed={part === d} onClick={() => setPrefs({ part: d })}>
+                  {d === 'all' ? 'All' : DEPARTMENT_LABELS[d]}
+                  <span className="views-count">
+                    {' '}
+                    {left ? left.toLocaleString('en-IE') : 'done'}
+                    {left > 0 && <span className="sr-only"> left</span>}
+                  </span>
+                </button>
+              )
+            })}
+          </div>
+        )}
+        {/* The order to walk it in. On a phone it's under the bar's More, with the other things chosen once a pick. */}
+        {!bar && mode === 'out' && rows.length > 0 && (
           <label className="show-by">
-            Show
-            <select
-              value={part !== 'all' ? part : byPlace ? 'all:place' : 'all:department'}
-              onChange={(e) => {
-                const v = e.target.value
-                if (v === 'all:place' || v === 'all:department') setPrefs({ part: 'all', order: v === 'all:place' ? 'place' : 'department' })
-                else setPrefs({ part: v as Department })
-              }}
-            >
-              <option value="all:department">{parts.length > 1 ? 'Everything, by department' : 'By department'}</option>
-              {mode === 'out' && <option value="all:place">{parts.length > 1 ? "Everything, by where it's kept" : "By where it's kept"}</option>}
-              {parts.length > 1 &&
-                parts.map((d) => {
-                  const left = inMode.filter((r) => departmentOfRow(r) === d && !rowDone(r, mode)).length
-                  return (
-                    <option key={d} value={d}>
-                      {DEPARTMENT_LABELS[d]} only · {left ? `${left.toLocaleString('en-IE')} left` : 'done'}
-                    </option>
-                  )
-                })}
+            Order
+            <select value={byPlace ? 'place' : 'department'} onChange={(e) => setPrefs({ order: e.target.value === 'place' ? 'place' : 'department' })}>
+              <option value="department">By department</option>
+              <option value="place">By where it's kept</option>
             </select>
           </label>
         )}
@@ -727,7 +732,10 @@ function totalLine(pick: PickList, shown: PickRow[], mode: Direction, part: Depa
  * it (ADR 0072): when the kit is first needed and where, and the vans it
  * goes in. The kit's own notes are on its rows.
  */
-function Brief({ view, job, today }: { view: View; job: JobView; today: string }) {
+function Brief({ view, job, today, short }: { view: View; job: JobView; today: string; short?: boolean }) {
+  // On a phone the brief is its first line, when and where, with the rest a press away (ADR 0275): it's read once, before
+  // starting, and stood between the count and the first thing to pick every time after.
+  const [all, setAll] = useState(false)
   const next = job.phases.find((p) => p.end >= today)
   if (!next) return null
   const days = daysBetween(today, next.start)
@@ -755,7 +763,7 @@ function Brief({ view, job, today }: { view: View; job: JobView; today: string }
     </>
   )
   return (
-    <ul className="pick-brief" aria-label="Before you start">
+    <ul className="pick-brief" aria-label="Before you start" data-short={short && !all ? '' : undefined}>
       {hire && job.span ? (
         // A dry hire says how it's handed over, to whom and when it's due back (user flows of 24 November 2026, gap 2): the
         // job's page said it, and the pick list, which is what the warehouse has open, did not.
@@ -802,6 +810,15 @@ function Brief({ view, job, today }: { view: View; job: JobView; today: string }
         </li>
       )}
       {load && <li>{loadWords}</li>}
+      {short && (!!hire || vans.size > 0 || !!load) && (
+        <li className="brief-more">
+          <span>
+            <button type="button" className="link" aria-expanded={all} onClick={() => setAll(!all)}>
+              {all ? 'Less' : `More: ${[hire && 'due back', vans.size > 0 && 'vans', load && 'load'].filter(Boolean).join(', ')}`}
+            </button>
+          </span>
+        </li>
+      )}
     </ul>
   )
 }
@@ -837,6 +854,23 @@ function useWakeLock(on: boolean) {
 }
 
 /** Takes back the last scan or count, by recording the opposite: what was recorded stays in the history. */
+/**
+ * The numbers scanned out for a row. More than two fold to one line, how many and which, opened for each one's Not going
+ * (ADR 0275): twenty scanned speakers were ten lines of numbers between one row's count and the next row.
+ */
+function Scanned({ fold, numbers, pending, children }: { fold: boolean; numbers: string[]; pending: boolean; children: ReactNode }) {
+  if (!fold) return <>{children}</>
+  return (
+    <details className="scanned">
+      <summary>
+        <b>{numbers.length.toLocaleString('en-IE')} scanned</b> <span className="scanned-which">{numbers.join(', ')}</span>
+        <Pending pending={pending} />
+      </summary>
+      {children}
+    </details>
+  )
+}
+
 /**
  * Puts kit that went out without being on the job's kit onto it, as many as are out, for the whole job, marked as added at
  * the pick list so the office sees it (Colly, 3 December 2026). Its answer has an Undo, which takes the line off again.
@@ -1114,6 +1148,7 @@ function Row({ view, row, job, mode, say, mayMove, mayAdd }: { view: View; row: 
         </p>
       )}
       {row.items.length > 0 && (
+        <Scanned fold={mode === 'out' && row.items.length > 2} numbers={row.items.map((x) => x.number || 'no number yet')} pending={row.items.some((x) => itemWaiting(view, x.id))}>
         <ul className={`${mode === 'out' ? 'numbers' : 'item-list'} out-items`} aria-label={mode === 'out' ? 'Out' : 'Still out'}>
           {row.items.map((a) => {
             // Apart and at least 44 px wide, so a gloved tap for Back doesn't land on Missing; Missing is the quieter of the two, and
@@ -1187,6 +1222,7 @@ function Row({ view, row, job, mode, say, mayMove, mayAdd }: { view: View; row: 
             )
           })}
         </ul>
+        </Scanned>
       )}
       <Refusal error={error} />
       {/* Each says Missing in the bad flag, on the one item row. */}

@@ -436,17 +436,17 @@ test('picking on the phone: whose kit, a walk round the warehouse, notes, Undo a
   await expect(page.getByRole('list', { name: 'Before you start' })).toContainText('In 2 days: Load in,')
 
   // Their own department's kit: only audio, with the note.
-  // Whose kit and in what order are one choice (ADR 0140, part 6), each department saying how much is left.
-  const show = page.getByRole('combobox', { name: 'Show' })
-  await expect(show.locator('option').first()).toHaveText('Everything, by department')
-  await expect(show.locator('option', { hasText: 'Audio only' })).toHaveText('Audio only · 1 left')
-  await show.selectOption({ label: 'Audio only · 1 left' })
+  // Whose kit is the app's Views buttons, each department saying how much of it is left (ADR 0275).
+  const whose = page.getByRole('group', { name: 'Whose kit' })
+  await expect(whose.getByRole('button').first()).toHaveText('All 3 left')
+  await expect(whose.getByRole('button', { name: 'All' })).toHaveAttribute('aria-pressed', 'true')
+  await whose.getByRole('button', { name: 'Audio 1 left' }).click()
   await expect(page.locator('.pick-total')).toHaveText('Audio: 0 of 2 out · 0 of 24 in all')
   await expect(page.locator('article.pick-row')).toHaveCount(1)
   await expect(pickRow(page, speaker).locator('.pick-note')).toHaveText('Note The pair with the new grilles')
   // Kept on the phone.
   await page.reload()
-  await expect(page.getByRole('combobox', { name: 'Show' })).toHaveValue('audio')
+  await expect(page.getByRole('group', { name: 'Whose kit' }).getByRole('button', { name: 'Audio 1 left' })).toHaveAttribute('aria-pressed', 'true')
 
   // A scan, undone.
   const said = page.getByRole('status', { name: 'Last scan' })
@@ -459,7 +459,8 @@ test('picking on the phone: whose kit, a walk round the warehouse, notes, Undo a
   await expect(page.getByRole('button', { name: 'Undo' })).toHaveCount(0)
 
   // Everything, as a walk round the warehouse: place by place, in the stock list's order.
-  await page.getByRole('combobox', { name: 'Show' }).selectOption({ label: "Everything, by where it's kept" })
+  await page.getByRole('group', { name: 'Whose kit' }).getByRole('button', { name: 'All' }).click()
+  await more(page, "List by where it's kept")
   const list = page.getByRole('region', { name: 'Kit' })
   await expect(list.locator('.kit-group h3')).toHaveText([front, back, 'Warehouse'])
   await expect(list.locator('.kit-group', { has: page.getByRole('heading', { name: front }) }).locator('article.pick-row header b')).toHaveText([light])

@@ -39,6 +39,20 @@ function inside(corners: [number, number][] | undefined, frame: DOMRect | undefi
   return corners.every(([x, y]) => x / scale >= frame.left && x / scale <= frame.right && y / scale >= frame.top && y / scale <= frame.bottom)
 }
 
+/** The band on its way shut: one at a time for the whole app, ended early if the camera is turned on again before it has closed. */
+let leaving: { timer: number; land: () => void } | undefined
+function onLeft(e: AnimationEvent) {
+  if (e.target === e.currentTarget) endLeave()
+}
+function endLeave() {
+  if (!leaving) return
+  const { timer, land } = leaving
+  leaving = undefined
+  clearTimeout(timer)
+  document.getElementById('root')?.removeEventListener('animationend', onLeft)
+  land()
+}
+
 export function NativeScanner({ onRead, onStop, beep }: { onRead: (code: string) => void; onStop: () => void; beep: () => void }) {
   const latest = useRef(onRead)
   latest.current = onRead
@@ -65,6 +79,11 @@ export function NativeScanner({ onRead, onStop, beep }: { onRead: (code: string)
     const lastSeen = new Map<string, number>()
     const root = document.getElementById('root')
     const scrolled = scrollY
+    let barWas = 0
+    const stopCamera = () => {
+      const s = plugin.current?.BarcodeScanner
+      if (s) void s.removeAllListeners().then(() => s.stopScan()).catch(() => undefined)
+    }
     setProblem('')
     void (async () => {
       try {
@@ -90,8 +109,15 @@ export function NativeScanner({ onRead, onStop, beep }: { onRead: (code: string)
           }
         })
         // The page makes room: the camera in a band at the top, the page below it (native.css).
+        // The app's bar is put away with it, so the page is held where it was: scrolled back by the bar's height, and where
+        // it can't scroll that far it slides the rest of the way while the band opens (stock.css).
+        const top = document.querySelector<HTMLElement>('.app > .top')
+        // Its height and the gap under it, not where it is: it sticks, so on a scrolled page it isn't where it takes its room.
+        barWas = top?.parentElement ? top.offsetHeight + (parseFloat(getComputedStyle(top.parentElement).rowGap) || 0) : 0
+        endLeave()
+        document.body.style.setProperty('--cam-shift', `${Math.max(0, barWas - scrolled)}px`)
         document.body.classList.add('native-scan')
-        if (root) root.scrollTop = scrolled
+        if (root) root.scrollTop = Math.max(0, scrolled - barWas)
         if (!alive) return
         await BarcodeScanner.startScan({ formats: [BarcodeFormat.QrCode, BarcodeFormat.Code128, BarcodeFormat.Code39, BarcodeFormat.DataMatrix, BarcodeFormat.Ean13] })
         if (alive) setTorch((await BarcodeScanner.isTorchAvailable()).available ? false : undefined)
@@ -102,11 +128,28 @@ export function NativeScanner({ onRead, onStop, beep }: { onRead: (code: string)
     return () => {
       alive = false
       setTorch(undefined)
+      if (!document.body.classList.contains('native-scan')) return stopCamera()
+      // The band closes as it opened: the page stays in its own box while it rises to the top, the bar coming back with it,
+      // and only then goes back to scrolling with the window, at the place it had reached.
       const back = root?.scrollTop ?? scrolled
-      document.body.classList.remove('native-scan')
-      scrollTo(0, back)
-      const s = plugin.current?.BarcodeScanner
-      if (s) void s.removeAllListeners().then(() => s.stopScan()).catch(() => undefined)
+      const to = back > 0 ? back + barWas : 0
+      const here = location.hash
+      const body = document.body
+      body.style.setProperty('--cam-shift', `${back > 0 ? 0 : barWas}px`)
+      body.classList.remove('native-scan')
+      const still = !matchMedia('(prefers-reduced-motion: no-preference)').matches
+      const land = () => {
+        body.classList.remove('native-scan-out')
+        if (location.hash === here) scrollTo(0, to)
+      }
+      if (still || !root) land()
+      else {
+        body.classList.add('native-scan-out')
+        root.scrollTop = to
+        leaving = { timer: window.setTimeout(endLeave, 600), land }
+        root.addEventListener('animationend', onLeft)
+      }
+      stopCamera()
     }
   }, [visible, attempt, beep])
 

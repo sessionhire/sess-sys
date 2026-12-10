@@ -365,6 +365,23 @@ a.blk:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
    finding 92); Waiting to sync stays beside it. */
 .warehouse.pick .numbers.out-items a { border-color: transparent; padding-inline: 0; color: var(--muted); font-weight: 400; }
 .pick .numbers.out-items button { margin-inline-start: auto; }
+/* Not going is a line's own way out, said in words in the ink (ADR 0239): a red link beside every number scanned read as a
+   list of things gone wrong. */
+.app.pick .numbers.out-items button.link { color: var(--ink); }
+/* More than two numbers scanned for a row fold to one line: how many, then which, cut short at the edge. */
+.pick .scanned { min-width: 0; max-width: 100%; }
+.pick .scanned > summary { min-width: 0; display: flex; align-items: baseline; gap: var(--ds-space-2); min-height: 44px; font-size: var(--text-small); }
+.pick .scanned > summary b { flex: none; }
+.pick .scanned .scanned-which { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-variant-numeric: tabular-nums; }
+.pick .scanned[open] .scanned-which { visibility: hidden; }
+/* Whose kit: the Views buttons, across the card, scrolling sideways when there are more departments than fit. */
+.pick .pick-parts { position: relative; min-width: 0; margin-block-end: var(--ds-space-2); }
+/* On a phone the brief is its first line until its More is pressed. */
+.pick .pick-brief[data-short] > li:not(:first-child, .brief-more) { display: none; }
+.pick .pick-brief .brief-more button { min-height: 32px; }
+/* The head on a narrow phone at large text: the stage and when go under the job's name rather than off the side. */
+.pick .page-title-row { flex-wrap: wrap; }
+.pick .page-title-row .stage-line[data-compact] { flex-wrap: wrap; white-space: normal; min-width: 0; }
 /* Coming back, each item is the one item row (UX sweep, 6 November 2026, move 3) with its buttons beside it, a line between. On a narrow
    phone its Waiting to sync goes under its words, so the buttons keep their place. */
 .warehouse.pick .item-list li + li { border-top: 1px solid var(--line); }

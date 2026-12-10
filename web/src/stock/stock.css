@@ -174,6 +174,37 @@
 :root { --cam-band: min(42vh, 92vw); }
 html:has(body.native-scan), body.native-scan { background: transparent; }
 body.native-scan #root { position: fixed; inset: var(--cam-band) 0 0 0; overflow-y: auto; overscroll-behavior: contain; background: var(--bg); }
+/* While the camera is on, the app's own bar (the mark, search, the bell, the way back) is put away and the page starts straight
+   under the camera's buttons: the bar sat a whole empty band down the screen, between the camera and what is being scanned
+   (Colly on the iPhone, 10 December 2026). Stop camera brings it back. The space kept for the clock is the band's now. */
+body.native-scan .top { display: none; }
+body.native-scan .app { padding-top: var(--ds-space-3); }
+/* Between the two views (Colly, 10 December 2026): the page's top edge travels down to the foot of the band and the camera shows
+   above it as it goes, the camera's buttons come down into place, and the page under them settles by what the bar took. Stop
+   camera runs it the other way, a little quicker, as leaving is in the system. Only `top` and a margin move, never a transform on
+   the page's box: the foot's tabs and the pick bar are fixed inside it and a transform would carry them along. The durations and
+   curves are the system's. Reduced motion: the views change at once and the camera's buttons only fade. */
+body.native-scan-out #root { position: fixed; inset: 0; overflow-y: auto; overscroll-behavior: contain; background: var(--bg); }
+@media (prefers-reduced-motion: no-preference) {
+  body.native-scan #root { animation: cam-open var(--ds-duration-slow) var(--ds-ease-emphasized-enter) both; }
+  body.native-scan .app { animation: cam-settle var(--ds-duration-slow) var(--ds-ease-emphasized-enter) both; }
+  body.native-scan .cam-band .cam-strip { animation: cam-strip-in var(--ds-duration-slow) var(--ds-ease-emphasized-enter) both; }
+  body.native-scan .cam-band .frame { animation: cam-frame-in var(--ds-duration-slow) var(--ds-ease-emphasized-enter) both; }
+  body.native-scan .cam-band .frame[data-read] { animation: scan-read var(--ds-duration-slow) ease-out; }
+  body.native-scan-out #root { animation: cam-shut var(--ds-duration-base) var(--ds-ease-exit) both; }
+  body.native-scan-out .app { animation: cam-unsettle var(--ds-duration-base) var(--ds-ease-exit) both; }
+  body.native-scan-out .top { animation: cam-bar-back var(--ds-duration-base) var(--ds-ease-exit) both; }
+}
+@media (prefers-reduced-motion: reduce) {
+  body.native-scan .cam-band .cam-strip { animation: cam-bar-back var(--ds-duration-base) linear both; }
+}
+@keyframes cam-open { from { top: 0; } }
+@keyframes cam-shut { from { top: var(--cam-band); } }
+@keyframes cam-settle { from { margin-top: var(--cam-shift, 0px); } }
+@keyframes cam-unsettle { from { margin-top: calc(-1 * var(--cam-shift, 0px)); } }
+@keyframes cam-strip-in { from { opacity: 0; translate: 0 calc(-1 * var(--ds-motion-offset-medium)); } }
+@keyframes cam-frame-in { from { opacity: 0; scale: .92; } }
+@keyframes cam-bar-back { from { opacity: 0; } }
 .cam-band { position: fixed; inset: 0 0 auto 0; height: var(--cam-band); z-index: 4; display: grid; grid-template-rows: 1fr auto; padding-top: env(safe-area-inset-top); }
 .cam-band .frame { justify-self: center; align-self: center; width: min(58vw, calc(var(--cam-band) - 120px)); aspect-ratio: 1; border: 3px solid #fff8; border-radius: var(--radius-tab); pointer-events: none; }
 .cam-band .frame[data-read] { animation: scan-read var(--ds-duration-slow) ease-out; }

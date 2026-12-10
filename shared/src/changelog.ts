@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.339.0',
+    date: '2026-12-10',
+    title: 'A tidier pick list: department buttons, a one-line brief and folded numbers',
+    what: "The pick list reads more quickly. Whose kit to show is now a row of buttons, All and each department, each saying how many products are left, in place of the Show list. The order, by department or by where it's kept, is under More on a phone and in an Order list on a computer. On a phone the brief before the list is one line, when and where, with the vans and the load a press away. When more than two numbers have been scanned for a product they fold to one line, opened to see each with its Not going, which is now in plain ink rather than red. And on a narrow phone with large text the job's stage sits under its name instead of running off the side. In the phone apps, while the camera is on, the bar with the logo, search and the way back is put away, so the list starts straight under the camera; Stop camera brings it back. The camera now opens and closes with a smooth move, the list sliding down to make room and back up again, rather than jumping.",
+    prs: [603],
+    adrs: [275],
+  },
+  {
     version: '1.338.0',
     date: '2026-12-10',
     title: 'Picking: add scanned kit from the answer, and take kit added at the pick list off again',
