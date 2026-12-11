@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { zplGraphic, zplLabel, zplLabels, zplLogoBox, zplText } from '../src/zpl.ts'
+import { barcodeBars } from '../src/labels.ts'
+import { zplCableBarcodeFits, zplCableLabels, zplGraphic, zplLabel, zplLabels, zplLogoBox, zplText } from '../src/zpl.ts'
 
-describe('labels for the ZT411', () => {
+describe('labels for the label printer', () => {
   it('sizes each layout in 300 dpi dots', () => {
     expect(zplLabel({ number: 'SH-000123' }, 'wide')).toMatch(/^\^XA\^CI28\^PW591\^LL295\^LH0,0\n/)
     expect(zplLabel({ number: 'SH-000123' }, 'long')).toContain('^PW1181^LL295')
@@ -44,3 +45,54 @@ describe('labels for the ZT411', () => {
     for (const l of ['wide', 'long', 'square'] as const) expect(zplLogoBox(l).maxWidth).toBeGreaterThan(zplLogoBox(l).height)
   })
 })
+
+describe('cable labels for the label printer', () => {
+  const cable = { words: 'XLR 10 m', code: 'XLR-10M', kind: 'barcode', length: '10 m', colour: 'RED' } as const
+
+  it('sizes each label in 300 dpi dots and prints as many as asked with one label sent', () => {
+    expect(zplCableLabels(cable, 'wrap', 2)).toMatch(/^\^XA\^CI28\^PW591\^LL295\^LH0,0\n/)
+    expect(zplCableLabels(cable, 'flag', 2)).toContain('^PW1181^LL295')
+    const z = zplCableLabels(cable, 'bag', 40)
+    expect(z.match(/\^XA/g)).toHaveLength(1)
+    expect(z.trimEnd().endsWith('^PQ40^XZ')).toBe(true)
+  })
+
+  it('says the length, its colour as white words on a black band, the words and the code', () => {
+    const z = zplCableLabels(cable, 'wrap', 1)
+    expect(z).toContain('^FD10 m^FS')
+    expect(z).toMatch(/\^GB\d+,65,65\^FS\n\^FO\d+,\d+\^A0N,\d+,\d+\^FR\^FH\^FDRED\^FS/)
+    expect(z).toContain('^FDXLR 10 m^FS')
+    expect(z).toContain('^FDXLR-10M^FS')
+  })
+
+  it('draws the barcode bar for bar as the shared encoder has it, four dots a module on a 50 mm label', () => {
+    const z = zplCableLabels({ ...cable, length: null, colour: null }, 'wrap', 1)
+    const boxes = [...z.matchAll(/\^FO(\d+),\d+\^GB(\d+),65,\d+\^FS/g)].map((m) => [Number(m[1]), Number(m[2])])
+    const bars = barcodeBars('XLR-10M')!
+    expect(boxes).toHaveLength(bars.bars.length)
+    const x0 = boxes[0]![0]!
+    expect(boxes.map(([x, w]) => [(x! - x0) / 4, w! / 4])).toEqual(bars.bars)
+    // Ten modules of white either side, inside the label.
+    expect(x0).toBeGreaterThanOrEqual(40)
+    expect(x0 + bars.width * 4 + 40).toBeLessThanOrEqual(591)
+  })
+
+  it('says it at both ends of a flag, the part round the cable blank', () => {
+    const z = zplCableLabels(cable, 'flag', 1)
+    expect(z.match(/\^FDXLR 10 m\^FS/g)).toHaveLength(2)
+    const xs = [...z.matchAll(/\^FO(\d+),/g)].map((m) => Number(m[1]))
+    // Nothing between 40 mm and 60 mm.
+    expect(xs.some((x) => x > 472 && x < 709)).toBe(false)
+  })
+
+  it('draws a QR code of the stock code, and writes a code too long for bars in words only', () => {
+    expect(zplCableLabels({ ...cable, kind: 'qr' }, 'bag', 1)).toMatch(/\^BQN,2,\d+\^FH\^FDHA,XLR-10M\^FS/)
+    const long = 'A-VERY-LONG-STOCK-CODE-FOR-A-CABLE-1234'
+    expect(zplCableBarcodeFits('XLR-10M', 'flag')).toBe(true)
+    expect(zplCableBarcodeFits(long, 'wrap')).toBe(false)
+    const z = zplCableLabels({ ...cable, code: long }, 'wrap', 1)
+    expect(z).not.toMatch(/\^GB\d+,65,[1-9]\d?\^FS\n\^FO\d+,\d+\^GB/)
+    expect(z).toContain(`^FD${long}^FS`)
+  })
+})
+

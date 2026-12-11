@@ -1,6 +1,6 @@
 import { keepText } from '../files.ts'
 import { plural, printerWords, ZPL_LAYOUTS, zplLabels, type ZplLabel, type ZplLayout } from '@sh/shared'
-import { useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { useAccess } from '../role.ts'
 import { StatusPill } from '../StatusPill.tsx'
 import { printOnline, usePrinter } from './printer.ts'
@@ -36,17 +36,8 @@ const PER_JOB = 100
 export function ZebraPrint({ labels, file }: { labels: readonly ZplLabel[]; file: string }) {
   const [layout, setLayout] = useState<ZplLayout>(savedLayout)
   const logo = useZplLogo(layout)
-  const { zebra, looking, again } = useZebra()
-  const { printer, set: setPrinter } = usePrinter()
-  const mayPrint = useAccess().can('stock')
-  const set = !!printer?.on && printer.paired
-  const online = set && printer.connected && mayPrint
-  const words = printer && set ? printerWords(printer) : undefined
-  const [sending, setSending] = useState<{ done: number; of: number }>()
-  const [result, setResult] = useState<{ ok: boolean; words: string }>()
   const choose = (l: ZplLayout) => {
     setLayout(l)
-    setResult(undefined)
     try {
       localStorage.setItem(ZPL_LAYOUT_KEY, l)
     } catch {
@@ -58,14 +49,66 @@ export function ZebraPrint({ labels, file }: { labels: readonly ZplLabel[]; file
     for (let i = 0; i < labels.length; i += PER_JOB) out.push(zplLabels(labels.slice(i, i + PER_JOB), layout, logo))
     return out
   }
-  const count = plural(labels.length, 'label')
+  return (
+    <ZebraSend count={labels.length} perJob={PER_JOB} jobs={jobs} file={file} about={layout}>
+      <fieldset className="layouts">
+        <legend>Label size</legend>
+        {(Object.keys(ZPL_LAYOUTS) as ZplLayout[]).map((l) => (
+          <label key={l} className="tick">
+            <input type="radio" name="zt411-layout" checked={layout === l} onChange={() => choose(l)} />
+            <span>{ZPL_LAYOUTS[l].name}</span>
+          </label>
+        ))}
+      </fieldset>
+    </ZebraSend>
+  )
+}
+
+/**
+ * The three ways to the label printer for labels already in its language,
+ * whatever they are (an item's, a cable's): over the internet with how the
+ * printer is beside Print, through Browser Print on this computer, or as a
+ * file. `jobs` makes them when asked; `count` is how many labels they hold,
+ * `perJob` how many each job holds, for how far it's got. `about` is
+ * whatever the labels are made from: a change to it clears the last result.
+ * `second` is for a card whose own Print is the filled button: Download
+ * here is never filled.
+ */
+export function ZebraSend({
+  count: many,
+  perJob,
+  jobs,
+  file,
+  about,
+  second = false,
+  children,
+}: {
+  count: number
+  perJob: number
+  jobs: () => string[]
+  file: string
+  about?: unknown
+  second?: boolean
+  children?: ReactNode
+}) {
+  const { zebra, looking, again } = useZebra()
+  const { printer, set: setPrinter } = usePrinter()
+  const mayPrint = useAccess().can('stock')
+  const set = !!printer?.on && printer.paired
+  const online = set && printer.connected && mayPrint
+  const words = printer && set ? printerWords(printer) : undefined
+  const [sending, setSending] = useState<{ done: number; of: number }>()
+  const [result, setResult] = useState<{ ok: boolean; words: string }>()
+  useEffect(() => setResult(undefined), [about])
+  const count = plural(many, 'label')
+  const far = (n: number) => setSending({ done: Math.min(n * perJob, many), of: many })
   const send = async () => {
     if (!zebra) return
     const parts = jobs()
     setResult(undefined)
-    setSending({ done: 0, of: labels.length })
+    setSending({ done: 0, of: many })
     try {
-      await sendToZebra(zebra, parts, (n) => setSending({ done: Math.min(n * PER_JOB, labels.length), of: labels.length }))
+      await sendToZebra(zebra, parts, far)
       setResult({ ok: true, words: `${count} sent to ${zebra.device.name || 'the label printer'}.` })
     } catch (e) {
       setResult({
@@ -80,9 +123,9 @@ export function ZebraPrint({ labels, file }: { labels: readonly ZplLabel[]; file
   const sendOnline = async () => {
     const parts = jobs()
     setResult(undefined)
-    setSending({ done: 0, of: labels.length })
+    setSending({ done: 0, of: many })
     try {
-      const after = await printOnline(parts, (n) => setSending({ done: Math.min(n * PER_JOB, labels.length), of: labels.length }))
+      const after = await printOnline(parts, far)
       setPrinter(after)
       const waits = after.status && !after.status.ready
       setResult({ ok: true, words: waits ? `${count} sent. They wait in the printer until it's put right.` : `${count} sent to ${after.name || 'the label printer'}.` })
@@ -95,18 +138,10 @@ export function ZebraPrint({ labels, file }: { labels: readonly ZplLabel[]; file
   const download = () => {
     void keepText(`${file}.zpl`, jobs(), 'text/plain')
   }
-  const none = labels.length === 0
+  const none = many === 0
   return (
     <div className="zebra-print">
-      <fieldset className="layouts">
-        <legend>Label size</legend>
-        {(Object.keys(ZPL_LAYOUTS) as ZplLayout[]).map((l) => (
-          <label key={l} className="tick">
-            <input type="radio" name="zt411-layout" checked={layout === l} onChange={() => choose(l)} />
-            <span>{ZPL_LAYOUTS[l].name}</span>
-          </label>
-        ))}
-      </fieldset>
+      {children}
       {words && (
         <p className="printer-line">
           <StatusPill tone={words.tone}>{words.pill}</StatusPill>
@@ -139,7 +174,7 @@ export function ZebraPrint({ labels, file }: { labels: readonly ZplLabel[]; file
             {online ? 'Print from this computer' : `Print ${count}`}
           </button>
         )}
-        <button type="button" className={zebra || online ? undefined : 'primary'} disabled={none} onClick={download}>
+        <button type="button" className={zebra || online || second ? undefined : 'primary'} disabled={none} onClick={download}>
           Download for the label printer
         </button>
       </div>

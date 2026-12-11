@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.347.0',
+    date: '2026-12-11',
+    title: 'Cable labels print on the label printer, from a phone too',
+    what: "A product's Cable labels tab has On the label printer: Print sends the wrap, flag or bag labels straight to the warehouse Zebra, over the internet from any phone or computer, or through Zebra Browser Print on the warehouse computer, with whether the printer is ready shown beside Print. They say the same as before: the length in big type, its colour as a word in a black band, what the cable is, and the stock code as a barcode or QR code. A stock code too long for a barcode on the label is written in words. Printing through the phone or computer's own print is still there, under On another printer. Not yet tried on a real printer.",
+    prs: [612],
+    adrs: [95, 178, 191],
+  },
+  {
     version: '1.346.1',
     date: '2026-12-11',
     title: 'The label printer is a Zebra ZD421',

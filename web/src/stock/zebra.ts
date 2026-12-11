@@ -92,12 +92,14 @@ export function useZebra(): { zebra: Zebra | undefined; looking: boolean; again:
  * The company's logo in pure black and white at its size on a layout, as
  * the printer draws it: a canvas the size in dots, the logo fitted in, each
  * dot black where it's darker than half.
+ * Sized for an item's label layout, or for a box given (a cable label's).
  */
-export function useZplLogo(layout: ZplLayout): ZplGraphic | undefined {
+export function useZplLogo(layout: ZplLayout | { height: number; maxWidth: number }): ZplGraphic | undefined {
   const { office } = useView()
   const url = useLabelLogo(office, { pure: true })
   const [made, setMade] = useState<{ key: string; logo: ZplGraphic }>()
-  const key = `${url}|${layout}`
+  const box = typeof layout === 'string' ? zplLogoBox(layout) : layout
+  const key = `${url}|${box.height}|${box.maxWidth}`
   useEffect(() => {
     if (!url) return
     let gone = false
@@ -106,7 +108,6 @@ export function useZplLogo(layout: ZplLayout): ZplGraphic | undefined {
     img
       .decode()
       .then(() => {
-        const box = zplLogoBox(layout)
         const scale = Math.min(box.height / img.naturalHeight, box.maxWidth / img.naturalWidth)
         const w = Math.max(1, Math.round(img.naturalWidth * scale))
         const h = Math.max(1, Math.round(img.naturalHeight * scale))
@@ -126,6 +127,6 @@ export function useZplLogo(layout: ZplLayout): ZplGraphic | undefined {
     return () => {
       gone = true
     }
-  }, [url, layout, key])
+  }, [url, box.height, box.maxWidth, key])
   return url && made?.key === key ? made.logo : undefined
 }

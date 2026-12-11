@@ -52,3 +52,27 @@ the wrap. Android phones and Zebra handhelds read Code 128 in the app
 - Reading Code 128 on an iPhone needs a 1D reader added to the camera
   fallback; until then iPhones use QR codes, or a Zebra handheld reads the
   barcodes.
+
+## 11 December 2026: on the label printer, from a phone too
+
+Cable labels printed only through the browser's print dialog, which on a
+phone lists AirPrint printers and so never the warehouse Zebra. They are
+now also written in ZPL (`zplCableLabels`, shared/src/zpl.ts), the same
+four labels, and sent the three ways an item's labels are
+([ADR 0178](0178-printing-on-the-zebra-zt411.md),
+[ADR 0191](0191-the-label-printer-over-the-internet.md)): over the
+internet from any device, through Zebra Browser Print, or as a file.
+
+- The label is sent once with how many to print (`^PQ`), not once each.
+- The barcode is drawn bar by bar as filled boxes from the shared Code 128
+  encoder, the bars already checked against a real decoder, so nothing
+  rests on how the printer reads its own barcode command. A code that
+  would need bars under two dots wide on the label is written in words
+  only, and the card says a QR code holds it.
+- The colour is always a word in a black band: the printer prints black.
+- The printer's own scalable type stands in for the app's display type, at
+  the same sizes. Checked by drawing each layout at 300 dpi with a ZPL
+  viewer; not yet on a real printer.
+- On the card, where the label printer is set up its Print is the one
+  filled button and the browser's is plain; elsewhere the browser's stays
+  filled.
