@@ -526,13 +526,13 @@ function useRunRange(r: LabelRunView, max: number, tooMany: string) {
   return { numbers, fields }
 }
 
-/** Some or all of a run on the ZT411 (ADR 0178): the whole run at once if need be. */
+/** Some or all of a run on the Zebra label printer (ADR 0178): the whole run at once if need be. */
 function ZebraRun({ r, caption }: { r: LabelRunView; caption?: string }) {
   const { numbers, fields } = useRunRange(r, r.count, '')
   const labels = numbers.map((number) => ({ number, caption }))
   return (
-    <section className="card" aria-label="On the ZT411">
-      <h2>On the ZT411</h2>
+    <section className="card" aria-label="On the label printer">
+      <h2>On the label printer</h2>
       <p className="hint">The warehouse label printer: the whole run in one go if you like, as the printer itself draws them.</p>
       {fields}
       <ZebraPrint labels={labels} file={`session-hire-labels-${numbers[0] ?? r.firstNumber}-to-${numbers.at(-1) ?? r.lastNumber}`} />
@@ -542,7 +542,7 @@ function ZebraRun({ r, caption }: { r: LabelRunView; caption?: string }) {
 
 /** Some or all of a run, up to 500 at a time, from any of its numbers, through the browser. */
 function PrintRun({ r, caption }: { r: LabelRunView; caption?: string }) {
-  const { numbers, fields } = useRunRange(r, MAX_PRINT, `Up to ${MAX_PRINT} at a time here. A whole roll goes on the ZT411, or to a label maker.`)
+  const { numbers, fields } = useRunRange(r, MAX_PRINT, `Up to ${MAX_PRINT} at a time here. A whole roll goes on the label printer, or to a label maker.`)
   return (
     <section className="card" aria-label="On another printer">
       <h2>On another printer</h2>

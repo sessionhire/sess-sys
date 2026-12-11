@@ -53,12 +53,12 @@ test('a run downloads for the ZT411 when Browser Print is not here', async ({ pa
   await page.route('http://127.0.0.1:9100/**', (route) => route.abort())
   await page.route('https://127.0.0.1:9101/**', (route) => route.abort())
   const first = await newRun(page, 600)
-  const zt = page.getByRole('region', { name: 'On the ZT411' })
+  const zt = page.getByRole('region', { name: 'On the label printer' })
   // More than the 500 the print dialog takes: the whole run.
   await expect(zt.getByLabel('How many')).toHaveValue('600')
   await expect(zt).toContainText('install Zebra Browser Print')
   await expect(zt.getByRole('button', { name: /^Print/ })).toHaveCount(0)
-  const [download] = await Promise.all([page.waitForEvent('download'), zt.getByRole('button', { name: 'Download for the ZT411' }).click()])
+  const [download] = await Promise.all([page.waitForEvent('download'), zt.getByRole('button', { name: 'Download for the label printer' }).click()])
   expect(download.suggestedFilename()).toBe(`session-hire-labels-${sh(first)}-to-${sh(first + 599)}.zpl`)
   const zpl = readFileSync((await download.path())!, 'utf8')
   expect(zpl.match(/\^XA/g)).toHaveLength(600)
@@ -68,13 +68,13 @@ test('a run downloads for the ZT411 when Browser Print is not here', async ({ pa
   // The size is the printer's, kept for next time.
   await zt.getByRole('radio', { name: '25 × 25 mm' }).check()
   await page.reload()
-  await expect(page.getByRole('region', { name: 'On the ZT411' }).getByRole('radio', { name: '25 × 25 mm' })).toBeChecked()
+  await expect(page.getByRole('region', { name: 'On the label printer' }).getByRole('radio', { name: '25 × 25 mm' })).toBeChecked()
 })
 
 test('a run prints on the ZT411 through Browser Print', async ({ page }) => {
   const sent = await browserPrint(page)
   const first = await newRun(page, 250)
-  const zt = page.getByRole('region', { name: 'On the ZT411' })
+  const zt = page.getByRole('region', { name: 'On the label printer' })
   await zt.getByRole('radio', { name: '50 × 25 mm' }).check()
   await zt.getByRole('button', { name: 'Print 250 labels' }).click()
   await expect(zt.getByRole('status')).toHaveText('250 labels sent to ZT411.')

@@ -7,7 +7,7 @@ import { printOnline, usePrinter } from './printer.ts'
 import { sendToZebra, useZebra, useZplLogo } from './zebra.ts'
 
 /**
- * Printing on the Zebra ZT411 (ADR 0178): the labels in the printer's own
+ * Printing on the Zebra label printer (ADR 0178): the labels in the printer's own
  * language, sent to it over the internet by the app's server, which the
  * printer connects to itself (ADR 0191), so a phone prints too; or straight
  * to it through Zebra Browser Print on the computer it's set up on; or
@@ -19,7 +19,7 @@ import { sendToZebra, useZebra, useZplLogo } from './zebra.ts'
  */
 
 const ZPL_LAYOUT_KEY = 'sh.labels.zt411'
-/** The label size used last on the ZT411 from this device. */
+/** The label size used last on the label printer from this device. */
 function savedLayout(): ZplLayout {
   try {
     const saved = localStorage.getItem(ZPL_LAYOUT_KEY)
@@ -66,11 +66,11 @@ export function ZebraPrint({ labels, file }: { labels: readonly ZplLabel[]; file
     setSending({ done: 0, of: labels.length })
     try {
       await sendToZebra(zebra, parts, (n) => setSending({ done: Math.min(n * PER_JOB, labels.length), of: labels.length }))
-      setResult({ ok: true, words: `${count} sent to ${zebra.device.name || 'the ZT411'}.` })
+      setResult({ ok: true, words: `${count} sent to ${zebra.device.name || 'the label printer'}.` })
     } catch (e) {
       setResult({
         ok: false,
-        words: e instanceof Error && e.message.startsWith('The ZT411') ? e.message : "The ZT411 couldn't be reached. Check Zebra Browser Print is running, then Look again.",
+        words: e instanceof Error && e.message.startsWith('The label printer') ? e.message : "The label printer couldn't be reached. Check Zebra Browser Print is running, then Look again.",
       })
       again()
     } finally {
@@ -85,9 +85,9 @@ export function ZebraPrint({ labels, file }: { labels: readonly ZplLabel[]; file
       const after = await printOnline(parts, (n) => setSending({ done: Math.min(n * PER_JOB, labels.length), of: labels.length }))
       setPrinter(after)
       const waits = after.status && !after.status.ready
-      setResult({ ok: true, words: waits ? `${count} sent. They wait in the printer until it's put right.` : `${count} sent to ${after.name || 'the ZT411'}.` })
+      setResult({ ok: true, words: waits ? `${count} sent. They wait in the printer until it's put right.` : `${count} sent to ${after.name || 'the label printer'}.` })
     } catch (e) {
-      setResult({ ok: false, words: e instanceof Error ? e.message : "The ZT411 couldn't be reached." })
+      setResult({ ok: false, words: e instanceof Error ? e.message : "The label printer couldn't be reached." })
     } finally {
       setSending(undefined)
     }
@@ -111,7 +111,7 @@ export function ZebraPrint({ labels, file }: { labels: readonly ZplLabel[]; file
         <p className="printer-line">
           <StatusPill tone={words.tone}>{words.pill}</StatusPill>
           <span>
-            {printer?.name || 'ZT411'}
+            {printer?.name || 'Label printer'}
             {words.help && <small>{words.help}</small>}
           </span>
         </p>
@@ -140,12 +140,12 @@ export function ZebraPrint({ labels, file }: { labels: readonly ZplLabel[]; file
           </button>
         )}
         <button type="button" className={zebra || online ? undefined : 'primary'} disabled={none} onClick={download}>
-          Download for the ZT411
+          Download for the label printer
         </button>
       </div>
       {!zebra && !looking && !online && !set && (
         <p className="hint">
-          To print straight from this computer, install Zebra Browser Print on it with the ZT411 as its default printer, then{' '}
+          To print straight from this computer, install Zebra Browser Print on it with the label printer as its default printer, then{' '}
           <button type="button" className="link" onClick={again}>
             look again
           </button>

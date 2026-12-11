@@ -112,7 +112,7 @@ const ZEBRA_BROWSER_PRINT = ['http://127.0.0.1:9100', 'https://127.0.0.1:9101']
  * script by hash, OpenStreetMap's tiles on the venue map (ADR 0057), images from data: and blob: addresses (labels'
  * codes, photos being added), its own service worker, and its error reports going to Sentry. Inline style attributes are
  * allowed, as React and Leaflet set them; nothing else inline. Google sign-in is a link to this server, which sends the
- * browser on, so it needs nothing here. Labels for the Zebra ZT411 go to Zebra Browser Print on the computer itself
+ * browser on, so it needs nothing here. Labels for the Zebra label printer go to Zebra Browser Print on the computer itself
  * (ADR 0178), which answers only there, on 127.0.0.1.
  */
 export function appShellPolicy(scripts: readonly string[], dsn?: string): string {

@@ -1,7 +1,8 @@
 import { labelPayload, qrCode } from './labels.ts'
+import { LABEL_DPI } from './printer.ts'
 
 /**
- * Labels for the Zebra ZT411 (ADR 0178), written in ZPL, the printer's own
+ * Labels for the Zebra label printer, a ZD421 at 300 dpi (ADR 0178, first written for a ZT411), written in ZPL, the printer's own
  * language, so it prints them as they are: no print dialog, no page size to
  * get right, no fitting to the page, and a whole roll in one go. Its print
  * head is 300 dots an inch, about 11.8 dots a millimetre. The layouts are
@@ -12,9 +13,9 @@ import { labelPayload, qrCode } from './labels.ts'
  */
 
 /** Dots a millimetre on a 300 dpi print head. */
-export const ZPL_DOTS_PER_MM = 300 / 25.4
+export const ZPL_DOTS_PER_MM = LABEL_DPI / 25.4
 
-/** The label sizes a ZT411 prints, as the browser's label printer layouts. */
+/** The label sizes it prints, as the browser's label printer layouts. */
 export const ZPL_LAYOUTS = {
   wide: { name: '50 × 25 mm', width: 50, height: 25 },
   long: { name: '100 × 25 mm, bigger type', width: 100, height: 25 },

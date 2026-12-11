@@ -293,7 +293,7 @@ function Summary({ a, w, view }: { a: AssetView; w: WarehouseView; view: View })
         mode === 'print' &&
         (a.number ? (
           <>
-            <h2>On the ZT411</h2>
+            <h2>On the label printer</h2>
             <ZebraPrint labels={[{ number: a.number, caption: shownName(a.model), code: a.model?.code || undefined }]} file={`session-hire-label-${a.number}`} />
             <h2>On another printer</h2>
             <PrintLabels numbers={[a.number]} caption={shownName(a.model)} code={a.model?.code || undefined} />

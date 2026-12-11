@@ -4,7 +4,7 @@ import { useLabelLogo } from '../Picture.tsx'
 import { useView } from '../view.ts'
 
 /**
- * Talking to the Zebra ZT411 (ADR 0178) through Zebra Browser Print, Zebra's
+ * Talking to the Zebra label printer (ADR 0178) through Zebra Browser Print, Zebra's
  * own small program on the computer the printer is plugged into or can reach
  * on the network. It answers on this computer only, at two addresses: plain
  * on port 9100 and secure on 9101 (whose certificate the browser is asked to
@@ -68,7 +68,7 @@ export async function findZebra(): Promise<Zebra | undefined> {
 export async function sendToZebra(z: Zebra, jobs: readonly string[], onSent?: (done: number) => void): Promise<void> {
   for (let i = 0; i < jobs.length; i++) {
     const res = await within(30_000, (signal) => fetch(`${z.base}/write`, { method: 'POST', body: JSON.stringify({ device: z.device, data: jobs[i] }), signal }))
-    if (!res.ok) throw new Error(`The ZT411 didn't take the labels (${res.status}). Check it's on, with labels in, and try again.`)
+    if (!res.ok) throw new Error(`The label printer didn't take the labels (${res.status}). Check it's on, with labels in, and try again.`)
     onSent?.(i + 1)
   }
 }

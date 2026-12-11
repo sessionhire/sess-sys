@@ -30,8 +30,8 @@ export const MAIN = 'v1.weblink.zebra.com'
 export const RAW = 'v1.raw.zebra.com'
 export const CONFIG = 'v1.config.zebra.com'
 
-/** What's asked of the printer to know how it is: its status (as ~HQES), its name, and its serial number. */
-export const STATUS_QUERY = { 'zpl.system_status': null, 'device.friendly_name': null, 'device.unique_id': null } as const
+/** What's asked of the printer to know how it is: its status (as ~HQES), its name, its serial number, and its print head's dots an inch. */
+export const STATUS_QUERY = { 'zpl.system_status': null, 'device.friendly_name': null, 'device.unique_id': null, 'head.resolution.in_dpi': null } as const
 
 /** Sent once the main channel is up, so the printer says on it when anything changes: the head opening, labels out, a job done. */
 export const ALERTS = { configure_alert: 'ALL MESSAGES,SDK,Y,Y,,,N' }
@@ -259,7 +259,7 @@ export class WebLink {
     for (const kind of ['raw', 'config'] as const)
       for (const w of this.waiting[kind].splice(0)) {
         clearTimeout(w.timer)
-        w.reject(new PrinterAway('The ZT411 lost its connection.'))
+        w.reject(new PrinterAway('The label printer lost its connection.'))
       }
     this.opts.log.info({ serial: this.serial }, 'Label printer disconnected')
   }
@@ -267,21 +267,21 @@ export class WebLink {
   /** Ask the printer, on the main channel, to open a channel, and wait for it to. */
   private open(kind: Kind): Promise<WebSocket> {
     const main = this.main
-    if (!main) return Promise.reject(new PrinterAway("The ZT411 isn't connected."))
+    if (!main) return Promise.reject(new PrinterAway("The label printer isn't connected."))
     return new Promise<WebSocket>((resolve, reject) => {
       const w: Waiting<WebSocket> = {
         resolve,
         reject,
         timer: setTimeout(() => {
           this.waiting[kind] = this.waiting[kind].filter((x) => x !== w)
-          reject(new PrinterAway("The ZT411 didn't answer. Check it's on and online, and try again."))
+          reject(new PrinterAway("The label printer didn't answer. Check it's on and online, and try again."))
         }, this.answerWaitMs),
       }
       this.waiting[kind].push(w)
       send(main, JSON.stringify({ open: kind === 'raw' ? RAW : CONFIG })).catch((err: Error) => {
         clearTimeout(w.timer)
         this.waiting[kind] = this.waiting[kind].filter((x) => x !== w)
-        reject(new PrinterAway(`The ZT411 couldn't be reached: ${err.message}`))
+        reject(new PrinterAway(`The label printer couldn't be reached: ${err.message}`))
       })
     })
   }
@@ -297,7 +297,7 @@ export class WebLink {
     const config = await this.open('config')
     try {
       const answer = await new Promise<Record<string, unknown>>((resolve, reject) => {
-        const timer = setTimeout(() => reject(new PrinterAway("The ZT411 didn't say how it is.")), this.answerWaitMs)
+        const timer = setTimeout(() => reject(new PrinterAway("The label printer didn't say how it is.")), this.answerWaitMs)
         const onMessage = (data: unknown) => {
           const msg = parse(asText(data))
           if (!msg || !('zpl.system_status' in msg)) return
@@ -308,13 +308,16 @@ export class WebLink {
         config.on('message', onMessage)
         config.once('close', () => {
           clearTimeout(timer)
-          reject(new PrinterAway('The ZT411 closed the connection before answering.'))
+          reject(new PrinterAway('The label printer closed the connection before answering.'))
         })
         send(config, `{}${JSON.stringify(STATUS_QUERY)}`).catch(reject)
       })
       const value = answer['zpl.system_status']
       if (typeof answer['device.friendly_name'] === 'string' && answer['device.friendly_name']) this.name = answer['device.friendly_name']
       if (typeof value === 'string') this.status = readSystemStatus(value)
+      // The ZD421 is sold at 203 and 300 dots an inch, and the labels are drawn for 300: kept with how it is, so Print says.
+      const dpi = Number.parseInt(String(answer['head.resolution.in_dpi'] ?? ''), 10)
+      if (this.status && dpi > 0) this.status.dpi = dpi
       this.heard()
       return this.status
     } finally {
@@ -328,7 +331,7 @@ export class WebLink {
    */
   print(jobs: readonly string[]): Promise<void> {
     const run = this.queue.then(async () => {
-      if (!this.main) throw new PrinterAway("The ZT411 isn't connected.")
+      if (!this.main) throw new PrinterAway("The label printer isn't connected.")
       const raw = this.raw && this.raw.readyState === this.raw.OPEN ? this.raw : await this.open('raw')
       for (const job of jobs) await send(raw, job)
       this.heard()

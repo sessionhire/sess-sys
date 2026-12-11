@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.346.1',
+    date: '2026-12-11',
+    title: 'The label printer is a Zebra ZD421',
+    what: "The app no longer calls the label printer a ZT411: Stock › Labels, an item's page and Admin › Connections say the label printer, or the name the printer gives itself. If the printer that connects has the wrong print head (the ZD421 is sold at 203 and 300 dots an inch, and the labels are drawn for 300), it says so beside Print before any labels are wasted. The setup file now also sets the printer to print with ribbon and sets its clock, since the ZD421 has no screen to set them on, and the setup guide is rewritten for its three buttons.",
+    prs: [0],
+    adrs: [178, 191],
+  },
+  {
     version: '1.346.0',
     date: '2026-12-11',
     title: 'Print Brother labels through the relay, from any phone or computer',
