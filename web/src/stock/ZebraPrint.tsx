@@ -5,6 +5,7 @@ import { useAccess } from '../role.ts'
 import { StatusPill } from '../StatusPill.tsx'
 import { printOnline, usePrinter } from './printer.ts'
 import { sendToZebra, useZebra, useZplLogo } from './zebra.ts'
+import { sendOnWifi, zebraWifiHere, zebraWifiOk, zebraWifiRemember, zebraWifiSaved } from './zebra-wifi.ts'
 
 /**
  * Printing on the Zebra label printer (ADR 0178): the labels in the printer's own
@@ -65,10 +66,11 @@ export function ZebraPrint({ labels, file }: { labels: readonly ZplLabel[]; file
 }
 
 /**
- * The three ways to the label printer for labels already in its language,
+ * The ways to the label printer for labels already in its language,
  * whatever they are (an item's, a cable's): over the internet with how the
- * printer is beside Print, through Browser Print on this computer, or as a
- * file. `jobs` makes them when asked; `count` is how many labels they hold,
+ * printer is beside Print, through Browser Print on this computer, straight
+ * over the Wi-Fi from the phone app for when the internet is down
+ * (zebra-wifi.ts), or as a file. `jobs` makes them when asked; `count` is how many labels they hold,
  * `perJob` how many each job holds, for how far it's got. `about` is
  * whatever the labels are made from: a change to it clears the last result.
  * `second` is for a card whose own Print is the filled button: Download
@@ -135,6 +137,30 @@ export function ZebraSend({
       setSending(undefined)
     }
   }
+  // Straight over the Wi-Fi, in the phone app: the printer's address is learnt while it's connected over the internet
+  // and kept on the phone, so with the internet down the button is simply there.
+  const wifiHere = zebraWifiHere()
+  const [wifiAt, setWifiAt] = useState(zebraWifiSaved)
+  const [typing, setTyping] = useState<string>()
+  const learnt = printer?.lanAddress
+  useEffect(() => {
+    if (!wifiHere || !learnt || learnt === zebraWifiSaved()) return
+    zebraWifiRemember(learnt)
+    setWifiAt(learnt)
+  }, [wifiHere, learnt])
+  const sendWifi = async () => {
+    const parts = jobs()
+    setResult(undefined)
+    setSending({ done: 0, of: many })
+    try {
+      await sendOnWifi(wifiAt, parts, far)
+      setResult({ ok: true, words: `${count} sent to the label printer over the Wi-Fi. It doesn't say how it is this way: check it printed.` })
+    } catch (e) {
+      setResult({ ok: false, words: e instanceof Error ? e.message : "The label printer couldn't be reached over the Wi-Fi." })
+    } finally {
+      setSending(undefined)
+    }
+  }
   const download = () => {
     void keepText(`${file}.zpl`, jobs(), 'text/plain')
   }
@@ -174,11 +200,52 @@ export function ZebraSend({
             {online ? 'Print from this computer' : `Print ${count}`}
           </button>
         )}
-        <button type="button" className={zebra || online || second ? undefined : 'primary'} disabled={none} onClick={download}>
+        {wifiHere && wifiAt && typing === undefined && (
+          <button type="button" className={online || zebra ? undefined : 'primary'} disabled={none || !!sending} aria-busy={!online && !zebra && !!sending} onClick={() => void sendWifi()}>
+            {online ? 'Print over this Wi-Fi' : `Print ${count} over this Wi-Fi`}
+          </button>
+        )}
+        <button type="button" className={zebra || online || second || (wifiHere && !!wifiAt) ? undefined : 'primary'} disabled={none} onClick={download}>
           Download for the label printer
         </button>
       </div>
-      {!zebra && !looking && !online && !set && (
+      {wifiHere &&
+        (typing !== undefined ? (
+          <form
+            className="grid-form"
+            onSubmit={(e) => {
+              e.preventDefault()
+              if (typing.trim() && !zebraWifiOk(typing)) return
+              zebraWifiRemember(typing)
+              setWifiAt(typing.trim())
+              setTyping(undefined)
+            }}
+          >
+            <label className="wide">
+              The label printer’s address on the Wi-Fi
+              <input value={typing} onChange={(e) => setTyping(e.target.value)} inputMode="decimal" autoComplete="off" spellCheck={false} placeholder="192.168.1.50" aria-invalid={!!typing.trim() && !zebraWifiOk(typing)} />
+              <small>It’s on the settings label the printer prints when Feed and Cancel are held for two seconds. The app fills it in by itself once the printer has connected over the internet.</small>
+            </label>
+            <div className="actions">
+              <button type="submit" disabled={!!typing.trim() && !zebraWifiOk(typing)}>
+                Use this address
+              </button>
+              <button type="button" className="link" onClick={() => setTyping(undefined)}>
+                Cancel
+              </button>
+            </div>
+          </form>
+        ) : (
+          <p className="hint">
+            {wifiAt
+              ? `With the internet down, this phone prints straight to the printer at ${wifiAt} while it’s on the warehouse Wi-Fi. `
+              : 'With the internet down, this phone can print straight to the printer over the warehouse Wi-Fi. '}
+            <button type="button" className="link" onClick={() => setTyping(wifiAt)}>
+              {wifiAt ? 'Change the printer’s address' : 'Give the printer’s address'}
+            </button>
+          </p>
+        ))}
+      {!zebra && !looking && !online && !set && !wifiHere && (
         <p className="hint">
           To print straight from this computer, install Zebra Browser Print on it with the label printer as its default printer, then{' '}
           <button type="button" className="link" onClick={again}>

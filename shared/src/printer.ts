@@ -43,6 +43,8 @@ export interface PrinterState {
   name?: string
   /** Connected now. */
   connected: boolean
+  /** Its address on the warehouse network, as it last said, for a phone on the same Wi-Fi to print straight to it when the internet is down. */
+  lanAddress?: string
   /** When it was last heard from, as an ISO time. */
   lastSeen?: string
   /** How it said it was, last it was asked; only while connected. */

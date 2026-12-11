@@ -123,3 +123,25 @@ the labels are drawn for. The guide is
 [docs/label-printer-setup.md](../label-printer-setup.md), rewritten for the
 ZD421's three buttons. Storage and wire names (the row "zt411", the WebLink
 user name) stay as they were.
+
+## 11 December 2026: straight over the Wi-Fi when the internet is down
+
+The link through the server needs the internet at the warehouse. For when
+it's down, the iPhone and Android apps print straight to the printer over
+the Wi-Fi both are on (Colly, 11 December 2026): ZPL to its raw port, 9100.
+
+- **No new app part.** The plugin that carries bytes to the Brother on the
+  Wi-Fi ([ADR 0277](0277-heat-shrink-cable-labels-on-a-brother-p-touch.md))
+  opens any address and port, so it carries these too
+  (`web/src/stock/zebra-wifi.ts`). The iPhone's question about devices on
+  the local network now names label printers, not the Brother alone.
+- **The address is learnt, not asked for.** The status question also asks
+  `ip.addr`; while the printer is connected the server passes it to staff
+  signed in, and the app keeps it on the phone. With the internet down the
+  button is simply there. It can be typed as well, from the printer's
+  settings label. A fixed address on the router keeps it true.
+- **Second to the internet way,** which says how the printer is. Port 9100
+  says nothing back, so after sending the app says to check it printed.
+- A web page can't open a socket, so a browser on a phone still has only
+  the file. On the warehouse computer Zebra Browser Print already works
+  with no internet.

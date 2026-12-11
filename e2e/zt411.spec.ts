@@ -89,3 +89,31 @@ test('a run prints on the ZT411 through Browser Print', async ({ page }) => {
   await expect(zt.locator('.alert')).toHaveText(`Only 10 from ${sh(first + 240)} to ${sh(first + 249)}.`)
   await expect(zt.getByRole('button', { name: /^Print/ })).toBeDisabled()
 })
+
+test('the phone app prints straight over the Wi-Fi, with the printer’s address typed once and kept', async ({ browser }) => {
+  const page = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage()
+  // The Android app's bridge, so the page takes itself for the app.
+  await page.addInitScript(() => {
+    const w = window as unknown as Record<string, unknown>
+    w.androidBridge = { postMessage: () => undefined }
+    w.Capacitor = { isNativePlatform: () => true, getPlatform: () => 'android' }
+  })
+  await newRun(page, 3)
+  const zt = page.getByRole('region', { name: 'On the label printer' })
+  await expect(zt.getByRole('button', { name: /over this Wi-Fi/ })).toHaveCount(0)
+  await zt.getByRole('button', { name: 'Give the printer’s address' }).click()
+  const address = zt.getByLabel('The label printer’s address on the Wi-Fi')
+  await address.fill('not an address')
+  await expect(zt.getByRole('button', { name: 'Use this address' })).toBeDisabled()
+  await address.fill('192.168.1.50')
+  await zt.getByRole('button', { name: 'Use this address' }).click()
+  await expect(zt.getByRole('button', { name: 'Print 3 labels over this Wi-Fi' })).toBeVisible()
+  // Kept on the phone.
+  await page.reload()
+  await expect(zt.getByRole('button', { name: 'Print 3 labels over this Wi-Fi' })).toBeVisible()
+  // This pretend app has no part that carries bytes, as an old copy of the app hasn't: it says so.
+  await zt.getByRole('button', { name: 'Print 3 labels over this Wi-Fi' }).click()
+  await expect(zt.getByRole('status')).toContainText('needs the newest Session Hire app')
+  await page.context().close()
+})
+
