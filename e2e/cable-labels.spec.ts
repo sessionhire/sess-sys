@@ -130,3 +130,46 @@ test('cable labels print with a barcode or QR code of the stock code, which open
   await search.press('Enter')
   await expect(page.getByRole('heading', { level: 1, name })).toBeVisible()
 })
+
+test('cable labels go to the label printer in its own language, as many as asked', async ({ browser }) => {
+  const id = tag()
+  const name = `Powercon 5 m ${id}`
+  const code = `PC-5M-${id}`
+  const page = await (await browser.newContext({ viewport: phoneSize })).newPage()
+  // Zebra Browser Print as it answers on a computer, keeping what's sent to it.
+  const sent: string[] = []
+  await page.route('http://127.0.0.1:9100/**', async (route) => {
+    const url = new URL(route.request().url())
+    const headers = { 'access-control-allow-origin': '*' }
+    if (url.pathname === '/default')
+      return route.fulfill({ headers, contentType: 'application/json', body: JSON.stringify({ name: 'ZD421', uid: 'ZD421-1', connection: 'usb', deviceType: 'printer' }) })
+    if (url.pathname === '/write') {
+      sent.push((JSON.parse(route.request().postData() ?? '{}') as { data: string }).data)
+      return route.fulfill({ headers, body: '' })
+    }
+    return route.fulfill({ status: 404, headers, body: '' })
+  })
+  await page.goto('/#stock')
+  await expect(page.locator('.conn')).toHaveText('Up to date')
+  await page.getByRole('button', { name: 'New product' }).click()
+  const form = page.locator('form').filter({ has: page.getByRole('button', { name: 'Add product' }) })
+  await form.getByLabel('Name', { exact: true }).fill(name)
+  await form.getByLabel('Stock code').fill(code)
+  await form.getByRole('button', { name: 'Add product' }).click()
+  await page.getByRole('tab', { name: 'Cable labels' }).click()
+  const card = page.getByRole('region', { name: 'Cable labels' })
+  await card.getByLabel('How many').fill('6')
+  await card.getByRole('radio', { name: /^Flag/ }).check()
+  const zebra = card.locator('.zebra-print')
+  await zebra.getByRole('button', { name: 'Print 6 labels' }).click()
+  await expect(zebra.getByRole('status')).toHaveText('6 labels sent to ZD421.')
+  expect(sent).toHaveLength(1)
+  expect(sent[0]).toContain('^PW1181^LL295')
+  expect(sent[0]!.match(new RegExp(`\\^FD${name}\\^FS`, 'g'))).toHaveLength(2)
+  expect(sent[0]).toContain(`^FD${code}^FS`)
+  expect(sent[0]!.trimEnd().endsWith('^PQ6^XZ')).toBe(true)
+  // The browser's own print is still there, for any other printer.
+  await expect(card.getByRole('heading', { name: 'On another printer' })).toBeVisible()
+  await page.context().close()
+})
+

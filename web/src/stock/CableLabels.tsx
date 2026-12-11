@@ -1,10 +1,28 @@
-import { barcode, barcodeFits, CABLE_COLOURS, colourForLength, lengthFromName, lengthLabel, plural, productCode, qrCode, type CableColour, type ModelView } from '@sh/shared'
+import {
+  barcode,
+  barcodeFits,
+  CABLE_COLOURS,
+  colourForLength,
+  lengthFromName,
+  lengthLabel,
+  plural,
+  productCode,
+  qrCode,
+  zplCableBarcodeFits,
+  zplCableLabels,
+  zplCableLogoBox,
+  type CableColour,
+  type ModelView,
+} from '@sh/shared'
 import { useMemo, useState } from 'react'
 import { Heading } from '../Icon.tsx'
 import { Swatch } from '../LabelsCard.tsx'
 import { useLabelLogo } from '../Picture.tsx'
 import { useView } from '../view.ts'
 import { PrintSheet, usePrinting } from './Labels.tsx'
+import { usePrinter } from './printer.ts'
+import { useZebra, useZplLogo } from './zebra.ts'
+import { ZebraSend } from './ZebraPrint.tsx'
 
 /**
  * Cable labels (ADR 0095): what a cable is, such as "10 m XLR", in big
@@ -12,8 +30,9 @@ import { PrintSheet, usePrinting } from './Labels.tsx'
  * cables are counted rather than numbered, so these carry the product, not
  * an item's number: its name or other words typed, and if wanted its stock
  * code as a QR code or as a long thin barcode, which scanned in the Stock
- * search opens the product. They print through the browser's print dialog
- * on a label printer, as an item's labels do (ADR 0015).
+ * search opens the product. They print on the warehouse label printer in
+ * its own language, from a phone too (ADR 0178, ADR 0191), or through the
+ * browser's print dialog on any other printer (ADR 0015).
  *
  * Its length goes on in big type with the colour the company gives that
  * length (ADR 0106), and the company's logo once there is one. A label
@@ -205,6 +224,16 @@ export function CableLabels({ m }: { m: ModelView }) {
   const n = Number(count)
   const many = Number.isInteger(n) && n >= 1 && n <= MOST ? n : 0
   const says: Says = { words: said, code, kind, length: showLength ? length : null, colour, inColour, logo }
+  // The same label in the label printer's own language (ADR 0178): black only, so the colour is always a word in a band.
+  const zplLogo = useZplLogo(useMemo(zplCableLogoBox, []))
+  const onLength = showLength && length !== null
+  const forZebra = { words: said, code, kind, length: onLength ? lengthLabel(length) : null, colour: onLength && colour ? CABLE_COLOURS[colour].name.toUpperCase() : null }
+  const zebraJobs = () => [zplCableLabels(forZebra, layout, many, zplLogo)]
+  const tooLong = kind === 'barcode' && !!code && !zplCableBarcodeFits(code, layout)
+  // Where the label printer is set up, its Print is the one filled button; elsewhere the browser's is.
+  const { printer } = usePrinter()
+  const { zebra } = useZebra()
+  const zebraFirst = !!zebra || (!!printer?.on && printer.paired)
   return (
     <section className="card cable-labels" aria-label="Cable labels">
       <Heading icon="label">Cable labels</Heading>
@@ -307,8 +336,23 @@ export function CableLabels({ m }: { m: ModelView }) {
       <div className="preview" aria-label="Preview">
         {said && <CableLabel s={says} layout={layout} />}
       </div>
-      <p className="hint">Print at actual size, not fitted to the page.</p>
-      <button type="button" className="primary" disabled={!said || !many} onClick={startPrint}>
+      <h2>On the label printer</h2>
+      {tooLong && (
+        <p className="hint" role="note">
+          Its stock code is too long for a barcode on this label, so the label printer writes it in words. A QR code holds it.
+        </p>
+      )}
+      <ZebraSend
+        count={said ? many : 0}
+        perJob={many || 1}
+        jobs={zebraJobs}
+        file={`session-hire-cable-labels-${stockCode || 'product'}`}
+        about={`${said}|${layout}|${kind}|${onLength}|${many}`}
+        second={!zebraFirst}
+      />
+      <h2>On another printer</h2>
+      <p className="hint">Through this device's own print. Print at actual size, not fitted to the page.</p>
+      <button type="button" className={zebraFirst ? undefined : 'primary'} disabled={!said || !many} onClick={startPrint}>
         {`Print ${plural(many || 0, 'label')}` + (code ? '' : ' without a code')}
       </button>
       {printing && (
