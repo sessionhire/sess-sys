@@ -1,5 +1,5 @@
 /**
- * The label printer over the internet (ADR 0191): the Zebra ZT411 connects
+ * The label printer over the internet (ADR 0191): the Zebra label printer (a ZD421; first written for a ZT411) connects
  * out to the app itself with Zebra's WebLink, and the server sends it the
  * labels, so any device signed in can print, a phone too. What the server
  * says of it, and how the printer's own status reads in words.
@@ -23,6 +23,8 @@ export interface PrinterStatus {
   warnings: PrinterWarning[]
   /** When the printer last said, as an ISO time. */
   at: string
+  /** Its print head's dots an inch, when it has said: the labels are drawn for 300 (shared/src/zpl.ts). */
+  dpi?: number
 }
 
 /** What Admin and the Print buttons are told: never the password. */
@@ -58,6 +60,9 @@ export interface PrinterSetup {
   state: PrinterState
 }
 
+/** The print head the labels are drawn for, in dots an inch. */
+export const LABEL_DPI = 300
+
 const hex = (s: string | undefined) => {
   const n = Number.parseInt((s ?? '').replace(/[^0-9a-f]/gi, '') || '0', 16)
   return Number.isFinite(n) ? n : 0
@@ -67,7 +72,7 @@ const hex = (s: string | undefined) => {
  * The printer's own account of itself, `zpl.system_status` (as ~HQES): seven
  * fields, "flag, error flag, errors group 2, errors group 1, warning flag,
  * warnings group 2, warnings group 1", each perhaps in quotes. The first flag
- * is set while it's paused. Group 1's bits are the ones a ZT411 uses.
+ * is set while it's paused. Group 1's bits are the ones these printers use.
  */
 export function readSystemStatus(value: string, at: Date = new Date()): PrinterStatus {
   const f = value.split(',').map((s) => s.replace(/["\s]/g, ''))
@@ -129,9 +134,16 @@ const PROBLEM_HELP: Record<PrinterProblem, string> = {
 /** The pill beside Print, and the line under it. Healthy is quiet: "Ready" and nothing more. */
 export function printerWords(state: Pick<PrinterState, 'on' | 'paired' | 'connected' | 'status'>): { tone: 'confirmed' | 'pending' | 'bad' | 'cancelled'; pill: string; help?: string } {
   if (!state.on || !state.paired) return { tone: 'cancelled', pill: 'Not set up' }
-  if (!state.connected) return { tone: 'cancelled', pill: 'Not connected', help: 'Check the ZT411 is on and online: it connects again by itself within a minute.' }
+  if (!state.connected) return { tone: 'cancelled', pill: 'Not connected', help: 'Check the label printer is on and online: it connects again by itself within a minute.' }
   const s = state.status
   if (!s) return { tone: 'pending', pill: 'Connected', help: 'Asking how it is…' }
+  // A head of another resolution prints every label the wrong size: said before anything is sent.
+  if (s.dpi && s.dpi !== LABEL_DPI)
+    return {
+      tone: 'bad',
+      pill: `Prints at ${s.dpi} dpi`,
+      help: `The labels are drawn for a ${LABEL_DPI} dpi print head, so on this printer they come out the wrong size. It needs the ${LABEL_DPI} dpi model.`,
+    }
   if (s.problems.length > 0) {
     const first = s.problems[0]!
     return {

@@ -46,7 +46,7 @@ test('the ZT411 connects over the internet with its setup file, says how it is, 
     // Served over plain http here, so there's no certificate to put in it; on the live app there is.
     await expect(card).toContainText('It has no certificate in it')
     const [download] = await Promise.all([page.waitForEvent('download'), card.getByRole('button', { name: 'Download the setup file' }).click()])
-    expect(download.suggestedFilename()).toBe('zt411-setup.zpl')
+    expect(download.suggestedFilename()).toBe('label-printer-setup.zpl')
     const file = readFileSync((await download.path())!, 'utf8')
     expect(file).toContain(`! U1 setvar "weblink.ip.conn1.location" "${baseURL}/api/printer/weblink/"`)
     const password = /authentication\.add" "\S+ zt411 (\S+)"/.exec(file)![1]!
@@ -58,7 +58,7 @@ test('the ZT411 connects over the internet with its setup file, says how it is, 
     if (SHOTS) await card.screenshot({ path: `${SHOTS}/label-printer-admin-phone.png` })
 
     const first = await newRun(page, 30)
-    const run = page.getByRole('region', { name: 'On the ZT411' })
+    const run = page.getByRole('region', { name: 'On the label printer' })
     await expect(run.locator('.printer-line')).toContainText('Ready', { timeout: 15_000 })
     await run.getByRole('button', { name: 'Print 30 labels' }).click()
     await expect(run.getByRole('status')).toHaveText('30 labels sent to ZT411 warehouse.')

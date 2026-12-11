@@ -11,7 +11,7 @@ import { StatusPill } from './StatusPill.tsx'
 
 /**
  * The label printer over the internet (ADR 0191), under Admin › Connections:
- * the switch, the setup file that pairs the ZT411 with the app, and how the
+ * the switch, the setup file that pairs the printer with the app, and how the
  * printer is. The printer connects out to the app by itself once it has the
  * file, so any device signed in can print on it, a phone too; Zebra Browser
  * Print and the downloaded file still work beside it.
@@ -22,7 +22,7 @@ import { StatusPill } from './StatusPill.tsx'
  * old password working.
  */
 
-export const SETUP_GUIDE = 'https://github.com/sessionhire/sess-sys/blob/main/docs/zt411-weblink-setup.md'
+export const SETUP_GUIDE = 'https://github.com/sessionhire/sess-sys/blob/main/docs/label-printer-setup.md'
 
 const save = (name: string, text: string) => void keepText(name, text, 'text/plain')
 
@@ -42,7 +42,7 @@ export function LabelPrinterCard() {
         Label printer
       </Heading>
       <p>
-        The Zebra ZT411 connects to the app over the internet by itself, so labels print from any phone or computer signed in, with whether it's
+        The Zebra label printer connects to the app over the internet by itself, so labels print from any phone or computer signed in, with whether it's
         ready, out of labels or has its head open shown beside Print. Zebra Browser Print and the downloaded file still work as before.
       </p>
       {!printer ? (
@@ -90,7 +90,7 @@ function Pairing({ printer, set }: { printer: PrinterState; set: (s: PrinterStat
           <p className="printer-line">
             <StatusPill tone={words.tone}>{words.pill}</StatusPill>
             <span>
-              {printer.name || 'ZT411'}
+              {printer.name || 'Label printer'}
               {printer.serial ? `, serial ${printer.serial}` : ', not connected yet'}
               <small>
                 {words.help ? `${words.help} ` : ''}
@@ -108,7 +108,7 @@ function Pairing({ printer, set }: { printer: PrinterState; set: (s: PrinterStat
       )}
       <p className="hint">
         The printer connects to <b className="printer-address">{printer.address}</b>. Setting it up the first time, and what to do when the app's address
-        changes: <a href={SETUP_GUIDE} target="_blank" rel="noreferrer">the ZT411 setup guide</a>.
+        changes: <a href={SETUP_GUIDE} target="_blank" rel="noreferrer">the label printer setup guide</a>.
       </p>
       {asking === 'pair' ? (
         <Confirm question="Make a new setup file?" yes="Make a new file" no="Keep the old one" onYes={make} onNo={() => setAsking(undefined)}>
@@ -146,9 +146,9 @@ function SetupFile({ setup }: { setup: PrinterSetup }) {
     setSending(true)
     try {
       await sendToZebra(zebra, [setup.file])
-      setSent({ ok: true, words: `Sent to ${zebra.device.name || 'the ZT411'}. It restarts, then connects within a minute.` })
+      setSent({ ok: true, words: `Sent to ${zebra.device.name || 'the label printer'}. It restarts, then connects within a minute.` })
     } catch (e) {
-      setSent({ ok: false, words: e instanceof Error ? e.message : "The ZT411 couldn't be reached through Browser Print." })
+      setSent({ ok: false, words: e instanceof Error ? e.message : "The label printer couldn't be reached through Browser Print." })
     } finally {
       setSending(false)
     }
@@ -174,7 +174,7 @@ function SetupFile({ setup }: { setup: PrinterSetup }) {
             Send to the printer
           </button>
         )}
-        <button type="button" className={zebra ? undefined : 'primary'} onClick={() => save('zt411-setup.zpl', setup.file)}>
+        <button type="button" className={zebra ? undefined : 'primary'} onClick={() => save('label-printer-setup.zpl', setup.file)}>
           Download the setup file
         </button>
         {setup.certificate && (

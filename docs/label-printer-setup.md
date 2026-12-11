@@ -1,50 +1,68 @@
-# Setting up the ZT411 to print over the internet
+# Setting up the label printer to print over the internet
 
-The Zebra ZT411 can connect to the app by itself, over the internet, using
-Zebra's **WebLink** ([Decision 0191](adr/0191-the-label-printer-over-the-internet.md)).
-Once it has, **Print** on any phone or computer signed in to the app sends
-labels straight to it, and beside Print the app shows whether it's ready,
-out of labels, out of ribbon or has its head open. Zebra Browser Print on the
-warehouse computer and **Download for the ZT411** keep working as before, for
-when the printer is offline.
+The label printer is a **Zebra ZD421** (the thermal transfer model, ZD421t,
+with a 300 dpi print head and a network port). It can connect to the app by
+itself, over the internet, using Zebra's **WebLink**
+([Decision 0191](adr/0191-the-label-printer-over-the-internet.md)). Once it
+has, **Print** on any phone or computer signed in to the app sends labels
+straight to it, and beside Print the app shows whether it's ready, out of
+labels, out of ribbon or has its head open. Zebra Browser Print on the
+warehouse computer and **Download for the label printer** keep working as
+before, for when the printer is offline.
+
+This guide was first written for a ZT411, which has a touch screen. The
+ZD421 has none: three buttons (**Pause**, **Feed**, **Cancel**) and a row of
+lights. Everything a screen would set is set by the buttons, by the setup
+file, or on the printer's own web page.
 
 You do this once, when the printer arrives, and again only if the app's
-address changes (see the end). It takes about half an hour, most of it
-loading labels and calibrating.
+address changes (see the end). It takes about half an hour.
 
 **Before you start:** the setup file holds the printer's password. Send it to
 the printer and delete it; don't email it or put it in a chat. If it goes
 astray, make a new one: that stops the old password working.
 
+## Check it's the right printer
+
+- **300 dpi.** The ZD421 is sold with a 203 or a 300 dpi print head, and the
+  app's labels are drawn for 300: on a 203 they come out the wrong size. The
+  label on its underside and the settings label (step 1) say which. Once it's
+  connected the app checks too, and says **Prints at 203 dpi** beside Print
+  if it's the wrong one.
+- **ZD421t**, which takes rolls of ribbon. The ZD421d has no ribbon, and the
+  ZD421c takes Zebra's ribbon cartridges only.
+- **A network port or Wi-Fi.** The plain ZD421 has USB and Bluetooth Low
+  Energy only, and can't reach the app without one of them.
+
+**Labels and ribbon for it** are smaller than a ZT411's: label rolls up to
+127 mm across on a 25 mm core (12.7 mm also fits), and ribbon in 74 m or
+300 m rolls. White polyester labels with a full resin ribbon, die-cut
+50 × 25, 100 × 25 or 25 × 25 mm, as the app prints.
+
 ## 1. Unbox, load and calibrate
 
-1. Put the printer where it will live, plug in power and a network cable
-   (the warehouse network, with internet access). Turn it on.
-2. Load the **ribbon** (the diagram inside the cover shows its path) and the **labels** (50 × 25,
-   100 × 25 or 25 × 25 mm die-cut). Close the print head firmly.
-3. Calibrate, from the printer's screen (**Menu › Print › Sensors**). It feeds a few
-   labels and learns where each one starts. Do this again whenever you change
-   to a different size of label.
-4. Check its print method is **thermal transfer** (with ribbon), not direct
-   thermal (**Menu › Print**).
-5. Print a configuration label (**Menu › Settings**, print the settings). It shows the printer's IP
-   address, firmware and **Link-OS version**, which needs to be **5.2 or
-   later** (a new ZT411 has 6 or 7).
+1. Put the printer where it will live and plug in power. With a network
+   port, plug in a cable to the warehouse network (with internet access):
+   it joins by itself. With Wi-Fi, join it to the network with Zebra's free
+   **Printer Setup Utility** app on a phone, which finds the printer by
+   Bluetooth and asks for the network's name and password.
+2. Open the lid and load the **labels** and the **ribbon** (the diagrams
+   inside the lid show both paths). Close it until both sides click.
+3. Calibrate: hold **Pause** and **Cancel** together for two seconds. It
+   feeds a few labels and learns where each one starts. Do this again
+   whenever you change to a different size of label.
+4. Print its settings label: hold **Feed** and **Cancel** together for two
+   seconds. It shows the print head's resolution (300 dpi), the printer's
+   **IP address**, its firmware and its **Link-OS version**, which needs to
+   be 5.2 or later (a new ZD421 has 6 or later).
 
-The menu names are as on the ZT411's touch screen; the quick start guide in
-the box has pictures of each step.
+## 2. Nothing to set by hand
 
-The app's labels are drawn for a **300 dpi** print head (the ZT411 Colly
-ordered). The configuration label says which yours has under the print head
-resolution: a 203 or 600 dpi head would print labels the wrong size, so
-tell Claude before the first run if it isn't 300.
-
-## 2. Set the date and time
-
-The printer checks the app's certificate against its own clock, and won't
-connect if its clock is out by years. On the screen, **Menu › Settings ›
-Date and time**, or on its web page (step 4) under **View and modify printer
-settings › General setup**. The ZT411 keeps the time while it's off.
+On a printer with a screen this step set the print method and the clock. The
+setup file does both for the ZD421: it sets printing **with ribbon** (thermal
+transfer), and sets the printer's **date and time** to when the file was
+made, which the printer needs right to trust the app's address. So make the
+file and send it on the same day. The ZD421 keeps the time while it's off.
 
 ## 3. Turn it on in the app and make the setup file
 
@@ -60,6 +78,7 @@ The file sets:
 - the printer's user name and password for that address;
 - to try again every 10 seconds if the connection drops, and to keep a log
   of the last 100 things that happened on it, for when it won't connect;
+- printing with ribbon, and the printer's date and time (step 2);
 - the certificate the printer needs to trust the app's address
   (`WEBLINK1_CA.NRD`), which the app finds by itself; and then
 - restarts the printer, which it needs before the new settings take.
@@ -67,12 +86,13 @@ The file sets:
 ## 4. Send the file to the printer
 
 Any one of these. The first is the easiest if Zebra Browser Print is already
-set up on the warehouse computer with the ZT411 as its default printer.
+set up on the warehouse computer (the printer plugged into it by USB, or on
+the same network) with the label printer as its default printer.
 
 - **From the app, through Browser Print:** on that computer, the card shows
   **Send to the printer**. Press it. The printer restarts.
 - **Zebra Setup Utilities** (free, Windows): choose the printer, **Open
-  Communication with Printer**, **Read File**, pick `zt411-setup.zpl`,
+  Communication with Printer**, **Read File**, pick `label-printer-setup.zpl`,
   **Send to Printer**.
 - **Zebra Printer Setup Utility app** on a phone (Android or iPhone), joined
   to the printer by Bluetooth or the network: **Files › Send File**.
@@ -83,7 +103,7 @@ connect with that file: another printer sent the same file is turned away.
 
 ## 5. Try it
 
-Stock › Labels, open a run (or make a short one), and on **On the ZT411**
+Stock › Labels, open a run (or make a short one), and on **On the label printer**
 press **Print**. Then open the print head: within a few seconds the app shows
 **Head open** beside Print. Close it, and it's **Ready** again.
 
@@ -91,9 +111,10 @@ press **Print**. Then open the print head: within a few seconds the app shows
 
 The card says **Not connected** or keeps saying **Waiting for it to connect**.
 
-1. **Is the printer online?** Its screen shows a network address, and the
-   configuration label shows the WebLink address as the app's, ending in
-   `/api/printer/weblink/` (with the slash).
+1. **Is the printer online?** Its settings label (hold **Feed** and
+   **Cancel**) shows a network address, and its network light is lit. Type
+   that address into a browser on the same network: the printer's own web
+   page opens.
 2. **Its log.** On its web page, or sent from Zebra Setup Utilities:
    `! U1 getvar "weblink.logging.entries"`. The usual answers:
    - *"SSL certificate problem: unable to get local issuer certificate"*: the
@@ -105,7 +126,7 @@ The card says **Not connected** or keeps saying **Waiting for it to connect**.
      that name, then restart the printer. If it's there and the log still
      says this, tell Claude what the log says.
    - *"certificate has expired"* or *"not yet valid"*: the printer's date
-     and time are wrong (step 2).
+     and time are wrong. Make a new setup file and send it today (step 2).
    - *"subject name does not match"*: the address on the printer isn't the
      app's. Make a new setup file and send it.
    - *401* again and again: the password is from an older file. Make a new
@@ -114,7 +135,7 @@ The card says **Not connected** or keeps saying **Waiting for it to connect**.
    **Print over the internet**.
 
 Whatever happens, labels still print the old ways: **Print** through
-Browser Print on the warehouse computer, or **Download for the ZT411**.
+Browser Print on the warehouse computer, or **Download for the label printer**.
 
 ## When the app's address changes
 

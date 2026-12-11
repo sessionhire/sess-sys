@@ -832,7 +832,7 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   // Who holds a company email address (ADR 0221), beside Crew and the app's sign-ins, for the directors.
   registerCompanyAccountsRoutes(app, { accounts: new CompanyAccounts(db, google, calendar?.clientSecret, calendar?.fetch, app.log), google, secret: calendar?.clientSecret })
   registerTrackerRoutes(app, { db, key: options.trackersKey, onChange: () => void poke() })
-  // The label printer over the internet (ADR 0191): the ZT411 connects out to the app with Zebra's WebLink.
+  // The label printer over the internet (ADR 0191): the printer connects out to the app with Zebra's WebLink.
   registerPrinterRoutes(app, { db, log: app.log, ...options.printer })
   // The Brother relay (ADR 0278): a computer by the PT-P900W asks the app for anything to print.
   registerPtouchRelayRoutes(app, { db, ...options.ptouchRelay })

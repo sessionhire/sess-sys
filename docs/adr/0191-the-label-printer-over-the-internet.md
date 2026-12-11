@@ -92,7 +92,7 @@ servlet in the Link-OS SDK. What those say, and what we rely on:
   a text frame). The server tests and a browser test print through it, and
   `npm run printer:pretend -w server -- <location> <password>` connects one
   to a running app. The setup guide for the printer is
-  [docs/zt411-weblink-setup.md](../zt411-weblink-setup.md).
+  [docs/label-printer-setup.md](../label-printer-setup.md).
 
 ## Consequences
 
@@ -110,3 +110,16 @@ servlet in the Link-OS SDK. What those say, and what we rely on:
   printer's WebLink log, which the file turns on, and printing falls back
   to Browser Print and the file meanwhile.
 - The printer's WebLink connection 2 is left free for anything else.
+
+## 11 December 2026: the printer is a ZD421
+
+The ZD421 runs the same Link-OS and WebLink, so the link is as decided. It
+has no screen, so the setup file now also sets what a screen would: printing
+with ribbon (`ezpl.print_method`) and the date and time (`rtc.date`,
+`rtc.time`, as Ireland's when the file is made), which the printer checks
+the app's certificate against. The status question also asks
+`head.resolution.in_dpi`, and Print says when the head isn't the 300 dpi
+the labels are drawn for. The guide is
+[docs/label-printer-setup.md](../label-printer-setup.md), rewritten for the
+ZD421's three buttons. Storage and wire names (the row "zt411", the WebLink
+user name) stay as they were.

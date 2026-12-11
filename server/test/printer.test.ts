@@ -57,7 +57,7 @@ async function setUp() {
 
 describe('the setup file', () => {
   it('turns WebLink off a moment, sets the password and the address, loads the certificate and restarts', () => {
-    const file = setupFile({ origin: 'https://server.letissier.ie', secret: 'abc_DEF-123', ca: '-----BEGIN CERTIFICATE-----\nMIIB\n-----END CERTIFICATE-----' })
+    const file = setupFile({ origin: 'https://server.letissier.ie', secret: 'abc_DEF-123', ca: '-----BEGIN CERTIFICATE-----\nMIIB\n-----END CERTIFICATE-----', now: new Date('2026-12-11T09:45:07Z') })
     expect(file.split('\r\n')).toEqual([
       '! U1 setvar "weblink.ip.conn1.location" ""',
       '! U1 setvar "weblink.ip.conn1.authentication.remove" "server.letissier.ie"',
@@ -65,6 +65,9 @@ describe('the setup file', () => {
       '! U1 setvar "weblink.ip.conn1.retry_interval" "10"',
       '! U1 setvar "weblink.logging.max_entries" "100"',
       '! U1 setvar "weblink.ip.conn1.location" "https://server.letissier.ie/api/printer/weblink/"',
+      '! U1 setvar "ezpl.print_method" "thermal trans"',
+      '! U1 setvar "rtc.date" "12-11-2026"',
+      '! U1 setvar "rtc.time" "09:45:07"',
       '~DYE:WEBLINK1_CA,B,NRD,59,,-----BEGIN CERTIFICATE-----\nMIIB\n-----END CERTIFICATE-----\n! U1 do "device.reset" ""',
       '',
     ])
@@ -117,6 +120,18 @@ describe('the printer over WebLink (ADR 0191)', () => {
     expect((await call('GET', '/api/printer')).status).toBe(200)
   })
 
+  it('says when the print head is not the 300 dots an inch the labels are drawn for', async () => {
+    const { printer, pair, until } = await setUp()
+    const { password } = await pair()
+    const zt = printer(password)
+    zt.dpi = '203'
+    await zt.connect()
+    const s = await until((s) => !!s.status)
+    expect(s.status).toMatchObject({ ready: true, dpi: 203 })
+    expect(printerWords(s)).toMatchObject({ tone: 'bad', pill: 'Prints at 203 dpi' })
+    zt.close()
+  })
+
   it('connects with the setup file’s password, says how it is, and prints', async () => {
     const { printer, pair, until, call } = await setUp()
     const { setup, password } = await pair()
@@ -130,7 +145,7 @@ describe('the printer over WebLink (ADR 0191)', () => {
     expect(zt.log).toEqual([])
     // It asked to be told of every change, in bytes as the printer wants them.
     expect(zt.onMain).toContainEqual({ configure_alert: 'ALL MESSAGES,SDK,Y,Y,,,N' })
-    expect(zt.asked[0]).toEqual(['zpl.system_status', 'device.friendly_name', 'device.unique_id'])
+    expect(zt.asked[0]).toEqual(['zpl.system_status', 'device.friendly_name', 'device.unique_id', 'head.resolution.in_dpi'])
 
     const printed = await call<PrinterState>('POST', '/api/printer/print', { jobs: [LABEL, LABEL] })
     expect(printed.status).toBe(200)
@@ -188,7 +203,7 @@ describe('the printer over WebLink (ADR 0191)', () => {
     const { pair, call } = await setUp()
     await pair()
     const res = await call<{ error: string }>('POST', '/api/printer/print', { jobs: [LABEL] })
-    expect(res).toEqual({ status: 503, body: { error: "The ZT411 isn't connected." } })
+    expect(res).toEqual({ status: 503, body: { error: "The label printer isn't connected." } })
     expect((await call('POST', '/api/printer/print', { jobs: ['hello'] })).status).toBe(400)
   })
 })

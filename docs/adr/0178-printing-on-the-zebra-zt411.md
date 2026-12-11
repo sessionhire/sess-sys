@@ -55,3 +55,15 @@ ZPL, and a browser can't reach a printer on the network by itself.
   warehouse computer prints is a possible next step.
 - Cable labels ([ADR 0106](0106-logo-length-and-colour-on-labels.md)) still print
   through the browser.
+
+## 11 December 2026: the printer is a ZD421
+
+Colly is buying a Zebra ZD421, not the ZT411. It speaks the same ZPL and
+Browser Print reaches it the same way (by USB too), so nothing in the
+decision changes. Three things follow: the app says "the label printer",
+not "the ZT411"; the labels stay drawn for 300 dpi, and since the ZD421 is
+also sold at 203 dpi, the app reads the print head's resolution once the
+printer is connected ([ADR 0191](0191-the-label-printer-over-the-internet.md))
+and says beside Print when it isn't 300; and its rolls (127 mm across, 25 mm
+core) and ribbon (74 m or 300 m) are smaller, so a whole-warehouse run is
+several rolls.
