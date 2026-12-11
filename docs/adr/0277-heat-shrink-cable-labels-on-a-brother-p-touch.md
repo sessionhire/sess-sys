@@ -41,6 +41,17 @@ licence, which is the company's to accept, and this repository is public, so its
    cable is. In a browser the card shows the preview and says it prints from the app on a phone paired with the printer.
 5. **Print is an outline button**, as the Zebra's Print above it is the tab's one filled button.
 
+## Step 2 (11 December 2026, on Colly's go)
+
+6. **Several cables in one run**, on Stock › Labels (`web/src/stock/PtouchRun.tsx`), for whoever sets label numbers aside:
+   find each product (cables first in what's found), say how many labels it takes (two, one for each end), see each
+   label, and print them all as one job, each cut off as it's done, in the order added. Up to 100 labels a run.
+7. **A flag on tape**: on TZe tape (not tube) a label can be a flag, `ptouchFlag` in `shared/src/ptouch.ts`: the label,
+   30 mm left blank to go round the cable, and the label again turned end over end, so folded back on itself both faces
+   read the right way up. On both cards; remembered on the device with the tape.
+8. The two cards share their parts (`web/src/stock/ptouch-parts.tsx`): the tape and flag, the label a product takes,
+   the preview, and the printer with Print, or in a browser the line that says it prints from the app.
+
 ## Unproven until the printer arrives
 
 - That the E560BT takes the E550W's bytes as they are (`ptouch-print` on Linux lists it as supported over USB).

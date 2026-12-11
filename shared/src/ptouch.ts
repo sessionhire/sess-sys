@@ -218,3 +218,23 @@ export function ptouchJob(labels: readonly PtouchDots[], job: PtouchJob): Uint8A
 /** The shortest and longest a label may be, in dots along the tape: the reference's 4.4 mm, and 500 mm on a tube. */
 export const PTOUCH_SHORTEST = 31
 export const ptouchLongest = (tape: PtouchTape) => (tape.kind === 'tape' ? 7086 : 3543)
+
+/**
+ * A flag on tape: the label, a blank stretch that goes round the cable, and
+ * the label again turned end over end, so with the tape folded back on
+ * itself round the cable both faces read the right way up.
+ */
+export function ptouchFlag(dots: PtouchDots, round: number): PtouchDots {
+  const width = dots.width * 2 + round
+  const data = new Uint8Array(width * dots.height)
+  for (let y = 0; y < dots.height; y++)
+    for (let x = 0; x < dots.width; x++) {
+      const on = dots.data[y * dots.width + x]!
+      data[y * width + x] = on
+      data[(dots.height - 1 - y) * width + (width - 1 - x)] = on
+    }
+  return { width, height: dots.height, data }
+}
+
+/** The round a flag leaves for the cable, in millimetres: enough for a thick multicore. */
+export const PTOUCH_FLAG_ROUND_MM = 30

@@ -38,6 +38,7 @@ import { useLabelLogo } from '../Picture.tsx'
 import { useView } from '../view.ts'
 import { wholeIn } from '../required.ts'
 import { ZebraPrint } from './ZebraPrint.tsx'
+import { PtouchRun } from './PtouchRun.tsx'
 
 /**
  * Labels (ADR 0015). Numbers are set aside a run at a time (#stock/labels),
@@ -262,6 +263,8 @@ export function LabelsScreen({ view }: { view: View }) {
             ))}
           </ul>
         </section>
+        {/* Several cables' heat-shrink labels in one run on a Brother P-touch, printed from the apps (ADR 0277, step 2). */}
+        {mayReserve && <PtouchRun />}
       </Split>
     </div>
   )

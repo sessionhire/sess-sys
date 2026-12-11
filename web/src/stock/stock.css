@@ -560,3 +560,14 @@ body.native-scan-out #root { position: fixed; inset: 0; overflow-y: auto; oversc
 .warehouse .ptouch-none { display: grid; gap: var(--ds-space-2); }
 .warehouse .ptouch-printer { display: grid; gap: var(--stack); font-size: var(--text-hint); color: var(--muted); }
 .warehouse .ptouch-strip { display: block; inline-size: 100%; block-size: auto; image-rendering: pixelated; border-radius: 1mm; box-shadow: 0 0 0 1px var(--line); }
+/* Several cables in one Brother run (ADR 0277, step 2): what's found to add, and each cable in the run with its count and label. */
+.warehouse .ptouch-found, .warehouse .ptouch-chosen { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--ds-space-2); }
+.warehouse .ptouch-found li { display: flex; align-items: center; justify-content: space-between; gap: var(--ds-space-2); }
+.warehouse .ptouch-found small { display: block; color: var(--muted); font-size: var(--text-hint); }
+.warehouse .ptouch-chosen li { display: grid; gap: var(--ds-space-2); padding-block: var(--ds-space-2); border-top: 1px solid var(--line); }
+.warehouse .ptouch-chosen-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-space-2); }
+.warehouse .ptouch-chosen-head b { flex: 1 1 12rem; }
+.warehouse .ptouch-chosen-head label { display: flex; align-items: center; gap: var(--ds-space-2); font-size: var(--text-hint); color: var(--muted); }
+.warehouse .ptouch-chosen-head input { inline-size: 5rem; }
+.warehouse .ptouch-labels .tick small { display: block; color: var(--muted); font-size: var(--text-hint); }
+.warehouse .ptouch-labels > .ptouch-go { justify-self: start; }

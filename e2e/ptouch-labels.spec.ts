@@ -42,3 +42,52 @@ test('the heat-shrink card shows the label for the tube picked and says it print
   await page.getByRole('tab', { name: 'Cable labels' }).click()
   await expect(page.getByRole('region', { name: 'Heat-shrink labels' }).getByLabel('Tube or tape in the printer')).toHaveValue('hs2-17.7')
 })
+
+test('several cables go in one heat-shrink run, two labels each, and tape can be a flag', async ({ browser }) => {
+  const id = tag()
+  const names = [`XLR ${id} 5 m`, `XLR ${id} 10 m`]
+  const page = await (await browser.newContext({ viewport: phoneSize })).newPage()
+  await page.goto('/#stock')
+  await expect(page.locator('.conn')).toHaveText('Up to date')
+  for (const name of names) {
+    await page.goto('/#stock')
+    await page.getByRole('button', { name: 'New product' }).click()
+    const form = page.locator('form').filter({ has: page.getByRole('button', { name: 'Add product' }) })
+    await form.getByLabel('Name').fill(name)
+    await form.getByRole('button', { name: 'Add product' }).click()
+    await expect(page.getByRole('heading', { level: 1, name })).toBeVisible()
+  }
+
+  await page.goto('/#stock/labels')
+  const run = page.getByRole('region', { name: 'Heat-shrink labels for several cables' })
+  await run.getByLabel('Find a cable').fill(`XLR ${id}`)
+  const found = run.getByRole('list', { name: 'Found' })
+  await expect(found.getByRole('listitem')).toHaveCount(2)
+  await found.getByRole('button', { name: /^Add / }).first().click()
+  await run.getByLabel('Find a cable').fill(`XLR ${id}`)
+  await found.getByRole('button', { name: /^Add / }).first().click()
+  const chosen = run.getByRole('list', { name: 'In the run' })
+  await expect(chosen.getByRole('listitem')).toHaveCount(2)
+  await expect(chosen.getByRole('img', { name: /label as it prints/ })).toHaveCount(2)
+  await expect(run.getByText('4 labels for 2 cables.')).toBeVisible()
+
+  // Three for the first, then the second taken out.
+  await chosen.getByRole('spinbutton').first().fill('3')
+  await expect(run.getByText('5 labels for 2 cables.')).toBeVisible()
+  await chosen
+    .getByRole('button', { name: /^Remove / })
+    .last()
+    .click()
+  await expect(run.getByText('3 labels for 1 cable.')).toBeVisible()
+  await expect(run.getByText('Prints from the Session Hire app')).toBeVisible()
+
+  // On tape, a flag: the label twice with the round between, so more than twice as long.
+  const one = chosen.getByRole('img', { name: /label as it prints/ })
+  await run.getByLabel('Tube or tape in the printer').selectOption('tze-12')
+  const straight = await one.evaluate((c: HTMLCanvasElement) => c.width)
+  await run.getByLabel('A flag round the cable').check()
+  await expect.poll(() => one.evaluate((c: HTMLCanvasElement) => c.width)).toBeGreaterThan(straight * 2)
+  await expect(run.getByLabel('A flag round the cable')).toBeVisible()
+  await run.getByLabel('Tube or tape in the printer').selectOption('hs2-8.8')
+  await expect(run.getByLabel('A flag round the cable')).toHaveCount(0)
+})

@@ -1,6 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import { barcode, barcodeBars } from '../src/labels.ts'
-import { packBits, ptouchJob, ptouchStatusRequest, ptouchTape, rasterLine, readPtouchStatus, tapeFromMedia, type PtouchDots } from '../src/ptouch.ts'
+import {
+  packBits,
+  ptouchFlag,
+  ptouchJob,
+  ptouchStatusRequest,
+  ptouchTape,
+  rasterLine,
+  readPtouchStatus,
+  tapeFromMedia,
+  type PtouchDots,
+} from '../src/ptouch.ts'
 
 /** Unpacks PackBits as the printer does, to check what we pack comes back the same. */
 function unpack(bytes: Uint8Array): number[] {
@@ -101,5 +111,17 @@ describe('Brother P-touch raster (ADR 0277)', () => {
     const b = barcodeBars('AUD-0123')!
     expect(barcode('AUD-0123')!.width).toBe(b.width)
     expect(b.bars[0]).toEqual([0, 2])
+  })
+})
+
+describe('a flag on tape (ADR 0277, step 2)', () => {
+  it('puts the label at both ends, the second turned end over end, with the round between', () => {
+    const one = dots(3, 2, (x, y) => x === 0 && y === 0)
+    const flag = ptouchFlag(one, 4)
+    expect(flag.width).toBe(10)
+    expect(flag.data[0]).toBe(1)
+    // Turned end over end: the first dot of the first row is now the last of the last.
+    expect(flag.data[2 * 10 - 1]).toBe(1)
+    expect([...flag.data].filter(Boolean).length).toBe(2)
   })
 })
