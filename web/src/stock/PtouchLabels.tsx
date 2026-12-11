@@ -7,12 +7,12 @@ import { cableLabelFor, PtouchPreview, PtouchPrint, PtouchTapeFields, PTOUCH_MOS
 /**
  * Cable labels on a Brother P-touch (ADR 0277): heat-shrink tube that
  * shrinks onto the cable, or TZe tape straight or as a flag, printed from the
- * iPhone or Android app over Bluetooth. The label says the length and its
- * colour, the stock code, and a barcode of it along the cable; two by
- * default, one for each end. In a browser the preview shows what it will
- * print, and says it prints from the app, since a web page can't reach a
- * Bluetooth printer of this kind. Several products at once are on Stock ›
- * Labels (PtouchRun).
+ * iPhone or Android app (the P900W over Wi-Fi, the E560BT over Bluetooth) or
+ * from Chrome on a computer over the printer's USB cable. The label says the
+ * length and its colour, the stock code, and a barcode of it along the
+ * cable; two by default, one for each end. In a browser that can't reach the
+ * printer the preview shows what it will print, and says where it prints
+ * from. Several products at once are on Stock › Labels (PtouchRun).
  */
 export function PtouchLabels({ m }: { m: ModelView }) {
   const office = useView().office
@@ -30,7 +30,7 @@ export function PtouchLabels({ m }: { m: ModelView }) {
   return (
     <section className="card ptouch-labels" aria-label="Heat-shrink labels">
       <Heading icon="label">Heat-shrink labels</Heading>
-      <p className="hint">On a Brother P-touch such as the PT-E560BT: tube that shrinks onto the cable, or tape, with its length, colour and barcode.</p>
+      <p className="hint">On a Brother P-touch PT-P900W or PT-E560BT: tube that shrinks onto the cable, or tape, with its length, colour and barcode.</p>
       <div className="grid-form">
         <PtouchTapeFields tape={tape} flag={flag} onTape={setTapeId} onFlag={setFlag} />
         <label>

@@ -1,4 +1,4 @@
-import { barcodeBars, PTOUCH_DPMM, ptouchLongest, PTOUCH_SHORTEST, type PtouchDots, type PtouchTape } from '@sh/shared'
+import { barcodeBars, ptouchLongest, ptouchShortest, type PtouchDots, type PtouchTape } from '@sh/shared'
 
 /**
  * A cable label drawn as the P-touch's dots (ADR 0277), along a heat-shrink
@@ -6,7 +6,7 @@ import { barcodeBars, PTOUCH_DPMM, ptouchLongest, PTOUCH_SHORTEST, type PtouchDo
  * band (the printer prints black only), the stock code, and its barcode
  * running along the cable, where the tube stays flat however round the cable
  * is. Drawn on a canvas in the app's own display type, then cut to black and
- * white at the printer's 180 dots an inch.
+ * white at the printer's own dots: 360 an inch on the P900W, 180 on the E560BT.
  */
 
 export interface PtouchCableLabel {
@@ -20,7 +20,7 @@ export interface PtouchCableLabel {
   code: string
 }
 
-const mm = (n: number) => Math.round(n * PTOUCH_DPMM)
+const mm = (n: number, tape: PtouchTape) => Math.round(n * tape.dpmm)
 
 /** The display type the app draws in, falling back to any bold sans. */
 function typeface(): string {
@@ -39,12 +39,13 @@ export async function ptouchTypeReady(): Promise<void> {
 
 /**
  * The label's dots, its height the tube's print area. Its parts sit one after
- * another along the tube with 2 mm between, the barcode's bars at two dots a
- * module (0.28 mm), three on a wide tape, with ten modules of white either side.
+ * another along the tube with 2 mm between, the barcode's bars 0.28 mm a
+ * module (two dots at 180 dpi, four at 360), 0.42 mm on a print 14 mm or
+ * more across, with ten modules of white either side.
  */
 export function drawPtouchCableLabel(label: PtouchCableLabel, tape: PtouchTape): PtouchDots {
   const h = tape.pins
-  const gap = mm(2)
+  const gap = mm(2, tape)
   const font = typeface()
   const probe = document.createElement('canvas').getContext('2d')!
   const parts: { width: number; draw: (g: CanvasRenderingContext2D, x: number) => void }[] = []
@@ -71,7 +72,7 @@ export function drawPtouchCableLabel(label: PtouchCableLabel, tape: PtouchTape):
   if (label.words) text(label.words, Math.round(h * (label.code ? 0.62 : 0.8)), false)
   const bars = label.code ? barcodeBars(label.code) : null
   if (bars) {
-    const module = h >= 100 ? 3 : 2
+    const module = mm(h / tape.dpmm >= 14 ? 0.42 : 0.28, tape)
     const quiet = 10 * module
     parts.push({
       width: bars.width * module + quiet * 2,
@@ -81,7 +82,7 @@ export function drawPtouchCableLabel(label: PtouchCableLabel, tape: PtouchTape):
       },
     })
   }
-  const width = Math.min(ptouchLongest(tape), Math.max(PTOUCH_SHORTEST, parts.reduce((sum, p) => sum + p.width, 0) + gap * Math.max(0, parts.length - 1)))
+  const width = Math.min(ptouchLongest(tape), Math.max(ptouchShortest(tape), parts.reduce((sum, p) => sum + p.width, 0) + gap * Math.max(0, parts.length - 1)))
   const canvas = document.createElement('canvas')
   canvas.width = width
   canvas.height = h
@@ -105,8 +106,8 @@ export function drawPtouchCableLabel(label: PtouchCableLabel, tape: PtouchTape):
  * of the print shows, with 2 mm of feed at each end.
  */
 export function paintPtouchDots(canvas: HTMLCanvasElement, dots: PtouchDots, tape: PtouchTape) {
-  const edge = Math.max(0, Math.round((tape.mm * PTOUCH_DPMM - dots.height) / 2))
-  const feed = mm(2)
+  const edge = Math.max(0, Math.round((tape.mm * tape.dpmm - dots.height) / 2))
+  const feed = mm(2, tape)
   canvas.width = dots.width + feed * 2
   canvas.height = dots.height + edge * 2
   const g = canvas.getContext('2d')!

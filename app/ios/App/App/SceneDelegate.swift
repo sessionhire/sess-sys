@@ -174,11 +174,12 @@ class PhoneBodyPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 }
 
-/// A Brother P-touch over Bluetooth (ADR 0277), such as the PT-E560BT, an accessory made for the iPhone that speaks
-/// Brother's own protocol (com.brother.ptcbp, listed in Info.plist). The page builds the bytes itself (shared/src/ptouch.ts)
-/// and this only carries them: printers() lists the P-touches the phone is connected to, open({ id }) opens a session
-/// with one, write({ data }) sends base64 bytes, read({ bytes, timeoutMs }) answers what came back in that time, and
-/// close() ends it. find() shows the phone's own picker to pair one. The streams live on a thread of their own with its
+/// A Brother P-touch (ADR 0277): the PT-P900W over Wi-Fi, a plain socket to its raw port (9100); the PT-E560BT over
+/// Bluetooth, an accessory made for the iPhone that speaks Brother's own protocol (com.brother.ptcbp, listed in
+/// Info.plist). The page builds the bytes itself (shared/src/ptouch.ts) and this only carries them: printers() lists the
+/// P-touches the phone is connected to by Bluetooth, open({ id }) opens one (an id of net:host:port opens a socket),
+/// write({ data }) sends base64 bytes, read({ bytes, timeoutMs }) answers what came back in that time, and close() ends
+/// it. find() shows the phone's own picker to pair a Bluetooth one. The streams live on a thread of their own with its
 /// own run loop, so a long run of labels never holds up the screen.
 @objc(PtouchPlugin)
 class PtouchPlugin: CAPPlugin, CAPBridgedPlugin {
@@ -195,6 +196,8 @@ class PtouchPlugin: CAPPlugin, CAPBridgedPlugin {
     static let proto = "com.brother.ptcbp"
     private let line = PtouchLine()
     private var session: EASession?
+    private var input: InputStream?
+    private var output: OutputStream?
 
     override func load() {
         line.start()
@@ -221,6 +224,27 @@ class PtouchPlugin: CAPPlugin, CAPBridgedPlugin {
 
     @objc func open(_ call: CAPPluginCall) {
         let id = call.getString("id") ?? ""
+        if id.hasPrefix("net:") {
+            // net:host:port, the host perhaps an IPv6 address with colons of its own.
+            let rest = id.dropFirst(4)
+            guard let colon = rest.lastIndex(of: ":"), let port = Int(rest[rest.index(after: colon)...]) else {
+                call.reject("No such printer")
+                return
+            }
+            let host = String(rest[..<colon]).trimmingCharacters(in: CharacterSet(charactersIn: "[]"))
+            line.enqueue {
+                self.shut()
+                var i: InputStream?
+                var o: OutputStream?
+                Stream.getStreamsToHost(withName: host, port: port, inputStream: &i, outputStream: &o)
+                guard let i = i, let o = o else {
+                    call.reject("Couldn't reach the printer")
+                    return
+                }
+                self.start(i, o, call)
+            }
+            return
+        }
         DispatchQueue.main.async {
             guard let accessory = self.paired().first(where: { String($0.connectionID) == id }) else {
                 call.reject("Printer not connected")
@@ -229,32 +253,38 @@ class PtouchPlugin: CAPPlugin, CAPBridgedPlugin {
             self.line.enqueue {
                 self.shut()
                 guard let s = EASession(accessory: accessory, forProtocol: PtouchPlugin.proto),
-                      let input = s.inputStream, let output = s.outputStream else {
+                      let i = s.inputStream, let o = s.outputStream else {
                     call.reject("Couldn't open a session")
                     return
                 }
-                for stream in [input, output] as [Stream] {
-                    stream.schedule(in: .current, forMode: .default)
-                    stream.open()
-                }
-                let until = Date(timeIntervalSinceNow: 5)
-                while output.streamStatus == .opening || input.streamStatus == .opening, Date() < until { self.line.spin() }
-                guard output.streamStatus == .open else {
-                    self.session = s
-                    self.shut()
-                    call.reject("Couldn't open the printer")
-                    return
-                }
                 self.session = s
-                call.resolve()
+                self.start(i, o, call)
             }
         }
+    }
+
+    /// Run on the line's thread: opens both streams on its run loop and waits up to five seconds for them.
+    private func start(_ i: InputStream, _ o: OutputStream, _ call: CAPPluginCall) {
+        for stream in [i, o] as [Stream] {
+            stream.schedule(in: .current, forMode: .default)
+            stream.open()
+        }
+        input = i
+        output = o
+        let until = Date(timeIntervalSinceNow: 5)
+        while o.streamStatus == .opening || i.streamStatus == .opening, Date() < until { line.spin() }
+        guard o.streamStatus == .open else {
+            shut()
+            call.reject("Couldn't open the printer")
+            return
+        }
+        call.resolve()
     }
 
     @objc func write(_ call: CAPPluginCall) {
         let bytes = [UInt8](Data(base64Encoded: call.getString("data") ?? "") ?? Data())
         line.enqueue {
-            guard let output = self.session?.outputStream else {
+            guard let output = self.output else {
                 call.reject("Not open")
                 return
             }
@@ -284,7 +314,7 @@ class PtouchPlugin: CAPPlugin, CAPBridgedPlugin {
         let want = max(1, min(call.getInt("bytes") ?? 32, 4096))
         let wait = Double(max(0, min(call.getInt("timeoutMs") ?? 1000, 120000))) / 1000
         line.enqueue {
-            guard let input = self.session?.inputStream else {
+            guard let input = self.input else {
                 call.reject("Not open")
                 return
             }
@@ -313,11 +343,12 @@ class PtouchPlugin: CAPPlugin, CAPBridgedPlugin {
 
     /// Run on the line's thread: closes both streams and lets the session go.
     private func shut() {
-        guard let s = session else { return }
-        for stream in [s.inputStream, s.outputStream].compactMap({ $0 }) as [Stream] {
+        for stream in [input, output].compactMap({ $0 }) as [Stream] {
             stream.close()
             stream.remove(from: .current, forMode: .default)
         }
+        input = nil
+        output = nil
         session = nil
     }
 }

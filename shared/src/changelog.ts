@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.344.0',
+    date: '2026-12-11',
+    title: 'Heat-shrink labels on the Brother PT-P900W, from the phone over Wi-Fi or from Chrome over USB',
+    what: "The heat-shrink and tape labels now work with the Brother PT-P900W as well as the PT-E560BT: pick which under Brother printer. The P900W prints twice as fine and takes tape up to 36 mm and a 31 mm tube. The phone app prints to it over the Wi-Fi: type the printer's address once on each phone. Chrome on a computer prints to either printer on its USB cable: press Choose the printer once. Safari and Firefox can't reach it, and say so. Not yet tried on a real printer.",
+    prs: [608],
+    adrs: [277],
+  },
+  {
     version: '1.343.0',
     date: '2026-12-11',
     title: 'Heat-shrink labels for several cables in one run, and flags on tape',
