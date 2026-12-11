@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.346.0',
+    date: '2026-12-11',
+    title: 'Print Brother labels through the relay, from any phone or computer',
+    what: "Once the Brother relay is connected, the heat-shrink cards on Stock › Labels and on a cable's Cable labels tab offer PT-P900W (relay) as a printer, on any phone or computer and in any browser, Safari and Firefox too. It checks the printer first, as printing from the phone does: no cassette, the cover open or another tube in it stops it before anything prints, and the labels are remade for the tube that's in it. Each label is waited for until it's printed and cut. Not yet tried on a real printer.",
+    prs: [610],
+    adrs: [278],
+  },
+  {
     version: '1.345.0',
     date: '2026-12-11',
     title: 'A relay for the Brother printer: a spare computer by it that carries labels from the app',

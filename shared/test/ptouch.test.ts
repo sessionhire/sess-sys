@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { barcode, barcodeBars } from '../src/labels.ts'
+import { packDots, unpackDots } from '../src/ptouch-print.ts'
 import {
   packBits,
   ptouchFlag,
@@ -56,14 +57,14 @@ describe('Brother P-touch raster (ADR 0277)', () => {
     const line = rasterLine(
       dots(1, tube.pins, () => true),
       0,
-      tube,
+      tube
     )
     // Pins 40 to 87 are on: bytes 5 to 10 full, the rest empty.
     expect([...line]).toEqual([0, 0, 0, 0, 0, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0, 0, 0, 0, 0])
     const top = rasterLine(
       dots(1, tube.pins, (_x, y) => y === 0),
       0,
-      tube,
+      tube
     )
     expect(top[5]).toBe(0x80)
   })
@@ -123,7 +124,7 @@ describe('Brother P-touch raster (ADR 0277)', () => {
     const line = rasterLine(
       dots(1, tube.pins, () => true),
       0,
-      tube,
+      tube
     )
     expect(line.length).toBe(70)
     // Pins 240 to 335: bytes 30 to 41 full.
@@ -169,5 +170,14 @@ describe('a flag on tape (ADR 0277, step 2)', () => {
     // Turned end over end: the first dot of the first row is now the last of the last.
     expect(flag.data[2 * 10 - 1]).toBe(1)
     expect([...flag.data].filter(Boolean).length).toBe(2)
+  })
+})
+
+describe('labels sent to the relay', () => {
+  it('pack a dot to a bit and back', () => {
+    const dots = { width: 13, height: 5, data: new Uint8Array(65).map((_, i) => ((i * 7) % 3 === 0 ? 1 : 0)) }
+    const packed = packDots(dots)
+    expect(packed.bits.length).toBe(9)
+    expect(unpackDots(packed)).toEqual(dots)
   })
 })
