@@ -21,17 +21,21 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 import com.getcapacitor.annotation.Permission;
 import com.getcapacitor.annotation.PermissionCallback;
 import java.io.ByteArrayOutputStream;
+import java.io.Closeable;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.net.InetSocketAddress;
+import java.net.Socket;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * A Brother P-touch over Bluetooth (ADR 0277), such as the PT-E560BT, which speaks the Serial Port Profile. The page
- * builds the bytes itself (shared/src/ptouch.ts) and this only carries them: printers() lists the P-touches paired with
- * the phone, open({ id }) connects to one, write({ data }) sends base64 bytes, read({ bytes, timeoutMs }) answers what
- * came back in that time, and close() lets it go. find() opens the phone's Bluetooth settings to pair one.
+ * A Brother P-touch (ADR 0277): the PT-P900W over Wi-Fi, a plain socket to its raw port (9100); the PT-E560BT over
+ * Bluetooth, which speaks the Serial Port Profile. The page builds the bytes itself (shared/src/ptouch.ts) and this only
+ * carries them: printers() lists the P-touches paired with the phone by Bluetooth, open({ id }) connects to one (an id of
+ * net:host:port opens a socket), write({ data }) sends base64 bytes, read({ bytes, timeoutMs }) answers what came back
+ * in that time, and close() lets it go. find() opens the phone's Bluetooth settings to pair one.
  */
 @CapacitorPlugin(
     name = "Ptouch",
@@ -42,7 +46,9 @@ public class PtouchPlugin extends Plugin {
     private static final UUID SPP = UUID.fromString("00001101-0000-1000-8000-00805F9B34FB");
 
     private final ExecutorService line = Executors.newSingleThreadExecutor();
-    private BluetoothSocket socket;
+    private Closeable link;
+    private InputStream in;
+    private OutputStream out;
 
     /** Android 12 and later ask the person before an app may talk to a paired device; earlier ones don't. */
     private boolean mayConnect() {
@@ -107,19 +113,35 @@ public class PtouchPlugin extends Plugin {
     @PluginMethod
     public void open(PluginCall call) {
         String id = call.getString("id");
-        if (id == null || !mayConnect()) {
+        boolean net = id != null && id.startsWith("net:");
+        if (id == null || (!net && !mayConnect())) {
             call.reject("No printer, or Bluetooth not allowed");
             return;
         }
         line.execute(() -> {
             try {
                 shut();
-                BluetoothAdapter a = adapter();
-                if (a == null) throw new IllegalStateException("No Bluetooth");
-                a.cancelDiscovery();
-                BluetoothSocket s = a.getRemoteDevice(id).createRfcommSocketToServiceRecord(SPP);
-                s.connect();
-                socket = s;
+                if (net) {
+                    // net:host:port, the host perhaps an IPv6 address with colons of its own.
+                    String rest = id.substring(4);
+                    int colon = rest.lastIndexOf(':');
+                    String host = rest.substring(0, colon).replace("[", "").replace("]", "");
+                    Socket s = new Socket();
+                    s.connect(new InetSocketAddress(host, Integer.parseInt(rest.substring(colon + 1))), 5000);
+                    s.setTcpNoDelay(true);
+                    link = s;
+                    in = s.getInputStream();
+                    out = s.getOutputStream();
+                } else {
+                    BluetoothAdapter a = adapter();
+                    if (a == null) throw new IllegalStateException("No Bluetooth");
+                    a.cancelDiscovery();
+                    BluetoothSocket s = a.getRemoteDevice(id).createRfcommSocketToServiceRecord(SPP);
+                    s.connect();
+                    link = s;
+                    in = s.getInputStream();
+                    out = s.getOutputStream();
+                }
                 call.resolve();
             } catch (Exception e) {
                 shut();
@@ -133,9 +155,8 @@ public class PtouchPlugin extends Plugin {
         String data = call.getString("data", "");
         line.execute(() -> {
             try {
-                if (socket == null) throw new IllegalStateException("Not open");
+                if (out == null) throw new IllegalStateException("Not open");
                 byte[] bytes = Base64.decode(data, Base64.DEFAULT);
-                OutputStream out = socket.getOutputStream();
                 // In pieces, so a long run of labels doesn't sit in one buffer.
                 for (int i = 0; i < bytes.length; i += 4096) out.write(bytes, i, Math.min(4096, bytes.length - i));
                 out.flush();
@@ -152,8 +173,7 @@ public class PtouchPlugin extends Plugin {
         long until = System.currentTimeMillis() + Math.max(0, Math.min(call.getInt("timeoutMs", 1000), 120000));
         line.execute(() -> {
             try {
-                if (socket == null) throw new IllegalStateException("Not open");
-                InputStream in = socket.getInputStream();
+                if (in == null) throw new IllegalStateException("Not open");
                 ByteArrayOutputStream got = new ByteArrayOutputStream();
                 byte[] buf = new byte[want];
                 while (got.size() < want && System.currentTimeMillis() < until) {
@@ -185,11 +205,13 @@ public class PtouchPlugin extends Plugin {
 
     private void shut() {
         try {
-            if (socket != null) socket.close();
+            if (link != null) link.close();
         } catch (Exception e) {
             // Already gone.
         }
-        socket = null;
+        link = null;
+        in = null;
+        out = null;
     }
 
     @Override

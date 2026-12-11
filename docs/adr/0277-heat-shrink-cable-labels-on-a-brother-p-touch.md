@@ -52,23 +52,40 @@ licence, which is the company's to accept, and this repository is public, so its
 8. The two cards share their parts (`web/src/stock/ptouch-parts.tsx`): the tape and flag, the label a product takes,
    the preview, and the printer with Print, or in a browser that can't reach it the line that says where it prints from.
 
-## Step 3 (11 December 2026, on Colly's go)
+## Step 3 (11 December 2026, on Colly's go): the PT-P900W, and printing from a desk
 
-9. **Print from Chrome on a computer** (`web/src/stock/ptouch-serial.ts`). Chrome 117 and later on a desk opens a
-   Bluetooth Classic device paired with the computer as a serial port, through its Serial Port service (0x1101), by the
-   Web Serial API. It answers the same six calls as the apps' plugin (printers, find, open,
-   write, read, close), so `printOnPtouch` asks the same status first and sends the same bytes. The person pairs the
-   printer in the computer's Bluetooth settings, then presses **Choose the printer** once; Chrome shows its own list and
-   remembers the choice for the site. Chrome can't say a Bluetooth port's name, so the printer is "Brother P-touch"
-   (numbered when there are more than one), and **Choose another printer** adds one. A USB serial adaptor on the same
-   computer is left out: only Bluetooth Serial Port ports are listed.
-10. Safari and Firefox have no serial ports, so there the card still says where it prints from: the phone app, or Chrome
-   on a computer. Printing over the printer's USB-C cable is not done: the computer's own printer driver takes it.
+On 11 December Colly said the printer will likely be the **PT-P900W**, not the E560BT. The P900W has Wi-Fi and USB and
+no Bluetooth of its own, prints at 360 dpi on a 560-pin head, and takes TZe tape to 36 mm and HSe tube to 23.6 mm (2:1)
+and 31 mm (3:1). Brother publishes its *Raster Command Reference* for the P900 series (English, version 1.02,
+download.brother.com/welcome/docp100407/cv_ptp900_eng_raster_102.pdf), the same commands as the E550W's.
+
+9. **Two printers, chosen on the card** ("Brother printer", the P900W first). `shared/src/ptouch.ts` keeps a model for
+   each: dots a millimetre, head pins (a line is pins / 8 bytes: 70 on the P900W), the nulls before a job (200, 100),
+   and its own tape table from its reference's 2.3.5, so a tape's id names its printer (`p900w:hs2-8.8`). Labels are
+   drawn at the printer's own dots, the barcode at 0.28 mm a module (four dots at 360 dpi), 0.42 mm on prints 14 mm or
+   more across. In its print information the P900W takes tape as 00h (its status says 01h). Its status names the model
+   (byte 4, "o" for the P900W), so a job for the wrong printer stops, says which it is, and remakes the labels for it.
+10. **The phone app reaches the P900W over Wi-Fi**, a plain socket to its raw port 9100 (`net:host:port` in the same
+    plugin: Android's `Socket`, the iPhone's stream pair, with `NSLocalNetworkUsageDescription` for the permission it
+    asks once). The person types the printer's address once on each phone (it is on the network settings the printer
+    prints); give the printer a fixed address on the router. The reference says a network connection takes the bytes
+    as they are; if the P900W gives no status back that way, the job goes after 2.5 seconds without the check, as for
+    any printer that doesn't answer. Finding it on the Wi-Fi by itself (Bonjour) can follow.
+11. **Chrome on a computer reaches either printer over its USB cable**, by WebUSB (`web/src/stock/ptouch-usb.ts`,
+    Brother's vendor number 04F9h, the printer-class interface's two bulk endpoints), behind the same calls as the
+    app's plugin. **Choose the printer** shows Chrome's own list once; Chrome remembers it for the site. A computer
+    whose own driver holds the printer won't let Chrome have it: a Mac and a Chromebook do; Windows with a printer
+    driver on it doesn't, and the card says to print from a phone there.
+12. The Bluetooth desk path first built for step 3 (Web Serial to the E560BT) is dropped: USB covers both printers at
+    a desk, and the P900W has no Bluetooth. Safari and Firefox have neither, so there the card says where it prints from.
 
 ## Unproven until the printer arrives
 
 - That the E560BT takes the E550W's bytes as they are (`ptouch-print` on Linux lists it as supported over USB).
-- Which way up the picture prints: `pinOf` in `shared/src/ptouch.ts` is the one line to turn round.
+- Which way up the picture prints: `pinOf` in `shared/src/ptouch.ts` is the one line to turn round. On the P900W the
+  same turn also moves the print area to the other margin, should the reference's drawing (which puts the line's
+  first byte at the tape's "right margin" side) be read the wrong way.
+- Whether the P900W answers a status request over the Wi-Fi socket, or only over USB.
 - The width byte a tube reports in its status, read here as its size to the nearest millimetre.
 - Whether the iPhone's streams need anything more than polling on their own run loop.
 - The barcode's size on a shrunk tube: a phone reading 0.28 mm bars on 6.8 mm of print.
@@ -79,5 +96,7 @@ licence, which is the company's to accept, and this repository is public, so its
 - **App Store:** an app that talks to an accessory made for the iPhone needs a Product Plan ID from Apple, which Brother
   asks for on the developer's behalf through its MFi approval form; the ID goes in the review notes. TestFlight for the
   team needs none.
-- Desk printing in Chrome goes over Web Serial with the same bytes (step 3); the browser test drives it against a
-  pretend printer that answers as the reference says.
+- Desk printing in Chrome goes over WebUSB with the same bytes (step 3); the browser test drives it against a pretend
+  P900W that answers as the reference says.
+- With the P900W alone the iPhone app needs no Product Plan ID: Wi-Fi is not an accessory made for the iPhone. The
+  ExternalAccessory protocol stays in Info.plist while the E560BT is still a choice; take it out if it isn't bought.

@@ -6,6 +6,8 @@ import {
   ptouchJob,
   ptouchStatusRequest,
   ptouchTape,
+  ptouchTapeOn,
+  ptouchTapes,
   rasterLine,
   readPtouchStatus,
   tapeFromMedia,
@@ -48,8 +50,8 @@ describe('Brother P-touch raster (ADR 0277)', () => {
     }
   })
 
-  it('puts a tube’s dots on the pins in the middle of the head', () => {
-    const tube = ptouchTape('hs2-8.8')
+  it('puts a tube’s dots on the pins in the middle of the E560BT’s head', () => {
+    const tube = ptouchTape('e560bt:hs2-8.8')
     expect(tube.offset * 2 + tube.pins).toBe(128)
     const line = rasterLine(
       dots(1, tube.pins, () => true),
@@ -67,7 +69,7 @@ describe('Brother P-touch raster (ADR 0277)', () => {
   })
 
   it('makes a job: initialise, the print information with the length, auto cut, lines, and a feed at the end', () => {
-    const tube = ptouchTape('hs2-8.8')
+    const tube = ptouchTape('e560bt:hs2-8.8')
     const label = dots(300, tube.pins, (x) => x > 100 && x < 110)
     const job = ptouchJob([label], { tape: tube })
     expect([...job.subarray(0, 100)].every((b) => b === 0)).toBe(true)
@@ -81,7 +83,7 @@ describe('Brother P-touch raster (ADR 0277)', () => {
   })
 
   it('checks the cassette when the printer has said which it is, and feeds between labels', () => {
-    const tube = ptouchTape('hs2-8.8')
+    const tube = ptouchTape('e560bt:hs2-8.8')
     const one = dots(40, tube.pins, () => false)
     const job = ptouchJob([one, one], { tape: tube, media: { kind: 0x11, width: 9 } })
     const info = job.indexOf(0x7a, 102)
@@ -99,12 +101,56 @@ describe('Brother P-touch raster (ADR 0277)', () => {
     s[11] = 0x11
     const read = readPtouchStatus(s)!
     expect(read.problems).toEqual(['battery', 'cover'])
-    expect(read.tape?.id).toBe('hs2-8.8')
+    expect(read.model).toBe('e560bt')
+    expect(read.tape?.id).toBe('e560bt:hs2-8.8')
+    s[4] = 0x6f // a P900W
+    expect(readPtouchStatus(s)!.tape?.id).toBe('p900w:hs2-8.8')
+    s[10] = 24 // the 23.6 mm tube, rounded
+    expect(readPtouchStatus(s)!.tape?.id).toBe('p900w:hs2-23.6')
     expect(readPtouchStatus(new Uint8Array(32))).toBeUndefined()
-    expect(tapeFromMedia(0x01, 12)?.id).toBe('tze-12')
-    expect(tapeFromMedia(0x17, 21)?.id).toBe('hs3-21.0')
+    expect(tapeFromMedia(0x01, 12)?.id).toBe('p900w:tze-12')
+    expect(tapeFromMedia(0x01, 36)?.id).toBe('p900w:tze-36')
+    expect(tapeFromMedia(0x01, 36, 'e560bt')).toBeUndefined()
+    expect(tapeFromMedia(0x17, 21, 'e560bt')?.id).toBe('e560bt:hs3-21.0')
     expect(tapeFromMedia(0x00, 0)).toBeUndefined()
-    expect([...ptouchStatusRequest().subarray(100)]).toEqual([0x1b, 0x40, 0x1b, 0x69, 0x53])
+    expect([...ptouchStatusRequest('e560bt').subarray(100)]).toEqual([0x1b, 0x40, 0x1b, 0x69, 0x53])
+    expect([...ptouchStatusRequest().subarray(200)]).toEqual([0x1b, 0x40, 0x1b, 0x69, 0x53])
+  })
+
+  it('fills the P900W’s 70-byte line from the reference’s pins: an 8.8 mm tube after 240 unused', () => {
+    const tube = ptouchTape('p900w:hs2-8.8')
+    expect(tube.offset + tube.pins).toBeLessThanOrEqual(560)
+    const line = rasterLine(
+      dots(1, tube.pins, () => true),
+      0,
+      tube,
+    )
+    expect(line.length).toBe(70)
+    // Pins 240 to 335: bytes 30 to 41 full.
+    expect(line.findIndex((b) => b)).toBe(30)
+    expect(line.filter((b) => b === 0xff).length).toBe(12)
+    expect(line[42]).toBe(0)
+  })
+
+  it('makes a P900W job: 200 nulls, tape as 00h, 2 mm of feed, and lines that unpack to 70 bytes', () => {
+    const tape = ptouchTape('p900w:tze-24')
+    const busy = dots(3, tape.pins, (x, y) => (x * 7 + y * 3) % 2 === 0)
+    const job = ptouchJob([busy], { tape })
+    expect([...job.subarray(0, 200)].every((b) => b === 0)).toBe(true)
+    expect([...job.subarray(200, 202)]).toEqual([0x1b, 0x40])
+    const info = job.indexOf(0x7a, 202)
+    expect([...job.subarray(info + 1, info + 4)]).toEqual([0x80, 0x00, 24])
+    const feed = job.indexOf(0x64, info)
+    expect(job[feed + 1]! + job[feed + 2]! * 256).toBe(28)
+    const g = job.indexOf(0x47, feed + 3)
+    const n = job[g + 1]! + job[g + 2]! * 256
+    expect(unpack(job.subarray(g + 3, g + 3 + n)).length).toBe(70)
+  })
+
+  it('moves a tube to the nearest on the other printer', () => {
+    expect(ptouchTapeOn('e560bt', ptouchTape('p900w:hs3-31.0')).id).toBe('e560bt:hs3-21.0')
+    expect(ptouchTapeOn('p900w', ptouchTape('e560bt:tze-12')).id).toBe('p900w:tze-12')
+    expect(ptouchTapes('p900w').length).toBe(17)
   })
 
   it('gives a barcode’s bars as the drawn one has them', () => {

@@ -1,28 +1,28 @@
-import { PTOUCH_PROBLEMS, ptouchJob, ptouchStatusRequest, readPtouchStatus, type PtouchDots, type PtouchStatus, type PtouchTape } from '@sh/shared'
+import { PTOUCH_PROBLEMS, ptouchJob, ptouchModel, ptouchStatusRequest, readPtouchStatus, type PtouchDots, type PtouchStatus, type PtouchTape } from '@sh/shared'
 import { inApp } from '../native.ts'
-import { canUseSerial, serialPtouch } from './ptouch-serial.ts'
+import { canUseUsb, usbPtouch } from './ptouch-usb.ts'
 
 /**
- * The way to a Brother P-touch over Bluetooth (ADR 0277). A web page can't
- * reach a Bluetooth printer that isn't Bluetooth Low Energy, so the iPhone
- * and Android apps carry the bytes: the app's Ptouch plugin lists the
- * printers paired with the phone, opens one, writes and reads, and closes.
- * On a computer, Chrome reaches one paired with it as a serial port
- * (ptouch-serial.ts), behind the same five calls.
- * What is said to the printer, and what its answers mean, is all here and in
- * shared/src/ptouch.ts, so both apps say the same.
+ * The way to a Brother P-touch (ADR 0277). A web page can't open a socket to
+ * a printer on the Wi-Fi, nor reach one over Bluetooth Classic, so the
+ * iPhone and Android apps carry the bytes: the app's Ptouch plugin opens the
+ * PT-P900W by its address on the Wi-Fi, or lists the PT-E560BTs paired with
+ * the phone and opens one, then writes and reads, and closes. On a computer,
+ * Chrome reaches either over its USB cable (ptouch-usb.ts), behind the same
+ * calls. What is said to the printer, and what its answers mean, is all here
+ * and in shared/src/ptouch.ts, so every way says the same.
  */
 
 export interface PtouchPrinter {
-  /** The phone's own name for the link: Android's Bluetooth address, the iPhone's accessory number. */
+  /** The link's own name: net:host:port on the Wi-Fi, Android's Bluetooth address, the iPhone's accessory number, or usb-n on a desk. */
   id: string
-  /** As the printer names itself, such as PT-E560BT1234. */
+  /** As the printer names itself, such as PT-E560BT1234, or its address on the Wi-Fi. */
   name: string
 }
 
 interface PtouchPlugin {
   printers(): Promise<{ printers: PtouchPrinter[] }>
-  /** Somewhere to pair one: the iPhone's own accessory picker; Android's Bluetooth settings. */
+  /** Somewhere to pair one: the iPhone's own accessory picker; Android's Bluetooth settings; Chrome's list of USB printers. */
   find(): Promise<void>
   open(options: { id: string }): Promise<void>
   write(options: { data: string }): Promise<void>
@@ -34,12 +34,30 @@ interface PtouchPlugin {
 let plugin: PtouchPlugin | undefined | null
 
 /** Where this device prints from: the phone app, Chrome on a computer, or nowhere (Safari, Firefox). */
-export const ptouchWhere = (): 'app' | 'desk' | undefined => (inApp() ? 'app' : canUseSerial() ? 'desk' : undefined)
+export const ptouchWhere = (): 'app' | 'desk' | undefined => (inApp() ? 'app' : canUseUsb() ? 'desk' : undefined)
 
-/** The app's Ptouch plugin, Chrome's serial port on a desk, or undefined in another browser or an older copy of the app. */
+/** The PT-P900W's raw port on the Wi-Fi. */
+export const PTOUCH_PORT = 9100
+
+/** A printer on the Wi-Fi by the address a person typed: an IP address or a name, perhaps with its own port. */
+export function netPrinter(address: string): PtouchPrinter | undefined {
+  const a = address
+    .trim()
+    .replace(/^[a-z]+:\/\//i, '')
+    .replace(/\/.*$/, '')
+  if (!a || /\s/.test(a)) return undefined
+  const v6 = /^\[(.+)\](?::(\d{1,5}))?$/.exec(a)
+  const one = a.split(':').length === 2 ? a.split(':') : undefined
+  const host = v6 ? v6[1]! : one ? one[0]! : a
+  const p = Number((v6 ? v6[2] : one?.[1]) ?? PTOUCH_PORT)
+  if (!host || !Number.isInteger(p) || p < 1 || p > 65535) return undefined
+  return { id: `net:${host}:${p}`, name: p === PTOUCH_PORT ? host : `${host}:${p}` }
+}
+
+/** The app's Ptouch plugin, Chrome's USB on a desk, or undefined in another browser or an older copy of the app. */
 export async function ptouchPlugin(): Promise<PtouchPlugin | undefined> {
   if (plugin !== undefined) return plugin ?? undefined
-  if (!inApp()) return (plugin = canUseSerial() ? serialPtouch : null) ?? undefined
+  if (!inApp()) return (plugin = canUseUsb() ? usbPtouch : null) ?? undefined
   try {
     const { Capacitor, registerPlugin } = await import('@capacitor/core')
     plugin = Capacitor.isPluginAvailable('Ptouch') ? registerPlugin<PtouchPlugin>('Ptouch') : null
@@ -76,13 +94,20 @@ export async function printOnPtouch(printer: PtouchPrinter, labels: readonly Pto
   if (!p) return { ok: false, words: 'Print on the Brother from the Session Hire app on a phone, or from Chrome on a computer.' }
   try {
     await p.open({ id: printer.id })
-  } catch {
-    return { ok: false, words: `Couldn’t reach ${printer.name}. Turn it on, keep it close by, and try again.` }
+  } catch (e) {
+    const said = e instanceof Error && e.message.startsWith('say:') ? e.message.slice(4) : undefined
+    return { ok: false, words: said ?? `Couldn’t reach ${printer.name}. Turn it on, check it’s on the same Wi-Fi or cable, and try again.` }
   }
   try {
-    await p.write({ data: toBase64(ptouchStatusRequest()) })
+    await p.write({ data: toBase64(ptouchStatusRequest(tape.model)) })
     const before = await nextStatus(p, 2500)
     if (before) {
+      if (before.model !== tape.model)
+        return {
+          ok: false,
+          words: `${printer.name} is a ${ptouchModel(before.model).name}, not the ${ptouchModel(tape.model).name} picked.`,
+          loaded: before.tape,
+        }
       if (before.problems.length) return { ok: false, words: PTOUCH_PROBLEMS[before.problems[0]!], loaded: before.tape }
       if (before.tape && before.tape.id !== tape.id)
         return { ok: false, words: `${printer.name} has ${before.tape.name.toLowerCase()} in it, not ${tape.name.toLowerCase()}.`, loaded: before.tape }

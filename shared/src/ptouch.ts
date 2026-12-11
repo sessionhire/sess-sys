@@ -1,65 +1,138 @@
 /**
- * The Brother P-touch PT-E560BT (ADR 0277): cable labels on heat-shrink tube
- * and TZe tape. The printer is sent dots in Brother's own raster format,
- * built here, so no Brother toolkit is needed; the iPhone and Android apps
- * only carry the bytes over Bluetooth (web/src/stock/ptouch-link.ts).
+ * Brother P-touch label printers (ADR 0277): cable labels on heat-shrink
+ * tube and TZe tape. The printer is sent dots in Brother's own raster
+ * format, built here, so no Brother toolkit is needed; the iPhone and
+ * Android apps, and Chrome on a desk, only carry the bytes
+ * (web/src/stock/ptouch-link.ts).
  *
- * Everything here follows Brother's "Raster Command Reference" for the
- * PT-E550W, PT-P750W and PT-P710BT (version 1.02), the E560BT's
- * predecessors with the same 128-pin, 180 dpi head and the same tapes and
- * tubes. Brother publishes none for the E560BT itself, so the first real
- * print settles two things this can't: that it takes the same bytes, and
- * which way up the picture comes out (`pinOf`).
+ * Two printers, each from Brother's "Raster Command Reference":
+ * - the PT-P900W (the P900 series' reference, version 1.02): 360 dpi, a
+ *   560-pin head, tape to 36 mm and tube to 31 mm, over Wi-Fi or USB;
+ * - the PT-E560BT (the E550W/P750W/P710BT reference, version 1.02, its
+ *   predecessors with the same 128-pin, 180 dpi head): over Bluetooth or USB.
+ * The first real print settles what neither reference can: which way up the
+ * picture comes out (`pinOf`), and for the E560BT that it takes the same bytes.
  */
 
-/** Dots per millimetre along and across the tape: 180 dpi both ways. */
-export const PTOUCH_DPMM = 180 / 25.4
+export type PtouchModelId = 'p900w' | 'e560bt'
 
-/** Pins on the print head, and the bytes one line of them takes. */
-const PINS = 128
-const LINE_BYTES = PINS / 8
+/** A printer: how fine it prints, its head, and what it takes. */
+export interface PtouchModel {
+  id: PtouchModelId
+  name: string
+  /** Dots a millimetre, along and across the tape. */
+  dpmm: number
+  /** Pins on the head; a line of them is pins / 8 bytes. */
+  head: number
+  /** Nothing bytes that clear anything half-sent, as its reference asks. */
+  nulls: number
+}
+
+export const PTOUCH_MODELS: readonly PtouchModel[] = [
+  { id: 'p900w', name: 'Brother PT-P900W', dpmm: 360 / 25.4, head: 560, nulls: 200 },
+  { id: 'e560bt', name: 'Brother PT-E560BT', dpmm: 180 / 25.4, head: 128, nulls: 100 },
+]
+
+export const ptouchModel = (id: string | undefined): PtouchModel => PTOUCH_MODELS.find((m) => m.id === id) ?? PTOUCH_MODELS[0]!
 
 export type TapeKind = 'tube' | 'tube3' | 'tape'
 
-/** A tape or tube the printer takes, with the dots it can print across it (the reference's tables 2.3.2 and 2.3.5). */
+/** A tape or tube a printer takes, with the dots it can print across it (each reference's tables 2.3.2 and 2.3.5). */
 export interface PtouchTape {
-  /** Our own name for it, kept on the device as the one loaded last. */
+  /** Our own name for it on that printer, such as p900w:hs2-8.8, kept on the device as the one loaded last. */
   id: string
+  model: PtouchModelId
   /** As a person reads it on the cassette. */
   name: string
   kind: TapeKind
   /** Its width in millimetres, as Brother names it: 8.8 for an 8.8 mm tube. */
   mm: number
-  /** Pins that print across it, and the unused pins before them. */
+  /** Pins that print across it, and the unused pins before them, from the line's first byte. */
   pins: number
   offset: number
+  /** The printer's dots a millimetre. */
+  dpmm: number
 }
 
 /** What the printer says of a laminated TZe tape and of each kind of heat-shrink tube. */
 const MEDIA: Record<TapeKind, number> = { tape: 0x01, tube: 0x11, tube3: 0x17 }
 
-export const PTOUCH_TAPES: readonly PtouchTape[] = [
-  { id: 'hs2-5.8', name: 'Heat-shrink tube 5.8 mm (2:1)', kind: 'tube', mm: 5.8, pins: 28, offset: 50 },
-  { id: 'hs2-8.8', name: 'Heat-shrink tube 8.8 mm (2:1)', kind: 'tube', mm: 8.8, pins: 48, offset: 40 },
-  { id: 'hs2-11.7', name: 'Heat-shrink tube 11.7 mm (2:1)', kind: 'tube', mm: 11.7, pins: 66, offset: 31 },
-  { id: 'hs2-17.7', name: 'Heat-shrink tube 17.7 mm (2:1)', kind: 'tube', mm: 17.7, pins: 106, offset: 11 },
-  { id: 'hs2-23.6', name: 'Heat-shrink tube 23.6 mm (2:1)', kind: 'tube', mm: 23.6, pins: 128, offset: 0 },
-  { id: 'hs3-5.2', name: 'Heat-shrink tube 5.2 mm (3:1)', kind: 'tube3', mm: 5.2, pins: 20, offset: 54 },
-  { id: 'hs3-9.0', name: 'Heat-shrink tube 9.0 mm (3:1)', kind: 'tube3', mm: 9, pins: 44, offset: 42 },
-  { id: 'hs3-11.2', name: 'Heat-shrink tube 11.2 mm (3:1)', kind: 'tube3', mm: 11.2, pins: 50, offset: 39 },
-  { id: 'hs3-21.0', name: 'Heat-shrink tube 21.0 mm (3:1)', kind: 'tube3', mm: 21, pins: 120, offset: 4 },
-  { id: 'tze-6', name: 'Tape 6 mm', kind: 'tape', mm: 6, pins: 32, offset: 48 },
-  { id: 'tze-9', name: 'Tape 9 mm', kind: 'tape', mm: 9, pins: 50, offset: 39 },
-  { id: 'tze-12', name: 'Tape 12 mm', kind: 'tape', mm: 12, pins: 70, offset: 29 },
-  { id: 'tze-18', name: 'Tape 18 mm', kind: 'tape', mm: 18, pins: 112, offset: 8 },
-  { id: 'tze-24', name: 'Tape 24 mm', kind: 'tape', mm: 24, pins: 128, offset: 0 },
-]
+const NAMES: Record<TapeKind, (mm: number) => string> = {
+  tube: (mm) => `Heat-shrink tube ${mm.toFixed(1)} mm (2:1)`,
+  tube3: (mm) => `Heat-shrink tube ${mm.toFixed(1)} mm (3:1)`,
+  tape: (mm) => `Tape ${mm} mm`,
+}
+const KEYS: Record<TapeKind, (mm: number) => string> = { tube: (mm) => `hs2-${mm}`, tube3: (mm) => `hs3-${mm.toFixed(1)}`, tape: (mm) => `tze-${mm}` }
+
+/** [kind, mm, print pins, unused pins before them] for each, as the model's reference tabulates them. */
+const TABLES: Record<PtouchModelId, [TapeKind, number, number, number][]> = {
+  // P900 series reference 2.3.5: the line's first byte is at the tape's "right margin" side.
+  p900w: [
+    ['tube', 5.8, 56, 260],
+    ['tube', 8.8, 96, 240],
+    ['tube', 11.7, 132, 222],
+    ['tube', 17.7, 212, 182],
+    ['tube', 23.6, 256, 160],
+    ['tube3', 5.2, 40, 268],
+    ['tube3', 9, 88, 244],
+    ['tube3', 11.2, 100, 238],
+    ['tube3', 21, 240, 168],
+    ['tube3', 31, 360, 108],
+    ['tape', 3.5, 48, 264],
+    ['tape', 6, 64, 256],
+    ['tape', 9, 106, 235],
+    ['tape', 12, 150, 213],
+    ['tape', 18, 234, 171],
+    ['tape', 24, 320, 128],
+    ['tape', 36, 454, 61],
+  ],
+  e560bt: [
+    ['tube', 5.8, 28, 50],
+    ['tube', 8.8, 48, 40],
+    ['tube', 11.7, 66, 31],
+    ['tube', 17.7, 106, 11],
+    ['tube', 23.6, 128, 0],
+    ['tube3', 5.2, 20, 54],
+    ['tube3', 9, 44, 42],
+    ['tube3', 11.2, 50, 39],
+    ['tube3', 21, 120, 4],
+    ['tape', 6, 32, 48],
+    ['tape', 9, 50, 39],
+    ['tape', 12, 70, 29],
+    ['tape', 18, 112, 8],
+    ['tape', 24, 128, 0],
+  ],
+}
+
+export const PTOUCH_TAPES: readonly PtouchTape[] = PTOUCH_MODELS.flatMap((m) =>
+  TABLES[m.id].map(([kind, mm, pins, offset]) => ({
+    id: `${m.id}:${KEYS[kind](mm)}`,
+    model: m.id,
+    name: NAMES[kind](mm),
+    kind,
+    mm,
+    pins,
+    offset,
+    dpmm: m.dpmm,
+  })),
+)
+
+/** The tapes and tubes one printer takes. */
+export const ptouchTapes = (model: PtouchModelId): PtouchTape[] => PTOUCH_TAPES.filter((t) => t.model === model)
 
 /** The tube most cables take: 8.8 mm shrinks onto an XLR or a mains lead. */
-export const PTOUCH_DEFAULT_TAPE = 'hs2-8.8'
+export const PTOUCH_DEFAULT_TAPE = 'p900w:hs2-8.8'
 
 export const ptouchTape = (id: string | undefined): PtouchTape =>
   PTOUCH_TAPES.find((t) => t.id === id) ?? PTOUCH_TAPES.find((t) => t.id === PTOUCH_DEFAULT_TAPE)!
+
+/** The same tube or tape on another printer, or the nearest it has of that kind, or its default. */
+export function ptouchTapeOn(model: PtouchModelId, like: PtouchTape): PtouchTape {
+  const near = ptouchTapes(model)
+    .filter((t) => t.kind === like.kind)
+    .sort((a, b) => Math.abs(a.mm - like.mm) - Math.abs(b.mm - like.mm))[0]
+  return near ?? ptouchTapes(model)[0]!
+}
 
 /**
  * A label as dots: `width` along the tape (the way it feeds), `height`
@@ -75,13 +148,16 @@ export interface PtouchDots {
  * The pin a dot across the tape lands on, counting from the first byte's
  * top bit. The picture's top row goes to the first pin of the print area,
  * as Linux's ptouch-print draws for these printers; if the first real label
- * comes out upside down, this is the one line to turn round.
+ * comes out upside down, this is the one line to turn round: to
+ * `head - 1 - (tape.offset + row)`, which also moves the print area to the
+ * other margin should the P900 reference's drawing have the first byte at
+ * the other end.
  */
 const pinOf = (tape: PtouchTape, row: number) => tape.offset + row
 
 /** One line of the head, across the tape at `x`. */
 export function rasterLine(dots: PtouchDots, x: number, tape: PtouchTape): Uint8Array {
-  const line = new Uint8Array(LINE_BYTES)
+  const line = new Uint8Array(ptouchModel(tape.model).head / 8)
   for (let y = 0; y < dots.height && y < tape.pins; y++) {
     if (!dots.data[y * dots.width + x]) continue
     const pin = pinOf(tape, y)
@@ -120,6 +196,8 @@ export interface PtouchStatus {
   media: { kind: number; width: number }
   /** 0 an answer, 1 printing done, 2 an error, 6 a change of phase. */
   type: number
+  /** Which printer answered: a P900 series one says so; any other is taken for the E560BT. */
+  model: PtouchModelId
 }
 
 export type PtouchProblem = 'empty' | 'jam' | 'battery' | 'wrong' | 'cover' | 'hot' | 'unknown'
@@ -138,6 +216,8 @@ export const PTOUCH_PROBLEMS: Record<PtouchProblem, string> = {
 /** Reads a status, or undefined when the bytes aren't one. */
 export function readPtouchStatus(bytes: Uint8Array): PtouchStatus | undefined {
   if (bytes.length < 32 || bytes[0] !== 0x80 || bytes[1] !== 0x20 || bytes[2] !== 0x42) return undefined
+  // The P900 series' model codes: P900W "o" (the reference also prints 69h), P950NW "p", P900 "q".
+  const model: PtouchModelId = [0x69, 0x6f, 0x70, 0x71].includes(bytes[4]!) ? 'p900w' : 'e560bt'
   const e1 = bytes[8]!
   const e2 = bytes[9]!
   const width = bytes[10]!
@@ -150,31 +230,33 @@ export function readPtouchStatus(bytes: Uint8Array): PtouchStatus | undefined {
   if (e2 & 0x10) problems.push('cover')
   if (e2 & 0x20) problems.push('hot')
   if (kind === 0xff) problems.push('unknown')
-  return { problems: [...new Set(problems)], tape: tapeFromMedia(kind, width), media: { kind, width }, type: bytes[18]! }
+  return { problems: [...new Set(problems)], tape: tapeFromMedia(kind, width, model), media: { kind, width }, type: bytes[18]!, model }
 }
 
 /**
  * The tape a cassette is, from the printer's own bytes: its kind, and its
- * width in whole millimetres, nearest of that kind (a tube's width byte
- * isn't in the reference, so 9 is taken as the 8.8 mm tube).
+ * width in whole millimetres, nearest of that kind on that printer (the P900
+ * reference gives a 2:1 tube's width rounded: 9 for the 8.8 mm, 24 for the 23.6 mm).
  */
-export function tapeFromMedia(kind: number, width: number): PtouchTape | undefined {
+export function tapeFromMedia(kind: number, width: number, model: PtouchModelId = 'p900w'): PtouchTape | undefined {
   const of = (Object.keys(MEDIA) as TapeKind[]).find((k) => MEDIA[k] === kind) ?? (kind === 0x03 ? 'tape' : undefined)
   if (!of || !width) return undefined
-  const near = PTOUCH_TAPES.filter((t) => t.kind === of).sort((a, b) => Math.abs(a.mm - width) - Math.abs(b.mm - width))
+  const near = ptouchTapes(model)
+    .filter((t) => t.kind === of)
+    .sort((a, b) => Math.abs(a.mm - width) - Math.abs(b.mm - width))
   return near[0] && Math.abs(near[0].mm - width) < 1.5 ? near[0] : undefined
 }
 
 /** Asking the printer how it is: clear anything half-sent, start afresh, ask. */
-export function ptouchStatusRequest(): Uint8Array {
-  return Uint8Array.from([...new Array<number>(100).fill(0), 0x1b, 0x40, 0x1b, 0x69, 0x53])
+export function ptouchStatusRequest(model: PtouchModelId = 'p900w'): Uint8Array {
+  return Uint8Array.from([...new Array<number>(ptouchModel(model).nulls).fill(0), 0x1b, 0x40, 0x1b, 0x69, 0x53])
 }
 
 export interface PtouchJob {
   tape: PtouchTape
   /** The printer's own media bytes from its status, so it refuses a cassette that isn't this one; none when it gave no status. */
   media?: { kind: number; width: number }
-  /** Feed before and after each label, in dots: 2 mm at least. */
+  /** Feed before and after each label, in dots: 2 mm if not said, never under 14 dots. */
   margin?: number
 }
 
@@ -185,13 +267,16 @@ export interface PtouchJob {
  * with a feed so the tape comes out to be cut.
  */
 export function ptouchJob(labels: readonly PtouchDots[], job: PtouchJob): Uint8Array {
-  const out: number[] = [...new Array<number>(100).fill(0), 0x1b, 0x40]
-  const margin = Math.max(14, Math.min(900, Math.round(job.margin ?? 14)))
+  const model = ptouchModel(job.tape.model)
+  const lineBytes = model.head / 8
+  const out: number[] = [...new Array<number>(model.nulls).fill(0), 0x1b, 0x40]
+  const margin = Math.max(14, Math.min(Math.round(127 * model.dpmm), Math.round(job.margin ?? 2 * model.dpmm)))
   labels.forEach((dots, page) => {
     const lines = dots.width
     // Valid: kind, width and length when the printer told us its cassette, so it checks it; otherwise only "recover".
     const valid = job.media ? 0x02 | 0x04 | 0x08 | 0x80 : 0x80
-    const kind = job.media?.kind ?? MEDIA[job.tape.kind]
+    // The P900 reference has tape as 00h here (01h in its status); the E550W's, 01h.
+    const kind = job.media?.kind ?? (job.tape.kind === 'tape' && model.id === 'p900w' ? 0x00 : MEDIA[job.tape.kind])
     const width = job.media?.width ?? Math.round(job.tape.mm)
     out.push(0x1b, 0x69, 0x61, 0x01) // raster mode
     out.push(0x1b, 0x69, 0x7a, valid, kind, width, 0x00, lines & 0xff, (lines >> 8) & 0xff, (lines >> 16) & 0xff, (lines >> 24) & 0xff, page === 0 ? 0 : 1, 0)
@@ -206,8 +291,8 @@ export function ptouchJob(labels: readonly PtouchDots[], job: PtouchJob): Uint8A
         out.push(0x5a)
         continue
       }
-      // Packed longer than the line itself is sent as 16 different bytes, as the reference asks.
-      const packed = ((p) => (p.length > LINE_BYTES + 1 ? Uint8Array.from([LINE_BYTES - 1, ...line]) : p))(packBits(line))
+      // Packed longer than the line itself is sent as the line's bytes all different, as the reference asks.
+      const packed = ((p) => (p.length > lineBytes + 1 ? Uint8Array.from([lineBytes - 1, ...line]) : p))(packBits(line))
       out.push(0x47, packed.length & 0xff, packed.length >> 8, ...packed)
     }
     out.push(page === labels.length - 1 ? 0x1a : 0x0c)
@@ -215,9 +300,9 @@ export function ptouchJob(labels: readonly PtouchDots[], job: PtouchJob): Uint8A
   return Uint8Array.from(out)
 }
 
-/** The shortest and longest a label may be, in dots along the tape: the reference's 4.4 mm, and 500 mm on a tube. */
-export const PTOUCH_SHORTEST = 31
-export const ptouchLongest = (tape: PtouchTape) => (tape.kind === 'tape' ? 7086 : 3543)
+/** The shortest and longest a label may be, in dots along the tape: 4.4 mm, and 500 mm on a tube, 1 m on tape. */
+export const ptouchShortest = (tape: PtouchTape) => Math.ceil(4.4 * tape.dpmm)
+export const ptouchLongest = (tape: PtouchTape) => Math.floor((tape.kind === 'tape' ? 1000 : 500) * tape.dpmm)
 
 /**
  * A flag on tape: the label, a blank stretch that goes round the cable, and
