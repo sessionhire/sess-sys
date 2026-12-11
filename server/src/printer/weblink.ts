@@ -30,8 +30,8 @@ export const MAIN = 'v1.weblink.zebra.com'
 export const RAW = 'v1.raw.zebra.com'
 export const CONFIG = 'v1.config.zebra.com'
 
-/** What's asked of the printer to know how it is: its status (as ~HQES), its name, its serial number, and its print head's dots an inch. */
-export const STATUS_QUERY = { 'zpl.system_status': null, 'device.friendly_name': null, 'device.unique_id': null, 'head.resolution.in_dpi': null } as const
+/** What's asked of the printer to know how it is: its status (as ~HQES), its name, its serial number, its print head's dots an inch, and its address on its own network. */
+export const STATUS_QUERY = { 'zpl.system_status': null, 'device.friendly_name': null, 'device.unique_id': null, 'head.resolution.in_dpi': null, 'ip.addr': null } as const
 
 /** Sent once the main channel is up, so the printer says on it when anything changes: the head opening, labels out, a job done. */
 export const ALERTS = { configure_alert: 'ALL MESSAGES,SDK,Y,Y,,,N' }
@@ -104,6 +104,7 @@ export class WebLink {
   private raw: WebSocket | undefined
   private serial: string | undefined
   private name: string | undefined
+  private lan: string | undefined
   private status: PrinterStatus | undefined
   private lastSeen: Date | undefined
   private waiting: Record<Kind, Waiting<WebSocket>[]> = { raw: [], config: [] }
@@ -123,12 +124,13 @@ export class WebLink {
   }
 
   /** How it is, as Admin and the Print buttons see it. */
-  snapshot(): { connected: boolean; serial?: string; name?: string; status?: PrinterStatus; lastSeen?: string } {
+  snapshot(): { connected: boolean; serial?: string; name?: string; lan?: string; status?: PrinterStatus; lastSeen?: string } {
     const connected = !!this.main && this.main.readyState === this.main.OPEN
     return {
       connected,
       ...(this.serial ? { serial: this.serial } : {}),
       ...(this.name ? { name: this.name } : {}),
+      ...(connected && this.lan ? { lan: this.lan } : {}),
       ...(connected && this.status ? { status: this.status } : {}),
       ...(this.lastSeen ? { lastSeen: this.lastSeen.toISOString() } : {}),
     }
@@ -314,6 +316,9 @@ export class WebLink {
       })
       const value = answer['zpl.system_status']
       if (typeof answer['device.friendly_name'] === 'string' && answer['device.friendly_name']) this.name = answer['device.friendly_name']
+      // Its address on the warehouse network: an IPv4 address and nothing else, or it isn't passed on.
+      const lan = String(answer['ip.addr'] ?? '').trim()
+      this.lan = /^(\d{1,3}\.){3}\d{1,3}$/.test(lan) && lan !== '0.0.0.0' ? lan : undefined
       if (typeof value === 'string') this.status = readSystemStatus(value)
       // The ZD421 is sold at 203 and 300 dots an inch, and the labels are drawn for 300: kept with how it is, so Print says.
       const dpi = Number.parseInt(String(answer['head.resolution.in_dpi'] ?? ''), 10)
@@ -349,6 +354,7 @@ export class WebLink {
     main?.close(1008, reason)
     this.serial = undefined
     this.name = undefined
+    this.lan = undefined
     this.lastSeen = undefined
   }
 

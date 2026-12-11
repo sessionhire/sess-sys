@@ -137,6 +137,17 @@ The card says **Not connected** or keeps saying **Waiting for it to connect**.
 Whatever happens, labels still print the old ways: **Print** through
 Browser Print on the warehouse computer, or **Download for the label printer**.
 
+## When the internet is down
+
+In the Session Hire app on an iPhone or Android phone, **Print over this
+Wi-Fi** sends labels straight from the phone to the printer while both are
+on the warehouse Wi-Fi. The app learns the printer's address by itself the
+first time it sees the printer connected, and keeps it on that phone. So
+that the address stays the same, give the printer a fixed address on the
+router. Sent this way the printer can't tell the app it's out of labels:
+look at the printer. On the warehouse computer, Zebra Browser Print also
+works with no internet.
+
 ## When the app's address changes
 
 The app is at server.letissier.ie for now, and will move to an address on

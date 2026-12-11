@@ -45,6 +45,8 @@ export class FakeZt411 {
   systemStatus = '0,0,00000000,00000000,0,00000000,00000000'
   /** Its print head's dots an inch, as head.resolution.in_dpi gives it. */
   dpi = '300'
+  /** Its address on its own network, as ip.addr gives it. */
+  lan = '192.168.1.50'
   /** Every byte sent down a raw channel, as text. */
   readonly printed: string[] = []
   /** Every message sent on the main channel. */
@@ -141,7 +143,7 @@ export class FakeZt411 {
       const json = JSON.parse(text.replace(/^\{\}/, '')) as Record<string, null>
       const keys = Object.keys(json)
       this.asked.push(keys)
-      const values: Record<string, string> = { 'zpl.system_status': this.systemStatus, 'device.friendly_name': this.name, 'device.unique_id': this.serial, 'head.resolution.in_dpi': this.dpi }
+      const values: Record<string, string> = { 'zpl.system_status': this.systemStatus, 'device.friendly_name': this.name, 'device.unique_id': this.serial, 'head.resolution.in_dpi': this.dpi, 'ip.addr': this.lan }
       ws.send(JSON.stringify(Object.fromEntries(keys.map((k) => [k, values[k] ?? null]))))
       setTimeout(() => ws.close(1000), 5)
     })

@@ -68,6 +68,7 @@ export function registerPrinterRoutes(app: FastifyInstance, { db, log, findCa = 
       ...(serial ? { serial } : {}),
       ...(name ? { name } : {}),
       connected,
+      ...(connected && live.lan ? { lanAddress: live.lan } : {}),
       ...(lastSeen ? { lastSeen } : {}),
       ...(connected && live.status ? { status: live.status } : {}),
     }

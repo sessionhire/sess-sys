@@ -20,7 +20,7 @@
 		</dict>
 	</array>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>To print cable labels on the Brother label printer on your Wi-Fi.</string>
+	<string>To print labels on the label printers on your Wi-Fi.</string>
 	<key>UISupportedExternalAccessoryProtocols</key>
 	<array>
 		<string>com.brother.ptcbp</string>

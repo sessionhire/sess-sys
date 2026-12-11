@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.348.0',
+    date: '2026-12-11',
+    title: 'Print on the label printer over the Wi-Fi when the internet is down',
+    what: "In the iPhone and Android apps, the label printer's Print has a second way: Print over this Wi-Fi sends the labels straight from the phone to the printer while both are on the warehouse Wi-Fi, so a dead internet line doesn't stop labelling. The app learns the printer's address by itself while the printer is connected over the internet and keeps it on the phone; it can be typed in too. Sent this way the printer doesn't say whether it's out of labels, so the app says to check it printed. Needs the newest app. Not yet tried on a real printer.",
+    prs: [0],
+    adrs: [191],
+  },
+  {
     version: '1.347.0',
     date: '2026-12-11',
     title: 'Cable labels print on the label printer, from a phone too',

@@ -140,12 +140,12 @@ describe('the printer over WebLink (ADR 0191)', () => {
     const zt = printer(password)
     await zt.connect()
     const s = await until((s) => !!s.status)
-    expect(s).toMatchObject({ on: true, paired: true, connected: true, serial: zt.serial, name: 'ZT411 warehouse', status: { ready: true, problems: [] } })
+    expect(s).toMatchObject({ on: true, paired: true, connected: true, serial: zt.serial, name: 'ZT411 warehouse', lanAddress: '192.168.1.50', status: { ready: true, problems: [] } })
     expect(zt.askedForPassword).toBe(true)
     expect(zt.log).toEqual([])
     // It asked to be told of every change, in bytes as the printer wants them.
     expect(zt.onMain).toContainEqual({ configure_alert: 'ALL MESSAGES,SDK,Y,Y,,,N' })
-    expect(zt.asked[0]).toEqual(['zpl.system_status', 'device.friendly_name', 'device.unique_id', 'head.resolution.in_dpi'])
+    expect(zt.asked[0]).toEqual(['zpl.system_status', 'device.friendly_name', 'device.unique_id', 'head.resolution.in_dpi', 'ip.addr'])
 
     const printed = await call<PrinterState>('POST', '/api/printer/print', { jobs: [LABEL, LABEL] })
     expect(printed.status).toBe(200)
