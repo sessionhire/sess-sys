@@ -2,6 +2,13 @@ import { readFile } from 'node:fs/promises'
 import {
   PTOUCH_PROBLEMS,
   PTOUCH_RELAY_PATH,
+  ptouchLongest,
+  ptouchPrint,
+  ptouchShortest,
+  PTOUCH_TAPES,
+  unpackDots,
+  type PtouchDots,
+  type PtouchRelayPrinted,
   ptouchModel,
   ptouchStatusRequest,
   readPtouchStatus,
@@ -103,7 +110,7 @@ export function registerPtouchRelayRoutes(app: FastifyInstance, { db, ...options
       reply.raw.on('close', () => gone.abort())
       const op = await hub.next(hello, answerFrom(req.body?.answer), gone.signal)
       return op ? { op } : {}
-    },
+    }
   )
 
   app.get('/api/ptouch/relay', async (req): Promise<PtouchRelayState> => state(req))
@@ -146,7 +153,51 @@ export function registerPtouchRelayRoutes(app: FastifyInstance, { db, ...options
     return state(req)
   })
 
+  // Labels through the relay: a run of them checked and printed as the apps print them (shared/src/ptouch-print.ts).
+  app.post<{ Body: { tape?: unknown; labels?: unknown } }>(
+    '/api/ptouch/relay/print',
+    { config: { needs: 'stock' }, bodyLimit: 16 * 1024 * 1024 },
+    async (req, reply): Promise<PtouchRelayPrinted | undefined> => {
+      const tape = PTOUCH_TAPES.find((t) => t.id === req.body?.tape && t.model === 'p900w')
+      const labels = tape ? labelsFrom(req.body?.labels, tape) : undefined
+      if (!tape || !labels) return reply.code(400).send({ error: 'Those are not labels for the PT-P900W.' })
+      const row = await getPrinter(db.reads, RELAY_ID)
+      if (!row.used || !row.secretHash) return reply.code(409).send({ error: 'The Brother relay is off: set it up under Admin › Connections.' })
+      try {
+        const out = await hub.session((link) =>
+          ptouchPrint(link, 'The PT-P900W', labels, tape, {
+            unreachable: (e) => `The relay couldn’t reach the printer: ${e instanceof Error ? e.message : String(e)}.`,
+          })
+        )
+        return out.ok
+          ? { ok: true, ...(out.loaded ? { loaded: out.loaded.id } : {}) }
+          : { ok: false, words: out.words, ...(out.loaded ? { loaded: out.loaded.id } : {}) }
+      } catch (e) {
+        if (e instanceof RelayAway) return { ok: false, words: e.message }
+        throw e
+      }
+    }
+  )
+
   return hub
+}
+
+/** The most labels in one request: the app sends ten at a time. */
+const MAX_LABELS = 50
+
+/** Labels as the app sends them, one bit a dot, checked against the tube: as wide as its pins, as long as it may be. */
+function labelsFrom(v: unknown, tape: (typeof PTOUCH_TAPES)[number]): PtouchDots[] | undefined {
+  if (!Array.isArray(v) || v.length === 0 || v.length > MAX_LABELS) return undefined
+  const out: PtouchDots[] = []
+  for (const l of v as unknown[]) {
+    const { width, height, bits } = (l ?? {}) as Record<string, unknown>
+    if (typeof width !== 'number' || typeof height !== 'number' || typeof bits !== 'string') return undefined
+    if (!Number.isInteger(width) || height !== tape.pins || width < ptouchShortest(tape) || width > ptouchLongest(tape)) return undefined
+    const bytes = Buffer.from(bits, 'base64')
+    if (bytes.length !== Math.ceil((width * height) / 8)) return undefined
+    out.push(unpackDots({ width, height, bits: new Uint8Array(bytes) }))
+  }
+  return out
 }
 
 /** Opens the printer through the relay, asks its status and reads it into words. */

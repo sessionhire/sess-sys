@@ -1,4 +1,5 @@
-import { PTOUCH_PROBLEMS, ptouchJob, ptouchModel, ptouchStatusRequest, readPtouchStatus, type PtouchDots, type PtouchStatus, type PtouchTape } from '@sh/shared'
+import { packDots, ptouchPrint, ptouchTape, type PtouchDots, type PtouchOutcome, type PtouchRelayPrinted, type PtouchTape } from '@sh/shared'
+import { post } from '../server.ts'
 import { inApp } from '../native.ts'
 import { canUseUsb, usbPtouch } from './ptouch-usb.ts'
 
@@ -74,67 +75,66 @@ const toBase64 = (bytes: Uint8Array) => {
 }
 const fromBase64 = (data: string) => Uint8Array.from(atob(data), (c) => c.charCodeAt(0))
 
-/** How a print went: done, or what stopped it in the crew's words; and the cassette the printer said it has, when it did. */
-export type PtouchOutcome = { ok: true; loaded?: PtouchTape } | { ok: false; words: string; loaded?: PtouchTape }
+export type { PtouchOutcome }
 
-/** Reads the printer's next 32-byte status, or undefined when none comes in time. */
-async function nextStatus(p: PtouchPlugin, timeoutMs: number): Promise<PtouchStatus | undefined> {
-  const { data } = await p.read({ bytes: 32, timeoutMs })
-  return data ? readPtouchStatus(fromBase64(data)) : undefined
+/** The PT-P900W through the Brother relay (ADR 0278): any device signed in, any browser. */
+export const RELAY_PRINTER: PtouchPrinter = { id: 'relay', name: 'PT-P900W (relay)' }
+
+/** Labels a request through the relay: each run of them is checked and printed in turn, so none is too big to send. */
+const PER_REQUEST = 10
+
+/** Prints through the relay, a few labels a request, stopping at the first that doesn't print. */
+async function printThroughRelay(labels: readonly PtouchDots[], tape: PtouchTape): Promise<PtouchOutcome> {
+  let loaded: PtouchTape | undefined
+  for (let i = 0; i < labels.length; i += PER_REQUEST) {
+    let out: PtouchRelayPrinted
+    try {
+      out = await post<PtouchRelayPrinted>(
+        '/api/ptouch/relay/print',
+        {
+          tape: tape.id,
+          labels: labels.slice(i, i + PER_REQUEST).map((d) => {
+            const packed = packDots(d)
+            return { ...packed, bits: toBase64(packed.bits) }
+          }),
+        },
+        5 * 60_000
+      )
+    } catch (e) {
+      return { ok: false, words: e instanceof Error ? e.message : 'The relay couldn’t be asked. Check the signal and try again.', loaded }
+    }
+    loaded = out.loaded ? ptouchTape(out.loaded) : loaded
+    if (!out.ok) return { ok: false, words: i ? `${out.words} The first ${i} printed.` : out.words, loaded }
+  }
+  return { ok: true, loaded }
 }
 
 /**
- * Prints labels on a paired P-touch: asks how it is first, and stops with
- * what's wrong (no cassette, cover open, the wrong tube) before sending
- * anything; then sends the labels and waits for each to be printed and cut.
- * A printer that gives no status is sent the labels all the same.
+ * Prints labels on a paired P-touch, or through the relay: what is said and
+ * what the answers mean is shared/src/ptouch-print.ts, whichever way.
  */
 export async function printOnPtouch(printer: PtouchPrinter, labels: readonly PtouchDots[], tape: PtouchTape): Promise<PtouchOutcome> {
+  if (printer.id === RELAY_PRINTER.id) return printThroughRelay(labels, tape)
   const p = await ptouchPlugin()
   if (!p) return { ok: false, words: 'Print on the Brother from the Session Hire app on a phone, or from Chrome on a computer.' }
-  try {
-    await p.open({ id: printer.id })
-  } catch (e) {
-    const said = e instanceof Error && e.message.startsWith('say:') ? e.message.slice(4) : undefined
-    return { ok: false, words: said ?? `Couldn’t reach ${printer.name}. Turn it on, check it’s on the same Wi-Fi or cable, and try again.` }
-  }
-  try {
-    await p.write({ data: toBase64(ptouchStatusRequest(tape.model)) })
-    const before = await nextStatus(p, 2500)
-    if (before) {
-      if (before.model !== tape.model)
-        return {
-          ok: false,
-          words: `${printer.name} is a ${ptouchModel(before.model).name}, not the ${ptouchModel(tape.model).name} picked.`,
-          loaded: before.tape,
-        }
-      if (before.problems.length) return { ok: false, words: PTOUCH_PROBLEMS[before.problems[0]!], loaded: before.tape }
-      if (before.tape && before.tape.id !== tape.id)
-        return { ok: false, words: `${printer.name} has ${before.tape.name.toLowerCase()} in it, not ${tape.name.toLowerCase()}.`, loaded: before.tape }
+  return ptouchPrint(
+    {
+      open: () => p.open({ id: printer.id }),
+      write: (bytes) => p.write({ data: toBase64(bytes) }),
+      read: async (bytes, timeoutMs) => {
+        const { data } = await p.read({ bytes, timeoutMs })
+        return data ? fromBase64(data) : new Uint8Array(0)
+      },
+      close: () => p.close(),
+    },
+    printer.name,
+    labels,
+    tape,
+    {
+      unreachable: (e) =>
+        e instanceof Error && e.message.startsWith('say:')
+          ? e.message.slice(4)
+          : `Couldn’t reach ${printer.name}. Turn it on, check it’s on the same Wi-Fi or cable, and try again.`,
     }
-    await p.write({ data: toBase64(ptouchJob(labels, { tape, media: before?.tape ? before.media : undefined })) })
-    if (!before) {
-      // No answers from this printer: give it a moment to take the last of it before the link closes.
-      await new Promise((r) => setTimeout(r, 2000))
-      return { ok: true }
-    }
-    let done = 0
-    while (done < labels.length) {
-      // A label on a tube prints at 30 mm a second; a minute without a word means something is wrong.
-      const s = await nextStatus(p, 60_000)
-      if (!s) return { ok: false, words: `${printer.name} stopped answering. Check what it printed.`, loaded: before.tape }
-      if (s.type === 0x02 || s.problems.length)
-        return {
-          ok: false,
-          words: s.problems.length ? PTOUCH_PROBLEMS[s.problems[0]!] : 'The printer stopped with a problem. Check its screen.',
-          loaded: s.tape,
-        }
-      if (s.type === 0x01) done++
-    }
-    return { ok: true, loaded: before.tape }
-  } catch {
-    return { ok: false, words: `The link to ${printer.name} dropped. Check what it printed, and try again.` }
-  } finally {
-    await p.close().catch(() => undefined)
-  }
+  )
 }

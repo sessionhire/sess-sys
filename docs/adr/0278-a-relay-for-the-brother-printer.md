@@ -45,11 +45,20 @@ anywhere, with nothing set up on the phone.
 6. **Check the printer** on the card opens the printer through the relay, asks its status and says what it is and
    what's in it, which proves the whole way from the app to the printer.
 
-## Step 2, on Colly's go
+## Step 2 (11 December 2026, on Colly's go): printing through it
 
-Printing through the relay from Stock › Labels and a product's Cable labels tab, on a phone or any computer, with the
-printer's status beside Print: the same `printOnPtouch` the apps use, its five calls going to the app and on to the
-relay.
+7. **One print flow, three ways.** What `printOnPtouch` did in the web app (ask the status, stop for what's wrong,
+   send, wait for each label) moved to `shared/src/ptouch-print.ts` as `ptouchPrint`, over a four-call link. The apps'
+   plugin and Chrome's USB are one link; the relay, through `RelayHub.session`, is another, so the server prints
+   through the relay with exactly the same checks and words.
+8. **`POST /api/ptouch/relay/print`** (stock) takes a tube or tape of the P900W and up to 50 labels, one bit a dot
+   (`packDots`), each checked to be as wide as the tube's pins and as long as it may be. The web app sends ten labels a
+   request, each run checked and printed in turn, and stops at the first that doesn't print, saying how many did.
+   The answer gives the cassette the printer has, so the card remakes the labels for it as it does on the phone.
+9. **The relay is a printer on both cards** (a product's Cable labels tab and Stock › Labels' run of cables), named
+   "PT-P900W (relay)", whenever it's on and connected: on any device and in any browser, beside the phone's own Wi-Fi
+   address or Chrome's USB printers, with the choice remembered. In the app with no Wi-Fi address kept, *Print over
+   the Wi-Fi instead* still lets one be typed.
 
 ## Unproven
 

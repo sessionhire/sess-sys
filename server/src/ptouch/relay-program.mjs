@@ -304,7 +304,7 @@ function install(at) {
   <key>StandardErrorPath</key><string>${logPath}</string>
 </dict>
 </plist>
-`,
+`
     )
     fs.chmodSync(plist, 0o644)
     try {
@@ -335,7 +335,7 @@ RestartSec=10
 ${owner ? `User=${owner}\n` : ''}
 [Install]
 WantedBy=multi-user.target
-`,
+`
   )
   run('systemctl', ['daemon-reload'])
   run('systemctl', ['enable', '--now', SERVICE])

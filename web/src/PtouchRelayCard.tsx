@@ -28,7 +28,7 @@ function useRelay() {
       if (document.visibilityState !== 'visible') return
       ask<PtouchRelayState>('/api/ptouch/relay', undefined, 8_000).then(
         (s) => !gone && setRelay(s),
-        () => undefined,
+        () => undefined
       )
     }
     look()

@@ -116,7 +116,7 @@ test('the heat-shrink card shows the label for the tube picked and says it print
   const small = await label.evaluate((c: HTMLCanvasElement) => ({ w: c.width, h: c.height }))
   expect(small.h).toBe(124)
   expect(small.w).toBeGreaterThan(400)
-  await expect(card.getByText('Prints from the Session Hire app on an iPhone or Android phone, or from Chrome on a computer')).toBeVisible()
+  await expect(card.getByText('Prints from the Session Hire app on an iPhone or Android phone, from Chrome on a computer')).toBeVisible()
   await expect(card.getByRole('button', { name: /^Print/ })).toHaveCount(0)
 
   // A wider tube draws more dots across, and is remembered for next time.

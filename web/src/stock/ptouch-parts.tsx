@@ -16,11 +16,13 @@ import {
   type CableColourStep,
   type ModelView,
   type PtouchDots,
+  type PtouchRelayState,
   type PtouchTape,
 } from '@sh/shared'
 import { useEffect, useRef, useState } from 'react'
+import { ask } from '../server.ts'
 import { drawPtouchCableLabel, paintPtouchDots, ptouchTypeReady, type PtouchCableLabel } from './ptouch-draw.ts'
-import { netPrinter, printOnPtouch, ptouchPlugin, ptouchWhere, type PtouchPrinter } from './ptouch-link.ts'
+import { netPrinter, printOnPtouch, ptouchPlugin, ptouchWhere, RELAY_PRINTER, type PtouchPrinter } from './ptouch-link.ts'
 
 /**
  * The parts both Brother P-touch cards share (ADR 0277): one product's
@@ -180,43 +182,56 @@ export function PtouchTapeFields({
 /**
  * The printers this device can print to, once said: in the app, the Wi-Fi
  * address kept for a PT-P900W, or the PT-E560BTs paired with the phone; in
- * Chrome on a computer, the Brothers chosen on its USB. Undefined in another browser.
+ * Chrome on a computer, the Brothers chosen on its USB. On any device, the
+ * PT-P900W through the Brother relay when it's connected (ADR 0278).
  */
 function usePtouchPrinters(model: PtouchModelId) {
   const where = ptouchWhere()
   const wifi = where === 'app' && model === 'p900w'
-  const [printers, setPrinters] = useState<PtouchPrinter[]>()
+  const [own, setOwn] = useState<PtouchPrinter[]>()
+  const [relay, setRelay] = useState<boolean>()
   const [asking, setAsking] = useState(!!where)
-  const look = async () => {
+  const lookOwn = async () => {
     if (wifi) {
       const at = netPrinter(ptouchSaved().address ?? '')
-      setPrinters(at ? [at] : [])
+      setOwn(at ? [at] : [])
       setAsking(false)
       return
     }
     const p = await ptouchPlugin()
     if (!p) {
+      setOwn([])
       setAsking(false)
       return
     }
     setAsking(true)
     try {
-      setPrinters((await p.printers()).printers)
+      setOwn((await p.printers()).printers)
     } catch {
-      setPrinters([])
+      setOwn([])
     } finally {
       setAsking(false)
     }
   }
+  const lookRelay = () =>
+    ask<PtouchRelayState>('/api/ptouch/relay', undefined, 8_000).then(
+      (s) => setRelay(s.on && s.connected),
+      () => setRelay(false)
+    )
+  const look = async () => {
+    await Promise.all([lookOwn(), lookRelay()])
+  }
   useEffect(() => {
-    setPrinters(undefined)
+    setOwn(undefined)
     void look()
     // Back from pairing one in the phone's settings: look again.
     const again = () => document.visibilityState === 'visible' && void look()
     document.addEventListener('visibilitychange', again)
     return () => document.removeEventListener('visibilitychange', again)
   }, [model])
-  return { printers, asking, look, where, wifi }
+  const viaRelay = relay && model === 'p900w'
+  const printers = own === undefined || relay === undefined ? undefined : [...own, ...(viaRelay ? [RELAY_PRINTER] : [])]
+  return { printers, own, asking, look, where, wifi }
 }
 
 /** The PT-P900W's address on the Wi-Fi, typed once on each phone. */
@@ -281,7 +296,7 @@ export function PtouchPrint({
   labels: () => PtouchDots[] | undefined
   onTape: (id: string) => void
 }) {
-  const { printers, asking, look, where, wifi } = usePtouchPrinters(tape.model)
+  const { printers, own, asking, look, where, wifi } = usePtouchPrinters(tape.model)
   const [printerId, setPrinterId] = useState(() => ptouchSaved().printer)
   const printer = printers?.find((p) => p.id === printerId) ?? printers?.[0]
   const [busy, setBusy] = useState(false)
@@ -329,9 +344,14 @@ export function PtouchPrint({
 
   return (
     <>
-      {!where ? (
+      {!printers && (asking || !where) ? (
+        <p className="hint" role="status">
+          Looking for a printer…
+        </p>
+      ) : !where && !printers?.length ? (
         <p className="hint" role="note">
-          Prints from the Session Hire app on an iPhone or Android phone, or from Chrome on a computer with the printer on its USB cable.
+          Prints from the Session Hire app on an iPhone or Android phone, from Chrome on a computer with the printer on its USB cable, or from anywhere through
+          the Brother relay once it’s set up.
         </p>
       ) : asking && !printers ? (
         <p className="hint" role="status">
@@ -377,7 +397,7 @@ export function PtouchPrint({
           )}
           {wifi && (
             <button type="button" className="link quiet" onClick={() => setChanging(true)}>
-              Change the printer’s address
+              {own?.length ? 'Change the printer’s address' : 'Print over the Wi-Fi instead'}
             </button>
           )}
         </>

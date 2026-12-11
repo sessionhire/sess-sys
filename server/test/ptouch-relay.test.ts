@@ -1,12 +1,22 @@
 import { spawn, type ChildProcess } from 'node:child_process'
 import { mkdtempSync, writeFileSync } from 'node:fs'
-import { createServer, type Server, type Socket, type AddressInfo } from 'node:net'
+import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { PTOUCH_RELAY_PATH, ptouchRelayWords, type PtouchRelaySetup, type PtouchRelayState } from '@sh/shared'
+import {
+  packDots,
+  PTOUCH_RELAY_PATH,
+  ptouchRelayWords,
+  ptouchTape,
+  type PtouchDots,
+  type PtouchRelayPrinted,
+  type PtouchRelaySetup,
+  type PtouchRelayState,
+} from '@sh/shared'
 import { afterEach, describe, expect, it } from 'vitest'
 import { RelayAway, RelayHub } from '../src/ptouch/relay.ts'
 import { relayProgram } from '../src/ptouch/routes.ts'
+import { FakeP900w } from './fake-p900w.ts'
 import { server, staff, WINDOWS } from './people.ts'
 
 /**
@@ -19,32 +29,11 @@ afterEach(() => {
   for (const stop of stops.splice(0)) stop()
 })
 
-/** A pretend PT-P900W on the network: keeps what it's sent, and answers ESC i S with its 32-byte status. */
-function pretendP900w(tape = { width: 9, kind: 0x11 }) {
-  const got: number[] = []
-  const sockets = new Set<Socket>()
-  const srv: Server = createServer((socket) => {
-    sockets.add(socket)
-    socket.on('close', () => sockets.delete(socket))
-    socket.on('data', (chunk) => {
-      got.push(...chunk)
-      const end = got.slice(-3)
-      if (end[0] === 0x1b && end[1] === 0x69 && end[2] === 0x53) {
-        const s = Buffer.alloc(32)
-        s.set([0x80, 0x20, 0x42, 0x30, 0x6f])
-        s[10] = tape.width
-        s[11] = tape.kind
-        socket.write(s)
-      }
-    })
-  })
-  stops.push(() => {
-    for (const s of sockets) s.destroy()
-    srv.close()
-  })
-  return new Promise<{ port: number; got: number[] }>((resolve) =>
-    srv.listen(0, '127.0.0.1', () => resolve({ port: (srv.address() as AddressInfo).port, got })),
-  )
+/** A pretend PT-P900W on the network, switched off at the end. */
+async function pretendP900w() {
+  const p = await new FakeP900w().listen()
+  stops.push(() => p.close())
+  return p
 }
 
 async function setUp() {
@@ -115,7 +104,7 @@ describe('the Brother relay', () => {
     const { call, until, pair, relay } = await setUp()
     const { key } = await pair()
     stops.shift()!() // the printer is switched off
-    await relay(key, `127.0.0.1:${gone.port}`)
+    await relay(key, gone.address)
     await until((s) => s.connected)
     const { body } = await call<PtouchRelayState>('POST', '/api/ptouch/relay/check')
     expect(body.check).toMatchObject({ reached: false, words: expect.stringContaining('couldn’t reach the printer') })
@@ -146,6 +135,51 @@ describe('the Brother relay', () => {
     expect(await state()).toMatchObject({ on: true, paired: false })
     // Checking needs one set up.
     expect((await call('POST', '/api/ptouch/relay/check')).status).toBe(409)
+  })
+})
+
+describe('printing through the relay', () => {
+  const tube = ptouchTape('p900w:hs2-8.8')
+  /** A label as the app sends it: one bit a dot, as base64. */
+  const label = (width: number): object => {
+    const dots: PtouchDots = { width, height: tube.pins, data: new Uint8Array(width * tube.pins).map((_, i) => (i % 7 === 0 ? 1 : 0)) }
+    const packed = packDots(dots)
+    return { width, height: packed.height, bits: Buffer.from(packed.bits).toString('base64') }
+  }
+
+  it('checks the printer, sends the labels and waits for each to be printed', async () => {
+    const printer = await pretendP900w()
+    const { call, until, pair, relay } = await setUp()
+    const { key } = await pair()
+    await relay(key, printer.address)
+    await until((s) => s.connected)
+    const { status, body } = await call<PtouchRelayPrinted>('POST', '/api/ptouch/relay/print', { tape: tube.id, labels: [label(400), label(500), label(450)] })
+    expect(status).toBe(200)
+    expect(body).toEqual({ ok: true, loaded: 'p900w:hs2-8.8' })
+    expect(printer.printed).toEqual([400, 500, 450])
+  })
+
+  it('stops before printing when the tube in it is another, and says which', async () => {
+    const printer = await pretendP900w()
+    printer.media = { width: 24, kind: 0x11 }
+    const { call, until, pair, relay } = await setUp()
+    const { key } = await pair()
+    await relay(key, printer.address)
+    await until((s) => s.connected)
+    const { body } = await call<PtouchRelayPrinted>('POST', '/api/ptouch/relay/print', { tape: tube.id, labels: [label(400)] })
+    expect(body).toMatchObject({ ok: false, loaded: 'p900w:hs2-23.6', words: expect.stringContaining('23.6 mm') })
+    expect(printer.printed).toEqual([])
+  })
+
+  it('turns away labels that don’t fit the tube, and says when the relay is away', async () => {
+    const { call, pair } = await setUp()
+    expect((await call('POST', '/api/ptouch/relay/print', { tape: tube.id, labels: [label(400)] })).status).toBe(409)
+    await pair()
+    const wrong = { width: 400, height: tube.pins + 8, bits: Buffer.alloc((400 * (tube.pins + 8)) / 8).toString('base64') }
+    expect((await call('POST', '/api/ptouch/relay/print', { tape: tube.id, labels: [wrong] })).status).toBe(400)
+    expect((await call('POST', '/api/ptouch/relay/print', { tape: 'e560bt:hs2-8.8', labels: [label(400)] })).status).toBe(400)
+    const away = await call<PtouchRelayPrinted>('POST', '/api/ptouch/relay/print', { tape: tube.id, labels: [label(400)] })
+    expect(away.body).toMatchObject({ ok: false, words: expect.stringContaining('isn’t connected') })
   })
 })
 
