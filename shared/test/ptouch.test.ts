@@ -127,7 +127,7 @@ describe('Brother P-touch raster (ADR 0277)', () => {
     )
     expect(line.length).toBe(70)
     // Pins 240 to 335: bytes 30 to 41 full.
-    expect(line.findIndex((b) => b)).toBe(30)
+    expect(line.findIndex((b) => b !== 0)).toBe(30)
     expect(line.filter((b) => b === 0xff).length).toBe(12)
     expect(line[42]).toBe(0)
   })
