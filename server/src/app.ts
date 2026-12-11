@@ -104,6 +104,7 @@ import { registerOrderRoutes } from './subhire/order-pdf.ts'
 import { registerStatusRoutes, Status, type OutsideLooks } from './status.ts'
 import { registerTrackerRoutes } from './trackers/routes.ts'
 import { registerPrinterRoutes, type PrinterOptions } from './printer/routes.ts'
+import { registerPtouchRelayRoutes, type PtouchRelayOptions } from './ptouch/routes.ts'
 
 const PULL_LIMIT = 500
 /** The longest the server waits for a whole request to arrive. */
@@ -183,6 +184,8 @@ export interface AppOptions {
   commit?: string
   /** For tests: the label printer's certificate lookup and how long it waits (ADR 0191). */
   printer?: Omit<PrinterOptions, 'db' | 'log'>
+  /** For tests: how long the Brother relay's question is held, and steps waited for. */
+  ptouchRelay?: Omit<PtouchRelayOptions, 'db'>
   /** Where errors are reported (ADR 0005), which the app on each device needs to know too. */
   errorReporting?: ErrorReporting
   /** Watches the nightly backup from outside, such as Sentry (ADR 0005). */
@@ -831,6 +834,8 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   registerTrackerRoutes(app, { db, key: options.trackersKey, onChange: () => void poke() })
   // The label printer over the internet (ADR 0191): the ZT411 connects out to the app with Zebra's WebLink.
   registerPrinterRoutes(app, { db, log: app.log, ...options.printer })
+  // The Brother relay (ADR 0278): a computer by the PT-P900W asks the app for anything to print.
+  registerPtouchRelayRoutes(app, { db, ...options.ptouchRelay })
   registerStatusRoutes(
     app,
     new Status({ db, auth, passcode, errorReporting: errorReporting ? (URL.canParse(errorReporting.dsn) ? new URL(errorReporting.dsn).host : true) : false, backups, backupStore, documents, calendar: calendarSync, rms, assistant, mailbox, whatsapp, fuel, outside: options.outside ?? {}, commit, live: () => sockets.size })
