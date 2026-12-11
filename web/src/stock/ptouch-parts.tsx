@@ -17,17 +17,16 @@ import {
   type PtouchTape,
 } from '@sh/shared'
 import { useEffect, useRef, useState } from 'react'
-import { inApp } from '../native.ts'
 import { drawPtouchCableLabel, paintPtouchDots, ptouchTypeReady, type PtouchCableLabel } from './ptouch-draw.ts'
-import { printOnPtouch, ptouchPlugin, type PtouchPrinter } from './ptouch-link.ts'
+import { printOnPtouch, ptouchPlugin, ptouchWhere, type PtouchPrinter } from './ptouch-link.ts'
 
 /**
  * The parts both Brother P-touch cards share (ADR 0277): one product's
  * (PtouchLabels, on its Cable labels tab) and a run of several (PtouchRun,
  * on Stock › Labels). The tube or tape in the printer and the flag on tape,
  * remembered on the device; the label a product takes; its preview; and
- * the printer with Print, or in a browser the line that says it prints from
- * the app.
+ * the printer with Print, or in a browser that can't reach it the line
+ * that says where it prints from.
  */
 
 const KEY = 'sh.ptouch'
@@ -156,10 +155,10 @@ export function PtouchTapeFields({
   )
 }
 
-/** The printers paired with this phone, once the app has said; undefined in a browser. */
+/** The printers paired with this phone, or chosen in Chrome on this computer, once said; undefined in another browser. */
 function usePtouchPrinters() {
   const [printers, setPrinters] = useState<PtouchPrinter[]>()
-  const [asking, setAsking] = useState(inApp())
+  const [asking, setAsking] = useState(!!ptouchWhere())
   const look = async () => {
     const p = await ptouchPlugin()
     if (!p) {
@@ -182,12 +181,12 @@ function usePtouchPrinters() {
     document.addEventListener('visibilitychange', again)
     return () => document.removeEventListener('visibilitychange', again)
   }, [])
-  return { printers, asking, look, inApp: printers !== undefined || asking }
+  return { printers, asking, look, can: printers !== undefined || asking }
 }
 
 /**
- * The printer and Print, in the app; in a browser, the line that says it
- * prints from the app. `labels` makes the run's dots when Print is pressed.
+ * The printer and Print, in the app or Chrome on a computer; in another
+ * browser, the line that says where it prints from. `labels` makes the run's dots when Print is pressed.
  * When the printer says it has another tube in it, `onTape` is told, so the
  * labels are remade for it, and the person is asked to check and print again.
  */
@@ -202,7 +201,8 @@ export function PtouchPrint({
   labels: () => PtouchDots[] | undefined
   onTape: (id: string) => void
 }) {
-  const { printers, asking, look, inApp: app } = usePtouchPrinters()
+  const { printers, asking, look, can } = usePtouchPrinters()
+  const desk = ptouchWhere() === 'desk'
   const [printerId, setPrinterId] = useState(() => ptouchSaved().printer)
   const printer = printers?.find((p) => p.id === printerId) ?? printers?.[0]
   const [busy, setBusy] = useState(false)
@@ -232,9 +232,9 @@ export function PtouchPrint({
 
   return (
     <>
-      {!app ? (
+      {!can ? (
         <p className="hint" role="note">
-          Prints from the Session Hire app on an iPhone or Android phone that’s paired with the printer by Bluetooth.
+          Prints from the Session Hire app on an iPhone or Android phone, or from Chrome on a computer, paired with the printer by Bluetooth.
         </p>
       ) : asking && !printers ? (
         <p className="hint" role="status">
@@ -243,10 +243,12 @@ export function PtouchPrint({
       ) : !printers?.length ? (
         <div className="ptouch-none">
           <p className="hint" role="note">
-            No Brother P-touch is paired with this phone. Turn the printer on, pair it, then come back here.
+            {desk
+              ? 'Turn the Brother on and pair it in this computer’s Bluetooth settings, then choose it here. Chrome asks once.'
+              : 'No Brother P-touch is paired with this phone. Turn the printer on, pair it, then come back here.'}
           </p>
           <button type="button" onClick={() => void ptouchPlugin().then((p) => p?.find().then(look))}>
-            Pair a printer
+            {desk ? 'Choose the printer' : 'Pair a printer'}
           </button>
         </div>
       ) : (
@@ -272,6 +274,11 @@ export function PtouchPrint({
           <button type="button" className="ptouch-go" disabled={!count || busy} aria-busy={busy} onClick={() => void print()}>
             {busy ? `Printing ${plural(count, 'label')}…` : `Print ${plural(count || 0, 'label')} on ${printers.length > 1 ? 'the Brother' : printer!.name}`}
           </button>
+          {desk && (
+            <button type="button" className="link quiet" onClick={() => void ptouchPlugin().then((p) => p?.find().then(look))}>
+              Choose another printer
+            </button>
+          )}
         </>
       )}
       {result && (

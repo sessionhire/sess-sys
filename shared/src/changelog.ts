@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.344.0',
+    date: '2026-12-11',
+    title: 'Print heat-shrink labels from Chrome on a computer',
+    what: "The Brother P-touch now prints from the office too, not only from the phone app. Pair the printer with the computer in its Bluetooth settings, open a cable's Cable labels tab or Stock › Labels in Chrome, and press Choose the printer once; after that Print sends the labels straight to it, checking first that the right tube is in. Safari and Firefox can't reach it, and say so. Not yet tried on a real printer.",
+    prs: [0],
+    adrs: [277],
+  },
+  {
     version: '1.343.0',
     date: '2026-12-11',
     title: 'Heat-shrink labels for several cables in one run, and flags on tape',

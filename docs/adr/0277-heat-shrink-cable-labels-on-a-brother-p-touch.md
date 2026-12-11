@@ -50,7 +50,20 @@ licence, which is the company's to accept, and this repository is public, so its
    30 mm left blank to go round the cable, and the label again turned end over end, so folded back on itself both faces
    read the right way up. On both cards; remembered on the device with the tape.
 8. The two cards share their parts (`web/src/stock/ptouch-parts.tsx`): the tape and flag, the label a product takes,
-   the preview, and the printer with Print, or in a browser the line that says it prints from the app.
+   the preview, and the printer with Print, or in a browser that can't reach it the line that says where it prints from.
+
+## Step 3 (11 December 2026, on Colly's go)
+
+9. **Print from Chrome on a computer** (`web/src/stock/ptouch-serial.ts`). Chrome 117 and later on a desk opens a
+   Bluetooth Classic device paired with the computer as a serial port, through its Serial Port service (0x1101), by the
+   Web Serial API. It answers the same six calls as the apps' plugin (printers, find, open,
+   write, read, close), so `printOnPtouch` asks the same status first and sends the same bytes. The person pairs the
+   printer in the computer's Bluetooth settings, then presses **Choose the printer** once; Chrome shows its own list and
+   remembers the choice for the site. Chrome can't say a Bluetooth port's name, so the printer is "Brother P-touch"
+   (numbered when there are more than one), and **Choose another printer** adds one. A USB serial adaptor on the same
+   computer is left out: only Bluetooth Serial Port ports are listed.
+10. Safari and Firefox have no serial ports, so there the card still says where it prints from: the phone app, or Chrome
+   on a computer. Printing over the printer's USB-C cable is not done: the computer's own printer driver takes it.
 
 ## Unproven until the printer arrives
 
@@ -66,4 +79,5 @@ licence, which is the company's to accept, and this repository is public, so its
 - **App Store:** an app that talks to an accessory made for the iPhone needs a Product Plan ID from Apple, which Brother
   asks for on the developer's behalf through its MFi approval form; the ID goes in the review notes. TestFlight for the
   team needs none.
-- Desk printing in Chrome over Web Serial (the printer paired with that computer) can follow with the same bytes.
+- Desk printing in Chrome goes over Web Serial with the same bytes (step 3); the browser test drives it against a
+  pretend printer that answers as the reference says.

@@ -1,11 +1,14 @@
 import { PTOUCH_PROBLEMS, ptouchJob, ptouchStatusRequest, readPtouchStatus, type PtouchDots, type PtouchStatus, type PtouchTape } from '@sh/shared'
 import { inApp } from '../native.ts'
+import { canUseSerial, serialPtouch } from './ptouch-serial.ts'
 
 /**
  * The way to a Brother P-touch over Bluetooth (ADR 0277). A web page can't
  * reach a Bluetooth printer that isn't Bluetooth Low Energy, so the iPhone
  * and Android apps carry the bytes: the app's Ptouch plugin lists the
  * printers paired with the phone, opens one, writes and reads, and closes.
+ * On a computer, Chrome reaches one paired with it as a serial port
+ * (ptouch-serial.ts), behind the same five calls.
  * What is said to the printer, and what its answers mean, is all here and in
  * shared/src/ptouch.ts, so both apps say the same.
  */
@@ -30,10 +33,13 @@ interface PtouchPlugin {
 
 let plugin: PtouchPlugin | undefined | null
 
-/** The app's Ptouch plugin, or undefined in a browser or an older copy of the app. */
+/** Where this device prints from: the phone app, Chrome on a computer, or nowhere (Safari, Firefox). */
+export const ptouchWhere = (): 'app' | 'desk' | undefined => (inApp() ? 'app' : canUseSerial() ? 'desk' : undefined)
+
+/** The app's Ptouch plugin, Chrome's serial port on a desk, or undefined in another browser or an older copy of the app. */
 export async function ptouchPlugin(): Promise<PtouchPlugin | undefined> {
   if (plugin !== undefined) return plugin ?? undefined
-  if (!inApp()) return (plugin = null) ?? undefined
+  if (!inApp()) return (plugin = canUseSerial() ? serialPtouch : null) ?? undefined
   try {
     const { Capacitor, registerPlugin } = await import('@capacitor/core')
     plugin = Capacitor.isPluginAvailable('Ptouch') ? registerPlugin<PtouchPlugin>('Ptouch') : null
@@ -67,11 +73,11 @@ async function nextStatus(p: PtouchPlugin, timeoutMs: number): Promise<PtouchSta
  */
 export async function printOnPtouch(printer: PtouchPrinter, labels: readonly PtouchDots[], tape: PtouchTape): Promise<PtouchOutcome> {
   const p = await ptouchPlugin()
-  if (!p) return { ok: false, words: 'Print on the Brother from the Session Hire app on a phone.' }
+  if (!p) return { ok: false, words: 'Print on the Brother from the Session Hire app on a phone, or from Chrome on a computer.' }
   try {
     await p.open({ id: printer.id })
   } catch {
-    return { ok: false, words: `Couldn’t reach ${printer.name}. Turn it on, keep it near the phone, and try again.` }
+    return { ok: false, words: `Couldn’t reach ${printer.name}. Turn it on, keep it close by, and try again.` }
   }
   try {
     await p.write({ data: toBase64(ptouchStatusRequest()) })
