@@ -32,7 +32,7 @@ export const CHANGELOG: readonly Release[] = [
     date: '2026-12-11',
     title: 'Heat-shrink labels for several cables in one run, and flags on tape',
     what: "Stock › Labels has a new card for the Brother P-touch: find each cable, say how many labels it takes (two by default, one for each end), see each label, and print them all in one run from the phone app, each cut off as it's done. On tape, rather than heat-shrink, a label can now be a flag that goes round the cable: the label at both ends with room between, so folded back on itself it reads on both sides. A cable's own Cable labels tab has the flag too, and says two labels is one for each end. Not yet tried on a real printer.",
-    prs: [0],
+    prs: [607],
     adrs: [277],
   },
   {
