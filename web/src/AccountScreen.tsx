@@ -37,6 +37,7 @@ import { ReducedDaysCard } from './ReducedDaysCard.tsx'
 import { ReadingCard } from './ReadingCard.tsx'
 import { TrackersCard } from './stock/Trackers.tsx'
 import { LabelPrinterCard } from './LabelPrinterCard.tsx'
+import { PtouchRelayCard } from './PtouchRelayCard.tsx'
 import { StatusPanel } from './StatusPanel.tsx'
 import { UsePanel } from './UsePanel.tsx'
 import { ClaudeLogCard } from './ClaudeLog.tsx'
@@ -212,6 +213,7 @@ export function AccountScreen() {
                 {access.can('jobs') && <RmsMembersCard view={view} canRead={settings} />}
                 {settings && <TrackersCard view={view} />}
                 {settings && <LabelPrinterCard />}
+                {settings && <PtouchRelayCard />}
                 {/* Who holds a company email address (ADR 0221): the directors', as everything about who can get in is. */}
                 {company && <CompanyAccountsCard />}
                 {/* Staff signing in with their own Google account (ADR 0226): the directors', for the same reason. */}

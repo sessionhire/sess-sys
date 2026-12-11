@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.345.0',
+    date: '2026-12-11',
+    title: 'A relay for the Brother printer: a spare computer by it that carries labels from the app',
+    what: "Admin › Connections has a new Brother relay card. Turn it on and download the relay program, then put it on a spare computer by the PT-P900W, such as a Raspberry Pi, an old Mac or a Windows PC, and install it with one line (the relay guide shows how for each). It connects out to the app by itself, so nothing at the warehouse is opened to the internet. The card shows when it's connected, and Check the printer asks the printer what's in it through the relay. Printing through it comes next. Not yet tried on a real printer.",
+    prs: [609],
+    adrs: [278],
+  },
+  {
     version: '1.344.0',
     date: '2026-12-11',
     title: 'Heat-shrink labels on the Brother PT-P900W, from the phone over Wi-Fi or from Chrome over USB',
