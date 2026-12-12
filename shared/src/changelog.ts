@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.362.0',
+    date: '2026-12-12',
+    title: 'Consumables: what jobs use up, and what is running low',
+    what: "Counted kit such as tape, batteries and haze fluid can now be marked as used up on jobs, with the number at which to order more. Once a job is over, its Kit tab shows what of them went out and didn't come back, and one press settles it as used: it comes off the stock instead of staying out late with the job. Stock has a new Consumables page listing them, those running low first, with one press to ask for more on the purchase list. Nobody is sent anything.",
+    prs: [627],
+    adrs: [285],
+  },
+  {
     version: '1.361.0',
     date: '2026-12-12',
     title: 'Hours on site',

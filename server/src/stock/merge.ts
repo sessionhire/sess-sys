@@ -10,6 +10,7 @@ import { getFault } from './faults.ts'
 import { adjust, moveAccessories } from './handlers.ts'
 import { getKitLine } from './kit.ts'
 import { getMovement } from './moves.ts'
+import { getConsumableUse } from '../consumables/store.ts'
 import { getSlot } from './racks.ts'
 import { getAsset, getLabelRun, getModel, keptProduct, productTaken } from './store.ts'
 import { moveOrderLines } from '../subhire/store.ts'
@@ -30,6 +31,7 @@ const MOVED: readonly { table: string; column: string; entity: EntityName; read:
   { table: 'assets', column: 'model_id', entity: 'asset', read: getAsset },
   { table: 'kit_lines', column: 'model_id', entity: 'kitLine', read: getKitLine },
   { table: 'movements', column: 'model_id', entity: 'movement', read: getMovement },
+  { table: 'consumable_uses', column: 'model_id', entity: 'consumableUse', read: getConsumableUse },
   { table: 'faults', column: 'model_id', entity: 'fault', read: getFault },
   { table: 'label_runs', column: 'model_id', entity: 'labelRun', read: getLabelRun },
   { table: 'rack_slots', column: 'model_id', entity: 'rackSlot', read: getSlot },

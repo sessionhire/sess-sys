@@ -156,6 +156,8 @@ export const POINTERS: readonly { table: string; column: string }[] = [
   { table: 'debriefs', column: 'by_person' },
   // Who said someone's hours on site (ADR 0284): the booking's record; the hours go with the booking.
   { table: 'site_times', column: 'by_person' },
+  // Who settled what a job used of its consumables (ADR 0285): the job's record.
+  { table: 'consumable_uses', column: 'by_person' },
 ]
 
 /** Records of theirs the law asks the business to keep for a time: stripped like STRIPPED while it lasts, then gone like GONE. */

@@ -919,6 +919,11 @@ export function describe(command: string, a: Data, look: Look, left?: Data, from
       const said = [a.arrived && `got there ${a.arrived}`, a.left && `left ${a.left}`].filter(Boolean).join(', ')
       return `Said ${person(o?.personId)}'s hours on site on ${typeof a.day === 'string' ? dayLabel(a.day) : 'a day'}${said ? `: ${said}` : ', cleared'}`
     }
+    // Consumables (ADR 0285).
+    case 'consumable.set':
+      return a.used ? `Marked ${model(a.modelId)} as used up on jobs${typeof a.reorderAt === 'number' ? `, to order more at ${a.reorderAt}` : ''}` : `Marked ${model(a.modelId)} as kit that comes back`
+    case 'consumable.used':
+      return `Settled ${a.qty} × ${model(a.modelId)} as used on ${job(a.projectId)}`
     // Photos of jobs (ADR 0182): "Put a photo on Electric Picnic 2026: “Main stage at dusk”".
     case JOB_PHOTO_ADD_ACTION:
     case 'jobPhoto.save':

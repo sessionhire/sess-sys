@@ -116,6 +116,8 @@ describe('download everything', () => {
       'client_discounts',
       'clients',
       'company_accounts_link',
+      'consumable_uses',
+      'consumables',
       'cost_payments',
       'count_starts',
       'counts',

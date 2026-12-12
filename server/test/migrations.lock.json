@@ -238,6 +238,9 @@
   "site_times_schema_version": [
     "0de6028d44dd4d9e"
   ],
+  "consumables_schema_version": [
+    "765c3cb23d448aa5"
+  ],
   "push_schema_version": [
     "9b0b9a099f47e0bf",
     "7828457588cad84e"

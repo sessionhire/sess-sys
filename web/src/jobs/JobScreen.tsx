@@ -95,6 +95,7 @@ import { confirmQuestion, crewOnJob, holdingTheDay, stopQuestion } from './jobSt
 import { YouOnThisJob } from './YouOnThisJob.tsx'
 import { DebriefCard, showsDebriefs } from './Debrief.tsx'
 import { HoursOnSiteCard, showsHoursOnSite } from './HoursOnSite.tsx'
+import { UsedUpCard } from '../stock/Consumables.tsx'
 import { CancelJob, canCancel } from './CancelJob.tsx'
 import { StepsCard } from './Steps.tsx'
 import { HireFields, hireDraftOf, hireTermsOf, placed, sameHire, type HireDraft } from './HireFields.tsx'
@@ -379,6 +380,8 @@ export function JobScreen({ view, id, part: asked, task: askedTask }: { view: Vi
             <SettleKit job={job} view={view} />
             {/* What came back damaged or missing, and the statement for the client (ADR 0252), for whoever sees money. */}
             {seesMoney && <DamageCard job={job} view={view} />}
+            {/* What the job used of its consumables (ADR 0285), once its days are over: settled off the stock. */}
+            <UsedUpCard job={job} view={view} />
             <KitCard job={job} view={view} subhireOpened={landing && 'short' in landing ? landing.n : undefined} />
             {/* Orders to the suppliers the kit hires from (ADR 0254). */}
             <SubhireCard job={job} view={view} />

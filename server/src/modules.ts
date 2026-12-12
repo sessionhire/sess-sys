@@ -23,6 +23,7 @@ import { TROPHIES } from './achievements/schema.ts'
 import { SUBHIRE } from './subhire/schema.ts'
 import { DEBRIEFS } from './debriefs/schema.ts'
 import { SITE_TIMES } from './site-times/schema.ts'
+import { CONSUMABLES } from './consumables/schema.ts'
 import { PUSH } from './push/schema.ts'
 
 /**
@@ -48,7 +49,7 @@ import { PUSH } from './push/schema.ts'
  * settings, so they come after those. The
  * list of erasures (ADR 0027) refers to nothing, on purpose, and comes last.
  */
-export const MODULES: readonly Module[] = [CORE, PROJECTS, CREW, AUTH, CALENDAR, STOCK, LEAVE, OFFICE, DOCUMENTS, FINANCE, VEHICLES, STEPS, PURCHASES, RMS, ASSISTANT, TRACKERS, APPLICATIONS, USE, TROPHIES, SUBHIRE, DEBRIEFS, SITE_TIMES, PUSH, ERASURE]
+export const MODULES: readonly Module[] = [CORE, PROJECTS, CREW, AUTH, CALENDAR, STOCK, LEAVE, OFFICE, DOCUMENTS, FINANCE, VEHICLES, STEPS, PURCHASES, RMS, ASSISTANT, TRACKERS, APPLICATIONS, USE, TROPHIES, SUBHIRE, DEBRIEFS, SITE_TIMES, CONSUMABLES, PUSH, ERASURE]
 
 /** Set up or upgrade the whole database. */
 export async function migrateAll(db: Db) {

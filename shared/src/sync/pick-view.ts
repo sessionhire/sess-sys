@@ -64,6 +64,8 @@ export interface PickRow {
   /** Items that went out with the job and were reported missing, and not found since (ADR 0018). */
   missingItems: AssetView[]
   countedMissing: number
+  /** Counted consumables the job used (ADR 0285), settled off the stock. */
+  countedUsed: number
   missing: number
   /** How many of the product can't go out, anywhere: missing, not fit to use, or not passed an inspection. */
   unusable: number
@@ -154,7 +156,7 @@ export interface MoveTallies {
   /** Each job's items that have been out with it: scanned, or in a case scanned. */
   sent: ReadonlyMap<string, ReadonlySet<string>>
   /** Each job's counted kit, by product. */
-  counted: ReadonlyMap<string, ReadonlyMap<string, { out: number; back: number; missing: number }>>
+  counted: ReadonlyMap<string, ReadonlyMap<string, { out: number; back: number; missing: number; used: number }>>
   outState: ReadonlyMap<string, OutState>
   /** Items whose latest scan, or their case's, is a report of them missing. */
   missingNow: ReadonlySet<string>
@@ -168,7 +170,9 @@ export function moveTallies(
   outbox: readonly (Mutation & { appliedSeq?: number })[],
   cursor: number,
   warehouse: WarehouseView,
-  faults?: FaultsView
+  faults?: FaultsView,
+  /** What jobs used of consumables (ADR 0285). */
+  consumables?: { uses: readonly { projectId: string; modelId: string; qty: number }[] }
 ): MoveTallies {
   const moves = new Map<string, MovementView>()
   for (const m of Object.values(entities.movement ?? {})) moves.set(m.id, { ...m, pending: false })
@@ -206,12 +210,12 @@ export function moveTallies(
 
   const last = new Map<string, Event>()
   const sent = new Map<string, Set<string>>()
-  const counted = new Map<string, Map<string, { out: number; back: number; missing: number }>>()
+  const counted = new Map<string, Map<string, { out: number; back: number; missing: number; used: number }>>()
   const tally = (projectId: string, modelId: string) => {
     let byModel = counted.get(projectId)
     if (!byModel) counted.set(projectId, (byModel = new Map()))
     let c = byModel.get(modelId)
-    if (!c) byModel.set(modelId, (c = { out: 0, back: 0, missing: 0 }))
+    if (!c) byModel.set(modelId, (c = { out: 0, back: 0, missing: 0, used: 0 }))
     return c
   }
   for (const m of sorted) {
@@ -236,6 +240,8 @@ export function moveTallies(
     if (f.outcome === 'found') c.back += f.qty
     else c.missing += f.qty
   }
+  // Consumables a job used (ADR 0285): off the stock, so no longer out with it.
+  for (const u of consumables?.uses ?? []) tally(u.projectId, u.modelId).used += u.qty
 
   // Each item's latest scan, or its case's, or that case's case's.
   const outState = new Map<string, OutState>()
@@ -295,7 +301,7 @@ export function movesView(
     ...[...counted]
       .flatMap(([projectId, byModel]) => {
         const c = byModel.get(modelId)
-        const n = c ? c.out - c.back - c.missing : 0
+        const n = c ? c.out - c.back - c.missing - c.used : 0
         return n > 0 ? [{ what: `${n.toLocaleString('en-IE')} counted`, job: jobName(projectId) }] : []
       })
       .sort((a, b) => a.job.localeCompare(b.job)),
@@ -331,6 +337,7 @@ export function movesView(
           back: 0,
           missingItems: [],
           countedMissing: 0,
+          countedUsed: 0,
           missing: 0,
           unusable: faults?.unusable(modelId) ?? 0,
           from: [],
@@ -350,7 +357,8 @@ export function movesView(
       const r = row(modelId)
       r.countedBack = Math.min(c.out, c.back)
       r.countedMissing = Math.min(c.out - r.countedBack, c.missing)
-      r.counted = c.out - r.countedBack - r.countedMissing
+      r.countedUsed = Math.min(c.out - r.countedBack - r.countedMissing, c.used)
+      r.counted = c.out - r.countedBack - r.countedMissing - r.countedUsed
     }
     for (const id of sent.get(jobId) ?? []) {
       const a = warehouse.assets.get(id)
@@ -411,7 +419,7 @@ export function movesView(
       .filter((p) => p.need > 0)
       .sort((a, b) => a.job.span!.start.localeCompare(b.job.span!.start) || a.job.name.localeCompare(b.job.name) || a.job.id.localeCompare(b.job.id))
 
-  const withKitOut = new Set([...outByJob.keys(), ...[...counted].filter(([, byModel]) => [...byModel.values()].some((c) => c.out > c.back + c.missing)).map(([id]) => id)])
+  const withKitOut = new Set([...outByJob.keys(), ...[...counted].filter(([, byModel]) => [...byModel.values()].some((c) => c.out > c.back + c.missing + c.used)).map(([id]) => id)])
   // Kit out with a job that isn't on the device yet is late too: nothing says when it's due back.
   const due = (id: string) => {
     const j = jobById.get(id)
@@ -432,7 +440,7 @@ export function movesView(
   for (const [id, byModel] of counted) {
     if (!due(id)) continue
     for (const [modelId, c] of byModel) {
-      const n = c.out - c.back - c.missing
+      const n = c.out - c.back - c.missing - c.used
       if (n > 0) late.set(modelId, (late.get(modelId) ?? 0) + n)
     }
   }
@@ -462,7 +470,7 @@ export function movesView(
   const countedOut = (modelId: string) =>
     [...counted.values()].reduce((n, byModel) => {
       const c = byModel.get(modelId)
-      return n + (c ? Math.max(0, c.out - c.back - c.missing) : 0)
+      return n + (c ? Math.max(0, c.out - c.back - c.missing - c.used) : 0)
     }, 0)
 
   let soonList: PickList[] | undefined

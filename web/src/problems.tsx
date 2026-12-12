@@ -358,6 +358,12 @@ function describer(view: View): (m: Mutation) => string {
       }
       case 'jobRank.set':
         return a.clear ? 'Put a column of the Board back in date order' : 'Change the order on the Board'
+      case 'siteTime.set':
+        return `Say someone's hours on site on ${typeof a.day === 'string' ? dayLabel(a.day) : 'a day'}`
+      case 'consumable.set':
+        return a.used ? `Mark ${model(a.modelId)} as used up on jobs` : `Mark ${model(a.modelId)} as kit that comes back`
+      case 'consumable.used':
+        return `Settle ${a.qty} × ${model(a.modelId)} as used on ${job(a.projectId)}`
       case 'debrief.save':
         return `Say how ${job(a.jobId)} went`
       case 'jobPhoto.save':

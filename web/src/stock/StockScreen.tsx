@@ -40,6 +40,7 @@ import { ListTools, PillGroup, useListChoices } from '../ListTools.tsx'
 import { Beside, JobStatusPill, Top, useHash } from '../jobs/common.tsx'
 import { ShortagesScreen } from './Shortages.tsx'
 import { BuyOrHireScreen } from './BuyOrHire.tsx'
+import { ConsumablesScreen } from './Consumables.tsx'
 import { productName } from '../jobs/Kit.tsx'
 import { Pending } from '../StatusPill.tsx'
 import { useAccess } from '../role.ts'
@@ -131,6 +132,7 @@ export function StockScreen() {
   if (hash === '#stock/subhire') return <SubhireOverviewScreen view={view} />
   if (hash === '#stock/shortages') return <ShortagesScreen view={view} />
   if (hash === '#stock/buy-or-hire') return <BuyOrHireScreen view={view} />
+  if (hash === '#stock/consumables') return <ConsumablesScreen view={view} />
   const [, long] = /^#stock\/subhire\/(.+)$/.exec(hash) ?? []
   if (long) return <LongSubhireScreen view={view} id={decodeURIComponent(long)} />
   if (hash === '#stock/buy/bring-in') return <BringInPurchasesScreen view={view} />

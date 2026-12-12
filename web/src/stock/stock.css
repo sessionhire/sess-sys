@@ -637,3 +637,11 @@ body.native-scan-out #root { position: fixed; inset: 0; overflow-y: auto; oversc
 .buy-or-hire .buy-or-hire-row p { margin: 0; color: var(--muted); }
 .buy-or-hire .buy-or-hire-row .verdict { color: var(--ink); font-weight: 600; }
 .buy-or-hire .buy-or-hire-row .actions { display: flex; flex-wrap: wrap; gap: var(--ds-space-2); margin-top: var(--ds-space-1); }
+/* Consumables (ADR 0285): each product used up on jobs, running low first, as Buy or hire lists its products. */
+.consumables .consumables-list { margin: 0; padding: 0; list-style: none; display: grid; }
+.consumables .consumable-row { padding: var(--ds-space-3) 0; border-top: 1px solid var(--line); display: grid; gap: var(--ds-space-1); }
+.consumables .consumable-row:first-child { border-top: 0; }
+.consumables .consumable-row p { margin: 0; color: var(--muted); }
+.consumables .consumable-row .actions { display: flex; flex-wrap: wrap; gap: var(--ds-space-2); margin-top: var(--ds-space-1); }
+.warehouse .consumable-card form { display: grid; gap: var(--ds-space-2); }
+.warehouse .consumable-card label { max-width: 12rem; }

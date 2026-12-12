@@ -182,12 +182,12 @@ function SiteRow({
       ) : (
         <div className="actions">
           {stamp && !said?.arrived && (
-            <button type="button" onClick={() => void send(irishClock(), null, `Got there at ${irishClock()}.`)}>
+            <button type="button" className="primary" onClick={() => void send(irishClock(), null, `Got there at ${irishClock()}.`)}>
               I’m here
             </button>
           )}
           {stamp && said?.arrived && !said.left && (
-            <button type="button" onClick={() => void send(said.arrived, irishClock(), `Finished at ${irishClock()}.`)}>
+            <button type="button" className="primary" onClick={() => void send(said.arrived, irishClock(), `Finished at ${irishClock()}.`)}>
               Finished
             </button>
           )}

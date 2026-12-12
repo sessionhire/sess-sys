@@ -524,6 +524,13 @@ const CASES: Case[] = [
   // Hours on site (ADR 0284): today's, and a past day's changed.
   c('siteTime.set', { offerId: 'dara-now', day: today, arrived: '07:55', left: null }),
   c('siteTime.set', { offerId: 'dara-then', day: day(-3), arrived: '08:10', left: '21:30' }, { as: 'changed', before: [m('siteTime.set', { offerId: 'dara-then', day: day(-3), arrived: '08:00', left: null })] }),
+  // Consumables (ADR 0285): marked, unmarked, and what a job used of what went out, which then isn't out with it.
+  c('consumable.set', { modelId: 'xlr', used: true, reorderAt: 10 }),
+  c('consumable.set', { modelId: 'xlr', used: false, reorderAt: null }, { as: 'kit that comes back again', before: [m('consumable.set', { modelId: 'xlr', used: true, reorderAt: 10 })] }),
+  c('consumable.used', { id: 'used-1', projectId: 'gala', modelId: 'xlr', qty: 4 }, {
+    as: 'used on a job',
+    before: [m('consumable.set', { modelId: 'xlr', used: true, reorderAt: 10 }), m('move.record', { id: 'xlr-out', projectId: 'gala', direction: 'out', assetId: null, modelId: 'xlr', qty: 6, at: new Date().toISOString() })],
+  }),
   // The purchase list (ADR 0077).
   c('purchase.ask', { id: 'nl4t', title: '  NL4T connectors ', details: '20', link: 'thomann.de/ie/nl4t.htm', department: 'audio', by: 'aoife' }),
   c('purchase.update', { id: 'nl4t', details: '24, and 4 spare', link: '' }, { before: [m('purchase.ask', { id: 'nl4t', title: 'NL4T connectors', details: '20', link: '', department: 'Audio', by: 'aoife' })] }),
