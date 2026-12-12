@@ -94,7 +94,7 @@ test('the logo and a cable length with its colour go on cable labels', async ({ 
   await page.goto(`/#stock/item/amp1-${id}`)
   await page.getByRole('button', { name: 'Print label' }).click()
   const own = page.getByLabel('Preview').locator('.label')
-  for (const layout of ['Label printer, 50 × 25 mm', 'Label printer, 25 × 25 mm', 'Label printer, 100 × 25 mm, bigger type']) {
+  for (const layout of ['Label printer, 57 × 32 mm', 'Label printer, 50 × 25 mm', 'Label printer, 25 × 25 mm', 'Label printer, 100 × 25 mm, bigger type']) {
     await page.getByRole('radio', { name: layout }).check()
     // In greys made at the logo's full size, not a CSS filter, which Chrome prints as a blur of big pixels (Colly, 12 November).
     await expect(own.locator('img.logo')).toHaveAttribute('src', /^blob:/)

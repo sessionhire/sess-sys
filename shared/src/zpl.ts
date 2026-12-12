@@ -15,8 +15,10 @@ import { LABEL_DPI } from './printer.ts'
 /** Dots a millimetre on a 300 dpi print head. */
 export const ZPL_DOTS_PER_MM = LABEL_DPI / 25.4
 
-/** The label sizes it prints, as the browser's label printer layouts. */
+/** The label sizes it prints, as the browser's label printer layouts. The first is the one a device starts on. */
 export const ZPL_LAYOUTS = {
+  // The usual kit label, and the one a device starts on: the height for a long name over three lines and the number in bigger type.
+  kit: { name: '57 × 32 mm', width: 57, height: 32 },
   wide: { name: '50 × 25 mm', width: 50, height: 25 },
   long: { name: '100 × 25 mm, bigger type', width: 100, height: 25 },
   square: { name: '25 × 25 mm', width: 25, height: 25 },
@@ -166,6 +168,7 @@ export function zplLabel(label: ZplLabel, layout: ZplLayout, logo?: ZplGraphic):
     }
   } else {
     const long = layout === 'long'
+    const kit = layout === 'kit'
     const mag = magFor(21, label.number)
     const side = mag * qrModules(label.number)
     // Four modules clear either side of the code, as it has above and below.
@@ -173,14 +176,14 @@ export function zplLabel(label: ZplLabel, layout: ZplLayout, logo?: ZplGraphic):
     parts.push(qr(quiet, Math.round((ll - side) / 2), mag, label.number))
     const x = quiet + side + Math.max(dots(long ? 3 : 1.5), QUIET * mag)
     const w = pw - x - (long ? dots(3) : pad)
-    const big = dots(long ? 7.5 : longNumber(label.number) ? 3.2 : 3.8)
-    const small = dots(long ? 3.2 : 2.4)
+    const big = dots(long ? 7.5 : kit ? (longNumber(label.number) ? 4.2 : 5) : longNumber(label.number) ? 3.2 : 3.8)
+    const small = dots(long ? 3.2 : kit ? 3 : 2.4)
     const code = long ? dots(3.6) : small
-    const gap = dots(long ? 0.6 : 0.5)
+    const gap = dots(long || kit ? 0.6 : 0.5)
     const logoH = logo ? logo.height : small
     const fixed = big + gap + logoH + (label.code ? gap + code : 0)
     // The product's name takes a second line when it needs one and the label has the height for it.
-    const room = Math.max(1, Math.min(2, Math.floor((ll - 2 * pad - fixed) / (small + gap))))
+    const room = Math.max(1, Math.min(kit ? 3 : 2, Math.floor((ll - 2 * pad - fixed) / (small + gap))))
     const name = label.caption ? zplLines(label.caption, lettersIn(w, small), room) : []
     const lines = fixed + name.length * (gap + small)
     let y = Math.max(pad, Math.round((ll - lines) / 2))
@@ -232,6 +235,7 @@ export function zplIsLabels(job: string): boolean {
 export function zplLogoBox(layout: ZplLayout): { height: number; maxWidth: number } {
   if (layout === 'square') return { height: dots(2.6), maxWidth: dots(11) }
   if (layout === 'long') return { height: dots(5), maxWidth: dots(40) }
+  if (layout === 'kit') return { height: dots(3.2), maxWidth: dots(30) }
   return { height: dots(2.4), maxWidth: dots(26) }
 }
 

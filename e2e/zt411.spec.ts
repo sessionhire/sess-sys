@@ -63,7 +63,7 @@ test('a run downloads for the ZT411 when Browser Print is not here', async ({ pa
   const zpl = readFileSync((await download.path())!, 'utf8')
   expect(zpl.match(/\^XA/g)).toHaveLength(600)
   expect(zpl).toContain(`^FDHA,${sh(first + 599)}^FS`)
-  expect(zpl).toContain('^PW591^LL295')
+  expect(zpl).toContain('^PW673^LL378')
 
   // The size is the printer's, kept for next time.
   await zt.getByRole('radio', { name: '25 × 25 mm' }).check()

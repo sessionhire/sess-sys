@@ -67,3 +67,15 @@ printer is connected ([ADR 0191](0191-the-label-printer-over-the-internet.md))
 and says beside Print when it isn't 300; and its rolls (127 mm across, 25 mm
 core) and ribbon (74 m or 300 m) are smaller, so a whole-warehouse run is
 several rolls.
+
+## 12 December 2026: a bigger label for most kit, 57 × 32 mm
+
+Colly asked whether a slightly bigger default label would be better, and
+chose it. A fourth layout, 57 × 32 mm, is the one a device starts on, for
+the label printer and for a browser's own print: the same QR code with its
+clear border, the number 5 mm high (3.8 mm before), the words 3 mm (2.4 mm),
+and a product's name over as many as three lines, where the 50 × 25 mm label
+has room for one or two. The code itself is no bigger: it is already at the
+ten dots a module the printer's own QR command is sure to take. 25 × 25 mm
+stays for small items, and 50 × 25 and 100 × 25 mm stay, as cable labels are
+those sizes. A device that has printed before keeps the size it last used.

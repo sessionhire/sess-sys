@@ -56,6 +56,7 @@ import { PtouchRun } from './PtouchRun.tsx'
 
 /** How labels are laid out for the printer they go through. */
 export const LAYOUTS = {
+  kit: { name: 'Label printer, 57 × 32 mm', page: '57mm 32mm', perPage: 1 },
   wide: { name: 'Label printer, 50 × 25 mm', page: '50mm 25mm', perPage: 1 },
   long: { name: 'Label printer, 100 × 25 mm, bigger type', page: '100mm 25mm', perPage: 1 },
   square: { name: 'Label printer, 25 × 25 mm', page: '25mm 25mm', perPage: 1 },
@@ -75,7 +76,7 @@ function savedLayout(): Layout {
   } catch {
     // Storage blocked: the first layout, then.
   }
-  return 'wide'
+  return 'kit'
 }
 
 /** "SH-000101 to SH-000600", "SH-000101", or what it'll be until the server has set them aside. */
