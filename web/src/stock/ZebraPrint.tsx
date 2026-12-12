@@ -106,7 +106,8 @@ export function ZebraPrint({
 
 /** How often the printer is asked how many labels have come out, and the longest it's asked for: a label takes about a second. */
 const WATCH_EVERY_MS = 4_000
-const watchFor = (labels: number) => Math.max(45_000, labels * 2_000)
+/** Peeled one at a time, the printer waits for each label to be taken, so a run takes as long as the person does. */
+const watchFor = (labels: number, peeled: boolean) => Math.max(45_000, labels * (peeled ? 20_000 : 2_000))
 export function ZebraSend({
   count: many,
   perJob,
@@ -199,7 +200,7 @@ export function ZebraSend({
       onSent?.(many)
       const waits = after.status && !after.status.ready
       setResult({ ok: true, words: waits ? `${count} sent. They wait in the printer until it's put right.` : `${count} sent to ${after.name || 'the label printer'}.` })
-      if (before !== undefined) setWatch({ before, many, until: Date.now() + watchFor(many) })
+      if (before !== undefined) setWatch({ before, many, until: Date.now() + watchFor(many, after.output?.mode === 'peel') })
     } catch (e) {
       partly()
       setResult({ ok: false, words: e instanceof Error ? e.message : "The label printer couldn't be reached." })
@@ -254,7 +255,9 @@ export function ZebraSend({
       ? undefined
       : allOut
         ? { ok: true, words: `The printer says all ${plural(watch.many, 'label')} came out.` }
-        : watch.over
+        : watch.over && printer?.output?.mode === 'peel' && out > 0
+          ? { ok: true, words: `${out.toLocaleString('en-IE')} of the ${plural(watch.many, 'label')} out so far. The printer prints the next as each is taken.` }
+          : watch.over
           ? { ok: false, words: `The printer says ${out === 0 ? 'none' : `only ${out.toLocaleString('en-IE')}`} of the ${plural(watch.many, 'label')} came out. Check the printer, then print the rest.` }
           : out > 0
             ? { ok: true, words: `${result.words} ${out.toLocaleString('en-IE')} out so far…` }

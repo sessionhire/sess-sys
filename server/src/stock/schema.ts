@@ -537,6 +537,14 @@ const MIGRATIONS: string[] = [
   `
   ALTER TABLE label_runs ADD COLUMN IF NOT EXISTS printed_to integer NOT NULL DEFAULT 0 CHECK (printed_to >= 0);
   `,
+  // How labels come out of the label printer (the labelling review, step 6): torn off or peeled one at a time, how dark
+  // and how fast, as Admin chose; and whether that has still to reach the printer.
+  `
+  ALTER TABLE label_printers ADD COLUMN IF NOT EXISTS print_mode text CHECK (print_mode IN ('tear', 'peel'));
+  ALTER TABLE label_printers ADD COLUMN IF NOT EXISTS darkness numeric(3,1) CHECK (darkness BETWEEN 0 AND 30);
+  ALTER TABLE label_printers ADD COLUMN IF NOT EXISTS speed smallint CHECK (speed BETWEEN 2 AND 4);
+  ALTER TABLE label_printers ADD COLUMN IF NOT EXISTS output_pending boolean NOT NULL DEFAULT false;
+  `,
 ]
 
 export const STOCK: Module = { versionTable: 'stock_schema_version', migrations: MIGRATIONS }

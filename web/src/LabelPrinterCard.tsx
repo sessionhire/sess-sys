@@ -1,6 +1,6 @@
 import { keepText } from './files.ts'
-import { printerWords, type PrinterSetup, type PrinterState } from '@sh/shared'
-import { useState } from 'react'
+import { PRINTER_DARKEST, PRINTER_SPEEDS, printerWords, type PrinterOutput, type PrinterSetup, type PrinterState } from '@sh/shared'
+import { useState, type FormEvent } from 'react'
 import { Confirm, Refusal, useAct } from './act.tsx'
 import { when } from './format.ts'
 import { Heading } from './Icon.tsx'
@@ -132,6 +132,7 @@ function Pairing({ printer, set }: { printer: PrinterState; set: (s: PrinterStat
       )}
       <Refusal error={error} />
       {setup && <SetupFile setup={setup} />}
+      {printer.paired && <Output printer={printer} set={set} />}
     </>
   )
 }
@@ -184,5 +185,86 @@ function SetupFile({ setup }: { setup: PrinterSetup }) {
         )}
       </div>
     </div>
+  )
+}
+
+/**
+ * How labels come out of the printer (the labelling review, step 6): in a
+ * strip to tear off, or one at a time for the dispenser to hold out until
+ * it's taken, with how dark and how fast if the office wants to say. Kept
+ * by the app and sent to the printer itself, at once when it's connected
+ * and when it next connects if it isn't, and written into the next setup
+ * file. Darkness and speed start as the printer has them: the right ones
+ * depend on the ribbon and the labels, and are found by printing a few.
+ */
+function Output({ printer, set }: { printer: PrinterState; set: (s: PrinterState) => void }) {
+  const { run, error, refuse } = useAct()
+  const kept = printer.output
+  const [mode, setMode] = useState<PrinterOutput['mode']>(kept.mode)
+  const [darkness, setDarkness] = useState(kept.darkness === undefined ? '' : String(kept.darkness))
+  const [speed, setSpeed] = useState(kept.speed === undefined ? '' : String(kept.speed))
+  const [saved, setSaved] = useState(false)
+  const typed = darkness.trim() === '' ? undefined : Number(darkness.trim().replace(',', '.'))
+  const changed = mode !== kept.mode || typed !== kept.darkness || (speed === '' ? undefined : Number(speed)) !== kept.speed
+  const save = (e: FormEvent) => {
+    e.preventDefault()
+    if (typed !== undefined && !(typed >= 0 && typed <= PRINTER_DARKEST)) return refuse(`Darkness is a number from 0 to ${PRINTER_DARKEST}, or empty to leave it as the printer has it.`)
+    setSaved(false)
+    void run(async () => set(await post<PrinterState>('/api/printer/output', { mode, ...(typed === undefined ? {} : { darkness: typed }), ...(speed === '' ? {} : { speed: Number(speed) }) }))).then(
+      (ok) => ok && setSaved(true)
+    )
+  }
+  return (
+    <form className="grid-form printer-output" onSubmit={save} aria-label="How labels come out">
+      <h3 className="wide">How labels come out</h3>
+      <fieldset className="wide layouts">
+        <legend>After each label</legend>
+        <label className="tick">
+          <input type="radio" name="printer-mode" checked={mode === 'tear'} onChange={() => setMode('tear')} />
+          <span>
+            In a strip, to tear off
+            <small>A whole run comes out in one go. Best for a roll of labels to put on later.</small>
+          </span>
+        </label>
+        <label className="tick">
+          <input type="radio" name="printer-mode" checked={mode === 'peel'} onChange={() => setMode('peel')} />
+          <span>
+            One at a time, peeled
+            <small>The dispenser holds each label out with its backing off, and prints the next when it's taken. Best for labelling kit as you go. Needs the dispenser fitted and the backing fed through it.</small>
+          </span>
+        </label>
+      </fieldset>
+      <label>
+        Darkness
+        <input type="text" inputMode="decimal" value={darkness} onChange={(e) => setDarkness(e.target.value)} placeholder="As the printer has it" />
+        <small>0 to {PRINTER_DARKEST}. The lowest that prints solid black: too dark and the codes blur.</small>
+      </label>
+      <label>
+        Speed
+        <select value={speed} onChange={(e) => setSpeed(e.target.value)}>
+          <option value="">As the printer has it</option>
+          {PRINTER_SPEEDS.map((s) => (
+            <option key={s} value={s}>
+              {Math.round(s * 25.4)} mm a second
+            </option>
+          ))}
+        </select>
+        <small>Slower prints small codes more sharply.</small>
+      </label>
+      <Refusal error={error} className="wide" />
+      {saved && !changed && (
+        <p className="hint wide" role="status">
+          {printer.outputWaiting ? 'Kept. The printer is told when it next connects.' : 'Kept, and the printer has been told.'}
+        </p>
+      )}
+      {!saved && printer.outputWaiting && !changed && (
+        <p className="hint wide" role="status">
+          The printer hasn't been told yet: it is when it next connects.
+        </p>
+      )}
+      <button type="submit" className="wide" disabled={!changed}>
+        Save how labels come out
+      </button>
+    </form>
   )
 }

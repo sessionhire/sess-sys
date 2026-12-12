@@ -57,6 +57,25 @@ test('the ZT411 connects over the internet with its setup file, says how it is, 
     await expect(card.locator('.printer-line')).toContainText('ZT411 warehouse, serial 99J204700123')
     if (SHOTS) await card.screenshot({ path: `${SHOTS}/label-printer-admin-phone.png` })
 
+    // How labels come out (step 6): chosen here, kept, and the printer told at once since it's connected.
+    const output = card.getByRole('form', { name: 'How labels come out' })
+    await expect(output.getByRole('radio', { name: /In a strip, to tear off/ })).toBeChecked()
+    await expect(output.getByRole('button', { name: 'Save how labels come out' })).toBeDisabled()
+    await output.getByRole('radio', { name: /One at a time, peeled/ }).check()
+    await output.getByLabel('Darkness').fill('40')
+    await output.getByRole('button', { name: 'Save how labels come out' }).click()
+    await expect(output.getByRole('alert')).toContainText('Darkness is a number from 0 to 30')
+    await output.getByLabel('Darkness').fill('22')
+    await output.getByRole('button', { name: 'Save how labels come out' }).click()
+    await expect(output.getByRole('status')).toHaveText('Kept, and the printer has been told.')
+    await expect.poll(() => zt!.zpl).toContain('! U1 setvar "media.printmode" "P"\r\n! U1 setvar "print.tone" "22.0"\r\n')
+    if (SHOTS) await card.screenshot({ path: `${SHOTS}/label-printer-output-phone.png` })
+    // Back to a strip, as the rest of this test and the next run of it expect.
+    await output.getByRole('radio', { name: /In a strip, to tear off/ }).check()
+    await output.getByLabel('Darkness').fill('')
+    await output.getByRole('button', { name: 'Save how labels come out' }).click()
+    await expect(output.getByRole('status')).toHaveText('Kept, and the printer has been told.')
+
     // A product's own labels with the printer connected: one press sets its codes aside and prints them (step 5).
     const cable = `One press ${Date.now().toString(36)}`
     await page.goto('/#stock')
