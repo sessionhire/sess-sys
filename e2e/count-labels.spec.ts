@@ -143,3 +143,86 @@ test('labels put on as the count goes, found, and taken off those without a labe
   await expect(page.getByRole('heading', { level: 1, name: sh(first + 2) })).toBeVisible()
   await context.close()
 })
+
+/**
+ * A scan is enough (the labelling review, step 9): a label whose code names
+ * its product goes on with the scan alone, with an Undo beside what it says.
+ * Undo takes it off and puts back the one it came off; scanned again, it
+ * goes back on. Its maker's serial is asked for only when wanted.
+ */
+test("a product's own label goes on with its scan alone, and Undo takes it off again", async ({ browser }) => {
+  const id = tag()
+  const amp = `Powersoft X4 ${id}`
+  const bay = `Bay S ${id}`
+  const context = await browser.newContext({ viewport: phoneSize })
+  const page = await context.newPage()
+  await page.goto('/#stock')
+  await expect(page.locator('.conn')).toHaveText('Up to date')
+  await newProduct(page, amp, bay, 3)
+  // Three of its own codes, set aside on its page.
+  await page.getByRole('tab', { name: /^Items/ }).click()
+  const own = page.getByRole('region', { name: 'Labels' }).getByRole('form', { name: 'Set codes aside' })
+  await own.getByLabel('How many labels').fill('3')
+  await own.getByRole('button', { name: /^(Set codes aside|Set aside without printing)$/ }).click()
+  await own.getByRole('button', { name: 'Set them aside' }).click()
+  await expect(own.locator('.added')).toHaveText(/^Set aside \d{4}-001 to \d{4}-003\./, { timeout: 20_000 })
+  const prefix = /(\d{4})-001/.exec((await own.locator('.added').textContent())!)![1]!
+  const code = (n: number) => `${prefix}-00${n}`
+  await expect(page.locator('.conn')).toHaveText('Up to date')
+
+  await page.goto('/#stock/places')
+  const all = page.getByRole('button', { name: /^Show all \d+ places$/ })
+  if (await all.isVisible()) await all.click()
+  await page.locator('.job-row', { hasText: bay }).click()
+  await page.getByRole('button', { name: 'Count this place' }).click()
+  await expect(page.getByRole('heading', { level: 1, name: `Counting ${bay}` })).toBeVisible()
+  const field = page.locator('label.count-field', { hasText: amp })
+  await field.locator('input').fill('3')
+  // The three set aside count towards the shelf: nothing more to print (step 8).
+  await expect(page.getByRole('group', { name: `Labels for ${amp}` })).toContainText("3 labels set aside for it aren't on items yet.")
+
+  // The scan alone: no form, no press.
+  const said = page.getByRole('status', { name: 'Last scan' })
+  await typeIn(page, code(1))
+  await expect(said).toHaveText(`${code(1)} is on a ${amp} now, and found. Scan the next label.`)
+  await expect(page.getByRole('form', { name: /^Put / })).toHaveCount(0)
+  await expect(page.locator('.count-tally')).toHaveText('1 of 1 found')
+  await expect(field.locator('input')).toHaveValue('2')
+
+  // Undo: off again, and the one it came off is back.
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect(said).toHaveText(`${code(1)} is off the ${amp} again. Scan it where it belongs and it goes back on.`)
+  await expect(page.locator('.count-tally')).toHaveText('No numbered items expected')
+  await expect(field.locator('input')).toHaveValue('3')
+  await expect(page.getByRole('button', { name: 'Undo' })).toHaveCount(0)
+
+  // Scanned again, it goes back on, with its maker's serial this time.
+  await typeIn(page, code(1))
+  await expect(said).toHaveText(`${code(1)} is on a ${amp} now, and found. Scan the next label.`)
+  await expect(page.locator('.count-tally')).toHaveText('1 of 1 found')
+  await expect(field.locator('input')).toHaveValue('2')
+  await page.getByRole('button', { name: "Add its maker's serial" }).click()
+  const serial = page.getByRole('form', { name: `Maker's serial of ${code(1)}` })
+  await serial.getByLabel("Maker's serial").fill(`X4-${id}`)
+  await serial.getByRole('button', { name: 'Keep' }).click()
+  await expect(said).toHaveText(`${code(1)}: maker's serial X4-${id} kept. Scan the next label.`)
+
+  // The next is a scan and nothing else.
+  await typeIn(page, code(2))
+  await expect(said).toHaveText(`${code(2)} is on a ${amp} now, and found. Scan the next label.`)
+  await expect(page.locator('.count-tally')).toHaveText('2 of 2 found')
+  await expect(field.locator('input')).toHaveValue('1')
+
+  await page.getByRole('button', { name: 'Finish the count' }).click()
+  await expect(page.getByRole('heading', { level: 1, name: `Count of ${bay}` })).toBeVisible()
+  await expect(page.locator('.app')).toContainText('All 2 found')
+  await expect(page.locator('.app')).toContainText('1 counted, 1 recorded: as recorded.')
+  await expect(page.locator('.conn')).toHaveText('Up to date')
+
+  // The serial finds its item.
+  await page.goto('/#stock')
+  await page.getByLabel('Find').fill(`X4-${id}`)
+  await page.getByLabel('Find').press('Enter')
+  await expect(page.getByRole('heading', { level: 1, name: code(1) })).toBeVisible()
+  await context.close()
+})
