@@ -32,7 +32,7 @@ export const CHANGELOG: readonly Release[] = [
     date: '2026-12-12',
     title: 'The Brother printer, by its own book',
     what: "Three things about the Brother cable-label printer now follow Brother's own reference where the first build guessed. Tape is described to the printer the way the reference says, so a good tape cassette shouldn't be refused. More cassettes are recognised: non-laminated, fabric and Flexible ID tape all print as tape, and Brother's ready-cut flag labels are named and turned away with what to use instead. When a tube or tape runs out part way through, the app says so and how many labels came out, so the rest can be printed without counting them. Not yet tried on the real printer.",
-    prs: [0],
+    prs: [617],
     adrs: [277],
   },
   {
