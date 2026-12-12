@@ -57,12 +57,41 @@ test('the ZT411 connects over the internet with its setup file, says how it is, 
     await expect(card.locator('.printer-line')).toContainText('ZT411 warehouse, serial 99J204700123')
     if (SHOTS) await card.screenshot({ path: `${SHOTS}/label-printer-admin-phone.png` })
 
+    // A product's own labels with the printer connected: one press sets its codes aside and prints them (step 5).
+    const cable = `One press ${Date.now().toString(36)}`
+    await page.goto('/#stock')
+    await page.getByRole('button', { name: 'New product' }).click()
+    const add = page.locator('form').filter({ has: page.getByRole('button', { name: 'Add product' }) })
+    await add.getByLabel('Name').fill(cable)
+    await add.getByRole('button', { name: 'Add product' }).click()
+    await expect(page.getByRole('heading', { level: 1, name: cable })).toBeVisible()
+    await page.getByRole('tab', { name: /^Items/ }).click()
+    const ownCard = page.getByRole('region', { name: 'Labels' })
+    const own = ownCard.getByRole('form', { name: 'Set codes aside' })
+    await own.getByLabel('How many labels').fill('3')
+    await own.getByRole('button', { name: 'Print 3 labels' }).click()
+    await expect(own.locator('.added')).toHaveText(/^Set aside \d{4}-001 to \d{4}-003\.$/, { timeout: 20_000 })
+    const once = ownCard.getByRole('group', { name: 'On the label printer' })
+    await expect(once.getByRole('status')).toHaveText('The printer says all 3 labels came out.', { timeout: 30_000 })
+    expect((zt.zpl.match(/\^XA/g) ?? []).length).toBe(3)
+    // The button that made them is gone, so a second press can't make the same labels again under new codes.
+    await expect(ownCard.getByRole('button', { name: /^Print \d+ labels?$/ })).toBeDisabled()
+    await expect(own.getByRole('button', { name: 'Set aside more codes' })).toBeVisible()
+    // More than the product could want is said back first, with the print in the question.
+    await own.getByRole('button', { name: 'Set aside more codes' }).click()
+    await own.getByLabel('How many labels').fill('40')
+    await own.getByRole('button', { name: 'Print 40 labels' }).click()
+    await expect(own.getByRole('group', { name: /^Set aside and print 40 codes/ })).toBeVisible()
+    await own.getByRole('button', { name: 'Not yet' }).click()
+    if (SHOTS) await ownCard.screenshot({ path: `${SHOTS}/product-labels-one-press-phone.png` })
+
     const first = await newRun(page, 30)
     const run = page.getByRole('region', { name: 'On the label printer' })
     await expect(run.locator('.printer-line')).toContainText('Ready', { timeout: 15_000 })
     await run.getByRole('button', { name: 'Print 30 labels' }).click()
     await expect(run.getByRole('status')).toContainText('30 labels sent to ZT411 warehouse.')
-    await expect.poll(() => (zt!.zpl.match(/\^XA/g) ?? []).length).toBe(30)
+    // Thirty more, after the product's three.
+    await expect.poll(() => (zt!.zpl.match(/\^XA/g) ?? []).length).toBe(33)
     // The printer's own count of labels printed went up by thirty: said, since sent alone isn't printed (ADR 0279).
     await expect(run.getByRole('status')).toHaveText('The printer says all 30 labels came out.', { timeout: 15_000 })
     // And the run knows: all printed, so printing them again is asked about first.

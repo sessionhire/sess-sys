@@ -39,9 +39,12 @@ export function ZebraPrint({
   file,
   hold,
   onSent,
+  auto = false,
 }: {
   labels: readonly ZplLabel[]
   file: string
+  /** Sent to the label printer over the internet by itself, once, as soon as it can be: for a card whose own press asked for the print. */
+  auto?: boolean
   /** Not to be printed as it stands: something on the card has to be answered first. */
   hold?: boolean
   /** This many of the labels, from the first, went to the printer or into a file for it. */
@@ -49,6 +52,12 @@ export function ZebraPrint({
 }) {
   const [layout, setLayout] = useState<ZplLayout>(savedLayout)
   const logo = useZplLogo(layout)
+  // Sent by itself only once the logo is made, or after a moment if there's none to make, so it isn't left off.
+  const [waited, setWaited] = useState(false)
+  useEffect(() => {
+    const timer = setTimeout(() => setWaited(true), 1_500)
+    return () => clearTimeout(timer)
+  }, [])
   const choose = (l: ZplLayout) => {
     setLayout(l)
     try {
@@ -63,7 +72,7 @@ export function ZebraPrint({
     return out
   }
   return (
-    <ZebraSend count={labels.length} perJob={PER_JOB} jobs={jobs} file={file} about={layout} hold={hold} onSent={onSent}>
+    <ZebraSend count={labels.length} perJob={PER_JOB} jobs={jobs} file={file} about={layout} hold={hold} onSent={onSent} auto={auto && (!!logo || waited)}>
       <fieldset className="layouts">
         <legend>Label size</legend>
         {(Object.keys(ZPL_LAYOUTS) as ZplLayout[]).map((l) => (
@@ -90,7 +99,9 @@ export function ZebraPrint({
  * first, went: all of them, or as far as it got before it failed, so a run
  * knows where to carry on from. Over the internet the printer's own count of
  * labels printed is watched after, and the line under Print says how many
- * have come out, since "sent" alone isn't "printed".
+ * have come out, since "sent" alone isn't "printed". `auto` sends them
+ * over the internet once without a press, for a card whose own button
+ * asked for the print.
  */
 
 /** How often the printer is asked how many labels have come out, and the longest it's asked for: a label takes about a second. */
@@ -105,8 +116,11 @@ export function ZebraSend({
   second = false,
   hold = false,
   onSent,
+  auto = false,
   children,
 }: {
+  /** Sent over the internet by itself, once, when the printer is connected and there are labels to send. */
+  auto?: boolean
   count: number
   perJob: number
   jobs: () => string[]
@@ -228,6 +242,12 @@ export function ZebraSend({
     onSent?.(many)
   }
   const none = many === 0 || hold
+  const started = useRef(false)
+  useEffect(() => {
+    if (!auto || started.current || !online || none) return
+    started.current = true
+    void sendOnline()
+  }, [auto, online, none])
   // What the printer's own count says of the labels just sent: how many have come out, all of them, or fewer than were sent.
   const outWords =
     !watch || out === undefined || !result?.ok
