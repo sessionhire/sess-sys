@@ -30,6 +30,8 @@ import { racksView } from './racks-view.ts'
 import { suppliersView } from './suppliers-view.ts'
 import { subhireView } from './subhire-view.ts'
 import { debriefsView } from './debriefs-view.ts'
+import { siteTimesView } from './site-times-view.ts'
+import { consumablesView } from './consumables-view.ts'
 import { purchasesView } from './purchases-view.ts'
 import { applicationsView } from './applications-view.ts'
 import { trackersView } from './trackers-view.ts'
@@ -100,6 +102,8 @@ const LAZY = [
   'suppliers',
   'subhire',
   'debriefs',
+  'siteTimes',
+  'consumables',
 ] as const satisfies readonly (keyof View)[]
 type Lazy = (typeof LAZY)[number]
 type MovesKit = { moves: MovesView; kit: KitView }
@@ -393,7 +397,9 @@ export class SyncClient {
     })
     // Where the scans leave the kit, which reads no job: kept through a change to one (audit, 20 October 2026, finding 12).
     // The faults are built again with every job, so it goes by what it reads of them, the reports of kit missing from a job.
-    const tallies = part('moveTallies', () => [lazy.warehouse(), missingFrom(lazy.faults())], (e, o) => moveTallies(e, o, cursor, lazy.warehouse(), lazy.faults()))
+    const tallies = part('moveTallies', () => [lazy.warehouse(), missingFrom(lazy.faults()), lazy.consumables().uses], (e, o) =>
+      moveTallies(e, o, cursor, lazy.warehouse(), lazy.faults(), lazy.consumables()),
+    )
     // Kit still out after its job comes off what's free (ADR 0031), and the pick lists need the kit: so the moves first,
     // reading the kit only when a pick list is. Kept together, as each reads the other.
     const movesKit = part('movesKit', () => [lazy.jobs(), lazy.warehouse(), lazy.faults(), tallies()], (e, o) => {
@@ -439,6 +445,17 @@ export class SyncClient {
     lazy.purchases = part('purchases', () => [lazy.crew()], (e, o) => purchasesView(e, o, cursor, lazy.crew()))
     lazy.applications = part('applications', () => [lazy.crew()], (e, o) => applicationsView(e, o, cursor, lazy.crew()))
     lazy.debriefs = part('debriefs', () => [], (e, o) => debriefsView(e, o, cursor))
+    lazy.siteTimes = part('siteTimes', () => [lazy.crew()], (e, o) => {
+      const crew = lazy.crew()
+      return siteTimesView(e, o, cursor, (offerId) => {
+        for (const c of crew.calls) {
+          const found = c.offers.find((x) => x.id === offerId)
+          if (found) return c.projectId ? { personId: found.personId, jobId: c.projectId } : undefined
+        }
+        return undefined
+      })
+    })
+    lazy.consumables = part('consumables', () => [], (e, o) => consumablesView(e, o, cursor))
     lazy.suppliers = part('suppliers', () => [lazy.kit(), lazy.warehouse()], (e, o) => suppliersView(e, o, cursor, lazy.kit(), lazy.warehouse()))
     lazy.trackers = part('trackers', () => [lazy.warehouse()], (e, o) => trackersView(e, o, cursor, lazy.warehouse()))
 

@@ -27,6 +27,8 @@ import { TRACKER_ENTITY_NAMES, type TrackerEntities } from './trackers.ts'
 import { JOB_PHOTO_ENTITY_NAMES, type JobPhotoEntities } from './job-photos.ts'
 import { SUPPLIER_ENTITY_NAMES, type SupplierEntities } from './suppliers.ts'
 import { DEBRIEF_ENTITY_NAMES, type DebriefEntities } from './debriefs.ts'
+import { SITE_TIME_ENTITY_NAMES, type SiteTimeEntities } from './site-times.ts'
+import { CONSUMABLE_ENTITY_NAMES, type ConsumableEntities } from './consumables.ts'
 import { SUBHIRE_ENTITY_NAMES, type SubhireEntities } from './subhire.ts'
 
 /** Every record a device keeps, by the name the change feed gives it, gathered from each module. */
@@ -60,6 +62,8 @@ export interface Entities
     JobPhotoEntities,
     SupplierEntities,
     DebriefEntities,
+    SiteTimeEntities,
+    ConsumableEntities,
     SubhireEntities {}
 export type EntityName = keyof Entities
 export const ENTITY_NAMES: readonly EntityName[] = [
@@ -92,5 +96,7 @@ export const ENTITY_NAMES: readonly EntityName[] = [
   ...JOB_PHOTO_ENTITY_NAMES,
   ...SUPPLIER_ENTITY_NAMES,
   ...DEBRIEF_ENTITY_NAMES,
+  ...SITE_TIME_ENTITY_NAMES,
+  ...CONSUMABLE_ENTITY_NAMES,
   ...SUBHIRE_ENTITY_NAMES,
 ]

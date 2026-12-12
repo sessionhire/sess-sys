@@ -29,6 +29,8 @@ import type { RacksView } from './racks-view.ts'
 import type { SuppliersView } from './suppliers-view.ts'
 import type { SubhireView } from './subhire-view.ts'
 import type { DebriefsView } from './debriefs-view.ts'
+import type { SiteTimesView } from './site-times-view.ts'
+import type { ConsumablesView } from './consumables-view.ts'
 import type { PurchasesView } from './purchases-view.ts'
 import type { ApplicationsView } from './applications-view.ts'
 import type { TrackersView } from './trackers-view.ts'
@@ -197,6 +199,10 @@ export interface View {
   subhire: SubhireView
   /** Jobs' debriefs: what went wrong, what wasn't used, what to know about the venue (ADR 0257). */
   debriefs: DebriefsView
+  /** When each person booked got to a job and left it, day by day (ADR 0284). */
+  siteTimes: SiteTimesView
+  /** Products used up on jobs, and what each job used (ADR 0285). */
+  consumables: ConsumablesView
   /** Kit the crew ask to be bought, with everyone's votes, and where each is at (ADR 0077). */
   purchases: PurchasesView
   /** Applications to join the crew from the public Apply page, waiting on the office (ADR 0190). */

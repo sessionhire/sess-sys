@@ -80,7 +80,9 @@ export async function outWithJobs(q: Queryable, modelId: string): Promise<{ what
     `SELECT p.name AS job, sum(t.n)::int AS out
        FROM (SELECT project_id, CASE WHEN direction = 'out' THEN qty ELSE -qty END AS n FROM movements WHERE model_id = $1 AND asset_id IS NULL
              UNION ALL
-             SELECT project_id, -qty FROM faults WHERE model_id = $1 AND asset_id IS NULL AND kind = 'missing' AND project_id IS NOT NULL) t
+             SELECT project_id, -qty FROM faults WHERE model_id = $1 AND asset_id IS NULL AND kind = 'missing' AND project_id IS NOT NULL
+             UNION ALL
+             SELECT project_id, -qty FROM consumable_uses WHERE model_id = $1) t
        JOIN projects p ON p.id = t.project_id
       GROUP BY p.id, p.name HAVING sum(t.n) > 0
       ORDER BY p.name`,

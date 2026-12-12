@@ -94,6 +94,8 @@ import { askForCrewAgain, type CrewAgain } from './crewAgain.ts'
 import { confirmQuestion, crewOnJob, holdingTheDay, stopQuestion } from './jobStatus.ts'
 import { YouOnThisJob } from './YouOnThisJob.tsx'
 import { DebriefCard, showsDebriefs } from './Debrief.tsx'
+import { HoursOnSiteCard, showsHoursOnSite } from './HoursOnSite.tsx'
+import { UsedUpCard } from '../stock/Consumables.tsx'
 import { CancelJob, canCancel } from './CancelJob.tsx'
 import { StepsCard } from './Steps.tsx'
 import { HireFields, hireDraftOf, hireTermsOf, placed, sameHire, type HireDraft } from './HireFields.tsx'
@@ -326,6 +328,8 @@ export function JobScreen({ view, id, part: asked, task: askedTask }: { view: Vi
       {/* What you're on, first for someone whose work on the job is their own booking, under Where it is for whoever runs the job
           (Move 9 of the sweep of 6 November 2026). */}
       {!runsJobs && <YouOnThisJob job={job} view={view} />}
+      {/* Hours on site (ADR 0284): someone who doesn't run jobs says their own here, without going to the Crew tab. */}
+      {!runsJobs && showsHoursOnSite(view, job, today, false, access.personId) && <HoursOnSiteCard view={view} job={job} />}
       {/* Where the job is: its five stages, the tasks inside each and who each is down to (ADR 0073, ADR 0104). */}
       <StepsCard job={job} view={view} openTask={task} onOpenTask={openTask} onPart={go} onTell={setShare} confirmAsked={confirmAsked} />
       {runsJobs && <YouOnThisJob job={job} view={view} />}
@@ -369,12 +373,15 @@ export function JobScreen({ view, id, part: asked, task: askedTask }: { view: Vi
             onAgain={(call) => go('crew', { call, offer: true })}
           />
         )}
+        {part === 'crew' && runsJobs && showsHoursOnSite(view, job, today, mayCrew, access.personId) && <HoursOnSiteCard view={view} job={job} />}
 
         {part === 'kit' && (
           <>
             <SettleKit job={job} view={view} />
             {/* What came back damaged or missing, and the statement for the client (ADR 0252), for whoever sees money. */}
             {seesMoney && <DamageCard job={job} view={view} />}
+            {/* What the job used of its consumables (ADR 0285), once its days are over: settled off the stock. */}
+            <UsedUpCard job={job} view={view} />
             <KitCard job={job} view={view} subhireOpened={landing && 'short' in landing ? landing.n : undefined} />
             {/* Orders to the suppliers the kit hires from (ADR 0254). */}
             <SubhireCard job={job} view={view} />

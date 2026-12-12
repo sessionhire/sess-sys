@@ -260,6 +260,8 @@ export const PERSON_COMMANDS: Partial<Record<CommandName | DocumentAction | OwnC
   'late.say': { names: { field: 'offerId', via: 'offer' }, refused: true, keep: (a) => ({ ...a, note: '' }) },
   'late.arrived': { names: { field: 'offerId', via: 'offer' }, refused: true, keep: as },
   'late.seen': { names: { field: 'offerId', via: 'offer' }, refused: true, keep: as },
+  // Hours on site (ADR 0284): the booking and day name them, and stay as here; two times of day say nothing more of them.
+  'siteTime.set': { names: { field: 'offerId', via: 'offer' }, refused: true, keep: as },
   // Their documents (ADR 0029) go at once, so only what says which document and of what kind is kept: never its title,
   // the day it runs out, or its file. A file put on one, or sent from their link, is a server action, kept the same way.
   'document.save': { names: { field: 'personId' }, refused: true, keep: only('id', 'personId', 'kind') },

@@ -1,9 +1,11 @@
 import type { View } from '@sh/shared'
-import { useMemo } from 'react'
+import { useEffect, useMemo } from 'react'
 import { useAuth } from './auth.ts'
 import { Icon } from './Icon.tsx'
 import { unreadCount, useNotices } from './notices.ts'
 import { openSearch, paletteKeys, useSearchOpen } from './searchOpen.ts'
+import { lookAtShortages, useShortageNews } from './stock/shortageNews.ts'
+import { useToday } from './view.ts'
 
 /** Top right, before dark and light: the count is of things waiting for you, so it's the accent, and said in words to a screen reader. */
 export function NoticesButton({ view }: { view: View }) {
@@ -11,7 +13,11 @@ export function NoticesButton({ view }: { view: View }) {
   const notices = useNotices()
   // Not looked for here: drawn on every screen's bar, it would look again at every move. notices.ts looks on signing in.
   // Lines, not changes (audit, 20 October 2026, finding 68): a bulk change, or a day's changes to one job, count once.
-  const n = useMemo(() => unreadCount(notices, view), [notices, view])
+  // And, for whoever runs the stock, each product newly short or due to order (ADR 0282), looked at again on a new day too.
+  const shortNews = useShortageNews()
+  const today = useToday()
+  useEffect(() => lookAtShortages(view), [view, today])
+  const n = useMemo(() => unreadCount(notices, view), [notices, view]) + shortNews.count
   if (auth.status !== 'signed-in' && auth.status !== 'open') return null
   const words = n === 0 ? 'Notifications' : `Notifications, ${n} new`
   return (

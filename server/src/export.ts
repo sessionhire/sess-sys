@@ -361,6 +361,10 @@ const ABOUT: Record<string, string> = {
   // Jobs' debriefs (ADR 0257).
   debriefs:
     "What each member of staff said of a job afterwards: the job, who wrote it, what went wrong, what went out and wasn't used, what to know about the venue next time, and when it was last saved. Blank answers say it all went to plan.",
+  // Hours on site (ADR 0284).
+  consumables: 'Products used up on jobs (ADR 0285), such as tape and batteries: the product and the level to order more at.',
+  consumable_uses: 'What each job used of its consumables (ADR 0285): the job, the product, how many, who settled it and when.',
+  site_times: 'When each person booked on a job got there and when they left, a booked day each: the booking, the day, the two times, who said them and when.',
   // Current RMS, read through its API (ADR 0078).
   assistant_lists: "Claude's to-do lists for the office and directors (ADR 0097), the last two weeks of them: when each was written, whether in the morning or on request, its summary, and each thing on it with when it was ticked done.",
   // The operations mailbox (ADR 0098).

@@ -28,6 +28,38 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.362.0',
+    date: '2026-12-12',
+    title: 'Consumables: what jobs use up, and what is running low',
+    what: "Counted kit such as tape, batteries and haze fluid can now be marked as used up on jobs, with the number at which to order more. Once a job is over, its Kit tab shows what of them went out and didn't come back, and one press settles it as used: it comes off the stock instead of staying out late with the job. Stock has a new Consumables page listing them, those running low first, with one press to ask for more on the purchase list. Nobody is sent anything.",
+    prs: [627],
+    adrs: [285],
+  },
+  {
+    version: '1.361.0',
+    date: '2026-12-12',
+    title: 'Hours on site',
+    what: "A job now keeps when each booked person got to site and when they left. On the day, the person presses I'm here and then Finished, in the app or on a freelancer's own link; the office and heads of department can fill in or put right anyone's. The job shows each day's hours, with a day over 12 hours, a late start and a finish past the planned one picked out. Nobody is sent anything.",
+    prs: [627],
+    adrs: [284],
+  },
+  {
+    version: '1.360.0',
+    date: '2026-12-12',
+    title: 'Buy or hire: what we keep hiring in',
+    what: "Stock has a new Buy or hire page, for whoever sees money. It lists every product hired in during the last 12 months or short ahead, how often and how many at once, what we paid suppliers for it (or, from before the app's own orders, what clients were charged for it), and what buying enough of our own would cost. Each says whether it's worth buying, worth weighing up or best kept hired in, with how long buying would take to pay for itself, and Ask to buy puts it on the purchase list with the reason.",
+    prs: [627],
+    adrs: [283],
+  },
+  {
+    version: '1.359.0',
+    date: '2026-12-12',
+    title: 'Warned when kit goes short',
+    what: "Whoever runs the stock is now told in the app when a confirmed job or a sent quote leaves a product short, and when the day to order a shortage by comes with nothing hired in. The bell counts them, they pop up if they come while the app is open, and the Notifications list has a Kit to hire in card with each one. Opening the list or the Shortages page marks them seen. Enquiries never warn, and nobody is emailed or texted.",
+    prs: [627],
+    adrs: [282],
+  },
+  {
     version: '1.358.0',
     date: '2026-12-12',
     title: 'Hire in straight from Shortages',

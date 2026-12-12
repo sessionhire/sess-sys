@@ -105,6 +105,11 @@ export const COMMAND_NEEDS: Record<CommandName, Ability> = {
   'jobPhoto.save': 'photos',
   'jobPhoto.remove': 'photos',
   'debrief.save': 'debrief',
+  // Hours on site (ADR 0284): staff say their own, which siteTime.set checks on top; the office and heads anyone's.
+  'siteTime.set': 'steps',
+  // Consumables (ADR 0285): whoever runs the stock marks them and settles what a job used.
+  'consumable.set': 'stock',
+  'consumable.used': 'stock',
 
   'person.upsert': 'crew',
   'person.level': 'crew',

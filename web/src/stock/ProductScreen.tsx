@@ -79,6 +79,7 @@ import { AnotherColour, ColourFact, ColourField, colourFrom } from './ProductCol
 import { PanelFact } from './PanelFact.tsx'
 import { AccessoriesCard } from './Accessories.tsx'
 import { ProductEarningsCard } from './Earnings.tsx'
+import { ConsumableCard } from './Consumables.tsx'
 import { caseLabel, RackCard, sizeFrom, SizeFields, sizeLabel, sizeTypedOf, suppliersOf, weightPowerLabel, whoseFrom, WhoseFields, whoseTypedOf } from './Racks.tsx'
 import { More } from '../MoreMenu.tsx'
 
@@ -168,6 +169,8 @@ export function ProductScreen({ view, id, part: asked, bare, inSheet }: { view: 
             {m.tracking === 'serialised' && <Items m={m} view={view} />}
             {m.tracking === 'serialised' && mayLabel && <ProductLabels m={m} view={view} />}
             <Counted m={m} w={w} />
+            {/* Used up on jobs (ADR 0285): counted kit such as tape and batteries, with the level to order more at. */}
+            <ConsumableCard key={`consumable-${m.id}`} view={view} m={m} />
           </>
         )}
         {part === 'cables' && (

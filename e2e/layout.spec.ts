@@ -41,7 +41,7 @@ test('on a phone a call is one line that opens on a tap, the picker narrows as y
     await person.getByRole('button', { name: 'Add person' }).click()
     await expect(person.getByLabel('First name')).toHaveValue('')
   }
-  await expect(office.getByRole('status')).toHaveText('Up to date')
+  await expect(office.locator('.conn')).toHaveText('Up to date')
 
   // A one-day call for one person, from the form behind "Add a role" on its job (ADR 0142), then along Crew's row.
   const ask = await askForCrewOn(office, await jobWithPhase(request, { name: `Layout check ${id}`, start: '2031-06-10' }))

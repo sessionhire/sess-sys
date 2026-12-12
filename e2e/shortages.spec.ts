@@ -171,3 +171,49 @@ test('a shortage hired in from the forecast: one sub-hire over the jobs it share
   await page.getByRole('searchbox', { name: 'Find a shortage' }).fill(id)
   await expect(pointe.locator('.shortage-draft')).toContainText(`from ${murt}, not sent yet`)
 })
+
+test('whoever runs the stock is warned on the bell, by a pop-up and on the list when a booked job goes short (ADR 0282)', async ({ browser, request }) => {
+  const id = Date.now().toString(36)
+  const day = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10)
+  const bulk = { department: 'lighting', category: 'Effects', tracking: 'bulk', isCase: false, notes: '', valueCents: null }
+  await push(request, id, [
+    ['place.upsert', { id: `bay-${id}`, name: `Bay ${id}`, notes: '' }],
+    ['model.create', { id: `fog-${id}`, name: `Fogger ${id}`, ...bulk }],
+    ['stock.set', { modelId: `fog-${id}`, placeId: `bay-${id}`, caseId: null, qty: 2 }],
+  ])
+
+  // Opened, and everything short so far seen, so what follows is news.
+  const page = await (await browser.newContext({ viewport: phoneSize })).newPage()
+  await page.goto('/#notifications')
+  await expect(page.locator('.conn')).toHaveText('Up to date')
+  await page.goto('/#stock')
+  await expect(page.locator('.conn')).toHaveText('Up to date')
+
+  // A confirmed job in three days needs four foggers of two: the day to order by has come.
+  await push(request, `${id}-b`, [
+    ['project.create', { id: `wake-${id}`, name: `Wake ${id}`, clientId: null, venueId: null, status: 'confirmed', notes: '', prepDays: 0, returnDays: 0 }],
+    ['phase.add', { id: `wake-show-${id}`, projectId: `wake-${id}`, name: 'Show', start: day(3), end: day(3), venueId: null, notes: '' }],
+    ['kit.add', { id: `k-${id}`, projectId: `wake-${id}`, phaseId: null, modelId: `fog-${id}`, qty: 4, subhireQty: 0, supplier: '', notes: '' }],
+  ])
+  const toast = page.locator('.toast', { hasText: new RegExp(`Fogger ${id}|products short`) })
+  await expect(toast).toBeVisible({ timeout: 15_000 })
+  await expect(page.locator('a.notices-button')).toHaveAttribute('aria-label', /Notifications, \d+ new/)
+  await page.waitForTimeout(400) // the pop-up's rise, for the picture
+  await page.screenshot(shot('shortages-warned-toast'))
+  await toast.getByRole('button', { name: /Dismiss/ }).click()
+
+  // The list has it, marked new, and opening it has seen it.
+  await page.goto('/#notifications')
+  const card = page.getByRole('region', { name: 'Kit to hire in' })
+  const row = card.locator('.row', { hasText: `Fogger ${id}` })
+  await expect(row).toContainText(`Order 2 × Fogger ${id} now`)
+  await expect(row).toContainText(`for Wake ${id}`)
+  await expect(row.locator('.new-mark')).toHaveText(/New/)
+  await expect(page.locator('.toast')).toHaveCount(0)
+  await card.evaluate((el) => el.scrollIntoView({ block: 'center' }))
+  await page.screenshot(shot('shortages-warned-list'))
+
+  // Hired in on the job's kit, it's no longer short, and the card lets it go.
+  await push(request, `${id}-c`, [['kit.update', { id: `k-${id}`, subhireQty: 2, supplier: `Smoke Co ${id}` }]])
+  await expect(card.locator('.row', { hasText: `Fogger ${id}` })).toHaveCount(0)
+})
