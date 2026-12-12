@@ -72,7 +72,7 @@ test('staff who also work jobs find their own bookings feed under You', async ({
   await form.getByLabel('Email').fill('Ciara@SessionHire.com')
   await form.getByLabel('Type').selectOption('Staff')
   await form.getByRole('button', { name: 'Add person' }).click()
-  await expect(page.getByRole('status')).toHaveText('Up to date')
+  await expect(page.locator('.conn')).toHaveText('Up to date')
 
   await page.goto('/#me')
   await expect(card).toBeVisible()
