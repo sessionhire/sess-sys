@@ -5,8 +5,30 @@ import { zplCableBarcodeFits, zplCableLabels, zplGraphic, zplLabel, zplIsLabels,
 describe('labels for the label printer', () => {
   it('sizes each layout in 300 dpi dots', () => {
     expect(zplLabel({ number: 'SH-000123' }, 'wide')).toMatch(/^\^XA\^CI28\^PW591\^LL295\^LH0,0\n/)
+    expect(zplLabel({ number: 'SH-000123' }, 'kit')).toContain('^PW673^LL378')
     expect(zplLabel({ number: 'SH-000123' }, 'long')).toContain('^PW1181^LL295')
     expect(zplLabel({ number: 'SH-000123' }, 'square')).toContain('^PW295^LL295')
+  })
+
+  it('gives a long name three lines and bigger type on the 57 × 32 mm label, the usual one, all inside the label', () => {
+    const name = 'Shure Axient Digital AD4Q four channel wireless receiver 470 to 636 MHz'
+    const z = zplLabel({ number: 'SH-000123', caption: name, code: 'AD4Q-A' }, 'kit')
+    const fields = [...z.matchAll(/\^FO(\d+),(\d+)\^A0N,(\d+),\d+\^FH\^FD([^^]*)\^FS/g)].map((m) => ({ x: +m[1]!, y: +m[2]!, h: +m[3]!, text: m[4]! }))
+    // The number, the company's name, three lines of the product's, the stock code.
+    expect(fields.map((f) => f.text)[0]).toBe('SH-000123')
+    expect(fields).toHaveLength(6)
+    expect(fields[2]!.text + ' ' + fields[3]!.text).toBe(name.slice(0, (fields[2]!.text + ' ' + fields[3]!.text).length))
+    expect(fields[5]!.text).toBe('AD4Q-A')
+    // Bigger than the 50 × 25 mm label's: the number 5 mm high and the words 3 mm.
+    expect(fields[0]!.h).toBe(59)
+    expect(fields[2]!.h).toBe(35)
+    // Nothing below the label's foot, and no line on top of the one before.
+    for (const [i, f] of fields.entries()) {
+      expect(f.y + f.h).toBeLessThanOrEqual(378)
+      if (i) expect(f.y).toBeGreaterThanOrEqual(fields[i - 1]!.y + fields[i - 1]!.h)
+    }
+    // A short name still takes one line.
+    expect(zplLabel({ number: 'SH-000123', caption: 'd&b Y10P' }, 'kit')).toContain('^FDd&b Y10P^FS')
   })
 
   it('draws the QR code from the number, at the most error correction, and prints it once', () => {

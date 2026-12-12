@@ -61,6 +61,15 @@
 .label .words { display: grid; min-width: 0; }
 .label b { font-size: 3.8mm; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .label small { font-size: 2.4mm; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* The usual kit label: the same code, the number and the words in bigger type, and a long name over as many as three lines. */
+.label.kit { width: 57mm; height: 32mm; }
+.label.kit .qr { width: 21mm; height: 21mm; }
+.label.kit .words { gap: .6mm; }
+.label.kit b { font-size: 5mm; line-height: 1; }
+.label.kit b.long-number { font-size: 4.2mm; }
+.label.kit small { font-size: 3mm; }
+.label.kit .caption { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; line-height: 1.15; overflow-wrap: anywhere; }
+.label.kit .words > .logo { height: 3.2mm; max-width: 30mm; }
 .label.wide { width: 50mm; height: 25mm; }
 .label.wide .qr { width: 21mm; height: 21mm; }
 /* 100 × 25 mm (Colly, 12 November): the same QR code, the rest of the width for type that reads across a warehouse. */

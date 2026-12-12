@@ -99,7 +99,7 @@ test("a product's codes are set aside, printed, and put on items with no questio
   const print = page.getByRole('region', { name: 'On another printer' })
   const preview = print.getByLabel('Preview').locator('.label')
   await expect(preview.locator('b')).toHaveText([`${code}-001`, `${code}-002`, `${code}-003`])
-  for (const layout of ['Label printer, 25 × 25 mm', 'Label printer, 100 × 25 mm, bigger type', 'A4 sheets of 65, 38 × 21 mm', 'Label printer, 50 × 25 mm']) {
+  for (const layout of ['Label printer, 57 × 32 mm', 'Label printer, 25 × 25 mm', 'Label printer, 100 × 25 mm, bigger type', 'A4 sheets of 65, 38 × 21 mm', 'Label printer, 50 × 25 mm']) {
     await print.getByRole('radio', { name: layout }).check()
     await fits(preview.first())
     expect(await readQr(preview.nth(1))).toBe(`${code}-002`)

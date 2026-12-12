@@ -28,7 +28,7 @@ function savedLayout(): ZplLayout {
   } catch {
     // Storage blocked: the first size, then.
   }
-  return 'wide'
+  return 'kit'
 }
 
 /** Labels a job: small enough that the printer starts on the first while the rest are on their way. */

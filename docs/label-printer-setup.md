@@ -37,7 +37,11 @@ astray, make a new one: that stops the old password working.
 **Labels and ribbon for it** are smaller than a ZT411's: label rolls up to
 127 mm across on a 25 mm core (12.7 mm also fits), and ribbon in 74 m or
 300 m rolls. White polyester labels with a full resin ribbon, die-cut
-50 × 25, 100 × 25 or 25 × 25 mm, as the app prints.
+57 × 32 mm for most kit (the size the app starts on: room for a long name
+and bigger type), 25 × 25 mm for small things such as microphones and
+adapters, and 50 × 25 or 100 × 25 mm, which cable labels also use. The size
+is picked beside Print, and each phone or computer remembers the one it
+used last. Change the roll, pick its size, and calibrate (step 1).
 
 ## 1. Unbox, load and calibrate
 

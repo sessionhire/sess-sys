@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.353.0',
+    date: '2026-12-12',
+    title: 'A bigger label for most kit: 57 × 32 mm',
+    what: "Kit labels now start on a bigger label, 57 × 32 mm, on the label printer and on any other printer. The number is in bigger type, so are the words, and a long product name runs over as many as three lines where it used to be cut after one or two. The QR code is the size it was, with its clear border. The 25 × 25 mm label is still there for small things like microphones and adapters, and 50 × 25 and 100 × 25 mm too. A phone or computer that has already printed labels keeps the size it used last, so pick 57 × 32 mm there once. Cable labels are still 50 × 25 and 100 × 25 mm, so they need their own roll.",
+    prs: [621],
+    adrs: [178],
+  },
+  {
     version: '1.352.1',
     date: '2026-12-12',
     title: 'Label printing, tidied and made safer',
