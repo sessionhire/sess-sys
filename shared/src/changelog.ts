@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.356.0',
+    date: '2026-12-12',
+    title: 'The stocktake card says how many labels are still needed',
+    what: 'The Stocktake card on the Counting page now says how many numbered items have no label yet, how many labels are already set aside for them, and so how many are still to make. Each department shows how many it has to go, and a By product list gives the number for every product, most first. Type how many labels are on one of your rolls and it says how many rolls that is; the number is kept on that device.',
+    prs: [624],
+    adrs: [177],
+  },
+  {
     version: '1.355.0',
     date: '2026-12-12',
     title: 'A scan is enough to put a product label on',

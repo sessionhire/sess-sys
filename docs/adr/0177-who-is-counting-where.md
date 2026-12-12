@@ -56,3 +56,19 @@ that.
   phone has signal, or not at all if it finishes first.
 - Two counts of one place still happen when someone chooses to; each is
   kept, as before.
+
+## Labels still needed (12 December 2026)
+
+Asked for by Colly, 12 December 2026 (fix 10 of the labelling review). The
+card said how much numbered kit had its label, but not how many labels were
+still to make, so rolls and ribbon could not be ordered with confidence. It
+now has **Labels still needed**: how many numbered items have no label, how
+many of their products' own labels are set aside and not on an item yet,
+and the difference. Each department's line says how many it has to go, and
+a By product list gives each product's number, most first, with a link to
+the product.
+
+How many rolls that is depends on the roll, which differs by label size and
+supplier, so the app does not assume one: the person types how many labels
+are on a roll of theirs, kept on that device, and the card does the sum.
+Spoilt labels and reprints are not counted in, and the card says so.
