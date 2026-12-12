@@ -201,6 +201,8 @@ export function StockViews({ view, current }: { view: View; current: string }) {
         { key: 'subhire', href: '#stock/subhire', label: 'Sub-hire', count: count(subhireLate) },
         // What booked jobs need more of than we have, and the day to order it by (ADR 0280): beside the sub-hire it leads to.
         { key: 'shortages', href: '#stock/shortages', label: 'Shortages', count: count(orderNow) },
+        // Whether to buy what we keep hiring in (ADR 0283): money's, beside the shortages that lead to it.
+        ...(mayMoney ? [{ key: 'buy-or-hire', href: '#stock/buy-or-hire', label: 'Buy or hire' }] : []),
         { key: 'buy', href: '#stock/buy', label: 'Purchase list' },
         // Anyone adds products (ADR 0203); whoever runs the stock sees how many others added are waiting to be looked over.
         { key: 'add', href: '#stock/add', label: 'Add products', count: count(view.warehouse.models.filter((m) => m.toCheck && !m.mistake).length) },

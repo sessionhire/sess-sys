@@ -98,6 +98,7 @@ import { registerQuoteEmailRoutes } from './finance/email-routes.ts'
 import { QuoteWatch } from './finance/quote-watch.ts'
 import { registerAcceptRoutes } from './finance/accept-routes.ts'
 import { registerEarningsRoutes } from './finance/earnings.ts'
+import { registerHiredInRoutes } from './finance/hired-in.ts'
 import { registerDamageRoutes } from './finance/damage.ts'
 import { registerDamageEmailRoutes } from './finance/damage-email.ts'
 import { registerOrderRoutes } from './subhire/order-pdf.ts'
@@ -816,6 +817,7 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   registerAcceptRoutes(app, db, { onChange: () => void poke(), logo: () => readLogo(db.reads, documents) })
   // What each product has earned from hire (ADR 0249), for whoever sees money.
   registerEarningsRoutes(app, { db })
+  registerHiredInRoutes(app, { db })
   // A job's damage and loss statement as a PDF (ADR 0252), for whoever sees money.
   registerDamageRoutes(app, { db, files: documents, logo: () => readLogo(db.reads, documents) })
   registerDamageEmailRoutes(app, { db, mailbox, files: documents, onChange: () => void poke(), logo: () => readLogo(db.reads, documents) })

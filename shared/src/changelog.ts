@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.360.0',
+    date: '2026-12-12',
+    title: 'Buy or hire: what we keep hiring in',
+    what: "Stock has a new Buy or hire page, for whoever sees money. It lists every product hired in during the last 12 months or short ahead, how often and how many at once, what we paid suppliers for it (or, from before the app's own orders, what clients were charged for it), and what buying enough of our own would cost. Each says whether it's worth buying, worth weighing up or best kept hired in, with how long buying would take to pay for itself, and Ask to buy puts it on the purchase list with the reason.",
+    prs: [627],
+    adrs: [283],
+  },
+  {
     version: '1.359.0',
     date: '2026-12-12',
     title: 'Warned when kit goes short',

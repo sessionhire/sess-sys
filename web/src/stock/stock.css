@@ -629,3 +629,11 @@ body.native-scan-out #root { position: fixed; inset: 0; overflow-y: auto; oversc
 .shortages .shortage-draft { margin: 0; font-size: var(--text-hint); }
 .shortages .shortage-row .actions { display: flex; gap: var(--ds-space-2); }
 .shortages .hire-in { padding-top: var(--ds-space-2); border-top: 1px solid var(--line); }
+
+/* Stock › Buy or hire (ADR 0283): a row a product, its advice beside its name, the sums under it. */
+.buy-or-hire .buy-or-hire-list { margin: 0; padding: 0; list-style: none; display: grid; }
+.buy-or-hire .buy-or-hire-row { padding: var(--ds-space-3) 0; border-top: 1px solid var(--line); display: grid; gap: var(--ds-space-1); }
+.buy-or-hire .buy-or-hire-row:first-child { border-top: 0; }
+.buy-or-hire .buy-or-hire-row p { margin: 0; color: var(--muted); }
+.buy-or-hire .buy-or-hire-row .verdict { color: var(--ink); font-weight: 600; }
+.buy-or-hire .buy-or-hire-row .actions { display: flex; flex-wrap: wrap; gap: var(--ds-space-2); margin-top: var(--ds-space-1); }
