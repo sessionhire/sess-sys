@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.357.0',
+    date: '2026-12-12',
+    title: 'Shortages: what to hire in, and by when',
+    what: 'Stock has a new Shortages page. It lists every product that booked jobs need more of than we have on the same days, adds the jobs up so the number is how many to hire in, and gives a day to order it by: a week before the first day it is short. They are grouped as Order now, Order in the next fortnight and Later, with a row of the next twelve weeks under each showing which weeks are short. Products that would only be short if enquiries go ahead are listed apart, and each row opens the jobs on its short days. Stock counts how many are to order now.',
+    prs: [625],
+    adrs: [280],
+  },
+  {
     version: '1.356.0',
     date: '2026-12-12',
     title: 'The stocktake card says how many labels are still needed',

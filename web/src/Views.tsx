@@ -17,8 +17,8 @@
  * edge with nothing to say so (audit P2 23).
  */
 
-import { standing, subhireRows, toFinish, type View } from '@sh/shared'
-import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { shortages, standing, subhireRows, toFinish, toOrderNow, type View } from '@sh/shared'
+import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { RailContext } from './foot.tsx'
 import { useMoreEdges } from './more.tsx'
@@ -168,6 +168,8 @@ export function StockViews({ view, current }: { view: View; current: string }) {
   const count = (n: number) => (mayStock ? n : 0)
   // Sub-hire that's late (ADR 0256): not ordered, in, out or back by its day.
   const subhireLate = subhireRows(view.subhire, view.jobs, today).filter((r) => r.late).length
+  // Kit to hire in whose day to order by has come (ADR 0280).
+  const orderNow = useMemo(() => toOrderNow(shortages(view.kit, today)), [view.kit, today])
   // Vehicles whose road checks have run out: they can't be booked until someone updates them (ADR 0047).
   const vehicles = new Set(view.vehicles.reminders.filter((r) => r.ranOut && r.kind !== 'service').map((r) => r.vehicle.id)).size
   return (
@@ -196,6 +198,8 @@ export function StockViews({ view, current }: { view: View; current: string }) {
         { key: 'suppliers', href: '#stock/suppliers', label: 'Suppliers' },
         // Every job's hire from every supplier, by where it's at (ADR 0256): what's late counted, for whoever runs the stock.
         { key: 'subhire', href: '#stock/subhire', label: 'Sub-hire', count: count(subhireLate) },
+        // What booked jobs need more of than we have, and the day to order it by (ADR 0280): beside the sub-hire it leads to.
+        { key: 'shortages', href: '#stock/shortages', label: 'Shortages', count: count(orderNow) },
         { key: 'buy', href: '#stock/buy', label: 'Purchase list' },
         // Anyone adds products (ADR 0203); whoever runs the stock sees how many others added are waiting to be looked over.
         { key: 'add', href: '#stock/add', label: 'Add products', count: count(view.warehouse.models.filter((m) => m.toCheck && !m.mistake).length) },

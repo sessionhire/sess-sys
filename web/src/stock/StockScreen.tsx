@@ -38,6 +38,7 @@ import { glideTo } from '../glide.ts'
 import { useWindowed } from '../windowed.ts'
 import { ListTools, PillGroup, useListChoices } from '../ListTools.tsx'
 import { Beside, JobStatusPill, Top, useHash } from '../jobs/common.tsx'
+import { ShortagesScreen } from './Shortages.tsx'
 import { productName } from '../jobs/Kit.tsx'
 import { Pending } from '../StatusPill.tsx'
 import { useAccess } from '../role.ts'
@@ -99,7 +100,8 @@ import { SearchField } from '../SearchField.tsx'
  * (#stock/earnings, ADR 0249), the products' categories, each renamed on every product in it (#stock/categories, ADR 0265), and the purchase list
  * (#stock/buy, each request on #stock/buy/<id>, a list brought in at #stock/buy/bring-in; ADR 0077); the suppliers we hire kit in
  * from (#stock/suppliers, each on #stock/suppliers/<id>, or ~<name> for a name with no details yet; ADR 0253), and every job's sub-hire
- * by where it's at (#stock/subhire, ADR 0256), with each sub-hire over several shows on #stock/subhire/<id> (ADR 0258).
+ * by where it's at (#stock/subhire, ADR 0256), with each sub-hire over several shows on #stock/subhire/<id> (ADR 0258), and the
+ * shortage forecast, what to hire in and by when (#stock/shortages, ADR 0280).
  * The stock list is brought in at #stock/import (ADR 0026).
  * Everything works with no signal and syncs later, like the rest of the app.
  */
@@ -126,6 +128,7 @@ export function StockScreen() {
   if (hash === '#stock/buy') return <PurchasesScreen view={view} />
   if (hash === '#stock/suppliers') return <SuppliersScreen view={view} />
   if (hash === '#stock/subhire') return <SubhireOverviewScreen view={view} />
+  if (hash === '#stock/shortages') return <ShortagesScreen view={view} />
   const [, long] = /^#stock\/subhire\/(.+)$/.exec(hash) ?? []
   if (long) return <LongSubhireScreen view={view} id={decodeURIComponent(long)} />
   if (hash === '#stock/buy/bring-in') return <BringInPurchasesScreen view={view} />
@@ -647,6 +650,12 @@ function ShortKit({ view }: { view: View }) {
           <h3 className="group">{listHeading('Later, or not confirmed yet', rest.length)}</h3>
           {lines(rest)}
         </>
+      )}
+      {/* The same added up by product, with the day to order each by (ADR 0280). */}
+      {short.length > 0 && (
+        <p>
+          <a href="#stock/shortages">What to hire in, and by when</a>
+        </p>
       )}
     </section>
   )

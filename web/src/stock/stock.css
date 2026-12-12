@@ -567,6 +567,31 @@ body.native-scan-out #root { position: fixed; inset: 0; overflow-y: auto; oversc
 .subhire-overview .spend-list li:first-child { border-top: 0; padding-top: 0; }
 .subhire-overview .spend-list .amount { font-variant-numeric: tabular-nums; white-space: nowrap; }
 
+/* Stock › Shortages (ADR 0280): each product a row; under it the weeks ahead, short in the warning colour with its number,
+   what only enquiries would make short dashed in the not-yet grey, enough left quiet (charts.md). */
+.shortages .shortage-figure { margin: 0 0 var(--ds-space-2); font-weight: 600; }
+.shortages .shortage-group + .shortage-group { margin-top: var(--ds-space-4); }
+.shortages .shortage-list { margin: 0; padding: 0; list-style: none; display: grid; }
+.shortages .shortage-list > li { padding: var(--ds-space-3) 0; border-top: 1px solid var(--line); }
+.shortages .shortage-list > li:first-child { border-top: 0; }
+.shortages .shortage-row { display: grid; gap: var(--ds-space-2); min-width: 0; }
+.shortages .shortage-head { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--ds-space-3); }
+.shortages .shortage-head > div:first-child { min-width: 0; overflow-wrap: anywhere; }
+.shortages .shortage-head p { margin: 0; font-size: var(--text-hint); }
+.shortages .shortage-head p.late { color: var(--warn); font-weight: 600; }
+.shortages .shortage-more { margin: 0; font-size: var(--text-hint); }
+.shortages .shortage-jobs summary { cursor: pointer; font-size: var(--text-hint); }
+.shortages .shortage-jobs ul { margin: var(--ds-space-2) 0 0; padding: 0; list-style: none; display: grid; gap: var(--ds-space-2); }
+.shortages .week-strip { display: flex; align-items: flex-start; gap: var(--ds-space-2); }
+.shortages .week-strip ol { flex: 1; min-width: 0; max-width: 36rem; margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: var(--ds-space-half); }
+.shortages .week-strip li { display: grid; gap: var(--ds-space-half); min-width: 0; }
+.shortages .week-strip .cell { display: grid; place-items: center; height: var(--ds-space-5); border-radius: 4px; font-size: var(--text-small); font-variant-numeric: tabular-nums; font-weight: 600; }
+.shortages .week-strip .enough .cell { box-shadow: inset 0 -2px 0 var(--ds-chart-grid); }
+.shortages .week-strip .short .cell { background: var(--ds-warn); color: var(--ds-warn-on); }
+.shortages .week-strip .pencilled .cell { border: 1px dashed var(--ds-chart-pending); color: var(--muted); }
+.shortages .week-strip .tick { font-size: var(--text-hint); color: var(--muted); white-space: nowrap; overflow: visible; width: 0; }
+.shortages .week-strip .after { font-size: var(--text-hint); white-space: nowrap; padding-top: var(--ds-space-1); }
+
 /* Stock › Categories (ADR 0265): the name and its counts open the catalogue on it; Rename sits at the side. */
 .categories .category-row > a { flex: 1; min-width: 0; color: inherit; text-decoration: none; }
 .categories .category-row .ways { color: var(--muted); }
