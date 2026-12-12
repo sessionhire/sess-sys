@@ -32,7 +32,7 @@ export const CHANGELOG: readonly Release[] = [
     date: '2026-12-12',
     title: 'One press prints a product’s labels',
     what: "On a product's Items tab, when the label printer is connected, the button under How many labels now reads Print 12 labels: one press sets the codes aside and prints them, where it took four presses and a trip to another screen. A number bigger than the product could want is still said back first. Once they've printed, the button is replaced by Set aside more codes, so a second press can't print the same labels again under new codes, and the line under it says how many the printer says came out. Set aside without printing is still there beside it, and with no label printer connected the card works as before.",
-    prs: [0],
+    prs: [618],
     adrs: [195, 279],
   },
   {
