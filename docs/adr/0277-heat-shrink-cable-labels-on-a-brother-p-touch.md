@@ -117,3 +117,19 @@ The printer bought is the PT-P900W, so the apps let go of Bluetooth (the labelli
 - **One address for every phone.** The printer's address is a setting of the company's (`cables.printer`, for anyone who
   may print labels), typed once where it is first needed. An address typed on a phone before this is still used there
   until one is kept for all.
+
+## 12 December 2026: by Brother's reference where the first build guessed
+
+From the labelling review (step 4), each against the P900 series raster reference:
+
+- **Tape goes to a P900W as 00h in the print information,** whatever the status called the cassette (01h laminated,
+  03h non-laminated, 14h Flexible ID). The first build sent the status's own byte back with "check the kind" set,
+  which the reference's table does not list for tape. The kind is now left unchecked for tape on a P900: the width
+  still guards the dots, and a printer that reads the byte otherwise cannot refuse a good cassette over it. Tubes are
+  the same byte in both places and stay checked.
+- **More cassettes are known.** Non-laminated, fabric and Flexible ID cassettes are TZe tape under another name and
+  print as tape. Brother's ready-cut flag labels (FLe, 13h) are named and turned away, since they need their own
+  layout.
+- **"End of media" is read.** A cassette that runs out part way is said in those words, with how many labels the
+  printer had reported done, so the rest can be printed without counting. The same count is given when the printer
+  stops for any other reason part way.

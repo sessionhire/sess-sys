@@ -56,6 +56,13 @@ export interface PtouchTape {
 
 /** What the printer says of a laminated TZe tape and of each kind of heat-shrink tube. */
 const MEDIA: Record<TapeKind, number> = { tape: 0x01, tube: 0x11, tube3: 0x17 }
+/**
+ * The other cassettes that print as tape does, each a TZe tape of the same widths under another name: non-laminated
+ * (03h), fabric (04h) and Flexible ID, which is made for wrapping round cables (14h).
+ */
+const TAPE_LIKE: readonly number[] = [0x03, 0x04, 0x14]
+/** Brother's ready-cut flag labels (FLe, 13h): cut to their own size, with their own layout, so not printed from here. */
+const FLAG_LABELS = 0x13
 
 const NAMES: Record<TapeKind, (mm: number) => string> = {
   tube: (mm) => `Heat-shrink tube ${mm.toFixed(1)} mm (2:1)`,
@@ -215,16 +222,18 @@ export interface PtouchStatus {
   model: PtouchModelId
 }
 
-export type PtouchProblem = 'empty' | 'jam' | 'battery' | 'wrong' | 'cover' | 'hot' | 'unknown'
+export type PtouchProblem = 'empty' | 'ended' | 'jam' | 'battery' | 'wrong' | 'cover' | 'hot' | 'flags' | 'unknown'
 
 /** Each problem in the crew's words, with what to do. */
 export const PTOUCH_PROBLEMS: Record<PtouchProblem, string> = {
   empty: 'No tape or tube in the printer. Put a cassette in and try again.',
+  ended: 'The tape or tube has run out. Put a new cassette in, then print the labels that didn’t come out.',
   jam: 'The cutter has jammed. Open the cover, clear it and try again.',
   battery: 'The printer’s battery is low. Charge it or plug it in.',
   wrong: 'The cassette in the printer isn’t the one picked. Pick the one that’s in it, or change the cassette.',
   cover: 'The printer’s cover is open. Close it and try again.',
   hot: 'The printer is too hot. Let it cool for a few minutes.',
+  flags: 'The cassette in the printer is Brother’s ready-cut flag labels (FLe), which aren’t printed from here. Put in a TZe tape or an HSe tube.',
   unknown: 'The printer has a cassette it doesn’t know. Use a Brother TZe tape or HSe tube.',
 }
 
@@ -239,11 +248,14 @@ export function readPtouchStatus(bytes: Uint8Array): PtouchStatus | undefined {
   const kind = bytes[11]!
   const problems: PtouchProblem[] = []
   if (e1 & 0x01 || kind === 0) problems.push('empty')
+  // The cassette ran out part way: the label it was on didn't finish.
+  if (e1 & 0x02) problems.push('ended')
   if (e1 & 0x04) problems.push('jam')
   if (e1 & 0x08) problems.push('battery')
   if (e2 & 0x01) problems.push('wrong')
   if (e2 & 0x10) problems.push('cover')
   if (e2 & 0x20) problems.push('hot')
+  if (kind === FLAG_LABELS) problems.push('flags')
   if (kind === 0xff) problems.push('unknown')
   return { problems: [...new Set(problems)], tape: tapeFromMedia(kind, width, model), media: { kind, width }, type: bytes[18]!, model }
 }
@@ -254,7 +266,7 @@ export function readPtouchStatus(bytes: Uint8Array): PtouchStatus | undefined {
  * reference gives a 2:1 tube's width rounded: 9 for the 8.8 mm, 24 for the 23.6 mm).
  */
 export function tapeFromMedia(kind: number, width: number, model: PtouchModelId = 'p900w'): PtouchTape | undefined {
-  const of = (Object.keys(MEDIA) as TapeKind[]).find((k) => MEDIA[k] === kind) ?? (kind === 0x03 ? 'tape' : undefined)
+  const of = (Object.keys(MEDIA) as TapeKind[]).find((k) => MEDIA[k] === kind) ?? (TAPE_LIKE.includes(kind) ? 'tape' : undefined)
   if (!of || !width) return undefined
   const near = ptouchTapes(model)
     .filter((t) => t.kind === of)
@@ -288,10 +300,15 @@ export function ptouchJob(labels: readonly PtouchDots[], job: PtouchJob): Uint8A
   const margin = Math.max(14, Math.min(Math.round(127 * model.dpmm), Math.round(job.margin ?? 2 * model.dpmm)))
   labels.forEach((dots, page) => {
     const lines = dots.width
-    // Valid: kind, width and length when the printer told us its cassette, so it checks it; otherwise only "recover".
-    const valid = job.media ? 0x02 | 0x04 | 0x08 | 0x80 : 0x80
-    // The P900 reference has tape as 00h here (01h in its status); the E550W's, 01h.
-    const kind = job.media?.kind ?? (job.tape.kind === 'tape' && model.id === 'p900w' ? 0x00 : MEDIA[job.tape.kind])
+    // The P900 reference has tape as 00h here, whatever its status called the cassette (01h laminated, 03h, 14h…); the
+    // E550W's has it as the status does. A tube is the same in both.
+    const p900Tape = job.tape.kind === 'tape' && model.id === 'p900w'
+    const kind = p900Tape ? 0x00 : (job.media?.kind ?? MEDIA[job.tape.kind])
+    // Valid: width and length when the printer told us its cassette, so it checks it, and the kind too where what
+    // goes here is the status's own byte. For tape on a P900 the kind isn't given to be checked: the width guards the
+    // dots, and a printer that reads 00h otherwise than its reference says can't then refuse a good cassette.
+    // With no status, only "recover".
+    const valid = job.media ? (p900Tape ? 0x04 | 0x08 | 0x80 : 0x02 | 0x04 | 0x08 | 0x80) : 0x80
     const width = job.media?.width ?? Math.round(job.tape.mm)
     out.push(0x1b, 0x69, 0x61, 0x01) // raster mode
     out.push(0x1b, 0x69, 0x7a, valid, kind, width, 0x00, lines & 0xff, (lines >> 8) & 0xff, (lines >> 16) & 0xff, (lines >> 24) & 0xff, page === 0 ? 0 : 1, 0)

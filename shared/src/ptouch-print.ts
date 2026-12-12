@@ -25,8 +25,11 @@ export interface PtouchLink {
   close(): Promise<void>
 }
 
-/** How a print went: done, or what stopped it in the crew's words; and the cassette the printer said it has, when it did. */
-export type PtouchOutcome = { ok: true; loaded?: PtouchTape } | { ok: false; words: string; loaded?: PtouchTape }
+/**
+ * How a print went: done, or what stopped it in the crew's words, with how many labels the printer said were done
+ * before it stopped when any were; and the cassette the printer said it has, when it did.
+ */
+export type PtouchOutcome = { ok: true; loaded?: PtouchTape } | { ok: false; words: string; loaded?: PtouchTape; printed?: number }
 
 export interface PtouchPrintOptions {
   /** What to say when it can't be opened; by default, to check it's on and reachable. */
@@ -78,12 +81,13 @@ export async function ptouchPrint(
     while (done < labels.length) {
       // A label on a tube prints at 30 mm a second; a minute without a word means something is wrong.
       const s = await nextStatus(link, 60_000)
-      if (!s) return { ok: false, words: `${name} stopped answering. Check what it printed.`, loaded: before.tape }
+      if (!s) return { ok: false, words: `${name} stopped answering. Check what it printed.`, loaded: before.tape, printed: done }
       if (s.type === 0x02 || s.problems.length)
         return {
           ok: false,
           words: s.problems.length ? PTOUCH_PROBLEMS[s.problems[0]!] : 'The printer stopped with a problem. Look at its lights, open and close its lid, and try again.',
-          loaded: s.tape,
+          loaded: s.tape ?? before.tape,
+          printed: done,
         }
       if (s.type === 0x01) done++
     }
@@ -109,4 +113,4 @@ export function unpackDots({ width, height, bits }: { width: number; height: num
 }
 
 /** What a print through the relay answers: the cassette as its id. */
-export type PtouchRelayPrinted = { ok: true; loaded?: string } | { ok: false; words: string; loaded?: string }
+export type PtouchRelayPrinted = { ok: true; loaded?: string } | { ok: false; words: string; loaded?: string; printed?: number }

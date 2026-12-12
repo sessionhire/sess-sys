@@ -13,6 +13,8 @@ export class FakeP900w {
   readonly printed: number[] = []
   /** The cassette in it: width in mm as its status gives it, and kind (0x11 a 2:1 tube, 0x01 tape, 0 none). */
   media = { width: 9, kind: 0x11 }
+  /** How many labels are left on the cassette, when it's to run out part way: the next one after stops with "end of media". */
+  left = Infinity
   private srv: Server
   private sockets = new Set<Socket>()
   port = 0
@@ -58,8 +60,11 @@ export class FakeP900w {
             lines++
             i += 3 + n
           } else if (b === 0x0c || b === 0x1a) {
-            this.printed.push(lines)
-            socket.write(this.status(0x01))
+            if (this.printed.length >= this.left) socket.write(this.status(0x02, 0x02))
+            else {
+              this.printed.push(lines)
+              socket.write(this.status(0x01))
+            }
             i++
           } else i++
         }
@@ -68,10 +73,11 @@ export class FakeP900w {
     })
   }
 
-  /** Its status: 0 an answer, 1 printing done. */
-  status(type: number): Buffer {
+  /** Its status: 0 an answer, 1 printing done, 2 an error, with the first error byte (02h the cassette ran out). */
+  status(type: number, error = 0): Buffer {
     const s = Buffer.alloc(32)
     s.set([0x80, 0x20, 0x42, 0x30, 0x6f])
+    s[8] = error
     s[10] = this.media.width
     s[11] = this.media.kind
     s[18] = type

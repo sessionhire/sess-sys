@@ -339,7 +339,8 @@ export function PtouchPrint({
       setResult({ ok: false, words: `${out.words} The labels are now made for the ${out.loaded.name.toLowerCase()}. Check them and print again.` })
       return
     }
-    setResult({ ok: false, words: out.words })
+    // Stopped part way: how many the printer said were done, so the rest can be printed without counting.
+    setResult({ ok: false, words: out.printed ? `${out.words} ${out.printed} of the ${run.length} printed.` : out.words })
   }
 
   const none = () =>

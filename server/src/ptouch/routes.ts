@@ -171,7 +171,7 @@ export function registerPtouchRelayRoutes(app: FastifyInstance, { db, ...options
         )
         return out.ok
           ? { ok: true, ...(out.loaded ? { loaded: out.loaded.id } : {}) }
-          : { ok: false, words: out.words, ...(out.loaded ? { loaded: out.loaded.id } : {}) }
+          : { ok: false, words: out.words, ...(out.loaded ? { loaded: out.loaded.id } : {}), ...(out.printed ? { printed: out.printed } : {}) }
       } catch (e) {
         if (e instanceof RelayAway) return { ok: false, words: e.message }
         throw e
