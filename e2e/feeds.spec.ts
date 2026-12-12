@@ -16,14 +16,14 @@ const FEED = new RegExp(`^http://localhost:${process.env.E2E_PORT ?? '3099'}/cal
 test('the office copies a freelancer their calendar address, the same one their page gives', async ({ browser }) => {
   const office = await (await browser.newContext({ viewport: phoneSize, permissions: ['clipboard-read', 'clipboard-write'] })).newPage()
   await office.goto('/#crew/people')
-  await expect(office.getByRole('status')).toHaveText('Up to date')
+  await expect(office.locator('.conn')).toHaveText('Up to date')
 
   await office.getByRole('button', { name: 'New person' }).click()
   const form = office.locator('form').filter({ has: office.getByRole('button', { name: 'Add person' }) })
   await fillName(form, 'Orla Murphy')
   await form.getByLabel('Mobile').fill('+353 86 765 4321')
   await form.getByRole('button', { name: 'Add person' }).click()
-  await expect(office.getByRole('status')).toHaveText('Up to date')
+  await expect(office.locator('.conn')).toHaveText('Up to date')
   await office.getByRole('region', { name: 'People' }).getByRole('link', { name: /^Orla Murphy/ }).click()
   await office.getByRole('tab', { name: /^Their link/ }).click()
 
