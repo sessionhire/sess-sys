@@ -13,6 +13,9 @@ const unique = () => Math.random().toString(36).slice(2, 8)
 test('pops up a change someone else made to a job you made, counts it on the bell, and lists it', async ({ page, request }) => {
   // Proves: another device's change to this device's job is news here within a sync, the pop-up's Open goes to the job, and opening the list reads it.
   const name = `Notice Gig ${unique()}`
+  // The list opened first, so any shortage warning other tests left on the shared server (ADR 0282) is seen, not counted.
+  await page.goto('/#notifications')
+  await expect(page.locator('.conn')).toHaveText('Up to date')
   await page.goto('/#jobs')
   // New job is on the title's line, its form behind it (Colly, 10 November 2026).
   await page.getByRole('button', { name: 'New', exact: true }).click()

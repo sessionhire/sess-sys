@@ -921,8 +921,8 @@ button[aria-busy='true']:not(.who, .past-job, .personas button) > :is(.icon, .ne
 .toast-dismiss { position: absolute; inset-block-start: var(--ds-space-1); inset-inline-end: var(--ds-space-1); color: var(--muted); background: transparent; border-color: transparent; }
 /* The list: the History tab's rows, a new one marked in words beside a dot of the accent. */
 .notices .card > button { justify-self: start; }
-.notice .new-mark { display: inline-flex; align-items: center; gap: var(--ds-space-1); margin-right: var(--ds-space-2); color: var(--accent-ink); font-size: var(--text-hint); font-weight: 700; }
-.notice .new-mark .dot { width: 8px; height: 8px; border-radius: var(--radius-full); background: var(--accent-fill); }
+.notice .new-mark, .shortages-to-order .new-mark { display: inline-flex; align-items: center; gap: var(--ds-space-1); margin-right: var(--ds-space-2); color: var(--accent-ink); font-size: var(--text-hint); font-weight: 700; }
+.notice .new-mark .dot, .shortages-to-order .new-mark .dot { width: 8px; height: 8px; border-radius: var(--radius-full); background: var(--accent-fill); }
 .notice.new p { font-weight: 600; }
 /* What someone else's change meant for them (finding 61), said under it. */
 .notice p.for-you { margin: 0; font-weight: 400; }

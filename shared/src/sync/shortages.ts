@@ -1,7 +1,7 @@
-import { eachDay } from '../crew.ts'
+import { dayLabel, eachDay } from '../crew.ts'
 import type { ProjectStatus } from '../jobs.ts'
 import { byName, type ListFilter, type ListSort } from '../lists.ts'
-import { DEPARTMENT_LABELS, DEPARTMENTS } from '../stock.ts'
+import { DEPARTMENT_LABELS, DEPARTMENTS, plural } from '../stock.ts'
 import type { KitHold, KitLineView, KitView } from './kit-view.ts'
 import { addDays, mondayOf } from './plan.ts'
 import type { ModelView } from './stock-view.ts'
@@ -253,6 +253,51 @@ export function shortages(
 
 /** How many to order now: the products whose day to order by has come with jobs holding them short. */
 export const toOrderNow = (list: readonly Shortage[]) => list.filter((s) => s.group === 'now').length
+
+/**
+ * A warning for whoever runs the stock (ADR 0282): a job that holds its kit (confirmed, or a quote sent) has a product
+ * short, or the day to order one by has come with it still short. Each has a key that stays the same while the
+ * warning holds, so a device says each once, on the bell and as a pop-up, and again only if it ends and comes back.
+ */
+export interface ShortageWarning {
+  key: string
+  kind: 'short' | 'order'
+  modelId: string
+  title: string
+  body: string
+}
+
+/** The warnings in a forecast, the products to order now first: at most one 'order' and one 'short' a job, a product. */
+export function shortageWarnings(list: readonly Shortage[], today: string): ShortageWarning[] {
+  const out: ShortageWarning[] = []
+  for (const s of list) {
+    if (s.short <= 0) continue
+    const name = s.model?.name ?? 'A product'
+    const held = s.jobs.filter((j) => j.hold === 'held')
+    const draft = s.drafts.length > 0 ? ' A sub-hire for it is still a draft.' : ''
+    if (s.orderBy <= today) {
+      const on = `${held[0]?.name ?? 'a job'}${held.length > 1 ? ` and ${plural(held.length - 1, 'other job')}` : ''}`
+      out.push({
+        key: `order:${s.modelId}:${s.orderBy}`,
+        kind: 'order',
+        modelId: s.modelId,
+        title: `Order ${s.short} × ${name} now`,
+        body: `${s.orderBy === today ? 'Today is the day to order by' : `The day to order by was ${dayLabel(s.orderBy, today)}`}: short from ${dayLabel(s.first, today)}, for ${on}.${draft}`,
+      })
+    }
+    for (const j of held) {
+      const by = addDays(j.day, -s.notice)
+      out.push({
+        key: `short:${s.modelId}:${j.jobId}`,
+        kind: 'short',
+        modelId: s.modelId,
+        title: `${j.name} is short of ${name}`,
+        body: `Short from ${dayLabel(j.day, today)}: ${by <= today ? 'order now' : `order by ${dayLabel(by, today)}`}.${draft}`,
+      })
+    }
+  }
+  return out.sort((a, b) => (a.kind === b.kind ? 0 : a.kind === 'order' ? -1 : 1))
+}
 
 /** Stock › Shortages' order and filters: soonest to order first, all of it unless asked otherwise. */
 const orderFirst = (a: Shortage, b: Shortage) =>

@@ -7,6 +7,7 @@ import { Icon } from './Icon.tsx'
 import { Top } from './jobs/common.tsx'
 import { QuotesToChase } from './jobs/Money.tsx'
 import { SortOut } from './jobs/PlanScreen.tsx'
+import { ShortagesToOrder } from './stock/Shortages.tsx'
 import { KitToCheck } from './stock/Trackers.tsx'
 import { TodoCard } from './TodoCard.tsx'
 import {
@@ -202,6 +203,7 @@ export function NoticesScreen() {
         />
       )}
       <KitToCheck view={view} />
+      <ShortagesToOrder />
       {seesMoney && <QuotesToChase view={view} />}
 
       {days.map((d) => lines.some((l) => l.day === d.day) && (

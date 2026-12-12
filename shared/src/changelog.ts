@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.359.0',
+    date: '2026-12-12',
+    title: 'Warned when kit goes short',
+    what: "Whoever runs the stock is now told in the app when a confirmed job or a sent quote leaves a product short, and when the day to order a shortage by comes with nothing hired in. The bell counts them, they pop up if they come while the app is open, and the Notifications list has a Kit to hire in card with each one. Opening the list or the Shortages page marks them seen. Enquiries never warn, and nobody is emailed or texted.",
+    prs: [627],
+    adrs: [282],
+  },
+  {
     version: '1.358.0',
     date: '2026-12-12',
     title: 'Hire in straight from Shortages',

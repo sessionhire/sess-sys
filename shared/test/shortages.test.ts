@@ -5,7 +5,7 @@ import { PLAIN_PRODUCT, type Asset, type Model } from '../src/stock.ts'
 import type { SubhireOrder } from '../src/subhire.ts'
 import { jobsView } from '../src/sync/jobs-view.ts'
 import { kitView } from '../src/sync/kit-view.ts'
-import { shortages, toOrderNow } from '../src/sync/shortages.ts'
+import { shortages, shortageWarnings, toOrderNow } from '../src/sync/shortages.ts'
 import { warehouseView } from '../src/sync/stock-view.ts'
 
 /** The shortage forecast (ADR 0280): how many of a product to hire in, and by when, across all the jobs that need it. */
@@ -186,5 +186,26 @@ describe('the shortage forecast', () => {
     expect(s.short).toBe(2)
     expect(s.drafts).toEqual([{ id: 'o9', number: 31, supplier: 'Lightco', qty: 2 }])
     expect(s.supplier).toBe('Lightco')
+  })
+})
+
+describe('the warnings for whoever runs the stock', () => {
+  it('says once a job holding its kit goes short, and again when the day to order by comes with it still short', () => {
+    const list = forecast(
+      [project('a', 'Harbour Lights'), project('b', 'Castle Gig'), project('c', 'Maybe Fest', 'enquiry')],
+      [phase('p1', 'a', '2026-10-05', '2026-10-05'), phase('p2', 'b', '2026-11-20', '2026-11-20'), phase('p3', 'c', '2026-12-01', '2026-12-01')],
+      [line('k1', 'a', 6), line('k2', 'b', 5), line('k3', 'c', 9)],
+    )
+    const warnings = shortageWarnings(list, TODAY)
+    expect(warnings.map((w) => w.key)).toEqual(['order:m1:2026-09-27', 'short:m1:a', 'short:m1:b'])
+    expect(warnings[0]).toMatchObject({ kind: 'order', title: 'Order 2 × Par can now' })
+    expect(warnings[0]!.body).toBe('The day to order by was Sun 27 Sep: short from Sun 4 Oct, for Harbour Lights and 1 other job.')
+    expect(warnings[2]).toMatchObject({ title: 'Castle Gig is short of Par can', body: 'Short from Thu 19 Nov: order by Thu 12 Nov.' })
+  })
+
+  it('says nothing of what only an enquiry would make short', () => {
+    const list = forecast([project('c', 'Maybe Fest', 'enquiry')], [phase('p3', 'c', '2026-10-05', '2026-10-05')], [line('k3', 'c', 9)])
+    expect(list).toHaveLength(1)
+    expect(shortageWarnings(list, TODAY)).toEqual([])
   })
 })

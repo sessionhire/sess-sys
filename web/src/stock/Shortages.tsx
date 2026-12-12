@@ -15,7 +15,7 @@ import {
   orderNumber,
   SUBHIRE_NOTES_LENGTH,
 } from '@sh/shared'
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { act, Refusal, useAct } from '../act.tsx'
 import { plain, wordsOf } from '../crew/People.tsx'
 import { Empty } from '../Empty.tsx'
@@ -28,6 +28,7 @@ import { StatusPill } from '../StatusPill.tsx'
 import { client } from '../sync.ts'
 import { useToday } from '../view.ts'
 import { StockViews } from '../Views.tsx'
+import { markShortagesSeen, useShortageNews } from './shortageNews.ts'
 import { useShortages } from './shortages.ts'
 
 /**
@@ -45,6 +46,9 @@ export function ShortagesScreen({ view }: { view: View }) {
   const [find, setFind] = useState('')
   const [choices, setChoices] = useListChoices('shortages')
   const all = useShortages(view, today)
+  // Seeing the page is seeing what the bell warned of (ADR 0282).
+  const news = useShortageNews()
+  useEffect(() => markShortagesSeen(), [news.fresh])
   const words = wordsOf(find)
   const searched = words.length ? all.filter((s) => words.every((w) => plain([s.model?.name ?? '', ...s.jobs.map((j) => j.name)].join(' ')).includes(w))) : all
   const shown = listed(searched, SHORTAGE_FILTERS, SHORTAGE_SORTS, choices)
@@ -347,5 +351,56 @@ function HireIn({ s, view, today, onDone }: { s: Shortage; view: View; today: st
         Cancel
       </button>
     </form>
+  )
+}
+
+/**
+ * On the Notifications list, for whoever runs the stock (ADR 0282): each product whose day to order by has come, and
+ * each newly short on a job that holds its kit, the new ones marked as the list's are. Opening the list has seen them.
+ */
+export function ShortagesToOrder() {
+  const looksAfterStock = useAccess().can('stock')
+  const news = useShortageNews()
+  // What was new as the list was opened stays marked while it's open, though opening it has seen them.
+  const [asOpened] = useState(() => new Set(news.fresh.map((w) => w.key)))
+  useEffect(() => markShortagesSeen(), [news.fresh])
+  if (!looksAfterStock) return null
+  const isNew = (key: string) => asOpened.has(key) || news.fresh.some((w) => w.key === key)
+  // One row a product: the day to order by come first, then a job gone short; a product only short later, and seen, is on the page.
+  const rows = [...new Set(news.warnings.map((w) => w.modelId))]
+    .map((id) => news.warnings.filter((w) => w.modelId === id))
+    .filter((ws) => ws.some((w) => w.kind === 'order' || isNew(w.key)))
+  if (rows.length === 0) return null
+  return (
+    <section className="card attention shortages-to-order" aria-labelledby="shortages-to-order">
+      <h2 id="shortages-to-order">Kit to hire in</h2>
+      <p className="hint">
+        Products that confirmed jobs and quotes sent need more of than we have: a job newly short shows once, and a day to order by come stays until it's
+        ordered.
+      </p>
+      {rows.map((ws) => {
+        const w = ws[0]!
+        const fresh = ws.some((x) => isNew(x.key))
+        return (
+          <div className={fresh ? 'row problem new' : 'row problem'} key={w.modelId}>
+            <div>
+              <p>
+                {fresh && (
+                  <span className="new-mark">
+                    <span className="dot" aria-hidden="true" />
+                    New<span className="sr-only">: </span>
+                  </span>
+                )}
+                <b>{w.title}</b>
+              </p>
+              <p>{w.body}</p>
+            </div>
+          </div>
+        )
+      })}
+      <a className="button" href="#stock/shortages">
+        Open Shortages
+      </a>
+    </section>
   )
 }
