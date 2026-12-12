@@ -16,7 +16,7 @@ import { getLabelRun, nextNumber, runNumbersUsed } from './store.ts'
  *   the run stays.
  */
 
-type LabelCommand = 'labels.reserve' | 'labels.update' | 'labels.cancel'
+type LabelCommand = 'labels.reserve' | 'labels.update' | 'labels.cancel' | 'labels.printed'
 type Handler<N extends LabelCommand> = (ctx: Ctx, args: CommandArgs<N>) => Promise<void>
 
 async function emitRun(ctx: Ctx, id: string) {
@@ -89,6 +89,16 @@ export const labelHandlers: { [N in LabelCommand]: Handler<N> } = {
     if (a.name !== undefined) sets.push(`name = $${values.push(a.name.trim())}`)
     if (a.notes !== undefined) sets.push(`notes = $${values.push(a.notes.trim())}`)
     await ctx.tx.query(`UPDATE label_runs SET ${sets.join(', ')} WHERE id = $1`, values)
+    await emitRun(ctx, a.id)
+  },
+
+  // How far the run has been printed: only ever further, so two phones printing parts of it can't set it back.
+  async 'labels.printed'(ctx, a) {
+    const run = await getLabelRun(ctx.tx, a.id)
+    if (!run || run.cancelled) throw new Refused({ code: 'not-found', message: 'Those labels are no longer on the list.' })
+    const upTo = Math.min(a.upTo, run.count)
+    if (upTo <= (run.printed ?? 0)) return
+    await ctx.tx.query('UPDATE label_runs SET printed_to = $2 WHERE id = $1', [a.id, upTo])
     await emitRun(ctx, a.id)
   },
 

@@ -61,8 +61,13 @@ test('the ZT411 connects over the internet with its setup file, says how it is, 
     const run = page.getByRole('region', { name: 'On the label printer' })
     await expect(run.locator('.printer-line')).toContainText('Ready', { timeout: 15_000 })
     await run.getByRole('button', { name: 'Print 30 labels' }).click()
-    await expect(run.getByRole('status')).toHaveText('30 labels sent to ZT411 warehouse.')
+    await expect(run.getByRole('status')).toContainText('30 labels sent to ZT411 warehouse.')
     await expect.poll(() => (zt!.zpl.match(/\^XA/g) ?? []).length).toBe(30)
+    // The printer's own count of labels printed went up by thirty: said, since sent alone isn't printed (ADR 0279).
+    await expect(run.getByRole('status')).toHaveText('The printer says all 30 labels came out.', { timeout: 15_000 })
+    // And the run knows: all printed, so printing them again is asked about first.
+    await expect(page.locator('.facts')).toContainText('PrintedAll 30')
+    await expect(run.getByRole('button', { name: 'Print 30 labels' })).toBeDisabled()
     expect(zt.zpl).toContain(`^FDHA,${sh(first + 29)}^FS`)
     // Browser Print isn't here, and isn't needed: no word of installing it.
     await expect(run).not.toContainText('install Zebra Browser Print')

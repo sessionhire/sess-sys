@@ -25,6 +25,8 @@ export interface PrinterStatus {
   at: string
   /** Its print head's dots an inch, when it has said: the labels are drawn for 300 (shared/src/zpl.ts). */
   dpi?: number
+  /** Every label it has printed in its life, when it has said: a rise after labels are sent says they came out. */
+  labels?: number
 }
 
 /** What Admin and the Print buttons are told: never the password. */

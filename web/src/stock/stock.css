@@ -94,6 +94,10 @@
 .warehouse .print-labels > button { justify-self: start; }
 .warehouse .layouts { display: grid; gap: 0; }
 .warehouse .layouts .tick { min-height: 44px; align-items: center; }
+/* A range that takes in labels printed already (ADR 0279): why it matters, and the tick that says they replace spoilt ones. */
+.warehouse .printed-already { display: grid; gap: var(--ds-space-2); }
+.warehouse .printed-already .tick { min-height: 44px; align-items: center; }
+.warehouse .printed-already .tick input { margin: 0; }
 .warehouse .layouts .tick input { margin: 0; }
 /* The first few at their real size, on white as they'll print. */
 .warehouse .preview { display: flex; flex-wrap: wrap; gap: var(--ds-space-2); padding: var(--ds-space-3); border-radius: var(--radius-control); background: var(--bg); }

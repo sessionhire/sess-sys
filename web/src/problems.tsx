@@ -497,6 +497,8 @@ function describer(view: View): (m: Mutation) => string {
         return `Set aside ${num(a.count)} numbers for labels`
       case 'labels.update':
         return 'Change what some labels are for'
+      case 'labels.printed':
+        return 'Note that some labels were printed'
       case 'labels.cancel':
         return 'Cancel a run of labels set aside'
       case 'move.record': {

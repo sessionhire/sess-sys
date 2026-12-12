@@ -220,6 +220,25 @@ describe('labels', () => {
     )
   })
 
+  it('remembers how far a run has been printed, and only ever further', async () => {
+    // So the next print starts after the last, and a retry after a jam doesn't print the first forty again (ADR 0279).
+    const { app, db } = await warehouse()
+    const roll = run(100, 'Roll')
+    await ok(app, 'labels.reserve', roll)
+    expect((await records(app)).runs.get(roll.id)).toMatchObject({ printed: 0 })
+    await ok(app, 'labels.printed', { id: roll.id, upTo: 40 })
+    expect((await records(app)).runs.get(roll.id)).toMatchObject({ printed: 40 })
+    // Another phone, which printed the first ten a while back and says so late: it stays at forty.
+    await ok(app, 'labels.printed', { id: roll.id, upTo: 10 })
+    expect((await records(app)).runs.get(roll.id)).toMatchObject({ printed: 40 })
+    // Never past the end of the run.
+    await ok(app, 'labels.printed', { id: roll.id, upTo: 500 })
+    expect((await records(app)).runs.get(roll.id)).toMatchObject({ printed: 100 })
+    expect(await refused(app, 'labels.printed', { id: newId(), upTo: 1 })).toBe('Those labels are no longer on the list.')
+    const { entries } = await readHistory(db)
+    expect(entries.find((e) => e.command === 'labels.printed' && e.what.includes('40'))?.what).toBe('Printed the labels SH-000001 to SH-000100: 40 of them so far')
+  })
+
   it('can be cancelled while none of its labels is on an item, and its numbers are never given out again', async () => {
     // A run cancelled may have been printed already, so a later run or item never gets its numbers: two labels never share one.
     const { app, db, y10p } = await warehouse()

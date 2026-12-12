@@ -76,8 +76,17 @@ test('a run prints on the ZT411 through Browser Print', async ({ page }) => {
   const first = await newRun(page, 250)
   const zt = page.getByRole('region', { name: 'On the label printer' })
   await zt.getByRole('radio', { name: '50 × 25 mm' }).check()
-  await zt.getByRole('button', { name: 'Print 250 labels' }).click()
-  await expect(zt.getByRole('status')).toHaveText('250 labels sent to ZT411.')
+  // The first hundred, then the rest: the run remembers how far it got (ADR 0279), so From moves on by itself.
+  await expect(zt.getByLabel('From')).toHaveValue(sh(first))
+  await zt.getByLabel('How many').fill('100')
+  await zt.getByRole('button', { name: 'Print 100 labels' }).click()
+  await expect(zt.getByRole('status')).toHaveText('100 labels sent to ZT411.')
+  await expect(page.locator('.facts')).toContainText(`Printed100, as far as ${sh(first + 99)}`)
+  await expect(zt.getByLabel('From')).toHaveValue(sh(first + 100))
+  await expect(zt.getByLabel('How many')).toHaveValue('150')
+  await zt.getByRole('button', { name: 'Print 150 labels' }).click()
+  await expect(zt.getByRole('status')).toHaveText('150 labels sent to ZT411.')
+  await expect(page.locator('.facts')).toContainText('PrintedAll 250')
   // In parts of 100, every label once, in order.
   expect(sent).toHaveLength(3)
   const numbers = sent.join('').match(/\^FDHA,(SH-\d{6})\^FS/g)!.map((f) => f.slice(6, 15))
@@ -88,6 +97,12 @@ test('a run prints on the ZT411 through Browser Print', async ({ page }) => {
   await zt.getByLabel('How many').fill('20')
   await expect(zt.locator('.alert')).toHaveText(`Only 10 from ${sh(first + 240)} to ${sh(first + 249)}.`)
   await expect(zt.getByRole('button', { name: /^Print/ })).toBeDisabled()
+  // Printed already: said, and printed again only to replace spoilt ones.
+  await zt.getByLabel('How many').fill('2')
+  await expect(zt.locator('.printed-already')).toContainText(`${sh(first + 240)} to ${sh(first + 241)} have been printed already.`)
+  await expect(zt.getByRole('button', { name: 'Print 2 labels' })).toBeDisabled()
+  await zt.getByRole('checkbox', { name: 'Print them again, to replace labels that spoilt' }).check()
+  await expect(zt.getByRole('button', { name: 'Print 2 labels' })).toBeEnabled()
 })
 
 test('the phone app prints straight over the Wi-Fi, with the printer’s address typed once and kept', async ({ browser }) => {
