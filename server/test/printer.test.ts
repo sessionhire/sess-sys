@@ -1,7 +1,7 @@
 import type { AddressInfo } from 'node:net'
 import { X509Certificate } from 'node:crypto'
 import { rootCertificates } from 'node:tls'
-import { readSystemStatus, printerWords, type PrinterSetup, type PrinterState } from '@sh/shared'
+import { readSystemStatus, readAskedStatus, printerStops, printerWords, type PrinterSetup, type PrinterState } from '@sh/shared'
 import { afterEach, describe, expect, it } from 'vitest'
 import { caDownload, rootFor, setupFile } from '../src/printer/setup.ts'
 import { serialFromDiscovery } from '../src/printer/weblink.ts'
@@ -102,6 +102,13 @@ describe('reading the printer', () => {
     expect(readSystemStatus('"1","1","00000000","00000005","1","00000000","00000008"', at)).toMatchObject({ ready: false, problems: ['mediaOut', 'headOpen', 'paused'], warnings: ['mediaLow'] })
     const ready = { on: true, paired: true, connected: true }
     expect(printerWords({ ...ready, status: readSystemStatus('0,0,00000000,00000000,0,00000000,00000000') })).toEqual({ tone: 'confirmed', pill: 'Ready' })
+    // Asked on its raw port by a phone on the Wi-Fi: the same account in quotes, read once the whole of it has come.
+    expect(readAskedStatus('"0,0,00000000,0000')).toBeUndefined()
+    expect(readAskedStatus('~garbage')).toBeUndefined()
+    const fine = readAskedStatus('\r\n"0,0,00000000,00000000,0,00000000,00000000"\r\n', at)
+    expect(fine).toEqual({ ready: true, problems: [], warnings: [], at: at.toISOString() })
+    expect(printerStops(fine!)).toBeUndefined()
+    expect(printerStops(readAskedStatus('"1,1,00000000,00000003,0,00000000,00000000"')!)).toBe('Out of labels, Out of ribbon, Paused. Load a new roll of labels.')
     expect(printerWords({ ...ready, status: readSystemStatus('0,1,00000000,00000004,0,00000000,00000000') })).toMatchObject({ tone: 'bad', pill: 'Head open', help: expect.stringContaining('Close the print head') })
     expect(printerWords({ ...ready, status: readSystemStatus('0,0,00000000,00000000,1,00000000,00000008') })).toEqual({ tone: 'pending', pill: 'Ready', help: 'Labels running low.' })
     expect(printerWords({ ...ready, connected: false })).toMatchObject({ tone: 'cancelled', pill: 'Not connected' })

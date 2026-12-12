@@ -208,9 +208,14 @@ export function ZebraSend({
     const parts = jobs()
     begin()
     try {
-      await sendOnWifi(wifiAt, parts, far)
+      const { heard } = await sendOnWifi(wifiAt, parts, far)
       onSent?.(many)
-      setResult({ ok: true, words: `${count} sent to the label printer over the Wi-Fi. It doesn't say how it is this way: check it printed.` })
+      setResult({
+        ok: true,
+        words: heard
+          ? `${count} sent to the label printer over the Wi-Fi. It said it was ready; check the last one came out.`
+          : `${count} sent to the label printer over the Wi-Fi. It didn't say how it is: check it printed.`,
+      })
     } catch (e) {
       partly()
       setResult({ ok: false, words: e instanceof Error ? e.message : "The label printer couldn't be reached over the Wi-Fi." })

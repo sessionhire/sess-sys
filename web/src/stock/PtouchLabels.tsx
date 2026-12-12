@@ -7,7 +7,7 @@ import { cableLabelFor, PtouchPreview, PtouchPrint, PtouchTapeFields, PTOUCH_MOS
 /**
  * Cable labels on a Brother P-touch (ADR 0277): heat-shrink tube that
  * shrinks onto the cable, or TZe tape straight or as a flag, printed from the
- * iPhone or Android app (the P900W over Wi-Fi, the E560BT over Bluetooth) or
+ * iPhone or Android app (the P900W over the Wi-Fi) or
  * from Chrome on a computer over the printer's USB cable. The label says the
  * length and its colour, the stock code, and a barcode of it along the
  * cable; two by default, one for each end. In a browser that can't reach the

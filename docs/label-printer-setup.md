@@ -144,9 +144,14 @@ Wi-Fi** sends labels straight from the phone to the printer while both are
 on the warehouse Wi-Fi. The app learns the printer's address by itself the
 first time it sees the printer connected, and keeps it on that phone. So
 that the address stays the same, give the printer a fixed address on the
-router. Sent this way the printer can't tell the app it's out of labels:
-look at the printer. On the warehouse computer, Zebra Browser Print also
-works with no internet.
+router. The app asks the printer how it is before sending: if it's out of
+labels or ribbon, has its head open or is paused, nothing is sent and the
+app says what to do. It can't say how many came out this way, so look at
+the last label. On an Android phone the labels go by the Wi-Fi even when
+that Wi-Fi has no internet. An iPhone asks once whether Session Hire may
+find devices on the local network: press **Allow** (later, it's under
+Settings › Privacy & Security › Local Network). On the warehouse computer,
+Zebra Browser Print also works with no internet.
 
 ## When the app's address changes
 

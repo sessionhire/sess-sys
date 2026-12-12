@@ -1,7 +1,6 @@
 import UIKit
 import Capacitor
 import AuthenticationServices
-import ExternalAccessory
 
 /// The app's one screen. A swipe in from the left edge goes back a screen, as it does in every other app on the
 /// phone and in Safari; a web view leaves that off unless asked.
@@ -174,13 +173,12 @@ class PhoneBodyPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 }
 
-/// A Brother P-touch (ADR 0277): the PT-P900W over Wi-Fi, a plain socket to its raw port (9100); the PT-E560BT over
-/// Bluetooth, an accessory made for the iPhone that speaks Brother's own protocol (com.brother.ptcbp, listed in
-/// Info.plist). The page builds the bytes itself (shared/src/ptouch.ts) and this only carries them: printers() lists the
-/// P-touches the phone is connected to by Bluetooth, open({ id }) opens one (an id of net:host:port opens a socket),
-/// write({ data }) sends base64 bytes, read({ bytes, timeoutMs }) answers what came back in that time, and close() ends
-/// it. find() shows the phone's own picker to pair a Bluetooth one. The streams live on a thread of their own with its
-/// own run loop, so a long run of labels never holds up the screen.
+/// A label printer on the Wi-Fi (ADR 0277, ADR 0191): the Brother PT-P900W and the Zebra, each a plain socket to its raw
+/// port (9100). The page builds the bytes itself (shared/src/ptouch.ts, shared/src/zpl.ts) and this only carries them:
+/// open({ id }) connects to net:host:port, write({ data }) sends base64 bytes, read({ bytes, timeoutMs }) answers what
+/// came back in that time, and close() ends it. printers() and find() are from when a printer could be paired by
+/// Bluetooth; they answer none, for a page older than this app. The streams live on a thread of their own with its own
+/// run loop, so a long run of labels never holds up the screen.
 @objc(PtouchPlugin)
 class PtouchPlugin: CAPPlugin, CAPBridgedPlugin {
     let identifier = "PtouchPlugin"
@@ -193,9 +191,7 @@ class PtouchPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "read", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "close", returnType: CAPPluginReturnPromise)
     ]
-    static let proto = "com.brother.ptcbp"
     private let line = PtouchLine()
-    private var session: EASession?
     private var input: InputStream?
     private var output: OutputStream?
 
@@ -203,68 +199,54 @@ class PtouchPlugin: CAPPlugin, CAPBridgedPlugin {
         line.start()
     }
 
-    private func paired() -> [EAAccessory] {
-        EAAccessoryManager.shared().connectedAccessories.filter { $0.protocolStrings.contains(PtouchPlugin.proto) }
-    }
-
     @objc func printers(_ call: CAPPluginCall) {
-        DispatchQueue.main.async {
-            let list = self.paired().map { a -> [String: Any] in
-                ["id": String(a.connectionID), "name": a.name.isEmpty ? a.modelNumber : a.name]
-            }
-            call.resolve(["printers": list])
-        }
+        call.resolve(["printers": [[String: Any]]()])
     }
 
     @objc func find(_ call: CAPPluginCall) {
-        DispatchQueue.main.async {
-            EAAccessoryManager.shared().showBluetoothAccessoryPicker(withNameFilter: nil) { _ in call.resolve() }
-        }
+        call.resolve()
     }
 
     @objc func open(_ call: CAPPluginCall) {
         let id = call.getString("id") ?? ""
-        if id.hasPrefix("net:") {
-            // net:host:port, the host perhaps an IPv6 address with colons of its own.
-            let rest = id.dropFirst(4)
-            guard let colon = rest.lastIndex(of: ":"), let port = Int(rest[rest.index(after: colon)...]) else {
-                call.reject("No such printer")
-                return
-            }
-            let host = String(rest[..<colon]).trimmingCharacters(in: CharacterSet(charactersIn: "[]"))
-            line.enqueue {
+        // net:host:port, the host perhaps an IPv6 address with colons of its own.
+        let rest = id.dropFirst(4)
+        guard id.hasPrefix("net:"), let colon = rest.lastIndex(of: ":"), let port = Int(rest[rest.index(after: colon)...]) else {
+            call.reject("No such printer")
+            return
+        }
+        let host = String(rest[..<colon]).trimmingCharacters(in: CharacterSet(charactersIn: "[]"))
+        line.enqueue {
+            // "No route to host" at once is what the iPhone answers while it is asking the person whether the app may
+            // find devices on the local network, and for good once they have said no. So it's tried again a couple of
+            // times, for a person pressing Allow, and then named, so the page can say where to turn it on.
+            var refused = false
+            for attempt in 0..<3 {
                 self.shut()
                 var i: InputStream?
                 var o: OutputStream?
                 Stream.getStreamsToHost(withName: host, port: port, inputStream: &i, outputStream: &o)
-                guard let i = i, let o = o else {
-                    call.reject("Couldn't reach the printer")
+                guard let i = i, let o = o else { break }
+                if self.opened(i, o) {
+                    call.resolve()
                     return
                 }
-                self.start(i, o, call)
-            }
-            return
-        }
-        DispatchQueue.main.async {
-            guard let accessory = self.paired().first(where: { String($0.connectionID) == id }) else {
-                call.reject("Printer not connected")
-                return
-            }
-            self.line.enqueue {
+                let error = o.streamError as NSError?
+                refused = error?.domain == NSPOSIXErrorDomain && error?.code == Int(EHOSTUNREACH)
                 self.shut()
-                guard let s = EASession(accessory: accessory, forProtocol: PtouchPlugin.proto),
-                      let i = s.inputStream, let o = s.outputStream else {
-                    call.reject("Couldn't open a session")
-                    return
+                if !refused { break }
+                if attempt < 2 {
+                    let until = Date(timeIntervalSinceNow: 2)
+                    while Date() < until { self.line.spin() }
                 }
-                self.session = s
-                self.start(i, o, call)
             }
+            call.reject("Couldn't reach the printer", refused ? "denied" : "unreachable")
         }
     }
 
-    /// Run on the line's thread: opens both streams on its run loop and waits up to five seconds for them.
-    private func start(_ i: InputStream, _ o: OutputStream, _ call: CAPPluginCall) {
+    /// Run on the line's thread: opens both streams on its run loop and waits up to five seconds for them. When it
+    /// answers false the streams are still held, for their error to be read; shut() lets them go.
+    private func opened(_ i: InputStream, _ o: OutputStream) -> Bool {
         for stream in [i, o] as [Stream] {
             stream.schedule(in: .current, forMode: .default)
             stream.open()
@@ -273,12 +255,7 @@ class PtouchPlugin: CAPPlugin, CAPBridgedPlugin {
         output = o
         let until = Date(timeIntervalSinceNow: 5)
         while o.streamStatus == .opening || i.streamStatus == .opening, Date() < until { line.spin() }
-        guard o.streamStatus == .open else {
-            shut()
-            call.reject("Couldn't open the printer")
-            return
-        }
-        call.resolve()
+        return o.streamStatus == .open
     }
 
     @objc func write(_ call: CAPPluginCall) {
@@ -341,7 +318,7 @@ class PtouchPlugin: CAPPlugin, CAPBridgedPlugin {
         }
     }
 
-    /// Run on the line's thread: closes both streams and lets the session go.
+    /// Run on the line's thread: closes both streams.
     private func shut() {
         for stream in [input, output].compactMap({ $0 }) as [Stream] {
             stream.close()
@@ -349,7 +326,6 @@ class PtouchPlugin: CAPPlugin, CAPBridgedPlugin {
         }
         input = nil
         output = nil
-        session = nil
     }
 }
 

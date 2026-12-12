@@ -5,25 +5,23 @@ import { canUseUsb, usbPtouch } from './ptouch-usb.ts'
 
 /**
  * The way to a Brother P-touch (ADR 0277). A web page can't open a socket to
- * a printer on the Wi-Fi, nor reach one over Bluetooth Classic, so the
- * iPhone and Android apps carry the bytes: the app's Ptouch plugin opens the
- * PT-P900W by its address on the Wi-Fi, or lists the PT-E560BTs paired with
- * the phone and opens one, then writes and reads, and closes. On a computer,
- * Chrome reaches either over its USB cable (ptouch-usb.ts), behind the same
- * calls. What is said to the printer, and what its answers mean, is all here
+ * a printer on the Wi-Fi, so the iPhone and Android apps carry the bytes:
+ * the app's Ptouch plugin opens the PT-P900W by its address on the Wi-Fi,
+ * then writes and reads, and closes. On a computer, Chrome reaches a
+ * P-touch over its USB cable (ptouch-usb.ts), behind the same calls. What is said to the printer, and what its answers mean, is all here
  * and in shared/src/ptouch.ts, so every way says the same.
  */
 
 export interface PtouchPrinter {
-  /** The link's own name: net:host:port on the Wi-Fi, Android's Bluetooth address, the iPhone's accessory number, or usb-n on a desk. */
+  /** The link's own name: net:host:port on the Wi-Fi, or usb-n on a desk. */
   id: string
-  /** As the printer names itself, such as PT-E560BT1234, or its address on the Wi-Fi. */
+  /** As the printer names itself on its cable, or its address on the Wi-Fi. */
   name: string
 }
 
 interface PtouchPlugin {
   printers(): Promise<{ printers: PtouchPrinter[] }>
-  /** Somewhere to pair one: the iPhone's own accessory picker; Android's Bluetooth settings; Chrome's list of USB printers. */
+  /** Chrome's list of USB printers, to choose one; nothing in the app. */
   find(): Promise<void>
   open(options: { id: string }): Promise<void>
   write(options: { data: string }): Promise<void>
@@ -66,6 +64,18 @@ export async function ptouchPlugin(): Promise<PtouchPlugin | undefined> {
     plugin = null
   }
   return plugin ?? undefined
+}
+
+/**
+ * Why a printer on the Wi-Fi couldn't be opened, as the app's own part named it: the phone on no Wi-Fi at all, the
+ * iPhone not letting the app reach things on the local network, or simply no answer from that address.
+ */
+export function unreachableWords(e: unknown, what: string): string {
+  const code = (e as { code?: unknown } | undefined)?.code
+  if (code === 'nowifi') return `This phone isn’t on Wi-Fi, so it can’t reach ${what}. Join the warehouse Wi-Fi and try again.`
+  if (code === 'denied')
+    return `The iPhone isn’t letting Session Hire reach ${what}. If it has just asked to find devices on your local network, press Allow and print again. If not, turn on Local Network for Session Hire in Settings › Privacy & Security, and check the printer is on.`
+  return `Couldn’t reach ${what}. Check this phone is on the warehouse Wi-Fi and the printer is on, then try again.`
 }
 
 const toBase64 = (bytes: Uint8Array) => {
@@ -134,7 +144,9 @@ export async function printOnPtouch(printer: PtouchPrinter, labels: readonly Pto
       unreachable: (e) =>
         e instanceof Error && e.message.startsWith('say:')
           ? e.message.slice(4)
-          : `Couldn’t reach ${printer.name}. Turn it on, check it’s on the same Wi-Fi or cable, and try again.`,
+          : printer.id.startsWith('net:')
+            ? unreachableWords(e, printer.name)
+            : `Couldn’t reach ${printer.name}. Turn it on, check its cable, and try again.`,
     }
   )
 }

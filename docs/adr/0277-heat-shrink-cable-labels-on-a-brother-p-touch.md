@@ -99,4 +99,21 @@ download.brother.com/welcome/docp100407/cv_ptp900_eng_raster_102.pdf), the same 
 - Desk printing in Chrome goes over WebUSB with the same bytes (step 3); the browser test drives it against a pretend
   P900W that answers as the reference says.
 - With the P900W alone the iPhone app needs no Product Plan ID: Wi-Fi is not an accessory made for the iPhone. The
-  ExternalAccessory protocol stays in Info.plist while the E560BT is still a choice; take it out if it isn't bought.
+  ExternalAccessory protocol stayed in Info.plist while the E560BT was still a choice; it came out on 12 December 2026 (below).
+
+## 12 December 2026: Wi-Fi only from a phone, and one address for every phone
+
+The printer bought is the PT-P900W, so the apps let go of Bluetooth (the labelling review, step 3):
+
+- **No Bluetooth in the apps.** The ExternalAccessory protocol is out of the iPhone app's Info.plist, so App Review has
+  no accessory to ask a Product Plan ID for, and the Android app no longer asks for the Bluetooth permission. The
+  PT-E560BT stays a choice in Chrome on a computer, on its USB cable; in the app there is no printer to pick.
+- **Android ties the link to the Wi-Fi.** A warehouse Wi-Fi with no internet is not where Android sends an app's
+  traffic by itself: it goes by mobile data and never reaches the printer. The plugin finds the Wi-Fi among the phone's
+  networks and binds the socket to it; on no Wi-Fi at all it says so, and the page tells the person to join it.
+- **The iPhone's local network question.** The first link fails while the iPhone is asking whether the app may find
+  devices on the local network, and for good after a No. The plugin tries again for a few seconds and then names it,
+  and the page says where to turn it on rather than blaming the printer.
+- **One address for every phone.** The printer's address is a setting of the company's (`cables.printer`, for anyone who
+  may print labels), typed once where it is first needed. An address typed on a phone before this is still used there
+  until one is kept for all.

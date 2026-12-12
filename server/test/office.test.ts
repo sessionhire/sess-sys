@@ -200,4 +200,18 @@ describe('the office’s details', () => {
     await send(app, m('office.update', { name: '', phone: null, email: 'office@sessionhire.com' }))
     expect((await pages()).sheet).toContain('<p class="office">The office · <a href="mailto:office@sessionhire.com">office@sessionhire.com</a></p>')
   })
+
+  it("keeps the Brother's address on the Wi-Fi for every phone, typed once, and takes it away when emptied", async () => {
+    const { app } = await company()
+    const cables = async (): Promise<Setting | undefined> =>
+      (await app.inject({ url: '/api/sync/pull?after=0' }))
+        .json()
+        .changes.filter((c: { entity: string; id: string }) => c.entity === 'setting' && c.id === 'cables')
+        .at(-1)?.data
+    expect((await send(app, m('cables.printer', { address: 'the printer' })))[0]).toMatchObject({ status: 'rejected' })
+    expect((await send(app, m('cables.printer', { address: ' 192.168.1.60 ' })))[0]?.status).not.toBe('rejected')
+    expect((await cables())?.ptouchAddress).toBe('192.168.1.60')
+    expect((await send(app, m('cables.printer', { address: '' })))[0]?.status).not.toBe('rejected')
+    expect((await cables())?.ptouchAddress).toBeUndefined()
+  })
 })

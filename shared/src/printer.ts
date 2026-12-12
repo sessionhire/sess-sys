@@ -135,6 +135,24 @@ const PROBLEM_HELP: Record<PrinterProblem, string> = {
   other: 'Look at its lights: the guide to the label printer says what each means.',
 }
 
+/**
+ * Asked of the printer on its raw port, where a phone on the same Wi-Fi prints straight to it (ADR 0191): the same
+ * account of itself, in quotes on a line of its own.
+ */
+export const ZEBRA_ASK_STATUS = '! U1 getvar "zpl.system_status"\r\n'
+
+/** What it answered to ZEBRA_ASK_STATUS, once the whole of it has come: undefined until then, or if it's something else. */
+export function readAskedStatus(heard: string, at: Date = new Date()): PrinterStatus | undefined {
+  const said = /"([0-9a-f]\s*(?:,\s*[0-9a-f]+\s*){6})"/i.exec(heard)
+  return said ? readSystemStatus(said[1]!, at) : undefined
+}
+
+/** Why it won't print now and what to do, in a line, or nothing when it's ready. */
+export function printerStops(status: PrinterStatus): string | undefined {
+  const p = status.problems[0]
+  return p ? `${status.problems.map((q) => PROBLEM_WORDS[q]).join(', ')}. ${PROBLEM_HELP[p]}` : undefined
+}
+
 /** The pill beside Print, and the line under it. Healthy is quiet: "Ready" and nothing more. */
 export function printerWords(state: Pick<PrinterState, 'on' | 'paired' | 'connected' | 'status'>): { tone: 'confirmed' | 'pending' | 'bad' | 'cancelled'; pill: string; help?: string } {
   if (!state.on || !state.paired) return { tone: 'cancelled', pill: 'Not set up' }
