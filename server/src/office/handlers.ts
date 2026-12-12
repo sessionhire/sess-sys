@@ -7,7 +7,7 @@ import { getSetting } from './store.ts'
  * on every freelancer page. One office, so the command replaces them whole.
  */
 
-type OfficeCommand = 'office.update' | 'company.details' | 'reading.heads' | 'messages.prompt' | 'timesheets.use' | 'assistant.use' | 'links.check' | 'whatsapp.use' | 'cables.colours' | 'logo.blackWhite'
+type OfficeCommand = 'office.update' | 'company.details' | 'reading.heads' | 'messages.prompt' | 'timesheets.use' | 'assistant.use' | 'links.check' | 'whatsapp.use' | 'cables.colours' | 'cables.printer' | 'logo.blackWhite'
 type Handler<N extends OfficeCommand> = (ctx: Ctx, args: CommandArgs<N>) => Promise<void>
 
 export const officeHandlers: { [N in OfficeCommand]: Handler<N> } = {
@@ -110,6 +110,16 @@ export const officeHandlers: { [N in OfficeCommand]: Handler<N> } = {
       [WHATSAPP_SETTING_ID, a.mode, a.testTo]
     )
     await emit(ctx, 'setting', WHATSAPP_SETTING_ID, await getSetting(ctx.tx, WHATSAPP_SETTING_ID))
+  },
+
+  /** The Brother cable-label printer's address on the warehouse Wi-Fi, typed once for every phone. Empty takes it away. */
+  async 'cables.printer'(ctx, a) {
+    await ctx.tx.query(
+      `INSERT INTO settings (id, ptouch_address) VALUES ($1, $2)
+       ON CONFLICT (id) DO UPDATE SET ptouch_address = EXCLUDED.ptouch_address, updated_at = now()`,
+      [CABLES_SETTING_ID, a.address || null]
+    )
+    await emit(ctx, 'setting', CABLES_SETTING_ID, await getSetting(ctx.tx, CABLES_SETTING_ID))
   },
 
   /** The colour each cable length takes (ADR 0106), the whole list at once. Every device hears at its next sync. */

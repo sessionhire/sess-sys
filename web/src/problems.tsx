@@ -308,6 +308,8 @@ function describer(view: View): (m: Mutation) => string {
         return onOff(a.on, 'asking for PPS numbers')
       case 'whatsapp.use':
         return a.mode === 'test' ? 'Try offers on WhatsApp on the test numbers' : onOff(a.mode === 'on', 'offers on WhatsApp')
+      case 'cables.printer':
+        return 'Set the cable-label printer’s address'
       case 'cables.colours':
         return 'Set the colours for cable lengths'
       case 'logo.blackWhite':

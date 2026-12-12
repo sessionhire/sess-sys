@@ -41,6 +41,8 @@ export interface OfficeView {
   whatsappPending: boolean
   /** The colour each cable length takes (ADR 0106): the company's list, or the default until one is saved. */
   cableColours: readonly CableColourStep[]
+  /** The Brother cable-label printer's address on the warehouse Wi-Fi, for every phone; empty until someone types it. */
+  ptouchAddress: string
   /** That list changed on this device and not yet on the server. */
   cablesPending: boolean
   /** When the company's logo was put up (ADR 0106), which makes its address; none until there is one. */
@@ -88,6 +90,7 @@ export function officeView(entities: Partial<Tables>, outbox: readonly (Mutation
   let whatsappPending = false
   let cableColours: readonly CableColourStep[] = entities.setting?.[CABLES_SETTING_ID]?.cableColours ?? DEFAULT_CABLE_COLOURS
   let cablesPending = false
+  let ptouchAddress: string = entities.setting?.[CABLES_SETTING_ID]?.ptouchAddress ?? ''
   const logo = entities.setting?.[LOGO_SETTING_ID]?.logo ?? null
   let logoBlackWhite = entities.setting?.[LOGO_SETTING_ID]?.logoBlackWhite === true
   let logoPending = false
@@ -158,6 +161,7 @@ export function officeView(entities: Partial<Tables>, outbox: readonly (Mutation
       cableColours = (m.args as CommandArgs<'cables.colours'>).colours
       cablesPending = true
     }
+    if (m.name === 'cables.printer') ptouchAddress = (m.args as CommandArgs<'cables.printer'>).address.trim()
     if (m.name === 'company.details') {
       // As the server keeps them: trimmed, and an empty one not said; the office's row made with its usual name if there's none.
       const a = m.args as CommandArgs<'company.details'>
@@ -179,5 +183,5 @@ export function officeView(entities: Partial<Tables>, outbox: readonly (Mutation
     if (args.address === null || args.address === '') delete details.address
     pending = true
   }
-  return { details, pending, headsSeeRates, headsPending, promptMessages, messagesPending, useTimesheets, timesheetsPending, timesheetsFrom, useAssistant, assistantPending, checkLinks, linksPending, whatsapp, whatsappTestTo, whatsappPending, cableColours, cablesPending, logo, logoBlackWhite, logoPending, takeApplications, emailApplicants, askPpsn, applicationsPending, recordUse, usePending, phonePush, pushPending }
+  return { details, pending, headsSeeRates, headsPending, promptMessages, messagesPending, useTimesheets, timesheetsPending, timesheetsFrom, useAssistant, assistantPending, checkLinks, linksPending, whatsapp, whatsappTestTo, whatsappPending, cableColours, cablesPending, ptouchAddress, logo, logoBlackWhite, logoPending, takeApplications, emailApplicants, askPpsn, applicationsPending, recordUse, usePending, phonePush, pushPending }
 }

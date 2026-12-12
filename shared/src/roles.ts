@@ -288,6 +288,7 @@ export const COMMAND_NEEDS: Record<CommandName, Ability> = {
   // Offers on WhatsApp (ADR 0125): a setting like messages to crew.
   'whatsapp.use': 'settings',
   'cables.colours': 'settings',
+  'cables.printer': 'stock',
   'logo.blackWhite': 'settings',
   // Whether the public Apply page takes applications (ADR 0190): a setting like checking links.
   'applications.use': 'settings',

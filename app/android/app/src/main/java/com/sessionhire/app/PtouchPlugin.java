@@ -1,151 +1,99 @@
 package com.sessionhire.app;
 
-import android.Manifest;
-import android.annotation.SuppressLint;
-import android.bluetooth.BluetoothAdapter;
-import android.bluetooth.BluetoothDevice;
-import android.bluetooth.BluetoothManager;
-import android.bluetooth.BluetoothSocket;
 import android.content.Context;
-import android.content.Intent;
-import android.os.Build;
-import android.provider.Settings;
+import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
 import android.util.Base64;
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
-import com.getcapacitor.PermissionState;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
-import com.getcapacitor.annotation.Permission;
-import com.getcapacitor.annotation.PermissionCallback;
 import java.io.ByteArrayOutputStream;
 import java.io.Closeable;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.InetSocketAddress;
 import java.net.Socket;
-import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * A Brother P-touch (ADR 0277): the PT-P900W over Wi-Fi, a plain socket to its raw port (9100); the PT-E560BT over
- * Bluetooth, which speaks the Serial Port Profile. The page builds the bytes itself (shared/src/ptouch.ts) and this only
- * carries them: printers() lists the P-touches paired with the phone by Bluetooth, open({ id }) connects to one (an id of
- * net:host:port opens a socket), write({ data }) sends base64 bytes, read({ bytes, timeoutMs }) answers what came back
- * in that time, and close() lets it go. find() opens the phone's Bluetooth settings to pair one.
+ * A label printer on the Wi-Fi (ADR 0277, ADR 0191): the Brother PT-P900W and the Zebra, each a plain socket to its raw
+ * port (9100). The page builds the bytes itself (shared/src/ptouch.ts, shared/src/zpl.ts) and this only carries them:
+ * open({ id }) connects to net:host:port, write({ data }) sends base64 bytes, read({ bytes, timeoutMs }) answers what
+ * came back in that time, and close() lets it go. The socket is tied to the Wi-Fi the phone has joined, because a
+ * warehouse Wi-Fi with no internet isn't where Android sends an app's traffic by itself: it goes by mobile data, and
+ * never reaches the printer. printers() and find() are from when a printer could be paired by Bluetooth; they answer
+ * none, for a page older than this app.
  */
-@CapacitorPlugin(
-    name = "Ptouch",
-    permissions = { @Permission(strings = { Manifest.permission.BLUETOOTH_CONNECT }, alias = "bluetooth") }
-)
+@CapacitorPlugin(name = "Ptouch")
 public class PtouchPlugin extends Plugin {
-    /** The Serial Port Profile every P-touch with Bluetooth Classic answers on. */
-    private static final UUID SPP = UUID.fromString("00001101-0000-1000-8000-00805F9B34FB");
-
     private final ExecutorService line = Executors.newSingleThreadExecutor();
     private Closeable link;
     private InputStream in;
     private OutputStream out;
 
-    /** Android 12 and later ask the person before an app may talk to a paired device; earlier ones don't. */
-    private boolean mayConnect() {
-        return Build.VERSION.SDK_INT < Build.VERSION_CODES.S || getPermissionState("bluetooth") == PermissionState.GRANTED;
-    }
-
-    private BluetoothAdapter adapter() {
-        BluetoothManager m = (BluetoothManager) getContext().getSystemService(Context.BLUETOOTH_SERVICE);
-        return m == null ? null : m.getAdapter();
+    /** The Wi-Fi the phone has joined (or its wired network), whether or not it leads to the internet; null with none. */
+    private Network local() {
+        try {
+            ConnectivityManager cm = (ConnectivityManager) getContext().getSystemService(Context.CONNECTIVITY_SERVICE);
+            if (cm == null) return null;
+            Network wired = null;
+            for (Network n : cm.getAllNetworks()) {
+                NetworkCapabilities c = cm.getNetworkCapabilities(n);
+                if (c == null) continue;
+                if (c.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) return n;
+                if (c.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)) wired = n;
+            }
+            return wired;
+        } catch (Exception e) {
+            // Not let look: the socket goes wherever the phone sends it, as it did before.
+            return null;
+        }
     }
 
     @PluginMethod
     public void printers(PluginCall call) {
-        if (!mayConnect()) {
-            requestPermissionForAlias("bluetooth", call, "printersAllowed");
-            return;
-        }
-        listPrinters(call);
-    }
-
-    @PermissionCallback
-    private void printersAllowed(PluginCall call) {
-        if (!mayConnect()) {
-            call.reject("Bluetooth not allowed", "denied");
-            return;
-        }
-        listPrinters(call);
-    }
-
-    @SuppressLint("MissingPermission")
-    private void listPrinters(PluginCall call) {
-        JSArray list = new JSArray();
-        BluetoothAdapter a = adapter();
-        if (a != null && a.isEnabled()) {
-            for (BluetoothDevice d : a.getBondedDevices()) {
-                String name = d.getName();
-                if (name == null || !name.startsWith("PT-")) continue;
-                JSObject p = new JSObject();
-                p.put("id", d.getAddress());
-                p.put("name", name);
-                list.put(p);
-            }
-        }
-        JSObject out = new JSObject();
-        out.put("printers", list);
-        call.resolve(out);
+        JSObject none = new JSObject();
+        none.put("printers", new JSArray());
+        call.resolve(none);
     }
 
     @PluginMethod
     public void find(PluginCall call) {
-        try {
-            Intent settings = new Intent(Settings.ACTION_BLUETOOTH_SETTINGS);
-            settings.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            getContext().startActivity(settings);
-        } catch (Exception e) {
-            // No settings screen to open: the page still says how to pair one.
-        }
         call.resolve();
     }
 
-    @SuppressLint("MissingPermission")
     @PluginMethod
     public void open(PluginCall call) {
         String id = call.getString("id");
-        boolean net = id != null && id.startsWith("net:");
-        if (id == null || (!net && !mayConnect())) {
-            call.reject("No printer, or Bluetooth not allowed");
+        if (id == null || !id.startsWith("net:") || id.lastIndexOf(':') < 5) {
+            call.reject("No such printer");
             return;
         }
         line.execute(() -> {
+            Network local = local();
             try {
                 shut();
-                if (net) {
-                    // net:host:port, the host perhaps an IPv6 address with colons of its own.
-                    String rest = id.substring(4);
-                    int colon = rest.lastIndexOf(':');
-                    String host = rest.substring(0, colon).replace("[", "").replace("]", "");
-                    Socket s = new Socket();
-                    s.connect(new InetSocketAddress(host, Integer.parseInt(rest.substring(colon + 1))), 5000);
-                    s.setTcpNoDelay(true);
-                    link = s;
-                    in = s.getInputStream();
-                    out = s.getOutputStream();
-                } else {
-                    BluetoothAdapter a = adapter();
-                    if (a == null) throw new IllegalStateException("No Bluetooth");
-                    a.cancelDiscovery();
-                    BluetoothSocket s = a.getRemoteDevice(id).createRfcommSocketToServiceRecord(SPP);
-                    s.connect();
-                    link = s;
-                    in = s.getInputStream();
-                    out = s.getOutputStream();
-                }
+                // net:host:port, the host perhaps an IPv6 address with colons of its own.
+                String rest = id.substring(4);
+                int colon = rest.lastIndexOf(':');
+                String host = rest.substring(0, colon).replace("[", "").replace("]", "");
+                Socket s = new Socket();
+                if (local != null) local.bindSocket(s);
+                link = s;
+                s.connect(new InetSocketAddress(host, Integer.parseInt(rest.substring(colon + 1))), 5000);
+                s.setTcpNoDelay(true);
+                in = s.getInputStream();
+                out = s.getOutputStream();
                 call.resolve();
             } catch (Exception e) {
                 shut();
-                call.reject("Couldn't connect", e);
+                // "nowifi" when the phone is on no Wi-Fi at all, so the page can say that rather than blame the printer.
+                call.reject("Couldn't connect", local == null ? "nowifi" : "unreachable", e);
             }
         });
     }

@@ -225,7 +225,7 @@ test('Chrome on a desk prints to the P900W on its USB cable, once it has been ch
   await expect(card.getByLabel('Brother printer')).toHaveValue('p900w')
 })
 
-test('the phone app keeps the P900W’s address on the Wi-Fi, typed once', async ({ browser }) => {
+test('the phone app keeps the P900W’s address on the Wi-Fi, typed once for every phone', async ({ browser }) => {
   const page = await (await browser.newContext({ viewport: phoneSize })).newPage()
   // The Android app's bridge, so the page takes itself for the app.
   await page.addInitScript(() => {
@@ -244,18 +244,32 @@ test('the phone app keeps the P900W’s address on the Wi-Fi, typed once', async
   await page.getByRole('tab', { name: 'Cable labels' }).click()
   const card = page.getByRole('region', { name: 'Heat-shrink labels' })
 
+  // In the app only the P900W prints, over the Wi-Fi: there's no other Brother to pick.
+  await expect(card.getByLabel('Tube or tape in the printer')).toBeVisible()
+  await expect(card.getByLabel('Brother printer')).toHaveCount(0)
   const address = card.getByLabel('The printer’s address on the Wi-Fi')
+  // Asked for at once when no phone has typed it yet; a run of this test before leaves one, to change.
+  const change = card.getByRole('button', { name: 'Change the printer’s address' })
+  await expect(address.or(change)).toBeVisible()
+  if (await change.isVisible()) await change.click()
   await address.fill('not an address')
   await expect(card.getByRole('button', { name: 'Use this address' })).toBeDisabled()
   await address.fill('192.168.1.50')
   await card.getByRole('button', { name: 'Use this address' }).click()
   await expect(card.getByRole('button', { name: 'Print 2 labels on 192.168.1.50' })).toBeVisible()
 
-  // Kept on the phone, and changed in place.
+  // Kept, and changed in place.
   await page.reload()
   await page.getByRole('tab', { name: 'Cable labels' }).click()
   await card.getByRole('button', { name: 'Change the printer’s address' }).click()
   await address.fill('10.0.0.9:9101')
   await card.getByRole('button', { name: 'Use this address' }).click()
+  await expect(card.getByRole('button', { name: 'Print 2 labels on 10.0.0.9:9101' })).toBeVisible()
+
+  // Kept for every phone, not on this one alone: with this phone's own note of it gone, it's still there.
+  await expect(page.locator('.conn')).toHaveText('Up to date')
+  await page.evaluate(() => localStorage.removeItem('sh.ptouch'))
+  await page.reload()
+  await page.getByRole('tab', { name: 'Cable labels' }).click()
   await expect(card.getByRole('button', { name: 'Print 2 labels on 10.0.0.9:9101' })).toBeVisible()
 })

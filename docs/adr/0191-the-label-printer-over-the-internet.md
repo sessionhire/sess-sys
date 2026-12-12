@@ -145,3 +145,11 @@ the Wi-Fi both are on (Colly, 11 December 2026): ZPL to its raw port, 9100.
 - A web page can't open a socket, so a browser on a phone still has only
   the file. On the warehouse computer Zebra Browser Print already works
   with no internet.
+
+## 12 December 2026: the printer is asked how it is on the Wi-Fi too
+
+Port 9100 does answer when asked: before the labels go, the app sends `! U1 getvar "zpl.system_status"` down the same
+link and reads the reply, the same account the internet way gets. Out of labels or ribbon, its head open or paused, and
+nothing is sent, with what to do said instead. A printer that says nothing in two seconds is sent the labels as before,
+and the person is told to check it printed. The link itself is tied to the Wi-Fi on Android and names the iPhone's
+local network refusal ([ADR 0277](0277-heat-shrink-cable-labels-on-a-brother-p-touch.md), same day).

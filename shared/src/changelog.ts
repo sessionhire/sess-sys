@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.350.0',
+    date: '2026-12-12',
+    title: 'Phones reach the printers on the warehouse Wi-Fi',
+    what: "Printing from the phone app straight to a printer on the warehouse Wi-Fi now works when that Wi-Fi has no internet: an Android phone used to send the labels out over mobile data, where no printer is, and say it couldn't reach it. An iPhone that hasn't been allowed to find devices on the local network now says so, and where to turn it on, instead of blaming the printer; a phone on no Wi-Fi at all is told to join it. The Brother's address on the Wi-Fi is typed once and kept for every phone, not once on each. Over the Wi-Fi the label printer is now asked how it is before anything is sent: out of labels or ribbon, its head open or paused, and nothing goes, with what to do said instead. The apps no longer ask for Bluetooth, which no printer here uses, and in the app the Brother picker is gone since only the PT-P900W prints from a phone. Needs the new app from TestFlight and Google Play; not yet tried on real phones and printers.",
+    prs: [0],
+    adrs: [191, 277],
+  },
+  {
     version: '1.349.0',
     date: '2026-12-12',
     title: 'A run of labels remembers what it printed',

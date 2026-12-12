@@ -379,6 +379,7 @@ const CASES: Case[] = [
   c('assistant.use', { on: true }),
   c('links.check', { on: true }),
   c('whatsapp.use', { mode: 'test', testTo: ['+353 87 123 4567'] }),
+  c('cables.printer', { address: '192.168.1.60' }),
   c('cables.colours', { colours: [{ upToM: 2, colour: 'red' }, { upToM: 10, colour: 'green' }] }),
   c('logo.blackWhite', { on: true }),
   c('applications.use', { on: true }),

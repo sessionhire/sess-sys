@@ -22,6 +22,8 @@ import {
 } from '@sh/shared'
 import { useEffect, useRef, useState } from 'react'
 import { ask } from '../server.ts'
+import { client } from '../sync.ts'
+import { useView } from '../view.ts'
 import { drawPtouchCableLabel, paintPtouchDots, ptouchTypeReady, type PtouchCableLabel } from './ptouch-draw.ts'
 import { netPrinter, printOnPtouch, ptouchPlugin, ptouchWhere, RELAY_PRINTER, type PtouchPrinter } from './ptouch-link.ts'
 
@@ -40,14 +42,19 @@ export interface PtouchSaved {
   /** On tape, a flag round the cable rather than a straight label. */
   flag: boolean
   printer?: string
-  /** The PT-P900W's address on the Wi-Fi, as typed, for the phone app. */
+  /** The PT-P900W's address on the Wi-Fi as typed on this phone, from before it was kept for every phone; used only until one is. */
   address?: string
+}
+/** In the phone app only the PT-P900W prints (over the Wi-Fi), so a tube or tape kept for the other Brother is taken as the P900W's. */
+const tapeHere = (id: string | undefined) => {
+  const tape = ptouchTape(id)
+  return ptouchWhere() === 'app' && tape.model !== 'p900w' ? ptouchTapeOn('p900w', tape) : tape
 }
 export function ptouchSaved(): PtouchSaved {
   try {
     const was = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Record<string, unknown>
     return {
-      tape: ptouchTape(typeof was.tape === 'string' ? was.tape : undefined).id,
+      tape: tapeHere(typeof was.tape === 'string' ? was.tape : undefined).id,
       flag: was.flag === true,
       printer: typeof was.printer === 'string' ? was.printer : undefined,
       address: typeof was.address === 'string' ? was.address : undefined,
@@ -127,23 +134,25 @@ export function PtouchTapeFields({
 }) {
   return (
     <>
-      <label>
-        Brother printer
-        <select
-          value={tape.model}
-          onChange={(e) => {
-            const on = ptouchTapeOn(e.target.value as PtouchModelId, tape).id
-            onTape(on)
-            ptouchRemember({ tape: on })
-          }}
-        >
-          {PTOUCH_MODELS.map((m) => (
-            <option key={m.id} value={m.id}>
-              {m.name}
-            </option>
-          ))}
-        </select>
-      </label>
+      {ptouchWhere() !== 'app' && (
+        <label>
+          Brother printer
+          <select
+            value={tape.model}
+            onChange={(e) => {
+              const on = ptouchTapeOn(e.target.value as PtouchModelId, tape).id
+              onTape(on)
+              ptouchRemember({ tape: on })
+            }}
+          >
+            {PTOUCH_MODELS.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       <label className="wide">
         Tube or tape in the printer
         <select
@@ -182,20 +191,21 @@ export function PtouchTapeFields({
 }
 
 /**
- * The printers this device can print to, once said: in the app, the Wi-Fi
- * address kept for a PT-P900W, or the PT-E560BTs paired with the phone; in
+ * The printers this device can print to, once said: in the app, the
+ * PT-P900W at its address on the Wi-Fi, typed once for every phone; in
  * Chrome on a computer, the Brothers chosen on its USB. On any device, the
  * PT-P900W through the Brother relay when it's connected (ADR 0278).
  */
 function usePtouchPrinters(model: PtouchModelId) {
   const where = ptouchWhere()
-  const wifi = where === 'app' && model === 'p900w'
+  const wifi = where === 'app'
+  const address = useView().office.ptouchAddress || ptouchSaved().address || ''
   const [own, setOwn] = useState<PtouchPrinter[]>()
   const [relay, setRelay] = useState<boolean>()
   const [asking, setAsking] = useState(!!where)
   const lookOwn = async () => {
     if (wifi) {
-      const at = netPrinter(ptouchSaved().address ?? '')
+      const at = netPrinter(address)
       setOwn(at ? [at] : [])
       setAsking(false)
       return
@@ -230,15 +240,15 @@ function usePtouchPrinters(model: PtouchModelId) {
     const again = () => document.visibilityState === 'visible' && void look()
     document.addEventListener('visibilitychange', again)
     return () => document.removeEventListener('visibilitychange', again)
-  }, [model])
+  }, [model, address])
   const viaRelay = relay && model === 'p900w'
   const printers = own === undefined || relay === undefined ? undefined : [...own, ...(viaRelay ? [RELAY_PRINTER] : [])]
-  return { printers, own, asking, look, where, wifi }
+  return { printers, own, asking, look, where, wifi, address }
 }
 
-/** The PT-P900W's address on the Wi-Fi, typed once on each phone. */
-function PtouchAddress({ onDone, onCancel }: { onDone: () => void; onCancel?: () => void }) {
-  const [address, setAddress] = useState(ptouchSaved().address ?? '')
+/** The PT-P900W's address on the Wi-Fi, typed once and kept for every phone. */
+function PtouchAddress({ now, onDone, onCancel }: { now: string; onDone: () => void; onCancel?: () => void }) {
+  const [address, setAddress] = useState(now)
   const ok = !!netPrinter(address)
   return (
     <form
@@ -246,7 +256,9 @@ function PtouchAddress({ onDone, onCancel }: { onDone: () => void; onCancel?: ()
       onSubmit={(e) => {
         e.preventDefault()
         if (!ok) return
+        // For every phone; kept here too, for a person whose say on it the server turns down.
         ptouchRemember({ address: address.trim() })
+        void client.mutate('cables.printer', { address: address.trim() }).catch(() => undefined)
         onDone()
       }}
     >
@@ -263,7 +275,8 @@ function PtouchAddress({ onDone, onCancel }: { onDone: () => void; onCancel?: ()
           aria-invalid={!!address && !ok}
         />
         <small>
-          It’s on the network settings the printer prints for you (its guide says how). Give it a fixed address on the router, so it stays the same.
+          Typed once, for every phone. It’s on the network settings the printer prints for you (its guide says how). Give it a fixed address on the router, so
+          it stays the same.
         </small>
       </label>
       <span className="ptouch-address-acts">
@@ -298,7 +311,7 @@ export function PtouchPrint({
   labels: () => PtouchDots[] | undefined
   onTape: (id: string) => void
 }) {
-  const { printers, own, asking, look, where, wifi } = usePtouchPrinters(tape.model)
+  const { printers, own, asking, look, where, wifi, address } = usePtouchPrinters(tape.model)
   const [printerId, setPrinterId] = useState(() => ptouchSaved().printer)
   const printer = printers?.find((p) => p.id === printerId) ?? printers?.[0]
   const [busy, setBusy] = useState(false)
@@ -330,16 +343,14 @@ export function PtouchPrint({
 
   const none = () =>
     wifi ? (
-      <PtouchAddress onDone={() => void look()} />
+      <PtouchAddress now={address} onDone={() => void look()} />
     ) : (
       <div className="ptouch-none">
         <p className="hint" role="note">
-          {where === 'desk'
-            ? 'Plug the Brother into this computer with its USB cable and turn it on, then choose it here. Chrome asks once.'
-            : 'No Brother P-touch is paired with this phone. Turn the printer on, pair it, then come back here.'}
+          Plug the Brother into this computer with its USB cable and turn it on, then choose it here. Chrome asks once.
         </p>
         <button type="button" onClick={choose}>
-          {where === 'desk' ? 'Choose the printer' : 'Pair a printer'}
+          Choose the printer
         </button>
       </div>
     )
@@ -363,6 +374,7 @@ export function PtouchPrint({
         none()
       ) : changing && wifi ? (
         <PtouchAddress
+          now={address}
           onDone={() => {
             setChanging(false)
             void look()

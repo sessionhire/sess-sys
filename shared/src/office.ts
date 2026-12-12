@@ -137,6 +137,8 @@ export const setting = z.object({
   whatsappTestTo: z.array(z.string().max(40)).max(WHATSAPP_TEST_MAX).optional(),
   /** On the "cables" setting (ADR 0106): the colour for each cable length, shortest first; the default list until the office saves one. */
   cableColours: cableColourList.optional(),
+  /** On the "cables" setting: the Brother cable-label printer's address on the warehouse Wi-Fi, typed once for every phone. */
+  ptouchAddress: z.string().max(80).optional(),
   /** On the "logo" setting (ADR 0106): when the logo was put up, which makes its address (logoPath). Set by the server alone. */
   logo: z.object({ at: z.string() }).nullable().optional(),
   /** On the "logo" setting (ADR 0163): labels print the logo in pure black and white, every grey and colour made one or the other. Off until the office says. */
@@ -223,6 +225,8 @@ export const officeCommandSchemas = {
   }),
   /** The colour for each cable length (ADR 0106), the whole list at once. The office's, under Admin. */
   'cables.colours': z.object({ colours: cableColourList }),
+  /** The Brother cable-label printer's address on the warehouse Wi-Fi, for every phone (empty takes it away). Whoever prints labels sets it, where they print. */
+  'cables.printer': z.object({ address: z.string().trim().max(80, 'That address is too long.').regex(/^\S*$/, 'An address has no spaces in it.') }),
   /** Whether labels print the logo in pure black and white (ADR 0163). The office's, under Admin › Company › Logo. */
   'logo.blackWhite': z.object({ on: z.boolean() }),
   /** Whether the public Apply page takes applications to join the crew (ADR 0190). The office's, under Admin. */
