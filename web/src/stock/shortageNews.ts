@@ -1,7 +1,6 @@
 import { irishToday, plural, roleCan, shortages, shortageWarnings, type ShortageWarning, type View } from '@sh/shared'
 import { useSyncExternalStore } from 'react'
 import { currentAuth } from '../auth.ts'
-import { showToast, toastsOn } from '../notices.ts'
 import { roleNow } from '../role.ts'
 import { client } from '../sync.ts'
 
@@ -99,8 +98,13 @@ export function lookAtShortages(view: View) {
 }
 
 function arrived(list: ShortageWarning[]) {
+  if (list.length > 0) void import('../notices.ts').then(({ showToast, toastsOn }) => popUp(list, showToast, toastsOn))
+}
+
+// notices.ts is fetched when there's something to say rather than imported: it leads back here through the screens.
+function popUp(list: ShortageWarning[], showToast: typeof import('../notices.ts').showToast, toastsOn: () => boolean) {
   // Already looking at them, or they'd rather not: the list and the bell carry it.
-  if (list.length === 0 || !toastsOn() || location.hash === '#notifications' || location.hash === '#stock/shortages') return
+  if (!toastsOn() || location.hash === '#notifications' || location.hash === '#stock/shortages') return
   const products = [...new Set(list.map((w) => w.modelId))]
   if (products.length > BUNDLE_OVER) {
     showToast({
@@ -119,4 +123,5 @@ function arrived(list: ShortageWarning[]) {
   }
 }
 
-client.subscribe((view) => lookAtShortages(view))
+// Not while the modules are still being read: the role and the sign-in it asks after may not be there yet.
+setTimeout(() => client.subscribe((view) => lookAtShortages(view)), 0)
