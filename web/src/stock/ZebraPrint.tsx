@@ -183,7 +183,7 @@ export function ZebraSend({
       partly()
       setResult({
         ok: false,
-        words: e instanceof Error && e.message.startsWith('The label printer') ? e.message : "The label printer couldn't be reached. Check Zebra Browser Print is running, then Look again.",
+        words: e instanceof Error && e.message.startsWith('The label printer') ? e.message : "The label printer couldn't be reached. Check Zebra Browser Print is running, and that Chrome is allowed to reach devices on your local network (it asks once; later it's the icon at the left of the address bar), then Look again.",
       })
       again()
     } finally {
@@ -349,7 +349,8 @@ export function ZebraSend({
           <button type="button" className="link" onClick={again}>
             look again
           </button>
-          . The file prints from Zebra's own tools, or from a phone with Zebra's printing app.
+          . Chrome asks once whether this site may look for devices on your local network: press Allow, or Browser Print can't be found. The file prints
+          from Zebra's own tools, or from a phone with Zebra's printing app.
         </p>
       )}
     </div>

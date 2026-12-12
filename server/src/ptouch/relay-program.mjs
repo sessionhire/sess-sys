@@ -23,7 +23,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-const VERSION = '1.0'
+const VERSION = '1.1'
 const PATH = '/api/ptouch/relay/next'
 const PORT = 9100
 const HERE = fileURLToPath(import.meta.url)
@@ -244,6 +244,13 @@ function install(at) {
     fs.mkdirSync(dir, { recursive: true })
     const kept = path.join(dir, path.basename(HERE))
     fs.copyFileSync(HERE, kept)
+    // The copy holds the relay's key: only the computer itself and its administrators may read it, whatever the
+    // folder lets others do (the two are named by their fixed numbers, the same in every language of Windows).
+    try {
+      run('icacls', [kept, '/inheritance:r', '/grant:r', '*S-1-5-18:F', '*S-1-5-32-544:F'], true)
+    } catch {
+      console.log(`Couldn't shut ${kept} to other users of this computer. It holds the relay's key: keep this computer to people you trust.`)
+    }
     const task = `<?xml version="1.0" encoding="UTF-16"?>
 <Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
   <RegistrationInfo><Description>Carries labels from the Session Hire app to the Brother printer at ${xml(at.text)}.</Description></RegistrationInfo>

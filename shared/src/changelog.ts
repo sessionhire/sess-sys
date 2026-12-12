@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.352.1',
+    date: '2026-12-12',
+    title: 'Label printing, tidied and made safer',
+    what: "A long run of labels with the company logo on them could be too big to send to the label printer over the internet in one go, and would have failed. The logo now goes to the printer once for each batch and every label draws it from there, and a big batch is sent by itself. The app now sends the label printer only labels it made itself: nothing sent that way can change the printer's settings or restart it. The setup guide says what to do when Chrome asks whether the app may reach devices on your local network, which Zebra Browser Print needs, and the app's own message says so too. The Brother relay's program, installed on a Windows computer, now keeps its key where only administrators can read it, and the relay's card says when its computer runs an older program.",
+    prs: [620],
+    adrs: [178, 191, 278],
+  },
+  {
     version: '1.352.0',
     date: '2026-12-12',
     title: 'Choose how labels come out of the label printer',

@@ -82,6 +82,11 @@ it asks the printer how it is through the relay, and says what's in it.
 ## Changing things later
 
 - **A new printer address:** run the install line again with the new address.
+- **A newer relay program:** when the app's card says the relay computer runs an older
+  program, it still prints. To bring it up to date, make a new program on the
+  card and run the install line again with it. From version 1.1, on Windows,
+  the installed copy (which holds the relay's key) can be read only by the
+  computer's administrators.
 - **A new program** (made after the app's address changed, or to shut out an
   old copy): download it, and run the install line again with it.
 - **Taking it off:** `node session-hire-relay.mjs uninstall` (with `sudo` on a Pi

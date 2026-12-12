@@ -30,6 +30,8 @@ export interface ZplGraphic {
   height: number
   /** The rows top to bottom, each width / 8 bytes, as upper-case hex. */
   hex: string
+  /** Already in the printer under ZPL_KEPT_LOGO, sent ahead of these labels: drawn from there. Set by zplLabels alone. */
+  kept?: boolean
 }
 
 export interface ZplLabel {
@@ -115,9 +117,20 @@ const QUIET = 4
 const longNumber = (number: string) => number.length > 9
 
 const graphic = (x: number, y: number, g: ZplGraphic) => {
+  // Kept in the printer by the job that these labels are in: drawn from there, not sent again with every label.
+  if (g.kept) return `^FO${x},${y}^XG${ZPL_KEPT_LOGO},1,1^FS`
   const bytes = g.hex.length / 2
   return `^FO${x},${y}^GFA,${bytes},${bytes},${g.width / 8},${g.hex}^FS`
 }
+
+/**
+ * Where a job keeps its logo in the printer while it prints: in its working memory (R:), which the next job writes
+ * over and a restart empties, so nothing is left behind and nothing has to be there already.
+ */
+export const ZPL_KEPT_LOGO = 'R:SHLOGO.GRF'
+
+/** The logo sent to the printer once, ahead of the labels that draw it: `~DG` with its size in bytes, a row's bytes and the rows as hex. */
+const keepGraphic = (g: ZplGraphic) => `~DG${ZPL_KEPT_LOGO},${g.hex.length / 2},${g.width / 8},${g.hex}\n`
 
 /**
  * One label in ZPL, `^XA` to `^XZ`, for a layout: the same parts, placed as
@@ -186,9 +199,33 @@ export function zplLabel(label: ZplLabel, layout: ZplLayout, logo?: ZplGraphic):
   return parts.join('\n')
 }
 
-/** Labels one after another, as one file or one job for the printer. */
+/**
+ * Labels one after another, as one file or one job for the printer. With a logo and more than one label, the logo
+ * goes once at the head of the job and each label draws it from the printer's memory: a hundred labels with the logo
+ * in each was a hundred copies of it, enough in a long run to be too much for one request to the app.
+ */
 export function zplLabels(labels: readonly ZplLabel[], layout: ZplLayout, logo?: ZplGraphic): string {
-  return labels.map((l) => zplLabel(l, layout, logo)).join('\n') + '\n'
+  if (!logo || labels.length < 2) return labels.map((l) => zplLabel(l, layout, logo)).join('\n') + '\n'
+  return keepGraphic(logo) + labels.map((l) => zplLabel(l, layout, { ...logo, kept: true })).join('\n') + '\n'
+}
+
+/** The commands the app's own labels are made of: anything else in a job isn't a label of ours. */
+const LABEL_COMMANDS = new Set(['XA', 'XZ', 'CI', 'PW', 'LL', 'LH', 'FO', 'FD', 'FS', 'FH', 'FB', 'FR', 'A0', 'BQ', 'GB', 'GF', 'XG', 'PQ'])
+const KEPT_LOGO_HEAD = new RegExp(`^~DG${ZPL_KEPT_LOGO.replace('.', '\\.')},\\d+,\\d+,[0-9A-Fa-f]+\\s*`)
+
+/**
+ * Whether a job for the label printer is labels as the app makes them and nothing more: whole `^XA…^XZ` formats made
+ * only of the commands the app's labels use, after at most the one logo kept for them. So the way to the printer
+ * can't be used to change its settings, store files on it or restart it (`! U1 …`, `~` commands, `^JU`, `^DF`): what a
+ * field says is written without `^` or `~` (zplText), so any of those in a job is a command.
+ */
+export function zplIsLabels(job: string): boolean {
+  const rest = job.replace(KEPT_LOGO_HEAD, '')
+  if (rest.includes('~') || !/^\s*\^XA/.test(rest) || !/\^XZ\s*$/.test(rest)) return false
+  // Nothing between one label's end and the next one's start.
+  if (rest.split(/\^XZ/).some((part, i, all) => (i === all.length - 1 ? part.trim() !== '' : !/^\s*\^XA/.test(part)))) return false
+  for (const m of rest.matchAll(/\^(..)/g)) if (!LABEL_COMMANDS.has(m[1]!)) return false
+  return true
 }
 
 /** How big a logo is drawn on each layout, in dots: its height, and the most width it may take. */

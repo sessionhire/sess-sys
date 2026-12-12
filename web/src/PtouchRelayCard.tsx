@@ -1,4 +1,4 @@
-import { PTOUCH_RELAY_FILE, ptouchModel, ptouchRelayWords, type PtouchRelaySetup, type PtouchRelayState } from '@sh/shared'
+import { PTOUCH_RELAY_FILE, PTOUCH_RELAY_VERSION, ptouchModel, ptouchRelayWords, type PtouchRelaySetup, type PtouchRelayState } from '@sh/shared'
 import { useEffect, useState } from 'react'
 import { Confirm, Refusal, useAct } from './act.tsx'
 import { keepText } from './files.ts'
@@ -126,6 +126,12 @@ function Pairing({ relay, set }: { relay: PtouchRelayState; set: (s: PtouchRelay
             </p>
           )}
         </div>
+      )}
+      {relay.connected && relay.relay && relay.relay.version !== PTOUCH_RELAY_VERSION && (
+        <p className="hint" role="note">
+          The relay computer runs an older relay program ({relay.relay.version || 'no version said'}; the newest is {PTOUCH_RELAY_VERSION}). It still prints.
+          When it suits, make a new program and install it there, as the guide says.
+        </p>
       )}
       {moved && (
         <p className="alert" role="status">

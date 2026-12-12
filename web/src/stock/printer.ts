@@ -43,10 +43,16 @@ export const checkPrinter = () => post<PrinterState>('/api/printer/check', {})
 /** Labels to the printer through the server, a few jobs a request so no one request is too big; how far it's got after each. */
 export async function printOnline(jobs: readonly string[], onSent?: (done: number) => void): Promise<PrinterState> {
   let state: PrinterState | undefined
+  // A few jobs a request, and never more than the server takes in one (1 MB): a job with a big logo goes by itself.
   const PER_REQUEST = 5
-  for (let i = 0; i < jobs.length; i += PER_REQUEST) {
-    state = await post<PrinterState>('/api/printer/print', { jobs: jobs.slice(i, i + PER_REQUEST) })
-    onSent?.(Math.min(i + PER_REQUEST, jobs.length))
+  const MOST_CHARS = 400_000
+  for (let i = 0; i < jobs.length; ) {
+    let n = 1
+    let size = jobs[i]!.length
+    while (n < PER_REQUEST && i + n < jobs.length && size + jobs[i + n]!.length <= MOST_CHARS) size += jobs[i + n++]!.length
+    state = await post<PrinterState>('/api/printer/print', { jobs: jobs.slice(i, i + n) })
+    i += n
+    onSent?.(i)
   }
   return state!
 }
