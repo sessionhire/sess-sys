@@ -30,6 +30,7 @@ import { racksView } from './racks-view.ts'
 import { suppliersView } from './suppliers-view.ts'
 import { subhireView } from './subhire-view.ts'
 import { debriefsView } from './debriefs-view.ts'
+import { siteTimesView } from './site-times-view.ts'
 import { purchasesView } from './purchases-view.ts'
 import { applicationsView } from './applications-view.ts'
 import { trackersView } from './trackers-view.ts'
@@ -100,6 +101,7 @@ const LAZY = [
   'suppliers',
   'subhire',
   'debriefs',
+  'siteTimes',
 ] as const satisfies readonly (keyof View)[]
 type Lazy = (typeof LAZY)[number]
 type MovesKit = { moves: MovesView; kit: KitView }
@@ -439,6 +441,16 @@ export class SyncClient {
     lazy.purchases = part('purchases', () => [lazy.crew()], (e, o) => purchasesView(e, o, cursor, lazy.crew()))
     lazy.applications = part('applications', () => [lazy.crew()], (e, o) => applicationsView(e, o, cursor, lazy.crew()))
     lazy.debriefs = part('debriefs', () => [], (e, o) => debriefsView(e, o, cursor))
+    lazy.siteTimes = part('siteTimes', () => [lazy.crew()], (e, o) => {
+      const crew = lazy.crew()
+      return siteTimesView(e, o, cursor, (offerId) => {
+        for (const c of crew.calls) {
+          const found = c.offers.find((x) => x.id === offerId)
+          if (found) return c.projectId ? { personId: found.personId, jobId: c.projectId } : undefined
+        }
+        return undefined
+      })
+    })
     lazy.suppliers = part('suppliers', () => [lazy.kit(), lazy.warehouse()], (e, o) => suppliersView(e, o, cursor, lazy.kit(), lazy.warehouse()))
     lazy.trackers = part('trackers', () => [lazy.warehouse()], (e, o) => trackersView(e, o, cursor, lazy.warehouse()))
 

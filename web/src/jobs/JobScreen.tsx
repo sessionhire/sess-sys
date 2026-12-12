@@ -94,6 +94,7 @@ import { askForCrewAgain, type CrewAgain } from './crewAgain.ts'
 import { confirmQuestion, crewOnJob, holdingTheDay, stopQuestion } from './jobStatus.ts'
 import { YouOnThisJob } from './YouOnThisJob.tsx'
 import { DebriefCard, showsDebriefs } from './Debrief.tsx'
+import { HoursOnSiteCard, showsHoursOnSite } from './HoursOnSite.tsx'
 import { CancelJob, canCancel } from './CancelJob.tsx'
 import { StepsCard } from './Steps.tsx'
 import { HireFields, hireDraftOf, hireTermsOf, placed, sameHire, type HireDraft } from './HireFields.tsx'
@@ -326,6 +327,8 @@ export function JobScreen({ view, id, part: asked, task: askedTask }: { view: Vi
       {/* What you're on, first for someone whose work on the job is their own booking, under Where it is for whoever runs the job
           (Move 9 of the sweep of 6 November 2026). */}
       {!runsJobs && <YouOnThisJob job={job} view={view} />}
+      {/* Hours on site (ADR 0284): someone who doesn't run jobs says their own here, without going to the Crew tab. */}
+      {!runsJobs && showsHoursOnSite(view, job, today, false, access.personId) && <HoursOnSiteCard view={view} job={job} />}
       {/* Where the job is: its five stages, the tasks inside each and who each is down to (ADR 0073, ADR 0104). */}
       <StepsCard job={job} view={view} openTask={task} onOpenTask={openTask} onPart={go} onTell={setShare} confirmAsked={confirmAsked} />
       {runsJobs && <YouOnThisJob job={job} view={view} />}
@@ -369,6 +372,7 @@ export function JobScreen({ view, id, part: asked, task: askedTask }: { view: Vi
             onAgain={(call) => go('crew', { call, offer: true })}
           />
         )}
+        {part === 'crew' && runsJobs && showsHoursOnSite(view, job, today, mayCrew, access.personId) && <HoursOnSiteCard view={view} job={job} />}
 
         {part === 'kit' && (
           <>

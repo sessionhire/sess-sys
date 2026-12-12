@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.361.0',
+    date: '2026-12-12',
+    title: 'Hours on site',
+    what: "A job now keeps when each booked person got to site and when they left. On the day, the person presses I'm here and then Finished, in the app or on a freelancer's own link; the office and heads of department can fill in or put right anyone's. The job shows each day's hours, with a day over 12 hours, a late start and a finish past the planned one picked out. Nobody is sent anything.",
+    prs: [627],
+    adrs: [284],
+  },
+  {
     version: '1.360.0',
     date: '2026-12-12',
     title: 'Buy or hire: what we keep hiring in',

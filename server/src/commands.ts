@@ -60,6 +60,7 @@ import { pushHandlers } from './push/handlers.ts'
 import { trackerHandlers } from './trackers/handlers.ts'
 import { orderHandlers, supplierHandlers } from './subhire/handlers.ts'
 import { debriefHandlers } from './debriefs/handlers.ts'
+import { siteTimeHandlers } from './site-times/handlers.ts'
 
 /**
  * Where the server decides. Each mutation runs in its own transaction:
@@ -106,6 +107,7 @@ const handlers: { [N in CommandName]: Handler<N> } = {
   ...trackerHandlers,
   ...supplierHandlers,
   ...debriefHandlers,
+  ...siteTimeHandlers,
   ...orderHandlers,
 }
 

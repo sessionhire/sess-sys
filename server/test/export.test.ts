@@ -191,6 +191,7 @@ describe('download everything', () => {
       'role_prices',
       'running_late',
       'settings',
+      'site_times',
       'stock',
       'subhire_numbers',
       'subhire_orders',

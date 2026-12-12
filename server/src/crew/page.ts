@@ -173,6 +173,8 @@ export interface PageData {
   photos?: readonly { offerId: string; job: string; until: string }[]
   /** "How it went" (ADR 0257, step 3), drawn by debrief-page.ts: the jobs they ran the day on that are over, to say how they went. */
   debriefs?: string
+  /** "On site today" (ADR 0284), drawn by site-time-page.ts: their bookings today, to say when they got there and left. */
+  hours?: string
   /** Bookings on today, or tomorrow from 6pm, for "Running late?" (ADR 0028). */
   onTheDay?: OnTheDay[]
   /** "Your documents" (ADR 0029), drawn by server/src/documents/page.ts. */
@@ -1185,6 +1187,7 @@ ${d.demo ? `<p class="demo-bar" role="note"><span>Seeing it as <b>a freelancer</
     ${feedBlock(d.feed)}
   </section>
 
+  ${d.hours ?? ''}
   ${d.debriefs ?? ''}
   ${workDone(d, past)}
   ${photosBlock(d)}
@@ -1411,7 +1414,7 @@ button:not(.yes,.no):active,a.button:not(.yes):active{background-image:linear-gr
 footer{display:grid;gap:8px;font-size:${sized(dsText.touch.caption.size)};color:var(--muted);border-top:1px solid var(--line);padding-top:16px}
 .sheet-link{font-weight:600;padding:12px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);text-decoration:none}
 /* Debriefs on the link (ADR 0257, step 3): a job they ran the day on, its days under its name. */
-#debriefs .sheet-link{display:block;margin-bottom:8px}#debriefs .sheet-link small{display:block;font-weight:400;color:var(--muted)}#debriefs .sheet-link small.inline{display:inline}
+#hours .site-day{margin-bottom:12px}#hours .site-day p{margin:0 0 8px}#hours .site-day small{display:block;color:var(--muted)}#debriefs .sheet-link{display:block;margin-bottom:8px}#debriefs .sheet-link small{display:block;font-weight:400;color:var(--muted)}#debriefs .sheet-link small.inline{display:inline}
 .me details{border:1px solid var(--line);border-radius:12px;background:var(--panel);padding:4px 16px}.me details[open]{padding-bottom:16px}
 .me summary{padding:12px 0;list-style-position:inside}.me dl.pay-facts{display:grid;gap:4px;margin:8px 0}.me dl.pay-facts div{display:flex;gap:8px;flex-wrap:wrap}.me dl.pay-facts dt{color:var(--muted);min-width:9em}.me dl.pay-facts dd{margin:0;font-variant-numeric:tabular-nums}.me form.remove{margin-top:12px}.me summary h2{display:inline;margin:0}.me form{margin-top:4px}
 .ts-list{list-style:none;margin:0;padding:0;display:grid;gap:8px}

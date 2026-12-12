@@ -913,6 +913,12 @@ export function describe(command: string, a: Data, look: Look, left?: Data, from
     // Jobs' debriefs (ADR 0257): who said how a job went, never what they said, which only some readers are sent.
     case 'debrief.save':
       return `Said how ${job(a.jobId)} went`
+    // Hours on site (ADR 0284): "Said Aoife Byrne's hours on site on Fri 18 Dec: 08:00 to 23:30".
+    case 'siteTime.set': {
+      const o = look('offer', a.offerId)
+      const said = [a.arrived && `got there ${a.arrived}`, a.left && `left ${a.left}`].filter(Boolean).join(', ')
+      return `Said ${person(o?.personId)}'s hours on site on ${typeof a.day === 'string' ? dayLabel(a.day) : 'a day'}${said ? `: ${said}` : ', cleared'}`
+    }
     // Photos of jobs (ADR 0182): "Put a photo on Electric Picnic 2026: “Main stage at dusk”".
     case JOB_PHOTO_ADD_ACTION:
     case 'jobPhoto.save':

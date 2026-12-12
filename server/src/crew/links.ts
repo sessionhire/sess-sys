@@ -1,4 +1,4 @@
-import { commandSchemas, nameWithLength, pastFixes, readProductCode, eachDay, EURO_HINT, sinceYes, type SinceYes, normaliseNumber, PURCHASE_OPEN, feedCodeFor, feedPath, HOLDING, isDay, LATE_BY, lateDays, MAX_EXTRAS, newId, noTimesheetReason, OPEN, parseEuro, type CommandArgs, type CommandName, type LateBy, type CrewCall, type MutationResult, type Offer, type Person, type TimesheetExtra } from '@sh/shared'
+import { irishClock, siteTimeId, commandSchemas, nameWithLength, pastFixes, readProductCode, eachDay, EURO_HINT, sinceYes, type SinceYes, normaliseNumber, PURCHASE_OPEN, feedCodeFor, feedPath, HOLDING, isDay, LATE_BY, lateDays, MAX_EXTRAS, newId, noTimesheetReason, OPEN, parseEuro, type CommandArgs, type CommandName, type LateBy, type CrewCall, type MutationResult, type Offer, type Person, type TimesheetExtra } from '@sh/shared'
 import { drivesFor } from '../vehicles/drives.ts'
 import { kindOf, linkPhotosUntil, FILE_TOO_BIG, hasPaymentDetails, maskPaymentDetails, NO_FILE, phoneWithCountry, readPaymentDetails, WEB_FILE, WRONG_FILE, type PaymentDetails, type PaymentField } from '@sh/shared'
 import { asksPpsn } from '../applications/store.ts'
@@ -33,6 +33,8 @@ import { renderPurchases } from './purchase-page.ts'
 import { renderBroken, type BrokenPage } from './broken-page.ts'
 import { debriefsBlock, renderDebrief, type DebriefPage } from './debrief-page.ts'
 import { ranTheDayOn, ranTheDayOnJob } from '../debriefs/store.ts'
+import { siteTimesBlock } from './site-time-page.ts'
+import { getSiteTime } from '../site-times/store.ts'
 import { renderHelp, type HelpPage } from './help-page.ts'
 import { getAsset, getModel, numberUse } from '../stock/store.ts'
 import { offersInvited, readLink } from '../calendar/store.ts'
@@ -143,6 +145,10 @@ const SAID = {
   'debrief-saved': { ok: true, text: 'Thanks, the office has it. You can change it from here for a month.' },
   'debrief-plan': { ok: true, text: "Thanks: all went to plan. The office has it." },
   'debrief-gone': { ok: false, text: "That job isn't one to say how it went of here any more: a month has passed, or you're no longer its contact on the day." },
+  // Hours on site (ADR 0284).
+  'hours-arrived': { ok: true, text: 'Thanks, the office has the time you got there. Press Finished as you leave.' },
+  'hours-left': { ok: true, text: 'Thanks, the office has your hours for today.' },
+  'hours-not-yours': { ok: false, text: "That booking isn't one of yours." },
   'broken-told': { ok: true, text: "Thanks, the warehouse has it. It's on their repairs list with your name on it." },
   'broken-what': { ok: false, text: "Give its number from the label, or the product's name if it has no label." },
   'broken-no-number': { ok: false, text: "Nothing here has that number. Check the label, or give the product's name instead." },
@@ -315,6 +321,20 @@ export function registerCrewLinks(app: FastifyInstance, db: Db, onChange: () => 
       office: await officeFor(db),
       onTheDay,
       // Jobs they ran the day on, to say how they went (ADR 0257, step 3): offered here, never sent.
+      // Their bookings today, to say when they got there and left (ADR 0284): offered here, never sent.
+      hours: person.archived
+        ? ''
+        : siteTimesBlock(
+            base(req, person.linkToken),
+            await Promise.all(
+              rows
+                .filter(({ offer, call }) => offer.status === 'confirmed' && call.status === 'open' && !!call.projectId && offer.days.includes(now))
+                .map(async ({ offer, call }) => {
+                  const said = await getSiteTime(db, siteTimeId(offer.id, now))
+                  return { offerId: offer.id, job: call.project, role: call.role, callTime: call.callTime, arrived: said?.arrived ?? null, left: said?.left ?? null }
+                }),
+            ),
+          ),
       debriefs: person.archived ? '' : debriefsBlock(base(req, person.linkToken), await ranTheDayOn(db, person.id, now), now),
       drives: await drivesFor(db, person.id, now),
       // The jobs they can put photos on (gap 11): a booking of theirs from its first day until a week after its last, where files can be kept.
@@ -747,6 +767,21 @@ export function registerCrewLinks(app: FastifyInstance, db: Db, onChange: () => 
     const result = await run(req, person.id, 'debrief.save', { id: job.mine?.id ?? newId(), jobId: job.id, by: person.id, wrong: answer('wrong'), unused: answer('unused'), venue: answer('venue') })
     if (result.status === 'rejected') return noStore(reply).code(422).type('text/html').send(await debriefPage(req, job, person, { ok: false, text: result.reason.message }, form))
     return reply.redirect(`/f/${person.linkToken}?${new URLSearchParams(told(plan ? 'debrief-plan' : 'debrief-saved'))}`, 303)
+  })
+
+  // Hours on site (ADR 0284): a press as they get there and one as they leave, on a day of theirs, the time being now.
+  app.post('/f/:token/hours/:id', async (req: Req, reply) => {
+    const person = await personByToken(db, req.params.token)
+    if (!person || person.archived) return gone(reply)
+    const offer = await getOffer(db, req.params.id ?? '')
+    if (!offer || offer.personId !== person.id) return back(reply, person.linkToken, 'hours-not-yours')
+    const day = today()
+    const said = await getSiteTime(db, siteTimeId(offer.id, day))
+    const form = (req.body ?? new URLSearchParams()) as Form
+    const now = irishClock()
+    const leaving = form.get('stamp') === 'left'
+    const result = await run(req, person.id, 'siteTime.set', { offerId: offer.id, day, arrived: leaving ? (said?.arrived ?? null) : (said?.arrived ?? now), left: leaving ? now : (said?.left ?? null) })
+    return reply.redirect(`/f/${person.linkToken}?${new URLSearchParams(told(result.status === 'rejected' ? result : leaving ? 'hours-left' : 'hours-arrived'))}#hours`, 303)
   })
 
   app.get('/f/:token/broken', async (req: Req, reply) => {

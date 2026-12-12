@@ -521,6 +521,9 @@ const CASES: Case[] = [
   // Jobs' debriefs (ADR 0257): a new one, and one changed; who wrote it stays theirs.
   c('debrief.save', { id: 'gala-aoife', jobId: 'gala', by: 'aoife', wrong: '  A DI box   failed ', unused: '2 of the 8 XLRs', venue: 'Lift is out of order' }),
   c('debrief.save', { id: 'gala-aoife', jobId: 'gala', wrong: '', unused: '', venue: 'Lift fixed' }, { as: 'changed', before: [m('debrief.save', { id: 'gala-aoife', jobId: 'gala', by: 'aoife', wrong: 'A DI box failed', unused: '', venue: '' })] }),
+  // Hours on site (ADR 0284): today's, and a past day's changed.
+  c('siteTime.set', { offerId: 'dara-now', day: today, arrived: '07:55', left: null }),
+  c('siteTime.set', { offerId: 'dara-then', day: day(-3), arrived: '08:10', left: '21:30' }, { as: 'changed', before: [m('siteTime.set', { offerId: 'dara-then', day: day(-3), arrived: '08:00', left: null })] }),
   // The purchase list (ADR 0077).
   c('purchase.ask', { id: 'nl4t', title: '  NL4T connectors ', details: '20', link: 'thomann.de/ie/nl4t.htm', department: 'audio', by: 'aoife' }),
   c('purchase.update', { id: 'nl4t', details: '24, and 4 spare', link: '' }, { before: [m('purchase.ask', { id: 'nl4t', title: 'NL4T connectors', details: '20', link: '', department: 'Audio', by: 'aoife' })] }),
