@@ -1,9 +1,9 @@
 import { keepText } from '../files.ts'
 import { plural, printerWords, ZPL_LAYOUTS, zplLabels, type ZplLabel, type ZplLayout } from '@sh/shared'
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useAccess } from '../role.ts'
 import { StatusPill } from '../StatusPill.tsx'
-import { printOnline, usePrinter } from './printer.ts'
+import { checkPrinter, printOnline, usePrinter } from './printer.ts'
 import { sendToZebra, useZebra, useZplLogo } from './zebra.ts'
 import { sendOnWifi, zebraWifiHere, zebraWifiOk, zebraWifiRemember, zebraWifiSaved } from './zebra-wifi.ts'
 
@@ -34,7 +34,19 @@ function savedLayout(): ZplLayout {
 /** Labels a job: small enough that the printer starts on the first while the rest are on their way. */
 const PER_JOB = 100
 
-export function ZebraPrint({ labels, file }: { labels: readonly ZplLabel[]; file: string }) {
+export function ZebraPrint({
+  labels,
+  file,
+  hold,
+  onSent,
+}: {
+  labels: readonly ZplLabel[]
+  file: string
+  /** Not to be printed as it stands: something on the card has to be answered first. */
+  hold?: boolean
+  /** This many of the labels, from the first, went to the printer or into a file for it. */
+  onSent?: (labels: number) => void
+}) {
   const [layout, setLayout] = useState<ZplLayout>(savedLayout)
   const logo = useZplLogo(layout)
   const choose = (l: ZplLayout) => {
@@ -51,7 +63,7 @@ export function ZebraPrint({ labels, file }: { labels: readonly ZplLabel[]; file
     return out
   }
   return (
-    <ZebraSend count={labels.length} perJob={PER_JOB} jobs={jobs} file={file} about={layout}>
+    <ZebraSend count={labels.length} perJob={PER_JOB} jobs={jobs} file={file} about={layout} hold={hold} onSent={onSent}>
       <fieldset className="layouts">
         <legend>Label size</legend>
         {(Object.keys(ZPL_LAYOUTS) as ZplLayout[]).map((l) => (
@@ -74,8 +86,16 @@ export function ZebraPrint({ labels, file }: { labels: readonly ZplLabel[]; file
  * `perJob` how many each job holds, for how far it's got. `about` is
  * whatever the labels are made from: a change to it clears the last result.
  * `second` is for a card whose own Print is the filled button: Download
- * here is never filled.
+ * here is never filled. `onSent` hears how many of the labels, from the
+ * first, went: all of them, or as far as it got before it failed, so a run
+ * knows where to carry on from. Over the internet the printer's own count of
+ * labels printed is watched after, and the line under Print says how many
+ * have come out, since "sent" alone isn't "printed".
  */
+
+/** How often the printer is asked how many labels have come out, and the longest it's asked for: a label takes about a second. */
+const WATCH_EVERY_MS = 4_000
+const watchFor = (labels: number) => Math.max(45_000, labels * 2_000)
 export function ZebraSend({
   count: many,
   perJob,
@@ -83,6 +103,8 @@ export function ZebraSend({
   file,
   about,
   second = false,
+  hold = false,
+  onSent,
   children,
 }: {
   count: number
@@ -91,6 +113,8 @@ export function ZebraSend({
   file: string
   about?: unknown
   second?: boolean
+  hold?: boolean
+  onSent?: (labels: number) => void
   children?: ReactNode
 }) {
   const { zebra, looking, again } = useZebra()
@@ -101,18 +125,47 @@ export function ZebraSend({
   const words = printer && set ? printerWords(printer) : undefined
   const [sending, setSending] = useState<{ done: number; of: number }>()
   const [result, setResult] = useState<{ ok: boolean; words: string }>()
-  useEffect(() => setResult(undefined), [about])
+  // After labels go over the internet: the printer's count of labels printed before them, how many went, and when to stop asking.
+  const [watch, setWatch] = useState<{ before: number; many: number; until: number; over?: boolean }>()
+  useEffect(() => {
+    setResult(undefined)
+    setWatch(undefined)
+  }, [about])
   const count = plural(many, 'label')
-  const far = (n: number) => setSending({ done: Math.min(n * perJob, many), of: many })
+  // How far the last send got, for a run to carry on from if it fails part way.
+  const got = useRef(0)
+  const far = (n: number) => {
+    got.current = Math.min(n * perJob, many)
+    setSending({ done: got.current, of: many })
+  }
+  /** Sending, with what a failure part way still got to the printer told to the run. */
+  const begin = () => {
+    got.current = 0
+    setResult(undefined)
+    setWatch(undefined)
+    setSending({ done: 0, of: many })
+  }
+  const partly = () => got.current > 0 && onSent?.(got.current)
+  const out = watch && printer?.status?.labels !== undefined ? Math.max(0, printer.status.labels - watch.before) : undefined
+  const allOut = !!watch && out !== undefined && out >= watch.many
+  useEffect(() => {
+    if (!watch || watch.over || allOut) return
+    const timer = setInterval(() => {
+      if (Date.now() > watch.until) return setWatch((w) => w && { ...w, over: true })
+      checkPrinter().then(setPrinter, () => undefined)
+    }, WATCH_EVERY_MS)
+    return () => clearInterval(timer)
+  }, [watch, allOut, setPrinter])
   const send = async () => {
     if (!zebra) return
     const parts = jobs()
-    setResult(undefined)
-    setSending({ done: 0, of: many })
+    begin()
     try {
       await sendToZebra(zebra, parts, far)
+      onSent?.(many)
       setResult({ ok: true, words: `${count} sent to ${zebra.device.name || 'the label printer'}.` })
     } catch (e) {
+      partly()
       setResult({
         ok: false,
         words: e instanceof Error && e.message.startsWith('The label printer') ? e.message : "The label printer couldn't be reached. Check Zebra Browser Print is running, then Look again.",
@@ -124,14 +177,17 @@ export function ZebraSend({
   }
   const sendOnline = async () => {
     const parts = jobs()
-    setResult(undefined)
-    setSending({ done: 0, of: many })
+    const before = printer?.status?.labels
+    begin()
     try {
       const after = await printOnline(parts, far)
       setPrinter(after)
+      onSent?.(many)
       const waits = after.status && !after.status.ready
       setResult({ ok: true, words: waits ? `${count} sent. They wait in the printer until it's put right.` : `${count} sent to ${after.name || 'the label printer'}.` })
+      if (before !== undefined) setWatch({ before, many, until: Date.now() + watchFor(many) })
     } catch (e) {
+      partly()
       setResult({ ok: false, words: e instanceof Error ? e.message : "The label printer couldn't be reached." })
     } finally {
       setSending(undefined)
@@ -150,12 +206,13 @@ export function ZebraSend({
   }, [wifiHere, learnt])
   const sendWifi = async () => {
     const parts = jobs()
-    setResult(undefined)
-    setSending({ done: 0, of: many })
+    begin()
     try {
       await sendOnWifi(wifiAt, parts, far)
+      onSent?.(many)
       setResult({ ok: true, words: `${count} sent to the label printer over the Wi-Fi. It doesn't say how it is this way: check it printed.` })
     } catch (e) {
+      partly()
       setResult({ ok: false, words: e instanceof Error ? e.message : "The label printer couldn't be reached over the Wi-Fi." })
     } finally {
       setSending(undefined)
@@ -163,8 +220,21 @@ export function ZebraSend({
   }
   const download = () => {
     void keepText(`${file}.zpl`, jobs(), 'text/plain')
+    onSent?.(many)
   }
-  const none = many === 0
+  const none = many === 0 || hold
+  // What the printer's own count says of the labels just sent: how many have come out, all of them, or fewer than were sent.
+  const outWords =
+    !watch || out === undefined || !result?.ok
+      ? undefined
+      : allOut
+        ? { ok: true, words: `The printer says all ${plural(watch.many, 'label')} came out.` }
+        : watch.over
+          ? { ok: false, words: `The printer says ${out === 0 ? 'none' : `only ${out.toLocaleString('en-IE')}`} of the ${plural(watch.many, 'label')} came out. Check the printer, then print the rest.` }
+          : out > 0
+            ? { ok: true, words: `${result.words} ${out.toLocaleString('en-IE')} out so far…` }
+            : undefined
+  const shown = outWords ?? result
   return (
     <div className="zebra-print">
       {children}
@@ -183,9 +253,9 @@ export function ZebraSend({
           <progress max={sending.of} value={sending.done} />
         </p>
       ) : (
-        result && (
-          <p className={result.ok ? 'hint' : 'alert'} role="status">
-            {result.words}
+        shown && (
+          <p className={shown.ok ? 'hint' : 'alert'} role="status">
+            {shown.words}
           </p>
         )
       )}

@@ -200,6 +200,7 @@ export const COMMAND_NEEDS: Record<CommandName, Ability> = {
   'labels.reserve': 'stock',
   'labels.update': 'stock',
   'labels.cancel': 'stock',
+  'labels.printed': 'stock',
   'place.upsert': 'stock',
   'place.remove': 'stock',
   'fault.update': 'stock',

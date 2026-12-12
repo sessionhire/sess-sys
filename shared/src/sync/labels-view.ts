@@ -13,6 +13,8 @@ import type { WarehouseView } from './stock-view.ts'
 
 export interface LabelRunView extends LabelRun {
   pending: boolean
+  /** How many of its labels, from the first, have been printed (see LabelRun). */
+  printed: number
   /** "SH-000101" or "0123-001", or empty until the server has set the numbers aside. */
   firstNumber: string
   /** "SH-000600", or empty as above. */
@@ -38,19 +40,23 @@ export function labelsView(
   cursor: number,
   warehouse: WarehouseView
 ): LabelsView {
-  const runs = new Map<string, LabelRun & { pending: boolean }>()
+  const runs = new Map<string, LabelRun & { pending: boolean; printed: number }>()
   // Runs saved before audit finding 19 have no cancelled flag yet, and before ADR 0195 no product.
   for (const r of Object.values(entities.labelRun ?? {}))
-    runs.set(r.id, { ...r, cancelled: r.cancelled ?? false, modelId: r.modelId ?? null, prefix: r.prefix ?? '', pending: false })
+    runs.set(r.id, { ...r, cancelled: r.cancelled ?? false, modelId: r.modelId ?? null, prefix: r.prefix ?? '', printed: r.printed ?? 0, pending: false })
   for (const m of outbox) {
     if (m.appliedSeq !== undefined && m.appliedSeq <= cursor) continue
     if (m.name === 'labels.reserve') {
       const a = m.args as CommandArgs<'labels.reserve'>
-      if (!runs.has(a.id)) runs.set(a.id, { ...a, first: null, createdAt: m.createdAt, cancelled: false, modelId: a.modelId ?? null, prefix: '', pending: true })
+      if (!runs.has(a.id)) runs.set(a.id, { ...a, first: null, createdAt: m.createdAt, cancelled: false, modelId: a.modelId ?? null, prefix: '', printed: 0, pending: true })
     } else if (m.name === 'labels.update') {
       const a = m.args as CommandArgs<'labels.update'>
       const found = runs.get(a.id)
       if (found) runs.set(a.id, { ...found, name: a.name ?? found.name, notes: a.notes ?? found.notes, pending: true })
+    } else if (m.name === 'labels.printed') {
+      const a = m.args as CommandArgs<'labels.printed'>
+      const found = runs.get(a.id)
+      if (found) runs.set(a.id, { ...found, printed: Math.max(found.printed ?? 0, Math.min(a.upTo, found.count)), pending: true })
     } else if (m.name === 'labels.cancel') {
       const found = runs.get((m.args as CommandArgs<'labels.cancel'>).id)
       if (found) runs.set(found.id, { ...found, cancelled: true, pending: true })

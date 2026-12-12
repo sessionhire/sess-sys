@@ -30,9 +30,10 @@ export interface PrinterOptions {
   /** For tests: how long to wait for the printer. */
   answerWaitMs?: number
   statusEveryMs?: number
+  freshMs?: number
 }
 
-export function registerPrinterRoutes(app: FastifyInstance, { db, log, findCa = findRootCa, answerWaitMs, statusEveryMs }: PrinterOptions): WebLink {
+export function registerPrinterRoutes(app: FastifyInstance, { db, log, findCa = findRootCa, answerWaitMs, statusEveryMs, freshMs }: PrinterOptions): WebLink {
   const hub = new WebLink({
     allowed: async () => (await getPrinter(db.reads)).serial ?? undefined,
     lock: async (serial) => {
@@ -44,6 +45,7 @@ export function registerPrinterRoutes(app: FastifyInstance, { db, log, findCa = 
     log,
     answerWaitMs,
     statusEveryMs,
+    freshMs,
   })
   app.addHook('onClose', async () => hub.close())
 

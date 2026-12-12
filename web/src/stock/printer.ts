@@ -37,6 +37,9 @@ export function usePrinter(): { printer: PrinterState | undefined; set: (s: Prin
   return { printer, set: setPrinter, again }
 }
 
+/** How the printer is now, asked of the printer itself rather than as the server last knew. */
+export const checkPrinter = () => post<PrinterState>('/api/printer/check', {})
+
 /** Labels to the printer through the server, a few jobs a request so no one request is too big; how far it's got after each. */
 export async function printOnline(jobs: readonly string[], onSent?: (done: number) => void): Promise<PrinterState> {
   let state: PrinterState | undefined

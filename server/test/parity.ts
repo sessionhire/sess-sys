@@ -321,6 +321,7 @@ const CASES: Case[] = [
   // The numbers are the server's to give out (ADR 0015): a device shows the run without them, and the next free number as it knew it.
   c('labels.reserve', { id: 'run2', count: 5, name: 'Cases', notes: '' }, { ignore: ['first', 'firstNumber', 'lastNumber', 'next'] }),
   c('labels.update', { id: 'run1', name: 'Speakers and subs', notes: 'Roll 2' }),
+  c('labels.printed', { id: 'run1', upTo: 3 }),
   c('labels.cancel', { id: 'run1' }),
   c('move.record', { id: newId(), projectId: 'gala', direction: 'out', assetId: 'a1', modelId: 'y10p', qty: 1, at: new Date().toISOString() }, { as: 'an item out' }),
   c('move.record', { id: newId(), projectId: 'gala', direction: 'out', assetId: null, modelId: 'xlr', qty: 6, at: new Date().toISOString() }, { as: 'counted kit out' }),

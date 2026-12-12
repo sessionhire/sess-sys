@@ -30,8 +30,22 @@ export const MAIN = 'v1.weblink.zebra.com'
 export const RAW = 'v1.raw.zebra.com'
 export const CONFIG = 'v1.config.zebra.com'
 
-/** What's asked of the printer to know how it is: its status (as ~HQES), its name, its serial number, its print head's dots an inch, and its address on its own network. */
-export const STATUS_QUERY = { 'zpl.system_status': null, 'device.friendly_name': null, 'device.unique_id': null, 'head.resolution.in_dpi': null, 'ip.addr': null } as const
+/**
+ * What's asked of the printer to know how it is: its status (as ~HQES), its name, its serial number, its print head's
+ * dots an inch, its address on its own network, and how many labels it has printed in its life, which is how the app
+ * knows that labels it sent came out.
+ */
+export const STATUS_QUERY = {
+  'zpl.system_status': null,
+  'device.friendly_name': null,
+  'device.unique_id': null,
+  'head.resolution.in_dpi': null,
+  'ip.addr': null,
+  'odometer.total_label_count': null,
+} as const
+
+/** Asked and not answered this many times running, the printer is taken as gone: its connection can stay open long after its plug is pulled. */
+const MISSES = 2
 
 /** Sent once the main channel is up, so the printer says on it when anything changes: the head opening, labels out, a job done. */
 export const ALERTS = { configure_alert: 'ALL MESSAGES,SDK,Y,Y,,,N' }
@@ -69,6 +83,8 @@ export interface WebLinkOptions {
   statusEveryMs?: number
   /** How long a connection may stay without saying what it is. */
   introWaitMs?: number
+  /** How lately it must have answered for labels to be sent without asking it first. */
+  freshMs?: number
 }
 
 type Kind = 'raw' | 'config'
@@ -114,6 +130,10 @@ export class WebLink {
   private readonly answerWaitMs: number
   private readonly statusEveryMs: number
   private readonly introWaitMs: number
+  private readonly freshMs: number
+  /** When it last said how it is, and how many times running it has been asked since without answering. */
+  private answeredAt = 0
+  private misses = 0
   /** Printing waits its turn, so two runs sent at once go one after the other, not mixed. */
   private queue: Promise<unknown> = Promise.resolve()
 
@@ -121,6 +141,7 @@ export class WebLink {
     this.answerWaitMs = opts.answerWaitMs ?? 10_000
     this.statusEveryMs = opts.statusEveryMs ?? 60_000
     this.introWaitMs = opts.introWaitMs ?? 15_000
+    this.freshMs = opts.freshMs ?? 20_000
   }
 
   /** How it is, as Admin and the Print buttons see it. */
@@ -221,12 +242,35 @@ export class WebLink {
     this.main = socket
     if (serial) this.serial = serial
     this.status = undefined
+    this.answeredAt = 0
+    this.misses = 0
     this.heard()
     this.opts.log.info({ serial: this.serial }, 'Label printer connected')
     void send(socket, JSON.stringify(ALERTS)).catch(() => undefined)
     clearInterval(this.everyTimer)
-    this.everyTimer = setInterval(() => void this.check().catch(() => undefined), this.statusEveryMs)
+    this.everyTimer = setInterval(() => void this.beat(), this.statusEveryMs)
     void this.check().catch(() => undefined)
+  }
+
+  /**
+   * The regular ask. A printer whose plug was pulled, or whose Wi-Fi dropped, says nothing as it goes, and its
+   * connection can look open here for a long while: so one that doesn't answer is no longer called ready, and one that
+   * doesn't answer twice running is let go. It connects again by itself when it's back.
+   */
+  private async beat() {
+    try {
+      await this.check()
+    } catch {
+      this.missed()
+    }
+  }
+
+  private missed() {
+    this.misses += 1
+    this.status = undefined
+    if (this.misses < MISSES || !this.main) return
+    this.opts.log.warn({ serial: this.serial }, 'Label printer stopped answering: taken as disconnected')
+    this.main.terminate()
   }
 
   private onMain(text: string) {
@@ -323,6 +367,11 @@ export class WebLink {
       // The ZD421 is sold at 203 and 300 dots an inch, and the labels are drawn for 300: kept with how it is, so Print says.
       const dpi = Number.parseInt(String(answer['head.resolution.in_dpi'] ?? ''), 10)
       if (this.status && dpi > 0) this.status.dpi = dpi
+      // Every label it has ever printed: a rise after labels are sent says they came out.
+      const labels = Number.parseInt(String(answer['odometer.total_label_count'] ?? ''), 10)
+      if (this.status && labels >= 0) this.status.labels = labels
+      this.answeredAt = Date.now()
+      this.misses = 0
       this.heard()
       return this.status
     } finally {
@@ -333,10 +382,22 @@ export class WebLink {
   /**
    * Labels to the printer, down the raw channel (opened the first time and kept), a job at a time, each sent whole
    * before the next. Two runs sent at once go one after the other. How it is is asked again a moment after.
+   * A printer that hasn't answered in the last few seconds is asked first, and nothing is sent to one that says
+   * nothing: labels written to a dead connection would be called sent and never print.
    */
   print(jobs: readonly string[]): Promise<void> {
     const run = this.queue.then(async () => {
       if (!this.main) throw new PrinterAway("The label printer isn't connected.")
+      if (Date.now() - this.answeredAt > this.freshMs) {
+        try {
+          await this.check()
+        } catch (err) {
+          // Not there to print: let go now, so every screen says so, not after the next regular ask.
+          this.misses = MISSES - 1
+          this.missed()
+          throw err instanceof PrinterAway ? new PrinterAway("The label printer didn't answer, so nothing was sent. Check it's on and online; it connects again by itself within a minute.") : err
+        }
+      }
       const raw = this.raw && this.raw.readyState === this.raw.OPEN ? this.raw : await this.open('raw')
       for (const job of jobs) await send(raw, job)
       this.heard()

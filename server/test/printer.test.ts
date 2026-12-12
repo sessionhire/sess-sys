@@ -22,8 +22,8 @@ afterEach(() => {
 const ROOT = rootCertificates[0]!
 const LABEL = '^XA^FO10,10^FDSH-000123^FS^XZ\n'
 
-async function setUp() {
-  const { app, db } = await server({ printer: { findCa: async () => ({ pem: ROOT, name: 'Test root' }), answerWaitMs: 2_000 } })
+async function setUp(printerOptions: { freshMs?: number; answerWaitMs?: number; statusEveryMs?: number } = {}) {
+  const { app, db } = await server({ printer: { findCa: async () => ({ pem: ROOT, name: 'Test root' }), answerWaitMs: 2_000, ...printerOptions } })
   await app.listen({ port: 0, host: '127.0.0.1' })
   const port = (app.server.address() as AddressInfo).port
   const colly = await staff(app, db, 'Colly Hewson', WINDOWS, 'office-c0ffee')
@@ -145,12 +145,38 @@ describe('the printer over WebLink (ADR 0191)', () => {
     expect(zt.log).toEqual([])
     // It asked to be told of every change, in bytes as the printer wants them.
     expect(zt.onMain).toContainEqual({ configure_alert: 'ALL MESSAGES,SDK,Y,Y,,,N' })
-    expect(zt.asked[0]).toEqual(['zpl.system_status', 'device.friendly_name', 'device.unique_id', 'head.resolution.in_dpi', 'ip.addr'])
+    expect(zt.asked[0]).toEqual(['zpl.system_status', 'device.friendly_name', 'device.unique_id', 'head.resolution.in_dpi', 'ip.addr', 'odometer.total_label_count'])
+    expect(s.status?.labels).toBe(1200)
 
     const printed = await call<PrinterState>('POST', '/api/printer/print', { jobs: [LABEL, LABEL] })
     expect(printed.status).toBe(200)
     await until(() => zt.zpl === LABEL + LABEL)
     expect(zt.log).toEqual([])
+    // Its count of labels printed went up by the two: that's how the app knows they came out.
+    expect((await until((s) => s.status?.labels === 1202)).status?.ready).toBe(true)
+  })
+
+  it('sends nothing to a printer that has stopped answering, and says it is not connected', async () => {
+    const { printer, pair, until, call } = await setUp({ freshMs: 0, answerWaitMs: 300 })
+    const zt = printer((await pair()).password)
+    await zt.connect()
+    await until((s) => s.status?.ready === true)
+    // Its plug pulled: the connection is still open, as far as the server can tell.
+    zt.deaf = true
+    const res = await call<{ error: string }>('POST', '/api/printer/print', { jobs: [LABEL] })
+    expect(res.status).toBe(503)
+    expect(res.body.error).toContain("didn't answer, so nothing was sent")
+    expect(zt.zpl).toBe('')
+    expect((await until((s) => !s.connected)).status).toBeUndefined()
+  })
+
+  it('lets go of a printer that misses two regular asks running', async () => {
+    const { printer, pair, until } = await setUp({ statusEveryMs: 150, answerWaitMs: 100 })
+    const zt = printer((await pair()).password)
+    await zt.connect()
+    await until((s) => s.status?.ready === true)
+    zt.deaf = true
+    await until((s) => !s.connected)
   })
 
   it('shows the head open as soon as the printer says, and ready again once it is shut', async () => {

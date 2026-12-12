@@ -133,6 +133,7 @@ test('set aside, printed, sent to a label maker, and put on items by scanning', 
   await form.locator('.added a').click()
   await expect(page.getByRole('heading', { level: 1, name: `${sh(first)} to ${sh(first + 11)}` })).toBeVisible()
   await expect(page.locator('.facts')).toContainText('On itemsNone yet')
+  await expect(page.locator('.facts')).toContainText('PrintedNone yet')
   const print = page.getByRole('region', { name: 'On another printer' })
   const preview = print.getByLabel('Preview').locator('.label')
   await expect(preview).toHaveCount(3)
@@ -153,13 +154,19 @@ test('set aside, printed, sent to a label maker, and put on items by scanning', 
   expect(await printed(page)).toEqual(Array(12).fill([50, 25]))
   await page.evaluate(() => dispatchEvent(new Event('afterprint')))
   await expect(page.locator('.print-sheet')).toHaveCount(0)
+  // The run remembers they're printed (ADR 0279), so nobody prints a number twice without meaning to.
+  await expect(page.locator('.facts')).toContainText('PrintedAll 12')
+  await expect(print.locator('.printed-already')).toContainText(`${sh(first)} to ${sh(first + 11)} have been printed already. Two labels with one number must never go on two items.`)
+  await expect(print.getByRole('button', { name: 'Print 12 labels' })).toBeDisabled()
 
-  // Part of the run, on one A4 sheet; the layout is kept for next time.
+  // Part of the run again, on one A4 sheet, to replace spoilt ones: said first, then printed. The layout is kept for next time.
   await print.getByLabel('From').fill(`sh ${first + 2}`)
   await print.getByLabel('How many').fill('20')
   await expect(print.locator('.alert')).toHaveText(`Only 10 from ${sh(first + 2)} to ${sh(first + 11)}.`)
   await print.getByLabel('How many').fill('10')
   await print.getByRole('radio', { name: 'A4 sheets of 65, 38 × 21 mm' }).check()
+  await expect(print.getByRole('button', { name: 'Print 10 labels' })).toBeDisabled()
+  await print.getByRole('checkbox', { name: 'Print them again, to replace labels that spoilt' }).check()
   await print.getByRole('button', { name: 'Print 10 labels' }).click()
   await expect(page.locator('.print-sheet .label')).toHaveCount(10)
   await expect(page.locator('.print-sheet .label b').first()).toHaveText(sh(first + 2))

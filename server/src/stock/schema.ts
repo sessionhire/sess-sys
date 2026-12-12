@@ -532,6 +532,11 @@ const MIGRATIONS: string[] = [
   ALTER TABLE models ADD COLUMN IF NOT EXISTS manual_link text NOT NULL DEFAULT '' CHECK (length(manual_link) <= 2000);
   ALTER TABLE models ADD COLUMN IF NOT EXISTS setup_notes text NOT NULL DEFAULT '' CHECK (length(setup_notes) <= 4000);
   `,
+  // How far a run of labels has been printed (ADR 0279): so the next print starts after the last, and nobody prints a
+  // number twice without being asked. Runs from before it read as not printed.
+  `
+  ALTER TABLE label_runs ADD COLUMN IF NOT EXISTS printed_to integer NOT NULL DEFAULT 0 CHECK (printed_to >= 0);
+  `,
 ]
 
 export const STOCK: Module = { versionTable: 'stock_schema_version', migrations: MIGRATIONS }

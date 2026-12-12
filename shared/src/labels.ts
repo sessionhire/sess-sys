@@ -42,6 +42,13 @@ export interface LabelRun {
   modelId?: string | null
   /** The product's part of the codes, "0123", as it was when they were set aside; empty for SH- numbers, or until the server has set them aside. */
   prefix?: string
+  /**
+   * How many of its labels, from the first, have gone to a printer or a
+   * label maker so far: 40 when the first forty have. The next print starts
+   * after them, and printing one of them again is asked about first, since
+   * two labels with one number must never go on two items.
+   */
+  printed?: number
 }
 
 export interface LabelEntities {
@@ -68,6 +75,8 @@ export const labelCommandSchemas = {
   'labels.update': z
     .object({ id, name: name.optional(), notes: notes.optional() })
     .refine((u) => u.name !== undefined || u.notes !== undefined, { message: 'Nothing to change.' }),
+  /** Labels sent to a printer, or made as a file for one: the run's labels up to this many, counted from its first, are printed. It only ever goes up. */
+  'labels.printed': z.object({ id, upTo: whole(1, MAX_RUN, 'How many are printed') }),
   /** A run set aside by mistake, taken off the list; its numbers are never given out again. Refused once any of them is on an item. */
   'labels.cancel': z.object({ id }),
 } as const

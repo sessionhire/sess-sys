@@ -47,6 +47,10 @@ export class FakeZt411 {
   dpi = '300'
   /** Its address on its own network, as ip.addr gives it. */
   lan = '192.168.1.50'
+  /** Every label it has printed, as odometer.total_label_count gives it: each ^XA…^XZ sent adds its ^PQ. */
+  labels = 1200
+  /** Its plug pulled without a word: the connections stay open and nothing is answered. */
+  deaf = false
   /** Every byte sent down a raw channel, as text. */
   readonly printed: string[] = []
   /** Every message sent on the main channel. */
@@ -117,6 +121,7 @@ export class FakeZt411 {
         return
       }
       const msg = JSON.parse(data.toString()) as Record<string, unknown>
+      if (this.deaf) return
       this.onMain.push(msg)
       // A channel asked for just as the server turns the printer away is refused (503 or 401), as on a real printer.
       const open = (kind: 'raw' | 'config') => this.channel(kind).catch((err: Error) => this.refused.push(`${kind}: ${err.message}`))
@@ -136,14 +141,16 @@ export class FakeZt411 {
         return
       }
       const text = data.toString()
+      if (this.deaf) return
       if (kind === 'raw') {
         this.printed.push(text)
+        for (const m of text.matchAll(/\^XA[\s\S]*?\^XZ/g)) this.labels += Number(/\^PQ(\d+)/.exec(m[0])?.[1] ?? 1)
         return
       }
       const json = JSON.parse(text.replace(/^\{\}/, '')) as Record<string, null>
       const keys = Object.keys(json)
       this.asked.push(keys)
-      const values: Record<string, string> = { 'zpl.system_status': this.systemStatus, 'device.friendly_name': this.name, 'device.unique_id': this.serial, 'head.resolution.in_dpi': this.dpi, 'ip.addr': this.lan }
+      const values: Record<string, string> = { 'zpl.system_status': this.systemStatus, 'device.friendly_name': this.name, 'device.unique_id': this.serial, 'head.resolution.in_dpi': this.dpi, 'ip.addr': this.lan, 'odometer.total_label_count': String(this.labels) }
       ws.send(JSON.stringify(Object.fromEntries(keys.map((k) => [k, values[k] ?? null]))))
       setTimeout(() => ws.close(1000), 5)
     })

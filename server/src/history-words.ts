@@ -752,6 +752,8 @@ export function describe(command: string, a: Data, look: Look, left?: Data, from
       if (a.notes !== undefined) parts.push('the notes')
       return `Changed the labels ${runRange(look('labelRun', a.id)) ?? 'set aside'}: ${inWords(parts)}`
     }
+    case 'labels.printed':
+      return `Printed the labels ${runRange(look('labelRun', a.id)) ?? 'set aside'}${typeof a.upTo === 'number' ? `: ${a.upTo.toLocaleString('en-IE')} of them so far` : ''}`
     case 'labels.cancel':
       return `Cancelled the labels ${runRange(look('labelRun', a.id)) ?? 'set aside'}`
     case 'move.record': {

@@ -181,7 +181,7 @@ export async function nextNumber(q: Queryable): Promise<number> {
 }
 
 const LABEL_RUN = `id, first_number, count, name, notes, model_id, prefix, to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS created_at,
-  cancelled_at IS NOT NULL AS cancelled`
+  cancelled_at IS NOT NULL AS cancelled, printed_to`
 
 export const toLabelRun = (r: Row): LabelRun => ({
   id: r.id,
@@ -193,6 +193,7 @@ export const toLabelRun = (r: Row): LabelRun => ({
   cancelled: r.cancelled,
   modelId: r.model_id,
   prefix: r.prefix,
+  printed: r.printed_to,
 })
 
 export async function getLabelRun(q: Queryable, id: string) {

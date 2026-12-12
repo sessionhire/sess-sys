@@ -12,6 +12,7 @@ import {
   productCode,
   qrCode,
   readCode,
+  runNumber,
   runNumbers,
   stockId,
   type LabelRunView,
@@ -142,9 +143,9 @@ export function Label({ number, caption, code, logo, layout }: { number: string;
  * Whether labels are printing, and the way to start: the print opens in the press itself, with the labels put on the page
  * first, and they come off it when it's done (printing.ts).
  */
-export function usePrinting(): [boolean, () => void] {
+export function usePrinting(printed?: () => void): [boolean, () => void] {
   const { printing, press } = usePrintSheet()
-  return [!!printing, () => void press()]
+  return [!!printing, () => void press().then((ok) => ok && printed?.())]
 }
 
 /** What prints: the labels alone, a page the size given, with nothing else of the app on it. */
@@ -164,11 +165,25 @@ export function PrintSheet({ className, page, children }: { className: string; p
  * printing are they all on the page, and the printed page holds nothing
  * else.
  */
-export function PrintLabels({ numbers, caption, code }: { numbers: readonly string[]; caption?: string; code?: string }) {
+export function PrintLabels({
+  numbers,
+  caption,
+  code,
+  hold = false,
+  onPrinted,
+}: {
+  numbers: readonly string[]
+  caption?: string
+  code?: string
+  /** Not to be printed as it stands: something on the card has to be answered first. */
+  hold?: boolean
+  /** The print was asked for, with these labels on the page. */
+  onPrinted?: () => void
+}) {
   const { office } = useView()
   const logo = useLabelLogo(office, { pure: office.logoBlackWhite })
   const [layout, setLayout] = useState<Layout>(savedLayout)
-  const [printing, startPrint] = usePrinting()
+  const [printing, startPrint] = usePrinting(onPrinted)
   const choose = (l: Layout) => {
     setLayout(l)
     try {
@@ -197,7 +212,7 @@ export function PrintLabels({ numbers, caption, code }: { numbers: readonly stri
         ))}
       </div>
       <p className="hint">Print at actual size, not fitted to the page.</p>
-      <button type="button" className="primary" disabled={numbers.length === 0} onClick={startPrint}>
+      <button type="button" className="primary" disabled={numbers.length === 0 || hold} onClick={startPrint}>
         {`Print ${plural(numbers.length, 'label')}`}
       </button>
       {printing && (
@@ -419,6 +434,10 @@ function RunSummary({ r, product }: { r: LabelRunView; product?: WarehouseView['
           <dd>{r.count.toLocaleString('en-IE')}</dd>
         </div>
         <div>
+          <dt>Printed</dt>
+          <dd>{r.printed === 0 ? 'None yet' : r.printed >= r.count ? (r.count === 1 ? 'Yes' : `All ${r.count.toLocaleString('en-IE')}`) : `${r.printed.toLocaleString('en-IE')}, as far as ${runNumber(r, r.printed - 1)}`}</dd>
+        </div>
+        <div>
           <dt>On items</dt>
           <dd>{r.used === 0 ? 'None yet' : `${r.used.toLocaleString('en-IE')} so far`}</dd>
         </div>
@@ -492,10 +511,34 @@ function EditRun({ r, onDone }: { r: LabelRunView; onDone: () => void }) {
   )
 }
 
-/** Which of a run's numbers to print: from any of them, how many, and what's wrong with that, if anything. */
+/** Where a run's next print starts, and how many: after what's printed already, or the whole run once all of it is. */
+const nextToPrint = (r: LabelRunView, max: number) => {
+  const at = r.printed > 0 && r.printed < r.count ? r.printed : 0
+  return { from: r.firstNumber ? runNumber(r, at) : '', count: String(Math.min(r.count - at, max)) }
+}
+
+/**
+ * Which of a run's numbers to print: from any of them, how many, and what's
+ * wrong with that, if anything. It opens on the first label not printed yet
+ * (ADR 0279), and moves on as labels are printed. A number printed already
+ * is printed again only once the person says it replaces a spoilt label
+ * (`hold` until then): two labels with one number, on two items, is the one
+ * mistake labelling can't take back. `printed` tells the run how far a print
+ * got, counted from the first label asked for.
+ */
 function useRunRange(r: LabelRunView, max: number, tooMany: string) {
-  const [from, setFrom] = useState(r.firstNumber)
-  const [count, setCount] = useState(String(Math.min(r.count, max)))
+  const [from, setFrom] = useState(() => nextToPrint(r, max).from)
+  const [count, setCount] = useState(() => nextToPrint(r, max).count)
+  const [again, setAgain] = useState(false)
+  // Printed further, here or on another phone: on to the next ones.
+  const [seen, setSeen] = useState(r.printed)
+  if (seen !== r.printed) {
+    setSeen(r.printed)
+    const next = nextToPrint(r, max)
+    setFrom(next.from)
+    setCount(next.count)
+    setAgain(false)
+  }
   const start = normaliseNumber(from)
   const code = start ? readCode(start) : undefined
   // A product's run counts in its item numbers, "0123-004" being 4 (ADR 0195); SH- numbers in their own.
@@ -512,6 +555,14 @@ function useRunRange(r: LabelRunView, max: number, tooMany: string) {
             ? `Only ${r.count - offset} from ${start} to ${r.lastNumber}.`
             : ''
   const numbers = problem ? [] : runNumbers(r, offset, offset + n)
+  // Those of them printed already: the first `r.printed` of the run.
+  const twice = problem ? 0 : Math.max(0, Math.min(offset + n, r.printed) - offset)
+  const hold = twice > 0 && !again
+  const { run } = useAct()
+  const printed = (labels: number) => {
+    if (problem || labels < 1 || offset + labels <= r.printed) return
+    void run(() => client.mutate('labels.printed', { id: r.id, upTo: offset + labels }))
+  }
   const fields = (
     <div className="grid-form">
       <label>
@@ -521,42 +572,61 @@ function useRunRange(r: LabelRunView, max: number, tooMany: string) {
         How many <input type="number" inputMode="numeric" min={1} max={max} value={count} onChange={(e) => setCount(e.target.value)} />
       </label>
       {problem && <p className="alert wide">{problem}</p>}
+      {twice > 0 && (
+        <div className="wide printed-already">
+          <p className="warn-line">
+            {twice === numbers.length
+              ? twice === 1
+                ? `${numbers[0]} has been printed already.`
+                : `${numbers[0]} to ${numbers[twice - 1]} have been printed already.`
+              : `${plural(twice, 'label')} of these, ${numbers[0]}${twice > 1 ? ` to ${numbers[twice - 1]}` : ''}, ${twice === 1 ? 'has' : 'have'} been printed already.`}{' '}
+            Two labels with one number must never go on two items.
+          </p>
+          <label className="tick">
+            <input type="checkbox" checked={again} onChange={(e) => setAgain(e.target.checked)} />
+            <span>Print {twice === 1 ? 'it' : 'them'} again, to replace {twice === 1 ? 'a label' : 'labels'} that spoilt</span>
+          </label>
+        </div>
+      )}
     </div>
   )
-  return { numbers, fields }
+  return { numbers, fields, hold, printed }
 }
 
 /** Some or all of a run on the Zebra label printer (ADR 0178): the whole run at once if need be. */
 function ZebraRun({ r, caption }: { r: LabelRunView; caption?: string }) {
-  const { numbers, fields } = useRunRange(r, r.count, '')
+  const { numbers, fields, hold, printed } = useRunRange(r, r.count, '')
   const labels = numbers.map((number) => ({ number, caption }))
   return (
     <section className="card" aria-label="On the label printer">
       <h2>On the label printer</h2>
       <p className="hint">The warehouse label printer: the whole run in one go if you like, as the printer itself draws them.</p>
       {fields}
-      <ZebraPrint labels={labels} file={`session-hire-labels-${numbers[0] ?? r.firstNumber}-to-${numbers.at(-1) ?? r.lastNumber}`} />
+      <ZebraPrint labels={labels} file={`session-hire-labels-${numbers[0] ?? r.firstNumber}-to-${numbers.at(-1) ?? r.lastNumber}`} hold={hold} onSent={printed} />
     </section>
   )
 }
 
 /** Some or all of a run, up to 500 at a time, from any of its numbers, through the browser. */
 function PrintRun({ r, caption }: { r: LabelRunView; caption?: string }) {
-  const { numbers, fields } = useRunRange(r, MAX_PRINT, `Up to ${MAX_PRINT} at a time here. A whole roll goes on the label printer, or to a label maker.`)
+  const { numbers, fields, hold, printed } = useRunRange(r, MAX_PRINT, `Up to ${MAX_PRINT} at a time here. A whole roll goes on the label printer, or to a label maker.`)
   return (
     <section className="card" aria-label="On another printer">
       <h2>On another printer</h2>
       <p className="hint">Another label printer, or A4 sheets of labels in an office printer, through this device's print dialog.</p>
       {fields}
-      <PrintLabels numbers={numbers} caption={caption} />
+      <PrintLabels numbers={numbers} caption={caption} hold={hold} onPrinted={() => printed(numbers.length)} />
     </section>
   )
 }
 
 /** The whole run as a spreadsheet, made on this device. */
 function ForLabelMaker({ r }: { r: LabelRunView }) {
+  const { run } = useAct()
   const download = () => {
     void keepText(`session-hire-labels-${r.firstNumber}-to-${r.lastNumber}.csv`, labelsCsv(runNumbers(r)))
+    // A label maker makes the whole run from it: all of it counts as printed from here on.
+    if (r.printed < r.count) void run(() => client.mutate('labels.printed', { id: r.id, upTo: r.count }))
   }
   return (
     <section className="card" aria-label="For a label maker">
