@@ -28,7 +28,7 @@ test('archived, then erased through the question in place: the card says so and 
   await form.getByLabel('Mobile').fill('+353 85 555 0199')
   await form.getByLabel('Skills').fill('stage management')
   await form.getByRole('button', { name: 'Add person' }).click()
-  await expect(office.getByRole('status')).toHaveText('Up to date')
+  await expect(office.locator('.conn')).toHaveText('Up to date')
 
   // Their private link, as it would have gone to them by WhatsApp.
   await people.getByRole('link', { name: new RegExp(`^${name}`) }).click()
