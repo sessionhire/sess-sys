@@ -39,6 +39,7 @@ import { useLabelLogo } from '../Picture.tsx'
 import { useView } from '../view.ts'
 import { wholeIn } from '../required.ts'
 import { ZebraPrint } from './ZebraPrint.tsx'
+import { usePrinter } from './printer.ts'
 import { PtouchRun } from './PtouchRun.tsx'
 
 /**
@@ -594,15 +595,24 @@ function useRunRange(r: LabelRunView, max: number, tooMany: string) {
 }
 
 /** Some or all of a run on the Zebra label printer (ADR 0178): the whole run at once if need be. */
-function ZebraRun({ r, caption }: { r: LabelRunView; caption?: string }) {
+function ZebraRun({ r, caption, auto = false }: { r: LabelRunView; caption?: string; auto?: boolean }) {
   const { numbers, fields, hold, printed } = useRunRange(r, r.count, '')
   const labels = numbers.map((number) => ({ number, caption }))
+  const file = `session-hire-labels-${numbers[0] ?? r.firstNumber}-to-${numbers.at(-1) ?? r.lastNumber}`
+  // On a product's own card, straight after its codes were set aside to be printed: no card of its own, and sent by itself.
+  if (auto)
+    return (
+      <div className="print-at-once" role="group" aria-label="On the label printer">
+        {r.printed > 0 && fields}
+        <ZebraPrint labels={labels} file={file} hold={hold} onSent={printed} auto={r.printed === 0} />
+      </div>
+    )
   return (
     <section className="card" aria-label="On the label printer">
       <h2>On the label printer</h2>
       <p className="hint">The warehouse label printer: the whole run in one go if you like, as the printer itself draws them.</p>
       {fields}
-      <ZebraPrint labels={labels} file={`session-hire-labels-${numbers[0] ?? r.firstNumber}-to-${numbers.at(-1) ?? r.lastNumber}`} hold={hold} onSent={printed} />
+      <ZebraPrint labels={labels} file={file} hold={hold} onSent={printed} />
     </section>
   )
 }
@@ -786,23 +796,37 @@ export function ProductLabels({ m, view }: { m: WarehouseView['models'][number];
   const { run, error, refuse } = useAct()
   const [lastId, setLastId] = useState('')
   const last = runs.find((r) => r.id === lastId)
+  // With the label printer connected, one press sets the codes aside and prints them (the labelling review, step 5).
+  const { printer } = usePrinter()
+  const mayPrint = useAccess().can('stock')
+  const atOnce = !!printer?.on && printer.paired && printer.connected && mayPrint
+  // Whether the codes being asked about, or just set aside, are to be printed without another press.
+  const [printing, setPrinting] = useState(false)
   if (!prefix) return null
-  const submit = (e: FormEvent) => {
-    e.preventDefault()
-    const n = wholeIn(count, 1, MAX_ITEM_NUMBER)
-    if (n === undefined) return refuse(`How many labels? From 1 to ${MAX_ITEM_NUMBER} at a time.`)
-    setAsking(n)
-  }
-  const reserve = (n: number) => {
+  const typed = wholeIn(count, 1, MAX_ITEM_NUMBER)
+  // As many as the product has items, or a handful, is nobody's slip: more than that is said back first.
+  const plenty = Math.max(m.total, 10)
+  const reserve = (n: number, print: boolean) => {
     setAsking(undefined)
+    setPrinting(print)
     const id = newId()
     void run(() => client.mutate('labels.reserve', { id, count: n, name: '', notes: '', modelId: m.id })).then((ok) => ok && setLastId(id))
+  }
+  const start = (print: boolean) => {
+    if (typed === undefined) return refuse(`How many labels? From 1 to ${MAX_ITEM_NUMBER} at a time.`)
+    if (print && typed <= plenty) return reserve(typed, true)
+    setPrinting(print)
+    setAsking(typed)
+  }
+  const submit = (e: FormEvent) => {
+    e.preventDefault()
+    start(atOnce)
   }
   return (
     <section className="card" aria-label="Labels">
       <h2>Labels</h2>
       <p className="hint">
-        Its codes start {prefix}, then the item's own number: {itemCode(prefix, 1)}, {itemCode(prefix, 2)} and on. Set some aside to print them, so no other
+        Its codes start {prefix}, then the item's own number: {itemCode(prefix, 1)}, {itemCode(prefix, 2)} and on. {atOnce ? 'Printing sets them aside' : 'Set some aside to print them'}, so no other
         item gets them, then scan each as it goes on.
       </p>
       {runs.length > 0 && (
@@ -830,7 +854,7 @@ export function ProductLabels({ m, view }: { m: WarehouseView['models'][number];
       <form className="grid-form" onSubmit={submit} aria-label="Set codes aside">
         <label>
           How many labels
-          <input type="text" inputMode="numeric" value={count} onChange={(e) => setCount(e.target.value)} disabled={asking !== undefined} />
+          <input type="text" inputMode="numeric" value={count} onChange={(e) => setCount(e.target.value)} disabled={asking !== undefined || (!!last && printing && !error)} />
         </label>
         <Refusal error={error} className="wide" />
         {last && !error && (
@@ -841,8 +865,10 @@ export function ProductLabels({ m, view }: { m: WarehouseView['models'][number];
                 <a href={`#stock/labels/${last.id}`}>
                   <Range r={last} />
                 </a>
-                . Open them to print.
+                {printing ? '.' : '. Open them to print.'}
               </>
+            ) : printing ? (
+              'Set aside. They print when the codes come from the server.'
             ) : (
               'Set aside. The codes come from the server when it syncs.'
             )}
@@ -851,18 +877,45 @@ export function ProductLabels({ m, view }: { m: WarehouseView['models'][number];
         {asking !== undefined ? (
           <Confirm
             className="wide"
-            question={`Set aside ${plural(asking, 'code')} for ${m.name}? Nothing else gets them, even if they're never printed.`}
-            yes="Set them aside"
+            question={
+              printing
+                ? `Set aside and print ${plural(asking, 'code')} for ${m.name}? Nothing else gets them.`
+                : `Set aside ${plural(asking, 'code')} for ${m.name}? Nothing else gets them, even if they're never printed.`
+            }
+            yes={printing ? `Print ${plural(asking, 'label')}` : 'Set them aside'}
             no="Not yet"
-            onYes={() => reserve(asking)}
+            onYes={() => reserve(asking, printing)}
             onNo={() => setAsking(undefined)}
           />
+        ) : last && printing && !error ? (
+          // Just printed: the button that made them is gone, so a second press can't make the same labels again under new codes.
+          <button
+            type="button"
+            className="link quiet wide"
+            onClick={() => {
+              setLastId('')
+              setPrinting(false)
+            }}
+          >
+            Set aside more codes
+          </button>
+        ) : atOnce ? (
+          <div className="wide actions">
+            <button type="submit" className="primary">
+              {typed === undefined ? 'Print labels' : `Print ${plural(typed, 'label')}`}
+            </button>
+            <button type="button" className="link quiet" onClick={() => start(false)}>
+              Set aside without printing
+            </button>
+          </div>
         ) : (
           <button type="submit" className="wide">
             Set codes aside
           </button>
         )}
       </form>
+      {/* After the form, not in it: the printer's part has a form of its own in the phone app. */}
+      {last?.firstNumber && printing && !error && <ZebraRun key={last.id} r={last} caption={m.name} auto />}
     </section>
   )
 }

@@ -178,7 +178,8 @@ describe('the printer over WebLink (ADR 0191)', () => {
   })
 
   it('lets go of a printer that misses two regular asks running', async () => {
-    const { printer, pair, until } = await setUp({ statusEveryMs: 150, answerWaitMs: 100 })
+    // Long enough for a printer that is there to answer on a busy machine: at 100 ms it was let go before it was ever seen ready.
+    const { printer, pair, until } = await setUp({ statusEveryMs: 400, answerWaitMs: 300 })
     const zt = printer((await pair()).password)
     await zt.connect()
     await until((s) => s.status?.ready === true)
