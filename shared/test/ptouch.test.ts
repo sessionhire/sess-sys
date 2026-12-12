@@ -9,6 +9,7 @@ import {
   ptouchTape,
   ptouchTapeOn,
   ptouchTapes,
+  ptouchTubeFits,
   rasterLine,
   readPtouchStatus,
   tapeFromMedia,
@@ -179,5 +180,13 @@ describe('labels sent to the relay', () => {
     const packed = packDots(dots)
     expect(packed.bits.length).toBe(9)
     expect(unpackDots(packed)).toEqual(dots)
+  })
+
+  it('opens on the tube a microphone cable takes, and says the cable each 2:1 tube fits', () => {
+    expect(ptouchTape(undefined).id).toBe('p900w:hs2-11.7')
+    expect(ptouchTubeFits(ptouchTape('p900w:hs2-11.7'))).toBe('cable 3.6 to 7.0 mm')
+    expect(ptouchTubeFits(ptouchTape('p900w:hs2-8.8'))).toBe('cable 2.6 to 5.1 mm')
+    expect(ptouchTubeFits(ptouchTape('p900w:tze-12'))).toBeUndefined()
+    expect(ptouchTubeFits(ptouchTape('p900w:hs3-9.0'))).toBeUndefined()
   })
 })

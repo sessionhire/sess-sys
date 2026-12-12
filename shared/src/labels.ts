@@ -98,6 +98,18 @@ export function runNumbers(run: Pick<LabelRun, 'first' | 'count' | 'prefix'>, fr
 export const labelPayload = (number: string) => number
 
 /**
+ * The number a scan holds. A label's code is the number alone today; should
+ * labels one day hold a short web address ending in the number, so any
+ * phone's camera opens the item's page (HTTPS://…/I/0123-004), the same
+ * scanner reads those too and no label printed before needs reprinting.
+ * Anything else comes back as it was read.
+ */
+export function numberFromScan(read: string): string {
+  const m = /^https?:\/\/[^/\s]+\/i\/([A-Za-z0-9-]{1,40})\/?$/i.exec(read.trim())
+  return m ? m[1]! : read
+}
+
+/**
  * A QR code for some text, as an SVG path on a grid `size` modules wide,
  * with no quiet zone: the label leaves the white space around it. Error
  * correction is at the highest level, H, which reads with up to 30% of the

@@ -1,6 +1,6 @@
 import jsQR from 'jsqr'
 import { describe, expect, it } from 'vitest'
-import { barcode, barcodeFits, labelPayload, labelsCsv, numberText, qrCode, runNumbers } from '../src/labels.ts'
+import { barcode, barcodeFits, labelPayload, labelsCsv, numberFromScan, numberText, qrCode, runNumbers } from '../src/labels.ts'
 import { normaliseNumber, readProductCode, wholeNumber } from '../src/stock.ts'
 
 /**
@@ -54,6 +54,13 @@ describe('labels', () => {
     expect(runNumbers({ first: 101, count: 500 }, 498)).toEqual(['SH-000599', 'SH-000600'])
     expect(runNumbers({ first: 101, count: 500 }, 0, 2)).toEqual(['SH-000101', 'SH-000102'])
     expect(runNumbers({ first: null, count: 500 })).toEqual([])
+  })
+
+  it('reads a web address ending in the number as the number, and leaves anything else alone', () => {
+    expect(numberFromScan('HTTPS://EXAMPLE.COM/I/0123-004')).toBe('0123-004')
+    expect(numberFromScan('https://example.com/i/SH-000123/')).toBe('SH-000123')
+    expect(numberFromScan('0123-004')).toBe('0123-004')
+    expect(numberFromScan('https://example.com/somewhere/else')).toBe('https://example.com/somewhere/else')
   })
 
   it('makes a spreadsheet for a label maker', () => {

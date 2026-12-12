@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.348.1',
+    date: '2026-12-12',
+    title: 'Kit labels that always read',
+    what: "A product name too long for its line on a label from the label printer used to print on top of itself. It now runs onto a second line where the label has the height, and is cut with three dots where it doesn't. The square code on every label from the label printer keeps a clear white border all round, which scanners need on a scuffed label, so it is a little smaller on the 25 mm square label. Heat-shrink labels now open on the 11.7 mm tube, which fits a microphone or data cable, and each tube in the list says the cable it fits. The help for a printer fault no longer points to a screen neither printer has. The camera also reads a label that holds a web address ending in its number, ready for a choice about that later.",
+    prs: [614],
+    adrs: [178, 277],
+  },
+  {
     version: '1.348.0',
     date: '2026-12-11',
     title: 'Print on the label printer over the Wi-Fi when the internet is down',

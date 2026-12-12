@@ -89,7 +89,7 @@ export function readSystemStatus(value: string, at: Date = new Date()): PrinterS
   add(0x20, 'motorTooHot')
   // A bad dot, a head not found, its firmware's set-up wrong, or its thermistor open: all a look at the head.
   if (errors & 0x3c0) problems.push('headFault')
-  // The error flag with none of those: something the printer's own screen will name.
+  // The error flag with none of those: something only a look at the printer will name.
   if (f[1] === '1' && problems.length === 0) problems.push('other')
   if (f[0] === '1') problems.push('paused')
   const warnings: PrinterWarning[] = []
@@ -128,9 +128,9 @@ const PROBLEM_HELP: Record<PrinterProblem, string> = {
   cutter: 'Clear the cutter.',
   headTooHot: 'Let it cool down; it carries on by itself.',
   motorTooHot: 'Let it cool down; it carries on by itself.',
-  headFault: 'Check the print head; its screen says more.',
+  headFault: 'Switch it off, check the print head is clean and seated, and switch it on again.',
   paused: 'Press Pause on the printer to carry on.',
-  other: 'Its screen says what.',
+  other: 'Look at its lights: the guide to the label printer says what each means.',
 }
 
 /** The pill beside Print, and the line under it. Healthy is quiet: "Ready" and nothing more. */

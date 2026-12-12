@@ -12,6 +12,7 @@ import {
   ptouchTape,
   ptouchTapeOn,
   ptouchTapes,
+  ptouchTubeFits,
   type PtouchModelId,
   type CableColourStep,
   type ModelView,
@@ -155,6 +156,7 @@ export function PtouchTapeFields({
           {ptouchTapes(tape.model).map((t) => (
             <option key={t.id} value={t.id}>
               {t.name}
+              {ptouchTubeFits(t) ? ` · ${ptouchTubeFits(t)}` : ''}
             </option>
           ))}
         </select>

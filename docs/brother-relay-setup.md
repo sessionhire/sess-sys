@@ -14,7 +14,8 @@ Any of these will do, left on all the time:
 
 ## 1. Give the printer an address that stays
 
-On the printer's own screen or Brother's web page, join it to the warehouse
+The printer has no screen: with Brother's Printer Setting Tool on a computer
+(over the USB cable), or its WPS button and the router's, join it to the warehouse
 Wi-Fi. Then, in the router, reserve its address so it never changes (often
 called a DHCP reservation or a fixed address). Write the address down, such as
 `192.168.1.50`.

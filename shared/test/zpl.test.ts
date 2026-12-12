@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { barcodeBars } from '../src/labels.ts'
-import { zplCableBarcodeFits, zplCableLabels, zplGraphic, zplLabel, zplLabels, zplLogoBox, zplText } from '../src/zpl.ts'
+import { zplCableBarcodeFits, zplCableLabels, zplGraphic, zplLabel, zplLabels, zplLines, zplLogoBox, zplText } from '../src/zpl.ts'
 
 describe('labels for the label printer', () => {
   it('sizes each layout in 300 dpi dots', () => {
@@ -28,6 +28,35 @@ describe('labels for the label printer', () => {
     expect(zplText('Amp ^rack~ 2_b')).toBe('Amp _5Erack_7E 2_5Fb')
     expect(zplText('a\u001db')).toBe('a b')
     expect(zplText('x'.repeat(200), 10)).toBe(`${'x'.repeat(9)}…`)
+  })
+
+  it('cuts a long product name to the label, over two lines where there is height, and never prints it over itself', () => {
+    const name = 'Sample Loudspeaker Model 12 Inch Active With Bracket'
+    const wide = zplLabel({ number: '0123-004', caption: name, code: 'AUD-0123' }, 'wide')
+    // No one-line block left for the printer to print the overflow on top of.
+    expect(wide).not.toMatch(/\^FB\d+,1,0,L/)
+    expect(wide).toContain('^FDSample Loudspeaker^FS')
+    expect(wide).toMatch(/\^FDModel 12 Inch [^^]*…\^FS/)
+    // The long label has the width, not the height: one line, cut.
+    const long = zplLabel({ number: 'SH-000123', caption: `${name} And A Very Long Tail Of Words To Cut`, code: 'AUD-0123' }, 'long')
+    expect(long.match(/Sample Loudspeaker/g)).toHaveLength(1)
+    expect(long).toMatch(/\^FDSample Loudspeaker Model 12 [^^]*…\^FS/)
+    // The number is never cut.
+    expect(zplLabel({ number: 'AUD-0123-004', caption: name }, 'wide')).toContain('^FDAUD-0123-004^FS')
+    expect(zplLines('one two three', 7, 2)).toEqual(['one two', 'three'])
+    expect(zplLines('abcdefghij', 4, 2)).toEqual(['abcd', 'efghij'])
+    expect(zplLines('short', 20, 2)).toEqual(['short'])
+  })
+
+  it('leaves the QR code its clear border of four modules', () => {
+    // Wide: ten dots a module, so forty dots in from the edge, and the words forty past its far side.
+    const wide = zplLabel({ number: 'SH-000123' }, 'wide')
+    expect(wide).toMatch(/\^FO40,\d+\^BQN,2,10/)
+    expect(wide).toMatch(/\^FO290,\d+\^A0N/)
+    // Square with a foot: seven dots a module, four modules from the top (less what ^BQ adds itself), the number two modules under it.
+    const square = zplLabel({ number: '0123-004', code: 'AUD' }, 'square')
+    expect(square).toContain('^FO74,18^BQN,2,7')
+    expect(square).toContain('^FO0,189^A0N')
   })
 
   it('pads a graphic to whole bytes, white', () => {

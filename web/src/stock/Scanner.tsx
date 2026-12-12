@@ -1,3 +1,4 @@
+import { numberFromScan } from '@sh/shared'
 import { useEffect, useRef, useState } from 'react'
 import { buzz, inApp } from '../native.ts'
 import { NativeScanner } from './NativeScanner.tsx'
@@ -185,7 +186,9 @@ function cameraProblem(err: unknown): string {
  */
 export function CameraScanner(props: { onRead: (code: string) => void; onStop: () => void; small?: boolean }) {
   // In the iPhone or Android app, the phone's own reader (ADR 0112).
-  return inApp() ? <NativeScanner onRead={props.onRead} onStop={props.onStop} beep={beep} /> : <PageScanner {...props} />
+  // A label that holds a web address ending in its number reads as the number (numberFromScan).
+  const onRead = (code: string) => props.onRead(numberFromScan(code))
+  return inApp() ? <NativeScanner onRead={onRead} onStop={props.onStop} beep={beep} /> : <PageScanner {...props} onRead={onRead} />
 }
 
 /** The camera in the page, for a browser. */
