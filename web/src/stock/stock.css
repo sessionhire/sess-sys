@@ -625,3 +625,7 @@ body.native-scan-out #root { position: fixed; inset: 0; overflow-y: auto; oversc
 .warehouse .ptouch-chosen-head input { inline-size: 5rem; }
 .warehouse .ptouch-labels .tick small { display: block; color: var(--muted); font-size: var(--text-hint); }
 .warehouse .ptouch-labels > .ptouch-go { justify-self: start; }
+/* Shortages › Hire in (ADR 0281): a draft that would cover it, and the form under its row. */
+.shortages .shortage-draft { margin: 0; font-size: var(--text-hint); }
+.shortages .shortage-row .actions { display: flex; gap: var(--ds-space-2); }
+.shortages .hire-in { padding-top: var(--ds-space-2); border-top: 1px solid var(--line); }

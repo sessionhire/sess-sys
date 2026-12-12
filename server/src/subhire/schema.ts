@@ -53,6 +53,10 @@ const MIGRATIONS: string[] = [
   ALTER TABLE subhire_orders DROP CONSTRAINT IF EXISTS subhire_orders_long_days;
   ALTER TABLE subhire_orders ADD CONSTRAINT subhire_orders_long_days CHECK (project_id IS NOT NULL OR (in_day IS NOT NULL AND back_day IS NOT NULL));
   `,
+  // How many days' notice a supplier needs (ADR 0281), for the shortage forecast's day to order by; null for the usual week.
+  `
+  ALTER TABLE suppliers ADD COLUMN IF NOT EXISTS notice_days integer CHECK (notice_days IS NULL OR notice_days BETWEEN 0 AND 90);
+  `,
 ]
 
 export const SUBHIRE: Module = { versionTable: 'subhire_schema_version', migrations: MIGRATIONS }

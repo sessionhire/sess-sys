@@ -38,9 +38,10 @@ export const supplierHandlers: { [N in SupplierCommand]: Handler<N> } = {
     if (other) throw new Refused({ code: 'conflict', message: `There's already a supplier called ${other.name}.` })
     const before = await getSupplier(ctx.tx, a.id, true)
     await ctx.tx.query(
-      `INSERT INTO suppliers (id, name, contacts, address, website, hires, notes) VALUES ($1, $2, $3, $4, $5, $6, $7)
-       ON CONFLICT (id) DO UPDATE SET name = $2, contacts = $3, address = $4, website = $5, hires = $6, notes = $7`,
-      [a.id, name, JSON.stringify(a.contacts), a.address.trim(), a.website, a.hires.trim(), a.notes.trim()],
+      `INSERT INTO suppliers (id, name, contacts, address, website, hires, notes, notice_days) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+       ON CONFLICT (id) DO UPDATE SET name = $2, contacts = $3, address = $4, website = $5, hires = $6, notes = $7, notice_days = $8`,
+      // An older app leaves the notice out: what was there stays.
+      [a.id, name, JSON.stringify(a.contacts), a.address.trim(), a.website, a.hires.trim(), a.notes.trim(), a.noticeDays === undefined ? (before?.noticeDays ?? null) : a.noticeDays],
     )
     const was = before?.name ?? a.from?.trim()
     if (was && was !== name) await renameEverywhere(ctx, was, name)

@@ -129,7 +129,8 @@ describe('suppliers', () => {
   it('keeps a supplier with its details, its website made a web address', async () => {
     const { app } = await server()
     await ok(app, 'supplier.upsert', murt)
-    expect((await records<Supplier>(app, 'supplier')).get('murt')).toEqual({ ...murt, website: 'https://murt.example' })
+    // No notice said: the usual week (ADR 0281).
+    expect((await records<Supplier>(app, 'supplier')).get('murt')).toEqual({ ...murt, website: 'https://murt.example', noticeDays: null })
     expect(await refused(app, 'supplier.upsert', { ...blankSupplier('x', 'Bad link'), website: 'not a site' })).toBe(
       "Their website isn't a web address, such as murthire.ie.",
     )
@@ -142,6 +143,17 @@ describe('suppliers', () => {
     expect(await refused(app, 'supplier.upsert', blankSupplier('again', '  murt   hire '))).toBe("There's already a supplier called Murt Hire.")
     // Saving itself again is not a second one.
     await ok(app, 'supplier.upsert', { ...murt, notes: 'Collect before 5.' })
+  })
+
+  it("keeps the days' notice a supplier needs, and an older app that leaves it out doesn't clear it", async () => {
+    const { app } = await server()
+    await ok(app, 'supplier.upsert', { ...murt, noticeDays: 14 })
+    expect((await records<Supplier>(app, 'supplier')).get('murt')?.noticeDays).toBe(14)
+    await ok(app, 'supplier.upsert', { ...murt, notes: 'Collect before 5.' })
+    expect((await records<Supplier>(app, 'supplier')).get('murt')?.noticeDays).toBe(14)
+    await ok(app, 'supplier.upsert', { ...murt, noticeDays: null })
+    expect((await records<Supplier>(app, 'supplier')).get('murt')?.noticeDays).toBe(null)
+    expect(await refused(app, 'supplier.upsert', { ...murt, noticeDays: 120 })).toBe("Up to 90 days' notice.")
   })
 
   it('renames it on every job and dry hire product that named it, however they spelled it', async () => {
