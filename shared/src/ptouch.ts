@@ -120,8 +120,23 @@ export const PTOUCH_TAPES: readonly PtouchTape[] = PTOUCH_MODELS.flatMap((m) =>
 /** The tapes and tubes one printer takes. */
 export const ptouchTapes = (model: PtouchModelId): PtouchTape[] => PTOUCH_TAPES.filter((t) => t.model === model)
 
-/** The tube most cables take: 8.8 mm shrinks onto an XLR or a mains lead. */
-export const PTOUCH_DEFAULT_TAPE = 'p900w:hs2-8.8'
+/**
+ * The cable each tube is made for, thinnest to thickest in millimetres, as
+ * Brother's data sheet for the HSe tubes gives it: a tube has to slide on
+ * and still grip once shrunk.
+ */
+const TUBE_FITS: Partial<Record<TapeKind, Record<string, [number, number]>>> = {
+  tube: { '5.8': [1.7, 3.2], '8.8': [2.6, 5.1], '11.7': [3.6, 7.0], '17.7': [5.4, 10.6], '23.6': [7.3, 14.3] },
+}
+
+/** The cable a tube fits, in words such as "cable 3.6 to 7.0 mm", or nothing where Brother gives none (the 3:1 tubes, tape). */
+export function ptouchTubeFits(tape: Pick<PtouchTape, 'kind' | 'mm'>): string | undefined {
+  const fits = TUBE_FITS[tape.kind]?.[String(tape.mm)]
+  return fits && `cable ${fits[0].toFixed(1)} to ${fits[1].toFixed(1)} mm`
+}
+
+/** The tube most of our cables take: 11.7 mm is made for cable of 3.6 to 7 mm, which is a microphone or data cable. (The 8.8 mm it was at first stops at 5.1 mm.) */
+export const PTOUCH_DEFAULT_TAPE = 'p900w:hs2-11.7'
 
 export const ptouchTape = (id: string | undefined): PtouchTape =>
   PTOUCH_TAPES.find((t) => t.id === id) ?? PTOUCH_TAPES.find((t) => t.id === PTOUCH_DEFAULT_TAPE)!

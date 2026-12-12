@@ -109,12 +109,13 @@ test('the heat-shrink card shows the label for the tube picked and says it print
   const card = page.getByRole('region', { name: 'Heat-shrink labels' })
   const tube = card.getByLabel('Tube or tape in the printer')
   await expect(card.getByLabel('Brother printer')).toHaveValue('p900w')
-  await expect(tube).toHaveValue('p900w:hs2-8.8')
+  await expect(tube).toHaveValue('p900w:hs2-11.7')
+  await expect(tube.locator('option:checked')).toHaveText('Heat-shrink tube 11.7 mm (2:1) · cable 3.6 to 7.0 mm')
   const label = card.getByRole('img', { name: /^The label as it prints, \d+ mm long$/ })
   await expect(label).toBeVisible()
-  // On the P900W the 8.8 mm tube is 124 dots across, 96 of them printed; the label's length, colour, code and bars run along it.
+  // On the P900W the 11.7 mm tube is 166 dots across, 132 of them printed; the label's length, colour, code and bars run along it.
   const small = await label.evaluate((c: HTMLCanvasElement) => ({ w: c.width, h: c.height }))
-  expect(small.h).toBe(124)
+  expect(small.h).toBe(166)
   expect(small.w).toBeGreaterThan(400)
   await expect(card.getByText('Prints from the Session Hire app on an iPhone or Android phone, from Chrome on a computer')).toBeVisible()
   await expect(card.getByRole('button', { name: /^Print/ })).toHaveCount(0)
@@ -198,6 +199,8 @@ test('Chrome on a desk prints to the P900W on its USB cable, once it has been ch
   // None chosen yet: say how, and let Chrome ask.
   await expect(card.getByText('Plug the Brother into this computer with its USB cable')).toBeVisible()
   await card.getByRole('button', { name: 'Choose the printer' }).click()
+  // The pretend printer has the 8.8 mm tube in it.
+  await card.getByLabel('Tube or tape in the printer').selectOption('p900w:hs2-8.8')
   const print = card.getByRole('button', { name: 'Print 2 labels on PT-P900W' })
   await expect(print).toBeVisible()
   await expect(card.getByRole('button', { name: 'Choose another printer' })).toBeVisible()

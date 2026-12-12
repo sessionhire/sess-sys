@@ -82,7 +82,7 @@ export async function ptouchPrint(
       if (s.type === 0x02 || s.problems.length)
         return {
           ok: false,
-          words: s.problems.length ? PTOUCH_PROBLEMS[s.problems[0]!] : 'The printer stopped with a problem. Check its screen.',
+          words: s.problems.length ? PTOUCH_PROBLEMS[s.problems[0]!] : 'The printer stopped with a problem. Look at its lights, open and close its lid, and try again.',
           loaded: s.tape,
         }
       if (s.type === 0x01) done++

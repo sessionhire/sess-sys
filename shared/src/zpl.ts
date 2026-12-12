@@ -53,9 +53,45 @@ export function zplText(text: string, max = 120): string {
   return cut.replace(/[_^~]/g, (c) => `_${c.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0')}`)
 }
 
-/** A text field: at x, y, in the printer's scalable font `h` dots high, in a block `w` wide, one line, cut at its end. */
-const field = (x: number, y: number, h: number, w: number, text: string, align: 'L' | 'C' = 'L') =>
-  `^FO${x},${y}^A0N,${h},${Math.round(h * 0.9)}^FB${w},1,0,${align}^FH^FD${zplText(text)}^FS`
+/** A letter of the printer's own type is about this much of its height wide, taken a little wide so words are never cut. */
+const LETTER = 0.56
+/** How many letters of type `h` dots high fit a line `room` dots wide: words in small letters run nearer half the height a letter, and a line of capital Ws that runs over stops at the label's edge. */
+const lettersIn = (room: number, h: number) => Math.max(2, Math.floor(room / (h * 0.48)))
+
+/**
+ * A text field: at x, y, in the printer's scalable font `h` dots high, on one
+ * line `w` wide, cut to what fits. The cut is ours: the printer prints what
+ * doesn't fit a one-line block over the line itself, which nobody can read.
+ * Drawn from the left it has no block at all, so anything a wide letter
+ * pushes past the edge just stops there; centred, it needs the block.
+ */
+const field = (x: number, y: number, h: number, w: number, text: string, align: 'L' | 'C' = 'L', whole = false) =>
+  `^FO${x},${y}^A0N,${h},${Math.round(h * 0.9)}${align === 'C' ? `^FB${w},1,0,C` : ''}^FH^FD${zplText(text, whole ? 120 : lettersIn(w, h))}^FS`
+
+/** The number itself is never cut: the layouts are sized for it, and a number with its end missing is worse than one that runs to the edge. */
+const numberField = (x: number, y: number, h: number, w: number, number: string, align: 'L' | 'C' = 'L') => field(x, y, h, w, number, align, true)
+
+/**
+ * A name over at most `lines` lines of `letters` each, broken between words;
+ * a word longer than a line is broken where the line ends, and what's left
+ * after the last line is cut with an ellipsis.
+ */
+export function zplLines(text: string, letters: number, lines: number): string[] {
+  const out: string[] = []
+  let rest = text.replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim()
+  while (rest && out.length < lines) {
+    if (rest.length <= letters || out.length === lines - 1) {
+      out.push(rest)
+      rest = ''
+      break
+    }
+    const space = rest.lastIndexOf(' ', letters)
+    const at = space > 0 ? space : letters
+    out.push(rest.slice(0, at))
+    rest = rest.slice(at).trim()
+  }
+  return out
+}
 
 /**
  * The QR code for a number, drawn by the printer: model 2, the most error
@@ -71,6 +107,9 @@ const qrModules = (number: string) => qrCode(labelPayload(number)).size
 
 /** The biggest module size, in dots, that fits a number's QR code into `mm`. */
 const magFor = (mm: number, number: string) => Math.max(1, Math.min(10, Math.floor(dots(mm) / qrModules(number))))
+
+/** The clear border a QR code needs to be found, in its own modules: the standard asks for four. */
+const QUIET = 4
 
 /** A number longer than an SH- one (codes printed with letters before 24 November 2026) gets type a little smaller to fit the same label (ADR 0195). */
 const longNumber = (number: string) => number.length > 9
@@ -92,12 +131,14 @@ export function zplLabel(label: ZplLabel, layout: ZplLayout, logo?: ZplGraphic):
   const parts = [`^XA^CI28^PW${pw}^LL${ll}^LH0,0`]
   if (layout === 'square') {
     const foot = !!(logo || label.code)
-    const mag = magFor(foot ? 15 : 19, label.number)
+    // Smaller than the room it has, so the code keeps its clear border: four modules to the label's top, and two and the type's own head room to the number under it.
+    const mag = magFor(foot ? 13 : 17, label.number)
     const side = mag * qrModules(label.number)
-    const top = foot ? dots(1) : Math.round((ll - side - dots(3.4)) / 2)
+    const numberH = dots(longNumber(label.number) ? 2.6 : 3)
+    const top = foot ? Math.max(dots(1), QUIET * mag) : Math.round((ll - side - 2 * mag - numberH) / 2)
     parts.push(qr(Math.round((pw - side) / 2), top, mag, label.number))
-    const numberY = top + side + dots(0.4)
-    parts.push(field(0, numberY, dots(longNumber(label.number) ? 2.6 : 3), pw, label.number, 'C'))
+    const numberY = top + side + 2 * mag
+    parts.push(numberField(0, numberY, numberH, pw, label.number, 'C'))
     if (foot) {
       const footY = numberY + dots(3.2)
       if (logo && label.code) {
@@ -114,23 +155,29 @@ export function zplLabel(label: ZplLabel, layout: ZplLayout, logo?: ZplGraphic):
     const long = layout === 'long'
     const mag = magFor(21, label.number)
     const side = mag * qrModules(label.number)
-    parts.push(qr(pad, Math.round((ll - side) / 2), mag, label.number))
-    const x = pad + side + dots(long ? 3 : 1.5)
+    // Four modules clear either side of the code, as it has above and below.
+    const quiet = Math.max(pad, QUIET * mag)
+    parts.push(qr(quiet, Math.round((ll - side) / 2), mag, label.number))
+    const x = quiet + side + Math.max(dots(long ? 3 : 1.5), QUIET * mag)
     const w = pw - x - (long ? dots(3) : pad)
     const big = dots(long ? 7.5 : longNumber(label.number) ? 3.2 : 3.8)
     const small = dots(long ? 3.2 : 2.4)
     const code = long ? dots(3.6) : small
     const gap = dots(long ? 0.6 : 0.5)
     const logoH = logo ? logo.height : small
-    const lines = big + gap + logoH + (label.caption ? gap + small : 0) + (label.code ? gap + code : 0)
+    const fixed = big + gap + logoH + (label.code ? gap + code : 0)
+    // The product's name takes a second line when it needs one and the label has the height for it.
+    const room = Math.max(1, Math.min(2, Math.floor((ll - 2 * pad - fixed) / (small + gap))))
+    const name = label.caption ? zplLines(label.caption, lettersIn(w, small), room) : []
+    const lines = fixed + name.length * (gap + small)
     let y = Math.max(pad, Math.round((ll - lines) / 2))
-    parts.push(field(x, y, big, w, label.number))
+    parts.push(numberField(x, y, big, w, label.number))
     y += big + gap
     if (logo) parts.push(graphic(x, y, logo))
     else parts.push(field(x, y, small, w, 'Session Hire'))
     y += logoH + gap
-    if (label.caption) {
-      parts.push(field(x, y, small, w, label.caption))
+    for (const line of name) {
+      parts.push(field(x, y, small, w, line))
       y += small + gap
     }
     if (label.code) parts.push(field(x, y, code, w, label.code))
@@ -198,8 +245,6 @@ export interface ZplCable {
   colour: string | null
 }
 
-/** A letter of the printer's own type is about this much of its height wide, taken a little wide so words are never cut. */
-const LETTER = 0.56
 const wide = (text: string, h: number) => Math.ceil(text.length * h * LETTER)
 /** Type as tall as fits `text` on one line `room` dots wide, between `least` and `most` millimetres. */
 const tall = (text: string, room: number, most: number, least = 2.6) => Math.max(dots(least), Math.min(dots(most), Math.floor(room / (Math.max(text.length, 1) * LETTER))))
