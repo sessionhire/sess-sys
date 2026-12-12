@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import {
   packDots,
   PTOUCH_RELAY_PATH,
+  PTOUCH_RELAY_VERSION,
   ptouchRelayWords,
   ptouchTape,
   type PtouchDots,
@@ -87,7 +88,7 @@ describe('the Brother relay', () => {
 
     await relay(key, `127.0.0.1:${printer.port}`)
     const on = await until((s) => s.connected)
-    expect(on.relay).toMatchObject({ printer: `127.0.0.1:${printer.port}`, version: '1.0' })
+    expect(on.relay).toMatchObject({ printer: `127.0.0.1:${printer.port}`, version: PTOUCH_RELAY_VERSION })
     expect(ptouchRelayWords(on)).toMatchObject({ tone: 'confirmed', pill: 'Connected' })
 
     const { status, body } = await call<PtouchRelayState>('POST', '/api/ptouch/relay/check')
@@ -97,6 +98,10 @@ describe('the Brother relay', () => {
     // What the printer got: the P900W's 200 nulls, initialise, and the status request.
     expect(printer.got.slice(0, 200).every((b) => b === 0)).toBe(true)
     expect(printer.got.slice(200)).toEqual([0x1b, 0x40, 0x1b, 0x69, 0x53])
+  })
+
+  it('says the version the app says it makes', async () => {
+    expect(await relayProgram('https://app.example', 'k')).toContain(`const VERSION = '${PTOUCH_RELAY_VERSION}'`)
   })
 
   it('says when the relay is up but the printer isn’t there', async () => {

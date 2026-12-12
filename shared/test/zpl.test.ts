@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { barcodeBars } from '../src/labels.ts'
-import { zplCableBarcodeFits, zplCableLabels, zplGraphic, zplLabel, zplLabels, zplLines, zplLogoBox, zplText } from '../src/zpl.ts'
+import { zplCableBarcodeFits, zplCableLabels, zplGraphic, zplLabel, zplIsLabels, zplLabels, zplLines, zplLogoBox, zplText } from '../src/zpl.ts'
 
 describe('labels for the label printer', () => {
   it('sizes each layout in 300 dpi dots', () => {
@@ -22,6 +22,42 @@ describe('labels for the label printer', () => {
     const z = zplLabel({ number: 'SH-000001' }, 'wide', logo)
     expect(z).not.toContain('Session Hire')
     expect(z).toContain('^GFA,4,4,2,FF00FF00^FS')
+  })
+
+  it('sends the logo once at the head of a job of several labels, and each label draws it from the printer', () => {
+    const logo = zplGraphic(16, 2, (x) => x < 8)
+    const job = zplLabels([{ number: 'SH-000001' }, { number: 'SH-000002' }, { number: 'SH-000003' }], 'wide', logo)
+    expect(job.startsWith('~DGR:SHLOGO.GRF,4,2,FF00FF00\n^XA')).toBe(true)
+    expect(job.match(/\^XGR:SHLOGO\.GRF,1,1\^FS/g)).toHaveLength(3)
+    expect(job).not.toContain('^GFA')
+    // One label alone carries its own, as before.
+    expect(zplLabels([{ number: 'SH-000001' }], 'wide', logo)).toContain('^GFA,4,4,2,FF00FF00^FS')
+    // A hundred long labels with the biggest logo stay far under what one request to the app may hold.
+    const box = zplLogoBox('long')
+    const big = zplGraphic(box.maxWidth, box.height, (x, y) => (x + y) % 2 === 0)
+    const hundred = zplLabels(Array.from({ length: 100 }, (_, i) => ({ number: `SH-${String(i).padStart(6, '0')}`, caption: 'A product with quite a long name on it', code: '0123-004' })), 'long', big)
+    expect(hundred.length).toBeLessThan(120_000)
+  })
+
+  it('tells the app’s own labels from anything else sent the printer’s way', () => {
+    const logo = zplGraphic(16, 2, (x) => x < 8)
+    const cable = { words: 'XLR ^ 10 m ~', code: 'XLR-10M', kind: 'barcode', length: '10 m', colour: 'RED' } as const
+    for (const layout of ['wide', 'long', 'square'] as const) {
+      expect(zplIsLabels(zplLabels([{ number: 'SH-000001', caption: 'Shure ^SM58~ _x', code: '0123-004' }], layout, logo))).toBe(true)
+      expect(zplIsLabels(zplLabels([{ number: 'SH-000001' }, { number: '0123-004', caption: 'Two' }], layout, logo))).toBe(true)
+      expect(zplIsLabels(zplLabels([{ number: 'SH-000001' }], layout))).toBe(true)
+    }
+    for (const layout of ['wrap', 'flag'] as const) expect(zplIsLabels(zplCableLabels(cable, layout, 2, logo))).toBe(true)
+    // Settings, files, restarts and stored formats are not labels.
+    expect(zplIsLabels('! U1 setvar "weblink.ip.conn1.location" "https://elsewhere.example/"\r\n')).toBe(false)
+    expect(zplIsLabels('^XA^FO10,10^FDok^FS^XZ\n! U1 do "device.reset" ""\r\n')).toBe(false)
+    expect(zplIsLabels('^XA^JUF^XZ')).toBe(false)
+    expect(zplIsLabels('^XA^DFR:X.ZPL^FO10,10^FDok^FS^XZ')).toBe(false)
+    expect(zplIsLabels('~JR')).toBe(false)
+    expect(zplIsLabels('^XA^FO10,10^FDok^FS^XZ~JR')).toBe(false)
+    expect(zplIsLabels('~DGE:OTHER.GRF,4,2,FF00FF00\n^XA^FO10,10^FDok^FS^XZ')).toBe(false)
+    expect(zplIsLabels('^XA^FO10,10^FDok^FS^XZ words between ^XA^FO10,10^FDok^FS^XZ')).toBe(false)
+    expect(zplIsLabels('')).toBe(false)
   })
 
   it("keeps ZPL's own characters and a scanner's separators out of a field", () => {

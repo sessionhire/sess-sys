@@ -96,3 +96,10 @@ export function ptouchRelayWords(state: Pick<PtouchRelayState, 'on' | 'paired' |
   if (state.check?.words) return { tone: 'bad', pill: 'Printer needs a look', help: state.check.words }
   return { tone: 'confirmed', pill: 'Connected' }
 }
+
+/**
+ * The relay program's version as the app now makes it (server/src/ptouch/relay-program.mjs says the same). A relay
+ * that says an older one still works, and Admin says there's a newer program to put on its computer.
+ * 1.1 (12 December 2026): on Windows, the installed copy, which holds the key, is shut to other users.
+ */
+export const PTOUCH_RELAY_VERSION = '1.1'

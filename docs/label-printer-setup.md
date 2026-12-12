@@ -156,6 +156,17 @@ The card says **Not connected** or keeps saying **Waiting for it to connect**.
 Whatever happens, labels still print the old ways: **Print** through
 Browser Print on the warehouse computer, or **Download for the label printer**.
 
+## Chrome's question about your local network
+
+Browser Print is a small program on the warehouse computer that the app
+talks to from the browser. Chrome (version 142 and later) asks before it
+lets a website do that: **"…wants to look for and connect to any device on
+your local network"**. Press **Allow**. If it was blocked by mistake, the app
+says the printer can't be reached: click the icon at the left of the address
+bar, open **Site settings**, set **Local network access** to **Allow**, and
+reload the page. Printing over the internet, from a phone or any computer,
+doesn't need it.
+
 ## When the internet is down
 
 In the Session Hire app on an iPhone or Android phone, **Print over this

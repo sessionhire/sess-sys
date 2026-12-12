@@ -1,4 +1,4 @@
-import { printerOutputCommands, readPrinterOutput, WEBLINK_PATH, type PrinterSetup, type PrinterState } from '@sh/shared'
+import { printerOutputCommands, readPrinterOutput, WEBLINK_PATH, zplIsLabels, type PrinterSetup, type PrinterState } from '@sh/shared'
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import type { IncomingMessage } from 'node:http'
 import type { Db } from '../db.ts'
@@ -158,7 +158,7 @@ export function registerPrinterRoutes(app: FastifyInstance, { db, log, findCa = 
 
   app.post<{ Body: { jobs?: unknown } }>('/api/printer/print', { config: { needs: 'stock' } }, async (req, reply) => {
     const jobs = req.body?.jobs
-    if (!Array.isArray(jobs) || jobs.length === 0 || jobs.length > MAX_JOBS || !jobs.every((j) => typeof j === 'string' && j.includes('^XA')))
+    if (!Array.isArray(jobs) || jobs.length === 0 || jobs.length > MAX_JOBS || !jobs.every((j) => typeof j === 'string' && zplIsLabels(j)))
       return reply.code(400).send({ error: 'Those are not labels for the printer.' })
     const row = await getPrinter(db.reads)
     if (!row.used) return reply.code(409).send({ error: 'Printing over the internet is off: turn it on under Admin › Connections › Label printer.' })
