@@ -83,4 +83,15 @@ test('who is counting where, said on every phone, and how far the stocktake has 
   await two.goto('/#stock/count')
   await expect(placesLine.locator('b')).toHaveText(String(before + 1))
   await expect(card.locator('.stocktake-line', { hasText: 'numbered items labelled' })).toContainText(/^\d[\d,]* of [\d,]+ numbered items labelled$/)
+  // Labels still needed (the labelling review, step 10): how many, by product, and in rolls once the roll's size is said.
+  const needed = card.getByRole('group', { name: 'Labels still needed' })
+  await expect(needed).toContainText(/\d numbered items? ha(s|ve) no label yet\./)
+  await expect(needed.getByRole('status')).toHaveCount(0)
+  await needed.getByLabel(/^Labels on a roll/).fill('1000')
+  await expect(needed.getByRole('status')).toHaveText(/^That is \d[\d,]* rolls? of 1,000(, with [\d,]+ labels over)?\. Spoilt labels and reprints are not counted in\.$/)
+  await needed.locator('summary').click()
+  await expect(needed.locator('.stocktake-depts li').first()).toContainText(/\d/)
+  // The roll's size is kept on the device.
+  await two.reload()
+  await expect(needed.getByLabel(/^Labels on a roll/)).toHaveValue('1000')
 })
