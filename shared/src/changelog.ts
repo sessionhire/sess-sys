@@ -32,7 +32,7 @@ export const CHANGELOG: readonly Release[] = [
     date: '2026-12-12',
     title: 'Choose how labels come out of the label printer',
     what: "Admin › Connections › Label printer has a new part, How labels come out. Choose a strip to tear off, which suits a whole roll printed to put on later, or one at a time, peeled, where the dispenser holds each label out with its backing off and prints the next when it's taken, which suits labelling kit as you count it. Darkness and speed can be set there too, and are left as the printer has them until you do. The app tells the printer itself, straight away if it's connected and when it next connects if not, and the setup file carries the same. Peeled needs the dispenser fitted and the backing fed through it. Not yet tried on the real printer.",
-    prs: [0],
+    prs: [619],
     adrs: [191],
   },
   {
