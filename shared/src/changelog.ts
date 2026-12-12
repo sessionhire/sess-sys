@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.354.0',
+    date: '2026-12-12',
+    title: "Print a shelf's labels from the count",
+    what: 'While counting a place, type how many of a numbered product have no label and a Print button appears under it for exactly that many. One press sets the codes aside and sends them to the label printer, so nobody leaves the count to make labels. Labels already set aside for that product and not yet stuck on count towards it, so the same shelf is never printed twice.',
+    prs: [622],
+    adrs: [175],
+  },
+  {
     version: '1.353.0',
     date: '2026-12-12',
     title: 'A bigger label for most kit: 57 × 32 mm',
