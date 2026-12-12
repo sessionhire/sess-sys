@@ -346,6 +346,10 @@ body.native-scan-out #root { position: fixed; inset: 0; overflow-y: auto; oversc
 .warehouse .count-field small { color: var(--muted); font-size: var(--text-hint); }
 .warehouse .count-field input { min-height: 52px; font-size: 1.25rem; font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; }
 .warehouse .count-field input::placeholder { font-size: var(--text-small); font-weight: 400; }
+/* A numbered product's labels, under its number on a count: the labelling review, step 8. */
+.warehouse .count-labels { display: grid; gap: var(--ds-space-2); justify-items: start; padding-block-end: var(--ds-space-3); }
+.warehouse .count-labels:empty { display: none; }
+.warehouse .count-labels .print-at-once { margin-block-start: 0; justify-self: stretch; }
 .warehouse .add-product { display: grid; grid-template-columns: 1fr auto; gap: var(--ds-space-2); align-items: end; padding-top: var(--ds-space-3); border-top: 1px solid var(--line); }
 .warehouse .finish button.big, .warehouse .finish-bar button.big { min-height: 56px; font-size: var(--text-body); width: 100%; }
 /* Kept in reach above the tabs while scrolling a long count, as the bring-in's bar is (audit, 20 October 2026, finding 43). */

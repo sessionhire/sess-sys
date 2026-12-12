@@ -104,13 +104,49 @@ test('the ZT411 connects over the internet with its setup file, says how it is, 
     await own.getByRole('button', { name: 'Not yet' }).click()
     if (SHOTS) await ownCard.screenshot({ path: `${SHOTS}/product-labels-one-press-phone.png` })
 
+    // On a count (step 8): the number typed for those without a label is how many of the product's labels one press prints.
+    const amp = `Count print ${Date.now().toString(36)}`
+    const bay = `Bay P ${Date.now().toString(36)}`
+    await page.goto('/#stock')
+    await page.getByRole('button', { name: 'New product' }).click()
+    await add.getByLabel('Name').fill(amp)
+    await add.getByRole('button', { name: 'Add product' }).click()
+    await expect(page.getByRole('heading', { level: 1, name: amp })).toBeVisible()
+    const counted = page.locator('form').filter({ has: page.getByRole('heading', { name: 'Add a count', exact: true }) })
+    await counted.getByLabel('Counted at').fill(bay)
+    await counted.getByLabel('How many').fill('4')
+    await counted.getByRole('button', { name: 'Save count' }).click()
+    await counted.getByRole('button', { name: 'Make the place' }).click()
+    await expect(page.locator('.count', { hasText: bay })).toContainText('4')
+    await page.goto('/#stock/places')
+    const allPlaces = page.getByRole('button', { name: /^Show all \d+ places$/ })
+    if (await allPlaces.isVisible()) await allPlaces.click()
+    await page.locator('.job-row', { hasText: bay }).click()
+    await page.getByRole('button', { name: 'Count this place' }).click()
+    await expect(page.getByRole('heading', { level: 1, name: `Counting ${bay}` })).toBeVisible()
+    const theirs = page.getByRole('group', { name: `Labels for ${amp}` })
+    // Nothing offered until the person says how many are there: the count stays blind.
+    await expect(theirs).toHaveCount(0)
+    await page.locator('label.count-field', { hasText: amp }).locator('input').fill('4')
+    await theirs.getByRole('button', { name: 'Print 4 labels' }).click()
+    await expect(theirs.locator('.added')).toHaveText(/^Set aside \d{4}-001 to \d{4}-004\. Stick each on and scan it\.$/, { timeout: 20_000 })
+    await expect(theirs.locator('.zebra-print').getByRole('status')).toHaveText('The printer says all 4 labels came out.', { timeout: 30_000 })
+    expect((zt.zpl.match(/\^XA/g) ?? []).length).toBe(7)
+    if (SHOTS) await page.getByRole('region', { name: 'Counted kit' }).screenshot({ path: `${SHOTS}/count-print-labels-phone.png` })
+    // Opened again, the four set aside count towards the shelf: no button to print the same four under new codes.
+    await page.reload()
+    await expect(theirs).toContainText("4 labels set aside for it aren't on items yet.")
+    await expect(theirs.getByRole('button', { name: /^Print/ })).toHaveCount(0)
+    await page.getByRole('button', { name: 'Discard this count' }).click()
+    await page.getByRole('button', { name: 'Discard it' }).click()
+
     const first = await newRun(page, 30)
     const run = page.getByRole('region', { name: 'On the label printer' })
     await expect(run.locator('.printer-line')).toContainText('Ready', { timeout: 15_000 })
     await run.getByRole('button', { name: 'Print 30 labels' }).click()
     await expect(run.getByRole('status')).toContainText('30 labels sent to ZT411 warehouse.')
-    // Thirty more, after the product's three.
-    await expect.poll(() => (zt!.zpl.match(/\^XA/g) ?? []).length).toBe(33)
+    // Thirty more, after the product's three and the count's four.
+    await expect.poll(() => (zt!.zpl.match(/\^XA/g) ?? []).length).toBe(37)
     // The printer's own count of labels printed went up by thirty: said, since sent alone isn't printed (ADR 0279).
     await expect(run.getByRole('status')).toHaveText('The printer says all 30 labels came out.', { timeout: 15_000 })
     // And the run knows: all printed, so printing them again is asked about first.

@@ -79,3 +79,25 @@ never carried over to the next label, since each item has its
 own, and a keyboard scanner reads a maker's barcode straight into it. A
 serial only one item has finds that item in the Stock search, as it always
 has.
+
+## Labels printed from the count (12 December 2026)
+
+Asked for by Colly, 12 December 2026 ("Build them all", of fixes 8 to 10 in
+the labelling review). Until now the count could not print: the labels for a
+shelf were made on the product's page, four presses away, and the person had
+to remember how many. On a count, under a numbered product's number in
+Counted kit, there is now **Print 24 labels**, where 24 is the number the
+person has just typed for those without a label. One press sets that many of
+the product's codes aside ([ADR 0195](0195-codes-that-say-what-something-is.md))
+and sends them to the label printer; without the printer connected it sets
+them aside and offers the other ways to print, in place.
+
+- **The count stays blind.** Nothing is offered until a number is typed, and
+  the number shown is the person's own, never the record's.
+- **Never the same shelf twice.** Labels set aside for the product and not on
+  an item yet count towards the number, so after a print, a reload or a
+  label stuck on, the button offers only what is still missing, and says how
+  many are waiting with a link to them.
+- **A slip is said back.** More than the product has (or ten) asks first, as
+  the product's page does.
+

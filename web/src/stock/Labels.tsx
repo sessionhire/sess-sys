@@ -921,4 +921,87 @@ export function ProductLabels({ m, view }: { m: WarehouseView['models'][number];
   )
 }
 
+/**
+ * On a count, the labels for those of a numbered product counted there
+ * without one (the labelling review, step 8): the number the person typed is
+ * how many, so one press sets that many of the product's codes aside and
+ * sends them to the label printer, and nobody leaves the count to make them.
+ * Labels set aside for the product and not on items yet count towards it, so
+ * a second press, a reload or a label stuck on never prints the same shelf
+ * twice. Nothing here shows what the record holds: the count stays blind.
+ */
+export function CountLabels({ m, view, need }: { m: WarehouseView['models'][number]; view: View; need: number }) {
+  const prefix = productCode(m)
+  const runs = view.labels.runs.filter((r) => r.modelId === m.id)
+  const [asking, setAsking] = useState<number>()
+  const [lastId, setLastId] = useState('')
+  const { run, error } = useAct()
+  const { printer } = usePrinter()
+  const mayPrint = useAccess().can('stock')
+  if (!prefix || m.tracking !== 'serialised' || !mayPrint) return null
+  const atOnce = !!printer?.on && printer.paired && printer.connected
+  const last = runs.find((r) => r.id === lastId)
+  // Set aside for this product and not on an item yet: printed and waiting to be stuck on, or still to print.
+  const waiting = runs.filter((r) => r.used < r.count)
+  const spare = waiting.reduce((n, r) => n + r.count - r.used, 0)
+  const more = Math.min(need - spare, MAX_ITEM_NUMBER)
+  const reserve = (n: number) => {
+    setAsking(undefined)
+    const id = newId()
+    setLastId(id)
+    void run(() => client.mutate('labels.reserve', { id, count: n, name: '', notes: '', modelId: m.id })).then((ok) => ok || setLastId(''))
+  }
+  // As many as the product has, or a handful, is nobody's slip: more than that is said back first, as on the product's page.
+  const start = (n: number) => (n <= Math.max(m.total, 10) ? reserve(n) : setAsking(n))
+  if (need < 1 && !lastId) return null
+  return (
+    <div className="count-labels" role="group" aria-label={`Labels for ${m.name}`}>
+      <Refusal error={error} />
+      {lastId && !error ? (
+        <>
+          <p className="added" role="status">
+            {last?.firstNumber ? (
+              <>
+                Set aside{' '}
+                <a href={`#stock/labels/${last.id}`}>
+                  <Range r={last} />
+                </a>
+                . Stick each on and scan it.
+              </>
+            ) : (
+              'Set aside. They print when the codes come from the server.'
+            )}
+          </p>
+          {last?.firstNumber && <ZebraRun key={last.id} r={last} caption={m.name} auto />}
+        </>
+      ) : (
+        <>
+          {spare > 0 && (
+            <p className="hint">
+              {plural(spare, 'label')} set aside for it {spare === 1 ? "isn't" : "aren't"} on {spare === 1 ? 'an item' : 'items'} yet.{' '}
+              <a href={`#stock/labels/${waiting[0]!.id}`}>Open {spare === 1 ? 'it' : waiting.length === 1 ? 'them' : 'the first of them'}</a>
+            </p>
+          )}
+          {asking !== undefined ? (
+            <Confirm
+              question={`Set aside${atOnce ? ' and print' : ''} ${plural(asking, 'code')} for ${m.name}? Nothing else gets them.`}
+              yes={atOnce ? `Print ${plural(asking, 'label')}` : 'Set them aside'}
+              no="Not yet"
+              onYes={() => reserve(asking)}
+              onNo={() => setAsking(undefined)}
+            />
+          ) : (
+            more > 0 && (
+              <button type="button" onClick={() => start(more)}>
+                {atOnce ? 'Print' : 'Set aside'} {spare > 0 ? `${more.toLocaleString('en-IE')} more ${more === 1 ? 'label' : 'labels'}` : plural(more, 'label')}
+                {atOnce ? '' : ' to print'}
+              </button>
+            )
+          )}
+        </>
+      )}
+    </div>
+  )
+}
+
 const findProduct = (name: string, w: WarehouseView) => w.models.find((x) => x.name.trim().toLowerCase() === name.trim().toLowerCase())

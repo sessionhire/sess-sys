@@ -1,9 +1,10 @@
 import { MAX_QTY, RETIRED_LABELS, type AssetView, type CountDraft, type CountItem, type View, shownName } from '@sh/shared'
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { Fragment, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Refusal, useAct } from '../act.tsx'
 import { Empty } from '../Empty.tsx'
 import { ShowAll } from '../Fold.tsx'
 import { numberLabel, ProductChoices } from './common.tsx'
+import { CountLabels } from './Labels.tsx'
 import { jobName, keptWords } from './countWords.ts'
 
 /**
@@ -166,7 +167,7 @@ export function CountedKit({
       <h2>Counted kit</h2>
       <p className="hint">
         Type how many you count of each, without looking at the record: they're compared when you finish. Leave one blank if you didn't count it. For
-        numbered kit, count only those without a label: the labelled ones are scanned.
+        numbered kit, count only those without a label: the labelled ones are scanned. Their labels print from here, as many as you count.
       </p>
       {products.length === 0 && <Empty>Nothing counted is recorded here. Add a product below if there is some.</Empty>}
       {products.map((id) => {
@@ -174,7 +175,8 @@ export function CountedKit({
         const numbered = m?.tracking === 'serialised'
         const labelled = labelledHere.get(id) ?? 0
         return (
-          <label key={id} className="count-field">
+          <Fragment key={id}>
+          <label className="count-field">
             <span>
               <b>{m?.name ?? 'A product since removed'}</b>
               {/* Only those without a label: a counter typing every one on the shelf would count the labelled ones twice (ADR 0175). */}
@@ -191,6 +193,9 @@ export function CountedKit({
               placeholder={numbered ? 'No label' : 'How many'}
             />
           </label>
+          {/* Their labels, from the number just typed, without leaving the count (the labelling review, step 8). */}
+          {m && numbered && <CountLabels m={m} view={view} need={d.counted[id] ?? 0} />}
+          </Fragment>
         )
       })}
       <form className="add-product" onSubmit={add}>
