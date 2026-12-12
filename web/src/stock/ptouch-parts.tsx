@@ -21,6 +21,7 @@ import {
   type PtouchTape,
 } from '@sh/shared'
 import { useEffect, useRef, useState } from 'react'
+import { act } from '../act.tsx'
 import { ask } from '../server.ts'
 import { client } from '../sync.ts'
 import { useView } from '../view.ts'
@@ -258,7 +259,7 @@ function PtouchAddress({ now, onDone, onCancel }: { now: string; onDone: () => v
         if (!ok) return
         // For every phone; kept here too, for a person whose say on it the server turns down.
         ptouchRemember({ address: address.trim() })
-        void client.mutate('cables.printer', { address: address.trim() }).catch(() => undefined)
+        void act(() => client.mutate('cables.printer', { address: address.trim() })).catch(() => undefined)
         onDone()
       }}
     >
