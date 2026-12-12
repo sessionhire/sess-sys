@@ -60,7 +60,7 @@ astray, make a new one: that stops the old password working.
 
 On a printer with a screen this step set the print method and the clock. The
 setup file does both for the ZD421: it sets printing **with ribbon** (thermal
-transfer), and sets the printer's **date and time** to when the file was
+transfer), how labels come out (step 6), and sets the printer's **date and time** to when the file was
 made, which the printer needs right to trust the app's address. So make the
 file and send it on the same day. The ZD421 keeps the time while it's off.
 
@@ -106,6 +106,25 @@ connect with that file: another printer sent the same file is turned away.
 Stock › Labels, open a run (or make a short one), and on **On the label printer**
 press **Print**. Then open the print head: within a few seconds the app shows
 **Head open** beside Print. Close it, and it's **Ready** again.
+
+## 6. How labels come out
+
+Admin › Connections › Label printer, **How labels come out**. The app keeps
+the choice and tells the printer itself, at once if it's connected and when
+it next connects if not, and writes it into the next setup file.
+
+- **In a strip, to tear off** (as it starts): a whole run comes out in one
+  go. Best for a roll of labels to put on later.
+- **One at a time, peeled:** the dispenser holds each label out with its
+  backing off, and the printer prints the next when that one is taken. Best
+  for labelling kit as you count it. It needs the dispenser fitted and the
+  backing paper fed through it, as the printer's own guide shows; without
+  that the printer stops after the first label and waits.
+- **Darkness and speed** start as the printer has them. With the ribbon and
+  labels you'll use, print a few: if the black is grey or the code won't
+  scan, raise the darkness a couple of steps at a time, or slow it down. Use
+  the lowest darkness that prints solid black, since too dark blurs small
+  codes and wears the print head.
 
 ## If it won't connect
 

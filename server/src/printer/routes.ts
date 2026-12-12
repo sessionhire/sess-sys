@@ -1,10 +1,10 @@
-import { WEBLINK_PATH, type PrinterSetup, type PrinterState } from '@sh/shared'
+import { printerOutputCommands, readPrinterOutput, WEBLINK_PATH, type PrinterSetup, type PrinterState } from '@sh/shared'
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import type { IncomingMessage } from 'node:http'
 import type { Db } from '../db.ts'
 import { publicOrigin } from '../http.ts'
 import { basicPassword, findRootCa, hashSecret, newSecret, secretMatches, setupFile, weblinkAddress } from './setup.ts'
-import { forgetPrinter, getPrinter, lockSerial, pairPrinter, printerSeen, setPrinterUsed } from './store.ts'
+import { forgetPrinter, getPrinter, lockSerial, pairPrinter, printerOutputSent, printerSeen, setPrinterOutput, setPrinterUsed } from './store.ts'
 import { PrinterAway, WebLink } from './weblink.ts'
 
 /**
@@ -41,13 +41,33 @@ export function registerPrinterRoutes(app: FastifyInstance, { db, log, findCa = 
       const kept = (await getPrinter(db)).serial
       if (kept !== serial) throw new Error(`Printer ${serial} is not the paired one`)
     },
-    seen: (serial, name) => printerSeen(db, serial, name),
+    seen: async (serial, name) => {
+      await printerSeen(db, serial, name)
+      // A choice of how labels come out, made while it was away: sent now it's back.
+      await sendOutput().catch(() => undefined)
+    },
     log,
     answerWaitMs,
     statusEveryMs,
     freshMs,
   })
   app.addHook('onClose', async () => hub.close())
+
+  /** How labels come out, sent down to the printer if that's still owed; whether it's there now. */
+  async function sendOutput(): Promise<boolean> {
+    const row = await getPrinter(db)
+    if (!row.outputPending) return true
+    if (!row.used || !hub.snapshot().connected) return false
+    // Marked sent first, so the word that the printer was heard from, which sending brings, doesn't send it again.
+    await printerOutputSent(db)
+    try {
+      await hub.print([printerOutputCommands(row.output)])
+      return true
+    } catch (err) {
+      await setPrinterOutput(db, row.output)
+      throw err
+    }
+  }
 
   // The printer wants Content-Length: 0 on the answer that turns its request into a WebSocket, or it drops the
   // connection; the subprotocol it asked for (v1.weblink.zebra.com, or a channel's) is said back by the library itself.
@@ -73,6 +93,8 @@ export function registerPrinterRoutes(app: FastifyInstance, { db, log, findCa = 
       ...(connected && live.lan ? { lanAddress: live.lan } : {}),
       ...(lastSeen ? { lastSeen } : {}),
       ...(connected && live.status ? { status: live.status } : {}),
+      output: row.output,
+      ...(row.outputPending ? { outputWaiting: true } : {}),
     }
   }
 
@@ -107,7 +129,7 @@ export function registerPrinterRoutes(app: FastifyInstance, { db, log, findCa = 
     await pairPrinter(db, hashSecret(secret), origin)
     hub.dropAll('Paired again')
     return {
-      file: setupFile({ origin, secret, ...('pem' in ca ? { ca: ca.pem } : {}) }),
+      file: setupFile({ origin, secret, output: (await getPrinter(db)).output, ...('pem' in ca ? { ca: ca.pem } : {}) }),
       ...('pem' in ca ? { certificate: ca.pem } : { noCertificate: ca.problem }),
       state: await state(req),
     }
@@ -116,6 +138,15 @@ export function registerPrinterRoutes(app: FastifyInstance, { db, log, findCa = 
   app.post('/api/printer/forget', { config: { needs: 'settings' } }, async (req) => {
     await forgetPrinter(db)
     hub.dropAll('Forgotten')
+    return state(req)
+  })
+
+  // How labels come out: kept, and sent to the printer now if it's connected, or when it next is.
+  app.post<{ Body: unknown }>('/api/printer/output', { config: { needs: 'settings' } }, async (req, reply) => {
+    const output = readPrinterOutput(req.body)
+    if (!output) return reply.code(400).send({ error: 'Tear off or peel, a darkness from 0 to 30, and a speed of 2, 3 or 4.' })
+    await setPrinterOutput(db, output)
+    await sendOutput().catch(() => undefined)
     return state(req)
   })
 

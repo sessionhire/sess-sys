@@ -153,3 +153,17 @@ link and reads the reply, the same account the internet way gets. Out of labels 
 nothing is sent, with what to do said instead. A printer that says nothing in two seconds is sent the labels as before,
 and the person is told to check it printed. The link itself is tied to the Wi-Fi on Android and names the iPhone's
 local network refusal ([ADR 0277](0277-heat-shrink-cable-labels-on-a-brother-p-touch.md), same day).
+
+## 12 December 2026: the app says how labels come out
+
+The setup file set no way for labels to come out, so a printer with the dispenser fitted still printed a strip. Admin
+now keeps one choice for the printer (the labelling review, step 6): torn off in a strip, or peeled one at a time
+(`media.printmode` T or P), and, only if the office says, darkness (`print.tone`, 0 to 30) and speed (`media.speed`, 2
+to 4 inches a second on the 300 dpi ZD421). The app holds the choice and sends it down the raw channel as the
+printer's own settings: at once when it's connected, when it next connects if it isn't, and in every setup file made
+after. Darkness and speed are left as the printer has them by default, because the right ones depend on the ribbon and
+the labels and are found by printing a few. Peeled, the printed count is watched for longer, since the printer waits for
+each label to be taken.
+
+The "wrap" layout for cable flags still prints the whole face of a 50 × 25 mm label. A true self-laminating layout
+(a printed zone and a clear tail) waits until that stock is chosen, since its sizes come from the label.

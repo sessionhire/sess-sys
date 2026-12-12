@@ -1,6 +1,6 @@
 import { randomBytes, scryptSync, timingSafeEqual, X509Certificate } from 'node:crypto'
 import { connect, rootCertificates, type DetailedPeerCertificate, type PeerCertificate } from 'node:tls'
-import { WEBLINK_PATH, WEBLINK_USER } from '@sh/shared'
+import { printerOutputCommands, WEBLINK_PATH, WEBLINK_USER, type PrinterOutput } from '@sh/shared'
 
 /**
  * The setup file for the label printer (ADR 0191): what the printer is sent once, by
@@ -16,7 +16,9 @@ import { WEBLINK_PATH, WEBLINK_USER } from '@sh/shared'
  *    new address means a new file, never a code change;
  * 4. try again every 10 seconds when the connection drops, and keep the
  *    last 100 lines of its WebLink log, for when it won't connect;
- * 5. print with ribbon (thermal transfer), which the labels need, and set
+ * 5. print with ribbon (thermal transfer), which the labels need; bring labels
+ *    out as Admin chose (torn off, or peeled one at a time by the dispenser,
+ *    with the darkness and speed if they were set); and set
  *    its clock to now: it checks the app's certificate against its clock,
  *    and a printer with no screen (the ZD421) has nowhere to set either;
  * 6. the certificate authority the app's certificate comes from, as
@@ -81,12 +83,14 @@ export interface SetupParts {
   ca?: string
   /** When the file is made: the printer's clock is set to it. */
   now?: Date
+  /** How labels come out, as Admin chose: torn off unless said. */
+  output?: PrinterOutput
 }
 
 /** Where the printer connects: the app's address and the WebLink path. */
 export const weblinkAddress = (origin: string) => `${origin.replace(/\/$/, '')}${WEBLINK_PATH}`
 
-export function setupFile({ origin, secret, ca, now = new Date() }: SetupParts): string {
+export function setupFile({ origin, secret, ca, now = new Date(), output = { mode: 'tear' } }: SetupParts): string {
   const host = new URL(origin).hostname
   let out = ''
   out += setvar('weblink.ip.conn1.location', '')
@@ -96,6 +100,7 @@ export function setupFile({ origin, secret, ca, now = new Date() }: SetupParts):
   out += setvar('weblink.logging.max_entries', '100')
   out += setvar('weblink.ip.conn1.location', weblinkAddress(origin))
   out += setvar('ezpl.print_method', 'thermal trans')
+  out += printerOutputCommands(output)
   const clock = printerClock(now)
   out += setvar('rtc.date', clock.date)
   out += setvar('rtc.time', clock.time)

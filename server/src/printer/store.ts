@@ -1,3 +1,4 @@
+import type { PrinterOutput } from '@sh/shared'
 import type { Queryable } from '../db.ts'
 
 /** The one label printer's row (ADR 0191). */
@@ -13,15 +14,18 @@ export interface PrinterRow {
   serial: string | null
   name: string | null
   lastSeen: string | null
+  /** How labels come out, as Admin chose, and whether that has still to reach the printer. */
+  output: PrinterOutput
+  outputPending: boolean
 }
 
-const NONE: PrinterRow = { used: false, secretHash: null, pairedAt: null, pairedOrigin: null, serial: null, name: null, lastSeen: null }
+const NONE: PrinterRow = { used: false, secretHash: null, pairedAt: null, pairedOrigin: null, serial: null, name: null, lastSeen: null, output: { mode: 'tear' }, outputPending: false }
 
 const iso = (v: unknown) => (v ? new Date(v as string).toISOString() : null)
 
 export async function getPrinter(q: Queryable, id = PRINTER_ID): Promise<PrinterRow> {
   const { rows } = await q.query<Record<string, unknown>>(
-    'SELECT used, secret_hash, paired_at, paired_origin, serial, name, last_seen FROM label_printers WHERE id = $1',
+    'SELECT used, secret_hash, paired_at, paired_origin, serial, name, last_seen, print_mode, darkness, speed, output_pending FROM label_printers WHERE id = $1',
     [id],
   )
   const r = rows[0]
@@ -34,6 +38,12 @@ export async function getPrinter(q: Queryable, id = PRINTER_ID): Promise<Printer
     serial: (r.serial as string | null) ?? null,
     name: (r.name as string | null) ?? null,
     lastSeen: iso(r.last_seen),
+    output: {
+      mode: r.print_mode === 'peel' ? 'peel' : 'tear',
+      ...(r.darkness === null || r.darkness === undefined ? {} : { darkness: Number(r.darkness) }),
+      ...(r.speed === null || r.speed === undefined ? {} : { speed: Number(r.speed) }),
+    },
+    outputPending: r.output_pending === true,
   }
 }
 
@@ -70,4 +80,18 @@ export async function printerSeen(q: Queryable, serial: string, name: string | u
 /** The relay asked: when, and the name of the computer it runs on. */
 export async function relaySeen(q: Queryable, name: string) {
   await q.query('UPDATE label_printers SET last_seen = now(), name = $2 WHERE id = $1 AND secret_hash IS NOT NULL', [RELAY_ID, name])
+}
+
+/** How labels come out, as Admin chose: kept, and marked as still to reach the printer. */
+export async function setPrinterOutput(q: Queryable, o: PrinterOutput) {
+  await q.query(
+    `INSERT INTO label_printers (id, print_mode, darkness, speed, output_pending) VALUES ($1, $2, $3, $4, true)
+     ON CONFLICT (id) DO UPDATE SET print_mode = EXCLUDED.print_mode, darkness = EXCLUDED.darkness, speed = EXCLUDED.speed, output_pending = true`,
+    [PRINTER_ID, o.mode, o.darkness ?? null, o.speed ?? null],
+  )
+}
+
+/** The printer has been sent it. */
+export async function printerOutputSent(q: Queryable) {
+  await q.query('UPDATE label_printers SET output_pending = false WHERE id = $1', [PRINTER_ID])
 }

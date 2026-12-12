@@ -51,6 +51,52 @@ export interface PrinterState {
   lastSeen?: string
   /** How it said it was, last it was asked; only while connected. */
   status?: PrinterStatus
+  /** How labels come out of it, as the office chose; the printer's own way where nothing is said. */
+  output: PrinterOutput
+  /** That choice is kept but hasn't reached the printer yet: it's sent when it next connects. */
+  outputWaiting?: boolean
+}
+
+/**
+ * How labels come out of the printer, set from Admin and sent to the printer itself (the labelling review, step 6):
+ * in a strip to tear off, or one at a time for the dispenser to hold out until it's taken (`media.printmode`); how
+ * dark it prints, 0 to 30 (`print.tone`); and how fast, in inches a second (`media.speed`). Darkness and speed are
+ * left as the printer has them until someone says: the right ones depend on the ribbon and the labels.
+ */
+export interface PrinterOutput {
+  mode: 'tear' | 'peel'
+  darkness?: number
+  speed?: number
+}
+
+/** The speeds a 300 dpi ZD421 prints at, in inches a second: 51, 76 and 102 mm. */
+export const PRINTER_SPEEDS = [2, 3, 4] as const
+export const PRINTER_DARKEST = 30
+
+/** What Admin sent, checked: undefined when it isn't a choice the printer could take. */
+export function readPrinterOutput(body: unknown): PrinterOutput | undefined {
+  const b = (body ?? {}) as Record<string, unknown>
+  if (b.mode !== 'tear' && b.mode !== 'peel') return undefined
+  const out: PrinterOutput = { mode: b.mode }
+  if (b.darkness !== undefined && b.darkness !== null) {
+    if (typeof b.darkness !== 'number' || !(b.darkness >= 0 && b.darkness <= PRINTER_DARKEST)) return undefined
+    out.darkness = Math.round(b.darkness * 10) / 10
+  }
+  if (b.speed !== undefined && b.speed !== null) {
+    if (!PRINTER_SPEEDS.includes(b.speed as (typeof PRINTER_SPEEDS)[number])) return undefined
+    out.speed = b.speed as number
+  }
+  return out
+}
+
+/** The same as the printer's own settings, a line each, for the setup file or sent down to a connected printer. */
+export function printerOutputCommands(o: PrinterOutput): string {
+  const setvar = (name: string, value: string) => `! U1 setvar "${name}" "${value}"\r\n`
+  return (
+    setvar('media.printmode', o.mode === 'peel' ? 'P' : 'T') +
+    (o.darkness === undefined ? '' : setvar('print.tone', o.darkness.toFixed(1))) +
+    (o.speed === undefined ? '' : setvar('media.speed', String(o.speed)))
+  )
 }
 
 /** The setup file, made once with a new password: the password isn't kept anywhere it can be read back. */

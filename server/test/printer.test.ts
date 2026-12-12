@@ -66,11 +66,18 @@ describe('the setup file', () => {
       '! U1 setvar "weblink.logging.max_entries" "100"',
       '! U1 setvar "weblink.ip.conn1.location" "https://server.letissier.ie/api/printer/weblink/"',
       '! U1 setvar "ezpl.print_method" "thermal trans"',
+      '! U1 setvar "media.printmode" "T"',
       '! U1 setvar "rtc.date" "12-11-2026"',
       '! U1 setvar "rtc.time" "09:45:07"',
       '~DYE:WEBLINK1_CA,B,NRD,59,,-----BEGIN CERTIFICATE-----\nMIIB\n-----END CERTIFICATE-----\n! U1 do "device.reset" ""',
       '',
     ])
+  })
+
+  it('brings labels out as Admin chose: peeled one at a time, with the darkness and speed when they are said', () => {
+    const file = setupFile({ origin: 'https://server.letissier.ie', secret: 's', output: { mode: 'peel', darkness: 22, speed: 3 } })
+    expect(file).toContain('! U1 setvar "media.printmode" "P"\r\n! U1 setvar "print.tone" "22.0"\r\n! U1 setvar "media.speed" "3"\r\n')
+    expect(setupFile({ origin: 'https://server.letissier.ie', secret: 's' })).not.toContain('print.tone')
   })
 
   it('takes its address from the app, so a new domain gives a new file', () => {
@@ -161,6 +168,30 @@ describe('the printer over WebLink (ADR 0191)', () => {
     expect(zt.log).toEqual([])
     // Its count of labels printed went up by the two: that's how the app knows they came out.
     expect((await until((s) => s.status?.labels === 1202)).status?.ready).toBe(true)
+  })
+
+  it('keeps how labels come out, tells the printer at once when it is there and when it next connects when it is not', async () => {
+    const { printer, pair, until, call, state } = await setUp()
+    const { password } = await pair()
+    expect((await state()).output).toEqual({ mode: 'tear' })
+    // Not a choice the printer could take: turned down, and nothing kept.
+    expect((await call('POST', '/api/printer/output', { mode: 'peel', speed: 9 })).status).toBe(400)
+    expect((await call('POST', '/api/printer/output', { mode: 'roll' })).status).toBe(400)
+    // Chosen before the printer has ever connected: kept, and waiting.
+    const waiting = await call<PrinterState>('POST', '/api/printer/output', { mode: 'peel', darkness: 21.5 })
+    expect(waiting.body).toMatchObject({ output: { mode: 'peel', darkness: 21.5 }, outputWaiting: true })
+    const zt = printer(password)
+    await zt.connect()
+    await until(() => zt.zpl.includes('! U1 setvar "media.printmode" "P"\r\n! U1 setvar "print.tone" "21.5"\r\n'))
+    expect((await until((s) => !s.outputWaiting)).output).toEqual({ mode: 'peel', darkness: 21.5 })
+    // Changed while it's connected: sent straight away, once.
+    const now = await call<PrinterState>('POST', '/api/printer/output', { mode: 'tear', speed: 2 })
+    expect(now.body).toMatchObject({ output: { mode: 'tear', speed: 2 } })
+    expect(now.body.outputWaiting).toBeUndefined()
+    await until(() => zt.zpl.endsWith('! U1 setvar "media.printmode" "T"\r\n! U1 setvar "media.speed" "2"\r\n'))
+    expect(zt.zpl.match(/media\.printmode/g)).toHaveLength(2)
+    // And the next setup file says the same.
+    expect((await call<PrinterSetup>('POST', '/api/printer/pair')).body.file).toContain('! U1 setvar "media.printmode" "T"\r\n! U1 setvar "media.speed" "2"\r\n')
   })
 
   it('sends nothing to a printer that has stopped answering, and says it is not connected', async () => {
