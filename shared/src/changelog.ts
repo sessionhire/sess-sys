@@ -32,7 +32,7 @@ export const CHANGELOG: readonly Release[] = [
     date: '2026-12-12',
     title: 'Hire in straight from Shortages',
     what: "Each product on the Shortages page now has Hire in. It fills in who you last hired it from and offers two ways: put the sub-hire on the jobs' kit, as much on each job as stops it being short, with Undo; or, when several jobs share the shortage, make one sub-hire over all their days, ready to send. A supplier's page now says how many days' notice they need, and Shortages counts back from that for the day to order by. A sub-hire not sent yet that would cover a shortage is named on its row.",
-    prs: [0],
+    prs: [626],
     adrs: [281],
   },
   {
