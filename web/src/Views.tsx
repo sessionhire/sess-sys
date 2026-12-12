@@ -17,14 +17,15 @@
  * edge with nothing to say so (audit P2 23).
  */
 
-import { shortages, standing, subhireRows, toFinish, toOrderNow, type View } from '@sh/shared'
-import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { standing, subhireRows, toFinish, toOrderNow, type View } from '@sh/shared'
+import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { RailContext } from './foot.tsx'
 import { useMoreEdges } from './more.tsx'
 import { useMyKitDepartment } from './Narrowed.tsx'
 import { useAccess } from './role.ts'
 import { useToday } from './view.ts'
+import { useShortages } from './stock/shortages.ts'
 
 export interface AreaPage {
   key: string
@@ -169,7 +170,7 @@ export function StockViews({ view, current }: { view: View; current: string }) {
   // Sub-hire that's late (ADR 0256): not ordered, in, out or back by its day.
   const subhireLate = subhireRows(view.subhire, view.jobs, today).filter((r) => r.late).length
   // Kit to hire in whose day to order by has come (ADR 0280).
-  const orderNow = useMemo(() => toOrderNow(shortages(view.kit, today)), [view.kit, today])
+  const orderNow = toOrderNow(useShortages(view, today))
   // Vehicles whose road checks have run out: they can't be booked until someone updates them (ADR 0047).
   const vehicles = new Set(view.vehicles.reminders.filter((r) => r.ranOut && r.kind !== 'service').map((r) => r.vehicle.id)).size
   return (

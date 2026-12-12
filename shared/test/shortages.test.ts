@@ -56,11 +56,18 @@ const line = (id: string, projectId: string, qty: number, subhireQty = 0): KitLi
 
 const TODAY = '2026-10-01' // a Thursday
 
-function forecast(projects: readonly Project[], phases: readonly Phase[], lines: readonly KitLine[], orders: readonly SubhireOrder[] = [], owned = 4) {
+function forecast(
+  projects: readonly Project[],
+  phases: readonly Phase[],
+  lines: readonly KitLine[],
+  orders: readonly SubhireOrder[] = [],
+  owned = 4,
+  noticeOf: (name: string) => number | null | undefined = () => undefined,
+) {
   const warehouse = warehouseView({ model: table([model]), asset: table(Array.from({ length: owned }, (_, i) => asset(String(i + 1)))) }, [], 0)
   const jobs = jobsView({ project: table(projects), phase: table(phases) }, [], 0, [])
   const kit = kitView({ kitLine: table(lines), subhireOrder: table(orders) }, [], 0, jobs, warehouse, TODAY)
-  return shortages(kit, TODAY)
+  return shortages(kit, TODAY, { orders, noticeOf })
 }
 
 describe('the shortage forecast', () => {
@@ -129,5 +136,55 @@ describe('the shortage forecast', () => {
   it('leaves out cancelled jobs and what is over', () => {
     expect(forecast([project('a', 'A', 'cancelled')], [phase('p1', 'a', '2026-10-20', '2026-10-20')], [line('k1', 'a', 6)])).toEqual([])
     expect(forecast([project('a', 'A')], [phase('p1', 'a', '2026-09-01', '2026-09-02')], [line('k1', 'a', 6)])).toEqual([])
+  })
+
+  it('says how much to subhire on which job, the job booked last taking it first, and never more than the worst day needs', () => {
+    const list = forecast(
+      [project('a', 'Harbour Lights'), project('b', 'Castle Gig'), project('c', 'Late Show')],
+      [phase('p1', 'a', '2026-10-20', '2026-10-21'), phase('p2', 'b', '2026-10-21', '2026-10-22'), phase('p3', 'c', '2026-10-30', '2026-10-30')],
+      [line('k1', 'a', 3), line('k2', 'b', 3), line('k3', 'c', 5)],
+    )
+    const s = list[0]!
+    // Six out on the 20th to 22nd of four: Castle Gig starts later, so it takes the two; five on the 30th: Late Show takes one.
+    expect(s.short).toBe(2)
+    expect(s.cover).toEqual([
+      { lineId: 'k2', jobId: 'b', add: 2 },
+      { lineId: 'k3', jobId: 'c', add: 1 },
+    ])
+  })
+
+  it('takes who we last hired it from, and their notice for the day to order by', () => {
+    const args = [
+      [project('a', 'A'), project('old', 'Before')],
+      [phase('p1', 'a', '2026-11-20', '2026-11-20'), phase('p0', 'old', '2026-09-01', '2026-09-01')],
+    ] as const
+    const lines = [line('k1', 'a', 6), { ...line('k0', 'old', 2, 2), supplier: 'Murt Hire' }]
+    const usual = forecast(...args, lines)[0]!
+    expect(usual.supplier).toBe('Murt Hire')
+    expect(usual.notice).toBe(7)
+    const slow = forecast(...args, lines, [], 4, (n) => (n === 'Murt Hire' ? 21 : undefined))[0]!
+    expect(slow.notice).toBe(21)
+    expect(slow.orderBy).toBe('2026-10-29')
+  })
+
+  it('names a draft sub-hire over several shows with it on, which counts once it is marked ordered', () => {
+    const draft: SubhireOrder = {
+      id: 'o9',
+      projectId: null,
+      supplier: 'Lightco',
+      number: 31,
+      status: 'draft',
+      delivery: 'deliver',
+      inDay: '2026-10-18',
+      backDay: '2026-10-22',
+      lines: [{ modelId: 'm1', qty: 2 }],
+      supplierRef: '',
+      notes: '',
+      got: [],
+    }
+    const s = forecast([project('a', 'A')], [phase('p1', 'a', '2026-10-20', '2026-10-20')], [line('k1', 'a', 6)], [draft])[0]!
+    expect(s.short).toBe(2)
+    expect(s.drafts).toEqual([{ id: 'o9', number: 31, supplier: 'Lightco', qty: 2 }])
+    expect(s.supplier).toBe('Lightco')
   })
 })

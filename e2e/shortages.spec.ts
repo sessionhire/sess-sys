@@ -93,3 +93,81 @@ test('the shortage forecast adds up the jobs on the same days and says when to o
   await expect(desk.locator('.shortage-row')).toHaveCount(3)
   await desk.screenshot(shot('shortages-desk'))
 })
+
+test('a shortage hired in from the forecast: one sub-hire over the jobs it shares, or on each job, with the supplier and their notice', async ({
+  browser,
+  request,
+}) => {
+  const id = Date.now().toString(36)
+  const murt = `Murt Hire ${id}`
+  const day = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10)
+  const bulk = { department: 'lighting', category: 'Moving heads', tracking: 'bulk', isCase: false, notes: '', valueCents: null }
+  const job = (key: string, name: string, start: number, end: number) =>
+    [
+      [
+        'project.create',
+        { id: `${key}-${id}`, name: `${name} ${id}`, clientId: null, venueId: null, status: 'confirmed', notes: '', prepDays: 0, returnDays: 0 },
+      ],
+      ['phase.add', { id: `${key}-show-${id}`, projectId: `${key}-${id}`, name: 'Show', start: day(start), end: day(end), venueId: null, notes: '' }],
+    ] as [string, Record<string, unknown>][]
+  const kit = (key: string, job: string, model: string, qty: number, subhireQty = 0, supplier = '') =>
+    ['kit.add', { id: `${key}-${id}`, projectId: `${job}-${id}`, phaseId: null, modelId: `${model}-${id}`, qty, subhireQty, supplier, notes: '' }] as [
+      string,
+      Record<string, unknown>,
+    ]
+  await push(request, id, [
+    ['place.upsert', { id: `bay-${id}`, name: `Bay ${id}`, notes: '' }],
+    ['model.create', { id: `pointe-${id}`, name: `Mega Pointe ${id}`, ...bulk }],
+    ['model.create', { id: `fog-${id}`, name: `Fogger ${id}`, ...bulk, category: 'Effects' }],
+    ['stock.set', { modelId: `pointe-${id}`, placeId: `bay-${id}`, caseId: null, qty: 6 }],
+    ['stock.set', { modelId: `fog-${id}`, placeId: `bay-${id}`, caseId: null, qty: 1 }],
+    // Murt needs three weeks' notice, and the foggers were last hired from them.
+    ['supplier.upsert', { id: `murt-${id}`, name: murt, contacts: [], address: '', website: '', hires: 'Foggers', notes: '', noticeDays: 21 }],
+    ...job('a', 'Arena', 30, 31),
+    ...job('b', 'Bowl', 31, 32),
+    ...job('c', 'Club', 40, 40),
+    kit('k1', 'a', 'pointe', 5),
+    kit('k2', 'b', 'pointe', 5),
+    kit('k3', 'c', 'fog', 3),
+    kit('k4', 'a', 'fog', 1, 1, murt),
+  ])
+
+  const page = await (await browser.newContext({ viewport: phoneSize })).newPage()
+  await page.goto('/#stock/shortages')
+  await expect(page.locator('.conn')).toHaveText('Up to date')
+  await page.getByRole('searchbox', { name: 'Find a shortage' }).fill(id)
+  const list = page.getByRole('region', { name: 'Kit to hire in' })
+  const pointe = list.locator('.shortage-row', { hasText: `Mega Pointe ${id}` })
+  const fog = list.locator('.shortage-row', { hasText: `Fogger ${id}` })
+  // Murt's three weeks: order the foggers by 21 days before the Club.
+  const label = (n: number) =>
+    new Date(`${day(n)}T12:00:00Z`).toLocaleDateString('en-IE', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })
+  await expect(fog).toContainText(`Order by ${label(19).replace(',', '')}`)
+
+  // The foggers, for one job: on its kit, from Murt, with Undo.
+  await fog.getByRole('button', { name: 'Hire 2 in…' }).click()
+  const form = fog.getByRole('form', { name: `Hire Fogger ${id} in` })
+  await expect(form.getByLabel('Who from')).toHaveValue(murt)
+  await expect(form).toContainText(`On Club ${id}'s kit: 2 subhired`)
+  await fog.evaluate((el) => scrollTo(0, el.getBoundingClientRect().top + scrollY - 64))
+  await page.screenshot(shot('shortages-hire-one-job-phone'))
+  await form.getByRole('button', { name: 'Hire them in' }).click()
+  await expect(fog).toHaveCount(0)
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect(fog).toHaveCount(1)
+
+  // The Mega Pointes, short 4 on the day Arena and Bowl share: one sub-hire over both.
+  await pointe.getByRole('button', { name: 'Hire 4 in…' }).click()
+  const one = pointe.getByRole('form', { name: `Hire Mega Pointe ${id} in` })
+  await one.getByLabel('Who from').fill(murt)
+  await expect(one.getByRole('radio', { name: /One sub-hire for the 2 jobs/ })).toBeChecked()
+  await pointe.evaluate((el) => scrollTo(0, el.getBoundingClientRect().top + scrollY - 64))
+  await page.screenshot(shot('shortages-hire-two-jobs-phone'))
+  await one.getByRole('button', { name: 'Make the sub-hire' }).click()
+  await expect(page).toHaveURL(/#stock\/subhire\//)
+  await expect(page.getByRole('heading', { level: 1 })).toContainText(murt)
+  // Not sent yet: the forecast names it, and it counts once it's marked as ordered.
+  await page.goto('/#stock/shortages')
+  await page.getByRole('searchbox', { name: 'Find a shortage' }).fill(id)
+  await expect(pointe.locator('.shortage-draft')).toContainText(`from ${murt}, not sent yet`)
+})

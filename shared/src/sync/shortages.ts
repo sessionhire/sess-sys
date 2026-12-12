@@ -84,6 +84,34 @@ export interface Shortage {
   jobs: ShortageJob[]
   /** How many of it the jobs on its short days already have sub-hired. */
   hired: number
+  /** Who we last hired it from (ADR 0281): on a job's kit or a sub-hire over several shows, the latest. */
+  supplier: string | undefined
+  /** The days' notice the order-by day allows for: the supplier's, or the usual week. */
+  notice: number
+  /** Sub-hires over several shows not sent yet with it on them over its short days: they count once marked as ordered. */
+  drafts: ShortageDraft[]
+  /** How much more to subhire on which job's line so none is short, the jobs booked last taking it first (ADR 0281). */
+  cover: { lineId: string; jobId: string; add: number }[]
+}
+
+/** A sub-hire over several shows still a draft, with the product on it. */
+export interface ShortageDraft {
+  id: string
+  number: number | null
+  supplier: string
+  qty: number
+}
+
+/** What the forecast reads of the orders to suppliers. */
+export interface ShortageOrder {
+  id: string
+  projectId: string | null
+  supplier: string
+  status: string
+  number: number | null
+  inDay: string | null
+  backDay: string | null
+  lines: readonly { modelId: string; qty: number }[]
 }
 
 interface Day {
@@ -93,7 +121,24 @@ interface Day {
 }
 
 /** The shortage forecast from the kit on jobs, soonest to order first. */
-export function shortages(kit: Pick<KitView, 'lines' | 'hiredIn'>, today: string, { notice = SHORT_NOTICE_DAYS, weeks = SHORT_WEEKS } = {}): Shortage[] {
+export function shortages(
+  kit: Pick<KitView, 'lines' | 'hiredIn'>,
+  today: string,
+  {
+    notice: usual = SHORT_NOTICE_DAYS,
+    weeks = SHORT_WEEKS,
+    orders = [],
+    noticeOf = () => undefined,
+  }: {
+    notice?: number
+    weeks?: number
+    /** Orders to suppliers, for who we last hired each product from and the drafts that would cover it. */
+    orders?: readonly ShortageOrder[]
+    /** A supplier's days of notice, by name; undefined or null for the usual. */
+    noticeOf?: (supplier: string) => number | null | undefined
+  } = {},
+): Shortage[] {
+  const lastFrom = lastSuppliers(kit.lines, orders)
   const byModel = new Map<string, KitLineView[]>()
   for (const l of kit.lines) {
     if (l.hold === 'none' || !l.held || l.held.end < today || (l.own <= 0 && l.subhireQty <= 0)) continue
@@ -153,7 +198,13 @@ export function shortages(kit: Pick<KitView, 'lines' | 'hiredIn'>, today: string
     }
     if (ifPencilled === 0) continue
     const from = first ?? firstPencilled!
+    const supplier = lastFrom.get(modelId)
+    const notice = (supplier !== undefined ? noticeOf(supplier) : undefined) ?? usual
     const orderBy = addDays(from, -notice)
+    const end_ = (last ?? pencilledDays[pencilledDays.length - 1])!
+    const drafts = orders
+      .filter((o) => o.projectId === null && o.status === 'draft' && !!o.inDay && !!o.backDay && o.inDay <= end_ && o.backDay >= from)
+      .flatMap((o) => o.lines.filter((l) => l.modelId === modelId).map((l) => ({ id: o.id, number: o.number, supplier: o.supplier, qty: l.qty })))
     const group: ShortageGroup = short === 0 ? 'pencilled' : orderBy <= today ? 'now' : orderBy <= addDays(today, 14) ? 'soon' : 'later'
     const drawn = Array.from({ length: weeks }, (_, i) => addDays(thisWeek, 7 * i))
     const end = addDays(thisWeek, 7 * weeks)
@@ -183,6 +234,10 @@ export function shortages(kit: Pick<KitView, 'lines' | 'hiredIn'>, today: string
       after: [...week.keys()].some((m) => m >= end),
       jobs: [...jobs.values()].sort((a, b) => a.day.localeCompare(b.day) || a.name.localeCompare(b.name) || a.jobId.localeCompare(b.jobId)),
       hired: sub,
+      supplier,
+      notice,
+      drafts,
+      cover: short > 0 ? coverOf(lines, days, (d) => owned + hired.reduce((n, h) => (h.start <= d && d <= h.end ? n + h.qty : n), 0)) : [],
     })
   }
   const name = new Intl.Collator('en-IE', { sensitivity: 'base' })
@@ -221,3 +276,44 @@ export const SHORTAGE_FILTERS: readonly ListFilter<Shortage>[] = [
     options: DEPARTMENTS.map((d) => ({ key: d, label: DEPARTMENT_LABELS[d], test: (s: Shortage) => s.model?.department === d })),
   },
 ]
+
+/** Who each product was last hired in from: the latest job's kit or sub-hire over several shows that names one. */
+function lastSuppliers(lines: readonly KitLineView[], orders: readonly ShortageOrder[]): Map<string, string> {
+  const when = new Map<string, { day: string; name: string }>()
+  const note = (modelId: string, day: string, name: string) => {
+    const was = when.get(modelId)
+    if (name.trim() && (!was || day >= was.day)) when.set(modelId, { day, name: name.trim() })
+  }
+  for (const l of lines) if (l.subhireQty > 0 && l.supplier.trim()) note(l.modelId, l.span?.start ?? '', l.supplier)
+  for (const o of orders) if (o.status !== 'cancelled') for (const x of o.lines) note(x.modelId, o.inDay ?? '', o.supplier)
+  return new Map([...when].map(([id, w]) => [id, w.name]))
+}
+
+/**
+ * How much more to subhire on each job's line so the product is short on no day (ADR 0281): on the worst day, the job
+ * booked to start last takes as much as it can, then the next worst day, until none is short. So kit already ours goes
+ * to the jobs first in, and no more is hired in than the worst day needs.
+ */
+function coverOf(lines: readonly KitLineView[], days: ReadonlyMap<string, Day>, have: (d: string) => number) {
+  const add = new Map<string, number>()
+  const left = (l: KitLineView) => l.own - (add.get(l.id) ?? 0)
+  const lastIn = (a: KitLineView, b: KitLineView) =>
+    (b.span?.start ?? '').localeCompare(a.span?.start ?? '') || (a.job?.name ?? '').localeCompare(b.job?.name ?? '') || a.id.localeCompare(b.id)
+  for (let guard = 0; guard < 1000; guard++) {
+    let worst: string | undefined
+    let most = 0
+    for (const [d, x] of days) {
+      const out = x.lines.filter((l) => l.hold === 'held').reduce((n, l) => n + left(l), 0)
+      const s = out - have(d)
+      if (s > most || (s === most && s > 0 && worst !== undefined && d < worst)) [most, worst] = [s, d]
+    }
+    if (!worst || most <= 0) break
+    const take = days
+      .get(worst)!
+      .lines.filter((l) => l.hold === 'held' && left(l) > 0)
+      .sort(lastIn)[0]
+    if (!take) break
+    add.set(take.id, (add.get(take.id) ?? 0) + Math.min(most, left(take)))
+  }
+  return lines.filter((l) => add.has(l.id)).map((l) => ({ lineId: l.id, jobId: l.projectId, add: add.get(l.id)! }))
+}

@@ -26,6 +26,7 @@ export const SUPPLIER_HIRES_LENGTH = 500
 export const SUPPLIER_NOTES_LENGTH = 2000
 export const SUPPLIER_LINK_LENGTH = 500
 export const SUPPLIER_CONTACTS = 20
+export const SUPPLIER_NOTICE_MAX = 90
 
 const id = z.string().min(1).max(64)
 
@@ -49,6 +50,11 @@ export const supplier = z.object({
   /** What we usually hire from them, in a few words: "Moving heads, hazers, LED wall". */
   hires: text(SUPPLIER_HIRES_LENGTH, 'What we hire from them'),
   notes: text(SUPPLIER_NOTES_LENGTH, 'The notes'),
+  /**
+   * How many days' notice they need to have kit ready (ADR 0281): the shortage forecast's day to order by is this many days
+   * before the first short day. Null, or left out by an older app, for the usual week.
+   */
+  noticeDays: z.number().int('Days of notice are whole days.').min(0, "Days of notice can't be fewer than none.").max(SUPPLIER_NOTICE_MAX, `Up to ${SUPPLIER_NOTICE_MAX} days' notice.`).nullable().optional(),
 })
 export type Supplier = z.infer<typeof supplier>
 
@@ -71,4 +77,4 @@ export const supplierCommandSchemas = {
 export const supplierKey = (name: string) => name.trim().replace(/\s+/g, ' ').toLowerCase()
 
 /** A blank supplier of this name, as "Add details" and "New supplier" start one. */
-export const blankSupplier = (id: string, name: string): Supplier => ({ id, name: name.trim(), contacts: [], address: '', website: '', hires: '', notes: '' })
+export const blankSupplier = (id: string, name: string): Supplier => ({ id, name: name.trim(), contacts: [], address: '', website: '', hires: '', notes: '', noticeDays: null })

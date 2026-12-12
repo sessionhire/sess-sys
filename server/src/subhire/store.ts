@@ -4,7 +4,7 @@ import { emit, type Ctx } from '../kernel.ts'
 
 /** Reading suppliers back as devices see them (ADR 0253). */
 
-const SUPPLIER = `id, name, contacts, address, website, hires, notes`
+const SUPPLIER = `id, name, contacts, address, website, hires, notes, notice_days`
 
 type Row = Record<string, any>
 
@@ -16,6 +16,7 @@ export const toSupplier = (r: Row): Supplier => ({
   website: r.website,
   hires: r.hires,
   notes: r.notes,
+  noticeDays: r.notice_days ?? null,
 })
 
 export async function getSupplier(q: Queryable, id: string, lock = false) {

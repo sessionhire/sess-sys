@@ -8,6 +8,7 @@ import {
   spanLabel,
   supplierKey,
   SUPPLIER_FILTERS,
+  SUPPLIER_NOTICE_MAX,
   SUPPLIER_SORTS,
   type Contact,
   type SupplierForList,
@@ -284,6 +285,10 @@ function Details({ view, s }: { view: View; s: SupplierView }) {
             <dt>We hire</dt>
             <dd>{r.hires.trim() || 'Not said yet'}</dd>
           </div>
+          <div>
+            <dt>Notice they need</dt>
+            <dd>{noticeWords(r.noticeDays)}</dd>
+          </div>
           {r.website && (
             <div>
               <dt>Website</dt>
@@ -316,6 +321,10 @@ function Details({ view, s }: { view: View; s: SupplierView }) {
   )
 }
 
+/** A supplier's notice in words: "A week, the usual" when they haven't said. */
+export const noticeWords = (days: number | null | undefined) =>
+  days == null ? 'A week, the usual' : days === 0 ? 'None: same day' : days === 7 ? 'A week' : days === 1 ? 'A day' : `${days} days`
+
 const blankContact = (): Contact => ({ name: '', role: '', email: null, phone: null })
 
 function EditSupplier({ view, s, onDone }: { view: View; s: SupplierView; onDone: () => void }) {
@@ -327,6 +336,7 @@ function EditSupplier({ view, s, onDone }: { view: View; s: SupplierView; onDone
     website: r?.website ?? '',
     hires: r?.hires ?? '',
     notes: r?.notes ?? '',
+    notice: r?.noticeDays == null ? '' : String(r.noticeDays),
   })
   const { run, error, refuse } = useAct()
   const setContact = (i: number, changes: Partial<Contact>) =>
@@ -339,6 +349,9 @@ function EditSupplier({ view, s, onDone }: { view: View; s: SupplierView; onDone
     if (other?.record && other.record.id !== r?.id) return refuse(`There's already a supplier called ${other.name}.`)
     const phoneWrong = f.contacts.map((x) => (x.name.trim() ? phoneProblem(x.phone) : undefined)).find(Boolean)
     if (phoneWrong) return refuse(phoneWrong)
+    const notice = f.notice.trim() === '' ? null : Number(f.notice)
+    if (notice !== null && !(Number.isInteger(notice) && notice >= 0 && notice <= SUPPLIER_NOTICE_MAX))
+      return refuse(`Days' notice is a whole number from 0 to ${SUPPLIER_NOTICE_MAX}, or leave it empty for the usual week.`)
     const contacts = f.contacts
       .filter((x) => x.name.trim())
       .map((x) => ({ name: x.name.trim(), role: x.role.trim(), email: x.email?.trim() || null, phone: x.phone?.trim() || null }))
@@ -353,6 +366,7 @@ function EditSupplier({ view, s, onDone }: { view: View; s: SupplierView; onDone
         website: f.website.trim(),
         hires: f.hires.trim(),
         notes: f.notes.trim(),
+        noticeDays: notice,
         ...(r ? {} : { from: s.name }),
       }),
     ).then((ok) => {
@@ -399,6 +413,11 @@ function EditSupplier({ view, s, onDone }: { view: View; s: SupplierView; onDone
       <label className="wide">
         We hire{' '}
         <input value={f.hires} onChange={(e) => setF({ ...f, hires: e.target.value })} maxLength={500} placeholder="e.g. Moving heads, hazers, LED wall" />
+      </label>
+      <label>
+        Days' notice they need{' '}
+        <input value={f.notice} onChange={(e) => setF({ ...f, notice: e.target.value })} inputMode="numeric" placeholder="7" maxLength={2} />
+        <small>Shortages says to order this many days before kit is short. Empty for the usual week.</small>
       </label>
       <label className="wide">
         Website{' '}
