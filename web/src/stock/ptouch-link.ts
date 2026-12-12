@@ -114,7 +114,7 @@ async function printThroughRelay(labels: readonly PtouchDots[], tape: PtouchTape
       return { ok: false, words: e instanceof Error ? e.message : 'The relay couldn’t be asked. Check the signal and try again.', loaded }
     }
     loaded = out.loaded ? ptouchTape(out.loaded) : loaded
-    if (!out.ok) return { ok: false, words: i ? `${out.words} The first ${i} printed.` : out.words, loaded }
+    if (!out.ok) return { ok: false, words: out.words, loaded, printed: i + (out.printed ?? 0) }
   }
   return { ok: true, loaded }
 }

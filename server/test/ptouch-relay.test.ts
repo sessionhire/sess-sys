@@ -159,6 +159,18 @@ describe('printing through the relay', () => {
     expect(printer.printed).toEqual([400, 500, 450])
   })
 
+  it('says how many came out when the tube runs out part way', async () => {
+    const printer = await pretendP900w()
+    printer.left = 2
+    const { call, until, pair, relay } = await setUp()
+    const { key } = await pair()
+    await relay(key, printer.address)
+    await until((s) => s.connected)
+    const { body } = await call<PtouchRelayPrinted>('POST', '/api/ptouch/relay/print', { tape: tube.id, labels: [label(400), label(500), label(450)] })
+    expect(body).toEqual({ ok: false, words: expect.stringContaining('has run out'), loaded: 'p900w:hs2-8.8', printed: 2 })
+    expect(printer.printed).toEqual([400, 500])
+  })
+
   it('stops before printing when the tube in it is another, and says which', async () => {
     const printer = await pretendP900w()
     printer.media = { width: 24, kind: 0x11 }

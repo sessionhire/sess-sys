@@ -149,6 +149,38 @@ describe('Brother P-touch raster (ADR 0277)', () => {
     expect(unpack(job.subarray(g + 3, g + 3 + n)).length).toBe(70)
   })
 
+  it('sends tape to a P900W as 00h whatever its status called the cassette, and leaves the kind unchecked', () => {
+    const tape = ptouchTape('p900w:tze-12')
+    const one = dots(40, tape.pins, () => false)
+    // Laminated (01h) and Flexible ID (14h) in the status: 00h in the print information, with width and length checked.
+    for (const kind of [0x01, 0x14]) {
+      const job = ptouchJob([one], { tape, media: { kind, width: 12 } })
+      const info = job.indexOf(0x7a, 202)
+      expect([...job.subarray(info + 1, info + 4)]).toEqual([0x8c, 0x00, 12])
+    }
+    // A tube is as its status says, and checked, on either printer.
+    const tube = ptouchTape('p900w:hs2-11.7')
+    const tubed = ptouchJob([dots(40, tube.pins, () => false)], { tape: tube, media: { kind: 0x11, width: 12 } })
+    const at = tubed.indexOf(0x7a, 202)
+    expect([...tubed.subarray(at + 1, at + 4)]).toEqual([0x8e, 0x11, 12])
+  })
+
+  it('knows the cassettes that print as tape, the flag labels that don’t, and a cassette that ran out', () => {
+    // Non-laminated, fabric and Flexible ID are TZe tape by another name.
+    for (const kind of [0x03, 0x04, 0x14]) expect(tapeFromMedia(kind, 12)?.id).toBe('p900w:tze-12')
+    const s = new Uint8Array(32)
+    s.set([0x80, 0x20, 0x42, 0x30, 0x6f])
+    s[10] = 21
+    s[11] = 0x13
+    expect(readPtouchStatus(s)!.problems).toEqual(['flags'])
+    expect(readPtouchStatus(s)!.tape).toBeUndefined()
+    s[10] = 12
+    s[11] = 0x14
+    s[8] = 0x02
+    expect(readPtouchStatus(s)!.problems).toEqual(['ended'])
+    expect(readPtouchStatus(s)!.tape?.id).toBe('p900w:tze-12')
+  })
+
   it('moves a tube to the nearest on the other printer', () => {
     expect(ptouchTapeOn('e560bt', ptouchTape('p900w:hs3-31.0')).id).toBe('e560bt:hs3-21.0')
     expect(ptouchTapeOn('p900w', ptouchTape('e560bt:tze-12')).id).toBe('p900w:tze-12')
