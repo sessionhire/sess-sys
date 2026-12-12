@@ -32,7 +32,7 @@ export const CHANGELOG: readonly Release[] = [
     date: '2026-12-12',
     title: 'A run of labels remembers what it printed',
     what: "A run of labels now says how many of its labels have been printed, and its From box opens on the next one, so after a jam the rest are one press away and nobody prints the first forty twice. Printing a number again is asked about first, with a tick that says the labels replace spoilt ones, because two labels with one number must never go on two items. Every way of printing counts: the label printer, the phone or computer's own print, the file for the label printer and the spreadsheet for a label maker. The label printer is also no longer trusted on its last word: if it stops answering (its plug pulled, its Wi-Fi gone) it shows as not connected within a couple of minutes, nothing is sent to it, and you are told. After labels are sent over the internet, the line under Print says how many the printer says have come out. Not yet tried on a real printer.",
-    prs: [0],
+    prs: [615],
     adrs: [279],
   },
   {
