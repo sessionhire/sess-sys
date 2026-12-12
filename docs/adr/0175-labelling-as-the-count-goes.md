@@ -101,3 +101,27 @@ them aside and offers the other ways to print, in place.
 - **A slip is said back.** More than the product has (or ten) asks first, as
   the product's page does.
 
+
+## A scan is enough for a product's own label (12 December 2026)
+
+Asked for by Colly, 12 December 2026 (fix 9 of the labelling review). A
+label printed for a product carries the product in its code, "0123-004"
+([ADR 0195](0195-codes-that-say-what-something-is.md)), so the press after
+its scan confirmed nothing the label had not already said, about 3,500
+times over a first count. On a count, such a label now goes on with the
+scan alone: the item is made, kept here, one fewer without a label, and
+found, and the line that says so has **Undo** beside it until the next scan.
+
+- **Undo** marks the item as added by mistake and puts back the one it came
+  off (here, or the place it was all brought in at), and the number typed
+  on the count. Nothing is deleted, so the history shows both.
+- **Scanned again**, a label taken off this way goes back on where it is
+  scanned, as its first scan put it. So a label scanned in the wrong bay is
+  an Undo there and a scan in the right one.
+- **A plain SH label keeps its press**, since only the person knows what it
+  is on, and so does a code for a product that is counted, not numbered.
+- **The maker's serial** is no longer under a button that is not there:
+  "Add its maker's serial" beside Undo opens a box for it.
+
+A second read of the same label before the screen has caught up is ignored,
+so one label is never two items.

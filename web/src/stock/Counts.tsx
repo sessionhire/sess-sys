@@ -7,18 +7,21 @@ import {
   mondayOf,
   newId,
   plural,
+  readCode,
   RETIRED_LABELS,
+  stockId,
   unknownCode,
   type CountDraft,
   type CountItem,
   type CountView,
   type View,
+  type AssetView,
   type Where,
   STANDING_HEADINGS,
   listHeading,
   NOT_YOURS
 } from '@sh/shared'
-import { useMemo, useState, useSyncExternalStore, type FormEvent } from 'react'
+import { useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from 'react'
 import { useScanKeys } from '../scanKeys.ts'
 import { act, Confirm, Refusal, useAct } from '../act.tsx'
 import { useMe } from '../crew/Leave.tsx'
@@ -35,6 +38,8 @@ import { StockViews } from '../Views.tsx'
 import { itemName, jobName, keptWords, targetName, time } from './countWords.ts'
 import { CountedKit, itemWords, Numbers } from './CountKit.tsx'
 import { LabelOnCount, labelToPut, type Labelled } from './CountLabel.tsx'
+import { productOfCode } from './common.tsx'
+import { holdingPlace } from './countSource.ts'
 import { Stocktake } from './Stocktake.tsx'
 import { celebrateDone } from '../celebrate.ts'
 import { SearchField } from '../SearchField.tsx'
@@ -323,6 +328,19 @@ export function CountsOf({ view, where }: { view: View; where: Where }) {
 
 type Tone = 'ok' | 'warn' | 'quiet'
 
+/**
+ * A label that went on by its scan alone (ADR 0175, 12 December 2026), with
+ * what taking it off again has to put back: the one that came off those
+ * counted without a label, here or at the place it was all brought in at,
+ * and the number typed on this count if it came down by one.
+ */
+interface ByScan extends Labelled {
+  /** Where the one without a label came off, if one did. */
+  from: Where | undefined
+  /** Whether the number typed for those without a label here came down by one. */
+  countedDown: boolean
+}
+
 /** #stock/count: the count under way on this phone, or a line saying there's none. */
 export function CountScreen({ view }: { view: View }) {
   const d = useDraft()
@@ -352,7 +370,11 @@ function Counting({ view, d }: { view: View; d: CountDraft }) {
   const known = d.placeId ? w.places.some((p) => p.id === d.placeId) : !!d.caseId && w.assets.has(d.caseId)
   const result = useMemo(() => compareCount(view, d), [view, d])
   const { me, signedIn, pick } = useMe(view)
-  const [said, setSaid] = useState<{ tone: Tone; text: string; at: number }>()
+  const [said, setSaid] = useState<{ tone: Tone; text: string; at: number; undo?: ByScan }>()
+  // The maker's serial of the label that just went on by its scan, asked for only when wanted.
+  const [serial, setSerial] = useState<string>()
+  // Labels on their way onto an item: a second read of one before the screen redraws isn't a second item.
+  const putting = useRef(new Set<string>())
   const [typed, setTyped] = useState('')
   const [camera, setCamera] = useState(false)
   // A label no item has, being put on its item here (ADR 0175).
@@ -361,7 +383,7 @@ function Counting({ view, d }: { view: View; d: CountDraft }) {
   useScanKeys()
   const [discarding, setDiscarding] = useState(false)
   const { run, error } = useAct()
-  const say = (tone: Tone, text: string) => setSaid({ tone, text, at: Date.now() })
+  const say = (tone: Tone, text: string, undo?: ByScan) => (setSerial(undefined), setSaid({ tone, text, at: Date.now(), undo }))
   // The count as last saved, not as this render saw it: two labels read before the screen redraws both count.
   const latest = () => (draft?.id === d.id ? draft : d)
   const update = (change: Partial<CountDraft>) => saveDraft({ ...latest(), ...change })
@@ -373,9 +395,12 @@ function Counting({ view, d }: { view: View; d: CountDraft }) {
     if (!a) {
       const shown = unknownCode(code)
       if (!shown) return
-      if (!was.unknown.includes(shown)) update({ unknown: [...was.unknown, shown] })
       // A Session Hire label not on anything yet is put on its item here, as the count goes (ADR 0175).
       const label = labelToPut(code)
+      // A code names its product (ADR 0195), so the scan alone puts it on: no press, and an Undo beside what it says.
+      const owner = label && readCode(label) ? productOfCode(label, w) : undefined
+      if (label && owner?.tracking === 'serialised') return putOn(label, owner)
+      if (!was.unknown.includes(shown)) update({ unknown: [...was.unknown, shown] })
       if (label) {
         // The form below says it all: no line above it repeating it.
         setSaid(undefined)
@@ -384,6 +409,9 @@ function Counting({ view, d }: { view: View; d: CountDraft }) {
       return say('warn', `No item has ${shown}. It's noted on the count.`)
     }
     if (labelling) setLabelling(undefined)
+    // One taken off again with Undo, scanned where it belongs: back on, as its first scan put it.
+    if (a.status !== 'active' && a.retiredReason === 'mistake' && a.number && readCode(a.number) && a.model && !a.model.mistake && a.model.tracking === 'serialised')
+      return putOn(a.number, a.model, a)
     const what = itemName(a)
     // A case's own label, read as it's opened, isn't something in it.
     if (holdsCount(w, d, a)) return say('quiet', a.id === d.caseId ? `${what} is the case being counted.` : `${what} holds the case being counted.`)
@@ -413,12 +441,69 @@ function Counting({ view, d }: { view: View; d: CountDraft }) {
         )
     }
   }
+  const here: Where = { placeId: d.placeId, caseId: d.caseId }
+  const unlabelledAt = (modelId: string, at: Where) => view.warehouse.models.find((m) => m.id === modelId)?.counted.find((s) => s.id === stockId(modelId, at))?.qty ?? 0
+  /**
+   * A label whose code names its product, put on by its scan (the labelling review, step 9): the item is made here, one
+   * of those counted without a label until now, and found. `back` is one taken off with Undo and scanned again.
+   */
+  const putOn = (number: string, m: { id: string; name: string }, back?: AssetView) => {
+    if (putting.current.has(number)) return
+    putting.current.add(number)
+    const unlabelledHere = unlabelledAt(m.id, here)
+    // None here without a label: one comes off the place it was all brought in at, never counted yet (ADR 0176).
+    const source = unlabelledHere === 0 && here.placeId ? holdingPlace(view, m.id, here) : undefined
+    const from: Where | undefined = unlabelledHere > 0 ? here : source ? { placeId: source.placeId, caseId: null } : undefined
+    const id = back?.id ?? newId()
+    void act(async () => {
+      if (back) {
+        await client.mutate('asset.reinstate', { id })
+        await client.mutate('asset.move', { id, ...here })
+        if (from) await client.mutate('stock.set', { modelId: m.id, ...from, qty: Math.max(0, unlabelledAt(m.id, from) - 1) })
+      } else {
+        if (source) await client.mutate('stock.move', { modelId: m.id, fromPlaceId: source.placeId, fromCaseId: null, toPlaceId: here.placeId, toCaseId: null, qty: 1 })
+        await client.mutate('asset.add', { id, modelId: m.id, number, serial: '', ...here, notes: '', fromCount: !!from })
+      }
+    })
+      .then(
+        () => labelled({ assetId: id, modelId: m.id, number, fromCount: !!from }, { from }),
+        (e: unknown) => say('warn', `${number} couldn't be put on a ${m.name}: ${e instanceof Error ? e.message : 'try again'}`)
+      )
+      .finally(() => putting.current.delete(number))
+  }
+  /** Undo of a label that went on by its scan: the item is marked as added by mistake, and what it came off is put back. */
+  const takeOff = (l: ByScan) => {
+    const name = w.models.find((m) => m.id === l.modelId)?.name ?? 'its item'
+    void act(async () => {
+      await client.mutate('asset.retire', { id: l.assetId, reason: 'mistake', note: '' })
+      if (l.from) await client.mutate('stock.set', { modelId: l.modelId, ...l.from, qty: unlabelledAt(l.modelId, l.from) + 1 })
+    }).then(
+      () => {
+        const was = latest()
+        const counted = { ...was.counted }
+        if (l.countedDown) counted[l.modelId] = (counted[l.modelId] ?? 0) + 1
+        saveDraft({ ...was, scanned: was.scanned.filter((x) => x !== l.assetId), labelled: (was.labelled ?? []).filter((x) => x !== l.assetId), counted })
+        say('quiet', `${l.number} is off the ${name} again. Scan it where it belongs and it goes back on.`)
+      },
+      (e: unknown) => say('warn', `${l.number} couldn't be taken off: ${e instanceof Error ? e.message : 'try again'}`)
+    )
+  }
+  const keepSerial = (e: FormEvent, l: ByScan) => {
+    e.preventDefault()
+    const text = (serial ?? '').trim()
+    if (!text) return setSerial(undefined)
+    void act(() => client.mutate('asset.update', { id: l.assetId, serial: text })).then(
+      () => say('ok', `${l.number}: maker's serial ${text} kept. Scan the next label.`),
+      (err: unknown) => say('warn', `The serial couldn't be kept: ${err instanceof Error ? err.message : 'try again'}`)
+    )
+  }
   /** A label put on here: found, off the unlabelled count it came from, and the product offered for the next. */
-  const labelled = (l: Labelled) => {
+  const labelled = (l: Labelled, byScan?: { from: Where | undefined }) => {
     const was = latest()
     const counted = { ...was.counted }
     // A number typed for those without a label here counted this one too: it has a label now, so it's one fewer.
-    if ((counted[l.modelId] ?? 0) > 0) counted[l.modelId]! -= 1
+    const countedDown = (counted[l.modelId] ?? 0) > 0
+    if (countedDown) counted[l.modelId]! -= 1
     saveDraft({
       ...was,
       scanned: was.scanned.includes(l.assetId) ? was.scanned : [...was.scanned, l.assetId],
@@ -429,7 +514,7 @@ function Counting({ view, d }: { view: View; d: CountDraft }) {
     })
     setLabelling(undefined)
     const name = w.models.find((m) => m.id === l.modelId)?.name ?? 'its item'
-    say('ok', `${l.number} is on a ${name} now, and found. Scan the next label.`)
+    say('ok', `${l.number} is on a ${name} now, and found. Scan the next label.`, byScan && { ...l, from: byScan.from, countedDown })
   }
   const submit = (e: FormEvent) => {
     e.preventDefault()
@@ -503,6 +588,23 @@ function Counting({ view, d }: { view: View; d: CountDraft }) {
             {said.text}
           </p>
         )}
+        {/* A label that went on by its scan alone: taken off again in one press until the next scan, and its maker's serial if it's worth having. */}
+        {said?.undo &&
+          (serial === undefined ? (
+            <div className="actions by-scan">
+              <button type="button" onClick={() => takeOff(said.undo!)}>
+                Undo
+              </button>
+              <button type="button" className="link quiet" onClick={() => setSerial('')}>
+                Add its maker's serial
+              </button>
+            </div>
+          ) : (
+            <form className="scan-row by-scan" onSubmit={(e) => keepSerial(e, said.undo!)} aria-label={`Maker's serial of ${said.undo.number}`}>
+              <input value={serial} onChange={(e) => setSerial(e.target.value)} aria-label="Maker's serial" autoComplete="off" maxLength={100} enterKeyHint="done" autoFocus />
+              <button type="submit">Keep</button>
+            </form>
+          ))}
         {labelling && (
           <LabelOnCount
             key={labelling}

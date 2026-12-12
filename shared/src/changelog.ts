@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.355.0',
+    date: '2026-12-12',
+    title: 'A scan is enough to put a product label on',
+    what: "While counting a place, scanning a label printed for a product now puts it on straight away, with no button to press after each scan. The line that says so has an Undo beside it until the next scan, and scanning that label again where it belongs puts it back on. A link beside Undo takes the maker's serial when it is worth keeping. Plain SH labels still ask which product they are on.",
+    prs: [623],
+    adrs: [175],
+  },
+  {
     version: '1.354.0',
     date: '2026-12-12',
     title: "Print a shelf's labels from the count",
