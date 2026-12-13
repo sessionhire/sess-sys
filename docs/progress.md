@@ -3,6 +3,15 @@
 Newest first. Each entry says what changed, what was checked, and what is
 waiting on someone.
 
+## 13 December 2026: Home's three views keep still
+
+Colly found the screen jumping when moving between Overview, To do and Plan the work. The
+title's line is now the same height on all three and the Views row comes straight under it;
+each view's own line (the greeting, To do's search, the week's summary) is under the row. On
+To do that puts the search under the views, a departure from the list pages' order, taken so
+the row a thumb is on doesn't move. `e2e/home-views.spec.ts` holds the places equal on a phone
+and a desk.
+
 ## 13 December 2026: dismissing a task that doesn't need doing
 
 The office and the directors can dismiss any task on Home, To do, from More on its row

@@ -106,7 +106,6 @@ function HomeOverview({ view }: { view: View }) {
           title="Home"
           root
           aside={<span className="top-date">{dayLabel(today)}</span>}
-          sub={me ? <p>Hello, {firstName(me)}</p> : undefined}
           views={
             <>
               <HomeViews view={view} current="overview" />
@@ -114,6 +113,9 @@ function HomeOverview({ view }: { view: View }) {
             </>
           }
         />
+        {/* Under the views, not the title: Home's three views keep their title and Views row in one place, so moving between them
+            doesn't shift the screen (Colly, 13 December 2026). */}
+        {me && <p className="home-under">Hello, {firstName(me)}</p>}
 
         {/* An offer waiting on whoever is looking, on top of whichever view (audit of 12 November 2026, finding 17); Me lists them under
             Your bookings. Then the job steps given to them (ADR 0073): their to-do list, on top of whichever view. */}

@@ -403,6 +403,10 @@ html { scroll-padding-top: calc(var(--top-bar, 0px) + var(--on-screen, 0px) + va
 .app .views-heading { margin: 0; font-size: var(--text-pill); font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
 .app .page-head .page-sub { margin: 0; color: var(--muted); display: grid; gap: var(--ds-space-half); }
 .app .page-head .page-sub p { margin: 0; }
+/* Home's three views (Overview, To do, Plan the work) share one head: the title's line as tall as the one with a button on it, and each
+   view's own line under the Views row, so the title and the row sit in the same place on all three (Colly, 13 December 2026). */
+.app.home .page-title-row, .app.todo-page .page-title-row { min-height: 44px; }
+.app .home-under { margin: 0; color: var(--muted); }
 /* The page's title, large, so Home, Calls, Catalogue and Admin read as different places (ADR 0033), and the biggest words on the screen. */
 .app h1.page-title, .app h1.area-title { font-family: var(--ds-font-display); font-size: var(--text-title); font-weight: 800; letter-spacing: -.01em; }
 .app h1.area-title { margin-top: calc(-1 * var(--ds-space-2)); }
