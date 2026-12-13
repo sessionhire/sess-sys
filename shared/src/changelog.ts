@@ -32,7 +32,7 @@ export const CHANGELOG: readonly Release[] = [
     date: '2026-12-13',
     title: 'To do: how long each task takes',
     what: "Every task on the To do list now says how long it is reckoned to take, and each part of the list (Late, Today, Tomorrow and so on) says what its tasks come to. Nobody has to type them: each kind of work has a usual time, and picking, checking in and testing grow with the number of kit lines or items. The office sets the usual times under Admin, Company, How long tasks take. To say how long one task takes, use How long it takes under its More menu, or the same box when writing a task.",
-    prs: [0],
+    prs: [631],
     adrs: [288],
   },
   {
