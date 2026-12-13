@@ -57,6 +57,8 @@
 @media (max-width: 599px) {
   .todo .todo-who { padding-inline: var(--ds-space-1); }
   .todo .todo-who > span:not(.avatar) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  /* The reason's mark goes too (Colly, 13 December 2026): beside two lines of words it pushed them out of line with the title. The colour and the words still say it. */
+  .todo .todo-main .todo-why .icon { display: none; }
 }
 
 .todo .todo-refusal { margin: 0 var(--ds-space-3) var(--ds-space-2); }
