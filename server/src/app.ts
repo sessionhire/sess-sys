@@ -790,7 +790,7 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   app.decorate('rmsMembers', rmsMembers)
   registerRmsRoutes(app, { db, reader: rms, prices: rmsPrices, members: rmsMembers })
   const assistant = new Assistant(db, options.claude)
-  const todo = new Todo(db, assistant, app.log)
+  const todo = new Todo(db, assistant, app.log, undefined, () => void poke())
   app.decorate('assistantTodo', todo)
   registerAssistantRoutes(app, { assistant, todo })
   registerProductReadRoutes(app, { assistant })

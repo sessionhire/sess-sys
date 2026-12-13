@@ -27,6 +27,15 @@ const MIGRATIONS: string[] = [
   CREATE INDEX IF NOT EXISTS tasks_owner ON tasks (owner_id);
   CREATE INDEX IF NOT EXISTS tasks_project ON tasks (project_id);
   `,
+  // What Claude raises (ADR 0287): what it raised a task as, the email thread a question came from, the part of the job a
+  // thing to follow up opens, and a question's answer.
+  `
+  ALTER TABLE tasks ADD COLUMN IF NOT EXISTS raised text CHECK (raised IN ('question', 'follow-up'));
+  ALTER TABLE tasks ADD COLUMN IF NOT EXISTS thread_id text;
+  ALTER TABLE tasks ADD COLUMN IF NOT EXISTS opens text;
+  ALTER TABLE tasks ADD COLUMN IF NOT EXISTS answer text NOT NULL DEFAULT '';
+  CREATE INDEX IF NOT EXISTS tasks_thread ON tasks (thread_id) WHERE thread_id IS NOT NULL;
+  `,
 ]
 
 export const TASKS: Module = { versionTable: 'tasks_schema_version', migrations: MIGRATIONS }

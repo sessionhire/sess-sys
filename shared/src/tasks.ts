@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { day } from './day.ts'
+import { TODO_WHERE } from './assistant.ts'
 import { needed, text } from './plain.ts'
 
 /**
@@ -16,6 +17,13 @@ import { needed, text } from './plain.ts'
  * `fault.<id>` or `test.pat.<product>.<month>`. A job's own task
  * (`step.<job>.<task>`) keeps only the mark here: who has it is the job's
  * to say (ADR 0073).
+ *
+ * Claude raises written tasks too (ADR 0287): each thing it would ask a
+ * client after reading their email, and each morning's few things to
+ * follow up. They are written tasks in every way, given and ticked like
+ * any other, and say what raised them. A question has an answer: what the
+ * client said, written by whoever asked, kept with the job and read by
+ * Claude the next time mail comes on the thread.
  *
  * Nothing here contacts anyone: a task given to someone is on their list
  * the next time they look.
@@ -38,9 +46,24 @@ export type AutoTask = (typeof AUTO_TASKS)[number]
 const AUTO_ID = new RegExp(`^(${AUTO_TASKS.join('|')})(\\.[A-Za-z0-9_:-]+)*$`)
 export const isAutoTaskId = (id: string) => AUTO_ID.test(id)
 
+/** What Claude raised a task as: a question for a client from their email, or a thing to follow up from the morning's look. */
+export const TASK_RAISED = ['question', 'follow-up'] as const
+export type TaskRaised = (typeof TASK_RAISED)[number]
+/** A question is as long as Claude may write one (assistant.ts). */
+export const TASK_QUESTION_LENGTH = 300
+export const TASK_ANSWER_LENGTH = 2000
+
 export interface Task {
   id: string
   kind: TaskKind
+  /** What Claude raised it as; null for a task a person wrote and for a worked-out one. Absent on a copy from before ADR 0287. */
+  raised?: TaskRaised | null
+  /** The email thread a question came from, so the job's page shows it with what Claude read there. */
+  threadId?: string | null
+  /** The part of the job a thing to follow up opens: its quote, crew or kit. */
+  opens?: (typeof TODO_WHERE)[number] | null
+  /** A question's answer, as someone wrote it; '' until there is one. */
+  answer?: string
   /** What to do, as someone wrote it; '' on a worked-out task, whose words the device works out. */
   title: string
   note: string
@@ -87,6 +110,19 @@ export const taskCommandSchemas = {
   'task.done': z.object({ id: z.string().min(1).max(64), done: z.boolean(), by: person.nullable().optional() }),
   /** Takes a written task away. */
   'task.remove': z.object({ id: z.string().min(1).max(64) }),
+  /** A task Claude raises (ADR 0287). Raised again under the same id, nothing changes: what people did to it since stands. */
+  'task.raise': z.object({
+    id: z.string().min(1).max(64),
+    raised: z.enum(TASK_RAISED),
+    title: needed(TASK_QUESTION_LENGTH, 'What to do', 'What to do'),
+    note: text(TASK_NOTE_LENGTH, 'The note'),
+    jobId: z.string().min(1).max(64).nullable(),
+    threadId: z.string().min(1).max(200).nullable(),
+    opens: z.enum(TODO_WHERE).nullable(),
+    dueOn: day.nullable(),
+  }),
+  /** The answer to a question Claude raised: kept on it, and the question is ticked. Said again, the answer is changed. */
+  'task.answer': z.object({ id: z.string().min(1).max(64), answer: needed(TASK_ANSWER_LENGTH, 'The answer', 'The answer'), by: person.nullable().optional() }),
 } as const
 
 /** The refusals, worded once for the server and the device. */
@@ -95,3 +131,5 @@ export const TASK_FIRST_NOT_YOURS = 'The office, the heads and the directors say
 export const TASK_GONE = 'That task is no longer on the list.'
 export const TASK_ON_ITS_JOB = "A job's own task is given to someone on the job, so the job and the list say the same."
 export const TASK_WORKED_OUT = "The app closes that one itself when the work is recorded, so it can't be ticked or changed by hand."
+export const TASK_CLAUDES = 'Only Claude raises a task as its own. Write one with Add a task.'
+export const TASK_NO_ANSWER = 'Only a question Claude raised from an email takes an answer. Put anything else in the task’s note.'

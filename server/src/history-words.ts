@@ -932,6 +932,11 @@ export function describe(command: string, a: Data, look: Look, left?: Data, from
       return a.done ? `Ticked ${task(a.id)} on the to-do list` : `Took the tick off ${task(a.id)} on the to-do list`
     case 'task.remove':
       return `Took ${task(a.id)} off the to-do list`
+    // What Claude raises (ADR 0287), and a question's answer: that it was answered, never what was said.
+    case 'task.raise':
+      return `Put “${text(a.title, 'a task')}” on the to-do list${a.raised === 'question' ? ', to ask the client' : ', to follow up'}`
+    case 'task.answer':
+      return `Wrote the answer to ${task(a.id)}`
     // Hours on site (ADR 0284): "Said Aoife Byrne's hours on site on Fri 18 Dec: 08:00 to 23:30".
     case 'siteTime.set': {
       const o = look('offer', a.offerId)

@@ -22,7 +22,6 @@ import { arrive } from '../arrival.ts'
 import { useAccess } from '../role.ts'
 import { Chart, type Series } from './Chart.tsx'
 import { Copying, STILL_ARRIVING, useCopying } from './copying.ts'
-import { TodoCard } from '../TodoCard.tsx'
 import { HomeViews, TODO_HREF, TodoScreen } from './TodoScreen.tsx'
 import { LongOverdue, splitStillOut, StillOutRow } from '../stock/StillOut.tsx'
 
@@ -421,7 +420,6 @@ function ForCompany({ view, today, me }: { view: View; today: string; me: Person
       <Verdict view={view} today={today} bad={bad} />
       {/* What needs someone first, then what's on (audit finding 22). Housekeeping folds for a director (Move 10 of the sweep of 6 November 2026). */}
       <Tiles all={all} keys={keys} first={first} folded={role === 'director'} scope="company" clear="Nothing waiting on anyone. Everything else is as it should be." />
-      <TodoCard view={view} />
       <Today view={view} today={today} />
       <WeekAhead view={view} today={today} />
       {/* Money on the second screen for whoever sees it, not the fifth (Move 10 of the sweep of 6 November 2026). */}

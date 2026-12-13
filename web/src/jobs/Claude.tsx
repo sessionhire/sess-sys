@@ -21,13 +21,16 @@ import {
   type View,
 } from '@sh/shared'
 import { useState } from 'react'
+import { useMe } from '../crew/Leave.tsx'
 import { when } from '../format.ts'
+import { Questions } from '../home/Answer.tsx'
 import { wholeIn } from '../required.ts'
 import { Heading } from '../Icon.tsx'
 import { ProductPicker } from '../ProductPicker.tsx'
 import { useAccess } from '../role.ts'
 import { useClaudeMade } from '../claudeMade.ts'
 import { useLate } from '../useLate.ts'
+import { useToday } from '../view.ts'
 import { getJson, postJson, useAsked, type Loaded } from './rms.ts'
 
 /**
@@ -365,6 +368,9 @@ export function MailOnQuote({ view, projectId, jobDays, lines, discountPct, onTa
   const mail = useMail(true, projectId, again)
   const [shown, setShown] = useState<Record<string, Advice>>({})
   const threads = mail.state === 'ready' ? mail.data.threads : []
+  const { me } = useMe(view)
+  const today = useToday()
+  const asked = (t: MailThread) => view.tasks.ofThread(t.id)
   if (!threads.length) return null
   const done = async (t: MailThread) => {
     await postJson(`/api/assistant/mail/${encodeURIComponent(t.id)}/done`, {})
@@ -384,15 +390,23 @@ export function MailOnQuote({ view, projectId, jobDays, lines, discountPct, onTa
               <small className="hint">{threadWords(t)}</small>
             </p>
             {t.summary && <p>{t.summary}</p>}
-            {t.questions.length > 0 && (
+            {/* Each is a task on Home › To do (ADR 0287), answered here or there; a thread read before that lists them plainly. */}
+            {asked(t).length > 0 ? (
               <>
                 <h3 className="group">To ask the client</h3>
-                <ul>
-                  {t.questions.map((q) => (
-                    <li key={q}>{q}</li>
-                  ))}
-                </ul>
+                <Questions tasks={asked(t)} view={view} me={me} today={today} />
               </>
+            ) : (
+              t.questions.length > 0 && (
+                <>
+                  <h3 className="group">To ask the client</h3>
+                  <ul>
+                    {t.questions.map((q) => (
+                      <li key={q}>{q}</li>
+                    ))}
+                  </ul>
+                </>
+              )
             )}
             {a && (
               <AdviceCard

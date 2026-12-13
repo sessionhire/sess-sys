@@ -18,9 +18,11 @@ export interface TasksView {
   byId(id: string): TaskView | undefined
   /** Written tasks about a job, not done, the soonest wanted first. */
   ofJob(jobId: string): TaskView[]
+  /** The questions Claude raised from an email thread (ADR 0287), answered or not, in the order it asked them. */
+  ofThread(threadId: string): TaskView[]
 }
 
-type TaskCommand = 'task.save' | 'task.give' | 'task.first' | 'task.done' | 'task.remove'
+type TaskCommand = 'task.save' | 'task.give' | 'task.first' | 'task.done' | 'task.remove' | 'task.raise' | 'task.answer'
 
 export function tasksView(entities: { task?: Record<string, Task> }, outbox: readonly (Mutation & { appliedSeq?: number })[], cursor: number): TasksView {
   const all = new Map<string, TaskView>()
@@ -30,6 +32,10 @@ export function tasksView(entities: { task?: Record<string, Task> }, outbox: rea
   const blank = (id: string, at: string, by: string | null): TaskView => ({
     id,
     kind: 'auto',
+    raised: null,
+    threadId: null,
+    opens: null,
+    answer: '',
     title: '',
     note: '',
     jobId: null,
@@ -82,6 +88,19 @@ export function tasksView(entities: { task?: Record<string, Task> }, outbox: rea
         if (was) all.set(a.id, { ...was, doneAt: a.done ? (was.doneAt ?? m.createdAt) : null, doneBy: a.done ? (was.doneAt ? was.doneBy : (a.by ?? null)) : null, pending: true })
         break
       }
+      case 'task.raise': {
+        // Claude's own, from the server; a device with roles off can send one, and raised again it changes nothing.
+        const a = m.args as CommandArgs<'task.raise'>
+        if (!all.has(a.id)) all.set(a.id, { ...blank(a.id, m.createdAt, null), kind: 'hand', raised: a.raised, title: a.title, note: a.note, jobId: a.jobId, threadId: a.threadId, opens: a.opens, answer: '', dueOn: a.dueOn })
+        break
+      }
+      case 'task.answer': {
+        const a = m.args as CommandArgs<'task.answer'>
+        const was = all.get(a.id)
+        // Answered is done: the tick is the first answer's, as a tick kept stays as it was given.
+        if (was) all.set(a.id, { ...was, answer: a.answer.trim(), doneAt: was.doneAt ?? m.createdAt, doneBy: was.doneAt ? was.doneBy : (a.by ?? null), pending: true })
+        break
+      }
       case 'task.remove':
         all.delete((m.args as CommandArgs<'task.remove'>).id)
         break
@@ -93,6 +112,7 @@ export function tasksView(entities: { task?: Record<string, Task> }, outbox: rea
   return {
     all: list,
     byId: (id) => all.get(id),
+    ofThread: (threadId) => list.filter((t) => t.raised === 'question' && t.threadId === threadId),
     ofJob: (jobId) =>
       list.filter((t) => t.kind === 'hand' && t.jobId === jobId && !t.doneAt).sort((a, b) => (a.dueOn ?? '9999').localeCompare(b.dueOn ?? '9999') || a.madeAt.localeCompare(b.madeAt) || a.id.localeCompare(b.id)),
   }

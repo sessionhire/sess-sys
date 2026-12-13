@@ -1,7 +1,8 @@
-import { TASK_FIRST_NOT_YOURS, TASK_NOT_YOURS, TASK_ON_ITS_JOB, TASK_WORKED_OUT } from '@sh/shared'
+import { CLAUDE_CLIENT, newId, TASK_CLAUDES, TASK_FIRST_NOT_YOURS, TASK_NO_ANSWER, TASK_NOT_YOURS, TASK_ON_ITS_JOB, TASK_WORKED_OUT } from '@sh/shared'
 import type { FastifyInstance } from 'fastify'
 import { describe, expect, it } from 'vitest'
 import { day } from './company.ts'
+import { applyMutation } from '../src/commands.ts'
 import { IPHONE, server, staff } from './people.ts'
 
 /**
@@ -24,7 +25,7 @@ async function company() {
   expect(await colly.send('person.role', { id: 'colly', role: 'director' })).toMatchObject({ status: 'applied' })
   expect(await colly.send('person.role', { id: 'sean', role: 'crew' })).toMatchObject({ status: 'applied' })
   expect(await colly.send('person.role', { id: 'aoife', role: 'crew' })).toMatchObject({ status: 'applied' })
-  return { app, colly, sean, aoife }
+  return { app, db, colly, sean, aoife }
 }
 
 const task = (id: string, over: Record<string, unknown> = {}) => ({ id, title: 'Order haze fluid', note: '', jobId: null, ownerId: null, dueOn: null, ...over })
@@ -111,5 +112,44 @@ describe('the to-do list', () => {
     // A job's own task takes the mark; who has it is said on the job.
     expect(await colly.send('task.first', { id: 'step.gala.prep', first: true })).toMatchObject({ status: 'applied' })
     expect(await colly.send('task.give', { id: 'step.gala.prep', ownerId: 'sean' })).toMatchObject({ status: 'rejected', reason: { message: TASK_ON_ITS_JOB } })
+  })
+
+  it("keeps what Claude raises for the office and directors, and whoever they give one to, and takes a question's answer (ADR 0287)", async () => {
+    const { app, db, colly, sean, aoife } = await company()
+    const question = { id: 'ask-1', raised: 'question' as const, title: 'What time is load-in?', note: '', jobId: 'gala', threadId: 'thread-1', opens: 'quote' as const, dueOn: day(0) }
+    // Only the server's own Claude raises one: a signed-in device is turned down, whoever it is.
+    expect(await colly.send('task.raise', question)).toMatchObject({ status: 'rejected', reason: { message: TASK_CLAUDES } })
+    const claude = (name: 'task.raise', args: typeof question | Record<string, unknown>) => applyMutation(db, CLAUDE_CLIENT, { id: newId(), name, args: args as never, createdAt: new Date().toISOString() }, { device: 'Claude, from the operations mailbox' })
+    expect(await claude('task.raise', question)).toMatchObject({ status: 'applied' })
+    expect(await claude('task.raise', { ...question, id: 'follow-1', raised: 'follow-up', title: 'Chase the gala quote', note: 'Sent nine days ago.', threadId: null })).toMatchObject({ status: 'applied' })
+    expect(await colly.record('task', 'ask-1')).toMatchObject({ kind: 'hand', raised: 'question', title: 'What time is load-in?', jobId: 'gala', threadId: 'thread-1', opens: 'quote', answer: '', ownerId: null, madeBy: null })
+    // Raised again, what people did since stands.
+    expect(await colly.send('task.give', { id: 'ask-1', ownerId: 'colly' })).toMatchObject({ status: 'applied' })
+    expect(await claude('task.raise', { ...question, title: 'Reworded' })).toMatchObject({ status: 'applied' })
+    expect(await colly.record('task', 'ask-1')).toMatchObject({ title: 'What time is load-in?', ownerId: 'colly' })
+
+    // Staff crew aren't sent Claude's, though nobody has one of them; given one, they are, and can answer it.
+    expect(await tasksSeen(app, colly.cookies)).toEqual(['ask-1', 'follow-1'])
+    expect(await tasksSeen(app, sean.cookies)).toEqual([])
+    expect(await sean.send('task.answer', { id: 'ask-1', answer: 'From 8am' })).toMatchObject({ status: 'rejected', reason: { message: TASK_NOT_YOURS } })
+    expect(await colly.send('task.give', { id: 'ask-1', ownerId: 'sean' })).toMatchObject({ status: 'applied' })
+    expect(await tasksSeen(app, sean.cookies)).toEqual(['ask-1'])
+    expect(await tasksSeen(app, aoife.cookies)).toEqual([])
+
+    expect(await sean.send('task.answer', { id: 'ask-1', answer: '   ' })).toMatchObject({ status: 'rejected', reason: { message: 'The answer is needed.' } })
+    expect(await sean.send('task.answer', { id: 'ask-1', answer: ' From 8am, by the back lane ' })).toMatchObject({ status: 'applied' })
+    const answered = (await colly.record('task', 'ask-1')) as { doneAt: string }
+    expect(answered).toMatchObject({ answer: 'From 8am, by the back lane', doneBy: 'sean' })
+    expect(answered.doneAt).toEqual(expect.any(String))
+    // A later answer changes the words, not whose tick it is.
+    expect(await colly.send('task.answer', { id: 'ask-1', answer: 'From 9am' })).toMatchObject({ status: 'applied' })
+    expect(await colly.record('task', 'ask-1')).toMatchObject({ answer: 'From 9am', doneBy: 'sean', doneAt: answered.doneAt })
+    // Only a question takes one.
+    expect(await colly.send('task.answer', { id: 'follow-1', answer: 'Done' })).toMatchObject({ status: 'rejected', reason: { message: TASK_NO_ANSWER } })
+    // One of Claude's is changed, ticked and removed as any written task is.
+    expect(await colly.send('task.save', task('follow-1', { title: 'Chase the gala quote by phone', jobId: 'gala' }))).toMatchObject({ status: 'applied' })
+    expect(await colly.record('task', 'follow-1')).toMatchObject({ raised: 'follow-up', title: 'Chase the gala quote by phone', opens: 'quote' })
+    expect(await colly.send('task.done', { id: 'follow-1', done: true })).toMatchObject({ status: 'applied' })
+    expect(await colly.send('task.remove', { id: 'follow-1' })).toMatchObject({ status: 'applied' })
   })
 })

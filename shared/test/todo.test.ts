@@ -147,4 +147,31 @@ describe('the to-do list', () => {
     expect(seen('crew', 'dara')).toEqual([true, false])
     expect(seen('freelancer', 'cian')).toEqual([false, false])
   })
+
+  it("lists what Claude raised as its own, a question taking an answer that ticks it at once (ADR 0287)", async () => {
+    const { server, phone } = await company()
+    server.give('task', task('ask', 'What time is load-in?', { raised: 'question', threadId: 't1', opens: 'quote', jobId: 'tay', dueOn: today, madeBy: null, answer: '' }))
+    server.give('task', task('chase', 'Chase the Tamar quote', { raised: 'follow-up', opens: 'quote', jobId: 'tamar', note: 'Sent nine days ago and not answered.', dueOn: today, madeBy: null, answer: '' }))
+    await phone.sync()
+    const rows = () => todoRows(phone.view(), today, all, NOW.getTime())
+    expect(rows().find((r) => r.id === 'ask')).toMatchObject({ from: 'hand', about: 'claude', raised: 'question', line: 'Tay Launch · Claude asks, from their email', href: '#jobs/tay/quote', band: 'today', why: 'Wanted today' })
+    expect(rows().find((r) => r.id === 'chase')).toMatchObject({ about: 'claude', raised: 'follow-up', line: 'Tamar Show · Sent nine days ago and not answered.', href: '#jobs/tamar/quote' })
+    expect(rows().find((r) => r.id === 'ring')).toMatchObject({ about: 'written', raised: undefined })
+    expect(phone.view().tasks.ofThread('t1').map((t) => t.id)).toEqual(['ask'])
+
+    await phone.mutate('task.answer', { id: 'ask', answer: ' From 8am, by the back lane ', by: 'ana' })
+    expect(phone.view().tasks.byId('ask')).toMatchObject({ answer: 'From 8am, by the back lane', doneBy: 'ana', pending: true })
+    expect(rows().find((r) => r.id === 'ask')).toMatchObject({ done: true })
+    // Still with the thread once its moment on the list is over, for the job's page.
+    expect(phone.view().tasks.ofThread('t1')).toHaveLength(1)
+
+    // The office and directors are sent Claude's; a head or staff crew only one given to them; a freelancer none.
+    const of = (ownerId: string | null) => ({ ownerId, madeBy: null, raised: 'question' })
+    expect(readsTaskOf(readingFor('office', {}), of(null))).toBe(true)
+    expect(readsTaskOf(readingFor('director', {}), of('cian'))).toBe(true)
+    expect(readsTaskOf(readingFor('head', { personId: 'cian' }), of(null))).toBe(false)
+    expect(readsTaskOf(readingFor('head', { personId: 'cian' }), of('cian'))).toBe(true)
+    expect(readsTaskOf(readingFor('crew', { personId: 'ana' }), of(null))).toBe(false)
+    expect(readsTaskOf(readingFor('crew', { personId: 'ana' }), of('ana'))).toBe(true)
+  })
 })

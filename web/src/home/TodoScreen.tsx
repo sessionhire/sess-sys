@@ -20,6 +20,7 @@ import {
   type PersonView,
   type TaskView,
   type TodoAbout,
+  type TodoList,
   type TodoBand,
   type TodoRow,
   type TodoWhose,
@@ -28,6 +29,11 @@ import {
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Confirm, Refusal, useAct } from '../act.tsx'
 import { arrive } from '../arrival.ts'
+import { when } from '../format.ts'
+import { ByClaude, useClaude } from '../jobs/Claude.tsx'
+import { getJson, postJson, useAsked } from '../jobs/rms.ts'
+import { useLate } from '../useLate.ts'
+import { AnswerBox } from './Answer.tsx'
 import { useMe } from '../crew/Leave.tsx'
 import { plain, wordsOf } from '../crew/People.tsx'
 import { Empty } from '../Empty.tsx'
@@ -99,7 +105,7 @@ export function HomeViews({ view, current }: { view: View; current: 'overview' |
 /** Whose list was being looked at, for the tab's life, so Back from a job finds the same one. */
 let keptWhose: TodoWhose | undefined
 
-const ABOUT_ICONS: Record<TodoAbout, IconName> = { jobs: 'calendar', crew: 'people', warehouse: 'warehouse', tests: 'inspection', vans: 'van', written: 'edit' }
+const ABOUT_ICONS: Record<TodoAbout, IconName> = { jobs: 'calendar', crew: 'people', warehouse: 'warehouse', tests: 'inspection', vans: 'van', written: 'edit', claude: 'mail' }
 
 const SORTS: readonly ListSort<TodoRow>[] = [
   // The list's own order (byNeed), which todoRows has already put them in.
@@ -172,7 +178,9 @@ export function TodoScreen({ view }: { view: View }) {
   const known = useRef<{ key: string; ids: Set<string> }>({ key: '', ids: new Set() })
   const own = useRef(new Set<string>())
   const [, letIn] = useState(0)
-  if (known.current.key !== key || view.copying) known.current = { key, ids: new Set(found.map((r) => r.id)) }
+  // Asked for with Look again, Claude's own come straight in: they were sent for, so they aren't a surprise.
+  const sentFor = useRef(0)
+  if (known.current.key !== key || view.copying || sentFor.current > Date.now()) known.current = { key, ids: new Set(found.map((r) => r.id)) }
   const waiting = found.filter((r) => !known.current.ids.has(r.id) && !own.current.has(r.id))
   const shown = waiting.length ? found.filter((r) => !waiting.includes(r)) : found
   const showWaiting = () => {
@@ -282,6 +290,7 @@ export function TodoScreen({ view }: { view: View }) {
             {(some) => <ul className="todo-rows">{some.map(row)}</ul>}
           </ShowAll>
         )}
+        <ClaudeLook view={view} onLooking={() => (sentFor.current = Date.now() + LOOKING_MS)} onLooked={() => (sentFor.current = Date.now() + 10_000)} />
         {lately.length > 0 && (
           <details className="retired todo-lately">
             <summary>Ticked off this week ({lately.length})</summary>
@@ -296,6 +305,56 @@ export function TodoScreen({ view }: { view: View }) {
         )}
       </section>
     </div>
+  )
+}
+
+/** Claude reads the whole season to write its follow-ups, so asking waits as long as an enquiry does. */
+const LOOKING_MS = 100_000
+
+/**
+ * Claude's morning look (ADR 0097, 0287), for the office and directors once Claude is on: each weekday from 7am it
+ * raises the few things most worth following up as tasks on this list, and takes away yesterday's that nobody took
+ * up. One quiet line under the list says when it last looked and what it made of the day, with a press to look again.
+ */
+function ClaudeLook({ view, onLooking, onLooked }: { view: View; onLooking: () => void; onLooked: () => void }) {
+  const { offered, status } = useClaude(view)
+  const loaded = useAsked(offered, 'todo', () => getJson<{ list: TodoList | null }>('/api/assistant/todo'))
+  const [made, setMade] = useState<TodoList | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const late = useLate(busy)
+  // Not while the server isn't set up for Claude: looking again could only fail.
+  if (!offered || (status.state === 'ready' && !status.data.configured)) return null
+  const list = made ?? (loaded.state === 'ready' ? loaded.data.list : null)
+  const look = async () => {
+    setBusy(true)
+    setError('')
+    onLooking()
+    const l = await postJson<{ list: TodoList }>('/api/assistant/todo', {}, LOOKING_MS)
+    onLooked()
+    setBusy(false)
+    if (l.state === 'ready') setMade(l.data.list)
+    else setError(l.state === 'gone' ? l.error : 'Claude didn’t answer in time, or there’s no signal. Try again.')
+  }
+  return (
+    <section className="todo-claude" aria-label="Claude's morning look">
+      <ByClaude>
+        {list
+          ? `Claude looked ${when(list.madeAt)} and raised ${plural(list.items.length, 'thing')} to follow up${list.summary ? `: ${list.summary}` : '.'}`
+          : 'Claude raises the few things most worth following up each weekday from 7am: quotes to chase, crew to book, and dates in jobs’ notes.'}
+      </ByClaude>
+      <button type="button" className="link quiet" onClick={() => void look()} disabled={busy} aria-busy={busy}>
+        {late ? 'Looking…' : list ? 'Look again' : 'Look now'}
+      </button>
+      <span className="hint" aria-live="polite">
+        {busy && late ? 'Claude is reading the season. This can take up to a minute.' : ''}
+      </span>
+      {error && (
+        <p className="alert" role="alert">
+          {error}
+        </p>
+      )}
+    </section>
   )
 }
 
@@ -369,6 +428,11 @@ function Row({
   const { run, error } = useAct()
   const by = me?.id ?? null
   const hand = row.from === 'hand'
+  // One of Claude's (ADR 0287) opens on what it's for, the answer or the job; its words are changed from More.
+  const [changing, setChanging] = useState(false)
+  useEffect(() => {
+    if (!opened) setChanging(false)
+  }, [opened])
   const mine = !!me && row.ownerId === me.id
   // Staff crew tick and change what is theirs: one they have, one they wrote, or one nobody has (the server says the same).
   const theirs = !isCrew || row.ownerId === null || mine || (!!me && row.task?.madeBy === me.id)
@@ -484,7 +548,14 @@ function Row({
               <More
                 items={[
                   mayGive && isAutoOrHand(row) && { key: 'first', label: row.first ? 'Not first any more' : 'Do first', onChoose: () => first(!row.first) },
-                  mayChange && { key: 'change', label: 'Change', onChoose: () => onOpen(true) },
+                  mayChange && {
+                    key: 'change',
+                    label: 'Change',
+                    onChoose: () => {
+                      setChanging(true)
+                      onOpen(true)
+                    },
+                  },
                   isCrew && mine && !row.step && { key: 'back', label: 'Hand it back', onChoose: () => give(null) },
                 ]}
                 label={`More for ${row.title}`}
@@ -497,17 +568,33 @@ function Row({
       <Refusal error={error} className="todo-refusal" />
       {hand && opened && row.task && (
         <div className="todo-detail">
-          {mayChange && !row.done ? (
+          {mayChange && !row.done && (!row.raised || changing) ? (
             <TaskForm view={view} me={me} staff={staff} isCrew={isCrew} today={today} task={row.task} onSaved={() => onOpen(false)} onRemoved={() => onSaid(`Removed: ${row.title}.`)} />
+          ) : row.raised === 'question' && mayTick ? (
+            <>
+              <ByClaude>Claude would ask the client this before the quote goes. Ask them, then write what they said.</ByClaude>
+              <AnswerBox
+                task={row.task}
+                me={me}
+                onSaved={() => {
+                  onOpen(false)
+                  onTicked()
+                  onSaid(row.done ? 'Answer saved.' : 'Answered and ticked off. It is on the job too.')
+                }}
+              />
+            </>
           ) : (
             <>
-              {row.task.note && <p className="todo-note">{row.task.note}</p>}
-              {!row.task.note && !row.job && <p className="hint">Nothing more was written about it.</p>}
+              {row.raised === 'follow-up' && <ByClaude>Raised by Claude from what the app knows. Tick it when it is done, or if it does not need doing.</ByClaude>}
+              {/* Claude's reason is the row's own second line already. */}
+              {row.task.note && row.raised !== 'follow-up' && <p className="todo-note">{row.task.note}</p>}
+              {row.task.answer && <p className="todo-note">Answer: {row.task.answer}</p>}
+              {!row.task.note && !row.task.answer && !row.job && <p className="hint">Nothing more was written about it.</p>}
             </>
           )}
           {row.job && (
-            <a className="link" href={`#jobs/${encodeURIComponent(row.job.id)}`}>
-              Open {row.job.name}
+            <a className="link" href={row.raised ? row.href : `#jobs/${encodeURIComponent(row.job.id)}`}>
+              {row.raised && row.task.opens && row.task.opens !== 'job' ? `Open the ${row.task.opens} for ${row.job.name}` : `Open ${row.job.name}`}
             </a>
           )}
         </div>
