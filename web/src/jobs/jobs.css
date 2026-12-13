@@ -651,6 +651,14 @@ a.blk:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .quote-screen .delivery-by .signal { flex: 1 0 auto; align-items: center; min-height: 44px; padding: var(--ds-space-1) var(--ds-space-2); gap: var(--ds-space-2); white-space: nowrap; }
 .quote-screen .delivery-by .signal input { width: 18px; height: 18px; margin-top: 0; flex: none; }
 .quote-screen .delivery-by .signal b { overflow-wrap: normal; }
+/* Its questions (how it goes, which way, how often) each under a quiet name, a line and a step of room between them, so on
+   a phone three sets of choices never run together as one (Colly, 13 December 2026). The name floats so the line runs
+   whole above it rather than being cut by a legend. */
+.quote-screen .delivery-q { margin-top: var(--ds-space-3); }
+.quote-screen .delivery-q + .delivery-q { padding-top: var(--ds-space-3); border-top: 1px solid var(--line); }
+.quote-screen .delivery-q > legend { float: left; width: 100%; margin-bottom: var(--ds-space-2); }
+.quote-screen .delivery-q > .delivery-by { clear: both; margin-block: 0; }
+.quote-screen .delivery-q:last-of-type { margin-bottom: var(--ds-space-3); }
 .quote-screen .quote-group-item { position: relative; min-width: 0; border-radius: var(--radius-box); }
 .quote-screen .group-head > h3 { margin-inline-end: auto; }
 .app .quote-screen .quote-grip { position: static; flex: none; margin-block: calc(-1 * var(--ds-space-2)); margin-inline-end: calc(-1 * var(--ds-space-2)); }

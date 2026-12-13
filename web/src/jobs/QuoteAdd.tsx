@@ -82,44 +82,53 @@ export function DeliveryRow(p: {
       <FoldHead name={DELIVERY_GROUP} shut={p.shut} onFold={p.onFold} count={d ? 1 : 0} cents={d ? lineCents(d) : 0} />
       {!p.shut && (
       <>
-      <div className="choices delivery-by" role="radiogroup" aria-label="How it goes">
-        {DELIVERY_BY.map((by) => (
-          <label key={by} className="signal">
-            <input type="radio" name={name} checked={delivery.by === by} onChange={() => pick(by)} />
-            <span>
-              <b>{DELIVERY_BY_LABELS[by]}</b>
-            </span>
-          </label>
-        ))}
-      </div>
-      {delivery.by !== 'none' && (
-        <div className="choices delivery-by" role="radiogroup" aria-label="Which way">
-          {DELIVERY_TRIPS.map((t) => (
-            <label key={t} className="signal">
-              <input type="radio" name={tripsName} checked={delivery.trips === t} onChange={() => p.setTrips(t)} />
+      <fieldset className="delivery-q">
+        <legend>How it goes</legend>
+        <div className="choices delivery-by">
+          {DELIVERY_BY.map((by) => (
+            <label key={by} className="signal">
+              <input type="radio" name={name} checked={delivery.by === by} onChange={() => pick(by)} />
               <span>
-                <b>{DELIVERY_TRIPS_LABELS[t]}</b>
+                <b>{DELIVERY_BY_LABELS[by]}</b>
               </span>
             </label>
           ))}
         </div>
+      </fieldset>
+      {delivery.by !== 'none' && (
+        <fieldset className="delivery-q">
+          <legend>Which way</legend>
+          <div className="choices delivery-by">
+            {DELIVERY_TRIPS.map((t) => (
+              <label key={t} className="signal">
+                <input type="radio" name={tripsName} checked={delivery.trips === t} onChange={() => p.setTrips(t)} />
+                <span>
+                  <b>{DELIVERY_TRIPS_LABELS[t]}</b>
+                </span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
       )}
       {delivery.by !== 'none' && (
-        <div className="choices delivery-by" role="radiogroup" aria-label="How often">
-          {([false, true] as const).map((each) => (
-            <label key={String(each)} className="signal">
-              <input type="radio" name={oftenName} checked={delivery.eachDay === each} onChange={() => p.setEachDay(each)} />
-              <span>
-                <b>{DELIVERY_OFTEN_LABELS[each ? 'daily' : 'once']}</b>
-                {each && (
-                  <small>
-                    {delivery.days} {delivery.days === 1 ? 'day' : 'days'}
-                  </small>
-                )}
-              </span>
-            </label>
-          ))}
-        </div>
+        <fieldset className="delivery-q">
+          <legend>How often</legend>
+          <div className="choices delivery-by">
+            {([false, true] as const).map((each) => (
+              <label key={String(each)} className="signal">
+                <input type="radio" name={oftenName} checked={delivery.eachDay === each} onChange={() => p.setEachDay(each)} />
+                <span>
+                  <b>{DELIVERY_OFTEN_LABELS[each ? 'daily' : 'once']}</b>
+                  {each && (
+                    <small>
+                      {delivery.days} {delivery.days === 1 ? 'day' : 'days'}
+                    </small>
+                  )}
+                </span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
       )}
       {delivery.by !== 'none' && (
         <div className={`quote-line-row extra${shown ? ' open' : ''}`}>

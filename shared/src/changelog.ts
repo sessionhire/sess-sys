@@ -28,6 +28,13 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.362.1',
+    date: '2026-12-13',
+    title: 'Delivery questions on a quote kept apart',
+    what: "On a quote's Delivery and collection, the three questions (how it goes, which way, and how often) each have a small name above them and a line between them, so on a phone the choices no longer run together.",
+    prs: [628],
+  },
+  {
     version: '1.362.0',
     date: '2026-12-12',
     title: 'Consumables: what jobs use up, and what is running low',
