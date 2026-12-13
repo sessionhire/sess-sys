@@ -1,4 +1,4 @@
-import { ERASED_REFUSAL, isAutoTaskId, stepOwnerRefusal, TASK_CLAUDES, TASK_FIRST_NOT_YOURS, TASK_GONE, TASK_NO_ANSWER, TASK_NOT_YOURS, TASK_ON_ITS_JOB, TASK_PLAN_NOT_YOURS, TASK_WORKED_OUT, type CommandArgs, type Task } from '@sh/shared'
+import { ERASED_REFUSAL, HOLDING, isAutoTaskId, stepOwnerRefusal, TASK_CLAUDES, TASK_FIRST_NOT_YOURS, TASK_GONE, TASK_LINK_NOT_YOURS, taskFreelancerRefusal, irishToday, TASK_NO_ANSWER, TASK_NOT_YOURS, TASK_ON_ITS_JOB, TASK_PLAN_NOT_YOURS, TASK_WORKED_OUT, type CommandArgs, type Task } from '@sh/shared'
 import { getPerson, personByEmail } from '../crew/store.ts'
 import { readErasure } from '../erasure/places.ts'
 import { emit, emitRemoved, Refused, type Ctx } from '../kernel.ts'
@@ -32,9 +32,20 @@ async function doer(ctx: Ctx, named: string | null | undefined): Promise<string 
 }
 
 /** A task can be given to a member of staff who isn't archived or erased, as a job's task can (ADR 0073). */
-async function checkOwner(ctx: Ctx, ownerId: string) {
+async function checkOwner(ctx: Ctx, ownerId: string, day: string | null = null) {
   const owner = await getPerson(ctx.tx, ownerId)
   if (owner && (await readErasure(ctx.tx, owner.id))) throw new Refused({ code: 'conflict', message: ERASED_REFUSAL })
+  // A freelancer takes tasks on a day they're booked in the warehouse (ADR 0290): that day, or with no day, one still to come.
+  if (owner && owner.kind === 'freelancer' && !owner.archived) {
+    const { rows } = await ctx.tx.query(
+      `SELECT 1 FROM offers o JOIN crew_calls c ON c.id = o.call_id, jsonb_array_elements_text(o.days) d(day)
+        WHERE o.person_id = $1 AND o.status = ANY($2::text[]) AND c.status = 'open' AND c.phase ~* '^\\s*warehouse\\y'
+          AND CASE WHEN $3::text IS NULL THEN d.day >= $4 ELSE d.day = $3 END LIMIT 1`,
+      [owner.id, HOLDING, day, irishToday()],
+    )
+    if (!rows.length) throw new Refused({ code: 'conflict', message: taskFreelancerRefusal(owner.name, day) })
+    return
+  }
   const no = stepOwnerRefusal(owner)
   if (no) throw new Refused({ code: 'conflict', message: no.replace('give the step to', 'give the task to') })
 }
@@ -104,7 +115,9 @@ export const taskHandlers: { [N in Name]: Handler<N> } = {
     const to = a.ownerId === undefined ? has : a.ownerId
     // Staff crew plan their own day: a task they have, or one nobody has that they take with it.
     if (ctx.role === 'crew' && !(me && to === me && (has === null || has === me))) throw new Refused({ code: 'forbidden', message: TASK_PLAN_NOT_YOURS })
-    if (a.ownerId && a.ownerId !== was?.ownerId) await checkOwner(ctx, a.ownerId)
+    // Given with the plan, or put on another day while a freelancer has it: the day has to be one they're in for.
+    if (a.ownerId && a.ownerId !== was?.ownerId) await checkOwner(ctx, a.ownerId, a.planOn)
+    else if (to && a.planOn && a.planOn !== was?.planOn && !step) await checkOwner(ctx, to, a.planOn)
     await ctx.tx.query(
       `INSERT INTO tasks (id, kind, plan_on, owner_id, made_by, title) VALUES ($1, 'auto', $2, $3, $5, $4)
        ON CONFLICT (id) DO UPDATE SET plan_on = $2, owner_id = CASE WHEN $6 THEN $3 ELSE tasks.owner_id END, title = ${SAID_OVER}`,
@@ -143,8 +156,11 @@ export const taskHandlers: { [N in Name]: Handler<N> } = {
   async 'task.done'(ctx, a) {
     const was = await getTask(ctx.tx, a.id, true)
     if (!was) throw new Refused({ code: 'not-found', message: TASK_GONE })
-    if (was.kind !== 'hand') throw new Refused({ code: 'conflict', message: TASK_WORKED_OUT })
     const me = await doer(ctx, a.by)
+    // From someone's own link (ADR 0290): only a task that is theirs. One the app works out is marked as said done, for
+    // staff to record: the app still closes it itself.
+    if (ctx.via === 'link' && !(me && was.ownerId === me)) throw new Refused({ code: 'forbidden', message: TASK_LINK_NOT_YOURS })
+    if (was.kind !== 'hand' && ctx.via !== 'link' && a.done) throw new Refused({ code: 'conflict', message: TASK_WORKED_OUT })
     if (ctx.role === 'crew' && !theirs(was, me)) throw new Refused({ code: 'forbidden', message: TASK_NOT_YOURS })
     // Ticked again is the same tick: when and by whom stay as they were.
     if (a.done && !was.doneAt) await ctx.tx.query('UPDATE tasks SET done_at = now(), done_by = $2 WHERE id = $1', [a.id, me])

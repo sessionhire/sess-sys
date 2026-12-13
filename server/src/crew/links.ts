@@ -34,6 +34,8 @@ import { renderBroken, type BrokenPage } from './broken-page.ts'
 import { debriefsBlock, renderDebrief, type DebriefPage } from './debrief-page.ts'
 import { ranTheDayOn, ranTheDayOnJob } from '../debriefs/store.ts'
 import { siteTimesBlock } from './site-time-page.ts'
+import { linkTasks, tasksBlock } from './tasks-page.ts'
+import { getTask } from '../tasks/store.ts'
 import { getSiteTime } from '../site-times/store.ts'
 import { renderHelp, type HelpPage } from './help-page.ts'
 import { getAsset, getModel, numberUse } from '../stock/store.ts'
@@ -149,6 +151,10 @@ const SAID = {
   'hours-arrived': { ok: true, text: 'Thanks, the office has the time you got there. Press Finished as you leave.' },
   'hours-left': { ok: true, text: 'Thanks, the office has your hours for today.' },
   'hours-not-yours': { ok: false, text: "That booking isn't one of yours." },
+  // Tasks planned for them (ADR 0290).
+  'task-done': { ok: true, text: 'Done. Thanks, the office can see it.' },
+  'task-told': { ok: true, text: 'Thanks. The warehouse will check it off.' },
+  'task-not-yours': { ok: false, text: "That task isn't one of yours any more." },
   'broken-told': { ok: true, text: "Thanks, the warehouse has it. It's on their repairs list with your name on it." },
   'broken-what': { ok: false, text: "Give its number from the label, or the product's name if it has no label." },
   'broken-no-number': { ok: false, text: "Nothing here has that number. Check the label, or give the product's name instead." },
@@ -335,6 +341,8 @@ export function registerCrewLinks(app: FastifyInstance, db: Db, onChange: () => 
                 }),
             ),
           ),
+      // What the office planned for them (ADR 0290): offered here, never sent.
+      tasks: person.archived ? '' : tasksBlock(base(req, person.linkToken), await linkTasks(db, person.id, now), now),
       debriefs: person.archived ? '' : debriefsBlock(base(req, person.linkToken), await ranTheDayOn(db, person.id, now), now),
       drives: await drivesFor(db, person.id, now),
       // The jobs they can put photos on (gap 11): a booking of theirs from its first day until a week after its last, where files can be kept.
@@ -782,6 +790,17 @@ export function registerCrewLinks(app: FastifyInstance, db: Db, onChange: () => 
     const leaving = form.get('stamp') === 'left'
     const result = await run(req, person.id, 'siteTime.set', { offerId: offer.id, day, arrived: leaving ? (said?.arrived ?? null) : (said?.arrived ?? now), left: leaving ? now : (said?.left ?? null) })
     return reply.redirect(`/f/${person.linkToken}?${new URLSearchParams(told(result.status === 'rejected' ? result : leaving ? 'hours-left' : 'hours-arrived'))}#hours`, 303)
+  })
+
+  // A task of theirs done (ADR 0290): a written one is ticked; one the app works out is marked as said done, for staff to record.
+  app.post('/f/:token/tasks/:id', async (req: Req, reply) => {
+    const person = await personByToken(db, req.params.token)
+    if (!person || person.archived) return gone(reply)
+    const task = await getTask(db, req.params.id ?? '')
+    const to = (what: Parameters<typeof told>[0]) => reply.redirect(`/f/${person.linkToken}?${new URLSearchParams(told(what))}#tasks`, 303)
+    if (!task || task.ownerId !== person.id) return to('task-not-yours')
+    const result = await run(req, person.id, 'task.done', { id: task.id, done: true, by: person.id })
+    return to(result.status === 'rejected' ? result : task.kind === 'hand' ? 'task-done' : 'task-told')
   })
 
   app.get('/f/:token/broken', async (req: Req, reply) => {

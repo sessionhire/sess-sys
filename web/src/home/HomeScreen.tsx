@@ -1,4 +1,6 @@
-import { bouncedEmail, hireHandover, canApproveLeave, hasSteps, crewByDay, kindOf, crewFill, departmentOf, jobsByMonth, jobsByWeek, kitByDay, kitOf, moneyByMonth, myWeeks, dayLabel, daysLabel, eachDay, firstName, leaveDaysLabel, money, moneyMonth, narrower, plural, spanLabel, standing, STANDING_HEADINGS, listHeading, STATUS_LABELS, type Department, type JobView, type PersonView, type StandingKey, type View } from '@sh/shared'
+import { bouncedEmail, hireHandover, canApproveLeave, hasSteps, crewByDay, kindOf, crewFill, departmentOf, jobsByMonth, jobsByWeek, kitByDay, kitOf, moneyByMonth, myWeeks, dayLabel, daysLabel, eachDay, firstName, leaveDaysLabel, money, moneyMonth, narrower, plural, spanLabel, standing, STANDING_HEADINGS, listHeading, STATUS_LABELS, type Department, type JobView, type PersonView, type StandingKey, type View,
+  minutesWords,
+} from '@sh/shared'
 import { lookAgain, moreSince, sinceLabel, stillInBack, type Looks } from '@sh/shared'
 import { drivesOf, type Drive } from '@sh/shared'
 import { DriveRows } from '../crew/DriveRows.tsx'
@@ -23,7 +25,7 @@ import { useAccess } from '../role.ts'
 import { Chart, type Series } from './Chart.tsx'
 import { Copying, STILL_ARRIVING, useCopying } from './copying.ts'
 import { PlanWorkScreen } from './PlanWork.tsx'
-import { HomeViews, PLAN_HREF, TODO_HREF, TodoScreen } from './TodoScreen.tsx'
+import { HomeViews, PLAN_HREF, TODO_HREF, TodoScreen, useTodoRows } from './TodoScreen.tsx'
 import { LongOverdue, splitStillOut, StillOutRow } from '../stock/StillOut.tsx'
 
 /**
@@ -715,6 +717,43 @@ function ForDepartment({
   )
 }
 
+/**
+ * The warehouse's own tasks for today (ADR 0290): what the to-do list holds about the warehouse, tests and vehicles that is
+ * late, wanted today or planned for today, whoever has it, so the bench sees the day in one place. The same rows as Home ›
+ * To do, which has the rest.
+ */
+function WarehouseTasks({ view, today, me }: { view: View; today: string; me: PersonView | undefined }) {
+  const { rows } = useTodoRows(view)
+  const mine = rows.filter((r) => !r.done && (r.about === 'warehouse' || r.about === 'tests' || r.about === 'vans') && (r.band === 'late' || r.band === 'today'))
+  if (mine.length === 0) return null
+  const shown = mine.slice(0, 6)
+  const minutes = mine.reduce((n, r) => n + r.minutes, 0)
+  return (
+    <section className="card" aria-labelledby="warehouse-tasks-title">
+      <Heading icon="warehouse" id="warehouse-tasks-title">
+        Warehouse tasks for today ({mine.length})
+      </Heading>
+      <ul className="job-list">
+        {shown.map((r) => (
+          <li key={r.id}>
+            <a className="job-row" href={r.from === 'hand' ? TODO_HREF : r.href} onClick={() => r.from !== 'hand' && arrive({ hash: r.href, part: r.part, department: '' })}>
+              <div>
+                <b>{r.title}</b>
+                <p>{[r.why, minutesWords(r.minutes), r.owner ? (r.owner.id === me?.id ? 'You have it' : `${firstName(r.owner)} has it`) : 'Nobody has it yet'].filter(Boolean).join(' · ')}</p>
+              </div>
+              <div className="side">{r.band === 'late' || r.stops ? <small className="flag bad">{r.stops ? 'Stops kit' : 'Late'}</small> : r.planOn === today && <small className="flag">Planned</small>}</div>
+            </a>
+          </li>
+        ))}
+      </ul>
+      <p className="hint">
+        About {minutesWords(minutes)} of work. {mine.length > shown.length && `${plural(mine.length - shown.length, 'more task')}. `}
+        <a href={TODO_HREF}>Open the to-do list</a>
+      </p>
+    </section>
+  )
+}
+
 function ForWarehouse({ view, today, me }: { view: View; today: string; me: PersonView | undefined }) {
   const { can } = useAccess()
   const tomorrow = addDays(today, 1)
@@ -723,6 +762,7 @@ function ForWarehouse({ view, today, me }: { view: View; today: string; me: Pers
   const word = (start: string) => (start <= today ? 'Today · ' : start === tomorrow ? 'Tomorrow · ' : '')
   return (
     <>
+      <WarehouseTasks view={view} today={today} me={me} />
       <section className="card">
         <Heading icon="van">Going out{out.length > 0 ? ` (${out.length})` : ''}</Heading>
         {out.length === 0 ? (

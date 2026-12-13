@@ -503,6 +503,8 @@ function Row({
         <span className="todo-title">{row.title}</span>
       </b>
       {row.line && <p>{row.line}</p>}
+      {/* Said done from someone's own link (ADR 0290): the app closes it when the work is recorded. */}
+      {row.saidDone && <p className="todo-said-done">{row.saidDone.by ? firstName(row.saidDone.by) : 'Whoever had it'} says this is done. Record it to close it.</p>}
       {row.done ? (
         <p className="todo-why">Done</p>
       ) : (

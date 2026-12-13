@@ -248,4 +248,32 @@ describe('the to-do list', () => {
     expect(of('tidy')).toMatchObject({ planOn: null, ownerId: 'ana', band: 'whenever' })
     expect(laid().tray.map((r) => r.id)).toContain('tidy')
   })
+  it('gives a freelancer a row on the days they are booked in the warehouse, and shows what they said is done (ADR 0290)', async () => {
+    const { server, phone } = await company()
+    server.give('person', { ...person('fred', 'Fred Lancer'), kind: 'freelancer' })
+    server.give('person', { ...person('gina', 'Gina Hand'), kind: 'freelancer' })
+    const call = (id: string, phase: string, on: string) =>
+      server.give('crewCall', { id, projectId: 'tay', phaseId: null, project: 'Tay Launch', phase, venue: '', role: 'Hand', start: on, end: on, callTime: null, needed: 1, dayRateCents: null, details: '', replyBy: null, status: 'open' })
+    const booked = (id: string, callId: string, personId: string, on: string) =>
+      server.give('offer', { id, callId, personId, status: 'confirmed', days: [on], dayRateCents: null, counterRateCents: null, note: '', respondedAt: null, respondedVia: null, override: false, seenAt: null })
+    call('wh', 'Warehouse day', day(1))
+    call('gig', 'Show', day(2))
+    booked('fred-wh', 'wh', 'fred', day(1))
+    booked('gina-gig', 'gig', 'gina', day(2))
+    booked('cian-wh', 'wh', 'cian', day(1))
+    booked('cian-gig', 'gig', 'cian', day(2))
+    // A round of tests Fred has, planned for his day, that he said is done from his link.
+    server.give('task', { ...task('fault.f9', 'Fix the hazer', { ownerId: 'fred', planOn: day(1), doneAt: '2026-10-20T08:00:00Z', doneBy: 'fred' }), kind: 'auto' })
+    await phone.sync()
+    const rows = todoRows(phone.view(), today, all, NOW.getTime())
+    const laid = taskPlan(phone.view(), rows, weekOf(mondayOf(today)), today)
+    // Staff first, then the freelancer in for the week; one booked only on the show has no row.
+    expect(laid.lanes.map((l) => l.person.id)).toEqual(['ana', 'cian', 'fred'])
+    const cell = (who: string, on: string) => laid.lanes.find((l) => l.person.id === who)!.cells.find((c) => c.day === on)!
+    expect(cell('fred', day(1))).toMatchObject({ off: null, room: 480 })
+    expect(cell('fred', day(2))).toMatchObject({ off: 'Not booked', room: 0 })
+    // Staff on a job's warehouse day are in the warehouse; on its show they're the job's.
+    expect(cell('cian', day(1))).toMatchObject({ off: null, room: 480 })
+    expect(cell('cian', day(2))).toMatchObject({ off: 'On Tay Launch', room: 0 })
+  })
 })

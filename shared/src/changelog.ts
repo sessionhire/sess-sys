@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.367.0',
+    date: '2026-12-13',
+    title: 'To do: tasks for freelancers on warehouse days',
+    what: "A freelancer booked for a warehouse day can now be given tasks for that day. On Plan the work they have a row the weeks they are in, open on the days they are booked. Their own page (the link they already have) shows Your tasks, with what each one is, the job, how long it should take, and a Done button. Pressing Done ticks a task someone wrote; for one the app tracks itself, such as a repair or a round of tests, the list says they have said it is done and staff record it as usual. Freelancers cannot be given tasks on days they are not booked in the warehouse. Home's Warehouse view now opens with the warehouse's tasks for today and what they come to in time. Nothing is sent to anyone: the tasks are on their page when they open it.",
+    prs: [0],
+    adrs: [290],
+  },
+  {
     version: '1.366.0',
     date: '2026-12-13',
     title: 'To do: plan the work, people by days',

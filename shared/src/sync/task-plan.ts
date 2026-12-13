@@ -1,4 +1,5 @@
 import { dayMinutesOf } from '../task-times.ts'
+import { reducedDay } from '../travel.ts'
 import type { View } from './client-types.ts'
 import type { PersonView } from './crew-view.ts'
 import { plan } from './plan.ts'
@@ -15,6 +16,10 @@ import type { TodoRow } from './todo.ts'
  * has (the working day, or their own), and why they have none: a weekend, a
  * public holiday, a day marked away, a day booked on a job. Nothing stops a
  * task going on such a day; the day says it's over, and the planner decides.
+ *
+ * A freelancer has a row on the weeks they're booked for a warehouse day
+ * (ADR 0290), with room on those days only. Staff booked on a job's
+ * warehouse day are in the warehouse, so that day is theirs for the list.
  *
  * Everything else open is still to plan: never planned, planned and then
  * left with nobody, or planned for a day that went by with it not done.
@@ -68,17 +73,30 @@ export function taskPlan(view: View, rows: readonly TodoRow[], days: readonly st
   const people = new Map<string, PersonView>()
   for (const p of view.leave.staff) if (dayMinutesOf(view.office.workDay, p.id) > 0 || mine.has(p.id)) people.set(p.id, p)
   for (const r of rows) if (r.owner && mine.has(r.owner.id)) people.set(r.owner.id, r.owner)
+  // Freelancers booked in the warehouse on one of these days (ADR 0290).
+  const inWarehouse = (personId: string, day: string) => !!where.get(personId)?.[day]?.work.some((w) => w.booked && reducedDay(w.phase) === 'warehouse')
+  for (const l of crew.people) if (l.person.kind === 'freelancer' && !l.person.archived && days.some((d) => inWarehouse(l.person.id, d))) people.set(l.person.id, l.person)
 
   const lanes: PlanLane[] = [...people.values()]
-    .sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id))
+    // Staff first, then the freelancers in for the week.
+    .sort((a, b) => Number(a.kind === 'freelancer') - Number(b.kind === 'freelancer') || a.name.localeCompare(b.name) || a.id.localeCompare(b.id))
     .map((person) => {
       const theirs = mine.get(person.id) ?? []
       const cells = days.map((day): PlanCell => {
         const on = theirs.filter((r) => r.planOn === day)
         const minutes = on.reduce((n, r) => n + r.minutes, 0)
         const at = where.get(person.id)?.[day]
-        const job = at?.work.find((w) => w.booked)
-        const off = crew.holidays[day] ?? (isWeekend(day) ? 'Weekend' : at && at.away !== null ? 'Away' : job ? `On ${job.job}` : null)
+        // A day booked on a job is the job's, unless it's a day in the warehouse.
+        const warehouse = inWarehouse(person.id, day)
+        const job = warehouse ? undefined : at?.work.find((w) => w.booked)
+        const off =
+          person.kind === 'freelancer'
+            ? warehouse
+              ? null
+              : 'Not booked'
+            : warehouse
+              ? null
+              : (crew.holidays[day] ?? (isWeekend(day) ? 'Weekend' : at && at.away !== null ? 'Away' : job ? `On ${job.job}` : null))
         const room = off ? 0 : dayMinutesOf(view.office.workDay, person.id)
         return { day, rows: on, minutes, room, off, over: day < today ? 0 : Math.max(0, minutes - room) }
       })
