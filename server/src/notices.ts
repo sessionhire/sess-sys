@@ -176,7 +176,7 @@ export async function readNotices(q: Queryable, reader: NoticeReader, rates = tr
   }
   // A stage given to them, or taken from them, said to them once per hand-over (Colly, 9 December 2026): the Board gives
   // each open task of the stage in its own change, which the list would otherwise show once a task.
-  const givings = person ? await stageGivings(q, person, user, own) : []
+  const givings = person ? [...(await stageGivings(q, person, user, own)), ...(await taskGivings(q, person, user, own))] : []
   const sayGiven = new Map(givings.map((g) => [g.id, g.say]))
   const folded = new Set(givings.flatMap((g) => g.folds))
   for (let i = hits.length - 1; i >= 0; i--) if (folded.has(hits[i]!.id)) hits.splice(i, 1)
@@ -376,6 +376,56 @@ export async function stageGivings(q: Queryable, person: string, user: string | 
         : `${what} is no longer yours`
     return { id: g.id, folds: g.folds, about: g.about, say }
   })
+}
+
+/**
+ * A task on the to-do list given to this person, taken from them, or put on a day of theirs by someone else, in the last
+ * month (ADR 0289): "Yours now: Fix 2 × SM58, planned for Tue 15 Dec", "Planned for Wed 16 Dec: Pick Harbour Lights". Read
+ * from the history's own changes to the kept tasks, so nothing new is kept. A job's own task is given on its job, which
+ * says so itself (stageGivings); here it only says its day, to whoever has it on the job.
+ */
+export async function taskGivings(q: Queryable, person: string, user: string | null, own: string[]): Promise<Giving[]> {
+  const { rows } = await q.query<{ id: string; task: string; title: string | null; owner: string | null; was: string | null; plan: string | null; planned: string | null; taker: string | null; has: string | null }>(
+    `WITH lately AS (
+       SELECT DISTINCT entity_id FROM changes WHERE entity = 'task' AND at > now() - make_interval(days => $3::int)
+     ),
+     seen AS (
+       SELECT c.mutation_id AS id, c.at, c.entity_id AS task, c.data->>'title' AS title, c.data->>'ownerId' AS owner, c.data->>'planOn' AS plan,
+              lag(c.data->>'ownerId') OVER w AS was, lag(c.data->>'planOn') OVER w AS planned
+         FROM changes c WHERE c.entity = 'task' AND c.op = 'put' AND c.entity_id IN (SELECT entity_id FROM lately)
+       WINDOW w AS (PARTITION BY c.entity_id ORDER BY c.seq)
+     )
+     SELECT s.id, s.task, s.title, s.owner, s.was, s.plan, s.planned, t.name AS taker, coalesce(s.owner, js.owner_id) AS has
+       FROM seen s JOIN mutations m ON m.id = s.id LEFT JOIN people t ON t.id = s.owner
+       LEFT JOIN job_steps js ON s.task LIKE 'step.%' AND js.id = substr(s.task, 6)
+      WHERE s.at > now() - make_interval(days => $3::int)
+        AND ((s.owner IS DISTINCT FROM s.was AND (s.owner = $4::text OR s.was = $4::text))
+          OR (s.plan IS DISTINCT FROM s.planned AND coalesce(s.owner, js.owner_id) = $4::text))
+        AND m.status = 'applied' AND NOT ($1::text IS NOT NULL AND m.user_id IS NOT DISTINCT FROM $1::text) AND m.client_id <> ALL($2::text[])
+      ORDER BY m.received_at, m.id`,
+    [user, own, NOTICE_DAYS, person],
+  )
+  const today = irishToday()
+  const seen = new Set<string>()
+  const out: Giving[] = []
+  for (const r of rows) {
+    if (seen.has(r.id)) continue
+    seen.add(r.id)
+    const what = r.title?.trim() || 'a task on the to-do list'
+    const given = r.owner !== r.was
+    const say =
+      given && r.owner === person
+        ? `Yours now: ${what}${r.plan ? `, planned for ${dayLabel(r.plan, today)}` : ''}`
+        : given
+          ? r.taker
+            ? `${what} is with ${r.taker} now`
+            : `${what} is no longer yours`
+          : r.plan
+            ? `Planned for ${dayLabel(r.plan, today)}: ${what}`
+            : `Off the plan: ${what}`
+    out.push({ id: r.id, folds: [], about: `task:${r.task}`, say: say.replace(/^[a-z]/, (c) => c.toUpperCase()) })
+  }
+  return out
 }
 
 interface HandOff {

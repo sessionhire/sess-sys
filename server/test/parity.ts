@@ -538,6 +538,12 @@ const CASES: Case[] = [
   c('task.answer', { id: 'ask-1', answer: '  From 8am, by the back lane ', by: 'aoife' }, { before: [m('task.raise', { id: 'ask-1', raised: 'question', title: 'What time is load-in?', note: '', jobId: 'gala', threadId: 'thread-1', opens: 'quote', dueOn: null })] }),
   // How long tasks take (ADR 0288): the usual times, a written task's own, a worked-out one's, and back to the usual.
   c('todo.times', { times: { written: 20, 'step.prep': 4 } }),
+  c('todo.hours', { minutes: 450, people: { aoife: 240 } }),
+  c('task.plan', { id: 'haze', planOn: day(2), ownerId: 'aoife', said: 'Something else', by: 'aoife' }, { before: [m('task.save', { id: 'haze', title: 'Order haze fluid', note: '', jobId: null, ownerId: null, dueOn: null, by: 'aoife' })] }),
+  c('task.plan', { id: 'haze', planOn: null, by: 'aoife' }, { as: 'off the plan', before: [m('task.save', { id: 'haze', title: 'Order haze fluid', note: '', jobId: null, ownerId: 'aoife', dueOn: null, by: 'aoife' }), m('task.plan', { id: 'haze', planOn: day(2), by: 'aoife' })] }),
+  c('task.plan', { id: 'fault.f1', planOn: day(1), ownerId: 'aoife', said: ' Fix 2 × SM58 ', by: 'aoife' }, { as: 'a worked-out task planned' }),
+  c('task.plan', { id: 'step.gala.prep', planOn: day(1), said: 'Pick the gala', by: 'aoife' }, { as: "a job's own task planned" }),
+  c('task.give', { id: 'fault.f1', ownerId: 'aoife', said: 'Fix 2 × SM58', by: 'aoife' }, { as: 'a worked-out task given, with what it was called' }),
   c('task.save', { id: 'haze', title: 'Order haze fluid', note: '', jobId: null, ownerId: null, dueOn: null, minutes: 45, by: 'aoife' }, { as: 'with how long it takes' }),
   c('task.time', { id: 'fault.f1', minutes: 90, by: 'aoife' }, { as: 'a worked-out task timed' }),
   c('task.time', { id: 'haze', minutes: null, by: 'aoife' }, { as: 'back to the usual', before: [m('task.save', { id: 'haze', title: 'Order haze fluid', note: '', jobId: null, ownerId: null, dueOn: null, minutes: 45, by: 'aoife' })] }),

@@ -26,7 +26,7 @@ const toSetting = (r: Row): Setting => ({
   ...(r.id === WHATSAPP_SETTING_ID ? { whatsapp: (r.whatsapp_mode ?? 'off') as WhatsAppMode, whatsappTestTo: r.whatsapp_test_to ?? [] } : {}),
   ...(r.id === CABLES_SETTING_ID && r.cable_colours ? { cableColours: r.cable_colours } : {}),
   ...(r.id === CABLES_SETTING_ID && r.ptouch_address ? { ptouchAddress: r.ptouch_address } : {}),
-  ...(r.id === TODO_SETTING_ID ? { taskTimes: r.task_times ?? {} } : {}),
+  ...(r.id === TODO_SETTING_ID ? { taskTimes: r.task_times ?? {}, ...(r.work_day ? { workDay: r.work_day } : {}) } : {}),
   ...(r.id === APPLICATIONS_SETTING_ID ? { takeApplications: r.take_applications === true, ...(r.email_applicants === true ? { emailApplicants: true } : {}), ...(r.no_ppsn === true ? { noPpsn: true } : {}) } : {}),
   ...(r.id === USE_SETTING_ID ? (r.no_use_record === true ? { noUseRecord: true } : {}) : {}),
   ...(r.id === PUSH_SETTING_ID ? { phonePush: r.phone_push === true } : {}),
@@ -34,7 +34,7 @@ const toSetting = (r: Row): Setting => ({
 })
 
 export async function getSetting(q: Queryable, id: string) {
-  const { rows } = await q.query(`SELECT id, name, phone, email, vat_number, address, trading_name, legal_name, cro_number, registered_address, directors, task_times, heads_see_rates, prompt_messages, use_timesheets, timesheets_from, use_assistant, check_links, whatsapp_mode, whatsapp_test_to, cable_colours, ptouch_address, photo_at, logo_black_white, take_applications, email_applicants, no_ppsn, no_use_record, phone_push FROM settings WHERE id = $1`, [id])
+  const { rows } = await q.query(`SELECT id, name, phone, email, vat_number, address, trading_name, legal_name, cro_number, registered_address, directors, task_times, work_day, heads_see_rates, prompt_messages, use_timesheets, timesheets_from, use_assistant, check_links, whatsapp_mode, whatsapp_test_to, cable_colours, ptouch_address, photo_at, logo_black_white, take_applications, email_applicants, no_ppsn, no_use_record, phone_push FROM settings WHERE id = $1`, [id])
   return rows[0] ? toSetting(rows[0]) : undefined
 }
 

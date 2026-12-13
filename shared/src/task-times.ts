@@ -74,6 +74,24 @@ export function kindMinutes(times: TaskTimes | undefined, key: TimeKindKey, coun
   return Math.min(MOST_TASK_MINUTES, Math.max(kind.least ?? usual, usual * Math.max(1, count)))
 }
 
+/**
+ * The working day tasks are planned against (ADR 0289): the hours a member of staff has for the list on a weekday, the
+ * same for everyone until the office says otherwise of someone. A person with none takes no tasks in the planner's sums.
+ */
+export const USUAL_DAY_MINUTES = 480
+export const dayMinutes = z.number().int().min(0).max(MOST_TASK_MINUTES)
+export const workDay = z.object({
+  /** The usual day, in minutes. */
+  minutes: dayMinutes,
+  /** The people whose day differs, by their id. */
+  people: z.record(z.string().min(1).max(64), dayMinutes).refine((r) => Object.keys(r).length <= 500, 'Too many people.'),
+})
+export type WorkDay = z.infer<typeof workDay>
+export const USUAL_WORK_DAY: WorkDay = { minutes: USUAL_DAY_MINUTES, people: {} }
+/** The minutes someone has on a working day. */
+export const dayMinutesOf = (day: WorkDay | undefined, personId: string): number => day?.people[personId] ?? day?.minutes ?? USUAL_DAY_MINUTES
+export const DAY_CHOICES = [0, 120, 240, 360, 450, 480, 540, 600] as const
+
 /** "45 min", "1 h", "2 h 30 min": minutes as the list and the planner say them. */
 export function minutesWords(m: number): string {
   if (m < 60) return `${m} min`

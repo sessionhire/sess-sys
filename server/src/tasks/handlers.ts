@@ -1,4 +1,4 @@
-import { ERASED_REFUSAL, isAutoTaskId, stepOwnerRefusal, TASK_CLAUDES, TASK_FIRST_NOT_YOURS, TASK_GONE, TASK_NO_ANSWER, TASK_NOT_YOURS, TASK_ON_ITS_JOB, TASK_WORKED_OUT, type CommandArgs, type Task } from '@sh/shared'
+import { ERASED_REFUSAL, isAutoTaskId, stepOwnerRefusal, TASK_CLAUDES, TASK_FIRST_NOT_YOURS, TASK_GONE, TASK_NO_ANSWER, TASK_NOT_YOURS, TASK_ON_ITS_JOB, TASK_PLAN_NOT_YOURS, TASK_WORKED_OUT, type CommandArgs, type Task } from '@sh/shared'
 import { getPerson, personByEmail } from '../crew/store.ts'
 import { readErasure } from '../erasure/places.ts'
 import { emit, emitRemoved, Refused, type Ctx } from '../kernel.ts'
@@ -22,7 +22,7 @@ import { getTask } from './store.ts'
  * the next time they look.
  */
 
-type Name = 'task.save' | 'task.give' | 'task.first' | 'task.done' | 'task.remove' | 'task.raise' | 'task.answer' | 'task.time'
+type Name = 'task.save' | 'task.give' | 'task.first' | 'task.done' | 'task.remove' | 'task.raise' | 'task.answer' | 'task.time' | 'task.plan'
 type Handler<N extends Name> = (ctx: Ctx, args: CommandArgs<N>) => Promise<void>
 
 /** Who is doing it: the signed-in account's person; with sign-in off, whoever the device names, if they're in the app. */
@@ -41,6 +41,15 @@ async function checkOwner(ctx: Ctx, ownerId: string) {
 
 /** Staff crew are held to their own: one they have, one they wrote, or one nobody has. */
 const theirs = (t: Pick<Task, 'ownerId' | 'madeBy'>, me: string | null) => t.ownerId === null || (!!me && (t.ownerId === me || t.madeBy === me))
+
+/** A worked-out task keeps what the device last called it, for the bell; a written one keeps its own words. `$4` is what was said. */
+const SAID_OVER = `CASE WHEN tasks.kind = 'auto' AND $4 <> '' THEN $4 ELSE tasks.title END`
+
+/** Who has a job's own task, from the job: the list's id for it is `step.<job>.<task>`. */
+async function stepOwner(ctx: Ctx, id: string): Promise<string | null> {
+  const { rows } = await ctx.tx.query<{ owner_id: string | null }>('SELECT owner_id FROM job_steps WHERE id = $1', [id.slice('step.'.length)])
+  return rows[0]?.owner_id ?? null
+}
 
 export const taskHandlers: { [N in Name]: Handler<N> } = {
   async 'task.save'(ctx, a) {
@@ -77,9 +86,29 @@ export const taskHandlers: { [N in Name]: Handler<N> } = {
     }
     if (a.ownerId && a.ownerId !== was?.ownerId) await checkOwner(ctx, a.ownerId)
     await ctx.tx.query(
-      `INSERT INTO tasks (id, kind, owner_id, made_by) VALUES ($1, 'auto', $2, $3)
-       ON CONFLICT (id) DO UPDATE SET owner_id = $2`,
-      [a.id, a.ownerId, me],
+      `INSERT INTO tasks (id, kind, owner_id, made_by, title) VALUES ($1, 'auto', $2, $3, $4)
+       ON CONFLICT (id) DO UPDATE SET owner_id = $2, title = ${SAID_OVER}`,
+      [a.id, a.ownerId, me, a.said ?? ''],
+    )
+    await emit(ctx, 'task', a.id, await getTask(ctx.tx, a.id))
+  },
+
+  async 'task.plan'(ctx, a) {
+    const was = await getTask(ctx.tx, a.id, true)
+    if (!was && !isAutoTaskId(a.id)) throw new Refused({ code: 'not-found', message: TASK_GONE })
+    // A job's own task is given on its job (jobStep.set); here it only takes its day.
+    const step = a.id.startsWith('step.')
+    if (step && a.ownerId !== undefined) throw new Refused({ code: 'conflict', message: TASK_ON_ITS_JOB })
+    const me = await doer(ctx, a.by)
+    const has = step ? await stepOwner(ctx, a.id) : (was?.ownerId ?? null)
+    const to = a.ownerId === undefined ? has : a.ownerId
+    // Staff crew plan their own day: a task they have, or one nobody has that they take with it.
+    if (ctx.role === 'crew' && !(me && to === me && (has === null || has === me))) throw new Refused({ code: 'forbidden', message: TASK_PLAN_NOT_YOURS })
+    if (a.ownerId && a.ownerId !== was?.ownerId) await checkOwner(ctx, a.ownerId)
+    await ctx.tx.query(
+      `INSERT INTO tasks (id, kind, plan_on, owner_id, made_by, title) VALUES ($1, 'auto', $2, $3, $5, $4)
+       ON CONFLICT (id) DO UPDATE SET plan_on = $2, owner_id = CASE WHEN $6 THEN $3 ELSE tasks.owner_id END, title = ${SAID_OVER}`,
+      [a.id, a.planOn, a.ownerId ?? null, a.said ?? '', me, a.ownerId !== undefined],
     )
     await emit(ctx, 'task', a.id, await getTask(ctx.tx, a.id))
   },

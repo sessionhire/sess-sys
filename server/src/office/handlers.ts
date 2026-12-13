@@ -7,7 +7,7 @@ import { getSetting } from './store.ts'
  * on every freelancer page. One office, so the command replaces them whole.
  */
 
-type OfficeCommand = 'office.update' | 'company.details' | 'reading.heads' | 'messages.prompt' | 'timesheets.use' | 'assistant.use' | 'links.check' | 'whatsapp.use' | 'cables.colours' | 'todo.times' | 'cables.printer' | 'logo.blackWhite'
+type OfficeCommand = 'office.update' | 'company.details' | 'reading.heads' | 'messages.prompt' | 'timesheets.use' | 'assistant.use' | 'links.check' | 'whatsapp.use' | 'cables.colours' | 'todo.times' | 'todo.hours' | 'cables.printer' | 'logo.blackWhite'
 type Handler<N extends OfficeCommand> = (ctx: Ctx, args: CommandArgs<N>) => Promise<void>
 
 export const officeHandlers: { [N in OfficeCommand]: Handler<N> } = {
@@ -138,6 +138,16 @@ export const officeHandlers: { [N in OfficeCommand]: Handler<N> } = {
       `INSERT INTO settings (id, task_times) VALUES ($1, $2)
        ON CONFLICT (id) DO UPDATE SET task_times = EXCLUDED.task_times, updated_at = now()`,
       [TODO_SETTING_ID, JSON.stringify(a.times)]
+    )
+    await emit(ctx, 'setting', TODO_SETTING_ID, await getSetting(ctx.tx, TODO_SETTING_ID))
+  },
+
+  /** The working day tasks are planned against (ADR 0289), whole. Every device hears at its next sync. */
+  async 'todo.hours'(ctx, a) {
+    await ctx.tx.query(
+      `INSERT INTO settings (id, work_day) VALUES ($1, $2)
+       ON CONFLICT (id) DO UPDATE SET work_day = EXCLUDED.work_day, updated_at = now()`,
+      [TODO_SETTING_ID, JSON.stringify({ minutes: a.minutes, people: a.people })]
     )
     await emit(ctx, 'setting', TODO_SETTING_ID, await getSetting(ctx.tx, TODO_SETTING_ID))
   },

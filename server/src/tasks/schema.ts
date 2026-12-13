@@ -38,6 +38,11 @@ const MIGRATIONS: string[] = [
   `,
   // How long a task takes, in minutes, when someone said (ADR 0288); null takes its kind's usual time.
   `ALTER TABLE tasks ADD COLUMN IF NOT EXISTS minutes integer;`,
+  // The day a task is planned for (ADR 0289): when someone means to do it, beside the day it's wanted by.
+  `
+  ALTER TABLE tasks ADD COLUMN IF NOT EXISTS plan_on date;
+  CREATE INDEX IF NOT EXISTS tasks_plan ON tasks (plan_on) WHERE plan_on IS NOT NULL;
+  `,
 ]
 
 export const TASKS: Module = { versionTable: 'tasks_schema_version', migrations: MIGRATIONS }

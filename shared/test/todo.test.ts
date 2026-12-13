@@ -9,6 +9,8 @@ import type { Task } from '../src/tasks.ts'
 import { MemoryStorage, SyncClient, type Transport } from '../src/sync/client.ts'
 import { kindMinutes, minutesWords } from '../src/task-times.ts'
 import { byNeed, neededWords, TODO_DONE_SHOWN_MS, todoBand, todoDueCount, todoRows, todoWhose } from '../src/sync/todo.ts'
+import { mondayOf, weekOf } from '../src/sync/plan.ts'
+import { cellWords, taskPlan } from '../src/sync/task-plan.ts'
 
 /**
  * The shared to-do list (ADR 0286): one list from a job's own tasks, what the app can see wants doing, and what someone
@@ -203,5 +205,47 @@ describe('the to-do list', () => {
     await phone.mutate('task.save', { id: 'haze', title: 'Order haze fluid', note: '', jobId: 'tay', ownerId: null, dueOn: null, minutes: 60, by: 'ana' })
     expect(of('haze')).toMatchObject({ minutes: 60, minutesSet: true })
     void server
+  })
+  it("lays the week out as people by days, each day against the hours its person has, with the rest still to plan (ADR 0289)", async () => {
+    const { server, phone } = await company()
+    server.give('task', task('lapsed', 'Sweep the yard', { ownerId: 'cian', planOn: day(-1) }))
+    await phone.sync()
+    const rows = () => todoRows(phone.view(), today, all, NOW.getTime())
+    const of = (id: string) => rows().find((r) => r.id === id)
+    const week = weekOf(mondayOf(today))
+    const laid = () => taskPlan(phone.view(), rows(), week, today)
+    const cell = (who: string, on: string) => laid().lanes.find((l) => l.person.id === who)!.cells.find((c) => c.day === on)!
+    expect(laid().lanes.map((l) => l.person.id)).toEqual(['ana', 'cian'])
+    expect(laid().tray.map((r) => r.id)).toContain('tidy')
+    // A plan gone by with the task not done: back to be planned, saying when it was.
+    expect(of('lapsed')).toMatchObject({ planOn: null, planLapsed: day(-1) })
+    expect(laid().tray.map((r) => r.id)).toContain('lapsed')
+
+    // Put on Ana's Wednesday with no signal: hers, on the day, and brought forward on the list to its day.
+    expect(of('tidy')).toMatchObject({ band: 'whenever', planOn: null })
+    await phone.mutate('task.plan', { id: 'tidy', planOn: day(1), ownerId: 'ana', said: 'Tidy the cable wall', by: 'ana' })
+    expect(of('tidy')).toMatchObject({ band: 'tomorrow', planOn: day(1), ownerId: 'ana', neededBy: null, pending: true })
+    expect(laid().tray.map((r) => r.id)).not.toContain('tidy')
+    expect(cell('ana', day(1))).toMatchObject({ minutes: 15, room: 480, over: 0, off: null })
+    expect(cellWords(cell('ana', day(1)), minutesWords)).toBe('15 min of 8 h')
+    expect(cellWords(cell('ana', day(2)), minutesWords)).toBe('8 h free')
+    expect(cell('ana', day(4))).toMatchObject({ off: 'Weekend', room: 0 })
+    // The plan never puts a row past the day it's needed.
+    await phone.mutate('task.plan', { id: 'ring', planOn: day(2), by: 'ana' })
+    expect(of('ring')).toMatchObject({ band: 'today', planOn: day(2) })
+
+    // A job's own task takes its day and stays with whoever has it on the job.
+    await phone.mutate('task.plan', { id: 'step.tamar.crew', planOn: day(1), said: 'Book the crew for Tamar Show', by: 'ana' })
+    expect(cell('cian', day(1)).rows.map((r) => r.id)).toEqual(['step.tamar.crew'])
+
+    // The office's working day, and one person's own: a day says how far over it is.
+    await phone.mutate('todo.hours', { minutes: 450, people: { ana: 10 } })
+    expect(cell('ana', day(1))).toMatchObject({ room: 10, over: 5 })
+    expect(cellWords(cell('ana', day(1)), minutesWords)).toBe('15 min of 10 min, 5 min over')
+    expect(cell('cian', day(1)).room).toBe(450)
+    // Off the plan: back to be planned, still hers.
+    await phone.mutate('task.plan', { id: 'tidy', planOn: null, by: 'ana' })
+    expect(of('tidy')).toMatchObject({ planOn: null, ownerId: 'ana', band: 'whenever' })
+    expect(laid().tray.map((r) => r.id)).toContain('tidy')
   })
 })

@@ -134,7 +134,8 @@
     "b562f17325f315ee",
     "5311ca0cad4aed91",
     "c1a422bdc8ab674b",
-    "8a769003a1c9da2d"
+    "8a769003a1c9da2d",
+    "49e3513c4b2606cd"
   ],
   "documents_schema_version": [
     "c552237282b147d0",
@@ -250,7 +251,8 @@
   "tasks_schema_version": [
     "dbf2382c7a3c036c",
     "1f21bf23a6a8f0f8",
-    "fce75280ec358211"
+    "fce75280ec358211",
+    "ce87ad70c5f1dadc"
   ],
   "erasure_schema_version": [
     "b7f0097eec410d25"

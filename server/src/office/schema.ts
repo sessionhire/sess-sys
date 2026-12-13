@@ -68,6 +68,8 @@ const MIGRATIONS: string[] = [
   `ALTER TABLE settings ADD COLUMN IF NOT EXISTS ptouch_address text;`,
   // How long each kind of task usually takes (ADR 0288), on the "todo" row: only the kinds the office changed.
   `ALTER TABLE settings ADD COLUMN IF NOT EXISTS task_times jsonb;`,
+  // The working day tasks are planned against (ADR 0289), on the "todo" row: the usual minutes and whose day differs.
+  `ALTER TABLE settings ADD COLUMN IF NOT EXISTS work_day jsonb;`,
 ]
 
 export const OFFICE: Module = { versionTable: 'office_schema_version', migrations: MIGRATIONS }
