@@ -219,7 +219,7 @@ test("delivery and collection can go on each day of the job, charged for its day
   await expect(delivery.locator('.quote-line-shut .amount')).toHaveText('€300.00')
   // Each day names the job's three days, and the truck's price becomes a day's.
   const eachDay = delivery.getByRole('radio', { name: /^Each day/ })
-  await expect(delivery.getByRole('radiogroup', { name: 'How often' })).toContainText('3 days')
+  await expect(delivery.getByRole('group', { name: 'How often' })).toContainText('3 days')
   await eachDay.check()
   await expect(delivery.getByLabel("The truck's price for a day, before VAT")).toHaveValue('300')
   await expect(delivery.locator('.quote-line-shut .what')).toHaveText('Delivery and collection by truck each day')
