@@ -3,6 +3,19 @@
 Newest first. Each entry says what changed, what was checked, and what is
 waiting on someone.
 
+## 13 December 2026: warehouse days and freelancers (the shared to-do list, step 5 of 6)
+
+A freelancer booked for a warehouse day can be given tasks for it
+([ADR 0290](adr/0290-warehouse-days-and-freelancers.md)). They have a row on Plan the work
+that week, open on the days they're in. Their own link shows "Your tasks" with Done on each:
+a written task is ticked, and one the app works out is marked as said done for staff to
+record. Home's Warehouse view opens with the warehouse's tasks for today.
+
+Checked: server tests of who can be given a task and of the link's page and Done; a shared
+test of the planner's rows; the planner's browser test.
+
+Waiting on Colly: whether freelancers should scan pick lists from their link. Built as no.
+
 ## 13 December 2026: plan the work (the shared to-do list, step 4 of 6)
 
 Home › Plan the work ([ADR 0289](adr/0289-plan-the-work.md)): the to-do list as people down

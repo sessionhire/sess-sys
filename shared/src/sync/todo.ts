@@ -87,6 +87,11 @@ export interface TodoRow {
   stops: boolean
   /** A written task ticked, still shown for a moment. */
   done: boolean
+  /**
+   * Whoever has a worked-out row said from their own link that it's done (ADR 0290): a freelancer in for a warehouse day,
+   * who can't record the work in the app. The row stays until staff record it.
+   */
+  saidDone: { by: PersonView | undefined; at: string } | undefined
   /** What Claude raised it as (ADR 0287): a question takes an answer. */
   raised: TaskRaised | undefined
   /** How long it's reckoned to take, in minutes (ADR 0288): what someone said of this one, or its kind's usual time. */
@@ -225,6 +230,7 @@ export function todoRows(view: View, today: string, { me, can }: TodoFor, now = 
       first,
       stops,
       done: d.done ?? false,
+      saidDone: d.from !== 'hand' && kept?.doneAt ? { by: kept.doneBy ? people.get(kept.doneBy) : undefined, at: kept.doneAt } : undefined,
       raised: d.from === 'hand' ? (kept?.raised ?? undefined) : undefined,
       minutes: kept?.minutes ?? usual,
       minutesSet: kept?.minutes != null,

@@ -327,7 +327,8 @@ test('kit never scanned out after a job is still to check back in, said the same
   await page.goto('/#home')
   await expect(page.getByRole('status')).toHaveText('Up to date')
   await page.getByRole('group', { name: 'Show for' }).getByRole('button', { name: 'Warehouse' }).click()
-  const row = page.locator('.job-row', { hasText: job })
+  // The Warehouse view opens with the warehouse's tasks for today (ADR 0290), which name the job too: this is its row under Still out.
+  const row = page.locator('.job-row', { hasText: job }).filter({ hasText: 'never scanned out' })
   await expect(row).toContainText(said)
   await expect(row.locator('.flag.warn')).toHaveText('Late')
   // Home's count is the length of the list under it.

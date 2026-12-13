@@ -31,6 +31,9 @@ import './todo.css'
  * they have none (a weekend, a holiday, away, on a job). Nothing stops a
  * task going on a full day: the day says how far over it is.
  *
+ * A freelancer booked for a warehouse day has a row that week, open on the
+ * days they're in (ADR 0290); what's put there shows on their own link.
+ *
  * On a phone or a tablet the week is a day at a time, so nothing scrolls
  * inside the page.
  */
@@ -158,7 +161,9 @@ export function PlanWorkScreen({ view }: { view: View }) {
   const cell = (person: PersonView, c: PlanCell) => {
     const whose = person.id === me?.id ? 'your' : `${firstName(person)}'s`
     const here = !!heldRow && heldRow.ownerId === person.id && heldRow.planOn === c.day
+    // A day gone by takes nothing, nor does a day a freelancer isn't booked in the warehouse (ADR 0290).
     const past = c.day < today
+    const closed = past || (person.kind === 'freelancer' && c.off !== null)
     const full = c.room > 0 ? Math.min(100, Math.round((c.minutes / c.room) * 100)) : c.minutes > 0 ? 100 : 0
     return (
       <td
@@ -169,13 +174,13 @@ export function PlanWorkScreen({ view }: { view: View }) {
         data-off={c.off ? '' : undefined}
         data-past={past ? '' : undefined}
         data-over={c.over > 0 ? '' : undefined}
-        data-target={heldRow && !here && !past ? '' : undefined}
+        data-target={heldRow && !here && !closed ? '' : undefined}
         onDragOver={(e) => {
-          if (heldRow && !here && !past) e.preventDefault()
+          if (heldRow && !here && !closed) e.preventDefault()
         }}
         onDrop={(e) => {
           e.preventDefault()
-          if (heldRow && !here && !past) put(heldRow, person, c.day)
+          if (heldRow && !here && !closed) put(heldRow, person, c.day)
         }}
       >
         <p className="plan-room">
@@ -188,7 +193,7 @@ export function PlanWorkScreen({ view }: { view: View }) {
           </span>
         )}
         {c.rows.length > 0 && <ul className="plan-chips">{c.rows.map((r) => chip(r, `on ${whose} ${dayLabel(c.day, today)}`))}</ul>}
-        {heldRow && !here && !past && (
+        {heldRow && !here && !closed && (
           <button type="button" className="plan-put" aria-label={`Put it on ${whose} ${dayLabel(c.day, today)}`} onClick={() => put(heldRow, person, c.day)}>
             Put here
           </button>
@@ -252,7 +257,10 @@ export function PlanWorkScreen({ view }: { view: View }) {
                 <tr key={lane.person.id}>
                   <th scope="row" className="plan-who">
                     <Avatar name={lane.person.name} src={photoOf(lane.person)} size="small" />
-                    <span className="plan-who-name">{lane.person.id === me?.id ? `${firstName(lane.person)} (you)` : lane.person.name}</span>
+                    <span className="plan-who-name">
+                      {lane.person.id === me?.id ? `${firstName(lane.person)} (you)` : lane.person.name}
+                      {lane.person.kind === 'freelancer' && <small className="plan-who-kind"> Freelancer</small>}
+                    </span>
                     <span className="plan-who-week">{lane.minutes > 0 ? `${minutesWords(lane.minutes)} this week` : 'Nothing planned'}</span>
                   </th>
                   {lane.cells.map((c) => cell(lane.person, c))}

@@ -32,6 +32,11 @@ import { taskMinutes } from './task-times.ts'
  * it, and a planned day gone by with the task still open puts it back to
  * be planned again.
  *
+ * A freelancer booked for a warehouse day can be given tasks for it
+ * (ADR 0290). They see them on their own link and press Done: a written
+ * task is ticked; one the app works out is marked as said done, for staff
+ * to record, since the app closes those itself.
+ *
  * Nothing here contacts anyone outside the app: a task given to someone is
  * on their list the next time they look, and in their bell.
  */
@@ -155,6 +160,10 @@ export const taskCommandSchemas = {
 export const TASK_NOT_YOURS = "Staff crew can change only a task that is theirs, or take one nobody has. Ask the office or a head of department."
 export const TASK_FIRST_NOT_YOURS = 'The office, the heads and the directors say what is done first.'
 export const TASK_PLAN_NOT_YOURS = 'Staff crew plan only their own tasks. Ask the office or a head of department.'
+/** A freelancer takes tasks only on a day they're booked in the warehouse (ADR 0290). */
+export const taskFreelancerRefusal = (name: string, day: string | null) =>
+  day ? `${name} is a freelancer, and isn't booked in the warehouse that day. Put it on a day they're booked for a warehouse day.` : `${name} is a freelancer with no warehouse day coming up. Tasks go to freelancers on the days they're booked in the warehouse.`
+export const TASK_LINK_NOT_YOURS = "That task isn't one of yours."
 export const TASK_GONE = 'That task is no longer on the list.'
 export const TASK_ON_ITS_JOB = "A job's own task is given to someone on the job, so the job and the list say the same."
 export const TASK_WORKED_OUT = "The app closes that one itself when the work is recorded, so it can't be ticked or changed by hand."

@@ -17,7 +17,8 @@ test('quotes live on their jobs: no Quotes place, its addresses go to To follow 
   const desk = await (await browser.newContext({ viewport: deskSize })).newPage()
   await desk.goto('/#home')
   const bar = desk.getByRole('navigation', { name: 'Areas' })
-  await expect(bar.getByRole('link')).toHaveText(['Home', 'Jobs', 'Stock', /^Crew/, 'Menu'])
+  // The places themselves: on a desk the open place's own pages sit under it in the same bar (Home's Overview, To do, Plan the work).
+  await expect(bar.locator('> a')).toHaveText(['Home', 'Jobs', 'Stock', /^Crew/, 'Menu'])
 
   // An old link to Quotes, or one of its views, lands on what's waiting, under Money, with Jobs' tab lit.
   for (const old of ['#quotes', '#quotes/sent']) {
