@@ -49,6 +49,11 @@ const MIGRATIONS: string[] = [
   ALTER TABLE tasks ADD COLUMN IF NOT EXISTS last_done_on date;
   ALTER TABLE tasks ADD COLUMN IF NOT EXISTS last_due_on date;
   `,
+  // A task dismissed as not needing doing (ADR 0292): when, and by whom. Kept, so it can be brought back.
+  `
+  ALTER TABLE tasks ADD COLUMN IF NOT EXISTS dismissed_at timestamptz;
+  ALTER TABLE tasks ADD COLUMN IF NOT EXISTS dismissed_by text REFERENCES people(id);
+  `,
 ]
 
 export const TASKS: Module = { versionTable: 'tasks_schema_version', migrations: MIGRATIONS }

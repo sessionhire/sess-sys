@@ -321,4 +321,36 @@ describe('the to-do list', () => {
     expect(round()).toMatchObject({ neededBy: day(12) })
     expect(round().why).toContain("Goes out on Winter Tour before it's due")
   })
+
+  it("leaves a dismissed task off the list, the counts and the plan, and lists it to be brought back (ADR 0292)", async () => {
+    const { phone } = await company()
+    const me = phone.view().crew.people.find((p) => p.id === 'ana')
+    const rows = (dismissed = false) => todoRows(phone.view(), today, { me, ...all, dismissed }, NOW.getTime())
+    expect(rows(true)).toEqual([])
+    const before = rows().length
+    expect(todoDueCount(rows(), 'ana')).toBe(1)
+
+    // A written one, and a job's own task: gone at once with no signal, and the only rows when the dismissed are asked for.
+    await phone.mutate('task.dismiss', { id: 'ring', dismissed: true, said: 'Ring the venue', by: 'ana' })
+    await phone.mutate('task.dismiss', { id: 'step.tamar.crew', dismissed: true, said: 'Crew Tamar Show', by: 'ana' })
+    expect(rows().map((r) => r.id)).not.toContain('ring')
+    expect(rows().map((r) => r.id)).not.toContain('step.tamar.crew')
+    expect(rows().length).toBe(before - 2)
+    expect(todoDueCount(rows(), 'ana')).toBe(0)
+    expect(rows(true).map((r) => r.id).sort()).toEqual(['ring', 'step.tamar.crew'])
+    expect(phone.view().tasks.byId('ring')).toMatchObject({ kind: 'hand', title: 'Ring the venue', ownerId: 'ana', dismissedBy: 'ana', pending: true })
+    expect(phone.view().tasks.byId('step.tamar.crew')).toMatchObject({ kind: 'auto', title: 'Crew Tamar Show', dismissedBy: 'ana' })
+
+    // Brought back, it is as it was: whose it is and its day.
+    await phone.mutate('task.dismiss', { id: 'ring', dismissed: false, by: 'ana' })
+    expect(rows().find((r) => r.id === 'ring')).toMatchObject({ ownerId: 'ana', band: 'today' })
+    expect(rows(true).map((r) => r.id)).toEqual(['step.tamar.crew'])
+
+    // A worked-out task dismissed is sent to staff crew whoever has it; a written one only as before; a freelancer neither.
+    const gone = { kind: 'auto', ownerId: 'cian', madeBy: 'ana', dismissedAt: '2026-10-20T09:00:00Z' }
+    expect(readsTaskOf(readingFor('crew', { personId: 'dara' }), gone)).toBe(true)
+    expect(readsTaskOf(readingFor('crew', { personId: 'dara' }), { ...gone, kind: 'hand' })).toBe(false)
+    expect(readsTaskOf(readingFor('crew', { personId: 'dara' }), { ...gone, dismissedAt: null })).toBe(false)
+    expect(readsTaskOf(readingFor('freelancer', { personId: 'dara' }), gone)).toBe(false)
+  })
 })

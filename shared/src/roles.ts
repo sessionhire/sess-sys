@@ -111,6 +111,7 @@ export const COMMAND_NEEDS: Record<CommandName, Ability> = {
   'task.first': 'steps',
   'task.done': 'steps',
   'task.remove': 'steps',
+  'task.dismiss': 'steps',
   // Claude's own (ADR 0287): raised from the mailbox and the morning's look, never from a device, which the handler checks on top.
   'task.raise': 'money',
   'task.answer': 'steps',

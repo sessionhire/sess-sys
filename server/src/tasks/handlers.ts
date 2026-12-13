@@ -1,4 +1,4 @@
-import { nextRepeat, tickDay, ERASED_REFUSAL, HOLDING, isAutoTaskId, stepOwnerRefusal, TASK_CLAUDES, TASK_FIRST_NOT_YOURS, TASK_GONE, TASK_LINK_NOT_YOURS, taskFreelancerRefusal, irishToday, TASK_NO_ANSWER, TASK_NOT_YOURS, TASK_ON_ITS_JOB, TASK_PLAN_NOT_YOURS, TASK_WORKED_OUT, type CommandArgs, type Task } from '@sh/shared'
+import { dismissesTasks, TASK_DISMISS_NOT_YOURS, nextRepeat, tickDay, ERASED_REFUSAL, HOLDING, isAutoTaskId, stepOwnerRefusal, TASK_CLAUDES, TASK_FIRST_NOT_YOURS, TASK_GONE, TASK_LINK_NOT_YOURS, taskFreelancerRefusal, irishToday, TASK_NO_ANSWER, TASK_NOT_YOURS, TASK_ON_ITS_JOB, TASK_PLAN_NOT_YOURS, TASK_WORKED_OUT, type CommandArgs, type Task } from '@sh/shared'
 import { getPerson, personByEmail } from '../crew/store.ts'
 import { readErasure } from '../erasure/places.ts'
 import { emit, emitRemoved, Refused, type Ctx } from '../kernel.ts'
@@ -22,7 +22,7 @@ import { getTask } from './store.ts'
  * the next time they look.
  */
 
-type Name = 'task.save' | 'task.give' | 'task.first' | 'task.done' | 'task.remove' | 'task.raise' | 'task.answer' | 'task.time' | 'task.plan'
+type Name = 'task.save' | 'task.give' | 'task.first' | 'task.done' | 'task.remove' | 'task.raise' | 'task.answer' | 'task.time' | 'task.plan' | 'task.dismiss'
 type Handler<N extends Name> = (ctx: Ctx, args: CommandArgs<N>) => Promise<void>
 
 /** Who is doing it: the signed-in account's person; with sign-in off, whoever the device names, if they're in the app. */
@@ -174,6 +174,26 @@ export const taskHandlers: { [N in Name]: Handler<N> } = {
     // Ticked again is the same tick: when and by whom stay as they were.
     if (a.done && !was.doneAt) await ctx.tx.query('UPDATE tasks SET done_at = now(), done_by = $2 WHERE id = $1', [a.id, me])
     else if (!a.done && was.doneAt) await ctx.tx.query('UPDATE tasks SET done_at = NULL, done_by = NULL WHERE id = $1', [a.id])
+    await emit(ctx, 'task', a.id, await getTask(ctx.tx, a.id))
+  },
+
+  async 'task.dismiss'(ctx, a) {
+    // The office and the directors say a task doesn't need doing, and bring one back (ADR 0292).
+    if (!dismissesTasks(ctx.role)) throw new Refused({ code: 'forbidden', message: TASK_DISMISS_NOT_YOURS })
+    const was = await getTask(ctx.tx, a.id, true)
+    if (!was && !isAutoTaskId(a.id)) throw new Refused({ code: 'not-found', message: TASK_GONE })
+    // Nothing kept and nothing to bring back.
+    if (!was && !a.dismissed) return
+    const me = await doer(ctx, a.by)
+    // Dismissed again is the same dismissal: when and by whom stay as they were.
+    await ctx.tx.query(
+      `INSERT INTO tasks (id, kind, dismissed_at, dismissed_by, made_by, title) VALUES ($1, 'auto', now(), $3, $3, $4)
+       ON CONFLICT (id) DO UPDATE SET
+         dismissed_by = CASE WHEN NOT $2 THEN NULL WHEN tasks.dismissed_at IS NULL THEN $3 ELSE tasks.dismissed_by END,
+         dismissed_at = CASE WHEN $2 THEN coalesce(tasks.dismissed_at, now()) ELSE NULL END,
+         title = ${SAID_OVER}`,
+      [a.id, a.dismissed, me, a.said ?? ''],
+    )
     await emit(ctx, 'task', a.id, await getTask(ctx.tx, a.id))
   },
 

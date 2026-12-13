@@ -1,4 +1,4 @@
-import { CLAUDE_CLIENT, newId, TASK_CLAUDES, TASK_FIRST_NOT_YOURS, TASK_NO_ANSWER, TASK_NOT_YOURS, TASK_ON_ITS_JOB, TASK_PLAN_NOT_YOURS, TASK_WORKED_OUT, dayLabel, irishToday, type NoticesPage } from '@sh/shared'
+import { CLAUDE_CLIENT, newId, TASK_DISMISS_NOT_YOURS, TASK_CLAUDES, TASK_FIRST_NOT_YOURS, TASK_NO_ANSWER, TASK_NOT_YOURS, TASK_ON_ITS_JOB, TASK_PLAN_NOT_YOURS, TASK_WORKED_OUT, dayLabel, irishToday, type NoticesPage } from '@sh/shared'
 import type { FastifyInstance } from 'fastify'
 import { describe, expect, it } from 'vitest'
 import { day } from './company.ts'
@@ -245,5 +245,40 @@ describe('the to-do list', () => {
     expect(await colly.send('task.save', task('bins', { title: 'Put the bins out', ownerId: 'sean', dueOn: day(-1), repeat: null }))).toMatchObject({ status: 'applied' })
     expect(await sean.send('task.done', { id: 'bins', done: true, on: day(0) })).toMatchObject({ status: 'applied' })
     expect(((await colly.record('task', 'bins')) as { doneAt: string | null }).doneAt).toBeTruthy()
+  })
+
+  it("lets the office and directors dismiss a task that doesn't need doing, and bring it back (ADR 0292)", async () => {
+    const { app, colly, sean, aoife } = await company()
+    expect(await colly.send('person.role', { id: 'aoife', role: 'head' })).toMatchObject({ status: 'applied' })
+    expect(await colly.send('task.save', task('haze', { ownerId: 'sean' }))).toMatchObject({ status: 'applied' })
+    // Staff crew and heads don't, even of their own.
+    expect(await sean.send('task.dismiss', { id: 'haze', dismissed: true })).toMatchObject({ status: 'rejected', reason: { message: TASK_DISMISS_NOT_YOURS } })
+    expect(await aoife.send('task.dismiss', { id: 'haze', dismissed: true })).toMatchObject({ status: 'rejected', reason: { message: TASK_DISMISS_NOT_YOURS } })
+
+    // A written task keeps everything about it, with when and by whom; dismissed again, those stay.
+    expect(await colly.send('task.dismiss', { id: 'haze', dismissed: true, said: 'Not its words' })).toMatchObject({ status: 'applied' })
+    const first = (await colly.record('task', 'haze')) as { dismissedAt: string | null }
+    expect(first).toMatchObject({ kind: 'hand', title: 'Order haze fluid', ownerId: 'sean', dismissedBy: 'colly' })
+    expect(first.dismissedAt).toBeTruthy()
+    expect(await colly.send('task.dismiss', { id: 'haze', dismissed: true })).toMatchObject({ status: 'applied' })
+    expect(await colly.record('task', 'haze')).toMatchObject({ dismissedAt: first.dismissedAt, dismissedBy: 'colly' })
+    expect(await sean.send('task.dismiss', { id: 'haze', dismissed: false })).toMatchObject({ status: 'rejected', reason: { message: TASK_DISMISS_NOT_YOURS } })
+    expect(await colly.send('task.dismiss', { id: 'haze', dismissed: false })).toMatchObject({ status: 'applied' })
+    expect(await colly.record('task', 'haze')).toMatchObject({ dismissedAt: null, dismissedBy: null, ownerId: 'sean' })
+
+    // One the app works out keeps the dismissal under its id, with what it was called, and reaches staff crew whoever has it,
+    // as their devices work the row out too.
+    expect(await colly.send('task.give', { id: 'fault.f1', ownerId: 'aoife' })).toMatchObject({ status: 'applied' })
+    expect(await tasksSeen(app, sean.cookies)).toEqual(['haze'])
+    expect(await colly.send('task.dismiss', { id: 'fault.f1', dismissed: true, said: 'Fix 2 × SM58' })).toMatchObject({ status: 'applied' })
+    expect(await colly.record('task', 'fault.f1')).toMatchObject({ kind: 'auto', title: 'Fix 2 × SM58', ownerId: 'aoife', dismissedBy: 'colly' })
+    expect(await tasksSeen(app, sean.cookies)).toEqual(['fault.f1', 'haze'])
+    expect(await colly.send('task.dismiss', { id: 'fault.f1', dismissed: false })).toMatchObject({ status: 'applied' })
+    expect(await tasksSeen(app, sean.cookies)).toEqual(['haze'])
+    // A job's own task too, off the list only; a made-up id is nobody's row, and nothing kept has nothing to bring back.
+    expect(await colly.send('task.dismiss', { id: 'step.gala.prep', dismissed: true, said: 'Pick the kit for Autumn Gala' })).toMatchObject({ status: 'applied' })
+    expect(await colly.send('task.dismiss', { id: 'made.up', dismissed: true })).toMatchObject({ status: 'rejected' })
+    expect(await colly.send('task.dismiss', { id: 'test.pat.m1.2026-12', dismissed: false })).toMatchObject({ status: 'applied' })
+    expect(await tasksSeen(app, colly.cookies)).toEqual(['fault.f1', 'haze', 'step.gala.prep'])
   })
 })

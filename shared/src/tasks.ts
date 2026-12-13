@@ -43,6 +43,13 @@ import { taskMinutes } from './task-times.ts'
  * planned again. The day it was last done is kept, with the day it was
  * wanted by then, so the tick can be undone.
  *
+ * A task that doesn't need doing is dismissed (ADR 0292), by the office or
+ * a director: it's off everyone's list, the plan and the counts, and is
+ * kept, so it can be brought back. For a worked-out task that is one more
+ * thing kept under its id, and it holds for that one time: the next test
+ * round or the next certificate is a new task. A job's own task dismissed
+ * is off the list only; the job still shows it.
+ *
  * Nothing here contacts anyone outside the app: a task given to someone is
  * on their list the next time they look, and in their bell.
  */
@@ -138,6 +145,9 @@ export interface Task {
   first: boolean
   doneAt: string | null
   doneBy: string | null
+  /** When it was dismissed as not needing doing (ADR 0292), and by whom; null or absent while it's on the list. */
+  dismissedAt?: string | null
+  dismissedBy?: string | null
   /** Who wrote it, or first said something about it; null with sign-in off. */
   madeBy: string | null
   madeAt: string
@@ -189,6 +199,11 @@ export const taskCommandSchemas = {
    * `on`, the day on the device that ticked it; not done again puts its last tick back.
    */
   'task.done': z.object({ id: z.string().min(1).max(64), done: z.boolean(), on: day.optional(), by: person.nullable().optional() }),
+  /**
+   * Dismisses a task that doesn't need doing, or brings it back (ADR 0292): the office and the directors. For a worked-out
+   * task it can be the first thing kept, with what it was called.
+   */
+  'task.dismiss': z.object({ id, dismissed: z.boolean(), said: said.optional(), by: person.nullable().optional() }),
   /** Takes a written task away. */
   'task.remove': z.object({ id: z.string().min(1).max(64) }),
   /** A task Claude raises (ADR 0287). Raised again under the same id, nothing changes: what people did to it since stands. */
@@ -209,6 +224,9 @@ export const taskCommandSchemas = {
 /** The refusals, worded once for the server and the device. */
 export const TASK_NOT_YOURS = "Staff crew can change only a task that is theirs, or take one nobody has. Ask the office or a head of department."
 export const TASK_FIRST_NOT_YOURS = 'The office, the heads and the directors say what is done first.'
+export const TASK_DISMISS_NOT_YOURS = "The office and the directors say when a task doesn't need doing. Ask one of them."
+/** Who may dismiss a task and bring one back (ADR 0292): the office and the directors, and anyone while roles are off. */
+export const dismissesTasks = (role: string | undefined) => !role || role === 'director' || role === 'office'
 export const TASK_PLAN_NOT_YOURS = 'Staff crew plan only their own tasks. Ask the office or a head of department.'
 /** A freelancer takes tasks only on a day they're booked in the warehouse (ADR 0290). */
 export const taskFreelancerRefusal = (name: string, day: string | null) =>

@@ -179,6 +179,8 @@ export interface TodoFor {
   me?: Pick<PersonView, 'id' | 'kind' | 'archived' | 'approvesLeave'>
   /** What this person can change (ADR 0034): a row is only offered to someone who can do it. */
   can: (ability: Ability) => boolean
+  /** The dismissed ones instead (ADR 0292): the rows taken off the list as not needing doing, for whoever can bring one back. */
+  dismissed?: boolean
 }
 
 /** A written task ticked stays on the list this long, so a slip can be undone where it was made. */
@@ -188,7 +190,7 @@ export const TODO_DONE_SHOWN_MS = 6_000
  * Every row, in order. `now` is only for a written task just ticked, which stays a moment; rows the app works out go as
  * soon as the work is recorded.
  */
-export function todoRows(view: View, today: string, { me, can }: TodoFor, now = Date.now()): TodoRow[] {
+export function todoRows(view: View, today: string, { me, can, dismissed = false }: TodoFor, now = Date.now()): TodoRow[] {
   const people = new Map(view.crew.people.map((p) => [p.id, p]))
   const jobs = new Map(view.jobs.jobs.map((j) => [j.id, j]))
   const rows: TodoRow[] = []
@@ -198,6 +200,8 @@ export function todoRows(view: View, today: string, { me, can }: TodoFor, now = 
   const add = (d: Draft) => {
     // What was said about a worked-out task: who has it, and whether to do it first.
     const kept = d.task ?? (d.from !== 'hand' ? view.tasks.byId(d.id) : undefined)
+    // One dismissed as not needing doing (ADR 0292) is off the list, the plan and the counts; asked for, they are the only rows.
+    if (!!kept?.dismissedAt !== dismissed) return
     const ownerId = d.ownerId !== undefined ? d.ownerId : (kept?.ownerId ?? null)
     const first = d.first ?? kept?.first ?? false
     let neededBy = d.neededBy ?? null

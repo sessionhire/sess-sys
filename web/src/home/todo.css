@@ -186,3 +186,6 @@
 /* Said done from someone's own link (ADR 0290): settled on their side, so the good tone; the row stays until it's recorded. */
 .todo-page .todo-main p.todo-said-done { color: var(--good); font-weight: 600; }
 .plan-work .plan-who-kind { color: var(--muted); font-size: var(--text-hint); font-weight: 400; }
+.todo-page .todo-gone { margin: 0; }
+.todo-page .todo-gone .link { min-height: 44px; }
+.todo-page .todo-dismissed .todo-row[data-done] .todo-kind { color: var(--muted); }
