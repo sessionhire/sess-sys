@@ -30,7 +30,7 @@ export async function linkTasks(q: Queryable, personId: string, today: string): 
   const { rows } = await q.query<{ id: string; kind: 'hand' | 'auto'; title: string; note: string; job: string | null; plan_on: string | null; minutes: number | null; said: boolean }>(
     `SELECT t.id, t.kind, t.title, t.note, p.name AS job, to_char(t.plan_on, 'YYYY-MM-DD') AS plan_on, t.minutes, t.done_at IS NOT NULL AS said
        FROM tasks t LEFT JOIN projects p ON p.id = t.project_id
-      WHERE t.owner_id = $1 AND t.title <> ''
+      WHERE t.owner_id = $1 AND t.title <> '' AND t.dismissed_at IS NULL
         AND ((t.kind = 'hand' AND t.done_at IS NULL) OR (t.kind = 'auto' AND t.plan_on IS NOT NULL AND t.plan_on >= $2::date - 1))
       ORDER BY (t.plan_on IS NULL), t.plan_on, t.made_at, t.id
       LIMIT 50`,

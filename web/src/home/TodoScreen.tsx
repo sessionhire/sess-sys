@@ -1,6 +1,8 @@
 import {
   addDays,
   dayLabel,
+  dismissesTasks,
+  irishToday,
   eachWords,
   firstName,
   isAutoTaskId,
@@ -140,6 +142,8 @@ export function TodoScreen({ view }: { view: View }) {
   const isCrew = access.role === 'crew'
   const may = access.can('steps')
   const mayGive = may && !isCrew
+  // The office and the directors say a task doesn't need doing, and bring one back (ADR 0292).
+  const mayDismiss = may && dismissesTasks(access.role)
   const staff = view.leave.staff
 
   // A ticked task's moment: drawn again as each one starts to fold and as it goes.
@@ -204,6 +208,24 @@ export function TodoScreen({ view }: { view: View }) {
   // What was just done, said once where a screen reader hears it and anyone can read it: "Given to Ana.", "Added to Nobody's."
   const [said, setSaid] = useState('')
   const [opened, setOpened] = useState('')
+  // The task just dismissed (ADR 0292), so it can be put back from where it went: the row itself is gone.
+  const [gone, setGone] = useState<{ id: string; title: string; words: string } | null>(null)
+  const act = useAct()
+  const bringBack = (id: string, title: string) =>
+    void act.run(() => {
+      // Asked for here, so it comes straight back in, not behind "new tasks".
+      own.current.add(id)
+      return client.mutate('task.dismiss', { id, dismissed: false, by: me?.id ?? null })
+    }).then((ok) => {
+      if (!ok) return
+      setGone(null)
+      setSaid(`Back on the list: ${title}.`)
+    })
+  // What can be brought back: a worked-out task for as long as it would still be on the list, a written one for 30 days.
+  const dismissed = useMemo(
+    () => (mayDismiss ? todoRows(view, today, { me, can: access.can, dismissed: true }, now).filter((r) => !r.done && (r.from !== 'hand' || now - Date.parse(r.task?.dismissedAt ?? '') < DISMISSED_SHOWN_MS)) : []),
+    [view, today, me?.id, access.role, now, mayDismiss],
+  )
   // On everyone's and nobody's, Later and Whenever are folded until asked for, or until a search or filter is looking in them or a
   // task just written here has landed in one. Mine is short, and is shown whole.
   const looking = words.length > 0 || Object.values(choices.filters).some(Boolean)
@@ -218,6 +240,12 @@ export function TodoScreen({ view }: { view: View }) {
       mayGive={mayGive}
       isCrew={isCrew}
       may={may}
+      mayDismiss={mayDismiss}
+      onDismissed={() => {
+        const words = `Dismissed: ${r.title}.`
+        setGone({ id: r.id, title: r.title, words })
+        setSaid(words)
+      }}
       banded={banded}
       leaving={r.done && !!r.task?.doneAt && now - Date.parse(r.task.doneAt) > TODO_DONE_SHOWN_MS - LEAVE_MS}
       fresh={own.current.has(r.id)}
@@ -276,6 +304,15 @@ export function TodoScreen({ view }: { view: View }) {
         <p className="todo-said" role="status">
           {said}
         </p>
+        {/* Dismissed by a slip is put back from here (ADR 0292), until something else is done. */}
+        {gone && said === gone.words && (
+          <p className="todo-gone">
+            <button type="button" className="link" aria-label={`Undo dismissing: ${gone.title}`} onClick={() => bringBack(gone.id, gone.title)}>
+              Undo
+            </button>
+          </p>
+        )}
+        <Refusal error={act.error} className="todo-refusal" />
         {waiting.length > 0 && (
           <button type="button" className="todo-waiting" onClick={showWaiting}>
             <Icon name="refresh" />
@@ -316,10 +353,47 @@ export function TodoScreen({ view }: { view: View }) {
             </ul>
           </details>
         )}
+        {dismissed.length > 0 && (
+          <details className="retired todo-lately todo-dismissed">
+            <summary>Dismissed ({dismissed.length})</summary>
+            <ul className="todo-rows">
+              {dismissed.map((r) => {
+                const who = r.task?.dismissedBy ? view.crew.people.find((p) => p.id === r.task?.dismissedBy) : undefined
+                const on = r.task?.dismissedAt ? irishToday(new Date(r.task.dismissedAt)) : today
+                return (
+                  <li key={r.id} className="todo-row" data-done="">
+                    <div className="todo-line">
+                      <span className="todo-kind" aria-hidden="true">
+                        <Icon name="close" />
+                      </span>
+                      <div className="todo-main">
+                        <b>
+                          <span className="todo-title">{r.title}</span>
+                        </b>
+                        <p>
+                          {[r.job?.name, `Dismissed ${who ? `by ${who.id === me?.id ? 'you' : firstName(who)} ` : ''}${on === today ? 'today' : dayLabel(on, today)}`].filter(Boolean).join(' · ')}
+                        </p>
+                      </div>
+                      <div className="todo-side">
+                        <Pending pending={r.pending} />
+                        <button type="button" className="link" aria-label={`Bring back: ${r.title}`} onClick={() => bringBack(r.id, r.title)}>
+                          Bring back
+                        </button>
+                      </div>
+                    </div>
+                  </li>
+                )
+              })}
+            </ul>
+          </details>
+        )}
       </section>
     </div>
   )
 }
+
+/** A written task dismissed can be brought back for this long (ADR 0292); it's kept after that, off the screen. */
+const DISMISSED_SHOWN_MS = 30 * 86_400_000
 
 /** Claude reads the whole season to write its follow-ups, so asking waits as long as an enquiry does. */
 const LOOKING_MS = 100_000
@@ -417,6 +491,8 @@ function Row({
   staff,
   today,
   may,
+  mayDismiss,
+  onDismissed,
   mayGive,
   isCrew,
   banded,
@@ -433,6 +509,8 @@ function Row({
   staff: readonly PersonView[]
   today: string
   may: boolean
+  mayDismiss: boolean
+  onDismissed: () => void
   mayGive: boolean
   isCrew: boolean
   banded: boolean
@@ -497,6 +575,13 @@ function Row({
       const repeat = row.task?.repeat
       if (repeat && done) return onSaid(`Done for this time. Next ${dayLabel(nextRepeat(row.task?.dueOn ?? null, repeat, today), today)}. Undo is on its row.`)
       onSaid(done ? 'Ticked off. Undo is on its row.' : repeat ? 'Not done again, and back on its day.' : 'Not done again.')
+    })
+  // Doesn't need doing (ADR 0292): off everyone's list, and kept, so it can be brought back.
+  const dismiss = () =>
+    void run(() => client.mutate('task.dismiss', { id: row.id, dismissed: true, said: row.title.slice(0, 300), by })).then((ok) => {
+      if (!ok) return
+      onOpen(false)
+      onDismissed()
     })
   const first = (on: boolean) =>
     void run(() => client.mutate('task.first', { id: row.id, first: on, by })).then((ok) => {
@@ -640,6 +725,7 @@ function Row({
                     },
                   },
                   isCrew && mine && !row.step && { key: 'back', label: 'Hand it back', onChoose: () => give(null) },
+                  mayDismiss && !row.done && isAutoOrHand(row) && { key: 'dismiss', label: 'Dismiss', onChoose: dismiss },
                 ]}
                 label={`More for ${row.title}`}
                 iconOnly

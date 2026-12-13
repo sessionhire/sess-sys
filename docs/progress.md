@@ -3,6 +3,17 @@
 Newest first. Each entry says what changed, what was checked, and what is
 waiting on someone.
 
+## 13 December 2026: dismissing a task that doesn't need doing
+
+The office and the directors can dismiss any task on Home, To do, from More on its row
+([ADR 0292](adr/0292-dismissing-a-task.md)): it leaves everyone's list, the counts, the planner
+and a freelancer's link without being ticked, and is kept. Undo is under the list straight
+after, and Dismissed at the foot of the list brings one back. For a task the app works out it
+holds for that one time; a job's own task stays on its job.
+
+Checked: type check; the shared to-do tests; the server's task, link and parity tests;
+`e2e/dismiss-tasks.spec.ts` with the list, repeat and planner specs. Not tried on a real phone.
+
 ## 13 December 2026: repeats, rounds and what picks take (the shared to-do list, step 6 of 6)
 
 A written task can repeat, every day, week, two weeks or month

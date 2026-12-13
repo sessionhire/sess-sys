@@ -22,7 +22,7 @@ export interface TasksView {
   ofThread(threadId: string): TaskView[]
 }
 
-type TaskCommand = 'task.save' | 'task.give' | 'task.first' | 'task.done' | 'task.remove' | 'task.raise' | 'task.answer' | 'task.time' | 'task.plan'
+type TaskCommand = 'task.save' | 'task.give' | 'task.first' | 'task.done' | 'task.remove' | 'task.raise' | 'task.answer' | 'task.time' | 'task.plan' | 'task.dismiss'
 
 /** A worked-out task keeps what it was last called; a written one keeps its own words. */
 const saidOver = (was: Task, said: string | undefined) => (was.kind === 'auto' && said ? said : was.title)
@@ -52,6 +52,8 @@ export function tasksView(entities: { task?: Record<string, Task> }, outbox: rea
     first: false,
     doneAt: null,
     doneBy: null,
+    dismissedAt: null,
+    dismissedBy: null,
     madeBy: by,
     madeAt: at,
     pending: true,
@@ -133,6 +135,18 @@ export function tasksView(entities: { task?: Record<string, Task> }, outbox: rea
         const was = all.get(a.id)
         // Answered is done: the tick is the first answer's, as a tick kept stays as it was given.
         if (was) all.set(a.id, { ...was, answer: a.answer.trim(), doneAt: was.doneAt ?? m.createdAt, doneBy: was.doneAt ? was.doneBy : (a.by ?? null), pending: true })
+        break
+      }
+      case 'task.dismiss': {
+        const a = m.args as CommandArgs<'task.dismiss'>
+        const was = all.get(a.id)
+        // Dismissed again is the same dismissal: when and by whom stay as they were (ADR 0292).
+        const mark = (t: TaskView) => (a.dismissed ? { dismissedAt: t.dismissedAt ?? m.createdAt, dismissedBy: t.dismissedAt ? (t.dismissedBy ?? null) : (a.by ?? null) } : { dismissedAt: null, dismissedBy: null })
+        if (was) all.set(a.id, { ...was, ...mark(was), title: saidOver(was, a.said), pending: true })
+        else if (isAutoTaskId(a.id) && a.dismissed) {
+          const t = blank(a.id, m.createdAt, a.by ?? null)
+          all.set(a.id, { ...t, ...mark(t), title: a.said ?? '' })
+        }
         break
       }
       case 'task.remove':

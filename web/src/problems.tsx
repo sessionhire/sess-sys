@@ -383,6 +383,8 @@ function describer(view: View): (m: Mutation) => string {
         return a.first ? `Mark ${task(a.id)} to do first` : `Take “do first” off ${task(a.id)}`
       case 'task.done':
         return a.done ? `Tick off ${task(a.id)}` : `Mark ${task(a.id)} not done`
+      case 'task.dismiss':
+        return a.dismissed ? `Dismiss ${task(a.id)}` : `Bring ${task(a.id)} back to the to-do list`
       case 'task.remove':
         return `Remove ${task(a.id)} from the to-do list`
       case 'task.raise':
