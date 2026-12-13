@@ -87,3 +87,8 @@
 }
 @keyframes todo-ticked { from { scale: .6; } }
 @keyframes todo-in { from { opacity: 0; translate: 0 calc(-1 * var(--ds-motion-offset-medium, 8px)); } }
+
+/* Claude's morning look (ADR 0287): one quiet line under the list, and the press to look again. */
+.todo-page .todo-claude { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-space-1) var(--ds-space-3); margin-block-start: var(--ds-space-4); }
+.todo-page .todo-claude p { margin: 0; flex: 1 1 18rem; }
+.todo-page .todo-detail .by-claude { margin: 0; }

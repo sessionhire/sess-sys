@@ -235,7 +235,8 @@ export function registerAssistantRoutes(app: FastifyInstance, { assistant, todo 
     }
   })
 
-  // Claude's to-do list (ADR 0097): the latest, a new one on request, and ticking a thing done.
+  // Claude's morning look (ADR 0097): the latest, and a new one on request. Each thing in it is a task on the shared to-do
+  // list (ADR 0287), ticked there.
   app.get('/api/assistant/todo', { config: { needs: 'money' } }, async (_req, reply): Promise<{ list: TodoList | null }> => {
     reply.header('cache-control', 'no-store')
     return { list: await todo.latest() }
@@ -250,13 +251,5 @@ export function registerAssistantRoutes(app: FastifyInstance, { assistant, todo 
     } catch (err) {
       return unsent(reply, err)
     }
-  })
-
-  app.post<{ Body: { listId?: unknown; key?: unknown; done?: unknown } }>('/api/assistant/todo/done', { config: { needs: 'money' } }, async (req, reply) => {
-    const { listId, key, done } = req.body ?? {}
-    if (!Number.isSafeInteger(listId) || typeof key !== 'string' || key.length > 8 || typeof done !== 'boolean') return reply.code(400).send({ error: 'Say which list, which thing, and whether it’s done.' })
-    const list = await todo.done(listId as number, key, done)
-    if (!list) return reply.code(404).send({ error: 'That list has gone: there’s a newer one.' })
-    return { list }
   })
 }

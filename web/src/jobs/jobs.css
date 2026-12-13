@@ -1257,12 +1257,17 @@ body:has(.foot-dock:not(:empty)) .cancel-job { scroll-margin-bottom: 112px; }
 .app .past-job.chosen { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
 .app .claude-line .grid-form { margin: 0 0 var(--ds-space-2) calc(22px + var(--ds-space-3)); }
 
-/* Claude's to-do list (ADR 0097): the shared tick's 44px rows, the box beside a link to the job. */
-.app .todo-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--ds-space-2); }
-.app .todo-item { display: flex; gap: var(--ds-space-3); align-items: flex-start; min-height: 44px; }
-.app .todo-item input { width: 22px; height: 22px; flex: none; margin-top: var(--ds-space-half); accent-color: var(--accent); }
-.app .todo-item small { display: block; color: var(--muted); font-size: var(--text-hint); }
-.app .todo-item.done a { color: var(--muted); text-decoration: line-through; }
+/* Claude's questions with their answers (ADR 0287), on the job's page and on the to-do list's row: the question, what was
+   answered under it, and one box to give it. */
+.app .questions { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--ds-space-3); }
+.app .questions li { display: grid; gap: var(--ds-space-1); justify-items: start; }
+.app .questions p { margin: 0; }
+.app .questions .question { font-weight: 600; }
+.app .questions .answer { white-space: pre-wrap; overflow-wrap: anywhere; padding-inline-start: var(--ds-space-3); border-inline-start: 3px solid var(--line); }
+.app .answer-box { display: grid; gap: var(--ds-space-2); justify-self: stretch; width: 100%; max-width: 40rem; }
+.app .answer-box label { display: grid; gap: var(--ds-space-1); }
+.app .answer-box textarea { width: 100%; }
+.app .answer-box p { margin: 0; }
 
 /* The operations mailbox (ADR 0098): the paste box folded away as the second way in, and the threads on Quotes. */
 .app .from-mailbox ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--ds-space-3); }

@@ -531,6 +531,11 @@ const CASES: Case[] = [
   c('task.done', { id: 'haze', done: true, by: 'aoife' }, { before: [m('task.save', { id: 'haze', title: 'Order haze fluid', note: '', jobId: 'gala', ownerId: null, dueOn: null, by: 'aoife' })] }),
   c('task.done', { id: 'haze', done: false, by: 'aoife' }, { as: 'not done again', before: [m('task.save', { id: 'haze', title: 'Order haze fluid', note: '', jobId: 'gala', ownerId: null, dueOn: null, by: 'aoife' }), m('task.done', { id: 'haze', done: true, by: 'aoife' })] }),
   c('task.remove', { id: 'haze' }, { before: [m('task.save', { id: 'haze', title: 'Order haze fluid', note: '', jobId: 'gala', ownerId: null, dueOn: null, by: 'aoife' })] }),
+  // What Claude raises (ADR 0287): a question and a thing to follow up, raised again for nothing, and a question answered twice.
+  c('task.raise', { id: 'ask-1', raised: 'question', title: ' What time is load-in? ', note: '', jobId: 'gala', threadId: 'thread-1', opens: 'quote', dueOn: day(0) }),
+  c('task.raise', { id: 'follow-1', raised: 'follow-up', title: 'Chase the quote for the gala', note: 'Sent a week ago.', jobId: null, threadId: null, opens: 'quote', dueOn: null }, { as: 'a thing to follow up' }),
+  c('task.raise', { id: 'ask-1', raised: 'question', title: 'Reworded', note: '', jobId: null, threadId: 'thread-1', opens: null, dueOn: null }, { as: 'raised again', before: [m('task.raise', { id: 'ask-1', raised: 'question', title: 'What time is load-in?', note: '', jobId: 'gala', threadId: 'thread-1', opens: 'quote', dueOn: null })] }),
+  c('task.answer', { id: 'ask-1', answer: '  From 8am, by the back lane ', by: 'aoife' }, { before: [m('task.raise', { id: 'ask-1', raised: 'question', title: 'What time is load-in?', note: '', jobId: 'gala', threadId: 'thread-1', opens: 'quote', dueOn: null })] }),
   // Hours on site (ADR 0284): today's, and a past day's changed.
   c('siteTime.set', { offerId: 'dara-now', day: today, arrived: '07:55', left: null }),
   c('siteTime.set', { offerId: 'dara-then', day: day(-3), arrived: '08:10', left: '21:30' }, { as: 'changed', before: [m('siteTime.set', { offerId: 'dara-then', day: day(-3), arrived: '08:00', left: null })] }),

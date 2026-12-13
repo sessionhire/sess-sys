@@ -1,16 +1,20 @@
-import type { Task, TaskKind } from '@sh/shared'
+import type { Task, TaskKind, TaskRaised } from '@sh/shared'
 import type { Queryable } from '../db.ts'
 
 /** Reading the to-do list's kept tasks back as devices see them (ADR 0286). */
 
 const stamp = (col: string) => `to_char(${col} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS ${col}`
-const COLS = `id, kind, title, note, project_id, owner_id, to_char(due_on, 'YYYY-MM-DD') AS due_on, first, ${stamp('done_at')}, done_by, made_by, ${stamp('made_at')}`
+const COLS = `id, kind, raised, thread_id, opens, answer, title, note, project_id, owner_id, to_char(due_on, 'YYYY-MM-DD') AS due_on, first, ${stamp('done_at')}, done_by, made_by, ${stamp('made_at')}`
 
 type Row = Record<string, any>
 
 const toTask = (r: Row): Task => ({
   id: r.id,
   kind: r.kind as TaskKind,
+  raised: (r.raised as TaskRaised | null) ?? null,
+  threadId: r.thread_id ?? null,
+  opens: r.opens ?? null,
+  answer: r.answer ?? '',
   title: r.title,
   note: r.note,
   jobId: r.project_id ?? null,

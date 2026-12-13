@@ -204,7 +204,8 @@
     "d76281b5f620796f",
     "c86d3f6b53289290",
     "f29c3e2974819037",
-    "c2c74d0c1f67dfbb"
+    "c2c74d0c1f67dfbb",
+    "34991dd92d7a6cfa"
   ],
   "trackers_schema_version": [
     "7857a48bb8ce3743",
@@ -246,7 +247,8 @@
     "7828457588cad84e"
   ],
   "tasks_schema_version": [
-    "dbf2382c7a3c036c"
+    "dbf2382c7a3c036c",
+    "1f21bf23a6a8f0f8"
   ],
   "erasure_schema_version": [
     "b7f0097eec410d25"

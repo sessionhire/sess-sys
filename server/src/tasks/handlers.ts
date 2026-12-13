@@ -1,4 +1,4 @@
-import { ERASED_REFUSAL, isAutoTaskId, stepOwnerRefusal, TASK_FIRST_NOT_YOURS, TASK_GONE, TASK_NOT_YOURS, TASK_ON_ITS_JOB, TASK_WORKED_OUT, type CommandArgs, type Task } from '@sh/shared'
+import { ERASED_REFUSAL, isAutoTaskId, stepOwnerRefusal, TASK_CLAUDES, TASK_FIRST_NOT_YOURS, TASK_GONE, TASK_NO_ANSWER, TASK_NOT_YOURS, TASK_ON_ITS_JOB, TASK_WORKED_OUT, type CommandArgs, type Task } from '@sh/shared'
 import { getPerson, personByEmail } from '../crew/store.ts'
 import { readErasure } from '../erasure/places.ts'
 import { emit, emitRemoved, Refused, type Ctx } from '../kernel.ts'
@@ -13,11 +13,16 @@ import { getTask } from './store.ts'
  * wrote, or one nobody has, which they can take. A task the devices work
  * out is never ticked here: it goes when the work is recorded.
  *
+ * Claude raises written tasks of its own (ADR 0287): a question for a
+ * client, a thing to follow up. Only the server's own Claude raises one,
+ * never a device; from then on it is given, changed and ticked as any
+ * written task is. A question takes an answer, which ticks it.
+ *
  * Nothing here contacts anyone. A task given to someone is on their list
  * the next time they look.
  */
 
-type Name = 'task.save' | 'task.give' | 'task.first' | 'task.done' | 'task.remove'
+type Name = 'task.save' | 'task.give' | 'task.first' | 'task.done' | 'task.remove' | 'task.raise' | 'task.answer'
 type Handler<N extends Name> = (ctx: Ctx, args: CommandArgs<N>) => Promise<void>
 
 /** Who is doing it: the signed-in account's person; with sign-in off, whoever the device names, if they're in the app. */
@@ -111,5 +116,29 @@ export const taskHandlers: { [N in Name]: Handler<N> } = {
     if (ctx.role === 'crew' && !(was.madeBy && was.madeBy === (await doer(ctx, undefined)))) throw new Refused({ code: 'forbidden', message: TASK_NOT_YOURS })
     await ctx.tx.query('DELETE FROM tasks WHERE id = $1', [a.id])
     await emitRemoved(ctx, 'task', a.id)
+  },
+
+  async 'task.raise'(ctx, a) {
+    // Claude's changes come from the server itself, with no account or role behind them; a device's never do once roles are on.
+    if (ctx.user || ctx.role || ctx.via !== 'app') throw new Refused({ code: 'forbidden', message: TASK_CLAUDES })
+    const jobId = a.jobId && (await getProject(ctx.tx, a.jobId)) ? a.jobId : null
+    const { rows } = await ctx.tx.query(
+      `INSERT INTO tasks (id, kind, raised, title, note, project_id, thread_id, opens, due_on) VALUES ($1, 'hand', $2, $3, $4, $5, $6, $7, $8)
+       ON CONFLICT (id) DO NOTHING RETURNING id`,
+      [a.id, a.raised, a.title, a.note, jobId, a.threadId, a.opens, a.dueOn],
+    )
+    if (rows.length) await emit(ctx, 'task', a.id, await getTask(ctx.tx, a.id))
+  },
+
+  async 'task.answer'(ctx, a) {
+    const was = await getTask(ctx.tx, a.id, true)
+    if (!was) throw new Refused({ code: 'not-found', message: TASK_GONE })
+    if (was.raised !== 'question') throw new Refused({ code: 'conflict', message: TASK_NO_ANSWER })
+    const me = await doer(ctx, a.by)
+    // Claude's tasks are the office's and the directors'; anyone else answers only one given to them.
+    if ((ctx.role === 'crew' || ctx.role === 'head') && !(me && was.ownerId === me)) throw new Refused({ code: 'forbidden', message: TASK_NOT_YOURS })
+    // Answered is done; the tick is the first answer's, and a later answer only changes the words.
+    await ctx.tx.query('UPDATE tasks SET answer = $2, done_at = coalesce(done_at, now()), done_by = CASE WHEN done_at IS NULL THEN $3 ELSE done_by END WHERE id = $1', [a.id, a.answer, me])
+    await emit(ctx, 'task', a.id, await getTask(ctx.tx, a.id))
   },
 }

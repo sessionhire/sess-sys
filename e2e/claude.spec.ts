@@ -28,6 +28,8 @@ async function openTerms(at: import('@playwright/test').Locator) {
  */
 
 const phoneSize = { width: 390, height: 844 }
+/** SHOTS=1 keeps pictures of Claude's tasks (ADR 0287), in SHOTS_DIR. */
+const shot = (name: string) => (process.env.SHOTS && process.env.SHOTS_DIR ? { path: `${process.env.SHOTS_DIR}/${name}.png` } : undefined)
 const fresh = { data: { confirm: 'delete everything' } }
 const standInPort = Number(process.env.E2E_PORT ?? '3099') + 1001
 
@@ -212,23 +214,45 @@ test('the office turns Claude on, pastes an enquiry, and sees what the mailbox a
   await expect(mailbox.getByRole('link', { name: 'Launch in March' })).toHaveAttribute('href', `#jobs/${jobId}/quote`)
   await expect(mailbox).toContainText('New enquiry: Harbour launch')
 
-  // Claude's to-do list (ADR 0097): none yet this morning, written on request, each thing a link and a tick.
-  await office.goto('/#notifications')
-  const todo = office.getByRole('region', { name: 'To do, from Claude' })
-  await expect(todo).toContainText('each weekday from 7am')
-  await todo.getByRole('button', { name: 'Write now' }).click()
-  await expect(todo).toContainText('One quote to chase.')
-  await expect(todo).toContainText('Written by Claude today at')
+  // Claude's question from the thread is a task (ADR 0287), raised by the server's own Claude; played here as the mailbox is.
+  const pushed = await request.post('/api/sync/push', {
+    data: { clientId: 'claudespec', mutations: [{ id: `ask-${Date.now().toString(36)}`, name: 'task.raise', args: { id: `ask-${jobId}`, raised: 'question', title: 'What time can we get in?', note: '', jobId, threadId: 't1', opens: 'quote', dueOn: null }, createdAt: new Date().toISOString() }] },
+  })
+  expect((await pushed.json()).results[0]).toMatchObject({ status: 'applied' })
+  // On the job's quote, beside what Claude read: the question with a box for what the client said.
+  await office.goto(`/#jobs/${jobId}/quote`)
+  const onJob = office.getByRole('region', { name: 'From the email “Launch in March”' })
+  await onJob.getByRole('button', { name: 'Answer: What time can we get in?' }).click()
+  const answerBox = onJob.getByRole('group', { name: 'Answer: What time can we get in?' })
+  await answerBox.getByLabel('The answer').fill('From 8am, by the dock doors.')
+  if (shot('x')) await onJob.screenshot(shot('claude-question-on-job'))
+  await answerBox.getByRole('button', { name: 'Save and tick off' }).click()
+  await expect(onJob).toContainText('From 8am, by the dock doors.')
+  await expect(onJob.getByRole('button', { name: 'Change the answer: What time can we get in?' })).toBeVisible()
+
+  // Claude's morning look (ADR 0097, 0287) is on Home › To do: none yet this morning, made on request, each thing a task.
+  await office.goto('/#home/todo')
+  await office.getByRole('group', { name: 'Whose' }).getByRole('button', { name: /Everyone's/ }).click()
+  const look = office.getByRole('region', { name: "Claude's morning look" })
+  await expect(look).toContainText('each weekday from 7am')
+  await look.getByRole('button', { name: 'Look now' }).click()
+  await expect(look).toContainText('raised 2 things to follow up: One quote to chase.')
   expect(asked.at(-1)!.system).toContain('writing the to-do list')
-  const chase = todo.getByRole('listitem').filter({ hasText: 'Chase the quote for' })
-  await expect(chase.getByRole('link')).toHaveAttribute('href', /^#jobs\/[^/]+\/quote$/)
-  // A job Claude made up isn't linked to: it opens Quotes.
-  await expect(todo.getByRole('link', { name: 'Book a lighting tech' })).toHaveAttribute('href', '#jobs/money/follow-up')
-  await chase.getByRole('checkbox').check()
-  await expect(todo).toContainText('1 thing left.')
-  // Ticked stays ticked, and the same list is on Home.
+  const list = office.getByRole('region', { name: 'Things to do' })
+  const chase = list.locator('.todo-band .todo-row').filter({ hasText: 'Chase the quote for' })
+  await expect(chase).toContainText('Sent over a week ago with no answer.')
+  // It opens on what it's for: the job's quote. One about a job Claude made up has nowhere to open.
+  await chase.locator('.todo-main').click()
+  await expect(chase.getByRole('link', { name: /^Open the quote for / })).toHaveAttribute('href', /^#jobs\/[^/]+\/quote$/)
+  if (shot('x')) await office.screenshot(shot('claude-follow-up-open'))
+  const made = list.locator('.todo-band .todo-row').filter({ hasText: 'Book a lighting tech' })
+  await made.locator('.todo-main').click()
+  await expect(made.getByRole('link')).toHaveCount(0)
+  // Ticked like any task, and the answered question is with what was ticked off this week.
+  await chase.getByRole('checkbox', { name: /Done: Chase the quote/ }).click()
+  await expect(office.locator('.todo-said')).toHaveText('Ticked off. Undo is on its row.')
+  await expect(look.getByRole('button', { name: 'Look again' })).toBeVisible()
+  // The old card is gone from Home and Notifications.
   await office.goto('/#home')
-  const home = office.getByRole('region', { name: 'To do, from Claude' })
-  await expect(home.getByRole('checkbox', { name: /Done: Chase the quote/ })).toBeChecked()
-  await expect(home.getByRole('button', { name: 'Write again' })).toBeVisible()
+  await expect(office.getByRole('region', { name: 'To do, from Claude' })).toHaveCount(0)
 })

@@ -112,6 +112,11 @@ const MIGRATIONS: string[] = [
   );
   CREATE INDEX IF NOT EXISTS mail_reads_at ON mail_reads (at);
   `,
+  // Claude's questions go on the to-do list as tasks (ADR 0287): whether a thread's have been put there, so the ones asked
+  // before that are listed once and one taken off the list by hand isn't put back.
+  `
+  ALTER TABLE mail_notes ADD COLUMN IF NOT EXISTS on_list boolean NOT NULL DEFAULT false;
+  `,
 ]
 
 export const ASSISTANT: Module = { versionTable: 'assistant_schema_version', migrations: MIGRATIONS }

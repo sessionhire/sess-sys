@@ -147,7 +147,8 @@ describe('Claude reading the operations mailbox (ADR 0098)', () => {
     // Matched to the stock list and priced from the price list, for the job's two days.
     expect(quotes).toEqual([{ status: 'draft', lines: [expect.objectContaining({ what: 'd&b Y10P', qty: 8, days: 2, unitCents: 4_000, modelId: 'y10p' })] }])
     const { rows: made } = await s.db.query<{ client_id: string; device: string; name: string }>(`SELECT client_id, device, name FROM mutations WHERE client_id = 'claude' ORDER BY received_at`)
-    expect(made.map((x) => x.name)).toEqual(['client.upsert', 'venue.upsert', 'project.create', 'phase.add', 'quote.save'])
+    // The last is what it would ask the client, on the to-do list (ADR 0287).
+    expect(made.map((x) => x.name)).toEqual(['client.upsert', 'venue.upsert', 'project.create', 'phase.add', 'quote.save', 'task.raise'])
     expect(made[0]!.device).toBe('Claude, from the operations mailbox')
     const history = (await s.app.inject({ url: '/api/history' })).json() as { entries: { who: { kind: string; name: string } }[] }
     expect(history.entries.find((e) => e.who.kind === 'claude')?.who.name).toBe('Claude')
@@ -159,6 +160,69 @@ describe('Claude reading the operations mailbox (ADR 0098)', () => {
     // Nothing new: nothing asked again.
     await s.mailbox.look()
     expect(s.asked).toHaveLength(1)
+  })
+
+  it('puts what it would ask the client on the to-do list, hears the answer on its next reading, and takes off what it no longer asks (ADR 0287)', async () => {
+    let questions = ['What time are doors?', 'Is there a lift to the room?']
+    const s = await setup(() => ({ kind: 'enquiry', enquiry: { ...launch, questions } }))
+    s.mail({ id: 'm1', threadId: 't1', from: 'Aoife Byrne <aoife@nissan.ie>', subject: 'Launch in March', text: 'Hi, could you quote for 8 Y10Ps on 4 and 5 March?' })
+    await s.connect()
+    const tasks = async () =>
+      (await s.db.query<{ id: string; title: string; raised: string; thread_id: string; project_id: string; opens: string; answer: string; done: boolean; owner_id: string | null }>(
+        `SELECT id, title, raised, thread_id, project_id, opens, answer, done_at IS NOT NULL AS done, owner_id FROM tasks ORDER BY title`
+      )).rows
+    const jobId = (await s.db.query<{ id: string }>('SELECT id FROM projects')).rows[0]!.id
+    const first = await tasks()
+    expect(first).toMatchObject([
+      { title: 'Is there a lift to the room?', raised: 'question', thread_id: 't1', project_id: jobId, opens: 'quote', answer: '', done: false },
+      { title: 'What time are doors?', raised: 'question', done: false },
+    ])
+    // Nothing was asked of Claude about earlier questions on the first reading.
+    expect(s.asked[0]!.user).not.toContain('<asked>')
+
+    // The office gives one to someone and answers the other.
+    await ok(s.app, m('person.upsert', { id: 'sean', name: 'Sean Walsh', kind: 'staff', email: 'sean@sessionhire.com', phone: '+353871234567', skills: [], dayRateCents: null, notes: '' } as never))
+    const lift = first[0]!
+    const doors = first[1]!
+    await ok(s.app, m('task.give', { id: lift.id, ownerId: 'sean' }), m('task.answer', { id: doors.id, answer: 'Doors at 7pm, load-in from 2.' }))
+    expect((await tasks()).find((t) => t.id === doors.id)).toMatchObject({ answer: 'Doors at 7pm, load-in from 2.', done: true })
+
+    // New mail: Claude is shown what it asked and what was answered, repeats the open one, and asks a new one.
+    questions = ['is there a lift to the room', 'Do they need a stage?']
+    s.mail({ id: 'm2', threadId: 't1', from: 'Aoife Byrne <aoife@nissan.ie>', subject: 'Re: Launch in March', text: 'Also two radio mics please.' })
+    await s.mailbox.look()
+    const again = s.asked.at(-1)!
+    expect(again.user).toContain('<asked>')
+    expect(again.user).toContain('"question":"What time are doors?","answer":"Doors at 7pm, load-in from 2."')
+    expect(again.user).toContain('"question":"Is there a lift to the room?","answer":null')
+    expect(again.system).toContain('never ask again what has an answer')
+    // The one still asked keeps who has it; the answered one stays as the job's record; the new one is added.
+    expect(await tasks()).toMatchObject([
+      { title: 'Do they need a stage?', done: false, owner_id: null },
+      { id: lift.id, owner_id: 'sean', done: false },
+      { id: doors.id, done: true },
+    ])
+
+    // Claude asks nothing more: the open ones go, the answered one stays.
+    questions = []
+    s.mail({ id: 'm3', threadId: 't1', from: 'Aoife Byrne <aoife@nissan.ie>', subject: 'Re: Launch in March', text: 'There is a lift, and no stage.' })
+    await s.mailbox.look()
+    expect(await tasks()).toMatchObject([{ id: doors.id, done: true }])
+  })
+
+  it('lists once the questions it asked before the to-do list took them, and not again when one is taken off', async () => {
+    const s = await setup(() => ({ kind: 'enquiry', enquiry: launch }))
+    s.mail({ id: 'm1', threadId: 't1', from: 'Aoife Byrne <aoife@nissan.ie>', subject: 'Launch in March', text: 'Hi, could you quote for 8 Y10Ps on 4 and 5 March?' })
+    await s.connect()
+    // As a thread read before this: its question on no list.
+    await s.db.query(`DELETE FROM tasks`)
+    await s.db.query(`UPDATE mail_notes SET on_list = false`)
+    expect(await s.mailbox.listWaitingQuestions()).toBe(1)
+    const { rows } = await s.db.query<{ id: string; title: string }>(`SELECT id, title FROM tasks`)
+    expect(rows).toMatchObject([{ title: 'What time are doors?' }])
+    await ok(s.app, m('task.remove', { id: rows[0]!.id }))
+    expect(await s.mailbox.listWaitingQuestions()).toBe(0)
+    expect((await s.db.query(`SELECT id FROM tasks`)).rows).toHaveLength(0)
   })
 
   it('puts our own product on the draft first when Claude picks one from the stock list, and quotes the rest as asked (ADR 0246)', async () => {

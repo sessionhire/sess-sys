@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.364.0',
+    date: '2026-12-13',
+    title: "To do: Claude's questions and follow-ups, with an answer box",
+    what: "What Claude raises is now on the To do list under Home, as tasks like any other. Each thing it would ask a client after reading their email is a task about that job, with a box for what the client said: write the answer on the list or on the job's quote, and the question is ticked off, the answer stays with the job, and Claude reads it when the next email comes so it does not ask twice. Each weekday morning's things to follow up are tasks too, to give to someone, tick or change; the next morning takes away the ones nobody took up. They go to the office and the directors, and to anyone they give one to. Claude's old To do card is gone from Home and Notifications. Nothing contacts anyone.",
+    prs: [630],
+    adrs: [287],
+  },
+  {
     version: '1.363.0',
     date: '2026-12-13',
     title: 'To do: one list of what wants doing',

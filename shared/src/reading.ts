@@ -232,8 +232,10 @@ export const readsDebriefOf = (r: Reading, d: { by: string | null }) => r.client
  * crew their own, the ones nobody has, and the ones they wrote; a freelancer none, as the list is the staff's own work
  * and a task's words can be about anything.
  */
-export const readsTaskOf = (r: Reading, t: { ownerId: string | null; madeBy: string | null }) =>
-  r.clientDocuments !== false || (r.details !== 'own' && (t.ownerId === null || (!!r.personId && (t.ownerId === r.personId || t.madeBy === r.personId))))
+export const readsTaskOf = (r: Reading, t: { ownerId: string | null; madeBy: string | null; raised?: string | null }) =>
+  // What Claude raised (ADR 0287) comes from clients' email and the quotes: the office's and the directors', as the rest of
+  // what Claude reads is, and whoever they give one to.
+  t.raised ? r.links === 'all' || (!!r.personId && t.ownerId === r.personId) : r.clientDocuments !== false || (r.details !== 'own' && (t.ownerId === null || (!!r.personId && (t.ownerId === r.personId || t.madeBy === r.personId))))
 
 /** Whether this reader is sent someone's document: all of them, or their own only (ADR 0062). */
 export const readsDocumentOf = (r: Reading, doc: Pick<Document, 'personId'>) => (r.documents ?? 'all') === 'all' || doc.personId === r.personId

@@ -9,7 +9,6 @@ import { QuotesToChase } from './jobs/Money.tsx'
 import { SortOut } from './jobs/PlanScreen.tsx'
 import { ShortagesToOrder } from './stock/Shortages.tsx'
 import { KitToCheck } from './stock/Trackers.tsx'
-import { TodoCard } from './TodoCard.tsx'
 import {
   dismissToast,
   isNew,
@@ -193,7 +192,6 @@ export function NoticesScreen() {
         )}
       </section>
 
-      <TodoCard view={view} />
       {ahead && (
         <SortOut
           problems={ahead.problems}

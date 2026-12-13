@@ -14,6 +14,8 @@ import { addDays, mondayOf } from './plan.ts'
 import { standing, STANDING_HEADINGS } from './standing.ts'
 import type { StepView } from './steps-view.ts'
 import type { TaskView } from './tasks-view.ts'
+import { todoHref } from '../assistant.ts'
+import type { TaskRaised } from '../tasks.ts'
 
 /**
  * The shared to-do list (ADR 0286): everything the app knows wants doing,
@@ -24,8 +26,9 @@ import type { TaskView } from './tasks-view.ts'
  * A row comes from one of three places. A job's own task (ADR 0073), with
  * the owner and due day it already has. Something the app can see for
  * itself: kit short, a repair open, tests falling due, a van's check
- * running out, answers and approvals waiting. Or a task someone wrote. The
- * first two close themselves when the work is recorded; only a written
+ * running out, answers and approvals waiting. Or a task someone wrote, or
+ * Claude raised from the office's email and its morning look (ADR 0287).
+ * The first two close themselves when the work is recorded; only a written
  * task is ticked.
  *
  * Every row has a needed-by day and says why: the earliest of the day set
@@ -41,7 +44,7 @@ export type TodoBand = (typeof TODO_BANDS)[number]
 export const TODO_BAND_LABELS: Record<TodoBand, string> = { late: 'Late', today: 'Today', tomorrow: 'Tomorrow', week: 'This week', later: 'Later', whenever: 'Whenever' }
 
 /** What a row is about, for the list's filter. */
-export const TODO_ABOUT = ['jobs', 'crew', 'warehouse', 'tests', 'vans', 'written'] as const
+export const TODO_ABOUT = ['jobs', 'crew', 'warehouse', 'tests', 'vans', 'written', 'claude'] as const
 export type TodoAbout = (typeof TODO_ABOUT)[number]
 export const TODO_ABOUT_LABELS: Record<TodoAbout, string> = {
   jobs: 'Jobs and quotes',
@@ -50,6 +53,7 @@ export const TODO_ABOUT_LABELS: Record<TodoAbout, string> = {
   tests: 'Tests and certificates',
   vans: 'Vehicles',
   written: 'Written by someone',
+  claude: 'Raised by Claude',
 }
 
 export interface TodoRow {
@@ -79,6 +83,8 @@ export interface TodoRow {
   stops: boolean
   /** A written task ticked, still shown for a moment. */
   done: boolean
+  /** What Claude raised it as (ADR 0287): a question takes an answer. */
+  raised: TaskRaised | undefined
   /** The kept task behind it: a written one, or what was said about a worked-out one. */
   task: TaskView | undefined
   /** A job's own task: which, for giving it to someone. */
@@ -201,6 +207,7 @@ export function todoRows(view: View, today: string, { me, can }: TodoFor, now = 
       first,
       stops,
       done: d.done ?? false,
+      raised: d.from === 'hand' ? (kept?.raised ?? undefined) : undefined,
       task: kept,
       step: d.step,
       pending: d.pending ?? kept?.pending ?? false,
@@ -213,14 +220,16 @@ export function todoRows(view: View, today: string, { me, can }: TodoFor, now = 
     if (t.doneAt && now - Date.parse(t.doneAt) > TODO_DONE_SHOWN_MS) continue
     const job = t.jobId ? jobs.get(t.jobId) : undefined
     const by = t.madeBy && t.madeBy !== t.ownerId ? people.get(t.madeBy) : undefined
+    // Claude's (ADR 0287): a question says whose email it's from; a thing to follow up says why in Claude's own sentence.
+    const line = t.raised === 'question' ? [job?.name, 'Claude asks, from their email'].filter(Boolean).join(' · ') : t.raised === 'follow-up' ? [job?.name, t.note].filter(Boolean).join(' · ') : [job?.name, by ? `from ${by.knownAs?.trim() || by.name}` : ''].filter(Boolean).join(' · ')
     add({
       id: t.id,
       from: 'hand',
-      about: 'written',
+      about: t.raised ? 'claude' : 'written',
       title: t.title,
-      line: [job?.name, by ? `from ${by.knownAs?.trim() || by.name}` : ''].filter(Boolean).join(' · '),
+      line,
       why: t.dueOn ? `Wanted ${t.dueOn === today ? 'today' : dayLabel(t.dueOn, today)}` : job?.span && job.span.start >= today ? jobWhen(job, today) : '',
-      href: job ? `#jobs/${encodeURIComponent(job.id)}` : '',
+      href: t.raised && job ? todoHref({ jobId: job.id, where: t.opens ?? 'job' }) : job ? `#jobs/${encodeURIComponent(job.id)}` : '',
       job,
       neededBy: t.dueOn ?? (job?.span && !STOPPED.includes(job.status) && job.span.start >= today ? addDays(job.span.start, -1) : null),
       ownerId: t.ownerId,

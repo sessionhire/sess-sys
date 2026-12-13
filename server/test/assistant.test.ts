@@ -144,8 +144,8 @@ describe('Claude’s to-do list (ADR 0097)', () => {
     ],
   }
 
-  it('is written from what wants doing, each thing linked to its job, and ticked done', async () => {
-    const { app, asked } = await setup({ answer })
+  it('is written from what wants doing, and each thing is a task on the shared to-do list (ADR 0287)', async () => {
+    const { app, db, asked } = await setup({ answer })
     await ok(app, m('assistant.use', { on: true }), ...jobs)
     expect((await app.inject({ url: '/api/assistant/todo' })).json()).toEqual({ list: null })
     const made = await app.inject({ method: 'POST', url: '/api/assistant/todo' })
@@ -161,11 +161,31 @@ describe('Claude’s to-do list (ADR 0097)', () => {
     expect(facts.enquiriesWithNoQuoteSent).toMatchObject([{ jobId: 'launch', job: 'Harbour launch', quote: 'none yet' }])
     expect(facts.quotesWaitingForAnAnswer).toMatchObject([{ jobId: 'gala', sentOn: addDays(today, -9), total: '€1230.00' }])
     expect(facts.notesOfJobsComingUp).toMatchObject([{ jobId: 'launch', notes: 'Client wants the quote by Friday.' }])
+    expect(facts.alreadyOnTheList).toEqual([])
 
-    const done = await app.inject({ method: 'POST', url: '/api/assistant/todo/done', payload: { listId: list.id, key: '1', done: true } })
-    expect(done.json().list.items[0].doneAt).toEqual(expect.any(String))
-    expect((await app.inject({ url: '/api/assistant/todo' })).json().list.items[0].doneAt).toEqual(expect.any(String))
-    expect((await app.inject({ method: 'POST', url: '/api/assistant/todo/done', payload: { listId: 999, key: '1', done: true } })).statusCode).toBe(404)
+    const tasks = async () =>
+      (await db.query<{ id: string; title: string; raised: string; note: string; project_id: string | null; opens: string; due: string; owner_id: string | null }>(
+        `SELECT id, title, raised, note, project_id, opens, to_char(due_on, 'YYYY-MM-DD') AS due, owner_id FROM tasks ORDER BY id`
+      )).rows
+    expect(await tasks()).toMatchObject([
+      { id: `follow-${list.id}-1`, title: 'Chase the Autumn gala quote', raised: 'follow-up', note: 'Sent nine days ago and not answered.', project_id: 'gala', opens: 'quote', due: today },
+      { id: `follow-${list.id}-2`, title: 'Ring the Nissan people', project_id: null, opens: 'job' },
+    ])
+    const { rows: by } = await db.query<{ device: string }>(`SELECT DISTINCT device FROM mutations WHERE name = 'task.raise'`)
+    expect(by).toEqual([{ device: 'Claude, from its morning look' }])
+
+    // Someone takes one up. The next list leaves it where it is, tells Claude so, and takes away the one nobody took.
+    await ok(app, m('person.upsert', { id: 'sean', name: 'Sean Walsh', kind: 'staff', email: 'sean@sessionhire.com', phone: '+353871234567', skills: [], dayRateCents: null, notes: '' } as never), m('task.give', { id: `follow-${list.id}-1`, ownerId: 'sean' }))
+    const next = (await app.inject({ method: 'POST', url: '/api/assistant/todo' })).json().list as TodoList
+    const told = JSON.parse(asked[1]!.user.replace(/^<facts>\n|\n<\/facts>$/g, ''))
+    expect(told.alreadyOnTheList).toEqual([{ jobId: 'gala', title: 'Chase the Autumn gala quote' }])
+    // Claude wrote the same two again: the one already there isn't doubled.
+    expect((await tasks()).map((t) => [t.id, t.owner_id])).toEqual([
+      [`follow-${list.id}-1`, 'sean'],
+      [`follow-${next.id}-2`, null],
+    ])
+    // Ticking is the list's own now.
+    expect((await app.inject({ method: 'POST', url: '/api/assistant/todo/done', payload: { listId: list.id, key: '1', done: true } })).statusCode).toBe(404)
   })
 
   it('is turned down while Claude is off, like the rest', async () => {

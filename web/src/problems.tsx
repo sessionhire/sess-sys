@@ -381,6 +381,10 @@ function describer(view: View): (m: Mutation) => string {
         return a.done ? `Tick off ${task(a.id)}` : `Mark ${task(a.id)} not done`
       case 'task.remove':
         return `Remove ${task(a.id)} from the to-do list`
+      case 'task.raise':
+        return `Put “${typeof a.title === 'string' && a.title.trim() ? a.title.trim() : 'a task'}” on the to-do list`
+      case 'task.answer':
+        return `Save the answer to ${task(a.id)}`
       case 'jobPhoto.save':
         return `Change what a photo of ${photoJob(a.id)} says`
       case 'jobPhoto.remove':

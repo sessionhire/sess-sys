@@ -3,6 +3,23 @@
 Newest first. Each entry says what changed, what was checked, and what is
 waiting on someone.
 
+## 13 December 2026: Claude's questions and follow-ups as tasks (the shared to-do list, step 2 of 6)
+
+What Claude raises is on Home › To do as tasks
+([ADR 0287](adr/0287-claudes-questions-and-follow-ups-as-tasks.md)). Each thing it would ask
+a client after reading their email is a task about that job with an answer box, on the list
+and on the job's quote; saving the answer ticks it, keeps it with the job, and Claude is
+shown it on its next reading of the thread. Each morning's things to follow up are tasks
+too, and the next morning takes away the ones nobody took up. They go to the office and the
+directors and to whoever is given one. Claude's To do card is gone from Home and
+Notifications.
+
+Checked: server tests for raising and answering by role, the mailbox putting questions on
+the list, hearing answers and dropping what it no longer asks, and the morning look; the
+parity cases for the two new changes; a browser test on a phone of answering on the quote
+and of the morning look on the list. Colly said to carry on through the steps without
+stopping, so steps 3 to 6 follow.
+
 ## 13 December 2026: the shared to-do list (step 1 of 6: the list)
 
 Home has a second page, **To do**: one list of what wants doing, worked out on each device
