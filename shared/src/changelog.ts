@@ -32,7 +32,7 @@ export const CHANGELOG: readonly Release[] = [
     date: '2026-12-13',
     title: "Home: the three views keep still",
     what: "Moving between Overview, To do and Plan the work on Home no longer shifts the screen. The title and the Views row now sit in the same place on all three; the greeting, the search on To do and the week's summary on Plan the work are under the Views row instead of over it.",
-    prs: [0],
+    prs: [636],
   },
   {
     version: '1.369.0',
