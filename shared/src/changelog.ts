@@ -32,7 +32,7 @@ export const CHANGELOG: readonly Release[] = [
     date: '2026-12-13',
     title: "To do: dismiss a task that doesn't need doing",
     what: "The office and the directors can now dismiss a task nobody needs to do, from More on its row on Home, To do. It goes from everyone's list, the counts and the planner without being ticked. Undo is under the list straight after, and Dismissed at the foot of the list keeps each one with a Bring back button. It works for tasks someone wrote, Claude's, and the ones the app works out; for those it covers that one time only, so next month's test round still comes up. A job's own task dismissed leaves the list but stays on the job.",
-    prs: [0],
+    prs: [635],
     adrs: [292],
   },
   {
