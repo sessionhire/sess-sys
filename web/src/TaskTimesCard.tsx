@@ -1,4 +1,4 @@
-import { DAY_CHOICES, eachWords, minutesWords, MOST_TASK_MINUTES, TIME_KINDS, usualMinutes, type OfficeView, type PersonView, type TaskTimes, type WorkDay } from '@sh/shared'
+import { DAY_CHOICES, eachWords, minutesWords, MOST_TASK_MINUTES, TIME_KINDS, usualMinutes, type OfficeView, type PersonView, type PickLearnt, type TaskTimes, type WorkDay } from '@sh/shared'
 import { useState, type FormEvent } from 'react'
 import { Refusal, useAct } from './act.tsx'
 import { Pending } from './StatusPill.tsx'
@@ -12,7 +12,7 @@ import { client } from './sync.ts'
  * takes, so most estimates are never typed. Only what the office changes is
  * kept; the rest follow the app's own.
  */
-export function TaskTimesCard({ office }: { office: OfficeView }) {
+export function TaskTimesCard({ office, learnt }: { office: OfficeView; learnt?: PickLearnt }) {
   const [editing, setEditing] = useState<Record<string, string> | null>(null)
   const { run, error, refuse } = useAct()
   const times = office.taskTimes
@@ -28,6 +28,16 @@ export function TaskTimesCard({ office }: { office: OfficeView }) {
     }
     setEditing(null)
     void run(() => client.mutate('todo.times', { times: changed }))
+  }
+  // What picks have really taken (ADR 0291), from the times items were scanned out. The office takes it or leaves it.
+  const pick = TIME_KINDS.find((k) => k.key === 'step.prep')!
+  const pickNow = usualMinutes(times, 'step.prep')
+  const useLearnt = () => {
+    if (!learnt) return
+    const next: TaskTimes = { ...times }
+    if (learnt.suggest === pick.minutes) delete next['step.prep']
+    else next['step.prep'] = learnt.suggest
+    void run(() => client.mutate('todo.times', { times: next }))
   }
   return (
     <section className="card task-times" aria-label="How long tasks take">
@@ -80,6 +90,25 @@ export function TaskTimesCard({ office }: { office: OfficeView }) {
           <button type="button" onClick={start}>
             Change times
           </button>
+          <div className="task-times-learnt" role="group" aria-label="What picks have taken">
+            <h3>What picks have taken</h3>
+            {learnt ? (
+              <>
+                <p>
+                  The last {learnt.picks} picks took about <b>{learnt.perLine} min a kit line</b>, going by the times items were scanned out. Breaks of more than 20 minutes aren't counted.
+                </p>
+                {learnt.suggest === pickNow ? (
+                  <p className="hint">That is the usual time for "{pick.label}" now.</p>
+                ) : (
+                  <button type="button" onClick={useLearnt}>
+                    Use {learnt.suggest} min a kit line
+                  </button>
+                )}
+              </>
+            ) : (
+              <p className="hint">Nothing to go on yet. Once three picks of five products or more have been scanned out, this says how long a kit line really takes.</p>
+            )}
+          </div>
         </>
       )}
       <Refusal error={error} />

@@ -7,6 +7,10 @@ import {
   kindMinutes,
   listed,
   minutesWords,
+  nextRepeat,
+  TASK_REPEAT_LABELS,
+  TASK_REPEATS,
+  type TaskRepeat,
   newId,
   plural,
   STOPPED,
@@ -486,10 +490,13 @@ function Row({
       onSaid(ownerId === null ? 'Nobody has it now.' : ownerId === me?.id ? 'Yours now. It is on Mine.' : `Given to ${to ? firstName(to) : 'them'}.`)
     })
   const tick = (done: boolean) =>
-    void run(() => client.mutate('task.done', { id: row.id, done, by })).then((ok) => {
+    void run(() => client.mutate('task.done', { id: row.id, done, on: today, by })).then((ok) => {
       if (!ok) return
       onTicked()
-      onSaid(done ? 'Ticked off. Undo is on its row.' : 'Not done again.')
+      // One that comes round again (ADR 0291) stays on the list, moved on to its next day.
+      const repeat = row.task?.repeat
+      if (repeat && done) return onSaid(`Done for this time. Next ${dayLabel(nextRepeat(row.task?.dueOn ?? null, repeat, today), today)}. Undo is on its row.`)
+      onSaid(done ? 'Ticked off. Undo is on its row.' : repeat ? 'Not done again, and back on its day.' : 'Not done again.')
     })
   const first = (on: boolean) =>
     void run(() => client.mutate('task.first', { id: row.id, first: on, by })).then((ok) => {
@@ -505,6 +512,13 @@ function Row({
       {row.line && <p>{row.line}</p>}
       {/* Said done from someone's own link (ADR 0290): the app closes it when the work is recorded. */}
       {row.saidDone && <p className="todo-said-done">{row.saidDone.by ? firstName(row.saidDone.by) : 'Whoever had it'} says this is done. Record it to close it.</p>}
+      {/* One that comes round again (ADR 0291): how often, and when it was last done. */}
+      {row.task?.repeat && !row.done && (
+        <p className="todo-repeat">
+          {TASK_REPEAT_LABELS[row.task.repeat]}
+          {row.task.lastDoneOn && row.task.lastDoneOn !== today ? ` · last done ${dayLabel(row.task.lastDoneOn, today)}` : ''}
+        </p>
+      )}
       {row.done ? (
         <p className="todo-why">Done</p>
       ) : (
@@ -565,6 +579,7 @@ function Row({
             )
           ) : (
             <>
+
               {mayGive ? (
                 <label className="todo-who" data-none={row.owner ? undefined : ''} data-you={mine ? '' : undefined}>
                   {row.owner ? <Avatar name={row.owner.name} src={photoOf(row.owner)} size="small" /> : <Icon name="person" />}
@@ -633,6 +648,15 @@ function Row({
           )}
         </div>
       </div>
+      {/* Today's tick of one that comes round again can be put back (ADR 0291); on its own line, so the row's words keep their width on a phone. */}
+      {mayTick && !row.done && row.task?.repeat && row.task.lastDoneOn === today && (
+        <p className="todo-undo">
+          Done for today.{' '}
+          <button type="button" className="link" aria-label={`Undo today's tick: ${row.title}`} onClick={() => tick(false)}>
+            Undo
+          </button>
+        </p>
+      )}
       <Refusal error={error} className="todo-refusal" />
       {opened && timing && (
         <div className="todo-detail">
@@ -787,6 +811,7 @@ function TaskForm({
   const [jobId, setJobId] = useState(task?.jobId ?? '')
   const [note, setNote] = useState(task?.note ?? '')
   const [minutes, setMinutes] = useState(task?.minutes ? String(task.minutes) : '')
+  const [repeat, setRepeat] = useState<TaskRepeat | ''>(task?.repeat ?? '')
   const usual = kindMinutes(view.office.taskTimes, task?.raised ?? 'written')
   const [removing, setRemoving] = useState(false)
   const { run, error, refuse } = useAct()
@@ -804,13 +829,14 @@ function TaskForm({
     e.preventDefault()
     if (!title.trim()) return refuse('Say what there is to do.')
     const id = task?.id ?? newId()
-    void run(() => client.mutate('task.save', { id, title, note, jobId: jobId || null, ownerId: ownerId || null, dueOn: dueOn || null, minutes: minutes ? Number(minutes) : null, by: me?.id ?? null })).then((ok) => {
+    void run(() => client.mutate('task.save', { id, title, note, jobId: jobId || null, ownerId: ownerId || null, dueOn: dueOn || null, minutes: minutes ? Number(minutes) : null, repeat: repeat || null, by: me?.id ?? null })).then((ok) => {
       if (!ok) return
       onSaved({ id, ownerId: ownerId || null })
       if (task) return
       setTitle('')
       setNote('')
       setMinutes('')
+      setRepeat('')
       what.current?.focus()
     })
   }
@@ -854,6 +880,21 @@ function TaskForm({
             ))}
         </select>
       </label>
+      {/* Claude's own are asked once; a written task can come round again (ADR 0291). */}
+      {!task?.raised && (
+        <label>
+          Repeats
+          <select value={repeat} onChange={(e) => setRepeat(e.target.value as TaskRepeat | '')}>
+            <option value="">No, done once</option>
+            {TASK_REPEATS.map((r) => (
+              <option key={r} value={r}>
+                {TASK_REPEAT_LABELS[r]}
+              </option>
+            ))}
+          </select>
+          {repeat && <small>Ticked, it moves on to its next day{dueOn ? '' : ', counted from the day it is ticked'}.</small>}
+        </label>
+      )}
       <label className="wide">
         Job, if it's about one
         <select value={jobId} onChange={(e) => setJobId(e.target.value)}>

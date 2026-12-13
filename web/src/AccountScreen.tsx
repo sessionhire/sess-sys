@@ -145,7 +145,7 @@ export function AccountScreen() {
     {
       key: 'todo',
       label: 'To do',
-      sections: [...maybe(settings, { key: 'times', label: 'How long tasks take', about: 'The usual time for each kind of task', body: <TaskTimesCard office={view.office} /> }), ...maybe(settings, { key: 'day', label: 'The working day', about: 'The hours each person has for tasks', body: <WorkDayCard office={view.office} staff={view.leave.staff} /> })],
+      sections: [...maybe(settings, { key: 'times', label: 'How long tasks take', about: 'The usual time for each kind of task', body: <TaskTimesCard office={view.office} learnt={view.moves.learntPick()} /> }), ...maybe(settings, { key: 'day', label: 'The working day', about: 'The hours each person has for tasks', body: <WorkDayCard office={view.office} staff={view.leave.staff} /> })],
     },
     {
       key: 'sees',

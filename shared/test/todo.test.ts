@@ -6,6 +6,7 @@ import type { Change, PullResponse, PushRequest, PushResponse } from '../src/pro
 import { stepId } from '../src/steps.ts'
 import { readingFor, readsTaskOf } from '../src/reading.ts'
 import type { Task } from '../src/tasks.ts'
+import { PLAIN_PRODUCT, type Asset, type Model } from '../src/stock.ts'
 import { MemoryStorage, SyncClient, type Transport } from '../src/sync/client.ts'
 import { kindMinutes, minutesWords } from '../src/task-times.ts'
 import { byNeed, neededWords, TODO_DONE_SHOWN_MS, todoBand, todoDueCount, todoRows, todoWhose } from '../src/sync/todo.ts'
@@ -275,5 +276,49 @@ describe('the to-do list', () => {
     // Staff on a job's warehouse day are in the warehouse; on its show they're the job's.
     expect(cell('cian', day(1))).toMatchObject({ off: null, room: 480 })
     expect(cell('cian', day(2))).toMatchObject({ off: 'On Tay Launch', room: 0 })
+  })
+
+  it('moves a repeating task on to its next day when ticked, off the plan, and puts the tick back (ADR 0291)', async () => {
+    const { server, phone } = await company()
+    server.give('task', task('bins', 'Put the bins out', { ownerId: 'ana', dueOn: day(-1), planOn: today, repeat: 'week' }))
+    await phone.sync()
+    const me = phone.view().crew.people.find((p) => p.id === 'ana')
+    const row = () => todoRows(phone.view(), today, { me, ...all }, NOW.getTime()).find((r) => r.id === 'bins')!
+    expect(row()).toMatchObject({ band: 'late', planOn: today, done: false })
+    await phone.mutate('task.done', { id: 'bins', done: true, on: today, by: 'ana' })
+    // Not done for good: wanted a week after the day it was wanted, and to be planned again.
+    expect(row()).toMatchObject({ done: false, neededBy: day(6), planOn: null, band: 'later', pending: true })
+    expect(phone.view().tasks.byId('bins')).toMatchObject({ doneAt: null, lastDoneOn: today, lastDueOn: day(-1) })
+    await phone.mutate('task.done', { id: 'bins', done: false, on: today, by: 'ana' })
+    expect(phone.view().tasks.byId('bins')).toMatchObject({ dueOn: day(-1), lastDoneOn: null, lastDueOn: null })
+    expect(row()).toMatchObject({ band: 'late' })
+    // Written as repeating from the form; an older app's save, with no word on it, leaves it as it is.
+    await phone.mutate('task.save', { id: 'tidy', title: 'Tidy the cable wall', note: '', jobId: null, ownerId: null, dueOn: null, repeat: 'month', by: 'ana' })
+    await phone.mutate('task.save', { id: 'tidy', title: 'Tidy the cable wall', note: '', jobId: null, ownerId: null, dueOn: null, by: 'ana' })
+    expect(phone.view().tasks.byId('tidy')).toMatchObject({ repeat: 'month' })
+    await phone.mutate('task.done', { id: 'tidy', done: true, on: today, by: 'ana' })
+    expect(phone.view().tasks.byId('tidy')).toMatchObject({ dueOn: '2026-11-20', lastDoneOn: today, lastDueOn: null })
+  })
+
+  it("pulls a round of tests forward when the kit goes out on a job before it's due (ADR 0291)", async () => {
+    const { server, phone } = await company()
+    const model: Model = { ...PLAIN_PRODUCT, aliases: [], id: 'motor', name: 'CM Lodestar 1 t', department: 'rigging', category: '', tracking: 'serialised', isCase: false, valueCents: null, notes: '', patMonths: 12, liftingMonths: null, mistake: false }
+    const asset = (id: string): Asset => ({ id, modelId: 'motor', number: `SH-${id.padStart(6, '0')}`, formerNumbers: [], serial: '', oldNumber: '', patDue: null, placeId: null, caseId: null, status: 'active', retiredReason: null, retiredNote: null, notes: '' }) as Asset
+    server.give('model', model)
+    for (const id of ['1', '2']) {
+      server.give('asset', asset(id))
+      // Tested a year ago less twenty days: due in twenty days.
+      server.give('inspection', { id: `t${id}`, assetId: id, kind: 'pat', passed: true, at: '2025-11-09T12:00:00.000Z', by: 'Test Co', note: '' })
+    }
+    await phone.sync()
+    const me = phone.view().crew.people.find((p) => p.id === 'ana')
+    const round = () => todoRows(phone.view(), today, { me, ...all }, NOW.getTime()).find((r) => r.id.startsWith('test.pat.motor'))!
+    expect(round()).toMatchObject({ title: 'PAT 2 × CM Lodestar 1 t', neededBy: '2026-11-09' })
+    // Booked on a job out for a month from day 14: the test falls due while it's away, so it wants doing the day before the kit is held for it (kit is held from the day before a job).
+    job(server, 'tour', 'Winter Tour', 'confirmed', [14, 40])
+    server.give('kitLine', { id: 'tour-motor', projectId: 'tour', phaseId: null, modelId: 'motor', qty: 2, subhireQty: 0, supplier: '', notes: '' })
+    await phone.sync()
+    expect(round()).toMatchObject({ neededBy: day(12) })
+    expect(round().why).toContain("Goes out on Winter Tour before it's due")
   })
 })

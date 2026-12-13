@@ -1066,6 +1066,8 @@ body:has(.foot-dock:not(:empty)) .toaster { inset-block-end: calc(76px + 112px +
 .task-times .task-time-list, .task-times .task-time-rows { list-style: none; margin: 0 0 var(--ds-space-3); padding: 0; display: grid; gap: var(--ds-space-1); max-width: 34rem; }
 .task-times .task-time-list li, .task-times .task-time-rows label { display: flex; align-items: center; justify-content: space-between; gap: var(--ds-space-3); min-height: 44px; border-block-end: 1px solid var(--line); }
 .task-times .task-time-list b { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.task-times .task-times-learnt { display: grid; gap: var(--ds-space-2); justify-items: start; max-width: 34rem; margin-block-start: var(--ds-space-4); padding-block-start: var(--ds-space-3); border-block-start: 1px solid var(--line); }
+.task-times .task-times-learnt h3, .task-times .task-times-learnt p { margin: 0; }
 .task-times .task-time-field { display: inline-flex; align-items: center; gap: var(--ds-space-2); flex: none; }
 .task-times .task-time-field input { width: 5rem; text-align: end; }
 .task-times .task-time-field small { color: var(--muted); font-size: var(--text-hint); min-width: 6.5rem; }

@@ -1,4 +1,4 @@
-import { ERASED_REFUSAL, HOLDING, isAutoTaskId, stepOwnerRefusal, TASK_CLAUDES, TASK_FIRST_NOT_YOURS, TASK_GONE, TASK_LINK_NOT_YOURS, taskFreelancerRefusal, irishToday, TASK_NO_ANSWER, TASK_NOT_YOURS, TASK_ON_ITS_JOB, TASK_PLAN_NOT_YOURS, TASK_WORKED_OUT, type CommandArgs, type Task } from '@sh/shared'
+import { nextRepeat, tickDay, ERASED_REFUSAL, HOLDING, isAutoTaskId, stepOwnerRefusal, TASK_CLAUDES, TASK_FIRST_NOT_YOURS, TASK_GONE, TASK_LINK_NOT_YOURS, taskFreelancerRefusal, irishToday, TASK_NO_ANSWER, TASK_NOT_YOURS, TASK_ON_ITS_JOB, TASK_PLAN_NOT_YOURS, TASK_WORKED_OUT, type CommandArgs, type Task } from '@sh/shared'
 import { getPerson, personByEmail } from '../crew/store.ts'
 import { readErasure } from '../erasure/places.ts'
 import { emit, emitRemoved, Refused, type Ctx } from '../kernel.ts'
@@ -76,9 +76,10 @@ export const taskHandlers: { [N in Name]: Handler<N> } = {
     if (a.ownerId && a.ownerId !== was?.ownerId) await checkOwner(ctx, a.ownerId)
     await ctx.tx.query(
       // How long it takes is changed only when the device says: an older version of the app doesn't send it.
-      `INSERT INTO tasks (id, kind, title, note, project_id, owner_id, due_on, made_by, minutes) VALUES ($1, 'hand', $2, $3, $4, $5, $6, $7, $8)
-       ON CONFLICT (id) DO UPDATE SET title = $2, note = $3, project_id = $4, owner_id = $5, due_on = $6, minutes = CASE WHEN $9 THEN $8 ELSE tasks.minutes END`,
-      [a.id, a.title, a.note, a.jobId, a.ownerId, a.dueOn, me, a.minutes ?? null, a.minutes !== undefined],
+      `INSERT INTO tasks (id, kind, title, note, project_id, owner_id, due_on, made_by, minutes, repeat) VALUES ($1, 'hand', $2, $3, $4, $5, $6, $7, $8, $10)
+       ON CONFLICT (id) DO UPDATE SET title = $2, note = $3, project_id = $4, owner_id = $5, due_on = $6, minutes = CASE WHEN $9 THEN $8 ELSE tasks.minutes END,
+         repeat = CASE WHEN $11 THEN $10 ELSE tasks.repeat END`,
+      [a.id, a.title, a.note, a.jobId, a.ownerId, a.dueOn, me, a.minutes ?? null, a.minutes !== undefined, a.repeat ?? null, a.repeat !== undefined],
     )
     await emit(ctx, 'task', a.id, await getTask(ctx.tx, a.id))
   },
@@ -162,6 +163,14 @@ export const taskHandlers: { [N in Name]: Handler<N> } = {
     if (ctx.via === 'link' && !(me && was.ownerId === me)) throw new Refused({ code: 'forbidden', message: TASK_LINK_NOT_YOURS })
     if (was.kind !== 'hand' && ctx.via !== 'link' && a.done) throw new Refused({ code: 'conflict', message: TASK_WORKED_OUT })
     if (ctx.role === 'crew' && !theirs(was, me)) throw new Refused({ code: 'forbidden', message: TASK_NOT_YOURS })
+    // A repeating task (ADR 0291) moves on to its next day and comes off the plan; not done again puts the last tick back.
+    if (was.kind === 'hand' && was.repeat && !was.doneAt) {
+      const on = tickDay(a.on, new Date())
+      if (a.done) await ctx.tx.query('UPDATE tasks SET due_on = $2, last_due_on = $3, last_done_on = $4, plan_on = NULL WHERE id = $1', [a.id, nextRepeat(was.dueOn, was.repeat, on), was.dueOn, on])
+      else if (was.lastDoneOn) await ctx.tx.query('UPDATE tasks SET due_on = last_due_on, last_due_on = NULL, last_done_on = NULL WHERE id = $1', [a.id])
+      await emit(ctx, 'task', a.id, await getTask(ctx.tx, a.id))
+      return
+    }
     // Ticked again is the same tick: when and by whom stay as they were.
     if (a.done && !was.doneAt) await ctx.tx.query('UPDATE tasks SET done_at = now(), done_by = $2 WHERE id = $1', [a.id, me])
     else if (!a.done && was.doneAt) await ctx.tx.query('UPDATE tasks SET done_at = NULL, done_by = NULL WHERE id = $1', [a.id])

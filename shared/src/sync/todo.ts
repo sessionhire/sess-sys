@@ -403,17 +403,32 @@ export function todoRows(view: View, today: string, { me, can }: TodoFor, now = 
     }
 
     // Tests in rounds: one row for a product's items of one kind falling due together, never a row an item.
-    const rounds = new Map<string, { kind: InspectionKind; name: string; stopped: boolean; items: number; due: string | undefined }>()
+    // A round is pulled forward when its product is booked on a confirmed job that will still be out on the day the test
+    // falls due (ADR 0291): it wants doing before the kit leaves, as it can't be tested on a show.
+    const leaves = (modelId: string | undefined, due: string | undefined) => {
+      if (!modelId || !due) return undefined
+      let first: { day: string; job: string } | undefined
+      for (const l of view.kit.byModel.get(modelId) ?? []) {
+        const span = l.held ?? l.span
+        if (!l.job || !span || l.job.status !== 'confirmed' || span.start < today || span.start > due || span.end < due) continue
+        const day = addDays(span.start, -1) < today ? today : addDays(span.start, -1)
+        if (!first || day < first.day) first = { day, job: l.job.name }
+      }
+      return first
+    }
+    const rounds = new Map<string, { kind: InspectionKind; name: string; modelId: string | undefined; stopped: boolean; items: number; due: string | undefined }>()
     for (const d of [...lists['cant-go'], ...lists['tests-soon']]) {
       const stopped = d.state !== 'soon'
       const model = d.asset.model
       const key = `test.${d.kind}.${model?.id ?? d.asset.id}.${stopped ? 'now' : (d.due ?? today).slice(0, 7)}`
-      const r = rounds.get(key) ?? { kind: d.kind, name: model?.name ?? 'kit', stopped, items: 0, due: undefined }
+      const r = rounds.get(key) ?? { kind: d.kind, name: model?.name ?? 'kit', modelId: model?.id, stopped, items: 0, due: undefined }
       r.items += 1
       if (d.due && (!r.due || d.due < r.due)) r.due = d.due
       rounds.set(key, r)
     }
-    for (const [id, r] of rounds)
+    for (const [id, r] of rounds) {
+      const out = r.stopped ? undefined : leaves(r.modelId, r.due)
+      const sooner = out && r.due && out.day < r.due ? out : undefined
       add({
         id,
         time: 'test',
@@ -422,12 +437,13 @@ export function todoRows(view: View, today: string, { me, can }: TodoFor, now = 
         about: 'tests',
         title: `${INSPECTION_NAMES[r.kind]} ${r.items} × ${r.name}`,
         line: '',
-        why: r.stopped ? "Can't go out until tested" : r.due ? `Due ${dayLabel(r.due, today)}` : '',
+        why: r.stopped ? "Can't go out until tested" : sooner ? `Goes out on ${sooner.job} before it's due ${dayLabel(r.due!, today)}` : r.due ? `Due ${dayLabel(r.due, today)}` : '',
         href: '#stock/testing',
         part: r.stopped ? STANDING_HEADINGS['cant-go'] : STANDING_HEADINGS['tests-soon'],
-        neededBy: r.stopped ? today : (r.due ?? null),
+        neededBy: r.stopped ? today : (sooner?.day ?? r.due ?? null),
         stops: r.stopped,
       })
+    }
 
     for (const r of lists.vehicles) {
       const road = r.ranOut && r.kind !== 'service'
