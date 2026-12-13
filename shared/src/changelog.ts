@@ -32,7 +32,7 @@ export const CHANGELOG: readonly Release[] = [
     date: '2026-12-13',
     title: 'To do: tasks that repeat, tests before kit leaves, and what picks really take',
     what: "A task you write can now repeat: every day, week, two weeks or month. Tick it and it is done for this time, moves on to its next day and stays with whoever has it, to be planned again; Undo is on its row for the rest of the day. A round of tests is now wanted before the kit goes out when the job will still be away on the day the test runs out, and says so. Under Admin, Company, How long tasks take, the app now says how long a kit line has really taken over the latest picks, going by the times items were scanned out, with a button to use that as the usual time. It is about the job, never about who scanned.",
-    prs: [0],
+    prs: [634],
     adrs: [291],
   },
   {
