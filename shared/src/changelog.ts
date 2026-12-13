@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.366.0',
+    date: '2026-12-13',
+    title: 'To do: plan the work, people by days',
+    what: "Home has a new page for the office, the heads and the directors: Plan the work. It shows the week with people down the side and days across. Press a task to pick it up, then press the day it goes on: it is given to that person and planned for that day in one go. Each day says how much is on it against the hours that person has, turns burnt orange when it is over, and says when someone is away, on a job, or it is a weekend or a public holiday. The To do list shows the day each task is planned for, and whoever is given a task or has one planned sees it in their bell. A task planned for a day that passes without being done goes back under To plan. The usual working day is 8 hours; change it, or one person's, under Admin, Company, The working day. Staff crew can plan their own tasks from a task's More menu. On a phone the week is shown a day at a time.",
+    prs: [0],
+    adrs: [289],
+  },
+  {
     version: '1.365.0',
     date: '2026-12-13',
     title: 'To do: how long each task takes',

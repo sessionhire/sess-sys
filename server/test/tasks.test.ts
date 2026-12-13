@@ -1,4 +1,4 @@
-import { CLAUDE_CLIENT, newId, TASK_CLAUDES, TASK_FIRST_NOT_YOURS, TASK_NO_ANSWER, TASK_NOT_YOURS, TASK_ON_ITS_JOB, TASK_WORKED_OUT } from '@sh/shared'
+import { CLAUDE_CLIENT, newId, TASK_CLAUDES, TASK_FIRST_NOT_YOURS, TASK_NO_ANSWER, TASK_NOT_YOURS, TASK_ON_ITS_JOB, TASK_PLAN_NOT_YOURS, TASK_WORKED_OUT, dayLabel, irishToday, type NoticesPage } from '@sh/shared'
 import type { FastifyInstance } from 'fastify'
 import { describe, expect, it } from 'vitest'
 import { day } from './company.ts'
@@ -177,5 +177,49 @@ describe('the to-do list', () => {
     expect(await colly.send('todo.times', { times: { written: 20, 'step.prep': 4 } })).toMatchObject({ status: 'applied' })
     expect(await colly.record('setting', 'todo')).toMatchObject({ taskTimes: { written: 20, 'step.prep': 4 } })
     expect(await colly.send('todo.times', { times: { nonsense: 20 } })).toMatchObject({ status: 'rejected', reason: { message: 'That is not a kind of task.' } })
+  })
+  it('plans a task for a day, gives it with the plan, and tells whoever has it in their bell (ADR 0289)', async () => {
+    const { app, colly, sean, aoife } = await company()
+    const bell = async (who: { cookies: Record<string, string> }) => ((await app.inject({ url: '/api/notices', cookies: who.cookies })).json() as NoticesPage).notices.filter((n) => n.about.entity === 'task').map((n) => n.said ?? n.what)
+    expect(await colly.send('task.save', task('t1'))).toMatchObject({ status: 'applied' })
+    // Put on Sean's day: his, and planned, in one change.
+    expect(await colly.send('task.plan', { id: 't1', planOn: day(2), ownerId: 'sean', said: 'Something else' })).toMatchObject({ status: 'applied' })
+    expect(await colly.record('task', 't1')).toMatchObject({ ownerId: 'sean', planOn: day(2), title: 'Order haze fluid' })
+    expect(await bell(sean)).toEqual([`Yours now: Order haze fluid, planned for ${dayLabel(day(2), irishToday())}`])
+    // Moved to another day, it stays his.
+    expect(await colly.send('task.plan', { id: 't1', planOn: day(3) })).toMatchObject({ status: 'applied' })
+    expect(await colly.record('task', 't1')).toMatchObject({ ownerId: 'sean', planOn: day(3) })
+    expect((await bell(sean))[0]).toBe(`Planned for ${dayLabel(day(3), irishToday())}: Order haze fluid`)
+    // His own day is his to change, and never news to him.
+    expect(await sean.send('task.plan', { id: 't1', planOn: day(4) })).toMatchObject({ status: 'applied' })
+    expect(await bell(sean)).toHaveLength(2)
+    expect(await aoife.send('task.plan', { id: 't1', planOn: day(1) })).toMatchObject({ status: 'rejected', reason: { message: TASK_PLAN_NOT_YOURS } })
+    expect(await sean.send('task.plan', { id: 't1', planOn: day(1), ownerId: 'aoife' })).toMatchObject({ status: 'rejected', reason: { message: TASK_PLAN_NOT_YOURS } })
+    expect(await colly.send('task.plan', { id: 't1', planOn: null })).toMatchObject({ status: 'applied' })
+    expect(await colly.record('task', 't1')).toMatchObject({ ownerId: 'sean', planOn: null })
+    expect((await bell(sean))[0]).toBe('Off the plan: Order haze fluid')
+
+    // A worked-out task keeps what it was called when planned, so the bell can say it; staff crew take one nobody has with a day.
+    expect(await aoife.send('task.plan', { id: 'fault.f1', planOn: day(1), ownerId: 'aoife', said: 'Fix 2 × SM58' })).toMatchObject({ status: 'applied' })
+    expect(await colly.record('task', 'fault.f1')).toMatchObject({ kind: 'auto', ownerId: 'aoife', planOn: day(1), title: 'Fix 2 × SM58' })
+    expect(await colly.send('task.give', { id: 'fault.f1', ownerId: 'sean', said: 'Fix 2 × SM58' })).toMatchObject({ status: 'applied' })
+    expect((await bell(sean))[0]).toBe(`Yours now: Fix 2 × SM58, planned for ${dayLabel(day(1), irishToday())}`)
+    expect((await bell(aoife))[0]).toBe('Fix 2 × SM58 is with Sean Walsh now')
+
+    // A job's own task is given on its job; here it takes only its day, and whoever has it on the job hears.
+    expect(await colly.send('task.plan', { id: 'step.gala.prep', planOn: day(2), ownerId: 'sean' })).toMatchObject({ status: 'rejected', reason: { message: TASK_ON_ITS_JOB } })
+    expect(await colly.send('jobStep.set', { projectId: 'gala', step: 'prep', ownerId: 'aoife' })).toMatchObject({ status: 'applied' })
+    expect(await colly.send('task.plan', { id: 'step.gala.prep', planOn: day(2), said: 'Pick Autumn Gala' })).toMatchObject({ status: 'applied' })
+    expect(await colly.record('task', 'step.gala.prep')).toMatchObject({ kind: 'auto', ownerId: null, planOn: day(2) })
+    expect((await bell(aoife))[0]).toBe(`Planned for ${dayLabel(day(2), irishToday())}: Pick Autumn Gala`)
+    expect(await sean.send('task.plan', { id: 'step.gala.prep', planOn: day(3) })).toMatchObject({ status: 'rejected', reason: { message: TASK_PLAN_NOT_YOURS } })
+    expect(await aoife.send('task.plan', { id: 'step.gala.prep', planOn: day(3) })).toMatchObject({ status: 'applied' })
+    expect(await colly.send('task.plan', { id: 'nothing-like-it', planOn: day(1) })).toMatchObject({ status: 'rejected' })
+
+    // The working day is the office's and the directors'.
+    expect(await sean.send('todo.hours', { minutes: 450, people: {} })).toMatchObject({ status: 'rejected' })
+    expect(await colly.send('todo.hours', { minutes: 450, people: { sean: 240, aoife: 0 } })).toMatchObject({ status: 'applied' })
+    expect(await colly.record('setting', 'todo')).toMatchObject({ workDay: { minutes: 450, people: { sean: 240, aoife: 0 } } })
+    expect(await colly.send('todo.hours', { minutes: 2000, people: {} })).toMatchObject({ status: 'rejected' })
   })
 })

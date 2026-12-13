@@ -3,6 +3,21 @@
 Newest first. Each entry says what changed, what was checked, and what is
 waiting on someone.
 
+## 13 December 2026: plan the work (the shared to-do list, step 4 of 6)
+
+Home › Plan the work ([ADR 0289](adr/0289-plan-the-work.md)): the to-do list as people down
+the side and the week's days across, for the office, the heads and the directors. A task is
+picked up with a press and put on someone's day, which gives it to them; each day says what's
+on it against the hours its person has, and why they have none (weekend, holiday, away, on a
+job). The list says the day a row is planned for, the bell tells whoever has it, and the
+office sets the working day under Admin › Company. On a phone the week is a day at a time.
+
+Checked: shared and server tests for the plan, the bell's words, the two new changes by role
+and the parity cases; a browser test of planning a task at a desk and taking it off the plan
+on a phone.
+
+Waiting on Colly: whether 8 hours is the right usual day, and whose differs.
+
 ## 13 December 2026: how long tasks take (the shared to-do list, step 3 of 6)
 
 Every row on Home › To do has an estimate in minutes

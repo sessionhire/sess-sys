@@ -26,8 +26,14 @@ import { taskMinutes } from './task-times.ts'
  * client said, written by whoever asked, kept with the job and read by
  * Claude the next time mail comes on the thread.
  *
- * Nothing here contacts anyone: a task given to someone is on their list
- * the next time they look.
+ * Whoever shares the work out plans it (ADR 0289): a task is put on a
+ * person's day, which is kept here as the day it's planned for. The day
+ * it's wanted by stays what it was: the plan is when someone means to do
+ * it, and a planned day gone by with the task still open puts it back to
+ * be planned again.
+ *
+ * Nothing here contacts anyone outside the app: a task given to someone is
+ * on their list the next time they look, and in their bell.
  */
 
 export const TASK_TITLE_LENGTH = 200
@@ -76,6 +82,8 @@ export interface Task {
   ownerId: string | null
   /** The day it's wanted by, if one was set. */
   dueOn: string | null
+  /** The day someone means to do it, when it's been planned (ADR 0289). Absent on a copy from before then. */
+  planOn?: string | null
   /** Marked to do first by whoever plans the work. */
   first: boolean
   doneAt: string | null
@@ -92,6 +100,11 @@ export const TASK_ENTITY_NAMES = ['task'] as const
 
 const id = z.string().min(1).max(TASK_ID_LENGTH)
 const person = z.string().min(1).max(64)
+/**
+ * What a worked-out task was called on the device that gave or planned it ("Fix 2 × SM58"), kept so the bell can say
+ * what is someone's now: the server can't work the words out. Never kept over a written task's own words.
+ */
+const said = z.string().trim().max(TASK_QUESTION_LENGTH)
 
 export const taskCommandSchemas = {
   /** A task someone writes, new or changed in full. Who made it is kept as first written. */
@@ -108,7 +121,13 @@ export const taskCommandSchemas = {
     by: person.nullable().optional(),
   }),
   /** Gives a task to someone, or to nobody. For a worked-out task this is the first thing kept about it. */
-  'task.give': z.object({ id, ownerId: person.nullable(), by: person.nullable().optional() }),
+  'task.give': z.object({ id, ownerId: person.nullable(), said: said.optional(), by: person.nullable().optional() }),
+  /**
+   * Puts a task on a day, or takes it off the plan (ADR 0289). With `ownerId` it's given to that person in the same
+   * change, as the planner does when a task is put on someone's day; a job's own task is given on its job, so it never
+   * carries one.
+   */
+  'task.plan': z.object({ id, planOn: day.nullable(), ownerId: person.nullable().optional(), said: said.optional(), by: person.nullable().optional() }),
   /** Marks a task to do first, or takes the mark off. */
   'task.first': z.object({ id, first: z.boolean(), by: person.nullable().optional() }),
   /** Says how long a task takes, or goes back to its kind's usual time (ADR 0288). For a worked-out task it can be the first thing kept. */
@@ -135,6 +154,7 @@ export const taskCommandSchemas = {
 /** The refusals, worded once for the server and the device. */
 export const TASK_NOT_YOURS = "Staff crew can change only a task that is theirs, or take one nobody has. Ask the office or a head of department."
 export const TASK_FIRST_NOT_YOURS = 'The office, the heads and the directors say what is done first.'
+export const TASK_PLAN_NOT_YOURS = 'Staff crew plan only their own tasks. Ask the office or a head of department.'
 export const TASK_GONE = 'That task is no longer on the list.'
 export const TASK_ON_ITS_JOB = "A job's own task is given to someone on the job, so the job and the list say the same."
 export const TASK_WORKED_OUT = "The app closes that one itself when the work is recorded, so it can't be ticked or changed by hand."

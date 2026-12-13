@@ -22,7 +22,8 @@ import { arrive } from '../arrival.ts'
 import { useAccess } from '../role.ts'
 import { Chart, type Series } from './Chart.tsx'
 import { Copying, STILL_ARRIVING, useCopying } from './copying.ts'
-import { HomeViews, TODO_HREF, TodoScreen } from './TodoScreen.tsx'
+import { PlanWorkScreen } from './PlanWork.tsx'
+import { HomeViews, PLAN_HREF, TODO_HREF, TodoScreen } from './TodoScreen.tsx'
 import { LongOverdue, splitStillOut, StillOutRow } from '../stock/StillOut.tsx'
 
 /**
@@ -69,7 +70,10 @@ const FOR: readonly [HomeFor, string][] = [
 export function HomeScreen() {
   const view = useView()
   // Home's other page, the shared to-do list (ADR 0286), along its row of views.
-  return useHash() === TODO_HREF ? <TodoScreen view={view} /> : <HomeOverview view={view} />
+  const hash = useHash()
+  // Its third, for whoever shares the work out (ADR 0289): the week, people by days.
+  if (hash === PLAN_HREF || hash.startsWith(`${PLAN_HREF}/`)) return <PlanWorkScreen view={view} />
+  return hash === TODO_HREF ? <TodoScreen view={view} /> : <HomeOverview view={view} />
 }
 
 function HomeOverview({ view }: { view: View }) {

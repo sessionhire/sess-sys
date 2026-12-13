@@ -1,4 +1,4 @@
-import { eachWords, MOST_TASK_MINUTES, TIME_KINDS, usualMinutes, type OfficeView, type TaskTimes } from '@sh/shared'
+import { DAY_CHOICES, eachWords, minutesWords, MOST_TASK_MINUTES, TIME_KINDS, usualMinutes, type OfficeView, type PersonView, type TaskTimes, type WorkDay } from '@sh/shared'
 import { useState, type FormEvent } from 'react'
 import { Refusal, useAct } from './act.tsx'
 import { Pending } from './StatusPill.tsx'
@@ -81,6 +81,64 @@ export function TaskTimesCard({ office }: { office: OfficeView }) {
             Change times
           </button>
         </>
+      )}
+      <Refusal error={error} />
+    </section>
+  )
+}
+
+/**
+ * The working day tasks are planned against (ADR 0289), for the office: the
+ * hours a member of staff has for the list on a weekday, and anyone whose
+ * day is shorter, longer, or who takes no tasks at all. Home › Plan the work
+ * measures each day against it. Saved as each choice is made.
+ */
+export function WorkDayCard({ office, staff }: { office: OfficeView; staff: readonly PersonView[] }) {
+  const { run, error } = useAct()
+  const day = office.workDay
+  const save = (next: WorkDay) => void run(() => client.mutate('todo.hours', next))
+  const setPerson = (id: string, value: string) => {
+    const people = { ...day.people }
+    if (value === '') delete people[id]
+    else people[id] = Number(value)
+    save({ minutes: day.minutes, people })
+  }
+  const choices = (also: number | undefined) => [...new Set([...DAY_CHOICES.filter((m) => m > 0), ...(also ? [also] : [])])].sort((a, b) => a - b)
+  return (
+    <section className="card task-times" aria-label="The working day">
+      <h2>
+        The working day <Pending pending={office.workDayPending} />
+      </h2>
+      <p className="hint">The hours someone has for tasks on a weekday. Home › Plan the work shows each day against it, and says when a day is over.</p>
+      <label>
+        The usual day
+        <select value={String(day.minutes)} onChange={(e) => save({ minutes: Number(e.target.value), people: day.people })}>
+          {choices(day.minutes).map((m) => (
+            <option key={m} value={m}>
+              {minutesWords(m)}
+            </option>
+          ))}
+        </select>
+      </label>
+      {staff.length > 0 && (
+        <ul className="plain task-time-rows">
+          {staff.map((p) => (
+            <li key={p.id}>
+              <label>
+                <span>{p.name}</span>
+                <select value={p.id in day.people ? String(day.people[p.id]) : ''} onChange={(e) => setPerson(p.id, e.target.value)} aria-label={`${p.name}'s day`}>
+                  <option value="">The usual, {minutesWords(day.minutes)}</option>
+                  {choices(day.people[p.id]).map((m) => (
+                    <option key={m} value={m}>
+                      {minutesWords(m)}
+                    </option>
+                  ))}
+                  <option value="0">Takes no tasks</option>
+                </select>
+              </label>
+            </li>
+          ))}
+        </ul>
       )}
       <Refusal error={error} />
     </section>

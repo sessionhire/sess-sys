@@ -225,6 +225,9 @@ function recordPlace({ entity, id }: { entity: string; id: string }, view: View)
       return '#crew/leave'
     case 'timesheet':
       return '#crew/timesheets'
+    // A task on the to-do list (ADR 0289): the list, where it's theirs.
+    case 'task':
+      return '#home/todo'
     // A job's step (ADR 0073): "<job>.<step>", opened on its job, whose steps are at the top.
     case 'jobStep':
       return job(id.slice(0, id.lastIndexOf('.')))

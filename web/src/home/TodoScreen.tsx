@@ -1,4 +1,5 @@
 import {
+  addDays,
   dayLabel,
   eachWords,
   firstName,
@@ -74,9 +75,10 @@ import './todo.css'
  */
 
 export const TODO_HREF = '#home/todo'
+export const PLAN_HREF = '#home/plan'
 
 /** Every row for whoever is looking, worked out again as the copy changes and as a ticked task's moment passes. */
-function useTodoRows(view: View, now?: number) {
+export function useTodoRows(view: View, now?: number) {
   const today = useToday()
   const access = useAccess()
   const { me } = useMe(view)
@@ -91,7 +93,7 @@ function useTodoRows(view: View, now?: number) {
  * Home's own row of pages: how things stand, and what there is to do, with how many of this person's are wanted today or
  * late. The same row on both, as every area's is (Views.tsx), in the sidebar on a desk.
  */
-export function HomeViews({ view, current }: { view: View; current: 'overview' | 'todo' }) {
+export function HomeViews({ view, current }: { view: View; current: 'overview' | 'todo' | 'plan' }) {
   const { rows, me, access } = useTodoRows(view)
   // The list is the staff's (the `steps` ability): a freelancer signed in has one Home, and no row to choose from.
   if (!access.can('steps')) return null
@@ -102,6 +104,8 @@ export function HomeViews({ view, current }: { view: View; current: 'overview' |
       pages={[
         { key: 'overview', href: '#home', label: 'Overview' },
         { key: 'todo', href: TODO_HREF, label: 'To do', count: todoDueCount(rows, me?.id) },
+        // Sharing the work out is the office's, the heads' and the directors' (ADR 0289).
+        ...(access.role !== 'crew' ? [{ key: 'plan', href: PLAN_HREF, label: 'Plan the work' }] : []),
       ]}
     />
   )
@@ -112,14 +116,14 @@ let keptWhose: TodoWhose | undefined
 
 const ABOUT_ICONS: Record<TodoAbout, IconName> = { jobs: 'calendar', crew: 'people', warehouse: 'warehouse', tests: 'inspection', vans: 'van', written: 'edit', claude: 'mail' }
 
-const SORTS: readonly ListSort<TodoRow>[] = [
+export const TODO_SORTS: readonly ListSort<TodoRow>[] = [
   // The list's own order (byNeed), which todoRows has already put them in.
   { key: 'need', label: "When it's needed", compare: () => 0 },
   { key: 'job', label: 'Job, soonest first', compare: (a, b) => (a.job?.span?.start ?? '9999').localeCompare(b.job?.span?.start ?? '9999') || (a.job?.name ?? '').localeCompare(b.job?.name ?? '') },
   { key: 'who', label: 'Who has it', compare: (a, b) => (a.owner?.name ?? '￿').localeCompare(b.owner?.name ?? '￿') },
 ]
 
-const ABOUT_FILTER: ListFilter<TodoRow> = {
+export const ABOUT_FILTER: ListFilter<TodoRow> = {
   key: 'about',
   label: 'About',
   any: 'Anything',
@@ -173,7 +177,7 @@ export function TodoScreen({ view }: { view: View }) {
     }
     return whose === 'everyone' ? [ABOUT_FILTER, who] : [ABOUT_FILTER]
   }, [inView, whose])
-  const found = listed(searched, filters, SORTS, choices)
+  const found = listed(searched, filters, TODO_SORTS, choices)
   const banded = (choices.sort || 'need') === 'need'
 
   // Nothing slides in under a thumb: a row that arrives from someone else while the list is being read waits behind a line
@@ -264,7 +268,7 @@ export function TodoScreen({ view }: { view: View }) {
             />
           </Fold>
         )}
-        <ListTools name="todo" items={searched} filters={filters} sorts={SORTS} choices={choices} onChange={setChoices} shown={found.length} what="tasks" />
+        <ListTools name="todo" items={searched} filters={filters} sorts={TODO_SORTS} choices={choices} onChange={setChoices} shown={found.length} what="tasks" />
         <p className="todo-said" role="status">
           {said}
         </p>
@@ -441,10 +445,12 @@ function Row({
   // One of Claude's (ADR 0287) opens on what it's for, the answer or the job; its words are changed from More.
   const [changing, setChanging] = useState(false)
   const [timing, setTiming] = useState(false)
+  const [planning, setPlanning] = useState(false)
   useEffect(() => {
     if (!opened) {
       setChanging(false)
       setTiming(false)
+      setPlanning(false)
     }
   }, [opened])
   const mine = !!me && row.ownerId === me.id
@@ -459,6 +465,15 @@ function Row({
       if (!ok) return
       onOpen(false)
       onSaid(minutes === null ? `Back to the usual ${minutesWords(row.usualMinutes)}.` : `Down as ${minutesWords(minutes)}.`)
+    })
+
+  // The day it's planned for (ADR 0289) is said by whoever plans the work; staff crew plan their own, taking one nobody has with it.
+  const mayPlan = may && !row.done && isAutoOrHand(row) && (!isCrew || mine || (!row.owner && !row.step && !!me))
+  const planFor = (on: string | null) =>
+    void run(() => client.mutate('task.plan', { id: row.id, planOn: on, ...(isCrew && on && !row.owner && !row.step ? { ownerId: me!.id } : {}), said: row.title.slice(0, 300), by })).then((ok) => {
+      if (!ok) return
+      onOpen(false)
+      onSaid(on === null ? 'Off the plan.' : `Planned for ${on === today ? 'today' : dayLabel(on, today)}.`)
     })
 
   const give = (ownerId: string | null) =>
@@ -498,6 +513,9 @@ function Row({
               {row.why || `By ${dayLabel(row.neededBy!, today)}`}
             </span>
           )}
+          {/* The day it's planned for (ADR 0289), or the plan that went by. */}
+          {row.planOn && <span className="todo-plan">Planned {row.planOn === today ? 'today' : dayLabel(row.planOn, today)}</span>}
+          {row.planLapsed && <span className="todo-reason warn">Was planned for {dayLabel(row.planLapsed, today)}</span>}
           {/* How long it's reckoned to take (ADR 0288): the kind's usual time, or what someone said of this one. */}
           <span className="todo-mins" title={row.minutesSet ? 'Set for this task' : 'The usual time for this kind of task'}>
             {minutesWords(row.minutes)}
@@ -589,7 +607,18 @@ function Row({
                     label: 'How long it takes',
                     onChoose: () => {
                       setChanging(false)
+                      setPlanning(false)
                       setTiming(true)
+                      onOpen(true)
+                    },
+                  },
+                  mayPlan && {
+                    key: 'plan',
+                    label: 'Plan a day',
+                    onChoose: () => {
+                      setChanging(false)
+                      setTiming(false)
+                      setPlanning(true)
                       onOpen(true)
                     },
                   },
@@ -624,7 +653,26 @@ function Row({
           </button>
         </div>
       )}
-      {hand && opened && !timing && row.task && (
+      {opened && planning && (
+        <div className="todo-detail">
+          <label className="todo-time">
+            The day it's planned for
+            <select value={row.planOn ?? ''} onChange={(e) => planFor(e.target.value || null)} aria-label={`Plan a day: ${row.title}`}>
+              <option value="">Not planned</option>
+              {[...new Set([...Array.from({ length: 14 }, (_, i) => addDays(today, i)), ...(row.planOn ? [row.planOn] : [])])].sort().map((d) => (
+                <option key={d} value={d}>
+                  {d === today ? 'Today' : dayLabel(d, today)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <p className="hint">{isCrew ? 'The day you mean to do it. The day it is needed by stays as it is.' : 'The day it is meant to be done. Home › Plan the work shows everyone’s week.'}</p>
+          <button type="button" className="link quiet" onClick={() => onOpen(false)}>
+            Close
+          </button>
+        </div>
+      )}
+      {hand && opened && !timing && !planning && row.task && (
         <div className="todo-detail">
           {mayChange && !row.done && (!row.raised || changing) ? (
             <TaskForm view={view} me={me} staff={staff} isCrew={isCrew} today={today} task={row.task} onSaved={() => onOpen(false)} onRemoved={() => onSaid(`Removed: ${row.title}.`)} />

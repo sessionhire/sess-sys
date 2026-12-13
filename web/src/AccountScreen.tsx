@@ -20,7 +20,7 @@ import { LinksCard } from './LinksCard.tsx'
 import { ApplicationsCard } from './ApplicationsCard.tsx'
 import { OfficeCard } from './OfficeCard.tsx'
 import { QuotingCard } from './QuotingCard.tsx'
-import { TaskTimesCard } from './TaskTimesCard.tsx'
+import { TaskTimesCard, WorkDayCard } from './TaskTimesCard.tsx'
 import { TimesheetsUseCard } from './TimesheetsUseCard.tsx'
 import { AssistantCard } from './AssistantCard.tsx'
 import { MailboxCard } from './MailboxCard.tsx'
@@ -145,7 +145,7 @@ export function AccountScreen() {
     {
       key: 'todo',
       label: 'To do',
-      sections: [...maybe(settings, { key: 'times', label: 'How long tasks take', about: 'The usual time for each kind of task', body: <TaskTimesCard office={view.office} /> })],
+      sections: [...maybe(settings, { key: 'times', label: 'How long tasks take', about: 'The usual time for each kind of task', body: <TaskTimesCard office={view.office} /> }), ...maybe(settings, { key: 'day', label: 'The working day', about: 'The hours each person has for tasks', body: <WorkDayCard office={view.office} staff={view.leave.staff} /> })],
     },
     {
       key: 'sees',

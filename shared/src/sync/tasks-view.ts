@@ -22,7 +22,10 @@ export interface TasksView {
   ofThread(threadId: string): TaskView[]
 }
 
-type TaskCommand = 'task.save' | 'task.give' | 'task.first' | 'task.done' | 'task.remove' | 'task.raise' | 'task.answer' | 'task.time'
+type TaskCommand = 'task.save' | 'task.give' | 'task.first' | 'task.done' | 'task.remove' | 'task.raise' | 'task.answer' | 'task.time' | 'task.plan'
+
+/** A worked-out task keeps what it was last called; a written one keeps its own words. */
+const saidOver = (was: Task, said: string | undefined) => (was.kind === 'auto' && said ? said : was.title)
 
 export function tasksView(entities: { task?: Record<string, Task> }, outbox: readonly (Mutation & { appliedSeq?: number })[], cursor: number): TasksView {
   const all = new Map<string, TaskView>()
@@ -42,6 +45,7 @@ export function tasksView(entities: { task?: Record<string, Task> }, outbox: rea
     jobId: null,
     ownerId: null,
     dueOn: null,
+    planOn: null,
     first: false,
     doneAt: null,
     doneBy: null,
@@ -79,8 +83,17 @@ export function tasksView(entities: { task?: Record<string, Task> }, outbox: rea
       case 'task.give': {
         const a = m.args as CommandArgs<'task.give'>
         const was = all.get(a.id)
-        if (was) all.set(a.id, { ...was, ownerId: a.ownerId, pending: true })
-        else if (isAutoTaskId(a.id)) all.set(a.id, { ...blank(a.id, m.createdAt, a.by ?? null), ownerId: a.ownerId })
+        if (was) all.set(a.id, { ...was, ownerId: a.ownerId, title: saidOver(was, a.said), pending: true })
+        else if (isAutoTaskId(a.id)) all.set(a.id, { ...blank(a.id, m.createdAt, a.by ?? null), ownerId: a.ownerId, title: a.said ?? '' })
+        break
+      }
+      case 'task.plan': {
+        const a = m.args as CommandArgs<'task.plan'>
+        const was = all.get(a.id)
+        // A job's own task is given on its job, so the plan never moves who has it.
+        const gives = a.ownerId !== undefined && !a.id.startsWith('step.')
+        if (was) all.set(a.id, { ...was, planOn: a.planOn, ...(gives ? { ownerId: a.ownerId ?? null } : {}), title: saidOver(was, a.said), pending: true })
+        else if (isAutoTaskId(a.id)) all.set(a.id, { ...blank(a.id, m.createdAt, a.by ?? null), planOn: a.planOn, ownerId: gives ? (a.ownerId ?? null) : null, title: a.said ?? '' })
         break
       }
       case 'task.first': {

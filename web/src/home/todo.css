@@ -97,3 +97,87 @@
 .todo-page .todo-claude { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-space-1) var(--ds-space-3); margin-block-start: var(--ds-space-4); }
 .todo-page .todo-claude p { margin: 0; flex: 1 1 18rem; }
 .todo-page .todo-detail .by-claude { margin: 0; }
+
+/* Home › Plan the work (ADR 0289): people down the side, the week's days across. A day says what's on it against the hours its
+   person has; a task is a chip, picked up with a press and put down on a day. Colour is state only: burnt orange for a day
+   over its hours, a grey wash for a day off, the accent's outline for what's picked up and where it can go. */
+.plan-work .plan-steps { display: flex; gap: var(--ds-space-2); max-width: 30rem; }
+.plan-work .plan-steps .button { flex: 1 1 0; white-space: nowrap; }
+.plan-work .plan-steps [aria-current] { color: var(--muted); }
+.plan-work .plan-day-choice { margin-block-start: var(--ds-space-3); }
+
+.plan-work .plan-table { width: 100%; border-collapse: separate; border-spacing: 0; table-layout: fixed; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-card); }
+.plan-work .plan-table th, .plan-work .plan-table td { padding: var(--ds-space-2); vertical-align: top; text-align: start; border-top: 1px solid var(--line); border-inline-start: 1px solid var(--line); min-width: 0; }
+.plan-work .plan-table thead th { border-top: 0; font-size: var(--text-small); font-weight: 600; color: var(--muted); white-space: nowrap; }
+.plan-work .plan-table :is(th, td):first-child { border-inline-start: 0; }
+.plan-work .plan-table .plan-who-head { width: 11rem; }
+.plan-work .plan-table thead th[data-today] { color: var(--ink); box-shadow: inset 0 -3px 0 var(--ink); }
+.plan-work .plan-date { font-variant-numeric: tabular-nums; }
+.plan-work .plan-who { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 0 var(--ds-space-2); font-weight: 400; }
+.plan-work .plan-who .avatar { grid-row: span 2; }
+.plan-work .plan-who-name { font-weight: 600; overflow-wrap: anywhere; }
+.plan-work .plan-who-week { color: var(--muted); font-size: var(--text-hint); font-variant-numeric: tabular-nums; }
+
+.plan-work td[data-off] { background: color-mix(in srgb, var(--line) 40%, var(--panel)); }
+.plan-work td[data-past] { color: var(--muted); }
+.plan-work .plan-room { margin: 0; min-height: 1.4em; color: var(--muted); font-size: var(--text-hint); font-variant-numeric: tabular-nums; }
+.plan-work td[data-over] .plan-room { color: var(--bad); font-weight: 700; }
+/* What's on the day against what the person has: a line that fills. */
+.plan-work .plan-meter { display: block; height: 4px; margin-block: var(--ds-space-1) var(--ds-space-2); border-radius: 2px; background: var(--line); overflow: hidden; }
+.plan-work .plan-meter > i { display: block; height: 100%; border-radius: 2px; background: var(--ink); }
+.plan-work td[data-over] .plan-meter > i { background: var(--bad); }
+.plan-work td[data-off] .plan-meter { visibility: hidden; }
+
+.plan-work .plan-chips { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--ds-space-1); }
+.plan-work .plan-chip { display: grid; gap: 0; justify-items: start; width: 100%; min-height: 44px; padding: var(--ds-space-1) var(--ds-space-2); border: 1px solid var(--field-line); border-radius: var(--radius-control); background: var(--bg); color: var(--ink); font: inherit; font-size: var(--text-small); text-align: start; cursor: grab; }
+.plan-work .plan-chip[data-tone='bad'] { box-shadow: inset 3px 0 0 var(--bad); }
+.plan-work .plan-chip[data-tone='warn'] { box-shadow: inset 3px 0 0 var(--warn); }
+.plan-work .plan-chip-title { font-weight: 600; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.plan-work .plan-chip-mins { display: inline-flex; align-items: center; gap: var(--ds-space-1); color: var(--muted); font-size: var(--text-hint); font-variant-numeric: tabular-nums; }
+.plan-work :is(.plan-chip, .plan-task)[aria-pressed='true'] { border-color: var(--accent); outline: 2px solid var(--accent); outline-offset: -1px; background: var(--panel); color: var(--ink); }
+/* Where what's picked up can go: each open day offers itself. */
+.plan-work .plan-put { width: 100%; min-height: 44px; margin-block-start: var(--ds-space-1); border-style: dashed; border-color: var(--accent); color: var(--accent-ink); background: none; }
+.plan-work td[data-target] { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent); }
+
+.plan-work .plan-tray { margin-block-start: var(--section); display: grid; gap: var(--ds-space-2); }
+.plan-work .plan-tray h2 { margin: 0; }
+.plan-work .plan-tray h2 .count { color: var(--muted); font-weight: 400; font-variant-numeric: tabular-nums; }
+.plan-work .plan-tray .hint { margin: 0; }
+.plan-work .plan-tray-rows { list-style: none; margin: 0; padding: 0; display: grid; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-card); }
+.plan-work .plan-tray-rows > li + li { border-top: 1px solid var(--line); }
+.plan-work .plan-task { display: grid; gap: var(--ds-space-half); justify-items: start; width: 100%; min-height: 44px; padding: var(--ds-space-2) var(--ds-space-3); border: 1px solid transparent; border-radius: var(--radius-control); background: none; color: var(--ink); font: inherit; text-align: start; cursor: grab; overflow-wrap: anywhere; }
+.plan-work .plan-task b { font-weight: 600; }
+.plan-work .plan-task-line { display: flex; flex-wrap: wrap; gap: 0 var(--ds-space-2); color: var(--muted); font-size: var(--text-hint); font-weight: 400; }
+.plan-work .plan-task-line .todo-reason.bad { color: var(--bad); font-weight: 700; }
+.plan-work .plan-task-line .todo-reason.warn { color: var(--warn); font-weight: 700; }
+.plan-work .plan-task-line .todo-mins { font-variant-numeric: tabular-nums; }
+
+/* What's picked up, kept in sight at the foot while the page is scrolled to the day it goes on. */
+.plan-work .plan-held { position: sticky; bottom: calc(68px + var(--foot-safe) + var(--ds-space-2)); z-index: 2; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--ds-space-2) var(--ds-space-3); margin-block-start: var(--ds-space-3); padding: var(--ds-space-3); border: 1px solid var(--ds-line-strong); border-radius: var(--radius-card); background: var(--ds-surface-overlay); box-shadow: var(--ds-elevation-menu); }
+.plan-work .plan-held p { margin: 0; display: grid; gap: var(--ds-space-half); min-width: 0; flex: 1 1 16rem; overflow-wrap: anywhere; }
+.plan-work .plan-held p span { color: var(--muted); font-size: var(--text-small); }
+.plan-work .plan-held-acts { display: flex; flex-wrap: wrap; gap: var(--ds-space-2); }
+@media (min-width: 900px) { .plan-work .plan-held { bottom: var(--ds-space-3); } }
+
+/* A desk has the week; a phone or a tablet has a day at a time, chosen from the row of days, so nothing scrolls sideways. */
+@media (min-width: 900px) { .plan-work .plan-day-choice { display: none; } }
+@media (max-width: 899px) {
+  .plan-work .plan-table :is(thead th, td):not([data-shown]):not(.plan-who-head) { display: none; }
+  .plan-work .plan-table .plan-who-head { width: 40%; }
+  .plan-work .plan-table thead th[data-shown] { white-space: normal; }
+}
+
+/* Motion: a chip lands on its day, the day's line fills to its new length, and the bar for what's picked up rises. None of it
+   with reduced motion: the states still change. */
+@media (prefers-reduced-motion: no-preference) {
+  .plan-work .plan-chips > li[data-fresh] { animation: plan-land var(--ds-duration-slow) var(--ds-ease-emphasized-enter); }
+  .plan-work .plan-meter > i { transition: inline-size var(--ds-duration-slow) var(--ds-ease-standard), background-color var(--ds-duration-base) var(--ds-ease-standard); }
+  .plan-work .plan-held { animation: plan-rise var(--ds-duration-base) var(--ds-ease-enter); }
+  .plan-work .plan-put { animation: todo-in var(--ds-duration-fast) var(--ds-ease-enter); }
+  .plan-work :is(.plan-chip, .plan-task) { transition: border-color var(--ds-duration-fast) var(--ds-ease-standard), scale var(--ds-duration-fast) var(--ds-ease-standard); }
+  .plan-work :is(.plan-chip, .plan-task):active { scale: .98; }
+}
+@keyframes plan-land { from { opacity: 0; scale: .92; } }
+@keyframes plan-rise { from { opacity: 0; translate: 0 var(--ds-motion-offset-medium, 8px); } }
+/* The day a row is planned for (ADR 0289), in ink beside its reason: it is a fact, not a warning. */
+.todo-page .todo-main .todo-plan { color: var(--ink); font-weight: 600; }

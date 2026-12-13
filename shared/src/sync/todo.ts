@@ -71,6 +71,9 @@ export interface TodoRow {
   /** Late or stopping work, wanting attention soon, or neither. */
   tone: 'bad' | 'warn' | undefined
   neededBy: string | null
+  /** The day it's planned for (ADR 0289), while that day hasn't gone by; a plan gone by is `planLapsed`, to be planned again. */
+  planOn: string | null
+  planLapsed: string | null
   band: TodoBand
   /** Where the work is done, and the part of that screen to land on. */
   href: string
@@ -195,9 +198,12 @@ export function todoRows(view: View, today: string, { me, can }: TodoFor, now = 
     let neededBy = d.neededBy ?? null
     // To do first with no day, or a later one, is wanted today.
     if (first && !d.done && (neededBy === null || neededBy > today)) neededBy = today
-    const band = todoBand(neededBy, today)
+    // The plan (ADR 0289): the day someone means to do it. It brings a row forward to its day, never past the day it's needed.
+    const planned = !d.done && kept?.planOn ? kept.planOn : null
+    const planOn = planned && planned >= today ? planned : null
+    const band = todoBand(planOn && (neededBy === null || planOn < neededBy) ? planOn : neededBy, today)
     const stops = d.stops ?? false
-    const said = [d.why, band === 'late' ? neededWords(neededBy, today) : ''].filter(Boolean).join(' · ')
+    const said = [d.why, neededBy !== null && neededBy < today ? neededWords(neededBy, today) : ''].filter(Boolean).join(' · ')
     const usual = kindMinutes(times, d.time, d.count)
     rows.push({
       id: d.id,
@@ -206,8 +212,10 @@ export function todoRows(view: View, today: string, { me, can }: TodoFor, now = 
       title: d.title,
       line: d.line,
       why: said,
-      tone: d.done ? undefined : band === 'late' || stops ? 'bad' : band === 'today' || band === 'tomorrow' ? 'warn' : undefined,
+      tone: d.done ? undefined : (neededBy !== null && neededBy < today) || stops ? 'bad' : band === 'today' || band === 'tomorrow' ? 'warn' : undefined,
       neededBy,
+      planOn,
+      planLapsed: planned && planned < today ? planned : null,
       band,
       href: d.href,
       part: d.part,

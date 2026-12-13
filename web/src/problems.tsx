@@ -318,6 +318,8 @@ function describer(view: View): (m: Mutation) => string {
         return 'Set the colours for cable lengths'
       case 'todo.times':
         return 'Set how long tasks usually take'
+      case 'todo.hours':
+        return 'Set the working day'
       case 'logo.blackWhite':
         return onOff(a.on, 'the logo in pure black and white on labels')
       case 'trackers.use':
@@ -387,6 +389,8 @@ function describer(view: View): (m: Mutation) => string {
         return `Put “${typeof a.title === 'string' && a.title.trim() ? a.title.trim() : 'a task'}” on the to-do list`
       case 'task.answer':
         return `Save the answer to ${task(a.id)}`
+      case 'task.plan':
+        return a.planOn ? `Plan ${task(a.id)}` : `Take ${task(a.id)} off the plan`
       case 'task.time':
         return `Say how long ${task(a.id)} takes`
       case 'jobPhoto.save':

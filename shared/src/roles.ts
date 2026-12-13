@@ -115,6 +115,7 @@ export const COMMAND_NEEDS: Record<CommandName, Ability> = {
   'task.raise': 'money',
   'task.answer': 'steps',
   'task.time': 'steps',
+  'task.plan': 'steps',
   // Hours on site (ADR 0284): staff say their own, which siteTime.set checks on top; the office and heads anyone's.
   'siteTime.set': 'steps',
   // Consumables (ADR 0285): whoever runs the stock marks them and settles what a job used.
@@ -304,6 +305,7 @@ export const COMMAND_NEEDS: Record<CommandName, Ability> = {
   'whatsapp.use': 'settings',
   'cables.colours': 'settings',
   'todo.times': 'settings',
+  'todo.hours': 'settings',
   'cables.printer': 'stock',
   'logo.blackWhite': 'settings',
   // Whether the public Apply page takes applications (ADR 0190): a setting like checking links.
