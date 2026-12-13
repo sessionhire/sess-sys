@@ -13,6 +13,7 @@ import {
   lateWords,
   leaveDays,
   levelLabel,
+  minutesWords,
   GRADE_LABELS,
   isGrade,
   gradeNeededWords,
@@ -413,6 +414,8 @@ export function describe(command: string, a: Data, look: Look, left?: Data, from
       return a.on === true ? 'Turned on the logo in pure black and white on labels' : 'Turned off the logo in pure black and white on labels'
     case 'cables.printer':
       return a.address ? `Set the cable-label printer's address on the Wi-Fi to ${String(a.address)}` : "Took away the cable-label printer's address on the Wi-Fi"
+    case 'todo.times':
+      return 'Set how long tasks usually take'
     case 'cables.colours':
       return `Set the colours for cable lengths${Array.isArray(a.colours) ? ` (${a.colours.length})` : ''}`
     // The company's logo (ADR 0106): that it changed, never the picture.
@@ -937,6 +940,8 @@ export function describe(command: string, a: Data, look: Look, left?: Data, from
       return `Put “${text(a.title, 'a task')}” on the to-do list${a.raised === 'question' ? ', to ask the client' : ', to follow up'}`
     case 'task.answer':
       return `Wrote the answer to ${task(a.id)}`
+    case 'task.time':
+      return typeof a.minutes === 'number' ? `Said ${task(a.id)} takes ${minutesWords(a.minutes)}` : `Put ${task(a.id)} back to its usual time`
     // Hours on site (ADR 0284): "Said Aoife Byrne's hours on site on Fri 18 Dec: 08:00 to 23:30".
     case 'siteTime.set': {
       const o = look('offer', a.offerId)

@@ -16,6 +16,7 @@ import type { StepView } from './steps-view.ts'
 import type { TaskView } from './tasks-view.ts'
 import { todoHref } from '../assistant.ts'
 import type { TaskRaised } from '../tasks.ts'
+import { kindMinutes, type TimeKindKey } from '../task-times.ts'
 
 /**
  * The shared to-do list (ADR 0286): everything the app knows wants doing,
@@ -85,6 +86,13 @@ export interface TodoRow {
   done: boolean
   /** What Claude raised it as (ADR 0287): a question takes an answer. */
   raised: TaskRaised | undefined
+  /** How long it's reckoned to take, in minutes (ADR 0288): what someone said of this one, or its kind's usual time. */
+  minutes: number
+  /** Someone said how long this one takes. */
+  minutesSet: boolean
+  /** The kind whose usual time it takes otherwise, and what that comes to for this row. */
+  timeKind: TimeKindKey
+  usualMinutes: number
   /** The kept task behind it: a written one, or what was said about a worked-out one. */
   task: TaskView | undefined
   /** A job's own task: which, for giving it to someone. */
@@ -177,7 +185,8 @@ export function todoRows(view: View, today: string, { me, can }: TodoFor, now = 
   const jobs = new Map(view.jobs.jobs.map((j) => [j.id, j]))
   const rows: TodoRow[] = []
 
-  type Draft = Pick<TodoRow, 'id' | 'from' | 'about' | 'title' | 'line' | 'href'> & Partial<Pick<TodoRow, 'part' | 'job' | 'neededBy' | 'stops' | 'step' | 'done' | 'ownerId' | 'first' | 'task' | 'pending'>> & { why?: string }
+  const times = view.office.taskTimes
+  type Draft = Pick<TodoRow, 'id' | 'from' | 'about' | 'title' | 'line' | 'href'> & { time: TimeKindKey; count?: number } & Partial<Pick<TodoRow, 'part' | 'job' | 'neededBy' | 'stops' | 'step' | 'done' | 'ownerId' | 'first' | 'task' | 'pending'>> & { why?: string }
   const add = (d: Draft) => {
     // What was said about a worked-out task: who has it, and whether to do it first.
     const kept = d.task ?? (d.from !== 'hand' ? view.tasks.byId(d.id) : undefined)
@@ -189,6 +198,7 @@ export function todoRows(view: View, today: string, { me, can }: TodoFor, now = 
     const band = todoBand(neededBy, today)
     const stops = d.stops ?? false
     const said = [d.why, band === 'late' ? neededWords(neededBy, today) : ''].filter(Boolean).join(' · ')
+    const usual = kindMinutes(times, d.time, d.count)
     rows.push({
       id: d.id,
       from: d.from,
@@ -208,6 +218,10 @@ export function todoRows(view: View, today: string, { me, can }: TodoFor, now = 
       stops,
       done: d.done ?? false,
       raised: d.from === 'hand' ? (kept?.raised ?? undefined) : undefined,
+      minutes: kept?.minutes ?? usual,
+      minutesSet: kept?.minutes != null,
+      timeKind: d.time,
+      usualMinutes: usual,
       task: kept,
       step: d.step,
       pending: d.pending ?? kept?.pending ?? false,
@@ -226,6 +240,7 @@ export function todoRows(view: View, today: string, { me, can }: TodoFor, now = 
       id: t.id,
       from: 'hand',
       about: t.raised ? 'claude' : 'written',
+      time: t.raised ?? 'written',
       title: t.title,
       line,
       why: t.dueOn ? `Wanted ${t.dueOn === today ? 'today' : dayLabel(t.dueOn, today)}` : job?.span && job.span.start >= today ? jobWhen(job, today) : '',
@@ -253,6 +268,9 @@ export function todoRows(view: View, today: string, { me, can }: TodoFor, now = 
         id: `step.${job.id}.${step.key}`,
         from: 'step',
         about: STEP_ABOUT[step.key],
+        time: `step.${step.key}`,
+        // Picking, checking in and de-prep grow with the job's kit.
+        count: view.kit.byJob.get(job.id)?.length ?? 0,
         title: STEP_TITLES[step.key](job.name),
         line: step.hint ?? step.line,
         why: jobWhen(job, today),
@@ -270,7 +288,7 @@ export function todoRows(view: View, today: string, { me, can }: TodoFor, now = 
 
   const lists = standing(view, today, { me })
   const one = (id: string, about: TodoAbout, n: number, title: string, href: string, part: string | undefined, neededBy: string | null) => {
-    if (n > 0) add({ id, from: 'auto', about, title, line: '', href, part, neededBy })
+    if (n > 0) add({ id, from: 'auto', about, time: id as TimeKindKey, count: n, title, line: '', href, part, neededBy })
   }
 
   if (can('crew')) {
@@ -282,6 +300,7 @@ export function todoRows(view: View, today: string, { me, can }: TodoFor, now = 
       const what = r.what === 'certificate' ? certificateName(r.kind) : r.document.title
       add({
         id: `cert.${r.person.id}.${r.what === 'certificate' ? r.kind : r.document.id}.${r.expires}`,
+        time: 'cert',
         from: 'auto',
         about: 'tests',
         title: `Get a new ${what} from ${r.person.name}`,
@@ -298,6 +317,7 @@ export function todoRows(view: View, today: string, { me, can }: TodoFor, now = 
     for (const s of lists['no-answer'])
       add({
         id: `lapsed.${s.job.id}`,
+        time: 'lapsed',
         from: 'auto',
         about: 'jobs',
         title: `Say what became of ${s.job.name}`,
@@ -312,6 +332,7 @@ export function todoRows(view: View, today: string, { me, can }: TodoFor, now = 
     for (const q of lists['quotes-answered'])
       add({
         id: `answered.${q.job.id}`,
+        time: 'answered',
         from: 'auto',
         about: 'jobs',
         title: `Put ${q.job.name} in step with the client's answer`,
@@ -331,6 +352,7 @@ export function todoRows(view: View, today: string, { me, can }: TodoFor, now = 
       const first = lines.map((l) => l.shortDay ?? l.held?.start ?? today).sort()[0]!
       add({
         id: `short.${jobId}`,
+        time: 'short',
         from: 'auto',
         about: 'warehouse',
         title: `Sort out kit short for ${job.name}`,
@@ -352,6 +374,7 @@ export function todoRows(view: View, today: string, { me, can }: TodoFor, now = 
       const name = f.model?.name ?? 'kit'
       add({
         id: `fault.${f.id}`,
+        time: 'fault',
         from: 'auto',
         about: 'warehouse',
         title: f.kind === 'missing' ? `Find ${f.qty > 1 ? `${f.qty} × ` : ''}${name}` : `Fix ${f.qty > 1 ? `${f.qty} × ` : ''}${name}`,
@@ -379,6 +402,8 @@ export function todoRows(view: View, today: string, { me, can }: TodoFor, now = 
     for (const [id, r] of rounds)
       add({
         id,
+        time: 'test',
+        count: r.items,
         from: 'auto',
         about: 'tests',
         title: `${INSPECTION_NAMES[r.kind]} ${r.items} × ${r.name}`,
@@ -394,6 +419,7 @@ export function todoRows(view: View, today: string, { me, can }: TodoFor, now = 
       const road = r.ranOut && r.kind !== 'service'
       add({
         id: `check.${r.vehicle.id}.${r.kind}.${r.expires}`,
+        time: 'check',
         from: 'auto',
         about: 'vans',
         title: `Renew the ${checkLabel(r.kind, r.vehicle.kind).replace(/^[A-Z](?=[a-z])/, (c) => c.toLowerCase())} on ${r.vehicle.name}`,
@@ -410,6 +436,7 @@ export function todoRows(view: View, today: string, { me, can }: TodoFor, now = 
     for (const c of lists.counts)
       add({
         id: `count.${c.place.id}.${mondayOf(today)}`,
+        time: 'count',
         from: 'auto',
         about: 'warehouse',
         title: `Count ${c.place.name}`,

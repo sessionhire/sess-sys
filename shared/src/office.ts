@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { cableColourList } from './cable-colours.ts'
+import { taskTimes } from './task-times.ts'
 import { day } from './day.ts'
 import { cleanText, text } from './plain.ts'
 
@@ -38,6 +39,8 @@ export const TIMESHEETS_SETTING_ID = 'timesheets'
 export const ASSISTANT_SETTING_ID = 'assistant'
 /** The colour each cable length takes (ADR 0106): the sixth setting, with only `cableColours` to it. */
 export const CABLES_SETTING_ID = 'cables'
+/** How long each kind of task usually takes (ADR 0288): a setting with only `taskTimes` to it. */
+export const TODO_SETTING_ID = 'todo'
 /** The company's logo on labels (ADR 0106): the seventh setting, with only `logo` to it, put up as a photo is. */
 export const LOGO_SETTING_ID = 'logo'
 /** Whether a freelancer's link asks for a code on a phone it hasn't seen (ADR 0114): the eighth setting, with only `checkLinks` to it. */
@@ -137,6 +140,8 @@ export const setting = z.object({
   whatsappTestTo: z.array(z.string().max(40)).max(WHATSAPP_TEST_MAX).optional(),
   /** On the "cables" setting (ADR 0106): the colour for each cable length, shortest first; the default list until the office saves one. */
   cableColours: cableColourList.optional(),
+  /** On the "todo" setting (ADR 0288): the usual minutes for each kind of task the office changed; the rest take the app's own. */
+  taskTimes: taskTimes.optional(),
   /** On the "cables" setting: the Brother cable-label printer's address on the warehouse Wi-Fi, typed once for every phone. */
   ptouchAddress: z.string().max(80).optional(),
   /** On the "logo" setting (ADR 0106): when the logo was put up, which makes its address (logoPath). Set by the server alone. */
@@ -225,6 +230,8 @@ export const officeCommandSchemas = {
   }),
   /** The colour for each cable length (ADR 0106), the whole list at once. The office's, under Admin. */
   'cables.colours': z.object({ colours: cableColourList }),
+  /** How long each kind of task usually takes (ADR 0288), every changed kind at once. The office's, under Admin. */
+  'todo.times': z.object({ times: taskTimes }),
   /** The Brother cable-label printer's address on the warehouse Wi-Fi, for every phone (empty takes it away). Whoever prints labels sets it, where they print. */
   'cables.printer': z.object({ address: z.string().trim().max(80, 'That address is too long.').regex(/^\S*$/, 'An address has no spaces in it.') }),
   /** Whether labels print the logo in pure black and white (ADR 0163). The office's, under Admin › Company › Logo. */

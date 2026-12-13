@@ -1,4 +1,4 @@
-import { ASSISTANT_SETTING_ID, CABLES_SETTING_ID, LINKS_SETTING_ID, LOGO_SETTING_ID, MESSAGES_SETTING_ID, WHATSAPP_SETTING_ID, OFFICE_NAME, OFFICE_SETTING_ID, READING_SETTING_ID, TIMESHEETS_SETTING_ID, irishToday, type CommandArgs } from '@sh/shared'
+import { ASSISTANT_SETTING_ID, CABLES_SETTING_ID, TODO_SETTING_ID, LINKS_SETTING_ID, LOGO_SETTING_ID, MESSAGES_SETTING_ID, WHATSAPP_SETTING_ID, OFFICE_NAME, OFFICE_SETTING_ID, READING_SETTING_ID, TIMESHEETS_SETTING_ID, irishToday, type CommandArgs } from '@sh/shared'
 import { emit, type Ctx } from '../kernel.ts'
 import { getSetting } from './store.ts'
 
@@ -7,7 +7,7 @@ import { getSetting } from './store.ts'
  * on every freelancer page. One office, so the command replaces them whole.
  */
 
-type OfficeCommand = 'office.update' | 'company.details' | 'reading.heads' | 'messages.prompt' | 'timesheets.use' | 'assistant.use' | 'links.check' | 'whatsapp.use' | 'cables.colours' | 'cables.printer' | 'logo.blackWhite'
+type OfficeCommand = 'office.update' | 'company.details' | 'reading.heads' | 'messages.prompt' | 'timesheets.use' | 'assistant.use' | 'links.check' | 'whatsapp.use' | 'cables.colours' | 'todo.times' | 'cables.printer' | 'logo.blackWhite'
 type Handler<N extends OfficeCommand> = (ctx: Ctx, args: CommandArgs<N>) => Promise<void>
 
 export const officeHandlers: { [N in OfficeCommand]: Handler<N> } = {
@@ -130,6 +130,16 @@ export const officeHandlers: { [N in OfficeCommand]: Handler<N> } = {
       [CABLES_SETTING_ID, JSON.stringify(a.colours)]
     )
     await emit(ctx, 'setting', CABLES_SETTING_ID, await getSetting(ctx.tx, CABLES_SETTING_ID))
+  },
+
+  /** How long each kind of task usually takes (ADR 0288): the kinds the office changed, all at once. Every device hears at its next sync. */
+  async 'todo.times'(ctx, a) {
+    await ctx.tx.query(
+      `INSERT INTO settings (id, task_times) VALUES ($1, $2)
+       ON CONFLICT (id) DO UPDATE SET task_times = EXCLUDED.task_times, updated_at = now()`,
+      [TODO_SETTING_ID, JSON.stringify(a.times)]
+    )
+    await emit(ctx, 'setting', TODO_SETTING_ID, await getSetting(ctx.tx, TODO_SETTING_ID))
   },
 
   /** Whether labels print the logo in pure black and white (ADR 0163), on the logo's own row; the logo itself is untouched. */

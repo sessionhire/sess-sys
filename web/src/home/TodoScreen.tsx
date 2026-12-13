@@ -1,11 +1,16 @@
 import {
   dayLabel,
+  eachWords,
   firstName,
   isAutoTaskId,
+  kindMinutes,
   listed,
+  minutesWords,
   newId,
   plural,
   STOPPED,
+  TIME_CHOICES,
+  TIME_KINDS,
   TODO_ABOUT,
   TODO_ABOUT_LABELS,
   TODO_BAND_LABELS,
@@ -368,6 +373,13 @@ const LATELY_MS = 7 * 86_400_000
  */
 function Band({ band, rows, folded, draw }: { band: TodoBand; rows: readonly TodoRow[]; folded: boolean; draw: (r: TodoRow) => ReactNode }) {
   const open = rows.filter((r) => !r.done).length
+  // What the band comes to (ADR 0288): its open rows' estimates added up.
+  const takes = rows.reduce((sum, r) => (r.done ? sum : sum + r.minutes), 0)
+  const name = (
+    <>
+      {TODO_BAND_LABELS[band]} ({open}){takes > 0 && <span className="todo-band-time"> · {minutesWords(takes)}</span>}
+    </>
+  )
   const list = (
     <ShowAll items={rows} limit={30} what={`tasks ${band === 'whenever' ? 'for whenever' : TODO_BAND_LABELS[band].toLowerCase()}`} name={`todo-${band}`}>
       {(some) => <ul className="todo-rows">{some.map(draw)}</ul>}
@@ -376,16 +388,14 @@ function Band({ band, rows, folded, draw }: { band: TodoBand; rows: readonly Tod
   if (folded)
     return (
       <details className="todo-band" data-band={band}>
-        <summary>
-          {TODO_BAND_LABELS[band]} ({open})
-        </summary>
+        <summary>{name}</summary>
         {list}
       </details>
     )
   return (
     <section className="todo-band" data-band={band} aria-labelledby={`todo-${band}`}>
       <h2 className="todo-band-name" id={`todo-${band}`}>
-        {TODO_BAND_LABELS[band]} ({open})
+        {name}
       </h2>
       {list}
     </section>
@@ -430,14 +440,26 @@ function Row({
   const hand = row.from === 'hand'
   // One of Claude's (ADR 0287) opens on what it's for, the answer or the job; its words are changed from More.
   const [changing, setChanging] = useState(false)
+  const [timing, setTiming] = useState(false)
   useEffect(() => {
-    if (!opened) setChanging(false)
+    if (!opened) {
+      setChanging(false)
+      setTiming(false)
+    }
   }, [opened])
   const mine = !!me && row.ownerId === me.id
   // Staff crew tick and change what is theirs: one they have, one they wrote, or one nobody has (the server says the same).
   const theirs = !isCrew || row.ownerId === null || mine || (!!me && row.task?.madeBy === me.id)
   const mayTick = hand && may && theirs
   const mayChange = hand && may && (!isCrew || (!!me && row.task?.madeBy === me.id))
+  // How long it takes is said by whoever plans the work, and by staff crew of their own.
+  const mayTime = may && isAutoOrHand(row) && (!isCrew || ((mine || (!!me && row.task?.madeBy === me.id)) && !!row.task))
+  const time = (minutes: number | null) =>
+    void run(() => client.mutate('task.time', { id: row.id, minutes, by })).then((ok) => {
+      if (!ok) return
+      onOpen(false)
+      onSaid(minutes === null ? `Back to the usual ${minutesWords(row.usualMinutes)}.` : `Down as ${minutesWords(minutes)}.`)
+    })
 
   const give = (ownerId: string | null) =>
     void run(async () => {
@@ -469,12 +491,18 @@ function Row({
       {row.done ? (
         <p className="todo-why">Done</p>
       ) : (
-        (row.why || (!banded && row.neededBy)) && (
-          <p className={`todo-why${row.tone ? ` ${row.tone}` : ''}`}>
-            {row.tone === 'bad' && <Icon name={row.stops ? 'attention' : 'late'} />}
-            {row.why || `By ${dayLabel(row.neededBy!, today)}`}
-          </p>
-        )
+        <p className="todo-why">
+          {(row.why || (!banded && row.neededBy)) && (
+            <span className={`todo-reason${row.tone ? ` ${row.tone}` : ''}`}>
+              {row.tone === 'bad' && <Icon name={row.stops ? 'attention' : 'late'} />}
+              {row.why || `By ${dayLabel(row.neededBy!, today)}`}
+            </span>
+          )}
+          {/* How long it's reckoned to take (ADR 0288): the kind's usual time, or what someone said of this one. */}
+          <span className="todo-mins" title={row.minutesSet ? 'Set for this task' : 'The usual time for this kind of task'}>
+            {minutesWords(row.minutes)}
+          </span>
+        </p>
       )}
     </>
   )
@@ -556,6 +584,15 @@ function Row({
                       onOpen(true)
                     },
                   },
+                  mayTime && {
+                    key: 'time',
+                    label: 'How long it takes',
+                    onChoose: () => {
+                      setChanging(false)
+                      setTiming(true)
+                      onOpen(true)
+                    },
+                  },
                   isCrew && mine && !row.step && { key: 'back', label: 'Hand it back', onChoose: () => give(null) },
                 ]}
                 label={`More for ${row.title}`}
@@ -566,7 +603,28 @@ function Row({
         </div>
       </div>
       <Refusal error={error} className="todo-refusal" />
-      {hand && opened && row.task && (
+      {opened && timing && (
+        <div className="todo-detail">
+          <label className="todo-time">
+            How long it takes
+            <select value={row.minutesSet ? String(row.minutes) : ''} onChange={(e) => time(e.target.value ? Number(e.target.value) : null)} aria-label={`How long: ${row.title}`}>
+              <option value="">The usual, {minutesWords(row.usualMinutes)}</option>
+              {[...new Set([...TIME_CHOICES, ...(row.minutesSet ? [row.minutes] : [])])]
+                .sort((a, b) => a - b)
+                .map((m) => (
+                  <option key={m} value={m}>
+                    {minutesWords(m)}
+                  </option>
+                ))}
+            </select>
+          </label>
+          <p className="hint">{usualWords(row)}</p>
+          <button type="button" className="link quiet" onClick={() => onOpen(false)}>
+            Close
+          </button>
+        </div>
+      )}
+      {hand && opened && !timing && row.task && (
         <div className="todo-detail">
           {mayChange && !row.done && (!row.raised || changing) ? (
             <TaskForm view={view} me={me} staff={staff} isCrew={isCrew} today={today} task={row.task} onSaved={() => onOpen(false)} onRemoved={() => onSaid(`Removed: ${row.title}.`)} />
@@ -602,6 +660,13 @@ function Row({
       </div>
     </li>
   )
+}
+
+/** "Usually 3 min a kit line, so 45 min for this one. Set under Admin › Company." */
+function usualWords(row: TodoRow): string {
+  const kind = TIME_KINDS.find((k) => k.key === row.timeKind)!
+  const each = 'each' in kind ? ` ${eachWords(kind.each)}, so ${minutesWords(row.usualMinutes)} for this one` : ''
+  return `The usual time is for the kind of task: ${kind.label.toLowerCase()}${each ? `,${each}` : `, ${minutesWords(row.usualMinutes)}`}. The office sets the usual times under Admin.`
 }
 
 /** A row the server keeps a mark for: a written task, or a worked-out one whose id it knows. */
@@ -671,6 +736,8 @@ function TaskForm({
   const [dueOn, setDueOn] = useState(task?.dueOn ?? '')
   const [jobId, setJobId] = useState(task?.jobId ?? '')
   const [note, setNote] = useState(task?.note ?? '')
+  const [minutes, setMinutes] = useState(task?.minutes ? String(task.minutes) : '')
+  const usual = kindMinutes(view.office.taskTimes, task?.raised ?? 'written')
   const [removing, setRemoving] = useState(false)
   const { run, error, refuse } = useAct()
   const what = useRef<HTMLInputElement>(null)
@@ -687,12 +754,13 @@ function TaskForm({
     e.preventDefault()
     if (!title.trim()) return refuse('Say what there is to do.')
     const id = task?.id ?? newId()
-    void run(() => client.mutate('task.save', { id, title, note, jobId: jobId || null, ownerId: ownerId || null, dueOn: dueOn || null, by: me?.id ?? null })).then((ok) => {
+    void run(() => client.mutate('task.save', { id, title, note, jobId: jobId || null, ownerId: ownerId || null, dueOn: dueOn || null, minutes: minutes ? Number(minutes) : null, by: me?.id ?? null })).then((ok) => {
       if (!ok) return
       onSaved({ id, ownerId: ownerId || null })
       if (task) return
       setTitle('')
       setNote('')
+      setMinutes('')
       what.current?.focus()
     })
   }
@@ -722,6 +790,19 @@ function TaskForm({
       <label>
         Wanted by, if it has a day
         <input type="date" value={dueOn} onChange={(e) => setDueOn(e.target.value)} />
+      </label>
+      <label>
+        How long it takes
+        <select value={minutes} onChange={(e) => setMinutes(e.target.value)}>
+          <option value="">The usual, {minutesWords(usual)}</option>
+          {[...new Set([...TIME_CHOICES, ...(task?.minutes ? [task.minutes] : [])])]
+            .sort((a, b) => a - b)
+            .map((m) => (
+              <option key={m} value={m}>
+                {minutesWords(m)}
+              </option>
+            ))}
+        </select>
       </label>
       <label className="wide">
         Job, if it's about one

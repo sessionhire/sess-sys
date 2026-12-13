@@ -36,6 +36,8 @@ const MIGRATIONS: string[] = [
   ALTER TABLE tasks ADD COLUMN IF NOT EXISTS answer text NOT NULL DEFAULT '';
   CREATE INDEX IF NOT EXISTS tasks_thread ON tasks (thread_id) WHERE thread_id IS NOT NULL;
   `,
+  // How long a task takes, in minutes, when someone said (ADR 0288); null takes its kind's usual time.
+  `ALTER TABLE tasks ADD COLUMN IF NOT EXISTS minutes integer;`,
 ]
 
 export const TASKS: Module = { versionTable: 'tasks_schema_version', migrations: MIGRATIONS }

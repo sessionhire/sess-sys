@@ -74,6 +74,15 @@ test('a task is written, taken, ticked and given from the one list', async ({ br
   await expect(page.locator('.todo-band[data-band="today"]')).toContainText(`Order haze fluid ${id}`)
   await page.screenshot(shot('todo-phone'))
 
+  // How long it takes (ADR 0288): its kind's usual time until someone says, and the day's work added up.
+  await expect(haze.locator('.todo-mins')).toHaveText('15 min')
+  await haze.getByRole('button', { name: `More for Order haze fluid ${id}` }).click()
+  await page.getByRole('menuitem', { name: 'How long it takes' }).click()
+  await haze.getByLabel(`How long: Order haze fluid ${id}`).selectOption('60')
+  await expect(page.locator('.todo-said')).toHaveText('Down as 1 h.')
+  await expect(haze.locator('.todo-mins')).toHaveText('1 h')
+  await expect(page.locator('.todo-band[data-band="today"] .todo-band-time')).toContainText('1 h')
+
   // A tick can be taken back where it was made; left alone, the row goes.
   const tick = ring.getByRole('checkbox', { name: `Done: Ring the venue ${id}` })
   await tick.click()
@@ -107,6 +116,19 @@ test('a task is written, taken, ticked and given from the one list', async ({ br
   await desk.getByRole('searchbox', { name: 'Find a task' }).fill(id)
   await expect(desk.locator('.todo-row').filter({ hasText: job }).first()).toBeVisible()
   await desk.screenshot(shot('todo-desk'))
+  // The usual times are the office's, under Admin: changed there, every row of that kind follows.
+  await desk.goto('/#admin/company/times')
+  const times = desk.getByRole('region', { name: 'How long tasks take' })
+  await times.getByRole('button', { name: 'Change times' }).click()
+  await times.getByLabel('A task someone wrote, minutes').fill('25')
+  await times.getByRole('button', { name: 'Save times' }).click()
+  await expect(times.getByRole('listitem').filter({ hasText: 'A task someone wrote' })).toContainText('25 min')
+  await desk.screenshot(shot('todo-times-desk'))
+  await desk.goto('/#home/todo')
+  await desk.getByRole('searchbox', { name: 'Find a task' }).fill(`Send the risk assessment ${id}`)
+  await expect(desk.locator('.todo-band .todo-row').filter({ hasText: `Send the risk assessment ${id}` }).locator('.todo-mins')).toHaveText('25 min')
+  // Put back, as the test server is shared.
+  await push(request, `${id}-times`, [['todo.times', { times: {} }]])
   // No sideways scroll on the phone.
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0)
 })

@@ -152,4 +152,30 @@ describe('the to-do list', () => {
     expect(await colly.send('task.done', { id: 'follow-1', done: true })).toMatchObject({ status: 'applied' })
     expect(await colly.send('task.remove', { id: 'follow-1' })).toMatchObject({ status: 'applied' })
   })
+
+  it('keeps how long a task takes when someone says, and the usual times the office sets (ADR 0288)', async () => {
+    const { colly, sean, aoife } = await company()
+    expect(await colly.send('task.save', task('t1', { ownerId: 'sean', minutes: 45 }))).toMatchObject({ status: 'applied' })
+    expect(await colly.record('task', 't1')).toMatchObject({ minutes: 45 })
+    // An older version of the app doesn't say: the time stays.
+    expect(await colly.send('task.save', task('t1', { ownerId: 'sean', title: 'Order haze' }))).toMatchObject({ status: 'applied' })
+    expect(await colly.record('task', 't1')).toMatchObject({ title: 'Order haze', minutes: 45 })
+    expect(await colly.send('task.save', task('t1', { ownerId: 'sean', minutes: null }))).toMatchObject({ status: 'applied' })
+    expect(await colly.record('task', 't1')).toMatchObject({ minutes: null })
+    // Staff crew say how long their own takes, not someone else's or a worked-out one nobody gave them.
+    expect(await sean.send('task.time', { id: 't1', minutes: 30 })).toMatchObject({ status: 'applied' })
+    expect(await aoife.send('task.time', { id: 't1', minutes: 5 })).toMatchObject({ status: 'rejected', reason: { message: TASK_NOT_YOURS } })
+    expect(await aoife.send('task.time', { id: 'fault.f1', minutes: 5 })).toMatchObject({ status: 'rejected', reason: { message: TASK_NOT_YOURS } })
+    // A worked-out task's time is the first thing kept about it, beside who has it and the mark.
+    expect(await colly.send('task.time', { id: 'test.pat.y10p.2026-12', minutes: 120 })).toMatchObject({ status: 'applied' })
+    expect(await colly.record('task', 'test.pat.y10p.2026-12')).toMatchObject({ kind: 'auto', minutes: 120, ownerId: null, first: false })
+    expect(await colly.send('task.time', { id: 'nothing-like-it', minutes: 5 })).toMatchObject({ status: 'rejected' })
+    expect(await colly.send('task.time', { id: 't1', minutes: 0 })).toMatchObject({ status: 'rejected', reason: { message: 'A time is at least a minute.' } })
+
+    // The usual times are the office's and the directors'.
+    expect(await sean.send('todo.times', { times: { written: 20 } })).toMatchObject({ status: 'rejected' })
+    expect(await colly.send('todo.times', { times: { written: 20, 'step.prep': 4 } })).toMatchObject({ status: 'applied' })
+    expect(await colly.record('setting', 'todo')).toMatchObject({ taskTimes: { written: 20, 'step.prep': 4 } })
+    expect(await colly.send('todo.times', { times: { nonsense: 20 } })).toMatchObject({ status: 'rejected', reason: { message: 'That is not a kind of task.' } })
+  })
 })

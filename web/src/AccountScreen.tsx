@@ -20,6 +20,7 @@ import { LinksCard } from './LinksCard.tsx'
 import { ApplicationsCard } from './ApplicationsCard.tsx'
 import { OfficeCard } from './OfficeCard.tsx'
 import { QuotingCard } from './QuotingCard.tsx'
+import { TaskTimesCard } from './TaskTimesCard.tsx'
 import { TimesheetsUseCard } from './TimesheetsUseCard.tsx'
 import { AssistantCard } from './AssistantCard.tsx'
 import { MailboxCard } from './MailboxCard.tsx'
@@ -140,6 +141,11 @@ export function AccountScreen() {
           body: <TimesheetsUseCard office={view.office} />,
         }),
       ],
+    },
+    {
+      key: 'todo',
+      label: 'To do',
+      sections: [...maybe(settings, { key: 'times', label: 'How long tasks take', about: 'The usual time for each kind of task', body: <TaskTimesCard office={view.office} /> })],
     },
     {
       key: 'sees',
