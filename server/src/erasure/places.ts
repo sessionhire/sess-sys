@@ -154,10 +154,11 @@ export const POINTERS: readonly { table: string; column: string }[] = [
   // Who wrote a job's debrief (ADR 0257): the job's record, reading "Erased person" once their name goes. What it says is
   // about the show; a line naming them is taken out by hand, as a job's notes are.
   { table: 'debriefs', column: 'by_person' },
-  // The to-do list's kept tasks (ADR 0286): who has one, who wrote it and who ticked it. The task is the company's work,
+  // The to-do list's kept tasks (ADR 0286): who has one, who wrote it, and who ticked or dismissed it. The task is the company's work,
   // reading "Erased person" once their name goes; one given to them is back with nobody when the list is next planned.
   { table: 'tasks', column: 'owner_id' },
   { table: 'tasks', column: 'done_by' },
+  { table: 'tasks', column: 'dismissed_by' },
   { table: 'tasks', column: 'made_by' },
   // Who said someone's hours on site (ADR 0284): the booking's record; the hours go with the booking.
   { table: 'site_times', column: 'by_person' },
