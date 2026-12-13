@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.363.0',
+    date: '2026-12-13',
+    title: 'To do: one list of what wants doing',
+    what: "Home has a new To do page, on the web and in both apps. It is one list of the work the app already knows about (each job's own tasks, kit short for a job, repairs, tests and vehicle checks falling due, places to count, answers, leave and timesheets waiting) together with tasks anyone on staff writes. It is in the order things are needed, under Late, Today, Tomorrow, This week, Later and Whenever, and each line says why it is there. Mine, Everyone's and Nobody's show whose it is; the office, heads and directors give any line to someone with one press and can mark one to do first. Work the app can see for itself opens the screen where it is done and comes off the list once it is recorded there; a written task is ticked, with Undo. Nobody is sent anything.",
+    prs: [629],
+    adrs: [286],
+  },
+  {
     version: '1.362.1',
     date: '2026-12-13',
     title: 'Delivery questions on a quote kept apart',

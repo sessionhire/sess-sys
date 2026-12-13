@@ -1,0 +1,115 @@
+import { ERASED_REFUSAL, isAutoTaskId, stepOwnerRefusal, TASK_FIRST_NOT_YOURS, TASK_GONE, TASK_NOT_YOURS, TASK_ON_ITS_JOB, TASK_WORKED_OUT, type CommandArgs, type Task } from '@sh/shared'
+import { getPerson, personByEmail } from '../crew/store.ts'
+import { readErasure } from '../erasure/places.ts'
+import { emit, emitRemoved, Refused, type Ctx } from '../kernel.ts'
+import { getProject } from '../projects/store.ts'
+import { getTask } from './store.ts'
+
+/**
+ * The shared to-do list's kept tasks (ADR 0286). Anyone on staff writes a
+ * task, takes one nobody has, and ticks their own. The office, the heads
+ * and the directors give any task to anyone on staff and say what is done
+ * first. Staff crew change only what is theirs: a task they have, one they
+ * wrote, or one nobody has, which they can take. A task the devices work
+ * out is never ticked here: it goes when the work is recorded.
+ *
+ * Nothing here contacts anyone. A task given to someone is on their list
+ * the next time they look.
+ */
+
+type Name = 'task.save' | 'task.give' | 'task.first' | 'task.done' | 'task.remove'
+type Handler<N extends Name> = (ctx: Ctx, args: CommandArgs<N>) => Promise<void>
+
+/** Who is doing it: the signed-in account's person; with sign-in off, whoever the device names, if they're in the app. */
+async function doer(ctx: Ctx, named: string | null | undefined): Promise<string | null> {
+  if (ctx.user) return (await personByEmail(ctx.tx, ctx.user.email))?.id ?? null
+  return named ? ((await getPerson(ctx.tx, named))?.id ?? null) : null
+}
+
+/** A task can be given to a member of staff who isn't archived or erased, as a job's task can (ADR 0073). */
+async function checkOwner(ctx: Ctx, ownerId: string) {
+  const owner = await getPerson(ctx.tx, ownerId)
+  if (owner && (await readErasure(ctx.tx, owner.id))) throw new Refused({ code: 'conflict', message: ERASED_REFUSAL })
+  const no = stepOwnerRefusal(owner)
+  if (no) throw new Refused({ code: 'conflict', message: no.replace('give the step to', 'give the task to') })
+}
+
+/** Staff crew are held to their own: one they have, one they wrote, or one nobody has. */
+const theirs = (t: Pick<Task, 'ownerId' | 'madeBy'>, me: string | null) => t.ownerId === null || (!!me && (t.ownerId === me || t.madeBy === me))
+
+export const taskHandlers: { [N in Name]: Handler<N> } = {
+  async 'task.save'(ctx, a) {
+    const was = await getTask(ctx.tx, a.id, true)
+    if (was && was.kind !== 'hand') throw new Refused({ code: 'conflict', message: TASK_WORKED_OUT })
+    const me = await doer(ctx, a.by)
+    if (ctx.role === 'crew') {
+      // Their own to write and to change; given only to themselves or left for someone to take.
+      if (was ? !(me && was.madeBy === me) : false) throw new Refused({ code: 'forbidden', message: TASK_NOT_YOURS })
+      if (a.ownerId !== null && a.ownerId !== me && a.ownerId !== was?.ownerId) throw new Refused({ code: 'forbidden', message: TASK_NOT_YOURS })
+    }
+    if (a.jobId && a.jobId !== was?.jobId && !(await getProject(ctx.tx, a.jobId))) throw new Refused({ code: 'not-found', message: 'That job is no longer in the app.' })
+    if (a.ownerId && a.ownerId !== was?.ownerId) await checkOwner(ctx, a.ownerId)
+    await ctx.tx.query(
+      `INSERT INTO tasks (id, kind, title, note, project_id, owner_id, due_on, made_by) VALUES ($1, 'hand', $2, $3, $4, $5, $6, $7)
+       ON CONFLICT (id) DO UPDATE SET title = $2, note = $3, project_id = $4, owner_id = $5, due_on = $6`,
+      [a.id, a.title, a.note, a.jobId, a.ownerId, a.dueOn, me],
+    )
+    await emit(ctx, 'task', a.id, await getTask(ctx.tx, a.id))
+  },
+
+  async 'task.give'(ctx, a) {
+    const was = await getTask(ctx.tx, a.id, true)
+    if (!was && !isAutoTaskId(a.id)) throw new Refused({ code: 'not-found', message: TASK_GONE })
+    // A job's own task has its owner on the job (jobStep.set), where its page, the Board and the bell read it.
+    if (a.id.startsWith('step.')) throw new Refused({ code: 'conflict', message: TASK_ON_ITS_JOB })
+    const me = await doer(ctx, a.by)
+    if (ctx.role === 'crew') {
+      // Taking one nobody has, or putting their own back.
+      const takes = a.ownerId !== null && a.ownerId === me && (was?.ownerId ?? null) === null
+      const drops = a.ownerId === null && !!me && was?.ownerId === me
+      if (!takes && !drops) throw new Refused({ code: 'forbidden', message: TASK_NOT_YOURS })
+    }
+    if (a.ownerId && a.ownerId !== was?.ownerId) await checkOwner(ctx, a.ownerId)
+    await ctx.tx.query(
+      `INSERT INTO tasks (id, kind, owner_id, made_by) VALUES ($1, 'auto', $2, $3)
+       ON CONFLICT (id) DO UPDATE SET owner_id = $2`,
+      [a.id, a.ownerId, me],
+    )
+    await emit(ctx, 'task', a.id, await getTask(ctx.tx, a.id))
+  },
+
+  async 'task.first'(ctx, a) {
+    if (ctx.role === 'crew') throw new Refused({ code: 'forbidden', message: TASK_FIRST_NOT_YOURS })
+    const was = await getTask(ctx.tx, a.id, true)
+    if (!was && !isAutoTaskId(a.id)) throw new Refused({ code: 'not-found', message: TASK_GONE })
+    const me = await doer(ctx, a.by)
+    await ctx.tx.query(
+      `INSERT INTO tasks (id, kind, first, made_by) VALUES ($1, 'auto', $2, $3)
+       ON CONFLICT (id) DO UPDATE SET first = $2`,
+      [a.id, a.first, me],
+    )
+    await emit(ctx, 'task', a.id, await getTask(ctx.tx, a.id))
+  },
+
+  async 'task.done'(ctx, a) {
+    const was = await getTask(ctx.tx, a.id, true)
+    if (!was) throw new Refused({ code: 'not-found', message: TASK_GONE })
+    if (was.kind !== 'hand') throw new Refused({ code: 'conflict', message: TASK_WORKED_OUT })
+    const me = await doer(ctx, a.by)
+    if (ctx.role === 'crew' && !theirs(was, me)) throw new Refused({ code: 'forbidden', message: TASK_NOT_YOURS })
+    // Ticked again is the same tick: when and by whom stay as they were.
+    if (a.done && !was.doneAt) await ctx.tx.query('UPDATE tasks SET done_at = now(), done_by = $2 WHERE id = $1', [a.id, me])
+    else if (!a.done && was.doneAt) await ctx.tx.query('UPDATE tasks SET done_at = NULL, done_by = NULL WHERE id = $1', [a.id])
+    await emit(ctx, 'task', a.id, await getTask(ctx.tx, a.id))
+  },
+
+  async 'task.remove'(ctx, a) {
+    const was = await getTask(ctx.tx, a.id, true)
+    // Already gone is what was asked for.
+    if (!was) return
+    if (was.kind !== 'hand') throw new Refused({ code: 'conflict', message: TASK_WORKED_OUT })
+    if (ctx.role === 'crew' && !(was.madeBy && was.madeBy === (await doer(ctx, undefined)))) throw new Refused({ code: 'forbidden', message: TASK_NOT_YOURS })
+    await ctx.tx.query('DELETE FROM tasks WHERE id = $1', [a.id])
+    await emitRemoved(ctx, 'task', a.id)
+  },
+}

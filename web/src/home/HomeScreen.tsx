@@ -9,7 +9,7 @@ import { useMe } from '../crew/Leave.tsx'
 import { linkFor } from '../crew/Messages.tsx'
 import { useHoldTheDay } from '../crew/reach.tsx'
 import { Empty } from '../Empty.tsx'
-import { Top } from '../jobs/common.tsx'
+import { Top, useHash } from '../jobs/common.tsx'
 import { ViewChoice } from '../Views.tsx'
 import { BelowZero, MoneyFacts } from '../jobs/Money.tsx'
 import { useToday, useView } from '../view.ts'
@@ -23,6 +23,7 @@ import { useAccess } from '../role.ts'
 import { Chart, type Series } from './Chart.tsx'
 import { Copying, STILL_ARRIVING, useCopying } from './copying.ts'
 import { TodoCard } from '../TodoCard.tsx'
+import { HomeViews, TODO_HREF, TodoScreen } from './TodoScreen.tsx'
 import { LongOverdue, splitStillOut, StillOutRow } from '../stock/StillOut.tsx'
 
 /**
@@ -68,6 +69,11 @@ const FOR: readonly [HomeFor, string][] = [
 
 export function HomeScreen() {
   const view = useView()
+  // Home's other page, the shared to-do list (ADR 0286), along its row of views.
+  return useHash() === TODO_HREF ? <TodoScreen view={view} /> : <HomeOverview view={view} />
+}
+
+function HomeOverview({ view }: { view: View }) {
   const today = useToday()
   const { me, pick } = useMe(view)
   const departments = departmentsIn(view.crew.people)
@@ -96,7 +102,12 @@ export function HomeScreen() {
           root
           aside={<span className="top-date">{dayLabel(today)}</span>}
           sub={me ? <p>Hello, {firstName(me)}</p> : undefined}
-          views={mayCrew ? <ViewChoice label="Show for" choices={FOR} current={shownFor} onChoose={(f) => choose({ for: f, department })} /> : undefined}
+          views={
+            <>
+              <HomeViews view={view} current="overview" />
+              {mayCrew && <ViewChoice label="Show for" choices={FOR} current={shownFor} onChoose={(f) => choose({ for: f, department })} />}
+            </>
+          }
         />
 
         {/* An offer waiting on whoever is looking, on top of whichever view (audit of 12 November 2026, finding 17); Me lists them under
@@ -1042,7 +1053,11 @@ function MySteps({ view, me, all }: { view: View; me: PersonView; all: boolean }
           )
         })}
       </ul>
-      {!all && more > 0 && <p className="hint">{plural(more, 'more task')} of yours on Me.</p>}
+      {/* The whole list, with everything else that's theirs and what nobody has yet (ADR 0286). */}
+      <p className="hint">
+        {!all && more > 0 && `${plural(more, 'more task')} of yours. `}
+        <a href={TODO_HREF}>Open your to-do list</a>
+      </p>
     </section>
   )
 }

@@ -245,6 +245,9 @@
     "9b0b9a099f47e0bf",
     "7828457588cad84e"
   ],
+  "tasks_schema_version": [
+    "dbf2382c7a3c036c"
+  ],
   "erasure_schema_version": [
     "b7f0097eec410d25"
   ]

@@ -227,6 +227,14 @@ export function clientAsRead<C extends { paymentTerms?: unknown }>(c: C, r: Read
  */
 export const readsDebriefOf = (r: Reading, d: { by: string | null }) => r.clientDocuments !== false || (!!r.personId && d.by === r.personId)
 
+/**
+ * Whether this reader is sent a kept task of the to-do list (ADR 0286): the office, directors and heads every one; staff
+ * crew their own, the ones nobody has, and the ones they wrote; a freelancer none, as the list is the staff's own work
+ * and a task's words can be about anything.
+ */
+export const readsTaskOf = (r: Reading, t: { ownerId: string | null; madeBy: string | null }) =>
+  r.clientDocuments !== false || (r.details !== 'own' && (t.ownerId === null || (!!r.personId && (t.ownerId === r.personId || t.madeBy === r.personId))))
+
 /** Whether this reader is sent someone's document: all of them, or their own only (ADR 0062). */
 export const readsDocumentOf = (r: Reading, doc: Pick<Document, 'personId'>) => (r.documents ?? 'all') === 'all' || doc.personId === r.personId
 

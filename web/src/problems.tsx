@@ -140,6 +140,10 @@ function describer(view: View): (m: Mutation) => string {
   const offers = new Map(view.crew.calls.flatMap((c) => c.offers.map((o) => [o.id, { who: o.person?.name ?? 'someone', what: `${c.role} on ${c.project}` }])))
   const offer = (id: unknown) => (typeof id === 'string' && offers.get(id)) || { who: 'someone', what: 'a crew call' }
   const job = (id: unknown) => view.jobs.jobs.find((j) => j.id === id)?.name ?? 'a job'
+  const task = (id: unknown) => {
+    const t = typeof id === 'string' ? view.tasks.byId(id) : undefined
+    return t?.title ? `“${t.title}”` : 'a task on the to-do list'
+  }
   const phase = (id: unknown) => {
     for (const j of view.jobs.jobs) {
       const p = j.phases.find((x) => x.id === id)
@@ -366,6 +370,17 @@ function describer(view: View): (m: Mutation) => string {
         return `Settle ${a.qty} × ${model(a.modelId)} as used on ${job(a.projectId)}`
       case 'debrief.save':
         return `Say how ${job(a.jobId)} went`
+      // The shared to-do list (ADR 0286).
+      case 'task.save':
+        return `Save the task “${typeof a.title === 'string' && a.title.trim() ? a.title.trim() : 'with no words'}”`
+      case 'task.give':
+        return a.ownerId ? `Give ${task(a.id)} to ${person(a.ownerId)}` : `Take whoever has ${task(a.id)} off it`
+      case 'task.first':
+        return a.first ? `Mark ${task(a.id)} to do first` : `Take “do first” off ${task(a.id)}`
+      case 'task.done':
+        return a.done ? `Tick off ${task(a.id)}` : `Mark ${task(a.id)} not done`
+      case 'task.remove':
+        return `Remove ${task(a.id)} from the to-do list`
       case 'jobPhoto.save':
         return `Change what a photo of ${photoJob(a.id)} says`
       case 'jobPhoto.remove':

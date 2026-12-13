@@ -1,0 +1,99 @@
+import type { CommandArgs, Mutation } from '../commands.ts'
+import { isAutoTaskId, type Task } from '../tasks.ts'
+
+/**
+ * The kept tasks (ADR 0286) as a device sees them: what the server has sent
+ * this reader, with this device's own waiting changes laid over them, so a
+ * tick or a name shows at once with no signal. The list itself, with
+ * everything the app works out, is todoRows (todo.ts).
+ */
+
+export interface TaskView extends Task {
+  pending: boolean
+}
+
+export interface TasksView {
+  /** Every kept task: written ones, and what was said about worked-out ones. */
+  all: TaskView[]
+  byId(id: string): TaskView | undefined
+  /** Written tasks about a job, not done, the soonest wanted first. */
+  ofJob(jobId: string): TaskView[]
+}
+
+type TaskCommand = 'task.save' | 'task.give' | 'task.first' | 'task.done' | 'task.remove'
+
+export function tasksView(entities: { task?: Record<string, Task> }, outbox: readonly (Mutation & { appliedSeq?: number })[], cursor: number): TasksView {
+  const all = new Map<string, TaskView>()
+  // Snapshots saved before the to-do list have no table for them.
+  for (const t of Object.values(entities.task ?? {})) all.set(t.id, { ...t, pending: false })
+
+  const blank = (id: string, at: string, by: string | null): TaskView => ({
+    id,
+    kind: 'auto',
+    title: '',
+    note: '',
+    jobId: null,
+    ownerId: null,
+    dueOn: null,
+    first: false,
+    doneAt: null,
+    doneBy: null,
+    madeBy: by,
+    madeAt: at,
+    pending: true,
+  })
+
+  for (const m of outbox) {
+    if (m.appliedSeq !== undefined && m.appliedSeq <= cursor) continue
+    switch (m.name as TaskCommand) {
+      case 'task.save': {
+        const a = m.args as CommandArgs<'task.save'>
+        const was = all.get(a.id)
+        all.set(a.id, {
+          ...(was ?? blank(a.id, m.createdAt, a.by ?? null)),
+          kind: 'hand',
+          title: a.title,
+          note: a.note,
+          jobId: a.jobId,
+          ownerId: a.ownerId,
+          dueOn: a.dueOn,
+          pending: true,
+        })
+        break
+      }
+      case 'task.give': {
+        const a = m.args as CommandArgs<'task.give'>
+        const was = all.get(a.id)
+        if (was) all.set(a.id, { ...was, ownerId: a.ownerId, pending: true })
+        else if (isAutoTaskId(a.id)) all.set(a.id, { ...blank(a.id, m.createdAt, a.by ?? null), ownerId: a.ownerId })
+        break
+      }
+      case 'task.first': {
+        const a = m.args as CommandArgs<'task.first'>
+        const was = all.get(a.id)
+        if (was) all.set(a.id, { ...was, first: a.first, pending: true })
+        else if (isAutoTaskId(a.id)) all.set(a.id, { ...blank(a.id, m.createdAt, a.by ?? null), first: a.first })
+        break
+      }
+      case 'task.done': {
+        const a = m.args as CommandArgs<'task.done'>
+        const was = all.get(a.id)
+        // A tick kept stays as it was given: ticking again isn't a new tick.
+        if (was) all.set(a.id, { ...was, doneAt: a.done ? (was.doneAt ?? m.createdAt) : null, doneBy: a.done ? (was.doneAt ? was.doneBy : (a.by ?? null)) : null, pending: true })
+        break
+      }
+      case 'task.remove':
+        all.delete((m.args as CommandArgs<'task.remove'>).id)
+        break
+    }
+  }
+
+  // Every order ends on the id, so two devices agree.
+  const list = [...all.values()].sort((a, b) => a.madeAt.localeCompare(b.madeAt) || a.id.localeCompare(b.id))
+  return {
+    all: list,
+    byId: (id) => all.get(id),
+    ofJob: (jobId) =>
+      list.filter((t) => t.kind === 'hand' && t.jobId === jobId && !t.doneAt).sort((a, b) => (a.dueOn ?? '9999').localeCompare(b.dueOn ?? '9999') || a.madeAt.localeCompare(b.madeAt) || a.id.localeCompare(b.id)),
+  }
+}

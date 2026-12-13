@@ -521,6 +521,16 @@ const CASES: Case[] = [
   // Jobs' debriefs (ADR 0257): a new one, and one changed; who wrote it stays theirs.
   c('debrief.save', { id: 'gala-aoife', jobId: 'gala', by: 'aoife', wrong: '  A DI box   failed ', unused: '2 of the 8 XLRs', venue: 'Lift is out of order' }),
   c('debrief.save', { id: 'gala-aoife', jobId: 'gala', wrong: '', unused: '', venue: 'Lift fixed' }, { as: 'changed', before: [m('debrief.save', { id: 'gala-aoife', jobId: 'gala', by: 'aoife', wrong: 'A DI box failed', unused: '', venue: '' })] }),
+  // The shared to-do list (ADR 0286): a task written, changed, given, marked, ticked and removed; and a worked-out one given.
+  c('task.save', { id: 'haze', title: '  Order   haze fluid ', note: ' Two 5 litre drums ', jobId: 'gala', ownerId: 'aoife', dueOn: day(2), by: 'aoife' }),
+  c('task.save', { id: 'haze', title: 'Order haze', note: '', jobId: null, ownerId: null, dueOn: null }, { as: 'changed', before: [m('task.save', { id: 'haze', title: 'Order haze fluid', note: '', jobId: 'gala', ownerId: null, dueOn: null, by: 'aoife' })] }),
+  c('task.give', { id: 'haze', ownerId: 'aoife', by: 'aoife' }, { before: [m('task.save', { id: 'haze', title: 'Order haze fluid', note: '', jobId: 'gala', ownerId: null, dueOn: null, by: 'aoife' })] }),
+  c('task.give', { id: 'fault.f1', ownerId: 'aoife', by: 'aoife' }, { as: 'a worked-out task given' }),
+  c('task.first', { id: 'haze', first: true, by: 'aoife' }, { before: [m('task.save', { id: 'haze', title: 'Order haze fluid', note: '', jobId: 'gala', ownerId: null, dueOn: null, by: 'aoife' })] }),
+  c('task.first', { id: 'step.gala.prep', first: true, by: 'aoife' }, { as: "a job's own task marked" }),
+  c('task.done', { id: 'haze', done: true, by: 'aoife' }, { before: [m('task.save', { id: 'haze', title: 'Order haze fluid', note: '', jobId: 'gala', ownerId: null, dueOn: null, by: 'aoife' })] }),
+  c('task.done', { id: 'haze', done: false, by: 'aoife' }, { as: 'not done again', before: [m('task.save', { id: 'haze', title: 'Order haze fluid', note: '', jobId: 'gala', ownerId: null, dueOn: null, by: 'aoife' }), m('task.done', { id: 'haze', done: true, by: 'aoife' })] }),
+  c('task.remove', { id: 'haze' }, { before: [m('task.save', { id: 'haze', title: 'Order haze fluid', note: '', jobId: 'gala', ownerId: null, dueOn: null, by: 'aoife' })] }),
   // Hours on site (ADR 0284): today's, and a past day's changed.
   c('siteTime.set', { offerId: 'dara-now', day: today, arrived: '07:55', left: null }),
   c('siteTime.set', { offerId: 'dara-then', day: day(-3), arrived: '08:10', left: '21:30' }, { as: 'changed', before: [m('siteTime.set', { offerId: 'dara-then', day: day(-3), arrived: '08:00', left: null })] }),
