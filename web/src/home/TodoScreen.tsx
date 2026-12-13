@@ -273,7 +273,6 @@ export function TodoScreen({ view }: { view: View }) {
         title="Home"
         heading="To do"
         add={may ? { key: 'task', label: 'Add a task' } : undefined}
-        lead={<SearchField className="search" type="search" placeholder="Task, job or person" value={find} onChange={(e) => setFind(e.target.value)} aria-label="Find a task" />}
         views={
           <>
             <HomeViews view={view} current="todo" />
@@ -281,6 +280,9 @@ export function TodoScreen({ view }: { view: View }) {
           </>
         }
       />
+      {/* The search is under the views here, not over them: Home's three views keep their title and Views row in one place, so moving
+          between them doesn't shift the screen (Colly, 13 December 2026). */}
+      <SearchField className="search" type="search" placeholder="Task, job or person" value={find} onChange={(e) => setFind(e.target.value)} aria-label="Find a task" />
       <section className="card plain" aria-label="Things to do">
         {may && (
           <Fold label="Add a task" from="task">

@@ -208,13 +208,12 @@ export function PlanWorkScreen({ view }: { view: View }) {
         view={view}
         title="Home"
         heading="Plan the work"
-        sub={
-          <p>
-            {weekName(monday, today)}, {dayLabel(days[0]!, today)} to {dayLabel(days[6]!, today)}. {planned > 0 ? `${minutesWords(planned)} planned` : 'Nothing planned yet'}, {plural(p.tray.length, 'task')} still to plan.
-          </p>
-        }
         views={<HomeViews view={view} current="plan" />}
       />
+      {/* Under the views, not the title, so Home's three views keep their title and Views row in one place (Colly, 13 December 2026). */}
+      <p className="home-under">
+        {weekName(monday, today)}, {dayLabel(days[0]!, today)} to {dayLabel(days[6]!, today)}. {planned > 0 ? `${minutesWords(planned)} planned` : 'Nothing planned yet'}, {plural(p.tray.length, 'task')} still to plan.
+      </p>
       <div className="plan-steps">
         <a className="button" href={at(addDays(monday, -7))} aria-label="Previous week">
           <span aria-hidden="true">‹ </span>Previous
