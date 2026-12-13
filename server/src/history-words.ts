@@ -934,7 +934,8 @@ export function describe(command: string, a: Data, look: Look, left?: Data, from
     case 'task.first':
       return a.first ? `Marked ${task(a.id)} to do first` : `Took “do first” off ${task(a.id)}`
     case 'task.done':
-      return a.done ? `Ticked ${task(a.id)} on the to-do list` : `Took the tick off ${task(a.id)} on the to-do list`
+      // One that comes round again (ADR 0291) is done for this time, and stays on the list.
+      return a.done ? `${look('task', a.id)?.repeat ? 'Did' : 'Ticked'} ${task(a.id)} on the to-do list${look('task', a.id)?.repeat ? ', for this time' : ''}` : `Took the tick off ${task(a.id)} on the to-do list`
     case 'task.remove':
       return `Took ${task(a.id)} off the to-do list`
     // What Claude raises (ADR 0287), and a question's answer: that it was answered, never what was said.

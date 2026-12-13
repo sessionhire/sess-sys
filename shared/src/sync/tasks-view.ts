@@ -1,5 +1,5 @@
 import type { CommandArgs, Mutation } from '../commands.ts'
-import { isAutoTaskId, type Task } from '../tasks.ts'
+import { isAutoTaskId, nextRepeat, tickDay, type Task } from '../tasks.ts'
 
 /**
  * The kept tasks (ADR 0286) as a device sees them: what the server has sent
@@ -46,6 +46,9 @@ export function tasksView(entities: { task?: Record<string, Task> }, outbox: rea
     ownerId: null,
     dueOn: null,
     planOn: null,
+    repeat: null,
+    lastDoneOn: null,
+    lastDueOn: null,
     first: false,
     doneAt: null,
     doneBy: null,
@@ -69,6 +72,7 @@ export function tasksView(entities: { task?: Record<string, Task> }, outbox: rea
           ownerId: a.ownerId,
           dueOn: a.dueOn,
           ...(a.minutes !== undefined ? { minutes: a.minutes } : {}),
+          ...(a.repeat !== undefined ? { repeat: a.repeat } : {}),
           pending: true,
         })
         break
@@ -106,6 +110,14 @@ export function tasksView(entities: { task?: Record<string, Task> }, outbox: rea
       case 'task.done': {
         const a = m.args as CommandArgs<'task.done'>
         const was = all.get(a.id)
+        if (!was) break
+        // A repeating task (ADR 0291) moves on to its next day and comes off the plan; not done again puts the last tick back.
+        if (was.kind === 'hand' && was.repeat && !was.doneAt) {
+          const on = tickDay(a.on, m.createdAt)
+          if (a.done) all.set(a.id, { ...was, dueOn: nextRepeat(was.dueOn, was.repeat, on), lastDueOn: was.dueOn, lastDoneOn: on, planOn: null, pending: true })
+          else if (was.lastDoneOn) all.set(a.id, { ...was, dueOn: was.lastDueOn ?? null, lastDueOn: null, lastDoneOn: null, pending: true })
+          break
+        }
         // A tick kept stays as it was given: ticking again isn't a new tick.
         if (was) all.set(a.id, { ...was, doneAt: a.done ? (was.doneAt ?? m.createdAt) : null, doneBy: a.done ? (was.doneAt ? was.doneBy : (a.by ?? null)) : null, pending: true })
         break

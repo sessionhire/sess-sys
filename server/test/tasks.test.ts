@@ -222,4 +222,28 @@ describe('the to-do list', () => {
     expect(await colly.record('setting', 'todo')).toMatchObject({ workDay: { minutes: 450, people: { sean: 240, aoife: 0 } } })
     expect(await colly.send('todo.hours', { minutes: 2000, people: {} })).toMatchObject({ status: 'rejected' })
   })
+
+  it('moves a repeating task on when ticked, takes it off the plan, and puts the tick back (ADR 0291)', async () => {
+    const { colly, sean } = await company()
+    expect(await colly.send('task.save', task('bins', { title: 'Put the bins out', ownerId: 'sean', dueOn: day(-1), repeat: 'week' }))).toMatchObject({ status: 'applied' })
+    expect(await colly.send('task.plan', { id: 'bins', planOn: day(0) })).toMatchObject({ status: 'applied' })
+    // An older version of the app says nothing of it, and it stays repeating.
+    expect(await colly.send('task.save', task('bins', { title: 'Put the bins out', ownerId: 'sean', dueOn: day(-1) }))).toMatchObject({ status: 'applied' })
+    expect(await colly.record('task', 'bins')).toMatchObject({ repeat: 'week', planOn: day(0), lastDoneOn: null })
+
+    // Sean's own to tick: never done for good, wanted a week on from the day it was wanted, and to be planned again.
+    expect(await sean.send('task.done', { id: 'bins', done: true, on: day(0) })).toMatchObject({ status: 'applied' })
+    expect(await colly.record('task', 'bins')).toMatchObject({ doneAt: null, dueOn: day(6), planOn: null, lastDoneOn: day(0), lastDueOn: day(-1) })
+    // Ticked again the same day, it moves on again; put back, it's the last tick that is undone.
+    expect(await sean.send('task.done', { id: 'bins', done: false, on: day(0) })).toMatchObject({ status: 'applied' })
+    expect(await colly.record('task', 'bins')).toMatchObject({ doneAt: null, dueOn: day(-1), lastDoneOn: null, lastDueOn: null })
+    // With nothing to put back, nothing changes.
+    expect(await sean.send('task.done', { id: 'bins', done: false, on: day(0) })).toMatchObject({ status: 'applied' })
+    expect(await colly.record('task', 'bins')).toMatchObject({ dueOn: day(-1) })
+
+    // No longer repeating, it's ticked for good like any other.
+    expect(await colly.send('task.save', task('bins', { title: 'Put the bins out', ownerId: 'sean', dueOn: day(-1), repeat: null }))).toMatchObject({ status: 'applied' })
+    expect(await sean.send('task.done', { id: 'bins', done: true, on: day(0) })).toMatchObject({ status: 'applied' })
+    expect(((await colly.record('task', 'bins')) as { doneAt: string | null }).doneAt).toBeTruthy()
+  })
 })

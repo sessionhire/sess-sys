@@ -43,6 +43,12 @@ const MIGRATIONS: string[] = [
   ALTER TABLE tasks ADD COLUMN IF NOT EXISTS plan_on date;
   CREATE INDEX IF NOT EXISTS tasks_plan ON tasks (plan_on) WHERE plan_on IS NOT NULL;
   `,
+  // A task that comes round again (ADR 0291): how often, the day it was last done, and the day it was wanted by then.
+  `
+  ALTER TABLE tasks ADD COLUMN IF NOT EXISTS repeat text CHECK (repeat IN ('day', 'week', 'fortnight', 'month'));
+  ALTER TABLE tasks ADD COLUMN IF NOT EXISTS last_done_on date;
+  ALTER TABLE tasks ADD COLUMN IF NOT EXISTS last_due_on date;
+  `,
 ]
 
 export const TASKS: Module = { versionTable: 'tasks_schema_version', migrations: MIGRATIONS }

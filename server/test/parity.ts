@@ -546,6 +546,11 @@ const CASES: Case[] = [
   c('task.give', { id: 'fault.f1', ownerId: 'aoife', said: 'Fix 2 × SM58', by: 'aoife' }, { as: 'a worked-out task given, with what it was called' }),
   c('task.save', { id: 'haze', title: 'Order haze fluid', note: '', jobId: null, ownerId: null, dueOn: null, minutes: 45, by: 'aoife' }, { as: 'with how long it takes' }),
   c('task.time', { id: 'fault.f1', minutes: 90, by: 'aoife' }, { as: 'a worked-out task timed' }),
+  // A task that comes round again (ADR 0291): ticked, it moves on to its next day; not done again puts the tick back.
+  c('task.save', { id: 'bins', title: 'Put the bins out', note: '', jobId: null, ownerId: 'aoife', dueOn: day(-1), repeat: 'week', by: 'aoife' }, { as: 'repeating' }),
+  c('task.done', { id: 'bins', done: true, on: day(0), by: 'aoife' }, { as: 'a repeating task ticked', before: [m('task.save', { id: 'bins', title: 'Put the bins out', note: '', jobId: null, ownerId: 'aoife', dueOn: day(-1), repeat: 'week', by: 'aoife' }), m('task.plan', { id: 'bins', planOn: day(0), by: 'aoife' })] }),
+  c('task.done', { id: 'bins', done: true, on: day(0), by: 'aoife' }, { as: 'a repeating task with no day ticked', before: [m('task.save', { id: 'bins', title: 'Put the bins out', note: '', jobId: null, ownerId: null, dueOn: null, repeat: 'month', by: 'aoife' })] }),
+  c('task.done', { id: 'bins', done: false, on: day(0), by: 'aoife' }, { as: "a repeating task's tick put back", before: [m('task.save', { id: 'bins', title: 'Put the bins out', note: '', jobId: null, ownerId: 'aoife', dueOn: day(-1), repeat: 'fortnight', by: 'aoife' }), m('task.done', { id: 'bins', done: true, on: day(0), by: 'aoife' })] }),
   c('task.time', { id: 'haze', minutes: null, by: 'aoife' }, { as: 'back to the usual', before: [m('task.save', { id: 'haze', title: 'Order haze fluid', note: '', jobId: null, ownerId: null, dueOn: null, minutes: 45, by: 'aoife' })] }),
   // Hours on site (ADR 0284): today's, and a past day's changed.
   c('siteTime.set', { offerId: 'dara-now', day: today, arrived: '07:55', left: null }),

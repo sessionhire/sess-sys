@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { day } from './day.ts'
+import { day, irishToday } from './day.ts'
 import { TODO_WHERE } from './assistant.ts'
 import { needed, text } from './plain.ts'
 import { taskMinutes } from './task-times.ts'
@@ -37,6 +37,12 @@ import { taskMinutes } from './task-times.ts'
  * task is ticked; one the app works out is marked as said done, for staff
  * to record, since the app closes those itself.
  *
+ * A written task can come round again (ADR 0291): every day, week, two
+ * weeks or month. Ticked, it isn't done for good: its day moves on to the
+ * next time after the day it was ticked, and it's off the plan, to be
+ * planned again. The day it was last done is kept, with the day it was
+ * wanted by then, so the tick can be undone.
+ *
  * Nothing here contacts anyone outside the app: a task given to someone is
  * on their list the next time they look, and in their bell.
  */
@@ -65,6 +71,40 @@ export type TaskRaised = (typeof TASK_RAISED)[number]
 export const TASK_QUESTION_LENGTH = 300
 export const TASK_ANSWER_LENGTH = 2000
 
+/** How often a written task comes round again (ADR 0291). */
+export const TASK_REPEATS = ['day', 'week', 'fortnight', 'month'] as const
+export type TaskRepeat = (typeof TASK_REPEATS)[number]
+export const TASK_REPEAT_LABELS: Record<TaskRepeat, string> = { day: 'Every day', week: 'Every week', fortnight: 'Every two weeks', month: 'Every month' }
+
+const plusDays = (d: string, n: number) => new Date(Date.parse(`${d}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10)
+/** The same day of the next month, or that month's last day when it has no such day. */
+function plusMonth(d: string): string {
+  const [y, m, dd] = d.split('-').map(Number) as [number, number, number]
+  const year = m === 12 ? y + 1 : y
+  const month = m === 12 ? 1 : m + 1
+  const last = new Date(Date.UTC(year, month, 0)).getUTCDate()
+  return `${year}-${String(month).padStart(2, '0')}-${String(Math.min(dd, last)).padStart(2, '0')}`
+}
+const stepOn = (d: string, repeat: TaskRepeat) => (repeat === 'month' ? plusMonth(d) : plusDays(d, repeat === 'day' ? 1 : repeat === 'week' ? 7 : 14))
+
+/**
+ * The next day a repeating task is wanted, ticked on `on`: its rhythm carried on from the day it was wanted, to the first
+ * day after the tick. So a weekly task wanted Monday and ticked late on Wednesday is next wanted the Monday after; with
+ * no day of its own, it counts from the day it was ticked.
+ */
+export function nextRepeat(dueOn: string | null, repeat: TaskRepeat, on: string): string {
+  let d = dueOn ?? on
+  // A task left for years isn't walked a day at a time.
+  for (let i = 0; i < 400; i++) {
+    d = stepOn(d, repeat)
+    if (d > on) return d
+  }
+  return stepOn(on, repeat)
+}
+
+/** The day a tick is of: the day the device said, or the day in Ireland when the change was made. */
+export const tickDay = (on: string | undefined, at: string | Date) => on ?? irishToday(typeof at === 'string' ? new Date(at) : at)
+
 export interface Task {
   id: string
   kind: TaskKind
@@ -89,6 +129,11 @@ export interface Task {
   dueOn: string | null
   /** The day someone means to do it, when it's been planned (ADR 0289). Absent on a copy from before then. */
   planOn?: string | null
+  /** How often it comes round again (ADR 0291); null or absent for a task done once. */
+  repeat?: TaskRepeat | null
+  /** A repeating task's last tick: the day it was done, and the day it was wanted by then, which undoing the tick puts back. */
+  lastDoneOn?: string | null
+  lastDueOn?: string | null
   /** Marked to do first by whoever plans the work. */
   first: boolean
   doneAt: string | null
@@ -122,6 +167,8 @@ export const taskCommandSchemas = {
     dueOn: day.nullable(),
     /** How long it takes, if the writer said (ADR 0288). Left out by an older version of the app, which changes nothing. */
     minutes: taskMinutes.nullable().optional(),
+    /** How often it comes round again (ADR 0291). Left out by an older version of the app, which changes nothing. */
+    repeat: z.enum(TASK_REPEATS).nullable().optional(),
     /** Who is writing it, as the device knows them: the server goes by who is signed in. */
     by: person.nullable().optional(),
   }),
@@ -137,8 +184,11 @@ export const taskCommandSchemas = {
   'task.first': z.object({ id, first: z.boolean(), by: person.nullable().optional() }),
   /** Says how long a task takes, or goes back to its kind's usual time (ADR 0288). For a worked-out task it can be the first thing kept. */
   'task.time': z.object({ id, minutes: taskMinutes.nullable(), by: person.nullable().optional() }),
-  /** Ticks a written task done, or not done again. */
-  'task.done': z.object({ id: z.string().min(1).max(64), done: z.boolean(), by: person.nullable().optional() }),
+  /**
+   * Ticks a written task done, or not done again. A repeating one (ADR 0291) moves on to its next day instead, counted from
+   * `on`, the day on the device that ticked it; not done again puts its last tick back.
+   */
+  'task.done': z.object({ id: z.string().min(1).max(64), done: z.boolean(), on: day.optional(), by: person.nullable().optional() }),
   /** Takes a written task away. */
   'task.remove': z.object({ id: z.string().min(1).max(64) }),
   /** A task Claude raises (ADR 0287). Raised again under the same id, nothing changes: what people did to it since stands. */

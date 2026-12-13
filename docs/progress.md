@@ -3,6 +3,20 @@
 Newest first. Each entry says what changed, what was checked, and what is
 waiting on someone.
 
+## 13 December 2026: repeats, rounds and what picks take (the shared to-do list, step 6 of 6)
+
+A written task can repeat, every day, week, two weeks or month
+([ADR 0291](adr/0291-repeats-rounds-and-what-picks-take.md)): ticked, it moves on to its next
+day, comes off the plan and keeps who has it, and the tick can be put back that day. A round
+of tests is wanted before the kit is held for a confirmed job that will be away when the test
+runs out. Admin, Company, How long tasks take says what a kit line has really taken over the
+latest picks, from the scan times, with a button to use it; it is never about a person.
+
+Checked: type check; the shared tests; the server's task, link, parity, export, history and
+role tests; `e2e/repeat-tasks.spec.ts` with the list and planner specs. That is the last of
+the six steps. Not built, by choice: nothing is pushed to a phone for a task, freelancers do
+not scan from their link, and only picks are learnt from.
+
 ## 13 December 2026: warehouse days and freelancers (the shared to-do list, step 5 of 6)
 
 A freelancer booked for a warehouse day can be given tasks for it

@@ -1,3 +1,4 @@
+import { learntPick, pickTimings, type PickLearnt } from '../pick-times.ts'
 import type { CommandArgs, Mutation } from '../commands.ts'
 import type { MoveEntities, Movement } from '../moves.ts'
 import { DEPARTMENTS } from '../stock.ts'
@@ -131,6 +132,8 @@ export interface MovesView {
    * go out anyway are left to the faults.
    */
   lateOut(modelId: string): number
+  /** What the latest picks say a kit line takes to pick, from their scans (ADR 0291); undefined until there are a few to go on. */
+  learntPick(): PickLearnt | undefined
 }
 
 type Tables = { [E in keyof MoveEntities]: Record<string, MoveEntities[E]> }
@@ -491,5 +494,6 @@ export function movesView(
       return (stillOutList ??= stillOut())
     },
     lateOut: (modelId) => late.get(modelId) ?? 0,
+    learntPick: () => learntPick(pickTimings(moves.values())),
   }
 }

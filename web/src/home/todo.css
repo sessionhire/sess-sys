@@ -66,6 +66,8 @@
   .todo-page .todo-main .todo-why .icon { display: none; }
 }
 
+.todo-page .todo-undo { margin: 0; padding: 0 var(--ds-space-3) var(--ds-space-1) calc(44px + var(--ds-space-3)); color: var(--muted); font-size: var(--text-small); }
+.todo-page .todo-undo .link { min-height: 44px; }
 .todo-page .todo-refusal { margin: 0 var(--ds-space-3) var(--ds-space-2); }
 .todo-page .todo-detail { display: grid; gap: var(--ds-space-3); justify-items: start; padding: var(--ds-space-1) var(--ds-space-3) var(--ds-space-3) calc(44px + var(--ds-space-3)); }
 .todo-page .todo-detail > form { justify-self: stretch; }
