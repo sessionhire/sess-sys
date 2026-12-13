@@ -198,6 +198,7 @@ describe('download everything', () => {
       'subhire_numbers',
       'subhire_orders',
       'suppliers',
+      'tasks',
       'timesheets',
       'tracker_reports',
       'tracker_settings',

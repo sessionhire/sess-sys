@@ -28,6 +28,7 @@ import { stepCommandSchemas } from './steps.ts'
 import { rackCommandSchemas } from './racks.ts'
 import { supplierCommandSchemas } from './suppliers.ts'
 import { debriefCommandSchemas } from './debriefs.ts'
+import { taskCommandSchemas } from './tasks.ts'
 import { siteTimeCommandSchemas } from './site-times.ts'
 import { consumableCommandSchemas } from './consumables.ts'
 import { subhireCommandSchemas } from './subhire.ts'
@@ -77,6 +78,7 @@ export const commandSchemas = {
   ...trackerCommandSchemas,
   ...supplierCommandSchemas,
   ...debriefCommandSchemas,
+  ...taskCommandSchemas,
   ...siteTimeCommandSchemas,
   ...consumableCommandSchemas,
   ...subhireCommandSchemas,

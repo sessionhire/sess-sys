@@ -29,6 +29,7 @@ import type { RacksView } from './racks-view.ts'
 import type { SuppliersView } from './suppliers-view.ts'
 import type { SubhireView } from './subhire-view.ts'
 import type { DebriefsView } from './debriefs-view.ts'
+import type { TasksView } from './tasks-view.ts'
 import type { SiteTimesView } from './site-times-view.ts'
 import type { ConsumablesView } from './consumables-view.ts'
 import type { PurchasesView } from './purchases-view.ts'
@@ -199,6 +200,8 @@ export interface View {
   subhire: SubhireView
   /** Jobs' debriefs: what went wrong, what wasn't used, what to know about the venue (ADR 0257). */
   debriefs: DebriefsView
+  /** The kept tasks of the shared to-do list (ADR 0286): written ones, and who has a worked-out one. */
+  tasks: TasksView
   /** When each person booked got to a job and left it, day by day (ADR 0284). */
   siteTimes: SiteTimesView
   /** Products used up on jobs, and what each job used (ADR 0285). */

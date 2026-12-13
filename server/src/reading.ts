@@ -14,6 +14,7 @@ import {
   projectAsRead,
   readsAttachmentOf,
   readsDebriefOf,
+  readsTaskOf,
   readsSiteTimeOf,
   timesheetAsRead,
   type CrewCall,
@@ -101,6 +102,9 @@ export async function asRead<C extends { entity: string; op: 'put' | 'delete'; d
         return readsAttachmentOf(reading, c.data as { owner: string; crew?: boolean }) ? [c] : [{ ...c, op: 'delete' as const, data: null }]
       case 'debrief':
         return readsDebriefOf(reading, c.data as { by: string | null }) ? [c] : []
+      // A kept task given to someone else is taken off a staff crew device, rather than left as nobody's (ADR 0286).
+      case 'task':
+        return readsTaskOf(reading, c.data as { ownerId: string | null; madeBy: string | null }) ? [c] : [{ ...c, op: 'delete' as const, data: null }]
       // Hours on site (ADR 0284): whoever reads every job's crew, and the person themselves.
       case 'siteTime':
         return readsSiteTimeOf(reading, c.data as { personId: string }) ? [c] : []

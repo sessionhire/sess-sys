@@ -32,9 +32,11 @@ interface Props {
   /** A class for the button, where a screen finds it again to hand focus back. */
   openClass?: string
   disabled?: boolean
+  /** In a row of a long list, where the word on every row would crowd it: the three dots alone, the label still its name. */
+  iconOnly?: boolean
 }
 
-export function More({ items, label = 'More', openClass, disabled }: Props) {
+export function More({ items, label = 'More', openClass, disabled, iconOnly }: Props) {
   const list = items.filter((i): i is MoreItem => Boolean(i))
   const [open, setOpen] = useState(false)
   const [end, setEnd] = useState(false)
@@ -105,7 +107,7 @@ export function More({ items, label = 'More', openClass, disabled }: Props) {
       <button
         type="button"
         ref={button}
-        className={openClass ? `more-open ${openClass}` : 'more-open'}
+        className={['more-open', openClass, iconOnly && 'more-icon'].filter(Boolean).join(' ')}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? id : undefined}
@@ -113,7 +115,7 @@ export function More({ items, label = 'More', openClass, disabled }: Props) {
         onClick={() => (open ? shut(false) : show('first'))}
         onKeyDown={onButtonKey}
       >
-        {label}
+        {iconOnly ? <span className="sr-only">{label}</span> : label}
         <Icon name="more" />
       </button>
       {open && (

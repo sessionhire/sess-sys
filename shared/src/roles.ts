@@ -105,6 +105,12 @@ export const COMMAND_NEEDS: Record<CommandName, Ability> = {
   'jobPhoto.save': 'photos',
   'jobPhoto.remove': 'photos',
   'debrief.save': 'debrief',
+  // The shared to-do list (ADR 0286): every member of staff adds, takes and ticks; the handlers hold staff crew to their own.
+  'task.save': 'steps',
+  'task.give': 'steps',
+  'task.first': 'steps',
+  'task.done': 'steps',
+  'task.remove': 'steps',
   // Hours on site (ADR 0284): staff say their own, which siteTime.set checks on top; the office and heads anyone's.
   'siteTime.set': 'steps',
   // Consumables (ADR 0285): whoever runs the stock marks them and settles what a job used.

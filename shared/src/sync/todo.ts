@@ -1,0 +1,445 @@
+import { certificateName } from '../crew-certificates.ts'
+import { dayLabel } from '../crew.ts'
+import { INSPECTION_NAMES, type InspectionKind } from '../inspections.ts'
+import { kitDaysOf, STOPPED } from '../jobs.ts'
+import { canApproveLeave } from '../leave.ts'
+import type { Ability } from '../roles.ts'
+import type { JobStep } from '../steps.ts'
+import { plural } from '../stock.ts'
+import { checkLabel } from '../vehicles.ts'
+import type { View } from './client-types.ts'
+import type { PersonView } from './crew-view.ts'
+import type { JobView } from './jobs-view.ts'
+import { addDays, mondayOf } from './plan.ts'
+import { standing, STANDING_HEADINGS } from './standing.ts'
+import type { StepView } from './steps-view.ts'
+import type { TaskView } from './tasks-view.ts'
+
+/**
+ * The shared to-do list (ADR 0286): everything the app knows wants doing,
+ * as one list in the order it's needed. Worked out on each device from its
+ * own copy, as Home's counts are (standing.ts), so the two can't disagree
+ * and the list holds with no signal.
+ *
+ * A row comes from one of three places. A job's own task (ADR 0073), with
+ * the owner and due day it already has. Something the app can see for
+ * itself: kit short, a repair open, tests falling due, a van's check
+ * running out, answers and approvals waiting. Or a task someone wrote. The
+ * first two close themselves when the work is recorded; only a written
+ * task is ticked.
+ *
+ * Every row has a needed-by day and says why: the earliest of the day set
+ * by hand, a day worked back from its job, and the day a test or
+ * certificate runs out. The list is cut into Late, Today, Tomorrow, This
+ * week, Later and Whenever, and inside each: marked to do first, then what
+ * stops kit or a job going out, then the sooner day, then confirmed jobs
+ * before pencilled ones.
+ */
+
+export const TODO_BANDS = ['late', 'today', 'tomorrow', 'week', 'later', 'whenever'] as const
+export type TodoBand = (typeof TODO_BANDS)[number]
+export const TODO_BAND_LABELS: Record<TodoBand, string> = { late: 'Late', today: 'Today', tomorrow: 'Tomorrow', week: 'This week', later: 'Later', whenever: 'Whenever' }
+
+/** What a row is about, for the list's filter. */
+export const TODO_ABOUT = ['jobs', 'crew', 'warehouse', 'tests', 'vans', 'written'] as const
+export type TodoAbout = (typeof TODO_ABOUT)[number]
+export const TODO_ABOUT_LABELS: Record<TodoAbout, string> = {
+  jobs: 'Jobs and quotes',
+  crew: 'Crew',
+  warehouse: 'Warehouse',
+  tests: 'Tests and certificates',
+  vans: 'Vehicles',
+  written: 'Written by someone',
+}
+
+export interface TodoRow {
+  id: string
+  /** A written task, a job's own task, or one the app works out. */
+  from: 'hand' | 'step' | 'auto'
+  about: TodoAbout
+  /** What to do, starting with a verb. */
+  title: string
+  /** The line under it: the job, how far along, or what it is. */
+  line: string
+  /** Why it's where it is in the list: "Leaves Thu 17 Dec". */
+  why: string
+  /** Late or stopping work, wanting attention soon, or neither. */
+  tone: 'bad' | 'warn' | undefined
+  neededBy: string | null
+  band: TodoBand
+  /** Where the work is done, and the part of that screen to land on. */
+  href: string
+  part?: string
+  job: JobView | undefined
+  ownerId: string | null
+  owner: PersonView | undefined
+  /** Marked to do first. */
+  first: boolean
+  /** It keeps kit or a job from going out. */
+  stops: boolean
+  /** A written task ticked, still shown for a moment. */
+  done: boolean
+  /** The kept task behind it: a written one, or what was said about a worked-out one. */
+  task: TaskView | undefined
+  /** A job's own task: which, for giving it to someone. */
+  step: { projectId: string; step: JobStep } | undefined
+  pending: boolean
+}
+
+/** Which part of the list a needed-by day falls in. A week ends on its Sunday. */
+export function todoBand(neededBy: string | null, today: string): TodoBand {
+  if (neededBy === null) return 'whenever'
+  if (neededBy < today) return 'late'
+  if (neededBy === today) return 'today'
+  if (neededBy === addDays(today, 1)) return 'tomorrow'
+  return neededBy <= addDays(mondayOf(today), 6) ? 'week' : 'later'
+}
+
+/** "2 days late", "today", "by Thu 17 Dec": a needed-by day said against today. */
+export function neededWords(neededBy: string | null, today: string): string {
+  if (neededBy === null) return ''
+  if (neededBy < today) {
+    const days = Math.round((Date.parse(`${today}T12:00:00Z`) - Date.parse(`${neededBy}T12:00:00Z`)) / 86_400_000)
+    return `${plural(days, 'day')} late`
+  }
+  if (neededBy === today) return 'today'
+  if (neededBy === addDays(today, 1)) return 'tomorrow'
+  return `by ${dayLabel(neededBy, today)}`
+}
+
+/** A job's own tasks as things to do, in a verb's words; the show itself isn't one. */
+const STEP_TITLES: Record<Exclude<JobStep, 'show'>, (job: string) => string> = {
+  quote: (j) => `Send the quote for ${j}`,
+  confirmed: (j) => `Get the client's answer on ${j}`,
+  crew: (j) => `Book the crew for ${j}`,
+  kit: (j) => `Settle the kit and vans for ${j}`,
+  prep: (j) => `Pick ${j}`,
+  back: (j) => `Check ${j} back in`,
+  deprep: (j) => `De-prep ${j}`,
+}
+
+/** The day a job's task is needed by when none was set: worked back from the job's days. */
+function stepNeededBy(step: StepView, job: JobView, prepDays: number): string | null {
+  if (step.dueOn) return step.dueOn
+  const span = job.span
+  if (!span) return null
+  switch (step.key) {
+    case 'quote':
+    case 'confirmed':
+      return addDays(span.start, -14)
+    case 'crew':
+    case 'kit':
+      return addDays(span.start, -7)
+    case 'prep':
+      return addDays(span.start, -Math.max(1, prepDays))
+    case 'back':
+      return addDays(span.end, 1)
+    case 'deprep':
+      return addDays(span.end, 2)
+    default:
+      return null
+  }
+}
+
+const STEP_ABOUT: Record<JobStep, TodoAbout> = { quote: 'jobs', confirmed: 'jobs', crew: 'crew', kit: 'jobs', prep: 'warehouse', show: 'jobs', back: 'warehouse', deprep: 'warehouse' }
+
+/** "Starts Thu 17 Dec", "Started Mon 14 Dec", "Ended Fri 11 Dec": where a job is against today. */
+function jobWhen(job: JobView, today: string): string {
+  const span = job.span
+  if (!span) return 'No dates yet'
+  if (span.start > today) return `Starts ${dayLabel(span.start, today)}`
+  if (span.end >= today) return span.start === today ? 'Starts today' : `On now, until ${dayLabel(span.end, today)}`
+  return `Ended ${dayLabel(span.end, today)}`
+}
+
+export interface TodoFor {
+  /** Who is looking: their own leave request is another approver's to decide. */
+  me?: Pick<PersonView, 'id' | 'kind' | 'archived' | 'approvesLeave'>
+  /** What this person can change (ADR 0034): a row is only offered to someone who can do it. */
+  can: (ability: Ability) => boolean
+}
+
+/** A written task ticked stays on the list this long, so a slip can be undone where it was made. */
+export const TODO_DONE_SHOWN_MS = 6_000
+
+/**
+ * Every row, in order. `now` is only for a written task just ticked, which stays a moment; rows the app works out go as
+ * soon as the work is recorded.
+ */
+export function todoRows(view: View, today: string, { me, can }: TodoFor, now = Date.now()): TodoRow[] {
+  const people = new Map(view.crew.people.map((p) => [p.id, p]))
+  const jobs = new Map(view.jobs.jobs.map((j) => [j.id, j]))
+  const rows: TodoRow[] = []
+
+  type Draft = Pick<TodoRow, 'id' | 'from' | 'about' | 'title' | 'line' | 'href'> & Partial<Pick<TodoRow, 'part' | 'job' | 'neededBy' | 'stops' | 'step' | 'done' | 'ownerId' | 'first' | 'task' | 'pending'>> & { why?: string }
+  const add = (d: Draft) => {
+    // What was said about a worked-out task: who has it, and whether to do it first.
+    const kept = d.task ?? (d.from !== 'hand' ? view.tasks.byId(d.id) : undefined)
+    const ownerId = d.ownerId !== undefined ? d.ownerId : (kept?.ownerId ?? null)
+    const first = d.first ?? kept?.first ?? false
+    let neededBy = d.neededBy ?? null
+    // To do first with no day, or a later one, is wanted today.
+    if (first && !d.done && (neededBy === null || neededBy > today)) neededBy = today
+    const band = todoBand(neededBy, today)
+    const stops = d.stops ?? false
+    const said = [d.why, band === 'late' ? neededWords(neededBy, today) : ''].filter(Boolean).join(' · ')
+    rows.push({
+      id: d.id,
+      from: d.from,
+      about: d.about,
+      title: d.title,
+      line: d.line,
+      why: said,
+      tone: d.done ? undefined : band === 'late' || stops ? 'bad' : band === 'today' || band === 'tomorrow' ? 'warn' : undefined,
+      neededBy,
+      band,
+      href: d.href,
+      part: d.part,
+      job: d.job,
+      ownerId,
+      owner: ownerId ? people.get(ownerId) : undefined,
+      first,
+      stops,
+      done: d.done ?? false,
+      task: kept,
+      step: d.step,
+      pending: d.pending ?? kept?.pending ?? false,
+    })
+  }
+
+  // Written tasks: open, or ticked a moment ago.
+  for (const t of view.tasks.all) {
+    if (t.kind !== 'hand') continue
+    if (t.doneAt && now - Date.parse(t.doneAt) > TODO_DONE_SHOWN_MS) continue
+    const job = t.jobId ? jobs.get(t.jobId) : undefined
+    const by = t.madeBy && t.madeBy !== t.ownerId ? people.get(t.madeBy) : undefined
+    add({
+      id: t.id,
+      from: 'hand',
+      about: 'written',
+      title: t.title,
+      line: [job?.name, by ? `from ${by.knownAs?.trim() || by.name}` : ''].filter(Boolean).join(' · '),
+      why: t.dueOn ? `Wanted ${t.dueOn === today ? 'today' : dayLabel(t.dueOn, today)}` : job?.span && job.span.start >= today ? jobWhen(job, today) : '',
+      href: job ? `#jobs/${encodeURIComponent(job.id)}` : '',
+      job,
+      neededBy: t.dueOn ?? (job?.span && !STOPPED.includes(job.status) && job.span.start >= today ? addDays(job.span.start, -1) : null),
+      ownerId: t.ownerId,
+      first: t.first,
+      done: !!t.doneAt,
+      task: t,
+      pending: t.pending,
+    })
+  }
+
+  // Each job's own tasks: the one it's at, any left open behind it, and any other already given to someone or a day.
+  for (const job of view.jobs.jobs) {
+    const s = view.steps.of(job.id)
+    if (!s || s.stopped || s.finished || s.lapsed) continue
+    const now_ = new Set([...(s.current ? [s.current.key] : []), ...s.behind.map((b) => b.key)])
+    for (const step of s.steps) {
+      if (step.key === 'show' || step.done || step.skipped) continue
+      if (!now_.has(step.key) && !step.ownerId && !step.dueOn) continue
+      const neededBy = stepNeededBy(step, job, kitDaysOf(job).prep)
+      add({
+        id: `step.${job.id}.${step.key}`,
+        from: 'step',
+        about: STEP_ABOUT[step.key],
+        title: STEP_TITLES[step.key](job.name),
+        line: step.hint ?? step.line,
+        why: jobWhen(job, today),
+        href: `#jobs/${encodeURIComponent(job.id)}/task/${step.key}`,
+        job,
+        neededBy,
+        // Kit that leaves tomorrow or sooner and isn't picked keeps the job from going out.
+        stops: step.key === 'prep' && !!job.span && job.status === 'confirmed' && job.span.start <= addDays(today, 1),
+        ownerId: step.ownerId,
+        step: { projectId: job.id, step: step.key },
+        pending: step.pending,
+      })
+    }
+  }
+
+  const lists = standing(view, today, { me })
+  const one = (id: string, about: TodoAbout, n: number, title: string, href: string, part: string | undefined, neededBy: string | null) => {
+    if (n > 0) add({ id, from: 'auto', about, title, line: '', href, part, neededBy })
+  }
+
+  if (can('crew')) {
+    const answers = lists.answers.length + lists.late.length
+    one('answers', 'crew', answers, `Check ${plural(answers, 'answer')} from crew`, '#crew', STANDING_HEADINGS.answers, today)
+    if (view.office.useTimesheets) one('timesheets', 'crew', lists.timesheets.length, `Approve ${plural(lists.timesheets.length, 'timesheet')}`, '#crew/timesheets', STANDING_HEADINGS.timesheets, today)
+    one('applications', 'crew', lists.applications.length, `Read ${plural(lists.applications.length, 'application')}`, '#crew/applications', STANDING_HEADINGS.applications, null)
+    for (const r of lists.certificates) {
+      const what = r.what === 'certificate' ? certificateName(r.kind) : r.document.title
+      add({
+        id: `cert.${r.person.id}.${r.what === 'certificate' ? r.kind : r.document.id}.${r.expires}`,
+        from: 'auto',
+        about: 'tests',
+        title: `Get a new ${what} from ${r.person.name}`,
+        line: '',
+        why: `${r.ranOut ? 'Ran out' : 'Runs out'} ${dayLabel(r.expires, today)}`,
+        href: `#crew/person/${encodeURIComponent(r.person.id)}`,
+        neededBy: r.expires,
+      })
+    }
+  }
+  if (canApproveLeave(me as Parameters<typeof canApproveLeave>[0])) one('leave', 'crew', lists.leave.length, `Decide ${plural(lists.leave.length, 'leave request')}`, '#crew/leave', STANDING_HEADINGS.leave, today)
+
+  if (can('jobs')) {
+    for (const s of lists['no-answer'])
+      add({
+        id: `lapsed.${s.job.id}`,
+        from: 'auto',
+        about: 'jobs',
+        title: `Say what became of ${s.job.name}`,
+        line: 'Its dates passed with no answer: did it happen, or was it lost?',
+        why: jobWhen(s.job, today),
+        href: `#jobs/${encodeURIComponent(s.job.id)}`,
+        job: s.job,
+        neededBy: s.job.span ? addDays(s.job.span.end, 1) : today,
+      })
+  }
+  if (can('money')) {
+    for (const q of lists['quotes-answered'])
+      add({
+        id: `answered.${q.job.id}`,
+        from: 'auto',
+        about: 'jobs',
+        title: `Put ${q.job.name} in step with the client's answer`,
+        line: 'The quote is answered and the job does not say so yet.',
+        why: jobWhen(q.job, today),
+        href: `#jobs/${encodeURIComponent(q.job.id)}`,
+        job: q.job,
+        neededBy: today,
+      })
+  }
+
+  if (can('kit')) {
+    const byJob = new Map<string, typeof lists['kit-short']>()
+    for (const l of lists['kit-short']) if (l.job) byJob.set(l.job.id, [...(byJob.get(l.job.id) ?? []), l])
+    for (const [jobId, lines] of byJob) {
+      const job = lines[0]!.job!
+      const first = lines.map((l) => l.shortDay ?? l.held?.start ?? today).sort()[0]!
+      add({
+        id: `short.${jobId}`,
+        from: 'auto',
+        about: 'warehouse',
+        title: `Sort out kit short for ${job.name}`,
+        line: `${plural(lines.length, 'line')} short: ${lines
+          .slice(0, 3)
+          .map((l) => l.model?.name ?? 'kit')
+          .join(', ')}${lines.length > 3 ? ' and more' : ''}`,
+        why: `Short from ${dayLabel(first, today)}`,
+        href: `#jobs/${encodeURIComponent(jobId)}/kit`,
+        job,
+        neededBy: addDays(first, -2),
+        stops: true,
+      })
+    }
+  }
+
+  if (can('stock')) {
+    for (const f of lists.faults) {
+      const name = f.model?.name ?? 'kit'
+      add({
+        id: `fault.${f.id}`,
+        from: 'auto',
+        about: 'warehouse',
+        title: f.kind === 'missing' ? `Find ${f.qty > 1 ? `${f.qty} × ` : ''}${name}` : `Fix ${f.qty > 1 ? `${f.qty} × ` : ''}${name}`,
+        line: f.note,
+        why: f.stops ? "Can't go out until it's sorted" : '',
+        href: '#stock/repairs',
+        part: f.stops && f.kind === 'damaged' ? STANDING_HEADINGS['damaged-stopped'] : STANDING_HEADINGS.faults,
+        job: f.job,
+        neededBy: null,
+        stops: f.stops,
+      })
+    }
+
+    // Tests in rounds: one row for a product's items of one kind falling due together, never a row an item.
+    const rounds = new Map<string, { kind: InspectionKind; name: string; stopped: boolean; items: number; due: string | undefined }>()
+    for (const d of [...lists['cant-go'], ...lists['tests-soon']]) {
+      const stopped = d.state !== 'soon'
+      const model = d.asset.model
+      const key = `test.${d.kind}.${model?.id ?? d.asset.id}.${stopped ? 'now' : (d.due ?? today).slice(0, 7)}`
+      const r = rounds.get(key) ?? { kind: d.kind, name: model?.name ?? 'kit', stopped, items: 0, due: undefined }
+      r.items += 1
+      if (d.due && (!r.due || d.due < r.due)) r.due = d.due
+      rounds.set(key, r)
+    }
+    for (const [id, r] of rounds)
+      add({
+        id,
+        from: 'auto',
+        about: 'tests',
+        title: `${INSPECTION_NAMES[r.kind]} ${r.items} × ${r.name}`,
+        line: '',
+        why: r.stopped ? "Can't go out until tested" : r.due ? `Due ${dayLabel(r.due, today)}` : '',
+        href: '#stock/testing',
+        part: r.stopped ? STANDING_HEADINGS['cant-go'] : STANDING_HEADINGS['tests-soon'],
+        neededBy: r.stopped ? today : (r.due ?? null),
+        stops: r.stopped,
+      })
+
+    for (const r of lists.vehicles) {
+      const road = r.ranOut && r.kind !== 'service'
+      add({
+        id: `check.${r.vehicle.id}.${r.kind}.${r.expires}`,
+        from: 'auto',
+        about: 'vans',
+        title: `Renew the ${checkLabel(r.kind, r.vehicle.kind).replace(/^[A-Z](?=[a-z])/, (c) => c.toLowerCase())} on ${r.vehicle.name}`,
+        line: road ? "It can't be booked until this is updated." : '',
+        why: `${r.ranOut ? 'Ran out' : 'Runs out'} ${dayLabel(r.expires, today)}`,
+        href: '#stock/vehicles',
+        part: STANDING_HEADINGS.vehicles,
+        neededBy: r.expires,
+        stops: road,
+      })
+    }
+
+    const sunday = addDays(mondayOf(today), 6)
+    for (const c of lists.counts)
+      add({
+        id: `count.${c.place.id}.${mondayOf(today)}`,
+        from: 'auto',
+        about: 'warehouse',
+        title: `Count ${c.place.name}`,
+        line: c.last ? '' : 'Never counted',
+        why: "One of this week's places to count",
+        href: '#stock/count',
+        part: STANDING_HEADINGS.counts,
+        neededBy: sunday,
+      })
+  }
+
+  return rows.sort(byNeed)
+}
+
+const BAND_ORDER: Record<TodoBand, number> = { late: 0, today: 1, tomorrow: 2, week: 3, later: 4, whenever: 5 }
+
+/** The list's own order. Every order ends on the id, so two devices agree. */
+export function byNeed(a: TodoRow, b: TodoRow): number {
+  return (
+    BAND_ORDER[a.band] - BAND_ORDER[b.band] ||
+    Number(a.done) - Number(b.done) ||
+    Number(b.first) - Number(a.first) ||
+    Number(b.stops) - Number(a.stops) ||
+    (a.neededBy ?? '9999').localeCompare(b.neededBy ?? '9999') ||
+    Number(b.job?.status === 'confirmed') - Number(a.job?.status === 'confirmed') ||
+    (a.job?.span?.start ?? '9999').localeCompare(b.job?.span?.start ?? '9999') ||
+    a.title.localeCompare(b.title) ||
+    a.id.localeCompare(b.id)
+  )
+}
+
+/** Whose rows a view of the list shows. */
+export type TodoWhose = 'mine' | 'everyone' | 'nobody'
+
+export function todoWhose(rows: readonly TodoRow[], whose: TodoWhose, meId: string | undefined): TodoRow[] {
+  if (whose === 'everyone') return [...rows]
+  if (whose === 'nobody') return rows.filter((r) => r.ownerId === null)
+  return meId ? rows.filter((r) => r.ownerId === meId) : []
+}
+
+/** How many of someone's rows are needed today or late: the number on Home's link to the list. */
+export const todoDueCount = (rows: readonly TodoRow[], meId: string | undefined) => (meId ? rows.filter((r) => r.ownerId === meId && !r.done && (r.band === 'late' || r.band === 'today')).length : 0)

@@ -1,0 +1,150 @@
+import { describe, expect, it } from 'vitest'
+import type { Person } from '../src/crew.ts'
+import type { ProjectStatus } from '../src/jobs.ts'
+import type { Entities, EntityName } from '../src/model.ts'
+import type { Change, PullResponse, PushRequest, PushResponse } from '../src/protocol.ts'
+import { stepId } from '../src/steps.ts'
+import { readingFor, readsTaskOf } from '../src/reading.ts'
+import type { Task } from '../src/tasks.ts'
+import { MemoryStorage, SyncClient, type Transport } from '../src/sync/client.ts'
+import { byNeed, neededWords, TODO_DONE_SHOWN_MS, todoBand, todoDueCount, todoRows, todoWhose } from '../src/sync/todo.ts'
+
+/**
+ * The shared to-do list (ADR 0286): one list from a job's own tasks, what the app can see wants doing, and what someone
+ * wrote, each with the day it's needed by and why, in an order two devices agree on. What a device is waiting to send
+ * shows at once.
+ */
+
+// A Tuesday, so "this week" runs to Sunday the 25th.
+const NOW = new Date('2026-10-20T09:00:00Z')
+const today = '2026-10-20'
+const day = (n: number) => new Date(Date.UTC(2026, 9, 20 + n)).toISOString().slice(0, 10)
+
+class Server implements Transport {
+  seq = 0
+  changes: Change[] = []
+  give<E extends EntityName>(entity: E, data: Entities[E] & { id: string }) {
+    this.changes.push({ seq: ++this.seq, entity, id: data.id, op: 'put', data })
+  }
+  async push(req: PushRequest): Promise<PushResponse> {
+    return { results: req.mutations.map((m) => ({ id: m.id, status: 'applied', seq: ++this.seq })) }
+  }
+  async pull(after: number): Promise<PullResponse> {
+    return { changes: this.changes.filter((c) => c.seq > after), cursor: this.seq, more: false }
+  }
+}
+
+function job(server: Server, id: string, name: string, status: ProjectStatus, days: readonly [number, number]) {
+  server.give('project', { id, name, clientId: null, venueId: null, status, notes: '' })
+  server.give('phase', { id: `${id}-show`, projectId: id, name: 'Show', start: day(days[0]), end: day(days[1]), venueId: null, notes: '' })
+}
+
+const person = (id: string, name: string): Person => ({ id, name, kind: 'staff', email: null, phone: null, skills: [], dayRateCents: null, notes: '', linkToken: `${id}abcdefghijklmnopqrstuvwx`.slice(0, 24), archived: false, approvesLeave: false, role: null, department: null, level: 1, knownAs: null, certificates: {}, company: null })
+const task = (id: string, title: string, over: Partial<Task> = {}): Task => ({ id, kind: 'hand', title, note: '', jobId: null, ownerId: null, dueOn: null, first: false, doneAt: null, doneBy: null, madeBy: 'ana', madeAt: '2026-10-19T09:00:00Z', ...over })
+
+async function company() {
+  const server = new Server()
+  server.give('person', person('ana', 'Ana Byrne'))
+  server.give('person', person('cian', 'Cian Daly'))
+  // Out the day after tomorrow, and a fortnight off.
+  job(server, 'tay', 'Tay Launch', 'confirmed', [2, 2])
+  job(server, 'tamar', 'Tamar Show', 'confirmed', [14, 15])
+  server.give('jobStep', { id: stepId('tamar', 'crew'), projectId: 'tamar', step: 'crew', ownerId: 'cian', dueOn: day(-1), doneAt: null, doneBy: null })
+  server.give('task', task('ring', 'Ring the venue', { ownerId: 'ana', dueOn: today }))
+  server.give('task', task('haze', 'Order haze fluid', { jobId: 'tay' }))
+  server.give('task', task('tidy', 'Tidy the cable wall'))
+  server.give('task', task('old', 'Done long ago', { doneAt: '2026-10-18T09:00:00Z', doneBy: 'ana' }))
+  const phone = await new SyncClient({ storage: new MemoryStorage(), transport: server, clientId: 'phone', now: () => NOW }).open()
+  await phone.sync()
+  return { server, phone }
+}
+
+const all = { can: () => true }
+
+describe('when a task is needed', () => {
+  it('falls in a part of the list by its day, a week ending on its Sunday', () => {
+    expect([null, day(-1), today, day(1), day(5), day(6)].map((d) => todoBand(d, today))).toEqual(['whenever', 'late', 'today', 'tomorrow', 'week', 'later'])
+    expect([day(-1), day(-3), today, day(1), day(4)].map((d) => neededWords(d, today))).toEqual(['1 day late', '3 days late', 'today', 'tomorrow', 'by Sat 24 Oct'])
+  })
+})
+
+describe('the to-do list', () => {
+  it("is a job's own tasks, with the day worked back from the job, and what someone wrote, in the order it's needed", async () => {
+    const { phone } = await company()
+    const view = phone.view()
+    const me = view.crew.people.find((p) => p.id === 'ana')
+    const rows = todoRows(view, today, { me, ...all }, NOW.getTime())
+    // Sorted as the list is, and by nothing else.
+    expect([...rows].sort(byNeed).map((r) => r.id)).toEqual(rows.map((r) => r.id))
+    expect(rows.find((r) => r.id === 'old')).toBeUndefined()
+
+    const said = (id: string) => {
+      const r = rows.find((x) => x.id === id)!
+      return [r.from, r.band, r.neededBy, r.why, r.tone ?? '', r.owner?.name ?? '']
+    }
+    // A day set on a job's task wins, and late says how late; it's Cian's, as the job says.
+    expect(said('step.tamar.crew')).toEqual(['step', 'late', day(-1), `Starts ${'Tue 3 Nov'} · 1 day late`, 'bad', 'Cian Daly'])
+    expect(rows.find((r) => r.id === 'step.tamar.crew')).toMatchObject({ title: 'Book the crew for Tamar Show', href: '#jobs/tamar/task/crew', step: { projectId: 'tamar', step: 'crew' } })
+    // A written task with a day; one about a job with none is wanted the day before the job; one with neither is for whenever.
+    expect(said('ring')).toEqual(['hand', 'today', today, 'Wanted today', 'warn', 'Ana Byrne'])
+    expect(said('haze')).toEqual(['hand', 'tomorrow', day(1), 'Starts Thu 22 Oct', 'warn', ''])
+    expect(said('tidy')).toEqual(['hand', 'whenever', null, '', '', ''])
+    // Late first, then today, then tomorrow; whenever is last.
+    const order = rows.map((r) => r.id)
+    expect(order.indexOf('step.tamar.crew')).toBeLessThan(order.indexOf('ring'))
+    expect(order.indexOf('ring')).toBeLessThan(order.indexOf('haze'))
+    expect(order.at(-1)).toBe('tidy')
+
+    expect(todoWhose(rows, 'mine', 'ana').map((r) => r.id)).toEqual(['ring'])
+    expect(todoWhose(rows, 'nobody', 'ana').every((r) => r.ownerId === null)).toBe(true)
+    expect(todoWhose(rows, 'everyone', 'ana')).toHaveLength(rows.length)
+    expect(todoDueCount(rows, 'ana')).toBe(1)
+    expect(todoDueCount(rows, 'cian')).toBe(1)
+    expect(todoDueCount(rows, undefined)).toBe(0)
+  })
+
+  it('shows a tick, a name and a mark at once with no signal, and lets a ticked task go after its moment', async () => {
+    const { phone } = await company()
+    const me = phone.view().crew.people.find((p) => p.id === 'ana')
+    const rows = () => todoRows(phone.view(), today, { me, ...all }, NOW.getTime())
+    await phone.mutate('task.give', { id: 'tidy', ownerId: 'ana', by: 'ana' })
+    await phone.mutate('task.first', { id: 'tidy', first: true, by: 'ana' })
+    // Marked to do first with no day: wanted today, ahead of what was already today's.
+    expect(rows().find((r) => r.id === 'tidy')).toMatchObject({ ownerId: 'ana', first: true, band: 'today', pending: true })
+    expect(todoWhose(rows(), 'mine', 'ana').map((r) => r.id)).toEqual(['tidy', 'ring'])
+
+    await phone.mutate('task.done', { id: 'ring', done: true, by: 'ana' })
+    expect(rows().find((r) => r.id === 'ring')).toMatchObject({ done: true, tone: undefined })
+    // Not counted as due while it waits to go, and gone once its moment is up.
+    expect(todoDueCount(rows(), 'ana')).toBe(1)
+    expect(todoRows(phone.view(), today, { me, ...all }, NOW.getTime() + TODO_DONE_SHOWN_MS + 1).find((r) => r.id === 'ring')).toBeUndefined()
+
+    await phone.mutate('task.save', { id: 'new', title: '  Label the new drums ', note: '', jobId: null, ownerId: null, dueOn: day(3), by: 'ana' })
+    expect(rows().find((r) => r.id === 'new')).toMatchObject({ title: 'Label the new drums', band: 'week', why: 'Wanted Fri 23 Oct', pending: true })
+    await phone.mutate('task.remove', { id: 'new' })
+    expect(rows().find((r) => r.id === 'new')).toBeUndefined()
+    // A mark on a job's own task is kept beside it; who has it stays the job's to say.
+    await phone.mutate('task.first', { id: 'step.tamar.crew', first: true, by: 'ana' })
+    expect(rows().find((r) => r.id === 'step.tamar.crew')).toMatchObject({ first: true, ownerId: 'cian' })
+  })
+
+  it('offers a row only to someone who can do it', async () => {
+    const { phone } = await company()
+    const view = phone.view()
+    const crew = todoRows(view, today, { can: (a) => a === 'steps' }, NOW.getTime())
+    expect(new Set(crew.map((r) => r.from))).toEqual(new Set(['hand', 'step']))
+  })
+
+  it('is sent in full to the office, heads and directors, in part to staff crew, and not at all to a freelancer', () => {
+    const open = { ownerId: null, madeBy: 'ana' }
+    const cians = { ownerId: 'cian', madeBy: 'ana' }
+    const seen = (role: Parameters<typeof readingFor>[0], personId: string) => [open, cians].map((t) => readsTaskOf(readingFor(role, { personId }), t))
+    expect(seen('director', 'x')).toEqual([true, true])
+    expect(seen('office', 'x')).toEqual([true, true])
+    expect(seen('head', 'x')).toEqual([true, true])
+    expect(seen('crew', 'cian')).toEqual([true, true])
+    expect(seen('crew', 'ana')).toEqual([true, true])
+    expect(seen('crew', 'dara')).toEqual([true, false])
+    expect(seen('freelancer', 'cian')).toEqual([false, false])
+  })
+})

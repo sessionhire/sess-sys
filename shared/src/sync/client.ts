@@ -30,6 +30,7 @@ import { racksView } from './racks-view.ts'
 import { suppliersView } from './suppliers-view.ts'
 import { subhireView } from './subhire-view.ts'
 import { debriefsView } from './debriefs-view.ts'
+import { tasksView } from './tasks-view.ts'
 import { siteTimesView } from './site-times-view.ts'
 import { consumablesView } from './consumables-view.ts'
 import { purchasesView } from './purchases-view.ts'
@@ -102,6 +103,7 @@ const LAZY = [
   'suppliers',
   'subhire',
   'debriefs',
+  'tasks',
   'siteTimes',
   'consumables',
 ] as const satisfies readonly (keyof View)[]
@@ -445,6 +447,7 @@ export class SyncClient {
     lazy.purchases = part('purchases', () => [lazy.crew()], (e, o) => purchasesView(e, o, cursor, lazy.crew()))
     lazy.applications = part('applications', () => [lazy.crew()], (e, o) => applicationsView(e, o, cursor, lazy.crew()))
     lazy.debriefs = part('debriefs', () => [], (e, o) => debriefsView(e, o, cursor))
+    lazy.tasks = part('tasks', () => [], (e, o) => tasksView(e, o, cursor))
     lazy.siteTimes = part('siteTimes', () => [lazy.crew()], (e, o) => {
       const crew = lazy.crew()
       return siteTimesView(e, o, cursor, (offerId) => {

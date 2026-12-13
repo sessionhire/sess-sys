@@ -3,6 +3,21 @@
 Newest first. Each entry says what changed, what was checked, and what is
 waiting on someone.
 
+## 13 December 2026: the shared to-do list (step 1 of 6: the list)
+
+Home has a second page, **To do**: one list of what wants doing, worked out on each device
+from a job's own tasks and from what Home already counts, with tasks anyone on staff writes
+([ADR 0286](adr/0286-the-shared-to-do-list.md)). It is in needed-by order with the reason on
+each row, under Mine, Everyone's and Nobody's; the office, heads and directors give a row to
+someone from the row and mark one to do first; a written task is ticked, with Undo. Nothing
+contacts anyone. Claude's To do card stays until step 2.
+
+Checked: shared and server tests for the list, its rules by role and what each device is
+sent; the device-and-server parity cases for the five new changes; a browser test of the
+page at 390 and on a desk. Waiting on Colly: the go for step 2 (Claude's questions and
+follow-ups as tasks), and three answers the plan asked for (freelancers scanning from their
+link, warehouse staff taking unassigned tasks, the length of a working day).
+
 ## 10 December 2026: a tidier pick list (pick list redesign, step 4 of 4)
 
 Whose kit is the Views buttons with what's left, the order is under More, the brief is

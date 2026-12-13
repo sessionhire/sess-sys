@@ -158,6 +158,11 @@ export function describe(command: string, a: Data, look: Look, left?: Data, from
     return { who: person(o?.personId), what: call(o?.callId) }
   }
   const job = (id: unknown) => text(look('project', id)?.name, 'a job')
+  /** A to-do task by its words (ADR 0286); one the app works out has none kept, so it's "a task". */
+  const task = (id: unknown) => {
+    const t = look('task', id)
+    return typeof t?.title === 'string' && t.title ? `“${t.title}”` : 'a task on the to-do list'
+  }
   const client = (id: unknown) => text(look('client', id)?.name, 'a client')
   const venue = (id: unknown) => text(look('venue', id)?.name, 'a venue')
   const status = (s: unknown) => (typeof s === 'string' && s in STATUS_LABELS ? STATUS_LABELS[s as ProjectStatus].toLowerCase() : 'another status')
@@ -913,6 +918,20 @@ export function describe(command: string, a: Data, look: Look, left?: Data, from
     // Jobs' debriefs (ADR 0257): who said how a job went, never what they said, which only some readers are sent.
     case 'debrief.save':
       return `Said how ${job(a.jobId)} went`
+    // The shared to-do list (ADR 0286): "Added “Ring the Marker about the lift” to the to-do list, for Aoife Byrne".
+    case 'task.save': {
+      const was = look('task', a.id)
+      const what = `“${text(a.title ?? was?.title, 'a task')}”`
+      return was ? `Changed ${what} on the to-do list` : `Added ${what} to the to-do list${a.ownerId ? `, for ${person(a.ownerId)}` : ''}`
+    }
+    case 'task.give':
+      return a.ownerId ? `Gave ${task(a.id)} to ${person(a.ownerId)}` : `Took whoever had ${task(a.id)} off it`
+    case 'task.first':
+      return a.first ? `Marked ${task(a.id)} to do first` : `Took “do first” off ${task(a.id)}`
+    case 'task.done':
+      return a.done ? `Ticked ${task(a.id)} on the to-do list` : `Took the tick off ${task(a.id)} on the to-do list`
+    case 'task.remove':
+      return `Took ${task(a.id)} off the to-do list`
     // Hours on site (ADR 0284): "Said Aoife Byrne's hours on site on Fri 18 Dec: 08:00 to 23:30".
     case 'siteTime.set': {
       const o = look('offer', a.offerId)
