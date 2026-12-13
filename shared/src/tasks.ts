@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { day } from './day.ts'
 import { TODO_WHERE } from './assistant.ts'
 import { needed, text } from './plain.ts'
+import { taskMinutes } from './task-times.ts'
 
 /**
  * Tasks on the shared to-do list (ADR 0286). The list on Home › To do is
@@ -64,6 +65,8 @@ export interface Task {
   opens?: (typeof TODO_WHERE)[number] | null
   /** A question's answer, as someone wrote it; '' until there is one. */
   answer?: string
+  /** How long this one takes, in minutes, when someone said (ADR 0288); otherwise its kind's usual time. */
+  minutes?: number | null
   /** What to do, as someone wrote it; '' on a worked-out task, whose words the device works out. */
   title: string
   note: string
@@ -99,6 +102,8 @@ export const taskCommandSchemas = {
     jobId: z.string().min(1).max(64).nullable(),
     ownerId: person.nullable(),
     dueOn: day.nullable(),
+    /** How long it takes, if the writer said (ADR 0288). Left out by an older version of the app, which changes nothing. */
+    minutes: taskMinutes.nullable().optional(),
     /** Who is writing it, as the device knows them: the server goes by who is signed in. */
     by: person.nullable().optional(),
   }),
@@ -106,6 +111,8 @@ export const taskCommandSchemas = {
   'task.give': z.object({ id, ownerId: person.nullable(), by: person.nullable().optional() }),
   /** Marks a task to do first, or takes the mark off. */
   'task.first': z.object({ id, first: z.boolean(), by: person.nullable().optional() }),
+  /** Says how long a task takes, or goes back to its kind's usual time (ADR 0288). For a worked-out task it can be the first thing kept. */
+  'task.time': z.object({ id, minutes: taskMinutes.nullable(), by: person.nullable().optional() }),
   /** Ticks a written task done, or not done again. */
   'task.done': z.object({ id: z.string().min(1).max(64), done: z.boolean(), by: person.nullable().optional() }),
   /** Takes a written task away. */

@@ -22,7 +22,7 @@ export interface TasksView {
   ofThread(threadId: string): TaskView[]
 }
 
-type TaskCommand = 'task.save' | 'task.give' | 'task.first' | 'task.done' | 'task.remove' | 'task.raise' | 'task.answer'
+type TaskCommand = 'task.save' | 'task.give' | 'task.first' | 'task.done' | 'task.remove' | 'task.raise' | 'task.answer' | 'task.time'
 
 export function tasksView(entities: { task?: Record<string, Task> }, outbox: readonly (Mutation & { appliedSeq?: number })[], cursor: number): TasksView {
   const all = new Map<string, TaskView>()
@@ -36,6 +36,7 @@ export function tasksView(entities: { task?: Record<string, Task> }, outbox: rea
     threadId: null,
     opens: null,
     answer: '',
+    minutes: null,
     title: '',
     note: '',
     jobId: null,
@@ -63,8 +64,16 @@ export function tasksView(entities: { task?: Record<string, Task> }, outbox: rea
           jobId: a.jobId,
           ownerId: a.ownerId,
           dueOn: a.dueOn,
+          ...(a.minutes !== undefined ? { minutes: a.minutes } : {}),
           pending: true,
         })
+        break
+      }
+      case 'task.time': {
+        const a = m.args as CommandArgs<'task.time'>
+        const was = all.get(a.id)
+        if (was) all.set(a.id, { ...was, minutes: a.minutes, pending: true })
+        else if (isAutoTaskId(a.id)) all.set(a.id, { ...blank(a.id, m.createdAt, a.by ?? null), minutes: a.minutes })
         break
       }
       case 'task.give': {

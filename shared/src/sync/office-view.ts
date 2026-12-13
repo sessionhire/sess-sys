@@ -1,6 +1,7 @@
 import type { CommandArgs, Mutation } from '../commands.ts'
 import { DEFAULT_CABLE_COLOURS, type CableColourStep } from '../cable-colours.ts'
-import { PUSH_SETTING_ID, USE_SETTING_ID, APPLICATIONS_SETTING_ID, ASSISTANT_SETTING_ID, CABLES_SETTING_ID, LINKS_SETTING_ID, LOGO_SETTING_ID, WHATSAPP_SETTING_ID, type WhatsAppMode, MESSAGES_SETTING_ID, OFFICE_NAME, OFFICE_SETTING_ID, READING_SETTING_ID, TIMESHEETS_SETTING_ID, type Setting, type SettingEntities } from '../office.ts'
+import type { TaskTimes } from '../task-times.ts'
+import { PUSH_SETTING_ID, USE_SETTING_ID, APPLICATIONS_SETTING_ID, ASSISTANT_SETTING_ID, CABLES_SETTING_ID, TODO_SETTING_ID, LINKS_SETTING_ID, LOGO_SETTING_ID, WHATSAPP_SETTING_ID, type WhatsAppMode, MESSAGES_SETTING_ID, OFFICE_NAME, OFFICE_SETTING_ID, READING_SETTING_ID, TIMESHEETS_SETTING_ID, type Setting, type SettingEntities } from '../office.ts'
 
 /**
  * The office's details on a device: what the server has said, with this
@@ -45,6 +46,9 @@ export interface OfficeView {
   ptouchAddress: string
   /** That list changed on this device and not yet on the server. */
   cablesPending: boolean
+  /** The usual minutes for each kind of task the office changed (ADR 0288); the rest take the app's own. */
+  taskTimes: TaskTimes
+  taskTimesPending: boolean
   /** When the company's logo was put up (ADR 0106), which makes its address; none until there is one. */
   logo: { at: string } | null
   /** Whether labels print the logo in pure black and white (ADR 0163). */
@@ -90,6 +94,8 @@ export function officeView(entities: Partial<Tables>, outbox: readonly (Mutation
   let whatsappPending = false
   let cableColours: readonly CableColourStep[] = entities.setting?.[CABLES_SETTING_ID]?.cableColours ?? DEFAULT_CABLE_COLOURS
   let cablesPending = false
+  let taskTimes: TaskTimes = (entities.setting?.[TODO_SETTING_ID]?.taskTimes as TaskTimes | undefined) ?? {}
+  let taskTimesPending = false
   let ptouchAddress: string = entities.setting?.[CABLES_SETTING_ID]?.ptouchAddress ?? ''
   const logo = entities.setting?.[LOGO_SETTING_ID]?.logo ?? null
   let logoBlackWhite = entities.setting?.[LOGO_SETTING_ID]?.logoBlackWhite === true
@@ -161,6 +167,10 @@ export function officeView(entities: Partial<Tables>, outbox: readonly (Mutation
       cableColours = (m.args as CommandArgs<'cables.colours'>).colours
       cablesPending = true
     }
+    if (m.name === 'todo.times') {
+      taskTimes = (m.args as CommandArgs<'todo.times'>).times as TaskTimes
+      taskTimesPending = true
+    }
     if (m.name === 'cables.printer') ptouchAddress = (m.args as CommandArgs<'cables.printer'>).address.trim()
     if (m.name === 'company.details') {
       // As the server keeps them: trimmed, and an empty one not said; the office's row made with its usual name if there's none.
@@ -183,5 +193,5 @@ export function officeView(entities: Partial<Tables>, outbox: readonly (Mutation
     if (args.address === null || args.address === '') delete details.address
     pending = true
   }
-  return { details, pending, headsSeeRates, headsPending, promptMessages, messagesPending, useTimesheets, timesheetsPending, timesheetsFrom, useAssistant, assistantPending, checkLinks, linksPending, whatsapp, whatsappTestTo, whatsappPending, cableColours, cablesPending, ptouchAddress, logo, logoBlackWhite, logoPending, takeApplications, emailApplicants, askPpsn, applicationsPending, recordUse, usePending, phonePush, pushPending }
+  return { taskTimes, taskTimesPending, details, pending, headsSeeRates, headsPending, promptMessages, messagesPending, useTimesheets, timesheetsPending, timesheetsFrom, useAssistant, assistantPending, checkLinks, linksPending, whatsapp, whatsappTestTo, whatsappPending, cableColours, cablesPending, ptouchAddress, logo, logoBlackWhite, logoPending, takeApplications, emailApplicants, askPpsn, applicationsPending, recordUse, usePending, phonePush, pushPending }
 }

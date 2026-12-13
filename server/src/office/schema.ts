@@ -66,6 +66,8 @@ const MIGRATIONS: string[] = [
   `,
   // The Brother cable-label printer's address on the warehouse Wi-Fi, on the "cables" row, for every phone.
   `ALTER TABLE settings ADD COLUMN IF NOT EXISTS ptouch_address text;`,
+  // How long each kind of task usually takes (ADR 0288), on the "todo" row: only the kinds the office changed.
+  `ALTER TABLE settings ADD COLUMN IF NOT EXISTS task_times jsonb;`,
 ]
 
 export const OFFICE: Module = { versionTable: 'office_schema_version', migrations: MIGRATIONS }

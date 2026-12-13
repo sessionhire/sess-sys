@@ -3,6 +3,17 @@
 Newest first. Each entry says what changed, what was checked, and what is
 waiting on someone.
 
+## 13 December 2026: how long tasks take (the shared to-do list, step 3 of 6)
+
+Every row on Home › To do has an estimate in minutes
+([ADR 0288](adr/0288-how-long-tasks-take.md)): its kind's usual time, a time for each kit
+line or item where the work grows with the job, or what someone said of that one task. Each
+part of the list adds its rows up. The office sets the usual times under Admin › Company.
+
+Checked: shared and server tests for the estimates, the two new changes by role and the
+parity cases; a browser test of setting one task's time on a phone and the usual times at a
+desk.
+
 ## 13 December 2026: Claude's questions and follow-ups as tasks (the shared to-do list, step 2 of 6)
 
 What Claude raises is on Home › To do as tasks

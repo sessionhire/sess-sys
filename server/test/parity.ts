@@ -536,6 +536,11 @@ const CASES: Case[] = [
   c('task.raise', { id: 'follow-1', raised: 'follow-up', title: 'Chase the quote for the gala', note: 'Sent a week ago.', jobId: null, threadId: null, opens: 'quote', dueOn: null }, { as: 'a thing to follow up' }),
   c('task.raise', { id: 'ask-1', raised: 'question', title: 'Reworded', note: '', jobId: null, threadId: 'thread-1', opens: null, dueOn: null }, { as: 'raised again', before: [m('task.raise', { id: 'ask-1', raised: 'question', title: 'What time is load-in?', note: '', jobId: 'gala', threadId: 'thread-1', opens: 'quote', dueOn: null })] }),
   c('task.answer', { id: 'ask-1', answer: '  From 8am, by the back lane ', by: 'aoife' }, { before: [m('task.raise', { id: 'ask-1', raised: 'question', title: 'What time is load-in?', note: '', jobId: 'gala', threadId: 'thread-1', opens: 'quote', dueOn: null })] }),
+  // How long tasks take (ADR 0288): the usual times, a written task's own, a worked-out one's, and back to the usual.
+  c('todo.times', { times: { written: 20, 'step.prep': 4 } }),
+  c('task.save', { id: 'haze', title: 'Order haze fluid', note: '', jobId: null, ownerId: null, dueOn: null, minutes: 45, by: 'aoife' }, { as: 'with how long it takes' }),
+  c('task.time', { id: 'fault.f1', minutes: 90, by: 'aoife' }, { as: 'a worked-out task timed' }),
+  c('task.time', { id: 'haze', minutes: null, by: 'aoife' }, { as: 'back to the usual', before: [m('task.save', { id: 'haze', title: 'Order haze fluid', note: '', jobId: null, ownerId: null, dueOn: null, minutes: 45, by: 'aoife' })] }),
   // Hours on site (ADR 0284): today's, and a past day's changed.
   c('siteTime.set', { offerId: 'dara-now', day: today, arrived: '07:55', left: null }),
   c('siteTime.set', { offerId: 'dara-then', day: day(-3), arrived: '08:10', left: '21:30' }, { as: 'changed', before: [m('siteTime.set', { offerId: 'dara-then', day: day(-3), arrived: '08:00', left: null })] }),

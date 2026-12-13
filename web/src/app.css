@@ -1062,6 +1062,13 @@ body:has(.foot-dock:not(:empty)) .toaster { inset-block-end: calc(76px + 112px +
 .labels-card .colour-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--ds-space-2); }
 .labels-card .colour-rows li { display: flex; flex-wrap: wrap; align-items: end; gap: var(--ds-space-2); }
 .labels-card .colour-rows input { width: 6rem; }
+/* How long tasks take (ADR 0288): a kind and its minutes a row, the figures in a column. */
+.task-times .task-time-list, .task-times .task-time-rows { list-style: none; margin: 0 0 var(--ds-space-3); padding: 0; display: grid; gap: var(--ds-space-1); max-width: 34rem; }
+.task-times .task-time-list li, .task-times .task-time-rows label { display: flex; align-items: center; justify-content: space-between; gap: var(--ds-space-3); min-height: 44px; border-block-end: 1px solid var(--line); }
+.task-times .task-time-list b { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.task-times .task-time-field { display: inline-flex; align-items: center; gap: var(--ds-space-2); flex: none; }
+.task-times .task-time-field input { width: 5rem; text-align: end; }
+.task-times .task-time-field small { color: var(--muted); font-size: var(--text-hint); min-width: 6.5rem; }
 .labels-card .actions { display: flex; flex-wrap: wrap; gap: var(--ds-space-2); margin-top: var(--ds-space-2); }
 
 /* Keyboard shortcuts at a desk (ADR 0120): the design system's dialog and keyboard key, in this app's look. */

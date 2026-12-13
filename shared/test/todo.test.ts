@@ -7,6 +7,7 @@ import { stepId } from '../src/steps.ts'
 import { readingFor, readsTaskOf } from '../src/reading.ts'
 import type { Task } from '../src/tasks.ts'
 import { MemoryStorage, SyncClient, type Transport } from '../src/sync/client.ts'
+import { kindMinutes, minutesWords } from '../src/task-times.ts'
 import { byNeed, neededWords, TODO_DONE_SHOWN_MS, todoBand, todoDueCount, todoRows, todoWhose } from '../src/sync/todo.ts'
 
 /**
@@ -173,5 +174,34 @@ describe('the to-do list', () => {
     expect(readsTaskOf(readingFor('head', { personId: 'cian' }), of('cian'))).toBe(true)
     expect(readsTaskOf(readingFor('crew', { personId: 'ana' }), of(null))).toBe(false)
     expect(readsTaskOf(readingFor('crew', { personId: 'ana' }), of('ana'))).toBe(true)
+  })
+
+  it("reckons how long each row takes from its kind's usual time, the office's own, or what someone said of it (ADR 0288)", async () => {
+    const { server, phone } = await company()
+    const rows = () => todoRows(phone.view(), today, all, NOW.getTime())
+    const of = (id: string) => rows().find((r) => r.id === id)
+    expect(of('ring')).toMatchObject({ minutes: 15, minutesSet: false, timeKind: 'written' })
+    expect(of('step.tamar.crew')).toMatchObject({ minutes: 30, timeKind: 'step.crew' })
+    // A kind that grows with the work is a time for each one, and never less than its least.
+    expect(kindMinutes({}, 'step.prep', 0)).toBe(15)
+    expect(kindMinutes({}, 'step.prep', 20)).toBe(60)
+    expect(kindMinutes({ 'step.prep': 5 }, 'step.prep', 20)).toBe(100)
+    expect(kindMinutes({}, 'test', 1)).toBe(10)
+    expect(kindMinutes({}, 'timesheets', 3)).toBe(15)
+    expect(kindMinutes({}, 'step.prep', 9999)).toBe(960)
+    expect([5, 60, 150, 480].map(minutesWords)).toEqual(['5 min', '1 h', '2 h 30 min', '8 h'])
+
+    // The office's usual time, with no signal, then one task's own; back to the usual.
+    await phone.mutate('todo.times', { times: { written: 20 } })
+    expect(of('ring')).toMatchObject({ minutes: 20, minutesSet: false })
+    await phone.mutate('task.time', { id: 'ring', minutes: 45, by: 'ana' })
+    expect(of('ring')).toMatchObject({ minutes: 45, minutesSet: true, usualMinutes: 20, pending: true })
+    await phone.mutate('task.time', { id: 'step.tamar.crew', minutes: 90, by: 'ana' })
+    expect(of('step.tamar.crew')).toMatchObject({ minutes: 90, minutesSet: true, ownerId: 'cian' })
+    await phone.mutate('task.time', { id: 'ring', minutes: null, by: 'ana' })
+    expect(of('ring')).toMatchObject({ minutes: 20, minutesSet: false })
+    await phone.mutate('task.save', { id: 'haze', title: 'Order haze fluid', note: '', jobId: 'tay', ownerId: null, dueOn: null, minutes: 60, by: 'ana' })
+    expect(of('haze')).toMatchObject({ minutes: 60, minutesSet: true })
+    void server
   })
 })

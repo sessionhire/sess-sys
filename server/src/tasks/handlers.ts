@@ -22,7 +22,7 @@ import { getTask } from './store.ts'
  * the next time they look.
  */
 
-type Name = 'task.save' | 'task.give' | 'task.first' | 'task.done' | 'task.remove' | 'task.raise' | 'task.answer'
+type Name = 'task.save' | 'task.give' | 'task.first' | 'task.done' | 'task.remove' | 'task.raise' | 'task.answer' | 'task.time'
 type Handler<N extends Name> = (ctx: Ctx, args: CommandArgs<N>) => Promise<void>
 
 /** Who is doing it: the signed-in account's person; with sign-in off, whoever the device names, if they're in the app. */
@@ -55,9 +55,10 @@ export const taskHandlers: { [N in Name]: Handler<N> } = {
     if (a.jobId && a.jobId !== was?.jobId && !(await getProject(ctx.tx, a.jobId))) throw new Refused({ code: 'not-found', message: 'That job is no longer in the app.' })
     if (a.ownerId && a.ownerId !== was?.ownerId) await checkOwner(ctx, a.ownerId)
     await ctx.tx.query(
-      `INSERT INTO tasks (id, kind, title, note, project_id, owner_id, due_on, made_by) VALUES ($1, 'hand', $2, $3, $4, $5, $6, $7)
-       ON CONFLICT (id) DO UPDATE SET title = $2, note = $3, project_id = $4, owner_id = $5, due_on = $6`,
-      [a.id, a.title, a.note, a.jobId, a.ownerId, a.dueOn, me],
+      // How long it takes is changed only when the device says: an older version of the app doesn't send it.
+      `INSERT INTO tasks (id, kind, title, note, project_id, owner_id, due_on, made_by, minutes) VALUES ($1, 'hand', $2, $3, $4, $5, $6, $7, $8)
+       ON CONFLICT (id) DO UPDATE SET title = $2, note = $3, project_id = $4, owner_id = $5, due_on = $6, minutes = CASE WHEN $9 THEN $8 ELSE tasks.minutes END`,
+      [a.id, a.title, a.note, a.jobId, a.ownerId, a.dueOn, me, a.minutes ?? null, a.minutes !== undefined],
     )
     await emit(ctx, 'task', a.id, await getTask(ctx.tx, a.id))
   },
@@ -92,6 +93,20 @@ export const taskHandlers: { [N in Name]: Handler<N> } = {
       `INSERT INTO tasks (id, kind, first, made_by) VALUES ($1, 'auto', $2, $3)
        ON CONFLICT (id) DO UPDATE SET first = $2`,
       [a.id, a.first, me],
+    )
+    await emit(ctx, 'task', a.id, await getTask(ctx.tx, a.id))
+  },
+
+  async 'task.time'(ctx, a) {
+    const was = await getTask(ctx.tx, a.id, true)
+    if (!was && !isAutoTaskId(a.id)) throw new Refused({ code: 'not-found', message: TASK_GONE })
+    const me = await doer(ctx, a.by)
+    // Staff crew say how long their own takes: one they have or wrote.
+    if (ctx.role === 'crew' && !(was && me && (was.ownerId === me || was.madeBy === me))) throw new Refused({ code: 'forbidden', message: TASK_NOT_YOURS })
+    await ctx.tx.query(
+      `INSERT INTO tasks (id, kind, minutes, made_by) VALUES ($1, 'auto', $2, $3)
+       ON CONFLICT (id) DO UPDATE SET minutes = $2`,
+      [a.id, a.minutes, me],
     )
     await emit(ctx, 'task', a.id, await getTask(ctx.tx, a.id))
   },
