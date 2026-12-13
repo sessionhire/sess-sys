@@ -212,13 +212,13 @@ export function TodoScreen({ view }: { view: View }) {
 
   if (!may)
     return (
-      <div className="app todo">
+      <div className="app todo-page">
         <Top view={view} title="Home" heading="To do" up={{ steps: [{ href: '#home', label: 'Home' }] }} />
         <Empty>The to-do list is the staff's own. Your bookings and offers are on Home.</Empty>
       </div>
     )
   return (
-    <div className="app todo">
+    <div className="app todo-page">
       <Top
         view={view}
         title="Home"
@@ -279,13 +279,13 @@ export function TodoScreen({ view }: { view: View }) {
           })
         ) : (
           <ShowAll items={shown} limit={40} what="tasks" name="todo">
-            {(some) => <ul className="todo-list">{some.map(row)}</ul>}
+            {(some) => <ul className="todo-rows">{some.map(row)}</ul>}
           </ShowAll>
         )}
         {lately.length > 0 && (
           <details className="retired todo-lately">
             <summary>Ticked off this week ({lately.length})</summary>
-            <ul className="todo-list">
+            <ul className="todo-rows">
               {lately
                 .sort((a, b) => (b.doneAt ?? '').localeCompare(a.doneAt ?? ''))
                 .map((t) => (
@@ -311,7 +311,7 @@ function Band({ band, rows, folded, draw }: { band: TodoBand; rows: readonly Tod
   const open = rows.filter((r) => !r.done).length
   const list = (
     <ShowAll items={rows} limit={30} what={`tasks ${band === 'whenever' ? 'for whenever' : TODO_BAND_LABELS[band].toLowerCase()}`} name={`todo-${band}`}>
-      {(some) => <ul className="todo-list">{some.map(draw)}</ul>}
+      {(some) => <ul className="todo-rows">{some.map(draw)}</ul>}
     </ShowAll>
   )
   if (folded)

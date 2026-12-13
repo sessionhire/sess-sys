@@ -1,89 +1,89 @@
 /* Home › To do (ADR 0286): the shared list of what wants doing, in the order it's needed. Rows are a tick or a mark, the words,
    and who has it; every press is 44px. Colour is state only: burnt orange for late or stopping work, amber for today and
    tomorrow, red for "you", green for the moment a tick lands. */
-.todo .todo-band { display: grid; gap: var(--ds-space-2); margin-block-start: var(--ds-space-3); }
-.todo .todo-band-name, .todo details.todo-band > summary { margin: 0; font-size: var(--text-pill); font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
-.todo .todo-band[data-band='late'] .todo-band-name { color: var(--bad); }
-.todo details.todo-band > summary { display: flex; align-items: center; gap: var(--ds-space-2); min-height: 44px; cursor: pointer; }
-.todo .todo-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-card); }
-.todo .todo-lately { margin-block-start: var(--ds-space-4); }
-.todo .todo-lately .todo-list { margin-block-start: var(--ds-space-2); }
+.todo-page .todo-band { display: grid; gap: var(--ds-space-2); margin-block-start: var(--ds-space-3); }
+.todo-page .todo-band-name, .todo-page details.todo-band > summary { margin: 0; font-size: var(--text-pill); font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+.todo-page .todo-band[data-band='late'] .todo-band-name { color: var(--bad); }
+.todo-page details.todo-band > summary { display: flex; align-items: center; gap: var(--ds-space-2); min-height: 44px; cursor: pointer; }
+.todo-page .todo-rows { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-card); }
+.todo-page .todo-lately { margin-block-start: var(--ds-space-4); }
+.todo-page .todo-lately .todo-rows { margin-block-start: var(--ds-space-2); }
 
-.todo .todo-row { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: 1fr; border-top: 1px solid var(--line); }
-.todo .todo-row:first-child { border-top: 0; }
-.todo .todo-row-in { min-height: 0; min-width: 0; }
-.todo .todo-line { display: flex; align-items: flex-start; gap: var(--ds-space-1); padding: var(--ds-space-1) var(--ds-space-2) var(--ds-space-1) var(--ds-space-1); min-width: 0; }
+.todo-page .todo-row { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: 1fr; border-top: 1px solid var(--line); }
+.todo-page .todo-row:first-child { border-top: 0; }
+.todo-page .todo-row-in { min-height: 0; min-width: 0; }
+.todo-page .todo-line { display: flex; align-items: flex-start; gap: var(--ds-space-1); padding: var(--ds-space-1) var(--ds-space-2) var(--ds-space-1) var(--ds-space-1); min-width: 0; }
 
 /* The tick: a ring a thumb can hit, filled green with its mark as it lands. */
-.todo .todo-tick, .todo .todo-kind { flex: none; display: grid; place-items: center; width: 44px; height: 44px; min-height: 0; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--muted); }
-.todo .todo-tick .icon { box-sizing: border-box; width: 26px; height: 26px; padding: 3px; border: 2px solid var(--ds-line-strong); border-radius: 50%; color: transparent; stroke-width: 3; }
-.todo .todo-tick[aria-checked='true'] .icon { background: var(--good); border-color: var(--good); color: var(--bg); }
-.todo .todo-kind .icon { width: 20px; height: 20px; }
-.todo .todo-row[data-done] .todo-kind { color: var(--good); }
+.todo-page .todo-tick, .todo-page .todo-kind { flex: none; display: grid; place-items: center; width: 44px; height: 44px; min-height: 0; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--muted); }
+.todo-page .todo-tick .icon { box-sizing: border-box; width: 26px; height: 26px; padding: 3px; border: 2px solid var(--ds-line-strong); border-radius: 50%; color: transparent; stroke-width: 3; }
+.todo-page .todo-tick[aria-checked='true'] .icon { background: var(--good); border-color: var(--good); color: var(--bg); }
+.todo-page .todo-kind .icon { width: 20px; height: 20px; }
+.todo-page .todo-row[data-done] .todo-kind { color: var(--good); }
 @media (hover: hover) {
-  .todo .todo-tick[aria-checked='false']:hover .icon { border-color: var(--good); color: var(--good); }
+  .todo-page .todo-tick[aria-checked='false']:hover .icon { border-color: var(--good); color: var(--good); }
 }
 
-.todo .todo-main { flex: 1; min-width: 0; display: grid; gap: var(--ds-space-half); align-content: center; justify-items: start; min-height: 44px; padding: var(--ds-space-1) var(--ds-space-1); border: 0; border-radius: var(--radius-control); background: none; color: inherit; font: inherit; text-align: start; text-decoration: none; overflow-wrap: anywhere; }
-.todo .todo-main b { font-weight: 600; }
-.todo .todo-main p { margin: 0; color: var(--muted); font-size: var(--text-small); font-weight: 400; }
-.todo .todo-main .todo-why { display: flex; align-items: center; gap: var(--ds-space-1); font-size: var(--text-hint); }
-.todo .todo-main .todo-why.bad { color: var(--bad); font-weight: 700; }
-.todo .todo-main .todo-why.warn { color: var(--warn); font-weight: 700; }
-.todo .todo-main .todo-why .icon { flex: none; width: 1em; height: 1em; }
-.todo a.todo-main:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.todo-page .todo-main { flex: 1; min-width: 0; display: grid; gap: var(--ds-space-half); align-content: center; justify-items: start; min-height: 44px; padding: var(--ds-space-1) var(--ds-space-1); border: 0; border-radius: var(--radius-control); background: none; color: inherit; font: inherit; text-align: start; text-decoration: none; overflow-wrap: anywhere; }
+.todo-page .todo-main b { font-weight: 600; }
+.todo-page .todo-main p { margin: 0; color: var(--muted); font-size: var(--text-small); font-weight: 400; }
+.todo-page .todo-main .todo-why { display: flex; align-items: center; gap: var(--ds-space-1); font-size: var(--text-hint); }
+.todo-page .todo-main .todo-why.bad { color: var(--bad); font-weight: 700; }
+.todo-page .todo-main .todo-why.warn { color: var(--warn); font-weight: 700; }
+.todo-page .todo-main .todo-why .icon { flex: none; width: 1em; height: 1em; }
+.todo-page a.todo-main:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 @media (hover: hover) {
-  .todo a.todo-main:hover .todo-title { text-decoration: underline; text-underline-offset: 3px; }
+  .todo-page a.todo-main:hover .todo-title { text-decoration: underline; text-underline-offset: 3px; }
 }
-.todo .todo-row[data-done] .todo-title { text-decoration: line-through; color: var(--muted); }
+.todo-page .todo-row[data-done] .todo-title { text-decoration: line-through; color: var(--muted); }
 /* Marked to do first: a word, in ink, as red is "you" and burnt orange is trouble. */
-.todo .todo-first { display: inline-block; margin-inline-end: var(--ds-space-2); padding: 0 var(--ds-space-2); border-radius: 999px; background: var(--ink); color: var(--bg); font-size: var(--text-pill); font-weight: 700; text-transform: uppercase; letter-spacing: .04em; vertical-align: 1px; }
+.todo-page .todo-first { display: inline-block; margin-inline-end: var(--ds-space-2); padding: 0 var(--ds-space-2); border-radius: 999px; background: var(--ink); color: var(--bg); font-size: var(--text-pill); font-weight: 700; text-transform: uppercase; letter-spacing: .04em; vertical-align: 1px; }
 
-.todo .todo-side { flex: none; display: flex; align-items: center; gap: var(--ds-space-half); min-height: 44px; }
+.todo-page .todo-side { flex: none; display: flex; align-items: center; gap: var(--ds-space-half); min-height: 44px; }
 /* Who has it: their face and first name, with the phone's own picker laid over it, so giving a task is one press and one choice. */
-.todo .todo-who { position: relative; display: inline-flex; align-items: center; gap: var(--ds-space-1); min-height: 44px; max-width: 9.5rem; padding-inline: var(--ds-space-1) var(--ds-space-2); border: 1px solid transparent; border-radius: 999px; color: var(--ink); font-size: var(--text-small); font-weight: 600; }
-.todo .todo-who > span:not(.avatar) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.todo .todo-who > .icon { flex: none; box-sizing: border-box; width: 32px; height: 32px; padding: 6px; border: 1px dashed var(--ds-line-strong); border-radius: 50%; }
-.todo .todo-who[data-none] { color: var(--muted); }
-.todo .todo-who[data-you] { color: var(--accent-ink); }
-.todo .todo-who select { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; padding: 0; border: 0; opacity: 0; cursor: pointer; font-size: var(--text-body); }
-.todo .todo-who:has(select:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.todo-page .todo-who { position: relative; display: inline-flex; align-items: center; gap: var(--ds-space-1); min-height: 44px; max-width: 9.5rem; padding-inline: var(--ds-space-1) var(--ds-space-2); border: 1px solid transparent; border-radius: 999px; color: var(--ink); font-size: var(--text-small); font-weight: 600; }
+.todo-page .todo-who > span:not(.avatar) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.todo-page .todo-who > .icon { flex: none; box-sizing: border-box; width: 32px; height: 32px; padding: 6px; border: 1px dashed var(--ds-line-strong); border-radius: 50%; }
+.todo-page .todo-who[data-none] { color: var(--muted); }
+.todo-page .todo-who[data-you] { color: var(--accent-ink); }
+.todo-page .todo-who select { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; padding: 0; border: 0; opacity: 0; cursor: pointer; font-size: var(--text-body); }
+.todo-page .todo-who:has(select:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
 @media (hover: hover) {
-  .todo label.todo-who:hover { border-color: var(--line); background: var(--ds-wash-hover); }
+  .todo-page label.todo-who:hover { border-color: var(--line); background: var(--ds-wash-hover); }
 }
-.todo .todo-take { white-space: nowrap; }
+.todo-page .todo-take { white-space: nowrap; }
 .more-open.more-icon { min-width: 44px; padding: 0; justify-content: center; border-color: transparent; background-color: transparent; color: var(--muted); }
 /* A phone: the face alone, so the words of the task have the row. */
 @media (max-width: 599px) {
-  .todo .todo-who { padding-inline: var(--ds-space-1); }
-  .todo .todo-who > span:not(.avatar) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .todo-page .todo-who { padding-inline: var(--ds-space-1); }
+  .todo-page .todo-who > span:not(.avatar) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
   /* The reason's mark goes too (Colly, 13 December 2026): beside two lines of words it pushed them out of line with the title. The colour and the words still say it. */
-  .todo .todo-main .todo-why .icon { display: none; }
+  .todo-page .todo-main .todo-why .icon { display: none; }
 }
 
-.todo .todo-refusal { margin: 0 var(--ds-space-3) var(--ds-space-2); }
-.todo .todo-detail { display: grid; gap: var(--ds-space-3); justify-items: start; padding: var(--ds-space-1) var(--ds-space-3) var(--ds-space-3) calc(44px + var(--ds-space-3)); }
-.todo .todo-detail > form { justify-self: stretch; }
-.todo .todo-note { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
-@media (max-width: 599px) { .todo .todo-detail { padding-inline-start: var(--ds-space-3); } }
+.todo-page .todo-refusal { margin: 0 var(--ds-space-3) var(--ds-space-2); }
+.todo-page .todo-detail { display: grid; gap: var(--ds-space-3); justify-items: start; padding: var(--ds-space-1) var(--ds-space-3) var(--ds-space-3) calc(44px + var(--ds-space-3)); }
+.todo-page .todo-detail > form { justify-self: stretch; }
+.todo-page .todo-note { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+@media (max-width: 599px) { .todo-page .todo-detail { padding-inline-start: var(--ds-space-3); } }
 
 /* What was just done, in a line that is always there, so saying it moves nothing under a thumb. */
-.todo .todo-said { margin: 0; min-height: 1.5em; color: var(--muted); font-size: var(--text-small); }
-.todo .todo-waiting { justify-self: start; display: inline-flex; align-items: center; gap: var(--ds-space-2); }
+.todo-page .todo-said { margin: 0; min-height: 1.5em; color: var(--muted); font-size: var(--text-small); }
+.todo-page .todo-waiting { justify-self: start; display: inline-flex; align-items: center; gap: var(--ds-space-2); }
 
 /* Motion (the system's steps, nothing over the slow one): a tick fills and its mark lands, the row holds for its moment, then
    folds shut; a task just added rises in; a row's detail opens under it. None of it with reduced motion: the states still change. */
 @media (prefers-reduced-motion: no-preference) {
-  .todo .todo-tick .icon { transition: background-color var(--ds-duration-base) var(--ds-ease-standard), border-color var(--ds-duration-base) var(--ds-ease-standard), color var(--ds-duration-fast) var(--ds-ease-standard); }
-  .todo .todo-tick[aria-checked='true'] .icon { animation: todo-ticked var(--ds-duration-slow) var(--ds-ease-emphasized-enter); }
-  .todo .todo-title { transition: color var(--ds-duration-base) var(--ds-ease-standard); }
-  .todo .todo-row { transition: grid-template-rows var(--ds-duration-slow) var(--ds-ease-exit), opacity var(--ds-duration-base) var(--ds-ease-exit); }
-  .todo .todo-row[data-leaving] { grid-template-rows: 0fr; opacity: 0; }
-  .todo .todo-row[data-leaving] > .todo-row-in { overflow: hidden; }
-  .todo .todo-row[data-fresh], .todo .todo-waiting { animation: todo-in var(--ds-duration-slow) var(--ds-ease-enter); }
-  .todo .todo-detail { animation: todo-in var(--ds-duration-base) var(--ds-ease-enter); }
-  .todo .todo-who > .avatar, .todo .todo-who > .icon { transition: scale var(--ds-duration-fast) var(--ds-ease-standard); }
-  .todo .todo-who:active > .avatar, .todo .todo-who:active > .icon { scale: .92; }
+  .todo-page .todo-tick .icon { transition: background-color var(--ds-duration-base) var(--ds-ease-standard), border-color var(--ds-duration-base) var(--ds-ease-standard), color var(--ds-duration-fast) var(--ds-ease-standard); }
+  .todo-page .todo-tick[aria-checked='true'] .icon { animation: todo-ticked var(--ds-duration-slow) var(--ds-ease-emphasized-enter); }
+  .todo-page .todo-title { transition: color var(--ds-duration-base) var(--ds-ease-standard); }
+  .todo-page .todo-row { transition: grid-template-rows var(--ds-duration-slow) var(--ds-ease-exit), opacity var(--ds-duration-base) var(--ds-ease-exit); }
+  .todo-page .todo-row[data-leaving] { grid-template-rows: 0fr; opacity: 0; }
+  .todo-page .todo-row[data-leaving] > .todo-row-in { overflow: hidden; }
+  .todo-page .todo-row[data-fresh], .todo-page .todo-waiting { animation: todo-in var(--ds-duration-slow) var(--ds-ease-enter); }
+  .todo-page .todo-detail { animation: todo-in var(--ds-duration-base) var(--ds-ease-enter); }
+  .todo-page .todo-who > .avatar, .todo-page .todo-who > .icon { transition: scale var(--ds-duration-fast) var(--ds-ease-standard); }
+  .todo-page .todo-who:active > .avatar, .todo-page .todo-who:active > .icon { scale: .92; }
 }
 @keyframes todo-ticked { from { scale: .6; } }
 @keyframes todo-in { from { opacity: 0; translate: 0 calc(-1 * var(--ds-motion-offset-medium, 8px)); } }
