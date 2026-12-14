@@ -32,7 +32,7 @@ export const CHANGELOG: readonly Release[] = [
     date: '2026-12-14',
     title: 'Weak spots from the flow charts fixed: clients can ask for changes, offers reach phones, and more',
     what: "Six things the review of the flow charts of 14 December found weak. A client's quote link now has Ask for changes under Accept: they say what they want changed and their name, it is kept on that version in their words, the quote shows it, whoever has the job's quoting step hears it on their bell, and To do has Amend the quote for the job until a new version goes to them (they can still accept the one they have). A staff member offered a job now gets it on their phone, as \"Offered\" with the role, job and days, once its Undo wait is over; one taken back or answered by then is not sent, and nothing is sent with phone notifications off. Whoever ran a show, or was booked on it, now has \"Say how it went\" on their To do for the two days after it, until they say it. Money › Owed now has Freelancers' hours on site: each freelancer's days in the last 45 days, the hours said on the job, how many of their days are said, and any day over twelve hours or past the planned finish, so an overrun is in front of whoever pays them. A job's damage and loss statement has Sent another way beside Download, for one sent from your own mail or by hand, so the job shows it went, when and by whom (Not sent takes it back). And asking for leave or logging a day in lieu in next year (December into January) now shows that year's requests, where it went, instead of leaving you on this year's with nothing to see.",
-    prs: [648],
+    prs: [646],
   },
   {
     version: '1.375.0',
