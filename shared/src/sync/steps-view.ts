@@ -77,6 +77,9 @@ export interface StepFacts {
   /** Picking: how many went out, of how many on the pick list. */
   out?: number
   of?: number
+  /** Picking: someone said the van's loaded (ADR 0300), and how many on the pick list weren't counted out when they did, or since. */
+  loaded?: boolean
+  notLoaded?: number
   /** Back in: still out, missing, and on the pick list but never scanned out. */
   stillOut?: number
   missing?: number
@@ -340,7 +343,12 @@ export function stepsView(
             : { on: hold.heldUntil, about: 'letGo' }
     const crewFacts: StepFacts = { booked: crewOn.booked, needed: crewOn.needed, toConfirm: crewOn.toConfirm, ...(crewOn.needed === 0 ? { nothingYet: true } : {}) }
     const kitFacts: StepFacts = { lines: lines.length, short, vans, ...(lines.length || vans ? {} : { nothingYet: true }) }
-    const pickFacts: StepFacts = pick && pick.need > 0 ? { out: wentOut, of: pick.need } : { nothingYet: true }
+    // The van is loaded when someone says so (ADR 0300): the tick carries their name, and what wasn't counted out is said with it.
+    const loaded = !!records.get(stepId(job.id, 'prep'))?.doneAt
+    const pickFacts: StepFacts =
+      pick && pick.need > 0
+        ? { out: wentOut, of: pick.need, ...(loaded ? { loaded: true, ...(wentOut < pick.need ? { notLoaded: pick.need - wentOut } : {}) } : {}) }
+        : { nothingYet: true }
     const answered = !!pick && anyOut && pick.stillOut === 0 && pick.unanswered === 0
     const backFacts: StepFacts = pick
       ? {

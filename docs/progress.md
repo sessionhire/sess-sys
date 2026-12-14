@@ -3,6 +3,15 @@
 Newest first. Each entry says what changed, what was checked, and what is
 waiting on someone.
 
+## 14 December 2026: the van's loaded when a person says so
+
+Going out on a pick list now ends with Van's loaded
+([ADR 0300](adr/0300-the-vans-loaded-when-a-person-says-so.md)): one press puts a name and the day
+on the load, and a load part counted names the lines it leaves without first. It ticks Picked and
+loaded, and the check back says what the van went without. Third step of the missing-kit plan;
+warehouse losses and the crew chief's load-out check are still to do. Checked: the movement and
+task tests, and the pick list on a phone in a browser.
+
 ## 14 December 2026: missing kit is chased
 
 Kit reported missing now reaches the people who decide on it

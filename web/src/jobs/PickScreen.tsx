@@ -435,6 +435,7 @@ function Pick({ view, job }: { view: View; job: JobView }) {
         )}
         <p className={`pick-total${total.done ? ' done' : ''}`}>{total.text}</p>
         {mode === 'in' && <FinishCheckBack view={view} job={job} pick={pick} over={over} />}
+        {mode === 'out' && <VansLoaded view={view} job={job} pick={pick} />}
         {mode === 'out' && <Brief view={view} job={job} today={today} short={bar} />}
         {!mayMove && <p className="hint">{NOT_YOURS.scanning}</p>}
         {/* The job page's dock, in the floor's words (Move 8 of the sweep of 6 November 2026): in the foot on a phone. */}
@@ -1346,7 +1347,17 @@ function FinishCheckBack({ view, job, pick, over }: { view: View; job: JobView; 
     )
   // What the app took as done itself has nothing to finish.
   if (back.done) return null
-  if (!back.facts.toFinish) return over && open > 0 ? <p className="kit-state quiet check-back-end">{n(open)} still to answer before the check back can be finished.</p> : null
+  if (!back.facts.toFinish) {
+    if (!over || open <= 0) return null
+    // Whoever loaded said what the van left without (ADR 0300): the likeliest answer for kit never counted out.
+    const prep = view.steps.of(job.id)?.steps.find((s) => s.key === 'prep')
+    const left = prep?.ticked && prep.facts.notLoaded ? ` The van was loaded without ${n(prep.facts.notLoaded)} of the pick list${prep.ticked.by ? `, ${prep.ticked.by.name} said` : ''}.` : ''
+    return (
+      <p className="kit-state quiet check-back-end">
+        {n(open)} still to answer before the check back can be finished.{left}
+      </p>
+    )
+  }
   return (
     <div className="check-back-end">
       <p className="kit-state ok">
@@ -1359,6 +1370,71 @@ function FinishCheckBack({ view, job, pick, over }: { view: View; job: JobView; 
       ) : (
         <p className="hint">Whoever has this job's tasks finishes it.</p>
       )}
+      <Refusal error={error} />
+    </div>
+  )
+}
+
+/**
+ * The end of a load (ADR 0300): the pick list has no last step of its own, so a load part counted looks the same as one still
+ * being picked. One press says the van's loaded, with a name and the day. With lines not counted out it names them first, so
+ * what stayed behind is said by whoever loaded and not found out at the check back.
+ */
+/** How many lines a load's gaps name before the rest are left to the list itself. */
+const GAPS_SHOWN = 6
+
+function VansLoaded({ view, job, pick }: { view: View; job: JobView; pick: PickList }) {
+  const access = useAccess()
+  const { me } = useMe(view)
+  const { run, error } = useAct()
+  const prep = view.steps.of(job.id)?.steps.find((s) => s.key === 'prep')
+  if (!prep || !prep.facts.of) return null
+  const n = (x: number) => x.toLocaleString('en-IE')
+  const set = (done: boolean) => void run(() => client.mutate('jobStep.set', { projectId: job.id, step: 'prep', done, by: me?.id ?? null }))
+  const may = access.can('steps')
+  // What the job needs and hasn't had counted out, by product: the lines the van would leave without.
+  const gaps = pick.rows.filter((r) => r.lines.length > 0 && r.out + r.back + r.missing < r.need).map((r) => ({ id: r.modelId, name: rowName(r), short: r.need - (r.out + r.back + r.missing) }))
+  const short = gaps.reduce((t, g) => t + g.short, 0)
+  const list = gaps.length > 0 && (
+    <ul className="load-gaps">
+      {gaps.slice(0, GAPS_SHOWN).map((g) => (
+        <li key={g.id}>
+          {n(g.short)} × {g.name}
+        </li>
+      ))}
+      {gaps.length > GAPS_SHOWN && <li>and {n(gaps.length - GAPS_SHOWN)} more {gaps.length - GAPS_SHOWN === 1 ? 'line' : 'lines'}, each marked on the list below</li>}
+    </ul>
+  )
+  if (prep.ticked)
+    return (
+      <div className="check-back-end" data-state="done">
+        <p className={`kit-state ${short ? 'quiet' : 'ok'}`}>
+          <Pending pending={prep.pending} />
+          Van loaded{prep.ticked.by ? ` by ${prep.ticked.by.name}` : ''}, {dayLabel(irishToday(new Date(prep.ticked.at)))}
+          {short ? `, without ${n(short)} of the pick list:` : '.'}
+        </p>
+        {list}
+        {may && (
+          <button type="button" className="link" onClick={() => set(false)}>
+            Reopen the load
+          </button>
+        )}
+        <Refusal error={error} />
+      </div>
+    )
+  // Nothing counted out yet is a pick not started, with nothing to close.
+  const went = pick.stillOut + pick.back + pick.missing
+  if (!went) return null
+  if (!may) return short ? null : <p className="hint check-back-end">Whoever has this job's tasks says the van's loaded.</p>
+  return (
+    <div className="check-back-end">
+      <p className={`kit-state ${short ? 'quiet' : 'ok'}`}>
+        {short ? `${n(short)} not counted out. Count ${short === 1 ? 'it' : 'them'} out, or say the van's loaded without ${short === 1 ? 'it' : 'them'}:` : "Everything is counted out. Saying the van's loaded puts your name to the load."}
+      </p>
+      {list}
+      <button type="button" className={short ? undefined : 'primary'} onClick={() => set(true)}>
+        {short ? `Van's loaded without ${short === 1 ? 'it' : `these ${n(short)}`}` : "Van's loaded"}
+      </button>
       <Refusal error={error} />
     </div>
   )
