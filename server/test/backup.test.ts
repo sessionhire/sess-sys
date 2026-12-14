@@ -24,7 +24,7 @@ import { buildApp } from '../src/app.ts'
 import { migrateAuth } from '../src/auth/schema.ts'
 import { createSession, upsertUser } from '../src/auth/sessions.ts'
 import { backupKeyFromEnv, isEncrypted } from '../src/backup/crypto.ts'
-import { newGeneration, readGeneration, restoreBackup, writeBackup } from '../src/backup/format.ts'
+import { fieldOrder, newGeneration, readGeneration, restoreBackup, writeBackup } from '../src/backup/format.ts'
 import { backupKey, Backups, Busy, checkRestores, keyDate, latestKey, restoreFrom, STOPPED_BY_RESTART, toThin } from '../src/backup/service.ts'
 import { takeTurns } from '../src/turns.ts'
 import { dirStore, s3Store, s3Url, storeFromEnv, type BackupStore } from '../src/backup/store.ts'
@@ -222,6 +222,27 @@ describe('the backup file', () => {
     // The freelancer's private link still works.
     const token = (await copy.query<{ link_token: string }>(`SELECT link_token FROM people WHERE id = 'p1'`)).rows[0]!.link_token
     expect((await restored.inject({ method: 'GET', url: `/f/${token}` })).statusCode).toBe(200)
+  })
+
+  it('puts back a table whose columns were added in another order than a new database adds them (14 December 2026)', async () => {
+    // Live, the settings table took take_applications, no_use_record and phone_push from their modules before the
+    // office's own ptouch_address; a database built afresh adds every office column first. Each row's fields then came
+    // back in another order, the check read different text, and every nightly backup from 13 December failed.
+    const db = await database()
+    await seed(await server(db), db)
+    await db.query(`ALTER TABLE settings DROP COLUMN ptouch_address`)
+    await db.query(`ALTER TABLE settings ADD COLUMN ptouch_address text`)
+    await db.query(`INSERT INTO settings (id, name, ptouch_address) VALUES ('cables', '', '192.168.1.40') ON CONFLICT (id) DO UPDATE SET ptouch_address = EXCLUDED.ptouch_address`)
+    const backup = await writeBackup(db)
+
+    const copy = await database()
+    await restoreBackup(copy, backup.data)
+    expect((await copy.query(`SELECT ptouch_address FROM settings WHERE id = 'cables'`)).rows).toEqual([{ ptouch_address: '192.168.1.40' }])
+  })
+
+  it('reads the fields of a backed-up row in the order they were written', () => {
+    expect(fieldOrder('{"id":"a","2":{"x":[1,{"y":2}]},"note":"say \\"hi\\": {","at":null}')).toEqual(['id', '2', 'note', 'at'])
+    expect(fieldOrder(undefined)).toBeUndefined()
   })
 
   it('only restores into an empty database', async () => {

@@ -89,13 +89,24 @@ export async function tableLayout(tx: Queryable, tables: readonly string[]): Pro
 const FETCH = 5000
 
 /**
- * Every row of a table as Postgres's own JSON for it, in a fixed order: in
- * one go when the layout says it's small, which most are, and otherwise a
+ * Every row of a table as Postgres's own JSON for it, in a fixed order (its
+ * fields in the table's order, or in the order of `columns`): in one go when the layout says it's small, which most are, and otherwise a
  * few thousand at a time. Needs a transaction (the cursor lives in it).
  */
-export async function forEachRow(tx: Queryable, table: string, onRow: (json: string) => Promise<void> | void, layout?: TableLayout) {
+export async function forEachRow(
+  tx: Queryable,
+  table: string,
+  onRow: (json: string) => Promise<void> | void,
+  layout?: TableLayout,
+  columns?: readonly string[]
+) {
   const order = layout?.order.get(table) ?? (await orderBy(tx, table))
-  const select = `SELECT row_to_json(r)::text AS j FROM ${ident(table)} r ORDER BY ${order}`
+  // With columns given, each row's fields come in that order rather than the table's own: a database built afresh adds
+  // its columns module by module, a long-lived one in the order they were added, and the backup's check reads text.
+  const fields = columns?.length
+    ? `row_to_json(s)::text AS j FROM ${ident(table)} r CROSS JOIN LATERAL (SELECT ${columns.map((c) => `r.${ident(c)}`).join(', ')}) s`
+    : `row_to_json(r)::text AS j FROM ${ident(table)} r`
+  const select = `SELECT ${fields} ORDER BY ${order}`
   if ((layout?.rows.get(table) ?? Infinity) <= FETCH) {
     for (const { j } of (await tx.query<{ j: string }>(select)).rows) await onRow(j)
     return
