@@ -67,7 +67,7 @@ font-family:var(--fc-sans);color:var(--fc-ink);display:grid;gap:16px;min-width:0
 .fc-dot{width:10px;height:10px;border-radius:50%;background:var(--st,var(--fc-line2));flex:none;display:inline-block}
 [data-s=ok]{--st:var(--fc-line2)}[data-s=live]{--st:var(--fc-ok);--st-soft:var(--fc-ok-soft)}[data-s=test]{--st:var(--fc-auto);--st-soft:var(--fc-auto-soft)}
 [data-s=off],[data-s=paused]{--st:var(--fc-ink3);--st-soft:var(--fc-inset)}[data-s=untried],[data-s=wip]{--st:var(--fc-warn);--st-soft:var(--fc-warn-soft)}
-[data-s=weak]{--st:var(--fc-warn);--st-soft:var(--fc-warn-soft)}[data-s=broken]{--st:var(--fc-bad);--st-soft:var(--fc-bad-soft)}
+[data-s=weak]{--st:var(--fc-warn);--st-soft:var(--fc-warn-soft)}[data-s=done]{--st:var(--fc-ok);--st-soft:var(--fc-ok-soft)}[data-s=broken]{--st:var(--fc-bad);--st-soft:var(--fc-bad-soft)}
 .fc-flow{display:grid;gap:14px;scroll-margin-top:72px;padding-top:clamp(20px,3vw,36px);border-top:1px solid var(--fc-line)}
 .fc-flow>header{display:grid;gap:8px;max-width:72ch;grid-template-columns:1fr auto;align-items:start}.fc-flow>header>*:not(.fc-fullbtn){grid-column:1}.fc-fullbtn{grid-column:2;grid-row:1 / span 3;font:600 .9rem var(--fc-sans);min-height:40px;padding:0 14px;border-radius:999px;border:1px solid var(--fc-line2);background:var(--fc-raised);color:var(--fc-ink);cursor:pointer;display:inline-flex;align-items:center;gap:8px;white-space:nowrap}.fc-fullbtn:hover{border-color:var(--fc-ink2)}.fc-fullbtn svg{width:16px;height:16px}
 .fc-flow.fc-full{position:fixed;inset:0;z-index:2147483000;margin:0;background:var(--fc-ground);overflow:auto;padding:18px clamp(16px,2.5vw,36px) 36px;border-top:0;align-content:start}.fc-flow.fc-full>header{max-width:none;position:sticky;top:-18px;z-index:2;background:var(--fc-ground);padding:14px 0 10px;margin-top:-18px}.fc-flow.fc-full>header p{max-width:90ch}.fc-flow.fc-full .fc-scroll{overflow:visible}html.fc-locked,html.fc-locked body{overflow:hidden}
@@ -164,7 +164,7 @@ D.FLOWS.forEach((f,i)=>{html+='<div class="fc-flow" id="fc-f-'+f.id+'"><header><
 document.getElementById('fc-flows').innerHTML=html;
 document.getElementById('fc-people').innerHTML=Object.entries(D.ROUTES).map(([k,r])=>'<div class="fc-card" data-p="'+k+'"><h4><span class="fc-av" data-p="'+k+'">'+k+'</span>'+esc(P[k].long)+'</h4><p>'+esc(P[k].how)+'</p><ul>'+r.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul></div>').join('');
 document.getElementById('fc-switches').innerHTML=D.SWITCHES.map(([t,s])=>'<li data-s="'+s+'"><span>'+esc(t)+'</span><em><span class="fc-dot"></span>'+esc(S[s])+'</em></li>').join('');
-document.getElementById('fc-fixes').innerHTML=FX.map(x=>'<li id="fc-fix-'+x.n+'" data-s="'+x.s+'"><span class="no">'+x.n+'</span><span class="fc-tag"><i><span class="fc-dot"></span>'+esc(S[x.s])+'</i></span><h4>'+esc(x.t)+'</h4><span class="wh">'+esc(x.where)+'</span><p>'+esc(x.why)+'</p><p class="go"><b>First move:</b> '+esc(x.fix)+'</p>'+(x.code?'<code>'+esc(x.code)+'</code>':'')+'</li>').join('');
+document.getElementById('fc-fixes').innerHTML=FX.map(x=>'<li id="fc-fix-'+x.n+'" data-s="'+x.s+'"><span class="no">'+x.n+'</span><span class="fc-tag"><i><span class="fc-dot"></span>'+esc(S[x.s])+'</i></span><h4>'+esc(x.t)+'</h4><span class="wh">'+esc(x.where)+'</span><p>'+esc(x.why)+'</p><p class="go"><b>'+(x.s==='done'?'Done:':'First move:')+'</b> '+esc(x.fix)+'</p>'+(x.code?'<code>'+esc(x.code)+'</code>':'')+'</li>').join('');
 document.getElementById('fc-key').innerHTML=Object.entries(S).map(([k,v])=>'<span data-s="'+k+'"><span class="fc-dot"></span>'+esc(v)+'</span>').join('')+'<span><span class="fc-dot" style="background:var(--fc-red)"></span>New since '+esc(D.META.since.split(' (')[0])+'</span>';
 const NS='http://www.w3.org/2000/svg';
 const draw=f=>{const art=document.getElementById('fc-f-'+f.id),sw=art.querySelector('.fc-swim'),svg=sw.querySelector('svg');if(!sw.offsetParent)return;
@@ -210,6 +210,7 @@ function component({ headTag, page = '', review = false }) {
     <div class="new"><b>${fresh}</b><span>new since 13 November</span></div>
     <div class="${count('broken') ? 'bad' : 'ok'}"><a href="#fc-fix-1"><b>${count('broken')}</b><span>${count('broken') ? 'broken: checking kit back in' : 'broken, since checking kit back in was fixed'}</span></a></div>
     <div class="warn"><b>${count('weak')}</b><span>need work</span></div>
+    <div class="ok"><b>${count('done')}</b><span>fixed since the review</span></div>
   </div>
   <div class="fc-tools">
     <div class="fc-who" id="fc-whobar" role="group" aria-label="Show whose steps"></div>
@@ -227,7 +228,7 @@ function component({ headTag, page = '', review = false }) {
     <ul class="fc-sw" id="fc-switches"></ul>
   </div>
   <div class="fc-sec" id="fc-fixes-sec">
-    <header><${headTag}>Broken and weak flows, most important first</${headTag}><p>${count('broken')} broken, ${count('weak')} that need work, and three that wait on something else. I’d start with 1 and 2, the next steps of Track down missing kit, then answer 3. Nothing here has been changed.</p></header>
+    <header><${headTag}>Broken and weak flows, most important first</${headTag}><p>${count('broken')} broken, ${count('weak')} that need work, three that wait on something else, and ${count('done')} fixed or settled since the review, each saying what was done. Next are 1 and 2, the next steps of Track down missing kit.</p></header>
     <ol class="fc-fx" id="fc-fixes"></ol>
   </div>
 </div>
@@ -280,12 +281,12 @@ ${component({ headTag: 'h3', review })}
 writeFileSync(join(root, 'docs/flows/index.html'), pageOf({
   title: 'Session Hire flow charts',
   h1: 'Every route through Session Hire, as it stands today',
-  lede: 'Seven processes, from the first email to the job’s last box, drawn by who does each step. <b>Nothing is broken</b> since Coming back started checking the job’s whole kit; finishing that check is the first thing that needs work. Hover a box to light its arrows; filter by person or find a step.',
+  lede: `Seven processes, from the first email to the job’s last box, drawn by who does each step. <b>Nothing is broken</b> since Coming back started checking the job’s whole kit; finishing that check is the first thing that needs work, and ${count('done')} of the weak spots the review found are fixed. Hover a box to light its arrows; filter by person or find a step.`,
 }))
 writeFileSync(join(root, 'docs/flows/review.html'), pageOf({
   title: 'Session Hire flows review',
   h1: 'Where the routes through Session Hire break, and what to do first',
-  lede: `No broken routes and ${count('weak')} that need work, found by walking every process at app ${META.version} against what live holds today. <b>Start with finishing the check back</b>, the next step of the missing kit plan; then say which ways of reaching people are meant to be on. The charts the findings sit on follow below.`,
+  lede: `No broken routes and ${count('weak')} that need work, found by walking every process at app ${META.version} against what live holds today. <b>Start with finishing the check back</b>, the next step of the missing kit plan. ${count('done')} found here are fixed since, each marked with what was done. The charts the findings sit on follow below.`,
   review: true,
 }))
 
@@ -332,7 +333,7 @@ const md = [
   '',
   'Nothing here has been changed.',
   '',
-  ...FINDINGS.flatMap((x) => [`### ${x.n}. ${x.t} (${STATES[x.s]})`, '', `*${x.where}.* ${x.why}`, '', `First move: ${x.fix}${x.code ? ` (\`${x.code}\`)` : ''}`, '']),
+  ...FINDINGS.flatMap((x) => [`### ${x.n}. ${x.t} (${STATES[x.s]})`, '', `*${x.where}.* ${x.why}`, '', `${x.s === 'done' ? 'Done' : 'First move'}: ${x.fix}${x.code ? ` (\`${x.code}\`)` : ''}`, '']),
 ].join('\n')
 writeFileSync(join(root, 'docs/user-flows-2026-12-14.md'), md)
 

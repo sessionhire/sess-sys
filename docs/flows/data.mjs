@@ -10,7 +10,7 @@
 // 13 November 2026; `f` points at a finding.
 
 export const META = {
-  version: '1.375.0',
+  version: '1.377.0',
   date: '14 December 2026',
   since: '13 November 2026 (1.188.0)',
   // Read from the live database, read-only, on 14 December 2026.
@@ -38,10 +38,11 @@ export const STATES = {
   paused: 'Paused',
   weak: 'Needs work',
   broken: 'Broken',
+  done: 'Fixed since the review',
 }
 
 // The same, as a word or two on a box.
-export const SHORT = { ok: '', live: 'Live', test: 'Test only', off: 'Off in live', untried: 'Not tried for real', wip: 'Waiting on a go', paused: 'Paused', weak: 'Needs work', broken: 'Broken' }
+export const SHORT = { ok: '', live: 'Live', test: 'Test only', off: 'Off in live', untried: 'Not tried for real', wip: 'Waiting on a go', paused: 'Paused', weak: 'Needs work', broken: 'Broken', done: 'Fixed' }
 
 export const FLOWS = [
   {
@@ -58,7 +59,7 @@ export const FLOWS = [
       { id: 'new', l: 'O', c: 0, t: 'New › gig, dry hire, errand or meeting' },
       { id: 'q', l: 'O', c: 1, t: 'Build the quote and choose what the client sees', n: 1 },
       { id: 'send', l: 'O', c: 1, t: 'Send from operations@, staff copied in', s: 'live', n: 1 },
-      { id: 'yes', l: 'C', c: 2, t: 'Accepts on the link with a PO, or replies', s: 'live', f: 5 },
+      { id: 'yes', l: 'C', c: 2, t: 'Accepts on the link with a PO, or asks for changes there', s: 'live', f: 5 },
       { id: 'conf', l: 'O', c: 2, t: 'Confirm the job, mark it lost, or amend' },
       { id: 'cal', l: 'A', c: 2, t: 'Writes the job days to Google Calendar', s: 'live' },
       { id: 'crew', l: 'O', c: 3, t: 'Roles, Offer at a grade and rate', n: 1 },
@@ -68,7 +69,7 @@ export const FLOWS = [
       { id: 'day', l: 'S', w: 'F', c: 5, t: "I'm here, Finished, help with kit by its label", n: 1 },
       { id: 'back', l: 'W', c: 6, t: 'Check back the whole kit, report damage and missing', n: 1, s: 'weak', f: 1 },
       { id: 'dmg', l: 'O', c: 6, t: 'Damage and loss statement for the client', n: 1, f: 4 },
-      { id: 'how', l: 'S', w: 'F', c: 6, t: 'How it went: three questions', n: 1, f: 6 },
+      { id: 'how', l: 'S', w: 'F', c: 6, t: 'How it went: three questions, on their To do', n: 1, f: 6 },
       { id: 'inv', l: 'O', c: 6, t: 'Invoice', s: 'paused', d: 'Waits on how invoicing is done today' },
       { id: 'done', l: 'A', c: 6, t: 'Taken as done 14 days after, if nothing is out', s: 'weak', f: 1 },
     ],
@@ -97,7 +98,7 @@ export const FLOWS = [
       { id: 'email', l: 'O', c: 3, t: 'Send: email with the PDF, staff ticked to copy in', s: 'live', n: 1 },
       { id: 'other', l: 'O', c: 3, t: 'Done another way: PDF, sent by hand' },
       { id: 'watch', l: 'A', c: 3, t: 'Watches a week for a bounce, delay or reply', s: 'live' },
-      { id: 'link', l: 'C', c: 4, t: 'Opens the link and accepts, with a PO number', s: 'live', f: 5 },
+      { id: 'link', l: 'C', c: 4, t: 'Opens the link and accepts with a PO number, or asks for changes', s: 'live', f: 5 },
       { id: 'reply', l: 'C', c: 4, t: 'Replies or rings: yes, no, or changes' },
       { id: 'bell', l: 'A', c: 4, t: 'Accepted online reaches Home and the bell' },
       { id: 'yes', l: 'O', c: 5, t: 'Client accepted: Confirm job' },
@@ -129,7 +130,7 @@ export const FLOWS = [
       { id: 'rest', l: 'A', c: 1, t: 'Warns: 7th day in a row, under 11 hours rest', n: 1 },
       { id: 'inv', l: 'A', c: 2, t: 'Google invite to hold the day, naming the rate', s: 'live', n: 1 },
       { id: 'wa', l: 'A', c: 2, t: 'WhatsApp with Yes and No', s: 'test', d: 'Only to the test numbers' },
-      { id: 'home', l: 'S', c: 2, t: 'Offers waiting on you, on Home', f: 8 },
+      { id: 'home', l: 'S', c: 2, t: 'Offers waiting on you, on Home and on your phone', f: 8 },
       { id: 'flink', l: 'F', c: 2, t: 'Their link: the offer, the rate, the days' },
       { id: 'sans', l: 'S', c: 3, t: 'Accept all days, some days, or can’t do it' },
       { id: 'fans', l: 'F', c: 3, t: 'Accept, some days, ask another rate, or no', s: 'live' },
@@ -140,7 +141,7 @@ export const FLOWS = [
       { id: 'rel', l: 'O', c: 5, t: 'Release, withdraw, or offer again' },
       { id: 'here', l: 'S', c: 6, t: "I'm here and Finished; running late", n: 1, f: 7 },
       { id: 'fhere', l: 'F', c: 6, t: 'Same on their link; help with kit; photos', n: 1 },
-      { id: 'hrs', l: 'O', c: 6, t: 'Hours on site, long days picked out', n: 1, f: 7 },
+      { id: 'hrs', l: 'O', c: 6, t: 'Hours on site, long days picked out, beside what’s owed', n: 1, f: 7 },
     ],
     edges: [
       ['roles', 'add'], ['skills', 'offer', 'grades'], ['add', 'offer'], ['offer', 'rest', 'k:auto'], ['offer', 'inv', 'k:auto'], ['offer', 'wa', 'k:or'],
@@ -173,7 +174,7 @@ export const FLOWS = [
       { id: 'cons', l: 'O', c: 5, t: 'Consumables settled as used', n: 1 },
       { id: 'ret', l: 'W', c: 6, t: 'Back to the supplier', n: 1 },
       { id: 'stmt', l: 'O', c: 6, t: 'Statement: charges, VAT, photos', n: 1 },
-      { id: 'cli', l: 'C', c: 6, t: 'Gets the statement', s: 'off', d: 'Email off: the office sends the PDF', f: 4 },
+      { id: 'cli', l: 'C', c: 6, t: 'Gets the statement', s: 'off', d: 'Email off: the office sends the PDF and marks it Sent another way', f: 4 },
     ],
     edges: [
       ['add', 'short', 'k:auto'], ['short', 'warn', 'k:auto'], ['short', 'order', 'Hire in'], ['buy', 'order', 'k:or'], ['order', 'sup', 'PO'],
@@ -292,7 +293,7 @@ export const SWITCHES = [
   ['Invoicing', 'paused'],
 ]
 
-// Broken and weak flows, most important first. Nothing here has been changed.
+// Broken and weak flows, most important first. Those fixed since are marked done, with what was done.
 export const FINDINGS = [
   {
     n: 1, s: 'weak', t: 'Nobody has to finish checking kit back in',
@@ -309,42 +310,42 @@ export const FINDINGS = [
     code: 'server/src/crew (link fault report has no job)',
   },
   {
-    n: 3, s: 'weak', t: 'Ways of reaching people are on in live before launch',
+    n: 3, s: 'done', t: 'Ways of reaching people are on in live before launch',
     where: 'Admin › Connections and Company, in live',
     why: 'Read from live today: quote email, accepting online, the Apply page, messages to crew, Claude, freelancer link codes and phone notifications are all on. The standing rule is that the app contacts nobody until launch. They may be on by choice; it is worth a look before the warehouse move.',
-    fix: 'Say which are meant to be on. Nothing to build.',
+    fix: 'Settled: Colly kept them all on by choice on 14 December. Nothing to build.',
   },
   {
-    n: 4, s: 'weak', t: 'The damage statement can’t be emailed while quotes can',
+    n: 4, s: 'done', t: 'The damage statement can’t be emailed while quotes can',
     where: 'Job › Kit › Damage and loss',
     why: 'Quote email is on in live but the statement’s email is off, so the office downloads the PDF and sends it from their own mail, and the app doesn’t know it went.',
-    fix: 'Turn Damage statement email on beside quote email, or add “Sent another way” as quotes have.',
+    fix: 'Fixed in 1.377.0: Sent another way beside Download, with when and by whom. The statement’s email stays off.',
   },
   {
-    n: 5, s: 'weak', t: 'A client can only say yes on their link',
+    n: 5, s: 'done', t: 'A client can only say yes on their link',
     where: 'The client’s quote link',
     why: 'The link takes a yes with a PO number. A client who wants changes or to say no has to email or ring, and the office types it in. The reply is caught by the mailbox, but the link itself is a dead end for anything but yes.',
-    fix: 'Add “Ask for changes” with a note, landing on To do as Amend quote.',
+    fix: 'Fixed in 1.377.0: Ask for changes on the link, kept on the version in their words, on the quoting step owner’s bell and on To do as Amend the quote until a new version goes.',
     code: 'server/src/finance/accept-routes.ts',
   },
   {
-    n: 6, s: 'weak', t: 'How it went is easy to skip',
+    n: 6, s: 'done', t: 'How it went is easy to skip',
     where: 'Job page after the show; crew chief’s link',
     why: 'The three questions wait on the job page and the crew chief’s link, but they are not on anyone’s To do and nobody is prompted, so Last time here fills only when someone remembers.',
-    fix: 'Raise How it went as a task for the job’s crew chief and the staff on it, closed when answered.',
+    fix: 'Fixed in 1.377.0: Say how it went is on To do for whoever ran the show or was booked on it, for two days, until they say.',
     code: 'shared/src/sync/todo.ts (no debrief rows)',
   },
   {
-    n: 7, s: 'weak', t: 'Hours on site are kept but go nowhere',
+    n: 7, s: 'done', t: 'Hours on site are kept but go nowhere',
     where: 'Job › Crew › Hours on site',
     why: 'Crew press I’m here and Finished and long days are picked out, but the hours don’t reach Money › Owed or a timesheet (timesheets are off), so overtime is seen and then lost.',
-    fix: 'Show each booking’s hours beside what is owed, and flag a day over the call.',
+    fix: 'Fixed in 1.377.0: Money › Owed shows each freelancer’s hours on site over 45 days, with days over twelve hours and time past the planned finish.',
   },
   {
-    n: 8, s: 'weak', t: 'Staff crew aren’t told of a new offer on their phone',
+    n: 8, s: 'done', t: 'Staff crew aren’t told of a new offer on their phone',
     where: 'Staff offers; phone notifications',
     why: 'Phone notifications cover a stage or a task given to someone, not a crew offer. A staff member sees an offer only when they open Home, or in the Google invite.',
-    fix: 'Send “Offered: Audio tech, Fri 9” to staff phones through the same switch.',
+    fix: 'Fixed in 1.377.0: an offer goes to their phone as Offered, once its Undo wait is over, through the same switch.',
     code: 'server/src/push/sender.ts',
   },
   {
@@ -366,9 +367,9 @@ export const FINDINGS = [
     fix: 'Already planned.',
   },
   {
-    n: 12, s: 'weak', t: 'Leave asked in December for January shows the wrong year',
+    n: 12, s: 'done', t: 'Leave asked in December for January shows the wrong year',
     where: 'You › Leave',
     why: 'After a request for January made in December, the page says it is under My requests while showing this year’s list, where it isn’t.',
-    fix: 'Open on the year of the request just made.',
+    fix: 'Fixed in 1.377.0: the page moves to the year of the request just made.',
   },
 ]
