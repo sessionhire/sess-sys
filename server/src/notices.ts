@@ -18,6 +18,7 @@ import {
   STAGE_OF,
   roleSeesMoney,
   STOPPED,
+  worthToReplace,
   type Notice,
   type NoticesPage,
   type OfferNews,
@@ -509,6 +510,28 @@ export async function handOffs(q: Queryable, person: string, user: string | null
       [NOTICE_DAYS, `${ADDED_AT_PICK}%`, user, own],
     )
     out.push(...rows.map((r) => ({ id: r.id, project: r.project, say: `Kit added at the pick list: ${r.qty} × ${r.product} on ${r.name}. Put it on the quote, or leave it off.` })))
+  }
+  // Kit reported missing (ADR 0299), to directors and the office, the warehouse's head, and whoever has the job's Back in or
+  // De-prep: a loss used to reach only whoever opened Repairs. While it's still open; what it's worth only to a role sent money.
+  {
+    const { rows } = await q.query<{ id: string; fault: string; qty: number; product: string; number: string | null; value: number | null; project: string | null; job: string | null }>(
+      `SELECT m.id, f.id AS fault, f.qty, md.name AS product, md.value_cents AS value, p.id AS project, p.name AS job,
+              (SELECT i.value FROM identifiers i WHERE i.asset_id = f.asset_id AND i.retired_at IS NULL) AS number
+         FROM mutations m JOIN faults f ON f.id = m.args->>'id' JOIN models md ON md.id = f.model_id
+         LEFT JOIN projects p ON p.id = f.project_id
+        WHERE m.name = 'fault.report' AND m.status = 'applied' AND f.kind = 'missing' AND f.outcome IS NULL
+          AND m.received_at > now() - make_interval(days => $1::int)
+          AND NOT ($2::text IS NOT NULL AND m.user_id IS NOT DISTINCT FROM $2::text) AND m.client_id <> ALL($3::text[])
+          AND ($4::boolean OR EXISTS (SELECT 1 FROM job_steps s WHERE s.project_id = f.project_id AND s.owner_id = $5::text AND s.step IN ('back', 'deprep')))`,
+      [NOTICE_DAYS, user, own, role === 'director' || role === 'office' || (role === 'head' && department === 'warehouse'), person],
+    )
+    out.push(
+      ...rows.map((r) => {
+        const worth = money ? worthToReplace(r.value, r.qty) : undefined
+        const what = r.number ? `${r.number} ${r.product}` : `${r.qty} × ${r.product}`
+        return { id: r.id, project: r.project ?? '', about: `fault:${r.fault}`, say: `Missing: ${what}${r.job ? ` from ${r.job}` : ''}${worth ? `, ${worth}` : ''}. Find it, or write it off.` }
+      }),
+    )
   }
   if (!head && role !== 'office') return out
   const notMine = `m.status = 'applied' AND NOT ($1::text IS NOT NULL AND m.user_id IS NOT DISTINCT FROM $1::text) AND m.client_id <> ALL($2::text[])`

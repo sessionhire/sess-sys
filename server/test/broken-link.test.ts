@@ -24,7 +24,7 @@ async function setUp() {
   const post = (fields: Record<string, string>) => app.inject({ method: 'POST', url: `${dara}/broken`, headers: FORM, payload: new URLSearchParams(fields).toString() })
   const faults = async () =>
     (await db.query<{ kind: string; asset_id: string | null; model_id: string; usable: boolean; note: string }>('SELECT kind, asset_id, model_id, usable, note FROM faults ORDER BY at')).rows
-  return { app, dara, post, faults }
+  return { app, db, colly, dara, post, faults }
 }
 
 describe('broken or missing kit from a freelancer’s link', () => {
@@ -62,5 +62,31 @@ describe('broken or missing kit from a freelancer’s link', () => {
     expect(flashOf(neither)).toMatchObject({ ok: false, message: "Give its number from the label, or the product's name if it has no label." })
     expect(neither).toContain('<p class="field-error" id="number-error" role="alert">')
     expect(await faults()).toHaveLength(1)
+  })
+
+  it('asks which of their jobs it was on, and the report reaches that job (ADR 0299)', async () => {
+    const { app, db, colly, dara, post } = await setUp()
+    // With no job of theirs lately, the question isn't asked.
+    expect((await app.inject({ url: `${dara}/broken` })).body).not.toContain('Which job was it on')
+    const day = (n: number) => new Date(Date.now() + n * 86_400_000).toLocaleDateString('sv-SE', { timeZone: 'Europe/Dublin' })
+    await colly.send('project.create', { id: 'gig', name: 'Quay Sessions', clientId: null, venueId: null, status: 'confirmed', notes: '' })
+    await colly.send('phase.add', { id: 'show', projectId: 'gig', name: 'Show', start: day(-2), end: day(-1), venueId: null, notes: '' })
+    const call = { id: 'c1', projectId: 'gig', phaseId: 'show', project: 'Quay Sessions', phase: 'Show', venue: '', role: 'Audio tech', start: day(-2), end: day(-1), callTime: '08:00', needed: 1, dayRateCents: 25000, details: '', replyBy: null }
+    expect(await colly.send('call.create', call as never)).toMatchObject({ status: 'applied' })
+    expect(await colly.send('offer.send', { id: 'o1', callId: 'c1', personId: 'dara', override: true })).toMatchObject({ status: 'applied' })
+    // Offered and not yet theirs: still not asked. Booked, it is, with the job chosen already.
+    expect((await app.inject({ url: `${dara}/broken` })).body).not.toContain('Which job was it on')
+    await db.query("UPDATE offers SET status = 'accepted' WHERE id = 'o1'")
+    const page = (await app.inject({ url: `${dara}/broken` })).body
+    expect(page).toMatch(/<label>Which job was it on <select name="job"><option value="gig" selected>Quay Sessions, ended [^<]+<\/option><option value="">Not on a job<\/option><\/select><\/label>/)
+    const projectOf = async (id: string) => (await db.query<{ project_id: string | null }>('SELECT project_id FROM faults WHERE id = $1', [id])).rows[0]?.project_id
+    expect((await post({ id: 'abcdef0001', number: 'SH-000042', kind: 'missing', job: 'gig' })).statusCode).toBe(303)
+    expect(await projectOf('abcdef0001')).toBe('gig')
+    // "Not on a job", or a job that isn't theirs, is no job.
+    expect((await post({ id: 'abcdef0002', product: 'Shure SM58', kind: 'damaged', job: '' })).statusCode).toBe(303)
+    expect(await projectOf('abcdef0002')).toBeNull()
+    await colly.send('project.create', { id: 'other', name: 'Someone Else', clientId: null, venueId: null, status: 'confirmed', notes: '' })
+    expect((await post({ id: 'abcdef0003', product: 'Shure SM58', kind: 'damaged', job: 'other' })).statusCode).toBe(303)
+    expect(await projectOf('abcdef0003')).toBeNull()
   })
 })

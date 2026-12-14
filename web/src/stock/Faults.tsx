@@ -18,6 +18,7 @@ import {
   STANDING_HEADINGS,
   listHeading,
   shownName,
+  worthToReplace,
 } from '@sh/shared'
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { PillGroup, ViewFilter } from '../ListTools.tsx'
@@ -264,6 +265,8 @@ function FaultItem({ f, linked = false }: { f: FaultView; linked?: boolean }) {
               ''
             )}
             reported {when(f.at)}
+            {/* What a loss costs, where it's decided (ADR 0299): found, or written off. */}
+            {f.open && f.kind === 'missing' && worthToReplace(f.model?.valueCents, f.qty) && ` · ${worthToReplace(f.model?.valueCents, f.qty)}`}
             {!f.open && f.outcome && (linked ? ` · ${OUTCOME_LABELS[f.outcome]}${f.closedAt ? ` ${when(f.closedAt)}` : ''}` : f.closedAt ? ` · closed ${when(f.closedAt)}` : '')}
           </p>
         </div>
@@ -373,6 +376,8 @@ export function RepairList({ view }: { view: View }) {
     ['Damaged, fit to go out', open.filter((f) => f.kind === 'damaged' && !f.stops)],
     ['Missing', open.filter((f) => f.kind === 'missing')],
   ]
+  // What everything missing would cost to replace (ADR 0299), said once over the group; kit with no value isn't guessed at.
+  const missingCents = groups[2]![1].reduce((t, f) => t + (f.model?.valueCents ?? 0) * f.qty, 0)
   return (
     <section className="card faults repairs" aria-label="Repairs open" ref={card}>
       {/* One name for the list on Stock's row, Home's count, the page and the Menu, with Home's count (Move 3 of the sweep of 6 November 2026). */}
@@ -408,6 +413,7 @@ export function RepairList({ view }: { view: View }) {
         .map(([title, faults]) => (
           <div className="repair-group" key={title}>
             <h3 className="group">{listHeading(title, faults.length)}</h3>
+            {title === 'Missing' && missingCents > 0 && <p className="hint">{`In all, ${worthToReplace(missingCents, 1)}. Each is found or written off within a week of its report.`}</p>}
             {/* The first five of each kind, the rest a press away (audit of 3 December 2026, U7): the kit that can't go out
                 comes first, so what stops a job is never behind the press. */}
             <ShowAll items={faults} limit={5} what="in this group" name={`repairs ${title}`}>

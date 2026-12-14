@@ -1,4 +1,4 @@
-import { irishClock, siteTimeId, commandSchemas, nameWithLength, pastFixes, readProductCode, eachDay, EURO_HINT, sinceYes, type SinceYes, normaliseNumber, PURCHASE_OPEN, feedCodeFor, feedPath, HOLDING, isDay, LATE_BY, lateDays, MAX_EXTRAS, newId, noTimesheetReason, OPEN, parseEuro, type CommandArgs, type CommandName, type LateBy, type CrewCall, type MutationResult, type Offer, type Person, type TimesheetExtra } from '@sh/shared'
+import { dayLabel, irishClock, siteTimeId, commandSchemas, nameWithLength, pastFixes, readProductCode, eachDay, EURO_HINT, sinceYes, type SinceYes, normaliseNumber, PURCHASE_OPEN, feedCodeFor, feedPath, HOLDING, isDay, LATE_BY, lateDays, MAX_EXTRAS, newId, noTimesheetReason, OPEN, parseEuro, type CommandArgs, type CommandName, type LateBy, type CrewCall, type MutationResult, type Offer, type Person, type TimesheetExtra } from '@sh/shared'
 import { drivesFor } from '../vehicles/drives.ts'
 import { kindOf, linkPhotosUntil, FILE_TOO_BIG, hasPaymentDetails, maskPaymentDetails, NO_FILE, phoneWithCountry, readPaymentDetails, WEB_FILE, WRONG_FILE, type PaymentDetails, type PaymentField } from '@sh/shared'
 import { asksPpsn } from '../applications/store.ts'
@@ -746,7 +746,28 @@ export function registerCrewLinks(app: FastifyInstance, db: Db, onChange: () => 
 
   // Broken or missing kit, reported from the link (audit, 5 November 2026, finding 75): as the app's Report damage, onto Repairs.
   const brokenPage = async (req: Req, person: Person, flash?: BrokenPage['flash'], kept?: URLSearchParams) =>
-    renderBroken({ base: base(req, person.linkToken), office: await officeFor(db), flash, kept })
+    renderBroken({ base: base(req, person.linkToken), office: await officeFor(db), flash, kept, jobs: await jobsToReportOn(person.id) })
+
+  /**
+   * The jobs a report from their link could be about (ADR 0299): the ones they're booked on, going ahead, on now or over in
+   * the last fortnight, or starting tomorrow (the load-in the night before). The one on today first, then the latest over.
+   */
+  const jobsToReportOn = async (personId: string) => {
+    const day = today()
+    const { rows } = await db.query<{ id: string; name: string; start: string; end: string }>(
+      `SELECT p.id, p.name, min(ph.start_day)::text AS start, max(ph.end_day)::text AS "end"
+         FROM projects p JOIN phases ph ON ph.project_id = p.id
+        WHERE p.status = 'confirmed'
+          AND p.id IN (SELECT c.project_id FROM offers o JOIN crew_calls c ON c.id = o.call_id WHERE o.person_id = $1 AND o.status = ANY($2::text[]))
+        GROUP BY p.id, p.name
+       HAVING min(ph.start_day) <= $3::date + 1 AND max(ph.end_day) >= $3::date - 14`,
+      [personId, ['accepted', 'confirmed'], day],
+    )
+    const on = (j: { start: string; end: string }) => j.start <= day && day <= j.end
+    return rows
+      .sort((a, b) => Number(on(b)) - Number(on(a)) || b.end.localeCompare(a.end) || a.name.localeCompare(b.name))
+      .map((j) => ({ id: j.id, name: j.name, when: on(j) ? 'on now' : j.end < day ? `ended ${dayLabel(j.end, day)}` : `starts ${dayLabel(j.start, day)}` }))
+  }
 
   /** A job's debrief page, with a message, and with what a refused post typed drawn back into the form. */
   async function debriefPage(req: Req, job: DebriefPage['job'], person: Person, flash?: DebriefPage['flash'], kept?: URLSearchParams) {
@@ -899,13 +920,15 @@ export function registerCrewLinks(app: FastifyInstance, db: Db, onChange: () => 
     const note = (form.get('note') ?? '').trim().slice(0, 1500)
     // The page gives the form an id of its own, so the same form sent twice reports once (fault.report keeps the first).
     const given = form.get('id') ?? ''
+    // The job it was on (ADR 0299), when it's one of theirs the page offered: anything else typed into the form is no job.
+    const job = (await jobsToReportOn(person.id)).find((j) => j.id === form.get('job'))
     const result = await run(req, person.id, 'fault.report', {
       id: AWAY_ID.test(given) ? given : newId(),
       kind,
       assetId,
       modelId,
       qty: 1,
-      projectId: null,
+      projectId: job?.id ?? null,
       usable: kind === 'damaged' && form.get('usable') === 'yes',
       // Who said so, for the warehouse reading Repairs: a link has no signed-in name.
       note: `From ${person.name}'s link${note ? `: ${note}` : '.'}`,
