@@ -32,7 +32,7 @@ export const CHANGELOG: readonly Release[] = [
     date: '2026-12-14',
     title: 'Missing kit is chased',
     what: "When kit is reported missing, the office, the directors, the warehouse's head and whoever has that job's Back in now hear of it in their bell, with the job it was on and about what it would cost to replace. Its \"Find\" task on the to-do list is now due a week from the report and shows as late after that, where before it sat under Whenever for good. On Repairs, each missing line says what it's worth and the Missing group says the total. And when a freelancer reports broken or missing kit from their own link, the page now asks which of their jobs it was on, with the likeliest chosen already, so the report reaches that job's check back and its damage statement.",
-    prs: [0],
+    prs: [649],
     adrs: [299],
   },
   {
