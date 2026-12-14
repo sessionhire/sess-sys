@@ -113,6 +113,13 @@ const FILTERS: [Filter, string][] = [
   ['stopped', 'Not going ahead'],
 ]
 
+/** Said over what a search found in the other Whens when the one picked has none of it. */
+const NONE_HERE: Record<Filter, string> = {
+  coming: 'Nothing coming up matches.',
+  past: 'No past job matches.',
+  stopped: 'No job that isn’t going ahead matches.',
+}
+
 function filterOf(j: JobView, day: string): Filter {
   if (STOPPED.includes(j.status)) return 'stopped'
   return j.span && j.span.end < day ? 'past' : 'coming'
@@ -543,7 +550,7 @@ function JobsCard({ view, phone = false, table = false }: { view: View; phone?: 
     () => jobFilters((j) => !!kitShort(view.kit.byJob.get(j.id)), filter === 'stopped', (j) => view.steps.of(j.id), whose, quoteOf),
     [view.kit.byJob, view.steps, filter, whose, quoteOf]
   )
-  const { rows, shownCount, listedCount, searched, byDepartment, total } = useMemo(() => {
+  const { rows, shownCount, listedCount, alsoCount, searched, byDepartment, total } = useMemo(() => {
     const words = search.trim().toLowerCase().split(/\s+/).filter(Boolean)
     const matches = (j: JobView) => {
       const text = [j.name, j.client?.name, j.venue?.name, ...j.phases.map((p) => p.venue?.name)].filter(Boolean).join(' ').toLowerCase()
@@ -571,10 +578,30 @@ function JobsCard({ view, phone = false, table = false }: { view: View; phone?: 
           ...byWeek(rest, day).map((r) => ('job' in r ? { ...r, n: r.n + back.length } : r)),
         ]
       : listedJobs.map((job, n) => ({ job, n }))
+    // A search looks through the other Whens too (Colly, 14 December 2026: "Can the jobs search field also search old jobs too?"):
+    // what it finds there follows the tab's own, under a head saying where it's from, past ones newest first while the list is by date, with the same
+    // departments and filters, so an old job is a search away without first knowing to pick Past.
+    const also: Row[] = []
+    let alsoCount = 0
+    if (words.length) {
+      for (const [other, label] of FILTERS) {
+        if (other === filter) continue
+        const found = listed(
+          jobs.filter((j) => filterOf(j, day) === other && matches(j) && involves(j)),
+          filters,
+          jobSorts(other !== 'coming', (j) => view.steps.of(j.id)),
+          byDate && !reversed ? { ...choices, sort: '' } : choices
+        )
+        if (!found.length) continue
+        also.push({ week: `also-${other}`, label: `Found in ${label} (${found.length.toLocaleString('en-IE')})` })
+        for (const job of found) also.push({ job, n: listedJobs.length + alsoCount++ })
+      }
+    }
+    rows.push(...also)
     const byDepartment = new Map(JOB_DEPARTMENTS.map((d) => [d, inTab.filter((j) => departmentsOfJob(j, view.kit.byJob.get(j.id)).has(d)).length]))
     // What "of" counts once the list is narrowed: every job the search finds, whenever it is, so "12 of 1,760 jobs" says how much is left out.
     const total = words.length ? jobs.filter(matches).length : jobs.length
-    return { rows, shownCount: shown.length, listedCount: listedJobs.length, searched, byDepartment, total }
+    return { rows, shownCount: shown.length, listedCount: listedJobs.length, alsoCount, searched, byDepartment, total }
   }, [jobs, day, filter, search, all, filters, sorts, choices, view.steps, view.kit.byJob, involves, picked])
   const win = useWindowed(table ? 'jobs-table' : 'jobs', rows, rowKey, table ? 56 : 110)
 
@@ -627,15 +654,16 @@ function JobsCard({ view, phone = false, table = false }: { view: View; phone?: 
         />
       )}
       {shownCount === 0 && searched.length > 0 && <p className="empty">No job here matches those filters.</p>}
-      {searched.length === 0 && picked.length > 0 && jobs.length > 0 && <p className="empty">No job here involves {jobDepartmentsInWords(picked)}.</p>}
-      {searched.length === 0 && picked.length === 0 && <Empty>{jobs.length === 0 && 'Add the first one under New job.'}</Empty>}
-      {shownCount > 0 && listedCount === 0 && <p className="hint">Nothing in the next fortnight.</p>}
+      {searched.length === 0 && picked.length > 0 && jobs.length > 0 && alsoCount === 0 && <p className="empty">No job here involves {jobDepartmentsInWords(picked)}.</p>}
+      {searched.length === 0 && picked.length === 0 && alsoCount === 0 && <Empty>{jobs.length === 0 && 'Add the first one under New job.'}</Empty>}
+      {searched.length === 0 && alsoCount > 0 && <p className="hint">{NONE_HERE[filter]}</p>}
+      {shownCount > 0 && listedCount === 0 && alsoCount === 0 && <p className="hint">Nothing in the next fortnight.</p>}
       {/* A long list (audit finding 11, ADR 0050): only the rows near the screen are drawn, and Back finds its place by them (places.ts). */}
-      {table && listedCount > 0 && <TableHead sorts={sorts} chosen={choices.sort} onSort={(sort) => setChoices({ ...choices, sort })} />}
+      {table && listedCount + alsoCount > 0 && <TableHead sorts={sorts} chosen={choices.sort} onSort={(sort) => setChoices({ ...choices, sort })} />}
       <ul className={`job-list windowed${table ? ' job-table' : ''}`} ref={win.list} style={win.style}>
         {win.rows.map((r) =>
           'job' in r ? (
-            <li key={r.job.id} ref={win.row(r.job.id)} data-place={r.job.id} aria-setsize={listedCount} aria-posinset={r.n + 1}>
+            <li key={r.job.id} ref={win.row(r.job.id)} data-place={r.job.id} aria-setsize={listedCount + alsoCount} aria-posinset={r.n + 1}>
               <JobRow job={r.job} kit={view.kit.byJob.get(r.job.id)} view={view} current={false} table={table} />
             </li>
           ) : (
