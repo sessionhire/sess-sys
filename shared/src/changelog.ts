@@ -32,7 +32,7 @@ export const CHANGELOG: readonly Release[] = [
     date: '2026-12-14',
     title: "Pick lists: say the van's loaded",
     what: "Going out on a job's pick list now ends with Van's loaded. Before, a load that was only part counted looked the same as one still being picked, and nobody said the van had gone. Once anything is counted out, the top of the list shows the button. With everything counted it puts your name and the day on the load. With some not counted it names them first (\"3 × Mic stand\") and the button reads \"Van's loaded without these 3\", so what stayed behind is said by whoever loaded and not found out days later. It ticks the job's Picked and loaded task, which then reads \"Van loaded by\" with the name and what it went without, and Reopen the load takes it back. When that job's kit is checked back in, the list says the van was loaded without them, so the likeliest answer for kit never counted out is in front of whoever checks.",
-    prs: [],
+    prs: [650],
     adrs: [300],
   },
   {
