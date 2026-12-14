@@ -1,4 +1,4 @@
-import { PUSH_SETTING_ID, STAGE_OF, type JobStage, type JobStep } from '@sh/shared'
+import { dayLabel, irishToday, PUSH_SETTING_ID, STAGE_OF, type JobStage, type JobStep } from '@sh/shared'
 import type { Db, Queryable } from '../db.ts'
 import { ONE_HAND_OVER_MS, yoursNow } from '../notices.ts'
 import type { PushDevice, PushMessage, PushService } from './service.ts'
@@ -13,6 +13,10 @@ import type { PushDevice, PushMessage, PushService } from './service.ts'
  * Only while the office has the switch on (Admin › Connections › Phone notifications), which stays off until launch,
  * and only with Apple's push key on the server. Each hand-over is written down as it's dealt with (push_sent), sent or
  * why not, so none goes twice and none piles up to go the moment the switch is turned on. Never to whoever gave it.
+ *
+ * A task on the to-do list given to someone goes the same way (ADR 0294): "Yours now: Fix 2 × SM58", opening their
+ * to-do list, with the tasks one person gives another close together sent as one. A job's own task is given on its job,
+ * which is the hand-over above.
  *
  * Nothing runs on a timer while nothing changes: the server kicks this after each change, and it wakes itself once
  * for a hand-over still settling, so the database is left to sleep.
@@ -81,6 +85,63 @@ export async function recentHandOvers(q: Queryable, now: Date): Promise<HandOver
     out.push({ key: `${r.id}:${r.owner}`, person: r.owner, project: r.project, name: r.name, starts: r.starts, stages: stage ? [stage] : [], steps: [r.step], last: at, by: r.maker, since: at })
   }
   return out.map(({ by: _by, since: _since, ...h }) => h)
+}
+
+interface TaskHandOver {
+  key: string
+  person: string
+  tasks: { id: string; title: string; plan: string | null }[]
+  last: number
+}
+
+/** Each to-do task given to someone, lately, by someone other than them (ADR 0294), with one person's givings to another close together as one. */
+export async function recentTaskHandOvers(q: Queryable, now: Date): Promise<TaskHandOver[]> {
+  const { rows } = await q.query<{ id: string; at: string; maker: string; task: string; title: string | null; owner: string; plan: string | null }>(
+    `WITH lately AS (
+       SELECT DISTINCT entity_id FROM changes WHERE entity = 'task' AND at > $1::timestamptz
+     ),
+     given AS (
+       SELECT c.mutation_id AS id, c.at, c.entity_id AS task, c.data->>'title' AS title, c.data->>'ownerId' AS owner, c.data->>'planOn' AS plan,
+              lag(c.data->>'ownerId') OVER (PARTITION BY c.entity_id ORDER BY c.seq) AS was
+         FROM changes c WHERE c.entity = 'task' AND c.op = 'put' AND c.entity_id IN (SELECT entity_id FROM lately)
+     )
+     SELECT g.id, to_char(m.received_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS at, coalesce(m.user_id, m.client_id, '') AS maker,
+            g.task, g.title, g.owner, g.plan
+       FROM given g JOIN mutations m ON m.id = g.id JOIN people t ON t.id = g.owner
+      WHERE g.at > $1::timestamptz AND g.owner IS NOT NULL AND g.owner IS DISTINCT FROM g.was AND m.status = 'applied'
+        -- A job's own task is given on its job, which sends its own.
+        AND g.task NOT LIKE 'step.%'
+        -- Never to whoever gave it: taking it yourself is your own change.
+        AND NOT EXISTS (SELECT 1 FROM users u WHERE u.id = m.user_id AND (lower(trim(t.email)) = lower(trim(u.email)) OR t.other_emails ? lower(trim(u.email))))
+      ORDER BY m.received_at, m.id`,
+    [new Date(now.getTime() - FRESH_MS).toISOString()],
+  )
+  const out: (TaskHandOver & { by: string; since: number })[] = []
+  for (const r of rows) {
+    const at = Date.parse(r.at)
+    const task = { id: r.task, title: r.title?.trim() ?? '', plan: r.plan }
+    // Folded while they keep coming: once nothing has been given for SETTLE_MS it has gone, and the next is news of its own.
+    const open = out.findLast((h) => h.by === r.maker && h.person === r.owner)
+    if (open && at - open.last < SETTLE_MS) {
+      open.tasks = [...open.tasks.filter((t) => t.id !== task.id), task]
+      open.last = Math.max(open.last, at)
+      continue
+    }
+    out.push({ key: `task:${r.id}:${r.owner}`, person: r.owner, tasks: [task], last: at, by: r.maker, since: at })
+  }
+  return out.map(({ by: _by, since: _since, ...h }) => h)
+}
+
+/** What tasks given to someone say on their phone: "Fix 2 × SM58, planned for Tue 15 Dec", or "3 tasks on your to-do list: Fix 2 × SM58, Count the cables and 1 more". */
+export function tasksYoursNow(tasks: readonly { title: string; plan: string | null }[]): string {
+  const name = (t: { title: string }) => t.title || 'a task on the to-do list'
+  const [one] = tasks
+  if (!one) return ''
+  if (tasks.length === 1) return `${name(one).replace(/^[a-z]/, (c) => c.toUpperCase())}${one.plan ? `, planned for ${dayLabel(one.plan, irishToday())}` : ''}`
+  const named = tasks.filter((t) => t.title).slice(0, 2)
+  const more = tasks.length - named.length
+  const list = named.length === 0 ? '' : `: ${named.map(name).join(more ? ', ' : ' and ')}${more ? ` and ${more} more` : ''}`
+  return `${tasks.length} tasks on your to-do list${list}`
 }
 
 /** Whether the office has phone notifications on (ADR 0267); off unless said. */
@@ -170,7 +231,8 @@ export class PushSender {
 
   private async round() {
     const now = this.now().getTime()
-    const all = await recentHandOvers(this.db, this.now())
+    const tasks = await recentTaskHandOvers(this.db, this.now())
+    const all: ((HandOver & { tasks?: undefined }) | TaskHandOver)[] = [...(await recentHandOvers(this.db, this.now())), ...tasks]
     if (all.length === 0) return
     const { rows: done } = await this.db.query<{ id: string }>('SELECT id FROM push_sent WHERE id = ANY($1::text[])', [all.map((h) => h.key)])
     const dealt = new Set(done.map((d) => d.id))
@@ -186,7 +248,30 @@ export class PushSender {
     const ready = left.filter((h) => now - h.last >= SETTLE_MS)
     if (ready.length === 0) return
     const on = await sendsPush(this.db)
-    for (const h of ready) await this.deal(h, on)
+    for (const h of ready) await (h.tasks ? this.dealTasks(h, on) : this.deal(h, on))
+  }
+
+  /** Tasks given to someone (ADR 0294): written down first, as a job's hand-over is; then sent for the ones still theirs and still to do. */
+  private async dealTasks(h: TaskHandOver, on: boolean) {
+    const claimed = await this.db.query(
+      `INSERT INTO push_sent (id, person_id, project_id, state, said) VALUES ($1, $2, NULL, 'off', $3) ON CONFLICT (id) DO NOTHING RETURNING id`,
+      [h.key, h.person, `Yours now: ${tasksYoursNow(h.tasks)}`],
+    )
+    if (!claimed.rows.length || !on) return
+    const set = (state: string, phones = 0, problem: string | null = null, said?: string) =>
+      this.db.query('UPDATE push_sent SET state = $2, phones = $3, problem = $4, said = coalesce($5, said), at = now() WHERE id = $1', [h.key, state, phones, problem, said ?? null])
+    // Given on, taken back, done or dismissed while it settled: not theirs to be told of.
+    const { rows: still } = await this.db.query<{ id: string }>(
+      'SELECT id FROM tasks WHERE id = ANY($1::text[]) AND owner_id = $2 AND done_at IS NULL AND dismissed_at IS NULL',
+      [h.tasks.map((t) => t.id), h.person],
+    )
+    const theirs = h.tasks.filter((t) => still.some((s) => s.id === t.id))
+    if (!theirs.length) return set('moved')
+    const phones = await phonesOf(this.db, h.person)
+    if (!phones.length) return set('no-phone')
+    const body = tasksYoursNow(theirs)
+    const { sent, problem } = await sendToPhones(this.db, this.push, phones, { title: 'Yours now', body, open: '#home/todo', group: 'todo' })
+    await set(sent ? 'sent' : 'failed', sent, problem ?? null, `Yours now: ${body}`)
   }
 
   /** Writes the hand-over down first, so two servers never both send it; then sends, or says why not. */

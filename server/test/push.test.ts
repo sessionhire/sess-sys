@@ -103,6 +103,53 @@ describe('phone notifications', () => {
     expect((await db.query('SELECT 1 FROM push_devices')).rows).toHaveLength(0)
   })
 
+  it('send tasks given to someone as one, opening their to-do list, only the ones still theirs, and nothing while the switch is off (ADR 0294)', async () => {
+    const { app, db, apple, colly, aoife, settle, sent } = await setUp()
+    await app.inject({ method: 'POST', url: '/api/push/device', payload: { token: PHONE }, cookies: aoife.cookies })
+    const task = (id: string, title: string, ownerId: string | null) => colly.send('task.save', { id, title, note: '', jobId: null, ownerId, dueOn: null } as never)
+    // Off: written down as dealt with, and nothing goes once it's on.
+    expect((await task('t0', 'Sweep the bay', 'aoife')).status).toBe('applied')
+    await settle()
+    expect(apple.sent).toEqual([])
+    expect((await sent()).map((s) => s.state)).toEqual(['off'])
+    await colly.send('push.use', { on: true })
+    await settle()
+    expect(apple.sent).toEqual([])
+    // Later, as the next would be: what was given before has gone by.
+    await db.query(`UPDATE mutations SET received_at = received_at - interval '1 minute'`)
+    await db.query(`UPDATE changes SET at = at - interval '1 minute'`)
+
+    await task('t1', 'Fix 2 × SM58', null)
+    expect((await colly.send('task.give', { id: 't1', ownerId: 'aoife' } as never)).status).toBe('applied')
+    await settle()
+    expect(apple.sent).toEqual([{ token: PHONE, message: { title: 'Yours now', body: 'Fix 2 × SM58', open: '#home/todo', group: 'todo' } }])
+    await settle()
+    expect(apple.sent).toHaveLength(1)
+
+    // Taking one herself is her own change; one given and taken back before it went says nothing.
+    await db.query(`UPDATE mutations SET received_at = received_at - interval '1 minute'`)
+    await db.query(`UPDATE changes SET at = at - interval '1 minute'`)
+    await task('t2', 'Count the cables', null)
+    expect((await aoife.send('task.give', { id: 't2', ownerId: 'aoife' } as never)).status).toBe('applied')
+    await task('t3', 'Coil the looms', 'aoife')
+    await colly.send('task.give', { id: 't3', ownerId: null } as never)
+    await settle()
+    expect(apple.sent).toHaveLength(1)
+    expect((await sent()).map((s) => s.state)).toEqual(['off', 'sent', 'moved'])
+  })
+
+  it('fold the tasks one person gives another close together into one notification (ADR 0294)', async () => {
+    const { app, apple, colly, aoife, settle } = await setUp()
+    await app.inject({ method: 'POST', url: '/api/push/device', payload: { token: PHONE }, cookies: aoife.cookies })
+    await colly.send('push.use', { on: true })
+    for (const [id, title] of [['a', 'Fix 2 × SM58'], ['b', 'Count the cables'], ['c', 'Coil the looms']])
+      expect((await colly.send('task.save', { id, title, note: '', jobId: null, ownerId: 'aoife', dueOn: null } as never)).status).toBe('applied')
+    // One ticked off before it went isn't counted.
+    expect((await aoife.send('task.done', { id: 'c', done: true } as never)).status).toBe('applied')
+    await settle()
+    expect(apple.sent.map((s) => s.message.body)).toEqual(['2 tasks on your to-do list: Fix 2 × SM58 and Count the cables'])
+  })
+
   it("send a test to the presser's own phones only, whatever the switch says", async () => {
     const { app, apple, colly, aoife } = await setUp()
     expect((await app.inject({ method: 'POST', url: '/api/push/test', cookies: aoife.cookies })).json()).toEqual({ error: expect.stringContaining('No phone') })

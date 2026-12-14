@@ -28,11 +28,19 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
-    version: '1.370.1',
+    version: '1.371.1',
     date: '2026-12-14',
     title: 'Nightly backups work again',
     what: "The nightly backup had failed every night since 13 December. Each backup is proved by putting it back into a scratch copy and checking every table comes back the same, and the settings came back with their details in a different order, though nothing in them was lost or changed. The check now reads them back in the order they were saved, so the backups pass again, and the backups made before still restore.",
     prs: [639],
+  },
+  {
+    version: '1.371.0',
+    date: '2026-12-14',
+    title: 'To do: a task given to you can reach your phone',
+    what: "When someone gives you a task on the to-do list, your phone or browser can now tell you, the way it does for a job's stage: \"Yours now: Fix 2 × SM58\", and tapping it opens your list. Several given close together arrive as one. It uses the same switch as the job alerts, under Admin › Connections › Phone notifications, so nothing is sent while that is off, and nothing saved up goes out when it is turned on. A task taken back, ticked off or dismissed in the few seconds before it goes is not sent.",
+    prs: [638],
+    adrs: [294],
   },
   {
     version: '1.370.0',
