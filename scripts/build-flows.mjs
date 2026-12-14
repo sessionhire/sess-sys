@@ -55,7 +55,7 @@ font-family:var(--fc-sans);color:var(--fc-ink);display:grid;gap:16px;min-width:0
 .fc-figs div{background:var(--fc-panel);padding:10px 16px;display:grid;gap:2px}
 .fc-figs b{font:700 clamp(1.6rem,3vw,2.2rem)/1 var(--fc-head);font-variant-numeric:tabular-nums}
 .fc-figs span{font-size:.88rem;color:var(--fc-ink2)}
-.fc-figs .bad{background:var(--fc-bad-soft)}.fc-figs .bad b{color:var(--fc-bad)}.fc-figs a{color:inherit;text-decoration:none;display:grid;gap:2px}.fc-figs .warn b{color:var(--fc-warn)}.fc-figs .new b{color:var(--fc-red-ink)}
+.fc-figs .bad{background:var(--fc-bad-soft)}.fc-figs .bad b{color:var(--fc-bad)}.fc-figs a{color:inherit;text-decoration:none;display:grid;gap:2px}.fc-figs .warn b{color:var(--fc-warn)}.fc-figs .ok b{color:var(--fc-ok)}.fc-figs .new b{color:var(--fc-red-ink)}
 .fc-tools{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;position:sticky;top:0;z-index:5;padding:10px 0;background:var(--fc-page,var(--fc-ground));box-shadow:0 1px 0 var(--fc-line),0 10px 16px -14px #0008}
 .fc-who{display:flex;flex-wrap:wrap;gap:6px}
 .fc-who button{font:600 .9rem var(--fc-sans);min-height:40px;padding:0 14px;border-radius:999px;border:1px solid var(--fc-line2);background:var(--fc-raised);color:var(--fc-ink);cursor:pointer}
@@ -199,7 +199,7 @@ function component({ headTag, page = '', review = false }) {
     <div><b>${FLOWS.length}</b><span>processes, end to end</span></div>
     <div><b>${steps}</b><span>steps, each by who does it</span></div>
     <div class="new"><b>${fresh}</b><span>new since 13 November</span></div>
-    <div class="bad"><a href="#fc-fix-1"><b>${count('broken')}</b><span>broken: checking kit back in</span></a></div>
+    <div class="${count('broken') ? 'bad' : 'ok'}"><a href="#fc-fix-1"><b>${count('broken')}</b><span>${count('broken') ? 'broken: checking kit back in' : 'broken, since checking kit back in was fixed'}</span></a></div>
     <div class="warn"><b>${count('weak')}</b><span>need work</span></div>
   </div>
   <div class="fc-tools">
@@ -218,7 +218,7 @@ function component({ headTag, page = '', review = false }) {
     <ul class="fc-sw" id="fc-switches"></ul>
   </div>
   <div class="fc-sec" id="fc-fixes-sec">
-    <header><${headTag}>Broken and weak flows, most important first</${headTag}><p>${count('broken')} broken, ${count('weak')} that need work, and three that wait on something else. I’d start with 1 and 2, which are already planned in Track down missing kit, then answer 3. Nothing here has been changed.</p></header>
+    <header><${headTag}>Broken and weak flows, most important first</${headTag}><p>${count('broken')} broken, ${count('weak')} that need work, and three that wait on something else. I’d start with 1 and 2, the next steps of Track down missing kit, then answer 3. Nothing here has been changed.</p></header>
     <ol class="fc-fx" id="fc-fixes"></ol>
   </div>
 </div>
@@ -271,12 +271,12 @@ ${component({ headTag: 'h3', review })}
 writeFileSync(join(root, 'docs/flows/index.html'), pageOf({
   title: 'Session Hire flow charts',
   h1: 'Every route through Session Hire, as it stands today',
-  lede: 'Seven processes, from the first email to the job’s last box, drawn by who does each step. <b>Coming back is the one broken route</b>: kit that was never counted out can’t be checked in. Hover a box to light its arrows; filter by person or find a step.',
+  lede: 'Seven processes, from the first email to the job’s last box, drawn by who does each step. <b>Nothing is broken</b> since Coming back started checking the job’s whole kit; finishing that check is the first thing that needs work. Hover a box to light its arrows; filter by person or find a step.',
 }))
 writeFileSync(join(root, 'docs/flows/review.html'), pageOf({
   title: 'Session Hire flows review',
   h1: 'Where the routes through Session Hire break, and what to do first',
-  lede: `One broken route and ${count('weak')} that need work, found by walking every process at app ${META.version} against what live holds today. <b>Start with checking kit back in</b>, which is already planned; then say which ways of reaching people are meant to be on. The charts the findings sit on follow below.`,
+  lede: `No broken routes and ${count('weak')} that need work, found by walking every process at app ${META.version} against what live holds today. <b>Start with finishing the check back</b>, the next step of the missing kit plan; then say which ways of reaching people are meant to be on. The charts the findings sit on follow below.`,
   review: true,
 }))
 
@@ -286,7 +286,7 @@ const section = `<!--FLOWS:START (built by scripts/build-flows.mjs from docs/flo
     <section id="flows">
       <div class="eyebrow"><b>03</b>Flow charts</div>
       <h2>Every route through Session Hire, as it stands today</h2>
-      <p class="small" style="max-width:70ch">Seven processes at app ${META.version} (${META.date}), drawn by who does each step: boxes and arrows on a desk, stage by stage on a phone. The map of 13 November and its review of 24 November are under Full documents; every gap they found was fixed.</p>
+      <p class="small" style="max-width:70ch">Seven processes at app ${META.version} (${META.date}), drawn by who does each step: boxes and arrows on a desk, stage by stage on a phone. The map of 13 November and its review of 24 November are under Full documents, kept as the record.</p>
 ${component({ headTag: 'h3', page: 'var(--bg)' })}
     </section>
 <!--FLOWS:END-->`
