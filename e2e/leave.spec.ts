@@ -186,6 +186,8 @@ test('staff apply for leave, an approver approves it, and the planner and offers
   await apply.getByLabel('Note').fill('Long weekend away')
   await apply.getByRole('button', { name: 'Apply' }).click()
   await expect(nora.getByRole('status')).toHaveText('Up to date')
+  // Late in December the request is under next year, a step on from the year the screen opens at.
+  if (FROM.slice(0, 4) !== today.slice(0, 4)) await nora.getByRole('button', { name: `${NEXT}, the year after` }).click()
   const mine = nora.getByRole('region', { name: /^My requests/ })
   await expect(mine).toContainText('Annual leave')
   await expect(mine).toContainText('3 days')
