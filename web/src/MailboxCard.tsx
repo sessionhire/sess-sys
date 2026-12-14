@@ -1,4 +1,4 @@
-import type { MailboxStatus, MoneyView } from '@sh/shared'
+import type { MailboxStatus, MoneyView, Person } from '@sh/shared'
 import { useState } from 'react'
 import { Confirm, Refusal, useAct } from './act.tsx'
 import { when } from './format.ts'
@@ -64,7 +64,7 @@ export function useDamageByEmail(money: MoneyView): boolean {
 
 const mailboxSends = (m: MailboxStatus) => m.available && m.state === 'on' && !!m.canSend
 
-export function MailboxCard({ money }: { money: MoneyView }) {
+export function MailboxCard({ money, people }: { money: MoneyView; people: readonly Person[] }) {
   const [again, setAgain] = useState(0)
   const loaded = useAsked(true, 'mailbox', () => getJson<MailboxStatus>('/api/assistant/mailbox'), again)
   const [note, setNote] = useState<Note | undefined>(outcome)
@@ -72,6 +72,10 @@ export function MailboxCard({ money }: { money: MoneyView }) {
   const m = loaded.state === 'ready' ? loaded.data : undefined
   const on = !!money.quoting.emailQuotes
   const damageOn = !!money.quoting.emailDamage
+  // Who is copied in on every quote email (Colly, 14 December 2026): staff with an address on their record, by name.
+  const cc = money.quoting.quoteCc ?? []
+  const staff = people.filter((p) => p.kind === 'staff' && p.email?.trim()).sort((a, b) => a.name.localeCompare(b.name))
+  const setCc = (id: string, ticked: boolean) => void run(() => client.mutate('quoting.quoteCc', { people: ticked ? [...cc, id] : cc.filter((x) => x !== id) }))
   // Asked first, as the calendar's is: connecting again takes the operations@ password (audit, 5 November 2026, finding 83).
   const [asking, setAsking] = useState(false)
   const disconnect = async () => {
@@ -160,6 +164,18 @@ export function MailboxCard({ money }: { money: MoneyView }) {
           </small>
         </span>
       </label>
+      {/* Copied in on every quote email, each a box ticked in the compose box that can be taken off for one email (Colly, 14 December 2026). */}
+      {on && staff.length > 0 && (
+        <fieldset className="quote-cc">
+          <legend>Copy in on every quote email</legend>
+          {staff.map((p) => (
+            <label key={p.id} className="tick">
+              <input type="checkbox" checked={cc.includes(p.id)} onChange={(e) => setCc(p.id, e.target.checked)} /> {p.name} ({p.email})
+            </label>
+          ))}
+          <small className="hint">Ticked on each quote email as it opens; untick one there to leave them off that email.</small>
+        </fieldset>
+      )}
       <label className="signal">
         <input
           type="checkbox"

@@ -252,6 +252,24 @@ describe('sending a quote to the client by email (ADR 0101)', () => {
     expect((await s.post(body)).statusCode).toBe(409)
   })
 
+  it('copies in the staff the office chose on every quote email, ticked as it opens, and only them (Colly, 14 December 2026)', async () => {
+    const s = await setup()
+    await s.send(m('quoting.email', { on: true }))
+    await s.connect([GMAIL_READ_SCOPE, GMAIL_SEND_SCOPE])
+    await s.send(m('person.upsert', { id: 'olan', name: 'Olan Byrne', kind: 'staff', email: 'olan@sessionhire.com', phone: null, skills: [], dayRateCents: null, notes: '' }))
+    await s.send(m('person.upsert', { id: 'nomail', name: 'No Mail', kind: 'staff', email: null, phone: null, skills: [], dayRateCents: null, notes: '' }))
+    expect(((await s.prefill()).json() as QuoteEmailPrefill).cc).toEqual([])
+    await s.send(m('quoting.quoteCc', { people: ['olan', 'nomail'] }))
+    const start = (await s.prefill()).json() as QuoteEmailPrefill
+    // Only those with an address; the one with none is left off.
+    expect(start.cc).toEqual([{ name: 'Olan Byrne', address: 'olan@sessionhire.com' }])
+    // An address the office never chose doesn't go, even if sent.
+    const res = await s.post({ to: ['ruairi@example.com'], subject: start.subject, message: 'Attached.', number: start.number, key: 'press-cc-1234', cc: ['olan@sessionhire.com', 'someone@example.com'] })
+    expect(res.statusCode, res.body).toBe(200)
+    expect((res.json() as { email: QuoteEmail }).email.cc).toEqual(['olan@sessionhire.com'])
+    expect(readMail(s.gmail.sent[0]!.raw).headers.cc).toBe('olan@sessionhire.com')
+  })
+
   it('sends one email for one press however often it is asked, copies the sender, and reads it back from Sent (ADR 0171)', async () => {
     const s = await setup()
     await s.send(m('quoting.email', { on: true }))

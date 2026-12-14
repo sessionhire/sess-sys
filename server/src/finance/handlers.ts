@@ -27,7 +27,7 @@ import { jobAgain } from './hold.ts'
  * Sending the same change twice, as a phone may, changes nothing.
  */
 
-type FinanceCommand = 'quote.save' | 'quote.sent' | 'quote.delete' | 'quote.drop' | 'quoting.update' | 'quoting.travel' | 'quoting.email' | 'quoting.online' | 'quoting.ownKit' | 'quoting.marginTarget' | 'quoting.delivery' | 'quoting.reducedDays' | 'quote.answer' | 'quote.invoiced' | 'quote.paid' | 'price.product' | 'price.rulesFromRms' | 'price.fromRms' | 'package.save' | 'package.remove' | 'price.role' | 'role.defaults' | 'price.client' | 'cost.paid' | 'damage.charge' | 'damage.vat' | 'quoting.damageEmail'
+type FinanceCommand = 'quote.save' | 'quote.sent' | 'quote.delete' | 'quote.drop' | 'quoting.update' | 'quoting.travel' | 'quoting.email' | 'quoting.quoteCc' | 'quoting.online' | 'quoting.ownKit' | 'quoting.marginTarget' | 'quoting.delivery' | 'quoting.reducedDays' | 'quote.answer' | 'quote.invoiced' | 'quote.paid' | 'price.product' | 'price.rulesFromRms' | 'price.fromRms' | 'package.save' | 'package.remove' | 'price.role' | 'role.defaults' | 'price.client' | 'cost.paid' | 'damage.charge' | 'damage.vat' | 'quoting.damageEmail'
 type Handler<N extends FinanceCommand> = (ctx: Ctx, args: CommandArgs<N>) => Promise<void>
 
 /** A quote to the devices, and its job when that changes how long the job's quote holds (ADR 0194). */
@@ -243,6 +243,12 @@ export const financeHandlers: { [N in FinanceCommand]: Handler<N> } = {
 
   async 'quoting.email'(ctx, a) {
     await ctx.tx.query(`INSERT INTO quote_settings (id, email_quotes) VALUES ($1, $2) ON CONFLICT (id) DO UPDATE SET email_quotes = EXCLUDED.email_quotes`, [QUOTE_SETTINGS_ID, a.on])
+    await emit(ctx, 'quoteSettings', QUOTE_SETTINGS_ID, await getQuoteSettings(ctx.tx))
+  },
+
+  /** The staff copied in on every quote email (Colly, 14 December 2026), by their people records. */
+  async 'quoting.quoteCc'(ctx, a) {
+    await ctx.tx.query(`INSERT INTO quote_settings (id, quote_cc) VALUES ($1, $2) ON CONFLICT (id) DO UPDATE SET quote_cc = EXCLUDED.quote_cc`, [QUOTE_SETTINGS_ID, [...new Set(a.people)]])
     await emit(ctx, 'quoteSettings', QUOTE_SETTINGS_ID, await getQuoteSettings(ctx.tx))
   },
 

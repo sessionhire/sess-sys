@@ -442,6 +442,11 @@ export interface QuoteSettings {
    */
   emailDamage?: boolean
   /**
+   * The staff copied in on every quote email (Colly, 14 December 2026), by their people records' ids: each a ticked box
+   * in the compose box, taken off for one email by untucking it. Their addresses are their records', at the time it goes.
+   */
+  quoteCc?: string[]
+  /**
    * Whether a client can accept a quote on its own link (ADR 0121), and whether the link goes in the email. Off until the
    * office turns it on under Admin, as every way the app reaches anyone outside is (ADR 0048). Left out by a server from
    * before it.
@@ -602,6 +607,8 @@ export interface QuoteEmail {
   subject: string
   /** Whoever pressed Send, sent a copy of it (ADR 0171); null when no copy went. */
   copyTo: string | null
+  /** The staff copied in on it, as the client saw them (Colly, 14 December 2026); left out by an older server. */
+  cc?: string[]
   /** When the app read it back from the mailbox's Sent folder (ADR 0171); null until it has. */
   inSentAt: string | null
   /** Its conversation in the mailbox, to open in Gmail (ADR 0172). */
@@ -799,6 +806,8 @@ export const quoteCommandSchemas = {
   }),
   /** Whether quotes can be sent to the client by email from the operations mailbox (ADR 0101). The office's to decide, under Admin. */
   'quoting.email': z.object({ on: z.boolean() }),
+  /** The staff copied in on every quote email, by their people records (Colly, 14 December 2026). The office's, under Admin. */
+  'quoting.quoteCc': z.object({ people: z.array(z.string().min(1).max(64)).max(10, 'Up to 10 people, please.') }),
   /** Whether a client can accept a quote on its own link (ADR 0121). The office's to decide, under Admin. */
   'quoting.online': z.object({ on: z.boolean() }),
   /**
@@ -1426,6 +1435,8 @@ export const quoteEmailSend = z.object({
   key: z.string().regex(/^[A-Za-z0-9_-]{8,64}$/, 'That send has no key.').optional(),
   /** Send a copy to whoever pressed Send (ADR 0171). */
   copy: z.boolean().optional(),
+  /** The staff copied in, as ticked in the compose box (Colly, 14 December 2026): only addresses the office set under Admin go. */
+  cc: z.array(emailAddress).max(10).optional(),
 })
 export type QuoteEmailSend = z.infer<typeof quoteEmailSend>
 
@@ -1492,6 +1503,8 @@ export interface QuoteEmailPrefill {
   why: string | null
   /** Whoever is sending, for the copy to them (ADR 0171); null when they're the mailbox itself or not known. */
   me: string | null
+  /** The staff the office copies in on every quote email, each a ticked box (Colly, 14 December 2026); left out by an older server. */
+  cc?: { name: string; address: string }[]
 }
 
 // The printed quote (ADR 0084).
