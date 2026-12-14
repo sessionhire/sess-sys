@@ -19,7 +19,9 @@ import { getTask } from './store.ts'
  * written task is. A question takes an answer, which ticks it.
  *
  * Nothing here contacts anyone. A task given to someone is on their list
- * the next time they look.
+ * the next time they look; the bell (notices.ts) and, with the office's
+ * switch on, their phone (push/sender.ts, ADR 0294) read the giving from
+ * the history afterwards.
  */
 
 type Name = 'task.save' | 'task.give' | 'task.first' | 'task.done' | 'task.remove' | 'task.raise' | 'task.answer' | 'task.time' | 'task.plan' | 'task.dismiss'

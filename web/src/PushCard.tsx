@@ -38,7 +38,7 @@ export function PushCard({ office }: { office: OfficeView }) {
       </h2>
       <p>
         When someone gives a member of staff a job’s stage, from the Board or the job’s page, the iPhone or Android app tells them, even when it’s closed:
-        “Yours now: Quoting on Harbour Lights”. Tapping it opens the job. Each person allows notifications on their own phone the first time they sign in
+        “Yours now: Quoting on Harbour Lights”. Tapping it opens the job. A task on the to-do list given to them says so the same way, and opens their list. Each person allows notifications on their own phone the first time they sign in
         to the app, or turns them on in a browser under Notifications. Whoever handed it over isn’t told. It stays off until launch, because it reaches
         people outside the app.
       </p>
