@@ -110,6 +110,42 @@ describe("a quote's own link for the client (ADR 0121)", () => {
     expect((await app.inject({ url: `/q/${token}` })).body).toContain('Accept the quote')
   })
 
+  it('takes a request for changes, in the client\'s words, onto the version and the history; still open to accept (user flows of 14 December 2026)', async () => {
+    const { app, quote } = await sent()
+    await ok(app, m('quoting.online', { on: true }))
+    const token = (await quote('v1')).acceptToken!
+    const ask = (form: Record<string, string>) =>
+      app.inject({ method: 'POST', url: `/q/${token}/changes`, headers: { 'content-type': 'application/x-www-form-urlencoded' }, payload: new URLSearchParams(form).toString() })
+    const page = await app.inject({ url: `/q/${token}` })
+    expect(page.body).toContain('Ask for changes</summary>')
+    expect(page.body).toContain('ask for changes below')
+
+    const noNote = await ask({ name: 'Aoife Byrne', note: ' ' })
+    expect(noNote.statusCode).toBe(422)
+    expect(noNote.body).toContain('Say what you would like changed.')
+    expect(noNote.body).toContain('<details class="changes" open>')
+    const noName = await ask({ name: '', note: 'Two more wedges please' })
+    expect(noName.statusCode).toBe(422)
+    expect(noName.body).toContain('Type your name')
+    expect(noName.body).toContain('Two more wedges please</textarea>')
+
+    const asked = await ask({ name: ' Aoife  Byrne ', note: 'Two more wedges please,\nand a start at 9.' })
+    expect(asked.statusCode).toBe(303)
+    expect(await quote('v1')).toMatchObject({ status: 'sent', changesAsked: { name: 'Aoife Byrne', note: 'Two more wedges please,\nand a start at 9.' } })
+    const after = await app.inject({ url: `/q/${token}` })
+    expect(after.body).toContain("Aoife Byrne asked for changes on")
+    expect(after.body).toContain('Two more wedges please,\nand a start at 9.')
+    expect(after.body).toContain('Accept the quote</button>')
+    expect(after.body).toContain('Ask for more changes</summary>')
+    const history: HistoryPage = (await app.inject({ url: '/api/history?limit=10' })).json()
+    expect(history.entries.map((e) => e.what)).toContain('Aoife Byrne asked for changes to version 1 of the quote for Autumn Gala on their link')
+
+    // A new version sent answers it: the old link points to the new one and takes nothing more.
+    await ok(app, m('quote.save', { id: 'v2', projectId: 'gala', lines: [line({ qty: 10 })], discountPct: 0, notes: '' }), m('quote.sent', { id: 'v2', on: today }))
+    expect((await quote('v2')).changesAsked).toBeUndefined()
+    expect((await ask({ name: 'Aoife Byrne', note: 'And another thing' })).statusCode).toBe(409)
+  })
+
   it('shows an LED screen as one line that comes to its kit, with its panels and pixels and what makes it (ADR 0207)', async () => {
     const { app, quote } = await sent()
     const screen = line({ id: 'screen', what: 'LED screen 5 × 3 m, hung', group: 'LED screen', qty: 1, unitCents: 0, includes: '10 panels wide by 6 high · 1,280 × 768 pixels', screen: { panel: 'absen', cols: 10, rows: 6, stands: 'hung' } })

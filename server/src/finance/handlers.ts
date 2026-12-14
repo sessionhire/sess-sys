@@ -27,7 +27,7 @@ import { jobAgain } from './hold.ts'
  * Sending the same change twice, as a phone may, changes nothing.
  */
 
-type FinanceCommand = 'quote.save' | 'quote.sent' | 'quote.shows' | 'quote.delete' | 'quote.drop' | 'quoting.update' | 'quoting.travel' | 'quoting.email' | 'quoting.quoteCc' | 'quoting.online' | 'quoting.ownKit' | 'quoting.marginTarget' | 'quoting.delivery' | 'quoting.reducedDays' | 'quote.answer' | 'quote.invoiced' | 'quote.paid' | 'price.product' | 'price.rulesFromRms' | 'price.fromRms' | 'package.save' | 'package.remove' | 'price.role' | 'role.defaults' | 'price.client' | 'cost.paid' | 'damage.charge' | 'damage.vat' | 'quoting.damageEmail'
+type FinanceCommand = 'quote.save' | 'quote.sent' | 'quote.shows' | 'quote.delete' | 'quote.drop' | 'quoting.update' | 'quoting.travel' | 'quoting.email' | 'quoting.quoteCc' | 'quoting.online' | 'quoting.ownKit' | 'quoting.marginTarget' | 'quoting.delivery' | 'quoting.reducedDays' | 'quote.answer' | 'quote.invoiced' | 'quote.paid' | 'price.product' | 'price.rulesFromRms' | 'price.fromRms' | 'package.save' | 'package.remove' | 'price.role' | 'role.defaults' | 'price.client' | 'cost.paid' | 'damage.charge' | 'damage.vat' | 'damage.sentOtherwise' | 'quoting.damageEmail'
 type Handler<N extends FinanceCommand> = (ctx: Ctx, args: CommandArgs<N>) => Promise<void>
 
 /** A quote to the devices, and its job when that changes how long the job's quote holds (ADR 0194). */
@@ -534,6 +534,18 @@ export const financeHandlers: { [N in FinanceCommand]: Handler<N> } = {
     if (!(await getProject(ctx.tx, a.projectId))) throw new Refused({ code: 'not-found', message: 'That job was never saved.' })
     if ((await getDamageStatement(ctx.tx, a.projectId))?.vat === a.on) return
     await ctx.tx.query(`INSERT INTO damage_statements (project_id, vat) VALUES ($1, $2) ON CONFLICT (project_id) DO UPDATE SET vat = EXCLUDED.vat`, [a.projectId, a.on])
+    await emit(ctx, 'damageStatement', a.projectId, await getDamageStatement(ctx.tx, a.projectId))
+  },
+
+  /** The statement went to the client from the office's own mail or by hand (user flows of 14 December 2026, finding 4). */
+  async 'damage.sentOtherwise'(ctx, a) {
+    if (!(await getProject(ctx.tx, a.projectId))) throw new Refused({ code: 'not-found', message: 'That job was never saved.' })
+    if (!!(await getDamageStatement(ctx.tx, a.projectId))?.sentOtherwise === a.on) return
+    await ctx.tx.query(
+      `INSERT INTO damage_statements (project_id, sent_otherwise_at, sent_otherwise_by) VALUES ($1, CASE WHEN $2 THEN now() END, $3)
+       ON CONFLICT (project_id) DO UPDATE SET sent_otherwise_at = EXCLUDED.sent_otherwise_at, sent_otherwise_by = EXCLUDED.sent_otherwise_by`,
+      [a.projectId, a.on, a.on ? (ctx.user?.id ?? null) : null],
+    )
     await emit(ctx, 'damageStatement', a.projectId, await getDamageStatement(ctx.tx, a.projectId))
   },
 }

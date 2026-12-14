@@ -368,6 +368,11 @@ export interface Quote {
    */
   acceptedOnline?: { name: string; at: string; ref?: string } | null
   /**
+   * The client asked for changes on their link (user flows of 14 December 2026, finding 5): the name they typed, when, and
+   * what they want changed. Stays on this version; the office answers by sending a new one, which has none.
+   */
+  changesAsked?: { name: string; at: string; note: string } | null
+  /**
    * What the client is shown of the lines (ADR 0295), on the client's side of the draft, the PDF, the printed page and
    * their link: each group's total alone, the lines without their price each, or the lines and their prices. Set on the
    * draft before it goes; a new version starts as the one before, and the first as group totals alone (Colly, 14 December
@@ -407,6 +412,8 @@ export const acceptPath = (token: string) => `/q/${token}`
 export const ACCEPT_NAME_LENGTH = 120
 /** The longest reference (a purchase order number) a client can give with their yes. */
 export const ACCEPT_REF_LENGTH = 60
+/** How long the changes a client asks for on their link can be. */
+export const CHANGES_NOTE_LENGTH = 2000
 
 /** Prices hold this long unless the quote says otherwise. */
 export const DEFAULT_VALID_DAYS = 30

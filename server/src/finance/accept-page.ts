@@ -3,6 +3,7 @@ import {
   LOGO_SVG,
   ACCEPT_NAME_LENGTH,
   ACCEPT_REF_LENGTH,
+  CHANGES_NOTE_LENGTH,
   depositCents,
   letterDay,
   lineCents,
@@ -55,10 +56,18 @@ export interface AcceptPage {
   office: OfficeDetails | null
   /** What was typed, and what's wrong with it, after a post that couldn't be taken. */
   typed?: { name: string; agreed: boolean; ref?: string }
-  wrong?: 'name' | 'agree' | 'gone'
+  /** What was typed asking for changes, after a post that couldn't be taken. */
+  asking?: { name: string; note: string }
+  wrong?: 'name' | 'agree' | 'askName' | 'askNote' | 'gone'
 }
 
-const ERRORS = { name: 'Type your full name, as you would sign it.', agree: 'Tick the box to say you accept the quote and its terms.', gone: '' } as const
+const ERRORS = {
+  name: 'Type your full name, as you would sign it.',
+  agree: 'Tick the box to say you accept the quote and its terms.',
+  askName: 'Type your name, so we know who asked.',
+  askNote: 'Say what you would like changed.',
+  gone: '',
+} as const
 
 const page = (title: string, body: string) => `<!doctype html><html lang="en-IE"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex"><title>${h(title)}</title><style>${CSS}${QUOTE_CSS}</style></head><body><main>${body}</main></body></html>`
@@ -71,7 +80,7 @@ const QUOTE_CSS = `
 .totals .total{font-weight:700;font-size:${dsText.touch.title.size}px;color:var(--ink)}
 .accept{background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:12px;padding:16px}
 .agree{display:flex;gap:12px;align-items:flex-start;font-size:${dsText.touch.body.size}px}.agree input{width:22px;height:22px;flex:none;margin-top:2px;accent-color:var(--accent)}
-.lines-text{white-space:pre-line}`
+.lines-text{white-space:pre-line}.flash p{margin:0}.flash p+p{margin-top:8px}`
 
 /** The quote's lines as on the printed page: each line, a package's kit under it, by group. */
 function lines(s: Sheet): string {
@@ -136,8 +145,13 @@ function standingLine(d: AcceptPage, until: string): string {
       return `<p class="flash warn">The prices on this quote held until ${letterDay(until)}. Get in touch for an up-to-date quote.</p>`
     case 'draft':
       return `<p class="flash warn">This quote hasn't been sent yet.</p>`
-    default:
-      return ''
+    default: {
+      const asked = q.changesAsked
+      if (!asked) return ''
+      const when = new Date(asked.at)
+      const at = `${letterDay(when.toLocaleDateString('sv-SE', { timeZone: 'Europe/Dublin' }))} at ${when.toLocaleTimeString('en-IE', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Dublin' })}`
+      return `<div class="flash ok" id="asked" role="status"><p>${h(asked.name)} asked for changes on ${at}. We've been told, and we'll send you a new version. You can still accept this one as it is.</p><p class="lines-text small">${h(asked.note)}</p></div>`
+    }
   }
 }
 
@@ -145,7 +159,7 @@ function standingLine(d: AcceptPage, until: string): string {
 function form(d: AcceptPage): string {
   const s = d.sheet
   const client = s.job.client?.name
-  const wrong = d.wrong && d.wrong !== 'gone' ? d.wrong : undefined
+  const wrong = d.wrong === 'name' || d.wrong === 'agree' ? d.wrong : undefined
   return `<section class="accept" aria-labelledby="accept-head"><h2 id="accept-head">Accept this quote</h2>
 <form method="post" action="${h(d.base)}">
   <div class="field"><label for="name">Your full name</label>
@@ -159,7 +173,27 @@ function form(d: AcceptPage): string {
   ${wrong === 'agree' ? fieldError('agree-error', ERRORS.agree) : ''}
   <button class="yes">Accept the quote</button>
 </form>
-<p class="small">We're told straight away. To change anything first, reply to the email instead.</p></section>`
+<p class="small">We're told straight away. To change anything first, ask for changes below.</p></section>`
+}
+
+/**
+ * Asking for changes instead (user flows of 14 December 2026, finding 5): the link only said yes, so a client who wanted
+ * anything different had to find the email and reply. Folded, so accepting stays the one next thing; open after a refusal.
+ */
+function changesForm(d: AcceptPage): string {
+  const wrong = d.wrong === 'askName' || d.wrong === 'askNote' ? d.wrong : undefined
+  const asked = d.sheet.q.changesAsked
+  return `<details class="changes"${wrong ? ' open' : ''}><summary>${asked ? 'Ask for more changes' : 'Ask for changes'}</summary>
+<form method="post" action="${h(d.base)}/changes">
+  <div class="field"><label for="ask-note">What would you like changed?</label>
+    <textarea id="ask-note" name="note" rows="4" maxlength="${CHANGES_NOTE_LENGTH}" required aria-describedby="ask-note-hint"${wrong === 'askNote' ? `${invalid('ask-note-error')} autofocus` : ''}>${h(d.asking?.note ?? '')}</textarea>
+    <small id="ask-note-hint" class="small">Days, times, kit, crew or anything else. We'll send you a new version to accept.</small>
+    ${wrong === 'askNote' ? fieldError('ask-note-error', ERRORS.askNote) : ''}</div>
+  <div class="field"><label for="ask-name">Your name</label>
+    <input id="ask-name" name="name" autocomplete="name" maxlength="${ACCEPT_NAME_LENGTH}" required value="${h(d.asking?.name ?? '')}"${wrong === 'askName' ? `${invalid('ask-name-error')} autofocus` : ''}>
+    ${wrong === 'askName' ? fieldError('ask-name-error', ERRORS.askName) : ''}</div>
+  <button>Send what to change</button>
+</form></details>`
 }
 
 export function renderAcceptPage(d: AcceptPage, until: string): string {
@@ -190,6 +224,7 @@ export function renderAcceptPage(d: AcceptPage, until: string): string {
     `<p><a class="button" href="${h(d.base)}/pdf">The quote as a PDF</a></p>`,
     s.quoting.terms.trim() ? `<details><summary>The terms</summary><p class="lines-text small">${h(s.quoting.terms.trim())}</p></details>` : '',
     d.standing === 'open' ? form(d) : '',
+    d.standing === 'open' ? changesForm(d) : '',
     officeBlock(d.office),
   ]
   const title = `${d.wrong && d.wrong !== 'gone' ? 'Error: ' : ''}${number ? `Quote ${number}` : 'Quote'}: ${s.job.name}`

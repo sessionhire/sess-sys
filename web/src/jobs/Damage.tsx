@@ -37,6 +37,7 @@ export function DamageCard({ job, view }: { job: JobView; view: View }) {
   // Offered once the office has turned it on and the mailbox can send (step 3); until then it's downloaded and sent by hand.
   const byEmail = useDamageByEmail(view.money)
   const [composing, setComposing] = useState(false)
+  const { run: sentRun, error: sentError } = useAct()
   const faults = view.faults.ofJob(job.id)
   const damage = damageOf(
     faults.map(
@@ -64,6 +65,9 @@ export function DamageCard({ job, view }: { job: JobView; view: View }) {
   const missing = damage.lines.length - damaged
   const came = [damaged && `${damaged.toLocaleString('en-IE')} damaged`, missing && `${missing.toLocaleString('en-IE')} missing`].filter(Boolean).join(' and ')
   const open = damage.lines.filter((l) => l.askedCents === null).length
+  // Sent from the office's own mail or by hand (user flows of 14 December 2026, finding 4): with the email off, the only
+  // way the job knows the client has it.
+  const markSent = (on: boolean) => sentRun(() => client.mutate('damage.sentOtherwise', { projectId: job.id, on }))
   return (
     <section className="card damage" aria-label="Damage and loss">
       <Heading icon="repair">Damage and loss</Heading>
@@ -92,6 +96,19 @@ export function DamageCard({ job, view }: { job: JobView; view: View }) {
           </span>
         </p>
       )}
+      {statement?.sentOtherwise && !statement.emailed && (
+        <p className="sent-line">
+          <Icon name="done" />
+          <span>
+            <b>Sent another way {when(statement.sentOtherwise.at)}</b>
+            {statement.sentOtherwise.by ? ` by ${statement.sentOtherwise.by}` : ''}
+          </span>
+          <button type="button" className="link" onClick={() => void markSent(false)}>
+            Not sent
+          </button>
+        </p>
+      )}
+      <Refusal error={sentError} />
       {composing ? (
         <SendDamage projectId={job.id} onSent={() => setComposing(false)} onCancel={() => setComposing(false)} />
       ) : (
@@ -107,6 +124,11 @@ export function DamageCard({ job, view }: { job: JobView; view: View }) {
             label="Download the statement"
             working="Getting the statement…"
           />
+          {!statement?.emailed && !statement?.sentOtherwise && (
+            <button type="button" onClick={() => void markSent(true)}>
+              Sent another way
+            </button>
+          )}
         </div>
       )}
     </section>

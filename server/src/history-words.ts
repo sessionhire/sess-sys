@@ -96,6 +96,8 @@ export const DAMAGE_EMAIL_ACTION = 'damage.email'
 export const QUOTE_EMAIL_NEWS_ACTION = 'quote.emailNews'
 /** A client accepting a quote on its link (ADR 0121): the server's own change, by nobody signed in. */
 export const QUOTE_ONLINE_ACTION = 'quote.acceptedOnline'
+/** A client asking for changes to a quote on its link (user flows of 14 December 2026): the server's own change. */
+export const QUOTE_CHANGES_ACTION = 'quote.changesAsked'
 /** A deleted quote put back from the history (ADR 0135): a server route, since no device still has it to show while it waits. */
 export const QUOTE_PUT_BACK_ACTION = 'quote.putBack'
 /** The days of a quote from Current RMS corrected here, or put back to Current RMS's (ADR 0138): a server route, as the copy isn't on devices. */
@@ -1064,6 +1066,11 @@ export function describe(command: string, a: Data, look: Look, left?: Data, from
       const version = typeof q?.version === 'number' ? `version ${q.version} of ` : ''
       return `${text(a.name, 'The client')} accepted ${version}the quote for ${job(q?.projectId ?? a.projectId)} online, for the client`
     }
+    case QUOTE_CHANGES_ACTION: {
+      const q = look('quote', a.id)
+      const version = typeof q?.version === 'number' ? `version ${q.version} of ` : ''
+      return `${text(a.name, 'The client')} asked for changes to ${version}the quote for ${job(q?.projectId ?? a.projectId)} on their link`
+    }
     case 'quoting.update':
       return `Set what printed quotes say: ${typeof a.nextNumber === 'number' ? `the next is number ${a.nextNumber}` : 'numbers carry on from the highest'}, with the terms and bank details`
     case RMS_DATES_ACTION: {
@@ -1128,6 +1135,8 @@ export function describe(command: string, a: Data, look: Look, left?: Data, from
     }
     case 'damage.vat':
       return a.on ? `Added VAT to the damage statement for ${job(a.projectId)}` : `Took VAT off the damage statement for ${job(a.projectId)}`
+    case 'damage.sentOtherwise':
+      return a.on ? `Marked the damage statement for ${job(a.projectId)} sent another way` : `Marked the damage statement for ${job(a.projectId)} not sent after all`
     // Vans and drivers (ADR 0047).
     case 'vehicle.save': {
       const kind = typeof a.kind === 'string' && a.kind in VEHICLE_KIND_LABELS ? VEHICLE_KIND_LABELS[a.kind as VehicleKind].toLowerCase() : 'vehicle'

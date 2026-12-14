@@ -9,7 +9,7 @@ type Row = Record<string, any>
 
 const QUOTE = `id, project_id, version, status, lines, discount_pct, notes, made_at, saved_at,
   sent_on::text AS sent_on, answered_on::text AS answered_on, invoiced_on::text AS invoiced_on, invoice_ref, paid_on::text AS paid_on, number, valid_days, deposit_pct, agreed_cents, meals_provided, accommodation_provided, delivery_by, delivery_cents, delivery_trips, delivery_each_day, client_shows, travel_km, declined_why, declined_note,
-  accept_token, accepted_name, accepted_at, accepted_ref, for_name`
+  accept_token, accepted_name, accepted_at, accepted_ref, changes_name, changes_at, changes_note, for_name`
 
 const toQuote = (r: Row): Quote => ({
   id: r.id,
@@ -48,6 +48,7 @@ const toQuote = (r: Row): Quote => ({
   // The client's link and their online yes (ADR 0121), only once there is one, so a device or a test that knows nothing of them sees the quote as before.
   ...(r.accept_token ? { acceptToken: r.accept_token } : {}),
   ...(r.accepted_name ? { acceptedOnline: { name: r.accepted_name, at: new Date(r.accepted_at).toISOString(), ...(r.accepted_ref ? { ref: r.accepted_ref } : {}) } } : {}),
+  ...(r.changes_name ? { changesAsked: { name: r.changes_name, at: new Date(r.changes_at).toISOString(), note: r.changes_note ?? '' } } : {}),
 })
 
 /** The version a client's link opens (ADR 0121), by its key. */
@@ -161,13 +162,27 @@ export async function damageChargesFor(q: Queryable, faultIds: readonly string[]
 
 /** A job's damage statement, where the office has set something on it (ADR 0252, step 2): whether VAT is added. */
 export async function getDamageStatement(q: Queryable, projectId: string): Promise<DamageStatement | undefined> {
-  const { rows } = await q.query<{ project_id: string; vat: boolean; emailed_at: Date | null; emailed_to: string[] | null; by: string | null }>(
-    `SELECT s.project_id, s.vat, s.emailed_at, s.emailed_to, u.name AS by FROM damage_statements s LEFT JOIN users u ON u.id = s.emailed_by WHERE s.project_id = $1`,
+  const { rows } = await q.query<{
+    project_id: string
+    vat: boolean
+    emailed_at: Date | null
+    emailed_to: string[] | null
+    by: string | null
+    sent_otherwise_at: Date | null
+    sent_by: string | null
+  }>(
+    `SELECT s.project_id, s.vat, s.emailed_at, s.emailed_to, u.name AS by, s.sent_otherwise_at, o.name AS sent_by
+       FROM damage_statements s LEFT JOIN users u ON u.id = s.emailed_by LEFT JOIN users o ON o.id = s.sent_otherwise_by WHERE s.project_id = $1`,
     [projectId],
   )
   const r = rows[0]
   if (!r) return undefined
-  return { id: r.project_id, vat: r.vat, ...(r.emailed_at ? { emailed: { at: new Date(r.emailed_at).toISOString(), to: r.emailed_to ?? [], by: r.by } } : {}) }
+  return {
+    id: r.project_id,
+    vat: r.vat,
+    ...(r.emailed_at ? { emailed: { at: new Date(r.emailed_at).toISOString(), to: r.emailed_to ?? [], by: r.by } } : {}),
+    ...(r.sent_otherwise_at ? { sentOtherwise: { at: new Date(r.sent_otherwise_at).toISOString(), by: r.sent_by } } : {}),
+  }
 }
 
 /** The day each of these timesheets was paid, where the office has said (audit, 5 November 2026, finding 65). */

@@ -150,6 +150,31 @@ describe('phone notifications', () => {
     expect(apple.sent.map((s) => s.message.body)).toEqual(['2 tasks on your to-do list: Fix 2 × SM58 and Count the cables'])
   })
 
+  it('send a crew offer to the phone of whoever it is offered to once its Undo wait is over, and not one taken back or answered', async () => {
+    const { app, db, apple, colly, aoife, sent } = await setUp()
+    await app.inject({ method: 'POST', url: '/api/push/device', payload: { token: PHONE }, cookies: aoife.cookies })
+    await colly.send('push.use', { on: true })
+    const call = { projectId: 'j1', phaseId: null, project: 'Harbour Lights', phase: '', venue: '', role: 'Audio tech', callTime: '08:00', needed: 2, dayRateCents: 25000, details: '', replyBy: null }
+    expect((await colly.send('call.create', { ...call, id: 'c1', start: '2031-03-07', end: '2031-03-08' })).status).toBe('applied')
+    expect((await colly.send('offer.send', { id: 'o1', callId: 'c1', personId: 'aoife', override: false })).status).toBe('applied')
+    // Still in its Undo wait: nothing goes.
+    await new PushSender(db, new Pushers({ ios: apple }), { now: () => new Date() }).kick()
+    expect(apple.sent).toEqual([])
+    const gone = () => new PushSender(db, new Pushers({ ios: apple }), { now: () => new Date(Date.now() + 60_000) }).kick()
+    await gone()
+    expect(apple.sent).toEqual([{ token: PHONE, message: { title: 'Offered', body: 'Audio tech on Harbour Lights, Fri 7 Mar 2031 to Sat 8 Mar 2031', open: '#home', group: 'offer-o1' } }])
+    await gone()
+    expect(apple.sent).toHaveLength(1)
+
+    // Answered before it went: nothing to ask.
+    expect((await colly.send('call.create', { ...call, id: 'c2', start: '2031-03-09', end: '2031-03-09' })).status).toBe('applied')
+    expect((await colly.send('offer.send', { id: 'o2', callId: 'c2', personId: 'aoife', override: false })).status).toBe('applied')
+    await db.query(`UPDATE offers SET status = 'accepted' WHERE id = 'o2'`)
+    await gone()
+    expect(apple.sent).toHaveLength(1)
+    expect((await sent()).filter((s) => s.id.startsWith('offer:')).map((s) => [s.id, s.state])).toEqual([['offer:o1', 'sent']])
+  })
+
   it("send a test to the presser's own phones only, whatever the switch says", async () => {
     const { app, apple, colly, aoife } = await setUp()
     expect((await app.inject({ method: 'POST', url: '/api/push/test', cookies: aoife.cookies })).json()).toEqual({ error: expect.stringContaining('No phone') })

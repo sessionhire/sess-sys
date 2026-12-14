@@ -1,6 +1,8 @@
 import {
+  addDays,
   againstPlan,
   dayLabel,
+  daysLabel,
   hoursShort,
   irishClock,
   LONG_DAY_HOURS,
@@ -13,7 +15,7 @@ import {
 } from '@sh/shared'
 import { useState } from 'react'
 import { Refusal, useAct } from '../act.tsx'
-import { Fold } from '../Fold.tsx'
+import { Fold, ShowAll } from '../Fold.tsx'
 import { Heading } from '../Icon.tsx'
 import { useAccess } from '../role.ts'
 import { SavedLine } from '../stock/common.tsx'
@@ -201,5 +203,85 @@ function SiteRow({
       <Refusal error={error} />
       <SavedLine text={saved} />
     </li>
+  )
+}
+
+/** How far back Money › Owed looks for freelancers' days on site. */
+const LOOK_BACK_DAYS = 45
+
+interface Worked {
+  offer: OfferView
+  call: CallView
+  /** Their days that have come, in the look-back. */
+  days: string[]
+  said: number
+  minutes: number
+  long: number
+  over: number
+}
+
+/**
+ * Freelancers' hours on site beside what's owed (user flows of 14 December 2026, finding 7): hours said on a job were
+ * kept and shown on the job, and nowhere near where freelancers are paid. With timesheets off, as they are, this is the
+ * one place a long day or an overrun is in front of whoever pays them. One row a booking, latest first: hours said, how
+ * many of their days are said, and long days and time past the planned finish in amber.
+ */
+export function FreelancerHours({ view }: { view: View }) {
+  const today = useToday()
+  const from = addDays(today, -LOOK_BACK_DAYS)
+  const rows: Worked[] = []
+  for (const call of view.crew.calls) {
+    if (call.status !== 'open' || !call.projectId) continue
+    for (const offer of call.offers) {
+      if (offer.status !== 'confirmed' || offer.person?.kind !== 'freelancer') continue
+      const days = offer.days.filter((d) => d <= today && d >= from)
+      if (days.length === 0) continue
+      const w: Worked = { offer, call, days, said: 0, minutes: 0, long: 0, over: 0 }
+      for (const d of days) {
+        const t = view.siteTimes.of(offer.id, d)
+        const min = t ? minutesOnSite(t) : undefined
+        if (!t || min === undefined) continue
+        w.said++
+        w.minutes += min
+        if (min > LONG_DAY_HOURS * 60) w.long++
+        w.over += againstPlan(t, { callTime: call.callTime, finishTime: call.finishTime ?? null }).over ?? 0
+      }
+      rows.push(w)
+    }
+  }
+  if (rows.length === 0) return null
+  rows.sort((a, b) => (b.days.at(-1) ?? '').localeCompare(a.days.at(-1) ?? '') || (a.offer.person?.name ?? '').localeCompare(b.offer.person?.name ?? ''))
+  const row = (w: Worked) => (
+    <div key={w.offer.id} className="row ts-row">
+      <div>
+        <b>{w.offer.person?.name ?? 'Someone'}</b>
+        <p>
+          <a href={`#jobs/${w.call.projectId}`}>{w.call.project}</a> · {w.call.role} · {daysLabel(w.days)}
+        </p>
+        {(w.long > 0 || w.over > 0) && (
+          <p className="warn-line">
+            {[w.long > 0 && `${w.long === 1 ? 'A day' : `${w.long} days`} over ${LONG_DAY_HOURS} hours`, w.over > 0 && `${span(w.over)} past the planned finish`]
+              .filter(Boolean)
+              .join(' · ')}
+          </p>
+        )}
+      </div>
+      <div className="actions">
+        {w.said > 0 ? <span className="amount">{hoursShort(w.minutes)}</span> : <span className="hint">Not said</span>}
+        {w.said > 0 && w.said < w.days.length && <span className="hint">{`${w.said} of ${w.days.length} days said`}</span>}
+      </div>
+    </div>
+  )
+  return (
+    <section className="card timesheets" aria-label="Freelancers' hours on site">
+      <Heading icon="time">Freelancers' hours on site</Heading>
+      <ShowAll items={rows} limit={5} what="bookings">
+        {(list) => list.map(row)}
+      </ShowAll>
+      <p className="hint">
+        Their days in the last {LOOK_BACK_DAYS} days, from Hours on site on each job, so a long day or an overrun is in front of you when you pay them. Put a
+        time right on the job.
+      </p>
+    </section>
   )
 }

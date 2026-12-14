@@ -40,6 +40,11 @@ export interface DamageStatement {
   vat: boolean
   /** The last time the statement was emailed to the client (step 3): when, to whom, and by whom; left out until it has been. */
   emailed?: DamageEmailed | null
+  /**
+   * Marked as sent from the office's own mail or by hand (user flows of 14 December 2026, finding 4): when, and by whom;
+   * left out until someone says so. With the statement's email off, this is how the app knows the client has it.
+   */
+  sentOtherwise?: { at: string; by: string | null } | null
 }
 export interface DamageEmailed {
   at: string
@@ -67,6 +72,8 @@ export const damageCommandSchemas = {
     .refine((c) => c.ask !== 'amount' || c.cents !== null, { message: 'How much? Type the amount to ask.' }),
   /** Whether a job's statement adds VAT to its charges. */
   'damage.vat': z.object({ projectId: z.string().min(1).max(64), on: z.boolean() }),
+  /** The statement went to the client another way (their own mail, by hand), or, off, that it didn't after all. */
+  'damage.sentOtherwise': z.object({ projectId: z.string().min(1).max(64), on: z.boolean() }),
   /** Whether damage statements can be emailed to clients from the operations mailbox (step 3). The office's to decide, under Admin. */
   'quoting.damageEmail': z.object({ on: z.boolean() }),
 } as const

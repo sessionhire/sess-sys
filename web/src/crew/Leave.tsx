@@ -298,12 +298,12 @@ function MyLeave({ view, me, year, onYear, onNotMe }: { view: View; me: PersonVi
       <section className="card" aria-label="Apply for leave">
         <h2>Apply for leave</h2>
         <OpenYears view={view} me={me} />
-        <Apply view={view} me={me} />
+        <Apply view={view} me={me} shown={year} onYear={onYear} />
       </section>
 
       <section className="card" aria-label="Log a day in lieu">
         <h2>Log a day in lieu</h2>
-        <LogLieu me={me} />
+        <LogLieu me={me} shown={year} onYear={onYear} />
       </section>
 
       <section className="card" aria-label={`My requests, ${year}`}>
@@ -365,7 +365,8 @@ function OpenYears({ view, me }: { view: View; me: PersonView }) {
   )
 }
 
-function Apply({ view, me }: { view: View; me: PersonView }) {
+/** shown and onYear: the year My requests lists, moved to the request's own year once it's asked for, so "under My requests" is where it is. */
+function Apply({ view, me, shown, onYear }: { view: View; me: PersonView; shown: number; onYear: (y: number) => void }) {
   const today = useToday()
   const blank = { type: 'annual' as LeaveType, start: today, end: today, note: '' }
   const [f, setF] = useState(blank)
@@ -398,7 +399,8 @@ function Apply({ view, me }: { view: View; me: PersonView }) {
     void run(() => client.mutate('leave.request', { id: newId(), personId: me.id, type: f.type, start: f.start, end, note: f.note.trim() })).then((ok) => {
       if (!ok) return
       setF(blank)
-      setDone(`Asked for ${days(count)} of ${f.type === 'annual' ? 'annual leave' : 'time in lieu'}, ${leaveSpanLabel({ start: f.start, end })}: waiting on approval, under My requests.`)
+      if (year !== shown) onYear(year)
+      setDone(`Asked for ${days(count)} of ${f.type === 'annual' ? 'annual leave' : 'time in lieu'}, ${leaveSpanLabel({ start: f.start, end })}: waiting on approval, under My requests${year !== shown ? `, ${year}` : ''}.`)
     })
   }
   return (
@@ -438,7 +440,7 @@ function Apply({ view, me }: { view: View; me: PersonView }) {
   )
 }
 
-function LogLieu({ me }: { me: PersonView }) {
+function LogLieu({ me, shown, onYear }: { me: PersonView; shown: number; onYear: (y: number) => void }) {
   const today = useToday()
   // How many days kept as typed, so the box can be cleared to type another (Colly, 14 November 2026).
   const blank = { day: today, days: '1', note: '' }
@@ -454,7 +456,9 @@ function LogLieu({ me }: { me: PersonView }) {
     void run(() => client.mutate('lieu.log', { id: newId(), personId: me.id, day: f.day, days, note: f.note.trim() })).then((ok) => {
       if (!ok) return
       setF(blank)
-      setDone(`Logged ${days === 1 ? 'a day' : `${days} days`} in lieu for ${dayLabel(f.day)}: waiting on approval, under My requests.`)
+      const year = yearOf(f.day)
+      if (year !== shown) onYear(year)
+      setDone(`Logged ${days === 1 ? 'a day' : `${days} days`} in lieu for ${dayLabel(f.day)}: waiting on approval, under My requests${year !== shown ? `, ${year}` : ''}.`)
     })
   }
   return (

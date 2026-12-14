@@ -484,6 +484,9 @@ const CASES: Case[] = [
   c('damage.charge', { id: 'f1', ask: 'amount', cents: 18000 }),
   c('damage.charge', { id: 'f1', ask: null, cents: null }, { as: 'back to the usual', before: [m('damage.charge', { id: 'f1', ask: 'none', cents: null })] }),
   c('damage.vat', { projectId: 'gala', on: true }),
+  // Sent from the office's own mail or by hand (user flows of 14 December 2026).
+  c('damage.sentOtherwise', { projectId: 'gala', on: true }),
+  c('damage.sentOtherwise', { projectId: 'gala', on: false }, { as: 'taken back', before: [m('damage.vat', { projectId: 'gala', on: true }), m('damage.sentOtherwise', { projectId: 'gala', on: true })] }),
 
   // Vans.
   c('vehicle.save', { id: 'van', name: 'Big Van', registration: '241-d-101', kind: 'van', seats: 2, payloadKg: 1100, notes: 'Roof rack', checks }, { as: 'an edit' }),

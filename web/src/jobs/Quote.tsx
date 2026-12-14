@@ -202,6 +202,7 @@ export function QuotePart({ view, job }: { view: View; job: JobView }) {
             </p>
             {q.notes && <p className="notes">{q.notes}</p>}
             <Emails emails={q.emails} />
+            <ChangesAsked q={q} />
             <ClientLink q={q} on={!!m.quoting.acceptOnline} />
             {composing === q.id ? (
               <SendQuote q={q} onSent={() => setComposing(undefined)} onCancel={() => setComposing(undefined)} {...(bounced ? { after: bounced } : {})} />
@@ -290,6 +291,27 @@ function SinceSent({ q, view, onMade }: { q: QuoteView; view: View; onMade: (id:
         <NewVersion q={q} onMade={onMade} />
       </div>
     </section>
+  )
+}
+
+/**
+ * What the client asked to change on their link (user flows of 14 December 2026, finding 5), in their words, on the
+ * version they asked it of. The answer is a new version: once one has gone, this one says it was asked, and no more.
+ */
+function ChangesAsked({ q }: { q: QuoteView }) {
+  if (!q.changesAsked) return null
+  const at = new Date(q.changesAsked.at)
+  const day = at.toLocaleDateString('sv-SE', { timeZone: 'Europe/Dublin' })
+  const open = q.latest && q.status === 'sent'
+  return (
+    <div className={open ? 'warn-line changes-asked' : 'hint changes-asked'}>
+      <p>
+        <b>{q.changesAsked.name}</b> asked for changes on their link, {dayLabel(day)} at{' '}
+        {at.toLocaleTimeString('en-IE', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Dublin' })}
+        {open ? '. Amend the quote and send them the new version.' : '.'}
+      </p>
+      <p className="changes-note">{q.changesAsked.note}</p>
+    </div>
   )
 }
 

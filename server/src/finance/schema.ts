@@ -354,6 +354,17 @@ const MIGRATIONS: string[] = [
   ALTER TABLE quote_settings ADD COLUMN IF NOT EXISTS quote_cc text[] NOT NULL DEFAULT '{}';
   ALTER TABLE quote_emails ADD COLUMN IF NOT EXISTS cc_addresses text[] NOT NULL DEFAULT '{}';
   `,
+  // A damage statement sent another way, from the office's own mail or by hand (user flows of 14 December 2026, finding 4).
+  `
+  ALTER TABLE damage_statements ADD COLUMN IF NOT EXISTS sent_otherwise_at timestamptz;
+  ALTER TABLE damage_statements ADD COLUMN IF NOT EXISTS sent_otherwise_by text;
+  `,
+  // The client asks for changes on their link (user flows of 14 December 2026, finding 5): who, when and what, on the version.
+  `
+  ALTER TABLE quotes ADD COLUMN IF NOT EXISTS changes_name text;
+  ALTER TABLE quotes ADD COLUMN IF NOT EXISTS changes_at timestamptz;
+  ALTER TABLE quotes ADD COLUMN IF NOT EXISTS changes_note text;
+  `,
 ]
 
 export const FINANCE: Module = { versionTable: 'finance_schema_version', migrations: MIGRATIONS }
