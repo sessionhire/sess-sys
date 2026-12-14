@@ -35,6 +35,8 @@ import {
   ADDED_AT_PICK,
   kgWords,
   vanFitWords,
+  irishClock,
+  shortOf,
 } from '@sh/shared'
 import { useEffect, useRef, useState, type FocusEvent, type FormEvent, type ReactNode } from 'react'
 import { inApp, keepScreenOn } from '../native.ts'
@@ -434,6 +436,7 @@ function Pick({ view, job }: { view: View; job: JobView }) {
           </div>
         )}
         <p className={`pick-total${total.done ? ' done' : ''}`}>{total.text}</p>
+        {mode === 'in' && <LoadOutSaid view={view} job={job} pick={pick} />}
         {mode === 'in' && <FinishCheckBack view={view} job={job} pick={pick} over={over} />}
         {mode === 'out' && <VansLoaded view={view} job={job} pick={pick} />}
         {mode === 'out' && <Brief view={view} job={job} today={today} short={bar} />}
@@ -1322,6 +1325,28 @@ function Row({ view, row, job, mode, say, mayMove, mayAdd }: { view: View; row: 
  * here), didn't go (it never left, so it's neither out nor back), or missing (it went, and isn't here: on Repairs, as any
  * missing kit). A labelled item is better scanned, which says which one; this is for what has no label, or no time.
  */
+/**
+ * What whoever ran the day said of the van at the load-out (ADR 0302), over the check back: who checked it against the
+ * job's list, when, and what wasn't on it. So kit found gone here is known to have been lost before the van left the
+ * venue, or after it. Nothing shows until a check is made: most jobs have none.
+ */
+function LoadOutSaid({ view, job, pick }: { view: View; job: JobView; pick: PickList }) {
+  const said = view.loadOuts.of(job.id)
+  if (!said) return null
+  const who = said.by ? view.crew.people.find((p) => p.id === said.by)?.name : undefined
+  const at = new Date(said.savedAt)
+  const short = shortOf(said)
+  const name = (modelId: string) => pick.rows.find((r) => r.modelId === modelId)?.model?.name ?? view.warehouse.models.find((m) => m.id === modelId)?.name ?? 'a product'
+  return (
+    <p className={`kit-state ${short ? 'warn' : 'ok'} load-out-said`}>
+      Van checked at the load-out{who ? ` by ${who}` : ''}, {dayLabel(irishToday(at))} at {irishClock(at)}:{' '}
+      {short
+        ? `${short.toLocaleString('en-IE')} of ${plural(said.pieces, 'piece')} ${short === 1 ? "wasn't" : "weren't"} on it (${said.short.map((s) => `${s.qty} × ${name(s.modelId)}`).join(', ')}). ${short === 1 ? "It's" : "They're"} on Repairs as missing from this job.`
+        : `all ${plural(said.pieces, 'piece')} on our list ${said.pieces === 1 ? 'was' : 'were'} on it.`}
+    </p>
+  )
+}
+
 /**
  * The end of a check back (ADR 0298): once every line is answered, one press that says the kit was checked in, by whom and when.
  * Until then it says how much is still to answer, so nobody takes a list gone quiet for a check back done; after, it says who

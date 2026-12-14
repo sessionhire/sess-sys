@@ -119,6 +119,8 @@ export const COMMAND_NEEDS: Record<CommandName, Ability> = {
   'task.plan': 'steps',
   // Hours on site (ADR 0284): staff say their own, which siteTime.set checks on top; the office and heads anyone's.
   'siteTime.set': 'steps',
+  // A job's load-out check (ADR 0302) reports what wasn't on the van, so it asks what a report does.
+  'loadOut.check': 'fault',
   // Consumables (ADR 0285): whoever runs the stock marks them and settles what a job used.
   'consumable.set': 'stock',
   'consumable.used': 'stock',

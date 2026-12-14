@@ -957,6 +957,11 @@ export function describe(command: string, a: Data, look: Look, left?: Data, from
     }
     case 'task.time':
       return typeof a.minutes === 'number' ? `Said ${task(a.id)} takes ${minutesWords(a.minutes)}` : `Put ${task(a.id)} back to its usual time`
+    // A job's load-out check (ADR 0302): "Checked the van at the load-out of Gala: 2 of 40 pieces not on it".
+    case 'loadOut.check': {
+      const short = Array.isArray(a.short) ? a.short.reduce((n: number, s: Data) => n + (typeof s?.qty === 'number' ? s.qty : 0), 0) : 0
+      return `Checked the van at the load-out of ${job(a.jobId)}: ${short ? `${short} of ${a.pieces} ${a.pieces === 1 ? 'piece' : 'pieces'} not on it` : `all ${a.pieces} ${a.pieces === 1 ? 'piece' : 'pieces'} on it`}`
+    }
     // Hours on site (ADR 0284): "Said Aoife Byrne's hours on site on Fri 18 Dec: 08:00 to 23:30".
     case 'siteTime.set': {
       const o = look('offer', a.offerId)

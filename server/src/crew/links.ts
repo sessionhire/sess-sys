@@ -33,6 +33,8 @@ import { renderPurchases } from './purchase-page.ts'
 import { renderBroken, type BrokenPage } from './broken-page.ts'
 import { debriefsBlock, renderDebrief, type DebriefPage } from './debrief-page.ts'
 import { ranTheDayOn, ranTheDayOnJob } from '../debriefs/store.ts'
+import { loadOutsBlock, renderLoadOut, type LoadOutPage } from './load-out-page.ts'
+import { loadOutFor, loadOutList, loadOutsFor, type LinkLoadOutJob, type LoadOutLine } from '../load-outs/store.ts'
 import { siteTimesBlock } from './site-time-page.ts'
 import { linkTasks, tasksBlock } from './tasks-page.ts'
 import { getTask } from '../tasks/store.ts'
@@ -147,6 +149,10 @@ const SAID = {
   'debrief-saved': { ok: true, text: 'Thanks, the office has it. You can change it from here for a month.' },
   'debrief-plan': { ok: true, text: "Thanks: all went to plan. The office has it." },
   'debrief-gone': { ok: false, text: "That job isn't one to say how it went of here any more: a month has passed, or you're no longer its contact on the day." },
+  // A job's load-out check (ADR 0302).
+  'loadout-all': { ok: true, text: 'Thanks. The van is checked, with your name on it: everything on our list is on it.' },
+  'loadout-short': { ok: true, text: "Thanks. The van is checked, and the warehouse and the office have what wasn't on it as missing from the job." },
+  'loadout-gone': { ok: false, text: "That job's load-out isn't one to check here: it's too long over, or you're not the one running it." },
   // Hours on site (ADR 0284).
   'hours-arrived': { ok: true, text: 'Thanks, the office has the time you got there. Press Finished as you leave.' },
   'hours-left': { ok: true, text: 'Thanks, the office has your hours for today.' },
@@ -343,6 +349,7 @@ export function registerCrewLinks(app: FastifyInstance, db: Db, onChange: () => 
           ),
       // What the office planned for them (ADR 0290): offered here, never sent.
       tasks: person.archived ? '' : tasksBlock(base(req, person.linkToken), await linkTasks(db, person.id, now), now),
+      loadOuts: person.archived ? '' : loadOutsBlock(base(req, person.linkToken), await loadOutsToOffer(person.id, now), now),
       debriefs: person.archived ? '' : debriefsBlock(base(req, person.linkToken), await ranTheDayOn(db, person.id, now), now),
       drives: await drivesFor(db, person.id, now),
       // The jobs they can put photos on (gap 11): a booking of theirs from its first day until a week after its last, where files can be kept.
@@ -796,6 +803,72 @@ export function registerCrewLinks(app: FastifyInstance, db: Db, onChange: () => 
     const result = await run(req, person.id, 'debrief.save', { id: job.mine?.id ?? newId(), jobId: job.id, by: person.id, wrong: answer('wrong'), unused: answer('unused'), venue: answer('venue') })
     if (result.status === 'rejected') return noStore(reply).code(422).type('text/html').send(await debriefPage(req, job, person, { ok: false, text: result.reason.message }, form))
     return reply.redirect(`/f/${person.linkToken}?${new URLSearchParams(told(plan ? 'debrief-plan' : 'debrief-saved'))}`, 303)
+  })
+
+  /** The jobs whose load-out their page offers: one checked already, or with something on our list to check the van against. */
+  const loadOutsToOffer = async (personId: string, day: string): Promise<LinkLoadOutJob[]> => {
+    const jobs = await loadOutsFor(db, personId, day)
+    const some = await Promise.all(jobs.map(async (j) => !!j.checked || (await loadOutList(db, j.id)).length > 0))
+    return jobs.filter((_, i) => some[i])
+  }
+
+  /** A job's load-out page: the list to check, or what was said once it's checked. */
+  async function loadOutPage(req: Req, job: LinkLoadOutJob, person: Person, lines: readonly LoadOutLine[], flash?: LoadOutPage['flash'], kept?: URLSearchParams) {
+    const done = job.checked
+    const names = done?.short.length ? await db.query<{ id: string; name: string }>('SELECT id, name FROM models WHERE id = ANY($1::text[])', [done.short.map((s) => s.modelId)]) : undefined
+    const checkedBy = done?.by ? (done.by === person.id ? 'you' : (await getPerson(db, done.by))?.name) : undefined
+    return renderLoadOut({
+      base: base(req, person.linkToken),
+      job,
+      lines,
+      today: today(),
+      office: await officeFor(db),
+      ...(checkedBy ? { checkedBy } : {}),
+      ...(done && names ? { shortNames: done.short.map((s) => ({ name: names.rows.find((r) => r.id === s.modelId)?.name ?? 'A product', qty: s.qty })) } : {}),
+      ...(flash ? { flash } : {}),
+      ...(kept ? { kept } : {}),
+    })
+  }
+
+  // A job's load-out check (ADR 0302): for whoever ran the day on it (or, where nobody is named, anyone booked on it), from
+  // its first day until a few days after its last.
+  app.get('/f/:token/loadout/:id', async (req: Req, reply) => {
+    noStore(reply)
+    const person = await personByToken(db, req.params.token)
+    if (!person || person.archived) return gone(reply)
+    const job = await loadOutFor(db, person.id, req.params.id ?? '', today())
+    if (!job) return back(reply, person.linkToken, 'loadout-gone')
+    const said = req.query.m && Object.hasOwn(SAID, req.query.m) && req.query.m.startsWith('loadout-') ? SAID[req.query.m as Said] : undefined
+    return reply.type('text/html').send(await loadOutPage(req, job, person, job.checked ? [] : await loadOutList(db, job.id), said))
+  })
+
+  app.post('/f/:token/loadout/:id', async (req: Req, reply) => {
+    const person = await personByToken(db, req.params.token)
+    if (!person || person.archived) return gone(reply)
+    const job = await loadOutFor(db, person.id, req.params.id ?? '', today())
+    if (!job) return back(reply, person.linkToken, 'loadout-gone')
+    const here = `/f/${person.linkToken}/loadout/${encodeURIComponent(job.id)}`
+    // Checked already, by them or by someone else on the crew: the page says what was said.
+    if (job.checked) return reply.redirect(here, 303)
+    const form = (req.body ?? new URLSearchParams()) as Form
+    const lines = await loadOutList(db, job.id)
+    const turnedDown = async (text: string) => noStore(reply).code(422).type('text/html').send(await loadOutPage(req, job, person, lines, { ok: false, text }, form))
+    const ticked = new Set(form.getAll('on'))
+    const short: { modelId: string; qty: number; faultId: string }[] = []
+    let open = 0
+    for (const l of lines) {
+      const typed = (form.get(`gone.${l.modelId}`) ?? '').trim()
+      const n = typed === '' ? 0 : Number(typed)
+      if (!Number.isInteger(n) || n < 0) return turnedDown(`Say how many ${l.name} aren't on the van as a whole number.`)
+      if (n > l.qty) return turnedDown(`Only ${l.qty} × ${l.name} ${l.qty === 1 ? 'is' : 'are'} with the job, so ${n} can't be missing.`)
+      if (n > 0) short.push({ modelId: l.modelId, qty: n, faultId: newId() })
+      else if (!ticked.has(l.modelId)) open++
+    }
+    // Every line is answered by a person: a line nobody looked at can't pass as checked.
+    if (open) return turnedDown(`${open} ${open === 1 ? "line isn't" : "lines aren't"} answered yet. Tick each one that's on the van, or say how many aren't.`)
+    const result = await run(req, person.id, 'loadOut.check', { jobId: job.id, by: person.id, pieces: lines.reduce((sum, l) => sum + l.qty, 0), short, at: new Date().toISOString() })
+    if (result.status === 'rejected') return turnedDown(result.reason.message)
+    return reply.redirect(`${here}?${new URLSearchParams({ m: short.length ? 'loadout-short' : 'loadout-all' })}`, 303)
   })
 
   // Hours on site (ADR 0284): a press as they get there and one as they leave, on a day of theirs, the time being now.

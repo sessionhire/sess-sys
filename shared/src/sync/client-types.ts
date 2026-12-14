@@ -31,6 +31,7 @@ import type { SubhireView } from './subhire-view.ts'
 import type { DebriefsView } from './debriefs-view.ts'
 import type { TasksView } from './tasks-view.ts'
 import type { SiteTimesView } from './site-times-view.ts'
+import type { LoadOutsView } from './load-outs-view.ts'
 import type { ConsumablesView } from './consumables-view.ts'
 import type { PurchasesView } from './purchases-view.ts'
 import type { ApplicationsView } from './applications-view.ts'
@@ -204,6 +205,8 @@ export interface View {
   tasks: TasksView
   /** When each person booked got to a job and left it, day by day (ADR 0284). */
   siteTimes: SiteTimesView
+  /** Jobs' load-out checks: who checked the van at the end of the job, and what wasn't on it (ADR 0302). */
+  loadOuts: LoadOutsView
   /** Products used up on jobs, and what each job used (ADR 0285). */
   consumables: ConsumablesView
   /** Kit the crew ask to be bought, with everyone's votes, and where each is at (ADR 0077). */

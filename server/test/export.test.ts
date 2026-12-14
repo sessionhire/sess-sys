@@ -149,6 +149,7 @@ describe('download everything', () => {
       'leave_requests',
       'leave_years',
       'lieu_entries',
+      'load_outs',
       'mail_failures',
       'mail_notes',
       'mail_reads',

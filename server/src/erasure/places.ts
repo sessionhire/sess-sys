@@ -162,6 +162,8 @@ export const POINTERS: readonly { table: string; column: string }[] = [
   { table: 'tasks', column: 'made_by' },
   // Who said someone's hours on site (ADR 0284): the booking's record; the hours go with the booking.
   { table: 'site_times', column: 'by_person' },
+  // Who checked a job's load-out (ADR 0302): the job's record.
+  { table: 'load_outs', column: 'by_person' },
   // Who settled what a job used of its consumables (ADR 0285): the job's record.
   { table: 'consumable_uses', column: 'by_person' },
 ]

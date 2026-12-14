@@ -249,6 +249,9 @@
   "consumables_schema_version": [
     "765c3cb23d448aa5"
   ],
+  "load_outs_schema_version": [
+    "9ecc2c2a142b2497"
+  ],
   "push_schema_version": [
     "9b0b9a099f47e0bf",
     "7828457588cad84e"
