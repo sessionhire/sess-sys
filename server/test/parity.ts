@@ -432,6 +432,8 @@ const CASES: Case[] = [
   c('quoting.update', { nextNumber: 1115, terms: 'Half up front.', bank: 'IBAN IE00 0000' }),
   c('quoting.email', { on: true }),
   c('quoting.damageEmail', { on: true }),
+  c('quoting.quoteCc', { people: ['sean', 'dara'] }),
+  c('quoting.quoteCc', { people: [] }, { as: 'cleared', before: [m('quoting.quoteCc', { people: ['sean'] })] }),
   c('quoting.online', { on: true }),
   c('quoting.ownKit', { costPct: 15 }),
   c('quoting.marginTarget', { pct: 2.5 }),
