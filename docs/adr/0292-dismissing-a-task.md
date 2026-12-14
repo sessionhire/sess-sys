@@ -41,6 +41,7 @@ on the list, in the counts and on the planner's tray for good.
   no signal, as for every other change to a task.
 - Nobody is told when a task they had is dismissed; it is simply gone from their list. If that turns out to surprise
   people, the bell can say so.
+  Since 14 December 2026 the bell does: [ADR 0297](0297-the-bell-says-a-task-was-dismissed.md).
 - A written task dismissed more than 30 days ago can't be brought back from the screen. It is still in the history
   and the export.
 

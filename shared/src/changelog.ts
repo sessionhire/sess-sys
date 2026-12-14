@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.376.0',
+    date: '2026-12-14',
+    title: 'To do: the bell says when a task you had is dismissed',
+    what: "When the office or a director dismisses a task that was yours, your bell now says so and who did it: \"No need to do: Fix 2 × SM58 (Colly Hewson dismissed it)\". If it is brought back, the bell says it is back on your list. Before, the task just left your list with nothing said. A task nobody had tells nobody, and whoever dismissed it is not told of their own change.",
+    prs: [0],
+    adrs: [297],
+  },
+  {
     version: '1.375.0',
     date: '2026-12-14',
     title: 'Pick lists: Coming back checks the whole of the job\'s kit',

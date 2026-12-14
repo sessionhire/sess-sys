@@ -3,6 +3,12 @@
 Newest first. Each entry says what changed, what was checked, and what is
 waiting on someone.
 
+## 14 December 2026: the bell says a task was dismissed
+
+Whoever has a task now hears in their bell when the office or a director dismisses it, with
+who did it, and when it is brought back ([ADR 0297](adr/0297-the-bell-says-a-task-was-dismissed.md)).
+Last of the three follow-ups to the to-do list. Checked: the task tests, with a new case.
+
 ## 14 December 2026: check back against the job's kit
 
 Coming back on a pick list now lists every line on the job's kit, counted out or not
