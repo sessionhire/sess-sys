@@ -1,4 +1,5 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
+import { showEveryLine } from './client-shows.ts'
 
 /**
  * The phone's quote bar (ADR 0261): on a job's Quote tab with a draft open, Next carries what the quote comes to and how it
@@ -61,7 +62,13 @@ test('on a phone the quote bar turns between Edit and Client with one press, and
   await expect(draft.getByRole('button', { name: 'Generate PDF' })).toBeHidden()
   // The page follows the side (ADR 0262). Client is the quote as the client gets it, read only, with Send and its ways under it.
   const asSent = draft.getByRole('group', { name: 'The quote as the client gets it' })
+  // The client is shown each group's total alone until the office turns the line items on (ADR 0295).
+  await expect(asSent.locator('.quote-lines')).toContainText('Other€500.00')
+  await expect(asSent.locator('.quote-lines')).not.toContainText('PA system')
+  await expect(draft.getByRole('switch', { name: /^Price each/ })).toBeDisabled()
+  await showEveryLine(draft)
   await expect(asSent).toContainText('PA system')
+  await expect(asSent.locator('.quote-lines')).toContainText('€500.00 a day')
   await expect(asSent).toContainText('€615.00')
   await expect(asSent).toContainText(`Bar ${id}`)
   await expect(draft.getByRole('heading', { name: 'Send' })).toBeVisible()

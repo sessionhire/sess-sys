@@ -1,4 +1,5 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
+import { showEveryLine } from './client-shows.ts'
 
 /** The rarer ways to add sit under More, and the terms read as a line with Change, until opened (ADR 0140, part 4). */
 async function openMore(at: import('@playwright/test').Locator) {
@@ -104,6 +105,7 @@ test('a dry hire is quoted without venue or travel, for who asked, under the off
 
   // The printed draft says who it's for and prints the words as written, with no price. It's with the Send, on the Client side (ADR 0262).
   await office.getByRole('region', { name: 'Next' }).getByRole('button', { name: 'Client: send the quote and its PDF' }).click()
+  await showEveryLine(draft)
   await draft.getByRole('button', { name: 'Print a draft' }).click()
   const sheet = office.locator('.print-sheet.quote-sheet')
   await expect(sheet.locator('.sheet-to')).toContainText('Ciarán Walsh')
@@ -142,6 +144,7 @@ test("a dry hire that's delivered puts a delivery line on its quote, by the km a
   await expect(draft.locator('.save-state')).toHaveText('Saved')
 
   // Printed: From and To with their times, where it's delivered, and the line.
+  await showEveryLine(draft)
   await draft.getByRole('button', { name: 'Print a draft' }).click()
   const sheet = office.locator('.print-sheet.quote-sheet')
   await expect(sheet.locator('.sheet-to')).toContainText(/From \w{3} \d{1,2} \w{3}, 09:00/)

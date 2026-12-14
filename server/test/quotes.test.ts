@@ -78,6 +78,23 @@ describe('a quote', () => {
     expect((await quote('v1')).lines[0]).toMatchObject({ qty: 10 })
   })
 
+  it('shows the client each group total alone until the office says otherwise, and a new version starts as the one before (ADR 0295)', async () => {
+    const { app, quote } = await gala()
+    await ok(app, save('v1'))
+    expect((await quote('v1')).clientShows).toBe('totals')
+    await ok(app, m('quote.shows', { id: 'v1', shows: 'lines' }))
+    expect((await quote('v1')).clientShows).toBe('lines')
+    // A save of the draft's lines leaves the choice as it was.
+    await ok(app, save('v1', [line({ qty: 9 })]))
+    expect((await quote('v1')).clientShows).toBe('lines')
+    await ok(app, m('quote.sent', { id: 'v1', on: day(-10) }))
+    expect(await refused(app, m('quote.shows', { id: 'v1', shows: 'prices' }))).toBe('Version 1 has gone to the client, so it shows what it went with.')
+    await ok(app, save('v2'))
+    expect((await quote('v2')).clientShows).toBe('lines')
+    const history = (await app.inject({ url: '/api/history?limit=20' })).json() as { entries: { what: string }[] }
+    expect(history.entries.map((e) => e.what)).toContain('Chose that version 1 of the quote for Autumn Gala shows the client its lines without their price each')
+  })
+
   it('keeps what two people changed on one draft, each from what they had open (ADR 0113)', async () => {
     const { app, quote } = await gala()
     const a = line({ id: 'a' })

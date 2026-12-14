@@ -28,11 +28,19 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
-    version: '1.373.0',
+    version: '1.374.0',
     date: '2026-12-14',
     title: 'Quotes: copy staff in on every quote email, and a tidier Send',
     what: "When a quote is sent with something to look at, the things to check now sit in one amber box, a short row each that opens where it's put right, and Send anyway and Look first sit side by side at the same width. The words are shorter too, and the line above the PDF buttons says simply what sending does. When the client's name isn't known, a quote or damage email now opens with a plain \"Hi,\" rather than \"Hi there,\". And the office can now choose staff to copy in on every quote email, under Admin › Connections with the operations mailbox: each shows ticked in the email as it opens, and can be unticked to leave them off that one.",
     prs: [641],
+  },
+  {
+    version: '1.373.0',
+    date: '2026-12-14',
+    title: 'Quotes: choose what the client sees before it goes',
+    what: "The Client side of a draft quote has two new switches under \"What the client sees\": Line items, and Price each. With Line items off, the client is shown only each group's total, like Audio and what it comes to, with the discount, VAT and total as before. With the lines on, Price each off shows each line, how many and for how long, and what it comes to, without its price a day. Both start off on a new quote, and a new version starts as the one before. The PDF, the printed page and the client's link all follow them; you still see every line. A quote already sent stays as it went.",
+    prs: [642],
+    adrs: [295],
   },
   {
     version: '1.372.0',

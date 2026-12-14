@@ -82,9 +82,16 @@ export function GroupDiscount({ group, onApply, onCancel, refuse }: { group: str
 }
 
 /** "4 × €45.00 a day × 3 days", "12 × €55.00 a week × 1 week", "€150.00 once", with a line's discount after. */
-export function chargeWords(r: QuoteLine) {
+export function chargeWords(r: QuoteLine, prices = true) {
   // Given at no charge on purpose (audit of the quote flow, 8 November 2026, finding 1).
   if (r.included) return r.qty === 1 ? NO_CHARGE : `${r.qty}, ${NO_CHARGE.toLowerCase()}`
+  // Without its price each (ADR 0295): how many, for how long, and any discount, the amount saying what it comes to.
+  if (!prices) {
+    const less = r.discountPct ? `, less ${pctWord(r.discountPct)}` : ''
+    if (r.per === 'once') return `${r.qty === 1 ? 'Once' : `${r.qty}, once`}${less}`
+    if (r.rate === 'weekly') return `${r.qty} × ${r.days} week${r.days === 1 ? '' : 's'}${less}`
+    return `${r.qty} × ${daysWord(r.days)}${less}`
+  }
   const each = r.unitCents ? money(r.unitCents) : 'no price'
   const off = r.discountPct ? `, less ${pctWord(r.discountPct)}` : ''
   if (r.per === 'once') return `${r.qty === 1 ? '' : `${r.qty} × `}${each} once${off}`
