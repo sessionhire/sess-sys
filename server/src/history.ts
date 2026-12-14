@@ -125,6 +125,7 @@ export async function readHistory(q: Queryable, query: HistoryQuery = {}, rates 
       `SELECT id FROM quotes WHERE project_id = ${id}`,
       `SELECT id FROM job_steps WHERE project_id = ${id}`,
       `SELECT id FROM debriefs WHERE project_id = ${id}`,
+      `SELECT id FROM load_outs WHERE project_id = ${id}`,
       `SELECT id FROM tasks WHERE project_id = ${id}`,
       `SELECT id FROM consumable_uses WHERE project_id = ${id}`,
       `SELECT t.id FROM site_times t JOIN offers o ON o.id = t.offer_id JOIN crew_calls cc ON cc.id = o.call_id WHERE cc.project_id = ${id}`,

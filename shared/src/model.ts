@@ -29,6 +29,7 @@ import { SUPPLIER_ENTITY_NAMES, type SupplierEntities } from './suppliers.ts'
 import { DEBRIEF_ENTITY_NAMES, type DebriefEntities } from './debriefs.ts'
 import { TASK_ENTITY_NAMES, type TaskEntities } from './tasks.ts'
 import { SITE_TIME_ENTITY_NAMES, type SiteTimeEntities } from './site-times.ts'
+import { LOAD_OUT_ENTITY_NAMES, type LoadOutEntities } from './load-outs.ts'
 import { CONSUMABLE_ENTITY_NAMES, type ConsumableEntities } from './consumables.ts'
 import { SUBHIRE_ENTITY_NAMES, type SubhireEntities } from './subhire.ts'
 
@@ -65,6 +66,7 @@ export interface Entities
     DebriefEntities,
     TaskEntities,
     SiteTimeEntities,
+    LoadOutEntities,
     ConsumableEntities,
     SubhireEntities {}
 export type EntityName = keyof Entities
@@ -100,6 +102,7 @@ export const ENTITY_NAMES: readonly EntityName[] = [
   ...DEBRIEF_ENTITY_NAMES,
   ...TASK_ENTITY_NAMES,
   ...SITE_TIME_ENTITY_NAMES,
+  ...LOAD_OUT_ENTITY_NAMES,
   ...CONSUMABLE_ENTITY_NAMES,
   ...SUBHIRE_ENTITY_NAMES,
 ]

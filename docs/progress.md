@@ -3,6 +3,14 @@
 Newest first. Each entry says what changed, what was checked, and what is
 waiting on someone.
 
+## 14 December 2026: the load-out is checked on the crew chief's link
+
+Whoever ran the day checks the van against the job's kit before it leaves the venue, on their own link
+([ADR 0302](adr/0302-the-load-out-is-checked-on-the-crew-chiefs-link.md)): every line ticked or given
+how many aren't on the van, what isn't reported missing from the job, and the check kept with their
+name and shown over Coming back. Sixth and last step of the missing-kit plan. Checked: the link page
+and Coming back on a phone in a browser, with the link's server tests. Not tried at a real load-out.
+
 ## 14 December 2026: warehouse losses are recorded
 
 Kit lost in the warehouse now leaves a record

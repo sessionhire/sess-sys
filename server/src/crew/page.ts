@@ -173,6 +173,8 @@ export interface PageData {
   photos?: readonly { offerId: string; job: string; until: string }[]
   /** "How it went" (ADR 0257, step 3), drawn by debrief-page.ts: the jobs they ran the day on that are over, to say how they went. */
   debriefs?: string
+  /** Jobs whose van they can check at the load-out (ADR 0302). */
+  loadOuts?: string
   /** "On site today" (ADR 0284), drawn by site-time-page.ts: their bookings today, to say when they got there and left. */
   hours?: string
   /** "Your tasks" (ADR 0290), drawn by tasks-page.ts: what the office planned for them, with Done on each. */
@@ -1191,6 +1193,7 @@ ${d.demo ? `<p class="demo-bar" role="note"><span>Seeing it as <b>a freelancer</
 
   ${d.hours ?? ''}
   ${d.tasks ?? ''}
+  ${d.loadOuts ?? ''}
   ${d.debriefs ?? ''}
   ${workDone(d, past)}
   ${photosBlock(d)}
@@ -1417,7 +1420,7 @@ button:not(.yes,.no):active,a.button:not(.yes):active{background-image:linear-gr
 footer{display:grid;gap:8px;font-size:${sized(dsText.touch.caption.size)};color:var(--muted);border-top:1px solid var(--line);padding-top:16px}
 .sheet-link{font-weight:600;padding:12px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);text-decoration:none}
 /* Debriefs on the link (ADR 0257, step 3): a job they ran the day on, its days under its name. */
-#tasks .link-task{margin-bottom:12px}#tasks .link-task p{margin:0 0 8px}#tasks .link-task small{display:block;color:var(--muted)}#hours .site-day{margin-bottom:12px}#hours .site-day p{margin:0 0 8px}#hours .site-day small{display:block;color:var(--muted)}#debriefs .sheet-link{display:block;margin-bottom:8px}#debriefs .sheet-link small{display:block;font-weight:400;color:var(--muted)}#debriefs .sheet-link small.inline{display:inline}
+#tasks .link-task{margin-bottom:12px}#tasks .link-task p{margin:0 0 8px}#tasks .link-task small{display:block;color:var(--muted)}#hours .site-day{margin-bottom:12px}#hours .site-day p{margin:0 0 8px}#hours .site-day small{display:block;color:var(--muted)}#loadouts .sheet-link{display:block;margin-bottom:8px}#loadouts .sheet-link small{display:block;font-weight:400;color:var(--muted)}#loadouts .sheet-link small.inline{display:inline}#debriefs .sheet-link{display:block;margin-bottom:8px}#debriefs .sheet-link small{display:block;font-weight:400;color:var(--muted)}#debriefs .sheet-link small.inline{display:inline}
 .me details{border:1px solid var(--line);border-radius:12px;background:var(--panel);padding:4px 16px}.me details[open]{padding-bottom:16px}
 .me summary{padding:12px 0;list-style-position:inside}.me dl.pay-facts{display:grid;gap:4px;margin:8px 0}.me dl.pay-facts div{display:flex;gap:8px;flex-wrap:wrap}.me dl.pay-facts dt{color:var(--muted);min-width:9em}.me dl.pay-facts dd{margin:0;font-variant-numeric:tabular-nums}.me form.remove{margin-top:12px}.me summary h2{display:inline;margin:0}.me form{margin-top:4px}
 .ts-list{list-style:none;margin:0;padding:0;display:grid;gap:8px}

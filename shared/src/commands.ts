@@ -30,6 +30,7 @@ import { supplierCommandSchemas } from './suppliers.ts'
 import { debriefCommandSchemas } from './debriefs.ts'
 import { taskCommandSchemas } from './tasks.ts'
 import { siteTimeCommandSchemas } from './site-times.ts'
+import { loadOutCommandSchemas } from './load-outs.ts'
 import { consumableCommandSchemas } from './consumables.ts'
 import { subhireCommandSchemas } from './subhire.ts'
 import { purchaseCommandSchemas } from './purchases.ts'
@@ -80,6 +81,7 @@ export const commandSchemas = {
   ...debriefCommandSchemas,
   ...taskCommandSchemas,
   ...siteTimeCommandSchemas,
+  ...loadOutCommandSchemas,
   ...consumableCommandSchemas,
   ...subhireCommandSchemas,
 } as const
