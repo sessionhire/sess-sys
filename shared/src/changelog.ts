@@ -32,7 +32,7 @@ export const CHANGELOG: readonly Release[] = [
     date: '2026-12-14',
     title: 'Nightly backups work again',
     what: "The nightly backup had failed every night since 13 December. Each backup is proved by putting it back into a scratch copy and checking every table comes back the same, and the settings came back with their details in a different order, though nothing in them was lost or changed. The check now reads them back in the order they were saved, so the backups pass again, and the backups made before still restore.",
-    prs: [0],
+    prs: [639],
   },
   {
     version: '1.370.0',
