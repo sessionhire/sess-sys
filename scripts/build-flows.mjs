@@ -228,7 +228,7 @@ function component({ headTag, page = '', review = false }) {
     <ul class="fc-sw" id="fc-switches"></ul>
   </div>
   <div class="fc-sec" id="fc-fixes-sec">
-    <header><${headTag}>Broken and weak flows, most important first</${headTag}><p>${count('broken')} broken, ${count('weak')} that need work, three that wait on something else, and ${count('done')} fixed or settled since the review, each saying what was done. Next is 2, chasing missing kit, from Track down missing kit.</p></header>
+    <header><${headTag}>Broken and weak flows, most important first</${headTag}><p>${count('broken')} broken, ${count('weak')} that need work, three that wait on something else, and ${count('done')} fixed or settled since the review, each saying what was done.</p></header>
     <ol class="fc-fx" id="fc-fixes"></ol>
   </div>
 </div>
@@ -286,7 +286,7 @@ writeFileSync(join(root, 'docs/flows/index.html'), pageOf({
 writeFileSync(join(root, 'docs/flows/review.html'), pageOf({
   title: 'Session Hire flows review',
   h1: 'Where the routes through Session Hire break, and what to do first',
-  lede: `No broken routes and ${count('weak')} that need work, found by walking every process at app ${META.version} against what live holds today. <b>Next is chasing missing kit</b>, the next step of the missing kit plan. ${count('done')} found here are fixed since, each marked with what was done. The charts the findings sit on follow below.`,
+  lede: `No broken routes and ${count('weak')} that need work, found by walking every process at app ${META.version} against what live holds today. ${count('done')} found here are fixed since, each marked with what was done. The charts the findings sit on follow below.`,
   review: true,
 }))
 

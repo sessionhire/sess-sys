@@ -10,7 +10,7 @@
 // 13 November 2026; `f` points at a finding.
 
 export const META = {
-  version: '1.378.0',
+  version: '1.379.0',
   date: '14 December 2026',
   since: '13 November 2026 (1.188.0)',
   // Read from the live database, read-only, on 14 December 2026.
@@ -303,10 +303,10 @@ export const FINDINGS = [
     code: 'shared/src/sync/pick-view.ts (stillOut counts only kit out); shared/src/steps.ts SETTLED_AFTER_DAYS',
   },
   {
-    n: 2, s: 'weak', t: 'Missing kit is never chased',
+    n: 2, s: 'done', t: 'Missing kit is never chased',
     where: 'Coming back › Missing; a freelancer’s Tell the warehouse',
     why: 'A missing report shows under repairs and as a Find task, but nobody is told, it has no value, and it never ends. A report from a freelancer’s link is not tied to the job, so it never reaches that job’s damage and loss statement.',
-    fix: 'Part of the same plan: a Missing list, found or charge or write off, and the link’s report tied to its job.',
+    fix: 'Fixed in 1.378.0: a missing report reaches the bell of the office, directors, the warehouse head and whoever has the job’s Back in, with what it costs to replace; its Find task is due a week on and shows late after.',
     code: 'server/src/crew (link fault report has no job)',
   },
   {
@@ -319,33 +319,33 @@ export const FINDINGS = [
     n: 4, s: 'done', t: 'The damage statement can’t be emailed while quotes can',
     where: 'Job › Kit › Damage and loss',
     why: 'Quote email is on in live but the statement’s email is off, so the office downloads the PDF and sends it from their own mail, and the app doesn’t know it went.',
-    fix: 'Fixed in 1.378.0: Sent another way beside Download, with when and by whom. The statement’s email stays off.',
+    fix: 'Fixed in 1.379.0: Sent another way beside Download, with when and by whom. The statement’s email stays off.',
   },
   {
     n: 5, s: 'done', t: 'A client can only say yes on their link',
     where: 'The client’s quote link',
     why: 'The link takes a yes with a PO number. A client who wants changes or to say no has to email or ring, and the office types it in. The reply is caught by the mailbox, but the link itself is a dead end for anything but yes.',
-    fix: 'Fixed in 1.378.0: Ask for changes on the link, kept on the version in their words, on the quoting step owner’s bell and on To do as Amend the quote until a new version goes.',
+    fix: 'Fixed in 1.379.0: Ask for changes on the link, kept on the version in their words, on the quoting step owner’s bell and on To do as Amend the quote until a new version goes.',
     code: 'server/src/finance/accept-routes.ts',
   },
   {
     n: 6, s: 'done', t: 'How it went is easy to skip',
     where: 'Job page after the show; crew chief’s link',
     why: 'The three questions wait on the job page and the crew chief’s link, but they are not on anyone’s To do and nobody is prompted, so Last time here fills only when someone remembers.',
-    fix: 'Fixed in 1.378.0: Say how it went is on To do for whoever ran the show or was booked on it, for two days, until they say.',
+    fix: 'Fixed in 1.379.0: Say how it went is on To do for whoever ran the show or was booked on it, for two days, until they say.',
     code: 'shared/src/sync/todo.ts (no debrief rows)',
   },
   {
     n: 7, s: 'done', t: 'Hours on site are kept but go nowhere',
     where: 'Job › Crew › Hours on site',
     why: 'Crew press I’m here and Finished and long days are picked out, but the hours don’t reach Money › Owed or a timesheet (timesheets are off), so overtime is seen and then lost.',
-    fix: 'Fixed in 1.378.0: Money › Owed shows each freelancer’s hours on site over 45 days, with days over twelve hours and time past the planned finish.',
+    fix: 'Fixed in 1.379.0: Money › Owed shows each freelancer’s hours on site over 45 days, with days over twelve hours and time past the planned finish.',
   },
   {
     n: 8, s: 'done', t: 'Staff crew aren’t told of a new offer on their phone',
     where: 'Staff offers; phone notifications',
     why: 'Phone notifications cover a stage or a task given to someone, not a crew offer. A staff member sees an offer only when they open Home, or in the Google invite.',
-    fix: 'Fixed in 1.378.0: an offer goes to their phone as Offered, once its Undo wait is over, through the same switch.',
+    fix: 'Fixed in 1.379.0: an offer goes to their phone as Offered, once its Undo wait is over, through the same switch.',
     code: 'server/src/push/sender.ts',
   },
   {
@@ -370,6 +370,6 @@ export const FINDINGS = [
     n: 12, s: 'done', t: 'Leave asked in December for January shows the wrong year',
     where: 'You › Leave',
     why: 'After a request for January made in December, the page says it is under My requests while showing this year’s list, where it isn’t.',
-    fix: 'Fixed in 1.378.0: the page moves to the year of the request just made.',
+    fix: 'Fixed in 1.379.0: the page moves to the year of the request just made.',
   },
 ]

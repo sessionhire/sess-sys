@@ -3,6 +3,14 @@
 Newest first. Each entry says what changed, what was checked, and what is
 waiting on someone.
 
+## 14 December 2026: missing kit is chased
+
+Kit reported missing now reaches the people who decide on it
+([ADR 0299](adr/0299-missing-kit-is-chased.md)): a line in the bell with the job and what it would
+cost, a task due in a week and late after, its worth on Repairs, and a freelancer's report from
+their link tied to the job it was on. Fourth step of the missing-kit plan (the third, closing the
+pick going out, is still to do). Checked: the notice, link and to-do tests, and Repairs in a browser.
+
 ## 14 December 2026: a check back is finished by a person
 
 Coming back now ends with Finish check back, which puts a name and a day to it

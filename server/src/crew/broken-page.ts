@@ -18,6 +18,11 @@ export interface BrokenPage {
   flash?: { ok: boolean; text: string; field?: 'number' | 'product' }
   /** What a refused report typed (rule 11), drawn back into the form. */
   kept?: URLSearchParams
+  /**
+   * The jobs of theirs it could be from (ADR 0299), the likeliest first: a report with a job reaches that job, its check back
+   * and its damage statement. None when they've been on no job lately, and the question isn't asked.
+   */
+  jobs?: { id: string; name: string; when: string }[]
 }
 
 export function renderBroken(d: BrokenPage): string {
@@ -27,6 +32,9 @@ export function renderBroken(d: BrokenPage): string {
   // A refused report is drawn again with what was typed, and the page lands on what the refusal is about (rule 11).
   const wrong = (name: 'number' | 'product') => (d.flash && !d.flash.ok && d.flash.field === name ? `${name}-error` : undefined)
   const [number, product] = [wrong('number'), wrong('product')]
+  const jobs = d.jobs ?? []
+  // The likeliest job is chosen already (the one they're on, or just off): most reports are from it. What they chose stays on a refusal.
+  const chosen = k?.has('job') ? k.get('job') : jobs[0]?.id
   return `<!doctype html>
 <html lang="en-IE">
 <head>
@@ -54,6 +62,11 @@ ${STATUS_BAR}
         <label class="pick"><input type="radio" name="kind" value="damaged"${kind === 'damaged' ? ' checked' : ''}> It's damaged</label>
         <label class="pick"><input type="radio" name="kind" value="missing"${kind === 'missing' ? ' checked' : ''}> It's missing</label>
       </fieldset>
+      ${
+        jobs.length
+          ? `<label>Which job was it on <select name="job">${jobs.map((j) => `<option value="${h(j.id)}"${j.id === chosen ? ' selected' : ''}>${h(j.name)}, ${h(j.when)}</option>`).join('')}<option value=""${chosen ? '' : ' selected'}>Not on a job</option></select></label>`
+          : ''
+      }
       <label class="pick"><input type="checkbox" name="usable" value="yes"${usable ? ' checked' : ''}> Damaged, but it still works</label>
       <label>What happened (optional) <textarea name="note" rows="3" maxlength="1500" placeholder="e.g. Crackles when the cable moves">${h(k?.get('note'))}</textarea></label>
       <button class="yes">Tell the warehouse</button>

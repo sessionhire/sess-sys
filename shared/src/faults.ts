@@ -35,6 +35,19 @@ export const OUTCOMES_FOR: Record<FaultKind, readonly FaultOutcome[]> = {
   missing: ['found', 'written-off'],
 }
 
+/**
+ * Missing kit is found or written off within this many days of the report (ADR 0299): its task on the to-do list is due
+ * then, and late after, so a loss doesn't sit open with nobody deciding.
+ */
+export const MISSING_DECIDE_DAYS = 7
+
+/** "about €240 to replace", from the product's value and how many; undefined when the product has no value. */
+export function worthToReplace(valueCents: number | null | undefined, qty: number): string | undefined {
+  if (valueCents === null || valueCents === undefined || valueCents <= 0) return undefined
+  const cents = valueCents * qty
+  return `about €${(cents / 100).toLocaleString('en-IE', { minimumFractionDigits: cents % 100 === 0 ? 0 : 2, maximumFractionDigits: 2 })} to replace`
+}
+
 export interface Fault {
   id: string
   kind: FaultKind

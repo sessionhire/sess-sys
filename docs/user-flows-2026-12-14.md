@@ -1,6 +1,6 @@
 # User flows, 14 December 2026: every process by who does it
 
-Every common route through Session Hire at app 1.378.0, drawn as swimlane charts in the Blueprint's Flow charts section and on its own page (built from `docs/flows/data.mjs` by `scripts/build-flows.mjs`). It replaces the map of 13 November 2026 (1.188.0), all of whose gaps were fixed. What is on in live was read from the live database, read-only, on 14 December 2026.
+Every common route through Session Hire at app 1.379.0, drawn as swimlane charts in the Blueprint's Flow charts section and on its own page (built from `docs/flows/data.mjs` by `scripts/build-flows.mjs`). It replaces the map of 13 November 2026 (1.188.0), all of whose gaps were fixed. What is on in live was read from the live database, read-only, on 14 December 2026.
 
 Who: **C** The client, **O** Office and directors, **H** Heads of department, **W** Warehouse, **S** Staff crew, **F** Freelancers, **X** Suppliers we hire from, **A** The app by itself. A step marked *new* came in since the last map.
 
@@ -310,11 +310,11 @@ Nothing here has been changed.
 
 Done: Fixed in 1.377.0: Finish check back with a name and the day, once every line is answered; a job with kit stays in Back until someone finishes it. (`shared/src/sync/pick-view.ts (stillOut counts only kit out); shared/src/steps.ts SETTLED_AFTER_DAYS`)
 
-### 2. Missing kit is never chased (Needs work)
+### 2. Missing kit is never chased (Fixed since the review)
 
 *Coming back › Missing; a freelancer’s Tell the warehouse.* A missing report shows under repairs and as a Find task, but nobody is told, it has no value, and it never ends. A report from a freelancer’s link is not tied to the job, so it never reaches that job’s damage and loss statement.
 
-First move: Part of the same plan: a Missing list, found or charge or write off, and the link’s report tied to its job. (`server/src/crew (link fault report has no job)`)
+Done: Fixed in 1.378.0: a missing report reaches the bell of the office, directors, the warehouse head and whoever has the job’s Back in, with what it costs to replace; its Find task is due a week on and shows late after. (`server/src/crew (link fault report has no job)`)
 
 ### 3. Ways of reaching people are on in live before launch (Fixed since the review)
 
@@ -326,31 +326,31 @@ Done: Settled: Colly kept them all on by choice on 14 December. Nothing to build
 
 *Job › Kit › Damage and loss.* Quote email is on in live but the statement’s email is off, so the office downloads the PDF and sends it from their own mail, and the app doesn’t know it went.
 
-Done: Fixed in 1.378.0: Sent another way beside Download, with when and by whom. The statement’s email stays off.
+Done: Fixed in 1.379.0: Sent another way beside Download, with when and by whom. The statement’s email stays off.
 
 ### 5. A client can only say yes on their link (Fixed since the review)
 
 *The client’s quote link.* The link takes a yes with a PO number. A client who wants changes or to say no has to email or ring, and the office types it in. The reply is caught by the mailbox, but the link itself is a dead end for anything but yes.
 
-Done: Fixed in 1.378.0: Ask for changes on the link, kept on the version in their words, on the quoting step owner’s bell and on To do as Amend the quote until a new version goes. (`server/src/finance/accept-routes.ts`)
+Done: Fixed in 1.379.0: Ask for changes on the link, kept on the version in their words, on the quoting step owner’s bell and on To do as Amend the quote until a new version goes. (`server/src/finance/accept-routes.ts`)
 
 ### 6. How it went is easy to skip (Fixed since the review)
 
 *Job page after the show; crew chief’s link.* The three questions wait on the job page and the crew chief’s link, but they are not on anyone’s To do and nobody is prompted, so Last time here fills only when someone remembers.
 
-Done: Fixed in 1.378.0: Say how it went is on To do for whoever ran the show or was booked on it, for two days, until they say. (`shared/src/sync/todo.ts (no debrief rows)`)
+Done: Fixed in 1.379.0: Say how it went is on To do for whoever ran the show or was booked on it, for two days, until they say. (`shared/src/sync/todo.ts (no debrief rows)`)
 
 ### 7. Hours on site are kept but go nowhere (Fixed since the review)
 
 *Job › Crew › Hours on site.* Crew press I’m here and Finished and long days are picked out, but the hours don’t reach Money › Owed or a timesheet (timesheets are off), so overtime is seen and then lost.
 
-Done: Fixed in 1.378.0: Money › Owed shows each freelancer’s hours on site over 45 days, with days over twelve hours and time past the planned finish.
+Done: Fixed in 1.379.0: Money › Owed shows each freelancer’s hours on site over 45 days, with days over twelve hours and time past the planned finish.
 
 ### 8. Staff crew aren’t told of a new offer on their phone (Fixed since the review)
 
 *Staff offers; phone notifications.* Phone notifications cover a stage or a task given to someone, not a crew offer. A staff member sees an offer only when they open Home, or in the Google invite.
 
-Done: Fixed in 1.378.0: an offer goes to their phone as Offered, once its Undo wait is over, through the same switch. (`server/src/push/sender.ts`)
+Done: Fixed in 1.379.0: an offer goes to their phone as Offered, once its Undo wait is over, through the same switch. (`server/src/push/sender.ts`)
 
 ### 9. Money stops at the accepted quote (Paused)
 
@@ -374,4 +374,4 @@ First move: Already planned.
 
 *You › Leave.* After a request for January made in December, the page says it is under My requests while showing this year’s list, where it isn’t.
 
-Done: Fixed in 1.378.0: the page moves to the year of the request just made.
+Done: Fixed in 1.379.0: the page moves to the year of the request just made.
