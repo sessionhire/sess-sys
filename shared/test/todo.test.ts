@@ -353,4 +353,49 @@ describe('the to-do list', () => {
     expect(readsTaskOf(readingFor('crew', { personId: 'dara' }), { ...gone, dismissedAt: null })).toBe(false)
     expect(readsTaskOf(readingFor('freelancer', { personId: 'dara' }), gone)).toBe(false)
   })
+
+  it('raises tasks from what was asked to buy, kit hired in and vans booked on jobs (ADR 0293)', async () => {
+    const { server, phone } = await company()
+    const me = phone.view().crew.people.find((p) => p.id === 'ana')
+    const rows = (can: (a: string) => boolean = () => true, who = me) => todoRows(phone.view(), today, { me: who, can }, NOW.getTime())
+    const ids = (starts: string, can?: (a: string) => boolean, who = me) => rows(can, who).filter((r) => r.id.startsWith(starts)).map((r) => r.id)
+
+    // Asked for: to decide; agreed: to order; ordered: nobody's task.
+    await phone.mutate('purchase.ask', { id: 'nl4', title: 'NL4 connectors', details: '20 of them', link: '', department: null, by: 'cian' })
+    expect(rows().find((r) => r.id === 'buy.nl4.asked')).toMatchObject({ title: 'Decide on buying NL4 connectors', about: 'buying', line: 'Cian Daly asked', band: 'whenever', href: '#stock/buy' })
+    await phone.mutate('purchase.status', { id: 'nl4', status: 'agreed', notes: '' })
+    expect(ids('buy.')).toEqual(['buy.nl4.agreed'])
+    expect(rows().find((r) => r.id === 'buy.nl4.agreed')).toMatchObject({ title: 'Order NL4 connectors', why: 'Agreed, not ordered yet' })
+    // Only whoever can say where a purchase is at is offered it.
+    expect(ids('buy.', (a) => a === 'steps')).toEqual([])
+    await phone.mutate('purchase.status', { id: 'nl4', status: 'ordered', notes: '' })
+    expect(ids('buy.')).toEqual([])
+
+    // Kit hired in for a job out the day after tomorrow, with nothing ordered: to order, wanted before the kit is due.
+    const model: Model = { ...PLAIN_PRODUCT, aliases: [], id: 'wash', name: 'Wash light', department: 'lighting', category: '', tracking: 'bulk', isCase: false, valueCents: null, notes: '', patMonths: null, liftingMonths: null, mistake: false }
+    server.give('model', model)
+    server.give('kitLine', { id: 'tay-wash', projectId: 'tay', phaseId: null, modelId: 'wash', qty: 6, subhireQty: 6, supplier: 'PSI Lights', notes: '' })
+    await phone.sync()
+    const hire = rows().find((r) => r.id.startsWith('hire.'))
+    expect(hire).toMatchObject({ id: 'hire.tay.psi-lights.order', title: 'Order the hire from PSI Lights for Tay Launch', about: 'buying', line: '1 product', neededBy: day(-1), stops: false, href: '#jobs/tay/kit' })
+    expect(ids('hire.', (a) => a === 'steps')).toEqual([])
+
+    // A van on that job with no driver: a driver to find, wanted the day before it goes.
+    await phone.mutate('vehicle.save', { id: 'luton', name: 'The Luton', registration: '', kind: 'van', seats: 3, payloadKg: null, notes: '', checks: {} })
+    await phone.mutate('vehicleBooking.add', { id: 'run', vehicleId: 'luton', projectId: 'tay', phaseId: null, start: day(2), end: day(2), driverId: null, notes: '', override: false })
+    expect(ids('van.')).toEqual(['van.run.driver'])
+    expect(rows().find((r) => r.id === 'van.run.driver')).toMatchObject({ title: 'Find a driver for The Luton on Tay Launch', about: 'vans', neededBy: day(1), ownerId: null })
+    // With a driver, the run is theirs, on the day it goes; someone else on staff crew isn't shown it, they are.
+    await phone.mutate('vehicleBooking.update', { id: 'run', driverId: 'cian' })
+    expect(ids('van.')).toEqual(['van.run.drive'])
+    expect(rows().find((r) => r.id === 'van.run.drive')).toMatchObject({ title: 'Drive The Luton for Tay Launch', ownerId: 'cian', neededBy: day(2) })
+    const cian = phone.view().crew.people.find((p) => p.id === 'cian')
+    expect(ids('van.', (a) => a === 'steps')).toEqual([])
+    expect(ids('van.', (a) => a === 'steps', cian)).toEqual(['van.run.drive'])
+    // Given to someone else, it's theirs; dismissed, it's gone.
+    await phone.mutate('task.give', { id: 'van.run.drive', ownerId: 'ana', said: 'Drive The Luton for Tay Launch', by: 'ana' })
+    expect(rows().find((r) => r.id === 'van.run.drive')).toMatchObject({ ownerId: 'ana' })
+    await phone.mutate('task.dismiss', { id: 'van.run.drive', dismissed: true, by: 'ana' })
+    expect(ids('van.')).toEqual([])
+  })
 })

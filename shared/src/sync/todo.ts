@@ -16,7 +16,8 @@ import type { StepView } from './steps-view.ts'
 import type { TaskView } from './tasks-view.ts'
 import { todoHref } from '../assistant.ts'
 import type { TaskRaised } from '../tasks.ts'
-import { kindMinutes, type TimeKindKey } from '../task-times.ts'
+import { kindMinutes, minutesWords, type TimeKindKey } from '../task-times.ts'
+import { subhireRows } from './subhire-view.ts'
 
 /**
  * The shared to-do list (ADR 0286): everything the app knows wants doing,
@@ -45,7 +46,7 @@ export type TodoBand = (typeof TODO_BANDS)[number]
 export const TODO_BAND_LABELS: Record<TodoBand, string> = { late: 'Late', today: 'Today', tomorrow: 'Tomorrow', week: 'This week', later: 'Later', whenever: 'Whenever' }
 
 /** What a row is about, for the list's filter. */
-export const TODO_ABOUT = ['jobs', 'crew', 'warehouse', 'tests', 'vans', 'written', 'claude'] as const
+export const TODO_ABOUT = ['jobs', 'crew', 'warehouse', 'tests', 'vans', 'buying', 'written', 'claude'] as const
 export type TodoAbout = (typeof TODO_ABOUT)[number]
 export const TODO_ABOUT_LABELS: Record<TodoAbout, string> = {
   jobs: 'Jobs and quotes',
@@ -53,6 +54,7 @@ export const TODO_ABOUT_LABELS: Record<TodoAbout, string> = {
   warehouse: 'Warehouse',
   tests: 'Tests and certificates',
   vans: 'Vehicles',
+  buying: 'Buying and hiring in',
   written: 'Written by someone',
   claude: 'Raised by Claude',
 }
@@ -482,8 +484,84 @@ export function todoRows(view: View, today: string, { me, can, dismissed = false
       })
   }
 
+  // What's been asked for to buy (ADR 0077, ADR 0293): one waiting for a decision, and one agreed and not yet ordered.
+  // Ordered, it's on its way and nobody's task until it arrives.
+  if (can('stock')) {
+    for (const p of view.purchases.open) {
+      const votes = p.voterIds.size
+      add({
+        id: `buy.${idPart(p.id)}.${p.status}`,
+        time: 'buy',
+        from: 'auto',
+        about: 'buying',
+        title: p.status === 'agreed' ? `Order ${p.title}` : `Decide on buying ${p.title}`,
+        line: [`${p.askerName} asked`, votes > 0 ? plural(votes, 'vote') : '', p.department ?? ''].filter(Boolean).join(' · '),
+        why: p.status === 'agreed' ? 'Agreed, not ordered yet' : `Asked ${dayLabel(p.askedOn, today)}`,
+        href: '#stock/buy',
+        neededBy: null,
+      })
+    }
+  }
+
+  // Kit hired in (ADR 0256, ADR 0293): each thing still to do about a job's hire from one supplier, with its day worked
+  // back from the day the kit is due. With us and out with the job are nobody's task.
+  if (can('kit')) {
+    for (const r of subhireRows(view.subhire, view.jobs, today)) {
+      if (r.phase === 'here' || r.phase === 'out' || r.phase === 'done') continue
+      const what = r.job ? `for ${r.job.name}` : 'over several shows'
+      const day = r.due ? dayLabel(r.due, today) : ''
+      const words: Record<'order' | 'confirm' | 'in' | 'back', { title: string; why: string; before: number }> = {
+        order: { title: `Order the hire from ${r.s.name} ${what}`, why: day ? `Due in ${day}` : '', before: 3 },
+        confirm: { title: `Get ${r.s.name} to confirm the hire ${what}`, why: day ? `Due in ${day}` : '', before: 2 },
+        in: { title: `Book in the hire from ${r.s.name} ${what}`, why: day ? `Due in ${day}` : '', before: 0 },
+        back: { title: `Send ${r.s.name}'s kit back`, why: day ? `Due back ${day}` : '', before: 0 },
+      }
+      const w = words[r.phase]
+      add({
+        id: `hire.${idPart(r.s.order?.id ?? r.job?.id ?? 'long')}.${idPart(r.s.key)}.${r.phase}`,
+        time: 'hire',
+        from: 'auto',
+        about: 'buying',
+        title: w.title,
+        line: r.phase === 'back' && r.job ? `From ${r.job.name}` : plural(r.s.order?.lines.length ?? r.s.wanted.length, 'product'),
+        why: w.why,
+        href: r.job ? `#jobs/${encodeURIComponent(r.job.id)}/kit` : '#stock/subhire',
+        job: r.job,
+        neededBy: r.due ? addDays(r.due, -w.before) : null,
+        // Not ordered with the kit due in a day or two keeps the job from going out whole.
+        stops: (r.phase === 'order' || r.phase === 'confirm') && !!r.due && r.due <= addDays(today, 1) && r.job?.status === 'confirmed',
+      })
+    }
+  }
+
+  // Vans booked on jobs (ADR 0047, ADR 0293): a booking with no driver, one that can't go as it stands, and the run itself,
+  // which is its driver's until someone gives it to another. A driver sees their own run whatever else they can change.
+  for (const b of view.vehicles.bookings) {
+    if (b.hold === 'none' || !b.vehicle || !b.job || b.end < today) continue
+    const mine = !!me && b.driverId === me.id
+    if (!can('kit') && !mine) continue
+    const van = b.vehicle.name
+    const leaves = b.road.leaves ? `Leaves ${b.road.leaves.day === today ? 'today' : dayLabel(b.road.leaves.day, today)} at ${b.road.leaves.time}` : `Out ${b.start === today ? 'today' : dayLabel(b.start, today)}`
+    const href = `#jobs/${encodeURIComponent(b.job.id)}/kit`
+    const before = addDays(b.road.start, -1) < today ? today : addDays(b.road.start, -1)
+    const bad = b.problems.filter((p) => p.tone === 'bad')
+    if (can('kit') && bad.length)
+      add({ id: `van.${idPart(b.id)}.sort`, time: 'van', from: 'auto', about: 'vans', title: `Sort out ${van} for ${b.job.name}`, line: bad[0]!.text, why: leaves, href, job: b.job, neededBy: before, stops: b.hold === 'held' })
+    if (can('kit') && !b.driverId)
+      add({ id: `van.${idPart(b.id)}.driver`, time: 'van', from: 'auto', about: 'vans', title: `Find a driver for ${van} on ${b.job.name}`, line: '', why: leaves, href, job: b.job, neededBy: before })
+    // The run is a task until the day it goes out has passed.
+    if (b.driverId && b.road.start >= today) {
+      const id = `van.${idPart(b.id)}.drive`
+      const given = view.tasks.byId(id)?.ownerId
+      add({ id, time: 'drive', from: 'auto', about: 'vans', title: `Drive ${van} for ${b.job.name}`, line: b.road.minutes ? `${minutesWords(b.road.minutes)} each way` : '', why: leaves, href, job: b.job, neededBy: b.road.start, ownerId: given ?? b.driverId })
+    }
+  }
+
   return rows.sort(byNeed)
 }
+
+/** A record's id as a part of a worked-out task's id, which takes letters, digits, `_`, `:` and `-`. */
+const idPart = (id: string) => id.replace(/[^A-Za-z0-9_:-]/g, '-')
 
 const BAND_ORDER: Record<TodoBand, number> = { late: 0, today: 1, tomorrow: 2, week: 3, later: 4, whenever: 5 }
 
