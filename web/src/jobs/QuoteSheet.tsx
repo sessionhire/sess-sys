@@ -35,6 +35,9 @@ import {
   validUntil,
   type QuoteSettings,
   quoteContact,
+  clientShowsOf,
+  pricesInWords,
+  type ClientShows,
 } from '@sh/shared'
 import { logoOf } from '../Picture.tsx'
 import { Fragment, useState } from 'react'
@@ -49,13 +52,20 @@ import { chargeWords } from './QuoteLine.tsx'
 
 const KIND_WORDS: Record<LineKind, string> = { kit: 'Kit', crew: 'Crew', other: 'Other' }
 
-export function Lines({ lines }: { lines: readonly QuoteLine[] }) {
+/**
+ * A quote's lines as the client is shown them (ADR 0295): each line with its price, each line with what it comes to alone
+ * (`lines`), or each group's total alone (`totals`). Everything unless told.
+ */
+export function Lines({ lines, shows = 'prices' }: { lines: readonly QuoteLine[]; shows?: ClientShows }) {
   // A package's kit (ADR 0116) is folded under its line on screen, a press away, and printed under it on paper.
   const [shown, setShown] = useState<ReadonlySet<string>>(() => new Set())
   if (!lines.length) return <Empty>No lines.</Empty>
+  if (shows === 'totals') return <GroupTotals lines={lines} />
+  // Each line's own price, or only what it comes to (Colly, 14 December 2026: "the unit cost").
+  const prices = shows === 'prices'
   // A Discount column before the amount only when a line has a discount of its own (Colly, 26 November 2026), as the PDF has it.
   const discounts = anyLineDiscount(lines)
-  const cols = discounts ? 7 : 6
+  const cols = (discounts ? 7 : 6) - (prices ? 0 : 1)
   const discountCell = (l: QuoteLine) => {
     if (!discounts) return null
     const off = lineDiscountCents(l)
@@ -84,7 +94,11 @@ export function Lines({ lines }: { lines: readonly QuoteLine[] }) {
             <th scope="col">What</th>
             <th scope="col" className="n">How many</th>
             <th scope="col" className="n">Days</th>
-            <th scope="col" className="n">Price</th>
+            {prices && (
+              <th scope="col" className="n">
+                Price
+              </th>
+            )}
             <th scope="col" className="n">VAT</th>
             {discounts && <th scope="col" className="n">Discount</th>}
             <th scope="col" className="n">Amount</th>
@@ -121,7 +135,7 @@ export function Lines({ lines }: { lines: readonly QuoteLine[] }) {
                       )}
                       {/* On a phone the four middle columns fold into this line under the name, so the amount stays in sight (audit, 5 November 2026, finding 59). */}
                       <small className="line-sum">
-                        {byKit ? 'Its kit, priced below' : chargeWords(l)} · VAT{"\u00a0"}{VAT_LABELS[l.vat]}
+                        {byKit ? (prices ? 'Its kit, priced below' : 'Its kit, below') : chargeWords(l, prices)} · VAT{"\u00a0"}{VAT_LABELS[l.vat]}
                       </small>
                       {under.length > 0 && (
                         <button type="button" className="link quiet set-toggle" aria-expanded={open} onClick={() => toggle(l.id)}>
@@ -132,8 +146,8 @@ export function Lines({ lines }: { lines: readonly QuoteLine[] }) {
                     </td>
                     <td className="n">{l.qty}</td>
                     <td className="n">{byKit ? '' : l.per === 'once' ? '' : l.rate === 'weekly' ? `${l.days} wk` : l.days.toLocaleString('en-IE')}</td>
-                    <td className="n">{byKit || l.included ? '' : `${money(l.unitCents)} ${priceWords(l)}`}</td>
-                    <td className="n">{VAT_LABELS[l.vat]}</td>
+                    {prices && <td className="n">{byKit || l.included ? '' : `${money(l.unitCents)} ${priceWords(l)}`}</td>}
+                    <td className="n vat">{VAT_LABELS[l.vat]}</td>
                     {discountCell(l)}
                     <td className="n">{l.included && !under.length ? NO_CHARGE : money(under.length ? setCents(l, lines) : lineCents(l))}</td>
                   </tr>
@@ -143,12 +157,12 @@ export function Lines({ lines }: { lines: readonly QuoteLine[] }) {
                       <tr key={u.id} className={open ? 'set-line' : 'set-line folded'}>
                         <td>
                           {u.what}
-                          <small className="line-sum">{priced ? chargeWords(u) : 'Included'}</small>
+                          <small className="line-sum">{priced ? chargeWords(u, prices) : 'Included'}</small>
                         </td>
                         <td className="n">{u.qty}</td>
                         <td className="n">{priced && u.per !== 'once' ? (u.rate === 'weekly' ? `${u.days} wk` : u.days.toLocaleString('en-IE')) : ''}</td>
-                        <td className="n">{priced ? `${money(u.unitCents)} a ${RATE_UNIT[u.rate ?? 'daily']}` : ''}</td>
-                        <td className="n" />
+                        {prices && <td className="n">{priced ? `${money(u.unitCents)} a ${RATE_UNIT[u.rate ?? 'daily']}` : ''}</td>}
+                        <td className="n vat" />
                         {discountCell(u)}
                         <td className="n">{priced ? money(lineCents(u)) : 'Included'}</td>
                       </tr>
@@ -170,6 +184,37 @@ export function Lines({ lines }: { lines: readonly QuoteLine[] }) {
             )}
           </tbody>
         ))}
+      </table>
+    </Sideways>
+  )
+}
+
+/**
+ * Each group's total alone (ADR 0295), the lines in it left out: a row a group, its name and what it comes to after any
+ * discount on its lines, in the groups and order the lines have. A group of words alone has no total, so isn't shown.
+ */
+function GroupTotals({ lines }: { lines: readonly QuoteLine[] }) {
+  return (
+    <Sideways className="quote-table-wrap">
+      <table className="quote-table quote-lines quote-group-totals">
+        <thead>
+          <tr>
+            <th scope="col">What</th>
+            <th scope="col" className="n">
+              Amount
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {linesByGroup(lines)
+            .filter((g) => g.lines.some((l) => !l.words))
+            .map((g) => (
+              <tr key={g.group} className="group-only">
+                <th scope="row">{g.group || KIND_WORDS[g.lines[0]!.kind]}</th>
+                <td className="n">{money(groupCents(g.lines, lines))}</td>
+              </tr>
+            ))}
+        </tbody>
       </table>
     </Sideways>
   )
@@ -295,7 +340,7 @@ export function QuoteSheet({ q, job, office, quoting }: { q: QuoteView; job: Job
           )}
         </dl>
       </section>
-      <Lines lines={q.lines} />
+      <Lines lines={q.lines} shows={clientShowsOf(q)} />
       <div className="sheet-sums">
         {(deposit > 0 || pays) && (
           <div className="sheet-aside">
@@ -334,7 +379,7 @@ export function QuoteSheet({ q, job, office, quoting }: { q: QuoteView; job: Job
         </div>
       )}
       <p className="sheet-closing">
-        Prices are in euro: each line is how many, at its price, for the days charged or once.
+        {pricesInWords(clientShowsOf(q))}
         {reach && ` Questions: ${reach}.`}
       </p>
       <footer className="from">

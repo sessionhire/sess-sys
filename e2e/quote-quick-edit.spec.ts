@@ -1,4 +1,5 @@
 import { expect, test, type APIRequestContext, type Locator, type Page } from '@playwright/test'
+import { showEveryLine } from './client-shows.ts'
 
 /**
  * A quote line's everyday numbers changed on its row (Colly, 18 November 2026): how many, days, price and discount, with
@@ -314,6 +315,7 @@ for (const [width, text, sent] of [[320, 1, false], [390, 1, false], [390, 1.3, 
       await expect(draft.getByLabel('Line 1: how many')).toBeVisible()
       // A phone's round button at the foot, a desk's switch in the strip (ADR 0262).
       await page.getByRole('button', { name: width < 640 ? 'Client: send the quote and its PDF' : 'Client', exact: true }).click()
+      await showEveryLine(draft)
       table = draft.getByRole('group', { name: 'The quote as the client gets it' }).locator('.quote-lines')
     }
     await expectSubtotalsUnderAmounts(table)

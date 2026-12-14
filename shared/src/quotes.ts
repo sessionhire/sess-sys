@@ -367,7 +367,29 @@ export interface Quote {
    * order number, as a rule) when they gave one. None for an answer the office recorded.
    */
   acceptedOnline?: { name: string; at: string; ref?: string } | null
+  /**
+   * What the client is shown of the lines (ADR 0295), on the client's side of the draft, the PDF, the printed page and
+   * their link: each group's total alone, the lines without their price each, or the lines and their prices. Set on the
+   * draft before it goes; a new version starts as the one before, and the first as group totals alone (Colly, 14 December
+   * 2026). Left out, on a version from before it, is the lines and their prices, as it was sent.
+   */
+  clientShows?: ClientShows
 }
+
+/** What a quote shows the client of its lines (ADR 0295), least first. */
+export const CLIENT_SHOWS = ['totals', 'lines', 'prices'] as const
+export type ClientShows = (typeof CLIENT_SHOWS)[number]
+/** What a job's first quote shows the client until the office says otherwise (Colly, 14 December 2026): each group's total. */
+export const FIRST_CLIENT_SHOWS: ClientShows = 'totals'
+/** What a version shows the client: a version from before the choice was sent with everything. */
+export const clientShowsOf = (q: { clientShows?: ClientShows | null }): ClientShows => q.clientShows ?? 'prices'
+/** The closing line under a quote's lines, as what it shows needs it said. */
+export const pricesInWords = (shows: ClientShows) =>
+  shows === 'totals'
+    ? 'Prices are in euro: each group is the total for everything in it.'
+    : shows === 'lines'
+      ? 'Prices are in euro: each line is the total for how many, for the days charged or once.'
+      : 'Prices are in euro: each line is how many, at its price, for the days charged or once.'
 
 /**
  * The contact a quote is addressed to (ADR 0128): the one named as who it's for, as the client has them (so their role and
@@ -747,6 +769,8 @@ export const quoteCommandSchemas = {
       })
       .optional(),
   }),
+  /** What the client is shown of a draft's lines (ADR 0295): its groups' totals, its lines, or its lines and their prices. */
+  'quote.shows': z.object({ id, shows: z.enum(CLIENT_SHOWS) }),
   /** The office sent it to the client themselves (the app sends nothing): from now on it stays as it is. */
   'quote.sent': z.object({ id, on: day }),
   /** What the client said, as the office heard it, or "none" to take a mistaken answer back. */

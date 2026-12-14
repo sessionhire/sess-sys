@@ -343,6 +343,12 @@ const MIGRATIONS: string[] = [
   `
   ALTER TABLE quotes ADD COLUMN IF NOT EXISTS delivery_each_day boolean NOT NULL DEFAULT false;
   `,
+  // What the client is shown of a quote's lines (ADR 0295). A version already sent keeps none, so it reads as it went, with
+  // its lines and their prices; a draft not yet sent takes the new first choice, each group's total (Colly, 14 December 2026).
+  `
+  ALTER TABLE quotes ADD COLUMN IF NOT EXISTS client_shows text CHECK (client_shows IN ('totals', 'lines', 'prices'));
+  UPDATE quotes SET client_shows = 'totals' WHERE status = 'draft' AND client_shows IS NULL;
+  `,
 ]
 
 export const FINANCE: Module = { versionTable: 'finance_schema_version', migrations: MIGRATIONS }

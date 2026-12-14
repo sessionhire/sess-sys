@@ -22,6 +22,8 @@ import {
   money,
   pctWord,
   quoteContact,
+  clientShowsOf,
+  pricesInWords,
   quoteNumberLabel,
   priceWords,
   RATE_UNIT,
@@ -260,16 +262,27 @@ export function quotePdf(d: Sheet): Promise<Buffer> {
   // The lines, grouped as on the page, under a shaded head that comes again at the top of each new page.
   // A Discount column, before the amount, only when a line has a discount of its own (Colly, 26 November 2026): what it takes
   // off and by how much, so the amount reads as the price after it. A quote with none keeps the five columns it had.
-  const discounts = anyLineDiscount(q.lines)
-  const cols = [
-    { name: 'What', w: 0, align: 'left' as const },
-    { name: 'How many', w: 58, align: 'right' as const },
-    { name: 'Days', w: 34, align: 'right' as const },
-    { name: 'Price', w: discounts ? 80 : 84, align: 'right' as const },
-    { name: 'VAT', w: 34, align: 'right' as const },
-    ...(discounts ? [{ name: 'Discount', w: 62, align: 'right' as const }] : []),
-    { name: 'Amount', w: discounts ? 72 : 76, align: 'right' as const },
-  ]
+  // What the client is shown (ADR 0295): each line with its price, each line without it, or each group's total alone.
+  const shows = clientShowsOf(q)
+  const prices = shows === 'prices'
+  const discounts = shows !== 'totals' && anyLineDiscount(q.lines)
+  const cols =
+    shows === 'totals'
+      ? [
+          { name: 'What', w: 0, align: 'left' as const },
+          { name: 'Amount', w: 90, align: 'right' as const },
+        ]
+      : [
+          { name: 'What', w: 0, align: 'left' as const },
+          { name: 'How many', w: 58, align: 'right' as const },
+          { name: 'Days', w: 34, align: 'right' as const },
+          ...(prices ? [{ name: 'Price', w: discounts ? 80 : 84, align: 'right' as const }] : []),
+          { name: 'VAT', w: 34, align: 'right' as const },
+          ...(discounts ? [{ name: 'Discount', w: 62, align: 'right' as const }] : []),
+          { name: 'Amount', w: discounts ? 72 : 76, align: 'right' as const },
+        ]
+  /** The Price cell, when each line's price is shown. */
+  const priceCell = (c: Cell): Cell[] => (prices ? [c] : [])
   /** A line's discount cell: the percentage, and what it takes off under it; empty for a line with none. */
   const discountCell = (l: QuoteLine, st: Style = {}): Cell[] => {
     if (!discounts) return []
@@ -319,7 +332,10 @@ export function quotePdf(d: Sheet): Promise<Buffer> {
   }
 
   const groups = linesByGroup(q.lines)
-  for (const g of groups) {
+  // Each group's total alone (ADR 0295): a row a group, its name and what it comes to, the lines in it left out.
+  const groupRows = shows === 'totals' ? groups.filter((g) => g.lines.some((l) => !l.words)) : []
+  for (const g of groupRows) row([{ s: g.group || KIND_WORDS[g.lines[0]!.kind], st: { font: F.medium } }, { s: money(groupCents(g.lines, q.lines)), st: { font: F.medium } }])
+  for (const g of shows === 'totals' ? [] : groups) {
     // A group's name in the brand's red, kept with its first line.
     room(16 + 26)
     y += 8
@@ -345,7 +361,15 @@ export function quotePdf(d: Sheet): Promise<Buffer> {
       if (saved) second.push({ s: `${money(saved)} off its items’ ${money(lineCents({ ...l, discountPct: undefined, unitCents: l.fullCents! }))}`, st: { color: BRAND } })
       const amount: Cell = { s: free ? NO_CHARGE : money(under.length ? setCents(l, q.lines) : lineCents(l)), st: free ? { color: MUTED } : { font: F.medium } }
       row(
-        [{ s: l.what, st: { font: F.medium } }, { s: String(l.qty) }, { s: byKit ? '' : daysWord(l) }, { s: byKit || free ? '' : price }, { s: VAT_LABELS[l.vat], st: { color: MUTED } }, ...discountCell(l), amount],
+        [
+          { s: l.what, st: { font: F.medium } },
+          { s: String(l.qty) },
+          { s: byKit ? '' : daysWord(l) },
+          ...priceCell({ s: byKit || free ? '' : price }),
+          { s: VAT_LABELS[l.vat], st: { color: MUTED } },
+          ...discountCell(l),
+          amount,
+        ],
         second,
         { line: !under.length }
       )
@@ -357,7 +381,7 @@ export function quotePdf(d: Sheet): Promise<Buffer> {
             { s: u.what, st: small },
             { s: String(u.qty), st: small },
             { s: priced ? daysWord(u) : '', st: small },
-            { s: priced ? `${money(u.unitCents)} a ${RATE_UNIT[u.rate ?? 'daily']}` : '', st: small },
+            ...priceCell({ s: priced ? `${money(u.unitCents)} a ${RATE_UNIT[u.rate ?? 'daily']}` : '', st: small }),
             { s: '' },
             ...discountCell(u, { size: SMALL }),
             { s: priced ? money(lineCents(u)) : 'Included', st: small },
@@ -369,7 +393,11 @@ export function quotePdf(d: Sheet): Promise<Buffer> {
     }
     // Each department's subtotal at its end (Colly, 18 November 2026); with one group it's the quote's subtotal, printed below.
     if (groups.length > 1)
-      row([{ s: `${g.group || KIND_WORDS[g.lines[0]!.kind]} subtotal`, st: { color: MUTED } }, { s: '' }, { s: '' }, { s: '' }, { s: '' }, ...(discounts ? [{ s: '' }] : []), { s: money(groupCents(g.lines, q.lines)), st: { font: F.medium } }], [], { line: false })
+      row(
+        [{ s: `${g.group || KIND_WORDS[g.lines[0]!.kind]} subtotal`, st: { color: MUTED } }, ...cols.slice(1, -1).map(() => ({ s: '' })), { s: money(groupCents(g.lines, q.lines)), st: { font: F.medium } }],
+        [],
+        { line: false }
+      )
   }
 
   // What it comes to, at the right; how the booking is confirmed and paid, beside it at the left.
@@ -441,7 +469,7 @@ export function quotePdf(d: Sheet): Promise<Buffer> {
     y = yt + 14
   }
   const reach = [office?.phone, office?.email].filter(Boolean).join(' · ')
-  const closing = `Prices are in euro: each line is how many, at its price, for the days charged or once.${reach ? ` Questions: ${reach}.` : ''}`
+  const closing = `${pricesInWords(shows)}${reach ? ` Questions: ${reach}.` : ''}`
   room(tall(closing, width, { size: SMALL }) + 4, false)
   put(closing, left, y, width, { size: SMALL, color: FAINT })
 

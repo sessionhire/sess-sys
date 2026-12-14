@@ -9,6 +9,7 @@ import {
   amount,
   csvText,
   DEFAULT_VALID_DAYS,
+  FIRST_CLIENT_SHOWS,
   deleteTyped,
   QUOTE_SETTINGS_ID,
   moneyMonth,
@@ -256,6 +257,7 @@ export function moneyView(
         const versions = [...quotes.values()].filter((q) => q.projectId === a.projectId)
         const version = was?.version ?? Math.max(0, ...versions.map((q) => q.version)) + 1
         const before = was ?? versions.sort((x, y) => y.version - x.version)[0]
+        const shows = was ? was.clientShows : (before?.clientShows ?? FIRST_CLIENT_SHOWS)
         // As the server takes in what changed elsewhere since the save's base (ADR 0113).
         quotes.set(a.id, {
           id: a.id,
@@ -285,6 +287,8 @@ export function moneyView(
           ...((a.deliveryEachDay ?? before?.deliveryEachDay) ? { deliveryEachDay: true } : {}),
           ...((a.deliveryCents !== undefined ? a.deliveryCents : before?.deliveryCents) != null ? { deliveryCents: (a.deliveryCents !== undefined ? a.deliveryCents : before?.deliveryCents)! } : {}),
           forName: a.forName !== undefined ? a.forName : (was?.forName ?? before?.forName ?? ''),
+          // What the client is shown (ADR 0295): the draft's own, else as the version before, else each group's total alone.
+          ...(shows ? { clientShows: shows } : {}),
           pending: true,
         })
         break
@@ -293,6 +297,12 @@ export function moneyView(
         const a = m.args as CommandArgs<'quote.sent'>
         const was = quotes.get(a.id)
         if (was?.status === 'draft') quotes.set(a.id, { ...was, status: 'sent', sentOn: a.on, number: numberOf(was), pending: true })
+        break
+      }
+      case 'quote.shows': {
+        const a = m.args as CommandArgs<'quote.shows'>
+        const was = quotes.get(a.id)
+        if (was?.status === 'draft') quotes.set(a.id, { ...was, clientShows: a.shows, pending: true })
         break
       }
       case 'quote.answer': {

@@ -39,6 +39,21 @@ describe('quotePdf', () => {
     const plain = await quotePdf(sheet())
     expect(pdf.length).toBeGreaterThan(plain.length)
   })
+  it('prints the lines without their price each, or each group total alone, as the office chose (ADR 0295)', async () => {
+    const many = { ...q, lines: [...lines, { ...lines[1]!, id: 'b', what: 'Lights', group: 'Lighting' }, { ...lines[1]!, id: 'c', what: 'Mics', group: 'PA' }] } as Quote
+    const as = async (clientShows?: Quote['clientShows']) => {
+      const one = { ...many, ...(clientShows ? { clientShows } : {}) } as Quote
+      const pdf = await quotePdf({ ...sheet(), q: one, totals: quoteTotals(one) })
+      expect(pdf.subarray(0, 5).toString()).toBe('%PDF-')
+      return pdf.length
+    }
+    const all = await as()
+    expect(await as('prices')).toBe(all)
+    const noPrices = await as('lines')
+    const totals = await as('totals')
+    expect(noPrices).toBeLessThan(all)
+    expect(totals).toBeLessThan(noPrices)
+  })
   it('prints an LED screen as one line that comes to its kit, with that kit under it (ADR 0207)', async () => {
     const screen: QuoteLine[] = [
       { id: 's', kind: 'kit', what: 'LED screen 5 × 3 m, hung', ref: null, group: 'LED screen', qty: 1, days: 2, unitCents: 0, vat: '23', modelId: null, includes: '10 panels wide by 6 high · 1,280 × 768 pixels', screen: { panel: 'absen', cols: 10, rows: 6, stands: 'hung' } },

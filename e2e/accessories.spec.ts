@@ -1,4 +1,5 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
+import { showEveryLine } from './client-shows.ts'
 
 /**
  * A product brings its accessories (ADR 0245): they're set on its page, each always coming or only offered, included in
@@ -111,6 +112,7 @@ test('a product’s accessories are set on its page and come onto a quote under 
   await office.evaluate(() => (window.print = () => undefined))
   // Print a draft is with the Send, on a phone's Client side (ADR 0262).
   await office.getByRole('region', { name: 'Next' }).getByRole('button', { name: 'Client: send the quote and its PDF' }).click()
+  await showEveryLine(draft)
   await draft.getByRole('button', { name: 'Print a draft' }).click()
   const printed = office.locator('.print-sheet.quote-sheet')
   await expect(printed.locator('tr.set-line', { hasText: `Stand ${id}` })).toContainText('Included')

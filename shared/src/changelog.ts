@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.373.0',
+    date: '2026-12-14',
+    title: 'Quotes: choose what the client sees before it goes',
+    what: "The Client side of a draft quote has two new switches under \"What the client sees\": Line items, and Price each. With Line items off, the client is shown only each group's total, like Audio and what it comes to, with the discount, VAT and total as before. With the lines on, Price each off shows each line, how many and for how long, and what it comes to, without its price a day. Both start off on a new quote, and a new version starts as the one before. The PDF, the printed page and the client's link all follow them; you still see every line. A quote already sent stays as it went.",
+    prs: [642],
+    adrs: [295],
+  },
+  {
     version: '1.372.0',
     date: '2026-12-14',
     title: 'Jobs: the search finds old jobs too',
