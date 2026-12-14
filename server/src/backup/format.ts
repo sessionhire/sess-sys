@@ -251,8 +251,10 @@ export async function restoreChecked(db: Db, { header, sections, summary }: Chec
     }
     await useCanonicalOutput(tx)
     const layout = await tableLayout(tx, header.tables)
-    for (const table of header.tables) {
-      const got = await eachRow(tx, table, layout)
+    for (const { table, rows } of sections) {
+      // Read back with each row's fields in the order the backup wrote them: a column a module added after another
+      // module's sits later in the live table than in this one, built module by module (14 December 2026).
+      const got = await eachRow(tx, table, layout, undefined, fieldOrder(rows[0]))
       const want = summary.tables[table]!
       if (got.rows !== want.rows || got.sha256 !== want.sha256) {
         throw new BackupError(`${table} didn't come back exactly as it was backed up, so nothing was restored.`)
@@ -291,15 +293,44 @@ export async function isEmptyDatabase(q: Queryable): Promise<boolean> {
 }
 
 /** Every row of a table as JSON text, in a fixed order, with a count and a checksum. */
-async function eachRow(tx: Queryable, table: string, layout: TableLayout, onRow?: (row: string) => Promise<void>): Promise<TableSummary> {
+async function eachRow(
+  tx: Queryable,
+  table: string,
+  layout: TableLayout,
+  onRow?: (row: string) => Promise<void>,
+  columns?: readonly string[]
+): Promise<TableSummary> {
   const hash = createHash('sha256')
   let rows = 0
   await forEachRow(tx, table, async (j) => {
     hash.update(j).update('\n')
     rows++
     if (onRow) await onRow(j)
-  }, layout)
+  }, layout, columns)
   return { rows, sha256: hash.digest('hex') }
+}
+
+/**
+ * The fields of a backed-up row, in the order they were written. Every row
+ * of a table has the same, so the first says it; an empty table has none to
+ * keep. Read by hand, since a JavaScript object puts keys that look like
+ * numbers first.
+ */
+export function fieldOrder(row: string | undefined): string[] | undefined {
+  if (row === undefined) return undefined
+  const names: string[] = []
+  let depth = 0
+  for (let i = 0; i < row.length; i++) {
+    const c = row[i]
+    if (c === '"') {
+      let end = i + 1
+      while (row[end] !== '"') end += row[end] === '\\' ? 2 : 1
+      if (depth === 1 && row[end + 1] === ':') names.push(JSON.parse(row.slice(i, end + 1)) as string)
+      i = end
+    } else if (c === '{' || c === '[') depth++
+    else if (c === '}' || c === ']') depth--
+  }
+  return names
 }
 
 /** The app's tables, each after the tables it refers to; see tables.ts. */
