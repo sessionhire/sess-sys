@@ -31,7 +31,7 @@ export const CHANGELOG: readonly Release[] = [
     version: '1.371.2',
     date: '2026-12-14',
     title: 'Quotes: what to check before sending is tidier',
-    what: "When a quote is sent with something to look at, the things to check now sit in one amber box, a short row each that opens where it's put right, and Send anyway and Look first sit side by side at the same width. The words are shorter too, and the line above the PDF buttons says simply what sending does.",
+    what: "When a quote is sent with something to look at, the things to check now sit in one amber box, a short row each that opens where it's put right, and Send anyway and Look first sit side by side at the same width. The words are shorter too, and the line above the PDF buttons says simply what sending does. When the client's name isn't known, a quote or damage email now opens with a plain \"Hi,\" rather than \"Hi there,\".",
     prs: [641],
   },
   {

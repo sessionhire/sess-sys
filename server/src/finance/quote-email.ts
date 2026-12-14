@@ -118,7 +118,7 @@ export async function prefillFor(m: Mailer, quote: Quote, staff: StaffUser | nul
   return {
     to,
     subject: `Quote ${number} from ${COMPANY}: ${sheet.job.name}`.slice(0, 200),
-    message: `Hi ${first || 'there'},\n\nPlease find our quote for ${sheet.job.name}${when} attached: quote ${number}, ${money(sheet.totals.gross)} including VAT${holds}.\n\n${deposit}${online}Any questions, just reply to this email.\n\nKind regards,\n${signed}`.slice(0, 4000),
+    message: `${first ? `Hi ${first},` : 'Hi,'}\n\nPlease find our quote for ${sheet.job.name}${when} attached: quote ${number}, ${money(sheet.totals.gross)} including VAT${holds}.\n\n${deposit}${online}Any questions, just reply to this email.\n\nKind regards,\n${signed}`.slice(0, 4000),
     from: sender.ok ? sender.account : null,
     fileName: fileNameFor(number, sheet.job.name),
     number,
