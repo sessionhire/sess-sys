@@ -545,6 +545,11 @@ const MIGRATIONS: string[] = [
   ALTER TABLE label_printers ADD COLUMN IF NOT EXISTS speed smallint CHECK (speed BETWEEN 2 AND 4);
   ALTER TABLE label_printers ADD COLUMN IF NOT EXISTS output_pending boolean NOT NULL DEFAULT false;
   `,
+  // What the check back said of kit never scanned or counted out (ADR 0296): it went with the job all the same, or it
+  // stayed in the warehouse. Nothing for a scan or a count made as it happened.
+  `
+  ALTER TABLE movements ADD COLUMN IF NOT EXISTS said text CHECK (said IN ('went', 'stayed'));
+  `,
 ]
 
 export const STOCK: Module = { versionTable: 'stock_schema_version', migrations: MIGRATIONS }

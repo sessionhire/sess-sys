@@ -24,11 +24,12 @@ const toMovement = (r: Row): Movement => ({
   qty: r.qty,
   at: r.at,
   undoes: r.undoes ?? null,
+  said: r.said ?? null,
 })
 
 export async function getMovement(q: Queryable, id: string) {
   const { rows } = await q.query(
-    `SELECT id, project_id, direction, asset_id, model_id, qty, undoes,
+    `SELECT id, project_id, direction, asset_id, model_id, qty, undoes, said,
             to_char(at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS at
        FROM movements WHERE id = $1`,
     [id]
@@ -78,7 +79,7 @@ export async function outWithJobs(q: Queryable, modelId: string): Promise<{ what
   )
   const { rows: counted } = await q.query<{ job: string; out: number }>(
     `SELECT p.name AS job, sum(t.n)::int AS out
-       FROM (SELECT project_id, CASE WHEN direction = 'out' THEN qty ELSE -qty END AS n FROM movements WHERE model_id = $1 AND asset_id IS NULL
+       FROM (SELECT project_id, CASE WHEN direction = 'out' THEN qty ELSE -qty END AS n FROM movements WHERE model_id = $1 AND asset_id IS NULL AND said IS DISTINCT FROM 'stayed'
              UNION ALL
              SELECT project_id, -qty FROM faults WHERE model_id = $1 AND asset_id IS NULL AND kind = 'missing' AND project_id IS NOT NULL
              UNION ALL
@@ -141,8 +142,8 @@ export const moveHandlers: { [N in MoveCommand]: Handler<N> } = {
     if (!(await getModel(ctx.tx, modelId)))
       throw new Refused({ code: 'not-found', message: `${what} was counted ${way} as a product no longer in the stock list, so it wasn't kept.` })
     await ctx.tx.query(
-      `INSERT INTO movements (id, project_id, direction, asset_id, model_id, qty, at, undoes) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
-      [a.id, a.projectId, a.direction, a.assetId, modelId, a.qty, a.at, a.undoes ?? null]
+      `INSERT INTO movements (id, project_id, direction, asset_id, model_id, qty, at, undoes, said) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+      [a.id, a.projectId, a.direction, a.assetId, modelId, a.qty, a.at, a.undoes ?? null, a.said ?? null]
     )
     await emit(ctx, 'movement', a.id, await getMovement(ctx.tx, a.id))
   },

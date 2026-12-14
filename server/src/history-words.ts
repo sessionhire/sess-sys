@@ -775,6 +775,9 @@ export function describe(command: string, a: Data, look: Look, left?: Data, from
         if (a.assetId) return `Undid a scan of ${item(a.assetId)} on ${job(a.projectId)}`
         return `Undid a count of ${typeof a.qty === 'number' ? a.qty : 'some'} × ${model(a.modelId)} on ${job(a.projectId)}`
       }
+      // Said at the check back of kit never scanned or counted out (ADR 0296).
+      if (a.said === 'stayed') return `Said ${typeof a.qty === 'number' ? a.qty : 'some'} × ${model(a.modelId)} didn't go to ${job(a.projectId)}`
+      if (a.said === 'went') return `Said ${a.assetId ? item(a.assetId) : `${typeof a.qty === 'number' ? a.qty : 'some'} × ${model(a.modelId)}`} went to ${job(a.projectId)} without being counted out`
       if (a.assetId) return `Scanned ${item(a.assetId)} ${way} ${job(a.projectId)}`
       return `Counted ${typeof a.qty === 'number' ? a.qty : 'some'} × ${model(a.modelId)} ${way} ${job(a.projectId)}`
     }

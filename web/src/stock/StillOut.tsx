@@ -24,7 +24,7 @@ export function StillOutRow({ k }: { k: KitToCheck }) {
 function StillOutLink({ k }: { k: KitToCheck }) {
   const id = encodeURIComponent(k.job.id)
   return (
-    <a className="job-row" href={k.neverScanned ? `#jobs/${id}/task/back` : `#jobs/${id}/pick`}>
+    <a className="job-row" href={`#jobs/${id}/pick`}>
       <div>
         <b>{k.job.name}</b>
         <p>

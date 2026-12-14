@@ -25,13 +25,14 @@ export interface PickTiming {
   at: string
 }
 
-export function pickTimings(moves: Iterable<Pick<Movement, 'id' | 'projectId' | 'direction' | 'modelId' | 'at' | 'undoes'>>): PickTiming[] {
+export function pickTimings(moves: Iterable<Pick<Movement, 'id' | 'projectId' | 'direction' | 'modelId' | 'at' | 'undoes' | 'said'>>): PickTiming[] {
   const undone = new Set<string>()
   const all = [...moves]
   for (const m of all) if (m.undoes) undone.add(m.undoes)
   const byJob = new Map<string, typeof all>()
   for (const m of all) {
-    if (m.direction !== 'out' || m.undoes || undone.has(m.id)) continue
+    // Kit said at the check back to have gone (ADR 0296) wasn't picked then: it says nothing of how long a pick takes.
+    if (m.direction !== 'out' || m.undoes || m.said || undone.has(m.id)) continue
     byJob.set(m.projectId, [...(byJob.get(m.projectId) ?? []), m])
   }
   const out: PickTiming[] = []

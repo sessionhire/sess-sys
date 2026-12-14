@@ -213,7 +213,7 @@ test("Next books a job's crew one press at a time, its count moving on, then lan
   await expect(next.getByRole('button', { name: 'Mark kit and vans settled' })).toBeVisible()
 })
 
-test('a job on its first day with nothing scanned out is due out, not out, and its pick list has only the one way', async ({ browser, request }) => {
+test('a job on its first day with nothing scanned out is due out, not out, and its pick list opens going out', async ({ browser, request }) => {
   // Proves (ADR 0140, part 6): the stage is said from the scans, not only the date, so the warehouse isn't told the kit has gone.
   const id = Date.now().toString(36)
   const job = `Inch Strand Gig ${id}`
@@ -337,10 +337,11 @@ test('kit never scanned out after a job is still to check back in, said the same
   const tile = page.locator('.standing').getByRole('link', { name: /with kit still out after/ })
   await expect(tile.locator('b')).toHaveText(listed)
   await expect(tile).toHaveClass(/\bwarn\b/)
-  // Never scanned out, it opens the job's Back in task, to check and tick off.
+  // Never scanned out, it opens the job's pick list coming back, where each line of its kit is answered (ADR 0296).
   await row.click()
-  await expect(page).toHaveURL(new RegExp(`#jobs/v-${id}/task/back$`))
-  await expect(page.locator('.step-open h3')).toHaveText(/^Back in/)
+  await expect(page).toHaveURL(new RegExp(`#jobs/v-${id}/pick$`))
+  await expect(page.getByRole('heading', { name: 'Kit coming back' })).toBeVisible()
+  await expect(page.locator('.pick-total')).toHaveText('0 back, 0 still out, 5 never scanned out')
 
   // The Board's Back column says it in the same words, amber, and its head counts it late.
   await page.goto('/#jobs/board')

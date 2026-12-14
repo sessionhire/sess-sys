@@ -35,7 +35,7 @@ export function heldText(h: PickRow['held'][number]): string {
 }
 
 /** All out that's needed, or all back: nothing left to do on the row. */
-export const rowDone = (row: PickRow, mode: Direction) => (mode === 'out' ? row.lines.length > 0 && row.out >= row.need : row.out === 0 && row.missing === 0)
+export const rowDone = (row: PickRow, mode: Direction) => (mode === 'out' ? row.lines.length > 0 && row.out >= row.need : row.out === 0 && row.missing === 0 && row.unanswered === 0)
 
 /**
  * How the kit's lines for a row read, on the phone and on paper: one figure a phase ("5 for Build, 20 for Show"), said only

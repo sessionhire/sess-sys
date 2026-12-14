@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.375.0',
+    date: '2026-12-14',
+    title: 'Pick lists: Coming back checks the whole of the job\'s kit',
+    what: "Coming back on a job's pick list now lists every line on the job's kit, whether it was scanned out or not. Until now it showed only what had been counted out, so kit that left in a rush was never there to check back, and that is where it went missing. A line that was never scanned out asks \"Are they back?\" with three answers: Count back (all of them, or how many), Didn't go, and Missing, which puts the loss on the job like any other. Scanning a label back that was never scanned out now counts it as gone with the job and back, in one go, and says so. The job's Back in task no longer reads \"All back\" while kit was never checked: it says how many were never scanned out. And Coming back is there from the job's first day, even when nothing was counted out.",
+    prs: [0],
+    adrs: [296],
+  },
+  {
     version: '1.374.0',
     date: '2026-12-14',
     title: 'Quotes: copy staff in on every quote email, and a tidier Send',

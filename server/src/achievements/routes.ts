@@ -72,7 +72,7 @@ async function historyCounts(q: Queryable, whose: Whose, since: string | null): 
            ELSE 1
          END AS n
        FROM mine
-       WHERE name <> 'move.record' OR (coalesce(args->>'undoes', '') = '' AND args->>'id' NOT IN (SELECT id FROM undone))
+       WHERE name <> 'move.record' OR (coalesce(args->>'undoes', '') = '' AND coalesce(args->>'said', '') = '' AND args->>'id' NOT IN (SELECT id FROM undone))
      )
      SELECT user_id,
        coalesce(sum(n) FILTER (WHERE name = 'move.record' AND direction = 'out'), 0)::int AS picked,
