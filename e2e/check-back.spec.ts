@@ -59,6 +59,8 @@ test("coming back lists every line of the job's kit, and kit never scanned out i
   await expect(pickRow(page, stand).locator('.count')).toHaveText('4 never scanned out')
   await expect(pickRow(page, lamp).locator('.count')).toHaveText('2 never scanned out')
   await expect(pickRow(page, stand).locator('.not-counted .kit-state')).toHaveText('4 on the kit were never scanned out. Are they back?')
+  // Nothing to finish yet (ADR 0298): it says how much is still to answer.
+  await expect(page.locator('.check-back-end')).toHaveText('16 still to answer before the check back can be finished.')
   await page.screenshot(shot('1-coming-back-phone'))
 
   // At a desk, the same list, with the way said in two buttons over it.
@@ -102,10 +104,26 @@ test("coming back lists every line of the job's kit, and kit never scanned out i
   await expect(lamps.locator('.count')).toHaveText("Didn't go")
   await expect(page.locator('.conn')).toHaveText('Up to date')
 
-  // Every line answered: the job's Back in is done, the missing stand said, and it's on Repairs.
+  // Every line answered isn't the check back done (ADR 0298): one press finishes it, with a name and the day.
+  const end = page.locator('.check-back-end')
+  await expect(end).toContainText('Every line is answered, with 1 missing.')
+  await page.evaluate(() => window.scrollTo(0, 0))
+  await page.screenshot(shot('4-finish-phone'))
   await page.goto(`/#jobs/j-${id}/task/back`)
-  await expect(page.locator('.step-open')).toContainText('All back but 1 missing')
+  await expect(page.locator('.step-open')).toContainText('All back but 1 missing: finish the check back')
+  await page.goto(`/#jobs/j-${id}/pick`)
+  await end.getByRole('button', { name: 'Finish check back' }).click()
+  await expect(end).toContainText(/Checked back in( by .+)?, /)
+  await expect(end.getByRole('button', { name: 'Finish check back' })).toHaveCount(0)
+  await expect(page.locator('.conn')).toHaveText('Up to date')
+  await page.screenshot(shot('5-finished-phone'))
+  await page.goto(`/#jobs/j-${id}/task/back`)
+  await expect(page.locator('.step-open')).toContainText('Checked back in')
+  // Reopened, it asks again.
+  await page.goto(`/#jobs/j-${id}/pick`)
+  await end.getByRole('button', { name: 'Reopen the check back' }).click()
+  await expect(end.getByRole('button', { name: 'Finish check back' })).toBeVisible()
+  // The missing stand is on Repairs.
   await page.goto('/#stock/repairs')
   await expect(page.locator('main, .app').first()).toContainText(stand)
-
 })

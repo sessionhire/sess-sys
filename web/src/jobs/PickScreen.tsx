@@ -4,6 +4,7 @@ import {
   oneLine,
   telHref,
   dayLabel,
+  irishToday,
   orderNumber,
   daysBetween,
   DEPARTMENT_LABELS,
@@ -48,6 +49,7 @@ import { ItemRow, itemWaiting } from '../stock/ItemRow.tsx'
 import { CameraScanner, primeSound } from '../stock/Scanner.tsx'
 import { BandShut, ScanBar, useScanBand } from '../stock/ScanBar.tsx'
 import { useAccess } from '../role.ts'
+import { useMe } from '../crew/Leave.tsx'
 import { Pending } from '../StatusPill.tsx'
 import { client } from '../sync.ts'
 import { useToday } from '../view.ts'
@@ -432,6 +434,7 @@ function Pick({ view, job }: { view: View; job: JobView }) {
           </div>
         )}
         <p className={`pick-total${total.done ? ' done' : ''}`}>{total.text}</p>
+        {mode === 'in' && <FinishCheckBack view={view} job={job} pick={pick} over={over} />}
         {mode === 'out' && <Brief view={view} job={job} today={today} short={bar} />}
         {!mayMove && <p className="hint">{NOT_YOURS.scanning}</p>}
         {/* The job page's dock, in the floor's words (Move 8 of the sweep of 6 November 2026): in the foot on a phone. */}
@@ -1310,6 +1313,57 @@ function Row({ view, row, job, mode, say, mayMove, mayAdd }: { view: View; row: 
  * here), didn't go (it never left, so it's neither out nor back), or missing (it went, and isn't here: on Repairs, as any
  * missing kit). A labelled item is better scanned, which says which one; this is for what has no label, or no time.
  */
+/**
+ * The end of a check back (ADR 0298): once every line is answered, one press that says the kit was checked in, by whom and when.
+ * Until then it says how much is still to answer, so nobody takes a list gone quiet for a check back done; after, it says who
+ * finished it, and they can reopen it. It is the job's Back in task, ticked with a name, so the job page and the lists follow.
+ */
+function FinishCheckBack({ view, job, pick, over }: { view: View; job: JobView; pick: PickList; over: boolean }) {
+  const access = useAccess()
+  const { me } = useMe(view)
+  const { run, error } = useAct()
+  const back = view.steps.of(job.id)?.steps.find((s) => s.key === 'back')
+  if (!back || back.skipped) return null
+  const n = (x: number) => x.toLocaleString('en-IE')
+  const set = (done: boolean) => void run(() => client.mutate('jobStep.set', { projectId: job.id, step: 'back', done, by: me?.id ?? null }))
+  const may = access.can('steps')
+  const open = pick.stillOut + pick.unanswered
+  if (back.ticked)
+    return (
+      <div className="check-back-end" data-state="done">
+        <p className="kit-state ok">
+          <Pending pending={back.pending} />
+          Checked back in{back.ticked.by ? ` by ${back.ticked.by.name}` : ''}, {dayLabel(irishToday(new Date(back.ticked.at)))}.
+          {open > 0 && ` ${n(open)} still to answer.`}
+        </p>
+        {may && (
+          <button type="button" className="link" onClick={() => set(false)}>
+            Reopen the check back
+          </button>
+        )}
+        <Refusal error={error} />
+      </div>
+    )
+  // What the app took as done itself has nothing to finish.
+  if (back.done) return null
+  if (!back.facts.toFinish) return over && open > 0 ? <p className="kit-state quiet check-back-end">{n(open)} still to answer before the check back can be finished.</p> : null
+  return (
+    <div className="check-back-end">
+      <p className="kit-state ok">
+        Every line is answered{pick.missing ? `, with ${n(pick.missing)} missing` : ''}. Finishing says you checked this kit back in.
+      </p>
+      {may ? (
+        <button type="button" className="primary" onClick={() => set(true)}>
+          Finish check back
+        </button>
+      ) : (
+        <p className="hint">Whoever has this job's tasks finishes it.</p>
+      )}
+      <Refusal error={error} />
+    </div>
+  )
+}
+
 function NotCounted({ row, job, say }: { row: PickRow; job: JobView; say: Say }) {
   const name = rowName(row)
   const [qty, setQty] = useState('')
