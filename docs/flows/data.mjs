@@ -10,7 +10,7 @@
 // 13 November 2026; `f` points at a finding.
 
 export const META = {
-  version: '1.374.0',
+  version: '1.375.0',
   date: '14 December 2026',
   since: '13 November 2026 (1.188.0)',
   // Read from the live database, read-only, on 14 December 2026.
@@ -66,7 +66,7 @@ export const FLOWS = [
       { id: 'ans', l: 'S', w: 'F', c: 3, t: 'Crew say yes on their link or in the app', s: 'live' },
       { id: 'pick', l: 'W', c: 4, t: 'Pick list: scan out, add kit the quote missed', n: 1 },
       { id: 'day', l: 'S', w: 'F', c: 5, t: "I'm here, Finished, help with kit by its label", n: 1 },
-      { id: 'back', l: 'W', c: 6, t: 'Scan back, report damage and missing', s: 'broken', f: 1 },
+      { id: 'back', l: 'W', c: 6, t: 'Check back the whole kit, report damage and missing', n: 1, s: 'weak', f: 1 },
       { id: 'dmg', l: 'O', c: 6, t: 'Damage and loss statement for the client', n: 1, f: 4 },
       { id: 'how', l: 'S', w: 'F', c: 6, t: 'How it went: three questions', n: 1, f: 6 },
       { id: 'inv', l: 'O', c: 6, t: 'Invoice', s: 'paused', d: 'Waits on how invoicing is done today' },
@@ -168,7 +168,7 @@ export const FLOWS = [
       { id: 'pick', l: 'W', c: 4, t: 'Pick list on the phone: scan bar, department buttons', n: 1 },
       { id: 'test', l: 'A', c: 4, t: 'Untested or failed kit can’t go out', n: 1 },
       { id: 'extra', l: 'W', c: 4, t: 'Add kit the quote missed', n: 1 },
-      { id: 'back', l: 'W', c: 5, t: 'Coming back: only what was counted out is listed', s: 'broken', f: 1 },
+      { id: 'back', l: 'W', c: 5, t: 'Coming back: every line on the job; never scanned out asks Count back, Didn’t go or Missing', n: 1, s: 'weak', f: 1 },
       { id: 'dmg', l: 'W', c: 5, t: 'Report damage with photos; missing', f: 2 },
       { id: 'cons', l: 'O', c: 5, t: 'Consumables settled as used', n: 1 },
       { id: 'ret', l: 'W', c: 6, t: 'Back to the supplier', n: 1 },
@@ -295,11 +295,11 @@ export const SWITCHES = [
 // Broken and weak flows, most important first. Nothing here has been changed.
 export const FINDINGS = [
   {
-    n: 1, s: 'broken', t: 'Coming back only lists kit that was counted out',
+    n: 1, s: 'weak', t: 'Nobody has to finish checking kit back in',
     where: 'Pick list › Coming back; the job’s Back stage',
-    why: 'Kit never counted out is not on the list to check back, so it can’t be missed. Nothing makes anyone finish checking back, and the job is taken as done 14 days later with kit still unchecked. In live, 4 of 7 past jobs with kit had no count out at all.',
-    fix: 'Check back against the job’s whole kit list, and finish it with a name. Planned already in Track down missing kit; waiting for the go.',
-    code: 'web/src/jobs/PickScreen.tsx (inMode); shared/src/steps.ts SETTLED_AFTER_DAYS',
+    why: 'Since 1.375.0 Coming back lists the job’s whole kit and asks about kit never scanned out, so this is no longer broken. But a line nobody answers doesn’t hold the job open: it is taken as done 14 days later with kit still unchecked. In live, 4 of 7 past jobs with kit had no count out at all.',
+    fix: 'Finish check back with a name, and keep the job open while lines are unanswered. Step 2 of Track down missing kit; waiting for the go.',
+    code: 'shared/src/sync/pick-view.ts (stillOut counts only kit out); shared/src/steps.ts SETTLED_AFTER_DAYS',
   },
   {
     n: 2, s: 'weak', t: 'Missing kit is never chased',

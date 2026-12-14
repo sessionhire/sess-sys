@@ -1,6 +1,6 @@
 # User flows, 14 December 2026: every process by who does it
 
-Every common route through Session Hire at app 1.374.0, drawn as swimlane charts in the Blueprint's Flow charts section and on its own page (built from `docs/flows/data.mjs` by `scripts/build-flows.mjs`). It replaces the map of 13 November 2026 (1.188.0), all of whose gaps were fixed. What is on in live was read from the live database, read-only, on 14 December 2026.
+Every common route through Session Hire at app 1.375.0, drawn as swimlane charts in the Blueprint's Flow charts section and on its own page (built from `docs/flows/data.mjs` by `scripts/build-flows.mjs`). It replaces the map of 13 November 2026 (1.188.0), all of whose gaps were fixed. What is on in live was read from the live database, read-only, on 14 December 2026.
 
 Who: **C** The client, **O** Office and directors, **H** Heads of department, **W** Warehouse, **S** Staff crew, **F** Freelancers, **X** Suppliers we hire from, **A** The app by itself. A step marked *new* came in since the last map.
 
@@ -41,7 +41,7 @@ The spine every gig and dry hire follows. The red Next button on the job offers 
 
 **7. Back and after**
 
-- Warehouse: Scan back, report damage and missing — *Broken* — see 1
+- Warehouse: Check back the whole kit, report damage and missing — *Needs work* — *new* — see 1
 - Office: Damage and loss statement for the client — *new* — see 4
 - Staff crew: How it went: three questions — *new* — see 6
 - Office: Invoice (Waits on how invoicing is done today) — *Paused*
@@ -172,7 +172,7 @@ Kit is held from the day before to the day after. Shortages are worked out ahead
 
 **6. Coming back**
 
-- Warehouse: Coming back: only what was counted out is listed — *Broken* — see 1
+- Warehouse: Coming back: every line on the job; never scanned out asks Count back, Didn’t go or Missing — *Needs work* — *new* — see 1
 - Warehouse: Report damage with photos; missing — see 2
 - Office: Consumables settled as used — *new*
 
@@ -304,11 +304,11 @@ From the public Apply page to a vetted freelancer with a link, and the staff sid
 
 Nothing here has been changed.
 
-### 1. Coming back only lists kit that was counted out (Broken)
+### 1. Nobody has to finish checking kit back in (Needs work)
 
-*Pick list › Coming back; the job’s Back stage.* Kit never counted out is not on the list to check back, so it can’t be missed. Nothing makes anyone finish checking back, and the job is taken as done 14 days later with kit still unchecked. In live, 4 of 7 past jobs with kit had no count out at all.
+*Pick list › Coming back; the job’s Back stage.* Since 1.375.0 Coming back lists the job’s whole kit and asks about kit never scanned out, so this is no longer broken. But a line nobody answers doesn’t hold the job open: it is taken as done 14 days later with kit still unchecked. In live, 4 of 7 past jobs with kit had no count out at all.
 
-First move: Check back against the job’s whole kit list, and finish it with a name. Planned already in Track down missing kit; waiting for the go. (`web/src/jobs/PickScreen.tsx (inMode); shared/src/steps.ts SETTLED_AFTER_DAYS`)
+First move: Finish check back with a name, and keep the job open while lines are unanswered. Step 2 of Track down missing kit; waiting for the go. (`shared/src/sync/pick-view.ts (stillOut counts only kit out); shared/src/steps.ts SETTLED_AFTER_DAYS`)
 
 ### 2. Missing kit is never chased (Needs work)
 
