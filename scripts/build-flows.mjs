@@ -145,7 +145,7 @@ font-family:var(--fc-sans);color:var(--fc-ink);display:grid;gap:16px;min-width:0
 
 // The script draws the charts from the data; it is the same on both pages.
 const JS = `{
-const D=JSON.parse(document.getElementById('fc-data').textContent);
+const D=window.__fcFlows;
 const root=document.getElementById('fc');
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 const P=D.PEOPLE,S=D.STATES,FX=D.FINDINGS;
@@ -222,7 +222,7 @@ function component({ headTag, page = '', review = false }) {
     <ol class="fc-fx" id="fc-fixes"></ol>
   </div>
 </div>
-<script type="application/json" id="fc-data">${json}</script>
+<script>window.__fcFlows=${json};</script>
 <script>${JS}</script>`
 }
 
