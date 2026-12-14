@@ -32,7 +32,7 @@ export const CHANGELOG: readonly Release[] = [
     date: '2026-12-14',
     title: 'To do: a task given to you can reach your phone',
     what: "When someone gives you a task on the to-do list, your phone or browser can now tell you, the way it does for a job's stage: \"Yours now: Fix 2 × SM58\", and tapping it opens your list. Several given close together arrive as one. It uses the same switch as the job alerts, under Admin › Connections › Phone notifications, so nothing is sent while that is off, and nothing saved up goes out when it is turned on. A task taken back, ticked off or dismissed in the few seconds before it goes is not sent.",
-    prs: [0],
+    prs: [638],
     adrs: [294],
   },
   {
