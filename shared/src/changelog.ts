@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.381.0',
+    date: '2026-12-14',
+    title: 'Losses in the warehouse are recorded',
+    what: "Kit lost in the warehouse now leaves a record. On a pick list going out, a line of counted kit has Can't find them beside Count out: when the stock list says they're on the shelf and they aren't, one press reports them missing (type a number first if it's only some). They go on Repairs to be found or written off, they come off what's free for jobs, and the line says how many are reported missing; they are not put on the job, so they never reach a client's damage statement. On a stock count that comes up short, the line now offers \"Record 3 missing\" before \"Set to 17\": recording keeps the count as it was and puts the gap on Repairs, where Set to only lowered the number and the loss was gone. Set to is still there for a record that was simply wrong, and Set all leaves short lines for you to decide. Both kinds ring the bell and are due within a week, like any missing kit. And Repairs now ends with what the year has lost: how many pieces were written off as missing and about what they'd cost to replace.",
+    prs: [652],
+    adrs: [301],
+  },
+  {
     version: '1.380.1',
     date: '2026-12-14',
     title: 'Crew offer invites are shorter, with the facts in rows',

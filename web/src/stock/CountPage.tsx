@@ -278,6 +278,7 @@ function Products({ view, c, at }: { view: View; c: CountView; at: Where }) {
   const here = (at.placeId ? w.places.find((p) => p.id === at.placeId)?.counted : w.assets.get(at.caseId ?? '')?.counted) ?? []
   const now = (modelId: string) => here.find((s) => s.modelId === modelId)?.qty ?? 0
   const set = (p: CountProduct, qty: number) => client.mutate('stock.set', { modelId: p.modelId, ...at, qty })
+  const shortNote = `Short at the count of ${c.what}.`
   const rows = c.products.map((p) => {
     const setTo = countSetTo(p)
     const off = setTo !== null && setTo !== p.recorded
@@ -286,8 +287,14 @@ function Products({ view, c, at }: { view: View; c: CountView; at: Where }) {
     const source = off && setTo! > p.recorded && at.placeId ? holdingPlace(view, p.modelId, at) : undefined
     const moving = source ? Math.min(setTo! - p.recorded, source.qty) : 0
     // Set only while the record is what the count was compared with: changed since (counted again, say), it's newer than the count.
-    return { p, setTo, off, source, moving, toDo: off && n === p.recorded, changed: off && n !== p.recorded && n !== setTo }
+    // Short, and since recorded missing (ADR 0301): the record stands, and what's missing now accounts for the gap.
+    const short = off && setTo! < p.recorded ? p.recorded - setTo! : 0
+    const saidMissing = short > 0 && n === p.recorded && view.faults.ofModel(p.modelId).some((f) => f.kind === 'missing' && !f.assetId && f.at >= c.finishedAt && f.note === shortNote)
+    return { p, setTo, off, source, moving, short, saidMissing, toDo: off && n === p.recorded && !saidMissing, changed: off && n !== p.recorded && n !== setTo }
   })
+  /** A short count's loss, on Repairs to be found or written off (ADR 0301): the record stays until it's decided. */
+  const missing = (r: (typeof rows)[number]) =>
+    reportFault({ kind: 'missing', assetId: null, modelId: r.p.modelId, qty: r.short, projectId: null, usable: false, note: shortNote })
   /** The fix for one line: from the place it was all brought in at, then set to what was counted if that wasn't enough. */
   const fix = async (r: (typeof rows)[number]) => {
     if (r.source && r.moving > 0)
@@ -300,7 +307,8 @@ function Products({ view, c, at }: { view: View; c: CountView; at: Where }) {
     const from = `${r.moving.toLocaleString('en-IE')} here from ${r.source.name}`
     return r.p.recorded + r.moving === r.setTo ? `Move ${from}` : `Move ${from}, and set to ${n}`
   }
-  const toDo = rows.filter((r) => r.toDo)
+  // All at once only where nothing is lost: a short count is decided line by line, missing or a wrong record.
+  const toDo = rows.filter((r) => r.toDo && !r.short)
   const words = ({ p, setTo, off, changed, source }: (typeof rows)[number]) => {
     if (p.counted === null) return `Not counted; ${p.recorded.toLocaleString('en-IE')} recorded.`
     const away = p.away ? `, ${p.away.toLocaleString('en-IE')} out with jobs or reported missing` : ''
@@ -319,10 +327,27 @@ function Products({ view, c, at }: { view: View; c: CountView; at: Where }) {
     <section className="card count-fixes" aria-label="Counted kit">
       <h2>Counted kit</h2>
       <p className="hint">Kit out with a job, or reported missing, stays in the count it came from, so a count is never lowered for it.</p>
+      {rows.some((r) => r.toDo && r.short > 0) && (
+        <p className="hint">Short: record them missing, so the loss is on Repairs to be found or written off. Set the count only where the record was wrong.</p>
+      )}
       <ul className="count-lines">
         {rows.map((r) => (
           <Line key={r.p.modelId} title={productLabel(w, r.p.modelId)} href={`#stock/product/${r.p.modelId}`} said={words(r)}>
-            {r.off && r.setTo !== null && !r.changed && (r.toDo ? <Fix label={fixLabel(r)} act={() => fix(r)} /> : <span className="done">Set to {r.setTo.toLocaleString('en-IE')}</span>)}
+            {r.saidMissing ? (
+              <span className="done">{r.short.toLocaleString('en-IE')} recorded missing</span>
+            ) : (
+              r.off &&
+              r.setTo !== null &&
+              !r.changed &&
+              (r.toDo ? (
+                <>
+                  {r.short > 0 && <Fix label={`Record ${r.short.toLocaleString('en-IE')} missing`} act={() => missing(r)} needs="fault" />}
+                  <Fix label={fixLabel(r)} act={() => fix(r)} className={r.short > 0 ? 'link' : undefined} />
+                </>
+              ) : (
+                <span className="done">Set to {r.setTo.toLocaleString('en-IE')}</span>
+              ))
+            )}
           </Line>
         ))}
       </ul>

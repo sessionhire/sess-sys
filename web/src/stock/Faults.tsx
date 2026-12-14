@@ -32,6 +32,7 @@ import { numberLabel } from './common.tsx'
 import { Heading } from '../Icon.tsx'
 import { inKitOf, Narrowed, useMyKitDepartment, useNarrowed } from '../Narrowed.tsx'
 import { useUnderTop } from '../useUnderTop.ts'
+import { useToday } from '../view.ts'
 import { FaultPhotos } from './FaultPhotos.tsx'
 
 /**
@@ -360,6 +361,23 @@ function EditFault({ f, onDone }: { f: FaultView; onDone: () => void }) {
  * that stays in view, and narrowed to a department as the catalogue is (audit, 20 October 2026, finding 93): before a
  * load-out it's what can't go out that's wanted. Drawn only while something is open: the page says when nothing is.
  */
+/**
+ * What has been lost this year (ADR 0301): missing kit written off since January, said once under Repairs. Not narrowed to a
+ * department's: it's the company's figure. Kit with no value is counted in the pieces and not guessed at in the money.
+ */
+export function LostThisYear({ view }: { view: View }) {
+  const year = useToday().slice(0, 4)
+  const lost = view.faults.all.filter((f) => f.kind === 'missing' && f.outcome === 'written-off' && (f.closedAt ?? '').slice(0, 4) === year)
+  const pieces = lost.reduce((t, f) => t + f.qty, 0)
+  const cents = lost.reduce((t, f) => t + (f.model?.valueCents ?? 0) * f.qty, 0)
+  if (!pieces) return null
+  return (
+    <p className="hint lost-year">
+      {`Lost in ${year}: ${pieces.toLocaleString('en-IE')} ${pieces === 1 ? 'piece' : 'pieces'} written off as missing${cents > 0 ? `, ${worthToReplace(cents, 1)}` : ''}.`}
+    </p>
+  )
+}
+
 export function RepairList({ view }: { view: View }) {
   // Opened from a count on Home, the kit it counted, a department's or everyone's (audit, 20 October 2026, finding 4); from
   // anywhere else, a head's own kit, as Stock's row counts it (Move 3 of the sweep of 6 November 2026).
@@ -427,6 +445,7 @@ export function RepairList({ view }: { view: View }) {
             </ShowAll>
           </div>
         ))}
+      <LostThisYear view={view} />
     </section>
   )
 }
