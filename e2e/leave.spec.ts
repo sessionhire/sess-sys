@@ -153,7 +153,7 @@ test('an approver opens next year in place, and a request in it, turned down unt
   await apply.getByRole('button', { name: 'Apply' }).click()
   await expect(siun.getByRole('status')).toHaveText('Up to date')
   await expect(apply.getByRole('alert')).toHaveCount(0)
-  await siun.getByRole('button', { name: `${NEXT}, the year after` }).click()
+  // The page moves to the year the request went in (flows review, 14 December 2026): no hunting for it.
   const mine = siun.getByRole('region', { name: `My requests, ${NEXT}` })
   await expect(mine).toContainText('1 day')
   await expect(mine.locator('.pill')).toHaveText('Waiting for approval')
@@ -186,8 +186,7 @@ test('staff apply for leave, an approver approves it, and the planner and offers
   await apply.getByLabel('Note').fill('Long weekend away')
   await apply.getByRole('button', { name: 'Apply' }).click()
   await expect(nora.getByRole('status')).toHaveText('Up to date')
-  // Late in December the request is under next year, a step on from the year the screen opens at.
-  if (FROM.slice(0, 4) !== today.slice(0, 4)) await nora.getByRole('button', { name: `${NEXT}, the year after` }).click()
+  // Late in December the request is under next year, and the page has moved there with it (flows review, 14 December 2026).
   const mine = nora.getByRole('region', { name: /^My requests/ })
   await expect(mine).toContainText('Annual leave')
   await expect(mine).toContainText('3 days')
