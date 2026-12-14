@@ -3,6 +3,15 @@
 Newest first. Each entry says what changed, what was checked, and what is
 waiting on someone.
 
+## 14 December 2026: phone notifications for tasks
+
+A task on the to-do list given to someone now goes to their phones and browsers
+([ADR 0294](adr/0294-phone-notifications-for-tasks.md)), under the switch the job alerts use,
+which is off until launch. Tasks given close together go as one, and only what is still theirs
+and still to do is sent. Second of the three follow-ups; the bell for a dismissed task is next.
+Checked: the push tests, with the switch off and on. Not tried on a real phone: that waits on
+the push keys, as the job alerts do.
+
 ## 14 December 2026: tasks from purchases, sub-hire and vans
 
 The to-do list now works out tasks from three more things the app holds
