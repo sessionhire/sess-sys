@@ -281,4 +281,27 @@ describe('the to-do list', () => {
     expect(await colly.send('task.dismiss', { id: 'test.pat.m1.2026-12', dismissed: false })).toMatchObject({ status: 'applied' })
     expect(await tasksSeen(app, colly.cookies)).toEqual(['fault.f1', 'haze', 'step.gala.prep'])
   })
+  it('tells whoever had a task in their bell when it is dismissed or brought back, never whoever did it (ADR 0297)', async () => {
+    const { app, colly, sean, aoife } = await company()
+    const bell = async (who: { cookies: Record<string, string> }) => ((await app.inject({ url: '/api/notices', cookies: who.cookies })).json() as NoticesPage).notices.filter((n) => n.about.entity === 'task').map((n) => n.said ?? n.what)
+    expect(await colly.send('task.save', task('haze', { ownerId: 'sean' }))).toMatchObject({ status: 'applied' })
+    expect(await colly.send('task.save', task('open'))).toMatchObject({ status: 'applied' })
+    const before = (await bell(sean)).length
+    expect(await colly.send('task.dismiss', { id: 'haze', dismissed: true })).toMatchObject({ status: 'applied' })
+    expect((await bell(sean))[0]).toBe('No need to do: Order haze fluid (Colly Hewson dismissed it)')
+    // Dismissed again is no news; brought back is.
+    expect(await colly.send('task.dismiss', { id: 'haze', dismissed: true })).toMatchObject({ status: 'applied' })
+    expect(await bell(sean)).toHaveLength(before + 1)
+    expect(await colly.send('task.dismiss', { id: 'haze', dismissed: false })).toMatchObject({ status: 'applied' })
+    expect((await bell(sean))[0]).toBe('Back on your list: Order haze fluid')
+    // One nobody has tells nobody, and whoever dismissed it isn't told of their own.
+    expect(await colly.send('task.dismiss', { id: 'open', dismissed: true })).toMatchObject({ status: 'applied' })
+    expect(await bell(sean)).toHaveLength(before + 2)
+    expect(await bell(aoife)).toEqual([])
+    expect((await bell(colly)).filter((s) => /No need|Back on/.test(s))).toEqual([])
+    // A job's own task dismissed tells whoever has it on the job.
+    expect(await colly.send('jobStep.set', { projectId: 'gala', step: 'prep', ownerId: 'aoife' })).toMatchObject({ status: 'applied' })
+    expect(await colly.send('task.dismiss', { id: 'step.gala.prep', dismissed: true, said: 'Pick Autumn Gala' })).toMatchObject({ status: 'applied' })
+    expect((await bell(aoife))[0]).toBe('No need to do: Pick Autumn Gala (Colly Hewson dismissed it)')
+  })
 })

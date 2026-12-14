@@ -380,27 +380,32 @@ export async function stageGivings(q: Queryable, person: string, user: string | 
 
 /**
  * A task on the to-do list given to this person, taken from them, or put on a day of theirs by someone else, in the last
- * month (ADR 0289): "Yours now: Fix 2 × SM58, planned for Tue 15 Dec", "Planned for Wed 16 Dec: Pick Harbour Lights". Read
+ * month (ADR 0289): "Yours now: Fix 2 × SM58, planned for Tue 15 Dec", "Planned for Wed 16 Dec: Pick Harbour Lights". And
+ * one of theirs dismissed as not needing doing, or brought back (ADR 0297): "No need to do: Fix 2 × SM58 (Colly Hewson
+ * dismissed it)", "Back on your list: Fix 2 × SM58". Read
  * from the history's own changes to the kept tasks, so nothing new is kept. A job's own task is given on its job, which
  * says so itself (stageGivings); here it only says its day, to whoever has it on the job.
  */
 export async function taskGivings(q: Queryable, person: string, user: string | null, own: string[]): Promise<Giving[]> {
-  const { rows } = await q.query<{ id: string; task: string; title: string | null; owner: string | null; was: string | null; plan: string | null; planned: string | null; taker: string | null; has: string | null }>(
+  const { rows } = await q.query<{ id: string; task: string; title: string | null; owner: string | null; was: string | null; plan: string | null; planned: string | null; taker: string | null; has: string | null; gone: boolean; went: boolean | null; dismisser: string | null }>(
     `WITH lately AS (
        SELECT DISTINCT entity_id FROM changes WHERE entity = 'task' AND at > now() - make_interval(days => $3::int)
      ),
      seen AS (
        SELECT c.mutation_id AS id, c.at, c.entity_id AS task, c.data->>'title' AS title, c.data->>'ownerId' AS owner, c.data->>'planOn' AS plan,
-              lag(c.data->>'ownerId') OVER w AS was, lag(c.data->>'planOn') OVER w AS planned
+              c.data->>'dismissedAt' IS NOT NULL AS gone, c.data->>'dismissedBy' AS dismissed_by,
+              lag(c.data->>'ownerId') OVER w AS was, lag(c.data->>'planOn') OVER w AS planned, lag(c.data->>'dismissedAt' IS NOT NULL) OVER w AS went
          FROM changes c WHERE c.entity = 'task' AND c.op = 'put' AND c.entity_id IN (SELECT entity_id FROM lately)
        WINDOW w AS (PARTITION BY c.entity_id ORDER BY c.seq)
      )
-     SELECT s.id, s.task, s.title, s.owner, s.was, s.plan, s.planned, t.name AS taker, coalesce(s.owner, js.owner_id) AS has
-       FROM seen s JOIN mutations m ON m.id = s.id LEFT JOIN people t ON t.id = s.owner
+     SELECT s.id, s.task, s.title, s.owner, s.was, s.plan, s.planned, t.name AS taker, coalesce(s.owner, js.owner_id) AS has,
+            s.gone, s.went, d.name AS dismisser
+       FROM seen s JOIN mutations m ON m.id = s.id LEFT JOIN people t ON t.id = s.owner LEFT JOIN people d ON d.id = s.dismissed_by
        LEFT JOIN job_steps js ON s.task LIKE 'step.%' AND js.id = substr(s.task, 6)
       WHERE s.at > now() - make_interval(days => $3::int)
         AND ((s.owner IS DISTINCT FROM s.was AND (s.owner = $4::text OR s.was = $4::text))
-          OR (s.plan IS DISTINCT FROM s.planned AND coalesce(s.owner, js.owner_id) = $4::text))
+          OR (s.plan IS DISTINCT FROM s.planned AND coalesce(s.owner, js.owner_id) = $4::text)
+          OR (s.gone IS DISTINCT FROM coalesce(s.went, false) AND coalesce(s.owner, js.owner_id) = $4::text))
         AND m.status = 'applied' AND NOT ($1::text IS NOT NULL AND m.user_id IS NOT DISTINCT FROM $1::text) AND m.client_id <> ALL($2::text[])
       ORDER BY m.received_at, m.id`,
     [user, own, NOTICE_DAYS, person],
@@ -414,7 +419,11 @@ export async function taskGivings(q: Queryable, person: string, user: string | n
     const what = r.title?.trim() || 'a task on the to-do list'
     const given = r.owner !== r.was
     const say =
-      given && r.owner === person
+      r.gone !== (r.went ?? false) && r.has === person
+        ? r.gone
+          ? `No need to do: ${what}${r.dismisser ? ` (${r.dismisser} dismissed it)` : ''}`
+          : `Back on your list: ${what}`
+        : given && r.owner === person
         ? `Yours now: ${what}${r.plan ? `, planned for ${dayLabel(r.plan, today)}` : ''}`
         : given
           ? r.taker
