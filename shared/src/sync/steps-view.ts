@@ -81,6 +81,8 @@ export interface StepFacts {
   stillOut?: number
   missing?: number
   neverScanned?: number
+  /** Back in: every line is answered, and it waits for someone to finish the check back (ADR 0298). */
+  toFinish?: boolean
   /** The show: the first and last day. */
   starts?: string
   until?: string
@@ -304,8 +306,15 @@ export function stepsView(
     const lapsed = stage === 'selling' && over
     // Over a fortnight ago with nothing still out and no fault open, a job is through whether or not its tasks were ticked
     // (ADR 0109): the shows from before the stages existed, and the ones nobody ticked off, stop filling Back.
+    // A job with kit to check back is finished by a person (ADR 0298), however long that takes: its Back in is only done by
+    // Finish check back, or a tick by hand, which carry a name. A job with no kit, or none that left, has nothing to finish.
+    const finishes = !!pick && (anyOut || pick.unanswered > 0)
     const settled =
-      stage === 'back' && daysBetween(job.span!.end, today) > SETTLED_AFTER_DAYS && (!pick || pick.stillOut === 0) && openFaults === 0
+      stage === 'back' &&
+      daysBetween(job.span!.end, today) > SETTLED_AFTER_DAYS &&
+      (!pick || pick.stillOut === 0) &&
+      openFaults === 0 &&
+      (!finishes || !!records.get(stepId(job.id, 'back'))?.doneAt)
         ? `Taken as done: it ended ${dayLabel(job.span!.end)} with nothing still out`
         : undefined
     const amending = draft && sent && !accepted && job.status !== 'confirmed' && draft.version > sent.version ? draft : undefined
@@ -332,8 +341,14 @@ export function stepsView(
     const crewFacts: StepFacts = { booked: crewOn.booked, needed: crewOn.needed, toConfirm: crewOn.toConfirm, ...(crewOn.needed === 0 ? { nothingYet: true } : {}) }
     const kitFacts: StepFacts = { lines: lines.length, short, vans, ...(lines.length || vans ? {} : { nothingYet: true }) }
     const pickFacts: StepFacts = pick && pick.need > 0 ? { out: wentOut, of: pick.need } : { nothingYet: true }
+    const answered = !!pick && anyOut && pick.stillOut === 0 && pick.unanswered === 0
     const backFacts: StepFacts = pick
-      ? { stillOut: pick.stillOut, missing: pick.missing, neverScanned: past('on') && pick.stillOut === 0 ? pick.unanswered : 0 }
+      ? {
+          stillOut: pick.stillOut,
+          missing: pick.missing,
+          neverScanned: past('on') && pick.stillOut === 0 ? pick.unanswered : 0,
+          ...(answered && finishes ? { toFinish: true } : {}),
+        }
       : { nothingYet: true }
     const showFacts: StepFacts = job.span ? { starts: job.span.start, until: job.span.end } : { nothingYet: true }
     const tasks: Record<JobStep, Told> = {
@@ -403,8 +418,9 @@ export function stepsView(
         // answered on the pick list's Coming back: back, missing, or didn't go.
         pick && pick.unanswered > 0 && pick.stillOut === 0 && past('on')
           ? { hint: `${pick.unanswered} never scanned out: check they're back`, facts: backFacts }
-          : anyOut && pick!.stillOut === 0
-          ? { auto: pick!.missing ? `All back but ${pick!.missing} missing` : 'All back', facts: backFacts }
+          : answered && finishes
+          ? // Every line answered isn't the check back done (ADR 0298): someone says so, and their name goes with it.
+            { hint: `${pick!.missing ? `All back but ${pick!.missing} missing` : 'All back'}: finish the check back`, facts: backFacts }
           : anyOut
             ? { hint: `${pick!.stillOut} still out`, facts: backFacts }
             : past('on')
@@ -579,7 +595,7 @@ export interface KitToCheck {
   late: boolean
   /** More than LONG_OVERDUE_AFTER_DAYS since its last day: folded under Long overdue, to settle in one press. */
   longOverdue: boolean
-  /** "3 of 27 not scanned back", or the Back in task's own "23 never scanned out: check they're back" (ADR 0109). */
+  /** "3 of 27 not scanned back", the Back in task's own "23 never scanned out: check they're back" (ADR 0109), or "All 27 answered: finish the check back" (ADR 0298). */
   said: string
   /** "ended 4 days ago", "ended yesterday", "job cancelled", "job lost", "no dates": after what isn't back, so it's the job that's said to be cancelled, not the kit. */
   when: string
@@ -613,7 +629,11 @@ export function kitToCheckBackIn(jobs: JobsView, steps: StepsView, moves: MovesV
         after,
         late: stopped || after === undefined || after > kitDaysOf(job).back + LATE_BACK_AFTER_DAYS,
         longOverdue: after !== undefined && after > LONG_OVERDUE_AFTER_DAYS,
-        said: neverScanned ? `${neverScanned} never scanned out: check they're back` : `${pick.stillOut} of ${went} not scanned back`,
+        said: neverScanned
+          ? `${neverScanned} never scanned out: check they're back`
+          : pick.stillOut === 0 && went > 0
+            ? `All ${went} answered: finish the check back`
+            : `${pick.stillOut} of ${went} not scanned back`,
         when: stopped ? `job ${STATUS_LABELS[job.status].toLowerCase()}` : after === undefined ? 'no dates' : kindOf(job) === 'hire' && job.span ? `was due back ${dayAndTime(job.span.end, job.hire?.backTime)}` : after === 1 ? 'ended yesterday' : `ended ${after} days ago`,
       }
     })

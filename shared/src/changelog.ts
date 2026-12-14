@@ -28,11 +28,19 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
-    version: '1.377.0',
+    version: '1.378.0',
     date: '2026-12-14',
     title: 'Weak spots from the flow charts fixed: clients can ask for changes, offers reach phones, and more',
     what: "Six things the review of the flow charts of 14 December found weak. A client's quote link now has Ask for changes under Accept: they say what they want changed and their name, it is kept on that version in their words, the quote shows it, whoever has the job's quoting step hears it on their bell, and To do has Amend the quote for the job until a new version goes to them (they can still accept the one they have). A staff member offered a job now gets it on their phone, as \"Offered\" with the role, job and days, once its Undo wait is over; one taken back or answered by then is not sent, and nothing is sent with phone notifications off. Whoever ran a show, or was booked on it, now has \"Say how it went\" on their To do for the two days after it, until they say it. Money › Owed now has Freelancers' hours on site: each freelancer's days in the last 45 days, the hours said on the job, how many of their days are said, and any day over twelve hours or past the planned finish, so an overrun is in front of whoever pays them. A job's damage and loss statement has Sent another way beside Download, for one sent from your own mail or by hand, so the job shows it went, when and by whom (Not sent takes it back). And asking for leave or logging a day in lieu in next year (December into January) now shows that year's requests, where it went, instead of leaving you on this year's with nothing to see.",
     prs: [646],
+  },
+  {
+    version: '1.377.0',
+    date: '2026-12-14',
+    title: 'Pick lists: a check back is finished by a person',
+    what: "Coming back on a job's pick list now ends with Finish check back. While lines are still open it says how many are left to answer. Once every line has its answer, one press says the kit was checked in, and your name and the day go with it: the job then reads \"Checked back in by\" you, and it can be reopened if that was a slip. The job's Back in task is no longer ticked by the app when the last line is answered, and a job with kit is no longer taken as done a fortnight after it ended: it stays in Back, and on the lists of kit to check back in, until someone finishes it. A few old jobs whose kit was never checked will show there again; for one long gone, \"It's all back\" under Long overdue answers and finishes it in one go.",
+    prs: [648],
+    adrs: [298],
   },
   {
     version: '1.376.0',

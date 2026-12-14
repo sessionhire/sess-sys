@@ -228,7 +228,7 @@ function component({ headTag, page = '', review = false }) {
     <ul class="fc-sw" id="fc-switches"></ul>
   </div>
   <div class="fc-sec" id="fc-fixes-sec">
-    <header><${headTag}>Broken and weak flows, most important first</${headTag}><p>${count('broken')} broken, ${count('weak')} that need work, three that wait on something else, and ${count('done')} fixed or settled since the review, each saying what was done. Next are 1 and 2, the next steps of Track down missing kit.</p></header>
+    <header><${headTag}>Broken and weak flows, most important first</${headTag}><p>${count('broken')} broken, ${count('weak')} that need work, three that wait on something else, and ${count('done')} fixed or settled since the review, each saying what was done. Next is 2, chasing missing kit, from Track down missing kit.</p></header>
     <ol class="fc-fx" id="fc-fixes"></ol>
   </div>
 </div>
@@ -281,12 +281,12 @@ ${component({ headTag: 'h3', review })}
 writeFileSync(join(root, 'docs/flows/index.html'), pageOf({
   title: 'Session Hire flow charts',
   h1: 'Every route through Session Hire, as it stands today',
-  lede: `Seven processes, from the first email to the job’s last box, drawn by who does each step. <b>Nothing is broken</b> since Coming back started checking the job’s whole kit; finishing that check is the first thing that needs work, and ${count('done')} of the weak spots the review found are fixed. Hover a box to light its arrows; filter by person or find a step.`,
+  lede: `Seven processes, from the first email to the job’s last box, drawn by who does each step. <b>Nothing is broken</b> since Coming back started checking the job’s whole kit; finishing it now takes a name, and ${count('done')} of the weak spots the review found are fixed. Hover a box to light its arrows; filter by person or find a step.`,
 }))
 writeFileSync(join(root, 'docs/flows/review.html'), pageOf({
   title: 'Session Hire flows review',
   h1: 'Where the routes through Session Hire break, and what to do first',
-  lede: `No broken routes and ${count('weak')} that need work, found by walking every process at app ${META.version} against what live holds today. <b>Start with finishing the check back</b>, the next step of the missing kit plan. ${count('done')} found here are fixed since, each marked with what was done. The charts the findings sit on follow below.`,
+  lede: `No broken routes and ${count('weak')} that need work, found by walking every process at app ${META.version} against what live holds today. <b>Next is chasing missing kit</b>, the next step of the missing kit plan. ${count('done')} found here are fixed since, each marked with what was done. The charts the findings sit on follow below.`,
   review: true,
 }))
 

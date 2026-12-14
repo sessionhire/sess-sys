@@ -14,6 +14,7 @@ import {
   type PushRequest,
   type PushResponse,
   type Transport,
+  kitToCheckBackIn,
 } from '@sh/shared'
 import type { FastifyInstance } from 'fastify'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -466,7 +467,7 @@ describe('kit on the job that was never scanned out (ADR 0296)', () => {
     const y = list().rows.find((r) => r.modelId === y10p.id)!
     expect([y.back, y.stayed, y.unanswered]).toEqual([1, 1, 0])
     expect(list().unanswered).toBe(0)
-    expect([backTask().done, backTask().auto]).toEqual([true, 'All back but 1 missing'])
+    expect([backTask().done, backTask().hint]).toEqual([false, 'All back but 1 missing: finish the check back'])
     // What stayed was never away: a stock count takes none of it as out with a job.
     expect(client.view().moves.countedOut(xlr.id)).toBe(0)
 
@@ -477,6 +478,27 @@ describe('kit on the job that was never scanned out (ADR 0296)', () => {
 
     const { moves } = await records(app)
     expect([moves.get(went.id)!.said, moves.get(stayed.id)!.said]).toEqual(['went', 'stayed'])
+  })
+
+  it('is finished by a person (ADR 0298): all answered waits for Finish check back, and the job is not taken as done until then', async () => {
+    const { app, xlr } = await warehouse()
+    const gig = await job(app, 'Quay Sessions', 'confirmed', '2026-12-15', '2026-12-16')
+    await ok(app, 'kit.add', kit(gig, xlr.id, 4))
+    await ok(app, 'move.record', scan(gig, 'out', { modelId: xlr.id, qty: 4 }, '2026-12-14T10:00:00Z'))
+    await ok(app, 'move.record', scan(gig, 'in', { modelId: xlr.id, qty: 4 }, '2026-12-17T10:00:00Z'))
+    // A month on, nobody has said the kit was checked in: the job is still in Back, and on the list of kit to check back in.
+    const { client } = await device(app, '2027-01-20')
+    const steps = () => client.view().steps.of(gig)!
+    const backTask = () => steps().steps.find((s) => s.key === 'back')!
+    expect([backTask().done, backTask().hint, backTask().facts.toFinish]).toEqual([false, 'All back: finish the check back', true])
+    expect(steps().finished).toBe(false)
+    const toCheck = () => kitToCheckBackIn(client.view().jobs, client.view().steps, client.view().moves, '2027-01-20')
+    expect(toCheck().map((k) => k.said)).toEqual(['All 4 answered: finish the check back'])
+
+    await ok(app, 'jobStep.set', { projectId: gig, step: 'back', done: true, by: null })
+    await client.sync()
+    expect([backTask().done, !!backTask().ticked]).toEqual([true, true])
+    expect(toCheck()).toEqual([])
   })
 
   it("keeps the two apart: only kit going out is said to have gone, and only a count is said to have stayed", async () => {

@@ -1,6 +1,6 @@
 # User flows, 14 December 2026: every process by who does it
 
-Every common route through Session Hire at app 1.377.0, drawn as swimlane charts in the Blueprint's Flow charts section and on its own page (built from `docs/flows/data.mjs` by `scripts/build-flows.mjs`). It replaces the map of 13 November 2026 (1.188.0), all of whose gaps were fixed. What is on in live was read from the live database, read-only, on 14 December 2026.
+Every common route through Session Hire at app 1.378.0, drawn as swimlane charts in the Blueprint's Flow charts section and on its own page (built from `docs/flows/data.mjs` by `scripts/build-flows.mjs`). It replaces the map of 13 November 2026 (1.188.0), all of whose gaps were fixed. What is on in live was read from the live database, read-only, on 14 December 2026.
 
 Who: **C** The client, **O** Office and directors, **H** Heads of department, **W** Warehouse, **S** Staff crew, **F** Freelancers, **X** Suppliers we hire from, **A** The app by itself. A step marked *new* came in since the last map.
 
@@ -41,7 +41,7 @@ The spine every gig and dry hire follows. The red Next button on the job offers 
 
 **7. Back and after**
 
-- Warehouse: Check back the whole kit, report damage and missing — *Needs work* — *new* — see 1
+- Warehouse: Check back the whole kit, report damage and missing, finish with a name — *new* — see 1
 - Office: Damage and loss statement for the client — *new* — see 4
 - Staff crew: How it went: three questions, on their To do — *new* — see 6
 - Office: Invoice (Waits on how invoicing is done today) — *Paused*
@@ -172,7 +172,7 @@ Kit is held from the day before to the day after. Shortages are worked out ahead
 
 **6. Coming back**
 
-- Warehouse: Coming back: every line on the job; never scanned out asks Count back, Didn’t go or Missing — *Needs work* — *new* — see 1
+- Warehouse: Coming back: every line on the job; never scanned out asks Count back, Didn’t go or Missing; Finish check back — *new* — see 1
 - Warehouse: Report damage with photos; missing — see 2
 - Office: Consumables settled as used — *new*
 
@@ -304,11 +304,11 @@ From the public Apply page to a vetted freelancer with a link, and the staff sid
 
 Nothing here has been changed.
 
-### 1. Nobody has to finish checking kit back in (Needs work)
+### 1. Nobody has to finish checking kit back in (Fixed since the review)
 
 *Pick list › Coming back; the job’s Back stage.* Since 1.375.0 Coming back lists the job’s whole kit and asks about kit never scanned out, so this is no longer broken. But a line nobody answers doesn’t hold the job open: it is taken as done 14 days later with kit still unchecked. In live, 4 of 7 past jobs with kit had no count out at all.
 
-First move: Finish check back with a name, and keep the job open while lines are unanswered. Step 2 of Track down missing kit; waiting for the go. (`shared/src/sync/pick-view.ts (stillOut counts only kit out); shared/src/steps.ts SETTLED_AFTER_DAYS`)
+Done: Fixed in 1.377.0: Finish check back with a name and the day, once every line is answered; a job with kit stays in Back until someone finishes it. (`shared/src/sync/pick-view.ts (stillOut counts only kit out); shared/src/steps.ts SETTLED_AFTER_DAYS`)
 
 ### 2. Missing kit is never chased (Needs work)
 
@@ -326,31 +326,31 @@ Done: Settled: Colly kept them all on by choice on 14 December. Nothing to build
 
 *Job › Kit › Damage and loss.* Quote email is on in live but the statement’s email is off, so the office downloads the PDF and sends it from their own mail, and the app doesn’t know it went.
 
-Done: Fixed in 1.377.0: Sent another way beside Download, with when and by whom. The statement’s email stays off.
+Done: Fixed in 1.378.0: Sent another way beside Download, with when and by whom. The statement’s email stays off.
 
 ### 5. A client can only say yes on their link (Fixed since the review)
 
 *The client’s quote link.* The link takes a yes with a PO number. A client who wants changes or to say no has to email or ring, and the office types it in. The reply is caught by the mailbox, but the link itself is a dead end for anything but yes.
 
-Done: Fixed in 1.377.0: Ask for changes on the link, kept on the version in their words, on the quoting step owner’s bell and on To do as Amend the quote until a new version goes. (`server/src/finance/accept-routes.ts`)
+Done: Fixed in 1.378.0: Ask for changes on the link, kept on the version in their words, on the quoting step owner’s bell and on To do as Amend the quote until a new version goes. (`server/src/finance/accept-routes.ts`)
 
 ### 6. How it went is easy to skip (Fixed since the review)
 
 *Job page after the show; crew chief’s link.* The three questions wait on the job page and the crew chief’s link, but they are not on anyone’s To do and nobody is prompted, so Last time here fills only when someone remembers.
 
-Done: Fixed in 1.377.0: Say how it went is on To do for whoever ran the show or was booked on it, for two days, until they say. (`shared/src/sync/todo.ts (no debrief rows)`)
+Done: Fixed in 1.378.0: Say how it went is on To do for whoever ran the show or was booked on it, for two days, until they say. (`shared/src/sync/todo.ts (no debrief rows)`)
 
 ### 7. Hours on site are kept but go nowhere (Fixed since the review)
 
 *Job › Crew › Hours on site.* Crew press I’m here and Finished and long days are picked out, but the hours don’t reach Money › Owed or a timesheet (timesheets are off), so overtime is seen and then lost.
 
-Done: Fixed in 1.377.0: Money › Owed shows each freelancer’s hours on site over 45 days, with days over twelve hours and time past the planned finish.
+Done: Fixed in 1.378.0: Money › Owed shows each freelancer’s hours on site over 45 days, with days over twelve hours and time past the planned finish.
 
 ### 8. Staff crew aren’t told of a new offer on their phone (Fixed since the review)
 
 *Staff offers; phone notifications.* Phone notifications cover a stage or a task given to someone, not a crew offer. A staff member sees an offer only when they open Home, or in the Google invite.
 
-Done: Fixed in 1.377.0: an offer goes to their phone as Offered, once its Undo wait is over, through the same switch. (`server/src/push/sender.ts`)
+Done: Fixed in 1.378.0: an offer goes to their phone as Offered, once its Undo wait is over, through the same switch. (`server/src/push/sender.ts`)
 
 ### 9. Money stops at the accepted quote (Paused)
 
@@ -374,4 +374,4 @@ First move: Already planned.
 
 *You › Leave.* After a request for January made in December, the page says it is under My requests while showing this year’s list, where it isn’t.
 
-Done: Fixed in 1.377.0: the page moves to the year of the request just made.
+Done: Fixed in 1.378.0: the page moves to the year of the request just made.

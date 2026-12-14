@@ -171,7 +171,10 @@ function LongOverdueRow({ view, k }: { view: View; k: KitToCheck }) {
         <Confirm
           question={
             asking === 'back'
-              ? `Mark ${what} as back from ${job.name}, and its Back in done?`
+              ? // Every line answered already (ADR 0298): only the check back is left to finish.
+                !k.neverScanned && out === 0
+                ? `Finish the check back for ${job.name}? Every line on its kit is answered.`
+                : `Mark ${what} as back from ${job.name}, and its Back in done?`
               : `Mark ${what} as missing from ${job.name}? They go on Repairs, to be found or written off there.`
           }
           yes={asking === 'back' ? "Yes, it's all back" : 'Mark missing'}

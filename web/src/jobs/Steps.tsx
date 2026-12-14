@@ -284,7 +284,7 @@ function OpenStep({
         {step.auto
           ? `Done: ${step.auto}.`
           : step.ticked
-            ? `Ticked done${step.ticked.by ? ` by ${step.ticked.by.name}` : ''}, ${dayLabel(irishToday(new Date(step.ticked.at)))}.`
+            ? `${step.key === 'back' ? 'Checked back in' : 'Ticked done'}${step.ticked.by ? ` by ${step.ticked.by.name}` : ''}, ${dayLabel(irishToday(new Date(step.ticked.at)))}.`
             : step.skipped
               ? `Not needed: ${step.skipped}.`
               : `${step.hint ? `${step.hint}. ` : ''}${step.state === 'now' && !stopped ? 'This is the task to do next.' : ''}${step.dueOn ? ` ${step.late ? 'Was due' : 'Due'} by ${dayLabel(step.dueOn)}.` : ''}`}

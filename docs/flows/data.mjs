@@ -10,7 +10,7 @@
 // 13 November 2026; `f` points at a finding.
 
 export const META = {
-  version: '1.377.0',
+  version: '1.378.0',
   date: '14 December 2026',
   since: '13 November 2026 (1.188.0)',
   // Read from the live database, read-only, on 14 December 2026.
@@ -67,7 +67,7 @@ export const FLOWS = [
       { id: 'ans', l: 'S', w: 'F', c: 3, t: 'Crew say yes on their link or in the app', s: 'live' },
       { id: 'pick', l: 'W', c: 4, t: 'Pick list: scan out, add kit the quote missed', n: 1 },
       { id: 'day', l: 'S', w: 'F', c: 5, t: "I'm here, Finished, help with kit by its label", n: 1 },
-      { id: 'back', l: 'W', c: 6, t: 'Check back the whole kit, report damage and missing', n: 1, s: 'weak', f: 1 },
+      { id: 'back', l: 'W', c: 6, t: 'Check back the whole kit, report damage and missing, finish with a name', n: 1, f: 1 },
       { id: 'dmg', l: 'O', c: 6, t: 'Damage and loss statement for the client', n: 1, f: 4 },
       { id: 'how', l: 'S', w: 'F', c: 6, t: 'How it went: three questions, on their To do', n: 1, f: 6 },
       { id: 'inv', l: 'O', c: 6, t: 'Invoice', s: 'paused', d: 'Waits on how invoicing is done today' },
@@ -169,7 +169,7 @@ export const FLOWS = [
       { id: 'pick', l: 'W', c: 4, t: 'Pick list on the phone: scan bar, department buttons', n: 1 },
       { id: 'test', l: 'A', c: 4, t: 'Untested or failed kit can’t go out', n: 1 },
       { id: 'extra', l: 'W', c: 4, t: 'Add kit the quote missed', n: 1 },
-      { id: 'back', l: 'W', c: 5, t: 'Coming back: every line on the job; never scanned out asks Count back, Didn’t go or Missing', n: 1, s: 'weak', f: 1 },
+      { id: 'back', l: 'W', c: 5, t: 'Coming back: every line on the job; never scanned out asks Count back, Didn’t go or Missing; Finish check back', n: 1, f: 1 },
       { id: 'dmg', l: 'W', c: 5, t: 'Report damage with photos; missing', f: 2 },
       { id: 'cons', l: 'O', c: 5, t: 'Consumables settled as used', n: 1 },
       { id: 'ret', l: 'W', c: 6, t: 'Back to the supplier', n: 1 },
@@ -296,10 +296,10 @@ export const SWITCHES = [
 // Broken and weak flows, most important first. Those fixed since are marked done, with what was done.
 export const FINDINGS = [
   {
-    n: 1, s: 'weak', t: 'Nobody has to finish checking kit back in',
+    n: 1, s: 'done', t: 'Nobody has to finish checking kit back in',
     where: 'Pick list › Coming back; the job’s Back stage',
     why: 'Since 1.375.0 Coming back lists the job’s whole kit and asks about kit never scanned out, so this is no longer broken. But a line nobody answers doesn’t hold the job open: it is taken as done 14 days later with kit still unchecked. In live, 4 of 7 past jobs with kit had no count out at all.',
-    fix: 'Finish check back with a name, and keep the job open while lines are unanswered. Step 2 of Track down missing kit; waiting for the go.',
+    fix: 'Fixed in 1.377.0: Finish check back with a name and the day, once every line is answered; a job with kit stays in Back until someone finishes it.',
     code: 'shared/src/sync/pick-view.ts (stillOut counts only kit out); shared/src/steps.ts SETTLED_AFTER_DAYS',
   },
   {
@@ -319,33 +319,33 @@ export const FINDINGS = [
     n: 4, s: 'done', t: 'The damage statement can’t be emailed while quotes can',
     where: 'Job › Kit › Damage and loss',
     why: 'Quote email is on in live but the statement’s email is off, so the office downloads the PDF and sends it from their own mail, and the app doesn’t know it went.',
-    fix: 'Fixed in 1.377.0: Sent another way beside Download, with when and by whom. The statement’s email stays off.',
+    fix: 'Fixed in 1.378.0: Sent another way beside Download, with when and by whom. The statement’s email stays off.',
   },
   {
     n: 5, s: 'done', t: 'A client can only say yes on their link',
     where: 'The client’s quote link',
     why: 'The link takes a yes with a PO number. A client who wants changes or to say no has to email or ring, and the office types it in. The reply is caught by the mailbox, but the link itself is a dead end for anything but yes.',
-    fix: 'Fixed in 1.377.0: Ask for changes on the link, kept on the version in their words, on the quoting step owner’s bell and on To do as Amend the quote until a new version goes.',
+    fix: 'Fixed in 1.378.0: Ask for changes on the link, kept on the version in their words, on the quoting step owner’s bell and on To do as Amend the quote until a new version goes.',
     code: 'server/src/finance/accept-routes.ts',
   },
   {
     n: 6, s: 'done', t: 'How it went is easy to skip',
     where: 'Job page after the show; crew chief’s link',
     why: 'The three questions wait on the job page and the crew chief’s link, but they are not on anyone’s To do and nobody is prompted, so Last time here fills only when someone remembers.',
-    fix: 'Fixed in 1.377.0: Say how it went is on To do for whoever ran the show or was booked on it, for two days, until they say.',
+    fix: 'Fixed in 1.378.0: Say how it went is on To do for whoever ran the show or was booked on it, for two days, until they say.',
     code: 'shared/src/sync/todo.ts (no debrief rows)',
   },
   {
     n: 7, s: 'done', t: 'Hours on site are kept but go nowhere',
     where: 'Job › Crew › Hours on site',
     why: 'Crew press I’m here and Finished and long days are picked out, but the hours don’t reach Money › Owed or a timesheet (timesheets are off), so overtime is seen and then lost.',
-    fix: 'Fixed in 1.377.0: Money › Owed shows each freelancer’s hours on site over 45 days, with days over twelve hours and time past the planned finish.',
+    fix: 'Fixed in 1.378.0: Money › Owed shows each freelancer’s hours on site over 45 days, with days over twelve hours and time past the planned finish.',
   },
   {
     n: 8, s: 'done', t: 'Staff crew aren’t told of a new offer on their phone',
     where: 'Staff offers; phone notifications',
     why: 'Phone notifications cover a stage or a task given to someone, not a crew offer. A staff member sees an offer only when they open Home, or in the Google invite.',
-    fix: 'Fixed in 1.377.0: an offer goes to their phone as Offered, once its Undo wait is over, through the same switch.',
+    fix: 'Fixed in 1.378.0: an offer goes to their phone as Offered, once its Undo wait is over, through the same switch.',
     code: 'server/src/push/sender.ts',
   },
   {
@@ -370,6 +370,6 @@ export const FINDINGS = [
     n: 12, s: 'done', t: 'Leave asked in December for January shows the wrong year',
     where: 'You › Leave',
     why: 'After a request for January made in December, the page says it is under My requests while showing this year’s list, where it isn’t.',
-    fix: 'Fixed in 1.377.0: the page moves to the year of the request just made.',
+    fix: 'Fixed in 1.378.0: the page moves to the year of the request just made.',
   },
 ]
