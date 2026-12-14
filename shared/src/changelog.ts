@@ -32,7 +32,7 @@ export const CHANGELOG: readonly Release[] = [
     date: '2026-12-14',
     title: "The crew chief checks the van at the load-out",
     what: "Whoever runs the day on a job now has a load-out check on their own link. From the job's first day until three days after its last, their page offers Check the van at the load-out: the job's kit, a product a line, to check the van against before it leaves the venue. Each line is ticked as on the van, or given how many aren't. Nothing is ticked for them, and a line left unanswered is asked for again, so a line nobody looked at can't pass as checked. What isn't on the van goes on Repairs as missing from the job, with their name, and rings the bell like any missing kit. The check is kept with who made it and when, and Coming back on the job's pick list opens with it: who checked the van, and that everything was on it or what wasn't. Where a job names nobody as its contact on the day, anyone booked on it can make the check. Where the pick list was counted out, the list is what was counted onto the van; where it wasn't, it's the job's kit list. Nothing is sent to anyone.",
-    prs: [],
+    prs: [653],
     adrs: [302],
   },
   {
