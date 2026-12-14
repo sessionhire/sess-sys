@@ -30,7 +30,7 @@ import type { FastifyInstance, FastifyRequest } from 'fastify'
 import { HAS_EMAIL } from './crew/store.ts'
 import type { Db, Queryable } from './db.ts'
 import { SELECT, toEntries, type DocumentsRead, type Row } from './history.ts'
-import { PAYMENT_DETAILS_ACTION, QUOTE_ONLINE_ACTION } from './history-words.ts'
+import { PAYMENT_DETAILS_ACTION, QUOTE_CHANGES_ACTION, QUOTE_ONLINE_ACTION } from './history-words.ts'
 import { usesTimesheets } from './office/store.ts'
 import { readingOf } from './reading.ts'
 
@@ -453,17 +453,27 @@ export async function handOffs(q: Queryable, person: string, user: string | null
   // quote (user flows of 24 November 2026, gap 4): the client's page says "We're told straight away", and the change is
   // the server's own, to a quote, so it reached nobody's list. Not to a role that isn't sent money, which can't open the quote.
   if (money) {
-    const { rows } = await q.query<{ id: string; project: string; name: string; who: string | null }>(
-      `SELECT m.id, p.id AS project, p.name, m.args->>'name' AS who
+    // A request for changes on the same link goes to the same people (user flows of 14 December 2026, finding 5).
+    const { rows } = await q.query<{ id: string; project: string; name: string; who: string | null; action: string }>(
+      `SELECT m.id, p.id AS project, p.name, m.args->>'name' AS who, m.name AS action
          FROM changes c JOIN mutations m ON m.id = c.mutation_id JOIN projects p ON p.id = m.args->>'projectId'
-        WHERE c.entity = 'quote' AND m.name = $1 AND m.status = 'applied' AND c.at > now() - make_interval(days => $2::int)
+        WHERE c.entity = 'quote' AND m.name = ANY($1::text[]) AND m.status = 'applied' AND c.at > now() - make_interval(days => $2::int)
           AND (
             EXISTS (SELECT 1 FROM job_steps s WHERE s.project_id = p.id AND s.owner_id = $3::text AND s.step IN ('quote', 'confirmed'))
             OR ($4::text IS NOT NULL AND EXISTS (SELECT 1 FROM quote_emails e WHERE e.quote_id = m.args->>'id' AND e.sent_by = $4::text))
           )`,
-      [QUOTE_ONLINE_ACTION, NOTICE_DAYS, person, user],
+      [[QUOTE_ONLINE_ACTION, QUOTE_CHANGES_ACTION], NOTICE_DAYS, person, user],
     )
-    out.push(...rows.map((r) => ({ id: r.id, project: r.project, say: `Accepted online: ${r.name}${r.who ? `, by ${r.who}` : ''}. Confirm the job.` })))
+    out.push(
+      ...rows.map((r) => ({
+        id: r.id,
+        project: r.project,
+        say:
+          r.action === QUOTE_CHANGES_ACTION
+            ? `Changes asked for: ${r.name}${r.who ? `, by ${r.who}` : ''}. Amend the quote and send the new version.`
+            : `Accepted online: ${r.name}${r.who ? `, by ${r.who}` : ''}. Confirm the job.`,
+      })),
+    )
   }
   // Payment details changed from someone's link (ADR 0193), to directors and the office, who pay (user flows of
   // 24 November 2026, gap 8): a link can be passed on, and the warning was only on that person's Details tab. Taking

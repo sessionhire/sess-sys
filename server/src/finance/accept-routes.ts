@@ -1,8 +1,8 @@
-import { ACCEPT_NAME_LENGTH, ACCEPT_REF_LENGTH, irishToday, STOPPED, validUntil, type Quote } from '@sh/shared'
+import { ACCEPT_NAME_LENGTH, ACCEPT_REF_LENGTH, CHANGES_NOTE_LENGTH, irishToday, STOPPED, validUntil, type Quote } from '@sh/shared'
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import type { Db, Queryable } from '../db.ts'
 import { describeDevice } from '../devices.ts'
-import { QUOTE_ONLINE_ACTION } from '../history-words.ts'
+import { QUOTE_CHANGES_ACTION, QUOTE_ONLINE_ACTION } from '../history-words.ts'
 import { SIGN_IN_LIMIT } from '../http.ts'
 import { emit, serverChange } from '../kernel.ts'
 import { officeFor } from '../office/store.ts'
@@ -62,7 +62,7 @@ export function registerAcceptRoutes(app: FastifyInstance, db: Db, { onChange, n
     return { quote }
   }
 
-  async function show(req: Req, reply: FastifyReply, quote: Quote, extra: Pick<AcceptPage, 'typed' | 'wrong'> = {}, code = 200) {
+  async function show(req: Req, reply: FastifyReply, quote: Quote, extra: Pick<AcceptPage, 'typed' | 'wrong' | 'asking'> = {}, code = 200) {
     const today = irishToday(now())
     const [sheet, standing, office] = await Promise.all([sheetFor(db.reads, quote, today), standingOf(db.reads, quote, today), officeFor(db.reads)])
     return html(reply, renderAcceptPage({ sheet, standing, base: `/q/${req.params.token}`, office, ...extra }, validUntil(quote, today)), code)
@@ -134,5 +134,41 @@ export function registerAcceptRoutes(app: FastifyInstance, db: Db, { onChange, n
     }
     onChange?.()
     return reply.redirect(`/q/${req.params.token}`, 303)
+  })
+
+  /**
+   * The client asks for changes (user flows of 14 December 2026, finding 5): their name and what they want changed, kept
+   * on this version, on the office's To do as Amend the quote and on the bell of whoever has its Quoting step. Only while
+   * the version is open to answer; the office answers with a new version, which the old link then points to.
+   */
+  app.post<{ Params: { token: string }; Body: URLSearchParams }>('/q/:token/changes', { config: { rateLimit: SIGN_IN_LIMIT } }, async (req, reply) => {
+    const found = await opened(req)
+    if (!('quote' in found)) return html(reply, renderAcceptClosed(await officeFor(db.reads), found.closed), 404)
+    const form = req.body instanceof URLSearchParams ? req.body : new URLSearchParams()
+    const name = (form.get('name') ?? '').replace(/\s+/g, ' ').trim().slice(0, ACCEPT_NAME_LENGTH)
+    const note = (form.get('note') ?? '').replace(/\r\n?/g, '\n').trim().slice(0, CHANGES_NOTE_LENGTH)
+    const today = irishToday(now())
+    const asking = { name, note }
+    if (name.replace(/[^\p{L}]/gu, '').length < 2) return show(req, reply, found.quote, { asking, wrong: 'askName' }, 422)
+    if (note.replace(/[^\p{L}\p{N}]/gu, '').length < 3) return show(req, reply, found.quote, { asking, wrong: 'askNote' }, 422)
+
+    const quote = found.quote
+    const took = await serverChange(
+      db,
+      { name: QUOTE_CHANGES_ACTION, args: { id: quote.id, projectId: quote.projectId, name }, clientId: 'server', device: describeDevice(req.headers['user-agent']) },
+      async (ctx) => {
+        const now = await getQuote(ctx.tx, quote.id, true)
+        if (!now || (await standingOf(ctx.tx, now, today, true)) !== 'open') throw new NotOpen()
+        await ctx.tx.query(`UPDATE quotes SET changes_name = $2, changes_at = now(), changes_note = $3 WHERE id = $1`, [quote.id, name, note])
+        await emit(ctx, 'quote', quote.id, await getQuote(ctx.tx, quote.id))
+        return true
+      },
+    ).catch((err: unknown) => {
+      if (err instanceof NotOpen) return false
+      throw err
+    })
+    if (!took) return show(req, reply, (await getQuote(db.reads, quote.id)) ?? quote, { asking, wrong: 'gone' }, 409)
+    onChange?.()
+    return reply.redirect(`/q/${req.params.token}#asked`, 303)
   })
 }

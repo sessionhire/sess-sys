@@ -369,6 +369,38 @@ describe('the to-do list', () => {
     expect(rows()).toEqual([])
   })
 
+  it('puts a quote the client asked to change on To do as Amend, until a new version goes (flows review, 14 December 2026)', async () => {
+    const { server, phone } = await company()
+    job(server, 'gala', 'Autumn Gala', 'quoted', [20, 21])
+    const quote = (id: string, version: number, extra: object = {}) =>
+      server.give('quote', {
+        id,
+        projectId: 'gala',
+        version,
+        status: 'sent',
+        lines: [],
+        discountPct: 0,
+        notes: '',
+        madeAt: '2026-10-18T10:00:00Z',
+        savedAt: '2026-10-18T10:00:00Z',
+        sentOn: day(-2),
+        answeredOn: null,
+        invoicedOn: null,
+        invoiceRef: '',
+        paidOn: null,
+        ...extra,
+      })
+    quote('v1', 1, { changesAsked: { name: 'Aoife Byrne', at: '2026-10-19T10:00:00Z', note: 'Two more wedges' } })
+    await phone.sync()
+    const me = phone.view().crew.people.find((p) => p.id === 'ana')
+    const rows = (can: (a: string) => boolean = () => true) => todoRows(phone.view(), today, { me, can }, NOW.getTime()).filter((r) => r.id.startsWith('amend.'))
+    expect(rows()).toMatchObject([{ id: 'amend.gala', title: 'Amend the quote for Autumn Gala', line: 'Aoife Byrne asked for changes: “Two more wedges”', href: '#jobs/gala/quote' }])
+    expect(rows((a) => a !== 'money')).toEqual([])
+    quote('v2', 2)
+    await phone.sync()
+    expect(rows()).toEqual([])
+  })
+
   it('raises tasks from what was asked to buy, kit hired in and vans booked on jobs (ADR 0293)', async () => {
     const { server, phone } = await company()
     const me = phone.view().crew.people.find((p) => p.id === 'ana')

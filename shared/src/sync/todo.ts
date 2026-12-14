@@ -363,6 +363,25 @@ export function todoRows(view: View, today: string, { me, can, dismissed = false
         job: q.job,
         neededBy: today,
       })
+    // The client asked for changes on their link (user flows of 14 December 2026, finding 5): on the list until a new
+    // version goes to them, or the quote is answered.
+    for (const jm of view.money.jobs) {
+      const q = jm.current
+      if (!q?.changesAsked || q.status !== 'sent' || STOPPED.includes(jm.job.status)) continue
+      const note = q.changesAsked.note.replace(/\s+/g, ' ').trim()
+      add({
+        id: `amend.${idPart(jm.job.id)}`,
+        time: 'amend',
+        from: 'auto',
+        about: 'jobs',
+        title: `Amend the quote for ${jm.job.name}`,
+        line: `${q.changesAsked.name} asked for changes: “${note.length > 140 ? `${note.slice(0, 139)}…` : note}”`,
+        why: jobWhen(jm.job, today),
+        href: `#jobs/${encodeURIComponent(jm.job.id)}/quote`,
+        job: jm.job,
+        neededBy: today,
+      })
+    }
   }
 
   if (can('kit')) {
