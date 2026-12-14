@@ -3,6 +3,17 @@
 Newest first. Each entry says what changed, what was checked, and what is
 waiting on someone.
 
+## 14 December 2026: tasks from purchases, sub-hire and vans
+
+The to-do list now works out tasks from three more things the app holds
+([ADR 0293](adr/0293-tasks-from-purchases-sub-hire-and-vans.md)): a purchase to decide on or to
+order; each thing still to do about a job's hire from a supplier; and for a van booked on a
+job, a driver to find, a booking to sort out, and the run itself, which is its driver's.
+First of three follow-ups Colly said yes to on 14 December; phone alerts for tasks and a bell
+when a task you had is dismissed come next.
+
+Checked: type check; the shared tests; the list, planner and Home browser specs.
+
 ## 13 December 2026: Home's three views keep still
 
 Colly found the screen jumping when moving between Overview, To do and Plan the work. The

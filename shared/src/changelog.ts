@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.370.0',
+    date: '2026-12-14',
+    title: 'To do: purchases, sub-hire and vans now raise tasks',
+    what: "The to-do list now includes three things it left out. Something asked to be bought is a task to decide on it, then to order it once agreed. Kit hired in from another company is a task for each thing still to do: order it, get it confirmed, book it in and send it back, each wanted in time for the day the kit is due. A van booked on a job is a task to find a driver if it has none, to sort it out if it can't go as booked, and the run itself, which goes to its driver. They close themselves when the work is recorded, and can be given, planned and dismissed like any other. Filter by Buying and hiring in, or Vehicles, to see them.",
+    prs: [0],
+    adrs: [293],
+  },
+  {
     version: '1.369.1',
     date: '2026-12-13',
     title: "Home: the three views keep still",

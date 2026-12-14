@@ -66,7 +66,7 @@ export type TaskKind = (typeof TASK_KINDS)[number]
  * What a worked-out task can be about, the first part of its id. The server takes a name or a mark only for an id of one
  * of these, so a stray id can't leave a row nobody can see.
  */
-export const AUTO_TASKS = ['step', 'answers', 'timesheets', 'leave', 'applications', 'cert', 'short', 'fault', 'test', 'check', 'count', 'lapsed', 'answered'] as const
+export const AUTO_TASKS = ['step', 'answers', 'timesheets', 'leave', 'applications', 'cert', 'short', 'fault', 'test', 'check', 'count', 'lapsed', 'answered', 'buy', 'hire', 'van'] as const
 export type AutoTask = (typeof AUTO_TASKS)[number]
 const AUTO_ID = new RegExp(`^(${AUTO_TASKS.join('|')})(\\.[A-Za-z0-9_:-]+)*$`)
 export const isAutoTaskId = (id: string) => AUTO_ID.test(id)

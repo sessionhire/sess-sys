@@ -120,7 +120,7 @@ export function HomeViews({ view, current }: { view: View; current: 'overview' |
 /** Whose list was being looked at, for the tab's life, so Back from a job finds the same one. */
 let keptWhose: TodoWhose | undefined
 
-const ABOUT_ICONS: Record<TodoAbout, IconName> = { jobs: 'calendar', crew: 'people', warehouse: 'warehouse', tests: 'inspection', vans: 'van', written: 'edit', claude: 'mail' }
+const ABOUT_ICONS: Record<TodoAbout, IconName> = { jobs: 'calendar', crew: 'people', warehouse: 'warehouse', tests: 'inspection', vans: 'van', buying: 'case', written: 'edit', claude: 'mail' }
 
 export const TODO_SORTS: readonly ListSort<TodoRow>[] = [
   // The list's own order (byNeed), which todoRows has already put them in.
