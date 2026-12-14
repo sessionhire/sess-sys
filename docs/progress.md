@@ -3,6 +3,14 @@
 Newest first. Each entry says what changed, what was checked, and what is
 waiting on someone.
 
+## 14 December 2026: warehouse losses are recorded
+
+Kit lost in the warehouse now leaves a record
+([ADR 0301](adr/0301-warehouse-losses-are-recorded.md)): Can't find them on a pick row going out,
+Record N missing on a stock count that comes up short, and what the year has lost at the foot of
+Repairs. Fifth step of the missing-kit plan; the crew chief's load-out check is the last. Checked:
+the pick list, a count and Repairs on a phone in a browser, with the count and fault tests.
+
 ## 14 December 2026: the van's loaded when a person says so
 
 Going out on a pick list now ends with Van's loaded

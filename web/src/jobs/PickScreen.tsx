@@ -1046,6 +1046,7 @@ function Row({ view, row, job, mode, say, mayMove, mayAdd }: { view: View; row: 
         row.countedBack > 0 ||
         theirs.length > 0 ||
         (!extra && notInStockList(row))
+  const lostCounted = view.faults.ofModel(row.modelId).reduce((t, f) => t + (f.open && f.kind === 'missing' && !f.assetId && !f.projectId ? f.qty : 0), 0)
   const { split: lines, notes: allNotes } = rowSplitAndNotes(row)
   // Kit put on at the pick list is tagged as that, with why, and can come off again here while the list is going out (Colly,
   // 10 December 2026): before, only the office could take it off, on the job's page.
@@ -1173,6 +1174,13 @@ function Row({ view, row, job, mode, say, mayMove, mayAdd }: { view: View; row: 
             </li>
           ))}
         </ul>
+      )}
+      {/* Counted kit reported missing stays in its place's count until it's found or written off (ADR 0018), so the place still says
+          it's there: said under it, so nobody looks for what a picker already couldn't find (ADR 0301). */}
+      {mode === 'out' && !extra && row.out < row.need && lostCounted > 0 && (
+        <p className="kit-state warn lost-counted">
+          {lostCounted.toLocaleString('en-IE')} of these {lostCounted === 1 ? 'is' : 'are'} reported missing, so fewer are on the shelf than it says.
+        </p>
       )}
       {mode === 'out' && !extra && row.out < row.need && row.from.length === 0 && theirs.length === 0 && (
         <p className="kit-state warn">
@@ -1522,6 +1530,18 @@ function Count({ row, job, mode, say }: { row: PickRow; job: JobView; mode: Dire
   // no second press to send it. Enter leaves the field too. Undo on the toast takes back a slip.
   const missingRef = useRef<HTMLButtonElement>(null)
   const { run, error, refuse } = useAct()
+  // Can't find it (ADR 0301): the stock list says they're on the shelf and the picker can't find them. A loss in the warehouse,
+  // so it isn't put on the job: it goes on Repairs to be found or written off, and comes off what's free for any job.
+  const lose = () => {
+    const n = qty.trim() ? Number(qty) : cantFind
+    if (!Number.isInteger(n) || n < 1) return refuse('How many? A whole number, please.')
+    if (n > onShelf) return refuse(`The stock list has ${onShelf.toLocaleString('en-IE')} on the shelf, so that's the most that can be missing from it.`)
+    void run(() => reportFault({ kind: 'missing', assetId: null, modelId: row.modelId, qty: n, projectId: null, usable: false, note: `Couldn't be found on the shelf, picking for ${job.name}.` })).then((ok) => {
+      if (!ok) return
+      setQty('')
+      say('warn', `${n.toLocaleString('en-IE')} × ${name} can't be found. ${n === 1 ? "It's" : "They're"} on Repairs, to be found or written off, and off what's free for jobs.`, { about: { projectId: job.id, modelId: row.modelId } })
+    })
+  }
   const go = (what: Direction | 'missing', all?: number) => {
     const n = all ?? Number(qty)
     if (!Number.isInteger(n) || n < 1 || n > MAX_QTY) return refuse('How many? A whole number, please.')
@@ -1557,6 +1577,8 @@ function Count({ row, job, mode, say }: { row: PickRow; job: JobView; mode: Dire
   const unlisted = notInStockList(row)
   const left = Math.max(0, row.need - row.out)
   const rest = mode === 'out' ? (row.lines.length ? (unlisted ? left : Math.min(left, onShelf)) : 0) : row.counted
+  // What the job still needs that the stock list says is on the shelf: the most a picker can fail to find.
+  const cantFind = mode === 'out' && row.lines.length ? Math.min(left, onShelf) : 0
   return (
     <form className="count-row" onSubmit={submit} aria-label={`${label} ${name}`}>
       <p>
@@ -1593,6 +1615,12 @@ function Count({ row, job, mode, say }: { row: PickRow; job: JobView; mode: Dire
       {mode === 'in' && row.counted > 0 && (
         <button type="button" ref={missingRef} className="link" onClick={() => go('missing')}>
           Missing
+        </button>
+      )}
+      {cantFind > 0 && (
+        <button type="button" ref={missingRef} className="link" onClick={lose}>
+          Can't find {cantFind === 1 ? 'it' : 'them'}
+          <span className="sr-only">: {name}</span>
         </button>
       )}
       <Refusal error={error} />

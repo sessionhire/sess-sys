@@ -163,7 +163,7 @@ test('a place counted with no signal, its differences put right, and the week mo
   const counted = page.getByRole('region', { name: 'Counted kit' })
   await expect(notFound.locator('.count-line')).toHaveText(`${speakers[2]} ${speaker}Not scanned.Report missing`)
   await expect(wrongPlace.locator('.count-line')).toHaveText(`${stray} ${speaker}Was kept at ${other}.Move here`)
-  await expect(counted.locator('.count-line')).toHaveText(`${cable}17 counted, 20 recorded: 3 short.Set to 17`)
+  await expect(counted.locator('.count-line')).toHaveText(`${cable}17 counted, 20 recorded: 3 short.Record 3 missingSet to 17`)
   await expect(page.locator('.conn')).toContainText('No signal')
 
   // Back in signal, each put right with a tap.

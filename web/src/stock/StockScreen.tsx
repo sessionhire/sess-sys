@@ -50,7 +50,7 @@ import { amountLabel, atLabel, numberLabel, productOfCode, ScanResult, TrackingC
 import { CountPage, CountScreen } from './Counts.tsx'
 import { ItemRow } from './ItemRow.tsx'
 import { ItemScreen } from './ItemScreen.tsx'
-import { RepairList } from './Faults.tsx'
+import { LostThisYear, RepairList } from './Faults.tsx'
 import { TestingScreen } from './Inspections.tsx'
 import { ImportStockScreen } from './ImportStock.tsx'
 import { AddProductsScreen } from './AddProducts.tsx'
@@ -268,6 +268,7 @@ function RepairsScreen({ view }: { view: View }) {
       {view.faults.open.length === 0 ? (
         <section className="card">
           <Empty>Nothing is waiting to be repaired or found. Faults and missing kit are reported from an item's or a product's page.</Empty>
+          <LostThisYear view={view} />
         </section>
       ) : (
         <RepairList view={view} />
