@@ -186,7 +186,7 @@ describe('scans', () => {
 
     const { moves } = await records(app)
     expect(moves.size).toBe(3)
-    expect(moves.get(first.id)).toEqual({ ...first, modelId: y10p.id, at: '2026-10-01T09:15:00.000Z', undoes: null })
+    expect(moves.get(first.id)).toEqual({ ...first, modelId: y10p.id, at: '2026-10-01T09:15:00.000Z', undoes: null, said: null })
   })
 
   it('are turned down only when the job, the item or the product was never saved', async () => {
@@ -430,5 +430,60 @@ describe('an Undo', () => {
       'Undid a count of 16 × XLR 10 m on Gig',
       `Undid a scan of ${number(speakers[0]!)} (d&b Y10P) on Gig`,
     ])
+  })
+})
+
+describe('kit on the job that was never scanned out (ADR 0296)', () => {
+  it('is still to answer at the check back: back, missing, or it stayed, and the Back in task waits for each', async () => {
+    const { app, y10p, xlr, speakers } = await warehouse()
+    const gig = await job(app, 'Harbour Stage', 'confirmed', '2026-09-28', '2026-09-29')
+    await ok(app, 'kit.add', kit(gig, xlr.id, 12))
+    await ok(app, 'kit.add', kit(gig, y10p.id, 2))
+    // Two cables were counted out and back; the other ten, and both speakers, left without a scan.
+    await ok(app, 'move.record', scan(gig, 'out', { modelId: xlr.id, qty: 2 }, '2026-09-27T10:00:00Z'))
+    await ok(app, 'move.record', scan(gig, 'in', { modelId: xlr.id, qty: 2 }, '2026-09-30T10:00:00Z'))
+    const { client } = await device(app)
+    const list = () => client.view().moves.pickList(gig)!
+    const cables = () => list().rows.find((r) => r.modelId === xlr.id)!
+    expect([cables().back, cables().unanswered, list().unanswered]).toEqual([2, 10, 12])
+    // Everything scanned is back, and the job isn't done: twelve on its kit have no answer.
+    const backTask = () => client.view().steps.of(gig)!.steps.find((s) => s.key === 'back')!
+    expect([backTask().done, backTask().hint]).toEqual([false, "12 never scanned out: check they're back"])
+
+    // Six came back, three never left, one is gone.
+    const went = { ...scan(gig, 'out', { modelId: xlr.id, qty: 7 }), said: 'went' as const }
+    await ok(app, 'move.record', went)
+    await ok(app, 'move.record', scan(gig, 'in', { modelId: xlr.id, qty: 6 }))
+    const stayed = { ...scan(gig, 'in', { modelId: xlr.id, qty: 3 }), said: 'stayed' as const }
+    await ok(app, 'move.record', stayed)
+    await ok(app, 'fault.report', { id: newId(), at: new Date().toISOString(), kind: 'missing', assetId: null, modelId: xlr.id, qty: 1, projectId: gig, usable: false, note: '' })
+    // A speaker scanned as it comes back went all the same; the other is said to have stayed.
+    await ok(app, 'move.record', { ...scan(gig, 'out', { assetId: speakers[0]!, modelId: y10p.id }, '2026-10-01T08:00:00Z'), said: 'went' })
+    await ok(app, 'move.record', scan(gig, 'in', { assetId: speakers[0]!, modelId: y10p.id }, '2026-10-01T08:00:01Z'))
+    await ok(app, 'move.record', { ...scan(gig, 'in', { modelId: y10p.id, qty: 1 }), said: 'stayed' })
+    await client.sync()
+    expect([cables().back, cables().missing, cables().stayed, cables().out, cables().unanswered]).toEqual([8, 1, 3, 0, 0])
+    const y = list().rows.find((r) => r.modelId === y10p.id)!
+    expect([y.back, y.stayed, y.unanswered]).toEqual([1, 1, 0])
+    expect(list().unanswered).toBe(0)
+    expect([backTask().done, backTask().auto]).toEqual([true, 'All back but 1 missing'])
+    // What stayed was never away: a stock count takes none of it as out with a job.
+    expect(client.view().moves.countedOut(xlr.id)).toBe(0)
+
+    // Taken back with Undo, it's unanswered again.
+    await ok(app, 'move.record', { ...scan(gig, 'out', { modelId: xlr.id, qty: 3 }), undoes: stayed.id })
+    await client.sync()
+    expect([cables().stayed, cables().unanswered]).toEqual([0, 3])
+
+    const { moves } = await records(app)
+    expect([moves.get(went.id)!.said, moves.get(stayed.id)!.said]).toEqual(['went', 'stayed'])
+  })
+
+  it("keeps the two apart: only kit going out is said to have gone, and only a count is said to have stayed", async () => {
+    const { app, y10p, xlr, speakers } = await warehouse()
+    const gig = await job(app, 'Harbour Stage', 'confirmed', '2026-09-28', '2026-09-29')
+    expect(await refused(app, 'move.record', { ...scan(gig, 'in', { modelId: xlr.id, qty: 1 }), said: 'went' })).toContain('recorded as out')
+    expect(await refused(app, 'move.record', { ...scan(gig, 'out', { modelId: xlr.id, qty: 1 }), said: 'stayed' })).toContain("didn't go")
+    expect(await refused(app, 'move.record', { ...scan(gig, 'in', { assetId: speakers[0]!, modelId: y10p.id }), said: 'stayed' })).toContain("didn't go")
   })
 })

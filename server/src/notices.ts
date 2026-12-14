@@ -530,7 +530,7 @@ export async function handOffs(q: Queryable, person: string, user: string | null
       `WITH first AS (
          SELECT DISTINCT ON (c.data->>'projectId') c.mutation_id AS id, c.data->>'projectId' AS project, c.at
            FROM changes c
-          WHERE c.entity = 'movement' AND c.op = 'put' AND c.data->>'direction' = 'out' AND c.data->>'undoes' IS NULL
+          WHERE c.entity = 'movement' AND c.op = 'put' AND c.data->>'direction' = 'out' AND c.data->>'undoes' IS NULL AND c.data->>'said' IS NULL
           ORDER BY c.data->>'projectId', c.seq
        )
        SELECT f.id, f.project, p.name FROM first f JOIN mutations m ON m.id = f.id JOIN projects p ON p.id = f.project

@@ -22,6 +22,7 @@ import {
   type AssetView,
   type Department,
   type Direction,
+  type MoveSaid,
   type FaultView,
   type JobView,
   type PickList,
@@ -143,8 +144,8 @@ const record = (
   projectId: string,
   direction: Direction,
   what: { assetId: string; modelId: string } | { modelId: string; qty: number },
-  { id = newId(), undoes }: { id?: string; undoes?: string } = {}
-) => client.mutate('move.record', { id, projectId, direction, assetId: null, qty: 1, ...what, at: new Date().toISOString(), undoes: undoes ?? null })
+  { id = newId(), undoes, said }: { id?: string; undoes?: string; said?: MoveSaid } = {}
+) => client.mutate('move.record', { id, projectId, direction, assetId: null, qty: 1, ...what, at: new Date().toISOString(), undoes: undoes ?? null, ...(said ? { said } : {}) })
 
 export function PickScreen({ view, id }: { view: View; id: string }) {
   const job = view.jobs.jobs.find((j) => j.id === id)
@@ -164,8 +165,14 @@ function Pick({ view, job }: { view: View; job: JobView }) {
   const today = useToday()
   const over = !!job.span && job.span.end < today
   const pick = view.moves.pickList(job.id)!
-  // Coming back is there once something has gone out (ADR 0140, part 6): before that there's only the one way, going out.
-  const wentOut = pick.rows.some((r) => r.out > 0 || r.back > 0 || r.missing > 0) || view.subhire.job(job.id).suppliers.some((s) => (s.order?.totals.out ?? 0) > 0)
+  // Coming back is there once something has gone out (ADR 0140, part 6): before that there's only the one way, going out. A job
+  // whose days have begun has it too, whatever was scanned (ADR 0296): kit that left without a scan is checked back against the
+  // job's kit, where before it wasn't on any list to check.
+  const begun = !!job.span && job.span.start <= today
+  const wentOut =
+    pick.rows.some((r) => r.out > 0 || r.back > 0 || r.missing > 0 || r.stayed > 0) ||
+    (begun && pick.need > 0) ||
+    view.subhire.job(job.id).suppliers.some((s) => (s.order?.totals.out ?? 0) > 0)
   const [chosen, setMode] = useState<Direction>(over ? 'in' : 'out')
   const mode: Direction = wentOut ? chosen : 'out'
   const [camera, setCamera] = useState(false)
@@ -255,7 +262,25 @@ function Pick({ view, job }: { view: View; job: JobView }) {
       return answer(notes.length || (row && row.out > row.need && row.need > 0) ? 'warn' : 'ok', [text, ...notes].join(' '), { undo, add: offKit ? a.modelId : undefined })
     }
 
-    if (!was) return answer(found ? 'warn' : 'quiet', [`${name} isn't out, so there's nothing to bring back.`, ...notes].join(' '))
+    if (!was) {
+      // On the job's kit and never scanned out (ADR 0296): scanned as it comes back, it went with the job all the same.
+      const due = pick.rows.find((r) => r.modelId === a.modelId)
+      if (!due || due.unanswered === 0) return answer(found ? 'warn' : 'quiet', [`${name} isn't out, so there's nothing to bring back.`, ...notes].join(' '))
+      const [went, came] = [newId(), newId()]
+      await act(async () => {
+        await record(job.id, 'out', { assetId: a.id, modelId: a.modelId }, { id: went, said: 'went' })
+        await record(job.id, 'in', { assetId: a.id, modelId: a.modelId }, { id: came })
+      })
+      const undo: Undo = {
+        run: async () => {
+          await record(job.id, 'out', { assetId: a.id, modelId: a.modelId }, { undoes: came })
+          await record(job.id, 'in', { assetId: a.id, modelId: a.modelId }, { undoes: went })
+        },
+        said: `${name} isn't recorded as out or back.`,
+      }
+      if (client.view().inspections.blocks(a.id)?.state === 'back') notes.push('It needs a function test before it goes out again.')
+      return answer(notes.length ? 'warn' : 'ok', [`${name} back. It was never scanned out, so it's taken as gone with ${job.name}.`, ...notes].join(' '), { back: a, undo })
+    }
     const moved = newId()
     await act(() => record(was.projectId, 'in', { assetId: a.id, modelId: a.modelId }, { id: moved }))
     const row = client.view().moves.pickList(job.id)?.rows.find((r) => r.modelId === a.modelId)
@@ -279,8 +304,9 @@ function Pick({ view, job }: { view: View; job: JobView }) {
   }
 
   const rows = pick.rows
-  // Going out, the kit and anything out that isn't on it; coming back, whatever went out.
-  const inMode = mode === 'in' ? rows.filter((r) => r.out > 0 || r.back > 0 || r.missing > 0) : rows.filter((r) => r.lines.length > 0 || r.out > 0)
+  // Going out, the kit and anything out that isn't on it; coming back, whatever went out, and what's on the kit and was never
+  // scanned or counted out (ADR 0296), so every line of the job's kit gets an answer.
+  const inMode = mode === 'in' ? rows.filter((r) => r.out > 0 || r.back > 0 || r.missing > 0 || r.unanswered > 0 || r.stayed > 0) : rows.filter((r) => r.lines.length > 0 || r.out > 0)
   // Their part of it (ADR 0072): a head of department starts on their own department's kit, and the choice is kept on the phone.
   const parts = DEPARTMENTS.filter((d) => inMode.some((r) => departmentOfRow(r) === d))
   const me = access.personId ? view.crew.people.find((p) => p.id === access.personId) : undefined
@@ -631,8 +657,13 @@ function PickBar({
       ? pick.need
         ? [Math.min(1, pick.out / pick.need), pick.out >= pick.need ? `All ${n(pick.need)} out: ready to load` : `${n(pick.out)} of ${n(pick.need)} out`]
         : [0, 'Nothing on the kit yet']
-      : went
-        ? [pick.back / went, pick.stillOut || pick.missing ? `${n(pick.back)} back, ${n(pick.stillOut)} still out` : `All ${n(pick.back)} back`]
+      : went || pick.unanswered
+        ? [
+            pick.back / (went + pick.unanswered),
+            pick.stillOut || pick.missing || pick.unanswered
+              ? [`${n(pick.back)} back`, pick.stillOut ? `${n(pick.stillOut)} still out` : '', pick.unanswered ? `${n(pick.unanswered)} never scanned out` : ''].filter(Boolean).join(', ')
+              : `All ${n(pick.back)} back`,
+          ]
         : [0, 'Nothing has gone out yet']
   return (
     <ScanBar
@@ -713,11 +744,13 @@ function totalLine(pick: PickList, shown: PickRow[], mode: Direction, part: Depa
     const mine = out >= need ? `${DEPARTMENT_LABELS[part]}: all ${n(need)} out` : `${DEPARTMENT_LABELS[part]}: ${n(out)} of ${n(need)} out`
     return { text: pick.out >= pick.need ? `${mine}. ${whole}` : `${mine} · ${n(pick.out)} of ${n(pick.need)} in all`, done: out >= need }
   }
-  const sum = (rows: PickRow[]) => rows.reduce((t, r) => ({ back: t.back + r.back, out: t.out + r.out, missing: t.missing + r.missing }), { back: 0, out: 0, missing: 0 })
-  const t = part === 'all' ? { back: pick.back, out: pick.stillOut, missing: pick.missing } : sum(shown)
-  if (!t.back && !t.out && !t.missing) return { text: 'Nothing has gone out yet.', done: false }
-  const text = `${n(t.back)} back, ${n(t.out)} still out${t.missing ? `, ${n(t.missing)} missing` : ''}`
-  return { text: part === 'all' ? text : `${DEPARTMENT_LABELS[part]}: ${text}`, done: t.out === 0 && t.missing === 0 }
+  const sum = (rows: PickRow[]) =>
+    rows.reduce((t, r) => ({ back: t.back + r.back, out: t.out + r.out, missing: t.missing + r.missing, unanswered: t.unanswered + r.unanswered }), { back: 0, out: 0, missing: 0, unanswered: 0 })
+  const t = part === 'all' ? { back: pick.back, out: pick.stillOut, missing: pick.missing, unanswered: pick.unanswered } : sum(shown)
+  if (!t.back && !t.out && !t.missing && !t.unanswered) return { text: 'Nothing has gone out yet.', done: false }
+  // What's on the kit and was never counted out is said with the rest (ADR 0296): it's still to check.
+  const text = `${n(t.back)} back, ${n(t.out)} still out${t.missing ? `, ${n(t.missing)} missing` : ''}${t.unanswered ? `, ${n(t.unanswered)} never scanned out` : ''}`
+  return { text: part === 'all' ? text : `${DEPARTMENT_LABELS[part]}: ${text}`, done: t.out === 0 && t.missing === 0 && t.unanswered === 0 }
 }
 
 /**
@@ -970,6 +1003,16 @@ const damagedText = (what: string, usable: boolean, many = false) =>
 /** What a scan or a tap on the list did, said in the scan line at the top, where the eye already goes. */
 type Say = (tone: Tone, text: string, more?: { back?: AssetView; undo?: Undo; outOf?: OutOfCase; about?: About; row?: string; add?: string }) => void
 
+/** Coming back, a row's count: "3 back, 2 still out, 1 missing, 4 never scanned out", "All 6 back", or "Didn't go". */
+function backWords(row: PickRow): string {
+  const n = (x: number) => x.toLocaleString('en-IE')
+  const open = [row.out ? `${n(row.out)} still out` : '', row.missing ? `${n(row.missing)} missing` : '', row.unanswered ? `${n(row.unanswered)} never scanned out` : ''].filter(Boolean)
+  const stayed = row.stayed ? `${n(row.stayed)} didn't go` : ''
+  if (open.length) return [row.back ? `${n(row.back)} back` : '', ...open, stayed].filter(Boolean).join(', ')
+  if (!row.back) return row.stayed ? (row.stayed >= row.need ? "Didn't go" : stayed) : 'Nothing out'
+  return [`All ${n(row.back)} back`, stayed].filter(Boolean).join(', ')
+}
+
 function Row({ view, row, job, mode, say, mayMove, mayAdd }: { view: View; row: PickRow; job: JobView; mode: Direction; say: Say; mayMove: boolean; mayAdd: boolean }) {
   const name = rowName(row)
   const today = useToday()
@@ -980,11 +1023,7 @@ function Row({ view, row, job, mode, say, mayMove, mayAdd }: { view: View; row: 
       ? extra
         ? `${row.out} out`
         : `${row.out} of ${row.need} out`
-      : row.out
-        ? `${row.back ? `${row.back} back, ` : ''}${row.out} still out${missing}`
-        : row.missing
-          ? `${row.back} back${missing}`
-          : `All ${row.back} back`
+      : backWords(row)
   const done = rowDone(row, mode)
   const [damage, setDamage] = useState(false)
   const { run, error } = useAct()
@@ -1245,6 +1284,7 @@ function Row({ view, row, job, mode, say, mayMove, mayAdd }: { view: View; row: 
         </details>
       )}
       {countable && mayMove && <Count row={row} job={job} mode={mode} say={say} />}
+      {mode === 'in' && mayMove && row.unanswered > 0 && <NotCounted row={row} job={job} say={say} />}
       {mode === 'in' && countable && row.countedBack > 0 && !damage && (
         <button type="button" className="link" onClick={() => setDamage(true)}>
           Report damage to counted {name}
@@ -1261,6 +1301,86 @@ function Row({ view, row, job, mode, say, mayMove, mayAdd }: { view: View; row: 
         />
       )}
     </article>
+  )
+}
+
+/**
+ * Coming back, kit on the job's list that was never scanned or counted out (ADR 0296): where before it wasn't on the list to
+ * check at all. Each gets one of three answers, for all of them or for the number typed: back (it went all the same, and is
+ * here), didn't go (it never left, so it's neither out nor back), or missing (it went, and isn't here: on Repairs, as any
+ * missing kit). A labelled item is better scanned, which says which one; this is for what has no label, or no time.
+ */
+function NotCounted({ row, job, say }: { row: PickRow; job: JobView; say: Say }) {
+  const name = rowName(row)
+  const [qty, setQty] = useState('')
+  const { run, error, refuse } = useAct()
+  const all = row.unanswered
+  const typed = Number(qty)
+  const n = qty.trim() ? typed : all
+  const many = `${n.toLocaleString('en-IE')} × ${name}`
+  const about = { projectId: job.id, modelId: row.modelId }
+  const go = (what: 'back' | 'stayed' | 'missing') => {
+    if (!Number.isInteger(n) || n < 1) return refuse('How many? A whole number, please.')
+    if (n > all) return refuse(`Only ${all.toLocaleString('en-IE')} ${all === 1 ? 'was' : 'were'} never scanned out.`)
+    const [went, came] = [newId(), newId()]
+    void run(async () => {
+      if (what === 'stayed') return void (await record(job.id, 'in', { modelId: row.modelId, qty: n }, { id: came, said: 'stayed' }))
+      await record(job.id, 'out', { modelId: row.modelId, qty: n }, { id: went, said: 'went' })
+      if (what === 'back') await record(job.id, 'in', { modelId: row.modelId, qty: n }, { id: came })
+      else await reportFault({ kind: 'missing', assetId: null, modelId: row.modelId, qty: n, projectId: job.id, usable: false, note: 'Never scanned out; missing at the check back.' })
+    }).then((ok) => {
+      if (!ok) return
+      setQty('')
+      // Missing has no Undo here, as a count marked missing has none: found, it's closed on Repairs and counts as back.
+      if (what === 'missing') return say('warn', `${many} marked missing. ${n === 1 ? "It's" : "They're"} on Repairs, to be found or written off.`, { about })
+      if (what === 'stayed')
+        return say('ok', `${many} didn't go: not out, and not back.`, {
+          about,
+          undo: { run: () => record(job.id, 'out', { modelId: row.modelId, qty: n }, { undoes: came }), said: `${many} never scanned out again.` },
+        })
+      say('ok', `${many} back.`, {
+        about,
+        undo: {
+          run: async () => {
+            await record(job.id, 'out', { modelId: row.modelId, qty: n }, { undoes: came })
+            await record(job.id, 'in', { modelId: row.modelId, qty: n }, { undoes: went })
+          },
+          said: `${many} never scanned out again.`,
+        },
+      })
+    })
+  }
+  const label = n.toLocaleString('en-IE')
+  const ok = Number.isInteger(n) && n >= 1
+  return (
+    <form className="count-row not-counted" onSubmit={(e) => (e.preventDefault(), go('back'))} aria-label={`Never scanned out: ${name}`}>
+      <p className="kit-state warn">
+        {all.toLocaleString('en-IE')} on the kit {all === 1 ? 'was' : 'were'} never scanned out. {all === 1 ? 'Is it' : 'Are they'} back?
+      </p>
+      <button type="submit" className="all">
+        {ok ? (n === all && all > 1 ? `Count back all ${label}` : `Count back ${label}`) : 'Count back'}
+      </button>
+      <button type="button" className="secondary" onClick={() => go('stayed')}>
+        {ok ? `${label} didn't go` : "Didn't go"}
+      </button>
+      <button type="button" className="link" onClick={() => go('missing')}>
+        {ok ? `${label} missing` : 'Missing'}
+      </button>
+      {all > 1 && (
+        <input
+          type="number"
+          inputMode="numeric"
+          enterKeyHint="done"
+          min={1}
+          max={all}
+          value={qty}
+          onChange={(e) => setQty(e.target.value)}
+          aria-label={`How many of ${name}, if not all ${all.toLocaleString('en-IE')}`}
+          placeholder={`All ${all.toLocaleString('en-IE')}, or how many`}
+        />
+      )}
+      <Refusal error={error} />
+    </form>
   )
 }
 

@@ -333,7 +333,7 @@ export function stepsView(
     const kitFacts: StepFacts = { lines: lines.length, short, vans, ...(lines.length || vans ? {} : { nothingYet: true }) }
     const pickFacts: StepFacts = pick && pick.need > 0 ? { out: wentOut, of: pick.need } : { nothingYet: true }
     const backFacts: StepFacts = pick
-      ? { stillOut: pick.stillOut, missing: pick.missing, neverScanned: !anyOut && pick.need > 0 && past('on') ? pick.need : 0 }
+      ? { stillOut: pick.stillOut, missing: pick.missing, neverScanned: past('on') && pick.stillOut === 0 ? pick.unanswered : 0 }
       : { nothingYet: true }
     const showFacts: StepFacts = job.span ? { starts: job.span.start, until: job.span.end } : { nothingYet: true }
     const tasks: Record<JobStep, Told> = {
@@ -398,14 +398,16 @@ export function stepsView(
           ? { hint: `On until ${dayLabel(job.span!.end)}`, facts: showFacts }
           : { hint: job.span ? `Starts ${dayLabel(job.span.start)}` : 'No dates yet', facts: showFacts },
       back:
-        anyOut && pick!.stillOut === 0
+        // Kit on the pick list and never scanned out (ADR 0109): it may have gone out unscanned and still be at the venue. Once the
+        // job is over that holds for any of it, however much else was scanned out and back (ADR 0296), until each line is
+        // answered on the pick list's Coming back: back, missing, or didn't go.
+        pick && pick.unanswered > 0 && pick.stillOut === 0 && past('on')
+          ? { hint: `${pick.unanswered} never scanned out: check they're back`, facts: backFacts }
+          : anyOut && pick!.stillOut === 0
           ? { auto: pick!.missing ? `All back but ${pick!.missing} missing` : 'All back', facts: backFacts }
           : anyOut
             ? { hint: `${pick!.stillOut} still out`, facts: backFacts }
-            : pick && pick.need > 0 && past('on')
-              ? // Kit on the pick list and none of it scanned (ADR 0109): it may have gone out unscanned and still be at the venue.
-                { hint: `${pick.need} never scanned out: check they're back`, facts: backFacts }
-              : past('on')
+            : past('on')
                 ? { skipped: 'Nothing went out to come back', facts: backFacts }
                 : { hint: 'Nothing out yet', facts: backFacts },
       deprep: { hint: openFaults ? `${plural(openFaults, 'fault')} open on its kit` : undefined, facts: { faults: openFaults } },
@@ -599,7 +601,7 @@ export function kitToCheckBackIn(jobs: JobsView, steps: StepsView, moves: MovesV
     .map((pick): KitToCheck => {
       const { job } = pick
       const went = pick.stillOut + pick.back + pick.missing
-      const neverScanned = went === 0 ? pick.need : 0
+      const neverScanned = pick.stillOut === 0 ? pick.unanswered : 0
       const after = job.span ? daysBetween(job.span.end, today) : undefined
       const stopped = STOPPED.includes(job.status)
       return {

@@ -68,6 +68,13 @@ export interface PickRow {
   /** Counted consumables the job used (ADR 0285), settled off the stock. */
   countedUsed: number
   missing: number
+  /** Said at the check back never to have left the warehouse (ADR 0296): neither out nor back. */
+  stayed: number
+  /**
+   * On the job's kit and not accounted for (ADR 0296): how many of what it needs were never scanned or counted out, nor said
+   * to have stayed. Coming back, each wants an answer: back, missing, or didn't go. Nothing for a row that isn't on the kit.
+   */
+  unanswered: number
   /** How many of the product can't go out, anywhere: missing, not fit to use, or not passed an inspection. */
   unusable: number
   /** Where to find the ones that aren't out, by place: items that can't go out left out. */
@@ -92,6 +99,8 @@ export interface PickList {
   back: number
   /** Everything that went out and was reported missing, and not found since. */
   missing: number
+  /** On the kit and not accounted for, over its products (ADR 0296): never counted out, nor said to have stayed. */
+  unanswered: number
 }
 
 export interface MovesView {
@@ -159,7 +168,7 @@ export interface MoveTallies {
   /** Each job's items that have been out with it: scanned, or in a case scanned. */
   sent: ReadonlyMap<string, ReadonlySet<string>>
   /** Each job's counted kit, by product. */
-  counted: ReadonlyMap<string, ReadonlyMap<string, { out: number; back: number; missing: number; used: number }>>
+  counted: ReadonlyMap<string, ReadonlyMap<string, { out: number; back: number; missing: number; used: number; stayed: number }>>
   outState: ReadonlyMap<string, OutState>
   /** Items whose latest scan, or their case's, is a report of them missing. */
   missingNow: ReadonlySet<string>
@@ -213,12 +222,12 @@ export function moveTallies(
 
   const last = new Map<string, Event>()
   const sent = new Map<string, Set<string>>()
-  const counted = new Map<string, Map<string, { out: number; back: number; missing: number; used: number }>>()
+  const counted = new Map<string, Map<string, { out: number; back: number; missing: number; used: number; stayed: number }>>()
   const tally = (projectId: string, modelId: string) => {
     let byModel = counted.get(projectId)
     if (!byModel) counted.set(projectId, (byModel = new Map()))
     let c = byModel.get(modelId)
-    if (!c) byModel.set(modelId, (c = { out: 0, back: 0, missing: 0, used: 0 }))
+    if (!c) byModel.set(modelId, (c = { out: 0, back: 0, missing: 0, used: 0, stayed: 0 }))
     return c
   }
   for (const m of sorted) {
@@ -233,6 +242,8 @@ export function moveTallies(
     } else if (counts(m)) {
       const c = tally(m.projectId, m.modelId)
       if (m.direction === 'out') c.out += m.qty
+      // Said never to have left (ADR 0296): not back, as it was never out.
+      else if (m.said === 'stayed') c.stayed += m.qty
       else c.back += m.qty
     }
   }
@@ -342,6 +353,8 @@ export function movesView(
           countedMissing: 0,
           countedUsed: 0,
           missing: 0,
+          stayed: 0,
+          unanswered: 0,
           unusable: faults?.unusable(modelId) ?? 0,
           from: [],
           held: [],
@@ -362,6 +375,7 @@ export function movesView(
       r.countedMissing = Math.min(c.out - r.countedBack, c.missing)
       r.countedUsed = Math.min(c.out - r.countedBack - r.countedMissing, c.used)
       r.counted = c.out - r.countedBack - r.countedMissing - r.countedUsed
+      r.stayed = c.stayed
     }
     for (const id of sent.get(jobId) ?? []) {
       const a = warehouse.assets.get(id)
@@ -376,6 +390,8 @@ export function movesView(
       r.out = r.items.length + r.counted
       r.back = r.backItems.length + r.countedBack
       r.missing = r.missingItems.length + r.countedMissing
+      // What the kit needs of it, less everything that went (out, back, missing or used up) and what was said to have stayed.
+      r.unanswered = r.lines.length > 0 ? Math.max(0, r.need - r.out - r.back - r.missing - r.countedUsed - r.stayed) : 0
       // Where to find the rest: items not out with any job, and what's counted, place by place.
       const from = new Map<string, PickFrom>()
       const at = (where: string) => from.get(where) ?? (from.set(where, { where, items: [], counted: 0 }), from.get(where)!)
@@ -409,6 +425,7 @@ export function movesView(
       stillOut: [...rows.values()].reduce((n, r) => n + r.out, 0),
       back: [...rows.values()].reduce((n, r) => n + r.back, 0),
       missing: [...rows.values()].reduce((n, r) => n + r.missing, 0),
+      unanswered: onKit.reduce((n, r) => n + r.unanswered, 0),
     }
     lists.set(jobId, list)
     return list

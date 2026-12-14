@@ -3,6 +3,14 @@
 Newest first. Each entry says what changed, what was checked, and what is
 waiting on someone.
 
+## 14 December 2026: check back against the job's kit
+
+Coming back on a pick list now lists every line on the job's kit, counted out or not
+([ADR 0296](adr/0296-check-back-against-the-jobs-kit.md)), with Count back, Didn't go and Missing
+for kit that was never scanned out, and the Back in task says how many were never checked. First
+of six steps in the missing-kit plan; finishing a check back with a name is next, on Colly's go.
+Checked: the movement, step and fault tests, and a new browser test on a phone and a desk.
+
 ## 14 December 2026: phone notifications for tasks
 
 A task on the to-do list given to someone now goes to their phones and browsers
