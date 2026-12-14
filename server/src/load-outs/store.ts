@@ -67,6 +67,15 @@ export async function loadOutList(q: Queryable, jobId: string): Promise<LoadOutL
     .filter((l) => l.qty > 0)
 }
 
+/** The jobs a person is booked on: said yes to, or confirmed. */
+async function bookedOn(q: Queryable, personId: string): Promise<string[]> {
+  const { rows } = await q.query<{ project_id: string }>(
+    'SELECT DISTINCT c.project_id FROM offers o JOIN crew_calls c ON c.id = o.call_id WHERE o.person_id = $1 AND o.status = ANY($2::text[]) AND c.project_id IS NOT NULL',
+    [personId, ['accepted', 'confirmed']],
+  )
+  return rows.map((r) => r.project_id)
+}
+
 /** A job someone can check the load-out of on their link, with the check once it's made. */
 export interface LinkLoadOutJob {
   id: string
@@ -78,9 +87,10 @@ export interface LinkLoadOutJob {
 /**
  * The jobs whose load-out a person's link offers (ADR 0302): a gig or dry hire going ahead with kit, from its first day
  * until LOAD_OUT_DAYS_AFTER past its last, that they ran the day on (the contact on the day of one of its parts) or,
- * where the office named nobody to run it, that they're booked on. The one ending soonest first.
+ * where the office named nobody to run it, that they're booked on. The one ending soonest first. Their page has read
+ * their bookings already and gives the jobs, so it costs no second read of the offers.
  */
-export async function loadOutsFor(q: Queryable, personId: string, today: string): Promise<LinkLoadOutJob[]> {
+export async function loadOutsFor(q: Queryable, personId: string, today: string, booked?: readonly string[]): Promise<LinkLoadOutJob[]> {
   const { rows } = await q.query<{ id: string; name: string; start: string; end: string }>(
     `SELECT p.id, p.name, min(ph.start_day)::text AS start, max(ph.end_day)::text AS "end"
        FROM projects p JOIN phases ph ON ph.project_id = p.id
@@ -88,11 +98,11 @@ export async function loadOutsFor(q: Queryable, personId: string, today: string)
         AND (EXISTS (SELECT 1 FROM kit_lines k WHERE k.project_id = p.id) OR EXISTS (SELECT 1 FROM movements mv WHERE mv.project_id = p.id))
         AND (p.id IN (SELECT project_id FROM phases WHERE contact_id = $1)
              OR (NOT EXISTS (SELECT 1 FROM phases x WHERE x.project_id = p.id AND x.contact_id IS NOT NULL)
-                 AND p.id IN (SELECT c.project_id FROM offers o JOIN crew_calls c ON c.id = o.call_id WHERE o.person_id = $1 AND o.status = ANY($2::text[]))))
+                 AND p.id = ANY($2::text[])))
       GROUP BY p.id, p.name
      HAVING min(ph.start_day) <= $3::date AND max(ph.end_day) >= $4::date
       ORDER BY max(ph.end_day), p.name`,
-    [personId, ['accepted', 'confirmed'], today, addDays(today, -LOAD_OUT_DAYS_AFTER)],
+    [personId, booked ?? (await bookedOn(q, personId)), today, addDays(today, -LOAD_OUT_DAYS_AFTER)],
   )
   return Promise.all(
     rows.map(async (r) => {

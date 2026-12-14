@@ -349,7 +349,11 @@ export function registerCrewLinks(app: FastifyInstance, db: Db, onChange: () => 
           ),
       // What the office planned for them (ADR 0290): offered here, never sent.
       tasks: person.archived ? '' : tasksBlock(base(req, person.linkToken), await linkTasks(db, person.id, now), now),
-      loadOuts: person.archived ? '' : loadOutsBlock(base(req, person.linkToken), await loadOutsToOffer(person.id, now), now),
+      loadOuts: person.archived ? '' : loadOutsBlock(
+            base(req, person.linkToken),
+            await loadOutsToOffer(person.id, now, [...new Set(rows.filter(({ offer, call }) => (offer.status === 'accepted' || offer.status === 'confirmed') && !!call.projectId).map(({ call }) => call.projectId!))]),
+            now,
+          ),
       debriefs: person.archived ? '' : debriefsBlock(base(req, person.linkToken), await ranTheDayOn(db, person.id, now), now),
       drives: await drivesFor(db, person.id, now),
       // The jobs they can put photos on (gap 11): a booking of theirs from its first day until a week after its last, where files can be kept.
@@ -806,8 +810,8 @@ export function registerCrewLinks(app: FastifyInstance, db: Db, onChange: () => 
   })
 
   /** The jobs whose load-out their page offers: one checked already, or with something on our list to check the van against. */
-  const loadOutsToOffer = async (personId: string, day: string): Promise<LinkLoadOutJob[]> => {
-    const jobs = await loadOutsFor(db, personId, day)
+  const loadOutsToOffer = async (personId: string, day: string, booked: readonly string[]): Promise<LinkLoadOutJob[]> => {
+    const jobs = await loadOutsFor(db, personId, day, booked)
     const some = await Promise.all(jobs.map(async (j) => !!j.checked || (await loadOutList(db, j.id)).length > 0))
     return jobs.filter((_, i) => some[i])
   }
