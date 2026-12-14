@@ -1,5 +1,6 @@
 import {
   askEndingWords,
+  HOLD_WORDS,
   calendarDayId,
   COUNTERED_YES,
   daysToCancel,
@@ -28,7 +29,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { buildApp } from '../src/app.ts'
 import type { IdentityProvider } from '../src/auth/google.ts'
 import { seal } from '../src/calendar/crypto.ts'
-import { allowancesText, greeting, pageLine, SHEET_LATER } from '../src/calendar/events.ts'
+import { allowancesText, greeting, personalCopy, SHEET_LATER } from '../src/calendar/events.ts'
 import { CREW, migrateCrew } from '../src/crew/schema.ts'
 import { pgliteDb, type Db } from '../src/db.ts'
 import { everythingJson, readEverything } from '../src/export.ts'
@@ -1812,18 +1813,25 @@ describe('crew invites (ADR 0009)', () => {
     const lines = (summary: string, email: string) => copy(summary, email).description!.split('\n')
     const aoifeId = f.get<Offer>('offer', job.offers.aoife).personId
 
-    // A confirmed job, as before: asked, or told they're booked, by the name they go by. Their page comes second.
-    expect(lines('Nissan - Build 1/2', 'niamh@example.com').slice(0, 4)).toEqual([
+    // A confirmed job, as before: asked, or told they're booked, by the name they go by. Then the facts in rows, then their page.
+    expect(lines('Nissan - Build 1/2', 'niamh@example.com').slice(0, 7)).toEqual([
       'Hi Nim, are you available to work as Audio tech on Sat 2 Mar, call 08:00? Press Yes or No on this invite to let us know.',
-      `The rate offered is €250 a day. The details are on your page, where you can answer too: ${link(job.people.niamh)}`,
       '',
-      'Job stage: On the job (4 of 5)',
+      'Role: Audio tech',
+      'Day: Sat 2 Mar (Build, day 1 of 2)',
+      'Call: 08:00',
+      'Venue: The Convention Centre Dublin',
+      'Rate: €250 a day',
     ])
+    expect(copy('Nissan - Build 1/2', 'niamh@example.com').description).toContain(`\n\nAnswer or see the details on your page:\n${link(job.people.niamh)}\n\n`)
+    expect(copy('Nissan - Build 1/2', 'niamh@example.com').description).not.toContain('Job stage')
     expect(lines('Nissan - Build 1/2', 'aoife@example.com').slice(0, 3)).toEqual([
       "Hi Aoife, you're booked as Audio tech on Sat 2 Mar, call 08:00. Here's the info for the day.",
-      `Your rate is €250 a day. The call sheet and the details are on your page: ${link(aoifeId)}`,
       '',
+      'Role: Audio tech',
     ])
+    expect(copy('Nissan - Build 1/2', 'aoife@example.com').description).toContain('Rate: €250 a day')
+    expect(copy('Nissan - Build 1/2', 'aoife@example.com').description).toContain(`The call sheet and the details are on your page:\n${link(aoifeId)}`)
     // The link is said once, at the top: the job's own link, which a freelancer can't open, isn't on their copy at all.
     for (const email of ['niamh@example.com', 'aoife@example.com']) {
       const text = copy('Nissan - Build 1/2', email).description!
@@ -1833,15 +1841,20 @@ describe('crew invites (ADR 0009)', () => {
 
     // The client hasn't said yes: asked to hold the day, with the day to answer by and their page, then what HOLD means.
     const held = 'HOLD Harbour Lights - Show'
-    expect(lines(held, 'niamh@example.com').slice(0, 5)).toEqual([
+    expect(lines(held, 'niamh@example.com').slice(0, 6)).toEqual([
       'Hi Nim, can you hold Wed 6 Mar for us, to work as LX, call 09:00? Press Yes or No on this invite to let us know.',
-      `Please answer by Mon 4 Mar. The rate offered is €300 a day. The details are on your page, where you can answer too: ${link(job.people.niamh)}`,
       '',
-      "HOLD means hold the day: the client hasn't said yes yet, so please keep it free. Nothing is booked until they do.",
-      'Job stage: Quoting (1 of 5)',
+      'Role: LX',
+      'Day: Wed 6 Mar (Show)',
+      'Call: 09:00',
+      'Rate: €300 a day',
     ])
-    // Staff are paid through payroll, so their second line names no rate.
-    expect(lines(held, 'dara@sessionhire.com')[1]).toBe(`Please answer by Mon 4 Mar. The details are on your page, where you can answer too: ${link(dara)}`)
+    expect(copy(held, 'niamh@example.com').description).toContain(
+      `Answer by: Mon 4 Mar\n\nAnswer or see the details on your page:\n${link(job.people.niamh)}\n\nHOLD means hold the day: the client hasn't said yes yet, so please keep it free. Nothing is booked until they do.`
+    )
+    // Staff are paid through payroll, so theirs names no rate.
+    expect(copy(held, 'dara@sessionhire.com').description).not.toContain('Rate:')
+    expect(copy(held, 'dara@sessionhire.com').description).toContain(`Answer by: Mon 4 Mar\n\nAnswer or see the details on your page:\n${link(dara)}`)
 
     // Yes on their page, a rate asked for, and the office's pick: each changes the first lines, and none of it is emailed.
     let before = s.google.sent.length
@@ -1850,14 +1863,19 @@ describe('crew invites (ADR 0009)', () => {
     await s.sync()
     expect(lines(held, 'niamh@example.com').slice(0, 2)).toEqual([
       "Thanks Nim, you said yes to LX on Wed 6 Mar, call 09:00. Please hold the day: it isn't booked yet, and we'll confirm it with you.",
-      `Your rate is €300 a day. The call sheet and the details are on your page: ${link(job.people.niamh)}`,
+      '',
     ])
+    expect(copy(held, 'niamh@example.com').description).toContain('Rate: €300 a day')
+    expect(copy(held, 'niamh@example.com').description).toContain(`The call sheet and the details are on your page:\n${link(job.people.niamh)}`)
+    expect(copy(held, 'niamh@example.com').description).not.toContain('Answer by')
     // A rate asked for is with the office: the invite stops asking for a Yes or No, which would settle nothing, and names no figure.
     const conors = copy(held, 'Conor.Walsh@example.ie').description!
     expect(conors.split('\n').slice(0, 2)).toEqual([
       "Thanks Conor, your rate request for LX on Wed 6 Mar, call 09:00 is with the office. Nothing is agreed yet: we'll come back to you.",
-      `To change your answer or see the details, use your page: ${link(job.people.conor)}`,
+      '',
     ])
+    expect(conors).toContain('Rate: your request is with the office')
+    expect(conors).toContain(`To change your answer or see the details, use your page:\n${link(job.people.conor)}`)
     expect(conors).not.toMatch(/Press Yes or No|350|€/)
     await send(s, 'offer.confirm', { id: asked.niamh })
     await s.sync()
@@ -1871,7 +1889,7 @@ describe('crew invites (ADR 0009)', () => {
     // The day to answer by has gone: it isn't asked for again.
     s.setToday('2030-03-05')
     await s.sync()
-    expect(lines(held, 'dara@sessionhire.com')[1]).toBe(`The details are on your page, where you can answer too: ${link(dara)}`)
+    expect(copy(held, 'dara@sessionhire.com').description).not.toContain('Answer by')
     expect(emails(s, before)).toEqual([])
 
     // The client says yes: HOLD comes off the title, which Google tells each guest about, and the words are the booked ones.
@@ -1880,10 +1898,11 @@ describe('crew invites (ADR 0009)', () => {
     await s.sync()
     expect(lines('Harbour Lights - Show', 'niamh@example.com').slice(0, 4)).toEqual([
       "Hi Nim, you're booked as LX on Wed 6 Mar, call 09:00. Here's the info for the day.",
-      `Your rate is €300 a day. The call sheet and the details are on your page: ${link(job.people.niamh)}`,
       '',
-      'Job stage: Planning (2 of 5)',
+      'Role: LX',
+      'Day: Wed 6 Mar (Show)',
     ])
+    expect(copy('Harbour Lights - Show', 'niamh@example.com').description).toContain('Rate: €300 a day')
     expect(copy('Harbour Lights - Show', 'dara@sessionhire.com').description).not.toContain('hold the day')
     expect(emails(s, before).sort()).toEqual([
       'updated Conor.Walsh@example.ie 2030-03-06 Harbour Lights - Show',
@@ -1902,33 +1921,87 @@ describe('crew invites (ADR 0009)', () => {
     // HOLD is "hold the day": none of the words a person reads says the job is "on hold".
     for (const status of ['offered', 'countered', 'accepted', 'confirmed']) expect(greeting({ ...base, status, hold: true })).not.toMatch(/on hold/i)
 
-    // No address for the app (it isn't set until the calendar is connected from it): only the day to answer by, or nothing.
-    expect(pageLine({ status: 'offered', replyBy: '2030-03-04', staff: false, link: null })).toBe('Please answer by Mon 4 Mar.')
-    expect(pageLine({ status: 'accepted', replyBy: '2030-03-04', staff: false, link: null })).toBe('')
-    // The day to answer by is for an offer still waiting on them, never for someone who has answered.
-    expect(pageLine({ status: 'accepted', replyBy: '2030-03-04', staff: false, link: 'https://app.example/f/abc' })).toBe(
-      'Your rate, the call sheet and the details are on your page: https://app.example/f/abc'
+    // The facts in labelled rows under the greeting (Colly, 14 December 2026), one link, and the rest after.
+    const facts = {
+      job: 'Bade Miyan',
+      stage: 'planning' as const,
+      hold: false,
+      client: 'Pooja Films',
+      phase: 'Show',
+      dayNumber: 1,
+      phaseStart: '2030-03-06',
+      phaseEnd: '2030-03-06',
+      venue: { name: 'The Convention Centre Dublin', address: 'Spencer Dock, Dublin 1', notes: '' },
+      jobNotes: '',
+      phaseNotes: '',
+      crew: [],
+      kit: [],
+      allowances: null,
+      appLink: null,
+    }
+    const who = {
+      hello: 'Hi Nim.',
+      day: '2030-03-06',
+      role: 'LED tech',
+      callTime: null,
+      status: 'offered',
+      replyBy: '2030-03-04',
+      staff: false,
+      rateCents: 25000,
+      link: 'https://app.example/f/abc',
+    }
+    expect(personalCopy(facts, who)).toBe(
+      [
+        'Hi Nim.',
+        '',
+        'Role: LED tech',
+        'Day: Wed 6 Mar (Show)',
+        'Call: to be confirmed',
+        'Venue: The Convention Centre Dublin',
+        'Rate: €250 a day',
+        // No quote yet: said as not settled, rather than left out.
+        'Per diems: to be confirmed',
+        'Travel: to be confirmed',
+        'Answer by: Mon 4 Mar',
+        '',
+        'Answer or see the details on your page:',
+        'https://app.example/f/abc',
+        '',
+        SHEET_LATER,
+      ].join('\n')
     )
-    expect(pageLine({ status: 'confirmed', replyBy: null, staff: true, link: 'https://app.example/f/abc' })).toBe('The call sheet and the details are on your page: https://app.example/f/abc')
-    // The rate is the offer's own, named for a freelancer; none is named while it's to agree, to staff, or while one they asked for is with the office.
-    expect(pageLine({ status: 'offered', replyBy: '2030-03-04', staff: false, link: null, rateCents: 30000 })).toBe('Please answer by Mon 4 Mar. The rate offered is €300 a day.')
-    expect(pageLine({ status: 'offered', replyBy: null, staff: false, link: 'https://app.example/f/abc', rateCents: 27550 })).toBe(
-      'The rate offered is €275.50 a day. The details are on your page, where you can answer too: https://app.example/f/abc'
+    // The job stage is the office's word, and the address is Google's own Location: neither is on a person's copy.
+    expect(personalCopy(facts, who)).not.toMatch(/Job stage|Spencer Dock|Client/)
+    // The quote's per diems, fuel and rooms; a rate still to agree; staff are paid through payroll and get no rate row.
+    const quoted = { ...facts, allowances: { perDiemCents: 3500, mealsProvided: false, fuelCents: 4810, km: 223, rooms: true } }
+    expect(personalCopy(quoted, { ...who, rateCents: 27550 })).toContain(
+      'Rate: €275.50 a day\nPer diems: €35 a day\nTravel: fuel covered, about €48.10 a car there and back (223 km each way)\nAccommodation: covered'
     )
-    expect(pageLine({ status: 'offered', replyBy: null, staff: false, link: 'https://app.example/f/abc', rateCents: null })).toBe(
-      'Your rate and the details are on your page, where you can answer too: https://app.example/f/abc'
+    expect(personalCopy({ ...facts, allowances: { perDiemCents: null, mealsProvided: true, fuelCents: null, km: null } }, who)).toContain(
+      'Per diems: not approved\nTravel: not covered\nAnswer by'
     )
-    expect(pageLine({ status: 'confirmed', replyBy: null, staff: false, link: 'https://app.example/f/abc', rateCents: 30000 })).toBe(
-      'Your rate is €300 a day. The call sheet and the details are on your page: https://app.example/f/abc'
+    expect(personalCopy(facts, { ...who, rateCents: null })).toContain('Rate: to agree, see your page')
+    expect(personalCopy(facts, { ...who, staff: true })).not.toContain('Rate:')
+    expect(personalCopy(facts, { ...who, status: 'countered' })).toContain('Rate: your request is with the office')
+    // Answered: no day to answer by, the client named, the call sheet link, and the day's sheet in place of the short note.
+    const booked = personalCopy({ ...facts, venue: { ...facts.venue, notes: 'Load-in via Mayor Street.' } }, { ...who, status: 'confirmed', callTime: '08:00' })
+    expect(booked).toContain('Call: 08:00\nClient: Pooja Films\nVenue: The Convention Centre Dublin')
+    expect(booked).toContain('The call sheet and the details are on your page:\nhttps://app.example/f/abc\n\nAt the venue\nLoad-in via Mayor Street.')
+    expect(booked).not.toMatch(/Answer by|Once you've said yes/)
+    // No address for the app: no link, and nothing else lost.
+    expect(personalCopy(facts, { ...who, link: null })).not.toContain('your page:')
+    // Several days in a phase say which.
+    expect(personalCopy({ ...facts, phase: 'Build', phaseEnd: '2030-03-07', dayNumber: 2 }, { ...who, day: '2030-03-07' })).toContain(
+      'Day: Thu 7 Mar (Build, day 2 of 2)'
     )
-    expect(pageLine({ status: 'offered', replyBy: null, staff: true, link: 'https://app.example/f/abc', rateCents: 30000 })).toBe('The details are on your page, where you can answer too: https://app.example/f/abc')
-    expect(pageLine({ status: 'countered', replyBy: null, staff: false, link: 'https://app.example/f/abc', rateCents: 30000 })).toBe('To change your answer or see the details, use your page: https://app.example/f/abc')
+    // The client hasn't said yes: what HOLD means, under the link.
+    expect(personalCopy({ ...facts, hold: true }, who)).toContain(`https://app.example/f/abc\n\n${HOLD_WORDS.onCalendar}`)
   })
 
   it('gives someone only asked the short invite until they say yes, and puts the office notes on nothing Google holds', async () => {
     // Proves: finding 2 of the audit of 12 November 2026 (ADR 0151). Everything in a job's notes went into the invite of everyone
     // asked, before any of them had said yes, and the office had nowhere else to write what wasn't for crew. Someone only asked
-    // now reads the stage, the day, where, and what the quote covers for crew; the client, the crew, the notes and the pick list
+    // now reads the day, where, their rate and what the quote covers for crew; the client, the crew, the notes and the pick list
     // come once they've said yes. Office notes are on no event. Each copy filling in is a change of description: nobody is emailed.
     const s = await setup()
     const job = await withCrew(s)
@@ -1958,25 +2031,24 @@ describe('crew invites (ADR 0009)', () => {
     expect(copy('niamh@example.com')).toBe(
       [
         'Hi Niamh, are you available to work as Audio tech on Sat 2 Mar, call 08:00? Press Yes or No on this invite to let us know.',
-        `The rate offered is €250 a day. The details are on your page, where you can answer too: ${link(job.people.niamh)}`,
         '',
-        'Job stage: Going out (3 of 5)',
-        '',
-        'Build, day 1 of 2: Sat 2 Mar to Sun 3 Mar',
-        '',
+        'Role: Audio tech',
+        'Day: Sat 2 Mar (Build, day 1 of 2)',
+        'Call: 08:00',
         'Venue: The Convention Centre Dublin',
-        'Spencer Dock, North Wall Quay, Dublin 1, D01 T1W6',
+        'Rate: €250 a day',
+        'Per diems: €35 a day',
+        'Travel: fuel covered, about €48.10 a car there and back (160 km each way)',
         '',
-        'Per diems and fuel',
-        'Per diems: approved, €35 a day each',
-        'Fuel: covered, about €48.10 a car there and back (160 km each way)',
+        'Answer or see the details on your page:',
+        link(job.people.niamh),
         '',
         later,
       ].join('\n')
     )
     expect(copy('Conor.Walsh@example.ie').endsWith(`\n\n${later}`)).toBe(true)
     // Aoife is booked: the whole sheet, as on the shared day.
-    const sheet = ['Client: Nissan Ireland', 'At the venue: Load-in via Mayor Street.', 'Crew\nAudio tech, call 08:00: Aoife Byrne', 'Job notes\nLaunch of the new Leaf.', 'Pick list\n\nAudio\n• 6 × Shure SM58']
+    const sheet = ['Client: Nissan Ireland', 'At the venue\nLoad-in via Mayor Street.', 'Crew\nAudio tech, call 08:00: Aoife Byrne', 'Job notes\nLaunch of the new Leaf.', 'Pick list\n\nAudio\n• 6 × Shure SM58']
     for (const part of sheet) {
       expect(copy('aoife@example.com')).toContain(part)
       for (const email of ['niamh@example.com', 'Conor.Walsh@example.ie']) expect(copy(email)).not.toContain(part)
@@ -2276,7 +2348,7 @@ describe('crew invites (ADR 0009)', () => {
     // Google turned the first replace down, as the event had changed since it was read: read again, and replace that.
     const build1 = `/calendar/v3/calendars/${encodeURIComponent('ops@sessionhire.com')}/events/${hers.id}`
     expect(s.google.calls.slice(before).filter((c) => c.endsWith(build1))).toEqual([`GET ${build1}`, `PUT ${build1}`, `GET ${build1}`, `PUT ${build1}`])
-    expect(s.google.copies(TEST_CAL, job.events.build1).find((e) => e.id === hers.id)!.description).toContain('Please answer by Sat 2 Mar.')
+    expect(s.google.copies(TEST_CAL, job.events.build1).find((e) => e.id === hers.id)!.description).toContain('Answer by: Sat 2 Mar')
     expect(s.google.guests(TEST_CAL, job.events.build1)).toContain('niamh@example.com accepted')
     s.later(2)
     expect(await s.poll()).toBe(1)

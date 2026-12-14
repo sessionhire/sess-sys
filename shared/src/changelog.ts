@@ -36,6 +36,13 @@ export const CHANGELOG: readonly Release[] = [
     adrs: [301],
   },
   {
+    version: '1.380.1',
+    date: '2026-12-14',
+    title: 'Crew offer invites are shorter, with the facts in rows',
+    what: "The calendar invite a crew member gets for an offer now opens with the question, then the facts in short labelled rows: role, day, call time, venue, their rate, per diems, travel, accommodation when the job puts them up, and the day to answer by. One link to their page follows, then (once they've said yes) the client, crew, notes and pick list. A call time or per diem the job hasn't settled yet says \"to be confirmed\" instead of being missing, the job stage is no longer on their copy, and the venue's address is left to the invite's own Location line. Staff still see no rate, as they are paid through payroll. The Organizer and Guests lines under it are Google's own and can't be taken off.",
+    prs: [651],
+  },
+  {
     version: '1.380.0',
     date: '2026-12-14',
     title: "Pick lists: say the van's loaded",
