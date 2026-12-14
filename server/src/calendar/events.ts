@@ -174,34 +174,83 @@ export function greeting(g: Greeting): string {
   }
   if (g.status === 'confirmed') return `Hi ${g.first}, you're booked as ${what}. Here's the info for the day.`
   if (g.status === 'accepted') return `Thanks ${g.first}, you said yes to ${what}. We'll confirm it with you soon. Here's the info for the day.`
-  // The rate is named on the next line (pageLine), not in the greeting.
+  // The rate is named in the rows under the greeting (personalCopy), not in the greeting.
   if (g.status === 'offered' && g.yesBefore)
     return `Hi ${g.first}, we can't agree the rate you asked for, but the offer stands: if you can work as ${what} at the rate offered, say yes on your page.`
   if (g.status === 'offered' && g.rateRefused) return `Hi ${g.first}, we can't agree the rate you asked for, but the offer stands: are you available to work as ${what}? Press Yes or No on this invite to let us know.`
   return `Hi ${g.first}, are you available to work as ${what}? Press Yes or No on this invite to let us know.`
 }
 
-/**
- * The second line of a person's own copy (audit of 12 November 2026, finding 10): the day to answer by, their rate, and
- * their page, which has the call's own notes and the way to answer. The way to it was the description's last line, under
- * the crew, the notes and the pick list, and a Yes on the invite is a full acceptance.
- *
- * The rate is named here since 10 December 2026 (Colly, answering the audit's question 5 with a yes): it is the offer's own
- * rate, the one their page shows, and only on their own copy, never on the day's shared event. Where none is set yet the
- * line points at their page for it as before, and a rate they asked for that is with the office names none. Staff are paid
- * through payroll, so theirs names no rate. Nothing when there's neither a day, a rate nor a page to say.
- */
-export function pageLine(g: { status: string; replyBy: string | null; staff: boolean; link: string | null; rateCents?: number | null }): string {
-  const by = g.status === 'offered' && g.replyBy ? `Please answer by ${dayLabel(g.replyBy)}.` : ''
-  const asked = g.status === 'offered'
-  const rate = !g.staff && g.status !== 'countered' && g.rateCents !== undefined && g.rateCents !== null ? `${asked ? 'The rate offered is' : 'Your rate is'} ${euro(g.rateCents)} a day.` : ''
-  if (!g.link) return [by, rate].filter(Boolean).join(' ')
-  if (g.status === 'countered') return `To change your answer or see the details, use your page: ${g.link}`
-  if (asked) return `${[by, rate].filter(Boolean).join(' ')}${by || rate ? ' ' : ''}${g.staff || rate ? 'The details are' : 'Your rate and the details are'} on your page, where you can answer too: ${g.link}`
-  return `${rate ? `${rate} ` : ''}${g.staff || rate ? 'The call sheet and the details are' : 'Your rate, the call sheet and the details are'} on your page: ${g.link}`
-}
-
 const DESCRIPTION_MAX = 8000
+
+/**
+ * A person's own copy of a day, laid out for them (Colly, 14 December 2026): their greeting, then the facts they need to
+ * decide in labelled rows (role, day, call, venue, rate, per diems, travel, accommodation, the day to answer by), then the one
+ * link to their page, then the rest. It used to run as paragraphs with the facts between them, and said the job's stage,
+ * which is the office's word. A row with nothing to say is left out, but a per diem or travel the job's quote hasn't settled
+ * yet says so, rather than read as forgotten. The address is Google's own Location, under the description, so the venue
+ * here is its name.
+ */
+export function personalCopy(
+  f: DayFacts,
+  g: {
+    hello: string
+    day: string
+    role: string
+    callTime: string | null
+    status: string
+    replyBy: string | null
+    staff: boolean
+    rateCents: number | null
+    link: string | null
+  },
+  max = DESCRIPTION_MAX,
+): string {
+  const asked = g.status === 'offered' || g.status === 'countered'
+  const days = eachDay(f.phaseStart, f.phaseEnd).length
+  const day = `${dayLabel(g.day)} (${f.phase}${days > 1 ? `, day ${f.dayNumber} of ${days}` : ''})`
+  const rate = g.staff
+    ? ''
+    : g.status === 'countered'
+      ? 'Rate: your request is with the office'
+      : g.rateCents !== null
+        ? `Rate: ${euro(g.rateCents)} a day`
+        : 'Rate: to agree, see your page'
+  const a = f.allowances
+  const rows = [
+    `Role: ${g.role}`,
+    `Day: ${day}`,
+    `Call: ${g.callTime ?? 'to be confirmed'}`,
+    !asked && f.client ? `Client: ${f.client}` : '',
+    f.venue ? `Venue: ${f.venue.name}` : '',
+    rate,
+    `Per diems: ${!a ? 'to be confirmed' : a.perDiemCents !== null ? `${euro(a.perDiemCents)} a day` : 'not approved'}`,
+    `Travel: ${!a ? 'to be confirmed' : a.fuelCents !== null ? `fuel covered, about ${euro(a.fuelCents)} a car there and back${a.km !== null ? ` (${a.km} km each way)` : ''}` : 'not covered'}`,
+    a?.rooms ? 'Accommodation: covered' : a?.accommodationProvided ? 'Accommodation: provided by the job' : '',
+    g.status === 'offered' && g.replyBy ? `Answer by: ${dayLabel(g.replyBy)}` : '',
+  ].filter(Boolean)
+  const link = !g.link
+    ? ''
+    : g.status === 'offered'
+      ? `Answer or see the details on your page:\n${g.link}`
+      : g.status === 'countered'
+        ? `To change your answer or see the details, use your page:\n${g.link}`
+        : `The call sheet and the details are on your page:\n${g.link}`
+  const head = [g.hello, rows.join('\n'), link, f.hold ? HOLD_WORDS.onCalendar : ''].filter(Boolean).join('\n\n')
+  const rest: string[] = []
+  if (asked) rest.push(SHEET_LATER)
+  else {
+    if (f.venue?.notes.trim()) rest.push(`At the venue\n${f.venue.notes.trim()}`)
+    if (f.crew.length) rest.push(['Crew', ...f.crew.map(crewLine)].join('\n'))
+    if (f.jobNotes.trim()) rest.push(`Job notes\n${f.jobNotes.trim()}`)
+    if (f.phaseNotes.trim()) rest.push(`${f.phase} notes\n${f.phaseNotes.trim()}`)
+    const kit = pickList(f.kit)
+    if (kit) rest.push(kit)
+  }
+  const tail = rest.join('\n\n')
+  const room = max - head.length - 2
+  return tail ? `${head}\n\n${tail.length > room ? `${tail.slice(0, Math.max(0, room - 1))}…` : tail}` : head
+}
 
 /** The venue and its address on one line, for Google's location (which links it to Maps). */
 export function location(v: DayFacts['venue']): string {
@@ -667,7 +716,11 @@ export async function wantedEvents(
         const yesBefore =
           !afresh && !said && pressed?.offer_id === g.offerId && pressed.response === 'accepted' && g.status === 'offered' && !notAllYes.has(`${g.offerId} ${day}`)
         const hello = greeting({ first, role: g.call.role, callTime: g.call.call_time, status: g.status, day, hold, said, rateRefused: g.offer.refused === true, yesBefore })
-        const page = pageLine({
+        const copyText = personalCopy(facts, {
+          hello,
+          day,
+          role: g.call.role,
+          callTime: g.call.call_time,
           status: g.status,
           // A day to answer by that has gone isn't asked for again.
           replyBy: g.call.reply_by !== null && g.call.reply_by >= today ? g.call.reply_by : null,
@@ -675,10 +728,6 @@ export async function wantedEvents(
           rateCents: g.offer.rate,
           link: appUrl ? `${appUrl}/f/${g.offer.token}` : null,
         })
-        const lead = [hello, page].filter(Boolean).join('\n')
-        // Someone only asked, or waiting on the office about a rate, has said yes to nothing yet: the short copy (ADR 0151). So
-        // is a day still asked of someone who said yes to others (ADR 0152).
-        const asked = g.status === 'offered' || g.status === 'countered'
         // Where they stand and their call time, in the title, when their invites tell them what happens next (ADR 0153): being
         // booked, or a call time that moves, is then a change of title, which Google emails them.
         const telling = tells(tell, g.email)
@@ -686,7 +735,7 @@ export async function wantedEvents(
         const mine: EventBody = {
           ...body,
           ...(telling ? { summary: toldTitle(titles[i]!, standing, g.call.call_time) } : {}),
-          description: `${lead}\n\n${description({ ...facts, appLink: null }, DESCRIPTION_MAX - lead.length - 2, asked)}`,
+          description: copyText,
           extendedProperties: { private: { ...body.extendedProperties.private, shPerson: g.personId } },
         }
         out.set(personKey, {
