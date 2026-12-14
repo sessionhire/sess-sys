@@ -27,7 +27,7 @@ test("coming back lists every line of the job's kit, and kit never scanned out i
   const today = new Date(`${new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Dublin' })}T12:00:00Z`)
   const ended = new Date(today.getTime() - 86_400_000).toISOString().slice(0, 10)
   const product = (key: string, name: string, department: string) =>
-    ['model.create', { id: `${key}-${id}`, name, department, category: '', tracking: 'bulk', isCase: false, valueCents: null, notes: '' }] as [string, Record<string, unknown>]
+    ['model.create', { id: `${key}-${id}`, name, department, category: '', tracking: 'bulk', isCase: false, valueCents: 4500, notes: '' }] as [string, Record<string, unknown>]
   const kit = (key: string, qty: number) =>
     ['kit.add', { id: `k${key}-${id}`, projectId: `j-${id}`, phaseId: null, modelId: `${key}-${id}`, qty, subhireQty: 0, supplier: '', notes: '' }] as [string, Record<string, unknown>]
   const count = (n: number, direction: 'out' | 'in', at: string) =>
@@ -126,4 +126,9 @@ test("coming back lists every line of the job's kit, and kit never scanned out i
   // The missing stand is on Repairs.
   await page.goto('/#stock/repairs')
   await expect(page.locator('main, .app').first()).toContainText(stand)
+  // What the loss costs is said where it's decided (ADR 0299).
+  const lost = page.locator('.fault', { hasText: stand })
+  await expect(lost).toContainText('about €45 to replace')
+  await lost.scrollIntoViewIfNeeded()
+  await page.screenshot(shot('6-missing-on-repairs-phone'))
 })

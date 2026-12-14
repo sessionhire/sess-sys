@@ -2,6 +2,8 @@ import { certificateName } from '../crew-certificates.ts'
 import { dayLabel } from '../crew.ts'
 import { INSPECTION_NAMES, type InspectionKind } from '../inspections.ts'
 import { kitDaysOf, STOPPED } from '../jobs.ts'
+import { MISSING_DECIDE_DAYS, worthToReplace } from '../faults.ts'
+import { irishToday } from '../day.ts'
 import { canApproveLeave } from '../leave.ts'
 import type { Ability } from '../roles.ts'
 import type { JobStep } from '../steps.ts'
@@ -392,6 +394,10 @@ export function todoRows(view: View, today: string, { me, can, dismissed = false
   if (can('stock')) {
     for (const f of lists.faults) {
       const name = f.model?.name ?? 'kit'
+      // Missing kit is chased (ADR 0299): due a decision, found or written off, a week from the report, and late after, with
+      // since when and what it's worth to replace said on the row.
+      const since = f.kind === 'missing' ? irishToday(new Date(f.at)) : undefined
+      const worth = f.kind === 'missing' ? worthToReplace(f.model?.valueCents, f.qty) : undefined
       add({
         id: `fault.${f.id}`,
         time: 'fault',
@@ -399,11 +405,11 @@ export function todoRows(view: View, today: string, { me, can, dismissed = false
         about: 'warehouse',
         title: f.kind === 'missing' ? `Find ${f.qty > 1 ? `${f.qty} × ` : ''}${name}` : `Fix ${f.qty > 1 ? `${f.qty} × ` : ''}${name}`,
         line: f.note,
-        why: f.stops ? "Can't go out until it's sorted" : '',
+        why: since ? `Missing since ${dayLabel(since, today)}${worth ? `, ${worth}` : ''}. Find it, or write it off` : f.stops ? "Can't go out until it's sorted" : '',
         href: '#stock/repairs',
         part: f.stops && f.kind === 'damaged' ? STANDING_HEADINGS['damaged-stopped'] : STANDING_HEADINGS.faults,
         job: f.job,
-        neededBy: null,
+        neededBy: since ? addDays(since, MISSING_DECIDE_DAYS) : null,
         stops: f.stops,
       })
     }

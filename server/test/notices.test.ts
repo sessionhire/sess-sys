@@ -333,6 +333,28 @@ describe('notifications', () => {
     expect((await notices(nora)).notices.filter(added)).toHaveLength(0)
   })
 
+  it('tells the office of kit reported missing, with the job and what it is worth, never whoever reported it, and not once it is found (ADR 0299)', async () => {
+    // Proves: a loss reaches the people who decide on it, where before it sat on Repairs until someone looked.
+    const { app, db, colly, notices } = await setUp()
+    const nora = await staff(app, db, 'Nora Quinn', IPHONE, 'phone-n0ra')
+    const person = { phone: null, skills: [], dayRateCents: 25000, notes: '' }
+    await colly.send('person.upsert', { id: 'colly', name: 'Colly Hewson', kind: 'staff', email: 'colly@sessionhire.com', ...person } as never)
+    await colly.send('person.upsert', { id: 'nora', name: 'Nora Quinn', kind: 'staff', email: 'nora@sessionhire.com', ...person, department: 'Warehouse' } as never)
+    expect((await colly.send('person.role', { id: 'colly', role: 'office' })).status).toBe('applied')
+    expect((await colly.send('person.role', { id: 'nora', role: 'head' })).status).toBe('applied')
+    await colly.send('model.create', { id: 'm3', name: 'XLR 10 m', department: 'audio', category: '', tracking: 'bulk', isCase: false, valueCents: 2000, notes: '' } as never)
+    const report = (id: string) => ({ id, kind: 'missing', assetId: null, modelId: 'm3', qty: 3, projectId: 'j1', usable: false, note: '', at: new Date().toISOString() })
+    expect((await nora.send('fault.report', report('f1') as never)).status).toBe('applied')
+    const missing = (n: { forYou?: string }) => n.forYou?.startsWith('Missing:')
+    expect((await notices(colly)).notices.filter(missing).map((n) => [n.forYou, n.about])).toEqual([
+      ['Missing: 3 × XLR 10 m from Electric Picnic, about €60 to replace. Find it, or write it off.', { entity: 'fault', id: 'f1' }],
+    ])
+    expect((await notices(nora)).notices.filter(missing)).toHaveLength(0)
+    // Found: it isn't a loss to chase any more.
+    expect((await nora.send('fault.close', { id: 'f1', outcome: 'found', at: new Date().toISOString() } as never)).status).toBe('applied')
+    expect((await notices(colly)).notices.filter(missing)).toHaveLength(0)
+  })
+
   it('keeps how far each person has read, on every device, and never goes back', async () => {
     const { app, colly, aoife, notices } = await setUp()
     await colly.send('offer.send', { id: 'o1', callId: 'c1', personId: 'aoife', override: false })

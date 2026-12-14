@@ -398,4 +398,22 @@ describe('the to-do list', () => {
     await phone.mutate('task.dismiss', { id: 'van.run.drive', dismissed: true, by: 'ana' })
     expect(ids('van.')).toEqual([])
   })
+
+  it('chases missing kit: found or written off within a week of the report, late after, with what it is worth (ADR 0299)', async () => {
+    const { server, phone } = await company()
+    const model: Model = { ...PLAIN_PRODUCT, aliases: [], id: 'xlr', name: 'XLR 10 m', department: 'audio', category: '', tracking: 'bulk', isCase: false, valueCents: 2000, notes: '', patMonths: null, liftingMonths: null, mistake: false }
+    server.give('model', model)
+    const fault = (id: string, at: string) => ({ id, kind: 'missing' as const, assetId: null, modelId: 'xlr', qty: 3, projectId: 'tay', usable: false, note: 'Not in the van', repair: '', at, outcome: null, closedAt: null })
+    server.give('fault', fault('new', `${day(-2)}T10:00:00Z`))
+    server.give('fault', fault('old', `${day(-10)}T10:00:00Z`))
+    await phone.sync()
+    const rows = todoRows(phone.view(), today, all, NOW.getTime()).filter((r) => r.id.startsWith('fault.'))
+    expect(rows.map((r) => [r.id, r.title, r.neededBy, r.band])).toEqual(
+      expect.arrayContaining([
+        ['fault.new', 'Find 3 × XLR 10 m', day(5), todoBand(day(5), today)],
+        ['fault.old', 'Find 3 × XLR 10 m', day(-3), 'late'],
+      ]),
+    )
+    expect(rows.find((r) => r.id === 'fault.old')!.why).toMatch(/^Missing since .+, about €60 to replace\. Find it, or write it off · 3 days late$/)
+  })
 })
