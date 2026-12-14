@@ -900,6 +900,20 @@ a.blk:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .quote-screen .quote-done { display: grid; gap: var(--ds-space-2); margin-top: var(--ds-space-2); padding-top: var(--ds-space-3); border-top: 1px solid var(--line); }
 .quote-screen .quote-done .hint, .quote-screen .quote-subhead { margin: 0; }
 .quote-screen .quote-subhead { font-size: var(--text-body); font-weight: 600; color: var(--ink); }
+/* What to check before a quote goes (Colly, 14 December 2026): one amber block, its head then a row for each thing, each row
+   opening where it's put right with a › at its end, as a list row that opens something does. Then the two answers, the same
+   width side by side like the PDF buttons above, never ragged. */
+.quote-screen .before-it-goes { gap: 0; }
+.quote-screen .before-it-goes > .warn-line { font-weight: 600; border-end-start-radius: 0; border-end-end-radius: 0; }
+.quote-screen .before-it-goes > .more { background: var(--warn-soft); border-end-start-radius: var(--radius-control); border-end-end-radius: var(--radius-control); padding: 0 var(--ds-space-1) var(--ds-space-1); }
+.quote-screen .look-rows { list-style: none; margin: 0; padding: 0; display: grid; }
+.quote-screen .look-rows > li + li { border-top: 1px solid var(--line); }
+.quote-screen .look-rows button, .quote-screen .look-rows > li > span { display: flex; align-items: center; justify-content: space-between; gap: var(--ds-space-2); width: 100%; min-height: 44px; padding: var(--ds-space-2); text-align: start; font: 400 var(--text-body) var(--ds-font-sans); color: var(--ink); }
+.quote-screen .look-rows button { border: 0; background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.quote-screen .look-rows button:hover { background: var(--ds-wash-hover); }
+.quote-screen .look-rows .go { flex: none; font-size: var(--text-title); }
+.quote-screen .before-it-goes > .actions { margin-top: var(--ds-space-2); display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5em, 1fr)); max-width: 26em; }
+.quote-screen .before-it-goes > .actions > * { width: 100%; justify-content: center; }
 /* Sending by email (ADR 0101): the compose box takes the send row's place, its fields one under the other. */
 :is(.quote-screen, .damage) .compose { display: grid; gap: var(--ds-space-1); }
 :is(.quote-screen, .damage) .compose form { display: grid; gap: var(--ds-space-1); }

@@ -1162,6 +1162,10 @@ dialog.palette::backdrop { transition: opacity var(--ds-duration-slow) var(--ds-
 .app .rms-price-plan summary > span { font-weight: 400; }
 .app .rms-price-plan ul { margin: 0 0 var(--ds-space-2); padding-inline-start: var(--ds-space-5); }
 .app .rms-prices label.tick { display: flex; gap: var(--ds-space-3); align-items: center; min-height: 44px; cursor: pointer; }
+.app .quote-cc { display: grid; gap: var(--ds-space-1); margin-top: var(--ds-space-3); }
+.app .quote-cc legend { font-weight: 600; margin-bottom: var(--ds-space-1); }
+.app .quote-cc label.tick { display: flex; gap: var(--ds-space-3); align-items: center; min-height: 44px; cursor: pointer; }
+.app .quote-cc label.tick input { width: 22px; height: 22px; flex: none; accent-color: var(--accent); }
 .app .rms-prices label.tick input { width: 22px; height: 22px; flex: none; accent-color: var(--accent); }
 
 /* The 4px grid (GridOverlay.tsx): over everything, pressed through, in the system's cyan, a colour nothing in sess-sys is, since red is

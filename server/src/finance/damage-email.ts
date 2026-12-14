@@ -81,7 +81,7 @@ export async function damagePrefillFor(m: DamageMailer, projectId: string, staff
     to,
     subject: `Damage and loss from ${sheet.job.name}: ${COMPANY}`.slice(0, 200),
     message:
-      `Hi ${first || 'there'},\n\nSome of the kit from ${sheet.job.name}${when} came back damaged or didn’t come back: ${came}. Please find the statement attached, with what each item is and what we ask for it, ${money(sums.gross)}${sheet.vat ? ' including VAT' : ''} in all.\n\nAny questions, just reply to this email.\n\nKind regards,\n${signed}`.slice(
+      `${first ? `Hi ${first},` : 'Hi,'}\n\nSome of the kit from ${sheet.job.name}${when} came back damaged or didn’t come back: ${came}. Please find the statement attached, with what each item is and what we ask for it, ${money(sums.gross)}${sheet.vat ? ' including VAT' : ''} in all.\n\nAny questions, just reply to this email.\n\nKind regards,\n${signed}`.slice(
         0,
         4000,
       ),

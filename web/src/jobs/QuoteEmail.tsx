@@ -70,6 +70,8 @@ function Compose({ q, start, after, onSent, onCancel, onAgain }: { q: QuoteView;
   const [message, setMessage] = useState(start.message)
   // A copy to whoever sends it, on unless they take it off (ADR 0171): the proof in their own inbox, at no cost.
   const [copy, setCopy] = useState(true)
+  // The staff the office copies in on every quote (Colly, 14 December 2026), each ticked as it opens, like the copy to you.
+  const [cc, setCc] = useState<Set<string>>(() => new Set((start.cc ?? []).map((c) => c.address)))
   const [touched, setTouched] = useState<Set<Field>>(new Set())
   const [tried, setTried] = useState(false)
   const [going, setGoing] = useState<Going>('idle')
@@ -201,7 +203,7 @@ function Compose({ q, start, after, onSent, onCancel, onAgain }: { q: QuoteView;
     try {
       const { email } = await post<{ email: QuoteEmail }>(
         `/api/quotes/${encodeURIComponent(q.id)}/email`,
-        { to: addresses, subject: subject.trim(), message, number: start.number, key: key.current, ...(start.me ? { copy } : {}) },
+        { to: addresses, subject: subject.trim(), message, number: start.number, key: key.current, ...(start.me ? { copy } : {}), ...(start.cc?.length ? { cc: [...cc] } : {}) },
         60_000
       )
       done(email)
@@ -283,6 +285,24 @@ function Compose({ q, start, after, onSent, onCancel, onAgain }: { q: QuoteView;
           <input id={ids.copy} type="checkbox" checked={copy} onChange={(e) => setCopy(e.target.checked)} disabled={busy} /> Send me a copy ({start.me})
         </label>
       )}
+      {(start.cc ?? []).map((c) => (
+        <label key={c.address} className="tick">
+          <input
+            type="checkbox"
+            checked={cc.has(c.address)}
+            onChange={(e) =>
+              setCc((was) => {
+                const next = new Set(was)
+                if (e.target.checked) next.add(c.address)
+                else next.delete(c.address)
+                return next
+              })
+            }
+            disabled={busy}
+          />{' '}
+          Copy to {c.name} ({c.address})
+        </label>
+      ))}
       {error && (
         <p className="alert" role="alert">
           {error}
@@ -338,6 +358,7 @@ export function Emails({ emails }: { emails: readonly QuoteEmail[] }) {
             </span>
             <small>
               {e.inSentAt ? `In the Sent folder of ${e.from}` : `Gmail took it from ${e.from}; not yet seen in its Sent folder`}
+              {e.cc?.length ? ` · copied to ${e.cc.join(', ')}` : ''}
               {e.copyTo ? ` · a copy went to ${e.copyTo}` : ''}
             </small>
             {e.bounced && (

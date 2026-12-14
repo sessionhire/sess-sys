@@ -416,6 +416,13 @@ export function moneyView(
         quoting = { ...quoting, emailQuotes: a.on, pending: true }
         break
       }
+      case 'quoting.quoteCc': {
+        const a = m.args as CommandArgs<'quoting.quoteCc'>
+        // Left out when none, as the server sends it.
+        const { quoteCc: _was, ...rest } = quoting
+        quoting = { ...rest, ...(a.people.length ? { quoteCc: [...new Set(a.people)] } : {}), pending: true }
+        break
+      }
       case 'quoting.delivery': {
         const a = m.args as CommandArgs<'quoting.delivery'>
         quoting = { ...quoting, deliveryCentsPerKm: a.centsPerKm, pending: true }

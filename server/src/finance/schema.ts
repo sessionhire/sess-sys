@@ -349,6 +349,11 @@ const MIGRATIONS: string[] = [
   ALTER TABLE quotes ADD COLUMN IF NOT EXISTS client_shows text CHECK (client_shows IN ('totals', 'lines', 'prices'));
   UPDATE quotes SET client_shows = 'totals' WHERE status = 'draft' AND client_shows IS NULL;
   `,
+  // The staff copied in on every quote email, by their people records, and who was on each that went (Colly, 14 December 2026).
+  `
+  ALTER TABLE quote_settings ADD COLUMN IF NOT EXISTS quote_cc text[] NOT NULL DEFAULT '{}';
+  ALTER TABLE quote_emails ADD COLUMN IF NOT EXISTS cc_addresses text[] NOT NULL DEFAULT '{}';
+  `,
 ]
 
 export const FINANCE: Module = { versionTable: 'finance_schema_version', migrations: MIGRATIONS }

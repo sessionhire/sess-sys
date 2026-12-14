@@ -168,7 +168,7 @@ test('the office quotes a job, records the answer and the invoice, and sees who 
   await draft.getByLabel('Deposit, %').fill('50')
   await expect(draft.locator('.quote-terms:not(.quote-discount)')).toContainText('€933.83 before the job')
   await expect(draft.locator('.save-state')).toHaveText('Saved')
-  await expect(draft).toContainText('becomes quote 1115')
+  await expect(draft).toContainText('as quote 1115')
 
   // A line half typed when a call comes in can't save yet, but going to Crew and back keeps it (audit finding 27). The rest
   // of the draft saves without it (audit of the quote flow, 8 November 2026, finding 13).
@@ -234,7 +234,7 @@ test('the office quotes a job, records the answer and the invoice, and sees who 
     me: null,
   }
   await office.route('**/api/quotes/*/email', (route) => (route.request().method() === 'GET' ? route.fulfill({ json: prefill }) : route.continue()))
-  await expect(draft).toContainText('Send quote emails it to the client from the operations mailbox')
+  await expect(draft).toContainText('Emails the PDF to the client from the operations mailbox')
   // This job is past Quoting, so its Next stays the crew's and the quote's Send is the draft's own, plain (ADR 0166). The PDF
   // to keep is beside it, apart.
   // Getting it is busy at once and, past a second, spins and says so (13 November 2026), then saves the file the server made.
@@ -261,8 +261,8 @@ test('the office quotes a job, records the answer and the invoice, and sees who 
   })
   await draft.getByRole('button', { name: 'Send quote' }).click()
   // Corrib Arts Week, a quote already sent, holds its kit (ADR 0183), so a line here is short and is asked about first.
-  await expect(draft.locator('.before-it-goes')).toContainText("short of kit on the job's days")
-  await draft.getByRole('button', { name: 'Send it anyway' }).click()
+  await expect(draft.locator('.before-it-goes')).toContainText('1 line short of kit')
+  await draft.getByRole('button', { name: 'Send anyway' }).click()
   const compose = draft.getByRole('form', { name: 'Send the quote by email' })
   await expect(compose.getByLabel('To')).toHaveValue('ruairi@example.com')
   await expect(compose.getByLabel('Subject')).toHaveValue('Quote 1115 from Session Hire: Liffey Brands Launch')
@@ -324,7 +324,7 @@ test('the office quotes a job, records the answer and the invoice, and sees who 
   await expect(draft.getByLabel('Sent to the client on')).toBeVisible()
   if (process.env.SHOTS_DIR) await sendPart.screenshot({ path: `${process.env.SHOTS_DIR}/quote-send-mark-sent.png` })
   await draft.getByRole('button', { name: 'Mark as sent', exact: true }).click()
-  await draft.getByRole('button', { name: 'Mark it sent anyway' }).click()
+  await draft.getByRole('button', { name: 'Mark sent anyway' }).click()
   const v1 = office.getByRole('region', { name: 'Version 1' })
   await expect(v1.getByText('Sent', { exact: true })).toBeVisible()
   // On a phone the version as sent is what and the amount, the rest in a line under the name (audit, 5 November 2026, finding 59).
@@ -355,7 +355,7 @@ test('the office quotes a job, records the answer and the invoice, and sees who 
   await v2.getByRole('button', { name: 'See it as the client gets it' }).click()
   await v2.getByRole('button', { name: 'Mark as sent…' }).click()
   await v2.getByRole('button', { name: 'Mark as sent', exact: true }).click()
-  await v2.getByRole('button', { name: 'Mark it sent anyway' }).click()
+  await v2.getByRole('button', { name: 'Mark sent anyway' }).click()
   await expect(office.getByRole('region', { name: 'Version 2' }).locator('.quote-facts')).toContainText('Quote 1115')
 
   // The client said yes; the office invoiced it outside the app and records that here.

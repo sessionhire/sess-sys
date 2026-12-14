@@ -1038,6 +1038,8 @@ export function describe(command: string, a: Data, look: Look, left?: Data, from
     }
     case 'quoting.email':
       return a.on === true ? 'Turned on sending quotes to clients by email from the operations mailbox' : 'Turned off sending quotes by email'
+    case 'quoting.quoteCc':
+      return Array.isArray(a.people) && a.people.length ? `Set who is copied in on every quote email (${a.people.length})` : 'Stopped copying anyone in on quote emails'
     case 'quoting.damageEmail':
       return a.on === true ? 'Turned on sending damage statements to clients by email from the operations mailbox' : 'Turned off sending damage statements by email'
     case 'quoting.delivery':

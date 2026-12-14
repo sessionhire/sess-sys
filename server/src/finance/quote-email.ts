@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto'
 import { Resolver } from 'node:dns/promises'
-import { acceptPath, likelyAddress, depositCents, irishToday, letterDay, money, newId, OFFICE_SETTING_ID, quoteTotals, spanLabel, validUntil, type Quote, type QuoteEmail, type QuoteEmailPrefill, type QuoteEmailSend, type QuoteAddressCheck, type QuoteSendState, type StaffUser } from '@sh/shared'
+import { acceptPath, likelyAddress, depositCents, irishToday, letterDay, money, newId, OFFICE_SETTING_ID, quoteTotals, spanLabel, validUntil, type Quote, type QuoteEmail, type QuoteEmailPrefill, type QuoteEmailSend, type QuoteAddressCheck, type QuoteSendState, type QuoteSettings, type StaffUser } from '@sh/shared'
 import { GoogleError } from '../calendar/google.ts'
 import { applyMutation, type From } from '../commands.ts'
 import { numberIt } from './handlers.ts'
@@ -118,14 +118,32 @@ export async function prefillFor(m: Mailer, quote: Quote, staff: StaffUser | nul
   return {
     to,
     subject: `Quote ${number} from ${COMPANY}: ${sheet.job.name}`.slice(0, 200),
-    message: `Hi ${first || 'there'},\n\nPlease find our quote for ${sheet.job.name}${when} attached: quote ${number}, ${money(sheet.totals.gross)} including VAT${holds}.\n\n${deposit}${online}Any questions, just reply to this email.\n\nKind regards,\n${signed}`.slice(0, 4000),
+    message: `${first ? `Hi ${first},` : 'Hi,'}\n\nPlease find our quote for ${sheet.job.name}${when} attached: quote ${number}, ${money(sheet.totals.gross)} including VAT${holds}.\n\n${deposit}${online}Any questions, just reply to this email.\n\nKind regards,\n${signed}`.slice(0, 4000),
     from: sender.ok ? sender.account : null,
     fileName: fileNameFor(number, sheet.job.name),
     number,
     canSend: !off && sender.ok,
     why: off ? 'Sending quotes by email is off. Turn it on under Admin › Connections › The operations mailbox.' : sender.ok ? null : sender.why,
     me: staff?.email && (!sender.ok || staff.email.toLowerCase() !== sender.account.toLowerCase()) ? staff.email : null,
+    cc: await ccFor(m.db.reads, settings, [staff?.email, sender.ok ? sender.account : undefined]),
   }
+}
+
+/**
+ * The staff the office copies in on every quote email (Colly, 14 December 2026), with the addresses on their people records
+ * now: anyone with none, or who is whoever's sending or the mailbox itself (they have their own copy), left off.
+ */
+async function ccFor(q: Queryable, settings: QuoteSettings | undefined, not: (string | null | undefined)[]): Promise<{ name: string; address: string }[]> {
+  const ids = settings?.quoteCc ?? []
+  if (!ids.length) return []
+  const { rows } = await q.query<{ id: string; name: string; email: string | null }>(`SELECT id, name, email FROM people WHERE id = ANY($1::text[])`, [ids])
+  const skip = new Set(not.filter((a): a is string => !!a).map((a) => a.toLowerCase()))
+  const seen = new Set<string>()
+  return ids
+    .map((id) => rows.find((r) => r.id === id))
+    .filter((r): r is { id: string; name: string; email: string } => !!r?.email?.trim())
+    .map((r) => ({ name: r.name, address: r.email.trim() }))
+    .filter((c) => !skip.has(c.address.toLowerCase()) && !seen.has(c.address.toLowerCase()) && !!seen.add(c.address.toLowerCase()))
 }
 
 /** The email as it would go (ADR 0187), with the logo written into the page, as the compose box shows it. */
@@ -288,6 +306,9 @@ async function sendHeld(m: Mailer, quoteIn: Quote, body: QuoteEmailSend, who: Se
   const copyTo = body.copy && staff?.email && staff.email.toLowerCase() !== sender.account.toLowerCase() && !body.to.some((a) => a.toLowerCase() === staff.email.toLowerCase()) ? staff.email : null
   // Laid out with the logo, the summary and the client's button (ADR 0187); the text part is the message as typed.
   const settings = await getQuoteSettings(m.db.reads)
+  // The staff copied in (Colly, 14 December 2026): only those ticked that the office set under Admin, none already on To.
+  const allowed = new Set((await ccFor(m.db.reads, settings, [])).map((c) => c.address.toLowerCase()))
+  const cc = [...new Set((body.cc ?? []).filter((a) => allowed.has(a.toLowerCase()) && !body.to.some((t) => t.toLowerCase() === a.toLowerCase()) && a.toLowerCase() !== copyTo?.toLowerCase()))]
   const acceptUrl = settings?.acceptOnline && going.acceptToken && who.origin ? `${who.origin}${acceptPath(going.acceptToken)}` : null
   const picture = logo && EMAIL_PICTURE_TYPES[logo.type] ? { cid: LOGO_CID, name: `logo.${logo.type === 'jpeg' ? 'jpg' : logo.type}`, type: EMAIL_PICTURE_TYPES[logo.type]!, bytes: logo.data } : null
   const html = quoteEmailHtml({ sheet, number: quote.number ?? number, message: body.message, fileName, acceptUrl, logoSrc: picture ? `cid:${LOGO_CID}` : null, logoSize: picture ? pictureSize(picture.bytes) : null })
@@ -296,6 +317,7 @@ async function sendHeld(m: Mailer, quoteIn: Quote, body: QuoteEmailSend, who: Se
     to: body.to,
     // Replies reach whoever sent it, and operations@, so the thread stays where Claude reads it.
     replyTo: staff && staff.email.toLowerCase() !== sender.account.toLowerCase() ? [{ name: staff.name, address: staff.email }, { address: sender.account }] : [],
+    ...(cc.length ? { cc } : {}),
     ...(copyTo ? { bcc: [copyTo] } : {}),
     subject: body.subject,
     text: body.message,
@@ -333,9 +355,9 @@ async function sendHeld(m: Mailer, quoteIn: Quote, body: QuoteEmailSend, who: Se
     { name: QUOTE_EMAIL_ACTION, args: { id: quote.id, projectId: quote.projectId, to: body.to.length, again: (before.rows[0]?.n ?? 0) > 0 }, clientId: device, userId: who.userId, device: who.device },
     async (ctx) => {
       await ctx.tx.query(
-        `INSERT INTO quote_emails (id, quote_id, project_id, version, number, sent_at, sent_by, from_address, to_addresses, subject, message, gmail_id, thread_id, pdf_base64, send_key, copy_to)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)`,
-        [id, quote.id, quote.projectId, quote.version, quote.number ?? null, now, who.userId ?? null, sender.account, body.to, body.subject, body.message, sent.id, sent.threadId, pdf.toString('base64'), body.key ?? null, copyTo]
+        `INSERT INTO quote_emails (id, quote_id, project_id, version, number, sent_at, sent_by, from_address, to_addresses, subject, message, gmail_id, thread_id, pdf_base64, send_key, copy_to, cc_addresses)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)`,
+        [id, quote.id, quote.projectId, quote.version, quote.number ?? null, now, who.userId ?? null, sender.account, body.to, body.subject, body.message, sent.id, sent.threadId, pdf.toString('base64'), body.key ?? null, copyTo, cc]
       )
       const record = (await getQuoteEmail(ctx.tx, id))!
       await emit(ctx, 'quoteEmail', id, record)
@@ -376,6 +398,8 @@ export interface Message {
   from: Address
   to: string[]
   replyTo: Address[]
+  /** Copied in, seen by all (Colly, 14 December 2026). */
+  cc?: string[]
   /** Sent a copy without the others seeing (ADR 0171); Gmail takes the header off before it goes. */
   bcc?: string[]
   subject: string
@@ -397,6 +421,7 @@ export function mime(msg: Message): Buffer {
     `From: ${addressLine(msg.from)}`,
     fold('To: ', msg.to.map((a) => addressLine({ address: a }))),
     msg.replyTo.length ? fold('Reply-To: ', msg.replyTo.map(addressLine)) : '',
+    msg.cc?.length ? fold('Cc: ', msg.cc.map((a) => addressLine({ address: a }))) : '',
     msg.bcc?.length ? fold('Bcc: ', msg.bcc.map((a) => addressLine({ address: a }))) : '',
     `Subject: ${encodedWord(msg.subject)}`,
     `Date: ${msg.date.toUTCString()}`,
@@ -436,6 +461,8 @@ function plainMime(msg: Message): Buffer {
     `From: ${addressLine(msg.from)}`,
     fold('To: ', msg.to.map((a) => addressLine({ address: a }))),
     msg.replyTo.length ? fold('Reply-To: ', msg.replyTo.map(addressLine)) : '',
+    msg.cc?.length ? fold('Cc: ', msg.cc.map((a) => addressLine({ address: a }))) : '',
+    msg.bcc?.length ? fold('Bcc: ', msg.bcc.map((a) => addressLine({ address: a }))) : '',
     `Subject: ${encodedWord(msg.subject)}`,
     `Date: ${msg.date.toUTCString()}`,
     'MIME-Version: 1.0',

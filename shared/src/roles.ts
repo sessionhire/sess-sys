@@ -273,6 +273,7 @@ export const COMMAND_NEEDS: Record<CommandName, Ability> = {
   'quoting.update': 'money',
   'quoting.travel': 'money',
   'quoting.email': 'money',
+  'quoting.quoteCc': 'money',
   'quoting.online': 'money',
   'quoting.ownKit': 'money',
   'quoting.marginTarget': 'money',

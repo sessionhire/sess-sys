@@ -211,7 +211,7 @@ export function AccountScreen() {
             {part === 'connections' && (
               <>
                 <CalendarCard view={view} available={auth.status === 'signed-in'} />
-                {access.can('money') && <MailboxCard money={view.money} />}
+                {access.can('money') && <MailboxCard money={view.money} people={view.crew.people} />}
                 {settings && <WhatsAppCard office={view.office} />}
                 {settings && <PushCard office={view.office} />}
                 {access.can('money') && <CurrentRmsCard />}
