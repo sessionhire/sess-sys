@@ -10,6 +10,11 @@ Coming back now ends with Finish check back, which puts a name and a day to it
 itself, and a job with kit is not taken as done until someone has finished it. Second of six steps
 in the missing-kit plan; following up what is missing is next. Checked: the movement, step and
 standing tests, and the browser test of a check back on a phone.
+## 14 December 2026: the bell says a task was dismissed
+
+Whoever has a task now hears in their bell when the office or a director dismisses it, with
+who did it, and when it is brought back ([ADR 0297](adr/0297-the-bell-says-a-task-was-dismissed.md)).
+Last of the three follow-ups to the to-do list. Checked: the task tests, with a new case.
 
 ## 14 December 2026: check back against the job's kit
 
