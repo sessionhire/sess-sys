@@ -372,11 +372,11 @@ export function NextDock({
     case 'back':
       if (!access.can('stock')) break
       {
-        const { stillOut = 0, neverScanned = 0 } = task.facts
+        const { stillOut = 0, neverScanned = 0, toFinish } = task.facts
         const of = prep?.facts.of ?? 0
         press = stillOut && of
           ? { label: `Scan kit back · ${stillOut} out`, href: `${href}/pick`, done: { done: of - stillOut, of, words: `${of - stillOut} of ${of} back` } }
-          : { label: neverScanned ? 'Check kit is back' : 'Scan kit back', href: `${href}/pick` }
+          : { label: toFinish ? 'Finish check back' : neverScanned ? 'Check kit is back' : 'Scan kit back', href: `${href}/pick` }
       }
       break
     case 'deprep':
@@ -488,6 +488,7 @@ export function PickDock({ job, view }: { job: JobView; view: View }) {
   else if (!started && prep.facts.of) rest = `All ${prep.facts.of} out: ready to load.${job.span ? ` On the job from ${dayLabel(job.span.start)}.` : ''}`
   else if (open(back) && back.facts.stillOut) line = `Scan kit back · ${back.facts.stillOut} out`
   else if (open(back) && back.facts.neverScanned) line = `Check kit is back · ${back.facts.neverScanned} never scanned out`
+  else if (open(back) && back.facts.toFinish) line = 'Finish check back · every line answered'
   else if (open(deprep) && steps.stage?.key === 'back') {
     line = `Tick off deprep${deprep.facts.faults ? ` · ${plural(deprep.facts.faults, 'fault')} open on its kit` : ''}`
     link = { href: `#jobs/${encodeURIComponent(job.id)}`, label: 'Open the job' }

@@ -3,6 +3,14 @@
 Newest first. Each entry says what changed, what was checked, and what is
 waiting on someone.
 
+## 14 December 2026: a check back is finished by a person
+
+Coming back now ends with Finish check back, which puts a name and a day to it
+([ADR 0298](adr/0298-a-check-back-is-finished-by-a-person.md)). The app no longer ticks Back in
+itself, and a job with kit is not taken as done until someone has finished it. Second of six steps
+in the missing-kit plan; following up what is missing is next. Checked: the movement, step and
+standing tests, and the browser test of a check back on a phone.
+
 ## 14 December 2026: the bell says a task was dismissed
 
 Whoever has a task now hears in their bell when the office or a director dismisses it, with

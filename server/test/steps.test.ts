@@ -175,11 +175,12 @@ describe("a job's steps", () => {
     await client.sync()
     gala = client.view().steps.of('gala')!
     // Picked stays done once it's back: it went out.
-    expect(gala.steps.filter((s) => s.done).map((s) => s.key)).toEqual(['quote', 'confirmed', 'kit', 'prep', 'back'])
-    expect(gala.steps.find((s) => s.key === 'back')?.auto).toBe('All back')
+    // All back isn't the check back done (ADR 0298): it waits for someone to finish it.
+    expect(gala.steps.filter((s) => s.done).map((s) => s.key)).toEqual(['quote', 'confirmed', 'kit', 'prep'])
+    expect(gala.steps.find((s) => s.key === 'back')).toMatchObject({ done: false, hint: 'All back: finish the check back', facts: { toFinish: true } })
   })
 
-  it("tell the truth after the dates (ADR 0109): kit never scanned is still to check, a fortnight on it's through, and a sale gone by asks what happened", async () => {
+  it("tell the truth after the dates (ADR 0109): kit never scanned is still to check however long ago, a job with none is through a fortnight on, and a sale gone by asks what happened", async () => {
     const { app } = await company()
     const job = (id: string, status: 'confirmed' | 'enquiry', from: number, to: number) => [
       m('project.create', { id, name: id, clientId: null, venueId: null, status, notes: '' }),
@@ -189,6 +190,7 @@ describe("a job's steps", () => {
       app,
       ...job('unscanned', 'confirmed', -5, -4),
       m('kit.add', { id: 'unscanned-xlr', projectId: 'unscanned', phaseId: null, modelId: 'xlr', qty: 4, subhireQty: 0, supplier: '', notes: '' }),
+      ...job('bare', 'confirmed', -30, -29),
       ...job('old', 'confirmed', -30, -29),
       m('kit.add', { id: 'old-xlr', projectId: 'old', phaseId: null, modelId: 'xlr', qty: 4, subhireQty: 0, supplier: '', notes: '' }),
       ...job('stale', 'enquiry', -10, -10)
@@ -209,11 +211,15 @@ describe("a job's steps", () => {
     ])
     expect(unscanned.stages.find((s) => s.key === 'going')).toMatchObject({ state: 'done', done: 0, of: 1 })
 
-    // Over a fortnight ago with nothing still out and no fault open: through, its open tasks taken as done by the app.
+    // Over a fortnight ago with no kit to check back and no fault open: through, its open tasks taken as done by the app.
+    const bare = view.of('bare')!
+    expect(bare.finished).toBe(true)
+    expect(bare.behind).toEqual([])
+    expect(bare.steps.find((s) => s.key === 'deprep')?.auto).toMatch(/^Taken as done: it ended .+ with nothing still out$/)
+    // With kit nobody checked back, however long ago, it waits for a person to finish the check back (ADR 0298).
     const old = view.of('old')!
-    expect(old.finished).toBe(true)
-    expect(old.behind).toEqual([])
-    expect(old.steps.find((s) => s.key === 'deprep')?.auto).toMatch(/^Taken as done: it ended .+ with nothing still out$/)
+    expect(old.finished).toBe(false)
+    expect(old.steps.find((s) => s.key === 'back')).toMatchObject({ done: false, hint: "4 never scanned out: check they're back" })
 
     // Still an enquiry after its day: the one thing left is to say what happened.
     const stale = view.of('stale')!

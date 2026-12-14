@@ -86,7 +86,7 @@ async function company(): Promise<View> {
   job(server, 'liffey', 'Liffey Swim', 'confirmed', [-5, -4], { kit: 27, out: 27, back: 24 })
   job(server, 'vartry', 'Vartry Fair', 'confirmed', [-2, -1], { kit: 5 })
   job(server, 'fergus', 'Fergus Regatta', 'confirmed', [-3, -3], { kit: 23 })
-  // Never scanned, and over a fortnight ago: through (ADR 0109).
+  // Never scanned, and over a fortnight ago: still to check back, as nobody has said it's done (ADR 0298).
   job(server, 'inny', 'Inny Gala', 'confirmed', [-21, -20], { kit: 56 })
   // Scanned out and never back: it never settles.
   job(server, 'owenmore', 'Owenmore Ball', 'confirmed', [-21, -20], { kit: 4, out: 4 })
@@ -122,12 +122,15 @@ describe('kit to check back in', () => {
     const rows = kitToCheckBackIn(view.jobs, view.steps, view.moves, today).map((k) => [k.job.name, k.said, k.when, k.late])
     expect(rows).toEqual([
       ['Vartry Fair', "5 never scanned out: check they're back", 'ended yesterday', false],
+      // Every line answered isn't the check back done (ADR 0298): it stays until someone finishes it.
+      ['Boyne Run', 'All 6 answered: finish the check back', 'ended 3 days ago', false],
       ['Fergus Regatta', "23 never scanned out: check they're back", 'ended 3 days ago', false],
       ['Lee Errand', '2 of 2 not scanned back', 'ended 3 days ago', false],
       ['Liffey Swim', '3 of 27 not scanned back', 'ended 4 days ago', true],
       ['Shannon Gig', '4 of 4 not scanned back', 'ended 6 days ago', true],
       ['Slaney Dinner', '2 of 2 not scanned back', 'job cancelled', true],
       ['Lagan Dinner', '3 of 3 not scanned back', 'job lost', true],
+      ['Inny Gala', "56 never scanned out: check they're back", 'ended 20 days ago', true],
       ['Owenmore Ball', '4 of 4 not scanned back', 'ended 20 days ago', true],
       ['Erne Fair', '2 of 2 not scanned back', 'no dates', true],
     ])
@@ -136,7 +139,7 @@ describe('kit to check back in', () => {
       const at = view.steps.of(j.id)
       return at?.stage?.key === 'back' && at.steps.some((s) => s.key === 'back' && !s.done && !s.skipped)
     })
-    expect(backIn.map((j) => j.id).sort()).toEqual(['fergus', 'liffey', 'owenmore', 'vartry'])
+    expect(backIn.map((j) => j.id).sort()).toEqual(['boyne', 'fergus', 'inny', 'liffey', 'owenmore', 'vartry'])
     // Kit scanned out and not back by the old reading is on it too, whatever the job: cancelled, lost, an errand, no dates, or ticked by hand.
     const ids = rows.map(([name]) => view.jobs.jobs.find((j) => j.name === name)!.id)
     for (const p of view.moves.stillOut) expect(ids).toContain(p.job.id)

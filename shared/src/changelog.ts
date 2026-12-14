@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.377.0',
+    date: '2026-12-14',
+    title: 'Pick lists: a check back is finished by a person',
+    what: "Coming back on a job's pick list now ends with Finish check back. While lines are still open it says how many are left to answer. Once every line has its answer, one press says the kit was checked in, and your name and the day go with it: the job then reads \"Checked back in by\" you, and it can be reopened if that was a slip. The job's Back in task is no longer ticked by the app when the last line is answered, and a job with kit is no longer taken as done a fortnight after it ended: it stays in Back, and on the lists of kit to check back in, until someone finishes it. A few old jobs whose kit was never checked will show there again; for one long gone, \"It's all back\" under Long overdue answers and finishes it in one go.",
+    prs: [648],
+    adrs: [298],
+  },
+  {
     version: '1.376.0',
     date: '2026-12-14',
     title: 'To do: the bell says when a task you had is dismissed',
