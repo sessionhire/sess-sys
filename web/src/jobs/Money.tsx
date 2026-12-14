@@ -67,6 +67,7 @@ import { FromPastJob } from './PastJobs.tsx'
 import { takeQuickDraft } from './QuickQuote.tsx'
 import { JobViews } from './PlanScreen.tsx'
 import { InStep, QuotePill } from './Quote.tsx'
+import { FreelancerHours } from './HoursOnSite.tsx'
 import { HireFields, hireDraftOf, hireTermsOf, placed, type HireDraft } from './HireFields.tsx'
 import { SearchField } from '../SearchField.tsx'
 
@@ -137,6 +138,7 @@ export function MoneyScreen({ view, part = 'month' }: { view: View; part?: Money
           <>
             <Owed m={m} />
             {freelancers && <Freelancers m={m} />}
+            <FreelancerHours view={view} />
           </>
         )}
         {part === 'margins' && <Margins m={m} today={today} />}

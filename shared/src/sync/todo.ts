@@ -1,5 +1,6 @@
 import { certificateName } from '../crew-certificates.ts'
-import { dayLabel } from '../crew.ts'
+import { dayLabel, HOLDING } from '../crew.ts'
+import { debriefAsked } from '../debriefs.ts'
 import { INSPECTION_NAMES, type InspectionKind } from '../inspections.ts'
 import { kitDaysOf, STOPPED } from '../jobs.ts'
 import { canApproveLeave } from '../leave.ts'
@@ -556,6 +557,29 @@ export function todoRows(view: View, today: string, { me, can, dismissed = false
       add({ id, time: 'drive', from: 'auto', about: 'vans', title: `Drive ${van} for ${b.job.name}`, line: b.road.minutes ? `${minutesWords(b.road.minutes)} each way` : '', why: leaves, href, job: b.job, neededBy: b.road.start, ownerId: given ?? b.driverId })
     }
   }
+
+  // How it went (ADR 0257; flows review, 14 December 2026): each member of staff who was on a job, or ran its show, is asked
+  // the three questions on their own list from its last day, until they answer or the month for asking is over.
+  if (me && can('debrief'))
+    for (const job of view.jobs.jobs) {
+      if (!debriefAsked(job, today) || view.debriefs.mine(job.id, me.id)) continue
+      const booked = view.crew.calls.some((c) => c.projectId === job.id && c.offers.some((o) => o.personId === me.id && HOLDING.includes(o.status)))
+      const ran = !!view.steps.of(job.id)?.steps.some((s) => s.key === 'show' && s.ownerId === me.id)
+      if (!booked && !ran) continue
+      add({
+        id: `debrief.${idPart(job.id)}.${idPart(me.id)}`,
+        time: 'debrief',
+        from: 'auto',
+        about: 'jobs',
+        title: `Say how ${job.name} went`,
+        line: "Three questions while it's fresh: what went wrong, what wasn't used, what to know about the venue",
+        why: jobWhen(job, today),
+        href: `#jobs/${encodeURIComponent(job.id)}`,
+        job,
+        ownerId: me.id,
+        neededBy: job.span ? addDays(job.span.end, 2) : today,
+      })
+    }
 
   return rows.sort(byNeed)
 }

@@ -28,6 +28,13 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.376.0',
+    date: '2026-12-14',
+    title: 'Four gaps from the flow charts closed: offers to phones, How it went on To do, freelancers\' hours on Money, leave into next year',
+    what: "Four things the review of the flow charts of 14 December found weak. A staff member offered a job now gets it on their phone, as \"Offered\" with the role, job and days, once its Undo wait is over; one taken back or answered by then is not sent, and nothing is sent with phone notifications off. Whoever ran a show, or was booked on it, now has \"Say how it went\" on their To do for the two days after it, until they say it. Money › Owed now has Freelancers' hours on site: each freelancer's days in the last 45 days, the hours said on the job, how many of their days are said, and any day over twelve hours or past the planned finish, so an overrun is in front of whoever pays them. And asking for leave or logging a day in lieu in next year (December into January) now shows that year's requests, where it went, instead of leaving you on this year's with nothing to see.",
+    prs: [648],
+  },
+  {
     version: '1.375.0',
     date: '2026-12-14',
     title: 'Pick lists: Coming back checks the whole of the job\'s kit',

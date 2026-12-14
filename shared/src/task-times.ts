@@ -50,6 +50,7 @@ export const TIME_KINDS = [
   { key: 'hire', label: 'Order, confirm, book in or send back a sub-hire', minutes: 20 },
   { key: 'van', label: 'Find a driver or sort out a van booking', minutes: 10 },
   { key: 'drive', label: 'A van run for a job', minutes: 60 },
+  { key: 'debrief', label: 'Say how a job went', minutes: 5 },
 ] as const satisfies readonly TimeKind[]
 
 export type TimeKindKey = (typeof TIME_KINDS)[number]['key']

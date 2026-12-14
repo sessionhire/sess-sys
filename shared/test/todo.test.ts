@@ -354,6 +354,21 @@ describe('the to-do list', () => {
     expect(readsTaskOf(readingFor('freelancer', { personId: 'dara' }), gone)).toBe(false)
   })
 
+  it('asks whoever ran a show how it went, from its last day, until they say (flows review, 14 December 2026)', async () => {
+    const { server, phone } = await company()
+    job(server, 'mill', 'Mill Gig', 'confirmed', [-1, -1])
+    server.give('jobStep', { id: stepId('mill', 'show'), projectId: 'mill', step: 'show', ownerId: 'ana', dueOn: null, doneAt: null, doneBy: null })
+    await phone.sync()
+    const people = phone.view().crew.people
+    const rows = (who = 'ana') => todoRows(phone.view(), today, { me: people.find((p) => p.id === who), ...all }, NOW.getTime()).filter((r) => r.id.startsWith('debrief.'))
+    expect(rows()).toMatchObject([{ id: 'debrief.mill.ana', title: 'Say how Mill Gig went', ownerId: 'ana', about: 'jobs', href: '#jobs/mill', neededBy: day(1) }])
+    // Not someone who wasn't there, and not once said.
+    expect(rows('cian')).toEqual([])
+    server.give('debrief', { id: 'd1', jobId: 'mill', by: 'ana', wrong: '', unused: '', venue: '', savedAt: '2026-10-20T08:00:00Z' })
+    await phone.sync()
+    expect(rows()).toEqual([])
+  })
+
   it('raises tasks from what was asked to buy, kit hired in and vans booked on jobs (ADR 0293)', async () => {
     const { server, phone } = await company()
     const me = phone.view().crew.people.find((p) => p.id === 'ana')

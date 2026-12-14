@@ -1,4 +1,4 @@
-import { dayLabel, irishToday, PUSH_SETTING_ID, STAGE_OF, type JobStage, type JobStep } from '@sh/shared'
+import { dayLabel, daysLabel, irishToday, PUSH_SETTING_ID, STAGE_OF, type JobStage, type JobStep } from '@sh/shared'
 import type { Db, Queryable } from '../db.ts'
 import { ONE_HAND_OVER_MS, yoursNow } from '../notices.ts'
 import type { PushDevice, PushMessage, PushService } from './service.ts'
@@ -17,6 +17,11 @@ import type { PushDevice, PushMessage, PushService } from './service.ts'
  * A task on the to-do list given to someone goes the same way (ADR 0294): "Yours now: Fix 2 × SM58", opening their
  * to-do list, with the tasks one person gives another close together sent as one. A job's own task is given on its job,
  * which is the hand-over above.
+ *
+ * A crew offer goes to the phone of whoever it's offered to as it goes out (flows review, 14 December 2026): "Audio tech
+ * on Harbour Lights, Fri 9 Jan", opening Home, where they say yes or no. Not before its Undo wait is over (goes_at), so
+ * an offer taken back sends nothing, and only if it's still waiting on them. A freelancer without the app has their
+ * link, the calendar invite and WhatsApp as before.
  *
  * Nothing runs on a timer while nothing changes: the server kicks this after each change, and it wakes itself once
  * for a hand-over still settling, so the database is left to sleep.
@@ -132,6 +137,42 @@ export async function recentTaskHandOvers(q: Queryable, now: Date): Promise<Task
   return out.map(({ by: _by, since: _since, ...h }) => h)
 }
 
+interface OfferOut {
+  key: string
+  person: string
+  offer: string
+  project: string | null
+  said: string
+  /** Set so it's ready the moment the offer goes out, as a hand-over is once it has settled. */
+  last: number
+}
+
+/** Each crew offer going out lately or about to, once its Undo wait is over, as its phone notification would say it. */
+export async function recentOffers(q: Queryable, now: Date): Promise<OfferOut[]> {
+  const { rows } = await q.query<{ id: string; person: string; project: string | null; job: string; role: string; days: string[]; goes: string }>(
+    `SELECT o.id, o.person_id AS person, c.project_id AS project, coalesce(p.name, c.project) AS job, c.role, o.days,
+            to_char(o.goes_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS goes
+       FROM offers o JOIN crew_calls c ON c.id = o.call_id LEFT JOIN projects p ON p.id = c.project_id
+      WHERE o.goes_at > $1::timestamptz AND o.status = 'offered'
+      ORDER BY o.goes_at, o.id`,
+    [new Date(now.getTime() - FRESH_MS).toISOString()],
+  )
+  return rows.map((r) => ({
+    key: `offer:${r.id}`,
+    person: r.person,
+    offer: r.id,
+    project: r.project,
+    said: offerSaid(r.role, r.job, r.days),
+    last: Date.parse(r.goes) - SETTLE_MS,
+  }))
+}
+
+/** What an offer says on a phone: "Audio tech on Harbour Lights, Fri 9 – Sun 11 Jan". */
+export function offerSaid(role: string, job: string, days: readonly string[]): string {
+  const when = days.length ? daysLabel([...days].sort(), irishToday()) : ''
+  return [role.trim() || 'Crew', job.trim() && `on ${job.trim()}`].filter(Boolean).join(' ') + (when ? `, ${when}` : '')
+}
+
 /** What tasks given to someone say on their phone: "Fix 2 × SM58, planned for Tue 15 Dec", or "3 tasks on your to-do list: Fix 2 × SM58, Count the cables and 1 more". */
 export function tasksYoursNow(tasks: readonly { title: string; plan: string | null }[]): string {
   const name = (t: { title: string }) => t.title || 'a task on the to-do list'
@@ -232,7 +273,11 @@ export class PushSender {
   private async round() {
     const now = this.now().getTime()
     const tasks = await recentTaskHandOvers(this.db, this.now())
-    const all: ((HandOver & { tasks?: undefined }) | TaskHandOver)[] = [...(await recentHandOvers(this.db, this.now())), ...tasks]
+    const all: ((HandOver & { tasks?: undefined; offer?: undefined }) | (TaskHandOver & { offer?: undefined }) | (OfferOut & { tasks?: undefined }))[] = [
+      ...(await recentHandOvers(this.db, this.now())),
+      ...tasks,
+      ...(await recentOffers(this.db, this.now())),
+    ]
     if (all.length === 0) return
     const { rows: done } = await this.db.query<{ id: string }>('SELECT id FROM push_sent WHERE id = ANY($1::text[])', [all.map((h) => h.key)])
     const dealt = new Set(done.map((d) => d.id))
@@ -248,7 +293,25 @@ export class PushSender {
     const ready = left.filter((h) => now - h.last >= SETTLE_MS)
     if (ready.length === 0) return
     const on = await sendsPush(this.db)
-    for (const h of ready) await (h.tasks ? this.dealTasks(h, on) : this.deal(h, on))
+    for (const h of ready) await (h.offer !== undefined ? this.dealOffer(h, on) : h.tasks ? this.dealTasks(h, on) : this.deal(h, on))
+  }
+
+  /** A crew offer going out: written down first, then sent if it's still waiting on them. */
+  private async dealOffer(h: OfferOut, on: boolean) {
+    const claimed = await this.db.query(
+      `INSERT INTO push_sent (id, person_id, project_id, state, said) VALUES ($1, $2, $3, 'off', $4) ON CONFLICT (id) DO NOTHING RETURNING id`,
+      [h.key, h.person, h.project, `Offered: ${h.said}`],
+    )
+    if (!claimed.rows.length || !on) return
+    const set = (state: string, phones = 0, problem: string | null = null) =>
+      this.db.query('UPDATE push_sent SET state = $2, phones = $3, problem = $4, at = now() WHERE id = $1', [h.key, state, phones, problem])
+    // Taken back, or answered already: nothing to ask them.
+    const { rows: still } = await this.db.query('SELECT 1 FROM offers WHERE id = $1 AND person_id = $2 AND status = $3', [h.offer, h.person, 'offered'])
+    if (!still.length) return set('moved')
+    const phones = await phonesOf(this.db, h.person)
+    if (!phones.length) return set('no-phone')
+    const { sent, problem } = await sendToPhones(this.db, this.push, phones, { title: 'Offered', body: h.said, open: '#home', group: `offer-${h.offer}` })
+    await set(sent ? 'sent' : 'failed', sent, problem ?? null)
   }
 
   /** Tasks given to someone (ADR 0294): written down first, as a job's hand-over is; then sent for the ones still theirs and still to do. */
