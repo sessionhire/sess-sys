@@ -941,7 +941,7 @@ svg .pkt-tape { fill: var(--tape); stroke: var(--tape-ink); stroke-width: .5; }
     <section id="flows">
       <div class="eyebrow"><b>03</b>Flow charts</div>
       <h2>Every route through Session Hire, as it stands today</h2>
-      <p class="small" style="max-width:70ch">Seven processes at app 1.375.0 (14 December 2026), drawn by who does each step: boxes and arrows on a desk, stage by stage on a phone. The map of 13 November and its review of 24 November are under Full documents, kept as the record.</p>
+      <p class="small" style="max-width:70ch">Seven processes at app 1.375.0 (14 December 2026), drawn by who does each step: boxes and arrows on a desk, stage by stage on a phone. Press <b>Full screen</b> on any chart to give it the whole window (Esc to come back), or open them on <a href="https://claude.ai/artifact/2CSpTvVPUK8XCPCRax1pya" target="_blank" rel="noopener">their own page</a>. The map of 13 November and its review of 24 November are under Full documents, kept as the record.</p>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700;800&family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
 <style>
 .fc{--fc-ground:light-dark(#ececef,#141415);--fc-panel:light-dark(#f5f5f7,#1c1c1e);--fc-inset:light-dark(#e2e2e7,#212124);--fc-raised:light-dark(#fbfbfc,#2a2a2e);
@@ -976,7 +976,9 @@ font-family:var(--fc-sans);color:var(--fc-ink);display:grid;gap:16px;min-width:0
 [data-s=off],[data-s=paused]{--st:var(--fc-ink3);--st-soft:var(--fc-inset)}[data-s=untried],[data-s=wip]{--st:var(--fc-warn);--st-soft:var(--fc-warn-soft)}
 [data-s=weak]{--st:var(--fc-warn);--st-soft:var(--fc-warn-soft)}[data-s=broken]{--st:var(--fc-bad);--st-soft:var(--fc-bad-soft)}
 .fc-flow{display:grid;gap:14px;scroll-margin-top:72px;padding-top:clamp(20px,3vw,36px);border-top:1px solid var(--fc-line)}
-.fc-flow>header{display:grid;gap:8px;max-width:72ch}
+.fc-flow>header{display:grid;gap:8px;max-width:72ch;grid-template-columns:1fr auto;align-items:start}.fc-flow>header>*:not(.fc-fullbtn){grid-column:1}.fc-fullbtn{grid-column:2;grid-row:1 / span 3;font:600 .9rem var(--fc-sans);min-height:40px;padding:0 14px;border-radius:999px;border:1px solid var(--fc-line2);background:var(--fc-raised);color:var(--fc-ink);cursor:pointer;display:inline-flex;align-items:center;gap:8px;white-space:nowrap}.fc-fullbtn:hover{border-color:var(--fc-ink2)}.fc-fullbtn svg{width:16px;height:16px}
+.fc-flow.fc-full{position:fixed;inset:0;z-index:2147483000;margin:0;background:var(--fc-ground);overflow:auto;padding:18px clamp(16px,2.5vw,36px) 36px;border-top:0;align-content:start}.fc-flow.fc-full>header{max-width:none;position:sticky;top:-18px;z-index:2;background:var(--fc-ground);padding:14px 0 10px;margin-top:-18px}.fc-flow.fc-full>header p{max-width:90ch}.fc-flow.fc-full .fc-scroll{overflow:visible}html.fc-locked,html.fc-locked body{overflow:hidden}
+@media (max-width:760px){.fc-fullbtn{display:none}}
 .fc-flow>header p{color:var(--fc-ink2);line-height:1.5}
 .fc-num{font:600 .85rem var(--fc-mono);color:var(--fc-red-ink)}
 .fc-scroll{overflow-x:auto;border:1px solid var(--fc-line);border-radius:16px;background:var(--fc-panel);overscroll-behavior-x:contain}
@@ -1092,7 +1094,7 @@ for(let c=0;c<cols;c++){const ns=f.nodes.filter(n=>n.l===l&&n.c===c);if(ns.lengt
 h+='<svg aria-hidden="true"></svg></div></div>';return h};
 const list=f=>'<ol class="fc-list">'+f.stages.map((s,i)=>{const ns=f.nodes.filter(n=>n.c===i).sort((a,b)=>f.lanes.indexOf(a.l)-f.lanes.indexOf(b.l));return '<li class="fc-st"><h4><span class="fc-num">'+(i+1)+'</span>'+esc(s)+'</h4><ol>'+ns.map(n=>'<li class="fc-step" data-lane="'+n.l+'" data-who="'+n.l+(n.w||'')+'"'+(n.s?' data-s="'+n.s+'"':'')+'><span class="fc-tag"><b>'+esc((f.names&&f.names[n.l])||P[n.l].name)+'</b>'+tag(n).replace(/^<span class="fc-tag">|<\/span>$/g,'')+'</span><span>'+esc(n.t)+'</span>'+(n.d?'<span class="fc-d">'+esc(n.d)+'</span>':'')+'</li>').join('')+'</ol></li>'}).join('')+'</ol>';
 let html='';
-D.FLOWS.forEach((f,i)=>{html+='<div class="fc-flow" id="fc-f-'+f.id+'"><header><span class="fc-num">Flow '+(i+1)+' of '+D.FLOWS.length+'</span><h3>'+esc(f.title)+'</h3><p>'+esc(f.lede)+'</p></header>'+swim(f)+list(f)+'</div>'});
+D.FLOWS.forEach((f,i)=>{html+='<div class="fc-flow" id="fc-f-'+f.id+'"><header><span class="fc-num">Flow '+(i+1)+' of '+D.FLOWS.length+'</span><h3>'+esc(f.title)+'</h3><p>'+esc(f.lede)+'</p><button type="button" class="fc-fullbtn" data-full="'+f.id+'" aria-pressed="false"><svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2 6V2h4M14 6V2h-4M2 10v4h4M14 10v4h-4"/></svg><span>Full screen</span></button></header>'+swim(f)+list(f)+'</div>'});
 document.getElementById('fc-flows').innerHTML=html;
 document.getElementById('fc-people').innerHTML=Object.entries(D.ROUTES).map(([k,r])=>'<div class="fc-card" data-p="'+k+'"><h4><span class="fc-av" data-p="'+k+'">'+k+'</span>'+esc(P[k].long)+'</h4><p>'+esc(P[k].how)+'</p><ul>'+r.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul></div>').join('');
 document.getElementById('fc-switches').innerHTML=D.SWITCHES.map(([t,s])=>'<li data-s="'+s+'"><span>'+esc(t)+'</span><em><span class="fc-dot"></span>'+esc(S[s])+'</em></li>').join('');
@@ -1114,6 +1116,13 @@ else{const sx=A.r,ex=B.l-2,dx=Math.max(26,(ex-sx)*.5);p(sx,A.cy,sx+dx,A.cy,ex-dx
 g+='<g class="fc-e" data-k="'+k+'" data-a="'+a+'" data-b="'+b+'"><path d="'+d+'" marker-end="url(#fc-m-'+f.id+'-'+k+')"/>'+(lab?'<text x="'+mx+'" y="'+(my-5)+'" text-anchor="middle">'+esc(lab)+'</text>':'')+'</g>'});
 svg.innerHTML=g};
 const drawAll=()=>D.FLOWS.forEach(draw);
+let fullOn=null;const setFull=id=>{if(fullOn){const o=document.getElementById('fc-f-'+fullOn);o.classList.remove('fc-full');const b=o.querySelector('.fc-fullbtn');b.setAttribute('aria-pressed','false');b.querySelector('span').textContent='Full screen'}
+fullOn=id||null;document.documentElement.classList.toggle('fc-locked',!!fullOn);
+if(fullOn){const o=document.getElementById('fc-f-'+fullOn);o.classList.add('fc-full');o.scrollTop=0;const b=o.querySelector('.fc-fullbtn');b.setAttribute('aria-pressed','true');b.querySelector('span').textContent='Close full screen';b.focus()}
+requestAnimationFrame(drawAll);if(!fullOn&&id===null&&last){last.scrollIntoView({block:'start'});last.querySelector('.fc-fullbtn').focus()}};let last=null;
+root.addEventListener('click',e=>{const b=e.target.closest('.fc-fullbtn');if(!b)return;const id=b.dataset.full;if(fullOn===id){last=document.getElementById('fc-f-'+id);setFull(null)}else setFull(id)});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&fullOn){last=document.getElementById('fc-f-'+fullOn);setFull(null)}});
+const fromHash=()=>{const m=/^#fc-full-([a-z]+)$/.exec(location.hash);if(m&&document.getElementById('fc-f-'+m[1]))setFull(m[1])};window.addEventListener('hashchange',fromHash);fromHash();
 const ro=new ResizeObserver(()=>requestAnimationFrame(drawAll));ro.observe(root);
 document.fonts&&document.fonts.ready.then(drawAll);drawAll();
 root.querySelectorAll('.fc-swim').forEach(sw=>{const lit=id=>{sw.classList.toggle('lit',!!id);sw.querySelectorAll('.fc-node').forEach(n=>n.classList.remove('on'));sw.querySelectorAll('.fc-e').forEach(e=>{const on=id&&(e.dataset.a===id||e.dataset.b===id);e.classList.toggle('on',!!on);const m=e.querySelector('path');const u=m.getAttribute('marker-end').replace(/-on\)$/,')');m.setAttribute('marker-end',on?u.replace(/\)$/,'-on)'):u);if(on){sw.querySelector('[data-id="'+e.dataset.a+'"]').classList.add('on');sw.querySelector('[data-id="'+e.dataset.b+'"]').classList.add('on')}});if(id)sw.querySelector('[data-id="'+id+'"]').classList.add('on')};
