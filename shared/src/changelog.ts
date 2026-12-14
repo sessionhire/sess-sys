@@ -28,6 +28,13 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.372.0',
+    date: '2026-12-14',
+    title: 'Jobs: the search finds old jobs too',
+    what: "Typing in the search on the Jobs list now looks through every job, not just the ones coming up. What it finds coming up is listed first, then the past jobs it finds under Found in Past, newest first, then any not going ahead. If nothing coming up matches, it says so above the older ones, so there's no need to switch to Past under Filter first.",
+    prs: [0],
+  },
+  {
     version: '1.371.1',
     date: '2026-12-14',
     title: 'Nightly backups work again',
