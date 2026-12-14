@@ -485,7 +485,12 @@ export function PickDock({ job, view }: { job: JobView; view: View }) {
   // On its days with nothing scanned out, it's due out, said from the scans rather than the date (ADR 0140, part 6).
   const due = job.span && job.span.start <= today ? (job.span.start === today ? 'Due out today' : `Due out since ${dayLabel(job.span.start)}`) : undefined
   if (!started && open(prep) && prep.facts.of) line = `${due ?? 'Pick kit'} · ${prep.facts.out} of ${prep.facts.of} out`
-  else if (!started && prep.facts.of) rest = `All ${prep.facts.of} out: ready to load.${job.span ? ` On the job from ${dayLabel(job.span.start)}.` : ''}`
+  else if (!started && prep.facts.of)
+    rest = `${
+      prep.facts.loaded
+        ? `Van loaded${prep.ticked?.by ? ` by ${prep.ticked.by.name}` : ''}${prep.facts.notLoaded ? `, without ${prep.facts.notLoaded} of the pick list` : ''}.`
+        : `All ${prep.facts.of} out: ready to load.`
+    }${job.span ? ` On the job from ${dayLabel(job.span.start)}.` : ''}`
   else if (open(back) && back.facts.stillOut) line = `Scan kit back · ${back.facts.stillOut} out`
   else if (open(back) && back.facts.neverScanned) line = `Check kit is back · ${back.facts.neverScanned} never scanned out`
   else if (open(back) && back.facts.toFinish) line = 'Finish check back · every line answered'

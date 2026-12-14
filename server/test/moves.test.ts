@@ -501,6 +501,29 @@ describe('kit on the job that was never scanned out (ADR 0296)', () => {
     expect(toCheck()).toEqual([])
   })
 
+  it("is loaded when a person says so (ADR 0300): a load part counted is closed with what it left without", async () => {
+    const { app, xlr } = await warehouse()
+    const gig = await job(app, 'Canal Stage', 'confirmed', '2026-12-15', '2026-12-16')
+    await ok(app, 'kit.add', kit(gig, xlr.id, 10))
+    await ok(app, 'move.record', scan(gig, 'out', { modelId: xlr.id, qty: 6 }, '2026-12-14T10:00:00Z'))
+    const { client } = await device(app, '2026-12-14')
+    const prep = () => client.view().steps.of(gig)!.steps.find((s) => s.key === 'prep')!
+    // Part counted, it reads as still being picked: nothing says whether the van has gone.
+    expect([prep().done, prep().hint, prep().facts.loaded]).toEqual([false, '6 of 10 out', undefined])
+
+    await ok(app, 'jobStep.set', { projectId: gig, step: 'prep', done: true, by: null })
+    await client.sync()
+    expect([prep().done, prep().facts.loaded, prep().facts.notLoaded]).toEqual([true, true, 4])
+    // The rest counted out afterwards closes the gap, and the load stays said.
+    await ok(app, 'move.record', scan(gig, 'out', { modelId: xlr.id, qty: 4 }, '2026-12-14T11:00:00Z'))
+    await client.sync()
+    expect([prep().done, prep().facts.loaded, prep().facts.notLoaded]).toEqual([true, true, undefined])
+    // Reopened, a full count is still done by the records, with nobody's name on it.
+    await ok(app, 'jobStep.set', { projectId: gig, step: 'prep', done: false, by: null })
+    await client.sync()
+    expect([prep().done, !!prep().ticked, prep().facts.loaded]).toEqual([true, false, undefined])
+  })
+
   it("keeps the two apart: only kit going out is said to have gone, and only a count is said to have stayed", async () => {
     const { app, y10p, xlr, speakers } = await warehouse()
     const gig = await job(app, 'Harbour Stage', 'confirmed', '2026-09-28', '2026-09-29')
