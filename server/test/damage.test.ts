@@ -8,6 +8,7 @@ import { dirStore } from '../src/backup/store.ts'
 import { buildApp } from '../src/app.ts'
 import { pgliteDb } from '../src/db.ts'
 import { damageFaultsOf, damagePdf, damageSheetFor } from '../src/finance/damage.ts'
+import { getDamageStatement } from '../src/finance/store.ts'
 
 /** A job's damage and loss statement (ADR 0252): read from the faults reported against it, as a PDF for the client. */
 
@@ -94,6 +95,16 @@ it('sets out what came back damaged or missing from a job, with what each costs 
   expect((await damagePdf(withVat)).subarray(0, 5).toString()).toBe('%PDF-')
   await ok(app, 'damage.vat', { projectId: 'job', on: false })
   expect((await damageSheetFor(db.reads, 'job', '2026-12-08'))!.vat).toBe(false)
+
+  // Sent from the office's own mail or by hand (user flows of 14 December 2026): said, kept with the VAT choice, and taken back.
+  await ok(app, 'damage.sentOtherwise', { projectId: 'job', on: true })
+  const sent = await getDamageStatement(db.reads, 'job')
+  expect(sent).toMatchObject({ vat: false, sentOtherwise: { at: expect.any(String) } })
+  await ok(app, 'damage.vat', { projectId: 'job', on: true })
+  expect(await getDamageStatement(db.reads, 'job')).toMatchObject({ vat: true, sentOtherwise: sent!.sentOtherwise })
+  await ok(app, 'damage.sentOtherwise', { projectId: 'job', on: false })
+  expect((await getDamageStatement(db.reads, 'job'))!.sentOtherwise).toBeUndefined()
+  await ok(app, 'damage.vat', { projectId: 'job', on: false })
 
   // Over the wire: the PDF to save, and a job with nothing wrong has none.
   const res = await app.inject({ method: 'GET', url: '/api/jobs/job/damage.pdf?download=1' })

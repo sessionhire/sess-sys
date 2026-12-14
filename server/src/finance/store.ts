@@ -161,13 +161,27 @@ export async function damageChargesFor(q: Queryable, faultIds: readonly string[]
 
 /** A job's damage statement, where the office has set something on it (ADR 0252, step 2): whether VAT is added. */
 export async function getDamageStatement(q: Queryable, projectId: string): Promise<DamageStatement | undefined> {
-  const { rows } = await q.query<{ project_id: string; vat: boolean; emailed_at: Date | null; emailed_to: string[] | null; by: string | null }>(
-    `SELECT s.project_id, s.vat, s.emailed_at, s.emailed_to, u.name AS by FROM damage_statements s LEFT JOIN users u ON u.id = s.emailed_by WHERE s.project_id = $1`,
+  const { rows } = await q.query<{
+    project_id: string
+    vat: boolean
+    emailed_at: Date | null
+    emailed_to: string[] | null
+    by: string | null
+    sent_otherwise_at: Date | null
+    sent_by: string | null
+  }>(
+    `SELECT s.project_id, s.vat, s.emailed_at, s.emailed_to, u.name AS by, s.sent_otherwise_at, o.name AS sent_by
+       FROM damage_statements s LEFT JOIN users u ON u.id = s.emailed_by LEFT JOIN users o ON o.id = s.sent_otherwise_by WHERE s.project_id = $1`,
     [projectId],
   )
   const r = rows[0]
   if (!r) return undefined
-  return { id: r.project_id, vat: r.vat, ...(r.emailed_at ? { emailed: { at: new Date(r.emailed_at).toISOString(), to: r.emailed_to ?? [], by: r.by } } : {}) }
+  return {
+    id: r.project_id,
+    vat: r.vat,
+    ...(r.emailed_at ? { emailed: { at: new Date(r.emailed_at).toISOString(), to: r.emailed_to ?? [], by: r.by } } : {}),
+    ...(r.sent_otherwise_at ? { sentOtherwise: { at: new Date(r.sent_otherwise_at).toISOString(), by: r.sent_by } } : {}),
+  }
 }
 
 /** The day each of these timesheets was paid, where the office has said (audit, 5 November 2026, finding 65). */

@@ -275,7 +275,7 @@ const ABOUT: Record<string, string> = {
   cost_payments: "The day each freelancer was paid for an approved timesheet, as the office recorded it.",
   damage_charges: "What a damage statement's line asks the client for, by the fault it's for: what it costs to replace, an amount in cents, or nothing.",
   damage_emails: "Each damage and loss statement emailed to a client from the operations mailbox: the job, when, who sent it, from and to which addresses, the subject and message, what it asked for in all, and whether with VAT. The PDF that went is left out.",
-  damage_statements: "Whether a job's damage statement adds VAT to its charges, and when it was last emailed to the client, to whom and by whom, by the job.",
+  damage_statements: "Whether a job's damage statement adds VAT to its charges, when it was last emailed to the client, to whom and by whom, and when and by whom it was marked sent another way, by the job.",
   // Counts of places and cases (ADR 0030). The fixes a count led to are in the tables they changed: assets, stock and faults.
   counts:
     'Counts of places and cases: where, when they started and finished on the phone, who counted, what the count said of each item (found, not found, away, or found though kept elsewhere), the numbers no item had, each product counted against what was recorded and how many were out, and a summary in numbers.',

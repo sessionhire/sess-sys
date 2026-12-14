@@ -1128,6 +1128,8 @@ export function describe(command: string, a: Data, look: Look, left?: Data, from
     }
     case 'damage.vat':
       return a.on ? `Added VAT to the damage statement for ${job(a.projectId)}` : `Took VAT off the damage statement for ${job(a.projectId)}`
+    case 'damage.sentOtherwise':
+      return a.on ? `Marked the damage statement for ${job(a.projectId)} sent another way` : `Marked the damage statement for ${job(a.projectId)} not sent after all`
     // Vans and drivers (ADR 0047).
     case 'vehicle.save': {
       const kind = typeof a.kind === 'string' && a.kind in VEHICLE_KIND_LABELS ? VEHICLE_KIND_LABELS[a.kind as VehicleKind].toLowerCase() : 'vehicle'

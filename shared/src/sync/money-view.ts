@@ -499,7 +499,13 @@ export function moneyView(
       }
       case 'damage.vat': {
         const a = m.args as CommandArgs<'damage.vat'>
-        statements.set(a.projectId, { id: a.projectId, vat: a.on, pending: true })
+        statements.set(a.projectId, { ...statements.get(a.projectId), id: a.projectId, vat: a.on, pending: true })
+        break
+      }
+      case 'damage.sentOtherwise': {
+        const a = m.args as CommandArgs<'damage.sentOtherwise'>
+        const was = statements.get(a.projectId)
+        statements.set(a.projectId, { vat: false, ...was, id: a.projectId, sentOtherwise: a.on ? (was?.sentOtherwise ?? { at: m.createdAt, by: null }) : null, pending: true })
         break
       }
     }
