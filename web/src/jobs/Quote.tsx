@@ -1,5 +1,6 @@
 import {
   lastTimeHere,
+  clientShowsOf,
   bouncedEmail,
   acceptPath,
   changesFromJob,
@@ -190,6 +191,10 @@ export function QuotePart({ view, job }: { view: View; job: JobView }) {
             </p>
             <Lines lines={q.lines} />
             <Totals totals={q.totals} agreed={q.agreedCents != null} lines={q.lines} />
+            {/* The office sees every line; the client was shown less when the draft said so (ADR 0295). */}
+            {clientShowsOf(q) !== 'prices' && (
+              <p className="hint">{clientShowsOf(q) === 'totals' ? 'The client is shown each group’s total, not the lines.' : 'The client is shown the lines without their price each.'}</p>
+            )}
             {/* What a quote makes (ADR 0089) is seen by all who see quotes: the office and directors, the only ones shown this tab. */}
             <p className="quote-margin">
               <MarginWords label="Expected margin" margin={quoteMargin(q.totals.net, q.lines.map((l) => lineCostOf(l, l.kind === 'crew' ? m.bookedRate(job.id, l) : undefined, m.quoting.ownKitCostPct)), ownKitUncosted(q.lines, m.quoting.ownKitCostPct))} />

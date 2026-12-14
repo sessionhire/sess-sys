@@ -997,6 +997,7 @@ export function describe(command: string, a: Data, look: Look, left?: Data, from
     case 'quote.paid':
     case 'quote.delete':
     case 'quote.drop':
+    case 'quote.shows':
     case QUOTE_PUT_BACK_ACTION: {
       const q = look('quote', a.id)
       const version = typeof q?.version === 'number' ? `version ${q.version} of ` : ''
@@ -1006,6 +1007,8 @@ export function describe(command: string, a: Data, look: Look, left?: Data, from
       // Deleted and put back (ADR 0135): the history is where a deleted one is found again.
       if (command === 'quote.delete') return `Deleted ${of}${typeof q?.number === 'number' ? `, quote ${q.number}` : ''}`
       if (command === 'quote.drop') return `Discarded ${of} before it was sent`
+      if (command === 'quote.shows')
+        return `Chose that ${of} shows the client ${a.shows === 'totals' ? 'each group’s total only' : a.shows === 'lines' ? 'its lines without their price each' : 'its lines and their prices'}`
       if (command === QUOTE_PUT_BACK_ACTION) return `Put back ${of}, deleted before`
       if (command === 'quote.sent') return `Marked ${of} as sent to the client${on}`
       if (command === 'quote.answer')

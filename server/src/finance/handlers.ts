@@ -1,5 +1,5 @@
 import { roleHasDefaults, tidyDepartment, tidyNeeds, gradeRatesWith } from '@sh/shared'
-import { deleteTyped, deleteWord, mergeDraft, PRODUCT_RULE, QUOTE_SETTINGS_ID, rmsPricePlan, rmsPriceWrites, roleKey, type CommandArgs, type PriceHere, type Quote, type RateRule, type RmsProductPrice } from '@sh/shared'
+import { deleteTyped, deleteWord, FIRST_CLIENT_SHOWS, mergeDraft, PRODUCT_RULE, QUOTE_SETTINGS_ID, rmsPricePlan, rmsPriceWrites, roleKey, type CommandArgs, type PriceHere, type Quote, type RateRule, type RmsProductPrice } from '@sh/shared'
 import { emit, emitRemoved, Refused, type Ctx } from '../kernel.ts'
 import { getTimesheet } from '../crew/timesheets.ts'
 import { getClient, getProject } from '../projects/store.ts'
@@ -27,7 +27,7 @@ import { jobAgain } from './hold.ts'
  * Sending the same change twice, as a phone may, changes nothing.
  */
 
-type FinanceCommand = 'quote.save' | 'quote.sent' | 'quote.delete' | 'quote.drop' | 'quoting.update' | 'quoting.travel' | 'quoting.email' | 'quoting.online' | 'quoting.ownKit' | 'quoting.marginTarget' | 'quoting.delivery' | 'quoting.reducedDays' | 'quote.answer' | 'quote.invoiced' | 'quote.paid' | 'price.product' | 'price.rulesFromRms' | 'price.fromRms' | 'package.save' | 'package.remove' | 'price.role' | 'role.defaults' | 'price.client' | 'cost.paid' | 'damage.charge' | 'damage.vat' | 'quoting.damageEmail'
+type FinanceCommand = 'quote.save' | 'quote.sent' | 'quote.shows' | 'quote.delete' | 'quote.drop' | 'quoting.update' | 'quoting.travel' | 'quoting.email' | 'quoting.online' | 'quoting.ownKit' | 'quoting.marginTarget' | 'quoting.delivery' | 'quoting.reducedDays' | 'quote.answer' | 'quote.invoiced' | 'quote.paid' | 'price.product' | 'price.rulesFromRms' | 'price.fromRms' | 'package.save' | 'package.remove' | 'price.role' | 'role.defaults' | 'price.client' | 'cost.paid' | 'damage.charge' | 'damage.vat' | 'quoting.damageEmail'
 type Handler<N extends FinanceCommand> = (ctx: Ctx, args: CommandArgs<N>) => Promise<void>
 
 /** A quote to the devices, and its job when that changes how long the job's quote holds (ADR 0194). */
@@ -125,8 +125,8 @@ export const financeHandlers: { [N in FinanceCommand]: Handler<N> } = {
     // Numbered after every version the job has had, a deleted one too (ADR 0135).
     const top = (await versionsEver(ctx.tx, a.projectId)).top
     await ctx.tx.query(
-      `INSERT INTO quotes (id, project_id, version, status, lines, discount_pct, notes, valid_days, deposit_pct, agreed_cents, meals_provided, travel_km, accept_token, for_name, accommodation_provided, delivery_by, delivery_cents, delivery_trips, delivery_each_day)
-       VALUES ($1, $2, $3, 'draft', $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)`,
+      `INSERT INTO quotes (id, project_id, version, status, lines, discount_pct, notes, valid_days, deposit_pct, agreed_cents, meals_provided, travel_km, accept_token, for_name, accommodation_provided, delivery_by, delivery_cents, delivery_trips, delivery_each_day, client_shows)
+       VALUES ($1, $2, $3, 'draft', $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19)`,
       [
         a.id,
         a.projectId,
@@ -153,6 +153,8 @@ export const financeHandlers: { [N in FinanceCommand]: Handler<N> } = {
         a.deliveryTrips !== undefined ? a.deliveryTrips : (before?.deliveryTrips ?? null),
         // Delivered on each day of the job, or once, is the job's too.
         a.deliveryEachDay ?? before?.deliveryEachDay ?? false,
+        // What the client is shown (ADR 0295): as the version before, or each group's total for a job's first quote.
+        before?.clientShows ?? FIRST_CLIENT_SHOWS,
       ]
     )
     await emitQuote(ctx, a.id)
@@ -167,6 +169,15 @@ export const financeHandlers: { [N in FinanceCommand]: Handler<N> } = {
     // A version made before the client's link (ADR 0121), or by a way in that doesn't give one, gets its key as it goes.
     await ctx.tx.query(`UPDATE quotes SET status = 'sent', sent_on = $2, accept_token = coalesce(accept_token, $3) WHERE id = $1`, [a.id, a.on, newAcceptToken()])
     await numberIt(ctx, q)
+    await emitQuote(ctx, a.id)
+  },
+
+  /** What the client is shown of a draft's lines (ADR 0295): chosen before it goes, so a version sent stays as it went. */
+  async 'quote.shows'(ctx, a) {
+    const q = await quoteFor(ctx, a.id)
+    if (q.status !== 'draft') throw new Refused({ code: 'conflict', message: `Version ${q.version} has gone to the client, so it shows what it went with.` })
+    if (q.clientShows === a.shows) return
+    await ctx.tx.query('UPDATE quotes SET client_shows = $2 WHERE id = $1', [a.id, a.shows])
     await emitQuote(ctx, a.id)
   },
 

@@ -114,11 +114,23 @@ describe("a quote's own link for the client (ADR 0121)", () => {
     const { app, quote } = await sent()
     const screen = line({ id: 'screen', what: 'LED screen 5 × 3 m, hung', group: 'LED screen', qty: 1, unitCents: 0, includes: '10 panels wide by 6 high · 1,280 × 768 pixels', screen: { panel: 'absen', cols: 10, rows: 6, stands: 'hung' } })
     const kit = [line({ what: 'Absen NT 3.9', group: 'LED screen', qty: 60, unitCents: 2000, under: 'screen' }), line({ what: 'Absen fly bar', group: 'LED screen', qty: 10, unitCents: 500, under: 'screen' })]
-    await ok(app, m('quoting.online', { on: true }), m('quote.save', { id: 'v2', projectId: 'gala', lines: [screen, ...kit], discountPct: 0, notes: '' }), m('quote.sent', { id: 'v2', on: today }))
+    await ok(app, m('quoting.online', { on: true }), m('quote.save', { id: 'v2', projectId: 'gala', lines: [screen, ...kit], discountPct: 0, notes: '' }), m('quote.shows', { id: 'v2', shows: 'lines' }), m('quote.sent', { id: 'v2', on: today }))
     const page = (await app.inject({ url: `/q/${(await quote('v2')).acceptToken!}` })).body
     expect(page).toContain('LED screen 5 × 3 m, hung<small>10 panels wide by 6 high · 1,280 × 768 pixels</small><small>With 60 × Absen NT 3.9, 10 × Absen fly bar</small>')
     // Sixty panels and ten bars for two days, on the screen's own line.
     expect(page).toContain('<td class="n">1</td><td class="n">€2,500.00</td>')
+  })
+
+  it("shows each group's total alone when the office chose that for the client (ADR 0295)", async () => {
+    const { app, quote } = await sent()
+    const lines = [line({ what: 'Shure SM58', group: 'Audio', qty: 10, unitCents: 1500 }), line({ what: 'Yamaha DM3', group: 'Audio', qty: 1, unitCents: 12000 }), line({ what: 'LED Tech', group: 'Crew', kind: 'crew', qty: 1, unitCents: 35000 })]
+    await ok(app, m('quoting.online', { on: true }), m('quote.save', { id: 'v2', projectId: 'gala', lines, discountPct: 0, notes: '' }), m('quote.sent', { id: 'v2', on: today }))
+    expect((await quote('v2')).clientShows).toBe('totals')
+    const page = (await app.inject({ url: `/q/${(await quote('v2')).acceptToken!}` })).body
+    expect(page).not.toContain('Shure SM58')
+    expect(page).not.toContain('Yamaha DM3')
+    expect(page).toContain('<th scope="row">Audio</th><td class="n">€540.00</td>')
+    expect(page).toContain('<th scope="row">Crew</th><td class="n">€700.00</td>')
   })
 
   it('takes nothing on a version replaced by a newer one, or whose prices have stopped holding', async () => {

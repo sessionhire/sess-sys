@@ -31,6 +31,8 @@ import {
   MOST_PACKAGE_ITEMS,
   type Department,
   money,
+  clientShowsOf,
+  type ClientShows,
   newId,
   parseEuro,
   pctWord,
@@ -1500,6 +1502,7 @@ export function Draft({ q, view, job, onPrint }: { q: QuoteView; view: View; job
               </button>
               .
             </p>
+            <ClientShowsSwitches q={q} />
             <dl className="quote-to">
               {job.client && (
                 <div>
@@ -1523,7 +1526,7 @@ export function Draft({ q, view, job, onPrint }: { q: QuoteView; view: View; job
             <p className="quote-facts">
               Quote {nextNumber} · Valid until {dayLabel(validUntil(q, today))} if sent today
             </p>
-            <Lines lines={q.lines} />
+            <Lines lines={q.lines} shows={clientShowsOf(q)} />
             <Totals totals={q.totals} agreed={q.agreedCents != null} lines={q.lines} />
             {q.depositPct ? (
               <p className="quote-client-term">
@@ -1537,7 +1540,7 @@ export function Draft({ q, view, job, onPrint }: { q: QuoteView; view: View; job
                 <p className="notes">{q.notes}</p>
               </div>
             )}
-            <p className="hint">The PDF has this on your letterhead, with your terms and how to pay.</p>
+            <p className="hint">The PDF, the printed page and the client's link show the same, on your letterhead, with your terms and how to pay.</p>
           </div>
         )}
         <div className="quote-edit" hidden={clientSide}>
@@ -1982,6 +1985,8 @@ export function Draft({ q, view, job, onPrint }: { q: QuoteView; view: View; job
           </p>
         )}
         <div className="quote-edit" hidden={sendAway}>
+        {/* A draft of worked-out lines alone (delivery) has no Client side, so what the client sees is chosen here (ADR 0295). */}
+        {!lines.length && q.lines.length > 0 && <ClientShowsSwitches q={q} />}
         {saved && q.lines.length > 0 && sending === 'email' ? (
           <SendQuote q={q} onSent={() => setSending(undefined)} onCancel={() => setSending(undefined)} />
         ) : (
@@ -2158,4 +2163,42 @@ function useStableIds() {
   const made = useRef<string[]>([])
   let n = 0
   return () => (made.current[n++] ??= newId())
+}
+
+/**
+ * What the client is shown of the lines (ADR 0295), chosen on the client's side before it goes and taking effect at once:
+ * the lines, or each group's total alone; and with the lines, each one's price or only what it comes to. Off and off for
+ * a job's first quote (Colly, 14 December 2026). The price each is only a choice while the lines are shown.
+ */
+function ClientShowsSwitches({ q }: { q: QuoteView }) {
+  const { run, error } = useAct()
+  // Turned at once under the finger, and then as the draft has it, from here or another device.
+  const had = clientShowsOf(q)
+  const [shows, setShows] = useState(had)
+  useEffect(() => setShows(had), [had])
+  const lines = shows !== 'totals'
+  const set = (next: ClientShows) => {
+    setShows(next)
+    void run(() => client.mutate('quote.shows', { id: q.id, shows: next }))
+  }
+  return (
+    <fieldset className="quote-shows">
+      <legend className="quote-subhead">What the client sees</legend>
+      <label className="signal">
+        <input type="checkbox" role="switch" checked={lines} onChange={(e) => set(e.target.checked ? 'lines' : 'totals')} />
+        <span>
+          <b>Line items</b>
+          <small>{lines ? 'Each line, how many and for how long, and what it comes to.' : 'Off: each group’s total only, like “Audio” and what it comes to.'}</small>
+        </span>
+      </label>
+      <label className={lines ? 'signal' : 'signal off'}>
+        <input type="checkbox" role="switch" checked={shows === 'prices'} disabled={!lines} onChange={(e) => set(e.target.checked ? 'prices' : 'lines')} />
+        <span>
+          <b>Price each</b>
+          <small>{!lines ? 'Only with the line items.' : shows === 'prices' ? 'Each line’s price a day, or once, beside what it comes to.' : 'Off: each line shows only what it comes to.'}</small>
+        </span>
+      </label>
+      <Refusal error={error} />
+    </fieldset>
+  )
 }

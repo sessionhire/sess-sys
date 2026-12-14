@@ -1,4 +1,5 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
+import { showEveryLine } from './client-shows.ts'
 
 /** The rarer ways to add sit under More, and the terms read as a line with Change, until opened (ADR 0140, part 4). */
 async function openMore(at: import('@playwright/test').Locator) {
@@ -95,6 +96,7 @@ test('a package and a rack go on a quote with their kit under them, and a quote�
   await office.evaluate(() => (window.print = () => undefined))
   // Print a draft is with the Send, on a phone's Client side (ADR 0262).
   await draft.getByRole('button', { name: 'See it as the client gets it' }).click()
+  await showEveryLine(draft)
   await draft.getByRole('button', { name: 'Print a draft' }).click()
   const printed = office.locator('.print-sheet.quote-sheet')
   await expect(printed.locator('tr.set-line', { hasText: `DI box ${id}` })).toContainText('€10.00')
@@ -171,6 +173,7 @@ test('a package starts at its items’ total, and a price of its own is a discou
   await office.evaluate(() => (window.print = () => undefined))
   // Print a draft is with the Send, on a phone's Client side (ADR 0262).
   await draft.getByRole('button', { name: 'See it as the client gets it' }).click()
+  await showEveryLine(draft)
   await draft.getByRole('button', { name: 'Print a draft' }).click()
   await expect(office.locator('.print-sheet.quote-sheet tr.set-head')).toContainText('€10.00 off its items’ €50.00')
   await office.evaluate(() => dispatchEvent(new Event('afterprint')))

@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
 import { draftBase } from '../shared/src/draft-merge.ts'
 import type { Quote } from '../shared/src/quotes.ts'
+import { showEveryLine } from './client-shows.ts'
 
 /** The rarer ways to add sit under More, and the terms read as a line with Change, until opened (ADR 0140, part 4). */
 async function openMore(at: import('@playwright/test').Locator) {
@@ -199,6 +200,7 @@ test('the office quotes a job, records the answer and the invoice, and sees who 
   // Printed as an A4 page to save as a PDF: only the quote is on the page. Not sent yet, it says it's a draft.
   // Print a draft is with the Send, on a phone's Client side (ADR 0262).
   await draft.getByRole('button', { name: 'See it as the client gets it' }).click()
+  await showEveryLine(draft)
   await draft.getByRole('button', { name: 'Print a draft' }).click()
   const printed = office.locator('.print-sheet.quote-sheet')
   await expect(printed.locator('.sheet-to')).toContainText('Liffey Brands')
@@ -523,6 +525,7 @@ test('kit charged by the week, a line discounted, and a total agreed with the cl
   await expect(draft.locator('.save-state')).toHaveText('Saved')
   // Print a draft is with the Send, on a phone's Client side (ADR 0262).
   await draft.getByRole('button', { name: 'See it as the client gets it' }).click()
+  await showEveryLine(draft)
   await draft.getByRole('button', { name: 'Print a draft' }).click()
   const printed = office.locator('.print-sheet.quote-sheet')
   await expect(printed).toContainText('less 50%')
@@ -583,6 +586,7 @@ test("the crew's travel to a venue far from Dublin, and their subsistence unless
   await expect(draft.locator('.save-state')).toHaveText('Saved')
   // Print a draft is with the Send, on a phone's Client side (ADR 0262).
   await draft.getByRole('button', { name: 'See it as the client gets it' }).click()
+  await showEveryLine(draft)
   await draft.getByRole('button', { name: 'Print a draft' }).click()
   const printed = office.locator('.print-sheet.quote-sheet')
   await expect(printed).toContainText('Crew travel, 200 km each way from Dublin')
@@ -633,6 +637,7 @@ test('a package made on the price list goes on a quote at its price, with its ki
   await expect(draft.locator('.save-state')).toHaveText('Saved')
   // Print a draft is with the Send, on a phone's Client side (ADR 0262).
   await draft.getByRole('button', { name: 'See it as the client gets it' }).click()
+  await showEveryLine(draft)
   await draft.getByRole('button', { name: 'Print a draft' }).click()
   // On paper, its kit is printed under it.
   const printed = office.locator('.print-sheet.quote-sheet')
@@ -688,6 +693,7 @@ test("a line short of kit hires in what it's short of, transport is added at a c
   // The client's copy has none of it.
   // Print a draft is with the Send, on a phone's Client side (ADR 0262).
   await draft.getByRole('button', { name: 'See it as the client gets it' }).click()
+  await showEveryLine(draft)
   await draft.getByRole('button', { name: 'Print a draft' }).click()
   const printed = office.locator('.print-sheet.quote-sheet')
   await expect(printed).toContainText('Luton van and driver')

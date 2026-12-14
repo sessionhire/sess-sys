@@ -9,6 +9,7 @@ import {
   lineDiscountCents,
   anyLineDiscount,
   linesByGroup,
+  clientShowsOf,
   linesUnder,
   money,
   paymentTermsLine,
@@ -65,7 +66,7 @@ const page = (title: string, body: string) => `<!doctype html><html lang="en-IE"
 const QUOTE_CSS = `
 .quote-lines{width:100%;border-collapse:collapse;font-size:${dsText.touch.body.size}px}.quote-lines th,.quote-lines td{padding:8px 0;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
 .quote-lines th{font-size:${dsText.touch.caption.size}px;color:var(--muted);font-weight:600}.quote-lines .n{text-align:right;white-space:nowrap;padding-left:12px}
-.quote-lines small{display:block;color:var(--muted)}.quote-lines tr.group-total th{text-align:left;font-weight:400;color:var(--muted)}.quote-lines tr.group-total td{font-weight:700}.quote-lines tr.group th{padding-top:16px;text-transform:uppercase;letter-spacing:.06em}
+.quote-lines small{display:block;color:var(--muted)}.quote-lines tr.group-total th{text-align:left;font-weight:400;color:var(--muted)}.quote-lines tr.group-total td{font-weight:700}.quote-lines tr.group th{padding-top:16px;text-transform:uppercase;letter-spacing:.06em}.quote-lines tr.group-only th{color:var(--ink);font-size:inherit;font-weight:600}
 .totals{display:grid;grid-template-columns:1fr auto;gap:4px 16px;margin:0}.totals dt{color:var(--muted)}.totals dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
 .totals .total{font-weight:700;font-size:${dsText.touch.title.size}px;color:var(--ink)}
 .accept{background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:12px;padding:16px}
@@ -76,6 +77,12 @@ const QUOTE_CSS = `
 function lines(s: Sheet): string {
   // In the groups and order the printed page has (ADR 0128).
   const groups = linesByGroup(s.q.lines)
+  // Each group's total alone, when the office chose that for the client (ADR 0295), as the PDF has it.
+  if (clientShowsOf(s.q) === 'totals')
+    return `<table class="quote-lines"><thead><tr><th scope="col">What</th><th scope="col" class="n">Amount</th></tr></thead><tbody>${groups
+      .filter((g) => g.lines.some((l) => !l.words))
+      .map((g) => `<tr class="group-only"><th scope="row">${h(g.group)}</th><td class="n">${money(groupCents(g.lines, s.q.lines))}</td></tr>`)
+      .join('')}</tbody></table>`
   const rows = groups.map(
     ({ group: g, lines: ls }) =>
       `<tr class="group"><th colspan="3" scope="rowgroup">${h(g)}</th></tr>` +
