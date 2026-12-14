@@ -461,6 +461,8 @@ const CASES: Case[] = [
   c('quote.delete', { id: 'q1', typed: ' 1 ' }, { as: 'a sent one, by its number' }),
   c('quote.delete', { id: 'q3', typed: 'Delete' }, { as: 'a draft, by the word', before: [m('quote.save', { id: 'q3', projectId: 'enq', lines: [DELIVERY], discountPct: 0, notes: '' })] }),
   // Dropping an amendment (ADR 0173): the draft made after one went goes from the device at once, as from the server.
+  // What the client sees (ADR 0295): chosen on a draft, the line items and their prices.
+  c('quote.shows', { id: 'q3', shows: 'lines' }, { before: [m('quote.save', { id: 'q3', projectId: 'enq', lines: [DELIVERY], discountPct: 0, notes: '' })] }),
   c('quote.drop', { id: 'q4' }, {
     as: 'an amendment',
     before: [m('quote.save', { id: 'q3', projectId: 'enq', lines: [DELIVERY], discountPct: 0, notes: '' }), m('quote.sent', { id: 'q3', on: today }), m('quote.save', { id: 'q4', projectId: 'enq', lines: [DELIVERY], discountPct: 0, notes: '' })],
