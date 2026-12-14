@@ -28,11 +28,19 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
-    version: '1.379.1',
+    version: '1.380.1',
     date: '2026-12-14',
     title: 'Crew offer invites are shorter, with the facts in rows',
     what: "The calendar invite a crew member gets for an offer now opens with the question, then the facts in short labelled rows: role, day, call time, venue, their rate, per diems, travel, accommodation when the job puts them up, and the day to answer by. One link to their page follows, then (once they've said yes) the client, crew, notes and pick list. A call time or per diem the job hasn't settled yet says \"to be confirmed\" instead of being missing, the job stage is no longer on their copy, and the venue's address is left to the invite's own Location line. Staff still see no rate, as they are paid through payroll. The Organizer and Guests lines under it are Google's own and can't be taken off.",
     prs: [651],
+  },
+  {
+    version: '1.380.0',
+    date: '2026-12-14',
+    title: "Pick lists: say the van's loaded",
+    what: "Going out on a job's pick list now ends with Van's loaded. Before, a load that was only part counted looked the same as one still being picked, and nobody said the van had gone. Once anything is counted out, the top of the list shows the button. With everything counted it puts your name and the day on the load. With some not counted it names them first (\"3 × Mic stand\") and the button reads \"Van's loaded without these 3\", so what stayed behind is said by whoever loaded and not found out days later. It ticks the job's Picked and loaded task, which then reads \"Van loaded by\" with the name and what it went without, and Reopen the load takes it back. When that job's kit is checked back in, the list says the van was loaded without them, so the likeliest answer for kit never counted out is in front of whoever checks.",
+    prs: [650],
+    adrs: [300],
   },
   {
     version: '1.379.0',
