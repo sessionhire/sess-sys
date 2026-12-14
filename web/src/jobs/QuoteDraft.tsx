@@ -651,13 +651,13 @@ export function Draft({ q, view, job, onPrint }: { q: QuoteView; view: View; job
   // sent, each opening where it's put right: what the client would see wrong, not the cost side, which isn't printed.
   const beforeItGoes: { key: string; words: string; look?: () => void }[] = []
   if (unpricedLines.length)
-    beforeItGoes.push({ key: 'price', words: `${plural(unpricedLines.length, 'line')} with no price, which ${unpricedLines.length === 1 ? 'goes' : 'go'} to the client as €0.00`, look: () => openLine(unpricedLines[0]!.id, 'price') })
+    beforeItGoes.push({ key: 'price', words: `${plural(unpricedLines.length, 'line')} with no price (€0.00)`, look: () => openLine(unpricedLines[0]!.id, 'price') })
   if (shortLines.length)
-    beforeItGoes.push({ key: 'short', words: `${plural(shortLines.length, 'line')} short of kit on the job's days`, look: () => openLine(shortLines[0]!.id) })
+    beforeItGoes.push({ key: 'short', words: `${plural(shortLines.length, 'line')} short of kit`, look: () => openLine(shortLines[0]!.id) })
   if (extras.travel.km === null && good.some((l) => l.kind === 'crew'))
-    beforeItGoes.push({ key: 'travel', words: "No travel for the crew: the venue isn't on the map, so the distance isn't known", look: () => openLine(TRAVEL_ROW) })
-  if (delivery.shown && delivery.none) beforeItGoes.push({ key: 'delivery', words: `No delivery line: ${delivery.none.replace(/:.*$/, '')}`, look: () => openLine(DELIVERY_ROW) })
-  if (job.span && job.span.start < today) beforeItGoes.push({ key: 'past', words: `The job's first day, ${dayLabel(job.span.start)}, has passed` })
+    beforeItGoes.push({ key: 'travel', words: "No crew travel: venue not on the map", look: () => openLine(TRAVEL_ROW) })
+  if (delivery.shown && delivery.none) beforeItGoes.push({ key: 'delivery', words: `No delivery line: ${delivery.none.replace(/:.*$/, '').replace(/, so .*$/, '').replace(/^\w/, (c) => c.toLowerCase())}`, look: () => openLine(DELIVERY_ROW) })
+  if (job.span && job.span.start < today) beforeItGoes.push({ key: 'past', words: `First day, ${dayLabel(job.span.start)}, has passed` })
   // What each line was last charged in Current RMS (ADR 0092), by the names it goes by there.
   const namesOf = (l: LineDraft) => rmsNames(l, (id) => view.warehouse.models.find((x) => x.id === id))
   const last = useLastCharged(boss, job.id, lines.flatMap(namesOf).slice(0, MOST_LAST_CHARGED_NAMES))
@@ -1992,8 +1992,8 @@ export function Draft({ q, view, job, onPrint }: { q: QuoteView; view: View; job
             {saved && q.lines.length > 0 && (
               <p className="hint">
                 {canEmail
-                  ? `${sendWord} emails it to the client from the operations mailbox with the PDF attached. It becomes quote ${nextNumber} and stays as it is.`
-                  : `${sendWord} marks it sent on the day below and opens the PDF for you to send: it becomes quote ${nextNumber} and stays as it is. The app sends nothing.`}
+                  ? `Emails the PDF to the client from the operations mailbox, as quote ${nextNumber}.`
+                  : `Marks it sent as quote ${nextNumber} and opens the PDF for you to send. The app sends nothing.`}
               </p>
             )}
             {saved && q.lines.length > 0 && !canEmail && (
@@ -2029,8 +2029,8 @@ export function Draft({ q, view, job, onPrint }: { q: QuoteView; view: View; job
             {free && beforeItGoes.length > 0 && (
               <Confirm
                 className="before-it-goes"
-                question={beforeItGoes.length === 1 ? `Before it goes: ${beforeItGoes[0]!.words}.` : `Before it goes, ${beforeItGoes.length} things to look at.`}
-                yes={free === 'email' ? 'Send it anyway' : free === 'accept' ? 'Record it anyway' : canEmail ? 'Mark it sent anyway' : 'Get the PDF anyway'}
+                question={`${plural(beforeItGoes.length, 'thing')} to check first`}
+                yes={free === 'email' ? 'Send anyway' : free === 'accept' ? 'Record anyway' : canEmail ? 'Mark sent anyway' : 'Get PDF anyway'}
                 no="Look first"
                 onYes={() => {
                   setFree(undefined)
@@ -2043,28 +2043,30 @@ export function Draft({ q, view, job, onPrint }: { q: QuoteView; view: View; job
                   beforeItGoes.find((b) => b.look)?.look?.()
                 }}
               >
-                {beforeItGoes.length > 1 && (
-                  <ul>
-                    {beforeItGoes.map((b) => (
-                      <li key={b.key}>
-                        {b.look ? (
-                          <button
-                            type="button"
-                            className="link"
-                            onClick={() => {
-                              setFree(undefined)
-                              b.look!()
-                            }}
-                          >
-                            {b.words}
-                          </button>
-                        ) : (
-                          b.words
-                        )}
-                      </li>
-                    ))}
-                  </ul>
-                )}
+                {/* Each thing a row of its own that opens where it's put right (Colly, 14 December 2026: the list was bulleted
+                    buttons, ragged and long). Rows, not buttons, so the two answers under them stay the only buttons. */}
+                <ul className="look-rows">
+                  {beforeItGoes.map((b) => (
+                    <li key={b.key}>
+                      {b.look ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setFree(undefined)
+                            b.look!()
+                          }}
+                        >
+                          <span>{b.words}</span>
+                          <span className="go" aria-hidden="true">
+                            ›
+                          </span>
+                        </button>
+                      ) : (
+                        <span>{b.words}</span>
+                      )}
+                    </li>
+                  ))}
+                </ul>
               </Confirm>
             )}
             {saved && q.lines.length > 0 && (
