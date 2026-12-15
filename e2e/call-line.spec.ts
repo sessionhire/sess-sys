@@ -39,6 +39,13 @@ test('a big call says how many it holds in words, and names the first eight acro
   await expect(office.getByRole('status')).toHaveText('Up to date')
   // Next June is past the fortnight Crew needed shows at rest (audit, 20 October 2026, finding 23).
   await office.getByRole('button', { name: /^Show all \d+ calls? still needing something$/ }).click()
+  // Only the groups near the screen are drawn (ADR 0050), and the list above it grows with what other tests leave: wheeled down to it, as a person would.
+  const group = office.locator('.call-group', { hasText: `Volume Fest ${id}` })
+  await expect(async () => {
+    if (await group.count()) return
+    await office.mouse.wheel(0, 2000)
+    throw new Error('not drawn yet')
+  }).toPass()
   const call = office.locator('.call-group', { hasText: `Volume Fest ${id}` }).getByRole('article', { name: '40 × Stagehand' })
   // The five yeses not yet confirmed hold their places, and the pill says so (review of 11 November 2026, finding 3).
   await expect(call.locator('.pill').first()).toHaveText('25 of 40, both days, 5 to confirm')

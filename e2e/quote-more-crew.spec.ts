@@ -56,6 +56,8 @@ test('crew raised on the quote stay raised, and the job can be asked for them', 
   await expect(draft.getByLabel('Line 2: how many')).toHaveValue('5')
   // No card either way: the job's calls ask for 4 and 5 now.
   await expect(page.locator('.job-changes')).toHaveCount(0)
+  // Off Crew's list again, where calls left needing crew move other tests' calls out of the part that's drawn.
+  await push(request, `${id}-off`, [['call.cancel', { id: `led-${id}` }], ['call.cancel', { id: `aud-${id}` }]])
 })
 
 test("the quote can take the job's numbers instead, and a job that asks for more still updates the quote", async ({ browser, request }) => {
@@ -77,4 +79,5 @@ test("the quote can take the job's numbers instead, and a job that asks for more
   await expect(changed.getByRole('listitem')).toHaveText(['Audio Tech (Show): 6 on the job, 3 on the quote'])
   await changed.getByRole('button', { name: 'Update the quote' }).click()
   await expect(draft.getByLabel('Line 2: how many')).toHaveValue('6')
+  await push(request, `${id}-off`, [['call.cancel', { id: `led-${id}` }], ['call.cancel', { id: `aud-${id}` }]])
 })

@@ -423,6 +423,7 @@ export function CallCard({
           {w}
         </p>
       ))}
+      {live && <OverOffered call={call} mayOffer={mayOffer} />}
       {phase && offPhase.length > 0 && <p className="warn-line">{offPhaseLine(offPhase, phase, today)}</p>}
       {inNoPhase.length > 0 && <p className="warn-line">{noPhaseLine(inNoPhase, job?.phases ?? [], today)}</p>}
       {/* A row's press refused is said here, open or not. */}
@@ -478,6 +479,35 @@ export function CallCard({
         </>
       )}
     </article>
+  )
+}
+
+/** The people a call is still out to or held by: everyone offered it but those who said no, were told it's filled, or were let go. */
+const peopleOut = (call: Pick<CallView, 'offers'>) => new Set(call.offers.filter((o) => !['declined', 'filled', 'cancelled', 'pulled-out'].includes(o.status)).map((o) => o.personId))
+
+/**
+ * More people offered a call than it has places, with someone still to answer (Colly, 15 December 2026): the first to say
+ * yes take the places and the rest are told it's filled. Said in amber at rest, so it's plainly a choice, with the places
+ * raised to match in one press where that's what was meant. Raising them asks nobody and tells nobody anything.
+ */
+export function OverOffered({ call, mayOffer }: { call: CallView; mayOffer: boolean }) {
+  const { run, error } = useAct()
+  const out = peopleOut(call).size
+  const waiting = call.offers.some((o) => o.status === 'offered' || o.status === 'countered')
+  if (out <= call.needed || !waiting) return null
+  const places = Math.min(out, 100)
+  return (
+    <div className="over-offered">
+      <p>
+        {out} offered for {plural(call.needed, 'place')}: the first {call.needed === 1 ? 'to say yes gets it' : `${call.needed} to say yes get them`}, and the rest are told it's filled.
+      </p>
+      {mayOffer && (
+        <button type="button" onClick={() => void run(() => client.mutate('call.update', { id: call.id, needed: places }))}>
+          Make it {plural(places, 'place')}
+        </button>
+      )}
+      <Refusal error={error} />
+    </div>
   )
 }
 
@@ -1055,11 +1085,16 @@ export function OfferForm({ call, crew, onShare }: { call: CallView; crew: CrewV
       {/* Beside the button that was pressed, so a phone sees it without scrolling. */}
       <Refusal error={error} />
       {chosen.length > 0 && offered.size + chosen.length > call.needed && (
-        <p className="hint">
+        <div className="over-offered">
+          <p>
           {chosen.length + offered.size} offered for {plural(call.needed, 'place')}: whoever says yes first has it. The rest see it's filled on their link
           {invitesOut ? `, and Google emails anyone invited that it's cancelled${reach.calendar.link?.tell === 'on' ? ', filled by someone else' : ''}` : ''}
           {whatsappOut ? ". A WhatsApp tells anyone it reaches that they're no longer needed. Nothing else tells them." : '; nothing else tells them.'}
         </p>
+          <button type="button" onClick={() => void run(() => client.mutate('call.update', { id: call.id, needed: Math.min(offered.size + chosen.length, 100) }))}>
+            Make it {plural(Math.min(offered.size + chosen.length, 100), 'place')}
+          </button>
+        </div>
       )}
       <SuggestedCrew
         role={call.role}

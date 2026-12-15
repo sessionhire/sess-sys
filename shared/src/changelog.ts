@@ -28,6 +28,13 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.384.0',
+    date: '2026-12-15',
+    title: 'More people offered than places is plain to see',
+    what: "A role offered to more people than it has places now says so in amber on its card while anyone is still to answer: how many were offered for how many places, and that the first to say yes get them while the rest are told it's filled. Make it 5 places, or however many were offered, raises the role's places in one press; nobody is asked or told anything by it. The Offer form says the same in amber, with the same press, before the offer goes.",
+    prs: [656],
+  },
+  {
     version: '1.383.0',
     date: '2026-12-15',
     title: 'More crew on a quote stay on it',
