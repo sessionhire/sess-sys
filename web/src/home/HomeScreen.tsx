@@ -5,7 +5,7 @@ import { lookAgain, moreSince, sinceLabel, stillInBack, type Looks } from '@sh/s
 import { drivesOf, type Drive } from '@sh/shared'
 import { DriveRows } from '../crew/DriveRows.tsx'
 import { glanceParts, HOLDING, OFFER_WORDS, nextBooking, OPEN, soonestFirst, type CallView, type OfferView, type ProjectStatus } from '@sh/shared'
-import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { Fragment, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { asBooking, BookingRow, stoppedBookings } from '../crew/BookingRow.tsx'
 import { useMe } from '../crew/Leave.tsx'
 import { linkFor } from '../crew/Messages.tsx'
@@ -413,6 +413,44 @@ function errandsLine(jobs: readonly JobView[], after: boolean): string {
   return after ? `and ${said}` : said.charAt(0).toUpperCase() + said.slice(1)
 }
 
+/** Two columns from 1100px: the width at which, beside the sidebar, a card's chart and its rows still read at half the page. */
+const twoAcross = typeof matchMedia === 'function' ? matchMedia('(min-width: 1100px)') : undefined
+function useTwoAcross(): boolean {
+  return useSyncExternalStore(
+    (onChange) => {
+      twoAcross?.addEventListener('change', onChange)
+      return () => twoAcross?.removeEventListener('change', onChange)
+    },
+    () => twoAcross?.matches ?? false,
+  )
+}
+
+/**
+ * A view's cards on a desk (Colly, 15 December 2026: Home on a desk read as a phone's). On a phone and a tablet they read one
+ * under another in the order given. From 1100px each goes in the column it's given and each column reads down on its own, as a
+ * page's main and side do (Split.tsx), rather than the cards zigzagging in pairs as tall as the taller, which left a hole the
+ * height of Needs attention beside Today. Under 1100px, beside the sidebar, half the page is too narrow for a chart, so it's one
+ * column the page's width there, as it was. A card that draws nothing leaves its column shorter; nothing moves across.
+ */
+function Board({ cards }: { cards: readonly (readonly [key: string, column: 'left' | 'right', card: ReactNode])[] }) {
+  const two = useTwoAcross()
+  if (!two)
+    return (
+      <>
+        {cards.map(([key, , card]) => (
+          <Fragment key={key}>{card}</Fragment>
+        ))}
+      </>
+    )
+  const column = (side: 'left' | 'right') => cards.filter(([, c]) => c === side).map(([key, , card]) => <Fragment key={key}>{card}</Fragment>)
+  return (
+    <div className="home-board">
+      <div className="home-column">{column('left')}</div>
+      <div className="home-column">{column('right')}</div>
+    </div>
+  )
+}
+
 function ForCompany({ view, today, me }: { view: View; today: string; me: PersonView | undefined }) {
   const { can, role } = useAccess()
   // The same counts in the order of whoever is looking: the office's own work first for the office (Move 10 of the sweep of 6 November 2026).
@@ -426,25 +464,56 @@ function ForCompany({ view, today, me }: { view: View; today: string; me: Person
     <>
       <SetUp view={view} />
       <Verdict view={view} today={today} bad={bad} />
-      {/* What needs someone first, then what's on (audit finding 22). Housekeeping folds for a director (Move 10 of the sweep of 6 November 2026). */}
-      <Tiles all={all} keys={keys} first={first} folded={role === 'director'} scope="company" clear="Nothing waiting on anyone. Everything else is as it should be." />
-      <Today view={view} today={today} />
-      <WeekAhead view={view} today={today} />
-      {/* Money on the second screen for whoever sees it, not the fifth (Move 10 of the sweep of 6 November 2026). */}
-      <MoneyCard view={view} today={today} />
-      <Chart title="Jobs by week" icon="calendar" series={JOBS} columns={jobsByWeek(view.jobs.jobs, today)} empty="No gigs or hires in the next eight weeks." />
-      <CrewChart view={view} today={today} />
-      <Chart
-        title="The season"
-        icon="calendar"
-        series={JOBS}
-        columns={jobsByMonth(view.jobs.jobs, today)}
-        empty="No gigs or hires in the six months either side of this one."
-        more={
-          <p className="hint">
-            {plural(confirmed, 'confirmed job')} from today on, and {plural(pencilled, 'enquiry or quote', 'enquiries and quotes')} not yet decided. <a href="#jobs">All jobs</a>
-          </p>
-        }
+      {/* What needs someone first, then what's on (audit finding 22). Housekeeping folds for a director (Move 10 of the sweep of 6 November 2026).
+          On a desk what needs doing and how the jobs stand down the left, what's on and the money down the right. */}
+      <Board
+        cards={[
+          [
+            'tiles',
+            'left',
+            <Tiles
+              all={all}
+              keys={keys}
+              first={first}
+              folded={role === 'director'}
+              scope="company"
+              clear="Nothing waiting on anyone. Everything else is as it should be."
+            />,
+          ],
+          ['today', 'right', <Today view={view} today={today} />],
+          ['week', 'right', <WeekAhead view={view} today={today} />],
+          // Money on the second screen for whoever sees it, not the fifth (Move 10 of the sweep of 6 November 2026).
+          ['money', 'right', <MoneyCard view={view} today={today} />],
+          [
+            'jobs',
+            'left',
+            <Chart
+              title="Jobs by week"
+              icon="calendar"
+              series={JOBS}
+              columns={jobsByWeek(view.jobs.jobs, today)}
+              empty="No gigs or hires in the next eight weeks."
+            />,
+          ],
+          ['crew', 'right', <CrewChart view={view} today={today} />],
+          [
+            'season',
+            'left',
+            <Chart
+              title="The season"
+              icon="calendar"
+              series={JOBS}
+              columns={jobsByMonth(view.jobs.jobs, today)}
+              empty="No gigs or hires in the six months either side of this one."
+              more={
+                <p className="hint">
+                  {plural(confirmed, 'confirmed job')} from today on, and {plural(pencilled, 'enquiry or quote', 'enquiries and quotes')} not yet decided.{' '}
+                  <a href="#jobs">All jobs</a>
+                </p>
+              }
+            />,
+          ],
+        ]}
       />
     </>
   )
@@ -660,61 +729,87 @@ function ForDepartment({
           ))}
         </select>
       </label>
-      <Tiles all={tiles(view, today, me, can, department)} keys={TILES_FOR.department} department={department} scope={`department:${department}`} title={`Needs attention in ${department}`} clear={`Nothing waiting in ${department}.`} />
-      <p className="hint">
-        {noDepartment > 0 &&
-          `${plural(noDepartment, 'call')} still needing crew in the next fortnight ${noDepartment === 1 ? "has no department, so it isn't" : "have no department, so they aren't"} counted here: give ${noDepartment === 1 ? 'it' : 'them'} one on Crew. `}
-        Kit still out after a job is the job's, not a department's: it's on Stock.
-      </p>
-      <CrewChart view={view} today={today} department={department} />
-      {kitOf(department) && <KitChart view={view} today={today} department={kitOf(department)} />}
-      <section className="card">
-        <Heading icon="people">Working this week{working.length > 0 ? ` (${working.length})` : ''}</Heading>
-        {working.length === 0 ? (
-          <Empty>Nobody in {department} is booked in the next seven days.</Empty>
-        ) : (
-          <ul className="job-list">
-            {working.map(({ c, o }) => (
-              <li key={o.id}>
-                <a className="job-row working-row" href={c.projectId ? `#jobs/${c.projectId}` : '#crew'}>
-                  <Avatar name={o.person!.name} src={photoOf(o.person)} />
-                  <div>
-                    <b>{o.person!.name}</b>
-                    <p>
-                      {c.role} · {c.project}
-                      {c.phase && `, ${c.phase}`}
-                    </p>
-                  </div>
-                  <div className="side">
-                    <small>{daysLabel(o.days.filter((d) => d >= today && d <= week))}</small>
-                  </div>
-                </a>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-      {away.length > 0 && (
-        <section className="card">
-          <Heading icon="leave">Away this week ({away.length})</Heading>
-          <ul className="job-list">
-            {away.map((u) => (
-              <li key={u.id}>
-                <div className="job-row">
-                  <Avatar name={people.get(u.personId)?.name ?? ''} src={photoOf(people.get(u.personId))} />
-                  <div>
-                    <b>{people.get(u.personId)?.name ?? 'Someone'}</b>
-                    <p>{u.source === 'leave' ? 'Approved leave' : u.note || 'Away'}</p>
-                  </div>
-                  <div className="side">
-                    <small>{daysLabel(eachDay(u.start, u.end))}</small>
-                  </div>
-                </div>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+      {/* On a desk the department's own counts and its people down the left, its crew and kit charts down the right. */}
+      <Board
+        cards={[
+          [
+            'tiles',
+            'left',
+            <>
+              <Tiles
+                all={tiles(view, today, me, can, department)}
+                keys={TILES_FOR.department}
+                department={department}
+                scope={`department:${department}`}
+                title={`Needs attention in ${department}`}
+                clear={`Nothing waiting in ${department}.`}
+              />
+              <p className="hint">
+                {noDepartment > 0 &&
+                  `${plural(noDepartment, 'call')} still needing crew in the next fortnight ${noDepartment === 1 ? "has no department, so it isn't" : "have no department, so they aren't"} counted here: give ${noDepartment === 1 ? 'it' : 'them'} one on Crew. `}
+                Kit still out after a job is the job's, not a department's: it's on Stock.
+              </p>
+            </>,
+          ],
+          ['crew', 'right', <CrewChart view={view} today={today} department={department} />],
+          ['kit', 'right', kitOf(department) && <KitChart view={view} today={today} department={kitOf(department)} />],
+          [
+            'working',
+            'left',
+            <section className="card">
+              <Heading icon="people">Working this week{working.length > 0 ? ` (${working.length})` : ''}</Heading>
+              {working.length === 0 ? (
+                <Empty>Nobody in {department} is booked in the next seven days.</Empty>
+              ) : (
+                <ul className="job-list">
+                  {working.map(({ c, o }) => (
+                    <li key={o.id}>
+                      <a className="job-row working-row" href={c.projectId ? `#jobs/${c.projectId}` : '#crew'}>
+                        <Avatar name={o.person!.name} src={photoOf(o.person)} />
+                        <div>
+                          <b>{o.person!.name}</b>
+                          <p>
+                            {c.role} · {c.project}
+                            {c.phase && `, ${c.phase}`}
+                          </p>
+                        </div>
+                        <div className="side">
+                          <small>{daysLabel(o.days.filter((d) => d >= today && d <= week))}</small>
+                        </div>
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>,
+          ],
+          [
+            'away',
+            'left',
+            away.length > 0 && (
+              <section className="card">
+                <Heading icon="leave">Away this week ({away.length})</Heading>
+                <ul className="job-list">
+                  {away.map((u) => (
+                    <li key={u.id}>
+                      <div className="job-row">
+                        <Avatar name={people.get(u.personId)?.name ?? ''} src={photoOf(people.get(u.personId))} />
+                        <div>
+                          <b>{people.get(u.personId)?.name ?? 'Someone'}</b>
+                          <p>{u.source === 'leave' ? 'Approved leave' : u.note || 'Away'}</p>
+                        </div>
+                        <div className="side">
+                          <small>{daysLabel(eachDay(u.start, u.end))}</small>
+                        </div>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ),
+          ],
+        ]}
+      />
     </>
   )
 }
@@ -764,50 +859,67 @@ function ForWarehouse({ view, today, me }: { view: View; today: string; me: Pers
   const word = (start: string) => (start <= today ? 'Today · ' : start === tomorrow ? 'Tomorrow · ' : '')
   return (
     <>
-      <WarehouseTasks view={view} today={today} me={me} />
-      <section className="card">
-        <Heading icon="van">Going out{out.length > 0 ? ` (${out.length})` : ''}</Heading>
-        {out.length === 0 ? (
-          <Empty>No confirmed job needs kit in the next seven days.</Empty>
-        ) : (
-          <ul className="job-list">
-            {out.map((p) => (
-              <li key={p.job.id}>
-                <a className="job-row" href={`#jobs/${p.job.id}/pick`}>
-                  <div>
-                    <b>{p.job.name}</b>
-                    <p>
-                      {word(p.job.span!.start)}
-                      {spanLabel(p.job.span!)}
-                      {/* A dry hire says who moves it and when (user flows of 24 November 2026, gap 2). */}
-                      {hireHandover(p.job) && ` · ${hireHandover(p.job)!.out}`}
-                    </p>
-                  </div>
-                  <div className="side">
-                    <small className={`flag ${p.out >= p.need ? 'ok' : ''}`}>
-                      {p.out} of {p.need} out
-                    </small>
-                  </div>
-                </a>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-      <Tiles all={tiles(view, today, me, can)} keys={TILES_FOR.warehouse} scope="warehouse" clear="Nothing back late, broken or due a test." />
-      <KitChart view={view} today={today} />
-      {stillOut.length > 0 && (
-        <section className="card">
-          {/* Stock's name for the same list (audit, 5 November 2026, finding 79), and the count's own list (ADR 0109). */}
-          <Heading icon="warehouse">{listHeading(STANDING_HEADINGS['still-out'], stillOut.length)}</Heading>
-          <ul className="job-list">
-            {splitStillOut(stillOut).recent.map((k) => (
-              <StillOutRow key={k.job.id} k={k} />
-            ))}
-          </ul>
-          <LongOverdue view={view} kits={splitStillOut(stillOut).long} />
-        </section>
-      )}
+      {/* On a desk the bench's work and what's wrong down the left, what goes out and how much down the right. */}
+      <Board
+        cards={[
+          ['tasks', 'left', <WarehouseTasks view={view} today={today} me={me} />],
+          [
+            'going',
+            'right',
+            <section className="card">
+              <Heading icon="van">Going out{out.length > 0 ? ` (${out.length})` : ''}</Heading>
+              {out.length === 0 ? (
+                <Empty>No confirmed job needs kit in the next seven days.</Empty>
+              ) : (
+                <ul className="job-list">
+                  {out.map((p) => (
+                    <li key={p.job.id}>
+                      <a className="job-row" href={`#jobs/${p.job.id}/pick`}>
+                        <div>
+                          <b>{p.job.name}</b>
+                          <p>
+                            {word(p.job.span!.start)}
+                            {spanLabel(p.job.span!)}
+                            {/* A dry hire says who moves it and when (user flows of 24 November 2026, gap 2). */}
+                            {hireHandover(p.job) && ` · ${hireHandover(p.job)!.out}`}
+                          </p>
+                        </div>
+                        <div className="side">
+                          <small className={`flag ${p.out >= p.need ? 'ok' : ''}`}>
+                            {p.out} of {p.need} out
+                          </small>
+                        </div>
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>,
+          ],
+          [
+            'tiles',
+            'left',
+            <Tiles all={tiles(view, today, me, can)} keys={TILES_FOR.warehouse} scope="warehouse" clear="Nothing back late, broken or due a test." />,
+          ],
+          ['kit', 'right', <KitChart view={view} today={today} />],
+          [
+            'still-out',
+            'left',
+            stillOut.length > 0 && (
+              <section className="card">
+                {/* Stock's name for the same list (audit, 5 November 2026, finding 79), and the count's own list (ADR 0109). */}
+                <Heading icon="warehouse">{listHeading(STANDING_HEADINGS['still-out'], stillOut.length)}</Heading>
+                <ul className="job-list">
+                  {splitStillOut(stillOut).recent.map((k) => (
+                    <StillOutRow key={k.job.id} k={k} />
+                  ))}
+                </ul>
+                <LongOverdue view={view} kits={splitStillOut(stillOut).long} />
+              </section>
+            ),
+          ],
+        ]}
+      />
     </>
   )
 }
@@ -878,55 +990,101 @@ function ForMe({ view, today, me, onPick }: { view: View; today: string; me: Per
   const drives = drivesOf(view.vehicles, me.id, today)
   return (
     <>
-      {/* Today first, where a person looks first; leave after (audit, 5 November 2026, finding 97). */}
-      <YourDay view={view} today={today} me={me} mine={booked} drives={drives.filter((d) => d.awayFrom <= today && today <= d.awayTo)} />
-      <section className="card">
-        {/* One name and one row for them on Home › Me, their own page and their link (UX sweep, 6 November 2026, move 6); booked and only
-            accepted said apart, as on their own page (audit, 20 October 2026, finding 36): an accepted day can still go to someone else.
-            Only bookings are counted: the glance line under it says the offers, and the strip's name for the card stays on a phone. */}
-        <Heading icon="calendar">Your bookings{booked.length > 0 && !copying ? ` (${workCount(booked, (m) => holdTheDay(m.c.projectId))})` : ''}</Heading>
-        {copying ? (
-          <p className="empty">{STILL_ARRIVING}</p>
-        ) : mine.length === 0 ? (
-          drives.length === 0 && <Empty>No bookings coming up.</Empty>
-        ) : (
-          <>
-            <MyGlance offers={offered.length} next={nextBooking(booked, today, asBooking)} link={link} today={today} />
-            <ul className="job-list">
-              {mine.map(({ c, o, job }) => (
-                <li key={o.id}>
-                  {/* An offer is answered on the job's page in the app by staff (ADR 0111), otherwise on their own page (audit, 20 October
-                      2026, finding 35), so its row opens there. */}
-                  <BookingRow c={c} o={o} today={today} href={jobHref(c)} link={link} {...(answers && c.projectId ? { answerAt: jobHref(c) } : {})} {...(job ? { job } : {})} hold={holdTheDay(c.projectId)} />
-                </li>
-              ))}
-            </ul>
-          </>
-        )}
-        {!copying && <DriveRows drives={drives} today={today} />}
-      </section>
-      {/* Only with something in it: an empty chart said nothing Your bookings hadn't (finding 97). */}
-      {weeks.some((w) => w.parts.some((n) => n > 0)) && (
-        <Chart title="Your weeks" icon="calendar" series={DAYS} columns={weeks} format={(n) => plural(n, 'day')} empty="No days booked in the next eight weeks." />
-      )}
-      {balance && (
-        <section className="card">
-          <Heading icon="leave">Your leave</Heading>
-          {copying ? (
-            <p className="empty">{STILL_ARRIVING}</p>
-          ) : (
-            <p>
-              {leaveDaysLabel(balance.annual.left)} of annual leave left this year, {leaveDaysLabel(balance.lieu.left)} in lieu to take.
-              {/* A day in lieu waiting is said beside the requests, as Leave shows it (audit, 20 October 2026, finding 70). */}
-              {awaiting(waiting.length, balance.lieu.waitingToApprove)}
-            </p>
-          )}
-          <a className="button" href="#crew/leave">
-            Open leave
-          </a>
-        </section>
-      )}
-      {approver && <Tiles all={tiles(view, today, me, can)} keys={TILES_FOR.me} scope="me" title="Waiting on you" clear="No time off waiting on you." grouped={false} />}
+      {/* Today first, where a person looks first; leave after (audit, 5 November 2026, finding 97). On a desk their day and weeks down
+          the left, their bookings and leave down the right. */}
+      <Board
+        cards={[
+          ['day', 'left', <YourDay view={view} today={today} me={me} mine={booked} drives={drives.filter((d) => d.awayFrom <= today && today <= d.awayTo)} />],
+          [
+            'bookings',
+            'right',
+            <section className="card">
+              {/* One name and one row for them on Home › Me, their own page and their link (UX sweep, 6 November 2026, move 6); booked and only
+                  accepted said apart, as on their own page (audit, 20 October 2026, finding 36): an accepted day can still go to someone else.
+                  Only bookings are counted: the glance line under it says the offers, and the strip's name for the card stays on a phone. */}
+              <Heading icon="calendar">Your bookings{booked.length > 0 && !copying ? ` (${workCount(booked, (m) => holdTheDay(m.c.projectId))})` : ''}</Heading>
+              {copying ? (
+                <p className="empty">{STILL_ARRIVING}</p>
+              ) : mine.length === 0 ? (
+                drives.length === 0 && <Empty>No bookings coming up.</Empty>
+              ) : (
+                <>
+                  <MyGlance offers={offered.length} next={nextBooking(booked, today, asBooking)} link={link} today={today} />
+                  <ul className="job-list">
+                    {mine.map(({ c, o, job }) => (
+                      <li key={o.id}>
+                        {/* An offer is answered on the job's page in the app by staff (ADR 0111), otherwise on their own page (audit, 20 October
+                            2026, finding 35), so its row opens there. */}
+                        <BookingRow
+                          c={c}
+                          o={o}
+                          today={today}
+                          href={jobHref(c)}
+                          link={link}
+                          {...(answers && c.projectId ? { answerAt: jobHref(c) } : {})}
+                          {...(job ? { job } : {})}
+                          hold={holdTheDay(c.projectId)}
+                        />
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
+              {!copying && <DriveRows drives={drives} today={today} />}
+            </section>,
+          ],
+          //  Only with something in it: an empty chart said nothing Your bookings hadn't (finding 97).
+          [
+            'weeks',
+            'left',
+            weeks.some((w) => w.parts.some((n) => n > 0)) && (
+              <Chart
+                title="Your weeks"
+                icon="calendar"
+                series={DAYS}
+                columns={weeks}
+                format={(n) => plural(n, 'day')}
+                empty="No days booked in the next eight weeks."
+              />
+            ),
+          ],
+          [
+            'leave',
+            'right',
+            balance && (
+              <section className="card">
+                <Heading icon="leave">Your leave</Heading>
+                {copying ? (
+                  <p className="empty">{STILL_ARRIVING}</p>
+                ) : (
+                  <p>
+                    {leaveDaysLabel(balance.annual.left)} of annual leave left this year, {leaveDaysLabel(balance.lieu.left)} in lieu to take.
+                    {/* A day in lieu waiting is said beside the requests, as Leave shows it (audit, 20 October 2026, finding 70). */}
+                    {awaiting(waiting.length, balance.lieu.waitingToApprove)}
+                  </p>
+                )}
+                <a className="button" href="#crew/leave">
+                  Open leave
+                </a>
+              </section>
+            ),
+          ],
+          [
+            'waiting',
+            'right',
+            approver && (
+              <Tiles
+                all={tiles(view, today, me, can)}
+                keys={TILES_FOR.me}
+                scope="me"
+                title="Waiting on you"
+                clear="No time off waiting on you."
+                grouped={false}
+              />
+            ),
+          ],
+        ]}
+      />
     </>
   )
 }

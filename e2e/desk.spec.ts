@@ -124,3 +124,30 @@ test('on a desk a field stops at a form’s width, and a long list shows its fir
   await every.getByRole('button', { name: 'Show all 22 venues' }).click()
   await expect(every.getByRole('link', { name: new RegExp(`Long Hall ${id}`) })).toHaveCount(22)
 })
+
+test('on a desk Home’s cards stand in two columns that each read down, with no hole beside a short card; under 1100px one column', async ({ browser }) => {
+  // Colly, 15 December 2026: Home on a desk read as the phone's. Its cards zigzagged in pairs as tall as the taller, so Today stood
+  // beside Needs attention with a card's height of nothing under it.
+  const page = await (await browser.newContext({ viewport: deskSize })).newPage()
+  await page.goto('/#home')
+  await expect(page.getByRole('status')).toHaveText('Up to date')
+  const card = (name: string) => page.locator('main section.card').filter({ has: page.getByRole('heading', { name, level: 2 }) }).first()
+  const needs = card('Needs attention')
+  const today = card('Today')
+  const week = card('The week ahead')
+  await expect(needs).toBeVisible()
+  await expect(page.locator('.home-board')).toBeVisible()
+  const [n, t, w] = await Promise.all([needs.boundingBox(), today.boundingBox(), week.boundingBox()])
+  // Today is beside Needs attention, at its top, and the week ahead straight under Today in the same column.
+  expect(Math.abs(n!.y - t!.y)).toBeLessThan(2)
+  expect(t!.x).toBeGreaterThan(n!.x + n!.width)
+  expect(Math.abs(w!.x - t!.x)).toBeLessThan(2)
+  expect(w!.y - (t!.y + t!.height)).toBeLessThan(48)
+
+  // Beside the sidebar under 1100px half the page is too narrow for a chart: one column, in the phone's order.
+  await page.setViewportSize({ width: 1000, height: 900 })
+  await expect(page.locator('.home-board')).toHaveCount(0)
+  const [n2, t2] = await Promise.all([needs.boundingBox(), today.boundingBox()])
+  expect(Math.abs(n2!.x - t2!.x)).toBeLessThan(2)
+  expect(t2!.y).toBeGreaterThan(n2!.y + n2!.height)
+})
