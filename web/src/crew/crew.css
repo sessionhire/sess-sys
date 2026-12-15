@@ -298,7 +298,7 @@ body:has(.foot-dock:not(:empty)) { padding-bottom: calc(68px + 112px + var(--foo
 .crew .more-grid .cert { grid-template-columns: 1fr 1fr 1.2fr; }
 .crew .offer-form .warn-line { grid-column: 1 / -1; }
 .crew .offer-form .over-offered { grid-column: 1 / -1; }
-.crew .call > .warn-line { margin-top: calc(-1 * var(--ds-space-1)); }
+.crew .call > .warn-line, .crew .call > .over-offered { margin-top: calc(-1 * var(--ds-space-1)); }
 /* Running late on a call's line: the warn tone while they're on their way, and quiet once they're there. */
 .crew .late-line { margin: 0; font-size: var(--text-hint); font-weight: 600; color: var(--warn); }
 .crew .late-line.there { color: var(--muted); font-weight: 500; }
