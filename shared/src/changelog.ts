@@ -32,7 +32,7 @@ export const CHANGELOG: readonly Release[] = [
     date: '2026-12-15',
     title: 'More crew on a quote stay on it',
     what: "Raising how many of a crew role a quote charges for no longer brings up The job has changed, whose Update the quote put the job's smaller numbers back over yours. The quote keeps your numbers, and a card says it has more crew than the job asks for, role by role. Add them to the job makes the job ask for as many places as the quote charges for, so they show as still to book; nobody is asked until you offer them. Use the job's numbers puts the job's back on the quote, and Leave as is hides the card until the numbers change again. A job that asks for more crew than its quote is still offered to the quote as before.",
-    prs: [0],
+    prs: [655],
   },
   {
     version: '1.382.0',
