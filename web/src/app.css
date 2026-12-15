@@ -166,7 +166,7 @@ body { margin: 0; background: var(--bg); color: var(--ink); }
 /* A question before something that can't be undone (act.tsx), where the action was: what will happen, in words, and the two ways on. */
 .warn-line { margin: 0; font-size: var(--text-hint); background: var(--warn-soft); color: var(--warn); padding: var(--ds-space-2) var(--ds-space-3); border-radius: var(--radius-control); }
 /* More offered than a call has places (15 December 2026): what happens, and the press that raises the places, on one line where it fits. */
-.over-offered { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-space-2) var(--ds-space-3); }
+.over-offered { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-space-2) var(--ds-space-3); margin: 0; font-size: var(--text-hint); background: var(--warn-soft); color: var(--warn); padding: var(--ds-space-2) var(--ds-space-3); border-radius: var(--radius-control); }
 .over-offered p { margin: 0; flex: 1 1 16rem; }
 /* A link on the amber wash is ink, not brand red, which is under 4.5:1 there in the light theme (audit, 20 October 2026, finding 79). */
 .app .warn-line a, .app .warn-line button.link { color: var(--ink); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }

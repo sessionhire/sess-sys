@@ -497,7 +497,7 @@ export function OverOffered({ call, mayOffer }: { call: CallView; mayOffer: bool
   if (out <= call.needed || !waiting) return null
   const places = Math.min(out, 100)
   return (
-    <div className="warn-line over-offered">
+    <div className="over-offered">
       <p>
         {out} offered for {plural(call.needed, 'place')}: the first {call.needed === 1 ? 'to say yes gets it' : `${call.needed} to say yes get them`}, and the rest are told it's filled.
       </p>
@@ -1085,7 +1085,7 @@ export function OfferForm({ call, crew, onShare }: { call: CallView; crew: CrewV
       {/* Beside the button that was pressed, so a phone sees it without scrolling. */}
       <Refusal error={error} />
       {chosen.length > 0 && offered.size + chosen.length > call.needed && (
-        <div className="warn-line over-offered">
+        <div className="over-offered">
           <p>
           {chosen.length + offered.size} offered for {plural(call.needed, 'place')}: whoever says yes first has it. The rest see it's filled on their link
           {invitesOut ? `, and Google emails anyone invited that it's cancelled${reach.calendar.link?.tell === 'on' ? ', filled by someone else' : ''}` : ''}
