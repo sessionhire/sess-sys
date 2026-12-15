@@ -97,3 +97,11 @@
 .home .housekeeping-fold[open] > summary { margin-bottom: var(--ds-space-2); }
 /* The week's line above the counts: the hint when the week is all right, the warn line when something stops work. */
 .home .verdict { margin: 0; }
+
+/* On a desk a card's own button is as wide as its words, and the department's choice as wide as a department's name (Colly, 15 December
+   2026): a phone's full-width press stretched across half the page read as the phone's layout. */
+@media (min-width: 900px) {
+  .home .card > a.button { justify-self: start; }
+  .home .home-department { justify-self: start; }
+  .home .home-department select { inline-size: 20rem; max-inline-size: 100%; }
+}

@@ -27,7 +27,7 @@ interface Part {
  * Cards straight in the screen, in either column beside each other on a laptop, or in the open tab of a screen in tabs (Admin's
  * Company tab is eight cards: audit, 5 November 2026, finding 50).
  */
-const PARTS = '.app > section.card > h2, .app > .columns > .column > section.card > h2, .app > .split > * > section.card > h2, .app > .tab-part > section.card > h2'
+const PARTS = '.app > section.card > h2, .app > .home-board > .home-column > section.card > h2, .app > .columns > .column > section.card > h2, .app > .split > * > section.card > h2, .app > .tab-part > section.card > h2'
 const FEWEST = 3
 
 function partsIn(app: Element): Part[] {

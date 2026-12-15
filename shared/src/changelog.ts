@@ -28,6 +28,13 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.384.1',
+    date: '2026-12-15',
+    title: 'Home on a computer uses the whole screen',
+    what: "On a computer, Home's Company, Department, Warehouse and Me views now lay their cards out in two columns that each run down on their own, so a short card like Today no longer leaves a big gap beside a long one like Needs attention. On a narrower window beside the sidebar it stays one column, as it was. Open leave and the Department choice are only as wide as their words. Phones are unchanged.",
+    prs: [657],
+  },
+  {
     version: '1.384.0',
     date: '2026-12-15',
     title: 'More people offered than places is plain to see',

@@ -811,10 +811,12 @@ input:not([type='checkbox']):not([type='radio']), select { min-height: 44px; }
 .app .card > p { max-width: 75ch; }
 @media (min-width: 1200px) {
   .menu .places { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
-  /* Home is a glance at everything, so its cards still stand two across in the order they come. */
-  .app.home { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
-  .app.home > :not(.card) { grid-column: 1 / -1; }
 }
+/* Home is a glance at everything, so on a desk its cards stand in two columns, each reading down on its own (HomeScreen's Board),
+   from 1100px, where half the page beside the sidebar still holds a chart. Cards used to zigzag in pairs as tall as the taller,
+   which left holes the height of a card (Colly, 15 December 2026). */
+.home-board { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--section); align-items: start; min-width: 0; }
+.home-board > .home-column { display: grid; gap: var(--section); align-content: start; min-width: 0; }
 
 /*
  * Main and side (Split.tsx): a page says which of its parts is the main thing and which stand beside it. On a phone they read one after the
