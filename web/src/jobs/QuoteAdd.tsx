@@ -482,10 +482,8 @@ export function NewOnJob({ line, kit }: { line: QuoteLine; kit: readonly KitToQu
   )
 }
 
-export function JobChangesCard({ changes, quoteId, onTake, kit = [] }: { changes: JobChanges; quoteId: string; onTake: (next: (ls: LineDraft[]) => LineDraft[]) => void; kit?: readonly KitToQuote[] }) {
-  const { added, gone, changed } = changes
-  const print = JSON.stringify([added.map((l) => l.ref), gone.map((l) => l.id), changed.map((c) => [c.line.id, c.qty])])
-  const storeKey = `sh.quoteLeft.${quoteId}`
+/** What "Leave as is" left, on this device, so a card stays hidden until what it lists changes again. */
+function useLeft(storeKey: string) {
   const [left, setLeft] = useState(() => {
     try {
       return localStorage.getItem(storeKey)
@@ -493,6 +491,88 @@ export function JobChangesCard({ changes, quoteId, onTake, kit = [] }: { changes
       return null
     }
   })
+  const leave = (print: string) => {
+    setLeft(print)
+    try {
+      localStorage.setItem(storeKey, print)
+    } catch {
+      // Only for this visit, then.
+    }
+  }
+  return [left, leave] as const
+}
+
+/**
+ * Crew the quote asks for more of than the job does: most often the office raising the numbers on the quote, which isn't
+ * the job changing. "Update the quote" took the job's numbers back over them (Colly, 15 December 2026), so these are
+ * offered the other way first: the job asks for as many as the quote charges for. Nobody is asked until they're offered.
+ */
+export function MoreCrewCard({ more, quoteId, onTake }: { more: JobChanges['changed']; quoteId: string; onTake: (next: (ls: LineDraft[]) => LineDraft[]) => void }) {
+  const mayCrew = useAccess().can('crew')
+  const { run, error } = useAct()
+  const [busy, setBusy] = useState(false)
+  const print = JSON.stringify(more.map((c) => [c.line.id, c.line.qty, c.qty]))
+  const [left, leave] = useLeft(`sh.quoteMoreCrew.${quoteId}`)
+  if (more.length === 0 || left === print) return null
+  const toJob = async () => {
+    setBusy(true)
+    await run(async () => {
+      for (const c of more) await client.mutate('call.update', { id: c.line.ref!, needed: c.line.qty })
+    })
+    setBusy(false)
+  }
+  const jobsNumbers = () => onTake((ls) => ls.map((l) => {
+    const c = more.find((x) => x.line.id === l.id)
+    return c ? { ...l, qty: String(c.qty) } : l
+  }))
+  return (
+    <section className="job-changes attention" aria-label="More crew on the quote than the job">
+      <p>
+        <b>This quote has more crew than the job asks for.</b>
+      </p>
+      <ul>
+        {more.map((c) => (
+          <li key={c.line.id}>
+            {c.line.what}: {c.line.qty} on the quote, {c.qty} on the job
+          </li>
+        ))}
+      </ul>
+      {mayCrew && <p className="hint">Adding them asks for more places on the job. Nobody is asked until you offer them.</p>}
+      <Refusal error={error} />
+      <div className="actions">
+        {mayCrew && (
+          <button type="button" className="primary" onClick={() => void toJob()} disabled={busy}>
+            Add them to the job
+          </button>
+        )}
+        <button type="button" onClick={jobsNumbers} disabled={busy}>
+          Use the job's numbers
+        </button>
+        <button type="button" className="link quiet" onClick={() => leave(print)}>
+          Leave as is
+        </button>
+      </div>
+    </section>
+  )
+}
+
+/** Crew lines the quote charges for more of than the job's call asks for. */
+export const moreOnQuote = (changed: JobChanges['changed']) => changed.filter((c) => c.line.kind === 'crew' && c.line.ref && c.line.qty > c.qty)
+
+export function JobChangesCard({ changes, quoteId, onTake, kit = [] }: { changes: JobChanges; quoteId: string; onTake: (next: (ls: LineDraft[]) => LineDraft[]) => void; kit?: readonly KitToQuote[] }) {
+  const more = moreOnQuote(changes.changed)
+  return (
+    <>
+      <MoreCrewCard more={more} quoteId={quoteId} onTake={onTake} />
+      <JobChangedCard changes={{ ...changes, changed: changes.changed.filter((c) => !more.includes(c)) }} quoteId={quoteId} onTake={onTake} kit={kit} />
+    </>
+  )
+}
+
+function JobChangedCard({ changes, quoteId, onTake, kit }: { changes: JobChanges; quoteId: string; onTake: (next: (ls: LineDraft[]) => LineDraft[]) => void; kit: readonly KitToQuote[] }) {
+  const { added, gone, changed } = changes
+  const print = JSON.stringify([added.map((l) => l.ref), gone.map((l) => l.id), changed.map((c) => [c.line.id, c.qty])])
+  const [left, leaveAs] = useLeft(`sh.quoteLeft.${quoteId}`)
   if (added.length + gone.length + changed.length === 0 || left === print) return null
   const take = () =>
     onTake((ls) => [
@@ -504,14 +584,7 @@ export function JobChangesCard({ changes, quoteId, onTake, kit = [] }: { changes
         }),
       ...added.map(toDraft),
     ])
-  const leave = () => {
-    setLeft(print)
-    try {
-      localStorage.setItem(storeKey, print)
-    } catch {
-      // Only for this visit, then.
-    }
-  }
+  const leave = () => leaveAs(print)
   return (
     <section className="job-changes attention" aria-label="The job has changed">
       <p>
