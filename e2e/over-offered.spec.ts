@@ -40,4 +40,6 @@ test('a call offered to more people than it has places says so, and its places c
   await over.getByRole('button', { name: 'Make it 3 places' }).click()
   await expect(over).toHaveCount(0)
   await expect(card.getByRole('button', { name: /^3 × Audio Tech/ })).toBeVisible()
+  // Off the list again: Crew's list draws only the groups near the screen, so a call left needing crew moves other tests' calls out of it.
+  await push(request, `${id}-off`, [['call.cancel', { id: `c-${id}` }]])
 })
