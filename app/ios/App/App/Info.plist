@@ -25,6 +25,7 @@
 	<array>
 		<string>server.letissier.ie</string>
 		<string>shserver-production.up.railway.app</string>
+		<string>shdemo.letissier.ie</string>
 	</array>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>

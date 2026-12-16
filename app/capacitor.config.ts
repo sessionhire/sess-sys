@@ -24,7 +24,9 @@ const config: CapacitorConfig = {
   appName: 'Session Hire',
   // Shown only if the app's address can't be reached the first time it opens; after that the web app keeps its own copy.
   webDir: 'www',
-  server: { url, cleartext: false },
+  // The demo copy with made-up data (ADR 0303), which the sign-in screen offers to anyone without an account, Apple's and
+  // Google's reviewers among them. Without it here the shell would send the page out to the phone's browser.
+  server: { url, cleartext: false, allowNavigation: ['shdemo.letissier.ie'] },
   // The app's dark ground (the design system's surface.ground), behind the page until it has drawn, so opening the app
   // goes from the launch screen to the app without a white flash between. The launch screen is the same colour.
   backgroundColor: '#141415',

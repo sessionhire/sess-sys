@@ -26,6 +26,22 @@ export async function styleStatusBar(shown: 'dark' | 'light') {
   }
 }
 
+/**
+ * The demo copy of the app, with made-up data and its own shared passcode (ADR 0303): the way in for Apple's and Google's
+ * reviewers, and for anyone shown the app, without a company account. It is a separate server with its own database and
+ * none of the live app's keys, so nothing done there reaches a real job, person, calendar, mailbox or phone. The app's
+ * shell lets the page go there and back (allowNavigation in capacitor.config.ts, WKAppBoundDomains in the iPhone app's
+ * Info.plist): all three name the same address.
+ */
+export const DEMO_ORIGIN = 'https://shdemo.letissier.ie'
+/** Where the app opens, to come back to from the demo. The same address as the app's shell (capacitor.config.ts). */
+export const APP_ORIGIN = 'https://server.letissier.ie'
+
+/** In the app, on the live copy's sign-in: the demo, one press away. Nothing in a browser, or on the demo itself. */
+export const demoLink = (): string | undefined => (inApp() && location.origin !== DEMO_ORIGIN ? `${DEMO_ORIGIN}/` : undefined)
+/** In the app, on the demo's passcode screen: the way back to the real sign-in. */
+export const leaveDemoLink = (): string | undefined => (inApp() && location.origin === DEMO_ORIGIN ? `${APP_ORIGIN}/` : undefined)
+
 const VERIFIER_KEY = 'sh.app.signin'
 
 /**
