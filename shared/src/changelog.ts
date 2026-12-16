@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.385.0',
+    date: '2026-12-16',
+    title: 'A demo to look round from the phone app',
+    what: "In the iPhone and Android apps, the sign-in screen now offers a demo with made-up jobs, kit and crew to anyone without a Session Hire account, such as Apple's and Google's reviewers. It is a separate copy of the app behind its own passcode, so nothing done there reaches a real job, person, calendar or mailbox. The demo has a way back to the real sign-in. Nothing changes in a browser.",
+    prs: [658],
+    adrs: [303],
+  },
+  {
     version: '1.384.1',
     date: '2026-12-15',
     title: 'Home on a computer uses the whole screen',

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { enterPasscode, signInProblem, signInUrl, useAuth } from './auth.ts'
-import { inApp, ownPage, signInFromApp } from './native.ts'
+import { demoLink, inApp, leaveDemoLink, ownPage, signInFromApp } from './native.ts'
 import { client } from './sync.ts'
 import { ThemeButton } from './ThemeButton.tsx'
 import { Mark } from './Mark.tsx'
@@ -22,6 +22,7 @@ export function SignIn() {
   const [pending, setPending] = useState(() => client.view().pendingCount)
   useEffect(() => client.subscribe((view) => setPending(view.pendingCount)), [])
   const own = ownPage()
+  const demo = demoLink()
   const [online, setOnline] = useState(navigator.onLine)
   useEffect(() => {
     const update = () => setOnline(navigator.onLine)
@@ -81,6 +82,12 @@ export function SignIn() {
                 </a>
               </>
             )}
+            {/* Last and in words: the way in for someone with no account here, such as Apple's and Google's reviewers (ADR 0303). */}
+            {demo && (
+              <p>
+                No Session Hire account? <a href={demo}>Look round the demo</a>, which has made-up jobs, kit and crew.
+              </p>
+            )}
           </>
         )}
         {!online && <p className="hint">No signal right now. Sign in when you're back online.</p>}
@@ -96,6 +103,7 @@ export function SignIn() {
 
 /** A demo copy's way in: one passcode shared with whoever is shown the demo. */
 function PasscodeForm() {
+  const back = leaveDemoLink()
   const [value, setValue] = useState('')
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<string>()
@@ -125,6 +133,12 @@ function PasscodeForm() {
       <button type="submit" className="primary" disabled={busy || !value.trim()}>
         Open the demo
       </button>
+      {/* In the app, the demo was reached from the real sign-in: the way back to it (ADR 0303). */}
+      {back && (
+        <p>
+          <a href={back}>Back to Session Hire sign-in</a>
+        </p>
+      )}
     </form>
   )
 }
