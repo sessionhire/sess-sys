@@ -44,10 +44,12 @@ async function phone(browser: Browser, madeOn?: { id: string; on: string }): Pro
   await page.clock.setFixedTime(now)
   if (madeOn)
     await page.route('**/api/sync/pull**', async (route) => {
-      const response = await route.fetch()
+      // A pull still on its way when the test ends finds the page closed: nothing to answer.
+      const response = await route.fetch().catch(() => null)
+      if (!response) return
       const pulled = (await response.json()) as { changes: { entity: string; id: string; data?: { madeOn?: string } }[] }
       for (const c of pulled.changes) if (c.entity === 'project' && c.id === madeOn.id && c.data) c.data.madeOn = madeOn.on
-      await route.fulfill({ response, json: pulled })
+      await route.fulfill({ response, json: pulled }).catch(() => undefined)
     })
   return page
 }
@@ -57,6 +59,12 @@ const toFollow = (page: Page) => page.getByRole('region', { name: 'To follow up'
 const heading = (page: Page) => toFollow(page).getByRole('heading', { name: /^Ended, not billed/ })
 /** How many the heading says are still to bill. */
 const toBill = async (page: Page) => Number((await heading(page).textContent())!.match(/\((\d+)\)/)![1])
+/** The list in full: from January the other tests' jobs can be in it too, and past eight it folds. */
+const openAll = async (page: Page) => {
+  await expect(heading(page)).toBeVisible()
+  const more = toFollow(page).getByRole('button', { name: /^Show all \d+ jobs$/ })
+  if (await more.isVisible()) await more.click()
+}
 const focused = (page: Page) => page.evaluate(() => document.activeElement?.getAttribute('aria-label'))
 
 test('a job that ended and was never billed waits on Money and Home until the office says why, whatever became of its quote', async ({ browser, request }) => {
@@ -72,6 +80,7 @@ test('a job that ended and was never billed waits on Money and Home until the of
   const page = await phone(browser, { id: `hire-${id}`, on: day(-12) })
   await page.goto('/#jobs/money/follow-up')
   await upToDate(page)
+  await openAll(page)
 
   // Each that's over, the longest first, with what it has to go on: no quote at all, one nobody answered, one the client accepted.
   const rows = toFollow(page).locator('li', { hasText: id }).filter({ hasText: / · ended / })
@@ -121,6 +130,7 @@ test('a job that ended and was never billed waits on Money and Home until the of
   await expect(finished.filter({ hasText: `Rowing club PA ${id}` })).not.toContainText('Not billed yet')
   await expect(finished.filter({ hasText: `New Year ceilidh ${id}` })).not.toContainText('Not billed yet')
   await page.locator('.standing').getByRole('link', { name: /jobs? ended, not billed/ }).click()
+  await openAll(page)
   await expect(rows).toHaveCount(2)
   await expect(toFollow(page)).not.toContainText(`Rowing club PA ${id}`)
 })
@@ -173,6 +183,7 @@ test("the job's own Quote tab asks the same, and marking it invoiced or saying w
   await expect(records.getByRole('button', { name: 'Mark invoiced' })).toBeVisible()
 
   await page.goto('/#jobs/money/follow-up')
+  await openAll(page)
   await expect(toFollow(page)).toContainText(`School fete ${id}`)
   await expect(toFollow(page)).not.toContainText(`Winter gala ${id}`)
   await expect(toFollow(page)).not.toContainText(`Autumn tour ${id}`)
