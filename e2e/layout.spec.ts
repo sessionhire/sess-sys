@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext } from '@playwright/test'
-import { allCalls, askForCrewOn, asked, jobWithPhase } from './ask.ts'
+import { allCalls, askForCrewOn, asked, callsOf, jobWithPhase } from './ask.ts'
 import { fillName, pickRecord } from './names.ts'
 
 /**
@@ -52,7 +52,7 @@ test('on a phone a call is one line that opens on a tap, the picker narrows as y
   await allCalls(office)
 
   // The call is one line under its job and its day, its state beside it and "Offer…" under that; nothing else of it is open.
-  const group = office.locator('.call-group', { hasText: `Layout check ${id}` })
+  const group = await callsOf(office, `Layout check ${id}`)
   await expect(group.getByRole('heading', { name: 'Tue 10 Jun' })).toBeVisible()
   const call = group.getByRole('article', { name: '1 × Audio tech' })
   const line = call.getByRole('button', { name: '1 × Audio tech' })
@@ -237,7 +237,7 @@ test('a call says where it stands at rest, the picker only searches on Enter, an
   await office.getByRole('button', { name: /^Show all \d+ calls? still needing something$/ }).click()
 
   // On the Crew tab the job's own venue heads its calls; the load in says it's at the Yard.
-  const group = office.locator('.call-group', { hasText: job })
+  const group = await callsOf(office, job)
   await expect(group.locator('header')).toContainText(hall)
   await expect(group.locator('header')).not.toContainText(yard)
   await expect(group.getByRole('heading', { name: yard })).toBeVisible()

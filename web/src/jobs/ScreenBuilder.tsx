@@ -168,6 +168,9 @@ function startOf(models: readonly ModelView[], was: ScreenSet | undefined, usual
   return { ...start, ...partsKept({ panel, facts: panel.panel, cols: screen.cols, rows: screen.rows, count: made, stands: screen.stands, backup: screen.backup, hz: screen.hz, bits: screen.bits }, had, models) }
 }
 
+/** A screen's answers in one order, however they were put together, so nothing answered yet reads as that and not as something to keep. */
+const answersOf = (d: ScreenDraft): ScreenDraft => ({ width: d.width, height: d.height, panelId: d.panelId, stands: d.stands, count: d.count, typed: d.typed, picks: d.picks, off: [...d.off], ...showKept(showOf(d)) })
+
 export function ScreenBuilder({ view, days, free, room, was, count: asked, kept, onKeep, onFresh, onDone, onRemove, onClose }: ScreenBuilderProps) {
   const m = view.money
   const models = view.warehouse.models
@@ -202,8 +205,8 @@ export function ScreenBuilder({ view, days, free, room, was, count: asked, kept,
   }, [])
 
   // A new screen's answers are kept as they're typed, so a stray press outside the sheet loses nothing: it opens on them next time.
-  const answers = JSON.stringify({ width, height, panelId, stands, count, typed, picks, off: [...off], ...showKept(show) } satisfies ScreenDraft)
-  const [untouched] = useState(() => JSON.stringify(startOf(models, undefined, usual, asked)))
+  const answers = JSON.stringify(answersOf({ width, height, panelId, stands, count, typed, picks, off: [...off], ...show }))
+  const [untouched] = useState(() => JSON.stringify(answersOf(startOf(models, undefined, usual, asked))))
   useEffect(() => {
     if (!was) onKeep(answers === untouched ? undefined : (JSON.parse(answers) as ScreenDraft))
   }, [answers])

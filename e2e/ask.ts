@@ -1,4 +1,4 @@
-import { expect, type APIRequestContext, type Page } from '@playwright/test'
+import { expect, type APIRequestContext, type Locator, type Page } from '@playwright/test'
 
 /**
  * Crew are asked for from a job only (ADR 0142): a test that wants a call makes a confirmed job with one phase through the
@@ -35,6 +35,20 @@ export async function allCalls(page: Page) {
   await expect(page.getByRole('status')).toHaveText('Up to date')
   const showAll = page.getByRole('button', { name: /^Show all \d+ calls? still needing something$/ })
   if (await showAll.count()) await showAll.click()
+}
+
+/**
+ * One job's calls on Crew › Calls, wheeled down to as a person would: only the jobs near the screen are drawn (ADR 0050), and what
+ * other tests leave on the shared server comes before them. Less than a screen at a time, so none is passed over undrawn.
+ */
+export async function callsOf(page: Page, job: string): Promise<Locator> {
+  const group = page.locator('.call-group', { hasText: job })
+  await expect(async () => {
+    if (await group.count()) return
+    await page.mouse.wheel(0, 700)
+    throw new Error(`${job} isn't drawn yet`)
+  }).toPass({ intervals: [100] })
+  return group
 }
 
 /** Added: the form closes, the page goes to the new call's card and a pop-up says what was added; the top bar's status says it's saved. */

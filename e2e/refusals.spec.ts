@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { allCalls, askForCrewOn, asked, jobWithPhase } from './ask.ts'
+import { allCalls, askForCrewOn, asked, callsOf, jobWithPhase } from './ask.ts'
 import { fillName } from './names.ts'
 
 /**
@@ -102,7 +102,7 @@ test('a price is read as meant, nonsense is refused beside the field, and cancel
   await asked(page)
   // On Crew › Calls the call is one line under its job (audit finding 16); opened, it says its rate.
   await allCalls(page)
-  const call = page.locator('.call-group', { hasText: `Galway Arts ${id}` }).getByRole('article', { name: '1 × Rigger' })
+  const call = (await callsOf(page, `Galway Arts ${id}`)).getByRole('article', { name: '1 × Rigger' })
   await call.getByRole('button', { name: '1 × Rigger' }).click()
   await expect(call).toContainText('€1250')
 

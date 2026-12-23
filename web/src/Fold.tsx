@@ -109,6 +109,28 @@ export function Fold({
 }
 
 /**
+ * Keeps the page where it was as the rest of a list opens (audit, 20 October 2026, finding 97): it opens below what was being
+ * read. Left to itself the browser keeps whatever was under the list on the screen, as a long list's own rows aren't there for it
+ * to hold (windowed.ts), and that carries the page past everything just shown. Call what it gives with the button as it's pressed.
+ */
+export function usePlaceKept(all: boolean): (button: HTMLElement) => void {
+  const was = useRef<{ scroller: HTMLElement | null; top: number } | null>(null)
+  useLayoutEffect(() => {
+    const at = was.current
+    if (!all || !at) return
+    was.current = null
+    const back = () => (at.scroller ? (at.scroller.scrollTop = at.top) : scrollTo(scrollX, at.top))
+    back()
+    const frame = requestAnimationFrame(back)
+    return () => cancelAnimationFrame(frame)
+  }, [all])
+  return (button) => {
+    const scroller = scrollerOf(button)
+    was.current = { scroller, top: scroller ? scroller.scrollTop : scrollY }
+  }
+}
+
+/**
  * The first few of a list, and "Show all 42 products" for the rest; `what`
  * names them. Anything `keep` picks out, such as kit that's short, stays in
  * view wherever it is in the list, so nothing to act on is a tap away.
@@ -132,21 +154,9 @@ export function ShowAll<T>({
   // Back to a list opened in full opens it again, by its name on this step (places.ts).
   const [all, setAll] = useState(() => listOpened(name ?? what))
   const shown = all || items.length <= limit ? items : items.filter((x, i) => i < limit || keep?.(x))
-  // Where the page was when Show all was tapped (audit, 20 October 2026, finding 97): the rest of the list opens below what was
-  // being read. Left to itself the browser keeps whatever was under the list on the screen, which carries the page to the list's end.
-  const was = useRef<{ scroller: HTMLElement | null; top: number } | null>(null)
-  useLayoutEffect(() => {
-    const at = was.current
-    if (!all || !at) return
-    was.current = null
-    const back = () => (at.scroller ? (at.scroller.scrollTop = at.top) : scrollTo(scrollX, at.top))
-    back()
-    const frame = requestAnimationFrame(back)
-    return () => cancelAnimationFrame(frame)
-  }, [all])
+  const keepPlace = usePlaceKept(all)
   const showAll = (button: HTMLElement) => {
-    const scroller = scrollerOf(button)
-    was.current = { scroller, top: scroller ? scroller.scrollTop : scrollY }
+    keepPlace(button)
     openedList(name ?? what)
     setAll(true)
   }

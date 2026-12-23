@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { allCalls, askForCrewOn, asked, jobWithPhase } from './ask.ts'
+import { allCalls, askForCrewOn, asked, callsOf, jobWithPhase } from './ask.ts'
 import { fillName, pickRecord } from './names.ts'
 
 /**
@@ -41,10 +41,9 @@ test('office offers a job, freelancer answers from their link', async ({ browser
   await asked(office)
   // On Crew › Calls with the rest, past the next fortnight, so under Show all.
   await allCalls(office)
-  await expect(office.getByText('Electric Picnic').first()).toBeVisible()
 
   // The call is one line under its job until it's opened, and the picker is behind "Offer…".
-  const call = office.locator('.call-group', { hasText: 'Electric Picnic' }).getByRole('article', { name: '1 × Audio tech' })
+  const call = (await callsOf(office, 'Electric Picnic')).getByRole('article', { name: '1 × Audio tech' })
   await call.getByRole('button', { name: '1 × Audio tech' }).click()
   await call.getByRole('button', { name: 'Offer…' }).click()
   await pickRecord(call, 'Offer to', 'Aoife Byrne')
@@ -73,6 +72,7 @@ test('office offers a job, freelancer answers from their link', async ({ browser
   await expect(prompt).toBeChecked()
   await expect(office.getByRole('status')).toHaveText('Up to date')
   await allCalls(office)
+  await callsOf(office, 'Electric Picnic')
   await call.getByRole('button', { name: '1 × Audio tech' }).click()
   await call.getByRole('button', { name: 'Send' }).click()
   const share = office.getByRole('region', { name: 'Send offer to Aoife Byrne' })

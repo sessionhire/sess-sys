@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { callsOf } from './ask.ts'
 
 /**
  * Jobs end to end (ADR 0007): the office adds a job with its client, venue
@@ -101,7 +102,7 @@ test('a job with its phases and crew, renamed for the crew too', async ({ browse
   // The job's call is past the fortnight Crew needed shows at rest (audit, 20 October 2026, finding 23).
   await office.getByRole('button', { name: /^Show all \d+ calls? still needing something$/ }).click()
   // Grouped by job (audit finding 16): the job's name and Open job on the group, the call as one line under it.
-  const group = office.locator('.call-group', { hasText: renamed })
+  const group = await callsOf(office, renamed)
   await expect(group.locator('header b')).toHaveText(renamed)
   await expect(group.locator('.job', { hasText: '2 × Audio tech' })).toContainText('Build')
   await expect(group.getByRole('link', { name: 'Open job' })).toBeVisible()
