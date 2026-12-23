@@ -7,6 +7,7 @@ import { getDocument, queueFile } from '../documents/store.ts'
 import { getJobPhoto } from '../documents/job-photos.ts'
 import { emit, emitAll, emitRemoved, emitRemovedAll, Refused, type Ctx } from '../kernel.ts'
 import { getAllowanceById, getEntry, getRequest } from '../leave/store.ts'
+import { combineInSettings } from '../office/listed.ts'
 import { getLoadOut } from '../load-outs/store.ts'
 import { getPhase } from '../projects/store.ts'
 import { getSiteTime, siteTimesOf } from '../site-times/store.ts'
@@ -113,6 +114,7 @@ export const mergeHandlers = {
     // Theirs to do (ADR 0286): the tasks the app works out for each person know them by their id.
     await moveTaskIds(ctx, 'person', into.id, ids)
     await movePlaces(ctx, MOVED, into.id, ids)
+    await combineInSettings(ctx, into.id, ids)
 
     // Their links open the one person from now on: a freelancer who saved theirs, or subscribed to its calendar feed, loses nothing.
     const { rows: links } = await tx.query<{ id: string; link_token: string }>('SELECT id, link_token FROM people WHERE id = ANY($1::text[]) ORDER BY id', [ids])

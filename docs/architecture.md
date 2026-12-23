@@ -29,7 +29,7 @@ is in [roadmap.md](roadmap.md).
   that are tested, a clear record of who changed what.
 - **Google Calendar keeps working** during the move, in both directions.
 - **Hands off to Crewbox** for the on-site part.
-- **Irish:** EUR, Irish VAT, GDPR, data held in the EU.
+- **Irish:** EUR, Irish VAT, GDPR, the app's own data held in the EU.
 
 ## Where this beats the off-the-shelf tools
 
@@ -682,8 +682,12 @@ file, is [crewbox-show-pack.md](crewbox-show-pack.md).
   Backups can't be edited, so old copies age out on their own schedule
   (a year and a month at most); a restore applies the list of erasures
   again, so nobody comes back.
-- Data stays in the EU. A processing record and retention rules are written
-  before crew data goes in.
+- The database, the files and the backups are in the EU. Some of the
+  companies the app uses handle details elsewhere, so the privacy page
+  names each one while it's in use, with where
+  ([ADR 0308](adr/0308-the-privacy-page-says-what-is-switched-on.md)).
+  The record of processing and how long things are kept are in
+  [data-protection.md](data-protection.md).
 
 ## Open questions for Session Hire
 

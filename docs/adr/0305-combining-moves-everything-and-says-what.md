@@ -1,7 +1,8 @@
 # ADR 0305: Combining two people, or two jobs, moves everything they had, and says so first
 
 - **Status:** accepted; amended by [ADR 0306](0306-a-job-that-ended-is-asked-about-until-its-billed.md) (what's said of a job's
-  billing is kept only where it's said of every one)
+  billing is kept only where it's said of every one) and [ADR 0308](0308-the-privacy-page-says-what-is-switched-on.md) (lists of
+  people inside a setting change with them)
 - **Date:** 23 December 2026
 - **Asked for by:** Colly, 23 December 2026, choosing the first eight findings of the audit of 22 December 2026 to build.
   This is findings 5 and 6.

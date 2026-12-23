@@ -1312,7 +1312,7 @@ const FIELD_TEXT = `max(${dsText.touch.field.size}px,1rem)`
  * text style. A page with neither stays at the system's sizes.
  */
 const TEXT_SCALE = 'clamp(1,max(env(preferred-text-scale,1),var(--text-asked,1)),1.3)'
-const sized = (px: number) => `calc(${px}px*var(--ts))`
+export const sized = (px: number) => `calc(${px}px*var(--ts))`
 export const TEXT_SIZE_META = '<meta name="text-scale" content="scale">'
 /** Named by its hash in the pages' policy (app.ts), so it is kept exactly as it is here. */
 export const TEXT_SIZE_SCRIPT = `

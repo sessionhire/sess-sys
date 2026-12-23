@@ -5,7 +5,7 @@ import type { Db } from '../db.ts'
 import { APPLICATION_IN_ACTION } from '../history-words.ts'
 import { emit, serverChange } from '../kernel.ts'
 import { officeFor } from '../office/store.ts'
-import { renderJoin, renderPrivacy, type JoinState } from './page.ts'
+import { renderJoin, type JoinState } from './page.ts'
 import { openPayment, sealPayment } from '../crew/payment.ts'
 import { asksPpsn, emailsApplicants, getApplication, takesApplications } from './store.ts'
 
@@ -112,14 +112,6 @@ export function registerJoin(app: FastifyInstance, db: Db, opts: { now?: () => n
   })
 
   app.get('/join/thanks', async (_req, reply) => page(reply, 'thanks'))
-
-  // How we look after people's details (ADR 0193), for anyone, with no sign-in, so the website can link to it.
-  app.get('/privacy', async (_req, reply) =>
-    reply
-      .header('cache-control', 'no-cache')
-      .type('text/html')
-      .send(renderPrivacy(await officeFor(db.reads), await asksPpsn(db.reads)))
-  )
 }
 
 /**

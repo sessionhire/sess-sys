@@ -5,6 +5,7 @@ import { setStartScreen, signOut, useAuth } from './auth.ts'
 import { FeedCard } from './FeedCard.tsx'
 import { askToKeep, useKept } from './kept.ts'
 import { Top } from './jobs/common.tsx'
+import { PrivacyLink } from './PrivacyLink.tsx'
 import { TrophiesCard } from './Trophies.tsx'
 import { forgetRecent } from './recent.ts'
 import { useAccess } from './role.ts'
@@ -127,9 +128,10 @@ export function YouScreen() {
         <p className="hint">
           Device {client.clientId.slice(-6)} · version {APP_VERSION} · {waiting === 0 ? 'nothing waiting to sync' : `${waiting} waiting to sync`}
         </p>
-        {/* What a new version changed, for everyone, not only those with Admin (finding 80). */}
-        <p>
+        {/* What a new version changed, for everyone, not only those with Admin (finding 80), and what the company keeps on them. */}
+        <p className="pages">
           <a href="#admin/changes">What's changed</a>
+          <PrivacyLink />
         </p>
       </section>
     </div>

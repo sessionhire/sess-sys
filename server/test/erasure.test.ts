@@ -13,12 +13,16 @@ import {
   leaveDays,
   MemoryStorage,
   newId,
+  QUOTE_SETTINGS_ID,
   SyncClient,
+  TODO_SETTING_ID,
+  WHATSAPP_SETTING_ID,
   type CommandInput,
   type CommandName,
   type HistoryPage,
   type Mutation,
   type MutationResult,
+  type Setting,
   type Transport,
 } from '@sh/shared'
 import type { FastifyInstance } from 'fastify'
@@ -30,7 +34,9 @@ import type { Db } from '../src/db.ts'
 import { describe as inWords, ERASED_AGAIN_ACTION, ERASED_WHEN_DUE_ACTION } from '../src/history.ts'
 import { DueErasures, eraseWhatIsDue } from '../src/erasure/due.ts'
 import { LIST_KEY } from '../src/erasure/list.ts'
+import { getDamageStatement, getJobBilling, getQuote, getQuoteEmail } from '../src/finance/store.ts'
 import { flashOf, IPHONE, server as signedIn, staff, typedOnly, WINDOWS } from './people.ts'
+import { put } from './places.ts'
 import { scratchDb } from './scratch-db.ts'
 
 // A test restore boots a process and a database of its own, two or three a test: alone these take 10 to 18 s, and with
@@ -929,6 +935,46 @@ describe('erasing a member of staff who signs in', () => {
     expect(made.what).toBe('Cian Murphy asked for annual leave, Mon 3 Mar to Fri 7 Mar (5 days)')
     expect(history.people?.map((p) => p.name)).toEqual(['Colly Hewson', ERASED_NAME])
   })
+
+  it('takes their name and address off what went to clients and what they said of a job, on every device, and keeps the records (ADR 0308)', async () => {
+    // Proves: a quote, its email, a damage statement and how a job was billed stay as the company's, done by "Erased person", and
+    // no copy a device could still be sent has the name, or the address they were copied in on.
+    const { app, db } = await signedIn()
+    const colly = await staff(app, db, 'Colly Hewson', WINDOWS, 'office-c0ffee')
+    const cian = await staff(app, db, 'Cian Murphy', IPHONE, 'phone-c1an00')
+    expect(await colly.send('person.upsert', { id: 's2', name: 'Cian Murphy', kind: 'staff', email: cian.email, phone: null, skills: [], dayRateCents: null, notes: '' })).toMatchObject({ status: 'applied' })
+    const at = '2030-01-05T09:00:00.000Z'
+    const email = { quote_id: 'q1', project_id: 'gala', version: 1, from_address: 'office@example.com', to_addresses: '{client@example.com}', subject: 'Your quote', pdf_base64: '' }
+    await put(db, 's2', [
+      ['projects', { id: 'gala', name: 'Gala', status: 'confirmed' }],
+      ['quotes', { id: 'q1', project_id: 'gala', version: 1, status: 'sent', lines: '[]', stands_by: cian.id, stands_at: at, stands_for: 'as it was' }],
+      ['quote_emails', { ...email, id: 'theirs', sent_by: cian.id, copy_to: cian.email }],
+      ['quote_emails', { ...email, id: 'copied', sent_by: colly.id, cc_addresses: `{${cian.email.toUpperCase()},stores@example.com}` }],
+      ['damage_statements', { project_id: 'gala', vat: true, emailed_at: at, emailed_to: '{client@example.com}', emailed_by: cian.id, sent_otherwise_at: at, sent_otherwise_by: colly.id }],
+      ['damage_emails', { id: 'broken', project_id: 'gala', sent_at: at, sent_by: cian.id, from_address: 'office@example.com', to_addresses: '{client@example.com}', copy_to: cian.email, subject: 'Damage', message: '', gross_cents: 100, vat: true, pdf_base64: '' }],
+      ['job_billing', { project_id: 'gala', how: 'nothing', said_by: cian.id }],
+    ])
+    const read = { quote: ['q1', getQuote], theirs: ['theirs', getQuoteEmail], copied: ['copied', getQuoteEmail], damageStatement: ['gala', getDamageStatement], jobBilling: ['gala', getJobBilling] } as const
+    const entityOf = (k: string) => (k === 'theirs' || k === 'copied' ? 'quoteEmail' : k)
+    // As devices were told it when it happened.
+    for (const [k, [id, get]] of Object.entries(read)) await db.query(`INSERT INTO changes (entity, entity_id, op, data) VALUES ($1, $2, 'put', $3)`, [entityOf(k), id, JSON.stringify(await get(db, id))])
+    expect(await everything(db, 'changes')).toContain('"by": "Cian Murphy"')
+
+    expect(await colly.send('person.archive', { id: 's2', archived: true })).toMatchObject({ status: 'applied' })
+    expect(await colly.send('person.erase', { id: 's2' })).toMatchObject({ status: 'applied' })
+
+    for (const table of ['changes', 'quotes', 'quote_emails', 'damage_statements', 'damage_emails', 'job_billing']) {
+      const text = (await everything(db, table)).toLowerCase()
+      for (const t of ['cian murphy', 'cian@']) expect(text, `${table} still holds "${t}"`).not.toContain(t)
+    }
+    const latest = async (entity: string, id: string) =>
+      (await db.query<{ data: Record<string, unknown> }>(`SELECT data FROM changes WHERE entity = $1 AND entity_id = $2 ORDER BY seq DESC LIMIT 1`, [entity, id])).rows[0]!.data
+    expect(await latest('quote', 'q1')).toMatchObject({ status: 'sent', stands: { by: ERASED_NAME } })
+    expect(await latest('quoteEmail', 'theirs')).toMatchObject({ to: ['client@example.com'], by: ERASED_NAME, copyTo: null })
+    expect(await latest('quoteEmail', 'copied')).toMatchObject({ to: ['client@example.com'], by: 'Colly Hewson', cc: ['stores@example.com'] })
+    expect(await latest('damageStatement', 'gala')).toMatchObject({ emailed: { to: ['client@example.com'], by: ERASED_NAME }, sentOtherwise: { by: 'Colly Hewson' } })
+    expect(await latest('jobBilling', 'gala')).toMatchObject({ how: 'nothing', by: ERASED_NAME })
+  })
 })
 
 describe('their staff account, found by their addresses', () => {
@@ -1046,6 +1092,41 @@ describe('what other people have', () => {
     expect(await link()).toEqual({ tell: 'test', tell_to: ['jo@example.ie'] })
     await ok(app, m('person.erase', { id: 'jo' }))
     expect(await link()).toEqual({ tell: 'off', tell_to: [] })
+  })
+  it("takes them off the settings that list people: copied in on quote emails, a working day of their own, and the numbers WhatsApp is tried on (ADR 0308)", async () => {
+    // Proves: these are lists inside a setting, so no column names anyone, and the history loses their number however it was typed there.
+    const { app, db } = await server()
+    const person = (id: string, name: string, phone: string) => m('person.upsert', { id, name, kind: 'staff', email: null, phone, skills: [], dayRateCents: null, notes: '' })
+    await ok(app, person('dan', 'Dan Byrne', '087 555 0107'), person('jo', 'Jo Kelly', '087 555 0108'))
+    await ok(
+      app,
+      m('quoting.quoteCc', { people: ['dan', 'jo'] }),
+      m('todo.hours', { minutes: 480, people: { dan: 240, jo: 360 } }),
+      m('whatsapp.use', { mode: 'test', testTo: ['+353 87 555 0107', '+353 87 555 0108'] }),
+      m('person.archive', { id: 'dan', archived: true })
+    )
+    await ok(app, m('person.erase', { id: 'dan' }))
+
+    const latest = async (entity: string, id: string) =>
+      (await db.query<{ data: Record<string, unknown> }>(`SELECT data FROM changes WHERE entity = $1 AND entity_id = $2 ORDER BY seq DESC LIMIT 1`, [entity, id])).rows[0]!.data
+    expect(await latest('quoteSettings', QUOTE_SETTINGS_ID)).toMatchObject({ quoteCc: ['jo'] })
+    expect(await latest('setting', TODO_SETTING_ID)).toMatchObject({ workDay: { minutes: 480, people: { jo: 360 } } })
+    expect(await latest('setting', WHATSAPP_SETTING_ID)).toMatchObject({ whatsapp: 'test', whatsappTestTo: ['+353 87 555 0108'] })
+    for (const table of ['people', 'settings', 'changes', 'mutations']) expect(await everything(db, table), table).not.toContain('0107')
+  })
+
+  it("leaves the company's own number on every device, though it's also the number of the person erased", async () => {
+    // Proves: taking their number off earlier copies of the WhatsApp switch goes no further than that setting.
+    const { app, db } = await server()
+    await ok(
+      app,
+      m('office.update', { name: 'Session Hire', phone: '087 555 0107', email: 'office@example.com' }),
+      m('person.upsert', { id: 'dan', name: 'Dan Byrne', kind: 'staff', email: null, phone: '087 555 0107', skills: [], dayRateCents: null, notes: '' }),
+      m('person.archive', { id: 'dan', archived: true }),
+      m('person.erase', { id: 'dan' })
+    )
+    const { rows } = await db.query<{ data: Setting }>(`SELECT data FROM changes WHERE entity = 'setting' AND entity_id = 'office'`)
+    expect(rows.map((r) => r.data.phone)).toEqual(['087 555 0107'])
   })
 })
 

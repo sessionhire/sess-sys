@@ -8,6 +8,7 @@ import {
   nameKeptUntil,
   PERSON_COMMANDS,
   phoneDigits,
+  WHATSAPP_SETTING_ID,
   type CommandName,
   type EntityName,
   type Erasure,
@@ -21,8 +22,10 @@ import { getOffer, getPerson } from '../crew/store.ts'
 import { getTimesheet } from '../crew/timesheets.ts'
 import type { Queryable } from '../db.ts'
 import { queueFilesOf } from '../documents/store.ts'
-import { emit, emitRemoved, type Ctx } from '../kernel.ts'
+import { getDamageStatement, getJobBilling, getQuote, getQuoteEmail } from '../finance/store.ts'
+import { emit, emitAll, emitRemoved, type Ctx } from '../kernel.ts'
 import { getAllowanceById, getEntry, getRequest } from '../leave/store.ts'
+import { forgetInSettings } from '../office/listed.ts'
 
 /**
  * Everywhere a person's details live on the server, and what erasing them
@@ -166,6 +169,20 @@ export const POINTERS: readonly { table: string; column: string }[] = [
   { table: 'load_outs', column: 'by_person' },
   // Who settled what a job used of its consumables (ADR 0285): the job's record.
   { table: 'consumable_uses', column: 'by_person' },
+]
+
+/**
+ * Records of a job's money that say by name whose account did something. The record is the business's and stays; the name on
+ * it is the account's, so it goes when the account's does: from the copies devices hold, and from earlier ones.
+ */
+export const SIGNED: readonly { entity: EntityName; ids: string; read: (q: Queryable, id: string) => Promise<unknown> }[] = [
+  // Who said a sent quote stands though the job has moved (ADR 0307).
+  { entity: 'quote', ids: 'SELECT id FROM quotes WHERE stands_by = $1', read: getQuote },
+  // Who sent the client their quote (ADR 0101), or a damage statement (ADR 0252).
+  { entity: 'quoteEmail', ids: 'SELECT id FROM quote_emails WHERE sent_by = $1', read: getQuoteEmail },
+  { entity: 'damageStatement', ids: 'SELECT project_id AS id FROM damage_statements WHERE $1 IN (emailed_by, sent_otherwise_by)', read: getDamageStatement },
+  // Who said how a job was billed (ADR 0306).
+  { entity: 'jobBilling', ids: 'SELECT project_id AS id FROM job_billing WHERE said_by = $1', read: getJobBilling },
 ]
 
 /** Records of theirs the law asks the business to keep for a time: stripped like STRIPPED while it lasts, then gone like GONE. */
@@ -334,8 +351,9 @@ export async function erasePerson(ctx: Ctx, personId: string, how: EraseHow): Pr
   values.other_emails = JSON.stringify(after.otherEmails ?? [])
   values.certificates = JSON.stringify(after.certificates)
   values.link_token = `erased-${randomBytes(18).toString('base64url')}`
-  // The phones their link remembered, and any code waiting (ADR 0114): secrets of a link that no longer opens.
+  // The phones their link remembered, any code waiting, and when codes and the link were sent (ADR 0114): of a link that no longer opens.
   await tx.query(`DELETE FROM link_devices WHERE person_id = $1`, [personId])
+  await tx.query(`DELETE FROM link_code_events WHERE person_id = $1`, [personId])
   await tx.query(`DELETE FROM link_codes WHERE person_id = $1`, [personId])
   await tx.query(`DELETE FROM link_lost WHERE person_id = $1`, [personId])
   // What went to them on WhatsApp (ADR 0125), with the number it went to.
@@ -355,6 +373,8 @@ export async function erasePerson(ctx: Ctx, personId: string, how: EraseHow): Pr
 
   for (const userId of await accountsOf(tx, details.emails)) await eraseAccount(ctx, userId)
   await forgetTellTo(ctx, details.emails)
+  await forgetCopies(ctx, details.emails)
+  details.phones.push(...(await forgetInSettings(ctx, personId, details.phones)))
   const name = kept === null && before.name !== ERASED_NAME ? before.name : undefined
   for (const id of [personId, ...merged]) await stripHistory(tx, id, records, nameNow, { name: id === personId ? name : undefined, ...details })
   return erasure
@@ -471,6 +491,44 @@ async function eraseAccount(ctx: Ctx, userId: string) {
     ])
     const link = await readLink(tx)
     if (link?.connectedBy === userId) await emit(ctx, 'calendarLink', CALENDAR_LINK_ID, linkEntity(link))
+    // What they sent a client, or said of a job's money, likewise.
+    for (const s of SIGNED) {
+      const ids = await idsOf(tx, s.ids, userId)
+      if (!ids.length) continue
+      await tx.query(`UPDATE changes SET data = replace(data::text, $3, $4)::jsonb WHERE entity = $1 AND entity_id = ANY($2::text[]) AND op = 'put'`, [
+        s.entity,
+        ids,
+        `"by": ${JSON.stringify(was.name)}`,
+        `"by": ${JSON.stringify(ERASED_NAME)}`,
+      ])
+      const now: { id: string; data: unknown }[] = []
+      for (const id of ids) {
+        const data = await s.read(tx, id)
+        if (data) now.push({ id, data })
+      }
+      await emitAll(ctx, s.entity, now)
+    }
+  }
+}
+
+/**
+ * What they had a copy of when it went to a client: a quote (ADR 0101), a damage statement (ADR 0252). What was sent, and to
+ * which client, is the business's record and stays; their address on it goes, from every device too.
+ */
+async function forgetCopies(ctx: Ctx, emails: readonly string[]) {
+  const { tx } = ctx
+  const theirs = (a: string) => `lower(trim(${a})) = ANY($1::text[])`
+  await tx.query(`UPDATE damage_emails SET copy_to = NULL WHERE ${theirs('copy_to')}`, [emails])
+  const { rows } = await tx.query<{ id: string }>(
+    `UPDATE quote_emails SET cc_addresses = ARRAY(SELECT a FROM unnest(cc_addresses) a WHERE NOT ${theirs('a')}), copy_to = CASE WHEN ${theirs('copy_to')} THEN NULL ELSE copy_to END
+      WHERE EXISTS (SELECT 1 FROM unnest(cc_addresses || copy_to) a WHERE ${theirs('a')}) RETURNING id`,
+    [emails]
+  )
+  for (const { id } of rows) {
+    const email = (await getQuoteEmail(tx, id))!
+    // Who had a copy never changes once it's sent, so every copy of the record says the same.
+    await tx.query(`UPDATE changes SET data = data || $2::jsonb WHERE entity = 'quoteEmail' AND entity_id = $1 AND op = 'put'`, [id, JSON.stringify({ copyTo: email.copyTo, cc: email.cc })])
+    await emit(ctx, 'quoteEmail', id, email)
   }
 }
 
@@ -510,8 +568,9 @@ const wholePhone = (phone: string) => `(?<![0-9])${literally(inJson(phone))}(?![
  * appears exactly; as a whole word, so "Al" never touches "Already").
  * Their email and phone go from every stored command and refusal, and
  * from earlier copies of the calendar connection, which named the account
- * it was made with. Their link's device goes from the answers they made
- * on it.
+ * it was made with, and of the WhatsApp switch, which listed who it was
+ * tried on; the company's own details stay, whose number may be one of
+ * its people's. Their link's device goes from the answers they made on it.
  */
 async function stripHistory(
   tx: Queryable,
@@ -550,7 +609,10 @@ async function stripHistory(
         WHERE args::text ~* $1 OR result::text ~* $1`,
       [found]
     )
-    await tx.query(`UPDATE changes SET data = regexp_replace(data::text, $1, '', 'gi')::jsonb WHERE entity = 'calendarLink' AND op = 'put' AND data::text ~* $1`, [found])
+    await tx.query(
+      `UPDATE changes SET data = regexp_replace(data::text, $1, '', 'gi')::jsonb WHERE (entity = 'calendarLink' OR (entity = 'setting' AND entity_id = $2)) AND op = 'put' AND data::text ~* $1`,
+      [found, WHATSAPP_SETTING_ID]
+    )
   }
   await tx.query(`UPDATE mutations SET device = NULL WHERE client_id = ANY($1::text[])`, [[`link:${personId}`, `calendar:${personId}`, `whatsapp:${personId}`]])
 }

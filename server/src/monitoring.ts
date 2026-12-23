@@ -40,6 +40,9 @@ export function errorReportingFromEnv(env: NodeJS.ProcessEnv = process.env): Err
   }
 }
 
+/** Whether reports to this address, a DSN or the host of one, stay in Sentry's EU region (de.sentry.io), which is in Germany. */
+export const reportsStayInEu = (to: string) => /(^|[.@/])de\.sentry\.io([:/]|$)/i.test(to)
+
 /** Switch reporting on for this process. Call once, as early as possible. */
 export function startErrorReporting({ dsn, environment, release }: ErrorReporting) {
   Sentry.init({

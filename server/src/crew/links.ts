@@ -17,7 +17,7 @@ import { reportError } from '../monitoring.ts'
 import { officeFor, timesheetAsking, usesTimesheets } from '../office/store.ts'
 import { getPhase, getProjects } from '../projects/store.ts'
 import { sendFeed, type Feeds } from './feeds.ts'
-import { getLate, lateFor, lateOf } from './late.ts'
+import { getLate, lateFor } from './late.ts'
 import { renderGone, renderPage, type Flash, type Kept, type OnTheDay, type PagePayment, type PageWhatsApp } from './page.ts'
 import { renderNoSheet, renderSheet, sheetFor } from './sheet.ts'
 import { renderWiring, screensOfCall, wiringFor } from './wiring.ts'
@@ -28,6 +28,7 @@ import { getTimesheet, timesheetsFor } from './timesheets.ts'
 import { Refused } from '../kernel.ts'
 import { getOwnCalendar, type OwnCalendars } from './own-calendars.ts'
 import { leaveAheadFor } from '../leave/store.ts'
+import { ownData } from '../privacy/own-data.ts'
 import { getPurchase, openPurchases, purchasesFor } from '../purchases/store.ts'
 import { renderPurchases } from './purchase-page.ts'
 import { renderBroken, type BrokenPage } from './broken-page.ts'
@@ -1102,30 +1103,11 @@ export function registerCrewLinks(app: FastifyInstance, db: Db, onChange: () => 
     return sendFeed(req, reply, token.length >= 16 ? await feeds.byLink(token) : undefined)
   })
 
-  /** Everything held on this person, as the "download your data" promise says. */
+  /** Everything kept with this person's name to it (ADR 0308), as the "Download everything we hold on you" on their page says. */
   app.get('/f/:token/data.json', async (req: Req, reply) => {
     noStore(reply)
     const person = await personByToken(db, req.params.token)
     if (!person) return reply.code(404).send({ error: 'Not found' })
-    const { linkToken: _secret, ...profile } = person
-    return reply.header('content-disposition', 'attachment; filename="session-hire-my-data.json"').send({
-      exportedAt: new Date().toISOString(),
-      profile,
-      daysOff: await awayFor(db, person.id),
-      jobs: await offersFor(db, person.id),
-      timesheets: [...(await timesheetsFor(db, person.id)).values()],
-      runningLate: await lateOf(db, person.id),
-      // The details; each file is on their page (ADR 0029).
-      documents: await documentsOf(db, person.id),
-      // When they're busy, as read from their own calendar (ADR 0044); its address stays out, as their link does.
-      ownCalendar: (await getOwnCalendar(db, person.id)) ?? null,
-      // Their payment details (ADR 0193), masked as on the page, since the link can be passed on: in full, they ask the office.
-      paymentDetails: (await paymentFor(person))?.masked ?? null,
-      // What they asked to be bought, and what they voted for (ADR 0108).
-      purchases: await purchasesFor(db, person.id).then((all) => ({
-        asked: all.filter((r) => r.askedBy === person.id).map(({ askerName: _a, mine: _m, ...r }) => r),
-        votedFor: all.filter((r) => r.mine).map((r) => r.title),
-      })),
-    })
+    return reply.header('content-disposition', 'attachment; filename="session-hire-my-data.json"').send(await ownData(db.reads, person, paymentKeys))
   })
 }
