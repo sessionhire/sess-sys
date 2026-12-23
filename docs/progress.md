@@ -11,6 +11,13 @@ their email, and stays signed in on their own page, the one their link opens
 Checked in a browser with a stand-in for the mailbox, on a phone and a desk, in light and dark. No code has gone through the
 real mailbox. Waiting on Colly: turning it on, and a word on the next step, the phone apps.
 
+## 23 December 2026: a venue in 3D
+
+A venue's Documents keeps a 3D plan ([ADR 0311](adr/0311-a-venue-in-3d.md)): a DXF floor plan, a GLB model or a venue file
+from Pixel Map Maker or Throw Calc, drawn on the page at its real size, and saved to open in those two or, as an MVR, in
+Light. The show pack takes it along when there's signal. Checked in a browser on a phone and a desk with a made-up hall.
+**Waiting on:** a real venue's drawing to try, and Crewbox to read the file.
+
 ## 23 December 2026: what came with kit is listed under it
 
 A job's kit list has a product's accessories indented under it, and a package by its name with its kit under it, as a

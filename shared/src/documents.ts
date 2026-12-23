@@ -43,8 +43,13 @@ export const FILE_TYPES = {
   png: { mime: 'image/png', ext: 'png', label: 'PNG' },
   webp: { mime: 'image/webp', ext: 'webp', label: 'WebP' },
   heic: { mime: 'image/heic', ext: 'heic', label: 'HEIC' },
+  /** A building in 3D (ADR 0311): only ever a venue's 3D plan, never taken by `fileTypeOf`. */
+  venue: { mime: 'application/json', ext: 'venue.json', label: 'venue file' },
 } as const
 export type FileType = keyof typeof FILE_TYPES
+
+/** What a document's file field takes: a PDF or a photo, the types by name too, for phones that pick by them. */
+export const DOCUMENT_ACCEPT = (['pdf', 'jpeg', 'png', 'webp', 'heic'] as const).flatMap((t) => [FILE_TYPES[t].mime, `.${FILE_TYPES[t].ext}`]).concat('.jpeg').join(',')
 
 /** Up to 10 MB: a phone's photo, or a scanned schedule of insurance, with room to spare. */
 export const MAX_FILE_BYTES = 10 * 1024 * 1024

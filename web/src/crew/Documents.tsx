@@ -12,7 +12,7 @@ import {
   documentFileName,
   FILE_HEAD_BYTES,
   FILE_TOO_BIG,
-  FILE_TYPES,
+  DOCUMENT_ACCEPT,
   fileLabel,
   FILES_WAIT,
   fileTypeOf,
@@ -48,7 +48,7 @@ import { useLate } from '../useLate.ts'
 const base = import.meta.env.VITE_API_BASE ?? ''
 
 /** What the file field takes: the types by name too, for phones that pick by them. */
-export const ACCEPT = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp', 'image/heic', ...Object.values(FILE_TYPES).map((t) => `.${t.ext}`), '.jpeg'].join(',')
+export const ACCEPT = DOCUMENT_ACCEPT
 
 /** "Fri 23 Oct 2026": a document's day wants its year. */
 const dateLabel = (d: string) => `${dayLabel(d)} ${d.slice(0, 4)}`

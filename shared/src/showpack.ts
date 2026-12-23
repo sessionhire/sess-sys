@@ -155,6 +155,8 @@ export interface ShowPackInput {
   appVersion: string
   /** The box, when the crew chief knows it: its address on the site's Wi-Fi and the event PIN, for the join QR. Kept in the pack only. */
   box?: { address: string; pin: string } | null
+  /** The 3D plans of the venues on it (ADR 0311), each the venue file as it's kept; none when the device couldn't fetch them. */
+  plans?: readonly { venue: string; text: string }[]
 }
 
 /** The box's join page, from the address typed: "crewbox.local" or "10.0.0.2:8080" becomes http://…/connect. Undefined when it can't be one. */
@@ -197,12 +199,14 @@ export const LIGHTING_COLUMNS = ['Channel', 'Dimmer', 'Universe', 'Address', 'Po
 export interface ShowPackFile {
   path: string
   /** What it is, for the manifest. */
-  kind: 'manifest' | 'readme' | 'event' | 'crew' | 'crew-list' | 'contacts' | 'running-order' | 'running-order-notes' | 'kit' | 'patch' | 'lighting'
+  kind: 'manifest' | 'readme' | 'event' | 'crew' | 'crew-list' | 'contacts' | 'running-order' | 'running-order-notes' | 'kit' | 'patch' | 'lighting' | 'venue-3d'
   text: string
   /** Data rows, for a CSV. */
   rows?: number
   /** An empty template: the app holds no data for it. */
   template?: true
+  /** The venue a 3D plan is of. */
+  venue?: string
 }
 
 /** The pack's files, manifest first, ready to zip. */
@@ -290,6 +294,9 @@ export function showPack(input: ShowPackInput): ShowPackFile[] {
   csv('patch.csv', 'patch', PATCH_COLUMNS, [], true)
   csv('lighting.csv', 'lighting', LIGHTING_COLUMNS, [], true)
 
+  // The building in 3D: the one kind of file a pack may not have.
+  input.plans?.forEach((p, i) => files.push({ path: `venue-${i + 1}.venue.json`, kind: 'venue-3d', text: p.text, venue: p.venue }))
+
   const connect = input.box ? boxConnectUrl(input.box.address) : undefined
   const pin = input.box?.pin.trim() ?? ''
   const first = sheets.find((s) => s.phase.id)?.sheet
@@ -327,7 +334,7 @@ export function showPack(input: ShowPackInput): ShowPackFile[] {
     phases: input.phases.filter((p) => p.id).map((p) => ({ id: p.id, name: p.name, start: p.start, end: p.end })),
     phones: input.phones ? 'crew who have said yes' : "the contact on the day's only",
     joinQr: !!connect,
-    files: files.map((f) => ({ path: f.path, kind: f.kind, ...(f.rows !== undefined ? { rows: f.rows } : {}), ...(f.template ? { template: true } : {}) })),
+    files: files.map((f) => ({ path: f.path, kind: f.kind, ...(f.rows !== undefined ? { rows: f.rows } : {}), ...(f.template ? { template: true } : {}), ...(f.venue ? { venue: f.venue } : {}) })),
   }
   return [{ path: 'manifest.json', kind: 'manifest', text: `${JSON.stringify(manifest, null, 2)}\n` }, ...files]
 }
@@ -417,6 +424,7 @@ function readme(input: ShowPackInput, n: { acts: number; unread: number; connect
     'patch.csv            empty: Session Hire has no patch yet, so these are the columns to fill in',
     'lighting.csv         empty: Session Hire has no lighting rig yet, so these are the columns to fill in',
   ]
+  input.plans?.forEach((p, i) => lines.push(`${`venue-${i + 1}.venue.json`.padEnd(20)} ${p.venue} in 3D, for Pixel Map Maker or Throw Calc`))
   if (n.unread) lines.push('', `${n.unread} ${n.unread === 1 ? 'line' : 'lines'} of the notes had no time at the start, so ${n.unread === 1 ? "it isn't" : "they aren't"} in running-order.csv; running-order.txt has ${n.unread === 1 ? 'it' : 'them'}.`)
   if (!n.connect) lines.push('', "No join QR: type the box's address when making the pack to have one on the crew list.")
   lines.push('', input.phones ? "It has the numbers of crew who have said yes: keep it with the crew chief." : "It has no crew numbers but the contact on the day's.", 'No rates or prices are in it.')

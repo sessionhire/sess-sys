@@ -34,7 +34,7 @@ function versionFile(): Plugin {
 }
 
 /** The files of parts most phones never open, fetched the first time they're shown rather than with the app (finding 65). */
-const ON_FIRST_USE = ['leaflet', 'Map', 'Rack3D', 'Arcade']
+const ON_FIRST_USE = ['leaflet', 'Map', 'three', 'Rack3D', 'venue', 'Venue3D', 'meshopt_decoder.module', 'Arcade']
 
 export default defineConfig({
   define: {
@@ -48,8 +48,11 @@ export default defineConfig({
         // where phones already have them, rather than in the files the app's own code changes. The screens stay in one
         // file: they import each other in loops (jobs, crew, stock and Home), so split by area every file changed with any
         // one of them, and more was downloaded than before (audit finding 14).
+        // The 3D library is on its own for the same reason, and because two parts use it (the rack and a venue in 3D, ADR 0311);
+        // so is the code that reads and draws a venue. The decoder is left out: it starts as it loads, so only when it's needed.
+        // Vite's own loader of such parts goes with React, or it lands in one of them and the app fetches that one at the start.
         manualChunks: (id) =>
-          /[\\/]node_modules[\\/](react|react-dom|scheduler)[\\/]/.test(id) ? 'react' : /[\\/]node_modules[\\/]leaflet[\\/]/.test(id) ? 'leaflet' : undefined,
+          /[\\/]node_modules[\\/](react|react-dom|scheduler)[\\/]|vite[\\/]preload-helper/.test(id) ? 'react' : /[\\/]node_modules[\\/]leaflet[\\/]/.test(id) ? 'leaflet' : /meshopt_decoder/.test(id) ? undefined : /[\\/]node_modules[\\/]three[\\/]/.test(id) ? 'three' : /[\\/]src[\\/]venue[\\/]/.test(id) ? 'venue' : undefined,
       },
     },
   },
@@ -110,7 +113,7 @@ export default defineConfig({
           {
             urlPattern: new RegExp(`/assets/(${ON_FIRST_USE.join('|')})-[^/]+\\.(js|css)$`),
             handler: 'CacheFirst',
-            options: { cacheName: 'on-first-use', expiration: { maxEntries: 12 }, cacheableResponse: { statuses: [200] } },
+            options: { cacheName: 'on-first-use', expiration: { maxEntries: 20 }, cacheableResponse: { statuses: [200] } },
           },
           {
             urlPattern: /^https:\/\/tile\.openstreetmap\.org\//,

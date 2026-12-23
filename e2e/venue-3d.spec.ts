@@ -1,0 +1,161 @@
+import { expect, test, type Page } from '@playwright/test'
+import { unzipSync } from 'fflate'
+import { readFileSync } from 'node:fs'
+
+/**
+ * A venue in 3D (ADR 0311), end to end: the office adds a floor plan as a
+ * DXF on a venue's page and sees the hall stood up at its real size, saves
+ * the file and an MVR of it, and finds it in the show pack, or is told
+ * it's missing with no signal. A DWG and a PDF are refused in words. The
+ * 3D library isn't fetched until then. Uses the made-up data (ADR 0019),
+ * so it starts fresh before and after.
+ */
+
+const fresh = { data: { confirm: 'delete everything' } }
+
+test.beforeEach(async ({ request }) => {
+  expect((await request.post('/api/data/start-fresh', fresh)).ok()).toBe(true)
+  expect((await request.post('/api/data/made-up')).ok()).toBe(true)
+})
+test.afterEach(async ({ request }) => {
+  expect((await request.post('/api/data/start-fresh', fresh)).ok()).toBe(true)
+})
+
+/** A hall 40 m by 24 m drawn in millimetres, with a stage 12 m by 8 m, as CAD writes one. */
+const box = (layer: string, x: number, y: number, w: number, d: number) =>
+  ['0', 'LWPOLYLINE', '8', layer, '90', '4', '70', '1', ...[[x, y], [x + w, y], [x + w, y + d], [x, y + d]].flatMap(([a, b]) => ['10', String(a), '20', String(b)])]
+const DXF = Buffer.from(['0', 'SECTION', '2', 'ENTITIES', ...box('WALLS', 0, 0, 40_000, 24_000), ...box('STAGE', 14_000, 15_000, 12_000, 8_000), '0', 'ENDSEC', '0', 'EOF', ''].join('\n'))
+
+/** A model of one triangle with a picture on it, which the page reads from a blob: address. */
+function glb() {
+  const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGOYmWYMAALOATPI8hgrAAAAAElFTkSuQmCC', 'base64')
+  const at = Buffer.from(new Float32Array([0, 0, 0, 20, 0, 0, 0, 6, -10]).buffer)
+  const uv = Buffer.from(new Float32Array([0, 0, 1, 0, 0, 1]).buffer)
+  const bin = Buffer.concat([at, uv, PNG, Buffer.alloc((4 - (PNG.length % 4)) % 4)])
+  let json = JSON.stringify({
+    asset: { version: '2.0' },
+    scenes: [{ nodes: [0] }],
+    nodes: [{ mesh: 0 }],
+    meshes: [{ primitives: [{ attributes: { POSITION: 0, TEXCOORD_0: 1 }, material: 0 }] }],
+    materials: [{ pbrMetallicRoughness: { baseColorTexture: { index: 0 } } }],
+    textures: [{ source: 0 }],
+    images: [{ bufferView: 2, mimeType: 'image/png' }],
+    accessors: [
+      { bufferView: 0, componentType: 5126, count: 3, type: 'VEC3', min: [0, 0, -10], max: [20, 6, 0] },
+      { bufferView: 1, componentType: 5126, count: 3, type: 'VEC2' },
+    ],
+    bufferViews: [
+      { buffer: 0, byteOffset: 0, byteLength: 36 },
+      { buffer: 0, byteOffset: 36, byteLength: 24 },
+      { buffer: 0, byteOffset: 60, byteLength: PNG.length },
+    ],
+    buffers: [{ byteLength: bin.length }],
+  })
+  json += ' '.repeat((4 - (json.length % 4)) % 4)
+  const u32 = (...n: number[]) => Buffer.from(new Uint32Array(n).buffer)
+  return Buffer.concat([u32(0x46546c67, 2, 28 + json.length + bin.length, json.length, 0x4e4f534a), Buffer.from(json), u32(bin.length, 0x004e4942), bin])
+}
+
+const NAME = 'Northbank Conference Centre'
+
+async function documentsOf(page: Page) {
+  await page.goto('/#jobs/venues')
+  await expect(page.getByRole('status')).toHaveText('Up to date')
+  await page.getByRole('link', { name: new RegExp(`^${NAME}`) }).click()
+  await page.getByRole('tab', { name: 'Documents' }).click()
+  return page.getByRole('region', { name: 'Documents' })
+}
+
+async function add(page: Page, file: { name: string; mimeType: string; buffer: Buffer }) {
+  const form = page.getByRole('form', { name: `Add a file for ${NAME}` })
+  await form.getByLabel('What is it').selectOption('plan-3d')
+  await form.getByLabel('The file').setInputFiles(file)
+  await form.getByRole('button', { name: 'Add file' }).click()
+  return form
+}
+
+test("a venue's floor plan is seen in 3D on its page, and saved for the other apps", async ({ browser }) => {
+  // Proves: none of the 3D code comes with the app; a 3D plan has no crew tick and isn't offered as a link; a DWG and a PDF are refused in words with nothing kept; a DXF is drawn at its real size and looked at from three sides; its file is a venue file with the venue's name and its MVR a zip; Close puts it away.
+  const page = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage()
+  const fetched: string[] = []
+  page.on('request', (r) => fetched.push(r.url()))
+  const threeD = () => fetched.filter((u) => /\/assets\/(three|venue|Venue3D|importVenue)-/.test(u))
+  const docs = await documentsOf(page)
+  expect(threeD()).toEqual([])
+
+  await docs.getByRole('button', { name: 'Add a link' }).click()
+  await expect(docs.getByRole('form', { name: `Add a link for ${NAME}` }).getByLabel('What is it').locator('option', { hasText: '3D plan' })).toHaveCount(0)
+  await docs.getByRole('button', { name: 'Close' }).click()
+
+  await docs.getByRole('button', { name: 'Add a file' }).click()
+  const form = await add(page, { name: 'hall.dwg', mimeType: 'application/octet-stream', buffer: Buffer.from('AC1032') })
+  await expect(form.getByLabel('Crew can see it')).toHaveCount(0)
+  await expect(form.getByRole('alert')).toContainText('save it as a DXF')
+  await add(page, { name: 'hall.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4') })
+  await expect(form.getByRole('alert')).toContainText('Choose a .dxf drawing')
+  await expect(docs.locator('.row.doc', { hasText: '3D plan' })).toHaveCount(0)
+  await add(page, { name: 'hall.dxf', mimeType: 'application/dxf', buffer: DXF })
+  await expect(form.getByText('Added 3D plan.')).toBeVisible()
+  await docs.getByRole('button', { name: 'Close' }).click()
+
+  const row = docs.locator('.row.doc', { hasText: '3D plan' })
+  await expect(row).toContainText(/3D plan · venue file, \d+ KB$|venue file, \d+ KB/)
+  await expect(row).not.toContainText('crew see it')
+  await row.getByRole('button', { name: `See ${NAME}'s 3D plan` }).click()
+  const scene = docs.getByRole('img', { name: new RegExp(`^${NAME} in 3D: 40 m wide, 24 m deep, [\\d.]+ m high`) })
+  await expect(scene.locator('canvas')).toBeVisible()
+  for (const look of ['From above', 'From the audience', 'At an angle']) {
+    await docs.getByRole('button', { name: look }).click()
+    await expect(docs.getByRole('button', { name: look })).toHaveAttribute('aria-pressed', 'true')
+  }
+  expect(threeD().length).toBeGreaterThan(0)
+
+  const saving = page.waitForEvent('download')
+  await row.getByRole('button', { name: `Save the file of ${NAME}'s 3D plan` }).click()
+  const saved = await saving
+  expect(saved.suggestedFilename()).toBe(`${NAME} - 3D plan.venue.json`)
+  expect(JSON.parse(readFileSync((await saved.path())!, 'utf8'))).toMatchObject({ format: 'letissier/venue', version: 1, venue: { name: NAME, kind: 'plan', metresPerUnit: 0.001 } })
+  const making = page.waitForEvent('download')
+  await docs.getByRole('button', { name: 'Save as MVR, for Light' }).click()
+  const mvr = await making
+  expect(mvr.suggestedFilename()).toBe(`${NAME}.mvr`)
+  expect(Object.keys(unzipSync(readFileSync((await mvr.path())!)))).toContain('GeneralSceneDescription.xml')
+
+  await row.getByRole('button', { name: `Close ${NAME}'s 3D plan` }).click()
+  await expect(scene).toHaveCount(0)
+})
+
+test("a model with pictures in it draws under the page's policy, and goes in the show pack when there's signal", async ({ browser, request }) => {
+  // Proves: a GLB with a picture on it is drawn with nothing turned down by the policy and no error; the pack of a job there has the venue file; with the server out of reach the pack is still made and says what it's without.
+  type Row = { entity: string; id: string; data: { name?: string; venueId?: string } }
+  const { changes } = (await (await request.get('/api/sync/pull?after=0')).json()) as { changes: Row[] }
+  const venue = changes.find((c) => c.entity === 'venue' && c.data.name === NAME)!
+  const job = changes.find((c) => c.entity === 'project' && c.data.venueId === venue.id)!
+
+  const context = await browser.newContext({ serviceWorkers: 'block' })
+  const page = await context.newPage()
+  const wrong: string[] = []
+  page.on('console', (m) => m.type() === 'error' && wrong.push(m.text()))
+  page.on('pageerror', (e) => wrong.push(e.message))
+  const docs = await documentsOf(page)
+  await docs.getByRole('button', { name: 'Add a file' }).click()
+  const form = await add(page, { name: 'arena.glb', mimeType: 'model/gltf-binary', buffer: glb() })
+  await expect(form.getByText('Added 3D plan.')).toBeVisible()
+  await docs.getByRole('button', { name: 'Close' }).click()
+  await docs.getByRole('button', { name: `See ${NAME}'s 3D plan` }).click()
+  await expect(docs.getByRole('img', { name: /20 m wide, 10 m deep, 6 m high/ }).locator('canvas')).toBeVisible()
+  expect(wrong).toEqual([])
+
+  await page.goto(`/#jobs/${job.id}/pack`)
+  const pack = page.getByRole('region', { name: 'Show pack' }).last()
+  const getting = page.waitForEvent('download')
+  await pack.getByRole('button', { name: 'Download show pack' }).click()
+  const files = unzipSync(readFileSync((await (await getting).path())!))
+  expect(JSON.parse(Buffer.from(files['venue-1.venue.json']!).toString())).toMatchObject({ format: 'letissier/venue', venue: { kind: 'model' } })
+
+  await page.route('**/api/attachments/*/file', (r) => r.abort())
+  const again = page.waitForEvent('download')
+  await pack.getByRole('button', { name: 'Download show pack' }).click()
+  expect(Object.keys(unzipSync(readFileSync((await (await again).path())!)))).not.toContain('venue-1.venue.json')
+  await expect(pack).toContainText(`without the 3D plan of ${NAME}. It needs signal`)
+})

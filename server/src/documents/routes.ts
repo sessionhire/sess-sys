@@ -22,6 +22,7 @@ import {
   type FileType,
   type Person,
   attachmentDetails,
+  attachmentFileTypeOf,
   itemCertificateDetails,
 } from '@sh/shared'
 import type { FastifyError, FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
@@ -159,9 +160,9 @@ export function registerDocumentRoutes(app: FastifyInstance, { db, files, onChan
       const body = req.body
       if (!Buffer.isBuffer(body) || body.length === 0) return reply.code(400).send({ error: NO_FILE })
       if (body.length > MAX_FILE_BYTES) return reply.code(413).send({ error: FILE_TOO_BIG })
-      const found = fileTypeOf(body.subarray(0, FILE_HEAD_BYTES))
-      if ('refused' in found) return reply.code(415).send({ error: found.refused })
       const q = req.query
+      const found = attachmentFileTypeOf(q.kind, body.subarray(0, FILE_HEAD_BYTES))
+      if ('refused' in found) return reply.code(415).send({ error: found.refused })
       const details = attachmentDetails.safeParse({ id: req.params.id, owner: q.owner, ownerId: q.ownerId, kind: q.kind, title: q.title, link: q.link || null, ...(q.crew === undefined ? {} : { crew: q.crew === '1' }) })
       if (!details.success) return reply.code(400).send({ error: details.error.issues[0]?.message ?? 'Check the details and try again.' })
       try {
