@@ -1,8 +1,10 @@
 import {
   NO_CHARGE,
   agreedCost,
+  behindRows,
   orderNumber,
   changesFromJob,
+  linesBehind,
   reducedCharge,
   dayLabel,
   DEPARTMENT_LABELS,
@@ -109,7 +111,7 @@ import { setDraftSend, takeAskToSend, useQuoteMode, type QuoteAdd, type QuoteMod
 import { serverUrl } from '../server.ts'
 import { useQuotesByEmailKnown } from '../MailboxCard.tsx'
 import { PackageEditor, type PackageStart } from './Packages.tsx'
-import { AddCrew, AddPackage, AddTransport, ACCOMMODATION_ROW, DELIVERY_ROW, DeliveryRow, JobChangesCard, transportWords, TRAVEL_GROUP, TRAVEL_ROW, TravelAndSubsistence } from './QuoteAdd.tsx'
+import { AddCrew, AddPackage, AddTransport, ACCOMMODATION_ROW, DELIVERY_ROW, DeliveryRow, JobChangesCard, transportWords, TRAVEL_GROUP, TRAVEL_ROW, TravelAndSubsistence, useJobChanged } from './QuoteAdd.tsx'
 
 /**
  * A quote while it's a draft (ADR 0042, redrawn in ADR 0100): the lines as
@@ -1101,6 +1103,21 @@ export function Draft({ q, view, job, onPrint }: { q: QuoteView; view: View; job
   // The products in the quote's packages, so kit put on the job from them isn't offered again (ADR 0102).
   const packaged = new Set(lines.flatMap((l) => (l.packageId ? (m.package(l.packageId)?.items ?? []).map((i) => i.modelId) : [])))
   const changes = changesFromJob(asLines, source.kit, source.crew, { product: m.productPrice, role: m.rolePrice, crew: (c) => reducedCharge(c.phase, m.rolePrice(c.role, c.grade), m.quoting), rate: m.productRate }, newId, packaged)
+  // And the lines that still have the days the job had when they were put on (ADR 0307): it's said at the top of the quote, and
+  // again before it goes, as the client would read the job's new days over the old ones' price.
+  const jobNow = m.jobNow(job.id, q.forName)
+  const since = useJobChanged(q.id, changes, jobNow ? linesBehind(good, q.forJob, jobNow) : { behind: [], byHand: 0 })
+  const sinceCard = useRef<HTMLElement>(null)
+  if (since.behind.length && !since.left)
+    beforeItGoes.unshift({
+      key: 'days',
+      words: `${plural(behindRows(since.behind).flatMap((r) => r.ids).length, 'line')} still on the job's old days`,
+      look: () => {
+        bring('edit')
+        // Drawn with its side, and gone to once it is: to the middle, as the top of the page is under the quote's totals.
+        requestAnimationFrame(() => sinceCard.current && glideTo(sinceCard.current, { block: 'center', focus: sinceCard.current, mark: sinceCard.current }))
+      },
+    })
   // What the mail asks for since the draft was changed (ADR 0098) is shown against the lines as they read, and taken here as if typed.
   const claude = useClaude(view)
   const asked: AskedLine[] = good.map((l) => ({ id: l.id, kind: l.kind, what: l.what, group: l.group, qty: l.qty, days: l.out ?? l.days, per: l.per ?? 'day', unitCents: l.unitCents, discountPct: l.discountPct ?? 0 }))
@@ -1544,7 +1561,7 @@ export function Draft({ q, view, job, onPrint }: { q: QuoteView; view: View; job
           </div>
         )}
         <div className="quote-edit" hidden={clientSide}>
-        <JobChangesCard changes={changes} quoteId={q.id} onTake={(next) => setLines((ls) => next(ls))} kit={source.kit} />
+        <JobChangesCard since={since} quoteId={q.id} onTake={(next) => setLines((ls) => next(ls))} kit={source.kit} at={sinceCard} />
         {bothChanged.length > 0 && (
           <p className="warn-line both-changed" role="status">
             Someone else changed {bothChanged.length === 1 ? `“${bothChanged[0]}”` : `${bothChanged.length} of the same lines`} while you were on it. Yours is kept, and the rest of their changes are in.{' '}

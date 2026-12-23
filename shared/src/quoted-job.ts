@@ -1,4 +1,4 @@
-import { daysLabel, eachDay } from './crew-days.ts'
+import { dayLabel, daysLabel, eachDay } from './crew-days.ts'
 import { shortHash } from './draft-merge.ts'
 import { byWhen, HANDOVER_LABELS, jobSpan, kindOf, oneLine, spanLabel, venueLabel, type Client, type Handover, type HireTerms, type PaymentTerms, type ProjectKind, type Venue } from './jobs.ts'
 import { daysBy, daysWord, quoteContact, type Quote, type QuoteLine } from './quotes.ts'
@@ -129,16 +129,19 @@ export const jobMark = (j: QuotedJob): string =>
 
 export const MOVE_LABELS: Record<MoveKind, string> = { days: 'Days', venue: 'Venue', client: 'Client', handover: 'Delivery' }
 
-/** The job's days as the office reads them: "Sat 3 Jan", "Sat 3 Jan to Wed 7 Jan (5 days)". */
+/** The job's days as the office reads them: "Sat 3 Jan", "Sat 3 Jan to Wed 7 Jan (5 days)"; far from `today`, their year said once. */
 export function jobDaysWords(j: Pick<QuotedJob, 'phases'>, today?: string): string {
   const span = jobSpan(j.phases)
   if (!span) return 'No dates'
-  return span.start === span.end ? spanLabel(span, today) : `${spanLabel(span, today)} (${daysWord(workDays(j))})`
+  const year = yearOf(span.start) === yearOf(span.end) && dayLabel(span.end, today) !== dayLabel(span.end) ? ` ${yearOf(span.end)}` : undefined
+  const label = year === undefined ? spanLabel(span, today) : `${spanLabel(span)}${year}`
+  return span.start === span.end ? label : `${label} (${daysWord(workDays(j))})`
 }
+const yearOf = (day: string | undefined) => day?.slice(0, 4)
 
 const wordsFor: Record<MoveKind, (j: QuotedJob, today?: string) => string> = {
   days: jobDaysWords,
-  venue: (j) => (j.venue ? venueLabel(j.venue) : 'No venue'),
+  venue: (j) => j.venue?.name ?? 'No venue',
   client: (j) => j.client?.name ?? 'No client',
   handover: (j) => {
     const h = handedOver(j)
@@ -148,11 +151,15 @@ const wordsFor: Record<MoveKind, (j: QuotedJob, today?: string) => string> = {
 
 /** Each thing that moved in words, as the version was sent and as the job is now. */
 export function moveWords(kinds: readonly MoveKind[], was: QuotedJob, now: QuotedJob, today?: string): { kind: MoveKind; label: string; was: string; now: string }[] {
+  // The year is on the days it has now, and on those it had only where that isn't the same one.
+  const oneYear = yearOf(jobSpan(was.phases)?.end) === yearOf(jobSpan(now.phases)?.end)
   return kinds.map((kind) => {
-    const [a, b] = [wordsFor[kind](was, today), wordsFor[kind](now, today)]
-    // The same first and last day, and as many of them, but not the same ones: each is named, or the two would read alike.
-    if (kind === 'days' && a === b) return { kind, label: MOVE_LABELS[kind], was: daysLabel(daysOf(was), today), now: daysLabel(daysOf(now), today) }
-    return { kind, label: MOVE_LABELS[kind], was: a, now: b }
+    const [a, b] = [wordsFor[kind](was, oneYear ? undefined : today), wordsFor[kind](now, today)]
+    const label = MOVE_LABELS[kind]
+    // The two would read alike: the same first and last day but not the same ones between, or two venues of one name.
+    if (kind === 'days' && jobDaysWords(was) === jobDaysWords(now)) return { kind, label, was: daysLabel(daysOf(was), today), now: daysLabel(daysOf(now), today) }
+    if (a === b && kind === 'venue' && was.venue && now.venue) return { kind, label, was: venueLabel(was.venue), now: venueLabel(now.venue) }
+    return { kind, label, was: a, now: b }
   })
 }
 
@@ -191,6 +198,28 @@ export function linesBehind(lines: readonly QuoteLine[], was: QuotedJob | undefi
     else if (lead === line) byHand++
   }
   return { behind, byHand }
+}
+
+/** Lines named one by one, up to this many alike; more are the first two and how many more. */
+const NAMED = 3
+
+/**
+ * The lines behind, those alike as one, for a card to list: "Robe Spiider and 37 more: 5 days on the job, 2 on the quote". The
+ * kit under a package or a rack goes with the line it's under, and is only named where that one isn't behind itself.
+ */
+export function behindRows(behind: readonly LineBehind[]): { key: string; words: string; ids: string[] }[] {
+  const ids = new Set(behind.map((b) => b.line.id))
+  const alike = new Map<string, LineBehind[]>()
+  for (const b of behind) {
+    if (b.line.under && ids.has(b.line.under)) continue
+    const key = `${b.was}>${b.now}`
+    alike.set(key, [...(alike.get(key) ?? []), b])
+  }
+  return [...alike].flatMap(([key, rows]) => {
+    const than = `${daysWord(rows[0]!.now)} on the job, ${rows[0]!.was} on the quote`
+    if (rows.length <= NAMED) return rows.map((b) => ({ key: b.line.id, words: `${b.line.what}: ${than}`, ids: [b.line.id] }))
+    return [{ key, words: `${rows[0]!.line.what}, ${rows[1]!.line.what} and ${rows.length - 2} more: ${than}`, ids: rows.map((b) => b.line.id) }]
+  })
 }
 
 /**

@@ -483,6 +483,16 @@ describe('a worked-out task when its job or its person becomes part of another (
         found.push(`${parts[0]} ${what}`)
       }
     }
-    expect(found.sort()).toEqual(['amend job', 'answered job', 'cert person', 'debrief job', 'debrief person', 'hire job', 'lapsed job', 'short job', 'step job'])
+    expect(found.sort()).toEqual(['amend job', 'answered job', 'cert person', 'debrief job', 'debrief person', 'hire job', 'lapsed job', 'moved job', 'short job', 'step job'])
+  })
+
+  it('is of a kind the server takes a name, a day and a mark for', () => {
+    const source = readFileSync(new URL('../src/sync/todo.ts', import.meta.url), 'utf8')
+    const kinds = [...source.matchAll(/\bid: [`']([a-z]+)/g)].map((m) => m[1]!)
+    expect(kinds.length).toBeGreaterThan(AUTO_TASKS.length / 2)
+    expect(
+      kinds.filter((k) => !(AUTO_TASKS as readonly string[]).includes(k)),
+      'say it in AUTO_TASKS (shared/src/tasks.ts), or it can’t be given to anyone, planned or dismissed',
+    ).toEqual([])
   })
 })

@@ -1,6 +1,7 @@
-import { quotedJob, type JobForQuote, type QuotedJob } from '@sh/shared'
+import { jobMark, jobMoves, quotedJob, type JobForQuote, type QuotedJob } from '@sh/shared'
 import type { Queryable } from '../db.ts'
 import { getClient, getProject, getVenue } from '../projects/store.ts'
+import { getQuote } from './store.ts'
 
 /** The job a version of a quote is for (ADR 0307), read from the job and kept on the version. */
 
@@ -19,6 +20,13 @@ export async function quotedJobNow(q: Queryable, projectId: string, forName?: st
     [projectId]
   )
   return quotedJob({ ...job, client, venue, ...rows[0]! }, forName)
+}
+
+/** Whether the job has moved since a version went, and nobody has said the version stands as it is. */
+export async function jobHasMoved(q: Queryable, quoteId: string): Promise<boolean> {
+  const quote = await getQuote(q, quoteId)
+  const now = quote?.forJob && (await quotedJobNow(q, quote.projectId))
+  return !!now && jobMoves(quote, quote.forJob!, now).length > 0 && quote.stands?.for !== jobMark(now)
 }
 
 /** Keeps the job a version is for with it, and says whether that changed anything. */

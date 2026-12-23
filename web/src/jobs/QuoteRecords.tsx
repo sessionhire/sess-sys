@@ -65,7 +65,7 @@ export async function amendQuote(q: QuoteView): Promise<string> {
 }
 
 /** The quote's own Amend quote, on a version that's gone. */
-export function NewVersion({ q, onMade }: { q: QuoteView; onMade: (id: string) => void }) {
+export function NewVersion({ q, onMade, primary }: { q: QuoteView; onMade: (id: string) => void; primary?: boolean }) {
   const { run, error } = useAct()
   const make = () => {
     let id = ''
@@ -75,7 +75,7 @@ export function NewVersion({ q, onMade }: { q: QuoteView; onMade: (id: string) =
   }
   return (
     <>
-      <button type="button" onClick={make}>
+      <button type="button" className={primary ? 'primary' : undefined} onClick={make}>
         Amend quote
       </button>
       <Refusal error={error} />

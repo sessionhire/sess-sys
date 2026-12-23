@@ -44,7 +44,7 @@ import {
   validUntil,
 } from '../quotes.ts'
 import { mergeDraft } from '../draft-merge.ts'
-import { jobForDraft, jobMark, jobMoves, quotedJob, type MoveKind, type QuotedJob } from '../quoted-job.ts'
+import { jobForDraft, jobMark, jobMoves, moveWords, quotedJob, type MoveKind, type QuotedJob } from '../quoted-job.ts'
 import { atPickWhy, notCharged } from '../kit.ts'
 import { DEPARTMENT_LABELS } from '../stock.ts'
 import { timesheetTotal } from '../timesheets.ts'
@@ -93,6 +93,10 @@ export interface Moved {
   /** The office has said the version stands for the job as it is now. */
   stands: boolean
 }
+
+/** What moved under a version, each in words: "Days: Sat 3 Jan to Wed 7 Jan (5 days), was Sat 3 Jan". */
+export const movedLines = (q: Pick<QuoteView, 'forJob' | 'moved'>, today?: string): string[] =>
+  q.forJob && q.moved ? moveWords(q.moved.what, q.forJob, q.moved.now, today).map((w) => `${w.label}: ${w.now}, was ${w.was}`) : []
 
 /** A freelancer's approved timesheet as a cost, and whether they've been paid. */
 export interface CostRow {
@@ -194,6 +198,8 @@ export interface MoneyView {
   bookedRate(jobId: string, line: { ref: string | null; what: string }): number | undefined
   /** A job's kit and crew, as a new quote is built from them. */
   sourceOf(jobId: string): { kit: KitToQuote[]; crew: CrewToQuote[] }
+  /** The job as a quote sent now would be for it (ADR 0307), with the days of each of its kit lines and crew calls. */
+  jobNow(jobId: string, forName?: string): QuotedJob | undefined
   /** Each job with a quote or a freelancer's cost, soonest first. */
   jobs: JobMoney[]
   job(jobId: string): JobMoney | undefined
@@ -751,6 +757,7 @@ export function moneyView(
     pricePending: (kind, key) => (kind === 'product' ? gone.product.has(key) : kind === 'role' ? gone.role.has(roleKey(key)) : gone.client.has(key)),
     roles: [...roleList.values()].sort((a, b) => a.role.localeCompare(b.role, 'en-IE')),
     sourceOf,
+    jobNow,
     bookedRate: (jobId, line) => {
       const call = line.ref ? jobs.jobs.find((j) => j.id === jobId)?.calls.find((c) => c.id === line.ref) : undefined
       // Those holding a place on it at their own rates (ADR 0167), the places still open at the call's: one rate a day across

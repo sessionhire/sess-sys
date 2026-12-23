@@ -19,7 +19,7 @@ import {
   kindOf,
   VAT_LABELS,
   venueLabel,
-  type JobView,
+  type PrintedJob,
   type LineKind,
   type QuoteLine,
   type QuoteTotals,
@@ -265,7 +265,7 @@ export function Totals({ totals, agreed, lines = [] }: { totals: QuoteTotals; ag
  * side, and the company's letterhead at the foot. The page's own margins carry the page count and leave the browser no
  * room for its address, title and date (QuoteSheetPage).
  */
-export function QuoteSheet({ q, job, office, quoting }: { q: QuoteView; job: JobView; office: View['office']; quoting: QuoteSettings }) {
+export function QuoteSheet({ q, job, office, quoting }: { q: QuoteView; job: PrintedJob; office: View['office']; quoting: QuoteSettings }) {
   const today = irishToday()
   const made = q.sentOn ?? irishToday(new Date(q.savedAt))
   const reach = [office.details?.phone, office.details?.email].filter(Boolean).join(' · ')

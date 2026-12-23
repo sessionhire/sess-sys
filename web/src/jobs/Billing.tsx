@@ -4,7 +4,6 @@ import {
   BILLING_LABELS,
   byLongestOver,
   dayLabel,
-  dsTiming,
   irishToday,
   jobsToBill,
   letterDay,
@@ -19,9 +18,10 @@ import {
   type UnbilledWhy,
   type View,
 } from '@sh/shared'
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { Refusal, useAct } from '../act.tsx'
 import { ShowAll } from '../Fold.tsx'
+import { useGiveWay } from '../giveWay.ts'
 import { Heading, Icon } from '../Icon.tsx'
 import { WAITING_TO_SYNC } from '../StatusPill.tsx'
 import { client } from '../sync.ts'
@@ -106,31 +106,15 @@ function Row({ r, view, onSay }: { r: BillRow; view: View; onSay: () => void }) 
   )
 }
 
-/**
- * Why a job has no invoice here, in one press; or, once said, the way back in the same place. The buttons go with the press, so
- * the focus goes to what took their place, and a second press sooner than a decision could be is not taken: a double-click, or a
- * bounce on a touch screen, would land on the way back and undo what the first had just done.
- */
+/** Why a job has no invoice here, in one press; or, once said, the way back in the same place. */
 function SayBilling({ job, said, back, onSay }: { job: JobView; said: BillingHow | undefined; /** What taking it back is called. */ back: string; onSay?: () => void }) {
   const { run, error } = useAct()
-  const next = useRef<HTMLButtonElement>(null)
-  const pressed = useRef<number | undefined>(undefined)
-  const moves = useRef(false)
-  useEffect(() => {
-    if (!moves.current) return
-    moves.current = false
-    next.current?.focus()
-  }, [said])
-  const say = (how: BillingHow | null) => {
-    const now = performance.now()
-    if (pressed.current !== undefined && now - pressed.current < dsTiming.settle) return
-    pressed.current = now
-    moves.current = true
-    onSay?.()
-    void run(() => client.mutate('billing.said', { projectId: job.id, how })).then((ok) => {
-      if (!ok) moves.current = false
+  const { next, press } = useGiveWay<HTMLButtonElement>(said)
+  const say = (how: BillingHow | null) =>
+    press(() => {
+      onSay?.()
+      return run(() => client.mutate('billing.said', { projectId: job.id, how }))
     })
-  }
   return (
     <div className="say-billing">
       <div className="actions">
