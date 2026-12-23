@@ -31,6 +31,12 @@ const heldTop = () => parseFloat(getComputedStyle(document.documentElement).scro
 /** What stays at the foot (a phone's tabs), as the page's scroll padding says it too. */
 const heldFoot = () => parseFloat(getComputedStyle(document.documentElement).scrollPaddingBottom) || 0
 
+/** Whether all of `el` is on the screen, clear of what stays at its top and its foot. */
+export function inView(el: HTMLElement): boolean {
+  const box = el.getBoundingClientRect()
+  return box.top >= heldTop() && box.bottom <= innerHeight - heldFoot()
+}
+
 type Block = 'start' | 'center' | 'nearest'
 
 /**

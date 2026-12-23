@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import type { Person } from '../src/crew.ts'
 import type { ProjectStatus } from '../src/jobs.ts'
@@ -5,7 +6,7 @@ import type { Entities, EntityName } from '../src/model.ts'
 import type { Change, PullResponse, PushRequest, PushResponse } from '../src/protocol.ts'
 import { stepId } from '../src/steps.ts'
 import { readingFor, readsTaskOf } from '../src/reading.ts'
-import type { Task } from '../src/tasks.ts'
+import { AUTO_TASKS, taskIdFor, type Task } from '../src/tasks.ts'
 import { PLAIN_PRODUCT, type Asset, type Model } from '../src/stock.ts'
 import { MemoryStorage, SyncClient, type Transport } from '../src/sync/client.ts'
 import { kindMinutes, minutesWords } from '../src/task-times.ts'
@@ -462,5 +463,26 @@ describe('the to-do list', () => {
       ]),
     )
     expect(rows.find((r) => r.id === 'fault.old')!.why).toMatch(/^Missing since .+, about €60 to replace\. Find it, or write it off · 3 days late$/)
+  })
+})
+
+describe('a worked-out task when its job or its person becomes part of another (ADR 0305)', () => {
+  it('has its job or person found in its id, whichever kind it is, so whose it was and what was said of it go too', () => {
+    // What makes the ids is read as it's written, so a new kind of task whose id says a job or a person is caught here.
+    const source = readFileSync(new URL('../src/sync/todo.ts', import.meta.url), 'utf8')
+    const made = [...source.matchAll(new RegExp(`\`((?:${AUTO_TASKS.join('|')})\\.[^\`]*)\``, 'g'))].map((m) => m[1]!)
+    const about = { job: /\bjob\??\.id\b|\bjobId\b|\bprojectId\b/, person: /\b(?:person|me)\??\.id\b|\bpersonId\b/ }
+    const found: string[] = []
+    for (const id of made) {
+      const parts = id.split(/\.(?![^{]*\})/)
+      for (const what of ['job', 'person'] as const) {
+        const at = parts.findIndex((p) => about[what].test(p))
+        if (at < 0) continue
+        const say = (who: string) => parts.map((p, i) => (i === at ? who : p.startsWith('$') ? 'other' : p)).join('.')
+        expect(taskIdFor(say('dup'), what, 'dup', 'gala'), `${id}: say in TASK_ABOUT (shared/src/tasks.ts) which part of it is the ${what}`).toBe(say('gala'))
+        found.push(`${parts[0]} ${what}`)
+      }
+    }
+    expect(found.sort()).toEqual(['amend job', 'answered job', 'cert person', 'debrief job', 'debrief person', 'hire job', 'lapsed job', 'short job', 'step job'])
   })
 })

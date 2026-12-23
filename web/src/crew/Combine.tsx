@@ -1,9 +1,10 @@
-import { emailsOf, phoneShown, keptOf, mergedPerson, mergeRefusal, nameKey, otherPhones, plural, samePeople, SAME_BECAUSE_WORDS, type PersonView, type SamePerson, type View } from '@sh/shared'
+import { combiningInvites, emailsOf, phoneShown, keptOf, mergedNotes, mergedPerson, mergeRefusal, nameKey, otherPhones, plural, samePeople, SAME_BECAUSE_WORDS, type PersonView, type SamePerson, type View } from '@sh/shared'
 import { useMemo, useState } from 'react'
-import { Confirm, Refusal, useAct } from '../act.tsx'
+import { Confirm, Refusal, Said, useAct } from '../act.tsx'
 import { Heading } from '../Icon.tsx'
 import { client } from '../sync.ts'
 import { personHref } from './PersonScreen.tsx'
+import { useReach } from './reach.tsx'
 import { SearchField } from '../SearchField.tsx'
 
 /**
@@ -40,7 +41,9 @@ export function whoLine(p: PersonView, offers: number) {
 export function CombineButton({ into, from, onDone }: { into: PersonView | undefined; from: readonly PersonView[]; onDone: (said: string) => void }) {
   const [asking, setAsking] = useState(false)
   const { run, error, refuse } = useAct()
+  const reach = useReach()
   const one = into && from.length ? mergedPerson(into, from) : undefined
+  const invites = asking && one ? combiningInvites(reach, one, from) : ''
   const names = from.map((p) => p.name)
   // Two of the same name are told apart as this one and the other, not "Aoife Byrne part of Aoife Byrne".
   const same = !!into && from.every((p) => nameKey(p.name) === nameKey(into.name))
@@ -65,12 +68,17 @@ export function CombineButton({ into, from, onDone }: { into: PersonView | undef
       {asking && into && one ? (
         <Confirm question={same ? `Combine ${plural(from.length + 1, 'person', 'people')} called ${into.name} into one?` : `Make ${listed} part of ${into.name}, as one person?`} yes="Combine them" no="Not now" onYes={combine} onNo={() => setAsking(false)}>
           <p>
-            Their bookings, offers, timesheets, days off, leave, documents and history become {one.name}'s, and {one.name} is found by{' '}
-            {emailsOf(one).length ? emailsOf(one).join(', ') : 'no email yet'} when bringing in a calendar or signing in. {same ? `${into.name} (${emailsOf(into)[0] ?? into.phone ?? 'no email yet'})'s` : `${into.name}'s`} details are kept, filled
-            in from the others where they have none.{' '}
-            {otherPhones(into, from).length > 0 && `${one.name} keeps ${one.phone}; ${otherPhones(into, from).join(' and ')} ${otherPhones(into, from).length === 1 ? 'goes' : 'go'} into the notes. `}
-            {Listed} {from.length === 1 ? 'is' : 'are'} removed, and their private links open {one.name}'s page. It
-            can't be split again in one go.
+            Their bookings, offers, timesheets, hours on site, days off, leave, documents, tasks and history become {one.name}'s, and {one.name} is found by{' '}
+            {emailsOf(one).length ? emailsOf(one).join(', ') : 'no email yet'} when bringing in a calendar or signing in.
+          </p>
+          <p>
+            {same ? `${into.name} (${emailsOf(into)[0] ?? into.phone ?? 'no email yet'})'s` : `${into.name}'s`} details are kept, filled in from the others where they have none.
+            {otherPhones(into, from).length > 0 && ` ${one.name} keeps ${one.phone}; ${otherPhones(into, from).join(' and ')} ${otherPhones(into, from).length === 1 ? 'goes' : 'go'} into the notes.`}
+            {mergedNotes(into, from).cut && " Their notes are longer together than a person's hold, so the end is cut: keep a copy of them first."}
+          </p>
+          {invites && <p>{invites}</p>}
+          <p>
+            {Listed} {from.length === 1 ? 'is' : 'are'} removed, and their private links open {one.name}'s page. It can't be split again in one go.
           </p>
         </Confirm>
       ) : (
@@ -100,9 +108,9 @@ export function SamePeople({ view, groups }: { view: View; groups: readonly Same
       <ul className="found">
         {said.map((d) => (
           <li key={d.key}>
-            <p className="added" role="status">
+            <Said>
               {d.said} <a href={personHref(d.id)}>Open their page</a>
-            </p>
+            </Said>
           </li>
         ))}
         {groups.map((g) => (
@@ -175,12 +183,7 @@ export function CombineWith({ view, person }: { view: View; person: PersonView }
   const found = wanted.length >= 2 ? others.filter((p) => nameKey([p.name, ...emailsOf(p)].join(' ')).includes(wanted)).slice(0, 8) : []
   const shown = [...new Map([...(suggested?.people ?? []).filter((p) => p.id !== person.id), ...found, ...others.filter((p) => ticked.has(p.id))].map((p) => [p.id, p])).values()]
   const from = others.filter((p) => ticked.has(p.id))
-  if (done)
-    return (
-      <p className="added" role="status">
-        {done}
-      </p>
-    )
+  if (done) return <Said>{done}</Said>
   return (
     <div className="combine">
       <p className="hint">

@@ -1,4 +1,4 @@
-import { departmentInWords, joinedPhaseName, kitDaysOf, loadOutId, stepId, tailOf, type CommandArgs, type JobStep } from '@sh/shared'
+import { departmentInWords, joinedPhaseName, joinedText, JOB_NOTES_LENGTH, kitDaysOf, loadOutId, quotedTwice, stepId, tailOf, type CommandArgs, type JobStep } from '@sh/shared'
 import { dayEntity, readDaysById } from '../calendar/store.ts'
 import { as, movePlaces, type Place } from '../combine.ts'
 import { getConsumableUse } from '../consumables/store.ts'
@@ -24,7 +24,7 @@ import { renameCalls } from './handlers.ts'
 import { getPhases, getProject } from './store.ts'
 
 /**
- * Making one job of several (ADR 0050): a festival the calendar had as a job a department is one job again. Everything on
+ * Making one job of several (ADR 0053): a festival the calendar had as a job a department is one job again. Everything on
  * the others goes onto the one kept, told to devices as it moves, and the others go. Deleting a job takes some of what
  * names it along without a word (its debriefs, its load-out check, what it used), and leaves the rest pointing at a job
  * that isn't there, so everything is moved first. The lists below are every place a job's id is kept (ADR 0305): a new one
@@ -76,9 +76,6 @@ export const JOB_LEFT: Readonly<Record<string, string>> = {
   'job_stops.project_id': 'What Undo puts back in the half minute after a job is cancelled (ADR 0220): a job that is part of another by then is not cancelled any more.',
 }
 
-/** Job notes hold at most this much (ADR 0007). */
-const JOB_NOTES = 4000
-
 export const mergeJobHandlers = {
   async 'project.merge'(ctx: Ctx, a: CommandArgs<'project.merge'>) {
     const into = await getProject(ctx.tx, a.id, true)
@@ -98,7 +95,7 @@ export const mergeJobHandlers = {
     const ids = from.map((j) => j.id)
     const { rows: quoted } = await ctx.tx.query<{ project_id: string }>('SELECT DISTINCT project_id FROM quotes WHERE project_id = ANY($1::text[]) ORDER BY project_id', [[a.id, ...ids]])
     if (quoted.length > 1)
-      throw new Refused({ code: 'conflict', message: `${all.filter((j) => quoted.some((q) => q.project_id === j.id)).map((j) => j.name).join(' and ')} each have a quote. A job has one quote, so make them one by hand.` })
+      throw new Refused({ code: 'conflict', message: quotedTwice(all.filter((j) => quoted.some((q) => q.project_id === j.id)).map((j) => j.name)) })
 
     // Each job's days keep what its name said: EP's "Smirnoff LX" Show is the phase Smirnoff LX, and its calls are for LX.
     const { rows: phaseRows } = await ctx.tx.query<{ id: string; project_id: string; name: string }>(
@@ -117,6 +114,20 @@ export const mergeJobHandlers = {
     const { rows: hours } = await ctx.tx.query<{ id: string }>(
       'SELECT t.id FROM site_times t JOIN offers o ON o.id = t.offer_id JOIN crew_calls c ON c.id = o.call_id WHERE c.project_id = ANY($1::text[]) ORDER BY t.id',
       [ids]
+    )
+
+    const first = <T,>(pick: (j: (typeof all)[number]) => T | null | undefined) => all.map(pick).find((v) => v !== null && v !== undefined) ?? null
+    // The one job is at the first place any of them is, so the days of one that was somewhere else say where they are themselves.
+    const venueId = first((j) => j.venueId)
+    for (const job of all)
+      if (job.venueId && job.venueId !== venueId) await ctx.tx.query('UPDATE phases SET venue_id = $2 WHERE project_id = $1 AND venue_id IS NULL', [job.id, job.venueId])
+    // A call for all of its job is for every phase on its days: on the one job that would be the others' too, with a calendar
+    // invite for each. So one whose days are all in one phase of its own job goes onto that phase.
+    await ctx.tx.query(
+      `UPDATE crew_calls c SET phase_id = ph.id FROM phases ph
+        WHERE c.project_id = ANY($1::text[]) AND c.phase_id IS NULL AND ph.project_id = c.project_id AND ph.start_day <= c.start_day AND c.end_day <= ph.end_day
+          AND NOT EXISTS (SELECT 1 FROM phases o WHERE o.project_id = c.project_id AND o.id <> ph.id AND o.start_day <= c.end_day AND c.start_day <= o.end_day)`,
+      [[a.id, ...ids]]
     )
 
     // Everything on the others becomes this job's, told to devices as it moves: its days first, as the rest is on them.
@@ -143,11 +154,7 @@ export const mergeJobHandlers = {
     await moveCounted(ctx, a.id, ids)
 
     // The notes for the crew and the office notes are each joined with their own kind (ADR 0151), so neither crosses over.
-    const joined = (pick: (j: (typeof all)[number]) => string) => {
-      const text = [...new Set(all.map((j) => pick(j).trim()).filter(Boolean))].join('\n\n')
-      return text.length > JOB_NOTES ? `${text.slice(0, JOB_NOTES - 1)}…` : text
-    }
-    const first = <T,>(pick: (j: (typeof all)[number]) => T | null | undefined) => all.map(pick).find((v) => v !== null && v !== undefined) ?? null
+    const joined = (pick: (j: (typeof all)[number]) => string) => joinedText(all.map(pick), JOB_NOTES_LENGTH).text
     await ctx.tx.query(
       'UPDATE projects SET name = $2, notes = $3, client_id = $4, venue_id = $5, prep_days = $6, return_days = $7, office_notes = $8, cabled = $9, hire = $10 WHERE id = $1',
       [
@@ -155,7 +162,7 @@ export const mergeJobHandlers = {
         a.name,
         joined((j) => j.notes),
         first((j) => j.clientId),
-        first((j) => j.venueId),
+        venueId,
         Math.max(...all.map((j) => kitDaysOf(j).prep)),
         Math.max(...all.map((j) => kitDaysOf(j).back)),
         joined((j) => j.officeNotes ?? ''),

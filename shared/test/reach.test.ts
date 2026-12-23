@@ -5,6 +5,7 @@ import {
   bookingWords,
   callEndingWords,
   askEndingWords,
+  combiningInvites,
   confirmingWords,
   crewAgainWords,
   daysToCancel,
@@ -14,6 +15,7 @@ import {
   invitePlan,
   invitesHeld,
   jobEndingWords,
+  joiningInvites,
   nothingSentLine,
   noWhatsApp,
   offerHeard,
@@ -1173,5 +1175,62 @@ describe('confirming a job its crew were asked to hold the day for (ADR 0168)', 
     ])
     const words = [...toldSentences(panel), confirmingWords(ctx({ days: both }), [aoifes, tommos])].join(' ')
     expect(words).not.toMatch(/on hold|held job/i)
+  })
+})
+
+describe('two people, or several jobs, made one (ADR 0305)', () => {
+  // Someone brought in twice holds each day's invite at the address it went to, so combining them cancels one and sends
+  // another; and a job made part of another takes its name, which is what an invite is called. Both reach people outside the
+  // app, so the question before each says so.
+  const work = { id: 'work', name: 'Aoife Byrne', email: 'aoife@example.com' }
+  const home = { id: 'home', name: 'Aoifebyrne', email: 'aoife@home.example' }
+  const held = days(row(D1, 'home', { offerId: 'o1' }), row(D2, 'home', { offerId: 'o1', response: 'accepted' }), row('2026-11-10', 'home', { offerId: 'o1' }))
+
+  it('says whose invites Google cancels, and where it sends them again', () => {
+    expect(combiningInvites(ctx({ days: held }), work, [home])).toBe(
+      "Google emails aoife@home.example that their 2 days are cancelled, and then invites them again at aoife@example.com: tell Aoife they're still on."
+    )
+    const one = days(row(D1, 'home', { offerId: 'o1' }))
+    expect(combiningInvites(ctx({ days: one, link: link({ problem: 'Google Calendar isn’t answering.' }) }), work, [home])).toBe(
+      "Google emails aoife@home.example that the day is cancelled once the calendar is working again, and then invites them again at aoife@example.com: tell Aoife they're still on."
+    )
+    // The one kept had no address of their own, so both go to the same one.
+    expect(combiningInvites(ctx({ days: one }), { ...work, email: ' Aoife@Home.example' }, [home])).toBe("Google emails Aoife that the day is cancelled, and then invites them again: tell them they're still on.")
+  })
+
+  it('says theirs stay when the one kept holds those days already, and nothing when no invite moves', () => {
+    const both = days(...Object.values(held), row(D1, 'work', { offerId: 'o2' }), row(D2, 'work', { offerId: 'o2' }))
+    expect(combiningInvites(ctx({ days: both }), work, [home])).toBe('Google emails aoife@home.example that their 2 days are cancelled. Their invites at aoife@example.com stay as they are.')
+    expect(combiningInvites(ctx({ days: days(row(D1, 'work', { offerId: 'o2' })) }), work, [home])).toBe('')
+    // One they said No to is taken off without an email, as is any with invites switched off since.
+    expect(combiningInvites(ctx({ days: days(row(D1, 'home', { offerId: 'o1', response: 'declined' })) }), work, [home])).toBe('')
+    expect(combiningInvites(ctx({ days: held, link: link({ invites: false }) }), work, [home])).toBe('')
+  })
+
+  it('invites them once for a day two of the ones going both hold', () => {
+    const third = { id: 'old', name: 'Aoife B', email: 'aoife@old.example' }
+    const both = days(row(D1, 'home', { offerId: 'o1' }), row(D1, 'old', { offerId: 'o3' }))
+    expect(combiningInvites(ctx({ days: both }), work, [home, third])).toBe(
+      "Google emails aoife@home.example that the day is cancelled, and then invites them again at aoife@example.com: tell Aoife they're still on. Google emails aoife@old.example that the day is cancelled. Their invites at aoife@example.com stay as they are."
+    )
+  })
+
+  const lx = { id: 'arts', name: 'Galway Arts - LX', status: 'confirmed' as const }
+  const audio = { id: 'audio', name: 'Galway Arts', status: 'enquiry' as const }
+  const on = (projectId: string) => ({ projectId })
+
+  it("counts who Google emails the one job's name, each once and from today on", () => {
+    const c = ctx({ days: days(row(D1, 'aoife', { offerId: 'o1' }), row(D2, 'aoife', { offerId: 'o1' }), row(D2, 'tommo', { offerId: 'o2' }), row('2026-11-10', 'sean', { offerId: 'o3' }), row(D1, 'dara', { offerId: 'o4', response: 'declined' })) })
+    expect(joiningInvites(c, [lx, audio], { name: 'Galway Arts', status: 'confirmed' })).toBe('Google emails the 2 people invited to these days an updated invite with the new name.')
+    const one = ctx({ days: days(row(D1, 'aoife', { offerId: 'o1' })), link: link({ problem: 'Google Calendar isn’t answering.' }) })
+    expect(joiningInvites(one, [lx, audio], { name: 'Galway Arts', status: 'confirmed' })).toBe('Google emails the person invited to these days an updated invite with the new name once the calendar is working again.')
+  })
+
+  it('says nothing when no title changes, and that one does when only HOLD goes', () => {
+    const c = ctx({ days: days(row(D1, 'aoife', { offerId: 'o1' }, on('audio'))) })
+    // Theirs is called that already, and holds the day as the one job does.
+    expect(joiningInvites(c, [lx, audio], { name: 'Galway Arts', status: 'quoted' })).toBe('')
+    expect(joiningInvites(c, [lx, audio], { name: 'Galway Arts', status: 'confirmed' })).toBe('Google emails the person invited to these days an updated invite.')
+    expect(joiningInvites(ctx({ days: held, link: link({ invites: false }) }), [lx], { name: 'Galway Arts', status: 'confirmed' })).toBe('')
   })
 })

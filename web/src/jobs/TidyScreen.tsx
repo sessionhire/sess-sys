@@ -5,18 +5,23 @@ import {
   fullName,
   samePeople,
   joinedPhaseName,
+  joiningInvites,
+  joiningWords,
   jobsNaming,
+  keptJob,
   namedFromAddress,
   nameKey,
   nameParts,
   newId,
   plural,
+  quotedTwice,
   sameJobs,
   spanLabel,
   tailOf,
   venueGuesses,
   withCapital,
   type JobView,
+  type JoiningWords,
   type NameParts,
   type PersonView,
   type SameJob,
@@ -24,8 +29,9 @@ import {
   type View,
 } from '@sh/shared'
 import { useMemo, useState, type FormEvent } from 'react'
-import { Confirm, Refusal, useAct } from '../act.tsx'
+import { Confirm, Refusal, Said, useAct } from '../act.tsx'
 import { SamePeople } from '../crew/Combine.tsx'
+import { useReach } from '../crew/reach.tsx'
 import { Empty } from '../Empty.tsx'
 import { ShowAll } from '../Fold.tsx'
 import { Heading } from '../Icon.tsx'
@@ -99,8 +105,8 @@ export function TidyScreen({ view }: { view: View }) {
           <Empty>Nothing to tidy: no job or person looks brought in twice, everyone has a name, every phone number is written in full, and no venue or client is waiting to be put on a job.</Empty>
         )}
       </section>
-      {access.can('jobs') && t.same.length > 0 && <SameJobs view={view} groups={t.same} />}
-      {/* Always there for crew, so what it combined stays said once the last pair has gone. */}
+      {/* These two are always there, so what they made one stays said once the last group has gone. */}
+      {access.can('jobs') && <SameJobs view={view} groups={t.same} />}
       {access.can('crew') && <SamePeople view={view} groups={t.twice} />}
       {access.can('crew') && t.people.length > 0 && <Names people={t.people} />}
       {access.can('jobs') && t.venues.length > 0 && <Venues guesses={t.venues} />}
@@ -111,8 +117,15 @@ export function TidyScreen({ view }: { view: View }) {
   )
 }
 
+/** Jobs made one: the job kept, the ones that went onto it, and what's said of it where the group was. */
+type Made = { id: string; from: readonly string[]; start: string; said: string }
+
 /** Jobs a calendar had as several: one group at a time, each made one job with a press and a question. */
 function SameJobs({ view, groups }: { view: View; groups: readonly SameJob[] }) {
+  // The group goes with its jobs, so what was done is said here, in its place (ADR 0305). One the server turns down has its jobs back, and isn't said.
+  const [made, setMade] = useState<readonly Made[]>([])
+  const said = made.filter((m) => !view.jobs.jobs.some((j) => m.from.includes(j.id)))
+  if (!groups.length && !said.length) return null
   return (
     <section className="card" aria-label="The same job, brought in as several">
       <Heading icon="calendar">The same job, brought in as several</Heading>
@@ -123,9 +136,24 @@ function SameJobs({ view, groups }: { view: View; groups: readonly SameJob[] }) 
       <ShowAll items={groups} limit={6} what="groups">
         {(shown) => (
           <ul className="found">
-            {shown.map((g) => (
-              <SameJobGroup key={g.key} view={view} group={g} />
-            ))}
+            {[
+              ...said.map((m) => ({
+                start: m.start,
+                line: (
+                  <li key={`made ${m.from.join(' ')}`}>
+                    <Said>
+                      {m.said} <a href={`#jobs/${encodeURIComponent(m.id)}`}>Open it</a>
+                    </Said>
+                  </li>
+                ),
+              })),
+              ...shown.map((g) => ({
+                start: startOf(g),
+                line: <SameJobGroup key={g.key} view={view} group={g} onMade={(m) => setMade((was) => [...was, { ...m, start: startOf(g) }])} />,
+              })),
+            ]
+              .sort((a, b) => a.start.localeCompare(b.start))
+              .map((x) => x.line)}
           </ul>
         )}
       </ShowAll>
@@ -133,43 +161,38 @@ function SameJobs({ view, groups }: { view: View; groups: readonly SameJob[] }) 
   )
 }
 
-function SameJobGroup({ view, group }: { view: View; group: SameJob }) {
+/** The day a group starts on, which is how the groups are ordered. */
+const startOf = (g: SameJob) => g.jobs[0]!.span!.start
+
+function SameJobGroup({ view, group, onMade }: { view: View; group: SameJob; onMade: (m: Omit<Made, 'start'>) => void }) {
   const [name, setName] = useState(group.name)
   // Sure groups start ticked: the one action is still a press and a question away.
   const [ticked, setTicked] = useState<ReadonlySet<string>>(() => new Set(group.sure ? group.jobs.map((j) => j.id) : []))
   const [asking, setAsking] = useState(false)
-  const [done, setDone] = useState('')
   const { run, error, refuse } = useAct()
-  const chosen = group.jobs.filter((j) => ticked.has(j.id))
-  const quoted = (j: TidyJob) => view.money.quotesOf(j.id).length > 0
-  // The job kept: the one with a quote, or the one already called that, or the first.
-  const into = chosen.find(quoted) ?? chosen.find((j) => nameKey(j.name) === nameKey(name)) ?? chosen[0]
-  const days = chosen.flatMap((j) => {
-    const phases = view.jobs.jobs.find((x) => x.id === j.id)?.phases ?? []
-    return phases.map((p) => joinedPhaseName(p.name, tailOf(j.name, name), j.kind))
-  })
-  const shownDays = [...new Set(days)]
+  const reach = useReach()
+  const chosen = view.jobs.jobs.filter((j) => ticked.has(j.id) && group.jobs.some((g) => g.id === j.id))
+  const quoted = (j: JobView) => view.money.quotesOf(j.id).length > 0
+  const into = keptJob(chosen, name, quoted)
+  const shownDays = [...new Set(chosen.flatMap((j) => j.phases.map((p) => joinedPhaseName(p.name, tailOf(j.name, name), j.kind))))]
 
   const ask = () => {
     if (chosen.length < 2) return refuse('Tick at least two jobs to make them one.')
     if (!name.trim()) return refuse('Give the job a name.')
+    // The server's own rule, so a question that can't end well isn't asked.
+    const both = chosen.filter(quoted)
+    if (both.length > 1) return refuse(quotedTwice(both.map((j) => j.name)))
+    refuse('')
     setAsking(true)
   }
   const merge = () => {
     setAsking(false)
     if (!into) return
     const from = chosen.filter((j) => j.id !== into.id).map((j) => j.id)
-    void run(() => client.mutate('project.merge', { id: into.id, from, name: name.trim() })).then((ok) => ok && setDone(`Made ${plural(chosen.length, 'job')} one: ${name.trim()}.`))
+    const said = `Made ${plural(chosen.length, 'job')} one: ${name.trim()}.`
+    void run(() => client.mutate('project.merge', { id: into.id, from, name: name.trim() })).then((ok) => ok && onMade({ id: into.id, from, said }))
   }
 
-  if (done)
-    return (
-      <li>
-        <p className="added" role="status">
-          {done} <a href={`#jobs/${encodeURIComponent(into?.id ?? '')}`}>Open it</a>
-        </p>
-      </li>
-    )
   return (
     <li className="is-on">
       <label className="kind">
@@ -199,12 +222,9 @@ function SameJobGroup({ view, group }: { view: View; group: SameJob }) {
       </ul>
       {chosen.length >= 2 && <p>Its days: {shownDays.slice(0, 12).join(', ') + (shownDays.length > 12 ? ` and ${shownDays.length - 12} more` : '')}</p>}
       <Refusal error={error} />
-      {asking ? (
+      {asking && into ? (
         <Confirm question={`Make ${plural(chosen.length, 'job')} one job, ${name.trim()}?`} yes="Make it one job" no="Not now" onYes={merge} onNo={() => setAsking(false)}>
-          <p>
-            Their days, crew, kit, vans and notes go onto {into?.name}, which is renamed {name.trim()}; the other {plural(chosen.length - 1, 'job')} {chosen.length === 2 ? 'is' : 'are'}{' '}
-            removed. Anyone booked stays booked. It can't be split again in one go: each day can be moved to a new job by hand.
-          </p>
+          <Joining words={joiningWords(view, into, chosen.filter((j) => j.id !== into.id), name.trim())} invites={joiningInvites(reach, chosen, { name: name.trim(), status: into.status })} />
         </Confirm>
       ) : (
         <div className="actions">
@@ -214,6 +234,31 @@ function SameJobGroup({ view, group }: { view: View; group: SameJob }) {
         </div>
       )}
     </li>
+  )
+}
+
+/** What making them one does (ADR 0305): what goes across from each, what the one job can't keep, who hears of it, and what goes. */
+function Joining({ words, invites }: { words: JoiningWords; invites: string }) {
+  return (
+    <>
+      <p>{words.lead}</p>
+      {words.moves.length > 0 && (
+        <ShowAll items={words.moves} limit={8} what="jobs" name="joining">
+          {(shown) => (
+            <ul>
+              {shown.map((m) => (
+                <li key={m.id}>{m.text}</li>
+              ))}
+            </ul>
+          )}
+        </ShowAll>
+      )}
+      {words.differs.map((d) => (
+        <p key={d}>{d}</p>
+      ))}
+      {invites && <p>{invites}</p>}
+      <p>{words.last}</p>
+    </>
   )
 }
 

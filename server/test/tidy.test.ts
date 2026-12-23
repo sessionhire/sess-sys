@@ -6,7 +6,7 @@ import { pgliteDb, type Db } from '../src/db.ts'
 import { readHistory } from '../src/history.ts'
 
 /**
- * Tidying what came in from the calendars (ADR 0050): a festival the
+ * Tidying what came in from the calendars (ADR 0053): a festival the
  * calendar had as a job a department ("EP - LX", "EP - Audio") made one job,
  * with its days named for what each title said and its crew kept.
  */
@@ -111,6 +111,36 @@ describe('making one job of several', () => {
     expect(await latest<Phase>(app, 'phase', b.phase)).toMatchObject({ name: 'Load in (FLY Travel)' })
     expect(await latest<Phase>(app, 'phase', a.phase)).toMatchObject({ name: 'FLY' })
     expect(await latest<Project>(app, 'project', a.job)).toMatchObject({ notes: 'Rigging from 08:00.\n\nTwo vans.', officeNotes: 'Deposit paid.\n\nClient pays late.', cabled })
+  })
+
+  it('leaves each day where it was, and a call for all of its own job on the days it was for (ADR 0305)', async () => {
+    const { app } = await server()
+    for (const [id, name] of [['vicar', 'Vicar Street'], ['helix', 'The Helix']] as const) ok(await send(app, 'venue.upsert', { id, name, address: '', notes: '' }))
+    const lx = await job(app, 'Tay - LX', '2026-08-20', { venueId: 'vicar' })
+    const audio = await job(app, 'Tay - Audio', '2026-08-20', { venueId: 'helix' })
+    const load = newId()
+    ok(await send(app, 'phase.add', { id: load, projectId: audio.job, name: 'Load out', start: '2026-08-21', end: '2026-08-22', venueId: null, notes: '' }))
+    /** A call for the whole of a job rather than one of its phases. */
+    const whole = async (projectId: string, start: string, end: string) => {
+      const id = newId()
+      const what = { project: 'Tay', phase: '', venue: '', role: 'Driver', callTime: null, needed: 1, dayRateCents: null, details: '', replyBy: null }
+      ok(await send(app, 'call.create', { id, projectId, phaseId: null, start, end, ...what }))
+      return id
+    }
+    const [show, both, theirs] = [await whole(audio.job, '2026-08-20', '2026-08-20'), await whole(audio.job, '2026-08-20', '2026-08-22'), await whole(lx.job, '2026-08-20', '2026-08-20')]
+    ok(await send(app, 'project.merge', { id: lx.job, from: [audio.job], name: 'Tay' }))
+
+    // The one job is at the first's place, so the other's days say where they are themselves; and so do their crew's pages.
+    expect(await latest<Project>(app, 'project', lx.job)).toMatchObject({ venueId: 'vicar' })
+    expect(await latest<Phase>(app, 'phase', lx.phase)).toMatchObject({ venueId: null })
+    expect(await latest<Phase>(app, 'phase', audio.phase)).toMatchObject({ venueId: 'helix' })
+    expect(await latest<Phase>(app, 'phase', load)).toMatchObject({ venueId: 'helix' })
+    expect(await latest<CrewCall>(app, 'crewCall', audio.call)).toMatchObject({ venue: 'The Helix' })
+    // Left for all of the one job, each would be asked for the other's day too, with an invite for it.
+    expect(await latest<CrewCall>(app, 'crewCall', show)).toMatchObject({ phaseId: audio.phase, phase: 'Audio', venue: 'The Helix' })
+    expect(await latest<CrewCall>(app, 'crewCall', theirs)).toMatchObject({ phaseId: lx.phase, phase: 'LX', venue: 'Vicar Street' })
+    // One over two of its own job's phases can only be for the whole.
+    expect(await latest<CrewCall>(app, 'crewCall', both)).toMatchObject({ projectId: lx.job, phaseId: null })
   })
 
   it("won't mix a job made in the app with one brought in from the calendar", async () => {

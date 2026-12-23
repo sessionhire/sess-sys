@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.385.2',
+    date: '2026-12-23',
+    title: 'Combining two people, or two jobs, keeps everything they had',
+    what: "Combining two records of one person used to be turned down if the second had a task, a debrief, hours on site, a load-out check or a count under way. They come across now, with the rest of that person's work. Making several jobs one used to lose the second job's debriefs, its load-out check and what it used up, and left its tasks and emails with no job: they all go onto the one job. The question before each says what goes across from these jobs or this person, what the one can't keep (another client, a job that isn't confirmed yet, notes too long to join) and who Google will email. On a phone, a question like it now opens with all of it on the screen.",
+    prs: [660],
+    adrs: [305, 53, 55],
+  },
+  {
     version: '1.385.1',
     date: '2026-12-23',
     title: 'Two people in the same form no longer undo each other',

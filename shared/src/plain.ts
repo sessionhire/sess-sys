@@ -25,6 +25,15 @@ export function cleanText(s: string): string {
   return s.replace(/[\u000b\u000c\u0085]/g, '\n').replace(/[\u0000-\u0008\u000e-\u001f\u007f-\u009f]|\p{Cs}/gu, '')
 }
 
+/**
+ * What several records say of one thing, as the one made of them says it (ADR 0305): each once, a blank line between, up to
+ * what the box holds. `cut` is that the end didn't fit, which is said before it's done, as it's gone after.
+ */
+export function joinedText(all: readonly string[], max: number): { text: string; cut: boolean } {
+  const whole = [...new Set(all.map((s) => s.trim()).filter(Boolean))].join('\n\n')
+  return whole.length > max ? { text: `${cleanText(whole.slice(0, max - 1))}…`, cut: true } : { text: whole, cut: false }
+}
+
 const upTo = (max: number, what: string) => z.string().max(max, `${what} can be up to ${max.toLocaleString('en-IE')} characters.`)
 
 /**

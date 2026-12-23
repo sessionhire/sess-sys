@@ -1,5 +1,5 @@
 import { calendarDayId, holdTitle, offerOnCalendar, tells, type CalendarDay, type CalendarLink, type OfferOnCalendar } from './calendar.ts'
-import { firstName, LIVE, whatsappWords, type CrewCall, type Offer, type Person, type TellContext } from './crew.ts'
+import { firstName, jobOnHold, LIVE, whatsappWords, type CrewCall, type Offer, type Person, type TellContext } from './crew.ts'
 import { dayLabel, daysLabel, euro } from './crew-days.ts'
 import { STOPPED, type Phase, type Project } from './jobs.ts'
 import { whatsappDigits, type WhatsAppMode } from './office.ts'
@@ -675,6 +675,63 @@ export function jobEndingWords(
   // Each cancellation says why, the job's being cancelled or not going ahead, where their invites tell them what happens next (ADR 0153).
   const why = say.why !== false && on.every((o) => !held.has(o.personId) || toldNext(ctx, o)) ? ' and why' : ''
   return ` Google emails ${who} that ${cancelledDays([...held.values()].map((d) => d.size))} cancelled${why}${onceBack(ctx)}.${andWhatsApp}`
+}
+
+// ---- Before two people, or several jobs, are made one ----
+
+/** Each phase's day, from today on, someone holds an invite for: with `any`, one they said No to as well. */
+function phaseDaysInvited(ctx: Pick<ReachContext, 'calendar' | 'today'>, personId: string, any = false): Map<string, string> {
+  const days = new Map<string, string>()
+  for (const d of Object.values(ctx.calendar.days))
+    if (d.day >= ctx.today && d.guests?.some((g) => g.personId === personId && (any || g.response !== 'declined'))) days.set(calendarDayId(d.phaseId, d.day), d.day)
+  return days
+}
+
+/**
+ * What Google emails someone as the people they were brought in as are combined (ADR 0305), for the question before it. An
+ * invite is to an address, and theirs go to the one they keep from then on: so each held at another is cancelled, and they're
+ * invited afresh, unless the one kept holds that day already. Read by the person as being let go, so the office is asked to
+ * say otherwise. `one` is them as they'll be, and `from` who goes; '' when no invite moves.
+ */
+export function combiningInvites(ctx: Pick<ReachContext, 'calendar' | 'today'>, one: ToldWho, from: readonly ToldWho[]): string {
+  if (ctx.calendar.link?.invites !== true) return ''
+  const has = phaseDaysInvited(ctx, one.id, true)
+  const to = one.email?.trim() ?? ''
+  const said = from.flatMap((p) => {
+    const held = phaseDaysInvited(ctx, p.id)
+    if (!held.size) return []
+    const at = p.email?.trim() ?? ''
+    const same = at.toLowerCase() === to.toLowerCase()
+    const n = new Set(held.values()).size
+    const cancelled = `Google emails ${same || !at ? firstName(one) : at} that ${n === 1 ? 'the day is' : `their ${n} days are`} cancelled${onceBack(ctx)}`
+    const afresh = [...held.keys()].some((k) => !has.has(k))
+    for (const [k, day] of held) has.set(k, day)
+    if (!afresh) return [`${cancelled}. Their invites at ${to} stay as they are.`]
+    return [`${cancelled}, and then invites them again${same ? '' : ` at ${to}`}: tell ${same ? 'them' : firstName(one)} they're still on.`]
+  })
+  return said.join(' ')
+}
+
+/**
+ * How many people Google emails as several jobs are made one (ADR 0305): an invite's title is the job's name, with HOLD while
+ * the client hasn't said yes, and a change of title is emailed to whoever holds it (ADR 0009). '' when it emails nobody.
+ */
+export function joiningInvites(ctx: Pick<ReachContext, 'calendar' | 'today'>, jobs: readonly Pick<Project, 'id' | 'name' | 'status'>[], one: Pick<Project, 'name' | 'status'>): string {
+  if (ctx.calendar.link?.invites !== true) return ''
+  const renamed = new Set(jobs.filter((j) => j.name !== one.name).map((j) => j.id))
+  const held = new Set(jobs.filter((j) => jobOnHold(j.status) !== jobOnHold(one.status)).map((j) => j.id))
+  const people = new Set<string>()
+  let named = false
+  for (const d of Object.values(ctx.calendar.days)) {
+    if (d.day < ctx.today || !(renamed.has(d.projectId) || held.has(d.projectId))) continue
+    for (const g of d.guests ?? []) {
+      if (g.response === 'declined') continue
+      people.add(g.personId)
+      named ||= renamed.has(d.projectId)
+    }
+  }
+  if (!people.size) return ''
+  return `Google emails the ${people.size === 1 ? 'person' : `${people.size} people`} invited to these days an updated invite${named ? ' with the new name' : ''}${onceBack(ctx)}.`
 }
 
 // ---- A Confirm or an Agree that fills the call ----

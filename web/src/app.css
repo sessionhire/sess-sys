@@ -173,6 +173,7 @@ body { margin: 0; background: var(--bg); color: var(--ink); }
 .confirm { display: grid; gap: var(--ds-space-2); }
 .confirm .more { display: grid; gap: var(--ds-space-2); }
 .confirm .more p { margin: 0; }
+.confirm .more ul { margin: 0; padding-left: var(--ds-space-4); display: grid; gap: var(--ds-space-1); }
 .invitees { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--ds-space-2); }
 .invitees li { display: grid; gap: 2px; }
 .invitees .invitee-email, .invitees small { overflow-wrap: anywhere; color: var(--ds-ink-secondary); }

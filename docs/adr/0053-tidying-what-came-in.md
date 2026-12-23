@@ -1,6 +1,7 @@
 # ADR 0053: Tidying what came in from the calendars
 
-- **Status:** accepted
+- **Status:** accepted; amended by [ADR 0305](0305-combining-moves-everything-and-says-what.md) (making jobs one moves
+  everything they had, and the question before it says what)
 - **Date:** 18 October 2026
 - **Asked for by:** Colly, 18 October 2026 ("First two on the still to
   build please": the tidy-ups for the imported data left open by the
