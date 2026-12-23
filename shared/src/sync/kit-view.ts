@@ -182,7 +182,7 @@ export function fromNotes(lines: Map<string, KitLine & { pending: boolean }>, pr
     if (has >= w.qty) continue
     const first = same[0]
     if (first) lines.set(first.id, { ...first, qty: first.qty + w.qty - has, pending: true })
-    else if (!lines.has(w.id)) lines.set(w.id, { id: w.id, projectId, phaseId: w.phaseId, modelId: w.modelId, qty: w.qty, subhireQty: 0, supplier: '', notes: w.notes, pending: true })
+    else if (!lines.has(w.id)) lines.set(w.id, { id: w.id, projectId, phaseId: w.phaseId, modelId: w.modelId, qty: w.qty, subhireQty: 0, supplier: '', notes: w.notes, under: null, package: '', pending: true })
   }
 }
 
