@@ -1,5 +1,6 @@
-import { dsSpace, dsText, LOGO_SVG, TRADING_NAME, TRADES_AS, TRADES_AS_LABELS, APPLICATION_ABOUT_LENGTH, APPLICATION_BASED_LENGTH, APPLICATION_SKILLS_LENGTH, type ApplyField, type ApplyForm, type OfficeDetails } from '@sh/shared'
+import { dsSpace, dsText, LOGO_SVG, TRADES_AS, TRADES_AS_LABELS, APPLICATION_ABOUT_LENGTH, APPLICATION_BASED_LENGTH, APPLICATION_SKILLS_LENGTH, type ApplyField, type ApplyForm, type OfficeDetails } from '@sh/shared'
 import { CONTROL, CSS, dialSelect, fieldError, h, invalid, officeBlock } from '../crew/page.ts'
+import { NOTICE_CSS, privacyNotice } from '../privacy/page.ts'
 
 /**
  * The public Apply page (ADR 0190): someone who'd like work with us says who they are, what they do and how to reach
@@ -21,7 +22,7 @@ const JOIN_CSS = `.trap{position:absolute;left:-10000px;width:1px;height:1px;ove
 .pill button{display:grid;place-items:center;width:34px;height:34px;min-height:0;padding:0;border:0;border-radius:999px;background:transparent;color:var(--muted);font-size:18px;line-height:1}
 .pills-anchor{position:relative}.offers{position:absolute;z-index:2;left:0;right:0;top:calc(100% + ${dsSpace[1]}px);margin:0;padding:${dsSpace[1]}px;list-style:none;max-height:${dsSpace[16] * 4}px;overflow-y:auto;background:var(--panel);border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 24px rgb(0 0 0 / .18)}
 .offers li{padding:${dsSpace[2]}px ${dsSpace[3]}px;min-height:${CONTROL};display:flex;align-items:center;border-radius:6px;cursor:pointer}.offers li[aria-selected=true]{background:var(--wash-hover);outline:2px solid var(--accent);outline-offset:-2px}.offers[hidden]{display:none}
-.privacy-page h2{margin:${dsSpace[6]}px 0 ${dsSpace[2]}px}.privacy-page ul{padding-left:1.2em;display:grid;gap:${dsSpace[2]}px}details.privacy{border:1px solid var(--line);border-radius:12px;padding:${dsSpace[3]}px ${dsSpace[4]}px}details.privacy summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}details.privacy ul{margin:${dsSpace[2]}px 0 0;padding-left:1.2em;display:grid;gap:${dsSpace[2]}px}
+${NOTICE_CSS}
 fieldset.pay{display:grid;gap:${dsSpace[4]}px;margin:0;padding:${dsSpace[4]}px;border:1px solid var(--line);border-radius:12px}fieldset.pay legend{font-weight:700;padding:0 ${dsSpace[1]}px}
 textarea{min-height:${dsSpace[8] * 4}px;resize:vertical}form.apply{display:grid;gap:${dsSpace[4]}px}form.apply .pair{display:grid;gap:${dsSpace[4]}px;grid-template-columns:repeat(auto-fit,minmax(${dsSpace[16] * 3}px,1fr))}`
 
@@ -143,63 +144,6 @@ ${summary}
   <button class="yes">Send my application</button>
 </form>${officeBlock(d.office)}
 <script>${PILLS_SCRIPT}</script>${foot}`
-}
-
-/**
- * What the law asks a person be told when their details are taken (GDPR article 13): who keeps them and how to reach
- * them, why, who sees them, where, for how long, and their rights, with the regulator they can complain to (ADR 0193).
- */
-export function privacyNotice(office: OfficeDetails | null | undefined, payment: boolean | undefined, ppsn = true): string {
-  const numbers = ppsn ? 'PPS number and bank details' : 'bank details'
-  const email = office?.email?.trim()
-  const ask = email ? `email <a href="mailto:${h(email)}">${h(email)}</a>` : 'get in touch with the office'
-  return `<details class="privacy"><summary>How we look after your details</summary>
-    <ul class="small">
-      <li><b>Who keeps them:</b> ${h(TRADING_NAME)}, the company you're applying to. To ask about them, ${ask}.</li>
-      <li><b>Why:</b> to read your application and, if we add you to our crew list, to offer you work${payment ? `, and to pay you${ppsn ? ' and tell Revenue what we paid you where the law asks us to' : ''}` : ''}.</li>
-      <li><b>Who sees them:</b> our directors and office.${payment ? ` Your ${numbers} are kept locked, shown to the office with most of each number hidden, and only a director can open them in full; each time one does, that is recorded.` : ''} We don't sell or share them.</li>
-      <li><b>Where:</b> on servers in the European Union.</li>
-      <li><b>How long:</b> if we don't add you to our crew list, we delete your application and everything in it, and an application we haven't answered within 6 months is deleted too. If we do add you, we keep your details while you're on it.${payment ? ` Your ${numbers} are deleted when you leave our crew list, or when we haven't booked you or asked you for work in 12 months; records of what we paid you are kept only as long as tax law asks.` : ''}</li>
-      <li><b>Your rights:</b> you can ask to see, correct or delete your details at any time, and complain to the Data Protection Commission at <a href="https://www.dataprotection.ie">dataprotection.ie</a>.</li>
-    </ul><p class="small"><a href="/privacy">Read all of how we look after people's details</a></p></details>`
-}
-
-/**
- * How we look after people's details (ADR 0193; the security check of 24 November 2026), for anyone: crew, people who
- * apply, and those who reach us another way. What the Apply page says, for everyone the app keeps details on, with
- * the services that hold them. Public, with no sign-in, so the website can link to it.
- */
-export function renderPrivacy(office: OfficeDetails | null | undefined, ppsn: boolean): string {
-  const email = office?.email?.trim()
-  const ask = email ? `email <a href="mailto:${h(email)}">${h(email)}</a>` : 'get in touch with the office'
-  const numbers = ppsn ? 'PPS number, VAT number and bank account' : 'VAT number and bank account'
-  const title = 'How we look after your details'
-  return `${head(title, title)}
-<section class="privacy-page">
-<p>${h(TRADING_NAME)} hires out sound, lighting and video equipment and the crew to run it. This page says what we keep about the people who work with us or apply to, and what you can ask of us. To ask about your details, ${ask}.</p>
-<h2>What we keep</h2>
-<ul>
-  <li><b>If you apply to join our crew:</b> your name, email, mobile, what you do, your day rate, where you're based, what you tell us about your experience and, if you give them, your ${numbers}.</li>
-  <li><b>If you're on our crew list:</b> the same, and the work we offer you and your answers, the days you're booked and can't work, timesheets, documents you send us such as certificates, and when you tell us you're running late.</li>
-  <li><b>If you sign in to our app:</b> what you've done in it is kept with your account, as every change is. From that it counts your trophies (items picked, stock counted, gigs worked and the like: how many, never how fast), and nothing new is recorded to do it. Your first name, the first letter of your family name and those counts are on the leaderboard everyone who signs in can see; you can leave it from You in the app at any time, and a director can turn it off for everyone.</li>
-  <li><b>When you open one of our pages:</b> we count that the page was opened, to see which ones get used. The count doesn't say it was you, and goes nowhere outside our app.</li>
-</ul>
-<h2>Why</h2>
-<p>To read your application and, if we add you, to offer you work, run the days you're booked for, and pay you${ppsn ? ', telling Revenue what we paid you where the law asks us to' : ''}. We use your PPS number for nothing else, and never as a way to identify you.</p>
-<h2>Who sees them</h2>
-<p>Our directors and office. Crew running a job see the names and mobiles of the others booked on it. Your ${numbers} are kept locked: our office sees them with most of each number hidden, only a director can open them in full, and each time one does it's recorded. We don't sell or share your details.</p>
-<h2>Where they're kept</h2>
-<p>In the European Union. Our app runs on Railway (in the Netherlands) with its database on Neon (in Germany); email and calendars are Google Workspace; and reports of the app's errors go to Sentry, with nothing you typed in them.</p>
-<h2>How long</h2>
-<ul>
-  <li>An application we turn down is deleted at once, and one we haven't answered in 6 months is deleted too.</li>
-  <li>Your ${numbers} are deleted when you leave our crew list, or when we haven't booked you or asked you for work in 12 months.</li>
-  <li>Records of what we paid you are kept for as long as tax law asks, which is 6 years.</li>
-  <li>Everything else is kept while you're on our crew list, and deleted when you ask.</li>
-</ul>
-<h2>Your rights</h2>
-<p>You can ask to see, correct or delete your details at any time, or to download everything we hold on you: crew can do that from their own page, where you can also correct your mobile and payment details. You can also complain to the Data Protection Commission at <a href="https://www.dataprotection.ie">dataprotection.ie</a>.</p>
-</section>${officeBlock(office)}${foot}`
 }
 
 /**

@@ -28,6 +28,7 @@ import { registerCrewLinks } from './crew/links.ts'
 import { registerLinkCheck } from './crew/link-check.ts'
 import { registerAppLinks } from './app-links.ts'
 import { registerJoin } from './applications/routes.ts'
+import { registerPrivacy } from './privacy/routes.ts'
 import { CELEBRATE_SCRIPT, COPY_SCRIPT, EGG_SCRIPT, TEXT_SIZE_SCRIPT } from './crew/page.ts'
 import { PHOTOS_SCRIPT } from './crew/photos-page.ts'
 import { ADD_PHOTOS_SCRIPT } from './crew/add-products-page.ts'
@@ -824,6 +825,8 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   registerOrderRoutes(app, { db, logo: () => readLogo(db.reads, documents) })
   // The public Apply page (ADR 0190): anyone can apply to join the crew, while the office has it on.
   registerJoin(app, db, { onChange: () => void poke(), paymentKey })
+  // How we look after people's details (ADRs 0193, 0308), for anyone, with no sign-in: the website, the app stores and the app link to it.
+  registerPrivacy(app, db, { claude: !!options.claude, rms: !!options.currentRms, trackers: !!options.trackersKey, ...(errorReporting ? { errors: errorReporting.dsn } : {}) })
   // Links to this address open the phone app (ADR 0271): the two files a phone's maker reads to allow it.
   registerAppLinks(app)
   registerPaymentRoutes(app, db, { keys: { current: paymentKey, old: options.paymentOldKeys } })
