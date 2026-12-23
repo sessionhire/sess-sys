@@ -18,7 +18,10 @@ test('the office lets freelancers sign in, and signs one out everywhere', async 
 
   await page.goto('/#admin/company/crew-sign-in')
   const card = page.getByRole('region', { name: 'Freelancers signing in' })
-  await card.getByRole('switch', { name: /Let freelancers sign in with a code/ }).check()
+  // The switch turns once the change is kept, a moment after the press: press it, then wait for it.
+  const signIn = card.getByRole('switch', { name: /Let freelancers sign in with a code/ })
+  await signIn.click()
+  await expect(signIn).toBeChecked()
   await expect(card.getByRole('link', { name: /\/signin$/ })).toBeVisible()
   await expect(page.locator('.conn')).toHaveText('Up to date')
 
