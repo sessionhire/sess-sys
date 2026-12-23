@@ -83,12 +83,13 @@ describe('the companies the privacy page names', () => {
 
 const NOTHING_ON: PrivacyFacts = { office: undefined, ppsn: false, claude: false, mailbox: false, whatsapp: false, push: false, screens: false, trackers: false, errors: null, rms: false }
 const ALL_ON: PrivacyFacts = { office: undefined, ppsn: true, claude: true, mailbox: true, whatsapp: true, push: true, screens: true, trackers: true, errors: 'eu', rms: true }
-/** The page's words, as someone reads them. */
-const words = (f: PrivacyFacts) =>
-  renderPrivacy(f)
-    .replace(/<(style|script)[^>]*>[\s\S]*?<\/\1[^>]*>/g, '')
-    .replace(/<[^>]+>/g, ' ')
+/** The page's words, as someone reads them: what's between the tags of its main part, which has no script or style in it. */
+const words = (f: PrivacyFacts) => {
+  const [, main = ''] = /<main[^>]*>([^]*)<\/main>/.exec(renderPrivacy(f)) ?? []
+  return Array.from(main.matchAll(/(?:^|>)([^<>]+)/g), (m) => m[1]!)
+    .join(' ')
     .replace(/\s+/g, ' ')
+}
 
 describe('the privacy page', () => {
   it('says what is switched on, and nothing of what is not', async () => {
@@ -125,7 +126,7 @@ describe('the privacy page', () => {
   it('has moved its date on since its words last changed', () => {
     const said = [ALL_ON, { ...ALL_ON, errors: 'elsewhere' as const }, NOTHING_ON].map(words).join('\n').replace(/Last changed [^.]+\./g, '')
     const now = { changed: PRIVACY_CHANGED, words: createHash('sha256').update(said).digest('hex').slice(0, 12) }
-    expect(now, "The page's words have changed: put today's date in PRIVACY_CHANGED (server/src/privacy/page.ts), then both here").toEqual({ changed: '2026-12-23', words: '7cb9445d0eb6' })
+    expect(now, "The page's words have changed: put today's date in PRIVACY_CHANGED (server/src/privacy/page.ts), then both here").toEqual({ changed: '2026-12-23', words: 'b2e89150e0d0' })
   })
 })
 
