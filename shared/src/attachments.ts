@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import type { StoredFileInfo } from './documents.ts'
+import { fileTypeOf, type FileType, type StoredFileInfo } from './documents.ts'
 import { needed } from './plain.ts'
 
 /**
@@ -22,7 +22,7 @@ export type AttachmentOwner = (typeof ATTACHMENT_OWNERS)[number]
 
 /** The kinds each can have, in the order they're offered. */
 export const ATTACHMENT_KINDS_OF = {
-  venue: ['tech-spec', 'floor-plan', 'rigging', 'power', 'access', 'health-safety', 'folder', 'other'],
+  venue: ['tech-spec', 'floor-plan', 'plan-3d', 'rigging', 'power', 'access', 'health-safety', 'folder', 'other'],
   client: ['contract', 'purchase-order', 'brief', 'brand', 'insurance-terms', 'folder', 'other'],
   job: ['stage-plot', 'run-sheet', 'rider', 'site-plan', 'folder', 'other'],
 } as const satisfies Record<AttachmentOwner, readonly string[]>
@@ -40,6 +40,7 @@ export const ATTACHMENT_KIND_LABELS: Record<AttachmentKind, string> = {
   'site-plan': 'Site plan',
   'tech-spec': 'Tech spec',
   'floor-plan': 'Floor plan',
+  'plan-3d': '3D plan',
   rigging: 'Rigging',
   power: 'Power',
   access: 'Access and load-in',
@@ -61,6 +62,7 @@ export const ATTACHMENT_TITLES: Record<AttachmentKind, string> = {
   'site-plan': 'Site plan',
   'tech-spec': 'Tech spec',
   'floor-plan': 'Floor plan',
+  'plan-3d': '3D plan',
   rigging: 'Rigging plot',
   power: 'Power spec',
   access: 'Access and load-in',
@@ -72,6 +74,20 @@ export const ATTACHMENT_TITLES: Record<AttachmentKind, string> = {
   'insurance-terms': 'Insurance requirements',
   folder: 'Shared folder',
   other: '',
+}
+
+/** A venue's building in 3D (ADR 0311): the one kind whose file is a venue file, which the app draws. */
+export const PLAN_3D = 'plan-3d' satisfies AttachmentKind
+export const NOT_A_PLAN_3D = "That isn't a venue file. Add it from the venue's page, which makes one from a DXF or a GLB."
+export const PLAN_3D_KIND = "A 3D plan can't be made into another kind of document, nor another into a 3D plan. Add it afresh instead."
+
+/** How every venue file starts, as the app, Pixel Map Maker and Throw Calc write one. */
+const VENUE_HEAD = '{"format":"letissier/venue"'
+
+/** What a file put on a document of this kind is, by its first bytes: a venue file for a 3D plan, a PDF or a photo for any other. */
+export function attachmentFileTypeOf(kind: string | undefined, head: Uint8Array): { type: FileType } | { refused: string } {
+  if (kind !== PLAN_3D) return fileTypeOf(head)
+  return String.fromCharCode(...head.subarray(0, VENUE_HEAD.length)) === VENUE_HEAD ? { type: 'venue' } : { refused: NOT_A_PLAN_3D }
 }
 
 /** A link the app will open: a web address, never one that runs code (javascript:) or opens something else. */

@@ -28,7 +28,9 @@ first, lines ending CR LF, fields with a comma, quote or line break in
 double quotes, and a cell starting `=`, `+`, `-` or `@` given a `'` in front
 so a spreadsheet won't run it. Days are `YYYY-MM-DD` and times `HH:MM`, 24
 hour, Irish time. Every file is there in every pack, even with no rows, so
-a reader never has to ask whether one is missing.
+a reader never has to ask whether one is missing. The one exception is a
+venue's 3D plan, which is there only when the venue has one and the device
+had signal to fetch it.
 
 | File | What it is |
 |---|---|
@@ -42,6 +44,7 @@ a reader never has to ask whether one is missing.
 | `kit.csv` | The kit, with Session Hire's numbers of what's scanned out |
 | `patch.csv` | The patch sheet: columns only, since Session Hire holds no patch yet |
 | `lighting.csv` | The lighting rig: columns only, since Session Hire holds no rig yet |
+| `venue-1.venue.json`, … | A venue's building in 3D, one file for each 3D plan on its page; may be absent |
 | `README.txt` | The same list, for the person unzipping it |
 
 ### manifest.json
@@ -73,7 +76,8 @@ a reader never has to ask whether one is missing.
 - `phones` says whose numbers are in `crew.csv`: `crew who have said yes`,
   or `the contact on the day's only` (see Privacy, below).
 - `files` lists every other file with its `kind`; a CSV has `rows` (data
-  rows, the header not counted), and an empty template has `template: true`.
+  rows, the header not counted), and an empty template has `template: true`. A 3D plan
+  has `venue`, the venue's name.
 
 ### event.json
 
@@ -121,6 +125,20 @@ one channel each (as step 2 would seed them). `box` is
 | `phone` | Their number, as held (international form, `+353…`), or empty: see Privacy |
 
 Rows go phase by phase, then by call time and role, then by name.
+
+### venue-1.venue.json
+
+A venue file ([Decision 0311](adr/0311-a-venue-in-3d.md)), as kept on the
+venue's page, with `kind` `venue-3d` in the manifest. It's JSON:
+
+- `format` is `letissier/venue` and `version` is 1.
+- `venue` has its `name`, its `kind` (`plan` or `model`), `metresPerUnit`,
+  `origin` and `zUp`, and for a plan its `layers`, each with a `use`
+  (`lines`, `walls`, `platform` or `hidden`) and a `height` in metres.
+- A plan's lines are in `plan`; a model's GLB is in `glb`, as base64.
+
+Added on 23 December 2026 without putting up `formatVersion`: a reader that
+doesn't know the kind can leave it, as nothing else in the pack changed.
 
 ### contacts.csv
 

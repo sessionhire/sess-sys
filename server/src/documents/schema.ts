@@ -93,6 +93,12 @@ const MIGRATIONS: string[] = [
   ALTER TABLE job_photos ADD COLUMN IF NOT EXISTS fault_id text;
   CREATE INDEX IF NOT EXISTS job_photos_fault ON job_photos (fault_id) WHERE fault_id IS NOT NULL;
   `,
+  // A venue's 3D plan (ADR 0311): the one kind of document whose file is a venue file.
+  `
+  ALTER TABLE attachments DROP CONSTRAINT IF EXISTS attachments_file_type_check;
+  ALTER TABLE attachments ADD CONSTRAINT attachments_file_type_check CHECK (file_type IN ('pdf', 'jpeg', 'png', 'webp', 'heic', 'venue'));
+  ALTER TABLE attachments ADD CONSTRAINT attachments_plan_3d CHECK (file_type IS NULL OR (kind = 'plan-3d') = (file_type = 'venue'));
+  `,
 ]
 
 export const DOCUMENTS: Module = { versionTable: 'documents_schema_version', migrations: MIGRATIONS }

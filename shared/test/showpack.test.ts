@@ -229,6 +229,17 @@ describe('the show pack', () => {
     expect(boxConnectUrl('not an address')).toBeUndefined()
   })
 
+  it("has a venue's 3D plan only when there is one, listed with whose it is (ADR 0311)", () => {
+    expect(showPack(input()).some((f) => f.kind === 'venue-3d')).toBe(false)
+    const text = '{"format":"letissier/venue","version":1}'
+    const pack = showPack(input({ plans: [{ venue: 'Riverside Park', text }] }))
+    expect(file(pack, 'venue-1.venue.json').text).toBe(text)
+    const m = JSON.parse(pack[0]!.text)
+    expect(m.formatVersion).toBe(1)
+    expect(m.files.find((f: { kind: string }) => f.kind === 'venue-3d')).toEqual({ path: 'venue-1.venue.json', kind: 'venue-3d', venue: 'Riverside Park' })
+    expect(file(pack, 'README.txt').text).toContain('venue-1.venue.json   Riverside Park in 3D')
+  })
+
   it('names the file for the job and phase', () => {
     expect(showPackFileName('Harbour Lights Festival', 'Show')).toBe('show-pack-harbour-lights-festival-show.zip')
     expect(showPackFileName('Céilí Mór')).toBe('show-pack-ceili-mor.zip')

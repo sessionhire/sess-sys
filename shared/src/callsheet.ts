@@ -83,11 +83,14 @@ export interface SheetDocument {
   link: string | null
 }
 
-/** The documents for the crew on a sheet (ADR 0196): the job's, then the venue's, each by kind and title; never one for the office alone. */
+/**
+ * The documents for the crew on a sheet (ADR 0196): the job's, then the venue's, each by kind and title; never one for the
+ * office alone, nor a 3D plan (ADR 0311), which only the app can draw.
+ */
 export function sheetDocuments(docs: readonly Pick<Attachment, 'id' | 'owner' | 'kind' | 'title' | 'file' | 'link' | 'crew'>[]): SheetDocument[] {
   const order = (d: (typeof docs)[number]) => (d.owner === 'job' ? 0 : 1)
   return docs
-    .filter((d) => d.crew && d.owner !== 'client' && (d.file || d.link))
+    .filter((d) => d.crew && d.kind !== 'plan-3d' && d.owner !== 'client' && (d.file || d.link))
     .sort((a, b) => order(a) - order(b) || ATTACHMENT_KINDS.indexOf(a.kind) - ATTACHMENT_KINDS.indexOf(b.kind) || a.title.localeCompare(b.title, 'en-IE') || a.id.localeCompare(b.id))
     .map((d) => ({
       id: d.id,

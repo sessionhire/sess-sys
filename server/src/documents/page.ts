@@ -1,4 +1,4 @@
-import { LOGO_SVG, CERTIFICATE_SOON_DAYS, dayLabel, daysBetween, DOCUMENT_KIND_LABELS, DOCUMENT_KINDS, documentRunsOut, fileLabel, FILE_TYPES, type Document, type Person } from '@sh/shared'
+import { LOGO_SVG, CERTIFICATE_SOON_DAYS, dayLabel, daysBetween, DOCUMENT_KIND_LABELS, DOCUMENT_KINDS, documentRunsOut, fileLabel, DOCUMENT_ACCEPT, type Document, type Person } from '@sh/shared'
 import { CSS, fieldError, flash, h, invalid, landing, type Flash } from '../crew/page.ts'
 
 /**
@@ -20,7 +20,7 @@ export interface LinkDocuments {
 }
 
 /** What the file field takes: the types by name too, for phones that pick by them. */
-const ACCEPT = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp', 'image/heic', ...Object.values(FILE_TYPES).map((t) => `.${t.ext}`), '.jpeg'].join(',')
+const ACCEPT = DOCUMENT_ACCEPT
 
 const fullDay = (d: string) => `${dayLabel(d)} ${d.slice(0, 4)}`
 

@@ -1,7 +1,7 @@
 import { existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { FILES_WAIT_LINK, START_FRESH_WORDS, WEB_FILE, type Attachment } from '@sh/shared'
+import { FILES_WAIT_LINK, NOT_A_PLAN_3D, PLAN_3D_KIND, START_FRESH_WORDS, WEB_FILE, type Attachment } from '@sh/shared'
 import { afterEach, describe, expect, it } from 'vitest'
 import { dirStore } from '../src/backup/store.ts'
 import { IPHONE, server, staff } from './people.ts'
@@ -120,6 +120,33 @@ describe('documents on venues and clients', () => {
     expect(words).toContain("Added The Heritage's Ballroom floor plan, with its file (PDF, 1 KB)")
     expect(words).toContain("Put a new file on The Heritage's Ballroom floor plan (PDF, 1 KB)")
     expect(words).toContain("Added Nissan Ireland's purchase order 4471, with its file (PDF, 1 KB)")
+  })
+
+  it("keeps a venue's 3D plan as a venue file, and that kind of file nowhere else (ADR 0311)", async () => {
+    // Proves: a venue file goes on a 3D plan and comes back whole, named as one; a PDF is refused there and a venue file anywhere else, a person's documents included by the same check; it needs a file, takes no other kind, and only a venue has one.
+    const { colly, upload, open, files } = await office()
+    const PLAN = Buffer.from(JSON.stringify({ format: 'letissier/venue', version: 1, venue: { id: 'a', name: 'The Heritage', kind: 'plan' }, plan: [] }))
+    const plan = { kind: 'plan-3d', title: '3D plan', crew: '0' }
+    expect((await upload('p1', plan, PLAN)).statusCode).toBe(200)
+    expect(await colly.record<Attachment>('attachment', 'p1')).toMatchObject({ kind: 'plan-3d', file: { type: 'venue', bytes: PLAN.length } })
+    const got = await open('p1')
+    expect(got.headers['content-disposition']).toContain('attachment; filename="The Heritage - 3D plan.venue.json"')
+    expect(got.headers['x-content-type-options']).toBe('nosniff')
+    expect(got.rawPayload.equals(PLAN)).toBe(true)
+
+    const pdf = await upload('p2', plan, PDF)
+    expect([pdf.statusCode, pdf.json().error]).toEqual([415, NOT_A_PLAN_3D])
+    expect((await upload('p3', { kind: 'floor-plan', title: 'Floor plan' }, PLAN)).statusCode).toBe(415)
+    expect((await upload('p4', { ...plan, owner: 'client', ownerId: 'nissan' }, PLAN)).statusCode).toBeGreaterThanOrEqual(400)
+    expect(await files()).toHaveLength(1)
+
+    const save = (args: Record<string, unknown>) => colly.send('attachment.save', { id: 'p1', owner: 'venue', ownerId: 'heritage', kind: 'plan-3d', title: 'Main hall', link: null, ...args } as never)
+    expect(await save({})).toMatchObject({ status: 'applied' })
+    expect(await save({ kind: 'floor-plan' })).toMatchObject({ status: 'rejected', reason: { message: PLAN_3D_KIND } })
+    expect((await upload('p1', { kind: 'floor-plan', title: 'Floor plan' }, PDF)).statusCode).toBeGreaterThanOrEqual(400)
+    expect(await save({ id: 'p5', link: 'https://example.com/hall' })).toMatchObject({ status: 'rejected' })
+    expect(await colly.record<Attachment>('attachment', 'p1')).toMatchObject({ kind: 'plan-3d', title: 'Main hall', file: { type: 'venue' } })
+    expect(await files()).toHaveLength(1)
   })
 
   it('counts their files as known, and starting fresh deletes them', async () => {
