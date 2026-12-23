@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.390.0',
+    date: '2026-12-23',
+    title: 'See a venue in 3D, from its page',
+    what: "A venue's Documents can now keep a 3D plan. Add a file, choose 3D plan, and pick the venue's floor plan as a DXF, a model of the building as a GLB, or a venue file saved from Pixel Map Maker or Throw Calc. See in 3D draws it on the page at its real size, to turn and zoom, with how wide, deep and high it is. Save file gives you one that opens in Pixel Map Maker and Throw Calc, and Save as MVR gives you one for Light. A DWG can't be read yet: save it as a DXF first. The show pack has the 3D plan in it too, if you have signal when you download it. It isn't on crew's call sheets.",
+    prs: [667],
+    adrs: [311, 32, 45],
+  },
+  {
     version: '1.389.0',
     date: '2026-12-23',
     title: 'A package or a rack shows what came with it, indented under it',

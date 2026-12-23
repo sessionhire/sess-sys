@@ -2,6 +2,7 @@ import { keepFile } from '../files.ts'
 import {
   boxConnectUrl,
   firstName,
+  PLAN_3D,
   showPack,
   showPackFileName,
   showPackKit,
@@ -14,8 +15,10 @@ import {
 import { strToU8, zipSync } from 'fflate'
 import { useId, useState } from 'react'
 import { Heading } from '../Icon.tsx'
+import { useLate } from '../useLate.ts'
 import { useAccess } from '../role.ts'
 import { appVersion } from '../version.ts'
+import { fetchFile } from './Attachments.tsx'
 import { sheetInput } from './SheetScreen.tsx'
 
 /**
@@ -26,6 +29,10 @@ import { sheetInput } from './SheetScreen.tsx'
  * someone who can change crew and their bookings; no rate or price ever
  * does. The box's address and PIN, for the join QR, go in the pack only
  * and aren't kept.
+ *
+ * The one thing the device doesn't hold is a venue's 3D plan (ADR 0311):
+ * it's fetched as the pack is made, and with no signal the pack is made
+ * without it and says so.
  */
 
 export function ShowPackCard({ view, job, phase }: { view: View; job: JobView; phase?: PhaseView }) {
@@ -34,20 +41,29 @@ export function ShowPackCard({ view, job, phase }: { view: View; job: JobView; p
   const [pin, setPin] = useState('')
   const [checked, setChecked] = useState(false)
   const [done, setDone] = useState<string>()
+  const [without, setWithout] = useState<string[]>([])
+  const [busy, setBusy] = useState(false)
+  const late = useLate(busy)
   const id = useId()
   const badAddress = address.trim() !== '' && !boxConnectUrl(address)
   const what = phase ? phase.name : 'the whole job'
 
-  const download = () => {
+  const download = async () => {
     setChecked(true)
     if (badAddress) return
+    setDone(undefined)
+    setBusy(true)
+    const { plans, missed } = await plansFor(view, phase ? [phase] : job.phases)
+    setBusy(false)
+    setWithout(missed)
     const name = showPackFileName(job.name, phase?.name)
-    const files = showPack(packInput(view, job, phase, { phones, box: address.trim() ? { address, pin } : null }))
+    const files = showPack(packInput(view, job, phase, { phones, box: address.trim() ? { address, pin } : null, plans }))
     const made = new Date()
     const zip = zipSync(Object.fromEntries(files.map((f) => [f.path, strToU8(f.text)])), { level: 6, mtime: made })
     void keepFile(new File([zip as BlobPart], name, { type: 'application/zip' }))
     setDone(name)
-    setTimeout(() => setDone(undefined), 4000)
+    // Made without something, it stays until the next one: it's theirs to do something about.
+    if (!missed.length) setTimeout(() => setDone(undefined), 4000)
   }
 
   return (
@@ -86,19 +102,19 @@ export function ShowPackCard({ view, job, phase }: { view: View; job: JobView; p
         </div>
       </details>
       <div className="actions">
-        <button type="button" onClick={download}>
-          Download show pack
+        <button type="button" onClick={() => void download()} disabled={busy} aria-busy={busy}>
+          {late ? 'Making it…' : 'Download show pack'}
         </button>
         {/* Said where it lands, and gone after the notice time; the region is there before it has anything to say. */}
         <span className="hint" aria-live="polite">
-          {done && `Downloaded ${done}`}
+          {done && `Downloaded ${done}${without.length ? `, without the 3D plan of ${without.join(' or ')}. It needs signal: download the pack again when you have it.` : ''}`}
         </span>
       </div>
       <details className="phase-details">
         <summary>What's in it</summary>
         <div>
           <p className="hint">
-            The crew, running order, kit, venue and who to ring, as files to load on the box. Nothing is sent anywhere.{' '}
+            The crew, running order, kit, venue and who to ring, as files to load on the box, and the venue in 3D if its page has a 3D plan. Nothing is sent anywhere.{' '}
             {phones
               ? 'It has the numbers of crew who have said yes, as the crew chief needs.'
               : "Your role can't change crew, so it lists those confirmed, with no number but the contact on the day's."}{' '}
@@ -110,8 +126,19 @@ export function ShowPackCard({ view, job, phase }: { view: View; job: JobView; p
   )
 }
 
+/** The 3D plans on the pages of these phases' venues, and the names of the venues whose plan couldn't be fetched. */
+async function plansFor(view: View, phases: readonly PhaseView[]) {
+  const venues = new Map(phases.flatMap((p) => (p.venue ? [[p.venue.id, p.venue.name] as const] : [])))
+  const docs = [...venues].flatMap(([id, venue]) => view.attachments.of('venue', id).flatMap((d) => (d.kind === PLAN_3D && d.file ? [{ id: d.id, venue }] : [])))
+  const got = await Promise.all(docs.map(async ({ id, venue }) => ({ venue, text: await fetchFile(id).then((b) => b.text(), () => undefined) })))
+  return {
+    plans: got.flatMap(({ venue, text }) => (text === undefined ? [] : [{ venue, text }])),
+    missed: [...new Set(got.filter((g) => g.text === undefined).map((g) => g.venue))],
+  }
+}
+
 /** The pack's input from the device's copy: one phase, or every phase and the crew across them. */
-export function packInput(view: View, job: JobView, phase: PhaseView | undefined, o: { phones: boolean; box: { address: string; pin: string } | null; made?: string }) {
+export function packInput(view: View, job: JobView, phase: PhaseView | undefined, o: { phones: boolean; box: { address: string; pin: string } | null; plans?: readonly { venue: string; text: string }[]; made?: string }) {
   const people = new Map<string, PackPerson>(view.crew.people.map((p) => [p.id, { name: p.name, knownAs: firstName(p), department: p.department }]))
   const of = (p: PhaseView): ShowPackPhase => ({ id: p.id, name: p.name, start: p.start, end: p.end, sheet: sheetInput(view, job, p) })
   const phases: ShowPackPhase[] = phase ? [of(phase)] : job.phases.map(of)
@@ -133,5 +160,6 @@ export function packInput(view: View, job: JobView, phase: PhaseView | undefined
     made: o.made ?? new Date().toISOString(),
     appVersion: appVersion(),
     box: o.box,
+    plans: o.plans,
   }
 }

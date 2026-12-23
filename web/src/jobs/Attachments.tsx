@@ -4,6 +4,7 @@ import {
   ATTACHMENT_KINDS_OF,
   ATTACHMENT_TITLES,
   attachmentDetails,
+  attachmentFileTypeOf,
   attachmentTitleInSentence,
   CREW_BY_DEFAULT,
   documentFileName,
@@ -11,11 +12,11 @@ import {
   FILE_TOO_BIG,
   fileLabel,
   FILES_WAIT_LINK,
-  fileTypeOf,
   isFolderLink,
   linkLabel,
   MAX_FILE_BYTES,
   newId,
+  PLAN_3D,
   spanLabel,
   STOPPED,
   type AttachmentDetails,
@@ -38,6 +39,10 @@ import { useToday, useView } from '../view.ts'
 import { JobStatusPill } from './common.tsx'
 import { useLate } from '../useLate.ts'
 import { Heading } from '../Icon.tsx'
+import { lazyPart } from '../lazyPart.tsx'
+
+/** The building in 3D (ADR 0311), its code fetched the first time one is looked at. */
+const Venue3D = lazyPart(() => import('./Venue3D.tsx'))
 
 /**
  * What a venue's page and a client's page share (ADR 0032), and a job's
@@ -65,7 +70,7 @@ const CREW_SEE: Record<Exclude<AttachmentOwner, 'client'>, string> = {
 /** What the empty list suggests, for each. */
 const NONE_YET: Record<AttachmentOwner, string> = {
   job: 'None yet: a stage plot, run sheet, rider or site plan, or a link to where they share them. Those for the crew are on their call sheet.',
-  venue: "None yet: the venue's tech spec, floor plan, power and rigging details, or a link to where they share them.",
+  venue: "None yet: the venue's tech spec, floor plan, the building in 3D, power and rigging details, or a link to where they share them.",
   client: 'None yet: their contract, purchase orders, a brief or brand guidelines, or a link to where they share them.',
 }
 
@@ -74,9 +79,10 @@ const NONE_YET: Record<AttachmentOwner, string> = {
  * Checked here first by the server's own rules, so a refusal is said in
  * place with nothing sent.
  */
-async function sendFile(details: AttachmentDetails, file: File, seen: number) {
+async function sendFile(details: AttachmentDetails, picked: File, seen: number, onNotes: (notes: string[]) => void, venue: string) {
+  const file = details.kind === PLAN_3D ? await planOf(picked, venue, onNotes) : picked
   if (file.size > MAX_FILE_BYTES) throw new Error(FILE_TOO_BIG)
-  const found = fileTypeOf(new Uint8Array(await file.slice(0, FILE_HEAD_BYTES).arrayBuffer()))
+  const found = attachmentFileTypeOf(details.kind, new Uint8Array(await file.slice(0, FILE_HEAD_BYTES).arrayBuffer()))
   if ('refused' in found) throw new Error(found.refused)
   const q = new URLSearchParams({ client: client.clientId, owner: details.owner, ownerId: details.ownerId, kind: details.kind, title: details.title, link: details.link ?? '', crew: details.crew ? '1' : '0', seen: String(seen) })
   let res: Response
@@ -93,17 +99,45 @@ async function sendFile(details: AttachmentDetails, file: File, seen: number) {
   if (!res.ok) throw await refusal(res)
 }
 
-/** Its file, from the server, saved as a download named for the venue or client and what it is. */
-async function openFile(owner: Owner, doc: AttachmentView) {
-  if (!doc.file) return
+/** What the file field takes for a 3D plan. A DWG can be picked too, to be told what to do with it. */
+const PLAN_ACCEPT = '.dxf,.dwg,.glb,.gltf,.json'
+const PLAN_TOO_BIG = "That comes to more than 10 MB, the most a file can be. Export only the parts of the building you need, or a simpler model, or make it smaller in Pixel Map Maker and add the file it saves."
+
+/** The venue file for a drawing, a model or a venue file picked, made on this device; what it can't read, it says what to do about. */
+async function planOf(picked: File, venue: string, onNotes: (notes: string[]) => void): Promise<File> {
+  let parts
+  try {
+    parts = await Promise.all([import('../venue/importVenue'), import('../venue/file'), import('../venue/draw')])
+  } catch {
+    throw new Error("The part that reads drawings hasn't come down yet. Adding a 3D plan needs signal: try again when you have it.")
+  }
+  const [{ importVenue }, { packVenue }, { readModel }] = parts
+  const { def, geometry, notes } = await importVenue(picked.name, await picked.arrayBuffer())
+  // One that can't be drawn is refused now, not when someone goes to look at it.
+  if (geometry.kind === 'model') await readModel(geometry.glb)
+  const named = /\.json$/i.test(picked.name) ? def : { ...def, name: venue }
+  const file = new File([JSON.stringify(packVenue(named, geometry))], 'plan.venue.json', { type: 'application/json' })
+  if (file.size > MAX_FILE_BYTES) throw new Error(PLAN_TOO_BIG)
+  onNotes(notes)
+  return file
+}
+
+/** A document's file, from the server. */
+export async function fetchFile(id: string): Promise<Blob> {
   let res: Response
   try {
-    res = await fetch(`${base}/api/attachments/${encodeURIComponent(doc.id)}/file`, { cache: 'no-store', signal: AbortSignal.timeout(60_000) })
+    res = await fetch(`${base}/api/attachments/${encodeURIComponent(id)}/file`, { cache: 'no-store', signal: AbortSignal.timeout(60_000) })
   } catch {
     throw new Error("Couldn't reach the server. A file opens with signal: try again when you have it.")
   }
   if (!res.ok) throw await refusal(res)
-  await keepFile(new File([await res.blob()], documentFileName(owner.name, doc.title, doc.file.type), { type: doc.file.type }))
+  return res.blob()
+}
+
+/** Its file saved as a download named for the venue or client and what it is. */
+async function openFile(owner: Owner, doc: AttachmentView) {
+  if (!doc.file) return
+  await keepFile(new File([await fetchFile(doc.id)], documentFileName(owner.name, doc.title, doc.file.type), { type: doc.file.type }))
 }
 
 /** The documents card on a venue's, client's or job's page; `hint` says where those for the crew go. */
@@ -150,21 +184,39 @@ function AttachmentLine({ owner, doc, onChange }: { owner: Owner; doc: Attachmen
   const { run, error } = useAct()
   const [removing, setRemoving] = useState(false)
   const what = `${owner.name}'s ${attachmentTitleInSentence(doc.title)}`
-  return (
+  // A 3D plan is looked at here, under its line (ADR 0311); its file is saved to open elsewhere.
+  const plan = doc.kind === PLAN_3D
+  const [seen, setSeen] = useState<{ at: string; text: string }>()
+  const [getting, setGetting] = useState(false)
+  const late = useLate(getting)
+  // Put away when a new file takes its place.
+  const shown = seen && seen.at === JSON.stringify(doc.file) ? seen.text : undefined
+  const see = async () => {
+    if (shown) return setSeen(undefined)
+    setGetting(true)
+    await run(async () => setSeen({ at: JSON.stringify(doc.file), text: await (await fetchFile(doc.id)).text() }))
+    setGetting(false)
+  }
+  const line = (
     <div className="row doc">
       <div>
         <b>{doc.title}</b>
         <p>
-          {[doc.kind === 'folder' && doc.link ? undefined : ATTACHMENT_KIND_LABELS[doc.kind], doc.file && fileLabel(doc.file), doc.link && linkLabel(doc.link), owner.owner !== 'client' && (doc.crew ? 'crew see it' : 'office only')]
+          {[doc.kind === 'folder' && doc.link ? undefined : ATTACHMENT_KIND_LABELS[doc.kind], doc.file && fileLabel(doc.file), doc.link && linkLabel(doc.link), !plan && owner.owner !== 'client' && (doc.crew ? 'crew see it' : 'office only')]
             .filter(Boolean)
             .join(' · ')}
         </p>
       </div>
       <Pending pending={doc.pending} />
       <div className="actions">
+        {doc.file && plan && (
+          <button type="button" onClick={() => void see()} disabled={getting} aria-busy={getting} aria-expanded={!!shown} aria-label={shown ? `Close ${what}` : `See ${what}`}>
+            {late ? 'Getting it…' : shown ? 'Close' : 'See in 3D'}
+          </button>
+        )}
         {doc.file && (
-          <button type="button" onClick={() => void run(() => openFile(owner, doc))} aria-label={`Open ${what}`}>
-            Open
+          <button type="button" onClick={() => void run(() => openFile(owner, doc))} aria-label={`${plan ? 'Save the file of' : 'Open'} ${what}`}>
+            {plan ? 'Save file' : 'Open'}
           </button>
         )}
         {doc.link && (
@@ -198,6 +250,18 @@ function AttachmentLine({ owner, doc, onChange }: { owner: Owner; doc: Attachmen
       <Refusal error={error} />
     </div>
   )
+  if (!shown) return line
+  return (
+    <>
+      {line}
+      <Venue3D
+        text={shown}
+        name={owner.name}
+        waiting={<p className="hint">Drawing it in 3D…</p>}
+        missing={<p className="hint">The 3D drawing comes with signal: it hasn't been opened on this phone before.</p>}
+      />
+    </>
+  )
 }
 
 /** What a link can be on its way in: anything on the web, Google Drive's files and folders the usual. */
@@ -215,12 +279,13 @@ const LINK_HINT: Record<AttachmentOwner, string> = {
  */
 function AttachmentForm({ owner, doc, onDone, as }: { owner: Owner; doc?: AttachmentView; onDone?: () => void; as?: 'file' | 'link' }) {
   const storage = useDocumentStorage()
-  const all: readonly AttachmentKind[] = ATTACHMENT_KINDS_OF[owner.owner]
+  // A 3D plan is only ever a file of its own type, so neither it nor another document turns into the other (ADR 0311).
+  const all: readonly AttachmentKind[] = doc?.kind === PLAN_3D ? [PLAN_3D] : ATTACHMENT_KINDS_OF[owner.owner].filter((k) => as === 'file' || k !== PLAN_3D)
   // A file is never a folder; a link is most often one, so it's offered first.
   const kinds: readonly AttachmentKind[] =
     as === 'file' ? all.filter((k) => k !== 'folder') : as === 'link' ? ['folder', ...all.filter((k) => k !== 'folder')] : all
   const first = kinds[0]!
-  const showLink = as !== 'file'
+  const showLink = as !== 'file' && doc?.kind !== PLAN_3D
   const showFile = as !== 'link' && storage?.files !== false
   const blank = { kind: first, title: ATTACHMENT_TITLES[first], link: '', crew: CREW_BY_DEFAULT[owner.owner] }
   const { f, setF, overtaken, seen, reset } = useBoxes('attachment.save', doc ? { kind: doc.kind, title: doc.title, link: doc.link ?? '', crew: doc.crew } : blank, {
@@ -230,11 +295,16 @@ function AttachmentForm({ owner, doc, onDone, as }: { owner: Owner; doc?: Attach
   const [busy, setBusy] = useState(false)
   const late = useLate(busy)
   const [added, setAdded] = useState('')
+  const [notes, setNotes] = useState<string[]>([])
+  const plan = f.kind === PLAN_3D
   const picker = useRef<HTMLInputElement>(null)
   const { run, error, refuse } = useAct()
   // A new kind brings its own title, unless one has been typed.
-  const setKind = (kind: AttachmentKind) =>
+  const setKind = (kind: AttachmentKind) => {
+    // A PDF picked for one kind is no use as a 3D plan, nor the other way: its field starts afresh, so what was picked goes.
+    if ((kind === PLAN_3D) !== plan) setFile(null)
     setF((was) => ({ ...was, kind, title: !was.title.trim() || was.title === ATTACHMENT_TITLES[was.kind] ? ATTACHMENT_TITLES[kind] : was.title }))
+  }
   // A link pasted while the kind and title are still as they started says what it is: a folder's is a shared folder, and
   // a single file's isn't one, so a Drive file isn't kept as a folder by default.
   const setLink = (link: string) =>
@@ -247,7 +317,7 @@ function AttachmentForm({ owner, doc, onDone, as }: { owner: Owner; doc?: Attach
     })
   const submit = async (e: FormEvent) => {
     e.preventDefault()
-    const parsed = attachmentDetails.safeParse({ id: doc?.id ?? newId(), owner: owner.owner, ownerId: owner.id, kind: f.kind, title: f.title.trim(), link: f.link.trim() || null, crew: f.crew })
+    const parsed = attachmentDetails.safeParse({ id: doc?.id ?? newId(), owner: owner.owner, ownerId: owner.id, kind: f.kind, title: f.title.trim(), link: f.link.trim() || null, crew: f.crew && !plan })
     if (!parsed.success) return refuse(parsed.error.issues[0]?.message ?? 'Check the details and try again.')
     if (!file && !parsed.data.link && !doc?.file)
       return refuse(
@@ -261,8 +331,9 @@ function AttachmentForm({ owner, doc, onDone, as }: { owner: Owner; doc?: Attach
       )
     const theirs = overtaken()
     if (theirs) return refuse(theirs)
+    setNotes([])
     setBusy(true)
-    const taken = await run(() => (file ? sendFile(parsed.data, file, seen) : client.mutate('attachment.save', parsed.data, seen)))
+    const taken = await run(() => (file ? sendFile(parsed.data, file, seen, setNotes, owner.name) : client.mutate('attachment.save', parsed.data, seen)))
     setBusy(false)
     if (!taken) return
     if (doc) return onDone?.()
@@ -302,11 +373,15 @@ function AttachmentForm({ owner, doc, onDone, as }: { owner: Owner; doc?: Attach
       {showFile && (
         <label className="wide">
           {doc?.file ? 'A new file, to replace the one it has' : as === 'file' ? 'The file' : 'Or the file'}
-          <input ref={picker} type="file" accept={ACCEPT} onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
-          <small>A PDF, or a photo (JPEG, PNG, WebP or HEIC), up to 10 MB. Sending a file needs signal.</small>
+          <input ref={picker} type="file" key={plan ? 'plan' : 'other'} accept={plan ? PLAN_ACCEPT : ACCEPT} onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+          <small>
+            {plan
+              ? 'A floor plan as a DXF, a model as a GLB, or a venue file saved from Pixel Map Maker or Throw Calc, up to 10 MB. Sending a file needs signal.'
+              : 'A PDF, or a photo (JPEG, PNG, WebP or HEIC), up to 10 MB. Sending a file needs signal.'}
+          </small>
         </label>
       )}
-      {owner.owner !== 'client' && (
+      {owner.owner !== 'client' && !plan && (
         <label className="wide tick">
           <input type="checkbox" checked={f.crew} onChange={(e) => setF({ ...f, crew: e.target.checked })} />
           <span>
@@ -326,6 +401,11 @@ function AttachmentForm({ owner, doc, onDone, as }: { owner: Owner; doc?: Attach
       )}
       <div aria-live="polite" className="wide">
         {added && <p className="added">Added {added}.</p>}
+        {notes.map((n) => (
+          <p key={n} className="hint">
+            {n}
+          </p>
+        ))}
       </div>
     </form>
   )
