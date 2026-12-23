@@ -28,12 +28,19 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
-    version: '1.394.0',
+    version: '1.395.0',
     date: '2026-12-23',
     title: "Venues' 3D plans open in Pixel Map Maker and Throw Calc",
     what: "Pixel Map Maker and Throw Calc can now list the venues that have a 3D plan here and open one, with no file to pass around. A director makes a private link for each place it will be used, under Admin › Connections › Venues in other apps, and it's pasted in there once. Whoever has the link sees venues' names and their 3D plans, and nothing else: no addresses, contacts, notes or jobs. It can't change anything, and it can be turned off at any time.",
     prs: [673],
     adrs: [314],
+  },
+  {
+    version: '1.394.0',
+    date: '2026-12-23',
+    title: 'On an iPhone, the tabs float above the page',
+    what: "In the iPhone app, and on an iPhone where the app is on the Home Screen, the tabs at the bottom are now a rounded bar of their own, held in from the edges, with the page showing faintly through it as you scroll. The page's one button, such as Save, sits on a card above them in the same way. They're where they always were and work the same. If your iPhone is set to Reduce Transparency or Increase Contrast, they're solid. Android and a browser keep the bar along the bottom as before.",
+    prs: [670],
   },
   {
     version: '1.393.0',
