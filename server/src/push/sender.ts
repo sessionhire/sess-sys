@@ -1,6 +1,6 @@
 import { dayLabel, daysLabel, irishToday, PUSH_SETTING_ID, STAGE_OF, type JobStage, type JobStep } from '@sh/shared'
 import type { Db, Queryable } from '../db.ts'
-import { ONE_HAND_OVER_MS, yoursNow } from '../notices.ts'
+import { COMBINING, ONE_HAND_OVER_MS, yoursNow } from '../notices.ts'
 import type { PushDevice, PushMessage, PushService } from './service.ts'
 
 /**
@@ -12,7 +12,8 @@ import type { PushDevice, PushMessage, PushService } from './service.ts'
  *
  * Only while the office has the switch on (Admin › Connections › Phone notifications), which stays off until launch,
  * and only with Apple's push key on the server. Each hand-over is written down as it's dealt with (push_sent), sent or
- * why not, so none goes twice and none piles up to go the moment the switch is turned on. Never to whoever gave it.
+ * why not, so none goes twice and none piles up to go the moment the switch is turned on. Never to whoever gave it, and
+ * not when two people, or two jobs, are combined, which moves what somebody had already (ADR 0305).
  *
  * A task on the to-do list given to someone goes the same way (ADR 0294): "Yours now: Fix 2 × SM58", opening their
  * to-do list, with the tasks one person gives another close together sent as one. A job's own task is given on its job,
@@ -70,11 +71,11 @@ export async function recentHandOvers(q: Queryable, now: Date): Promise<HandOver
             g.project, p.name, g.step, g.owner,
             (SELECT to_char(min(ph.start_day), 'YYYY-MM-DD') FROM phases ph WHERE ph.project_id = g.project) AS starts
        FROM given g JOIN mutations m ON m.id = g.id JOIN projects p ON p.id = g.project JOIN people t ON t.id = g.owner
-      WHERE g.at > $1::timestamptz AND g.owner IS NOT NULL AND g.owner IS DISTINCT FROM g.was AND m.status = 'applied'
+      WHERE g.at > $1::timestamptz AND g.owner IS NOT NULL AND g.owner IS DISTINCT FROM g.was AND m.status = 'applied' AND m.name <> ALL($2::text[])
         -- Never to whoever gave it: taking it yourself is your own change.
         AND NOT EXISTS (SELECT 1 FROM users u WHERE u.id = m.user_id AND (lower(trim(t.email)) = lower(trim(u.email)) OR t.other_emails ? lower(trim(u.email))))
       ORDER BY m.received_at, m.id`,
-    [new Date(now.getTime() - FRESH_MS).toISOString()],
+    [new Date(now.getTime() - FRESH_MS).toISOString(), COMBINING],
   )
   const out: (HandOver & { by: string; since: number })[] = []
   for (const r of rows) {
@@ -113,13 +114,13 @@ export async function recentTaskHandOvers(q: Queryable, now: Date): Promise<Task
      SELECT g.id, to_char(m.received_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS at, coalesce(m.user_id, m.client_id, '') AS maker,
             g.task, g.title, g.owner, g.plan
        FROM given g JOIN mutations m ON m.id = g.id JOIN people t ON t.id = g.owner
-      WHERE g.at > $1::timestamptz AND g.owner IS NOT NULL AND g.owner IS DISTINCT FROM g.was AND m.status = 'applied'
+      WHERE g.at > $1::timestamptz AND g.owner IS NOT NULL AND g.owner IS DISTINCT FROM g.was AND m.status = 'applied' AND m.name <> ALL($2::text[])
         -- A job's own task is given on its job, which sends its own.
         AND g.task NOT LIKE 'step.%'
         -- Never to whoever gave it: taking it yourself is your own change.
         AND NOT EXISTS (SELECT 1 FROM users u WHERE u.id = m.user_id AND (lower(trim(t.email)) = lower(trim(u.email)) OR t.other_emails ? lower(trim(u.email))))
       ORDER BY m.received_at, m.id`,
-    [new Date(now.getTime() - FRESH_MS).toISOString()],
+    [new Date(now.getTime() - FRESH_MS).toISOString(), COMBINING],
   )
   const out: (TaskHandOver & { by: string; since: number })[] = []
   for (const r of rows) {

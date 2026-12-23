@@ -1,48 +1,74 @@
-import { hasEmail, holdsARole, mayChangeWhoSignsIn, mergedPerson, ownAddressRefusal, staffAddressRefusal, signInAbility, mergeRefusal, nameParts, offerKept, ROLE_LABELS, voteId, whoSignsInRefusal, withMainEmail, type CommandArgs, type EntityName, type Offer, type Person } from '@sh/shared'
+import { hasEmail, holdsARole, mayChangeWhoSignsIn, mergedPerson, ownAddressRefusal, staffAddressRefusal, signInAbility, mergeRefusal, nameParts, offerKept, ROLE_LABELS, voteId, whoSignsInRefusal, siteTimeId, withMainEmail, type CommandArgs, type Offer, type Person } from '@sh/shared'
+import { dayEntity, readDaysById } from '../calendar/store.ts'
+import { as, movePlaces, type Place } from '../combine.ts'
+import { getConsumableUse } from '../consumables/store.ts'
+import { moveDebriefs } from '../debriefs/combine.ts'
 import { getDocument, queueFile } from '../documents/store.ts'
 import { getJobPhoto } from '../documents/job-photos.ts'
 import { emit, emitAll, emitRemoved, emitRemovedAll, Refused, type Ctx } from '../kernel.ts'
 import { getAllowanceById, getEntry, getRequest } from '../leave/store.ts'
-import { getPhases } from '../projects/store.ts'
-import { getCount } from '../stock/counts.ts'
+import { getLoadOut } from '../load-outs/store.ts'
+import { getPhase } from '../projects/store.ts'
+import { getSiteTime, siteTimesOf } from '../site-times/store.ts'
+import { getCount, getCountStart } from '../stock/counts.ts'
+import { moveTaskIds } from '../tasks/combine.ts'
+import { getTask } from '../tasks/store.ts'
 import { getBooking } from '../vehicles/store.ts'
 import { getStep } from '../steps/store.ts'
 import { getPurchase, getVote } from '../purchases/store.ts'
 import { getLate } from './late.ts'
+import { linkHash } from './link-check.ts'
 import { getOwnCalendar } from './own-calendars.ts'
 import { getAway, getOffers, getPerson } from './store.ts'
 
 /**
  * Combining people brought in twice (ADR 0055): one is kept, and every
  * record of the others becomes theirs, told to devices as it moves. The
- * list is every place a person's id is kept (the same places erasing
- * reads, erasure/places.ts); a new one goes here too, or combining leaves
- * it pointing at someone who is gone. The others' rows are deleted at the
- * end, which their foreign keys would refuse if one were missed.
+ * lists below are every place a person's id is kept (ADR 0305; the same
+ * places erasing reads, erasure/places.ts): a new one goes in one of them,
+ * or server/test/combine-places.test.ts fails. Left out, it stopped the
+ * combining for anyone with one, as the others' rows are deleted at the end
+ * and their foreign keys refuse it, or it pointed at someone who is gone.
  */
 
-/** Records that name a person by a column, with how devices are told: by reading each record again. */
-const MOVED: readonly { table: string; column: string; entity?: EntityName; read?: (tx: Ctx['tx'], id: string) => Promise<unknown> }[] = [
-  { table: 'unavailability', column: 'person_id', entity: 'unavailability', read: getAway },
-  { table: 'documents', column: 'person_id', entity: 'document', read: getDocument },
-  { table: 'leave_requests', column: 'person_id', entity: 'leaveRequest', read: getRequest },
-  { table: 'leave_requests', column: 'decided_by', entity: 'leaveRequest', read: getRequest },
-  { table: 'lieu_entries', column: 'person_id', entity: 'lieuEntry', read: getEntry },
-  { table: 'lieu_entries', column: 'decided_by', entity: 'lieuEntry', read: getEntry },
-  { table: 'running_late', column: 'person_id', entity: 'runningLate', read: getLate },
-  { table: 'counts', column: 'counted_by', entity: 'count', read: getCount },
-  { table: 'vehicle_bookings', column: 'driver_id', entity: 'vehicleBooking', read: getBooking },
-  { table: 'job_steps', column: 'owner_id', entity: 'jobStep', read: getStep },
-  { table: 'job_steps', column: 'done_by', entity: 'jobStep', read: getStep },
-  { table: 'purchase_requests', column: 'asked_by', entity: 'purchaseRequest', read: getPurchase },
-  { table: 'job_photos', column: 'added_by', entity: 'jobPhoto', read: getJobPhoto },
-  // Votes for the purchase list (ADR 0077) are one a person, and are handled first.
-  // Their own calendar (ADR 0044) and leave allowances have one a person, and are handled first; guests on Google
-  // Calendar (ADR 0009) are one a person a day, and devices never see them.
-  { table: 'calendar_guests', column: 'person_id' },
+/** What names a person in a column, or in several, and has nothing else to change with it. */
+const MOVED: readonly Place[] = [
+  { table: 'unavailability', columns: ['person_id'], told: as('unavailability', getAway) },
+  { table: 'documents', columns: ['person_id'], told: as('document', getDocument) },
+  { table: 'leave_requests', columns: ['person_id', 'decided_by'], told: as('leaveRequest', getRequest) },
+  { table: 'lieu_entries', columns: ['person_id', 'decided_by'], told: as('lieuEntry', getEntry) },
+  { table: 'running_late', columns: ['person_id'], told: as('runningLate', getLate) },
+  { table: 'site_times', columns: ['by_person'], told: as('siteTime', getSiteTime) },
+  { table: 'counts', columns: ['counted_by'], told: as('count', getCount) },
+  { table: 'count_starts', columns: ['counted_by'], told: as('countStart', getCountStart) },
+  { table: 'load_outs', columns: ['by_person'], told: as('loadOut', getLoadOut) },
+  { table: 'consumable_uses', columns: ['by_person'], told: as('consumableUse', getConsumableUse) },
+  { table: 'vehicle_bookings', columns: ['driver_id'], told: as('vehicleBooking', getBooking) },
+  { table: 'job_steps', columns: ['owner_id', 'done_by'], told: as('jobStep', getStep) },
+  { table: 'tasks', columns: ['owner_id', 'made_by', 'done_by', 'dismissed_by'], told: as('task', getTask) },
+  { table: 'purchase_requests', columns: ['asked_by'], told: as('purchaseRequest', getPurchase) },
+  { table: 'job_photos', columns: ['added_by'], told: as('jobPhoto', getJobPhoto) },
+  // Who crew ring on the day (ADR 0021): phases name a person without a foreign key.
+  { table: 'phases', columns: ['contact_id'], told: as('phase', getPhase) },
+  // Only the server keeps these: an applicant's email still to go carries the link of whoever they are by then.
+  { table: 'applicant_emails', columns: ['person_id'] },
+  { table: 'push_sent', columns: ['person_id'] },
   // Someone made part of a person who is now made part of another: their old link opens whoever is kept now.
-  { table: 'person_merges', column: 'into_id' },
+  { table: 'person_merges', columns: ['into_id'] },
 ]
+
+/** Every column that says a person, moved as it is or in a way of its own below. */
+export const PERSON_MOVED: readonly string[] = [
+  ...MOVED.flatMap((p) => p.columns.map((c) => `${p.table}.${c}`)),
+  ...['offers', 'whatsapp_messages', 'calendar_guests', 'own_calendars', 'leave_allowances', 'purchase_votes', 'payment_details', 'identity_details'].map((t) => `${t}.person_id`),
+  'debriefs.by_person',
+  ...['link_devices', 'link_code_events', 'link_codes', 'link_lost'].map((t) => `${t}.person_id`),
+]
+/** The ones left as they are, and why. */
+export const PERSON_LEFT: Readonly<Record<string, string>> = {
+  'person_merges.from_id': 'Who each old link was for, written as they are combined.',
+  'erasures.person_id': "Someone whose details were erased can't be combined with anyone, so none of these names one of them.",
+}
 
 export const mergeHandlers = {
   async 'person.merge'(ctx: Ctx, a: CommandArgs<'person.merge'>) {
@@ -79,23 +105,19 @@ export const mergeHandlers = {
     if (ctx.user && !mayChangeWhoSignsIn(ctx.role, 'director') && !hasEmail(into, ctx.user.email) && from.some((p) => hasEmail(p, ctx.user!.email)))
       throw new Refused({ code: 'forbidden', message: ownAddressRefusal(ctx.user.email) })
 
-    await moveOffers(ctx, into.id, ids)
+    const onDays = await moveOffers(ctx, into.id, ids)
+    await moveGuests(ctx, into.id, ids, onDays)
     await moveOneEach(ctx, into.id, ids)
     await moveVotes(ctx, into.id, ids)
-    for (const m of MOVED) {
-      const { rows } = await tx.query<{ id?: string }>(
-        `UPDATE ${m.table} SET ${m.column} = $1 WHERE ${m.column} = ANY($2::text[])${m.entity ? ' RETURNING id' : ''}`,
-        [into.id, ids]
-      )
-      if (m.entity && m.read) for (const id of [...new Set(rows.map((r) => r.id!))].sort()) await emit(ctx, m.entity, id, await m.read(tx, id))
-    }
-    // Who crew ring on the day (ADR 0021): phases name a person without a foreign key.
-    const { rows: phases } = await tx.query<{ id: string }>('UPDATE phases SET contact_id = $1 WHERE contact_id = ANY($2::text[]) RETURNING id', [into.id, ids])
-    if (phases.length) await emitAll(ctx, 'phase', (await getPhases(tx, phases.map((p) => p.id).sort())).map((p) => ({ id: p.id, data: p })))
+    await moveDebriefs(ctx, 'by_person', into.id, ids)
+    // Theirs to do (ADR 0286): the tasks the app works out for each person know them by their id.
+    await moveTaskIds(ctx, 'person', into.id, ids)
+    await movePlaces(ctx, MOVED, into.id, ids)
 
     // Their links open the one person from now on: a freelancer who saved theirs, or subscribed to its calendar feed, loses nothing.
     const { rows: links } = await tx.query<{ id: string; link_token: string }>('SELECT id, link_token FROM people WHERE id = ANY($1::text[]) ORDER BY id', [ids])
     for (const l of links) await tx.query('INSERT INTO person_merges (from_id, into_id, link_token) VALUES ($1, $2, $3) ON CONFLICT (from_id) DO NOTHING', [l.id, into.id, l.link_token])
+    await movePhones(ctx, into, from)
 
     await movePhoto(ctx, into.id, ids)
     // Payment details (ADR 0193): the one kept keeps theirs; if they had none, the newest of the others' comes with them.
@@ -120,7 +142,7 @@ export const mergeHandlers = {
       `UPDATE people SET name = $2, email = $3, other_emails = $4, phone = $5, skills = $6, day_rate_cents = $7, notes = $8, archived = $9, approves_leave = $10,
          department = $11, level = $12, known_as = $13, certificates = $14, company_name = $15, company_vat_number = $16, company_cro_number = $17, role = $18,
          first_name = $19, last_name = $20, name_checked = $21, trades_as = $22, vat_registered = $23,
-         home_address = $24, emergency_contact = $25, dietary = $26, skill_grades = $27
+         home_address = $24, emergency_contact = $25, dietary = $26, skill_grades = $27, whatsapp_off = $28
        WHERE id = $1`,
       [
         one.id,
@@ -150,6 +172,7 @@ export const mergeHandlers = {
         one.emergencyContact ? JSON.stringify(one.emergencyContact) : null,
         one.dietary ?? null,
         JSON.stringify(one.skillGrades ?? {}),
+        one.whatsappOff ?? false,
       ]
     )
     // The others' earlier copies stay in the feed, so the history still reads their names as they were.
@@ -198,13 +221,27 @@ async function movePhoto(ctx: Ctx, intoId: string, ids: string[]) {
 }
 
 /**
+ * The phones their links open on (ADR 0114). An old link opens the one person's page from now on, so a phone it knew is
+ * known still, and what it has had today (codes sent, wrong ones typed) counts with the one person's. Phones known to a
+ * link that had been replaced already, a code not used yet and when a lost link was last sent go.
+ */
+async function movePhones(ctx: Ctx, into: Person, from: readonly Person[]) {
+  for (const table of ['link_devices', 'link_code_events'])
+    for (const p of from)
+      await ctx.tx.query(`UPDATE ${table} SET person_id = $1, link_hash = $2 WHERE person_id = $3 AND link_hash = $4`, [into.id, linkHash(into.linkToken), p.id, linkHash(p.linkToken)])
+  for (const table of ['link_devices', 'link_code_events', 'link_codes', 'link_lost'])
+    await ctx.tx.query(`DELETE FROM ${table} WHERE person_id = ANY($1::text[])`, [from.map((p) => p.id)])
+}
+
+/**
  * Their offers become the one person's. Two of them offered the same call
  * is one person offered it twice: one is kept (offerKept), holding every
- * day either held, and the other goes, its running late and its guest
- * days on Google Calendar moving to the one kept. Two timesheets for one
- * call can't be one, so that is refused.
+ * day either held, and the other goes, its running late, its hours on site
+ * and its guest days on Google Calendar moving to the one kept. Two
+ * timesheets for one call can't be one, so that is refused. Says which days
+ * on Google Calendar had a guest move to another offer.
  */
-async function moveOffers(ctx: Ctx, intoId: string, ids: string[]) {
+async function moveOffers(ctx: Ctx, intoId: string, ids: string[]): Promise<Set<string>> {
   const { tx } = ctx
   const everyone = [intoId, ...ids]
   const { rows } = await tx.query<{ id: string }>('SELECT id FROM offers WHERE person_id = ANY($1::text[]) ORDER BY id', [everyone])
@@ -216,6 +253,9 @@ async function moveOffers(ctx: Ctx, intoId: string, ids: string[]) {
 
   const gone: string[] = []
   const changed = new Set<string>()
+  const onDays = new Set<string>()
+  /** The offers whose hours on site are sent again: those that took another's, and every one that moves, as hours say whose they are by their offer. */
+  const hours = new Set<string>()
   for (const [callId, same] of byCall) {
     if (same.length < 2) continue
     if (same.filter((o) => hasSheet.has(o.id)).length > 1) {
@@ -240,11 +280,13 @@ async function moveOffers(ctx: Ctx, intoId: string, ids: string[]) {
       for (const l of stays) await emit(ctx, 'runningLate', l.id, await getLate(tx, l.id))
       const { rows: late } = await tx.query<{ id: string }>('DELETE FROM running_late WHERE offer_id = $1 RETURNING id', [o.id])
       for (const l of late) await emitRemoved(ctx, 'runningLate', l.id)
-      await tx.query(
-        `UPDATE calendar_guests g SET offer_id = $1 WHERE offer_id = $2 AND NOT EXISTS (SELECT 1 FROM calendar_guests k WHERE k.offer_id = $1 AND k.day_id = g.day_id)`,
+      if (await moveHours(ctx, kept.id, o.id)) hours.add(kept.id)
+      const { rows: guests } = await tx.query<{ day_id: string }>(
+        `UPDATE calendar_guests g SET offer_id = $1 WHERE offer_id = $2 AND NOT EXISTS (SELECT 1 FROM calendar_guests k WHERE k.offer_id = $1 AND k.day_id = g.day_id) RETURNING day_id`,
         [kept.id, o.id]
       )
-      await tx.query('DELETE FROM calendar_guests WHERE offer_id = $1', [o.id])
+      const { rows: twice } = await tx.query<{ day_id: string }>('DELETE FROM calendar_guests WHERE offer_id = $1 RETURNING day_id', [o.id])
+      for (const g of [...guests, ...twice]) onDays.add(g.day_id)
       // What went on WhatsApp about it (ADR 0125) follows the offer kept, so an answer to it still finds an offer.
       await tx.query('UPDATE whatsapp_messages SET offer_id = $1 WHERE offer_id = $2', [kept.id, o.id])
       gone.push(o.id)
@@ -256,9 +298,46 @@ async function moveOffers(ctx: Ctx, intoId: string, ids: string[]) {
   }
   const { rows: moved } = await tx.query<{ id: string }>('UPDATE offers SET person_id = $1 WHERE person_id = ANY($2::text[]) RETURNING id', [intoId, ids])
   await tx.query('UPDATE whatsapp_messages SET person_id = $1 WHERE person_id = ANY($2::text[])', [intoId, ids])
-  for (const m of moved) changed.add(m.id)
+  for (const m of moved) {
+    changed.add(m.id)
+    hours.add(m.id)
+  }
   const sorted = [...changed].sort()
   if (sorted.length) await emitAll(ctx, 'offer', (await getOffers(tx, sorted)).map((o) => ({ id: o.id, data: o })))
+  for (const id of [...hours].sort()) for (const t of await siteTimesOf(tx, id)) await emit(ctx, 'siteTime', t.id, t)
+  return onDays
+}
+
+/** The hours on site said for an offer that goes (ADR 0284), to the one kept: a day both have keeps the kept one's, with what it lacks filled from the other. */
+async function moveHours(ctx: Ctx, keptId: string, goneId: string): Promise<boolean> {
+  const said = await siteTimesOf(ctx.tx, goneId)
+  for (const t of said) {
+    await ctx.tx.query(
+      `INSERT INTO site_times (id, offer_id, day, arrived, "left", by_person, saved_at) SELECT $2, $3, day, arrived, "left", by_person, saved_at FROM site_times WHERE id = $1
+       ON CONFLICT (offer_id, day) DO UPDATE SET arrived = coalesce(site_times.arrived, EXCLUDED.arrived), "left" = coalesce(site_times."left", EXCLUDED."left")`,
+      [t.id, siteTimeId(keptId, t.day), keptId]
+    )
+    await ctx.tx.query('DELETE FROM site_times WHERE id = $1', [t.id])
+    await emitRemoved(ctx, 'siteTime', t.id)
+  }
+  return said.length > 0
+}
+
+/**
+ * Who the app has on each day in Google Calendar (ADR 0009), one row a person a day: where two of them are on one, the kept
+ * person's stands. Devices are told of each of those days again, as a day names its guests, and of those whose guest has
+ * moved to another offer (`onDays`); one taken off the calendar isn't on devices, so it stays off them. What is in Google
+ * itself is put right the next time the app looks, as after any change.
+ */
+async function moveGuests(ctx: Ctx, intoId: string, ids: string[], onDays: Set<string>) {
+  const { rows: twice } = await ctx.tx.query<{ day_id: string }>(
+    `DELETE FROM calendar_guests g WHERE person_id = ANY($2::text[])
+       AND EXISTS (SELECT 1 FROM calendar_guests k WHERE k.day_id = g.day_id AND (k.person_id = $1 OR (k.person_id = ANY($2::text[]) AND k.person_id < g.person_id))) RETURNING day_id`,
+    [intoId, ids]
+  )
+  const { rows: moved } = await ctx.tx.query<{ day_id: string }>('UPDATE calendar_guests SET person_id = $1 WHERE person_id = ANY($2::text[]) RETURNING day_id', [intoId, ids])
+  for (const g of [...twice, ...moved]) onDays.add(g.day_id)
+  if (onDays.size) for (const d of await readDaysById(ctx.tx, [...onDays])) if (d.state !== 'removed') await emit(ctx, 'calendarDay', d.id, dayEntity(d))
 }
 
 /**

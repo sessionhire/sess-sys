@@ -18,7 +18,7 @@ import { standing, STANDING_HEADINGS } from './standing.ts'
 import type { StepView } from './steps-view.ts'
 import type { TaskView } from './tasks-view.ts'
 import { todoHref } from '../assistant.ts'
-import type { TaskRaised } from '../tasks.ts'
+import { taskIdPart, type TaskRaised } from '../tasks.ts'
 import { kindMinutes, minutesWords, type TimeKindKey } from '../task-times.ts'
 import { subhireRows } from './subhire-view.ts'
 
@@ -372,7 +372,7 @@ export function todoRows(view: View, today: string, { me, can, dismissed = false
       if (!q?.changesAsked || q.status !== 'sent' || STOPPED.includes(jm.job.status)) continue
       const note = q.changesAsked.note.replace(/\s+/g, ' ').trim()
       add({
-        id: `amend.${idPart(jm.job.id)}`,
+        id: `amend.${taskIdPart(jm.job.id)}`,
         time: 'amend',
         from: 'auto',
         about: 'jobs',
@@ -516,7 +516,7 @@ export function todoRows(view: View, today: string, { me, can, dismissed = false
     for (const p of view.purchases.open) {
       const votes = p.voterIds.size
       add({
-        id: `buy.${idPart(p.id)}.${p.status}`,
+        id: `buy.${taskIdPart(p.id)}.${p.status}`,
         time: 'buy',
         from: 'auto',
         about: 'buying',
@@ -544,7 +544,7 @@ export function todoRows(view: View, today: string, { me, can, dismissed = false
       }
       const w = words[r.phase]
       add({
-        id: `hire.${idPart(r.s.order?.id ?? r.job?.id ?? 'long')}.${idPart(r.s.key)}.${r.phase}`,
+        id: `hire.${taskIdPart(r.s.order?.id ?? r.job?.id ?? 'long')}.${taskIdPart(r.s.key)}.${r.phase}`,
         time: 'hire',
         from: 'auto',
         about: 'buying',
@@ -572,12 +572,12 @@ export function todoRows(view: View, today: string, { me, can, dismissed = false
     const before = addDays(b.road.start, -1) < today ? today : addDays(b.road.start, -1)
     const bad = b.problems.filter((p) => p.tone === 'bad')
     if (can('kit') && bad.length)
-      add({ id: `van.${idPart(b.id)}.sort`, time: 'van', from: 'auto', about: 'vans', title: `Sort out ${van} for ${b.job.name}`, line: bad[0]!.text, why: leaves, href, job: b.job, neededBy: before, stops: b.hold === 'held' })
+      add({ id: `van.${taskIdPart(b.id)}.sort`, time: 'van', from: 'auto', about: 'vans', title: `Sort out ${van} for ${b.job.name}`, line: bad[0]!.text, why: leaves, href, job: b.job, neededBy: before, stops: b.hold === 'held' })
     if (can('kit') && !b.driverId)
-      add({ id: `van.${idPart(b.id)}.driver`, time: 'van', from: 'auto', about: 'vans', title: `Find a driver for ${van} on ${b.job.name}`, line: '', why: leaves, href, job: b.job, neededBy: before })
+      add({ id: `van.${taskIdPart(b.id)}.driver`, time: 'van', from: 'auto', about: 'vans', title: `Find a driver for ${van} on ${b.job.name}`, line: '', why: leaves, href, job: b.job, neededBy: before })
     // The run is a task until the day it goes out has passed.
     if (b.driverId && b.road.start >= today) {
-      const id = `van.${idPart(b.id)}.drive`
+      const id = `van.${taskIdPart(b.id)}.drive`
       const given = view.tasks.byId(id)?.ownerId
       add({ id, time: 'drive', from: 'auto', about: 'vans', title: `Drive ${van} for ${b.job.name}`, line: b.road.minutes ? `${minutesWords(b.road.minutes)} each way` : '', why: leaves, href, job: b.job, neededBy: b.road.start, ownerId: given ?? b.driverId })
     }
@@ -592,7 +592,7 @@ export function todoRows(view: View, today: string, { me, can, dismissed = false
       const ran = !!view.steps.of(job.id)?.steps.some((s) => s.key === 'show' && s.ownerId === me.id)
       if (!booked && !ran) continue
       add({
-        id: `debrief.${idPart(job.id)}.${idPart(me.id)}`,
+        id: `debrief.${taskIdPart(job.id)}.${taskIdPart(me.id)}`,
         time: 'debrief',
         from: 'auto',
         about: 'jobs',
@@ -608,9 +608,6 @@ export function todoRows(view: View, today: string, { me, can, dismissed = false
 
   return rows.sort(byNeed)
 }
-
-/** A record's id as a part of a worked-out task's id, which takes letters, digits, `_`, `:` and `-`. */
-const idPart = (id: string) => id.replace(/[^A-Za-z0-9_:-]/g, '-')
 
 const BAND_ORDER: Record<TodoBand, number> = { late: 0, today: 1, tomorrow: 2, week: 3, later: 4, whenever: 5 }
 

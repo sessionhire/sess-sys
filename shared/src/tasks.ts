@@ -71,6 +71,30 @@ export type AutoTask = (typeof AUTO_TASKS)[number]
 const AUTO_ID = new RegExp(`^(${AUTO_TASKS.join('|')})(\\.[A-Za-z0-9_:-]+)*$`)
 export const isAutoTaskId = (id: string) => AUTO_ID.test(id)
 
+/** A record's id as a part of a worked-out task's id, which takes letters, digits, `_`, `:` and `-`. */
+export const taskIdPart = (id: string) => id.replace(/[^A-Za-z0-9_:-]/g, '-')
+
+/**
+ * Where a worked-out task's id says which job or person it's about: the place of that part after its name, by the kind of
+ * task (sync/todo.ts makes them: `lapsed.<job>`, `cert.<person>.<what>.<day>`, `debrief.<job>.<person>`). A task to hire
+ * kit in says its order once there is one, and its job until then.
+ */
+const TASK_ABOUT: Record<'job' | 'person', Partial<Record<AutoTask, number>>> = {
+  job: { step: 1, lapsed: 1, answered: 1, amend: 1, short: 1, hire: 1, debrief: 1 },
+  person: { cert: 1, debrief: 2 },
+}
+
+/**
+ * The same worked-out task about another job or person, for when two of them become one (ADR 0305): `lapsed.dup` is
+ * `lapsed.gala` once Dup is part of Gala. Undefined for a task that isn't about `from`.
+ */
+export function taskIdFor(taskId: string, about: 'job' | 'person', from: string, to: string): string | undefined {
+  const parts = taskId.split('.')
+  const at = TASK_ABOUT[about][parts[0] as AutoTask]
+  if (at === undefined || parts[at] !== taskIdPart(from)) return undefined
+  return parts.map((p, i) => (i === at ? taskIdPart(to) : p)).join('.')
+}
+
 /** What Claude raised a task as: a question for a client from their email, or a thing to follow up from the morning's look. */
 export const TASK_RAISED = ['question', 'follow-up'] as const
 export type TaskRaised = (typeof TASK_RAISED)[number]

@@ -79,7 +79,8 @@ function betterCertificate(a: Certificate | undefined, b: Certificate | undefine
  * and company. A name the bring-in made from an address gives way to a
  * real one. Skills and addresses are all kept, the notes joined, the
  * highest level and the best of each certificate kept; they approve time
- * off if any did, and are archived only if every one was. Their link is
+ * off if any did, get no offers on WhatsApp if any said so, and are
+ * archived only if every one was. Their link is
  * the kept person's (the others' links still open it: the server says so).
  * Every field is named, so one added to a person fails to compile here
  * until someone says how it combines.
@@ -143,6 +144,8 @@ export function mergedPerson(into: Person, from: readonly Person[]): Person {
     role: into.kind === 'staff' ? first((p) => (p.kind === 'staff' ? p.role : null)) : null,
     // Checked (ADR 0068) when the name kept is one the office checked.
     ...((realName ?? into).nameChecked ? { nameChecked: true } : {}),
+    // Offers on WhatsApp turned off (ADR 0125) stay off, whichever of them turned them off.
+    ...(all.some((p) => p.whatsappOff) ? { whatsappOff: true } : {}),
   }
 }
 
