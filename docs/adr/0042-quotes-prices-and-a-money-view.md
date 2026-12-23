@@ -1,6 +1,7 @@
 # ADR 0042: Quotes, prices and a money view
 
-- **Status:** accepted
+- **Status:** accepted; amended by [ADR 0306](0306-a-job-that-ended-is-asked-about-until-its-billed.md) (what's owed leaves out
+  what's billed outside the app, and a margin leaves out a job with nothing to charge)
 - **Date:** 17 October 2026
 - **Asked for by:** Colly, 17 October 2026 (picked "A price list, quotes
   built from a job's kit and crew as a PDF you download, then a dashboard

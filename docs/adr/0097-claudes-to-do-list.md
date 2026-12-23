@@ -1,6 +1,6 @@
 # ADR 0097: Claude's to-do list for the office and directors
 
-- **Status:** accepted; its card on Home and Notifications is retired by [ADR 0287](0287-claudes-questions-and-follow-ups-as-tasks.md), which puts each thing on the shared to-do list as a task
+- **Status:** accepted; its card on Home and Notifications is retired by [ADR 0287](0287-claudes-questions-and-follow-ups-as-tasks.md), which puts each thing on the shared to-do list as a task; what it's shown of billing follows [ADR 0306](0306-a-job-that-ended-is-asked-about-until-its-billed.md)
 - **Date:** 29 October 2026
 - **Asked for by:** Colly, 29 October 2026 ("Claude would act as a PA here
   with notifications/to do lists for the office staff/director"), and on

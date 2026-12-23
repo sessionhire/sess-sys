@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.386.0',
+    date: '2026-12-23',
+    title: 'Jobs that ended and were never billed are listed',
+    what: "Money › To follow up has a new list, Ended, not billed: every confirmed job that's over with no invoice marked, including one whose quote was never answered, never sent or never made. Home counts them, and says Not billed yet beside a job under Just finished. The list starts with jobs quoted from 1 January 2027, as the ones before are billed outside the app, so it's empty until then. A job comes off it when its quote is marked invoiced, or with one press for Billed elsewhere or Nothing to charge, which you can undo there or on the job's Quote tab. Once a job is marked Nothing to charge, its quote no longer counts in what's quoted, owed or in the margins; one billed outside the app no longer counts as owed. The list takes the place of To invoice.",
+    prs: [661],
+    adrs: [306, 42, 81],
+  },
+  {
     version: '1.385.2',
     date: '2026-12-23',
     title: 'Combining two people, or two jobs, keeps everything they had',
