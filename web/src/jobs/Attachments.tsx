@@ -27,6 +27,7 @@ import {
 } from '@sh/shared'
 import { useRef, useState, type FormEvent } from 'react'
 import { Confirm, Refusal, useAct } from '../act.tsx'
+import { useBoxes } from '../boxes.ts'
 import { ACCEPT, refusal, useDocumentStorage } from '../crew/Documents.tsx'
 import { Empty } from '../Empty.tsx'
 import { Fold } from '../Fold.tsx'
@@ -73,11 +74,11 @@ const NONE_YET: Record<AttachmentOwner, string> = {
  * Checked here first by the server's own rules, so a refusal is said in
  * place with nothing sent.
  */
-async function sendFile(details: AttachmentDetails, file: File) {
+async function sendFile(details: AttachmentDetails, file: File, seen: number) {
   if (file.size > MAX_FILE_BYTES) throw new Error(FILE_TOO_BIG)
   const found = fileTypeOf(new Uint8Array(await file.slice(0, FILE_HEAD_BYTES).arrayBuffer()))
   if ('refused' in found) throw new Error(found.refused)
-  const q = new URLSearchParams({ client: client.clientId, owner: details.owner, ownerId: details.ownerId, kind: details.kind, title: details.title, link: details.link ?? '', crew: details.crew ? '1' : '0' })
+  const q = new URLSearchParams({ client: client.clientId, owner: details.owner, ownerId: details.ownerId, kind: details.kind, title: details.title, link: details.link ?? '', crew: details.crew ? '1' : '0', seen: String(seen) })
   let res: Response
   try {
     res = await fetch(`${base}/api/attachments/${encodeURIComponent(details.id)}/file?${q}`, {
@@ -222,7 +223,9 @@ function AttachmentForm({ owner, doc, onDone, as }: { owner: Owner; doc?: Attach
   const showLink = as !== 'file'
   const showFile = as !== 'link' && storage?.files !== false
   const blank = { kind: first, title: ATTACHMENT_TITLES[first], link: '', crew: CREW_BY_DEFAULT[owner.owner] }
-  const [f, setF] = useState(doc ? { kind: doc.kind, title: doc.title, link: doc.link ?? '', crew: doc.crew } : blank)
+  const { f, setF, overtaken, seen, reset } = useBoxes('attachment.save', doc ? { kind: doc.kind, title: doc.title, link: doc.link ?? '', crew: doc.crew } : blank, {
+    says: { kind: (k) => ATTACHMENT_KIND_LABELS[k] },
+  })
   const [file, setFile] = useState<File | null>(null)
   const [busy, setBusy] = useState(false)
   const late = useLate(busy)
@@ -256,13 +259,15 @@ function AttachmentForm({ owner, doc, onDone, as }: { owner: Owner; doc?: Attach
               ? 'Add the link to it: files wait on the storage being set up.'
               : 'Add the link to it, or choose its file.'
       )
+    const theirs = overtaken()
+    if (theirs) return refuse(theirs)
     setBusy(true)
-    const taken = await run(() => (file ? sendFile(parsed.data, file) : client.mutate('attachment.save', parsed.data)))
+    const taken = await run(() => (file ? sendFile(parsed.data, file, seen) : client.mutate('attachment.save', parsed.data, seen)))
     setBusy(false)
     if (!taken) return
     if (doc) return onDone?.()
     setAdded(parsed.data.title)
-    setF(blank)
+    reset()
     setFile(null)
     if (picker.current) picker.current.value = ''
   }

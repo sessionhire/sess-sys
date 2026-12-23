@@ -12,6 +12,7 @@ import {
   shownName,
 } from '@sh/shared'
 import { useState, type CSSProperties, type FormEvent } from 'react'
+import { useBoxes } from '../boxes.ts'
 import { holderName, holdersIn, slotName } from './rack-look.ts'
 
 /**
@@ -21,8 +22,8 @@ import { holderName, holdersIn, slotName } from './rack-look.ts'
  */
 
 export type SlotArgs = CommandArgs<'rackSlot.set'>
-/** One change to a layout, as the designer makes it and takes it back (ADR 0079). */
-export type Op = { set: SlotArgs } | { remove: string }
+/** One change to a layout, as the designer makes it and takes it back (ADR 0079); `seen` is how far the device had read, from a form left open. */
+export type Op = { set: SlotArgs; seen?: number } | { remove: string }
 
 /** What a new slot has unless it's said. */
 export const NEW_SLOT = { qty: 1, notes: '', across: 'left', label: '', group: '', colour: null, inSlotId: null } as const
@@ -52,16 +53,28 @@ export const contentsOf = (r: RackView, holderId: string): Op[] => r.slots.filte
  * up: its label, group and tape colour, where it sits across the rails if
  * it's narrower than them, and for loose kit, how many and what it's in.
  */
-export function SlotDetails({ r, s, onSave }: { r: RackView; s: SlotView; onSave: (next: SlotArgs) => void }) {
-  const [f, setF] = useState({ label: s.label, group: s.group, colour: s.colour ?? '', across: s.across, notes: s.notes, qty: String(s.qty), inSlotId: s.inSlotId ?? '' })
+export function SlotDetails({ r, s, onSave }: { r: RackView; s: SlotView; onSave: (next: SlotArgs, seen: number) => void }) {
+  const holders = holdersIn(r)
+  const { f, setF, overtaken, seen } = useBoxes(
+    'rackSlot.set',
+    { label: s.label, group: s.group, colour: s.colour ?? '', across: s.across, notes: s.notes, qty: String(s.qty), inSlotId: s.inSlotId ?? '' },
+    {
+      says: {
+        colour: (c) => (c ? TAPE_COLOUR_LABELS[c as TapeColour] : undefined),
+        across: (a) => `“${RACK_ACROSS_LABELS[a]}”`,
+        inSlotId: (id) => holders.filter((h) => h.id === id).map(holderName)[0],
+      },
+    }
+  )
   const [why, setWhy] = useState('')
   const narrow = s.top !== null && acrossFor(s.model?.rackWidth).length > 0
-  const holders = holdersIn(r)
   const groups = [...new Set(r.slots.map((x) => x.group).filter(Boolean))].sort()
   const submit = (e: FormEvent) => {
     e.preventDefault()
     const qty = s.top === null ? Number(f.qty) : 1
     if (!Number.isInteger(qty) || qty < 1 || qty > 999) return setWhy('How many is a whole number from 1 to 999.')
+    const theirs = overtaken()
+    if (theirs) return setWhy(theirs)
     onSave({
       ...slotArgs(s),
       label: f.label.trim(),
@@ -71,7 +84,7 @@ export function SlotDetails({ r, s, onSave }: { r: RackView; s: SlotView; onSave
       notes: f.notes.trim(),
       qty,
       inSlotId: s.top === null && f.inSlotId ? f.inSlotId : null,
-    })
+    }, seen)
   }
   return (
     <form className="grid-form slot-details" onSubmit={submit} aria-label={`${slotName(s)} in this rack`}>

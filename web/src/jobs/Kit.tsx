@@ -36,6 +36,7 @@ import {
 } from '@sh/shared'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Confirm, Refusal, useAct } from '../act.tsx'
+import { useBoxes } from '../boxes.ts'
 import { Empty } from '../Empty.tsx'
 import { Fold, ShowAll } from '../Fold.tsx'
 import { ProductPicker } from '../ProductPicker.tsx'
@@ -291,7 +292,7 @@ const daysWord = (n: number) => (n === 0 ? 'no days' : n === 1 ? 'a day' : `${n}
 function KitDays({ job, mayChange }: { job: JobView; mayChange: boolean }) {
   const { prep, back } = kitDaysOf(job)
   const [editing, setEditing] = useState(false)
-  const [f, setF] = useState({ prep: String(prep), back: String(back) })
+  const { f, setF, overtaken, seen, reset } = useBoxes('project.update', { prep: String(prep), back: String(back) }, { as: { prep: 'prepDays', back: 'returnDays' } })
   const { run, error, refuse } = useAct()
   const held = job.span && heldAround(job, job.span)
   const today = useToday()
@@ -304,8 +305,14 @@ function KitDays({ job, mayChange }: { job: JobView; mayChange: boolean }) {
     const changes: CommandInput<'project.update'> = { id: job.id }
     if (p !== prep) changes.prepDays = p
     if (b !== back) changes.returnDays = b
+    const theirs = overtaken()
+    if (theirs) return refuse(theirs)
     if (changes.prepDays === undefined && changes.returnDays === undefined) return setEditing(false)
-    void run(() => client.mutate('project.update', changes)).then((done) => done && setEditing(false))
+    void run(() => client.mutate('project.update', changes, seen)).then((done) => {
+      if (!done) return
+      reset()
+      setEditing(false)
+    })
   }
   return (
     <div className="kit-days">
@@ -346,7 +353,7 @@ function KitDays({ job, mayChange }: { job: JobView; mayChange: boolean }) {
             <button
               type="button" className="link quiet"
               onClick={() => {
-                setF({ prep: String(prep), back: String(back) })
+                reset()
                 refuse('')
                 setEditing(false)
               }}
@@ -532,13 +539,11 @@ function ForChoice({ job, value, onChange }: { job: JobView; value: string; onCh
 
 /** Only what was changed is sent, so someone else's change to another field stands. */
 function EditKit({ line, job, onDone }: { line: KitLineView; job: JobView; onDone: () => void }) {
-  const [f, setF] = useState({
-    qty: String(line.qty),
-    phaseId: line.phaseId ?? '',
-    subhired: String(line.subhireQty),
-    supplier: line.supplier,
-    notes: line.notes,
-  })
+  const { f, setF, overtaken, seen } = useBoxes(
+    'kit.update',
+    { qty: String(line.qty), phaseId: line.phaseId ?? '', subhired: String(line.subhireQty), supplier: line.supplier, notes: line.notes },
+    { as: { subhired: 'subhireQty' }, says: { phaseId: (id) => job.phases.find((p) => p.id === id)?.name } }
+  )
   const [removing, setRemoving] = useState(false)
   const { run, error, refuse } = useAct()
   const name = productName(line)
@@ -556,8 +561,10 @@ function EditKit({ line, job, onDone }: { line: KitLineView; job: JobView; onDon
     if (subhired !== line.subhireQty) changes.subhireQty = subhired
     if (f.supplier.trim() !== line.supplier) changes.supplier = f.supplier.trim()
     if (f.notes.trim() !== line.notes) changes.notes = f.notes.trim()
+    const theirs = overtaken()
+    if (theirs) return refuse(theirs)
     if (Object.keys(changes).length === 1) return onDone()
-    void run(() => client.mutate('kit.update', changes)).then((ok) => ok && onDone())
+    void run(() => client.mutate('kit.update', changes, seen)).then((ok) => ok && onDone())
   }
   const remove = () => {
     setRemoving(false)

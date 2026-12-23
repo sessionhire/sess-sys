@@ -1,10 +1,11 @@
-import { COMMAND_NAMES, draftBase, newId, type CommandInput, type CommandName, type Mutation, type View } from '@sh/shared'
+import { checkedOf, COMMAND_NAMES, commandSchemas, draftBase, newId, readFor, sameValue, type CommandInput, type CommandName, type Mutation, type View } from '@sh/shared'
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { keepApplication } from '../src/applications/routes.ts'
 import { dirStore } from '../src/backup/store.ts'
+import type { Db } from '../src/db.ts'
 import { company, day, m, ok, TRACKERS_KEY, person, phone, today, year, checks, leaveSpanFrom } from './company.ts'
 
 /**
@@ -41,7 +42,7 @@ const MADE_AFRESH = [/\.plan\.lines\.\d+\.id$/]
  * functions and the waiting flags are left out, and times are the server's.
  */
 function shown(view: View, ignore: readonly string[] = []): unknown {
-  const skip = new Set(['cursor', 'problems', 'connection', ...ignore])
+  const skip = new Set(['cursor', 'seen', 'problems', 'connection', ...ignore])
   const listed = listedIds(view)
   const walk = (v: unknown, inRecord: boolean, path: string): unknown => {
     if (typeof v === 'string') return ISO_TIME.test(v) ? '<time>' : v
@@ -89,6 +90,35 @@ function differences(a: unknown, b: unknown, path = ''): string[] {
   return [...keys].flatMap((k) => differences((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k], `${path}.${k}`))
 }
 
+/** As the server tidies what's sent: spaces, capitals, and the order things were ticked in. */
+const tidied = (v: unknown): unknown => (typeof v === 'string' ? v.trim().replace(/\s+/g, ' ').toLowerCase() : Array.isArray(v) && v.every((x) => typeof x === 'string') ? v.map(tidied).sort() : v)
+
+/**
+ * The boxes a change set that the feed doesn't say back as they were sent. What someone else has changed since is told
+ * from the feed (server/src/seen.ts), so a box that isn't there under the name shared/src/checked.ts gives it would be
+ * saved over without a word (audit of 22 December 2026, finding 2).
+ */
+async function notReadBack(db: Db, k: Case): Promise<string[]> {
+  const checked = checkedOf(k.name)
+  if (!checked) return []
+  const args = commandSchemas[k.name].parse(k.args) as Record<string, unknown>
+  const sent = Object.keys(checked.fields).filter((f) => args[f] !== undefined && !k.leaves?.includes(f))
+  if (!sent.length) return []
+  const inFeed = async (entity: string, id: unknown) =>
+    (
+      await db.query<{ data: Record<string, unknown> | null }>(
+        `SELECT c.data FROM changes c JOIN mutations m ON m.id = c.mutation_id WHERE m.name = $1 AND c.entity = $2 AND c.entity_id = $3 ORDER BY c.seq DESC LIMIT 1`,
+        [k.name, entity, id]
+      )
+    ).rows[0]
+  const record = await inFeed(checked.entity, checked.idOf ? checked.idOf(args) : args.id)
+  if (!record) return [`${checked.entity}: not in the feed under the id the check looks for`]
+  const read = readFor(checked, record.data, args)
+  const other = checked.elsewhere?.({ ...record.data, ...args })
+  const said = { ...read, ...(other ? { [other.field]: other.read((await inFeed(other.entity, other.id))?.data ?? {}) } : {}) } as Record<string, unknown>
+  return sent.filter((f) => !sameValue(tidied(args[f]), tidied(said[f]))).map((f) => `${f}: sent ${JSON.stringify(args[f])}, and the feed says ${JSON.stringify(said[f])}`)
+}
+
 interface Case<N extends CommandName = CommandName> {
   name: N
   /** What it's checking, when one command has several. */
@@ -106,6 +136,8 @@ interface Case<N extends CommandName = CommandName> {
   photos?: string[]
   /** Fields only the server can fill in, left out of the comparison. */
   ignore?: string[]
+  /** What it sends that the server leaves as it was, on purpose, so the feed won't say it back. */
+  leaves?: string[]
   /** Drift found and not put right yet: each must still be there, so whoever fixes it takes it off. */
   known?: RegExp[]
 }
@@ -144,7 +176,7 @@ async function run(k: Case) {
   expect(client.view().problems.map((p) => p.reason.message), 'the server turned it down').toEqual([])
   expect(client.view().pendingCount).toBe(0)
   const saved = shown(client.view(), k.ignore)
-  const drift = differences(waiting, saved)
+  const drift = [...differences(waiting, saved), ...(await notReadBack(db, k))]
   for (const re of k.known ?? []) expect(drift.some((d) => re.test(d.split(':')[0]!)), `known drift ${re} is gone: take it off the case`).toBe(true)
   return drift.filter((d) => !(k.known ?? []).some((re) => re.test(d.split(':')[0]!)))
 }
@@ -411,7 +443,9 @@ const CASES: Case[] = [
 
   // Documents and venues' and clients' files.
   c('document.save', { id: 'ins', personId: 'dara', kind: 'insurance', title: 'Public liability', expires: day(200) }),
-  c('document.check', { id: 'ins', expires: day(250) }, { before: [m('document.save', { id: 'ins', personId: 'dara', kind: 'insurance', title: 'Public liability', expires: day(200) })] }),
+  c('document.save', { id: 'card', personId: 'dara', kind: 'safe-pass', title: 'Safe Pass card', expires: day(200) }, { as: 'a certificate’s card' }),
+  // Checked already, so nothing is left to check.
+  c('document.check', { id: 'ins', expires: day(250) }, { leaves: ['expires'], before: [m('document.save', { id: 'ins', personId: 'dara', kind: 'insurance', title: 'Public liability', expires: day(200) })] }),
   c('document.remove', { id: 'ins' }, { before: [m('document.save', { id: 'ins', personId: 'dara', kind: 'insurance', title: 'Public liability', expires: day(200) })] }),
   c('attachment.save', { id: 'spec', owner: 'client', ownerId: 'bw', kind: 'brief', title: 'Brief', link: 'https://example.com/brief' }),
   c('attachment.remove', { id: 'plan' }),
@@ -425,7 +459,7 @@ const CASES: Case[] = [
   c(
     'quote.save',
     { id: 'q3', projectId: 'enq', lines: [DELIVERY, { ...DELIVERY, id: 'd2', what: 'Collection' }], discountPct: 0, notes: '', base: draftBase({ lines: [DELIVERY], discountPct: 0, notes: '', validDays: 30, depositPct: null, agreedCents: null, mealsProvided: false, travelKm: null }) },
-    { as: 'taking in a change made elsewhere', before: [m('quote.save', { id: 'q3', projectId: 'enq', lines: [DELIVERY], discountPct: 0, notes: '' }), m('quote.save', { id: 'q3', projectId: 'enq', lines: [{ ...DELIVERY, qty: 2 }], discountPct: 5, notes: 'Doors at 7' })] }
+    { as: 'taking in a change made elsewhere', leaves: ['lines', 'discountPct', 'notes'], before: [m('quote.save', { id: 'q3', projectId: 'enq', lines: [DELIVERY], discountPct: 0, notes: '' }), m('quote.save', { id: 'q3', projectId: 'enq', lines: [{ ...DELIVERY, qty: 2 }], discountPct: 5, notes: 'Doors at 7' })] }
   ),
   c('quote.sent', { id: 'q3', on: today }, { before: [m('quote.save', { id: 'q3', projectId: 'enq', lines: [DELIVERY], discountPct: 0, notes: '' })] }),
   c('quote.sent', { id: 'q3', on: today }, { as: 'numbered after the next number set', before: [m('quoting.update', { nextNumber: 1115, terms: 'Half up front.', bank: 'IBAN IE00 0000' }), m('quote.save', { id: 'q3', projectId: 'enq', lines: [DELIVERY], discountPct: 0, notes: '', validDays: 14, depositPct: 50 })] }),
@@ -454,9 +488,9 @@ const CASES: Case[] = [
   c('quote.answer', { id: 'q1', answer: 'accepted', on: today }, { as: 'accepted' }),
   c('quote.answer', { id: 'q1', answer: 'declined', on: today }, { as: 'declined' }),
   c('quote.answer', { id: 'q1', answer: 'declined', on: today, why: 'price', note: '  Went 10% cheaper  ' }, { as: 'declined, why' }),
-  c('quote.answer', { id: 'q1', answer: 'accepted', on: today, why: 'price' }, { as: 'accepted, why left out' }),
-  c('quote.answer', { id: 'q1', answer: 'none', on: today }, { as: 'taken back, why gone', before: [m('quote.answer', { id: 'q1', answer: 'declined', on: today, why: 'dates' })] }),
-  c('quote.answer', { id: 'q1', answer: 'none', on: today }, { as: 'taken back', before: [m('quote.answer', { id: 'q1', answer: 'accepted', on: today })] }),
+  c('quote.answer', { id: 'q1', answer: 'accepted', on: today, why: 'price' }, { as: 'accepted, why left out', leaves: ['why'] }),
+  c('quote.answer', { id: 'q1', answer: 'none', on: today }, { as: 'taken back, why gone', leaves: ['on'], before: [m('quote.answer', { id: 'q1', answer: 'declined', on: today, why: 'dates' })] }),
+  c('quote.answer', { id: 'q1', answer: 'none', on: today }, { as: 'taken back', leaves: ['on'], before: [m('quote.answer', { id: 'q1', answer: 'accepted', on: today })] }),
   c('quote.invoiced', { id: 'q1', on: today, ref: 'SH-1042' }, { before: [m('quote.answer', { id: 'q1', answer: 'accepted', on: today })] }),
   c('quote.invoiced', { id: 'q1', on: today, ref: '  SH-77  ' }, { as: 'untidy text', before: [m('quote.answer', { id: 'q1', answer: 'accepted', on: today })] }),
   // Deleting a version (ADR 0135): gone from the device at once, as from the server, once its number or "delete" is typed.

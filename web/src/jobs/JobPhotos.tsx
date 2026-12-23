@@ -12,6 +12,7 @@ import {
   jobPhotoWords,
   mayAddJobPhotos,
   mayRemoveJobPhoto,
+  namesInWords,
   newId,
   spanLabel,
   STARTER_PHOTO_TAGS,
@@ -24,6 +25,7 @@ import {
 import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { achievementsSoon } from '../achievements.ts'
 import { Confirm, Refusal, useAct } from '../act.tsx'
+import { useBoxes } from '../boxes.ts'
 import { refusal, useDocumentStorage } from '../crew/Documents.tsx'
 import { Empty } from '../Empty.tsx'
 import { Heading, Icon } from '../Icon.tsx'
@@ -416,22 +418,24 @@ export function PhotoViewer({ photos, id, onPick, onClose, withJob = false }: { 
 
 /** A photo's caption and tags, changed; works with no signal, as any change does. */
 function PhotoWords({ photo, onDone }: { photo: JobPhotoView; onDone: () => void }) {
-  const [caption, setCaption] = useState(photo.caption)
-  const [tags, setTags] = useState(photo.tags)
+  const { f, set, overtaken, seen } = useBoxes('jobPhoto.save', { caption: photo.caption, tags: photo.tags }, { says: { tags: (t) => namesInWords(t.map((x) => `“${x}”`)) } })
+  const { caption, tags } = f
   const { run, error, refuse } = useAct()
   const submit = async (e: FormEvent) => {
     e.preventDefault()
     const parsed = jobPhotoWords.safeParse({ id: photo.id, caption, tags })
     if (!parsed.success) return refuse(parsed.error.issues[0]?.message ?? 'Check the caption and tags.')
-    if (await run(() => client.mutate('jobPhoto.save', parsed.data))) onDone()
+    const theirs = overtaken()
+    if (theirs) return refuse(theirs)
+    if (await run(() => client.mutate('jobPhoto.save', parsed.data, seen))) onDone()
   }
   return (
     <form className="photo-words" onSubmit={submit} aria-label="Change caption and tags">
       <label className="field">
         Caption
-        <input value={caption} onChange={(e) => setCaption(e.target.value)} maxLength={JOB_PHOTO_CAPTION} placeholder="What it shows" />
+        <input value={caption} onChange={(e) => set({ caption: e.target.value })} maxLength={JOB_PHOTO_CAPTION} placeholder="What it shows" />
       </label>
-      <TagPicker value={tags} onChange={setTags} />
+      <TagPicker value={tags} onChange={(tags) => set({ tags })} />
       <Refusal error={error} />
       <div className="actions">
         <button type="submit" className="primary">

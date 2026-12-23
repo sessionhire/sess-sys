@@ -16,6 +16,7 @@ import {
 } from '@sh/shared'
 import { useState, type FormEvent } from 'react'
 import { Confirm, Refusal, useAct } from '../act.tsx'
+import { useBoxes } from '../boxes.ts'
 import { Empty } from '../Empty.tsx'
 import { Page } from '../jobs/common.tsx'
 import { TabPanel, Tabs, useTab } from '../Tabs.tsx'
@@ -371,10 +372,14 @@ function Move({ a, w, onDone }: { a: AssetView; w: WarehouseView; onDone: () => 
 
 /** Only what changed is sent, as for products and jobs. */
 function Details({ a, w, onDone }: { a: AssetView; w: WarehouseView; onDone: () => void }) {
-  const [f, setF] = useState({ modelId: a.modelId, serial: a.serial, oldNumber: a.oldNumber, notes: a.notes })
-  const { run, error, refuse } = useAct()
   // Another numbered product, when it was put down as the wrong one.
   const products = w.models.filter((m) => m.tracking === 'serialised')
+  const { f, setF, overtaken, seen } = useBoxes(
+    'asset.update',
+    { modelId: a.modelId, serial: a.serial, oldNumber: a.oldNumber, notes: a.notes },
+    { says: { modelId: (id) => products.find((m) => m.id === id)?.name } }
+  )
+  const { run, error, refuse } = useAct()
   const submit = (e: FormEvent) => {
     e.preventDefault()
     const changes: CommandInput<'asset.update'> = { id: a.id }
@@ -390,8 +395,10 @@ function Details({ a, w, onDone }: { a: AssetView; w: WarehouseView; onDone: () 
       changes.oldNumber = f.oldNumber.trim()
     }
     if (f.notes.trim() !== a.notes) changes.notes = f.notes.trim()
+    const theirs = overtaken()
+    if (theirs) return refuse(theirs)
     if (Object.keys(changes).length === 1) return onDone()
-    void run(() => client.mutate('asset.update', changes)).then((ok) => ok && onDone())
+    void run(() => client.mutate('asset.update', changes, seen)).then((ok) => ok && onDone())
   }
   return (
     <form className="grid-form" onSubmit={submit}>

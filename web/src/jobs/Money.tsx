@@ -46,6 +46,7 @@ import {
 } from '@sh/shared'
 import { Fragment, useId, useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import { Refusal, useAct } from '../act.tsx'
+import { useBoxes } from '../boxes.ts'
 import { arrive } from '../arrival.ts'
 import { SharePanelFor, TellHere, type Share } from '../crew/Messages.tsx'
 import { RoleField } from '../crew/RoleField.tsx'
@@ -1012,12 +1013,13 @@ export function PricesScreen({ view }: { view: View }) {
                 {(rows) =>
                   rows.map((x) => (
                     <PriceRow
-                      key={`${x.id} ${m.productPrice(x.id)}`}
+                      key={x.id}
+                      command="price.product"
                       label={x.name}
                       cents={m.productPrice(x.id)}
                       sub={weekAndMonth(m.productPrice(x.id))}
                       pending={m.pricePending('product', x.id)}
-                      onSave={(cents) => client.mutate('price.product', { modelId: x.id, dayCents: cents })}
+                      onSave={(cents, seen) => client.mutate('price.product', { modelId: x.id, dayCents: cents }, seen)}
                     />
                   ))
                 }
@@ -1044,12 +1046,13 @@ export function PricesScreen({ view }: { view: View }) {
         </p>
         {m.roles.map((r) => (
           <PriceRow
-            key={`${r.role} ${r.cents}`}
+            key={r.role}
+            command="price.role"
             label={r.role}
             sub={r.booked !== undefined ? `Asked for at ${money(r.booked)} a day` : undefined}
             cents={r.cents}
             pending={m.pricePending('role', r.role)}
-            onSave={(cents) => client.mutate('price.role', { role: r.role, dayCents: cents })}
+            onSave={(cents, seen) => client.mutate('price.role', { role: r.role, dayCents: cents }, seen)}
           />
         ))}
         {m.roles.length === 0 && <Empty>No roles yet: add one below, or they come as crew are added to jobs.</Empty>}
@@ -1060,7 +1063,7 @@ export function PricesScreen({ view }: { view: View }) {
         <Heading icon="company">Client discounts</Heading>
         <p className="hint">A client's usual discount goes on each new quote for them, and can be changed on the quote.</p>
         {view.jobs.clients.map((c) => (
-          <DiscountRow key={`${c.id} ${m.discountOf(c.id)}`} label={c.name} pct={m.discountOf(c.id)} pending={m.pricePending('client', c.id)} clientId={c.id} />
+          <DiscountRow key={c.id} label={c.name} pct={m.discountOf(c.id)} pending={m.pricePending('client', c.id)} clientId={c.id} />
         ))}
         {view.jobs.clients.length === 0 && <Empty>No clients yet: they're added as you type them into a job.</Empty>}
       </section>
@@ -1077,26 +1080,31 @@ const weekAndMonth = (dayCents: number | undefined) => {
 
 /** One price, changed in place: nothing typed takes it off the list. */
 function PriceRow({
+  command,
   label,
   sub,
   cents,
   pending,
   onSave,
 }: {
+  command: 'price.product' | 'price.role'
   label: string
   sub?: string
   cents: number | undefined
   pending: boolean
-  onSave: (cents: number | null) => Promise<unknown>
+  onSave: (cents: number | null, seen: number) => Promise<unknown>
 }) {
-  const [text, setText] = useState(cents === undefined ? '' : euroText(cents))
-  const { run, error, refuse } = useAct()
   const was = cents === undefined ? '' : euroText(cents)
+  const { f, set, overtaken, seen, sent } = useBoxes(command, { dayCents: was })
+  const text = f.dayCents
+  const { run, error, refuse } = useAct()
   const save = (e: FormEvent) => {
     e.preventDefault()
     const p = parseEuro(text)
     if (p.reason) return refuse(p.reason)
-    void run(() => onSave(p.cents ?? null))
+    const theirs = overtaken()
+    if (theirs) return refuse(theirs)
+    void run(() => onSave(p.cents ?? null, seen)).then((ok) => ok && sent())
   }
   return (
     <form className="row price-row" onSubmit={save}>
@@ -1107,7 +1115,7 @@ function PriceRow({
       <div className="actions">
         <label className="euro">
           <span>€</span>
-          <input inputMode="decimal" value={text} onChange={(e) => setText(e.target.value)} placeholder="No price" aria-label={`${label}: price a day`} />
+          <input inputMode="decimal" value={text} onChange={(e) => set({ dayCents: e.target.value })} placeholder="No price" aria-label={`${label}: price a day`} />
           <span className="muted">a day</span>
         </label>
         <Pending pending={pending} />
@@ -1124,14 +1132,17 @@ function PriceRow({
 
 function DiscountRow({ label, pct, pending, clientId }: { label: string; pct: number | undefined; pending: boolean; clientId: string }) {
   const was = pct === undefined ? '' : String(pct)
-  const [text, setText] = useState(was)
+  const { f, set, overtaken, seen, sent } = useBoxes('price.client', { pct: was })
+  const text = f.pct
   const { run, error, refuse } = useAct()
   const save = (e: FormEvent) => {
     e.preventDefault()
     const t = text.trim().replace(',', '.').replace(/%$/, '')
     const n = Number(t)
     if (t && !(n >= 0 && n <= 100 && Number.isInteger(n * 10))) return refuse('A discount is a percentage from 0 to 100, such as 10 or 12.5.')
-    void run(() => client.mutate('price.client', { clientId, pct: t && n > 0 ? n : null }))
+    const theirs = overtaken()
+    if (theirs) return refuse(theirs)
+    void run(() => client.mutate('price.client', { clientId, pct: t && n > 0 ? n : null }, seen)).then((ok) => ok && sent())
   }
   return (
     <form className="row price-row" onSubmit={save}>
@@ -1141,7 +1152,7 @@ function DiscountRow({ label, pct, pending, clientId }: { label: string; pct: nu
       </div>
       <div className="actions">
         <label className="euro">
-          <input inputMode="decimal" value={text} onChange={(e) => setText(e.target.value)} placeholder="None" aria-label={`${label}: discount, %`} />
+          <input inputMode="decimal" value={text} onChange={(e) => set({ pct: e.target.value })} placeholder="None" aria-label={`${label}: discount, %`} />
           <span className="muted">% off</span>
         </label>
         <Pending pending={pending} />

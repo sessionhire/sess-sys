@@ -40,6 +40,7 @@ import {
 } from '@sh/shared'
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Confirm, Refusal, useAct } from '../act.tsx'
+import { useBoxes } from '../boxes.ts'
 import { arrive } from '../arrival.ts'
 import { when } from '../format.ts'
 import { ByClaude, useClaude } from '../jobs/Claude.tsx'
@@ -893,13 +894,27 @@ function TaskForm({
   onRemoved?: () => void
 }) {
   const iAmStaff = !!me && staff.some((p) => p.id === me.id)
-  const [title, setTitle] = useState(task?.title ?? '')
-  const [ownerId, setOwnerId] = useState(task ? (task.ownerId ?? '') : iAmStaff ? me!.id : '')
-  const [dueOn, setDueOn] = useState(task?.dueOn ?? '')
-  const [jobId, setJobId] = useState(task?.jobId ?? '')
-  const [note, setNote] = useState(task?.note ?? '')
-  const [minutes, setMinutes] = useState(task?.minutes ? String(task.minutes) : '')
-  const [repeat, setRepeat] = useState<TaskRepeat | ''>(task?.repeat ?? '')
+  const { f, set, overtaken, seen } = useBoxes(
+    'task.save',
+    {
+      title: task?.title ?? '',
+      ownerId: task ? (task.ownerId ?? '') : iAmStaff ? me!.id : '',
+      dueOn: task?.dueOn ?? '',
+      jobId: task?.jobId ?? '',
+      note: task?.note ?? '',
+      minutes: task?.minutes ? String(task.minutes) : '',
+      repeat: (task?.repeat ?? '') as TaskRepeat | '',
+    },
+    {
+      says: {
+        ownerId: (id) => view.crew.people.find((p) => p.id === id)?.name,
+        jobId: (id) => view.jobs.jobs.find((j) => j.id === id)?.name,
+        minutes: (m) => minutesWords(Number(m)),
+        repeat: (r) => (r ? `“${TASK_REPEAT_LABELS[r]}”` : undefined),
+      },
+    },
+  )
+  const { title, ownerId, dueOn, jobId, note, minutes, repeat } = f
   const usual = kindMinutes(view.office.taskTimes, task?.raised ?? 'written')
   const [removing, setRemoving] = useState(false)
   const { run, error, refuse } = useAct()
@@ -916,15 +931,14 @@ function TaskForm({
   const save = (e: FormEvent) => {
     e.preventDefault()
     if (!title.trim()) return refuse('Say what there is to do.')
+    const theirs = overtaken()
+    if (theirs) return refuse(theirs)
     const id = task?.id ?? newId()
-    void run(() => client.mutate('task.save', { id, title, note, jobId: jobId || null, ownerId: ownerId || null, dueOn: dueOn || null, minutes: minutes ? Number(minutes) : null, repeat: repeat || null, by: me?.id ?? null })).then((ok) => {
+    void run(() => client.mutate('task.save', { id, title, note, jobId: jobId || null, ownerId: ownerId || null, dueOn: dueOn || null, minutes: minutes ? Number(minutes) : null, repeat: repeat || null, by: me?.id ?? null }, seen)).then((ok) => {
       if (!ok) return
       onSaved({ id, ownerId: ownerId || null })
       if (task) return
-      setTitle('')
-      setNote('')
-      setMinutes('')
-      setRepeat('')
+      set({ title: '', note: '', minutes: '', repeat: '' })
       what.current?.focus()
     })
   }
@@ -932,11 +946,11 @@ function TaskForm({
     <form className="grid-form todo-form" onSubmit={save} aria-label={task ? `Change ${task.title}` : 'Add a task'}>
       <label className="wide">
         What to do
-        <input ref={what} value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} required placeholder="Ring the venue about load-in" />
+        <input ref={what} value={title} onChange={(e) => set({ title: e.target.value })} maxLength={200} required placeholder="Ring the venue about load-in" />
       </label>
       <label>
         Who
-        <select value={ownerId} onChange={(e) => setOwnerId(e.target.value)}>
+        <select value={ownerId} onChange={(e) => set({ ownerId: e.target.value })}>
           <option value="">Nobody yet</option>
           {iAmStaff && <option value={me!.id}>Me ({firstName(me!)})</option>}
           {gone && <option value={gone.id}>{gone.name}</option>}
@@ -953,11 +967,11 @@ function TaskForm({
       </label>
       <label>
         Wanted by, if it has a day
-        <input type="date" value={dueOn} onChange={(e) => setDueOn(e.target.value)} />
+        <input type="date" value={dueOn} onChange={(e) => set({ dueOn: e.target.value })} />
       </label>
       <label>
         How long it takes
-        <select value={minutes} onChange={(e) => setMinutes(e.target.value)}>
+        <select value={minutes} onChange={(e) => set({ minutes: e.target.value })}>
           <option value="">The usual, {minutesWords(usual)}</option>
           {[...new Set([...TIME_CHOICES, ...(task?.minutes ? [task.minutes] : [])])]
             .sort((a, b) => a - b)
@@ -972,7 +986,7 @@ function TaskForm({
       {!task?.raised && (
         <label>
           Repeats
-          <select value={repeat} onChange={(e) => setRepeat(e.target.value as TaskRepeat | '')}>
+          <select value={repeat} onChange={(e) => set({ repeat: e.target.value as TaskRepeat | '' })}>
             <option value="">No, done once</option>
             {TASK_REPEATS.map((r) => (
               <option key={r} value={r}>
@@ -985,7 +999,7 @@ function TaskForm({
       )}
       <label className="wide">
         Job, if it's about one
-        <select value={jobId} onChange={(e) => setJobId(e.target.value)}>
+        <select value={jobId} onChange={(e) => set({ jobId: e.target.value })}>
           <option value="">No job</option>
           {jobs.map((j) => (
             <option key={j.id} value={j.id}>
@@ -997,7 +1011,7 @@ function TaskForm({
       </label>
       <label className="wide">
         Note
-        <textarea value={note} onChange={(e) => setNote(e.target.value)} maxLength={2000} rows={2} />
+        <textarea value={note} onChange={(e) => set({ note: e.target.value })} maxLength={2000} rows={2} />
       </label>
       {removing && task ? (
         <Confirm

@@ -13,6 +13,7 @@ import {
 } from '@sh/shared'
 import { useState, type FormEvent } from 'react'
 import { Refusal, useAct } from '../act.tsx'
+import { useBoxes } from '../boxes.ts'
 import { Heading } from '../Icon.tsx'
 import { Top } from '../jobs/common.tsx'
 import { useAccess } from '../role.ts'
@@ -165,7 +166,8 @@ function ConsumableRow({
 export function ConsumableCard({ view, m }: { view: View; m: ModelView }) {
   const mayChange = useAccess().can('stock')
   const c = view.consumables.of(m.id)
-  const [level, setLevel] = useState(c?.reorderAt === null || c === undefined ? '' : String(c.reorderAt))
+  const { f, set: put, overtaken, seen, sent } = useBoxes('consumable.set', { reorderAt: c?.reorderAt == null ? '' : String(c.reorderAt) })
+  const level = f.reorderAt
   const [saved, setSaved] = useState('')
   const { run, error, refuse } = useAct()
   if (m.tracking !== 'bulk' || (!c && !mayChange)) return null
@@ -173,8 +175,12 @@ export function ConsumableCard({ view, m }: { view: View; m: ModelView }) {
     e?.preventDefault()
     const n = level.trim() === '' ? null : Number(level)
     if (n !== null && (!Number.isInteger(n) || n < 0)) return void refuse('The level to order more at is a whole number, or left empty for none.')
-    void run(() => client.mutate('consumable.set', { modelId: m.id, used, reorderAt: used ? n : null })).then((ok) => {
-      if (ok) setSaved(used ? (c ? 'Saved.' : 'Marked as used up on jobs.') : 'Marked as kit that comes back.')
+    const theirs = overtaken()
+    if (theirs) return refuse(theirs)
+    void run(() => client.mutate('consumable.set', { modelId: m.id, used, reorderAt: used ? n : null }, seen)).then((ok) => {
+      if (!ok) return
+      sent()
+      setSaved(used ? (c ? 'Saved.' : 'Marked as used up on jobs.') : 'Marked as kit that comes back.')
     })
   }
   return (
@@ -202,7 +208,7 @@ export function ConsumableCard({ view, m }: { view: View; m: ModelView }) {
             <>
               <label>
                 Order more at
-                <input type="number" inputMode="numeric" min={0} value={level} onChange={(e) => setLevel(e.target.value)} placeholder="None" />
+                <input type="number" inputMode="numeric" min={0} value={level} onChange={(e) => put({ reorderAt: e.target.value })} placeholder="None" />
               </label>
               <div className="actions">
                 <button type="submit" className="secondary">

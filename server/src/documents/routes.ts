@@ -31,7 +31,7 @@ import type { Db } from '../db.ts'
 import { describeDevice } from '../devices.ts'
 import { Refused } from '../kernel.ts'
 import { readingOf } from '../reading.ts'
-import { linkSend, officeFile } from './actions.ts'
+import { linkSend, officeFile, type Who } from './actions.ts'
 import { FileGone, FileLocked, NotKept, type DocumentFiles } from './files.ts'
 import { NotAForm, readForm } from './form.ts'
 import { renderNoFile } from './page.ts'
@@ -63,13 +63,21 @@ const LINK_ROUTE_LIMIT = 40 * 1024 * 1024 + 256 * 1024
 /** What the link page says after a post, by code, as its other forms do (crew/links.ts). */
 type Said = 'doc-sent' | 'doc-no-file' | 'doc-too-big' | 'doc-web-page' | 'doc-not-a-file' | 'doc-not-on' | 'doc-not-yours' | 'doc-not-kept' | 'check-the-dates' | 'try-again'
 
-type OfficeReq = FastifyRequest<{ Params: { id: string }; Querystring: { client?: string; personId?: string; kind?: string; title?: string; expires?: string } }>
-type AttachmentReq = FastifyRequest<{ Params: { id: string }; Querystring: { client?: string; owner?: string; ownerId?: string; kind?: string; title?: string; link?: string; crew?: string } }>
+type OfficeReq = FastifyRequest<{ Params: { id: string }; Querystring: { client?: string; seen?: string; personId?: string; kind?: string; title?: string; expires?: string } }>
+type AttachmentReq = FastifyRequest<{ Params: { id: string }; Querystring: { client?: string; seen?: string; owner?: string; ownerId?: string; kind?: string; title?: string; link?: string; crew?: string } }>
 type CertificateReq = FastifyRequest<{
   Params: { id: string }
-  Querystring: { client?: string; kind?: string; title?: string; day?: string; expires?: string; link?: string; assets?: string }
+  Querystring: { client?: string; seen?: string; kind?: string; title?: string; day?: string; expires?: string; link?: string; assets?: string }
 }>
 type LinkReq = FastifyRequest<{ Params: { token: string; id?: string } }>
+
+/** Who's sending a file from the app, and how far their copy had read when they opened the form it came with (seen.ts). */
+const whoFrom = (req: OfficeReq | AttachmentReq | CertificateReq): Who => ({
+  clientId: req.query.client,
+  userId: req.user?.id,
+  device: describeDevice(req.headers['user-agent']),
+  seen: /^\d{1,15}$/.test(req.query.seen ?? '') ? Number(req.query.seen) : undefined,
+})
 
 /**
  * A file on its way out: downloaded, never shown in the page that asked,
@@ -117,7 +125,7 @@ export function registerDocumentRoutes(app: FastifyInstance, { db, files, onChan
       const details = documentDetails.safeParse({ id: req.params.id, personId: q.personId, kind: q.kind, title: q.title, expires: q.expires || null })
       if (!details.success) return reply.code(400).send({ error: details.error.issues[0]?.message ?? 'Check the details and try again.' })
       try {
-        await officeFile(db, files, details.data, body, found.type, { clientId: q.client, userId: req.user?.id, device: describeDevice(req.headers['user-agent']) })
+        await officeFile(db, files, details.data, body, found.type, whoFrom(req))
       } catch (err) {
         if (err instanceof Refused) return reply.code(409).send({ error: err.reason.message })
         if (err instanceof NotKept) return reply.code(502).send({ error: err.message })
@@ -156,7 +164,7 @@ export function registerDocumentRoutes(app: FastifyInstance, { db, files, onChan
       const details = attachmentDetails.safeParse({ id: req.params.id, owner: q.owner, ownerId: q.ownerId, kind: q.kind, title: q.title, link: q.link || null, ...(q.crew === undefined ? {} : { crew: q.crew === '1' }) })
       if (!details.success) return reply.code(400).send({ error: details.error.issues[0]?.message ?? 'Check the details and try again.' })
       try {
-        await attachmentFile(db, files, details.data, body, found.type, { clientId: q.client, userId: req.user?.id, device: describeDevice(req.headers['user-agent']) })
+        await attachmentFile(db, files, details.data, body, found.type, whoFrom(req))
       } catch (err) {
         if (err instanceof Refused) return reply.code(409).send({ error: err.reason.message })
         if (err instanceof NotKept) return reply.code(502).send({ error: err.message })
@@ -208,7 +216,7 @@ export function registerDocumentRoutes(app: FastifyInstance, { db, files, onChan
       })
       if (!details.success) return reply.code(400).send({ error: details.error.issues[0]?.message ?? 'Check the details and try again.' })
       try {
-        await itemCertificateFile(db, files, details.data, body, found.type, { clientId: q.client, userId: req.user?.id, device: describeDevice(req.headers['user-agent']) })
+        await itemCertificateFile(db, files, details.data, body, found.type, whoFrom(req))
       } catch (err) {
         if (err instanceof Refused) return reply.code(409).send({ error: err.reason.message })
         if (err instanceof NotKept) return reply.code(502).send({ error: err.message })

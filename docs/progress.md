@@ -3,6 +3,15 @@
 Newest first. Each entry says what changed, what was checked, and what is
 waiting on someone.
 
+## 23 December 2026: two people in one form don't undo each other
+
+A form left open follows its record in every box nobody has typed in, and says so before it saves over a
+box somebody else has changed ([ADR 0304](adr/0304-two-people-in-one-form-dont-undo-each-other.md)). The
+server looks at every box of every kind of change, where it looked at a third of them, and a test fails
+when a new one is left out. The first of the eight findings of the audit of 22 December being built.
+Checked: one job open in two browsers, a phone with no signal, and each of the 74 kinds of change that
+can clash against a server.
+
 ## 14 December 2026: the load-out is checked on the crew chief's link
 
 Whoever ran the day checks the van against the job's kit before it leaves the venue, on their own link

@@ -1,6 +1,6 @@
 import { ITEM_CERTIFICATE_FILE_ACTION, type CommandArgs, type FileType, type ItemCertificate, type ItemCertificateDetails } from '@sh/shared'
 import type { Db, Queryable } from '../db.ts'
-import { recordArgs, withFile, type Who } from '../documents/actions.ts'
+import { detailsToSave, recordArgs, withFile, type Who } from '../documents/actions.ts'
 import type { DocumentFiles } from '../documents/files.ts'
 import { claimFile, queueFile } from '../documents/store.ts'
 import { emit, emitRemoved, Refused, serverChange, type Ctx } from '../kernel.ts'
@@ -119,7 +119,9 @@ export function itemCertificateFile(db: Db, files: DocumentFiles, details: ItemC
   const args = { ...details, type, bytes: data.length }
   return withFile(files, data, (key) =>
     serverChange(db, { name: ITEM_CERTIFICATE_FILE_ACTION, args, ...who }, async (ctx) => {
-      const { added } = await saveDetails(ctx, details, true, true)
+      // The items sent are added to the ones it covers, so nobody else's are lost.
+      const { assetIds, ...rest } = details
+      const { added } = await saveDetails(ctx, { ...(await detailsToSave(ctx, who, 'itemCertificate.save', rest)), assetIds }, true, true)
       const old = await itemCertificateFileKeyOf(ctx.tx, details.id)
       await claimFile(ctx.tx, key)
       await ctx.tx.query(`UPDATE item_certificates SET file_key = $2, file_type = $3, file_bytes = $4, file_at = now() WHERE id = $1`, [details.id, key, type, data.length])

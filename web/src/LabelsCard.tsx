@@ -11,6 +11,7 @@ import {
 } from '@sh/shared'
 import { useState, type FormEvent } from 'react'
 import { Refusal, useAct } from './act.tsx'
+import { useBoxes } from './boxes.ts'
 import { Pending } from './StatusPill.tsx'
 import { client } from './sync.ts'
 
@@ -33,19 +34,22 @@ interface Row {
 const rowsOf = (steps: readonly CableColourStep[]): Row[] => steps.map((s) => ({ upTo: String(s.upToM), colour: s.colour }))
 
 function Colours({ office }: { office: OfficeView }) {
-  const [editing, setEditing] = useState<Row[] | null>(null)
+  const [editing, setEditing] = useState(false)
   const { run, error, refuse } = useAct()
   const steps = office.cableColours
+  const { f, set, overtaken, seen, reset } = useBoxes('cables.colours', { colours: rowsOf(steps) })
+  const rows = f.colours
+  const setRows = (colours: Row[]) => set({ colours })
   const save = (e: FormEvent) => {
     e.preventDefault()
-    if (!editing) return
-    const typed = editing.map((r) => ({ upToM: Number(r.upTo.trim().replace(',', '.')), colour: r.colour }))
+    const typed = rows.map((r) => ({ upToM: Number(r.upTo.trim().replace(',', '.')), colour: r.colour }))
     if (typed.some((t) => !Number.isFinite(t.upToM) || t.upToM <= 0)) return refuse('Each length is a number of metres, such as 10 or 0.5.')
     const sorted = [...typed].sort((a, b) => a.upToM - b.upToM)
     const checked = cableColourList.safeParse(sorted)
     if (!checked.success) return refuse(checked.error.issues[0]?.message ?? 'Each length once, please.')
-    setEditing(null)
-    void run(() => client.mutate('cables.colours', { colours: checked.data }))
+    const theirs = overtaken()
+    if (theirs) return refuse(theirs)
+    void run(() => client.mutate('cables.colours', { colours: checked.data }, seen)).then((ok) => ok && setEditing(false))
   }
   return (
     <div className="cable-colours">
@@ -59,14 +63,14 @@ function Colours({ office }: { office: OfficeView }) {
       {editing ? (
         <form onSubmit={save}>
           <ul className="colour-rows">
-            {editing.map((r, i) => (
+            {rows.map((r, i) => (
               <li key={i}>
                 <label>
                   Up to, in m
                   <input
                     inputMode="decimal"
                     value={r.upTo}
-                    onChange={(e) => setEditing(editing.map((x, j) => (j === i ? { ...x, upTo: e.target.value } : x)))}
+                    onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, upTo: e.target.value } : x)))}
                     required
                   />
                 </label>
@@ -74,7 +78,7 @@ function Colours({ office }: { office: OfficeView }) {
                   Colour
                   <select
                     value={r.colour}
-                    onChange={(e) => setEditing(editing.map((x, j) => (j === i ? { ...x, colour: e.target.value as CableColour } : x)))}
+                    onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, colour: e.target.value as CableColour } : x)))}
                   >
                     {CABLE_COLOUR_KEYS.map((c) => (
                       <option key={c} value={c}>
@@ -88,7 +92,7 @@ function Colours({ office }: { office: OfficeView }) {
                   type="button"
                   className="link quiet"
                   aria-label={`Take out the length ${i + 1}`}
-                  onClick={() => setEditing(editing.filter((_, j) => j !== i))}
+                  onClick={() => setRows(rows.filter((_, j) => j !== i))}
                 >
                   Take out
                 </button>
@@ -96,12 +100,12 @@ function Colours({ office }: { office: OfficeView }) {
             ))}
           </ul>
           <div className="actions">
-            {editing.length < MOST_CABLE_COLOURS && (
-              <button type="button" onClick={() => setEditing([...editing, { upTo: '', colour: 'black' }])}>
+            {rows.length < MOST_CABLE_COLOURS && (
+              <button type="button" onClick={() => setRows([...rows, { upTo: '', colour: 'black' }])}>
                 Add a length
               </button>
             )}
-            <button type="button" className="link" onClick={() => setEditing(rowsOf(DEFAULT_CABLE_COLOURS))}>
+            <button type="button" className="link" onClick={() => setRows(rowsOf(DEFAULT_CABLE_COLOURS))}>
               Reset to usual list
             </button>
           </div>
@@ -109,7 +113,7 @@ function Colours({ office }: { office: OfficeView }) {
             <button type="submit" className="primary">
               Save colours
             </button>
-            <button type="button" className="link quiet" onClick={() => setEditing(null)}>
+            <button type="button" className="link quiet" onClick={() => setEditing(false)}>
               Cancel
             </button>
           </div>
@@ -125,7 +129,7 @@ function Colours({ office }: { office: OfficeView }) {
             ))}
             <li className="hint">Longer than that: no colour.</li>
           </ul>
-          <button type="button" onClick={() => setEditing(rowsOf(steps))}>
+          <button type="button" onClick={() => (reset(), setEditing(true))}>
             Change colours
           </button>
         </>

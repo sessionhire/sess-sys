@@ -1,12 +1,12 @@
 import { MAX_QUOTE_NUMBER, TERMS_LENGTH, type MoneyView } from '@sh/shared'
-import { useState, type FormEvent } from 'react'
+import type { FormEvent } from 'react'
 import { Refusal, useAct } from './act.tsx'
+import { useBoxes } from './boxes.ts'
 import { Pending } from './StatusPill.tsx'
 import { client } from './sync.ts'
 
 type Fields = { next: string; terms: string; bank: string }
 const fieldsOf = (q: MoneyView['quoting']): Fields => ({ next: q.nextNumber ? String(q.nextNumber) : '', terms: q.terms, bank: q.bank })
-const same = (a: Fields, b: Fields) => a.next === b.next && a.terms === b.terms && a.bank === b.bank
 
 /**
  * What every printed quote says that isn't about the job (ADR 0084): the
@@ -15,21 +15,16 @@ const same = (a: Fields, b: Fields) => a.next === b.next && a.terms === b.terms 
  * Money's, so only those who see money have it.
  */
 export function QuotingCard({ money }: { money: MoneyView }) {
-  const saved = fieldsOf(money.quoting)
-  const [f, setF] = useState(saved)
-  // As on Office details: another device's change is followed, unless someone is part way through typing here.
-  const [from, setFrom] = useState(saved)
-  if (!same(from, saved)) {
-    setFrom(saved)
-    if (same(f, from)) setF(saved)
-  }
+  const { f, setF, overtaken, seen, sent } = useBoxes('quoting.update', fieldsOf(money.quoting), { as: { next: 'nextNumber' } })
   const { run, error, refuse } = useAct()
   const save = (e: FormEvent) => {
     e.preventDefault()
     const n = f.next.trim() ? Number(f.next.trim()) : null
     if (n !== null && !(Number.isInteger(n) && n >= 1 && n <= MAX_QUOTE_NUMBER))
       return refuse(`A quote number is a whole number from 1 to ${MAX_QUOTE_NUMBER.toLocaleString('en-IE')}.`)
-    void run(() => client.mutate('quoting.update', { nextNumber: n, terms: f.terms.trim(), bank: f.bank.trim() }))
+    const theirs = overtaken()
+    if (theirs) return refuse(theirs)
+    void run(() => client.mutate('quoting.update', { nextNumber: n, terms: f.terms.trim(), bank: f.bank.trim() }, seen)).then((ok) => ok && sent())
   }
   return (
     <section className="card office" aria-labelledby="quoting-title">

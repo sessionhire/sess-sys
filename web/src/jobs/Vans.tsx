@@ -24,6 +24,7 @@ import {
 } from '@sh/shared'
 import { useState, type FormEvent } from 'react'
 import { Confirm, Refusal, useAct } from '../act.tsx'
+import { useBoxes } from '../boxes.ts'
 import { Empty } from '../Empty.tsx'
 import { Fold } from '../Fold.tsx'
 import { Heading } from '../Icon.tsx'
@@ -188,23 +189,35 @@ function driverGroups(people: readonly PersonView[], start: string, end: string,
 function BookingForm({ job, view, booking, onDone }: { job: JobView; view: View; booking?: BookingView; onDone?: () => void }) {
   const today = useToday()
   const spanOf = (phaseId: string) => (phaseId ? job.phases.find((p) => p.id === phaseId) : job.span) ?? job.span ?? { start: today, end: today }
-  const [f, setF] = useState(() => {
-    const phaseId = booking?.phaseId ?? ''
-    const span = spanOf(phaseId)
+  const [blank] = useState(() => {
+    const span = spanOf('')
     // A delivery is two runs, out and back: the first booking starts on the day it goes, the next on the day it comes back.
     const run = deliveredTo(job) && job.span ? (view.vehicles.ofJob(job.id).some((b) => b.start === job.span!.start) ? job.span.end : job.span.start) : undefined
-    return {
-      vehicleId: booking?.vehicleId ?? '',
-      phaseId,
-      start: booking?.start ?? run ?? span.start,
-      end: booking?.end ?? run ?? span.end,
-      driverId: booking?.driverId ?? '',
-      notes: booking?.notes ?? '',
-      driveMinutes: booking?.driveMinutes != null ? String(booking.driveMinutes) : '',
-      arriveBy: booking?.arriveBy ?? '',
-      leaveAt: booking?.leaveAt ?? '',
-    }
+    return { vehicleId: '', phaseId: '', start: run ?? span.start, end: run ?? span.end, driverId: '', notes: '', driveMinutes: '', arriveBy: '', leaveAt: '' }
   })
+  const { f, setF, overtaken, seen } = useBoxes(
+    'vehicleBooking.update',
+    booking
+      ? {
+          vehicleId: booking.vehicleId,
+          phaseId: booking.phaseId ?? '',
+          start: booking.start,
+          end: booking.end,
+          driverId: booking.driverId ?? '',
+          notes: booking.notes,
+          driveMinutes: booking.driveMinutes != null ? String(booking.driveMinutes) : '',
+          arriveBy: booking.arriveBy ?? '',
+          leaveAt: booking.leaveAt ?? '',
+        }
+      : blank,
+    {
+      says: {
+        vehicleId: (id) => view.vehicles.get(id)?.name,
+        phaseId: (id) => job.phases.find((p) => p.id === id)?.name,
+        driverId: (id) => view.crew.people.find((p) => p.id === id)?.name,
+      },
+    }
+  )
   const [asking, setAsking] = useState('')
   const { run, error, refuse } = useAct()
   const vehicles = view.vehicles.vehicles
@@ -229,6 +242,8 @@ function BookingForm({ job, view, booking, onDone }: { job: JobView; view: View;
 
   const send = (override: boolean) => {
     setAsking('')
+    const theirs = overtaken()
+    if (theirs) return refuse(theirs)
     const fields = {
       vehicleId: f.vehicleId,
       phaseId: f.phaseId || null,
@@ -244,7 +259,7 @@ function BookingForm({ job, view, booking, onDone }: { job: JobView; view: View;
       ? run(() => {
           const changed = Object.fromEntries(Object.entries(fields).filter(([k, v]) => (booking[k as keyof typeof fields] ?? null) !== v))
           if (!Object.keys(changed).length) return Promise.resolve()
-          return client.mutate('vehicleBooking.update', { id: booking.id, ...changed, ...(override ? { override } : {}) })
+          return client.mutate('vehicleBooking.update', { id: booking.id, ...changed, ...(override ? { override } : {}) }, seen)
         })
       : run(() => client.mutate('vehicleBooking.add', { id: newId(), projectId: job.id, ...fields, override }))
     void sent.then((ok) => {
@@ -264,6 +279,9 @@ function BookingForm({ job, view, booking, onDone }: { job: JobView; view: View;
     if (!v) return refuse('Choose a vehicle.')
     if (!fitted) return refuse('The booking ends before it starts.')
     if (!driveOk) return refuse(`The drive each way is a whole number of minutes, up to ${MAX_DRIVE_MINUTES}, such as 165 for 2 h 45.`)
+    const theirs = overtaken()
+    refuse(theirs)
+    if (theirs) return
     // The law first: refused here as the server would, with the fix.
     const moved = !booking || booking.vehicleId !== f.vehicleId || booking.start !== f.start || booking.end !== f.end || booking.road.start !== road.start || booking.road.end !== road.end
     const refused = moved ? vehicleRefusal(v, f.start, f.end, today) : null

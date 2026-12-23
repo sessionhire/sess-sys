@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useState, type FormEvent } from 'react'
-import { departmentForRole, euroText, GRADE_LABELS, GRADES_NEEDED, gradeNeededWords, money, needsLabel, parseEuro, roleKey, withSkill, type CertificateKind, type Grade, type View } from '@sh/shared'
+import { departmentForRole, euroText, GRADE_LABELS, GRADES_NEEDED, gradeNeededWords, money, needsLabel, parseEuro, roleKey, withSkill, type CertificateKind, type Grade, type InWords, type View } from '@sh/shared'
 import { Refusal, useAct } from '../act.tsx'
+import { useBoxes } from '../boxes.ts'
 import { Icon } from '../Icon.tsx'
 import { Top } from '../jobs/common.tsx'
 import { refuseField } from '../required.ts'
@@ -104,6 +105,27 @@ function AllRoles({ view }: { view: View }) {
   )
 }
 
+/** The boxes of a role's form: its own, and a price and a day rate for each grade that can have its own. */
+interface RoleText {
+  price: string
+  pay: string
+  need: Grade | null
+  department: string | null | undefined
+  needs: CertificateKind[]
+  [grade: `price${number}`]: string
+  [grade: `pay${number}`]: string
+}
+const ROLE_WORDS: InWords<RoleText> = {
+  as: {
+    price: 'price to the client',
+    pay: 'payCents',
+    need: 'gradeNeeded',
+    needs: 'needsCertificates',
+    ...Object.fromEntries(GRADES_NEEDED.flatMap((g) => [[`price${g}`, `${GRADE_LABELS[g]} price`], [`pay${g}`, `${GRADE_LABELS[g]} day rate`]])),
+  },
+  says: { price: (p) => `€${p}` },
+}
+
 /**
  * One role's defaults (ADR 0235). One job: say what a call and a quote for this role start with. Saved together with one
  * press; each can still be changed on the job or the quote, and nothing already added or quoted changes.
@@ -114,25 +136,28 @@ function OneRole({ view, typed }: { view: View; typed: string }) {
   const role = m.roles.find((r) => roleKey(r.role) === roleKey(typed))?.role ?? typed.trim().replace(/\s+/g, ' ')
   const d = m.roleDefaults(role)
   const price = m.rolePrice(role)
-  const was = {
+  const was: RoleText = {
     price: price === undefined ? '' : euroText(price),
     pay: d.payCents === undefined ? '' : euroText(d.payCents),
     need: (d.gradeNeeded ?? null) as Grade | null,
-    department: d.department ?? null,
+    department: d.department,
     needs: d.needsCertificates,
-    // Each grade's own price and day rate (ADR 0236), empty where it takes the role's.
-    grades: Object.fromEntries(
-      GRADES_NEEDED.map((g) => [g, { price: d.byGrade[g]?.dayCents === undefined ? '' : euroText(d.byGrade[g]!.dayCents!), pay: d.byGrade[g]?.payCents === undefined ? '' : euroText(d.byGrade[g]!.payCents!) }])
-    ) as Record<number, { price: string; pay: string }>,
+    // Each grade's own price and day rate (ADR 0236), a box each, empty where it takes the role's.
+    ...Object.fromEntries(
+      GRADES_NEEDED.flatMap((g) => [
+        [`price${g}`, d.byGrade[g]?.dayCents === undefined ? '' : euroText(d.byGrade[g]!.dayCents!)],
+        [`pay${g}`, d.byGrade[g]?.payCents === undefined ? '' : euroText(d.byGrade[g]!.payCents!)],
+      ])
+    ),
   }
-  const [f, setF] = useState<{ price: string; pay: string; need: Grade | null; department: string | null | undefined; needs: CertificateKind[]; grades: Record<number, { price: string; pay: string }> }>({ ...was, department: d.department })
-  const gradeChanged = (g: number, k: 'price' | 'pay') => f.grades[g]![k].trim() !== was.grades[g]![k]
+  const { f, setF, overtaken, seen, sent } = useBoxes('role.defaults', was, ROLE_WORDS)
+  const gradeChanged = (g: number, k: 'price' | 'pay') => (f[`${k}${g}`] ?? '').trim() !== was[`${k}${g}`]
   const gradesChanged = GRADES_NEEDED.some((g) => gradeChanged(g, 'price') || gradeChanged(g, 'pay'))
   const [saved, setSaved] = useState(false)
   const { run, error, refuse } = useAct()
   const suggested = departmentForRole(role, { calls: view.crew.calls, people: view.crew.people })
   const department = f.department === undefined ? null : f.department
-  const changed = f.price.trim() !== was.price || f.pay.trim() !== was.pay || f.need !== was.need || (department ?? null) !== was.department || f.needs.join() !== was.needs.join() || gradesChanged
+  const changed = f.price.trim() !== was.price || f.pay.trim() !== was.pay || f.need !== was.need || department !== (was.department ?? null) || f.needs.join() !== was.needs.join() || gradesChanged
   useEffect(() => {
     if (!changed) return
     setSaved(false)
@@ -151,25 +176,31 @@ function OneRole({ view, typed }: { view: View; typed: string }) {
     if (pay.reason) return void refuseField(form, 'input[aria-label="Day rate to crew, €"]', pay.reason)
     const grades: { grade: number; dayCents?: number | null; payCents?: number | null }[] = []
     for (const g of GRADES_NEEDED) {
-      const gp = parseEuro(f.grades[g]!.price)
+      const gp = parseEuro(f[`price${g}`]!)
       if (gp.reason) return void refuseField(form, `input[aria-label="${GRADE_LABELS[g]}: price a day to the client, €"]`, gp.reason)
-      const gpay = parseEuro(f.grades[g]!.pay)
+      const gpay = parseEuro(f[`pay${g}`]!)
       if (gpay.reason) return void refuseField(form, `input[aria-label="${GRADE_LABELS[g]}: day rate to crew, €"]`, gpay.reason)
       if (gradeChanged(g, 'price') || gradeChanged(g, 'pay'))
         grades.push({ grade: g, ...(gradeChanged(g, 'price') ? { dayCents: gp.cents ?? null } : {}), ...(gradeChanged(g, 'pay') ? { payCents: gpay.cents ?? null } : {}) })
     }
+    const theirs = overtaken()
+    if (theirs) return refuse(theirs)
     if (!changed) return refuse('Nothing to save: nothing here has changed.')
     void run(async () => {
-      if (f.price.trim() !== was.price) await client.mutate('price.role', { role, dayCents: p.cents ?? null })
+      if (f.price.trim() !== was.price) await client.mutate('price.role', { role, dayCents: p.cents ?? null }, seen)
       const defaults = {
         ...(f.pay.trim() !== was.pay ? { payCents: pay.cents ?? null } : {}),
         ...(f.need !== was.need ? { gradeNeeded: f.need } : {}),
-        ...((department ?? null) !== was.department ? { department } : {}),
+        ...(department !== (was.department ?? null) ? { department } : {}),
         ...(f.needs.join() !== was.needs.join() ? { needsCertificates: f.needs } : {}),
         ...(grades.length ? { grades } : {}),
       }
-      if (Object.keys(defaults).length) await client.mutate('role.defaults', { role, ...defaults })
-    }).then((ok) => ok && setSaved(true))
+      if (Object.keys(defaults).length) await client.mutate('role.defaults', { role, ...defaults }, seen)
+    }).then((ok) => {
+      if (!ok) return
+      sent()
+      setSaved(true)
+    })
   }
   return (
     <div className="app crew jobs roles-page">
@@ -207,8 +238,8 @@ function OneRole({ view, typed }: { view: View; typed: string }) {
                     <input
                       aria-label={`${GRADE_LABELS[g]}: price a day to the client, €`}
                       inputMode="decimal"
-                      value={f.grades[g]!.price}
-                      onChange={(e) => setF({ ...f, grades: { ...f.grades, [g]: { ...f.grades[g]!, price: e.target.value } } })}
+                      value={f[`price${g}`]}
+                      onChange={(e) => setF({ ...f, [`price${g}`]: e.target.value })}
                       placeholder={f.price.trim() || 'As any grade'}
                     />
                   </UnitBox>
@@ -216,8 +247,8 @@ function OneRole({ view, typed }: { view: View; typed: string }) {
                     <input
                       aria-label={`${GRADE_LABELS[g]}: day rate to crew, €`}
                       inputMode="decimal"
-                      value={f.grades[g]!.pay}
-                      onChange={(e) => setF({ ...f, grades: { ...f.grades, [g]: { ...f.grades[g]!, pay: e.target.value } } })}
+                      value={f[`pay${g}`]}
+                      onChange={(e) => setF({ ...f, [`pay${g}`]: e.target.value })}
                       placeholder={f.pay.trim() || 'As any grade'}
                     />
                   </UnitBox>

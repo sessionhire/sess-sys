@@ -1,6 +1,7 @@
 import { MARGIN_TARGET_HINT, marginTargetPct, type MoneyView } from '@sh/shared'
-import { useState, type FormEvent } from 'react'
+import type { FormEvent } from 'react'
 import { Refusal, useAct } from './act.tsx'
+import { useBoxes } from './boxes.ts'
 import { Pending } from './StatusPill.tsx'
 import { client } from './sync.ts'
 
@@ -21,20 +22,16 @@ export function pctTyped(typed: string): number | null {
  * from half of it, and red under half. A product can ask for more on its own page.
  */
 export function MarginTargetCard({ money }: { money: MoneyView }) {
-  const saved = pctText(money.quoting.marginTargetPct)
-  const [typed, setTyped] = useState(saved)
-  const [was, setWas] = useState(saved)
-  // Another device's change is followed, unless someone is part way through typing here.
-  if (was !== saved) {
-    setWas(saved)
-    if (typed === was) setTyped(saved)
-  }
+  const { f, set, overtaken, seen, sent } = useBoxes('quoting.marginTarget', { pct: pctText(money.quoting.marginTargetPct) })
+  const typed = f.pct
   const { run, error, refuse } = useAct()
   const save = (e: FormEvent) => {
     e.preventDefault()
     const pct = pctTyped(typed)
     if (Number.isNaN(pct)) return refuse(MARGIN_TARGET_HINT)
-    void run(() => client.mutate('quoting.marginTarget', { pct }))
+    const theirs = overtaken()
+    if (theirs) return refuse(theirs)
+    void run(() => client.mutate('quoting.marginTarget', { pct }, seen)).then((ok) => ok && sent())
   }
   return (
     <section className="card office" aria-labelledby="margin-target-title">
@@ -48,7 +45,7 @@ export function MarginTargetCard({ money }: { money: MoneyView }) {
         <label>
           Each product should make{' '}
           <span className="with-unit">
-            <input inputMode="decimal" value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="Not set" aria-describedby="margin-target-hint" />%
+            <input inputMode="decimal" value={typed} onChange={(e) => set({ pct: e.target.value })} placeholder="Not set" aria-describedby="margin-target-hint" />%
           </span>
           <small id="margin-target-hint">Of what one cost to buy, a day, after any discount and what it costs to run. A product with no value isn't coloured.</small>
         </label>

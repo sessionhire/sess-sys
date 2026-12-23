@@ -24,6 +24,7 @@ import { usePrintSheet } from '../printing.ts'
 import { useMemo, useRef, useState, type FormEvent, type ReactNode, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import { Confirm, Refusal, useAct } from '../act.tsx'
+import { useBoxes } from '../boxes.ts'
 import { when } from '../format.ts'
 import { Empty } from '../Empty.tsx'
 import { Top } from '../jobs/common.tsx'
@@ -482,15 +483,17 @@ function RunSummary({ r, product }: { r: LabelRunView; product?: WarehouseView['
 }
 
 function EditRun({ r, onDone }: { r: LabelRunView; onDone: () => void }) {
-  const [f, setF] = useState({ name: r.name, notes: r.notes })
-  const { run, error } = useAct()
+  const { f, setF, overtaken, seen } = useBoxes('labels.update', { name: r.name, notes: r.notes })
+  const { run, error, refuse } = useAct()
   const save = (e: FormEvent) => {
     e.preventDefault()
+    const theirs = overtaken()
+    if (theirs) return refuse(theirs)
     const name = f.name.trim()
     const notes = f.notes.trim()
     const changes = { ...(name !== r.name ? { name } : {}), ...(notes !== r.notes ? { notes } : {}) }
     if (Object.keys(changes).length === 0) return onDone()
-    void run(() => client.mutate('labels.update', { id: r.id, ...changes })).then((ok) => ok && onDone())
+    void run(() => client.mutate('labels.update', { id: r.id, ...changes }, seen)).then((ok) => ok && onDone())
   }
   return (
     <form className="grid-form" onSubmit={save}>

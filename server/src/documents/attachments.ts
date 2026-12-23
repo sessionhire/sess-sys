@@ -2,7 +2,7 @@ import { ATTACHMENT_FILE_ACTION, CREW_BY_DEFAULT, type Attachment, type Attachme
 import type { Db, Queryable } from '../db.ts'
 import { emit, emitRemoved, Refused, serverChange, type Ctx } from '../kernel.ts'
 import { getClient, getProject, getVenue } from '../projects/store.ts'
-import { recordArgs, withFile, type Who } from './actions.ts'
+import { detailsToSave, recordArgs, withFile, type Who } from './actions.ts'
 import type { DocumentFiles } from './files.ts'
 import { claimFile, queueFile } from './store.ts'
 
@@ -113,7 +113,7 @@ export function attachmentFile(db: Db, files: DocumentFiles, details: Attachment
   const args = { ...details, type, bytes: data.length }
   return withFile(files, data, (key) =>
     serverChange(db, { name: ATTACHMENT_FILE_ACTION, args, ...who }, async (ctx) => {
-      const { added } = await saveDetails(ctx, details, true)
+      const { added } = await saveDetails(ctx, await detailsToSave(ctx, who, 'attachment.save', details), true)
       const old = await attachmentFileKeyOf(ctx.tx, details.id)
       await claimFile(ctx.tx, key)
       await ctx.tx.query(`UPDATE attachments SET file_key = $2, file_type = $3, file_bytes = $4, file_at = now() WHERE id = $1`, [details.id, key, type, data.length])

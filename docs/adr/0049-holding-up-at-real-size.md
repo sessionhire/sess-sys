@@ -1,6 +1,6 @@
 # ADR 0049: Holding up at real size
 
-- **Status:** accepted
+- **Status:** accepted; an edit made against an old copy amended by [ADR 0304](0304-two-people-in-one-form-dont-undo-each-other.md) (every box, and a form left open)
 - **Date:** 18 October 2026
 - **Decides:** how the server and the phone cope with the real season
   (compression, time limits, a busy answer, freelancers' calendars read

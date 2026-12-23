@@ -1,6 +1,6 @@
 import { dayLabel, DEPARTMENT_LABELS, GRADE_LABELS, isGrade, levelLabel, normaliseNumber, quoteNumberLabel, ROLE_LABELS, spanLabel, STEP_LABELS, type JobStep, type Department, type Mutation, type Role, type View, shownName } from '@sh/shared'
 import { attachmentTitleInSentence, titleInSentence } from '@sh/shared'
-import { orderNumber } from '@sh/shared'
+import { orderNumber, typedInto } from '@sh/shared'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { reasonOf } from './act.tsx'
 import { when } from './format.ts'
@@ -77,24 +77,10 @@ function NotDoneList({ view }: { view: View }) {
   )
 }
 
-/** Text a person types into a change, by what the form calls it. */
-const TYPED: Record<string, string> = {
-  name: 'Name',
-  knownAs: 'Goes by',
-  // A crew call's role, typed; a person's role is picked from a list, so there is nothing to copy (audit, 5 November 2026, finding 11).
-  role: 'Role',
-  address: 'Address',
-  notes: 'Notes',
-  details: 'Details for crew',
-  note: 'Note',
-}
-
 /** What was typed, ready to paste: the text alone when there's one piece, each under its name when there are more. */
 function typedOf(m: Mutation): string {
-  if (m.name === 'person.role') return ''
-  const a = (m.args ?? {}) as Record<string, unknown>
-  const typed = Object.entries(TYPED).flatMap(([k, label]) => (typeof a[k] === 'string' && a[k].trim() ? [[label, a[k]] as const] : []))
-  return typed.length === 1 ? typed[0]![1] : typed.map(([label, text]) => `${label}:\n${text}`).join('\n\n')
+  const typed = typedInto(m.name, (m.args ?? {}) as Record<string, unknown>)
+  return typed.length === 1 ? typed[0]!.text : typed.map(({ label, text }) => `${label}:\n${text}`).join('\n\n')
 }
 
 /** What was typed into a change that wasn't made, folded away, to copy. Where the browser won't copy, the text is selected for the person to. */

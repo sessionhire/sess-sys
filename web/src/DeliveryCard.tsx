@@ -1,6 +1,7 @@
 import { euroText, money, parseEuro, type MoneyView } from '@sh/shared'
-import { useState, type FormEvent } from 'react'
+import type { FormEvent } from 'react'
 import { Refusal, useAct } from './act.tsx'
+import { useBoxes } from './boxes.ts'
 import { Pending } from './StatusPill.tsx'
 import { client } from './sync.ts'
 
@@ -25,8 +26,6 @@ const typedOf = (m: MoneyView): Typed => ({
   rate: m.quoting.deliveryCentsPerKm == null ? '' : euroText(m.quoting.deliveryCentsPerKm),
 })
 
-const same = (a: Typed, b: Typed) => a.base === b.base && a.km === b.km && a.rate === b.rate
-
 /** An amount typed in euro: null for left empty, or why it won't do. */
 function cents(typed: string, what: string, max: number): { cents: number | null } | { reason: string } {
   if (!typed.trim()) return { cents: null }
@@ -37,15 +36,8 @@ function cents(typed: string, what: string, max: number): { cents: number | null
 }
 
 export function DeliveryCard({ money: m }: { money: MoneyView }) {
-  const saved = typedOf(m)
-  const [typed, setTyped] = useState(saved)
-  const [was, setWas] = useState(saved)
-  // Another device's change is followed, unless someone is part way through typing here.
-  if (!same(was, saved)) {
-    setWas(saved)
-    if (same(typed, was)) setTyped(saved)
-  }
-  const set = (k: keyof Typed) => (e: { target: { value: string } }) => setTyped((t) => ({ ...t, [k]: e.target.value }))
+  const { f: typed, setF, overtaken, seen, sent } = useBoxes('quoting.delivery', typedOf(m), { as: { base: 'baseCents', km: 'baseKm', rate: 'centsPerKm' } })
+  const set = (k: keyof Typed) => (e: { target: { value: string } }) => setF((t) => ({ ...t, [k]: e.target.value }))
   const { run, error, refuse } = useAct()
   const save = (e: FormEvent) => {
     e.preventDefault()
@@ -56,7 +48,9 @@ export function DeliveryCard({ money: m }: { money: MoneyView }) {
     const km = typed.km.trim() ? Number(typed.km.trim()) : null
     if (km !== null && !(Number.isInteger(km) && km >= 0 && km <= 1000)) return refuse('The km the set amount covers is a whole number from 0 to 1000.')
     if (base.cents !== null && km === null) return refuse('Say how many km the set amount covers, such as 20.')
-    void run(() => client.mutate('quoting.delivery', { baseCents: base.cents, baseKm: base.cents === null ? null : km, centsPerKm: rate.cents }))
+    const theirs = overtaken()
+    if (theirs) return refuse(theirs)
+    void run(() => client.mutate('quoting.delivery', { baseCents: base.cents, baseKm: base.cents === null ? null : km, centsPerKm: rate.cents }, seen)).then((ok) => ok && sent())
   }
   const { deliveryBaseCents: b, deliveryBaseKm: k, deliveryCentsPerKm: r } = m.quoting
   const now =

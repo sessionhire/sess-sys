@@ -270,7 +270,7 @@ function Who({ person, view }: { person: PersonView; view: View }) {
           initial={person}
           submitLabel="Save"
           focusFirst
-          onSubmit={(fields) => client.mutate('person.upsert', { id: person.id, ...fields })}
+          onSubmit={(fields, seen) => client.mutate('person.upsert', { id: person.id, ...fields }, seen)}
           onDone={() => setEditing(false)}
         />
       ) : (

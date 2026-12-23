@@ -23,6 +23,7 @@ import {
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { PillGroup, ViewFilter } from '../ListTools.tsx'
 import { Confirm, Refusal, useAct } from '../act.tsx'
+import { useBoxes } from '../boxes.ts'
 import { when } from '../format.ts'
 import { Empty } from '../Empty.tsx'
 import { useAccess } from '../role.ts'
@@ -313,9 +314,8 @@ function FaultItem({ f, linked = false }: { f: FaultView; linked?: boolean }) {
 
 /** Only what changed is sent: what's wrong (or where it was last seen), the repair notes, and whether it can go out. */
 function EditFault({ f, onDone }: { f: FaultView; onDone: () => void }) {
-  const [note, setNote] = useState(f.note)
-  const [repair, setRepair] = useState(f.repair)
-  const [usable, setUsable] = useState(f.usable)
+  const { f: typed, set, overtaken, seen } = useBoxes('fault.update', { note: f.note, repair: f.repair, usable: f.usable })
+  const { note, repair, usable } = typed
   const { run, error, refuse } = useAct()
   const submit = (e: FormEvent) => {
     e.preventDefault()
@@ -324,22 +324,24 @@ function EditFault({ f, onDone }: { f: FaultView; onDone: () => void }) {
     if (repair.trim() !== f.repair) changes.repair = repair.trim()
     if (usable !== f.usable) changes.usable = usable
     if (f.kind === 'damaged' && changes.note === '') return refuse("Say what's wrong, for whoever repairs it.")
+    const theirs = overtaken()
+    if (theirs) return refuse(theirs)
     if (Object.keys(changes).length === 1) return onDone()
-    void run(() => client.mutate('fault.update', changes)).then((ok) => ok && onDone())
+    void run(() => client.mutate('fault.update', changes, seen)).then((ok) => ok && onDone())
   }
   return (
     <form className="grid-form" onSubmit={submit}>
       <label className="wide">
         {f.kind === 'missing' ? 'Where it was last seen' : "What's wrong"}
-        <textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} maxLength={2000} autoFocus />
+        <textarea rows={2} value={note} onChange={(e) => set({ note: e.target.value })} maxLength={2000} autoFocus />
       </label>
       <label className="wide">
         Repair notes
-        <textarea rows={3} value={repair} onChange={(e) => setRepair(e.target.value)} maxLength={4000} placeholder="e.g. Sent to d&b for a new driver, €180" />
+        <textarea rows={3} value={repair} onChange={(e) => set({ repair: e.target.value })} maxLength={4000} placeholder="e.g. Sent to d&b for a new driver, €180" />
       </label>
       {f.kind === 'damaged' && (
         <label className="tick wide">
-          <input type="checkbox" checked={usable} onChange={(e) => setUsable(e.target.checked)} />
+          <input type="checkbox" checked={usable} onChange={(e) => set({ usable: e.target.checked })} />
           <span>It can still go out</span>
         </label>
       )}

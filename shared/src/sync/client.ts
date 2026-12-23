@@ -229,6 +229,11 @@ export class SyncClient {
     return this.state.cursor
   }
 
+  /** The furthest this copy has read, whether or not it's being read again from the start. */
+  private seenTo() {
+    return Math.max(this.state.cursor, this.state.held ?? 0)
+  }
+
   /** This device's own changes the server hasn't been heard to apply yet, oldest first: an item's log shows them before they sync (ADR 0026). */
   get waiting(): readonly Mutation[] {
     return this.state.outbox.filter((m) => m.appliedSeq === undefined || m.appliedSeq > this.state.cursor)
@@ -260,15 +265,20 @@ export class SyncClient {
    * Ask for something. It is validated here so obvious mistakes are caught
    * on the device, saved to the outbox before anything else happens, and
    * shown straight away as pending.
+   *
+   * `from` is how far the copy had read that the person made it from, for a
+   * form that has compared what was typed with the view it was drawn from
+   * (`View.seen`, ADR 0304). Left out, it's as far as the device has read now.
    */
-  async mutate<N extends CommandName>(name: N, args: CommandInput<N>): Promise<Mutation<N>> {
+  async mutate<N extends CommandName>(name: N, args: CommandInput<N>, from?: number): Promise<Mutation<N>> {
     const parsed = commandSchemas[name].safeParse(args)
     // A change this person's role can't make is said so here, before it's kept, as the server would (ADR 0034, ADR 0046).
     const refused = this.guard?.(name, parsed.success ? parsed.data : args)
     if (refused) throw new Error(refused)
     if (!parsed.success) throw new Error(parsed.error.issues[0]?.message ?? 'Invalid request')
     // What the person was looking at, so the server can tell an edit to something changed elsewhere since (audit, 18 October 2026).
-    const seen = Math.max(this.state.cursor, this.state.held ?? 0)
+    // Never further than the copy has got: a view drawn before the server's data was put back counted from another copy.
+    const seen = Math.min(from ?? Infinity, this.seenTo())
     const mutation: Mutation<N> = { id: newId(), name, args: parsed.data as CommandArgs<N>, createdAt: this.now().toISOString(), seen }
     this.state.outbox.push(mutation)
     this.version++
@@ -473,6 +483,7 @@ export class SyncClient {
       calendar: { link: entities.calendarLink?.[CALENDAR_LINK_ID], days: entities.calendarDay ?? {} },
       pendingCount: outbox.filter((m) => m.appliedSeq === undefined).length,
       cursor,
+      seen: this.seenTo(),
       madeUp: this.state.madeUp === true,
       copying: this.copying(),
     } as Omit<View, 'connection'>

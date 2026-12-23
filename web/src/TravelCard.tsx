@@ -1,6 +1,7 @@
 import { AA_FUEL_PAGE, euroText, FUEL_PRICE_FRESH_DAYS, type FuelPriceFound, irishToday, money, parseEuro, travelSettingsOf, type MoneyView, type TravelSettings } from '@sh/shared'
 import { useState, type FormEvent } from 'react'
 import { Refusal, useAct } from './act.tsx'
+import { useBoxes } from './boxes.ts'
 import { Pending } from './StatusPill.tsx'
 import { ask } from './server.ts'
 import { client } from './sync.ts'
@@ -9,7 +10,6 @@ type Fields = { from: string; fuel: string; use: string; perCar: string; perDiem
 /** The fuel price as the pumps write it: €1.749 a litre. */
 const litreText = (cents: number | null) => (cents === null ? '' : (cents / 100).toFixed(3))
 const fieldsOf = (t: TravelSettings): Fields => ({ from: String(t.fromKm), fuel: litreText(t.fuelCentsPerLitre), use: String(t.litresPer100Km), perCar: String(t.crewPerCar), perDiem: t.perDiemCents === null ? '' : euroText(t.perDiemCents), stayFrom: String(t.stayFromKm), room: t.roomCents === null ? '' : euroText(t.roomCents) })
-const same = (a: Fields, b: Fields) => a.from === b.from && a.fuel === b.fuel && a.use === b.use && a.perCar === b.perCar && a.perDiem === b.perDiem && a.stayFrom === b.stayFrom && a.room === b.room
 const num = (s: string) => Number(s.trim().replace(',', '.').replace(/^€\s*/, ''))
 
 /** "1.749" or "€1.75" a litre, or "174.9" cent a litre, as cent a litre to one place; NaN for neither. */
@@ -31,14 +31,10 @@ function readFuel(s: string): number {
  */
 export function TravelCard({ money: m }: { money: MoneyView }) {
   const t = travelSettingsOf(m.quoting)
-  const saved = fieldsOf(t)
-  const [f, setF] = useState(saved)
-  // As on Printed quotes: another device's change is followed, unless someone is part way through typing here.
-  const [was, setWas] = useState(saved)
-  if (!same(was, saved)) {
-    setWas(saved)
-    if (same(f, was)) setF(saved)
-  }
+  const { f, setF, set, overtaken, seen, sent } = useBoxes('quoting.travel', fieldsOf(t), {
+    as: { from: 'travelFromKm', fuel: 'fuelCentsPerLitre', use: 'litresPer100Km', perCar: 'crewPerCar', perDiem: 'perDiemCents', stayFrom: 'stayFromKm', room: 'roomCents' },
+    says: { from: (v) => `${v} km`, use: (v) => `${v} litres for 100 km`, stayFrom: (v) => `${v} km` },
+  })
   const { run, error, refuse } = useAct()
   const [aa, setAa] = useState<FuelPriceFound>()
   const [reading, setReading] = useState(false)
@@ -47,7 +43,7 @@ export function TravelCard({ money: m }: { money: MoneyView }) {
     try {
       const found = await ask<FuelPriceFound>('/api/fuel-price')
       setAa(found)
-      setF((x) => ({ ...x, fuel: litreText(found.centsPerLitre) }))
+      set({ fuel: litreText(found.centsPerLitre) })
     } catch (err) {
       refuse(err instanceof Error ? err.message : "The AA's fuel prices couldn't be read just now. Open their page and type the diesel price in.")
     } finally {
@@ -73,7 +69,9 @@ export function TravelCard({ money: m }: { money: MoneyView }) {
     if (room.reason) return refuse(`A room a night: ${room.reason}`)
     // The survey a price came from: the one just read, if the box still says its price, else the one kept with it.
     const fuelMonth = aa && fuel === aa.centsPerLitre ? aa.month : fuel === t.fuelCentsPerLitre ? t.fuelMonth : null
-    void run(() => client.mutate('quoting.travel', { travelFromKm: from, fuelCentsPerLitre: fuel, litresPer100Km: use, perDiemCents: perDiem.cents ?? null, on: today, fuelMonth, crewPerCar: perCar, stayFromKm: stayFrom, roomCents: room.cents ?? null }))
+    const theirs = overtaken()
+    if (theirs) return refuse(theirs)
+    void run(() => client.mutate('quoting.travel', { travelFromKm: from, fuelCentsPerLitre: fuel, litresPer100Km: use, perDiemCents: perDiem.cents ?? null, on: today, fuelMonth, crewPerCar: perCar, stayFromKm: stayFrom, roomCents: room.cents ?? null }, seen)).then((ok) => ok && sent())
   }
   // Turned on or off at once, with the figures as they're saved.
   const setAuto = (on: boolean) =>

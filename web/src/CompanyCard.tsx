@@ -1,6 +1,7 @@
 import { ADDRESS_LENGTH, addressOnOneLine, DIRECTORS_LENGTH, legalLine, TRADING_NAME, tradingNameOf, type OfficeView } from '@sh/shared'
-import { useState, type FormEvent } from 'react'
+import type { FormEvent } from 'react'
 import { Refusal, useAct } from './act.tsx'
+import { useBoxes } from './boxes.ts'
 import { Pending } from './StatusPill.tsx'
 import { client } from './sync.ts'
 
@@ -20,17 +21,13 @@ const orNull = (s: string) => s.trim() || null
 export function CompanyCard({ office }: { office: OfficeView }) {
   const { details, pending } = office
   const saved = fieldsOf(details)
-  const [f, setF] = useState(saved)
-  // As the office card: a change synced from another device is taken in unless someone's part way through typing here.
-  const [from, setFrom] = useState(saved)
-  if (!same(from, saved)) {
-    setFrom(saved)
-    if (same(f, from)) setF(saved)
-  }
-  const { run, error } = useAct()
+  const { f, setF, overtaken, seen, sent } = useBoxes('company.details', saved)
+  const { run, error, refuse } = useAct()
   const set = (k: keyof Fields) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value })
   const save = (e: FormEvent) => {
     e.preventDefault()
+    const theirs = overtaken()
+    if (theirs) return refuse(theirs)
     void run(() =>
       client.mutate('company.details', {
         tradingName: orNull(f.tradingName),
@@ -40,8 +37,8 @@ export function CompanyCard({ office }: { office: OfficeView }) {
         directors: orNull(f.directors),
         vatNumber: orNull(f.vatNumber),
         address: orNull(f.address),
-      })
-    )
+      }, seen)
+    ).then((ok) => ok && sent())
   }
   const trade = tradingNameOf({ tradingName: f.tradingName })
   const foot = [[trade, addressOnOneLine(f.address)].filter(Boolean).join(' · '), f.vatNumber.trim() && `VAT number ${f.vatNumber.trim()}`, legalLine(f)].filter(Boolean)

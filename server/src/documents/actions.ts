@@ -2,6 +2,7 @@ import { addDays, DOCUMENT_ACTIONS, newId, type DocumentDetails, type DocumentKi
 import type { Db } from '../db.ts'
 import { MADE_UP_RENEWAL } from '../data/madeup.ts'
 import { Refused, serverChange, type Ctx } from '../kernel.ts'
+import { notOverwriting } from '../seen.ts'
 import type { DocumentFiles } from './files.ts'
 import { emitDocument, ownerOf, putFile, saveDetails } from './handlers.ts'
 import { getDocument } from './store.ts'
@@ -20,7 +21,13 @@ export interface Who {
   device?: string
   /** Whose own link it came by, when it wasn't the app: the history says so. */
   link?: string
+  /** How far the device had read when its form was opened. */
+  seen?: number
 }
+
+/** A file's details as they're to be saved, never over someone else's newer ones: as for the same change with no file (seen.ts). */
+export const detailsToSave = <D extends Record<string, unknown>>(ctx: Ctx, who: Who, name: 'document.save' | 'attachment.save' | 'itemCertificate.save', details: D) =>
+  notOverwriting(ctx.tx, who.clientId ?? '', { name, seen: who.seen }, details, { seesRates: true })
 
 /** The history's record of the action, filled in once the change knows whether the document was new and had a file. */
 export async function recordArgs(ctx: Ctx, args: Record<string, unknown>) {
@@ -47,7 +54,7 @@ export function officeFile(db: Db, files: DocumentFiles, details: DocumentDetail
   const args = { id: details.id, personId: details.personId, kind: details.kind, title: details.title, expires: details.expires, type, bytes: data.length }
   return withFile(files, data, (key) =>
     serverChange(db, { name: DOCUMENT_ACTIONS.file, args, ...who }, async (ctx) => {
-      const { added } = await saveDetails(ctx, details)
+      const { added } = await saveDetails(ctx, await detailsToSave(ctx, who, 'document.save', details))
       const { replaced } = await putFile(ctx, details.id, key, { type, bytes: data.length })
       await emitDocument(ctx, details.id)
       await recordArgs(ctx, { ...args, added, replaced })

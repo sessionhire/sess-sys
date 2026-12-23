@@ -1,6 +1,7 @@
 import { directionsLink, pinFromText, plural, type FoundPlace, type Pin, type PlacesFound, type VenueView } from '@sh/shared'
 import { useEffect, useRef, useState, type ComponentProps, type FormEvent } from 'react'
 import { Refusal, useAct } from '../act.tsx'
+import { useBoxes } from '../boxes.ts'
 import { Heading } from '../Icon.tsx'
 import { lazyPart } from '../lazyPart.tsx'
 import { useAccess } from '../role.ts'
@@ -87,7 +88,9 @@ export function VenueMapCard({ venue }: { venue: VenueView }) {
  * pin moves it, and nothing is saved until Save the pin.
  */
 function PlacePin({ venue, onDone }: { venue: VenueView; onDone: () => void }) {
-  const [draft, setDraft] = useState<Pin | null>(venue.pin ?? null)
+  const { f, set, overtaken, seen } = useBoxes('venue.pin', { pin: venue.pin ?? null })
+  const draft = f.pin
+  const setDraft = (pin: Pin | null) => set({ pin })
   const [found, setFound] = useState<PlacesFound>()
   const [looking, setLooking] = useState(false)
   const [problem, setProblem] = useState('')
@@ -124,7 +127,11 @@ function PlacePin({ venue, onDone }: { venue: VenueView; onDone: () => void }) {
     setDraft(p)
     setPasted('')
   }
-  const save = () => void run(() => client.mutate('venue.pin', { id: venue.id, pin: draft })).then((ok) => ok && onDone())
+  const save = () => {
+    const theirs = overtaken()
+    if (theirs) return refuse(theirs)
+    void run(() => client.mutate('venue.pin', { id: venue.id, pin: draft }, seen)).then((ok) => ok && onDone())
+  }
   const takeOff = () => void run(() => client.mutate('venue.pin', { id: venue.id, pin: null })).then((ok) => ok && onDone())
 
   return (

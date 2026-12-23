@@ -158,7 +158,7 @@ function Designer({ view, r }: { view: View; r: RackView }) {
 
   /** Makes the changes, one after another, as the outbox keeps them. */
   const apply = (ops: Op[]) => run(async () => {
-    for (const op of ops) await ('set' in op ? client.mutate('rackSlot.set', op.set) : client.mutate('rackSlot.remove', { id: op.remove }))
+    for (const op of ops) await ('set' in op ? client.mutate('rackSlot.set', op.set, op.seen) : client.mutate('rackSlot.remove', { id: op.remove }))
   })
   /** A change that can be taken back with Undo. */
   const change = (did: Op[], undo: Op[]) => {
@@ -305,9 +305,9 @@ function Designer({ view, r }: { view: View; r: RackView }) {
             key={heldSlot.id}
             r={r}
             s={heldSlot}
-            onSave={(next) => {
+            onSave={(next, seen) => {
               setHeld(undefined)
-              void change([{ set: next }], [{ set: slotArgs(heldSlot) }])
+              void change([{ set: next, seen }], [{ set: slotArgs(heldSlot) }])
             }}
           />
         )}

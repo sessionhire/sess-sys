@@ -161,8 +161,8 @@ export async function company(more: { documentStore?: BackupStore } = {}) {
   return { app, db }
 }
 
-/** A phone in the office whose signal can be switched off. */
-export async function phone(app: FastifyInstance) {
+/** A phone in the office whose signal can be switched off; a second one needs a name of its own. */
+export async function phone(app: FastifyInstance, clientId = 'phone') {
   const signal = { on: true }
   const transport: Transport = {
     async push(req: PushRequest): Promise<PushResponse> {
@@ -174,7 +174,7 @@ export async function phone(app: FastifyInstance) {
       return (await app.inject({ method: 'GET', url: `/api/sync/pull?after=${after}` })).json()
     },
   }
-  const client = await new SyncClient({ storage: new MemoryStorage(), transport, clientId: 'phone' }).open()
+  const client = await new SyncClient({ storage: new MemoryStorage(), transport, clientId }).open()
   await client.sync()
   return { client, signal }
 }

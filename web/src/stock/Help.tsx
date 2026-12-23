@@ -1,6 +1,7 @@
 import { FIXES_SHOWN, hasHelp, manualLink, manualWhere, MOST_SETUP_NOTES, pastFixes, type Model, type View } from '@sh/shared'
 import { useState, type FormEvent } from 'react'
 import { Refusal, useAct } from '../act.tsx'
+import { useBoxes } from '../boxes.ts'
 import { dayOf } from '../format.ts'
 import { Heading, Icon } from '../Icon.tsx'
 import { Pending } from '../StatusPill.tsx'
@@ -91,8 +92,8 @@ function PastFixes({ m, view, itemId }: { m: Helped; view: View; itemId?: string
 }
 
 function EditHelp({ m, onDone }: { m: Helped; onDone: () => void }) {
-  const [link, setLink] = useState(m.manualLink ?? '')
-  const [notes, setNotes] = useState(m.setupNotes ?? '')
+  const { f, set, overtaken, seen } = useBoxes('model.update', { link: m.manualLink ?? '', notes: m.setupNotes ?? '' }, { as: { link: 'manualLink', notes: 'setupNotes' } })
+  const { link, notes } = f
   const { run, error, refuse } = useAct()
   const save = (e: FormEvent) => {
     e.preventDefault()
@@ -104,19 +105,21 @@ function EditHelp({ m, onDone }: { m: Helped; onDone: () => void }) {
     const setupNotes = notes.trim()
     if (setupNotes.length > MOST_SETUP_NOTES) return refuse(`The set-up notes can be up to ${MOST_SETUP_NOTES.toLocaleString('en-IE')} letters.`)
     const changes = { ...(parsed.data !== (m.manualLink ?? '') ? { manualLink: parsed.data } : {}), ...(setupNotes !== (m.setupNotes ?? '') ? { setupNotes } : {}) }
+    const theirs = overtaken()
+    if (theirs) return refuse(theirs)
     if (Object.keys(changes).length === 0) return onDone()
-    void run(() => client.mutate('model.update', { id: m.id, ...changes })).then((ok) => ok && onDone())
+    void run(() => client.mutate('model.update', { id: m.id, ...changes }, seen)).then((ok) => ok && onDone())
   }
   return (
     <form className="grid-form" onSubmit={save} noValidate aria-label={`Help on site for ${m.name}`}>
       <label className="wide">
         Set-up notes
-        <textarea rows={5} value={notes} onChange={(e) => setNotes(e.target.value)} aria-describedby="setup-notes-hint" />
+        <textarea rows={5} value={notes} onChange={(e) => set({ notes: e.target.value })} aria-describedby="setup-notes-hint" />
         <small id="setup-notes-hint">How to rig, patch and start it, and what to check first when it won't work. Kept on the phone, so it's there with no signal.</small>
       </label>
       <label className="wide">
         Link to its manual
-        <input type="url" inputMode="url" autoComplete="off" autoCapitalize="none" spellCheck={false} value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://" aria-describedby="manual-link-hint" />
+        <input type="url" inputMode="url" autoComplete="off" autoCapitalize="none" spellCheck={false} value={link} onChange={(e) => set({ link: e.target.value })} placeholder="https://" aria-describedby="manual-link-hint" />
         <small id="manual-link-hint">The maker's page or PDF. Blank for none.</small>
       </label>
       <Refusal error={error} className="wide" />

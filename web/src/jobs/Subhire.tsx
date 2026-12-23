@@ -21,6 +21,7 @@ import {
 } from '@sh/shared'
 import { useState, type FormEvent } from 'react'
 import { Confirm, Refusal, useAct } from '../act.tsx'
+import { useBoxes } from '../boxes.ts'
 import { GetFile } from '../GetFile.tsx'
 import { Heading } from '../Icon.tsx'
 import { More } from '../MoreMenu.tsx'
@@ -225,6 +226,15 @@ interface LineText {
   price: string
 }
 
+interface OrderText {
+  supplier: string
+  delivery: SubhireDelivery
+  inDay: string
+  backDay: string
+  notes: string
+  lines: LineText[]
+}
+
 /**
  * A new order from what the kit needs from them, or a change to one: the days, how it gets here, how many and, for whoever
  * sees money, the prices. With no job, a sub-hire over several shows (ADR 0258): who from and what are said here, products
@@ -248,17 +258,33 @@ export function OrderForm({
   const seesMoney = useAccess().can('money')
   const { run, error, refuse } = useAct()
   const long = !job
-  const [supplier, setSupplier] = useState(order?.supplier ?? s?.name ?? '')
-  const [delivery, setDelivery] = useState<SubhireDelivery>(order?.delivery ?? 'deliver')
-  const [inDay, setInDay] = useState(order ? (order.inDay ?? '') : (s?.span?.start ?? ''))
-  const [backDay, setBackDay] = useState(order ? (order.backDay ?? '') : (s?.span?.end ?? ''))
-  const [notes, setNotes] = useState(order?.notes ?? '')
   const euro = (c: number | null | undefined) => (typeof c === 'number' ? (c / 100).toFixed(2).replace(/\.00$/, '') : '')
-  const [lines, setLines] = useState<LineText[]>(
-    order
-      ? order.lines.map((l) => ({ modelId: l.modelId, name: l.model?.name ?? 'A product since removed', qty: String(l.qty), price: euro(l.cents) }))
-      : (s?.wanted ?? []).map((w) => ({ modelId: w.modelId, name: w.model?.name ?? 'A product since removed', qty: String(w.qty), price: '' })),
+  const [blank] = useState(
+    (): OrderText => ({
+      supplier: s?.name ?? '',
+      delivery: 'deliver',
+      inDay: s?.span?.start ?? '',
+      backDay: s?.span?.end ?? '',
+      notes: '',
+      lines: (s?.wanted ?? []).map((w) => ({ modelId: w.modelId, name: w.model?.name ?? 'A product since removed', qty: String(w.qty), price: '' })),
+    }),
   )
+  const { f, set, overtaken, seen } = useBoxes<OrderText>(
+    'subhireOrder.update',
+    order
+      ? {
+          supplier: order.supplier,
+          delivery: order.delivery,
+          inDay: order.inDay ?? '',
+          backDay: order.backDay ?? '',
+          notes: order.notes,
+          lines: order.lines.map((l) => ({ modelId: l.modelId, name: l.model?.name ?? 'A product since removed', qty: String(l.qty), price: euro(l.cents) })),
+        }
+      : blank,
+    { says: { delivery: (d) => `“${SUBHIRE_DELIVERY_LABELS[d]}”` } },
+  )
+  const { supplier, delivery, inDay, backDay, notes, lines } = f
+  const setLines = (lines: LineText[]) => set({ lines })
   const setLine = (i: number, l: Partial<LineText>) => setLines(lines.map((x, j) => (j === i ? { ...x, ...l } : x)))
   const products = view?.warehouse.models ?? []
   const addLine = (modelId: string) => {
@@ -287,11 +313,13 @@ export function OrderForm({
     if (out.length === 0) return refuse('An order needs something on it.')
     if (long && (!inDay || !backDay)) return refuse(LONG_NEEDS_DAYS)
     if (inDay && backDay && inDay > backDay) return refuse('The kit goes back on or after the day it comes in.')
+    const theirs = overtaken()
+    if (theirs) return refuse(theirs)
     const days = { inDay: inDay || null, backDay: backDay || null }
     const id = order?.id ?? newId()
     void run(() =>
       order
-        ? client.mutate('subhireOrder.update', { id, delivery, ...days, lines: out, notes, ...(long && from !== order.supplier ? { supplier: from } : {}) })
+        ? client.mutate('subhireOrder.update', { id, delivery, ...days, lines: out, notes, ...(long && from !== order.supplier ? { supplier: from } : {}) }, seen)
         : client.mutate('subhireOrder.create', { id, projectId: job?.id ?? null, supplier: long ? from : s!.name, delivery, ...days, lines: out, notes }),
     ).then((ok) => {
       if (!ok) return
@@ -309,7 +337,7 @@ export function OrderForm({
       {long && (
         <label className="wide">
           Who from
-          <input value={supplier} onChange={(e) => setSupplier(e.target.value)} list="subhire-supplier-names" required maxLength={200} autoFocus={!order} />
+          <input value={supplier} onChange={(e) => set({ supplier: e.target.value })} list="subhire-supplier-names" required maxLength={200} autoFocus={!order} />
           <datalist id="subhire-supplier-names">
             {(view?.suppliers.names ?? []).map((n) => (
               <option key={n} value={n} />
@@ -321,18 +349,18 @@ export function OrderForm({
         <legend>How it gets here</legend>
         {SUBHIRE_DELIVERY.map((d) => (
           <label className="signal" key={d}>
-            <input type="radio" name={`delivery-${order?.id ?? s?.key ?? 'new'}`} checked={delivery === d} onChange={() => setDelivery(d)} />
+            <input type="radio" name={`delivery-${order?.id ?? s?.key ?? 'new'}`} checked={delivery === d} onChange={() => set({ delivery: d })} />
             <span>{SUBHIRE_DELIVERY_LABELS[d]}</span>
           </label>
         ))}
       </fieldset>
       <label>
         In at our warehouse
-        <input type="date" value={inDay} onChange={(e) => setInDay(e.target.value)} required={long} />
+        <input type="date" value={inDay} onChange={(e) => set({ inDay: e.target.value })} required={long} />
       </label>
       <label>
         Back to them
-        <input type="date" value={backDay} min={inDay || undefined} onChange={(e) => setBackDay(e.target.value)} required={long} />
+        <input type="date" value={backDay} min={inDay || undefined} onChange={(e) => set({ backDay: e.target.value })} required={long} />
       </label>
       {long && <p className="hint wide">Between these days its kit counts as ours: jobs in them can use it, and pick it with our own.</p>}
       <fieldset className="wide subhire-lines">
@@ -363,7 +391,7 @@ export function OrderForm({
       </fieldset>
       <label className="wide">
         Notes for them
-        <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} placeholder="Printed on the order, such as where to deliver to" />
+        <textarea value={notes} onChange={(e) => set({ notes: e.target.value })} rows={2} placeholder="Printed on the order, such as where to deliver to" />
       </label>
       <Refusal error={error} className="wide" />
       <button type="submit" className="primary">
@@ -378,17 +406,19 @@ export function OrderForm({
 
 /** Confirmed by them, with their reference if they gave one. */
 function ConfirmForm({ order, onDone }: { order: OrderView; onDone: () => void }) {
-  const [ref, setRef] = useState(order.supplierRef)
-  const { run, error } = useAct()
+  const { f, set, overtaken, seen } = useBoxes('subhireOrder.update', { supplierRef: order.supplierRef })
+  const { run, error, refuse } = useAct()
   const save = (e: FormEvent) => {
     e.preventDefault()
-    void run(() => client.mutate('subhireOrder.update', { id: order.id, status: 'confirmed', supplierRef: ref })).then((ok) => ok && onDone())
+    const theirs = overtaken()
+    if (theirs) return refuse(theirs)
+    void run(() => client.mutate('subhireOrder.update', { id: order.id, status: 'confirmed', supplierRef: f.supplierRef }, seen)).then((ok) => ok && onDone())
   }
   return (
     <form className="grid-form" onSubmit={save} aria-label={`Confirm ${orderNumber(order.number)}`}>
       <label className="wide">
         Their reference (optional)
-        <input value={ref} onChange={(e) => setRef(e.target.value)} placeholder="From their confirmation" />
+        <input value={f.supplierRef} onChange={(e) => set({ supplierRef: e.target.value })} placeholder="From their confirmation" />
       </label>
       <Refusal error={error} className="wide" />
       <button type="submit" className="primary">
@@ -499,8 +529,8 @@ function CountForm({ order, stage, onDone }: { order: OrderView; stage: Extract<
   const { run, error, refuse } = useAct()
   const back = stage === 'returned'
   const all = [...order.lines, ...order.extra]
-  const [lines, setLines] = useState<CountText[]>(() =>
-    all.map((l) => {
+  const { f, set, overtaken, seen } = useBoxes('subhireOrder.count', {
+    lines: all.map((l): CountText => {
       const g = l.got
       // Going back: what came back from the job, and what never went out.
       const here = g.back + (g.in - g.out)
@@ -514,8 +544,9 @@ function CountForm({ order, stage, onDone }: { order: OrderView; stage: Extract<
         of: back ? g.in : l.qty,
       }
     }),
-  )
-  const setLine = (i: number, l: Partial<CountText>) => setLines(lines.map((x, j) => (j === i ? { ...x, ...l } : x)))
+  })
+  const { lines } = f
+  const setLine = (i: number, l: Partial<CountText>) => set({ lines: lines.map((x, j) => (j === i ? { ...x, ...l } : x)) })
   const save = (e: FormEvent) => {
     e.preventDefault()
     const out: { modelId: string; qty: number; damaged?: number; note?: string }[] = []
@@ -530,7 +561,9 @@ function CountForm({ order, stage, onDone }: { order: OrderView; stage: Extract<
       if (!Number.isInteger(damaged) || damaged < 0) return refuse(`How many ${l.name} are damaged is a whole number.`)
       out.push({ modelId: l.modelId, qty, damaged, note: l.note })
     }
-    void run(() => client.mutate('subhireOrder.count', { id: order.id, stage, lines: out })).then((ok) => ok && onDone())
+    const theirs = overtaken()
+    if (theirs) return refuse(theirs)
+    void run(() => client.mutate('subhireOrder.count', { id: order.id, stage, lines: out }, seen)).then((ok) => ok && onDone())
   }
   const which = `${orderNumber(order.number)} from ${order.supplier}`
   return (
