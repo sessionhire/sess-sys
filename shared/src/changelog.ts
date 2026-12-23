@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.390.0',
+    date: '2026-12-23',
+    title: 'The hidden games, mended and redrawn',
+    what: "If you've found any of the hidden games, they've had a going over. All eleven are redrawn, and they work with a phone on its side, where some of them ran off the screen. There's a Pause button, a round pauses by itself when you look away, turning the sound off keeps it off, and the end of a round no longer starts another one by accident. The ones that needed a mouse can be played with a few keys. Your best scores are as they were.",
+    prs: [668],
+    adrs: [232],
+  },
+  {
     version: '1.389.0',
     date: '2026-12-23',
     title: 'A package or a rack shows what came with it, indented under it',

@@ -194,6 +194,10 @@ test("a round ends with the game's leaderboard, under buttons that stay where th
   await opened(page, 'Focus')
   // Nothing of a leaderboard before a round is played.
   await expect(page.getByRole('heading', { name: 'Leaderboard' })).toHaveCount(0)
+  // On the narrowest phone the bar's name gives way and the game stays the screen's width.
+  await page.setViewportSize({ width: 320, height: 568 })
+  expect((await page.locator('.game-stage canvas').boundingBox())!.width).toBe(320)
+  await page.setViewportSize(phoneSize)
   // This device's best from an earlier day goes up with the round, so the board has a row whatever this round scores.
   await page.evaluate(() => localStorage.setItem('sh.games.best', JSON.stringify({ focus: 77 })))
   await page.getByRole('button', { name: 'Start' }).click()
@@ -251,4 +255,54 @@ test('a freelancer’s own page hides one too: their name, five times, and Back 
   await page.goto(link)
   await expect(hello).toBeVisible()
   expect(faults).toEqual([])
+})
+
+test('a round pauses, the sound stays off, and the card at the end waits to be read', async ({ browser }) => {
+  const page = await (await browser.newContext({ viewport: phoneSize, hasTouch: true })).newPage()
+  const game = page.locator('.game')
+  await page.goto('/#play/patch')
+  await opened(page, 'Patch it')
+  await page.getByRole('button', { name: 'Sound' }).click()
+  await expect(page.getByRole('button', { name: 'Sound' })).toHaveAttribute('aria-pressed', 'false')
+  await page.getByRole('button', { name: 'Start' }).click()
+  await expect(game).toHaveAttribute('data-phase', 'play', { timeout: 5000 })
+  // Patch it from the keyboard: one of the three channels is the first instrument's.
+  for (const key of ['1', '2', '3']) await page.keyboard.press(key)
+  expect(Number(await page.getByTestId('game-score').innerText())).toBeGreaterThanOrEqual(10)
+  // The button, the key, and the window being left each pause it; Carry on counts back in with the score as it was.
+  const score = await page.getByTestId('game-score').innerText()
+  for (const pause of [() => page.getByRole('button', { name: 'Pause' }).click(), () => page.keyboard.press('p'), () => page.evaluate(() => void dispatchEvent(new Event('blur')))]) {
+    await pause()
+    await expect(page.getByRole('heading', { name: 'Paused' })).toBeVisible()
+    await page.getByRole('button', { name: 'Carry on' }).click()
+    await expect(game).toHaveAttribute('data-phase', 'play', { timeout: 5000 })
+  }
+  await expect(page.getByTestId('game-score')).toHaveText(score)
+
+  // Another game, and the app opened again: still silent.
+  await page.goto('/#play/focus')
+  await page.reload()
+  await opened(page, 'Focus')
+  await expect(page.getByRole('button', { name: 'Sound' })).toHaveAttribute('aria-pressed', 'false')
+
+  // The card's Play again, pressed the instant it comes, is the round's last press and not a new round; a moment later it is.
+  await page.evaluate(() => {
+    new MutationObserver(() => {
+      const again = [...document.querySelectorAll<HTMLButtonElement>('.game-sheet button')].find((b) => b.textContent === 'Play again')
+      if (!again || document.body.dataset.pressed) return
+      document.body.dataset.pressed = 'yes'
+      again.click()
+    }).observe(document.querySelector('.game')!, { childList: true, subtree: true })
+  })
+  await page.getByRole('button', { name: 'Start' }).click()
+  const again = page.getByRole('button', { name: 'Play again' })
+  for (let i = 0; i < 200 && !(await again.isVisible()); i++) {
+    await page.keyboard.press('Space')
+    await page.waitForTimeout(250)
+  }
+  await expect(page.locator('body')).toHaveAttribute('data-pressed', 'yes')
+  await page.waitForTimeout(500)
+  await expect(game).toHaveAttribute('data-phase', 'over')
+  await again.click()
+  await expect(game).toHaveAttribute('data-phase', /count|play/)
 })

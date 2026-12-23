@@ -56,6 +56,23 @@ work itself, there for everyone, and never in the way of anyone who isn't lookin
    it was opened from. Put away mid-round, it pauses. Sound can be turned off. With less motion asked for, the
    games still move (they are the motion) but nothing shakes or flashes.
 
+## Gone over, 23 December 2026
+
+Colly asked for a check of all eleven for faults, and better graphics and play. What that settled:
+
+- **Points and speeds stay as they were**, since the boards hold bests set at them. The exception is the time won back in
+  Patch it and Truss span: it runs down after the first rounds, as a quick pair of hands could go on for ever.
+- **A round stands for a moment as it ended before its card comes**, and the card's buttons hear nothing for its first
+  0.4 seconds: a press meant for the game was starting the next round, or leaving, before the score was read.
+- **A pause lets go of everything held** and is counted back in. It comes with the Pause button or P, and by itself when
+  the app or the window is left. On a phone the bar has room for one button, so Pause is there during a round and Sound
+  before and after it; Sound is on the pause's card too.
+- **The sound's choice is kept** on the device (`sh.games.quiet`), for every game.
+- **Every game fits a phone on its side**, and keeps clear of the home bar.
+- **Every game but Van pack plays from the keyboard.**
+- The drawing is still only the design system's colours, shaded from one another; nothing decorative moves with less
+  motion asked for.
+
 ## Consequences
 
 - A freelancer who signs in to the app has every one of them. Their own page, opened from a link in a message, has
