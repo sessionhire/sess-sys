@@ -5,7 +5,7 @@ import { PHOTOS_SAID, photosSent, renderPhotos, type PhotosSaid } from '../crew/
 import { getCall, getOffer, personByToken } from '../crew/store.ts'
 import type { Db } from '../db.ts'
 import { describeDevice } from '../devices.ts'
-import { publicOrigin } from '../http.ts'
+import { ownPagePath, publicOrigin } from '../http.ts'
 import { Refused } from '../kernel.ts'
 import { officeFor } from '../office/store.ts'
 import { getProject } from '../projects/store.ts'
@@ -54,7 +54,7 @@ async function bookingOf(db: Db, person: Person, offerId: string): Promise<{ off
 
 export function registerLinkPhotoRoutes(app: FastifyInstance, { db, files, onChange }: { db: Db; files: DocumentFiles; onChange: () => void }) {
   const noStore = (reply: FastifyReply) => reply.header('cache-control', 'no-store').header('x-robots-tag', 'noindex')
-  const base = (req: FastifyRequest, token: string) => `${publicOrigin(req)}/f/${token}`
+  const base = (req: FastifyRequest, token: string) => `${publicOrigin(req)}${ownPagePath(req, token)}`
   const backTo = (reply: FastifyReply, token: string, offerId: string, query: Record<string, string>) =>
     reply.redirect(`/f/${encodeURIComponent(token)}/photos/${encodeURIComponent(offerId)}?${new URLSearchParams(query)}`, 303)
 

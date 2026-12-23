@@ -6,7 +6,7 @@ import type { Db, Queryable } from '../db.ts'
 import { describeDevice } from '../devices.ts'
 import { mime } from '../finance/quote-email.ts'
 import { publicOrigin, readCookie, setCookie, SIGN_IN_LIMIT } from '../http.ts'
-import { checksLinks, officeFor } from '../office/store.ts'
+import { checksLinks, officeFor, signsInCrew } from '../office/store.ts'
 import { getPerson, HAS_EMAIL, personByToken } from './store.ts'
 import { renderCheckPhone, renderLost, type LostState, type PhoneCheck } from './link-check-page.ts'
 
@@ -28,7 +28,7 @@ export const LINK_COOKIE = 'sh_link'
 /** As long as a browser keeps a cookie, as for staff sessions (ADR 0052). */
 const REMEMBER_DAYS = 400
 const CODE_MINUTES = 15
-const CODE_TRIES = 5
+export const CODE_TRIES = 5
 /** A second code inside this is "give it a minute": nobody's inbox is filled by a held-down button. */
 const RESEND_SECONDS = 60
 /** A lost link is emailed at most this often to one person, whoever asks. */
@@ -55,6 +55,21 @@ type Req = FastifyRequest<{ Params: { token: string } }>
 
 /** What sends the code and the lost link: the operations mailbox (ADR 0098), when it's connected and may send. */
 export type LinkMail = Pick<Mailbox, 'sender' | 'stopped'> & { gmail: Pick<Mailbox['gmail'], 'send'> }
+
+/** Sends one plain email from the operations mailbox. False when it couldn't go; nothing is said to the person about why. */
+export async function sendFromMailbox(app: FastifyInstance, m: LinkMail | undefined, to: string, subject: string, text: string): Promise<boolean> {
+  if (!m) return false
+  try {
+    const sender = await m.sender()
+    if (!sender.ok) return false
+    await m.gmail.send(sender.token, mime({ from: { name: 'Session Hire', address: sender.account }, to: [to], replyTo: [], subject, text, date: new Date() }))
+    return true
+  } catch (err) {
+    await m.stopped(err, 'send').catch(() => undefined)
+    app.log.warn({ err }, 'A link email could not be sent')
+    return false
+  }
+}
 
 export function registerLinkCheck(app: FastifyInstance, db: Db, { mailbox }: { mailbox: () => LinkMail | undefined }) {
   const noStore = (reply: FastifyReply) => reply.header('cache-control', 'no-store').header('x-robots-tag', 'noindex')
@@ -131,25 +146,12 @@ export function registerLinkCheck(app: FastifyInstance, db: Db, { mailbox }: { m
       )
   }
 
-  /** Sends one plain email from the mailbox. False when it couldn't go; nothing is said to the person about why. */
-  async function mail(to: string, subject: string, text: string): Promise<boolean> {
-    const m = mailbox()
-    if (!m) return false
-    try {
-      const sender = await m.sender()
-      if (!sender.ok) return false
-      await m.gmail.send(sender.token, mime({ from: { name: 'Session Hire', address: sender.account }, to: [to], replyTo: [], subject, text, date: new Date() }))
-      return true
-    } catch (err) {
-      await m.stopped(err, 'send').catch(() => undefined)
-      app.log.warn({ err }, 'A link email could not be sent')
-      return false
-    }
-  }
+  const mail = (to: string, subject: string, text: string) => sendFromMailbox(app, mailbox(), to, subject, text)
 
   app.addHook('onRequest', async (req, reply) => {
     const url = req.routeOptions.url
-    if (!url?.startsWith('/f/:token') || url === FEED || CODE_ROUTES.has(url)) return
+    // Signed in with a code (ADR 0312): they've shown it's them, and their link has nothing to remember.
+    if (!url?.startsWith('/f/:token') || url === FEED || CODE_ROUTES.has(url) || req.signedInAs) return
     const token = (req.params as { token?: string }).token ?? ''
     const person = await personByToken(db.reads, token)
     if (!person || person.kind === 'staff') return
@@ -234,7 +236,8 @@ export function registerLinkCheck(app: FastifyInstance, db: Db, { mailbox }: { m
       .send(renderLost({ state, office: await officeFor(db.reads), typed }))
 
   /** Lost your link? (ADR 0114): asked for by email, while checking is on. */
-  app.get('/link', async (_req, reply) => lost(reply, (await checksLinks(db.reads)) ? 'ask' : 'off'))
+  // Once freelancers sign in with a code (ADR 0312), that is the way back to their page, link or no link.
+  app.get('/link', async (_req, reply) => ((await signsInCrew(db.reads)) ? reply.redirect('/signin', 303) : lost(reply, (await checksLinks(db.reads)) ? 'ask' : 'off')))
 
   app.post<{ Body: URLSearchParams }>('/link', { config: { rateLimit: SIGN_IN_LIMIT } }, async (req, reply) => {
     if (!(await checksLinks(db.reads))) return lost(reply, 'off')

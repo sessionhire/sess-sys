@@ -3,6 +3,14 @@
 Newest first. Each entry says what changed, what was checked, and what is
 waiting on someone.
 
+## 23 December 2026: freelancers can sign in to their own page
+
+Behind a switch that starts off, a freelancer signs in at `/signin` with their email or mobile and a six-digit code sent to
+their email, and stays signed in on their own page, the one their link opens
+([ADR 0312](adr/0312-freelancers-sign-in-with-a-code.md)). The office sees where they're signed in and can sign them out.
+Checked in a browser with a stand-in for the mailbox, on a phone and a desk, in light and dark. No code has gone through the
+real mailbox. Waiting on Colly: turning it on, and a word on the next step, the phone apps.
+
 ## 23 December 2026: what came with kit is listed under it
 
 A job's kit list has a product's accessories indented under it, and a package by its name with its kit under it, as a

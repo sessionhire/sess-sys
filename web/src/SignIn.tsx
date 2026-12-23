@@ -20,6 +20,7 @@ const PROBLEMS = {
 export function SignIn() {
   const auth = useAuth()
   const passcode = auth.status === 'signed-out' && auth.passcode
+  const crew = auth.status === 'signed-out' ? auth.crew : undefined
   const [pending, setPending] = useState(() => client.view().pendingCount)
   useEffect(() => client.subscribe((view) => setPending(view.pendingCount)), [])
   const own = ownPage()
@@ -75,11 +76,20 @@ export function SignIn() {
               Sign in with Google
             </a>
             {/* A freelancer who opened their link in the phone app has no account to sign in with: their page, kept by the phone, is one press away (ADR 0271). */}
-            {own && (
+            {own && !crew && (
               <>
                 <p>Freelance crew: your own page is the link the office sent you. This phone has kept it.</p>
                 <a className="button" href={own}>
                   Open my page
+                </a>
+              </>
+            )}
+            {/* Freelancers have no account here: their own page, by a code to their email (ADR 0312), a page of the server's own. */}
+            {crew && (
+              <>
+                <p>Freelance crew have a page of their own, with their offers, bookings and days off.</p>
+                <a className="button" href={crew === 'in' ? '/f/me' : '/signin'}>
+                  {crew === 'in' ? 'Open my page' : 'Sign in as freelance crew'}
                 </a>
               </>
             )}

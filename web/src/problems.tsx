@@ -292,6 +292,8 @@ function describer(view: View): (m: Mutation) => string {
         return onOff(a.on, 'Claude in the app')
       case 'links.check':
         return onOff(a.on, "checking new phones on freelancers' links")
+      case 'links.signIn':
+        return onOff(a.on, 'freelancers signing in with a code')
       case 'applications.use':
         return onOff(a.on, 'applications to join on the Apply page')
       case 'applications.email':

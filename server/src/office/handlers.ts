@@ -7,7 +7,7 @@ import { getSetting } from './store.ts'
  * on every freelancer page. One office, so the command replaces them whole.
  */
 
-type OfficeCommand = 'office.update' | 'company.details' | 'reading.heads' | 'messages.prompt' | 'timesheets.use' | 'assistant.use' | 'links.check' | 'whatsapp.use' | 'cables.colours' | 'todo.times' | 'todo.hours' | 'cables.printer' | 'logo.blackWhite'
+type OfficeCommand = 'office.update' | 'company.details' | 'reading.heads' | 'messages.prompt' | 'timesheets.use' | 'assistant.use' | 'links.check' | 'links.signIn' | 'whatsapp.use' | 'cables.colours' | 'todo.times' | 'todo.hours' | 'cables.printer' | 'logo.blackWhite'
 type Handler<N extends OfficeCommand> = (ctx: Ctx, args: CommandArgs<N>) => Promise<void>
 
 export const officeHandlers: { [N in OfficeCommand]: Handler<N> } = {
@@ -94,6 +94,16 @@ export const officeHandlers: { [N in OfficeCommand]: Handler<N> } = {
     await ctx.tx.query(
       `INSERT INTO settings (id, check_links) VALUES ($1, $2)
        ON CONFLICT (id) DO UPDATE SET check_links = EXCLUDED.check_links, updated_at = now()`,
+      [LINKS_SETTING_ID, a.on]
+    )
+    await emit(ctx, 'setting', LINKS_SETTING_ID, await getSetting(ctx.tx, LINKS_SETTING_ID))
+  },
+
+  /** Whether freelancers can sign in to their own page with an emailed code (ADR 0312). Off, nobody's sign-in counts; back on, those not run out do again. */
+  async 'links.signIn'(ctx, a) {
+    await ctx.tx.query(
+      `INSERT INTO settings (id, crew_sign_in) VALUES ($1, $2)
+       ON CONFLICT (id) DO UPDATE SET crew_sign_in = EXCLUDED.crew_sign_in, updated_at = now()`,
       [LINKS_SETTING_ID, a.on]
     )
     await emit(ctx, 'setting', LINKS_SETTING_ID, await getSetting(ctx.tx, LINKS_SETTING_ID))

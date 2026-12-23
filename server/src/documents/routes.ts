@@ -27,6 +27,7 @@ import {
 import type { FastifyError, FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import { REFUSED, renderGone } from '../crew/page.ts'
 import { getPerson, personByToken } from '../crew/store.ts'
+import { ownPagePath } from '../http.ts'
 import type { Db } from '../db.ts'
 import { describeDevice } from '../devices.ts'
 import { Refused } from '../kernel.ts'
@@ -321,7 +322,7 @@ export function registerDocumentRoutes(app: FastifyInstance, { db, files, onChan
       noStore(reply)
       const person = await personByToken(db, req.params.token)
       if (!person) return reply.code(404).type('text/html').send(renderGone())
-      const base = `/f/${person.linkToken}`
+      const base = ownPagePath(req, person.linkToken)
       const sheet = await sheetFor(db, person.id, req.params.call)
       const shown = sheet?.documents?.find((d) => d.id === req.params.id && d.file)
       const doc = shown ? await getAttachment(db, shown.id) : undefined
@@ -341,7 +342,7 @@ export function registerDocumentRoutes(app: FastifyInstance, { db, files, onChan
       noStore(reply)
       const person = await personByToken(db, req.params.token)
       if (!person) return reply.code(404).type('text/html').send(renderGone())
-      const base = `/f/${person.linkToken}`
+      const base = ownPagePath(req, person.linkToken)
       const doc = await getDocument(db, req.params.id ?? '')
       const key = doc?.personId === person.id ? await fileKeyOf(db, doc.id) : null
       if (!doc || doc.personId !== person.id || !key || !doc.file) return reply.code(404).type('text/html').send(renderNoFile(base, "There's no file here: it isn't one of yours, or it has gone."))

@@ -17,6 +17,7 @@ import { ListsCard } from './ListsCard.tsx'
 import { Top } from './jobs/common.tsx'
 import { MessagesCard } from './MessagesCard.tsx'
 import { LinksCard } from './LinksCard.tsx'
+import { CrewSignInCard } from './CrewSignInCard.tsx'
 import { ApplicationsCard } from './ApplicationsCard.tsx'
 import { OfficeCard } from './OfficeCard.tsx'
 import { QuotingCard } from './QuotingCard.tsx'
@@ -125,6 +126,13 @@ export function AccountScreen() {
           about: 'A new phone is asked for an emailed code',
           state: onOff(view.office.checkLinks),
           body: <LinksCard office={view.office} />,
+        }),
+        ...maybe(settings, {
+          key: 'crew-sign-in',
+          label: 'Freelancers signing in',
+          about: 'To their own page, with an emailed code',
+          state: onOff(view.office.crewSignIn),
+          body: <CrewSignInCard office={view.office} />,
         }),
         ...maybe(settings, {
           key: 'applications',
