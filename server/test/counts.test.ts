@@ -17,6 +17,7 @@ import { buildApp } from '../src/app.ts'
 import { pgliteDb, type Db } from '../src/db.ts'
 import { GONE, LEAVE, POINTERS, STRIPPED } from '../src/erasure/places.ts'
 import { runMigrations } from '../src/migrations.ts'
+import { FINANCE } from '../src/finance/schema.ts'
 import { MODULES } from '../src/modules.ts'
 import { STOCK } from '../src/stock/schema.ts'
 import { IPHONE, server as signedInServer, staff } from './people.ts'
@@ -256,7 +257,7 @@ describe('a count', () => {
     // start, and the place, the item and its number are as they were; a count of the place is then kept.
     const db = await pgliteDb()
     const before = STOCK.migrations.findIndex((sql) => sql.includes('CREATE TABLE IF NOT EXISTS counts'))
-    for (const mod of MODULES) await runMigrations(db, mod, mod === STOCK ? before : undefined)
+    for (const mod of MODULES) await runMigrations(db, mod, mod === STOCK ? before : mod === FINANCE ? FINANCE.migrations.findIndex((m) => m.includes('kit_sets')) : undefined)
     expect(before).toBeGreaterThan(0)
     expect((await db.query(`SELECT to_regclass('counts')::text AS found`)).rows).toEqual([{ found: null }])
     await db.query(`INSERT INTO places (id, name) VALUES ('a3', 'Bay A3')`)

@@ -23,12 +23,13 @@ import {
   spanLabel,
   STOPPED,
   type CommandInput,
-  type Department,
   type JobView,
   type KitLineView,
   type KitOther,
   type View,
   kitLetGo,
+  kitBlocks,
+  type KitBlock,
   type QuoteHold,
   shownName,
   nameWithLength,
@@ -192,9 +193,11 @@ export function KitCard({ job, view, subhireOpened }: { job: JobView; view: View
   const access = useAccess()
   const mayKit = access.can('kit')
   useFoldQuoteLines(job.id, lines, mayKit && !STOPPED.includes(job.status))
-  const department = (l: KitLineView): Department => l.model?.department ?? 'other'
+  // A product with its accessories under it, or a package with its kit, is one thing on the list (ADR 0310), shown whole.
+  const blocks = kitBlocks(lines)
+  const all = (b: KitBlock<KitLineView>) => (b.head ? [b.head, ...b.under] : b.under)
   // In the order they're shown, so "Show all" adds to the end, not in among them; a line short or at risk stays in view.
-  const byDepartment = DEPARTMENTS.flatMap((d) => lines.filter((l) => department(l) === d))
+  const byDepartment = blocks.flatMap(all)
   const toAct = (l: KitLineView) => {
     const tone = kitState(l, today)?.tone
     return tone === 'bad' || tone === 'warn'
@@ -213,18 +216,18 @@ export function KitCard({ job, view, subhireOpened }: { job: JobView; view: View
       {lines.length === 0 && <Empty>{mayKit && 'Add what the job needs from the stock list, for the whole job or one phase.'}</Empty>}
       {mayKit && !STOPPED.includes(job.status) && <FromQuote job={job} view={view} lines={lines} />}
       {short.length > 0 && <ShortKit job={job} short={short} mayChange={mayKit} opened={subhireOpened} />}
-      <ShowAll items={byDepartment} limit={3} what="lines" keep={brief ? undefined : toAct}>
+      <ShowAll items={blocks} limit={3} what="lines" total={lines.length} keep={brief ? undefined : (b) => all(b).some(toAct)}>
         {(shown) =>
-          DEPARTMENTS.filter((d) => shown.some((l) => department(l) === d)).map((d) => (
+          DEPARTMENTS.filter((d) => shown.some((b) => b.department === d)).map((d) => (
             <div className="kit-group" key={d}>
               <h3 className="group">
                 <Icon name={departmentIcon(d)} />
                 {DEPARTMENT_LABELS[d]}
               </h3>
               {shown
-                .filter((l) => department(l) === d)
-                .map((l) => (
-                  <KitLine key={l.id} line={l} job={job} today={today} mayChange={mayKit} brief={brief} />
+                .filter((b) => b.department === d)
+                .map((b) => (
+                  <KitSet key={b.key} block={b} job={job} today={today} mayChange={mayKit} brief={brief} />
                 ))}
             </div>
           ))
@@ -474,7 +477,33 @@ function ShortKit({ job, short, mayChange, opened }: { job: JobView; short: read
   )
 }
 
-function KitLine({ line, job, today, mayChange, brief }: { line: KitLineView; job: JobView; today: string; mayChange: boolean; brief: boolean }) {
+/**
+ * One thing on the kit list with what came with it indented under it (ADR 0310): a product and its accessories, or a
+ * package's name, level with the products, and its kit. Each line under it is checked and changed as any line is.
+ */
+function KitSet({ block, job, today, mayChange, brief }: { block: KitBlock<KitLineView>; job: JobView; today: string; mayChange: boolean; brief: boolean }) {
+  const line = (l: KitLineView) => <KitLine key={l.id} line={l} job={job} today={today} mayChange={mayChange} brief={brief} under={l === block.head ? block.under : undefined} />
+  if (!block.under.length) return line(block.head!)
+  const name = block.head ? productName(block.head) : block.package
+  return (
+    <div className="kit-set" role="group" aria-label={name}>
+      {block.head ? (
+        line(block.head)
+      ) : (
+        <div className="kit-package">
+          <Thumb icon="kit" size="small" />
+          <div>
+            <b>{block.package}</b>
+            <p>Package · {plural(block.under.length, 'line')}</p>
+          </div>
+        </div>
+      )}
+      <div className="kit-under">{block.under.map(line)}</div>
+    </div>
+  )
+}
+
+function KitLine({ line, job, today, mayChange, brief, under }: { line: KitLineView; job: JobView; today: string; mayChange: boolean; brief: boolean; under?: readonly KitLineView[] }) {
   const [editing, setEditing] = useState(false)
   const full = kitState(line, today)
   // Many short lines: each says its own in a few words, the summary at the top having said the rest.
@@ -499,7 +528,7 @@ function KitLine({ line, job, today, mayChange, brief }: { line: KitLineView; jo
       </header>
       {state && <p className={`kit-state ${state.tone}${brief ? ' brief' : ''}`}>{state.text}</p>}
       {line.model?.isRack && <RackHireIn line={line} />}
-      {editing && <EditKit line={line} job={job} onDone={() => setEditing(false)} />}
+      {editing && <EditKit line={line} job={job} under={under ?? []} onDone={() => setEditing(false)} />}
     </article>
   )
 }
@@ -538,7 +567,7 @@ function ForChoice({ job, value, onChange }: { job: JobView; value: string; onCh
 }
 
 /** Only what was changed is sent, so someone else's change to another field stands. */
-function EditKit({ line, job, onDone }: { line: KitLineView; job: JobView; onDone: () => void }) {
+function EditKit({ line, job, under, onDone }: { line: KitLineView; job: JobView; under: readonly KitLineView[]; onDone: () => void }) {
   const { f, setF, overtaken, seen } = useBoxes(
     'kit.update',
     { qty: String(line.qty), phaseId: line.phaseId ?? '', subhired: String(line.subhireQty), supplier: line.supplier, notes: line.notes },
@@ -568,7 +597,10 @@ function EditKit({ line, job, onDone }: { line: KitLineView; job: JobView; onDon
   }
   const remove = () => {
     setRemoving(false)
-    void run(() => client.mutate('kit.remove', { id: line.id })).then((ok) => ok && onDone())
+    // What came with it goes with it, as on a quote (ADR 0116).
+    void run(async () => {
+      for (const l of [...under, line]) await client.mutate('kit.remove', { id: l.id })
+    }).then((ok) => ok && onDone())
   }
 
   return (
@@ -598,7 +630,11 @@ function EditKit({ line, job, onDone }: { line: KitLineView; job: JobView; onDon
       {removing ? (
         <Confirm
           className="wide"
-          question={`Take ${line.qty} × ${name} off the kit for ${job.name}? It's no longer held for the job, so it's free for others.`}
+          question={
+            under.length
+              ? `Take ${line.qty} × ${name} and the ${plural(under.length, 'line')} under it off the kit for ${job.name}? They're no longer held for the job, so they're free for others.`
+              : `Take ${line.qty} × ${name} off the kit for ${job.name}? It's no longer held for the job, so it's free for others.`
+          }
           yes="Take it off"
           loss
           onYes={remove}
@@ -628,8 +664,16 @@ export function kitToAdd(view: View, lines: readonly QuoteLine[], jobId: string)
 
 /** Puts what the quote wants on the job's kit list, for the whole job, each as a line of its own. */
 export async function addKitFromQuote(jobId: string, adds: readonly KitToAdd[]): Promise<void> {
-  for (const a of adds)
-    await client.mutate('kit.add', { id: newId(), projectId: jobId, phaseId: null, modelId: a.modelId, qty: Math.min(MAX_QTY, a.qty), subhireQty: Math.min(MAX_QTY, a.subhireQty), supplier: a.supplier, notes: FROM_THE_QUOTE })
+  // Products before what goes with them, so each accessory finds its product's line to go under.
+  for (const a of [...adds.filter((x) => !x.with), ...adds.filter((x) => x.with)])
+    await client.mutate('kit.add', { id: newId(), projectId: jobId, phaseId: null, modelId: a.modelId, qty: Math.min(MAX_QTY, a.qty), subhireQty: Math.min(MAX_QTY, a.subhireQty), supplier: a.supplier, notes: FROM_THE_QUOTE, ...placeOf(jobId, a) })
+}
+
+/** Where a line from the quote goes on the list as it is now (ADR 0310): in its package, under its product's line, or on its own. */
+function placeOf(jobId: string, to: { package?: string; with?: string }): { under: string | null; package: string } {
+  const heads = to.with ? (client.view().kit.byJob.get(jobId) ?? []).filter((l) => l.modelId === to.with && !l.under && !l.package) : []
+  const head = heads.find((l) => l.notes === FROM_THE_QUOTE && !l.phaseId) ?? heads[0]
+  return { under: head?.id ?? null, package: to.package ?? '' }
 }
 
 /**
@@ -640,7 +684,15 @@ export async function matchKitToQuote(view: View, jobId: string, lines: readonly
   await foldQuoteLines(view.kit.byJob.get(jobId) ?? [])
   const m = kitToMatch(lines, (id) => view.money.package(id)?.items, view.kit.byJob.get(jobId) ?? [])
   await addKitFromQuote(jobId, m.add)
-  for (const c of m.change) await client.mutate('kit.update', { id: c.id, qty: c.qty, subhireQty: c.subhireQty })
+  const kit = new Map((client.view().kit.byJob.get(jobId) ?? []).map((l) => [l.id, l]))
+  for (const { to, ...c } of m.change) {
+    const was = kit.get(c.id)
+    const place = to && placeOf(jobId, to)
+    const moves = place && (place.under !== (was?.under ?? null) || place.package !== (was?.package ?? ''))
+    // Nothing to send for a line that's where it can be: its product may be on the list only inside a package.
+    if (!moves && was?.qty === c.qty && was.subhireQty === c.subhireQty) continue
+    await client.mutate('kit.update', { ...c, ...(moves ? place : {}) })
+  }
   for (const id of m.remove) await client.mutate('kit.remove', { id })
 }
 
@@ -709,13 +761,15 @@ function AddPackageKit({ job, view, lines }: { job: JobView; view: View; lines: 
     if (!p) return
     setAdded('')
     const phaseId = f.phaseId || null
+    const name = p.name.trim().slice(0, 200)
     void run(async () => {
       // With what its products go out with (ADR 0245): the accessories that always come, unless the package holds them itself.
       for (const i of [...p.items, ...brings]) {
         if (!view.warehouse.models.some((m) => m.id === i.modelId)) continue
-        const already = lines.find((l) => l.modelId === i.modelId && l.phaseId === phaseId)
+        // Added to what this package already has on the list for those days, never to a line on its own (ADR 0310).
+        const already = lines.find((l) => l.modelId === i.modelId && l.phaseId === phaseId && l.package === name)
         if (already) await client.mutate('kit.update', { id: already.id, qty: Math.min(MAX_QTY, already.qty + i.qty) })
-        else await client.mutate('kit.add', { id: newId(), projectId: job.id, phaseId, modelId: i.modelId, qty: Math.min(MAX_QTY, i.qty), subhireQty: 0, supplier: '', notes: p.name.slice(0, 500) })
+        else await client.mutate('kit.add', { id: newId(), projectId: job.id, phaseId, modelId: i.modelId, qty: Math.min(MAX_QTY, i.qty), subhireQty: 0, supplier: '', notes: '', package: name })
       }
     }).then((ok) => ok && setAdded(`Added what ${p.name} holds: ${plural(p.items.length, 'product')}${brings.length ? `, and ${plural(brings.length, 'accessory', 'accessories')} that ${brings.length === 1 ? 'goes' : 'go'} with them` : ''}.`))
   }
@@ -782,23 +836,25 @@ export function AddKit({ job, view, lines, atPick }: { job: JobView; view: View;
     const phaseId = f.phaseId || null
     const days = phaseId ? `for ${job.phases.find((p) => p.id === phaseId)?.name ?? 'that phase'}` : 'for the whole job'
     // At the pick list it's a line of its own, so the office can tell it from what they put on and quoted.
-    const already = atPick ? undefined : lines.find((l) => l.modelId === m.id && l.phaseId === phaseId)
+    // Nor added to one that came with something else (ADR 0310): that count is its package's or its product's.
+    const already = atPick ? undefined : lines.find((l) => l.modelId === m.id && l.phaseId === phaseId && !l.under && !l.package)
+    const headId = already?.id ?? newId()
     if (already && already.qty + n > MAX_QTY) return refuse(`That would make ${(already.qty + n).toLocaleString('en-IE')}, more than a line can hold.`)
     // Ready for the next product; a refusal brings what was typed back, unless the next thing has been typed since.
     const cleared = { ...f, product: '', qty: '1', why: '' }
     setF(cleared)
     const notes = atPick ? addedAtPickNote(f.why) : ''
-    // Its accessories that are ticked (ADR 0245), so many for each one: added to a line already there for the same days, as
-    // the product is; at the pick list each is a line of its own, saying what it goes with where no reason was typed.
-    const withIt = goesWith.filter(comes).map((a) => ({ a, qty: Math.min(MAX_QTY, a.qty * n), on: atPick ? undefined : lines.find((l) => l.modelId === a.modelId && l.phaseId === phaseId) }))
+    // Its accessories that are ticked (ADR 0245), so many for each one, go under it (ADR 0310): added to its own line of
+    // them where it has one; at the pick list each is a line of its own, saying what it goes with where no reason was typed.
+    const withIt = goesWith.filter(comes).map((a) => ({ a, qty: Math.min(MAX_QTY, a.qty * n), on: atPick ? undefined : lines.find((l) => l.modelId === a.modelId && l.phaseId === phaseId && l.under === headId) }))
     setTicks(new Map())
     void run(async () => {
       if (already) await client.mutate('kit.update', { id: already.id, qty: already.qty + n })
-      else await client.mutate('kit.add', { id: newId(), projectId: job.id, phaseId, modelId: m.id, qty: n, subhireQty: 0, supplier: '', notes })
+      else await client.mutate('kit.add', { id: headId, projectId: job.id, phaseId, modelId: m.id, qty: n, subhireQty: 0, supplier: '', notes })
       for (const x of withIt) {
         if (x.on) await client.mutate('kit.update', { id: x.on.id, qty: Math.min(MAX_QTY, x.on.qty + x.qty) })
         else
-          await client.mutate('kit.add', { id: newId(), projectId: job.id, phaseId, modelId: x.a.modelId, qty: x.qty, subhireQty: 0, supplier: '', notes: atPick ? addedAtPickNote(f.why.trim() || `goes with ${nameWithLength(m)}`.slice(0, 400)) : '' })
+          await client.mutate('kit.add', { id: newId(), projectId: job.id, phaseId, modelId: x.a.modelId, qty: x.qty, subhireQty: 0, supplier: '', notes: atPick ? addedAtPickNote(f.why.trim() || `goes with ${nameWithLength(m)}`.slice(0, 400)) : '', under: headId })
       }
     }).then((ok) => {
       const then = atPick ? ' Scan or count them out on the list.' : ''

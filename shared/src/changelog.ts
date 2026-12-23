@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.389.0',
+    date: '2026-12-23',
+    title: 'A package or a rack shows what came with it, indented under it',
+    what: "On a job's Kit tab, a product's accessories are now indented under it, so a video rack is one thing on the list with everything in it underneath. A package shows by its name, level with the other products, with its kit indented under it. Before, they were all side by side, some under another department. Take a product off and what came with it goes too, and you're told how many lines that is first. Kit from a quote is listed the same way. Kit already added by hand is put under its product or its package; kit from a quote made before today moves when its draft is next changed. The pick list still has one row for each product.",
+    prs: [666],
+    adrs: [310, 245, 116],
+  },
+  {
     version: '1.388.0',
     date: '2026-12-23',
     title: 'Look any product up with Claude, from its page',

@@ -1,4 +1,4 @@
-import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
+import { expect, test, type APIRequestContext, type Locator, type Page } from '@playwright/test'
 import { showEveryLine } from './client-shows.ts'
 
 /**
@@ -180,6 +180,11 @@ test('accessories come with a product added to the kit list or at the pick list,
   await expect(kit.getByRole('article', { name: `6 × Speaker cable ${id}` })).toBeVisible()
   await expect(kit.getByRole('article', { name: `3 × Rain cover ${id}` })).toBeVisible()
   await expect(kit.getByRole('article', { name: new RegExp(`Stand ${id}`) })).toHaveCount(0)
+  // What came with the speaker is indented under it (ADR 0310).
+  const speaker = kit.getByRole('group', { name: `Speaker ${id}`, exact: true })
+  await expect(speaker.locator('.kit-under .kit-line')).toHaveCount(2)
+  const edge = async (l: Locator) => (await l.boundingBox())!.x
+  expect(await edge(speaker.getByRole('article', { name: `6 × Speaker cable ${id}` }))).toBeGreaterThan((await edge(speaker.getByRole('article', { name: `3 × Speaker ${id}` }))) + 16)
 
   // A package's kit brings what its products go out with: the cables, but no more stands than the package holds itself.
   const addPackage = office.getByRole('form', { name: 'Add a package' })
@@ -187,10 +192,16 @@ test('accessories come with a product added to the kit list or at the pick list,
   await expect(addPackage).toContainText(`With their accessories: 4 × Speaker cable ${id}.`)
   await addPackage.getByRole('button', { name: 'Add its kit' }).click()
   await expect(addPackage.getByRole('status')).toHaveText(`Added what Touring PA ${id} holds: 3 products, and 1 accessory that goes with them.`)
-  // Five lines now, so the list folds past the first few.
-  await kit.getByRole('button', { name: 'Show all' }).click()
-  await expect(kit.getByRole('article', { name: `10 × Speaker cable ${id}` })).toBeVisible()
-  await expect(kit.getByRole('article', { name: `2 × Stand ${id}` })).toBeVisible()
+  // The package is one thing on the list, by its name, level with the speaker, with all it holds under it: its speakers and
+  // cables are its own lines, not more on the ones already there.
+  const set = kit.getByRole('group', { name: `Touring PA ${id}` })
+  await expect(set.locator('.kit-package')).toContainText('Package · 4 lines')
+  await expect(set.locator('.kit-under .kit-line')).toHaveCount(4)
+  await expect(set.getByRole('article', { name: `4 × Speaker cable ${id}` })).toBeVisible()
+  await expect(set.getByRole('article', { name: `2 × Stand ${id}` })).toBeVisible()
+  await expect(speaker.getByRole('article', { name: `6 × Speaker cable ${id}` })).toBeVisible()
+  expect(Math.abs((await edge(set.locator('.kit-package'))) - (await edge(speaker.getByRole('article', { name: `3 × Speaker ${id}` }))))).toBeLessThan(1)
+  await expect.poll(() => office.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
 
   // At the pick list, one more speaker takes its stand and cables as lines of their own, saying what they go with.
   await kit.getByRole('link', { name: 'Pick list' }).click()
@@ -205,6 +216,15 @@ test('accessories come with a product added to the kit list or at the pick list,
   await office.goBack()
   await expect(office.getByRole('region', { name: 'Kit' })).toContainText(`Added at the pick list: goes with Speaker ${id}`)
 
+  // Taking the speaker off takes what came with it, and says so first; the package's stay.
+  const hand = speaker.filter({ hasText: `3 × Speaker ${id}` })
+  await hand.getByRole('article', { name: `3 × Speaker ${id}` }).getByRole('button', { name: 'Change' }).click()
+  await hand.getByRole('button', { name: 'Remove kit' }).click()
+  await expect(hand).toContainText(`Take 3 × Speaker ${id} and the 2 lines under it off the kit for Fair ${id}?`)
+  await hand.getByRole('button', { name: 'Take it off' }).click()
+  await expect(kit.getByRole('article', { name: `6 × Speaker cable ${id}` })).toHaveCount(0)
+  await expect(kit.getByRole('article', { name: `4 × Speaker cable ${id}` })).toBeVisible()
+
   // On a quote, the package has the cables under it with its own kit, charged on top as the speaker charges them.
   await ready(office, `#jobs/job-${id}/quote`)
   const draft = office.getByRole('form', { name: 'Version 1, a draft' })
@@ -215,8 +235,8 @@ test('accessories come with a product added to the kit list or at the pick list,
   await draft.getByLabel('Package to add').selectOption({ value: `pkg-${id}` })
   await draft.getByRole('button', { name: 'Add', exact: true }).click()
   await draft.getByRole('button', { name: 'Done' }).click()
-  const set = draft.locator('.quote-set', { hasText: `Touring PA ${id}` })
-  const under = set.locator('.set-lines .quote-line-shut')
+  const onQuote = draft.locator('.quote-set', { hasText: `Touring PA ${id}` })
+  const under = onQuote.locator('.set-lines .quote-line-shut')
   await expect(under).toHaveCount(4)
   await expect(under.nth(3)).toContainText(`Speaker cable ${id}`)
   await expect(under.nth(3)).toContainText('€20.00')

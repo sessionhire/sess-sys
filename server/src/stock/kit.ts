@@ -17,7 +17,7 @@ import { getModel, mergedWords } from './store.ts'
  *   can't be taken out of the stock list (in their own handlers).
  */
 
-const KIT = `id, project_id, phase_id, model_id, qty, subhire_qty, supplier, notes`
+export const KIT = `id, project_id, phase_id, model_id, qty, subhire_qty, supplier, notes, under_id, package_name`
 
 type Row = Record<string, any>
 
@@ -30,6 +30,8 @@ export const toKitLine = (r: Row): KitLine => ({
   subhireQty: r.subhire_qty,
   supplier: r.supplier,
   notes: r.notes,
+  under: r.under_id ?? null,
+  package: r.package_name ?? '',
 })
 
 export async function getKitLine(q: Queryable, id: string, lock = false) {
@@ -59,7 +61,7 @@ type KitCommand = 'kit.add' | 'kit.update' | 'kit.remove'
 type Handler<N extends KitCommand> = (ctx: Ctx, args: CommandArgs<N>) => Promise<void>
 
 /** The columns each field of a line is kept in. */
-const COLUMNS = { phaseId: 'phase_id', modelId: 'model_id', qty: 'qty', subhireQty: 'subhire_qty', supplier: 'supplier', notes: 'notes' } as const
+const COLUMNS = { phaseId: 'phase_id', modelId: 'model_id', qty: 'qty', subhireQty: 'subhire_qty', supplier: 'supplier', notes: 'notes', under: 'under_id', package: 'package_name' } as const
 
 async function checkPhase(ctx: Ctx, projectId: string, phaseId: string | null) {
   if (!phaseId) return
@@ -83,8 +85,8 @@ export const kitHandlers: { [N in KitCommand]: Handler<N> } = {
     await checkPhase(ctx, a.projectId, a.phaseId)
     await mustModel(ctx, a.modelId)
     await ctx.tx.query(
-      `INSERT INTO kit_lines (id, project_id, phase_id, model_id, qty, subhire_qty, supplier, notes) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
-      [a.id, a.projectId, a.phaseId, a.modelId, a.qty, a.subhireQty, a.supplier.trim(), a.notes.trim()]
+      `INSERT INTO kit_lines (id, project_id, phase_id, model_id, qty, subhire_qty, supplier, notes, under_id, package_name) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+      [a.id, a.projectId, a.phaseId, a.modelId, a.qty, a.subhireQty, a.supplier.trim(), a.notes.trim(), a.under ?? null, a.package?.trim() ?? '']
     )
     await emit(ctx, 'kitLine', a.id, await getKitLine(ctx.tx, a.id))
   },
@@ -98,7 +100,7 @@ export const kitHandlers: { [N in KitCommand]: Handler<N> } = {
     const qty = a.qty ?? before.qty
     const subhired = a.subhireQty ?? before.subhireQty
     if (subhired > qty) throw new Refused({ code: 'invalid', message: `The job needs ${qty} × ${m.name} now, so no more than ${qty} can be subhired.` })
-    const changes: Record<string, unknown> = { ...a, supplier: a.supplier?.trim(), notes: a.notes?.trim() }
+    const changes: Record<string, unknown> = { ...a, supplier: a.supplier?.trim(), notes: a.notes?.trim(), package: a.package?.trim() }
     const fields = (Object.keys(COLUMNS) as (keyof typeof COLUMNS)[]).filter((k) => changes[k] !== undefined)
     await ctx.tx.query(`UPDATE kit_lines SET ${fields.map((k, i) => `${COLUMNS[k]} = $${i + 2}`).join(', ')} WHERE id = $1`, [
       a.id,

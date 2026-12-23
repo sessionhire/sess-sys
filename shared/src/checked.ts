@@ -236,6 +236,7 @@ export const CHECKED = {
   'kit.update': {
     entity: 'kitLine',
     fields: { phaseId: 'phase', modelId: 'product', qty: 'quantity', subhireQty: 'quantity hired in', supplier: 'supplier', notes: 'notes' },
+    also: { under: 'the product it is shown under', package: 'the package it is shown under' },
     what: always('this line of kit'),
   },
   'stock.set': {

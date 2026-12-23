@@ -1,6 +1,6 @@
 import { kitNameId, MAX_QTY, type CommandArgs, type KitName, type NotesRead } from '@sh/shared'
 import { emitAll, Refused, type Ctx } from '../kernel.ts'
-import { toKitLine } from './kit.ts'
+import { KIT, toKitLine } from './kit.ts'
 
 /**
  * Kit read from jobs' notes (ADR 0043), for one job or many at once. Each
@@ -18,8 +18,6 @@ import { toKitLine } from './kit.ts'
  * them all rather than a round trip a line, as the calendar's bring-in
  * learned (ADR 0011).
  */
-
-const KIT = `id, project_id, phase_id, model_id, qty, subhire_qty, supplier, notes`
 
 /** Rows in one statement, at most this many at a time. */
 const CHUNK = 400

@@ -25,6 +25,12 @@
 .jobs .kit-line > header > div { flex: 1; min-width: 0; }
 .jobs .kit-line > header p { margin: var(--ds-space-half) 0 0; color: var(--muted); font-size: var(--text-small); }
 .jobs .kit-line > button { justify-self: start; }
+/* What came with a product or a package is indented under it (ADR 0310), on the rail a quote's set has. */
+.jobs .kit-set { display: grid; gap: var(--ds-space-2); }
+.jobs .kit-group > .kit-set + *, .jobs .kit-group > .kit-line + .kit-set { padding-top: var(--ds-space-2); border-top: 1px dashed var(--line); }
+.jobs .kit-package { display: flex; gap: var(--ds-space-3); align-items: flex-start; }
+.jobs .kit-package p { margin: var(--ds-space-half) 0 0; color: var(--muted); font-size: var(--text-small); }
+.jobs .kit-under { display: grid; gap: var(--ds-space-2); margin-left: var(--ds-space-5); border-left: 2px solid var(--line); padding-left: var(--ds-space-3); }
 .jobs .kit-state { margin: 0; font-size: var(--text-hint); }
 .jobs .kit-state.bad { background: var(--bad-soft); color: var(--bad); padding: var(--ds-space-2) var(--ds-space-3); border-radius: var(--radius-control); }
 .jobs .kit-state.warn { background: var(--warn-soft); color: var(--warn); padding: var(--ds-space-2) var(--ds-space-3); border-radius: var(--radius-control); }

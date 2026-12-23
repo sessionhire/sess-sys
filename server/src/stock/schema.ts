@@ -550,6 +550,12 @@ const MIGRATIONS: string[] = [
   `
   ALTER TABLE movements ADD COLUMN IF NOT EXISTS said text CHECK (said IN ('went', 'stayed'));
   `,
+  // What a kit line came with (ADR 0310), for the list to show it under: the line of the product it's an accessory of, by its
+  // id and with no check, as a line whose product was taken off is on its own again; or the name of its package.
+  `
+  ALTER TABLE kit_lines ADD COLUMN IF NOT EXISTS under_id text;
+  ALTER TABLE kit_lines ADD COLUMN IF NOT EXISTS package_name text NOT NULL DEFAULT '';
+  `,
 ]
 
 export const STOCK: Module = { versionTable: 'stock_schema_version', migrations: MIGRATIONS }

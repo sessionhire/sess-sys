@@ -725,6 +725,7 @@ export function describe(command: string, a: Data, look: Look, left?: Data, from
       if (a.subhireQty !== undefined) parts.push(typeof a.subhireQty === 'number' && a.subhireQty > 0 ? `${a.subhireQty} subhired` : 'none subhired')
       if (a.supplier !== undefined) parts.push(typeof a.supplier === 'string' && a.supplier.trim() ? `subhired from ${clip(a.supplier.trim())}` : 'no supplier')
       if (a.notes !== undefined) parts.push('the note')
+      if (a.package !== undefined || a.under !== undefined) parts.push('what it is listed under')
       return `Changed ${model(k?.modelId)} on the kit for ${job(k?.projectId)}: ${inWords(parts)}`
     }
     case 'kit.remove': {

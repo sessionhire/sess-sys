@@ -182,7 +182,7 @@ export function fromNotes(lines: Map<string, KitLine & { pending: boolean }>, pr
     if (has >= w.qty) continue
     const first = same[0]
     if (first) lines.set(first.id, { ...first, qty: first.qty + w.qty - has, pending: true })
-    else if (!lines.has(w.id)) lines.set(w.id, { id: w.id, projectId, phaseId: w.phaseId, modelId: w.modelId, qty: w.qty, subhireQty: 0, supplier: '', notes: w.notes, pending: true })
+    else if (!lines.has(w.id)) lines.set(w.id, { id: w.id, projectId, phaseId: w.phaseId, modelId: w.modelId, qty: w.qty, subhireQty: 0, supplier: '', notes: w.notes, under: null, package: '', pending: true })
   }
 }
 
@@ -284,13 +284,13 @@ export function kitView(
       case 'kit.add': {
         const a = m.args as CommandArgs<'kit.add'>
         // Trimmed, as the server keeps them.
-        if (!lines.has(a.id)) lines.set(a.id, { ...a, supplier: a.supplier.trim(), notes: a.notes.trim(), pending: true })
+        if (!lines.has(a.id)) lines.set(a.id, { ...a, supplier: a.supplier.trim(), notes: a.notes.trim(), under: a.under ?? null, package: a.package?.trim() ?? '', pending: true })
         break
       }
       case 'kit.update': {
         const a = m.args as CommandArgs<'kit.update'>
         const found = lines.get(a.id)
-        if (found) lines.set(a.id, { ...patch(found, { ...a, supplier: a.supplier?.trim(), notes: a.notes?.trim() }), pending: true })
+        if (found) lines.set(a.id, { ...patch(found, { ...a, supplier: a.supplier?.trim(), notes: a.notes?.trim(), package: a.package?.trim() }), pending: true })
         break
       }
       case 'kit.remove':
