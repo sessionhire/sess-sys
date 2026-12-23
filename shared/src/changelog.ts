@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.387.2',
+    date: '2026-12-23',
+    title: 'Admin says when the jobs share a calendar with crew’s own invites',
+    what: "Crew's own invites go on the connected Google account's own calendar, and each is between that person and the office, so the jobs belong on a calendar of their own. Admin › Connections › Google Calendar now says when they aren't, and what to do about it: as you pick a calendar, before you turn crew invites on, and for as long as both are on one. The account's own calendar is last in the list to pick from, and one you've just made in Google is in the list when you come back. What the card says the app puts on Google is put right too. Nothing changes on anyone's calendar. And the round button beside a long line keeps its size.",
+    prs: [664],
+    adrs: [9],
+  },
+  {
     version: '1.387.1',
     date: '2026-12-23',
     title: 'The privacy page names everyone who handles people’s details',

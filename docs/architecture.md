@@ -499,9 +499,11 @@ runs when something changes and checks the calendar once a night, rather
 than watching it, so the database can sleep.
 
 With crew invites on ([ADR 0009](adr/0009-crew-invites.md), a switch on
-Admin that starts off), crew offered or booked are guests on their
-days' events, and their Yes or No in Google counts as their answer to the
-offer, through the same rules as their private link. The server asks Google
+Admin that starts off), each person offered or booked gets their own copy
+of each day, on the connected account's own calendar, and their Yes or No
+in Google counts as their answer to the offer, through the same rules as
+their private link. The jobs belong on another calendar, and Admin says so
+when they aren't. The server asks Google
 every two minutes which of its events changed since the last look (with a
 few minutes to spare), compares the answers with the ones it holds in
 memory, and only touches the database when one has changed; each answer is

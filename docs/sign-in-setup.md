@@ -107,7 +107,10 @@ once writing is switched on.
    The events are organised by that account, as they are by the ops staff
    today. For a first try, use your test calendar. If it belongs to a
    different account from the one connecting, share it with that account
-   in Google Calendar first, with **Make changes to events**.
+   in Google Calendar first, with **Make changes to events**. Don't use the
+   account's own calendar for the jobs: crew's own invites (step 5) go on
+   that one. [Make one](https://support.google.com/calendar/answer/37095)
+   only for jobs, and share it with the crew and the office.
 2. In the app, open the **Menu**, then **Admin**, and tap **Connect Google
    Calendar**.
    Pick the account and allow both things Google asks: seeing the list of
@@ -393,9 +396,12 @@ Matter, which holds the reports until they're on again.
   set, the passcode is ignored and Google decides who gets in.
 - Bringing jobs in (step 6) only reads the calendar: nothing is written
   to Google and nobody is emailed.
-- The calendar gets crew by name only: rates and phone numbers stay in
-  the app. Emails are used only for crew invites (step 5), which start
-  off, and crew can't see each other's addresses.
+- A job's event on the calendar has its crew by name only, with no rates
+  or phone numbers. Each person's own invite (step 5) is for them, with
+  their rate and the link to their page, and goes on the connected
+  account's own calendar: keep the jobs on another, and share that one.
+  Emails are used only for crew invites, which start off, and crew can't
+  see each other's addresses.
 - The app's access to the calendar is kept locked with the Client secret.
   If the secret is ever replaced in Railway, Admin asks for the
   calendar to be connected again; nothing is lost.
