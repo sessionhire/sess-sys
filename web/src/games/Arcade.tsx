@@ -1,5 +1,5 @@
 import { gameRank, weighable, type GameBoard, type GameInfo } from '@sh/shared'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Row } from '../Leaderboard.tsx'
 import { ask } from '../server.ts'
 import { useView } from '../view.ts'
@@ -7,7 +7,7 @@ import { createRunner, type Ended, type MakeGame, type Phase, type Runner } from
 import { GAMES_A } from './games-a.ts'
 import { GAMES_B } from './games-b.ts'
 import { cameFrom } from './secrets.ts'
-import { bestOf, keepBest, useBest } from './store.ts'
+import { bestOf, keepBest, keepSound, soundKept, useBest } from './store.ts'
 import './games.css'
 
 /**
@@ -76,7 +76,7 @@ export default function Arcade({ info, fresh, guest }: { info: GameInfo; fresh: 
   const [phase, setPhase] = useState<Phase>('ready')
   const [ended, setEnded] = useState<Ended | undefined>()
   const [score, setScore] = useState(0)
-  const [sound, setSound] = useState(true)
+  const [sound, setSound] = useState(soundKept)
   const best = useBest()[info.id] ?? 0
   // What Higher or lower weighs is read once, as the round opens: the stock list changing under a round changes nothing in it.
   const [weighed] = useState(() => weighable(view.warehouse.models))
@@ -99,6 +99,7 @@ export default function Arcade({ info, fresh, guest }: { info: GameInfo; fresh: 
         setPhase(p)
       },
     })
+    r.setMuted(!soundKept())
     runner.current = r
     return () => {
       r.destroy()
@@ -133,11 +134,24 @@ export default function Arcade({ info, fresh, guest }: { info: GameInfo; fresh: 
     return () => removeEventListener('keydown', onKey)
   }, [])
 
-  const start = () => runner.current?.start()
+  // The card arrives under a finger or a key that was still playing: its buttons hear nothing until it has been seen.
+  const overSince = useRef(-Infinity)
+  useLayoutEffect(() => {
+    if (phase === 'over') overSince.current = performance.now()
+  }, [phase])
+  const seen = () => performance.now() - overSince.current > 400
+  const start = () => seen() && runner.current?.start()
   const toggleSound = () => {
     runner.current?.setMuted(sound)
+    keepSound(!sound)
     setSound(!sound)
   }
+  const playing = phase === 'play' || phase === 'count' || phase === 'paused'
+  const soundButton = (
+    <button type="button" aria-pressed={sound} onClick={toggleSound}>
+      Sound
+    </button>
+  )
   const rank = ended && gameRank(ended.score, info.ranks)
   return (
     <div className="game" data-phase={phase}>
@@ -146,9 +160,14 @@ export default function Arcade({ info, fresh, guest }: { info: GameInfo; fresh: 
           Back
         </button>
         <h1>{info.name}</h1>
-        <button type="button" aria-pressed={sound} onClick={toggleSound}>
-          Sound
-        </button>
+        {/* One button's room on a phone: the sound before and after a round, the pause during it (the sound is on the pause's card). */}
+        {playing ? (
+          <button type="button" disabled={phase === 'paused'} onClick={() => runner.current?.pause()}>
+            Pause
+          </button>
+        ) : (
+          soundButton
+        )}
         <p className="game-num">
           <span>Score</span>
           <b data-testid="game-score">{score}</b>
@@ -170,7 +189,7 @@ export default function Arcade({ info, fresh, guest }: { info: GameInfo; fresh: 
                   <li key={line}>{line}</li>
                 ))}
               </ul>
-              <p className="hint">{info.keys}</p>
+              <p className="hint">{info.keys} P pauses.</p>
               {info.id === 'hilo' && !weighed.real && <p className="hint">The stock list hasn’t enough weights on it yet, so these are rough examples.</p>}
               <button type="button" className="primary" onClick={start} autoFocus>
                 Start
@@ -186,6 +205,7 @@ export default function Arcade({ info, fresh, guest }: { info: GameInfo; fresh: 
                 <button type="button" className="primary" onClick={() => runner.current?.resume()} autoFocus>
                   Carry on
                 </button>
+                {soundButton}
                 <button type="button" onClick={leave}>
                   Leave the game
                 </button>
@@ -214,7 +234,7 @@ export default function Arcade({ info, fresh, guest }: { info: GameInfo; fresh: 
                 <button type="button" className="primary" onClick={start} autoFocus>
                   Play again
                 </button>
-                <button type="button" onClick={leave}>
+                <button type="button" onClick={() => seen() && leave()}>
                   Leave the game
                 </button>
               </div>
