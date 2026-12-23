@@ -34,6 +34,10 @@ export interface OfficeView {
   checkLinks: boolean
   /** That choice changed on this device and not yet on the server. */
   linksPending: boolean
+  /** Freelancers can sign in to their own page with an emailed code (ADR 0312). Off unless the office said. */
+  crewSignIn: boolean
+  /** That choice changed on this device and not yet on the server. */
+  crewSignInPending: boolean
   /** Offers go on WhatsApp by themselves (ADR 0125): off, to the test numbers only, or on. Off unless the office said. */
   whatsapp: WhatsAppMode
   /** The numbers WhatsApp goes to in test mode, as typed. */
@@ -92,6 +96,8 @@ export function officeView(entities: Partial<Tables>, outbox: readonly (Mutation
   let assistantPending = false
   let checkLinks = entities.setting?.[LINKS_SETTING_ID]?.checkLinks === true
   let linksPending = false
+  let crewSignIn = entities.setting?.[LINKS_SETTING_ID]?.crewSignIn === true
+  let crewSignInPending = false
   let whatsapp: WhatsAppMode = entities.setting?.[WHATSAPP_SETTING_ID]?.whatsapp ?? 'off'
   let whatsappTestTo: readonly string[] = entities.setting?.[WHATSAPP_SETTING_ID]?.whatsappTestTo ?? []
   let whatsappPending = false
@@ -137,6 +143,10 @@ export function officeView(entities: Partial<Tables>, outbox: readonly (Mutation
     if (m.name === 'links.check') {
       checkLinks = (m.args as CommandArgs<'links.check'>).on
       linksPending = true
+    }
+    if (m.name === 'links.signIn') {
+      crewSignIn = (m.args as CommandArgs<'links.signIn'>).on
+      crewSignInPending = true
     }
     if (m.name === 'whatsapp.use') {
       const a = m.args as CommandArgs<'whatsapp.use'>
@@ -202,5 +212,5 @@ export function officeView(entities: Partial<Tables>, outbox: readonly (Mutation
     if (args.address === null || args.address === '') delete details.address
     pending = true
   }
-  return { taskTimes, taskTimesPending, workDay, workDayPending, details, pending, headsSeeRates, headsPending, promptMessages, messagesPending, useTimesheets, timesheetsPending, timesheetsFrom, useAssistant, assistantPending, checkLinks, linksPending, whatsapp, whatsappTestTo, whatsappPending, cableColours, cablesPending, ptouchAddress, logo, logoBlackWhite, logoPending, takeApplications, emailApplicants, askPpsn, applicationsPending, recordUse, usePending, phonePush, pushPending }
+  return { taskTimes, taskTimesPending, workDay, workDayPending, details, pending, headsSeeRates, headsPending, promptMessages, messagesPending, useTimesheets, timesheetsPending, timesheetsFrom, useAssistant, assistantPending, checkLinks, linksPending, crewSignIn, crewSignInPending, whatsapp, whatsappTestTo, whatsappPending, cableColours, cablesPending, ptouchAddress, logo, logoBlackWhite, logoPending, takeApplications, emailApplicants, askPpsn, applicationsPending, recordUse, usePending, phonePush, pushPending }
 }

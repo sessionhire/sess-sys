@@ -26,6 +26,7 @@ import { OfferWaits } from './crew/waits.ts'
 import { registerPeopleImportRoutes } from './crew/import.ts'
 import { registerCrewLinks } from './crew/links.ts'
 import { registerLinkCheck } from './crew/link-check.ts'
+import { registerCrewSignIn, registerCrewSignIns } from './crew/sign-in.ts'
 import { registerAppLinks } from './app-links.ts'
 import { registerJoin } from './applications/routes.ts'
 import { registerPrivacy } from './privacy/routes.ts'
@@ -534,11 +535,14 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   })
 
   registerAuth(app, db, auth, passcode)
+  // The mailbox that sends freelancers' codes is made further down, so it's looked up when one is asked for.
+  const codeMailbox = { mailbox: () => (app.hasDecorator('assistantMailbox') ? app.assistantMailbox : undefined) }
+  // A freelancer signed in with a code (ADR 0312): first, so the guards below see whose page /f/me is.
+  registerCrewSignIn(app, db, codeMailbox)
   // Staff's own pages need Google too, once it is on (ADR 0052).
   if (auth) guardStaffPages(app, db, auth.admins)
-  // A freelancer's link remembers the phones it opens on, and checks a new one once the office says (ADR 0114). The mailbox
-  // that sends the code is made further down, so it's looked up when a code is asked for.
-  registerLinkCheck(app, db, { mailbox: () => (app.hasDecorator('assistantMailbox') ? app.assistantMailbox : undefined) })
+  // A freelancer's link remembers the phones it opens on, and checks a new one once the office says (ADR 0114).
+  registerLinkCheck(app, db, codeMailbox)
 
   // The face the server's own pages are set in (crew/fonts.ts).
   registerPageFonts(app)
@@ -832,6 +836,7 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   registerPaymentRoutes(app, db, { keys: { current: paymentKey, old: options.paymentOldKeys } })
   registerIdentityRoutes(app, db, { keys: { current: paymentKey, old: options.paymentOldKeys } })
   registerSignOutEverywhere(app, db)
+  registerCrewSignIns(app, db)
   // Staff on Crew who sign in with their own Google account, not the company's (ADR 0226), for the directors.
   registerOutsideSignIns(app, db, auth)
   // Who holds a company email address (ADR 0221), beside Crew and the app's sign-ins, for the directors.

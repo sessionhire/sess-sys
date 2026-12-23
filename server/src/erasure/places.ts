@@ -356,6 +356,9 @@ export async function erasePerson(ctx: Ctx, personId: string, how: EraseHow): Pr
   await tx.query(`DELETE FROM link_code_events WHERE person_id = $1`, [personId])
   await tx.query(`DELETE FROM link_codes WHERE person_id = $1`, [personId])
   await tx.query(`DELETE FROM link_lost WHERE person_id = $1`, [personId])
+  // Where they were signed in with a code, and any code waiting (ADR 0312).
+  await tx.query(`DELETE FROM crew_sessions WHERE person_id = $1`, [personId])
+  await tx.query(`DELETE FROM crew_sign_in_codes WHERE person_id = $1`, [personId])
   // What went to them on WhatsApp (ADR 0125), with the number it went to.
   await tx.query(`DELETE FROM whatsapp_messages WHERE person_id = $1`, [personId])
   // What went to their phone (ADR 0267), with the words it said.

@@ -70,6 +70,8 @@ const MIGRATIONS: string[] = [
   `ALTER TABLE settings ADD COLUMN IF NOT EXISTS task_times jsonb;`,
   // The working day tasks are planned against (ADR 0289), on the "todo" row: the usual minutes and whose day differs.
   `ALTER TABLE settings ADD COLUMN IF NOT EXISTS work_day jsonb;`,
+  // Whether freelancers can sign in to their own page with an emailed code (ADR 0312), on the "links" row. No value is off.
+  `ALTER TABLE settings ADD COLUMN IF NOT EXISTS crew_sign_in boolean;`,
 ]
 
 export const OFFICE: Module = { versionTable: 'office_schema_version', migrations: MIGRATIONS }

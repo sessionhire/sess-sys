@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.391.0',
+    date: '2026-12-23',
+    title: 'Freelancers can sign in to their own page',
+    what: "A freelancer can sign in with the email or mobile on their Crew page: a six-digit code comes to their email, and they stay signed in on that phone or computer. There's no password. They see their own page, the one their link opens, and nothing else, and their link goes on working. It starts off: turn it on under Admin › Company, Freelancers signing in. Details on their page on Crew shows where they're signed in, and signs them out everywhere. Making them a new link signs them out too.",
+    prs: [669],
+    adrs: [312, 114, 2],
+  },
+  {
     version: '1.390.0',
     date: '2026-12-23',
     title: 'See a venue in 3D, from its page',

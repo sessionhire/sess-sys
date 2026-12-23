@@ -8,6 +8,7 @@ import { emit, emitRemoved, Refused, type Ctx } from '../kernel.ts'
 import type { Queryable } from '../db.ts'
 import { getPhase, getProject, namesForCall } from '../projects/store.ts'
 import { stopOwnCalendar } from './own-calendars.ts'
+import { endCrewSignIns } from './sign-in-sessions.ts'
 import { awayFor, awayOn, getAway, getCall, getCalls, getOffer, getPerson, HAS_EMAIL, heldElsewhere, holdsFrom, offersForCall, openCallsFor, personByEmail } from './store.ts'
 
 /**
@@ -548,6 +549,8 @@ export const crewHandlers: { [N in CrewCommand]: Handler<N> } = {
     // The links of anyone they were combined with (ADR 0055) stop with theirs: a new link is asked for when one has leaked.
     // The rows stay, saying who was made part of them, for the history.
     await ctx.tx.query(`UPDATE person_merges SET link_token = 'stopped:' || from_id WHERE into_id = $1`, [a.id])
+    // And wherever they're signed in with a code (ADR 0312): a new link has always been how a lost phone is shut out.
+    await endCrewSignIns(ctx.tx, a.id)
     await emit(ctx, 'person', a.id, await getPerson(ctx.tx, a.id))
   },
 

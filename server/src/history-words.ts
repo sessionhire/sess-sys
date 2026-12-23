@@ -410,6 +410,8 @@ export function describe(command: string, a: Data, look: Look, left?: Data, from
       return a.on === true ? 'Turned on Claude' : 'Turned off Claude'
     case 'links.check':
       return a.on === true ? "Turned on checking new phones on freelancers' links" : "Turned off checking new phones on freelancers' links"
+    case 'links.signIn':
+      return a.on === true ? 'Turned on freelancers signing in with a code' : 'Turned off freelancers signing in with a code'
     case 'whatsapp.use':
       return a.mode === 'on' ? 'Turned on offers on WhatsApp' : a.mode === 'test' ? 'Turned on offers on WhatsApp to the test numbers only' : 'Turned off offers on WhatsApp'
     case 'logo.blackWhite':

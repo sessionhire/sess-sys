@@ -22,7 +22,7 @@ const toSetting = (r: Row): Setting => ({
   ...(r.id === MESSAGES_SETTING_ID ? { promptMessages: r.prompt_messages === true } : {}),
   ...(r.id === TIMESHEETS_SETTING_ID ? { useTimesheets: r.use_timesheets === true, timesheetsFrom: r.timesheets_from ?? null } : {}),
   ...(r.id === ASSISTANT_SETTING_ID ? { useAssistant: r.use_assistant === true } : {}),
-  ...(r.id === LINKS_SETTING_ID ? { checkLinks: r.check_links === true } : {}),
+  ...(r.id === LINKS_SETTING_ID ? { checkLinks: r.check_links === true, crewSignIn: r.crew_sign_in === true } : {}),
   ...(r.id === WHATSAPP_SETTING_ID ? { whatsapp: (r.whatsapp_mode ?? 'off') as WhatsAppMode, whatsappTestTo: r.whatsapp_test_to ?? [] } : {}),
   ...(r.id === CABLES_SETTING_ID && r.cable_colours ? { cableColours: r.cable_colours } : {}),
   ...(r.id === CABLES_SETTING_ID && r.ptouch_address ? { ptouchAddress: r.ptouch_address } : {}),
@@ -34,7 +34,7 @@ const toSetting = (r: Row): Setting => ({
 })
 
 export async function getSetting(q: Queryable, id: string) {
-  const { rows } = await q.query(`SELECT id, name, phone, email, vat_number, address, trading_name, legal_name, cro_number, registered_address, directors, task_times, work_day, heads_see_rates, prompt_messages, use_timesheets, timesheets_from, use_assistant, check_links, whatsapp_mode, whatsapp_test_to, cable_colours, ptouch_address, photo_at, logo_black_white, take_applications, email_applicants, no_ppsn, no_use_record, phone_push FROM settings WHERE id = $1`, [id])
+  const { rows } = await q.query(`SELECT id, name, phone, email, vat_number, address, trading_name, legal_name, cro_number, registered_address, directors, task_times, work_day, heads_see_rates, prompt_messages, use_timesheets, timesheets_from, use_assistant, check_links, crew_sign_in, whatsapp_mode, whatsapp_test_to, cable_colours, ptouch_address, photo_at, logo_black_white, take_applications, email_applicants, no_ppsn, no_use_record, phone_push FROM settings WHERE id = $1`, [id])
   return rows[0] ? toSetting(rows[0]) : undefined
 }
 
@@ -69,6 +69,12 @@ export async function usesAssistant(q: Queryable): Promise<boolean> {
 export async function checksLinks(q: Queryable): Promise<boolean> {
   const { rows } = await q.query<{ check_links: boolean | null }>(`SELECT check_links FROM settings WHERE id = $1`, [LINKS_SETTING_ID])
   return rows[0]?.check_links === true
+}
+
+/** Whether freelancers can sign in to their own page with an emailed code (ADR 0312); off unless the office said. */
+export async function signsInCrew(q: Queryable): Promise<boolean> {
+  const { rows } = await q.query<{ crew_sign_in: boolean | null }>(`SELECT crew_sign_in FROM settings WHERE id = $1`, [LINKS_SETTING_ID])
+  return rows[0]?.crew_sign_in === true
 }
 
 /** Whether offers go on WhatsApp by themselves (ADR 0125), and the numbers test mode sends to; off unless the office said. */

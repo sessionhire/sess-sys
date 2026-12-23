@@ -145,6 +145,8 @@ export interface PageData {
   jobs: { offer: Offer; call: CrewCall; openDays: string[]; busy: Record<string, string>; hold?: boolean }[]
   away: Unavailability[]
   base: string
+  /** The address they signed in with (ADR 0312), so the page offers Sign out; null when they came by their link. */
+  signedInAs?: string | null
   /** The read-only calendar feed address (ADR 0012), safe to add to a shared calendar. */
   feed: string
   flash?: Flash
@@ -1218,7 +1220,7 @@ ${d.demo ? `<p class="demo-bar" role="note"><span>Seeing it as <b>a freelancer</
   <footer>
     <a href="${d.base}/data.json">Download everything we hold on you</a>
     <a href="/privacy">How we look after your details</a>
-    <span>Keep this link to yourself: anyone with it can answer for you. Ask the office for a new one if it gets shared.</span>
+    ${d.signedInAs ? `<form method="post" action="/signin/out"><span>You're signed in on this device as ${h(d.signedInAs)}.</span><button>Sign out</button></form>` : '<span>Keep this link to yourself: anyone with it can answer for you. Ask the office for a new one if it gets shared.</span>'}
   </footer>
 </main>
 ${d.flash?.celebrate ? `<script>${CELEBRATE_SCRIPT}</script>` : ''}
@@ -1417,7 +1419,7 @@ button:not(.yes,.no):active,a.button:not(.yes):active{background-image:linear-gr
 .add-away{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px}
 /* Two fields that belong together, such as From and Until: one under the other on a phone, side by side where both fit. */
 .pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,12em),1fr));gap:12px}.pair>div{display:grid;gap:12px;align-content:start}
-footer{display:grid;gap:8px;font-size:${sized(dsText.touch.caption.size)};color:var(--muted);border-top:1px solid var(--line);padding-top:16px}
+footer form{display:grid;gap:8px;justify-items:start}footer{display:grid;gap:8px;font-size:${sized(dsText.touch.caption.size)};color:var(--muted);border-top:1px solid var(--line);padding-top:16px}
 .sheet-link{font-weight:600;padding:12px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);text-decoration:none}
 /* Debriefs on the link (ADR 0257, step 3): a job they ran the day on, its days under its name. */
 #tasks .link-task{margin-bottom:12px}#tasks .link-task p{margin:0 0 8px}#tasks .link-task small{display:block;color:var(--muted)}#hours .site-day{margin-bottom:12px}#hours .site-day p{margin:0 0 8px}#hours .site-day small{display:block;color:var(--muted)}#loadouts .sheet-link{display:block;margin-bottom:8px}#loadouts .sheet-link small{display:block;font-weight:400;color:var(--muted)}#loadouts .sheet-link small.inline{display:inline}#debriefs .sheet-link{display:block;margin-bottom:8px}#debriefs .sheet-link small{display:block;font-weight:400;color:var(--muted)}#debriefs .sheet-link small.inline{display:inline}
