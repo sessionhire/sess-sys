@@ -11,6 +11,12 @@ their email, and stays signed in on their own page, the one their link opens
 Checked in a browser with a stand-in for the mailbox, on a phone and a desk, in light and dark. No code has gone through the
 real mailbox. Waiting on Colly: turning it on, and a word on the next step, the phone apps.
 
+## 23 December 2026: venues for the other apps
+
+Pixel Map Maker and Throw Calc read the venues that have a 3D plan straight from here, with a private link a director makes
+under Admin › Connections › Venues in other apps ([ADR 0313](adr/0313-venues-for-the-other-apps.md)). **Waiting on:** a real
+venue's drawing to try. Light and Crewbox don't read it yet.
+
 ## 23 December 2026: a venue in 3D
 
 A venue's Documents keeps a 3D plan ([ADR 0311](adr/0311-a-venue-in-3d.md)): a DXF floor plan, a GLB model or a venue file
