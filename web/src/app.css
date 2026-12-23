@@ -993,6 +993,8 @@ body:has(.foot-dock:not(:empty)) .toaster { inset-block-end: calc(76px + 112px +
 .release-version { color: var(--muted); font-variant-numeric: tabular-nums; margin-right: var(--ds-space-1); }
 .release-refs { display: flex; flex-wrap: wrap; gap: var(--ds-space-1) var(--ds-space-3); }
 .card > a[href="#admin/changes"] { justify-self: start; }
+/* You's own pages elsewhere, side by side where they fit. */
+.you .pages { display: flex; flex-wrap: wrap; gap: var(--ds-space-3) var(--ds-space-5); margin: 0; }
 
 /* A page's parts as tabs (Tabs.tsx, ADR 0082): the open part's cards one after another under the row, as a job's (jobs.css draws the row). */
 .tab-part { display: grid; gap: var(--record); min-width: 0; }

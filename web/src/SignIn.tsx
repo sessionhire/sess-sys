@@ -4,6 +4,7 @@ import { demoLink, inApp, leaveDemoLink, ownPage, signInFromApp } from './native
 import { client } from './sync.ts'
 import { ThemeButton } from './ThemeButton.tsx'
 import { Mark } from './Mark.tsx'
+import { PrivacyLink } from './PrivacyLink.tsx'
 
 const PROBLEMS = {
   denied: "That Google account isn't set up for Session Hire. Staff can use their sessionhire.com account, or ask the office to add this address to their page on Crew.",
@@ -96,6 +97,10 @@ export function SignIn() {
             {pending === 1 ? '1 change' : `${pending} changes`} made on this device {pending === 1 ? 'is' : 'are'} waiting, and will sync once you're signed in.
           </p>
         )}
+        {/* Before Google hands over their name, email and picture, as the law asks (ADR 0308); and in the phone apps, where both stores ask for it. */}
+        <p>
+          <PrivacyLink />
+        </p>
       </section>
     </div>
   )

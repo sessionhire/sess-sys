@@ -42,6 +42,17 @@ export const demoLink = (): string | undefined => (inApp() && location.origin !=
 /** In the app, on the demo's passcode screen: the way back to the real sign-in. */
 export const leaveDemoLink = (): string | undefined => (inApp() && location.origin === DEMO_ORIGIN ? `${APP_ORIGIN}/` : undefined)
 
+/**
+ * For a link to a page of ours that anyone can read. A browser opens it in a new tab, as any link; inside the app a new tab
+ * is a blank page on Android, so there it opens over the app in the phone's own browser, closed to come back.
+ */
+export const overTheApp = (e: { preventDefault(): void; currentTarget: HTMLAnchorElement }) => {
+  if (!inApp()) return
+  e.preventDefault()
+  const url = e.currentTarget.href
+  void import('@capacitor/browser').then(({ Browser }) => Browser.open({ url })).catch(() => undefined)
+}
+
 const VERIFIER_KEY = 'sh.app.signin'
 
 /**

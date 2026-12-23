@@ -70,6 +70,45 @@ test('says why a sign-in was refused, then tidies the address', async ({ page })
   await expect(page.getByRole('link', { name: 'Sign in with Google' })).toHaveAttribute('href', '/api/auth/google/start?next=%23crew')
 })
 
+test('how we look after your details is one press from signing in, and from You', async ({ page }) => {
+  // Proves: the page both stores ask to be linked from the app opens beside it, from before anyone signs in, and is the server's own page.
+  const opens = async () => {
+    const opened = page.waitForEvent('popup')
+    await page.getByRole('link', { name: 'How we look after your details' }).click()
+    const notice = await opened
+    await expect(notice.getByRole('heading', { level: 1, name: 'How we look after your details' })).toBeVisible()
+    await expect(notice).toHaveURL(/\/privacy$/)
+    await notice.close()
+  }
+  await page.goto('/#me')
+  await opens()
+  await notSignedIn(page)
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible()
+  await opens()
+})
+
+test('in the phone app, the same page opens over the app in the phone’s own browser', async ({ page }) => {
+  // Proves: a new tab, which is a blank page inside the Android app, is never asked for there.
+  await page.addInitScript(() => {
+    const w = window as unknown as Record<string, unknown>
+    w.androidBridge = { postMessage: () => undefined }
+    w.Capacitor = {
+      isNativePlatform: () => true,
+      getPlatform: () => 'android',
+      PluginHeaders: [{ name: 'Browser', methods: [{ name: 'open', rtype: 'promise' }] }],
+      nativePromise: (plugin: string, method: string, options: unknown) => {
+        w.asked = { plugin, method, options }
+        return Promise.resolve({})
+      },
+    }
+  })
+  await page.goto('/#me')
+  await page.getByRole('link', { name: 'How we look after your details' }).click()
+  await expect.poll(() => page.evaluate(() => (window as unknown as Record<string, unknown>).asked)).toEqual({ plugin: 'Browser', method: 'open', options: { url: new URL('/privacy', page.url()).href } })
+  expect(page.context().pages()).toHaveLength(1)
+})
+
 test('shows who is signed in, and signing out clears the device', async ({ page }) => {
   let signedIn = true
   await page.route('**/api/me', (route) =>
