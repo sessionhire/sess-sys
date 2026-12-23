@@ -32,7 +32,10 @@ body:has(.foot-dock:not(:empty)) { padding-bottom: calc(68px + 112px + var(--foo
   html[data-bar='float'] .tabs,
   html[data-bar='float'] .foot-dock { border: 1px solid var(--ds-line-strong); background: var(--ds-surface-glass); -webkit-backdrop-filter: blur(var(--ds-size-glass-blur)) saturate(140%); backdrop-filter: blur(var(--ds-size-glass-blur)) saturate(140%); box-shadow: var(--ds-elevation-menu); }
   html[data-bar='float'] .tabs { padding: var(--ds-space-1); border-radius: var(--radius-full); }
-  html[data-bar='float'] .tabs > a { border-radius: var(--radius-full); }
+  /* The words at the system's caption, not the docked bar's body size: at 16px bold each tab grew to 58px and the bar to 68, the
+     words filling the pill edge to edge. Caption, semibold, keeps the bar at 62 with air round each word, as the phone's own bars
+     have (Colly, 23 December 2026: "quite cramped"). The picture stays 24px; the word still grows with the app's text size. */
+  html[data-bar='float'] .tabs > a { border-radius: var(--radius-full); gap: var(--ds-space-half); padding: var(--ds-space-half) var(--ds-space-1); font-size: calc(var(--ds-text-caption-size) * var(--text-scale)); line-height: var(--ds-text-caption-leading); font-weight: 600; }
   html[data-bar='float'] .tabs > a .badge { box-shadow: 0 0 0 2px var(--ds-surface-overlay); }
   html[data-bar='float'] .tabs > a[aria-current='page'] .badge { box-shadow: 0 0 0 2px var(--accent-fill); }
   html[data-bar='float'] .foot-dock { padding: var(--ds-space-2); border-radius: calc(var(--radius-control) + var(--ds-space-2)); }
