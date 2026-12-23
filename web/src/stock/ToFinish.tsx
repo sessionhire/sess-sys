@@ -68,7 +68,7 @@ export function ToFinishScreen({ view }: { view: View }) {
                     <small>Added by {addedBy(view, m)}</small>
                   </div>
                 </a>
-                {mayLook && <FinishSuggestion m={m} on="list" canAsk={canAsk} />}
+                {mayLook && <FinishSuggestion m={m} canAsk={canAsk} />}
                 {mayStock && (
                   <button type="button" onClick={() => void run(() => client.mutate('model.finished', { id: m.id }))}>
                     Finished
@@ -96,8 +96,6 @@ export function FinishNote({ m, view }: { m: ModelView; view: View }) {
   const { run, error, refuse } = useAct()
   const gaps = finishGaps(m)
   const onList = !!m.toFinish && !m.mistake && gaps.length > 0
-  const status = useFinishStatus(onList && access.can('products'))
-  const canAsk = status.state === 'ready' && status.data.ok
   const [weight, setWeight] = useState('')
   const [power, setPower] = useState('')
   const [units, setUnits] = useState('')
@@ -140,7 +138,6 @@ export function FinishNote({ m, view }: { m: ModelView; view: View }) {
         <b>Added by {addedBy(view, m)}, for the warehouse to finish.</b> Still missing {missingWords(m)}.
         {mayStock ? ' Change its details with it in hand, or say it’s finished if there’s nothing more to give.' : ''}
       </p>
-      {access.can('products') && <FinishSuggestion m={m} on="page" canAsk={canAsk} />}
       {mayFill && fills && (
         <form className="grid-form" onSubmit={fill} noValidate>
           {gaps.includes('weight') && (

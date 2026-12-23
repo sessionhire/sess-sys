@@ -597,7 +597,7 @@ export function describe(command: string, a: Data, look: Look, left?: Data, from
       return `Added the product ${text(a.name, 'a product')} (${department(a.department)}, ${tracking(a.tracking)}${a.isCase ? ', holds other kit' : ''}) on Add products`
     case 'model.fill': {
       const told = FILLABLE.filter(([k]) => a[k] !== undefined).map(([, w]) => w)
-      return `Filled in ${told.length ? inWords(told) : 'nothing new'} on ${model(a.id)} from a photo, on Add products`
+      return `Filled in ${told.length ? inWords(told) : 'nothing new'} on ${model(a.id)}`
     }
     case 'model.checked':
       return `Looked over ${model(a.id)}, added on Add products`
