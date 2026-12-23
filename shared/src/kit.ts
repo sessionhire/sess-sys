@@ -30,6 +30,12 @@ export const kitLine = z.object({
   supplier: text(200, 'The supplier'),
   /** Such as "spares" or "for the side stage". */
   notes: text(500, 'The note'),
+  /**
+   * What it came with, for the list to show it under (ADR 0309): the kit line of the product it's an accessory of, or the
+   * name of the package it was added from. Neither for kit added on its own, nor on lines from before.
+   */
+  under: id.nullable().optional(),
+  package: text(200, "The package's name").optional(),
 })
 export type KitLine = z.infer<typeof kitLine>
 
@@ -97,6 +103,8 @@ export const kitCommandSchemas = {
       subhireQty: subhireQty.optional(),
       supplier: kitLine.shape.supplier.optional(),
       notes: kitLine.shape.notes.optional(),
+      under: kitLine.shape.under,
+      package: kitLine.shape.package,
     })
     .refine(...somethingToChange)
     .refine(...subhireFits),

@@ -1,5 +1,6 @@
 import { eachDay } from '../crew.ts'
-import { kitFromQuote, type KitToAdd } from './quote-kit.ts'
+import { setsOf } from './kit-sets.ts'
+import { kitFromQuote, kitWants, type KitToAdd } from './quote-kit.ts'
 
 /**
  * The quote is the job's plan (ADR 0126; audit of the quote flow, 8 November 2026, findings 4, 8 and 9): its kit is the
@@ -21,8 +22,8 @@ export function workDays(job: { phases: readonly { start: string; end: string }[
   return job.span ? Math.max(1, eachDay(job.span.start, job.span.end).length) : 1
 }
 
-type QuoteKitLine = { id?: string; kind: string; modelId?: string | null; qty: number; subhireQty?: number; supplier?: string; packageId?: string; under?: string | null }
-type JobKitLine = { id: string; modelId: string; qty: number; subhireQty: number; phaseId: string | null; notes: string; supplier?: string }
+type QuoteKitLine = { id?: string; kind: string; what?: string; screen?: unknown; accessory?: number; modelId?: string | null; qty: number; subhireQty?: number; supplier?: string; packageId?: string; under?: string | null }
+type JobKitLine = { id: string; modelId: string; qty: number; subhireQty: number; phaseId: string | null; notes: string; supplier?: string; under?: string | null; package?: string }
 
 /** A line the quote put on the kit list: for the whole job, noted as the quote's. */
 const fromQuote = (k: JobKitLine) => k.phaseId === null && k.notes === FROM_THE_QUOTE
@@ -35,7 +36,11 @@ const fromQuote = (k: JobKitLine) => k.phaseId === null && k.notes === FROM_THE_
  */
 export function quoteLinesToFold(kit: readonly JobKitLine[]): { change: { id: string; qty: number; subhireQty: number }[]; remove: string[] } {
   const groups = new Map<string, JobKitLine[]>()
-  for (const k of kit) if (fromQuote(k)) groups.set(`${k.modelId} ${k.supplier ?? ''}`, [...(groups.get(`${k.modelId} ${k.supplier ?? ''}`) ?? []), k])
+  // One in a package and one on its own are two lines (ADR 0309).
+  for (const [k, set] of setsOf(kit)) {
+    const key = `${k.modelId} ${k.supplier ?? ''} ${set}`
+    if (fromQuote(k)) groups.set(key, [...(groups.get(key) ?? []), k])
+  }
   const change: { id: string; qty: number; subhireQty: number }[] = []
   const remove: string[] = []
   for (const list of groups.values()) {
@@ -47,12 +52,21 @@ export function quoteLinesToFold(kit: readonly JobKitLine[]): { change: { id: st
   return { change, remove }
 }
 
+/** A line the quote put on, put right: its new count, and what it's under where that changed (ADR 0309). */
+export interface KitToChange {
+  id: string
+  qty: number
+  subhireQty: number
+  /** The set it goes to: its package's name, or the product it goes with; neither for on its own. */
+  to?: { package?: string; with?: string }
+}
+
 /** What to do to a job's kit list for it to hold what its draft quote wants. */
 export interface KitToMatch {
   /** Products the quote wants more of than the list has, each to go on as a line of its own. */
   add: KitToAdd[]
-  /** Lines the quote put on that it now wants fewer of: their new count. */
-  change: { id: string; qty: number; subhireQty: number }[]
+  /** Lines the quote put on that it now wants more or fewer of, or has under something else. */
+  change: KitToChange[]
   /** Lines the quote put on that it no longer wants at all. */
   remove: string[]
 }
@@ -60,40 +74,62 @@ export interface KitToMatch {
 /**
  * How a job's kit list follows its draft quote while the job is pencilled in: whatever the quote wants that the list
  * hasn't got goes on (as `kitFromQuote` finds it), and where the list has more than the quote wants, only the lines the
- * quote put there (noted "From the quote", for the whole job) come down, newest first by id, so kit the warehouse added
- * or changed by hand is never taken off.
+ * quote put there (noted "From the quote", for the whole job) come down, those under something the quote has fewer in
+ * first, then newest first by id, so kit the warehouse added or changed by hand is never taken off. A product the quote
+ * has in one place only is put there on the list too, so a package renamed on the quote is renamed on the list.
  */
 export function kitToMatch(
   lines: readonly QuoteKitLine[],
   packageItems: (packageId: string) => readonly { modelId: string; qty: number }[] | undefined,
   kit: readonly JobKitLine[]
 ): KitToMatch {
-  // More of a product the quote already put on goes on that line, not a new one beside it (Kormac, 2 December 2026).
-  const change: KitToMatch['change'] = []
+  const sets = setsOf(kit)
+  const wants = kitWants(lines, packageItems)
+  const wantsOf = (modelId: string) => wants.filter((w) => w.modelId === modelId)
+  const change = new Map<string, KitToChange>()
   const add: KitToAdd[] = []
+  // More of a product the quote already put on goes on that line, not a new one beside it (Kormac, 2 December 2026).
   for (const a of kitFromQuote(lines, packageItems, kit)) {
-    const ours = kit.filter((k) => fromQuote(k) && k.modelId === a.modelId && (k.supplier ?? '') === a.supplier).sort((x, y) => x.id.localeCompare(y.id))[0]
-    if (ours) change.push({ id: ours.id, qty: ours.qty + a.qty, subhireQty: ours.subhireQty + a.subhireQty })
+    const places = wantsOf(a.modelId)
+    const set = places.find((w) => w.package === a.package && w.with === a.with)!.set
+    const ours = kit
+      .filter((k) => fromQuote(k) && k.modelId === a.modelId && (k.supplier ?? '') === a.supplier && (places.length === 1 || sets.get(k) === set))
+      .sort((x, y) => Number(sets.get(y) === set) - Number(sets.get(x) === set) || x.id.localeCompare(y.id))[0]
+    if (ours) change.set(ours.id, { id: ours.id, qty: ours.qty + a.qty, subhireQty: ours.subhireQty + a.subhireQty })
     else add.push(a)
   }
-  // What the quote wants of each product, as kitFromQuote counts it: an empty list shows all of it.
-  const wanted = new Map(kitFromQuote(lines, packageItems, []).map((k) => [k.modelId, k.qty]))
-  const remove: string[] = []
+  const remove = new Set<string>()
   const byModel = new Map<string, JobKitLine[]>()
   for (const k of kit) byModel.set(k.modelId, [...(byModel.get(k.modelId) ?? []), k])
   for (const [modelId, list] of byModel) {
-    let over = list.reduce((n, k) => n + k.qty, 0) - (wanted.get(modelId) ?? 0)
-    if (over <= 0) continue
+    const places = wantsOf(modelId)
+    let over = list.reduce((n, k) => n + k.qty, 0) - places.reduce((n, w) => n + w.qty, 0)
     const ours = list.filter(fromQuote).sort((a, b) => b.id.localeCompare(a.id))
-    for (const k of ours) {
-      if (over <= 0) break
-      const less = Math.min(over, k.qty)
+    const left = new Map(ours.map((k) => [k, k.qty]))
+    const take = (k: JobKitLine, most: number) => {
+      const less = Math.min(over, left.get(k)!, most)
+      if (less <= 0) return 0
       over -= less
-      if (less === k.qty) remove.push(k.id)
-      else change.push({ id: k.id, qty: k.qty - less, subhireQty: Math.min(k.subhireQty, k.qty - less) })
+      left.set(k, left.get(k)! - less)
+      return less
+    }
+    const surplus = new Map<string, number>()
+    for (const k of list) surplus.set(sets.get(k)!, (surplus.get(sets.get(k)!) ?? 0) + k.qty)
+    for (const w of places) if (surplus.has(w.set)) surplus.set(w.set, surplus.get(w.set)! - w.qty)
+    for (const k of ours) surplus.set(sets.get(k)!, surplus.get(sets.get(k)!)! - take(k, surplus.get(sets.get(k)!)!))
+    for (const k of ours) take(k, Infinity)
+    for (const k of ours) {
+      const qty = left.get(k)!
+      if (qty === 0) remove.add(k.id)
+      else if (qty < k.qty) change.set(k.id, { id: k.id, qty, subhireQty: Math.min(k.subhireQty, qty) })
+      const only = places.length === 1 ? places[0]! : undefined
+      if (qty > 0 && only && sets.get(k) !== only.set) {
+        const to = { ...(only.package ? { package: only.package } : {}), ...(only.with ? { with: only.with } : {}) }
+        change.set(k.id, { id: k.id, qty, subhireQty: Math.min(k.subhireQty, qty), ...change.get(k.id), to })
+      }
     }
   }
-  return { add, change, remove }
+  return { add, change: [...change.values()], remove: [...remove] }
 }
 
 /** A role the quote has crew for that the job hasn't asked for yet, and how many more. */

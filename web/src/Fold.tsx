@@ -139,6 +139,7 @@ export function ShowAll<T>({
   items,
   limit = 5,
   what,
+  total,
   keep,
   name,
   children,
@@ -146,6 +147,8 @@ export function ShowAll<T>({
   items: readonly T[]
   limit?: number
   what: string
+  /** How many there are of `what`, where an item holds several of them (a package on a kit list). */
+  total?: number
   /** Which list it is, for Back to open it again; its `what` unless two lists on a screen share one. */
   name?: string
   keep?: (item: T) => boolean
@@ -165,7 +168,7 @@ export function ShowAll<T>({
       {children(shown)}
       {shown.length < items.length && (
         <button type="button" className="link quiet show-all" onClick={(e) => showAll(e.currentTarget)}>
-          Show all {items.length.toLocaleString('en-IE')} {what}
+          Show all {(total ?? items.length).toLocaleString('en-IE')} {what}
         </button>
       )}
     </>

@@ -384,6 +384,37 @@ const MIGRATIONS: string[] = [
   ALTER TABLE quotes ADD COLUMN IF NOT EXISTS stands_at timestamptz;
   ALTER TABLE quotes ADD COLUMN IF NOT EXISTS stands_by text;
   `,
+  // Kit already on jobs put under what it came with (ADR 0309), once, and each device told. A package's kit had the package's
+  // name as its note, which the name over it now says. An accessory was added in the same press as its product, so its id, whose
+  // first nine characters are when it was made, is within five seconds after the product's.
+  `
+  CREATE TEMP TABLE kit_sets ON COMMIT DROP AS
+  SELECT k.id, NULL::text AS under_id, p.name AS package_name
+    FROM kit_lines k JOIN (SELECT DISTINCT name FROM packages WHERE name <> '') p ON p.name = k.notes;
+  INSERT INTO kit_sets
+  SELECT DISTINCT ON (c.id) c.id, h.id, ''
+    FROM (SELECT k.*, (SELECT sum((strpos('0123456789abcdefghijklmnopqrstuvwxyz', substr(k.id, i, 1)) - 1) * power(36::numeric, 9 - i)) FROM generate_series(1, 9) i) AS made
+            FROM kit_lines k WHERE k.id ~ '^[0-9a-z]{21}$') c
+    JOIN (SELECT k.*, m.accessories, (SELECT sum((strpos('0123456789abcdefghijklmnopqrstuvwxyz', substr(k.id, i, 1)) - 1) * power(36::numeric, 9 - i)) FROM generate_series(1, 9) i) AS made
+            FROM kit_lines k JOIN models m ON m.id = k.model_id WHERE k.id ~ '^[0-9a-z]{21}$') h
+      ON h.project_id = c.project_id AND h.phase_id IS NOT DISTINCT FROM c.phase_id AND h.id <> c.id
+     AND c.made > h.made AND c.made - h.made <= 5000
+     AND EXISTS (SELECT 1 FROM jsonb_array_elements(h.accessories) a WHERE a->>'modelId' = c.model_id)
+   WHERE c.id NOT IN (SELECT id FROM kit_sets) AND h.id NOT IN (SELECT id FROM kit_sets)
+     AND c.notes <> 'From the quote' AND h.notes <> 'From the quote'
+   ORDER BY c.id, h.made DESC;
+  DELETE FROM kit_sets s USING kit_sets h WHERE s.under_id = h.id;
+  UPDATE kit_lines k SET under_id = s.under_id, package_name = s.package_name, notes = CASE WHEN s.package_name <> '' THEN '' ELSE k.notes END
+    FROM kit_sets s WHERE s.id = k.id;
+  INSERT INTO changes (entity, entity_id, op, data)
+  SELECT 'kitLine', l.entity_id, 'put', l.data || jsonb_build_object('under', k.under_id, 'package', k.package_name, 'notes', k.notes)
+    FROM (SELECT DISTINCT ON (ch.entity_id) ch.entity_id, ch.op, ch.data FROM changes ch JOIN kit_sets s ON s.id = ch.entity_id
+           WHERE ch.entity = 'kitLine' ORDER BY ch.entity_id, ch.seq DESC) l
+    JOIN kit_lines k ON k.id = l.entity_id
+   WHERE l.op = 'put' AND l.data IS NOT NULL
+   ORDER BY l.entity_id;
+  DROP TABLE kit_sets;
+  `,
 ]
 
 export const FINANCE: Module = { versionTable: 'finance_schema_version', migrations: MIGRATIONS }

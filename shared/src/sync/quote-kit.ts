@@ -1,5 +1,6 @@
 import { eachDay } from '../crew.ts'
 import type { JobView } from './jobs-view.ts'
+import { packageSet, productSet, setsOf } from './kit-sets.ts'
 import { heldAround, type KitView } from './kit-view.ts'
 import type { ModelView } from './stock-view.ts'
 
@@ -120,6 +121,43 @@ export interface KitToAdd {
   /** Of those, how many the quote has hired in, and who from. */
   subhireQty: number
   supplier: string
+  /** The package it's in on the quote (ADR 0309), or an LED screen, by its name, for the kit list to show it under. */
+  package?: string
+  /** The product it's an accessory of on the quote, for the kit list to show it under that product's line. */
+  with?: string
+}
+
+type WantLine = { id?: string; kind: string; what?: string; modelId?: string | null; qty: number; subhireQty?: number; supplier?: string; packageId?: string; screen?: unknown; under?: string | null; accessory?: number }
+export interface KitWant extends KitToAdd {
+  /** Its set, in `setsOf`'s words. */
+  set: string
+}
+
+/** What a quote's kit lines want of each product, apart for each package or product it's under (ADR 0309). */
+export function kitWants(lines: readonly WantLine[], packageItems: (packageId: string) => readonly { modelId: string; qty: number }[] | undefined): KitWant[] {
+  const heads = new Set(lines.map((l) => l.under).filter(Boolean))
+  const byId = new Map(lines.flatMap((l) => (l.id ? [[l.id, l] as const] : [])))
+  const racked = inRacks(lines)
+  const wants = new Map<string, KitWant>()
+  const want = (at: Pick<KitWant, 'set' | 'package' | 'with'>, modelId: string, qty: number, subhireQty = 0, supplier = '') => {
+    if (qty <= 0) return
+    const key = `${modelId} ${at.set}`
+    const w = wants.get(key)
+    if (!w) wants.set(key, { ...at, modelId, qty, subhireQty, supplier })
+    else wants.set(key, { ...w, qty: w.qty + qty, subhireQty: w.subhireQty + subhireQty, supplier: w.supplier || supplier })
+  }
+  const named = (what: string | undefined): Pick<KitWant, 'set' | 'package' | 'with'> => {
+    const name = (what ?? '').trim().slice(0, 200)
+    return name ? { set: packageSet(name), package: name } : { set: '' }
+  }
+  for (const l of lines) {
+    if (l.kind !== 'kit' || racked.has(l)) continue
+    const head = l.under ? byId.get(l.under) : undefined
+    const at = head?.packageId || head?.screen ? named(head.what) : head?.modelId && l.accessory ? { set: productSet(head.modelId), with: head.modelId } : { set: '' }
+    if (l.modelId) want(at, l.modelId, l.qty, Math.min(l.qty, l.subhireQty ?? 0), l.supplier ?? '')
+    else if (l.packageId && !(l.id && heads.has(l.id))) for (const i of packageItems(l.packageId) ?? []) want(named(l.what), i.modelId, i.qty * l.qty)
+  }
+  return [...wants.values()]
 }
 
 /**
@@ -128,30 +166,34 @@ export interface KitToAdd {
  * kit on the list that isn't on the quote, or more of it, stays, since the list is the warehouse's to change.
  */
 export function kitFromQuote(
-  lines: readonly { id?: string; kind: string; modelId?: string | null; qty: number; subhireQty?: number; supplier?: string; packageId?: string; under?: string | null; accessory?: number }[],
+  lines: readonly WantLine[],
   packageItems: (packageId: string) => readonly { modelId: string; qty: number }[] | undefined,
-  kit: readonly { modelId: string; qty: number; subhireQty: number }[]
+  kit: readonly { id?: string; modelId: string; qty: number; subhireQty: number; under?: string | null; package?: string }[]
 ): KitToAdd[] {
-  const heads = new Set(lines.map((l) => l.under).filter(Boolean))
-  const racked = inRacks(lines)
-  const wanted = new Map<string, { qty: number; subhireQty: number; supplier: string }>()
-  const want = (modelId: string, qty: number, subhireQty = 0, supplier = '') => {
-    if (qty <= 0) return
-    const w = wanted.get(modelId) ?? { qty: 0, subhireQty: 0, supplier: '' }
-    wanted.set(modelId, { qty: w.qty + qty, subhireQty: w.subhireQty + subhireQty, supplier: w.supplier || supplier })
-  }
-  for (const l of lines) {
-    if (l.kind !== 'kit' || racked.has(l)) continue
-    if (l.modelId) want(l.modelId, l.qty, Math.min(l.qty, l.subhireQty ?? 0), l.supplier ?? '')
-    else if (l.packageId && !(l.id && heads.has(l.id))) for (const i of packageItems(l.packageId) ?? []) want(i.modelId, i.qty * l.qty)
-  }
+  const sets = setsOf(kit.map((k) => ({ ...k, id: k.id ?? '' })))
+  const has = [...sets].map(([k, set]) => ({ modelId: k.modelId, qty: k.qty, subhireQty: k.subhireQty, set }))
+  const byModel = new Map<string, KitWant[]>()
+  for (const w of kitWants(lines, packageItems)) byModel.set(w.modelId, [...(byModel.get(w.modelId) ?? []), w])
   const out: KitToAdd[] = []
-  for (const [modelId, w] of wanted) {
-    const have = kit.filter((k) => k.modelId === modelId)
-    const qty = w.qty - have.reduce((n, k) => n + k.qty, 0)
-    if (qty <= 0) continue
-    const subhireQty = Math.min(qty, Math.max(0, w.subhireQty - have.reduce((n, k) => n + k.subhireQty, 0)))
-    out.push({ modelId, qty, subhireQty, supplier: subhireQty ? w.supplier : '' })
+  for (const [modelId, wants] of byModel) {
+    const have = has.filter((k) => k.modelId === modelId)
+    // How many the list has is counted whatever they're under, as it always was; what's under the same package or product
+    // answers for its own first, and any over answer for the rest.
+    const own = wants.map((w) => Math.min(w.qty, have.filter((k) => k.set === w.set).reduce((n, k) => n + k.qty, 0)))
+    let spare = have.reduce((n, k) => n + k.qty, 0) - own.reduce((n, q) => n + q, 0)
+    let hired = Math.max(0, wants.reduce((n, w) => n + w.subhireQty, 0) - have.reduce((n, k) => n + k.subhireQty, 0))
+    const supplier = wants.find((w) => w.supplier)?.supplier ?? ''
+    for (const [i, w] of wants.entries()) {
+      const left = w.qty - own[i]!
+      const covered = Math.min(left, Math.max(0, spare))
+      spare -= covered
+      const qty = left - covered
+      if (qty <= 0) continue
+      const last = i === wants.length - 1
+      const subhireQty = Math.min(qty, last ? hired : Math.min(hired, w.subhireQty))
+      hired -= subhireQty
+      out.push({ modelId, qty, subhireQty, supplier: subhireQty ? w.supplier || supplier : '', ...(w.package ? { package: w.package } : {}), ...(w.with ? { with: w.with } : {}) })
+    }
   }
   return out
 }

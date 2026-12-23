@@ -1081,7 +1081,7 @@ function Row({ view, row, job, mode, say, mayMove, mayAdd }: { view: View; row: 
             undo: {
               run: async () => {
                 for (const l of atPick)
-                  await client.mutate('kit.add', { id: newId(), projectId: job.id, phaseId: l.phaseId, modelId: l.modelId, qty: l.qty, subhireQty: l.subhireQty, supplier: l.supplier, notes: l.notes })
+                  await client.mutate('kit.add', { id: newId(), projectId: job.id, phaseId: l.phaseId, modelId: l.modelId, qty: l.qty, subhireQty: l.subhireQty, supplier: l.supplier, notes: l.notes, under: l.under ?? null, package: l.package ?? '' })
                 for (const b of back) await record(job.id, 'out', { assetId: b.a.id, modelId: b.a.modelId }, { undoes: b.moved })
               },
               said: `${name} is on the kit for ${job.name} again.`,

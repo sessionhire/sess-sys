@@ -176,7 +176,7 @@ describe('kit lines', () => {
     await ok(app, 'kit.add', pa)
     await ok(app, 'kit.add', cables)
     // Short is never a reason to refuse: 20 cables when 10 are counted.
-    expect((await lines(app)).get(cables.id)).toEqual({ ...cables, supplier: 'PRG' })
+    expect((await lines(app)).get(cables.id)).toEqual({ ...cables, supplier: 'PRG', under: null, package: '' })
 
     await ok(app, 'kit.update', { id: pa.id, qty: 12 })
     await ok(app, 'kit.update', { id: cables.id, phaseId: null, subhireQty: 0, supplier: '' })

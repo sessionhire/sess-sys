@@ -3,6 +3,15 @@
 Newest first. Each entry says what changed, what was checked, and what is
 waiting on someone.
 
+## 23 December 2026: what came with kit is listed under it
+
+A job's kit list has a product's accessories indented under it, and a package by its name with its kit under it, as a
+quote does ([ADR 0309](adr/0309-what-came-with-kit-is-listed-under-it.md)). A kit line now keeps what it came with, the
+quote's kit is put under the same things, and lines already on jobs are put right once by the server where their note or the
+moment they were added says what they came with. Checked in a browser on a phone and a desk: a rack with its accessories, a
+package, a second one added, one taken off, and the pick list still adding up. The pick list, the call sheet and the show
+pack are laid out as they were.
+
 ## 23 December 2026: Admin says when the jobs share a calendar with crew's own invites
 
 Crew's own invites go on the connected account's own calendar, and the jobs belong on another

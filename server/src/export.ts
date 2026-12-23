@@ -294,7 +294,7 @@ const ABOUT: Record<string, string> = {
   item_certificate_items: 'Which items each certificate on items covers.',
   item_certificates:
     'Certificates kept on numbered items: a PAT certificate, a report of a thorough examination, or another such as a declaration of conformity; the title, the day on it, the day another runs out, the link to where it is shared, and the file\'s type and size. The files stay in the storage: see Left out on purpose.',
-  kit_lines: 'Kit on jobs: how many of a product each job needs, for the whole job or one phase, and how many of those are subhired and from whom.',
+  kit_lines: 'Kit on jobs: how many of a product each job needs, for the whole job or one phase, and how many of those are subhired and from whom; and the package it was added from, or the line of the product it is an accessory of.',
   kit_names: 'Names that jobs\' notes use for kit, as chosen once in Kit from the notes: the product each means, or blank for not kit.',
   kit_notes_read: 'Jobs whose notes have been turned into kit lines, with a fingerprint of the notes as they were, so a job comes back to the list only when its notes change.',
   label_printers: 'The label printer that prints over the internet, and the Brother relay: whether each may connect, when its setup file or program was made and for which address, the printer’s serial number and name or the relay computer’s name, and when each was last heard from. Not their passwords.',
