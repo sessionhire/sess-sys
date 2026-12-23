@@ -399,9 +399,10 @@ Matter, which holds the reports until they're on again.
 - A job's event on the calendar has its crew by name only, with no rates
   or phone numbers. Each person's own invite (step 5) is for them, with
   their rate and the link to their page, and goes on the connected
-  account's own calendar: keep the jobs on another, and share that one.
-  Emails are used only for crew invites, which start off, and crew can't
-  see each other's addresses.
+  account's own calendar. So the jobs go on another calendar, which is the
+  one to share with everyone, and the account's own is shared only with
+  people who may read the invites. Emails are used only for crew invites,
+  which start off, and crew can't see each other's addresses.
 - The app's access to the calendar is kept locked with the Client secret.
   If the secret is ever replaced in Railway, Admin asks for the
   calendar to be connected again; nothing is lost.
