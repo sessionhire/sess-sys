@@ -40,6 +40,7 @@ const SENT_NOTHING: Record<string, string> = {
   'design-system-colly.vercel.app': "Which version of the design system is current, for a check of this code's copy.",
   'www.theaa.ie': "The day's fuel prices, read from its page.",
   'www.dataprotection.ie': 'Whoever is unhappy with us complains to it: a link.',
+  'support.google.com': "Google's own steps for making a calendar: a link.",
   'www.w3.org': "The name of a file's format.",
   'schemas.microsoft.com': "The name of a file's format.",
   'www.apple.com': "The name of a file's format.",

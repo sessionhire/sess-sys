@@ -7,6 +7,9 @@
   booked, and answered on 1 October: with the offer, and accepting the
   invite in Google Calendar is one acceptable way of agreeing to the job.
   That is what's built; the switch stays off until the Google key is in.
+- **Amended:** 23 December 2026, finding 8 of the audit of 22 December: the
+  jobs belong on a calendar of their own, and the app says when they aren't
+  (1.387.2).
 - **Decides:** who gets a Google Calendar invite to a job's days, from
   whom and when, and what their Yes or No in Google does in the app.
 
@@ -71,6 +74,18 @@ calendars only hear about an event, a change or a cancellation by email.
   this came in, anyone already a guest on a shared day was taken off it
   (Google tells them that one is cancelled) and invited to their own
   copy.
+- **The jobs belong on a calendar of their own (from 1.387.2).** What's on
+  a person's own copy is between them and the office, and the copies are on
+  the connected account's own calendar. In Google, whoever can see a
+  calendar's events can read all of each one, so the jobs, which everyone
+  is meant to see, go on another. The app can't tell who a calendar is
+  shared with, as that is one more permission it doesn't ask Google for, so
+  it warns and never refuses: as the account's own calendar is picked for
+  jobs, before crew invites are turned on with the jobs there, and on the
+  card for as long as both are on it. The account's own is last in the list
+  to pick from, and a calendar made in Google meanwhile is in the list on
+  coming back to it. With the jobs on their own, the card says where crew's
+  copies go and who that calendar is for.
 - **Their answer in Google counts, as on their link.** Each invite asks
   about one day, so a Yes counts for the day it was pressed on: the offer
   is accepted for the days they said yes to, and the days they haven't

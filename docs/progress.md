@@ -3,6 +3,18 @@
 Newest first. Each entry says what changed, what was checked, and what is
 waiting on someone.
 
+## 23 December 2026: Admin says when the jobs share a calendar with crew's own invites
+
+Crew's own invites go on the connected account's own calendar, and the jobs belong on another
+([ADR 0009](adr/0009-crew-invites.md)). Admin › Connections › Google Calendar says when they aren't, and what
+to do: as the account's own calendar is picked for jobs, before crew invites are turned on with the jobs
+there, and for as long as both are on it. The account's own is last in the list to pick from, a calendar made
+in Google meanwhile is in the list on coming back, and what the card says the app puts on Google is put
+right. Nothing the app writes to Google has changed. Finding 8 of the audit of 22 December, the last of the
+eight picked first. Checked in a browser with a stand-in for Google: picking each calendar, turning invites
+on, and moving the jobs to one made meanwhile, on a phone and a desk, in light and dark. Not tried against
+Google itself.
+
 ## 23 December 2026: the privacy page says what's switched on
 
 The page at `/privacy` is written afresh for everyone the company keeps details of, and drawn each time from
