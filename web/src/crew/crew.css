@@ -15,6 +15,34 @@ body:has(.foot-dock:not(:empty)) { padding-bottom: calc(68px + 112px + var(--foo
 /* Answers waiting for the office, on the Crew tab (audit finding 9), on the picture's shoulder. */
 .tabs > a .badge { position: absolute; top: var(--ds-space-half); left: calc(50% + var(--ds-space-2)); display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 var(--ds-space-1); border-radius: var(--radius-full); background: var(--accent-fill); color: var(--on-accent); font-size: var(--text-pill); font-weight: 800; line-height: 1; box-shadow: 0 0 0 2px var(--panel); }
 .tabs > a[aria-current='page'] .badge { background: var(--on-accent); color: var(--accent-fill); box-shadow: 0 0 0 2px var(--accent-fill); }
+/* In the iPhone app, and the app on an iPhone's Home Screen (native.ts marks it), the foot floats: the design system's floating bar
+   (0.23.0). The tabs are a pill with its own edge, held in from the sides and up from the bottom, 62px tall as the phone's own bars
+   are, and the page's one action is a card of the same glass above them. The page shows through, softened, so a list reads on
+   under the bar; the ink on it is the secondary ink, which is measured on the glass (4.5:1 and up, both themes). The current
+   tab stays white on the accent fill, a pill inside the pill, and the action's card is its button's corner plus the gap, so a
+   corner inside a corner runs parallel to it. Where the phone asks for less see-through (Reduce Transparency, Increase
+   Contrast) or can't blur, it is the solid overlay. It doesn't shrink as the page
+   scrolls: most screens here are worked in, and the one action has to stay in reach. Android's app and a browser tab keep the
+   docked bar above. */
+@media (max-width: 899px) {
+  html[data-bar='float'] body { padding-bottom: calc(62px + max(var(--ds-space-2), var(--foot-safe)) + var(--ds-space-3)); }
+  html[data-bar='float'] body:has(.foot-dock:not(:empty)) { padding-bottom: calc(62px + 112px + max(var(--ds-space-2), var(--foot-safe)) + var(--ds-space-3)); }
+  html[data-bar='float'] .foot { inset: auto var(--gutter) max(var(--ds-space-2), var(--foot-safe)); gap: var(--ds-space-2); background: none; border-top: 0; pointer-events: none; --muted: var(--ds-ink-secondary); }
+  html[data-bar='float'] .foot > * { pointer-events: auto; }
+  html[data-bar='float'] .tabs,
+  html[data-bar='float'] .foot-dock { border: 1px solid var(--ds-line-strong); background: var(--ds-surface-glass); -webkit-backdrop-filter: blur(var(--ds-size-glass-blur)) saturate(140%); backdrop-filter: blur(var(--ds-size-glass-blur)) saturate(140%); box-shadow: var(--ds-elevation-menu); }
+  html[data-bar='float'] .tabs { padding: var(--ds-space-1); border-radius: var(--radius-full); }
+  html[data-bar='float'] .tabs > a { border-radius: var(--radius-full); }
+  html[data-bar='float'] .tabs > a .badge { box-shadow: 0 0 0 2px var(--ds-surface-overlay); }
+  html[data-bar='float'] .tabs > a[aria-current='page'] .badge { box-shadow: 0 0 0 2px var(--accent-fill); }
+  html[data-bar='float'] .foot-dock { padding: var(--ds-space-2); border-radius: calc(var(--radius-control) + var(--ds-space-2)); }
+}
+@media (max-width: 899px) and (prefers-reduced-transparency: reduce), (max-width: 899px) and (prefers-contrast: more) {
+  html[data-bar='float'] .tabs, html[data-bar='float'] .foot-dock { background: var(--ds-surface-overlay); -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  html[data-bar='float'] .tabs, html[data-bar='float'] .foot-dock { background: var(--ds-surface-overlay); }
+}
 /* On a desk (900px and up, ADR 0036) the same five go down the left, a picture beside each word, always in view: the design system's expanded rail. The page moves over for it. */
 @media (min-width: 900px) {
   body { padding-bottom: 0; padding-left: var(--rail); }

@@ -28,6 +28,13 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.391.0',
+    date: '2026-12-23',
+    title: 'On an iPhone, the tabs float above the page',
+    what: "In the iPhone app, and on an iPhone where the app is on the Home Screen, the tabs at the bottom are now a rounded bar of their own, held in from the edges, with the page showing faintly through it as you scroll. The page's one button, such as Save, sits on a card above them in the same way. They're where they always were and work the same. If your iPhone is set to Reduce Transparency or Increase Contrast, they're solid. Android and a browser keep the bar along the bottom as before.",
+    prs: [670],
+  },
+  {
     version: '1.390.0',
     date: '2026-12-23',
     title: 'See a venue in 3D, from its page',

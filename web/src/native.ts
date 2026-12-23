@@ -12,6 +12,18 @@ interface Bridge {
 export const inApp = (): boolean => !!(globalThis as unknown as { Capacitor?: Bridge }).Capacitor?.isNativePlatform?.()
 
 /**
+ * The area tabs float over the page, as a pill with its own edge, in the iPhone app and in the app added to an iPhone's Home
+ * Screen: the design system's floating bar (0.23.0, "floating, not frosted"), which is how an iPhone draws its own apps' bars now.
+ * Android's app and every browser tab keep the docked bar: Android's own apps dock theirs, and a browser already floats its own
+ * bar at the foot, so a second would stack. Marked on the page once, before it is drawn; crew.css does the rest.
+ */
+export function markFloatingBar() {
+  const bridge = (globalThis as unknown as { Capacitor?: Bridge & { getPlatform?: () => string } }).Capacitor
+  const homeScreen = (navigator as Navigator & { standalone?: boolean }).standalone === true
+  if ((inApp() && bridge?.getPlatform?.() === 'ios') || homeScreen) document.documentElement.dataset.bar = 'float'
+}
+
+/**
  * The clock and battery at the top of the phone, drawn to be read on the app's own ground: pale on the dark theme, dark on
  * the light one. Left alone they follow the phone's setting, not the app's, so a light phone showing the dark app had a
  * dark clock on a dark bar. A browser is told the same by the page's theme colour (theme.ts); the app has to be asked.
