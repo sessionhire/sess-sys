@@ -9,7 +9,7 @@ import './home/home.css'
 import { followMovedAddresses } from './addresses.ts'
 import { startErrorReporting } from './errors.ts'
 import { Opening } from './Opening.tsx'
-import { listenForBack, listenForSignIn, startPhoneNotifications } from './native.ts'
+import { listenForBack, listenForSignIn, markFloatingBar, startPhoneNotifications } from './native.ts'
 import { renewBrowser } from './webPush.ts'
 import { currentAuth, onAuth, type Auth } from './auth.ts'
 import { openOnStart } from './start.ts'
@@ -37,6 +37,7 @@ function start() {
   keepRecent()
   printLight()
   followThemeInBar()
+  markFloatingBar()
   refuseEmptyFieldsInWords()
   void startErrorReporting()
   watchForUpdates()
