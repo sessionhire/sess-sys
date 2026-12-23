@@ -3,6 +3,7 @@ import { CERTIFICATE_KINDS, HOLDING, nameParts, NOTES_LENGTH, type Certificate, 
 import { phoneDigits } from './crew-import.ts'
 import { gradeOf, gradesCombined, NOT_GRADED, skillKey } from './grades.ts'
 import { nameFromEmail, nameKey } from './import.ts'
+import { joinedText } from './plain.ts'
 
 /**
  * Combining people who came in twice (ADR 0055): someone a bring-in met
@@ -79,7 +80,8 @@ function betterCertificate(a: Certificate | undefined, b: Certificate | undefine
  * and company. A name the bring-in made from an address gives way to a
  * real one. Skills and addresses are all kept, the notes joined, the
  * highest level and the best of each certificate kept; they approve time
- * off if any did, and are archived only if every one was. Their link is
+ * off if any did, get no offers on WhatsApp if any said so, and are
+ * archived only if every one was. Their link is
  * the kept person's (the others' links still open it: the server says so).
  * Every field is named, so one added to a person fails to compile here
  * until someone says how it combines.
@@ -95,6 +97,19 @@ export function otherPhones(into: Pick<Person, 'phone'>, from: readonly Pick<Per
   return all.filter((p, i) => digits(p) !== digits(kept ?? '') && all.findIndex((q) => digits(q) === digits(p)) === i)
 }
 
+/**
+ * The notes as combining leaves them: each of theirs once, then the numbers that go into them. Longer together than a person's
+ * notes hold, the end of theirs is cut, never the numbers, and the question says so first (ADR 0305).
+ */
+export function mergedNotes(into: Pick<Person, 'phone' | 'notes'>, from: readonly Pick<Person, 'phone' | 'notes'>[]): { text: string; cut: boolean } {
+  const all = [into, ...from].map((p) => p.notes)
+  const phones = otherPhones(into, from)
+  const also = phones.length ? `Also on ${phones.join(', ')}` : ''
+  const added = all.some((n) => n.trim() === also) ? '' : also
+  const { text, cut } = joinedText(all, NOTES_LENGTH - (added ? added.length + 2 : 0))
+  return { text: [text, added].filter(Boolean).join('\n\n'), cut }
+}
+
 const given = <K extends string, V>(key: K, value: V | null | undefined): Partial<Record<K, V>> =>
   value == null || value === '' ? {} : ({ [key]: value } as Record<K, V>)
 
@@ -104,8 +119,6 @@ export function mergedPerson(into: Person, from: readonly Person[]): Person {
   const realName = namedFromAddress(into) ? from.find((p) => !namedFromAddress(p) && p.name.trim()) : undefined
   const email = first((p) => p.email?.trim())
   const emails = all.flatMap(emailsOf)
-  const phones = otherPhones(into, from)
-  const notes = [...new Set([...all.map((p) => p.notes.trim()), phones.length ? `Also on ${phones.join(', ')}` : ''].filter(Boolean))].join('\n\n')
   const certificates: Certificates = {}
   for (const kind of CERTIFICATE_KINDS) {
     const best = all.reduce<Certificate | undefined>((b, p) => betterCertificate(b, p.certificates[kind]), undefined)
@@ -125,7 +138,7 @@ export function mergedPerson(into: Person, from: readonly Person[]): Person {
       .filter((s, i, list) => s && list.findIndex((t) => t.toLowerCase() === s.toLowerCase()) === i)
       .slice(0, 30),
     dayRateCents: first((p) => p.dayRateCents),
-    notes: notes.length > NOTES_LENGTH ? `${notes.slice(0, NOTES_LENGTH - 1)}…` : notes,
+    notes: mergedNotes(into, from).text,
     linkToken: into.linkToken,
     archived: all.every((p) => p.archived),
     approvesLeave: into.kind === 'staff' && all.some((p) => p.approvesLeave),
@@ -143,6 +156,8 @@ export function mergedPerson(into: Person, from: readonly Person[]): Person {
     role: into.kind === 'staff' ? first((p) => (p.kind === 'staff' ? p.role : null)) : null,
     // Checked (ADR 0068) when the name kept is one the office checked.
     ...((realName ?? into).nameChecked ? { nameChecked: true } : {}),
+    // Offers on WhatsApp turned off (ADR 0125) stay off, whichever of them turned them off.
+    ...(all.some((p) => p.whatsappOff) ? { whatsappOff: true } : {}),
   }
 }
 

@@ -1,4 +1,5 @@
 import { expect, test, type APIRequestContext } from '@playwright/test'
+import { callsOf } from './ask.ts'
 import { pickRecord } from './names.ts'
 
 /**
@@ -90,14 +91,7 @@ test('an offer that would make seven days in a row says so, and still goes', asy
   await page.goto('/#crew/calls')
   await expect(page.getByRole('status')).toHaveText('Up to date')
   await page.getByRole('button', { name: /^Show all \d+ calls? still needing something$/ }).click()
-  // Only the jobs near the screen are drawn (ADR 0050), and other tests' calls come first: scroll until this one is.
-  const group = page.locator('.call-group', { hasText: `Show after ${id}` })
-  await expect(async () => {
-    if (await group.count()) return
-    await page.mouse.wheel(0, 2000)
-    throw new Error('not drawn yet')
-  }).toPass()
-  const call = group.getByRole('article', { name: '2 × Stagehand' })
+  const call = (await callsOf(page, `Show after ${id}`)).getByRole('article', { name: '2 × Stagehand' })
   await call.getByRole('button', { name: '2 × Stagehand' }).click()
   await call.getByRole('button', { name: 'Offer…' }).click()
 
@@ -123,15 +117,7 @@ test('a finish time on a call, and an offer that leaves nine hours between two d
   await page.goto('/#crew/calls')
   await expect(page.getByRole('status')).toHaveText('Up to date')
   await page.getByRole('button', { name: /^Show all \d+ calls? still needing something$/ }).click()
-  const find = async (project: string) => {
-    const group = page.locator('.call-group', { hasText: `${project} ${id}` })
-    await expect(async () => {
-      if (await group.count()) return
-      await page.mouse.wheel(0, 2000)
-      throw new Error('not drawn yet')
-    }).toPass()
-    return group.getByRole('article', { name: '2 × Stagehand' })
-  }
+  const find = async (project: string) => (await callsOf(page, `${project} ${id}`)).getByRole('article', { name: '2 × Stagehand' })
 
   // The long build gets a finish time on its Change form, which says its own days are too close; the card then says it.
   const build = await find('Long build')

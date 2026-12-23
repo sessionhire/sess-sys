@@ -397,6 +397,12 @@ test('on a phone the builder is the whole screen, keeps what was typed when shut
   await expect(form.getByText('Opened as you left it.')).toHaveCount(0)
   // The panel used last is already chosen.
   await expect(panel).toBeChecked()
+  // Shut with nothing answered, there's still nothing it was left at.
+  await page.keyboard.press('Escape')
+  await expect(sheet).toHaveCount(0)
+  await draft.getByRole('button', { name: 'Add LED screen' }).click()
+  await expect(panel).toBeChecked()
+  await expect(form.getByText('Opened as you left it.')).toHaveCount(0)
 })
 
 test('the data lines go to the screen by cable or, by one tick, by fibre, and the quote and the next screen keep which', async ({ browser, request }) => {

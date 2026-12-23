@@ -168,5 +168,10 @@ export function useWindowed<T>(name: string, items: readonly T[], keyOf: (item: 
   for (let i = 0; i < start; i++) above += heightOf(keyOf(items[i]!)) + gap.current
   let below = 0
   for (let i = end; i < items.length; i++) below += heightOf(keyOf(items[i]!)) + gap.current
+  // Wholly off the screen, no row is drawn for the last gap to lead to: a gap less, or it stands taller than it is and moves the page as it's drawn again.
+  if (start === end && items.length) {
+    if (above) above -= gap.current
+    else below -= gap.current
+  }
   return { rows: items.slice(start, end), start, style: { paddingTop: above, paddingBottom: below }, list, row }
 }

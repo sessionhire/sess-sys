@@ -3,6 +3,16 @@
 Newest first. Each entry says what changed, what was checked, and what is
 waiting on someone.
 
+## 23 December 2026: combining two people, or two jobs, keeps everything they had
+
+Every place in the database that says a person or a job moves when two of them are made one, and a test
+fails when a new place is in no list ([ADR 0305](adr/0305-combining-moves-everything-and-says-what.md)). A
+task or a debrief used to stop two people being combined, and two jobs made one lost the second's
+debriefs, load-out check and what it used up without a word. The question before each now counts what
+goes across, and says what the one can't keep and who Google emails. Findings 5 and 6 of the audit of 22
+December. Checked: with a row in every one of those places on a server, and both questions on a phone and
+a desk in a browser. Not tried with crew invites on against the real calendar.
+
 ## 23 December 2026: two people in one form don't undo each other
 
 A form left open follows its record in every box nobody has typed in, and says so before it saves over a

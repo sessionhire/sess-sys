@@ -37,6 +37,7 @@ import { notOverwriting } from './seen.ts'
 import { officeHandlers } from './office/handlers.ts'
 import { headsSeeRates } from './office/store.ts'
 import { projectHandlers } from './projects/handlers.ts'
+import { mergeJobHandlers } from './projects/merge.ts'
 import { stockHandlers } from './stock/handlers.ts'
 import { kitHandlers } from './stock/kit.ts'
 import { mergeProductHandlers, toKeptProducts } from './stock/merge.ts'
@@ -79,6 +80,7 @@ const handlers: { [N in CommandName]: Handler<N> } = {
   ...crewHandlers,
   ...mergeHandlers,
   ...projectHandlers,
+  ...mergeJobHandlers,
   ...stockHandlers,
   ...kitHandlers,
   ...mergeProductHandlers,

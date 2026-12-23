@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { glideTo, inView } from './glide.ts'
 import { syncSoon } from './sync.ts'
 
 /**
@@ -73,12 +74,33 @@ export function Refusal({ error, className }: { error: string; className?: strin
 }
 
 /**
+ * What a press did, said in the place of what went with it: two jobs that are one now, two people who are. The question and
+ * its buttons are gone and the page has closed up, which on a phone left this above the screen with the next group's button
+ * under the thumb (ADR 0305). So it comes to the middle of the screen, unless it's on it already, and takes the focus the
+ * question had. The middle, not the edge: what's above it changes height as the change is saved.
+ */
+export function Said({ children }: { children: ReactNode }) {
+  const line = useRef<HTMLParagraphElement>(null)
+  useEffect(() => {
+    if (line.current) glideTo(line.current, { block: inView(line.current) ? 'nearest' : 'center', focus: line.current })
+  }, [])
+  return (
+    <p className="added" role="status" ref={line}>
+      {children}
+    </p>
+  )
+}
+
+/**
  * A question before something that can't be undone, in place of the
  * browser's own dialog: what will happen, in words, and the two ways on
  * ("Cancel the call for 2 × Audio tech on Electric Picnic? Nothing is sent to
  * the 3 people on it: their links say it's withdrawn at once." → Cancel it,
  * Keep it). It opens where the action
- * was, so the fields round it hold still. On a keyboard the safe way out has
+ * was, so the fields round it hold still, and the page moves only as far as
+ * brings all of it into view: left to itself the browser puts the button that
+ * takes the focus mid-screen, and on a phone a longer question's first lines
+ * went above it (ADR 0305). On a keyboard the safe way out has
  * the focus as it opens, and the focus goes back to the buttons that take
  * the question's place when it closes, rather than being lost.
  *
@@ -113,8 +135,13 @@ export function Confirm({
   const more = useId()
   useEffect(() => {
     const button = safe.current
-    const home = button?.closest('.confirm')?.parentElement
-    button?.focus()
+    const box = button?.closest<HTMLElement>('.confirm')
+    const home = box?.parentElement
+    // The focus at once, not once the page has moved: a panel that opens with its question asked looks for it here before it
+    // gives the focus to its own heading. In a sheet over the page there's no page to move, and the browser brings the button in.
+    const page = !!box && !box.closest('dialog')
+    button?.focus({ preventScroll: page })
+    if (page) glideTo(box, { block: 'nearest' })
     return () => {
       // The question's buttons are gone by now, and with them the focus; the first button where they were takes it.
       if (home?.isConnected && (!document.activeElement || document.activeElement === document.body)) home.querySelector<HTMLElement>('button, a[href]')?.focus()

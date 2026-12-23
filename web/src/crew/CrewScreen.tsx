@@ -41,7 +41,7 @@ import { useWindowed } from '../windowed.ts'
 import { ListTools, listChoicesKept, useListChoices } from '../ListTools.tsx'
 import { Confirm, Refusal, useAct } from '../act.tsx'
 import { Empty } from '../Empty.tsx'
-import { Fold, ShowAll } from '../Fold.tsx'
+import { Fold, ShowAll, usePlaceKept } from '../Fold.tsx'
 import { Top, useHash } from '../jobs/common.tsx'
 import { useAccess } from '../role.ts'
 import { rateText } from '../format.ts'
@@ -284,6 +284,7 @@ export function CrewScreen() {
   // Whether the filled calls are unfolded (audit finding 10).
   const [filledOpen, setFilledOpen] = useState(false)
   const [allCalls, setAllCalls] = useState(showingAllCalls)
+  const keepPlace = usePlaceKept(allCalls)
   // Who was just archived, said where the list was, with the way back (rule 10).
   const [archivedNow, setArchivedNow] = useState<{ id: string; name: string } | undefined>()
   // Back from the archive only while their email is still theirs alone, as the server checks (ADR 0049).
@@ -635,7 +636,8 @@ export function CrewScreen() {
               <button
                 type="button"
                 className="link quiet show-all"
-                onClick={() => {
+                onClick={(e) => {
+                  keepPlace(e.currentTarget)
                   showingAllCalls = true
                   setAllCalls(true)
                 }}

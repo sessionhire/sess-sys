@@ -1,4 +1,5 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
+import { callsOf } from './ask.ts'
 import { pickRecord } from './names.ts'
 
 /**
@@ -275,7 +276,7 @@ test('staff apply for leave, an approver approves it, and the planner and offers
   await expect(eoin.getByRole('status')).toHaveText('Up to date')
   // Three weeks out is past the fortnight Crew needed shows at rest (audit, 20 October 2026, finding 23).
   await eoin.getByRole('button', { name: /^Show all \d+ calls? still needing something$/ }).click()
-  const call = eoin.locator('.call-group', { hasText: `Leave check ${id}` }).getByRole('article', { name: 'Driver' })
+  const call = (await callsOf(eoin, `Leave check ${id}`)).getByRole('article', { name: 'Driver' })
   await call.getByRole('button', { name: 'Offer…' }).click()
   await call.getByRole('combobox', { name: 'Offer to' }).fill(`Nora Walsh ${id}`)
   await expect(call.getByRole('option', { name: new RegExp(`^Nora Walsh ${id}`) })).toContainText('⚠ not free then')

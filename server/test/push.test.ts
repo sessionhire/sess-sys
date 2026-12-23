@@ -138,6 +138,24 @@ describe('phone notifications', () => {
     expect((await sent()).map((s) => s.state)).toEqual(['off', 'sent', 'moved'])
   })
 
+  it('send nothing when two people, or two jobs, are made one: it was theirs already (ADR 0305)', async () => {
+    const { app, apple, colly, aoife, settle, give, sent } = await setUp()
+    await app.inject({ method: 'POST', url: '/api/push/device', payload: { token: PHONE }, cookies: aoife.cookies })
+    await colly.send('push.use', { on: true })
+    // On her other record, which has no phone: a stage and a task.
+    await colly.send('person.upsert', { id: 'twice', name: 'Aoifebyrne', kind: 'staff', email: null, phone: null, skills: [], dayRateCents: null, notes: '' })
+    await give(colly, 'j1', 'twice')
+    expect((await colly.send('task.save', { id: 't1', title: 'Fix 2 × SM58', note: '', jobId: null, ownerId: 'twice', dueOn: null } as never)).status).toBe('applied')
+    expect((await colly.send('person.merge', { id: 'aoife', from: ['twice'] })).status).toBe('applied')
+    await settle()
+    expect(apple.sent).toEqual([])
+    // Her stage on Harbour Lights, which becomes part of Autumn Gala.
+    expect((await colly.send('project.merge', { id: 'j2', name: 'Autumn Gala', from: ['j1'] })).status).toBe('applied')
+    await settle()
+    expect(apple.sent).toEqual([])
+    expect(await sent()).toEqual([])
+  })
+
   it('fold the tasks one person gives another close together into one notification (ADR 0294)', async () => {
     const { app, apple, colly, aoife, settle } = await setUp()
     await app.inject({ method: 'POST', url: '/api/push/device', payload: { token: PHONE }, cookies: aoife.cookies })

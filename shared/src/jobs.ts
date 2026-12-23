@@ -258,6 +258,9 @@ export type ScreenCabling = z.infer<typeof screenCabling>
 export const cabledKey = (list: readonly ScreenCabling[] | undefined): string =>
   JSON.stringify((list ?? []).map((k) => [k.line, k.panel, k.cols, k.rows, k.stands, k.nth, k.like, k.of, k.data ?? null, k.power ?? null]))
 
+/** How much a job's notes hold, for the crew and for the office alike (ADR 0007). */
+export const JOB_NOTES_LENGTH = 4000
+
 export const project = z.object({
   id,
   name: needed(200, "The job's name", "The job's name"),
@@ -268,12 +271,12 @@ export const project = z.object({
   /** Missing means a gig (ADR 0037). */
   kind: z.enum(PROJECT_KINDS).optional(),
   /** Notes for the crew: on the call sheet, and on the calendar for anyone who has said yes (ADR 0151). */
-  notes: text(4000, 'The notes for the crew'),
+  notes: text(JOB_NOTES_LENGTH, 'The notes for the crew'),
   /**
    * Notes for the office, which never leave the app: never on the calendar, a call sheet, a message or a person's page
    * (ADR 0151). Missing on jobs saved before, and when there are none. Left out for staff crew and freelancers signed in.
    */
-  officeNotes: text(4000, 'The office notes').optional(),
+  officeNotes: text(JOB_NOTES_LENGTH, 'The office notes').optional(),
   /** Days its kit is held before it's needed, to get it ready; missing means the usual one (ADR 0031). */
   prepDays: kitDays.optional(),
   /** Days its kit is held after, to come back and be checked in; missing means the usual one. */
@@ -412,7 +415,7 @@ export const jobCommandSchemas = {
   'project.undoStop': z.object({
     id,
     status: z.enum(['enquiry', 'quoted', 'confirmed']),
-    officeNotes: text(4000, 'The office notes'),
+    officeNotes: text(JOB_NOTES_LENGTH, 'The office notes'),
     calls: z.array(id).max(500),
     offers: z.array(z.object({ id, status: z.enum(['offered', 'countered', 'accepted', 'confirmed']), asked: z.array(day).max(400) })).max(2000),
   }),
@@ -442,12 +445,11 @@ export const jobCommandSchemas = {
   /** Refused while the phase has crew; cancel them first. */
   'phase.remove': z.object({ id }),
   /**
-   * Several jobs made one (ADR 0050), for a job a calendar brought in as
-   * several ("EP - LX", "EP - Audio"): the others' phases, crew, kit, vans,
-   * faults and movements become this job's, each phase named for what its
-   * job's name said ("LX", "Audio"), and the others are gone. Refused when
-   * jobs made in the app and jobs brought in are mixed, or more than one
-   * has a quote.
+   * Several jobs made one (ADR 0053), for a job a calendar brought in as
+   * several ("EP - LX", "EP - Audio"): everything on the others becomes this
+   * job's (ADR 0305), each phase named for what its job's name said ("LX",
+   * "Audio"), and the others are gone. Refused when jobs made in the app and
+   * jobs brought in are mixed, or more than one has a quote.
    */
   'project.merge': z
     .object({ id, from: z.array(id).min(1, 'Pick at least one job to join it.').max(100, 'Up to 100 jobs at a time, please.'), name: project.shape.name })

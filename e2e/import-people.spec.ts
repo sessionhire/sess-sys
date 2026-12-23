@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { callsOf } from './ask.ts'
 
 /**
  * Bringing in the crew list (ADR 0025) end to end, with sign-in off: from
@@ -137,7 +138,7 @@ test('brings the crew list in from a file, fixing a phone in place, and shows th
   await office.getByRole('navigation', { name: 'Crew pages' }).getByRole('link', { name: /^Calls/ }).click()
   // The call is past the fortnight Crew needed shows at rest (audit, 20 October 2026, finding 23).
   await office.getByRole('button', { name: /^Show all \d+ calls? still needing something$/ }).click()
-  const call = office.locator('.call-group', { hasText: `Import check ${id}` }).getByRole('article', { name: 'Stagehand' })
+  const call = (await callsOf(office, `Import check ${id}`)).getByRole('article', { name: 'Stagehand' })
   await call.getByRole('button', { name: 'Offer…' }).click()
   const picker = call.getByRole('combobox', { name: 'Offer to' })
   await picker.fill(`Nuala Breen ${id}`)

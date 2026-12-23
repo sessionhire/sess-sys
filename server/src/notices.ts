@@ -85,6 +85,11 @@ export const NOTICE_DAYS = 30
 export const NOTICE_LIMIT = 100
 /** Changes that are housekeeping, never news. */
 const QUIET = ['offer.seen']
+/**
+ * Combining people or jobs (ADR 0305) moves what somebody already had: work of theirs is under another record of them, or on the
+ * job theirs is part of now. Said as itself, and never as work given to them, an offer closed or kit gone out.
+ */
+export const COMBINING = ['person.merge', 'project.merge']
 /** Timesheets' changes, which aren't news while the company doesn't use timesheets (ADR 0090). */
 const TIMESHEET_CHANGES = ['timesheet.send', 'timesheet.approve', 'timesheet.reopen']
 
@@ -277,9 +282,9 @@ export async function offerNewsFor(q: Queryable, mutations: readonly string[], p
                 WHERE t.mutation_id = c.mutation_id AND t.entity = 'offer' AND t.data->>'callId' = cl.id
                   AND t.data->>'status' = ANY($3::text[]) AND t.data->>'personId' <> $2) END AS taker
        FROM changes c JOIN mutations m ON m.id = c.mutation_id JOIN crew_calls cl ON cl.id = c.data->>'callId' LEFT JOIN projects pr ON pr.id = cl.project_id
-      WHERE c.mutation_id = ANY($1::text[]) AND c.entity = 'offer' AND c.op = 'put' AND c.data->>'personId' = $2
+      WHERE c.mutation_id = ANY($1::text[]) AND c.entity = 'offer' AND c.op = 'put' AND c.data->>'personId' = $2 AND m.name <> ALL($4::text[])
       ORDER BY c.seq`,
-    [mutations, person, HOLDING],
+    [mutations, person, HOLDING, COMBINING],
   )
   const byChange = new Map<string, { news: OfferNews; role: string; project: string }[]>()
   for (const r of rows) {
@@ -350,9 +355,9 @@ export async function stageGivings(q: Queryable, person: string, user: string | 
             (SELECT to_char(min(ph.start_day), 'YYYY-MM-DD') FROM phases ph WHERE ph.project_id = g.project) AS starts
        FROM given g JOIN mutations m ON m.id = g.id JOIN projects p ON p.id = g.project LEFT JOIN people t ON t.id = g.owner
       WHERE g.at > now() - make_interval(days => $3::int) AND g.owner IS DISTINCT FROM g.was AND (g.owner = $4::text OR g.was = $4::text)
-        AND m.status = 'applied' AND NOT ($1::text IS NOT NULL AND m.user_id IS NOT DISTINCT FROM $1::text) AND m.client_id <> ALL($2::text[])
+        AND m.status = 'applied' AND NOT ($1::text IS NOT NULL AND m.user_id IS NOT DISTINCT FROM $1::text) AND m.client_id <> ALL($2::text[]) AND m.name <> ALL($5::text[])
       ORDER BY m.received_at, m.id`,
-    [user, own, NOTICE_DAYS, person],
+    [user, own, NOTICE_DAYS, person, COMBINING],
   )
   const out: (Giving & { key: string; since: number; stages: JobStage[]; to: boolean; taker: string | null; name: string; starts: string | null })[] = []
   for (const r of rows) {
@@ -407,9 +412,9 @@ export async function taskGivings(q: Queryable, person: string, user: string | n
         AND ((s.owner IS DISTINCT FROM s.was AND (s.owner = $4::text OR s.was = $4::text))
           OR (s.plan IS DISTINCT FROM s.planned AND coalesce(s.owner, js.owner_id) = $4::text)
           OR (s.gone IS DISTINCT FROM coalesce(s.went, false) AND coalesce(s.owner, js.owner_id) = $4::text))
-        AND m.status = 'applied' AND NOT ($1::text IS NOT NULL AND m.user_id IS NOT DISTINCT FROM $1::text) AND m.client_id <> ALL($2::text[])
+        AND m.status = 'applied' AND NOT ($1::text IS NOT NULL AND m.user_id IS NOT DISTINCT FROM $1::text) AND m.client_id <> ALL($2::text[]) AND m.name <> ALL($5::text[])
       ORDER BY m.received_at, m.id`,
-    [user, own, NOTICE_DAYS, person],
+    [user, own, NOTICE_DAYS, person, COMBINING],
   )
   const today = irishToday()
   const seen = new Set<string>()
@@ -576,8 +581,8 @@ export async function handOffs(q: Queryable, person: string, user: string | null
           ORDER BY c.data->>'projectId', c.seq
        )
        SELECT f.id, f.project, p.name FROM first f JOIN mutations m ON m.id = f.id JOIN projects p ON p.id = f.project
-        WHERE f.at > now() - make_interval(days => $3::int) AND ${notMine}`,
-      [user, own, NOTICE_DAYS],
+        WHERE f.at > now() - make_interval(days => $3::int) AND ${notMine} AND m.name <> ALL($4::text[])`,
+      [user, own, NOTICE_DAYS, COMBINING],
     )
     out.push(...rows.map((r) => ({ id: r.id, project: r.project, say: `Gone out: ${r.name}` })))
   }

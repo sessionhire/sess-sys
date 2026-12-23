@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { callsOf } from './ask.ts'
 import { pickRecord } from './names.ts'
 import { createServer, type Server } from 'node:http'
 
@@ -139,14 +140,9 @@ test('a freelancer shares when they are busy from their link, the office sees it
   await expect(office.getByRole('status')).toHaveText('Up to date')
   // The convention is past the fortnight Crew needed shows at rest (audit, 20 October 2026, finding 23).
   await office.getByRole('button', { name: /^Show all \d+ calls? still needing something$/ }).click()
-  // Only the groups near the screen are drawn (ADR 0050), and the list above it grows with what other tests leave: wheeled down to it, as a person would.
-  const group = office.locator('.call-group', { hasText: `Convention ${id}` })
-  await expect(async () => {
-    if (await group.count()) return
-    await office.mouse.wheel(0, 2000)
-    throw new Error('not drawn yet')
-  }).toPass()
-  const call = office.locator('.call-group', { hasText: `Convention ${id}` }).getByRole('article', { name: '1 × Audio tech' })
+  // The page stays where it was pressed, with the calls after the fortnight opening there: not carried past them all to the list's end.
+  await expect(office.getByRole('heading', { name: 'After the next fortnight' })).toBeInViewport()
+  const call = (await callsOf(office, `Convention ${id}`)).getByRole('article', { name: '1 × Audio tech' })
   await call.getByRole('button', { name: '1 × Audio tech' }).click()
   await call.getByRole('button', { name: 'Offer…' }).click()
   await call.getByRole('combobox', { name: 'Offer to' }).fill(name)

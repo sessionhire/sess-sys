@@ -230,6 +230,32 @@ describe('notifications', () => {
     expect((await notices(aoife)).notices.filter((n) => n.said?.includes('Harbour Lights'))).toHaveLength(2)
   })
 
+  it("doesn't say work is theirs now, an offer closed or kit gone out when two people, or two jobs, are made one (ADR 0305)", async () => {
+    const { colly, aoife, notices } = await setUp()
+    await colly.send('person.upsert', { id: 'twice', name: 'Aoifebyrne', kind: 'staff', email: null, phone: null, skills: [], dayRateCents: null, notes: '' })
+    const ok = async (r: ReturnType<typeof colly.send>) => expect((await r).status).toBe('applied')
+    await ok(colly.send('jobStep.set', { projectId: 'j1', step: 'quote', ownerId: 'twice', by: null } as never))
+    await ok(colly.send('task.save', { id: 't1', title: 'Fix 2 × SM58', note: '', jobId: null, ownerId: 'twice', dueOn: null } as never))
+    // Asked for a place that someone else's yes took.
+    await ok(colly.send('call.create', { ...call, id: 'c2', needed: 1 }))
+    for (const [id, personId] of [['o1', 'twice'], ['o2', 'dara']] as const) await ok(colly.send('offer.send', { id, callId: 'c2', personId, override: true }))
+    await ok(colly.send('offer.respond', { id: 'o2', answer: 'accept', days: null, note: '' }))
+    const said = async (who: typeof aoife) => (await notices(who)).notices.map((n) => n.said ?? n.forYou).filter(Boolean)
+    expect(await said(aoife)).toEqual([])
+
+    await ok(colly.send('person.merge', { id: 'aoife', from: ['twice'] }))
+    expect(await said(aoife)).toEqual([])
+    // It is said as what it is.
+    expect((await notices(aoife)).notices.map((n) => n.what)[0]).toMatch(/Aoife/)
+
+    // A part of the job the calendar had as a job of its own: its Planning, which she was given, and its kit, which has gone out.
+    await ok(colly.send('project.create', { id: 'j2', name: 'Electric Picnic - LX', clientId: null, venueId: null, status: 'confirmed', notes: '' }))
+    await ok(colly.send('jobStep.set', { projectId: 'j2', step: 'crew', ownerId: 'aoife', by: null } as never))
+    expect(await said(aoife)).toEqual(['Yours now: Planning on Electric Picnic - LX'])
+    await ok(colly.send('project.merge', { id: 'j1', name: 'Electric Picnic', from: ['j2'] }))
+    expect(await said(aoife)).toEqual([])
+  })
+
   it("keeps money's changes from a role that isn't sent money, in notifications and the history (audit of 3 December 2026, S1)", async () => {
     // Proves: staff crew aren't told that a quote was saved, sent or invoiced on a job they're on, nor can read it in the history; a director still is.
     const { app, colly, aoife, notices } = await setUp()

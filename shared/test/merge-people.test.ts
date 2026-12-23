@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { crewView, emailTakenBy, keptOf, mergedPerson, mergeRefusal, offerKept, otherPhones, personForEmail, samePeople, withMainEmail, type Mutation, type Person } from '../src/index.ts'
+import { crewView, emailTakenBy, keptOf, mergedNotes, mergedPerson, mergeRefusal, offerKept, otherPhones, personForEmail, samePeople, withMainEmail, type Mutation, type Person } from '../src/index.ts'
 
 /**
  * Combining people brought in twice (ADR 0055): who looks like one person,
@@ -87,6 +87,11 @@ describe('the one person', () => {
       certificates: { 'first-aid': { held: true, expires: '2027-01-01', note: '' } },
       linkToken: into.linkToken,
     })
+  })
+
+  it('keeps WhatsApp off when any of them turned it off (ADR 0305)', () => {
+    expect(mergedPerson(person('Aoife Byrne'), [person('Aoife B', { whatsappOff: true })]).whatsappOff).toBe(true)
+    expect(mergedPerson(person('Aoife Byrne'), [person('Aoife B')]).whatsappOff).toBeUndefined()
   })
 
   it('takes a real name over one made from an address, and is archived only if all were', () => {
@@ -184,5 +189,17 @@ describe('the phones of people combined', () => {
     expect(one.phone).toBe('+44 7700 900255')
     expect(one.notes).toBe('Has a van\n\nAlso on +353 87 123 4567')
     expect(otherPhones(ben, [person('Ben', { phone: '+447700900255' })])).toEqual([])
+  })
+
+  it('keeps those numbers when the notes are too long together, and says the end of the notes is cut (ADR 0305)', () => {
+    const ben = person('Ben Quinn', { phone: '+44 7700 900255', notes: 'a'.repeat(1500) })
+    const again = person('Ben Quinn', { phone: '+353 87 123 4567', notes: 'b'.repeat(1500) })
+    const { text, cut } = mergedNotes(ben, [again])
+    expect(cut).toBe(true)
+    expect(text).toHaveLength(2000)
+    expect(text.endsWith('b…\n\nAlso on +353 87 123 4567')).toBe(true)
+    expect(mergedPerson(ben, [again]).notes).toBe(text)
+    // Said once, for someone combined before: the note of it is what they already have.
+    expect(mergedNotes(person('Ben', { phone: '+44 7700 900255', notes: 'Also on +353 87 123 4567' }), [person('Ben', { phone: '+353 87 123 4567' })])).toEqual({ text: 'Also on +353 87 123 4567', cut: false })
   })
 })
