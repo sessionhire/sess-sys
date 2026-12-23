@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.387.0',
+    date: '2026-12-23',
+    title: 'A quote keeps the days it went for, and says when the job has moved',
+    what: "A quote the client has now keeps the days, the venue and the client it went with: on their page, in the PDF and on paper. Before, a job made longer after its quote went showed the new days at the old price, ready to accept. When a job moves after its quote went, the quote says what moved, and so do the job's Next, Money › To follow up, Home, To do and Notifications. Press Amend quote to make a new version, or Leave as is when the client knows and the price stands, which you can undo. A draft says which of its lines still have the days the job had. Update the quote puts them right and leaves any days you set by hand, and you're asked before a quote goes out with old days on it. Quotes sent before this version still show the job as it is now.",
+    prs: [662],
+    adrs: [307, 80, 81, 121],
+  },
+  {
     version: '1.386.0',
     date: '2026-12-23',
     title: 'Jobs that ended and were never billed are listed',

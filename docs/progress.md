@@ -3,6 +3,18 @@
 Newest first. Each entry says what changed, what was checked, and what is
 waiting on someone.
 
+## 23 December 2026: a quote keeps the job it went for
+
+A version of a quote keeps the days, the venue and the client it went to the client with, and its page, its
+PDF and its email are drawn from them ([ADR 0307](adr/0307-a-quote-keeps-the-job-it-went-for.md)). They were
+read from the job as it was that minute, so a job made longer after its quote went showed the new days at
+the old price, ready to accept, and nobody was told. Now the quote says what has moved, with Amend quote and
+Leave as is, and so do Next, To follow up, Home, To do and the bell. A draft says which of its lines still
+have the days the job had, and sets them with Update the quote. Finding 4 of the audit of 22 December.
+Checked: a job made longer, one that changed venue and one whose crew call grew, on a phone and a desk, the
+client's page and the paper copy after a move, and the quote, Home and To do tests. Not tried on a real job,
+and a quote that went before this still reads its job as it is.
+
 ## 23 December 2026: a job that ended is asked about until it's billed
 
 Every confirmed job that's over with no invoice marked is on Money › To follow up, whatever became of its

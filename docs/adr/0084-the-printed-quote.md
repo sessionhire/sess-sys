@@ -1,6 +1,7 @@
 # ADR 0084: The printed quote
 
-- **Status:** accepted
+- **Status:** accepted; amended by [ADR 0307](0307-a-quote-keeps-the-job-it-went-for.md) (a version that has gone is printed
+  for the job it went for)
 - **Date:** 28 October 2026
 - **Asked for by:** Colly, 23 October 2026 ("Consider the users to aim for
   ease of use, clarity and excellent UX"), part 1c of the quoting plan.

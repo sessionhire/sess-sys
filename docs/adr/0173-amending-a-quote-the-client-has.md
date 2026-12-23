@@ -1,6 +1,7 @@
 # ADR 0173: Amending a quote the client has
 
-- **Status:** accepted
+- **Status:** accepted; amended by [ADR 0307](0307-a-quote-keeps-the-job-it-went-for.md) (once the job has moved, Amend
+  quote comes first, with Leave as is beside it)
 - **Date:** 13 November 2026
 - **Asked for by:** Colly, 13 November 2026, from a phone at a job's
   Confirmed task ("can we add another button to amend quote which

@@ -1,6 +1,7 @@
 # ADR 0080: A quote that saves itself and keeps up with the job
 
-- **Status:** accepted
+- **Status:** accepted; amended by [ADR 0307](0307-a-quote-keeps-the-job-it-went-for.md) ("The job has changed" also lists
+  the lines still on the days the job had)
 - **Date:** 27 October 2026
 - **Asked for by:** Colly, 23 October 2026 ("While you're waiting for that
   is the other refinements needed for the quoting flow? Consider the users
