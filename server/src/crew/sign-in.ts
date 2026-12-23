@@ -192,6 +192,8 @@ export function registerCrewSignIn(app: FastifyInstance, db: Db, { mailbox }: { 
   app.post('/signin', { config: { rateLimit: SIGN_IN_LIMIT } }, async (req: FormReq, reply) => {
     if (!(await signsInCrew(db.reads))) return signInPage(reply, 'off')
     if (fromElsewhere(req)) return signInPage(reply, 'ask', { code: 403 })
+    // Signed in already: a swipe back in the phone app can ask for this form again, and no second code should go (ADR 0315).
+    if ((await crewSignInFor(db, req)) === 'in') return reply.header('cache-control', 'no-store').redirect(`/f/${OWN_PAGE_TOKEN}`, 303)
     const typed = String(req.body?.get?.('who') ?? '').slice(0, 200)
     const who = readWho(typed)
     if (!who) return signInPage(reply, 'not-read', { who: typed, code: 422 })
@@ -210,6 +212,8 @@ export function registerCrewSignIn(app: FastifyInstance, db: Db, { mailbox }: { 
   app.post('/signin/code', { config: { rateLimit: SIGN_IN_LIMIT } }, async (req: FormReq, reply) => {
     if (!(await signsInCrew(db.reads))) return signInPage(reply, 'off')
     if (fromElsewhere(req)) return signInPage(reply, 'ask', { code: 403 })
+    // Signed in already: a swipe back in the phone app can ask for this form again, and no second code should go (ADR 0315).
+    if ((await crewSignInFor(db, req)) === 'in') return reply.header('cache-control', 'no-store').redirect(`/f/${OWN_PAGE_TOKEN}`, 303)
     const typed = String(req.body?.get?.('who') ?? '').slice(0, 200)
     const code = String(req.body?.get?.('code') ?? '').slice(0, 40).replace(/\D/g, '')
     const who = readWho(typed)

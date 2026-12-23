@@ -114,7 +114,12 @@ let cameBack: ((url: string) => void) | undefined
  * Listens for the phone handing the app back its sign-in. Says why when it
  * didn't work, in the words the sign-in screen already uses.
  */
-export async function listenForSignIn(done: (outcome: { next: string } | { problem: 'denied' | 'cancelled' | 'failed' }) => void) {
+export function listenForSignIn(done: Parameters<typeof listen>[0]) {
+  return (ear = listen(done).catch(() => undefined))
+}
+let ear: Promise<void> = Promise.resolve()
+
+async function listen(done: (outcome: { next: string } | { problem: 'denied' | 'cancelled' | 'failed' }) => void) {
   if (!inApp()) return
   const [{ App }, { Browser }] = await Promise.all([import('@capacitor/app'), import('@capacitor/browser')])
   cameBack = (url) => {
@@ -153,6 +158,19 @@ export async function listenForSignIn(done: (outcome: { next: string } | { probl
   addEventListener('pageshow', (e) => void (e.persisted && hear()))
 }
 
+/** Set once a link tapped elsewhere on the phone is taking the page somewhere of its own. */
+let following = false
+
+/**
+ * A freelancer signed in on this phone (ADR 0312) has one page, so the app opens on it (ADR 0315), with nothing left behind
+ * it to go back to. Not over a link they tapped to open the app, which goes where it says.
+ */
+export async function openCrewPage() {
+  // Never held up by it for long: a link is handed over in a moment, or there wasn't one.
+  await Promise.race([ear, new Promise((done) => setTimeout(done, 1500))])
+  if (!following) location.replace('/f/me')
+}
+
 const OWN_PAGE_KEY = 'sh.app.ownPage'
 
 /**
@@ -176,6 +194,7 @@ function openLink(url: string): boolean {
     } catch {
       // Opened all the same; it just isn't offered next time.
     }
+    following = true
     location.assign(link.href)
   } else if (link.pathname === '/' && link.hash.length > 1) location.hash = link.hash
   return true

@@ -3,6 +3,7 @@ package com.sessionhire.app;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
+import android.webkit.CookieManager;
 import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
@@ -14,6 +15,16 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(PhonePushPlugin.class);
         registerPlugin(PtouchPlugin.class);
         super.onCreate(savedInstanceState);
+    }
+
+    /**
+     * Whoever has just signed in stays signed in (ADR 0315): Android writes cookies down only now and then, so an app
+     * closed straight after signing in could lose them. Written as it leaves the screen instead.
+     */
+    @Override
+    public void onPause() {
+        CookieManager.getInstance().flush();
+        super.onPause();
     }
 
     /**

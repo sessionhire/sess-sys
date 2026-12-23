@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
-import { enterPasscode, signInProblem, signInUrl, useAuth } from './auth.ts'
-import { demoLink, inApp, leaveDemoLink, ownPage, signInFromApp } from './native.ts'
+import { checkAuth, enterPasscode, firstAsked, signInProblem, signInUrl, useAuth } from './auth.ts'
+import { demoLink, inApp, leaveDemoLink, openCrewPage, ownPage, signInFromApp } from './native.ts'
 import { client } from './sync.ts'
 import { ThemeButton } from './ThemeButton.tsx'
 import { Mark } from './Mark.tsx'
@@ -35,6 +35,8 @@ export function SignIn() {
       removeEventListener('offline', update)
     }
   }, [])
+  // In the phone app, a freelancer signed in on this phone goes straight to their page (ADR 0315).
+  if (inApp() && (crew === 'in' || crew === 'was')) return <OpeningCrewPage sure={crew === 'in'} online={online} />
 
   return (
     <div className="app signin">
@@ -43,7 +45,7 @@ export function SignIn() {
           <Mark />
           <span>
             <b><span className="sr-only">Session Hire</span></b>
-            <small className="where">Staff sign-in</small>
+            <small className="where">{crew ? 'Staff and freelance crew' : 'Staff sign-in'}</small>
           </span>
         </div>
         <div className="state">
@@ -88,8 +90,8 @@ export function SignIn() {
             {crew && (
               <>
                 <p>Freelance crew have a page of their own, with their offers, bookings and days off.</p>
-                <a className="button" href={crew === 'in' ? '/f/me' : '/signin'}>
-                  {crew === 'in' ? 'Open my page' : 'Sign in as freelance crew'}
+                <a className="button" href={crew === 'on' ? '/signin' : '/f/me'}>
+                  {crew === 'on' ? 'Sign in as freelance crew' : 'Open my page'}
                 </a>
               </>
             )}
@@ -111,6 +113,52 @@ export function SignIn() {
         <p>
           <PrivacyLink />
         </p>
+      </section>
+    </div>
+  )
+}
+
+/**
+ * The moment between a freelancer opening the app and their page: the server says they're still signed in, and it opens.
+ * With no signal it says so, and opens by itself once there is some (checkAuth asks again as the phone comes online).
+ */
+function OpeningCrewPage({ sure, online }: { sure: boolean; online: boolean }) {
+  const [asked, setAsked] = useState(false)
+  const [busy, setBusy] = useState(false)
+  useEffect(() => void firstAsked.then(() => setAsked(true)), [])
+  useEffect(() => {
+    if (sure) void openCrewPage()
+  }, [sure])
+  const stuck = !sure && (!online || asked)
+  return (
+    <div className="app signin">
+      <header className="top">
+        <div className="brand">
+          <Mark />
+          <span>
+            <b><span className="sr-only">Session Hire</span></b>
+            <small className="where">Freelance crew</small>
+          </span>
+        </div>
+      </header>
+      <section className="card" aria-busy={!stuck}>
+        <h1>{stuck ? (online ? "Can't reach Session Hire" : 'No signal') : 'Opening your page'}</h1>
+        {stuck && (
+          <>
+            <p role="status">You're still signed in. Your page opens as soon as there's signal.</p>
+            <button
+              type="button"
+              className="primary"
+              disabled={busy}
+              onClick={() => {
+                setBusy(true)
+                void checkAuth().finally(() => setBusy(false))
+              }}
+            >
+              Try again
+            </button>
+          </>
+        )}
       </section>
     </div>
   )

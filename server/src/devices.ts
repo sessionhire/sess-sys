@@ -10,6 +10,8 @@
 
 // Most specific first: Edge, Opera and Samsung's browser all also say "Chrome", and Chrome says "Safari".
 const BROWSERS: [RegExp, string][] = [
+  // The iPhone and Android apps, which say so themselves (appendUserAgent in app/capacitor.config.ts).
+  [/\bSessionHireApp\b/, 'Session Hire app'],
   [/\b(?:Edg|EdgA|EdgiOS)\//, 'Edge'],
   [/\b(?:OPR|OPiOS)\//, 'Opera'],
   [/\bSamsungBrowser\//, 'Samsung Internet'],
