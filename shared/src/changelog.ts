@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.393.0',
+    date: '2026-12-23',
+    title: 'Five more hidden games',
+    what: "There are five more games hidden in the app, which makes sixteen: Get to the gig, Night drive, Forklift, Fly the rig and Cable run. Each is behind more than one thing, and each has its own leaderboard at the end of a round. Where they are is for you to find.",
+    prs: [671],
+    adrs: [313, 232],
+  },
+  {
     version: '1.392.0',
     date: '2026-12-23',
     title: 'The hidden games, mended and redrawn',

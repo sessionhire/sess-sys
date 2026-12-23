@@ -42,6 +42,7 @@ const opened = async (page: Page, name: string) => {
 }
 
 test('each game opens from its hiding place, and from its name in search', async ({ page, request }) => {
+  test.setTimeout(120_000)
   const run = Math.random().toString(36).replace(/[^a-z]/g, '').slice(0, 6).padEnd(6, 'x')
   const model = (key: string, name: string, more: Record<string, unknown>) =>
     ['model.create', { id: `${key}-${run}`, name: `${name} ${run}`, tracking: 'bulk', isCase: false, valueCents: null, notes: '', ...more }] as [string, Record<string, unknown>]
@@ -130,7 +131,7 @@ test('each game opens from its hiding place, and from its name in search', async
   // Trophies lists what this device has found, and how many there are. (Follow spot's own place is the signed-in name on You, which this open copy doesn't have: search found it.)
   await page.goto('/#me/trophies')
   const shelf = page.locator('section', { has: page.getByRole('heading', { name: 'Hidden games' }) })
-  await expect(shelf.locator('.trophy-count')).toHaveText('11 of 11')
+  await expect(shelf.locator('.trophy-count')).toHaveText(`11 of ${GAMES.length}`)
   await expect(shelf.getByRole('link')).toHaveCount(11)
   await shelf.getByRole('link', { name: 'Focus' }).click()
   await opened(page, 'Focus')
@@ -145,8 +146,52 @@ test('each game opens from its hiding place, and from its name in search', async
   await expect(page).toHaveURL(/#me\/trophies$/)
 })
 
+test('the five more open from theirs (ADR 0313)', async ({ page, request }) => {
+  test.setTimeout(90_000)
+  const run = Math.random().toString(36).replace(/[^a-z]/g, '').slice(0, 6).padEnd(6, 'x')
+  await push(request, `more-games-${run}`, [
+    ['model.create', { id: `xlr-${run}`, name: `XLR cable ${run}`, tracking: 'bulk', isCase: false, valueCents: null, notes: '', department: 'audio', category: 'Cable', lengthM: 10 }],
+    ['place.upsert', { id: `bay-${run}`, name: `Bay ${run}`, notes: '' }],
+    ['venue.upsert', { id: `hall-${run}`, name: `Hall ${run}`, address: '', notes: '' }],
+  ])
+  // The mark at the top left, held: Get to the gig; a plain press still goes Home.
+  await page.goto('/#stock/vehicles')
+  await hold(page, page.locator('a.home-link'))
+  await opened(page, 'Get to the gig')
+  await page.goBack()
+  await expect(page).toHaveURL(/#stock\/vehicles$/)
+  await page.locator('a.home-link').click()
+  await expect(page).toHaveURL(/#home$/)
+  // You: "Dark or light" held is Night drive, and the version pressed five times is Cable run, as a cable's length is.
+  await page.goto('/#me')
+  await hold(page, page.getByRole('heading', { name: 'Dark or light' }))
+  await opened(page, 'Night drive')
+  await page.goto('/#me')
+  await taps(page, page.locator('[data-egg-taps="run"]'))
+  await opened(page, 'Cable run')
+  await page.goto(`/#stock/product/xlr-${run}`)
+  await taps(page, page.locator('.length-fact b'))
+  await opened(page, 'Cable run')
+  await page.goto(`/#jobs/venues/hall-${run}/map`)
+  await taps(page, page.getByRole('heading', { name: 'On the map' }))
+  await opened(page, 'Night drive')
+  await page.goto(`/#stock/place/bay-${run}`)
+  await taps(page, page.getByRole('heading', { name: 'Here', exact: true }))
+  await opened(page, 'Forklift')
+  await page.goto('/#stock/testing')
+  await taps(page, page.getByRole('heading', { name: 'Inspections due' }))
+  await opened(page, 'Fly the rig')
+  await page.goto('/#home')
+  await page.keyboard.press('Control+k')
+  await page.getByRole('combobox', { name: 'Search' }).fill('motor')
+  await page.getByRole('option', { name: /Fly the rig/ }).click()
+  await opened(page, 'Fly the rig')
+  await page.goto('/#me/trophies')
+  await expect(page.locator('.trophy-count').filter({ hasText: `5 of ${GAMES.length}` })).toBeVisible()
+})
+
 test('every game plays on a phone without a fault', async ({ browser }) => {
-  test.setTimeout(180_000)
+  test.setTimeout(240_000)
   const context = await browser.newContext({ viewport: phoneSize, hasTouch: true })
   const page = await context.newPage()
   const faults: string[] = []
@@ -246,6 +291,11 @@ test('a freelancer’s own page hides one too: their name, five times, and Back 
   await expect(page.getByRole('navigation', { name: 'Areas' })).toHaveCount(0)
   await page.getByRole('button', { name: 'Start' }).click()
   await expect(page.locator('.game')).toHaveAttribute('data-phase', /play/, { timeout: 5000 })
+  await page.getByRole('button', { name: 'Back' }).click()
+  await expect(page).toHaveURL(new RegExp(`${link}$`))
+  // The line under their name hides another.
+  await taps(page, page.getByText('This page is just for you.'))
+  await opened(page, 'Get to the gig')
   await page.getByRole('button', { name: 'Back' }).click()
   await expect(page).toHaveURL(new RegExp(`${link}$`))
   // Any other address of the app still asks for the sign-in.

@@ -769,19 +769,24 @@ function earlierLine(j: PageData['jobs'][number], how: string, today: string): s
 
 /**
  * The freelancer's own page hides one of the games (ADR 0232): their name in the greeting, pressed five times within
- * two and a half seconds, opens Follow spot in the app, which plays it without a sign-in. Nothing on the page says so.
+ * two and a half seconds, opens Follow spot in the app, which plays it without a sign-in; the line under it opens Get to
+ * the gig the same way (ADR 0313). Nothing on the page says so.
  * Named by its hash in the page's policy (app.ts), so it is kept exactly as it is here.
  */
 export const EGG_SCRIPT = `
     (function () {
-      var el = document.querySelector('header.top h1'), at = []
-      if (!el) return
-      el.addEventListener('click', function () {
-        var now = Date.now()
-        at = at.filter(function (t) { return now - t < 2500 })
-        at.push(now)
-        if (at.length >= 5) { at = []; location.href = '/#play/spot' }
-      })
+      function hide(where, game) {
+        var el = document.querySelector(where), at = []
+        if (!el) return
+        el.addEventListener('click', function () {
+          var now = Date.now()
+          at = at.filter(function (t) { return now - t < 2500 })
+          at.push(now)
+          if (at.length >= 5) { at = []; location.href = '/#play/' + game }
+        })
+      }
+      hide('header.top h1', 'spot')
+      hide('header.top small', 'gig')
     })()
     `
 

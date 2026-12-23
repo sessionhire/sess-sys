@@ -6,6 +6,7 @@ import { useView } from '../view.ts'
 import { createRunner, type Ended, type MakeGame, type Phase, type Runner } from './engine.ts'
 import { GAMES_A } from './games-a.ts'
 import { GAMES_B } from './games-b.ts'
+import { GAMES_C } from './games-c.ts'
 import { cameFrom } from './secrets.ts'
 import { bestOf, keepBest, keepSound, soundKept, useBest } from './store.ts'
 import './games.css'
@@ -16,7 +17,7 @@ import './games.css'
  * app was put away mid-round, and after it (the score, how it reads, Play again, and the game's leaderboard, ADR
  * 0237). It covers the screen while it's open, places and all, as a game should have the whole phone.
  */
-const MAKERS: Record<string, MakeGame> = { ...GAMES_A, ...GAMES_B }
+const MAKERS: Record<string, MakeGame> = { ...GAMES_A, ...GAMES_B, ...GAMES_C }
 
 /** Back to where the game was opened from, when that was in the app; otherwise to Trophies, where the found ones are. */
 const landedOnAGame = location.hash.startsWith('#play/')

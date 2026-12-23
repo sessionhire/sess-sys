@@ -48,9 +48,11 @@ export function VenueMapCard({ venue }: { venue: VenueView }) {
   if (placing) return <PlacePin venue={venue} onDone={() => setPlacing(false)} />
   return (
     <section className="card" aria-labelledby="venue-map">
-      <Heading icon="venue" id="venue-map">
-        On the map
-      </Heading>
+      <div data-egg-taps="drive">
+        <Heading icon="venue" id="venue-map">
+          On the map
+        </Heading>
+      </div>
       {pin ? (
         <>
           <LazyMap marks={[markOf({ ...venue, pin })]} label={`Map of ${venue.name}`} />

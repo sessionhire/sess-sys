@@ -131,7 +131,7 @@ export function Top({
           {seenAs ? (
             <Mark />
           ) : (
-            <a className="home-link" href="#home" aria-label="Session Hire: Home">
+            <a className="home-link" data-egg-hold="gig" href="#home" aria-label="Session Hire: Home">
               <Mark />
             </a>
           )}
