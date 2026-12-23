@@ -51,11 +51,11 @@ export function lineMark(l: QuoteLine): string {
         ]
       : []),
   ]
-  return hash(JSON.stringify(fields))
+  return shortHash(JSON.stringify(fields))
 }
 
 /** A short, steady hash (cyrb53): enough to tell a changed line from one that isn't, and small to send. */
-function hash(s: string): string {
+export function shortHash(s: string): string {
   let h1 = 0xdeadbeef
   let h2 = 0x41c6ce57
   for (let i = 0; i < s.length; i++) {

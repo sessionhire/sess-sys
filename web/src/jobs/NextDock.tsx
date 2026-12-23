@@ -217,6 +217,14 @@ export function NextDock({
         press = sending
         break
       }
+      // The job has moved since the version with the client went (ADR 0307): it's amended, or left as it is, before the client is
+      // rung for an answer to the wrong days, sent the same quote again, or taken at their word on it.
+      const at = access.can('money') ? view.money.currentOf(job.id) : undefined
+      if (at?.moved && !at.moved.stands) {
+        if (quoteHere) return rest(`The job has moved since version ${at.version} went to the client: amend the quote below, or leave it as is.`, answers)
+        press = { label: 'Check quote: job has moved', onPress: () => onPart('quote') }
+        break
+      }
       // The quote's email bounced (ADR 0172): no answer will come to an email that never arrived, so putting the address right
       // and sending it again comes first, until something goes after it.
       const current = access.can('money') && !yes ? view.money.currentOf(job.id) : undefined

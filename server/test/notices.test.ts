@@ -1,4 +1,4 @@
-import { NOTICE_ENTITIES, type NoticesPage, type Person } from '@sh/shared'
+import { jobMark, NOTICE_ENTITIES, quotedJob, type NoticesPage, type Person } from '@sh/shared'
 import { describe, expect, it } from 'vitest'
 import { handOffs, readNotices } from '../src/notices.ts'
 import { IPHONE, onLink, server, staff, WINDOWS } from './people.ts'
@@ -205,6 +205,15 @@ describe('notifications', () => {
     expect(told.map((n) => [n.forYou, n.why, n.about])).toEqual([['Accepted online: Autumn Gala, by Niamh Walsh. Confirm the job.', 'turn', { entity: 'project', id: 'j5' }]])
     expect((await notices(aoife)).notices.some((n) => n.forYou?.startsWith('Accepted online'))).toBe(false)
     expect(NOTICE_ENTITIES).toContain('quote')
+
+    // The job is longer than the one they said yes to: the quote comes first, until the office says it stands (ADR 0307).
+    const says = async () => (await notices(colly)).notices.find((n) => n.forYou?.startsWith('Accepted online'))?.forYou
+    const longer = { start: '2031-03-04', end: '2031-03-06' }
+    expect((await colly.send('phase.update', { id: 'show5', ...longer } as never)).status).toBe('applied')
+    expect(await says()).toBe('Accepted online: Autumn Gala, by Niamh Walsh. The job has moved since that quote went, so check it before you confirm the job.')
+    const mark = jobMark(quotedJob({ name: 'Autumn Gala', phases: [{ id: 'show5', ...longer }] }))
+    expect((await colly.send('quote.stands', { id: 'q5', for: mark } as never)).status).toBe('applied')
+    expect(await says()).toBe('Accepted online: Autumn Gala, by Niamh Walsh. Confirm the job.')
   })
 
   it("tells someone a job's stage is theirs now, once per hand-over, and when it's taken off them, never whoever gave it (Colly, 9 December 2026)", async () => {

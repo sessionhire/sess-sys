@@ -23,6 +23,7 @@ import {
   parseEuro,
   pctWord,
   plural,
+  movedLines,
   quotesToFollow,
   quoteWantedBy,
   standing,
@@ -157,7 +158,7 @@ export function MoneyScreen({ view, part = 'month' }: { view: View; part?: Money
 const ago = (days: number) => (days === 0 ? 'today' : days === 1 ? 'yesterday' : `${days} days ago`)
 
 /** One quote waiting on the office: the job, what's waiting and for how long, and what it comes to. */
-function FollowRow({ f, what, chase, late, when, children }: { f: QuoteToFollow; what: string; chase?: boolean; late?: boolean; when?: string; children?: ReactNode }) {
+function FollowRow({ f, what, chase, late, when, moved = [], children }: { f: QuoteToFollow; what: string; chase?: boolean; late?: boolean; when?: string; /** What of the job has moved since, each in words (ADR 0307). */ moved?: readonly string[]; children?: ReactNode }) {
   return (
     <li className="row">
       <div>
@@ -170,6 +171,12 @@ function FollowRow({ f, what, chase, late, when, children }: { f: QuoteToFollow;
             {when === '' ? '' : ` ${when ?? ago(f.days)}`}
             {chase ? ': worth a call' : ''}
           </span>
+          {moved.map((words) => (
+            <Fragment key={words}>
+              <br />
+              {words}
+            </Fragment>
+          ))}
           {/* Its prices held until a day that has passed (research/quoting.md, feature 4): a new version, or a word with the client that they stand. */}
           {f.ranOut && (
             <>
@@ -186,15 +193,15 @@ function FollowRow({ f, what, chase, late, when, children }: { f: QuoteToFollow;
 
 /**
  * To follow up (ADR 0081), at the top of Quotes (ADR 0088, at first on Money): a new one in a few words, and every quote
- * waiting on the office, the longest waiting first: answered but the job not yet in step, sent with no answer (a call
- * after a week), and drafts not sent; and the jobs that ended with nothing to say they were billed, a quote or none
+ * waiting on the office, the longest waiting first: answered but the job not yet in step, gone out for a job that has moved
+ * since (ADR 0307), sent with no answer (a call after a week), and drafts not sent; and the jobs that ended with nothing to say they were billed, a quote or none
  * (ADR 0306). Nothing here is sent to anyone: the office rings or emails the client themselves.
  */
 export function ToFollowUp({ view }: { view: View }) {
   const today = useToday()
   const f = quotesToFollow(view.money, today, quoteWantedBy(view))
   const toBill = useToBill(view)
-  const none = f.drafts.length + f.overDrafts.length + f.waiting.length + f.passed.length + f.outOfStep.length + toBill.rows.length === 0
+  const none = f.drafts.length + f.overDrafts.length + f.waiting.length + f.passed.length + f.outOfStep.length + f.moved.length + toBill.rows.length === 0
   // Who a row's Confirm the job or Mark the job lost told, above the list, as the row goes with the press (ADR 0168).
   const [share, setShare] = useState<Share>()
   return (
@@ -250,6 +257,21 @@ function QuoteGroups({ f, chaseOnly, lapsed = 0, billing }: { f: ReturnType<type
                   <FollowRow key={x.quote.id} f={x} what={x.want === 'confirmed' ? 'Accepted' : 'Turned down'}>
                     <InStep job={x.job} want={x.want} compact />
                   </FollowRow>
+                ))}
+              </ul>
+            )}
+          </ShowAll>
+        </div>
+      )}
+      {/* The client has other days, or another venue, than the job (ADR 0307): amended or left as it is before they're rung. */}
+      {f.moved.length > 0 && (
+        <div className="follow-group">
+          <h3 className="group">{listHeading(STANDING_HEADINGS['quotes-moved'], f.moved.length)}</h3>
+          <ShowAll items={f.moved} limit={FOLLOW_SHOWN} what="quotes" name={`${chaseOnly ? 'chase' : 'follow'} moved`}>
+            {(shown) => (
+              <ul className="plain">
+                {shown.map((x) => (
+                  <FollowRow key={x.quote.id} f={x} what={x.quote.status === 'accepted' ? 'Accepted' : 'Sent'} moved={movedLines(x.quote, today)} />
                 ))}
               </ul>
             )}
@@ -336,7 +358,7 @@ function QuoteGroups({ f, chaseOnly, lapsed = 0, billing }: { f: ReturnType<type
 
 /**
  * On Notifications, for the office and directors (ADR 0081): only the quotes that need doing something about, a
- * client to ring and jobs to put in step. Worked out on this device, so it shows without signal.
+ * client to ring, jobs to put in step and quotes whose job has moved. Worked out on this device, so it shows without signal.
  */
 export function QuotesToChase({ view }: { view: View }) {
   const today = useToday()
@@ -344,14 +366,15 @@ export function QuotesToChase({ view }: { view: View }) {
   // Who a row's Confirm the job told, kept once the list has nothing left in it (ADR 0168).
   const [share, setShare] = useState<Share>()
   const panel = share && <SharePanelFor share={share} onClose={() => setShare(undefined)} />
-  if (f.chase.length + f.outOfStep.length === 0) return panel ?? null
+  if (f.chase.length + f.outOfStep.length + f.moved.length === 0) return panel ?? null
   return (
     <>
       {panel}
       <section className="card quotes-to-follow" aria-label="Quotes to follow up">
         <Heading icon="document">Quotes to follow up</Heading>
         <p className="hint">
-          Sent over a week ago with no answer, or answered with the job not yet in step. The app contacts nobody: ring or email the client yourself.
+          Sent over a week ago with no answer, answered with the job not yet in step, or for a job that has moved since. The app contacts nobody: ring or email
+          the client yourself.
           Every job's quote is on its Quote tab; Jobs finds them by Filter › Quote.
         </p>
         <TellHere.Provider value={setShare}>

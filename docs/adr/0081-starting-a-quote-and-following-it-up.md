@@ -1,7 +1,8 @@
 # ADR 0081: Starting a quote and following it up
 
 - **Status:** accepted; amended by [ADR 0306](0306-a-job-that-ended-is-asked-about-until-its-billed.md) (To follow up also
-  lists the jobs that ended and aren't billed)
+  lists the jobs that ended and aren't billed) and [ADR 0307](0307-a-quote-keeps-the-job-it-went-for.md) (and the
+  quotes whose job has moved since they went)
 - **Date:** 27 October 2026
 - **Asked for by:** Colly, 23 October 2026 ("Consider the users to aim for
   ease of use, clarity and excellent UX"), part 1b of the quoting plan.

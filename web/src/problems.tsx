@@ -234,6 +234,8 @@ function describer(view: View): (m: Mutation) => string {
         return `Drop the changes in ${quote(a.id)}`
       case 'quote.shows':
         return `Choose what the client sees on ${quote(a.id)}`
+      case 'quote.stands':
+        return a.for ? `Say ${quote(a.id)} stands as it was sent` : `Take back that ${quote(a.id)} stands as it was sent`
       case 'quote.answer':
         return a.answer === 'none' ? `Take back the answer on ${quote(a.id)}` : `Record the client's answer on ${quote(a.id)}`
       case 'quote.invoiced':

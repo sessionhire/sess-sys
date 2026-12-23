@@ -74,6 +74,12 @@ async function everythingWaiting() {
     m('quote.save', { id: 'q6', projectId: 'yes', lines: [{ id: 'l6', kind: 'kit', what: 'XLR 10 m', ref: 'xlr', group: 'Audio', qty: 6, days: 1, unitCents: 500, vat: '23' }], discountPct: 0, notes: '' }),
     m('quote.sent', { id: 'q6', on: day(-6) }),
     m('quote.answer', { id: 'q6', answer: 'accepted', on: day(-2) }),
+    // A quote sent two days ago for a day in six weeks, and the job made two days long since (ADR 0307).
+    m('project.create', { id: 'fair', name: 'Spring Book Fair', clientId: 'bw', venueId: null, status: 'quoted', notes: '' }),
+    m('phase.add', { id: 'fair-show', projectId: 'fair', name: 'Show', start: day(40), end: day(40), venueId: null, notes: '' }),
+    m('quote.save', { id: 'q7', projectId: 'fair', lines: [{ id: 'l7', kind: 'kit', what: 'XLR 10 m', ref: 'xlr', group: 'Audio', qty: 6, days: 1, unitCents: 500, vat: '23' }], discountPct: 0, notes: '' }),
+    m('quote.sent', { id: 'q7', on: day(-2) }),
+    m('phase.update', { id: 'fair-show', end: day(41) }),
     // The Apply page turned on, and someone has applied.
     m('applications.use', { on: true })
   )
@@ -141,9 +147,12 @@ describe('how things stand', () => {
     // To follow up lists it, and the application nobody has read; neither is a department's.
     expect(lists['quotes-answered'].map((q) => [q.job.id, q.days])).toEqual([['yes', 2]])
     expect(lists['quotes-answered'].map((q) => q.quote.id)).toEqual(quotesToFollow(view.money, today).outOfStep.map((q) => q.quote.id))
+    // And the quote whose job has moved since it went, as To follow up lists it.
+    expect(lists['quotes-moved'].map((q) => [q.job.id, q.days])).toEqual([['fair', 2]])
+    expect(lists['quotes-moved'].map((q) => q.quote.id)).toEqual(quotesToFollow(view.money, today).moved.map((q) => q.quote.id))
     expect(lists.applications.map((a) => a.name)).toEqual(['Fionn Walsh'])
     const audioOnly = standing(view, today, { department: 'Audio' })
-    expect([audioOnly['quotes-answered'].length, audioOnly.applications.length]).toEqual([0, 0])
+    expect([audioOnly['quotes-answered'].length, audioOnly['quotes-moved'].length, audioOnly.applications.length]).toEqual([0, 0, 0])
   })
 
   it('is the list the screen it opens shows, where that screen reads a rule of its own', async () => {

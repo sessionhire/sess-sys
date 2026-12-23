@@ -1,4 +1,4 @@
-import { dayLabel, irishToday, newId, type CommandInput, type CommandName, type HistoryPage, type Mutation, type QuoteEmail, type QuoteEmailPrefill } from '@sh/shared'
+import { dayLabel, irishToday, newId, spanLabel, type CommandInput, type CommandName, type HistoryPage, type Mutation, type Quote, type QuoteEmail, type QuoteEmailPrefill } from '@sh/shared'
 import { describe, expect, it } from 'vitest'
 import { GMAIL_READ_SCOPE, GMAIL_SEND_SCOPE, Gmail } from '../src/assistant/gmail.ts'
 import { seal } from '../src/calendar/crypto.ts'
@@ -207,6 +207,32 @@ describe('sending a quote to the client by email (ADR 0101)', () => {
     expect((await s.adam.history()).entries.map((e) => e.what)).toContain('Emailed version 1 of the quote for Liffey Brands Launch to the client again')
     // Sent again from the box that showed the number 1115, after a quote elsewhere could have taken it: the number stands.
     expect((await s.prefill()).json()).toMatchObject({ number: 1115, subject: 'Quote 1115 from Session Hire: Liffey Brands Launch' })
+  })
+
+  it('goes again for the job as it was first sent, to the client it went to at the address they have now (ADR 0307)', async () => {
+    const s = await setup()
+    await s.send(m('quoting.email', { on: true }))
+    await s.connect([GMAIL_READ_SCOPE, GMAIL_SEND_SCOPE])
+    const went = (await s.prefill()).json() as QuoteEmailPrefill
+    const when = spanLabel({ start: `${year}-03-04`, end: `${year}-03-05` })
+    expect(went.message).toContain(`Please find our quote for Liffey Brands Launch on ${when} attached`)
+    expect((await s.post({ to: went.to, subject: went.subject, message: went.message })).statusCode).toBe(200)
+
+    // The job is longer, renamed and someone else's since; the client it was for has a new address.
+    await s.send(
+      m('phase.update', { id: 'show', start: `${year}-03-04`, end: `${year}-03-08` } as never),
+      m('client.upsert', { id: 'agency', name: 'Tolka Agency', contacts: [{ name: 'Orla Fay', role: '', email: 'orla@example.com', phone: null }], notes: '' }),
+      m('client.upsert', { id: 'liffey', name: 'Liffey Brands', contacts: [{ name: 'Ruairí Kelly', role: 'Producer', email: 'ruairi.kelly@example.com', phone: null }], notes: '', address: '14 Ormond Quay\nDublin 7' }),
+      m('project.update', { id: 'launch', name: 'Agency Launch', clientId: 'agency' })
+    )
+    const again = (await s.prefill()).json() as QuoteEmailPrefill
+    expect(again).toMatchObject({ to: ['ruairi.kelly@example.com'], subject: went.subject, fileName: went.fileName })
+    expect(again.message).toContain(`Please find our quote for Liffey Brands Launch on ${when} attached`)
+    expect((await s.post({ to: again.to, subject: again.subject, message: again.message })).statusCode).toBe(200)
+    const [mail] = [readMail(s.gmail.sent[1]!.raw)]
+    expect(mail.parts[1]!.head).toContain('filename="Quote 1115 - Liffey Brands Launch.pdf"')
+    expect(inner(mail.parts[0]!)[1]!.body.toString('utf8')).toContain(when)
+    expect((await s.adam.record<Quote>('quote', 'q1')).forJob).toMatchObject({ name: 'Liffey Brands Launch', client: { id: 'liffey' }, phases: [{ id: 'show', start: `${year}-03-04`, end: `${year}-03-05` }] })
   })
 
   it('sends nothing until it is turned on and the mailbox is connected with sending allowed, and says why', async () => {

@@ -5,6 +5,7 @@ import { DEPARTMENTS, marginTargetPct, type Department } from './stock.ts'
 import { needs, type CertificateKind } from './crew-certificates.ts'
 import type { JobBilling } from './billing.ts'
 import type { DamageCharge, DamageStatement } from './damage.ts'
+import type { QuotedJob } from './quoted-job.ts'
 
 /**
  * Light finance (ADR 0042): a price list, quotes built from a job's kit and
@@ -380,6 +381,17 @@ export interface Quote {
    * 2026). Left out, on a version from before it, is the lines and their prices, as it was sent.
    */
   clientShows?: ClientShows
+  /**
+   * The job this version is for (ADR 0307): while it's a draft, as the job was when its lines last had the job's days; once
+   * it has gone, as the job was then, which is what the client is shown of it whatever the job does after. Given by the
+   * server. Left out on a version that went before it was kept, which reads the job as it is.
+   */
+  forJob?: QuotedJob
+  /**
+   * The job has moved since this version went, and the office said it stands as it is all the same (ADR 0307): for which job,
+   * by its mark (`jobMark`), so it's asked again if the job moves again, and when and who said it.
+   */
+  stands?: { for: string; at: string; by: string | null } | null
 }
 
 /** What a quote shows the client of its lines (ADR 0295), least first. */
@@ -810,6 +822,11 @@ export const quoteCommandSchemas = {
    * the client has is the quote again. The office's, as making it was; a job's only quote is an admin's to delete.
    */
   'quote.drop': z.object({ id }),
+  /**
+   * The job has moved since a version went, and the version stands as it is (ADR 0307): for the job by its mark, as the
+   * person saw it, or null to take that back.
+   */
+  'quote.stands': z.object({ id, for: z.string().min(1).max(20).nullable() }),
   /** The invoice for an accepted quote, written outside the app: the day and its number, or null to take it back. */
   'quote.invoiced': z.object({ id, on: day.nullable(), ref: text(60, 'The invoice number') }),
   /** The day an invoiced quote was paid, or null to take it back. */
@@ -1227,9 +1244,9 @@ export interface JobChanges {
 
 /**
  * How a quote's lines stand against the job's kit and crew now, matched by
- * the kit line or crew call each was built from. Only how many is compared:
- * the days and prices on a quote are the office's to change, and a job's
- * dates moving says nothing about what the client is charged for.
+ * the kit line or crew call each was built from. Only how many is compared
+ * here: which lines still have the days the job had is `linesBehind`'s
+ * (ADR 0307), and the prices on a quote are the office's to change.
  *
  * Kit put on the job from the quote (ADR 0102) wasn't built into a line, so
  * a product the quote already has, on a line of its own or in one of its

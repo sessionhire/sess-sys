@@ -13,6 +13,7 @@ import { checkLabel } from '../vehicles.ts'
 import type { View } from './client-types.ts'
 import type { PersonView } from './crew-view.ts'
 import type { JobView } from './jobs-view.ts'
+import { movedLines } from './money-view.ts'
 import { addDays, mondayOf } from './plan.ts'
 import { standing, STANDING_HEADINGS } from './standing.ts'
 import type { StepView } from './steps-view.ts'
@@ -381,6 +382,24 @@ export function todoRows(view: View, today: string, { me, can, dismissed = false
         why: jobWhen(jm.job, today),
         href: `#jobs/${encodeURIComponent(jm.job.id)}/quote`,
         job: jm.job,
+        neededBy: today,
+      })
+    }
+    // The job has moved since its quote went (ADR 0307): amended, or left as it is. Not said again of one the client asked to
+    // change, just above: the version that answers them is for the job as it is. Its id says what it moved to, so that one
+    // dismissed or given to someone is that move, and the job moving again is a new task.
+    for (const { job, quote } of lists['quotes-moved']) {
+      if (quote.changesAsked && quote.status === 'sent') continue
+      add({
+        id: `moved.${taskIdPart(job.id)}.${taskIdPart(quote.moved!.mark)}`,
+        time: 'amend',
+        from: 'auto',
+        about: 'jobs',
+        title: `Check the quote for ${job.name}: the job has moved`,
+        line: movedLines(quote, today).join('. '),
+        why: jobWhen(job, today),
+        href: `#jobs/${encodeURIComponent(job.id)}/quote`,
+        job,
         neededBy: today,
       })
     }

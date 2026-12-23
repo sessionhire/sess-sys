@@ -1008,6 +1008,7 @@ export function describe(command: string, a: Data, look: Look, left?: Data, from
     case 'quote.delete':
     case 'quote.drop':
     case 'quote.shows':
+    case 'quote.stands':
     case QUOTE_PUT_BACK_ACTION: {
       const q = look('quote', a.id)
       const version = typeof q?.version === 'number' ? `version ${q.version} of ` : ''
@@ -1019,6 +1020,8 @@ export function describe(command: string, a: Data, look: Look, left?: Data, from
       if (command === 'quote.drop') return `Discarded ${of} before it was sent`
       if (command === 'quote.shows')
         return `Chose that ${of} shows the client ${a.shows === 'totals' ? 'each group’s total only' : a.shows === 'lines' ? 'its lines without their price each' : 'its lines and their prices'}`
+      // The job moved after it went, and it stands all the same (ADR 0307).
+      if (command === 'quote.stands') return a.for === null ? `Took back that ${of} stands as it was sent` : `Said ${of} stands as it was sent, though the job has moved since`
       if (command === QUOTE_PUT_BACK_ACTION) return `Put back ${of}, deleted before`
       if (command === 'quote.sent') return `Marked ${of} as sent to the client${on}`
       if (command === 'quote.answer')

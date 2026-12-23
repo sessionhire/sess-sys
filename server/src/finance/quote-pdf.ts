@@ -29,19 +29,16 @@ import {
   RATE_UNIT,
   spanLabel,
   hireWhen,
-  type HireTerms,
-  type ProjectKind,
   validUntil,
   VAT_LABELS,
   venueLabel,
-  type Client,
   type LineKind,
+  type PrintedJob,
   type Quote,
   type QuoteLine,
   type QuoteSettings,
   type QuoteTotals,
   type Setting,
-  type Venue,
 } from '@sh/shared'
 
 /**
@@ -66,7 +63,7 @@ import {
 export interface Sheet {
   q: Quote
   totals: QuoteTotals
-  job: { name: string; span: { start: string; end: string } | undefined; venue: Pick<Venue, 'name' | 'address'> | undefined; client: Client | undefined; kind?: ProjectKind; hire?: HireTerms | null }
+  job: PrintedJob
   /** Admin's office details: the address, phone, email and VAT number printed along the foot. */
   office: Setting | undefined
   quoting: Pick<QuoteSettings, 'terms' | 'bank'>

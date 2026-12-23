@@ -270,6 +270,7 @@ export const COMMAND_NEEDS: Record<CommandName, Ability> = {
   // Dropping an amendment never sent is the office's (ADR 0173): the version the client has stays, so nothing they saw goes.
   'quote.drop': 'money',
   'quote.shows': 'money',
+  'quote.stands': 'money',
   'quote.invoiced': 'money',
   'quote.paid': 'money',
   'quoting.update': 'money',

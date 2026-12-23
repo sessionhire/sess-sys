@@ -144,6 +144,11 @@ export interface Standing {
    * follow up lists them.
    */
   'quotes-answered': QuoteToFollow[]
+  /**
+   * Quotes with the client, or said yes to, whose job has moved since: other days, another venue or client (ADR 0307). To
+   * amend or to leave as they are, the soonest job first, as Money › To follow up lists them.
+   */
+  'quotes-moved': QuoteToFollow[]
   /** Applications from the Apply page nobody has taken on or turned down (gap 4), for whoever is sent them; never a department's. */
   applications: View['applications']['all']
 }
@@ -180,6 +185,7 @@ export const STANDING_HEADINGS = {
   'quotes-due': 'Wanted today',
   'not-billed': 'Ended, not billed',
   'quotes-answered': 'Answered: put the job in step',
+  'quotes-moved': 'Moved since quoted',
   applications: 'To read',
 } as const satisfies Record<StandingKey, string | undefined>
 
@@ -265,6 +271,7 @@ export function standing(view: View, today: string, { me, department }: Standing
     'quotes-due': () => (department ? [] : quotesToFollow(view.money, today, quoteWantedBy(view)).due),
     'not-billed': () => (department ? [] : jobsToBill(view, today)),
     'quotes-answered': () => (department ? [] : quotesToFollow(view.money, today).outOfStep),
+    'quotes-moved': () => (department ? [] : quotesToFollow(view.money, today).moved),
     applications: () => (department || !readsApplications(view.reading) ? [] : view.applications.all),
   }
   const kept: Partial<Standing> = {}

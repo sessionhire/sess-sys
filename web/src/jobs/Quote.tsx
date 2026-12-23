@@ -3,16 +3,17 @@ import {
   clientShowsOf,
   bouncedEmail,
   acceptPath,
-  changesFromJob,
-  inRacks,
   dayLabel,
   daysWord,
   reducedCharge,
   linesFor,
   MAX_LINES,
   money,
+  moveWords,
+  jobMoves,
   newId,
   pctWord,
+  printedJob,
   QUOTE_STATUS_LABELS,
   type JobView,
   type QuoteLine,
@@ -43,10 +44,10 @@ import { MarginWords } from './QuoteLine.tsx'
 import { Lines, QuoteSheet, QuoteSheetPage, Totals } from './QuoteSheet.tsx'
 import { BillingCard } from './Billing.tsx'
 import { InCurrentRms, NewVersion, nextRecord, Records } from './QuoteRecords.tsx'
+import { SinceSent } from './QuoteMoved.tsx'
 import { Draft } from './QuoteDraft.tsx'
 import { FromPastGig } from './PastJobs.tsx'
 import { addKitFromQuote, kitToAdd } from './Kit.tsx'
-import { NewOnJob, pickFirst } from './QuoteAdd.tsx'
 import { DeleteQuote } from './QuoteDelete.tsx'
 import { PastDebriefsList } from './Debrief.tsx'
 import { Emails, SendQuote } from './QuoteEmail.tsx'
@@ -143,14 +144,19 @@ export function QuotePart({ view, job }: { view: View; job: JobView }) {
   // crew, the kit, the pick) holds the one red, and the invoice and payment records wait plain until the work is done.
   const jobNext = view.steps.of(job.id)?.current
   const onTheJob = !!jobNext && jobNext.key !== 'quote' && jobNext.key !== 'confirmed'
-  const toSend = !!q && q.status === 'sent' && q.id === current?.id && q.sentOn === today && !q.emails.length && !byEmail && !printed.has(q.id)
+  // The job has moved since the version that counts went (ADR 0307): amending it, or leaving it as it is, comes before anything to
+  // record or send, as each of those would be of the job as it was.
+  const moved = !!current?.moved && !current.moved.stands
+  const toSend = !moved && !!q && q.status === 'sent' && q.id === current?.id && q.sentOn === today && !q.emails.length && !byEmail && !printed.has(q.id)
   const billing = m.billing(job, today)
   const next = current ? nextRecord(current, job, billing) : undefined
-  const recording = !toSend && next !== undefined && !(onTheJob && (next === 'invoice' || next === 'paid'))
+  const recording = !moved && !toSend && next !== undefined && !(onTheJob && (next === 'invoice' || next === 'paid'))
   // Sending and printing take the red only when nothing else holds it: not a record to make, nor the job's own Next.
-  const plainSend = recording || onTheJob
+  const plainSend = moved || recording || onTheJob
   shownId.current = q?.id
-  fileName.current = q ? `${q.number && q.status !== 'draft' && !q.numberPending ? `Quote ${q.number}` : 'Draft quote'} - ${job.name}` : ''
+  // Printed for the job it went for, once it has gone (ADR 0307), as the PDF and the client's page are.
+  const printedFor = q && q.status !== 'draft' && q.forJob ? printedJob(q.forJob) : job
+  fileName.current = q ? `${q.number && q.status !== 'draft' && !q.numberPending ? `Quote ${q.number}` : 'Draft quote'} - ${printedFor.name}` : ''
 
   return (
     // Under the job's own head, Next and stage line (ADR 0140, part 4): the version's own card says which it is and where it stands.
@@ -174,7 +180,10 @@ export function QuotePart({ view, job }: { view: View; job: JobView }) {
       {/* Over with nothing to say it was billed (ADR 0306): first, whichever version is picked, as it's of the job. */}
       <BillingCard job={job} view={view} />
 
-      {q && <SinceBefore q={q} versions={versions} />}
+      {/* What the job has done since the version that counts went: above it, as it's what to do about it. */}
+      {q?.latest && q.id === current?.id && !settled && <SinceSent q={q} view={view} plain={onTheJob} onMade={setPicked} />}
+
+      {q && <SinceBefore q={q} versions={versions} view={view} />}
 
       {/* What crews said last time at this venue or for this client (ADR 0257, step 2), while the quote is being made. */}
       {(!q || q.status === 'draft') && <LastTimeHere view={view} job={job} />}
@@ -214,7 +223,7 @@ export function QuotePart({ view, job }: { view: View; job: JobView }) {
             ) : (
               <div className="actions">
                 {byEmail && q.latest && (
-                  <button type="button" className={(plainSend || q.emails.length) && !bounced ? undefined : 'primary'} onClick={() => setComposing(q.id)}>
+                  <button type="button" className={(plainSend || q.emails.length) && !(bounced && !moved) ? undefined : 'primary'} onClick={() => setComposing(q.id)}>
                     {bounced ? 'Fix address and resend' : q.emails.length ? 'Send again' : 'Email quote'}
                   </button>
                 )}
@@ -226,8 +235,7 @@ export function QuotePart({ view, job }: { view: View; job: JobView }) {
             )}
             {settled && q.latest && <p className="hint">It's invoiced, so it can't be amended.</p>}
           </section>
-          {q.latest && q.id === current?.id && !settled && <SinceSent q={q} view={view} onMade={setPicked} />}
-          {q.id === current?.id && <Records q={q} job={job} billing={billing} canEmail={byEmail} quiet={toSend || (onTheJob && (next === 'invoice' || next === 'paid'))} />}
+          {q.id === current?.id && <Records q={q} job={job} billing={billing} canEmail={byEmail} quiet={toSend || moved || (onTheJob && (next === 'invoice' || next === 'paid'))} />}
         </>
       )}
 
@@ -241,61 +249,11 @@ export function QuotePart({ view, job }: { view: View; job: JobView }) {
         createPortal(
           <div className="print-sheet quote-sheet">
             <QuoteSheetPage q={q} />
-            <QuoteSheet q={q} job={job} office={view.office} quoting={m.quoting} />
+            <QuoteSheet q={q} job={printedFor} office={view.office} quoting={m.quoting} />
           </div>,
           document.body
         )}
     </div>
-  )
-}
-
-/**
- * Work added to the job after its quote went (user flows of 13 November 2026, finding 2): only a draft said the job had changed
- * since it was built, so kit or crew put on after sending, or after the client's yes, was on nobody's quote. The version with the
- * client says what's new, gone or changed on the job since, with Amend quote, whose draft takes the changes in one press.
- */
-function SinceSent({ q, view, onMade }: { q: QuoteView; view: View; onMade: (id: string) => void }) {
-  const m = view.money
-  const source = m.sourceOf(q.projectId)
-  const racked = inRacks(q.lines)
-  const packaged = new Set(q.lines.flatMap((l) => (l.packageId ? (m.package(l.packageId)?.items ?? []).map((i) => i.modelId) : [])))
-  let n = 0
-  const { added, gone, changed } = changesFromJob(
-    q.lines.filter((l) => !racked.has(l)),
-    source.kit,
-    source.crew,
-    { product: m.productPrice, role: m.rolePrice, rate: m.productRate },
-    () => `since-${n++}`,
-    packaged
-  )
-  if (added.length + gone.length + changed.length === 0) return null
-  const yes = q.status === 'accepted'
-  return (
-    <section className="job-changes attention" aria-label="The job has changed since the quote went">
-      <p>
-        <b>
-          {yes
-            ? `The job has changed since the client said yes to version ${q.version}: this isn't on the quote they accepted.`
-            : `The job has changed since version ${q.version} went to the client.`}
-        </b>
-      </p>
-      <ul>
-        {pickFirst(added, source.kit).map((l) => (
-          <NewOnJob key={l.id} line={l} kit={source.kit} />
-        ))}
-        {changed.map((c) => (
-          <li key={c.line.id}>
-            {c.line.what}: {c.qty} on the job, {c.line.qty} on the quote
-          </li>
-        ))}
-        {gone.map((l) => (
-          <li key={l.id}>No longer on the job: {l.what}</li>
-        ))}
-      </ul>
-      <div className="actions">
-        <NewVersion q={q} onMade={onMade} />
-      </div>
-    </section>
   )
 }
 
@@ -361,13 +319,17 @@ function ClientLink({ q, on }: { q: QuoteView; on: boolean }) {
 }
 
 /** What changed since the version before (ADR 0084), so the office can tell the client in a sentence. */
-function SinceBefore({ q, versions }: { q: QuoteView; versions: QuoteView[] }) {
+function SinceBefore({ q, versions, view }: { q: QuoteView; versions: QuoteView[]; view: View }) {
+  const today = useToday()
   const before = versions.find((v) => v.version < q.version)
   if (!before) return null
   const c = versionChanges(before, q)
+  // The job each is for (ADR 0307): a draft's is the job as it is, which is how it would go.
+  const forJob = q.status === 'draft' ? view.money.jobNow(q.projectId, q.forName) : q.forJob
+  const moved = before.forJob && forJob ? moveWords(jobMoves(before, before.forJob, forJob), before.forJob, forJob, today) : []
   const gross = q.totals.gross - before.totals.gross
   const terms = (l: QuoteLine) => (l.per === 'once' ? `${l.qty} at ${money(l.unitCents)} once` : `${l.qty} for ${daysWord(l.days)} at ${money(l.unitCents)} a day`)
-  const none = c.added.length + c.removed.length + c.changed.length === 0 && !c.discount && !c.agreed
+  const none = moved.length + c.added.length + c.removed.length + c.changed.length === 0 && !c.discount && !c.agreed
   return (
     <section className="card version-changes" aria-label={`What changed since version ${before.version}`}>
       <h2>What changed since version {before.version}</h2>
@@ -376,6 +338,11 @@ function SinceBefore({ q, versions }: { q: QuoteView; versions: QuoteView[] }) {
       ) : (
         <>
           <ul>
+            {moved.map((w) => (
+              <li key={w.kind}>
+                {w.label}: {w.now}, was {w.was}
+              </li>
+            ))}
             {c.added.map((l) => (
               <li key={l.id}>
                 Added {l.what}: {terms(l)}

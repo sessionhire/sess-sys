@@ -1,4 +1,4 @@
-import { addDays, irishToday, newId, type CommandInput, type CommandName, type HistoryPage, type Mutation, type Quote, type QuoteLine } from '@sh/shared'
+import { addDays, irishToday, jobMark, newId, quotedJob, spanLabel, type CommandInput, type CommandName, type HistoryPage, type Mutation, type Quote, type QuoteLine } from '@sh/shared'
 import type { FastifyInstance } from 'fastify'
 import { afterEach, describe, expect, it } from 'vitest'
 import { buildApp } from '../src/app.ts'
@@ -184,6 +184,35 @@ describe("a quote's own link for the client (ADR 0121)", () => {
     const lapsed = (await quote('v3')).acceptToken!
     expect((await app.inject({ url: `/q/${lapsed}` })).body).toContain('The prices on this quote held until')
     expect((await accept(lapsed, { name: 'Aoife Byrne', agree: 'yes' })).statusCode).toBe(409)
+  })
+
+  it('stays for the days and venue it went with when the job moves after, to read and to accept, and the next version goes for the new ones (ADR 0307)', async () => {
+    const { app, quote, accept } = await sent()
+    await ok(app, m('quoting.online', { on: true }), m('venue.upsert', { id: 'hall', name: 'Harbour Hall', address: '', notes: '' }))
+    const [went, grown] = [spanLabel({ start: day(20), end: day(21) }), spanLabel({ start: day(20), end: day(24) })]
+    const old = (await quote('v1')).acceptToken!
+    await ok(app, m('phase.update', { id: 'show', start: day(20), end: day(24) }), m('project.update', { id: 'gala', name: 'Winter Gala', venueId: 'hall' }))
+    const page = (await app.inject({ url: `/q/${old}` })).body
+    expect(page).toContain(`<dd>${went}</dd>`)
+    for (const since of [grown, 'Harbour Hall', 'Winter Gala']) expect(page).not.toContain(since)
+    expect((await accept(old, { name: 'Aoife Byrne', agree: 'yes' })).statusCode).toBe(303)
+    expect((await app.inject({ url: `/q/${old}` })).body).toContain(`<dd>${went}</dd>`)
+
+    // The office says that version stands: who by isn't known with sign-in off, but when is, and it's taken back the same way.
+    const now = jobMark(quotedJob({ name: 'Winter Gala', phases: [{ id: 'show', start: day(20), end: day(24) }], venue: { id: 'hall', name: 'Harbour Hall', address: '' }, client: { id: 'bw', name: 'Brightwater Events', contacts: [] } }))
+    await ok(app, m('quote.stands', { id: 'v1', for: now }))
+    expect((await quote('v1')).stands).toEqual({ for: now, at: expect.any(String), by: null })
+    await ok(app, m('quote.stands', { id: 'v1', for: null }))
+    expect((await quote('v1')).stands).toBeUndefined()
+
+    // Amended: the draft is held to the days its lines came with until they're the job's, and goes to the client for the job as it is.
+    await ok(app, m('quote.save', { id: 'v2', projectId: 'gala', lines: [line({ id: 'l2' })], discountPct: 0, notes: '' }))
+    expect((await quote('v2')).forJob!.phases).toEqual([{ id: 'show', start: day(20), end: day(21) }])
+    const early = await app.inject({ method: 'POST', url: '/api/sync/push', payload: { clientId: 'office', mutations: [m('quote.stands', { id: 'v2', for: now })] } })
+    expect(early.json().results[0]).toMatchObject({ status: 'rejected', reason: { code: 'conflict' } })
+    await ok(app, m('quote.save', { id: 'v2', projectId: 'gala', lines: [line({ id: 'l2', days: 5 })], discountPct: 0, notes: '' }), m('quote.sent', { id: 'v2', on: today }))
+    const next = (await app.inject({ url: `/q/${(await quote('v2')).acceptToken!}` })).body
+    for (const words of ['Winter Gala', `${grown} · Harbour Hall`]) expect(next).toContain(words)
   })
 
   it('takes nothing once its job is cancelled or lost, and says the job isn’t going ahead; back on, it takes a yes again (user flows of 24 November 2026, gap 3)', async () => {

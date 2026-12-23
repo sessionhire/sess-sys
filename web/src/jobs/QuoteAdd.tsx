@@ -1,5 +1,5 @@
-import { lineCents, money, type JobChanges, type LineExtra, RATE_UNIT, type Package, FUEL_PRICE_FRESH_DAYS, type Extras, VEHICLE_KIND_LABELS, type Delivery, type JobView, type DeliveryBy, DELIVERY_BY, DELIVERY_BY_LABELS, DELIVERY_GROUP, type DeliveryTrips, DELIVERY_TRIPS, DELIVERY_TRIPS_LABELS, DELIVERY_OFTEN_LABELS, FLAT_FEE, type KitToQuote, type QuoteLine, ADDED_AT_PICK, notChargedNote, plural } from '@sh/shared'
-import { useId, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { lineCents, money, behindRows, withDaysOf, type LineBehind, type JobChanges, type LineExtra, RATE_UNIT, type Package, FUEL_PRICE_FRESH_DAYS, type Extras, VEHICLE_KIND_LABELS, type Delivery, type JobView, type DeliveryBy, DELIVERY_BY, DELIVERY_BY_LABELS, DELIVERY_GROUP, type DeliveryTrips, DELIVERY_TRIPS, DELIVERY_TRIPS_LABELS, DELIVERY_OFTEN_LABELS, FLAT_FEE, type KitToQuote, type QuoteLine, ADDED_AT_PICK, notChargedNote, plural } from '@sh/shared'
+import { useId, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
 import { AdminWords } from '../AdminWords.tsx'
 import { Refusal, useAct } from '../act.tsx'
 import { useAccess } from '../role.ts'
@@ -559,38 +559,61 @@ export function MoreCrewCard({ more, quoteId, onTake }: { more: JobChanges['chan
 /** Crew lines the quote charges for more of than the job's call asks for. */
 export const moreOnQuote = (changed: JobChanges['changed']) => changed.filter((c) => c.line.kind === 'crew' && c.line.ref && c.line.qty > c.qty)
 
-export function JobChangesCard({ changes, quoteId, onTake, kit = [] }: { changes: JobChanges; quoteId: string; onTake: (next: (ls: LineDraft[]) => LineDraft[]) => void; kit?: readonly KitToQuote[] }) {
-  const more = moreOnQuote(changes.changed)
+/**
+ * What has changed on the job since a draft was built: kit and crew put on it, changed and gone, and the lines that still have the
+ * days it had (ADR 0307). For the card that offers them to the quote, and for the check before it goes. "Leave as is" is this
+ * device's, until what's changed changes again.
+ */
+export function useJobChanged(quoteId: string, all: JobChanges, days: { behind: readonly LineBehind[]; byHand: number }) {
+  const more = moreOnQuote(all.changed)
+  const changes = { ...all, changed: all.changed.filter((c) => !more.includes(c)) }
+  const print = JSON.stringify([
+    changes.added.map((l) => l.ref),
+    changes.gone.map((l) => l.id),
+    changes.changed.map((c) => [c.line.id, c.qty]),
+    // Only when there are some, so a card left as it is before it said anything of the days stays left.
+    ...(days.behind.length ? [days.behind.map((b) => [b.line.id, b.now])] : []),
+  ])
+  const [left, leaveAs] = useLeft(`sh.quoteLeft.${quoteId}`)
+  return { more, changes, ...days, left: left === print, leave: () => leaveAs(print) }
+}
+export type JobChanged = ReturnType<typeof useJobChanged>
+
+export function JobChangesCard({ since, quoteId, onTake, kit = [], at }: { since: JobChanged; quoteId: string; onTake: (next: (ls: LineDraft[]) => LineDraft[]) => void; kit?: readonly KitToQuote[]; /** Where the check before the quote goes leads to. */ at?: RefObject<HTMLElement | null> }) {
   return (
     <>
-      <MoreCrewCard more={more} quoteId={quoteId} onTake={onTake} />
-      <JobChangedCard changes={{ ...changes, changed: changes.changed.filter((c) => !more.includes(c)) }} quoteId={quoteId} onTake={onTake} kit={kit} />
+      <MoreCrewCard more={since.more} quoteId={quoteId} onTake={onTake} />
+      <JobChangedCard since={since} onTake={onTake} kit={kit} {...(at ? { at } : {})} />
     </>
   )
 }
 
-function JobChangedCard({ changes, quoteId, onTake, kit }: { changes: JobChanges; quoteId: string; onTake: (next: (ls: LineDraft[]) => LineDraft[]) => void; kit: readonly KitToQuote[] }) {
-  const { added, gone, changed } = changes
-  const print = JSON.stringify([added.map((l) => l.ref), gone.map((l) => l.id), changed.map((c) => [c.line.id, c.qty])])
-  const [left, leaveAs] = useLeft(`sh.quoteLeft.${quoteId}`)
-  if (added.length + gone.length + changed.length === 0 || left === print) return null
+function JobChangedCard({ since, onTake, kit, at }: { since: JobChanged; onTake: (next: (ls: LineDraft[]) => LineDraft[]) => void; kit: readonly KitToQuote[]; at?: RefObject<HTMLElement | null> }) {
+  const { added, gone, changed } = since.changes
+  const { behind, byHand } = since
+  if (added.length + gone.length + changed.length + behind.length === 0 || since.left) return null
   const take = () =>
     onTake((ls) => [
       ...ls
         .filter((l) => !gone.some((g) => g.id === l.id))
         .map((l) => {
           const c = changed.find((x) => x.line.id === l.id)
-          return c ? { ...l, qty: String(c.qty) } : l
+          const b = behind.find((x) => x.line.id === l.id)
+          // Charged by its own rule (ADR 0085) for the days the job has now.
+          const now = b && withDaysOf(b.line, b.now)
+          return { ...l, ...(c ? { qty: String(c.qty) } : {}), ...(now ? { days: String(now.days), out: String(now.out ?? now.days) } : {}) }
         }),
       ...added.map(toDraft),
     ])
-  const leave = () => leaveAs(print)
   return (
-    <section className="job-changes attention" aria-label="The job has changed">
+    <section ref={at} className="job-changes attention" aria-label="The job has changed">
       <p>
         <b>The job has changed since this quote was built.</b>
       </p>
       <ul>
+        {behindRows(behind).map((r) => (
+          <li key={r.key}>{r.words}</li>
+        ))}
         {pickFirst(added, kit).map((l) => (
           <NewOnJob key={l.id} line={l} kit={kit} />
         ))}
@@ -603,11 +626,14 @@ function JobChangedCard({ changes, quoteId, onTake, kit }: { changes: JobChanges
           <li key={l.id}>No longer on the job: {l.what}</li>
         ))}
       </ul>
+      {behind.length > 0 && byHand > 0 && (
+        <p className="hint">{byHand === 1 ? '1 line has days of its own, and stays as it is.' : `${byHand} lines have days of their own, and stay as they are.`}</p>
+      )}
       <div className="actions">
         <button type="button" className="primary" onClick={take}>
           Update the quote
         </button>
-        <button type="button" className="link quiet" onClick={leave}>
+        <button type="button" className="link quiet" onClick={since.leave}>
           Leave as is
         </button>
       </div>

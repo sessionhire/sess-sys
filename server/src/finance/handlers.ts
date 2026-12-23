@@ -1,5 +1,5 @@
 import { roleHasDefaults, tidyDepartment, tidyNeeds, gradeRatesWith } from '@sh/shared'
-import { deleteTyped, deleteWord, FIRST_CLIENT_SHOWS, mergeDraft, PRODUCT_RULE, QUOTE_SETTINGS_ID, rmsPricePlan, rmsPriceWrites, roleKey, type CommandArgs, type PriceHere, type Quote, type RateRule, type RmsProductPrice } from '@sh/shared'
+import { deleteTyped, deleteWord, FIRST_CLIENT_SHOWS, jobForDraft, mergeDraft, PRODUCT_RULE, QUOTE_SETTINGS_ID, rmsPricePlan, rmsPriceWrites, roleKey, type CommandArgs, type PriceHere, type Quote, type RateRule, type RmsProductPrice } from '@sh/shared'
 import { emit, emitRemoved, Refused, type Ctx } from '../kernel.ts'
 import { getTimesheet } from '../crew/timesheets.ts'
 import { getClient, getProject } from '../projects/store.ts'
@@ -8,6 +8,7 @@ import { getFault } from '../stock/faults.ts'
 import { emailsOf, getClientDiscount, getCostPaid, getDamageCharge, getDamageStatement, getJobBilling, getPackage, getProductPrice, getQuote, getQuoteEmail, getQuoteSettings, getRolePrice, highestNumber, isDeleted, newAcceptToken, quotesOf, versionsEver } from './store.ts'
 import { giveQuotingToWhoStartedIt } from '../steps/handlers.ts'
 import { jobAgain } from './hold.ts'
+import { keepJob, quotedJobNow } from './quoted.ts'
 
 /**
  * Light finance (ADR 0042). The rules, wherever a change comes from:
@@ -27,7 +28,7 @@ import { jobAgain } from './hold.ts'
  * Sending the same change twice, as a phone may, changes nothing.
  */
 
-type FinanceCommand = 'quote.save' | 'quote.sent' | 'quote.shows' | 'quote.delete' | 'quote.drop' | 'quoting.update' | 'quoting.travel' | 'quoting.email' | 'quoting.quoteCc' | 'quoting.online' | 'quoting.ownKit' | 'quoting.marginTarget' | 'quoting.delivery' | 'quoting.reducedDays' | 'quote.answer' | 'quote.invoiced' | 'quote.paid' | 'price.product' | 'price.rulesFromRms' | 'price.fromRms' | 'package.save' | 'package.remove' | 'price.role' | 'role.defaults' | 'price.client' | 'cost.paid' | 'damage.charge' | 'damage.vat' | 'damage.sentOtherwise' | 'quoting.damageEmail' | 'billing.said'
+type FinanceCommand = 'quote.save' | 'quote.sent' | 'quote.shows' | 'quote.stands' | 'quote.delete' | 'quote.drop' | 'quoting.update' | 'quoting.travel' | 'quoting.email' | 'quoting.quoteCc' | 'quoting.online' | 'quoting.ownKit' | 'quoting.marginTarget' | 'quoting.delivery' | 'quoting.reducedDays' | 'quote.answer' | 'quote.invoiced' | 'quote.paid' | 'price.product' | 'price.rulesFromRms' | 'price.fromRms' | 'package.save' | 'package.remove' | 'price.role' | 'role.defaults' | 'price.client' | 'cost.paid' | 'damage.charge' | 'damage.vat' | 'damage.sentOtherwise' | 'quoting.damageEmail' | 'billing.said'
 type Handler<N extends FinanceCommand> = (ctx: Ctx, args: CommandArgs<N>) => Promise<void>
 
 /** A quote to the devices, and its job when that changes how long the job's quote holds (ADR 0194). */
@@ -41,6 +42,21 @@ async function quoteFor(ctx: Ctx, id: string): Promise<Quote> {
   const q = await getQuote(ctx.tx, id, true)
   if (!q) throw new Refused({ code: 'not-found', message: 'That quote is no longer here.' })
   return q
+}
+
+/**
+ * The job a draft's lines are for (ADR 0307): the job as it is, unless some of them still have the days it had, when it stays
+ * as it was, so the office is told on every device. `was`: the draft's until now, or the version's it's a copy of.
+ */
+async function draftIsFor(ctx: Ctx, q: Pick<Quote, 'id' | 'projectId' | 'lines' | 'forName'>, was: Quote['forJob']) {
+  const now = await quotedJobNow(ctx.tx, q.projectId, q.forName)
+  if (now) await keepJob(ctx.tx, q.id, jobForDraft(q.lines, was, now))
+}
+
+/** A version keeps the job as it goes to the client (ADR 0307), whatever the job does after. */
+async function goesFor(ctx: Ctx, q: Quote) {
+  const now = await quotedJobNow(ctx.tx, q.projectId, q.forName)
+  if (now) await keepJob(ctx.tx, q.id, now)
 }
 
 /** Version 2 has been replaced by version 3: the client's answer, the invoice and the payment go on the one that counts. */
@@ -113,6 +129,7 @@ export const financeHandlers: { [N in FinanceCommand]: Handler<N> } = {
       if (a.deliveryTrips !== undefined) await ctx.tx.query('UPDATE quotes SET delivery_trips = $2 WHERE id = $1', [a.id, a.deliveryTrips])
       if (a.deliveryEachDay !== undefined) await ctx.tx.query('UPDATE quotes SET delivery_each_day = $2 WHERE id = $1', [a.id, a.deliveryEachDay])
       if (a.forName !== undefined) await ctx.tx.query('UPDATE quotes SET for_name = $2 WHERE id = $1', [a.id, a.forName.trim()])
+      await draftIsFor(ctx, { ...a, forName: a.forName ?? was.forName }, was.forJob)
       return emitQuote(ctx, a.id)
     }
     const versions = await quotesOf(ctx.tx, a.projectId)
@@ -157,6 +174,8 @@ export const financeHandlers: { [N in FinanceCommand]: Handler<N> } = {
         before?.clientShows ?? FIRST_CLIENT_SHOWS,
       ]
     )
+    // Amended from a version the job has moved under, its lines have that version's days until they're put right.
+    await draftIsFor(ctx, { ...a, forName: a.forName ?? before?.forName }, before?.forJob)
     await emitQuote(ctx, a.id)
     // A job's first quote: whoever starts writing it has the Quoting stage, if nobody does yet.
     if (top === 0) await giveQuotingToWhoStartedIt(ctx, a.projectId)
@@ -168,6 +187,7 @@ export const financeHandlers: { [N in FinanceCommand]: Handler<N> } = {
     if (q.lines.length === 0) throw new Refused({ code: 'invalid', message: 'This quote has no lines yet. Add what it is for first.' })
     // A version made before the client's link (ADR 0121), or by a way in that doesn't give one, gets its key as it goes.
     await ctx.tx.query(`UPDATE quotes SET status = 'sent', sent_on = $2, accept_token = coalesce(accept_token, $3) WHERE id = $1`, [a.id, a.on, newAcceptToken()])
+    await goesFor(ctx, q)
     await numberIt(ctx, q)
     await emitQuote(ctx, a.id)
   },
@@ -178,6 +198,19 @@ export const financeHandlers: { [N in FinanceCommand]: Handler<N> } = {
     if (q.status !== 'draft') throw new Refused({ code: 'conflict', message: `Version ${q.version} has gone to the client, so it shows what it went with.` })
     if (q.clientShows === a.shows) return
     await ctx.tx.query('UPDATE quotes SET client_shows = $2 WHERE id = $1', [a.id, a.shows])
+    await emitQuote(ctx, a.id)
+  },
+
+  /** The job has moved since a version went, and the version stands as it is (ADR 0307), for the job by its mark; or that's taken back. */
+  async 'quote.stands'(ctx, a) {
+    const q = await quoteFor(ctx, a.id)
+    if (q.status === 'draft') throw new Refused({ code: 'conflict', message: `Version ${q.version} hasn't gone to the client yet, so it can still be changed to match the job.` })
+    if ((q.stands?.for ?? null) === a.for) return
+    await ctx.tx.query('UPDATE quotes SET stands_for = $2::text, stands_at = CASE WHEN $2::text IS NULL THEN NULL ELSE now() END, stands_by = $3 WHERE id = $1', [
+      a.id,
+      a.for,
+      a.for === null ? null : (ctx.user?.id ?? null),
+    ])
     await emitQuote(ctx, a.id)
   },
 
@@ -308,8 +341,11 @@ export const financeHandlers: { [N in FinanceCommand]: Handler<N> } = {
       why,
       note,
     ])
-    // Answered straight from a draft, it went to the client all the same, so it's numbered as if marked sent.
-    if (q.status === 'draft') await numberIt(ctx, q)
+    // Answered straight from a draft, it went to the client all the same, so it keeps the job and is numbered as if marked sent.
+    if (q.status === 'draft') {
+      await goesFor(ctx, q)
+      await numberIt(ctx, q)
+    }
     await emitQuote(ctx, a.id)
   },
 
