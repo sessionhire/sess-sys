@@ -33,6 +33,7 @@ import { useAccess } from '../role.ts'
 import { PaymentCard } from './PaymentCard.tsx'
 import { IdentityCard } from './IdentityCard.tsx'
 import { SignOutEverywhere } from './SignOutEverywhere.tsx'
+import { CrewSignedIn } from './CrewSignedIn.tsx'
 import { client } from '../sync.ts'
 import { CREW, PEOPLE } from '../Up.tsx'
 import { useToday } from '../view.ts'
@@ -135,6 +136,7 @@ export function PersonScreen({
             <PaymentCard person={person} />
             <IdentityCard person={person} />
             <SignOutEverywhere person={person} />
+            <CrewSignedIn person={person} on={view.office.crewSignIn} />
           </>
         )}
         {part === 'documents' && (
@@ -678,7 +680,9 @@ function TheirLink({ person, own }: { person: PersonView; own: boolean }) {
             void run(() => client.mutate('person.newLink', { id: person.id }))
           }}
           onNo={() => setRelinking(false)}
-        />
+        >
+          {person.kind === 'freelancer' && "Wherever they've signed in with a code, they're signed out too."}
+        </Confirm>
       )}
       <Refusal error={error} />
     </section>

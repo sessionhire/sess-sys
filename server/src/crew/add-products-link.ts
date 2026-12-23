@@ -29,7 +29,7 @@ import type { DocumentFiles } from '../documents/files.ts'
 import { NotAForm, readForm } from '../documents/form.ts'
 import type { Who } from '../documents/actions.ts'
 import { addProductPhoto, putProductPhoto } from '../documents/photos.ts'
-import { publicOrigin } from '../http.ts'
+import { ownPagePath, publicOrigin } from '../http.ts'
 import { Refused } from '../kernel.ts'
 import { reportError } from '../monitoring.ts'
 import { officeFor } from '../office/store.ts'
@@ -93,7 +93,7 @@ export function draftFromForm(form: { get(name: string): string | null }): Produ
 
 export function registerAddProductsLink(app: FastifyInstance, { db, files, assistant, onChange }: { db: Db; files: DocumentFiles; assistant: Assistant; onChange: () => void }) {
   const noStore = (reply: FastifyReply) => reply.header('cache-control', 'no-store').header('x-robots-tag', 'noindex')
-  const base = (req: FastifyRequest, token: string) => `${publicOrigin(req)}/f/${token}`
+  const base = (req: FastifyRequest, token: string) => `${publicOrigin(req)}${ownPagePath(req, token)}`
   const held = new Map<string, { personId: string; photos: Buffer[]; draft?: ProductDraft; until: number }>()
   /** Photos read as several things (ADR 0219): what Claude read of each, by the list's id, for the hour. */
   const groups = new Map<string, { personId: string; items: PhotoItem[]; drafts: ProductDraft[]; until: number }>()

@@ -7,10 +7,10 @@ import { CSS, fieldError, h, invalid, officeBlock } from './page.ts'
  * your link?". Plain HTML with ordinary forms, as their page is (ADR 0002).
  */
 
-const head = (title: string, heading: string, small?: string) => `<!doctype html><html lang="en-IE"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+export const pageHead = (title: string, heading: string, small?: string) => `<!doctype html><html lang="en-IE"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex"><title>${h(title)}</title><style>${CSS}</style></head>
 <body><main><header class="top"><span class="mark">${LOGO_SVG}</span><div><b>Session Hire</b><h1>${heading}</h1>${small ? `<small>${small}</small>` : ''}</div></header>`
-const foot = '</main></body></html>'
+export const pageFoot = '</main></body></html>'
 
 /** Where the check stands on this phone. */
 export type PhoneCheck =
@@ -56,13 +56,13 @@ const SAID: Record<PhoneCheck, string> = {
  */
 export function renderCheckPhone(d: { name: string; base: string; email: string | null; canSend: boolean; state: PhoneCheck; office?: OfficeDetails | null }): string {
   const first = h(firstName({ name: d.name }))
-  const top = head('Check this phone', `Is this you, ${first}?`, `${first}'s page`)
+  const top = pageHead('Check this phone', `Is this you, ${first}?`, `${first}'s page`)
   const intro = `<p>This link has been opened on another phone before. To keep your offers and details safe, we check each new phone once. After that, this phone is remembered.</p>`
   if (!d.email || !d.canSend)
     return `${top}${intro}
-<p class="flash warn">We can't send you a code just now. Ring the office and ask for a new link: a new link opens on the first phone that uses it.</p>${officeBlock(d.office)}${foot}`
+<p class="flash warn">We can't send you a code just now. Ring the office and ask for a new link: a new link opens on the first phone that uses it.</p>${officeBlock(d.office)}${pageFoot}`
   // Locked for the day: nothing to press that would work, so only what happened and who to ring.
-  if (d.state === 'locked') return `${top}${intro}${SAID.locked}${officeBlock(d.office)}${foot}`
+  if (d.state === 'locked') return `${top}${intro}${SAID.locked}${officeBlock(d.office)}${pageFoot}`
   const codeSent = d.state !== 'ask' && d.state !== 'expired' && d.state !== 'not-sent'
   const enter = `<form method="post" action="${h(d.base)}/code">
   <div class="field"><label for="code">The code from the email</label>
@@ -75,7 +75,7 @@ export function renderCheckPhone(d: { name: string; base: string; email: string 
   return `${top}${intro}${SAID[d.state]}
 <p>${codeSent ? "We've emailed" : "We'll email"} a six-digit code to <b>${h(maskEmail(d.email))}</b>, the address the office has for you. It works for 15 minutes.</p>
 ${d.state === 'capped' ? enter : codeSent ? `${enter}${send(true)}` : send(false)}
-<p class="small">Not your address any more? Ring the office to change it.</p>${officeBlock(d.office)}${foot}`
+<p class="small">Not your address any more? Ring the office to change it.</p>${officeBlock(d.office)}${pageFoot}`
 }
 
 /** Where "Lost your link?" stands. */
@@ -88,19 +88,19 @@ export type LostState = 'ask' | 'sent' | 'off' | 'not-an-email'
 export function renderLost(d: { state: LostState; office?: OfficeDetails | null; typed?: string }): string {
   const title = 'Lost your link?'
   if (d.state === 'off')
-    return `${head(title, title)}
-<p>Ask the office to send it to you again. Staff sign in to the app with their Session Hire Google account instead.</p>${officeBlock(d.office)}${foot}`
+    return `${pageHead(title, title)}
+<p>Ask the office to send it to you again. Staff sign in to the app with their Session Hire Google account instead.</p>${officeBlock(d.office)}${pageFoot}`
   if (d.state === 'sent')
-    return `${head(title, 'Check your email')}
+    return `${pageHead(title, 'Check your email')}
 <p class="flash ok" role="status">If that's the address the office has for you, your link is on its way. It can take a minute; check your spam folder too.</p>
-<p>Nothing come through? Ring the office and they'll send it.</p>${officeBlock(d.office)}${foot}`
+<p>Nothing come through? Ring the office and they'll send it.</p>${officeBlock(d.office)}${pageFoot}`
   const wrong = d.state === 'not-an-email'
-  return `${head(title, title)}
+  return `${pageHead(title, title)}
 <p>Put in the email address the office has for you and we'll send your link to it. Staff sign in to the app with their Session Hire Google account instead.</p>
 <form method="post" action="/link">
   <div class="field"><label for="email">Your email</label>
     <input type="email" id="email" name="email" autocomplete="email" maxlength="200" required value="${h(d.typed ?? '')}"${wrong ? `${invalid('email-error')} autofocus` : ''}></div>
   ${wrong ? fieldError('email-error', "That doesn't look like an email address.") : ''}
   <button class="yes">Send me my link</button>
-</form>${officeBlock(d.office)}${foot}`
+</form>${officeBlock(d.office)}${pageFoot}`
 }

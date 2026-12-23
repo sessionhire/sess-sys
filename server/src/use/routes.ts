@@ -43,7 +43,7 @@ function serverPage(route: string | undefined): 'link' | 'client' | 'public' | u
   if (!route) return undefined
   if (route.startsWith('/f/:token')) return /calendar\.ics$|data\.json$|\/documents|\/photos\/|\/code/.test(route) ? undefined : 'link'
   if (route.startsWith('/q/:token')) return 'client'
-  if (route === '/join' || route === '/join/thanks' || route === '/privacy' || route === '/link') return 'public'
+  if (route === '/join' || route === '/join/thanks' || route === '/privacy' || route === '/link' || route === '/signin') return 'public'
   return undefined
 }
 

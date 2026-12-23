@@ -66,7 +66,7 @@ ${part(
   'What we keep',
   list([
     `<b>If you apply to join our crew:</b> your name, email, mobile, what you do, your day rate, whether you're a sole trader or have a company, where you're based, what you tell us about your experience and, if you give them, your ${numbers}.`,
-    `<b>If you're on our crew list:</b> the same and, once you or we have added them, your photo, home address, who to ring in an emergency, what you can't eat, passport number and date of birth, and documents such as certificates. Then the work we offer you and your answers, the days you're booked and can't work, your hours on site, your timesheets, what you write to us about a job, the messages the app sends you, and our own notes on working with you.`,
+    `<b>If you're on our crew list:</b> the same and, once you or we have added them, your photo, home address, who to ring in an emergency, what you can't eat, passport number and date of birth, and documents such as certificates. If you sign in to your page with a code, the phones and computers you signed in on. Then the work we offer you and your answers, the days you're booked and can't work, your hours on site, your timesheets, what you write to us about a job, the messages the app sends you, and our own notes on working with you.`,
     "<b>If you share your own calendar with us:</b> when you're busy, never what you're doing.",
     `<b>If you sign in to our app:</b> your name, email, picture and account number from your Google account and nothing else from it, the phones and computers you signed in on, your leave, and each change you make, with your name on it.${
       f.screens ? ' We record which kinds of screen you open, to see what gets used; only our directors can see whose they were.' : ''

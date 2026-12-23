@@ -63,7 +63,7 @@ export const PERSON_MOVED: readonly string[] = [
   ...MOVED.flatMap((p) => p.columns.map((c) => `${p.table}.${c}`)),
   ...['offers', 'whatsapp_messages', 'calendar_guests', 'own_calendars', 'leave_allowances', 'purchase_votes', 'payment_details', 'identity_details'].map((t) => `${t}.person_id`),
   'debriefs.by_person',
-  ...['link_devices', 'link_code_events', 'link_codes', 'link_lost'].map((t) => `${t}.person_id`),
+  ...['link_devices', 'link_code_events', 'link_codes', 'link_lost', 'crew_sessions', 'crew_sign_in_codes'].map((t) => `${t}.person_id`),
 ]
 /** The ones left as they are, and why. */
 export const PERSON_LEFT: Readonly<Record<string, string>> = {
@@ -231,7 +231,9 @@ async function movePhones(ctx: Ctx, into: Person, from: readonly Person[]) {
   for (const table of ['link_devices', 'link_code_events'])
     for (const p of from)
       await ctx.tx.query(`UPDATE ${table} SET person_id = $1, link_hash = $2 WHERE person_id = $3 AND link_hash = $4`, [into.id, linkHash(into.linkToken), p.id, linkHash(p.linkToken)])
-  for (const table of ['link_devices', 'link_code_events', 'link_codes', 'link_lost'])
+  // Signed in with a code (ADR 0312), they stay so, as the one person, whose page has the address they used.
+  await ctx.tx.query('UPDATE crew_sessions SET person_id = $1 WHERE person_id = ANY($2::text[])', [into.id, from.map((p) => p.id)])
+  for (const table of ['link_devices', 'link_code_events', 'link_codes', 'link_lost', 'crew_sign_in_codes'])
     await ctx.tx.query(`DELETE FROM ${table} WHERE person_id = ANY($1::text[])`, [from.map((p) => p.id)])
 }
 

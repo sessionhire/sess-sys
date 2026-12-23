@@ -150,10 +150,12 @@ export const PERSON_PARTS: Readonly<Record<string, Part>> = {
   },
   // The phones their link remembers, and what it has emailed them (ADR 0114): never what opens it.
   phonesYourLinkKnows: { from: ['link_devices.person_id'], read: `SELECT device, created_at AS first, used_at AS last FROM link_devices WHERE person_id = $1 ORDER BY created_at, id` },
+  whereYouAreSignedIn: { from: ['crew_sessions.person_id'], read: `SELECT email, device, created_at AS since, last_seen_at AS last FROM crew_sessions WHERE person_id = $1 ORDER BY created_at, id` },
   codesForYourLink: {
-    from: ['link_code_events.person_id', 'link_codes.person_id', 'link_lost.person_id'],
+    from: ['link_code_events.person_id', 'link_codes.person_id', 'link_lost.person_id', 'crew_sign_in_codes.person_id'],
     read: `SELECT CASE kind WHEN 'sent' THEN 'a code emailed' WHEN 'wrong' THEN 'a wrong code typed' ELSE 'the link emailed' END AS what, at FROM link_code_events WHERE person_id = $1
            UNION ALL SELECT 'a code not used yet', sent_at FROM link_codes WHERE person_id = $1
+           UNION ALL SELECT 'a code to sign in, not used yet', sent_at FROM crew_sign_in_codes WHERE person_id = $1
            UNION ALL SELECT 'the link last asked for', sent_at FROM link_lost WHERE person_id = $1 ORDER BY at, what`,
   },
   changesFromYourLink: {

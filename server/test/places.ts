@@ -112,6 +112,8 @@ export const everythingOf = (gone: string): Kept[] => [
   ['link_code_events', { person_id: gone, link_hash: linkHash('gone-link'), kind: 'sent' }],
   ['link_codes', { person_id: gone, link_hash: linkHash('gone-link'), code_hash: 'c', expires_at: AT }],
   ['link_lost', { person_id: gone, sent_at: AT }],
+  ['crew_sessions', { id: 'signed-in', person_id: gone, email: 'b@example.com', expires_at: '2032-01-01T00:00:00.000Z' }],
+  ['crew_sign_in_codes', { person_id: gone, email: 'b@example.com', code_hash: 'c', expires_at: AT }],
   // Lists of people inside a setting, which no column names: who is copied in on every quote email, and whose working day differs.
   ['quote_settings', { id: QUOTE_SETTINGS_ID, quote_cc: `{${gone},aoife}` }, 'quoteSettings'],
   ['settings', { id: TODO_SETTING_ID, work_day: JSON.stringify({ minutes: 480, people: { [gone]: 240 } }) }, 'setting'],
