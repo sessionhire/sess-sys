@@ -276,6 +276,7 @@ const ABOUT: Record<string, string> = {
   damage_charges: "What a damage statement's line asks the client for, by the fault it's for: what it costs to replace, an amount in cents, or nothing.",
   damage_emails: "Each damage and loss statement emailed to a client from the operations mailbox: the job, when, who sent it, from and to which addresses, the subject and message, what it asked for in all, and whether with VAT. The PDF that went is left out.",
   damage_statements: "Whether a job's damage statement adds VAT to its charges, when it was last emailed to the client, to whom and by whom, and when and by whom it was marked sent another way, by the job.",
+  job_billing: "Jobs with no invoice in the app, as the office said: billed elsewhere, or nothing to charge, with who said it and when.",
   // Counts of places and cases (ADR 0030). The fixes a count led to are in the tables they changed: assets, stock and faults.
   counts:
     'Counts of places and cases: where, when they started and finished on the phone, who counted, what the count said of each item (found, not found, away, or found though kept elsewhere), the numbers no item had, each product counted against what was recorded and how many were out, and a summary in numbers.',
@@ -318,7 +319,7 @@ const ABOUT: Record<string, string> = {
   phases: "The parts of each job, such as Build and Show, their days, and who crew ring on the day.",
   places: 'Where stock is kept: the warehouse, its bays and shelves, vans.',
   product_prices: "The price list: each product's price for a day, in cents.",
-  projects: "Jobs: who for, where, whether they are going ahead, the notes for the crew and the office's own notes, the calendar a job was brought in from, and how the office has its LED screens cabled for the crew where that isn't the wiring plan's own way.",
+  projects: "Jobs: who for, where, whether they are going ahead, the notes for the crew and the office's own notes, the calendar a job was brought in from, the day it was put in the app, and how the office has its LED screens cabled for the crew where that isn't the wiring plan's own way.",
   quotes:
     "Each job's quotes, a row for each version: its lines (what, how many, days charged, the price for a day in cents and the VAT rate), the discount, the notes for the client, how many days its prices hold and any deposit, when it was sent and the quote number it was given then, the client's answer, with the name typed when they accepted it online and when, and the invoice and payment the office recorded for it. The key in each quote's link for the client is left out.",
   quote_settings: "What every printed quote says: the number the next quote gets, the company's terms and its bank details; and whether quotes can be emailed to clients from the operations mailbox, and accepted by them online; and the share of a day rate travel and warehouse days are paid and charged at.",

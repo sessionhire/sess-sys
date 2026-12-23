@@ -141,7 +141,11 @@ export function NextDock({
       : rest(steps.stopped)
   if (steps.finished) {
     const deprep = steps.steps.find((s) => s.key === 'deprep')
-    return rest(`All done${deprep?.ticked ? `: deprepped ${dayLabel(deprep.ticked.at.slice(0, 10))}` : ''}. Nothing left to press.`)
+    const all = `All done${deprep?.ticked ? `: deprepped ${dayLabel(deprep.ticked.at.slice(0, 10))}` : ''}.`
+    // The tasks are done and the bill isn't (ADR 0306): said here, for whoever's it is to send, so nobody reads the job as finished.
+    if (access.can('money') && view.money.billing(job, today).state === 'due')
+      return rest(`${all} It isn't billed yet${quoteHere ? ': see below.' : '.'}`, quoteHere ? undefined : { href: `${href}/quote`, label: 'Open the Quote tab' })
+    return rest(`${all} Nothing left to press.`)
   }
   if (!task) {
     // The stage's tasks are done and nothing is left behind: the job waits on its dates.

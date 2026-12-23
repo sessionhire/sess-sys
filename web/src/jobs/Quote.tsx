@@ -41,6 +41,7 @@ import { serverUrl } from '../server.ts'
 import { QuotePill } from './QuoteStatus.tsx'
 import { MarginWords } from './QuoteLine.tsx'
 import { Lines, QuoteSheet, QuoteSheetPage, Totals } from './QuoteSheet.tsx'
+import { BillingCard } from './Billing.tsx'
 import { InCurrentRms, NewVersion, nextRecord, Records } from './QuoteRecords.tsx'
 import { Draft } from './QuoteDraft.tsx'
 import { FromPastGig } from './PastJobs.tsx'
@@ -143,7 +144,8 @@ export function QuotePart({ view, job }: { view: View; job: JobView }) {
   const jobNext = view.steps.of(job.id)?.current
   const onTheJob = !!jobNext && jobNext.key !== 'quote' && jobNext.key !== 'confirmed'
   const toSend = !!q && q.status === 'sent' && q.id === current?.id && q.sentOn === today && !q.emails.length && !byEmail && !printed.has(q.id)
-  const next = current ? nextRecord(current, job) : undefined
+  const billing = m.billing(job, today)
+  const next = current ? nextRecord(current, job, billing) : undefined
   const recording = !toSend && next !== undefined && !(onTheJob && (next === 'invoice' || next === 'paid'))
   // Sending and printing take the red only when nothing else holds it: not a record to make, nor the job's own Next.
   const plainSend = recording || onTheJob
@@ -168,6 +170,9 @@ export function QuotePart({ view, job }: { view: View; job: JobView }) {
         {jm && jm.margin !== null && q?.id === current?.id && <MarginLine margin={jm.margin} costs={jm.costs + jm.toCome} />}
       </section>
       )}
+
+      {/* Over with nothing to say it was billed (ADR 0306): first, whichever version is picked, as it's of the job. */}
+      <BillingCard job={job} view={view} />
 
       {q && <SinceBefore q={q} versions={versions} />}
 
@@ -222,7 +227,7 @@ export function QuotePart({ view, job }: { view: View; job: JobView }) {
             {settled && q.latest && <p className="hint">It's invoiced, so it can't be amended.</p>}
           </section>
           {q.latest && q.id === current?.id && !settled && <SinceSent q={q} view={view} onMade={setPicked} />}
-          {q.id === current?.id && <Records q={q} job={job} canEmail={byEmail} quiet={toSend || (onTheJob && (next === 'invoice' || next === 'paid'))} />}
+          {q.id === current?.id && <Records q={q} job={job} billing={billing} canEmail={byEmail} quiet={toSend || (onTheJob && (next === 'invoice' || next === 'paid'))} />}
         </>
       )}
 

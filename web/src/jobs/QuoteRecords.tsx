@@ -1,4 +1,4 @@
-import { dayLabel, irishToday, money, rmsDay, newId, withNewIds, QUOTE_STATUS_LABELS, STOPPED, TURN_DOWN_LABELS, TURN_DOWN_NOTE_LENGTH, TURN_DOWN_REASONS, validUntil, type JobView, type QuoteView, type TurnDownReason } from '@sh/shared'
+import { BILLED_FROM, BILLING_LABELS, dayLabel, irishToday, letterDay, money, rmsDay, newId, withNewIds, QUOTE_STATUS_LABELS, STOPPED, TURN_DOWN_LABELS, TURN_DOWN_NOTE_LENGTH, TURN_DOWN_REASONS, validUntil, type Billing, type JobView, type QuoteView, type TurnDownReason } from '@sh/shared'
 import { useState } from 'react'
 import { Confirm, Refusal, useAct } from '../act.tsx'
 import { promptFor, useTellHere } from '../crew/Messages.tsx'
@@ -116,25 +116,28 @@ export function Amending({ q, versions, onDropped }: { q: QuoteView; versions: r
 /** What the office records next on a job's current quote: the client's answer, the job put in step with it, the invoice, the payment. */
 export type NextRecord = 'answer' | 'confirm' | 'lost' | 'invoice' | 'paid'
 
+/** Billed outside the app (ADR 0306): quoted before it took the billing over, or the office said there's no invoice to come here. */
+const billedOutside = (b: Billing) => b.state === 'before' || b.state === 'said'
+
 /**
  * What's next to record on the job's current quote under What happened, in the order it happens, or undefined once nothing is
  * left: the client's answer; then the job put in step with it (ADR 0081), confirmed or lost, with confirming before the invoice,
- * as the job's Next dock then says Confirm the job (ADR 0109); then the invoice; then the payment. The one place that says it:
- * Records draws it as the quote's one filled red, except losing the job, a loss, which stays plain; and the quote page keeps
- * sending and printing plain until nothing is left (UX sweep, 6 November 2026, move 1).
+ * as the job's Next dock then says Confirm the job (ADR 0109); then the invoice, unless it's billed outside the app; then the
+ * payment. The one place that says it: Records draws it as the quote's one filled red, except losing the job, a loss, which
+ * stays plain; and the quote page keeps sending and printing plain until nothing is left (UX sweep, 6 November 2026, move 1).
  */
-export function nextRecord(q: QuoteView, job: JobView): NextRecord | undefined {
+export function nextRecord(q: QuoteView, job: JobView, billing: Billing): NextRecord | undefined {
   const stopped = STOPPED.includes(job.status)
   if (q.status === 'sent') return 'answer'
   if (q.status === 'accepted' && !stopped && job.status !== 'confirmed') return 'confirm'
   if (q.status === 'declined' && !stopped) return 'lost'
-  if (q.status === 'accepted' && !q.invoicedOn) return 'invoice'
+  if (q.status === 'accepted' && !q.invoicedOn) return billedOutside(billing) ? undefined : 'invoice'
   if (q.invoicedOn && !q.paidOn) return 'paid'
   return undefined
 }
 
 /** The office's records of what happened outside the app: the client's answer, the invoice, the payment. */
-export function Records({ q, job, canEmail, quiet }: { q: QuoteView; job: JobView; canEmail: boolean; /** Draws nothing red: the PDF to send comes first. */ quiet?: boolean }) {
+export function Records({ q, job, billing, canEmail, quiet }: { q: QuoteView; job: JobView; billing: Billing; canEmail: boolean; /** Draws nothing red: the PDF to send comes first. */ quiet?: boolean }) {
   const today = useToday()
   const [on, setOn] = useState(today)
   const [ref, setRef] = useState('')
@@ -142,7 +145,7 @@ export function Records({ q, job, canEmail, quiet }: { q: QuoteView; job: JobVie
   // Turned down: why, asked in place before it's recorded (research/quoting.md, feature 5). Optional: Record it with none picked.
   const [why, setWhy] = useState<{ reason: TurnDownReason | null; note: string }>()
   const { run, error } = useAct()
-  const next = nextRecord(q, job)
+  const next = nextRecord(q, job, billing)
   // A yes on a job still being sold confirms it in the same press (ADR 0140, part 4).
   const confirms = !STOPPED.includes(job.status) && job.status !== 'confirmed'
   const primaryIfNext = (record: NextRecord) => (next === record && !quiet ? 'primary' : undefined)
@@ -190,7 +193,15 @@ export function Records({ q, job, canEmail, quiet }: { q: QuoteView; job: JobVie
         {q.status === 'accepted' && (
           <div>
             <dt>Invoiced</dt>
-            <dd>{q.invoicedOn ? `${dayLabel(q.invoicedOn)}${q.invoiceRef ? `, ${q.invoiceRef}` : ''}` : 'Not yet'}</dd>
+            <dd>
+              {q.invoicedOn
+                ? `${dayLabel(q.invoicedOn)}${q.invoiceRef ? `, ${q.invoiceRef}` : ''}`
+                : billing.state === 'said'
+                  ? BILLING_LABELS[billing.how]
+                  : billing.state === 'before'
+                    ? `Not here: quoted before ${letterDay(BILLED_FROM)}`
+                    : 'Not yet'}
+            </dd>
           </div>
         )}
         {q.invoicedOn && (
@@ -269,7 +280,9 @@ export function Records({ q, job, canEmail, quiet }: { q: QuoteView; job: JobVie
           <p className="hint">Why helps price the next one. Leave it if they didn't say.</p>
         </fieldset>
       )}
-      {q.status === 'accepted' && !q.invoicedOn && (
+      {/* Once somebody has said why it has no invoice, the card above holds that and the way back, so it isn't asked for here. */}
+      {q.status === 'accepted' && !q.invoicedOn && billing.state === 'before' && <p className="hint">It's billed outside the app. Marking it invoiced keeps the record here too.</p>}
+      {q.status === 'accepted' && !q.invoicedOn && billing.state !== 'said' && (
         <div className="quote-send">
           {when}
           <label>

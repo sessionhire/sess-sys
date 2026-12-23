@@ -679,6 +679,7 @@ export const NOT_CHECKED: Record<Exclude<CommandName, keyof typeof CHECKED>, str
   'package.remove': GONE,
   'damage.vat': PRESS,
   'damage.sentOtherwise': PRESS,
+  'billing.said': PRESS,
   'ownCalendar.stop': GONE,
   'vehicle.archive': PRESS,
   'vehicleBooking.add': NEW,

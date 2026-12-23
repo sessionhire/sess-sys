@@ -125,7 +125,7 @@ test('an empty list that says so in its own words says it once', async ({ browse
   expect((await request.post('/api/data/start-fresh', fresh)).ok()).toBe(true)
   const page = await (await browser.newContext({ viewport: phoneSize })).newPage()
   await ready(page, '#quotes')
-  await expect(page.locator('.empty', { hasText: /^No quote is waiting on anyone\./ })).toHaveCount(1)
+  await expect(page.locator('.empty', { hasText: /^No quote is waiting on anyone, and no job that ended is waiting to be billed\./ })).toHaveCount(1)
   await expect(page.locator('.empty', { hasText: /^Nothing here yet\. (No|Nothing|Nobody)\b/ })).toHaveCount(0)
   await ready(page, '#jobs/clients')
   await expect(page.locator('.empty')).toHaveText('Nothing here yet. Add one with New client, at the top, or type a new one into a job.')

@@ -192,7 +192,7 @@ step where. **Bold** is a step the app does today.
 | **Kit scanned back, faults logged** | W | The pick list; Stock › Repairs |
 | **Timesheet sent** | F | Their link › Timesheets |
 | **Timesheet approved** | O, H | Crew › Timesheets; Home |
-| **Invoiced, paid** | D, O | Recorded on the job's quote; owed and paid on Jobs › Money |
+| **Invoiced, paid** | D, O | Recorded on the job's quote; owed and paid on Jobs › Money; a job over with no invoice, on its To follow up and counted on Home |
 
 ### A day for each
 

@@ -279,6 +279,8 @@ describe('making two jobs one', () => {
       ['load_outs', { id: `${gone}.loadout`, project_id: gone, by_person: 'dara', pieces: 6, short: '[{"modelId":"par","qty":2},{"modelId":"sm58","qty":1}]', saved_at: LATER }, 'loadOut'],
       ['damage_statements', { project_id: 'gala', vat: false }],
       ['damage_statements', { project_id: gone, vat: true, emailed_at: AT, emailed_to: '{c@example.com}' }, 'damageStatement', gone],
+      // Said of the one that goes and of nobody else: the whole is asked about again.
+      ['job_billing', { project_id: gone, how: 'nothing' }, 'jobBilling', gone],
       ['damage_emails', { id: 'dmg', project_id: gone, sent_at: AT, from_address: 'o@example.com', to_addresses: '{c@example.com}', subject: 'Damage', message: '', gross_cents: 100, vat: true, pdf_base64: '' }],
       ['damage_email_sends', { key: 'send', project_id: gone, started_at: AT }],
       ['mail_threads', { id: 'thread', project_id: gone, kind: 'job', last_at: AT }],
@@ -305,6 +307,7 @@ describe('making two jobs one', () => {
     expect(await latest<Debrief>(db, 'debrief', 'dara-lx')).toMatchObject({ jobId: 'gala', by: 'dara', venue: 'Bring a ladder.' })
     expect(await latest<LoadOut>(db, 'loadOut', 'gala.loadout')).toMatchObject({ by: 'dara', pieces: 10, short: [{ modelId: 'sm58', qty: 2 }, { modelId: 'par', qty: 2 }], savedAt: LATER })
     expect((await db.query('SELECT project_id, vat, emailed_to FROM damage_statements')).rows).toEqual([{ project_id: 'gala', vat: false, emailed_to: ['c@example.com'] }])
+    expect(await latest(db, 'jobBilling', 'gala')).toBeUndefined()
     expect(await latest<SiteTime>(db, 'siteTime', siteTimeId('offer', DAY))).toMatchObject({ jobId: 'gala', arrived: '08:00' })
     // What was said of the job's own tasks is said of this one's; one dismissed for a part of it is asked again of the whole.
     expect(await latest<Task>(db, 'task', 'step.gala.quote')).toMatchObject({ planOn: DAY, minutes: 45 })

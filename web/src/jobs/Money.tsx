@@ -4,6 +4,7 @@ import { UnitBox } from '../UnitBox.tsx'
 import {
   addDays,
   belowZero,
+  BILLED_FROM,
   costsCsv,
   dayLabel,
   daysLabel,
@@ -11,9 +12,11 @@ import {
   DEPARTMENTS,
   euroText,
   invoicesCsv,
+  jobsToBill,
   marginsByMonth,
   money,
   hireRates,
+  letterDay,
   moneyMonth,
   namedExactly,
   newId,
@@ -60,6 +63,7 @@ import { Pending } from '../StatusPill.tsx'
 import { client } from '../sync.ts'
 import { JOBS, MONEY } from '../Up.tsx'
 import { useToday } from '../view.ts'
+import { EndedNotBilled, useToBill, type ToBill } from './Billing.tsx'
 import { ByClaude, FromEnquiry, FromMailbox, offer, pricingOf, Suggestions, takingWords, useClaude, type Offered } from './Claude.tsx'
 import { ClientField, clientNamed, contactAdded, newQuoteHref, NewOrNear, Top, VenueField, venueNamed } from './common.tsx'
 import { NameField } from '../NameField.tsx'
@@ -183,12 +187,14 @@ function FollowRow({ f, what, chase, late, when, children }: { f: QuoteToFollow;
 /**
  * To follow up (ADR 0081), at the top of Quotes (ADR 0088, at first on Money): a new one in a few words, and every quote
  * waiting on the office, the longest waiting first: answered but the job not yet in step, sent with no answer (a call
- * after a week), and drafts not sent. Nothing here is sent to anyone: the office rings or emails the client themselves.
+ * after a week), and drafts not sent; and the jobs that ended with nothing to say they were billed, a quote or none
+ * (ADR 0306). Nothing here is sent to anyone: the office rings or emails the client themselves.
  */
 export function ToFollowUp({ view }: { view: View }) {
   const today = useToday()
   const f = quotesToFollow(view.money, today, quoteWantedBy(view))
-  const none = f.drafts.length + f.overDrafts.length + f.waiting.length + f.passed.length + f.outOfStep.length + f.toInvoice.length === 0
+  const toBill = useToBill(view)
+  const none = f.drafts.length + f.overDrafts.length + f.waiting.length + f.passed.length + f.outOfStep.length + toBill.rows.length === 0
   // Who a row's Confirm the job or Mark the job lost told, above the list, as the row goes with the press (ADR 0168).
   const [share, setShare] = useState<Share>()
   return (
@@ -197,9 +203,9 @@ export function ToFollowUp({ view }: { view: View }) {
       <section className="card quotes-to-follow" aria-label="To follow up">
         <Heading icon="document">To follow up</Heading>
         {/* New quote is on the title's line, as every list's add is (review of 11 November 2026, finding 7). */}
-        {none && <Empty>No quote is waiting on anyone. Start one with New quote, at the top, or from a job's page.</Empty>}
+        {none && <Empty>No quote is waiting on anyone, and no job that ended is waiting to be billed. Start a quote with New quote, at the top, or from a job's page.</Empty>}
         <TellHere.Provider value={setShare}>
-          <QuoteGroups f={f} lapsed={standing(view, today)['no-answer'].length} />
+          <QuoteGroups f={f} lapsed={standing(view, today)['no-answer'].length} billing={<EndedNotBilled view={view} toBill={toBill} limit={FOLLOW_SHOWN} />} />
         </TellHere.Provider>
       </section>
     </>
@@ -211,9 +217,10 @@ const FOLLOW_SHOWN = 8
 
 /**
  * `lapsed`: every job whose dates passed with no answer, Home's count of them (ADR 0109): the ones with a quote sent are
- * here, and the Board's fold has them all, enquiries that never had a quote too.
+ * here, and the Board's fold has them all, enquiries that never had a quote too. `billing`: the jobs that ended and aren't
+ * billed, the office's last step, in their place after the answers to act on.
  */
-function QuoteGroups({ f, chaseOnly, lapsed = 0 }: { f: ReturnType<typeof quotesToFollow>; chaseOnly?: boolean; lapsed?: number }) {
+function QuoteGroups({ f, chaseOnly, lapsed = 0, billing }: { f: ReturnType<typeof quotesToFollow>; chaseOnly?: boolean; lapsed?: number; billing?: ReactNode }) {
   const waiting = chaseOnly ? f.chase : f.waiting
   const today = useToday()
   // A draft's day wanted, as each row says it (ADR 0127): "Wanted today", "Wanted Tue 12 Nov", "Was wanted Mon 10 Nov".
@@ -249,21 +256,7 @@ function QuoteGroups({ f, chaseOnly, lapsed = 0 }: { f: ReturnType<typeof quotes
           </ShowAll>
         </div>
       )}
-      {/* The office's last step (UX sweep, 6 November 2026, move 12): the jobs through, their accepted quote not invoiced. */}
-      {!chaseOnly && f.toInvoice.length > 0 && (
-        <div className="follow-group">
-          <h3 className="group">{listHeading(STANDING_HEADINGS['to-invoice'], f.toInvoice.length)}</h3>
-          <ShowAll items={f.toInvoice} limit={FOLLOW_SHOWN} what="jobs" name="follow to invoice">
-            {(shown) => (
-              <ul className="plain">
-                {shown.map((x) => (
-                  <FollowRow key={x.quote.id} f={x} what="Through since" when={dayLabel(x.job.span!.end, today)} />
-                ))}
-              </ul>
-            )}
-          </ShowAll>
-        </div>
-      )}
+      {billing}
       {waiting.length > 0 && (
         <div className="follow-group">
           {/* On Quotes, where Home's count of the quotes worth a call lands, how many are waiting and how many of them are worth a
@@ -621,8 +614,9 @@ function NewQuote({ view, on, onCancel }: { view: View; on?: string | undefined;
 
 /**
  * The month in Money's own words, one list for Money's head and Home's Money card, so the two never frame it differently
- * (Move 10 of the sweep of 6 November 2026): quoted, confirmed, accepted and unpaid, owed to freelancers, and what was lost,
- * with the jobs whose dates passed with no answer named under it, not summed, until someone marks them lost.
+ * (Move 10 of the sweep of 6 November 2026): quoted, confirmed, accepted and unpaid, with how many jobs ended and aren't
+ * billed, owed to freelancers, and what was lost, with the jobs whose dates passed with no answer named under it, not summed,
+ * until someone marks them lost.
  */
 export function MoneyFacts({ view, today }: { view: View; today: string }) {
   const m = view.money
@@ -632,6 +626,7 @@ export function MoneyFacts({ view, today }: { view: View; today: string }) {
   const notInvoiced = owed - m.owed.reduce((s, o) => s + o.invoiced, 0)
   const toFreelancers = m.costsOwed.reduce((s, c) => s + c.cents, 0)
   const lapsed = view.jobs.jobs.filter((j) => view.steps.of(j.id)?.lapsed).length
+  const unbilled = jobsToBill(view, today).length
   return (
     <dl className="facts money-facts">
       <div>
@@ -647,7 +642,15 @@ export function MoneyFacts({ view, today }: { view: View; today: string }) {
         <dt>Accepted, unpaid</dt>
         <dd>
           {money(owed)}
-          <small>with VAT{notInvoiced > 0 && `, of which ${money(notInvoiced)} not invoiced yet`}</small>
+          <small>
+            with VAT{notInvoiced > 0 && `, of which ${money(notInvoiced)} not invoiced yet`}
+            {/* Beside the money, as a director's Home folds the count of them away with the housekeeping (ADR 0306). */}
+            {unbilled > 0 && (
+              <>
+                . <a href="#jobs/money/follow-up">{plural(unbilled, 'job')} ended, not billed</a>
+              </>
+            )}
+          </small>
         </dd>
       </div>
       <div>
@@ -759,19 +762,27 @@ function OwedGroup({ title, owed, invoiced, hint }: { title: string; owed: OwedB
 
 /**
  * Accepted, unpaid (ADR 0042 §6): every accepted quote not marked paid, with VAT, in two groups (audit finding 29),
- * the invoiced ones to chase and those not invoiced yet, which are the office's to invoice.
+ * the invoiced ones to chase and those not invoiced yet, which are the office's to invoice. Those billed outside the app
+ * (ADR 0306) aren't in either, as nothing here would ever hear they were paid, and a line says how many that is.
  */
 function Owed({ m }: { m: MoneyView }) {
+  const outside = m.billedOutside.length
   return (
     <section className="card" aria-label="Accepted, unpaid">
       <Heading icon="company">Accepted, unpaid</Heading>
       {m.owed.length === 0 ? (
-        <Empty>Nothing accepted is waiting to be paid: every accepted quote is marked paid.</Empty>
+        <Empty>Nothing accepted is waiting to be paid{outside ? ' here' : ': every accepted quote is marked paid'}.</Empty>
       ) : (
         <>
           <OwedGroup title="Invoiced" owed={m.owed} invoiced hint="Asked for: what clients owe." />
           <OwedGroup title="Not invoiced yet" owed={m.owed} invoiced={false} hint="Accepted, with no invoice yet: yours to invoice." />
         </>
+      )}
+      {outside > 0 && (
+        <p className="hint">
+          {plural(outside, 'accepted quote')} {outside === 1 ? "isn't" : "aren't"} counted here, as {outside === 1 ? 'its job is' : 'their jobs are'} billed outside the app: quoted before {letterDay(BILLED_FROM)}, or marked
+          billed elsewhere.
+        </p>
       )}
     </section>
   )
@@ -899,7 +910,7 @@ function Margins({ m, today }: { m: MoneyView; today: string }) {
                       {j.job.span && <small>{dayLabel(j.job.span.start)}</small>}
                     </th>
                     <td className="n" data-label="Quoted">
-                      {j.setAside ? <small>Set aside: job {j.job.status}</small> : j.current ? money(j.quoted) : 'No quote'}
+                      {j.setAside ? <small>Set aside: {j.setAside === 'nothing' ? 'nothing to charge' : `job ${j.job.status}`}</small> : j.current ? money(j.quoted) : 'No quote'}
                     </td>
                     <td className="n" data-label="Freelancers">
                       {money(j.costs)}
@@ -917,7 +928,7 @@ function Margins({ m, today }: { m: MoneyView; today: string }) {
       </ShowAll>
       <p className="hint">
         The quote that stands, before VAT, less freelancers' approved timesheets and those booked and still to come at their booked rate. Staff and subhire aren't in it. A
-        cancelled or lost job's quote is set aside until it's invoiced.
+        quote is set aside, until it's invoiced, once its job is cancelled or lost or marked as nothing to charge.
       </p>
     </section>
   )

@@ -3,6 +3,7 @@ import { day } from './day.ts'
 import { euroCents, needed, text, whole, wrongType } from './plain.ts'
 import { DEPARTMENTS, marginTargetPct, type Department } from './stock.ts'
 import { needs, type CertificateKind } from './crew-certificates.ts'
+import type { JobBilling } from './billing.ts'
 import type { DamageCharge, DamageStatement } from './damage.ts'
 
 /**
@@ -675,13 +676,15 @@ export interface QuoteEntities {
   damageCharge: DamageCharge
   /** Whether a job's damage statement adds VAT (ADR 0252, step 2). */
   damageStatement: DamageStatement
+  /** What the office said of a job's billing, where there's no invoice for it here (ADR 0306). */
+  jobBilling: JobBilling
 }
 /**
  * Money's records. A role that can't see money (ADR 0042) is sent none of
  * them, so they never reach its phone: the server leaves them out of its
  * change feed.
  */
-export const QUOTE_ENTITY_NAMES = ['quote', 'package', 'productPrice', 'rolePrice', 'clientDiscount', 'costPaid', 'quoteSettings', 'quoteEmail', 'damageCharge', 'damageStatement'] as const
+export const QUOTE_ENTITY_NAMES = ['quote', 'package', 'productPrice', 'rolePrice', 'clientDiscount', 'costPaid', 'quoteSettings', 'quoteEmail', 'damageCharge', 'damageStatement', 'jobBilling'] as const
 /** With what was agreed for kit hired in (ADR 0254), kept apart from its order for the same reason. */
 export const MONEY_ENTITY_NAMES: readonly string[] = [...QUOTE_ENTITY_NAMES, 'subhireOrderCost']
 

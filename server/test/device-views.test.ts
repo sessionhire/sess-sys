@@ -1,4 +1,4 @@
-import { costsCsv } from '@sh/shared'
+import { BILLED_FROM, costsCsv } from '@sh/shared'
 import { describe, expect, it } from 'vitest'
 import { company, day, m, ok, phone, today } from './company.ts'
 
@@ -95,27 +95,30 @@ describe('money on a device', () => {
 
   it("follows a quote through accepted, invoiced and paid with no signal, and what's owed with it", async () => {
     const { app } = await company()
+    // Quoted again once the app does the billing (ADR 0306), so it's the app's to say who owes it.
+    const line = { id: 'l2', kind: 'kit', what: 'd&b Y10P', ref: 'y10p', group: 'Audio', qty: 2, days: 3, unitCents: 4500, vat: '23' } as const
+    await ok(app, m('quote.save', { id: 'q2', projectId: 'gala', lines: [line], discountPct: 0, notes: '' }), m('quote.sent', { id: 'q2', on: BILLED_FROM }))
     const { client, signal } = await phone(app)
     signal.on = false
-    await client.mutate('quote.answer', { id: 'q1', answer: 'accepted', on: today })
+    await client.mutate('quote.answer', { id: 'q2', answer: 'accepted', on: today })
     let money = client.view().money
     expect(money.owed).toMatchObject([{ client: 'Brightwater Events', clientId: 'bw', cents: 27000 + 6210 }])
     expect(money.months.find((mo) => mo.quoted)).toMatchObject({ confirmed: 27000, invoiced: 0 })
     // Paid before it's invoiced is nothing: the server would turn it down.
-    await client.mutate('quote.paid', { id: 'q1', on: today })
-    expect(client.view().money.quote('q1')?.paidOn).toBeNull()
-    await client.mutate('quote.invoiced', { id: 'q1', on: today, ref: 'SH-1042' })
+    await client.mutate('quote.paid', { id: 'q2', on: today })
+    expect(client.view().money.quote('q2')?.paidOn).toBeNull()
+    await client.mutate('quote.invoiced', { id: 'q2', on: today, ref: 'SH-1042' })
     money = client.view().money
-    expect(money.quote('q1')).toMatchObject({ invoicedOn: today, invoiceRef: 'SH-1042', pending: true })
+    expect(money.quote('q2')).toMatchObject({ invoicedOn: today, invoiceRef: 'SH-1042', pending: true })
     expect(money.months.find((mo) => mo.quoted)).toMatchObject({ invoiced: 27000 })
-    await client.mutate('quote.paid', { id: 'q1', on: today })
+    await client.mutate('quote.paid', { id: 'q2', on: today })
     expect(client.view().money.owed).toEqual([])
     // Once paid, it can't be un-invoiced.
-    await client.mutate('quote.invoiced', { id: 'q1', on: null, ref: '' })
-    expect(client.view().money.quote('q1')?.invoicedOn).toBe(today)
+    await client.mutate('quote.invoiced', { id: 'q2', on: null, ref: '' })
+    expect(client.view().money.quote('q2')?.invoicedOn).toBe(today)
     // Its answer taken back once invoiced is nothing either.
-    await client.mutate('quote.answer', { id: 'q1', answer: 'none', on: today })
-    expect(client.view().money.quote('q1')?.status).toBe('accepted')
+    await client.mutate('quote.answer', { id: 'q2', answer: 'none', on: today })
+    expect(client.view().money.quote('q2')?.status).toBe('accepted')
   })
 
   it('takes back a quote turned down, and a turned-down quote counts for nothing', async () => {

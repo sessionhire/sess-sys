@@ -5,7 +5,7 @@ import { getTimesheet } from '../crew/timesheets.ts'
 import { getClient, getProject } from '../projects/store.ts'
 import { getModel } from '../stock/store.ts'
 import { getFault } from '../stock/faults.ts'
-import { emailsOf, getClientDiscount, getCostPaid, getDamageCharge, getDamageStatement, getPackage, getProductPrice, getQuote, getQuoteEmail, getQuoteSettings, getRolePrice, highestNumber, isDeleted, newAcceptToken, quotesOf, versionsEver } from './store.ts'
+import { emailsOf, getClientDiscount, getCostPaid, getDamageCharge, getDamageStatement, getJobBilling, getPackage, getProductPrice, getQuote, getQuoteEmail, getQuoteSettings, getRolePrice, highestNumber, isDeleted, newAcceptToken, quotesOf, versionsEver } from './store.ts'
 import { giveQuotingToWhoStartedIt } from '../steps/handlers.ts'
 import { jobAgain } from './hold.ts'
 
@@ -27,7 +27,7 @@ import { jobAgain } from './hold.ts'
  * Sending the same change twice, as a phone may, changes nothing.
  */
 
-type FinanceCommand = 'quote.save' | 'quote.sent' | 'quote.shows' | 'quote.delete' | 'quote.drop' | 'quoting.update' | 'quoting.travel' | 'quoting.email' | 'quoting.quoteCc' | 'quoting.online' | 'quoting.ownKit' | 'quoting.marginTarget' | 'quoting.delivery' | 'quoting.reducedDays' | 'quote.answer' | 'quote.invoiced' | 'quote.paid' | 'price.product' | 'price.rulesFromRms' | 'price.fromRms' | 'package.save' | 'package.remove' | 'price.role' | 'role.defaults' | 'price.client' | 'cost.paid' | 'damage.charge' | 'damage.vat' | 'damage.sentOtherwise' | 'quoting.damageEmail'
+type FinanceCommand = 'quote.save' | 'quote.sent' | 'quote.shows' | 'quote.delete' | 'quote.drop' | 'quoting.update' | 'quoting.travel' | 'quoting.email' | 'quoting.quoteCc' | 'quoting.online' | 'quoting.ownKit' | 'quoting.marginTarget' | 'quoting.delivery' | 'quoting.reducedDays' | 'quote.answer' | 'quote.invoiced' | 'quote.paid' | 'price.product' | 'price.rulesFromRms' | 'price.fromRms' | 'package.save' | 'package.remove' | 'price.role' | 'role.defaults' | 'price.client' | 'cost.paid' | 'damage.charge' | 'damage.vat' | 'damage.sentOtherwise' | 'quoting.damageEmail' | 'billing.said'
 type Handler<N extends FinanceCommand> = (ctx: Ctx, args: CommandArgs<N>) => Promise<void>
 
 /** A quote to the devices, and its job when that changes how long the job's quote holds (ADR 0194). */
@@ -547,6 +547,23 @@ export const financeHandlers: { [N in FinanceCommand]: Handler<N> } = {
       [a.projectId, a.on, a.on ? (ctx.user?.id ?? null) : null],
     )
     await emit(ctx, 'damageStatement', a.projectId, await getDamageStatement(ctx.tx, a.projectId))
+  },
+
+  /** What became of a job there's no invoice for here (ADR 0306), or null to take that back. Said the same again, it stays as it was first said. */
+  async 'billing.said'(ctx, a) {
+    if (a.how === null) {
+      const { rows: gone } = await ctx.tx.query('DELETE FROM job_billing WHERE project_id = $1 RETURNING 1', [a.projectId])
+      if (gone.length) await emitRemoved(ctx, 'jobBilling', a.projectId)
+      return
+    }
+    if (!(await getProject(ctx.tx, a.projectId))) throw new Refused({ code: 'not-found', message: 'That job was never saved.' })
+    if ((await getJobBilling(ctx.tx, a.projectId))?.how === a.how) return
+    await ctx.tx.query(
+      `INSERT INTO job_billing (project_id, how, said_by) VALUES ($1, $2, $3)
+       ON CONFLICT (project_id) DO UPDATE SET how = EXCLUDED.how, said_at = now(), said_by = EXCLUDED.said_by`,
+      [a.projectId, a.how, ctx.user?.id ?? null]
+    )
+    await emit(ctx, 'jobBilling', a.projectId, await getJobBilling(ctx.tx, a.projectId))
   },
 }
 

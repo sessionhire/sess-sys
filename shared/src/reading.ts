@@ -79,6 +79,12 @@ export interface Reading {
 /** What a device reads with roles off, sign-in off, or for the office and directors. */
 export const READS_EVERYTHING: Reading = { rates: true, links: 'all' }
 
+/**
+ * Whether this reader is sent money at all (ADR 0042): the office and directors, as `roleSeesMoney` has it. A device that
+ * isn't has no quotes, so anything that says a job has none asks this first.
+ */
+export const readsMoney = (r: Reading | undefined) => !r || r.links === 'all'
+
 /** Whether nothing is left out for this reader. */
 export const readsEverything = (r: Reading | undefined) =>
   !r || (r.rates && !r.ratesBy && r.links === 'all' && (r.details ?? 'all') === 'all' && (r.documents ?? 'all') === 'all' && r.clientDocuments !== false)

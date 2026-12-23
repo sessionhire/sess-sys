@@ -3,6 +3,16 @@
 Newest first. Each entry says what changed, what was checked, and what is
 waiting on someone.
 
+## 23 December 2026: a job that ended is asked about until it's billed
+
+Every confirmed job that's over with no invoice marked is on Money › To follow up, whatever became of its
+quote, and counted on Home ([ADR 0306](adr/0306-a-job-that-ended-is-asked-about-until-its-billed.md)):
+before, a job was asked about only once its quote was recorded as accepted. It comes off when it's invoiced,
+or in one press for Billed elsewhere or Nothing to charge. Only jobs quoted from 1 January 2027 are
+followed, so the list is empty until then. Finding 3 of the audit of 22 December. Checked: the list, its
+count and the job's own page in a browser moved into January, on a phone and a desk, and the Home, Money and
+job tests with the rule already in force, as it will be from January. Not tried on a real job.
+
 ## 23 December 2026: combining two people, or two jobs, keeps everything they had
 
 Every place in the database that says a person or a job moves when two of them are made one, and a test

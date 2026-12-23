@@ -100,6 +100,12 @@ const MIGRATIONS: string[] = [
     offers jsonb NOT NULL
   );
   `,
+  // The day a job was put in the app, in Ireland (ADR 0306), which one with no quote goes by when its billing is asked about.
+  // Nobody wrote it down for the jobs from before, so they have none.
+  `
+  ALTER TABLE projects ADD COLUMN IF NOT EXISTS made_on date;
+  ALTER TABLE projects ALTER COLUMN made_on SET DEFAULT (now() AT TIME ZONE 'Europe/Dublin')::date;
+  `,
 ]
 
 export const PROJECTS: Module = { versionTable: 'projects_schema_version', migrations: MIGRATIONS }

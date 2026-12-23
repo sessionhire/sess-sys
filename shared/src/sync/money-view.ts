@@ -1,9 +1,11 @@
+import { billingOf, billingSettled, quoteStanding, type Billing, type JobBilling, type UnbilledWhy } from '../billing.ts'
 import type { DamageCharge, DamageStatement } from '../damage.ts'
 import type { CommandArgs, Mutation } from '../commands.ts'
 import { daysBetween, eachDay, tidyDepartment, tidyNeeds, tradesAs, type CertificateKind } from '../crew.ts'
 import { isGrade, type Grade } from '../grades.ts'
 import { irishToday } from '../day.ts'
 import { STOPPED } from '../jobs.ts'
+import { readsMoney } from '../reading.ts'
 import { DEFAULT_CREW_PER_CAR } from '../travel.ts'
 import {
   amount,
@@ -45,6 +47,7 @@ import { mergeDraft } from '../draft-merge.ts'
 import { atPickWhy, notCharged } from '../kit.ts'
 import { DEPARTMENT_LABELS } from '../stock.ts'
 import { timesheetTotal } from '../timesheets.ts'
+import type { View } from './client-types.ts'
 import type { CrewView } from './crew-view.ts'
 import type { JobsView, JobView } from './jobs-view.ts'
 import type { KitView } from './kit-view.ts'
@@ -96,10 +99,11 @@ export interface JobMoney {
   /** What's left of the quote once freelancers are paid: quoted less costs and those to come. Null with no quote. */
   margin: number | null
   /**
-   * The job is cancelled or lost and its quote isn't invoiced, so the quote counts nowhere: not quoted, owed or in the
-   * margin (audit, 20 October 2026, finding 30). A cancellation fee is invoiced, and then it counts.
+   * Why the quote that counts is set aside, so it counts nowhere: not quoted, owed or in the margin. The job is cancelled or
+   * lost (audit, 20 October 2026, finding 30), or the office said there's nothing to charge for it (ADR 0306). Once it's
+   * invoiced, a cancellation fee say, it counts.
    */
-  setAside: boolean
+  setAside: 'stopped' | 'nothing' | undefined
 }
 
 export interface MonthMoney {
@@ -179,6 +183,15 @@ export interface MoneyView {
   months: MonthMoney[]
   /** Clients with accepted quotes not paid, most owed first. A job cancelled or lost counts only once invoiced. */
   owed: OwedBy[]
+  /**
+   * The jobs left out of what's owed as their accepted quote is billed outside the app (ADR 0306): quoted before it took the
+   * billing over, or marked billed elsewhere. Whether those are paid is for the accounts to say.
+   */
+  billedOutside: JobMoney[]
+  /** Where a job's billing stands (ADR 0306), a job with no quote's too. */
+  billing(job: JobView, today: string): Billing
+  /** What the office said of it is still on its way from this device. */
+  billingPending(jobId: string): boolean
   /** Approved timesheets not marked paid, oldest first. */
   costsOwed: CostRow[]
   /** Paid lately, newest first. */
@@ -215,6 +228,8 @@ export function moneyView(
   const paid = new Map<string, CostPaid & { pending?: boolean }>(Object.values(entities.costPaid ?? {}).map((c) => [c.id, c]))
   const charges = new Map<string, DamageCharge & { pending?: boolean }>(Object.values(entities.damageCharge ?? {}).map((c) => [c.id, c]))
   const statements = new Map<string, DamageStatement & { pending?: boolean }>(Object.values(entities.damageStatement ?? {}).map((s) => [s.id, s]))
+  const billings = new Map<string, JobBilling>(Object.values(entities.jobBilling ?? {}).map((b) => [b.id, b]))
+  const billingsWaiting = new Set<string>()
   // The emails each quote went in (ADR 0101), newest first; the server alone makes them, so none is ever waiting here.
   const emails = new Map<string, QuoteEmail[]>()
   for (const e of Object.values(entities.quoteEmail ?? {}).sort((x, y) => y.at.localeCompare(x.at) || y.id.localeCompare(x.id))) {
@@ -508,6 +523,14 @@ export function moneyView(
         statements.set(a.projectId, { vat: false, ...was, id: a.projectId, sentOtherwise: a.on ? (was?.sentOtherwise ?? { at: m.createdAt, by: null }) : null, pending: true })
         break
       }
+      case 'billing.said': {
+        const a = m.args as CommandArgs<'billing.said'>
+        if (a.how === null) billings.delete(a.projectId)
+        // Said the same again, it stays as it was first said, as the server keeps it.
+        else if (billings.get(a.projectId)?.how !== a.how) billings.set(a.projectId, { id: a.projectId, how: a.how, at: m.createdAt, by: null })
+        billingsWaiting.add(a.projectId)
+        break
+      }
     }
   }
 
@@ -553,8 +576,9 @@ export function moneyView(
       }
     }
     if (!current && !costs && !toCome && !byJob.has(job.id)) continue
-    // A stopped job's quote counts nowhere until it's invoiced, here as in the months and who owes (finding 30).
-    const setAside = !!current && STOPPED.includes(job.status) && !current.invoicedOn
+    // A stopped job's quote counts nowhere until it's invoiced, here as in the months and who owes (finding 30), and nor does
+    // one there's nothing to charge for (ADR 0306).
+    const setAside = !current || current.invoicedOn ? undefined : STOPPED.includes(job.status) ? 'stopped' : billings.get(job.id)?.how === 'nothing' ? 'nothing' : undefined
     const counts = !!current && current.status !== 'declined' && !setAside
     const quoted = counts ? current.totals.net : 0
     jobMoney.set(job.id, { job, current, quoted, costs, toCome, margin: counts ? quoted - costs - toCome : null, setAside })
@@ -583,9 +607,16 @@ export function moneyView(
 
   // Who owes: accepted quotes not yet paid, VAT and all, and of that what's invoiced.
   const owed = new Map<string, OwedBy>()
+  const billedOutside: JobMoney[] = []
   for (const jm of jobList) {
     const q = jm.current
     if (!q || q.status !== 'accepted' || q.paidOn || jm.setAside) continue
+    // Billed somewhere else, it's owed there: the app would never hear it was paid (ADR 0306).
+    const at = billingSettled(jm.job, byJob.get(jm.job.id) ?? [], billings.get(jm.job.id))?.state
+    if (at === 'before' || at === 'said') {
+      billedOutside.push(jm)
+      continue
+    }
     const key = jm.job.client?.id ?? ''
     let o = owed.get(key)
     if (!o) owed.set(key, (o = { client: jm.job.client?.name ?? 'No client', clientId: jm.job.client?.id ?? null, cents: 0, invoiced: 0, quotes: [] }))
@@ -688,6 +719,9 @@ export function moneyView(
     job: (jobId) => jobMoney.get(jobId),
     months: [...months.values()].sort((a, b) => a.key.localeCompare(b.key)),
     owed: [...owed.values()].sort((a, b) => b.cents - a.cents || a.client.localeCompare(b.client)),
+    billedOutside,
+    billing: (job, today) => billingOf(job, byJob.get(job.id) ?? [], billings.get(job.id), today),
+    billingPending: (jobId) => billingsWaiting.has(jobId),
     costsOwed: approved.filter((c) => !c.paidOn).sort((a, b) => (a.row.timesheet?.approvedAt ?? '').localeCompare(b.row.timesheet?.approvedAt ?? '')),
     costsPaid: approved.filter((c) => c.paidOn).sort((a, b) => b.paidOn!.localeCompare(a.paidOn!)),
     damageCharge: (faultId) => charges.get(faultId),
@@ -725,9 +759,12 @@ export interface QuotesToFollow {
   drafts: QuoteToFollow[]
   /** Of those, the ones wanted today or a day already passed: what to send first. Quotes leads with them, Home counts them. */
   due: QuoteToFollow[]
-  /** Not sent, for a job whose days are over: nothing to send now, kept apart so it doesn't crowd the ones that are. */
+  /**
+   * Not sent, for a job whose days are over: nothing to send now, kept apart so it doesn't crowd the ones that are. One whose
+   * billing is asked about, or has been answered, is there instead (`jobsToBill`).
+   */
   overDrafts: QuoteToFollow[]
-  /** Sent, with no answer yet: the longest waiting first. */
+  /** Sent, with no answer yet, for a job still to come: the longest waiting first. */
   waiting: QuoteToFollow[]
   /**
    * Of those waiting, the ones sent a week or more ago (`CHASE_AFTER_DAYS`): worth a call to the client, the longest
@@ -739,52 +776,55 @@ export interface QuotesToFollow {
   passed: QuoteToFollow[]
   /** Answered, but the job doesn't say so yet: accepted and not confirmed, or turned down and not marked lost. */
   outOfStep: (QuoteToFollow & { want: 'confirmed' | 'lost' })[]
-  /**
-   * The office's last step (UX sweep, 6 November 2026, move 12): confirmed jobs through their dates whose accepted quote
-   * isn't invoiced yet, the longest through first. `days` is since the job's last day.
-   */
-  toInvoice: QuoteToFollow[]
+}
+
+/** A job that went ahead, is over, and nobody has said was billed (ADR 0306). */
+export interface JobToBill {
+  job: JobView
+  /** The version that stands; none on a job never quoted here. */
+  quote: QuoteView | undefined
+  why: UnbilledWhy
+  /** Days since its last day. */
+  days: number
 }
 
 /**
- * The month the invoice row and To invoice began (November 2026, shipped on the 7th): a job that ended before it was invoiced in the accounts
- * package, so it's "Not needed" here rather than listed, and the group starts honest instead of with every old accepted
- * quote on day one.
+ * Every job that's over and not billed (ADR 0306), the longest over first: the office's last step, and the one nothing else in
+ * the app asks for. Read from all the jobs, as one with no quote has no money to its name. None for a reader who isn't sent
+ * money, whose device has no quotes and would say every job was done for nothing.
  */
-export const INVOICES_FROM = '2026-11-01'
-
-/** Where a job's invoice stands, for the quiet row under its tasks: never an amount (ADR 0042). */
-export type InvoiceState =
-  | { state: 'none' }
-  | { state: 'not-needed' }
-  | { state: 'to-come' }
-  | { state: 'due'; since: string }
-  | { state: 'invoiced'; on: string; paidOn: string | null }
-
-/** Where the invoice stands for a job and its quote that counts: nothing to say without an accepted quote. */
-export function invoiceOf(job: Pick<JobView, 'status' | 'span'>, current: Pick<QuoteView, 'status' | 'invoicedOn' | 'paidOn'> | undefined, today: string): InvoiceState {
-  if (!current || current.status !== 'accepted' || STOPPED.includes(job.status)) return { state: 'none' }
-  if (current.invoicedOn) return { state: 'invoiced', on: current.invoicedOn, paidOn: current.paidOn }
-  if (job.span && job.span.end < INVOICES_FROM) return { state: 'not-needed' }
-  if (job.status === 'confirmed' && job.span && job.span.end < today) return { state: 'due', since: job.span.end }
-  return { state: 'to-come' }
+export function jobsToBill(view: Pick<View, 'jobs' | 'money' | 'reading'>, today: string): JobToBill[] {
+  if (!readsMoney(view.reading)) return []
+  return view.jobs.jobs
+    .flatMap((job): JobToBill[] => {
+      const at = view.money.billing(job, today)
+      return at.state === 'due' ? [{ job, quote: quoteStanding(view.money.quotesOf(job.id)), why: at.why, days: Math.max(0, daysBetween(at.since, today)) }] : []
+    })
+    .sort(byLongestOver)
 }
+/** The longest over first, then by name: a job put away while the list is open goes back to the place it had. */
+export const byLongestOver = (a: Pick<JobToBill, 'job'>, b: Pick<JobToBill, 'job'>) =>
+  (a.job.span?.end ?? '').localeCompare(b.job.span?.end ?? '') || a.job.name.localeCompare(b.job.name, 'en-IE') || a.job.id.localeCompare(b.job.id)
 
-export function quotesToFollow(m: Pick<MoneyView, 'jobs' | 'draftOf'>, today: string, wantedBy?: (jobId: string) => string | null | undefined): QuotesToFollow {
-  const out: QuotesToFollow = { drafts: [], due: [], overDrafts: [], waiting: [], chase: [], passed: [], outOfStep: [], toInvoice: [] }
+export function quotesToFollow(m: Pick<MoneyView, 'jobs' | 'draftOf' | 'billing'>, today: string, wantedBy?: (jobId: string) => string | null | undefined): QuotesToFollow {
+  const out: QuotesToFollow = { drafts: [], due: [], overDrafts: [], waiting: [], chase: [], passed: [], outOfStep: [] }
   const since = (d: string | null | undefined) => (d ? Math.max(0, daysBetween(d, today)) : 0)
   for (const { job, current } of m.jobs) {
     const stopped = STOPPED.includes(job.status)
+    const over = !!job.span && job.span.end < today
     const draft = m.draftOf(job.id)
     if (draft && !stopped) {
       const wanted = wantedBy?.(job.id) ?? undefined
       const row = { job, quote: draft, days: since(irishToday(new Date(draft.savedAt))), ...(wanted ? { wanted } : {}) }
-      ;(job.span && job.span.end < today ? out.overDrafts : out.drafts).push(row)
+      if (!over) out.drafts.push(row)
+      // Asked about, or answered, by its billing (ADR 0306): one job isn't two things to do.
+      else if (!['due', 'said'].includes(m.billing(job, today).state)) out.overDrafts.push(row)
     }
     if (!current) continue
-    if (current.status === 'sent' && !stopped && !draft) {
+    // A job that went ahead and is over isn't a client to ring for a yes: what's left of it is its bill (ADR 0306).
+    if (current.status === 'sent' && !stopped && !draft && !(over && job.status === 'confirmed')) {
       const held = current.sentOn ? validUntil(current, today) : undefined
-      ;(job.span && job.span.end < today && job.status !== 'confirmed' ? out.passed : out.waiting).push({
+      ;(over ? out.passed : out.waiting).push({
         job,
         quote: current,
         days: since(current.sentOn),
@@ -793,7 +833,6 @@ export function quotesToFollow(m: Pick<MoneyView, 'jobs' | 'draftOf'>, today: st
     }
     if (current.status === 'accepted' && !stopped && job.status !== 'confirmed') out.outOfStep.push({ job, quote: current, days: since(current.answeredOn), want: 'confirmed' })
     if (current.status === 'declined' && !stopped && !draft) out.outOfStep.push({ job, quote: current, days: since(current.answeredOn), want: 'lost' })
-    if (invoiceOf(job, current, today).state === 'due') out.toInvoice.push({ job, quote: current, days: since(job.span!.end) })
   }
   const longest = (a: QuoteToFollow, b: QuoteToFollow) => b.days - a.days || a.job.name.localeCompare(b.job.name, 'en-IE')
   // The day wanted first, then the job's first day, then those with neither; the longest untouched breaks a tie.
@@ -806,7 +845,6 @@ export function quotesToFollow(m: Pick<MoneyView, 'jobs' | 'draftOf'>, today: st
   out.chase = out.waiting.filter((w) => w.days >= CHASE_AFTER_DAYS)
   out.passed.sort((a, b) => a.days - b.days || a.job.name.localeCompare(b.job.name, 'en-IE'))
   out.outOfStep.sort(longest)
-  out.toInvoice.sort(longest)
   return out
 }
 

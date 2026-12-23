@@ -1225,6 +1225,11 @@ body:has(.foot-dock:not(:empty)) .cancel-job { scroll-margin-bottom: 112px; }
 .quotes-to-follow .follow-group h3 { margin: var(--ds-space-3) 0 var(--ds-space-1); }
 .quotes-to-follow .follow-group li { align-items: center; padding: var(--ds-space-2) 0; border-top: 1px solid var(--line); }
 .quotes-to-follow .follow-group li p { margin: var(--ds-space-half) 0 0; font-size: var(--text-small); color: var(--muted); }
+.quotes-to-follow .follow-group > .hint { margin: 0 0 var(--ds-space-2); }
+/* A job answered in its place on Ended, not billed (ADR 0306): the tick is the height of its words, and stays in their ink, as it stays on the screen. */
+.quotes-to-follow .follow-group li p .icon { width: 18px; height: 18px; margin-inline-end: var(--ds-space-1); vertical-align: -4px; }
+/* The job's own billing card (ADR 0306): its words and their buttons on the card's own gap, as How it went's are. */
+.billing-card > p { margin-bottom: 0; }
 .quotes-to-follow .warn { color: var(--warn); }
 .quotes-to-follow .in-step { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-space-2); }
 /* A row's question, before confirming or losing a job its crew are on (ADR 0168), takes the row's width under its words. */

@@ -1,13 +1,14 @@
-import { addDays, irishToday, needsPrice, quoteTotals, TODO_SCHEMA, todoAnswer, type CommandArgs, type QuoteLine, type TodoItem, type TodoList } from '@sh/shared'
+import { addDays, billingOf, irishToday, needsPrice, quoteStanding, quoteTotals, TODO_SCHEMA, todoAnswer, UNBILLED_WORDS, type CommandArgs, type Quote, type QuoteLine, type TodoItem, type TodoList } from '@sh/shared'
 import type { FastifyBaseLogger } from 'fastify'
 import type { Db, Queryable } from '../db.ts'
+import { jobBillingFor } from '../finance/store.ts'
 import { asClaude } from './mailbox.ts'
 import type { Assistant } from './routes.ts'
 
 /**
  * Claude's to-do list for the office and directors (ADR 0097). Claude is
  * shown what the app knows that wants doing (enquiries with no quote sent,
- * quotes waiting for an answer, accepted ones not invoiced, jobs in the
+ * quotes waiting for an answer, jobs that ended and aren't billed, jobs in the
  * next fortnight short of crew, and the notes of jobs coming up) and
  * writes a short list in order, each thing linking to its job. It's
  * written each weekday morning from 7am in Ireland, and whenever someone
@@ -43,15 +44,15 @@ const euro = (cents: number) => `€${(cents / 100).toFixed(2)}`
 export async function factsFor(q: Queryable, today: string): Promise<Record<string, unknown>> {
   const soon = addDays(today, SOON_DAYS)
   const notesTo = addDays(today, NOTES_DAYS)
-  const jobs = `SELECT p.id, p.name, p.status, p.notes, c.name AS client, v.name AS venue,
+  const jobs = `SELECT p.id, p.name, p.status, p.kind, p.made_on::text AS made_on, p.source_calendar, p.notes, c.name AS client, v.name AS venue,
       (SELECT min(start_day) FROM phases ph WHERE ph.project_id = p.id) AS first_day,
       (SELECT max(end_day) FROM phases ph WHERE ph.project_id = p.id) AS last_day
     FROM projects p LEFT JOIN clients c ON c.id = p.client_id LEFT JOIN venues v ON v.id = p.venue_id`
-  const quoteOf = `SELECT DISTINCT ON (project_id) project_id, version, status, sent_on, answered_on, invoiced_on, lines, discount_pct, agreed_cents
+  const quoteOf = `SELECT DISTINCT ON (project_id) project_id, version, status, sent_on, lines, discount_pct, agreed_cents
     FROM quotes WHERE deleted_at IS NULL ORDER BY project_id, version DESC`
   const { rows } = await q.query<Row>(
     `WITH j AS (${jobs}), qt AS (${quoteOf})
-     SELECT j.*, qt.version, qt.status AS quote, qt.sent_on, qt.invoiced_on, qt.lines, qt.discount_pct, qt.agreed_cents
+     SELECT j.*, qt.version, qt.status AS quote, qt.sent_on, qt.lines, qt.discount_pct, qt.agreed_cents
      FROM j LEFT JOIN qt ON qt.project_id = j.id
      WHERE j.status IN ('enquiry', 'quoted', 'confirmed') AND (j.last_day IS NULL OR j.last_day >= $1::date - 60)`,
     [today]
@@ -68,10 +69,21 @@ export async function factsFor(q: Queryable, today: string): Promise<Record<stri
     .filter((r) => r.quote === 'sent')
     .map((r) => ({ ...job(r), sentOn: day(r.sent_on), total: euro(total(r)) }))
     .sort((a, b) => String(a.sentOn).localeCompare(String(b.sentOn)))
-  const notInvoiced = rows
-    .filter((r) => r.quote === 'accepted' && !r.invoiced_on)
-    .sort(by)
-    .map((r) => ({ ...job(r), total: euro(total(r)) }))
+  // Over in those 60 days and not billed, by the rule Money lists them by (ADR 0306), so the two never say different jobs.
+  const over = rows.filter((r) => r.status === 'confirmed' && r.last_day && day(r.last_day)! < today).sort(by)
+  const overIds = over.map((r) => r.id as string)
+  const { rows: versions } = await q.query<Row>(
+    `SELECT project_id, status, sent_on::text AS "sentOn", made_at, invoiced_on::text AS "invoicedOn", paid_on::text AS "paidOn", lines, discount_pct, agreed_cents
+     FROM quotes WHERE deleted_at IS NULL AND project_id = ANY($1::text[]) ORDER BY version DESC`,
+    [overIds]
+  )
+  const said = await jobBillingFor(q, overIds)
+  const notBilled = over.flatMap((r) => {
+    const quotes = versions.filter((v) => v.project_id === r.id).map((v) => ({ ...(v as { status: Quote['status']; sentOn: string | null; invoicedOn: string | null; paidOn: string | null }), madeAt: new Date(v.made_at).toISOString(), total: euro(total(v)) }))
+    const about = { status: r.status, kind: r.kind, madeOn: r.made_on ?? undefined, sourceCalendar: r.source_calendar ?? undefined, span: { start: day(r.first_day)!, end: day(r.last_day)! } }
+    const at = billingOf(about, quotes, said.get(r.id), today)
+    return at.state === 'due' ? [{ ...job(r), standing: UNBILLED_WORDS[at.why], ...(at.why === 'none' ? {} : { total: quoteStanding(quotes)!.total }) }] : []
+  })
   const { rows: calls } = await q.query<Row>(
     `SELECT c.project_id, c.role, c.start_day, c.needed,
        (SELECT count(*)::int FROM offers o WHERE o.call_id = c.id AND o.status = 'confirmed') AS booked
@@ -98,7 +110,7 @@ export async function factsFor(q: Queryable, today: string): Promise<Record<stri
     emailsWaitingForAReply: waitingMail.map((r) => ({ jobId: r.project_id, job: r.job, subject: r.subject ?? '', since: day(r.last_at) })),
     enquiriesWithNoQuoteSent: noQuote.slice(0, MOST_FACTS),
     quotesWaitingForAnAnswer: waiting.slice(0, MOST_FACTS),
-    acceptedNotInvoiced: notInvoiced.slice(0, MOST_FACTS),
+    endedNotBilled: notBilled.slice(0, MOST_FACTS),
     crewShortInTheNextFortnight: crewShort.slice(0, MOST_FACTS),
     notesOfJobsComingUp: notes.slice(0, MOST_FACTS),
   }
@@ -108,7 +120,7 @@ export function todoSystem(): string {
   return [
     'Session Hire is an event production and equipment hire company in Ireland. You are the office’s assistant inside its app, writing the to-do list for the office and directors this morning.',
     'You are given facts from the app as JSON. Write the few things most worth doing today, most pressing first, at most twelve:',
-    '- An email from a client waiting a day or more for a reply, a job soon with crew still to book, a quote waiting a week or more for an answer, an enquiry for a job coming up with no quote sent, an accepted job not invoiced, or a date or promise in a job’s notes that falls due.',
+    '- An email from a client waiting a day or more for a reply, a job soon with crew still to book, a quote waiting a week or more for an answer, an enquiry for a job coming up with no quote sent, a job that ended and isn’t billed, or a date or promise in a job’s notes that falls due.',
     '- Leave out what can wait; leave out anything the facts don’t show. Never make up a job, a date or an amount.',
     '- Title: what to do, starting with a verb, such as "Book a second sound engineer for Harbour launch". Why: one plain sentence, with the date or amount that makes it matter.',
     '- jobId: the jobId of the job it’s about, exactly as given, or "" for none. where: quote for anything about the quote or invoice, crew for booking crew, kit for kit, job otherwise.',

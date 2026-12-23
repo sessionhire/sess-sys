@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest'
+import type { Billing } from '../src/billing.ts'
 import type { PullResponse, PushRequest, PushResponse } from '../src/protocol.ts'
 import { paymentTerms, paymentTermsLabel, paymentTermsLine } from '../src/jobs.ts'
 import { chargedFor, hireRates, lineCostOf, ownKitUncosted, quoteMargin, packageIncludes, changesFromJob, csvText, depositCents, quoteNumberLabel, validUntil, versionChanges, lineCents, linesFor, quoteLine, linesByGroup, money, quoteTotals, vatPeriodOf, type Quote, type QuoteLine } from '../src/quotes.ts'
 import { dayPriceFromRms } from '../src/rms-prices.ts'
 import { MemoryStorage, SyncClient, type Transport } from '../src/sync/client.ts'
-import { belowZero, invoiceOf, invoicesCsv, marginsByMonth, quoteRows, quoteRowShown, quotesToFollow, vatSummaryCsv, type JobMoney, type QuoteView } from '../src/sync/money-view.ts'
+import { belowZero, invoicesCsv, marginsByMonth, quoteRows, quoteRowShown, quotesToFollow, vatSummaryCsv, type JobMoney, type QuoteView } from '../src/sync/money-view.ts'
 import type { JobView } from '../src/sync/jobs-view.ts'
 
 /**
@@ -340,7 +341,8 @@ describe('money on the device', () => {
     server.put('project', 'fair', { ...project, id: 'fair', name: 'Craft Fair' })
     server.put('project', 'gone', { ...project, id: 'gone', name: 'Called Off', status: 'cancelled' })
     server.put('quote', 'q1', quote({}))
-    server.put('quote', 'q2', quote({ id: 'q2', projectId: 'fair', invoicedOn: null, invoiceRef: '' }))
+    // Quoted since the app took over the invoicing, so it's the app's to say it isn't invoiced (ADR 0306).
+    server.put('quote', 'q2', quote({ id: 'q2', projectId: 'fair', sentOn: '2027-01-08', answeredOn: '2027-01-12', invoicedOn: null, invoiceRef: '' }))
     server.put('quote', 'q3', quote({ id: 'q3', projectId: 'gone', invoicedOn: null, invoiceRef: '' }))
     const phone = await new SyncClient({ storage: new MemoryStorage(), transport: server, clientId: 'phone' }).open()
     await phone.sync()
@@ -348,13 +350,13 @@ describe('money on the device', () => {
     // Accepted on both live jobs, invoiced on one: the cancelled job's isn't owed, quoted or in the margin.
     expect(m.owed).toMatchObject([{ client: 'Brightwater Events', cents: 2 * 145700, invoiced: 145700 }])
     expect(m.owed[0]!.quotes.map((x) => x.job.name)).toEqual(['Autumn Gala', 'Craft Fair'])
-    expect(m.job('gone')).toMatchObject({ setAside: true, quoted: 0, margin: null })
+    expect(m.job('gone')).toMatchObject({ setAside: 'stopped', quoted: 0, margin: null })
     expect(m.months.reduce((s, x) => s + x.confirmed, 0)).toBe(240000)
     // A cancellation fee is invoiced, and then it counts in all three.
     await phone.mutate('quote.invoiced', { id: 'q3', on: '2026-10-20', ref: 'SH-1050' })
     m = phone.view().money
     expect(m.owed[0]).toMatchObject({ cents: 3 * 145700, invoiced: 2 * 145700 })
-    expect(m.job('gone')).toMatchObject({ setAside: false, quoted: 120000, margin: 120000 })
+    expect(m.job('gone')).toMatchObject({ setAside: undefined, quoted: 120000, margin: 120000 })
     expect(m.months.reduce((s, x) => s + x.confirmed, 0)).toBe(360000)
   })
 
@@ -407,12 +409,14 @@ describe('quotes to follow up (ADR 0081)', () => {
   const quote = (over: Partial<QuoteView>) =>
     ({ id: `q${++n}`, status: 'sent', sentOn: null, answeredOn: null, invoicedOn: null, savedAt: '2026-10-20T10:00:00Z', ...over }) as QuoteView
   const today = '2026-10-27'
+  /** Nothing to say of any job's billing: none is over and confirmed. */
+  const billing = (): Billing => ({ state: 'none' })
 
   it('puts drafts in the order they are wanted, then by the job, leads with those wanted today, and keeps those for jobs over apart (ADR 0127)', () => {
     const at = (id: string, start?: string, end = start) => ({ ...job(id, 'enquiry'), ...(start ? { span: { start, end } } : {}) }) as JobView
     const rows = [at('No dates'), at('Show Friday', '2026-10-31'), at('Wanted Tuesday', '2026-11-20'), at('Wanted today', '2026-11-30'), at('Wanted Monday', '2026-11-10'), at('Over', '2026-10-01')].map((j) => ({ job: j, current: undefined }))
     const wanted: Record<string, string> = { 'Wanted Tuesday': '2026-10-28', 'Wanted today': '2026-10-27', 'Wanted Monday': '2026-10-26' }
-    const f = quotesToFollow({ jobs: rows as never, draftOf: () => quote({ status: 'draft' }) }, today, (id) => wanted[id] ?? null)
+    const f = quotesToFollow({ jobs: rows as never, draftOf: () => quote({ status: 'draft' }), billing }, today, (id) => wanted[id] ?? null)
     expect(f.drafts.map((x) => x.job.name)).toEqual(['Wanted Monday', 'Wanted today', 'Wanted Tuesday', 'Show Friday', 'No dates'])
     expect(f.due.map((x) => [x.job.name, x.wanted])).toEqual([
       ['Wanted Monday', '2026-10-26'],
@@ -433,7 +437,7 @@ describe('quotes to follow up (ADR 0081)', () => {
       { job: job('Lost', 'lost'), current: quote({ sentOn: '2026-10-01' }) },
     ]
     drafts.set('Draft only', quote({ status: 'draft', savedAt: '2026-10-24T09:00:00Z' }))
-    const f = quotesToFollow({ jobs: rows as never, draftOf: (id) => drafts.get(id) }, today)
+    const f = quotesToFollow({ jobs: rows as never, draftOf: (id) => drafts.get(id), billing }, today)
     expect(f.drafts.map((x) => [x.job.name, x.days])).toEqual([['Draft only', 3]])
     expect(f.waiting.map((x) => [x.job.name, x.days])).toEqual([
       ['Sent long ago', 17],
@@ -454,7 +458,7 @@ describe('quotes to follow up (ADR 0081)', () => {
       { job: dated('Long gone', '2026-06-09'), current: quote({ sentOn: '2026-05-01' }) },
       { job: dated('Just gone', '2026-10-25'), current: quote({ sentOn: '2026-10-20' }) },
     ]
-    const f = quotesToFollow({ jobs: rows as never, draftOf: () => undefined }, today)
+    const f = quotesToFollow({ jobs: rows as never, draftOf: () => undefined, billing }, today)
     expect(f.waiting.map((x) => x.job.name)).toEqual(['Coming'])
     expect(f.passed.map((x) => x.job.name)).toEqual(['Just gone', 'Long gone'])
   })
@@ -465,7 +469,7 @@ describe('quotes to follow up (ADR 0081)', () => {
       { job: job('Ran out', 'quoted'), current: quote({ sentOn: '2026-09-20' }) },
       { job: job('Still holds', 'quoted'), current: quote({ sentOn: '2026-10-01', validDays: 30 }) },
     ]
-    const f = quotesToFollow({ jobs: rows as never, draftOf: () => undefined }, today)
+    const f = quotesToFollow({ jobs: rows as never, draftOf: () => undefined, billing }, today)
     expect(f.waiting.map((x) => [x.job.name, x.ranOut])).toEqual([
       ['Ran out', '2026-10-20'],
       ['Held to the 30th', undefined],
@@ -480,7 +484,7 @@ describe('quotes to follow up (ADR 0081)', () => {
       { job: job('A week', 'quoted'), current: quote({ sentOn: '2026-10-20' }) },
       { job: job('A fortnight', 'quoted'), current: quote({ sentOn: '2026-10-13' }) },
     ]
-    const f = quotesToFollow({ jobs: rows as never, draftOf: () => undefined }, today)
+    const f = quotesToFollow({ jobs: rows as never, draftOf: () => undefined, billing }, today)
     expect(f.chase.map((x) => [x.job.name, x.days])).toEqual([
       ['A fortnight', 14],
       ['A week', 7],
@@ -488,38 +492,33 @@ describe('quotes to follow up (ADR 0081)', () => {
     expect(f.waiting.slice(0, f.chase.length)).toEqual(f.chase)
   })
 
-  it('lists the confirmed jobs through their dates with the accepted quote not invoiced, and says where each invoice stands', () => {
-    // Proves: move 12 of the UX sweep of 6 November 2026: the office's last step, by job, from the day the list began.
-    const later = '2026-11-20'
-    const dated = (id: string, status: JobView['status'], end: string) => ({ ...job(id, status), span: { start: end, end } }) as JobView
-    const yes = (over: Partial<QuoteView> = {}) => quote({ status: 'accepted', answeredOn: '2026-11-01', paidOn: null, ...over } as Partial<QuoteView>)
+  it('leaves a job that ended and isn’t billed to its own list, and one that went ahead to neither a call nor a quote to send (ADR 0306)', () => {
+    // Proves: a job is asked about once, whichever of these its quote would have put it in.
+    const over = (id: string, status: JobView['status'] = 'confirmed') => ({ ...job(id, status), span: { start: '2027-02-08', end: '2027-02-09' } }) as JobView
     const rows = [
-      { job: dated('Through', 'confirmed', '2026-11-10'), current: yes() },
-      { job: dated('Through longer', 'confirmed', '2026-11-08'), current: yes() },
-      { job: dated('Invoiced', 'confirmed', '2026-11-09'), current: yes({ invoicedOn: '2026-11-12' }) },
-      { job: dated('Before the list', 'confirmed', '2026-10-30'), current: yes() },
-      { job: dated('Still to come', 'confirmed', '2026-11-25'), current: yes() },
-      { job: dated('Lost after all', 'lost', '2026-11-10'), current: yes() },
+      { job: over('Sent, and it went ahead'), current: quote({ sentOn: '2027-01-12' }) },
+      { job: over('Sent, for before the app took over'), current: quote({ sentOn: '2026-12-12' }) },
+      { job: over('Draft, and it went ahead'), current: undefined },
+      { job: over('Draft, said to be free'), current: undefined },
+      { job: over('Draft, for before the app took over'), current: undefined },
+      { job: over('Draft, never confirmed', 'quoted'), current: undefined },
+      { job: over('Sent, never confirmed', 'quoted'), current: quote({ sentOn: '2027-01-12' }) },
     ]
-    const f = quotesToFollow({ jobs: rows as never, draftOf: () => undefined }, later)
-    expect(f.toInvoice.map((x) => [x.job.name, x.days])).toEqual([
-      ['Through longer', 12],
-      ['Through', 10],
-    ])
-    const at = (i: number) => invoiceOf(rows[i]!.job, rows[i]!.current, later)
-    expect([0, 2, 3, 4, 5].map(at)).toEqual([
-      { state: 'due', since: '2026-11-10' },
-      { state: 'invoiced', on: '2026-11-12', paidOn: null },
-      { state: 'not-needed' },
-      { state: 'to-come' },
-      { state: 'none' },
-    ])
-    expect(invoiceOf(rows[0]!.job, quote({}), later)).toEqual({ state: 'none' })
+    const billing: Record<string, Billing> = {
+      'Sent, and it went ahead': { state: 'due', since: '2027-02-09', why: 'sent' },
+      'Draft, and it went ahead': { state: 'due', since: '2027-02-09', why: 'draft' },
+      'Draft, said to be free': { state: 'said', how: 'nothing', at: '2027-02-09T18:00:00Z', by: null },
+    }
+    const f = quotesToFollow({ jobs: rows as never, draftOf: (id) => (id.startsWith('Draft') ? quote({ status: 'draft' }) : undefined), billing: (j) => billing[j.id] ?? { state: 'none' } }, '2027-02-20')
+    expect(f.waiting).toEqual([])
+    expect(f.chase).toEqual([])
+    expect(f.overDrafts.map((x) => x.job.name)).toEqual(['Draft, for before the app took over', 'Draft, never confirmed'])
+    expect(f.passed.map((x) => x.job.name)).toEqual(['Sent, never confirmed'])
   })
 
   it('leaves a sent quote out of waiting while a new version is being drafted', () => {
     const rows = [{ job: job('Second go', 'quoted'), current: quote({ sentOn: '2026-10-01' }) }]
-    const f = quotesToFollow({ jobs: rows as never, draftOf: () => quote({ status: 'draft' }) }, today)
+    const f = quotesToFollow({ jobs: rows as never, draftOf: () => quote({ status: 'draft' }), billing }, today)
     expect(f.waiting).toEqual([])
     expect(f.drafts).toHaveLength(1)
   })
