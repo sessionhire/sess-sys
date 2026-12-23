@@ -127,7 +127,7 @@ export function documentsSection(d: LinkDocuments): string {
 
 /** A file that can't be shown, in words, with the way back to their page. */
 export function renderNoFile(base: string, text: string): string {
-  return `<!doctype html><html lang="en-IE"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  return `<!doctype html><html lang="en-IE"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex"><title>Session Hire</title><style>${CSS}</style></head>
 <body><main><header class="top"><span class="mark">${LOGO_SVG}</span><div><b>Session Hire</b></div></header>
 <p class="flash bad">${h(text)}</p><a class="sheet-link" href="${h(base)}#documents">‹ Back to your page</a></main></body></html>`

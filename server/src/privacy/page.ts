@@ -46,7 +46,7 @@ export function renderPrivacy(f: PrivacyFacts): string {
   const joined = ['Google', 'Meta', 'Vercel', 'Databricks', ...(uses('Sentry') ? ['Sentry'] : [])]
   const logs = [...(f.screens ? ['which screens were opened'] : []), ...(f.mailbox ? ['what Claude read'] : [])]
 
-  return `<!doctype html><html lang="en-IE"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">${TEXT_SIZE_META}
+  return `<!doctype html><html lang="en-IE"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">${TEXT_SIZE_META}
 <meta name="robots" content="noindex"><title>${TITLE}: privacy policy · ${trade}</title><style>${CSS}${PRIVACY_CSS}</style></head>
 <body><main class="privacy-page"><header class="top"><span class="mark">${LOGO_SVG}</span><div><b>${trade}</b><h1>${TITLE}</h1><small>Our privacy policy. Last changed ${letterDay(PRIVACY_CHANGED)}.</small></div></header>
 <p>${trade} hires out sound, lighting and video equipment and the crew to run it. This page says what we keep about the people who work with us, apply to, hire from us or write to us, who else handles it, and what you can ask of us.</p>

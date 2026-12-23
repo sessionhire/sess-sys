@@ -96,6 +96,8 @@ export function pagePolicy(scripts: readonly string[]): string {
     "font-src 'self'",
     `script-src ${scripts.map(scriptHash).join(' ') || "'none'"}`,
     "img-src 'self' data:",
+    // Inside the phone apps, a file of theirs fetched to hand to the phone (crew/in-app.ts, ADR 0315).
+    "connect-src 'self'",
     "form-action 'self'",
     "base-uri 'none'",
     "frame-ancestors 'none'",

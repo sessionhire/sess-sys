@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.396.0',
+    date: '2026-12-23',
+    title: 'The phone apps open on a freelancer’s own page',
+    what: "A freelancer who signs in with a code in the iPhone or Android app stays signed in, and the app opens straight on their page from then on. It lasts until they sign out, the office signs them out, or they don't open it for about 13 months. Documents open in the phone's own viewer or share sheet, coming back to the app after a while brings the page up to date, and with no signal it says so and keeps what they were typing. Freelancers signing in is still off until you turn it on under Admin › Company. Staying signed in on Android, and the app being named as such where you see who's signed in, need the next version of the apps.",
+    prs: [0],
+    adrs: [315, 312],
+  },
+  {
     version: '1.395.0',
     date: '2026-12-23',
     title: "Venues' 3D plans open in Pixel Map Maker and Throw Calc",

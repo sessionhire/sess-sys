@@ -1237,7 +1237,7 @@ ${d.flash?.celebrate ? `<script>${CELEBRATE_SCRIPT}</script>` : ''}
 
 /** A link that no longer works, with the office's number and email, once set, so they know who to ask (rule 15). */
 export function renderGone(office?: OfficeDetails | null): string {
-  return `<!doctype html><html lang="en-IE"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  return `<!doctype html><html lang="en-IE"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex"><title>Session Hire</title><style>${CSS}</style></head>
 <body><main><header class="top"><span class="mark">${LOGO_SVG}</span><div><b>Session Hire</b></div></header>
 <p class="flash bad">This link doesn't work any more. Ask the office to send you a new one.</p>${officeBlock(office)}<p class="small"><a href="/link">Lost your link?</a></p></main></body></html>`
@@ -1265,7 +1265,7 @@ export function renderStaffSignIn(name: string, start: string, said: StaffSignIn
           : said.why === 'cancelled'
             ? `<p class="flash warn">Signing in was stopped before it finished.</p>`
             : ''
-  return `<!doctype html><html lang="en-IE"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  return `<!doctype html><html lang="en-IE"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex"><title>Session Hire</title><style>${CSS}</style></head>
 <body><main><header class="top"><span class="mark">${LOGO_SVG}</span><div><b>Session Hire</b><small>${first}'s page</small></div></header>
 ${line}<p>Sign in with your Session Hire Google account, or the Google account whose address the office has for you, to see your calls and your leave. You'll stay signed in on this device.</p>

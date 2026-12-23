@@ -33,6 +33,7 @@ import { registerPrivacy } from './privacy/routes.ts'
 import { CELEBRATE_SCRIPT, COPY_SCRIPT, EGG_SCRIPT, TEXT_SIZE_SCRIPT } from './crew/page.ts'
 import { PHOTOS_SCRIPT } from './crew/photos-page.ts'
 import { ADD_PHOTOS_SCRIPT } from './crew/add-products-page.ts'
+import { IN_APP_SCRIPT, registerInApp } from './crew/in-app.ts'
 import { registerAddProductsLink } from './crew/add-products-link.ts'
 import { PILLS_SCRIPT } from './applications/page.ts'
 import { OPEN_PAYMENT_KEY, registerPaymentRoutes } from './crew/payment.ts'
@@ -524,7 +525,7 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   // The server's own pages get a strict content security policy (audit finding 24); the app shell sets its own as it's
   // served, below, and a document's file a stricter one of its own (ADR 0029). Anything else isn't a page, and needs only
   // to stay out of other sites' frames.
-  const pages = pagePolicy([COPY_SCRIPT, CELEBRATE_SCRIPT, EGG_SCRIPT, TEXT_SIZE_SCRIPT, PILLS_SCRIPT, PHOTOS_SCRIPT, ADD_PHOTOS_SCRIPT])
+  const pages = pagePolicy([COPY_SCRIPT, CELEBRATE_SCRIPT, EGG_SCRIPT, TEXT_SIZE_SCRIPT, PILLS_SCRIPT, PHOTOS_SCRIPT, ADD_PHOTOS_SCRIPT, IN_APP_SCRIPT])
   app.addHook('onSend', async (req, reply) => {
     reply.header('x-content-type-options', 'nosniff')
     if (!reply.hasHeader('content-security-policy')) {
@@ -540,6 +541,8 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   const codeMailbox = { mailbox: () => (app.hasDecorator('assistantMailbox') ? app.assistantMailbox : undefined) }
   // A freelancer signed in with a code (ADR 0312): first, so the guards below see whose page /f/me is.
   registerCrewSignIn(app, db, codeMailbox)
+  // And what those pages need done for them inside the phone apps (ADR 0315).
+  registerInApp(app)
   // Staff's own pages need Google too, once it is on (ADR 0052).
   if (auth) guardStaffPages(app, db, auth.admins)
   // A freelancer's link remembers the phones it opens on, and checks a new one once the office says (ADR 0114).

@@ -17,8 +17,11 @@ export type Auth =
   | { status: 'open'; passcode?: true }
   /** `admin`: the server's settings name them a system admin (ADR 0060), who can change everything whatever their role. */
   | { status: 'signed-in'; user: StaffUser; admin?: true }
-  /** `crew`: freelancers can sign in to their own page with a code (ADR 0312), and `in` when this browser has. */
-  | { status: 'signed-out'; passcode?: true; crew?: 'on' | 'in' }
+  /**
+   * `crew`: freelancers can sign in to their own page with a code (ADR 0312), and `in` when this browser has. `was` when it
+   * had the last time the server said, and it hasn't answered yet since the app was opened.
+   */
+  | { status: 'signed-out'; passcode?: true; crew?: 'on' | 'in' | 'was' }
 
 const KEY = 'sh.auth'
 const base = import.meta.env.VITE_API_BASE ?? ''
@@ -29,6 +32,7 @@ if (current.status === 'signed-in' || current.status === 'open') void askToKeep(
 function load(): Auth {
   try {
     const saved = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Auth | null
+    if (saved?.status === 'signed-out' && saved.crew === 'in') return { ...saved, crew: 'was' }
     if (saved?.status === 'open' || saved?.status === 'signed-in' || saved?.status === 'signed-out') return saved
   } catch {
     // Nothing saved, or storage is blocked: find out from the server.
@@ -179,5 +183,6 @@ export const signInProblem = (() => {
   return problem === 'denied' || problem === 'cancelled' ? problem : 'failed'
 })()
 
-void checkAuth()
+/** Settles once the server has been asked who this is for the first time, whether or not it could be reached. */
+export const firstAsked = checkAuth()
 addEventListener('online', () => void checkAuth())

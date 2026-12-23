@@ -30,6 +30,8 @@ const config: CapacitorConfig = {
   // The app's dark ground (the design system's surface.ground), behind the page until it has drawn, so opening the app
   // goes from the launch screen to the app without a white flash between. The launch screen is the same colour.
   backgroundColor: '#141415',
+  // So a phone the app is signed in on is named as the app, not as a browser (server/src/devices.ts).
+  appendUserAgent: 'SessionHireApp',
   plugins: {
     // Pale clock and battery from the start, for the dark theme the app opens in; the page corrects it for a light one (web/src/theme.ts).
     SystemBars: { style: 'DARK' },

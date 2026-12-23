@@ -1,5 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { IN_APP_SCRIPT } from '../src/crew/in-app.ts'
 import { WRONG_A_DAY, WRONG_A_DAY_ALL } from '../src/crew/sign-in.ts'
+import { describeDevice } from '../src/devices.ts'
+import { scriptHash } from '../src/http.ts'
 import { IPHONE, server, staff, WINDOWS } from './people.ts'
 
 /**
@@ -110,6 +113,30 @@ describe('freelancers signing in with a code (ADR 0312)', () => {
     await db.query(`DELETE FROM crew_sign_in_codes`)
     await signIn('087 123 4567')
     expect(sent.at(-1)!.to).toBe('dara@example.com')
+  })
+
+  it('sends no second code when a browser already signed in goes back to the form', async () => {
+    const { signIn, sent } = await setUp()
+    const dara = await signIn()
+    expect((await dara.post('/signin', { who: 'dara@example.com' })).headers.location).toBe('/f/me')
+    expect((await dara.post('/signin/code', { who: 'dara@example.com', code: '000000' })).headers.location).toBe('/f/me')
+    expect(sent).toHaveLength(1)
+  })
+
+  it("carries what the phone apps need on each of their pages, and nowhere else, let in by the pages' policy (ADR 0315)", async () => {
+    const { signIn, browser, link, app } = await setUp()
+    const dara = await signIn()
+    const has = (res: { body: string; headers: Record<string, unknown> }) => res.body.includes(IN_APP_SCRIPT) && String(res.headers['content-security-policy']).includes(scriptHash(IN_APP_SCRIPT))
+    for (const url of ['/f/me', '/f/me/broken', '/f/me/sheet/none', '/signin']) expect(has(await (url === '/signin' ? browser() : dara).get(url)), url).toBe(true)
+    expect(has(await browser().get(`/f/${await link('dara')}`))).toBe(true)
+    // A file under a link goes as it is, and a page of someone else's has none of it.
+    expect((await dara.get('/f/me/data.json')).body).not.toContain('Capacitor')
+    expect((await app.inject('/privacy')).body).not.toContain('Capacitor')
+  })
+
+  it('names the phone app where the office sees who is signed in', () => {
+    expect(describeDevice(`${IPHONE} SessionHireApp`)).toBe('Session Hire app on iPhone')
+    expect(describeDevice('Mozilla/5.0 (Linux; Android 15; Pixel 9; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/140.0 Mobile Safari/537.36 SessionHireApp')).toBe('Session Hire app on Android')
   })
 
   it('answers the same whoever it is asked about, and sends only to a freelancer with an email', async () => {

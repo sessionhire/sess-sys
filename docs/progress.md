@@ -3,6 +3,13 @@
 Newest first. Each entry says what changed, what was checked, and what is
 waiting on someone.
 
+## 23 December 2026: the phone apps open on a freelancer's own page
+
+A freelancer signed in with a code in the iPhone or Android app opens it straight on their page, and stays signed in
+([ADR 0315](adr/0315-the-phone-apps-open-on-a-freelancers-page.md)). Their pages hand files to the phone, take Android's back,
+come up to date when the app is opened again, and say when there's no signal. Checked in a browser playing the app; not on a
+real phone. **Waiting on:** Colly trying it on both phones, with the switch on.
+
 ## 23 December 2026: venues for the other apps
 
 Pixel Map Maker and Throw Calc read the venues that have a 3D plan straight from here, with a private link a director makes
