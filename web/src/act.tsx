@@ -137,9 +137,11 @@ export function Confirm({
     const button = safe.current
     const box = button?.closest<HTMLElement>('.confirm')
     const home = box?.parentElement
-    // In a sheet over the page there's no page to move, and the sheet brings its own button into view.
-    if (button && box && !box.closest('dialog')) glideTo(box, { block: 'nearest', focus: button })
-    else button?.focus()
+    // The focus at once, not once the page has moved: a panel that opens with its question asked looks for it here before it
+    // gives the focus to its own heading. In a sheet over the page there's no page to move, and the browser brings the button in.
+    const page = !!box && !box.closest('dialog')
+    button?.focus({ preventScroll: page })
+    if (page) glideTo(box, { block: 'nearest' })
     return () => {
       // The question's buttons are gone by now, and with them the focus; the first button where they were takes it.
       if (home?.isConnected && (!document.activeElement || document.activeElement === document.body)) home.querySelector<HTMLElement>('button, a[href]')?.focus()
