@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.388.0',
+    date: '2026-12-23',
+    title: 'Look any product up with Claude, from its page',
+    what: 'Every product’s page has “Look it up with Claude”, beside Change details. Claude searches the web, the maker’s page first, for what’s missing: its category, weight, the most it draws, its rack size, what one costs new, other names and its manual. It also checks what’s already there, and shows what differs beside what you have now. You can type something to help it, such as which version it is, or ask it something about the product. Nothing is saved until you tick it and press Save; changes to what’s already there never come ticked. Racks don’t have it. Claude can also now say that something draws no power, which used to stay missing.',
+    prs: [665],
+    adrs: [309],
+  },
+  {
     version: '1.387.2',
     date: '2026-12-23',
     title: 'Admin says when the jobs share a calendar with crew’s own invites',

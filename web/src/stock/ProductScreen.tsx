@@ -21,6 +21,7 @@ import {
   stockId,
   valueLabel,
   hireRates,
+  lookupGaps,
   money,
   MONTH_CHARGED_DAYS,
   NO_CHARGE,
@@ -68,6 +69,8 @@ import { Heading } from '../Icon.tsx'
 import { Thumb } from '../Picture.tsx'
 import { TabPanel, Tabs, useTab } from '../Tabs.tsx'
 import { kitIcon } from './kitIcon.ts'
+import { ProductLookup } from './ProductLookup.tsx'
+import { useLook } from './FinishLookup.tsx'
 import { ProductPhoto } from './ProductPhoto.tsx'
 import { CableLabels } from './CableLabels.tsx'
 import { PtouchLabels } from './PtouchLabels.tsx'
@@ -198,9 +201,26 @@ function Summary({ m, w, view }: { m: ModelView; w: WarehouseView; view: View })
   const [mistaking, setMistaking] = useState(false)
   const [combining, setCombining] = useState(false)
   const [colouring, setColouring] = useState(false)
+  // Looking it up with Claude (ADR 0309): open once asked for, here or on To finish, until it's saved or put away. Not for a rack, which is built here.
+  const [lookingAt, setLookingAt] = useState('')
+  const [saved, setSaved] = useState('')
+  const look = useLook(m.id)
   const { run, error, refuse } = useAct()
   const access = useAccess()
   const mayChange = access.can('stock')
+  const mayLook = !m.isRack && access.can('products') && (mayChange || lookupGaps(m))
+  const looking = mayLook && (lookingAt === m.id || (!!look && look.state !== 'taken'))
+  const lookButton = mayLook && !looking && (
+    <button
+      type="button"
+      onClick={() => {
+        setSaved('')
+        setLookingAt(m.id)
+      }}
+    >
+      Look it up with Claude
+    </button>
+  )
   // Combining products (ADR 0231) changes jobs, quotes and prices too, and can't be undone: the office's and directors'.
   const mayCombine = access.can('settings')
   const money = access.can('money')
@@ -356,7 +376,9 @@ function Summary({ m, w, view }: { m: ModelView; w: WarehouseView; view: View })
       {m.notes && <p className="notes">{m.notes}</p>}
       <Refusal error={error} />
       {/* Changing the stock list is stock's (audit finding 9): a role without it reads it. */}
-      {!mayChange ? null : editing ? (
+      {!mayChange ? (
+        lookButton && <div className="actions">{lookButton}</div>
+      ) : editing ? (
         <EditProduct m={m} w={w} view={view} onDone={() => setEditing(false)} />
       ) : removing ? (
         <Confirm question={`Remove ${m.name} from the stock list? Nothing is counted or labelled as it, so nothing else changes.`} yes="Remove it" loss onYes={remove} onNo={() => setRemoving(false)} />
@@ -377,6 +399,7 @@ function Summary({ m, w, view }: { m: ModelView; w: WarehouseView; view: View })
           <button type="button" onClick={() => setEditing(true)}>
             Change details
           </button>
+          {lookButton}
           {/* Done once to a product, if ever, and two of them lose it: one press further than Change details (audit of 3 December 2026, U4). */}
           <More
             items={[
@@ -387,6 +410,25 @@ function Summary({ m, w, view }: { m: ModelView; w: WarehouseView; view: View })
             ]}
           />
         </div>
+      )}
+      {/* Under the actions, so its details can still be changed by hand while Claude looks. */}
+      {looking && !editing && (
+        <ProductLookup
+          key={m.id}
+          m={m}
+          view={view}
+          mayChange={mayChange}
+          onStay={() => setLookingAt(m.id)}
+          onClose={(words) => {
+            setLookingAt('')
+            setSaved(words ?? '')
+          }}
+        />
+      )}
+      {saved && (
+        <p className="hint" role="status">
+          {saved}
+        </p>
       )}
     </section>
   )
