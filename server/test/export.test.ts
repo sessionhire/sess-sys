@@ -222,8 +222,8 @@ describe('download everything', () => {
     expect(json.people).toEqual([expect.objectContaining({ name: 'Seán Ó Briain', phone: '+353 87 123 4567', skills: ['audio', 'rf'] })])
     expect(json.offers).toEqual([expect.objectContaining({ status: 'accepted', note: '=HYPERLINK("http://evil.example","Click")' })])
     expect(json.assets).toEqual([expect.objectContaining({ serial: 'CK12-0101', old_number: 'A-0101', pat_due: '2027-09-30' })])
-    // Exactly as the database has them: UTC, to the microsecond.
-    expect(json.mutations[0].received_at).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d+\+00:00$/)
+    // Exactly as the database has them: UTC, to the microsecond, with no fraction for one that falls right on the second.
+    expect(json.mutations[0].received_at).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?\+00:00$/)
 
     const readme = files['README.txt']!
     expect(readme).toContain(`Made ${irishTime(new Date()).slice(0, 10)}`)
