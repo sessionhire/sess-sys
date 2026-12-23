@@ -229,7 +229,7 @@ export function AccountScreen() {
                 {settings && <TrackersCard view={view} />}
                 {settings && <LabelPrinterCard />}
                 {settings && <PtouchRelayCard />}
-                {/* Links that let other apps open venues' 3D plans (ADR 0313): the directors', as they let someone in. */}
+                {/* Links that let other apps open venues' 3D plans (ADR 0314): the directors', as they let someone in. */}
                 {company && <VenueFeedCard />}
                 {/* Who holds a company email address (ADR 0221): the directors', as everything about who can get in is. */}
                 {company && <CompanyAccountsCard />}

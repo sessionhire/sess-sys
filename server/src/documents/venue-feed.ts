@@ -6,7 +6,7 @@ import { publicOrigin } from '../http.ts'
 import { FileGone, FileLocked, type DocumentFiles } from './files.ts'
 
 /**
- * The venue feed (ADR 0313): venues' 3D plans for the apps that draw them. Those have no sign-in and are open to
+ * The venue feed (ADR 0314): venues' 3D plans for the apps that draw them. Those have no sign-in and are open to
  * anyone, so the way in is a private link, one for each place it's used, which a director makes and turns off in Admin.
  * It only reads, and gives a venue's name and its plans: no address, contact, notes or jobs.
  *

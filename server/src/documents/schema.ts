@@ -99,7 +99,7 @@ const MIGRATIONS: string[] = [
   ALTER TABLE attachments ADD CONSTRAINT attachments_file_type_check CHECK (file_type IN ('pdf', 'jpeg', 'png', 'webp', 'heic', 'venue'));
   ALTER TABLE attachments ADD CONSTRAINT attachments_plan_3d CHECK (file_type IS NULL OR (kind = 'plan-3d') = (file_type = 'venue'));
   `,
-  // Private links to the venue feed (ADR 0313): one for each place it's used. Only a hash of each one's code is kept.
+  // Private links to the venue feed (ADR 0314): one for each place it's used. Only a hash of each one's code is kept.
   `
   CREATE TABLE IF NOT EXISTS venue_feed_links (
     id         text PRIMARY KEY,

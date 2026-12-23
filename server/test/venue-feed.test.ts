@@ -8,7 +8,7 @@ import { pathForLog } from '../src/http.ts'
 import { IPHONE, server, staff } from './people.ts'
 
 /**
- * The venue feed (ADR 0313): a private link reads venues' 3D plans, and
+ * The venue feed (ADR 0314): a private link reads venues' 3D plans, and
  * nothing else, from any site and with no sign-in, until it's turned off.
  */
 

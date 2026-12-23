@@ -840,7 +840,7 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   registerCrewSignIns(app, db)
   // Staff on Crew who sign in with their own Google account, not the company's (ADR 0226), for the directors.
   registerOutsideSignIns(app, db, auth)
-  // Venues' 3D plans for Pixel Map Maker and Throw Calc, by a private link (ADR 0313).
+  // Venues' 3D plans for Pixel Map Maker and Throw Calc, by a private link (ADR 0314).
   registerVenueFeed(app, { db, files: documents })
   // Who holds a company email address (ADR 0221), beside Crew and the app's sign-ins, for the directors.
   registerCompanyAccountsRoutes(app, { accounts: new CompanyAccounts(db, google, calendar?.clientSecret, calendar?.fetch, app.log), google, secret: calendar?.clientSecret })

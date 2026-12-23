@@ -1,5 +1,5 @@
 /**
- * The venue feed (ADR 0313): the 3D plans on venues' pages, for Pixel Map Maker, Throw Calc and whatever else opens a
+ * The venue feed (ADR 0314): the 3D plans on venues' pages, for Pixel Map Maker, Throw Calc and whatever else opens a
  * venue file, read with a private link made in Admin.
  */
 

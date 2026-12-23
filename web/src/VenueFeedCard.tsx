@@ -7,7 +7,7 @@ import { getJson, useAsked } from './jobs/rms.ts'
 import { post } from './server.ts'
 
 /**
- * The venue feed (ADR 0313), under Admin › Connections, for the directors: private links that let Pixel Map Maker and
+ * The venue feed (ADR 0314), under Admin › Connections, for the directors: private links that let Pixel Map Maker and
  * Throw Calc open the 3D plans on venues' pages. One for each place it's used, so turning one off leaves the rest. A
  * link's address is shown once, as it's made: only a hash of it is kept.
  */

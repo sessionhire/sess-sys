@@ -14,7 +14,7 @@ real mailbox. Waiting on Colly: turning it on, and a word on the next step, the 
 ## 23 December 2026: venues for the other apps
 
 Pixel Map Maker and Throw Calc read the venues that have a 3D plan straight from here, with a private link a director makes
-under Admin › Connections › Venues in other apps ([ADR 0313](adr/0313-venues-for-the-other-apps.md)). **Waiting on:** a real
+under Admin › Connections › Venues in other apps ([ADR 0314](adr/0314-venues-for-the-other-apps.md)). **Waiting on:** a real
 venue's drawing to try. Light and Crewbox don't read it yet.
 
 ## 23 December 2026: a venue in 3D

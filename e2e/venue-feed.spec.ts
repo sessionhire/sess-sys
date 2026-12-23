@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 
 /**
- * The venue feed (ADR 0313) from Admin: a director makes a private link,
+ * The venue feed (ADR 0314) from Admin: a director makes a private link,
  * is shown it once, and another site's page reads the list with it until
  * it's turned off.
  */
