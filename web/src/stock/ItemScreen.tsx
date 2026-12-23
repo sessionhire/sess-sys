@@ -205,7 +205,7 @@ function Summary({ a, w, view }: { a: AssetView; w: WarehouseView; view: View })
           </div>
         ) : (
           <div className="wide">
-            <dt>Where</dt>
+            <dt data-egg-hold="forklift">Where</dt>
             <dd>{a.inCase ? <WhereLink a={a} /> : a.at ? <a href={`#stock/place/${a.at.id}`}>{a.at.name}</a> : whereLabel(a, w)}</dd>
           </div>
         )}

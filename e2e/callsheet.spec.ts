@@ -81,6 +81,8 @@ test('the office sends a call sheet, and the freelancer reads it on their link',
   const link = /(http\S+\/f\/\S+\/sheet\/\S+)$/.exec(message)![1]!
 
   // Dara's phone, no app: who to ring, where, the running order, who else is on, and no other numbers.
+  // Read from the server, so once the contact, changed and changed back above, has got there: opened sooner, it said Cian.
+  await expect(office.locator('.conn')).toHaveText('Up to date')
   const phone = await (await browser.newContext({ viewport: phoneSize })).newPage()
   await phone.goto(link)
   await expect(phone.getByRole('heading', { name: /Harbour Lights Festival/ })).toBeVisible()

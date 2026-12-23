@@ -28,12 +28,20 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
-    version: '1.393.0',
+    version: '1.394.0',
     date: '2026-12-23',
     title: "Venues' 3D plans open in Pixel Map Maker and Throw Calc",
     what: "Pixel Map Maker and Throw Calc can now list the venues that have a 3D plan here and open one, with no file to pass around. A director makes a private link for each place it will be used, under Admin › Connections › Venues in other apps, and it's pasted in there once. Whoever has the link sees venues' names and their 3D plans, and nothing else: no addresses, contacts, notes or jobs. It can't change anything, and it can be turned off at any time.",
     prs: [],
     adrs: [314],
+  },
+  {
+    version: '1.393.0',
+    date: '2026-12-23',
+    title: 'Five more hidden games',
+    what: "There are five more games hidden in the app, which makes sixteen: Get to the gig, Night drive, Forklift, Fly the rig and Cable run. Each is behind more than one thing, and each has its own leaderboard at the end of a round. Where they are is for you to find.",
+    prs: [671],
+    adrs: [313, 232],
   },
   {
     version: '1.392.0',

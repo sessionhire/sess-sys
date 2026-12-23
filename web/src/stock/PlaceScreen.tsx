@@ -137,7 +137,7 @@ function Here({ p, w }: { p: PlaceView; w: WarehouseView }) {
   const mayPut = useAccess().can('stock')
   return (
     <section className="card" aria-label="Here">
-      <h2>Here</h2>
+      <h2 data-egg-taps="forklift">Here</h2>
       {empty && <Empty />}
       {cases.length > 0 && (
         <ul className="item-list">

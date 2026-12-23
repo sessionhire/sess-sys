@@ -3,6 +3,12 @@
 Newest first. Each entry says what changed, what was checked, and what is
 waiting on someone.
 
+## 23 December 2026: venues for the other apps
+
+Pixel Map Maker and Throw Calc read the venues that have a 3D plan straight from here, with a private link a director makes
+under Admin › Connections › Venues in other apps ([ADR 0314](adr/0314-venues-for-the-other-apps.md)). **Waiting on:** a real
+venue's drawing to try. Light and Crewbox don't read it yet.
+
 ## 23 December 2026: freelancers can sign in to their own page
 
 Behind a switch that starts off, a freelancer signs in at `/signin` with their email or mobile and a six-digit code sent to
@@ -10,12 +16,6 @@ their email, and stays signed in on their own page, the one their link opens
 ([ADR 0312](adr/0312-freelancers-sign-in-with-a-code.md)). The office sees where they're signed in and can sign them out.
 Checked in a browser with a stand-in for the mailbox, on a phone and a desk, in light and dark. No code has gone through the
 real mailbox. Waiting on Colly: turning it on, and a word on the next step, the phone apps.
-
-## 23 December 2026: venues for the other apps
-
-Pixel Map Maker and Throw Calc read the venues that have a 3D plan straight from here, with a private link a director makes
-under Admin › Connections › Venues in other apps ([ADR 0314](adr/0314-venues-for-the-other-apps.md)). **Waiting on:** a real
-venue's drawing to try. Light and Crewbox don't read it yet.
 
 ## 23 December 2026: a venue in 3D
 

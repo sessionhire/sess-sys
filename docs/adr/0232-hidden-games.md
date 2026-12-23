@@ -56,6 +56,8 @@ work itself, there for everyone, and never in the way of anyone who isn't lookin
    it was opened from. Put away mid-round, it pauses. Sound can be turned off. With less motion asked for, the
    games still move (they are the motion) but nothing shakes or flashes.
 
+Five more games, and where they are, came on 23 December 2026: [ADR 0313](0313-five-more-hidden-games.md).
+
 ## Gone over, 23 December 2026
 
 Colly asked for a check of all eleven for faults, and better graphics and play. What that settled:
