@@ -365,6 +365,16 @@ const MIGRATIONS: string[] = [
   ALTER TABLE quotes ADD COLUMN IF NOT EXISTS changes_at timestamptz;
   ALTER TABLE quotes ADD COLUMN IF NOT EXISTS changes_note text;
   `,
+  // What the office said of a job there's no invoice for here (ADR 0306): billed elsewhere, or nothing to charge, and who
+  // said it when. One a job, by its id, and none for one nobody has said anything of.
+  `
+  CREATE TABLE IF NOT EXISTS job_billing (
+    project_id  text PRIMARY KEY,
+    how         text NOT NULL CHECK (how IN ('elsewhere', 'nothing')),
+    said_at     timestamptz NOT NULL DEFAULT now(),
+    said_by     text
+  );
+  `,
 ]
 
 export const FINANCE: Module = { versionTable: 'finance_schema_version', migrations: MIGRATIONS }

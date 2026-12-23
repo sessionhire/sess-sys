@@ -1,6 +1,7 @@
 import {
   calendarTitles,
   crewFill,
+  irishToday,
   jobSpan,
   MemoryStorage,
   newId,
@@ -129,6 +130,7 @@ describe('a job, its phases, client and venue', () => {
       notes: '',
       prepDays: 1,
       returnDays: 1,
+      madeOn: irishToday(),
     })
     expect(await latest<Phase>(app, 'phase', ids.build)).toMatchObject({ projectId: ids.job, name: 'Build', start: '2026-10-07', end: '2026-10-08', venueId: null })
     // A job is a gig unless it says otherwise (ADR 0037), and its kind can change like any other field.

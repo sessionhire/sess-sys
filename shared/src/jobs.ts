@@ -304,6 +304,11 @@ export type Project = z.infer<typeof project> & {
    * the same days for all. Missing on a job with no quote sent in the app, and on one whose client said yes.
    */
   quoteHold?: QuoteHold
+  /**
+   * The day it was put in the app (ADR 0306), which a job with no quote goes by when its billing is asked about. Only the
+   * server sets it. Missing on a job from before it was kept.
+   */
+  madeOn?: string
 }
 
 /**

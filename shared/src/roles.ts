@@ -295,6 +295,8 @@ export const COMMAND_NEEDS: Record<CommandName, Ability> = {
   'damage.vat': 'money',
   'damage.sentOtherwise': 'money',
   'quoting.damageEmail': 'money',
+  // A job that's over with no invoice here: billed elsewhere, or nothing to charge (ADR 0306).
+  'billing.said': 'money',
 
   'office.update': 'settings',
   'company.details': 'settings',

@@ -9,7 +9,7 @@ import { STILL_NEEDS_CREW } from '../words.ts'
 import type { Department } from '../stock.ts'
 import type { View } from './client-types.ts'
 import { answersToCheck, type AnswerToCheck, type CallView, type OfferView, type PersonView } from './crew-view.ts'
-import { quotesToFollow, type QuoteToFollow } from './money-view.ts'
+import { jobsToBill, quotesToFollow, type JobToBill, type QuoteToFollow } from './money-view.ts'
 import type { PickList } from './pick-view.ts'
 import { addDays } from './plan.ts'
 import { kitToCheckBackIn, type JobSteps, type KitToCheck } from './steps-view.ts'
@@ -136,8 +136,8 @@ export interface Standing {
   quotes: QuoteToFollow[]
   /** Drafts the client wants today or wanted already (ADR 0127), as Quotes › To follow up leads with them. */
   'quotes-due': QuoteToFollow[]
-  /** Confirmed jobs through their dates with the accepted quote not invoiced (move 12), as Quotes › To follow up lists them. */
-  'to-invoice': QuoteToFollow[]
+  /** Jobs that went ahead, are over and nobody has said were billed (ADR 0306), the longest over first, as Money › To follow up lists them. */
+  'not-billed': JobToBill[]
   /**
    * Quotes the client has answered whose job doesn't say so yet (user flows of 24 November 2026, gap 4): a yes, online
    * or heard by the office, with the job still to confirm, or a no with the job still to mark lost. As Quotes › To
@@ -178,7 +178,7 @@ export const STANDING_HEADINGS = {
   'no-answer': 'Dates passed, no answer',
   quotes: 'Waiting for an answer',
   'quotes-due': 'Wanted today',
-  'to-invoice': 'To invoice',
+  'not-billed': 'Ended, not billed',
   'quotes-answered': 'Answered: put the job in step',
   applications: 'To read',
 } as const satisfies Record<StandingKey, string | undefined>
@@ -263,7 +263,7 @@ export function standing(view: View, today: string, { me, department }: Standing
     // Empty on a device that isn't sent money (ADR 0042), which has no quotes to count.
     quotes: () => (department ? [] : quotesToFollow(view.money, today).chase),
     'quotes-due': () => (department ? [] : quotesToFollow(view.money, today, quoteWantedBy(view)).due),
-    'to-invoice': () => (department ? [] : quotesToFollow(view.money, today).toInvoice),
+    'not-billed': () => (department ? [] : jobsToBill(view, today)),
     'quotes-answered': () => (department ? [] : quotesToFollow(view.money, today).outOfStep),
     applications: () => (department || !readsApplications(view.reading) ? [] : view.applications.all),
   }

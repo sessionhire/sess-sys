@@ -6,7 +6,7 @@ import { getCalls } from '../crew/store.ts'
 import { moveDebriefs } from '../debriefs/combine.ts'
 import { getAttachment } from '../documents/attachments.ts'
 import { getJobPhoto } from '../documents/job-photos.ts'
-import { getDamageStatement, getQuote, getQuoteEmail } from '../finance/store.ts'
+import { getDamageStatement, getJobBilling, getQuote, getQuoteEmail, jobBillingFor } from '../finance/store.ts'
 import { emit, emitAll, emitRemoved, emitRemovedAll, Refused, type Ctx } from '../kernel.ts'
 import { getLoadOut } from '../load-outs/store.ts'
 import { getSiteTime } from '../site-times/store.ts'
@@ -69,7 +69,7 @@ const MOVED: readonly Place[] = [
 /** Every column that says a job, moved as it is or in a way of its own below. */
 export const JOB_MOVED: readonly string[] = [
   ...MOVED.flatMap((p) => p.columns.map((c) => `${p.table}.${c}`)),
-  ...['phases', 'job_steps', 'job_ranks', 'calendar_days', 'kit_notes_read', 'debriefs', 'load_outs', 'damage_statements'].map((t) => `${t}.project_id`),
+  ...['phases', 'job_steps', 'job_ranks', 'calendar_days', 'kit_notes_read', 'debriefs', 'load_outs', 'damage_statements', 'job_billing'].map((t) => `${t}.project_id`),
 ]
 /** The ones left to go with their job, and why. */
 export const JOB_LEFT: Readonly<Record<string, string>> = {
@@ -150,13 +150,14 @@ export const mergeJobHandlers = {
     await moveDebriefs(ctx, 'project_id', a.id, ids)
     await moveLoadOuts(ctx, a.id, ids)
     await moveDamageStatements(ctx, a.id, ids)
+    await moveBilling(ctx, a.id, ids)
     await moveTrackers(ctx, a.id, ids, a.name)
     await moveCounted(ctx, a.id, ids)
 
     // The notes for the crew and the office notes are each joined with their own kind (ADR 0151), so neither crosses over.
     const joined = (pick: (j: (typeof all)[number]) => string) => joinedText(all.map(pick), JOB_NOTES_LENGTH).text
     await ctx.tx.query(
-      'UPDATE projects SET name = $2, notes = $3, client_id = $4, venue_id = $5, prep_days = $6, return_days = $7, office_notes = $8, cabled = $9, hire = $10 WHERE id = $1',
+      'UPDATE projects SET name = $2, notes = $3, client_id = $4, venue_id = $5, prep_days = $6, return_days = $7, office_notes = $8, cabled = $9, hire = $10, made_on = $11 WHERE id = $1',
       [
         a.id,
         a.name,
@@ -170,6 +171,8 @@ export const mergeJobHandlers = {
         first((j) => (j.cabled?.length ? JSON.stringify(j.cabled) : null)),
         // How a dry hire is handed over (ADR 0183).
         first((j) => (j.hire ? JSON.stringify(j.hire) : null)),
+        // The day the last of them was put in (ADR 0306), so work the app is to follow the billing of still is.
+        all.flatMap((j) => j.madeOn ?? []).sort().at(-1) ?? null,
       ]
     )
     await ctx.tx.query('DELETE FROM projects WHERE id = ANY($1::text[])', [ids])
@@ -249,6 +252,19 @@ async function moveDamageStatements(ctx: Ctx, into: string, ids: readonly string
     await emitRemoved(ctx, 'damageStatement', id)
   }
   if (rows.length) await emit(ctx, 'damageStatement', into, await getDamageStatement(ctx.tx, into))
+}
+
+/**
+ * What was said of a job's billing (ADR 0306): of the one job only where it was said alike of every one of them, as nobody has
+ * said it of the rest. Otherwise the whole is asked about again.
+ */
+async function moveBilling(ctx: Ctx, into: string, ids: readonly string[]) {
+  const said = await jobBillingFor(ctx.tx, [into, ...ids])
+  if (!said.size) return
+  const alike = said.size === ids.length + 1 && new Set([...said.values()].map((b) => b.how)).size === 1
+  const go = [...said.keys()].filter((id) => id !== into || !alike).sort()
+  await ctx.tx.query('DELETE FROM job_billing WHERE project_id = ANY($1::text[])', [go])
+  await emitRemovedAll(ctx, 'jobBilling', go)
 }
 
 /** Where a tracker was last seen names the job its item was with (ADR 0107), by the job's name as well. */

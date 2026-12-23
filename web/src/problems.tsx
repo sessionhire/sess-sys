@@ -542,6 +542,8 @@ function describer(view: View): (m: Mutation) => string {
         return a.on ? `Add VAT to the damage statement for ${job(a.projectId)}` : `Take VAT off the damage statement for ${job(a.projectId)}`
       case 'damage.sentOtherwise':
         return a.on ? `Mark the damage statement for ${job(a.projectId)} sent another way` : `Mark the damage statement for ${job(a.projectId)} not sent`
+      case 'billing.said':
+        return a.how === 'elsewhere' ? `Mark ${job(a.projectId)} billed elsewhere` : a.how === 'nothing' ? `Say there's nothing to charge for ${job(a.projectId)}` : `Take back what was said of the billing for ${job(a.projectId)}`
       case 'fault.update':
         return `Change the fault on ${faultOn(a.id)}`
       case 'fault.close':

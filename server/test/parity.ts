@@ -521,6 +521,10 @@ const CASES: Case[] = [
   // Sent from the office's own mail or by hand (user flows of 14 December 2026).
   c('damage.sentOtherwise', { projectId: 'gala', on: true }),
   c('damage.sentOtherwise', { projectId: 'gala', on: false }, { as: 'taken back', before: [m('damage.vat', { projectId: 'gala', on: true }), m('damage.sentOtherwise', { projectId: 'gala', on: true })] }),
+  // A job with no invoice in the app (ADR 0306).
+  c('billing.said', { projectId: 'past', how: 'elsewhere' }),
+  c('billing.said', { projectId: 'past', how: 'nothing' }, { as: 'something else after', before: [m('billing.said', { projectId: 'past', how: 'elsewhere' })] }),
+  c('billing.said', { projectId: 'past', how: null }, { as: 'taken back', before: [m('billing.said', { projectId: 'past', how: 'nothing' })] }),
 
   // Vans.
   c('vehicle.save', { id: 'van', name: 'Big Van', registration: '241-d-101', kind: 'van', seats: 2, payloadKg: 1100, notes: 'Roof rack', checks }, { as: 'an edit' }),

@@ -293,6 +293,7 @@ function useLastLook(scope: string, shown: readonly Tile[], ready: boolean): { m
 
 /** What's on today, a line a job with its crew (audit finding 22); the next one when nothing is. */
 function Today({ view, today }: { view: View; today: string }) {
+  const seesMoney = useAccess().can('money')
   const on = jobsOn(view, today)
   const ahead = on.length === 0 ? weekAhead(view, today) : undefined
   const next = ahead && [...ahead.work, ...ahead.errands].sort((a, b) => a.span!.start.localeCompare(b.span!.start))[0]
@@ -322,7 +323,7 @@ function Today({ view, today }: { view: View; today: string }) {
           <ul className="job-list">
             {finished.map((j) => (
               <li key={j.id}>
-                <JobLine job={j} view={view} />
+                <JobLine job={j} view={view} unbilled={seesMoney && view.money.billing(j, today).state === 'due'} />
               </li>
             ))}
           </ul>
@@ -340,8 +341,11 @@ function justFinished(view: View, today: string): JobView[] {
     .sort((a, b) => b.span!.end.localeCompare(a.span!.end) || a.name.localeCompare(b.name))
 }
 
-/** A job in one line: its name, then (in the week ahead) its first day, a quote not yet confirmed, its crew and kit short, as the jobs list says them. */
-function JobLine({ job, view, from }: { job: JobView; view: View; from?: boolean }) {
+/**
+ * A job in one line: its name, then (in the week ahead) its first day, a quote not yet confirmed, its crew and kit short, as the
+ * jobs list says them, and, once it's over, that it isn't billed (ADR 0306), for whoever reads money.
+ */
+function JobLine({ job, view, from, unbilled }: { job: JobView; view: View; from?: boolean; unbilled?: boolean }) {
   const crew = crewFill(job.calls)
   // A sale's kit would only be short if it went ahead, which its position (the quote's) doesn't say: the flag stays for it.
   const short = job.status !== 'confirmed' ? kitShort(view.kit.byJob.get(job.id)) : undefined
@@ -361,6 +365,7 @@ function JobLine({ job, view, from }: { job: JobView; view: View; from?: boolean
           </small>
         )}
         {short && <small className={`flag ${short}`}>Kit short</small>}
+        {unbilled && <small>Not billed yet</small>}
       </span>
     </a>
   )

@@ -4,6 +4,7 @@ import { crewCommandSchemas } from './crew.ts'
 import { documentCommandSchemas } from './documents.ts'
 import { erasureCommandSchemas } from './erasure.ts'
 import { faultCommandSchemas } from './faults.ts'
+import { billingCommandSchemas } from './billing.ts'
 import { damageCommandSchemas } from './damage.ts'
 import { inspectionCommandSchemas } from './inspections.ts'
 import { jobCommandSchemas } from './jobs.ts'
@@ -70,6 +71,7 @@ export const commandSchemas = {
   ...jobPhotoCommandSchemas,
   ...quoteCommandSchemas,
   ...damageCommandSchemas,
+  ...billingCommandSchemas,
   ...ownCalendarCommandSchemas,
   ...vehicleCommandSchemas,
   ...stepCommandSchemas,

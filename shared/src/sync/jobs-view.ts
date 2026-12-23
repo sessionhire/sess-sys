@@ -1,4 +1,5 @@
 import type { CommandArgs, Mutation } from '../commands.ts'
+import { irishToday } from '../day.ts'
 import { byWhen, jobSpan, STOPPED, type Client, type JobEntities, type Phase, type Project, type Venue } from '../jobs.ts'
 import type { Quote } from '../quotes.ts'
 import { joinedPhaseName, tailOf } from '../tidy.ts'
@@ -102,7 +103,7 @@ export function jobsView(
       }
       case 'project.create': {
         const a = m.args as CommandArgs<'project.create'>
-        if (!projects.has(a.id)) projects.set(a.id, { ...a, pending: true })
+        if (!projects.has(a.id)) projects.set(a.id, { ...a, madeOn: irishToday(new Date(m.createdAt)), pending: true })
         break
       }
       case 'project.update': {

@@ -1,4 +1,4 @@
-import { dayLabel, firstName, invoiceOf, irishToday, jobPosition, ownerByRole, plural, STAGE_OF, type JobStep, type JobView, type StageView, type StepView, type View } from '@sh/shared'
+import { BILLED_FROM, BILLING_LABELS, dayLabel, firstName, irishToday, jobPosition, letterDay, ownerByRole, plural, STAGE_OF, type JobStep, type JobView, type StageView, type StepView, type View } from '@sh/shared'
 import { useEffect, useRef, useState } from 'react'
 import { Confirm, Refusal, useAct } from '../act.tsx'
 import { promptFor, type Share } from '../crew/CrewScreen.tsx'
@@ -161,27 +161,29 @@ export function StepsCard({
 
 /**
  * The office's last step, under the tasks, for whoever reads money (UX sweep, 6 November 2026, move 12): one row in the
- * task-list shape, worked out from the quote and never ticked, opening the Quote tab. Quiet before the job is through,
- * amber once it is and not invoiced, "Invoiced Mon 2 Nov · paid" when done; never an amount (ADR 0042). Not a ninth task:
- * nothing here holds a job in Back (ADR 0109).
+ * task-list shape, worked out from the quotes and what the office said of its bill (ADR 0306), never ticked, opening the
+ * Quote tab. Quiet before the job is over, amber once it is and nothing says it was billed, "Invoiced Mon 2 Nov · paid" when
+ * done; never an amount (ADR 0042). Not a ninth task: nothing here holds a job in Back (ADR 0109).
  */
 function InvoiceRow({ job, view, folded }: { job: JobView; view: View; folded: boolean }) {
   const access = useAccess()
   const today = irishToday()
   if (!access.can('money')) return null
-  const at = invoiceOf(job, view.money.currentOf(job.id), today)
+  const at = view.money.billing(job, today)
   if (at.state === 'none') return null
   // Folded to the stepper (ADR 0140, part 3), it stays only when it has something to say: invoiced, or due and not yet.
   if (folded && at.state !== 'invoiced' && at.state !== 'due') return null
   const how =
     at.state === 'invoiced'
       ? `Invoiced ${dayLabel(at.on, today)}${at.paidOn ? ' · paid' : ''}`
-      : at.state === 'not-needed'
-        ? 'Not needed: before the app listed invoices'
-        : at.state === 'due'
-          ? `Not invoiced yet · through since ${dayLabel(at.since, today)}`
-          : 'Not invoiced yet'
-  const done = at.state === 'invoiced' || at.state === 'not-needed'
+      : at.state === 'before'
+        ? `Not needed here: quoted before ${letterDay(BILLED_FROM)}`
+        : at.state === 'said'
+          ? `${BILLING_LABELS[at.how]} · marked ${dayLabel(irishToday(new Date(at.at)), today)}`
+          : at.state === 'due'
+            ? `Not billed yet · ended ${dayLabel(at.since, today)}`
+            : 'Not invoiced yet'
+  const done = at.state === 'invoiced' || at.state === 'before' || at.state === 'said'
   return (
     <ul className="task-list invoice-row" aria-label="Invoice">
       <li data-state={done ? 'done' : 'to-come'} data-due={at.state === 'due' ? 'true' : undefined}>
@@ -193,7 +195,7 @@ function InvoiceRow({ job, view, folded }: { job: JobView; view: View; folded: b
             <span className="task-name">Invoice</span>
             <span className="task-how">{how}</span>
           </span>
-          <span className="task-tag">{at.state === 'invoiced' ? (at.paidOn ? 'Paid' : 'Invoiced') : at.state === 'not-needed' ? 'Not needed' : at.state === 'due' ? 'To invoice' : 'After'}</span>
+          <span className="task-tag">{at.state === 'invoiced' ? (at.paidOn ? 'Paid' : 'Invoiced') : done ? 'Not needed' : at.state === 'due' ? 'To bill' : 'After'}</span>
         </a>
       </li>
     </ul>

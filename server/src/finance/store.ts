@@ -1,5 +1,5 @@
 import { tidyNeeds, tidyGradeRates } from '@sh/shared'
-import { DEFAULT_CREW_PER_CAR, QUOTE_SETTINGS_ID, type ClientDiscount, type CostPaid, type DamageCharge, type DamageStatement, type Department, type Package, type PackageItem, type ProductPrice, type Quote, type QuoteEmail, type QuoteSettings, type RateRule, type RolePrice } from '@sh/shared'
+import { DEFAULT_CREW_PER_CAR, QUOTE_SETTINGS_ID, type ClientDiscount, type CostPaid, type DamageCharge, type DamageStatement, type Department, type JobBilling, type Package, type PackageItem, type ProductPrice, type Quote, type QuoteEmail, type QuoteSettings, type RateRule, type RolePrice } from '@sh/shared'
 import { randomBytes } from 'node:crypto'
 import type { Queryable } from '../db.ts'
 
@@ -183,6 +183,21 @@ export async function getDamageStatement(q: Queryable, projectId: string): Promi
     ...(r.emailed_at ? { emailed: { at: new Date(r.emailed_at).toISOString(), to: r.emailed_to ?? [], by: r.by } } : {}),
     ...(r.sent_otherwise_at ? { sentOtherwise: { at: new Date(r.sent_otherwise_at).toISOString(), by: r.sent_by } } : {}),
   }
+}
+
+/** What the office said of a job's billing (ADR 0306), if anything. */
+export async function getJobBilling(q: Queryable, projectId: string): Promise<JobBilling | undefined> {
+  return (await jobBillingFor(q, [projectId])).get(projectId)
+}
+
+/** The same of several jobs, by job. */
+export async function jobBillingFor(q: Queryable, projectIds: readonly string[]): Promise<Map<string, JobBilling>> {
+  if (!projectIds.length) return new Map()
+  const { rows } = await q.query<{ project_id: string; how: JobBilling['how']; said_at: Date; by: string | null }>(
+    'SELECT b.project_id, b.how, b.said_at, u.name AS by FROM job_billing b LEFT JOIN users u ON u.id = b.said_by WHERE b.project_id = ANY($1::text[])',
+    [[...projectIds]]
+  )
+  return new Map(rows.map((r) => [r.project_id, { id: r.project_id, how: r.how, at: new Date(r.said_at).toISOString(), by: r.by }]))
 }
 
 /** The day each of these timesheets was paid, where the office has said (audit, 5 November 2026, finding 65). */

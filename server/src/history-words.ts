@@ -1142,6 +1142,9 @@ export function describe(command: string, a: Data, look: Look, left?: Data, from
       return a.on ? `Added VAT to the damage statement for ${job(a.projectId)}` : `Took VAT off the damage statement for ${job(a.projectId)}`
     case 'damage.sentOtherwise':
       return a.on ? `Marked the damage statement for ${job(a.projectId)} sent another way` : `Marked the damage statement for ${job(a.projectId)} not sent after all`
+    // A job with no invoice in the app (ADR 0306).
+    case 'billing.said':
+      return a.how === null ? `Took back what was said of the billing for ${job(a.projectId)}` : a.how === 'nothing' ? `Said there was nothing to charge for ${job(a.projectId)}` : `Marked ${job(a.projectId)} billed elsewhere`
     // Vans and drivers (ADR 0047).
     case 'vehicle.save': {
       const kind = typeof a.kind === 'string' && a.kind in VEHICLE_KIND_LABELS ? VEHICLE_KIND_LABELS[a.kind as VehicleKind].toLowerCase() : 'vehicle'

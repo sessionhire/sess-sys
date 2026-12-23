@@ -136,6 +136,7 @@ describe('download everything', () => {
       'inspections',
       'item_certificate_items',
       'item_certificates',
+      'job_billing',
       'job_photos',
       'job_ranks',
       'job_steps',

@@ -85,7 +85,7 @@ const NEEDS: Record<StandingKey, Ability | 'approve-leave'> = {
   // Whoever reads quotes' money: the office and directors (ADR 0042).
   quotes: 'money',
   'quotes-due': 'money',
-  'to-invoice': 'money',
+  'not-billed': 'money',
   'quotes-answered': 'money',
   applications: 'crew',
 }
@@ -147,7 +147,8 @@ const TILES: { [K in StandingKey]: TileSpec<K> } = {
   // answer, whose heading says this number after how many are waiting (Move 10 of the sweep of 6 November 2026).
   quotes: { one: 'quote worth a call', many: 'quotes worth a call', href: '#jobs/money/follow-up', tone: () => 'warn' },
   'quotes-due': { one: 'quote wanted today', many: 'quotes wanted today', href: '#jobs/money/follow-up' },
-  'to-invoice': { one: 'job through, not invoiced', many: 'jobs through, not invoiced', href: '#jobs/money/follow-up' },
+  // Jobs that went ahead and are over with nothing to say they were billed (ADR 0306): in no tone, as one that ended last night isn't late.
+  'not-billed': { one: 'job ended, not billed', many: 'jobs ended, not billed', href: '#jobs/money/follow-up' },
   // What came in from outside the app (user flows of 24 November 2026, gap 4): a client's answer the job doesn't show yet, and
   // an application from the Apply page, which is deleted unread after six months.
   'quotes-answered': { one: 'quote answered, job to put in step', many: 'quotes answered, jobs to put in step', href: '#jobs/money/follow-up' },
@@ -196,10 +197,11 @@ export const SOON: FirstGroup = {
 /**
  * The office's own work, in the order they work through it (docs/personas.md, O; Move 10 of the sweep of 6 November
  * 2026): anyone running late, the answers to check, the calls still needing crew, the timesheets to approve, the quotes
- * worth a call, the jobs whose dates passed with no answer, the jobs through and not invoiced, and the documents running out. Named for what it is, as most
- * of it isn't the next fortnight's: the warehouse's and the heads' counts are the housekeeping under it.
+ * worth a call, the jobs whose dates passed with no answer, the jobs that ended and aren't billed, and the documents running
+ * out. Named for what it is, as most of it isn't the next fortnight's: the warehouse's and the heads' counts are the
+ * housekeeping under it.
  */
-const OFFICE_FIRST: readonly StandingKey[] = ['late', 'answers', 'crew-needed', 'timesheets', 'quotes-answered', 'quotes-due', 'quotes', 'no-answer', 'to-invoice', 'applications', 'certificates']
+const OFFICE_FIRST: readonly StandingKey[] = ['late', 'answers', 'crew-needed', 'timesheets', 'quotes-answered', 'quotes-due', 'quotes', 'no-answer', 'not-billed', 'applications', 'certificates']
 const OFFICE: FirstGroup = {
   heading: 'Waiting on the office',
   hint: "What's waiting on the office first, then the housekeeping. Each goes once it's sorted.",
@@ -209,7 +211,7 @@ const OFFICE: FirstGroup = {
 /** Which counts each view of Home shows, in order: the first is what that person reaches for first. */
 export const TILES_FOR: Record<HomeFor, readonly StandingKey[]> = {
   // The quotes worth a call beside the dates passed with no answer, the other count of what's being sold.
-  company: ['late', 'answers', 'crew-needed', 'kit-short', 'still-out', 'to-pick', 'faults', 'damaged-stopped', 'cant-go', 'timesheets', 'leave', 'certificates', 'vehicles', 'counts', 'quotes-answered', 'quotes-due', 'quotes', 'no-answer', 'to-invoice', 'applications', 'tasks-late', 'tasks-nobody'],
+  company: ['late', 'answers', 'crew-needed', 'kit-short', 'still-out', 'to-pick', 'faults', 'damaged-stopped', 'cant-go', 'timesheets', 'leave', 'certificates', 'vehicles', 'counts', 'quotes-answered', 'quotes-due', 'quotes', 'no-answer', 'not-billed', 'applications', 'tasks-late', 'tasks-nobody'],
   // Only what can be narrowed to a department: crew calls by their own department (ADR 0046); kit still out is the job's, not a department's.
   // Leave is whoever's waits on them, as an approver is a person (ADR 0024).
   department: ['late', 'answers', 'crew-needed', 'leave', 'timesheets', 'certificates', 'kit-short', 'faults', 'damaged-stopped', 'cant-go', 'tests-soon'],
