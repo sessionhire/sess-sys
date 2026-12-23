@@ -1,4 +1,4 @@
-import { ATTACHMENT_FILE_ACTION, CREW_BY_DEFAULT, type Attachment, type AttachmentDetails, type AttachmentOwner, type CommandArgs, type FileType } from '@sh/shared'
+import { ATTACHMENT_FILE_ACTION, CREW_BY_DEFAULT, type Attachment, type AttachmentDetails, type AttachmentOwner, type CommandArgs, type FileType, PLAN_3D, PLAN_3D_KIND } from '@sh/shared'
 import type { Db, Queryable } from '../db.ts'
 import { emit, emitRemoved, Refused, serverChange, type Ctx } from '../kernel.ts'
 import { getClient, getProject, getVenue } from '../projects/store.ts'
@@ -71,6 +71,9 @@ async function saveDetails(ctx: Ctx, a: AttachmentDetails, fileComing: boolean):
   // The id is the device's to choose, so one already used for something else's would write over it.
   if (was && (was.owner !== a.owner || was.ownerId !== a.ownerId)) throw new Refused({ code: 'conflict', message: `That document is another ${was.owner}'s.` })
   if (!a.link && !fileComing && !was?.file) throw new Refused({ code: 'invalid', message: 'Add the link to it, or choose its file.' })
+  // A 3D plan is its file, and only it has one of that type (ADR 0311).
+  if (was && (was.kind === PLAN_3D) !== (a.kind === PLAN_3D)) throw new Refused({ code: 'invalid', message: PLAN_3D_KIND })
+  if (a.kind === PLAN_3D && !fileComing && !was?.file) throw new Refused({ code: 'invalid', message: 'Choose the file of the building.' })
   // A change saved before there was a choice keeps what it had, or what the owner's start as (ADR 0196).
   const crew = a.owner !== 'client' && (a.crew ?? was?.crew ?? CREW_BY_DEFAULT[a.owner])
   await ctx.tx.query(
