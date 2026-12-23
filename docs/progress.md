@@ -3,6 +3,14 @@
 Newest first. Each entry says what changed, what was checked, and what is
 waiting on someone.
 
+## 23 December 2026: Claude looks one product up from its own page
+
+"Look it up with Claude" is on every product's page but a rack's, not only on those the office asked the
+warehouse to finish ([ADR 0309](adr/0309-claude-looks-one-product-up-from-its-page.md)). Something can be typed
+to help it. What's missing and what the list has differently come back a line each, with now and found side by
+side; gaps are ticked when Claude is sure, changes never are, and only what's ticked is saved. Checked in a
+browser with a stand-in for Claude, on a phone and a desk. Not tried against Claude itself.
+
 ## 23 December 2026: Admin says when the jobs share a calendar with crew's own invites
 
 Crew's own invites go on the connected account's own calendar, and the jobs belong on another

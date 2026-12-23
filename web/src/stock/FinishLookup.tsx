@@ -1,4 +1,5 @@
 import {
+  asProductReading,
   FINISH_LOOKUP_ABOUT_CENTS,
   FINISH_LOOKUPS_AT_ONCE,
   finishFill,
@@ -7,8 +8,8 @@ import {
   SURE_WORDS,
   type FinishLookup,
   type FinishLookupStatus,
-  type FinishReading,
   type ModelView,
+  type ProductLookupReading,
 } from '@sh/shared'
 import { useSyncExternalStore } from 'react'
 import { Refusal, useAct } from '../act.tsx'
@@ -23,14 +24,15 @@ import { client } from '../sync.ts'
  * product's row, said in words as Claude's, with how sure it is and where it
  * came from; the sure ones come ticked, and one press takes what's ticked.
  * Only empty boxes are filled. The look-ups are kept while the app is open,
- * so moving to a product's page and back doesn't lose them.
+ * so moving to a product's page and back doesn't lose them. A product's own
+ * page keeps its look-up here too (ProductLookup.tsx, ADR 0309).
  */
 
 /** Claude searches the web: a minute and a half for one, at most. */
-const LOOKUP_WAITS_MS = 150_000
-const dollars = (c: number) => `$${(c / 100).toFixed(2)}`
+export const LOOKUP_WAITS_MS = 150_000
+export const dollars = (c: number) => `$${(c / 100).toFixed(2)}`
 
-type Look = { state: 'asking' } | { state: 'ready'; reading: FinishReading } | { state: 'failed'; error: string } | { state: 'taken' }
+export type Look = { state: 'asking' } | { state: 'ready'; reading: ProductLookupReading } | { state: 'failed'; error: string } | { state: 'taken' }
 type Store = {
   looks: Record<string, Look>
   /** Ticks a person changed; otherwise a suggestion is ticked when Claude is sure. */
@@ -56,18 +58,26 @@ const useStore = () =>
     () => store,
   )
 
-const setLook = (id: string, look: Look) => change({ looks: { ...store.looks, [id]: look } })
+export const setLook = (id: string, look: Look | undefined) => {
+  const { [id]: _, ...rest } = store.looks
+  change({ looks: look ? { ...rest, [id]: look } : rest })
+}
+/** How one product's look-up stands, wherever it was asked for. */
+export const useLook = (id: string): Look | undefined => useStore().looks[id]
+
+/** Why a look-up didn't come back. */
+export const whyNot = (l: Loaded<unknown>) => (l.state === 'gone' ? l.error : 'Claude didn’t answer in time, or there’s no signal.')
 
 /** Looks one product up; true when it's worth asking for the next (Claude is on and within its limit). */
 async function lookUp(id: string): Promise<boolean> {
   setLook(id, { state: 'asking' })
   const l = await postJson<FinishLookup>('/api/stock/finish/look-up', { modelId: id }, LOOKUP_WAITS_MS)
   if (l.state === 'ready') {
-    setLook(id, { state: 'ready', reading: l.data.reading })
+    setLook(id, { state: 'ready', reading: asProductReading(l.data.reading) })
     change({ cents: store.cents + l.data.cents })
     return true
   }
-  setLook(id, { state: 'failed', error: l.state === 'gone' ? l.error : 'Claude didn’t answer in time, or there’s no signal.' })
+  setLook(id, { state: 'failed', error: whyNot(l) })
   // Turned off, or the month's limit spent: no use asking again.
   return !(l.state === 'gone' && /turned off|limit|set up/.test(l.error))
 }
@@ -182,12 +192,11 @@ export function FinishLookupCard({ list, status }: { list: ModelView[]; status: 
 }
 
 /**
- * Claude's suggestion for one product, on its row in To finish or on its page: a Look it up button before it's asked, a
- * busy line while it is, and then what it found, ticked on the list or with its own Fill in on the page.
+ * Claude's suggestion for one product, on its row in To finish: a Look it up button before it's asked, a busy line while it is,
+ * and then what it found, to tick.
  */
-export function FinishSuggestion({ m, on, canAsk }: { m: ModelView; on: 'list' | 'page'; canAsk: boolean }) {
+export function FinishSuggestion({ m, canAsk }: { m: ModelView; canAsk: boolean }) {
   const s = useStore()
-  const { run, error } = useAct()
   const look = s.looks[m.id]
   const g = suggestionOf(s, m)
 
@@ -201,7 +210,7 @@ export function FinishSuggestion({ m, on, canAsk }: { m: ModelView; on: 'list' |
     // The card above the list says why Claude can't be asked; until it can, there's no button.
     if (!canAsk) return null
     return (
-      <button type="button" className="secondary finish-ask" onClick={() => void lookUp(m.id)} aria-label={on === 'list' ? `Look ${m.name} up with Claude` : undefined}>
+      <button type="button" className="secondary finish-ask" onClick={() => void lookUp(m.id)} aria-label={`Look ${m.name} up with Claude`}>
         Look it up with Claude
       </button>
     )
@@ -237,26 +246,13 @@ export function FinishSuggestion({ m, on, canAsk }: { m: ModelView; on: 'list' |
       ))}
     </>
   )
-  if (on === 'list')
-    return (
-      <label className="tick finish-suggested">
-        <input type="checkbox" checked={g.ticked} onChange={(e) => change({ ticks: { ...s.ticks, [m.id]: e.target.checked } })} />
-        <span>
-          <span className="by-claude">Suggested by Claude:</span> <b>{words}</b>
-          <small>{why}</small>
-        </span>
-      </label>
-    )
   return (
-    <div className="finish-suggested">
-      <p>
+    <label className="tick finish-suggested">
+      <input type="checkbox" checked={g.ticked} onChange={(e) => change({ ticks: { ...s.ticks, [m.id]: e.target.checked } })} />
+      <span>
         <span className="by-claude">Suggested by Claude:</span> <b>{words}</b>
-      </p>
-      <p className="hint">{why}</p>
-      <button type="button" className="primary" onClick={() => void run(() => fillIn(m, g.fill))}>
-        Fill these in
-      </button>
-      <Refusal error={error} />
-    </div>
+        <small>{why}</small>
+      </span>
+    </label>
   )
 }

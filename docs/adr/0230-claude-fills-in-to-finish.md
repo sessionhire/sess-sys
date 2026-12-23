@@ -5,6 +5,8 @@
 - **Asked for by:** Colly, 30 November 2026: "on the items to finish in the stock list can we have a claude function there
   also to populate the remaining outstanding items on it." Colly said yes to the plan, with the replacement value, the
   same evening.
+- **Amended by:** [ADR 0309](0309-claude-looks-one-product-up-from-its-page.md): the look-up on a product's page is on every
+  product, and has its own ask.
 - **Builds on:** To finish ([ADR 0224](0224-products-the-office-adds-for-the-warehouse-to-finish.md)), reading products
   from photos ([ADR 0203](0203-adding-many-products-from-photos.md)), the fill-in that only fills what's empty
   ([ADR 0219](0219-several-things-in-one-photo.md)), and the replacement value check

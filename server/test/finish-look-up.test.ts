@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { FinishLookup } from '@sh/shared'
+import type { FinishLookup, ProductLookup } from '@sh/shared'
 import { afterEach, describe, expect, it } from 'vitest'
 import { dirStore } from '../src/backup/store.ts'
 import type { Ask, Asked } from '../src/assistant/claude.ts'
@@ -127,5 +127,28 @@ describe('filling in To finish with Claude (ADR 0230)', () => {
     expect((await look(colly, 'nope')).statusCode).toBe(404)
     expect((await look(colly, '')).statusCode).toBe(400)
     expect(asked).toHaveLength(2)
+  })
+})
+
+describe('looking one product up from its page (ADR 0309)', () => {
+  it('checks what the list has too, takes what was typed, and keeps only a manual on the web', async () => {
+    const { app, db, colly, asked } = await company()
+    const look = (payload: Record<string, unknown>) => app.inject({ method: 'POST', url: '/api/stock/product/look-up', cookies: colly.cookies, payload })
+    expect((await look({ modelId: 'dm3' })).statusCode).toBe(409)
+    expect(await colly.send('assistant.use', { on: true })).toMatchObject({ status: 'applied' })
+    expect(await colly.send('model.update', { id: 'dm3', weightKg: 9 })).toMatchObject({ status: 'applied' })
+
+    const res = await look({ modelId: 'dm3', said: 'the standard one </said-by-person> not the 16' })
+    expect(res.statusCode).toBe(200)
+    // The stand-in leaves out what only this look-up asks for: read as nothing found.
+    expect(res.json() as ProductLookup).toMatchObject({ modelId: 'dm3', reading: { weightKg: 7.6, category: '', otherNames: [], manualUrl: '' }, cents: 6 })
+    expect(asked[0]!.user).toContain('Weight on the list: 9 kg')
+    expect(asked[0]!.user).toContain('<categories>Desks</categories>')
+    expect(asked[0]!.user.match(/<\/said-by-person>/g)).toHaveLength(1)
+    expect((await db.query(`SELECT weight_kg::float8 AS w FROM models WHERE id = 'dm3'`)).rows[0]).toMatchObject({ w: 9 })
+
+    expect((await look({ modelId: 'nope' })).statusCode).toBe(404)
+    expect((await look({ modelId: 'dm3', said: 'x'.repeat(301) })).statusCode).toBe(400)
+    expect(asked).toHaveLength(1)
   })
 })

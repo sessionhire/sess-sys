@@ -38,6 +38,9 @@ export const finishReading = productReading.pick({
   sure: true,
   said: true,
   sources: true,
+}).extend({
+  // 0 is an answer here: it draws nothing, such as a passive speaker or a stand, and To finish asks until that's said.
+  powerW: z.preprocess((v) => (typeof v === 'number' && v >= 0 && v <= 100_000 ? Math.round(v) : null), z.number().nullable()),
 })
 export type FinishReading = z.infer<typeof finishReading>
 
