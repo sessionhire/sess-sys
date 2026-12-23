@@ -48,6 +48,20 @@ const roleColour = (page: Page, role: string) =>
 test('the office quotes a job, records the answer and the invoice, and sees who owes', async ({ browser, request }) => {
   expect((await request.post('/api/data/start-fresh', fresh)).ok()).toBe(true)
   expect((await request.post('/api/data/made-up')).ok()).toBe(true)
+  // One more accepted and not invoiced, as Money counts only those quoted from 1 January 2027 (ADR 0306), which the made-up ones,
+  // quoted a couple of weeks ago, may not have been.
+  const createdAt = new Date().toISOString()
+  const mutations = (
+    [
+      ['client.upsert', { id: 'dodder', name: 'Dodder Arts', contacts: [], notes: '' }],
+      ['project.create', { id: 'dodder-talks', name: 'Dodder Talks', clientId: 'dodder', venueId: null, status: 'confirmed', kind: 'gig', notes: '' }],
+      ['quote.save', { id: 'dodder-quote', projectId: 'dodder-talks', lines: [{ id: 'dodder-line', kind: 'other', what: 'PA', ref: null, group: 'Other', qty: 1, days: 1, unitCents: 90000, vat: '23' }], discountPct: 0, notes: '' }],
+      ['quote.sent', { id: 'dodder-quote', on: '2027-01-04' }],
+      ['quote.answer', { id: 'dodder-quote', answer: 'accepted', on: '2027-01-05' }],
+    ] as const
+  ).map(([name, args], i) => ({ id: `dodder-${createdAt}-${i}`, name, args, createdAt }))
+  const pushed = (await (await request.post('/api/sync/push', { data: { clientId: `dodder-${createdAt}`, mutations } })).json()) as { results: { status: string }[] }
+  expect(pushed.results.map((r) => r.status)).toEqual(mutations.map(() => 'applied'))
 
   const office = await (await browser.newContext({ viewport: phoneSize })).newPage()
   // Printing opens the browser's own dialog; here it's counted instead.
@@ -395,7 +409,7 @@ test('the office quotes a job, records the answer and the invoice, and sees who 
   // Owed, margins and the accountant's file are parts of their own (review of 11 November 2026, finding 20).
   await office.getByRole('tab', { name: 'Owed' }).click()
   const owed = office.getByRole('region', { name: 'Accepted, unpaid' })
-  await expect(owed).toContainText('Shannonside Festivals')
+  await expect(owed.getByRole('group', { name: 'Not invoiced yet', exact: true })).toContainText('Dodder Arts1 quote€1,107.00')
   await expect(owed).toContainText('Brightwater Conferences')
   const invoiced = owed.getByRole('group', { name: 'Invoiced', exact: true })
   await expect(invoiced).toContainText('Liffey Brands1 quote€1,680.89')
