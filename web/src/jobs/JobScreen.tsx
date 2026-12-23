@@ -633,7 +633,7 @@ function JobLines({ job, view }: { job: JobView; view: View }) {
         <dd>{job.client ? <a href={`#jobs/clients/${encodeURIComponent(job.client.id)}`}>{job.client.name}</a> : <span className="muted">None yet</span>}</dd>
       </div>
       <div>
-        <dt>Venue</dt>
+        <dt data-egg-taps="gig">Venue</dt>
         <dd>
           {job.venue ? (
             <>

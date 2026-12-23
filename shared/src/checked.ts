@@ -648,6 +648,7 @@ export const NOT_CHECKED: Record<Exclude<CommandName, keyof typeof CHECKED>, str
   'messages.prompt': PRESS,
   'assistant.use': PRESS,
   'links.check': PRESS,
+  'links.signIn': PRESS,
   'logo.blackWhite': PRESS,
   'applications.use': PRESS,
   'applications.email': PRESS,

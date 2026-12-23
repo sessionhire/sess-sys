@@ -2,6 +2,7 @@ import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypt
 import { refusalFor, roleCan, ROLES, type Ability, type MeResponse, type ReaderOf, type Role, type StaffUser } from '@sh/shared'
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import { faultForLog, type Db } from '../db.ts'
+import { crewSignInFor } from '../crew/sign-in-sessions.ts'
 import { clearCookie, clientAddress, publicOrigin, readCookie, setCookie, SIGN_IN_LIMIT } from '../http.ts'
 import { isStaff, mayComeInFromOutside, type AuthConfig } from './config.ts'
 import { roleOfAccount } from './roles.ts'
@@ -211,7 +212,11 @@ export function registerAuth(app: FastifyInstance, db: Db, auth: AuthConfig | un
     }
     if (!auth) return { auth: 'off' }
     const user = await signedIn(req, reply)
-    if (!user) return reply.code(401).send({ auth: 'google', error: 'Sign in first.' })
+    if (!user) {
+      // Whether freelancers sign in with a code, and whether this browser has (ADR 0312), for the sign-in screen's way to it.
+      const crew = await crewSignInFor(db, req)
+      return reply.code(401).send({ auth: 'google', error: 'Sign in first.', ...(crew ? { crew } : {}) })
+    }
     const { role, on, admin } = await roleOfAccount(db, user.email, auth.admins)
     return { auth: 'google', user, role, rolesOn: on, ...(admin ? { admin: true as const } : {}) }
   })

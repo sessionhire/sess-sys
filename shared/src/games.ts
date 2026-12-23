@@ -1,5 +1,5 @@
 /**
- * The hidden games (ADR 0232): eleven small games about the work, each behind a control somewhere in the app that does
+ * The hidden games (ADR 0232, and five more in ADR 0313): sixteen small games about the work, each behind a control somewhere in the app that does
  * something else too, so nobody meets one by accident. What they are and how to play, here; the games themselves are
  * web/src/games, fetched the first time one is opened. Which ones a person has found stays on the device, with its
  * best scores; the server keeps one number a game for each account, its best, for the board a round ends with
@@ -7,7 +7,7 @@
  */
 import type { BoardRow } from './achievements.ts'
 
-export const GAME_IDS = ['van', 'patch', 'wrap', 'loadout', 'focus', 'ringout', 'hilo', 'truss', 'spot', 'backin', 'mix'] as const
+export const GAME_IDS = ['van', 'patch', 'wrap', 'loadout', 'focus', 'ringout', 'hilo', 'truss', 'spot', 'backin', 'mix', 'gig', 'drive', 'forklift', 'rig', 'run'] as const
 export type GameId = (typeof GAME_IDS)[number]
 
 export interface GameInfo {
@@ -45,7 +45,7 @@ export const GAMES: readonly GameInfo[] = [
       'Drag from the instrument to its channel on the stage box, or tap one then the other.',
       'A wrong patch costs 3 seconds. So does a peek. Each round adds a channel.',
     ],
-    keys: 'Touch or mouse only.',
+    keys: 'A channel’s number patches the instrument, up and down arrows choose it, 0 peeks.',
     ranks: [100, 220, 380],
   },
   {
@@ -115,9 +115,9 @@ export const GAMES: readonly GameInfo[] = [
     how: [
       'Tap lengths on the rack to build across the gap. Tap a piece again to take it back.',
       'Hit the span exactly. Using the fewest pieces possible scores 30 more.',
-      'Each span adds 6 seconds. Later spans need more pieces.',
+      'Each span adds 6 seconds, then fewer as you go. Later spans need more pieces.',
     ],
-    keys: 'Touch or mouse only.',
+    keys: 'Keys 1 to 9 for the lengths on the rack, Backspace takes the last one off.',
     ranks: [100, 220, 380],
   },
   {
@@ -153,8 +153,68 @@ export const GAMES: readonly GameInfo[] = [
       'All channels in the green scores double. Any channel out drains the mix.',
       'You start with two channels. Bass and drums join in.',
     ],
-    keys: 'Touch or mouse only. Two fingers work.',
+    keys: 'Two fingers work. Keys 1 to 4 choose a fader, up and down arrows move it.',
     ranks: [200, 500, 900],
+  },
+  {
+    id: 'gig',
+    name: 'Get to the gig',
+    blurb: 'Run and jump from the loading dock to the stage before doors.',
+    how: [
+      'Run and jump over cases, gaps and spilt drinks to reach the stage. Hold jump for longer to go higher.',
+      'Pick up the missing kit on the way. Land on a runaway dolly to stop it, but keep out of its way.',
+      'A pub, a theatre, an arena, then a festival field. Three falls, or doors opening, end it.',
+    ],
+    keys: 'Left and right arrows run, up arrow or Space jumps.',
+    ranks: [400, 1000, 2000],
+  },
+  {
+    id: 'drive',
+    name: 'Night drive',
+    blurb: 'Drive the van home with the kit still where you put it.',
+    how: [
+      'Hold the left or right of the screen to steer. The van keeps getting faster.',
+      'Miss the potholes, sheep, cones and other cars. A close shave with a car scores 15.',
+      'Every bang, the verge and hard braking shift the load. When it has all shifted, the drive is over.',
+    ],
+    keys: 'Left and right arrows steer, down arrow brakes.',
+    ranks: [300, 700, 1300],
+  },
+  {
+    id: 'forklift',
+    name: 'Forklift',
+    blurb: 'Pick up each case and put it away on the rack, level and in time.',
+    how: [
+      'Drag anywhere to drive. Drive into the case that is lit to pick it up, then to the bay that is lit.',
+      'At the bay the forks go up and down by themselves. Tap when the case is level with the lit shelf.',
+      'Mind the people walking through. Filling the rack scores 100.',
+    ],
+    keys: 'Arrow keys drive, Space sets the case down.',
+    ranks: [200, 450, 800],
+  },
+  {
+    id: 'rig',
+    name: 'Fly the rig',
+    blurb: 'Run every chain motor at once and keep the truss level all the way up.',
+    how: [
+      'Tap a motor to start or stop it. The wide button starts or stops them all.',
+      'No two run at the same speed: stop the ones that get ahead and let the others catch up.',
+      'Stop them all on the green line to fly it. Too far out of level and the rig is stopped: three of those end it.',
+    ],
+    keys: 'Keys 1 to 4 for the motors, Space for all of them.',
+    ranks: [200, 500, 900],
+  },
+  {
+    id: 'run',
+    name: 'Cable run',
+    blurb: 'One cable, every light, and only so many metres on the drum.',
+    how: [
+      'Drag from the distro across the floor, through every light. Drag back to take cable up.',
+      'It can’t cross itself or the set. It crosses a walkway only at a cable ramp.',
+      'Each metre left on the drum scores 4. Each floor adds time, then less as you go.',
+    ],
+    keys: 'Arrow keys lay the cable, Backspace takes a metre up, 0 starts the floor again.',
+    ranks: [150, 350, 600],
   },
 ]
 
@@ -174,8 +234,8 @@ export function gameRank(score: number, ranks: readonly number[]): { name: strin
   return { name, next: { name: GAME_RANKS[reached + 1]!, at }, share: Math.max(0, Math.min(1, (score - from) / (at - from))) }
 }
 
-/** Words typed into search that open a game: its whole name, or the one word for the two that hide there. */
-const SEARCH_WORDS: Readonly<Record<string, GameId>> = { patch: 'patch', truss: 'truss' }
+/** Words typed into search that open a game: its whole name, or the one word for the three that hide there. */
+const SEARCH_WORDS: Readonly<Record<string, GameId>> = { patch: 'patch', truss: 'truss', motor: 'rig' }
 
 /** The game a search is for, when what's typed is exactly its name ("follow spot") or its hiding word; nothing for anything looser. */
 export function gameFromSearch(typed: string): GameInfo | undefined {
@@ -320,4 +380,80 @@ export function fewestPieces(stock: readonly number[], target: number): number {
     if (sum === target && count < best) best = count
   }
   return best
+}
+
+/** A floor to cable in Cable run: squares are numbered along each row, from the top left. */
+export interface CableFloor {
+  cols: number
+  rows: number
+  /** Where the cable starts. */
+  from: number
+  lights: number[]
+  /** The set: nothing goes through it. */
+  set: number[]
+  /** A row the audience walks along, crossed only at its ramps (which are squares of it); none on the first floors. */
+  walkway?: number
+  ramps: number[]
+  /** Metres on the drum: a square each. */
+  cable: number
+  /** One way of doing it with that much, from the distro to the last light. */
+  way: number[]
+}
+
+/**
+ * A floor for a round, which can always be done with the cable given: the way through its lights is found first, light by
+ * light by the shortest path that doesn't cross what's laid, and the set goes only where that way doesn't.
+ */
+export function cableFloor(round: number, rnd: () => number = Math.random): CableFloor {
+  const cols = Math.min(7, 5 + Math.floor((round - 1) / 3))
+  const rows = Math.min(8, 6 + Math.floor((round - 1) / 2))
+  const count = Math.min(6, 1 + Math.ceil(round / 2) + (round > 1 ? 1 : 0))
+  const at = (n: number) => Math.min(n - 1, Math.floor(rnd() * n))
+  const mixed = (list: number[]) => list.map((v) => [rnd(), v] as const).sort((a, b) => a[0] - b[0]).map(([, v]) => v)
+  const all = Array.from({ length: cols * rows }, (_, i) => i)
+  const next = (i: number) => [i % cols ? i - 1 : -1, i % cols < cols - 1 ? i + 1 : -1, i - cols, i + cols].filter((j) => j >= 0 && j < cols * rows)
+  for (;;) {
+    const from = (rows - 1) * cols + at(cols)
+    const walkway = round > 2 ? 2 + at(rows - 4) : undefined
+    const lies = (i: number) => walkway !== undefined && Math.floor(i / cols) === walkway
+    const way = [from]
+    const lights: number[] = []
+    const taken = new Set(way)
+    while (lights.length < count) {
+      const here = way[way.length - 1]!
+      const free = all.filter((i) => !taken.has(i) && !lies(i) && !next(here).includes(i))
+      const to = free[at(free.length)]
+      if (to === undefined) break
+      // The shortest path to it, over a walkway only straight across.
+      const came = new Map<number, number>([[here, here]])
+      const queue = [here]
+      for (let q = 0; q < queue.length && !came.has(to); q++) {
+        const i = queue[q]!
+        for (const j of mixed(next(i))) {
+          if (came.has(j) || taken.has(j) || ((lies(i) || lies(j)) && j % cols !== i % cols)) continue
+          came.set(j, i)
+          queue.push(j)
+        }
+      }
+      if (!came.has(to)) break
+      const leg: number[] = []
+      for (let i = to; i !== here; i = came.get(i)!) leg.unshift(i)
+      way.push(...leg)
+      leg.forEach((i) => taken.add(i))
+      lights.push(to)
+    }
+    if (lights.length < count) continue
+    const set = mixed(all.filter((i) => !taken.has(i) && !lies(i))).slice(0, Math.min(3 + round, Math.floor(cols * rows * 0.22)))
+    return { cols, rows, from, lights, set, walkway, ramps: way.filter(lies), cable: way.length - 1, way }
+  }
+}
+
+/** Whether cable can be laid from one square to the one beside it, as far as the floor goes: not the cable itself. */
+export function cableGoes(f: CableFloor, from: number, to: number): boolean {
+  if (to < 0 || to >= f.cols * f.rows || f.set.includes(to)) return false
+  const across = Math.floor(from / f.cols) === Math.floor(to / f.cols)
+  if (Math.abs(from - to) !== (across ? 1 : f.cols)) return false
+  const walked = (i: number) => Math.floor(i / f.cols) === f.walkway
+  if (walked(to) && !f.ramps.includes(to)) return false
+  return !(across && walked(to))
 }

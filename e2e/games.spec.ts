@@ -42,6 +42,7 @@ const opened = async (page: Page, name: string) => {
 }
 
 test('each game opens from its hiding place, and from its name in search', async ({ page, request }) => {
+  test.setTimeout(120_000)
   const run = Math.random().toString(36).replace(/[^a-z]/g, '').slice(0, 6).padEnd(6, 'x')
   const model = (key: string, name: string, more: Record<string, unknown>) =>
     ['model.create', { id: `${key}-${run}`, name: `${name} ${run}`, tracking: 'bulk', isCase: false, valueCents: null, notes: '', ...more }] as [string, Record<string, unknown>]
@@ -130,7 +131,7 @@ test('each game opens from its hiding place, and from its name in search', async
   // Trophies lists what this device has found, and how many there are. (Follow spot's own place is the signed-in name on You, which this open copy doesn't have: search found it.)
   await page.goto('/#me/trophies')
   const shelf = page.locator('section', { has: page.getByRole('heading', { name: 'Hidden games' }) })
-  await expect(shelf.locator('.trophy-count')).toHaveText('11 of 11')
+  await expect(shelf.locator('.trophy-count')).toHaveText(`11 of ${GAMES.length}`)
   await expect(shelf.getByRole('link')).toHaveCount(11)
   await shelf.getByRole('link', { name: 'Focus' }).click()
   await opened(page, 'Focus')
@@ -145,8 +146,52 @@ test('each game opens from its hiding place, and from its name in search', async
   await expect(page).toHaveURL(/#me\/trophies$/)
 })
 
+test('the five more open from theirs (ADR 0313)', async ({ page, request }) => {
+  test.setTimeout(90_000)
+  const run = Math.random().toString(36).replace(/[^a-z]/g, '').slice(0, 6).padEnd(6, 'x')
+  await push(request, `more-games-${run}`, [
+    ['model.create', { id: `xlr-${run}`, name: `XLR cable ${run}`, tracking: 'bulk', isCase: false, valueCents: null, notes: '', department: 'audio', category: 'Cable', lengthM: 10 }],
+    ['place.upsert', { id: `bay-${run}`, name: `Bay ${run}`, notes: '' }],
+    ['venue.upsert', { id: `hall-${run}`, name: `Hall ${run}`, address: '', notes: '' }],
+  ])
+  // The mark at the top left, held: Get to the gig; a plain press still goes Home.
+  await page.goto('/#stock/vehicles')
+  await hold(page, page.locator('a.home-link'))
+  await opened(page, 'Get to the gig')
+  await page.goBack()
+  await expect(page).toHaveURL(/#stock\/vehicles$/)
+  await page.locator('a.home-link').click()
+  await expect(page).toHaveURL(/#home$/)
+  // You: "Dark or light" held is Night drive, and the version pressed five times is Cable run, as a cable's length is.
+  await page.goto('/#me')
+  await hold(page, page.getByRole('heading', { name: 'Dark or light' }))
+  await opened(page, 'Night drive')
+  await page.goto('/#me')
+  await taps(page, page.locator('[data-egg-taps="run"]'))
+  await opened(page, 'Cable run')
+  await page.goto(`/#stock/product/xlr-${run}`)
+  await taps(page, page.locator('.length-fact b'))
+  await opened(page, 'Cable run')
+  await page.goto(`/#jobs/venues/hall-${run}/map`)
+  await taps(page, page.getByRole('heading', { name: 'On the map' }))
+  await opened(page, 'Night drive')
+  await page.goto(`/#stock/place/bay-${run}`)
+  await taps(page, page.getByRole('heading', { name: 'Here', exact: true }))
+  await opened(page, 'Forklift')
+  await page.goto('/#stock/testing')
+  await taps(page, page.getByRole('heading', { name: 'Inspections due' }))
+  await opened(page, 'Fly the rig')
+  await page.goto('/#home')
+  await page.keyboard.press('Control+k')
+  await page.getByRole('combobox', { name: 'Search' }).fill('motor')
+  await page.getByRole('option', { name: /Fly the rig/ }).click()
+  await opened(page, 'Fly the rig')
+  await page.goto('/#me/trophies')
+  await expect(page.locator('.trophy-count').filter({ hasText: `5 of ${GAMES.length}` })).toBeVisible()
+})
+
 test('every game plays on a phone without a fault', async ({ browser }) => {
-  test.setTimeout(180_000)
+  test.setTimeout(240_000)
   const context = await browser.newContext({ viewport: phoneSize, hasTouch: true })
   const page = await context.newPage()
   const faults: string[] = []
@@ -194,6 +239,10 @@ test("a round ends with the game's leaderboard, under buttons that stay where th
   await opened(page, 'Focus')
   // Nothing of a leaderboard before a round is played.
   await expect(page.getByRole('heading', { name: 'Leaderboard' })).toHaveCount(0)
+  // On the narrowest phone the bar's name gives way and the game stays the screen's width.
+  await page.setViewportSize({ width: 320, height: 568 })
+  expect((await page.locator('.game-stage canvas').boundingBox())!.width).toBe(320)
+  await page.setViewportSize(phoneSize)
   // This device's best from an earlier day goes up with the round, so the board has a row whatever this round scores.
   await page.evaluate(() => localStorage.setItem('sh.games.best', JSON.stringify({ focus: 77 })))
   await page.getByRole('button', { name: 'Start' }).click()
@@ -244,6 +293,11 @@ test('a freelancer’s own page hides one too: their name, five times, and Back 
   await expect(page.locator('.game')).toHaveAttribute('data-phase', /play/, { timeout: 5000 })
   await page.getByRole('button', { name: 'Back' }).click()
   await expect(page).toHaveURL(new RegExp(`${link}$`))
+  // The line under their name hides another.
+  await taps(page, page.getByText('This page is just for you.'))
+  await opened(page, 'Get to the gig')
+  await page.getByRole('button', { name: 'Back' }).click()
+  await expect(page).toHaveURL(new RegExp(`${link}$`))
   // Any other address of the app still asks for the sign-in.
   await page.goto('/#me/trophies')
   await expect(page.locator('.game')).toHaveCount(0)
@@ -251,4 +305,54 @@ test('a freelancer’s own page hides one too: their name, five times, and Back 
   await page.goto(link)
   await expect(hello).toBeVisible()
   expect(faults).toEqual([])
+})
+
+test('a round pauses, the sound stays off, and the card at the end waits to be read', async ({ browser }) => {
+  const page = await (await browser.newContext({ viewport: phoneSize, hasTouch: true })).newPage()
+  const game = page.locator('.game')
+  await page.goto('/#play/patch')
+  await opened(page, 'Patch it')
+  await page.getByRole('button', { name: 'Sound' }).click()
+  await expect(page.getByRole('button', { name: 'Sound' })).toHaveAttribute('aria-pressed', 'false')
+  await page.getByRole('button', { name: 'Start' }).click()
+  await expect(game).toHaveAttribute('data-phase', 'play', { timeout: 5000 })
+  // Patch it from the keyboard: one of the three channels is the first instrument's.
+  for (const key of ['1', '2', '3']) await page.keyboard.press(key)
+  expect(Number(await page.getByTestId('game-score').innerText())).toBeGreaterThanOrEqual(10)
+  // The button, the key, and the window being left each pause it; Carry on counts back in with the score as it was.
+  const score = await page.getByTestId('game-score').innerText()
+  for (const pause of [() => page.getByRole('button', { name: 'Pause' }).click(), () => page.keyboard.press('p'), () => page.evaluate(() => void dispatchEvent(new Event('blur')))]) {
+    await pause()
+    await expect(page.getByRole('heading', { name: 'Paused' })).toBeVisible()
+    await page.getByRole('button', { name: 'Carry on' }).click()
+    await expect(game).toHaveAttribute('data-phase', 'play', { timeout: 5000 })
+  }
+  await expect(page.getByTestId('game-score')).toHaveText(score)
+
+  // Another game, and the app opened again: still silent.
+  await page.goto('/#play/focus')
+  await page.reload()
+  await opened(page, 'Focus')
+  await expect(page.getByRole('button', { name: 'Sound' })).toHaveAttribute('aria-pressed', 'false')
+
+  // The card's Play again, pressed the instant it comes, is the round's last press and not a new round; a moment later it is.
+  await page.evaluate(() => {
+    new MutationObserver(() => {
+      const again = [...document.querySelectorAll<HTMLButtonElement>('.game-sheet button')].find((b) => b.textContent === 'Play again')
+      if (!again || document.body.dataset.pressed) return
+      document.body.dataset.pressed = 'yes'
+      again.click()
+    }).observe(document.querySelector('.game')!, { childList: true, subtree: true })
+  })
+  await page.getByRole('button', { name: 'Start' }).click()
+  const again = page.getByRole('button', { name: 'Play again' })
+  for (let i = 0; i < 200 && !(await again.isVisible()); i++) {
+    await page.keyboard.press('Space')
+    await page.waitForTimeout(250)
+  }
+  await expect(page.locator('body')).toHaveAttribute('data-pressed', 'yes')
+  await page.waitForTimeout(500)
+  await expect(game).toHaveAttribute('data-phase', 'over')
+  await again.click()
+  await expect(game).toHaveAttribute('data-phase', /count|play/)
 })

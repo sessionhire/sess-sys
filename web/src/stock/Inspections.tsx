@@ -321,7 +321,9 @@ export function InspectionsDue({ view, recent }: { view: View; recent?: Readonly
   const uncertified = view.inspections.uncertified.filter((d) => inKitOf(department)(d.asset.model))
   return (
     <section className="card inspections-due" aria-label="Inspections due">
-      <Heading icon="inspection">Inspections due</Heading>
+      <div data-egg-taps="rig">
+        <Heading icon="inspection">Inspections due</Heading>
+      </div>
       <Narrowed department={department} onWiden={widen} kit />
       {stopped.length === 0 && soon.length === 0 && certsDue.length === 0 && (
         // Said rather than left blank, so the page isn't one card on the right of nothing (polish, 9 November 2026).

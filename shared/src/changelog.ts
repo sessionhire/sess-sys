@@ -28,11 +28,35 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
-    version: '1.391.0',
+    version: '1.394.0',
     date: '2026-12-23',
     title: 'On an iPhone, the tabs float above the page',
     what: "In the iPhone app, and on an iPhone where the app is on the Home Screen, the tabs at the bottom are now a rounded bar of their own, held in from the edges, with the page showing faintly through it as you scroll. The page's one button, such as Save, sits on a card above them in the same way. They're where they always were and work the same. If your iPhone is set to Reduce Transparency or Increase Contrast, they're solid. Android and a browser keep the bar along the bottom as before.",
     prs: [670],
+  },
+  {
+    version: '1.393.0',
+    date: '2026-12-23',
+    title: 'Five more hidden games',
+    what: "There are five more games hidden in the app, which makes sixteen: Get to the gig, Night drive, Forklift, Fly the rig and Cable run. Each is behind more than one thing, and each has its own leaderboard at the end of a round. Where they are is for you to find.",
+    prs: [671],
+    adrs: [313, 232],
+  },
+  {
+    version: '1.392.0',
+    date: '2026-12-23',
+    title: 'The hidden games, mended and redrawn',
+    what: "If you've found any of the hidden games, they've had a going over. All eleven are redrawn, and they work with a phone on its side, where some of them ran off the screen. There's a Pause button, a round pauses by itself when you look away, turning the sound off keeps it off, and the end of a round no longer starts another one by accident. The ones that needed a mouse can be played with a few keys. Your best scores are as they were.",
+    prs: [668],
+    adrs: [232],
+  },
+  {
+    version: '1.391.0',
+    date: '2026-12-23',
+    title: 'Freelancers can sign in to their own page',
+    what: "A freelancer can sign in with the email or mobile on their Crew page: a six-digit code comes to their email, and they stay signed in on that phone or computer. There's no password. They see their own page, the one their link opens, and nothing else, and their link goes on working. It starts off: turn it on under Admin › Company, Freelancers signing in. Details on their page on Crew shows where they're signed in, and signs them out everywhere. Making them a new link signs them out too.",
+    prs: [669],
+    adrs: [312, 114, 2],
   },
   {
     version: '1.390.0',

@@ -412,6 +412,28 @@ const MIGRATIONS: string[] = [
   // The grade someone is on a role at for one job (ADR 0266), 1 Trainee to 5 Lead, set by the office as it offers; none is
   // not set. The office's own, so never sent to crew.
   `ALTER TABLE offers ADD COLUMN IF NOT EXISTS grade smallint CHECK (grade BETWEEN 1 AND 5);`,
+  // Freelancers signed in to their own page with an emailed code (ADR 0312): the browsers signed in, each by a hash of its
+  // cookie's secret and held to the address the code went to, and the one code waiting for each person, by its hash too.
+  `
+  CREATE TABLE IF NOT EXISTS crew_sessions (
+    id            text PRIMARY KEY,
+    person_id     text NOT NULL,
+    email         text NOT NULL,
+    device        text NOT NULL DEFAULT '',
+    created_at    timestamptz NOT NULL DEFAULT now(),
+    last_seen_at  timestamptz NOT NULL DEFAULT now(),
+    expires_at    timestamptz NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS crew_sessions_person ON crew_sessions (person_id);
+  CREATE TABLE IF NOT EXISTS crew_sign_in_codes (
+    person_id   text PRIMARY KEY,
+    email       text NOT NULL,
+    code_hash   text NOT NULL,
+    sent_at     timestamptz NOT NULL DEFAULT now(),
+    expires_at  timestamptz NOT NULL,
+    tries       integer NOT NULL DEFAULT 0
+  );
+  `,
 ]
 
 export const CREW: Module = { versionTable: 'crew_schema_version', migrations: MIGRATIONS }

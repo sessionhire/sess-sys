@@ -234,6 +234,11 @@ export type MeResponse =
    */
   | { auth: 'google'; user: StaffUser; role: Role; rolesOn: boolean; admin?: true }
 
+/** GET /api/people/:id/crew-sign-ins: where a freelancer is signed in to their own page with a code (ADR 0312), last used first. */
+export interface CrewSignIns {
+  devices: { device: string; since: string; lastUsed: string }[]
+}
+
 /** One nightly (or "Back up now") backup, as Admin shows it. */
 export interface BackupRun {
   id: string

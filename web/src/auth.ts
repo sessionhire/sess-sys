@@ -17,7 +17,8 @@ export type Auth =
   | { status: 'open'; passcode?: true }
   /** `admin`: the server's settings name them a system admin (ADR 0060), who can change everything whatever their role. */
   | { status: 'signed-in'; user: StaffUser; admin?: true }
-  | { status: 'signed-out'; passcode?: true }
+  /** `crew`: freelancers can sign in to their own page with a code (ADR 0312), and `in` when this browser has. */
+  | { status: 'signed-out'; passcode?: true; crew?: 'on' | 'in' }
 
 const KEY = 'sh.auth'
 const base = import.meta.env.VITE_API_BASE ?? ''
@@ -73,8 +74,9 @@ export async function checkAuth() {
   try {
     const res = await fetch(`${base}/api/me`, { cache: 'no-store', signal: AbortSignal.timeout(8_000) })
     if (res.status === 401) {
-      const body = (await res.json().catch(() => ({}))) as { auth?: string }
-      return set(body.auth === 'passcode' ? { status: 'signed-out', passcode: true } : { status: 'signed-out' })
+      const body = (await res.json().catch(() => ({}))) as { auth?: string; crew?: unknown }
+      const crew = body.crew === 'on' || body.crew === 'in' ? body.crew : undefined
+      return set(body.auth === 'passcode' ? { status: 'signed-out', passcode: true } : { status: 'signed-out', ...(crew ? { crew } : {}) })
     }
     if (!res.ok) return
     const me = (await res.json()) as MeResponse
@@ -126,6 +128,8 @@ export async function signOut() {
   const res = await fetch(`${base}/api/auth/signout`, { method: 'POST', signal: AbortSignal.timeout(8_000) })
   if (!res.ok) throw new Error(`Server answered ${res.status}`)
   set({ status: 'signed-out' })
+  // Which ways in there are, for the sign-in screen.
+  void checkAuth()
 }
 
 /**

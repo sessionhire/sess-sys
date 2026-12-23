@@ -310,6 +310,7 @@ export const COMMAND_NEEDS: Record<CommandName, Ability> = {
   // Whether Claude is offered inside the app (ADR 0096): a setting like timesheets.
   'assistant.use': 'settings',
   'links.check': 'settings',
+  'links.signIn': 'settings',
   // Offers on WhatsApp (ADR 0125): a setting like messages to crew.
   'whatsapp.use': 'settings',
   'cables.colours': 'settings',

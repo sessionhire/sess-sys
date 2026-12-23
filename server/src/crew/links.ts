@@ -12,7 +12,7 @@ import type { Db } from '../db.ts'
 import { describeDevice } from '../devices.ts'
 import { documentsSection } from '../documents/page.ts'
 import { documentsOf } from '../documents/store.ts'
-import { publicOrigin } from '../http.ts'
+import { ownPagePath, publicOrigin } from '../http.ts'
 import { reportError } from '../monitoring.ts'
 import { officeFor, timesheetAsking, usesTimesheets } from '../office/store.ts'
 import { getPhase, getProjects } from '../projects/store.ts'
@@ -199,7 +199,7 @@ export function registerCrewLinks(app: FastifyInstance, db: Db, onChange: () => 
     done(null, new URLSearchParams(String(body)))
   )
 
-  const base = (req: FastifyRequest, token: string) => `${publicOrigin(req)}/f/${token}`
+  const base = (req: FastifyRequest, token: string) => `${publicOrigin(req)}${ownPagePath(req, token)}`
 
   /**
    * The message the address asks for: one of the pages' own, by its code,
@@ -316,6 +316,7 @@ export function registerCrewLinks(app: FastifyInstance, db: Db, onChange: () => 
       jobs,
       away: await awayFor(db, person.id),
       base: base(req, person.linkToken),
+      signedInAs: req.signedInAs,
       feed,
       flash,
       kept,

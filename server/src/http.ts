@@ -9,6 +9,11 @@ export function publicOrigin(req: FastifyRequest): string {
   return `${proto}://${req.headers['x-forwarded-host'] ?? req.headers.host}`
 }
 
+/** The last part of /f/me: a freelancer's own page once they've signed in with a code (ADR 0312), in place of their link. No link is this short. */
+export const OWN_PAGE_TOKEN = 'me'
+/** Where a freelancer's page is, for the addresses written on it: their link, or /f/me when they came by signing in, so the link isn't shown. */
+export const ownPagePath = (req: FastifyRequest, linkToken: string) => `/f/${req.signedInAs ? OWN_PAGE_TOKEN : linkToken}`
+
 /**
  * Where a request came from. Behind Railway's proxy the socket is the proxy's, and the proxy adds the address it was
  * reached from at the end of x-forwarded-for: that last one, since anything before it the sender could have written.

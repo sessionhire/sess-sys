@@ -75,7 +75,7 @@ export class BackupError extends Error {}
  * - the copy's own bookkeeping (its generation and the backup log);
  * - schema versions, which travel in the header instead.
  */
-const NOT_BACKED_UP = new Set(['sessions', 'link_devices', 'link_codes', 'link_lost', 'server_meta', 'backup_runs', ...MODULES.map((m) => m.versionTable)])
+const NOT_BACKED_UP = new Set(['sessions', 'link_devices', 'link_codes', 'link_lost', 'crew_sessions', 'crew_sign_in_codes', 'server_meta', 'backup_runs', ...MODULES.map((m) => m.versionTable)])
 
 const INSERT_BATCH = 500
 

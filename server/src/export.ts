@@ -19,7 +19,7 @@ import { forEachRow, ident, tableLayout, tablesInOrder, useCanonicalOutput } fro
  * own bookkeeping (schema versions, which copy of the data this is, a quote's
  * email while it's being sent, ADR 0171).
  */
-const NOT_EXPORTED = new Set(['sessions', 'link_devices', 'link_codes', 'link_lost', 'link_code_events', 'server_meta', 'quote_email_sends', 'damage_email_sends', ...MODULES.map((m) => m.versionTable)])
+const NOT_EXPORTED = new Set(['sessions', 'link_devices', 'link_codes', 'link_lost', 'link_code_events', 'crew_sessions', 'crew_sign_in_codes', 'server_meta', 'quote_email_sends', 'damage_email_sends', ...MODULES.map((m) => m.versionTable)])
 
 /**
  * The secret in each freelancer's private link, wherever it turns up: in
