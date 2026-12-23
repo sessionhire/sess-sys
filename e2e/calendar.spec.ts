@@ -148,6 +148,9 @@ test('connecting Google Calendar, choosing its calendar, checking and disconnect
   await expect(card.getByRole('alert')).toContainText("a permission was left unticked on Google's page")
   await expect(page).toHaveURL(/\/#admin\/connections$/)
   await expect(card.getByRole('link', { name: 'Connect Google Calendar' })).toHaveAttribute('href', /^\/api\/calendar\/connect\?client=[a-z0-9]+$/)
+  // What goes on Google, as it is: crew's own invites have more on them than a job's event does.
+  await expect(card).toContainText("A job's event names its crew, with no rates or phone numbers on it.")
+  await expect(card).toContainText("each goes on that account's own calendar, with the person's day rate and the private link to their page.")
 
   // Connected this time: the app asks which of the account's calendars the jobs go on.
   server.link = connected({ state: 'choosing', calendarId: null, calendarName: null })
@@ -222,6 +225,84 @@ test('connecting Google Calendar, choosing its calendar, checking and disconnect
   await page.reload()
   await expect(card.getByRole('heading', { name: 'Google Calendar needs connecting again' })).toBeVisible()
   await expect(card.getByRole('link', { name: 'Connect again' })).toHaveAttribute('href', /^\/api\/calendar\/connect\?client=[a-z0-9]+$/)
+})
+
+test("the account's own calendar says what jobs would share it with, and gives way to one of their own", async ({ browser }) => {
+  // Proves: the jobs belong on a calendar of their own, so the app says when they share one with crew's own invites: as it's picked for jobs, before invites go on it, and for as long as both do; and says nothing of it once the jobs have their own.
+  const page = await (await browser.newContext({ viewport: phoneSize })).newPage()
+  const server = await signedIn(page)
+  const OWN = 'ops@sessionhire.com'
+  const JOBS = 'jobs@group.calendar.google.com'
+  const READS = 'day rate and the private link to their page, and anyone who can see its events can read them.'
+  let calendars = [
+    { id: OWN, name: OWN, primary: true, access: 'owner' },
+    { id: TEST_CAL, name: 'Test calendar', primary: false, access: 'owner' },
+  ]
+  await page.route(/\/api\/calendar\/calendars/, (route) => route.fulfill({ json: calendars }))
+  await page.route(/\/api\/calendar\/use/, (route) => {
+    const to = calendars.find((c) => c.id === (route.request().postDataJSON() as { calendarId: string }).calendarId)!
+    server.link = { ...server.link!, state: 'on', calendarId: to.id, calendarName: to.name }
+    return route.fulfill({ json: server.link })
+  })
+  await page.route(/\/api\/calendar\/invites/, (route) => {
+    if (route.request().method() === 'GET') return route.fulfill({ json: { on: false, invites: 0, people: 0, noEmail: [], guests: [] } })
+    server.link = { ...server.link!, invites: route.request().postDataJSON().on }
+    return route.fulfill({ json: server.link })
+  })
+  const card = page.getByRole('region', { name: 'Google Calendar' })
+  const warning = card.locator('.warn-line')
+  const steps = card.getByRole('link', { name: "Google's steps" })
+  const invites = card.getByRole('group', { name: 'Crew invites', exact: true })
+
+  // Picking: a calendar only for jobs is what's best, said before the list, and the account's own is last in it.
+  server.link = connected({ state: 'choosing', calendarId: null, calendarName: null })
+  await page.goto('/#admin/connections')
+  await expect(card.locator('.choices b')).toHaveText(['Test calendar', OWN])
+  await expect(card).toContainText('Best is a calendar only for jobs, shared with the crew and the office.')
+  await expect(steps).toHaveAttribute('href', 'https://support.google.com/calendar/answer/37095')
+  await expect(warning).toHaveCount(0)
+  await card.getByRole('radio', { name: OWN }).check()
+  await expect(warning).toHaveText(`Once they're on, crew invites go on this calendar too, each with that person's ${READS} Pick another for the jobs.`)
+  await card.getByRole('radio', { name: /^Test calendar/ }).check()
+  await expect(warning).toHaveCount(0)
+
+  // A warning, never a refusal. With invites off there's nothing on it to read yet, so the card only says where they'd go.
+  await card.getByRole('radio', { name: OWN }).check()
+  await card.getByRole('button', { name: 'Use this calendar' }).click()
+  await expect(card.getByRole('status')).toHaveText(`Jobs go on ${OWN} from now on.`)
+  await expect(warning).toHaveCount(0)
+  await expect(invites).toContainText(`Each invite goes on ${OWN}'s own calendar, with that person's day rate and the private link to their page. Share that calendar only with people who may read them.`)
+
+  // Turning them on says it before anything goes out.
+  await invites.getByRole('button', { name: 'Turn on crew invites' }).click()
+  const question = card.getByRole('group', { name: /^Turn on crew invites\? Nobody is invited straight away/ })
+  await expect(question).toContainText(`They go on the calendar the jobs are on, each with that person's ${READS}`)
+  await question.getByRole('button', { name: 'Turn them on' }).click()
+  await expect(card.getByRole('status')).toHaveText('Crew invites are on.')
+
+  // Both on it: it's said for as long as it's so, with what to do, and only once.
+  await expect(warning).toHaveText(
+    `Each person's own invite is on this calendar too, with their ${READS} Give the jobs a calendar of their own: make one in Google Calendar (Google's steps), share it with the crew and the office, then press Change calendar.`
+  )
+  await expect(warning).toHaveCount(1)
+  await expect(invites).not.toContainText('Each invite goes on')
+
+  // Made in Google meanwhile, it's in the list on coming back, with nothing to press.
+  await card.getByRole('button', { name: 'Change calendar' }).click()
+  await expect(card.getByRole('radio', { name: OWN })).toBeChecked()
+  await expect(warning).toHaveText(`Each person's own invite is on this calendar too, with their ${READS} Pick another for the jobs.`)
+  calendars = [...calendars, { id: JOBS, name: 'Jobs', primary: false, access: 'owner' }]
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+  await expect(card.locator('.choices b')).toHaveText(['Test calendar', 'Jobs', OWN])
+  await expect(card.getByRole('radio', { name: OWN })).toBeChecked()
+  await card.getByRole('radio', { name: /^Jobs/ }).check()
+  await expect(warning).toHaveCount(0)
+  await card.getByRole('button', { name: 'Use this calendar' }).click()
+  const move = card.getByRole('group', { name: `Move the app's days from ${OWN} to Jobs? Days before today stay where they are. Crew keep their own invites, and nothing is sent to them.` })
+  await move.getByRole('button', { name: 'Move them' }).click()
+  await expect(card.getByRole('status')).toHaveText('Jobs go on Jobs from now on.')
+  await expect(warning).toHaveCount(0)
+  await expect(invites).toContainText(`Each invite goes on ${OWN}'s own calendar`)
 })
 
 test('each phase of a job says how it stands on the calendar', async ({ browser }) => {

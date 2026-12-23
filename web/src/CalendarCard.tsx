@@ -60,6 +60,21 @@ const outcome = (() => {
 
 const connectUrl = () => serverUrl(`/api/calendar/connect?client=${encodeURIComponent(client.clientId)}`)
 
+/**
+ * Whether the jobs are on the connected account's own calendar, whose id is its address. Crew's own invites go on that one,
+ * and each is between that person and the office (ADR 0009), so the jobs belong on another. The app says so where a calendar
+ * is picked, before invites are turned on, and for as long as both are on it. It never refuses: it can't see who a calendar
+ * is shared with, and one that nobody else sees is fine.
+ */
+const onOwnCalendar = (link: CalendarLink) => !!link.account && link.calendarId?.toLowerCase() === link.account.toLowerCase()
+
+/** Google's own steps for making a calendar, which only works in a browser. */
+const STEPS = (
+  <a href="https://support.google.com/calendar/answer/37095" target="_blank" rel="noreferrer">
+    Google's steps
+  </a>
+)
+
 /** "Aoife Byrne", "Aoife Byrne and Seán Murphy", "Aoife Byrne, Conor Walsh and Seán Murphy". */
 const names = (list: string[]) => (list.length < 2 ? (list[0] ?? '') : `${list.slice(0, -1).join(', ')} and ${list.at(-1)}`)
 
@@ -115,6 +130,7 @@ export function CalendarCard({ view, available }: { view: View; available: boole
   const onIt = Object.values(view.calendar.days).filter((d) => d.state === 'on' && d.day >= today && d.calendarId === link?.calendarId).length
 
   const invites = link?.state === 'on' && link.invites === true
+  const together = !!link && onOwnCalendar(link)
 
   const disconnect = () => {
     const where = link?.calendarName ? ` off ${link.calendarName}` : ''
@@ -166,8 +182,9 @@ export function CalendarCard({ view, available }: { view: View; available: boole
           Connect Google Calendar
         </a>
         <p className="hint">
-          The app asks Google only to see that account's list of calendars and to change events. Crew show by name only; rates and phone
-          numbers stay in the app. Crew emails are used only for calendar invites, which start off.
+          The app asks Google only to see that account's list of calendars and to change events. A job's event names its crew, with no rates or
+          phone numbers on it. Crew invites are off until you turn them on: each goes on that account's own calendar, with the person's day rate and
+          the private link to their page.
         </p>
       </section>
     )
@@ -229,8 +246,12 @@ export function CalendarCard({ view, available }: { view: View; available: boole
         <p>
           Connected as <b>{link.account}</b>. Which of its calendars should the jobs go on?
         </p>
+        <p className="hint">
+          Best is a calendar only for jobs, shared with the crew and the office. If there isn't one, make it in Google Calendar ({STEPS}) and it's in
+          the list when you come back.
+        </p>
         {noteLine}
-        <Picker current={link.calendarId} busy={busy} onUse={use} />
+        <Picker current={link.calendarId} busy={busy} invites={invites} onUse={use} />
         {question ?? (
           <div className="actions">
             {picking && (
@@ -243,7 +264,6 @@ export function CalendarCard({ view, available }: { view: View; available: boole
             </button>
           </div>
         )}
-        <p className="hint">A calendar of its own, shared with the crew and the office, keeps jobs apart from people's own plans.</p>
       </section>
     )
   }
@@ -261,15 +281,25 @@ export function CalendarCard({ view, available }: { view: View; available: boole
       setAsking({
         question: `Turn on crew invites? ${now}, by email from ${link.account}, and more as crew are offered work.${missing}${telling}`,
         // Who they'd reach, by name and address, with each day's event, so the office can check before anything is sent.
-        more: ahead.guests.length > 0 ? (
-          <ul className="invitees" aria-label="Who would be invited">
-            {ahead.guests.map((g) => (
-              <li key={g.email}>
-                <b>{g.name}</b> <span className="invitee-email">{g.email}</span>
-                <small>{g.days.map((d) => `${d.title} (${dayLabel(d.day, today)})`).join(', ')}</small>
-              </li>
-            ))}
-          </ul>
+        more: together || ahead.guests.length > 0 ? (
+          <>
+            {together && (
+              <p>
+                They go on the calendar the jobs are on, each with that person's day rate and the private link to their page, and anyone who can see its
+                events can read them. Better to give the jobs a calendar of their own first, with Change calendar.
+              </p>
+            )}
+            {ahead.guests.length > 0 && (
+              <ul className="invitees" aria-label="Who would be invited">
+                {ahead.guests.map((g) => (
+                  <li key={g.email}>
+                    <b>{g.name}</b> <span className="invitee-email">{g.email}</span>
+                    <small>{g.days.map((d) => `${d.title} (${dayLabel(d.day, today)})`).join(', ')}</small>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
         ) : undefined,
         yes: 'Turn them on',
         no: 'Not now',
@@ -308,6 +338,13 @@ export function CalendarCard({ view, available }: { view: View; available: boole
           {link.problem}
         </p>
       )}
+      {invites && together && (
+        <p className="warn-line">
+          Each person's own invite is on this calendar too, with their day rate and the private link to their page, and anyone who can see its events can
+          read them. Give the jobs a calendar of their own: make one in Google Calendar ({STEPS}), share it with the crew and the office, then press Change
+          calendar.
+        </p>
+      )}
       {noteLine}
       {question ?? (
         <div className="actions">
@@ -341,6 +378,12 @@ export function CalendarCard({ view, available }: { view: View; available: boole
           <p>
             When on, each person offered or booked gets their own invite to the job's days from {link.account}, asking if they're free, and marked HOLD while the job isn't
             confirmed. Their Yes or No in Google counts as their answer.
+          </p>
+        )}
+        {!(together && (invites || invitesQuestion)) && (
+          <p className="hint">
+            Each invite goes on {link.account}'s own calendar, with that person's day rate and the private link to their page. Share that calendar only with
+            people who may read them.
           </p>
         )}
         {invitesQuestion ??
@@ -460,18 +503,24 @@ function TellGroup({
 
 type Loaded = { state: 'loading' } | { state: 'failed'; text: string } | { state: 'ready'; choices: CalendarChoice[] }
 
-/** The calendars the connected account can change, to pick one. */
-function Picker({ current, busy, onUse }: { current: string | null; busy: boolean; onUse: (choice: CalendarChoice) => void }) {
+/** The calendars the connected account can change, to pick one: its own last, as the one not to pick for jobs. */
+function Picker({ current, busy, invites, onUse }: { current: string | null; busy: boolean; invites: boolean; onUse: (choice: CalendarChoice) => void }) {
   const [loaded, setLoaded] = useState<Loaded>({ state: 'loading' })
   const [chosen, setChosen] = useState(current ?? '')
+  const got = (choices: CalendarChoice[]) => setLoaded({ state: 'ready', choices: [...choices].sort((a, b) => Number(a.primary) - Number(b.primary)) })
   const load = () => {
     setLoaded({ state: 'loading' })
-    ask<CalendarChoice[]>('/api/calendar/calendars').then(
-      (choices) => setLoaded({ state: 'ready', choices }),
-      (err: Error) => setLoaded({ state: 'failed', text: err.message })
-    )
+    ask<CalendarChoice[]>('/api/calendar/calendars').then(got, (err: Error) => setLoaded({ state: 'failed', text: err.message }))
   }
-  useEffect(load, [])
+  useEffect(() => {
+    load()
+    // Back from making one in Google: it's in the list, with what was chosen still chosen.
+    const again = () => {
+      if (document.visibilityState === 'visible') ask<CalendarChoice[]>('/api/calendar/calendars').then(got, () => undefined)
+    }
+    document.addEventListener('visibilitychange', again)
+    return () => document.removeEventListener('visibilitychange', again)
+  }, [])
 
   if (loaded.state === 'loading') return <p className="hint">Getting the account's calendars…</p>
   if (loaded.state === 'failed')
@@ -497,10 +546,18 @@ function Picker({ current, busy, onUse }: { current: string | null; busy: boolea
           <input type="radio" name="calendar" value={c.id} checked={chosen === c.id} onChange={() => setChosen(c.id)} />
           <span>
             <b>{c.name}</b>
-            <small>{c.primary ? "The account's own calendar" : c.access === 'owner' ? 'Owned by this account' : 'Shared with this account'}</small>
+            <small>{c.primary ? "The account's own calendar, where crew invites go" : c.access === 'owner' ? 'Owned by this account' : 'Shared with this account'}</small>
           </span>
         </label>
       ))}
+      <div aria-live="polite">
+        {choices.some((c) => c.primary && c.id === chosen) && (
+          <p className="warn-line">
+            {invites ? "Each person's own invite is on this calendar too, with their" : "Once they're on, crew invites go on this calendar too, each with that person's"} day
+            rate and the private link to their page, and anyone who can see its events can read them. Pick another for the jobs.
+          </p>
+        )}
+      </div>
       <button type="submit" className="primary" disabled={busy || !chosen || chosen === current}>
         Use this calendar
       </button>

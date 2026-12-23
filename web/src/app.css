@@ -178,7 +178,8 @@ body { margin: 0; background: var(--bg); color: var(--ink); }
 .invitees li { display: grid; gap: 2px; }
 .invitees .invitee-email, .invitees small { overflow-wrap: anywhere; color: var(--ds-ink-secondary); }
 .signal { display: flex; gap: var(--ds-space-3); align-items: flex-start; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-card); padding: var(--ds-space-3) var(--ds-space-4); cursor: pointer; }
-.signal input { width: 22px; height: 22px; accent-color: var(--accent); margin-top: var(--ds-space-half); }
+/* Its own size whatever the words beside it: a long line used to squeeze it. */
+.signal input { flex: none; width: 22px; height: 22px; accent-color: var(--accent); margin-top: var(--ds-space-half); }
 .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-card); padding: var(--inset); display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--group); }
 /* On the 4px grid: a card's heading on the system's title leading, 28px. */
 .card h2 { margin: 0; font-size: var(--text-heading); font-weight: 700; line-height: var(--ds-text-title-leading); }
