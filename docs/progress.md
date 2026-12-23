@@ -3,6 +3,21 @@
 Newest first. Each entry says what changed, what was checked, and what is
 waiting on someone.
 
+## 23 December 2026: the privacy page says what's switched on
+
+The page at `/privacy` is written afresh for everyone the company keeps details of, and drawn each time from
+a list of the companies the app uses and the switches in Admin
+([ADR 0308](adr/0308-the-privacy-page-says-what-is-switched-on.md)). A test reads the code for every outside
+address and package, and every place in the database that names someone, and fails for one that is on neither
+the page nor the download. There's a link to it at sign-in and under You. The download on a freelancer's page
+has everything kept with their name to it, the company's own record
+([data-protection.md](data-protection.md)) says the same in the regulator's terms, and combining and erasing
+people reach the lists kept inside a setting. Finding 7 of the audit of 22 December. Checked: the page with
+everything on and with everything off, on a phone and a desk, in light and dark; the link from both screens,
+and in a stand-in for the phone app; the download with a row in every place that names someone. Not opened in
+a real phone app. Waiting on the company: someone who advises it on data protection to read the page and the
+record, and what it uses beside the app to be added to both.
+
 ## 23 December 2026: a quote keeps the job it went for
 
 A version of a quote keeps the days, the venue and the client it went to the client with, and its page, its

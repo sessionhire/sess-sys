@@ -1,6 +1,7 @@
 # ADR 0193: Payment details kept locked, and emailing people who apply
 
-- **Status:** accepted
+- **Status:** accepted; amended by [ADR 0308](0308-the-privacy-page-says-what-is-switched-on.md) (the privacy page is for
+  everyone, and drawn from what's switched on)
 - **Date:** 23 November 2026
 - **Asked for by:** Colly, 23 November 2026: "As a freelancer, I'd like to be able to provide a VAT or PPSN as well as
   bank details for invoicing on the basic applicant page, so that payroll can be streamlined".

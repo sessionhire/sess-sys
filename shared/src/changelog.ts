@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.387.1',
+    date: '2026-12-23',
+    title: 'The privacy page names everyone who handles people’s details',
+    what: "How we look after your details, the page anyone can open at /privacy, is written afresh for everyone we keep details of: crew, people who apply, staff, clients, venues, suppliers and anyone who emails the office. It names each company that runs a part of the app for us, what it does and where it keeps things, and it follows the switches in Admin, so one you turn off comes off the page. You'll find a link to it when you sign in and under You. On a freelancer's page, Download everything we hold on you now has everything the app keeps with their name to it, and says at the end what to ask the office for. Combining two people keeps who is copied in on quote emails and any working day of their own. Erasing someone takes them off those lists, and takes their name and address off quote emails they sent or had a copy of.",
+    prs: [663],
+    adrs: [308, 193, 27],
+  },
+  {
     version: '1.387.0',
     date: '2026-12-23',
     title: 'A quote keeps the days it went for, and says when the job has moved',
