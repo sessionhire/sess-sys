@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { FROM_THE_QUOTE, kitBlocks, kitFromQuote, kitToMatch, quoteLinesToFold, type Department } from '../src/index.ts'
 
-/** What on a kit list goes under what (ADR 0309), and the quote's kit put there the same way. */
+/** What on a kit list goes under what (ADR 0310), and the quote's kit put there the same way. */
 
 const line = (id: string, name: string, x: { under?: string; package?: string; department?: Department; phaseId?: string } = {}) => ({
   id,

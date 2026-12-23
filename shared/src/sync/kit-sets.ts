@@ -2,7 +2,7 @@ import type { Department } from '../stock.ts'
 import { DEPARTMENTS } from '../stock.ts'
 
 /**
- * What on a job's kit list goes under what (ADR 0309): a product's accessories under the product they came with, and a
+ * What on a job's kit list goes under what (ADR 0310): a product's accessories under the product they came with, and a
  * package's kit under the package's name. Only for showing the list: each line is still kit of its own, checked, picked
  * and changed on its own.
  */

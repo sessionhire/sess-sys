@@ -121,7 +121,7 @@ export interface KitToAdd {
   /** Of those, how many the quote has hired in, and who from. */
   subhireQty: number
   supplier: string
-  /** The package it's in on the quote (ADR 0309), or an LED screen, by its name, for the kit list to show it under. */
+  /** The package it's in on the quote (ADR 0310), or an LED screen, by its name, for the kit list to show it under. */
   package?: string
   /** The product it's an accessory of on the quote, for the kit list to show it under that product's line. */
   with?: string
@@ -133,7 +133,7 @@ export interface KitWant extends KitToAdd {
   set: string
 }
 
-/** What a quote's kit lines want of each product, apart for each package or product it's under (ADR 0309). */
+/** What a quote's kit lines want of each product, apart for each package or product it's under (ADR 0310). */
 export function kitWants(lines: readonly WantLine[], packageItems: (packageId: string) => readonly { modelId: string; qty: number }[] | undefined): KitWant[] {
   const heads = new Set(lines.map((l) => l.under).filter(Boolean))
   const byId = new Map(lines.flatMap((l) => (l.id ? [[l.id, l] as const] : [])))

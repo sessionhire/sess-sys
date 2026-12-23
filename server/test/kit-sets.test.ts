@@ -6,7 +6,7 @@ import { runMigrations } from '../src/migrations.ts'
 import { MODULES } from '../src/modules.ts'
 
 /**
- * Kit already on jobs put under what it came with (ADR 0309): the one time the server works it out, from lines as the live
+ * Kit already on jobs put under what it came with (ADR 0310): the one time the server works it out, from lines as the live
  * database had them on 23 December 2026, when a video rack and its eight accessories were nine lines side by side.
  */
 

@@ -193,7 +193,7 @@ export function KitCard({ job, view, subhireOpened }: { job: JobView; view: View
   const access = useAccess()
   const mayKit = access.can('kit')
   useFoldQuoteLines(job.id, lines, mayKit && !STOPPED.includes(job.status))
-  // A product with its accessories under it, or a package with its kit, is one thing on the list (ADR 0309), shown whole.
+  // A product with its accessories under it, or a package with its kit, is one thing on the list (ADR 0310), shown whole.
   const blocks = kitBlocks(lines)
   const all = (b: KitBlock<KitLineView>) => (b.head ? [b.head, ...b.under] : b.under)
   // In the order they're shown, so "Show all" adds to the end, not in among them; a line short or at risk stays in view.
@@ -478,7 +478,7 @@ function ShortKit({ job, short, mayChange, opened }: { job: JobView; short: read
 }
 
 /**
- * One thing on the kit list with what came with it indented under it (ADR 0309): a product and its accessories, or a
+ * One thing on the kit list with what came with it indented under it (ADR 0310): a product and its accessories, or a
  * package's name, level with the products, and its kit. Each line under it is checked and changed as any line is.
  */
 function KitSet({ block, job, today, mayChange, brief }: { block: KitBlock<KitLineView>; job: JobView; today: string; mayChange: boolean; brief: boolean }) {
@@ -669,7 +669,7 @@ export async function addKitFromQuote(jobId: string, adds: readonly KitToAdd[]):
     await client.mutate('kit.add', { id: newId(), projectId: jobId, phaseId: null, modelId: a.modelId, qty: Math.min(MAX_QTY, a.qty), subhireQty: Math.min(MAX_QTY, a.subhireQty), supplier: a.supplier, notes: FROM_THE_QUOTE, ...placeOf(jobId, a) })
 }
 
-/** Where a line from the quote goes on the list as it is now (ADR 0309): in its package, under its product's line, or on its own. */
+/** Where a line from the quote goes on the list as it is now (ADR 0310): in its package, under its product's line, or on its own. */
 function placeOf(jobId: string, to: { package?: string; with?: string }): { under: string | null; package: string } {
   const heads = to.with ? (client.view().kit.byJob.get(jobId) ?? []).filter((l) => l.modelId === to.with && !l.under && !l.package) : []
   const head = heads.find((l) => l.notes === FROM_THE_QUOTE && !l.phaseId) ?? heads[0]
@@ -766,7 +766,7 @@ function AddPackageKit({ job, view, lines }: { job: JobView; view: View; lines: 
       // With what its products go out with (ADR 0245): the accessories that always come, unless the package holds them itself.
       for (const i of [...p.items, ...brings]) {
         if (!view.warehouse.models.some((m) => m.id === i.modelId)) continue
-        // Added to what this package already has on the list for those days, never to a line on its own (ADR 0309).
+        // Added to what this package already has on the list for those days, never to a line on its own (ADR 0310).
         const already = lines.find((l) => l.modelId === i.modelId && l.phaseId === phaseId && l.package === name)
         if (already) await client.mutate('kit.update', { id: already.id, qty: Math.min(MAX_QTY, already.qty + i.qty) })
         else await client.mutate('kit.add', { id: newId(), projectId: job.id, phaseId, modelId: i.modelId, qty: Math.min(MAX_QTY, i.qty), subhireQty: 0, supplier: '', notes: '', package: name })
@@ -836,7 +836,7 @@ export function AddKit({ job, view, lines, atPick }: { job: JobView; view: View;
     const phaseId = f.phaseId || null
     const days = phaseId ? `for ${job.phases.find((p) => p.id === phaseId)?.name ?? 'that phase'}` : 'for the whole job'
     // At the pick list it's a line of its own, so the office can tell it from what they put on and quoted.
-    // Nor added to one that came with something else (ADR 0309): that count is its package's or its product's.
+    // Nor added to one that came with something else (ADR 0310): that count is its package's or its product's.
     const already = atPick ? undefined : lines.find((l) => l.modelId === m.id && l.phaseId === phaseId && !l.under && !l.package)
     const headId = already?.id ?? newId()
     if (already && already.qty + n > MAX_QTY) return refuse(`That would make ${(already.qty + n).toLocaleString('en-IE')}, more than a line can hold.`)
@@ -844,7 +844,7 @@ export function AddKit({ job, view, lines, atPick }: { job: JobView; view: View;
     const cleared = { ...f, product: '', qty: '1', why: '' }
     setF(cleared)
     const notes = atPick ? addedAtPickNote(f.why) : ''
-    // Its accessories that are ticked (ADR 0245), so many for each one, go under it (ADR 0309): added to its own line of
+    // Its accessories that are ticked (ADR 0245), so many for each one, go under it (ADR 0310): added to its own line of
     // them where it has one; at the pick list each is a line of its own, saying what it goes with where no reason was typed.
     const withIt = goesWith.filter(comes).map((a) => ({ a, qty: Math.min(MAX_QTY, a.qty * n), on: atPick ? undefined : lines.find((l) => l.modelId === a.modelId && l.phaseId === phaseId && l.under === headId) }))
     setTicks(new Map())

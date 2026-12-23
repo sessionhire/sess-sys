@@ -31,7 +31,7 @@ export const kitLine = z.object({
   /** Such as "spares" or "for the side stage". */
   notes: text(500, 'The note'),
   /**
-   * What it came with, for the list to show it under (ADR 0309): the kit line of the product it's an accessory of, or the
+   * What it came with, for the list to show it under (ADR 0310): the kit line of the product it's an accessory of, or the
    * name of the package it was added from. Neither for kit added on its own, nor on lines from before.
    */
   under: id.nullable().optional(),

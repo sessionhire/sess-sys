@@ -36,7 +36,7 @@ const fromQuote = (k: JobKitLine) => k.phaseId === null && k.notes === FROM_THE_
  */
 export function quoteLinesToFold(kit: readonly JobKitLine[]): { change: { id: string; qty: number; subhireQty: number }[]; remove: string[] } {
   const groups = new Map<string, JobKitLine[]>()
-  // One in a package and one on its own are two lines (ADR 0309).
+  // One in a package and one on its own are two lines (ADR 0310).
   for (const [k, set] of setsOf(kit)) {
     const key = `${k.modelId} ${k.supplier ?? ''} ${set}`
     if (fromQuote(k)) groups.set(key, [...(groups.get(key) ?? []), k])
@@ -52,7 +52,7 @@ export function quoteLinesToFold(kit: readonly JobKitLine[]): { change: { id: st
   return { change, remove }
 }
 
-/** A line the quote put on, put right: its new count, and what it's under where that changed (ADR 0309). */
+/** A line the quote put on, put right: its new count, and what it's under where that changed (ADR 0310). */
 export interface KitToChange {
   id: string
   qty: number

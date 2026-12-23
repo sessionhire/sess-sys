@@ -180,7 +180,7 @@ test('accessories come with a product added to the kit list or at the pick list,
   await expect(kit.getByRole('article', { name: `6 × Speaker cable ${id}` })).toBeVisible()
   await expect(kit.getByRole('article', { name: `3 × Rain cover ${id}` })).toBeVisible()
   await expect(kit.getByRole('article', { name: new RegExp(`Stand ${id}`) })).toHaveCount(0)
-  // What came with the speaker is indented under it (ADR 0309).
+  // What came with the speaker is indented under it (ADR 0310).
   const speaker = kit.getByRole('group', { name: `Speaker ${id}`, exact: true })
   await expect(speaker.locator('.kit-under .kit-line')).toHaveCount(2)
   const edge = async (l: Locator) => (await l.boundingBox())!.x

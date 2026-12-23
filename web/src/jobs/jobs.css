@@ -25,7 +25,7 @@
 .jobs .kit-line > header > div { flex: 1; min-width: 0; }
 .jobs .kit-line > header p { margin: var(--ds-space-half) 0 0; color: var(--muted); font-size: var(--text-small); }
 .jobs .kit-line > button { justify-self: start; }
-/* What came with a product or a package is indented under it (ADR 0309), on the rail a quote's set has. */
+/* What came with a product or a package is indented under it (ADR 0310), on the rail a quote's set has. */
 .jobs .kit-set { display: grid; gap: var(--ds-space-2); }
 .jobs .kit-group > .kit-set + *, .jobs .kit-group > .kit-line + .kit-set { padding-top: var(--ds-space-2); border-top: 1px dashed var(--line); }
 .jobs .kit-package { display: flex; gap: var(--ds-space-3); align-items: flex-start; }

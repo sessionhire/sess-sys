@@ -384,7 +384,7 @@ const MIGRATIONS: string[] = [
   ALTER TABLE quotes ADD COLUMN IF NOT EXISTS stands_at timestamptz;
   ALTER TABLE quotes ADD COLUMN IF NOT EXISTS stands_by text;
   `,
-  // Kit already on jobs put under what it came with (ADR 0309), once, and each device told. A package's kit had the package's
+  // Kit already on jobs put under what it came with (ADR 0310), once, and each device told. A package's kit had the package's
   // name as its note, which the name over it now says. An accessory was added in the same press as its product, so its id, whose
   // first nine characters are when it was made, is within five seconds after the product's.
   `
