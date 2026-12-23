@@ -211,6 +211,7 @@ describe('download everything', () => {
       'users',
       'vehicle_bookings',
       'vehicles',
+      'venue_feed_links',
       'venues',
       'whatsapp_inbound',
       'whatsapp_messages',

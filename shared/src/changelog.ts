@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.395.0',
+    date: '2026-12-23',
+    title: "Venues' 3D plans open in Pixel Map Maker and Throw Calc",
+    what: "Pixel Map Maker and Throw Calc can now list the venues that have a 3D plan here and open one, with no file to pass around. A director makes a private link for each place it will be used, under Admin › Connections › Venues in other apps, and it's pasted in there once. Whoever has the link sees venues' names and their 3D plans, and nothing else: no addresses, contacts, notes or jobs. It can't change anything, and it can be turned off at any time.",
+    prs: [673],
+    adrs: [314],
+  },
+  {
     version: '1.394.0',
     date: '2026-12-23',
     title: 'On an iPhone, the tabs float above the page',

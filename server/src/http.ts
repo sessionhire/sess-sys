@@ -76,7 +76,7 @@ export function requestForLog(req: { method?: string; url?: string }) {
 
 export function pathForLog(url: string): string {
   const path = url.split(/[?#]/)[0]!
-  return redact(path.replace(/(^|\/)(f|cal)\/[^/]+/g, '$1$2/:token'))
+  return redact(path.replace(/(^|\/)(f|cal|venue-feed)\/[^/]+/g, '$1$2/:token'))
 }
 
 /** A script's hash as a content security policy names it. */

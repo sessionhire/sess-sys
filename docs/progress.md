@@ -3,6 +3,12 @@
 Newest first. Each entry says what changed, what was checked, and what is
 waiting on someone.
 
+## 23 December 2026: venues for the other apps
+
+Pixel Map Maker and Throw Calc read the venues that have a 3D plan straight from here, with a private link a director makes
+under Admin › Connections › Venues in other apps ([ADR 0314](adr/0314-venues-for-the-other-apps.md)). **Waiting on:** a real
+venue's drawing to try. Light and Crewbox don't read it yet.
+
 ## 23 December 2026: freelancers can sign in to their own page
 
 Behind a switch that starts off, a freelancer signs in at `/signin` with their email or mobile and a six-digit code sent to

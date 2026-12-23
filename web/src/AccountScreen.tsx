@@ -28,6 +28,7 @@ import { MailboxCard } from './MailboxCard.tsx'
 import { CompanyAccountsCard } from './CompanyAccountsCard.tsx'
 import { LeaderboardCard } from './Leaderboard.tsx'
 import { OutsideSignInsCard } from './OutsideSignInsCard.tsx'
+import { VenueFeedCard } from './VenueFeedCard.tsx'
 import { WhatsAppCard } from './WhatsAppCard.tsx'
 import { PushCard } from './PushCard.tsx'
 import { OnlineCard } from './OnlineCard.tsx'
@@ -228,6 +229,8 @@ export function AccountScreen() {
                 {settings && <TrackersCard view={view} />}
                 {settings && <LabelPrinterCard />}
                 {settings && <PtouchRelayCard />}
+                {/* Links that let other apps open venues' 3D plans (ADR 0314): the directors', as they let someone in. */}
+                {company && <VenueFeedCard />}
                 {/* Who holds a company email address (ADR 0221): the directors', as everything about who can get in is. */}
                 {company && <CompanyAccountsCard />}
                 {/* Staff signing in with their own Google account (ADR 0226): the directors', for the same reason. */}
