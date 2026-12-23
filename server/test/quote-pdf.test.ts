@@ -13,7 +13,7 @@ const q = { id: 'q', projectId: 'p', version: 1, status: 'draft', lines, discoun
 const sheet = (logo?: Sheet['logo']): Sheet => ({
   q,
   totals: quoteTotals(q),
-  job: { name: 'Wedding', span: { start: '2026-12-01', end: '2026-12-02' }, venue: undefined, client: { id: 'c', name: 'Bright Events', notes: '', contacts: [{ name: 'Aoife Byrne', role: 'Producer', email: null, phone: null }] } },
+  job: { name: 'Wedding', span: { start: '2026-12-01', end: '2026-12-02' }, venue: undefined, client: { name: 'Bright Events', contacts: [{ name: 'Aoife Byrne', role: 'Producer', email: null, phone: null }] } },
   office: undefined,
   quoting: { terms: '', bank: '' },
   today: '2026-11-09',

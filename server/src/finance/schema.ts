@@ -375,6 +375,15 @@ const MIGRATIONS: string[] = [
     said_by     text
   );
   `,
+  // The job each version of a quote is for (ADR 0307), so what went to the client keeps its days, its venue and its client
+  // whatever the job does after; and the office's word that a version stands though the job has moved, for which job, by its
+  // mark. A version from before this has neither, and reads the job as it is, as it did.
+  `
+  ALTER TABLE quotes ADD COLUMN IF NOT EXISTS for_job jsonb;
+  ALTER TABLE quotes ADD COLUMN IF NOT EXISTS stands_for text;
+  ALTER TABLE quotes ADD COLUMN IF NOT EXISTS stands_at timestamptz;
+  ALTER TABLE quotes ADD COLUMN IF NOT EXISTS stands_by text;
+  `,
 ]
 
 export const FINANCE: Module = { versionTable: 'finance_schema_version', migrations: MIGRATIONS }

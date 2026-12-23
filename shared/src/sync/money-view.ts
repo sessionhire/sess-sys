@@ -44,6 +44,7 @@ import {
   validUntil,
 } from '../quotes.ts'
 import { mergeDraft } from '../draft-merge.ts'
+import { jobForDraft, jobMark, jobMoves, quotedJob, type MoveKind, type QuotedJob } from '../quoted-job.ts'
 import { atPickWhy, notCharged } from '../kit.ts'
 import { DEPARTMENT_LABELS } from '../stock.ts'
 import { timesheetTotal } from '../timesheets.ts'
@@ -75,6 +76,22 @@ export interface QuoteView extends Quote {
   latest: boolean
   /** The emails it went to the client in (ADR 0101), newest first; none for one sent another way. */
   emails: QuoteEmail[]
+  /**
+   * The job has moved since this version went (ADR 0307), on the version that counts: with the client or said yes to, not
+   * invoiced, and with no draft over it, as that's the answer to it.
+   */
+  moved?: Moved
+}
+
+/** How a job stands now against the version of its quote that went (ADR 0307). */
+export interface Moved {
+  /** What of it: its days, its venue, its client, how a dry hire gets there. */
+  what: MoveKind[]
+  /** The job as it is, and its mark, which is what the office says the version stands for. */
+  now: QuotedJob
+  mark: string
+  /** The office has said the version stands for the job as it is now. */
+  stands: boolean
 }
 
 /** A freelancer's approved timesheet as a cost, and whether they've been paid. */
@@ -259,6 +276,17 @@ export function moneyView(
     return n
   }
 
+  // The job as a quote saved or sent now is for it (ADR 0307), as the server will read it.
+  const jobsById = new Map(jobs.jobs.map((j) => [j.id, j]))
+  const jobNow = (id: string, forName?: string): QuotedJob | undefined => {
+    const job = jobsById.get(id)
+    return job && quotedJob({ ...job, kit: kit.byJob.get(id) ?? [] }, forName)
+  }
+  const goesFor = (q: Quote): Pick<Quote, 'forJob'> => {
+    const forJob = jobNow(q.projectId, q.forName)
+    return forJob ? { forJob } : {}
+  }
+
   for (const m of outbox) {
     if (m.appliedSeq !== undefined && m.appliedSeq <= cursor) continue
     switch (m.name) {
@@ -273,6 +301,8 @@ export function moneyView(
         const version = was?.version ?? Math.max(0, ...versions.map((q) => q.version)) + 1
         const before = was ?? versions.sort((x, y) => y.version - x.version)[0]
         const shows = was ? was.clientShows : (before?.clientShows ?? FIRST_CLIENT_SHOWS)
+        const forName = a.forName !== undefined ? a.forName : (was?.forName ?? before?.forName ?? '')
+        const job = jobNow(was?.projectId ?? a.projectId, forName)
         // As the server takes in what changed elsewhere since the save's base (ADR 0113).
         quotes.set(a.id, {
           id: a.id,
@@ -301,9 +331,11 @@ export function moneyView(
           ...((a.deliveryTrips !== undefined ? a.deliveryTrips : before?.deliveryTrips) ? { deliveryTrips: (a.deliveryTrips !== undefined ? a.deliveryTrips : before?.deliveryTrips)! } : {}),
           ...((a.deliveryEachDay ?? before?.deliveryEachDay) ? { deliveryEachDay: true } : {}),
           ...((a.deliveryCents !== undefined ? a.deliveryCents : before?.deliveryCents) != null ? { deliveryCents: (a.deliveryCents !== undefined ? a.deliveryCents : before?.deliveryCents)! } : {}),
-          forName: a.forName !== undefined ? a.forName : (was?.forName ?? before?.forName ?? ''),
+          forName,
           // What the client is shown (ADR 0295): the draft's own, else as the version before, else each group's total alone.
           ...(shows ? { clientShows: shows } : {}),
+          // The job its lines are for (ADR 0307), as the server settles it on every save.
+          ...(job ? { forJob: jobForDraft(a.lines, before?.forJob, job) } : {}),
           pending: true,
         })
         break
@@ -311,7 +343,15 @@ export function moneyView(
       case 'quote.sent': {
         const a = m.args as CommandArgs<'quote.sent'>
         const was = quotes.get(a.id)
-        if (was?.status === 'draft') quotes.set(a.id, { ...was, status: 'sent', sentOn: a.on, number: numberOf(was), pending: true })
+        if (was?.status === 'draft') quotes.set(a.id, { ...was, status: 'sent', sentOn: a.on, number: numberOf(was), ...goesFor(was), pending: true })
+        break
+      }
+      case 'quote.stands': {
+        const a = m.args as CommandArgs<'quote.stands'>
+        const was = quotes.get(a.id)
+        if (!was || was.status === 'draft' || (was.stands?.for ?? null) === a.for) break
+        const { stands: _, ...rest } = was
+        quotes.set(a.id, { ...rest, ...(a.for ? { stands: { for: a.for, at: m.createdAt, by: null } } : {}), pending: true })
         break
       }
       case 'quote.shows': {
@@ -332,6 +372,8 @@ export function moneyView(
             answeredOn: a.on,
             sentOn: was.sentOn ?? a.on,
             number: was.status === 'draft' ? numberOf(was) : (was.number ?? null),
+            // Answered straight from a draft, it went all the same, so it keeps the job as if marked sent.
+            ...(was.status === 'draft' ? goesFor(was) : {}),
             declinedWhy: a.answer === 'declined' ? (a.why ?? null) : null,
             declinedNote: a.answer === 'declined' ? (a.note ?? '').trim() : '',
             pending: true,
@@ -550,6 +592,19 @@ export function moneyView(
   const currentOf = (jobId: string) => {
     const list = byJob.get(jobId) ?? []
     return list.find((q) => q.invoicedOn) ?? list.find((q) => q.status !== 'draft')
+  }
+
+  // Whether each job has moved since the version that counts went (ADR 0307). Not for one that's invoiced, turned down, on a
+  // job that isn't going ahead or that the office said is billed elsewhere, nor while a new version is being made.
+  for (const [id, list] of byJob) {
+    const job = jobsById.get(id)
+    const q = currentOf(id)
+    if (!job || !q?.forJob || q.invoicedOn || q.status === 'declined' || STOPPED.includes(job.status) || billings.has(id) || list.some((v) => v.status === 'draft')) continue
+    const now = quotedJob(job)
+    const what = jobMoves(q, q.forJob, now)
+    if (!what.length) continue
+    const mark = jobMark(now)
+    q.moved = { what, now, mark, stands: q.stands?.for === mark }
   }
 
   // Freelancers' costs, from their approved timesheets.
@@ -776,6 +831,12 @@ export interface QuotesToFollow {
   passed: QuoteToFollow[]
   /** Answered, but the job doesn't say so yet: accepted and not confirmed, or turned down and not marked lost. */
   outOfStep: (QuoteToFollow & { want: 'confirmed' | 'lost' })[]
+  /**
+   * The job has moved since the version went, sent or accepted, and nobody has said the version stands (ADR 0307): it's
+   * amended or left as it is before the client is rung or the job is put in step, so it's in no other group. The soonest job
+   * first. A job that's over isn't here: what's left of it is its bill.
+   */
+  moved: QuoteToFollow[]
 }
 
 /** A job that went ahead, is over, and nobody has said was billed (ADR 0306). */
@@ -807,7 +868,7 @@ export const byLongestOver = (a: Pick<JobToBill, 'job'>, b: Pick<JobToBill, 'job
   (a.job.span?.end ?? '').localeCompare(b.job.span?.end ?? '') || a.job.name.localeCompare(b.job.name, 'en-IE') || a.job.id.localeCompare(b.job.id)
 
 export function quotesToFollow(m: Pick<MoneyView, 'jobs' | 'draftOf' | 'billing'>, today: string, wantedBy?: (jobId: string) => string | null | undefined): QuotesToFollow {
-  const out: QuotesToFollow = { drafts: [], due: [], overDrafts: [], waiting: [], chase: [], passed: [], outOfStep: [] }
+  const out: QuotesToFollow = { drafts: [], due: [], overDrafts: [], waiting: [], chase: [], passed: [], outOfStep: [], moved: [] }
   const since = (d: string | null | undefined) => (d ? Math.max(0, daysBetween(d, today)) : 0)
   for (const { job, current } of m.jobs) {
     const stopped = STOPPED.includes(job.status)
@@ -821,6 +882,10 @@ export function quotesToFollow(m: Pick<MoneyView, 'jobs' | 'draftOf' | 'billing'
       else if (!['due', 'said'].includes(m.billing(job, today).state)) out.overDrafts.push(row)
     }
     if (!current) continue
+    if (current.moved && !current.moved.stands && !over) {
+      out.moved.push({ job, quote: current, days: since(current.answeredOn ?? current.sentOn) })
+      continue
+    }
     // A job that went ahead and is over isn't a client to ring for a yes: what's left of it is its bill (ADR 0306).
     if (current.status === 'sent' && !stopped && !draft && !(over && job.status === 'confirmed')) {
       const held = current.sentOn ? validUntil(current, today) : undefined
@@ -845,6 +910,7 @@ export function quotesToFollow(m: Pick<MoneyView, 'jobs' | 'draftOf' | 'billing'
   out.chase = out.waiting.filter((w) => w.days >= CHASE_AFTER_DAYS)
   out.passed.sort((a, b) => a.days - b.days || a.job.name.localeCompare(b.job.name, 'en-IE'))
   out.outOfStep.sort(longest)
+  out.moved.sort(soonest)
   return out
 }
 

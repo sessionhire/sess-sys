@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto'
 import { Resolver } from 'node:dns/promises'
-import { acceptPath, likelyAddress, depositCents, irishToday, letterDay, money, newId, OFFICE_SETTING_ID, quoteTotals, spanLabel, validUntil, type Quote, type QuoteEmail, type QuoteEmailPrefill, type QuoteEmailSend, type QuoteAddressCheck, type QuoteSendState, type QuoteSettings, type StaffUser } from '@sh/shared'
+import { acceptPath, likelyAddress, depositCents, irishToday, letterDay, money, newId, OFFICE_SETTING_ID, printedJob, quoteTotals, spanLabel, validUntil, type Quote, type QuoteEmail, type QuoteEmailPrefill, type QuoteEmailSend, type QuoteAddressCheck, type QuoteSendState, type QuoteSettings, type StaffUser } from '@sh/shared'
 import { GoogleError } from '../calendar/google.ts'
 import { applyMutation, type From } from '../commands.ts'
 import { numberIt } from './handlers.ts'
@@ -9,9 +9,10 @@ import { QUOTE_EMAIL_ACTION } from '../history.ts'
 import { emit, serverChange } from '../kernel.ts'
 import type { Mailbox } from '../assistant/mailbox.ts'
 import { getSetting } from '../office/store.ts'
-import { getClient, getProject, getVenue } from '../projects/store.ts'
+import { getClient, getProject } from '../projects/store.ts'
 import { quotePdf, type Sheet } from './quote-pdf.ts'
 import { EMAIL_PICTURE_TYPES, LOGO_CID, pictureSize, quoteEmailHtml } from './quote-email-html.ts'
+import { keepJob, quotedJobNow } from './quoted.ts'
 import { getQuote, getQuoteEmail, getQuoteEmailByKey, getQuoteSettings, highestNumber, quotesOf } from './store.ts'
 
 /**
@@ -57,20 +58,20 @@ export type SendResult = { ok: true; email: QuoteEmail } | { ok: false; code: nu
 export const OPERATIONS_ADDRESS = 'operations@sessionhire.com'
 const COMPANY = 'Session Hire'
 
-/** Everything the PDF shows, read for a quote. */
+/**
+ * Everything the PDF shows, read for a quote. A version that has gone is drawn for the job it went for (ADR 0307), whatever
+ * the job has done since; a draft, and one that went before that was kept, for the job as it is.
+ */
 export async function sheetFor(q: Queryable, quote: Quote, today: string): Promise<Sheet> {
-  const project = await getProject(q, quote.projectId)
-  const [client, venue, office, quoting, span] = await Promise.all([
-    project?.clientId ? getClient(q, project.clientId) : undefined,
-    project?.venueId ? getVenue(q, project.venueId) : undefined,
+  const [job, office, quoting] = await Promise.all([
+    quote.status !== 'draft' && quote.forJob ? quote.forJob : quotedJobNow(q, quote.projectId, quote.forName),
     getSetting(q, OFFICE_SETTING_ID),
     getQuoteSettings(q),
-    spanOf(q, quote.projectId),
   ])
   return {
     q: quote,
     totals: quoteTotals(quote),
-    job: { name: project?.name ?? 'Job', span, venue: venue ?? undefined, client: client ?? undefined, ...(project?.kind ? { kind: project.kind } : {}), ...(project?.hire ? { hire: project.hire } : {}) },
+    job: job ? printedJob(job) : { name: 'Job', span: undefined, venue: undefined, client: undefined },
     office,
     quoting: { terms: quoting?.terms ?? '', bank: quoting?.bank ?? '' },
     today,
@@ -106,8 +107,12 @@ export async function prefillFor(m: Mailer, quote: Quote, staff: StaffUser | nul
   const settings = await getQuoteSettings(m.db.reads)
   const sender = await m.mailbox.sender().catch((err: unknown) => ({ ok: false as const, why: err instanceof GoogleError ? googleWords(err) : 'The mailbox can’t be reached just now.' }))
   const off = !settings?.emailQuotes
-  const to = [...new Set((sheet.job.client?.contacts ?? []).map((c) => c.email?.trim() ?? '').filter(Boolean))].slice(0, 10)
-  const contact = sheet.job.client?.contacts.find((c) => c.email?.trim())?.name ?? sheet.job.client?.contacts[0]?.name
+  // The addresses are the client's as they are now, so one put right after an email bounced is the one it goes to; the client
+  // is the one the quote is for, which on a version that went is who it went to (ADR 0307).
+  const clientId = (quote.status !== 'draft' && quote.forJob?.client?.id) || (await getProject(m.db.reads, quote.projectId))?.clientId
+  const contacts = (clientId ? await getClient(m.db.reads, clientId) : undefined)?.contacts ?? []
+  const to = [...new Set(contacts.map((c) => c.email?.trim() ?? '').filter(Boolean))].slice(0, 10)
+  const contact = contacts.find((c) => c.email?.trim())?.name ?? contacts[0]?.name
   const first = contact?.trim().split(/\s+/)[0]
   const when = sheet.job.span ? ` on ${spanLabel(sheet.job.span)}` : ''
   const holds = `, with prices held until ${letterDay(validUntil({ sentOn: quote.sentOn, validDays: quote.validDays }, today))}`
@@ -295,7 +300,9 @@ async function sendHeld(m: Mailer, quoteIn: Quote, body: QuoteEmailSend, who: Se
     if (body.number != null && quote.number !== body.number)
       return { ok: false, code: 409, error: `It would go as quote ${quote.number}, not ${body.number}: another quote took that number first. Check the subject and the message, then press Send again.` }
   }
-  const going: Quote = draft ? { ...quote, status: 'sent', sentOn: today } : quote
+  // The job it goes for (ADR 0307): as it is now, for a draft and for one that went before that was kept.
+  const forJob = (!draft && quote.forJob) || (await quotedJobNow(m.db.reads, quote.projectId, quote.forName))
+  const going: Quote = { ...quote, ...(draft ? { status: 'sent' as const, sentOn: today } : {}), ...(forJob ? { forJob } : {}) }
 
   const sheet = await sheetFor(m.db.reads, going, today)
   const logo = await m.logo?.().catch(() => undefined)
@@ -361,6 +368,8 @@ async function sendHeld(m: Mailer, quoteIn: Quote, body: QuoteEmailSend, who: Se
       )
       const record = (await getQuoteEmail(ctx.tx, id))!
       await emit(ctx, 'quoteEmail', id, record)
+      // Kept as the PDF that went has it, should the job have moved while Gmail was taking it.
+      if (forJob && (await keepJob(ctx.tx, quote.id, forJob))) await emit(ctx, 'quote', quote.id, await getQuote(ctx.tx, quote.id))
       return record
     }
   )

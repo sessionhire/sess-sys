@@ -190,6 +190,9 @@ async function run(k: Case) {
  */
 const CALL_NAMES = /^\.crew\.calls\.\d+\.(project|phase|venue)$|\.worked\.\d+\.name$/
 
+/** A quote for the gala's PA over its six days, and two days more put on the job. */
+const PA_QUOTE = { id: 'q2', projectId: 'gala', lines: [{ id: 'l1', kind: 'kit' as const, what: 'd&b Y10P', ref: 'pa', group: 'Audio', qty: 2, days: 6, unitCents: 4500, vat: '23' as const }], discountPct: 0, notes: '' }
+const LOAD_OUT = { id: 'out', projectId: 'gala', name: 'Load out', start: day(6), end: day(7), venueId: 'nb', notes: '' }
 const DELIVERY = { id: 'd1', kind: 'other' as const, what: 'Delivery', ref: null, group: '', qty: 1, days: 1, unitCents: 15000, vat: '13.5' as const }
 
 const TRACKERS_ON = [m('trackers.use', { on: true }), m('trackers.home', { home: { lat: 53.3249, lng: -6.3368 }, radiusM: 300 })]
@@ -504,6 +507,15 @@ const CASES: Case[] = [
     before: [m('quote.save', { id: 'q3', projectId: 'enq', lines: [DELIVERY], discountPct: 0, notes: '' }), m('quote.sent', { id: 'q3', on: today }), m('quote.save', { id: 'q4', projectId: 'enq', lines: [DELIVERY], discountPct: 0, notes: '' })],
   }),
   c('quote.paid', { id: 'q1', on: today }, { before: [m('quote.answer', { id: 'q1', answer: 'accepted', on: today }), m('quote.invoiced', { id: 'q1', on: today, ref: 'SH-1042' })] }),
+  // The job a version is for (ADR 0307): kept as it goes, as it was on a draft until its lines have the job's days, and the office's word that one stands though the job has moved.
+  c('quote.save', { ...PA_QUOTE, notes: 'Doors at 7' }, { as: 'a draft whose job has grown since', before: [m('quote.save', PA_QUOTE), m('phase.add', LOAD_OUT)] }),
+  c('quote.save', { ...PA_QUOTE, lines: [{ ...PA_QUOTE.lines[0]!, days: 8 }] }, { as: 'a draft brought up to the days of its job', before: [m('quote.save', PA_QUOTE), m('phase.add', LOAD_OUT)] }),
+  c('quote.sent', { id: 'q2', on: today }, { as: 'once its job has grown', before: [m('quote.save', PA_QUOTE), m('phase.add', LOAD_OUT)] }),
+  c('quote.answer', { id: 'q2', answer: 'accepted', on: today }, { as: 'from a draft, once its job has grown', before: [m('quote.save', PA_QUOTE), m('phase.add', LOAD_OUT)] }),
+  c('quote.save', { ...PA_QUOTE, id: 'q3' }, { as: 'an amendment, once its job has grown', before: [m('quote.save', PA_QUOTE), m('quote.sent', { id: 'q2', on: today }), m('phase.add', LOAD_OUT)] }),
+  c('phase.add', LOAD_OUT, { as: 'under a quote that has gone', before: [m('quote.save', PA_QUOTE), m('quote.sent', { id: 'q2', on: today })] }),
+  c('quote.stands', { id: 'q2', for: 'x1' }, { before: [m('quote.save', PA_QUOTE), m('quote.sent', { id: 'q2', on: today }), m('phase.add', LOAD_OUT)] }),
+  c('quote.stands', { id: 'q2', for: null }, { as: 'taken back', before: [m('quote.save', PA_QUOTE), m('quote.sent', { id: 'q2', on: today }), m('quote.stands', { id: 'q2', for: 'x1' })] }),
   c('price.product', { modelId: 'xlr', dayCents: 300 }),
   c('price.product', { modelId: 'y10p', dayCents: null }, { as: 'taken off' }),
   // Every product by the one rule (ADR 0222), whatever rule an older device sends.

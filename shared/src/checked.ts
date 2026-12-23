@@ -671,6 +671,7 @@ export const NOT_CHECKED: Record<Exclude<CommandName, keyof typeof CHECKED>, str
   'quote.sent': MOVED_ON,
   'quote.delete': GONE,
   'quote.drop': GONE,
+  'quote.stands': PRESS,
   'quoting.email': PRESS,
   'quoting.online': PRESS,
   'quoting.damageEmail': PRESS,
