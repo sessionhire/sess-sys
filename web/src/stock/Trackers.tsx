@@ -18,6 +18,7 @@ import {
 } from '@sh/shared'
 import { useEffect, useState, type FormEvent } from 'react'
 import { Refusal, useAct } from '../act.tsx'
+import { useBoxes } from '../boxes.ts'
 import { when } from '../format.ts'
 import { Heading } from '../Icon.tsx'
 import { LazyMap, pinText } from '../jobs/VenueMaps.tsx'
@@ -233,13 +234,15 @@ export function TrackersCard({ view }: { view: View }) {
  */
 function Warehouse({ trackers }: { trackers: TrackersView }) {
   const saved = trackers.settings
-  const [radius, setRadius] = useState(String(saved.radiusM))
+  const { f, set, overtaken, seen, sent } = useBoxes('trackers.home', { radiusM: String(saved.radiusM) }, { says: { radiusM: (m) => `${m} m` } })
   const { run, error, refuse } = useAct()
-  const radiusM = Number(radius)
+  const radiusM = Number(f.radiusM)
   const save = () => {
     if (!Number.isInteger(radiusM) || radiusM < MIN_TRACKER_RADIUS_M || radiusM > MAX_TRACKER_RADIUS_M)
       return refuse(`How near can be ${MIN_TRACKER_RADIUS_M} to ${MAX_TRACKER_RADIUS_M.toLocaleString('en-IE')} metres.`)
-    void run(() => client.mutate('trackers.home', { home: saved.home, radiusM }))
+    const theirs = overtaken()
+    if (theirs) return refuse(theirs)
+    void run(() => client.mutate('trackers.home', { home: saved.home, radiusM }, seen)).then((ok) => ok && sent())
   }
   const where = addressOnOneLine(saved.address)
   return (
@@ -252,7 +255,7 @@ function Warehouse({ trackers }: { trackers: TrackersView }) {
       </p>
       <label className="field">
         How near counts as there, in metres
-        <input type="number" inputMode="numeric" min={MIN_TRACKER_RADIUS_M} max={MAX_TRACKER_RADIUS_M} step={10} value={radius} onChange={(e) => setRadius(e.target.value)} />
+        <input type="number" inputMode="numeric" min={MIN_TRACKER_RADIUS_M} max={MAX_TRACKER_RADIUS_M} step={10} value={f.radiusM} onChange={(e) => set({ radiusM: e.target.value })} />
         <small>The same for the warehouse and for venues. {DEFAULT_TRACKER_RADIUS_M} m takes in a yard and a car park; a tracker's fix can be out by 50 m or more indoors.</small>
       </label>
       <Refusal error={error} />
@@ -314,7 +317,8 @@ function TrackerList({ view }: { view: View }) {
 
 function TrackerRow({ t, view }: { t: TrackerView; view: View }) {
   const [editing, setEditing] = useState(false)
-  const [name, setName] = useState(t.name)
+  const { f, set, overtaken, seen, reset } = useBoxes('tracker.name', { name: t.name })
+  const { name } = f
   const [number, setNumber] = useState('')
   const { run, error, refuse } = useAct()
   const today = useToday()
@@ -342,12 +346,14 @@ function TrackerRow({ t, view }: { t: TrackerView; view: View }) {
             className="paste-pin"
             onSubmit={(e) => {
               e.preventDefault()
-              void run(() => client.mutate('tracker.name', { id: t.id, name })).then((ok) => ok && setEditing(false))
+              const theirs = overtaken()
+              if (theirs) return refuse(theirs)
+              void run(() => client.mutate('tracker.name', { id: t.id, name }, seen)).then((ok) => ok && setEditing(false))
             }}
           >
             <label className="field">
               Name
-              <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Desk case tracker" maxLength={100} />
+              <input value={name} onChange={(e) => set({ name: e.target.value })} placeholder="Desk case tracker" maxLength={100} />
             </label>
             <button type="submit" className="primary">
               Save
@@ -372,7 +378,7 @@ function TrackerRow({ t, view }: { t: TrackerView; view: View }) {
       </div>
       <div className="actions">
         {!editing && (
-          <button type="button" onClick={() => setEditing(true)}>
+          <button type="button" onClick={() => (reset(), setEditing(true))}>
             Name it
           </button>
         )}

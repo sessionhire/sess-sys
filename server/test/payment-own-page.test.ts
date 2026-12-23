@@ -69,6 +69,37 @@ describe('payment details on their own page (ADR 0193)', () => {
     expect((await db.query('SELECT 1 FROM payment_details')).rows).toEqual([])
   })
 
+  it('are not put back by the office saving a form opened before they changed their own (ADR 0304)', async () => {
+    // Proves: a save says when the details it was drawn from had last changed. The office's older copy is turned down with
+    // who changed them, saving again on purpose goes through, and a copy of the app that doesn't say goes as before.
+    const { app, colly, post } = await setUp()
+    const card = async (what: string) => (await app.inject({ url: `/api/people/aoife/${what}?full=1`, cookies: colly.cookies })).json()
+    const save = (what: string, payload: object) => app.inject({ method: 'PUT', url: `/api/people/aoife/${what}`, cookies: colly.cookies, payload })
+    const OTHER = { ...PAY, iban: 'IE64 IRCE 9205 0112 3456 78' }
+
+    // Opened with none kept; she gives hers meanwhile.
+    await post('/payment', PAY)
+    const first = await save('payment', { ...OTHER, was: null })
+    expect(first.statusCode).toBe(409)
+    expect(first.json()).toEqual({
+      error: "These were changed by Aoife Byrne on their own page while you had this open. What you typed is still here: save again to use yours instead, or cancel to see what's there now.",
+      changedAt: (await card('payment')).changedAt,
+    })
+    expect((await card('payment')).details.iban).toBe('IE29AIBK93115212345678')
+    expect((await save('payment', { ...OTHER, was: first.json().changedAt })).statusCode).toBe(200)
+    expect((await card('payment')).details.iban).toBe('IE64IRCE92050112345678')
+    const opened = (await card('payment')).changedAt
+    // Taken off by her meanwhile.
+    await post('/payment/remove', {})
+    expect((await save('payment', { ...PAY, was: opened })).json()).toMatchObject({ error: expect.stringMatching(/^These were taken off while you had this open/), changedAt: null })
+    expect((await save('payment', PAY)).statusCode).toBe(200)
+
+    // A passport and date of birth, the same way, between two in the office.
+    expect((await save('identity', { dateOfBirth: '18/08/1998', passport: '', was: null })).statusCode).toBe(200)
+    expect((await save('identity', { dateOfBirth: '', passport: 'PA1234567', was: null })).json().error).toMatch(/^These were changed by Colly Hewson while you had this open/)
+    expect((await card('identity')).details).toEqual({ dateOfBirth: '1998-08-18', passport: '' })
+  })
+
   it("isn't drawn, or kept, without a key", async () => {
     const { app, db } = await server()
     const colly = await staff(app, db, 'Colly Hewson', WINDOWS, 'office-c0ffee')

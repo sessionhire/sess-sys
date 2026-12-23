@@ -227,6 +227,12 @@ export interface View {
   connection: Connection
   cursor: number
   /**
+   * How far this copy had read when it was drawn, as a change made from it says (`mutate`): the furthest it has got, even
+   * while it's read again from the start. A form hands it back as it saves, so what reached the device after the screen was
+   * drawn counts as someone else's change since (ADR 0304).
+   */
+  seen: number
+  /**
    * The copy is still arriving (audit, 20 October 2026, finding 1): a new
    * device's first read, or one reading again from the start, not yet read
    * to the end. `share` is how far through the server's changes it has

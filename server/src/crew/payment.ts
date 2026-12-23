@@ -138,6 +138,31 @@ export async function keepPayment(tx: Queryable, personId: string, sealed: strin
 /** How `changed_by` ends when they changed them themselves, from their link: "Aoife Brennan on their own page". */
 export const OWN_PAGE = 'on their own page'
 
+/** Someone else changed them after the form was opened (ADR 0304): what to say, and when they changed, so saving again goes ahead. */
+export class ChangedSince extends Error {
+  constructor(
+    message: string,
+    readonly changedAt: string | null
+  ) {
+    super(message)
+  }
+}
+
+/**
+ * Turns down saving over what someone else has put there since the form was opened (ADR 0304): these are saved whole, and
+ * crew give and correct their own on their page. `was` is when they had last changed as the form was drawn, null for none
+ * kept, and missing from a copy of the app from before it was asked.
+ */
+export async function changedSince(tx: Queryable, table: 'payment_details' | 'identity_details', personId: string, was: unknown) {
+  if (was === undefined) return
+  const { rows } = await tx.query<{ changed_at: Date; changed_by: string }>(`SELECT changed_at, changed_by FROM ${table} WHERE person_id = $1`, [personId])
+  const now = rows[0]?.changed_at.toISOString() ?? null
+  if (now === was) return
+  const by = rows[0]?.changed_by ?? ''
+  const did = now ? `These were changed${/apply page/i.test(by) ? ' on the Apply page' : by ? ` by ${by}` : ''}` : 'These were taken off'
+  throw new ChangedSince(`${did} while you had this open. What you typed is still here: save again to use yours instead, or cancel to see what's there now.`, now)
+}
+
 const CANT_KEEP = "Payment details can't be kept on this copy of the app yet: it needs PAYMENT_DETAILS_KEY in the server's settings."
 
 export function registerPaymentRoutes(app: FastifyInstance, db: Db, opts: { keys: PaymentKeys; onChange?: () => void }) {
@@ -193,9 +218,15 @@ export function registerPaymentRoutes(app: FastifyInstance, db: Db, opts: { keys
     // Taking them off is a director's, as seeing them in full is: the office only sees them masked.
     if (gone && req.role && req.role !== 'director') return reply.code(403).send({ error: 'Only a director can take payment details off.' })
     const by = req.user?.name ?? 'The office'
-    await serverChange(db, { name: PAYMENT_DETAILS_ACTION, args: { personId, ...(gone ? { gone: true } : {}) }, userId: req.user?.id, device: describeDevice(req.headers['user-agent']) }, (ctx) =>
-      keepPayment(ctx.tx, personId, gone ? null : sealPayment(key, read.details), by)
-    )
+    try {
+      await serverChange(db, { name: PAYMENT_DETAILS_ACTION, args: { personId, ...(gone ? { gone: true } : {}) }, userId: req.user?.id, device: describeDevice(req.headers['user-agent']) }, async (ctx) => {
+        await changedSince(ctx.tx, 'payment_details', personId, body.was)
+        await keepPayment(ctx.tx, personId, gone ? null : sealPayment(key, read.details), by)
+      })
+    } catch (err) {
+      if (err instanceof ChangedSince) return reply.code(409).send({ error: err.message, changedAt: err.changedAt })
+      throw err
+    }
     if (gone) return { kept: false, details: NO_PAYMENT_DETAILS, full: false }
     return { kept: true, details: maskPaymentDetails(read.details), full: false, changedAt: new Date().toISOString(), changedBy: by }
   })

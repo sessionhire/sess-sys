@@ -15,6 +15,7 @@ import {
 } from '@sh/shared'
 import { useState, type FormEvent } from 'react'
 import { Refusal, useAct } from '../act.tsx'
+import { useBoxes } from '../boxes.ts'
 import { Heading } from '../Icon.tsx'
 import { useAccess } from '../role.ts'
 import { SavedLine } from '../stock/common.tsx'
@@ -56,8 +57,8 @@ export function DebriefCard({ view, job }: { view: View; job: JobView }) {
   }
   const name = (by: string | null) => writerName(view, by)
 
-  const save = (answers: Answers) =>
-    run(() => client.mutate('debrief.save', { id: mine?.id ?? newId(), jobId: job.id, ...(mine ? {} : { by: access.personId ?? null }), ...answers })).then((ok) => {
+  const save = (answers: Answers, seen?: number) =>
+    run(() => client.mutate('debrief.save', { id: mine?.id ?? newId(), jobId: job.id, ...(mine ? {} : { by: access.personId ?? null }), ...answers }, seen)).then((ok) => {
       if (!ok) return
       setEditing(false)
       setSaid(wentToPlan(answers) ? 'Saved: it all went to plan.' : 'Debrief saved.')
@@ -83,7 +84,7 @@ export function DebriefCard({ view, job }: { view: View; job: JobView }) {
           <Refusal error={error} />
         </>
       )}
-      {editing && <DebriefForm was={mine ?? BLANK} onSave={save} onCancel={() => setEditing(false)} error={error} />}
+      {editing && <DebriefForm said={mine ?? BLANK} onSave={save} onCancel={() => setEditing(false)} error={error} />}
       <SavedLine text={said} />
       {mine && !editing && <DebriefRead d={mine} who="You" onChange={access.can('debrief') ? edit : undefined} />}
       {others.map((d) => (
@@ -94,11 +95,14 @@ export function DebriefCard({ view, job }: { view: View; job: JobView }) {
   )
 }
 
-function DebriefForm({ was, onSave, onCancel, error }: { was: Answers; onSave: (a: Answers) => Promise<void>; onCancel: () => void; error: string }) {
-  const [f, setF] = useState<Answers>({ wrong: was.wrong, unused: was.unused, venue: was.venue })
+function DebriefForm({ said, onSave, onCancel, error }: { said: Answers; onSave: (a: Answers, seen: number) => Promise<void>; onCancel: () => void; error: string }) {
+  const { f, setF, overtaken, seen } = useBoxes<Answers>('debrief.save', { wrong: said.wrong, unused: said.unused, venue: said.venue })
+  const [theirs, setTheirs] = useState('')
   const submit = (e: FormEvent) => {
     e.preventDefault()
-    void onSave(f)
+    const theirs = overtaken()
+    setTheirs(theirs)
+    if (!theirs) void onSave(f, seen)
   }
   return (
     <form className="grid-form" onSubmit={submit} aria-label="Your debrief">
@@ -109,7 +113,7 @@ function DebriefForm({ was, onSave, onCancel, error }: { was: Answers; onSave: (
         </label>
       ))}
       <small className="wide">Leave one blank if there's nothing to say. The office and heads of department read it.</small>
-      <Refusal error={error} className="wide" />
+      <Refusal error={theirs || error} className="wide" />
       <div className="actions wide">
         <button type="submit" className="primary">
           Save debrief

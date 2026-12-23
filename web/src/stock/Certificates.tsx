@@ -22,6 +22,7 @@ import {
 } from '@sh/shared'
 import { useRef, useState, type FormEvent } from 'react'
 import { Confirm, Refusal, useAct } from '../act.tsx'
+import { useBoxes } from '../boxes.ts'
 import { ACCEPT, refusal, useDocumentStorage } from '../crew/Documents.tsx'
 import { Empty } from '../Empty.tsx'
 import { Fold } from '../Fold.tsx'
@@ -54,7 +55,7 @@ const IN_ADDRESS = 100
  * said in place with nothing sent. A round longer than the address holds
  * sends the rest of its items with the details straight after.
  */
-async function sendFile(details: ItemCertificateDetails, file: File) {
+async function sendFile(details: ItemCertificateDetails, file: File, seen: number) {
   if (file.size > MAX_FILE_BYTES) throw new Error(FILE_TOO_BIG)
   const found = fileTypeOf(new Uint8Array(await file.slice(0, FILE_HEAD_BYTES).arrayBuffer()))
   if ('refused' in found) throw new Error(found.refused)
@@ -66,6 +67,7 @@ async function sendFile(details: ItemCertificateDetails, file: File) {
     expires: details.expires ?? '',
     link: details.link ?? '',
     assets: details.assetIds.slice(0, IN_ADDRESS).join(','),
+    seen: String(seen),
   })
   let res: Response
   try {
@@ -235,7 +237,11 @@ export function CertificateForm({
   const storage = useDocumentStorage()
   const today = useToday()
   const blank = { kind: startKind, title: ITEM_CERTIFICATE_TITLES[startKind], day: startDay ?? today, expires: '', link: '' }
-  const [f, setF] = useState(cert ? { kind: cert.kind, title: cert.title, day: cert.day, expires: cert.expires ?? '', link: cert.link ?? '' } : blank)
+  const { f, setF, overtaken, seen, reset } = useBoxes(
+    'itemCertificate.save',
+    cert ? { kind: cert.kind, title: cert.title, day: cert.day, expires: cert.expires ?? '', link: cert.link ?? '' } : blank,
+    { says: { kind: (k) => ITEM_CERTIFICATE_LABELS[k] } }
+  )
   const [file, setFile] = useState<File | null>(null)
   const [busy, setBusy] = useState(false)
   const late = useLate(busy)
@@ -265,13 +271,15 @@ export function CertificateForm({
     })
     if (!parsed.success) return refuse(parsed.error.issues[0]?.message ?? 'Check the details and try again.')
     if (!file && !parsed.data.link && !cert?.file) return refuse(storage?.files === false ? 'Add the link to it: files wait on the storage being set up.' : 'Add the link to it, or choose its file.')
+    const theirs = overtaken()
+    if (theirs) return refuse(theirs)
     setBusy(true)
-    const taken = await run(() => (file ? sendFile(parsed.data, file) : client.mutate('itemCertificate.save', parsed.data)))
+    const taken = await run(() => (file ? sendFile(parsed.data, file, seen) : client.mutate('itemCertificate.save', parsed.data, seen)))
     setBusy(false)
     if (!taken) return
     if (cert) return onDone?.()
     setAdded(parsed.data.title)
-    setF(blank)
+    reset()
     setFile(null)
     if (picker.current) picker.current.value = ''
     onDone?.()

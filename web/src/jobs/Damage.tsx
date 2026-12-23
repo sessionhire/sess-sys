@@ -18,6 +18,7 @@ import {
 } from '@sh/shared'
 import { useState, type FormEvent } from 'react'
 import { Refusal, useAct } from '../act.tsx'
+import { useBoxes } from '../boxes.ts'
 import { when } from '../format.ts'
 import { GetFile } from '../GetFile.tsx'
 import { useDamageByEmail } from '../MailboxCard.tsx'
@@ -197,8 +198,12 @@ function DamageRow({ l, jobId, href }: { l: DamageLine; jobId: string; href: str
 
 /** What to charge for a line: what it costs to replace, an amount typed in, or nothing; or back to the usual. */
 function ChargeForm({ l, onDone }: { l: DamageLine; onDone: () => void }) {
-  const [ask, setAsk] = useState<DamageAsk | null>(l.ask)
-  const [amount, setAmount] = useState(l.ask === 'amount' && l.askedCents !== null ? euroText(l.askedCents) : '')
+  const { f, set, overtaken, seen } = useBoxes(
+    'damage.charge',
+    { ask: l.ask, amount: l.ask === 'amount' && l.askedCents !== null ? euroText(l.askedCents) : '' },
+    { as: { amount: 'cents' }, says: { ask: (a) => (a ? `“${DAMAGE_ASK_LABELS[a]}”` : undefined) } }
+  )
+  const { ask, amount } = f
   const { run, error, refuse } = useAct()
   const save = (e: FormEvent) => {
     e.preventDefault()
@@ -210,7 +215,9 @@ function ChargeForm({ l, onDone }: { l: DamageLine; onDone: () => void }) {
       if (typed.cents === null) return refuse('How much? Type the amount to charge.')
       cents = typed.cents ?? null
     }
-    void run(() => client.mutate('damage.charge', { id: l.faultId, ask, cents })).then((ok) => ok && onDone())
+    const theirs = overtaken()
+    if (theirs) return refuse(theirs)
+    void run(() => client.mutate('damage.charge', { id: l.faultId, ask, cents }, seen)).then((ok) => ok && onDone())
   }
   const backToUsual = () => void run(() => client.mutate('damage.charge', { id: l.faultId, ask: null, cents: null })).then((ok) => ok && onDone())
   return (
@@ -219,7 +226,7 @@ function ChargeForm({ l, onDone }: { l: DamageLine; onDone: () => void }) {
         <legend>What to charge</legend>
         {DAMAGE_ASKS.map((a) => (
           <label key={a} className="tick">
-            <input type="radio" name={`ask-${l.faultId}`} checked={ask === a} onChange={() => setAsk(a)} />
+            <input type="radio" name={`ask-${l.faultId}`} checked={ask === a} onChange={() => set({ ask: a })} />
             <span>
               {DAMAGE_ASK_LABELS[a]}
               {a === 'value' && <span className="muted"> ({l.valueCents === null ? 'no value on the stock list' : money(l.valueCents)})</span>}
@@ -230,7 +237,7 @@ function ChargeForm({ l, onDone }: { l: DamageLine; onDone: () => void }) {
       {ask === 'amount' && (
         <label>
           Amount for {l.qty > 1 ? `all ${l.qty.toLocaleString('en-IE')}` : 'it'}
-          <input inputMode="decimal" autoComplete="off" placeholder="e.g. 180" value={amount} onChange={(e) => setAmount(e.target.value)} autoFocus />
+          <input inputMode="decimal" autoComplete="off" placeholder="e.g. 180" value={amount} onChange={(e) => set({ amount: e.target.value })} autoFocus />
         </label>
       )}
       <Refusal error={error} className="wide" />

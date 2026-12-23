@@ -20,6 +20,7 @@ import {
 } from '@sh/shared'
 import { useState, type FormEvent, type KeyboardEvent, type MouseEvent } from 'react'
 import { Refusal, useAct } from '../act.tsx'
+import { useBoxes } from '../boxes.ts'
 import { Empty } from '../Empty.tsx'
 import { Heading } from '../Icon.tsx'
 import { ProductPicker } from '../ProductPicker.tsx'
@@ -105,6 +106,7 @@ interface ItemDraft {
   modelId: string
   qty: string
 }
+const itemDrafts = (items: readonly { modelId: string; qty: number }[]): ItemDraft[] => items.map((i) => ({ modelId: i.modelId, qty: String(i.qty) }))
 
 /** The products and how many a new package starts with: a quote's kit, saved as a package (ADR 0116). */
 export interface PackageStart {
@@ -115,12 +117,16 @@ export interface PackageStart {
 export function PackageEditor({ view, was, start, onDone }: { view: View; was?: Package; start?: PackageStart; onDone: (saved?: string) => void }) {
   // Inside a quote's own form when saved from one (ADR 0116), where a form can't sit: a group, saved by its button or Enter.
   const nested = !!start
-  const [name, setName] = useState(was?.name ?? '')
-  const [department, setDepartment] = useState<Department>(was?.department ?? start?.department ?? 'audio')
-  const [price, setPrice] = useState(was?.dayCents ? euroText(was.dayCents) : '')
-  const [rate, setRate] = useState<RateRule>(was?.rate ?? 'daily')
-  const [items, setItems] = useState<ItemDraft[]>((was?.items ?? start?.items ?? []).map((i) => ({ modelId: i.modelId, qty: String(i.qty) })))
-  const [notes, setNotes] = useState(was?.notes ?? '')
+  const [blank] = useState(() => ({ name: '', department: start?.department ?? ('audio' as Department), price: '', rate: 'daily' as RateRule, items: itemDrafts(start?.items ?? []), notes: '' }))
+  const { f, set, setF, overtaken, seen } = useBoxes(
+    'package.save',
+    was
+      ? { name: was.name, department: was.department, price: was.dayCents ? euroText(was.dayCents) : '', rate: was.rate ?? 'daily', items: itemDrafts(was.items), notes: was.notes }
+      : blank,
+    { as: { price: 'dayCents' }, says: { department: (d) => DEPARTMENT_LABELS[d], rate: (r) => `“${RATE_LABELS[r]}”` } }
+  )
+  const { name, department, price, rate, items, notes } = f
+  const setItems = (next: (is: ItemDraft[]) => ItemDraft[]) => setF((now) => ({ ...now, items: next(now.items) }))
   const { run, error, refuse } = useAct()
   const models = view.warehouse.models
   const nameOf = (id: string) => models.find((x) => x.id === id)?.name ?? 'A product no longer listed'
@@ -136,7 +142,7 @@ export function PackageEditor({ view, was, start, onDone }: { view: View; was?: 
     // The first product says where the package is listed, unless that's been chosen.
     if (!was && !start && items.length === 0) {
       const d = models.find((x) => x.id === modelId)?.department
-      if (d) setDepartment(d)
+      if (d) set({ department: d })
     }
     setItems((is) => [...is, { modelId, qty: '1' }])
   }
@@ -148,9 +154,11 @@ export function PackageEditor({ view, was, start, onDone }: { view: View; was?: 
     if (read.some((i) => !Number.isInteger(i.qty) || i.qty < 1 || i.qty > 10_000)) return refuse('How many of each is a whole number from 1 to 10,000.')
     // No price: charged by its kit (ADR 0116), so it needs some.
     if (!p.cents && read.length === 0) return refuse('A package with no price of its own is charged by its kit: add at least one product.')
+    const theirs = overtaken()
+    if (theirs) return refuse(theirs)
     const id = was?.id ?? newId()
     void run(async () => {
-      await client.mutate('package.save', { id, name, department, dayCents: p.cents ?? 0, rate, items: read, notes })
+      await client.mutate('package.save', { id, name, department, dayCents: p.cents ?? 0, rate, items: read, notes }, seen)
       onDone(id)
     })
   }
@@ -178,11 +186,11 @@ export function PackageEditor({ view, was, start, onDone }: { view: View; was?: 
       <div className="package-fields">
         <label className="field">
           Name
-          <input value={name} onChange={(e) => setName(e.target.value)} maxLength={200} placeholder="Mic package" autoFocus />
+          <input value={name} onChange={(e) => set({ name: e.target.value })} maxLength={200} placeholder="Mic package" autoFocus />
         </label>
         <label className="field">
           Listed under
-          <select value={department} onChange={(e) => setDepartment(e.target.value as Department)}>
+          <select value={department} onChange={(e) => set({ department: e.target.value as Department })}>
             {DEPARTMENTS.map((d) => (
               <option key={d} value={d}>
                 {DEPARTMENT_LABELS[d]}
@@ -192,12 +200,12 @@ export function PackageEditor({ view, was, start, onDone }: { view: View; was?: 
         </label>
         <label className="field">
           Price, € a {RATE_UNIT[rate]} <span className="optional">(optional)</span>
-          <input inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} placeholder={worth.cents ? euroText(worth.cents) : '100'} />
+          <input inputMode="decimal" value={price} onChange={(e) => set({ price: e.target.value })} placeholder={worth.cents ? euroText(worth.cents) : '100'} />
           <small aria-live="polite">{priceNote(price, worth, RATE_UNIT[rate])}</small>
         </label>
         <label className="field">
           Charged
-          <select value={rate} onChange={(e) => setRate(e.target.value as RateRule)}>
+          <select value={rate} onChange={(e) => set({ rate: e.target.value as RateRule })}>
             {RATE_RULES.map((r) => (
               <option key={r} value={r}>
                 {RATE_LABELS[r]}
@@ -229,7 +237,7 @@ export function PackageEditor({ view, was, start, onDone }: { view: View; was?: 
       </fieldset>
       <label className="field">
         Anything else it includes
-        <input value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={300} placeholder="with clips and stands" />
+        <input value={notes} onChange={(e) => set({ notes: e.target.value })} maxLength={300} placeholder="with clips and stands" />
         <small>Printed after what it holds.</small>
       </label>
       <Refusal error={error} />

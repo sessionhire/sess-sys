@@ -41,6 +41,7 @@ import {
 } from '@sh/shared'
 import { Fragment, useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { Refusal, useAct } from '../act.tsx'
+import { useBoxes } from '../boxes.ts'
 import { Pending } from '../StatusPill.tsx'
 import { useAccess, useSeesRates } from '../role.ts'
 import { client } from '../sync.ts'
@@ -180,6 +181,22 @@ function certificatesOf(fields: CertFields): Certificates {
   return out
 }
 
+/** The person form's boxes that go by another name in what's saved, or are part of one thing there. */
+const PERSON_WORDS = {
+  as: {
+    rate: 'dayRateCents',
+    certs: 'certificates',
+    tradesAs: 'way they work for us',
+    vatRegistered: 'VAT registration',
+    companyName: 'company name',
+    vatNumber: 'VAT number',
+    croNumber: 'CRO number',
+    emergencyName: 'emergencyContact',
+    emergencyPhone: "emergency contact's phone",
+  },
+  says: { kind: (k: string) => k, level: () => undefined },
+}
+
 export function PersonForm({
   initial,
   submitLabel,
@@ -189,7 +206,8 @@ export function PersonForm({
 }: {
   initial?: PersonView
   submitLabel: string
-  onSubmit: (fields: PersonFields) => Promise<unknown>
+  /** `seen` goes with a change to someone already here, to send with it (boxes.ts). */
+  onSubmit: (fields: PersonFields, seen: number) => Promise<unknown>
   onDone?: () => void
   /** Opened by a press that goes as it opens (Change details): the focus goes to the first field rather than nowhere (audit, 5 November 2026, finding 87). */
   focusFirst?: boolean
@@ -259,7 +277,7 @@ export function PersonForm({
     emergencyPhone: p.emergencyContact?.phone ?? '',
     dietary: p.dietary ?? '',
   })
-  const [f, setF] = useState(initial ? from(initial) : blank)
+  const { f, setF, overtaken, seen } = useBoxes('person.upsert', initial ? from(initial) : blank, PERSON_WORDS)
   // The profile (ADR 0025) folds away on a phone, open when any of it is set; once open or shut by hand it stays so.
   // Where they live, who to ring and what they can't eat (ADR 0228): read as their email is, so a device not sent them
   // neither shows nor sends them, and the server keeps what it has.
@@ -297,6 +315,8 @@ export function PersonForm({
     if (phoneWrong) return refuse(phoneWrong)
     const emergencyWrong = phoneProblem(f.emergencyPhone)
     if (emergencyWrong) return refuse(`The emergency contact's phone: ${emergencyWrong}`)
+    const theirs = overtaken()
+    if (theirs) return refuse(theirs)
     void run(() =>
       onSubmit({
         name: fullName(names),
@@ -321,7 +341,7 @@ export function PersonForm({
               dietary: f.dietary.trim() || null,
             }
           : {}),
-      })
+      }, seen)
     ).then((taken) => {
       if (!taken) return
       if (initial) onDone?.()

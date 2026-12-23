@@ -2,6 +2,7 @@ import { debriefsAtVenue, mapLink, phoneShown, plural, type JobView, type VenueV
 import { PhoneField, phoneProblem } from '../PhoneField.tsx'
 import { useState, type FormEvent } from 'react'
 import { Refusal, useAct } from '../act.tsx'
+import { useBoxes } from '../boxes.ts'
 import { useAccess } from '../role.ts'
 import { Pending } from '../StatusPill.tsx'
 import { client } from '../sync.ts'
@@ -152,15 +153,11 @@ function VenueSummary({ venue, onMap }: { venue: VenueView; onMap: () => void })
 
 function EditVenue({ venue, onDone }: { venue: VenueView; onDone: () => void }) {
   const was = venue.contact
-  const [f, setF] = useState({
-    name: venue.name,
-    address: venue.address,
-    notes: venue.notes,
-    who: was?.name ?? '',
-    role: was?.role ?? '',
-    phone: was?.phone ?? '',
-    email: was?.email ?? '',
-  })
+  const { f, setF, overtaken, seen } = useBoxes(
+    'venue.upsert',
+    { name: venue.name, address: venue.address, notes: venue.notes, who: was?.name ?? '', role: was?.role ?? '', phone: was?.phone ?? '', email: was?.email ?? '' },
+    { as: { who: 'contact', role: "contact's role", phone: "contact's phone", email: "contact's email" }, says: { who: (name) => name } }
+  )
   const { run, error, refuse } = useAct()
   const save = (e: FormEvent) => {
     e.preventDefault()
@@ -169,7 +166,9 @@ function EditVenue({ venue, onDone }: { venue: VenueView; onDone: () => void }) 
     if (phoneWrong) return refuse(phoneWrong)
     // No name, nobody: the other fields alone aren't someone to ask for.
     const contact = f.who.trim() ? { name: f.who.trim(), role: f.role.trim(), phone: f.phone.trim() || null, email: f.email.trim() || null } : null
-    void run(() => client.mutate('venue.upsert', { id: venue.id, name: f.name.trim(), address: f.address.trim(), notes: f.notes.trim(), contact })).then(
+    const theirs = overtaken()
+    if (theirs) return refuse(theirs)
+    void run(() => client.mutate('venue.upsert', { id: venue.id, name: f.name.trim(), address: f.address.trim(), notes: f.notes.trim(), contact }, seen)).then(
       (ok) => ok && onDone()
     )
   }

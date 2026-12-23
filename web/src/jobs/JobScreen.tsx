@@ -61,6 +61,7 @@ import {
 } from '@sh/shared'
 import { Fragment, useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
 import { Confirm, Refusal, useAct } from '../act.tsx'
+import { useBoxes } from '../boxes.ts'
 import { refuseField, wholeIn } from '../required.ts'
 import { NeedsField } from '../crew/Certificates.tsx'
 import { GradeNeededField, useReadsGrades } from '../crew/Suggested.tsx'
@@ -98,7 +99,7 @@ import { HoursOnSiteCard, showsHoursOnSite } from './HoursOnSite.tsx'
 import { UsedUpCard } from '../stock/Consumables.tsx'
 import { CancelJob, canCancel } from './CancelJob.tsx'
 import { StepsCard } from './Steps.tsx'
-import { HireFields, hireDraftOf, hireTermsOf, placed, sameHire, type HireDraft } from './HireFields.tsx'
+import { HireFields, hireDraftOf, hireTermsOf, placed, sameHire } from './HireFields.tsx'
 import { useMe } from '../crew/Leave.tsx'
 import { Heading } from '../Icon.tsx'
 import { useMyDepartment } from '../Narrowed.tsx'
@@ -737,24 +738,28 @@ function Summary({ job, view, onTell }: { job: JobView; view: View; onTell: (sha
   )
 }
 
-/** Only what was changed is sent, so someone else's change to another detail stands (ADR 0007). */
+/** Only what was changed is sent, so someone else's change to another detail stands (ADR 0007), and one to the same detail is said first (ADR 0304). */
 function EditJob({ job, view, onDone, onTell }: { job: JobView; view: View; onDone: () => void; onTell: (share: Share | undefined) => void }) {
   const { clients, venues } = view.jobs
-  const [f, setF] = useState({
-    name: job.name,
-    client: job.client?.name ?? '',
-    venue: job.venue?.name ?? '',
-    status: job.status,
-    kind: kindOf(job),
-    notes: job.notes,
-    officeNotes: job.officeNotes ?? '',
-  })
-  // A dry hire's delivery or collection, its times and where it goes (ADR 0183).
-  const [handover, setHandover] = useState<HireDraft>(() => hireDraftOf(job.hire))
+  const { f, setF, overtaken, seen } = useBoxes(
+    'project.update',
+    {
+      name: job.name,
+      client: job.client?.name ?? '',
+      venue: job.venue?.name ?? '',
+      status: job.status,
+      kind: kindOf(job),
+      notes: job.notes,
+      officeNotes: job.officeNotes ?? '',
+      // A dry hire's delivery or collection, its times and where it goes (ADR 0183).
+      hire: hireDraftOf(job.hire),
+    },
+    { as: { client: 'clientId', venue: 'venueId' }, says: { status: (s) => STATUS_LABELS[s], kind: (k) => KIND_LABELS[k] } }
+  )
   // Stopping a job with crew out, or confirming one its crew hold the day for, waits here until the office says so, with the
   // fields held still.
   const [asking, setAsking] = useState(false)
-  const { run, error } = useAct()
+  const { run, error, refuse } = useAct()
   const reach = useReach()
   const today = useToday()
   const stopping = STOPPED.includes(f.status) && !STOPPED.includes(job.status)
@@ -766,6 +771,8 @@ function EditJob({ job, view, onDone, onTell }: { job: JobView; view: View; onDo
   const confirmAsk = confirmQuestion(reach, job, holding)
   const send = () => {
     setAsking(false)
+    const theirs = overtaken()
+    if (theirs) return refuse(theirs)
     void run(async () => {
       const changes: CommandInput<'project.update'> = { id: job.id }
       if (f.name.trim() !== job.name) changes.name = f.name.trim()
@@ -778,10 +785,10 @@ function EditJob({ job, view, onDone, onTell }: { job: JobView; view: View; onDo
       const venueId = await venueNamed(f.venue, venues)
       if (venueId !== job.venueId) changes.venueId = venueId
       if (f.kind === 'hire') {
-        const terms = hireTermsOf(await placed(handover))
+        const terms = hireTermsOf(await placed(f.hire))
         if (!sameHire(job.hire, terms)) changes.hire = terms
       }
-      if (Object.keys(changes).length > 1) await client.mutate('project.update', changes)
+      if (Object.keys(changes).length > 1) await client.mutate('project.update', changes, seen)
     }).then((ok) => {
       if (!ok) return
       onDone()
@@ -792,6 +799,9 @@ function EditJob({ job, view, onDone, onTell }: { job: JobView; view: View; onDo
   const save = (e: FormEvent) => {
     e.preventDefault()
     if (!f.name.trim()) return
+    const theirs = overtaken()
+    refuse(theirs)
+    if (theirs) return
     if ((stopping && job.calls.some((c) => c.status === 'open')) || (confirming && confirmAsk)) return setAsking(true)
     send()
   }
@@ -824,7 +834,7 @@ function EditJob({ job, view, onDone, onTell }: { job: JobView; view: View; onDo
           ))}
         </select>
       </label>
-      {f.kind === 'hire' && <HireFields value={handover} onChange={setHandover} disabled={asking} />}
+      {f.kind === 'hire' && <HireFields value={f.hire} onChange={(next) => setF((now) => ({ ...now, hire: next(now.hire) }))} disabled={asking} />}
       {/* Who reads each, said where it's typed (ADR 0151, audit of 12 November 2026, finding 2): an email can't be unsent. */}
       <label className="wide">
         Notes for the crew{' '}
@@ -1017,7 +1027,11 @@ function Phase({
 
 function EditPhase({ phase, view, onDone, onTell }: { phase: PhaseView; view: View; onDone: () => void; onTell: (share: Share | undefined) => void }) {
   const { venues } = view.jobs
-  const [f, setF] = useState({ name: phase.name, start: phase.start, end: phase.end, venue: phase.venueId ? (phase.venue?.name ?? '') : '', notes: phase.notes, localCrew: String(phase.localCrew ?? 0) })
+  const { f, setF, overtaken, seen } = useBoxes(
+    'phase.update',
+    { name: phase.name, start: phase.start, end: phase.end, venue: phase.venueId ? (phase.venue?.name ?? '') : '', notes: phase.notes, localCrew: String(phase.localCrew ?? 0) },
+    { as: { venue: 'venueId' } }
+  )
   // A change of dates to a phase with crew waits here until the office says whether the crew move too.
   const [ask, setAsk] = useState<CommandInput<'phase.update'> | undefined>()
   const [removing, setRemoving] = useState(false)
@@ -1059,21 +1073,31 @@ function EditPhase({ phase, view, onDone, onTell }: { phase: PhaseView; view: Vi
     ? ` ${namesInWords(again)} ${again.length === 1 ? 'is' : 'are'} asked again for the new days, as they haven't said they're free then.`
     : ''
   const today = useToday()
-  const send = (changes: CommandInput<'phase.update'>) =>
-    void run(() => client.mutate('phase.update', changes)).then((ok) => {
+  const send = (changes: CommandInput<'phase.update'>) => {
+    // Changed by somebody else while the question was open: back to the fields, to be told so.
+    const theirs = overtaken()
+    if (theirs) {
+      setAsk(undefined)
+      return refuse(theirs)
+    }
+    void run(() => client.mutate('phase.update', changes, seen)).then((ok) => {
       if (!ok) return
       onDone()
       if (changes.moveCrew) onTell(promptFor('phase-moved', movedPeople(changes)))
     })
+  }
   const save = (e: FormEvent) => {
     e.preventDefault()
     if (!f.name.trim()) return
+    const theirs = overtaken()
+    if (theirs) return refuse(theirs)
     let asking = false
     void run(async () => {
       const changes: CommandInput<'phase.update'> = { id: phase.id }
       if (f.name.trim() !== phase.name) changes.name = f.name.trim()
       if (f.start !== phase.start) changes.start = f.start
-      if (f.end !== phase.end) changes.end = f.end < f.start ? f.start : f.end
+      const end = f.end < f.start ? f.start : f.end
+      if (end !== phase.end) changes.end = end
       if (f.notes.trim() !== phase.notes) changes.notes = f.notes.trim()
       // Left empty, it's none.
       const localCrew = f.localCrew.trim() === '' ? 0 : Number(f.localCrew)
@@ -1088,7 +1112,7 @@ function EditPhase({ phase, view, onDone, onTell }: { phase: PhaseView; view: Vi
         setAsk(changes)
         return
       }
-      await client.mutate('phase.update', changes)
+      await client.mutate('phase.update', changes, seen)
     }).then((ok) => ok && !asking && onDone())
   }
   const remove = () => {

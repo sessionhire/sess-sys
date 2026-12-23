@@ -1,6 +1,7 @@
 import { accessoriesOf, MOST_ACCESSORIES, MOST_OF_AN_ACCESSORY, money, shownName, type Accessory, type ModelView, type View } from '@sh/shared'
 import { useState, type FormEvent } from 'react'
 import { Refusal, useAct } from '../act.tsx'
+import { useBoxes } from '../boxes.ts'
 import { Heading } from '../Icon.tsx'
 import { ProductPicker } from '../ProductPicker.tsx'
 import { useAccess } from '../role.ts'
@@ -29,7 +30,12 @@ const howWords = (a: Accessory, price: number | undefined, mayPrice: boolean) =>
 
 export function AccessoriesCard({ m, view, mayChange }: { m: ModelView; view: View; mayChange: boolean }) {
   const models = view.warehouse.models
-  const [rows, setRows] = useState<Row[]>()
+  const [changing, setChanging] = useState(false)
+  const { f, setF, overtaken, seen, reset } = useBoxes('model.update', {
+    accessories: (m.accessories ?? []).filter((a) => models.some((x) => x.id === a.modelId)).map((a): Row => ({ modelId: a.modelId, qty: String(a.qty), offered: a.offered, charged: a.charged })),
+  })
+  const rows = changing ? f.accessories : undefined
+  const setRows = (next: (rs: Row[]) => Row[]) => setF((f) => ({ accessories: next(f.accessories) }))
   const { run, error, refuse } = useAct()
   const now = accessoriesOf(m, models)
   // Where it is an accessory itself, so nobody wonders why it turns up on quotes.
@@ -42,16 +48,18 @@ export function AccessoriesCard({ m, view, mayChange }: { m: ModelView; view: Vi
     if (!modelId || !rows) return
     if (modelId === m.id) return refuse(`${m.name} can't be its own accessory.`)
     if (rows.some((r) => r.modelId === modelId)) return refuse(`${nameOf(modelId)} is an accessory already: change how many.`)
-    setRows([...rows, { modelId, qty: '1', offered: false, charged: false }])
+    setRows((rs) => [...rs, { modelId, qty: '1', offered: false, charged: false }])
   }
-  const change = (n: number, c: Partial<Row>) => setRows((rs) => rs?.map((r, k) => (k === n ? { ...r, ...c } : r)))
+  const change = (n: number, c: Partial<Row>) => setRows((rs) => rs.map((r, k) => (k === n ? { ...r, ...c } : r)))
   const save = (e: FormEvent) => {
     e.preventDefault()
     if (!rows) return
     const list = rows.map((r) => ({ modelId: r.modelId, qty: Number(r.qty.trim()), offered: r.offered, charged: r.charged }))
     const bad = list.find((a) => !Number.isInteger(a.qty) || a.qty < 1 || a.qty > MOST_OF_AN_ACCESSORY)
     if (bad) return refuse(`${nameOf(bad.modelId)}: how many go with each one is a whole number from 1 to ${MOST_OF_AN_ACCESSORY.toLocaleString('en-IE')}.`)
-    void run(() => client.mutate('model.update', { id: m.id, accessories: list })).then((ok) => ok && setRows(undefined))
+    const theirs = overtaken()
+    if (theirs) return refuse(theirs)
+    void run(() => client.mutate('model.update', { id: m.id, accessories: list }, seen)).then((ok) => ok && setChanging(false))
   }
 
   // Nothing to say and nobody here to say it: a role that only reads is shown a product's accessories when it has some.
@@ -114,7 +122,7 @@ export function AccessoriesCard({ m, view, mayChange }: { m: ModelView; view: Vi
                     <option value="charged">{mayPrice && price ? `Charged at ${money(price)} a day` : 'Charged at its own price'}</option>
                   </select>
                 </label>
-                <button type="button" className="link quiet" onClick={() => setRows(rows.filter((_, k) => k !== n))} aria-label={`Take ${name} off`}>
+                <button type="button" className="link quiet" onClick={() => setRows((rs) => rs.filter((_, k) => k !== n))} aria-label={`Take ${name} off`}>
                   Take off
                 </button>
                 {r.charged && mayPrice && !price && <small className="accessory-note">It has no price on the price list yet, so its line on a quote will ask for one.</small>}
@@ -129,7 +137,7 @@ export function AccessoriesCard({ m, view, mayChange }: { m: ModelView; view: Vi
             <button type="submit" className="primary">
               Save accessories
             </button>
-            <button type="button" className="link quiet" onClick={() => setRows(undefined)}>
+            <button type="button" className="link quiet" onClick={() => setChanging(false)}>
               Cancel
             </button>
           </div>
@@ -139,7 +147,7 @@ export function AccessoriesCard({ m, view, mayChange }: { m: ModelView; view: Vi
       {!rows && mayChange && <ProductAccessoryIdeas view={view} modelId={m.id} />}
       {!rows && mayChange && (
         <div className="actions">
-          <button type="button" onClick={() => setRows((m.accessories ?? []).filter((a) => models.some((x) => x.id === a.modelId)).map((a) => ({ modelId: a.modelId, qty: String(a.qty), offered: a.offered, charged: a.charged })))}>
+          <button type="button" onClick={() => (reset(), setChanging(true))}>
             {now.length ? 'Change accessories' : 'Add accessories'}
           </button>
           <Pending pending={m.pending} />

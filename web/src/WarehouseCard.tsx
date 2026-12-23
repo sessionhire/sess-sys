@@ -1,6 +1,7 @@
 import { pinFromText, WAREHOUSE_ADDRESS_LENGTH, type Pin, type PlacesFound, type TrackersView } from '@sh/shared'
 import { useState, type FormEvent } from 'react'
 import { Refusal, useAct } from './act.tsx'
+import { useBoxes } from './boxes.ts'
 import { Heading } from './Icon.tsx'
 import { LazyMap, pinText } from './jobs/VenueMaps.tsx'
 import { ask } from './server.ts'
@@ -31,8 +32,9 @@ const samePin = (a: Pin | null, b: Pin | null) => a?.lat === b?.lat && a?.lng ==
 /** The address and the pin. Looking the address up offers what the map finds; nothing is saved until Save. */
 function WarehouseForm({ trackers }: { trackers: TrackersView }) {
   const saved = trackers.settings
-  const [address, setAddress] = useState(saved.address)
-  const [draft, setDraft] = useState<Pin | null>(saved.home)
+  const { f, set, overtaken, seen, sent } = useBoxes('trackers.home', { address: saved.address, home: saved.home })
+  const { address, home: draft } = f
+  const setDraft = (home: Pin | null) => set({ home })
   const [found, setFound] = useState<PlacesFound>()
   const [looking, setLooking] = useState(false)
   const [problem, setProblem] = useState('')
@@ -62,13 +64,17 @@ function WarehouseForm({ trackers }: { trackers: TrackersView }) {
     setDraft(p)
     setPasted('')
   }
-  const save = (home: Pin | null) => void run(() => client.mutate('trackers.home', { home, radiusM: saved.radiusM, address: address.trim() })).then((ok) => ok && setDraft(home))
+  const save = (home: Pin | null) => {
+    const theirs = overtaken()
+    if (theirs) return refuse(theirs)
+    void run(() => client.mutate('trackers.home', { home, radiusM: saved.radiusM, address: address.trim() }, seen)).then((ok) => ok && sent())
+  }
 
   return (
     <>
       <label className="field">
         Address
-        <textarea rows={3} maxLength={WAREHOUSE_ADDRESS_LENGTH} value={address} onChange={(e) => setAddress(e.target.value)} autoComplete="street-address" />
+        <textarea rows={3} maxLength={WAREHOUSE_ADDRESS_LENGTH} value={address} onChange={(e) => set({ address: e.target.value })} autoComplete="street-address" />
       </label>
       <div className="actions">
         <button type="button" onClick={() => void look()} disabled={!address.trim() || looking} aria-busy={looking}>

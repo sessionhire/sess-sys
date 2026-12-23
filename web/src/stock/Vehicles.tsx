@@ -30,6 +30,7 @@ import {
 import { useState, type FormEvent, type MouseEvent } from 'react'
 import { vansPlanHref } from '../jobs/PlanScreen.tsx'
 import { Confirm, Refusal, useAct } from '../act.tsx'
+import { useBoxes } from '../boxes.ts'
 import { Empty } from '../Empty.tsx'
 import { Fold, ShowAll } from '../Fold.tsx'
 import { Heading } from '../Icon.tsx'
@@ -241,15 +242,21 @@ const fieldsOf = (kind: VehicleKind, checks?: VehicleChecks): CheckFields =>
 
 /** A vehicle's details and checks, added or changed: saved whole, as a client is. */
 function VehicleForm({ vehicle, onDone }: { vehicle?: VehicleView; onDone: (id: string) => void }) {
-  const [f, setF] = useState({
-    name: vehicle?.name ?? '',
-    registration: vehicle?.registration ?? '',
-    kind: vehicle?.kind ?? ('van' as VehicleKind),
-    seats: vehicle?.seats?.toString() ?? '',
-    payload: vehicle?.payloadKg?.toString() ?? '',
-    notes: vehicle?.notes ?? '',
-  })
-  const [checks, setChecks] = useState<CheckFields>(fieldsOf(vehicle?.kind ?? 'van', vehicle?.checks))
+  const { f, setF, overtaken, seen } = useBoxes(
+    'vehicle.save',
+    {
+      name: vehicle?.name ?? '',
+      registration: vehicle?.registration ?? '',
+      kind: vehicle?.kind ?? ('van' as VehicleKind),
+      seats: vehicle?.seats?.toString() ?? '',
+      payload: vehicle?.payloadKg?.toString() ?? '',
+      notes: vehicle?.notes ?? '',
+      checks: fieldsOf(vehicle?.kind ?? 'van', vehicle?.checks),
+    },
+    { as: { payload: 'payloadKg' }, says: { kind: (k) => `“${VEHICLE_KIND_LABELS[k]}”` } }
+  )
+  const { checks } = f
+  const setChecks = (checks: CheckFields) => setF((now) => ({ ...now, checks }))
   // Until someone ticks or clears one, a new vehicle's checks follow its kind: a trailer has no CVRT, a truck a tachograph.
   const [touched, setTouched] = useState(!!vehicle)
   const { run, error, refuse } = useAct()
@@ -260,6 +267,8 @@ function VehicleForm({ vehicle, onDone }: { vehicle?: VehicleView; onDone: (id: 
     const payloadKg = number(f.payload)
     if (seats !== null && !Number.isInteger(seats)) return refuse('The seats is a whole number from 0 to 60.')
     if (payloadKg !== null && !Number.isInteger(payloadKg)) return refuse('The payload in kg is a whole number from 0 to 50,000.')
+    const theirs = overtaken()
+    if (theirs) return refuse(theirs)
     const id = vehicle?.id ?? newId()
     void run(() =>
       client.mutate('vehicle.save', {
@@ -271,7 +280,7 @@ function VehicleForm({ vehicle, onDone }: { vehicle?: VehicleView; onDone: (id: 
         payloadKg,
         notes: f.notes.trim(),
         checks: Object.fromEntries(CHECK_KINDS.map((k) => [k, { needed: checks[k].needed, expires: checks[k].needed && checks[k].expires ? checks[k].expires : null }])),
-      })
+      }, seen)
     ).then((ok) => ok && onDone(id))
   }
   return (
@@ -288,8 +297,7 @@ function VehicleForm({ vehicle, onDone }: { vehicle?: VehicleView; onDone: (id: 
           value={f.kind}
           onChange={(e) => {
             const kind = e.target.value as VehicleKind
-            setF({ ...f, kind })
-            if (!touched) setChecks(fieldsOf(kind))
+            setF({ ...f, kind, ...(touched ? {} : { checks: fieldsOf(kind) }) })
           }}
         >
           {VEHICLE_KINDS.map((k) => (

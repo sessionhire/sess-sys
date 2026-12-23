@@ -36,6 +36,7 @@ import {
 } from '@sh/shared'
 import { useRef, useState, type FormEvent } from 'react'
 import { Confirm, Refusal, useAct } from '../act.tsx'
+import { useBoxes } from '../boxes.ts'
 import { Empty } from '../Empty.tsx'
 import { JobStatusPill, Page } from '../jobs/common.tsx'
 import { forLabel, kitState } from '../jobs/Kit.tsx'
@@ -484,11 +485,31 @@ function marginTargetWords(own: number | null | undefined, office: number | null
   return office == null ? 'Not set' : `${office}% of its value a day, the office's`
 }
 
+/** The product form's boxes that go by another name in what's saved. */
+const PRODUCT_BOXES = {
+  value: 'valueCents',
+  pat: 'patMonths',
+  lifting: 'liftingMonths',
+  function: 'functionMonths',
+  afterJob: 'functionAfterJob',
+  margin: 'marginPct',
+  width: 'rackWidth',
+  depth: 'depthMm',
+  weight: 'weightKg',
+  power: 'powerW',
+  caseWidth: 'caseWidthMm',
+  caseHeight: 'caseHeightMm',
+  caseDepth: 'caseDepthMm',
+  amps: 'powerLimitA',
+  part: 'rackPart',
+  length: 'lengthM',
+  hire: 'hireDayCents',
+}
+
 function EditProduct({ m, w, view, onDone }: { m: ModelView; w: WarehouseView; view: View; onDone: () => void }) {
   const money = useAccess().can('money')
   const office = view.money.quoting.marginTargetPct ?? null
-  const [margin, setMargin] = useState(pctText(m.marginPct))
-  const [f, setF] = useState({
+  const { f, setF, overtaken, seen } = useBoxes('model.update', {
     name: m.name,
     aliases: m.aliases.join(', '),
     department: m.department,
@@ -503,10 +524,11 @@ function EditProduct({ m, w, view, onDone }: { m: ModelView; w: WarehouseView; v
     afterJob: m.functionAfterJob,
     isRack: m.isRack,
     colour: m.colour ?? '',
-  })
-  const [size, setSize] = useState(sizeTypedOf(m))
-  const [whose, setWhose] = useState(whoseTypedOf(m))
-  const [openedWith] = useState(size.length)
+    margin: pctText(m.marginPct),
+    ...sizeTypedOf(m),
+    ...whoseTypedOf(m),
+  }, { as: PRODUCT_BOXES, says: { department: (d) => DEPARTMENT_LABELS[d] } })
+  const [openedWith] = useState(f.length)
   const cable = !(f.isRack && f.isCase) && asksLength(f.name, f.category, openedWith)
   const { run, error, refuse } = useAct()
   const save = (e: FormEvent) => {
@@ -520,7 +542,7 @@ function EditProduct({ m, w, view, onDone }: { m: ModelView; w: WarehouseView; v
     if (value.reason !== undefined) return refuse(value.reason)
     const valueCents = value.cents
     // Only ever above the office's target for every product (Colly, 18 November 2026; ADR 0188).
-    const marginPct = pctTyped(margin)
+    const marginPct = pctTyped(f.margin)
     if (Number.isNaN(marginPct)) return refuse(MARGIN_TARGET_HINT)
     if (marginPct !== null && office !== null && marginPct <= office) return refuse(`A product's margin target is above the office's ${office}%. Leave it blank to take that.`)
     // What the server would turn down, said now.
@@ -534,14 +556,14 @@ function EditProduct({ m, w, view, onDone }: { m: ModelView; w: WarehouseView; v
     const liftingMonths = numbered ? monthsTyped(f.lifting) : m.liftingMonths
     const functionMonths = numbered ? monthsTyped(f.function) : m.functionMonths
     if (Number.isNaN(patMonths) || Number.isNaN(liftingMonths) || Number.isNaN(functionMonths)) return refuse(`How often is a whole number of months, from 1 to ${MAX_MONTHS}, or blank for never.`)
-    const sized = sizeFrom(size, w.models, m.id, f.isRack && f.isCase && f.tracking === 'serialised')
+    const sized = sizeFrom(f, w.models, m.id, f.isRack && f.isCase && f.tracking === 'serialised')
     if (!sized.size) return refuse(sized.reason)
     const hue = colourFrom(f.colour)
     if (hue.reason !== undefined) return refuse(hue.reason)
     // A name, a length and a colour together make a product (ADR 0202, 0247): "XLR" 5 m long and "XLR" 10 m long are two.
     const taken = w.models.find((x) => x.id !== m.id && productNameKey(x) === productNameKey({ name, lengthM: sized.size.lengthM, colour: hue.colour }))
     if (taken) return refuse(`There's already a product called ${nameWithLength(taken)}.`)
-    const owned = whoseFrom(whose)
+    const owned = whoseFrom(f)
     if (!owned.whose) return refuse(owned.reason)
     if (owned.whose.dryHire && !m.dryHire && (m.items.length > 0 || m.countedTotal > 0))
       return refuse(`${m.name} has ${[m.items.length > 0 && plural(m.items.length, 'item'), m.countedTotal > 0 && `${m.countedTotal} counted`].filter(Boolean).join(' and ')} of our own, so it isn't dry hire only. Retire or count them away first.`)
@@ -571,8 +593,10 @@ function EditProduct({ m, w, view, onDone }: { m: ModelView; w: WarehouseView; v
     for (const k of Object.keys(next) as (keyof typeof next)[]) if (next[k] !== m[k]) (changes as Record<string, unknown>)[k] = next[k]
     if (aliases.join('\n') !== m.aliases.join('\n')) changes.aliases = aliases
     if (money && marginPct !== (m.marginPct ?? null)) changes.marginPct = marginPct
+    const theirs = overtaken()
+    if (theirs) return refuse(theirs)
     if (Object.keys(changes).length === 0) return onDone()
-    void run(() => client.mutate('model.update', { id: m.id, ...changes })).then((ok) => ok && onDone())
+    void run(() => client.mutate('model.update', { id: m.id, ...changes }, seen)).then((ok) => ok && onDone())
   }
   const categories = [...new Set([...w.categories, ...CATEGORY_IDEAS])]
   return (
@@ -580,7 +604,7 @@ function EditProduct({ m, w, view, onDone }: { m: ModelView; w: WarehouseView; v
       <label className="wide">
         Name <input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} required />
       </label>
-      {cable && <LengthField name={f.name} length={size.length} onChange={(n) => (setF({ ...f, name: n.name }), setSize({ ...size, length: n.length }))} />}
+      {cable && <LengthField name={f.name} length={f.length} onChange={(n) => setF({ ...f, ...n })} />}
       <label className="wide">
         Other names it goes by
         <input
@@ -616,8 +640,8 @@ function EditProduct({ m, w, view, onDone }: { m: ModelView; w: WarehouseView; v
           </span>
         </label>
       )}
-      {!(f.isRack && f.isCase) && <WhoseFields f={whose} onChange={setWhose} suppliers={suppliersOf(view)} />}
-      <SizeFields f={size} onChange={setSize} rack={f.isRack && f.isCase} lengthAbove={cable} />
+      {!(f.isRack && f.isCase) && <WhoseFields f={f} onChange={(whose) => setF({ ...f, ...whose })} suppliers={suppliersOf(view)} />}
+      <SizeFields f={f} onChange={(size) => setF({ ...f, ...size })} rack={f.isRack && f.isCase} lengthAbove={cable} />
       {f.tracking === 'serialised' && (
         <>
           <label>
@@ -664,13 +688,13 @@ function EditProduct({ m, w, view, onDone }: { m: ModelView; w: WarehouseView; v
         </>
       )}
       <label className="wide">
-        {whose.dryHire ? 'To buy one, in euro' : 'Value of one, in euro'} <input inputMode="decimal" value={f.value} onChange={(e) => setF({ ...f, value: e.target.value })} />
+        {f.dryHire ? 'To buy one, in euro' : 'Value of one, in euro'} <input inputMode="decimal" value={f.value} onChange={(e) => setF({ ...f, value: e.target.value })} />
       </label>
-      {money && !whose.dryHire && (
+      {money && !f.dryHire && (
         <label className="wide">
           Margin target, a day{' '}
           <span className="with-unit">
-            <input inputMode="decimal" value={margin} onChange={(e) => setMargin(e.target.value)} placeholder={office === null ? 'Not set' : String(office)} aria-describedby="margin-pct-hint" />%
+            <input inputMode="decimal" value={f.margin} onChange={(e) => setF({ ...f, margin: e.target.value })} placeholder={office === null ? 'Not set' : String(office)} aria-describedby="margin-pct-hint" />%
           </span>
           <small id="margin-pct-hint">
             Of its value, for each day it's charged, when it should make more than {office === null ? "the office's target" : `the office's ${office}%`}. Blank takes the office's.

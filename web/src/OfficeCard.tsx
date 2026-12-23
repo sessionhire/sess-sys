@@ -1,7 +1,8 @@
 import { officeLine, type OfficeView } from '@sh/shared'
 import { PhoneField, phoneProblem } from './PhoneField.tsx'
-import { useState, type FormEvent } from 'react'
+import type { FormEvent } from 'react'
 import { Refusal, useAct } from './act.tsx'
+import { useBoxes } from './boxes.ts'
 import { Pending } from './StatusPill.tsx'
 import { client } from './sync.ts'
 
@@ -11,7 +12,6 @@ const fieldsOf = (details: OfficeView['details']): Fields => ({
   phone: details?.phone ?? '',
   email: details?.email ?? '',
 })
-const same = (a: Fields, b: Fields) => a.name === b.name && a.phone === b.phone && a.email === b.email
 
 /**
  * The office's own details (audit finding 10): shown on every freelancer
@@ -23,27 +23,22 @@ const same = (a: Fields, b: Fields) => a.name === b.name && a.phone === b.phone 
 export function OfficeCard({ office }: { office: OfficeView }) {
   const { details, pending } = office
   const saved = fieldsOf(details)
-  const [f, setF] = useState(saved)
-  // What the form last started from. When what's saved changes, such as when another device's change syncs, the form follows it,
-  // unless someone is part way through typing here: their typing is kept, and Save puts it over the other change.
-  const [from, setFrom] = useState(saved)
-  if (!same(from, saved)) {
-    setFrom(saved)
-    if (same(f, from)) setF(saved)
-  }
+  const { f, setF, overtaken, seen, sent } = useBoxes('office.update', saved)
   const { run, error, refuse } = useAct()
   const shown = officeLine(details)
   const save = (e: FormEvent) => {
     e.preventDefault()
     const phoneWrong = phoneProblem(f.phone)
     if (phoneWrong) return refuse(phoneWrong)
+    const theirs = overtaken()
+    if (theirs) return refuse(theirs)
     void run(() =>
       client.mutate('office.update', {
         name: f.name.trim(),
         phone: f.phone.trim() || null,
         email: f.email.trim() || null,
-      })
-    )
+      }, seen)
+    ).then((ok) => ok && sent())
   }
   return (
     <section className="card office" aria-labelledby="office-title">

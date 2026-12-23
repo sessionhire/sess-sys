@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.385.1',
+    date: '2026-12-23',
+    title: 'Two people in the same form no longer undo each other',
+    what: 'With one job, person, product or card in Admin open in two places, whoever saved second used to put back everything the first had just changed. A form now shows the other person’s changes as they come in, in every box you haven’t typed in, and saves only what you changed. If you have both changed the same box, it says what they put before saving, and keeps what you typed: save again to use yours. It covers the forms for jobs, crew, clients, venues, stock and Admin, and the details that go with a certificate or a photo.',
+    prs: [],
+    adrs: [304],
+  },
+  {
     version: '1.385.0',
     date: '2026-12-16',
     title: 'A demo to look round from the phone app',

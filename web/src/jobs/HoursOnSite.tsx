@@ -15,6 +15,7 @@ import {
 } from '@sh/shared'
 import { useState } from 'react'
 import { Refusal, useAct } from '../act.tsx'
+import { useBoxes } from '../boxes.ts'
 import { Fold, ShowAll } from '../Fold.tsx'
 import { Heading } from '../Icon.tsx'
 import { useAccess } from '../role.ts'
@@ -113,25 +114,24 @@ function SiteRow({
 }) {
   const { offer, call, day } = booking
   const [editing, setEditing] = useState(false)
-  const [arrived, setArrived] = useState(said?.arrived ?? '')
-  const [left, setLeft] = useState(said?.left ?? '')
+  const { f, set, overtaken, seen, reset } = useBoxes('siteTime.set', { arrived: said?.arrived ?? '', left: said?.left ?? '' })
+  const { arrived, left } = f
   const [saved, setSaved] = useState('')
-  const { run, error } = useAct()
+  const { run, error, refuse } = useAct()
   const name = own ? 'You' : (offer.person?.name ?? 'Someone')
   const minutes = said ? minutesOnSite(said) : undefined
   const plan = said ? againstPlan(said, { callTime: call.callTime, finishTime: call.finishTime ?? null }) : {}
   const long = minutes !== undefined && minutes > LONG_DAY_HOURS * 60
 
-  const send = (a: string | null, l: string | null, words: string) =>
-    run(() => client.mutate('siteTime.set', { offerId: offer.id, day, arrived: a, left: l })).then((ok) => {
+  const send = (a: string | null, l: string | null, words: string, seen?: number) =>
+    run(() => client.mutate('siteTime.set', { offerId: offer.id, day, arrived: a, left: l }, seen)).then((ok) => {
       if (!ok) return
       setEditing(false)
       setSaved(words)
     })
 
   const edit = () => {
-    setArrived(said?.arrived ?? '')
-    setLeft(said?.left ?? '')
+    reset()
     setSaved('')
     setEditing(true)
   }
@@ -163,16 +163,18 @@ function SiteRow({
           className="site-edit"
           onSubmit={(e) => {
             e.preventDefault()
-            void send(arrived || null, left || null, 'Hours saved.')
+            const theirs = overtaken()
+            if (theirs) return refuse(theirs)
+            void send(arrived || null, left || null, 'Hours saved.', seen)
           }}
         >
           <label>
             Got there
-            <input type="time" value={arrived} onChange={(e) => setArrived(e.target.value)} />
+            <input type="time" value={arrived} onChange={(e) => set({ arrived: e.target.value })} />
           </label>
           <label>
             Left
-            <input type="time" value={left} onChange={(e) => setLeft(e.target.value)} />
+            <input type="time" value={left} onChange={(e) => set({ left: e.target.value })} />
           </label>
           <div className="actions">
             <button type="submit">Save hours</button>

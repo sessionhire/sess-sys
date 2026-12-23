@@ -38,7 +38,7 @@ export function PaymentCard({ person }: { person: PersonView }) {
   const loaded = useAsked<PaymentDetailsShown>(money, `${person.id}:${full}`, () => getJson(`/api/people/${encodeURIComponent(person.id)}/payment${full ? '?full=1' : ''}`), again)
   if (!money) return null
   const shown = loaded.state === 'ready' ? loaded.data : null
-  // Saved: shown masked again, as the server now has them.
+  // Saved or cancelled: shown masked again, as the server has them now.
   const done = () => {
     setEditing(false)
     setFull(false)
@@ -57,7 +57,7 @@ export function PaymentCard({ person }: { person: PersonView }) {
       {shown && editing ? (
         // The form fills in from the full ones, so it waits for them.
         shown.full || !shown.kept || !seesFull ? (
-          <PaymentForm person={person} was={seesFull ? shown.details : NO_DETAILS} afresh={!seesFull && shown.kept} ppsn={askPpsn || !!shown.details.ppsn} onDone={done} onCancel={() => (setEditing(false), setFull(false))} />
+          <PaymentForm person={person} was={seesFull ? shown.details : NO_DETAILS} changedAt={shown.changedAt ?? null} afresh={!seesFull && shown.kept} ppsn={askPpsn || !!shown.details.ppsn} onDone={done} onCancel={done} />
         ) : (
           <p className="hint">Asking the server…</p>
         )
@@ -103,9 +103,12 @@ export function PaymentCard({ person }: { person: PersonView }) {
 
 const NO_DETAILS: PaymentDetails = { ppsn: '', vatNumber: '', accountName: '', iban: '', bic: '' }
 
-function PaymentForm({ person, was, afresh, ppsn = true, onDone, onCancel }: { person: PersonView; was: PaymentDetails; afresh?: boolean; ppsn?: boolean; onDone: () => void; onCancel: () => void }) {
+function PaymentForm(p: { person: PersonView; was: PaymentDetails; changedAt: string | null; afresh?: boolean; ppsn?: boolean; onDone: () => void; onCancel: () => void }) {
+  const { person, was, afresh, ppsn = true, onDone, onCancel } = p
   const id = useId()
   const [f, setF] = useState<PaymentDetails>({ ...was, iban: was.iban ? ibanShown(was.iban) : '' })
+  // When they had last changed as this opened: they can change their own on their page meanwhile, and saving replaces them all (ADR 0304).
+  const [changedAt, setChangedAt] = useState(p.changedAt)
   const [errors, setErrors] = useState<Partial<Record<PaymentField, string>>>({})
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -119,7 +122,7 @@ function PaymentForm({ person, was, afresh, ppsn = true, onDone, onCancel }: { p
       const res = await fetch(`${base}/api/people/${encodeURIComponent(person.id)}/payment`, {
         method: 'PUT',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(f),
+        body: JSON.stringify({ ...f, was: changedAt }),
         cache: 'no-store',
         signal: AbortSignal.timeout(15_000),
       })
@@ -128,6 +131,8 @@ function PaymentForm({ person, was, afresh, ppsn = true, onDone, onCancel }: { p
       if (!res.ok) {
         setErrors(body.errors ?? {})
         setError(body.errors ? '' : (body.error ?? `The server answered ${res.status}.`))
+        // Somebody else got there first, and says so: saving again is on purpose.
+        if (res.status === 409) setChangedAt(body.changedAt ?? null)
         return
       }
       onDone()

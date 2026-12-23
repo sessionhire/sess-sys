@@ -2,6 +2,7 @@ import { PAYMENT_DAYS, phoneShown, paymentTermsLabel, plural, type ClientView, t
 import { PhoneField, phoneProblem } from '../PhoneField.tsx'
 import { useState, type FormEvent } from 'react'
 import { Refusal, useAct } from '../act.tsx'
+import { useBoxes } from '../boxes.ts'
 import { useAccess } from '../role.ts'
 import { Pending } from '../StatusPill.tsx'
 import { client } from '../sync.ts'
@@ -130,7 +131,11 @@ const termsOffered = (has: PaymentTerms | null | undefined): PaymentTerms[] => {
 const blankContact = (): Contact => ({ name: '', role: '', email: null, phone: null })
 
 function EditClient({ c, onDone }: { c: ClientView; onDone: () => void }) {
-  const [f, setF] = useState({ name: c.name, notes: c.notes, contacts: c.contacts, address: c.address ?? '', pays: termsKey(c.paymentTerms) })
+  const { f, setF, overtaken, seen } = useBoxes(
+    'client.upsert',
+    { name: c.name, notes: c.notes, contacts: c.contacts, address: c.address ?? '', pays: termsKey(c.paymentTerms) },
+    { as: { pays: 'paymentTerms' }, says: { pays: (k) => `“${paymentTermsLabel(termsFromKey(k)!)}”` } }
+  )
   const { run, error, refuse } = useAct()
   const setContact = (i: number, changes: Partial<Contact>) => setF((was) => ({ ...was, contacts: was.contacts.map((x, j) => (j === i ? { ...x, ...changes } : x)) }))
   const save = (e: FormEvent) => {
@@ -141,7 +146,11 @@ function EditClient({ c, onDone }: { c: ClientView; onDone: () => void }) {
     const contacts = f.contacts
       .filter((x) => x.name.trim())
       .map((x) => ({ name: x.name.trim(), role: x.role.trim(), email: x.email?.trim() || null, phone: x.phone?.trim() || null }))
-    void run(() => client.mutate('client.upsert', { id: c.id, name: f.name.trim(), contacts, notes: f.notes.trim(), address: f.address.trim(), paymentTerms: termsFromKey(f.pays) })).then((ok) => ok && onDone())
+    const theirs = overtaken()
+    if (theirs) return refuse(theirs)
+    void run(() => client.mutate('client.upsert', { id: c.id, name: f.name.trim(), contacts, notes: f.notes.trim(), address: f.address.trim(), paymentTerms: termsFromKey(f.pays) }, seen)).then(
+      (ok) => ok && onDone()
+    )
   }
   return (
     <form className="grid-form" onSubmit={save} aria-label={`Change ${c.name}`}>

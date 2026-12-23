@@ -20,6 +20,7 @@ import {
 } from '@sh/shared'
 import { useState, type FormEvent } from 'react'
 import { Refusal, useAct } from '../act.tsx'
+import { useBoxes } from '../boxes.ts'
 import { client } from '../sync.ts'
 import { useToday } from '../view.ts'
 
@@ -154,9 +155,12 @@ function LateForm({ call, booked, late, inJob }: { call: CallView; booked: Offer
 function LateFields({ call, offer, day, said, inJob }: { call: CallView; offer: OfferView; day: string; said: LateNote | undefined; inJob: boolean }) {
   const name = offer.person!.name
   const first = firstName(offer.person!)
-  const [by, setBy] = useState<LateBy | ''>(said?.by ?? '')
-  const [at, setAt] = useState(said?.arriveAt ?? '')
-  const [note, setNote] = useState(said?.note ?? '')
+  const { f, set, overtaken, seen, sent } = useBoxes(
+    'late.say',
+    { by: (said?.by ?? '') as LateBy | '', at: said?.arriveAt ?? '', note: said?.note ?? '' },
+    { as: { at: 'arriveAt' }, says: { by: (b) => (b ? LATE_BY_LABELS[b] : undefined) } },
+  )
+  const { by, at, note } = f
   const [done, setDone] = useState('')
   const { run, error, refuse } = useAct()
 
@@ -167,8 +171,14 @@ function LateFields({ call, offer, day, said, inJob }: { call: CallView; offer: 
     const gone = call.status !== 'open' || !HOLDING.includes(offer.status) ? lateGoneReason(name) : noLateReason(offer.days, day, new Date(), name)
     const no = gone ?? (!by && !at ? "Say roughly how late they'll be, or the time they'll be there." : null)
     if (no) return refuse(no)
+    const theirs = overtaken()
+    if (theirs) return refuse(theirs)
     const args = { id: said?.id ?? newId(), offerId: offer.id, day, by: by || null, arriveAt: at || null, note: note.trim() }
-    void run(() => client.mutate('late.say', args)).then((ok) => ok && setDone(`Noted: ${first}, ${lateLine({ ...args, arrivedAt: null })}.`))
+    void run(() => client.mutate('late.say', args, seen)).then((ok) => {
+      if (!ok) return
+      sent()
+      setDone(`Noted: ${first}, ${lateLine({ ...args, arrivedAt: null })}.`)
+    })
   }
   // With the booking and the day, so a record this device noted under its own id before it heard theirs is still found.
   const there = (l: LateNote) => {
@@ -183,17 +193,17 @@ function LateFields({ call, offer, day, said, inJob }: { call: CallView; offer: 
         <div>
           {LATE_BY.map((b) => (
             <label key={b}>
-              <input type="radio" name={`late-by-${offer.id}`} checked={by === b} onChange={() => setBy(b)} />
+              <input type="radio" name={`late-by-${offer.id}`} checked={by === b} onChange={() => set({ by: b })} />
               {LATE_BY_LABELS[b]}
             </label>
           ))}
         </div>
       </fieldset>
       <label>
-        Or the time they'll be there <input type="time" value={at} onChange={(e) => setAt(e.target.value)} />
+        Or the time they'll be there <input type="time" value={at} onChange={(e) => set({ at: e.target.value })} />
       </label>
       <label>
-        Note, if you like <input value={note} maxLength={LATE_NOTE_LENGTH} onChange={(e) => setNote(e.target.value)} placeholder="e.g. traffic on the M50" />
+        Note, if you like <input value={note} maxLength={LATE_NOTE_LENGTH} onChange={(e) => set({ note: e.target.value })} placeholder="e.g. traffic on the M50" />
       </label>
       <Refusal error={error} className="wide" />
       {/* Read out as it changes, as it's there from the form's opening. */}

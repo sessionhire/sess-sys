@@ -17,6 +17,7 @@ import {
 } from '@sh/shared'
 import { useMemo, useState, type FormEvent } from 'react'
 import { Confirm, Refusal, useAct } from '../act.tsx'
+import { useBoxes } from '../boxes.ts'
 import { plain, wordsOf } from '../crew/People.tsx'
 import { Empty } from '../Empty.tsx'
 import { Fold, ShowAll } from '../Fold.tsx'
@@ -329,15 +330,19 @@ const blankContact = (): Contact => ({ name: '', role: '', email: null, phone: n
 
 function EditSupplier({ view, s, onDone }: { view: View; s: SupplierView; onDone: () => void }) {
   const r = s.record
-  const [f, setF] = useState({
-    name: s.name,
-    contacts: r?.contacts.length ? r.contacts : [blankContact()],
-    address: r?.address ?? '',
-    website: r?.website ?? '',
-    hires: r?.hires ?? '',
-    notes: r?.notes ?? '',
-    notice: r?.noticeDays == null ? '' : String(r.noticeDays),
-  })
+  const { f, setF, overtaken, seen } = useBoxes(
+    'supplier.upsert',
+    {
+      name: s.name,
+      contacts: r?.contacts.length ? r.contacts : [blankContact()],
+      address: r?.address ?? '',
+      website: r?.website ?? '',
+      hires: r?.hires ?? '',
+      notes: r?.notes ?? '',
+      notice: r?.noticeDays == null ? '' : String(r.noticeDays),
+    },
+    { as: { notice: 'noticeDays' } },
+  )
   const { run, error, refuse } = useAct()
   const setContact = (i: number, changes: Partial<Contact>) =>
     setF((was) => ({ ...was, contacts: was.contacts.map((x, j) => (j === i ? { ...x, ...changes } : x)) }))
@@ -355,6 +360,8 @@ function EditSupplier({ view, s, onDone }: { view: View; s: SupplierView; onDone
     const contacts = f.contacts
       .filter((x) => x.name.trim())
       .map((x) => ({ name: x.name.trim(), role: x.role.trim(), email: x.email?.trim() || null, phone: x.phone?.trim() || null }))
+    const theirs = overtaken()
+    if (theirs) return refuse(theirs)
     const id = r?.id ?? newId()
     const renamed = supplierKey(name) !== s.key || !r
     void run(() =>
@@ -368,7 +375,7 @@ function EditSupplier({ view, s, onDone }: { view: View; s: SupplierView; onDone
         notes: f.notes.trim(),
         noticeDays: notice,
         ...(r ? {} : { from: s.name }),
-      }),
+      }, seen),
     ).then((ok) => {
       if (!ok) return
       onDone()

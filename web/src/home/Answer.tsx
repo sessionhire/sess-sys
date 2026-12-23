@@ -1,6 +1,7 @@
 import { dayLabel, firstName, type PersonView, type TaskView, type View } from '@sh/shared'
 import { useState } from 'react'
 import { Refusal, useAct } from '../act.tsx'
+import { useBoxes } from '../boxes.ts'
 import { Pending } from '../StatusPill.tsx'
 import { client } from '../sync.ts'
 
@@ -12,18 +13,21 @@ import { client } from '../sync.ts'
  * it the next time mail comes on the thread, so it isn't asked twice.
  */
 export function AnswerBox({ task, me, onSaved, onCancel }: { task: TaskView; me: PersonView | undefined; onSaved?: () => void; onCancel?: () => void }) {
-  const [answer, setAnswer] = useState(task.answer ?? '')
+  const { f, set, overtaken, seen } = useBoxes('task.answer', { answer: task.answer ?? '' })
+  const { answer } = f
   const { run, error, refuse } = useAct()
   const save = () => {
     if (!answer.trim()) return refuse('Write what the client said. If it no longer needs asking, tick it off instead.')
-    void run(() => client.mutate('task.answer', { id: task.id, answer, by: me?.id ?? null })).then((ok) => ok && onSaved?.())
+    const theirs = overtaken()
+    if (theirs) return refuse(theirs)
+    void run(() => client.mutate('task.answer', { id: task.id, answer, by: me?.id ?? null }, seen)).then((ok) => ok && onSaved?.())
   }
   // Not a form of its own: on a job's page it sits inside the quote's form, and a form can't hold another.
   return (
     <div className="answer-box" role="group" aria-label={`Answer: ${task.title}`}>
       <label>
         The answer
-        <textarea value={answer} onChange={(e) => setAnswer(e.target.value)} rows={2} maxLength={2000} placeholder="What the client said" />
+        <textarea value={answer} onChange={(e) => set({ answer: e.target.value })} rows={2} maxLength={2000} placeholder="What the client said" />
       </label>
       <p className="hint">Kept with the job, and Claude reads it when the next email comes.</p>
       <div className="actions">

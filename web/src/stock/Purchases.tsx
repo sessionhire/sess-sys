@@ -17,6 +17,7 @@ import {
 } from '@sh/shared'
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
 import { Confirm, Refusal, useAct } from '../act.tsx'
+import { useBoxes } from '../boxes.ts'
 import { Empty } from '../Empty.tsx'
 import { Fold, ShowAll } from '../Fold.tsx'
 import { Heading } from '../Icon.tsx'
@@ -207,14 +208,16 @@ function Vote({ r }: { r: PurchaseView }) {
 /** What to buy, how many, a link and the department: the same form for asking and for changing it. */
 function AskForm({ r, onDone }: { r?: PurchaseView; onDone?: () => void }) {
   const access = useAccess()
-  const [f, setF] = useState({ title: r?.title ?? '', details: r?.details ?? '', link: r?.link ?? '', department: r?.department ?? '' })
+  const { f, setF, overtaken, seen } = useBoxes('purchase.update', { title: r?.title ?? '', details: r?.details ?? '', link: r?.link ?? '', department: r?.department ?? '' })
   const [asked, setAsked] = useState('')
-  const { run, error } = useAct()
+  const { run, error, refuse } = useAct()
   const save = (e: FormEvent) => {
     e.preventDefault()
+    const theirs = overtaken()
+    if (theirs) return refuse(theirs)
     const fields = { title: f.title, details: f.details, link: f.link, department: f.department || null }
     if (r) {
-      void run(() => client.mutate('purchase.update', { id: r.id, ...fields })).then((ok) => ok && onDone?.())
+      void run(() => client.mutate('purchase.update', { id: r.id, ...fields }, seen)).then((ok) => ok && onDone?.())
       return
     }
     const id = newId()
@@ -366,15 +369,10 @@ function About({ r }: { r: PurchaseView }) {
 /** Where it's at, and the office's notes on it: said by whoever changes stock, read by everyone. */
 function WhereItsAt({ r }: { r: PurchaseView }) {
   const access = useAccess()
-  const [status, setStatus] = useState<PurchaseStatus>(r.status)
-  const [notes, setNotes] = useState(r.notes)
-  const { run, error } = useAct()
+  const { f, set, overtaken, seen, sent } = useBoxes('purchase.status', { status: r.status, notes: r.notes }, { says: { status: (s) => `“${PURCHASE_STATUS_LABELS[s]}”` } })
+  const { status, notes } = f
+  const { run, error, refuse } = useAct()
   const [saved, setSaved] = useState(false)
-  // Changed elsewhere, or once synced: the form follows, unless something has been typed here.
-  useEffect(() => {
-    setStatus(r.status)
-    setNotes(r.notes)
-  }, [r.status, r.notes])
   if (!access.can('stock'))
     return r.notes ? (
       <section className="card" aria-label="Where it's at">
@@ -386,7 +384,13 @@ function WhereItsAt({ r }: { r: PurchaseView }) {
   const save = (e: FormEvent) => {
     e.preventDefault()
     setSaved(false)
-    void run(() => client.mutate('purchase.status', { id: r.id, status, notes })).then((ok) => ok && setSaved(true))
+    const theirs = overtaken()
+    if (theirs) return refuse(theirs)
+    void run(() => client.mutate('purchase.status', { id: r.id, status, notes }, seen)).then((ok) => {
+      if (!ok) return
+      sent()
+      setSaved(true)
+    })
   }
   return (
     <section className="card" aria-labelledby="buy-at">
@@ -398,7 +402,7 @@ function WhereItsAt({ r }: { r: PurchaseView }) {
           <legend>Status</legend>
           {PURCHASE_STATUSES.map((s) => (
             <label className="tick" key={s}>
-              <input type="radio" name="status" value={s} checked={status === s} onChange={() => setStatus(s)} />
+              <input type="radio" name="status" value={s} checked={status === s} onChange={() => set({ status: s })} />
               <span>
                 <b>{PURCHASE_STATUS_LABELS[s]}</b> <span className="hint">{PURCHASE_STATUS_LINES[s]}</span>
               </span>
@@ -407,7 +411,7 @@ function WhereItsAt({ r }: { r: PurchaseView }) {
         </fieldset>
         <label className="wide">
           Notes
-          <textarea rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="e.g. Ordered from Thomann, due Friday" />
+          <textarea rows={3} value={notes} onChange={(e) => set({ notes: e.target.value })} placeholder="e.g. Ordered from Thomann, due Friday" />
         </label>
         <Refusal error={error} className="wide" />
         {saved && !changed && !error && (

@@ -44,7 +44,7 @@ export function IdentityCard({ person }: { person: PersonView }) {
       {loaded.state === 'gone' && <Refusal error={loaded.error} />}
       {shown && editing ? (
         shown.full || !shown.kept || !seesFull ? (
-          <IdentityForm person={person} was={seesFull ? shown.details : NONE} afresh={!seesFull && shown.kept} onDone={done} onCancel={() => (setEditing(false), setFull(false))} />
+          <IdentityForm person={person} was={seesFull ? shown.details : NONE} changedAt={shown.changedAt ?? null} afresh={!seesFull && shown.kept} onDone={done} onCancel={done} />
         ) : (
           <p className="hint">Asking the server…</p>
         )
@@ -84,9 +84,12 @@ export function IdentityCard({ person }: { person: PersonView }) {
   )
 }
 
-function IdentityForm({ person, was, afresh, onDone, onCancel }: { person: PersonView; was: IdentityDetails; afresh?: boolean; onDone: () => void; onCancel: () => void }) {
+function IdentityForm(p: { person: PersonView; was: IdentityDetails; changedAt: string | null; afresh?: boolean; onDone: () => void; onCancel: () => void }) {
+  const { person, was, afresh, onDone, onCancel } = p
   const id = useId()
   const [f, setF] = useState<IdentityDetails>({ ...was, dateOfBirth: was.dateOfBirth ? dateOfBirthShown(was.dateOfBirth) : '' })
+  // When they had last changed as this opened, as for their payment details (ADR 0304).
+  const [changedAt, setChangedAt] = useState(p.changedAt)
   const [errors, setErrors] = useState<Partial<Record<IdentityField, string>>>({})
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -99,7 +102,7 @@ function IdentityForm({ person, was, afresh, onDone, onCancel }: { person: Perso
       const res = await fetch(`${base}/api/people/${encodeURIComponent(person.id)}/identity`, {
         method: 'PUT',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(f),
+        body: JSON.stringify({ ...f, was: changedAt }),
         cache: 'no-store',
         signal: AbortSignal.timeout(15_000),
       })
@@ -108,6 +111,7 @@ function IdentityForm({ person, was, afresh, onDone, onCancel }: { person: Perso
       if (!res.ok) {
         setErrors(body.errors ?? {})
         setError(body.errors ? '' : (body.error ?? `The server answered ${res.status}.`))
+        if (res.status === 409) setChangedAt(body.changedAt ?? null)
         return
       }
       onDone()

@@ -19,6 +19,7 @@ import {
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import { act, Confirm, Refusal, useAct } from '../act.tsx'
+import { useBoxes } from '../boxes.ts'
 import { useAccess } from '../role.ts'
 import { Pending } from '../StatusPill.tsx'
 import { client } from '../sync.ts'
@@ -402,7 +403,10 @@ const howMany = (n: number, name: string) => (n === 0 ? `none of ${name}` : `${n
  */
 export function CountRow({ s, w, children, onSaid }: { s: StockView; w: WarehouseView; children: ReactNode; onSaid: (text: string) => void }) {
   const [mode, setMode] = useState<'count' | 'move' | undefined>()
-  const [qty, setQty] = useState('')
+  // Counting again starts at what's kept, and says so if that changes meanwhile; how many to move starts empty.
+  const count = useBoxes('stock.set', { qty: String(s.qty) })
+  const [moving, setMoving] = useState('')
+  const qty = mode === 'count' ? count.f.qty : moving
   const [to, setTo] = useState('')
   const { run, error, refuse } = useAct()
   const { ask, question, asking } = useNewPlace(w)
@@ -412,7 +416,8 @@ export function CountRow({ s, w, children, onSaid }: { s: StockView; w: Warehous
   const open = (next: 'count' | 'move') => {
     refuse('')
     onSaid('')
-    setQty(next === 'count' ? String(s.qty) : '')
+    count.reset()
+    setMoving('')
     setMode(mode === next ? undefined : next)
   }
   const submit = (e: FormEvent) => {
@@ -420,8 +425,10 @@ export function CountRow({ s, w, children, onSaid }: { s: StockView; w: Warehous
     const n = Number(qty)
     if (!Number.isInteger(n) || n < 0 || n > MAX_QTY) return refuse('A whole number, please.')
     if (mode === 'count') {
+      const theirs = count.overtaken()
+      if (theirs) return refuse(theirs)
       const at = atLabel(s, w)
-      void run(() => client.mutate('stock.set', { modelId: s.modelId, placeId: s.placeId, caseId: s.caseId, qty: n })).then((ok) => {
+      void run(() => client.mutate('stock.set', { modelId: s.modelId, placeId: s.placeId, caseId: s.caseId, qty: n }, count.seen)).then((ok) => {
         if (!ok) return
         setMode(undefined)
         onSaid(`Counted ${howMany(n, shownName(s.model) ?? 'kit')} ${at}.`)
@@ -474,7 +481,7 @@ export function CountRow({ s, w, children, onSaid }: { s: StockView; w: Warehous
         <form className="detail grid-form" onSubmit={submit}>
           <label className={mode === 'count' ? 'wide' : undefined}>
             {mode === 'count' ? `How many ${name} are there now` : 'How many'}
-            <input type="number" inputMode="numeric" min={0} max={MAX_QTY} value={qty} onChange={(e) => setQty(e.target.value)} required disabled={asking} />
+            <input type="number" inputMode="numeric" min={0} max={MAX_QTY} value={qty} onChange={(e) => (mode === 'count' ? count.set({ qty: e.target.value }) : setMoving(e.target.value))} required disabled={asking} />
           </label>
           {mode === 'move' && (
             <label>

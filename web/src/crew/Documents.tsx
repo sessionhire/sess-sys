@@ -27,6 +27,7 @@ import {
 } from '@sh/shared'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Confirm, Refusal, useAct } from '../act.tsx'
+import { useBoxes } from '../boxes.ts'
 import { markSignedOut } from '../auth.ts'
 import { Fold } from '../Fold.tsx'
 import { useAccess } from '../role.ts'
@@ -88,11 +89,11 @@ export async function refusal(res: Response): Promise<Error> {
  * Checked here first by the same rules as the server's, its size and its
  * first bytes, so a refusal is said in place with nothing sent.
  */
-async function sendFile(details: DocumentDetails, file: File) {
+async function sendFile(details: DocumentDetails, file: File, seen: number) {
   if (file.size > MAX_FILE_BYTES) throw new Error(FILE_TOO_BIG)
   const found = fileTypeOf(new Uint8Array(await file.slice(0, FILE_HEAD_BYTES).arrayBuffer()))
   if ('refused' in found) throw new Error(found.refused)
-  const q = new URLSearchParams({ client: client.clientId, personId: details.personId, kind: details.kind, title: details.title, expires: details.expires ?? '' })
+  const q = new URLSearchParams({ client: client.clientId, personId: details.personId, kind: details.kind, title: details.title, expires: details.expires ?? '', seen: String(seen) })
   let res: Response
   try {
     res = await fetch(`${base}/api/documents/${encodeURIComponent(details.id)}/file?${q}`, {
@@ -231,7 +232,9 @@ function DocumentForm({ person, doc, onDone }: { person: PersonView; doc?: Docum
     return cert ? (person.certificates[cert]?.expires ?? '') : ''
   }
   const blank = { kind: 'insurance' as DocumentKind, title: DOCUMENT_TITLES.insurance, expires: '' }
-  const [f, setF] = useState(doc ? { kind: doc.kind, title: doc.title, expires: doc.runsOut ?? '' } : blank)
+  const { f, setF, overtaken, seen, reset } = useBoxes('document.save', doc ? { kind: doc.kind, title: doc.title, expires: doc.runsOut ?? '' } : blank, {
+    says: { kind: (k) => DOCUMENT_KIND_LABELS[k] },
+  })
   const [file, setFile] = useState<File | null>(null)
   const [busy, setBusy] = useState(false)
   const late = useLate(busy)
@@ -250,13 +253,15 @@ function DocumentForm({ person, doc, onDone }: { person: PersonView; doc?: Docum
     e.preventDefault()
     const parsed = documentDetails.safeParse({ id: doc?.id ?? newId(), personId: person.id, kind: f.kind, title: f.title.trim(), expires: f.expires || null })
     if (!parsed.success) return refuse(parsed.error.issues[0]?.message ?? 'Check the details and try again.')
+    const theirs = overtaken()
+    if (theirs) return refuse(theirs)
     setBusy(true)
-    const taken = await run(() => (file ? sendFile(parsed.data, file) : client.mutate('document.save', parsed.data)))
+    const taken = await run(() => (file ? sendFile(parsed.data, file, seen) : client.mutate('document.save', parsed.data, seen)))
     setBusy(false)
     if (!taken) return
     if (doc) return onDone?.()
     setAdded(parsed.data.title)
-    setF(blank)
+    reset()
     setFile(null)
     if (picker.current) picker.current.value = ''
   }
@@ -309,14 +314,20 @@ function DocumentForm({ person, doc, onDone }: { person: PersonView; doc?: Docum
  * certificate's card it says what checking it does to the certificate.
  */
 export function DocumentToCheck({ doc }: { doc: DocumentView }) {
-  const { run, error } = useAct()
-  const [expires, setExpires] = useState(doc.expires ?? '')
+  const { run, error, refuse } = useAct()
+  const { f, set, overtaken, seen } = useBoxes('document.check', { expires: doc.expires ?? '' })
+  const { expires } = f
   const [wrong, setWrong] = useState(false)
   const cert = certificateOf(doc.kind)
   const name = doc.person?.name ?? 'Someone'
   const what = titleInSentence(doc.title)
   // Checking it is crew's (audit finding 9): anyone else can open it, and the rest isn't drawn.
   const mayCheck = useAccess().can('crew')
+  const check = () => {
+    const theirs = overtaken()
+    if (theirs) return refuse(theirs)
+    void run(() => client.mutate('document.check', { id: doc.id, expires: expires || null }, seen))
+  }
   return (
     <div className="row doc-check">
       <div>
@@ -340,11 +351,11 @@ export function DocumentToCheck({ doc }: { doc: DocumentView }) {
         {mayCheck && (
           <>
             <label className="field">
-              Runs out <input type="date" value={expires} onChange={(e) => setExpires(e.target.value)} aria-label={`Runs out: the ${what} ${name} sent`} />
+              Runs out <input type="date" value={expires} onChange={(e) => set({ expires: e.target.value })} aria-label={`Runs out: the ${what} ${name} sent`} />
             </label>
             {/* Plain like Open and Not right beside it, not the red fill, which is for the one next thing (UX sweep, 6 November 2026, move 1).
                 Not quiet: with no edge among edged buttons, the past-tense word read as the answer's state rather than as something to press. */}
-            <button type="button" onClick={() => void run(() => client.mutate('document.check', { id: doc.id, expires: expires || null }))} aria-label={`Checked: the ${what} ${name} sent`}>
+            <button type="button" onClick={check} aria-label={`Checked: the ${what} ${name} sent`}>
               Checked
             </button>
           </>

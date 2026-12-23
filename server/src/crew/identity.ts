@@ -4,7 +4,7 @@ import type { Db, Queryable } from '../db.ts'
 import { describeDevice } from '../devices.ts'
 import { IDENTITY_DETAILS_ACTION, IDENTITY_SEEN_ACTION } from '../history-words.ts'
 import { serverChange } from '../kernel.ts'
-import { IDENTITY_BOUND, openRecordWithKeys, sealRecord, type PaymentKeys } from './payment.ts'
+import { changedSince, ChangedSince, IDENTITY_BOUND, openRecordWithKeys, sealRecord, type PaymentKeys } from './payment.ts'
 import { getPerson } from './store.ts'
 
 /**
@@ -73,9 +73,15 @@ export function registerIdentityRoutes(app: FastifyInstance, db: Db, opts: { key
     const gone = !hasIdentityDetails(read.details)
     if (gone && req.role && req.role !== 'director') return reply.code(403).send({ error: 'Only a director can take these off.' })
     const by = req.user?.name ?? 'The office'
-    await serverChange(db, { name: IDENTITY_DETAILS_ACTION, args: { personId, ...(gone ? { gone: true } : {}) }, userId: req.user?.id, device: describeDevice(req.headers['user-agent']) }, (ctx) =>
-      keepIdentity(ctx.tx, personId, gone ? null : sealIdentity(key, read.details), by)
-    )
+    try {
+      await serverChange(db, { name: IDENTITY_DETAILS_ACTION, args: { personId, ...(gone ? { gone: true } : {}) }, userId: req.user?.id, device: describeDevice(req.headers['user-agent']) }, async (ctx) => {
+        await changedSince(ctx.tx, 'identity_details', personId, body.was)
+        await keepIdentity(ctx.tx, personId, gone ? null : sealIdentity(key, read.details), by)
+      })
+    } catch (err) {
+      if (err instanceof ChangedSince) return reply.code(409).send({ error: err.message, changedAt: err.changedAt })
+      throw err
+    }
     if (gone) return { kept: false, details: NO_IDENTITY_DETAILS, full: false }
     return { kept: true, details: maskIdentityDetails(read.details), full: false, changedAt: new Date().toISOString(), changedBy: by }
   })

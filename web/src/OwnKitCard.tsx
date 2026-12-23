@@ -1,6 +1,7 @@
 import type { MoneyView } from '@sh/shared'
-import { useState, type FormEvent } from 'react'
+import type { FormEvent } from 'react'
 import { Refusal, useAct } from './act.tsx'
+import { useBoxes } from './boxes.ts'
 import { Pending } from './StatusPill.tsx'
 import { client } from './sync.ts'
 
@@ -13,21 +14,17 @@ import { client } from './sync.ts'
  * quote of our own kit never reads 100% without saying why.
  */
 export function OwnKitCard({ money }: { money: MoneyView }) {
-  const saved = money.quoting.ownKitCostPct == null ? '' : String(money.quoting.ownKitCostPct)
-  const [typed, setTyped] = useState(saved)
-  const [was, setWas] = useState(saved)
-  // Another device's change is followed, unless someone is part way through typing here.
-  if (was !== saved) {
-    setWas(saved)
-    if (typed === was) setTyped(saved)
-  }
+  const { f, set, overtaken, seen, sent } = useBoxes('quoting.ownKit', { costPct: money.quoting.ownKitCostPct == null ? '' : String(money.quoting.ownKitCostPct) })
+  const typed = f.costPct
   const { run, error, refuse } = useAct()
   const save = (e: FormEvent) => {
     e.preventDefault()
     const t = typed.trim().replace(/%$/, '').trim()
     const pct = t ? Number(t) : null
     if (pct !== null && !(Number.isInteger(pct) && pct >= 0 && pct <= 90)) return refuse('What own kit costs to run is a whole percentage from 0 to 90.')
-    void run(() => client.mutate('quoting.ownKit', { costPct: pct }))
+    const theirs = overtaken()
+    if (theirs) return refuse(theirs)
+    void run(() => client.mutate('quoting.ownKit', { costPct: pct }, seen)).then((ok) => ok && sent())
   }
   return (
     <section className="card office" aria-labelledby="own-kit-title">
@@ -40,7 +37,7 @@ export function OwnKitCard({ money }: { money: MoneyView }) {
         <label>
           Own kit costs to run{' '}
           <span className="with-unit">
-            <input inputMode="numeric" value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="Not set" aria-describedby="own-kit-hint" />%
+            <input inputMode="numeric" value={typed} onChange={(e) => set({ costPct: e.target.value })} placeholder="Not set" aria-describedby="own-kit-hint" />%
           </span>
           <small id="own-kit-hint">Of what it's charged at, before VAT. A line typed with its own cost keeps it.</small>
         </label>

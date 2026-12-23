@@ -1,6 +1,6 @@
 import { WHATSAPP_TEST_MAX, type OfficeView, type WhatsAppMode, type WhatsAppStatus } from '@sh/shared'
-import { useEffect, useState } from 'react'
 import { Refusal, useAct } from './act.tsx'
+import { useBoxes } from './boxes.ts'
 import { getJson, useAsked } from './jobs/rms.ts'
 import { Pending } from './StatusPill.tsx'
 import { client } from './sync.ts'
@@ -24,18 +24,21 @@ const NAME_WAITING: Record<string, string> = {
 }
 
 export function WhatsAppCard({ office }: { office: OfficeView }) {
-  const { run, error } = useAct()
+  const { run, error, refuse } = useAct()
   const status = useAsked(true, 'whatsapp', () => getJson<WhatsAppStatus>('/api/whatsapp'))
   const s = status.state === 'ready' ? status.data : undefined
-  const [numbers, setNumbers] = useState(office.whatsappTestTo.join('\n'))
-  // What the server holds comes back as typed; another device's change shows here too, unless this one is mid-edit.
   const saved = office.whatsappTestTo.join('\n')
-  useEffect(() => setNumbers(saved), [saved])
+  const { f, set, overtaken, seen, sent } = useBoxes('whatsapp.use', { testTo: saved })
+  const numbers = f.testTo
   const listed = numbers
     .split(/[\n,;]+/)
     .map((n) => n.trim())
     .filter(Boolean)
-  const save = (mode: WhatsAppMode, testTo = listed) => void run(() => client.mutate('whatsapp.use', { mode, testTo }))
+  const save = (mode: WhatsAppMode, testTo = listed) => {
+    const theirs = overtaken()
+    if (theirs) return refuse(theirs)
+    void run(() => client.mutate('whatsapp.use', { mode, testTo }, seen)).then((ok) => ok && sent())
+  }
   const notSetUp = !!s && !s.configured
   return (
     <section className="card" aria-label="WhatsApp">
@@ -78,7 +81,7 @@ export function WhatsAppCard({ office }: { office: OfficeView }) {
             Up to {WHATSAPP_TEST_MAX} mobiles, one a line, with the country code. Each one must be a person in Crew with that mobile, and gets their offers
             on WhatsApp while this is on “Only to the numbers below”.
           </small>
-          <textarea id="whatsapp-test" aria-describedby="whatsapp-test-hint" rows={3} value={numbers} onChange={(e) => setNumbers(e.target.value)} placeholder="+353 87 123 4567" />
+          <textarea id="whatsapp-test" aria-describedby="whatsapp-test-hint" rows={3} value={numbers} onChange={(e) => set({ testTo: e.target.value })} placeholder="+353 87 123 4567" />
         </div>
         <button disabled={numbers === saved}>Save the numbers</button>
       </form>

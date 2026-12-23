@@ -72,6 +72,7 @@ import {
 } from '@sh/shared'
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Confirm, reasonOf, Refusal, useAct } from '../act.tsx'
+import { useBoxes } from '../boxes.ts'
 import { forgetPicksWaiting, offerFormId, picksWaiting, setOfferPicks } from './offerPicks.ts'
 import { refuseField, settleRefusals, wholeIn } from '../required.ts'
 import { Fold } from '../Fold.tsx'
@@ -573,8 +574,7 @@ function EditCall({
   const offAhead = offNow.filter((d) => d >= today)
   // A rate this device isn't sent stays the office's to change (ADR 0046).
   const seesRates = useSeesRates() && !call.rateHidden
-  const [department, setDepartment] = useState<string | null>(departmentOf(call))
-  const [f, setF] = useState({
+  const { f, setF, overtaken, seen } = useBoxes('call.update', {
     project: call.project,
     phase: call.phase,
     venue: call.venue,
@@ -588,13 +588,15 @@ function EditCall({
     rate: call.dayRateCents === null ? '' : euroText(call.dayRateCents),
     details: call.details,
     replyBy: call.replyBy ?? '',
-  })
-  // What the call needs (ADR 0028): kept apart, as it's ticks rather than text.
-  const [needs, setNeeds] = useState(needsOf(call))
-  const [need, setNeed] = useState(gradeNeededOf(call))
+    department: departmentOf(call),
+    // What the call needs (ADR 0028): its certificates, and a grade.
+    needs: needsOf(call),
+    need: gradeNeededOf(call),
+  }, { as: { rate: 'dayRateCents', needs: 'needsCertificates', need: 'gradeNeeded' } })
   const readsGrades = useReadsGrades(view.crew)
   const { run, error, refuse } = useAct()
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value })
+  const { department, needs, need } = f
   const booked = Math.max(0, ...call.days.map((d) => call.heldByDay[d] ?? 0))
   const agreed = call.offers.filter((o) => o.status === 'accepted' || o.status === 'countered' || o.status === 'confirmed').length
   const rate = parseEuro(f.rate)
@@ -635,8 +637,10 @@ function EditCall({
       if (f.phase.trim() !== call.phase) changes.phase = f.phase.trim()
       if (f.venue.trim() !== call.venue) changes.venue = f.venue.trim()
     }
+    const theirs = overtaken()
+    if (theirs) return refuse(theirs)
     if (Object.keys(changes).length === 1) return onDone()
-    void run(() => client.mutate('call.update', changes)).then((ok) => {
+    void run(() => client.mutate('call.update', changes, seen)).then((ok) => {
       if (!ok) return
       onDone()
       const after = afterChange(call, changes)
@@ -717,15 +721,15 @@ function EditCall({
       ) : (
         <p className="hint">The office sets the rate: your role doesn't see crew rates.</p>
       )}
-      <DepartmentField view={view} value={department} onChange={setDepartment} />
+      <DepartmentField view={view} value={department} onChange={(department) => setF((now) => ({ ...now, department }))} />
       <label className="wide">
         Reply by <input type="date" name="replyBy" value={f.replyBy} onChange={set('replyBy')} />
       </label>
       <label className="wide">
         Details for crew <textarea rows={2} value={f.details} onChange={set('details')} placeholder="Travel, food, parking, dress" />
       </label>
-      {readsGrades && <GradeNeededField role={f.role} value={need} onChange={setNeed} crew={view.crew} />}
-      <NeedsField value={needs} onChange={setNeeds} />
+      {readsGrades && <GradeNeededField role={f.role} value={need} onChange={(need) => setF((now) => ({ ...now, need }))} crew={view.crew} />}
+      <NeedsField value={needs} onChange={(needs) => setF((now) => ({ ...now, needs }))} />
       {needs.some((k) => !needsOf(call).includes(k)) && agreed + call.offers.filter((o) => o.status === 'offered').length > 0 && (
         <p className="hint wide">Nobody already on it is taken off: anyone without it is warned about on the call's line.</p>
       )}

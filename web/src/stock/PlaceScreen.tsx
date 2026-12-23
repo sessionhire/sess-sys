@@ -1,6 +1,7 @@
 import { dayLabel, plural, type AssetView, type PlaceView, type View, type WarehouseView, nameWithLength, shownName } from '@sh/shared'
 import { useState, type FormEvent } from 'react'
 import { Confirm, Refusal, useAct } from '../act.tsx'
+import { useBoxes } from '../boxes.ts'
 import { Empty } from '../Empty.tsx'
 import { Page } from '../jobs/common.tsx'
 import { useAccess } from '../role.ts'
@@ -46,7 +47,7 @@ export function PlaceScreen({ view, id, bare }: { view: View; id: string; bare?:
 function Summary({ p, w }: { p: PlaceView; w: WarehouseView }) {
   const [editing, setEditing] = useState(false)
   const [removing, setRemoving] = useState(false)
-  const [f, setF] = useState({ name: p.name, notes: p.notes })
+  const { f, setF, overtaken, seen, reset } = useBoxes('place.upsert', { name: p.name, notes: p.notes })
   const { run, error, refuse } = useAct()
   // Changing places is stock's (audit finding 9): a role without it reads them.
   const mayChange = useAccess().can('stock')
@@ -58,7 +59,9 @@ function Summary({ p, w }: { p: PlaceView; w: WarehouseView }) {
     const taken = w.places.find((x) => x.id !== p.id && x.name.trim().toLowerCase() === name.toLowerCase())
     if (taken) return refuse(`There's already a place called ${taken.name}.`)
     if (name === p.name && f.notes.trim() === p.notes) return setEditing(false)
-    void run(() => client.mutate('place.upsert', { id: p.id, name, notes: f.notes.trim() })).then((ok) => ok && setEditing(false))
+    const theirs = overtaken()
+    if (theirs) return refuse(theirs)
+    void run(() => client.mutate('place.upsert', { id: p.id, name, notes: f.notes.trim() }, seen)).then((ok) => ok && setEditing(false))
   }
   const remove = () => {
     setRemoving(false)
@@ -103,7 +106,7 @@ function Summary({ p, w }: { p: PlaceView; w: WarehouseView }) {
         <>
           <Refusal error={error} />
           <div className="actions">
-            <button type="button" onClick={() => (setF({ name: p.name, notes: p.notes }), setEditing(true))}>
+            <button type="button" onClick={() => (reset(), setEditing(true))}>
               Change details
             </button>
             {empty && (

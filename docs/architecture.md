@@ -205,8 +205,11 @@ for patch sheets. **Not built:** notes are plain text on their record. A
 change carries how far its device had read (`seen`), and a field someone
 else changed since, that this person changed too, refuses the whole change
 as a conflict, keeping what they typed to copy
-([ADR 0049](adr/0049-holding-up-at-real-size.md)); nothing merges two
-people's words.
+([ADR 0049](adr/0049-holding-up-at-real-size.md)). A form left open follows
+the record in every box nobody has typed in, and says so before saving over
+one somebody else has changed
+([ADR 0304](adr/0304-two-people-in-one-form-dont-undo-each-other.md)).
+Nothing merges two people's words.
 
 ### Build or buy the sync layer
 

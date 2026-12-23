@@ -1,8 +1,15 @@
 import { DAY_CHOICES, eachWords, minutesWords, MOST_TASK_MINUTES, TIME_KINDS, usualMinutes, type OfficeView, type PersonView, type PickLearnt, type TaskTimes, type WorkDay } from '@sh/shared'
 import { useState, type FormEvent } from 'react'
 import { Refusal, useAct } from './act.tsx'
+import { useBoxes } from './boxes.ts'
 import { Pending } from './StatusPill.tsx'
 import { client } from './sync.ts'
+
+/** The boxes as they're said when somebody else changed one too: each kind of work has its own. */
+const IN_WORDS = {
+  as: Object.fromEntries(TIME_KINDS.map((k) => [k.key, `time for “${k.label}”`])),
+  says: Object.fromEntries(TIME_KINDS.map((k) => [k.key, (v: string) => `${v} min`])),
+}
 
 /**
  * How long tasks usually take (ADR 0288), for the office: one time for each
@@ -13,21 +20,21 @@ import { client } from './sync.ts'
  * kept; the rest follow the app's own.
  */
 export function TaskTimesCard({ office, learnt }: { office: OfficeView; learnt?: PickLearnt }) {
-  const [editing, setEditing] = useState<Record<string, string> | null>(null)
+  const [editing, setEditing] = useState(false)
   const { run, error, refuse } = useAct()
   const times = office.taskTimes
-  const start = () => setEditing(Object.fromEntries(TIME_KINDS.map((k) => [k.key, String(usualMinutes(times, k.key))])))
+  const { f, set, overtaken, seen, reset } = useBoxes<Record<string, string>>('todo.times', Object.fromEntries(TIME_KINDS.map((k) => [k.key, String(usualMinutes(times, k.key))])), IN_WORDS)
   const save = (e: FormEvent) => {
     e.preventDefault()
-    if (!editing) return
     const changed: TaskTimes = {}
     for (const k of TIME_KINDS) {
-      const typed = Number((editing[k.key] ?? '').trim())
+      const typed = Number((f[k.key] ?? '').trim())
       if (!Number.isInteger(typed) || typed < 1 || typed > MOST_TASK_MINUTES) return refuse(`${k.label}: a whole number of minutes, from 1 to ${MOST_TASK_MINUTES}.`)
       if (typed !== k.minutes) changed[k.key] = typed
     }
-    setEditing(null)
-    void run(() => client.mutate('todo.times', { times: changed }))
+    const theirs = overtaken()
+    if (theirs) return refuse(theirs)
+    void run(() => client.mutate('todo.times', { times: changed }, seen)).then((ok) => ok && setEditing(false))
   }
   // What picks have really taken (ADR 0291), from the times items were scanned out. The office takes it or leaves it.
   const pick = TIME_KINDS.find((k) => k.key === 'step.prep')!
@@ -56,7 +63,7 @@ export function TaskTimesCard({ office, learnt }: { office: OfficeView; learnt?:
                 <label>
                   <span>{k.label}</span>
                   <span className="task-time-field">
-                    <input inputMode="numeric" value={editing[k.key] ?? ''} onChange={(e) => setEditing({ ...editing, [k.key]: e.target.value })} required aria-label={`${k.label}, minutes${'each' in k ? ` ${eachWords(k.each)}` : ''}`} />
+                    <input inputMode="numeric" value={f[k.key] ?? ''} onChange={(e) => set({ [k.key]: e.target.value })} required aria-label={`${k.label}, minutes${'each' in k ? ` ${eachWords(k.each)}` : ''}`} />
                     <small>min{'each' in k ? ` ${eachWords(k.each)}` : ''}</small>
                   </span>
                 </label>
@@ -67,10 +74,10 @@ export function TaskTimesCard({ office, learnt }: { office: OfficeView; learnt?:
             <button type="submit" className="primary">
               Save times
             </button>
-            <button type="button" className="link" onClick={() => setEditing(Object.fromEntries(TIME_KINDS.map((k) => [k.key, String(k.minutes)])))}>
+            <button type="button" className="link" onClick={() => set(Object.fromEntries(TIME_KINDS.map((k) => [k.key, String(k.minutes)])))}>
               Reset to usual times
             </button>
-            <button type="button" className="link quiet" onClick={() => setEditing(null)}>
+            <button type="button" className="link quiet" onClick={() => setEditing(false)}>
               Cancel
             </button>
           </div>
@@ -87,7 +94,7 @@ export function TaskTimesCard({ office, learnt }: { office: OfficeView; learnt?:
               </li>
             ))}
           </ul>
-          <button type="button" onClick={start}>
+          <button type="button" onClick={() => (reset(), setEditing(true))}>
             Change times
           </button>
           <div className="task-times-learnt" role="group" aria-label="What picks have taken">

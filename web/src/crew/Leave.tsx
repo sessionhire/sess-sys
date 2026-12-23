@@ -31,6 +31,7 @@ import {
 import { useEffect, useState, type FormEvent } from 'react'
 import { refuseField, wholeIn } from '../required.ts'
 import { Confirm, Refusal, useAct } from '../act.tsx'
+import { useBoxes } from '../boxes.ts'
 import { useAuth } from '../auth.ts'
 import { Empty } from '../Empty.tsx'
 import { Top } from '../jobs/common.tsx'
@@ -681,12 +682,7 @@ function Allowances({ view, me, year }: { view: View; me: PersonView; year: numb
 function AllowanceRow({ person, year, view, me, fixed, byAnother }: { person: PersonView; year: number; view: View; me: PersonView; fixed: boolean; byAnother: boolean }) {
   const set = view.leave.allowance(person.id, year)
   const b = view.leave.balance(person.id, year)
-  const [f, setF] = useState({ days: String(b.allowance), carried: String(b.carriedOver) })
-  // The row follows what's saved, such as when it syncs, unless this device is mid-edit.
-  const [touched, setTouched] = useState(false)
-  useEffect(() => {
-    if (!touched) setF({ days: String(b.allowance), carried: String(b.carriedOver) })
-  }, [b.allowance, b.carriedOver, touched])
+  const { f, set: put, touched, overtaken, seen, sent } = useBoxes('leave.allowance', { days: String(b.allowance), carried: String(b.carriedOver) }, { as: { carried: 'carriedOver' } })
   const { run, error, refuse } = useAct()
   const save = (e: FormEvent) => {
     e.preventDefault()
@@ -695,9 +691,11 @@ function AllowanceRow({ person, year, view, me, fixed, byAnother }: { person: Pe
     // A blanked field would read as nothing and wipe the year, so it's turned down here in the schema's own words.
     if (!isWhole(f.days)) return refuse('The allowance is a whole number from 0 to 366.')
     if (!isWhole(f.carried)) return refuse('Carried over is a whole number from 0 to 366.')
+    const theirs = overtaken()
+    if (theirs) return refuse(theirs)
     void run(() =>
-      client.mutate('leave.allowance', { personId: person.id, year, days: Number(f.days), carriedOver: Number(f.carried), note: set?.note ?? '', by: me.id })
-    ).then((ok) => ok && setTouched(false))
+      client.mutate('leave.allowance', { personId: person.id, year, days: Number(f.days), carriedOver: Number(f.carried), note: set?.note ?? '', by: me.id }, seen)
+    ).then((ok) => ok && sent())
   }
   return (
     <form className="row allowance-row" onSubmit={save} aria-label={`${person.name}'s allowance`}>
@@ -715,11 +713,11 @@ function AllowanceRow({ person, year, view, me, fixed, byAnother }: { person: Pe
         <div className="actions">
           <label className="field">
             Days
-            <input type="number" min={0} max={366} value={f.days} disabled={fixed} onChange={(e) => (setTouched(true), setF({ ...f, days: e.target.value }))} />
+            <input type="number" min={0} max={366} value={f.days} disabled={fixed} onChange={(e) => put({ days: e.target.value })} />
           </label>
           <label className="field">
             Carried over
-            <input type="number" min={0} max={366} value={f.carried} disabled={fixed} onChange={(e) => (setTouched(true), setF({ ...f, carried: e.target.value }))} />
+            <input type="number" min={0} max={366} value={f.carried} disabled={fixed} onChange={(e) => put({ carried: e.target.value })} />
           </label>
           {!fixed && (
             <button type="submit">

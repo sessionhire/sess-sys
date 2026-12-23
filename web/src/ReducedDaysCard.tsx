@@ -1,6 +1,7 @@
 import { DEFAULT_REDUCED_DAY_PCT, reducedDayPct, type MoneyView } from '@sh/shared'
-import { useState, type FormEvent } from 'react'
+import type { FormEvent } from 'react'
 import { Refusal, useAct } from './act.tsx'
+import { useBoxes } from './boxes.ts'
 import { Pending } from './StatusPill.tsx'
 import { client } from './sync.ts'
 
@@ -9,20 +10,16 @@ import { client } from './sync.ts'
  * crew on a Travel or Warehouse phase is paid, and charged on the quote. Half until it's changed.
  */
 export function ReducedDaysCard({ money }: { money: MoneyView }) {
-  const saved = String(reducedDayPct(money.quoting))
-  const [typed, setTyped] = useState(saved)
-  const [was, setWas] = useState(saved)
-  // Another device's change is followed, unless someone is part way through typing here.
-  if (was !== saved) {
-    setWas(saved)
-    if (typed === was) setTyped(saved)
-  }
+  const { f, set, overtaken, seen, sent } = useBoxes('quoting.reducedDays', { pct: String(reducedDayPct(money.quoting)) })
+  const typed = f.pct
   const { run, error, refuse } = useAct()
   const save = (e: FormEvent) => {
     e.preventDefault()
     const pct = Number(typed.trim().replace(/%$/, '').trim())
     if (!(Number.isInteger(pct) && pct >= 10 && pct <= 100)) return refuse('A travel or warehouse day is a whole percentage of the day rate from 10 to 100, such as 50.')
-    void run(() => client.mutate('quoting.reducedDays', { pct }))
+    const theirs = overtaken()
+    if (theirs) return refuse(theirs)
+    void run(() => client.mutate('quoting.reducedDays', { pct }, seen)).then((ok) => ok && sent())
   }
   return (
     <section className="card office" aria-labelledby="reduced-days-title">
@@ -36,7 +33,7 @@ export function ReducedDaysCard({ money }: { money: MoneyView }) {
         <label>
           Paid and charged at{' '}
           <span className="with-unit">
-            <input inputMode="numeric" value={typed} onChange={(e) => setTyped(e.target.value)} aria-describedby="reduced-days-hint" />%
+            <input inputMode="numeric" value={typed} onChange={(e) => set({ pct: e.target.value })} aria-describedby="reduced-days-hint" />%
           </span>
           <small id="reduced-days-hint">Of the day rate. {DEFAULT_REDUCED_DAY_PCT}% is half, as it starts.</small>
         </label>
