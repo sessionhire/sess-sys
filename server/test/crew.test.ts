@@ -1,3 +1,4 @@
+import { IN_APP_SCRIPT } from '../src/crew/in-app.ts'
 import { addDays, dayLabel, daysLabel, feedCodeFor, feedPath, irishToday, MemoryStorage, newId, SyncClient, type CommandInput, type CommandName, type CrewCall, type HistoryPage, type MutationResult, type Offer, type Person } from '@sh/shared'
 import { CELEBRATE_SCRIPT, EGG_SCRIPT, TEXT_SIZE_SCRIPT } from '../src/crew/page.ts'
 import type { FastifyInstance } from 'fastify'
@@ -144,9 +145,11 @@ describe('freelancer link', () => {
     expect(page.body).toContain('Stradbally Hall')
     expect(page.body).toContain('€250 a day')
     expect(page.body).toContain('Waiting on you')
-    // The script is the Copy button beside the calendar address, the hidden game behind their name (ADR 0232) and the
-    // reading of an iPhone's text size (ADR 0242); everything else works without any.
-    expect(page.body.match(/<script/g)).toHaveLength(3)
+    // The script is the Copy button beside the calendar address, the hidden game behind their name (ADR 0232), the
+    // reading of an iPhone's text size (ADR 0242) and what the page needs inside the phone apps (ADR 0315); everything
+    // else works without any.
+    expect(page.body.match(/<script/g)).toHaveLength(4)
+    expect(page.body).toContain(`<script>${IN_APP_SCRIPT}</script>`)
     expect(page.body).toContain(`<script>${EGG_SCRIPT}</script>`)
     expect(page.body).toContain(`<script>${TEXT_SIZE_SCRIPT}</script>`)
     // The page asks for the phone's own text size, and its status bar is the page's ground in light and in dark.
