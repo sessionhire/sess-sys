@@ -125,7 +125,7 @@ export function YouScreen() {
         <h2>This device</h2>
         <KeptLine />
         {/* The app's version, which a person can name, rather than a change number, which they can't (audit, 5 November 2026, finding 97). */}
-        <p className="hint">
+        <p className="hint" data-egg-taps="run">
           Device {client.clientId.slice(-6)} · version {APP_VERSION} · {waiting === 0 ? 'nothing waiting to sync' : `${waiting} waiting to sync`}
         </p>
         {/* What a new version changed, for everyone, not only those with Admin (finding 80), and what the company keeps on them. */}
@@ -310,7 +310,7 @@ function ThemeCard() {
   const { theme } = useTheme()
   return (
     <section className="card">
-      <h2>Dark or light</h2>
+      <h2 data-egg-hold="drive">Dark or light</h2>
       <div className="choices" role="radiogroup" aria-label="Dark or light">
         {THEMES.map((t) => (
           <label key={t.theme} className="signal">
