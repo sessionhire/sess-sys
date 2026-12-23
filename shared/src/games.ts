@@ -45,7 +45,7 @@ export const GAMES: readonly GameInfo[] = [
       'Drag from the instrument to its channel on the stage box, or tap one then the other.',
       'A wrong patch costs 3 seconds. So does a peek. Each round adds a channel.',
     ],
-    keys: 'Touch or mouse only.',
+    keys: 'A channel’s number patches the instrument, up and down arrows choose it, 0 peeks.',
     ranks: [100, 220, 380],
   },
   {
@@ -115,9 +115,9 @@ export const GAMES: readonly GameInfo[] = [
     how: [
       'Tap lengths on the rack to build across the gap. Tap a piece again to take it back.',
       'Hit the span exactly. Using the fewest pieces possible scores 30 more.',
-      'Each span adds 6 seconds. Later spans need more pieces.',
+      'Each span adds 6 seconds, then fewer as you go. Later spans need more pieces.',
     ],
-    keys: 'Touch or mouse only.',
+    keys: 'Keys 1 to 9 for the lengths on the rack, Backspace takes the last one off.',
     ranks: [100, 220, 380],
   },
   {
@@ -153,7 +153,7 @@ export const GAMES: readonly GameInfo[] = [
       'All channels in the green scores double. Any channel out drains the mix.',
       'You start with two channels. Bass and drums join in.',
     ],
-    keys: 'Touch or mouse only. Two fingers work.',
+    keys: 'Two fingers work. Keys 1 to 4 choose a fader, up and down arrows move it.',
     ranks: [200, 500, 900],
   },
 ]
