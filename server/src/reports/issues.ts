@@ -4,7 +4,7 @@ import { REPORT_SETTLED_ACTION } from '../history-words.ts'
 import { serverChange } from '../kernel.ts'
 
 /**
- * Each bug and idea as an issue on GitHub (ADR 0320), where the app is built, so moving the issue moves the report and its
+ * Each bug and idea as an issue on GitHub (ADR 0322), where the app is built, so moving the issue moves the report and its
  * sender reads it on their page. The repository is public: an issue says only which of the two it is and where in the app to
  * read it. Never who sent it, what they wrote, what they were on or a screenshot.
  */

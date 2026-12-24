@@ -1,4 +1,4 @@
-# ADR 0320: Where a bug or an idea is at, tracked on GitHub
+# ADR 0322: Where a bug or an idea is at, tracked on GitHub
 
 - **Status:** accepted
 - **Date:** 24 December 2026

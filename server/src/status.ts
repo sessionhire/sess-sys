@@ -82,7 +82,7 @@ export interface StatusSources {
   mailbox?: Mailbox
   /** Offers on WhatsApp (ADR 0125); a test without it has no WhatsApp check. */
   whatsapp?: WhatsApp
-  /** Bugs and ideas as issues on GitHub (ADR 0320). */
+  /** Bugs and ideas as issues on GitHub (ADR 0322). */
   issues?: ReportIssues
   fuel: FuelLookup
   outside: OutsideLooks

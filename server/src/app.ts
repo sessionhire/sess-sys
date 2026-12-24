@@ -235,7 +235,7 @@ export interface AppOptions {
   report?: typeof reportError
   /** The key trackers' reports must carry (ADR 0107, TRACKERS_KEY). Without it, no report is taken. */
   trackersKey?: string
-  /** Bugs and ideas as issues on GitHub (ADR 0320), with a key that may write them. Without it, none are opened. */
+  /** Bugs and ideas as issues on GitHub (ADR 0322), with a key that may write them. Without it, none are opened. */
   issues?: IssuesOptions
   /** Admin › Status's looks outside the server (ADR 0093): the map search and GitHub. Without them, those two say so. */
   outside?: OutsideLooks
@@ -276,7 +276,7 @@ declare module 'fastify' {
     quoteWatch: QuoteWatch
     /** Sends offers on WhatsApp as they're made (ADR 0125); the caller starts its once-a-minute look. */
     whatsappSender: WhatsAppSender
-    /** Bugs and ideas kept in step with their issues on GitHub (ADR 0320); the caller starts it. */
+    /** Bugs and ideas kept in step with their issues on GitHub (ADR 0322); the caller starts it. */
     reportIssues: ReportIssues
     /** Emails people who applied once taken on or turned down (ADR 0193); the caller starts its once-a-minute look. */
     applicantEmails: ApplicantEmails

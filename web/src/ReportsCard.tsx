@@ -11,7 +11,7 @@ import { StatusPill } from './StatusPill.tsx'
 
 /**
  * Admin › Reports (ADR 0317): the bugs and ideas about the app that freelancers sent from their own page, those still going
- * first. Where each is at (ADR 0320) is said on the sender's page in the same words.
+ * first. Where each is at (ADR 0322) is said on the sender's page in the same words.
  */
 type Show = 'going' | 'over'
 const SHOWS: Record<Show, string> = { going: 'Open', over: 'Settled' }

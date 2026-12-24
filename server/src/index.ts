@@ -72,7 +72,7 @@ async function main() {
     claude: claudeConfig(),
     // Offers on WhatsApp (ADR 0125): Meta's Cloud API, straight to Meta. Without WHATSAPP_TOKEN and WHATSAPP_PHONE_NUMBER_ID, Admin says it isn't set up.
     whatsapp: whatsappConfig(),
-    // Bugs and ideas as issues on GitHub (ADR 0320): the live app only, as each issue is one anyone can see.
+    // Bugs and ideas as issues on GitHub (ADR 0322): the live app only, as each issue is one anyone can see.
     issues: { token: process.env.GITHUB_ISSUES_TOKEN?.trim() || undefined, appUrl: process.env.PUBLIC_URL?.replace(/\/$/, '') },
     // Trackers' reports (ADR 0107) come in only with this key, which Digital Matter's connector sends.
     trackersKey: process.env.TRACKERS_KEY?.trim() || undefined,

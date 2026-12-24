@@ -32,8 +32,8 @@ export const CHANGELOG: readonly Release[] = [
     date: '2026-12-24',
     title: 'Where each bug and idea is at',
     what: 'Under Admin › Reports, say where each bug or idea is at: Sent, Looking into it, Being built, Live or Not doing. Whoever sent it reads the same words on their own page, with the day it moved, and a line near the foot of it says when something they sent has moved. Each can also be tracked on GitHub, where the app is built, once a key is set in Railway: moving it in either place moves it in both, and a fix says Live once the app has been updated. Anyone can read what’s on GitHub, so it never says who sent something or what they wrote, and screenshots never go there.',
-    prs: [0],
-    adrs: [320, 317],
+    prs: [686],
+    adrs: [322, 317],
   },
   {
     version: '1.401.0',

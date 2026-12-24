@@ -14,7 +14,7 @@ export type ReportKind = (typeof REPORT_KINDS)[number]
 export const REPORT_KIND_ASKS: Record<ReportKind, string> = { bug: "Something isn't working", idea: 'I have an idea' }
 export const REPORT_KIND_LABELS: Record<ReportKind, string> = { bug: 'Bug', idea: 'Idea' }
 
-/** Where one is at (ADR 0320), in the order it goes. Whoever sent it sees the same words on their page. */
+/** Where one is at (ADR 0322), in the order it goes. Whoever sent it sees the same words on their page. */
 export const REPORT_STATES = ['open', 'looking', 'building', 'done', 'no'] as const
 export type ReportState = (typeof REPORT_STATES)[number]
 export const REPORT_STATE_LABELS: Record<ReportState, string> = { open: 'Sent', looking: 'Looking into it', building: 'Being built', done: 'Live', no: 'Not doing' }
@@ -56,7 +56,7 @@ export interface AppReports {
     from: { id: string; name: string } | null
     /** What they sent it on: "Safari on iPhone". */
     device: string | null
-    /** Its issue on GitHub (ADR 0320), once there is one. */
+    /** Its issue on GitHub (ADR 0322), once there is one. */
     issue: { number: number; url: string } | null
   })[]
 }

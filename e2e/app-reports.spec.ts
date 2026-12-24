@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 
-/** A freelancer reports a bug and sends an idea from their own page, and the office read them (ADR 0317), with their screenshots (ADR 0319), and says where each is at (ADR 0320). */
+/** A freelancer reports a bug and sends an idea from their own page, and the office read them (ADR 0317), with their screenshots (ADR 0319), and says where each is at (ADR 0322). */
 for (const [size, viewport] of [
   ['phone', { width: 390, height: 844 }],
   ['desk', { width: 1280, height: 900 }],
@@ -55,7 +55,7 @@ for (const [size, viewport] of [
     await expect(viewer.getByRole('img')).toHaveJSProperty('naturalWidth', 300)
     await page.keyboard.press('Escape')
     await expect(viewer).toHaveCount(0)
-    // Where it's at, said by the office and read by whoever sent it (ADR 0320).
+    // Where it's at, said by the office and read by whoever sent it (ADR 0322).
     const at = bug.getByLabel('Where it’s at')
     await at.selectOption('Being built')
     await expect(page.getByRole('region', { name: 'Notifications' }).getByText('Bug: being built')).toBeVisible()

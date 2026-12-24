@@ -202,7 +202,7 @@ export interface PageData {
   ownCalendar?: OwnCalendar
   /** How many requests on the purchase list are still to decide or to buy (ADR 0108); absent, the way to it isn't drawn. */
   purchases?: number
-  /** Where the bugs and ideas they sent are at (ADR 0320), by how many. */
+  /** Where the bugs and ideas they sent are at (ADR 0322), by how many. */
   reportNews?: Partial<Record<ReportState, number>>
   /**
    * Crew invites are on (ADR 0009) and they have an email address: a day they're offered also comes as a Google

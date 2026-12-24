@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { FROM_THE_APP, type Issue } from '../src/reports/issues.ts'
 import { IPHONE, server, staff, WINDOWS } from './people.ts'
 
-/** Bugs and ideas as issues on GitHub (ADR 0320), with GitHub stood in for. */
+/** Bugs and ideas as issues on GitHub (ADR 0322), with GitHub stood in for. */
 
 const PERSON = { phone: null, skills: [], dayRateCents: null, notes: '', email: null, kind: 'freelancer' as const }
 const HOUR = 60 * 60_000

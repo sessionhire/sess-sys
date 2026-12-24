@@ -31,7 +31,7 @@ const MIGRATIONS: string[] = [
   );
   CREATE INDEX IF NOT EXISTS app_report_shots_report ON app_report_shots (report_id);
   `,
-  // Where each is at, in five steps rather than three (ADR 0320), and when it last moved; and its issue on GitHub.
+  // Where each is at, in five steps rather than three (ADR 0322), and when it last moved; and its issue on GitHub.
   `
   ALTER TABLE app_reports DROP CONSTRAINT IF EXISTS app_reports_state_check;
   ALTER TABLE app_reports ADD CONSTRAINT app_reports_state_check CHECK (state IN ('open', 'looking', 'building', 'done', 'no'));
