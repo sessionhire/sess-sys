@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.397.0',
+    date: '2026-12-24',
+    title: "The hidden games are on freelancers' own pages too",
+    what: "A freelancer's own page now hides all sixteen games, where it hid two. They play without signing in to the app, and Back goes to their page. As ever, nothing says where they are, and everything on the page does what it did.",
+    prs: [677],
+    adrs: [316, 232],
+  },
+  {
     version: '1.396.2',
     date: '2026-12-24',
     title: 'Freelancers who sign in are no longer told to keep a link to themselves',

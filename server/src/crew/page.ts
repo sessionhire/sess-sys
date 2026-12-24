@@ -2,7 +2,7 @@ import { APPLICANT_LEVEL, LOGO_SVG, DIAL_CODES, phoneShown, splitPhone, dayLabel
 import { addDays, bookingLine, FACT_GAP, glanceParts, leaveLabel, nextBooking, nextDayOf, soonestFirst, wholeFact, type BookingOf, type GlancePart, type LeaveRequest } from '@sh/shared'
 import { LATE_BY, LATE_BY_LABELS, LATE_NOTE_LENGTH, lateDayWord, lateLine, needsLabel, needsOf, officeContact, telHref, type OfficeDetails, type RunningLate } from '@sh/shared'
 import { driveFacts, driveTitle, type Drive } from '@sh/shared'
-import { dsColor, dsSize, dsSpace, dsText, newId, ownColours, sparks, type PaymentDetails, type PaymentField } from '@sh/shared'
+import { dsColor, dsSize, dsSpace, dsText, newId, ownColours, sparks, type GameId, type PaymentDetails, type PaymentField } from '@sh/shared'
 import { FONT_FACES, FONT_STACK } from './fonts.ts'
 import { OWN_PAGE_TOKEN } from '../http.ts'
 import { busyByDay, ENDED_WORDS, HOLD_WORDS, isNews, LEAVE_WORDS, OFFER_WORDS_TO_YOU, type OwnCalendar, type SinceYes } from '@sh/shared'
@@ -646,7 +646,7 @@ function details(d: PageData): string {
   // The way to write it is a hint under the label, read with the field, rather than words after it.
   return `<section class="me">
     <details id="details"${mine ? ' open' : ''}>
-      <summary><h2>Your details</h2></summary>
+      <summary${taps('mix')}><h2>Your details</h2></summary>
       ${mine && !wrong ? flash(mine) : ''}
       <form method="post" action="${d.base}/details#${REFUSED}">
         <p class="small">You're down as <b>${h(d.person.name)}</b>${d.person.email ? `, with the email <b>${h(d.person.email)}</b>` : ''}. Ask the office to change your name or email; your number you can fix here.</p>
@@ -777,26 +777,46 @@ function earlierLine(j: PageData['jobs'][number], how: string, today: string): s
   return `<li>${h(call.project)}${call.phase ? ` (${h(call.phase)})` : ''} · ${h(call.role)} · ${h(daysLabel(days, today))} <small>${h(how)}</small></li>`
 }
 
+/** The marks a hidden game is behind on this page, as attributes of the thing itself. */
+const taps = (game: GameId) => ` data-egg-taps="${game}"`
+const held = (game: GameId) => ` data-egg-hold="${game}"`
+
 /**
- * The freelancer's own page hides one of the games (ADR 0232): their name in the greeting, pressed five times within
- * two and a half seconds, opens Follow spot in the app, which plays it without a sign-in; the line under it opens Get to
- * the gig the same way (ADR 0313). Nothing on the page says so.
+ * The freelancer's own page hides all sixteen games (ADR 0232, 0316): each behind something every freelancer's page has,
+ * marked as the app marks its own (web/src/games/secrets.ts), by five presses within two and a half seconds or a hold of a
+ * second and a half. It opens in the app, which plays it without a sign-in. The press that opens one doesn't also open or
+ * shut the part it's on, and nothing on the page says so.
  * Named by its hash in the page's policy (app.ts), so it is kept exactly as it is here.
  */
 export const EGG_SCRIPT = `
     (function () {
-      function hide(where, game) {
-        var el = document.querySelector(where), at = []
+      var on = function (what, fn) { document.addEventListener(what, fn, true) }
+      var marked = function (e, how) { return e.target.closest ? e.target.closest('[data-egg-' + how + ']') : null }
+      var play = function (el, how) { location.href = '/#play/' + encodeURIComponent(el.getAttribute('data-egg-' + how)) }
+      var last, at = [], timer, x = 0, y = 0, opened = false
+      on('click', function (e) {
+        if (opened) { opened = false; e.preventDefault(); return }
+        var el = marked(e, 'taps'), now = Date.now()
+        at = el && el === last ? at.filter(function (t) { return now - t < 2500 }) : []
+        last = el
         if (!el) return
-        el.addEventListener('click', function () {
-          var now = Date.now()
-          at = at.filter(function (t) { return now - t < 2500 })
-          at.push(now)
-          if (at.length >= 5) { at = []; location.href = '/#play/' + game }
-        })
-      }
-      hide('header.top h1', 'spot')
-      hide('header.top small', 'gig')
+        at.push(now)
+        if (at.length >= 5) { at = []; e.preventDefault(); play(el, 'taps') }
+      })
+      var drop = function () { clearTimeout(timer); timer = 0 }
+      on('pointerdown', function (e) {
+        drop()
+        opened = false
+        var el = marked(e, 'hold')
+        if (!el || e.button !== 0) return
+        x = e.clientX
+        y = e.clientY
+        timer = setTimeout(function () { timer = 0; opened = true; play(el, 'hold') }, 1500)
+      })
+      on('pointermove', function (e) { if (timer && Math.abs(e.clientX - x) + Math.abs(e.clientY - y) > 12) drop() })
+      on('pointerup', drop)
+      on('pointercancel', drop)
+      on('contextmenu', function (e) { if ((timer || opened) && marked(e, 'hold')) e.preventDefault() })
     })()
     `
 
@@ -826,7 +846,7 @@ export const COPY_SCRIPT = `
  */
 function feedBlock(feed: string): string {
   // Set up once, so folded to a line (UX sweep, 6 November 2026, move 6b): the address is needed the day it's added, not on every visit.
-  return `<details class="later feed-fold"><summary><b>Your calendar feed</b><span class="line">Your bookings in your own calendar app</span></summary><div class="feed">
+  return `<details class="later feed-fold"><summary${taps('patch')}><b>Your calendar feed</b><span class="line">Your bookings in your own calendar app</span></summary><div class="feed">
       <p class="small">Put your bookings in your calendar, kept up to date. It shows your bookings and what each pays, so share it only with people you'd tell that to. If our Google Calendar invites already reach you, you don't need it as well.</p>
       <label>Calendar address <input id="feed" readonly value="${h(feed)}"></label>
       <div class="feed-buttons"><a class="button" href="${h(feed.replace(/^https?:/, 'webcal:'))}">Subscribe</a><button type="button" class="copy" hidden>Copy address</button></div>
@@ -869,7 +889,7 @@ function ownCalendarBlock(d: PageData): string {
   const promise = 'We keep only the times you\'re busy: never what, where or who with. Nothing is ever added to your calendar, and Session Hire bookings in it aren\'t counted.'
   // Set-once prose folded to its state (UX sweep, 6 November 2026, move 6b), open on its own when there's news in it.
   const fold = (state: string, open: boolean) =>
-    `<section id="calendar" class="me"><details${open || mine || typed ? ' open' : ''}><summary><h2>Let us see when you're busy</h2> <span class="line">${h(state)}</span></summary>`
+    `<section id="calendar" class="me"><details${open || mine || typed ? ' open' : ''}><summary${taps('hilo')}><h2>Let us see when you're busy</h2> <span class="line">${h(state)}</span></summary>`
   if (!cal)
     return `${fold('Not shared', false)}
     ${mine && !wrong ? flash(mine) : ''}
@@ -1049,7 +1069,7 @@ function awayLine(d: PageData, u: Unavailability, booked: PageData['jobs'], said
 /** A freelancer's days they can't work, marked and taken off here, with the form to add more. */
 function awayBlock(d: PageData, booked: PageData['jobs']): string {
   return `<section id="away">
-    <h2>Days you can't work</h2>
+    <h2${taps('drive')}>Days you can't work</h2>
     ${d.flash?.section === 'away' && !d.flash.field ? flash(d.flash) : ''}
     ${
       d.away.length
@@ -1079,7 +1099,7 @@ function leaveBlock(d: PageData, leave: readonly LeaveRequest[], booked: PageDat
     ...d.away.filter((u) => u.source !== 'leave' && u.end >= d.today).map((u) => ({ start: u.start, html: awayLine(d, u, booked, ['Days off', u.note].filter(Boolean).join(' · ')) })),
   ].sort((a, b) => a.start.localeCompare(b.start))
   return `<section id="away">
-    <h2>Leave</h2>
+    <h2${taps('drive')}>Leave</h2>
     ${d.flash?.section === 'away' && !d.flash.field ? flash(d.flash) : ''}
     ${rows.length ? `<ul class="away leave">${rows.map((r) => r.html).join('')}</ul>` : '<p class="empty">No leave coming up.</p>'}
     <a class="sheet-link" href="${h(new URL('/#crew/leave', d.base).href)}">Ask for leave in the app ›</a>
@@ -1110,7 +1130,7 @@ function purchasesBlock(base: string, open: number): string {
 /** Kit in the warehouse that isn't on the stock list yet (ADR 0203): photographed and added from the link. */
 function addProductsBlock(base: string): string {
   return `<section id="add-products">
-    <h2>Kit not on the stock list</h2>
+    <h2${taps('forklift')}${held('van')}>Kit not on the stock list</h2>
     <a class="sheet-link" href="${base}/add">Add products ›</a>
     <p class="small">Photograph it and Claude fills in what it is, for you to check and add.</p>
   </section>`
@@ -1119,7 +1139,7 @@ function addProductsBlock(base: string): string {
 /** The way to help with kit on site (ADR 0248): its set-up notes, its manual and what fixed it before, from the number on its label. */
 function helpBlock(base: string): string {
   return `<section id="help">
-    <h2>Help with kit</h2>
+    <h2${taps('run')}${held('wrap')}>Help with kit</h2>
     <a class="sheet-link" href="${base}/help">Look it up ›</a>
     <p class="small">Set-up notes, the manual and what fixed it before, from the number on its label.</p>
   </section>`
@@ -1128,7 +1148,7 @@ function helpBlock(base: string): string {
 /** The way to report broken or missing kit (audit, 5 November 2026, finding 75), as their role allows. */
 function brokenBlock(base: string): string {
   return `<section id="broken">
-    <h2>Broken or missing kit</h2>
+    <h2${taps('truss')}>Broken or missing kit</h2>
     <a class="sheet-link" href="${base}/broken">Tell the warehouse ›</a>
     <p class="small">So it's checked before it goes out again.</p>
   </section>`
@@ -1181,7 +1201,7 @@ ${STATUS_BAR}
 <body>
 ${d.demo ? `<p class="demo-bar" role="note"><span>Seeing it as <b>a freelancer</b>: ${h(d.person.name)}'s own page</span><a href="/#preview">Choose someone else</a></p>` : ''}
 <main>
-  <header class="top"><span class="mark">${LOGO_SVG}</span><div><b>Session Hire</b><h1>Hi ${h(first)}</h1><small>This page is just for you.</small></div></header>
+  <header class="top"><span class="mark"${taps('focus')}>${LOGO_SVG}</span><div><b>Session Hire</b><h1${taps('spot')}>Hi ${h(first)}</h1><small${taps('gig')}>This page is just for you.</small></div></header>
   ${officeBlock(d.office)}
   ${d.flash && !inCard ? flash(d.flash) : ''}
   ${newHere(d, waiting, booked)}
@@ -1191,7 +1211,7 @@ ${d.demo ? `<p class="demo-bar" role="note"><span>Seeing it as <b>a freelancer</
   ${onTheDay(d)}
 
   <section id="offers">
-    <h2>Offers waiting on you</h2>
+    <h2${taps('ringout')}>Offers waiting on you</h2>
     ${waiting.length ? `${endedNote(endedWaiting)}${offers(d, waiting)}` : ''}
     ${waiting.some((j) => d.invites?.offers.has(j.offer.id)) ? invitesNote(d) : ''}
     ${endedOffers(d, endedWaiting)}
@@ -1201,7 +1221,7 @@ ${d.demo ? `<p class="demo-bar" role="note"><span>Seeing it as <b>a freelancer</
   ${sinceYes(d, booked, ending)}
 
   <section id="bookings">
-    <h2>Your bookings</h2>
+    <h2${taps('loadout')}${held('backin')}>Your bookings</h2>
     ${bookings(d, booked, ending)}
     ${drives(d)}
     ${booked.length || d.drives?.length ? '' : '<p class="empty">No upcoming bookings.</p>'}
@@ -1359,6 +1379,7 @@ a{color:inherit;text-decoration-color:var(--accent);text-underline-offset:2px}
 .mark{height:40px;aspect-ratio:764/501;color:var(--accent);flex:none}.mark svg{display:block;width:100%;height:100%}
 h2{font-size:${sized(dsText.touch.caption.size)};text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:0 0 8px}
 section{display:grid;gap:12px}
+[data-egg-taps],[data-egg-hold]{touch-action:manipulation;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 .offer{background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--line);border-radius:12px;padding:16px;display:grid;gap:12px}
 .offer.offered{border-left-color:var(--accent)}.offer.confirmed{border-left-color:var(--ink)}.offer.accepted,.offer.countered{border-left-color:var(--warn)}
 .office{margin:0;font-size:${sized(dsText.touch.body.size)};color:var(--muted)}.office a{font-weight:600;white-space:nowrap}
