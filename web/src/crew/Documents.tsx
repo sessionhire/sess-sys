@@ -23,12 +23,14 @@ import {
   type DocumentKind,
   type DocumentStorage,
   type DocumentView,
+  type FileType,
   type PersonView,
 } from '@sh/shared'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Confirm, Refusal, useAct } from '../act.tsx'
 import { useBoxes } from '../boxes.ts'
 import { markSignedOut } from '../auth.ts'
+import { DocumentViewer } from '../DocumentViewer.tsx'
 import { Fold } from '../Fold.tsx'
 import { useAccess } from '../role.ts'
 import { ask } from '../server.ts'
@@ -36,7 +38,6 @@ import { Pending } from '../StatusPill.tsx'
 import { client } from '../sync.ts'
 import { useToday, useView } from '../view.ts'
 import { useLate } from '../useLate.ts'
-import { DocumentViewer } from './DocumentViewer.tsx'
 
 /**
  * A person's documents on the Crew tab (ADR 0029): on their card, each
@@ -110,17 +111,22 @@ async function sendFile(details: DocumentDetails, file: File, seen: number) {
   if (!res.ok) throw await refusal(res)
 }
 
-/** A document's file, from the server, named for whose and what it is. */
-async function fileOf(doc: DocumentView): Promise<File> {
-  if (!doc.file) throw new Error("There's no file for this document yet.")
+/** A kept file, from the server: a person's document's, or a venue's, client's, job's or item's. */
+export async function fetchKept(from: 'documents' | 'attachments' | 'item-certificates', id: string): Promise<Blob> {
   let res: Response
   try {
-    res = await fetch(`${base}/api/documents/${encodeURIComponent(doc.id)}/file`, { cache: 'no-store', signal: AbortSignal.timeout(60_000) })
+    res = await fetch(`${base}/api/${from}/${encodeURIComponent(id)}/file`, { cache: 'no-store', signal: AbortSignal.timeout(60_000) })
   } catch {
     throw new Error("Couldn't reach the server. A file opens with signal: try again when you have it.")
   }
   if (!res.ok) throw await refusal(res)
-  return new File([await res.blob()], documentFileName(doc.person?.name ?? '', doc.title, doc.file.type), { type: FILE_TYPES[doc.file.type].mime })
+  return res.blob()
+}
+
+/** The same as a file, named for whose and what it is. */
+export async function keptFile(from: 'documents' | 'attachments' | 'item-certificates', doc: { id: string; title: string; file: { type: FileType } | null }, whose: string): Promise<File> {
+  if (!doc.file) throw new Error("There's no file for this document yet.")
+  return new File([await fetchKept(from, doc.id)], documentFileName(whose, doc.title, doc.file.type), { type: FILE_TYPES[doc.file.type].mime })
 }
 
 /** "Runs out Fri 23 Oct 2026", "Ran out …", or "No expiry", in the tone the certificates use. */
@@ -204,7 +210,7 @@ function DocumentLine({ doc, onChange }: { doc: DocumentView; onChange?: () => v
           </button>
         )}
       </div>
-      {open && <DocumentViewer doc={doc} when={when.text} load={() => fileOf(doc)} onClose={() => setOpen(false)} />}
+      {open && <DocumentViewer of={name} title={doc.title} about={[when.text, doc.file && fileLabel(doc.file)]} load={() => keptFile('documents', doc, name)} onClose={() => setOpen(false)} />}
       {removing && (
         <Confirm
           question={`Remove ${name}'s ${titleInSentence(doc.title)}?${doc.file ? ' Its file is deleted too.' : ''}`}
@@ -371,7 +377,7 @@ export function DocumentToCheck({ doc }: { doc: DocumentView }) {
           </button>
         )}
       </div>
-      {open && <DocumentViewer doc={doc} when={saysRunsOut} load={() => fileOf(doc)} onClose={() => setOpen(false)} />}
+      {open && <DocumentViewer of={name} title={doc.title} about={[saysRunsOut, doc.file && fileLabel(doc.file)]} load={() => keptFile('documents', doc, name)} onClose={() => setOpen(false)} />}
       {wrong && mayCheck && (
         <Confirm
           question={`Remove the ${what} ${name} sent? Its file is deleted, and they aren't told: ask them for the right one yourself.`}

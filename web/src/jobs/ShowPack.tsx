@@ -18,7 +18,7 @@ import { Heading } from '../Icon.tsx'
 import { useLate } from '../useLate.ts'
 import { useAccess } from '../role.ts'
 import { appVersion } from '../version.ts'
-import { fetchFile } from './Attachments.tsx'
+import { fetchKept } from '../crew/Documents.tsx'
 import { sheetInput } from './SheetScreen.tsx'
 
 /**
@@ -130,7 +130,7 @@ export function ShowPackCard({ view, job, phase }: { view: View; job: JobView; p
 async function plansFor(view: View, phases: readonly PhaseView[]) {
   const venues = new Map(phases.flatMap((p) => (p.venue ? [[p.venue.id, p.venue.name] as const] : [])))
   const docs = [...venues].flatMap(([id, venue]) => view.attachments.of('venue', id).flatMap((d) => (d.kind === PLAN_3D && d.file ? [{ id: d.id, venue }] : [])))
-  const got = await Promise.all(docs.map(async ({ id, venue }) => ({ venue, text: await fetchFile(id).then((b) => b.text(), () => undefined) })))
+  const got = await Promise.all(docs.map(async ({ id, venue }) => ({ venue, text: await fetchKept('attachments', id).then((b) => b.text(), () => undefined) })))
   return {
     plans: got.flatMap(({ venue, text }) => (text === undefined ? [] : [{ venue, text }])),
     missed: [...new Set(got.filter((g) => g.text === undefined).map((g) => g.venue))],

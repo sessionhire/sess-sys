@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { PDF } from './pdf.ts'
 
 /**
  * Certificates on items end to end (ADR 0094), at phone size: chain motors
@@ -26,7 +27,6 @@ const fromToday = (days: number) => {
   return d.toISOString().slice(0, 10)
 }
 
-const PDF = Buffer.from('%PDF-1.4\n% Made up for a test: not a real declaration of conformity.\n')
 
 test('a round’s report of thorough examination on every motor in it, and another certificate that ran out', async ({ browser }) => {
   const id = tag()
@@ -109,9 +109,14 @@ test('a round’s report of thorough examination on every motor in it, and anoth
   const declaration = certs.locator('.row.doc', { hasText: 'Declaration of conformity' })
   await expect(declaration).toContainText('PDF')
   await expect(declaration.locator('.bad')).toContainText('Ran out on')
-  const download = page.waitForEvent('download')
   await declaration.getByRole('button', { name: /^Open .*Declaration of conformity$/ }).click()
+  const viewer = page.getByRole('dialog', { name: `${motors[0]} ${motor}: Declaration of conformity` })
+  await expect(viewer).toContainText('Ran out on')
+  await expect(viewer.getByRole('img', { name: 'Page 1 of 2' }).locator('canvas')).toBeVisible()
+  const download = page.waitForEvent('download')
+  await viewer.getByRole('button', { name: 'Save' }).click()
   expect((await download).suggestedFilename()).toBe(`${motors[0]} ${motor} - Declaration of conformity.pdf`)
+  await viewer.getByRole('button', { name: 'Close' }).click()
   await certs.scrollIntoViewIfNeeded()
   await page.screenshot(shot('certificates-item'))
 

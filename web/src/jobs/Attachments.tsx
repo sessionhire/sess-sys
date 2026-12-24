@@ -7,7 +7,6 @@ import {
   attachmentFileTypeOf,
   attachmentTitleInSentence,
   CREW_BY_DEFAULT,
-  documentFileName,
   FILE_HEAD_BYTES,
   FILE_TOO_BIG,
   fileLabel,
@@ -29,7 +28,8 @@ import {
 import { useRef, useState, type FormEvent } from 'react'
 import { Confirm, Refusal, useAct } from '../act.tsx'
 import { useBoxes } from '../boxes.ts'
-import { ACCEPT, refusal, useDocumentStorage } from '../crew/Documents.tsx'
+import { ACCEPT, fetchKept, keptFile, refusal, useDocumentStorage } from '../crew/Documents.tsx'
+import { DocumentViewer } from '../DocumentViewer.tsx'
 import { Empty } from '../Empty.tsx'
 import { Fold } from '../Fold.tsx'
 import { useAccess } from '../role.ts'
@@ -122,24 +122,6 @@ async function planOf(picked: File, venue: string, onNotes: (notes: string[]) =>
   return file
 }
 
-/** A document's file, from the server. */
-export async function fetchFile(id: string): Promise<Blob> {
-  let res: Response
-  try {
-    res = await fetch(`${base}/api/attachments/${encodeURIComponent(id)}/file`, { cache: 'no-store', signal: AbortSignal.timeout(60_000) })
-  } catch {
-    throw new Error("Couldn't reach the server. A file opens with signal: try again when you have it.")
-  }
-  if (!res.ok) throw await refusal(res)
-  return res.blob()
-}
-
-/** Its file saved as a download named for the venue or client and what it is. */
-async function openFile(owner: Owner, doc: AttachmentView) {
-  if (!doc.file) return
-  await keepFile(new File([await fetchFile(doc.id)], documentFileName(owner.name, doc.title, doc.file.type), { type: doc.file.type }))
-}
-
 /** The documents card on a venue's, client's or job's page; `hint` says where those for the crew go. */
 export function Attachments({ owner, hint }: { owner: Owner; hint?: string }) {
   const view = useView()
@@ -188,13 +170,15 @@ function AttachmentLine({ owner, doc, onChange }: { owner: Owner; doc: Attachmen
   const plan = doc.kind === PLAN_3D
   const [seen, setSeen] = useState<{ at: string; text: string }>()
   const [getting, setGetting] = useState(false)
+  const [open, setOpen] = useState(false)
+  const load = () => keptFile('attachments', doc, owner.name)
   const late = useLate(getting)
   // Put away when a new file takes its place.
   const shown = seen && seen.at === JSON.stringify(doc.file) ? seen.text : undefined
   const see = async () => {
     if (shown) return setSeen(undefined)
     setGetting(true)
-    await run(async () => setSeen({ at: JSON.stringify(doc.file), text: await (await fetchFile(doc.id)).text() }))
+    await run(async () => setSeen({ at: JSON.stringify(doc.file), text: await (await fetchKept('attachments', doc.id)).text() }))
     setGetting(false)
   }
   const line = (
@@ -215,7 +199,7 @@ function AttachmentLine({ owner, doc, onChange }: { owner: Owner; doc: Attachmen
           </button>
         )}
         {doc.file && (
-          <button type="button" onClick={() => void run(() => openFile(owner, doc))} aria-label={`${plan ? 'Save the file of' : 'Open'} ${what}`}>
+          <button type="button" onClick={() => (plan ? void run(async () => keepFile(await load())) : setOpen(true))} aria-label={`${plan ? 'Save the file of' : 'Open'} ${what}`}>
             {plan ? 'Save file' : 'Open'}
           </button>
         )}
@@ -235,6 +219,7 @@ function AttachmentLine({ owner, doc, onChange }: { owner: Owner; doc: Attachmen
           </button>
         )}
       </div>
+      {open && <DocumentViewer of={owner.name} title={doc.title} about={[doc.file && fileLabel(doc.file)]} load={load} onClose={() => setOpen(false)} />}
       {removing && (
         <Confirm
           question={`Remove ${what}?${doc.file ? ' Its file is deleted too.' : ''}`}
