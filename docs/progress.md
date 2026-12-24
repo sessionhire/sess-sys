@@ -9,6 +9,11 @@ Admin › Use starts with who has the app open and the screen each is on, read a
 last hour ([ADR 0318](adr/0318-who-is-in-the-app-now.md)). Directors only, as the rest of Use; nothing new is kept.
 **Waiting on:** Colly trying it with a few people in the app, and telling staff that it's there.
 
+## 24 December 2026: a department on a freelancer's purchase request
+
+The purchase list on a freelancer's own page asks which department a request is for, starting on theirs, as the app's form
+already did ([ADR 0108](adr/0108-the-purchase-list-on-a-freelancers-link.md)). Checked in a browser at a phone's size.
+
 ## 24 December 2026: freelancers sign in with their email only
 
 The sign-in page no longer asks for a mobile, as codes only go out by email ([ADR 0312](adr/0312-freelancers-sign-in-with-a-code.md)).

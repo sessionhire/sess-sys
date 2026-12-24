@@ -28,12 +28,20 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
-    version: '1.398.0',
+    version: '1.399.0',
     date: '2026-12-24',
     title: 'See who’s in the app now',
     what: 'Admin › Use now starts with who has the app open and which screen each person is on, on a phone or a desk, and it keeps itself up to date every 5 seconds. Beside it is who else used the app in the last hour and the last screen they opened. It says the kind of screen (a job’s Crew tab, say), never which job. Only directors can see it, freelancers’ pages are counted with no names, and who is in the app now isn’t kept.',
     prs: [681],
     adrs: [318],
+  },
+  {
+    version: '1.398.0',
+    date: '2026-12-24',
+    title: 'Freelancers say which department a purchase request is for',
+    what: "On the purchase list on a freelancer's own page, asking for something to be bought now has a Department choice, as the app's own form does. It starts on their department and they can pick another, or none in particular. Before, every request from a freelancer went down as their own department without saying so.",
+    prs: [679],
+    adrs: [108],
   },
   {
     version: '1.397.0',

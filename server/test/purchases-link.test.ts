@@ -46,7 +46,7 @@ describe('the purchase list on a freelancer’s link', () => {
     expect(page.body).toContain('Colly Hewson')
   })
 
-  it('takes a request as them, in their department, once however often the form is sent', async () => {
+  it('takes a request as them, in their department when the form says none, once however often the form is sent', async () => {
     const { db, colly, dara, post, follow } = await setUp()
     const fields = { id: 'abcdef1234', title: '  DI boxes ', details: '4, passive', link: 'thomann.de/ie/di.htm' }
     const { to, body } = await follow(await post(`${dara}/buy`, fields))
@@ -56,6 +56,21 @@ describe('the purchase list on a freelancer’s link', () => {
     const r = await colly.record<PurchaseRequest>('purchaseRequest', 'abcdef1234')
     expect(r).toMatchObject({ title: 'DI boxes', details: '4, passive', link: 'https://thomann.de/ie/di.htm', department: 'Audio', askedBy: 'dara', status: 'asked' })
     expect((await db.query<{ n: number }>('SELECT count(*)::int AS n FROM purchase_requests')).rows[0]!.n).toBe(1)
+  })
+
+  it('starts on their own department, and takes another or none', async () => {
+    const { app, colly, dara, post, follow } = await setUp()
+    const page = (await app.inject({ url: `${dara}/buy` })).body
+    expect(page.match(/<option[^>]* selected>[^<]*/g)).toEqual(['<option selected>Audio'])
+    await follow(await post(`${dara}/buy`, { id: 'forvideo01', title: 'SDI cable', details: '', link: '', department: 'Video' }))
+    expect(await colly.record<PurchaseRequest>('purchaseRequest', 'forvideo01')).toMatchObject({ department: 'Video', askedBy: 'dara' })
+    await follow(await post(`${dara}/buy`, { id: 'foranyone1', title: 'Gaffer tape', details: '', link: '', department: '' }))
+    expect(await colly.record<PurchaseRequest>('purchaseRequest', 'foranyone1')).toMatchObject({ department: null })
+    // Turned down, the form keeps the choice, none in particular included.
+    const chosen = async (department: string) =>
+      (await post(`${dara}/buy`, { id: 'refused001', title: 'Mics', details: '', link: 'not a link', department })).body.match(/<option[^>]* selected>[^<]*/g)
+    expect(await chosen('Lighting')).toEqual(['<option selected>Lighting'])
+    expect(await chosen('')).toBeNull()
   })
 
   it('says why a request is turned down, with what was typed still in the form', async () => {
