@@ -118,7 +118,7 @@ export function documentsSection(d: LinkDocuments): string {
     ? 'None yet'
     : [d.list.length === 1 ? 'One document' : `${d.list.length} documents`, ranOut ? `${ranOut === 1 ? 'one has' : `${ranOut} have`} run out` : '', next ? `one runs out in ${daysBetween(d.today, next)} day${daysBetween(d.today, next) === 1 ? '' : 's'}` : ''].filter(Boolean).join(', ')
   return `<section id="documents" class="me"><details${mine || ranOut || soon ? ' open' : ''}>
-    <summary><h2>Your documents</h2> <span class="line">${h(state)}</span></summary>
+    <summary data-egg-taps="rig"><h2>Your documents</h2> <span class="line">${h(state)}</span></summary>
     ${mine && !underField ? flash(mine) : ''}
     ${d.list.length ? d.list.map((doc) => card(d, doc, underField && doc === renewal ? wrong : undefined)).join('') : '<p class="empty">None yet. Your insurance and certificate cards go here once the office has them.</p>'}
     ${send}

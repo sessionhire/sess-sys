@@ -236,9 +236,17 @@ export function Shell() {
   }, [hash, auth.status, area.label])
 
   // Only once the server has said so: offline, the device carries on. A new version is offered here too.
+  const playing = hash.startsWith('#play/') && !!gameOf(hash.split('/')[1] ?? '')
+  // The demo copy seen as a freelancer has no app round their page, so a game it hides is played as a freelancer's is.
+  if (playing && demo && persona?.key === 'freelancer')
+    return (
+      <main ref={main}>
+        <PlayScreen guest />
+      </main>
+    )
   if (auth.status === 'signed-out')
     // A hidden game opened from a freelancer's own page (ADR 0232) plays without a sign-in: it reads and keeps nothing of the office's.
-    return gameOf(hash.split('/')[1] ?? '') && hash.startsWith('#play/') ? (
+    return playing ? (
       <main ref={main}>
         <PlayScreen guest />
       </main>
