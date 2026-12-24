@@ -3,6 +3,12 @@
 Newest first. Each entry says what changed, what was checked, and what is
 waiting on someone.
 
+## 24 December 2026: freelancers sign in with their email only
+
+The sign-in page no longer asks for a mobile, as codes only go out by email ([ADR 0312](adr/0312-freelancers-sign-in-with-a-code.md)).
+A mobile typed there is told so. It no longer says to ring the office, or shows its number.
+**Waiting on:** Colly's word on codes by text or WhatsApp, which would bring the mobile back.
+
 ## 23 December 2026: the phone apps open on a freelancer's own page
 
 A freelancer signed in with a code in the iPhone or Android app opens it straight on their page, and stays signed in

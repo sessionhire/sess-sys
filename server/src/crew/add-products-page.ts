@@ -1,5 +1,5 @@
 import { CATEGORY_IDEAS, DEPARTMENT_LABELS, DEPARTMENTS, LOGO_SVG, MOST_PRODUCT_PHOTOS, newId, READ_PHOTO_SIDE, type OfficeDetails, type ProductDraft, type ProductReading } from '@sh/shared'
-import { CSS, flash, h, landing, officeBlock, REFUSED, titled, STATUS_BAR } from './page.ts'
+import { CSS, flash, h, landing, officeBlock, REFUSED, titled, STATUS_BAR, keepLine } from './page.ts'
 
 /**
  * Add products from a private link, /f/<token>/add (ADR 0203; Colly, 27
@@ -57,9 +57,9 @@ ${STATUS_BAR}
 <main>
   <header class="top"><span class="mark">${LOGO_SVG}</span><div><b>Session Hire</b><h1>Add products</h1><small>Kit in the warehouse that isn't on the stock list yet.</small></div></header>`
 
-const foot = `
+const foot = (base: string) => `
   <footer>
-    <span>Keep this link to yourself: anyone with it can add products as you.</span>
+    ${keepLine(base, 'add products as you')}
   </footer>
 </main>
 </body>
@@ -227,7 +227,7 @@ export function renderAddStart(d: AddStart): string {
       ? `<section id="added"><h2>Just now</h2><ul>${d.added.map((a) => `<li>${h(a.name)}${a.already ? ' (already on the list)' : ''}</li>`).join('')}</ul></section>`
       : ''
   }
-  ${foot}`
+  ${foot(d.base)}`
 }
 
 const value = (s: string) => ` value="${h(s)}"`
@@ -284,7 +284,7 @@ export function renderAddSeveral(d: AddSeveral): string {
     </form>
     <p class="small">The office looks over what's added or filled in here. Each goes on without a photo: the office can put one on.</p>
   </section>
-  ${foot}`
+  ${foot(d.base)}`
 }
 
 export function renderAddCheck(d: AddCheck): string {
@@ -344,7 +344,7 @@ export function renderAddCheck(d: AddCheck): string {
     </form>
     <p class="small">${d.hasPhoto ? 'Its photo goes on it too. ' : ''}The office looks over what's added here. If it's on the list already, anything it's missing is filled in from here.</p>
   </section>
-  ${foot}`
+  ${foot(d.base)}`
 }
 
 const ADD_CSS = `
