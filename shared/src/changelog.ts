@@ -32,7 +32,7 @@ export const CHANGELOG: readonly Release[] = [
     date: '2026-12-24',
     title: "The hidden games are on freelancers' own pages too",
     what: "A freelancer's own page now hides all sixteen games, where it hid two. They play without signing in to the app, and Back goes to their page. As ever, nothing says where they are, and everything on the page does what it did.",
-    prs: [675],
+    prs: [677],
     adrs: [316, 232],
   },
   {

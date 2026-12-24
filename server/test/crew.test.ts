@@ -697,7 +697,7 @@ describe('the freelancer page (audit finding 21)', () => {
 
     const page = (await app.inject({ url: `/f/${orla.linkToken}` })).body
     const leave = page.slice(page.indexOf('<section id="away">'), page.indexOf('</section>', page.indexOf('<section id="away">')))
-    expect(leave).toContain('<h2>Leave</h2>')
+    expect(leave).toContain('>Leave</h2>')
     expect(leave).not.toContain("Days you can't work")
     expect(leave).not.toContain('Add days off')
     expect(leave).not.toContain(`/f/${orla.linkToken}/away#refused`)
@@ -727,14 +727,14 @@ describe('the freelancer page (audit finding 21)', () => {
     })
     expect(posted.statusCode).toBe(422)
     expect(flashOf(posted.body)).toMatchObject({ ok: false, message: 'Staff ask for leave in the app, under Leave, where whoever approves time off sees it.' })
-    expect(posted.body.indexOf('<p class="flash bad" role="alert" id="refused">')).toBeGreaterThan(posted.body.indexOf('<h2>Leave</h2>'))
+    expect(posted.body.indexOf('<p class="flash bad" role="alert" id="refused">')).toBeGreaterThan(posted.body.indexOf('>Leave</h2>'))
     const { rows: marked } = await lastDb.query('SELECT 1 FROM unavailability WHERE person_id = $1 AND start_day = $2', [id, addDays(today, 40)])
     expect(marked).toHaveLength(0)
 
     // A freelancer's page is as it was.
     const aoife = await person(app, 'Aoife Byrne')
     const hers = (await app.inject({ url: `/f/${aoife.linkToken}` })).body
-    expect(hers).toContain("<h2>Days you can't work</h2>")
+    expect(hers).toContain(">Days you can't work</h2>")
     expect(hers).toContain('<button>Add days off</button>')
     expect(hers).toContain("Rather than marking days here, you can let us see when you're busy")
     expect(hers).not.toContain('Ask for leave in the app')
@@ -771,7 +771,7 @@ describe('the freelancer page (audit finding 21)', () => {
     expect(turned).not.toContain('Autumn Gala')
     // Withdrawn and filled are the office's doing, so news at the top of her offers. Two of them are one card, a line each
     // saying how it ended (audit of 3 December 2026, U6); one alone is its own card.
-    const top = page.slice(page.indexOf('<h2>Offers waiting on you</h2>'), page.indexOf('</section>', page.indexOf('<h2>Offers waiting on you</h2>')))
+    const top = page.slice(page.indexOf('>Offers waiting on you</h2>'), page.indexOf('</section>', page.indexOf('>Offers waiting on you</h2>')))
     expect(top.match(/<article class="offer ended/g)).toHaveLength(1)
     expect(top).toContain('<h3><span class="news">2 offers ended</span></h3>')
     expect(top.replace(/\u00a0/g, ' ')).toMatch(new RegExp(`<li id="o-${withdrawn.id}"><b>Vicar Street</b> <small>Withdrawn by the office · Audio tech · [^<]*</small></li>`))
@@ -900,7 +900,7 @@ describe('the freelancer page (audit finding 21)', () => {
     await send(app, 'project.update', { id: harvest.job, status: 'confirmed' })
 
     const page = (await app.inject({ url: `/f/${aoife.linkToken}` })).body
-    const bookings = page.slice(page.indexOf('<h2>Your bookings</h2>'), page.indexOf('</section>', page.indexOf('<h2>Your bookings</h2>')))
+    const bookings = page.slice(page.indexOf('>Your bookings</h2>'), page.indexOf('</section>', page.indexOf('>Your bookings</h2>')))
     // In date order with the booking still on, as her page in the app lists them.
     const order = [gala, olympia, fair, vicar, harvest].map(({ o }) => bookings.indexOf(`id="o-${o.id}"`))
     expect(order[0]).toBeGreaterThan(-1)
@@ -917,7 +917,7 @@ describe('the freelancer page (audit finding 21)', () => {
       expect(card).not.toContain('<form')
       expect(card).not.toContain('Call sheet')
     }
-    const offers = page.slice(page.indexOf('<h2>Offers waiting on you</h2>'), page.indexOf('</section>', page.indexOf('<h2>Offers waiting on you</h2>')))
+    const offers = page.slice(page.indexOf('>Offers waiting on you</h2>'), page.indexOf('</section>', page.indexOf('>Offers waiting on you</h2>')))
     expect(cardOf(offers, stagehand.id)).toContain('<h3><span class="news">The job was cancelled</span> Autumn Gala</h3>')
     expect(page).not.toContain('<h2>Offers that ended</h2>')
 
@@ -979,7 +979,7 @@ describe('booking rules', () => {
     expect(card).toContain('<h3><span class="news">Filled by someone else</span> Electric Picnic</h3>')
     expect(card).toContain('has just been filled by someone else.</p>')
     expect(card).toContain('id="refused"')
-    expect(late.page.indexOf(`id="o-${offers[0]!.id}"`)).toBeGreaterThan(late.page.indexOf('<h2>Offers waiting on you</h2>'))
+    expect(late.page.indexOf(`id="o-${offers[0]!.id}"`)).toBeGreaterThan(late.page.indexOf('>Offers waiting on you</h2>'))
   })
 
   it('never double books a person, however the two acceptances arrive', async () => {
@@ -1070,7 +1070,7 @@ describe('booking rules', () => {
     const live = await offer(app, await call(app, { project: 'Harbour Lights' }), aoife.id)
     const gone = await offer(app, await call(app, { project: 'Vicar Street' }), aoife.id)
     await send(app, 'offer.cancel', { id: gone.id })
-    const section = (body: string) => body.slice(body.indexOf('<h2>Offers waiting on you</h2>'), body.indexOf('</section>', body.indexOf('<h2>Offers waiting on you</h2>')))
+    const section = (body: string) => body.slice(body.indexOf('>Offers waiting on you</h2>'), body.indexOf('</section>', body.indexOf('>Offers waiting on you</h2>')))
     const one = section((await app.inject({ method: 'GET', url: `/f/${aoife.linkToken}` })).body)
     // One ended offer is named in the line, which lands on its card.
     expect(one).toContain(`<p class="since-list ended-note"><a href="#o-${gone.id}"><b>Vicar Street</b> withdrawn by the office ›</a></p>`)
