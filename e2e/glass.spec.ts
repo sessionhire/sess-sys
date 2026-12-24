@@ -60,15 +60,16 @@ for (const theme of ['dark', 'light'] as const) {
   for (const floating of [false, true]) {
     test(`the header and ${floating ? 'the floating' : 'the docked'} tabs show the page through, and stay readable over anything, ${theme}`, async ({ browser }) => {
       const page = await phone(browser, theme, { floating })
-      const head = (await page.locator('.top').boundingBox())!
       const tab = (await page.locator('.foot .tabs > a').nth(1).boundingBox())!
       const ink = (at: string) => page.locator(at).first().evaluate((el) => getComputedStyle(el).color.match(/\d+/g)!.slice(0, 3).map(Number))
       const inks = { head: await ink('.top .where'), tabs: await ink('.foot .tabs > a:not([aria-current])') }
       const seen: Record<string, number[][]> = { head: [], tabs: [] }
       for (const colour of ['#fff', '#000']) {
         await pageOf(page, colour)
-        // Clear of the words: the header's left edge half way down, and the inside corner of a tab.
-        seen.head!.push(await colourAt(page, 6, head.height / 2))
+        // Beside the words, not on them: just before the header's first button, and inside a tab's edge. Not at the screen's edge: older
+        // Chromium's blur fades out over its last few pixels there, where nothing is written.
+        const at = (await page.locator('.top .state button').first().boundingBox())!
+        seen.head!.push(await colourAt(page, at.x - 4, at.y + at.height / 2))
         seen.tabs!.push(await colourAt(page, tab.x + 6, tab.y + tab.height / 2))
       }
       for (const bar of ['head', 'tabs'] as const) {
