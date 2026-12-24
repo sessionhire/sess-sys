@@ -34,8 +34,11 @@ does the same, one person at a time. Colly chose the link.
   department, a link to it and the office's notes.
 - **Ask:** what to buy, how many and details, a link. Plain form, like the
   rest of the page; its own id so a double tap asks once. It goes through
-  `purchase.ask` as the link's person (`by`), with their department from
-  the Crew tab so a head's department view picks it up. A refusal (a link
+  `purchase.ask` as the link's person (`by`), with a department so a head's
+  department view picks it up. At first that was always their own from the
+  Crew tab, unsaid; since 24 December 2026 (Colly: "create an input so they
+  can select a department the purchase request is for") the form has the
+  app's Department choice, starting on their own. A refusal (a link
   that isn't a web address) is said above the form with everything typed
   kept (rule 11).
 - **Vote:** one button a request, `aria-pressed`, the count in figures,

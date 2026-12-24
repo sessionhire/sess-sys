@@ -1,4 +1,4 @@
-import { LOGO_SVG, dayLabel, PURCHASE_DETAILS_LENGTH, PURCHASE_LINK_LENGTH, PURCHASE_OPEN, PURCHASE_SETTLED, PURCHASE_STATUS_LABELS, PURCHASE_TITLE_LENGTH, newId, type OfficeDetails, dsText } from '@sh/shared'
+import { CREW_DEPARTMENTS, LOGO_SVG, dayLabel, PURCHASE_DETAILS_LENGTH, PURCHASE_LINK_LENGTH, PURCHASE_OPEN, PURCHASE_SETTLED, PURCHASE_STATUS_LABELS, PURCHASE_TITLE_LENGTH, newId, tidyDepartment, type OfficeDetails, dsText } from '@sh/shared'
 import type { PurchaseOnLink } from '../purchases/store.ts'
 import { CSS, fieldError, flash, h, invalid, landing, officeBlock, REFUSED, titled, STATUS_BAR } from './page.ts'
 
@@ -13,6 +13,8 @@ import { CSS, fieldError, flash, h, invalid, landing, officeBlock, REFUSED, titl
 
 export interface PurchasePage {
   requests: PurchaseOnLink[]
+  /** Their own department, as the Crew tab has it: what a new request starts on. */
+  department: string | null
   base: string
   today: string
   office?: OfficeDetails | null
@@ -33,6 +35,10 @@ export function renderPurchases(d: PurchasePage): string {
   const refusal = d.flash && !d.flash.ok && d.flash.field ? { field: d.flash.field, text: d.flash.text } : undefined
   const wrong = (name: 'title' | 'details' | 'link') => (refusal?.field === name ? `ask-${name}-error` : undefined)
   const [title, details, link] = [wrong('title'), wrong('details'), wrong('link')]
+  // Their own department to start on, there to be changed: whoever asks is often asking for another's (24 December 2026).
+  const theirs = tidyDepartment(d.department ?? '')
+  const department = tidyDepartment(k?.get('department') ?? theirs ?? '')
+  const departments = [...new Set([...CREW_DEPARTMENTS, theirs, department].filter((x) => x !== null))]
   const under = (id: string | undefined) => (id ? fieldError(id, refusal!.text) : '')
   return `<!doctype html>
 <html lang="en-IE">
@@ -64,6 +70,9 @@ ${STATUS_BAR}
         <div class="field"${landing(link)}><label for="ask-link">Link to it (optional)</label>
           <small class="hint" id="ask-link-hint">Copy it from the shop's page.</small>
           <input id="ask-link" name="link" inputmode="url" maxlength="${PURCHASE_LINK_LENGTH}"${link ? invalid(link, 'ask-link-hint') : ' aria-describedby="ask-link-hint"'} value="${h(k?.get('link'))}"></div>${under(link)}
+        <label>Department it's for <select name="department"><option value="">None in particular</option>${departments
+          .map((x) => `<option${x === department ? ' selected' : ''}>${h(x)}</option>`)
+          .join('')}</select></label>
         <button class="yes">Ask for it</button>
       </form>
     </details>

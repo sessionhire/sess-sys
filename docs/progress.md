@@ -3,6 +3,11 @@
 Newest first. Each entry says what changed, what was checked, and what is
 waiting on someone.
 
+## 24 December 2026: a department on a freelancer's purchase request
+
+The purchase list on a freelancer's own page asks which department a request is for, starting on theirs, as the app's form
+already did ([ADR 0108](adr/0108-the-purchase-list-on-a-freelancers-link.md)). Checked in a browser at a phone's size.
+
 ## 23 December 2026: the phone apps open on a freelancer's own page
 
 A freelancer signed in with a code in the iPhone or Android app opens it straight on their page, and stays signed in
