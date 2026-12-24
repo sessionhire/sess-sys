@@ -50,6 +50,7 @@ import { ATTACHMENT_FILE_ACTION, ATTACHMENT_KINDS, ATTACHMENT_TITLES, attachment
 import { ITEM_CERTIFICATE_FILE_ACTION, ITEM_CERTIFICATE_KINDS, ITEM_CERTIFICATE_LABELS } from '@sh/shared'
 import { JOB_PHOTO_ADD_ACTION } from '@sh/shared'
 import { CABLED_SAYS, type CabledFrom } from '@sh/shared'
+import { REPORT_STATE_LABELS, type ReportState } from '@sh/shared'
 
 /**
  * The history's words (ADR 0006): what each recorded change did, said as a
@@ -244,7 +245,7 @@ export function describe(command: string, a: Data, look: Look, left?: Data, from
     case REPORT_SENT_ACTION:
       return a.kind === 'bug' ? 'Reported a bug in the app' : 'Sent an idea for the app'
     case REPORT_SETTLED_ACTION:
-      return a.state === 'done' ? 'Marked a report about the app as done' : a.state === 'no' ? 'Marked a report about the app as not doing' : 'Opened a report about the app again'
+      return `Marked a report about the app as ${(REPORT_STATE_LABELS[a.state as ReportState] ?? 'moved on').toLowerCase()}`
     case APPLICATIONS_EXPIRED_ACTION:
       return `Deleted ${plural(Number(a.count) || 1, 'application')} to join that nobody had taken on or turned down in ${APPLICATION_KEPT_MONTHS} months`
     case PAYMENTS_IDLE_ACTION:

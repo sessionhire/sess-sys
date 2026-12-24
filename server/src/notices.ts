@@ -508,7 +508,7 @@ export async function handOffs(q: Queryable, person: string, user: string | null
     out.push(...rows.map((r) => ({ id: r.id, project: '', about: `person:${r.person}`, say: `${r.name} changed their payment details on their own page. Ring them before paying to a new account.` })))
   }
   // A bug or an idea about the app from someone's own page (ADR 0317), to directors and the office, who read them under
-  // Admin › Reports. One still open: once it's settled there is nothing left to look at.
+  // Admin › Reports. One nobody has picked up: once someone says where it's at, it has been looked at.
   if (role === 'director' || role === 'office') {
     const { rows } = await q.query<{ id: string; report: string; kind: string; name: string | null }>(
       `SELECT m.id, r.id AS report, r.kind, p.name

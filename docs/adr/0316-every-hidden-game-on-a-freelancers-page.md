@@ -6,6 +6,7 @@
   of things also?"
 - **Builds on:** the hidden games ([ADR 0232](0232-hidden-games.md), [ADR 0313](0313-five-more-hidden-games.md)) and a
   freelancer's own page ([ADR 0002](0002-crew-booking-links.md)).
+- **Since changed by:** [ADR 0320](0320-the-first-to-play-a-hidden-game.md): a round started from the page tells the server, for the first ever to play.
 
 ## Context
 

@@ -12,6 +12,7 @@ import { REPORT_SENT_ACTION } from '../history-words.ts'
 import { ownPagePath, publicOrigin } from '../http.ts'
 import { serverChange } from '../kernel.ts'
 import { officeFor } from '../office/store.ts'
+import type { ReportIssues } from './issues.ts'
 import { reportsBy } from './store.ts'
 
 /**
@@ -56,7 +57,7 @@ function shotsRefused(shots: readonly Buffer[], files: DocumentFiles): string | 
   return undefined
 }
 
-export function registerLinkReports(app: FastifyInstance, { db, files }: { db: Db; files: DocumentFiles }) {
+export function registerLinkReports(app: FastifyInstance, { db, files, issues }: { db: Db; files: DocumentFiles; issues: ReportIssues }) {
   const noStore = (reply: FastifyReply) => reply.header('cache-control', 'no-store').header('x-robots-tag', 'noindex')
   const gone = async (reply: FastifyReply) => noStore(reply).code(404).type('text/html').send(renderGone(await officeFor(db)))
   const back = (reply: FastifyReply, token: string, m: keyof typeof SAID) => noStore(reply).redirect(`/f/${encodeURIComponent(token)}/app?${new URLSearchParams({ m })}`, 303)
@@ -169,6 +170,7 @@ export function registerLinkReports(app: FastifyInstance, { db, files }: { db: D
             throw err
           }
         }
+        void issues.kick()
         return back(reply, person.linkToken, kind)
       }
     )

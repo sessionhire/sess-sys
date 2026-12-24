@@ -1,5 +1,6 @@
 import { dayLabel, irishClock, siteTimeId, commandSchemas, nameWithLength, pastFixes, readProductCode, eachDay, EURO_HINT, sinceYes, type SinceYes, normaliseNumber, PURCHASE_OPEN, feedCodeFor, feedPath, HOLDING, isDay, LATE_BY, lateDays, MAX_EXTRAS, newId, noTimesheetReason, OPEN, parseEuro, type CommandArgs, type CommandName, type LateBy, type CrewCall, type MutationResult, type Offer, type Person, type TimesheetExtra } from '@sh/shared'
 import { drivesFor } from '../vehicles/drives.ts'
+import { reportNews } from '../reports/store.ts'
 import { kindOf, linkPhotosUntil, FILE_TOO_BIG, hasPaymentDetails, maskPaymentDetails, NO_FILE, phoneWithCountry, readPaymentDetails, WEB_FILE, WRONG_FILE, type PaymentDetails, type PaymentField } from '@sh/shared'
 import { asksPpsn } from '../applications/store.ts'
 import { PAYMENT_DETAILS_ACTION } from '../history-words.ts'
@@ -358,6 +359,7 @@ export function registerCrewLinks(app: FastifyInstance, db: Db, onChange: () => 
           ),
       debriefs: person.archived ? '' : debriefsBlock(base(req, person.linkToken), await ranTheDayOn(db, person.id, now), now),
       drives: await drivesFor(db, person.id, now),
+      reportNews: await reportNews(db, person.id),
       // The jobs they can put photos on (gap 11): a booking of theirs from its first day until a week after its last, where files can be kept.
       ...(await (async () => {
         if (!app.documents.on || person.archived) return {}

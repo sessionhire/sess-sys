@@ -42,6 +42,7 @@ const SENT_NOTHING: Record<string, string> = {
   'www.dataprotection.ie': 'Whoever is unhappy with us complains to it: a link.',
   'support.google.com': "Google's own steps for making a calendar: a link.",
   'www.w3.org': "The name of a file's format.",
+  'api.github.com': 'Where each bug and idea is at (ADR 0322): that there is one, and which of the two, never who sent it or what they wrote.',
   'schemas.microsoft.com': "The name of a file's format.",
   'www.apple.com': "The name of a file's format.",
   'v1.weblink.zebra.com': "What the label printer calls its way in to our own server.",
@@ -174,6 +175,8 @@ async function ciara() {
     ...accountRows('u-ciara'),
   ])
   await db.query(`UPDATE people SET name = 'Ciara Walsh', email = 'ciara@example.ie', phone = '087 555 0110', link_token = $2 WHERE id = $1`, [GONE, LINK])
+  // The first to play a hidden game is one row, by their person or their account: both here, so each is looked for.
+  await db.query(`UPDATE games_first SET user_id = 'u-ciara'`)
   await db.query('UPDATE payment_details SET sealed = $2 WHERE person_id = $1', [GONE, sealPayment(KEY, PAY)])
   await db.query('UPDATE identity_details SET sealed = $2 WHERE person_id = $1', [GONE, sealIdentity(KEY, PASSPORT)])
   return { app, db, read: async (q: Queryable = db.reads) => ownData(q, (await getPerson(q, GONE))!, { current: KEY }) as Promise<Record<string, any>> }

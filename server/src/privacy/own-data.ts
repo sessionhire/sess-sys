@@ -105,8 +105,10 @@ export const PERSON_PARTS: Readonly<Record<string, Part>> = {
   // Bugs and ideas about the app they sent (ADR 0317).
   bugsAndIdeas: {
     from: ['app_reports.person_id'],
-    read: `SELECT kind, what, device, state, sent_at AS "sentAt", settled_at AS "settledAt", (SELECT count(*)::int FROM app_report_shots s WHERE s.report_id = app_reports.id) AS screenshots FROM app_reports WHERE person_id = $1 ORDER BY sent_at, id`,
+    read: `SELECT kind, what, device, state, sent_at AS "sentAt", moved_at AS "movedAt", settled_at AS "settledAt", (SELECT count(*)::int FROM app_report_shots s WHERE s.report_id = app_reports.id) AS screenshots FROM app_reports WHERE person_id = $1 ORDER BY sent_at, id`,
   },
+  // The first person to play a hidden game (ADR 0320), when it was them.
+  firstToPlayAGame: { from: ['games_first.person_id'], read: `SELECT game, at FROM games_first WHERE person_id = $1` },
   jobPhotos: {
     from: ['job_photos.added_by'],
     read: `SELECT p.name AS job, f.caption, f.tags, f.width, f.height, f.bytes, f.added_at AS "addedAt" FROM job_photos f JOIN projects p ON p.id = f.project_id WHERE f.added_by = $1 ORDER BY f.added_at, f.id`,
@@ -188,6 +190,7 @@ export const ACCOUNT_PARTS: Readonly<Record<string, { from: readonly string[]; r
   notificationsOn: { from: ['push_devices.user_id'], read: `SELECT platform, made_at AS first, seen_at AS last FROM push_devices WHERE user_id = $1 ORDER BY made_at, token` },
   screensOpened: { from: ['use_screens.user_id'], read: `SELECT screen, count(*)::int AS times, min(at) AS first, max(at) AS last FROM use_screens WHERE user_id = $1 GROUP BY screen ORDER BY screen` },
   trophies: { from: ['achievements_seen.user_id'], read: `SELECT key AS trophy, seen_at AS at FROM achievements_seen WHERE user_id = $1 ORDER BY seen_at, key` },
+  firstToPlay: { from: ['games_first.user_id'], read: `SELECT game, at FROM games_first WHERE user_id = $1` },
   bestScores: { from: ['game_scores.user_id'], read: `SELECT game, best, at FROM game_scores WHERE user_id = $1 ORDER BY game` },
   connected: {
     from: ['calendar_link.connected_by', 'assistant_mailbox.connected_by', 'company_accounts_link.connected_by'],
