@@ -68,7 +68,7 @@ export async function queueFilesOf(q: Queryable, personId: string) {
   )
 }
 
-/** Every document's file, people's and those on venues and clients (ADR 0032), people's photos (ADR 0065) and products' (ADR 0083, 0233), items' certificates (ADR 0094) and photos of jobs (ADR 0182), on the list at once: everything is going (starting fresh, ADR 0019). */
+/** Every document's file, people's and those on venues and clients (ADR 0032), people's photos (ADR 0065) and products' (ADR 0083, 0233), items' certificates (ADR 0094), photos of jobs (ADR 0182) and screenshots with a report (ADR 0319), on the list at once: everything is going (starting fresh, ADR 0019). */
 export async function queueAllFiles(q: Queryable) {
   await q.query(
     `INSERT INTO document_files_to_delete (key, since, after)
@@ -80,6 +80,7 @@ export async function queueAllFiles(q: Queryable) {
        UNION SELECT photo_key, now(), now() FROM model_photos
        UNION SELECT file_key, now(), now() FROM job_photos
        UNION SELECT thumb_key, now(), now() FROM job_photos
+       UNION SELECT file_key, now(), now() FROM app_report_shots
      ON CONFLICT (key) DO UPDATE SET after = now()`
   )
 }

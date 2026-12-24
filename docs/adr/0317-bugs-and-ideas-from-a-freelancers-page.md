@@ -27,5 +27,5 @@ A freelancer whose page did something odd, or who wished it did something more, 
 ## Consequences
 
 - The bell looks when the office's app opens or other news arrives, so a report can take a while to show there.
-- No screenshots yet: they would need the private file storage the documents use.
+- No screenshots at first: [ADR 0319](0319-screenshots-with-a-report.md) added them.
 - Staff have no form of their own. The same table would take theirs.
