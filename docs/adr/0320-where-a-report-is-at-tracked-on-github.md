@@ -33,5 +33,5 @@ remember to go back to the app and say so. The repository is public: anyone can 
 - Only people who can write to the repository can label or close an issue, so nobody passing by can move a report. Anyone can comment;
   the app doesn't read comments.
 - A person working on an issue has to open the app to read what was sent.
-- The key runs out within a year at most, and Admin › Status says when it stops working.
+- The key runs out on the day chosen when it's made, and Admin › Status says when it stops working.
 - A server that restarts between a fix being merged and it going live says Live a few minutes early.
