@@ -32,7 +32,7 @@ export const CHANGELOG: readonly Release[] = [
     date: '2026-12-24',
     title: 'See who’s in the app now',
     what: 'Admin › Use now starts with who has the app open and which screen each person is on, on a phone or a desk, and it keeps itself up to date every 5 seconds. Beside it is who else used the app in the last hour and the last screen they opened. It says the kind of screen (a job’s Crew tab, say), never which job. Only directors can see it, freelancers’ pages are counted with no names, and who is in the app now isn’t kept.',
-    prs: [0],
+    prs: [681],
     adrs: [318],
   },
   {
