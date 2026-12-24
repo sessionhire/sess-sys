@@ -28,11 +28,19 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
-    version: '1.396.3',
+    version: '1.397.1',
     date: '2026-12-24',
     title: 'The header and the tabs look like glass',
     what: "The bar at the top and the tabs at the bottom are now see-through, with the page blurred as it scrolls under them, where they were flat. On the dark theme they're a smoky dark glass, and on the light theme a brighter, frosted one. The page's one button, such as Save, sits on the same glass on a phone, and so does the list of a screen's parts while it's held under the header. At the top of a page the header blends into it, as nothing is under it yet. Where your device says it asks for less see-through or more contrast, they're solid, and on Android they stay solid as before.",
     prs: [678],
+  },
+  {
+    version: '1.397.0',
+    date: '2026-12-24',
+    title: "The hidden games are on freelancers' own pages too",
+    what: "A freelancer's own page now hides all sixteen games, where it hid two. They play without signing in to the app, and Back goes to their page. As ever, nothing says where they are, and everything on the page does what it did.",
+    prs: [677],
+    adrs: [316, 232],
   },
   {
     version: '1.396.2',

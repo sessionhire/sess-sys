@@ -34,18 +34,26 @@ async function pageOf(page: Page, colour: string) {
   await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(200)
 }
 
-/** The colour at a point of the screen as it is drawn. */
+/** The colour at a point of the screen as it is drawn. Read from a picture of the whole screen, which is kept with the test's results. */
 async function colourAt(page: Page, x: number, y: number): Promise<[number, number, number]> {
-  const png = (await page.screenshot({ clip: { x: Math.round(x), y: Math.round(y), width: 1, height: 1 }, animations: 'allow' })).toString('base64')
+  const shot = await page.screenshot({ animations: 'allow' })
+  await test.info().attach('screen', { body: shot, contentType: 'image/png' })
+  const png = shot.toString('base64')
   const blank = await page.context().newPage()
-  const rgb = await blank.evaluate(async (src) => {
-    const img = new Image()
-    img.src = src
-    await img.decode()
-    const pen = document.createElement('canvas').getContext('2d')!
-    pen.drawImage(img, 0, 0)
-    return [...pen.getImageData(0, 0, 1, 1).data].slice(0, 3)
-  }, `data:image/png;base64,${png}`)
+  const rgb = await blank.evaluate(
+    async ([src, px, py]) => {
+      const img = new Image()
+      img.src = src as string
+      await img.decode()
+      const canvas = document.createElement('canvas')
+      canvas.width = img.width
+      canvas.height = img.height
+      const pen = canvas.getContext('2d')!
+      pen.drawImage(img, 0, 0)
+      return [...pen.getImageData(px as number, py as number, 1, 1).data].slice(0, 3)
+    },
+    [`data:image/png;base64,${png}`, Math.round(x), Math.round(y)] as const
+  )
   await blank.close()
   return rgb as [number, number, number]
 }
@@ -66,8 +74,7 @@ for (const theme of ['dark', 'light'] as const) {
       const seen: Record<string, number[][]> = { head: [], tabs: [] }
       for (const colour of ['#fff', '#000']) {
         await pageOf(page, colour)
-        // Beside the words, not on them: just before the header's first button, and inside a tab's edge. Not at the screen's edge: older
-        // Chromium's blur fades out over its last few pixels there, where nothing is written.
+        // Beside the words, not on them: just before the header's first button, and inside a tab's edge.
         const at = (await page.locator('.top .state button').first().boundingBox())!
         seen.head!.push(await colourAt(page, at.x - 4, at.y + at.height / 2))
         seen.tabs!.push(await colourAt(page, tab.x + 6, tab.y + tab.height / 2))
@@ -75,9 +82,9 @@ for (const theme of ['dark', 'light'] as const) {
       for (const bar of ['head', 'tabs'] as const) {
         const [overWhite, overBlack] = seen[bar] as [number[], number[]]
         // Proves: what is under the bar shows. A solid bar is the same over both.
-        expect(overWhite[1]! - overBlack[1]!, `${bar} shows what's under it`).toBeGreaterThan(20)
+        expect.soft(overWhite[1]! - overBlack[1]!, `${bar} shows what's under it`).toBeGreaterThan(20)
         // Proves: a white photo or a black one under the bar never takes its quiet words below 4.5:1.
-        for (const under of [overWhite, overBlack]) expect(contrast(inks[bar], under), `${bar} over ${under}`).toBeGreaterThanOrEqual(4.5)
+        for (const under of [overWhite, overBlack]) expect.soft(contrast(inks[bar], under), `${bar} over ${under}`).toBeGreaterThanOrEqual(4.5)
       }
       await page.context().close()
     })

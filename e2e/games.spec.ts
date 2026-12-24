@@ -262,7 +262,8 @@ test("a round ends with the game's leaderboard, under buttons that stay where th
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
 })
 
-test('a freelancer’s own page hides one too: their name, five times, and Back returns to their page', async ({ browser, request }) => {
+test('a freelancer’s own page hides every one of them, and Back returns to their page', async ({ browser, request }) => {
+  test.setTimeout(120_000)
   const run = Math.random().toString(36).replace(/[^a-z]/g, '').slice(0, 6).padEnd(6, 'x')
   await push(request, `games-f-${run}`, [
     ['messages.prompt', { on: false }],
@@ -293,11 +294,39 @@ test('a freelancer’s own page hides one too: their name, five times, and Back 
   await expect(page.locator('.game')).toHaveAttribute('data-phase', /play/, { timeout: 5000 })
   await page.getByRole('button', { name: 'Back' }).click()
   await expect(page).toHaveURL(new RegExp(`${link}$`))
-  // The line under their name hides another.
-  await taps(page, page.getByText('This page is just for you.'))
-  await opened(page, 'Get to the gig')
-  await page.getByRole('button', { name: 'Back' }).click()
-  await expect(page).toHaveURL(new RegExp(`${link}$`))
+  // All the rest are on this page too (ADR 0316), each behind something every freelancer's has.
+  const heading = (name: string) => page.getByRole('heading', { name, exact: true })
+  const by: [string, 'taps' | 'hold', ReturnType<Page['locator']>][] = [
+    ['Get to the gig', 'taps', page.getByText('This page is just for you.')],
+    ['Focus', 'taps', page.locator('header.top .mark')],
+    ['Ring out', 'taps', heading('Offers waiting on you')],
+    ['Load-out rush', 'taps', heading('Your bookings')],
+    ['Back it in', 'hold', heading('Your bookings')],
+    ['Patch it', 'taps', page.getByText('Your calendar feed')],
+    ['Night drive', 'taps', heading("Days you can't work")],
+    ['Higher or lower', 'taps', heading("Let us see when you're busy")],
+    ['Fly the rig', 'taps', heading('Your documents')],
+    ['Cable run', 'taps', heading('Help with kit')],
+    ['Cable wrap', 'hold', heading('Help with kit')],
+    ['Truss span', 'taps', heading('Broken or missing kit')],
+    ['Forklift', 'taps', heading('Kit not on the stock list')],
+    ['Van pack', 'hold', heading('Kit not on the stock list')],
+    ['Hold the mix', 'taps', heading('Your details')],
+  ]
+  expect(new Set(['Follow spot', ...by.map(([name]) => name)])).toEqual(new Set(GAMES.map((g) => g.name)))
+  for (const [name, how, target] of by) {
+    await target.scrollIntoViewIfNeeded()
+    if (how === 'hold') await hold(page, target)
+    else await taps(page, target)
+    await opened(page, name)
+    await page.getByRole('button', { name: 'Back' }).click()
+    await expect(page).toHaveURL(new RegExp(`${link}$`))
+  }
+  // A part that folds still opens with a press, and the presses that found a game left it shut.
+  const mine = page.locator('details#details')
+  await expect(mine).not.toHaveAttribute('open', '')
+  await heading('Your details').click()
+  await expect(mine).toHaveAttribute('open', '')
   // Any other address of the app still asks for the sign-in.
   await page.goto('/#me/trophies')
   await expect(page.locator('.game')).toHaveCount(0)
