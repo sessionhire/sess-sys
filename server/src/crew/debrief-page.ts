@@ -1,5 +1,5 @@
 import { DEBRIEF_ANSWER_LENGTH, DEBRIEF_QUESTIONS, LOGO_SVG, spanLabel, wentToPlan, type Debrief, type OfficeDetails } from '@sh/shared'
-import { CSS, flash, h, officeBlock, REFUSED, titled, STATUS_BAR } from './page.ts'
+import { CSS, flash, h, officeBlock, REFUSED, titled, STATUS_BAR, keepLine } from './page.ts'
 
 /**
  * A job's debrief from the crew chief's own link, /f/<token>/debrief/<job>
@@ -75,7 +75,7 @@ ${STATUS_BAR}
     <p class="small">${mine ? 'Saved. You can change it here until a month after the job.' : 'Leave any you have nothing for. It goes to the office and to the job, for next time.'}</p>
   </section>
   <footer>
-    <span>Keep this link to yourself: anyone with it can answer as you.</span>
+    ${keepLine(d.base, 'answer as you')}
   </footer>
 </main>
 </body>

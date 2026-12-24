@@ -28,11 +28,27 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
-    version: '1.396.1',
+    version: '1.396.3',
     date: '2026-12-24',
     title: 'The header and the tabs look like glass',
     what: "The bar at the top and the tabs at the bottom are now see-through, with the page blurred as it scrolls under them, where they were flat. On the dark theme they're a smoky dark glass, and on the light theme a brighter, frosted one. The page's one button, such as Save, sits on the same glass on a phone, and so does the list of a screen's parts while it's held under the header. At the top of a page the header blends into it, as nothing is under it yet. Where your device says it asks for less see-through or more contrast, they're solid, and on Android they stay solid as before.",
     prs: [678],
+  },
+  {
+    version: '1.396.2',
+    date: '2026-12-24',
+    title: 'Freelancers who sign in are no longer told to keep a link to themselves',
+    what: "A freelancer who signed in with a code still read “Keep this link to yourself” at the foot of their call sheet, timesheet and the other pages under their own, though they have no link there. Those pages now say they're signed in on this device, and where to sign out if it isn't theirs. Anyone who comes by their private link reads what they did before.",
+    prs: [676],
+    adrs: [312],
+  },
+  {
+    version: '1.396.1',
+    date: '2026-12-24',
+    title: 'Freelancers sign in with their email only',
+    what: 'The page where freelancers sign in asks for their email, and no longer for a mobile, as the codes only go out by email for now. Someone who types a mobile is told so. It also no longer says to ring the office if a code doesn’t come, or shows the office’s number.',
+    prs: [675],
+    adrs: [312],
   },
   {
     version: '1.396.0',

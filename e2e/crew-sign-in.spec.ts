@@ -25,13 +25,13 @@ test('the office lets freelancers sign in, and signs one out everywhere', async 
   await expect(card.getByRole('link', { name: /\/signin$/ })).toBeVisible()
   await expect(page.locator('.conn')).toHaveText('Up to date')
 
-  // The page it opens: something that is neither an email nor a mobile is said beside the field, and kept.
+  // The page it opens: something that isn't an email is said beside the field, and kept.
   await page.goto('/signin')
-  await page.getByLabel('Your email or mobile').fill('dara')
+  await page.getByLabel('Your email').fill('dara')
   await page.getByRole('button', { name: 'Email me a code' }).click()
-  await expect(page.getByRole('alert')).toContainText('look like an email or a phone number')
-  await expect(page.getByLabel('Your email or mobile')).toHaveValue('dara')
-  await page.getByLabel('Your email or mobile').fill('dara@example.com')
+  await expect(page.getByRole('alert')).toContainText('look like an email')
+  await expect(page.getByLabel('Your email')).toHaveValue('dara')
+  await page.getByLabel('Your email').fill('dara@example.com')
   await page.getByRole('button', { name: 'Email me a code' }).click()
   await expect(page.getByText(/can't send codes just now/)).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
