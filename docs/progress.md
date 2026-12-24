@@ -3,6 +3,12 @@
 Newest first. Each entry says what changed, what was checked, and what is
 waiting on someone.
 
+## 24 December 2026: freelancers can report a bug or send an idea
+
+A form near the foot of a freelancer's own page, and Admin › Reports for the office and directors to read what comes in and say
+where it's at ([ADR 0317](adr/0317-bugs-and-ideas-from-a-freelancers-page.md)). Checked in a browser on a phone and a desk.
+**Waiting on:** nothing.
+
 ## 24 December 2026: who's in the app now
 
 Admin › Use starts with who has the app open and the screen each is on, read again every 5 seconds, and who was in it in the

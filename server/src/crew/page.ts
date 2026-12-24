@@ -1154,6 +1154,15 @@ function brokenBlock(base: string): string {
   </section>`
 }
 
+/** The way to report a bug in the app, or send an idea for it (ADR 0317). */
+function reportsBlock(base: string): string {
+  return `<section id="reports">
+    <h2>Make this app better</h2>
+    <a class="sheet-link" href="${base}/app">Report a bug or send an idea ›</a>
+    <p class="small">Something on here that isn't working, or something you'd like it to do.</p>
+  </section>`
+}
+
 export function renderPage(d: PageData): string {
   const current = d.jobs.filter((j) => j.call.end >= d.today && j.call.status === 'open')
   const waiting = current.filter((j) => j.offer.status === 'offered' || j.offer.status === 'countered')
@@ -1248,7 +1257,7 @@ ${d.demo ? `<p class="demo-bar" role="note"><span>Seeing it as <b>a freelancer</
 
   ${details(d)}
   ${paymentSection(d)}
-
+  ${d.purchases === undefined ? '' : reportsBlock(d.base)}
 
   ${turned.length ? `<section><h2>Offers that ended</h2>${overList(turned.map((j) => earlierLine(j, ended(j.offer, d.ended.get(j.offer.id), d.today), d.today)))}</section>` : ''}
 

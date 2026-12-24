@@ -32,7 +32,7 @@ import { HAS_EMAIL } from './crew/store.ts'
 import type { Db, Queryable } from './db.ts'
 import { jobHasMoved } from './finance/quoted.ts'
 import { SELECT, toEntries, type DocumentsRead, type Row } from './history.ts'
-import { PAYMENT_DETAILS_ACTION, QUOTE_CHANGES_ACTION, QUOTE_ONLINE_ACTION } from './history-words.ts'
+import { PAYMENT_DETAILS_ACTION, QUOTE_CHANGES_ACTION, QUOTE_ONLINE_ACTION, REPORT_SENT_ACTION } from './history-words.ts'
 import { usesTimesheets } from './office/store.ts'
 import { readingOf } from './reading.ts'
 
@@ -506,6 +506,18 @@ export async function handOffs(q: Queryable, person: string, user: string | null
       [PAYMENT_DETAILS_ACTION, NOTICE_DAYS, person],
     )
     out.push(...rows.map((r) => ({ id: r.id, project: '', about: `person:${r.person}`, say: `${r.name} changed their payment details on their own page. Ring them before paying to a new account.` })))
+  }
+  // A bug or an idea about the app from someone's own page (ADR 0317), to directors and the office, who read them under
+  // Admin › Reports. One still open: once it's settled there is nothing left to look at.
+  if (role === 'director' || role === 'office') {
+    const { rows } = await q.query<{ id: string; report: string; kind: string; name: string | null }>(
+      `SELECT m.id, r.id AS report, r.kind, p.name
+         FROM mutations m JOIN app_reports r ON r.id = m.args->>'id' LEFT JOIN people p ON p.id = r.person_id
+        WHERE m.name = $1 AND m.status = 'applied' AND r.state = 'open'
+          AND m.received_at > now() - make_interval(days => $2::int) AND r.person_id IS DISTINCT FROM $3::text`,
+      [REPORT_SENT_ACTION, NOTICE_DAYS, person],
+    )
+    out.push(...rows.map((r) => ({ id: r.id, project: '', about: `appReport:${r.report}`, say: `${r.name ?? 'Someone'} ${r.kind === 'bug' ? 'reported a bug in the app' : 'sent an idea for the app'}.` })))
   }
   // A new enquiry Claude made from the operations mailbox (ADR 0200), to directors and the office, who quote: Claude is
   // nobody's account, so its new jobs reached nobody's list.

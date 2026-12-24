@@ -1,8 +1,10 @@
-import { dayLabel, irishClock, siteTimeId, commandSchemas, nameWithLength, pastFixes, readProductCode, eachDay, EURO_HINT, sinceYes, type SinceYes, normaliseNumber, PURCHASE_OPEN, feedCodeFor, feedPath, HOLDING, isDay, LATE_BY, lateDays, MAX_EXTRAS, newId, noTimesheetReason, OPEN, parseEuro, type CommandArgs, type CommandName, type LateBy, type CrewCall, type MutationResult, type Offer, type Person, type TimesheetExtra } from '@sh/shared'
+import { reportSent, dayLabel, irishClock, siteTimeId, commandSchemas, nameWithLength, pastFixes, readProductCode, eachDay, EURO_HINT, sinceYes, type SinceYes, normaliseNumber, PURCHASE_OPEN, feedCodeFor, feedPath, HOLDING, isDay, LATE_BY, lateDays, MAX_EXTRAS, newId, noTimesheetReason, OPEN, parseEuro, type CommandArgs, type CommandName, type LateBy, type CrewCall, type MutationResult, type Offer, type Person, type TimesheetExtra } from '@sh/shared'
 import { drivesFor } from '../vehicles/drives.ts'
 import { kindOf, linkPhotosUntil, FILE_TOO_BIG, hasPaymentDetails, maskPaymentDetails, NO_FILE, phoneWithCountry, readPaymentDetails, WEB_FILE, WRONG_FILE, type PaymentDetails, type PaymentField } from '@sh/shared'
 import { asksPpsn } from '../applications/store.ts'
-import { PAYMENT_DETAILS_ACTION } from '../history-words.ts'
+import { PAYMENT_DETAILS_ACTION, REPORT_SENT_ACTION } from '../history-words.ts'
+import { reportsBy } from '../reports/store.ts'
+import { renderReports, type ReportsPage } from './reports-page.ts'
 import { OWN_PAGE } from './payment.ts'
 import { serverChange } from '../kernel.ts'
 import { keepPayment, openWithKeys, sealPayment, type PaymentKeys } from './payment.ts'
@@ -162,6 +164,10 @@ const SAID = {
   'task-done': { ok: true, text: 'Done. Thanks, the office can see it.' },
   'task-told': { ok: true, text: 'Thanks. The warehouse will check it off.' },
   'task-not-yours': { ok: false, text: "That task isn't one of yours any more." },
+  // A bug or an idea about the app (ADR 0317).
+  'app-bug': { ok: true, text: "Thanks, the office has it. You'll see here when it's fixed." },
+  'app-idea': { ok: true, text: "Thanks, the office has your idea. You'll see here where it's at." },
+  'app-many': { ok: false, text: "That's a lot in one day. Send the rest tomorrow, or ring the office if it's urgent." },
   'broken-told': { ok: true, text: "Thanks, the warehouse has it. It's on their repairs list with your name on it." },
   'broken-what': { ok: false, text: "Give its number from the label, or the product's name if it has no label." },
   'broken-no-number': { ok: false, text: "Nothing here has that number. Check the label, or give the product's name instead." },
@@ -186,6 +192,8 @@ const tokenOnly = (token: string) => {
   while (end > 0 && !/[A-Za-z0-9_-]/.test(token[end - 1]!)) end--
   return token.slice(0, end)
 }
+/** The most bugs and ideas one person sends in a day: a link passed on can't fill the office's list. */
+const REPORTS_A_DAY = 20
 /** The id the page gives a days-off form: one of the app's own (newId). */
 const AWAY_ID = /^[a-z0-9]{8,32}$/
 type Refusal = Extract<MutationResult, { status: 'rejected' }>
@@ -755,6 +763,52 @@ export function registerCrewLinks(app: FastifyInstance, db: Db, onChange: () => 
     const result = await run(req, person.id, 'purchase.vote', { requestId: r.id, vote, by: person.id })
     if (result.status === 'rejected') return toBuy(reply, person.linkToken, 'try-again', r.id)
     return toBuy(reply, person.linkToken, vote ? 'buy-voted' : 'buy-unvoted', r.id)
+  })
+
+  // A bug in the app, or an idea for it (ADR 0317): kept for the office and directors, who read it under Admin › Reports.
+  const reportsPage = async (req: Req, person: Person, flash?: ReportsPage['flash'], kept?: URLSearchParams) =>
+    renderReports({ base: base(req, person.linkToken), today: today(), office: await officeFor(db), reports: await reportsBy(db, person.id), flash, kept })
+
+  app.get('/f/:token/app', async (req: Req, reply) => {
+    noStore(reply)
+    const person = await personByToken(db, req.params.token)
+    if (!person) return gone(reply)
+    const said = req.query.m && Object.hasOwn(SAID, req.query.m) && req.query.m.startsWith('app-') ? SAID[req.query.m as Said] : undefined
+    return reply.type('text/html').send(await reportsPage(req, person, said))
+  })
+
+  app.post('/f/:token/app', async (req: Req, reply) => {
+    noStore(reply)
+    const person = await personByToken(db, req.params.token)
+    if (!person) return gone(reply)
+    const form = (req.body ?? new URLSearchParams()) as Form
+    const turnedDown = async (text: string, field?: 'kind' | 'what') =>
+      reply
+        .code(422)
+        .type('text/html')
+        .send(await reportsPage(req, person, { ok: false, text, field: field ?? 'form' }, form))
+    const read = reportSent.safeParse({ kind: form.get('kind') ?? '', what: form.get('what') ?? '' })
+    if (!read.success) {
+      const issue = read.error.issues[0]!
+      return turnedDown(issue.message, issue.path[0] === 'kind' ? 'kind' : 'what')
+    }
+    const { kind, what } = read.data
+    // The page gives the form an id of its own, so the same form sent twice is one report.
+    const given = form.get('id') ?? ''
+    const id = AWAY_ID.test(given) ? given : newId()
+    const device = describeDevice(req.headers['user-agent'])
+    const { rows } = await db.query<{ again: boolean; today: number }>(
+      `SELECT EXISTS (SELECT 1 FROM app_reports WHERE id = $1) AS again,
+              (SELECT count(*)::int FROM app_reports WHERE person_id = $2 AND sent_at > now() - interval '1 day') AS today`,
+      [id, person.id]
+    )
+    if (!rows[0]!.again) {
+      if (rows[0]!.today >= REPORTS_A_DAY) return turnedDown(SAID['app-many'].text)
+      await serverChange(db, { name: REPORT_SENT_ACTION, args: { id, kind }, link: person.id, device }, (ctx) =>
+        ctx.tx.query('INSERT INTO app_reports (id, kind, what, person_id, device) VALUES ($1, $2, $3, $4, $5) ON CONFLICT (id) DO NOTHING', [id, kind, what, person.id, device ?? null])
+      )
+    }
+    return reply.redirect(`/f/${person.linkToken}/app?${new URLSearchParams({ m: kind === 'bug' ? 'app-bug' : 'app-idea' })}`, 303)
   })
 
   // Broken or missing kit, reported from the link (audit, 5 November 2026, finding 75): as the app's Report damage, onto Repairs.

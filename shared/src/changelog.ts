@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.400.0',
+    date: '2026-12-24',
+    title: 'Freelancers can report a bug or send an idea',
+    what: "Near the foot of their own page, a freelancer can report something in the app that isn't working, or send an idea for it. The office and directors see it in Notifications and read them all under Admin › Reports, with who sent it and the kind of phone it was on. Mark one done or not doing, and whoever sent it sees that on their page. Nothing is emailed or texted to anyone.",
+    prs: [680],
+    adrs: [317],
+  },
+  {
     version: '1.399.0',
     date: '2026-12-24',
     title: 'See who’s in the app now',

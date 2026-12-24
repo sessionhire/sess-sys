@@ -273,6 +273,9 @@
     "3ae992dcdec17563",
     "97c5fde57a21193b"
   ],
+  "reports_schema_version": [
+    "a0cf4286aa301d0b"
+  ],
   "erasure_schema_version": [
     "b7f0097eec410d25"
   ]
