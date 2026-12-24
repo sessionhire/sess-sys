@@ -109,6 +109,10 @@ const MIGRATIONS: string[] = [
     last_used  timestamptz
   );
   `,
+  // A link that may also save corrections to a plan's settings (ADR 0323). Those made before only read, as they were made to.
+  `
+  ALTER TABLE venue_feed_links ADD COLUMN IF NOT EXISTS may_save boolean NOT NULL DEFAULT false;
+  `,
 ]
 
 export const DOCUMENTS: Module = { versionTable: 'documents_schema_version', migrations: MIGRATIONS }

@@ -1,4 +1,4 @@
-import { ATTACHMENT_FILE_ACTION, CREW_BY_DEFAULT, type Attachment, type AttachmentDetails, type AttachmentOwner, type CommandArgs, type FileType, PLAN_3D, PLAN_3D_KIND } from '@sh/shared'
+import { ATTACHMENT_FILE_ACTION, CREW_BY_DEFAULT, type Attachment, type AttachmentDetails, type AttachmentOwner, type CommandArgs, type FileType, PLAN_3D, PLAN_3D_KIND, VENUE_CORRECTED_ACTION } from '@sh/shared'
 import type { Db, Queryable } from '../db.ts'
 import { emit, emitRemoved, Refused, serverChange, type Ctx } from '../kernel.ts'
 import { getClient, getProject, getVenue } from '../projects/store.ts'
@@ -123,6 +123,23 @@ export function attachmentFile(db: Db, files: DocumentFiles, details: Attachment
       if (old && old !== key) await queueFile(ctx.tx, old, true)
       await emitAttachment(ctx, details.id)
       await recordArgs(ctx, { ...args, added, replaced: !!old })
+    })
+  )
+}
+
+/**
+ * A venue's 3D plan put right through a venue feed link (ADR 0323): the file with its new settings in place of the one
+ * they were made against, which must still be the one there. Answers when, as the feed gives it.
+ */
+export function correctedPlanFile(db: Db, files: DocumentFiles, details: { id: string; owner: string; ownerId: string; title: string; app: string }, from: string, data: Buffer, changed: string): Promise<string> {
+  return withFile(files, data, (key) =>
+    serverChange(db, { name: VENUE_CORRECTED_ACTION, args: details }, async (ctx) => {
+      if ((await attachmentFileKeyOf(ctx.tx, details.id)) !== from) throw new Refused({ code: 'conflict', message: changed })
+      await claimFile(ctx.tx, key)
+      const { rows } = await ctx.tx.query<{ file_at: string }>('UPDATE attachments SET file_key = $2, file_bytes = $3, file_at = now() WHERE id = $1 RETURNING file_at', [details.id, key, data.length])
+      await queueFile(ctx.tx, from, true)
+      await emitAttachment(ctx, details.id)
+      return at(rows[0]!.file_at)
     })
   )
 }

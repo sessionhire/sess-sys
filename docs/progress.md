@@ -3,6 +3,12 @@
 Newest first. Each entry says what changed, what was checked, and what is
 waiting on someone.
 
+## 24 December 2026: corrections to a venue from the other apps
+
+A venue link can be let save corrections, so a plan's size and layers put right in Pixel Map Maker or Throw Calc are saved to the venue
+here ([ADR 0323](adr/0323-corrections-to-a-venue-from-the-other-apps.md)). Checked with copies of all three run together and a made-up
+hall. **Waiting on:** a real venue's drawing to try it with, and a new link, as the ones already made only read.
+
 ## 24 December 2026: files on venues, clients, jobs and stock open in the app
 
 The viewer freelancers' documents open in now takes a venue's, a client's, a job's and an item's files too, with Save beside each

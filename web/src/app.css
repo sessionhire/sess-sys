@@ -693,9 +693,9 @@ html[data-text='larger'] .app .job-row .side small { white-space: normal; }
 .app .detail p { margin: 0; color: var(--ink); }
 .app .detail .alert { font-size: var(--text-hint); }
 /* A yes-or-no in a form, such as "Can approve time off" (ADR 0024) or why an item is retired. */
-.app .grid-form label.tick { display: flex; gap: var(--ds-space-3); align-items: flex-start; min-height: 44px; color: var(--ink); cursor: pointer; }
-.app .grid-form label.tick input { width: 22px; height: 22px; flex: none; margin-top: var(--ds-space-half); accent-color: var(--accent); }
-.app .grid-form label.tick small { display: block; color: var(--muted); font-size: var(--text-hint); }
+.app .grid-form label.tick, .account .office-form label.tick { display: flex; gap: var(--ds-space-3); align-items: flex-start; min-height: 44px; color: var(--ink); cursor: pointer; }
+.app .grid-form label.tick input, .account .office-form label.tick input { width: 22px; height: 22px; flex: none; margin-top: var(--ds-space-half); accent-color: var(--accent); }
+.app .grid-form label.tick small, .account .office-form label.tick small { display: block; color: var(--muted); font-size: var(--text-hint); }
 /* Sole trader or company, and VAT registered (ADR 0184): two short choices side by side, each a 44px target. */
 .app .grid-form fieldset.trades-as { display: flex; flex-wrap: wrap; column-gap: var(--ds-space-6); }
 .app .grid-form fieldset.trades-as legend { width: 100%; }
