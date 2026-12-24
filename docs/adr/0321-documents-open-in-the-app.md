@@ -1,4 +1,4 @@
-# ADR 0320: People's documents open in the app
+# ADR 0321: People's documents open in the app
 
 - **Status:** accepted
 - **Date:** 24 December 2026

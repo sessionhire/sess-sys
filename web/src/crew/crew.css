@@ -351,7 +351,7 @@ body:has(.foot-dock:not(:empty)) { padding-bottom: calc(68px + 112px + var(--foo
 .documents .doc-adds > .fold { flex: 1 1 100%; }
 .crew .doc-form small { color: var(--muted); }
 .crew .doc-check .field { display: flex; gap: var(--ds-space-2); align-items: center; font-size: var(--text-hint); color: var(--muted); }
-/* A document opened (ADR 0320), in the photo viewer's frame: the pages are the one thing that scrolls, both ways once zoomed, under
+/* A document opened (ADR 0321), in the photo viewer's frame: the pages are the one thing that scrolls, both ways once zoomed, under
    the bar and what it is. --zoom is 1 for a page that fits; a photo starts whole on the screen, a page at the screen's width. */
 dialog.document-viewer { overflow: hidden; }
 .document-viewer .photo-viewer-bar > span { min-width: 0; overflow-wrap: anywhere; }

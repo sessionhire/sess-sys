@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { Refusal } from '../act.tsx'
 
 /**
- * A PDF's pages, drawn by the app with Mozilla's PDF.js (ADR 0320), fetched the first time one is opened. Each page is only a
+ * A PDF's pages, drawn by the app with Mozilla's PDF.js (ADR 0321), fetched the first time one is opened. Each page is only a
  * picture: nothing in the file runs, and its links go nowhere. A page is drawn as it comes near the screen and let go once
  * it's well past, so a long policy doesn't fill a phone's memory.
  */

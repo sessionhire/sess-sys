@@ -372,7 +372,7 @@ export async function keepScreenOn(): Promise<(() => void) | undefined> {
 /**
  * Android's back, by its gesture or button, goes back a screen as the iPhone's swipe does, and from the first screen
  * steps out to the phone's home screen, as every Android app does; left alone, back at the first screen did nothing.
- * A document open over the page is put away by it, leaving the page where it was (ADR 0320).
+ * A document open over the page is put away by it, leaving the page where it was (ADR 0321).
  * The iPhone has no such button, and nothing changes there.
  */
 export async function listenForBack() {

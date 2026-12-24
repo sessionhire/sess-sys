@@ -37,7 +37,7 @@ function versionFile(): Plugin {
 }
 
 /**
- * What PDF.js fetches by name only for some PDFs (PdfPages.tsx, ADR 0320): faces for one that doesn't carry its own, and
+ * What PDF.js fetches by name only for some PDFs (PdfPages.tsx, ADR 0321): faces for one that doesn't carry its own, and
  * readers of the pictures some scanners make. In a folder named for its version, as files under /assets/ are kept for a year.
  */
 function pdfExtras(): Plugin {

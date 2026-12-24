@@ -7,7 +7,7 @@ import { lazyPart } from '../lazyPart.tsx'
 import { useLate } from '../useLate.ts'
 
 /**
- * A person's document whole, over the page (ADR 0320): its photo, or every page of its PDF one under the other, with what the
+ * A person's document whole, over the page (ADR 0321): its photo, or every page of its PDF one under the other, with what the
  * office checks it against (whose it is, when it runs out) above it. The app draws a PDF itself, as Android's web view can't
  * show one and an iPhone's shows only the first page. Fetched as it's opened and let go as it's closed: nothing of it is kept
  * on the device unless they press Save. Two fingers zoom, or the two buttons. Escape, or Close, puts it away.
