@@ -91,6 +91,7 @@ export const everythingOf = (gone: string): Kept[] => [
   ['purchase_votes', { id: voteId('cable', gone), request_id: 'cable', person_id: gone }, 'purchaseVote'],
   ['app_reports', { id: 'bug', kind: 'bug', what: 'The map is blank.', person_id: gone }],
   ['games_first', { id: 'first', game: 'focus', role: 'freelancer', person_id: gone }],
+  ['app_report_shots', { id: 'shot', report_id: 'bug', place: 0, file_key: 'documents/shot', file_type: 'png', file_bytes: 1 }],
   ['job_photos', { id: 'photo', project_id: 'gala', file_key: 'k1', thumb_key: 't1', width: 1, height: 1, bytes: 1, added_at: AT, added_by: gone }, 'jobPhoto'],
   // Each said how Gala went; only the one that goes said how Ball did.
   ['debriefs', { id: 'gala-kept', project_id: 'gala', by_person: 'aoife', wrong: 'The lift was small.', venue: 'Load in at the back.', saved_at: LATER }],

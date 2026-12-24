@@ -84,6 +84,7 @@ import { Here } from './use/here.ts'
 import { registerUse } from './use/routes.ts'
 import { registerReports } from './reports/routes.ts'
 import { registerFirstToPlay, registerGameScores } from './achievements/games.ts'
+import { registerLinkReports } from './reports/link-routes.ts'
 import { registerAchievements } from './achievements/routes.ts'
 import { Todo } from './assistant/todo.ts'
 import type { Gmail } from './assistant/gmail.ts'
@@ -786,6 +787,7 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   registerPhotoRoutes(app, { db, files: documents, onChange: changed })
   registerJobPhotoRoutes(app, { db, files: documents, onChange: changed })
   registerLinkPhotoRoutes(app, { db, files: documents, onChange: changed })
+  registerLinkReports(app, { db, files: documents })
   registerBackupRoutes(app, backups)
   registerDataRoutes(app, { db, backups, documents, onChange: changed })
   registerPeopleImportRoutes(app, { db, onChange: changed, keys: { current: paymentKey, old: options.paymentOldKeys } })
@@ -816,7 +818,7 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   // The screens people open (ADR 0215), kept in the app's own database for the directors.
   registerUse(app, db, { here })
   // Bugs and ideas about the app, sent from a freelancer's own page (ADR 0317), for the office and directors.
-  registerReports(app, db)
+  registerReports(app, { db, files: documents })
   registerPushRoutes(app, { db, push, web })
   // Each person's counts and trophies (ADR 0225), read from the history and the bookings.
   registerAchievements(app, db, { signIn: !!auth })

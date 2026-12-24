@@ -22,6 +22,7 @@ import { getOffer, getPerson } from '../crew/store.ts'
 import { getTimesheet } from '../crew/timesheets.ts'
 import type { Queryable } from '../db.ts'
 import { queueFilesOf } from '../documents/store.ts'
+import { queueShotsOf } from '../reports/store.ts'
 import { getDamageStatement, getJobBilling, getQuote, getQuoteEmail } from '../finance/store.ts'
 import { emit, emitAll, emitRemoved, type Ctx } from '../kernel.ts'
 import { getAllowanceById, getEntry, getRequest } from '../leave/store.ts'
@@ -70,6 +71,8 @@ export const GONE: readonly Gone[] = [
   // Their documents (ADR 0029): no law asks for them, so they go at once. Their files, and their photo (ADR 0065), go on the list of files to delete
   // in the same change, and the server deletes them from the storage straight after, and again each day until they've gone.
   { table: 'documents', entity: 'document', first: queueFilesOf },
+  // Screenshots with what they reported about the app (ADR 0319): a screen of theirs can show their name, days or pay. The words stay, with no name.
+  { table: 'app_report_shots', theirs: 'report_id IN (SELECT id FROM app_reports WHERE person_id = $1)', first: queueShotsOf },
   // Their own calendar's address and their busy times (ADR 0044): about their life, not their work, so they go at once,
   // and the server stops reading it.
   { table: 'own_calendars', entity: 'ownCalendar' },

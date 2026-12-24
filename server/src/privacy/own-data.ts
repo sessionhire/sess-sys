@@ -105,7 +105,7 @@ export const PERSON_PARTS: Readonly<Record<string, Part>> = {
   // Bugs and ideas about the app they sent (ADR 0317).
   bugsAndIdeas: {
     from: ['app_reports.person_id'],
-    read: `SELECT kind, what, device, state, sent_at AS "sentAt", settled_at AS "settledAt" FROM app_reports WHERE person_id = $1 ORDER BY sent_at, id`,
+    read: `SELECT kind, what, device, state, sent_at AS "sentAt", settled_at AS "settledAt", (SELECT count(*)::int FROM app_report_shots s WHERE s.report_id = app_reports.id) AS screenshots FROM app_reports WHERE person_id = $1 ORDER BY sent_at, id`,
   },
   // The first person to play a hidden game (ADR 0320), when it was them.
   firstToPlayAGame: { from: ['games_first.person_id'], read: `SELECT game, at FROM games_first WHERE person_id = $1` },

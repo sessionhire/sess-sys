@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 
-/** A freelancer reports a bug and sends an idea from their own page, and the office reads and settles them (ADR 0317). */
+/** A freelancer reports a bug and sends an idea from their own page, and the office reads and settles them (ADR 0317), with their screenshots (ADR 0319). */
 for (const [size, viewport] of [
   ['phone', { width: 390, height: 844 }],
   ['desk', { width: 1280, height: 900 }],
@@ -24,6 +24,9 @@ for (const [size, viewport] of [
     await fits()
     await page.getByLabel("Something isn't working").check()
     await page.getByLabel('Tell us about it').fill(`The map on ${id} is blank.\nI pressed Venue.`)
+    // Two pictures of their own page, as a phone's screenshots are.
+    const pictures = [await page.screenshot(), await page.screenshot({ clip: { x: 0, y: 0, width: 300, height: 200 } })]
+    await page.getByLabel('Screenshots, if you have any').setInputFiles(pictures.map((buffer, i) => ({ name: `IMG_${i}.png`, mimeType: 'image/png', buffer })))
     await shot('1-form')
     await page.getByRole('button', { name: 'Send it' }).click()
     await expect(page.getByRole('status')).toContainText('the office has it')
@@ -40,8 +43,18 @@ for (const [size, viewport] of [
     const card = page.getByRole('region', { name: 'Bugs and ideas' })
     const bug = card.getByRole('listitem').filter({ hasText: `The map on ${id}` })
     await expect(bug).toContainText(`Dara ${id}`)
+    const small = bug.getByRole('list', { name: /^Screenshots from/ }).locator('img')
+    for (const i of [0, 1]) await expect.poll(() => small.nth(i).evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0)
     await shot('3-office')
     await fits()
+    await bug.getByRole('button', { name: 'Open screenshot 1 of 2' }).click()
+    const viewer = page.getByRole('dialog')
+    await expect(viewer.getByRole('img')).toHaveJSProperty('naturalWidth', viewport.width)
+    await shot('4-whole')
+    await viewer.getByRole('button', { name: 'The next screenshot' }).click()
+    await expect(viewer.getByRole('img')).toHaveJSProperty('naturalWidth', 300)
+    await page.keyboard.press('Escape')
+    await expect(viewer).toHaveCount(0)
     await bug.getByRole('button', { name: 'Mark done' }).click()
     await expect(bug).toHaveCount(0)
     await card.getByRole('button', { name: /^Settled/ }).click()
