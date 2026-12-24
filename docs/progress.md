@@ -3,6 +3,12 @@
 Newest first. Each entry says what changed, what was checked, and what is
 waiting on someone.
 
+## 24 December 2026: freelancers' documents open in the app
+
+Open on a person's document shows its PDF or photo over the page, with Save beside it, in place of a download
+([ADR 0320](adr/0320-documents-open-in-the-app.md)). Checked in a browser at a phone's and a desk's size with made-up files.
+**Waiting on:** Colly trying it in the iPhone and Android apps.
+
 ## 24 December 2026: freelancers can report a bug or send an idea
 
 A form near the foot of a freelancer's own page, and Admin › Reports for the office and directors to read what comes in and say

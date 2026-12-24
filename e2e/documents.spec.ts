@@ -45,12 +45,25 @@ function dayText(d: string) {
   return `${['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][at.getUTCDay()]} ${at.getUTCDate()} ${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][at.getUTCMonth()]} ${d.slice(0, 4)}`
 }
 
-/** Made-up files, by their first bytes, as a scanner and a phone write them. */
-const PDF = Buffer.from('%PDF-1.4\n% Made up for a test: not a real document.\n%%EOF\n')
-const PHOTO = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.from('A made-up photo of a renewed IPAF card.')])
+/** A made-up PDF of two A4 pages, with a line of words on each, small enough to read here. */
+const page = (n: number, contents: number) => `${n} 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Resources<</Font<</F 3 0 R>>>>/Contents ${contents} 0 R>>endobj\n`
+const words = (n: number, text: string) => {
+  const drawn = `BT /F 28 Tf 60 700 Td (${text}) Tj ET`
+  return `${n} 0 obj<</Length ${drawn.length}>>stream\n${drawn}\nendstream endobj\n`
+}
+const PDF = Buffer.from(
+  `%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[4 0 R 6 0 R]/Count 2>>endobj\n3 0 obj<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>endobj\n${page(4, 5)}${words(5, 'Made up for a test')}${page(6, 7)}${words(7, 'Its second page')}trailer<</Root 1 0 R>>\n%%EOF\n`
+)
+/** Says it's a PDF by its first bytes, and is nothing a reader can draw. */
+const BROKEN = Buffer.from('%PDF-1.4\n% Made up for a test: not a real document.\n%%EOF\n')
+/** A made-up photo: a plain blue JPEG, 32 by 20. */
+const PHOTO = Buffer.from(
+  '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDABQODxIPDRQSEBIXFRQYHjIhHhwcHj0sLiQySUBMS0dARkVQWnNiUFVtVkVGZIhlbXd7gYKBTmCNl4x9lnN+gXz/2wBDARUXFx4aHjshITt8U0ZTfHx8fHx8fHx8fHx8fHx8fHx8fHx8fHx8fHx8fHx8fHx8fHx8fHx8fHx8fHx8fHx8fHz/wAARCAAUACADASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwCpRRRXacgUUUUAFFFFABRRRQB//9k=',
+  'base64'
+)
 
 test('the office adds a document with an expiry and a file on a card, and opens it again', async ({ browser }) => {
-  // Proves: on a phone, Add document takes the kind, title, day and a PDF, says it was added, and lists it with its day and file; Open downloads it under the person's name and its title; a web page is refused in place, the form keeping what was typed.
+  // Proves: on a phone, Add document takes the kind, title, day and a PDF, says it was added, and lists it with its day and file; Open shows every page of it in the app, bigger and smaller, with whose it is and its day, and Save downloads it under the person's name and its title; a web page is refused in place, the form keeping what was typed.
   const office = await (await browser.newContext({ viewport: phoneSize })).newPage()
   await office.goto('/#crew/people')
   await expect(office.getByRole('status')).toHaveText('Up to date')
@@ -78,11 +91,51 @@ test('the office adds a document with an expiry and a file on a card, and opens 
   await expect(line).toContainText(`Runs out ${dayText(inDays(200))} · PDF, 1 KB`)
   await expect(office.getByRole('status')).toHaveText('Up to date')
 
-  const downloading = office.waitForEvent('download')
+  // Opened in the app: its two pages drawn, not blank, one under the other, and no page wider than the phone.
   await line.getByRole('button', { name: "Open Dara Quinn's Employer's liability insurance" }).click()
+  const viewer = office.getByRole('dialog', { name: "Dara Quinn: Employer's liability insurance" })
+  await expect(viewer).toContainText(`Dara Quinn · Runs out ${dayText(inDays(200))} · PDF, 1 KB`)
+  await expect(viewer.getByRole('img', { name: /^Page \d of 2$/ })).toHaveCount(2)
+  const first = viewer.getByRole('img', { name: 'Page 1 of 2' })
+  await expect(first.locator('canvas')).toBeVisible()
+  expect(await first.locator('canvas').evaluate((c: HTMLCanvasElement) => c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data.some((v, i) => i % 4 === 0 && v < 100))).toBe(true)
+  const fits = (await first.boundingBox())!.width
+  expect(fits).toBeLessThanOrEqual(phoneSize.width)
+  await viewer.getByRole('button', { name: 'Bigger' }).click()
+  await expect.poll(async () => (await first.boundingBox())!.width).toBeCloseTo(fits * 1.5, 0)
+  await viewer.getByRole('button', { name: 'Smaller' }).click()
+  await expect.poll(async () => (await first.boundingBox())!.width).toBeCloseTo(fits, 0)
+
+  const downloading = office.waitForEvent('download')
+  await viewer.getByRole('button', { name: 'Save' }).click()
   const download = await downloading
   expect(download.suggestedFilename()).toBe("Dara Quinn - Employer's liability insurance.pdf")
   expect(readFileSync((await download.path())!).equals(PDF)).toBe(true)
+  await viewer.getByRole('button', { name: 'Close' }).click()
+  await expect(viewer).toHaveCount(0)
+  await expect(line.getByRole('button', { name: "Open Dara Quinn's Employer's liability insurance" })).toBeFocused()
+})
+
+test("a file that can't be shown says so, with Save still there, and one opened with no signal says that", async ({ browser, request }) => {
+  // Proves: a PDF nothing can draw is said in words rather than left blank, and can still be saved; with no signal, opening one says it needs it.
+  const dara = await personOf(request, 'Dara Quinn')
+  const q = new URLSearchParams({ personId: dara.id, kind: 'other', title: 'Broken scan', expires: '' })
+  expect((await request.post(`/api/documents/broken-scan/file?${q}`, { headers: { 'content-type': 'application/octet-stream' }, data: BROKEN })).ok()).toBe(true)
+  const office = await (await browser.newContext({ viewport: phoneSize })).newPage()
+  await office.goto(`/#crew/person/${dara.id}`)
+  await office.getByRole('tab', { name: /^Documents/ }).click()
+  const open = office.getByRole('button', { name: "Open Dara Quinn's broken scan" })
+  await open.click()
+  const viewer = office.getByRole('dialog', { name: 'Dara Quinn: Broken scan' })
+  await expect(viewer.getByRole('alert')).toHaveText("It can't be shown here. Save it, then open it with another app.")
+  await expect(viewer.getByRole('button', { name: 'Save' })).toBeEnabled()
+  await office.keyboard.press('Escape')
+  await expect(viewer).toHaveCount(0)
+
+  await office.route('**/api/documents/broken-scan/file', (route) => route.abort())
+  await open.click()
+  await expect(viewer.getByRole('alert')).toHaveText(/^Couldn't reach the server\. A file opens with signal/)
+  await expect(viewer.getByRole('button', { name: 'Save' })).toBeDisabled()
 })
 
 test("a renewed card sent from the link is checked by the office, and the certificate's expiry follows", async ({ browser, request }) => {
@@ -123,6 +176,15 @@ test("a renewed card sent from the link is checked by the office, and the certif
   await expect(row).toContainText(`Runs out ${dayText(inDays(1095))}, they say · JPEG, 1 KB`)
   await expect(row).toContainText(`Checking it sets Pádraig's IPAF to run out on ${dayText(inDays(1095))}.`)
   await expect(badge).toHaveText(String(before + 1))
+
+  // The photo he sent opens over the page, whole, beside the day he gave, before it's checked.
+  await row.getByRole('button', { name: 'Open the IPAF card Pádraig Kenny sent' }).click()
+  const viewer = office.getByRole('dialog', { name: 'Pádraig Kenny: IPAF card' })
+  await expect(viewer).toContainText(`Runs out ${dayText(inDays(1095))}, they say`)
+  const photo = viewer.getByRole('img', { name: "Pádraig Kenny's IPAF card" })
+  await expect(photo).toBeVisible()
+  expect(await photo.evaluate((i: HTMLImageElement) => i.naturalWidth)).toBe(32)
+  await viewer.getByRole('button', { name: 'Close' }).click()
 
   await row.getByRole('button', { name: 'Checked: the IPAF card Pádraig Kenny sent' }).click()
   await expect(row).toHaveCount(0)

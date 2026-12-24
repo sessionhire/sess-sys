@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.402.0',
+    date: '2026-12-24',
+    title: "Freelancers' documents open in the app",
+    what: "Open on a freelancer's document, such as their insurance or a certificate's card, now shows it over the page you're on instead of downloading it: every page of a PDF, or the whole photo, with whose it is and when it runs out above it. It works from their Documents tab and from Answers to check, in a browser and in the iPhone and Android apps. Pinch or press the buttons to make it bigger, and press Save to keep a copy or send it on. Who can open whose documents hasn't changed.",
+    prs: [0],
+    adrs: [320],
+  },
+  {
     version: '1.400.1',
     date: '2026-12-24',
     title: 'The header and the tabs look like glass',
