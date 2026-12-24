@@ -21,14 +21,13 @@ function useNow(): Loaded<Now> {
       const answer = await getJson<Now>('/api/use/now')
       if (mine !== round) return
       setLoaded(answer)
-      // Whoever is reading this has the app open, so nobody at all means this device's own connection is still coming up.
-      const early = soon > 0 && answer.state === 'ready' && answer.data.on && answer.data.here.length === 0
-      timer = setTimeout(() => void read(mine, early ? soon - 1 : 0), early ? 1_000 : USE_NOW_EVERY_MS)
+      // The first few come quicker: opening this page is itself news, and the first answer can beat this device's own word to the server.
+      timer = setTimeout(() => void read(mine, Math.max(0, soon - 1)), soon > 0 ? 1_000 : USE_NOW_EVERY_MS)
     }
     const start = () => {
       clearTimeout(timer)
       round++
-      if (document.visibilityState === 'visible') void read(round, 3)
+      if (document.visibilityState === 'visible') void read(round, 2)
     }
     start()
     document.addEventListener('visibilitychange', start)
