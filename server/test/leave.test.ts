@@ -218,7 +218,7 @@ describe('deciding', () => {
     // Nor from her own link: the page lists it under Leave as approved, with no Remove, and the form, if posted anyway, answers with the refusal and leaves the days off.
     // Hers is a member of staff's page, so it opens for her Google sign-in (ADR 0052), and her time off there is her leave (UX sweep, 6 November 2026, move 6).
     const page = (await app.inject({ url: `/f/${token}`, cookies: aoife.cookies })).body
-    expect(page).toContain('<h2>Leave</h2>')
+    expect(page).toContain('>Leave</h2>')
     expect(page).toMatch(/<li><span>Mon 3 Mar 2031 to Fri 7 Mar 2031 <small>Annual leave[^<]*<\/small><\/span><span class="tag approved">Approved<\/span><\/li>/)
     expect(page).not.toContain('/away/r1/remove')
     const posted = await app.inject({ method: 'POST', url: `/f/${token}/away/r1/remove`, cookies: aoife.cookies, headers: { 'content-type': 'application/x-www-form-urlencoded' }, payload: '' })
