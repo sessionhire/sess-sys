@@ -53,7 +53,7 @@ const SENT_NOTHING: Record<string, string> = {
 const RUNS_HERE = [
   '@capacitor/android', '@capacitor/app', '@capacitor/browser', '@capacitor/core', '@capacitor/ios', '@electric-sql/pglite', '@fastify/compress', '@fastify/rate-limit', '@fastify/static',
   '@fastify/websocket', '@fontsource/archivo', '@fontsource/ibm-plex-mono', '@fontsource/ibm-plex-sans', '@sh/shared', '@zxing/library', 'aws4fetch', 'fastify', 'fflate', 'ical.js', 'jsqr',
-  'leaflet', 'pdfkit', 'pg', 'react', 'react-dom', 'three', 'tsx', 'uqr', 'zod',
+  'leaflet', 'pdfjs-dist', 'pdfkit', 'pg', 'react', 'react-dom', 'three', 'tsx', 'uqr', 'zod',
 ]
 
 describe('the companies the privacy page names', () => {
