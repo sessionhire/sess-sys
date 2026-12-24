@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { readFileSync } from 'node:fs'
+import { PDF } from './pdf.ts'
 
 /**
  * Venues' and clients' pages (ADR 0032), end to end on a phone: a venue
@@ -26,10 +27,8 @@ test.afterEach(async ({ request }) => {
   expect((await request.post('/api/data/start-fresh', fresh)).ok()).toBe(true)
 })
 
-const PDF = Buffer.from('%PDF-1.4\n% Made up for a test: not a real floor plan.\n%%EOF\n')
-
 test("a venue opens on its own page, with its documents and its jobs, and keeps a link and a file", async ({ browser }) => {
-  // Proves: the venue list links to the page; the page shows the address, the made-up links and the jobs there; a link is added with no file, a bad one refused in place; a file is added and opens as a download named for the venue; Remove asks first.
+  // Proves: the venue list links to the page; the page shows the address, the made-up links and the jobs there; a link is added with no file, a bad one refused in place; a file is added, Open shows its pages in the app with whose it is, and Save downloads it named for the venue; Remove asks first.
   const office = await (await browser.newContext({ viewport: phoneSize })).newPage()
   await office.goto('/#jobs/venues')
   await expect(office.getByRole('status')).toHaveText('Up to date')
@@ -81,11 +80,17 @@ test("a venue opens on its own page, with its documents and its jobs, and keeps 
   await office.evaluate(() => scrollTo(0, 0))
   await office.screenshot(shot('venue-page'))
 
-  const downloading = office.waitForEvent('download')
   await pack.getByRole('button', { name: "Open Northbank Conference Centre's health and safety pack" }).click()
+  const viewer = office.getByRole('dialog', { name: 'Northbank Conference Centre: Health and safety pack' })
+  await expect(viewer).toContainText('Northbank Conference Centre · PDF, 1 KB')
+  await expect(viewer.getByRole('img', { name: 'Page 1 of 2' }).locator('canvas')).toBeVisible()
+  const downloading = office.waitForEvent('download')
+  await viewer.getByRole('button', { name: 'Save' }).click()
   const download = await downloading
   expect(download.suggestedFilename()).toBe('Northbank Conference Centre - Health and safety pack.pdf')
   expect(readFileSync(await download.path()).equals(PDF)).toBe(true)
+  await viewer.getByRole('button', { name: 'Close' }).click()
+  await expect(viewer).toHaveCount(0)
 
   await spec.getByRole('button', { name: "Remove Northbank Conference Centre's tech spec" }).click()
   await spec.getByRole('button', { name: 'Remove it' }).click()

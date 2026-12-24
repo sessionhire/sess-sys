@@ -1,6 +1,4 @@
-import { keepFile } from '../files.ts'
 import {
-  documentFileName,
   FILE_HEAD_BYTES,
   FILE_TOO_BIG,
   fileLabel,
@@ -23,7 +21,8 @@ import {
 import { useRef, useState, type FormEvent } from 'react'
 import { Confirm, Refusal, useAct } from '../act.tsx'
 import { useBoxes } from '../boxes.ts'
-import { ACCEPT, refusal, useDocumentStorage } from '../crew/Documents.tsx'
+import { ACCEPT, keptFile, refusal, useDocumentStorage } from '../crew/Documents.tsx'
+import { DocumentViewer } from '../DocumentViewer.tsx'
 import { Empty } from '../Empty.tsx'
 import { Fold } from '../Fold.tsx'
 import { Heading } from '../Icon.tsx'
@@ -84,29 +83,20 @@ async function sendFile(details: ItemCertificateDetails, file: File, seen: numbe
   if (details.assetIds.length > IN_ADDRESS) await client.mutate('itemCertificate.save', details)
 }
 
-/** Its file, from the server, saved as a download named for the item and what it is. */
-async function openFile(a: AssetView, c: ItemCertificateView) {
-  if (!c.file) return
-  let res: Response
-  try {
-    res = await fetch(`${base}/api/item-certificates/${encodeURIComponent(c.id)}/file`, { cache: 'no-store', signal: AbortSignal.timeout(60_000) })
-  } catch {
-    throw new Error("Couldn't reach the server. A file opens with signal: try again when you have it.")
-  }
-  if (!res.ok) throw await refusal(res)
-  await keepFile(new File([await res.blob()], documentFileName([numberLabel(a), shownName(a.model)].filter(Boolean).join(' '), c.title, c.file.type), { type: c.file.type }))
-}
-
 /** "Covers this and 11 more", for one that covers a round. */
 const covers = (c: ItemCertificateView) => (c.assetIds.length > 1 ? `covers this and ${c.assetIds.length - 1} more` : '')
 
+/** "Runs out Fri 23 Oct 2026" or "Ran out on …"; nothing for one that doesn't. */
+const runsOut = (view: View, c: ItemCertificateView) => c.expires && `${view.inspections.certificateState(c) === 'expired' ? 'Ran out on' : 'Runs out'} ${dateLabel(c.expires)}`
+
 /** Open, and Link beside it when it has both: what a test's line and a certificate's line share. */
-export function OpenCertificate({ a, c, what }: { a: AssetView; c: ItemCertificateView; what: string }) {
-  const { run, error } = useAct()
+export function OpenCertificate({ view, a, c, what }: { view: View; a: AssetView; c: ItemCertificateView; what: string }) {
+  const [open, setOpen] = useState(false)
+  const item = [numberLabel(a), shownName(a.model)].filter(Boolean).join(' ')
   return (
     <>
       {c.file && (
-        <button type="button" onClick={() => void run(() => openFile(a, c))} aria-label={`Open ${what}`}>
+        <button type="button" onClick={() => setOpen(true)} aria-label={`Open ${what}`}>
           Open
         </button>
       )}
@@ -115,7 +105,15 @@ export function OpenCertificate({ a, c, what }: { a: AssetView; c: ItemCertifica
           {c.file ? 'Link' : 'Open'}
         </a>
       )}
-      <Refusal error={error} />
+      {open && (
+        <DocumentViewer
+          of={item}
+          title={c.title}
+          about={[dateLabel(c.day), runsOut(view, c), c.file && fileLabel(c.file)]}
+          load={() => keptFile('item-certificates', c, item)}
+          onClose={() => setOpen(false)}
+        />
+      )}
     </>
   )
 }
@@ -172,13 +170,13 @@ function CertificateLine({ view, a, c, onChange }: { view: View; a: AssetView; c
         </p>
         {c.expires && (
           <p className={state === 'expired' ? 'bad' : state === 'soon' ? 'warn' : undefined}>
-            {state === 'expired' ? `Ran out on ${dateLabel(c.expires)}` : `Runs out ${dateLabel(c.expires)}`}
+            {runsOut(view, c)}
           </p>
         )}
       </div>
       <Pending pending={c.pending} />
       <div className="actions">
-        <OpenCertificate a={a} c={c} what={what} />
+        <OpenCertificate view={view} a={a} c={c} what={what} />
         {onChange && (
           <button type="button" className="link quiet" onClick={onChange} aria-label={`Change ${what}`}>
             Change

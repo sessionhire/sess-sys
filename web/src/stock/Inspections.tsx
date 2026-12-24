@@ -194,7 +194,7 @@ function TestLine({ view, a, i, mayAdd }: { view: View; a: AssetView; i: Inspect
       <Pending pending={i.pending} />
       <div className="actions">
         {cert ? (
-          <OpenCertificate a={a} c={cert} what={`the certificate for the ${name}`} />
+          <OpenCertificate view={view} a={a} c={cert} what={`the certificate for the ${name}`} />
         ) : (
           // A pass is what a certificate is asked for; a fail's report goes on the Certificates card if there is one.
           mayAdd &&

@@ -3,6 +3,12 @@
 Newest first. Each entry says what changed, what was checked, and what is
 waiting on someone.
 
+## 24 December 2026: files on venues, clients, jobs and stock open in the app
+
+The viewer freelancers' documents open in now takes a venue's, a client's, a job's and an item's files too, with Save beside each
+([ADR 0321](adr/0321-documents-open-in-the-app.md)). Checked in a browser at a phone's and a desk's size with made-up files.
+**Waiting on:** Colly trying it in the iPhone and Android apps.
+
 ## 24 December 2026: freelancers' documents open in the app
 
 Open on a person's document shows its PDF or photo over the page, with Save beside it, in place of a download

@@ -1,4 +1,4 @@
-# ADR 0321: People's documents open in the app
+# ADR 0321: Documents open in the app
 
 - **Status:** accepted
 - **Date:** 24 December 2026
@@ -14,7 +14,9 @@ all, and an iPhone's shows only the first page of.
 ## Decision
 
 1. **Open shows the document over the page**, in the photo viewer's frame: whose it is, what it is and when it runs out stay above it.
-   From the person's Documents tab and from Answers to check.
+   From the person's Documents tab and from Answers to check. The same day Colly asked for the rest: files on venues, clients, jobs
+   and items (their certificates) open the same way. A venue's 3D plan keeps its own view and Save file, and links still open where
+   they point.
 2. **The app draws a PDF itself** with Mozilla's PDF.js, so it looks the same in a browser, on an iPhone and on Android. Pages are
    pictures only: nothing in the file runs and its links go nowhere. A page is drawn as it nears the screen and let go after.
 3. **Its code comes down the first time a PDF is opened**, not with each deploy (as the map's does). The page's security policy is
@@ -26,4 +28,4 @@ all, and an iPhone's shows only the first page of.
 
 - PDF.js reads files that strangers send, so its updates are to be taken.
 - An iPhone's HEIC photo shows on Apple devices only; elsewhere the viewer says so and offers Save. A PDF with a password is the same.
-- A venue's, client's, job's and stock item's documents still download. The same viewer would take them.
+- PDFs the app makes itself (a quote, an order, a damage statement) still open or download as they did.
