@@ -42,6 +42,7 @@ const SENT_NOTHING: Record<string, string> = {
   'www.dataprotection.ie': 'Whoever is unhappy with us complains to it: a link.',
   'support.google.com': "Google's own steps for making a calendar: a link.",
   'www.w3.org': "The name of a file's format.",
+  'api.github.com': 'Where each bug and idea is at (ADR 0322): that there is one, and which of the two, never who sent it or what they wrote.',
   'schemas.microsoft.com': "The name of a file's format.",
   'www.apple.com': "The name of a file's format.",
   'v1.weblink.zebra.com': "What the label printer calls its way in to our own server.",
