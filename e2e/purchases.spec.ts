@@ -105,4 +105,14 @@ test('asking, votes, where it is at, and a list brought in once', async ({ brows
   await expect(card.getByRole('heading')).toHaveCount(0)
   await card.getByRole('link', { name: /^The purchase list(: \d+ asked for)? ›$/ }).click()
   await expect(desk.getByRole('heading', { level: 1, name: 'Kit to buy' })).toBeVisible()
+
+  // Asking from there says which department it's for (24 December 2026), and the list shows it.
+  await desk.setViewportSize(phoneSize)
+  const ask = desk.locator('details.ask')
+  if (!(await ask.evaluate((d) => (d as HTMLDetailsElement).open))) await ask.locator('summary').click()
+  await expect(ask.getByLabel("Department it's for")).toHaveValue('')
+  await ask.getByLabel('What to buy').fill(`SDI cable ${id}`)
+  await ask.getByLabel("Department it's for").selectOption('Video')
+  await ask.getByRole('button', { name: 'Ask for it' }).click()
+  await expect(desk.locator('.buy li', { hasText: `SDI cable ${id}` })).toContainText('Video')
 })
