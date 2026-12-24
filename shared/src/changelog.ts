@@ -28,12 +28,20 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
-    version: '1.397.0',
+    version: '1.398.0',
     date: '2026-12-24',
     title: 'Freelancers say which department a purchase request is for',
     what: "On the purchase list on a freelancer's own page, asking for something to be bought now has a Department choice, as the app's own form does. It starts on their department and they can pick another, or none in particular. Before, every request from a freelancer went down as their own department without saying so.",
     prs: [679],
     adrs: [108],
+  },
+  {
+    version: '1.397.0',
+    date: '2026-12-24',
+    title: "The hidden games are on freelancers' own pages too",
+    what: "A freelancer's own page now hides all sixteen games, where it hid two. They play without signing in to the app, and Back goes to their page. As ever, nothing says where they are, and everything on the page does what it did.",
+    prs: [677],
+    adrs: [316, 232],
   },
   {
     version: '1.396.2',
