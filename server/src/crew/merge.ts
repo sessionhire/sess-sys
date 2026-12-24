@@ -55,6 +55,7 @@ const MOVED: readonly Place[] = [
   { table: 'applicant_emails', columns: ['person_id'] },
   { table: 'push_sent', columns: ['person_id'] },
   { table: 'app_reports', columns: ['person_id'] },
+  { table: 'games_first', columns: ['person_id'] },
   // Someone made part of a person who is now made part of another: their old link opens whoever is kept now.
   { table: 'person_merges', columns: ['into_id'] },
 ]

@@ -83,8 +83,8 @@ import { registerFinishLookupRoutes } from './assistant/finish.ts'
 import { Here } from './use/here.ts'
 import { registerUse } from './use/routes.ts'
 import { registerReports } from './reports/routes.ts'
+import { registerFirstToPlay, registerGameScores } from './achievements/games.ts'
 import { registerLinkReports } from './reports/link-routes.ts'
-import { registerGameScores } from './achievements/games.ts'
 import { registerAchievements } from './achievements/routes.ts'
 import { Todo } from './assistant/todo.ts'
 import type { Gmail } from './assistant/gmail.ts'
@@ -823,6 +823,7 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   // Each person's counts and trophies (ADR 0225), read from the history and the bookings.
   registerAchievements(app, db, { signIn: !!auth })
   registerGameScores(app, db, { signIn: !!auth })
+  registerFirstToPlay(app, db, { admins: auth?.admins })
   registerAddProductsLink(app, { db, files: documents, assistant, onChange: changed })
   const mailbox = new Mailbox(db, assistant, google, calendar?.clientSecret, () => void poke(), app.log, options.gmail)
   app.decorate('assistantMailbox', mailbox)
