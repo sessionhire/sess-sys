@@ -32,7 +32,7 @@ export const CHANGELOG: readonly Release[] = [
     date: '2026-12-24',
     title: 'Screenshots with a bug or an idea',
     what: 'A freelancer who reports a bug or sends an idea from their own page can put up to three screenshots with it. You see them with the report under Admin › Reports: press one to see it whole. Only the office and directors can open them, and they go if that person’s details are ever erased.',
-    prs: [0],
+    prs: [683],
     adrs: [319, 317],
   },
   {
