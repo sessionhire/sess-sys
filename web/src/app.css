@@ -1201,6 +1201,7 @@ dialog.palette::backdrop { transition: opacity var(--ds-duration-slow) var(--ds-
 
 /* Admin › Use (ADR 0216): counts as lists, names down. A row is a name with its numbers under it; a screen's row is a button with a bar as
    long as its share of the most opened, in the chart's one neutral mark (the design system's charts.md: one series is neutral). */
+.app .use { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--record); }
 .app .use-rows { list-style: none; margin: 0; padding: 0; display: grid; }
 .app .use-rows > li { display: grid; gap: var(--ds-space-half); padding: var(--ds-space-2) 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; min-width: 0; }
 .app .use-rows > li:first-child { border-top: 0; }
