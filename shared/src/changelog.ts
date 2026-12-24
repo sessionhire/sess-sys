@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.405.1',
+    date: '2026-12-24',
+    title: "The two buttons at the foot of a job match",
+    what: "On a phone, a job's next step and Pick kit beside it are now one height, each on one line, with the same small circle that fills as the work gets done. Before, the words wrapped, and one button had the circle while the other had a count. The counts still show on a computer, and on a phone when a button has the row to itself.",
+    prs: [],
+    adrs: [104],
+  },
+  {
     version: '1.405.0',
     date: '2026-12-24',
     title: 'Files on venues, clients, jobs and stock open in the app',

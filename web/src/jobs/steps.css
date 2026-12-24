@@ -108,7 +108,7 @@
 .app .next-dock .primary { min-height: 48px; padding-inline: var(--ds-space-4); font-size: var(--text-body); white-space: nowrap; text-align: center; justify-content: center; }
 /* Drawn as a link in the head and a button in the foot: the quiet button's side padding either way, where a link's own (none)
    left its words a pixel from its edge (audit of 3 December 2026, B1). */
-.app .next-dock .second { padding: 0 var(--ds-space-3); font-size: var(--text-small); }
+.app .next-dock .second { padding: 0 var(--ds-space-3); font-size: var(--text-small); color: var(--ink); text-decoration: none; }
 /* Nothing to press: one quiet line of words under the stage line, not a box shaped like a button that isn't there (review of 11
    November 2026, finding 19). */
 .next-dock .rest { grid-column: 1 / -1; margin: 0; color: var(--muted); font-size: var(--text-small); }
@@ -166,10 +166,15 @@
 }
 /* A phone: the dock is in the foot (foot.tsx), over the places, one footer: the button full width with its words centred. */
 /* The quiet second choice sits beside it on the same row, so the dock keeps a row less of the screen (audit, 5 November 2026,
-   finding 56), in the accent's ink like every other link (finding 54). A long label wraps inside the button rather than pushing the
-   second choice off. */
+   finding 56). The two are one height, each with its pie and without its count, so neither's words wrap (Colly, 24 December 2026).
+   Words still too long for the row send the second choice to a row of its own; only a button with the row to itself wraps. */
 .foot .next-dock .primary { grid-column: 1; width: 100%; white-space: normal; }
 .foot .next-dock .second { grid-column: 2; justify-self: end; white-space: nowrap; }
+.foot .next-dock:not(.quote-bar):has(> .second) { display: flex; flex-wrap: wrap; align-items: stretch; gap: var(--ds-space-2); }
+.foot .next-dock:not(.quote-bar) > .primary:has(~ .second) { flex: 999 1 auto; width: auto; }
+.foot .next-dock:not(.quote-bar) > .second { flex: 1 0 auto; }
+.foot .next-dock:not(.quote-bar) > :is(.alert, .get-file-ready) { flex: 1 0 100%; }
+.foot .next-dock:not(.quote-bar):has(> .second) .next-count { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .foot .next-dock .primary:not(:has(+ .second)) { grid-column: 1 / -1; }
 .next-dock .alert { grid-column: 1 / -1; margin: 0; }
 
