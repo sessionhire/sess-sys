@@ -31,8 +31,8 @@ export function boundaryOf(contentType: string | undefined): string {
   return boundary
 }
 
-/** `files` is how many files the form may send; one, unless the page's form sends more. */
-export function readForm(body: Buffer, contentType: string | undefined, files = 1): Form {
+/** `files` is how many files the form may send; one, unless the page's form sends more. `field` is the most of a typed field that is read. */
+export function readForm(body: Buffer, contentType: string | undefined, files = 1, field = MAX_FIELD): Form {
   const boundary = boundaryOf(contentType)
   const delimiter = Buffer.from(`--${boundary}`)
   const between = Buffer.from(`\r\n--${boundary}`)
@@ -66,6 +66,6 @@ export function readForm(body: Buffer, contentType: string | undefined, files = 
       }
       continue
     }
-    if (!Object.hasOwn(form.fields, name)) form.fields[name] = content.toString('utf8').slice(0, MAX_FIELD)
+    if (!Object.hasOwn(form.fields, name)) form.fields[name] = content.toString('utf8').slice(0, field)
   }
 }

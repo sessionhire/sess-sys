@@ -4,6 +4,7 @@ import { Refusal, useAct } from './act.tsx'
 import { when } from './format.ts'
 import { Heading } from './Icon.tsx'
 import { getJson, useAsked } from './jobs/rms.ts'
+import { ReportShots } from './ReportShots.tsx'
 import { post } from './server.ts'
 import { StatusPill } from './StatusPill.tsx'
 
@@ -64,6 +65,7 @@ export function ReportsCard({ view }: { view: View }) {
                     {r.device && ` · ${r.device}`}
                   </small>
                   <p className="report-what">{r.what}</p>
+                  <ReportShots report={r.id} shots={r.shots} from={r.from?.name ?? 'Someone'} />
                   <div className="actions">
                     {r.state === 'open' ? (
                       <>

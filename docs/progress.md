@@ -9,6 +9,11 @@ Open on a person's document shows its PDF or photo over the page, with Save besi
 ([ADR 0321](adr/0321-documents-open-in-the-app.md)). Checked in a browser at a phone's and a desk's size with made-up files.
 **Waiting on:** Colly trying it in the iPhone and Android apps.
 
+## 24 December 2026: screenshots with a bug or an idea
+
+Up to three with a report from a freelancer's own page, seen whole under Admin › Reports
+([ADR 0319](adr/0319-screenshots-with-a-report.md)). Checked in a browser on a phone and a desk.
+
 ## 24 December 2026: freelancers can report a bug or send an idea
 
 A form near the foot of a freelancer's own page, and Admin › Reports for the office and directors to read what comes in and say

@@ -1,13 +1,37 @@
-import type { AppReports } from '@sh/shared'
-import { describe, expect, it } from 'vitest'
+import { reportShotPath, type AppReports } from '@sh/shared'
+import { mkdtempSync, readdirSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { dirStore } from '../src/backup/store.ts'
 import { flashOf, IPHONE, server, staff, WINDOWS } from './people.ts'
 
 /** Bugs and ideas about the app from a freelancer's own page (ADR 0317), and the office's list of them. */
 
 const PERSON = { phone: null, skills: [], dayRateCents: null, notes: '', email: null, kind: 'freelancer' as const }
 
-async function setUp() {
-  const { app, db } = await server()
+const dirs: string[] = []
+afterEach(() => {
+  for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true })
+})
+
+const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.from('a screenshot')])
+const JPEG = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.from('another')])
+const SVG = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>')
+
+/** The form as a phone's browser posts it with files. */
+function withFiles(fields: Record<string, string>, files: Buffer[]) {
+  const boundary = '----phone7MA4YWxk'
+  const parts = [
+    ...Object.entries(fields).map(([k, v]) => Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="${k}"\r\n\r\n${v}\r\n`)),
+    ...(files.length ? files : [Buffer.alloc(0)]).map((f) => Buffer.concat([Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="IMG_1.png"\r\nContent-Type: image/png\r\n\r\n`), f, Buffer.from('\r\n')])),
+    Buffer.from(`--${boundary}--\r\n`),
+  ]
+  return { headers: { 'content-type': `multipart/form-data; boundary=${boundary}`, 'user-agent': IPHONE }, payload: Buffer.concat(parts) }
+}
+
+async function setUp(more: Parameters<typeof server>[0] = {}) {
+  const { app, db } = await server(more)
   const colly = await staff(app, db, 'Colly Hewson', WINDOWS, 'office-c0ffee')
   await colly.send('person.upsert', { ...PERSON, id: 'colly', name: 'Colly Hewson', kind: 'staff', email: 'colly@sessionhire.com' })
   await colly.send('person.role', { id: 'colly', role: 'director' })
@@ -91,5 +115,75 @@ describe("bugs and ideas from a freelancer's page", () => {
     expect((await app.inject({ url: '/api/reports', cookies: sean.cookies })).statusCode).toBe(403)
     expect((await app.inject({ method: 'POST', url: '/api/reports/abcdef1234', cookies: sean.cookies, payload: { state: 'done' } })).statusCode).toBe(403)
     expect((await app.inject({ url: '/api/reports' })).statusCode).toBe(401)
+  })
+
+  const kept = () => {
+    const dir = mkdtempSync(join(tmpdir(), 'sh-report-shots-'))
+    dirs.push(dir)
+    return { store: { documentStore: dirStore(dir) }, count: () => readdirSync(dir, { recursive: true, withFileTypes: true }).filter((f) => f.isFile()).length }
+  }
+
+  it('takes screenshots with one, as long as it can keep them, and shows them to the office only', async () => {
+    const { store, count } = kept()
+    const { app, db, colly, dara, list } = await setUp(store)
+    expect((await app.inject({ url: `${dara}/app` })).body).toContain('type="file"')
+    // Over the 5 MB the rest of the server takes, as an iPhone's screenshot of a photo can be.
+    const big = Buffer.concat([PNG, Buffer.alloc(6 * 1024 * 1024, 1)])
+    const send = () => app.inject({ method: 'POST', url: `${dara}/app`, ...withFiles({ id: 'abcdef1234', kind: 'bug', what: 'The map is blank' }, [big, JPEG]) })
+    const sent = await send()
+    expect(sent.statusCode).toBe(303)
+    await send()
+    expect(count()).toBe(2)
+    const [report] = await list()
+    expect(report!.shots).toHaveLength(2)
+    expect((await app.inject({ url: sent.headers.location as string })).body).toContain('With 2 screenshots')
+    const urls = report!.shots.map((s) => reportShotPath('abcdef1234', s))
+    const first = await app.inject({ url: urls[0]!, cookies: colly.cookies })
+    expect(first.headers['content-type']).toBe('image/png')
+    expect(first.headers['content-security-policy']).toContain('sandbox')
+    expect(first.rawPayload.equals(big)).toBe(true)
+    expect((await app.inject({ url: urls[1]!, cookies: colly.cookies })).headers['content-type']).toBe('image/jpeg')
+    expect((await app.inject({ url: urls[0]! })).statusCode).toBe(401)
+    expect((await app.inject({ url: reportShotPath('other', report!.shots[0]!), cookies: colly.cookies })).statusCode).toBe(404)
+    await colly.send('person.upsert', { ...PERSON, id: 'sean', name: 'Sean Crew', kind: 'staff', email: 'sean@sessionhire.com' })
+    await colly.send('person.role', { id: 'sean', role: 'crew' })
+    const sean = await staff(app, db, 'Sean Crew', IPHONE, 'sean-phone')
+    expect((await app.inject({ url: urls[0]!, cookies: sean.cookies })).statusCode).toBe(403)
+    // Erased: the words stay with no name, and the screenshots go from the storage too.
+    await colly.send('person.archive', { id: 'dara', archived: true })
+    expect(await colly.send('person.erase', { id: 'dara' })).toMatchObject({ status: 'applied' })
+    const after = await list()
+    expect(after).toMatchObject([{ what: 'The map is blank', shots: [] }])
+    expect(JSON.stringify(after)).not.toContain('Dara')
+    await vi.waitFor(() => expect(count()).toBe(0))
+  })
+
+  it('sends nothing when a picture is refused, says why under the field, and keeps what was typed', async () => {
+    const { store, count } = kept()
+    const { app, dara, list } = await setUp(store)
+    const send = (files: Buffer[], what = 'The map\r\nis blank') => app.inject({ method: 'POST', url: `${dara}/app`, ...withFiles({ kind: 'bug', what }, files) })
+    const svg = await send([PNG, SVG])
+    expect(svg.statusCode).toBe(422)
+    expect(flashOf(svg.body).message).toContain("isn't a picture the office can open")
+    expect(svg.body).toContain('id="shots-error"')
+    expect(svg.body).toContain('Choose your screenshots again')
+    expect(svg.body).toMatch(/>The map\r?\nis blank<\/textarea>/)
+    expect(flashOf((await send([PNG, PNG, PNG, PNG])).body).message).toContain("That's 4 screenshots, and 3 is the most.")
+    expect((await send([], 'x'.repeat(2100))).statusCode).toBe(422)
+    expect(await list()).toEqual([])
+    expect(count()).toBe(0)
+    // With none chosen the browser sends an empty file, which is no screenshot.
+    expect((await send([])).statusCode).toBe(303)
+    expect((await list())[0]!.shots).toEqual([])
+  })
+
+  it('has no place for screenshots on a server with nowhere to keep them', async () => {
+    const { app, dara, post, list } = await setUp()
+    expect((await app.inject({ url: `${dara}/app` })).body).not.toContain('type="file"')
+    const tried = await app.inject({ method: 'POST', url: `${dara}/app`, ...withFiles({ kind: 'bug', what: 'Blank' }, [PNG]) })
+    expect(tried.statusCode).toBe(422)
+    expect(tried.body).toContain('Send it without them')
+    expect((await post(dara, { kind: 'bug', what: 'Blank' })).statusCode).toBe(303)
+    expect(await list()).toHaveLength(1)
   })
 })
