@@ -1,6 +1,6 @@
 # ADR 0314: Venues for the other apps
 
-- **Status:** proposed
+- **Status:** proposed; point 3 replaced by [ADR 0323](0323-corrections-to-a-venue-from-the-other-apps.md)
 - **Date:** 23 December 2026
 - **Asked for by:** Colly: "Can all the apps just get a feed of the venues from the sess-sys project?"
 - **Builds on:** [ADR 0311](0311-a-venue-in-3d.md) (a venue's 3D plan) and [ADR 0012](0012-personal-calendar-feeds.md) (a private address as the way in).

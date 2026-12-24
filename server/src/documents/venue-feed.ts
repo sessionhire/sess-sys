@@ -1,14 +1,17 @@
-import { PLAN_3D, VENUE_FEED_NAME_MAX, VENUE_FEED_PATH, type VenueFeed, type VenueFeedLink, type VenueFeedLinks, type VenueFeedMade } from '@sh/shared'
+import { PLAN_3D, VENUE_FEED_NAME_MAX, VENUE_FEED_PATH, venueCorrection, type VenueCorrection, type VenueFeed, type VenueFeedLink, type VenueFeedLinks, type VenueFeedMade } from '@sh/shared'
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import type { Db, Queryable } from '../db.ts'
 import { publicOrigin } from '../http.ts'
-import { FileGone, FileLocked, type DocumentFiles } from './files.ts'
+import { Refused } from '../kernel.ts'
+import { correctedPlanFile } from './attachments.ts'
+import { FileGone, FileLocked, NotKept, type DocumentFiles } from './files.ts'
 
 /**
  * The venue feed (ADR 0314): venues' 3D plans for the apps that draw them. Those have no sign-in and are open to
  * anyone, so the way in is a private link, one for each place it's used, which a director makes and turns off in Admin.
- * It only reads, and gives a venue's name and its plans: no address, contact, notes or jobs.
+ * It gives a venue's name and its plans: no address, contact, notes or jobs. A link made to may also put a plan's settings
+ * right (ADR 0323): its size, which way up it is, its middle and its layers, never its drawing or anything else.
  *
  * Any site may ask, since the code in the link is what lets it in, not where it asks from: no cookie is looked at, so a
  * page without a link gets nothing from someone who happens to be signed in here.
@@ -26,10 +29,10 @@ const hashOf = (code: string) => createHash('sha256').update(code).digest('hex')
 const iso = (v: unknown) => new Date(v as string).toISOString()
 
 async function linksOf(q: Queryable): Promise<VenueFeedLink[]> {
-  const { rows } = await q.query<{ id: string; name: string; made_at: string; last_used: string | null }>(
-    'SELECT id, name, made_at, last_used FROM venue_feed_links ORDER BY made_at, id'
+  const { rows } = await q.query<{ id: string; name: string; made_at: string; last_used: string | null; may_save: boolean }>(
+    'SELECT id, name, made_at, last_used, may_save FROM venue_feed_links ORDER BY made_at, id'
   )
-  return rows.map((r) => ({ id: r.id, name: r.name, madeAt: iso(r.made_at), lastUsed: r.last_used ? iso(r.last_used) : null }))
+  return rows.map((r) => ({ id: r.id, name: r.name, madeAt: iso(r.made_at), maySave: r.may_save, lastUsed: r.last_used ? iso(r.last_used) : null }))
 }
 
 export function registerVenueFeed(app: FastifyInstance, { db, files }: { db: Db; files: DocumentFiles }) {
@@ -38,13 +41,13 @@ export function registerVenueFeed(app: FastifyInstance, { db, files }: { db: Db;
     return { links: await linksOf(db.reads) }
   })
 
-  app.post<{ Body: { name?: unknown } | undefined }>('/api/venue-feed-links', { config: { needs: 'company' } }, async (req, reply): Promise<VenueFeedMade | void> => {
+  app.post<{ Body: { name?: unknown; maySave?: unknown } | undefined }>('/api/venue-feed-links', { config: { needs: 'company' } }, async (req, reply): Promise<VenueFeedMade | void> => {
     reply.header('cache-control', 'no-store')
     const name = typeof req.body?.name === 'string' ? req.body.name.trim() : ''
     if (!name) return reply.code(400).send({ error: 'Say where the link will be used, so you know which one to turn off.' })
     if (name.length > VENUE_FEED_NAME_MAX) return reply.code(400).send({ error: `Keep the name to ${VENUE_FEED_NAME_MAX} letters.` })
     const code = randomBytes(24).toString('base64url')
-    await db.query('INSERT INTO venue_feed_links (id, name, code_hash) VALUES ($1, $2, $3)', [randomUUID(), name, hashOf(code)])
+    await db.query('INSERT INTO venue_feed_links (id, name, code_hash, may_save) VALUES ($1, $2, $3, $4)', [randomUUID(), name, hashOf(code), req.body?.maySave === true])
     return { address: `${publicOrigin(req)}${VENUE_FEED_PATH}/${code}`, links: await linksOf(db) }
   })
 
@@ -54,15 +57,15 @@ export function registerVenueFeed(app: FastifyInstance, { db, files }: { db: Db;
     return { links: await linksOf(db) }
   })
 
-  /** Whether the code in the address is a link that's still on; noted as used. */
-  const letIn = async (code: string): Promise<boolean> => {
-    if (!/^[\w-]{32}$/.test(code)) return false
-    const { rows } = await db.query<{ id: string; stale: boolean }>(
-      `SELECT id, (last_used IS NULL OR last_used < now() - interval '${USED_EVERY}') AS stale FROM venue_feed_links WHERE code_hash = $1`,
+  /** The link the code in the address is, if it's still on; noted as used. */
+  const letIn = async (code: string): Promise<{ name: string; maySave: boolean } | undefined> => {
+    if (!/^[\w-]{32}$/.test(code)) return undefined
+    const { rows } = await db.query<{ id: string; name: string; may_save: boolean; stale: boolean }>(
+      `SELECT id, name, may_save, (last_used IS NULL OR last_used < now() - interval '${USED_EVERY}') AS stale FROM venue_feed_links WHERE code_hash = $1`,
       [hashOf(code)]
     )
     if (rows[0]?.stale) await db.query('UPDATE venue_feed_links SET last_used = now() WHERE id = $1', [rows[0].id])
-    return !!rows[0]
+    return rows[0] && { name: rows[0].name, maySave: rows[0].may_save }
   }
   // Before anything else, so a refusal can be read by the app that asked, and said in its words.
   const open = async (_req: FastifyRequest, reply: FastifyReply) => {
@@ -70,7 +73,8 @@ export function registerVenueFeed(app: FastifyInstance, { db, files }: { db: Db;
   }
 
   app.get<{ Params: { code: string } }>(`${VENUE_FEED_PATH}/:code`, { onRequest: open, config: { rateLimit: FEED_LIMIT } }, async (req, reply): Promise<VenueFeed | void> => {
-    if (!(await letIn(req.params.code))) return reply.code(404).send({ error: NOT_A_LINK })
+    const link = await letIn(req.params.code)
+    if (!link) return reply.code(404).send({ error: NOT_A_LINK })
     const { rows } = await db.reads.query<{ id: string; venue: string; title: string; file_bytes: number; file_at: string }>(
       `SELECT a.id, v.name AS venue, a.title, a.file_bytes, a.file_at
          FROM attachments a JOIN venues v ON v.id = a.venue_id
@@ -82,6 +86,7 @@ export function registerVenueFeed(app: FastifyInstance, { db, files }: { db: Db;
       format: 'letissier/venue-feed',
       version: 1,
       from: 'Session Hire',
+      canSave: link.maySave,
       venues: rows.map((r) => ({ id: r.id, venue: r.venue, title: r.title, bytes: r.file_bytes, updated: iso(r.file_at) })),
     }
   })
@@ -103,4 +108,55 @@ export function registerVenueFeed(app: FastifyInstance, { db, files }: { db: Db;
       throw err
     }
   })
+
+  // A browser asks first whether another site may send JSON here.
+  app.options(`${VENUE_FEED_PATH}/:code/:id`, { onRequest: open, config: { rateLimit: FEED_LIMIT } }, async (_req, reply) =>
+    reply.header('access-control-allow-methods', 'GET, POST').header('access-control-allow-headers', 'content-type').header('access-control-max-age', '600').code(204).send()
+  )
+
+  app.post<{ Params: { code: string; id: string } }>(`${VENUE_FEED_PATH}/:code/:id`, { onRequest: open, config: { rateLimit: FEED_LIMIT } }, async (req, reply): Promise<{ updated: string } | void> => {
+    const link = await letIn(req.params.code)
+    if (!link) return reply.code(404).send({ error: NOT_A_LINK })
+    if (!link.maySave) return reply.code(403).send({ error: "That link can only read. A director can make one that may save corrections, in Session Hire under Admin, Connections." })
+    const sent = venueCorrection.safeParse(req.body)
+    if (!sent.success) return reply.code(400).send({ error: "Those corrections couldn't be read, so nothing was saved. Update the app and try again." })
+    if (!files.on) return reply.code(409).send({ error: "The plans are in the storage bucket, which isn't set up on this server." })
+    const { rows } = await db.query<{ venue_id: string; title: string; file_key: string; file_at: string }>(
+      'SELECT venue_id, title, file_key, file_at FROM attachments WHERE id = $1 AND kind = $2 AND venue_id IS NOT NULL AND file_key IS NOT NULL',
+      [req.params.id, PLAN_3D]
+    )
+    const plan = rows[0]
+    if (!plan) return reply.code(404).send({ error: 'That plan is no longer there.' })
+    if (iso(plan.file_at) !== sent.data.updated) return reply.code(409).send({ error: CHANGED_SINCE })
+    try {
+      const next = corrected(await files.read(plan.file_key), sent.data.venue)
+      if (next === 'another') return reply.code(409).send({ error: CHANGED_SINCE })
+      if (next === 'same') return { updated: sent.data.updated }
+      const details = { id: req.params.id, owner: 'venue', ownerId: plan.venue_id, title: plan.title, app: link.name }
+      return { updated: await correctedPlanFile(db, files, details, plan.file_key, next, CHANGED_SINCE) }
+    } catch (err) {
+      if (err instanceof FileGone) return reply.code(404).send({ error: err.message })
+      if (err instanceof FileLocked || err instanceof Refused) return reply.code(409).send({ error: err.message })
+      if (err instanceof NotKept) return reply.code(502).send({ error: err.message })
+      throw err
+    }
+  })
+}
+
+const CHANGED_SINCE = 'Someone has changed this plan in Session Hire since you opened it. Nothing was saved. Open it from the library again to see theirs, then make your corrections.'
+
+/** The venue file with its settings put right and everything else as it was; or that it's another drawing, or right already. */
+function corrected(file: Buffer, to: VenueCorrection['venue']): Buffer | 'another' | 'same' {
+  const was = JSON.parse(file.toString('utf8')) as { venue: { id: string; layers?: { name: string }[] } }
+  if (was.venue.id !== to.id) return 'another'
+  const layers = new Map(to.layers.map((l) => [l.name, l]))
+  const venue = {
+    ...was.venue,
+    metresPerUnit: to.metresPerUnit,
+    origin: to.origin,
+    zUp: to.zUp,
+    // The drawing's own layers, each with what was sent for it: none is added or lost.
+    layers: (was.venue.layers ?? []).map((l) => ({ ...l, ...layers.get(l.name) })),
+  }
+  return JSON.stringify(venue) === JSON.stringify(was.venue) ? 'same' : Buffer.from(JSON.stringify({ ...was, venue }))
 }

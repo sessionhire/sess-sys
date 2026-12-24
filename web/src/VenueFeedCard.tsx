@@ -16,6 +16,7 @@ export function VenueFeedCard() {
   const [changed, setChanged] = useState<VenueFeedLink[]>()
   const links = changed ?? (loaded.state === 'ready' ? loaded.data.links : undefined)
   const [name, setName] = useState('')
+  const [maySave, setMaySave] = useState(false)
   const [made, setMade] = useState<{ name: string; address: string }>()
   const [stopping, setStopping] = useState<VenueFeedLink>()
   const [busy, setBusy] = useState(false)
@@ -27,10 +28,11 @@ export function VenueFeedCard() {
     if (!called) return refuse('Say where the link will be used, so you know which one to turn off.')
     setBusy(true)
     void run(async () => {
-      const got = await post<VenueFeedMade>('/api/venue-feed-links', { name: called })
+      const got = await post<VenueFeedMade>('/api/venue-feed-links', { name: called, maySave })
       setChanged(got.links)
       setMade({ name: called, address: got.address })
       setName('')
+      setMaySave(false)
     }).finally(() => setBusy(false))
   }
   const stop = (link: VenueFeedLink) => {
@@ -46,7 +48,8 @@ export function VenueFeedCard() {
       </Heading>
       <p>
         Pixel Map Maker and Throw Calc can open the 3D plans on venues' pages. Make a private link for each place it will be used, and paste it in there once.
-        Whoever has the link sees venues' names and their 3D plans, and nothing else. It can't change anything.
+        Whoever has the link sees venues' names and their 3D plans, and nothing else. It can't change
+        anything unless you let it save corrections.
       </p>
       {!links ? (
         <p className="hint" aria-busy={loaded.state === 'loading'}>
@@ -62,6 +65,7 @@ export function VenueFeedCard() {
                     <b>{l.name}</b>
                     <small>
                       Made {when(l.madeAt)}. {l.lastUsed ? `Last used ${when(l.lastUsed)}.` : 'Not used yet.'}
+                      {l.maySave && ' Can save corrections.'}
                     </small>
                   </span>
                   <button type="button" onClick={() => setStopping(l)} aria-label={`Turn off ${l.name}`}>
@@ -84,6 +88,13 @@ export function VenueFeedCard() {
             <label className="field">
               Where will it be used?
               <input value={name} maxLength={VENUE_FEED_NAME_MAX} onChange={(e) => setName(e.target.value)} placeholder="Pixel Map Maker on my laptop" />
+            </label>
+            <label className="tick wide">
+              <input type="checkbox" checked={maySave} onChange={(e) => setMaySave(e.target.checked)} />
+              <span>
+                Let it save corrections
+                <small>Whoever has the link can put a plan's size, layers and middle right for everyone. They can't change its drawing, or anything else here.</small>
+              </span>
             </label>
             <div className="actions">
               <button type="submit" disabled={busy}>

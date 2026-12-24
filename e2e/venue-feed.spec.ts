@@ -12,10 +12,13 @@ test('a link for another app is made, shown once, works from another site and ca
   await card.getByRole('button', { name: 'Make a link' }).click()
   await expect(card.getByRole('alert')).toContainText('Say where the link will be used')
   await card.getByLabel('Where will it be used?').fill('Pixel Map Maker')
+  await card.getByLabel('Let it save corrections').check()
   await card.getByRole('button', { name: 'Make a link' }).click()
   const address = await card.getByLabel('The link for Pixel Map Maker').inputValue()
   expect(new URL(address).pathname).toMatch(/^\/venue-feed\/[\w-]{32}$/)
-  await expect(card.getByRole('listitem')).toContainText('Not used yet')
+  await expect(card.getByRole('listitem')).toContainText('Not used yet. Can save corrections.')
+  // The next one only reads, unless it's asked for again.
+  await expect(card.getByLabel('Let it save corrections')).not.toBeChecked()
 
   // Another site: the same server by another name is another origin to the browser, so only its CORS answer lets it read.
   const other = await context.newPage()
@@ -25,7 +28,13 @@ test('a link for another app is made, shown once, works from another site and ca
       const res = await fetch(url, { credentials: 'omit' })
       return { status: res.status, body: (await res.json()) as { format?: string; error?: string } }
     }, address)
-  expect(await read()).toMatchObject({ status: 200, body: { format: 'letissier/venue-feed' } })
+  expect(await read()).toMatchObject({ status: 200, body: { format: 'letissier/venue-feed', canSave: true } })
+  // A correction gets past the browser's own question first, to an answer in words.
+  const saving = await other.evaluate(async (url) => {
+    const res = await fetch(`${url}/not-a-plan`, { method: 'POST', credentials: 'omit', headers: { 'content-type': 'application/json' }, body: '{}' })
+    return { status: res.status, body: await res.text() }
+  }, address)
+  expect(saving).toMatchObject({ status: 400, body: expect.stringContaining('nothing was saved') })
 
   await page.reload()
   await expect(card.getByRole('listitem')).toContainText('Last used')
