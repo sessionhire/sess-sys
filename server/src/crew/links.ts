@@ -704,7 +704,7 @@ export function registerCrewLinks(app: FastifyInstance, db: Db, onChange: () => 
 
   // The purchase list (ADR 0108): the same list as Stock › Purchase list in the app, to see, ask on and vote, as the link's person.
   const buyPage = async (req: Req, person: Person, flash?: Parameters<typeof renderPurchases>[0]['flash'], kept?: URLSearchParams) =>
-    renderPurchases({ requests: await purchasesFor(db, person.id), base: base(req, person.linkToken), today: today(), office: await officeFor(db), flash, kept })
+    renderPurchases({ requests: await purchasesFor(db, person.id), department: person.department ?? null, base: base(req, person.linkToken), today: today(), office: await officeFor(db), flash, kept })
 
   app.get('/f/:token/buy', async (req: Req, reply) => {
     noStore(reply)
@@ -730,8 +730,8 @@ export function registerCrewLinks(app: FastifyInstance, db: Db, onChange: () => 
       title: form.get('title') ?? '',
       details: form.get('details') ?? '',
       link: form.get('link') ?? '',
-      // Theirs, as the Crew tab has it, so a head looking down their department's list sees it.
-      department: person.department ?? null,
+      // The one they chose, so a head looking down their department's list sees it; a page opened before there was a choice sends none, and gets theirs.
+      department: form.get('department') ?? person.department ?? null,
       by: person.id,
     }
     const result = await run(req, person.id, 'purchase.ask', ask).catch((err: unknown) => {
