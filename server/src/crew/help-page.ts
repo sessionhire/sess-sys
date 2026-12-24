@@ -1,5 +1,5 @@
 import { FIXES_SHOWN, LOGO_SVG, manualWhere, type OfficeDetails, type PastFix } from '@sh/shared'
-import { CSS, fieldError, h, invalid, landing, officeBlock, REFUSED, titled, STATUS_BAR } from './page.ts'
+import { CSS, fieldError, h, invalid, landing, officeBlock, REFUSED, titled, STATUS_BAR, keepLine } from './page.ts'
 
 /**
  * Help with kit from a freelancer's private link, /f/<token>/help (ADR 0248, step 2): the person on site with kit that
@@ -97,7 +97,7 @@ ${STATUS_BAR}
     </form>
   </section>
   <footer>
-    <span>Keep this link to yourself: anyone with it can answer for you.</span>
+    ${keepLine(d.base, 'answer for you')}
   </footer>
 </main>
 </body>

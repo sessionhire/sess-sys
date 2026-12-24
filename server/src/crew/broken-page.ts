@@ -1,5 +1,5 @@
 import { LOGO_SVG, newId, type OfficeDetails } from '@sh/shared'
-import { CSS, fieldError, flash, h, invalid, landing, officeBlock, REFUSED, titled, STATUS_BAR } from './page.ts'
+import { CSS, fieldError, flash, h, invalid, landing, officeBlock, REFUSED, titled, STATUS_BAR, keepLine } from './page.ts'
 
 /**
  * Broken or missing kit, reported from a freelancer's private link,
@@ -74,7 +74,7 @@ ${STATUS_BAR}
     <p class="small">Unless it still works, it's held back from jobs until the warehouse has looked at it.</p>
   </section>
   <footer>
-    <span>Keep this link to yourself: anyone with it can report as you.</span>
+    ${keepLine(d.base, 'report as you')}
   </footer>
 </main>
 </body>

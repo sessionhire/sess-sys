@@ -1,5 +1,5 @@
 import { LOGO_SVG, dayLabel, daysLabel, euro, irishToday, MAX_EXTRAS, timesheetChanges, timesheetTotal, type CrewCall, type Offer, type OfficeDetails, type Timesheet, dsText } from '@sh/shared'
-import { CSS, fieldError, flash, invalid, landing, officeBlock, REFUSED, titled, STATUS_BAR } from './page.ts'
+import { CSS, fieldError, flash, invalid, landing, officeBlock, REFUSED, titled, STATUS_BAR, keepLine } from './page.ts'
 import { SHEET_CSS } from './sheet.ts'
 
 /**
@@ -75,7 +75,7 @@ ${STATUS_BAR}
   </section>
   ${why ? `<p class="flash warn">${h(why)}</p>` : t?.status === 'approved' ? approved(t, d.paidOn ?? null) : form(d, action)}
   <footer>
-    <span>Keep this link to yourself: anyone with it can answer for you.</span>
+    ${keepLine(d.base, 'answer for you')}
   </footer>
 </main>
 </body>

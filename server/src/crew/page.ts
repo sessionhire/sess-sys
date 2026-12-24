@@ -4,6 +4,7 @@ import { LATE_BY, LATE_BY_LABELS, LATE_NOTE_LENGTH, lateDayWord, lateLine, needs
 import { driveFacts, driveTitle, type Drive } from '@sh/shared'
 import { dsColor, dsSize, dsSpace, dsText, newId, ownColours, sparks, type PaymentDetails, type PaymentField } from '@sh/shared'
 import { FONT_FACES, FONT_STACK } from './fonts.ts'
+import { OWN_PAGE_TOKEN } from '../http.ts'
 import { busyByDay, ENDED_WORDS, HOLD_WORDS, isNews, LEAVE_WORDS, OFFER_WORDS_TO_YOU, type OwnCalendar, type SinceYes } from '@sh/shared'
 import type { Ended, EndedBy } from './store.ts'
 
@@ -135,6 +136,15 @@ export function officeBlock(o: OfficeDetails | null | undefined): string {
   ].filter(Boolean)
   return `<p class="office">${parts.join(' · ')}</p>`
 }
+
+/**
+ * The last line of every page under theirs. Come by their link, whoever holds it can do what the page does, so it says
+ * to keep it to themselves; signed in with a code (ADR 0312) there is no link to keep, and what matters is whose phone it is.
+ */
+export const keepLine = (base: string, can: string) =>
+  base.endsWith(`/f/${OWN_PAGE_TOKEN}`)
+    ? `<span>You're signed in on this device. If it isn't yours, sign out at the foot of <a href="${h(base)}">your work</a>.</span>`
+    : `<span>Keep this link to yourself: anyone with it can ${can}.</span>`
 
 export interface PageData {
   person: Person

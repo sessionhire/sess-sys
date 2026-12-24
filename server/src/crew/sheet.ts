@@ -2,7 +2,7 @@ import { LOGO_SVG, nameWithLength, phoneShown, callSheet, sheetDocuments, fileLa
 import type { Queryable } from '../db.ts'
 import { getClient, getPhase, getProject, getVenue } from '../projects/store.ts'
 import { lateOnOffers } from './late.ts'
-import { CSS, officeBlock, STATUS_BAR } from './page.ts'
+import { CSS, officeBlock, STATUS_BAR, keepLine } from './page.ts'
 import { getCall, getPerson, offersForCall, openCallsFor } from './store.ts'
 import { toBooking, vehiclesFor } from '../vehicles/store.ts'
 import { roadOf } from '../vehicles/drives.ts'
@@ -215,7 +215,7 @@ ${STATUS_BAR}
 
   <footer>
     <span>This sheet shows what the office has as you open it: open it again on the day for any changes.</span>
-    <span>Keep this link to yourself: anyone with it can answer for you.</span>
+    ${keepLine(base, 'answer for you')}
   </footer>
 </main>
 </body>

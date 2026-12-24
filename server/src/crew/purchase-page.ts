@@ -1,6 +1,6 @@
 import { LOGO_SVG, dayLabel, PURCHASE_DETAILS_LENGTH, PURCHASE_LINK_LENGTH, PURCHASE_OPEN, PURCHASE_SETTLED, PURCHASE_STATUS_LABELS, PURCHASE_TITLE_LENGTH, newId, type OfficeDetails, dsText } from '@sh/shared'
 import type { PurchaseOnLink } from '../purchases/store.ts'
-import { CSS, fieldError, flash, h, invalid, landing, officeBlock, REFUSED, titled, STATUS_BAR } from './page.ts'
+import { CSS, fieldError, flash, h, invalid, landing, officeBlock, REFUSED, titled, STATUS_BAR, keepLine } from './page.ts'
 
 /**
  * The purchase list on a freelancer's private link, /f/<token>/buy (ADR
@@ -79,7 +79,7 @@ ${STATUS_BAR}
   ${settled.length ? `<section><details class="settled"><summary>Arrived or not buying (${settled.length})</summary><ul class="buy">${settled.map((r) => row(d, r)).join('')}</ul></details></section>` : ''}
 
   <footer>
-    <span>Keep this link to yourself: anyone with it can ask and vote as you.</span>
+    ${keepLine(d.base, 'ask and vote as you')}
   </footer>
 </main>
 </body>

@@ -168,6 +168,9 @@ describe('freelancers signing in with a code (ADR 0312)', () => {
       const res = await dara.get(url)
       expect([url, res.statusCode]).toEqual([url, 200])
       expect(res.body, url).not.toContain(token)
+      // There is no link to keep to themselves: each page says they're signed in instead.
+      expect(res.body, url).not.toContain('Keep this link')
+      if (String(res.headers['content-type']).includes('html')) expect(res.body, url).toContain('signed in on this device')
       for (const [, to] of res.body.matchAll(/(?:href|action)="([^"]*)"/g)) {
         const path = to!.replace(/^https?:\/\/[^/]+/, '').split('#')[0]!
         if (path.startsWith('/f/')) {
@@ -187,6 +190,9 @@ describe('freelancers signing in with a code (ADR 0312)', () => {
     expect(byLink.statusCode).toBe(200)
     expect(byLink.body).toContain('Keep this link to yourself')
     expect(byLink.body).not.toContain('/signin/out')
+    const under = await app.inject({ url: `/f/${token}/broken` })
+    expect(under.body).toContain('Keep this link to yourself: anyone with it can report as you.')
+    expect(under.body).not.toContain('signed in on this device')
   })
 
   it('opens their page and nothing of the app', async () => {

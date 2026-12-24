@@ -1,6 +1,6 @@
 import { dayLabel, irishClock, LOGO_SVG, shortOf, spanLabel, type OfficeDetails } from '@sh/shared'
 import type { LinkLoadOutJob, LoadOutLine } from '../load-outs/store.ts'
-import { CSS, flash, h, officeBlock, REFUSED, titled, STATUS_BAR } from './page.ts'
+import { CSS, flash, h, officeBlock, REFUSED, titled, STATUS_BAR, keepLine } from './page.ts'
 
 /**
  * A job's load-out check from the crew chief's own link, /f/<token>/loadout/<job> (ADR 0302): what the job has with it,
@@ -102,7 +102,7 @@ ${STATUS_BAR}
   ${d.flash ? flash(d.flash) : ''}
   ${body}
   <footer>
-    <span>Keep this link to yourself: anyone with it can answer as you.</span>
+    ${keepLine(d.base, 'answer as you')}
   </footer>
 </main>
 </body>
