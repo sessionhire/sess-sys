@@ -1,21 +1,21 @@
 import { randomBytes, randomInt } from 'node:crypto'
-import { normalisePhone, type CrewSignIns } from '@sh/shared'
+import type { CrewSignIns } from '@sh/shared'
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import type { Db, Queryable } from '../db.ts'
 import { describeDevice } from '../devices.ts'
 import { SIGNED_OUT_EVERYWHERE_ACTION } from '../history-words.ts'
 import { clearCookie, OWN_PAGE_TOKEN, publicOrigin, readCookie, setCookie, SIGN_IN_LIMIT } from '../http.ts'
 import { serverChange } from '../kernel.ts'
-import { officeFor, signsInCrew } from '../office/store.ts'
+import { signsInCrew } from '../office/store.ts'
 import { CODE_TRIES, CODES_A_DAY, sendFromMailbox, type LinkMail } from './link-check.ts'
 import { renderSignIn, type SignInState } from './sign-in-page.ts'
 import { COOKIE, crewSignInFor, endCrewSignIns, sessionOf, sha } from './sign-in-sessions.ts'
 import { getPerson, HAS_EMAIL } from './store.ts'
 
 /**
- * Freelancers sign in with a code (ADR 0312): they give the email or mobile
- * the office has for them, a six-digit code goes to their email, and this
- * browser is theirs until they sign out. It opens their own page and nothing
+ * Freelancers sign in with a code (ADR 0312): they give the email the
+ * office has for them, a six-digit code goes to it, and this browser is
+ * theirs until they sign out. It opens their own page and nothing
  * else, at /f/me: the page their private link opens (ADR 0002), drawn by the
  * same routes, with the link itself never shown. It is not a staff session
  * and no /api route takes it. Their link goes on working beside it.
@@ -49,33 +49,19 @@ declare module 'fastify' {
   }
 }
 
-/** What was typed: an email in small letters, a phone in international form, or neither. */
-export function readWho(typed: string): { email: string } | { phone: string } | undefined {
-  const who = typed.trim()
-  if (!who || who.length > 200) return undefined
-  if (who.includes('@')) return EMAIL.test(who) ? { email: who.toLowerCase() } : undefined
-  const read = normalisePhone(who)
-  return read.problem === undefined && read.phone ? { phone: read.phone } : undefined
+/** The email that was typed, in small letters, or nothing if it isn't one. A mobile isn't, until codes can go to one. */
+function readEmail(typed: string): string | undefined {
+  const email = typed.trim().toLowerCase()
+  return email.length <= 200 && EMAIL.test(email) ? email : undefined
 }
 
-/**
- * The one freelancer it names, and the address a code goes to: the one they typed, or for a mobile the email on their
- * page. Two people sharing it get nothing, and the office sorts it. Staff sign in with Google (ADR 0052).
- */
-async function whose(q: Queryable, who: { email: string } | { phone: string }): Promise<{ id: string; name: string; email: string } | undefined> {
-  if ('email' in who) {
-    const { rows } = await q.query<{ id: string; name: string }>(`SELECT id, name FROM people WHERE kind = 'freelancer' AND NOT archived AND ${HAS_EMAIL('$1')} LIMIT 2`, [who.email])
-    return rows.length === 1 ? { ...rows[0]!, email: who.email } : undefined
-  }
-  const { rows } = await q.query<{ id: string; name: string; email: string | null; phone: string }>(
-    `SELECT id, name, email, phone FROM people WHERE kind = 'freelancer' AND NOT archived AND phone IS NOT NULL`
+/** The one freelancer whose email it is. Two people sharing it get nothing, and the office sorts it. Staff sign in with Google (ADR 0052). */
+async function whose(q: Queryable, email: string): Promise<{ id: string; name: string; email: string } | undefined> {
+  const { rows } = await q.query<{ id: string; name: string }>(
+    `SELECT id, name FROM people WHERE kind = 'freelancer' AND NOT archived AND ${HAS_EMAIL('$1')} LIMIT 2`,
+    [email]
   )
-  const theirs = rows.filter((r) => {
-    const kept = normalisePhone(r.phone)
-    return kept.problem === undefined && kept.phone === who.phone
-  })
-  const email = theirs[0]?.email?.trim().toLowerCase()
-  return theirs.length === 1 && email ? { id: theirs[0]!.id, name: theirs[0]!.name, email } : undefined
+  return rows.length === 1 ? { ...rows[0]!, email } : undefined
 }
 
 /** A form posted from somewhere else, which could sign this browser in as someone else and have their details typed into it. */
@@ -105,7 +91,7 @@ export function registerCrewSignIn(app: FastifyInstance, db: Db, { mailbox }: { 
       .header('x-robots-tag', 'noindex')
       .code(code)
       .type('text/html')
-      .send(renderSignIn({ state, who, office: await officeFor(db.reads) }))
+      .send(renderSignIn({ state, who }))
 
   app.addHook('onRequest', async (req, reply) => {
     const path = req.url.split('?')[0]!
@@ -195,15 +181,15 @@ export function registerCrewSignIn(app: FastifyInstance, db: Db, { mailbox }: { 
     // Signed in already: a swipe back in the phone app can ask for this form again, and no second code should go (ADR 0315).
     if ((await crewSignInFor(db, req)) === 'in') return reply.header('cache-control', 'no-store').redirect(`/f/${OWN_PAGE_TOKEN}`, 303)
     const typed = String(req.body?.get?.('who') ?? '').slice(0, 200)
-    const who = readWho(typed)
-    if (!who) return signInPage(reply, 'not-read', { who: typed, code: 422 })
+    const email = readEmail(typed)
+    if (!email) return signInPage(reply, 'not-read', { who: typed, code: 422 })
     if ((await wrongToday()).all >= WRONG_A_DAY_ALL) return signInPage(reply, 'paused', { code: 503 })
     // Asked before anyone is looked up, so what it says is about the mailbox and never about them.
     const sender = await mailbox()
       ?.sender()
       .catch(() => undefined)
     if (!sender?.ok) return signInPage(reply, 'not-sent', { who: typed, code: 503 })
-    const person = await whose(db.reads, who)
+    const person = await whose(db.reads, email)
     if (person) await sendCode(person)
     // The same answer whoever it is, so the page tells nobody who works here.
     return signInPage(reply, 'sent', { who: typed })
@@ -216,11 +202,11 @@ export function registerCrewSignIn(app: FastifyInstance, db: Db, { mailbox }: { 
     if ((await crewSignInFor(db, req)) === 'in') return reply.header('cache-control', 'no-store').redirect(`/f/${OWN_PAGE_TOKEN}`, 303)
     const typed = String(req.body?.get?.('who') ?? '').slice(0, 200)
     const code = String(req.body?.get?.('code') ?? '').slice(0, 40).replace(/\D/g, '')
-    const who = readWho(typed)
-    if (!who) return signInPage(reply, 'ask')
+    const email = readEmail(typed)
+    if (!email) return signInPage(reply, 'ask')
     const wrong = () => signInPage(reply, 'wrong', { who: typed, code: 422 })
     if ((await wrongToday()).all >= WRONG_A_DAY_ALL) return signInPage(reply, 'paused', { code: 503 })
-    const person = await whose(db.reads, who)
+    const person = await whose(db.reads, email)
     if (!person || code.length !== 6 || (await wrongToday(person.id)).theirs >= WRONG_A_DAY) return wrong()
     // The try is counted before it's looked at, so guesses sent all at once are counted one by one.
     const { rows } = await db.query<{ code_hash: string }>(
