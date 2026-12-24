@@ -11,6 +11,7 @@ import type { FuelLookup } from './finance/fuel.ts'
 import { getQuoteSettings } from './finance/store.ts'
 import { reportsStayInEu } from './monitoring.ts'
 import type { RmsReader } from './rms/reader.ts'
+import type { ReportIssues } from './reports/issues.ts'
 import type { Mailbox } from './assistant/mailbox.ts'
 import type { Assistant } from './assistant/routes.ts'
 import type { WhatsApp } from './whatsapp/whatsapp.ts'
@@ -81,6 +82,8 @@ export interface StatusSources {
   mailbox?: Mailbox
   /** Offers on WhatsApp (ADR 0125); a test without it has no WhatsApp check. */
   whatsapp?: WhatsApp
+  /** Bugs and ideas as issues on GitHub (ADR 0320). */
+  issues?: ReportIssues
   fuel: FuelLookup
   outside: OutsideLooks
   commit?: string
@@ -141,6 +144,7 @@ export class Status {
       this.claude(),
       this.mailbox(),
       this.whatsapp(),
+      this.issues(),
       this.fuel(),
       this.maps(),
     ].map((p, i) => p.catch((err): StatusCheck => ({ id: `check-${i}`, group: 'app', name: 'A check', state: 'bad', says: `This check went wrong itself: ${why(err)}` })))
@@ -390,6 +394,15 @@ export class Status {
     if (mode !== 'off' && (!w.config?.appSecret || !w.config.verifyToken))
       return { ...base, state: 'warn', says: `${said} Answers can’t come back yet.`, todo: 'Set WHATSAPP_APP_SECRET and WHATSAPP_VERIFY_TOKEN in Railway.', ms }
     return { ...base, state: mode === 'off' ? 'off' : 'ok', says: said, ms }
+  }
+
+  /** How keeping the issues in step went the last time: every two minutes, so nothing more is asked here. */
+  private async issues(): Promise<StatusCheck> {
+    const base = { id: 'issues', group: 'outside' as const, name: 'Bugs and ideas on GitHub' }
+    const { issues } = this.s
+    if (!issues?.configured) return { ...base, state: 'off', says: 'Not set up. Where each is at is said under Admin › Reports only.', todo: 'Set GITHUB_ISSUES_TOKEN in Railway to a GitHub key that may write this app’s issues, for each to be tracked there too.' }
+    if (issues.problem) return { ...base, state: 'warn', says: `The last look didn’t work: ${issues.problem} It’s tried again every two minutes.`, todo: 'If it stays like this, the GitHub key may have run out. Make a new one and set GITHUB_ISSUES_TOKEN in Railway.' }
+    return { ...base, state: 'ok', says: 'Each bug and idea has an issue on GitHub, and moving either moves both.' }
   }
 
   private async fuel(): Promise<StatusCheck> {

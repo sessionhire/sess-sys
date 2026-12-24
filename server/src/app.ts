@@ -83,6 +83,7 @@ import { registerFinishLookupRoutes } from './assistant/finish.ts'
 import { Here } from './use/here.ts'
 import { registerUse } from './use/routes.ts'
 import { registerReports } from './reports/routes.ts'
+import { ReportIssues, type IssuesOptions } from './reports/issues.ts'
 import { registerLinkReports } from './reports/link-routes.ts'
 import { registerGameScores } from './achievements/games.ts'
 import { registerAchievements } from './achievements/routes.ts'
@@ -234,6 +235,8 @@ export interface AppOptions {
   report?: typeof reportError
   /** The key trackers' reports must carry (ADR 0107, TRACKERS_KEY). Without it, no report is taken. */
   trackersKey?: string
+  /** Bugs and ideas as issues on GitHub (ADR 0320), with a key that may write them. Without it, none are opened. */
+  issues?: IssuesOptions
   /** Admin › Status's looks outside the server (ADR 0093): the map search and GitHub. Without them, those two say so. */
   outside?: OutsideLooks
 }
@@ -273,6 +276,8 @@ declare module 'fastify' {
     quoteWatch: QuoteWatch
     /** Sends offers on WhatsApp as they're made (ADR 0125); the caller starts its once-a-minute look. */
     whatsappSender: WhatsAppSender
+    /** Bugs and ideas kept in step with their issues on GitHub (ADR 0320); the caller starts it. */
+    reportIssues: ReportIssues
     /** Emails people who applied once taken on or turned down (ADR 0193); the caller starts its once-a-minute look. */
     applicantEmails: ApplicantEmails
     /** Wakes the calendar and WhatsApp as an offer's wait for Undo ends (ADR 0162); the caller starts it once the server is listening. */
@@ -443,6 +448,7 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   const whatsapp = new WhatsApp(options.whatsapp)
   const whatsappSender = new WhatsAppSender(db, whatsapp, { log: app.log, report: (err) => reportError(err, { area: 'whatsapp' }), onSent: () => void poke() })
   app.decorate('whatsappSender', whatsappSender)
+  app.decorate('reportIssues', new ReportIssues(db, { log: app.log, ...options.issues }))
   // A job's stage given to someone, on their iPhone (ADR 0267), while the office has that on.
   const web = options.push?.web ?? new WebPush(db, process.env.PUBLIC_URL?.trim().replace(/\/$/, '') || 'mailto:operations@sessionhire.com')
   void web.load().catch((err: unknown) => app.log.warn({ err: err instanceof Error ? err.message : String(err) }, 'The key for browser notifications could not be read'))
@@ -787,7 +793,7 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   registerPhotoRoutes(app, { db, files: documents, onChange: changed })
   registerJobPhotoRoutes(app, { db, files: documents, onChange: changed })
   registerLinkPhotoRoutes(app, { db, files: documents, onChange: changed })
-  registerLinkReports(app, { db, files: documents })
+  registerLinkReports(app, { db, files: documents, issues: app.reportIssues })
   registerBackupRoutes(app, backups)
   registerDataRoutes(app, { db, backups, documents, onChange: changed })
   registerPeopleImportRoutes(app, { db, onChange: changed, keys: { current: paymentKey, old: options.paymentOldKeys } })
@@ -818,7 +824,7 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   // The screens people open (ADR 0215), kept in the app's own database for the directors.
   registerUse(app, db, { here })
   // Bugs and ideas about the app, sent from a freelancer's own page (ADR 0317), for the office and directors.
-  registerReports(app, { db, files: documents })
+  registerReports(app, { db, files: documents, issues: app.reportIssues })
   registerPushRoutes(app, { db, push, web })
   // Each person's counts and trophies (ADR 0225), read from the history and the bookings.
   registerAchievements(app, db, { signIn: !!auth })
@@ -866,7 +872,7 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   registerPtouchRelayRoutes(app, { db, ...options.ptouchRelay })
   registerStatusRoutes(
     app,
-    new Status({ db, auth, passcode, errorReporting: errorReporting ? (URL.canParse(errorReporting.dsn) ? new URL(errorReporting.dsn).host : true) : false, backups, backupStore, documents, calendar: calendarSync, rms, assistant, mailbox, whatsapp, fuel, outside: options.outside ?? {}, commit, live: () => sockets.size })
+    new Status({ db, auth, passcode, errorReporting: errorReporting ? (URL.canParse(errorReporting.dsn) ? new URL(errorReporting.dsn).host : true) : false, backups, backupStore, documents, calendar: calendarSync, rms, assistant, mailbox, whatsapp, issues: app.reportIssues, fuel, outside: options.outside ?? {}, commit, live: () => sockets.size })
   )
 
   // The history (ADR 0006): newest first, a page at a time, for everyone, one person or one record.
@@ -965,6 +971,7 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
     app.assistantMailbox.stop()
     app.quoteWatch.stop()
     whatsappSender.stop()
+    app.reportIssues.stop()
     pushSender.stop()
     applicantEmails?.stop()
     offerWaits.stop()

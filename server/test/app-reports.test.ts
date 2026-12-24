@@ -90,8 +90,8 @@ describe("bugs and ideas from a freelancer's page", () => {
     expect(await list()).toHaveLength(21)
   })
 
-  it('tells its sender where it is at, comes off the bell once settled, and can be opened again', async () => {
-    const { app, colly, dara, post, list, settle } = await setUp()
+  it('tells its sender where it is at, comes off the bell once someone has picked it up, and can go back', async () => {
+    const { app, db, colly, dara, post, list, settle } = await setUp()
     await post(dara, { id: 'abcdef1234', kind: 'idea', what: 'Show the weather' })
     await post(dara, { id: 'abcdef5678', kind: 'bug', what: 'Blank page' })
     expect((await settle('abcdef1234', 'no')).statusCode).toBe(200)
@@ -100,8 +100,23 @@ describe("bugs and ideas from a freelancer's page", () => {
     const bell = (await app.inject({ url: '/api/notices', cookies: colly.cookies })).body
     expect(bell).toContain('Dara Kelly reported a bug in the app.')
     expect(bell).not.toContain('sent an idea for the app')
+    const own = async () => (await app.inject({ url: dara })).body
+    expect(await own()).toContain("What you've sent: 1 not doing.")
+    await settle('abcdef1234', 'building')
+    await settle('abcdef5678', 'looking')
+    expect((await list()).map((r) => [r.id, r.state, !!r.movedAt])).toEqual([['abcdef5678', 'looking', true], ['abcdef1234', 'building', true]])
+    expect(await own()).toContain("What you've sent: 1 looking into it, 1 being built.")
+    expect((await app.inject({ url: `${dara}/app` })).body).toMatch(/<span class="tag">Being built<\/span>[\s\S]*Being built since /)
+    expect((await app.inject({ url: '/api/notices', cookies: colly.cookies })).body).not.toContain('reported a bug in the app')
+    expect(JSON.stringify(await colly.history())).toContain('Marked a report about the app as being built')
+    await settle('abcdef5678', 'done')
+    // Live is news on their page for a while, and stays under what they sent.
+    await db.query("UPDATE app_reports SET moved_at = now() - interval '20 days' WHERE id = 'abcdef5678'")
+    expect(await own()).toContain("What you've sent: 1 being built.")
+    expect((await app.inject({ url: `${dara}/app` })).body).toContain('<span class="tag">Live</span>')
     await settle('abcdef1234', 'open')
-    expect((await list()).every((r) => r.state === 'open')).toBe(true)
+    expect((await list()).map((r) => r.state)).toEqual(['open', 'done'])
+    expect(await own()).not.toContain("What you've sent")
     expect((await settle('abcdef1234', 'lost')).statusCode).toBe(400)
     expect((await settle('nothere', 'done')).statusCode).toBe(404)
   })

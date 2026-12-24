@@ -367,7 +367,7 @@ const ABOUT: Record<string, string> = {
   tasks:
     "The to-do list's kept tasks: each one someone wrote (what to do, a note, the job it's about, the day it's wanted by, who has it, whether it's to do first, when it was ticked and by whom, who wrote it and when), and, for the ones the app works out for itself, who has each and whether it's to do first. One Claude raised says what as (a question for a client, or a thing to follow up), the email thread a question came from, the part of the job it opens, and the question's answer. Any of them can carry how long someone said it takes, in minutes, and the day it's planned for; a worked-out one given, planned or dismissed also keeps what it was called then. One dismissed as not needing doing says when and by whom.",
   // Bugs and ideas about the app (ADR 0317).
-  app_reports: "Bugs and ideas about the app that freelancers sent from their own page: which of the two, what they wrote, who sent it and when, the kind of phone or computer, and whether it's open, done or not being done.",
+  app_reports: "Bugs and ideas about the app that freelancers sent from their own page: which of the two, what they wrote, who sent it and when, the kind of phone or computer, and where it's at (sent, looking into it, being built, live or not doing) and since when, with the number of its issue on GitHub.",
   // Screenshots with them (ADR 0319): what's kept here, the pictures in the storage.
   app_report_shots: "Screenshots sent with a bug or an idea about the app: which report, its place among them, and the file's type and size. The screenshots stay in the storage: see Left out on purpose.",
   // Hours on site (ADR 0284).

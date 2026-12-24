@@ -3,6 +3,14 @@
 Newest first. Each entry says what changed, what was checked, and what is
 waiting on someone.
 
+## 24 December 2026: where each bug and idea is at, tracked on GitHub
+
+Five steps, Sent to Live or Not doing, said under Admin › Reports and read by whoever sent it on their own page. Each has an issue
+on GitHub, and moving either moves both ([ADR 0320](adr/0320-where-a-report-is-at-tracked-on-github.md)). Checked with GitHub stood
+in for, and in a browser on a phone and a desk.
+
+**Waiting on Colly:** `GITHUB_ISSUES_TOKEN` in Railway. Until then the steps work in the app, and no issues are opened.
+
 ## 24 December 2026: screenshots with a bug or an idea
 
 Up to three with a report from a freelancer's own page, seen whole under Admin › Reports

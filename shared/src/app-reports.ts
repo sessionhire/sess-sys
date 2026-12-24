@@ -14,10 +14,14 @@ export type ReportKind = (typeof REPORT_KINDS)[number]
 export const REPORT_KIND_ASKS: Record<ReportKind, string> = { bug: "Something isn't working", idea: 'I have an idea' }
 export const REPORT_KIND_LABELS: Record<ReportKind, string> = { bug: 'Bug', idea: 'Idea' }
 
-/** Where one is at. Whoever sent it sees the same words on their page. */
-export const REPORT_STATES = ['open', 'done', 'no'] as const
+/** Where one is at (ADR 0320), in the order it goes. Whoever sent it sees the same words on their page. */
+export const REPORT_STATES = ['open', 'looking', 'building', 'done', 'no'] as const
 export type ReportState = (typeof REPORT_STATES)[number]
-export const REPORT_STATE_LABELS: Record<ReportState, string> = { open: 'Open', done: 'Done', no: 'Not doing' }
+export const REPORT_STATE_LABELS: Record<ReportState, string> = { open: 'Sent', looking: 'Looking into it', building: 'Being built', done: 'Live', no: 'Not doing' }
+/** Nothing more is coming on it: it's in the app, or it isn't going to be. */
+export const reportOver = (state: ReportState) => state === 'done' || state === 'no'
+/** How long the sender's own page says one is live or not being done, near its foot. */
+export const REPORT_NEWS_DAYS = 14
 
 export const REPORT_LENGTH = 2000
 /** The most screenshots with one (ADR 0319), and the kinds every browser can show: an iPhone makes a JPEG of its own kind of photo for these. */
@@ -40,16 +44,20 @@ export interface AppReport {
   what: string
   state: ReportState
   sentAt: string
+  /** When it was last said where it's at; null until then. */
+  movedAt: string | null
   /** Its screenshots, by id, in the order sent. */
   shots: string[]
 }
 
-/** GET /api/reports: those still open, newest first, then the latest settled. */
+/** GET /api/reports: those still going, newest first, then the latest live or not being done. */
 export interface AppReports {
   reports: (AppReport & {
     from: { id: string; name: string } | null
     /** What they sent it on: "Safari on iPhone". */
     device: string | null
+    /** Its issue on GitHub (ADR 0320), once there is one. */
+    issue: { number: number; url: string } | null
   })[]
 }
 

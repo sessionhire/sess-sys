@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 
-/** A freelancer reports a bug and sends an idea from their own page, and the office reads and settles them (ADR 0317), with their screenshots (ADR 0319). */
+/** A freelancer reports a bug and sends an idea from their own page, and the office read them (ADR 0317), with their screenshots (ADR 0319), and says where each is at (ADR 0320). */
 for (const [size, viewport] of [
   ['phone', { width: 390, height: 844 }],
   ['desk', { width: 1280, height: 900 }],
@@ -55,11 +55,24 @@ for (const [size, viewport] of [
     await expect(viewer.getByRole('img')).toHaveJSProperty('naturalWidth', 300)
     await page.keyboard.press('Escape')
     await expect(viewer).toHaveCount(0)
-    await bug.getByRole('button', { name: 'Mark done' }).click()
+    // Where it's at, said by the office and read by whoever sent it (ADR 0320).
+    const at = bug.getByLabel('Where it’s at')
+    await at.selectOption('Being built')
+    await expect(page.getByRole('region', { name: 'Notifications' }).getByText('Bug: being built')).toBeVisible()
+    await expect(at).toHaveValue('building')
+    await shot('5-where')
+    await at.selectOption('Live')
     await expect(bug).toHaveCount(0)
     await card.getByRole('button', { name: /^Settled/ }).click()
-    await expect(bug.getByRole('button', { name: 'Open again' })).toBeVisible()
+    await expect(at).toHaveValue('done')
+    await fits()
+    await page.goto(`/f/${token}`)
+    await expect(page.getByText("What you've sent: 1 live.")).toBeVisible()
     await page.goto(`/f/${token}/app`)
-    await expect(page.locator('.sent li').filter({ hasText: 'The map' })).toContainText('Done')
+    const theirs = page.locator('.sent li').filter({ hasText: 'The map' })
+    await expect(theirs.locator('.tag')).toHaveText('Live')
+    await expect(theirs).toContainText('Live since')
+    await fits()
+    await shot('6-live')
     await context.close()
   })

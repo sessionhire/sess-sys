@@ -31,6 +31,16 @@ const MIGRATIONS: string[] = [
   );
   CREATE INDEX IF NOT EXISTS app_report_shots_report ON app_report_shots (report_id);
   `,
+  // Where each is at, in five steps rather than three (ADR 0320), and when it last moved; and its issue on GitHub.
+  `
+  ALTER TABLE app_reports DROP CONSTRAINT IF EXISTS app_reports_state_check;
+  ALTER TABLE app_reports ADD CONSTRAINT app_reports_state_check CHECK (state IN ('open', 'looking', 'building', 'done', 'no'));
+  ALTER TABLE app_reports ADD COLUMN IF NOT EXISTS moved_at timestamptz;
+  ALTER TABLE app_reports ADD COLUMN IF NOT EXISTS issue_number integer UNIQUE;
+  ALTER TABLE app_reports ADD COLUMN IF NOT EXISTS issue_state text CHECK (issue_state IN ('open', 'looking', 'building', 'done', 'no'));
+  ALTER TABLE app_reports ADD COLUMN IF NOT EXISTS issue_tried_at timestamptz;
+  UPDATE app_reports SET moved_at = settled_at WHERE moved_at IS NULL;
+  `,
 ]
 
 export const REPORTS: Module = { versionTable: 'reports_schema_version', migrations: MIGRATIONS }
