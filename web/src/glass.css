@@ -23,6 +23,9 @@
        the whole width of the page and up behind the clock, whatever width the column is. */
     html[data-glass]:not([data-move]) :is(:not(.opening) > .top, .app > .on-screen[data-held]) { --ink: var(--glass-ink); --muted: var(--glass-quiet); background: none; }
     html[data-glass]:not([data-move]) :not(.opening) > .top::before { position: fixed; inset: 0 0 auto var(--rail, 0px); z-index: -1; box-sizing: border-box; height: var(--top-bar, 64px); border-bottom: 1px solid var(--line); background: var(--glass); }
+    /* With a line above the page (storage.css), the header starts under it, so its layer keeps to the header rather than lying over
+       the line and its button. */
+    html[data-glass]:not([data-move]) .keep ~ main :not(.opening) > .top::before { position: absolute; inset: calc(-1 * var(--safe-top)) calc(-1 * var(--gutter)) 0; height: auto; }
     /* The strip of a page's parts carries the glass on under the header while it is held there (OnThisScreen.tsx): one sheet, so no
        line between the two. */
     html[data-glass]:not([data-move]) .app > .on-screen[data-held]::before { content: ''; position: absolute; inset: 0; z-index: -1; background: var(--glass); }
