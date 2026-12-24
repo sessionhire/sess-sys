@@ -132,6 +132,7 @@ describe('download everything', () => {
       'erasures',
       'faults',
       'game_scores',
+      'games_first',
       'identifiers',
       'identity_details',
       'inspections',
