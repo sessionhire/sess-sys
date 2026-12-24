@@ -1,6 +1,9 @@
-import { BOARD_TOP, boardName, GAME_SCORE_MAX, isGameId, rank, type GameBoard, type GameId } from '@sh/shared'
+import { BOARD_TOP, boardName, FIRST_COUNTS, GAME_SCORE_MAX, isGameId, isSystemAdmin, rank, type FirstToPlay, type GameBoard, type GameId, type Role } from '@sh/shared'
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
+import { roleOfAccount } from '../auth/roles.ts'
+import { signedInStaff } from '../auth/routes.ts'
+import { personByToken } from '../crew/store.ts'
 import type { Db, Queryable } from '../db.ts'
 import { accountOf, boardOff, boardPeople } from './routes.ts'
 
@@ -30,6 +33,62 @@ export async function gameBoard(q: Queryable, me: string | null, game: GameId): 
 }
 
 const scoreBody = z.object({ game: z.string().max(20), score: z.number().int().min(0).max(GAME_SCORE_MAX) })
+
+const playedBody = z.object({ game: z.string().max(20) })
+
+/** Keeps who played as the first, when their role counts and nobody is kept yet: whoever is there stays. */
+async function keepFirst(db: Db, game: GameId, who: { role: Role | null | undefined; personId?: string | null; userId?: string | null }) {
+  if (!who.role || !FIRST_COUNTS.includes(who.role) || !(who.personId || who.userId)) return
+  await db.query(`INSERT INTO games_first (id, game, role, person_id, user_id) VALUES ('first', $1, $2, $3, $4) ON CONFLICT (id) DO NOTHING`, [
+    game,
+    who.role,
+    who.personId ?? null,
+    who.personId ? null : (who.userId ?? null),
+  ])
+}
+
+/**
+ * The first person to play a hidden game (ADR 0320, Colly 24 December 2026): a round started says so, from the app or
+ * from a freelancer's own page, and only the first that counts is kept. Every other play is let go, unwritten.
+ */
+export function registerFirstToPlay(app: FastifyInstance, db: Db, options: { admins?: readonly string[] }) {
+  app.post('/api/games/played', async (req, reply) => {
+    reply.header('cache-control', 'no-store')
+    const body = playedBody.safeParse(req.body)
+    if (!body.success || !isGameId(body.data.game)) return reply.code(400).send({ error: 'That isn’t a game.' })
+    await keepFirst(db, body.data.game, { role: req.role, personId: req.reader?.personId, userId: req.user?.id })
+    return { ok: true }
+  })
+
+  // From their own page, where nobody is signed in to the app. Someone who is, on this device, is who is playing: the office
+  // looking at a freelancer's page isn't that freelancer.
+  app.post<{ Params: { token: string } }>('/f/:token/played', async (req, reply) => {
+    reply.header('cache-control', 'no-store')
+    const body = playedBody.safeParse(req.body)
+    if (!body.success || !isGameId(body.data.game)) return reply.code(400).send({ error: 'That isn’t a game.' })
+    const person = await personByToken(db, req.params.token)
+    if (!person) return reply.code(404).send({ error: 'That link doesn’t work any more.' })
+    const staff = await signedInStaff(db, req, reply)
+    if (staff) {
+      const { role, on, personId } = await roleOfAccount(db.reads, staff.email, options.admins)
+      await keepFirst(db, body.data.game, { role: on ? role : null, personId, userId: staff.id })
+    } else if (person.kind === 'freelancer' && !person.archived && !isSystemAdmin(options.admins, person.email)) {
+      await keepFirst(db, body.data.game, { role: 'freelancer', personId: person.id })
+    }
+    return { ok: true }
+  })
+
+  // Admin › Use, for directors. The name is read as it is now: someone erased reads as that.
+  app.get('/api/games/first', { config: { needs: 'company' } }, async (_req, reply): Promise<FirstToPlay> => {
+    reply.header('cache-control', 'no-store')
+    const { rows } = await db.reads.query<{ name: string | null; role: Role; game: GameId; at: string }>(
+      `SELECT coalesce(p.name, u.name) AS name, f.role, f.game, f.at::text AS at
+         FROM games_first f LEFT JOIN people p ON p.id = f.person_id LEFT JOIN users u ON u.id = f.user_id`
+    )
+    const r = rows[0]
+    return { first: r ? { name: r.name ?? 'Someone no longer here', role: r.role, game: r.game, at: new Date(r.at).toISOString() } : null }
+  })
+}
 
 export function registerGameScores(app: FastifyInstance, db: Db, options: { signIn: boolean }) {
   // A round ended: keep the score if it's this account's best at the game, and give the game's board back.

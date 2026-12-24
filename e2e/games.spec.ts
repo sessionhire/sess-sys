@@ -322,6 +322,14 @@ test('a freelancer’s own page hides every one of them, and Back returns to the
     await page.getByRole('button', { name: 'Back' }).click()
     await expect(page).toHaveURL(new RegExp(`${link}$`))
   }
+  // The round played above was the first by anyone who counts (ADR 0320), so Admin › Use names who. This server has no sign-in,
+  // so nobody else's round counts, and only another go at this test can have been there first.
+  const { first } = (await (await request.get('/api/games/first')).json()) as { first: { name: string; role: string } | null }
+  expect(first).toMatchObject({ role: 'freelancer', name: expect.stringMatching(/^Niamh /) })
+  const office = await (await browser.newContext({ viewport: phoneSize, deviceScaleFactor: 2 })).newPage()
+  await office.goto('/#admin/use')
+  await expect(office.getByRole('region', { name: 'First to play a hidden game' })).toContainText(`${first!.name} (freelancer) played Follow spot`)
+  await office.context().close()
   // A part that folds still opens with a press, and the presses that found a game left it shut.
   const mine = page.locator('details#details')
   await expect(mine).not.toHaveAttribute('open', '')

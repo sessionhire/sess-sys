@@ -6,6 +6,7 @@
  * (ADR 0237).
  */
 import type { BoardRow } from './achievements.ts'
+import type { Role } from './roles.ts'
 
 export const GAME_IDS = ['van', 'patch', 'wrap', 'loadout', 'focus', 'ringout', 'hilo', 'truss', 'spot', 'backin', 'mix', 'gig', 'drive', 'forklift', 'rig', 'run'] as const
 export type GameId = (typeof GAME_IDS)[number]
@@ -272,6 +273,15 @@ export function bestScores(kept: string | null): Partial<Record<GameId, number>>
   }
   return out
 }
+
+/** The first person to play a hidden game (ADR 0320), as Admin › Use tells directors. */
+export interface FirstToPlay {
+  /** Nobody yet, or who started a round first, with the role they had. */
+  first: { name: string; role: Role; game: GameId; at: string } | null
+}
+
+/** Whose play counts as the first (ADR 0320): not the office's, a director's or a system admin's, who act as directors. */
+export const FIRST_COUNTS: readonly Role[] = ['head', 'crew', 'freelancer']
 
 /**
  * A game's leaderboard (ADR 0237): the five best scores at it, each account's best once, and your own place. Shown on
