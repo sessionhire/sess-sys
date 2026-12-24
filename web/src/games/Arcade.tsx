@@ -7,6 +7,7 @@ import { createRunner, type Ended, type MakeGame, type Phase, type Runner } from
 import { GAMES_A } from './games-a.ts'
 import { GAMES_B } from './games-b.ts'
 import { GAMES_C } from './games-c.ts'
+import { tellPlayed } from './played.ts'
 import { cameFrom } from './secrets.ts'
 import { bestOf, keepBest, keepSound, soundKept, useBest } from './store.ts'
 import './games.css'
@@ -125,6 +126,11 @@ export default function Arcade({ info, fresh, guest }: { info: GameInfo; fresh: 
       live = false
     }
   }, [phase, ended, guest, info.id])
+
+  // A round is under way: the first person ever to play one is kept (ADR 0320).
+  useEffect(() => {
+    if (phase === 'play') tellPlayed(info.id, guest)
+  }, [phase, guest, info.id])
 
   // Escape leaves, as it shuts anything laid over the app.
   useEffect(() => {

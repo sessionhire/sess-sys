@@ -1,4 +1,4 @@
-import { JOB_PHOTO_ADD_ACTION, NO_COUNTS, newId, newlyEarned, scoreOf, type AchievementsMe, type GameBoard, type LeaderBoard, type Person } from '@sh/shared'
+import { JOB_PHOTO_ADD_ACTION, NO_COUNTS, newId, newlyEarned, scoreOf, type AchievementsMe, type FirstToPlay, type GameBoard, type LeaderBoard, type Person, type Role } from '@sh/shared'
 import { describe, expect, it } from 'vitest'
 import { countsOf } from '../src/achievements/routes.ts'
 import type { Db } from '../src/db.ts'
@@ -197,5 +197,58 @@ describe("the hidden games' boards (ADR 0237)", () => {
     expect(await board(colly, 'focus', 500)).toEqual({ game: 'focus', on: false, off: false, top: [] })
     await app.inject({ method: 'POST', url: '/api/achievements/board/setting', cookies: colly.cookies, payload: { on: true } })
     expect((await board(colly, 'focus', 0)).top.map((r) => r.count)).toEqual([500, 300])
+  })
+})
+
+describe('the first to play a hidden game (ADR 0320)', () => {
+  const link = async (db: Db, id: string) => (await db.query<{ link_token: string }>('SELECT link_token FROM people WHERE id = $1', [id])).rows[0]!.link_token
+
+  it("passes over directors and the office, their looks at a freelancer's page among them, then keeps the first who counts and nobody after", async () => {
+    const { app, db } = await server()
+    const colly = await staff(app, db, 'Colly Hewson', WINDOWS, 'office-c0ffee')
+    const aoife = await staff(app, db, 'Aoife Byrne', IPHONE, 'phone-a1b2c3')
+    const cian = await staff(app, db, 'Cian Roe', IPHONE, 'phone-d4e5f6')
+    const emailOf = async (id: string) => (await db.query<{ email: string }>('SELECT email FROM users WHERE id = $1', [id])).rows[0]!.email
+    const add = async (id: string, name: string, account: string, role: Role) => {
+      expect((await colly.send('person.upsert', { id, name, kind: 'staff', email: await emailOf(account), ...PERSON })).status).toBe('applied')
+      expect((await colly.send('person.role', { id, role })).status).toBe('applied')
+    }
+    await add('colly', 'Colly Hewson', colly.id, 'director')
+    await add('aoife', 'Aoife Byrne', aoife.id, 'office')
+    await add('cian', 'Cian Roe', cian.id, 'crew')
+    await colly.send('person.upsert', { id: 'dara', name: 'Dara Kelly', kind: 'freelancer', email: 'dara@example.com', ...PERSON })
+    const token = await link(db, 'dara')
+
+    const first = async () => ((await app.inject({ url: '/api/games/first', cookies: colly.cookies })).json() as FirstToPlay).first
+    const play = (url: string, cookies: Record<string, string> = {}, game = 'run') => app.inject({ method: 'POST', url, cookies, payload: { game } })
+    expect(await first()).toBeNull()
+    for (const who of [colly, aoife])
+      for (const url of ['/api/games/played', `/f/${token}/played`]) expect((await play(url, who.cookies)).statusCode).toBe(200)
+    expect(await first()).toBeNull()
+
+    // What isn't a game, a link or somebody signed in is turned away.
+    expect((await play(`/f/${token}/played`, {}, 'pong')).statusCode).toBe(400)
+    expect((await play('/f/not-a-link/played')).statusCode).toBe(404)
+    expect((await play('/api/games/played')).statusCode).toBe(401)
+    expect(await first()).toBeNull()
+
+    expect((await play(`/f/${token}/played`)).statusCode).toBe(200)
+    expect(await first()).toMatchObject({ name: 'Dara Kelly', role: 'freelancer', game: 'run' })
+    await play('/api/games/played', cian.cookies, 'focus')
+    expect(await first()).toMatchObject({ name: 'Dara Kelly', game: 'run' })
+    // Only directors read it, and playing isn't counted as a page opened.
+    expect((await app.inject({ url: '/api/games/first', cookies: aoife.cookies })).statusCode).toBe(403)
+    expect((await db.query(`SELECT 1 FROM use_screens WHERE screen LIKE '%played%'`)).rows).toEqual([])
+  })
+
+  it('counts staff crew signed in to the app', async () => {
+    const { app, db } = await server()
+    const colly = await staff(app, db, 'Colly Hewson', WINDOWS, 'office-c0ffee')
+    const cian = await staff(app, db, 'Cian Roe', IPHONE, 'phone-d4e5f6')
+    const { rows } = await db.query<{ email: string }>('SELECT email FROM users WHERE id = $1', [colly.id])
+    await colly.send('person.upsert', { id: 'colly', name: 'Colly Hewson', kind: 'staff', email: rows[0]!.email, ...PERSON })
+    await colly.send('person.role', { id: 'colly', role: 'director' })
+    await app.inject({ method: 'POST', url: '/api/games/played', cookies: cian.cookies, payload: { game: 'focus' } })
+    expect((await app.inject({ url: '/api/games/first', cookies: colly.cookies })).json()).toMatchObject({ first: { name: 'Cian Roe', role: 'crew', game: 'focus' } })
   })
 })

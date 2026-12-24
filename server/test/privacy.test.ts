@@ -175,6 +175,8 @@ async function ciara() {
     ...accountRows('u-ciara'),
   ])
   await db.query(`UPDATE people SET name = 'Ciara Walsh', email = 'ciara@example.ie', phone = '087 555 0110', link_token = $2 WHERE id = $1`, [GONE, LINK])
+  // The first to play a hidden game is one row, by their person or their account: both here, so each is looked for.
+  await db.query(`UPDATE games_first SET user_id = 'u-ciara'`)
   await db.query('UPDATE payment_details SET sealed = $2 WHERE person_id = $1', [GONE, sealPayment(KEY, PAY)])
   await db.query('UPDATE identity_details SET sealed = $2 WHERE person_id = $1', [GONE, sealIdentity(KEY, PASSPORT)])
   return { app, db, read: async (q: Queryable = db.reads) => ownData(q, (await getPerson(q, GONE))!, { current: KEY }) as Promise<Record<string, any>> }

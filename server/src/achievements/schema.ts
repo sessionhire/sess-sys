@@ -34,6 +34,18 @@ const MIGRATIONS: string[] = [
     PRIMARY KEY (user_id, game)
   );
   `,
+  // The first person to play a hidden game (ADR 0320): one row, ever, kept as it was written. By their person on Crew, or by
+  // their account when it's nobody there.
+  `
+  CREATE TABLE IF NOT EXISTS games_first (
+    id         text PRIMARY KEY CHECK (id = 'first'),
+    game       text NOT NULL,
+    role       text NOT NULL,
+    person_id  text,
+    user_id    text,
+    at         timestamptz NOT NULL DEFAULT now()
+  );
+  `,
 ]
 
 export const TROPHIES: Module = { versionTable: 'achievements_schema_version', migrations: MIGRATIONS }

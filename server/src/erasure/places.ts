@@ -172,6 +172,8 @@ export const POINTERS: readonly { table: string; column: string }[] = [
   { table: 'load_outs', column: 'by_person' },
   // Who sent a bug or an idea about the app (ADR 0317): what they wrote is about the app, reading "Erased person" once their name goes.
   { table: 'app_reports', column: 'person_id' },
+  // The first to play a hidden game (ADR 0320): that someone was first stays true, reading "Erased person" once their name goes.
+  { table: 'games_first', column: 'person_id' },
   // Who settled what a job used of its consumables (ADR 0285): the job's record.
   { table: 'consumable_uses', column: 'by_person' },
 ]

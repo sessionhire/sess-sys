@@ -28,12 +28,27 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
-    version: '1.402.0',
+    version: '1.403.0',
     date: '2026-12-24',
     title: 'Where each bug and idea is at',
     what: 'Under Admin › Reports, say where each bug or idea is at: Sent, Looking into it, Being built, Live or Not doing. Whoever sent it reads the same words on their own page, with the day it moved, and a line near the foot of it says when something they sent has moved. Each can also be tracked on GitHub, where the app is built, once a key is set in Railway: moving it in either place moves it in both, and a fix says Live once the app has been updated. Anyone can read what’s on GitHub, so it never says who sent something or what they wrote, and screenshots never go there.',
     prs: [686],
     adrs: [322, 317],
+  },
+  {
+    version: '1.402.1',
+    date: '2026-12-24',
+    title: 'The tabs sit in the middle of their bar',
+    what: "The picture and word of each tab at the bottom of a phone sat high, with about twice the space under the word as over the picture. The space is now the same above and below, on every tab, in the iPhone and Android apps and in a phone's browser. In a browser and on Android the bar is a little shorter for it, so more of the page shows.",
+    prs: [682],
+  },
+  {
+    version: '1.402.0',
+    date: '2026-12-24',
+    title: 'Who was first to play a hidden game',
+    what: "Admin › Use now shows directors the first freelancer, staff crew member or head of department to play one of the hidden games: who, which game and when. The office, directors and system admins don't count, and nobody after the first is noted. It can't see plays from before this version.",
+    prs: [684],
+    adrs: [320, 316],
   },
   {
     version: '1.401.0',

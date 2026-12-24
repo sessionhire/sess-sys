@@ -1,5 +1,6 @@
 import { dayLabel, irishToday, screenWords, USE_RANGES, type Column, type JourneySeen, type OfficeView, type UseAround, type UseJourneys, type UseRange, type UseSummary } from '@sh/shared'
 import { useState } from 'react'
+import { FirstToPlay } from './FirstToPlay.tsx'
 import { GetFile } from './GetFile.tsx'
 import { Chart, type Series } from './home/Chart.tsx'
 import { Heading } from './Icon.tsx'
@@ -157,6 +158,7 @@ export function UsePanel({ office }: { office: OfficeView }) {
         </>
       )}
 
+      <FirstToPlay />
       <UseCard office={office} />
     </div>
   )
