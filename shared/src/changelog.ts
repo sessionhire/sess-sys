@@ -28,6 +28,13 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.402.1',
+    date: '2026-12-24',
+    title: 'The tabs sit in the middle of their bar',
+    what: "The picture and word of each tab at the bottom of a phone sat high, with about twice the space under the word as over the picture. The space is now the same above and below, on every tab, in the iPhone and Android apps and in a phone's browser. In a browser and on Android the bar is a little shorter for it, so more of the page shows.",
+    prs: [682],
+  },
+  {
     version: '1.402.0',
     date: '2026-12-24',
     title: 'Who was first to play a hidden game',
