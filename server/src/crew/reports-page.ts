@@ -19,6 +19,8 @@ export interface ReportsPage {
   kept?: URLSearchParams
 }
 
+const dayOf = (at: string, today: string) => dayLabel(new Date(at).toLocaleDateString('sv-SE', { timeZone: 'Europe/Dublin' }), today)
+
 export function renderReports(d: ReportsPage): string {
   const k = d.kept
   const wrong = (name: 'kind' | 'what' | 'shots') => (d.flash && !d.flash.ok && d.flash.field === name ? `${name}-error` : undefined)
@@ -66,7 +68,7 @@ ${STATUS_BAR}
       ? `<section id="sent"><h2>What you've sent (${d.reports.length})</h2><ul class="sent">${d.reports
           .map(
             (r) =>
-              `<li><p class="meta">${h(REPORT_KIND_LABELS[r.kind])}, ${h(dayLabel(new Date(r.sentAt).toLocaleDateString('sv-SE', { timeZone: 'Europe/Dublin' }), d.today))} <span class="tag">${h(r.state === 'open' ? 'Sent' : REPORT_STATE_LABELS[r.state])}</span></p><p>${h(r.what).replace(/\n/g, '<br>')}</p>${r.shots.length ? `<p class="with">With ${r.shots.length === 1 ? '1 screenshot' : `${r.shots.length} screenshots`}</p>` : ''}</li>`
+              `<li><p class="meta">${h(REPORT_KIND_LABELS[r.kind])}, ${h(dayOf(r.sentAt, d.today))} <span class="tag">${h(REPORT_STATE_LABELS[r.state])}</span></p><p>${h(r.what).replace(/\n/g, '<br>')}</p>${r.shots.length ? `<p class="with">With ${r.shots.length === 1 ? '1 screenshot' : `${r.shots.length} screenshots`}</p>` : ''}${r.movedAt && r.state !== 'open' ? `<p class="with">${h(REPORT_STATE_LABELS[r.state])} since ${h(dayOf(r.movedAt, d.today))}</p>` : ''}</li>`
           )
           .join('')}</ul></section>`
       : ''

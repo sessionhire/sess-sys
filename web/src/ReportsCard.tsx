@@ -1,32 +1,45 @@
-import { REPORT_KIND_LABELS, REPORT_STATE_LABELS, type AppReports, type ReportState, type View } from '@sh/shared'
+import { REPORT_KIND_LABELS, REPORT_STATE_LABELS, REPORT_STATES, reportOver, type AppReports, type ReportState, type View } from '@sh/shared'
 import { useState } from 'react'
 import { Refusal, useAct } from './act.tsx'
 import { when } from './format.ts'
 import { Heading } from './Icon.tsx'
 import { getJson, useAsked } from './jobs/rms.ts'
 import { ReportShots } from './ReportShots.tsx'
+import { showToast } from './notices.ts'
 import { post } from './server.ts'
 import { StatusPill } from './StatusPill.tsx'
 
 /**
- * Admin › Reports (ADR 0317): the bugs and ideas about the app that freelancers sent from their own page, those still open
- * first. Done and Not doing are said on the sender's page too, and Open again takes either back.
+ * Admin › Reports (ADR 0317): the bugs and ideas about the app that freelancers sent from their own page, those still going
+ * first. Where each is at (ADR 0322) is said on the sender's page in the same words.
  */
-type Show = 'open' | 'settled'
+type Show = 'going' | 'over'
+const SHOWS: Record<Show, string> = { going: 'Open', over: 'Settled' }
 type Report = AppReports['reports'][number]
 
 export function ReportsCard({ view }: { view: View }) {
   const loaded = useAsked(true, 'app-reports', () => getJson<AppReports>('/api/reports'))
   const [changed, setChanged] = useState<AppReports>()
-  const [show, setShow] = useState<Show>('open')
+  const [show, setShow] = useState<Show>('going')
   const [busy, setBusy] = useState<string>()
   const { run, error } = useAct()
   const all = (changed ?? (loaded.state === 'ready' ? loaded.data : undefined))?.reports
-  const shown = all?.filter((r) => (show === 'open') === (r.state === 'open'))
+  const shown = all?.filter((r) => (show === 'over') === reportOver(r.state))
 
-  const settle = (r: Report, state: ReportState) => {
+  const say = (r: Report, state: ReportState) => {
     setBusy(r.id)
-    void run(async () => setChanged(await post<AppReports>(`/api/reports/${encodeURIComponent(r.id)}`, { state }))).finally(() => setBusy(undefined))
+    const put = async (to: ReportState) => setChanged(await post<AppReports>(`/api/reports/${encodeURIComponent(r.id)}`, { state: to }))
+    void run(async () => {
+      await put(state)
+      // Live and Not doing take it off the list it was on, so what was said is said over the page, with its way back.
+      showToast({
+        id: `report-${r.id}-${Date.now()}`,
+        title: `${REPORT_KIND_LABELS[r.kind]}: ${REPORT_STATE_LABELS[state].toLowerCase()}`,
+        body: r.from ? `${r.from.name} sees that on their page.` : '',
+        undo: () => put(r.state),
+        undone: `Back to ${REPORT_STATE_LABELS[r.state].toLowerCase()}`,
+      })
+    }).finally(() => setBusy(undefined))
   }
 
   return (
@@ -34,7 +47,7 @@ export function ReportsCard({ view }: { view: View }) {
       <Heading icon="mail" id="reports-head">
         Bugs and ideas
       </Heading>
-      <p className="hint">What freelancers sent about the app from their own page. They see there when you mark one done or not doing.</p>
+      <p className="hint">What freelancers sent about the app from their own page. Say where each is at, and they see it there.</p>
       {!all ? (
         <p className="hint" role="status" aria-busy={loaded.state === 'loading'}>
           {loaded.state === 'loading' ? 'Getting the reports…' : loaded.state === 'gone' ? loaded.error : 'Needs signal: the reports are kept on the server.'}
@@ -42,46 +55,48 @@ export function ReportsCard({ view }: { view: View }) {
       ) : (
         <>
           <div className="pills" role="group" aria-label="Show">
-            {(['open', 'settled'] as const).map((s) => (
+            {(['going', 'over'] as const).map((s) => (
               <button key={s} type="button" aria-pressed={show === s} onClick={() => setShow(s)}>
-                {s === 'open' ? 'Open' : 'Settled'} ({all.filter((r) => (s === 'open') === (r.state === 'open')).length})
+                {SHOWS[s]} ({all.filter((r) => (s === 'over') === reportOver(r.state)).length})
               </button>
             ))}
           </div>
           <Refusal error={error} />
           {shown!.length === 0 ? (
-            <p className="empty">{all.length === 0 ? 'Nothing sent yet. Freelancers have “Report a bug or send an idea” near the foot of their page.' : show === 'open' ? 'Nothing open. Everything sent is settled.' : 'Nothing settled yet.'}</p>
+            <p className="empty">{all.length === 0 ? 'Nothing sent yet. Freelancers have “Report a bug or send an idea” near the foot of their page.' : show === 'going' ? 'Nothing open. Everything sent is settled.' : 'Nothing settled yet.'}</p>
           ) : (
             <ul className="claude-reads">
               {shown!.map((r) => (
                 <li key={r.id} className="claude-read">
                   <div className="claude-read-head">
                     <b>{REPORT_KIND_LABELS[r.kind]}</b>
-                    {r.state !== 'open' && <StatusPill tone={r.state === 'done' ? 'confirmed' : 'cancelled'}>{REPORT_STATE_LABELS[r.state]}</StatusPill>}
+                    <StatusPill tone={r.state === 'open' ? 'pending' : r.state === 'no' ? 'cancelled' : 'confirmed'}>{REPORT_STATE_LABELS[r.state]}</StatusPill>
                   </div>
                   <small className="hint">
                     {r.from && view.crew.people.some((p) => p.id === r.from!.id) ? <a href={`#crew/person/${encodeURIComponent(r.from.id)}`}>{r.from.name}</a> : (r.from?.name ?? 'Someone')}
-                    {` · ${when(r.sentAt)}`}
+                    {` · Sent ${when(r.sentAt)}`}
                     {r.device && ` · ${r.device}`}
+                    {r.issue && (
+                      <>
+                        {' · '}
+                        <a href={r.issue.url} target="_blank" rel="noreferrer">
+                          #{r.issue.number} on GitHub
+                        </a>
+                      </>
+                    )}
                   </small>
                   <p className="report-what">{r.what}</p>
                   <ReportShots report={r.id} shots={r.shots} from={r.from?.name ?? 'Someone'} />
-                  <div className="actions">
-                    {r.state === 'open' ? (
-                      <>
-                        <button type="button" disabled={busy === r.id} onClick={() => settle(r, 'done')}>
-                          Mark done
-                        </button>
-                        <button type="button" disabled={busy === r.id} onClick={() => settle(r, 'no')}>
-                          Not doing
-                        </button>
-                      </>
-                    ) : (
-                      <button type="button" disabled={busy === r.id} onClick={() => settle(r, 'open')}>
-                        Open again
-                      </button>
-                    )}
-                  </div>
+                  <label className="report-at">
+                    Where it’s at
+                    <select value={r.state} disabled={busy === r.id} onChange={(e) => say(r, e.target.value as ReportState)}>
+                      {REPORT_STATES.map((x) => (
+                        <option key={x} value={x}>
+                          {REPORT_STATE_LABELS[x]}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
                 </li>
               ))}
             </ul>

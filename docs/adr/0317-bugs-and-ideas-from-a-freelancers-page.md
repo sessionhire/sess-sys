@@ -28,4 +28,5 @@ A freelancer whose page did something odd, or who wished it did something more, 
 
 - The bell looks when the office's app opens or other news arrives, so a report can take a while to show there.
 - No screenshots at first: [ADR 0319](0319-screenshots-with-a-report.md) added them.
+- Open, Done and Not doing became five steps, tracked on GitHub, in [ADR 0322](0322-where-a-report-is-at-tracked-on-github.md).
 - Staff have no form of their own. The same table would take theirs.

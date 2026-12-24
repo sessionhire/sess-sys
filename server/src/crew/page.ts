@@ -2,6 +2,7 @@ import { APPLICANT_LEVEL, LOGO_SVG, DIAL_CODES, phoneShown, splitPhone, dayLabel
 import { addDays, bookingLine, FACT_GAP, glanceParts, leaveLabel, nextBooking, nextDayOf, soonestFirst, wholeFact, type BookingOf, type GlancePart, type LeaveRequest } from '@sh/shared'
 import { LATE_BY, LATE_BY_LABELS, LATE_NOTE_LENGTH, lateDayWord, lateLine, needsLabel, needsOf, officeContact, telHref, type OfficeDetails, type RunningLate } from '@sh/shared'
 import { driveFacts, driveTitle, type Drive } from '@sh/shared'
+import { REPORT_STATE_LABELS, REPORT_STATES, type ReportState } from '@sh/shared'
 import { dsColor, dsSize, dsSpace, dsText, newId, ownColours, sparks, type GameId, type PaymentDetails, type PaymentField } from '@sh/shared'
 import { FONT_FACES, FONT_STACK } from './fonts.ts'
 import { OWN_PAGE_TOKEN } from '../http.ts'
@@ -201,6 +202,8 @@ export interface PageData {
   ownCalendar?: OwnCalendar
   /** How many requests on the purchase list are still to decide or to buy (ADR 0108); absent, the way to it isn't drawn. */
   purchases?: number
+  /** Where the bugs and ideas they sent are at (ADR 0322), by how many. */
+  reportNews?: Partial<Record<ReportState, number>>
   /**
    * Crew invites are on (ADR 0009) and they have an email address: a day they're offered also comes as a Google
    * Calendar invite, `from` the connected account, `to` their address. Google holds back the first invite from a sender
@@ -1159,11 +1162,13 @@ function brokenBlock(base: string): string {
 }
 
 /** The way to report a bug in the app, or send an idea for it (ADR 0317). */
-function reportsBlock(base: string): string {
+function reportsBlock(base: string, news: PageData['reportNews'] = {}): string {
+  const at = REPORT_STATES.filter((s) => news[s]).map((s) => `${news[s]} ${REPORT_STATE_LABELS[s].toLowerCase()}`)
   return `<section id="reports">
     <h2>Make this app better</h2>
     <a class="sheet-link" href="${base}/app">Report a bug or send an idea ›</a>
-    <p class="small">Something on here that isn't working, or something you'd like it to do.</p>
+    <p class="small">Something on here that isn't working, or something you'd like it to do.</p>${at.length ? `
+    <p class="small">What you've sent: ${h(at.join(', '))}.</p>` : ''}
   </section>`
 }
 
@@ -1261,7 +1266,7 @@ ${d.demo ? `<p class="demo-bar" role="note"><span>Seeing it as <b>a freelancer</
 
   ${details(d)}
   ${paymentSection(d)}
-  ${d.purchases === undefined ? '' : reportsBlock(d.base)}
+  ${d.purchases === undefined ? '' : reportsBlock(d.base, d.reportNews)}
 
   ${turned.length ? `<section><h2>Offers that ended</h2>${overList(turned.map((j) => earlierLine(j, ended(j.offer, d.ended.get(j.offer.id), d.today), d.today)))}</section>` : ''}
 

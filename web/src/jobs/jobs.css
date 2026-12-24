@@ -1581,7 +1581,8 @@ dialog.photo-viewer[open] { display: flex; flex-direction: column; }
 .app .claude-read-problem { color: var(--warn); }
 /* A bug or an idea as it was typed (ReportsCard.tsx), its line breaks kept. */
 .app .report-what { white-space: pre-line; }
-.app .report-what ~ .actions { margin-top: var(--ds-space-3); }
+.app .report-at { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-space-2); margin-top: var(--ds-space-3); }
+.app .report-at select { max-width: 20rem; }
 /* Screenshots with a report (ADR 0319): tall as a phone's screen is, whole rather than cropped, as what matters can be at any edge. */
 .report-shots { list-style: none; margin: var(--ds-space-3) 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--ds-space-2); }
 .app .report-shots button { display: block; min-height: 44px; padding: 0; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--ds-surface-inset); cursor: zoom-in; }

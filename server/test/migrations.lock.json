@@ -276,7 +276,8 @@
   ],
   "reports_schema_version": [
     "a0cf4286aa301d0b",
-    "4d51d81bbf5b6b6b"
+    "4d51d81bbf5b6b6b",
+    "5682ec4f35ca7e16"
   ],
   "erasure_schema_version": [
     "b7f0097eec410d25"
