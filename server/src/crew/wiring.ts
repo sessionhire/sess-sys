@@ -4,7 +4,7 @@ import type { Queryable } from '../db.ts'
 import { quotesOf } from '../finance/store.ts'
 import { getProject } from '../projects/store.ts'
 import { liveModels } from '../stock/store.ts'
-import { CSS, h, STATUS_BAR } from './page.ts'
+import { CSS, h, STATUS_BAR, keepLine } from './page.ts'
 import { SHEET_CSS } from './sheet.ts'
 import { getCall, offersForCall } from './store.ts'
 
@@ -163,7 +163,7 @@ ${STATUS_BAR}
     .join('')}
   <footer>
     <span>This plan shows the quote as the office has it as you open it: open it again on the day for any changes.</span>
-    <span>Keep this link to yourself: anyone with it can answer for you.</span>
+    ${keepLine(base, 'answer for you')}
   </footer>
 </main>
 </body>

@@ -1,6 +1,6 @@
 import { JOB_PHOTO_SIDE, JOB_PHOTO_THUMB_SIDE, LINK_PHOTOS_AT_ONCE, LOGO_SVG, newId, type OfficeDetails } from '@sh/shared'
 import { dayLabel } from '@sh/shared'
-import { CSS, flash, h, officeBlock, titled, STATUS_BAR } from './page.ts'
+import { CSS, flash, h, officeBlock, titled, STATUS_BAR, keepLine } from './page.ts'
 
 /**
  * Photos of a job, put up from a freelancer's private link,
@@ -133,7 +133,7 @@ ${STATUS_BAR}
     }
   </section>
   <footer>
-    <span>Keep this link to yourself: anyone with it can add photos as you.</span>
+    ${keepLine(d.base, 'add photos as you')}
   </footer>
 </main>
 </body>

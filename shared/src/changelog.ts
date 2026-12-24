@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.396.2',
+    date: '2026-12-24',
+    title: 'Freelancers who sign in are no longer told to keep a link to themselves',
+    what: "A freelancer who signed in with a code still read “Keep this link to yourself” at the foot of their call sheet, timesheet and the other pages under their own, though they have no link there. Those pages now say they're signed in on this device, and where to sign out if it isn't theirs. Anyone who comes by their private link reads what they did before.",
+    prs: [676],
+    adrs: [312],
+  },
+  {
     version: '1.396.1',
     date: '2026-12-24',
     title: 'Freelancers sign in with their email only',
