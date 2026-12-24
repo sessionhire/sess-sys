@@ -9,6 +9,12 @@ A form near the foot of a freelancer's own page, and Admin › Reports for the o
 where it's at ([ADR 0317](adr/0317-bugs-and-ideas-from-a-freelancers-page.md)). Checked in a browser on a phone and a desk.
 **Waiting on:** nothing.
 
+## 24 December 2026: who's in the app now
+
+Admin › Use starts with who has the app open and the screen each is on, read again every 5 seconds, and who was in it in the
+last hour ([ADR 0318](adr/0318-who-is-in-the-app-now.md)). Directors only, as the rest of Use; nothing new is kept.
+**Waiting on:** Colly trying it with a few people in the app, and telling staff that it's there.
+
 ## 24 December 2026: a department on a freelancer's purchase request
 
 The purchase list on a freelancer's own page asks which department a request is for, starting on theirs, as the app's form

@@ -28,12 +28,20 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
-    version: '1.399.0',
+    version: '1.400.0',
     date: '2026-12-24',
     title: 'Freelancers can report a bug or send an idea',
     what: "Near the foot of their own page, a freelancer can report something in the app that isn't working, or send an idea for it. The office and directors see it in Notifications and read them all under Admin › Reports, with who sent it and the kind of phone it was on. Mark one done or not doing, and whoever sent it sees that on their page. Nothing is emailed or texted to anyone.",
     prs: [680],
     adrs: [317],
+  },
+  {
+    version: '1.399.0',
+    date: '2026-12-24',
+    title: 'See who’s in the app now',
+    what: 'Admin › Use now starts with who has the app open and which screen each person is on, on a phone or a desk, and it keeps itself up to date every 5 seconds. Beside it is who else used the app in the last hour and the last screen they opened. It says the kind of screen (a job’s Crew tab, say), never which job. Only directors can see it, freelancers’ pages are counted with no names, and who is in the app now isn’t kept.',
+    prs: [681],
+    adrs: [318],
   },
   {
     version: '1.398.0',
