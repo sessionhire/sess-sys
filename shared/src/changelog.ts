@@ -28,11 +28,19 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
-    version: '1.397.1',
+    version: '1.398.1',
     date: '2026-12-24',
     title: 'The header and the tabs look like glass',
     what: "The bar at the top and the tabs at the bottom are now see-through, with the page blurred as it scrolls under them, where they were flat. On the dark theme they're a smoky dark glass, and on the light theme a brighter, frosted one. The page's one button, such as Save, sits on the same glass on a phone, and so does the list of a screen's parts while it's held under the header. At the top of a page the header blends into it, as nothing is under it yet. Where your device says it asks for less see-through or more contrast, they're solid, and on Android they stay solid as before.",
     prs: [678],
+  },
+  {
+    version: '1.398.0',
+    date: '2026-12-24',
+    title: 'Freelancers say which department a purchase request is for',
+    what: "On the purchase list on a freelancer's own page, asking for something to be bought now has a Department choice, as the app's own form does. It starts on their department and they can pick another, or none in particular. Before, every request from a freelancer went down as their own department without saying so.",
+    prs: [679],
+    adrs: [108],
   },
   {
     version: '1.397.0',

@@ -98,7 +98,8 @@ test('the logo and a cable length with its colour go on cable labels', async ({ 
     await page.getByRole('radio', { name: layout }).check()
     // In greys made at the logo's full size, not a CSS filter, which Chrome prints as a blur of big pixels (Colly, 12 November).
     await expect(own.locator('img.logo')).toHaveAttribute('src', /^blob:/)
-    expect(await own.locator('img.logo').evaluate((i: HTMLImageElement) => [getComputedStyle(i).filter, i.naturalWidth])).toEqual(['none', 16])
+    // The address is there a moment before the picture is decoded, when its width still reads 0.
+    await expect.poll(() => own.locator('img.logo').evaluate((i: HTMLImageElement) => [getComputedStyle(i).filter, i.naturalWidth])).toEqual(['none', 16])
     // Pure black and white (ADR 0163): every pixel black or white.
     expect(await own.locator('img.logo').evaluate(PURE)).toBe(true)
     await expect(own.locator('.code')).toHaveText(`D80-${id}`)
