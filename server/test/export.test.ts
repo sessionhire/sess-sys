@@ -100,6 +100,7 @@ describe('download everything', () => {
     const tables = [
       'achievements_board',
       'achievements_seen',
+      'app_report_shots',
       'app_reports',
       'applicant_emails',
       'applications',

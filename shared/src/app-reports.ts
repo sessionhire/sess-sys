@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import type { FileType } from './documents.ts'
 import { text } from './plain.ts'
 
 /**
@@ -19,6 +20,10 @@ export type ReportState = (typeof REPORT_STATES)[number]
 export const REPORT_STATE_LABELS: Record<ReportState, string> = { open: 'Open', done: 'Done', no: 'Not doing' }
 
 export const REPORT_LENGTH = 2000
+/** The most screenshots with one (ADR 0319), and the kinds every browser can show: an iPhone makes a JPEG of its own kind of photo for these. */
+export const REPORT_SHOTS = 3
+export const SHOT_TYPES = ['jpeg', 'png', 'webp'] as const satisfies readonly FileType[]
+export type ShotType = (typeof SHOT_TYPES)[number]
 
 /** What the form on their page sends. */
 export const reportSent = z.object({
@@ -35,6 +40,8 @@ export interface AppReport {
   what: string
   state: ReportState
   sentAt: string
+  /** Its screenshots, by id, in the order sent. */
+  shots: string[]
 }
 
 /** GET /api/reports: those still open, newest first, then the latest settled. */
@@ -45,3 +52,6 @@ export interface AppReports {
     device: string | null
   })[]
 }
+
+/** Where the office's devices read one of a report's screenshots. */
+export const reportShotPath = (report: string, shot: string) => `/api/reports/${encodeURIComponent(report)}/shots/${encodeURIComponent(shot)}`
