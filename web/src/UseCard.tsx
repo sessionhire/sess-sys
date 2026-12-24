@@ -24,6 +24,7 @@ export function UseCard({ office }: { office: OfficeView }) {
       <p>
         A record of the screens people open, in the order they open them, so you can see where the way people really work differs from the way the
         app expects. It notes the kind of screen (a job’s Crew tab, say), never which job or person. Staff are named, and only directors can see it.
+        While it’s on, they can also see who has the app open now and on which kind of screen; that isn’t kept.
         Freelancers’ and clients’ pages are counted with no names. It stays in this app’s own database, is sent nowhere, and each screen is kept{' '}
         {kept?.keptDays ?? 90} days.
       </p>

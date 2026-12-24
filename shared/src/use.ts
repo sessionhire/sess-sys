@@ -70,6 +70,49 @@ export const useReport = z.object({
 })
 export type UseReport = z.infer<typeof useReport>
 
+/**
+ * Said by a device on its live connection (ADR 0318): the screen it has
+ * open, by its shape, and whether it's being looked at (a tab behind
+ * another, or a phone app in the background, isn't). `null` is nothing to
+ * say: signed out, or the record turned off. Held in the server's memory
+ * while the connection is up and never written down.
+ */
+export const hereMessage = z.object({
+  type: z.literal('here'),
+  screen: shape.nullable(),
+  desk: z.boolean(),
+  looking: z.boolean(),
+  /** Milliseconds since the screen was opened. */
+  ago: z.number().int().min(0),
+})
+export type HereMessage = z.infer<typeof hereMessage>
+
+/** How far back "Used it lately" on Admin › Use goes. */
+export const LATELY_MINUTES = 60
+/** How often the live part of Admin › Use reads again, while it's on screen. */
+export const USE_NOW_EVERY_MS = 5_000
+
+/** One device's screen, as it stands. */
+export interface UseHere {
+  screen: string
+  desk: boolean
+  looking: boolean
+  /** How long ago it was opened. */
+  minutes: number
+}
+
+/** Who is in the app this minute and on which screen (ADR 0318), for directors. */
+export interface UseNow {
+  /** Whether screens are recorded; nobody is shown while they aren't. */
+  on: boolean
+  /** Each member of staff with the app open, by name; the screens being looked at first. */
+  here: { key: string; name: string; you: boolean; places: UseHere[] }[]
+  /** Staff who used it in the last hour and don't have it open now, the latest first, with the last screen each opened. */
+  lately: { key: string; name: string; you: boolean; screen: string; minutes: number }[]
+  /** Pages opened from a link in the last hour, counted with nobody to them. */
+  pages: { screen: string; opens: number }[]
+}
+
 /** What the directors' card is told: whether screens are recorded, how many are kept, from how many staff, and since when. */
 export interface UseStatus {
   on: boolean

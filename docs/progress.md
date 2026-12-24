@@ -3,6 +3,12 @@
 Newest first. Each entry says what changed, what was checked, and what is
 waiting on someone.
 
+## 24 December 2026: who's in the app now
+
+Admin › Use starts with who has the app open and the screen each is on, read again every 5 seconds, and who was in it in the
+last hour ([ADR 0318](adr/0318-who-is-in-the-app-now.md)). Directors only, as the rest of Use; nothing new is kept.
+**Waiting on:** Colly trying it with a few people in the app, and telling staff that it's there.
+
 ## 24 December 2026: freelancers sign in with their email only
 
 The sign-in page no longer asks for a mobile, as codes only go out by email ([ADR 0312](adr/0312-freelancers-sign-in-with-a-code.md)).
