@@ -372,6 +372,7 @@ export async function keepScreenOn(): Promise<(() => void) | undefined> {
 /**
  * Android's back, by its gesture or button, goes back a screen as the iPhone's swipe does, and from the first screen
  * steps out to the phone's home screen, as every Android app does; left alone, back at the first screen did nothing.
+ * A document open over the page is put away by it, leaving the page where it was (ADR 0321).
  * The iPhone has no such button, and nothing changes there.
  */
 export async function listenForBack() {
@@ -381,7 +382,9 @@ export async function listenForBack() {
     if (Capacitor.getPlatform() !== 'android') return
     const { App } = await import('@capacitor/app')
     await App.addListener('backButton', ({ canGoBack }) => {
-      if (canGoBack) history.back()
+      const over = document.querySelector<HTMLDialogElement>('dialog.document-viewer[open]')
+      if (over) over.close()
+      else if (canGoBack) history.back()
       else void App.minimizeApp().catch(() => undefined)
     })
   } catch {

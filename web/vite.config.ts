@@ -1,4 +1,7 @@
 /// <reference types="node" />
+import { readdirSync, readFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
+import { dirname, join } from 'node:path'
 import react from '@vitejs/plugin-react'
 import { defineConfig, type Plugin } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
@@ -33,8 +36,26 @@ function versionFile(): Plugin {
   }
 }
 
+/**
+ * What PDF.js fetches by name only for some PDFs (PdfPages.tsx, ADR 0321): faces for one that doesn't carry its own, and
+ * readers of the pictures some scanners make. In a folder named for its version, as files under /assets/ are kept for a year.
+ */
+function pdfExtras(): Plugin {
+  return {
+    name: 'sh-pdf-extras',
+    apply: 'build',
+    generateBundle() {
+      const from = createRequire(import.meta.url).resolve('pdfjs-dist/package.json')
+      const { version } = JSON.parse(readFileSync(from, 'utf8')) as { version: string }
+      for (const [folder, wanted] of [['standard_fonts', /./], ['wasm', /_nowasm_fallback\.js$|^LICENSE_.*(JBIG2|OPENJPEG)$/]] as const)
+        for (const name of readdirSync(join(dirname(from), folder)).filter((n) => wanted.test(n)))
+          this.emitFile({ type: 'asset', fileName: `assets/pdfjs-${version}/${name}`, source: readFileSync(join(dirname(from), folder, name)) })
+    },
+  }
+}
+
 /** The files of parts most phones never open, fetched the first time they're shown rather than with the app (finding 65). */
-const ON_FIRST_USE = ['leaflet', 'Map', 'three', 'Rack3D', 'venue', 'Venue3D', 'meshopt_decoder.module', 'Arcade']
+const ON_FIRST_USE = ['leaflet', 'Map', 'three', 'Rack3D', 'venue', 'Venue3D', 'PdfPages', 'meshopt_decoder.module', 'Arcade']
 
 export default defineConfig({
   define: {
@@ -60,6 +81,7 @@ export default defineConfig({
     react(),
     versionFile(),
     groundColours(),
+    pdfExtras(),
     VitePWA({
       // A new version waits until someone taps Reload (update.tsx), so the page that's open keeps its files.
       registerType: 'prompt',
@@ -93,7 +115,7 @@ export default defineConfig({
         // (ADR 0016), and the warehouse's iPhones need it.
         // The fonts are kept too (fonts.ts), so the type is the same with no signal.
         globPatterns: ['**/*.{js,css,html,woff2}', 'version.json'],
-        globIgnores: ['**/errorsSdk-*.js', ...ON_FIRST_USE.map((name) => `**/${name}-*.{js,css}`)],
+        globIgnores: ['**/errorsSdk-*.js', 'assets/pdfjs-*/**', ...ON_FIRST_USE.map((name) => `**/${name}-*.{js,css}`)],
         // Freelancer links, a client's quote, calendar feeds and the like come from the server, never the app shell (ADR 0186).
         navigateFallbackDenylist: SERVER_PAGES,
         // Once Reload lets the new version in, it takes the open page straight away, so the reload lands on it.

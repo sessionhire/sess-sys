@@ -355,6 +355,17 @@ body:has(.foot-dock:not(:empty)) { padding-bottom: calc(68px + 112px + var(--foo
 .documents .doc-adds > .fold { flex: 1 1 100%; }
 .crew .doc-form small { color: var(--muted); }
 .crew .doc-check .field { display: flex; gap: var(--ds-space-2); align-items: center; font-size: var(--text-hint); color: var(--muted); }
+/* A document opened (ADR 0321), in the photo viewer's frame: the pages are the one thing that scrolls, both ways once zoomed, under
+   the bar and what it is. --zoom is 1 for a page that fits; a photo starts whole on the screen, a page at the screen's width. */
+dialog.document-viewer { overflow: hidden; }
+.document-viewer .photo-viewer-bar > span { min-width: 0; overflow-wrap: anywhere; }
+.document-viewer-about { display: flex; align-items: center; gap: var(--ds-space-2); padding: var(--ds-space-2) var(--ds-space-3); border-bottom: 1px solid var(--line); }
+.document-viewer-about p { flex: 1; min-width: 0; margin: 0; color: var(--muted); }
+.document-viewer-pages { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; touch-action: pan-x pan-y; display: grid; gap: var(--ds-space-2); align-content: start; justify-items: start; padding: var(--ds-space-2); padding-bottom: max(var(--ds-space-2), env(safe-area-inset-bottom)); background: var(--ds-surface-inset); container-type: size; }
+.document-viewer-pages > * { margin-inline: auto; }
+.document-page { width: calc(min(100cqw, 900px) * var(--zoom)); aspect-ratio: var(--shape); background: #fff; }
+.document-page > canvas { display: block; width: 100%; height: 100%; }
+.document-photo { display: block; max-width: none; width: calc(min(100cqw, 100cqh * var(--shape)) * var(--zoom)); height: auto; }
 
 /* A person's page (#crew/person/<id>): their name with a place for their picture before it, a line of who they are under it, and cards for what's ahead, what they hold, what they've worked and their link. */
 .person-page .card p { margin: 0; }

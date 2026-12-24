@@ -1,4 +1,3 @@
-import { keepFile } from '../files.ts'
 import {
   CERTIFICATE_SOON_DAYS,
   certificateFollows,
@@ -12,6 +11,7 @@ import {
   documentFileName,
   FILE_HEAD_BYTES,
   FILE_TOO_BIG,
+  FILE_TYPES,
   DOCUMENT_ACCEPT,
   fileLabel,
   FILES_WAIT,
@@ -36,6 +36,7 @@ import { Pending } from '../StatusPill.tsx'
 import { client } from '../sync.ts'
 import { useToday, useView } from '../view.ts'
 import { useLate } from '../useLate.ts'
+import { DocumentViewer } from './DocumentViewer.tsx'
 
 /**
  * A person's documents on the Crew tab (ADR 0029): on their card, each
@@ -109,9 +110,9 @@ async function sendFile(details: DocumentDetails, file: File, seen: number) {
   if (!res.ok) throw await refusal(res)
 }
 
-/** A document's file, from the server, saved as a download named for whose and what it is. */
-async function openFile(doc: DocumentView) {
-  if (!doc.file) return
+/** A document's file, from the server, named for whose and what it is. */
+async function fileOf(doc: DocumentView): Promise<File> {
+  if (!doc.file) throw new Error("There's no file for this document yet.")
   let res: Response
   try {
     res = await fetch(`${base}/api/documents/${encodeURIComponent(doc.id)}/file`, { cache: 'no-store', signal: AbortSignal.timeout(60_000) })
@@ -119,7 +120,7 @@ async function openFile(doc: DocumentView) {
     throw new Error("Couldn't reach the server. A file opens with signal: try again when you have it.")
   }
   if (!res.ok) throw await refusal(res)
-  await keepFile(new File([await res.blob()], documentFileName(doc.person?.name ?? '', doc.title, doc.file.type), { type: doc.file.type }))
+  return new File([await res.blob()], documentFileName(doc.person?.name ?? '', doc.title, doc.file.type), { type: FILE_TYPES[doc.file.type].mime })
 }
 
 /** "Runs out Fri 23 Oct 2026", "Ran out …", or "No expiry", in the tone the certificates use. */
@@ -170,6 +171,7 @@ export function Documents({ person }: { person: PersonView }) {
 function DocumentLine({ doc, onChange }: { doc: DocumentView; onChange?: () => void }) {
   const today = useToday()
   const { run, error } = useAct()
+  const [open, setOpen] = useState(false)
   const [removing, setRemoving] = useState(false)
   const when = runsOutLine(doc.runsOut, today)
   const name = doc.person?.name ?? 'Someone'
@@ -187,7 +189,7 @@ function DocumentLine({ doc, onChange }: { doc: DocumentView; onChange?: () => v
       <Pending pending={doc.pending} />
       <div className="actions">
         {doc.file && (
-          <button type="button" onClick={() => void run(() => openFile(doc))} aria-label={`Open ${name}'s ${titleInSentence(doc.title)}`}>
+          <button type="button" onClick={() => setOpen(true)} aria-label={`Open ${name}'s ${titleInSentence(doc.title)}`}>
             Open
           </button>
         )}
@@ -202,6 +204,7 @@ function DocumentLine({ doc, onChange }: { doc: DocumentView; onChange?: () => v
           </button>
         )}
       </div>
+      {open && <DocumentViewer doc={doc} when={when.text} load={() => fileOf(doc)} onClose={() => setOpen(false)} />}
       {removing && (
         <Confirm
           question={`Remove ${name}'s ${titleInSentence(doc.title)}?${doc.file ? ' Its file is deleted too.' : ''}`}
@@ -317,10 +320,12 @@ export function DocumentToCheck({ doc }: { doc: DocumentView }) {
   const { run, error, refuse } = useAct()
   const { f, set, overtaken, seen } = useBoxes('document.check', { expires: doc.expires ?? '' })
   const { expires } = f
+  const [open, setOpen] = useState(false)
   const [wrong, setWrong] = useState(false)
   const cert = certificateOf(doc.kind)
   const name = doc.person?.name ?? 'Someone'
   const what = titleInSentence(doc.title)
+  const saysRunsOut = doc.expires ? `Runs out ${dateLabel(doc.expires)}, they say` : 'No expiry given'
   // Checking it is crew's (audit finding 9): anyone else can open it, and the rest isn't drawn.
   const mayCheck = useAccess().can('crew')
   const check = () => {
@@ -333,7 +338,7 @@ export function DocumentToCheck({ doc }: { doc: DocumentView }) {
       <div>
         <b>{name}</b> sent {doc.renews ? 'a renewed' : 'a new'} {what}
         <p>
-          {[doc.expires ? `Runs out ${dateLabel(doc.expires)}, they say` : 'No expiry given', doc.file && fileLabel(doc.file)].filter(Boolean).join(' · ')}
+          {[saysRunsOut, doc.file && fileLabel(doc.file)].filter(Boolean).join(' · ')}
           {cert && doc.person && (
             <>
               <br />
@@ -344,7 +349,7 @@ export function DocumentToCheck({ doc }: { doc: DocumentView }) {
       </div>
       <div className="actions">
         {doc.file && (
-          <button type="button" onClick={() => void run(() => openFile(doc))} aria-label={`Open the ${what} ${name} sent`}>
+          <button type="button" onClick={() => setOpen(true)} aria-label={`Open the ${what} ${name} sent`}>
             Open
           </button>
         )}
@@ -366,6 +371,7 @@ export function DocumentToCheck({ doc }: { doc: DocumentView }) {
           </button>
         )}
       </div>
+      {open && <DocumentViewer doc={doc} when={saysRunsOut} load={() => fileOf(doc)} onClose={() => setOpen(false)} />}
       {wrong && mayCheck && (
         <Confirm
           question={`Remove the ${what} ${name} sent? Its file is deleted, and they aren't told: ask them for the right one yourself.`}
