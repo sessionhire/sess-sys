@@ -143,6 +143,9 @@ export function OnThisScreen() {
       frame = requestAnimationFrame(() => {
         // Under the apps' camera the page's own box starts at the band's foot, and the parts are measured from the screen's top.
         const under = document.body.classList.contains('native-scan') ? (document.getElementById('root')?.getBoundingClientRect().top ?? 0) : 0
+        // Held under the bar, with the page passing beneath it, it is glass as the bar is (glass.css); in its place in the page it isn't.
+        const app = strip.closest('.app')
+        strip.toggleAttribute('data-held', !!app && scroller().top > 0 && strip.getBoundingClientRect().top <= under + underBar(app) + 1)
         const line = under + heldBottom(nav.current) + 24
         let at = -1
         parts.forEach((p, i) => {
@@ -164,7 +167,7 @@ export function OnThisScreen() {
       removeEventListener('resize', look)
       cancelAnimationFrame(frame)
     }
-  }, [parts])
+  }, [parts, strip])
 
   // The part in view kept in sight in the strip, which scrolls sideways on a phone.
   useEffect(() => {

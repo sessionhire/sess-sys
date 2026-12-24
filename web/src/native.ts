@@ -24,6 +24,21 @@ export function markFloatingBar() {
 }
 
 /**
+ * The bars that stay put while the page scrolls under them (the header, the tabs, the page's one action) are glass: see-through,
+ * with what passes under them blurred (glass.css). Everywhere but Android, whose own apps draw theirs solid and
+ * where the blur costs most on the cheaper phones crew carry. Marked on the page before it is drawn. Solid too while the
+ * person's device asks for less see-through or more contrast, followed as it changes; asked here rather than in the stylesheet
+ * because Safari doesn't know the first question, and a stylesheet's "unless they ask" would then never hold on an iPhone.
+ */
+export function markGlass() {
+  if (/Android/i.test(navigator.userAgent)) return
+  const asks = ['(prefers-reduced-transparency: reduce)', '(prefers-contrast: more)'].map((query) => matchMedia(query))
+  const set = () => document.documentElement.toggleAttribute('data-glass', !asks.some((ask) => ask.matches))
+  for (const ask of asks) ask.addEventListener('change', set)
+  set()
+}
+
+/**
  * The clock and battery at the top of the phone, drawn to be read on the app's own ground: pale on the dark theme, dark on
  * the light one. Left alone they follow the phone's setting, not the app's, so a light phone showing the dark app had a
  * dark clock on a dark bar. A browser is told the same by the page's theme colour (theme.ts); the app has to be asked.

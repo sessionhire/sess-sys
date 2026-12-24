@@ -102,6 +102,8 @@ export default function MapView({
     resize.observe(box.current!)
     return () => {
       resize.disconnect()
+      // Leaflet finishes a zoom on a timer it doesn't cancel, which throws on a map that's gone: tell it there's none under way.
+      ;(m as L.Map & { _animatingZoom?: boolean })._animatingZoom = false
       m.remove()
       map.current = null
     }

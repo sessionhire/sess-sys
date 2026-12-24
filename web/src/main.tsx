@@ -4,12 +4,13 @@ import { createRoot } from 'react-dom/client'
 import './fonts.ts'
 import './app.css'
 import './crew/crew.css'
+import './glass.css'
 import './jobs/jobs.css'
 import './home/home.css'
 import { followMovedAddresses } from './addresses.ts'
 import { startErrorReporting } from './errors.ts'
 import { Opening } from './Opening.tsx'
-import { listenForBack, listenForSignIn, markFloatingBar, startPhoneNotifications } from './native.ts'
+import { listenForBack, listenForSignIn, markFloatingBar, markGlass, startPhoneNotifications } from './native.ts'
 import { renewBrowser } from './webPush.ts'
 import { currentAuth, onAuth, type Auth } from './auth.ts'
 import { openOnStart } from './start.ts'
@@ -38,6 +39,7 @@ function start() {
   printLight()
   followThemeInBar()
   markFloatingBar()
+  markGlass()
   refuseEmptyFieldsInWords()
   void startErrorReporting()
   watchForUpdates()
