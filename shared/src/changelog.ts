@@ -32,7 +32,7 @@ export const CHANGELOG: readonly Release[] = [
     date: '2026-12-24',
     title: 'Who was first to play a hidden game',
     what: "Admin › Use now shows directors the first freelancer, staff crew member or head of department to play one of the hidden games: who, which game and when. The office, directors and system admins don't count, and nobody after the first is noted. It can't see plays from before this version.",
-    prs: [0],
+    prs: [684],
     adrs: [320, 316],
   },
   {
