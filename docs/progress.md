@@ -8,6 +8,12 @@ waiting on someone.
 The purchase list on a freelancer's own page asks which department a request is for, starting on theirs, as the app's form
 already did ([ADR 0108](adr/0108-the-purchase-list-on-a-freelancers-link.md)). Checked in a browser at a phone's size.
 
+## 24 December 2026: freelancers sign in with their email only
+
+The sign-in page no longer asks for a mobile, as codes only go out by email ([ADR 0312](adr/0312-freelancers-sign-in-with-a-code.md)).
+A mobile typed there is told so. It no longer says to ring the office, or shows its number.
+**Waiting on:** Colly's word on codes by text or WhatsApp, which would bring the mobile back.
+
 ## 23 December 2026: the phone apps open on a freelancer's own page
 
 A freelancer signed in with a code in the iPhone or Android app opens it straight on their page, and stays signed in
