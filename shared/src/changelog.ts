@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.396.1',
+    date: '2026-12-24',
+    title: 'Freelancers sign in with their email only',
+    what: 'The page where freelancers sign in asks for their email, and no longer for a mobile, as the codes only go out by email for now. Someone who types a mobile is told so. It also no longer says to ring the office if a code doesn’t come, or shows the office’s number.',
+    prs: [675],
+    adrs: [312],
+  },
+  {
     version: '1.396.0',
     date: '2026-12-23',
     title: 'The phone apps open on a freelancer’s own page',

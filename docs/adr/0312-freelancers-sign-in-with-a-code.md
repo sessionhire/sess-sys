@@ -20,8 +20,9 @@ no password and nothing to fill in, and the link goes on working for anyone who 
 
 ## Decision
 
-1. **A code to the email the office has.** At `/signin` they type their email or mobile. A six-digit code goes to that email, or
-   for a mobile to the email on their page, from the operations mailbox. It lasts 15 minutes and five tries.
+1. **A code to the email the office has.** At `/signin` they type their email. A six-digit code goes to it, from the operations
+   mailbox. It lasts 15 minutes and five tries. (Until 24 December 2026 a mobile could be typed too, with the code going to the
+   email on their page. Colly had it taken out until codes can go to a mobile: the page asked for something it didn't use.)
 2. **It opens their own page and nothing else**: what their link opens, at `/f/me`. It is not a staff sign-in and no part of the
    app takes it. The page never shows the link itself, in its addresses or where it sends them, so someone at a borrowed
    computer leaves nothing behind once signed out.
@@ -62,5 +63,6 @@ The phone apps open on their page and stay signed in; codes by text or WhatsApp;
 ## Open
 
 - **Rated 2:** someone with no email on their page can't sign in, and the page can't say so without telling a stranger who works
-  here. It says to ring the office; their link works as before.
+  here. It says the code only comes to the email the office has; their link works as before. It said to ring the office until
+  Colly had that taken off, with the office's number, on 24 December 2026.
 - **Rated 1:** the office signs someone out of every device at once, not one of them.

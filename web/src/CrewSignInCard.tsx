@@ -17,8 +17,8 @@ export function CrewSignInCard({ office }: { office: OfficeView }) {
         Freelancers signing in <Pending pending={office.crewSignInPending} />
       </h2>
       <p>
-        A freelancer types the email or mobile on their Crew page and gets a six-digit code by email, from the operations mailbox. They stay signed in on that
-        phone or computer until they sign out. They see their own page and nothing else, and the links you send them go on working.
+        A freelancer types the email on their Crew page and gets a six-digit code there, from the operations mailbox. They stay signed in on that phone or
+        computer until they sign out. They see their own page and nothing else, and the links you send them go on working.
       </p>
       <label className="signal">
         <input type="checkbox" role="switch" checked={on} onChange={(e) => void run(() => client.mutate('links.signIn', { on: e.target.checked }))} />
