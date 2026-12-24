@@ -20,7 +20,6 @@ async function setUp({ on = true, mailbox = true }: { on?: boolean; mailbox?: bo
   const { app, db } = await server()
   const colly = await staff(app, db, 'Colly Hewson', WINDOWS, 'office-c0ffee')
   await colly.send('person.upsert', { id: 'dara', name: 'Dara Kelly', kind: 'freelancer', email: 'dara@example.com', ...PERSON, phone: '+353 87 123 4567' })
-  await colly.send('person.upsert', { id: 'noel', name: 'Noel Byrne', kind: 'freelancer', email: null, ...PERSON, phone: '+353 86 000 0000' })
   await colly.send('person.upsert', { id: 'sile', name: 'Síle Ní Bhriain', kind: 'staff', email: 'sile@example.com', ...PERSON })
   if (on) expect(await colly.send('links.signIn', { on: true })).toMatchObject({ status: 'applied' })
   const sent: { to: string; code: string }[] = []
@@ -46,7 +45,7 @@ async function setUp({ on = true, mailbox = true }: { on?: boolean; mailbox?: bo
     }
     return { jar, get: (url: string) => ask('GET', url), post: (url: string, fields: Record<string, string> = {}, headers = {}) => ask('POST', url, fields, headers) }
   }
-  /** A browser signed in as whoever has this address or number. */
+  /** A browser signed in as whoever has this address. */
   const signIn = async (who = 'dara@example.com') => {
     const b = browser()
     const before = sent.length
@@ -82,12 +81,13 @@ describe('freelancers signing in with a code (ADR 0312)', () => {
     expect((await browser().get('/link')).statusCode).toBe(200)
   })
 
-  it('lets them in by email or mobile, with the code going to their email, and keeps them in', async () => {
-    const { browser, sent, signIn, db } = await setUp()
+  it('lets them in by email, with the code going to it, and keeps them in', async () => {
+    const { browser, sent, db } = await setUp()
     const dara = browser()
     const asked = await dara.post('/signin', { who: ' Dara@Example.com ' })
     expect(asked.statusCode).toBe(200)
     expect(asked.body).toContain('Type your code')
+    expect(asked.body).not.toMatch(/ring (the office|them|us)|href="tel:/)
     expect(sent).toEqual([{ to: 'dara@example.com', code: expect.stringMatching(/^\d{6}$/) }])
     const wrong = await dara.post('/signin/code', { who: 'dara@example.com', code: not(sent[0]!.code) })
     expect(wrong.statusCode).toBe(422)
@@ -109,10 +109,6 @@ describe('freelancers signing in with a code (ADR 0312)', () => {
     await db.query(`UPDATE crew_sessions SET last_seen_at = now() - interval '2 days', expires_at = now() + interval '1 day'`)
     expect(String((await dara.get('/f/me')).headers['set-cookie'])).toContain('sh_crew=')
     expect((await db.query<{ far: boolean }>(`SELECT expires_at > now() + interval '399 days' AS far FROM crew_sessions`)).rows).toEqual([{ far: true }])
-
-    await db.query(`DELETE FROM crew_sign_in_codes`)
-    await signIn('087 123 4567')
-    expect(sent.at(-1)!.to).toBe('dara@example.com')
   })
 
   it('sends no second code when a browser already signed in goes back to the form', async () => {
@@ -139,20 +135,24 @@ describe('freelancers signing in with a code (ADR 0312)', () => {
     expect(describeDevice('Mozilla/5.0 (Linux; Android 15; Pixel 9; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/140.0 Mobile Safari/537.36 SessionHireApp')).toBe('Session Hire app on Android')
   })
 
-  it('answers the same whoever it is asked about, and sends only to a freelancer with an email', async () => {
+  it('answers the same whoever it is asked about, and sends only to a freelancer', async () => {
     const { browser, sent, colly } = await setUp()
     const bodyFor = async (who: string) => (await browser().post('/signin', { who })).body.replaceAll(who, 'WHO')
     const known = await bodyFor('dara@example.com')
     expect(sent).toHaveLength(1)
-    // Nobody's, staff's (who have Google), and a freelancer's with no email to send to.
-    for (const who of ['nobody@example.com', 'sile@example.com', '+353 86 000 0000', '+353 85 999 9999']) expect(await bodyFor(who)).toBe(known)
+    // Nobody's, and staff's (who have Google).
+    for (const who of ['nobody@example.com', 'sile@example.com']) expect(await bodyFor(who)).toBe(known)
     await colly.send('person.archive', { id: 'dara', archived: true })
     expect(await bodyFor('dara@example.com')).toBe(known)
     expect(sent).toHaveLength(1)
-    const neither = await browser().post('/signin', { who: '<b>dara' })
-    expect(neither.statusCode).toBe(422)
-    expect(neither.body).toContain('look like an email or a phone number')
-    expect(neither.body).not.toContain('<b>dara')
+    // Not an email, or a mobile, known or not, which codes don't go to yet.
+    for (const who of ['<b>dara', '087 123 4567', '+353 85 999 9999']) {
+      const neither = await browser().post('/signin', { who })
+      expect(neither.statusCode).toBe(422)
+      expect(neither.body).toContain('Codes only go to an email for now, not to a mobile')
+      expect(neither.body).not.toContain('<b>dara')
+    }
+    expect(sent).toHaveLength(1)
   })
 
   it('never shows their link, on any page or in any address it sends them to', async () => {
