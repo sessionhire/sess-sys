@@ -341,7 +341,7 @@ export function NextDock({
         press = { label: `Answer ${firstName(next.counter.offer.person!)}'s rate · ${count}`, done: bookedDone, onPress: () => onPart('crew', { call: next.counter!.call.id, answer: true }) }
       else if (next.waiting)
         return rest(`Every place is offered: waiting on ${plural(next.waiting, 'answer')}. ${bookedDone.words}.`, { href: `${href}/crew`, label: "See who's been asked" })
-      else press = { label: needed === 0 ? 'Ask for the crew' : `Book ${needed - booked} more crew`, done: needed ? bookedDone : undefined, onPress: () => onPart('crew') }
+      else press = { label: needed === 0 ? 'Ask for crew' : `Book ${needed - booked} more crew`, done: needed ? bookedDone : undefined, onPress: () => onPart('crew') }
       break
     }
     case 'kit': {
@@ -372,11 +372,7 @@ export function NextDock({
       press = task.facts.nothingYet
         ? { label: 'Add the kit', onPress: () => onPart('kit') }
         : // With how far it has got, as the pick list's own dock says it, so each visit is seen to move it (ADR 0140, part 6).
-          {
-            label: `Pick kit · ${(task.facts.of ?? 0) - (task.facts.out ?? 0)} to go out`,
-            href: `${href}/pick`,
-            done: { done: task.facts.out ?? 0, of: task.facts.of ?? 0, words: `${task.facts.out ?? 0} of ${task.facts.of ?? 0} out` },
-          }
+          pickKit(href, task.facts)
       break
     case 'show':
       why = `Nothing to press: ${stage?.key === 'on' && task.facts.until ? `on the job until ${dayLabel(task.facts.until)}` : (task.hint?.toLowerCase() ?? 'the job is on')}.`
@@ -400,7 +396,7 @@ export function NextDock({
   // has got, in the quiet slot, while the filled verb stays the planner's. Not when picking is the task, which the button already is.
   const pickSoon =
     access.can('stock') && task.key !== 'prep' && task.key !== 'back' && !!prep?.facts.of && !prep.done && steps.daysTo !== undefined && steps.daysTo <= PICK_SOON_DAYS
-      ? { href: `${href}/pick`, label: `Pick kit · ${prep.facts.out} of ${prep.facts.of} out` }
+      ? pickKit(href, prep.facts)
       : undefined
   // Someone else's, said in the one shape the word table writes (UX sweep, 6 November 2026, move 4): who does it, and nothing to press.
   if (!press) {
@@ -417,7 +413,8 @@ export function NextDock({
   ) : (
     pickSoon && (
       <a className="link second" href={pickSoon.href}>
-        {pickSoon.label}
+        {pickSoon.done.done < pickSoon.done.of && <Pie {...pickSoon.done} />}
+        <Words label={pickSoon.label} />
       </a>
     )
   )
@@ -431,7 +428,7 @@ export function NextDock({
   const inside = (
     <>
       {pie}
-      <span>{press.label}</span>
+      <Words label={press.label} />
     </>
   )
   return (
@@ -455,6 +452,28 @@ export function NextDock({
 /** How far a task has got, for the pie in Next: done of how many, and the same in words for whoever can't see the pie. */
 type Done = { done: number; of: number; words: string }
 
+/** The pick list's press, said and drawn the same whether it's the filled button or the quiet one beside it (ADR 0104). */
+const pickKit = (href: string, { of = 0, out = 0 }: { of?: number; out?: number }) => ({
+  href: `${href}/pick`,
+  label: `Pick kit · ${of - out} to go out`,
+  done: { done: out, of, words: `${out} of ${of} out` } satisfies Done,
+})
+
+/**
+ * A press's words: what it does, then its count after the dot. Where two share a phone's row the count goes from sight and stays
+ * for a screen reader (steps.css): the pie says how far, so the words fit on one line.
+ */
+function Words({ label }: { label: string }) {
+  const dot = label.indexOf(' · ')
+  if (dot < 0) return <span>{label}</span>
+  return (
+    <span>
+      {label.slice(0, dot)}
+      <span className="next-count">{label.slice(dot)}</span>
+    </span>
+  )
+}
+
 /** How many of the stage's tasks are done, for a task with no count of its own (the quote, the kit settled). */
 function stageDone(steps: JobSteps): Done | undefined {
   const stage = steps.stage
@@ -465,7 +484,7 @@ function stageDone(steps: JobSteps): Done | undefined {
 }
 
 /**
- * A small pie in Next's button (ADR 0161): the part of the task done, filled in the button's own ink round a ring of it, so it
+ * A small pie in Next's buttons (ADR 0161): the part of the task done, filled in the button's own ink round a ring of it, so it
  * reads on the red in both themes. The label already says what's outstanding in words, so the pie is hidden from a screen
  * reader; its count is its tooltip.
  */

@@ -89,9 +89,10 @@ test("a person's name opens their page, with what's ahead for them and the way b
   await office.getByRole('button', { name: 'Archive', exact: true }).click()
   await expect(ahead.getByText(`${name} has an open offer for ${job} (Show); withdraw it first.`)).toBeVisible()
 
-  // The way back is the list, as it was left.
+  // The way back is the list. She's looked for again: it shows its first ten, and other specs' people share the server.
   await office.getByRole('link', { name: '‹ All people' }).click()
   await expect(office).toHaveURL(/#crew\/people$/)
+  await people.getByLabel('Find a person').fill(`ciara page ${id}`)
   await expect(people.getByRole('link', { name: new RegExp(`^${name}`) })).toBeVisible()
 })
 

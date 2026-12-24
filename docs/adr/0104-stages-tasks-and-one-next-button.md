@@ -152,3 +152,7 @@ Move 7 of the UX sweep of 6 November 2026 replaced the stage line with one posit
 ## Renamed, 7 November 2026
 
 The first stage is called Quoting, not Selling (Colly). The stored key stays `selling`, as storage names never change for a label.
+
+## Two presses, one shape, 24 December 2026
+
+Colly, from a phone: with Pick kit beside it the filled button's words wrapped, and the two said how far they had got in two ways, one with a pie and one with a count. Both now carry the pie. Sharing a phone's row they are one height, and their counts ("638 to go out") leave the screen but stay in the button's name for a screen reader. Words too long for the row send the second press to a row of its own rather than wrapping. On a desk both show the pie and the count.
