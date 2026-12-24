@@ -98,6 +98,15 @@ test('the app opens straight on a signed-in freelancer’s page, and says so whe
   await expect(page.getByRole('link', { name: 'Sign in as freelance crew' })).toBeVisible()
 })
 
+test('a game hidden on their page plays inside the app, rather than the app going back to their page', async ({ page }) => {
+  await inTheApp(page, 'ios')
+  await signedInAsCrew(page)
+  await page.goto('/#play/gig')
+  await expect(page.locator('.game-bar h1')).toHaveText('Get to the gig')
+  await page.waitForTimeout(2000)
+  await expect(page).toHaveURL(/#play\/gig$/)
+})
+
 test('a browser keeps its sign-in screen, with their page one press away', async ({ page }) => {
   await signedInAsCrew(page)
   await page.goto('/')
