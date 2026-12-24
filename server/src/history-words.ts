@@ -84,6 +84,10 @@ export const IDENTITY_SEEN_ACTION = 'person.identity-seen'
 export const IDENTITIES_IDLE_ACTION = 'person.identity-idle'
 /** A member of staff signed out of the app on every device by a director (the breach plan, ADR 0193): whose, and how many. */
 export const SIGNED_OUT_EVERYWHERE_ACTION = 'person.sign-out'
+/** A bug or an idea about the app sent from someone's own page (ADR 0317): only which, never what it says. */
+export const REPORT_SENT_ACTION = 'report.send'
+/** And the office saying where one is at. */
+export const REPORT_SETTLED_ACTION = 'report.settle'
 /** And clearing running late 30 days after its day (ADR 0028). */
 export const LATE_CLEARED_ACTION = 'late.clear-old'
 /** And taking the fuel price from a new month of the AA's survey (ADR 0086). */
@@ -237,6 +241,10 @@ export function describe(command: string, a: Data, look: Look, left?: Data, from
     // what they sent is gone.
     case PAYMENT_DETAILS_ACTION:
       return a.gone === true ? `Took ${person(a.personId)}'s payment details off` : `Changed ${person(a.personId)}'s payment details`
+    case REPORT_SENT_ACTION:
+      return a.kind === 'bug' ? 'Reported a bug in the app' : 'Sent an idea for the app'
+    case REPORT_SETTLED_ACTION:
+      return a.state === 'done' ? 'Marked a report about the app as done' : a.state === 'no' ? 'Marked a report about the app as not doing' : 'Opened a report about the app again'
     case APPLICATIONS_EXPIRED_ACTION:
       return `Deleted ${plural(Number(a.count) || 1, 'application')} to join that nobody had taken on or turned down in ${APPLICATION_KEPT_MONTHS} months`
     case PAYMENTS_IDLE_ACTION:

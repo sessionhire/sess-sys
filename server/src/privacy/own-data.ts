@@ -102,6 +102,11 @@ export const PERSON_PARTS: Readonly<Record<string, Part>> = {
       return { asked: all.filter((r) => r.askedBy === p.id).map(({ askerName: _a, mine: _m, ...r }) => r), votedFor: all.filter((r) => r.mine).map((r) => r.title) }
     },
   },
+  // Bugs and ideas about the app they sent (ADR 0317).
+  bugsAndIdeas: {
+    from: ['app_reports.person_id'],
+    read: `SELECT kind, what, device, state, sent_at AS "sentAt", settled_at AS "settledAt" FROM app_reports WHERE person_id = $1 ORDER BY sent_at, id`,
+  },
   jobPhotos: {
     from: ['job_photos.added_by'],
     read: `SELECT p.name AS job, f.caption, f.tags, f.width, f.height, f.bytes, f.added_at AS "addedAt" FROM job_photos f JOIN projects p ON p.id = f.project_id WHERE f.added_by = $1 ORDER BY f.added_at, f.id`,

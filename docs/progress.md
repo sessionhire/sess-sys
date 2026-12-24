@@ -3,6 +3,12 @@
 Newest first. Each entry says what changed, what was checked, and what is
 waiting on someone.
 
+## 24 December 2026: freelancers can report a bug or send an idea
+
+A form near the foot of a freelancer's own page, and Admin › Reports for the office and directors to read what comes in and say
+where it's at ([ADR 0317](adr/0317-bugs-and-ideas-from-a-freelancers-page.md)). Checked in a browser on a phone and a desk.
+**Waiting on:** nothing.
+
 ## 24 December 2026: freelancers sign in with their email only
 
 The sign-in page no longer asks for a mobile, as codes only go out by email ([ADR 0312](adr/0312-freelancers-sign-in-with-a-code.md)).
