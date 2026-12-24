@@ -28,12 +28,20 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
-    version: '1.405.1',
+    version: '1.406.1',
     date: '2026-12-24',
     title: "The two buttons at the foot of a job match",
     what: "On a phone, a job's next step and Pick kit beside it are now one height, each on one line, with the same small circle that fills as the work gets done. Before, the words wrapped, and one button had the circle while the other had a count. The counts still show on a computer, and on a phone when a button has the row to itself.",
     prs: [689],
     adrs: [104],
+  },
+  {
+    version: '1.406.0',
+    date: '2026-12-24',
+    title: 'Put a venue right from Pixel Map Maker or Throw Calc',
+    what: "When you make a private link under Admin › Connections, Venues in other apps, you can now let it save corrections. Then someone who puts a venue's size or layers right in Pixel Map Maker or Throw Calc can save that to the venue's 3D plan here, and everyone who opens it after gets it. They can't change the drawing or anything else, and if someone else has changed the plan since they opened it, theirs is refused and says so. Links you've made already still only read. History says when a plan was put right, and with which link.",
+    prs: [688],
+    adrs: [323],
   },
   {
     version: '1.405.0',
