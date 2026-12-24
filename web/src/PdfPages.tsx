@@ -1,7 +1,7 @@
 import { getDocument, GlobalWorkerOptions, version, type PDFDocumentProxy } from 'pdfjs-dist/legacy/build/pdf.mjs'
 import worker from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url'
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
-import { Refusal } from '../act.tsx'
+import { Refusal } from './act.tsx'
 
 /**
  * A PDF's pages, drawn by the app with Mozilla's PDF.js (ADR 0321), fetched the first time one is opened. Each page is only a

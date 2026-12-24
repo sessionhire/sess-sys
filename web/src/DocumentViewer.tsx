@@ -1,14 +1,14 @@
-import { FILE_TYPES, fileLabel, type DocumentView } from '@sh/shared'
+import { FILE_TYPES } from '@sh/shared'
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
-import { Refusal, useAct } from '../act.tsx'
-import { keepFile } from '../files.ts'
-import { Icon } from '../Icon.tsx'
-import { lazyPart } from '../lazyPart.tsx'
-import { useLate } from '../useLate.ts'
+import { Refusal, useAct } from './act.tsx'
+import { keepFile } from './files.ts'
+import { Icon } from './Icon.tsx'
+import { lazyPart } from './lazyPart.tsx'
+import { useLate } from './useLate.ts'
 
 /**
- * A person's document whole, over the page (ADR 0321): its photo, or every page of its PDF one under the other, with what the
- * office checks it against (whose it is, when it runs out) above it. The app draws a PDF itself, as Android's web view can't
+ * A document whole, over the page (ADR 0321): a person's, a venue's, a client's, a job's or an item's. Its photo, or every page
+ * of its PDF one under the other, with what it's checked against (whose it is, when it runs out) above it. The app draws a PDF itself, as Android's web view can't
  * show one and an iPhone's shows only the first page. Fetched as it's opened and let go as it's closed: nothing of it is kept
  * on the device unless they press Save. Two fingers zoom, or the two buttons. Escape, or Close, puts it away.
  */
@@ -19,7 +19,21 @@ const WIDEST = 4
 const STEP = 1.5
 const NOT_SHOWN = "It can't be shown here. Save it, then open it with another app."
 
-export function DocumentViewer({ doc, when, load, onClose }: { doc: DocumentView; when: string; load: () => Promise<File>; onClose: () => void }) {
+export function DocumentViewer({
+  of,
+  title,
+  about,
+  load,
+  onClose,
+}: {
+  /** Whose it is: a person, a venue, a client, a job or an item. */
+  of: string
+  title: string
+  /** What is said of it after whose it is: its day, its file. */
+  about: readonly (string | null | undefined | false)[]
+  load: () => Promise<File>
+  onClose: () => void
+}) {
   const ref = useRef<HTMLDialogElement>(null)
   const pages = useRef<HTMLDivElement>(null)
   const [file, setFile] = useState<File>()
@@ -27,7 +41,6 @@ export function DocumentViewer({ doc, when, load, onClose }: { doc: DocumentView
   const [zoom, setZoom] = useZoom(pages)
   const late = useLate(!file && !missing)
   const { run, error } = useAct()
-  const name = doc.person?.name ?? 'Someone'
   // The one that was opened: news arriving while it's read never fetches it again.
   const loading = useRef(load)
 
@@ -53,10 +66,10 @@ export function DocumentViewer({ doc, when, load, onClose }: { doc: DocumentView
   }, [])
 
   return (
-    <dialog className="photo-viewer document-viewer" ref={ref} aria-label={`${name}: ${doc.title}`} onClose={onClose}>
+    <dialog className="photo-viewer document-viewer" ref={ref} aria-label={`${of}: ${title}`} onClose={onClose}>
       <div className="photo-viewer-bar">
         <span>
-          <b>{doc.title}</b>
+          <b>{title}</b>
         </span>
         <button type="button" onClick={() => setZoom(zoom / STEP)} disabled={!file || zoom <= 1} aria-label="Smaller">
           <Icon name="zoom-out" />
@@ -70,16 +83,13 @@ export function DocumentViewer({ doc, when, load, onClose }: { doc: DocumentView
         </button>
       </div>
       <div className="document-viewer-about">
-        <p>
-          {name} · {when}
-          {doc.file && ` · ${fileLabel(doc.file)}`}
-        </p>
+        <p>{[of, ...about].filter(Boolean).join(' · ')}</p>
         <button type="button" disabled={!file} onClick={() => file && void run(() => keepFile(file))}>
           Save
         </button>
       </div>
       <Refusal error={error} />
-      <div className="document-viewer-pages" ref={pages} tabIndex={0} role="group" aria-label={doc.title} style={{ '--zoom': zoom } as CSSProperties}>
+      <div className="document-viewer-pages" ref={pages} tabIndex={0} role="group" aria-label={title} style={{ '--zoom': zoom } as CSSProperties}>
         {missing ? (
           <Refusal error={missing} />
         ) : !file ? (
@@ -93,7 +103,7 @@ export function DocumentViewer({ doc, when, load, onClose }: { doc: DocumentView
             missing={<p className="hint">Showing a PDF needs signal the first time. It shows here once the signal is back.</p>}
           />
         ) : (
-          <Photo file={file} alt={`${name}'s ${doc.title}`} />
+          <Photo file={file} alt={`${of}'s ${title}`} />
         )}
       </div>
     </dialog>

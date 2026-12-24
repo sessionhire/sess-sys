@@ -28,12 +28,20 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
-    version: '1.405.0',
+    version: '1.406.0',
     date: '2026-12-24',
     title: 'Put a venue right from Pixel Map Maker or Throw Calc',
     what: "When you make a private link under Admin › Connections, Venues in other apps, you can now let it save corrections. Then someone who puts a venue's size or layers right in Pixel Map Maker or Throw Calc can save that to the venue's 3D plan here, and everyone who opens it after gets it. They can't change the drawing or anything else, and if someone else has changed the plan since they opened it, theirs is refused and says so. Links you've made already still only read. History says when a plan was put right, and with which link.",
     prs: [],
     adrs: [323],
+  },
+  {
+    version: '1.405.0',
+    date: '2026-12-24',
+    title: 'Files on venues, clients, jobs and stock open in the app',
+    what: "Open on a venue's, a client's or a job's file, or on an item's certificate, now shows it over the page you're on instead of downloading it, as freelancers' documents do: every page of a PDF, or the whole photo, with what it belongs to above it. Pinch or press the buttons to make it bigger, and press Save to keep a copy or send it on. Links still open where they point, and a venue's 3D plan opens as it did.",
+    prs: [687],
+    adrs: [321],
   },
   {
     version: '1.404.0',
