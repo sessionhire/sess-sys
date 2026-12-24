@@ -42,6 +42,7 @@ import { TrackersCard } from './stock/Trackers.tsx'
 import { LabelPrinterCard } from './LabelPrinterCard.tsx'
 import { PtouchRelayCard } from './PtouchRelayCard.tsx'
 import { StatusPanel } from './StatusPanel.tsx'
+import { ReportsCard } from './ReportsCard.tsx'
 import { UsePanel } from './UsePanel.tsx'
 import { ClaudeLogCard } from './ClaudeLog.tsx'
 import { useAccess } from './role.ts'
@@ -53,8 +54,8 @@ import { sectionAsked, Sections, type SectionGroup, type SectionOf } from './Sec
 /** The company's settings, at #admin from the Menu: how sign-in stands, the office, Google Calendar, backups and data, made-up data and starting fresh, Current RMS (ADR 0078), the way to where each list is brought in (ADR 0041), and the app's version with what changed in it (ADR 0071). A person's own things (their role, signing out, their feed, this device) are under You (YouScreen.tsx). */
 
 /** Admin in parts (ADR 0082), one at a time: the company, what it's connected to, its data, and how everything it relies on stands (ADR 0093). */
-type AdminPart = 'company' | 'connections' | 'claude' | 'data' | 'use' | 'status'
-const ADMIN_LABELS: Record<AdminPart, string> = { company: 'Company', connections: 'Connections', claude: 'Claude', data: 'Data', use: 'Use', status: 'Status' }
+type AdminPart = 'company' | 'connections' | 'claude' | 'data' | 'use' | 'reports' | 'status'
+const ADMIN_LABELS: Record<AdminPart, string> = { company: 'Company', connections: 'Connections', claude: 'Claude', data: 'Data', use: 'Use', reports: 'Reports', status: 'Status' }
 
 export function AccountScreen() {
   const auth = useAuth()
@@ -67,7 +68,7 @@ export function AccountScreen() {
   const shown = auth.status === 'signed-in' || auth.status === 'open'
   // Claude has its own part (ADR 0200): its switch, what it's doing now, and what it read, for those who see money.
   const claude = settings && access.can('money')
-  const parts: AdminPart[] = !shown ? [] : settings ? ['company', 'connections', ...(claude ? (['claude'] as const) : []), 'data', ...(company ? (['use'] as const) : []), 'status'] : company ? ['company', 'data', 'use'] : []
+  const parts: AdminPart[] = !shown ? [] : settings ? ['company', 'connections', ...(claude ? (['claude'] as const) : []), 'data', ...(company ? (['use'] as const) : []), 'reports', 'status'] : company ? ['company', 'data', 'use'] : []
   const [part, pick] = useTab({ parts: parts.length ? parts : (['company'] as AdminPart[]), asked, remember: 'sh.adminPart', address: (p) => `#admin/${p}` })
 
   // Company's settings as a list of sections that each open (audit of 3 December 2026, U7; ADR 0240), in the order the cards stood in
@@ -256,6 +257,8 @@ export function AccountScreen() {
             )}
             {/* How the app is used (ADRs 0215 and 0216): the directors' alone, as the record is. */}
             {part === 'use' && company && <UsePanel office={view.office} />}
+            {/* Bugs and ideas about the app, from freelancers' own pages (ADR 0317). */}
+            {part === 'reports' && settings && <ReportsCard view={view} />}
             {part === 'status' && <StatusPanel />}
           </TabPanel>
         </>

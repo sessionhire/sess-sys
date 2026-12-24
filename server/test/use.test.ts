@@ -1,5 +1,5 @@
 import { newId, USE_KEPT_DAYS } from '@sh/shared'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { tidyUse } from '../src/use/routes.ts'
 import { server, staff, WINDOWS } from './people.ts'
 
@@ -152,5 +152,78 @@ describe('Admin › Use (ADR 0216)', () => {
       expect((await app.inject({ url, cookies: colly.cookies })).statusCode, url).toBe(200)
     }
     expect((await maeve.send('use.record', { on: false })).status).toBe('rejected')
+  })
+})
+
+describe('who is in the app now (ADR 0318)', () => {
+  type Socket = Awaited<ReturnType<Awaited<ReturnType<typeof setUp>>['app']['injectWS']>>
+  async function live() {
+    const made = await setUp()
+    const maeve = await staff(made.app, made.db, 'Maeve Daly', WINDOWS, 'office-maeve')
+    await made.app.ready()
+    const open = (who: { session: string }) => made.app.injectWS('/api/sync/live', { headers: { cookie: `sh_session=${who.session}` } })
+    const say = (ws: Socket, screen: string | null, more: object = {}) => ws.send(JSON.stringify({ type: 'here', screen, desk: true, looking: true, ago: 0, ...more }))
+    const now = async () => (await made.app.inject({ url: '/api/use/now', cookies: made.colly.cookies })).json()
+    return { ...made, maeve, open, say, now }
+  }
+
+  it('shows each person’s screen while they have the app open, moves with them, and lets go as they leave', async () => {
+    const { db, colly, maeve, open, say, now } = await live()
+    const [hers, his] = [await open(maeve), await open(colly)]
+    say(hers, '#jobs/:id/crew', { ago: 130_000 })
+    say(his, '#admin/use', { desk: false })
+    await vi.waitFor(async () => expect((await now()).here).toHaveLength(2))
+    expect((await now()).here).toEqual([
+      { key: colly.id, name: 'Colly Hewson', you: true, places: [{ screen: '#admin/use', desk: false, looking: true, minutes: 0 }] },
+      { key: maeve.id, name: 'Maeve Daly', you: false, places: [{ screen: '#jobs/:id/crew', desk: true, looking: true, minutes: 2 }] },
+    ])
+    say(hers, '#stock')
+    await vi.waitFor(async () => expect((await now()).here[1].places[0].screen).toBe('#stock'))
+    // Behind another tab: still open, after whoever is looking.
+    say(his, '#admin/use', { looking: false })
+    await vi.waitFor(async () => expect((await now()).here.map((p: { name: string }) => p.name)).toEqual(['Maeve Daly', 'Colly Hewson']))
+    // Signed out says so; closing says it by itself.
+    say(his, null)
+    hers.terminate()
+    await vi.waitFor(async () => expect((await now()).here).toEqual([]))
+    // None of it was written down.
+    expect((await db.query('SELECT 1 FROM use_screens')).rows).toEqual([])
+    his.terminate()
+  })
+
+  it('takes only a screen’s shape, and carries on after anything else', async () => {
+    const { maeve, open, say, now } = await live()
+    const ws = await open(maeve)
+    ws.send('not json')
+    say(ws, '#jobs/Dara Kelly')
+    say(ws, '#home', { padding: 'x'.repeat(2_000) })
+    say(ws, '#quotes')
+    await vi.waitFor(async () => expect((await now()).here).toHaveLength(1))
+    expect((await now()).here[0].places).toEqual([{ screen: '#quotes', desk: true, looking: true, minutes: 0 }])
+    ws.terminate()
+  })
+
+  it('says who else used it in the last hour, with links counted and nobody to them', async () => {
+    const { db, colly, maeve, report, open, say, now } = await live()
+    await report(maeve, [{ screen: '#jobs', ago: 20 * 60_000 }, { screen: '#stock', ago: 10 * 60_000 }])
+    await report(colly, [{ screen: '#home', ago: 61 * 60_000 }])
+    await db.query(`INSERT INTO use_screens (at, who, screen) VALUES (now(), 'link', '/f/:token'), (now() - interval '2 hours', 'link', '/f/:token')`)
+    expect(await now()).toEqual({ on: true, here: [], lately: [{ key: maeve.id, name: 'Maeve Daly', you: false, screen: '#stock', minutes: 10 }], pages: [{ screen: '/f/:token', opens: 1 }] })
+    // In the app now, so not among those who were.
+    const ws = await open(maeve)
+    say(ws, '#stock')
+    await vi.waitFor(async () => expect(await now()).toMatchObject({ here: [{ name: 'Maeve Daly' }], lately: [] }))
+    ws.terminate()
+  })
+
+  it('is the directors’ alone, and shows nobody while the record is off', async () => {
+    const { app, colly, maeve, open, say, now } = await live()
+    const ws = await open(maeve)
+    say(ws, '#stock')
+    await vi.waitFor(async () => expect((await now()).here).toHaveLength(1))
+    await colly.send('use.record', { on: false })
+    expect(await now()).toEqual({ on: false, here: [], lately: [], pages: [] })
+    expect((await app.inject({ url: '/api/use/now' })).statusCode).toBe(401)
+    ws.terminate()
   })
 })

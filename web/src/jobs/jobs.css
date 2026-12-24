@@ -1579,6 +1579,9 @@ dialog.photo-viewer[open] { display: flex; flex-direction: column; }
 .app .claude-read > small { display: block; margin-top: var(--ds-space-1); }
 .app .claude-read p { margin: var(--ds-space-2) 0 0; }
 .app .claude-read-problem { color: var(--warn); }
+/* A bug or an idea as it was typed (ReportsCard.tsx), its line breaks kept. */
+.app .report-what { white-space: pre-line; }
+.app .report-what + .actions { margin-top: var(--ds-space-3); }
 .app .claude-did { margin: var(--ds-space-2) 0 0; padding-left: var(--ds-space-5); }
 .app .claude-did li { margin: var(--ds-space-1) 0; }
 

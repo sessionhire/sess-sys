@@ -80,7 +80,9 @@ import { Assistant, registerAssistantRoutes } from './assistant/routes.ts'
 import { registerProductReadRoutes } from './assistant/products.ts'
 import { registerPriceCheckRoutes } from './assistant/prices.ts'
 import { registerFinishLookupRoutes } from './assistant/finish.ts'
+import { Here } from './use/here.ts'
 import { registerUse } from './use/routes.ts'
+import { registerReports } from './reports/routes.ts'
 import { registerGameScores } from './achievements/games.ts'
 import { registerAchievements } from './achievements/routes.ts'
 import { Todo } from './assistant/todo.ts'
@@ -762,11 +764,17 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   }, liveBeatMs)
   beating.unref()
 
-  app.get('/api/sync/live', { websocket: true }, async (socket) => {
+  // Which screen each device has open (ADR 0318): said on the live connection, held only while it's up, for Admin › Use.
+  const here = new Here()
+  app.get('/api/sync/live', { websocket: true }, async (socket, req) => {
     sockets.add(socket)
     heard.set(socket, true)
     socket.on('pong', () => heard.set(socket, true))
-    socket.on('close', () => sockets.delete(socket))
+    socket.on('message', (data) => here.hear(socket, req.user?.id ?? null, String(data)))
+    socket.on('close', () => {
+      sockets.delete(socket)
+      here.gone(socket)
+    })
     socket.send(JSON.stringify({ type: 'poke', cursor: await currentSeq(db.reads) } satisfies Poke))
   })
 
@@ -806,7 +814,9 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   registerPriceCheckRoutes(app, { assistant })
   registerFinishLookupRoutes(app, { assistant })
   // The screens people open (ADR 0215), kept in the app's own database for the directors.
-  registerUse(app, db)
+  registerUse(app, db, { here })
+  // Bugs and ideas about the app, sent from a freelancer's own page (ADR 0317), for the office and directors.
+  registerReports(app, db)
   registerPushRoutes(app, { db, push, web })
   // Each person's counts and trophies (ADR 0225), read from the history and the bookings.
   registerAchievements(app, db, { signIn: !!auth })

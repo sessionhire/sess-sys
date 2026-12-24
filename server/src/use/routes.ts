@@ -1,6 +1,7 @@
-import { csvText, eventWords, irishToday, JOURNEY_ACTIONS, journeysSeen, USE_KEPT_DAYS, USE_RANGES, USE_SETTING_ID, useReport, visitsOf, type UseAround, type UseEvent, type UseJourneys, type UseRange, type UseStatus, type UseSummary } from '@sh/shared'
+import { csvText, eventWords, irishToday, JOURNEY_ACTIONS, journeysSeen, LATELY_MINUTES, USE_KEPT_DAYS, USE_RANGES, USE_SETTING_ID, useReport, visitsOf, type UseAround, type UseEvent, type UseJourneys, type UseNow, type UseRange, type UseStatus, type UseSummary } from '@sh/shared'
 import type { FastifyInstance } from 'fastify'
 import type { Db, Queryable } from '../db.ts'
+import { Here } from './here.ts'
 
 /**
  * Taking in the screens people open (ADR 0215). The app sends them a few
@@ -47,7 +48,8 @@ function serverPage(route: string | undefined): 'link' | 'client' | 'public' | u
   return undefined
 }
 
-export function registerUse(app: FastifyInstance, db: Db, options: { now?: () => Date } = {}) {
+export function registerUse(app: FastifyInstance, db: Db, options: { now?: () => Date; here?: Here } = {}) {
+  const here = options.here ?? new Here()
   const now = options.now ?? (() => new Date())
   let tidied = 0
   const tidy = () => {
@@ -87,6 +89,13 @@ export function registerUse(app: FastifyInstance, db: Db, options: { now?: () =>
   app.get<{ Querystring: { days?: string } }>('/api/use/summary', { config: { needs: 'company' } }, async (req, reply): Promise<UseSummary> => {
     reply.header('cache-control', 'no-store')
     return useSummary(db.reads, rangeOf(req.query.days), now())
+  })
+
+  // Who is in the app this minute and on which screen (ADR 0318). Read every few seconds while a director has it on screen.
+  app.get('/api/use/now', { config: { needs: 'company' } }, async (req, reply): Promise<UseNow> => {
+    reply.header('cache-control', 'no-store')
+    if (!(await recordsUse(db.reads))) return { on: false, here: [], lately: [], pages: [] }
+    return useNow(db.reads, here, req.user?.id, now())
   })
 
   // Where people were before a screen and where they went after, within a visit.
@@ -144,6 +153,38 @@ function rangeOf(asked: string | undefined): UseRange {
 const IRISH_DAY = `(at AT TIME ZONE 'Europe/Dublin')::date`
 /** The stretch: the last `$2` days in Ireland, today among them, as a condition on `at` with now as `$1`. */
 const IN_RANGE = `${IRISH_DAY} > ($1::timestamptz AT TIME ZONE 'Europe/Dublin')::date - $2::int`
+
+/** Who has the app open now, from their live connections, and who used it in the last hour, from the record. */
+export async function useNow(q: Queryable, here: Here, you: string | undefined, now = new Date()): Promise<UseNow> {
+  const people = here.people()
+  const ids = people.flatMap((p) => p.userId ?? [])
+  const { rows: users } = ids.length ? await q.query<{ id: string; name: string }>(`SELECT id, name FROM users WHERE id = ANY($1::text[])`, [ids]) : { rows: [] }
+  const names = new Map(users.map((u) => [u.id, u.name]))
+  const since = [now.toISOString(), LATELY_MINUTES]
+  // Only accounts: with sign-in off there's nobody to say has left.
+  const { rows: lately } = await q.query<{ user_id: string; name: string; screen: string; minutes: number }>(
+    `SELECT * FROM (
+       SELECT DISTINCT ON (s.user_id) s.user_id, u.name, s.screen, greatest(0, floor(extract(epoch FROM $1::timestamptz - s.at) / 60))::int AS minutes
+         FROM use_screens s JOIN users u ON u.id = s.user_id
+        WHERE s.who = 'staff' AND s.at > $1::timestamptz - make_interval(mins => $2::int) ORDER BY s.user_id, s.at DESC, s.id DESC
+     ) latest ORDER BY minutes, name`,
+    since
+  )
+  const { rows: pages } = await q.query<{ screen: string; opens: number }>(
+    `SELECT screen, count(*)::int AS opens FROM use_screens WHERE who <> 'staff' AND at > $1::timestamptz - make_interval(mins => $2::int) GROUP BY screen ORDER BY opens DESC, screen LIMIT 20`,
+    since
+  )
+  return {
+    on: true,
+    here: people
+      // An account that's gone (someone erased, their tab still open) is nobody.
+      .filter((p) => p.userId === null || names.has(p.userId))
+      .map((p, i) => ({ key: p.userId ?? `open-${i}`, name: p.userId === null ? 'Not signed in' : names.get(p.userId)!, you: !!you && p.userId === you, places: p.places }))
+      .sort((a, b) => Number(b.places[0]!.looking) - Number(a.places[0]!.looking) || a.name.localeCompare(b.name)),
+    lately: lately.filter((l) => !ids.includes(l.user_id)).map((l) => ({ key: l.user_id, name: l.name, you: l.user_id === you, screen: l.screen, minutes: l.minutes })),
+    pages,
+  }
+}
 
 export async function useSummary(q: Queryable, days: UseRange, now = new Date()): Promise<UseSummary> {
   const range = [now.toISOString(), days]

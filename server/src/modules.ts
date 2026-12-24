@@ -27,6 +27,7 @@ import { LOAD_OUTS } from './load-outs/schema.ts'
 import { CONSUMABLES } from './consumables/schema.ts'
 import { PUSH } from './push/schema.ts'
 import { TASKS } from './tasks/schema.ts'
+import { REPORTS } from './reports/schema.ts'
 
 /**
  * Every module's tables, in the order they are set up: crew calls refer to
@@ -49,10 +50,11 @@ import { TASKS } from './tasks/schema.ts'
  * debriefs (ADR 0257) name jobs and people, so come after both. Phones
  * for notifications (ADR 0267) name accounts and add a column to the
  * settings, so they come after those. The to-do list's kept tasks
- * (ADR 0286) name jobs and people, so come after both. The
+ * (ADR 0286) name jobs and people, so come after both. Bugs and
+ * ideas about the app (ADR 0317) name people. The
  * list of erasures (ADR 0027) refers to nothing, on purpose, and comes last.
  */
-export const MODULES: readonly Module[] = [CORE, PROJECTS, CREW, AUTH, CALENDAR, STOCK, LEAVE, OFFICE, DOCUMENTS, FINANCE, VEHICLES, STEPS, PURCHASES, RMS, ASSISTANT, TRACKERS, APPLICATIONS, USE, TROPHIES, SUBHIRE, DEBRIEFS, SITE_TIMES, CONSUMABLES, LOAD_OUTS, PUSH, TASKS, ERASURE]
+export const MODULES: readonly Module[] = [CORE, PROJECTS, CREW, AUTH, CALENDAR, STOCK, LEAVE, OFFICE, DOCUMENTS, FINANCE, VEHICLES, STEPS, PURCHASES, RMS, ASSISTANT, TRACKERS, APPLICATIONS, USE, TROPHIES, SUBHIRE, DEBRIEFS, SITE_TIMES, CONSUMABLES, LOAD_OUTS, PUSH, TASKS, REPORTS, ERASURE]
 
 /** Set up or upgrade the whole database. */
 export async function migrateAll(db: Db) {

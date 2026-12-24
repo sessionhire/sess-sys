@@ -13,6 +13,7 @@ const LIVE_SILENCE_MS = 60_000
 export class HttpTransport implements Transport {
   private ws: WebSocket | undefined
   private retry = 0
+  private hello: (() => string) | undefined
   private silence: ReturnType<typeof setTimeout> | undefined
   /** The live connection is up and the server was heard from lately, so a change anywhere reaches this device as a poke. */
   live = false
@@ -34,6 +35,15 @@ export class HttpTransport implements Transport {
     if (res.status === 401) throw new SignedOutError('Not signed in')
     if (!res.ok) throw new Error(`Server answered ${res.status}`)
     return res.json() as Promise<T>
+  }
+
+  /**
+   * Say something on the live connection now if it's up, and again each time it comes back, as it stands then. For what
+   * is only worth saying while connected (the screen that's open, ADR 0318): with no connection it isn't kept or retried.
+   */
+  say(message: () => string) {
+    this.hello = message
+    if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(message())
   }
 
   /**
@@ -71,6 +81,7 @@ export class HttpTransport implements Transport {
       ws.onopen = () => {
         this.retry = 0
         heard()
+        if (this.hello) ws.send(this.hello())
       }
       ws.onmessage = (e) => {
         if (this.ws !== ws) return

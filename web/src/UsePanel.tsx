@@ -5,6 +5,7 @@ import { Chart, type Series } from './home/Chart.tsx'
 import { Heading } from './Icon.tsx'
 import { getJson, useAsked, type Loaded } from './jobs/rms.ts'
 import { UseCard } from './UseCard.tsx'
+import { UseNow } from './UseNow.tsx'
 
 /**
  * Admin › Use (ADR 0216), for directors: who used the app, which screens
@@ -77,6 +78,8 @@ export function UsePanel({ office }: { office: OfficeView }) {
 
   return (
     <div className="use">
+      <UseNow />
+
       <section className="card" aria-label="The days looked at">
         <div className="filters" role="group" aria-label="How far back">
           {USE_RANGES.map((d) => (

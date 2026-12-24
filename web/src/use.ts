@@ -1,6 +1,6 @@
-import { APP_VERSION, newId, screenShape, USE_BATCH, VISIT_IDLE_MS } from '@sh/shared'
+import { APP_VERSION, newId, screenShape, USE_BATCH, VISIT_IDLE_MS, type HereMessage } from '@sh/shared'
 import { useEffect, useState } from 'react'
-import { client } from './sync.ts'
+import { client, transport } from './sync.ts'
 
 /**
  * The screens this device opens (ADR 0215), sent to the app's own server a
@@ -113,11 +113,27 @@ export function useRecordOn(): boolean {
   return on
 }
 
+/** The screen open now and since when, for who's in the app this minute (ADR 0318). */
+let open: { screen: string; at: number } | undefined
+
+/** Say on the live connection which screen is open here, or that there's nothing to say. Said again by itself when the connection comes back. */
+function sayHere(screen: string | null, desk: boolean) {
+  if (screen === null) open = undefined
+  else if (open?.screen !== screen) open = { screen, at: Date.now() }
+  transport.say(() => JSON.stringify({ type: 'here', screen, desk, looking: document.visibilityState === 'visible', ago: open ? Math.max(0, Date.now() - open.at) : 0 } satisfies HereMessage))
+}
+
 /** Note each screen as the address changes, and send them now and then, while `on`. */
 export function useRecordScreens(hash: string, on: boolean, desk: boolean) {
   useEffect(() => {
     if (on) noteScreen(hash || '#home')
   }, [hash, on])
+  useEffect(() => {
+    const say = () => sayHere(on ? screenShape(hash || '#home') : null, desk)
+    say()
+    document.addEventListener('visibilitychange', say)
+    return () => document.removeEventListener('visibilitychange', say)
+  }, [hash, on, desk])
   useEffect(() => {
     if (!on) {
       drop()
