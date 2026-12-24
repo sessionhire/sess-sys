@@ -32,7 +32,7 @@ export const CHANGELOG: readonly Release[] = [
     date: '2026-12-24',
     title: 'Files on venues, clients, jobs and stock open in the app',
     what: "Open on a venue's, a client's or a job's file, or on an item's certificate, now shows it over the page you're on instead of downloading it, as freelancers' documents do: every page of a PDF, or the whole photo, with what it belongs to above it. Pinch or press the buttons to make it bigger, and press Save to keep a copy or send it on. Links still open where they point, and a venue's 3D plan opens as it did.",
-    prs: [0],
+    prs: [687],
     adrs: [321],
   },
   {
