@@ -165,6 +165,8 @@ export const PERSON_PARTS: Readonly<Record<string, Part>> = {
            UNION ALL SELECT 'a code to sign in, not used yet', sent_at FROM crew_sign_in_codes WHERE person_id = $1
            UNION ALL SELECT 'the link last asked for', sent_at FROM link_lost WHERE person_id = $1 ORDER BY at, what`,
   },
+  // Which parts of their own page they opened (ADR 0324).
+  pagesYouOpened: { from: ['use_screens.person_id'], read: `SELECT screen AS page, count(*)::int AS times, min(at) AS first, max(at) AS last FROM use_screens WHERE person_id = $1 GROUP BY screen ORDER BY screen` },
   changesFromYourLink: {
     read: `SELECT name AS what, ${byDates} FROM mutations WHERE client_id IN ('link:' || $1::text, 'calendar:' || $1::text, 'whatsapp:' || $1::text) GROUP BY name ORDER BY name`,
   },

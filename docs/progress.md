@@ -3,6 +3,13 @@
 Newest first. Each entry says what changed, what was checked, and what is
 waiting on someone.
 
+## 25 December 2026: freelancers by name in Admin › Use
+
+Directors see which freelancers open their own page, in the last hour and over the days looked back on
+([ADR 0324](adr/0324-freelancers-by-name-in-admin-use.md)). The first look on a new phone, and the office looking at someone's page,
+have no name. The privacy page and the data protection record say so. Checked in a browser at a phone's and a desk's size with made-up
+people. **Waiting on:** the data protection adviser's read of the privacy page, which has changed.
+
 ## 24 December 2026: corrections to a venue from the other apps
 
 A venue link can be let save corrections, so a plan's size and layers put right in Pixel Map Maker or Throw Calc are saved to the venue

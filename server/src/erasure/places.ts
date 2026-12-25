@@ -102,6 +102,8 @@ export const GONE: readonly Gone[] = [
   { table: 'identity_details' },
   // The email telling them they were taken on (ADR 0193), which devices never see: its address is theirs.
   { table: 'applicant_emails' },
+  // The pages of their own they opened (ADR 0324), which devices never see: about how they use the app, so they go, as staff's do with their account.
+  { table: 'use_screens' },
 ]
 
 /** Records of their work that stay, without what they wrote themselves. */

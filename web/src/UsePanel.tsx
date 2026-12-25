@@ -73,6 +73,8 @@ export function UsePanel({ office }: { office: OfficeView }) {
   const columns: Column[] = weekly
     ? (s?.byWeek ?? []).map((w, i, all) => ({ key: w.week, tick: date(w.week), name: `Week of ${dayLabel(w.week, today)}`, parts: [w.people], ...(i === all.length - 1 ? { now: true } : {}) }))
     : (s?.byDay ?? []).map((d) => ({ key: d.day, tick: date(d.day), name: dayLabel(d.day, today), parts: [d.people], ...(d.day === today ? { now: true } : {}) }))
+  const onDays = (n: number) => `on ${n} ${n === 1 ? 'day' : 'days'}`
+  const last = (at: string) => `last ${dayLabel(irishToday(new Date(at)), today)}`
   const nothing = !!s && s.screens.length === 0 && s.pages.length === 0
   // The screen whose before and after are shown: the one picked, or the most opened.
   const around = screen && s?.screens.some((x) => x.screen === screen) ? screen : s?.screens[0]?.screen
@@ -119,20 +121,40 @@ export function UsePanel({ office }: { office: OfficeView }) {
 
           <section className="card" aria-label="Who used it">
             <Heading icon="person">Who used it</Heading>
-            {s.people.length === 0 ? (
-              <p className="empty">No one on staff opened the app in these days.</p>
-            ) : (
-              <ul className="use-rows">
-                {s.people.map((p) => (
-                  <li key={p.userId ?? ''}>
-                    <b>{p.name}</b>
-                    <small className="hint">
-                      {[`${p.opens.toLocaleString('en-IE')} ${p.opens === 1 ? 'screen' : 'screens'}`, `${p.visits} ${p.visits === 1 ? 'visit' : 'visits'}`, `on ${p.days} ${p.days === 1 ? 'day' : 'days'}`, `last ${dayLabel(irishToday(new Date(p.lastAt)), today)}`].join(' · ')}
-                    </small>
-                  </li>
-                ))}
-              </ul>
-            )}
+            <div className="use-around">
+              <div>
+                <h3>Staff</h3>
+                {s.people.length === 0 ? (
+                  <p className="empty">No one on staff opened the app in these days.</p>
+                ) : (
+                  <ul className="use-rows">
+                    {s.people.map((p) => (
+                      <li key={p.userId ?? ''}>
+                        <b>{p.name}</b>
+                        <small className="hint">
+                          {[`${p.opens.toLocaleString('en-IE')} ${p.opens === 1 ? 'screen' : 'screens'}`, `${p.visits} ${p.visits === 1 ? 'visit' : 'visits'}`, onDays(p.days), last(p.lastAt)].join(' · ')}
+                        </small>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+              <div>
+                <h3>Freelancers, on their own page</h3>
+                {s.freelancers.length === 0 ? (
+                  <p className="empty">No freelancer’s name in these days. Pages opened before 25 December 2026 were counted without one.</p>
+                ) : (
+                  <ul className="use-rows">
+                    {s.freelancers.map((f) => (
+                      <li key={f.personId}>
+                        <b>{f.name}</b>
+                        <small className="hint">{[`${f.opens.toLocaleString('en-IE')} ${f.opens === 1 ? 'page' : 'pages'}`, onDays(f.days), last(f.lastAt)].join(' · ')}</small>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </div>
           </section>
 
           <Journeys key={`${days} ${again}`} days={days} />
@@ -144,12 +166,15 @@ export function UsePanel({ office }: { office: OfficeView }) {
           {s.pages.length > 0 && (
             <section className="card" aria-label="Pages opened from a link">
               <Heading icon="link">Pages opened from a link</Heading>
-              <p className="hint">Freelancers’ own pages, clients’ quote pages and the Apply page. Counted only: nothing says who opened them.</p>
+              <p className="hint">Freelancers’ own pages, clients’ quote pages and the Apply page. Freelancers known to have opened one are named under Who used it. The rest have no name: clients, applicants, the first look on a new phone, and the office looking at someone’s page.</p>
               <ul className="use-rows">
                 {s.pages.map((p) => (
                   <li key={`${p.who} ${p.screen}`}>
                     <span>{screenWords(p.screen)}</span>
-                    <small className="hint">{times(p.opens)}</small>
+                    <small className="hint">
+                      {times(p.opens)}
+                      {p.people > 0 && ` · ${p.people === 1 ? '1 freelancer' : `${p.people} freelancers`}`}
+                    </small>
                   </li>
                 ))}
               </ul>

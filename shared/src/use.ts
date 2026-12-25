@@ -107,9 +107,9 @@ export interface UseNow {
   on: boolean
   /** Each member of staff with the app open, by name; the screens being looked at first. */
   here: { key: string; name: string; you: boolean; places: UseHere[] }[]
-  /** Staff who used it in the last hour and don't have it open now, the latest first, with the last screen each opened. */
+  /** Staff who used it in the last hour and don't have it open now, and freelancers who opened their own page (ADR 0324), the latest first, with the last screen each opened. */
   lately: { key: string; name: string; you: boolean; screen: string; minutes: number }[]
-  /** Pages opened from a link in the last hour, counted with nobody to them. */
+  /** Pages opened from a link in the last hour with nobody to them. */
   pages: { screen: string; opens: number }[]
 }
 
@@ -135,10 +135,12 @@ export interface UseSummary {
   byWeek: { week: string; people: number; opens: number }[]
   /** Each member of staff who opened anything, the most first. The name is the account's, as the history says it. */
   people: { userId: string | null; name: string; opens: number; visits: number; days: number; lastAt: string }[]
+  /** Each freelancer who opened their own page, the most first (ADR 0324). Pages opened before their names were kept aren't here. */
+  freelancers: { personId: string; name: string; opens: number; days: number; lastAt: string }[]
   /** Each screen staff opened, the most first. */
   screens: { screen: string; opens: number; people: number }[]
-  /** The server's own pages (freelancers' links, clients' quotes, the Apply page): counted, with nobody to them. */
-  pages: { screen: string; who: 'link' | 'client' | 'public'; opens: number }[]
+  /** The server's own pages (freelancers' links, clients' quotes, the Apply page), each with how many freelancers are known among those who opened it. */
+  pages: { screen: string; who: 'link' | 'client' | 'public'; opens: number; people: number }[]
 }
 
 /** Where people were before a screen and where they went after it, within a visit. */
@@ -166,9 +168,10 @@ const sentence = (word: string) => (word ? word[0]!.toUpperCase() + word.slice(1
 /**
  * A screen's shape in words: "#jobs/:id/crew" is "Jobs › a job › Crew", and
  * the server's "/f/:token/sheet/:id" is "A freelancer’s page › Sheet". The
- * shape itself stays the key; this is only how it's said.
+ * shape itself stays the key; this is only how it's said. Beside their name,
+ * a freelancer's page is "Their own page".
  */
-export function screenWords(shape: string): string {
+export function screenWords(shape: string, theirs = false): string {
   const sent = shape.startsWith('sent ')
   const path = sent ? shape.slice(5) : shape
   if (path.startsWith('/')) {
@@ -179,7 +182,7 @@ export function screenWords(shape: string): string {
       .slice(page && /^\/[fq]\//.test(path) ? 2 : 1)
       .filter((p) => !p.startsWith(':'))
       .map(sentence)
-    return [page?.[1] ?? path, ...rest, ...(sent ? ['sent'] : [])].join(' › ')
+    return [theirs && path.startsWith('/f/') ? 'Their own page' : (page?.[1] ?? path), ...rest, ...(sent ? ['sent'] : [])].join(' › ')
   }
   const parts = path.replace(/^#/, '').split('/').filter(Boolean)
   return parts.map((p, i) => (p === ':id' ? (ONE_OF[parts[i - 1] ?? ''] ?? 'one of them') : p === ':day' ? 'a day' : i === 0 ? (AREA_WORDS[p] ?? sentence(p)) : sentence(p))).join(' › ') || 'Home'

@@ -1,6 +1,6 @@
 # ADR 0318: Who is in the app now
 
-- **Status:** accepted
+- **Status:** accepted; freelancers are named since [ADR 0324](0324-freelancers-by-name-in-admin-use.md)
 - **Date:** 24 December 2026
 - **Asked for by:** Colly, 24 December 2026: "is there any way to create a more real-time view of what users are using
   the app and where they are?" Where they are is "the screen location rather than physical location".

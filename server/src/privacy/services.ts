@@ -29,7 +29,7 @@ export interface PrivacyFacts {
   whatsapp: boolean
   /** Staff's phones and browsers are sent notifications. */
   push: boolean
-  /** The screens staff open are recorded. */
+  /** The screens staff open, and freelancers on their own page, are recorded. */
   screens: boolean
   /** Trackers on kit send in where it is. */
   trackers: boolean

@@ -46,6 +46,8 @@ declare module 'fastify' {
   interface FastifyRequest {
     /** On a request to /f/me: the address the freelancer signed in with. Null on a private link and everywhere else. */
     signedInAs: string | null
+    /** The freelancer whose own page this is, when the browser has shown it's theirs: signed in with a code, or a phone that has opened their link before (ADR 0324). */
+    pageOwner: string | null
   }
 }
 
@@ -84,6 +86,7 @@ type FormReq = FastifyRequest<{ Body: URLSearchParams }>
  */
 export function registerCrewSignIn(app: FastifyInstance, db: Db, { mailbox }: { mailbox: () => LinkMail | undefined }) {
   app.decorateRequest('signedInAs', null)
+  app.decorateRequest('pageOwner', null)
 
   const signInPage = async (reply: FastifyReply, state: SignInState, { who, code = 200 }: { who?: string; code?: number } = {}) =>
     reply
@@ -112,6 +115,7 @@ export function registerCrewSignIn(app: FastifyInstance, db: Db, { mailbox }: { 
     if (params.token === undefined) return reply.redirect(`/f/${OWN_PAGE_TOKEN}`, 303)
     params.token = session.link_token
     req.signedInAs = session.email
+    req.pageOwner = session.person_id
   })
 
   // Where a page sends them next is written with their link, and theirs isn't shown: it stays at /f/me.

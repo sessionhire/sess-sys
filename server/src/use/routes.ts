@@ -1,13 +1,17 @@
 import { csvText, eventWords, irishToday, JOURNEY_ACTIONS, journeysSeen, LATELY_MINUTES, USE_KEPT_DAYS, USE_RANGES, USE_SETTING_ID, useReport, visitsOf, type UseAround, type UseEvent, type UseJourneys, type UseNow, type UseRange, type UseStatus, type UseSummary } from '@sh/shared'
-import type { FastifyInstance } from 'fastify'
+import type { FastifyInstance, FastifyRequest } from 'fastify'
+import { SESSION_COOKIE } from '../auth/routes.ts'
+import { sessionEmail } from '../auth/sessions.ts'
+import { HAS_EMAIL } from '../crew/store.ts'
 import type { Db, Queryable } from '../db.ts'
+import { readCookie } from '../http.ts'
 import { Here } from './here.ts'
 
 /**
  * Taking in the screens people open (ADR 0215). The app sends them a few
  * at a time; the server's own pages (a freelancer's link, a client's
- * quote, the Apply page) are counted as they're served, with nobody to
- * them. Nothing here is sent anywhere: it stays in the app's database.
+ * quote, the Apply page) are counted as they're served: a freelancer's by
+ * who they are (ADR 0324), the rest with nobody to them. Nothing here is sent anywhere: it stays in the app's database.
  */
 
 /** Whether screens are recorded; they are unless a director said not. */
@@ -46,6 +50,21 @@ function serverPage(route: string | undefined): 'link' | 'client' | 'public' | u
   if (route.startsWith('/q/:token')) return 'client'
   if (route === '/join' || route === '/join/thanks' || route === '/privacy' || route === '/link' || route === '/signin') return 'public'
   return undefined
+}
+
+/**
+ * The freelancer to put a page of theirs down to (ADR 0324): only where the
+ * browser has shown it's theirs, so a message app's look at the link for its
+ * preview is nobody's. Nor is it theirs in a browser someone else is signed
+ * in to the app on, as when the office opens a link to see what they see.
+ */
+async function freelancerOn(q: Queryable, req: FastifyRequest): Promise<string | null> {
+  if (!req.pageOwner) return null
+  const staff = readCookie(req, SESSION_COOKIE)
+  const email = staff && (await sessionEmail(q, staff))
+  if (!email) return req.pageOwner
+  const { rows } = await q.query(`SELECT 1 FROM people WHERE id = $2 AND ${HAS_EMAIL('$1')}`, [email.trim().toLowerCase(), req.pageOwner])
+  return rows.length ? req.pageOwner : null
 }
 
 export function registerUse(app: FastifyInstance, db: Db, options: { now?: () => Date; here?: Here } = {}) {
@@ -135,7 +154,12 @@ export function registerUse(app: FastifyInstance, db: Db, options: { now?: () =>
     if (!who || reply.statusCode >= 400 || (req.method !== 'GET' && req.method !== 'POST')) return
     try {
       if (!(await recordsUse(db.reads))) return
-      await db.query(`INSERT INTO use_screens (at, who, screen) VALUES ($1, $2, $3)`, [now().toISOString(), who, `${req.method === 'POST' ? 'sent ' : ''}${req.routeOptions.url}`])
+      await db.query(`INSERT INTO use_screens (at, who, person_id, screen) VALUES ($1, $2, $3, $4)`, [
+        now().toISOString(),
+        who,
+        who === 'link' ? await freelancerOn(db.reads, req) : null,
+        `${req.method === 'POST' ? 'sent ' : ''}${req.routeOptions.url}`,
+      ])
       tidy()
     } catch (err) {
       req.log.warn({ err }, 'Could not record a page opened')
@@ -170,8 +194,17 @@ export async function useNow(q: Queryable, here: Here, you: string | undefined, 
      ) latest ORDER BY minutes, name`,
     since
   )
+  // Freelancers on their own pages (ADR 0324). A page is asked for and then it's theirs to read, so there's no telling who still has one open.
+  const { rows: freelancers } = await q.query<{ person_id: string; name: string; screen: string; minutes: number }>(
+    `SELECT * FROM (
+       SELECT DISTINCT ON (s.person_id) s.person_id, p.name, s.screen, greatest(0, floor(extract(epoch FROM $1::timestamptz - s.at) / 60))::int AS minutes
+         FROM use_screens s JOIN people p ON p.id = s.person_id
+        WHERE s.who = 'link' AND s.at > $1::timestamptz - make_interval(mins => $2::int) ORDER BY s.person_id, s.at DESC, s.id DESC
+     ) latest`,
+    since
+  )
   const { rows: pages } = await q.query<{ screen: string; opens: number }>(
-    `SELECT screen, count(*)::int AS opens FROM use_screens WHERE who <> 'staff' AND at > $1::timestamptz - make_interval(mins => $2::int) GROUP BY screen ORDER BY opens DESC, screen LIMIT 20`,
+    `SELECT screen, count(*)::int AS opens FROM use_screens WHERE who <> 'staff' AND person_id IS NULL AND at > $1::timestamptz - make_interval(mins => $2::int) GROUP BY screen ORDER BY opens DESC, screen LIMIT 20`,
     since
   )
   return {
@@ -181,7 +214,10 @@ export async function useNow(q: Queryable, here: Here, you: string | undefined, 
       .filter((p) => p.userId === null || names.has(p.userId))
       .map((p, i) => ({ key: p.userId ?? `open-${i}`, name: p.userId === null ? 'Not signed in' : names.get(p.userId)!, you: !!you && p.userId === you, places: p.places }))
       .sort((a, b) => Number(b.places[0]!.looking) - Number(a.places[0]!.looking) || a.name.localeCompare(b.name)),
-    lately: lately.filter((l) => !ids.includes(l.user_id)).map((l) => ({ key: l.user_id, name: l.name, you: l.user_id === you, screen: l.screen, minutes: l.minutes })),
+    lately: [
+      ...lately.filter((l) => !ids.includes(l.user_id)).map((l) => ({ key: l.user_id, name: l.name, you: l.user_id === you, screen: l.screen, minutes: l.minutes })),
+      ...freelancers.map((f) => ({ key: `person-${f.person_id}`, name: f.name, you: false, screen: f.screen, minutes: f.minutes })),
+    ].sort((a, b) => a.minutes - b.minutes || a.name.localeCompare(b.name)),
     pages,
   }
 }
@@ -222,8 +258,15 @@ export async function useSummary(q: Queryable, days: UseRange, now = new Date())
        FROM use_screens WHERE who = 'staff' AND ${IN_RANGE} GROUP BY screen ORDER BY opens DESC, screen LIMIT 200`,
     range
   )
-  const { rows: pages } = await q.query<{ screen: string; who: 'link' | 'client' | 'public'; opens: number }>(
-    `SELECT screen, who, count(*)::int AS opens FROM use_screens WHERE who <> 'staff' AND ${IN_RANGE} GROUP BY screen, who ORDER BY opens DESC, screen LIMIT 100`,
+  // What they sent from a page isn't another page opened.
+  const { rows: freelancers } = await q.query<{ person_id: string; name: string; opens: number; days: number; last_at: string }>(
+    `SELECT s.person_id, p.name, (count(*) FILTER (WHERE s.screen NOT LIKE 'sent %'))::int AS opens, count(DISTINCT ${IRISH_DAY.replace('at', 's.at')})::int AS days, max(s.at)::text AS last_at
+       FROM use_screens s JOIN people p ON p.id = s.person_id
+      WHERE s.who = 'link' AND ${IN_RANGE.replace('(at', '(s.at')} GROUP BY s.person_id, p.name ORDER BY opens DESC, p.name`,
+    range
+  )
+  const { rows: pages } = await q.query<{ screen: string; who: 'link' | 'client' | 'public'; opens: number; people: number }>(
+    `SELECT screen, who, count(*)::int AS opens, count(DISTINCT person_id)::int AS people FROM use_screens WHERE who <> 'staff' AND ${IN_RANGE} GROUP BY screen, who ORDER BY opens DESC, screen LIMIT 100`,
     range
   )
   return {
@@ -232,6 +275,7 @@ export async function useSummary(q: Queryable, days: UseRange, now = new Date())
     byWeek,
     // Sign-in off, or a copy on a passcode, has nobody to name.
     people: people.map((p) => ({ userId: p.user_id, name: p.name ?? 'Not signed in', opens: p.opens, visits: p.visits, days: p.days, lastAt: new Date(p.last_at).toISOString() })),
+    freelancers: freelancers.map((f) => ({ personId: f.person_id, name: f.name, opens: f.opens, days: f.days, lastAt: new Date(f.last_at).toISOString() })),
     screens,
     pages,
   }

@@ -33,7 +33,7 @@ declare module 'fastify' {
   }
 }
 
-const SESSION_COOKIE = 'sh_session'
+export const SESSION_COOKIE = 'sh_session'
 /** Holds the sign-in attempt (state, PKCE verifier, where to land) between leaving for Google and coming back. */
 const ATTEMPT_COOKIE = 'sh_signin'
 const ATTEMPT_PATH = '/api/auth'
