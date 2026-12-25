@@ -157,6 +157,7 @@ export function registerLinkCheck(app: FastifyInstance, db: Db, { mailbox }: { m
     if (!person || person.kind === 'staff') return
     const device = await deviceOf(req, person)
     if (device) {
+      req.pageOwner = person.id
       // Back with its cookie: a phone, not a preview. Marked once, and its day of use kept to the day.
       if (!device.seen || Date.now() - device.used.getTime() > 86_400_000) await db.query(`UPDATE link_devices SET seen = true, used_at = now() WHERE id = $1`, [device.id])
       return

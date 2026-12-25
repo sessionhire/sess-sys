@@ -11,7 +11,7 @@ import { servicesNow, type PrivacyFacts } from './services.ts'
  */
 
 /** The day these words last changed: server/test/privacy.test.ts asks for it to be moved on whenever they do. */
-export const PRIVACY_CHANGED = '2026-12-23'
+export const PRIVACY_CHANGED = '2026-12-25'
 
 const TITLE = 'How we look after your details'
 
@@ -73,7 +73,11 @@ ${part(
     } The app counts your trophies from what you've done in it (items picked, stock counted, gigs worked and the like: how many, never how fast). Your first name, the first letter of your family name and those counts are on a leaderboard that everyone who signs in can see; you can leave it from You.`,
     '<b>If you hire from us, run a venue or supply us:</b> your name, email, phone, company and address, and the quotes, orders and jobs between us. When you accept a quote online, or ask for a change to it, the name you type, when, and what kind of phone or computer you were on.',
     `<b>If you email our office:</b> your email stays in our mailbox.${f.mailbox ? " The app keeps who it's from, its subject and a short summary, beside the job it's about." : ''}`,
-    '<b>When you open one of our pages:</b> we count that it was opened, not that it was you. The only cookies we set keep you signed in, or remember that your phone has opened your link before.',
+    `<b>When you open one of our pages:</b> ${
+      f.screens
+        ? "on your own crew page, we record which parts of it you open and when, to see what gets used; only our directors can see it was you. For any other page, such as a quote or this one, we count that it was opened, not that it was you. "
+        : ''
+    }The only cookies we set keep you signed in, or remember that your phone has opened your link before.`,
   ])
 )}
 ${part(

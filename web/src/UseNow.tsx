@@ -5,7 +5,8 @@ import { getJson, type Loaded } from './jobs/rms.ts'
 
 /**
  * The live part of Admin › Use (ADR 0318), for directors: who has the app
- * open this minute and on which screen, and who was in it in the last hour.
+ * open this minute and on which screen, and who was in it in the last hour,
+ * freelancers on their own page among them (ADR 0324).
  * It reads again every few seconds while it's on screen, and says no more
  * than the kind of screen: never which job, and no total of anyone's time.
  */
@@ -64,7 +65,7 @@ export function UseNow() {
       {now && !now.on && <p className="empty">The record is off, so nobody is shown. Turn it on at the foot of this page.</p>}
       {now?.on && (
         <>
-          <p className="hint">Who has the app open and the screen they’re on. Reads again every {USE_NOW_EVERY_MS / 1000} seconds.</p>
+          <p className="hint">Who has the app open and the screen they’re on. A freelancer’s own page shows when they open it, not how long they stay. Reads again every {USE_NOW_EVERY_MS / 1000} seconds.</p>
           <div className="use-around">
             <div>
               <h3>Open now</h3>
@@ -97,7 +98,7 @@ export function UseNow() {
               )}
             </div>
             <div>
-              <h3>Earlier in the last hour</h3>
+              <h3>Also in the last hour</h3>
               {now.lately.length === 0 && now.pages.length === 0 ? (
                 <p className="empty">Nobody else.</p>
               ) : (
@@ -109,14 +110,14 @@ export function UseNow() {
                         {you(p.you)}
                       </span>
                       <span>
-                        {screenWords(p.screen)} <small className="hint">opened {ago(p.minutes)}</small>
+                        {screenWords(p.screen, true)} <small className="hint">{p.screen.startsWith('sent ') ? '' : 'opened '}{ago(p.minutes)}</small>
                       </span>
                     </li>
                   ))}
                   {now.pages.map((p) => (
                     <li key={p.screen}>
                       <span>
-                        {screenWords(p.screen)} <small className="hint">{p.opens === 1 ? 'opened once' : `opened ${p.opens} times`} · no names kept</small>
+                        {screenWords(p.screen)} <small className="hint">{p.opens === 1 ? 'opened once' : `opened ${p.opens} times`} · no name</small>
                       </span>
                     </li>
                   ))}

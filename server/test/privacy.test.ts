@@ -128,7 +128,7 @@ describe('the privacy page', () => {
   it('has moved its date on since its words last changed', () => {
     const said = [ALL_ON, { ...ALL_ON, errors: 'elsewhere' as const }, NOTHING_ON].map(words).join('\n').replace(/Last changed [^.]+\./g, '')
     const now = { changed: PRIVACY_CHANGED, words: createHash('sha256').update(said).digest('hex').slice(0, 12) }
-    expect(now, "The page's words have changed: put today's date in PRIVACY_CHANGED (server/src/privacy/page.ts), then both here").toEqual({ changed: '2026-12-23', words: '9b443f49d836' })
+    expect(now, "The page's words have changed: put today's date in PRIVACY_CHANGED (server/src/privacy/page.ts), then both here").toEqual({ changed: '2026-12-25', words: 'eb3774b45a27' })
   })
 })
 

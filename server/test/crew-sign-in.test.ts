@@ -195,6 +195,12 @@ describe('freelancers signing in with a code (ADR 0312)', () => {
     expect(under.body).not.toContain('signed in on this device')
   })
 
+  it('puts what they open down to them in Admin › Use (ADR 0324)', async () => {
+    const { db, signIn } = await setUp()
+    await (await signIn()).get('/f/me')
+    await vi.waitFor(async () => expect((await db.query(`SELECT person_id, screen FROM use_screens WHERE who = 'link'`)).rows).toEqual([{ person_id: 'dara', screen: '/f/:token' }]))
+  })
+
   it('opens their page and nothing of the app', async () => {
     const { signIn, app } = await setUp()
     const dara = await signIn()

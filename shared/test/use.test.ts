@@ -41,6 +41,7 @@ describe('a screen in words', () => {
   it('says the place, the kind of record and the tab', async () => {
     const { screenWords } = await import('../src/use.ts')
     expect(screenWords('#home')).toBe('Home')
+    expect(screenWords('/f/:token/sheet/:id', true)).toBe('Their own page › Sheet')
     expect(screenWords('#jobs/:id/crew')).toBe('Jobs › a job › Crew')
     expect(screenWords('#jobs/plan/:day')).toBe('Jobs › Plan › a day')
     expect(screenWords('#crew/person/:id')).toBe('Crew › Person › a person')

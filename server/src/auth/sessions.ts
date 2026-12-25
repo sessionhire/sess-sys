@@ -64,6 +64,12 @@ export async function staffOnCrew(db: Queryable, email: string): Promise<boolean
  * (ADR 0226) is nobody once nobody on Crew is staff with its address. Once a day of use, the expiry moves
  * forward and `renewed` says the cookie should be sent again to match.
  */
+/** The address a browser is signed in to the app with, for a look that changes nothing: the sign-in isn't renewed by it. */
+export async function sessionEmail(q: Queryable, token: string): Promise<string | undefined> {
+  const { rows } = await q.query<{ email: string }>(`SELECT u.email FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.id = $1 AND s.expires_at > now() AND NOT u.disabled`, [hash(token)])
+  return rows[0]?.email
+}
+
 export async function sessionUser(db: Queryable, token: string): Promise<{ user: StaffUser; renewed: boolean } | undefined> {
   const { rows } = await db.query<{ id: string; email: string; name: string; picture: string | null; start: string | null; stale: boolean }>(
     `SELECT u.id, u.email, u.name, u.picture, u.start_screen AS start, s.last_seen_at < now() - interval '1 day' AS stale

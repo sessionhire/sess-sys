@@ -53,11 +53,14 @@ describe('the screens people open', () => {
     expect((await app.inject({ url: '/api/use', cookies: colly.cookies })).json()).toMatchObject({ on: true, screens: 1, people: 1, keptDays: USE_KEPT_DAYS })
   })
 
-  it('counts a freelancer’s link page with nobody to it, by the route and never the link', async () => {
+  it('puts a freelancer’s page down to them once their phone has opened it before, by the route and never the link (ADR 0324)', async () => {
+    // Proves: a first look, which could be a message app's preview, is nobody's; the same phone back again is theirs; the
+    // office looking, signed in to the app in that browser, is nobody's; and directors read it by name.
     const { app, db, colly, rows } = await setUp()
     await colly.send('person.upsert', { id: 'dara', name: 'Dara Kelly', kind: 'freelancer', email: 'dara@example.com', ...PERSON })
     const token = (await db.query<{ link_token: string }>('SELECT link_token FROM people WHERE id = $1', ['dara'])).rows[0]!.link_token
-    expect((await app.inject({ url: `/f/${token}` })).statusCode).toBe(200)
+    const first = await app.inject({ url: `/f/${token}` })
+    expect(first.statusCode).toBe(200)
     expect((await app.inject({ url: '/f/not-a-link' })).statusCode).toBeGreaterThanOrEqual(400)
     // The count is written as the answer goes out.
     await new Promise((r) => setTimeout(r, 50))
@@ -65,6 +68,25 @@ describe('the screens people open', () => {
     expect(kept).toHaveLength(1)
     expect(kept[0]).toMatchObject({ who: 'link', user_id: null, visit: null, client_id: null, screen: '/f/:token' })
     expect(JSON.stringify(kept)).not.toContain(token)
+
+    const again = async (cookies: Record<string, string>) => {
+      expect((await app.inject({ url: `/f/${token}`, cookies })).statusCode).toBe(200)
+      await new Promise((r) => setTimeout(r, 50))
+      return (await db.query<{ person_id: string | null }>(`SELECT person_id FROM use_screens ORDER BY id DESC LIMIT 1`)).rows[0]!.person_id
+    }
+    const phone = Object.fromEntries(first.cookies.map((c) => [c.name, c.value]))
+    expect(await again(phone)).toBe('dara')
+    expect(await again({ ...phone, ...colly.cookies })).toBeNull()
+    expect(await again({})).toBeNull()
+
+    const summary = (await app.inject({ url: '/api/use/summary?days=7', cookies: colly.cookies })).json()
+    expect(summary.freelancers).toEqual([{ personId: 'dara', name: 'Dara Kelly', opens: 1, days: 1, lastAt: expect.any(String) }])
+    expect(summary.pages).toEqual([{ screen: '/f/:token', who: 'link', opens: 4, people: 1 }])
+    const now = (await app.inject({ url: '/api/use/now', cookies: colly.cookies })).json()
+    expect(now.lately).toEqual([{ key: 'person-dara', name: 'Dara Kelly', you: false, screen: '/f/:token', minutes: 0 }])
+    expect(now.pages).toEqual([{ screen: '/f/:token', opens: 3 }])
+    // In the file of everything held on them.
+    expect((await app.inject({ url: `/f/${token}/data.json`, cookies: phone })).json().pagesYouOpened).toEqual([expect.objectContaining({ page: '/f/:token', times: 1 })])
   })
 
   it('turns screens past their 90 days into counts for the day, with nobody named', async () => {
@@ -93,7 +115,8 @@ describe('Admin › Use (ADR 0216)', () => {
     expect(summary.byDay[6]).toMatchObject({ people: 2, opens: 7 })
     expect(summary.people).toEqual([expect.objectContaining({ name: 'Colly Hewson', opens: 5, visits: 1, days: 1 }), expect.objectContaining({ name: 'Maeve Daly', opens: 2, visits: 1 })])
     expect(summary.screens[0]).toEqual({ screen: '#jobs', opens: 3, people: 2 })
-    expect(summary.pages).toEqual([{ screen: '/f/:token', who: 'link', opens: 1 }])
+    expect(summary.pages).toEqual([{ screen: '/f/:token', who: 'link', opens: 1, people: 0 }])
+    expect(summary.freelancers).toEqual([])
 
     const around = (await app.inject({ url: `/api/use/around?days=7&screen=${encodeURIComponent('#jobs')}`, cookies: colly.cookies })).json()
     expect(around.opens).toBe(3)

@@ -1,6 +1,6 @@
 # ADR 0215: A record of the screens people open
 
-- **Status:** accepted
+- **Status:** accepted; freelancers are named since [ADR 0324](0324-freelancers-by-name-in-admin-use.md)
 - **Date:** 29 November 2026
 - **Asked for by:** Colly, 29 November 2026: "Can you build some basic analytics into the app, users/page views/paths/
   flows? I want there to be a source of data we can use for investigation where the expected user path through the app

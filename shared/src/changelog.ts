@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.407.0',
+    date: '2026-12-25',
+    title: 'Freelancers by name in Admin › Use',
+    what: "Directors can now see which freelancers open their own page: who did in the last hour and which part they opened, and over the days you pick, how many pages, on how many days and when last. Pages opened before this update were counted without a name and stay that way. The first look on a new phone has no name either, as it can be WhatsApp fetching a preview of the link, and nor does the office looking at someone's page. The privacy page tells freelancers about it, and it is kept 90 days.",
+    prs: [690],
+    adrs: [324],
+  },
+  {
     version: '1.406.1',
     date: '2026-12-24',
     title: "The two buttons at the foot of a job match",
