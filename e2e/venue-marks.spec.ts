@@ -147,10 +147,20 @@ for (const [device, viewport] of [['phone', { width: 390, height: 844 }], ['desk
     await docs.getByRole('button', { name: `Change ${NAME}'s 3D plan` }).click()
     const change = docs.getByRole('form', { name: 'Change 3D plan' })
     await change.getByLabel('A new file').setInputFiles(file(hall(2_000)))
+    // Opened before this device hears of the new file, it stays open as it does.
+    let heard = 0
+    await page.route('**/api/sync/pull**', async (r) => {
+      await new Promise((done) => setTimeout(done, 1000))
+      await r.continue().catch(() => null)
+      heard++
+    })
     await change.getByRole('button', { name: 'Save document' }).click()
     await expect(change).toHaveCount(0)
     await docs.getByRole('button', { name: `See ${NAME}'s 3D plan` }).click()
+    await expect.poll(() => heard).toBeGreaterThan(0)
+    await page.waitForTimeout(500)
     await expect(docs.getByText('The drawing has changed since these were marked.')).toBeVisible()
+    await page.unroute('**/api/sync/pull**')
     await shot(page, `${device}-4-changed`)
     await docs.getByRole('button', { name: "They're all in the right place" }).click()
     await expect(docs.getByText('The drawing has changed since')).toHaveCount(0)
