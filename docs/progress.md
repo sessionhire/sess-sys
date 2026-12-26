@@ -8,6 +8,11 @@ waiting on someone.
 A venue with no drawings can have a 3D plan from a phone scan ([ADR 0329](adr/0329-a-phone-scan-of-a-venue.md)). A large one is made to fit on
 the phone and turned square to its walls. Checked in a browser with made-up scans only. **Waiting on:** Colly scanning a real room.
 
+## 26 December 2026: a quote's LED screen in Pixel Map Maker
+
+An LED screen on a quote is saved as a project Pixel Map Maker opens
+([ADR 0328](adr/0328-a-quotes-led-screen-in-pixel-map-maker.md)). Its files were opened in that app and read right.
+
 ## 26 December 2026: a venue's DWG opens as it was sent
 
 A 3D plan can be added from the DWG a venue sends, with no saving it as a DXF first

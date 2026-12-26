@@ -36,6 +36,14 @@ export const CHANGELOG: readonly Release[] = [
     adrs: [329],
   },
   {
+    version: '1.411.0',
+    date: '2026-12-26',
+    title: "A quote's LED screen, opened in Pixel Map Maker",
+    what: "Under an LED screen on a draft quote, Save for Pixel Map Maker saves a file with the screen at its panels, pixels and size, so whoever makes the content doesn't type it in again. On a job's Show pack tab, beside Print the wiring plan, the same button saves every LED screen on the quote in one file, side by side. In Pixel Map Maker, choose File, Open and pick the file. No prices go in it. The panel needs its size and pixels on its product first: it says so if they're missing.",
+    prs: [694],
+    adrs: [328],
+  },
+  {
     version: '1.410.0',
     date: '2026-12-26',
     title: "A venue's DWG opens as it was sent",

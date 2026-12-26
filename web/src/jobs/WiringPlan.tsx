@@ -23,6 +23,7 @@ import { Heading } from '../Icon.tsx'
 import { dismissToast, showToast } from '../notices.ts'
 import { useAccess } from '../role.ts'
 import { client } from '../sync.ts'
+import { PixelMapButton } from './PixelMapButton.tsx'
 
 /**
  * The crew's wiring plan for the LED screens on a job's quote (ADR 0212), on its Show pack tab: each screen from
@@ -294,6 +295,7 @@ export function WiringCard({ view, job }: { view: View; job: JobView }) {
         <button type="button" onClick={() => void printPlan()}>
           Print the wiring plan
         </button>
+        <PixelMapButton name={job.name} lines={() => lines} models={models} />
       </div>
       {printing && createPortal(<WiringPaper job={job} sheets={sheets} />, document.body)}
     </section>
