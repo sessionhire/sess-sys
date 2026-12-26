@@ -9,8 +9,9 @@
     "importVenue.ts",
     "mvr.ts",
     "plan.ts",
+    "scan.ts",
     "types.ts",
     "zip.ts"
   ],
-  "sha256": "d01228c506ace473a32aad20cc0ce6caf8fdf91636d570ddce63ac1dc3fdbd8c"
+  "sha256": "bb8172f8179f7fa94d1392e94a7f1a051d6a47259f1114be174cf6d00c6d047c"
 }

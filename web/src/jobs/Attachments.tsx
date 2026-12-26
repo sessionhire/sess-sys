@@ -101,8 +101,13 @@ async function sendFile(details: AttachmentDetails, picked: File, seen: number, 
   if (!res.ok) throw await refusal(res)
 }
 
-/** What the file field takes for a 3D plan (ADRs 0311, 0327). */
-const PLAN_ACCEPT = '.dwg,.dxf,.glb,.gltf,.json'
+/**
+ * What the file field takes for a 3D plan (ADRs 0311, 0327). A phone is told nothing: it knows few of these by their
+ * endings, and greys out the scan someone just made (ADR 0329). One it can't use is refused in words either way.
+ */
+const PLAN_ACCEPT = matchMedia('(pointer: coarse)').matches ? undefined : '.dwg,.dxf,.glb,.gltf,.json'
+/** The largest model whose venue file is still within what a file can be: in there it's written out as text, a third longer. */
+const MOST_MODEL_BYTES = Math.floor(((MAX_FILE_BYTES - 16 * 1024) * 3) / 4)
 const PLAN_TOO_BIG = "That comes to more than 10 MB, the most a file can be. Export only the parts of the building you need, or a simpler model, or make it smaller in Pixel Map Maker and add the file it saves."
 
 /** The venue file for a drawing, a model or a venue file picked, made on this device; what it can't read, it says what to do about. */
@@ -114,7 +119,7 @@ async function planOf(picked: File, venue: string, onNotes: (notes: string[]) =>
     throw new Error("The part that reads drawings hasn't come down yet. Adding a 3D plan needs signal: try again when you have it.")
   }
   const [{ importVenue }, { packVenue }, { readModel }] = parts
-  const { def, geometry, notes } = await importVenue(picked.name, await picked.arrayBuffer())
+  const { def, geometry, notes } = await importVenue(picked.name, await picked.arrayBuffer(), MOST_MODEL_BYTES)
   // One that can't be drawn is refused now, not when someone goes to look at it.
   if (geometry.kind === 'model') await readModel(geometry.glb)
   const named = /\.json$/i.test(picked.name) ? def : { ...def, name: venue }
@@ -389,7 +394,7 @@ function AttachmentForm({ owner, doc, onDone, as }: { owner: Owner; doc?: Attach
           <input ref={picker} type="file" key={plan ? 'plan' : 'other'} accept={plan ? PLAN_ACCEPT : ACCEPT} onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
           <small>
             {plan
-              ? 'A floor plan as a DWG or DXF, a model as a GLB, or a venue file saved from Pixel Map Maker or Throw Calc, up to 10 MB. Sending a file needs signal.'
+              ? 'A floor plan as a DWG or DXF, a model or a phone scan as a GLB, or a venue file saved from Pixel Map Maker or Throw Calc. No drawing? Scan the room with an app such as Polycam or Scaniverse and export a GLB: a large one is made to fit here. Sending a file needs signal.'
               : 'A PDF, or a photo (JPEG, PNG, WebP or HEIC), up to 10 MB. Sending a file needs signal.'}
           </small>
         </label>
@@ -405,7 +410,7 @@ function AttachmentForm({ owner, doc, onDone, as }: { owner: Owner; doc?: Attach
       )}
       <Refusal error={error} className="wide" />
       <button type="submit" className={doc ? 'primary' : 'wide'} disabled={busy} aria-busy={busy}>
-        {late && file ? 'Sending…' : doc ? 'Save document' : as === 'link' ? 'Add link' : 'Add file'}
+        {late && file ? (plan ? 'Making it ready…' : 'Sending…') : doc ? 'Save document' : as === 'link' ? 'Add link' : 'Add file'}
       </button>
       {doc && (
         <button type="button" className="link quiet" onClick={onDone}>

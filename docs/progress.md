@@ -3,6 +3,11 @@
 Newest first. Each entry says what changed, what was checked, and what is
 waiting on someone.
 
+## 26 December 2026: phone scans of a venue
+
+A venue with no drawings can have a 3D plan from a phone scan ([ADR 0329](adr/0329-a-phone-scan-of-a-venue.md)). A large one is made to fit on
+the phone and turned square to its walls. Checked in a browser with made-up scans only. **Waiting on:** Colly scanning a real room.
+
 ## 26 December 2026: a quote's LED screen in Pixel Map Maker
 
 An LED screen on a quote is saved as a project Pixel Map Maker opens
