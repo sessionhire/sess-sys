@@ -77,7 +77,7 @@ export function ScreenRoomSheet({ q, job, view, lines, line, onClose }: { q: Quo
           </p>
           <p className="hint">
             {venue
-              ? 'Add a floor plan as a DXF, or a 3D model as a GLB, to the venue’s documents. Then the screen can be placed in it, checked against the walls and the stage, and shown to the client.'
+              ? 'Add a floor plan as a DWG or DXF, or a 3D model as a GLB, to the venue’s documents. Then the screen can be placed in it, checked against the walls and the stage, and shown to the client.'
               : 'Pick one on the job’s page. Then its LED screen can be placed in the venue’s 3D plan.'}
           </p>
           <div className="actions">
