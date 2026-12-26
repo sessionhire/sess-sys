@@ -51,7 +51,7 @@ const toQuote = (r: Row): Quote => ({
   ...(r.accept_token ? { acceptToken: r.accept_token } : {}),
   ...(r.accepted_name ? { acceptedOnline: { name: r.accepted_name, at: new Date(r.accepted_at).toISOString(), ...(r.accepted_ref ? { ref: r.accepted_ref } : {}) } } : {}),
   ...(r.changes_name ? { changesAsked: { name: r.changes_name, at: new Date(r.changes_at).toISOString(), note: r.changes_note ?? '' } } : {}),
-  // Its picture of the screens in the venue (ADR 0325), only where there is one, likewise.
+  // Its picture of the screens in the venue (ADR 0326), only where there is one, likewise.
   ...(r.picture ? { picture: r.picture } : {}),
   // The job it's for, and the office's word that it stands though the job has moved (ADR 0307), only once there is one, likewise.
   ...(r.for_job ? { forJob: r.for_job } : {}),
@@ -75,7 +75,7 @@ export async function getQuote(q: Queryable, id: string, lock = false, deleted =
   return rows[0] ? toQuote(rows[0]) : undefined
 }
 
-/** A quote's picture (ADR 0325), as the JPEG it is. */
+/** A quote's picture (ADR 0326), as the JPEG it is. */
 export async function getQuotePicture(q: Queryable, quoteId: string): Promise<Buffer | undefined> {
   const { rows } = await q.query<{ jpeg_base64: string }>('SELECT jpeg_base64 FROM quote_pictures WHERE quote_id = $1', [quoteId])
   return rows[0] ? Buffer.from(rows[0].jpeg_base64, 'base64') : undefined

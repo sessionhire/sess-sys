@@ -224,7 +224,7 @@ export function renderAcceptPage(d: AcceptPage, until: string): string {
     deposit,
     terms ? `<p>${h(terms)}</p>` : '',
     s.q.notes ? `<p class="lines-text">${h(s.q.notes)}</p>` : '',
-    // The screens in the venue (ADR 0325), as the PDF has them.
+    // The screens in the venue (ADR 0326), as the PDF has them.
     s.picture && s.q.picture
       ? `<figure class="in-venue"><img src="${h(d.base)}/picture" width="${s.q.picture.width}" height="${s.q.picture.height}" alt="${h(pictureHeading(s.q.picture))}, drawn in 3D"><figcaption><b>${h(pictureHeading(s.q.picture))}</b> <span class="small">${h(PICTURE_WORDS)}</span></figcaption></figure>`
       : '',

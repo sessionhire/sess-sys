@@ -158,7 +158,7 @@ export function QuotePart({ view, job }: { view: View; job: JobView }) {
   const plainSend = moved || recording || onTheJob
   shownId.current = q?.id
   // Printed for the job it went for, once it has gone (ADR 0307), as the PDF and the client's page are.
-  // The picture of its screens in the venue (ADR 0325), while it's of them where the page says it's for. Here before Print is pressed.
+  // The picture of its screens in the venue (ADR 0326), while it's of them where the page says it's for. Here before Print is pressed.
   const pictured = q && pictureStands(q, (q.status !== 'draft' && q.forJob ? q.forJob.venue : job.venue)?.id)
   const { src: picture } = useQuotePicture(pictured ? q : undefined)
   const printedFor = q && q.status !== 'draft' && q.forJob ? printedJob(q.forJob) : job

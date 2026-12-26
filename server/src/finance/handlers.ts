@@ -31,7 +31,7 @@ import { keepJob, quotedJobNow } from './quoted.ts'
 type FinanceCommand = 'quote.save' | 'quote.sent' | 'quote.shows' | 'quote.stands' | 'quote.delete' | 'quote.drop' | 'quoting.update' | 'quoting.travel' | 'quoting.email' | 'quoting.quoteCc' | 'quoting.online' | 'quoting.ownKit' | 'quoting.marginTarget' | 'quoting.delivery' | 'quoting.reducedDays' | 'quote.answer' | 'quote.invoiced' | 'quote.paid' | 'price.product' | 'price.rulesFromRms' | 'price.fromRms' | 'package.save' | 'package.remove' | 'price.role' | 'role.defaults' | 'price.client' | 'cost.paid' | 'damage.charge' | 'damage.vat' | 'damage.sentOtherwise' | 'quoting.damageEmail' | 'billing.said'
 type Handler<N extends FinanceCommand> = (ctx: Ctx, args: CommandArgs<N>) => Promise<void>
 
-/** A quote to the devices with nothing of its job's changed: its picture (ADR 0325). */
+/** A quote to the devices with nothing of its job's changed: its picture (ADR 0326). */
 export const emitPicture = async (ctx: Ctx, id: string) => emit(ctx, 'quote', id, await getQuote(ctx.tx, id))
 
 /** A quote to the devices, and its job when that changes how long the job's quote holds (ADR 0194). */
@@ -177,7 +177,7 @@ export const financeHandlers: { [N in FinanceCommand]: Handler<N> } = {
         before?.clientShows ?? FIRST_CLIENT_SHOWS,
       ]
     )
-    // The picture of its screens in the venue goes with it (ADR 0325): shown while it's still of them, and a copy, so the version that went keeps its own.
+    // The picture of its screens in the venue goes with it (ADR 0326): shown while it's still of them, and a copy, so the version that went keeps its own.
     if (before?.picture) await ctx.tx.query('INSERT INTO quote_pictures (quote_id, about, jpeg_base64) SELECT $1, about, jpeg_base64 FROM quote_pictures WHERE quote_id = $2', [a.id, before.id])
     // Amended from a version the job has moved under, its lines have that version's days until they're put right.
     await draftIsFor(ctx, { ...a, forName: a.forName ?? before?.forName }, before?.forJob)

@@ -1,5 +1,5 @@
 /**
- * Whether an LED screen fits in a venue's 3D plan (ADR 0325): what it would go through, how much room there is round it,
+ * Whether an LED screen fits in a venue's 3D plan (ADR 0326): what it would go through, how much room there is round it,
  * and what it stands on. Worked out from the triangles the plan is drawn with, in metres: x to the audience's right, y up,
  * z towards the audience. No drawing here, so it can be tested without one; ScreenInRoom.tsx draws it.
  *

@@ -340,7 +340,7 @@ export function moneyView(
           forName,
           // What the client is shown (ADR 0295): the draft's own, else as the version before, else each group's total alone.
           ...(shows ? { clientShows: shows } : {}),
-          // Its picture of the screens in the venue (ADR 0325): the draft's own, else a copy of the version before's.
+          // Its picture of the screens in the venue (ADR 0326): the draft's own, else a copy of the version before's.
           ...(before?.picture ? { picture: before.picture } : {}),
           // The job its lines are for (ADR 0307), as the server settles it on every save.
           ...(job ? { forJob: jobForDraft(a.lines, before?.forJob, job) } : {}),

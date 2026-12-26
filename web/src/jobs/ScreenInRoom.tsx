@@ -12,7 +12,7 @@ import { drawModel, drawPlan, readModel } from '../venue/draw'
 import { unpackVenue } from '../venue/file'
 
 /**
- * A quote's LED screens standing in the venue's 3D plan (ADR 0325), loaded only when someone asks to see them. Each starts
+ * A quote's LED screens standing in the venue's 3D plan (ADR 0326), loaded only when someone asks to see them. Each starts
  * where one mostly goes, at the back of the stage; dragging one moves it over the floor and the fields beside it say where it
  * is to the centimetre, which is also how it's moved from a keyboard. As it's moved, what the plan says of it there is worked
  * out again (`@sh/shared/screen-room`). The picture put on the quote is what's in view.

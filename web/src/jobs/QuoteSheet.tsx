@@ -363,7 +363,7 @@ export function QuoteSheet({ q, job, office, quoting, picture }: { q: QuoteView;
           <p className="notes">{q.notes}</p>
         </section>
       )}
-      {/* The screens in the venue (ADR 0325), as the PDF has them. */}
+      {/* The screens in the venue (ADR 0326), as the PDF has them. */}
       {picture && q.picture && (
         <section className="sheet-picture">
           <h2 className="sheet-label">{pictureHeading(q.picture)}</h2>

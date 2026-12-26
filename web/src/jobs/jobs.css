@@ -1898,7 +1898,7 @@ dialog.screen-sheet .screen-answer > h3 { margin: 0; font-size: var(--text-pill)
 .venue-3d-scene canvas { display: block; width: 100%; height: 100%; }
 @media (pointer: coarse) and (max-width: 899px) { .venue-3d-scene { height: clamp(260px, 45vh, 420px); touch-action: pan-y; } }
 
-/* A quote's LED screens in the venue's plan (ADR 0325): the view, the shape of the picture it makes, with what the plan says of
+/* A quote's LED screens in the venue's plan (ADR 0326): the view, the shape of the picture it makes, with what the plan says of
    them and where they are beside it at a desk, under it on a phone. */
 .in-room-body { align-content: start; gap: var(--group); padding-bottom: max(var(--ds-space-6), env(safe-area-inset-bottom)); }
 .in-room { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--section); align-items: start; }

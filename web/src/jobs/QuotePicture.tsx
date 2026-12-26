@@ -5,7 +5,7 @@ import { Icon } from '../Icon.tsx'
 import { dropQuotePicture, useQuotePicture } from './quotePicture.ts'
 import { plansOf } from './ScreenRoomSheet.tsx'
 
-/** The picture of a quote's LED screens in the venue, as the client sees it (ADR 0325). */
+/** The picture of a quote's LED screens in the venue, as the client sees it (ADR 0326). */
 export function QuotePictureFigure({ q }: { q: Pick<QuoteView, 'id' | 'picture'> }) {
   const { src, failed } = useQuotePicture(q)
   const p = q.picture

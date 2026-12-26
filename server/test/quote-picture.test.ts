@@ -5,7 +5,7 @@ import { buildApp } from '../src/app.ts'
 import { pgliteDb } from '../src/db.ts'
 
 /**
- * A picture of a quote's LED screens in the venue (ADR 0325): put on a draft, kept with the version that goes, copied to the
+ * A picture of a quote's LED screens in the venue (ADR 0326): put on a draft, kept with the version that goes, copied to the
  * next, and shown to the client only while it's of the screens on the quote, where the job is.
  */
 
@@ -54,7 +54,7 @@ async function ok(app: FastifyInstance, ...mutations: Mutation[]) {
   for (const r of res.json().results) expect(r, JSON.stringify(r)).toMatchObject({ status: 'applied' })
 }
 
-describe("a quote's picture of its screens in the venue (ADR 0325)", () => {
+describe("a quote's picture of its screens in the venue (ADR 0326)", () => {
   it('goes on the draft, its PDF and the client’s link, says so in the history, and comes off', async () => {
     const { app, quote, put, pdfHasPicture } = await draft()
     expect(await pdfHasPicture('v1')).toBe(false)

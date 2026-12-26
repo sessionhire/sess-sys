@@ -5,7 +5,7 @@ import { client } from '../sync.ts'
 import { postJson } from './rms.ts'
 
 /**
- * The picture of a quote's LED screens in the venue (ADR 0325). The quote on the device says there is one and what it's of;
+ * The picture of a quote's LED screens in the venue (ADR 0326). The quote on the device says there is one and what it's of;
  * the picture is the server's, asked for when the quote is opened and held as a data: address, so the printed page has it the
  * moment Print is pressed: a page that's still fetching a picture prints without it.
  */

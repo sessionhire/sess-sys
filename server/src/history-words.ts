@@ -105,7 +105,7 @@ export const QUOTE_ONLINE_ACTION = 'quote.acceptedOnline'
 export const QUOTE_CHANGES_ACTION = 'quote.changesAsked'
 /** A deleted quote put back from the history (ADR 0135): a server route, since no device still has it to show while it waits. */
 export const QUOTE_PUT_BACK_ACTION = 'quote.putBack'
-/** The picture of its LED screens in the venue put on a quote, or taken off (ADR 0325). */
+/** The picture of its LED screens in the venue put on a quote, or taken off (ADR 0326). */
 export const QUOTE_PICTURE_ACTION = 'quote.picture'
 /** The days of a quote from Current RMS corrected here, or put back to Current RMS's (ADR 0138): a server route, as the copy isn't on devices. */
 export const RMS_DATES_ACTION = 'rms.dates'

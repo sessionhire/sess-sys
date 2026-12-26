@@ -382,7 +382,7 @@ export interface Quote {
    */
   clientShows?: ClientShows
   /**
-   * A picture of its LED screens in the venue's 3D plan (ADR 0325), put on the draft by the office: what it's of, and when.
+   * A picture of its LED screens in the venue's 3D plan (ADR 0326), put on the draft by the office: what it's of, and when.
    * The picture itself is the server's to give. Shown to the client only while it's still of these screens there (`pictureStands`).
    */
   picture?: QuotePicture
@@ -399,7 +399,7 @@ export interface Quote {
   stands?: { for: string; at: string; by: string | null } | null
 }
 
-/** Where a screen is in a venue's plan (ADR 0325), in metres and degrees: its middle, x to the audience's right and z towards them, and its bottom edge off the floor. */
+/** Where a screen is in a venue's plan (ADR 0326), in metres and degrees: its middle, x to the audience's right and z towards them, and its bottom edge off the floor. */
 const metre = z.number().min(-5000).max(5000)
 export const screenAt = z.object({ x: metre, z: metre, up: metre, turn: z.number().min(-360).max(360) })
 export type ScreenAt = z.infer<typeof screenAt>

@@ -9,7 +9,7 @@ import { sendQuotePicture } from './quotePicture.ts'
 import type { RoomScreen } from './ScreenInRoom.tsx'
 
 /**
- * A quote's LED screens in the venue's 3D plan (ADR 0325), in the design system's sheet over the quote, as the screen builder
+ * A quote's LED screens in the venue's 3D plan (ADR 0326), in the design system's sheet over the quote, as the screen builder
  * is (ScreenSheet.tsx). It gets the plan from the venue's documents, says what to do where there's none, and puts the picture
  * on the draft. The 3D part comes down the first time it's opened.
  */

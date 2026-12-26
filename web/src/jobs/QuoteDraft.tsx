@@ -316,7 +316,7 @@ export function Draft({ q, view, job, onPrint }: { q: QuoteView; view: View; job
   const [made, setMade] = useState<{ id: string; count?: number }>()
   // The LED screen builder open in its sheet (ADR 0207): for a new screen, or the one whose line this is.
   const [screening, setScreening] = useState<{ was?: string; count?: number }>()
-  // The quote's LED screens in the venue's 3D plan (ADR 0325), and the line they were asked for from.
+  // The quote's LED screens in the venue's 3D plan (ADR 0326), and the line they were asked for from.
   const [placing, setPlacing] = useState<{ line?: string }>()
   // What was typed of a new screen when the sheet was last shut without adding it, opened on again while this quote is open.
   const keptScreen = useRef<ScreenDraft | undefined>(undefined)

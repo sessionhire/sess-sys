@@ -1,4 +1,4 @@
-# ADR 0325: A quote's LED screen in the venue
+# ADR 0326: A quote's LED screen in the venue
 
 - **Status:** accepted
 - **Date:** 26 December 2026

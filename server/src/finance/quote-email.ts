@@ -68,7 +68,7 @@ export async function sheetFor(q: Queryable, quote: Quote, today: string): Promi
     getSetting(q, OFFICE_SETTING_ID),
     getQuoteSettings(q),
   ])
-  // The picture of its screens in the venue (ADR 0325), only while it's of them there.
+  // The picture of its screens in the venue (ADR 0326), only while it's of them there.
   const picture = pictureStands(quote, job?.venue?.id) ? await getQuotePicture(q, quote.id) : undefined
   return {
     q: quote,

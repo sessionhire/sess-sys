@@ -94,7 +94,7 @@ export function registerAcceptRoutes(app: FastifyInstance, db: Db, { onChange, n
       .send(await quotePdf({ ...sheet, ...(await logoOrNot()) }))
   })
 
-  /** The picture of its screens in the venue (ADR 0325), for the page: as long as the page would show it. */
+  /** The picture of its screens in the venue (ADR 0326), for the page: as long as the page would show it. */
   app.get('/q/:token/picture', async (req: Req, reply) => {
     const found = await opened(req)
     const picture = 'quote' in found && found.quote.status !== 'draft' ? (await sheetFor(db.reads, found.quote, irishToday(now()))).picture : undefined

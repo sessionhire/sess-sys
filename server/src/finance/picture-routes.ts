@@ -11,7 +11,7 @@ import { emitPicture } from './handlers.ts'
 import { getQuote, getQuotePicture } from './store.ts'
 
 /**
- * A picture of a quote's LED screens in the venue's 3D plan (ADR 0325): made on the office's device, where the plan is
+ * A picture of a quote's LED screens in the venue's 3D plan (ADR 0326): made on the office's device, where the plan is
  * drawn, and kept here with the draft it's put on. Only a draft's is changed: a version that has gone keeps what the client
  * was shown. It's put on as the screens and the venue are at that moment, so the client is never shown it once either has
  * changed (`pictureStands`).
