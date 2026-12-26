@@ -54,7 +54,8 @@ test.beforeAll(async ({ request }) => {
       { ...product, id: k('bare'), name: named('Gloshine LS 4.8 led panel'), panel: { widthMm: 500, heightMm: 500, pixelsW: null, pixelsH: null } },
     ],
     ['model.create', { ...product, id: k('processor'), name: named('Novastar MX30'), category: 'LED Processor' }],
-    ['project.create', { id: k('job'), name: JOB, clientId: null, venueId: null, status: 'enquiry', notes: '' }],
+    ['venue.upsert', { id: k('venue'), name: named('Harbour hall'), address: '', notes: '' }],
+    ['project.create', { id: k('job'), name: JOB, clientId: null, venueId: k('venue'), status: 'enquiry', notes: '' }],
     ['phase.add', { id: k('show'), projectId: k('job'), name: 'Show', start: day(40), end: day(41), venueId: null, notes: '' }],
     [
       'quote.save',
@@ -97,6 +98,8 @@ for (const [where, viewport] of [
     await page.goto(`/#jobs/${k('job')}/quote`)
     await expect(page.locator('.conn')).toHaveText('Up to date')
     const main = page.locator('.quote-line-row', { has: page.locator(`[data-screen-head="${k('main')}"]`) })
+    // Beside the other thing to do with a screen, on a job with a venue (ADR 0326).
+    await expect(main.getByRole('button', { name: 'See LED screen 8 m × 3.5 m, hung in the venue' })).toBeVisible()
     const one = await saved(page, () => main.getByRole('button', { name: 'Save LED screen 8 m × 3.5 m, hung for Pixel Map Maker' }).click())
     expect(one.name).toMatch(/^Harbour gala.* - LED screen 8 m x 3\.5 m, hung\.pixelmap\.json$/)
     expect(one.map).toMatchObject({ name: JOB, canvas: { width: 2048, height: 896 }, processorId: 'novastar-mx30', layers: [{ cols: 16, rows: 7 }] })
