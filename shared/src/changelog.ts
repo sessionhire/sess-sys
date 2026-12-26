@@ -36,6 +36,14 @@ export const CHANGELOG: readonly Release[] = [
     adrs: [327],
   },
   {
+    version: '1.409.0',
+    date: '2026-12-26',
+    title: "A quote's LED screen, seen in the venue",
+    what: "Under an LED screen on a draft quote, See it in the venue stands it in the venue's 3D plan at its real size. Drag it or type where it goes, and it says whether it fits, what's in the way and how much room is left round it. Put this picture on the quote adds what you see under the totals, on the PDF and on the client's link. Change the screen or the venue and the picture is left off until you make a new one. The venue needs a 3D plan in its documents first, and it's only as right as that plan: it isn't a survey.",
+    prs: [692],
+    adrs: [326],
+  },
+  {
     version: '1.408.0',
     date: '2026-12-26',
     title: "Rigging, power, doors and the way in, marked on a venue's 3D plan",
