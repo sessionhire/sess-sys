@@ -1,4 +1,5 @@
 import {
+  pictureStands,
   lastTimeHere,
   clientShowsOf,
   bouncedEmail,
@@ -41,6 +42,8 @@ import { usePrintSheet } from '../printing.ts'
 import { serverUrl } from '../server.ts'
 import { QuotePill } from './QuoteStatus.tsx'
 import { MarginWords } from './QuoteLine.tsx'
+import { QuotePictureFigure } from './QuotePicture.tsx'
+import { useQuotePicture } from './quotePicture.ts'
 import { Lines, QuoteSheet, QuoteSheetPage, Totals } from './QuoteSheet.tsx'
 import { BillingCard } from './Billing.tsx'
 import { InCurrentRms, NewVersion, nextRecord, Records } from './QuoteRecords.tsx'
@@ -155,6 +158,9 @@ export function QuotePart({ view, job }: { view: View; job: JobView }) {
   const plainSend = moved || recording || onTheJob
   shownId.current = q?.id
   // Printed for the job it went for, once it has gone (ADR 0307), as the PDF and the client's page are.
+  // The picture of its screens in the venue (ADR 0325), while it's of them where the page says it's for. Here before Print is pressed.
+  const pictured = q && pictureStands(q, (q.status !== 'draft' && q.forJob ? q.forJob.venue : job.venue)?.id)
+  const { src: picture } = useQuotePicture(pictured ? q : undefined)
   const printedFor = q && q.status !== 'draft' && q.forJob ? printedJob(q.forJob) : job
   fileName.current = q ? `${q.number && q.status !== 'draft' && !q.numberPending ? `Quote ${q.number}` : 'Draft quote'} - ${printedFor.name}` : ''
 
@@ -215,6 +221,7 @@ export function QuotePart({ view, job }: { view: View; job: JobView }) {
               <small> From the quote's own costs. Not printed.</small>
             </p>
             {q.notes && <p className="notes">{q.notes}</p>}
+            {pictured && <QuotePictureFigure q={q} />}
             <Emails emails={q.emails} />
             <ChangesAsked q={q} />
             <ClientLink q={q} on={!!m.quoting.acceptOnline} />
@@ -249,7 +256,7 @@ export function QuotePart({ view, job }: { view: View; job: JobView }) {
         createPortal(
           <div className="print-sheet quote-sheet">
             <QuoteSheetPage q={q} />
-            <QuoteSheet q={q} job={printedFor} office={view.office} quoting={m.quoting} />
+            <QuoteSheet q={q} job={printedFor} office={view.office} quoting={m.quoting} picture={picture} />
           </div>,
           document.body
         )}

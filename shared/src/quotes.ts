@@ -382,6 +382,11 @@ export interface Quote {
    */
   clientShows?: ClientShows
   /**
+   * A picture of its LED screens in the venue's 3D plan (ADR 0325), put on the draft by the office: what it's of, and when.
+   * The picture itself is the server's to give. Shown to the client only while it's still of these screens there (`pictureStands`).
+   */
+  picture?: QuotePicture
+  /**
    * The job this version is for (ADR 0307): while it's a draft, as the job was when its lines last had the job's days; once
    * it has gone, as the job was then, which is what the client is shown of it whatever the job does after. Given by the
    * server. Left out on a version that went before it was kept, which reads the job as it is.
@@ -393,6 +398,42 @@ export interface Quote {
    */
   stands?: { for: string; at: string; by: string | null } | null
 }
+
+/** Where a screen is in a venue's plan (ADR 0325), in metres and degrees: its middle, x to the audience's right and z towards them, and its bottom edge off the floor. */
+const metre = z.number().min(-5000).max(5000)
+export const screenAt = z.object({ x: metre, z: metre, up: metre, turn: z.number().min(-360).max(360) })
+export type ScreenAt = z.infer<typeof screenAt>
+/** The most screens a picture has in it. */
+export const MOST_PICTURED = 24
+/** The largest a quote's picture may be, as a file. */
+export const MAX_PICTURE_BYTES = 1024 * 1024
+
+/** What a quote's picture is of, as the app says it: the plan, the screens on the quote (`screensMark`) and where each is. */
+export const quotePictureOf = z.object({
+  plan: id,
+  mark: text(4000, 'The screens'),
+  places: z.array(screenAt).min(1).max(MOST_PICTURED),
+})
+/** A quote's picture as it's kept, with the venue the plan is of, its size in pixels and when it was put on. */
+export interface QuotePicture extends z.infer<typeof quotePictureOf> {
+  venueId: string
+  venue: string
+  width: number
+  height: number
+  at: string
+}
+
+/** The LED screens on a quote, by their mark: how many of each, and what each is built of. The same while they're the same screens, whatever their kit costs. */
+export const screensMark = (lines: readonly Pick<QuoteLine, 'qty' | 'screen'>[]): string =>
+  lines.flatMap((l) => (l.screen ? [`${l.qty}:${l.screen.panel}:${l.screen.cols}x${l.screen.rows}:${l.screen.stands}`] : [])).join('|')
+
+/** Whether a quote's picture is still of its screens, in the venue it's for: one that isn't is never shown to the client. */
+export const pictureStands = (q: Pick<Quote, 'picture' | 'lines'>, venueId: string | undefined): boolean =>
+  !!q.picture && q.picture.mark === screensMark(q.lines) && q.picture.venueId === venueId
+
+/** What's said with the picture wherever the client sees it. */
+export const pictureHeading = (p: Pick<QuotePicture, 'places' | 'venue'>) => `${p.places.length === 1 ? 'The LED screen' : 'The LED screens'} in ${p.venue}`
+export const PICTURE_WORDS = 'Drawn from a plan of the venue, as a guide. The final position is agreed with you and the venue.'
 
 /** What a quote shows the client of its lines (ADR 0295), least first. */
 export const CLIENT_SHOWS = ['totals', 'lines', 'prices'] as const

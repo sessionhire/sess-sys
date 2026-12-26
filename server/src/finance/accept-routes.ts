@@ -11,6 +11,7 @@ import { renderAcceptClosed, renderAcceptPage, type AcceptPage, type Standing } 
 import { jobAgain } from './hold.ts'
 import { fileNameFor, sheetFor } from './quote-email.ts'
 import { quotePdf } from './quote-pdf.ts'
+import { sendPicture } from './picture-routes.ts'
 import { getQuote, getQuoteSettings, quoteByToken, quotesOf } from './store.ts'
 
 /**
@@ -91,6 +92,14 @@ export function registerAcceptRoutes(app: FastifyInstance, db: Db, { onChange, n
       .type('application/pdf')
       .header('content-disposition', `inline; filename="${plain}"; filename*=UTF-8''${encodeURIComponent(name)}`)
       .send(await quotePdf({ ...sheet, ...(await logoOrNot()) }))
+  })
+
+  /** The picture of its screens in the venue (ADR 0325), for the page: as long as the page would show it. */
+  app.get('/q/:token/picture', async (req: Req, reply) => {
+    const found = await opened(req)
+    const picture = 'quote' in found && found.quote.status !== 'draft' ? (await sheetFor(db.reads, found.quote, irishToday(now()))).picture : undefined
+    if (!picture) return noStore(reply).code(404).type('text/plain').send('There is no picture here.')
+    return sendPicture(reply, picture).header('x-robots-tag', 'noindex')
   })
 
   app.post<{ Params: { token: string }; Body: URLSearchParams }>('/q/:token', { config: { rateLimit: SIGN_IN_LIMIT } }, async (req, reply) => {

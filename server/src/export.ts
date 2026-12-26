@@ -36,6 +36,7 @@ const SECRET_COLUMNS: Record<string, string[]> = { people: ['link_token'], quote
 /** Not secret, but no use in a spreadsheet and far too big for one: the PDF that went with each emailed quote (ADR 0101). The backups keep it. */
 SECRET_COLUMNS.quote_emails = ['pdf_base64']
 SECRET_COLUMNS.damage_emails = ['pdf_base64']
+SECRET_COLUMNS.quote_pictures = ['jpeg_base64']
 const SECRET_FIELDS: Record<string, string[]> = { person: ['linkToken'], quote: ['acceptToken'] }
 
 type Row = Record<string, unknown>
@@ -324,6 +325,8 @@ const ABOUT: Record<string, string> = {
   quotes:
     "Each job's quotes, a row for each version: its lines (what, how many, days charged, the price for a day in cents and the VAT rate), the discount, the notes for the client, how many days its prices hold and any deposit, when it was sent and the quote number it was given then, the client's answer, with the name typed when they accepted it online and when, and the invoice and payment the office recorded for it. With each is the job it was for: its days, the venue, the client and a contact's name, and how hired kit gets there; and when the office said a version stands though the job has moved since, and who. The key in each quote's link for the client is left out.",
   quote_settings: "What every printed quote says: the number the next quote gets, the company's terms and its bank details; and whether quotes can be emailed to clients from the operations mailbox, and accepted by them online; and the share of a day rate travel and warehouse days are paid and charged at.",
+  quote_pictures:
+    "The picture on a quote of its LED screens in the venue's 3D plan: which plan and venue, which screens, where each stands or hangs in metres, and when it was put on. The picture itself is left out of this file; it's on the quote.",
   quote_emails:
     "Each quote emailed to a client from the operations mailbox: which quote, its version and number as sent, when, by whom, from and to which addresses, the subject and the message. The PDF that went is left out of this file; the app's own copy is on the quote's page.",
   role_prices: "What each crew role starts with: its price for a day to the client and the day rate its crew are asked for at, both in cents, the grade it needs (2 Junior to 5 Lead), its department and the certificates its crew need, and by_grade, the price and day rate of any grade that has its own. Each is empty until set. A role with no price is quoted at the rate its crew were booked at.",

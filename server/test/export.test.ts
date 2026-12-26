@@ -180,6 +180,7 @@ describe('download everything', () => {
       'push_keys',
       'push_sent',
       'quote_emails',
+      'quote_pictures',
       'quote_settings',
       'quotes',
       'rack_slots',

@@ -105,6 +105,8 @@ import { ProductSheet } from '../stock/ProductSheet.tsx'
 import { NewProductSheet } from '../stock/NewProductSheet.tsx'
 import type { ScreenDraft } from './ScreenBuilder.tsx'
 import { ScreenSheet } from './ScreenSheet.tsx'
+import { ScreenRoomSheet } from './ScreenRoomSheet.tsx'
+import { DraftPicture } from './QuotePicture.tsx'
 import type { ScreenSet } from './screenLines.ts'
 import { SendQuote } from './QuoteEmail.tsx'
 import { setDraftSend, takeAskToSend, useQuoteMode, type QuoteAdd, type QuoteMode } from './quoteSend.ts'
@@ -314,6 +316,8 @@ export function Draft({ q, view, job, onPrint }: { q: QuoteView; view: View; job
   const [made, setMade] = useState<{ id: string; count?: number }>()
   // The LED screen builder open in its sheet (ADR 0207): for a new screen, or the one whose line this is.
   const [screening, setScreening] = useState<{ was?: string; count?: number }>()
+  // The quote's LED screens in the venue's 3D plan (ADR 0325), and the line they were asked for from.
+  const [placing, setPlacing] = useState<{ line?: string }>()
   // What was typed of a new screen when the sheet was last shut without adding it, opened on again while this quote is open.
   const keptScreen = useRef<ScreenDraft | undefined>(undefined)
   // The screen just put on the quote, or changed there: the page goes to its line and says what was done.
@@ -1265,6 +1269,11 @@ export function Draft({ q, view, job, onPrint }: { q: QuoteView; view: View; job
       return (
         <div key={l.id} className="quote-line-row">
           <ScreenRow l={l} n={n} total={underDone.every(Boolean) ? underDone.reduce((t, u) => t + lineCents(u!), 0) : undefined} onOpen={() => setScreening({ was: l.id })} />
+          {job.venue && (
+            <button type="button" className="link quiet screen-in-venue" onClick={() => setPlacing({ line: l.id })} aria-haspopup="dialog" aria-label={`See ${l.what} in the venue`}>
+              See it in the venue
+            </button>
+          )}
         </div>
       )
     const setTotal = done && under.length && underDone.every(Boolean) ? lineCents(done) + underDone.reduce((t, u) => t + lineCents(u!), 0) : undefined
@@ -1557,6 +1566,7 @@ export function Draft({ q, view, job, onPrint }: { q: QuoteView; view: View; job
                 <p className="notes">{q.notes}</p>
               </div>
             )}
+            <DraftPicture q={q} job={job} view={view} onOpen={() => setPlacing({})} />
             <p className="hint">The PDF, the printed page and the client's link show the same, on your letterhead, with your terms and how to pay.</p>
           </div>
         )}
@@ -2170,6 +2180,7 @@ export function Draft({ q, view, job, onPrint }: { q: QuoteView; view: View; job
         onClose={() => setScreening(undefined)}
       />
     )}
+    {placing && <ScreenRoomSheet q={q} job={job} view={view} lines={lines} line={placing.line} onClose={() => setPlacing(undefined)} />}
     </>
   )
 }

@@ -3,6 +3,12 @@
 Newest first. Each entry says what changed, what was checked, and what is
 waiting on someone.
 
+## 26 December 2026: a quote's LED screen in the venue
+
+An LED screen on a draft can be stood in the venue's 3D plan, checked for fit, and its picture put on the quote for the client
+([ADR 0325](adr/0325-a-quotes-led-screen-in-the-venue.md)). Checked in a browser at a phone's and a desk's size with a made-up hall.
+**Waiting on:** a 3D plan on a real venue to try it with.
+
 ## 25 December 2026: freelancers by name in Admin › Use
 
 Directors see which freelancers open their own page, in the last hour and over the days looked back on

@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto'
 import { Resolver } from 'node:dns/promises'
-import { acceptPath, likelyAddress, depositCents, irishToday, letterDay, money, newId, OFFICE_SETTING_ID, printedJob, quoteTotals, spanLabel, validUntil, type Quote, type QuoteEmail, type QuoteEmailPrefill, type QuoteEmailSend, type QuoteAddressCheck, type QuoteSendState, type QuoteSettings, type StaffUser } from '@sh/shared'
+import { acceptPath, likelyAddress, depositCents, irishToday, letterDay, money, newId, OFFICE_SETTING_ID, pictureStands, printedJob, quoteTotals, spanLabel, validUntil, type Quote, type QuoteEmail, type QuoteEmailPrefill, type QuoteEmailSend, type QuoteAddressCheck, type QuoteSendState, type QuoteSettings, type StaffUser } from '@sh/shared'
 import { GoogleError } from '../calendar/google.ts'
 import { applyMutation, type From } from '../commands.ts'
 import { numberIt } from './handlers.ts'
@@ -13,7 +13,7 @@ import { getClient, getProject } from '../projects/store.ts'
 import { quotePdf, type Sheet } from './quote-pdf.ts'
 import { EMAIL_PICTURE_TYPES, LOGO_CID, pictureSize, quoteEmailHtml } from './quote-email-html.ts'
 import { keepJob, quotedJobNow } from './quoted.ts'
-import { getQuote, getQuoteEmail, getQuoteEmailByKey, getQuoteSettings, highestNumber, quotesOf } from './store.ts'
+import { getQuote, getQuoteEmail, getQuoteEmailByKey, getQuotePicture, getQuoteSettings, highestNumber, quotesOf } from './store.ts'
 
 /**
  * Sending a quote to the client by email (ADR 0101), from the operations
@@ -68,8 +68,11 @@ export async function sheetFor(q: Queryable, quote: Quote, today: string): Promi
     getSetting(q, OFFICE_SETTING_ID),
     getQuoteSettings(q),
   ])
+  // The picture of its screens in the venue (ADR 0325), only while it's of them there.
+  const picture = pictureStands(quote, job?.venue?.id) ? await getQuotePicture(q, quote.id) : undefined
   return {
     q: quote,
+    ...(picture ? { picture } : {}),
     totals: quoteTotals(quote),
     job: job ? printedJob(job) : { name: 'Job', span: undefined, venue: undefined, client: undefined },
     office,
