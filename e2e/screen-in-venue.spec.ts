@@ -1,4 +1,5 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
+import { swipe } from './finger.ts'
 
 /**
  * A quote's LED screen in the venue's 3D plan (ADR 0326), end to end: from the screen's line on a draft, the office sees it
@@ -140,6 +141,21 @@ for (const at of [
       await page.mouse.move(x + 60, y, { steps: 6 })
       await page.mouse.up()
       await expect(across).not.toHaveValue('0')
+      expect(Number(await across.inputValue())).toBeGreaterThan(0)
+      await across.fill('0')
+    } else {
+      // On a phone that's on the whole screen: a swipe over the page's own leaves it where it is (ADR 0331).
+      const drawn = sheet.getByRole('img', { name: /^1 LED screen in / })
+      await drawn.scrollIntoViewIfNeeded()
+      await swipe(page, drawn, [0.5, 0.5], [0.7, 0.4])
+      await expect(across).toHaveValue('0')
+      await sheet.getByRole('button', { name: 'Open full screen' }).click()
+      const whole = page.getByRole('dialog', { name: `1 LED screen in ${NAME}` })
+      await expect(whole.getByText('It fits, going by the plan.')).toBeVisible()
+      await shot(page, `${at.name}-whole`)
+      await swipe(page, drawn, [0.5, 0.5], [0.65, 0.5])
+      await whole.getByRole('button', { name: 'Close' }).click()
+      await expect(whole).toHaveCount(0)
       expect(Number(await across.inputValue())).toBeGreaterThan(0)
       await across.fill('0')
     }

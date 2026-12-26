@@ -3,6 +3,12 @@
 Newest first. Each entry says what changed, what was checked, and what is
 waiting on someone.
 
+## 26 December 2026: moving a venue's 3D plan on a phone
+
+On a phone a drag moved the plan and scrolled the page at once. It's now still on the page and moved on the whole screen
+([ADR 0331](adr/0331-a-3d-plan-is-moved-on-the-whole-screen-on-a-phone.md)). Checked in a browser with touch at a phone's size.
+**Waiting on:** Colly trying it on the iPhone with the same drawing.
+
 ## 26 December 2026: crew see the venue in 3D
 
 A call sheet has "See it in 3D" under Where: the building to turn, with its rigging points, load limits, power, doors and load-in marked on it

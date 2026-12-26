@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { settledAt, swipe } from './finger.ts'
 
 /**
  * Marks on a venue's 3D plan (ADR 0325), end to end: a rigging point put
@@ -125,6 +126,36 @@ for (const [device, viewport] of [['phone', { width: 390, height: 844 }], ['desk
     // The route starts at the door, and its name isn't under the door's.
     for (const pin of ['D1', 'L1']) await expect(scene.locator('.venue-pin', { hasText: pin })).toBeVisible()
     await shot(page, `${device}-2-marked`)
+
+    // On a phone it's moved on the whole screen, where a tap still says where a mark goes (ADR 0331).
+    if (device === 'phone') {
+      const whole = docs.getByRole('dialog', { name: NAME })
+      const p1 = docs.locator('.venue-pin', { hasText: 'P1' })
+      const where = () => p1.evaluate((p) => p.style.transform)
+      await scene.scrollIntoViewIfNeeded()
+      const [top, still] = [await settledAt(page), await where()]
+      await swipe(page, scene, [0.5, 0.8], [0.6, 0.2])
+      expect(await settledAt(page)).toBeGreaterThan(top + 50)
+      expect(await where()).toBe(still)
+      await scene.tap({ position: { x: 100, y: 60 } })
+      await expect(whole).toBeVisible()
+      const at = await settledAt(page)
+      const before = await where()
+      await swipe(page, scene, [0.5, 0.5], [0.5, 0.7])
+      expect(await where()).not.toBe(before)
+      expect(await settledAt(page)).toBe(at)
+      if (process.env.MARK_SHOTS) await page.screenshot({ path: `${process.env.MARK_SHOTS}/${device}-5-whole.png` })
+      await whole.getByRole('button', { name: 'Close' }).click()
+      await expect(whole).toHaveCount(0)
+
+      await docs.getByRole('button', { name: 'Add a door' }).click()
+      await docs.getByRole('button', { name: 'Open full screen' }).click()
+      await expect(whole.getByText('Tap where it goes, then Close.')).toBeVisible()
+      await press(0.5, 0.5)
+      await whole.getByRole('button', { name: 'Close' }).click()
+      await expect.poll(async () => Math.abs(Number((await right.inputValue()) || 99))).toBeLessThan(0.5)
+      await docs.getByRole('form', { name: 'Add a door' }).getByRole('button', { name: 'Cancel' }).click()
+    }
 
     // Changed: the exact place typed for R2 is still there.
     await marked.getByRole('button', { name: 'Change R2' }).click()
