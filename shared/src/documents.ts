@@ -97,10 +97,10 @@ export function fileTypeOf(head: Uint8Array): { type: FileType } | { refused: st
 }
 
 /** "PDF, 240 KB". */
-export function fileLabel(f: { type: FileType; bytes: number }): string {
-  const size = f.bytes < 1024 * 1024 ? `${Math.max(1, Math.round(f.bytes / 1024))} KB` : `${(f.bytes / 1024 / 1024).toFixed(1)} MB`
-  return `${FILE_TYPES[f.type].label}, ${size}`
-}
+export const fileLabel = (f: { type: FileType; bytes: number }): string => `${FILE_TYPES[f.type].label}, ${fileSize(f.bytes)}`
+
+/** "340 KB", "8.2 MB". */
+export const fileSize = (bytes: number) => (bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`)
 
 /** The file's name when it's downloaded: "Pádraig Kenny - IPAF card.pdf", with nothing a file name can't hold. */
 export function documentFileName(personName: string, title: string, type: FileType): string {

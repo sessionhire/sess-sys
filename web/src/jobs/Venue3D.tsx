@@ -1,16 +1,15 @@
 import { onFloor, type OnFloor, type VenueMarkView } from '@sh/shared'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import * as THREE from 'three'
-import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
+import type * as THREE from 'three'
 import { Refusal, useAct } from '../act.tsx'
 import { glideTo } from '../glide.ts'
 import { keepFile } from '../files.ts'
-import { drawModel, drawPlan, readModel, sizeOf } from '../venue/draw'
-import { unpackVenue } from '../venue/file'
+import { sizeOf } from '../venue/draw'
 import { mvrOf, objectsIn } from '../venue/mvr'
 import type { VenueDef } from '../venue/types'
 import { VenueMarks, type MarkDraft } from './VenueMarks.tsx'
 import { drawMarks, floorAt } from './venueMarks3d.ts'
+import { drawVenue, letGo, LOOKS, reach, sizeInWords, stageIn, type Look, type Stage } from './venueStage.ts'
 
 /**
  * A venue's building in 3D (ADR 0311), loaded only when someone asks to see
@@ -22,38 +21,11 @@ import { drawMarks, floorAt } from './venueMarks3d.ts'
  * it, and put there by a tap; the drawing itself isn't changed here.
  */
 
-type Look = 'angle' | 'above' | 'audience'
-const LOOKS: [Look, string][] = [
-  ['angle', 'At an angle'],
-  ['above', 'From above'],
-  ['audience', 'From the audience'],
-]
-
-/** Walls are seen through, so what's inside is seen from any side. */
-const WALLS = 0.45
-
-const metres = (n: number) => `${n >= 10 ? Math.round(n) : Math.round(n * 10) / 10} m`
-
-/** Everything drawn, let go of: the graphics card keeps it until told. */
-function letGo(drawn: THREE.Object3D) {
-  drawn.traverse((o) => {
-    if (!(o instanceof THREE.Mesh || o instanceof THREE.LineSegments)) return
-    o.geometry.dispose()
-    for (const m of [o.material].flat() as THREE.MeshStandardMaterial[]) {
-      m.map?.dispose()
-      m.dispose()
-    }
-  })
-}
-
-/** Half as far across as the building is, and never nothing. */
-const reach = (drawn: THREE.Object3D) => Math.max(new THREE.Box3().setFromObject(drawn).getBoundingSphere(new THREE.Sphere()).radius, 1)
-
-/** `text` is the venue file as it's kept; `name` the venue's; `planId` the document it is, whose marks these are. */
-export default function Venue3D({ text, name, planId, marks, mayMark }: { text: string; name: string; planId: string; marks: readonly VenueMarkView[]; mayMark: boolean }) {
+/** `text` is the venue file as it's kept; `name` the venue's; `planId` the document it is, whose marks these are; `lookOnly` for crew, who don't keep plans right or take them elsewhere. */
+export default function Venue3D({ text, name, planId, marks, mayMark, lookOnly }: { text: string; name: string; planId: string; marks: readonly VenueMarkView[]; mayMark: boolean; lookOnly: boolean }) {
   const box = useRef<HTMLDivElement>(null)
   const over = useRef<HTMLDivElement>(null)
-  const stage = useRef<{ scene: THREE.Scene; camera: THREE.PerspectiveCamera; controls: OrbitControls; render: () => void; after?: (() => void) | undefined }>(undefined)
+  const stage = useRef<Stage>(undefined)
   const tapped = useRef<((at: OnFloor) => void) | undefined>(undefined)
   const [draft, setDraft] = useState<MarkDraft>()
   const [def, setDef] = useState<VenueDef>()
@@ -69,10 +41,10 @@ export default function Venue3D({ text, name, planId, marks, mayMark }: { text: 
     let mine: THREE.Group | undefined
     void (async () => {
       try {
-        const { def, geometry } = unpackVenue(JSON.parse(text))
-        mine = geometry.kind === 'plan' ? drawPlan(def, geometry.layers, WALLS) : drawModel(def, await readModel(geometry.glb), WALLS)
+        const read = await drawVenue(JSON.parse(text))
+        mine = read.drawn
         if (live) {
-          setDef(def)
+          setDef(read.def)
           setDrawn(mine)
         } else letGo(mine)
       } catch (err) {
@@ -89,39 +61,14 @@ export default function Venue3D({ text, name, planId, marks, mayMark }: { text: 
   useEffect(() => {
     const el = box.current
     if (!el || !drawn) return
-    let renderer: THREE.WebGLRenderer
+    let t: Stage
     try {
-      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true })
+      t = stageIn(el, drawn)
     } catch {
-      setWrong("This browser can't draw in 3D. Save the file and open it in Pixel Map Maker or Throw Calc on another machine.")
+      setWrong(`This browser can't draw in 3D. ${lookOnly ? 'Try on another phone or computer.' : 'Save the file and open it in Pixel Map Maker or Throw Calc on another machine.'}`)
       return
     }
-    renderer.setPixelRatio(Math.min(devicePixelRatio, 2))
-    el.appendChild(renderer.domElement)
-    const scene = new THREE.Scene()
-    scene.add(new THREE.HemisphereLight(0xffffff, 0x666666, 2.2), drawn)
-    const sun = new THREE.DirectionalLight(0xffffff, 1.6)
-    sun.position.set(0.5, 1, 0.8)
-    scene.add(sun)
-    const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 10_000)
-    const controls = new OrbitControls(camera, renderer.domElement)
-    controls.enableDamping = false
-    // As the rack in 3D (Rack3D.tsx): on a phone a swipe up or down scrolls the page, a sideways drag turns it and two fingers zoom.
-    if (matchMedia('(pointer: coarse)').matches) renderer.domElement.style.touchAction = 'pan-y'
-    const render = () => {
-      renderer.render(scene, camera)
-      stage.current?.after?.()
-    }
-    controls.addEventListener('change', render)
-    const watch = new ResizeObserver(() => {
-      const [w, h] = [el.clientWidth, el.clientHeight]
-      if (!w || !h) return
-      renderer.setSize(w, h, false)
-      camera.aspect = w / h
-      camera.updateProjectionMatrix()
-      render()
-    })
-    watch.observe(el)
+    const { camera, canvas } = t
     // A tap or a click where it began, not the end of a turn, is a place on the floor for whatever is being marked.
     let from: [number, number] | undefined
     const radius = reach(drawn)
@@ -130,42 +77,20 @@ export default function Venue3D({ text, name, planId, marks, mayMark }: { text: 
     }
     const click = (e: MouseEvent) => {
       if (!tapped.current || !from || Math.hypot(e.clientX - from[0], e.clientY - from[1]) > 6) return
-      const at = floorAt(camera, renderer.domElement, e.clientX, e.clientY, radius)
+      const at = floorAt(camera, canvas, e.clientX, e.clientY, radius)
       if (at) tapped.current({ right: at[0], toward: at[1] })
     }
-    renderer.domElement.addEventListener('pointerdown', down)
-    renderer.domElement.addEventListener('click', click)
-    stage.current = { scene, camera, controls, render }
+    canvas.addEventListener('pointerdown', down)
+    canvas.addEventListener('click', click)
+    stage.current = t
     return () => {
-      watch.disconnect()
-      controls.dispose()
-      scene.remove(drawn)
-      renderer.dispose()
-      renderer.domElement.remove()
+      t.close()
       stage.current = undefined
     }
-  }, [drawn])
+  }, [drawn, lookOnly])
 
-  // One of the looks, far enough back for all of it.
-  useEffect(() => {
-    const t = stage.current
-    const el = box.current
-    if (!t || !el || !drawn) return
-    const around = new THREE.Box3().setFromObject(drawn).getBoundingSphere(new THREE.Sphere())
-    const radius = Math.max(around.radius, 1)
-    const up = THREE.MathUtils.degToRad(t.camera.fov)
-    const across = 2 * Math.atan(Math.tan(up / 2) * (el.clientWidth / Math.max(1, el.clientHeight)))
-    const far = radius / Math.sin(Math.min(up, across) / 2)
-    const from: Record<Look, [number, number, number]> = { angle: [0.5, 0.55, 0.7], above: [0, 1, 0.001], audience: [0, 0.12, 1] }
-    t.camera.near = far / 1000
-    t.camera.far = far * 10
-    t.camera.updateProjectionMatrix()
-    t.controls.target.copy(around.center)
-    t.controls.maxDistance = far * 3
-    t.camera.position.set(...from[look]).normalize().multiplyScalar(far).add(around.center)
-    t.controls.update()
-    t.render()
-  }, [look, drawn])
+  // One of the looks.
+  useEffect(() => stage.current?.look(look), [look, drawn])
 
   // What's marked on it, with the one being put on as it stands now.
   useEffect(() => {
@@ -199,8 +124,7 @@ export default function Venue3D({ text, name, planId, marks, mayMark }: { text: 
 
   if (wrong) return <Refusal error={wrong} />
   if (!drawn || !size || !def) return <p className="hint">Drawing it in 3D…</p>
-  const [wide, high, deep] = size
-  const measured = `${metres(wide)} wide, ${metres(deep)} deep${high > 0.05 ? `, ${metres(high)} high` : ''}`
+  const measured = sizeInWords(size)
   const mvr = () => run(async () => keepFile(new File([mvrOf(name, crypto.randomUUID(), objectsIn(drawn)) as BlobPart], `${name.replace(/[\\/:*?"<>|]+/g, ' ')}.mvr`, { type: 'application/octet-stream' })))
   return (
     <div className="venue-3d">
@@ -215,12 +139,18 @@ export default function Venue3D({ text, name, planId, marks, mayMark }: { text: 
         <div ref={over} className="venue-pins" aria-hidden="true" />
       </div>
       <VenueMarks planId={planId} settings={def} marks={marks} mayMark={mayMark} tapped={tapped} onDraft={setDraft} />
-      <p className="hint">{measured}. If that's the wrong size, or it's on its side, save the file, put it right in Pixel Map Maker or Throw Calc, and put the new one here.</p>
-      <div className="actions">
-        <button type="button" onClick={() => void mvr()}>
-          Save as MVR, for Light
-        </button>
-      </div>
+      {lookOnly ? (
+        <p className="hint">{measured}, going by the plan. It's a guide, not a survey.</p>
+      ) : (
+        <>
+          <p className="hint">{measured}. If that's the wrong size, or it's on its side, save the file, put it right in Pixel Map Maker or Throw Calc, and put the new one here.</p>
+          <div className="actions">
+            <button type="button" onClick={() => void mvr()}>
+              Save as MVR, for Light
+            </button>
+          </div>
+        </>
+      )}
       <Refusal error={error} />
     </div>
   )

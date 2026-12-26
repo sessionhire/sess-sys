@@ -1,4 +1,4 @@
-import { LOGO_SVG, nameWithLength, phoneShown, callSheet, sheetDocuments, fileLabel, linkLabel, HOLDING, irishToday, jobOnHold, lateDayWord, lateLine, roadTimes, vanLine, vehicleName, type CallSheet, type OfficeDetails, type SheetKitLine, type SheetPerson } from '@sh/shared'
+import { LOGO_SVG, nameWithLength, phoneShown, callSheet, sheetDocuments, fileLabel, fileSize, linkLabel, HOLDING, irishToday, jobOnHold, lateDayWord, lateLine, roadTimes, vanLine, vehicleName, type CallSheet, type OfficeDetails, type SheetDocument, type SheetKitLine, type SheetPerson } from '@sh/shared'
 import type { Queryable } from '../db.ts'
 import { getClient, getPhase, getProject, getVenue } from '../projects/store.ts'
 import { lateOnOffers } from './late.ts'
@@ -94,8 +94,15 @@ const tel = (phone: string) => `<a href="tel:${h(phone.replace(/[^\d+]/g, ''))}"
 const venueContactHtml = (c: { name: string; role: string; phone: string | null }) =>
   `At the venue, ask for <b>${h(c.name)}</b>${c.role ? ` (${h(c.role)})` : ''}${c.phone ? ` on ${tel(c.phone)}` : ''}.`
 
+/** The way to the venue in 3D (ADR 0330), its size said as it's a lot to fetch on a phone's data. */
+const plan3d = (d: SheetDocument, base: string, callId: string) =>
+  `<li><a class="sheet-link" href="${h(base)}/sheet/${encodeURIComponent(callId)}/venue/${encodeURIComponent(d.id)}">${d.title === '3D plan' ? 'See it in 3D' : `See it in 3D: ${h(d.title)}`} ›</a><small>The building to turn and look round, with what's marked on it${d.file ? ` · ${fileSize(d.file.bytes)}` : ''}</small></li>`
+
 export function renderSheet(s: CallSheet, base: string, office: OfficeDetails | null | undefined, callId: string, screens = 0): string {
   const mine = s.calls.filter((c) => c.crew.some((p) => p.me))
+  // The venue's 3D plans are under Where, with its map (ADR 0330); the rest are its documents.
+  const plans = s.documents?.filter((d) => d.file?.type === 'venue') ?? []
+  const documents = s.documents?.filter((d) => d.file?.type !== 'venue') ?? []
   return `<!doctype html>
 <html lang="en-IE">
 <head>
@@ -149,7 +156,7 @@ ${STATUS_BAR}
   ${
     s.venue
       ? `<section><h2>Where</h2><p><b>${h(s.venue.name)}</b>${s.venue.address ? `<br>${lines(s.venue.address)}` : ''}</p>
-    <p><a class="map" href="${h(s.venue.map)}">Open the map</a></p>${s.venue.notes ? `<p class="details">${lines(s.venue.notes)}</p>` : ''}${
+    <p><a class="map" href="${h(s.venue.map)}">Open the map</a></p>${plans.length ? `<ul class="docs">${plans.map((d) => plan3d(d, base, callId)).join('')}</ul>` : ''}${s.venue.notes ? `<p class="details">${lines(s.venue.notes)}</p>` : ''}${
       s.venue.contact ? `<p>${venueContactHtml(s.venue.contact)}</p>` : ''
     }</section>`
       : ''
@@ -163,8 +170,8 @@ ${STATUS_BAR}
   ${
     // Under the notes, as the stage plot or run sheet is what they read them against (ADR 0196). A file opens through
     // this link, so it's theirs alone to open; a link alone opens where it's shared.
-    s.documents?.length
-      ? `<section id="documents"><h2>Documents</h2><ul class="docs">${s.documents
+    documents.length
+      ? `<section id="documents"><h2>Documents</h2><ul class="docs">${documents
           .map((d) => {
             const href = d.file ? `${h(base)}/sheet/${encodeURIComponent(callId)}/documents/${encodeURIComponent(d.id)}` : h(d.link ?? '')
             const about = [d.kind, d.of === 'venue' ? 'from the venue' : '', d.file ? fileLabel(d.file) : d.link ? linkLabel(d.link) : 'a link'].filter(Boolean).join(' · ')

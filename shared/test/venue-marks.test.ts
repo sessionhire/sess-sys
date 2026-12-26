@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { commandSchemas } from '../src/commands.ts'
-import { READS_EVERYTHING, readsVenueMarks } from '../src/reading.ts'
+import { READS_EVERYTHING, readsVenueMarksOf } from '../src/reading.ts'
 import { venueMarksView } from '../src/sync/venue-marks-view.ts'
 import { drawingOf, loadWords, markFacts, marksInWords, nextMarkName, onFloor, onPlan, type PlanSettings, type VenueMark } from '../src/venue-marks.ts'
 
@@ -87,7 +87,8 @@ describe('on a device', () => {
   })
 
   it("isn't sent to staff crew or freelancers, who aren't sent the plan", () => {
-    expect(readsVenueMarks(READS_EVERYTHING)).toBe(true)
-    expect(readsVenueMarks({ ...READS_EVERYTHING, clientDocuments: false })).toBe(false)
+    expect(readsVenueMarksOf(READS_EVERYTHING, { crew: false })).toBe(true)
+    expect(readsVenueMarksOf({ ...READS_EVERYTHING, clientDocuments: false }, { crew: false })).toBe(false)
+    expect(readsVenueMarksOf({ ...READS_EVERYTHING, clientDocuments: false }, { crew: true })).toBe(true)
   })
 })

@@ -37,7 +37,10 @@ import { linkSend, officeFile, type Who } from './actions.ts'
 import { FileGone, FileLocked, NotKept, type DocumentFiles } from './files.ts'
 import { NotAForm, readForm } from './form.ts'
 import { renderNoFile } from './page.ts'
-import { sheetFor } from '../crew/sheet.ts'
+import { renderNoSheet, sheetFor } from '../crew/sheet.ts'
+import { renderVenuePlan, VENUE_PAGE_POLICY } from '../crew/venue-page.ts'
+import { crewPlan, planForCrew } from './crew-plan.ts'
+import { marksOf } from './venue-marks.ts'
 import { fileKeyOf, getDocument } from './store.ts'
 import { attachmentFile, attachmentFileKeyOf, getAttachment, ownerName } from './attachments.ts'
 import { certificateItemName, getItemCertificate, itemCertificateFile, itemCertificateFileKeyOf } from '../stock/certificates.ts'
@@ -180,12 +183,16 @@ export function registerDocumentRoutes(app: FastifyInstance, { db, files, onChan
       const doc = await getAttachment(db, req.params.id)
       if (!doc) return reply.code(404).send({ error: 'That document is no longer there.' })
       // A client's is for roles with jobs or money, as the feed sends it (audit, 20 October 2026, finding 39); a venue's for everyone.
-      if (!readsAttachmentOf(await readingOf(db.reads, req.role, req.reader ?? {}), doc)) return reply.code(403).send({ error: CLIENT_DOCUMENTS_REFUSAL })
+      const reading = await readingOf(db.reads, req.role, req.reader ?? {})
+      if (!readsAttachmentOf(reading, doc)) return reply.code(403).send({ error: CLIENT_DOCUMENTS_REFUSAL })
       const key = await attachmentFileKeyOf(db, doc.id)
       if (!key || !doc.file) return reply.code(404).send({ error: "There's no file for this document." })
       if (!files.on) return reply.code(409).send({ error: "The file is in the storage bucket, which isn't set up on this server." })
       try {
-        return sendFile(reply, await files.read(key), doc.file.type, documentFileName((await ownerName(db, doc.owner, doc.ownerId)) ?? '', doc.title, doc.file.type))
+        const kept = await files.read(key)
+        // Staff crew get a venue's 3D plan as it's drawn, as on a call sheet (ADR 0330).
+        const data = doc.file.type === 'venue' && !readsAttachmentOf(reading, { ...doc, crew: false }) ? Buffer.from(JSON.stringify(planForCrew(kept))) : kept
+        return sendFile(reply, data, doc.file.type, documentFileName((await ownerName(db, doc.owner, doc.ownerId)) ?? '', doc.title, doc.file.type))
       } catch (err) {
         if (err instanceof FileGone) return reply.code(404).send({ error: err.message })
         if (err instanceof FileLocked) return reply.code(409).send({ error: err.message })
@@ -325,7 +332,8 @@ export function registerDocumentRoutes(app: FastifyInstance, { db, files, onChan
       if (!person) return reply.code(404).type('text/html').send(renderGone())
       const base = ownPagePath(req, person.linkToken)
       const sheet = await sheetFor(db, person.id, req.params.call)
-      const shown = sheet?.documents?.find((d) => d.id === req.params.id && d.file)
+      // A 3D plan is drawn on a page of its own (below), not given as a file.
+      const shown = sheet?.documents?.find((d) => d.id === req.params.id && d.file && d.file.type !== 'venue')
       const doc = shown ? await getAttachment(db, shown.id) : undefined
       const key = doc ? await attachmentFileKeyOf(db, doc.id) : null
       if (!doc || !doc.file || !key) return reply.code(404).type('text/html').send(renderNoFile(base, "There's no file here: it isn't on your call sheet now, or it has gone."))
@@ -334,6 +342,42 @@ export function registerDocumentRoutes(app: FastifyInstance, { db, files, onChan
         return sendFile(reply, await files.read(key), doc.file.type, documentFileName((await ownerName(db, doc.owner, doc.ownerId)) ?? '', doc.title, doc.file.type))
       } catch (err) {
         if (err instanceof FileGone || err instanceof FileLocked) return reply.code(404).type('text/html').send(renderNoFile(base, "This file can't be opened just now. Ask the office for a copy."))
+        throw err
+      }
+    })
+
+    /** The 3D plan of a call sheet's venue, while it's on that person's sheet (ADR 0330). */
+    const planOnSheet = async (personId: string, callId: string, planId: string) => {
+      const sheet = await sheetFor(db, personId, callId)
+      const plan = sheet?.documents?.find((d) => d.id === planId && d.file?.type === 'venue')
+      return sheet && plan ? { sheet, plan } : undefined
+    }
+
+    // The venue in 3D for the crew (ADR 0330): the page, what's marked in words, and then what it draws, asked for by the page.
+    scope.get('/f/:token/sheet/:call/venue/:id', async (req: FastifyRequest<{ Params: { token: string; call: string; id: string } }>, reply) => {
+      noStore(reply)
+      const person = await personByToken(db, req.params.token)
+      if (!person) return reply.code(404).type('text/html').send(renderGone())
+      const base = ownPagePath(req, person.linkToken)
+      const on = await planOnSheet(person.id, req.params.call, req.params.id)
+      if (!on) return reply.code(404).type('text/html').send(renderNoSheet(base, 'call sheet', "There's no 3D plan here for you: you may not be booked on it any more, or the office has taken it off."))
+      return reply
+        .type('text/html')
+        .header('content-security-policy', VENUE_PAGE_POLICY)
+        .send(renderVenuePlan(on.sheet.venue?.name ?? 'The venue', on.plan, await marksOf(db, on.plan.id), base, req.params.call))
+    })
+    scope.get('/f/:token/sheet/:call/venue/:id/drawing', async (req: FastifyRequest<{ Params: { token: string; call: string; id: string } }>, reply) => {
+      noStore(reply)
+      const person = await personByToken(db, req.params.token)
+      const on = person && (await planOnSheet(person.id, req.params.call, req.params.id))
+      const key = on ? await attachmentFileKeyOf(db, on.plan.id) : null
+      if (!on || !key) return reply.code(404).send({ error: "There's no 3D plan here for you: you may not be booked on it any more, or the office has taken it off." })
+      const cannot = "The 3D drawing can't be opened just now. Ask the office about it."
+      if (!files.on) return reply.code(409).send({ error: cannot })
+      try {
+        return reply.send(crewPlan(await files.read(key), await marksOf(db, on.plan.id)))
+      } catch (err) {
+        if (err instanceof FileGone || err instanceof FileLocked) return reply.code(409).send({ error: cannot })
         throw err
       }
     })

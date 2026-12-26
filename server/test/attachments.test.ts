@@ -149,6 +149,26 @@ describe('documents on venues and clients', () => {
     expect(await files()).toHaveLength(1)
   })
 
+  it("gives staff crew a venue's 3D plan as it's drawn, and only one that's for them (ADR 0330)", async () => {
+    // Proves: a plan that's the office's own is refused to staff crew; one for the crew comes without the layers the office has hidden or the name of the drawing it's from; the office still gets the file whole.
+    const { app, db, colly, upload, open } = await office()
+    const sean = await staff(app, db, 'Sean Walsh', IPHONE, 'phonebeef')
+    for (const [id, name, role] of [['colly', 'Colly Hewson', 'director'], ['sean', 'Sean Walsh', 'crew']] as const)
+      expect(await colly.send('person.upsert', { id, name, kind: 'staff', email: `${id}@sessionhire.com`, phone: '+353871234567', skills: [], dayRateCents: null, notes: '' }), role).toMatchObject({ status: 'applied' })
+    expect(await colly.send('person.role', { id: 'colly', role: 'director' })).toMatchObject({ status: 'applied' })
+    expect(await colly.send('person.role', { id: 'sean', role: 'crew' })).toMatchObject({ status: 'applied' })
+    const layers = [{ name: 'WALLS', use: 'walls' }, { name: 'ALARMS', use: 'hidden' }]
+    const PLAN = Buffer.from(JSON.stringify({ format: 'letissier/venue', version: 1, venue: { id: 'a', name: 'The Heritage', kind: 'plan', fileName: 'heritage-final.dwg', layers }, plan: layers.map((l) => ({ name: l.name, lines: [] })) }))
+    expect((await upload('p1', { kind: 'plan-3d', title: '3D plan', crew: '0' }, PLAN)).statusCode).toBe(200)
+    expect((await open('p1', sean.cookies)).statusCode).toBe(403)
+    expect(await colly.send('attachment.save', { id: 'p1', owner: 'venue', ownerId: 'heritage', kind: 'plan-3d', title: '3D plan', link: null, crew: true })).toMatchObject({ status: 'applied' })
+    const seen = await open('p1', sean.cookies)
+    expect(seen.statusCode).toBe(200)
+    expect(seen.json().plan).toEqual([{ name: 'WALLS', lines: [] }])
+    expect(seen.body).not.toMatch(/ALARMS|heritage-final/)
+    expect((await open('p1')).rawPayload.equals(PLAN)).toBe(true)
+  })
+
   it('counts their files as known, and starting fresh deletes them', async () => {
     // Proves: a venue's file is no stray in the daily count, and starting fresh puts it on the list so the folder ends empty.
     const { app, colly, upload, files } = await office()
