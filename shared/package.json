@@ -5,7 +5,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./led-screen": "./src/led-screen.ts",
-    "./led-wiring": "./src/led-wiring.ts"
+    "./led-wiring": "./src/led-wiring.ts",
+    "./screen-room": "./src/screen-room.ts"
   },
   "scripts": {
     "typecheck": "tsc -p .",

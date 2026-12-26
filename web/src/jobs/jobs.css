@@ -1070,6 +1070,9 @@ a.blk:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
   .quote-sheet .quote-totals .total dt { color: #fff; font-size: 10pt; font-weight: 600; }
   .quote-sheet .quote-totals .total dd { font: 800 17pt/1 var(--ds-font-display); }
   .quote-sheet .sheet-notes { break-inside: avoid; }
+  .quote-sheet .sheet-picture { break-inside: avoid; display: grid; gap: 4pt; }
+  .quote-sheet .sheet-picture img { display: block; width: 100%; height: auto; }
+  .quote-sheet .sheet-picture p { margin: 0; font-size: 7.6pt; }
   .quote-sheet .sheet-small { display: grid; grid-template-columns: 3fr 2fr; gap: 24pt; padding-top: 10pt; border-top: .75pt solid var(--sheet-rule); font-size: 7.6pt; line-height: 1.5; break-inside: avoid; }
   .quote-sheet .sheet-small:not(:has(> :nth-child(2))) { grid-template-columns: 1fr; }
   .quote-sheet .sheet-terms { color: var(--sheet-muted); }
@@ -1893,4 +1896,56 @@ dialog.screen-sheet .screen-answer > h3 { margin: 0; font-size: var(--text-pill)
 .venue-3d-scene { position: relative; height: clamp(320px, 62vh, 640px); border-radius: var(--radius-control); background: var(--bg); overflow: hidden; touch-action: none; cursor: grab; }
 .venue-3d-scene:active { cursor: grabbing; }
 .venue-3d-scene canvas { display: block; width: 100%; height: 100%; }
+.venue-3d-scene[data-marking] { cursor: crosshair; outline: 2px solid var(--accent); outline-offset: 2px; }
+/* What's marked on the plan (ADR 0325): a pin over each, its name the page's own text. The one being placed is the accent's, as anything picked is. */
+.venue-pins { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.venue-pin { position: absolute; inset: 0 auto auto 0; max-width: 12ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 var(--ds-space-1); border: 1px solid var(--ink); border-radius: var(--ds-space-1); background: var(--panel); color: var(--ink); font-size: var(--text-pill); font-weight: 700; line-height: var(--ds-text-label-leading); }
+.venue-pin[data-current] { background: var(--accent-fill); border-color: var(--accent-fill); color: var(--on-accent); }
+.venue-marks, .venue-marks-list, .venue-marks-kind { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--group); }
+.venue-marks-list:focus { outline: none; }
+.venue-marks-list > p[aria-live]:empty { display: none; }
+.venue-marks ul { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--group); }
+.venue-marks .row .lines { color: var(--ink); overflow-wrap: anywhere; }
+.venue-marks .row > div:first-child { flex: 1 1 14rem; min-width: 0; }
+.venue-marks .warn-line { display: grid; gap: var(--ds-space-2); justify-items: start; }
+.venue-marks .warn-line p { margin: 0; }
+.venue-mark-form .venue-mark-ask { margin: 0; }
+.venue-mark-place { margin: 0; padding: 0; border: 0; min-width: 0; display: grid; grid-template-columns: 1fr 1fr; gap: var(--group); align-items: end; }
+.venue-mark-place > :is(legend, small, .actions) { grid-column: 1 / -1; }
 @media (pointer: coarse) and (max-width: 899px) { .venue-3d-scene { height: clamp(260px, 45vh, 420px); touch-action: pan-y; } }
+
+/* A quote's LED screens in the venue's plan (ADR 0326): the view, the shape of the picture it makes, with what the plan says of
+   them and where they are beside it at a desk, under it on a phone. */
+.in-room-body { align-content: start; gap: var(--group); padding-bottom: max(var(--ds-space-6), env(safe-area-inset-bottom)); }
+.in-room { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--section); align-items: start; }
+.in-room-scene.venue-3d .venue-3d-scene { height: auto; aspect-ratio: 16 / 9; border: 1px solid var(--line); background: var(--panel); }
+.in-room-scene .hint, .in-room-side > .hint { margin: 0; }
+.in-room-side { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--group); min-width: 0; }
+.in-room-said { display: grid; gap: var(--ds-space-1); padding: var(--ds-space-3); border-radius: var(--radius-control); background: var(--panel); border: 1px solid var(--line); }
+.in-room-said p { margin: 0; font-size: var(--text-small); }
+.in-room-said.check { background: var(--warn-soft); border-color: transparent; }
+.in-room-said.check b { color: var(--warn); }
+.in-room-said.bad { background: var(--bad-soft); border-color: transparent; }
+.in-room-said.bad b { color: var(--bad); }
+.in-room-where { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--group); margin: 0; padding: 0; border: 0; min-width: 0; }
+.in-room-where > legend { padding: 0; margin-bottom: var(--ds-space-2); font-size: var(--text-small); font-weight: 700; }
+.in-room-field { display: grid; gap: var(--ds-space-1); }
+.in-room-field label { font-size: var(--text-small); }
+.in-room-field .hint { margin: 0; }
+.in-room-steps { display: grid; grid-template-columns: 44px minmax(0, 9rem) 44px; gap: var(--ds-space-2); align-items: center; }
+.in-room-steps button { min-width: 44px; min-height: 44px; padding: 0; justify-content: center; }
+.in-room-steps input { text-align: right; font-variant-numeric: tabular-nums; }
+.in-room-back { justify-self: start; }
+.in-room-none { display: grid; gap: var(--ds-space-2); max-width: 36rem; }
+.in-room-none p { margin: 0; }
+.quote-screen .screen-in-venue { justify-self: start; margin-left: var(--ds-space-3); margin-bottom: var(--ds-space-2); }
+.quote-picture { margin: 0; display: grid; gap: var(--ds-space-2); }
+.quote-picture img { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: var(--radius-control); }
+.quote-picture figcaption { display: grid; gap: var(--ds-space-half); }
+.quote-picture-ask { display: grid; gap: var(--ds-space-2); justify-items: start; }
+.quote-picture-ask > .quote-picture { justify-self: stretch; }
+.quote-picture-ask .hint { margin: 0; }
+@media (min-width: 900px) {
+  .in-room { grid-template-columns: minmax(0, 1fr) 20rem; }
+  .in-room-scene { position: sticky; top: calc(var(--ds-space-16) + var(--ds-space-2)); }
+}

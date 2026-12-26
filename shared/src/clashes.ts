@@ -119,7 +119,7 @@ export const TYPED: Record<string, string> = {
 /** Typed too, in a word or two: quick to type again, so a form says them back and a change turned down doesn't list them. */
 const SHORT = [
   'firstName', 'lastName', 'email', 'phone', 'category', 'supplier', 'supplierRef', 'serial', 'oldNumber', 'code', 'registration', 'website', 'manualLink', 'department',
-  'colour', 'vatNumber', 'croNumber', 'tradingName', 'legalName', 'directors', 'label', 'group', 'project', 'phase', 'ref', 'forName',
+  'colour', 'vatNumber', 'croNumber', 'tradingName', 'legalName', 'directors', 'label', 'group', 'project', 'phase', 'ref', 'forName', 'supply', 'source',
   // Found by its name as it's typed, or added.
   'client',
 ] as const

@@ -13,6 +13,7 @@ import {
   FILES_WAIT_LINK,
   isFolderLink,
   linkLabel,
+  marksInWords,
   MAX_FILE_BYTES,
   newId,
   PLAN_3D,
@@ -25,7 +26,7 @@ import {
   type JobView,
   TIME_GROUPS,
 } from '@sh/shared'
-import { useRef, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Confirm, Refusal, useAct } from '../act.tsx'
 import { useBoxes } from '../boxes.ts'
 import { ACCEPT, fetchKept, keptFile, refusal, useDocumentStorage } from '../crew/Documents.tsx'
@@ -40,6 +41,7 @@ import { JobStatusPill } from './common.tsx'
 import { useLate } from '../useLate.ts'
 import { Heading } from '../Icon.tsx'
 import { lazyPart } from '../lazyPart.tsx'
+import { MarkList } from './VenueMarks.tsx'
 
 /** The building in 3D (ADR 0311), its code fetched the first time one is looked at. */
 const Venue3D = lazyPart(() => import('./Venue3D.tsx'))
@@ -178,14 +180,23 @@ function AttachmentLine({ owner, doc, onChange }: { owner: Owner; doc: Attachmen
   const [open, setOpen] = useState(false)
   const load = () => keptFile('attachments', doc, owner.name)
   const late = useLate(getting)
-  // Put away when a new file takes its place.
-  const shown = seen && seen.at === JSON.stringify(doc.file) ? seen.text : undefined
-  const see = async () => {
-    if (shown) return setSeen(undefined)
+  const marks = useView().venueMarks.of(doc.id)
+  const at = JSON.stringify(doc.file)
+  const shown = seen?.text
+  const get = useCallback(async () => {
     setGetting(true)
-    await run(async () => setSeen({ at: JSON.stringify(doc.file), text: await (await fetchKept('attachments', doc.id)).text() }))
+    const got = await run(async () => setSeen({ at, text: await (await fetchKept('attachments', doc.id)).text() }))
+    // The file it was is gone, so what's left of it isn't shown.
+    if (!got) setSeen(undefined)
     setGetting(false)
-  }
+  }, [run, at, doc.id])
+  const see = () => (shown ? setSeen(undefined) : void get())
+  // Open while a new file takes its place, it's the new one that's shown. That's also how it goes for whoever put it there and
+  // opened it before this device had heard: it was put away as the word came.
+  const stale = !!seen && seen.at !== at
+  useEffect(() => {
+    if (stale) void get()
+  }, [stale, get])
   const line = (
     <div className="row doc">
       <div>
@@ -199,7 +210,7 @@ function AttachmentLine({ owner, doc, onChange }: { owner: Owner; doc: Attachmen
       <Pending pending={doc.pending} />
       <div className="actions">
         {doc.file && plan && (
-          <button type="button" onClick={() => void see()} disabled={getting} aria-busy={getting} aria-expanded={!!shown} aria-label={shown ? `Close ${what}` : `See ${what}`}>
+          <button type="button" onClick={see} disabled={getting} aria-busy={getting} aria-expanded={!!shown} aria-label={shown ? `Close ${what}` : `See ${what}`}>
             {late ? 'Getting it…' : shown ? 'Close' : 'See in 3D'}
           </button>
         )}
@@ -227,7 +238,7 @@ function AttachmentLine({ owner, doc, onChange }: { owner: Owner; doc: Attachmen
       {open && <DocumentViewer of={owner.name} title={doc.title} about={[doc.file && fileLabel(doc.file)]} load={load} onClose={() => setOpen(false)} />}
       {removing && (
         <Confirm
-          question={`Remove ${what}?${doc.file ? ' Its file is deleted too.' : ''}`}
+          question={`Remove ${what}?${doc.file ? ' Its file is deleted too' : ''}${marks.length ? `, and so is what's marked on it: ${marksInWords(marks)}.` : doc.file ? '.' : ''}`}
           yes="Remove it"
           loss
           onYes={() => {
@@ -240,13 +251,30 @@ function AttachmentLine({ owner, doc, onChange }: { owner: Owner; doc: Attachmen
       <Refusal error={error} />
     </div>
   )
-  if (!shown) return line
+  if (!shown)
+    return marks.length ? (
+      <>
+        {line}
+        {/* In words, so it's read with no signal and no 3D (ADR 0325). */}
+        <Fold label={`Marked on it: ${marksInWords(marks)}`}>
+          <div className="venue-marks">
+            <MarkList marks={marks} />
+            <p className="hint">Load limits are as they were typed in here. Check them with the venue before anything is hung. See it in 3D for where each is{onChange ? ', and to add or change them' : ''}.</p>
+          </div>
+        </Fold>
+      </>
+    ) : (
+      line
+    )
   return (
     <>
       {line}
       <Venue3D
         text={shown}
         name={owner.name}
+        planId={doc.id}
+        marks={marks}
+        mayMark={!!onChange}
         waiting={<p className="hint">Drawing it in 3D…</p>}
         missing={<p className="hint">The 3D drawing comes with signal: it hasn't been opened on this phone before.</p>}
       />

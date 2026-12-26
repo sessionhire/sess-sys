@@ -21,6 +21,8 @@ import {
   groupCents,
   money,
   pctWord,
+  PICTURE_WORDS,
+  pictureHeading,
   quoteContact,
   clientShowsOf,
   pricesInWords,
@@ -69,6 +71,8 @@ export interface Sheet {
   quoting: Pick<QuoteSettings, 'terms' | 'bank'>
   /** Today in Ireland, for a draft's date and how long it holds. */
   today: string
+  /** The picture of its LED screens in the venue (ADR 0326), a JPEG, while it's of them there. */
+  picture?: Buffer
   /** The company's logo (ADR 0128): drawn in place of its name when it's a PNG or a JPEG, which is what a PDF can carry. */
   logo?: { data: Buffer; type: string }
 }
@@ -446,6 +450,20 @@ export function quotePdf(d: Sheet): Promise<Buffer> {
     const h = 12 + tall(q.notes.trim(), width)
     room(h, false)
     y = block('Notes', q.notes.trim(), left, y, width) + 18
+  }
+  // The screens in the venue (ADR 0326), the page's width, kept whole with its name and what it's drawn from.
+  if (d.picture && q.picture) {
+    const tallest = (width * q.picture.height) / q.picture.width
+    const small: Style = { size: SMALL, color: MUTED }
+    room(14 + tallest + 6 + tall(PICTURE_WORDS, width, small), false)
+    y += label(pictureHeading(q.picture), left, y, width) + 4
+    try {
+      doc.image(d.picture, left, y, { width })
+      y += tallest + 6
+    } catch {
+      // A picture pdfkit can't read: the quote goes without it.
+    }
+    y += put(PICTURE_WORDS, left, y, width, small) + 18
   }
   const terms = quoting.terms.trim()
   const bank = quoting.bank.trim()

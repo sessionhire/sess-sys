@@ -134,6 +134,8 @@ interface Case<N extends CommandName = CommandName> {
   reports?: object[]
   /** Photos put on the Autumn Gala first, by their ids (ADR 0182): a photo is put up by sending its file, not by a command. */
   photos?: string[]
+  /** 3D plans put on Northbank first, by their ids (ADR 0311): one is made by sending its file. Before `before`, so that can mark them. */
+  plans?: string[]
   /** Fields only the server can fill in, left out of the comparison. */
   ignore?: string[]
   /** What it sends that the server leaves as it was, on purpose, so the feed won't say it back. */
@@ -148,11 +150,17 @@ const c = <N extends CommandName>(name: N, args: CommandInput<N>, more: Omit<Cas
  * One change made with no signal, then synced: what the device showed while
  * it waited, and what it shows once the server has applied it.
  */
+const VENUE_FILE = Buffer.from(JSON.stringify({ format: 'letissier/venue', version: 1, venue: { id: 'a', name: 'Northbank', kind: 'plan' }, plan: [] }))
 const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10])
 
 async function run(k: Case) {
-  const folder = k.photos ? mkdtempSync(join(tmpdir(), 'sh-parity-')) : undefined
+  const folder = k.photos || k.plans ? mkdtempSync(join(tmpdir(), 'sh-parity-')) : undefined
   const { app, db } = await company(folder ? { documentStore: dirStore(folder) } : {})
+  for (const id of k.plans ?? []) {
+    const q = new URLSearchParams({ client: 'office', owner: 'venue', ownerId: 'nb', kind: 'plan-3d', title: 'Main hall', link: '', crew: '0' })
+    const res = await app.inject({ method: 'POST', url: `/api/attachments/${id}/file?${q}`, headers: { 'content-type': 'application/octet-stream' }, payload: VENUE_FILE })
+    expect(res.statusCode, res.body).toBe(200)
+  }
   if (k.before?.length) await ok(app, ...k.before)
   for (const id of k.applied ?? [])
     await keepApplication(db, { firstName: id, lastName: 'Byrne', email: `${id}@example.ie`, phone: '+353871234567', department: 'Lighting', skills: ['LX op'], dayRateCents: 24000, tradesAs: 'sole-trader', basedIn: 'Cork', about: 'Three summers of festivals.' }, id)
@@ -192,6 +200,9 @@ const CALL_NAMES = /^\.crew\.calls\.\d+\.(project|phase|venue)$|\.worked\.\d+\.n
 
 /** A quote for the gala's PA over its six days, and two days more put on the job. */
 const PA_QUOTE = { id: 'q2', projectId: 'gala', lines: [{ id: 'l1', kind: 'kit' as const, what: 'd&b Y10P', ref: 'pa', group: 'Audio', qty: 2, days: 6, unitCents: 4500, vat: '23' as const }], discountPct: 0, notes: '' }
+const RIGGING = {
+  id: 'r1', planId: 'hall', kind: 'rigging' as const, name: 'R1', points: [[25_000.5, 9_000]] as [number, number][], height: 7.5, loadKg: 500, source: 'House rigging plan', supply: '', width: null, high: null, note: '', drawing: 'a',
+}
 const LOAD_OUT = { id: 'out', projectId: 'gala', name: 'Load out', start: day(6), end: day(7), venueId: 'nb', notes: '' }
 const DELIVERY = { id: 'd1', kind: 'other' as const, what: 'Delivery', ref: null, group: '', qty: 1, days: 1, unitCents: 15000, vat: '13.5' as const }
 
@@ -453,6 +464,12 @@ const CASES: Case[] = [
   c('document.remove', { id: 'ins' }, { before: [m('document.save', { id: 'ins', personId: 'dara', kind: 'insurance', title: 'Public liability', expires: day(200) })] }),
   c('attachment.save', { id: 'spec', owner: 'client', ownerId: 'bw', kind: 'brief', title: 'Brief', link: 'https://example.com/brief' }),
   c('attachment.remove', { id: 'plan' }),
+  // Marks on a venue's 3D plan (ADR 0325), which go with it.
+  c('venueMark.save', { ...RIGGING, name: '  R1 ', source: ' House rigging  plan ' }, { plans: ['hall'] }),
+  c('venueMark.save', { ...RIGGING, loadKg: null, points: [[9_000, 0]] }, { as: 'changed', plans: ['hall'], before: [m('venueMark.save', RIGGING)] }),
+  c('venueMark.save', { ...RIGGING, id: 'in', kind: 'route', name: 'L1', points: [[0, 0], [0, 5_000]], height: null, loadKg: null, source: '' }, { as: 'a load-in route', plans: ['hall'] }),
+  c('venueMark.remove', { id: 'r1', planId: 'hall' }, { plans: ['hall'], before: [m('venueMark.save', RIGGING)] }),
+  c('attachment.remove', { id: 'hall' }, { as: 'a 3D plan with marks on it', plans: ['hall'], before: [m('venueMark.save', RIGGING)] }),
 
   // Money.
   c('quote.save', { id: 'q2', projectId: 'gala', lines: [{ id: 'l1', kind: 'kit', what: 'd&b Y10P', ref: 'y10p', group: 'Audio', qty: 4, days: 3, unitCents: 4500, vat: '23' }, { id: 'l2', kind: 'other', what: 'Delivery', ref: null, group: '', qty: 1, days: 1, unitCents: 15000, vat: '13.5' }], discountPct: 5, notes: 'Second go' }, { as: 'a new version' }),
