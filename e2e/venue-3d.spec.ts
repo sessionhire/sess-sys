@@ -281,8 +281,10 @@ test('a phone scan too large to keep is made to fit on the phone, square and at 
 
   const row = docs.locator('.row.doc', { hasText: '3D plan' })
   await row.getByRole('button', { name: `See ${NAME}'s 3D plan` }).click()
-  const scene = docs.getByRole('img', { name: /20 m wide, 12 m deep, 5 m high/ })
-  await expect(scene.locator('canvas')).toBeVisible()
+  const scene = docs.getByRole('img', { name: `${NAME} in 3D` })
+  // Reading and drawing 10 MB takes a busy machine with no graphics card longer than the usual five seconds.
+  await expect(scene.locator('canvas')).toBeVisible({ timeout: 30_000 })
+  await expect(scene).toHaveAccessibleName(/: 20 m wide, 12 m deep, 5 m high\.$/)
   if (shots) await scene.screenshot({ path: `${shots}/3-seen-phone.png` })
   const saving = page.waitForEvent('download')
   await row.getByRole('button', { name: `Save the file of ${NAME}'s 3D plan` }).click()
