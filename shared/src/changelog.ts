@@ -32,7 +32,7 @@ export const CHANGELOG: readonly Release[] = [
     date: '2026-12-26',
     title: "Moving a venue's 3D plan on a phone",
     what: "On a phone, dragging a venue's 3D plan also scrolled the page. Now a swipe over the plan just scrolls. Tap it, or press Open full screen, and it fills the screen: one finger turns it, two fingers move it along and zoom, and nothing scrolls behind. It's the same on a venue's page, for a quote's LED screen in the venue, and on the crew's call sheet. While you're marking a rigging point or a door, a tap still puts it where you tapped. On a computer nothing has changed.",
-    prs: [0],
+    prs: [697],
     adrs: [331],
   },
   {
