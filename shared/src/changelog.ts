@@ -28,7 +28,7 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
-    version: '1.411.0',
+    version: '1.412.0',
     date: '2026-12-26',
     title: 'A 3D plan from a phone scan',
     what: "No drawing for a venue? Scan the room with a phone app such as Polycam or Scaniverse, export a GLB and add it as a 3D plan on the venue's Documents, from the same phone if you like. A large scan is now made to fit instead of being refused: it keeps its real size, and the page says how small the details are that were left out. It's also turned square to its walls, whichever way the phone was facing, so its width and depth are right. A scan is a good guide to whether things fit, but it isn't a survey.",
