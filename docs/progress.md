@@ -8,6 +8,12 @@ waiting on someone.
 An LED screen on a quote is saved as a project Pixel Map Maker opens
 ([ADR 0328](adr/0328-a-quotes-led-screen-in-pixel-map-maker.md)). Its files were opened in that app and read right.
 
+## 26 December 2026: a venue's DWG opens as it was sent
+
+A 3D plan can be added from the DWG a venue sends, with no saving it as a DXF first
+([ADR 0327](adr/0327-a-venues-dwg-opens-as-sent.md)). Very detailed drawings lose their smallest lines rather than whole layers. Checked
+against 192 sample drawings and three real ones, and in a browser. **Waiting on:** Colly trying the next one a venue sends.
+
 ## 26 December 2026: a quote's LED screen in the venue
 
 An LED screen on a draft can be stood in the venue's 3D plan, checked for fit, and its picture put on the quote for the client
