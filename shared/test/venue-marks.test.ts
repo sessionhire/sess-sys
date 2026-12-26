@@ -82,6 +82,8 @@ describe('on a device', () => {
     ], 5)
     expect(view.of('p1').map((m) => [m.name, m.pending])).toEqual([['R2', false], ['R10', false], ['D1', true]])
     expect(venueMarksView({}, [], 0).of('p1')).toEqual([])
+    // A plan removed with no signal takes its marks with it, and leaves the other's.
+    expect(venueMarksView(entities, [change('4', 'attachment.remove', { id: 'p1' })], 5).all.map((m) => m.id)).toEqual(['d'])
   })
 
   it("isn't sent to staff crew or freelancers, who aren't sent the plan", () => {
