@@ -102,6 +102,9 @@ export const COMMAND_NEEDS: Record<CommandName, Ability> = {
   'rms.fillMembers': 'jobs',
   'attachment.save': 'jobs',
   'attachment.remove': 'jobs',
+  // Marks on a venue's 3D plan (ADR 0325) go with its documents.
+  'venueMark.save': 'jobs',
+  'venueMark.remove': 'jobs',
   'jobPhoto.save': 'photos',
   'jobPhoto.remove': 'photos',
   'debrief.save': 'debrief',

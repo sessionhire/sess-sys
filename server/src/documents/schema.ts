@@ -113,6 +113,26 @@ const MIGRATIONS: string[] = [
   `
   ALTER TABLE venue_feed_links ADD COLUMN IF NOT EXISTS may_save boolean NOT NULL DEFAULT false;
   `,
+  // Marks on a venue's 3D plan (ADR 0325): rigging points, power, doors and the way in. Places are in the drawing's own
+  // units; heights, widths and loads are metres and kilos.
+  `
+  CREATE TABLE IF NOT EXISTS venue_marks (
+    id        text PRIMARY KEY,
+    plan_id   text NOT NULL REFERENCES attachments(id),
+    kind      text NOT NULL CHECK (kind IN ('rigging', 'power', 'door', 'route')),
+    name      text NOT NULL,
+    points    jsonb NOT NULL,
+    height_m  double precision,
+    load_kg   integer CHECK (load_kg > 0),
+    source    text NOT NULL DEFAULT '',
+    supply    text NOT NULL DEFAULT '',
+    width_m   double precision,
+    high_m    double precision,
+    note      text NOT NULL DEFAULT '',
+    drawing   text NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS venue_marks_plan ON venue_marks (plan_id);
+  `,
 ]
 
 export const DOCUMENTS: Module = { versionTable: 'documents_schema_version', migrations: MIGRATIONS }
