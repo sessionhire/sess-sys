@@ -55,7 +55,7 @@ function pdfExtras(): Plugin {
 }
 
 /** The files of parts most phones never open, fetched the first time they're shown rather than with the app (finding 65). */
-const ON_FIRST_USE = ['leaflet', 'Map', 'three', 'Rack3D', 'venue', 'Venue3D', 'ScreenInRoom', 'screen-room', 'dwg', 'PdfPages', 'meshopt_decoder.module', 'Arcade']
+const ON_FIRST_USE = ['leaflet', 'Map', 'three', 'Rack3D', 'venue', 'Venue3D', 'dwg', 'ScreenInRoom', 'screen-room', 'PdfPages', 'meshopt_decoder.module', 'Arcade']
 
 export default defineConfig({
   define: {
