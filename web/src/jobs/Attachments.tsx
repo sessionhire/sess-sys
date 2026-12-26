@@ -99,8 +99,8 @@ async function sendFile(details: AttachmentDetails, picked: File, seen: number, 
   if (!res.ok) throw await refusal(res)
 }
 
-/** What the file field takes for a 3D plan. A DWG can be picked too, to be told what to do with it. */
-const PLAN_ACCEPT = '.dxf,.dwg,.glb,.gltf,.json'
+/** What the file field takes for a 3D plan (ADRs 0311, 0325). */
+const PLAN_ACCEPT = '.dwg,.dxf,.glb,.gltf,.json'
 const PLAN_TOO_BIG = "That comes to more than 10 MB, the most a file can be. Export only the parts of the building you need, or a simpler model, or make it smaller in Pixel Map Maker and add the file it saves."
 
 /** The venue file for a drawing, a model or a venue file picked, made on this device; what it can't read, it says what to do about. */
@@ -361,7 +361,7 @@ function AttachmentForm({ owner, doc, onDone, as }: { owner: Owner; doc?: Attach
           <input ref={picker} type="file" key={plan ? 'plan' : 'other'} accept={plan ? PLAN_ACCEPT : ACCEPT} onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
           <small>
             {plan
-              ? 'A floor plan as a DXF, a model as a GLB, or a venue file saved from Pixel Map Maker or Throw Calc, up to 10 MB. Sending a file needs signal.'
+              ? 'A floor plan as a DWG or DXF, a model as a GLB, or a venue file saved from Pixel Map Maker or Throw Calc, up to 10 MB. Sending a file needs signal.'
               : 'A PDF, or a photo (JPEG, PNG, WebP or HEIC), up to 10 MB. Sending a file needs signal.'}
           </small>
         </label>

@@ -6,7 +6,8 @@ import { readFileSync } from 'node:fs'
  * A venue in 3D (ADR 0311), end to end: the office adds a floor plan as a
  * DXF on a venue's page and sees the hall stood up at its real size, saves
  * the file and an MVR of it, and finds it in the show pack, or is told
- * it's missing with no signal. A DWG and a PDF are refused in words. The
+ * it's missing with no signal. A venue's DWG is added as it was sent (ADR
+ * 0325); a damaged one and a PDF are refused in words. The
  * 3D library isn't fetched until then. Uses the made-up data (ADR 0019),
  * so it starts fresh before and after.
  */
@@ -75,7 +76,7 @@ async function add(page: Page, file: { name: string; mimeType: string; buffer: B
 }
 
 test("a venue's floor plan is seen in 3D on its page, and saved for the other apps", async ({ browser }) => {
-  // Proves: none of the 3D code comes with the app; a 3D plan has no crew tick and isn't offered as a link; a DWG and a PDF are refused in words with nothing kept; a DXF is drawn at its real size and looked at from three sides; its file is a venue file with the venue's name and its MVR a zip; Close puts it away.
+  // Proves: none of the 3D code comes with the app; a 3D plan has no crew tick and isn't offered as a link; a damaged DWG and a PDF are refused in words with nothing kept; a DXF is drawn at its real size and looked at from three sides; its file is a venue file with the venue's name and its MVR a zip; Close puts it away.
   const page = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage()
   const fetched: string[] = []
   page.on('request', (r) => fetched.push(r.url()))
@@ -90,9 +91,9 @@ test("a venue's floor plan is seen in 3D on its page, and saved for the other ap
   await docs.getByRole('button', { name: 'Add a file' }).click()
   const form = await add(page, { name: 'hall.dwg', mimeType: 'application/octet-stream', buffer: Buffer.from('AC1032') })
   await expect(form.getByLabel('Crew can see it')).toHaveCount(0)
-  await expect(form.getByRole('alert')).toContainText('save it as a DXF')
+  await expect(form.getByRole('alert')).toContainText('Save it as a DXF')
   await add(page, { name: 'hall.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4') })
-  await expect(form.getByRole('alert')).toContainText('Choose a .dxf drawing')
+  await expect(form.getByRole('alert')).toContainText('Choose a .dwg or .dxf drawing')
   await expect(docs.locator('.row.doc', { hasText: '3D plan' })).toHaveCount(0)
   await add(page, { name: 'hall.dxf', mimeType: 'application/dxf', buffer: DXF })
   await expect(form.getByText('Added 3D plan.')).toBeVisible()
@@ -123,6 +124,29 @@ test("a venue's floor plan is seen in 3D on its page, and saved for the other ap
 
   await row.getByRole('button', { name: `Close ${NAME}'s 3D plan` }).click()
   await expect(scene).toHaveCount(0)
+})
+
+test("a venue's DWG is added as it was sent, and what reads it comes only then", async ({ browser }) => {
+  // Proves: in the built app, where joining the reader's files up is what can break it, a DWG saved by AutoCAD is read under the page's policy with no error and drawn; the reader isn't fetched with the app or for a DXF.
+  const page = await (await browser.newContext({ serviceWorkers: 'block' })).newPage()
+  const wrong: string[] = []
+  page.on('console', (m) => m.type() === 'error' && wrong.push(m.text()))
+  page.on('pageerror', (e) => wrong.push(e.message))
+  const reader: string[] = []
+  page.on('request', (r) => /\/assets\/dwg-/.test(r.url()) && reader.push(r.url()))
+  const docs = await documentsOf(page)
+  await docs.getByRole('button', { name: 'Add a file' }).click()
+  await add(page, { name: 'hall.dxf', mimeType: 'application/dxf', buffer: DXF })
+  await expect(docs.locator('.row.doc', { hasText: '3D plan' })).toHaveCount(1)
+  expect(reader).toEqual([])
+  const form = await add(page, { name: 'hall.dwg', mimeType: 'application/octet-stream', buffer: readFileSync(new URL('./fixtures/saved-by-autocad.dwg', import.meta.url)) })
+  await expect(docs.locator('.row.doc', { hasText: '3D plan' })).toHaveCount(2)
+  await expect(form.getByRole('alert')).toHaveCount(0)
+  expect(reader).toHaveLength(1)
+  await docs.getByRole('button', { name: 'Close' }).click()
+  await docs.getByRole('button', { name: `See ${NAME}'s 3D plan` }).last().click()
+  await expect(docs.getByRole('img', { name: new RegExp(`^${NAME} in 3D: `) }).locator('canvas')).toBeVisible()
+  expect(wrong).toEqual([])
 })
 
 test("a model with pictures in it draws under the page's policy, and goes in the show pack when there's signal", async ({ browser, request }) => {

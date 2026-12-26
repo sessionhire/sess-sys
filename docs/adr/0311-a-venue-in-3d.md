@@ -1,6 +1,6 @@
 # ADR 0311: A venue in 3D
 
-- **Status:** proposed
+- **Status:** proposed; point 2's refusal of a DWG replaced by [ADR 0325](0325-a-venues-dwg-opens-as-sent.md)
 - **Date:** 23 December 2026
 - **Asked for by:** Colly: a central place for the 3D of stages and venues, shared by Pixel Map Maker, Light and Throw Calc and
   feeding Session Hire and Crewbox, so that "if we got like say a DWG from the venue in", it can be seen in 3D.

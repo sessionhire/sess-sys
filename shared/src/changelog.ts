@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.408.0',
+    date: '2026-12-26',
+    title: "A venue's DWG opens as it was sent",
+    what: "When you add a 3D plan to a venue's Documents, you can now pick the DWG the venue sent you. Before, someone had to save it as a DXF in CAD software first. It's read on your own computer or phone. Drawings from 1994 on can be read; an older, damaged or locked one says what to do instead. A very detailed drawing now keeps all its layers and leaves out only its smallest lines, and says how small. 3D solids still can't be read from a drawing, so ask the venue for a GLB if the plan says some were left out.",
+    prs: [0],
+    adrs: [325],
+  },
+  {
     version: '1.407.0',
     date: '2026-12-25',
     title: 'Freelancers by name in Admin › Use',
