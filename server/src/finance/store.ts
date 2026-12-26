@@ -10,7 +10,8 @@ type Row = Record<string, any>
 const QUOTE = `id, project_id, version, status, lines, discount_pct, notes, made_at, saved_at,
   sent_on::text AS sent_on, answered_on::text AS answered_on, invoiced_on::text AS invoiced_on, invoice_ref, paid_on::text AS paid_on, number, valid_days, deposit_pct, agreed_cents, meals_provided, accommodation_provided, delivery_by, delivery_cents, delivery_trips, delivery_each_day, client_shows, travel_km, declined_why, declined_note,
   accept_token, accepted_name, accepted_at, accepted_ref, changes_name, changes_at, changes_note, for_name, for_job, stands_for, stands_at,
-  (SELECT u.name FROM users u WHERE u.id = quotes.stands_by) AS stands_by`
+  (SELECT u.name FROM users u WHERE u.id = quotes.stands_by) AS stands_by,
+  (SELECT p.about FROM quote_pictures p WHERE p.quote_id = quotes.id) AS picture`
 
 const toQuote = (r: Row): Quote => ({
   id: r.id,
@@ -50,6 +51,8 @@ const toQuote = (r: Row): Quote => ({
   ...(r.accept_token ? { acceptToken: r.accept_token } : {}),
   ...(r.accepted_name ? { acceptedOnline: { name: r.accepted_name, at: new Date(r.accepted_at).toISOString(), ...(r.accepted_ref ? { ref: r.accepted_ref } : {}) } } : {}),
   ...(r.changes_name ? { changesAsked: { name: r.changes_name, at: new Date(r.changes_at).toISOString(), note: r.changes_note ?? '' } } : {}),
+  // Its picture of the screens in the venue (ADR 0326), only where there is one, likewise.
+  ...(r.picture ? { picture: r.picture } : {}),
   // The job it's for, and the office's word that it stands though the job has moved (ADR 0307), only once there is one, likewise.
   ...(r.for_job ? { forJob: r.for_job } : {}),
   ...(r.stands_for ? { stands: { for: r.stands_for, at: new Date(r.stands_at).toISOString(), by: r.stands_by ?? null } } : {}),
@@ -70,6 +73,12 @@ export const newAcceptToken = () => randomBytes(18).toString('base64url')
 export async function getQuote(q: Queryable, id: string, lock = false, deleted = false): Promise<Quote | undefined> {
   const { rows } = await q.query(`SELECT ${QUOTE} FROM quotes WHERE id = $1${deleted ? '' : ' AND deleted_at IS NULL'}${lock ? ' FOR UPDATE' : ''}`, [id])
   return rows[0] ? toQuote(rows[0]) : undefined
+}
+
+/** A quote's picture (ADR 0326), as the JPEG it is. */
+export async function getQuotePicture(q: Queryable, quoteId: string): Promise<Buffer | undefined> {
+  const { rows } = await q.query<{ jpeg_base64: string }>('SELECT jpeg_base64 FROM quote_pictures WHERE quote_id = $1', [quoteId])
+  return rows[0] ? Buffer.from(rows[0].jpeg_base64, 'base64') : undefined
 }
 
 /** Whether a version has been deleted (ADR 0135). */

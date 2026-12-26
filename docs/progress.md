@@ -3,6 +3,12 @@
 Newest first. Each entry says what changed, what was checked, and what is
 waiting on someone.
 
+## 26 December 2026: a quote's LED screen in the venue
+
+An LED screen on a draft can be stood in the venue's 3D plan, checked for fit, and its picture put on the quote for the client
+([ADR 0326](adr/0326-a-quotes-led-screen-in-the-venue.md)). Checked in a browser at a phone's and a desk's size with a made-up hall.
+**Waiting on:** a 3D plan on a real venue to try it with.
+
 ## 26 December 2026: marks on a venue's 3D plan
 
 A venue's 3D plan can be marked with its rigging points and what each holds, its power, its doors and the load-in route, once for

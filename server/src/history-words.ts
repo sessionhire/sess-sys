@@ -105,6 +105,8 @@ export const QUOTE_ONLINE_ACTION = 'quote.acceptedOnline'
 export const QUOTE_CHANGES_ACTION = 'quote.changesAsked'
 /** A deleted quote put back from the history (ADR 0135): a server route, since no device still has it to show while it waits. */
 export const QUOTE_PUT_BACK_ACTION = 'quote.putBack'
+/** The picture of its LED screens in the venue put on a quote, or taken off (ADR 0326). */
+export const QUOTE_PICTURE_ACTION = 'quote.picture'
 /** The days of a quote from Current RMS corrected here, or put back to Current RMS's (ADR 0138): a server route, as the copy isn't on devices. */
 export const RMS_DATES_ACTION = 'rms.dates'
 
@@ -1035,6 +1037,7 @@ export function describe(command: string, a: Data, look: Look, left?: Data, from
     case 'quote.drop':
     case 'quote.shows':
     case 'quote.stands':
+    case QUOTE_PICTURE_ACTION:
     case QUOTE_PUT_BACK_ACTION: {
       const q = look('quote', a.id)
       const version = typeof q?.version === 'number' ? `version ${q.version} of ` : ''
@@ -1048,6 +1051,7 @@ export function describe(command: string, a: Data, look: Look, left?: Data, from
         return `Chose that ${of} shows the client ${a.shows === 'totals' ? 'each group’s total only' : a.shows === 'lines' ? 'its lines without their price each' : 'its lines and their prices'}`
       // The job moved after it went, and it stands all the same (ADR 0307).
       if (command === 'quote.stands') return a.for === null ? `Took back that ${of} stands as it was sent` : `Said ${of} stands as it was sent, though the job has moved since`
+      if (command === QUOTE_PICTURE_ACTION) return a.off ? `Took the picture of its LED screens off ${of}` : `Put a picture of its LED screens in ${typeof a.venue === 'string' ? a.venue : 'the venue'} on ${of}`
       if (command === QUOTE_PUT_BACK_ACTION) return `Put back ${of}, deleted before`
       if (command === 'quote.sent') return `Marked ${of} as sent to the client${on}`
       if (command === 'quote.answer')

@@ -1,4 +1,6 @@
 import {
+  PICTURE_WORDS,
+  pictureHeading,
   NO_CHARGE,
   addressOnOneLine,
   irishToday,
@@ -265,7 +267,7 @@ export function Totals({ totals, agreed, lines = [] }: { totals: QuoteTotals; ag
  * side, and the company's letterhead at the foot. The page's own margins carry the page count and leave the browser no
  * room for its address, title and date (QuoteSheetPage).
  */
-export function QuoteSheet({ q, job, office, quoting }: { q: QuoteView; job: PrintedJob; office: View['office']; quoting: QuoteSettings }) {
+export function QuoteSheet({ q, job, office, quoting, picture }: { q: QuoteView; job: PrintedJob; office: View['office']; quoting: QuoteSettings; picture?: string | undefined }) {
   const today = irishToday()
   const made = q.sentOn ?? irishToday(new Date(q.savedAt))
   const reach = [office.details?.phone, office.details?.email].filter(Boolean).join(' · ')
@@ -359,6 +361,14 @@ export function QuoteSheet({ q, job, office, quoting }: { q: QuoteView; job: Pri
         <section className="sheet-notes">
           <h2 className="sheet-label">Notes</h2>
           <p className="notes">{q.notes}</p>
+        </section>
+      )}
+      {/* The screens in the venue (ADR 0326), as the PDF has them. */}
+      {picture && q.picture && (
+        <section className="sheet-picture">
+          <h2 className="sheet-label">{pictureHeading(q.picture)}</h2>
+          <img src={picture} width={q.picture.width} height={q.picture.height} alt="" />
+          <p className="muted">{PICTURE_WORDS}</p>
         </section>
       )}
       {(terms || bank) && (
