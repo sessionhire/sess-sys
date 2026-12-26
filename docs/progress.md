@@ -6,7 +6,7 @@ waiting on someone.
 ## 26 December 2026: a venue's DWG opens as it was sent
 
 A 3D plan can be added from the DWG a venue sends, with no saving it as a DXF first
-([ADR 0325](adr/0325-a-venues-dwg-opens-as-sent.md)). Very detailed drawings lose their smallest lines rather than whole layers. Checked
+([ADR 0327](adr/0327-a-venues-dwg-opens-as-sent.md)). Very detailed drawings lose their smallest lines rather than whole layers. Checked
 against 192 sample drawings and three real ones, and in a browser. **Waiting on:** Colly trying the next one a venue sends.
 
 ## 25 December 2026: freelancers by name in Admin › Use

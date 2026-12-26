@@ -1,4 +1,4 @@
-# ADR 0325: A venue's DWG opens as it was sent
+# ADR 0327: A venue's DWG opens as it was sent
 
 - **Status:** proposed
 - **Date:** 26 December 2026

@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs'
  * DXF on a venue's page and sees the hall stood up at its real size, saves
  * the file and an MVR of it, and finds it in the show pack, or is told
  * it's missing with no signal. A venue's DWG is added as it was sent (ADR
- * 0325); a damaged one and a PDF are refused in words. The
+ * 0327); a damaged one and a PDF are refused in words. The
  * 3D library isn't fetched until then. Uses the made-up data (ADR 0019),
  * so it starts fresh before and after.
  */

@@ -99,7 +99,7 @@ async function sendFile(details: AttachmentDetails, picked: File, seen: number, 
   if (!res.ok) throw await refusal(res)
 }
 
-/** What the file field takes for a 3D plan (ADRs 0311, 0325). */
+/** What the file field takes for a 3D plan (ADRs 0311, 0327). */
 const PLAN_ACCEPT = '.dwg,.dxf,.glb,.gltf,.json'
 const PLAN_TOO_BIG = "That comes to more than 10 MB, the most a file can be. Export only the parts of the building you need, or a simpler model, or make it smaller in Pixel Map Maker and add the file it saves."
 
