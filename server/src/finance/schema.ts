@@ -415,6 +415,15 @@ const MIGRATIONS: string[] = [
    ORDER BY l.entity_id;
   DROP TABLE kit_sets;
   `,
+  // A picture of a quote's LED screens in the venue's plan (ADR 0326): kept here with the quote it's on, as the PDFs of emailed
+  // quotes are, so a backup has it and a new version starts with its own copy.
+  `
+  CREATE TABLE IF NOT EXISTS quote_pictures (
+    quote_id text PRIMARY KEY REFERENCES quotes(id) ON DELETE CASCADE,
+    about jsonb NOT NULL,
+    jpeg_base64 text NOT NULL
+  );
+  `,
 ]
 
 export const FINANCE: Module = { versionTable: 'finance_schema_version', migrations: MIGRATIONS }

@@ -46,7 +46,7 @@ import { STAGE_LABELS, STEP_LABELS, type JobStage, type JobStep } from '@sh/shar
 import { PURCHASE_STATUS_LABELS, type PurchaseStatus } from '@sh/shared'
 import { aliasesOf, FILLABLE } from '@sh/shared'
 import { RACK_PART_LABELS, type RackPart } from '@sh/shared'
-import { ATTACHMENT_FILE_ACTION, ATTACHMENT_KINDS, ATTACHMENT_TITLES, attachmentTitleInSentence, VENUE_CORRECTED_ACTION } from '@sh/shared'
+import { ATTACHMENT_FILE_ACTION, ATTACHMENT_KINDS, ATTACHMENT_TITLES, attachmentTitleInSentence, loadWords, VENUE_CORRECTED_ACTION, VENUE_MARK_KINDS, VENUE_MARK_WORDS } from '@sh/shared'
 import { ITEM_CERTIFICATE_FILE_ACTION, ITEM_CERTIFICATE_KINDS, ITEM_CERTIFICATE_LABELS } from '@sh/shared'
 import { JOB_PHOTO_ADD_ACTION } from '@sh/shared'
 import { CABLED_SAYS, type CabledFrom } from '@sh/shared'
@@ -105,6 +105,8 @@ export const QUOTE_ONLINE_ACTION = 'quote.acceptedOnline'
 export const QUOTE_CHANGES_ACTION = 'quote.changesAsked'
 /** A deleted quote put back from the history (ADR 0135): a server route, since no device still has it to show while it waits. */
 export const QUOTE_PUT_BACK_ACTION = 'quote.putBack'
+/** The picture of its LED screens in the venue put on a quote, or taken off (ADR 0326). */
+export const QUOTE_PICTURE_ACTION = 'quote.picture'
 /** The days of a quote from Current RMS corrected here, or put back to Current RMS's (ADR 0138): a server route, as the copy isn't on devices. */
 export const RMS_DATES_ACTION = 'rms.dates'
 
@@ -940,6 +942,17 @@ export function describe(command: string, a: Data, look: Look, left?: Data, from
     // Put right in another app, through its venue feed link (ADR 0323), so by whoever has that: the link's name says where.
     case VENUE_CORRECTED_ACTION:
       return `Put ${venue(a.ownerId)}'s ${attachmentTitleInSentence(text(a.title, '3D plan'))} right from another app, with the link for ${text(a.app, 'it')}`
+    // Marks on a venue's 3D plan (ADR 0325), a rigging point's load limit said each time, as it's what someone may be asked about.
+    case 'venueMark.save':
+    case 'venueMark.remove': {
+      const was = look('venueMark', a.id)
+      const kind = VENUE_MARK_KINDS.find((k) => k === (a.kind ?? was?.kind))
+      const what = `the ${kind ? VENUE_MARK_WORDS[kind].one : 'mark'} ${text(a.name ?? was?.name, '')}`.trim()
+      const on = `${venue(look('attachment', a.planId ?? was?.planId)?.ownerId)}'s 3D plan`
+      if (command === 'venueMark.remove') return `Took ${what} off ${on}`
+      const holds = kind === 'rigging' ? `: ${loadWords({ loadKg: typeof a.loadKg === 'number' ? a.loadKg : null })}` : ''
+      return `Marked ${what} on ${on}${holds}`
+    }
     // Jobs' debriefs (ADR 0257): who said how a job went, never what they said, which only some readers are sent.
     case 'debrief.save':
       return `Said how ${job(a.jobId)} went`
@@ -1024,6 +1037,7 @@ export function describe(command: string, a: Data, look: Look, left?: Data, from
     case 'quote.drop':
     case 'quote.shows':
     case 'quote.stands':
+    case QUOTE_PICTURE_ACTION:
     case QUOTE_PUT_BACK_ACTION: {
       const q = look('quote', a.id)
       const version = typeof q?.version === 'number' ? `version ${q.version} of ` : ''
@@ -1037,6 +1051,7 @@ export function describe(command: string, a: Data, look: Look, left?: Data, from
         return `Chose that ${of} shows the client ${a.shows === 'totals' ? 'each group’s total only' : a.shows === 'lines' ? 'its lines without their price each' : 'its lines and their prices'}`
       // The job moved after it went, and it stands all the same (ADR 0307).
       if (command === 'quote.stands') return a.for === null ? `Took back that ${of} stands as it was sent` : `Said ${of} stands as it was sent, though the job has moved since`
+      if (command === QUOTE_PICTURE_ACTION) return a.off ? `Took the picture of its LED screens off ${of}` : `Put a picture of its LED screens in ${typeof a.venue === 'string' ? a.venue : 'the venue'} on ${of}`
       if (command === QUOTE_PUT_BACK_ACTION) return `Put back ${of}, deleted before`
       if (command === 'quote.sent') return `Marked ${of} as sent to the client${on}`
       if (command === 'quote.answer')

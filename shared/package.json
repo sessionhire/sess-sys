@@ -6,6 +6,7 @@
     ".": "./src/index.ts",
     "./led-screen": "./src/led-screen.ts",
     "./led-wiring": "./src/led-wiring.ts",
+    "./screen-room": "./src/screen-room.ts",
     "./pixel-map": "./src/pixel-map.ts"
   },
   "scripts": {

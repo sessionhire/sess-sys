@@ -28,12 +28,28 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
-    version: '1.408.0',
+    version: '1.411.0',
     date: '2026-12-26',
     title: "A quote's LED screen, opened in Pixel Map Maker",
     what: "Under an LED screen on a draft quote, Save for Pixel Map Maker saves a file with the screen at its panels, pixels and size, so whoever makes the content doesn't type it in again. On a job's Show pack tab, beside Print the wiring plan, the same button saves every LED screen on the quote in one file, side by side. In Pixel Map Maker, choose File, Open and pick the file. No prices go in it. The panel needs its size and pixels on its product first: it says so if they're missing.",
     prs: [694],
     adrs: [328],
+  },
+  {
+    version: '1.409.0',
+    date: '2026-12-26',
+    title: "A quote's LED screen, seen in the venue",
+    what: "Under an LED screen on a draft quote, See it in the venue stands it in the venue's 3D plan at its real size. Drag it or type where it goes, and it says whether it fits, what's in the way and how much room is left round it. Put this picture on the quote adds what you see under the totals, on the PDF and on the client's link. Change the screen or the venue and the picture is left off until you make a new one. The venue needs a 3D plan in its documents first, and it's only as right as that plan: it isn't a survey.",
+    prs: [692],
+    adrs: [326],
+  },
+  {
+    version: '1.408.0',
+    date: '2026-12-26',
+    title: "Rigging, power, doors and the way in, marked on a venue's 3D plan",
+    what: "Open a venue's 3D plan and mark its rigging points with what each holds, its power, its doors and the load-in route, by tapping the plan or typing how far from the middle. It's done once, and every later job there has it. The list can be read with no signal. A load limit nobody has typed in says it isn't known, and if the drawing is replaced the app asks you to check the marks are still in the right place. The office, directors and heads of department see them; they aren't on call sheets or in the other apps. Also put right: a plan opened just after its file was replaced could close itself.",
+    prs: [691],
+    adrs: [325],
   },
   {
     version: '1.407.0',

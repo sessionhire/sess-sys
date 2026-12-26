@@ -14,6 +14,7 @@ import {
   projectAsRead,
   readsAttachmentOf,
   readsDebriefOf,
+  readsVenueMarks,
   readsTaskOf,
   readsSiteTimeOf,
   timesheetAsRead,
@@ -100,6 +101,8 @@ export async function asRead<C extends { entity: string; op: 'put' | 'delete'; d
       case 'attachment':
         // One made office-only after it was sent is taken off the device, rather than left as it was (ADR 0196).
         return readsAttachmentOf(reading, c.data as { owner: string; crew?: boolean }) ? [c] : [{ ...c, op: 'delete' as const, data: null }]
+      case 'venueMark':
+        return readsVenueMarks(reading) ? [c] : [{ ...c, op: 'delete' as const, data: null }]
       case 'debrief':
         return readsDebriefOf(reading, c.data as { by: string | null }) ? [c] : []
       // A kept task given to someone else is taken off a staff crew device, rather than left as nobody's (ADR 0286).

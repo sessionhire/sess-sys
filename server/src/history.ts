@@ -264,6 +264,8 @@ const REFERENCES = [
   'ownerId',
   // The purchase list (ADR 0077): a vote's request.
   'requestId',
+  // Marks on a venue's 3D plan (ADR 0325).
+  'planId',
   // Jobs made one (ADR 0050): a list of them.
   'from',
 ] as const

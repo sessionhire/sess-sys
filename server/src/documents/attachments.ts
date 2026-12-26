@@ -5,6 +5,7 @@ import { getClient, getProject, getVenue } from '../projects/store.ts'
 import { detailsToSave, recordArgs, withFile, type Who } from './actions.ts'
 import type { DocumentFiles } from './files.ts'
 import { claimFile, queueFile } from './store.ts'
+import { removeMarksOf } from './venue-marks.ts'
 
 /**
  * Documents kept on venues, clients (ADR 0032) and jobs (ADR 0196): a venue's tech spec or
@@ -88,6 +89,7 @@ async function saveDetails(ctx: Ctx, a: AttachmentDetails, fileComing: boolean):
 async function removeAttachment(ctx: Ctx, id: string) {
   const key = await attachmentFileKeyOf(ctx.tx, id)
   if (key) await queueFile(ctx.tx, key, true)
+  await removeMarksOf(ctx, id)
   await ctx.tx.query('DELETE FROM attachments WHERE id = $1', [id])
   await emitRemoved(ctx, 'attachment', id)
 }

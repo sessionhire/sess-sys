@@ -47,7 +47,7 @@ export function PixelMapButton({
     <>
       <button
         type="button"
-        className={quiet ? 'link quiet pixel-map-save' : undefined}
+        className={quiet ? 'link quiet' : undefined}
         onClick={save}
         aria-label={line && `Save ${line.what} for Pixel Map Maker`}
       >

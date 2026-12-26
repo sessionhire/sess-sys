@@ -1,4 +1,6 @@
 import {
+  PICTURE_WORDS,
+  pictureHeading,
   NO_CHARGE,
   LOGO_SVG,
   ACCEPT_NAME_LENGTH,
@@ -80,6 +82,7 @@ const QUOTE_CSS = `
 .totals .total{font-weight:700;font-size:${dsText.touch.title.size}px;color:var(--ink)}
 .accept{background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:12px;padding:16px}
 .agree{display:flex;gap:12px;align-items:flex-start;font-size:${dsText.touch.body.size}px}.agree input{width:22px;height:22px;flex:none;margin-top:2px;accent-color:var(--accent)}
+.in-venue{margin:0}.in-venue img{display:block;width:100%;height:auto;border-radius:12px;border:1px solid var(--line)}.in-venue figcaption{margin-top:8px}.in-venue figcaption span{display:block}
 .lines-text{white-space:pre-line}.flash p{margin:0}.flash p+p{margin-top:8px}`
 
 /** The quote's lines as on the printed page: each line, a package's kit under it, by group. */
@@ -221,6 +224,10 @@ export function renderAcceptPage(d: AcceptPage, until: string): string {
     deposit,
     terms ? `<p>${h(terms)}</p>` : '',
     s.q.notes ? `<p class="lines-text">${h(s.q.notes)}</p>` : '',
+    // The screens in the venue (ADR 0326), as the PDF has them.
+    s.picture && s.q.picture
+      ? `<figure class="in-venue"><img src="${h(d.base)}/picture" width="${s.q.picture.width}" height="${s.q.picture.height}" alt="${h(pictureHeading(s.q.picture))}, drawn in 3D"><figcaption><b>${h(pictureHeading(s.q.picture))}</b> <span class="small">${h(PICTURE_WORDS)}</span></figcaption></figure>`
+      : '',
     `<p><a class="button" href="${h(d.base)}/pdf">The quote as a PDF</a></p>`,
     s.quoting.terms.trim() ? `<details><summary>The terms</summary><p class="lines-text small">${h(s.quoting.terms.trim())}</p></details>` : '',
     d.standing === 'open' ? form(d) : '',
