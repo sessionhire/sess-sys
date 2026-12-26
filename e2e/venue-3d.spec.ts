@@ -1,13 +1,15 @@
 import { expect, test, type Page } from '@playwright/test'
 import { unzipSync } from 'fflate'
 import { readFileSync } from 'node:fs'
+import { crc32, deflateSync } from 'node:zlib'
 
 /**
  * A venue in 3D (ADR 0311), end to end: the office adds a floor plan as a
  * DXF on a venue's page and sees the hall stood up at its real size, saves
  * the file and an MVR of it, and finds it in the show pack, or is told
  * it's missing with no signal. A venue's DWG is added as it was sent (ADR
- * 0327); a damaged one and a PDF are refused in words. The
+ * 0327); a damaged one and a PDF are refused in words. A phone scan too
+ * large to keep is made to fit and turned square (ADR 0329). The
  * 3D library isn't fetched until then. Uses the made-up data (ADR 0019),
  * so it starts fresh before and after.
  */
@@ -50,6 +52,77 @@ function glb() {
       { buffer: 0, byteOffset: 36, byteLength: 24 },
       { buffer: 0, byteOffset: 60, byteLength: PNG.length },
     ],
+    buffers: [{ byteLength: bin.length }],
+  })
+  json += ' '.repeat((4 - (json.length % 4)) % 4)
+  const u32 = (...n: number[]) => Buffer.from(new Uint32Array(n).buffer)
+  return Buffer.concat([u32(0x46546c67, 2, 28 + json.length + bin.length, json.length, 0x4e4f534a), Buffer.from(json), u32(bin.length, 0x004e4942), bin])
+}
+
+/**
+ * A room 20 m by 12 m by 5 m, open at the front and top, as a phone scans one: too large to keep, at an angle, its faces
+ * finely cut and each on its own piece of one photograph. The floor is red, the back green and the sides blue.
+ */
+function scan() {
+  const side = 1600
+  const rows = Buffer.alloc(side * (side * 3 + 1))
+  let seed = 7
+  for (let y = 0; y < side; y++)
+    for (let x = 0; x < side; x++) {
+      const face = Math.min(2, Math.floor((x / side) * 4))
+      for (let k = 0; k < 3; k++) rows[y * (side * 3 + 1) + 1 + x * 3 + k] = (k === face ? 130 : 10) + ((seed = (seed * 16807) % 2147483647) % 90)
+    }
+  const chunk = (type: string, data: Buffer) => {
+    const body = Buffer.concat([Buffer.from(type), data])
+    const [size, sum] = [Buffer.alloc(4), Buffer.alloc(4)]
+    size.writeUInt32BE(data.length)
+    sum.writeUInt32BE(crc32(body))
+    return Buffer.concat([size, body, sum])
+  }
+  const head = Buffer.alloc(13)
+  head.writeUInt32BE(side, 0)
+  head.writeUInt32BE(side, 4)
+  head.set([8, 2, 0, 0, 0], 8)
+  const png = Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', head), chunk('IDAT', deflateSync(rows, { level: 1 })), chunk('IEND', Buffer.alloc(0))])
+  const [at, uv, order]: [number[], number[], number[]] = [[], [], []]
+  const [c, s] = [Math.cos(0.6), Math.sin(0.6)]
+  const faces: [number, number, (u: number, v: number) => [number, number, number]][] = [
+    [20, 12, (u, v) => [u, 0, v]],
+    [20, 5, (u, v) => [u, v, 0]],
+    [12, 5, (u, v) => [0, v, u]],
+    [12, 5, (u, v) => [20, v, u]],
+  ]
+  faces.forEach(([a, b, place], f) => {
+    const [m, n, first] = [a * 20, b * 20, at.length / 3]
+    for (let i = 0; i <= m; i++)
+      for (let j = 0; j <= n; j++) {
+        const [x, y, z] = place((i / m) * a, (j / n) * b)
+        at.push(x * c + z * s + 3, y - 1.4, z * c - x * s + 5)
+        uv.push((f + 0.02 + (i / m) * 0.96) / 4, j / n)
+      }
+    for (let i = 0; i < m; i++)
+      for (let j = 0; j < n; j++) {
+        const o = first + i * (n + 1) + j
+        order.push(o, o + 1, o + n + 1, o + 1, o + n + 2, o + n + 1)
+      }
+  })
+  const parts = [Buffer.from(new Float32Array(at).buffer), Buffer.from(new Float32Array(uv).buffer), Buffer.from(new Uint32Array(order).buffer), Buffer.concat([png, Buffer.alloc((4 - (png.length % 4)) % 4)])]
+  const bin = Buffer.concat(parts)
+  let start = 0
+  let json = JSON.stringify({
+    asset: { version: '2.0' },
+    scenes: [{ nodes: [0] }],
+    nodes: [{ mesh: 0 }],
+    meshes: [{ primitives: [{ attributes: { POSITION: 0, TEXCOORD_0: 1 }, indices: 2, material: 0 }] }],
+    materials: [{ doubleSided: true, pbrMetallicRoughness: { baseColorTexture: { index: 0 } } }],
+    textures: [{ source: 0 }],
+    images: [{ bufferView: 3, mimeType: 'image/png' }],
+    accessors: [
+      { bufferView: 0, componentType: 5126, count: at.length / 3, type: 'VEC3', min: [-99, -99, -99], max: [99, 99, 99] },
+      { bufferView: 1, componentType: 5126, count: uv.length / 2, type: 'VEC2' },
+      { bufferView: 2, componentType: 5125, count: order.length, type: 'SCALAR' },
+    ],
+    bufferViews: parts.map((p) => ({ buffer: 0, byteOffset: (start += p.length) - p.length, byteLength: p.length })),
     buffers: [{ byteLength: bin.length }],
   })
   json += ' '.repeat((4 - (json.length % 4)) % 4)
@@ -182,4 +255,40 @@ test("a model with pictures in it draws under the page's policy, and goes in the
   await pack.getByRole('button', { name: 'Download show pack' }).click()
   expect(Object.keys(unzipSync(readFileSync((await (await again).path())!)))).not.toContain('venue-1.venue.json')
   await expect(pack).toContainText(`without the 3D plan of ${NAME}. It needs signal`)
+})
+
+test('a phone scan too large to keep is made to fit on the phone, square and at its real size', async ({ browser }) => {
+  // Proves: on a phone the picker takes any file; a scan over 10 MB with a photograph on it is made to fit under the page's policy, and says what that took; it's seen turned square, at its size and in its own colours; the file kept is under 10 MB; what another scanning app saves says to export a GLB.
+  const context = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 })
+  const page = await context.newPage()
+  const wrong: string[] = []
+  page.on('console', (m) => m.type() === 'error' && wrong.push(m.text()))
+  page.on('pageerror', (e) => wrong.push(e.message))
+  const room = scan()
+  expect(room.length).toBeGreaterThan(11 * 1024 * 1024)
+  const docs = await documentsOf(page)
+  await docs.getByRole('button', { name: 'Add a file' }).click()
+  const form = await add(page, { name: 'Hall.usdz', mimeType: 'model/vnd.usdz+zip', buffer: Buffer.from('PK') })
+  await expect(form.getByRole('alert')).toContainText('as a GLB')
+  await expect(form.getByLabel('The file')).not.toHaveAttribute('accept')
+  const shots = process.env.SHOTS
+  if (shots) await form.screenshot({ path: `${shots}/1-form-phone.png` })
+  await add(page, { name: 'Hall.glb', mimeType: 'model/gltf-binary', buffer: room })
+  await expect(form.getByText('Added 3D plan.')).toBeVisible({ timeout: 30_000 })
+  await expect(form.getByText(/^The model was made smaller, from \d+ MB to \d MB\. Its size is the same, but details smaller than about \d+ cm are gone and its pictures are less sharp\.$/)).toBeVisible()
+  if (shots) await form.screenshot({ path: `${shots}/2-added-phone.png` })
+  await docs.getByRole('button', { name: 'Close' }).click()
+
+  const row = docs.locator('.row.doc', { hasText: '3D plan' })
+  await row.getByRole('button', { name: `See ${NAME}'s 3D plan` }).click()
+  const scene = docs.getByRole('img', { name: /20 m wide, 12 m deep, 5 m high/ })
+  await expect(scene.locator('canvas')).toBeVisible()
+  if (shots) await scene.screenshot({ path: `${shots}/3-seen-phone.png` })
+  const saving = page.waitForEvent('download')
+  await row.getByRole('button', { name: `Save the file of ${NAME}'s 3D plan` }).click()
+  const kept = readFileSync((await (await saving).path())!)
+  expect(kept.length).toBeLessThanOrEqual(10 * 1024 * 1024)
+  // One photograph, now a JPEG, still on the model.
+  expect(Buffer.from((JSON.parse(kept.toString()) as { glb: string }).glb, 'base64').toString('latin1')).toContain('"mimeType":"image/jpeg"')
+  expect(wrong).toEqual([])
 })

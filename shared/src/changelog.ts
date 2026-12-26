@@ -28,7 +28,15 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
-    version: '1.408.0',
+    version: '1.411.0',
+    date: '2026-12-26',
+    title: 'A 3D plan from a phone scan',
+    what: "No drawing for a venue? Scan the room with a phone app such as Polycam or Scaniverse, export a GLB and add it as a 3D plan on the venue's Documents, from the same phone if you like. A large scan is now made to fit instead of being refused: it keeps its real size, and the page says how small the details are that were left out. It's also turned square to its walls, whichever way the phone was facing, so its width and depth are right. A scan is a good guide to whether things fit, but it isn't a survey.",
+    prs: [695],
+    adrs: [329],
+  },
+  {
+    version: '1.410.0',
     date: '2026-12-26',
     title: "A venue's DWG opens as it was sent",
     what: "When you add a 3D plan to a venue's Documents, you can now pick the DWG the venue sent you. Before, someone had to save it as a DXF in CAD software first. It's read on your own computer or phone. Drawings from 1994 on can be read; an older, damaged or locked one says what to do instead. A very detailed drawing now keeps all its layers and leaves out only its smallest lines, and says how small. 3D solids still can't be read from a drawing, so ask the venue for a GLB if the plan says some were left out.",
