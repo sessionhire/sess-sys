@@ -28,12 +28,20 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
-    version: '1.408.0',
+    version: '1.410.0',
     date: '2026-12-26',
     title: "A venue's DWG opens as it was sent",
     what: "When you add a 3D plan to a venue's Documents, you can now pick the DWG the venue sent you. Before, someone had to save it as a DXF in CAD software first. It's read on your own computer or phone. Drawings from 1994 on can be read; an older, damaged or locked one says what to do instead. A very detailed drawing now keeps all its layers and leaves out only its smallest lines, and says how small. 3D solids still can't be read from a drawing, so ask the venue for a GLB if the plan says some were left out.",
     prs: [693],
     adrs: [327],
+  },
+  {
+    version: '1.408.0',
+    date: '2026-12-26',
+    title: "Rigging, power, doors and the way in, marked on a venue's 3D plan",
+    what: "Open a venue's 3D plan and mark its rigging points with what each holds, its power, its doors and the load-in route, by tapping the plan or typing how far from the middle. It's done once, and every later job there has it. The list can be read with no signal. A load limit nobody has typed in says it isn't known, and if the drawing is replaced the app asks you to check the marks are still in the right place. The office, directors and heads of department see them; they aren't on call sheets or in the other apps. Also put right: a plan opened just after its file was replaced could close itself.",
+    prs: [691],
+    adrs: [325],
   },
   {
     version: '1.407.0',
