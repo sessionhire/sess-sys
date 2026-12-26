@@ -45,7 +45,7 @@ async function show() {
   scene.hidden = looks.hidden = false
   let stage
   try {
-    stage = stageIn(scene, drawn)
+    stage = stageIn(scene, drawn, plan.dataset.name!, (look) => from(look))
   } catch {
     return fail("This browser can't draw in 3D. Try on another phone or computer.", false)
   }
@@ -61,12 +61,11 @@ async function show() {
     for (const [l, b] of buttons) b.setAttribute('aria-pressed', String(l === look))
     stage.look(look)
   }
-  stage.after = drawMarks(stage.scene, stage.camera, at('plan-pins'), got.marks.map((m) => ({ ...m, current: false })), reach(drawn)).place
+  stage.after = drawMarks(stage.scene, stage.camera, stage.over, got.marks.map((m) => ({ ...m, current: false })), reach(drawn)).place
   const size = sizeInWords(sizeOf(drawn))
-  stage.canvas.setAttribute('role', 'img')
-  stage.canvas.setAttribute('aria-label', `${plan.dataset.name} in 3D: ${size}.`)
+  stage.whole.set({ label: `${plan.dataset.name} in 3D: ${size}.` })
   from('angle')
-  said.textContent = `${size}. Drag to turn it, pinch or scroll to zoom.`
+  said.textContent = `${size}. ${stage.whole.live() ? 'Drag to turn it, scroll to zoom.' : 'Tap it to turn it and zoom in, full screen.'}`
 }
 
 void show()

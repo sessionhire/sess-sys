@@ -1918,7 +1918,16 @@ dialog.screen-sheet .screen-answer > h3 { margin: 0; font-size: var(--text-pill)
 .venue-mark-form .venue-mark-ask { margin: 0; }
 .venue-mark-place { margin: 0; padding: 0; border: 0; min-width: 0; display: grid; grid-template-columns: 1fr 1fr; gap: var(--group); align-items: end; }
 .venue-mark-place > :is(legend, small, .actions) { grid-column: 1 / -1; }
-@media (pointer: coarse) and (max-width: 899px) { .venue-3d-scene { height: clamp(260px, 45vh, 420px); touch-action: pan-y; } }
+@media (pointer: coarse) and (max-width: 899px) { .venue-3d-scene { height: clamp(260px, 45vh, 420px); } }
+/* With a finger it's still on the page, which scrolls under a swipe anywhere on it, and moves on the whole screen (ADR 0331; wholeScreen.ts). */
+@media (pointer: coarse) { .venue-3d-scene { touch-action: manipulation; } }
+.whole-holder { position: absolute; inset: 0; }
+.app .whole-open { position: absolute; right: var(--ds-space-2); bottom: var(--ds-space-2); }
+dialog.whole-screen { overflow: hidden; cursor: auto; }
+.whole-screen .photo-viewer-bar > span { min-width: 0; overflow-wrap: anywhere; font-weight: 700; }
+.whole-screen .whole-holder { position: relative; inset: auto; flex: 1; min-height: 0; background: var(--bg); touch-action: none; }
+.whole-foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-space-2); padding: var(--ds-space-2) var(--ds-space-3); padding-bottom: max(var(--ds-space-2), env(safe-area-inset-bottom)); border-top: 1px solid var(--line); }
+.whole-foot > p { flex: 1 1 16rem; margin: 0; }
 
 /* A quote's LED screens in the venue's plan (ADR 0326): the view, the shape of the picture it makes, with what the plan says of
    them and where they are beside it at a desk, under it on a phone. */

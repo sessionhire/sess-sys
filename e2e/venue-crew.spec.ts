@@ -1,5 +1,6 @@
 import { expect, test, type APIRequestContext } from '@playwright/test'
 import { newId } from '@sh/shared'
+import { settledAt, swipe } from './finger.ts'
 
 /**
  * The venue in 3D for the crew (ADR 0330), end to end: someone booked on a
@@ -82,6 +83,30 @@ for (const colorScheme of ['light', 'dark'] as const)
     await expect(page.getByRole('button', { name: 'From above' })).toHaveAttribute('aria-pressed', 'true')
     for (const m of MARKS) await expect(page.locator('.venue-pin', { hasText: m.name })).toBeVisible()
     await shot('3-above')
+
+    // On the page a swipe over it scrolls and leaves it as it was; on the whole screen the same swipe turns it and nothing scrolls (ADR 0331).
+    await page.evaluate(() => scrollTo(0, 0))
+    const pin = page.locator('.venue-pin', { hasText: 'P1' })
+    const where = () => pin.evaluate((p) => p.style.transform)
+    const still = await where()
+    await swipe(page, canvas, [0.5, 0.8], [0.6, 0.1])
+    expect(await settledAt(page)).toBeGreaterThan(50)
+    expect(await where()).toBe(still)
+    await canvas.tap()
+    const whole = page.getByRole('dialog')
+    await expect(whole).toBeVisible()
+    await expect(whole.getByRole('button', { name: 'From above' })).toHaveAttribute('aria-pressed', 'true')
+    await expect.poll(where).not.toBe(still)
+    await whole.getByRole('button', { name: 'At an angle' }).click()
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/4-whole-${colorScheme}.png` })
+    const [before, at] = [await where(), await settledAt(page)]
+    await swipe(page, canvas, [0.5, 0.5], [0.5, 0.7])
+    expect(await where()).not.toBe(before)
+    expect(await settledAt(page)).toBe(at)
+    await whole.getByRole('button', { name: 'Close' }).click()
+    await expect(whole).toBeHidden()
+    await expect(page.getByRole('button', { name: 'Open full screen' })).toBeFocused()
+    await expect(page.locator('#plan-scene canvas')).toBeVisible()
 
     const marks = page.locator('#marks')
     for (const words of ['Holds up to 500 kg · 5.5 m up · from the house rigging plan, March 2026', 'Load limit not known', '63 A three-phase', 'Locked: ask the duty manager for the key', '3 m wide · 2.8 m high', 'Check them with the venue before anything is hung.'])

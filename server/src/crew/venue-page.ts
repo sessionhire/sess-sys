@@ -60,7 +60,7 @@ ${STATUS_BAR}
 
   <section id="plan" data-plan="${sheet}/venue/${encodeURIComponent(plan.id)}/drawing" data-name="${h(venue)}" aria-label="In 3D">
     <div id="plan-looks" class="looks" role="group" aria-label="Look at it" hidden></div>
-    <div id="plan-scene" class="scene" hidden><div id="plan-pins" class="pins" aria-hidden="true"></div></div>
+    <div id="plan-scene" class="scene" hidden></div>
     <p id="plan-said" class="small" role="status">Getting the 3D drawing${plan.file ? ` (${fileSize(plan.file.bytes)})` : ''}…</p>
     <noscript><p class="small">The drawing needs JavaScript, which is off in this browser.</p></noscript>
     <button type="button" id="plan-again" hidden>Try again</button>
@@ -101,9 +101,18 @@ main.venue-page{max-width:880px}
 .venue-page #plan>button{justify-self:start}
 .looks{display:flex;flex-wrap:wrap;gap:8px}
 .looks button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--panel)}
-.scene{position:relative;height:clamp(260px,50vh,560px);border-radius:8px;background:var(--bg);overflow:hidden;cursor:grab;touch-action:pan-y}
+.scene{position:relative;height:clamp(260px,50vh,560px);border-radius:8px;background:var(--bg);overflow:hidden;cursor:grab}
 .scene canvas{display:block;width:100%;height:100%}
-.pins{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+.whole-holder{position:absolute;inset:0}
+.whole-open{position:absolute;right:8px;bottom:8px}
+.whole-screen{width:100vw;max-width:none;height:100dvh;max-height:none;margin:0;padding:0;border:0;overflow:hidden;background:var(--panel);color:var(--ink)}
+.whole-screen[open]{display:flex;flex-direction:column}
+.whole-screen .photo-viewer-bar{display:flex;align-items:center;gap:8px;padding:max(8px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) 8px max(12px,env(safe-area-inset-left));border-bottom:1px solid var(--line)}
+.whole-screen .photo-viewer-bar span{flex:1;min-width:0;overflow-wrap:anywhere;font-weight:700}
+.whole-screen .whole-holder{position:relative;inset:auto;flex:1;min-height:0;background:var(--bg);touch-action:none}
+.whole-foot{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px max(12px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));border-top:1px solid var(--line)}
+.whole-foot p{flex:1 1 16rem;margin:0}
+.venue-pins{position:absolute;inset:0;overflow:hidden;pointer-events:none}
 .venue-pin{position:absolute;inset:0 auto auto 0;max-width:12ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 4px;border:1px solid var(--ink);border-radius:4px;background:var(--panel);color:var(--ink);font-size:.8125rem;font-weight:700;line-height:1.4}
 #marks .call ul{gap:8px;overflow-wrap:anywhere}
 #marks .check{color:var(--warn)}

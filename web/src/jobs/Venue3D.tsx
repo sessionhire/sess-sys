@@ -9,12 +9,14 @@ import { mvrOf, objectsIn } from '../venue/mvr'
 import type { VenueDef } from '../venue/types'
 import { VenueMarks, type MarkDraft } from './VenueMarks.tsx'
 import { drawMarks, floorAt } from './venueMarks3d.ts'
+import { FINGERS } from './wholeScreen.ts'
 import { drawVenue, letGo, LOOKS, reach, sizeInWords, stageIn, type Look, type Stage } from './venueStage.ts'
 
 /**
  * A venue's building in 3D (ADR 0311), loaded only when someone asks to see
  * it: a floor plan with its walls and platforms stood up, or a model, at
- * its real size. Turned by dragging, zoomed by scrolling or pinching, or
+ * its real size. Turned by dragging, zoomed by scrolling or pinching (on a
+ * phone, on the whole screen: ADR 0331), or
  * set to one of three looks, which work from a keyboard. It's drawn by the
  * code Pixel Map Maker and Throw Calc draw it with (web/src/venue), so it's
  * the same building in each. What's marked on it (ADR 0325) is drawn over
@@ -24,7 +26,6 @@ import { drawVenue, letGo, LOOKS, reach, sizeInWords, stageIn, type Look, type S
 /** `text` is the venue file as it's kept; `name` the venue's; `planId` the document it is, whose marks these are; `lookOnly` for crew, who don't keep plans right or take them elsewhere. */
 export default function Venue3D({ text, name, planId, marks, mayMark, lookOnly }: { text: string; name: string; planId: string; marks: readonly VenueMarkView[]; mayMark: boolean; lookOnly: boolean }) {
   const box = useRef<HTMLDivElement>(null)
-  const over = useRef<HTMLDivElement>(null)
   const stage = useRef<Stage>(undefined)
   const tapped = useRef<((at: OnFloor) => void) | undefined>(undefined)
   const [draft, setDraft] = useState<MarkDraft>()
@@ -63,7 +64,8 @@ export default function Venue3D({ text, name, planId, marks, mayMark, lookOnly }
     if (!el || !drawn) return
     let t: Stage
     try {
-      t = stageIn(el, drawn)
+      t = stageIn(el, drawn, name, setLook)
+      t.whole.set({ label: `${name} in 3D: ${sizeInWords(sizeOf(drawn))}.` })
     } catch {
       setWrong(`This browser can't draw in 3D. ${lookOnly ? 'Try on another phone or computer.' : 'Save the file and open it in Pixel Map Maker or Throw Calc on another machine.'}`)
       return
@@ -87,15 +89,15 @@ export default function Venue3D({ text, name, planId, marks, mayMark, lookOnly }
       t.close()
       stage.current = undefined
     }
-  }, [drawn, lookOnly])
+  }, [drawn, lookOnly, name])
 
   // One of the looks.
-  useEffect(() => stage.current?.look(look), [look, drawn])
+  useEffect(() => stage.current?.look(look), [look, drawn, lookOnly, name])
 
   // What's marked on it, with the one being put on as it stands now.
   useEffect(() => {
     const t = stage.current
-    if (!t || !over.current || !drawn || !def) return
+    if (!t || !drawn || !def) return
     const at = (points: VenueMarkView['points']) =>
       points.map((p): [number, number] => {
         const { right, toward } = onFloor(def, p)
@@ -105,22 +107,24 @@ export default function Venue3D({ text, name, planId, marks, mayMark, lookOnly }
       ...marks.filter((m) => m.id !== draft?.id).map((m) => ({ kind: m.kind, name: m.name, at: at(m.points), height: m.height ?? 0, current: false })),
       ...(draft ? [{ kind: draft.kind, name: draft.name, at: at(draft.points), height: draft.height, current: true }] : []),
     ]
-    const { place, clear } = drawMarks(t.scene, t.camera, over.current, all, reach(drawn))
+    const { place, clear } = drawMarks(t.scene, t.camera, t.over, all, reach(drawn))
     t.after = place
     t.render()
     return () => {
       t.after = undefined
       clear()
     }
-  }, [marks, draft, drawn, def])
+  }, [marks, draft, drawn, def, lookOnly, name])
 
   // Marking begins from above, where a tap lands on what it looks to, with the plan on the screen.
   const marking = !!draft
   useEffect(() => {
+    // A tap is then the mark's place, on the page as on the whole screen.
+    stage.current?.whole.set({ tapIsTaken: marking, say: marking ? `Tap where it goes, then Close. ${FINGERS}` : FINGERS })
     if (!marking) return
     setLook('above')
     if (box.current) glideTo(box.current, { block: 'nearest' })
-  }, [marking])
+  }, [marking, drawn])
 
   if (wrong) return <Refusal error={wrong} />
   if (!drawn || !size || !def) return <p className="hint">Drawing it in 3D…</p>
@@ -135,9 +139,7 @@ export default function Venue3D({ text, name, planId, marks, mayMark, lookOnly }
           </button>
         ))}
       </div>
-      <div ref={box} className="venue-3d-scene" data-marking={marking || undefined} role="img" aria-label={`${name} in 3D: ${measured}.`}>
-        <div ref={over} className="venue-pins" aria-hidden="true" />
-      </div>
+      <div ref={box} className="venue-3d-scene" data-marking={marking || undefined} />
       <VenueMarks planId={planId} settings={def} marks={marks} mayMark={mayMark} tapped={tapped} onDraft={setDraft} />
       {lookOnly ? (
         <p className="hint">{measured}, going by the plan. It's a guide, not a survey.</p>

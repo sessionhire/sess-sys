@@ -10,6 +10,7 @@ import { UnitBox } from '../UnitBox.tsx'
 import { useLate } from '../useLate.ts'
 import { drawModel, drawPlan, readModel } from '../venue/draw'
 import { unpackVenue } from '../venue/file'
+import { wholeScreen, type WholeScreen } from './wholeScreen.ts'
 
 /**
  * A quote's LED screens standing in the venue's 3D plan (ADR 0326), loaded only when someone asks to see them. Each starts
@@ -205,6 +206,8 @@ interface Stage {
   scene: THREE.Scene
   camera: THREE.PerspectiveCamera
   controls: OrbitControls
+  /** On a phone it's moved on the whole screen (ADR 0331). */
+  whole: WholeScreen
   render: () => void
 }
 
@@ -241,6 +244,8 @@ export default function ScreenInRoom({ text, venue, words, screens, first, place
   const [plan, setPlan] = useState<{ drawn: THREE.Group; room: Room; platforms: Platform[] }>()
   const [wrong, setWrong] = useState<string>()
   const [ready, setReady] = useState(0)
+  /** Up by one each time it has gone to the whole screen or back, and so changed shape. */
+  const [turned, setTurned] = useState(0)
   const [look, setLook] = useState<Look | undefined>('audience')
   const [chosen, setChosen] = useState(Math.min(first, screens.length - 1))
   const [places, setPlaces] = useState<ScreenAt[]>([])
@@ -313,7 +318,18 @@ export default function ScreenInRoom({ text, venue, words, screens, first, place
     }
     renderer.setPixelRatio(Math.min(devicePixelRatio, 2))
     const canvas = renderer.domElement
-    el.appendChild(canvas)
+    let reshaped = false
+    const whole = wholeScreen(el, {
+      title: `${plural(screens.length, 'LED screen')} in ${venue}`,
+      looks: LOOKS,
+      onLook: (k) => setLook(k as Look),
+      onTurn: () => {
+        hold()
+        reshaped = true
+      },
+    })
+    const { holder } = whole
+    holder.append(canvas)
     const scene = new THREE.Scene()
     scene.add(new THREE.HemisphereLight(0xffffff, 0x666666, 2.2), plan.drawn)
     const sun = new THREE.DirectionalLight(0xffffff, 1.6)
@@ -332,8 +348,12 @@ export default function ScreenInRoom({ text, venue, words, screens, first, place
     const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 10_000)
     const controls = new OrbitControls(camera, canvas)
     controls.enableDamping = false
-    const phone = matchMedia('(pointer: coarse)').matches
-    if (phone) canvas.style.touchAction = 'pan-y'
+    // Moved only where a drag is all its own: on the page a phone's swipe scrolls and leaves the screens where they are.
+    const hold = () => {
+      controls.enabled = whole.live()
+      canvas.style.touchAction = whole.live() ? 'none' : 'manipulation'
+    }
+    hold()
     const render = () => renderer.render(scene, camera)
     controls.addEventListener('change', render)
     controls.addEventListener('start', () => setLook(undefined))
@@ -350,7 +370,7 @@ export default function ScreenInRoom({ text, venue, words, screens, first, place
     let held: { i: number; pointer: number; level: THREE.Plane; from: THREE.Vector3; was: ScreenAt } | undefined
     const onFloor = (e: PointerEvent, level: THREE.Plane) => under(e).ray.intersectPlane(level, new THREE.Vector3())
     const down = (e: PointerEvent) => {
-      const h = e.isPrimary && e.button === 0 ? hit(e) : undefined
+      const h = whole.live() && e.isPrimary && e.button === 0 ? hit(e) : undefined
       if (!h) return
       const i = h.object.parent!.userData.screen as number
       setChosen(i)
@@ -367,7 +387,7 @@ export default function ScreenInRoom({ text, venue, words, screens, first, place
     }
     const drag = (e: PointerEvent) => {
       if (!held || e.pointerId !== held.pointer) {
-        if (!phone && !e.buttons) canvas.style.cursor = hit(e) ? 'move' : ''
+        if (e.pointerType === 'mouse' && !e.buttons) canvas.style.cursor = hit(e) ? 'move' : ''
         return
       }
       const to = onFloor(e, held.level)
@@ -379,28 +399,25 @@ export default function ScreenInRoom({ text, venue, words, screens, first, place
     const up = (e: PointerEvent) => {
       if (!held || e.pointerId !== held.pointer) return
       held = undefined
-      controls.enabled = true
-    }
-    // On a phone a swipe scrolls the page, unless it starts on a screen.
-    const touch = (e: TouchEvent) => {
-      if (e.touches.length === 1 && hit(e.touches[0]!)) e.preventDefault()
+      hold()
     }
     canvas.addEventListener('pointerdown', down, { capture: true })
     canvas.addEventListener('pointermove', drag)
     canvas.addEventListener('pointerup', up)
     canvas.addEventListener('pointercancel', up)
-    canvas.addEventListener('touchstart', touch, { passive: false })
 
     const watch = new ResizeObserver(() => {
-      const [w, h] = [el.clientWidth, el.clientHeight]
+      const [w, h] = [holder.clientWidth, holder.clientHeight]
       if (!w || !h) return
       renderer.setSize(w, h, false)
       camera.aspect = w / h
       camera.updateProjectionMatrix()
       render()
+      if (reshaped) setTurned((n) => n + 1)
+      reshaped = false
     })
-    watch.observe(el)
-    stage.current = { renderer, scene, camera, controls, render }
+    watch.observe(holder)
+    stage.current = { renderer, scene, camera, controls, whole, render }
     setReady((n) => n + 1)
     return () => {
       watch.disconnect()
@@ -408,10 +425,10 @@ export default function ScreenInRoom({ text, venue, words, screens, first, place
       scene.remove(plan.drawn)
       letGo(scene)
       renderer.dispose()
-      canvas.remove()
+      whole.dispose()
       stage.current = undefined
     }
-  }, [plan, screens, words])
+  }, [plan, screens, words, venue])
 
   // Each screen where it is, the one in hand with its edge marked, and the person beside the first.
   useEffect(() => {
@@ -440,8 +457,9 @@ export default function ScreenInRoom({ text, venue, words, screens, first, place
   // One of the looks: the audience's from inside the room, near enough for the screens to fill the view.
   useEffect(() => {
     const t = stage.current
-    const el = box.current
-    if (!t || !el || !plan || !look || !now.current.places.length) return
+    t?.whole.set({ look })
+    if (!t || !plan || !look || !now.current.places.length) return
+    const el = t.whole.holder
     const up = THREE.MathUtils.degToRad(t.camera.fov)
     const across = 2 * Math.atan(Math.tan(up / 2) * (el.clientWidth / Math.max(1, el.clientHeight)))
     const around = new THREE.Box3().setFromObject(plan.drawn)
@@ -467,13 +485,17 @@ export default function ScreenInRoom({ text, venue, words, screens, first, place
     t.controls.maxDistance = reach * 6
     t.controls.update()
     t.render()
-  }, [look, plan, ready])
+  }, [look, plan, ready, turned])
+
+  useEffect(() => {
+    if (said) stage.current?.whole.set({ label: `${plural(screens.length, 'LED screen')} in ${venue}, in 3D. ${said.head}.`, say: `${said.head}. Drag the screen to move it, or anywhere else to look round.` })
+  }, [said?.head, ready, screens, venue])
 
   /** What's in view, on light paper at the picture's own size, without the mark round the one in hand. */
   const picture = () =>
     new Promise<Blob>((resolve, reject) => {
       const t = stage.current
-      const el = box.current
+      const el = t?.whole.holder
       if (!t || !el) return reject(new Error('The picture couldn’t be drawn. Try again.'))
       const { renderer, scene, camera } = t
       const marks = scene.children.flatMap((o) => o.getObjectByName('chosen') ?? [])
@@ -516,8 +538,8 @@ export default function ScreenInRoom({ text, venue, words, screens, first, place
             </button>
           ))}
         </div>
-        <div ref={box} className="venue-3d-scene" role="img" aria-label={`${plural(screens.length, 'LED screen')} in ${venue}, in 3D. ${said.head}.`} />
-        <p className="hint">Drag the screen to move it, or anywhere else to look round. The person is 1.8 m tall.</p>
+        <div ref={box} className="venue-3d-scene" />
+        <p className="hint">{matchMedia('(pointer: coarse)').matches ? 'Open it full screen to drag the screen or look round.' : 'Drag the screen to move it, or anywhere else to look round.'} The person is 1.8 m tall.</p>
         <div className={`in-room-said ${said.tone}`} role="status">
           <b>{said.head}</b>
           {said.notes.map((n) => (

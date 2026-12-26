@@ -3,6 +3,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { drawModel, drawPlan, readModel } from '../venue/draw'
 import { unpackVenue } from '../venue/file'
 import type { VenueDef } from '../venue/types'
+import { FINGERS, wholeScreen, type WholeScreen } from './wholeScreen.ts'
 
 /**
  * A venue's 3D plan on a page (ADR 0311): read, drawn, lit, turned and
@@ -53,6 +54,10 @@ export interface Stage {
   scene: THREE.Scene
   camera: THREE.PerspectiveCamera
   canvas: HTMLCanvasElement
+  /** Laid over the drawing, for pins. */
+  over: HTMLElement
+  /** On a phone it's moved on the whole screen (ADR 0331). */
+  whole: WholeScreen
   render: () => void
   /** From one of the three sides, far enough back for all of it. */
   look: (from: Look) => void
@@ -61,12 +66,18 @@ export interface Stage {
   close: () => void
 }
 
-/** What's drawn, put in `el` to be turned and zoomed. Throws where the browser can't draw in 3D. */
-export function stageIn(el: HTMLElement, drawn: THREE.Object3D): Stage {
+/** What's drawn, put in `el` to be turned and zoomed. `onLook` is one of the three sides picked on the whole screen. Throws where the browser can't draw in 3D. */
+export function stageIn(el: HTMLElement, drawn: THREE.Object3D, title: string, onLook: (from: Look) => void): Stage {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true })
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2))
   const canvas = renderer.domElement
-  el.appendChild(canvas)
+  const whole = wholeScreen(el, { title, looks: LOOKS, onLook: (k) => onLook(k as Look), onTurn: () => turn() })
+  whole.set({ say: FINGERS })
+  const { holder } = whole
+  const over = document.createElement('div')
+  over.className = 'venue-pins'
+  over.setAttribute('aria-hidden', 'true')
+  holder.append(canvas, over)
   const scene = new THREE.Scene()
   scene.add(new THREE.HemisphereLight(0xffffff, 0x666666, 2.2), drawn)
   const sun = new THREE.DirectionalLight(0xffffff, 1.6)
@@ -75,31 +86,49 @@ export function stageIn(el: HTMLElement, drawn: THREE.Object3D): Stage {
   const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 10_000)
   const controls = new OrbitControls(camera, canvas)
   controls.enableDamping = false
-  // As the rack in 3D (Rack3D.tsx): on a phone a swipe up or down scrolls the page, a sideways drag turns it and two fingers zoom.
-  if (matchMedia('(pointer: coarse)').matches) canvas.style.touchAction = 'pan-y'
+  // Moved only where a drag is all its own: on the page a phone's swipe scrolls and leaves it still.
+  const hold = () => {
+    controls.enabled = whole.live()
+    canvas.style.touchAction = whole.live() ? 'none' : 'manipulation'
+  }
+  hold()
+  // Between the page and the whole screen its shape changes, so a look nobody has moved from is taken again to fit.
+  let last: Look | undefined
+  let refit = false
+  controls.addEventListener('start', () => (last = undefined))
+  const turn = () => {
+    hold()
+    refit = true
+  }
   const render = () => {
     renderer.render(scene, camera)
     stage.after?.()
   }
   controls.addEventListener('change', render)
   const watch = new ResizeObserver(() => {
-    const [w, h] = [el.clientWidth, el.clientHeight]
+    const [w, h] = [holder.clientWidth, holder.clientHeight]
     if (!w || !h) return
     renderer.setSize(w, h, false)
     camera.aspect = w / h
     camera.updateProjectionMatrix()
-    render()
+    if (refit && last) stage.look(last)
+    else render()
+    refit = false
   })
-  watch.observe(el)
+  watch.observe(holder)
   const stage: Stage = {
     scene,
     camera,
     canvas,
+    over,
+    whole,
     render,
     look(side) {
+      last = side
+      whole.set({ look: side })
       const { center, radius } = around(drawn)
       const up = THREE.MathUtils.degToRad(camera.fov)
-      const across = 2 * Math.atan(Math.tan(up / 2) * (el.clientWidth / Math.max(1, el.clientHeight)))
+      const across = 2 * Math.atan(Math.tan(up / 2) * (holder.clientWidth / Math.max(1, holder.clientHeight)))
       const far = Math.max(radius, 1) / Math.sin(Math.min(up, across) / 2)
       const from: Record<Look, [number, number, number]> = { angle: [0.5, 0.55, 0.7], above: [0, 1, 0.001], audience: [0, 0.12, 1] }
       camera.near = far / 1000
@@ -116,7 +145,7 @@ export function stageIn(el: HTMLElement, drawn: THREE.Object3D): Stage {
       controls.dispose()
       scene.remove(drawn)
       renderer.dispose()
-      canvas.remove()
+      whole.dispose()
     },
   }
   return stage
