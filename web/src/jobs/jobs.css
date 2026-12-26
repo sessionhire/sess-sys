@@ -693,6 +693,12 @@ a.blk:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .quote-screen .quote-line-row { display: grid; gap: 0; min-width: 0; }
 .quote-screen .quote-line-row + .quote-line-row { border-top: 1px solid var(--line); }
 .quote-screen .quote-line-row > .kit-note { margin: 0 0 var(--ds-space-2); }
+/* What can be done with an LED screen, under its line and in line with its words (ADR 0326, ADR 0328): side by side, or under one
+   another where there's no room. What a press said is under them, and takes no room until there's something to say. */
+.quote-screen .screen-does { display: flex; flex-wrap: wrap; min-width: 0; margin: 0 0 var(--ds-space-2) calc(-1 * var(--ds-space-3)); }
+.quote-screen .screen-does > :is(.alert, .pixel-map-said) { flex: 1 0 100%; min-width: 0; margin-left: var(--ds-space-3); max-width: calc(100% - var(--ds-space-3)); }
+.pixel-map-said { margin: 0; }
+.pixel-map-said:empty { display: none; }
 .quote-screen .quote-line-shut { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: 'what amount mark' 'how amount mark'; column-gap: var(--ds-space-3); row-gap: var(--ds-space-half); align-items: center; width: calc(100% + 2 * var(--ds-space-2)); margin-inline: calc(-1 * var(--ds-space-2)); min-height: 44px; padding: var(--ds-space-2); border: 0; border-radius: var(--radius-control); background: none; color: var(--ink); font: inherit; text-align: left; }
 .quote-screen .quote-line-shut .what { grid-area: what; font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
 .quote-screen .quote-line-shut .how { grid-area: how; min-width: 0; font-size: var(--text-small); color: var(--muted); }
@@ -1938,7 +1944,6 @@ dialog.screen-sheet .screen-answer > h3 { margin: 0; font-size: var(--text-pill)
 .in-room-back { justify-self: start; }
 .in-room-none { display: grid; gap: var(--ds-space-2); max-width: 36rem; }
 .in-room-none p { margin: 0; }
-.quote-screen .screen-in-venue { justify-self: start; margin-left: var(--ds-space-3); margin-bottom: var(--ds-space-2); }
 .quote-picture { margin: 0; display: grid; gap: var(--ds-space-2); }
 .quote-picture img { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: var(--radius-control); }
 .quote-picture figcaption { display: grid; gap: var(--ds-space-half); }

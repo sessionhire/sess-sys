@@ -3,6 +3,11 @@
 Newest first. Each entry says what changed, what was checked, and what is
 waiting on someone.
 
+## 26 December 2026: a quote's LED screen in Pixel Map Maker
+
+An LED screen on a quote is saved as a project Pixel Map Maker opens
+([ADR 0328](adr/0328-a-quotes-led-screen-in-pixel-map-maker.md)). Its files were opened in that app and read right.
+
 ## 26 December 2026: a venue's DWG opens as it was sent
 
 A 3D plan can be added from the DWG a venue sends, with no saving it as a DXF first
