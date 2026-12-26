@@ -1,0 +1,91 @@
+import { describe, expect, it } from 'vitest'
+import { commandSchemas } from '../src/commands.ts'
+import { READS_EVERYTHING, readsVenueMarks } from '../src/reading.ts'
+import { venueMarksView } from '../src/sync/venue-marks-view.ts'
+import { drawingOf, loadWords, markFacts, marksInWords, nextMarkName, onFloor, onPlan, type PlanSettings, type VenueMark } from '../src/venue-marks.ts'
+
+/** Marks on a venue's 3D plan (ADR 0325): their places on a drawing, their words, and what's refused. */
+
+const HALL: PlanSettings = { id: 'hall', kind: 'plan', metresPerUnit: 0.001, origin: [20_000, 12_000], zUp: false }
+const mark = (m: Partial<VenueMark> = {}): VenueMark => ({
+  id: 'm1', planId: 'p1', kind: 'rigging', name: 'R1', points: [[0, 0]], height: null, loadKg: null, source: '', supply: '', width: null, high: null, note: '', drawing: 'hall', ...m,
+})
+const save = commandSchemas['venueMark.save']
+const refusal = (m: Partial<VenueMark>) => save.safeParse(mark(m)).error?.issues[0]?.message
+
+describe('where a mark is', () => {
+  it('is on the same spot of the drawing when its size or its middle is put right', () => {
+    // 5 m right of the middle and 3 m from the stage, on a plan in millimetres.
+    const at = onPlan(HALL, { right: 5, toward: 3 })
+    expect(at).toEqual([25_000, 9_000])
+    expect(onFloor(HALL, at)).toEqual({ right: 5, toward: 3 })
+    // Read as metres by mistake, then put right: the same corner of the drawing throughout.
+    const wrong = { ...HALL, metresPerUnit: 1 }
+    expect(onFloor(HALL, onPlan(wrong, onFloor(wrong, at)))).toEqual({ right: 5, toward: 3 })
+    expect(onFloor({ ...HALL, origin: [0, 0] }, at)).toEqual({ right: 25, toward: -9 })
+    expect(drawingOf(wrong)).toBe(drawingOf(HALL))
+  })
+
+  it("goes by a model's own middle, and has to be checked once the model is stood up", () => {
+    const model: PlanSettings = { ...HALL, kind: 'model', metresPerUnit: 1 }
+    expect(onFloor(model, onPlan(model, { right: 2, toward: -4 }))).toEqual({ right: 2, toward: -4 })
+    expect(onPlan(model, { right: 2, toward: -4 })).toEqual([2, 4])
+    expect(drawingOf({ ...model, zUp: true })).not.toBe(drawingOf(model))
+  })
+})
+
+describe('what a mark says', () => {
+  it("says a load limit that isn't known, rather than leaving it out", () => {
+    expect(loadWords({ loadKg: null })).toBe('load limit not known')
+    expect(markFacts(mark())).toEqual(['load limit not known', 'height not known'])
+    expect(markFacts(mark({ loadKg: 1500, height: 7.5, source: 'the house plan' }))).toEqual(['holds up to 1,500 kg', '7.5 m up', 'from the house plan'])
+    // A source with no figure is a source of nothing.
+    expect(markFacts(mark({ source: 'the house plan' }))).not.toContain('from the house plan')
+    expect(markFacts(mark({ kind: 'door', width: 3, high: 2.4 }))).toEqual(['3 m wide', '2.4 m high'])
+    expect(markFacts(mark({ kind: 'power' }))).toEqual(['supply not known'])
+  })
+
+  it('counts them by kind, and names the next one after the highest', () => {
+    const marks = [mark(), mark({ name: 'r7' }), mark({ name: 'Truss A' }), mark({ kind: 'door', name: 'D1' })]
+    expect(marksInWords(marks)).toBe('3 rigging points, 1 door')
+    expect(nextMarkName('rigging', marks)).toBe('R8')
+    expect(nextMarkName('power', marks)).toBe('P1')
+  })
+})
+
+describe('what is refused', () => {
+  it('has a place, and only a route has more than one', () => {
+    expect(refusal({})).toBeUndefined()
+    expect(refusal({ points: [] })).toContain('Say where it is first')
+    expect(refusal({ points: [[0, 0], [1, 1]] })).toContain('Only a route')
+    expect(refusal({ kind: 'route' })).toContain('at least two points')
+    expect(refusal({ kind: 'route', points: [[0, 0], [1, 1]] })).toBeUndefined()
+  })
+
+  it('takes no load, height or name that means nothing, in plain words', () => {
+    for (const loadKg of [0, -5, 1.5, Number.NaN]) expect(refusal({ loadKg })).toContain('The most it holds, in kilos, is a whole number')
+    for (const height of [-1, 201, Number.NaN]) expect(refusal({ height })).toBe('The height is a number of metres up to 200.')
+    expect(refusal({ kind: 'door', width: 0 })).toBe('The width is a number of metres over 0, up to 100.')
+    expect(refusal({ name: '  ' })).toBe('A name is needed.')
+  })
+})
+
+describe('on a device', () => {
+  it("lists a plan's marks by kind, then as a person counts, with its own changes over the server's", () => {
+    const entities = { venueMark: { a: mark({ id: 'a', name: 'R10' }), b: mark({ id: 'b', name: 'R2' }), c: mark({ id: 'c', name: 'R1' }), d: mark({ id: 'd', planId: 'other' }) } }
+    const change = (id: string, name: string, args: object, appliedSeq?: number) => ({ id, name, args, createdAt: '2026-12-26T00:00:00.000Z', ...(appliedSeq === undefined ? {} : { appliedSeq }) }) as never
+    const view = venueMarksView(entities, [
+      change('1', 'venueMark.save', mark({ id: 'e', kind: 'door', name: 'D1' })),
+      change('2', 'venueMark.remove', { id: 'c', planId: 'p1' }),
+      // Already in what the server sent.
+      change('3', 'venueMark.remove', { id: 'a', planId: 'p1' }, 4),
+    ], 5)
+    expect(view.of('p1').map((m) => [m.name, m.pending])).toEqual([['R2', false], ['R10', false], ['D1', true]])
+    expect(venueMarksView({}, [], 0).of('p1')).toEqual([])
+  })
+
+  it("isn't sent to staff crew or freelancers, who aren't sent the plan", () => {
+    expect(readsVenueMarks(READS_EVERYTHING)).toBe(true)
+    expect(readsVenueMarks({ ...READS_EVERYTHING, clientDocuments: false })).toBe(false)
+  })
+})

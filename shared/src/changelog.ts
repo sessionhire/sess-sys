@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.408.0',
+    date: '2026-12-26',
+    title: "Rigging, power, doors and the way in, marked on a venue's 3D plan",
+    what: "Open a venue's 3D plan and mark its rigging points with what each holds, its power, its doors and the load-in route, by tapping the plan or typing how far from the middle. It's done once, and every later job there has it. The list can be read with no signal. A load limit nobody has typed in says it isn't known, and if the drawing is replaced the app asks you to check the marks are still in the right place. The office, directors and heads of department see them; they aren't on call sheets or in the other apps.",
+    prs: [0],
+    adrs: [325],
+  },
+  {
     version: '1.407.0',
     date: '2026-12-25',
     title: 'Freelancers by name in Admin › Use',

@@ -1893,4 +1893,20 @@ dialog.screen-sheet .screen-answer > h3 { margin: 0; font-size: var(--text-pill)
 .venue-3d-scene { position: relative; height: clamp(320px, 62vh, 640px); border-radius: var(--radius-control); background: var(--bg); overflow: hidden; touch-action: none; cursor: grab; }
 .venue-3d-scene:active { cursor: grabbing; }
 .venue-3d-scene canvas { display: block; width: 100%; height: 100%; }
+.venue-3d-scene[data-marking] { cursor: crosshair; outline: 2px solid var(--accent); outline-offset: 2px; }
+/* What's marked on the plan (ADR 0325): a pin over each, its name the page's own text. The one being placed is the accent's, as anything picked is. */
+.venue-pins { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.venue-pin { position: absolute; inset: 0 auto auto 0; max-width: 12ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 var(--ds-space-1); border: 1px solid var(--ink); border-radius: var(--ds-space-1); background: var(--panel); color: var(--ink); font-size: var(--text-pill); font-weight: 700; line-height: var(--ds-text-label-leading); }
+.venue-pin[data-current] { background: var(--accent-fill); border-color: var(--accent-fill); color: var(--on-accent); }
+.venue-marks, .venue-marks-list, .venue-marks-kind { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--group); }
+.venue-marks-list:focus { outline: none; }
+.venue-marks-list > p[aria-live]:empty { display: none; }
+.venue-marks ul { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--group); }
+.venue-marks .row .lines { color: var(--ink); overflow-wrap: anywhere; }
+.venue-marks .row > div:first-child { flex: 1 1 14rem; min-width: 0; }
+.venue-marks .warn-line { display: grid; gap: var(--ds-space-2); justify-items: start; }
+.venue-marks .warn-line p { margin: 0; }
+.venue-mark-form .venue-mark-ask { margin: 0; }
+.venue-mark-place { margin: 0; padding: 0; border: 0; min-width: 0; display: grid; grid-template-columns: 1fr 1fr; gap: var(--group); align-items: end; }
+.venue-mark-place > :is(legend, small, .actions) { grid-column: 1 / -1; }
 @media (pointer: coarse) and (max-width: 899px) { .venue-3d-scene { height: clamp(260px, 45vh, 420px); touch-action: pan-y; } }
