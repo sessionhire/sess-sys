@@ -693,6 +693,11 @@ a.blk:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .quote-screen .quote-line-row { display: grid; gap: 0; min-width: 0; }
 .quote-screen .quote-line-row + .quote-line-row { border-top: 1px solid var(--line); }
 .quote-screen .quote-line-row > .kit-note { margin: 0 0 var(--ds-space-2); }
+/* Under an LED screen's line (ADR 0328), its words under the line's own; what it said takes no room until there's something to say. */
+.quote-screen .pixel-map-save { justify-self: start; margin-left: calc(-1 * var(--ds-space-3)); }
+.pixel-map-said { margin: 0; }
+.pixel-map-said:empty { display: none; }
+.quote-screen .quote-line-row > :is(.alert, .pixel-map-said) { margin-bottom: var(--ds-space-2); }
 .quote-screen .quote-line-shut { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: 'what amount mark' 'how amount mark'; column-gap: var(--ds-space-3); row-gap: var(--ds-space-half); align-items: center; width: calc(100% + 2 * var(--ds-space-2)); margin-inline: calc(-1 * var(--ds-space-2)); min-height: 44px; padding: var(--ds-space-2); border: 0; border-radius: var(--radius-control); background: none; color: var(--ink); font: inherit; text-align: left; }
 .quote-screen .quote-line-shut .what { grid-area: what; font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
 .quote-screen .quote-line-shut .how { grid-area: how; min-width: 0; font-size: var(--text-small); color: var(--muted); }

@@ -3,6 +3,11 @@
 Newest first. Each entry says what changed, what was checked, and what is
 waiting on someone.
 
+## 26 December 2026: a quote's LED screen in Pixel Map Maker
+
+An LED screen on a quote is saved as a project Pixel Map Maker opens
+([ADR 0328](adr/0328-a-quotes-led-screen-in-pixel-map-maker.md)). Its files were opened in that app and read right.
+
 ## 25 December 2026: freelancers by name in Admin › Use
 
 Directors see which freelancers open their own page, in the last hour and over the days looked back on

@@ -104,6 +104,7 @@ import { Amending } from './QuoteRecords.tsx'
 import { ProductSheet } from '../stock/ProductSheet.tsx'
 import { NewProductSheet } from '../stock/NewProductSheet.tsx'
 import type { ScreenDraft } from './ScreenBuilder.tsx'
+import { PixelMapButton } from './PixelMapButton.tsx'
 import { ScreenSheet } from './ScreenSheet.tsx'
 import type { ScreenSet } from './screenLines.ts'
 import { SendQuote } from './QuoteEmail.tsx'
@@ -1265,6 +1266,7 @@ export function Draft({ q, view, job, onPrint }: { q: QuoteView; view: View; job
       return (
         <div key={l.id} className="quote-line-row">
           <ScreenRow l={l} n={n} total={underDone.every(Boolean) ? underDone.reduce((t, u) => t + lineCents(u!), 0) : undefined} onOpen={() => setScreening({ was: l.id })} />
+          <PixelMapButton quiet name={job.name} line={l} lines={() => lines.map((x) => ({ id: x.id, what: x.what, qty: num(x.qty), modelId: x.modelId, under: x.under ?? undefined, screen: x.screen }))} models={view.warehouse.models} />
         </div>
       )
     const setTotal = done && under.length && underDone.every(Boolean) ? lineCents(done) + underDone.reduce((t, u) => t + lineCents(u!), 0) : undefined
