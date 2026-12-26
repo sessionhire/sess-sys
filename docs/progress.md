@@ -9,6 +9,13 @@ An LED screen on a draft can be stood in the venue's 3D plan, checked for fit, a
 ([ADR 0326](adr/0326-a-quotes-led-screen-in-the-venue.md)). Checked in a browser at a phone's and a desk's size with a made-up hall.
 **Waiting on:** a 3D plan on a real venue to try it with.
 
+## 26 December 2026: marks on a venue's 3D plan
+
+A venue's 3D plan can be marked with its rigging points and what each holds, its power, its doors and the load-in route, once for
+every later job ([ADR 0325](adr/0325-marks-on-a-venues-3d-plan.md)). They're put on with a tap or by typing where they are, read in words with no
+signal, and kept when the drawing is put right or replaced. Checked in a browser on a phone and a desk with a made-up hall.
+**Waiting on:** a real venue's drawing and its rigging plan to try. The other apps don't show the marks.
+
 ## 25 December 2026: freelancers by name in Admin › Use
 
 Directors see which freelancers open their own page, in the last hour and over the days looked back on

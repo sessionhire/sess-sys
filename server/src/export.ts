@@ -264,6 +264,9 @@ const ABOUT: Record<string, string> = {
   // Documents on venues, clients and jobs (ADRs 0032, 0196): the details here, the files in the storage.
   attachments:
     "Documents kept on venues, clients and jobs, such as a venue's floor plan, a client's contract or a job's stage plot: which venue, client or job, what kind, the title, the link to where it's shared, whether the crew see it on their call sheet, and the file's type and size. The files stay in the storage: see Left out on purpose.",
+  // Marks on venues' 3D plans (ADR 0325).
+  venue_marks:
+    "What's marked on venues' 3D plans: the plan (a document in attachments), whether it's a rigging point, a power supply, a door or a load-in route, its name, its place in the drawing's own units, a rigging point's height in metres and the most it holds in kilos with where that figure is from, what a supply gives, a door's opening in metres, a note, and which drawing it was marked on.",
   backup_runs: 'The nightly backups: when each ran and how it went.',
   calendar_days: 'Each day of a job the app has put on Google Calendar, with the event it wrote there.',
   calendar_guests: 'Crew the app has invited to those days in Google Calendar because of their offers, with the address used and their answer.',

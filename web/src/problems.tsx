@@ -603,6 +603,10 @@ function describer(view: View): (m: Mutation) => string {
         return `Save ${[...view.jobs.venues, ...view.jobs.clients].find((o) => o.id === a.ownerId)?.name ?? 'a venue or client'}'s ${attachmentTitleInSentence(str(a.title, 'document'))}`
       case 'attachment.remove':
         return 'Remove a document'
+      case 'venueMark.save':
+        return `Mark ${str(a.name, 'something')} on a venue's 3D plan`
+      case 'venueMark.remove':
+        return "Take a mark off a venue's 3D plan"
       // A count (ADR 0030): turned down only when the place or case was never saved.
       case 'count.record':
         return `Record the count of ${a.placeId ? place(a.placeId) : item(a.caseId)}`

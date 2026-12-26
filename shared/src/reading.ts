@@ -260,6 +260,9 @@ export const documentsRead = (r: Reading): true | string | null => ((r.documents
  */
 export const readsAttachmentOf = (r: Reading, doc: { owner: string; crew?: boolean }) => r.clientDocuments !== false || (doc.owner !== 'client' && doc.crew !== false)
 
+/** Whether this reader is sent the marks on venues' 3D plans (ADR 0325): whoever reads the plans, which are never for the crew. */
+export const readsVenueMarks = (r: Reading) => r.clientDocuments !== false
+
 /** Why someone can't open a client's document, and who can. */
 export const CLIENT_DOCUMENTS_REFUSAL =
   "Only the office, directors and heads of department see clients' documents, as they can carry the prices agreed, and the documents on a job or venue kept for the office. The ones for the crew are open to everyone."

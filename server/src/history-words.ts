@@ -46,7 +46,7 @@ import { STAGE_LABELS, STEP_LABELS, type JobStage, type JobStep } from '@sh/shar
 import { PURCHASE_STATUS_LABELS, type PurchaseStatus } from '@sh/shared'
 import { aliasesOf, FILLABLE } from '@sh/shared'
 import { RACK_PART_LABELS, type RackPart } from '@sh/shared'
-import { ATTACHMENT_FILE_ACTION, ATTACHMENT_KINDS, ATTACHMENT_TITLES, attachmentTitleInSentence, VENUE_CORRECTED_ACTION } from '@sh/shared'
+import { ATTACHMENT_FILE_ACTION, ATTACHMENT_KINDS, ATTACHMENT_TITLES, attachmentTitleInSentence, loadWords, VENUE_CORRECTED_ACTION, VENUE_MARK_KINDS, VENUE_MARK_WORDS } from '@sh/shared'
 import { ITEM_CERTIFICATE_FILE_ACTION, ITEM_CERTIFICATE_KINDS, ITEM_CERTIFICATE_LABELS } from '@sh/shared'
 import { JOB_PHOTO_ADD_ACTION } from '@sh/shared'
 import { CABLED_SAYS, type CabledFrom } from '@sh/shared'
@@ -942,6 +942,17 @@ export function describe(command: string, a: Data, look: Look, left?: Data, from
     // Put right in another app, through its venue feed link (ADR 0323), so by whoever has that: the link's name says where.
     case VENUE_CORRECTED_ACTION:
       return `Put ${venue(a.ownerId)}'s ${attachmentTitleInSentence(text(a.title, '3D plan'))} right from another app, with the link for ${text(a.app, 'it')}`
+    // Marks on a venue's 3D plan (ADR 0325), a rigging point's load limit said each time, as it's what someone may be asked about.
+    case 'venueMark.save':
+    case 'venueMark.remove': {
+      const was = look('venueMark', a.id)
+      const kind = VENUE_MARK_KINDS.find((k) => k === (a.kind ?? was?.kind))
+      const what = `the ${kind ? VENUE_MARK_WORDS[kind].one : 'mark'} ${text(a.name ?? was?.name, '')}`.trim()
+      const on = `${venue(look('attachment', a.planId ?? was?.planId)?.ownerId)}'s 3D plan`
+      if (command === 'venueMark.remove') return `Took ${what} off ${on}`
+      const holds = kind === 'rigging' ? `: ${loadWords({ loadKg: typeof a.loadKg === 'number' ? a.loadKg : null })}` : ''
+      return `Marked ${what} on ${on}${holds}`
+    }
     // Jobs' debriefs (ADR 0257): who said how a job went, never what they said, which only some readers are sent.
     case 'debrief.save':
       return `Said how ${job(a.jobId)} went`

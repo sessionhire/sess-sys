@@ -1,0 +1,161 @@
+import { z } from 'zod'
+import { kgWords } from './load.ts'
+import { needed, text, whole, wrongType } from './plain.ts'
+
+/**
+ * Marks on a venue's 3D plan (ADR 0325): where its rigging points are and what each holds, its power, its doors and the
+ * way in, marked once and there for every later job. Each is a record of its own on the plan, never part of the venue
+ * file, so the drawing can be put right or replaced without losing them, and they're read with no signal.
+ *
+ * A mark's place is kept in the drawing's own units, on its floor, so a plan put to its right size carries its marks
+ * with it. Heights, widths and loads are the real ones, in metres and kilos, however the plan is drawn. `drawing` says
+ * which drawing it was marked on: on another, its place is to be checked.
+ *
+ * What a point holds is only ever what someone typed. Nothing here works one out, and one not known is said as that.
+ */
+
+export const VENUE_MARK_KINDS = ['rigging', 'power', 'door', 'route'] as const
+export type VenueMarkKind = (typeof VENUE_MARK_KINDS)[number]
+
+/** Each kind in words: one of them, several, and the letter a new one's name starts with. */
+export const VENUE_MARK_WORDS: Record<VenueMarkKind, { one: string; many: string; heading: string; letter: string }> = {
+  rigging: { one: 'rigging point', many: 'rigging points', heading: 'Rigging points', letter: 'R' },
+  power: { one: 'power supply', many: 'power supplies', heading: 'Power', letter: 'P' },
+  door: { one: 'door', many: 'doors', heading: 'Doors', letter: 'D' },
+  route: { one: 'load-in route', many: 'load-in routes', heading: 'Load-in routes', letter: 'L' },
+}
+
+/** A place on the plan's floor, in the drawing's own units: across it, then up the page. */
+export type PlanPoint = [number, number]
+
+export interface VenueMark {
+  id: string
+  /** The 3D plan it's on: a venue's document (ADR 0311). */
+  planId: string
+  kind: VenueMarkKind
+  /** What it's called there: "R1", or the venue's own name for it. */
+  name: string
+  /** Where it is; a route's points in order, from the way in. */
+  points: PlanPoint[]
+  /** A rigging point's height over the plan's floor, in metres; null when not known. */
+  height: number | null
+  /** The most a rigging point holds, in kilos, as the venue gives it; null when not known. */
+  loadKg: number | null
+  /** Where that figure is from: "House rigging plan, March 2026". */
+  source: string
+  /** What a power supply gives: "63 A three-phase". */
+  supply: string
+  /** A door's opening, in metres. */
+  width: number | null
+  high: number | null
+  note: string
+  /** The drawing it was marked on (`drawingOf`). */
+  drawing: string
+}
+
+export interface VenueMarkEntities {
+  venueMark: VenueMark
+}
+export const VENUE_MARK_ENTITY_NAMES = ['venueMark'] as const
+
+const id = z.string().min(1).max(64)
+const coordinate = z.number().min(-1e12).max(1e12)
+const metres = (min: number, max: number, what: string) => {
+  const said = `${what} is a number of metres${min > 0 ? ' over 0,' : ''} up to ${max}.`
+  return z.number(wrongType(said)).min(min, said).max(max, said).nullable()
+}
+
+export const MOST_POINTS = 100
+export const MOST_LOAD_KG = 100_000
+export const MARK_NOT_PLACED = 'Say where it is first: tap the plan, or type how far it is from the middle.'
+export const ROUTE_TOO_SHORT = 'A route needs at least two points: tap where it starts, then each turn, then where it ends.'
+export const NOT_ON_A_PLAN = "That 3D plan isn't there any more."
+
+export const venueMarkCommandSchemas = {
+  /** A mark added, or changed in full. */
+  'venueMark.save': z
+    .object({
+      id,
+      planId: id,
+      kind: z.enum(VENUE_MARK_KINDS),
+      name: needed(40, 'The name', 'A name'),
+      points: z.array(z.tuple([coordinate, coordinate])).min(1, MARK_NOT_PLACED).max(MOST_POINTS, `A route can have up to ${MOST_POINTS} points.`),
+      height: metres(0, 200, 'The height'),
+      loadKg: whole(1, MOST_LOAD_KG, 'The most it holds, in kilos,').nullable(),
+      source: text(120, 'Where the figure is from'),
+      supply: text(80, 'What it gives'),
+      width: metres(0.01, 100, 'The width'),
+      high: metres(0.01, 100, 'The height of the opening'),
+      note: text(500, 'The note'),
+      drawing: z.string().min(1).max(300),
+    })
+    .refine((m) => m.kind !== 'route' || m.points.length > 1, { message: ROUTE_TOO_SHORT, path: ['points'] })
+    .refine((m) => m.kind === 'route' || m.points.length === 1, { message: 'Only a route has more than one place.', path: ['points'] }),
+  /** Taken off the plan it's named with, which is what the history says it by. */
+  'venueMark.remove': z.object({ id, planId: id }),
+} as const
+
+/** What of a plan's settings its marks need: the venue file's own (web/src/venue/types.ts). */
+export interface PlanSettings {
+  id: string
+  kind: 'plan' | 'model'
+  metresPerUnit: number
+  origin: [number, number]
+  zUp: boolean
+}
+
+/** Which drawing a plan is, and for a model which way up: what a mark's place depends on, and a new size doesn't change. */
+export const drawingOf = (p: Pick<PlanSettings, 'id' | 'kind' | 'zUp'>) => `${p.id.slice(0, 200)}${p.kind === 'model' && p.zUp ? ':upright' : ''}`
+
+/** A model is drawn round its own middle, whatever its file says its origin is. */
+const middleOf = (p: PlanSettings): PlanPoint => (p.kind === 'model' ? [0, 0] : p.origin)
+
+/** Metres from the middle of the plan as it's seen: to the audience's right, and toward the audience. */
+export interface OnFloor {
+  right: number
+  toward: number
+}
+export function onFloor(p: PlanSettings, [x, y]: PlanPoint): OnFloor {
+  const [ox, oy] = middleOf(p)
+  return { right: (x - ox) * p.metresPerUnit, toward: -(y - oy) * p.metresPerUnit }
+}
+export function onPlan(p: PlanSettings, { right, toward }: OnFloor): PlanPoint {
+  const [ox, oy] = middleOf(p)
+  return [right / p.metresPerUnit + ox, -toward / p.metresPerUnit + oy]
+}
+
+/** A name for a new mark: the kind's letter and one more than the highest there, so a name isn't used again for another. */
+export function nextMarkName(kind: VenueMarkKind, marks: readonly Pick<VenueMark, 'kind' | 'name'>[]): string {
+  const { letter } = VENUE_MARK_WORDS[kind]
+  const used = marks.flatMap((m) => (m.kind === kind ? [Number(new RegExp(`^${letter}(\\d{1,6})$`, 'i').exec(m.name.trim())?.[1] ?? 0)] : []))
+  return `${letter}${Math.max(0, ...used) + 1}`
+}
+
+const metresWords = (n: number) => `${n.toLocaleString('en-IE', { maximumFractionDigits: 2 })} m`
+
+/** What a rigging point holds, in words; one not known is said, never left out. */
+export const loadWords = (m: Pick<VenueMark, 'loadKg'>) => (m.loadKg === null ? 'load limit not known' : `holds up to ${kgWords(m.loadKg)}`)
+
+/** What there is to know of a mark, in words, its note apart. */
+export function markFacts(m: VenueMark): string[] {
+  const said = (() => {
+    switch (m.kind) {
+      case 'rigging':
+        return [loadWords(m), m.height === null ? 'height not known' : `${metresWords(m.height)} up`, m.loadKg !== null && m.source && `from ${m.source}`]
+      case 'power':
+        return [m.supply || 'supply not known']
+      case 'door':
+        return [m.width !== null && `${metresWords(m.width)} wide`, m.high !== null && `${metresWords(m.high)} high`]
+      case 'route':
+        return []
+    }
+  })()
+  return said.filter((s): s is string => !!s)
+}
+
+/** "4 rigging points, 1 door": what's marked, kind by kind. */
+export const marksInWords = (marks: readonly Pick<VenueMark, 'kind'>[]) =>
+  VENUE_MARK_KINDS.flatMap((k) => {
+    const n = marks.filter((m) => m.kind === k).length
+    return n ? [`${n} ${n === 1 ? VENUE_MARK_WORDS[k].one : VENUE_MARK_WORDS[k].many}`] : []
+  }).join(', ')
