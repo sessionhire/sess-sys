@@ -32,7 +32,7 @@ export const CHANGELOG: readonly Release[] = [
     date: '2026-12-26',
     title: 'Crew see the venue in 3D',
     what: "A call sheet now has See it in 3D under Where, when the venue has a 3D plan. Everyone who has said yes to the call can turn the building round on their phone and see what's marked on it: rigging points with their load limits, power, doors and the load-in route. It's all in words underneath too, with the note to check load limits with the venue before anything is hung. A 3D plan you add now starts with Crew can see it ticked: untick it to keep it to the office. For a plan that was there already, choose Change on it and tick Crew can see it.",
-    prs: [0],
+    prs: [696],
     adrs: [330],
   },
   {
