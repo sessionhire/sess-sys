@@ -1,5 +1,5 @@
 import type { CommandArgs, Mutation } from '../commands.ts'
-import { VENUE_MARK_KINDS, type VenueMark } from '../venue-marks.ts'
+import { byKindAndName, type VenueMark } from '../venue-marks.ts'
 
 /** Marks on venues' 3D plans (ADR 0325) as a device sees them, its own waiting changes laid over what the server has sent. */
 
@@ -31,10 +31,7 @@ export function venueMarksView(entities: { venueMark?: Record<string, VenueMark>
     }
   }
   const byPlan = new Map<string, VenueMarkView[]>()
-  // Every order ends on the id, so two devices agree.
-  const sorted = [...all.values()].sort(
-    (a, b) => VENUE_MARK_KINDS.indexOf(a.kind) - VENUE_MARK_KINDS.indexOf(b.kind) || a.name.localeCompare(b.name, 'en-IE', { numeric: true }) || a.id.localeCompare(b.id)
-  )
+  const sorted = [...all.values()].sort(byKindAndName)
   for (const m of sorted) byPlan.set(m.planId, [...(byPlan.get(m.planId) ?? []), m])
   return { all: sorted, of: (planId) => byPlan.get(planId) ?? [] }
 }

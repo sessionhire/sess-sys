@@ -64,16 +64,21 @@ export default defineConfig({
   },
   build: {
     rollupOptions: {
+      // The app, and what draws the venue on the page crew open from their call sheet (ADR 0330): that page is the server's, so
+      // it asks for this one by a name that stays the same.
+      input: { index: 'index.html', 'venue-page': 'src/venuePage.ts' },
       output: {
+        entryFileNames: ({ name }) => (name === 'venue-page' ? 'venue-page.js' : 'assets/[name]-[hash].js'),
         // React and the map's library each on their own: they change only when they're upgraded, so a deploy leaves them
         // where phones already have them, rather than in the files the app's own code changes. The screens stay in one
         // file: they import each other in loops (jobs, crew, stock and Home), so split by area every file changed with any
         // one of them, and more was downloaded than before (audit finding 14).
         // The 3D library is on its own for the same reason, and because two parts use it (the rack and a venue in 3D, ADR 0311);
         // so is the code that reads and draws a venue, less what reads a DWG, which is bigger than the rest of it (ADR 0327). The decoder is left out: it starts as it loads, so only when it's needed.
-        // Vite's own loader of such parts goes with React, or it lands in one of them and the app fetches that one at the start.
+        // Vite's own loader of such parts is on its own, or it lands in one of them and the app fetches that one at the start. With
+        // React, crew opening the venue in 3D from their call sheet would fetch all of React for it (ADR 0330).
         manualChunks: (id) =>
-          /[\\/]node_modules[\\/](react|react-dom|scheduler)[\\/]|vite[\\/]preload-helper/.test(id) ? 'react' : /[\\/]node_modules[\\/]leaflet[\\/]/.test(id) ? 'leaflet' : /meshopt_decoder/.test(id) ? undefined : /[\\/]node_modules[\\/]three[\\/]/.test(id) ? 'three' : /[\\/]src[\\/]venue[\\/](?!dwg)/.test(id) ? 'venue' : undefined,
+          /[\\/]node_modules[\\/](react|react-dom|scheduler)[\\/]/.test(id) ? 'react' : /vite[\\/]preload-helper/.test(id) ? 'loader' : /[\\/]node_modules[\\/]leaflet[\\/]/.test(id) ? 'leaflet' : /meshopt_decoder/.test(id) ? undefined : /[\\/]node_modules[\\/]three[\\/]/.test(id) ? 'three' : /[\\/]src[\\/](venue[\\/](?!dwg)|jobs[\\/]venue(Stage|Marks3d))/.test(id) ? 'venue' : undefined,
       },
     },
   },
@@ -115,7 +120,7 @@ export default defineConfig({
         // (ADR 0016), and the warehouse's iPhones need it.
         // The fonts are kept too (fonts.ts), so the type is the same with no signal.
         globPatterns: ['**/*.{js,css,html,woff2}', 'version.json'],
-        globIgnores: ['**/errorsSdk-*.js', 'assets/pdfjs-*/**', ...ON_FIRST_USE.map((name) => `**/${name}-*.{js,css}`)],
+        globIgnores: ['**/errorsSdk-*.js', 'venue-page.js', 'assets/pdfjs-*/**', ...ON_FIRST_USE.map((name) => `**/${name}-*.{js,css}`)],
         // Freelancer links, a client's quote, calendar feeds and the like come from the server, never the app shell (ADR 0186).
         navigateFallbackDenylist: SERVER_PAGES,
         // Once Reload lets the new version in, it takes the open page straight away, so the reload lands on it.

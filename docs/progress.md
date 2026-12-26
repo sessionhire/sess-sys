@@ -3,6 +3,12 @@
 Newest first. Each entry says what changed, what was checked, and what is
 waiting on someone.
 
+## 26 December 2026: crew see the venue in 3D
+
+A call sheet has "See it in 3D" under Where: the building to turn, with its rigging points, load limits, power, doors and load-in marked on it
+and said in words ([ADR 0330](adr/0330-crew-see-the-venue-in-3d.md)). Checked in a browser at a phone's size, light and dark, with a made-up hall.
+**Waiting on:** a real venue's plan and a real phone to try it on. A 3D plan added before this needs "Crew can see it" ticked.
+
 ## 26 December 2026: phone scans of a venue
 
 A venue with no drawings can have a 3D plan from a phone scan ([ADR 0329](adr/0329-a-phone-scan-of-a-venue.md)). A large one is made to fit on

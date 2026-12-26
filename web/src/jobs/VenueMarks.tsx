@@ -1,7 +1,10 @@
 import {
+  drawingChanged,
   drawingOf,
   markFacts,
+  LOADS_AS_TYPED,
   MARK_NOT_PLACED,
+  MAY_BE_MOVED,
   newId,
   nextMarkName,
   onFloor,
@@ -168,10 +171,11 @@ export function VenueMarks({
         <p aria-live="polite" className={said ? 'added' : undefined}>
           {said}
         </p>
+        {!form && moved.length > 0 && !mayMark && <p className="warn-line">{`${drawingChanged(moved, marks)} ${MAY_BE_MOVED}`}</p>}
         {!form && moved.length > 0 && mayMark && (
           <div className="warn-line">
             <p>
-              The drawing has changed since {moved.length === marks.length ? 'these were' : `${moved.map((m) => m.name).join(', ')} ${moved.length === 1 ? 'was' : 'were'}`} marked. Check each is still where it should be.
+              {drawingChanged(moved, marks)} Check each is still where it should be.
             </p>
             <button
               type="button"
@@ -199,7 +203,7 @@ export function VenueMarks({
           </div>
         )}
         <MarkList marks={marks} onChange={mayMark && !form ? (m) => open(m.kind, m) : undefined} mayRemove={mayMark && !form} />
-        {marks.some((m) => m.kind === 'rigging') && <p className="hint">Load limits are as they were typed in here. Check them with the venue before anything is hung.</p>}
+        {marks.some((m) => m.kind === 'rigging') && <p className="hint">{LOADS_AS_TYPED}</p>}
       </div>
     </div>
   )

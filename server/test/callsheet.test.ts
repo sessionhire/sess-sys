@@ -7,6 +7,7 @@ import { dirStore, type BackupStore } from '../src/backup/store.ts'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { asRead } from '../src/reading.ts'
 import { readingFor, readsAttachmentOf } from '@sh/shared'
 
 /**
@@ -331,6 +332,87 @@ describe('documents for the crew on the call sheet (ADR 0196)', () => {
       expect(readsAttachmentOf(r, { owner: 'client', crew: false })).toBe(false)
     }
     for (const role of ['office', 'director', 'head'] as const) expect(readsAttachmentOf(readingFor(role), { owner: 'job', crew: false })).toBe(true)
+  })
+})
+
+describe('the venue in 3D for the crew (ADR 0330)', () => {
+  const HALL = {
+    format: 'letissier/venue', version: 1,
+    venue: { id: 'a', name: 'Riverside', kind: 'plan', fileName: 'riverside-final.dwg', metresPerUnit: 0.001, origin: [20_000, 12_000], zUp: false, layers: [{ name: 'WALLS', use: 'walls', height: 4 }, { name: 'ALARMS', use: 'hidden', height: 4 }] },
+    plan: [{ name: 'WALLS', lines: [{ points: [0, 0, 40_000, 0], closed: false }] }, { name: 'ALARMS', lines: [{ points: [1, 1, 2, 2], closed: false }] }],
+  }
+  const R1 = { id: 'r1', planId: 'hall', kind: 'rigging' as const, name: 'R1', points: [[25_000, 9_000]] as [number, number][], height: 7.5, loadKg: 500, source: '<b>House</b> plan', supply: '', width: null, high: null, note: 'Beam clamp', drawing: 'a' }
+
+  async function withPlan(crew: '0' | '1') {
+    const dir = mkdtempSync(join(tmpdir(), 'sh-sheet-3d-'))
+    cleanup.push(async () => rmSync(dir, { recursive: true, force: true }))
+    const f = await festival('confirmed', { documentStore: dirStore(dir) })
+    const res = await f.app.inject({
+      method: 'POST',
+      url: `/api/attachments/hall/file?${new URLSearchParams({ client: 'office', owner: 'venue', ownerId: 'riverside', kind: 'plan-3d', title: '3D plan', link: '', crew })}`,
+      headers: { 'content-type': 'application/octet-stream' },
+      payload: Buffer.from(JSON.stringify(HALL)),
+    })
+    expect(res.statusCode, res.body).toBe(200)
+    await ok(f.app, m('venueMark.save', R1), m('venueMark.save', { ...R1, id: 'p1', kind: 'power', name: 'P1', height: null, loadKg: null, source: '', supply: '63 A three-phase', note: '', drawing: 'another' }))
+    return f
+  }
+  const crewsOwn = (crew: boolean) => m('attachment.save', { id: 'hall', owner: 'venue', ownerId: 'riverside', kind: 'plan-3d', title: '3D plan', link: null, crew })
+
+  it('opens from the sheet of whoever said yes, with every mark in words and in metres, and no hidden layers', async () => {
+    // Proves: the way in is under Where and not among the documents; the page says each mark, with the warning by the load limits, escaped; its policy lets this server's scripts run and no other page's does; the drawing leaves hidden layers and the file's name behind and says which marks are from another drawing; the raw file isn't given.
+    const { app, token } = await withPlan('1')
+    const dara = await token('dara')
+    const sheet = (await page(app, `/f/${dara}/sheet/sound`)).html
+    expect(sheet).toContain(`/f/${dara}/sheet/sound/venue/hall">See it in 3D ›`)
+    expect(sheet).not.toContain('<h2>Documents</h2>')
+
+    const res = await app.inject({ url: `/f/${dara}/sheet/sound/venue/hall` })
+    expect(res.statusCode).toBe(200)
+    for (const words of ['Holds up to 500 kg', '7.5 m up', 'Beam clamp', '63 A three-phase', 'Check them with the venue before anything is hung.', '&lt;b&gt;House&lt;/b&gt; plan']) expect(res.body).toContain(words)
+    expect(res.headers['content-security-policy']).toMatch(/script-src 'self' 'sha256-/)
+    expect((await app.inject({ url: `/f/${dara}/sheet/sound` })).headers['content-security-policy']).not.toContain("script-src 'self'")
+
+    const drawing = await app.inject({ url: `/f/${dara}/sheet/sound/venue/hall/drawing` })
+    expect(drawing.headers['cache-control']).toBe('no-store')
+    expect(drawing.body).not.toMatch(/ALARMS|riverside-final/)
+    const got = drawing.json()
+    expect(got.file.plan).toHaveLength(1)
+    expect(got.marks).toEqual([
+      { kind: 'rigging', name: 'R1', at: [[5, 3]], height: 7.5 },
+      { kind: 'power', name: 'P1', at: [[5, 3]], height: 0 },
+    ])
+    expect(got.moved).toContain('The drawing has changed since P1 was marked.')
+    expect((await app.inject({ url: `/f/${dara}/sheet/sound/documents/hall` })).statusCode).toBe(404)
+  })
+
+  it("isn't there for anyone else, nor once the office keeps it for itself", async () => {
+    const { app, token } = await withPlan('1')
+    const [dara, fionn] = [await token('dara'), await token('fionn')]
+    const both = async (path: string) => Promise.all(['', '/drawing'].map(async (end) => (await app.inject({ url: `${path}${end}` })).statusCode))
+    expect(await both(`/f/${dara}/sheet/sound/venue/hall`)).toEqual([200, 200])
+    // Someone else's call, one only offered, and a link nobody has.
+    for (const path of [`/f/${dara}/sheet/hands/venue/hall`, `/f/${fionn}/sheet/lx/venue/hall`, '/f/nobody-has-this-link/sheet/sound/venue/hall']) expect(await both(path)).toEqual([404, 404])
+    await ok(app, crewsOwn(false))
+    expect(await both(`/f/${dara}/sheet/sound/venue/hall`)).toEqual([404, 404])
+    expect((await page(app, `/f/${dara}/sheet/sound`)).html).not.toContain('in 3D')
+  })
+
+  it('sends its marks to staff crew only while the plan is for the crew, and again when that changes', async () => {
+    // Proves: letting crew see a plan marked before sends them its marks, and taking it back takes them off their devices.
+    const { app, db } = await withPlan('0')
+    const crew = readingFor('crew')
+    const since = async (after: number) => {
+      const { changes, cursor } = (await app.inject({ url: `/api/sync/pull?after=${after}` })).json() as { changes: { entity: string; id: string; op: 'put' | 'delete'; data: unknown }[]; cursor: number }
+      return { cursor, marks: (await asRead(db, changes.filter((c) => c.entity === 'venueMark'), crew)).map((c) => `${c.op} ${c.id}`).sort() }
+    }
+    const first = await since(0)
+    expect(first.marks).toEqual(['delete p1', 'delete r1'])
+    await ok(app, crewsOwn(true))
+    const seen = await since(first.cursor)
+    expect(seen.marks).toEqual(['put p1', 'put r1'])
+    await ok(app, crewsOwn(false))
+    expect((await since(seen.cursor)).marks).toEqual(['delete p1', 'delete r1'])
   })
 })
 

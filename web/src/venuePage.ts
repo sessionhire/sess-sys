@@ -1,0 +1,72 @@
+import { drawMarks, type DrawnMark } from './jobs/venueMarks3d.ts'
+import { drawVenue, LOOKS, reach, sizeInWords, stageIn, type Look } from './jobs/venueStage.ts'
+import { sizeOf } from './venue/draw'
+
+/**
+ * Draws the venue on the page crew open from their call sheet (ADR 0330,
+ * server/src/crew/venue-page.ts). Built as a file of its own, with nothing
+ * of the app in it: that page is the server's, and most who open it have
+ * never signed in here.
+ */
+
+const at = <E extends HTMLElement>(id: string) => document.getElementById(id) as E
+const [plan, said, again, scene, looks] = [at('plan'), at('plan-said'), at('plan-again'), at('plan-scene'), at('plan-looks')]
+
+function fail(why: string, retry: boolean) {
+  scene.hidden = looks.hidden = true
+  said.textContent = why
+  again.hidden = !retry
+}
+
+async function show() {
+  let got: { file: unknown; marks: Omit<DrawnMark, 'current'>[]; moved: string }
+  try {
+    const res = await fetch(plan.dataset.plan!, { cache: 'no-store' })
+    // A page rather than the drawing is the server asking who this is again: loading this one shows it.
+    if (!(res.headers.get('content-type') ?? '').includes('json')) return fail("The 3D drawing can't be opened just now.", true)
+    const body = await res.json()
+    if (!res.ok) return fail(body.error ?? "The 3D drawing can't be opened just now.", res.status >= 500)
+    got = body
+  } catch {
+    return fail("The 3D drawing didn't come. It needs signal: try again when you have some.", true)
+  }
+  const moved = document.getElementById('plan-moved')
+  if (moved && got.moved) {
+    moved.textContent = got.moved
+    moved.hidden = false
+  }
+  said.textContent = 'Drawing it in 3D…'
+  let drawn
+  try {
+    drawn = (await drawVenue(got.file)).drawn
+  } catch {
+    return fail("This plan can't be drawn. Tell the office, so they can put it right.", false)
+  }
+  scene.hidden = looks.hidden = false
+  let stage
+  try {
+    stage = stageIn(scene, drawn)
+  } catch {
+    return fail("This browser can't draw in 3D. Try on another phone or computer.", false)
+  }
+  const buttons = LOOKS.map(([look, words]) => {
+    const b = document.createElement('button')
+    b.type = 'button'
+    b.textContent = words
+    b.addEventListener('click', () => from(look))
+    looks.append(b)
+    return [look, b] as const
+  })
+  const from = (look: Look) => {
+    for (const [l, b] of buttons) b.setAttribute('aria-pressed', String(l === look))
+    stage.look(look)
+  }
+  stage.after = drawMarks(stage.scene, stage.camera, at('plan-pins'), got.marks.map((m) => ({ ...m, current: false })), reach(drawn)).place
+  const size = sizeInWords(sizeOf(drawn))
+  stage.canvas.setAttribute('role', 'img')
+  stage.canvas.setAttribute('aria-label', `${plan.dataset.name} in 3D: ${size}.`)
+  from('angle')
+  said.textContent = `${size}. Drag to turn it, pinch or scroll to zoom.`
+}
+
+void show()

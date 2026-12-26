@@ -5,7 +5,7 @@ import { getClient, getProject, getVenue } from '../projects/store.ts'
 import { detailsToSave, recordArgs, withFile, type Who } from './actions.ts'
 import type { DocumentFiles } from './files.ts'
 import { claimFile, queueFile } from './store.ts'
-import { removeMarksOf } from './venue-marks.ts'
+import { removeMarksOf, sendMarksOf } from './venue-marks.ts'
 
 /**
  * Documents kept on venues, clients (ADR 0032) and jobs (ADR 0196): a venue's tech spec or
@@ -82,6 +82,7 @@ async function saveDetails(ctx: Ctx, a: AttachmentDetails, fileComing: boolean):
      ON CONFLICT (id) DO UPDATE SET kind = EXCLUDED.kind, title = EXCLUDED.title, link = EXCLUDED.link, crew = EXCLUDED.crew`,
     [a.id, a.owner === 'venue' ? a.ownerId : null, a.owner === 'client' ? a.ownerId : null, a.owner === 'job' ? a.ownerId : null, a.kind, a.title, a.link, crew]
   )
+  if (was?.kind === PLAN_3D && was.crew !== crew) await sendMarksOf(ctx, a.id)
   return { added: !was }
 }
 

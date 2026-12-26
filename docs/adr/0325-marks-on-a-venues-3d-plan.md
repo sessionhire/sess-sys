@@ -1,6 +1,6 @@
 # ADR 0325: Marks on a venue's 3D plan
 
-- **Status:** proposed
+- **Status:** proposed; point 7 replaced by [ADR 0330](0330-crew-see-the-venue-in-3d.md): crew see them too
 - **Date:** 26 December 2026
 - **Asked for by:** Colly, offered "add rigging points with their load limits, power, doors and the load-in route, once per venue, for every
   later job": "Start on these."

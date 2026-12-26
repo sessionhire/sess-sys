@@ -25,6 +25,10 @@ export const VENUE_MARK_WORDS: Record<VenueMarkKind, { one: string; many: string
   route: { one: 'load-in route', many: 'load-in routes', heading: 'Load-in routes', letter: 'L' },
 }
 
+/** By kind, then name as a person counts: R2 before R10. Ends on the id, so two devices agree. */
+export const byKindAndName = (a: VenueMark, b: VenueMark) =>
+  VENUE_MARK_KINDS.indexOf(a.kind) - VENUE_MARK_KINDS.indexOf(b.kind) || a.name.localeCompare(b.name, 'en-IE', { numeric: true }) || a.id.localeCompare(b.id)
+
 /** A place on the plan's floor, in the drawing's own units: across it, then up the page. */
 export type PlanPoint = [number, number]
 
@@ -159,3 +163,11 @@ export const marksInWords = (marks: readonly Pick<VenueMark, 'kind'>[]) =>
     const n = marks.filter((m) => m.kind === k).length
     return n ? [`${n} ${n === 1 ? VENUE_MARK_WORDS[k].one : VENUE_MARK_WORDS[k].many}`] : []
   }).join(', ')
+
+/** Said wherever load limits are read, and to crew most of all (ADR 0330). */
+export const LOADS_AS_TYPED = 'Load limits are as they were typed in here. Check them with the venue before anything is hung.'
+
+/** That the drawing isn't the one these were marked on, of all a plan's marks. */
+export const drawingChanged = (moved: readonly Pick<VenueMark, 'name'>[], marks: readonly unknown[]) =>
+  `The drawing has changed since ${moved.length === marks.length ? 'these were' : `${moved.map((m) => m.name).join(', ')} ${moved.length === 1 ? 'was' : 'were'}`} marked.`
+export const MAY_BE_MOVED = 'They may not be where they are shown: ask before relying on one.'

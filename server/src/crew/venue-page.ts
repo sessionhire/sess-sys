@@ -1,0 +1,111 @@
+import { fileSize, LOADS_AS_TYPED, LOGO_SVG, markFacts, VENUE_MARK_KINDS, VENUE_MARK_WORDS, type SheetDocument, type VenueMark } from '@sh/shared'
+import { pagePolicy } from '../http.ts'
+import { IN_APP_SCRIPT } from './in-app.ts'
+import { CSS, h, keepLine, STATUS_BAR } from './page.ts'
+import { SHEET_CSS } from './sheet.ts'
+
+/**
+ * The venue in 3D for the crew, on a person's private link beside their call sheet: /f/<token>/sheet/<call>/venue/<plan>
+ * (ADR 0330). For whoever the call sheet is for, only while it is, and only a plan the office lets crew see.
+ *
+ * What's marked on it is in the page itself, in words, so it's read before the drawing comes, or where it can't. The
+ * drawing is the app's own (web/src/venuePage.ts), a script the web build makes: the one page under a link that loads one.
+ */
+
+/** Where the web build puts the script that draws it (web/vite.config.ts). */
+const DRAWS = '/venue-page.js'
+
+const NOT_COME = "The 3D drawing didn't come. It needs signal: try again when you have some."
+
+/** Asks for that script, and says so if it can't be had: a page still waiting for one would only say it's on its way. */
+const START_SCRIPT = `
+    (function () {
+      var s = document.createElement('script')
+      s.type = 'module'
+      s.src = '${DRAWS}'
+      s.onerror = function () {
+        document.getElementById('plan-said').textContent = ${JSON.stringify(NOT_COME)}
+        document.getElementById('plan-again').hidden = false
+      }
+      document.head.appendChild(s)
+      document.getElementById('plan-again').addEventListener('click', function () { location.reload() })
+    })()
+    `
+
+export const VENUE_PAGE_POLICY = pagePolicy([START_SCRIPT, IN_APP_SCRIPT], { draws: true })
+
+const lines = (s: string) => h(s).replace(/\n/g, '<br>')
+const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
+
+export function renderVenuePlan(venue: string, plan: SheetDocument, marks: readonly VenueMark[], base: string, callId: string): string {
+  const sheet = `${h(base)}/sheet/${encodeURIComponent(callId)}`
+  return `<!doctype html>
+<html lang="en-IE">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+${STATUS_BAR}
+<title>${h(venue)} in 3D</title>
+<style>${CSS}${SHEET_CSS}${VENUE_PAGE_CSS}</style>
+</head>
+<body>
+<main class="sheet venue-page">
+  <header class="top"><span class="mark">${LOGO_SVG}</span><div><b>Session Hire</b><small>The venue in 3D</small></div></header>
+  <a class="back" href="${sheet}">‹ Call sheet</a>
+  <section class="head">
+    <h1>${h(venue)}${plan.title === '3D plan' ? '' : ` <span>${h(plan.title)}</span>`}</h1>
+  </section>
+
+  <section id="plan" data-plan="${sheet}/venue/${encodeURIComponent(plan.id)}/drawing" data-name="${h(venue)}" aria-label="In 3D">
+    <div id="plan-looks" class="looks" role="group" aria-label="Look at it" hidden></div>
+    <div id="plan-scene" class="scene" hidden><div id="plan-pins" class="pins" aria-hidden="true"></div></div>
+    <p id="plan-said" class="small" role="status">Getting the 3D drawing${plan.file ? ` (${fileSize(plan.file.bytes)})` : ''}…</p>
+    <noscript><p class="small">The drawing needs JavaScript, which is off in this browser.</p></noscript>
+    <button type="button" id="plan-again" hidden>Try again</button>
+  </section>
+
+  ${
+    marks.length
+      ? `<section id="marks"><h2>Marked on it</h2>
+    <p id="plan-moved" class="flash warn" hidden></p>${VENUE_MARK_KINDS.map((kind) => {
+      const these = marks.filter((m) => m.kind === kind)
+      if (!these.length) return ''
+      return `
+    <div class="call"><h3>${VENUE_MARK_WORDS[kind].heading}</h3>${kind === 'rigging' ? `<p class="check"><b>${LOADS_AS_TYPED}</b></p>` : ''}<ul>${these
+      .map((m) => {
+        const facts = markFacts(m).join(' · ')
+        return `<li><b>${h(m.name)}</b>${facts ? `<br>${h(capital(facts))}` : ''}${m.note ? `<br><small>${lines(m.note)}</small>` : ''}</li>`
+      })
+      .join('')}</ul></div>`
+    }).join('')}
+  </section>`
+      : ''
+  }
+
+  <footer>
+    <span>Drawn from the plan the office has for the venue. It's a guide, not a survey.</span>
+    ${keepLine(base, 'answer for you')}
+  </footer>
+</main>
+<script>${START_SCRIPT}</script>
+</body>
+</html>`
+}
+
+const VENUE_PAGE_CSS = `
+main.venue-page{max-width:880px}
+.venue-page h3{margin:0;font-size:1rem}
+.venue-page [hidden]{display:none}
+.venue-page #plan>button{justify-self:start}
+.looks{display:flex;flex-wrap:wrap;gap:8px}
+.looks button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--panel)}
+.scene{position:relative;height:clamp(260px,50vh,560px);border-radius:8px;background:var(--bg);overflow:hidden;cursor:grab;touch-action:pan-y}
+.scene canvas{display:block;width:100%;height:100%}
+.pins{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+.venue-pin{position:absolute;inset:0 auto auto 0;max-width:12ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 4px;border:1px solid var(--ink);border-radius:4px;background:var(--panel);color:var(--ink);font-size:.8125rem;font-weight:700;line-height:1.4}
+#marks .call ul{gap:8px;overflow-wrap:anywhere}
+#marks .check{color:var(--warn)}
+@media print{#plan{display:none}}
+`

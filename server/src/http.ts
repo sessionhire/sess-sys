@@ -86,18 +86,19 @@ export const scriptHash = (script: string) => `'sha256-${createHash('sha256').up
  * The content security policy of the server's own pages (audit finding 24): freelancers' pages, call sheets,
  * timesheets, documents and staff's sign-in. A second line behind the escaping, which already holds: nothing loads but
  * the page itself, its own style, its face from this server and the scripts named here by hash, and a form posts only
- * back to this server.
+ * back to this server. One that draws in 3D (`draws`, the venue for crew, ADR 0330) also loads this server's own script
+ * files, and reads the pictures inside a model from blob: addresses only the page can make.
  */
-export function pagePolicy(scripts: readonly string[]): string {
+export function pagePolicy(scripts: readonly string[], { draws = false } = {}): string {
   return [
     "default-src 'none'",
     "style-src 'unsafe-inline'",
     // IBM Plex Sans, from this server (crew/fonts.ts).
     "font-src 'self'",
-    `script-src ${scripts.map(scriptHash).join(' ') || "'none'"}`,
-    "img-src 'self' data:",
+    `script-src ${[...(draws ? ["'self'"] : []), ...scripts.map(scriptHash)].join(' ') || "'none'"}`,
+    `img-src 'self' data:${draws ? ' blob:' : ''}`,
     // Inside the phone apps, a file of theirs fetched to hand to the phone (crew/in-app.ts, ADR 0315).
-    "connect-src 'self'",
+    `connect-src 'self'${draws ? ' blob:' : ''}`,
     "form-action 'self'",
     "base-uri 'none'",
     "frame-ancestors 'none'",

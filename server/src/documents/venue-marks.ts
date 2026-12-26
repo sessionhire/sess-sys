@@ -1,12 +1,12 @@
-import { NOT_ON_A_PLAN, PLAN_3D, type CommandArgs, type VenueMark } from '@sh/shared'
+import { byKindAndName, NOT_ON_A_PLAN, PLAN_3D, type CommandArgs, type VenueMark } from '@sh/shared'
 import type { Queryable } from '../db.ts'
 import { emit, emitRemoved, emitRemovedAll, Refused, type Ctx } from '../kernel.ts'
 
 /**
  * Marks on venues' 3D plans (ADR 0325): rigging points, power, doors and
- * the way in. Each is on one plan for good, and goes with it. They're for
- * the office, directors and heads, as the plan is, and the venue feed
- * doesn't give them.
+ * the way in. Each is on one plan for good, and goes with it. Whoever
+ * reads the plan reads them, the crew too for one that's for them (ADR
+ * 0330); the venue feed doesn't give them.
  */
 
 const COLS = 'id, plan_id, kind, name, points, height_m, load_kg, source, supply, width_m, high_m, note, drawing'
@@ -32,6 +32,17 @@ const toMark = (r: Row): VenueMark => ({
 async function getVenueMark(q: Queryable, id: string): Promise<VenueMark | undefined> {
   const { rows } = await q.query(`SELECT ${COLS} FROM venue_marks WHERE id = $1`, [id])
   return rows[0] ? toMark(rows[0]) : undefined
+}
+
+/** A plan's marks, by kind and name as the app lists them. */
+export async function marksOf(q: Queryable, planId: string): Promise<VenueMark[]> {
+  const { rows } = await q.query(`SELECT ${COLS} FROM venue_marks WHERE plan_id = $1`, [planId])
+  return rows.map(toMark).sort(byKindAndName)
+}
+
+/** A plan's marks sent again, as who reads them has changed with it (reading.ts). */
+export async function sendMarksOf(ctx: Ctx, planId: string) {
+  for (const m of await marksOf(ctx.tx, planId)) await emit(ctx, 'venueMark', m.id, m)
 }
 
 /** A plan's marks gone, as it's removed itself. */

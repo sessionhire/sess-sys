@@ -260,8 +260,8 @@ export const documentsRead = (r: Reading): true | string | null => ((r.documents
  */
 export const readsAttachmentOf = (r: Reading, doc: { owner: string; crew?: boolean }) => r.clientDocuments !== false || (doc.owner !== 'client' && doc.crew !== false)
 
-/** Whether this reader is sent the marks on venues' 3D plans (ADR 0325): whoever reads the plans, which are never for the crew. */
-export const readsVenueMarks = (r: Reading) => r.clientDocuments !== false
+/** Whether this reader is sent the marks on a venue's 3D plan (ADR 0325): whoever reads the plan, crew only one that's for them (ADR 0330). */
+export const readsVenueMarksOf = (r: Reading, plan: { crew: boolean }) => readsAttachmentOf(r, { owner: 'venue', crew: plan.crew })
 
 /** Why someone can't open a client's document, and who can. */
 export const CLIENT_DOCUMENTS_REFUSAL =

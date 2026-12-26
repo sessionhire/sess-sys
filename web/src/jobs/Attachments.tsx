@@ -16,6 +16,7 @@ import {
   marksInWords,
   MAX_FILE_BYTES,
   newId,
+  LOADS_AS_TYPED,
   PLAN_3D,
   spanLabel,
   STOPPED,
@@ -68,6 +69,9 @@ const CREW_SEE: Record<Exclude<AttachmentOwner, 'client'>, string> = {
   job: "On the call sheet of everyone who has said yes to a call on this job. Untick for the office's eyes only.",
   venue: "On the call sheet of everyone who has said yes to a call at this venue. Untick for the office's eyes only.",
 }
+
+/** And for a venue's 3D plan (ADR 0330). */
+const CREW_SEE_PLAN = "In 3D from the call sheet of everyone who has said yes to a call at this venue, with everything marked on it: rigging points and their load limits, power, doors and the load-in. Untick for the office's eyes only."
 
 /** What the empty list suggests, for each. */
 const NONE_YET: Record<AttachmentOwner, string> = {
@@ -175,6 +179,9 @@ function AttachmentLine({ owner, doc, onChange }: { owner: Owner; doc: Attachmen
   const what = `${owner.name}'s ${attachmentTitleInSentence(doc.title)}`
   // A 3D plan is looked at here, under its line (ADR 0311); its file is saved to open elsewhere.
   const plan = doc.kind === PLAN_3D
+  // Crew look at a plan and what's marked on it (ADR 0330); its file is for whoever keeps plans right and uses them in the other apps.
+  const { role } = useAccess()
+  const lookOnly = role === 'crew' || role === 'freelancer'
   const [seen, setSeen] = useState<{ at: string; text: string }>()
   const [getting, setGetting] = useState(false)
   const [open, setOpen] = useState(false)
@@ -202,7 +209,7 @@ function AttachmentLine({ owner, doc, onChange }: { owner: Owner; doc: Attachmen
       <div>
         <b>{doc.title}</b>
         <p>
-          {[doc.kind === 'folder' && doc.link ? undefined : ATTACHMENT_KIND_LABELS[doc.kind], doc.file && fileLabel(doc.file), doc.link && linkLabel(doc.link), !plan && owner.owner !== 'client' && (doc.crew ? 'crew see it' : 'office only')]
+          {[doc.kind === 'folder' && doc.link ? undefined : ATTACHMENT_KIND_LABELS[doc.kind], doc.file && fileLabel(doc.file), doc.link && linkLabel(doc.link), owner.owner !== 'client' && (doc.crew ? 'crew see it' : 'office only')]
             .filter(Boolean)
             .join(' · ')}
         </p>
@@ -214,7 +221,7 @@ function AttachmentLine({ owner, doc, onChange }: { owner: Owner; doc: Attachmen
             {late ? 'Getting it…' : shown ? 'Close' : 'See in 3D'}
           </button>
         )}
-        {doc.file && (
+        {doc.file && !(plan && lookOnly) && (
           <button type="button" onClick={() => (plan ? void run(async () => keepFile(await load())) : setOpen(true))} aria-label={`${plan ? 'Save the file of' : 'Open'} ${what}`}>
             {plan ? 'Save file' : 'Open'}
           </button>
@@ -259,7 +266,7 @@ function AttachmentLine({ owner, doc, onChange }: { owner: Owner; doc: Attachmen
         <Fold label={`Marked on it: ${marksInWords(marks)}`}>
           <div className="venue-marks">
             <MarkList marks={marks} />
-            <p className="hint">Load limits are as they were typed in here. Check them with the venue before anything is hung. See it in 3D for where each is{onChange ? ', and to add or change them' : ''}.</p>
+            <p className="hint">{LOADS_AS_TYPED} See it in 3D for where each is{onChange ? ', and to add or change them' : ''}.</p>
           </div>
         </Fold>
       </>
@@ -275,6 +282,7 @@ function AttachmentLine({ owner, doc, onChange }: { owner: Owner; doc: Attachmen
         planId={doc.id}
         marks={marks}
         mayMark={!!onChange}
+        lookOnly={lookOnly}
         waiting={<p className="hint">Drawing it in 3D…</p>}
         missing={<p className="hint">The 3D drawing comes with signal: it hasn't been opened on this phone before.</p>}
       />
@@ -335,7 +343,7 @@ function AttachmentForm({ owner, doc, onDone, as }: { owner: Owner; doc?: Attach
     })
   const submit = async (e: FormEvent) => {
     e.preventDefault()
-    const parsed = attachmentDetails.safeParse({ id: doc?.id ?? newId(), owner: owner.owner, ownerId: owner.id, kind: f.kind, title: f.title.trim(), link: f.link.trim() || null, crew: f.crew && !plan })
+    const parsed = attachmentDetails.safeParse({ id: doc?.id ?? newId(), owner: owner.owner, ownerId: owner.id, kind: f.kind, title: f.title.trim(), link: f.link.trim() || null, crew: f.crew })
     if (!parsed.success) return refuse(parsed.error.issues[0]?.message ?? 'Check the details and try again.')
     if (!file && !parsed.data.link && !doc?.file)
       return refuse(
@@ -399,12 +407,12 @@ function AttachmentForm({ owner, doc, onDone, as }: { owner: Owner; doc?: Attach
           </small>
         </label>
       )}
-      {owner.owner !== 'client' && !plan && (
+      {owner.owner !== 'client' && (
         <label className="wide tick">
           <input type="checkbox" checked={f.crew} onChange={(e) => setF({ ...f, crew: e.target.checked })} />
           <span>
             Crew can see it
-            <small>{CREW_SEE[owner.owner]}</small>
+            <small>{plan ? CREW_SEE_PLAN : CREW_SEE[owner.owner]}</small>
           </span>
         </label>
       )}
