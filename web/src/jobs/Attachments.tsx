@@ -26,7 +26,7 @@ import {
   type JobView,
   TIME_GROUPS,
 } from '@sh/shared'
-import { useRef, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Confirm, Refusal, useAct } from '../act.tsx'
 import { useBoxes } from '../boxes.ts'
 import { ACCEPT, fetchKept, keptFile, refusal, useDocumentStorage } from '../crew/Documents.tsx'
@@ -176,14 +176,22 @@ function AttachmentLine({ owner, doc, onChange }: { owner: Owner; doc: Attachmen
   const load = () => keptFile('attachments', doc, owner.name)
   const late = useLate(getting)
   const marks = useView().venueMarks.of(doc.id)
-  // Put away when a new file takes its place.
-  const shown = seen && seen.at === JSON.stringify(doc.file) ? seen.text : undefined
-  const see = async () => {
-    if (shown) return setSeen(undefined)
+  const at = JSON.stringify(doc.file)
+  const shown = seen?.text
+  const get = useCallback(async () => {
     setGetting(true)
-    await run(async () => setSeen({ at: JSON.stringify(doc.file), text: await (await fetchKept('attachments', doc.id)).text() }))
+    const got = await run(async () => setSeen({ at, text: await (await fetchKept('attachments', doc.id)).text() }))
+    // The file it was is gone, so what's left of it isn't shown.
+    if (!got) setSeen(undefined)
     setGetting(false)
-  }
+  }, [run, at, doc.id])
+  const see = () => (shown ? setSeen(undefined) : void get())
+  // Open while a new file takes its place, it's the new one that's shown. That's also how it goes for whoever put it there and
+  // opened it before this device had heard: it was put away as the word came.
+  const stale = !!seen && seen.at !== at
+  useEffect(() => {
+    if (stale) void get()
+  }, [stale, get])
   const line = (
     <div className="row doc">
       <div>
@@ -197,7 +205,7 @@ function AttachmentLine({ owner, doc, onChange }: { owner: Owner; doc: Attachmen
       <Pending pending={doc.pending} />
       <div className="actions">
         {doc.file && plan && (
-          <button type="button" onClick={() => void see()} disabled={getting} aria-busy={getting} aria-expanded={!!shown} aria-label={shown ? `Close ${what}` : `See ${what}`}>
+          <button type="button" onClick={see} disabled={getting} aria-busy={getting} aria-expanded={!!shown} aria-label={shown ? `Close ${what}` : `See ${what}`}>
             {late ? 'Getting it…' : shown ? 'Close' : 'See in 3D'}
           </button>
         )}
