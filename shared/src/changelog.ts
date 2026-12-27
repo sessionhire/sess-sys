@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.422.1',
+    date: '2026-12-27',
+    title: "The tools leave the full screen 3D plan its room",
+    what: "On a phone, opening Cut through and Layers together used to shrink a full screen 3D plan to a quarter of the screen. Now one of them shows at a time: opening Layers puts the cut's controls away, with the cut still on and its button marked, and pressing Cut through brings them back. The cut's choices are Top, Front and Side under \"Cut from\", in one strip like the looks. Layers are a tidy two-column list, and nothing scrolls inside the buttons. With the phone on its side the buttons sit in a column beside the plan, which used to be squeezed to nothing.",
+    prs: [705],
+    adrs: [333],
+  },
+  {
     version: '1.422.0',
     date: '2026-12-27',
     title: "A tidier full screen 3D plan, and a tidier Documents list",
