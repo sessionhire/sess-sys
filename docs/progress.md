@@ -3,6 +3,26 @@
 Newest first. Each entry says what changed, what was checked, and what is
 waiting on someone.
 
+## 27 December 2026: the whole 3D review, built
+
+Colly asked for a review of all the 3D work, then said to build every step of it. All eight are in Session Hire:
+
+- **Easy to find.** A venue's 3D plan shows on the job, and Close sits inside the form it closes ([ADR 0332](adr/0332-a-venues-3d-plan-on-the-job.md)).
+- **One way to look at a venue** in Session Hire, Pixel Map Maker, Throw Calc and Light: a tape measure, a cut and layers
+  ([ADR 0333](adr/0333-one-way-to-look-at-a-venue.md)).
+- **The building kept properly.** Bigger models packed small, earlier files kept, and the size put right from one measurement
+  ([ADR 0334](adr/0334-a-venues-building-kept-properly.md)).
+- **Rooms, and a job's layout in its venue**, which the other apps open too ([ADR 0335](adr/0335-rooms-and-a-jobs-layout-in-its-venue.md)).
+- **The client turns their screen in 3D** from the quote's link, and stands it in their own room
+  ([ADR 0336](adr/0336-a-client-turns-their-screen-in-3d.md)).
+- **Ways in.** An iPhone Pro scans rooms or shapes, photoreal scans and 360 photos show what the place looks like, and three questions say which
+  way suits ([ADR 0337](adr/0337-ways-of-getting-a-venue-in.md)).
+- **What a layout means.** Weight on each point against its typed limit, cable, doors and what the seats see
+  ([ADR 0338](adr/0338-what-a-jobs-layout-means.md)).
+
+Checked in a browser with made-up halls and scans, and the iPhone and Android apps build. **Waiting on:** scanning a real room with an iPhone Pro on the
+new TestFlight build, standing a screen in a real room on an iPhone and an Android phone, and one real venue's plan put through all of it.
+
 ## 26 December 2026: moving a venue's 3D plan on a phone
 
 On a phone a drag moved the plan and scrolled the page at once. It's now still on the page and moved on the whole screen
