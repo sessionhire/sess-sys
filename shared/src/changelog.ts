@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.415.0',
+    date: '2026-12-27',
+    title: 'Measure a venue, cut through it and take its layers off',
+    what: "A venue's 3D plan has a tape measure, a cut from the top, front or side, and its layers on and off. Its walls are solid now, and only one that's in the way thins out, with daylight and soft shadows so it reads as a room. It's the same on the venue's page, on a job, in the quote's LED screen view and on the crew's call sheet; on a phone, open it full screen for the tools.",
+    prs: [699],
+    adrs: [333],
+  },
+  {
     version: '1.414.0',
     date: '2026-12-27',
     title: "The venue's 3D plan on the job",

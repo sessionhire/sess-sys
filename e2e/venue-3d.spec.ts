@@ -200,6 +200,52 @@ test("a venue's floor plan is seen in 3D on its page, and saved for the other ap
   await expect(scene).toHaveCount(0)
 })
 
+test('a plan is measured, cut through and taken apart by layers', async ({ browser }) => {
+  // Proves (ADR 0333): two presses near the hall's back corners say how far apart they are; the cut moves by a key and says where it is; a layer goes and comes back.
+  const page = await (await browser.newContext({ viewport: { width: 1280, height: 1000 } })).newPage()
+  await page.goto('/#jobs/venues')
+  await expect(page.getByRole('status')).toHaveText('Up to date')
+  await page.getByRole('link', { name: new RegExp(`^${NAME}`) }).click()
+  await page.getByRole('tab', { name: 'Documents' }).click()
+  const docs = page.getByRole('region', { name: 'Documents' })
+  await docs.getByRole('button', { name: 'Add a file' }).click()
+  const form = docs.getByRole('form', { name: `Add a file for ${NAME}` })
+  await form.getByLabel('What is it').selectOption('plan-3d')
+  await form.getByLabel('The file').setInputFiles({ name: 'hall.dxf', mimeType: 'application/dxf', buffer: DXF })
+  await form.getByRole('button', { name: 'Add file' }).click()
+  await expect(form.getByText('Added 3D plan.')).toBeVisible()
+  await docs.getByRole('button', { name: `See ${NAME}'s 3D plan` }).click()
+  const scene = docs.getByRole('img', { name: new RegExp(`^${NAME} in 3D`) })
+  await expect(scene.locator('canvas')).toBeVisible()
+  await scene.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }))
+  // The tape measure from one back corner of the hall to the other, near each being enough; then a cut, and a layer off (ADR 0333).
+  await docs.getByRole('button', { name: 'From above' }).click()
+  await docs.getByRole('button', { name: 'Measure' }).click()
+  const over = (await scene.boundingBox())!
+  // From above it fills the view's height by its own diagonal, so its corners are at the same place in any width.
+  const metre = await scene.evaluate((el) => el.clientHeight / (2 * Math.tan((20 * Math.PI) / 180) * (Math.hypot(40, 24, 4) / 2 / Math.sin((20 * Math.PI) / 180))))
+  for (const x of [-20, 20]) await page.mouse.click(over.x + over.width / 2 + x * metre, over.y + over.height / 2 - 12 * metre)
+  await expect(docs.locator('.venue-tools-said')).toContainText('40.00 m')
+  await expect(docs.locator('.venue-length')).toHaveText('40.00 m')
+  await docs.getByRole('button', { name: 'Clear lengths' }).click()
+  await expect(docs.locator('.venue-length')).toHaveCount(0)
+  await docs.getByRole('button', { name: 'Measure' }).click()
+  await docs.getByRole('button', { name: 'Cut through' }).click()
+  await expect(docs.getByText('Cut 2.50 m up')).toBeVisible()
+  await docs.getByRole('slider').press('ArrowDown')
+  await expect(docs.getByText('Cut 2.45 m up')).toBeVisible()
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/3-cut.png` })
+  await docs.getByRole('button', { name: 'Cut through' }).click()
+  await docs.getByRole('button', { name: 'Layers' }).click()
+  await docs.getByRole('checkbox', { name: 'WALLS' }).uncheck()
+  await docs.getByRole('button', { name: 'At an angle' }).click()
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/4-layers.png` })
+  await docs.getByRole('checkbox', { name: 'WALLS' }).check()
+  await docs.getByRole('button', { name: 'Layers' }).click()
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/5-angle.png` })
+
+})
+
 test("a job shows its venue's 3D plan, and leads to adding one", async ({ browser, request }) => {
   // Proves: a job at a venue with no 3D plan offers one, which opens the venue's own form on 3D plan, once; a drawing picked on the job is refused by saying where it goes; once added, the job shows it in 3D with no way to change it there; Close is at the head of the form it closes.
   const page = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage()

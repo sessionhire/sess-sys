@@ -12,6 +12,8 @@ export interface WholeScreen {
   holder: HTMLElement
   /** Whether a press on it moves it: always with a mouse, and with a finger only on the whole screen. */
   live: () => boolean
+  /** Tools for it: under it on a phone's whole screen, where a press is its own, and otherwise in its corner. */
+  tools: (el: HTMLElement) => void
   /** What it's called, what's said under it on the whole screen, which look it has, and whether a tap on the page is for something else. */
   set: (to: { label?: string; say?: string; look?: string | undefined; tapIsTaken?: boolean }) => void
   dispose: () => void
@@ -91,6 +93,7 @@ export function wholeScreen(
   return {
     holder,
     live: () => !finger || dialog.open,
+    tools: (tools) => (finger ? foot : el).append(tools),
     set(to) {
       if (to.label !== undefined) holder.setAttribute('aria-label', to.label)
       if (to.say !== undefined) say.textContent = to.say

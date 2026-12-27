@@ -10,6 +10,9 @@ import { UnitBox } from '../UnitBox.tsx'
 import { useLate } from '../useLate.ts'
 import { drawModel, drawPlan, readModel } from '../venue/draw'
 import { unpackVenue } from '../venue/file'
+import { castShadows, daylight, dressVenue, type VenueLook } from '../venue/look'
+import { venueTools } from '../venue/tools'
+import { floorFor } from './venueStage.ts'
 import { wholeScreen, type WholeScreen } from './wholeScreen.ts'
 
 /**
@@ -37,11 +40,8 @@ const LOOKS: [Look, string][] = [
   ['above', 'From above'],
 ]
 
-const WALLS = 0.45
 const STEEL = '#9aa1ac'
 const FACE = '#1b1f27'
-/** The floor under a floor plan, which draws none. */
-const FLOOR = '#b9bdc4'
 const FIGURE = '#c98a5b'
 const CHOSEN = '#0a84a5'
 /** The picture's own ground and size: the same whatever theme and screen it was made on. The view is its shape, so it's what's seen. */
@@ -208,6 +208,7 @@ interface Stage {
   controls: OrbitControls
   /** On a phone it's moved on the whole screen (ADR 0331). */
   whole: WholeScreen
+  look: VenueLook
   render: () => void
 }
 
@@ -260,7 +261,8 @@ export default function ScreenInRoom({ text, venue, words, screens, first, place
     void (async () => {
       try {
         const { def, geometry } = unpackVenue(JSON.parse(text))
-        mine = geometry.kind === 'plan' ? drawPlan(def, geometry.layers, WALLS) : drawModel(def, await readModel(geometry.glb), WALLS)
+        mine = geometry.kind === 'plan' ? drawPlan(def, geometry.layers, 1) : drawModel(def, await readModel(geometry.glb), 1)
+        castShadows(mine, geometry.kind)
         if (!live) return letGo(mine)
         const { room, platforms } = measure(mine)
         setPlaces(were?.length === screens.length ? were : startAt(room, platforms, screens))
@@ -329,22 +331,26 @@ export default function ScreenInRoom({ text, venue, words, screens, first, place
       },
     })
     const { holder } = whole
-    holder.append(canvas)
+    const over = document.createElement('div')
+    over.className = 'venue-pins'
+    over.setAttribute('aria-hidden', 'true')
+    holder.append(canvas, over)
     const scene = new THREE.Scene()
-    scene.add(new THREE.HemisphereLight(0xffffff, 0x666666, 2.2), plan.drawn)
-    const sun = new THREE.DirectionalLight(0xffffff, 1.6)
-    sun.position.set(0.5, 1, 0.8)
-    scene.add(sun)
+    renderer.shadowMap.enabled = true
+    renderer.shadowMap.type = THREE.PCFShadowMap
+    // Made again as something moves, and not as it's only looked round.
+    renderer.shadowMap.autoUpdate = false
+    const day = daylight({ floor: floorFor(el) })
+    day.fit(new THREE.Box3().setFromObject(plan.drawn))
+    scene.add(day.group, plan.drawn)
+    const looks = dressVenue(plan.drawn)
     const groups = screens.map((s) => drawScreen(s, words))
     const figure = person()
     figure.name = 'person'
     for (const [i, g] of groups.entries()) g.userData.screen = i
+    for (const o of [...groups, figure]) castShadows(o, 'plan')
     scene.add(...groups, figure)
     const { x0, x1, z0, z1 } = plan.room.extent
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, z1 - z0).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: FLOOR, roughness: 1, transparent: true, opacity: 0.55 }))
-    // Just under what stands on it, so neither flickers through the other.
-    floor.position.set((x0 + x1) / 2, -0.03, (z0 + z1) / 2)
-    scene.add(floor)
     const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 10_000)
     const controls = new OrbitControls(camera, canvas)
     controls.enableDamping = false
@@ -354,8 +360,19 @@ export default function ScreenInRoom({ text, venue, words, screens, first, place
       canvas.style.touchAction = whole.live() ? 'none' : 'manipulation'
     }
     hold()
-    const render = () => renderer.render(scene, camera)
-    controls.addEventListener('change', render)
+    // Everything but the eye asks for the shadows again; the eye doesn't.
+    const see = () => {
+      looks.see(camera, controls.target)
+      renderer.render(scene, camera)
+      tools.place()
+    }
+    const render = () => {
+      renderer.shadowMap.needsUpdate = true
+      see()
+    }
+    const tools = venueTools({ scene, camera: () => camera, canvas, over, solid: () => [plan.drawn, ...groups], venue: () => plan.drawn, look: () => looks, render })
+    whole.tools(tools.el)
+    controls.addEventListener('change', see)
     controls.addEventListener('start', () => setLook(undefined))
 
     // A screen dragged moves over the floor, at the height it was taken hold of; anywhere else turns the view.
@@ -370,7 +387,7 @@ export default function ScreenInRoom({ text, venue, words, screens, first, place
     let held: { i: number; pointer: number; level: THREE.Plane; from: THREE.Vector3; was: ScreenAt } | undefined
     const onFloor = (e: PointerEvent, level: THREE.Plane) => under(e).ray.intersectPlane(level, new THREE.Vector3())
     const down = (e: PointerEvent) => {
-      const h = whole.live() && e.isPrimary && e.button === 0 ? hit(e) : undefined
+      const h = whole.live() && !tools.measuring() && e.isPrimary && e.button === 0 ? hit(e) : undefined
       if (!h) return
       const i = h.object.parent!.userData.screen as number
       setChosen(i)
@@ -417,10 +434,13 @@ export default function ScreenInRoom({ text, venue, words, screens, first, place
       reshaped = false
     })
     watch.observe(holder)
-    stage.current = { renderer, scene, camera, controls, whole, render }
+    stage.current = { renderer, scene, camera, controls, whole, look: looks, render }
     setReady((n) => n + 1)
     return () => {
       watch.disconnect()
+      tools.dispose()
+      looks.dispose()
+      day.dispose()
       controls.dispose()
       scene.remove(plan.drawn)
       letGo(scene)
@@ -497,7 +517,7 @@ export default function ScreenInRoom({ text, venue, words, screens, first, place
       const t = stage.current
       const el = t?.whole.holder
       if (!t || !el) return reject(new Error('The picture couldn’t be drawn. Try again.'))
-      const { renderer, scene, camera } = t
+      const { renderer, scene, camera, controls, look: looks } = t
       const marks = scene.children.flatMap((o) => o.getObjectByName('chosen') ?? [])
       const seen = marks.map((o) => o.visible)
       for (const o of marks) o.visible = false
@@ -507,6 +527,7 @@ export default function ScreenInRoom({ text, venue, words, screens, first, place
       renderer.setSize(...PICTURE, false)
       camera.aspect = PICTURE[0] / PICTURE[1]
       camera.updateProjectionMatrix()
+      looks.see(camera, controls.target)
       renderer.render(scene, camera)
       renderer.domElement.toBlob((b) => (b ? resolve(b) : reject(new Error('The picture couldn’t be made. Try again.'))), 'image/jpeg', 0.86)
       scene.background = null

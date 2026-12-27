@@ -19,7 +19,7 @@ import { drawVenue, letGo, LOOKS, reach, sizeInWords, stageIn, type Look, type S
  * phone, on the whole screen: ADR 0331), or
  * set to one of three looks, which work from a keyboard. It's drawn by the
  * code Pixel Map Maker and Throw Calc draw it with (web/src/venue), so it's
- * the same building in each. What's marked on it (ADR 0325) is drawn over
+ * the same building in each. It's measured, cut through and taken apart by layers with the tools all of them share (ADR 0333). What's marked on it (ADR 0325) is drawn over
  * it, and put there by a tap; the drawing itself isn't changed here.
  */
 
@@ -78,7 +78,7 @@ export default function Venue3D({ text, name, planId, marks, mayMark, lookOnly }
       from = e.isPrimary ? [e.clientX, e.clientY] : undefined
     }
     const click = (e: MouseEvent) => {
-      if (!tapped.current || !from || Math.hypot(e.clientX - from[0], e.clientY - from[1]) > 6) return
+      if (!tapped.current || t.tools.measuring() || !from || Math.hypot(e.clientX - from[0], e.clientY - from[1]) > 6) return
       const at = floorAt(camera, canvas, e.clientX, e.clientY, radius)
       if (at) tapped.current({ right: at[0], toward: at[1] })
     }
@@ -122,6 +122,7 @@ export default function Venue3D({ text, name, planId, marks, mayMark, lookOnly }
     // A tap is then the mark's place, on the page as on the whole screen.
     stage.current?.whole.set({ tapIsTaken: marking, say: marking ? `Tap where it goes, then Close. ${FINGERS}` : FINGERS })
     if (!marking) return
+    stage.current?.tools.stopMeasuring()
     setLook('above')
     if (box.current) glideTo(box.current, { block: 'nearest' })
   }, [marking, drawn])
