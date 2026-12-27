@@ -11,7 +11,7 @@ import { addButton, isPending, tookPending, useAddAsked } from './pageAdd.ts'
 
 /**
  * The form behind a button: "Add person" opens it in place, with the cursor
- * in its first field, and Close puts it away. Put away, not thrown away:
+ * in its first field, under its name with Close beside it, which puts it away. Put away, not thrown away:
  * once opened the form stays, hidden, so whatever was typed is still there
  * when it opens again.
  */
@@ -90,18 +90,23 @@ export function Fold({
         </button>
       )}
       {kept && (
+        // Its name and its way out head the form (Colly, 27 December 2026): Close under the form's own button, on a line of its own
+        // above the next panel's, read as belonging to neither.
         <div className="fold" ref={box} hidden={!open}>
+          <div className="fold-head">
+            <b>{label}</b>
+            <button
+              type="button"
+              className="link quiet"
+              onClick={() => {
+                closed.current = true
+                setOpen(false)
+              }}
+            >
+              Close
+            </button>
+          </div>
           {children}
-          <button
-            type="button"
-            className="link quiet"
-            onClick={() => {
-              closed.current = true
-              setOpen(false)
-            }}
-          >
-            Close
-          </button>
         </div>
       )}
     </>

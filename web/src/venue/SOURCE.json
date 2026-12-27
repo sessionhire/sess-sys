@@ -7,11 +7,13 @@
     "feed.ts",
     "file.ts",
     "importVenue.ts",
+    "look.ts",
     "mvr.ts",
     "plan.ts",
     "scan.ts",
+    "tools.ts",
     "types.ts",
     "zip.ts"
   ],
-  "sha256": "bb8172f8179f7fa94d1392e94a7f1a051d6a47259f1114be174cf6d00c6d047c"
+  "sha256": "3561c2517bba9440fa0e3f15163b20fbfbb41f1f12de5aec09e04f9c4a7ac332"
 }

@@ -1,4 +1,5 @@
 import { MemoryStorage, type Snapshot, type Storage } from '@sh/shared'
+import { forgetPlans } from './planShelf.ts'
 import { tabRole, tellTabs } from './tabs.ts'
 
 /**
@@ -214,6 +215,7 @@ export class DeviceStorage implements Storage {
   async wipe(): Promise<void> {
     this.forget()
     tellTabs('wipe')
+    await forgetPlans()
     if (this.inner instanceof IndexedDbStorage) await this.inner.wipe()
   }
 

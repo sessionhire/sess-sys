@@ -133,6 +133,19 @@ const MIGRATIONS: string[] = [
   );
   CREATE INDEX IF NOT EXISTS venue_marks_plan ON venue_marks (plan_id);
   `,
+  // A 3D plan as it was before a new file or a correction took its place (ADR 0334), so either can be undone.
+  `
+  CREATE TABLE IF NOT EXISTS venue_plan_versions (
+    id          text PRIMARY KEY,
+    plan_id     text NOT NULL REFERENCES attachments(id),
+    file_key    text NOT NULL UNIQUE,
+    file_bytes  integer NOT NULL,
+    file_at     timestamptz NOT NULL,
+    left_at     timestamptz NOT NULL DEFAULT now(),
+    why         text NOT NULL CHECK (why IN ('new-file', 'corrected', 'put-back'))
+  );
+  CREATE INDEX IF NOT EXISTS venue_plan_versions_plan ON venue_plan_versions (plan_id, left_at DESC);
+  `,
 ]
 
 export const DOCUMENTS: Module = { versionTable: 'documents_schema_version', migrations: MIGRATIONS }

@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { fileTypeOf, type FileType, type StoredFileInfo } from './documents.ts'
+import { FILE_TOO_BIG, fileTypeOf, MAX_FILE_BYTES, type FileType, type StoredFileInfo } from './documents.ts'
 import { needed } from './plain.ts'
 
 /**
@@ -81,13 +81,35 @@ export const PLAN_3D = 'plan-3d' satisfies AttachmentKind
 export const NOT_A_PLAN_3D = "That isn't a venue file. Add it from the venue's page, which makes one from a DWG, a DXF or a GLB."
 export const PLAN_3D_KIND = "A 3D plan can't be made into another kind of document, nor another into a 3D plan. Add it afresh instead."
 
-/** How every venue file starts, as the app, Pixel Map Maker and Throw Calc write one. */
+/** How every venue file starts, as the app, Pixel Map Maker and Throw Calc write one; and how a model kept as itself does (ADR 0334). */
 const VENUE_HEAD = '{"format":"letissier/venue"'
+const MODEL_HEAD = 'glTF'
+
+/** A building can take more room than a PDF (ADR 0334): 40 MB, once it's been made as small as it goes. */
+export const MAX_PLAN_BYTES = 40 * 1024 * 1024
+export const PLAN_TOO_BIG = 'That comes to more than 40 MB, the most a 3D plan can be. Export only the parts of the building you need, or a simpler model.'
+/** The most a file of this kind can be, and what's said of one that's more. */
+export const mostBytesOf = (kind: string | undefined): { most: number; tooBig: string } => (kind === PLAN_3D ? { most: MAX_PLAN_BYTES, tooBig: PLAN_TOO_BIG } : { most: MAX_FILE_BYTES, tooBig: FILE_TOO_BIG })
+
+/** An earlier file of a 3D plan, kept so a correction or a new drawing can be undone (ADR 0334). */
+export interface PlanVersion {
+  id: string
+  bytes: number
+  /** When it was put there. */
+  at: string
+  /** When another took its place, and what did. */
+  leftAt: string
+  why: 'new-file' | 'corrected' | 'put-back'
+}
+export const PLAN_VERSIONS_KEPT = 8
+/** One of them put back, as it's written in the history. */
+export const VENUE_PUT_BACK_ACTION = 'venuePlan.putBack'
 
 /** What a file put on a document of this kind is, by its first bytes: a venue file for a 3D plan, a PDF or a photo for any other. */
 export function attachmentFileTypeOf(kind: string | undefined, head: Uint8Array): { type: FileType } | { refused: string } {
   if (kind !== PLAN_3D) return fileTypeOf(head)
-  return String.fromCharCode(...head.subarray(0, VENUE_HEAD.length)) === VENUE_HEAD ? { type: 'venue' } : { refused: NOT_A_PLAN_3D }
+  const starts = (s: string) => String.fromCharCode(...head.subarray(0, s.length)) === s
+  return starts(VENUE_HEAD) || starts(MODEL_HEAD) ? { type: 'venue' } : { refused: NOT_A_PLAN_3D }
 }
 
 /** A link the app will open: a web address, never one that runs code (javascript:) or opens something else. */

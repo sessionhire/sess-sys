@@ -28,6 +28,30 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.416.0',
+    date: '2026-12-27',
+    title: "A venue's 3D plan: bigger models, the right size, and no lost versions",
+    what: "A 3D model or a phone scan of a venue now keeps more of its detail: it's packed small on your device, and can be up to 40 MB once it is. The app keeps working while it's made ready. If a plan is the wrong size, press Measure, take something whose real length you know, type what it really is, and the whole building follows, with everything marked on it. A new file or a correction no longer replaces the one before for good: Earlier files of it, under the plan, has the last eight, and any of them can be put back. And a plan you've opened stays on your phone, so it's there with no signal.",
+    prs: [698],
+    adrs: [334],
+  },
+  {
+    version: '1.415.0',
+    date: '2026-12-27',
+    title: 'Measure a venue, cut through it and take its layers off',
+    what: "A venue's 3D plan has a tape measure, a cut from the top, front or side, and its layers on and off. Its walls are solid now, and only one that's in the way thins out, with daylight and soft shadows so it reads as a room. It's the same on the venue's page, on a job, in the quote's LED screen view and on the crew's call sheet; on a phone, open it full screen for the tools.",
+    prs: [698],
+    adrs: [333],
+  },
+  {
+    version: '1.414.0',
+    date: '2026-12-27',
+    title: "The venue's 3D plan on the job",
+    what: "A job's Show pack now shows the 3D plan of its venue with the job's own documents, and opens it there. If the venue has none yet, Add a 3D plan takes you straight to the right form on the venue's page. Pick a drawing or a 3D model where a PDF belongs, and the app now says where it goes. And every form that opens from a button now has its name and Close together at the top, so it's clear what Close closes.",
+    prs: [698],
+    adrs: [332],
+  },
+  {
     version: '1.413.1',
     date: '2026-12-26',
     title: "Moving a venue's 3D plan on a phone",

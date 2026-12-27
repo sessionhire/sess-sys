@@ -114,6 +114,19 @@ main.venue-page{max-width:880px}
 .whole-foot p{flex:1 1 16rem;margin:0}
 .venue-pins{position:absolute;inset:0;overflow:hidden;pointer-events:none}
 .venue-pin{position:absolute;inset:0 auto auto 0;max-width:12ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 4px;border:1px solid var(--ink);border-radius:4px;background:var(--panel);color:var(--ink);font-size:.8125rem;font-weight:700;line-height:1.4}
+.venue-tools{display:grid;gap:8px}
+.scene>.venue-tools{position:absolute;inset:8px auto auto 8px;max-width:min(24rem,calc(100% - 16px));max-height:calc(100% - 16px);overflow:auto;cursor:auto}
+.venue-tools-bar,.venue-tools-ways{display:flex;flex-wrap:wrap;gap:8px}
+.venue-tools button[aria-pressed=true],.venue-tools button[aria-expanded=true]{background:var(--ink);border-color:var(--ink);color:var(--panel)}
+.scene :is(.venue-tools-said,.venue-tools-cut,.venue-tools-layers){padding:8px;border-radius:8px;background:var(--panel)}
+.whole-foot>.venue-tools{flex:1 1 100%}
+.venue-tools-said{margin:0}
+.venue-tools-cut,.venue-tools-slide{display:grid;gap:8px;font-variant-numeric:tabular-nums}
+.venue-tools-slide input{width:100%}
+.venue-tools-layers{display:flex;flex-wrap:wrap;gap:0 16px;max-height:30vh;overflow:auto}
+.venue-tools-layers label{display:flex;align-items:center;gap:8px;min-height:44px}
+.venue-tools-layers input{width:auto;min-height:0}
+.venue-length{position:absolute;inset:0 auto auto 0;padding:0 8px;border-radius:4px;background:var(--ink);color:var(--panel);font-size:.8125rem;font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
 #marks .call ul{gap:8px;overflow-wrap:anywhere}
 #marks .check{color:var(--warn)}
 @media print{#plan{display:none}}

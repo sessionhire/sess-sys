@@ -370,7 +370,7 @@ describe('the venue in 3D for the crew (ADR 0330)', () => {
     const res = await app.inject({ url: `/f/${dara}/sheet/sound/venue/hall` })
     expect(res.statusCode).toBe(200)
     for (const words of ['Holds up to 500 kg', '7.5 m up', 'Beam clamp', '63 A three-phase', 'Check them with the venue before anything is hung.', '&lt;b&gt;House&lt;/b&gt; plan']) expect(res.body).toContain(words)
-    expect(res.headers['content-security-policy']).toMatch(/script-src 'self' 'sha256-/)
+    expect(res.headers['content-security-policy']).toMatch(/script-src 'self' 'wasm-unsafe-eval' 'sha256-/)
     expect((await app.inject({ url: `/f/${dara}/sheet/sound` })).headers['content-security-policy']).not.toContain("script-src 'self'")
 
     const drawing = await app.inject({ url: `/f/${dara}/sheet/sound/venue/hall/drawing` })

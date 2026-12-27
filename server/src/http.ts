@@ -83,6 +83,12 @@ export function pathForLog(url: string): string {
 export const scriptHash = (script: string) => `'sha256-${createHash('sha256').update(script, 'utf8').digest('base64')}'`
 
 /**
+ * WebAssembly may be compiled, which is what unpacks a compressed 3D model (ADR 0334). It runs code this server sent, as
+ * any script here does: this is not `unsafe-eval`, and text still can't be turned into code.
+ */
+const UNPACKS = "'wasm-unsafe-eval'"
+
+/**
  * The content security policy of the server's own pages (audit finding 24): freelancers' pages, call sheets,
  * timesheets, documents and staff's sign-in. A second line behind the escaping, which already holds: nothing loads but
  * the page itself, its own style, its face from this server and the scripts named here by hash, and a form posts only
@@ -95,7 +101,7 @@ export function pagePolicy(scripts: readonly string[], { draws = false } = {}): 
     "style-src 'unsafe-inline'",
     // IBM Plex Sans, from this server (crew/fonts.ts).
     "font-src 'self'",
-    `script-src ${[...(draws ? ["'self'"] : []), ...scripts.map(scriptHash)].join(' ') || "'none'"}`,
+    `script-src ${[...(draws ? ["'self'", UNPACKS] : []), ...scripts.map(scriptHash)].join(' ') || "'none'"}`,
     `img-src 'self' data:${draws ? ' blob:' : ''}`,
     // Inside the phone apps, a file of theirs fetched to hand to the phone (crew/in-app.ts, ADR 0315).
     `connect-src 'self'${draws ? ' blob:' : ''}`,
@@ -136,7 +142,7 @@ export function appShellPolicy(scripts: readonly string[], dsn?: string): string
   }
   return [
     "default-src 'self'",
-    `script-src 'self' ${scripts.map(scriptHash).join(' ')}`.trim(),
+    `script-src 'self' ${UNPACKS} ${scripts.map(scriptHash).join(' ')}`.trim(),
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob: https://tile.openstreetmap.org",
     "media-src 'self' blob:",

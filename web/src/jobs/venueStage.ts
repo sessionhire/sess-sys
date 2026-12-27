@@ -1,7 +1,9 @@
 import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { drawModel, drawPlan, readModel } from '../venue/draw'
-import { unpackVenue } from '../venue/file'
+import { readVenue } from '../venue/file'
+import { castShadows, daylight, dressVenue } from '../venue/look'
+import { venueTools, type VenueTools } from '../venue/tools'
 import type { VenueDef } from '../venue/types'
 import { FINGERS, wholeScreen, type WholeScreen } from './wholeScreen.ts'
 
@@ -18,9 +20,6 @@ export const LOOKS: readonly (readonly [Look, string])[] = [
   ['above', 'From above'],
   ['audience', 'From the audience'],
 ]
-
-/** Walls are seen through, so what's inside is seen from any side. */
-const WALLS = 0.45
 
 const metres = (n: number) => `${n >= 10 ? Math.round(n) : Math.round(n * 10) / 10} m`
 
@@ -45,9 +44,20 @@ const around = (drawn: THREE.Object3D) => new THREE.Box3().setFromObject(drawn).
 export const reach = (drawn: THREE.Object3D) => Math.max(around(drawn).radius, 1)
 
 /** The building of a venue file, drawn. */
-export async function drawVenue(file: unknown): Promise<{ def: VenueDef; drawn: THREE.Group }> {
-  const { def, geometry } = unpackVenue(file)
-  return { def, drawn: geometry.kind === 'plan' ? drawPlan(def, geometry.layers, WALLS) : drawModel(def, await readModel(geometry.glb), WALLS) }
+export async function drawVenue(file: ArrayBuffer): Promise<{ def: VenueDef; drawn: THREE.Group }> {
+  const kept = readVenue(file)
+  if (!kept) throw new Error("That file can't be read. Put a new one in its place.")
+  const { def, geometry } = kept
+  const drawn = geometry.kind === 'plan' ? drawPlan(def, geometry.layers, 1) : drawModel(def, await readModel(geometry.glb), 1)
+  castShadows(drawn, geometry.kind)
+  return { def, drawn }
+}
+
+/** A floor to stand on, a little off whichever ground it's drawn over. */
+export function floorFor(el: Element) {
+  const [r = 0, g = 0, b = 0] = (getComputedStyle(el).color.match(/[\d.]+/g) ?? []).map(Number)
+  // Light words are on a dark ground. A colour in parts of one rather than of 255 is read the same way.
+  return Math.max(r, g, b) > (Math.max(r, g, b) <= 1 ? 0.5 : 128) ? '#33373e' : '#cfd3d9'
 }
 
 export interface Stage {
@@ -58,6 +68,8 @@ export interface Stage {
   over: HTMLElement
   /** On a phone it's moved on the whole screen (ADR 0331). */
   whole: WholeScreen
+  /** The tape measure, the cut and the layers (ADR 0333). */
+  tools: VenueTools
   render: () => void
   /** From one of the three sides, far enough back for all of it. */
   look: (from: Look) => void
@@ -67,7 +79,7 @@ export interface Stage {
 }
 
 /** What's drawn, put in `el` to be turned and zoomed. `onLook` is one of the three sides picked on the whole screen. Throws where the browser can't draw in 3D. */
-export function stageIn(el: HTMLElement, drawn: THREE.Object3D, title: string, onLook: (from: Look) => void): Stage {
+export function stageIn(el: HTMLElement, drawn: THREE.Object3D, title: string, onLook: (from: Look) => void, onMeasured?: (length: number | null) => void): Stage {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true })
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2))
   const canvas = renderer.domElement
@@ -79,10 +91,15 @@ export function stageIn(el: HTMLElement, drawn: THREE.Object3D, title: string, o
   over.setAttribute('aria-hidden', 'true')
   holder.append(canvas, over)
   const scene = new THREE.Scene()
-  scene.add(new THREE.HemisphereLight(0xffffff, 0x666666, 2.2), drawn)
-  const sun = new THREE.DirectionalLight(0xffffff, 1.6)
-  sun.position.set(0.5, 1, 0.8)
-  scene.add(sun)
+  renderer.shadowMap.enabled = true
+  renderer.shadowMap.type = THREE.PCFShadowMap
+  // Nothing here moves but the eye, so the shadows are made once.
+  renderer.shadowMap.autoUpdate = false
+  renderer.shadowMap.needsUpdate = true
+  const day = daylight({ floor: floorFor(el) })
+  day.fit(new THREE.Box3().setFromObject(drawn))
+  scene.add(day.group, drawn)
+  const looks = dressVenue(drawn)
   const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 10_000)
   const controls = new OrbitControls(camera, canvas)
   controls.enableDamping = false
@@ -101,9 +118,27 @@ export function stageIn(el: HTMLElement, drawn: THREE.Object3D, title: string, o
     refit = true
   }
   const render = () => {
+    looks.see(camera, controls.target)
     renderer.render(scene, camera)
     stage.after?.()
+    tools.place()
   }
+  const tools = venueTools({
+    scene,
+    camera: () => camera,
+    canvas,
+    over,
+    solid: () => [drawn],
+    venue: () => drawn,
+    look: () => looks,
+    ...(onMeasured ? { onMeasured } : {}),
+    render: () => {
+      // A layer taken off takes its shadow with it.
+      renderer.shadowMap.needsUpdate = true
+      render()
+    },
+  })
+  whole.tools(tools.el)
   controls.addEventListener('change', render)
   const watch = new ResizeObserver(() => {
     const [w, h] = [holder.clientWidth, holder.clientHeight]
@@ -122,6 +157,7 @@ export function stageIn(el: HTMLElement, drawn: THREE.Object3D, title: string, o
     canvas,
     over,
     whole,
+    tools,
     render,
     look(side) {
       last = side
@@ -142,6 +178,9 @@ export function stageIn(el: HTMLElement, drawn: THREE.Object3D, title: string, o
     },
     close() {
       watch.disconnect()
+      tools.dispose()
+      looks.dispose()
+      day.dispose()
       controls.dispose()
       scene.remove(drawn)
       renderer.dispose()

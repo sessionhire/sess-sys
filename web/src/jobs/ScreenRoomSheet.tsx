@@ -1,7 +1,7 @@
 import { PLAN_3D, screensMark, venueLabel, type AttachmentView, type JobView, type QuoteView, type ScreenAt, type View } from '@sh/shared'
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Refusal, useAct } from '../act.tsx'
-import { fetchKept } from '../crew/Documents.tsx'
+import { planBytes } from './plans.ts'
 import { Icon } from '../Icon.tsx'
 import { lazyPart } from '../lazyPart.tsx'
 import type { LineDraft } from './lineDraft.ts'
@@ -58,11 +58,11 @@ export function ScreenRoomSheet({ q, job, view, lines, line, onClose }: { q: Quo
   const screens = useMemo(() => screensOf(lines, view), [mark])
   const [planId, setPlanId] = useState(() => (plans.some((p) => p.id === q.picture?.plan) ? q.picture!.plan : plans[0]?.id))
   const plan = plans.find((p) => p.id === planId) ?? plans[0]
-  const [got, setGot] = useState<{ id: string; text: string }>()
+  const [got, setGot] = useState<{ id: string; file: ArrayBuffer }>()
   const { run, error } = useAct()
   const get = () =>
     void run(async () => {
-      if (plan) setGot({ id: plan.id, text: await (await fetchKept('attachments', plan.id)).text() })
+      if (plan) setGot({ id: plan.id, file: await planBytes(plan) })
     })
   useEffect(get, [plan?.id])
   const key = `${q.id} ${plan?.id} ${mark}`
@@ -103,7 +103,7 @@ export function ScreenRoomSheet({ q, job, view, lines, line, onClose }: { q: Quo
     return (
       <ScreenInRoom
         key={key}
-        text={got.text}
+        plan={got.file}
         venue={venue.name}
         words={job.name}
         screens={screens}
