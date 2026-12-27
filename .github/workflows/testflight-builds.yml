@@ -1,0 +1,29 @@
+name: How the TestFlight builds stand
+
+# Asks Apple whether the last few iPhone builds are processed and can be
+# tested (ADR 0259): an upload that worked can still be held or turned down
+# afterwards, and nothing else here says so. It only reads. Run it by hand
+# (Actions › How the TestFlight builds stand › Run workflow); a pull request
+# that changes it runs it too.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ['.github/workflows/testflight-builds.yml', 'scripts/testflight-builds.mjs']
+
+permissions:
+  contents: read
+
+jobs:
+  builds:
+    name: TestFlight builds
+    # A pull request from a fork has no key to ask with.
+    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: node scripts/testflight-builds.mjs
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
