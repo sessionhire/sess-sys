@@ -31,7 +31,7 @@ export const CHANGELOG: readonly Release[] = [
     version: '1.421.0',
     date: '2026-12-27',
     title: "A tidier full screen 3D plan, and a tidier Documents list",
-    what: "On a phone, the buttons under a full screen 3D plan are now in two named rows: Look from (Angle, Above, Audience), joined as one strip because you pick one, and Tools (Measure, Cut through, Layers). A look stops being lit once you turn the plan away from it, and pressing it takes you back. In Documents, on a venue, a client and a job, each line has a mark for what it is, one button for what you do with it, and three dots for Change and Remove. A plan's \"Save file\" is now \"Download the file\", under the three dots, because that is all it did. Add a file and Add a link are at the top, and once something is added its form closes and the page goes to the new line.",
+    what: "On a phone, the buttons under a full screen 3D plan are now in two named rows: Look from (Angle, Above, Audience), joined as one strip because you pick one, and Tools (Measure, Cut through, Layers). A look stops being lit once you turn the plan away from it, and pressing it takes you back. In Documents, on a venue, a client and a job, each line has a mark for what it is, one button for what you do with it, and three dots for Change and Remove. A plan's \"Save file\" is now \"Download the file\", under the three dots, because that is all it did. The plan's MVR button now says just \"Download as MVR\", as the file suits more programs than Light. Add a file and Add a link are at the top, and once something is added its form closes and the page goes to the new line.",
     prs: [704],
   },
   {

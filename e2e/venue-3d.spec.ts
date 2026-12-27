@@ -193,7 +193,7 @@ test("a venue's floor plan is seen in 3D on its page, and saved for the other ap
   expect(saved.suggestedFilename()).toBe(`${NAME} - 3D plan.venue.json`)
   expect(JSON.parse(readFileSync((await saved.path())!, 'utf8'))).toMatchObject({ format: 'letissier/venue', version: 1, venue: { name: NAME, kind: 'plan', metresPerUnit: 0.001 } })
   const making = page.waitForEvent('download')
-  await docs.getByRole('button', { name: 'Download as MVR, for Light' }).click()
+  await docs.getByRole('button', { name: 'Download as MVR' }).click()
   const mvr = await making
   expect(mvr.suggestedFilename()).toBe(`${NAME}.mvr`)
   expect(Object.keys(unzipSync(readFileSync((await mvr.path())!)))).toContain('GeneralSceneDescription.xml')

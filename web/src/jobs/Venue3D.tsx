@@ -245,7 +245,7 @@ export default function Venue3D({ file, updated, name, planId, marks, sights, ma
           {mayMark && <PlanSize def={def} updated={updated} planId={planId} length={length} />}
           <div className="actions">
             <button type="button" onClick={() => void mvr()}>
-              Download as MVR, for Light
+              Download as MVR
             </button>
           </div>
         </>
