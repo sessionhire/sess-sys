@@ -28,6 +28,13 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.424.0',
+    date: '2026-12-27',
+    title: 'Each document is a card of its own',
+    what: "On a venue's, a client's and a job's Documents, each document now has its own card: its picture or mark, what it is and who sees it across the top, what's marked on a 3D plan under that, and one button the width of the card to open it. Change and Remove stay under the three dots in the card's corner. Before, every document was a line inside one box, and on a phone its words were squeezed into three short lines beside the button. On a computer the cards stand side by side.",
+    prs: [707],
+  },
+  {
     version: '1.423.0',
     date: '2026-12-27',
     title: "A 3D plan has a page of its own",

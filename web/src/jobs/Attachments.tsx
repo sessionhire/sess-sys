@@ -216,7 +216,7 @@ export function Attachments({ owner, hint, venues, job }: { owner: Owner; hint?:
   // A venue's and a client's documents are the jobs' to change (audit finding 9); anyone can open one.
   const mayChange = useAccess().can('jobs')
   return (
-    <section className="card documents" aria-label="Documents" ref={list}>
+    <section className="card plain documents" aria-label="Documents" ref={list}>
       <Heading icon="document">Documents</Heading>
       {mayChange && (
         // A file and a link are each their own way in, side by side, so a Google Drive folder isn't a field found under a
@@ -246,7 +246,9 @@ export function Attachments({ owner, hint, venues, job }: { owner: Owner; hint?:
       {venues?.map((v) => <VenuePlans key={v.id} venue={v} job={job} mayAdd={mayChange && storage?.files !== false} />)}
       {docs.map((d) =>
         changing === d.id && mayChange ? (
-          <AttachmentForm key={d.id} owner={owner} doc={d} onDone={() => setChanging(undefined)} />
+          <div key={d.id} className="doc-card">
+            <AttachmentForm owner={owner} doc={d} onDone={() => setChanging(undefined)} />
+          </div>
         ) : (
           <AttachmentLine key={d.id} owner={owner} doc={d} onChange={mayChange ? () => setChanging(d.id) : undefined} />
         )
@@ -271,7 +273,7 @@ function VenuePlans({ venue, mayAdd, job }: { venue: { id: string; name: string 
   const href = `#jobs/venues/${encodeURIComponent(venue.id)}/documents`
   if (plans.length === 0)
     return (
-      <div className="row doc venue-plan">
+      <div className="row doc doc-card venue-plan">
         <div>
           <b>{venue.name} in 3D</b>
           <p>No 3D plan yet. It's kept on the venue, so every job there has it.</p>
@@ -352,21 +354,59 @@ function AttachmentLine({ owner, doc, onChange, of, job }: { owner: Owner; doc: 
   const mayLay = useAccess().can('jobs')
   // Kept until something in the app changes, so a letter typed in the form doesn't draw it all again.
   const layout = useMemo(() => (plan && job ? jobLayoutIn(view, job, doc.id, mayLay) : undefined), [plan, job, view, doc.id, mayLay])
-  const line = (
-    <div className="row doc" data-doc={doc.id}>
+  const sees = owner.owner !== 'client' ? (doc.crew ? 'Crew see it' : 'Office only') : undefined
+  // Each document is a card of its own (Colly, 27 December 2026): its picture, what it is and who sees it across the top, what's
+  // in it under that, and the one thing done with it the card's width, where a thumb finds it.
+  return (
+    <article className="row doc doc-card" data-doc={doc.id}>
       <span className="doc-mark" aria-hidden="true">
         {thumb ? <img src={thumb} alt="" /> : <Icon name={markOf(doc)} />}
       </span>
-      <div>
+      <div className="doc-what">
         <b>{of ? `${of}: ${doc.title}` : doc.title}</b>
         <p>
           {/* Its kind, unless its title already says it. */}
-          {[(doc.kind === 'folder' && doc.link) || ATTACHMENT_KIND_LABELS[doc.kind].toLowerCase() === doc.title.trim().toLowerCase() ? undefined : ATTACHMENT_KIND_LABELS[doc.kind], doc.file && fileLabel(doc.file), doc.link && linkLabel(doc.link), owner.owner !== 'client' && (doc.crew ? 'crew see it' : 'office only')]
+          {[(doc.kind === 'folder' && doc.link) || ATTACHMENT_KIND_LABELS[doc.kind].toLowerCase() === doc.title.trim().toLowerCase() ? undefined : ATTACHMENT_KIND_LABELS[doc.kind], doc.file && fileLabel(doc.file), doc.link && linkLabel(doc.link)]
             .filter(Boolean)
             .join(' · ')}
         </p>
+        {(sees || doc.pending) && (
+          <span className="doc-tags">
+            {sees && <span className="pill confirmed">{sees}</span>}
+            <Pending pending={doc.pending} />
+          </span>
+        )}
       </div>
-      <Pending pending={doc.pending} />
+      {/* What's done to it a few times a year, and what loses it, are one press further (ADR 0239; design review, 27 December 2026).
+          A plan's file is downloaded to open elsewhere: "Save file" read as saving work nobody had done. */}
+      {!removing && (
+        <More
+          iconOnly
+          label={`More for ${what}`}
+          items={[
+            onChange && { key: 'change', label: 'Change', onChoose: onChange },
+            !!doc.file && plan && !lookOnly && { key: 'download', label: 'Download the file', onChoose: () => void run(async () => keepFile(await load())) },
+            onChange && { key: 'remove', label: 'Remove', loss: true, onChoose: () => setRemoving(true) },
+          ]}
+        />
+      )}
+      {layout && layout.items.length > 0 && (
+        <Fold label={LAID(layout.items)}>
+          <div className="venue-marks">
+            <LayoutList items={layout.items} marks={marks} />
+            <p className="hint">See it in 3D for where each goes{mayLay ? ', and to add or change them' : ''}.</p>
+          </div>
+        </Fold>
+      )}
+      {/* In words, so it's read with no signal and no 3D (ADR 0325). */}
+      {marks.length > 0 && (
+        <Fold label={`Marked on it: ${marksInWords(marks)}`}>
+          <div className="venue-marks">
+            <MarkList marks={marks} />
+            <p className="hint">{LOADS_AS_TYPED} See it in 3D for where each is{onChange ? ', and to add or change them' : ''}.</p>
+          </div>
+        </Fold>
+      )}
       <div className="actions">
         {/* A plan has a page of its own (design review, 27 December 2026, step 4): the building, what's marked on it and how it
             looks were a page's worth, opened between two lines of a list. */}
@@ -382,21 +422,8 @@ function AttachmentLine({ owner, doc, onChange, of, job }: { owner: Owner; doc: 
         )}
         {doc.link && (
           <a className="button" href={doc.link} target="_blank" rel="noreferrer noopener" aria-label={`Open the link to ${what}`}>
-            {doc.file ? 'Link' : 'Open'}
+            {doc.file ? 'Link' : 'Open the link'}
           </a>
-        )}
-        {/* What's done to it a few times a year, and what loses it, are one press further (ADR 0239; design review, 27 December 2026).
-            A plan's file is downloaded to open elsewhere: "Save file" read as saving work nobody had done. */}
-        {!removing && (
-          <More
-            iconOnly
-            label={`More for ${what}`}
-            items={[
-              onChange && { key: 'change', label: 'Change', onChoose: onChange },
-              !!doc.file && plan && !lookOnly && { key: 'download', label: 'Download the file', onChoose: () => void run(async () => keepFile(await load())) },
-              onChange && { key: 'remove', label: 'Remove', loss: true, onChoose: () => setRemoving(true) },
-            ]}
-          />
         )}
       </div>
       {open && <DocumentViewer of={owner.name} title={doc.title} about={[doc.file && fileLabel(doc.file)]} load={load} onClose={() => setOpen(false)} />}
@@ -413,32 +440,8 @@ function AttachmentLine({ owner, doc, onChange, of, job }: { owner: Owner; doc: 
         />
       )}
       <Refusal error={error} />
-    </div>
+    </article>
   )
-  return marks.length || layout?.items.length ? (
-      <>
-        {line}
-        {layout && layout.items.length > 0 && (
-          <Fold label={LAID(layout.items)}>
-            <div className="venue-marks">
-              <LayoutList items={layout.items} marks={marks} />
-              <p className="hint">See it in 3D for where each goes{mayLay ? ', and to add or change them' : ''}.</p>
-            </div>
-          </Fold>
-        )}
-        {/* In words, so it's read with no signal and no 3D (ADR 0325). */}
-        {marks.length > 0 && (
-        <Fold label={`Marked on it: ${marksInWords(marks)}`}>
-          <div className="venue-marks">
-            <MarkList marks={marks} />
-            <p className="hint">{LOADS_AS_TYPED} See it in 3D for where each is{onChange ? ', and to add or change them' : ''}.</p>
-          </div>
-        </Fold>
-        )}
-      </>
-    ) : (
-      line
-    )
 }
 
 /** What a link can be on its way in: anything on the web, Google Drive's files and folders the usual. */

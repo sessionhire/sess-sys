@@ -177,7 +177,7 @@ test("a venue's floor plan is seen in 3D on its page, and saved for the other ap
 
   const row = docs.locator('.row.doc', { hasText: '3D plan' })
   await expect(row).toContainText(/3D plan · venue file, \d+ KB$|venue file, \d+ KB/)
-  await expect(row).toContainText('crew see it')
+  await expect(row).toContainText('Crew see it')
   await row.getByRole('link', { name: `See ${NAME}'s 3D plan` }).click()
   const plan = page.getByRole('region', { name: '3D plan', exact: true })
   const scene = plan.getByRole('img', { name: new RegExp(`^${NAME} in 3D: 40 m wide, 24 m deep, [\\d.]+ m high`) })

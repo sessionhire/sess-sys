@@ -364,6 +364,20 @@ body:has(.foot-dock:not(:empty)) { padding-bottom: calc(68px + 112px + var(--foo
 .documents .row.doc > .doc-mark + div { flex: 1 1 6em; min-width: 0; overflow-wrap: anywhere; }
 .documents .row.doc > .actions { flex: none; margin-inline-start: auto; align-items: center; }
 .documents .row.doc > .confirm, .documents .row.doc > .refusal { flex: 1 1 100%; }
+/* Each document a card of its own (Colly, 27 December 2026): what it is across the top with More in the corner, what's in it under
+   that, and the one thing done with it the card's width. */
+.documents .doc-card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-card); padding: var(--ds-space-3); }
+.documents .row.doc.doc-card { align-items: flex-start; flex-wrap: wrap; gap: var(--ds-space-3); }
+.documents .row.doc.doc-card > .doc-mark { width: 56px; height: 56px; overflow: hidden; }
+.documents .row.doc.doc-card > .doc-what { flex: 1 1 6em; display: grid; gap: var(--ds-space-1); justify-items: start; }
+.documents .row.doc.doc-card > .doc-what p { margin: 0; }
+.documents .doc-tags { display: flex; flex-wrap: wrap; gap: var(--ds-space-1); }
+.documents .row.doc.doc-card > .more { flex: none; margin: calc(var(--ds-space-2) * -1) calc(var(--ds-space-2) * -1) 0 0; }
+.documents .row.doc.doc-card > :is(.fold, .fold-open, .actions, .confirm, .refusal) { flex: 1 1 100%; margin: 0; }
+.documents .row.doc.doc-card > .actions { display: flex; gap: var(--ds-space-2); }
+.documents .row.doc.doc-card > .actions:empty { display: none; }
+.documents .row.doc.doc-card > .actions > :is(button, a.button) { flex: 1 1 0; justify-content: center; text-align: center; }
+.documents .row.doc.doc-card > button { flex: 1 1 100%; text-align: start; }
 .crew .doc-form small { color: var(--muted); }
 .crew .doc-check .field { display: flex; gap: var(--ds-space-2); align-items: center; font-size: var(--text-hint); color: var(--muted); }
 /* A document opened (ADR 0321), in the photo viewer's frame: the pages are the one thing that scrolls, both ways once zoomed, under
@@ -492,3 +506,6 @@ dialog.document-viewer { overflow: hidden; }
 .roles-page .role-rates-grid .role-rates-head { align-self: end; color: var(--muted); font-size: var(--text-hint); }
 .roles-page .role-rates-grid b { font-weight: 600; }
 .roles-page .role-rates-grid b:first-of-type { padding-block: var(--ds-space-1); }
+/* With room, the cards stand side by side: a card the width of a desk is a row with a very long button. */
+.card.plain.documents { grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr)); align-items: start; }
+.card.plain.documents > :not(.doc-card) { grid-column: 1 / -1; }
