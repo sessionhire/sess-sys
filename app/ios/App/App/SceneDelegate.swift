@@ -12,6 +12,7 @@ class AppViewController: CAPBridgeViewController {
         bridge?.registerPluginInstance(PhoneFilePlugin())
         bridge?.registerPluginInstance(PhoneBodyPlugin())
         bridge?.registerPluginInstance(PtouchPlugin())
+        bridge?.registerPluginInstance(VenueScanPlugin())
     }
 }
 

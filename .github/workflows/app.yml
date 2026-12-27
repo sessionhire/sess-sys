@@ -90,3 +90,15 @@ jobs:
           -sdk iphonesimulator -destination 'generic/platform=iOS Simulator'
           CODE_SIGNING_ALLOWED=NO build
         working-directory: app/ios/App
+      # The room scan (ADR 0337) uses parts of the iPhone the simulator hasn't got, so it's left out of the build above and
+      # only a real phone's build shows it still compiles. RoomPlan is newer than the oldest iPhone the app runs on: linked
+      # so that the app opens without it, or it would close at once on that phone.
+      - name: Build for an iPhone, unsigned
+        run: |
+          xcodebuild -workspace App.xcworkspace -scheme App -configuration Debug \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/phone" \
+            CODE_SIGNING_ALLOWED=NO ENABLE_DEBUG_DYLIB=NO build
+          app="$RUNNER_TEMP/phone/Build/Products/Debug-iphoneos/App.app/App"
+          otool -l "$app" | grep -B2 'RoomPlan.framework' | tee "$RUNNER_TEMP/linked"
+          grep -q LC_LOAD_WEAK_DYLIB "$RUNNER_TEMP/linked"
+        working-directory: app/ios/App

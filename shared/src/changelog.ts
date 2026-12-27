@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.419.0',
+    date: '2026-12-27',
+    title: 'Scan a venue with your iPhone, and keep what it looks like',
+    what: "When you add a venue's 3D plan in the iPhone app on an iPhone Pro, there are two new buttons. Scan the rooms walks you round and gives clean walls at their real size, with the doors already marked. Scan the shape is for halls, stages and balconies. The scan is kept on the phone until you add it, so it can wait for signal. Not sure which to use? Which way is best, on the same form, asks three things and tells you, on any phone or computer. Under a venue's 3D plan there's also What it looks like: add a 360 photo from the spot it was taken and look round from there, or a scan of how the place looks (a Gaussian splat, from an app such as Scaniverse) laid over the plan. Crew who can see the plan can open them from their call sheet. Clients never see them. Scanning needs the newest iPhone app from TestFlight.",
+    prs: [700],
+    adrs: [337],
+  },
+  {
     version: '1.418.0',
     date: '2026-12-27',
     title: 'Clients turn their LED screen in 3D, and stand it in their own room',

@@ -17,6 +17,11 @@ import {
   isDay,
   MAX_FILE_BYTES,
   MAX_PLAN_BYTES,
+  MAX_SIGHT_BYTES,
+  NOT_A_SIGHT,
+  SIGHT_TOO_BIG,
+  sightKindOf,
+  venueSightDetails,
   mostBytesOf,
   NOT_A_PLAN_3D,
   PLAN_3D,
@@ -48,6 +53,7 @@ import { renderVenuePlan, VENUE_PAGE_POLICY } from '../crew/venue-page.ts'
 import { crewPlan, planForCrew } from './crew-plan.ts'
 import { layoutOf } from './venue-layout.ts'
 import { marksOf } from './venue-marks.ts'
+import { getSight, sightFile, sightKeyOf, sightsOf } from './venue-sights.ts'
 import { fileKeyOf, getDocument } from './store.ts'
 import { corrected } from './venue-feed.ts'
 import { isGlb, saysItsVenue } from './venue-file.ts'
@@ -215,6 +221,60 @@ export function registerDocumentRoutes(app: FastifyInstance, { db, files, onChan
         if (err instanceof FileLocked) return reply.code(409).send({ error: err.message })
         throw err
       }
+    })
+
+    /** A 360 photo or a scan of how a venue looks, put on its 3D plan (ADR 0337), its details sent as the address's. */
+    scope.post('/api/venue-sights/:id/file', { bodyLimit: MAX_SIGHT_BYTES + 256 * 1024, config: { needs: 'jobs' } }, async (req: FastifyRequest<{ Params: { id: string }; Querystring: { client?: string; details?: string } }>, reply) => {
+      if (!files.on) return reply.code(409).send({ error: FILES_WAIT_LINK })
+      const body = req.body
+      if (!Buffer.isBuffer(body) || body.length === 0) return reply.code(400).send({ error: NO_FILE })
+      if (body.length > MAX_SIGHT_BYTES) return reply.code(413).send({ error: SIGHT_TOO_BIG })
+      let said: unknown
+      try {
+        said = JSON.parse(req.query.details ?? '')
+      } catch {
+        said = undefined
+      }
+      const details = venueSightDetails.safeParse({ ...(said as object), id: req.params.id })
+      if (!details.success) return reply.code(400).send({ error: details.error.issues[0]?.message ?? 'Check the details and try again.' })
+      if (sightKindOf(body.subarray(0, FILE_HEAD_BYTES)) !== details.data.kind) return reply.code(415).send({ error: NOT_A_SIGHT })
+      try {
+        await sightFile(db, files, details.data, body, whoFrom(req as unknown as AttachmentReq))
+      } catch (err) {
+        if (err instanceof Refused) return reply.code(409).send({ error: err.reason.message })
+        if (err instanceof NotKept) return reply.code(502).send({ error: err.message })
+        throw err
+      }
+      onChange()
+      return { ok: true }
+    })
+
+    const sendSight = async (reply: FastifyReply, id: string, planId?: string) => {
+      const sight = await getSight(db, id)
+      const key = sight && (!planId || sight.planId === planId) ? await sightKeyOf(db, id) : undefined
+      if (!sight || !key) return reply.code(404).send({ error: "That isn't there any more." })
+      if (!files.on) return reply.code(409).send({ error: "The file is in the storage bucket, which isn't set up on this server." })
+      try {
+        const data = await files.read(key)
+        return reply
+          .type(sight.kind === 'photo' ? 'image/jpeg' : 'application/octet-stream')
+          .header('x-content-type-options', 'nosniff')
+          .header('content-security-policy', "default-src 'none'; sandbox; frame-ancestors 'none'")
+          .header('cache-control', 'no-store')
+          .send(data)
+      } catch (err) {
+        if (err instanceof FileGone) return reply.code(404).send({ error: err.message })
+        if (err instanceof FileLocked) return reply.code(409).send({ error: err.message })
+        throw err
+      }
+    }
+    // Read by whoever reads the plan it's on.
+    scope.get('/api/venue-sights/:id/file', async (req: AttachmentReq, reply) => {
+      const sight = await getSight(db, req.params.id)
+      const plan = sight && (await getAttachment(db, sight.planId))
+      if (!plan) return reply.code(404).send({ error: "That isn't there any more." })
+      if (!readsAttachmentOf(await readingOf(db.reads, req.role, req.reader ?? {}), plan)) return reply.code(403).send({ error: CLIENT_DOCUMENTS_REFUSAL })
+      return sendSight(reply, req.params.id)
     })
 
     /** A 3D plan's earlier files, for going back to one (ADR 0334). */
@@ -427,7 +487,7 @@ export function registerDocumentRoutes(app: FastifyInstance, { db, files, onChan
       return reply
         .type('text/html')
         .header('content-security-policy', VENUE_PAGE_POLICY)
-        .send(renderVenuePlan(on.sheet.venue?.name ?? 'The venue', on.plan, await marksOf(db, on.plan.id), await laidOutFor(req.params.call, on.plan.id), base, req.params.call))
+        .send(renderVenuePlan(on.sheet.venue?.name ?? 'The venue', on.plan, await marksOf(db, on.plan.id), await laidOutFor(req.params.call, on.plan.id), await sightsOf(db, on.plan.id), base, req.params.call))
     })
     scope.get('/f/:token/sheet/:call/venue/:id/drawing', async (req: FastifyRequest<{ Params: { token: string; call: string; id: string } }>, reply) => {
       noStore(reply)
@@ -438,7 +498,7 @@ export function registerDocumentRoutes(app: FastifyInstance, { db, files, onChan
       const cannot = "The 3D drawing can't be opened just now. Ask the office about it."
       if (!files.on) return reply.code(409).send({ error: cannot })
       try {
-        return reply.send(crewPlan(await files.read(key), await marksOf(db, on.plan.id), await laidOutFor(req.params.call, on.plan.id)))
+        return reply.send(crewPlan(await files.read(key), await marksOf(db, on.plan.id), await laidOutFor(req.params.call, on.plan.id), await sightsOf(db, on.plan.id)))
       } catch (err) {
         if (err instanceof FileGone || err instanceof FileLocked) return reply.code(409).send({ error: cannot })
         throw err
@@ -460,6 +520,15 @@ export function registerDocumentRoutes(app: FastifyInstance, { db, files, onChan
         if (err instanceof FileGone || err instanceof FileLocked) return reply.code(409).send({ error: "The 3D drawing can't be opened just now. Ask the office about it." })
         throw err
       }
+    })
+
+    // What it looks like (ADR 0337), for whoever has the plan on their call sheet.
+    scope.get('/f/:token/sheet/:call/venue/:id/sight/:sight', async (req: FastifyRequest<{ Params: { token: string; call: string; id: string; sight: string } }>, reply) => {
+      noStore(reply)
+      const person = await personByToken(db, req.params.token)
+      const on = person && (await planOnSheet(person.id, req.params.call, req.params.id))
+      if (!on) return reply.code(404).send({ error: "There's no 3D plan here for you." })
+      return sendSight(reply, req.params.sight, on.plan.id)
     })
 
     /** One of their own documents' files; anyone else's is "not found", as one that doesn't exist. */

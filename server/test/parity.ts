@@ -136,6 +136,8 @@ interface Case<N extends CommandName = CommandName> {
   photos?: string[]
   /** 3D plans put on Northbank first, by their ids (ADR 0311): one is made by sending its file. Before `before`, so that can mark them. */
   plans?: string[]
+  /** 360 photos put on the plan called hall first, by their ids (ADR 0337), as those are made by sending a file too. */
+  sights?: string[]
   /** Fields only the server can fill in, left out of the comparison. */
   ignore?: string[]
   /** What it sends that the server leaves as it was, on purpose, so the feed won't say it back. */
@@ -151,6 +153,8 @@ const c = <N extends CommandName>(name: N, args: CommandInput<N>, more: Omit<Cas
  * it waited, and what it shows once the server has applied it.
  */
 const VENUE_FILE = Buffer.from(JSON.stringify({ format: 'letissier/venue', version: 1, venue: { id: 'a', name: 'Northbank', kind: 'plan' }, plan: [] }))
+/** A 360 photo's place on a venue's plan. */
+const SPOT = { id: 'mix', planId: 'hall', name: 'Mix position', at: [0, 9_000] as [number, number], up: 1.6, turn: 90, size: 1, note: 'Behind the desk', drawing: 'a' }
 const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10])
 
 async function run(k: Case) {
@@ -159,6 +163,11 @@ async function run(k: Case) {
   for (const id of k.plans ?? []) {
     const q = new URLSearchParams({ client: 'office', owner: 'venue', ownerId: 'nb', kind: 'plan-3d', title: 'Main hall', link: '', crew: '0' })
     const res = await app.inject({ method: 'POST', url: `/api/attachments/${id}/file?${q}`, headers: { 'content-type': 'application/octet-stream' }, payload: VENUE_FILE })
+    expect(res.statusCode, res.body).toBe(200)
+  }
+  for (const id of k.sights ?? []) {
+    const { id: _, ...details } = { ...SPOT, kind: 'photo' }
+    const res = await app.inject({ method: 'POST', url: `/api/venue-sights/${id}/file?${new URLSearchParams({ client: 'office', details: JSON.stringify(details) })}`, headers: { 'content-type': 'application/octet-stream' }, payload: JPEG })
     expect(res.statusCode, res.body).toBe(200)
   }
   if (k.before?.length) await ok(app, ...k.before)
@@ -483,6 +492,11 @@ const CASES: Case[] = [
   c('layoutItem.save', { ...LAID, at: [0, 0], weightKg: null, hangsFrom: [], hung: false }, { as: 'moved', plans: ['hall'], before: [m('layoutItem.save', LAID)] }),
   c('layoutItem.remove', { id: 's1', projectId: 'gala' }, { plans: ['hall'], before: [m('layoutItem.save', LAID)] }),
   c('attachment.remove', { id: 'hall' }, { as: 'a 3D plan with a job laid out in it', plans: ['hall'], before: [m('layoutItem.save', LAID), m('jobRoom.add', { id: 'room1', projectId: 'gala', planId: 'hall' })] }),
+
+  // What a venue looks like (ADR 0337), which goes with its plan as well.
+  c('venueSight.save', { ...SPOT, name: ' Front  of house ', at: [1_000, 9_000], note: '' }, { plans: ['hall'], sights: ['mix'] }),
+  c('venueSight.remove', { id: 'mix', planId: 'hall' }, { plans: ['hall'], sights: ['mix'] }),
+  c('attachment.remove', { id: 'hall' }, { as: 'a 3D plan with a 360 photo on it', plans: ['hall'], sights: ['mix'] }),
 
   // Money.
   c('quote.save', { id: 'q2', projectId: 'gala', lines: [{ id: 'l1', kind: 'kit', what: 'd&b Y10P', ref: 'y10p', group: 'Audio', qty: 4, days: 3, unitCents: 4500, vat: '23' }, { id: 'l2', kind: 'other', what: 'Delivery', ref: null, group: '', qty: 1, days: 1, unitCents: 15000, vat: '13.5' }], discountPct: 5, notes: 'Second go' }, { as: 'a new version' }),

@@ -607,6 +607,10 @@ function describer(view: View): (m: Mutation) => string {
         return `Mark ${str(a.name, 'something')} on a venue's 3D plan`
       case 'venueMark.remove':
         return "Take a mark off a venue's 3D plan"
+      case 'venueSight.save':
+        return `Change ${str(a.name, 'a view')} on a venue's 3D plan`
+      case 'venueSight.remove':
+        return "Take a view off a venue's 3D plan"
       case 'layoutItem.save':
         return `Put ${str(a.name, 'something')} in a job's layout`
       case 'layoutItem.remove':

@@ -75,6 +75,7 @@ export async function queueAllFiles(q: Queryable) {
        SELECT file_key, now(), now() FROM documents WHERE file_key IS NOT NULL
        UNION SELECT file_key, now(), now() FROM attachments WHERE file_key IS NOT NULL
        UNION SELECT file_key, now(), now() FROM venue_plan_versions
+       UNION SELECT file_key, now(), now() FROM venue_sights
        UNION SELECT file_key, now(), now() FROM item_certificates WHERE file_key IS NOT NULL
        UNION SELECT photo_key, now(), now() FROM people WHERE photo_key IS NOT NULL
        UNION SELECT photo_key, now(), now() FROM models WHERE photo_key IS NOT NULL

@@ -55,7 +55,7 @@ function pdfExtras(): Plugin {
 }
 
 /** The files of parts most phones never open, fetched the first time they're shown rather than with the app (finding 65). */
-const ON_FIRST_USE = ['leaflet', 'Map', 'three', 'Rack3D', 'venue', 'Venue3D', 'dwg', 'ScreenInRoom', 'screen-room', 'PdfPages', 'meshopt_decoder.module', 'readPlan', 'USDZExporter', 'meshopt_encoder', 'encoder', 'Arcade']
+const ON_FIRST_USE = ['leaflet', 'Map', 'three', 'Rack3D', 'venue', 'Venue3D', 'dwg', 'ScreenInRoom', 'screen-room', 'PdfPages', 'meshopt_decoder.module', 'readPlan', 'USDZExporter', 'meshopt_encoder', 'encoder', 'Arcade', 'splat', 'splatFile', 'fzstd', 'lookRound', 'scanModel']
 
 export default defineConfig({
   define: {
@@ -79,7 +79,7 @@ export default defineConfig({
         // Vite's own loader of such parts is on its own, or it lands in one of them and the app fetches that one at the start. With
         // React, crew opening the venue in 3D from their call sheet would fetch all of React for it (ADR 0330).
         manualChunks: (id) =>
-          /[\\/]node_modules[\\/](react|react-dom|scheduler)[\\/]/.test(id) ? 'react' : /vite[\\/]preload-helper/.test(id) ? 'loader' : /[\\/]node_modules[\\/]leaflet[\\/]/.test(id) ? 'leaflet' : /meshopt|USDZExporter/.test(id) ? undefined : /[\\/]node_modules[\\/]three[\\/]/.test(id) ? 'three' : /[\\/]src[\\/](venue[\\/](?!dwg)|jobs[\\/](venue(Stage|Marks3d)|figure))/.test(id) ? 'venue' : undefined,
+          /[\\/]node_modules[\\/](react|react-dom|scheduler)[\\/]/.test(id) ? 'react' : /vite[\\/]preload-helper/.test(id) ? 'loader' : /[\\/]node_modules[\\/]leaflet[\\/]/.test(id) ? 'leaflet' : /meshopt|USDZExporter/.test(id) ? undefined : /[\\/]node_modules[\\/]fzstd[\\/]/.test(id) ? 'fzstd' : /[\\/]node_modules[\\/]three[\\/]/.test(id) ? 'three' : /[\\/]src[\\/](venue[\\/](?!dwg)|jobs[\\/](venue(Stage|Marks3d)|figure))/.test(id) ? 'venue' : undefined,
       },
     },
   },

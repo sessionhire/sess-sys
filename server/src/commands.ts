@@ -29,6 +29,7 @@ import { faultForLog, type Db, type Queryable } from './db.ts'
 import { documentHandlers } from './documents/handlers.ts'
 import { attachmentHandlers } from './documents/attachments.ts'
 import { venueLayoutHandlers } from './documents/venue-layout.ts'
+import { venueSightHandlers } from './documents/venue-sights.ts'
 import { venueMarkHandlers } from './documents/venue-marks.ts'
 import { jobPhotoHandlers } from './documents/job-photos.ts'
 import { argsToStore, erasureHandlers, refuseIfErased } from './erasure/handlers.ts'
@@ -103,6 +104,7 @@ const handlers: { [N in CommandName]: Handler<N> } = {
   ...attachmentHandlers,
   ...venueMarkHandlers,
   ...venueLayoutHandlers,
+  ...venueSightHandlers,
   ...jobPhotoHandlers,
   ...financeHandlers,
   ...ownCalendarHandlers,

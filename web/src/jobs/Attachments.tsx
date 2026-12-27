@@ -8,6 +8,7 @@ import {
   attachmentTitleInSentence,
   CREW_BY_DEFAULT,
   documentFileName,
+  drawingOf,
   FILE_HEAD_BYTES,
   fileLabel,
   FILES_WAIT_LINK,
@@ -17,11 +18,13 @@ import {
   marksInWords,
   mostBytesOf,
   newId,
+  onPlan,
   LOADS_AS_TYPED,
   PLAN_3D,
   roomsOf,
   spanLabel,
   STOPPED,
+  VENUE_MARK_WORDS,
   type AttachmentDetails,
   type AttachmentKind,
   type AttachmentOwner,
@@ -46,6 +49,8 @@ import { Heading } from '../Icon.tsx'
 import { lazyPart } from '../lazyPart.tsx'
 import { jobLayoutIn, LAID } from './jobLayout.ts'
 import { planBytes, makePlan } from './plans.ts'
+import { PhoneScan } from './PhoneScan.tsx'
+import { dropScan, type UnsentScan } from '../planShelf.ts'
 import { PlanVersions } from './PlanVersions.tsx'
 import { LayoutList } from './VenueLayout.tsx'
 import { MarkList } from './VenueMarks.tsx'
@@ -111,7 +116,25 @@ async function sendFile(details: AttachmentDetails, picked: File, seen: number, 
     throw new Error("Couldn't reach the server. A file needs signal to send: try again when you have it, or keep a link to it meanwhile.")
   }
   if (!res.ok) throw await refusal(res)
+  return file
 }
+
+/** The doors a room scan measured, marked on its plan (ADR 0325), so nobody measures them again; said to be the phone's, as it isn't a tape. */
+async function markDoors(planId: string, plan: File, scan: UnsentScan): Promise<string[]> {
+  const doors = scan.doors.filter((d) => d.width >= 0.4 && d.high >= 1 && d.width < 100 && d.high < 100)
+  if (!doors.length) return []
+  const { readVenue } = await import('../venue/file')
+  const def = readVenue(await plan.arrayBuffer())?.def
+  if (!def) return []
+  const two = (n: number) => Math.round(n * 100) / 100
+  for (const [i, d] of doors.entries())
+    await client.mutate('venueMark.save', {
+      id: newId(), planId, kind: 'door', name: `${VENUE_MARK_WORDS.door.letter}${i + 1}`, points: [onPlan(def, d)], height: null, loadKg: null, source: '', supply: '',
+      width: two(d.width), high: two(d.high), note: BY_PHONE, drawing: drawingOf(def),
+    })
+  return [`${doors.length === 1 ? 'Its door is' : `Its ${doors.length} doors are`} marked on it, as the phone measured ${doors.length === 1 ? 'it' : 'them'}. Check a tight one with a tape.`]
+}
+const BY_PHONE = 'Measured by the phone as it scanned. Check with a tape if it is tight.'
 
 /** A drawing, a model or a venue file by its name: what a 3D plan is made from, picked where a PDF or a photo is kept. */
 const BUILDING = /\.(dwg|dxf|glb|gltf|venue\.json)$/i
@@ -300,6 +323,7 @@ function AttachmentLine({ owner, doc, onChange, of, job }: { owner: Owner; doc: 
   const late = useLate(getting)
   const view = useView()
   const marks = view.venueMarks.of(doc.id)
+  const sights = view.venueSights.of(doc.id)
   const mayLay = useAccess().can('jobs')
   // Kept until something in the app changes, so a letter typed in the form doesn't draw it all again.
   const layout = useMemo(() => (plan && job ? jobLayoutIn(view, job, doc.id, mayLay) : undefined), [plan, job, view, doc.id, mayLay])
@@ -407,6 +431,7 @@ function AttachmentLine({ owner, doc, onChange, of, job }: { owner: Owner; doc: 
         name={owner.name}
         planId={doc.id}
         marks={marks}
+        sights={sights}
         mayMark={!!onChange}
         lookOnly={lookOnly}
         layout={layout}
@@ -456,6 +481,12 @@ function AttachmentForm({ owner, doc, onDone, as, start }: { owner: Owner; doc?:
     says: { kind: (k) => ATTACHMENT_KIND_LABELS[k] },
   })
   const [file, setFile] = useState<File | null>(null)
+  const [scan, setScan] = useState<UnsentScan>()
+  const useScan = (s: UnsentScan | undefined) => {
+    setScan(s)
+    setFile(s?.file ?? null)
+    if (picker.current) picker.current.value = ''
+  }
   const [busy, setBusy] = useState(false)
   const late = useLate(busy)
   const [added, setAdded] = useState('')
@@ -472,7 +503,10 @@ function AttachmentForm({ owner, doc, onDone, as, start }: { owner: Owner; doc?:
   // A new kind brings its own title, unless one has been typed.
   const setKind = (kind: AttachmentKind) => {
     // A PDF picked for one kind is no use as a 3D plan, nor the other way: its field starts afresh, so what was picked goes.
-    if ((kind === PLAN_3D) !== plan) setFile(null)
+    if ((kind === PLAN_3D) !== plan) {
+      setFile(null)
+      setScan(undefined)
+    }
     setF((was) => ({ ...was, kind, title: !was.title.trim() || was.title === ATTACHMENT_TITLES[was.kind] ? titleOf(kind) : was.title }))
   }
   // A link pasted while the kind and title are still as they started says what it is: a folder's is a shared folder, and
@@ -508,7 +542,14 @@ function AttachmentForm({ owner, doc, onDone, as, start }: { owner: Owner; doc?:
     if (theirs) return refuse(theirs)
     setNotes([])
     setBusy(true)
-    const taken = await run(() => (file ? sendFile(parsed.data, file, seen, setNotes, owner.name) : client.mutate('attachment.save', parsed.data, seen)))
+    const taken = await run(async () => {
+      if (!file) return client.mutate('attachment.save', parsed.data, seen)
+      const sent = await sendFile(parsed.data, file, seen, setNotes, owner.name)
+      if (!scan) return
+      void dropScan(owner.id)
+      // A plan that had a file before has its own marks, which are kept as they are.
+      if (!doc) setNotes(await markDoors(parsed.data.id, sent, scan))
+    })
     setBusy(false)
     if (!taken) return
     if (doc) return onDone?.()
@@ -516,6 +557,7 @@ function AttachmentForm({ owner, doc, onDone, as, start }: { owner: Owner; doc?:
     if (plan) setFresh({ id: parsed.data.id, title: parsed.data.title })
     reset()
     setFile(null)
+    setScan(undefined)
     if (picker.current) picker.current.value = ''
   }
   const linkField = (
@@ -546,13 +588,17 @@ function AttachmentForm({ owner, doc, onDone, as, start }: { owner: Owner; doc?:
         {plan ? 'Which room or level' : 'Title'} <input value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} maxLength={100} placeholder={plan && rooms.length ? 'Balcony' : undefined} />
       </label>
       {showLink && as !== 'link' && linkField}
-      {showFile && (
+      {showFile && plan && <PhoneScan venueId={owner.id} using={scan} onScan={useScan} />}
+      {showFile && !(plan && scan) && (
         <label className="wide">
           {doc?.file ? 'A new file, to replace the one it has' : as === 'file' ? 'The file' : 'Or the file'}
-          <input ref={picker} type="file" key={plan ? 'plan' : 'other'} accept={plan ? PLAN_ACCEPT : ACCEPT} onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+          <input ref={picker} type="file" key={plan ? 'plan' : 'other'} accept={plan ? PLAN_ACCEPT : ACCEPT} onChange={(e) => {
+              setScan(undefined)
+              setFile(e.target.files?.[0] ?? null)
+            }} />
           <small>
             {plan
-              ? `A floor plan as a DWG or DXF, a model or a phone scan as a GLB, or a venue file saved from Pixel Map Maker or Throw Calc. No drawing? Scan the room with an app such as Polycam or Scaniverse and export a GLB: a large one is made to fit here.${doc?.file ? ' The file it has now is kept, so you can go back to it.' : ''} Sending a file needs signal.`
+              ? `A floor plan as a DWG or DXF, a model or a phone scan as a GLB, or a venue file saved from Pixel Map Maker or Throw Calc. No drawing? Which way is best says how to scan it.${doc?.file ? ' The file it has now is kept, so you can go back to it.' : ''} Sending a file needs signal.`
               : `A PDF, or a photo (JPEG, PNG, WebP or HEIC), up to 10 MB. Sending a file needs signal.${owner.owner === 'job' ? " A drawing or a 3D model of the building goes on its venue, as a 3D plan." : ''}`}
           </small>
         </label>

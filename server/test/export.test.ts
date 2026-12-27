@@ -220,6 +220,7 @@ describe('download everything', () => {
       'venue_layout_items',
       'venue_marks',
       'venue_plan_versions',
+      'venue_sights',
       'venues',
       'whatsapp_inbound',
       'whatsapp_messages',

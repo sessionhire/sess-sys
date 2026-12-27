@@ -5,6 +5,7 @@ import { readVenue } from '../venue/file'
 import { castShadows, daylight, dressVenue } from '../venue/look'
 import { venueTools, type VenueTools } from '../venue/tools'
 import type { VenueDef } from '../venue/types'
+import type { DrawnSplat } from './splat.ts'
 import { FINGERS, wholeScreen, type WholeScreen } from './wholeScreen.ts'
 
 /**
@@ -73,6 +74,8 @@ export interface Stage {
   render: () => void
   /** What a job stands in it (ADR 0335), or nothing: drawn, measured to and throwing its shadow as the building does. */
   stand: (kit: THREE.Object3D | undefined) => void
+  /** A scan of how it looks (ADR 0337), in the building's place or, with `both`, over it; or nothing. What's put in it is still put in the building. */
+  asItLooks: (scan: DrawnSplat | undefined, both?: boolean) => void
   /** From one of the three sides, far enough back for all of it. */
   look: (from: string) => void
   /** Run after each drawing, for what is laid over it. */
@@ -130,11 +133,18 @@ export function stageIn(el: HTMLElement, drawn: THREE.Object3D, title: string, o
   }
   const render = () => {
     looks.see(camera, controls.target)
+    scan?.sort(camera)
     renderer.render(scene, camera)
     stage.after?.()
     tools.place()
   }
   let kit: THREE.Object3D | undefined
+  let scan: DrawnSplat | undefined
+  /** Not drawn, but still there to be measured to and stood on, which taking it out of sight would stop. */
+  const hide = (o: THREE.Object3D, hidden: boolean) =>
+    o.traverse((c) => {
+      for (const m of [(c as THREE.Mesh).material ?? []].flat()) m.visible = !hidden
+    })
   const tools = venueTools({
     scene,
     camera: () => camera,
@@ -181,6 +191,18 @@ export function stageIn(el: HTMLElement, drawn: THREE.Object3D, title: string, o
       renderer.shadowMap.needsUpdate = true
       render()
     },
+    asItLooks(next, both = false) {
+      if (scan && scan !== next) {
+        scene.remove(scan.mesh)
+        scan.dispose()
+      }
+      scan = next
+      if (scan) scene.add(scan.mesh)
+      hide(drawn, !!scan && !both)
+      hide(day.group, !!scan && !both)
+      renderer.shadowMap.needsUpdate = true
+      render()
+    },
     look(side) {
       last = side
       whole.set({ look: side })
@@ -215,6 +237,8 @@ export function stageIn(el: HTMLElement, drawn: THREE.Object3D, title: string, o
       day.dispose()
       controls.dispose()
       if (kit) letGo(kit)
+      scan?.dispose()
+      hide(drawn, false)
       scene.remove(drawn)
       renderer.dispose()
       whole.dispose()

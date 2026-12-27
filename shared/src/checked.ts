@@ -562,6 +562,12 @@ export const CHECKED = {
     also: { planId: 'the plan it is on, which never changes', drawing: 'which drawing its place was given on, which goes with the place' },
     what: (d) => (text(d?.name) ? `the mark ${text(d?.name)}` : 'this mark'),
   },
+  'venueSight.save': {
+    entity: 'venueSight',
+    fields: { name: 'name', at: 'place', up: 'height off the floor', turn: 'turn', size: 'size', note: 'note' },
+    also: { planId: 'the plan it is on, which never changes', drawing: 'which drawing its place was given on, which goes with the place' },
+    what: (d) => (text(d?.name) ? `the view ${text(d?.name)}` : 'this view'),
+  },
   'layoutItem.save': {
     entity: 'layoutItem',
     fields: {
@@ -714,6 +720,7 @@ export const NOT_CHECKED: Record<Exclude<CommandName, keyof typeof CHECKED>, str
   'attachment.remove': GONE,
   'venueMark.remove': GONE,
   'layoutItem.remove': GONE,
+  'venueSight.remove': GONE,
   'jobRoom.add': HAPPENED,
   'jobRoom.remove': GONE,
   'jobPhoto.remove': GONE,

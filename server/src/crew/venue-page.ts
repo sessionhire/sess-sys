@@ -1,4 +1,4 @@
-import { fileSize, LAYOUT_KINDS, LAYOUT_WORDS, layoutFacts, LOADS_AS_TYPED, LOGO_SVG, markFacts, VENUE_MARK_KINDS, VENUE_MARK_WORDS, type LayoutItem, type SheetDocument, type VenueMark } from '@sh/shared'
+import { fileSize, LAYOUT_KINDS, LAYOUT_WORDS, layoutFacts, LOADS_AS_TYPED, LOGO_SVG, markFacts, VENUE_MARK_KINDS, VENUE_MARK_WORDS, type LayoutItem, type SheetDocument, SIGHT_IS_TO_LOOK_AT, type VenueMark, VENUE_SIGHT_KINDS, VENUE_SIGHT_WORDS, type VenueSight } from '@sh/shared'
 import { pagePolicy } from '../http.ts'
 import { IN_APP_SCRIPT } from './in-app.ts'
 import { CSS, h, keepLine, STATUS_BAR } from './page.ts'
@@ -37,7 +37,7 @@ export const VENUE_PAGE_POLICY = pagePolicy([START_SCRIPT, IN_APP_SCRIPT], { dra
 const lines = (s: string) => h(s).replace(/\n/g, '<br>')
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 
-export function renderVenuePlan(venue: string, plan: SheetDocument, marks: readonly VenueMark[], layout: readonly LayoutItem[], base: string, callId: string): string {
+export function renderVenuePlan(venue: string, plan: SheetDocument, marks: readonly VenueMark[], layout: readonly LayoutItem[], sights: readonly VenueSight[], base: string, callId: string): string {
   const sheet = `${h(base)}/sheet/${encodeURIComponent(callId)}`
   return `<!doctype html>
 <html lang="en-IE">
@@ -66,7 +66,19 @@ ${STATUS_BAR}
     <button type="button" id="plan-again" hidden>Try again</button>
   </section>
 
-  ${marks.length || layout.length ? '<p id="plan-moved" class="flash warn" hidden></p>' : ''}
+  ${
+    // Each a button the drawing's script brings to life, so with no script there's nothing here to press.
+    sights.length
+      ? `<section id="sights" hidden><h2>What it looks like</h2><p class="small">${SIGHT_IS_TO_LOOK_AT}</p>${VENUE_SIGHT_KINDS.map((kind) => {
+          const these = sights.filter((s) => s.kind === kind)
+          if (!these.length) return ''
+          return `
+    <div class="call"><h3>${VENUE_SIGHT_WORDS[kind].heading}</h3><div class="looks">${these.map((s) => `<button type="button" data-sight="${h(s.id)}">${h(s.name)}</button>`).join('')}</div></div>`
+        }).join('')}
+  </section>`
+      : ''
+  }
+  ${marks.length || layout.length || sights.length ? '<p id="plan-moved" class="flash warn" hidden></p>' : ''}
   ${
     layout.length
       ? `<section id="layout"><h2>What goes where</h2>${LAYOUT_KINDS.map((kind) => {
@@ -125,6 +137,7 @@ main.venue-page{max-width:880px}
 .whole-screen .whole-holder{position:relative;inset:auto;flex:1;min-height:0;background:var(--bg);touch-action:none}
 .whole-foot{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px max(12px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));border-top:1px solid var(--line)}
 .whole-foot p{flex:1 1 16rem;margin:0}
+.look-round .whole-holder canvas{display:block;width:100%;height:100%}
 .venue-pins{position:absolute;inset:0;overflow:hidden;pointer-events:none}
 .venue-pin{position:absolute;inset:0 auto auto 0;max-width:12ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 4px;border:1px solid var(--ink);border-radius:4px;background:var(--panel);color:var(--ink);font-size:.8125rem;font-weight:700;line-height:1.4}
 .venue-tools{display:grid;gap:8px}

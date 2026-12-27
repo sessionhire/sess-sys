@@ -1,5 +1,5 @@
 import { isGlb, settingsOf, withSettings, type VenueFile } from './venue-file.ts'
-import { drawingChanged, drawingOf, laidOut, MAY_BE_MOVED, onFloor, type LaidOut, type LayoutItem, type PlanSettings, type VenueMark } from '@sh/shared'
+import { drawingChanged, drawingOf, laidOut, MAY_BE_MOVED, onFloor, type LaidOut, type LayoutItem, type PlanSettings, type VenueMark, type VenueSight } from '@sh/shared'
 
 /**
  * A venue's 3D plan as crew get it (ADR 0330): the building as it's drawn.
@@ -27,7 +27,13 @@ export interface CrewPlan {
   marks: { kind: VenueMark['kind']; name: string; at: [number, number][]; height: number }[]
   /** What their job has where in it (ADR 0335). */
   layout: LaidOut[]
+  /** What it looks like (ADR 0337), in metres from its middle; each one's file is asked for on its own. */
+  sights: PlacedSight[]
   moved: string
+}
+export interface PlacedSight extends Pick<VenueSight, 'id' | 'kind' | 'name' | 'up' | 'turn' | 'size' | 'bytes'> {
+  x: number
+  z: number
 }
 
 /** What of a plan's settings places on it need. */
@@ -36,10 +42,10 @@ export function planSettings(file: Buffer): PlanSettings {
   return { id, kind: kind === 'model' ? 'model' : 'plan', metresPerUnit, origin, zUp }
 }
 
-export function crewPlan(file: Buffer, marks: readonly VenueMark[], layout: readonly LayoutItem[] = []): CrewPlan {
+export function crewPlan(file: Buffer, marks: readonly VenueMark[], layout: readonly LayoutItem[] = [], sights: readonly VenueSight[] = []): CrewPlan {
   const settings = planSettings(file)
   const now = drawingOf(settings)
-  const all = [...marks, ...layout]
+  const all = [...marks, ...layout, ...sights]
   const moved = all.filter((m) => m.drawing !== now)
   return {
     file: isGlb(file) ? null : (JSON.parse(planForCrew(file).toString('utf8')) as VenueFile),
@@ -53,6 +59,10 @@ export function crewPlan(file: Buffer, marks: readonly VenueMark[], layout: read
       height: m.height ?? 0,
     })),
     layout: layout.map((i) => laidOut(settings, i)),
+    sights: sights.map((s) => {
+      const { right: x, toward: z } = onFloor(settings, s.at)
+      return { id: s.id, kind: s.kind, name: s.name, up: s.up, turn: s.turn, size: s.size, bytes: s.bytes, x, z }
+    }),
     moved: moved.length ? `${drawingChanged(moved, all)} ${MAY_BE_MOVED}` : '',
   }
 }

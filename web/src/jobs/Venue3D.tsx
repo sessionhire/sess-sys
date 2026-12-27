@@ -1,4 +1,4 @@
-import { laidOut, onFloor, type OnFloor, type VenueMarkView } from '@sh/shared'
+import { laidOut, onFloor, type OnFloor, type VenueMarkView, type VenueSightView } from '@sh/shared'
 import { STEP_UP, underneath } from '@sh/shared/screen-room'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
@@ -13,7 +13,9 @@ import { measureRoom } from './measureRoom.ts'
 import { PlanSize } from './PlanSize.tsx'
 import { VenueLayout, type JobLayout, type LayoutDraft } from './VenueLayout.tsx'
 import { VenueMarks, type MarkDraft } from './VenueMarks.tsx'
+import { VenueSights, type SeenScan, type SightPin } from './VenueSights.tsx'
 import { drawMarks, floorAt } from './venueMarks3d.ts'
+import type { DrawnSplat } from './splat.ts'
 import { FINGERS } from './wholeScreen.ts'
 import { drawVenue, letGo, LOOKS, reach, sizeInWords, stageIn, type Look, type Stage } from './venueStage.ts'
 
@@ -29,12 +31,15 @@ import { drawVenue, letGo, LOOKS, reach, sizeInWords, stageIn, type Look, type S
  */
 
 /** `file` is the venue file as it's kept, put there at `updated`; `name` the venue's; `planId` the document it is, whose marks these are; `lookOnly` for crew, who don't keep plans right or take them elsewhere. */
-export default function Venue3D({ file, updated, name, planId, marks, mayMark, lookOnly, layout }: { file: ArrayBuffer; updated: string; name: string; planId: string; marks: readonly VenueMarkView[]; mayMark: boolean; lookOnly: boolean; /** The job it's opened from, laid out in it. */ layout?: JobLayout }) {
+export default function Venue3D({ file, updated, name, planId, marks, sights, mayMark, lookOnly, layout }: { file: ArrayBuffer; updated: string; name: string; planId: string; marks: readonly VenueMarkView[]; sights: readonly VenueSightView[]; mayMark: boolean; lookOnly: boolean; /** The job it's opened from, laid out in it. */ layout?: JobLayout }) {
   const box = useRef<HTMLDivElement>(null)
+  const outer = useRef<HTMLDivElement>(null)
   const stage = useRef<Stage>(undefined)
   const tapped = useRef<((at: OnFloor) => void) | undefined>(undefined)
   const [draft, setDraft] = useState<MarkDraft>()
   const [putting, setPutting] = useState<LayoutDraft>()
+  const [scan, setScan] = useState<SeenScan>()
+  const [pin, setPin] = useState<SightPin>()
   const [def, setDef] = useState<VenueDef>()
   const [look, setLook] = useState<Look>('angle')
   const [drawn, setDrawn] = useState<THREE.Group>()
@@ -131,17 +136,57 @@ export default function Venue3D({ file, updated, name, planId, marks, mayMark, l
       ...marks.filter((m) => m.id !== draft?.id).map((m) => ({ kind: m.kind, name: m.name, at: at(m.points), height: m.height ?? 0, current: false })),
       ...(draft ? [{ kind: draft.kind, name: draft.name, at: at(draft.points), height: draft.height, current: true }] : []),
     ]
-    const { place, clear } = drawMarks(t.scene, t.camera, t.over, all, reach(drawn), standing.map((i) => ({ name: i.name, at: [i.x, i.up + i.h, i.z], current: i.current })))
+    const { place, clear } = drawMarks(t.scene, t.camera, t.over, all, reach(drawn), [
+      ...standing.map((i) => ({ name: i.name, at: [i.x, i.up + i.h, i.z] as [number, number, number], current: i.current })),
+      ...sights.filter((s) => s.kind === 'photo' && s.id !== pin?.id).map((s) => {
+        const { right, toward } = onFloor(def, s.at)
+        return { name: s.name, at: [right, s.up, toward] as [number, number, number], current: false }
+      }),
+      ...(pin && [pin.x, pin.z, pin.up].every(Number.isFinite) ? [{ name: pin.name, at: [pin.x, pin.up, pin.z] as [number, number, number], current: true }] : []),
+    ])
     t.after = place
     t.render()
     return () => {
       t.after = undefined
       clear()
     }
-  }, [marks, draft, standing, drawn, def, lookOnly, name])
+  }, [marks, draft, standing, sights, pin, drawn, def, lookOnly, name])
+
+  // How it looks, in the building's place or over it while it's lined up. Its file is read once, however often it's moved.
+  const [seen, setSeen] = useState<{ file: ArrayBuffer; splat: DrawnSplat }>()
+  useEffect(() => {
+    const t = stage.current
+    if (!t || !scan) {
+      t?.asItLooks(undefined)
+      return setSeen(undefined)
+    }
+    let live = true
+    void import('./splat.ts').then(
+      ({ drawSplat }) => {
+        if (!live || stage.current !== t) return
+        try {
+          setSeen({ file: scan.file, splat: drawSplat(scan.file) })
+        } catch (err) {
+          void run(() => Promise.reject(err))
+        }
+      },
+      () => live && void run(() => Promise.reject(new Error("The part that draws scans hasn't come down yet. It needs signal the first time.")))
+    )
+    return () => void (live = false)
+  }, [scan?.file, drawn, lookOnly, name])
+  useEffect(() => {
+    const t = stage.current
+    if (!t || !scan || seen?.file !== scan.file) return
+    const { mesh } = seen.splat
+    mesh.position.set(scan.x, scan.up, scan.z)
+    mesh.rotation.y = THREE.MathUtils.degToRad(scan.turn)
+    mesh.scale.setScalar(scan.size)
+    mesh.updateMatrixWorld()
+    t.asItLooks(seen.splat, scan.both)
+  }, [scan, seen])
 
   // Marking begins from above, where a tap lands on what it looks to, with the plan on the screen.
-  const marking = !!draft || !!putting
+  const marking = !!draft || !!putting || !!pin
   useEffect(() => {
     // A tap is then its place, on the page as on the whole screen.
     stage.current?.whole.set({ tapIsTaken: marking, say: marking ? `Tap where it goes, then Close. ${FINGERS}` : FINGERS })
@@ -167,7 +212,7 @@ export default function Venue3D({ file, updated, name, planId, marks, mayMark, l
   const whole = () => (standing.length ? [drawn, ...standing.map((i) => drawLaidOut(i))] : [drawn])
   const mvr = () => run(async () => keepFile(new File([mvrOf(name, crypto.randomUUID(), whole().flatMap(objectsIn)) as BlobPart], `${name.replace(/[\\/:*?"<>|]+/g, ' ')}.mvr`, { type: 'application/octet-stream' })))
   return (
-    <div className="venue-3d">
+    <div className="venue-3d" ref={outer}>
       <div className="filters" role="group" aria-label="Look at it">
         {LOOKS.map(([k, label]) => (
           <button key={k} type="button" aria-pressed={look === k} onClick={() => setLook(k)}>
@@ -176,9 +221,15 @@ export default function Venue3D({ file, updated, name, planId, marks, mayMark, l
         ))}
       </div>
       <div ref={box} className="venue-3d-scene" data-marking={marking || undefined} />
+      {/* One thing is placed at a time, so what's being put on it has the tap to itself. */}
+      <div hidden={!!draft || !!putting}>
+        <VenueSights planId={planId} settings={def} sights={sights} mayAdd={mayMark} tapped={tapped} onScan={setScan} onPin={setPin} within={outer} />
+      </div>
+      <div className="venue-3d" hidden={!!pin}>
       {layout && <VenueLayout layout={layout} planId={planId} settings={def} marks={marks} tapped={tapped} under={under} onDraft={setPutting} />}
       {layout && marks.length > 0 && <h3>Marked on the building</h3>}
       {!(layout && !marks.length) && <VenueMarks planId={planId} settings={def} marks={marks} mayMark={mayMark} tapped={tapped} onDraft={setDraft} />}
+      </div>
       {lookOnly ? (
         <p className="hint">{measured}, going by the plan. It's a guide, not a survey.</p>
       ) : (
