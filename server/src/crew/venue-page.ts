@@ -146,6 +146,23 @@ main.venue-page{max-width:880px}
 .whole-looks button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 .whole-part .venue-tools-bar button{flex:1 1 0;min-width:min-content;padding-inline:8px}
 .whole-part .venue-tools-bar .venue-tools-clear{flex-basis:100%}
+.venue-tools button[data-on]{border-color:var(--ink);box-shadow:inset 0 -3px 0 var(--ink)}
+.whole-foot:has(.venue-tools[data-open])>p{display:none}
+.venue-tools-word{font-size:.8125rem;font-weight:700;color:var(--muted)}
+.venue-tools .venue-tools-ways{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px;padding:4px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}
+.venue-tools-ways button{min-width:0;padding:0 4px;border:0;border-radius:8px;background:transparent;color:var(--muted)}
+.venue-tools .venue-tools-ways button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.venue-tools input[type=range],.venue-tools input[type=checkbox]{accent-color:var(--ink)}
+.venue-tools-layers input[type=checkbox]{flex:none;width:1.25rem;height:1.25rem;margin:0}
+.whole-part .venue-tools-layers{display:grid;grid-template-columns:repeat(auto-fill,minmax(9rem,1fr));gap:0 12px;max-height:none;overflow:visible}
+.whole-part .venue-tools-layers label{min-width:0;overflow-wrap:anywhere}
+.whole-part .venue-tools-slide input{min-height:44px}
+@media (orientation:landscape) and (max-height:540px){
+.whole-screen[open]{display:grid;grid-template:auto minmax(0,1fr)/minmax(0,1fr) minmax(15rem,38%)}
+.whole-screen .photo-viewer-bar{grid-column:1/-1}
+.whole-screen .whole-foot{flex-direction:column;flex-wrap:nowrap;align-items:stretch;overflow-y:auto;border-top:0;border-left:1px solid var(--line)}
+.whole-screen .whole-foot>p,.whole-screen .whole-part{flex:none}
+}
 .look-round .whole-holder canvas{display:block;width:100%;height:100%}
 .venue-pins{position:absolute;inset:0;overflow:hidden;pointer-events:none}
 .venue-pin{position:absolute;inset:0 auto auto 0;max-width:12ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 4px;border:1px solid var(--ink);border-radius:4px;background:var(--panel);color:var(--ink);font-size:.8125rem;font-weight:700;line-height:1.4}

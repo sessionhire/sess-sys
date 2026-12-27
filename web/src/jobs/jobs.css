@@ -1961,6 +1961,29 @@ dialog.whole-screen { overflow: hidden; cursor: auto; }
 .app .whole-looks button[aria-pressed='true'] { background-color: var(--ink); color: var(--bg); }
 .app .whole-part .venue-tools-bar button { flex: 1 1 0; min-width: min-content; padding-inline: var(--ds-space-2); }
 .app .whole-part .venue-tools-bar .venue-tools-clear { flex-basis: 100%; }
+/* The tools leave the plan its room (design review, 27 December 2026, step 2). One tool's panel shows at a time (venue/tools.ts);
+   a tool still at work with its panel away is marked on its button; and while a panel is open the line on how to move it gives
+   its room up. */
+.venue-tools button[data-on] { border-color: var(--ink); box-shadow: inset 0 calc(-1 * var(--ds-space-half) - 1px) 0 var(--ink); }
+.whole-foot:has(.venue-tools[data-open]) > p { display: none; }
+.venue-tools-word { font-size: var(--text-pill); font-weight: 700; color: var(--muted); }
+/* Which way it's cut is one choice, so it's one track, as where it's looked from is. */
+.venue-tools-ways { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: var(--ds-space-1); padding: var(--ds-space-1); border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--bg); }
+.app .venue-tools-ways button { min-width: 0; padding: 0 var(--ds-space-1); border: 0; border-radius: var(--radius-control); background-color: transparent; color: var(--muted); }
+.app .venue-tools-ways button[aria-pressed='true'] { background-color: var(--ink); color: var(--bg); }
+.venue-tools input[type='range'], .venue-tools input[type='checkbox'] { accent-color: var(--ink); }
+.venue-tools-layers input[type='checkbox'] { flex: none; width: 1.25rem; height: 1.25rem; min-height: 0; margin: 0; }
+/* On the whole screen the layers are a list in two columns that the foot grows to hold: nothing scrolls inside it. */
+.whole-part .venue-tools-layers { display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: 0 var(--ds-space-3); max-height: none; overflow: visible; }
+.whole-part .venue-tools-layers label { min-height: 44px; min-width: 0; overflow-wrap: anywhere; }
+.whole-part .venue-tools-slide input { min-height: 44px; }
+/* A phone on its side: the buttons are a rail beside the plan, which keeps the height. */
+@media (orientation: landscape) and (max-height: 540px) {
+  dialog.whole-screen[open] { display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) minmax(15rem, 38%); }
+  .whole-screen .photo-viewer-bar { grid-column: 1 / -1; }
+  .whole-screen .whole-foot { flex-direction: column; flex-wrap: nowrap; align-items: stretch; overflow-y: auto; border-top: 0; border-inline-start: 1px solid var(--line); padding-inline-end: max(var(--ds-space-3), env(safe-area-inset-right)); }
+  .whole-screen .whole-foot > p, .whole-screen .whole-part { flex: none; }
+}
 
 /* A scan made with this phone, and which way of getting a venue is right (ADR 0337; PhoneScan.tsx). */
 .phone-scan, .phone-scan-kept, .which-way, .which-way-best { display: grid; gap: var(--ds-space-2); justify-items: start; }

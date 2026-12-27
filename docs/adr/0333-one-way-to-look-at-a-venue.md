@@ -24,6 +24,9 @@ this, what is it without the seating. With every wall a ghost there was no telli
 8. **An end lands on something** (27 December 2026, after Colly measured the first room they scanned). It takes the nearest corner in sight, else an edge, from
    every hard edge of the building rather than the triangle under the press. Off a corner, the second end is held along the building's own length, width or height,
    read from how its walls run, since a scan stands at any angle. An end can be dragged, and its mark says what it's on.
+9. **One tool's panel at a time** (27 December 2026, design review of the full screen plan). With Cut through and Layers both open a phone's plan was a
+   quarter of the screen, and nothing on its side. Opening one puts the other's panel away with its work kept: the cut stays on, hidden layers stay hidden,
+   the button is marked and brings the panel back. The cut's choices are one strip under "Cut from". On its side the buttons are a rail beside the plan.
 
 ## Consequences
 
