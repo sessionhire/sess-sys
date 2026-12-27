@@ -374,9 +374,8 @@ body:has(.foot-dock:not(:empty)) { padding-bottom: calc(68px + 112px + var(--foo
 .documents .doc-tags { display: flex; flex-wrap: wrap; gap: var(--ds-space-1); }
 .documents .row.doc.doc-card > .more { flex: none; margin: calc(var(--ds-space-2) * -1) calc(var(--ds-space-2) * -1) 0 0; }
 .documents .row.doc.doc-card > :is(.fold, .fold-open, .actions, .confirm, .refusal) { flex: 1 1 100%; margin: 0; }
-.documents .row.doc.doc-card > .actions { display: flex; gap: var(--ds-space-2); }
+.documents .row.doc.doc-card > .actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--ds-space-2); }
 .documents .row.doc.doc-card > .actions:empty { display: none; }
-.documents .row.doc.doc-card > .actions > :is(button, a.button) { flex: 1 1 0; justify-content: center; text-align: center; }
 .documents .row.doc.doc-card > button { flex: 1 1 100%; text-align: start; }
 .crew .doc-form small { color: var(--muted); }
 .crew .doc-check .field { display: flex; gap: var(--ds-space-2); align-items: center; font-size: var(--text-hint); color: var(--muted); }

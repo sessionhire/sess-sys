@@ -28,6 +28,13 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.424.1',
+    date: '2026-12-27',
+    title: "A document card's button is its own size",
+    what: "On the document cards, the button that opens a document is now as wide as its words and sits at the bottom right of its card. Before, it stretched the whole width of the card, which was too much button.",
+    prs: [708],
+  },
+  {
     version: '1.424.0',
     date: '2026-12-27',
     title: 'Each document is a card of its own',
