@@ -454,10 +454,13 @@ test('a job is laid out in one of its venue\'s rooms, from its quote or by hand'
   await expect(page).toHaveURL(/#jobs\/venues\/[^/]+/)
   const venueId = new URL(page.url()).hash.split('/')[2]!
   await docs.getByRole('button', { name: 'Add a file' }).click()
+  // The second is a second one even before the first has come back from the server.
+  await page.route('**/api/sync/pull**', (r) => r.abort())
   const form = await add(page, { name: 'hall.dxf', mimeType: 'application/dxf', buffer: DXF })
   await expect(form.getByText('Added 3D plan.')).toBeVisible()
   await add(page, { name: 'hall.dxf', mimeType: 'application/dxf', buffer: DXF })
   await expect(form.getByRole('alert')).toContainText('Say which room or level it is')
+  await page.unroute('**/api/sync/pull**')
   await form.getByLabel('Which room or level').fill('Balcony')
   await form.getByRole('button', { name: 'Add file' }).click()
   await expect(form.getByText('Added Balcony.')).toBeVisible()

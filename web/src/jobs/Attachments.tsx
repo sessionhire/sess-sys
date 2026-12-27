@@ -434,7 +434,14 @@ const LINK_HINT: Record<AttachmentOwner, string> = {
 function AttachmentForm({ owner, doc, onDone, as, start }: { owner: Owner; doc?: AttachmentView; onDone?: () => void; as?: 'file' | 'link'; /** The kind a new one opens on, where it was asked for by kind. */ start?: AttachmentKind }) {
   const storage = useDocumentStorage()
   // A 3D plan is only ever a file of its own type, so neither it nor another document turns into the other (ADR 0311).
-  const rooms = useView().attachments.of(owner.owner, owner.id).filter((d) => d.kind === PLAN_3D && d.id !== doc?.id)
+  const kept = useView().attachments.of(owner.owner, owner.id).filter((d) => d.kind === PLAN_3D && d.id !== doc?.id)
+  // One just added here counts as a room before its change is back from the server, so the next isn't given its name.
+  const [fresh, setFresh] = useState<{ id: string; title: string }>()
+  const back = !!fresh && kept.some((d) => d.id === fresh.id)
+  useEffect(() => {
+    if (back) setFresh(undefined)
+  }, [back])
+  const rooms: readonly { id: string; title: string }[] = fresh && !back ? [...kept, fresh] : kept
   const all: readonly AttachmentKind[] = doc?.kind === PLAN_3D ? [PLAN_3D] : ATTACHMENT_KINDS_OF[owner.owner].filter((k) => as === 'file' || k !== PLAN_3D)
   // A file is never a folder; a link is most often one, so it's offered first.
   const kinds: readonly AttachmentKind[] =
@@ -456,6 +463,12 @@ function AttachmentForm({ owner, doc, onDone, as, start }: { owner: Owner; doc?:
   const plan = f.kind === PLAN_3D
   const picker = useRef<HTMLInputElement>(null)
   const { run, error, refuse } = useAct()
+  // The usual title was filled in while there was no other room; now there is one, so it's to be said.
+  const second = plan && !doc && rooms.length > 0
+  useEffect(() => {
+    if (second) setF((was) => (was.title === ATTACHMENT_TITLES[PLAN_3D] ? { ...was, title: '' } : was))
+    // Only as it becomes a second one: what's typed after is theirs.
+  }, [second]) // eslint-disable-line react-hooks/exhaustive-deps
   // A new kind brings its own title, unless one has been typed.
   const setKind = (kind: AttachmentKind) => {
     // A PDF picked for one kind is no use as a 3D plan, nor the other way: its field starts afresh, so what was picked goes.
@@ -500,6 +513,7 @@ function AttachmentForm({ owner, doc, onDone, as, start }: { owner: Owner; doc?:
     if (!taken) return
     if (doc) return onDone?.()
     setAdded(parsed.data.title)
+    if (plan) setFresh({ id: parsed.data.id, title: parsed.data.title })
     reset()
     setFile(null)
     if (picker.current) picker.current.value = ''
