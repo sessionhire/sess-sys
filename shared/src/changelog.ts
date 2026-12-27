@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.421.0',
+    date: '2026-12-27',
+    title: 'Measure on a 3D plan takes corners and edges',
+    what: "When you measure on a venue's 3D plan, a tap near a corner or an edge now takes it, even from beside the building. Between corners, the line is held square to the walls. If an end isn't where you wanted, drag it. With a mouse you see where the end will go before you click.",
+    prs: [703],
+    adrs: [333],
+  },
+  {
     version: '1.420.1',
     date: '2026-12-27',
     title: 'The app says why when it has no scan buttons',

@@ -1,3 +1,4 @@
+import { swipe } from './finger.js'
 import { expect, test, type Page } from './test.js'
 import { unzipSync } from 'fflate'
 import { readFileSync } from 'node:fs'
@@ -244,6 +245,45 @@ test('a plan is measured, cut through and taken apart by layers', async ({ brows
   await docs.getByRole('button', { name: 'Layers' }).click()
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/5-angle.png` })
 
+})
+
+test('measuring with a finger takes the corner beside it, and an end is dragged to another', async ({ browser }) => {
+  // Proves: a tap beside a corner, off the building, takes the corner; an end moves under a finger without turning the view, and takes the next corner; the length and the words follow.
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, serviceWorkers: 'block' })
+  const page = await context.newPage()
+  const docs = await documentsOf(page)
+  await docs.getByRole('button', { name: 'Add a file' }).click()
+  const form = await add(page, { name: 'hall.dxf', mimeType: 'application/dxf', buffer: DXF })
+  await expect(form.getByText('Added 3D plan.')).toBeVisible()
+  await docs.getByRole('button', { name: `See ${NAME}'s 3D plan` }).click()
+  await docs.getByRole('button', { name: 'Open full screen' }).click()
+  const whole = docs.getByRole('dialog')
+  await whole.getByRole('button', { name: 'From above' }).click()
+  const scene = whole.getByRole('img', { name: new RegExp(`^${NAME} in 3D`) })
+  // On a screen held upright the width is what it has to fit. Measure's words then take some of the height, and it's as much smaller.
+  const before = (await scene.boundingBox())!
+  const up = Math.tan((20 * Math.PI) / 180)
+  const far = Math.hypot(40, 24, 4) / 2 / Math.sin(Math.atan(up * (before.width / before.height)))
+  await whole.getByRole('button', { name: 'Measure' }).click()
+  const box = (await scene.boundingBox())!
+  const metre = box.height / (2 * up * far)
+  const at = (x: number, z: number) => ({ x: box.width / 2 + x * metre, y: box.height / 2 + z * metre })
+  const [left, right] = [at(-20, -12), at(20, -12)]
+  await scene.locator('canvas').tap({ position: { x: left.x - 8, y: left.y - 10 } })
+  await expect(whole.getByText('On a corner. Tap the other end.')).toBeVisible()
+  await scene.locator('canvas').tap({ position: { x: right.x + 6, y: right.y - 12 } })
+  await expect(whole.locator('.venue-length')).toHaveText('40.00 m')
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/8-measure.png` })
+  const ends = whole.locator('.venue-end')
+  const first = await ends.first().evaluate((e) => e.style.transform)
+  const down = at(20, 12)
+  await swipe(page, scene, [right.x / box.width, right.y / box.height], [(down.x + 6) / box.width, (down.y - 8) / box.height])
+  await expect(whole.locator('.venue-length')).toHaveText('46.65 m')
+  await expect(whole.locator('.venue-tools-said')).toContainText(/(40\.00 m by 24\.00|24\.00 m by 40\.00) m, square to the walls/)
+  await expect(ends).toHaveCount(2)
+  expect(await ends.first().evaluate((e) => e.style.transform)).toBe(first)
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/9-dragged.png` })
+  await context.close()
 })
 
 test('a plan of the wrong size is put right from one measurement, and the one before can be gone back to', async ({ browser }) => {
