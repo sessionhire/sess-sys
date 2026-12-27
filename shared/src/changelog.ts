@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.414.0',
+    date: '2026-12-27',
+    title: "The venue's 3D plan on the job",
+    what: "A job's Show pack now shows the 3D plan of its venue with the job's own documents, and opens it there. If the venue has none yet, Add a 3D plan takes you straight to the right form on the venue's page. Pick a drawing or a 3D model where a PDF belongs, and the app now says where it goes. And every form that opens from a button now has its name and Close together at the top, so it's clear what Close closes.",
+    prs: [698],
+    adrs: [332],
+  },
+  {
     version: '1.413.1',
     date: '2026-12-26',
     title: "Moving a venue's 3D plan on a phone",

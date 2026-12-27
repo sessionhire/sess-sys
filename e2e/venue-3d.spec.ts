@@ -200,6 +200,48 @@ test("a venue's floor plan is seen in 3D on its page, and saved for the other ap
   await expect(scene).toHaveCount(0)
 })
 
+test("a job shows its venue's 3D plan, and leads to adding one", async ({ browser }) => {
+  // Proves: a job at a venue with no 3D plan offers one, which opens the venue's own form on 3D plan, once; a drawing picked on the job is refused by saying where it goes; once added, the job shows it in 3D with no way to change it there; Close is at the head of the form it closes.
+  const page = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage()
+  await page.goto('/#jobs/venues')
+  await expect(page.getByRole('status')).toHaveText('Up to date')
+  await page.getByRole('link', { name: new RegExp(`^${NAME}`) }).click()
+  await page.getByRole('tab', { name: 'Jobs here' }).click()
+  await page.getByRole('region', { name: 'Jobs here' }).locator('a.job-row').first().click()
+  await expect(page).toHaveURL(/#jobs\/[^/]+/)
+  const job = new URL(page.url()).hash.split('/')[1]!
+  await page.goto(`/#jobs/${job}/pack`)
+  const docs = page.getByRole('region', { name: 'Documents' })
+
+  await docs.getByRole('button', { name: 'Add a file' }).click()
+  const panel = docs.getByRole('group', { name: 'Add a file' })
+  const [close, kind] = [(await panel.getByRole('button', { name: 'Close' }).boundingBox())!, (await panel.getByLabel('What is it').boundingBox())!]
+  expect(close.y + close.height).toBeLessThanOrEqual(kind.y)
+  await panel.getByLabel('The file').setInputFiles({ name: 'hall.dxf', mimeType: 'application/dxf', buffer: DXF })
+  await panel.getByRole('button', { name: 'Add file' }).click()
+  await expect(panel.getByRole('alert')).toContainText('kept on the venue')
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/1-job-none-yet.png`, fullPage: true })
+  await panel.getByRole('button', { name: 'Close' }).click()
+
+  await docs.getByRole('link', { name: `Add a 3D plan of ${NAME}, on its page` }).click()
+  const form = page.getByRole('form', { name: `Add a file for ${NAME}` })
+  await expect(form.getByLabel('What is it')).toHaveValue('plan-3d')
+  await form.getByLabel('The file').setInputFiles({ name: 'hall.dxf', mimeType: 'application/dxf', buffer: DXF })
+  await form.getByRole('button', { name: 'Add file' }).click()
+  await expect(form.getByText('Added 3D plan.')).toBeVisible()
+
+  await page.goto(`/#jobs/${job}/pack`)
+  const row = docs.locator('.row.doc', { hasText: `${NAME}: 3D plan` })
+  await expect(row).toBeVisible()
+  await expect(row.getByRole('button', { name: /^(Change|Remove)/ })).toHaveCount(0)
+  await row.getByRole('button', { name: `See ${NAME}'s 3D plan` }).click()
+  await expect(docs.getByRole('img', { name: new RegExp(`^${NAME} in 3D: 40 m wide`) }).locator('canvas')).toBeVisible()
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/2-job-in-3d.png`, fullPage: true })
+
+  await docs.getByRole('link', { name: `${NAME}'s page` }).click()
+  await expect(page.getByRole('region', { name: 'Documents' }).getByRole('button', { name: 'Add a file' })).toBeVisible()
+})
+
 test("a venue's DWG is added as it was sent, and what reads it comes only then", async ({ browser }) => {
   // Proves: in the built app, where joining the reader's files up is what can break it, a DWG saved by AutoCAD is read under the page's policy with no error and drawn; the reader isn't fetched with the app or for a DXF.
   const page = await (await browser.newContext({ serviceWorkers: 'block' })).newPage()

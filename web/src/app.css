@@ -706,7 +706,11 @@ html[data-text='larger'] .app .job-row .side small { white-space: normal; }
 .fold { display: grid; gap: var(--ds-space-3); }
 /* A form put away keeps what was typed (Fold.tsx), hidden rather than gone. */
 .fold[hidden] { display: none; }
-.fold > button.link, .app button.show-all { justify-self: start; }
+.app button.show-all { justify-self: start; }
+/* Its name, with Close at the end of the same line: the way out is the panel's own, not the next button's neighbour. */
+.fold-head { display: flex; align-items: center; justify-content: space-between; gap: var(--ds-space-3); min-height: 44px; }
+.fold-head > b { font-weight: 600; color: var(--ink); min-width: 0; overflow-wrap: anywhere; }
+.fold-head > button.link { flex: none; }
 /*
  * One fold (the design system's disclosure and states.md's Expanded; UX sweep, 6 November 2026, move 2): every summary a row as tall as
  * a thumb, its words in ink at 600, after the shared chevron, the icon set's "next" (shared/src/ds/icons.js), drawn here so it takes the
