@@ -3,6 +3,7 @@ import type { FastifyInstance } from 'fastify'
 import { afterEach, describe, expect, it } from 'vitest'
 import { buildApp } from '../src/app.ts'
 import { pgliteDb } from '../src/db.ts'
+import { drawingForClient, modelForClient, placedIn } from '../src/finance/client-room.ts'
 
 /**
  * A picture of a quote's LED screens in the venue (ADR 0326): put on a draft, kept with the version that goes, copied to the
@@ -43,8 +44,8 @@ async function draft() {
   await db.query(`INSERT INTO attachments (id, venue_id, kind, title, added_at) VALUES ('plan', 'hall', 'plan-3d', 'Main hall', now())`)
   const quote = async (id: string): Promise<Quote> =>
     (await app.inject({ url: '/api/sync/pull?after=0' })).json().changes.filter((c: { entity: string; id: string }) => c.entity === 'quote' && c.id === id).at(-1).data
-  const put = (id: string, over: { mark?: string; plan?: string; jpeg?: string } = {}) =>
-    app.inject({ method: 'POST', url: `/api/quotes/${id}/picture?client=office`, payload: { of: { plan: over.plan ?? 'plan', mark: over.mark ?? screensMark(lines), places: [{ x: 0, z: -9, up: 1.2, turn: 0 }] }, jpeg: over.jpeg ?? JPEG } })
+  const put = (id: string, over: { mark?: string; plan?: string; jpeg?: string; turns?: string } = {}) =>
+    app.inject({ method: 'POST', url: `/api/quotes/${id}/picture?client=office`, payload: { of: { plan: over.plan ?? 'plan', mark: over.mark ?? screensMark(lines), places: [{ x: 0, z: -9, up: 1.2, turn: 0 }], ...(over.turns ? { turns: over.turns, screens: [{ w: 5, h: 3, cols: 10, rows: 6, hung: false }] } : {}) }, jpeg: over.jpeg ?? JPEG } })
   const pdfHasPicture = async (id: string) => (await app.inject({ url: `/api/quotes/${id}/pdf` })).rawPayload.includes('/DCTDecode')
   return { app, db, quote, put, pdfHasPicture }
 }
@@ -117,5 +118,73 @@ describe("a quote's picture of its screens in the venue (ADR 0326)", () => {
     expect(other.statusCode).toBe(409)
     expect(other.json().error).toContain('Wait for the quote to say Saved')
     expect((await quote('v1')).picture).toBeUndefined()
+  })
+})
+
+describe('what the client can turn in 3D (ADR 0336)', () => {
+  const HALL = {
+    format: 'letissier/venue',
+    version: 1,
+    venue: { id: 'secret-hash', name: 'Main hall', kind: 'plan', fileName: 'SECRET survey.dwg', metresPerUnit: 0.001, origin: [20_000, 12_000], zUp: false, layers: [{ name: 'A-WALL', use: 'walls', height: 6 }, { name: 'SECRET ducts', use: 'lines', height: 0 }, { name: 'STAGE', use: 'platform', height: 1.2 }, { name: 'SECRET alarms', use: 'hidden', height: 0 }], secret: 'SECRET' },
+    plan: ['A-WALL', 'SECRET ducts', 'STAGE', 'SECRET alarms'].map((name) => ({ name, lines: [{ points: [0, 0, 1, 0], closed: false }] })),
+  }
+
+  it('sends a drawing’s walls and stage and nothing else of it', () => {
+    const file = Buffer.from(JSON.stringify(HALL))
+    const sent = drawingForClient(file)
+    expect(JSON.stringify(sent)).not.toMatch(/SECRET|secret|Main hall|A-WALL/)
+    expect(sent.venue).toMatchObject({ metresPerUnit: 0.001, origin: [20_000, 12_000], layers: [{ name: 'Walls 1', use: 'walls', height: 6 }, { name: 'Stage 3', use: 'platform', height: 1.2 }] })
+    expect(sent.plan).toHaveLength(2)
+    // Its size put right is another place for the same metres.
+    expect(placedIn(Buffer.from(JSON.stringify({ ...HALL, venue: { ...HALL.venue, metresPerUnit: 0.01 } })))).not.toBe(placedIn(file))
+  })
+
+  it('sends a model without its names', () => {
+    const words = Buffer.from(JSON.stringify({ asset: { version: '2.0', extras: { 'letissier/venue': { version: 1, venue: { id: 'secret-hash', name: 'Main hall', kind: 'model', fileName: 'SECRET.glb', metresPerUnit: 1, origin: [0, 0], zUp: true, layers: [] } } } } }).padEnd(400))
+    const head = Buffer.alloc(20)
+    head.write('glTF', 0, 'latin1')
+    head.writeUInt32LE(2, 4)
+    head.writeUInt32LE(420, 8)
+    head.writeUInt32LE(words.length, 12)
+    head.writeUInt32LE(0x4e4f534a, 16)
+    const sent = modelForClient(Buffer.concat([head, words])).toString('latin1')
+    expect(sent).not.toMatch(/SECRET|secret|Main hall/)
+    expect(sent).toContain('"zUp":true')
+  })
+
+  it('opens from the quote while it stands, and stops when the office says', async () => {
+    const { app, quote, put } = await draft()
+    expect((await put('v1', { turns: 'screens' })).statusCode).toBe(200)
+    const link = `/q/${(await quote('v1')).acceptToken}`
+    const drawing = () => app.inject({ url: `${link}/3d/drawing` })
+    expect((await drawing()).statusCode).toBe(404)
+    await ok(app, m('quote.sent', { id: 'v1', on: today }))
+    expect((await app.inject({ url: link })).body).toContain(`href="${link}/3d"`)
+    const page = await app.inject({ url: `${link}/3d` })
+    expect(page.headers['content-security-policy']).toContain("frame-ancestors 'none'")
+    expect(page.body).toContain('The LED screen in The Long Hall')
+    // With no room round it, it stands on the floor.
+    expect((await drawing()).json()).toMatchObject({ room: null, model: false, screens: [{ name: 'Autumn Gala', w: 5, h: 3, up: 0 }] })
+    expect((await app.inject({ url: `${link}/3d/model` })).statusCode).toBe(404)
+
+    // On a version that has gone, too.
+    const say = (turns: string) => app.inject({ method: 'POST', url: '/api/quotes/v1/picture/turns?client=office', payload: { turns } })
+    expect((await say('everything')).statusCode).toBe(400)
+    expect((await say('nothing')).statusCode).toBe(200)
+    expect((await quote('v1')).picture).toMatchObject({ turns: 'nothing' })
+    expect((await drawing()).statusCode).toBe(404)
+    expect((await app.inject({ url: link })).body).not.toContain(`${link}/3d`)
+    expect((await app.inject({ url: `${link}/3d` })).headers.location).toBe(link)
+    expect((await say('screens')).statusCode).toBe(200)
+    // Turned down, there's nothing more to look at.
+    await ok(app, m('quote.answer', { id: 'v1', answer: 'declined', on: today }))
+    expect((await drawing()).statusCode).toBe(404)
+  })
+
+  it('leaves a picture from before it as it was', async () => {
+    const { app, quote, put } = await draft()
+    expect((await put('v1')).statusCode).toBe(200)
+    await ok(app, m('quote.sent', { id: 'v1', on: today }))
+    expect((await app.inject({ url: `/q/${(await quote('v1')).acceptToken}` })).body).not.toContain('/3d')
   })
 })

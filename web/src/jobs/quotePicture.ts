@@ -1,4 +1,4 @@
-import { type QuotePicture, type QuoteView, type ScreenAt } from '@sh/shared'
+import { type ClientTurns, type QuotePicture, type QuoteView, type ScreenAt } from '@sh/shared'
 import { useEffect, useState } from 'react'
 import { ask } from '../server.ts'
 import { client } from '../sync.ts'
@@ -61,9 +61,12 @@ export function useQuotePicture(q: Pick<QuoteView, 'id' | 'picture'> | undefined
 }
 
 /** Put on a draft: the picture, and what it's of. */
-export async function sendQuotePicture(quoteId: string, of: Pick<QuotePicture, 'plan' | 'mark'> & { places: ScreenAt[] }, jpeg: Blob) {
+export async function sendQuotePicture(quoteId: string, of: Pick<QuotePicture, 'plan' | 'mark' | 'screens' | 'turns'> & { places: ScreenAt[] }, jpeg: Blob) {
   const data = await asData(jpeg)
   await postJson(`${at(quoteId)}?client=${encodeURIComponent(client.clientId)}`, { of, jpeg: data.slice(data.indexOf(',') + 1) })
 }
 
 export const dropQuotePicture = (quoteId: string) => ask(`${at(quoteId)}?client=${encodeURIComponent(client.clientId)}`, { method: 'DELETE' })
+
+/** What of it the client can turn in 3D on their link (ADR 0336). */
+export const letClientTurn = (quoteId: string, turns: ClientTurns) => postJson(`${at(quoteId)}/turns?client=${encodeURIComponent(client.clientId)}`, { turns })

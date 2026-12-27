@@ -55,7 +55,7 @@ function pdfExtras(): Plugin {
 }
 
 /** The files of parts most phones never open, fetched the first time they're shown rather than with the app (finding 65). */
-const ON_FIRST_USE = ['leaflet', 'Map', 'three', 'Rack3D', 'venue', 'Venue3D', 'dwg', 'ScreenInRoom', 'screen-room', 'PdfPages', 'meshopt_decoder.module', 'readPlan', 'meshopt_encoder', 'encoder', 'Arcade']
+const ON_FIRST_USE = ['leaflet', 'Map', 'three', 'Rack3D', 'venue', 'Venue3D', 'dwg', 'ScreenInRoom', 'screen-room', 'PdfPages', 'meshopt_decoder.module', 'readPlan', 'USDZExporter', 'meshopt_encoder', 'encoder', 'Arcade']
 
 export default defineConfig({
   define: {
@@ -66,9 +66,10 @@ export default defineConfig({
     rollupOptions: {
       // The app, and what draws the venue on the page crew open from their call sheet (ADR 0330): that page is the server's, so
       // it asks for this one by a name that stays the same.
-      input: { index: 'index.html', 'venue-page': 'src/venuePage.ts' },
+      // The client's 3D view on their quote's link (ADR 0336) is the same.
+      input: { index: 'index.html', 'venue-page': 'src/venuePage.ts', 'quote-room': 'src/quoteRoom.ts' },
       output: {
-        entryFileNames: ({ name }) => (name === 'venue-page' ? 'venue-page.js' : 'assets/[name]-[hash].js'),
+        entryFileNames: ({ name }) => (name === 'venue-page' || name === 'quote-room' ? `${name}.js` : 'assets/[name]-[hash].js'),
         // React and the map's library each on their own: they change only when they're upgraded, so a deploy leaves them
         // where phones already have them, rather than in the files the app's own code changes. The screens stay in one
         // file: they import each other in loops (jobs, crew, stock and Home), so split by area every file changed with any
@@ -78,7 +79,7 @@ export default defineConfig({
         // Vite's own loader of such parts is on its own, or it lands in one of them and the app fetches that one at the start. With
         // React, crew opening the venue in 3D from their call sheet would fetch all of React for it (ADR 0330).
         manualChunks: (id) =>
-          /[\\/]node_modules[\\/](react|react-dom|scheduler)[\\/]/.test(id) ? 'react' : /vite[\\/]preload-helper/.test(id) ? 'loader' : /[\\/]node_modules[\\/]leaflet[\\/]/.test(id) ? 'leaflet' : /meshopt/.test(id) ? undefined : /[\\/]node_modules[\\/]three[\\/]/.test(id) ? 'three' : /[\\/]src[\\/](venue[\\/](?!dwg)|jobs[\\/]venue(Stage|Marks3d))/.test(id) ? 'venue' : undefined,
+          /[\\/]node_modules[\\/](react|react-dom|scheduler)[\\/]/.test(id) ? 'react' : /vite[\\/]preload-helper/.test(id) ? 'loader' : /[\\/]node_modules[\\/]leaflet[\\/]/.test(id) ? 'leaflet' : /meshopt|USDZExporter/.test(id) ? undefined : /[\\/]node_modules[\\/]three[\\/]/.test(id) ? 'three' : /[\\/]src[\\/](venue[\\/](?!dwg)|jobs[\\/](venue(Stage|Marks3d)|figure))/.test(id) ? 'venue' : undefined,
       },
     },
   },
@@ -122,7 +123,7 @@ export default defineConfig({
         // (ADR 0016), and the warehouse's iPhones need it.
         // The fonts are kept too (fonts.ts), so the type is the same with no signal.
         globPatterns: ['**/*.{js,css,html,woff2}', 'version.json'],
-        globIgnores: ['**/errorsSdk-*.js', 'venue-page.js', 'assets/pdfjs-*/**', ...ON_FIRST_USE.map((name) => `**/${name}-*.{js,css}`)],
+        globIgnores: ['**/errorsSdk-*.js', 'venue-page.js', 'quote-room.js', 'assets/pdfjs-*/**', ...ON_FIRST_USE.map((name) => `**/${name}-*.{js,css}`)],
         // Freelancer links, a client's quote, calendar feeds and the like come from the server, never the app shell (ADR 0186).
         navigateFallbackDenylist: SERVER_PAGES,
         // Once Reload lets the new version in, it takes the open page straight away, so the reload lands on it.

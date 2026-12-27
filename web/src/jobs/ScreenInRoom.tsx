@@ -12,6 +12,7 @@ import { readVenue } from '../venue/file'
 import { screenFace, trussGeometry } from '../venue/layout'
 import { castShadows, daylight, dressVenue, type VenueLook } from '../venue/look'
 import { venueTools } from '../venue/tools'
+import { person } from './figure.ts'
 import { measureRoom } from './measureRoom.ts'
 import { floorFor } from './venueStage.ts'
 import { wholeScreen, type WholeScreen } from './wholeScreen.ts'
@@ -42,7 +43,6 @@ const LOOKS: [Look, string][] = [
 ]
 
 const STEEL = '#9aa1ac'
-const FIGURE = '#c98a5b'
 const CHOSEN = '#0a84a5'
 /** The picture's own ground and size: the same whatever theme and screen it was made on. The view is its shape, so it's what's seen. */
 const PAPER = '#f4f5f7'
@@ -103,18 +103,6 @@ function drawScreen(s: RoomScreen, words: string): THREE.Group {
   return group
 }
 
-/** A person of 1.8 m, so the screen's size is seen at a glance. */
-function person() {
-  const all = new THREE.Group()
-  const skin = new THREE.MeshStandardMaterial({ color: FIGURE, roughness: 0.9 })
-  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.19, 1.14, 6, 16), skin)
-  body.position.y = 0.76
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.12, 20, 14), skin)
-  head.position.y = 1.68
-  all.add(body, head)
-  return all
-}
-
 interface Stage {
   renderer: THREE.WebGLRenderer
   scene: THREE.Scene
@@ -147,7 +135,7 @@ export interface ScreenInRoomProps {
   places: ScreenAt[] | undefined
   onPlaces: (places: ScreenAt[]) => void
   /** Puts the picture on the quote; none for someone who can't, or a version that has gone. */
-  onPicture: (jpeg: Blob, places: ScreenAt[]) => Promise<void>
+  onPicture: (jpeg: Blob, places: ScreenAt[], kind: 'plan' | 'model') => Promise<void>
   /** Whether there's one on it already. */
   again: boolean
 }
@@ -156,7 +144,7 @@ export default function ScreenInRoom({ plan: file, venue, words, screens, first,
   const id = useId()
   const box = useRef<HTMLDivElement>(null)
   const stage = useRef<Stage>(undefined)
-  const [plan, setPlan] = useState<{ drawn: THREE.Group; room: Room; platforms: Platform[] }>()
+  const [plan, setPlan] = useState<{ drawn: THREE.Group; kind: 'plan' | 'model'; room: Room; platforms: Platform[] }>()
   const [wrong, setWrong] = useState<string>()
   const [ready, setReady] = useState(0)
   /** Up by one each time it has gone to the whole screen or back, and so changed shape. */
@@ -182,7 +170,7 @@ export default function ScreenInRoom({ plan: file, venue, words, screens, first,
         if (!live) return letGo(mine)
         const { room, platforms } = measureRoom(mine)
         setPlaces(were?.length === screens.length ? were : startAt(room, platforms, screens))
-        setPlan({ drawn: mine, room, platforms })
+        setPlan({ drawn: mine, kind: geometry.kind, room, platforms })
       } catch (err) {
         if (live) setWrong(err instanceof Error && !(err instanceof SyntaxError) ? err.message : "The venue's plan can't be read. Put a new one in its place on the venue's page.")
       }
@@ -456,7 +444,7 @@ export default function ScreenInRoom({ plan: file, venue, words, screens, first,
     })
   const put = async () => {
     setSending(true)
-    await run(async () => onPicture(await picture(), places))
+    await run(async () => onPicture(await picture(), places, plan!.kind))
     setSending(false)
   }
 

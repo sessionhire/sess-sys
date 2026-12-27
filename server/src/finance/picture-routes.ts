@@ -1,11 +1,13 @@
-import { FILE_HEAD_BYTES, fileTypeOf, MAX_PICTURE_BYTES, quotePictureOf, screensMark, type QuotePicture } from '@sh/shared'
+import { CLIENT_TURNS, FILE_HEAD_BYTES, fileTypeOf, MAX_PICTURE_BYTES, quotePictureOf, screensMark, type QuotePicture } from '@sh/shared'
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import type { Db } from '../db.ts'
 import { describeDevice } from '../devices.ts'
-import { getAttachment } from '../documents/attachments.ts'
+import { attachmentFileKeyOf, getAttachment } from '../documents/attachments.ts'
+import type { DocumentFiles } from '../documents/files.ts'
 import { jpegSize } from '../documents/jpeg.ts'
 import { QUOTE_PICTURE_ACTION } from '../history-words.ts'
 import { Refused, serverChange, type Ctx } from '../kernel.ts'
+import { placedIn } from './client-room.ts'
 import { getProject } from '../projects/store.ts'
 import { emitPicture } from './handlers.ts'
 import { getQuote, getQuotePicture } from './store.ts'
@@ -33,7 +35,7 @@ export const sendPicture = (reply: FastifyReply, data: Buffer) =>
 
 type Req = FastifyRequest<{ Params: { id: string }; Querystring: { client?: string } }>
 
-export function registerQuotePictureRoutes(app: FastifyInstance, { db, onChange }: { db: Db; onChange: () => void }) {
+export function registerQuotePictureRoutes(app: FastifyInstance, { db, files, onChange }: { db: Db; files: DocumentFiles; onChange: () => void }) {
   const by = (req: Req) => ({
     clientId: typeof req.query.client === 'string' ? req.query.client.slice(0, 64) : undefined,
     userId: req.user?.id,
@@ -65,6 +67,9 @@ export function registerQuotePictureRoutes(app: FastifyInstance, { db, onChange 
     const plan = await getAttachment(db.reads, of.data.plan)
     const { rows } = plan ? await db.reads.query<{ name: string }>('SELECT name FROM venues WHERE id = $1', [plan.ownerId]) : { rows: [] }
     const venue = rows[0]?.name
+    // Which drawing they were placed in, so the client is never shown them in another (ADR 0336). Without its file, the room just isn't shown.
+    const key = plan ? await attachmentFileKeyOf(db.reads, plan.id) : null
+    const placed = key && files.on ? await files.read(key).then(placedIn, () => undefined) : undefined
     if (!plan || plan.owner !== 'venue' || plan.kind !== 'plan-3d' || !venue) return reply.code(404).send({ error: 'That 3D plan is no longer on the venue’s page.' })
     try {
       await serverChange(db, { name: QUOTE_PICTURE_ACTION, args: { id, venue }, ...by(req) }, async (ctx) => {
@@ -72,12 +77,30 @@ export function registerQuotePictureRoutes(app: FastifyInstance, { db, onChange 
         const job = await getProject(ctx.tx, q.projectId)
         if (job?.venueId !== plan.ownerId) throw new Refused({ code: 'conflict', message: `The job isn’t at ${venue} any more, so the picture isn’t of where it’s for.` })
         if (of.data.mark !== screensMark(q.lines)) throw new Refused({ code: 'conflict', message: 'The quote’s screens aren’t the ones in the picture. Wait for the quote to say Saved, then try again.' })
-        const about: QuotePicture = { ...of.data, venueId: plan.ownerId, venue, ...size, at: new Date().toISOString() }
+        const about: QuotePicture = { ...of.data, venueId: plan.ownerId, venue, ...size, at: new Date().toISOString(), ...(placed ? { placedIn: placed } : {}) }
         await ctx.tx.query('INSERT INTO quote_pictures (quote_id, about, jpeg_base64) VALUES ($1, $2, $3) ON CONFLICT (quote_id) DO UPDATE SET about = excluded.about, jpeg_base64 = excluded.jpeg_base64', [
           id,
           JSON.stringify(about),
           bytes.toString('base64'),
         ])
+        await emitPicture(ctx, id)
+      })
+    } catch (err) {
+      return refused(reply, err)
+    }
+    onChange()
+    return { ok: true }
+  })
+
+  /** What the client can turn in 3D (ADR 0336). Changed on a version that has gone too: it's who can see the venue, not what was quoted. */
+  app.post('/api/quotes/:id/picture/turns', { config: { needs: 'money' } }, async (req: Req, reply) => {
+    const id = req.params.id.slice(0, 64)
+    const turns = CLIENT_TURNS.find((t) => t === (req.body as { turns?: unknown } | null)?.turns)
+    if (!turns) return reply.code(400).send({ error: 'Pick what the client can turn.' })
+    try {
+      await serverChange(db, { name: QUOTE_PICTURE_ACTION, args: { id, turns }, ...by(req) }, async (ctx) => {
+        const { rows } = await ctx.tx.query(`UPDATE quote_pictures SET about = about || jsonb_build_object('turns', $2::text) WHERE quote_id = $1 RETURNING quote_id`, [id, turns])
+        if (!rows.length) throw new Refused({ code: 'not-found', message: 'There is no picture on that quote any more.' })
         await emitPicture(ctx, id)
       })
     } catch (err) {

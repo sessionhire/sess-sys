@@ -1067,7 +1067,7 @@ export function describe(command: string, a: Data, look: Look, left?: Data, from
         return `Chose that ${of} shows the client ${a.shows === 'totals' ? 'each group’s total only' : a.shows === 'lines' ? 'its lines without their price each' : 'its lines and their prices'}`
       // The job moved after it went, and it stands all the same (ADR 0307).
       if (command === 'quote.stands') return a.for === null ? `Took back that ${of} stands as it was sent` : `Said ${of} stands as it was sent, though the job has moved since`
-      if (command === QUOTE_PICTURE_ACTION) return a.off ? `Took the picture of its LED screens off ${of}` : `Put a picture of its LED screens in ${typeof a.venue === 'string' ? a.venue : 'the venue'} on ${of}`
+      if (command === QUOTE_PICTURE_ACTION) return a.off ? `Took the picture of its LED screens off ${of}` : typeof a.turns === 'string' ? `Let the client turn ${a.turns === 'room' ? 'the room and its LED screens' : a.turns === 'screens' ? 'its LED screens, without the room,' : 'nothing'} in 3D on ${of}` : `Put a picture of its LED screens in ${typeof a.venue === 'string' ? a.venue : 'the venue'} on ${of}`
       if (command === QUOTE_PUT_BACK_ACTION) return `Put back ${of}, deleted before`
       if (command === 'quote.sent') return `Marked ${of} as sent to the client${on}`
       if (command === 'quote.answer')

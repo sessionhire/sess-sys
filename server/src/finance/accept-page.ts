@@ -56,6 +56,8 @@ export interface AcceptPage {
   standing: Standing
   base: string
   office: OfficeDetails | null
+  /** Whether they can turn the picture in 3D (ADR 0336). */
+  turns?: boolean
   /** What was typed, and what's wrong with it, after a post that couldn't be taken. */
   typed?: { name: string; agreed: boolean; ref?: string }
   /** What was typed asking for changes, after a post that couldn't be taken. */
@@ -82,7 +84,7 @@ const QUOTE_CSS = `
 .totals .total{font-weight:700;font-size:${dsText.touch.title.size}px;color:var(--ink)}
 .accept{background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:12px;padding:16px}
 .agree{display:flex;gap:12px;align-items:flex-start;font-size:${dsText.touch.body.size}px}.agree input{width:22px;height:22px;flex:none;margin-top:2px;accent-color:var(--accent)}
-.in-venue{margin:0}.in-venue img{display:block;width:100%;height:auto;border-radius:12px;border:1px solid var(--line)}.in-venue figcaption{margin-top:8px}.in-venue figcaption span{display:block}
+.in-venue{margin:0}.in-venue img{display:block;width:100%;height:auto;border-radius:12px;border:1px solid var(--line)}.in-venue figcaption{margin-top:8px}.in-venue figcaption span{display:block}.in-venue p{margin:12px 0 0}
 .lines-text{white-space:pre-line}.flash p{margin:0}.flash p+p{margin-top:8px}`
 
 /** The quote's lines as on the printed page: each line, a package's kit under it, by group. */
@@ -226,7 +228,7 @@ export function renderAcceptPage(d: AcceptPage, until: string): string {
     s.q.notes ? `<p class="lines-text">${h(s.q.notes)}</p>` : '',
     // The screens in the venue (ADR 0326), as the PDF has them.
     s.picture && s.q.picture
-      ? `<figure class="in-venue"><img src="${h(d.base)}/picture" width="${s.q.picture.width}" height="${s.q.picture.height}" alt="${h(pictureHeading(s.q.picture))}, drawn in 3D"><figcaption><b>${h(pictureHeading(s.q.picture))}</b> <span class="small">${h(PICTURE_WORDS)}</span></figcaption></figure>`
+      ? `<figure class="in-venue"><img src="${h(d.base)}/picture" width="${s.q.picture.width}" height="${s.q.picture.height}" alt="${h(pictureHeading(s.q.picture))}, drawn in 3D"><figcaption><b>${h(pictureHeading(s.q.picture))}</b> <span class="small">${h(PICTURE_WORDS)}</span></figcaption>${d.turns ? `<p><a class="button" href="${h(d.base)}/3d">See it in 3D</a></p>` : ''}</figure>`
       : '',
     `<p><a class="button" href="${h(d.base)}/pdf">The quote as a PDF</a></p>`,
     s.quoting.terms.trim() ? `<details><summary>The terms</summary><p class="lines-text small">${h(s.quoting.terms.trim())}</p></details>` : '',

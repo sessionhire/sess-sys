@@ -198,6 +198,40 @@ for (const at of [
     const theirs = client.getByRole('img', { name: `The LED screen in ${NAME}, drawn in 3D` })
     await expect.poll(() => theirs.evaluate((i: HTMLImageElement) => i.naturalWidth)).toBe(1600)
     await shot(client, `${at.name}-link`, true)
+    // They turn it in 3D (ADR 0336): the room is a drawing, so its walls and stage are there, and the looks are from where they'd stand.
+    const wrong: string[] = []
+    client.on('pageerror', (e) => wrong.push(e.message))
+    client.on('console', (m) => m.type() === 'error' && wrong.push(m.text()))
+    const drawing = client.waitForResponse(/\/3d\/drawing$/)
+    await client.getByRole('link', { name: 'See it in 3D' }).click()
+    const sent = (await (await drawing).json()) as { room: { venue: { layers: { name: string }[] } }; screens: unknown[] }
+    expect(sent.room.venue.layers.map((l) => l.name)).toEqual(['Stage 1', 'Walls 2'])
+    await expect(client.locator('#room-scene canvas')).toBeVisible()
+    for (const part of ['#room-picture', '#room-ar', '#yours']) await expect(client.locator(part)).toBeHidden()
+    await expect(client.locator('#room-said')).toContainText("As you'd see it standing about")
+    for (const look of ['From the back', 'At an angle', 'From above', 'From the front']) {
+      await client.getByRole('button', { name: look }).first().click()
+      await expect(client.getByRole('button', { name: look }).first()).toHaveAttribute('aria-pressed', 'true')
+      await shot(client, `${at.name}-3d-${look.replaceAll(' ', '-').toLowerCase()}`, true)
+    }
+    expect(await client.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0)
+    if (at.name === 'phone') {
+      await client.getByRole('button', { name: 'Open full screen' }).click()
+      await shot(client, 'phone-3d-whole')
+      await client.getByRole('dialog').getByRole('button', { name: 'Close' }).click()
+    }
+    expect(wrong).toEqual([])
+    // The office can stop it after it has gone.
+    await page.goto('/#jobs/room-job/quote')
+    const turns = page.getByLabel('What the client can turn in 3D on their link')
+    await expect(turns).toHaveValue('room')
+    await turns.selectOption('nothing')
+    await expect(turns).toBeEnabled()
+    await expect(turns).toHaveValue('nothing')
+    await turns.scrollIntoViewIfNeeded()
+    await shot(page, `${at.name}-turns`)
+    await client.goto(`/q/${token}`)
+    await expect(client.getByRole('link', { name: 'See it in 3D' })).toHaveCount(0)
     await push(request, 'off', [['quoting.online', { on: false }]])
     await context.close()
   })
@@ -222,4 +256,44 @@ test("the quote's screen is offered for the job's layout, with its size and wher
   await expect(docs.getByRole('group', { name: "This job's layout" })).toContainText('6 m by 2.5 m')
   await expect(offer).toHaveCount(0)
   await shot(page, 'layout-from-quote', true)
+})
+
+test('on an iPhone, the client is offered the screen in their own room', async ({ browser, request }) => {
+  // Proves (ADR 0336): where the phone has its own viewer, the page makes it a file and a link of the shape it opens; with no room to show, the screens still turn.
+  const venue = await job(request)
+  const page = await (await browser.newContext({ viewport: { width: 1200, height: 900 } })).newPage()
+  await addPlan(page, venue)
+  const draft = await openQuote(page)
+  await draft.getByRole('button', { name: 'See LED screen 6 × 2.5 m, ground stacked in the venue' }).click()
+  await page.getByRole('button', { name: 'Put this picture on the quote' }).click()
+  await expect(page.getByText('The picture is on the quote')).toBeVisible()
+  await draft.getByRole('button', { name: 'Client', exact: false }).first().click()
+  await draft.getByLabel('What the client can turn in 3D on their link').selectOption('screens')
+  await expect(draft.getByLabel('What the client can turn in 3D on their link')).toBeEnabled()
+  await push(request, 'send', [['quoting.online', { on: true }], ['quote.sent', { id: 'room-quote', on: day(0) }]])
+  const token = (await rows(request)).filter((r) => r.entity === 'quote' && r.id === 'room-quote').at(-1)!.data!.acceptToken!
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: shots ? 2 : 1, hasTouch: true, isMobile: true })
+  const client = await context.newPage()
+  await client.addInitScript(() => {
+    const was = DOMTokenList.prototype.supports
+    DOMTokenList.prototype.supports = function (t) {
+      return t === 'ar' || was.call(this, t)
+    }
+  })
+  await client.goto(`/q/${token}/3d`)
+  await expect(client.locator('#room-scene canvas')).toBeVisible()
+  const link = client.getByRole('link', { name: 'Point your camera at the floor' })
+  await expect(link).toHaveAttribute('rel', 'ar')
+  // The iPhone opens it only from a link with one picture and no other element in it.
+  expect(await link.evaluate((a) => [a.childElementCount, a.firstElementChild!.tagName])).toEqual([1, 'IMG'])
+  const file = await link.evaluate(async (a: HTMLAnchorElement) => {
+    const b = await (await fetch(a.href)).blob()
+    const text = new TextDecoder('latin1').decode(await b.arrayBuffer())
+    return { type: b.type, zip: text.slice(0, 2), has: ['model.usda', 'emissiveColor', '.png'].filter((w) => text.includes(w)), size: b.size }
+  })
+  expect(file).toMatchObject({ type: 'model/vnd.usdz+zip', zip: 'PK', has: ['model.usda', 'emissiveColor', '.png'] })
+  await link.scrollIntoViewIfNeeded()
+  await shot(client, 'iphone-own-room', true)
+  await push(request, 'off', [['quoting.online', { on: false }]])
+  await context.close()
 })

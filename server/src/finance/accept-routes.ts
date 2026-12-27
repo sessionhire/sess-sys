@@ -1,6 +1,7 @@
 import { ACCEPT_NAME_LENGTH, ACCEPT_REF_LENGTH, CHANGES_NOTE_LENGTH, irishToday, STOPPED, validUntil, type Quote } from '@sh/shared'
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import type { Db, Queryable } from '../db.ts'
+import type { DocumentFiles } from '../documents/files.ts'
 import { describeDevice } from '../devices.ts'
 import { QUOTE_CHANGES_ACTION, QUOTE_ONLINE_ACTION } from '../history-words.ts'
 import { SIGN_IN_LIMIT } from '../http.ts'
@@ -9,6 +10,8 @@ import { officeFor } from '../office/store.ts'
 import { getProject } from '../projects/store.ts'
 import { renderAcceptClosed, renderAcceptPage, type AcceptPage, type Standing } from './accept-page.ts'
 import { jobAgain } from './hold.ts'
+import { clientRoom, clientScreens, mayTurn, modelForClient } from './client-room.ts'
+import { renderQuoteRoom, QUOTE_ROOM_POLICY } from './quote-room-page.ts'
 import { fileNameFor, sheetFor } from './quote-email.ts'
 import { quotePdf } from './quote-pdf.ts'
 import { sendPicture } from './picture-routes.ts'
@@ -51,7 +54,7 @@ export async function standingOf(q: Queryable, quote: Quote, today: string, lock
   return validUntil(quote, today) < today ? 'lapsed' : 'open'
 }
 
-export function registerAcceptRoutes(app: FastifyInstance, db: Db, { onChange, now = () => new Date(), logo }: { onChange?: () => void; now?: () => Date; logo?: () => Promise<{ data: Buffer; type: string } | undefined> } = {}) {
+export function registerAcceptRoutes(app: FastifyInstance, db: Db, { files, onChange, now = () => new Date(), logo }: { files?: DocumentFiles; onChange?: () => void; now?: () => Date; logo?: () => Promise<{ data: Buffer; type: string } | undefined> } = {}) {
   const noStore = (reply: FastifyReply) => reply.header('cache-control', 'no-store').header('x-robots-tag', 'noindex')
   const html = (reply: FastifyReply, body: string, code = 200) => noStore(reply).code(code).type('text/html').send(body)
 
@@ -66,7 +69,7 @@ export function registerAcceptRoutes(app: FastifyInstance, db: Db, { onChange, n
   async function show(req: Req, reply: FastifyReply, quote: Quote, extra: Pick<AcceptPage, 'typed' | 'wrong' | 'asking'> = {}, code = 200) {
     const today = irishToday(now())
     const [sheet, standing, office] = await Promise.all([sheetFor(db.reads, quote, today), standingOf(db.reads, quote, today), officeFor(db.reads)])
-    return html(reply, renderAcceptPage({ sheet, standing, base: `/q/${req.params.token}`, office, ...extra }, validUntil(quote, today)), code)
+    return html(reply, renderAcceptPage({ sheet, standing, base: `/q/${req.params.token}`, office, turns: mayTurn(sheet, standing), ...extra }, validUntil(quote, today)), code)
   }
 
   app.get('/q/:token', async (req: Req, reply) => {
@@ -100,6 +103,39 @@ export function registerAcceptRoutes(app: FastifyInstance, db: Db, { onChange, n
     const picture = 'quote' in found && found.quote.status !== 'draft' ? (await sheetFor(db.reads, found.quote, irishToday(now()))).picture : undefined
     if (!picture) return noStore(reply).code(404).type('text/plain').send('There is no picture here.')
     return sendPicture(reply, picture).header('x-robots-tag', 'noindex')
+  })
+
+  /** What of the picture they may turn (ADR 0336): asked each time, so it stops the moment the office, the venue or the quote says so. */
+  const turned = async (req: Req) => {
+    const found = await opened(req)
+    if (!('quote' in found)) return undefined
+    const today = irishToday(now())
+    const [sheet, standing] = await Promise.all([sheetFor(db.reads, found.quote, today), standingOf(db.reads, found.quote, today)])
+    return mayTurn(sheet, standing) ? { sheet, picture: found.quote.picture! } : undefined
+  }
+
+  app.get('/q/:token/3d', async (req: Req, reply) => {
+    const on = await turned(req)
+    // Nothing to turn any more: their quote says how it stands.
+    if (!on) return noStore(reply).redirect(`/q/${encodeURIComponent(req.params.token)}`, 303)
+    noStore(reply).header('content-security-policy', QUOTE_ROOM_POLICY)
+    return reply.type('text/html').send(renderQuoteRoom(on.sheet, on.picture, `/q/${encodeURIComponent(req.params.token)}`))
+  })
+
+  app.get('/q/:token/3d/drawing', async (req: Req, reply) => {
+    const on = await turned(req)
+    noStore(reply)
+    if (!on) return reply.code(404).send({ error: "This isn't shown in 3D any more. The quote has its picture." })
+    const room = await clientRoom(db.reads, files, on.picture)
+    return reply.send({ screens: clientScreens(on.picture, on.sheet.job.name, !!room), room: room?.drawing ?? null, model: !!room?.model })
+  })
+
+  app.get('/q/:token/3d/model', async (req: Req, reply) => {
+    const on = await turned(req)
+    noStore(reply)
+    const room = on && (await clientRoom(db.reads, files, on.picture))
+    if (!room?.model) return reply.code(404).send({ error: "This isn't shown in 3D any more. The quote has its picture." })
+    return reply.type('model/gltf-binary').send(modelForClient(room.model))
   })
 
   app.post<{ Params: { token: string }; Body: URLSearchParams }>('/q/:token', { config: { rateLimit: SIGN_IN_LIMIT } }, async (req, reply) => {

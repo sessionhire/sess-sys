@@ -1981,6 +1981,8 @@ dialog.whole-screen { overflow: hidden; cursor: auto; }
 .quote-picture-ask { display: grid; gap: var(--ds-space-2); justify-items: start; }
 .quote-picture-ask > .quote-picture { justify-self: stretch; }
 .quote-picture-ask .hint { margin: 0; }
+.quote-turns { display: grid; gap: var(--ds-space-2); justify-self: stretch; }
+.quote-turns .hint { margin: 0; }
 @media (min-width: 900px) {
   .in-room { grid-template-columns: minmax(0, 1fr) 20rem; }
   .in-room-scene { position: sticky; top: calc(var(--ds-space-16) + var(--ds-space-2)); }

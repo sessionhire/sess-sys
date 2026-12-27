@@ -107,11 +107,11 @@ ${STATUS_BAR}
 </html>`
 }
 
-const VENUE_PAGE_CSS = `
+/** What a 3D view on a page of the server's needs, on this one and on a client's (finance/quote-room-page.ts). */
+export const STAGE_CSS = `
 main.venue-page{max-width:880px}
 .venue-page h3{margin:0;font-size:1rem}
 .venue-page [hidden]{display:none}
-.venue-page #plan>button{justify-self:start}
 .looks{display:flex;flex-wrap:wrap;gap:8px}
 .looks button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--panel)}
 .scene{position:relative;height:clamp(260px,50vh,560px);border-radius:8px;background:var(--bg);overflow:hidden;cursor:grab}
@@ -140,6 +140,10 @@ main.venue-page{max-width:880px}
 .venue-tools-layers label{display:flex;align-items:center;gap:8px;min-height:44px}
 .venue-tools-layers input{width:auto;min-height:0}
 .venue-length{position:absolute;inset:0 auto auto 0;padding:0 8px;border-radius:4px;background:var(--ink);color:var(--panel);font-size:.8125rem;font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
+`
+
+const VENUE_PAGE_CSS = `${STAGE_CSS}
+.venue-page #plan>button{justify-self:start}
 #marks .call ul,#layout .call ul{gap:8px;overflow-wrap:anywhere}
 #marks .check{color:var(--warn)}
 @media print{#plan{display:none}}

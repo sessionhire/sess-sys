@@ -839,13 +839,13 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   registerMailboxRoutes(app, { mailbox, google, secret: calendar?.clientSecret })
   registerQuoteEmailRoutes(app, { db, mailbox, onChange: () => void poke(), logo: () => readLogo(db.reads, documents), ...(options.mx ? { mx: options.mx } : {}), ...(options.recheckMs !== undefined ? { recheckMs: options.recheckMs } : {}) })
   // A picture of a quote's LED screens in the venue's plan (ADR 0326).
-  registerQuotePictureRoutes(app, { db, onChange: changed })
+  registerQuotePictureRoutes(app, { db, files: documents, onChange: changed })
   // What comes back to each quote's email in its first week (ADR 0172): bounces, delays and the client's replies.
   app.decorate('quoteWatch', new QuoteWatch(db, mailbox, () => void poke(), app.log))
   // What comes back from WhatsApp (ADR 0125, part 3): receipts, and Yes and No pressed on an offer.
   registerWhatsAppRoutes(app, { whatsapp, answers: new WhatsAppAnswers(db, whatsapp, { onChange: changed, log: app.log }) })
   // The client accepts a quote on its own link (ADR 0121), while the office has it on.
-  registerAcceptRoutes(app, db, { onChange: () => void poke(), logo: () => readLogo(db.reads, documents) })
+  registerAcceptRoutes(app, db, { files: documents, onChange: () => void poke(), logo: () => readLogo(db.reads, documents) })
   // What each product has earned from hire (ADR 0249), for whoever sees money.
   registerEarningsRoutes(app, { db })
   registerHiredInRoutes(app, { db })
