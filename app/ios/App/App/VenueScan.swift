@@ -111,7 +111,8 @@ class VenueScanPlugin: CAPPlugin, CAPBridgedPlugin {
 class VenueScanScreen: UIViewController {
     fileprivate let done: (Data?, Int) -> Void
     fileprivate let said = UILabel()
-    fileprivate let next = UIButton(type: .system)
+    // Not "next": every view controller has one already.
+    fileprivate let onward = UIButton(type: .system)
     fileprivate let other = UIButton(type: .system)
     private let cancel = UIButton(type: .system)
     private var over = false
@@ -132,14 +133,14 @@ class VenueScanScreen: UIViewController {
         said.font = .preferredFont(forTextStyle: .body)
         said.adjustsFontForContentSizeCategory = true
         said.textColor = .white
-        dress(next, filled: true)
+        dress(onward, filled: true)
         dress(other, filled: false)
         dress(cancel, filled: false)
         cancel.setTitle("Cancel", for: .normal)
         cancel.addTarget(self, action: #selector(leave), for: .touchUpInside)
         other.isHidden = true
 
-        let foot = UIStackView(arrangedSubviews: [said, next, other])
+        let foot = UIStackView(arrangedSubviews: [said, onward, other])
         foot.axis = .vertical
         foot.spacing = 12
         foot.isLayoutMarginsRelativeArrangement = true
@@ -232,7 +233,7 @@ class VenueRoomsScreen: VenueScanScreen, RoomCaptureViewDelegate, RoomCaptureSes
         capture.delegate = self
         self.capture = capture
         show(capture)
-        next.addTarget(self, action: #selector(goOn), for: .touchUpInside)
+        onward.addTarget(self, action: #selector(goOn), for: .touchUpInside)
         other.addTarget(self, action: #selector(another), for: .touchUpInside)
         say()
     }
@@ -264,18 +265,18 @@ class VenueRoomsScreen: VenueScanScreen, RoomCaptureViewDelegate, RoomCaptureSes
 
     private func say() {
         let n = rooms.count
-        next.isEnabled = step == .scanning || step == .shown
+        onward.isEnabled = step == .scanning || step == .shown
         other.isHidden = true
         switch step {
         case .scanning:
             said.text = n == 0 ? "Walk round the room, pointing at where the walls meet the floor and the ceiling." : "Room \(n + 1). Walk round it the same way."
-            next.setTitle("Finish this room", for: .normal)
+            onward.setTitle("Finish this room", for: .normal)
         case .reading:
             said.text = "Making the room…"
-            next.setTitle("Finish this room", for: .normal)
+            onward.setTitle("Finish this room", for: .normal)
         case .shown:
             said.text = n == 0 ? "No walls were found. Try again, more slowly, with the lights on." : n == 1 ? "1 room scanned." : "\(n) rooms scanned."
-            next.setTitle(n == 0 ? "Try again" : n == 1 ? "Use this scan" : "Use these \(n) rooms", for: .normal)
+            onward.setTitle(n == 0 ? "Try again" : n == 1 ? "Use this scan" : "Use these \(n) rooms", for: .normal)
             if n > 0, #available(iOS 17.0, *) {
                 other.isHidden = false
                 other.setTitle("Scan the next room", for: .normal)
@@ -394,8 +395,8 @@ class VenueShapeScreen: VenueScanScreen, ARSessionDelegate {
         camera.session.delegate = self
         show(camera)
         said.text = Self.walk
-        next.setTitle("Finish", for: .normal)
-        next.addTarget(self, action: #selector(finished), for: .touchUpInside)
+        onward.setTitle("Finish", for: .normal)
+        onward.addTarget(self, action: #selector(finished), for: .touchUpInside)
         let how = ARWorldTrackingConfiguration()
         // Named parts (walls, floor, seats) where the phone can tell, which become layers.
         how.sceneReconstruction = ARWorldTrackingConfiguration.supportsSceneReconstruction(.meshWithClassification) ? .meshWithClassification : .mesh
@@ -419,7 +420,7 @@ class VenueShapeScreen: VenueScanScreen, ARSessionDelegate {
         case .notAvailable, .limited: words = "Hold still a moment…"
         case .normal: words = Self.walk
         }
-        DispatchQueue.main.async { if self.next.isEnabled { self.said.text = words } }
+        DispatchQueue.main.async { if self.onward.isEnabled { self.said.text = words } }
     }
 
     @objc private func finished() {
@@ -428,7 +429,7 @@ class VenueShapeScreen: VenueScanScreen, ARSessionDelegate {
             said.text = "Nothing's been caught yet. \(Self.walk)"
             return
         }
-        next.isEnabled = false
+        onward.isEnabled = false
         said.text = "Putting it together…"
         camera.session.pause()
         DispatchQueue.global(qos: .userInitiated).async {
