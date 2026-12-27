@@ -162,6 +162,10 @@ test("a venue's floor plan is seen in 3D on its page, and saved for the other ap
   await docs.getByRole('button', { name: 'Close' }).click()
 
   await docs.getByRole('button', { name: 'Add a file' }).click()
+  // The second is another room, so it's named first.
+  const second = page.getByRole('form', { name: `Add a file for ${NAME}` })
+  await second.getByLabel('What is it').selectOption('plan-3d')
+  await second.getByLabel('Which room or level').fill('Annex')
   const form = await add(page, { name: 'hall.dwg', mimeType: 'application/octet-stream', buffer: Buffer.from('AC1032') })
   await expect(form.getByLabel('Crew can see it')).toBeChecked()
   await expect(form.getByText('rigging points and their load limits, power, doors and the load-in')).toBeVisible()
@@ -350,12 +354,16 @@ test("a venue's DWG is added as it was sent, and what reads it comes only then",
   await add(page, { name: 'hall.dxf', mimeType: 'application/dxf', buffer: DXF })
   await expect(docs.locator('.row.doc', { hasText: '3D plan' })).toHaveCount(1)
   expect(reader).toEqual([])
+  // The second is another room, so it's named first.
+  const second = page.getByRole('form', { name: `Add a file for ${NAME}` })
+  await second.getByLabel('What is it').selectOption('plan-3d')
+  await second.getByLabel('Which room or level').fill('Annex')
   const form = await add(page, { name: 'hall.dwg', mimeType: 'application/octet-stream', buffer: readFileSync(new URL('./fixtures/saved-by-autocad.dwg', import.meta.url)) })
   await expect(docs.locator('.row.doc', { hasText: '3D plan' })).toHaveCount(2)
   await expect(form.getByRole('alert')).toHaveCount(0)
   expect(reader).toHaveLength(1)
   await docs.getByRole('button', { name: 'Close' }).click()
-  await docs.getByRole('button', { name: `See ${NAME}'s 3D plan` }).last().click()
+  await docs.getByRole('button', { name: `See ${NAME}'s Annex` }).click()
   await expect(docs.getByRole('img', { name: new RegExp(`^${NAME} in 3D: `) }).locator('canvas')).toBeVisible()
   expect(wrong).toEqual([])
 })
