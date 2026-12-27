@@ -92,7 +92,7 @@ export function Fold({
       {kept && (
         // Its name and its way out head the form (Colly, 27 December 2026): Close under the form's own button, on a line of its own
         // above the next panel's, read as belonging to neither.
-        <div className="fold" ref={box} hidden={!open} role="group" aria-label={label}>
+        <div className="fold" ref={box} hidden={!open}>
           <div className="fold-head">
             <b>{label}</b>
             <button

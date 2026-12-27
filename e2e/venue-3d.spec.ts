@@ -200,21 +200,27 @@ test("a venue's floor plan is seen in 3D on its page, and saved for the other ap
   await expect(scene).toHaveCount(0)
 })
 
-test("a job shows its venue's 3D plan, and leads to adding one", async ({ browser }) => {
+test("a job shows its venue's 3D plan, and leads to adding one", async ({ browser, request }) => {
   // Proves: a job at a venue with no 3D plan offers one, which opens the venue's own form on 3D plan, once; a drawing picked on the job is refused by saying where it goes; once added, the job shows it in 3D with no way to change it there; Close is at the head of the form it closes.
   const page = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage()
   await page.goto('/#jobs/venues')
   await expect(page.getByRole('status')).toHaveText('Up to date')
   await page.getByRole('link', { name: new RegExp(`^${NAME}`) }).click()
-  await page.getByRole('tab', { name: 'Jobs here' }).click()
-  await page.getByRole('region', { name: 'Jobs here' }).locator('a.job-row').first().click()
-  await expect(page).toHaveURL(/#jobs\/[^/]+/)
-  const job = new URL(page.url()).hash.split('/')[1]!
+  await expect(page).toHaveURL(/#jobs\/venues\/[^/]+/)
+  const venueId = new URL(page.url()).hash.split('/')[2]!
+  const job = `pack-${Date.now().toString(36)}`
+  const day = new Date(Date.now() + 20 * 86_400_000).toISOString().slice(0, 10)
+  const made = [
+    ['project.create', { id: job, name: 'Launch night', clientId: null, venueId, status: 'confirmed', notes: '' }],
+    ['phase.add', { id: `${job}-show`, projectId: job, name: 'Show', start: day, end: day, venueId: null, notes: '' }],
+  ] as const
+  const res = await request.post('/api/sync/push', { data: { clientId: job, mutations: made.map(([name, args], i) => ({ id: `${job}-${i}`, name, args, createdAt: new Date().toISOString() })) } })
+  expect(((await res.json()) as { results: { status: string }[] }).results.map((r) => r.status)).toEqual(['applied', 'applied'])
   await page.goto(`/#jobs/${job}/pack`)
   const docs = page.getByRole('region', { name: 'Documents' })
 
   await docs.getByRole('button', { name: 'Add a file' }).click()
-  const panel = docs.getByRole('group', { name: 'Add a file' })
+  const panel = docs.locator('.fold', { has: page.getByLabel('What is it') })
   const [close, kind] = [(await panel.getByRole('button', { name: 'Close' }).boundingBox())!, (await panel.getByLabel('What is it').boundingBox())!]
   expect(close.y + close.height).toBeLessThanOrEqual(kind.y)
   await panel.getByLabel('The file').setInputFiles({ name: 'hall.dxf', mimeType: 'application/dxf', buffer: DXF })

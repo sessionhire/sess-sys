@@ -152,6 +152,8 @@ for (const at of [
       await sheet.getByRole('button', { name: 'Open full screen' }).click()
       const whole = page.getByRole('dialog', { name: `1 LED screen in ${NAME}` })
       await expect(whole.getByText('It fits, going by the plan.')).toBeVisible()
+      // It slides up: dragged before it's there, the finger is on something else.
+      await whole.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)))
       await shot(page, `${at.name}-whole`)
       await swipe(page, drawn, [0.5, 0.5], [0.65, 0.5])
       await whole.getByRole('button', { name: 'Close' }).click()

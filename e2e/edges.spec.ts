@@ -137,6 +137,8 @@ test("the skills on offer open above the box when it's low on a phone, clear of 
   const tabsTop = (await page.getByRole('navigation', { name: 'Areas' }).boundingBox())!.y
   const at = (await skills.boundingBox())!
   await form.evaluate((el, by) => (el.style.marginTop = `${by}px`), Math.max(0, tabsTop - 12 - (at.y + at.height)))
+  // Already lower than that, the page is scrolled up to it instead.
+  await page.evaluate((by) => scrollBy(0, by), Math.max(0, at.y + at.height - (tabsTop - 12)))
   await skills.focus()
   await skills.pressSequentially('a')
   const list = form.getByRole('listbox', { name: 'In use' })
