@@ -137,6 +137,15 @@ main.venue-page{max-width:880px}
 .whole-screen .whole-holder{position:relative;inset:auto;flex:1;min-height:0;background:var(--bg);touch-action:none}
 .whole-foot{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px max(12px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));border-top:1px solid var(--line)}
 .whole-foot p{flex:1 1 16rem;margin:0}
+.whole-foot:has(>.whole-part){align-items:start;gap:12px}
+.whole-foot:has(>.whole-part)>p{flex-basis:100%}
+.whole-part{flex:1 1 18rem;min-width:0;display:grid;gap:4px}
+.whole-part-word{font-size:.8125rem;font-weight:700;color:var(--muted)}
+.whole-looks{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px;padding:4px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}
+.whole-looks button{min-height:44px;min-width:0;padding:0 4px;border:0;border-radius:8px;background:transparent;color:var(--muted);line-height:1.2;white-space:normal;overflow-wrap:anywhere}
+.whole-looks button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.whole-part .venue-tools-bar button{flex:1 1 0;min-width:min-content;padding-inline:8px}
+.whole-part .venue-tools-bar .venue-tools-clear{flex-basis:100%}
 .look-round .whole-holder canvas{display:block;width:100%;height:100%}
 .venue-pins{position:absolute;inset:0;overflow:hidden;pointer-events:none}
 .venue-pin{position:absolute;inset:0 auto auto 0;max-width:12ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 4px;border:1px solid var(--ink);border-radius:4px;background:var(--panel);color:var(--ink);font-size:.8125rem;font-weight:700;line-height:1.4}
@@ -145,7 +154,6 @@ main.venue-page{max-width:880px}
 .venue-tools-bar,.venue-tools-ways{display:flex;flex-wrap:wrap;gap:8px}
 .venue-tools button[aria-pressed=true],.venue-tools button[aria-expanded=true]{background:var(--ink);border-color:var(--ink);color:var(--panel)}
 .scene :is(.venue-tools-said,.venue-tools-cut,.venue-tools-layers){padding:8px;border-radius:8px;background:var(--panel)}
-.whole-foot>.venue-tools{flex:1 1 100%}
 .venue-tools-said{margin:0}
 .venue-tools-cut,.venue-tools-slide{display:grid;gap:8px;font-variant-numeric:tabular-nums}
 .venue-tools-slide input{width:100%}

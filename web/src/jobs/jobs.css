@@ -1932,7 +1932,6 @@ dialog.screen-sheet .screen-answer > h3 { margin: 0; font-size: var(--text-pill)
 .venue-tools-bar, .venue-tools-ways { display: flex; flex-wrap: wrap; gap: var(--ds-space-2); }
 .venue-tools button[aria-pressed='true'], .venue-tools button[aria-expanded='true'] { background: var(--ink); border-color: var(--ink); color: var(--panel); }
 .venue-3d-scene :is(.venue-tools-said, .venue-tools-cut, .venue-tools-layers) { padding: var(--ds-space-2); border-radius: var(--radius-control); background: var(--panel); }
-.whole-foot > .venue-tools { flex: 1 1 100%; }
 .venue-tools-said { margin: 0; }
 .venue-tools-cut { display: grid; gap: var(--ds-space-2); }
 .venue-tools-slide { display: grid; gap: var(--ds-space-1); font-variant-numeric: tabular-nums; }
@@ -1950,6 +1949,18 @@ dialog.whole-screen { overflow: hidden; cursor: auto; }
 .whole-screen .whole-holder { position: relative; inset: auto; flex: 1; min-height: 0; background: var(--bg); touch-action: none; }
 .whole-foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-space-2); padding: var(--ds-space-2) var(--ds-space-3); padding-bottom: max(var(--ds-space-2), env(safe-area-inset-bottom)); border-top: 1px solid var(--line); }
 .whole-foot > p { flex: 1 1 16rem; margin: 0; }
+/* What's under it, in two parts that look their part (design review, 27 December 2026): where it's looked from is one choice, in one
+   track of equal parts; the tools are each their own, a third of the row each. One over the other on a phone held upright, side by
+   side on its side. */
+.whole-foot:has(> .whole-part) { align-items: start; gap: var(--ds-space-3); }
+.whole-foot:has(> .whole-part) > p { flex-basis: 100%; }
+.whole-part { flex: 1 1 18rem; min-width: 0; display: grid; gap: var(--ds-space-1); }
+.app .whole-part-word { font-size: var(--text-pill); font-weight: 700; color: var(--muted); }
+.whole-looks { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: var(--ds-space-1); padding: var(--ds-space-1); border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--bg); }
+.app .whole-looks button { min-height: 44px; min-width: 0; padding: 0 var(--ds-space-1); border: 0; border-radius: var(--radius-control); background-color: transparent; color: var(--muted); line-height: 1.2; white-space: normal; overflow-wrap: anywhere; }
+.app .whole-looks button[aria-pressed='true'] { background-color: var(--ink); color: var(--bg); }
+.app .whole-part .venue-tools-bar button { flex: 1 1 0; min-width: min-content; padding-inline: var(--ds-space-2); }
+.app .whole-part .venue-tools-bar .venue-tools-clear { flex-basis: 100%; }
 
 /* A scan made with this phone, and which way of getting a venue is right (ADR 0337; PhoneScan.tsx). */
 .phone-scan, .phone-scan-kept, .which-way, .which-way-best { display: grid; gap: var(--ds-space-2); justify-items: start; }

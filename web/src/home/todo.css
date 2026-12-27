@@ -57,7 +57,6 @@
   .todo-page label.todo-who:hover { border-color: var(--line); background: var(--ds-wash-hover); }
 }
 .todo-page .todo-take { white-space: nowrap; }
-.more-open.more-icon { min-width: 44px; padding: 0; justify-content: center; border-color: transparent; background-color: transparent; color: var(--muted); }
 /* A phone: the face alone, so the words of the task have the row. */
 @media (max-width: 599px) {
   .todo-page .todo-who { padding-inline: var(--ds-space-1); }

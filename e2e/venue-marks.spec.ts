@@ -40,8 +40,7 @@ async function openPlan(page: Page) {
   await form.getByLabel('What is it').selectOption('plan-3d')
   await form.getByLabel('The file').setInputFiles(file(hall()))
   await form.getByRole('button', { name: 'Add file' }).click()
-  await expect(form.getByText('Added 3D plan.')).toBeVisible()
-  await docs.getByRole('button', { name: 'Close' }).click()
+  await expect(docs.getByText('Added 3D plan.')).toBeVisible()
   await docs.getByRole('button', { name: `See ${NAME}'s 3D plan` }).click()
   const scene = docs.getByRole('img', { name: new RegExp(`^${NAME} in 3D`) })
   await expect(scene.locator('canvas')).toBeVisible()
@@ -165,7 +164,7 @@ for (const [device, viewport] of [['phone', { width: 390, height: 844 }], ['desk
     await form.getByRole('button', { name: 'Cancel' }).click()
 
     // Read with the plan closed and no signal.
-    await docs.getByRole('button', { name: `Close ${NAME}'s 3D plan` }).click()
+    await docs.getByRole('button', { name: `Hide ${NAME}'s 3D plan` }).click()
     await context.setOffline(true)
     await docs.getByRole('button', { name: 'Marked on it: 2 rigging points, 1 power supply, 1 door, 1 load-in route' }).click()
     await expect(docs.getByText('63 A three-phase')).toBeVisible()
@@ -175,7 +174,8 @@ for (const [device, viewport] of [['phone', { width: 390, height: 844 }], ['desk
     await context.setOffline(false)
 
     // Another drawing of the hall takes its place: the marks stay, to be checked.
-    await docs.getByRole('button', { name: `Change ${NAME}'s 3D plan` }).click()
+    await docs.getByRole('button', { name: `More for ${NAME}'s 3D plan` }).click()
+    await docs.getByRole('menuitem', { name: 'Change' }).click()
     const change = docs.getByRole('form', { name: 'Change 3D plan' })
     await change.getByLabel('A new file').setInputFiles(file(hall(2_000)))
     // Opened before this device hears of the new file, it stays open as it does.
@@ -199,7 +199,8 @@ for (const [device, viewport] of [['phone', { width: 390, height: 844 }], ['desk
     await marked.getByRole('button', { name: 'Remove D1' }).click()
     await marked.getByRole('button', { name: 'Remove it' }).click()
     await expect(marked.getByRole('listitem')).toHaveCount(4)
-    await docs.getByRole('button', { name: `Remove ${NAME}'s 3D plan` }).click()
+    await docs.getByRole('button', { name: `More for ${NAME}'s 3D plan` }).click()
+    await docs.getByRole('menuitem', { name: 'Remove' }).click()
     await expect(docs.getByText('Its file is deleted too, and so is what\'s marked on it: 2 rigging points, 1 power supply, 1 load-in route.')).toBeVisible()
     await context.close()
   })

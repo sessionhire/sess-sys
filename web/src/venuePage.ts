@@ -83,8 +83,10 @@ async function show() {
     looks.append(b)
     return [look, b] as const
   })
-  const from = (look: Look) => {
+  const from = (look: Look | undefined) => {
     for (const [l, b] of buttons) b.setAttribute('aria-pressed', String(l === look))
+    // Turned by hand: none of them is it any more.
+    if (!look) return
     stage.look(look)
   }
   if (got.layout.length) stage.stand(new THREE.Group().add(...got.layout.map((i) => drawLaidOut(i))))

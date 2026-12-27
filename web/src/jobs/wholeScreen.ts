@@ -46,16 +46,30 @@ export function wholeScreen(
   bar.append(make('span', '', title), close)
   const foot = make('div', 'whole-foot')
   const say = make('p', 'hint small')
-  const group = make('div', 'filters looks')
+  // Two kinds of button were drawn alike, in rows that broke where their words did, so nothing said which went together (design
+  // review, 27 December 2026). Each kind has its heading, and looks its part: where it's looked from is one choice, in one track.
+  const part = (heading: string, of: HTMLElement) => {
+    const made = make('div', 'whole-part')
+    const words = make('span', 'whole-part-word', heading)
+    // The group under it has that name, or a better one.
+    words.setAttribute('aria-hidden', 'true')
+    made.append(words, of)
+    foot.append(made)
+  }
+  const group = make('div', 'whole-looks')
   group.setAttribute('role', 'group')
-  group.setAttribute('aria-label', 'Look at it')
+  group.setAttribute('aria-label', 'Look from')
   const buttons = looks.map(([key, words]) => {
-    const b = make('button', '', words)
+    // Under "Look from", "From the audience" is "Audience", so the track is one line on a small phone. Its whole name is still its name.
+    const short = words.replace(/^(From|At) (the |an |a )?/, '')
+    const b = make('button', '', short.charAt(0).toUpperCase() + short.slice(1))
+    b.setAttribute('aria-label', words)
     b.addEventListener('click', () => onLook(key))
     group.append(b)
     return [key, b] as const
   })
-  foot.append(say, group)
+  foot.append(say)
+  part('Look from', group)
   dialog.append(bar, foot)
 
   const opener = make('button', 'whole-open', 'Open full screen')
@@ -93,7 +107,7 @@ export function wholeScreen(
   return {
     holder,
     live: () => !finger || dialog.open,
-    tools: (tools) => (finger ? foot : el).append(tools),
+    tools: (tools) => (finger ? part('Tools', tools) : el.append(tools)),
     set(to) {
       if (to.label !== undefined) holder.setAttribute('aria-label', to.label)
       if (to.say !== undefined) say.textContent = to.say

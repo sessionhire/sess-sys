@@ -60,9 +60,9 @@ test("a venue opens on its own page, with its documents and its jobs, and keeps 
   await expect(form.getByRole('alert')).toHaveText(/^That link doesn't look right/)
   await form.getByLabel('Link').fill('https://example.com/made-up/northbank-rigging.pdf')
   await form.getByRole('button', { name: 'Add link' }).click()
-  await expect(form.getByText('Added Rigging plot.')).toBeVisible()
+  await expect(docs.getByText('Added Rigging plot.')).toBeVisible()
   await expect(docs.locator('.row.doc', { hasText: 'Rigging plot' })).toContainText('Rigging · link to example.com')
-  await docs.getByRole('button', { name: 'Close' }).click()
+  await expect(form).toBeHidden()
 
   // A file, as a phone picks it, from its own button: a file is never a folder.
   await docs.getByRole('button', { name: 'Add a file' }).click()
@@ -72,11 +72,10 @@ test("a venue opens on its own page, with its documents and its jobs, and keeps 
   await fileForm.getByLabel('What is it').selectOption('health-safety')
   await fileForm.getByLabel('The file').setInputFiles({ name: 'H&S.pdf', mimeType: 'application/pdf', buffer: PDF })
   await fileForm.getByRole('button', { name: 'Add file' }).click()
-  await expect(fileForm.getByText('Added Health and safety pack.')).toBeVisible()
+  await expect(docs.getByText('Added Health and safety pack.')).toBeVisible()
   const pack = docs.locator('.row.doc', { hasText: 'Health and safety pack' })
   await expect(pack).toContainText('Health and safety · PDF, 1 KB')
   await expect(office.getByRole('status')).toHaveText('Up to date')
-  await docs.getByRole('button', { name: 'Close' }).click()
   await office.evaluate(() => scrollTo(0, 0))
   await office.screenshot(shot('venue-page'))
 
@@ -92,7 +91,8 @@ test("a venue opens on its own page, with its documents and its jobs, and keeps 
   await viewer.getByRole('button', { name: 'Close' }).click()
   await expect(viewer).toHaveCount(0)
 
-  await spec.getByRole('button', { name: "Remove Northbank Conference Centre's tech spec" }).click()
+  await spec.getByRole('button', { name: "More for Northbank Conference Centre's tech spec" }).click()
+  await spec.getByRole('menuitem', { name: 'Remove' }).click()
   await spec.getByRole('button', { name: 'Remove it' }).click()
   await expect(docs.locator('.row.doc', { hasText: 'Tech spec' })).toHaveCount(0)
 
@@ -122,7 +122,8 @@ test('a client opens on its own page, with its contacts, its documents and its j
   await form.getByLabel('What is it').selectOption('brief')
   await form.getByLabel('Link').fill('https://example.com/made-up/brightwater-summit-brief')
   await form.getByRole('button', { name: 'Add link' }).click()
-  await expect(docs.locator('.row.doc', { hasText: 'Brief' })).toContainText('Brief · link to example.com')
+  await expect(docs.locator('.row.doc', { hasText: 'Brief' })).toContainText('link to example.com')
+  await docs.getByRole('button', { name: 'Add a link' }).click()
   // A Google Drive folder's link says what it is: kept as a shared folder, and named as Drive's on its line.
   await form.getByLabel('Link').fill('https://drive.google.com/drive/folders/made-up-brightwater')
   await expect(form.getByLabel('What is it')).toHaveValue('folder')
