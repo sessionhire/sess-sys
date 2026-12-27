@@ -10,6 +10,7 @@ import { drawLaidOut } from '../venue/layout'
 import { mvrOf, objectsIn } from '../venue/mvr'
 import type { VenueDef } from '../venue/types'
 import { measureRoom } from './measureRoom.ts'
+import { LayoutChecks } from './LayoutChecks.tsx'
 import { PlanSize } from './PlanSize.tsx'
 import { VenueLayout, type JobLayout, type LayoutDraft } from './VenueLayout.tsx'
 import { VenueMarks, type MarkDraft } from './VenueMarks.tsx'
@@ -41,7 +42,7 @@ export default function Venue3D({ file, updated, name, planId, marks, sights, ma
   const [scan, setScan] = useState<SeenScan>()
   const [pin, setPin] = useState<SightPin>()
   const [def, setDef] = useState<VenueDef>()
-  const [look, setLook] = useState<Look>('angle')
+  const [look, setLook] = useState<Look | 'seat'>('angle')
   const [drawn, setDrawn] = useState<THREE.Group>()
   const [wrong, setWrong] = useState<string>()
   const [length, setLength] = useState<number | null>(null)
@@ -108,7 +109,12 @@ export default function Venue3D({ file, updated, name, planId, marks, sights, ma
   }, [drawn, lookOnly, name])
 
   // One of the looks.
-  useEffect(() => stage.current?.look(look), [look, drawn, lookOnly, name])
+  useEffect(() => (look === 'seat' ? undefined : stage.current?.look(look)), [look, drawn, lookOnly, name])
+  const sit = (from: [number, number, number], at: [number, number, number]) => {
+    setLook('seat')
+    stage.current?.standAt(from, at)
+    if (box.current) glideTo(box.current, { block: 'nearest' })
+  }
 
   // What the job has in it, with the one being put in as it stands now.
   const standing = useMemo(() => {
@@ -227,6 +233,7 @@ export default function Venue3D({ file, updated, name, planId, marks, sights, ma
       </div>
       <div className="venue-3d" hidden={!!pin}>
       {layout && <VenueLayout layout={layout} planId={planId} settings={def} marks={marks} tapped={tapped} under={under} onDraft={setPutting} />}
+      {layout && !putting && <LayoutChecks settings={def} marks={marks} items={layout.items} onSit={sit} />}
       {layout && marks.length > 0 && <h3>Marked on the building</h3>}
       {!(layout && !marks.length) && <VenueMarks planId={planId} settings={def} marks={marks} mayMark={mayMark} tapped={tapped} onDraft={setDraft} />}
       </div>

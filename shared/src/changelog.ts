@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.420.0',
+    date: '2026-12-27',
+    title: "A job's layout says what's too heavy, too far, too big or out of sight",
+    what: "Under a job's layout in its venue there's now Checks on this layout. It says how much lands on each rigging point against the limit you typed for it, with any that are over at the top. It says about how much cable each thing needs from the nearest power and from the control position, what won't fit through a measured door, and how well each block of seats sees the screens. You can also look from the back row or the front row, as someone sitting there would. It changes as you change the layout and works with no signal. It's there to find a problem early: a rigger still has to check every load, and a point with no limit or something with no weight is always said, never guessed.",
+    prs: [700],
+    adrs: [338],
+  },
+  {
     version: '1.419.0',
     date: '2026-12-27',
     title: 'Scan a venue with your iPhone, and keep what it looks like',

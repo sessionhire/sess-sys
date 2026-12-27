@@ -22,6 +22,9 @@ export const LOOKS: readonly (readonly [Look, string])[] = [
   ['audience', 'From the audience'],
 ]
 
+/** A look of nobody's name: from wherever `standAt` was told. */
+const SEAT = 'seat'
+
 const metres = (n: number) => `${n >= 10 ? Math.round(n) : Math.round(n * 10) / 10} m`
 
 /** "40 m wide, 24 m deep, 4 m high". */
@@ -78,6 +81,8 @@ export interface Stage {
   asItLooks: (scan: DrawnSplat | undefined, both?: boolean) => void
   /** From one of the three sides, far enough back for all of it. */
   look: (from: string) => void
+  /** As someone there would see it (ADR 0338), until another look is picked. */
+  standAt: (from: readonly [number, number, number], at: readonly [number, number, number]) => void
   /** Run after each drawing, for what is laid over it. */
   after?: (() => void) | undefined
   close: () => void
@@ -126,6 +131,7 @@ export function stageIn(el: HTMLElement, drawn: THREE.Object3D, title: string, o
   // Between the page and the whole screen its shape changes, so a look nobody has moved from is taken again to fit.
   let last: string | undefined
   let refit = false
+  let seat: { from: THREE.Vector3; at: THREE.Vector3 } | undefined
   controls.addEventListener('start', () => (last = undefined))
   const turn = () => {
     hold()
@@ -203,10 +209,14 @@ export function stageIn(el: HTMLElement, drawn: THREE.Object3D, title: string, o
       renderer.shadowMap.needsUpdate = true
       render()
     },
+    standAt(from, at) {
+      seat = { from: new THREE.Vector3(...from), at: new THREE.Vector3(...at) }
+      stage.look(SEAT)
+    },
     look(side) {
       last = side
       whole.set({ look: side })
-      const eye = own?.eye(side)
+      const eye = side === SEAT ? seat : own?.eye(side)
       // Wider from where someone stands, as they'd see it, and as wide across on a phone held upright.
       const shape = holder.clientWidth / Math.max(1, holder.clientHeight)
       camera.fov = eye ? Math.min(100, THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(Math.PI / 6) / Math.min(1, shape)))) : 40

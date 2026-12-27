@@ -1999,3 +1999,6 @@ dialog.whole-screen { overflow: hidden; cursor: auto; }
   .in-room { grid-template-columns: minmax(0, 1fr) 20rem; }
   .in-room-scene { position: sticky; top: calc(var(--ds-space-16) + var(--ds-space-2)); }
 }
+/* Checks on a layout (ADR 0338): a problem reads as one inside a row too, and the two lists of cable stand apart. */
+.jobs .layout-checks .row p.warn-line { color: var(--warn); margin-top: var(--ds-space-1); }
+.layout-checks ul + ul { border-top: 1px solid var(--line); }
