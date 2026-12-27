@@ -18,7 +18,7 @@ import { Heading } from '../Icon.tsx'
 import { useLate } from '../useLate.ts'
 import { useAccess } from '../role.ts'
 import { appVersion } from '../version.ts'
-import { fetchKept } from '../crew/Documents.tsx'
+import { planBytes } from './plans.ts'
 import { sheetInput } from './SheetScreen.tsx'
 
 /**
@@ -126,11 +126,18 @@ export function ShowPackCard({ view, job, phase }: { view: View; job: JobView; p
   )
 }
 
+/** A plan as the pack holds one, which every app that opens a pack reads: a model written out in the venue file (ADR 0334). */
+async function asText(file: ArrayBuffer): Promise<string | undefined> {
+  const { packVenue, readVenue } = await import('../venue/file')
+  const kept = readVenue(file)
+  return kept ? JSON.stringify(packVenue(kept.def, kept.geometry)) : undefined
+}
+
 /** The 3D plans on the pages of these phases' venues, and the names of the venues whose plan couldn't be fetched. */
 async function plansFor(view: View, phases: readonly PhaseView[]) {
   const venues = new Map(phases.flatMap((p) => (p.venue ? [[p.venue.id, p.venue.name] as const] : [])))
-  const docs = [...venues].flatMap(([id, venue]) => view.attachments.of('venue', id).flatMap((d) => (d.kind === PLAN_3D && d.file ? [{ id: d.id, venue }] : [])))
-  const got = await Promise.all(docs.map(async ({ id, venue }) => ({ venue, text: await fetchKept('attachments', id).then((b) => b.text(), () => undefined) })))
+  const docs = [...venues].flatMap(([id, venue]) => view.attachments.of('venue', id).flatMap((d) => (d.kind === PLAN_3D && d.file ? [{ doc: d, venue }] : [])))
+  const got = await Promise.all(docs.map(async ({ doc, venue }) => ({ venue, text: await planBytes(doc).then(asText).catch(() => undefined) })))
   return {
     plans: got.flatMap(({ venue, text }) => (text === undefined ? [] : [{ venue, text }])),
     missed: [...new Set(got.filter((g) => g.text === undefined).map((g) => g.venue))],

@@ -16,6 +16,12 @@ import {
   FILES_WAIT_LINK,
   isDay,
   MAX_FILE_BYTES,
+  MAX_PLAN_BYTES,
+  mostBytesOf,
+  NOT_A_PLAN_3D,
+  PLAN_3D,
+  type PlanVersion,
+  venueCorrection,
   NO_FILE,
   WEB_FILE,
   type DocumentStorage,
@@ -42,7 +48,9 @@ import { renderVenuePlan, VENUE_PAGE_POLICY } from '../crew/venue-page.ts'
 import { crewPlan, planForCrew } from './crew-plan.ts'
 import { marksOf } from './venue-marks.ts'
 import { fileKeyOf, getDocument } from './store.ts'
-import { attachmentFile, attachmentFileKeyOf, getAttachment, ownerName } from './attachments.ts'
+import { corrected } from './venue-feed.ts'
+import { isGlb, saysItsVenue } from './venue-file.ts'
+import { attachmentFile, attachmentFileKeyOf, correctedPlanFile, getAttachment, ownerName, planVersions, putPlanBack } from './attachments.ts'
 import { certificateItemName, getItemCertificate, itemCertificateFile, itemCertificateFileKeyOf } from '../stock/certificates.ts'
 
 /**
@@ -57,6 +65,8 @@ import { certificateItemName, getItemCertificate, itemCertificateFile, itemCerti
 
 /** Room for the form round a 10 MB file, so a file just under it isn't turned away for its wrapping. */
 const ROUTE_LIMIT = MAX_FILE_BYTES + 256 * 1024
+/** And for a building in 3D, which can be four times that (ADR 0334). */
+const PLAN_ROUTE_LIMIT = MAX_PLAN_BYTES + 256 * 1024
 
 /**
  * The link page's form is read up to 40 MB and then refused over 10 MB in words (audit, 5 November 2026, finding 14).
@@ -93,11 +103,14 @@ const whoFrom = (req: OfficeReq | AttachmentReq | CertificateReq): Who => ({
  * from another site: a PDF or a photo can carry a web page after its
  * first bytes.
  */
-function sendFile(reply: FastifyReply, data: Buffer, type: FileType, name: string) {
+function sendFile(reply: FastifyReply, data: Buffer, type: FileType, called: string) {
+  // A model kept as itself (ADR 0334) is a GLB by name too, so whatever opens one opens it.
+  const model = type === 'venue' && isGlb(data)
+  const name = model ? called.replace(/\.venue\.json$/, '.glb') : called
   const plain = name.normalize('NFD').replace(/\p{M}/gu, '').replace(/[^\x20-\x7e]|["\\]/g, '_')
   const encoded = encodeURIComponent(name).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`)
   return reply
-    .type(FILE_TYPES[type].mime)
+    .type(model ? 'model/gltf-binary' : FILE_TYPES[type].mime)
     .header('content-disposition', `attachment; filename="${plain}"; filename*=UTF-8''${encoded}`)
     .header('x-content-type-options', 'nosniff')
     .header('content-security-policy', "default-src 'none'; sandbox; frame-ancestors 'none'")
@@ -158,14 +171,17 @@ export function registerDocumentRoutes(app: FastifyInstance, { db, files, onChan
     })
 
     /** The office puts a file on a venue's, client's or job's document (ADRs 0032, 0196), with its details, as for a person's. */
-    scope.post('/api/attachments/:id/file', { bodyLimit: ROUTE_LIMIT, config: { needs: 'jobs' } }, async (req: AttachmentReq, reply) => {
+    scope.post('/api/attachments/:id/file', { bodyLimit: PLAN_ROUTE_LIMIT, config: { needs: 'jobs' } }, async (req: AttachmentReq, reply) => {
       if (!files.on) return reply.code(409).send({ error: FILES_WAIT_LINK })
       const body = req.body
       if (!Buffer.isBuffer(body) || body.length === 0) return reply.code(400).send({ error: NO_FILE })
-      if (body.length > MAX_FILE_BYTES) return reply.code(413).send({ error: FILE_TOO_BIG })
       const q = req.query
+      const { most, tooBig } = mostBytesOf(q.kind)
+      if (body.length > most) return reply.code(413).send({ error: tooBig })
       const found = attachmentFileTypeOf(q.kind, body.subarray(0, FILE_HEAD_BYTES))
       if ('refused' in found) return reply.code(415).send({ error: found.refused })
+      // A model that doesn't say which venue it is came some other way than the app, which writes that in.
+      if (isGlb(body) && !saysItsVenue(body)) return reply.code(415).send({ error: NOT_A_PLAN_3D })
       const details = attachmentDetails.safeParse({ id: req.params.id, owner: q.owner, ownerId: q.ownerId, kind: q.kind, title: q.title, link: q.link || null, ...(q.crew === undefined ? {} : { crew: q.crew === '1' }) })
       if (!details.success) return reply.code(400).send({ error: details.error.issues[0]?.message ?? 'Check the details and try again.' })
       try {
@@ -191,13 +207,53 @@ export function registerDocumentRoutes(app: FastifyInstance, { db, files, onChan
       try {
         const kept = await files.read(key)
         // Staff crew get a venue's 3D plan as it's drawn, as on a call sheet (ADR 0330).
-        const data = doc.file.type === 'venue' && !readsAttachmentOf(reading, { ...doc, crew: false }) ? Buffer.from(JSON.stringify(planForCrew(kept))) : kept
+        const data = doc.file.type === 'venue' && !readsAttachmentOf(reading, { ...doc, crew: false }) ? planForCrew(kept) : kept
         return sendFile(reply, data, doc.file.type, documentFileName((await ownerName(db, doc.owner, doc.ownerId)) ?? '', doc.title, doc.file.type))
       } catch (err) {
         if (err instanceof FileGone) return reply.code(404).send({ error: err.message })
         if (err instanceof FileLocked) return reply.code(409).send({ error: err.message })
         throw err
       }
+    })
+
+    /** A 3D plan's earlier files, for going back to one (ADR 0334). */
+    scope.get('/api/attachments/:id/versions', { config: { needs: 'jobs' } }, async (req: AttachmentReq, reply): Promise<{ versions: PlanVersion[] }> => {
+      reply.header('cache-control', 'no-store')
+      return { versions: await planVersions(db.reads, req.params.id) }
+    })
+    scope.post('/api/attachments/:id/versions/:version/use', { config: { needs: 'jobs' } }, async (req: FastifyRequest<{ Params: { id: string; version: string }; Querystring: { client?: string } }>, reply) => {
+      try {
+        await putPlanBack(db, req.params.id, req.params.version, whoFrom(req as unknown as AttachmentReq))
+      } catch (err) {
+        if (err instanceof Refused) return reply.code(409).send({ error: err.reason.message })
+        throw err
+      }
+      onChange()
+      return { ok: true }
+    })
+
+    /** A 3D plan's size or which way up it is, put right on its page (ADR 0334), as another app does through its link. */
+    scope.post('/api/attachments/:id/settings', { config: { needs: 'jobs' } }, async (req: AttachmentReq, reply) => {
+      const sent = venueCorrection.safeParse(req.body)
+      if (!sent.success) return reply.code(400).send({ error: "That size couldn't be read, so nothing was saved. Check it and try again." })
+      if (!files.on) return reply.code(409).send({ error: FILES_WAIT_LINK })
+      const doc = await getAttachment(db, req.params.id)
+      const key = doc?.kind === PLAN_3D ? await attachmentFileKeyOf(db, doc.id) : null
+      if (!doc?.file || !key) return reply.code(404).send({ error: 'That plan is no longer there.' })
+      const changed = 'Someone has changed this plan since you opened it, so nothing was saved. Close it and see it in 3D again first.'
+      if (doc.file.at !== sent.data.updated) return reply.code(409).send({ error: changed })
+      try {
+        const next = corrected(await files.read(key), sent.data.venue)
+        if (next === 'another') return reply.code(409).send({ error: changed })
+        if (next !== 'same') await correctedPlanFile(db, files, { id: doc.id, owner: doc.owner, ownerId: doc.ownerId, title: doc.title }, key, next, changed, whoFrom(req))
+      } catch (err) {
+        if (err instanceof FileGone) return reply.code(404).send({ error: err.message })
+        if (err instanceof FileLocked || err instanceof Refused) return reply.code(409).send({ error: err instanceof Refused ? err.reason.message : err.message })
+        if (err instanceof NotKept) return reply.code(502).send({ error: err.message })
+        throw err
+      }
+      onChange()
+      return { ok: true }
     })
 
     /**
@@ -378,6 +434,23 @@ export function registerDocumentRoutes(app: FastifyInstance, { db, files, onChan
         return reply.send(crewPlan(await files.read(key), await marksOf(db, on.plan.id)))
       } catch (err) {
         if (err instanceof FileGone || err instanceof FileLocked) return reply.code(409).send({ error: cannot })
+        throw err
+      }
+    })
+
+    // The building itself, when it's a model: as it's kept, not written out in the drawing above (ADR 0334).
+    scope.get('/f/:token/sheet/:call/venue/:id/model', async (req: FastifyRequest<{ Params: { token: string; call: string; id: string } }>, reply) => {
+      noStore(reply)
+      const person = await personByToken(db, req.params.token)
+      const on = person && (await planOnSheet(person.id, req.params.call, req.params.id))
+      const key = on ? await attachmentFileKeyOf(db, on.plan.id) : null
+      if (!key || !files.on) return reply.code(404).send({ error: "There's no 3D plan here for you." })
+      try {
+        const file = await files.read(key)
+        if (!isGlb(file)) return reply.code(404).send({ error: "There's no 3D plan here for you." })
+        return reply.type('model/gltf-binary').send(planForCrew(file))
+      } catch (err) {
+        if (err instanceof FileGone || err instanceof FileLocked) return reply.code(409).send({ error: "The 3D drawing can't be opened just now. Ask the office about it." })
         throw err
       }
     })

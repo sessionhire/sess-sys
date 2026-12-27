@@ -1,4 +1,4 @@
-import { ATTACHMENT_FILE_ACTION, CREW_BY_DEFAULT, type Attachment, type AttachmentDetails, type AttachmentOwner, type CommandArgs, type FileType, PLAN_3D, PLAN_3D_KIND, VENUE_CORRECTED_ACTION } from '@sh/shared'
+import { ATTACHMENT_FILE_ACTION, CREW_BY_DEFAULT, type Attachment, type AttachmentDetails, type AttachmentOwner, type CommandArgs, type FileType, newId, PLAN_3D, PLAN_3D_KIND, PLAN_VERSIONS_KEPT, type PlanVersion, VENUE_CORRECTED_ACTION, VENUE_PUT_BACK_ACTION } from '@sh/shared'
 import type { Db, Queryable } from '../db.ts'
 import { emit, emitRemoved, Refused, serverChange, type Ctx } from '../kernel.ts'
 import { getClient, getProject, getVenue } from '../projects/store.ts'
@@ -86,10 +86,26 @@ async function saveDetails(ctx: Ctx, a: AttachmentDetails, fileComing: boolean):
   return { added: !was }
 }
 
+/** A 3D plan's file as it is now, put by among its earlier ones before another takes its place (ADR 0334). The oldest past those kept go. */
+async function putBy(ctx: Ctx, id: string, why: PlanVersion['why']) {
+  await ctx.tx.query(
+    `INSERT INTO venue_plan_versions (id, plan_id, file_key, file_bytes, file_at, why)
+       SELECT $2, id, file_key, file_bytes, file_at, $3 FROM attachments WHERE id = $1 AND file_key IS NOT NULL`,
+    [id, newId(), why]
+  )
+  const { rows } = await ctx.tx.query<{ file_key: string }>(
+    `DELETE FROM venue_plan_versions WHERE id IN (SELECT id FROM venue_plan_versions WHERE plan_id = $1 ORDER BY left_at DESC, id DESC OFFSET ${PLAN_VERSIONS_KEPT}) RETURNING file_key`,
+    [id]
+  )
+  for (const r of rows) await queueFile(ctx.tx, r.file_key, true)
+}
+
 /** One gone, its file on the list of files to delete, in the same change. */
 async function removeAttachment(ctx: Ctx, id: string) {
   const key = await attachmentFileKeyOf(ctx.tx, id)
   if (key) await queueFile(ctx.tx, key, true)
+  const { rows } = await ctx.tx.query<{ file_key: string }>('DELETE FROM venue_plan_versions WHERE plan_id = $1 RETURNING file_key', [id])
+  for (const r of rows) await queueFile(ctx.tx, r.file_key, true)
   await removeMarksOf(ctx, id)
   await ctx.tx.query('DELETE FROM attachments WHERE id = $1', [id])
   await emitRemoved(ctx, 'attachment', id)
@@ -122,8 +138,9 @@ export function attachmentFile(db: Db, files: DocumentFiles, details: Attachment
       const { added } = await saveDetails(ctx, await detailsToSave(ctx, who, 'attachment.save', details), true)
       const old = await attachmentFileKeyOf(ctx.tx, details.id)
       await claimFile(ctx.tx, key)
+      if (old && details.kind === PLAN_3D) await putBy(ctx, details.id, 'new-file')
       await ctx.tx.query(`UPDATE attachments SET file_key = $2, file_type = $3, file_bytes = $4, file_at = now() WHERE id = $1`, [details.id, key, type, data.length])
-      if (old && old !== key) await queueFile(ctx.tx, old, true)
+      if (old && old !== key && details.kind !== PLAN_3D) await queueFile(ctx.tx, old, true)
       await emitAttachment(ctx, details.id)
       await recordArgs(ctx, { ...args, added, replaced: !!old })
     })
@@ -131,18 +148,39 @@ export function attachmentFile(db: Db, files: DocumentFiles, details: Attachment
 }
 
 /**
- * A venue's 3D plan put right through a venue feed link (ADR 0323): the file with its new settings in place of the one
- * they were made against, which must still be the one there. Answers when, as the feed gives it.
+ * A venue's 3D plan put right (ADR 0323), through a venue feed link, whose name is `app`, or on its page (ADR 0334): the
+ * file with its new settings in place of the one they were made against, which must still be the one there. Answers
+ * when, as the feed gives it.
  */
-export function correctedPlanFile(db: Db, files: DocumentFiles, details: { id: string; owner: string; ownerId: string; title: string; app: string }, from: string, data: Buffer, changed: string): Promise<string> {
+export function correctedPlanFile(db: Db, files: DocumentFiles, details: { id: string; owner: string; ownerId: string; title: string; app?: string }, from: string, data: Buffer, changed: string, who: Who = {}): Promise<string> {
   return withFile(files, data, (key) =>
-    serverChange(db, { name: VENUE_CORRECTED_ACTION, args: details }, async (ctx) => {
+    serverChange(db, { name: VENUE_CORRECTED_ACTION, args: details, ...who }, async (ctx) => {
       if ((await attachmentFileKeyOf(ctx.tx, details.id)) !== from) throw new Refused({ code: 'conflict', message: changed })
       await claimFile(ctx.tx, key)
+      await putBy(ctx, details.id, 'corrected')
       const { rows } = await ctx.tx.query<{ file_at: string }>('UPDATE attachments SET file_key = $2, file_bytes = $3, file_at = now() WHERE id = $1 RETURNING file_at', [details.id, key, data.length])
-      await queueFile(ctx.tx, from, true)
       await emitAttachment(ctx, details.id)
       return at(rows[0]!.file_at)
     })
   )
+}
+
+/** A 3D plan's earlier files, the last to go first. */
+export async function planVersions(q: Queryable, id: string): Promise<PlanVersion[]> {
+  const { rows } = await q.query<{ id: string; file_bytes: number; file_at: string; left_at: string; why: PlanVersion['why'] }>('SELECT id, file_bytes, file_at, left_at, why FROM venue_plan_versions WHERE plan_id = $1 ORDER BY left_at DESC, id DESC', [id])
+  return rows.map((r) => ({ id: r.id, bytes: r.file_bytes, at: at(r.file_at), leftAt: at(r.left_at), why: r.why }))
+}
+
+/** Back to one of its earlier files, the one there now put by in turn, so this can be undone the same way. */
+export function putPlanBack(db: Db, id: string, version: string, who: Who): Promise<void> {
+  return serverChange(db, { name: VENUE_PUT_BACK_ACTION, args: { id }, ...who }, async (ctx) => {
+    const { rows } = await ctx.tx.query<{ file_key: string; file_bytes: number; file_at: string }>('DELETE FROM venue_plan_versions WHERE id = $1 AND plan_id = $2 RETURNING file_key, file_bytes, file_at', [version, id])
+    const was = await getAttachment(ctx.tx, id)
+    if (!rows[0] || !was) throw new Refused({ code: 'not-found', message: 'That earlier plan is no longer kept.' })
+    await putBy(ctx, id, 'put-back')
+    // Its time is now, since it's a change to the plan: other devices and apps go by it to know theirs is old.
+    await ctx.tx.query('UPDATE attachments SET file_key = $2, file_bytes = $3, file_at = now() WHERE id = $1', [id, rows[0].file_key, rows[0].file_bytes])
+    await emitAttachment(ctx, id)
+    await recordArgs(ctx, { id, owner: was.owner, ownerId: was.ownerId, title: was.title, from: at(rows[0].file_at) })
+  })
 }

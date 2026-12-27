@@ -35,10 +35,22 @@ async function show() {
     moved.textContent = got.moved
     moved.hidden = false
   }
+  let building: ArrayBuffer
+  try {
+    // A model comes on its own, as the file it is (ADR 0334); a drawing came with the marks.
+    if (got.file) building = new TextEncoder().encode(JSON.stringify(got.file)).buffer as ArrayBuffer
+    else {
+      const res = await fetch(plan.dataset.plan!.replace(/\/drawing$/, '/model'), { cache: 'no-store' })
+      if (!res.ok || !(res.headers.get('content-type') ?? '').includes('gltf')) return fail("The 3D drawing can't be opened just now.", true)
+      building = await res.arrayBuffer()
+    }
+  } catch {
+    return fail("The 3D drawing didn't come. It needs signal: try again when you have some.", true)
+  }
   said.textContent = 'Drawing it in 3D…'
   let drawn
   try {
-    drawn = (await drawVenue(got.file)).drawn
+    drawn = (await drawVenue(building)).drawn
   } catch {
     return fail("This plan can't be drawn. Tell the office, so they can put it right.", false)
   }

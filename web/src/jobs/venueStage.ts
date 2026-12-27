@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { drawModel, drawPlan, readModel } from '../venue/draw'
-import { unpackVenue } from '../venue/file'
+import { readVenue } from '../venue/file'
 import { castShadows, daylight, dressVenue } from '../venue/look'
 import { venueTools, type VenueTools } from '../venue/tools'
 import type { VenueDef } from '../venue/types'
@@ -44,8 +44,10 @@ const around = (drawn: THREE.Object3D) => new THREE.Box3().setFromObject(drawn).
 export const reach = (drawn: THREE.Object3D) => Math.max(around(drawn).radius, 1)
 
 /** The building of a venue file, drawn. */
-export async function drawVenue(file: unknown): Promise<{ def: VenueDef; drawn: THREE.Group }> {
-  const { def, geometry } = unpackVenue(file)
+export async function drawVenue(file: ArrayBuffer): Promise<{ def: VenueDef; drawn: THREE.Group }> {
+  const kept = readVenue(file)
+  if (!kept) throw new Error("That file can't be read. Put a new one in its place.")
+  const { def, geometry } = kept
   const drawn = geometry.kind === 'plan' ? drawPlan(def, geometry.layers, 1) : drawModel(def, await readModel(geometry.glb), 1)
   castShadows(drawn, geometry.kind)
   return { def, drawn }
@@ -77,7 +79,7 @@ export interface Stage {
 }
 
 /** What's drawn, put in `el` to be turned and zoomed. `onLook` is one of the three sides picked on the whole screen. Throws where the browser can't draw in 3D. */
-export function stageIn(el: HTMLElement, drawn: THREE.Object3D, title: string, onLook: (from: Look) => void): Stage {
+export function stageIn(el: HTMLElement, drawn: THREE.Object3D, title: string, onLook: (from: Look) => void, onMeasured?: (length: number | null) => void): Stage {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true })
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2))
   const canvas = renderer.domElement
@@ -129,6 +131,7 @@ export function stageIn(el: HTMLElement, drawn: THREE.Object3D, title: string, o
     solid: () => [drawn],
     venue: () => drawn,
     look: () => looks,
+    ...(onMeasured ? { onMeasured } : {}),
     render: () => {
       // A layer taken off takes its shadow with it.
       renderer.shadowMap.needsUpdate = true

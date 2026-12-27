@@ -5,6 +5,7 @@ import type { Db, Queryable } from '../db.ts'
 import { publicOrigin } from '../http.ts'
 import { Refused } from '../kernel.ts'
 import { correctedPlanFile } from './attachments.ts'
+import { asJson, isGlb, settingsOf, withSettings } from './venue-file.ts'
 import { FileGone, FileLocked, NotKept, type DocumentFiles } from './files.ts'
 
 /**
@@ -101,7 +102,13 @@ export function registerVenueFeed(app: FastifyInstance, { db, files }: { db: Db;
     if (!rows[0]) return reply.code(404).send({ error: 'That plan is no longer there.' })
     if (!files.on) return reply.code(409).send({ error: "The plans are in the storage bucket, which isn't set up on this server." })
     try {
-      return reply.type('application/json').send(await files.read(rows[0].file_key))
+      const file = await files.read(rows[0].file_key)
+      // A model goes as the GLB it's kept as to an app that says it can take one; to one made before that, as it always did.
+      const asItIs = isGlb(file) && /model\/gltf-binary/.test(req.headers.accept ?? '')
+      return reply
+        .header('vary', 'accept')
+        .type(asItIs ? 'model/gltf-binary' : 'application/json')
+        .send(asItIs ? file : asJson(file))
     } catch (err) {
       if (err instanceof FileGone) return reply.code(404).send({ error: err.message })
       if (err instanceof FileLocked) return reply.code(409).send({ error: err.message })
@@ -143,20 +150,20 @@ export function registerVenueFeed(app: FastifyInstance, { db, files }: { db: Db;
   })
 }
 
-const CHANGED_SINCE = 'Someone has changed this plan in Session Hire since you opened it. Nothing was saved. Open it from the library again to see theirs, then make your corrections.'
+export const CHANGED_SINCE = 'Someone has changed this plan in Session Hire since you opened it. Nothing was saved. Open it from the library again to see theirs, then make your corrections.'
 
 /** The venue file with its settings put right and everything else as it was; or that it's another drawing, or right already. */
-function corrected(file: Buffer, to: VenueCorrection['venue']): Buffer | 'another' | 'same' {
-  const was = JSON.parse(file.toString('utf8')) as { venue: { id: string; layers?: { name: string }[] } }
-  if (was.venue.id !== to.id) return 'another'
+export function corrected(file: Buffer, to: VenueCorrection['venue']): Buffer | 'another' | 'same' {
+  const was = settingsOf(file)
+  if (was.id !== to.id) return 'another'
   const layers = new Map(to.layers.map((l) => [l.name, l]))
   const venue = {
-    ...was.venue,
+    ...was,
     metresPerUnit: to.metresPerUnit,
     origin: to.origin,
     zUp: to.zUp,
     // The drawing's own layers, each with what was sent for it: none is added or lost.
-    layers: (was.venue.layers ?? []).map((l) => ({ ...l, ...layers.get(l.name) })),
+    layers: (was.layers ?? []).map((l) => ({ ...l, ...layers.get(l.name) })),
   }
-  return JSON.stringify(venue) === JSON.stringify(was.venue) ? 'same' : Buffer.from(JSON.stringify({ ...was, venue }))
+  return JSON.stringify(venue) === JSON.stringify(was) ? 'same' : withSettings(file, venue)
 }

@@ -64,7 +64,7 @@ function glb() {
  * finely cut and each on its own piece of one photograph. The floor is red, the back green and the sides blue.
  */
 function scan() {
-  const side = 1600
+  const side = 3200
   const rows = Buffer.alloc(side * (side * 3 + 1))
   let seed = 7
   for (let y = 0; y < side; y++)
@@ -246,6 +246,49 @@ test('a plan is measured, cut through and taken apart by layers', async ({ brows
 
 })
 
+test('a plan of the wrong size is put right from one measurement, and the one before can be gone back to', async ({ browser }) => {
+  // Proves (ADR 0334): measuring says what to type; the whole plan follows; the earlier file is listed with why it went, and comes back; a building seen before is there with no signal.
+  const context = await browser.newContext({ viewport: { width: 1280, height: 1000 } })
+  const page = await context.newPage()
+  const docs = await documentsOf(page)
+  await docs.getByRole('button', { name: 'Add a file' }).click()
+  const form = await add(page, { name: 'hall.dxf', mimeType: 'application/dxf', buffer: DXF })
+  await expect(form.getByText('Added 3D plan.')).toBeVisible()
+  await docs.getByRole('button', { name: `See ${NAME}'s 3D plan` }).click()
+  const scene = (wide: number) => docs.getByRole('img', { name: new RegExp(`^${NAME} in 3D: ${wide} m wide`) })
+  await expect(scene(40).locator('canvas')).toBeVisible()
+  await expect(docs.getByText('Wrong size? Press Measure')).toBeVisible()
+  await scene(40).evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }))
+  await docs.getByRole('button', { name: 'From above' }).click()
+  await docs.getByRole('button', { name: 'Measure' }).click()
+  const over = (await scene(40).boundingBox())!
+  const metre = await scene(40).evaluate((el) => el.clientHeight / (2 * Math.tan((20 * Math.PI) / 180) * (Math.hypot(40, 24, 4) / 2 / Math.sin((20 * Math.PI) / 180))))
+  for (const x of [-20, 20]) await page.mouse.click(over.x + over.width / 2 + x * metre, over.y + over.height / 2 - 12 * metre)
+  const size = docs.getByRole('form', { name: "Set the plan's size" })
+  await size.getByRole('button', { name: "Set the plan's size" }).click()
+  await expect(docs.getByRole('alert')).toContainText('Type how long it really is')
+  await size.getByLabel('40.00 m on the plan is really, in metres').fill('30')
+  await expect(size).toContainText('1.33 times smaller')
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/6-size.png` })
+  await size.getByRole('button', { name: "Set the plan's size" }).click()
+  await expect(scene(30).locator('canvas')).toBeVisible()
+
+  await docs.getByRole('button', { name: 'Earlier files of it' }).click()
+  const before = docs.locator('.plan-versions .row')
+  await expect(before).toHaveCount(1)
+  await expect(before).toContainText('until its size or layers were put right')
+  await before.getByRole('button', { name: `Go back to ${NAME}'s 3D plan of` }).click()
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/7-versions.png`, fullPage: true })
+  await before.getByRole('group').getByRole('button', { name: 'Go back to it' }).click()
+  await expect(scene(40).locator('canvas')).toBeVisible()
+  await expect(before).toContainText('until an earlier file was put back')
+
+  await docs.getByRole('button', { name: `Close ${NAME}'s 3D plan` }).click()
+  await context.setOffline(true)
+  await docs.getByRole('button', { name: `See ${NAME}'s 3D plan` }).click()
+  await expect(scene(40).locator('canvas')).toBeVisible()
+})
+
 test("a job shows its venue's 3D plan, and leads to adding one", async ({ browser, request }) => {
   // Proves: a job at a venue with no 3D plan offers one, which opens the venue's own form on 3D plan, once; a drawing picked on the job is refused by saying where it goes; once added, the job shows it in 3D with no way to change it there; Close is at the head of the form it closes.
   const page = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage()
@@ -301,7 +344,7 @@ test("a venue's DWG is added as it was sent, and what reads it comes only then",
   page.on('console', (m) => m.type() === 'error' && wrong.push(m.text()))
   page.on('pageerror', (e) => wrong.push(e.message))
   const reader: string[] = []
-  page.on('request', (r) => /\/assets\/dwg-/.test(r.url()) && reader.push(r.url()))
+  page.on('request', (r) => /\/assets\/(venue-reader-)?dwg-/.test(r.url()) && reader.push(r.url()))
   const docs = await documentsOf(page)
   await docs.getByRole('button', { name: 'Add a file' }).click()
   await add(page, { name: 'hall.dxf', mimeType: 'application/dxf', buffer: DXF })
@@ -318,7 +361,7 @@ test("a venue's DWG is added as it was sent, and what reads it comes only then",
 })
 
 test("a model with pictures in it draws under the page's policy, and goes in the show pack when there's signal", async ({ browser, request }) => {
-  // Proves: a GLB with a picture on it is drawn with nothing turned down by the policy and no error; the pack of a job there has the venue file; with the server out of reach the pack is still made and says what it's without.
+  // Proves: a GLB with a picture on it is drawn with nothing turned down by the policy and no error; the pack of a job there has the venue file; with the server out of reach a building seen before is still in it, and one that hasn't been is said to be missing.
   type Row = { entity: string; id: string; data: { name?: string; venueId?: string } }
   const { changes } = (await (await request.get('/api/sync/pull?after=0')).json()) as { changes: Row[] }
   const venue = changes.find((c) => c.entity === 'venue' && c.data.name === NAME)!
@@ -345,7 +388,12 @@ test("a model with pictures in it draws under the page's policy, and goes in the
   const files = unzipSync(readFileSync((await (await getting).path())!))
   expect(JSON.parse(Buffer.from(files['venue-1.venue.json']!).toString())).toMatchObject({ format: 'letissier/venue', venue: { kind: 'model' } })
 
+  // Opened on this device before, so it's in the pack with no signal too (ADR 0334); on one that hasn't, the pack says what it's without.
   await page.route('**/api/attachments/*/file', (r) => r.abort())
+  const kept = page.waitForEvent('download')
+  await pack.getByRole('button', { name: 'Download show pack' }).click()
+  expect(Object.keys(unzipSync(readFileSync((await (await kept).path())!)))).toContain('venue-1.venue.json')
+  await page.evaluate(() => new Promise((done) => (indexedDB.deleteDatabase('session-hire-plans').onsuccess = done)))
   const again = page.waitForEvent('download')
   await pack.getByRole('button', { name: 'Download show pack' }).click()
   expect(Object.keys(unzipSync(readFileSync((await (await again).path())!)))).not.toContain('venue-1.venue.json')
@@ -353,14 +401,14 @@ test("a model with pictures in it draws under the page's policy, and goes in the
 })
 
 test('a phone scan too large to keep is made to fit on the phone, square and at its real size', async ({ browser }) => {
-  // Proves: on a phone the picker takes any file; a scan over 10 MB with a photograph on it is made to fit under the page's policy, and says what that took; it's seen turned square, at its size and in its own colours; the file kept is under 10 MB; what another scanning app saves says to export a GLB.
+  // Proves: on a phone the picker takes any file; a scan over 24 MB with a photograph on it is made to fit under the page's policy, and says what that took; it's seen turned square, at its size and in its own colours; the file kept is a GLB, packed small; what another scanning app saves says to export a GLB.
   const context = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 })
   const page = await context.newPage()
   const wrong: string[] = []
   page.on('console', (m) => m.type() === 'error' && wrong.push(m.text()))
   page.on('pageerror', (e) => wrong.push(e.message))
   const room = scan()
-  expect(room.length).toBeGreaterThan(11 * 1024 * 1024)
+  expect(room.length).toBeGreaterThan(25 * 1024 * 1024)
   const docs = await documentsOf(page)
   await docs.getByRole('button', { name: 'Add a file' }).click()
   const form = await add(page, { name: 'Hall.usdz', mimeType: 'model/vnd.usdz+zip', buffer: Buffer.from('PK') })
@@ -370,7 +418,7 @@ test('a phone scan too large to keep is made to fit on the phone, square and at 
   if (shots) await form.screenshot({ path: `${shots}/1-form-phone.png` })
   await add(page, { name: 'Hall.glb', mimeType: 'model/gltf-binary', buffer: room })
   await expect(form.getByText('Added 3D plan.')).toBeVisible({ timeout: 30_000 })
-  await expect(form.getByText(/^The model was made smaller, from \d+ MB to \d MB\. Its size is the same, but details smaller than about \d+ cm are gone and its pictures are less sharp\.$/)).toBeVisible()
+  await expect(form.getByText(/^The model was made smaller, from \d+ MB to \d+ MB\. Its size is the same, but details smaller than about \d+ cm are gone and its pictures are less sharp\.$/)).toBeVisible()
   if (shots) await form.screenshot({ path: `${shots}/2-added-phone.png` })
   await docs.getByRole('button', { name: 'Close' }).click()
 
@@ -383,9 +431,14 @@ test('a phone scan too large to keep is made to fit on the phone, square and at 
   if (shots) await scene.screenshot({ path: `${shots}/3-seen-phone.png` })
   const saving = page.waitForEvent('download')
   await row.getByRole('button', { name: `Save the file of ${NAME}'s 3D plan` }).click()
-  const kept = readFileSync((await (await saving).path())!)
-  expect(kept.length).toBeLessThanOrEqual(10 * 1024 * 1024)
+  const got = await saving
+  expect(got.suggestedFilename()).toBe(`${NAME} - 3D plan.glb`)
+  const kept = readFileSync((await got.path())!)
+  expect(kept.length).toBeLessThanOrEqual(24 * 1024 * 1024)
   // One photograph, now a JPEG, still on the model.
-  expect(Buffer.from((JSON.parse(kept.toString()) as { glb: string }).glb, 'base64').toString('latin1')).toContain('"mimeType":"image/jpeg"')
+  const said = kept.toString('utf8', 20, 20 + kept.readUInt32LE(12))
+  expect(said).toContain('"mimeType":"image/jpeg"')
+  expect(said).toContain('"letissier/venue"')
+  expect(said).toContain('EXT_meshopt_compression')
   expect(wrong).toEqual([])
 })

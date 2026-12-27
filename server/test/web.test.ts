@@ -100,7 +100,9 @@ describe('every answer', () => {
     for (const url of ['/', '/index.html', '/jobs/j1']) {
       const shell = await policy(url)
       expect(shell, url).toContain("default-src 'self'")
-      expect(shell, url).toContain(`script-src 'self' ${theme};`)
+      expect(shell, url).toContain(`script-src 'self' 'wasm-unsafe-eval' ${theme};`)
+      // What unpacks a 3D model may be compiled (ADR 0334); text still can't be turned into code.
+      expect(shell, url).not.toContain("'unsafe-eval'")
       expect(shell, url).toContain("style-src 'self' 'unsafe-inline'")
       expect(shell, url).toContain('img-src \'self\' data: blob: https://tile.openstreetmap.org')
       expect(shell, url).toContain('https://*.ingest.de.sentry.io')

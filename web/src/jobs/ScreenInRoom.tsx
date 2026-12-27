@@ -9,7 +9,7 @@ import { Icon } from '../Icon.tsx'
 import { UnitBox } from '../UnitBox.tsx'
 import { useLate } from '../useLate.ts'
 import { drawModel, drawPlan, readModel } from '../venue/draw'
-import { unpackVenue } from '../venue/file'
+import { readVenue } from '../venue/file'
 import { castShadows, daylight, dressVenue, type VenueLook } from '../venue/look'
 import { venueTools } from '../venue/tools'
 import { floorFor } from './venueStage.ts'
@@ -222,7 +222,7 @@ const FIELDS = [
 
 export interface ScreenInRoomProps {
   /** The venue file as it's kept. */
-  text: string
+  plan: ArrayBuffer
   venue: string
   /** What's written on the screens: the job. */
   words: string
@@ -238,7 +238,7 @@ export interface ScreenInRoomProps {
   again: boolean
 }
 
-export default function ScreenInRoom({ text, venue, words, screens, first, places: were, onPlaces, onPicture, again }: ScreenInRoomProps) {
+export default function ScreenInRoom({ plan: file, venue, words, screens, first, places: were, onPlaces, onPicture, again }: ScreenInRoomProps) {
   const id = useId()
   const box = useRef<HTMLDivElement>(null)
   const stage = useRef<Stage>(undefined)
@@ -260,7 +260,9 @@ export default function ScreenInRoom({ text, venue, words, screens, first, place
     let mine: THREE.Group | undefined
     void (async () => {
       try {
-        const { def, geometry } = unpackVenue(JSON.parse(text))
+        const kept = readVenue(file)
+        if (!kept) throw new Error("The venue's plan can't be read. Put a new one in its place on the venue's page.")
+        const { def, geometry } = kept
         mine = geometry.kind === 'plan' ? drawPlan(def, geometry.layers, 1) : drawModel(def, await readModel(geometry.glb), 1)
         castShadows(mine, geometry.kind)
         if (!live) return letGo(mine)
@@ -276,7 +278,7 @@ export default function ScreenInRoom({ text, venue, words, screens, first, place
       if (mine) letGo(mine)
     }
     // Drawn again only for another file: where the screens were is only where they start.
-  }, [text])
+  }, [file])
 
   const at = places[chosen]
   const screen = screens[chosen]!

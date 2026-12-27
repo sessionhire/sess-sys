@@ -7,6 +7,7 @@ import { keepFile } from '../files.ts'
 import { sizeOf } from '../venue/draw'
 import { mvrOf, objectsIn } from '../venue/mvr'
 import type { VenueDef } from '../venue/types'
+import { PlanSize } from './PlanSize.tsx'
 import { VenueMarks, type MarkDraft } from './VenueMarks.tsx'
 import { drawMarks, floorAt } from './venueMarks3d.ts'
 import { FINGERS } from './wholeScreen.ts'
@@ -23,8 +24,8 @@ import { drawVenue, letGo, LOOKS, reach, sizeInWords, stageIn, type Look, type S
  * it, and put there by a tap; the drawing itself isn't changed here.
  */
 
-/** `text` is the venue file as it's kept; `name` the venue's; `planId` the document it is, whose marks these are; `lookOnly` for crew, who don't keep plans right or take them elsewhere. */
-export default function Venue3D({ text, name, planId, marks, mayMark, lookOnly }: { text: string; name: string; planId: string; marks: readonly VenueMarkView[]; mayMark: boolean; lookOnly: boolean }) {
+/** `file` is the venue file as it's kept, put there at `updated`; `name` the venue's; `planId` the document it is, whose marks these are; `lookOnly` for crew, who don't keep plans right or take them elsewhere. */
+export default function Venue3D({ file, updated, name, planId, marks, mayMark, lookOnly }: { file: ArrayBuffer; updated: string; name: string; planId: string; marks: readonly VenueMarkView[]; mayMark: boolean; lookOnly: boolean }) {
   const box = useRef<HTMLDivElement>(null)
   const stage = useRef<Stage>(undefined)
   const tapped = useRef<((at: OnFloor) => void) | undefined>(undefined)
@@ -33,6 +34,7 @@ export default function Venue3D({ text, name, planId, marks, mayMark, lookOnly }
   const [look, setLook] = useState<Look>('angle')
   const [drawn, setDrawn] = useState<THREE.Group>()
   const [wrong, setWrong] = useState<string>()
+  const [length, setLength] = useState<number | null>(null)
   const { run, error } = useAct()
   const size = useMemo(() => drawn && sizeOf(drawn), [drawn])
 
@@ -42,21 +44,21 @@ export default function Venue3D({ text, name, planId, marks, mayMark, lookOnly }
     let mine: THREE.Group | undefined
     void (async () => {
       try {
-        const read = await drawVenue(JSON.parse(text))
+        const read = await drawVenue(file)
         mine = read.drawn
         if (live) {
           setDef(read.def)
           setDrawn(mine)
         } else letGo(mine)
       } catch (err) {
-        if (live) setWrong(err instanceof Error && !(err instanceof SyntaxError) ? err.message : "That file can't be read. Put a new one in its place.")
+        if (live) setWrong(err instanceof Error ? err.message : "That file can't be read. Put a new one in its place.")
       }
     })()
     return () => {
       live = false
       if (mine) letGo(mine)
     }
-  }, [text])
+  }, [file])
 
   // The scene, the camera and the controls, once there's something to show.
   useEffect(() => {
@@ -64,7 +66,7 @@ export default function Venue3D({ text, name, planId, marks, mayMark, lookOnly }
     if (!el || !drawn) return
     let t: Stage
     try {
-      t = stageIn(el, drawn, name, setLook)
+      t = stageIn(el, drawn, name, setLook, setLength)
       t.whole.set({ label: `${name} in 3D: ${sizeInWords(sizeOf(drawn))}.` })
     } catch {
       setWrong(`This browser can't draw in 3D. ${lookOnly ? 'Try on another phone or computer.' : 'Save the file and open it in Pixel Map Maker or Throw Calc on another machine.'}`)
@@ -146,7 +148,8 @@ export default function Venue3D({ text, name, planId, marks, mayMark, lookOnly }
         <p className="hint">{measured}, going by the plan. It's a guide, not a survey.</p>
       ) : (
         <>
-          <p className="hint">{measured}. If that's the wrong size, or it's on its side, save the file, put it right in Pixel Map Maker or Throw Calc, and put the new one here.</p>
+          <p className="hint">{measured}, going by the plan.</p>
+          {mayMark && <PlanSize def={def} updated={updated} planId={planId} length={length} />}
           <div className="actions">
             <button type="button" onClick={() => void mvr()}>
               Save as MVR, for Light

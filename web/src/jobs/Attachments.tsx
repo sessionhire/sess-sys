@@ -7,14 +7,14 @@ import {
   attachmentFileTypeOf,
   attachmentTitleInSentence,
   CREW_BY_DEFAULT,
+  documentFileName,
   FILE_HEAD_BYTES,
-  FILE_TOO_BIG,
   fileLabel,
   FILES_WAIT_LINK,
   isFolderLink,
   linkLabel,
   marksInWords,
-  MAX_FILE_BYTES,
+  mostBytesOf,
   newId,
   LOADS_AS_TYPED,
   PLAN_3D,
@@ -30,7 +30,7 @@ import {
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Confirm, Refusal, useAct } from '../act.tsx'
 import { useBoxes } from '../boxes.ts'
-import { ACCEPT, fetchKept, keptFile, refusal, useDocumentStorage } from '../crew/Documents.tsx'
+import { ACCEPT, keptFile, refusal, useDocumentStorage } from '../crew/Documents.tsx'
 import { DocumentViewer } from '../DocumentViewer.tsx'
 import { Empty } from '../Empty.tsx'
 import { Fold } from '../Fold.tsx'
@@ -42,6 +42,8 @@ import { JobStatusPill } from './common.tsx'
 import { useLate } from '../useLate.ts'
 import { Heading } from '../Icon.tsx'
 import { lazyPart } from '../lazyPart.tsx'
+import { planBytes, makePlan } from './plans.ts'
+import { PlanVersions } from './PlanVersions.tsx'
 import { MarkList } from './VenueMarks.tsx'
 
 /** The building in 3D (ADR 0311), its code fetched the first time one is looked at. */
@@ -87,7 +89,8 @@ const NONE_YET: Record<AttachmentOwner, string> = {
  */
 async function sendFile(details: AttachmentDetails, picked: File, seen: number, onNotes: (notes: string[]) => void, venue: string) {
   const file = details.kind === PLAN_3D ? await planOf(picked, venue, onNotes) : picked
-  if (file.size > MAX_FILE_BYTES) throw new Error(FILE_TOO_BIG)
+  const { most, tooBig } = mostBytesOf(details.kind)
+  if (file.size > most) throw new Error(tooBig)
   const found = attachmentFileTypeOf(details.kind, new Uint8Array(await file.slice(0, FILE_HEAD_BYTES).arrayBuffer()))
   if ('refused' in found) throw new Error(details.kind !== PLAN_3D && BUILDING.test(picked.name) ? BUILDING_GOES(details.owner, venue) : found.refused)
   const q = new URLSearchParams({ client: client.clientId, owner: details.owner, ownerId: details.ownerId, kind: details.kind, title: details.title, link: details.link ?? '', crew: details.crew ? '1' : '0', seen: String(seen) })
@@ -97,7 +100,8 @@ async function sendFile(details: AttachmentDetails, picked: File, seen: number, 
       method: 'POST',
       headers: { 'content-type': 'application/octet-stream' },
       body: file,
-      signal: AbortSignal.timeout(120_000),
+      // A building is up to four times the size of any other file, over a venue's own signal.
+      signal: AbortSignal.timeout(details.kind === PLAN_3D ? 300_000 : 120_000),
     })
   } catch {
     throw new Error("Couldn't reach the server. A file needs signal to send: try again when you have it, or keep a link to it meanwhile.")
@@ -136,27 +140,25 @@ const planAsked = (venueId: string) => {
  * endings, and greys out the scan someone just made (ADR 0329). One it can't use is refused in words either way.
  */
 const PLAN_ACCEPT = matchMedia('(pointer: coarse)').matches ? undefined : '.dwg,.dxf,.glb,.gltf,.json'
-/** The largest model whose venue file is still within what a file can be: in there it's written out as text, a third longer. */
-const MOST_MODEL_BYTES = Math.floor(((MAX_FILE_BYTES - 16 * 1024) * 3) / 4)
-const PLAN_TOO_BIG = "That comes to more than 10 MB, the most a file can be. Export only the parts of the building you need, or a simpler model, or make it smaller in Pixel Map Maker and add the file it saves."
 
 /** The venue file for a drawing, a model or a venue file picked, made on this device; what it can't read, it says what to do about. */
 async function planOf(picked: File, venue: string, onNotes: (notes: string[]) => void): Promise<File> {
-  let parts
-  try {
-    parts = await Promise.all([import('../venue/importVenue'), import('../venue/file'), import('../venue/draw')])
-  } catch {
-    throw new Error("The part that reads drawings hasn't come down yet. Adding a 3D plan needs signal: try again when you have it.")
-  }
-  const [{ importVenue }, { packVenue }, { readModel }] = parts
-  const { def, geometry, notes } = await importVenue(picked.name, await picked.arrayBuffer(), MOST_MODEL_BYTES)
+  const { file, notes } = await makePlan(picked, venue)
+  const model = isGlb(file)
   // One that can't be drawn is refused now, not when someone goes to look at it.
-  if (geometry.kind === 'model') await readModel(geometry.glb)
-  const named = /\.json$/i.test(picked.name) ? def : { ...def, name: venue }
-  const file = new File([JSON.stringify(packVenue(named, geometry))], 'plan.venue.json', { type: 'application/json' })
-  if (file.size > MAX_FILE_BYTES) throw new Error(PLAN_TOO_BIG)
+  if (model) await (await import('../venue/draw')).readModel(file)
   onNotes(notes)
-  return file
+  return new File([file], `plan.${model ? 'glb' : 'venue.json'}`)
+}
+
+/** Whether a plan is a model kept as itself (ADR 0334), by how it starts. */
+const isGlb = (file: ArrayBuffer) => new TextDecoder('latin1').decode(new Uint8Array(file, 0, Math.min(4, file.byteLength))) === 'glTF'
+
+/** A plan's file to open elsewhere, named for its venue. */
+async function planFile(doc: AttachmentView, whose: string): Promise<File> {
+  const file = await planBytes(doc)
+  const name = documentFileName(whose, doc.title, 'venue')
+  return isGlb(file) ? new File([file], name.replace(/\.venue\.json$/, '.glb'), { type: 'model/gltf-binary' }) : new File([file], name, { type: 'application/json' })
 }
 
 /** The documents card on a venue's, client's or job's page; `hint` says where those for the crew go. */
@@ -252,17 +254,17 @@ function AttachmentLine({ owner, doc, onChange, of }: { owner: Owner; doc: Attac
   // Crew look at a plan and what's marked on it (ADR 0330); its file is for whoever keeps plans right and uses them in the other apps.
   const { role } = useAccess()
   const lookOnly = role === 'crew' || role === 'freelancer'
-  const [seen, setSeen] = useState<{ at: string; text: string }>()
+  const [seen, setSeen] = useState<{ at: string; file: ArrayBuffer }>()
   const [getting, setGetting] = useState(false)
   const [open, setOpen] = useState(false)
-  const load = () => keptFile('attachments', doc, owner.name)
+  const load = () => (plan ? planFile(doc, owner.name) : keptFile('attachments', doc, owner.name))
   const late = useLate(getting)
   const marks = useView().venueMarks.of(doc.id)
   const at = JSON.stringify(doc.file)
-  const shown = seen?.text
+  const shown = seen?.file
   const get = useCallback(async () => {
     setGetting(true)
-    const got = await run(async () => setSeen({ at, text: await (await fetchKept('attachments', doc.id)).text() }))
+    const got = await run(async () => setSeen({ at, file: await planBytes(doc) }))
     // The file it was is gone, so what's left of it isn't shown.
     if (!got) setSeen(undefined)
     setGetting(false)
@@ -347,7 +349,8 @@ function AttachmentLine({ owner, doc, onChange, of }: { owner: Owner; doc: Attac
     <>
       {line}
       <Venue3D
-        text={shown}
+        file={shown}
+        updated={doc.file!.at}
         name={owner.name}
         planId={doc.id}
         marks={marks}
@@ -356,6 +359,7 @@ function AttachmentLine({ owner, doc, onChange, of }: { owner: Owner; doc: Attac
         waiting={<p className="hint">Drawing it in 3D…</p>}
         missing={<p className="hint">The 3D drawing comes with signal: it hasn't been opened on this phone before.</p>}
       />
+      {onChange && <PlanVersions doc={doc} what={what} />}
     </>
   )
 }
@@ -472,7 +476,7 @@ function AttachmentForm({ owner, doc, onDone, as, start }: { owner: Owner; doc?:
           <input ref={picker} type="file" key={plan ? 'plan' : 'other'} accept={plan ? PLAN_ACCEPT : ACCEPT} onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
           <small>
             {plan
-              ? 'A floor plan as a DWG or DXF, a model or a phone scan as a GLB, or a venue file saved from Pixel Map Maker or Throw Calc. No drawing? Scan the room with an app such as Polycam or Scaniverse and export a GLB: a large one is made to fit here. Sending a file needs signal.'
+              ? `A floor plan as a DWG or DXF, a model or a phone scan as a GLB, or a venue file saved from Pixel Map Maker or Throw Calc. No drawing? Scan the room with an app such as Polycam or Scaniverse and export a GLB: a large one is made to fit here.${doc?.file ? ' The file it has now is kept, so you can go back to it.' : ''} Sending a file needs signal.`
               : `A PDF, or a photo (JPEG, PNG, WebP or HEIC), up to 10 MB. Sending a file needs signal.${owner.owner === 'job' ? " A drawing or a 3D model of the building goes on its venue, as a 3D plan." : ''}`}
           </small>
         </label>

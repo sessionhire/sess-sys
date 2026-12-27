@@ -46,7 +46,7 @@ import { STAGE_LABELS, STEP_LABELS, type JobStage, type JobStep } from '@sh/shar
 import { PURCHASE_STATUS_LABELS, type PurchaseStatus } from '@sh/shared'
 import { aliasesOf, FILLABLE } from '@sh/shared'
 import { RACK_PART_LABELS, type RackPart } from '@sh/shared'
-import { ATTACHMENT_FILE_ACTION, ATTACHMENT_KINDS, ATTACHMENT_TITLES, attachmentTitleInSentence, loadWords, VENUE_CORRECTED_ACTION, VENUE_MARK_KINDS, VENUE_MARK_WORDS } from '@sh/shared'
+import { ATTACHMENT_FILE_ACTION, ATTACHMENT_KINDS, ATTACHMENT_TITLES, attachmentTitleInSentence, loadWords, VENUE_CORRECTED_ACTION, VENUE_PUT_BACK_ACTION, VENUE_MARK_KINDS, VENUE_MARK_WORDS } from '@sh/shared'
 import { ITEM_CERTIFICATE_FILE_ACTION, ITEM_CERTIFICATE_KINDS, ITEM_CERTIFICATE_LABELS } from '@sh/shared'
 import { JOB_PHOTO_ADD_ACTION } from '@sh/shared'
 import { CABLED_SAYS, type CabledFrom } from '@sh/shared'
@@ -941,7 +941,11 @@ export function describe(command: string, a: Data, look: Look, left?: Data, from
     }
     // Put right in another app, through its venue feed link (ADR 0323), so by whoever has that: the link's name says where.
     case VENUE_CORRECTED_ACTION:
+      if (!a.app) return `Put ${venue(a.ownerId)}'s ${attachmentTitleInSentence(text(a.title, '3D plan'))} right`
       return `Put ${venue(a.ownerId)}'s ${attachmentTitleInSentence(text(a.title, '3D plan'))} right from another app, with the link for ${text(a.app, 'it')}`
+    // Back to an earlier file of it (ADR 0334).
+    case VENUE_PUT_BACK_ACTION:
+      return `Went back to an earlier file of ${venue(a.ownerId)}'s ${attachmentTitleInSentence(text(a.title, '3D plan'))}`
     // Marks on a venue's 3D plan (ADR 0325), a rigging point's load limit said each time, as it's what someone may be asked about.
     case 'venueMark.save':
     case 'venueMark.remove': {
