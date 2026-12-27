@@ -16,6 +16,7 @@ const SCAN: Record<ScanWay, string> = { rooms: 'Scan the rooms', shape: 'Scan th
 
 export function PhoneScan({ venueId, onScan, using }: { venueId: string; onScan: (scan: UnsentScan | undefined) => void; /** The one the form has, if it has one. */ using: UnsentScan | undefined }) {
   const [phone, setPhone] = useState<PhoneScans>()
+  const [why, setWhy] = useState<string>()
   const [kept, setKept] = useState<UnsentScan>()
   const [busy, setBusy] = useState(false)
   const [throwing, setThrowing] = useState(false)
@@ -23,7 +24,11 @@ export function PhoneScan({ venueId, onScan, using }: { venueId: string; onScan:
   const { run, error } = useAct()
   useEffect(() => {
     let live = true
-    void phoneScans().then((p) => live && setPhone(p))
+    void phoneScans().then((p) => {
+      if (!live) return
+      setPhone(p.can)
+      setWhy(p.why)
+    })
     void unsentScan(venueId).then((s) => live && setKept(s))
     return () => void (live = false)
   }, [venueId])
@@ -93,6 +98,7 @@ export function PhoneScan({ venueId, onScan, using }: { venueId: string; onScan:
           ))}
         </div>
       )}
+      {!kept && why && <p className="hint">{why}</p>}
       <Refusal error={error} />
       <Fold label="Which way is best?">
         <WhichWay phone={phone} onScan={!kept && !busy ? (w) => void scan(w) : undefined} />

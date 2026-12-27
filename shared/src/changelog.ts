@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.420.1',
+    date: '2026-12-27',
+    title: 'The app says why when it has no scan buttons',
+    what: "When you add a venue's 3D plan and there are no buttons to scan it, the form now says why: the app needs updating in TestFlight, the phone has no lidar, or you're not in the app on an iPhone Pro. Before, the buttons were just missing.",
+    prs: [702],
+    adrs: [337],
+  },
+  {
     version: '1.420.0',
     date: '2026-12-27',
     title: "A job's layout says what's too heavy, too far, too big or out of sight",

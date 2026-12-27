@@ -38,12 +38,28 @@ async function scanner(): Promise<{ phone?: VenueScan }> {
   return Capacitor.isPluginAvailable('VenueScan') ? { phone: (plugin ??= registerPlugin<VenueScan>('VenueScan')) } : {}
 }
 
-/** What this phone can scan itself; nothing in a browser, on Android, or in an older copy of the app. */
-export async function phoneScans(): Promise<PhoneScans | undefined> {
+/** Why there's nothing to scan with here, in words for whoever is looking for it. */
+export const NO_SCAN = {
+  elsewhere: 'To scan it yourself, open this in the Session Hire app on an iPhone Pro.',
+  old: 'This copy of the app is from before it could scan. Update Session Hire in TestFlight, then open it again.',
+  lidar: 'This phone has no lidar, which scanning needs. An iPhone Pro has it, from the 12 Pro on.',
+  silent: "The phone's scanner didn't answer. Close the app fully, open it again, and if it's still the same tell the office.",
+} as const
+
+/** What this phone can scan itself, and if that's nothing, why: a missing button on its own looks like a fault. */
+export async function phoneScans(): Promise<{ can?: PhoneScans; why?: string }> {
   try {
-    return await (await scanner()).phone?.ways()
+    const { phone } = await scanner()
+    if (!phone) {
+      if (!inApp()) return { why: NO_SCAN.elsewhere }
+      const { Capacitor } = await import('@capacitor/core')
+      return { why: Capacitor.getPlatform() === 'ios' ? NO_SCAN.old : NO_SCAN.elsewhere }
+    }
+    const can = await Promise.race([phone.ways(), new Promise<undefined>((r) => setTimeout(r, 5000))])
+    if (!can) return { why: NO_SCAN.silent }
+    return { can, why: can.rooms || can.shape ? undefined : NO_SCAN.lidar }
   } catch {
-    return undefined
+    return { why: NO_SCAN.silent }
   }
 }
 

@@ -125,6 +125,47 @@ const colours = async (canvas: Locator) => {
   }, png.toString('base64'))
 }
 
+test('with no way to scan here, the form says why', async ({ browser, request }) => {
+  // Proves: a browser, a copy of the iPhone app from before scanning, one on a phone with no lidar and one whose scanner fails each say what to do, and none shows a scan button.
+  const { name } = await booking(request)
+  const shell = (platform: string, ways?: 'none' | 'fails') =>
+    [
+      ({ platform, ways }: { platform: string; ways?: string }) => {
+        const w = window as unknown as Record<string, unknown>
+        w.webkit = { messageHandlers: { bridge: { postMessage: () => undefined } } }
+        w.Capacitor = {
+          isNativePlatform: () => true,
+          getPlatform: () => platform,
+          PluginHeaders: ways ? [{ name: 'VenueScan', methods: ['ways', 'scan', 'read', 'done'].map((name) => ({ name, rtype: 'promise' })) }] : [],
+          nativePromise: async (plugin: string) => {
+            if (plugin !== 'VenueScan') return {}
+            if (ways === 'fails') throw new Error('no')
+            return { rooms: false, several: false, shape: false }
+          },
+        }
+      },
+      { platform, ways },
+    ] as const
+  for (const [as, says] of [
+    [undefined, 'open this in the Session Hire app on an iPhone Pro'],
+    [shell('ios'), 'Update Session Hire in TestFlight'],
+    [shell('ios', 'none'), 'This phone has no lidar'],
+    [shell('ios', 'fails'), "The phone's scanner didn't answer"],
+  ] as const) {
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 } })
+    const page = await context.newPage()
+    if (as) await page.addInitScript(as[0], as[1])
+    const docs = await documentsOf(page, name)
+    await docs.getByRole('button', { name: 'Add a file' }).click()
+    const form = page.getByRole('form', { name: `Add a file for ${name}` })
+    await form.getByLabel('What is it').selectOption('plan-3d')
+    await expect(form.locator('.phone-scan > .hint')).toContainText(says)
+    await expect(form.getByRole('button', { name: /^Scan the/ })).toBeHidden()
+    if (says.startsWith('Update')) await shot(page, '0-why', form.locator('.phone-scan'))
+    await context.close()
+  }
+})
+
 test('a venue is scanned with an iPhone, waits on the phone, then goes on with its door marked', async ({ browser, request }) => {
   // Proves: the guide answers for the space asked about; the phone's scan is made into the plan on the phone; it outlives the page closing before it's sent; sending it puts it on the venue with the door it found, and nothing's left waiting.
   const { venueId, name } = await booking(request)
