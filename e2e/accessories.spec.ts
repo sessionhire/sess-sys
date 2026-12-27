@@ -191,6 +191,7 @@ test('accessories come with a product added to the kit list or at the pick list,
   await addPackage.getByLabel('Package').selectOption({ label: `Touring PA ${id}` })
   await expect(addPackage).toContainText(`With their accessories: 4 × Speaker cable ${id}.`)
   // What it's now short of is said over the page for a moment, and stays for as long as it's pointed at: waited for, not pressed through.
+  await office.mouse.move(0, 0)
   await expect(office.getByRole('region', { name: 'Notifications' }).locator('.toast-dismiss')).toHaveCount(0, { timeout: 20_000 })
   await addPackage.getByRole('button', { name: 'Add its kit' }).click()
   await expect(addPackage.getByRole('status')).toHaveText(`Added what Touring PA ${id} holds: 3 products, and 1 accessory that goes with them.`)
