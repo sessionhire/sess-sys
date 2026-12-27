@@ -1916,6 +1916,12 @@ dialog.screen-sheet .screen-answer > h3 { margin: 0; font-size: var(--text-pill)
 .venue-marks .row > div:first-child { flex: 1 1 14rem; min-width: 0; }
 .venue-marks .warn-line { display: grid; gap: var(--ds-space-2); justify-items: start; }
 .venue-marks .warn-line p { margin: 0; }
+.venue-layout { padding-block-end: var(--ds-space-4); }
+.venue-layout > h3 { margin: 0; }
+.venue-rooms { display: grid; gap: var(--ds-space-2); padding-block: var(--ds-space-2); }
+.venue-rooms p { margin: 0; }
+.layout-size { display: grid; grid-template-columns: repeat(auto-fit, minmax(5.5rem, 1fr)); gap: var(--group); align-items: end; }
+.layout-points { margin: 0; padding: 0; border: 0; min-width: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr)); gap: var(--ds-space-2) var(--group); }
 .venue-mark-form .venue-mark-ask { margin: 0; }
 .venue-mark-place { margin: 0; padding: 0; border: 0; min-width: 0; display: grid; grid-template-columns: 1fr 1fr; gap: var(--group); align-items: end; }
 .venue-mark-place > :is(legend, small, .actions) { grid-column: 1 / -1; }
@@ -1975,6 +1981,8 @@ dialog.whole-screen { overflow: hidden; cursor: auto; }
 .quote-picture-ask { display: grid; gap: var(--ds-space-2); justify-items: start; }
 .quote-picture-ask > .quote-picture { justify-self: stretch; }
 .quote-picture-ask .hint { margin: 0; }
+.quote-turns { display: grid; gap: var(--ds-space-2); justify-self: stretch; }
+.quote-turns .hint { margin: 0; }
 @media (min-width: 900px) {
   .in-room { grid-template-columns: minmax(0, 1fr) 20rem; }
   .in-room-scene { position: sticky; top: calc(var(--ds-space-16) + var(--ds-space-2)); }

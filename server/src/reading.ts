@@ -60,6 +60,9 @@ async function callDepartments(q: Queryable, offerIds: string[]): Promise<Map<st
   return new Map(rows.map((r) => [r.id, r.department]))
 }
 
+/** What's on a 3D plan, and read by whoever reads the plan: its marks, and what jobs lay out in it (ADR 0335). */
+const ON_PLANS = new Set(['venueMark', 'layoutItem', 'jobRoom'])
+
 /** Which of these 3D plans are for the crew now, whose marks go with them (ADR 0330). Marks are sent afresh when that changes. */
 async function crewPlans(q: Queryable, ids: string[]): Promise<Set<string>> {
   if (!ids.length) return new Set()
@@ -79,7 +82,7 @@ export async function asRead<C extends { entity: string; op: 'put' | 'delete'; d
     reading.ratesBy === 'department'
       ? await callDepartments(q, changes.filter((c) => c.op === 'put' && (c.entity === 'offer' || c.entity === 'timesheet')).map((c) => (c.data as { id: string }).id))
       : new Map<string, string | null>()
-  const forCrew = await crewPlans(q, changes.flatMap((c) => (c.op === 'put' && c.entity === 'venueMark' && c.data ? [(c.data as { planId: string }).planId] : [])))
+  const forCrew = await crewPlans(q, changes.flatMap((c) => (c.op === 'put' && ON_PLANS.has(c.entity) && c.data ? [(c.data as { planId: string }).planId] : [])))
   return changes.flatMap((c) => {
     if (c.op !== 'put' || !c.data) return [c]
     switch (c.entity) {
@@ -110,6 +113,8 @@ export async function asRead<C extends { entity: string; op: 'put' | 'delete'; d
         // One made office-only after it was sent is taken off the device, rather than left as it was (ADR 0196).
         return readsAttachmentOf(reading, c.data as { owner: string; crew?: boolean }) ? [c] : [{ ...c, op: 'delete' as const, data: null }]
       case 'venueMark':
+      case 'layoutItem':
+      case 'jobRoom':
         return readsVenueMarksOf(reading, { crew: forCrew.has((c.data as { planId: string }).planId) }) ? [c] : [{ ...c, op: 'delete' as const, data: null }]
       case 'debrief':
         return readsDebriefOf(reading, c.data as { by: string | null }) ? [c] : []

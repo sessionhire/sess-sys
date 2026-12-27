@@ -17,21 +17,29 @@ export interface DrawnMark {
   current: boolean
 }
 
-/** Puts them in the scene and over it. `place` sets the pins where the camera has them now. */
-export function drawMarks(scene: THREE.Scene, camera: THREE.Camera, over: HTMLElement, marks: readonly DrawnMark[], radius: number) {
+/** Puts them in the scene and over it, with a pin for each thing a job has there too (`kit`, ADR 0335), which venue/layout draws. `place` sets the pins where the camera has them now. */
+export function drawMarks(scene: THREE.Scene, camera: THREE.Camera, over: HTMLElement, marks: readonly DrawnMark[], radius: number, kit: readonly { name: string; at: [number, number, number]; current: boolean }[] = []) {
   const group = new THREE.Group()
   const size = THREE.MathUtils.clamp(radius * 0.008, 0.12, 1)
   const pins: { el: HTMLElement; at: THREE.Vector3 }[] = []
+  const pin = (name: string, kind: string, current: boolean) => {
+    const el = document.createElement('span')
+    el.className = 'venue-pin'
+    el.dataset.kind = kind
+    if (current) el.dataset.current = ''
+    el.textContent = name || '?'
+    over.append(el)
+    return el
+  }
+  const kitPins = (current: boolean) => {
+    for (const k of kit) if (k.current === current) pins.push({ el: pin(k.name, 'kit', current), at: new THREE.Vector3(...k.at) })
+  }
+  kitPins(true)
   // The one being placed first, so its pin is the one there's always room for.
   for (const m of [...marks].sort((a, b) => Number(b.current) - Number(a.current))) {
     const first = m.at[0]
     if (!first) continue
-    const el = document.createElement('span')
-    el.className = 'venue-pin'
-    el.dataset.kind = m.kind
-    if (m.current) el.dataset.current = ''
-    el.textContent = m.name || '?'
-    over.append(el)
+    const el = pin(m.name, m.kind, m.current)
     const paint = new THREE.MeshBasicMaterial({ color: getComputedStyle(el).borderTopColor })
     const put = (geometry: THREE.BufferGeometry, x: number, y: number, z: number) => {
       const mesh = new THREE.Mesh(geometry, paint)
@@ -63,6 +71,8 @@ export function drawMarks(scene: THREE.Scene, camera: THREE.Camera, over: HTMLEl
     })
     pins.push({ el, at: new THREE.Vector3(px, m.height, pz) })
   }
+  // After the marks: what's drawn can be seen without its name, and a rigging point can't.
+  kitPins(false)
   scene.add(group)
 
   const place = () => {

@@ -1,13 +1,17 @@
-import { onFloor, type OnFloor, type VenueMarkView } from '@sh/shared'
+import { laidOut, onFloor, type OnFloor, type VenueMarkView } from '@sh/shared'
+import { STEP_UP, underneath } from '@sh/shared/screen-room'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import type * as THREE from 'three'
+import * as THREE from 'three'
 import { Refusal, useAct } from '../act.tsx'
 import { glideTo } from '../glide.ts'
 import { keepFile } from '../files.ts'
 import { sizeOf } from '../venue/draw'
+import { drawLaidOut } from '../venue/layout'
 import { mvrOf, objectsIn } from '../venue/mvr'
 import type { VenueDef } from '../venue/types'
+import { measureRoom } from './measureRoom.ts'
 import { PlanSize } from './PlanSize.tsx'
+import { VenueLayout, type JobLayout, type LayoutDraft } from './VenueLayout.tsx'
 import { VenueMarks, type MarkDraft } from './VenueMarks.tsx'
 import { drawMarks, floorAt } from './venueMarks3d.ts'
 import { FINGERS } from './wholeScreen.ts'
@@ -21,15 +25,16 @@ import { drawVenue, letGo, LOOKS, reach, sizeInWords, stageIn, type Look, type S
  * set to one of three looks, which work from a keyboard. It's drawn by the
  * code Pixel Map Maker and Throw Calc draw it with (web/src/venue), so it's
  * the same building in each. It's measured, cut through and taken apart by layers with the tools all of them share (ADR 0333). What's marked on it (ADR 0325) is drawn over
- * it, and put there by a tap; the drawing itself isn't changed here.
+ * it, and put there by a tap; the drawing itself isn't changed here. Opened from a job, that job is laid out in it (ADR 0335).
  */
 
 /** `file` is the venue file as it's kept, put there at `updated`; `name` the venue's; `planId` the document it is, whose marks these are; `lookOnly` for crew, who don't keep plans right or take them elsewhere. */
-export default function Venue3D({ file, updated, name, planId, marks, mayMark, lookOnly }: { file: ArrayBuffer; updated: string; name: string; planId: string; marks: readonly VenueMarkView[]; mayMark: boolean; lookOnly: boolean }) {
+export default function Venue3D({ file, updated, name, planId, marks, mayMark, lookOnly, layout }: { file: ArrayBuffer; updated: string; name: string; planId: string; marks: readonly VenueMarkView[]; mayMark: boolean; lookOnly: boolean; /** The job it's opened from, laid out in it. */ layout?: JobLayout }) {
   const box = useRef<HTMLDivElement>(null)
   const stage = useRef<Stage>(undefined)
   const tapped = useRef<((at: OnFloor) => void) | undefined>(undefined)
   const [draft, setDraft] = useState<MarkDraft>()
+  const [putting, setPutting] = useState<LayoutDraft>()
   const [def, setDef] = useState<VenueDef>()
   const [look, setLook] = useState<Look>('angle')
   const [drawn, setDrawn] = useState<THREE.Group>()
@@ -37,6 +42,10 @@ export default function Venue3D({ file, updated, name, planId, marks, mayMark, l
   const [length, setLength] = useState<number | null>(null)
   const { run, error } = useAct()
   const size = useMemo(() => drawn && sizeOf(drawn), [drawn])
+  // The building's own shapes, for what's under something put down: only once there's a job to lay out in it.
+  const laying = !!layout?.mayLay
+  const room = useMemo(() => (drawn && laying ? measureRoom(drawn).room : undefined), [drawn, laying])
+  const items = layout?.items
 
   // Read and drawn, once for each file.
   useEffect(() => {
@@ -96,6 +105,19 @@ export default function Venue3D({ file, updated, name, planId, marks, mayMark, l
   // One of the looks.
   useEffect(() => stage.current?.look(look), [look, drawn, lookOnly, name])
 
+  // What the job has in it, with the one being put in as it stands now.
+  const standing = useMemo(() => {
+    if (!def) return []
+    const others = (items ?? []).filter((i) => i.id !== putting?.id).map((i) => ({ ...laidOut(def, i), current: false }))
+    return putting && Number.isFinite(putting.item.x) ? [...others, { ...putting.item, current: true }] : others
+  }, [items, putting, def])
+  useEffect(() => {
+    const [t, el] = [stage.current, box.current]
+    if (!t || !el || !drawn) return
+    const ring = getComputedStyle(el).outlineColor
+    t.stand(standing.length ? new THREE.Group().add(...standing.map((i) => drawLaidOut(i, i.current ? ring : undefined))) : undefined)
+  }, [standing, drawn, lookOnly, name])
+
   // What's marked on it, with the one being put on as it stands now.
   useEffect(() => {
     const t = stage.current
@@ -109,19 +131,19 @@ export default function Venue3D({ file, updated, name, planId, marks, mayMark, l
       ...marks.filter((m) => m.id !== draft?.id).map((m) => ({ kind: m.kind, name: m.name, at: at(m.points), height: m.height ?? 0, current: false })),
       ...(draft ? [{ kind: draft.kind, name: draft.name, at: at(draft.points), height: draft.height, current: true }] : []),
     ]
-    const { place, clear } = drawMarks(t.scene, t.camera, t.over, all, reach(drawn))
+    const { place, clear } = drawMarks(t.scene, t.camera, t.over, all, reach(drawn), standing.map((i) => ({ name: i.name, at: [i.x, i.up + i.h, i.z], current: i.current })))
     t.after = place
     t.render()
     return () => {
       t.after = undefined
       clear()
     }
-  }, [marks, draft, drawn, def, lookOnly, name])
+  }, [marks, draft, standing, drawn, def, lookOnly, name])
 
   // Marking begins from above, where a tap lands on what it looks to, with the plan on the screen.
-  const marking = !!draft
+  const marking = !!draft || !!putting
   useEffect(() => {
-    // A tap is then the mark's place, on the page as on the whole screen.
+    // A tap is then its place, on the page as on the whole screen.
     stage.current?.whole.set({ tapIsTaken: marking, say: marking ? `Tap where it goes, then Close. ${FINGERS}` : FINGERS })
     if (!marking) return
     stage.current?.tools.stopMeasuring()
@@ -132,7 +154,18 @@ export default function Venue3D({ file, updated, name, planId, marks, mayMark, l
   if (wrong) return <Refusal error={wrong} />
   if (!drawn || !size || !def) return <p className="hint">Drawing it in 3D…</p>
   const measured = sizeInWords(size)
-  const mvr = () => run(async () => keepFile(new File([mvrOf(name, crypto.randomUUID(), objectsIn(drawn)) as BlobPart], `${name.replace(/[\\/:*?"<>|]+/g, ' ')}.mvr`, { type: 'application/octet-stream' })))
+  // The floor, a stage in the plan, or one of this job's own decks.
+  const under = (at: OnFloor, foot: { w: number; h: number }, turn: number, but: string | undefined) => {
+    const decks = (items ?? []).filter((i) => i.kind === 'deck' && i.id !== but).flatMap((i) => {
+      const d = laidOut(def, i)
+      const a = (d.turn * Math.PI) / 180
+      const [dx, dz] = [at.right - d.x, at.toward - d.z]
+      return Math.abs(dx * Math.cos(a) - dz * Math.sin(a)) <= d.w / 2 && Math.abs(dx * Math.sin(a) + dz * Math.cos(a)) <= d.d / 2 ? [d.up + d.h] : []
+    })
+    return Math.max(room ? underneath(room, foot, { x: at.right, z: at.toward, up: 0, turn }, STEP_UP).high : 0, ...decks)
+  }
+  const whole = () => (standing.length ? [drawn, ...standing.map((i) => drawLaidOut(i))] : [drawn])
+  const mvr = () => run(async () => keepFile(new File([mvrOf(name, crypto.randomUUID(), whole().flatMap(objectsIn)) as BlobPart], `${name.replace(/[\\/:*?"<>|]+/g, ' ')}.mvr`, { type: 'application/octet-stream' })))
   return (
     <div className="venue-3d">
       <div className="filters" role="group" aria-label="Look at it">
@@ -143,7 +176,9 @@ export default function Venue3D({ file, updated, name, planId, marks, mayMark, l
         ))}
       </div>
       <div ref={box} className="venue-3d-scene" data-marking={marking || undefined} />
-      <VenueMarks planId={planId} settings={def} marks={marks} mayMark={mayMark} tapped={tapped} onDraft={setDraft} />
+      {layout && <VenueLayout layout={layout} planId={planId} settings={def} marks={marks} tapped={tapped} under={under} onDraft={setPutting} />}
+      {layout && marks.length > 0 && <h3>Marked on the building</h3>}
+      {!(layout && !marks.length) && <VenueMarks planId={planId} settings={def} marks={marks} mayMark={mayMark} tapped={tapped} onDraft={setDraft} />}
       {lookOnly ? (
         <p className="hint">{measured}, going by the plan. It's a guide, not a survey.</p>
       ) : (

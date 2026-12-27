@@ -408,11 +408,21 @@ export const MOST_PICTURED = 24
 /** The largest a quote's picture may be, as a file. */
 export const MAX_PICTURE_BYTES = 1024 * 1024
 
+/** What the client can turn in 3D on their link (ADR 0336): the room with the screens in it, the screens alone, or nothing. */
+export const CLIENT_TURNS = ['room', 'screens', 'nothing'] as const
+export type ClientTurns = (typeof CLIENT_TURNS)[number]
+
+/** A pictured screen as it's drawn: metres, and panels across and down. */
+const screenDrawn = z.object({ w: z.number().positive().max(200), h: z.number().positive().max(100), cols: z.number().int().min(1).max(1000), rows: z.number().int().min(1).max(1000), hung: z.boolean() })
+
 /** What a quote's picture is of, as the app says it: the plan, the screens on the quote (`screensMark`) and where each is. */
 export const quotePictureOf = z.object({
   plan: id,
   mark: text(4000, 'The screens'),
   places: z.array(screenAt).min(1).max(MOST_PICTURED),
+  /** Each of those screens, for the client to turn in 3D; left out by an app from before they could. */
+  screens: z.array(screenDrawn).max(MOST_PICTURED).optional(),
+  turns: z.enum(CLIENT_TURNS).optional(),
 })
 /** A quote's picture as it's kept, with the venue the plan is of, its size in pixels and when it was put on. */
 export interface QuotePicture extends z.infer<typeof quotePictureOf> {
@@ -421,7 +431,12 @@ export interface QuotePicture extends z.infer<typeof quotePictureOf> {
   width: number
   height: number
   at: string
+  /** The plan as it was when the screens were placed in it: another drawing or size since, and the room isn't shown round them. */
+  placedIn?: string
 }
+
+/** What of a picture the client can turn: nothing, for one from before they could. */
+export const clientTurns = (p: Pick<QuotePicture, 'places' | 'screens' | 'turns'>): ClientTurns => (p.screens?.length === p.places.length ? (p.turns ?? 'nothing') : 'nothing')
 
 /** The LED screens on a quote, by their mark: how many of each, and what each is built of. The same while they're the same screens, whatever their kit costs. */
 export const screensMark = (lines: readonly Pick<QuoteLine, 'qty' | 'screen'>[]): string =>

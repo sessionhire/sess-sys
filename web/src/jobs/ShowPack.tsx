@@ -3,6 +3,7 @@ import {
   boxConnectUrl,
   firstName,
   PLAN_3D,
+  roomsOf,
   showPack,
   showPackFileName,
   showPackKit,
@@ -18,6 +19,7 @@ import { Heading } from '../Icon.tsx'
 import { useLate } from '../useLate.ts'
 import { useAccess } from '../role.ts'
 import { appVersion } from '../version.ts'
+import { layoutLayers, withLayers } from './jobLayout.ts'
 import { planBytes } from './plans.ts'
 import { sheetInput } from './SheetScreen.tsx'
 
@@ -53,7 +55,7 @@ export function ShowPackCard({ view, job, phase }: { view: View; job: JobView; p
     if (badAddress) return
     setDone(undefined)
     setBusy(true)
-    const { plans, missed } = await plansFor(view, phase ? [phase] : job.phases)
+    const { plans, missed } = await plansFor(view, job.id, phase ? [phase] : job.phases)
     setBusy(false)
     setWithout(missed)
     const name = showPackFileName(job.name, phase?.name)
@@ -126,18 +128,22 @@ export function ShowPackCard({ view, job, phase }: { view: View; job: JobView; p
   )
 }
 
-/** A plan as the pack holds one, which every app that opens a pack reads: a model written out in the venue file (ADR 0334). */
-async function asText(file: ArrayBuffer): Promise<string | undefined> {
+/** A plan as the pack holds one, which every app that opens a pack reads: a model written out in the venue file (ADR 0334), a drawing with the job's layout and what's marked on it as lines (ADR 0335). */
+async function asText(file: ArrayBuffer, view: View, jobId: string, planId: string): Promise<string | undefined> {
   const { packVenue, readVenue } = await import('../venue/file')
   const kept = readVenue(file)
-  return kept ? JSON.stringify(packVenue(kept.def, kept.geometry)) : undefined
+  if (!kept) return undefined
+  if (kept.geometry.kind === 'model') return JSON.stringify(packVenue(kept.def, kept.geometry))
+  const layers = layoutLayers(kept.def, view.venueLayout.of(jobId, planId), view.venueMarks.of(planId))
+  return JSON.stringify(packVenue(withLayers(kept.def, layers, jobId), { kind: 'plan', layers: [...kept.geometry.layers, ...layers] }))
 }
 
-/** The 3D plans on the pages of these phases' venues, and the names of the venues whose plan couldn't be fetched. */
-async function plansFor(view: View, phases: readonly PhaseView[]) {
+/** The 3D plans of the rooms the job is in at these phases' venues, and the names of the venues whose plan couldn't be fetched. */
+async function plansFor(view: View, jobId: string, phases: readonly PhaseView[]) {
   const venues = new Map(phases.flatMap((p) => (p.venue ? [[p.venue.id, p.venue.name] as const] : [])))
-  const docs = [...venues].flatMap(([id, venue]) => view.attachments.of('venue', id).flatMap((d) => (d.kind === PLAN_3D && d.file ? [{ doc: d, venue }] : [])))
-  const got = await Promise.all(docs.map(async ({ doc, venue }) => ({ venue, text: await planBytes(doc).then(asText).catch(() => undefined) })))
+  const inRooms = view.venueLayout.rooms(jobId)
+  const docs = [...venues].flatMap(([id, venue]) => roomsOf(view.attachments.of('venue', id).filter((d) => d.kind === PLAN_3D && d.file), inRooms).rooms.map((doc) => ({ doc, venue })))
+  const got = await Promise.all(docs.map(async ({ doc, venue }) => ({ venue, text: await planBytes(doc).then((f) => asText(f, view, jobId, doc.id)).catch(() => undefined) })))
   return {
     plans: got.flatMap(({ venue, text }) => (text === undefined ? [] : [{ venue, text }])),
     missed: [...new Set(got.filter((g) => g.text === undefined).map((g) => g.venue))],

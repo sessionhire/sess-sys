@@ -203,6 +203,10 @@ const PA_QUOTE = { id: 'q2', projectId: 'gala', lines: [{ id: 'l1', kind: 'kit' 
 const RIGGING = {
   id: 'r1', planId: 'hall', kind: 'rigging' as const, name: 'R1', points: [[25_000.5, 9_000]] as [number, number][], height: 7.5, loadKg: 500, source: 'House rigging plan', supply: '', width: null, high: null, note: '', drawing: 'a',
 }
+const LAID = {
+  id: 's1', projectId: 'gala', planId: 'hall', kind: 'screen' as const, name: 'Main screen', at: [12_000, 4_000.5] as [number, number], up: 1.2, turn: 0, width: 6, height: 3.5, depth: 0.1, hung: true,
+  weightKg: 640, hangsFrom: ['r1'], cols: 12, rows: 7, lineId: 'l1', note: '', drawing: 'a',
+}
 const LOAD_OUT = { id: 'out', projectId: 'gala', name: 'Load out', start: day(6), end: day(7), venueId: 'nb', notes: '' }
 const DELIVERY = { id: 'd1', kind: 'other' as const, what: 'Delivery', ref: null, group: '', qty: 1, days: 1, unitCents: 15000, vat: '13.5' as const }
 
@@ -470,6 +474,15 @@ const CASES: Case[] = [
   c('venueMark.save', { ...RIGGING, id: 'in', kind: 'route', name: 'L1', points: [[0, 0], [0, 5_000]], height: null, loadKg: null, source: '' }, { as: 'a load-in route', plans: ['hall'] }),
   c('venueMark.remove', { id: 'r1', planId: 'hall' }, { plans: ['hall'], before: [m('venueMark.save', RIGGING)] }),
   c('attachment.remove', { id: 'hall' }, { as: 'a 3D plan with marks on it', plans: ['hall'], before: [m('venueMark.save', RIGGING)] }),
+
+  // A job laid out in its venue (ADR 0335), which goes with the plan too.
+  c('jobRoom.add', { id: 'room1', projectId: 'gala', planId: 'hall' }, { plans: ['hall'] }),
+  c('jobRoom.add', { id: 'room2', projectId: 'gala', planId: 'hall' }, { as: 'a room it is in already', plans: ['hall'], before: [m('jobRoom.add', { id: 'room1', projectId: 'gala', planId: 'hall' })] }),
+  c('jobRoom.remove', { id: 'room1', projectId: 'gala' }, { plans: ['hall'], before: [m('jobRoom.add', { id: 'room1', projectId: 'gala', planId: 'hall' })] }),
+  c('layoutItem.save', { ...LAID, name: ' Main  screen ' }, { plans: ['hall'] }),
+  c('layoutItem.save', { ...LAID, at: [0, 0], weightKg: null, hangsFrom: [], hung: false }, { as: 'moved', plans: ['hall'], before: [m('layoutItem.save', LAID)] }),
+  c('layoutItem.remove', { id: 's1', projectId: 'gala' }, { plans: ['hall'], before: [m('layoutItem.save', LAID)] }),
+  c('attachment.remove', { id: 'hall' }, { as: 'a 3D plan with a job laid out in it', plans: ['hall'], before: [m('layoutItem.save', LAID), m('jobRoom.add', { id: 'room1', projectId: 'gala', planId: 'hall' })] }),
 
   // Money.
   c('quote.save', { id: 'q2', projectId: 'gala', lines: [{ id: 'l1', kind: 'kit', what: 'd&b Y10P', ref: 'y10p', group: 'Audio', qty: 4, days: 3, unitCents: 4500, vat: '23' }, { id: 'l2', kind: 'other', what: 'Delivery', ref: null, group: '', qty: 1, days: 1, unitCents: 15000, vat: '13.5' }], discountPct: 5, notes: 'Second go' }, { as: 'a new version' }),

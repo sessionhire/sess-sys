@@ -21,6 +21,7 @@ import { officeCommandSchemas } from './office.ts'
 import { stockCommandSchemas } from './stock.ts'
 import { timesheetCommandSchemas } from './timesheets.ts'
 import { attachmentCommandSchemas } from './attachments.ts'
+import { venueLayoutCommandSchemas } from './venue-layout.ts'
 import { venueMarkCommandSchemas } from './venue-marks.ts'
 import { jobPhotoCommandSchemas } from './job-photos.ts'
 import { quoteCommandSchemas } from './quotes.ts'
@@ -70,6 +71,7 @@ export const commandSchemas = {
   ...countCommandSchemas,
   ...attachmentCommandSchemas,
   ...venueMarkCommandSchemas,
+  ...venueLayoutCommandSchemas,
   ...jobPhotoCommandSchemas,
   ...quoteCommandSchemas,
   ...damageCommandSchemas,

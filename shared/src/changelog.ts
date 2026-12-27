@@ -28,6 +28,22 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.418.0',
+    date: '2026-12-27',
+    title: 'Clients turn their LED screen in 3D, and stand it in their own room',
+    what: "When a quote has the picture of its LED screen in the venue, the client's link now has See it in 3D beside it. They see the screen as they would standing at the front or the back, with a person for size, and can turn it any way. On an iPhone, or an Android phone that can do it, they can also point the camera at the floor and see the screen there at its real size. You choose what they can turn, under the picture on the quote: the room and the screens, just the screens, or nothing. A drawing starts with the room, as only its walls and stage are sent. A 3D model or a phone scan starts with just the screens, as it can show anything. Nothing marked on the plan is ever sent. You can change it after the quote has gone. Quotes with a picture from before today stay as they were: put the picture on again to offer it.",
+    prs: [699],
+    adrs: [336],
+  },
+  {
+    version: '1.417.0',
+    date: '2026-12-27',
+    title: 'Lay a job out in its venue, room by room',
+    what: "On a job's Show pack, open the venue in 3D and put in what the job has: screens, stage decks, truss, sound, projectors, the control position and seats. Tap where each goes, or type it. The LED screens on the quote are offered with their size and the weight of their panels, and a new job can start as a copy of the last one there. A venue with more than one room or level has a 3D plan for each, and the job says which it's in. The crew see the layout from their call sheet, in 3D and in words, and it's in the show pack for the Crewbox. Pixel Map Maker, Throw Calc and Light can open it too, through a venue link made with \"Let it read jobs' layouts\" ticked in Admin.",
+    prs: [699],
+    adrs: [335],
+  },
+  {
     version: '1.416.0',
     date: '2026-12-27',
     title: "A venue's 3D plan: bigger models, the right size, and no lost versions",

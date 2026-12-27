@@ -71,19 +71,30 @@ export interface Stage {
   /** The tape measure, the cut and the layers (ADR 0333). */
   tools: VenueTools
   render: () => void
+  /** What a job stands in it (ADR 0335), or nothing: drawn, measured to and throwing its shadow as the building does. */
+  stand: (kit: THREE.Object3D | undefined) => void
   /** From one of the three sides, far enough back for all of it. */
-  look: (from: Look) => void
+  look: (from: string) => void
   /** Run after each drawing, for what is laid over it. */
   after?: (() => void) | undefined
   close: () => void
 }
 
+/** A page's own looks (ADR 0336), some from where a person would stand rather than from outside it all. */
+export interface OwnLooks {
+  looks: readonly (readonly [string, string])[]
+  /** Where a look is from and at; none for one of the three sides. */
+  eye: (look: string) => { from: THREE.Vector3; at: THREE.Vector3 } | undefined
+  /** Without the tape measure, the cut and the layers. */
+  plain?: boolean
+}
+
 /** What's drawn, put in `el` to be turned and zoomed. `onLook` is one of the three sides picked on the whole screen. Throws where the browser can't draw in 3D. */
-export function stageIn(el: HTMLElement, drawn: THREE.Object3D, title: string, onLook: (from: Look) => void, onMeasured?: (length: number | null) => void): Stage {
+export function stageIn(el: HTMLElement, drawn: THREE.Object3D, title: string, onLook: (from: Look) => void, onMeasured?: (length: number | null) => void, own?: OwnLooks): Stage {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true })
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2))
   const canvas = renderer.domElement
-  const whole = wholeScreen(el, { title, looks: LOOKS, onLook: (k) => onLook(k as Look), onTurn: () => turn() })
+  const whole = wholeScreen(el, { title, looks: own?.looks ?? LOOKS, onLook: (k) => onLook(k as Look), onTurn: () => turn() })
   whole.set({ say: FINGERS })
   const { holder } = whole
   const over = document.createElement('div')
@@ -110,7 +121,7 @@ export function stageIn(el: HTMLElement, drawn: THREE.Object3D, title: string, o
   }
   hold()
   // Between the page and the whole screen its shape changes, so a look nobody has moved from is taken again to fit.
-  let last: Look | undefined
+  let last: string | undefined
   let refit = false
   controls.addEventListener('start', () => (last = undefined))
   const turn = () => {
@@ -123,12 +134,13 @@ export function stageIn(el: HTMLElement, drawn: THREE.Object3D, title: string, o
     stage.after?.()
     tools.place()
   }
+  let kit: THREE.Object3D | undefined
   const tools = venueTools({
     scene,
     camera: () => camera,
     canvas,
     over,
-    solid: () => [drawn],
+    solid: () => (kit ? [drawn, kit] : [drawn]),
     venue: () => drawn,
     look: () => looks,
     ...(onMeasured ? { onMeasured } : {}),
@@ -138,7 +150,7 @@ export function stageIn(el: HTMLElement, drawn: THREE.Object3D, title: string, o
       render()
     },
   })
-  whole.tools(tools.el)
+  if (!own?.plain) whole.tools(tools.el)
   controls.addEventListener('change', render)
   const watch = new ResizeObserver(() => {
     const [w, h] = [holder.clientWidth, holder.clientHeight]
@@ -159,20 +171,40 @@ export function stageIn(el: HTMLElement, drawn: THREE.Object3D, title: string, o
     whole,
     tools,
     render,
+    stand(next) {
+      if (kit) {
+        scene.remove(kit)
+        letGo(kit)
+      }
+      kit = next
+      if (kit) scene.add(kit)
+      renderer.shadowMap.needsUpdate = true
+      render()
+    },
     look(side) {
       last = side
       whole.set({ look: side })
+      const eye = own?.eye(side)
+      // Wider from where someone stands, as they'd see it, and as wide across on a phone held upright.
+      const shape = holder.clientWidth / Math.max(1, holder.clientHeight)
+      camera.fov = eye ? Math.min(100, THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(Math.PI / 6) / Math.min(1, shape)))) : 40
       const { center, radius } = around(drawn)
       const up = THREE.MathUtils.degToRad(camera.fov)
       const across = 2 * Math.atan(Math.tan(up / 2) * (holder.clientWidth / Math.max(1, holder.clientHeight)))
       const far = Math.max(radius, 1) / Math.sin(Math.min(up, across) / 2)
       const from: Record<Look, [number, number, number]> = { angle: [0.5, 0.55, 0.7], above: [0, 1, 0.001], audience: [0, 0.12, 1] }
-      camera.near = far / 1000
+      camera.near = eye ? 0.05 : far / 1000
       camera.far = far * 10
       camera.updateProjectionMatrix()
-      controls.target.copy(center)
       controls.maxDistance = far * 3
-      camera.position.set(...from[side]).normalize().multiplyScalar(far).add(center)
+      if (eye) {
+        controls.target.copy(eye.at)
+        camera.position.copy(eye.from)
+        controls.update()
+        return render()
+      }
+      controls.target.copy(center)
+      camera.position.set(...from[side as Look]).normalize().multiplyScalar(far).add(center)
       controls.update()
       render()
     },
@@ -182,6 +214,7 @@ export function stageIn(el: HTMLElement, drawn: THREE.Object3D, title: string, o
       looks.dispose()
       day.dispose()
       controls.dispose()
+      if (kit) letGo(kit)
       scene.remove(drawn)
       renderer.dispose()
       whole.dispose()

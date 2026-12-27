@@ -42,7 +42,7 @@ import { usePrintSheet } from '../printing.ts'
 import { serverUrl } from '../server.ts'
 import { QuotePill } from './QuoteStatus.tsx'
 import { MarginWords } from './QuoteLine.tsx'
-import { QuotePictureFigure } from './QuotePicture.tsx'
+import { ClientTurnsField, QuotePictureFigure } from './QuotePicture.tsx'
 import { useQuotePicture } from './quotePicture.ts'
 import { Lines, QuoteSheet, QuoteSheetPage, Totals } from './QuoteSheet.tsx'
 import { BillingCard } from './Billing.tsx'
@@ -222,6 +222,7 @@ export function QuotePart({ view, job }: { view: View; job: JobView }) {
             </p>
             {q.notes && <p className="notes">{q.notes}</p>}
             {pictured && <QuotePictureFigure q={q} />}
+            {pictured && <ClientTurnsField q={q} gone />}
             <Emails emails={q.emails} />
             <ChangesAsked q={q} />
             <ClientLink q={q} on={!!m.quoting.acceptOnline} />

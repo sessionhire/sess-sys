@@ -1,5 +1,5 @@
 import { isGlb, settingsOf, withSettings, type VenueFile } from './venue-file.ts'
-import { drawingChanged, drawingOf, MAY_BE_MOVED, onFloor, type PlanSettings, type VenueMark } from '@sh/shared'
+import { drawingChanged, drawingOf, laidOut, MAY_BE_MOVED, onFloor, type LaidOut, type LayoutItem, type PlanSettings, type VenueMark } from '@sh/shared'
 
 /**
  * A venue's 3D plan as crew get it (ADR 0330): the building as it's drawn.
@@ -25,14 +25,22 @@ export interface CrewPlan {
   /** The building, or null for a model, which the page asks for on its own as it's far too large to write out in here. */
   file: VenueFile | null
   marks: { kind: VenueMark['kind']; name: string; at: [number, number][]; height: number }[]
+  /** What their job has where in it (ADR 0335). */
+  layout: LaidOut[]
   moved: string
 }
 
-export function crewPlan(file: Buffer, marks: readonly VenueMark[]): CrewPlan {
+/** What of a plan's settings places on it need. */
+export function planSettings(file: Buffer): PlanSettings {
   const { id, kind, metresPerUnit = 1, origin = [0, 0], zUp = false } = settingsOf(file)
-  const settings: PlanSettings = { id, kind: kind === 'model' ? 'model' : 'plan', metresPerUnit, origin, zUp }
+  return { id, kind: kind === 'model' ? 'model' : 'plan', metresPerUnit, origin, zUp }
+}
+
+export function crewPlan(file: Buffer, marks: readonly VenueMark[], layout: readonly LayoutItem[] = []): CrewPlan {
+  const settings = planSettings(file)
   const now = drawingOf(settings)
-  const moved = marks.filter((m) => m.drawing !== now)
+  const all = [...marks, ...layout]
+  const moved = all.filter((m) => m.drawing !== now)
   return {
     file: isGlb(file) ? null : (JSON.parse(planForCrew(file).toString('utf8')) as VenueFile),
     marks: marks.map((m) => ({
@@ -44,6 +52,7 @@ export function crewPlan(file: Buffer, marks: readonly VenueMark[]): CrewPlan {
       }),
       height: m.height ?? 0,
     })),
-    moved: moved.length ? `${drawingChanged(moved, marks)} ${MAY_BE_MOVED}` : '',
+    layout: layout.map((i) => laidOut(settings, i)),
+    moved: moved.length ? `${drawingChanged(moved, all)} ${MAY_BE_MOVED}` : '',
   }
 }

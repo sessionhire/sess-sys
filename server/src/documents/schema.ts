@@ -146,6 +146,44 @@ const MIGRATIONS: string[] = [
   );
   CREATE INDEX IF NOT EXISTS venue_plan_versions_plan ON venue_plan_versions (plan_id, left_at DESC);
   `,
+  // A job laid out in its venue (ADR 0335): which rooms it's in, and what goes where. Places are in the drawing's own units;
+  // the rest is metres and kilos. A rigging point it hangs from may since have been taken off the plan.
+  `
+  CREATE TABLE IF NOT EXISTS venue_layout_items (
+    id          text PRIMARY KEY,
+    project_id  text NOT NULL REFERENCES projects(id),
+    plan_id     text NOT NULL REFERENCES attachments(id),
+    kind        text NOT NULL CHECK (kind IN ('screen', 'deck', 'truss', 'speaker', 'projector', 'control', 'seats', 'other')),
+    name        text NOT NULL,
+    at          jsonb NOT NULL,
+    up_m        double precision NOT NULL,
+    turn        double precision NOT NULL,
+    width_m     double precision NOT NULL,
+    height_m    double precision NOT NULL,
+    depth_m     double precision NOT NULL,
+    hung        boolean NOT NULL,
+    weight_kg   integer CHECK (weight_kg > 0),
+    hangs_from  text[] NOT NULL DEFAULT '{}',
+    cols        integer,
+    rows        integer,
+    line_id     text,
+    note        text NOT NULL DEFAULT '',
+    drawing     text NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS venue_layout_items_project ON venue_layout_items (project_id);
+  CREATE INDEX IF NOT EXISTS venue_layout_items_plan ON venue_layout_items (plan_id);
+  CREATE TABLE IF NOT EXISTS job_rooms (
+    id          text PRIMARY KEY,
+    project_id  text NOT NULL REFERENCES projects(id),
+    plan_id     text NOT NULL REFERENCES attachments(id)
+  );
+  CREATE INDEX IF NOT EXISTS job_rooms_project ON job_rooms (project_id);
+  CREATE INDEX IF NOT EXISTS job_rooms_plan ON job_rooms (plan_id);
+  `,
+  // A link that may also read a venue's marks and what jobs lay out in it (ADR 0335). Those made before were given to read plans and nothing else.
+  `
+  ALTER TABLE venue_feed_links ADD COLUMN IF NOT EXISTS may_read_jobs boolean NOT NULL DEFAULT false;
+  `,
 ]
 
 export const DOCUMENTS: Module = { versionTable: 'documents_schema_version', migrations: MIGRATIONS }

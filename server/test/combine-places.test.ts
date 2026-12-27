@@ -158,6 +158,9 @@ describe('making two jobs one', () => {
       ['subhire_orders', { id: 'order', supplier: 'PSI', number: 7, project_id: gone }, 'subhireOrder'],
       ['job_photos', { id: 'photo', project_id: gone, file_key: 'k1', thumb_key: 't1', width: 1, height: 1, bytes: 1, added_at: AT }, 'jobPhoto'],
       ['attachments', { id: 'plan', kind: 'other', title: 'Plot', added_at: AT, project_id: gone }, 'attachment'],
+      // What it has in one of its venue's rooms (ADR 0335).
+      ['venue_layout_items', { id: 'laid', project_id: gone, plan_id: 'plan', kind: 'truss', name: 'Front truss', at: '[0,0]', up_m: 5, turn: 0, width_m: 12, height_m: 0.29, depth_m: 0.29, hung: true, note: '', drawing: 'hall' }, 'layoutItem'],
+      ['job_rooms', { id: 'room', project_id: gone, plan_id: 'plan' }, 'jobRoom'],
       // Its quote, and an earlier version deleted since, which devices don't have, nor its email.
       ['quotes', { id: 'q1', project_id: gone, version: 1, status: 'sent', lines: '[]', deleted_at: AT }],
       ['quotes', { id: 'q2', project_id: gone, version: 2, status: 'accepted', lines: '[]' }, 'quote'],
@@ -222,6 +225,8 @@ describe('making two jobs one', () => {
       { assetId: 'a2', said: 'here', scanned: true },
     ])
     expect(await latest(db, 'project', 'gala')).toMatchObject({ hire: { how: 'collected' } })
+    expect(await latest(db, 'layoutItem', 'laid')).toMatchObject({ projectId: 'gala', name: 'Front truss' })
+    expect(await latest(db, 'jobRoom', 'room')).toMatchObject({ projectId: 'gala', planId: 'plan' })
     // Not on devices, so not sent to them: a day taken off the calendar, and a deleted version's email.
     expect(await latest(db, 'calendarDay', `lx.${NEXT}`)).toBeUndefined()
     expect(await latest(db, 'quoteEmail', 'mail1')).toBeUndefined()

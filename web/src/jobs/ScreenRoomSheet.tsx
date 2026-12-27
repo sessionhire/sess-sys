@@ -1,4 +1,4 @@
-import { PLAN_3D, screensMark, venueLabel, type AttachmentView, type JobView, type QuoteView, type ScreenAt, type View } from '@sh/shared'
+import { clientTurns, PLAN_3D, screensMark, venueLabel, type AttachmentView, type JobView, type QuoteView, type ScreenAt, type View } from '@sh/shared'
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Refusal, useAct } from '../act.tsx'
 import { planBytes } from './plans.ts'
@@ -110,8 +110,11 @@ export function ScreenRoomSheet({ q, job, view, lines, line, onClose }: { q: Quo
         first={Math.max(0, screens.findIndex((s) => s.line === line))}
         places={places}
         onPlaces={(ps) => left.set(key, ps)}
-        onPicture={async (jpeg, ps) => {
-          await sendQuotePicture(q.id, { plan: plan.id, mark, places: ps }, jpeg)
+        onPicture={async (jpeg, ps, kind) => {
+          const drawn = screens.map((s) => ({ ...s.size, cols: s.cols, rows: s.rows, hung: s.stands === 'hung' }))
+          // A drawing shows walls and a stage and no more, so the client gets the room; a model or a scan can show anything, so that's for the office to say (ADR 0336).
+          const turns = q.picture?.screens && q.picture.plan === plan.id ? clientTurns(q.picture) : kind === 'plan' ? 'room' : 'screens'
+          await sendQuotePicture(q.id, { plan: plan.id, mark, places: ps, screens: drawn, turns }, jpeg)
           shut()
           void import('../notices.ts').then(({ showToast }) => showToast({ id: `picture-${q.id}-${Date.now()}`, title: 'The picture is on the quote', body: 'The client sees it under the totals: look at the Client side.' }))
         }}

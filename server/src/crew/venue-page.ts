@@ -1,4 +1,4 @@
-import { fileSize, LOADS_AS_TYPED, LOGO_SVG, markFacts, VENUE_MARK_KINDS, VENUE_MARK_WORDS, type SheetDocument, type VenueMark } from '@sh/shared'
+import { fileSize, LAYOUT_KINDS, LAYOUT_WORDS, layoutFacts, LOADS_AS_TYPED, LOGO_SVG, markFacts, VENUE_MARK_KINDS, VENUE_MARK_WORDS, type LayoutItem, type SheetDocument, type VenueMark } from '@sh/shared'
 import { pagePolicy } from '../http.ts'
 import { IN_APP_SCRIPT } from './in-app.ts'
 import { CSS, h, keepLine, STATUS_BAR } from './page.ts'
@@ -37,7 +37,7 @@ export const VENUE_PAGE_POLICY = pagePolicy([START_SCRIPT, IN_APP_SCRIPT], { dra
 const lines = (s: string) => h(s).replace(/\n/g, '<br>')
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 
-export function renderVenuePlan(venue: string, plan: SheetDocument, marks: readonly VenueMark[], base: string, callId: string): string {
+export function renderVenuePlan(venue: string, plan: SheetDocument, marks: readonly VenueMark[], layout: readonly LayoutItem[], base: string, callId: string): string {
   const sheet = `${h(base)}/sheet/${encodeURIComponent(callId)}`
   return `<!doctype html>
 <html lang="en-IE">
@@ -66,10 +66,23 @@ ${STATUS_BAR}
     <button type="button" id="plan-again" hidden>Try again</button>
   </section>
 
+  ${marks.length || layout.length ? '<p id="plan-moved" class="flash warn" hidden></p>' : ''}
+  ${
+    layout.length
+      ? `<section id="layout"><h2>What goes where</h2>${LAYOUT_KINDS.map((kind) => {
+          const these = layout.filter((i) => i.kind === kind)
+          if (!these.length) return ''
+          return `
+    <div class="call"><h3>${LAYOUT_WORDS[kind].heading}</h3><ul>${these
+      .map((i) => `<li><b>${h(i.name)}</b><br>${h(capital(layoutFacts(i).join(' · ')))}${i.note ? `<br><small>${lines(i.note)}</small>` : ''}</li>`)
+      .join('')}</ul></div>`
+        }).join('')}
+  </section>`
+      : ''
+  }
   ${
     marks.length
-      ? `<section id="marks"><h2>Marked on it</h2>
-    <p id="plan-moved" class="flash warn" hidden></p>${VENUE_MARK_KINDS.map((kind) => {
+      ? `<section id="marks"><h2>Marked on it</h2>${VENUE_MARK_KINDS.map((kind) => {
       const these = marks.filter((m) => m.kind === kind)
       if (!these.length) return ''
       return `
@@ -94,11 +107,11 @@ ${STATUS_BAR}
 </html>`
 }
 
-const VENUE_PAGE_CSS = `
+/** What a 3D view on a page of the server's needs, on this one and on a client's (finance/quote-room-page.ts). */
+export const STAGE_CSS = `
 main.venue-page{max-width:880px}
 .venue-page h3{margin:0;font-size:1rem}
 .venue-page [hidden]{display:none}
-.venue-page #plan>button{justify-self:start}
 .looks{display:flex;flex-wrap:wrap;gap:8px}
 .looks button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--panel)}
 .scene{position:relative;height:clamp(260px,50vh,560px);border-radius:8px;background:var(--bg);overflow:hidden;cursor:grab}
@@ -127,7 +140,11 @@ main.venue-page{max-width:880px}
 .venue-tools-layers label{display:flex;align-items:center;gap:8px;min-height:44px}
 .venue-tools-layers input{width:auto;min-height:0}
 .venue-length{position:absolute;inset:0 auto auto 0;padding:0 8px;border-radius:4px;background:var(--ink);color:var(--panel);font-size:.8125rem;font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
-#marks .call ul{gap:8px;overflow-wrap:anywhere}
+`
+
+const VENUE_PAGE_CSS = `${STAGE_CSS}
+.venue-page #plan>button{justify-self:start}
+#marks .call ul,#layout .call ul{gap:8px;overflow-wrap:anywhere}
 #marks .check{color:var(--warn)}
 @media print{#plan{display:none}}
 `

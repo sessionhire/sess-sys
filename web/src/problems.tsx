@@ -607,6 +607,13 @@ function describer(view: View): (m: Mutation) => string {
         return `Mark ${str(a.name, 'something')} on a venue's 3D plan`
       case 'venueMark.remove':
         return "Take a mark off a venue's 3D plan"
+      case 'layoutItem.save':
+        return `Put ${str(a.name, 'something')} in a job's layout`
+      case 'layoutItem.remove':
+        return "Take something out of a job's layout"
+      case 'jobRoom.add':
+      case 'jobRoom.remove':
+        return 'Say which room a job is in'
       // A count (ADR 0030): turned down only when the place or case was never saved.
       case 'count.record':
         return `Record the count of ${a.placeId ? place(a.placeId) : item(a.caseId)}`
