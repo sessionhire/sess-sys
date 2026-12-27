@@ -400,6 +400,7 @@ export function JobScreen({ view, id, part: asked, task: askedTask }: { view: Vi
         {/* Its documents (ADR 0196), first, as what crew take to the show: those for the crew go on their call sheets. */}
         {part === 'pack' && (
           <Attachments
+            job={job}
             owner={{ owner: 'job', id: job.id, name: job.name }}
             hint="Those the crew can see are on the call sheet of everyone who has said yes to a call on this job."
             venues={[...new Map([job.venue, ...job.phases.map((p) => p.venue)].flatMap((v) => (v ? [[v.id, { id: v.id, name: v.name }] as const] : []))).values()]}

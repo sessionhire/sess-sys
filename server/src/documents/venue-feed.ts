@@ -1,17 +1,21 @@
-import { PLAN_3D, VENUE_FEED_NAME_MAX, VENUE_FEED_PATH, venueCorrection, type VenueCorrection, type VenueFeed, type VenueFeedLink, type VenueFeedLinks, type VenueFeedMade } from '@sh/shared'
+import { PLAN_3D, STOPPED, VENUE_FEED_NAME_MAX, VENUE_FEED_PATH, venueCorrection, type VenueCorrection, type VenueFeed, type VenueFeedLink, type VenueFeedLinks, type VenueFeedMade, type VenueLayoutFeed } from '@sh/shared'
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import type { Db, Queryable } from '../db.ts'
 import { publicOrigin } from '../http.ts'
 import { Refused } from '../kernel.ts'
 import { correctedPlanFile } from './attachments.ts'
+import { crewPlan } from './crew-plan.ts'
+import { layoutOf } from './venue-layout.ts'
+import { marksOf } from './venue-marks.ts'
 import { asJson, isGlb, settingsOf, withSettings } from './venue-file.ts'
 import { FileGone, FileLocked, NotKept, type DocumentFiles } from './files.ts'
 
 /**
  * The venue feed (ADR 0314): venues' 3D plans for the apps that draw them. Those have no sign-in and are open to
  * anyone, so the way in is a private link, one for each place it's used, which a director makes and turns off in Admin.
- * It gives a venue's name and its plans: no address, contact, notes or jobs. A link made to may also put a plan's settings
+ * It gives a venue's name and its plans: no address, contact, notes or jobs. One made to also gives what's marked on a plan
+ * and what jobs lay out in it, with those jobs' names (ADR 0335). A link made to may also put a plan's settings
  * right (ADR 0323): its size, which way up it is, its middle and its layers, never its drawing or anything else.
  *
  * Any site may ask, since the code in the link is what lets it in, not where it asks from: no cookie is looked at, so a
@@ -29,11 +33,25 @@ const NOT_A_LINK = 'That link is not one of ours, or has been turned off. Ask fo
 const hashOf = (code: string) => createHash('sha256').update(code).digest('hex')
 const iso = (v: unknown) => new Date(v as string).toISOString()
 
-async function linksOf(q: Queryable): Promise<VenueFeedLink[]> {
-  const { rows } = await q.query<{ id: string; name: string; made_at: string; last_used: string | null; may_save: boolean }>(
-    'SELECT id, name, made_at, last_used, may_save FROM venue_feed_links ORDER BY made_at, id'
+/** The jobs going ahead with something laid out in each plan, the latest first. */
+async function jobsLaidOut(q: Queryable): Promise<Map<string, { id: string; name: string; start: string | null }[]>> {
+  const { rows } = await q.query<{ plan_id: string; id: string; name: string; start: string | null }>(
+    `SELECT DISTINCT i.plan_id, p.id, p.name, (SELECT min(ph.start_day)::text FROM phases ph WHERE ph.project_id = p.id) AS start
+       FROM venue_layout_items i JOIN projects p ON p.id = i.project_id
+      WHERE p.status <> ALL($1::text[])
+      ORDER BY start DESC NULLS LAST, p.name, p.id`,
+    [[...STOPPED]]
   )
-  return rows.map((r) => ({ id: r.id, name: r.name, madeAt: iso(r.made_at), maySave: r.may_save, lastUsed: r.last_used ? iso(r.last_used) : null }))
+  const by = new Map<string, { id: string; name: string; start: string | null }[]>()
+  for (const { plan_id, ...job } of rows) by.set(plan_id, [...(by.get(plan_id) ?? []), job])
+  return by
+}
+
+async function linksOf(q: Queryable): Promise<VenueFeedLink[]> {
+  const { rows } = await q.query<{ id: string; name: string; made_at: string; last_used: string | null; may_save: boolean; may_read_jobs: boolean }>(
+    'SELECT id, name, made_at, last_used, may_save, may_read_jobs FROM venue_feed_links ORDER BY made_at, id'
+  )
+  return rows.map((r) => ({ id: r.id, name: r.name, madeAt: iso(r.made_at), maySave: r.may_save, mayReadJobs: r.may_read_jobs, lastUsed: r.last_used ? iso(r.last_used) : null }))
 }
 
 export function registerVenueFeed(app: FastifyInstance, { db, files }: { db: Db; files: DocumentFiles }) {
@@ -42,13 +60,13 @@ export function registerVenueFeed(app: FastifyInstance, { db, files }: { db: Db;
     return { links: await linksOf(db.reads) }
   })
 
-  app.post<{ Body: { name?: unknown; maySave?: unknown } | undefined }>('/api/venue-feed-links', { config: { needs: 'company' } }, async (req, reply): Promise<VenueFeedMade | void> => {
+  app.post<{ Body: { name?: unknown; maySave?: unknown; mayReadJobs?: unknown } | undefined }>('/api/venue-feed-links', { config: { needs: 'company' } }, async (req, reply): Promise<VenueFeedMade | void> => {
     reply.header('cache-control', 'no-store')
     const name = typeof req.body?.name === 'string' ? req.body.name.trim() : ''
     if (!name) return reply.code(400).send({ error: 'Say where the link will be used, so you know which one to turn off.' })
     if (name.length > VENUE_FEED_NAME_MAX) return reply.code(400).send({ error: `Keep the name to ${VENUE_FEED_NAME_MAX} letters.` })
     const code = randomBytes(24).toString('base64url')
-    await db.query('INSERT INTO venue_feed_links (id, name, code_hash, may_save) VALUES ($1, $2, $3, $4)', [randomUUID(), name, hashOf(code), req.body?.maySave === true])
+    await db.query('INSERT INTO venue_feed_links (id, name, code_hash, may_save, may_read_jobs) VALUES ($1, $2, $3, $4, $5)', [randomUUID(), name, hashOf(code), req.body?.maySave === true, req.body?.mayReadJobs === true])
     return { address: `${publicOrigin(req)}${VENUE_FEED_PATH}/${code}`, links: await linksOf(db) }
   })
 
@@ -59,14 +77,14 @@ export function registerVenueFeed(app: FastifyInstance, { db, files }: { db: Db;
   })
 
   /** The link the code in the address is, if it's still on; noted as used. */
-  const letIn = async (code: string): Promise<{ name: string; maySave: boolean } | undefined> => {
+  const letIn = async (code: string): Promise<{ name: string; maySave: boolean; mayReadJobs: boolean } | undefined> => {
     if (!/^[\w-]{32}$/.test(code)) return undefined
-    const { rows } = await db.query<{ id: string; name: string; may_save: boolean; stale: boolean }>(
-      `SELECT id, name, may_save, (last_used IS NULL OR last_used < now() - interval '${USED_EVERY}') AS stale FROM venue_feed_links WHERE code_hash = $1`,
+    const { rows } = await db.query<{ id: string; name: string; may_save: boolean; may_read_jobs: boolean; stale: boolean }>(
+      `SELECT id, name, may_save, may_read_jobs, (last_used IS NULL OR last_used < now() - interval '${USED_EVERY}') AS stale FROM venue_feed_links WHERE code_hash = $1`,
       [hashOf(code)]
     )
     if (rows[0]?.stale) await db.query('UPDATE venue_feed_links SET last_used = now() WHERE id = $1', [rows[0].id])
-    return rows[0] && { name: rows[0].name, maySave: rows[0].may_save }
+    return rows[0] && { name: rows[0].name, maySave: rows[0].may_save, mayReadJobs: rows[0].may_read_jobs }
   }
   // Before anything else, so a refusal can be read by the app that asked, and said in its words.
   const open = async (_req: FastifyRequest, reply: FastifyReply) => {
@@ -83,12 +101,41 @@ export function registerVenueFeed(app: FastifyInstance, { db, files }: { db: Db;
         ORDER BY lower(v.name), lower(a.title), a.id`,
       [PLAN_3D]
     )
+    const jobs = link.mayReadJobs ? await jobsLaidOut(db.reads) : undefined
     return {
       format: 'letissier/venue-feed',
       version: 1,
       from: 'Session Hire',
       canSave: link.maySave,
-      venues: rows.map((r) => ({ id: r.id, venue: r.venue, title: r.title, bytes: r.file_bytes, updated: iso(r.file_at) })),
+      venues: rows.map((r) => ({ id: r.id, venue: r.venue, title: r.title, bytes: r.file_bytes, updated: iso(r.file_at), ...(jobs ? { jobs: jobs.get(r.id) ?? [] } : {}) })),
+    }
+  })
+
+  // What's marked on a plan, and one job's layout in it (ADR 0335), for a link made to read them.
+  app.get<{ Params: { code: string; id: string }; Querystring: { job?: string } }>(`${VENUE_FEED_PATH}/:code/:id/layout`, { onRequest: open, config: { rateLimit: FEED_LIMIT } }, async (req, reply): Promise<VenueLayoutFeed | void> => {
+    const link = await letIn(req.params.code)
+    if (!link) return reply.code(404).send({ error: NOT_A_LINK })
+    if (!link.mayReadJobs) return reply.code(403).send({ error: "That link reads plans only. A director can make one that also reads what's marked and laid out, in Session Hire under Admin, Connections." })
+    const { rows } = await db.reads.query<{ file_key: string }>('SELECT file_key FROM attachments WHERE id = $1 AND kind = $2 AND venue_id IS NOT NULL AND file_key IS NOT NULL', [req.params.id, PLAN_3D])
+    if (!rows[0]) return reply.code(404).send({ error: 'That plan is no longer there.' })
+    if (!files.on) return reply.code(409).send({ error: "The plans are in the storage bucket, which isn't set up on this server." })
+    const wanted = typeof req.query.job === 'string' ? (await jobsLaidOut(db.reads)).get(req.params.id)?.find((j) => j.id === req.query.job) : undefined
+    if (req.query.job && !wanted) return reply.code(404).send({ error: 'That job has nothing laid out here any more.' })
+    try {
+      const marks = await marksOf(db.reads, req.params.id)
+      const plan = crewPlan(await files.read(rows[0].file_key), marks, wanted ? await layoutOf(db.reads, wanted.id, req.params.id) : [])
+      return {
+        format: 'letissier/venue-layout',
+        version: 1,
+        job: wanted ? { id: wanted.id, name: wanted.name } : null,
+        items: plan.layout,
+        marks: marks.map(({ kind, name, height, loadKg, supply, width, high, note }, i) => ({ kind, name, at: plan.marks[i]!.at, height, loadKg, supply, width, high, note })),
+        moved: !!plan.moved,
+      }
+    } catch (err) {
+      if (err instanceof FileGone) return reply.code(404).send({ error: err.message })
+      if (err instanceof FileLocked) return reply.code(409).send({ error: err.message })
+      throw err
     }
   })
 

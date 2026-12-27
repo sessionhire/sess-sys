@@ -270,6 +270,10 @@ const ABOUT: Record<string, string> = {
   // Marks on venues' 3D plans (ADR 0325).
   venue_marks:
     "What's marked on venues' 3D plans: the plan (a document in attachments), whether it's a rigging point, a power supply, a door or a load-in route, its name, its place in the drawing's own units, a rigging point's height in metres and the most it holds in kilos with where that figure is from, what a supply gives, a door's opening in metres, a note, and which drawing it was marked on.",
+  // Jobs laid out in their venues (ADR 0335).
+  job_rooms: "Which of a venue's rooms a job is in: the job, and the room's 3D plan (a document in attachments).",
+  venue_layout_items:
+    "What jobs have where in their venues: the job, the 3D plan it's in (a document in attachments), what it is and its name, its place in the drawing's own units, how far off the floor and how turned, its size in metres, whether it's hung, its weight in kilos and the rigging points it hangs from, an LED screen's panels and the line of the quote it's from, a note, and which drawing it was put on.",
   backup_runs: 'The nightly backups: when each ran and how it went.',
   calendar_days: 'Each day of a job the app has put on Google Calendar, with the event it wrote there.',
   calendar_guests: 'Crew the app has invited to those days in Google Calendar because of their offers, with the address used and their answer.',

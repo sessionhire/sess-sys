@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.417.0',
+    date: '2026-12-27',
+    title: 'Lay a job out in its venue, room by room',
+    what: "On a job's Show pack, open the venue in 3D and put in what the job has: screens, stage decks, truss, sound, projectors, the control position and seats. Tap where each goes, or type it. The LED screens on the quote are offered with their size and the weight of their panels, and a new job can start as a copy of the last one there. A venue with more than one room or level has a 3D plan for each, and the job says which it's in. The crew see the layout from their call sheet, in 3D and in words, and it's in the show pack for the Crewbox. Pixel Map Maker, Throw Calc and Light can open it too, through a venue link made with \"Let it read jobs' layouts\" ticked in Admin.",
+    prs: [699],
+    adrs: [335],
+  },
+  {
     version: '1.416.0',
     date: '2026-12-27',
     title: "A venue's 3D plan: bigger models, the right size, and no lost versions",

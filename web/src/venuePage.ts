@@ -1,6 +1,9 @@
+import type { LaidOut } from '@sh/shared'
+import * as THREE from 'three'
 import { drawMarks, type DrawnMark } from './jobs/venueMarks3d.ts'
 import { drawVenue, LOOKS, reach, sizeInWords, stageIn, type Look } from './jobs/venueStage.ts'
 import { sizeOf } from './venue/draw'
+import { drawLaidOut } from './venue/layout'
 
 /**
  * Draws the venue on the page crew open from their call sheet (ADR 0330,
@@ -19,7 +22,7 @@ function fail(why: string, retry: boolean) {
 }
 
 async function show() {
-  let got: { file: unknown; marks: Omit<DrawnMark, 'current'>[]; moved: string }
+  let got: { file: unknown; marks: Omit<DrawnMark, 'current'>[]; layout: LaidOut[]; moved: string }
   try {
     const res = await fetch(plan.dataset.plan!, { cache: 'no-store' })
     // A page rather than the drawing is the server asking who this is again: loading this one shows it.
@@ -73,7 +76,9 @@ async function show() {
     for (const [l, b] of buttons) b.setAttribute('aria-pressed', String(l === look))
     stage.look(look)
   }
-  stage.after = drawMarks(stage.scene, stage.camera, stage.over, got.marks.map((m) => ({ ...m, current: false })), reach(drawn)).place
+  if (got.layout.length) stage.stand(new THREE.Group().add(...got.layout.map((i) => drawLaidOut(i))))
+  const kit = got.layout.map((i) => ({ name: i.name, at: [i.x, i.up + i.h, i.z] as [number, number, number], current: false }))
+  stage.after = drawMarks(stage.scene, stage.camera, stage.over, got.marks.map((m) => ({ ...m, current: false })), reach(drawn), kit).place
   const size = sizeInWords(sizeOf(drawn))
   stage.whole.set({ label: `${plan.dataset.name} in 3D: ${size}.` })
   from('angle')

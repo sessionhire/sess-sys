@@ -71,6 +71,8 @@ export interface Stage {
   /** The tape measure, the cut and the layers (ADR 0333). */
   tools: VenueTools
   render: () => void
+  /** What a job stands in it (ADR 0335), or nothing: drawn, measured to and throwing its shadow as the building does. */
+  stand: (kit: THREE.Object3D | undefined) => void
   /** From one of the three sides, far enough back for all of it. */
   look: (from: Look) => void
   /** Run after each drawing, for what is laid over it. */
@@ -123,12 +125,13 @@ export function stageIn(el: HTMLElement, drawn: THREE.Object3D, title: string, o
     stage.after?.()
     tools.place()
   }
+  let kit: THREE.Object3D | undefined
   const tools = venueTools({
     scene,
     camera: () => camera,
     canvas,
     over,
-    solid: () => [drawn],
+    solid: () => (kit ? [drawn, kit] : [drawn]),
     venue: () => drawn,
     look: () => looks,
     ...(onMeasured ? { onMeasured } : {}),
@@ -159,6 +162,16 @@ export function stageIn(el: HTMLElement, drawn: THREE.Object3D, title: string, o
     whole,
     tools,
     render,
+    stand(next) {
+      if (kit) {
+        scene.remove(kit)
+        letGo(kit)
+      }
+      kit = next
+      if (kit) scene.add(kit)
+      renderer.shadowMap.needsUpdate = true
+      render()
+    },
     look(side) {
       last = side
       whole.set({ look: side })
@@ -182,6 +195,7 @@ export function stageIn(el: HTMLElement, drawn: THREE.Object3D, title: string, o
       looks.dispose()
       day.dispose()
       controls.dispose()
+      if (kit) letGo(kit)
       scene.remove(drawn)
       renderer.dispose()
       whole.dispose()

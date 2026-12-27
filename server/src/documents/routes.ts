@@ -46,6 +46,7 @@ import { renderNoFile } from './page.ts'
 import { renderNoSheet, sheetFor } from '../crew/sheet.ts'
 import { renderVenuePlan, VENUE_PAGE_POLICY } from '../crew/venue-page.ts'
 import { crewPlan, planForCrew } from './crew-plan.ts'
+import { layoutOf } from './venue-layout.ts'
 import { marksOf } from './venue-marks.ts'
 import { fileKeyOf, getDocument } from './store.ts'
 import { corrected } from './venue-feed.ts'
@@ -409,6 +410,12 @@ export function registerDocumentRoutes(app: FastifyInstance, { db, files, onChan
       return sheet && plan ? { sheet, plan } : undefined
     }
 
+    /** What the job of a call has laid out in one of its rooms (ADR 0335). */
+    const laidOutFor = async (callId: string, planId: string) => {
+      const { rows } = await db.query<{ project_id: string | null }>('SELECT project_id FROM crew_calls WHERE id = $1', [callId])
+      return rows[0]?.project_id ? layoutOf(db, rows[0].project_id, planId) : []
+    }
+
     // The venue in 3D for the crew (ADR 0330): the page, what's marked in words, and then what it draws, asked for by the page.
     scope.get('/f/:token/sheet/:call/venue/:id', async (req: FastifyRequest<{ Params: { token: string; call: string; id: string } }>, reply) => {
       noStore(reply)
@@ -420,7 +427,7 @@ export function registerDocumentRoutes(app: FastifyInstance, { db, files, onChan
       return reply
         .type('text/html')
         .header('content-security-policy', VENUE_PAGE_POLICY)
-        .send(renderVenuePlan(on.sheet.venue?.name ?? 'The venue', on.plan, await marksOf(db, on.plan.id), base, req.params.call))
+        .send(renderVenuePlan(on.sheet.venue?.name ?? 'The venue', on.plan, await marksOf(db, on.plan.id), await laidOutFor(req.params.call, on.plan.id), base, req.params.call))
     })
     scope.get('/f/:token/sheet/:call/venue/:id/drawing', async (req: FastifyRequest<{ Params: { token: string; call: string; id: string } }>, reply) => {
       noStore(reply)
@@ -431,7 +438,7 @@ export function registerDocumentRoutes(app: FastifyInstance, { db, files, onChan
       const cannot = "The 3D drawing can't be opened just now. Ask the office about it."
       if (!files.on) return reply.code(409).send({ error: cannot })
       try {
-        return reply.send(crewPlan(await files.read(key), await marksOf(db, on.plan.id)))
+        return reply.send(crewPlan(await files.read(key), await marksOf(db, on.plan.id), await laidOutFor(req.params.call, on.plan.id)))
       } catch (err) {
         if (err instanceof FileGone || err instanceof FileLocked) return reply.code(409).send({ error: cannot })
         throw err

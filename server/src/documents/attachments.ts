@@ -1,10 +1,11 @@
-import { ATTACHMENT_FILE_ACTION, CREW_BY_DEFAULT, type Attachment, type AttachmentDetails, type AttachmentOwner, type CommandArgs, type FileType, newId, PLAN_3D, PLAN_3D_KIND, PLAN_VERSIONS_KEPT, type PlanVersion, VENUE_CORRECTED_ACTION, VENUE_PUT_BACK_ACTION } from '@sh/shared'
+import { ATTACHMENT_FILE_ACTION, CREW_BY_DEFAULT, type Attachment, type AttachmentDetails, type AttachmentOwner, type CommandArgs, type FileType, newId, PLAN_3D, PLAN_3D_KIND, PLAN_VERSIONS_KEPT, type PlanVersion, roomsOf, VENUE_CORRECTED_ACTION, VENUE_PUT_BACK_ACTION } from '@sh/shared'
 import type { Db, Queryable } from '../db.ts'
 import { emit, emitRemoved, Refused, serverChange, type Ctx } from '../kernel.ts'
 import { getClient, getProject, getVenue } from '../projects/store.ts'
 import { detailsToSave, recordArgs, withFile, type Who } from './actions.ts'
 import type { DocumentFiles } from './files.ts'
 import { claimFile, queueFile } from './store.ts'
+import { jobRoomPlans, removeLayoutsIn, sendLayoutsIn } from './venue-layout.ts'
 import { removeMarksOf, sendMarksOf } from './venue-marks.ts'
 
 /**
@@ -56,7 +57,11 @@ export async function ownerName(q: Queryable, owner: AttachmentOwner, ownerId: s
 export async function crewAttachments(q: Queryable, projectId: string | null, venueId: string | null): Promise<Attachment[]> {
   if (!projectId && !venueId) return []
   const { rows } = await q.query(`SELECT ${DOC} FROM attachments WHERE crew AND (project_id = $1 OR venue_id = $2)`, [projectId, venueId])
-  return rows.map(toAttachment)
+  const found: Attachment[] = rows.map(toAttachment)
+  if (!projectId) return found
+  // Of the venue's rooms, only the ones the job is in, once it says (ADR 0335).
+  const { others } = roomsOf(found.filter((d) => d.kind === PLAN_3D), await jobRoomPlans(q, projectId))
+  return found.filter((d) => !others.includes(d))
 }
 
 const emitAttachment = async (ctx: Ctx, id: string) => emit(ctx, 'attachment', id, await getAttachment(ctx.tx, id))
@@ -82,7 +87,10 @@ async function saveDetails(ctx: Ctx, a: AttachmentDetails, fileComing: boolean):
      ON CONFLICT (id) DO UPDATE SET kind = EXCLUDED.kind, title = EXCLUDED.title, link = EXCLUDED.link, crew = EXCLUDED.crew`,
     [a.id, a.owner === 'venue' ? a.ownerId : null, a.owner === 'client' ? a.ownerId : null, a.owner === 'job' ? a.ownerId : null, a.kind, a.title, a.link, crew]
   )
-  if (was?.kind === PLAN_3D && was.crew !== crew) await sendMarksOf(ctx, a.id)
+  if (was?.kind === PLAN_3D && was.crew !== crew) {
+    await sendMarksOf(ctx, a.id)
+    await sendLayoutsIn(ctx, a.id)
+  }
   return { added: !was }
 }
 
@@ -107,6 +115,7 @@ async function removeAttachment(ctx: Ctx, id: string) {
   const { rows } = await ctx.tx.query<{ file_key: string }>('DELETE FROM venue_plan_versions WHERE plan_id = $1 RETURNING file_key', [id])
   for (const r of rows) await queueFile(ctx.tx, r.file_key, true)
   await removeMarksOf(ctx, id)
+  await removeLayoutsIn(ctx, id)
   await ctx.tx.query('DELETE FROM attachments WHERE id = $1', [id])
   await emitRemoved(ctx, 'attachment', id)
 }

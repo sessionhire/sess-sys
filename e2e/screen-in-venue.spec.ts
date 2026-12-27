@@ -201,3 +201,25 @@ for (const at of [
     await push(request, 'off', [['quoting.online', { on: false }]])
     await context.close()
   })
+
+test("the quote's screen is offered for the job's layout, with its size and where the quote has it", async ({ browser, request }) => {
+  // Proves (ADR 0335): a screen on the quote is put in the layout with nothing typed but its place, the weight said to be the panels' alone; once in, it isn't offered again.
+  const venue = await job(request)
+  const page = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage()
+  await addPlan(page, venue)
+  await page.goto('/#jobs/room-job/pack')
+  const docs = page.getByRole('region', { name: 'Documents' })
+  await docs.getByRole('button', { name: `See ${NAME}'s 3D plan` }).click()
+  const offer = docs.getByRole('button', { name: "Place the quote's 6 by 2.5 m screen" })
+  await offer.click()
+  const form = docs.getByRole('form', { name: 'Add a screen' })
+  await expect(form.getByLabel('How wide it is, in metres')).toHaveValue('6')
+  await form.getByLabel('Metres to the right, facing the stage').fill('0')
+  await form.getByLabel('Metres away from the stage').fill('-7')
+  // Ground stacked, it stands on the stage the plan has there.
+  await expect(form.getByLabel('Its bottom edge off the floor, in metres')).not.toHaveValue('0')
+  await form.getByRole('button', { name: 'Put it in', exact: true }).click()
+  await expect(docs.getByRole('group', { name: "This job's layout" })).toContainText('6 m by 2.5 m')
+  await expect(offer).toHaveCount(0)
+  await shot(page, 'layout-from-quote', true)
+})

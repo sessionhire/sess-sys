@@ -17,6 +17,7 @@ import { getKitLine } from '../stock/kit.ts'
 import { getMovement } from '../stock/moves.ts'
 import { emitOrder } from '../subhire/store.ts'
 import { moveTaskIds } from '../tasks/combine.ts'
+import { getJobRoom, getLayoutItem } from '../documents/venue-layout.ts'
 import { getTask } from '../tasks/store.ts'
 import { getTracker } from '../trackers/store.ts'
 import { getBooking } from '../vehicles/store.ts'
@@ -42,6 +43,9 @@ const MOVED: readonly Place[] = [
   { table: 'vehicle_bookings', columns: ['project_id'], told: as('vehicleBooking', getBooking) },
   { table: 'subhire_orders', columns: ['project_id'], told: emitOrder },
   { table: 'job_photos', columns: ['project_id'], told: as('jobPhoto', getJobPhoto) },
+  // What it has laid out in its venue and the rooms it's in (ADR 0335). A room two of them are in is said twice, which reads as once.
+  { table: 'venue_layout_items', columns: ['project_id'], told: as('layoutItem', getLayoutItem) },
+  { table: 'job_rooms', columns: ['project_id'], told: as('jobRoom', getJobRoom) },
   { table: 'attachments', columns: ['project_id'], told: as('attachment', getAttachment) },
   { table: 'quotes', columns: ['project_id'], told: as('quote', getQuote) },
   // The emails of a deleted version aren't on devices, as the version isn't (ADR 0135).

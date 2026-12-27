@@ -1,4 +1,6 @@
 import { z } from 'zod'
+import type { LaidOut } from './venue-layout.ts'
+import type { VenueMark } from './venue-marks.ts'
 
 /**
  * The venue feed (ADR 0314): the 3D plans on venues' pages, for Pixel Map Maker, Throw Calc and whatever else opens a
@@ -18,6 +20,8 @@ export interface VenueFeedLink {
   madeAt: string
   /** Whether it may save corrections, or only reads. */
   maySave: boolean
+  /** Whether it may also read a venue's marks and what jobs lay out in it (ADR 0335). */
+  mayReadJobs: boolean
   lastUsed: string | null
 }
 export interface VenueFeedLinks {
@@ -35,7 +39,18 @@ export interface VenueFeed {
   from: string
   /** Whether this link may save corrections to a plan, as `VenueCorrection`. */
   canSave: boolean
-  venues: { id: string; venue: string; title: string; bytes: number; updated: string }[]
+  venues: { id: string; venue: string; title: string; bytes: number; updated: string; /** Jobs with something laid out in it, the latest first; only for a link that may read them. */ jobs?: { id: string; name: string; start: string | null }[] }[]
+}
+
+/** What's marked on a plan, and one job's layout in it when it's asked for, in metres from the plan's middle (ADR 0335). Read by other apps too, as the feed is. */
+export interface VenueLayoutFeed {
+  format: 'letissier/venue-layout'
+  version: 1
+  job: { id: string; name: string } | null
+  items: LaidOut[]
+  marks: { kind: VenueMark['kind']; name: string; at: [number, number][]; height: number | null; loadKg: number | null; supply: string; width: number | null; high: number | null; note: string }[]
+  /** The drawing has changed since some of these were put on it. */
+  moved: boolean
 }
 
 /** What the server records a plan put right through a link as: not a command, as nobody signed in did it. */

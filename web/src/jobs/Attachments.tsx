@@ -12,12 +12,14 @@ import {
   fileLabel,
   FILES_WAIT_LINK,
   isFolderLink,
+  layoutInWords,
   linkLabel,
   marksInWords,
   mostBytesOf,
   newId,
   LOADS_AS_TYPED,
   PLAN_3D,
+  roomsOf,
   spanLabel,
   STOPPED,
   type AttachmentDetails,
@@ -27,7 +29,7 @@ import {
   type JobView,
   TIME_GROUPS,
 } from '@sh/shared'
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Confirm, Refusal, useAct } from '../act.tsx'
 import { useBoxes } from '../boxes.ts'
 import { ACCEPT, keptFile, refusal, useDocumentStorage } from '../crew/Documents.tsx'
@@ -42,8 +44,10 @@ import { JobStatusPill } from './common.tsx'
 import { useLate } from '../useLate.ts'
 import { Heading } from '../Icon.tsx'
 import { lazyPart } from '../lazyPart.tsx'
+import { jobLayoutIn, LAID } from './jobLayout.ts'
 import { planBytes, makePlan } from './plans.ts'
 import { PlanVersions } from './PlanVersions.tsx'
+import { LayoutList } from './VenueLayout.tsx'
 import { MarkList } from './VenueMarks.tsx'
 
 /** The building in 3D (ADR 0311), its code fetched the first time one is looked at. */
@@ -162,7 +166,7 @@ async function planFile(doc: AttachmentView, whose: string): Promise<File> {
 }
 
 /** The documents card on a venue's, client's or job's page; `hint` says where those for the crew go. */
-export function Attachments({ owner, hint, venues }: { owner: Owner; hint?: string; /** A job's venues, whose 3D plans are shown with its own documents. */ venues?: readonly { id: string; name: string }[] }) {
+export function Attachments({ owner, hint, venues, job }: { owner: Owner; hint?: string; /** A job's venues, whose 3D plans are shown with its own documents. */ venues?: readonly { id: string; name: string }[]; /** The job itself, laid out in them. */ job?: JobView }) {
   const view = useView()
   const docs = view.attachments.of(owner.owner, owner.id)
   const storage = useDocumentStorage()
@@ -180,7 +184,7 @@ export function Attachments({ owner, hint, venues }: { owner: Owner; hint?: stri
       <Heading icon="document">Documents</Heading>
       {hint && docs.length > 0 && <p className="hint">{hint}</p>}
       {docs.length === 0 && <Empty>{NONE_YET[owner.owner]}</Empty>}
-      {venues?.map((v) => <VenuePlans key={v.id} venue={v} mayAdd={mayChange && storage?.files !== false} />)}
+      {venues?.map((v) => <VenuePlans key={v.id} venue={v} job={job} mayAdd={mayChange && storage?.files !== false} />)}
       {docs.map((d) =>
         changing === d.id && mayChange ? (
           <AttachmentForm key={d.id} owner={owner} doc={d} onDone={() => setChanging(undefined)} />
@@ -209,11 +213,15 @@ export function Attachments({ owner, hint, venues }: { owner: Owner; hint?: stri
 
 /**
  * A venue's building on a job's documents (Colly, 27 December 2026): it's kept on the venue (ADR 0311), and a job is where
- * people stand when they want it. Seen in 3D here; changed, marked and added on the venue's page, which the line leads to.
+ * people stand when they want it. Seen in 3D here with the job laid out in it; changed, marked and added on the venue's page,
+ * which the line leads to. Each room or level is a plan of its own, so with more than one the job says which it's in (ADR 0335).
  */
-function VenuePlans({ venue, mayAdd }: { venue: { id: string; name: string }; mayAdd: boolean }) {
-  const plans = useView()
-    .attachments.of('venue', venue.id)
+function VenuePlans({ venue, mayAdd, job }: { venue: { id: string; name: string }; mayAdd: boolean; job: JobView | undefined }) {
+  const view = useView()
+  const mayChange = useAccess().can('jobs')
+  const { run, error } = useAct()
+  const plans = view.attachments
+    .of('venue', venue.id)
     .filter((d) => d.kind === PLAN_3D)
   const href = `#jobs/venues/${encodeURIComponent(venue.id)}/documents`
   if (plans.length === 0)
@@ -232,11 +240,42 @@ function VenuePlans({ venue, mayAdd }: { venue: { id: string; name: string }; ma
         )}
       </div>
     )
+  const inRooms = job ? view.venueLayout.rooms(job.id) : []
+  const { rooms, others } = roomsOf(plans, inRooms)
+  const said = new Map(inRooms.map((r) => [r.planId, r.id]))
+  const line = (d: AttachmentView) => <AttachmentLine key={d.id} owner={{ owner: 'venue', id: venue.id, name: venue.name }} doc={d} of={venue.name} job={job} />
   return (
     <>
-      {plans.map((d) => (
-        <AttachmentLine key={d.id} owner={{ owner: 'venue', id: venue.id, name: venue.name }} doc={d} of={venue.name} />
-      ))}
+      {job && mayChange && plans.length > 1 && (
+        <div className="venue-rooms">
+          <p id={`rooms-${venue.id}`}>
+            <b>Which room is it in?</b> {others.length ? '' : `Crew see all ${plans.length} until you say.`}
+          </p>
+          <div className="filters" role="group" aria-labelledby={`rooms-${venue.id}`}>
+            {plans.map((d) => {
+              const on = said.has(d.id)
+              const id = said.get(d.id)
+              // One with something laid out in it is in, whatever's said: taking that out is what takes the room out.
+              const kept = view.venueLayout.of(job.id, d.id).length
+              return (
+                <button
+                  key={d.id}
+                  type="button"
+                  aria-pressed={on}
+                  disabled={on && kept > 0}
+                  title={on && kept > 0 ? `${layoutInWords(view.venueLayout.of(job.id, d.id))} laid out in it` : undefined}
+                  onClick={() => void run(() => (id ? client.mutate('jobRoom.remove', { id, projectId: job.id }) : client.mutate('jobRoom.add', { id: newId(), projectId: job.id, planId: d.id })))}
+                >
+                  {d.title}
+                </button>
+              )
+            })}
+          </div>
+          <Refusal error={error} />
+        </div>
+      )}
+      {rooms.map(line)}
+      {others.length > 0 && <Fold label={others.length === 1 ? `The venue's other room` : `The venue's ${others.length} other rooms`}>{others.map(line)}</Fold>}
       <p className="hint venue-plan-where">
         Kept on <a href={href}>{venue.name}'s page</a>, where it's changed and marked.
       </p>
@@ -245,7 +284,7 @@ function VenuePlans({ venue, mayAdd }: { venue: { id: string; name: string }; ma
 }
 
 /** One document: what it is, its file or where its link goes, and Open, Change and Remove; without `onChange`, Open alone. */
-function AttachmentLine({ owner, doc, onChange, of }: { owner: Owner; doc: AttachmentView; onChange?: () => void; /** Whose it is, said with its title where it's shown among another's documents. */ of?: string }) {
+function AttachmentLine({ owner, doc, onChange, of, job }: { owner: Owner; doc: AttachmentView; onChange?: () => void; /** Whose it is, said with its title where it's shown among another's documents. */ of?: string; /** The job it's looked at from. */ job?: JobView | undefined }) {
   const { run, error } = useAct()
   const [removing, setRemoving] = useState(false)
   const what = `${owner.name}'s ${attachmentTitleInSentence(doc.title)}`
@@ -259,7 +298,11 @@ function AttachmentLine({ owner, doc, onChange, of }: { owner: Owner; doc: Attac
   const [open, setOpen] = useState(false)
   const load = () => (plan ? planFile(doc, owner.name) : keptFile('attachments', doc, owner.name))
   const late = useLate(getting)
-  const marks = useView().venueMarks.of(doc.id)
+  const view = useView()
+  const marks = view.venueMarks.of(doc.id)
+  const mayLay = useAccess().can('jobs')
+  // Kept until something in the app changes, so a letter typed in the form doesn't draw it all again.
+  const layout = useMemo(() => (plan && job ? jobLayoutIn(view, job, doc.id, mayLay) : undefined), [plan, job, view, doc.id, mayLay])
   const at = JSON.stringify(doc.file)
   const shown = seen?.file
   const get = useCallback(async () => {
@@ -331,16 +374,26 @@ function AttachmentLine({ owner, doc, onChange, of }: { owner: Owner; doc: Attac
     </div>
   )
   if (!shown)
-    return marks.length ? (
+    return marks.length || layout?.items.length ? (
       <>
         {line}
+        {layout && layout.items.length > 0 && (
+          <Fold label={LAID(layout.items)}>
+            <div className="venue-marks">
+              <LayoutList items={layout.items} marks={marks} />
+              <p className="hint">See it in 3D for where each goes{mayLay ? ', and to add or change them' : ''}.</p>
+            </div>
+          </Fold>
+        )}
         {/* In words, so it's read with no signal and no 3D (ADR 0325). */}
+        {marks.length > 0 && (
         <Fold label={`Marked on it: ${marksInWords(marks)}`}>
           <div className="venue-marks">
             <MarkList marks={marks} />
             <p className="hint">{LOADS_AS_TYPED} See it in 3D for where each is{onChange ? ', and to add or change them' : ''}.</p>
           </div>
         </Fold>
+        )}
       </>
     ) : (
       line
@@ -356,6 +409,7 @@ function AttachmentLine({ owner, doc, onChange, of }: { owner: Owner; doc: Attac
         marks={marks}
         mayMark={!!onChange}
         lookOnly={lookOnly}
+        layout={layout}
         waiting={<p className="hint">Drawing it in 3D…</p>}
         missing={<p className="hint">The 3D drawing comes with signal: it hasn't been opened on this phone before.</p>}
       />
@@ -380,6 +434,7 @@ const LINK_HINT: Record<AttachmentOwner, string> = {
 function AttachmentForm({ owner, doc, onDone, as, start }: { owner: Owner; doc?: AttachmentView; onDone?: () => void; as?: 'file' | 'link'; /** The kind a new one opens on, where it was asked for by kind. */ start?: AttachmentKind }) {
   const storage = useDocumentStorage()
   // A 3D plan is only ever a file of its own type, so neither it nor another document turns into the other (ADR 0311).
+  const rooms = useView().attachments.of(owner.owner, owner.id).filter((d) => d.kind === PLAN_3D && d.id !== doc?.id)
   const all: readonly AttachmentKind[] = doc?.kind === PLAN_3D ? [PLAN_3D] : ATTACHMENT_KINDS_OF[owner.owner].filter((k) => as === 'file' || k !== PLAN_3D)
   // A file is never a folder; a link is most often one, so it's offered first.
   const kinds: readonly AttachmentKind[] =
@@ -387,7 +442,9 @@ function AttachmentForm({ owner, doc, onDone, as, start }: { owner: Owner; doc?:
   const first = start && kinds.includes(start) ? start : kinds[0]!
   const showLink = as !== 'file' && doc?.kind !== PLAN_3D
   const showFile = as !== 'link' && storage?.files !== false
-  const blank = { kind: first, title: ATTACHMENT_TITLES[first], link: '', crew: CREW_BY_DEFAULT[owner.owner] }
+  // A venue's second plan is another room or level, which its own name tells apart (ADR 0335).
+  const titleOf = (kind: AttachmentKind) => (kind === PLAN_3D && rooms.length ? '' : ATTACHMENT_TITLES[kind])
+  const blank = { kind: first, title: titleOf(first), link: '', crew: CREW_BY_DEFAULT[owner.owner] }
   const { f, setF, overtaken, seen, reset } = useBoxes('attachment.save', doc ? { kind: doc.kind, title: doc.title, link: doc.link ?? '', crew: doc.crew } : blank, {
     says: { kind: (k) => ATTACHMENT_KIND_LABELS[k] },
   })
@@ -403,7 +460,7 @@ function AttachmentForm({ owner, doc, onDone, as, start }: { owner: Owner; doc?:
   const setKind = (kind: AttachmentKind) => {
     // A PDF picked for one kind is no use as a 3D plan, nor the other way: its field starts afresh, so what was picked goes.
     if ((kind === PLAN_3D) !== plan) setFile(null)
-    setF((was) => ({ ...was, kind, title: !was.title.trim() || was.title === ATTACHMENT_TITLES[was.kind] ? ATTACHMENT_TITLES[kind] : was.title }))
+    setF((was) => ({ ...was, kind, title: !was.title.trim() || was.title === ATTACHMENT_TITLES[was.kind] ? titleOf(kind) : was.title }))
   }
   // A link pasted while the kind and title are still as they started says what it is: a folder's is a shared folder, and
   // a single file's isn't one, so a Drive file isn't kept as a folder by default.
@@ -417,6 +474,11 @@ function AttachmentForm({ owner, doc, onDone, as, start }: { owner: Owner; doc?:
     })
   const submit = async (e: FormEvent) => {
     e.preventDefault()
+    if (plan && !doc && rooms.length) {
+      const name = f.title.trim().toLowerCase()
+      if (!name) return refuse(`Say which room or level it is: ${owner.name} has ${rooms.map((r) => r.title).join(', ')} already.`)
+      if (rooms.some((r) => r.title.trim().toLowerCase() === name)) return refuse(`${owner.name} has a plan called ${f.title.trim()} already. Call this one something else, or put its file on that one with Change.`)
+    }
     const parsed = attachmentDetails.safeParse({ id: doc?.id ?? newId(), owner: owner.owner, ownerId: owner.id, kind: f.kind, title: f.title.trim(), link: f.link.trim() || null, crew: f.crew })
     if (!parsed.success) return refuse(parsed.error.issues[0]?.message ?? 'Check the details and try again.')
     if (!file && !parsed.data.link && !doc?.file)
@@ -467,7 +529,7 @@ function AttachmentForm({ owner, doc, onDone, as, start }: { owner: Owner; doc?:
         </select>
       </label>
       <label>
-        Title <input value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} maxLength={100} />
+        {plan ? 'Which room or level' : 'Title'} <input value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} maxLength={100} placeholder={plan && rooms.length ? 'Balcony' : undefined} />
       </label>
       {showLink && as !== 'link' && linkField}
       {showFile && (

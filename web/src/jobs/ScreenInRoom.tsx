@@ -3,15 +3,16 @@ import { round, roomMetres, roomRound, roomSays, SCREEN_DEPTH, settled, startAt,
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { Refusal, useAct } from '../act.tsx'
 import { Icon } from '../Icon.tsx'
 import { UnitBox } from '../UnitBox.tsx'
 import { useLate } from '../useLate.ts'
 import { drawModel, drawPlan, readModel } from '../venue/draw'
 import { readVenue } from '../venue/file'
+import { screenFace, trussGeometry } from '../venue/layout'
 import { castShadows, daylight, dressVenue, type VenueLook } from '../venue/look'
 import { venueTools } from '../venue/tools'
+import { measureRoom } from './measureRoom.ts'
 import { floorFor } from './venueStage.ts'
 import { wholeScreen, type WholeScreen } from './wholeScreen.ts'
 
@@ -41,7 +42,6 @@ const LOOKS: [Look, string][] = [
 ]
 
 const STEEL = '#9aa1ac'
-const FACE = '#1b1f27'
 const FIGURE = '#c98a5b'
 const CHOSEN = '#0a84a5'
 /** The picture's own ground and size: the same whatever theme and screen it was made on. The view is its shape, so it's what's seen. */
@@ -61,106 +61,20 @@ function letGo(drawn: THREE.Object3D) {
   })
 }
 
-/** The plan as the sums take it: every triangle drawn, how far it goes, and its platforms. */
-function measure(drawn: THREE.Object3D): { room: Room; platforms: Platform[] } {
-  drawn.updateMatrixWorld(true)
-  const triangles: number[] = []
-  const platforms: Platform[] = []
-  const p = new THREE.Vector3()
-  drawn.traverse((o) => {
-    if (!(o instanceof THREE.Mesh)) return
-    const at = o.geometry.getAttribute('position')
-    const index = o.geometry.getIndex()
-    const count = index ? index.count : at.count
-    const from = triangles.length
-    for (let i = 0; i < count; i++) {
-      p.fromBufferAttribute(at, index ? index.getX(i) : i).applyMatrix4(o.matrixWorld)
-      triangles.push(p.x, p.y, p.z)
-    }
-    if (o.userData.eachGroup !== 'Platform') return
-    for (const g of o.geometry.groups) {
-      const box: Platform = { x0: Infinity, x1: -Infinity, z0: Infinity, z1: -Infinity, top: 0 }
-      for (let i = from + g.start * 3; i < from + (g.start + g.count) * 3; i += 3) {
-        const [x, y, z] = [triangles[i]!, triangles[i + 1]!, triangles[i + 2]!]
-        box.x0 = Math.min(box.x0, x)
-        box.x1 = Math.max(box.x1, x)
-        box.z0 = Math.min(box.z0, z)
-        box.z1 = Math.max(box.z1, z)
-        box.top = Math.max(box.top, y)
-      }
-      platforms.push(box)
-    }
-  })
-  const all = new THREE.Box3().setFromObject(drawn)
-  let top = 0
-  for (let i = 1; i < triangles.length; i += 3) top = Math.max(top, triangles[i]!)
-  return { room: { triangles: new Float32Array(triangles), extent: { x0: all.min.x, x1: all.max.x, z0: all.min.z, z1: all.max.z }, top }, platforms }
-}
-
-/** A square truss, long along y: four tubes and a rung every half metre, enough to be read as truss. */
-function truss(length: number, side = 0.29) {
-  const parts: THREE.BufferGeometry[] = []
-  const half = side / 2
-  for (const [x, z] of [[-half, -half], [half, -half], [half, half], [-half, half]] as const) parts.push(new THREE.CylinderGeometry(0.024, 0.024, length, 6).translate(x, length / 2, z))
-  const rungs = Math.max(1, Math.round(length / 0.5))
-  for (let i = 0; i <= rungs; i++)
-    for (const s of [-half, half]) {
-      parts.push(new THREE.BoxGeometry(side, 0.02, 0.02).translate(0, (i / rungs) * length, s))
-      parts.push(new THREE.BoxGeometry(0.02, 0.02, side).translate(s, (i / rungs) * length, 0))
-    }
-  const all = mergeGeometries(parts.map((g) => g.toNonIndexed()))
-  for (const g of parts) g.dispose()
-  return all
-}
-
-/** The screen's face: the job's name on it, and its panels. */
-function face(s: RoomScreen, words: string) {
-  const c = document.createElement('canvas')
-  const scale = 1024 / Math.max(s.size.w, s.size.h)
-  c.width = Math.max(64, Math.round(s.size.w * scale))
-  c.height = Math.max(64, Math.round(s.size.h * scale))
-  const g = c.getContext('2d')!
-  const wash = g.createLinearGradient(0, 0, c.width, c.height)
-  wash.addColorStop(0, '#24426b')
-  wash.addColorStop(1, FACE)
-  g.fillStyle = wash
-  g.fillRect(0, 0, c.width, c.height)
-  g.strokeStyle = 'rgba(255,255,255,.14)'
-  g.lineWidth = 1.5
-  g.beginPath()
-  // One line a panel, unless there are so many they'd be a grey haze.
-  if (s.cols <= 60 && s.rows <= 60) {
-    for (let i = 1; i < s.cols; i++) g.moveTo((c.width * i) / s.cols, 0), g.lineTo((c.width * i) / s.cols, c.height)
-    for (let i = 1; i < s.rows; i++) g.moveTo(0, (c.height * i) / s.rows), g.lineTo(c.width, (c.height * i) / s.rows)
-  }
-  g.stroke()
-  const font = (px: number) => `600 ${px}px 'IBM Plex Sans', system-ui, sans-serif`
-  g.font = font(100)
-  g.font = font(Math.max(12, Math.min(c.height * 0.24, (100 * c.width * 0.84) / Math.max(1, g.measureText(words).width))))
-  g.fillStyle = '#fff'
-  g.textAlign = 'center'
-  g.textBaseline = 'middle'
-  g.fillText(words, c.width / 2, c.height / 2, c.width * 0.92)
-  const map = new THREE.CanvasTexture(c)
-  map.colorSpace = THREE.SRGBColorSpace
-  map.anisotropy = 8
-  return map
-}
-
 /** A screen and what holds it: its middle at 0 and its bottom edge on y = 0. */
 function drawScreen(s: RoomScreen, words: string): THREE.Group {
   const { w, h } = s.size
   const group = new THREE.Group()
   const back = new THREE.MeshStandardMaterial({ color: '#3a3f48', roughness: 0.8 })
   // Lit as a screen is, not by the room. Its front is the box's fifth side.
-  const front = new THREE.MeshBasicMaterial({ map: face(s, words) })
+  const front = new THREE.MeshBasicMaterial({ map: screenFace(w, h, s.cols, s.rows, words) })
   const panel = new THREE.Mesh(new THREE.BoxGeometry(w, h, SCREEN_DEPTH), [back, back, back, back, front, back])
   panel.position.y = h / 2
   panel.name = 'panel'
   group.add(panel)
   const steel = new THREE.MeshStandardMaterial({ color: STEEL, roughness: 0.5, metalness: 0.4 })
   if (s.stands === 'hung') {
-    const bar = new THREE.Mesh(truss(w + 0.5), steel)
+    const bar = new THREE.Mesh(trussGeometry(w + 0.5), steel)
     bar.rotation.z = Math.PI / 2
     bar.position.set((w + 0.5) / 2, h + 0.35, 0)
     group.add(bar)
@@ -175,7 +89,7 @@ function drawScreen(s: RoomScreen, words: string): THREE.Group {
     const legs = Math.max(2, Math.ceil(w / 2.5))
     for (let i = 0; i < legs; i++) {
       const x = -w / 2 + 0.2 + ((w - 0.4) * i) / (legs - 1)
-      const leg = new THREE.Mesh(truss(h), steel)
+      const leg = new THREE.Mesh(trussGeometry(h), steel)
       leg.position.set(x, 0, -SCREEN_DEPTH / 2 - 0.18)
       const plate = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.02, 1), steel)
       plate.position.set(x, 0.01, -SCREEN_DEPTH / 2 - 0.45)
@@ -266,7 +180,7 @@ export default function ScreenInRoom({ plan: file, venue, words, screens, first,
         mine = geometry.kind === 'plan' ? drawPlan(def, geometry.layers, 1) : drawModel(def, await readModel(geometry.glb), 1)
         castShadows(mine, geometry.kind)
         if (!live) return letGo(mine)
-        const { room, platforms } = measure(mine)
+        const { room, platforms } = measureRoom(mine)
         setPlaces(were?.length === screens.length ? were : startAt(room, platforms, screens))
         setPlan({ drawn: mine, room, platforms })
       } catch (err) {

@@ -957,6 +957,18 @@ export function describe(command: string, a: Data, look: Look, left?: Data, from
       const holds = kind === 'rigging' ? `: ${loadWords({ loadKg: typeof a.loadKg === 'number' ? a.loadKg : null })}` : ''
       return `Marked ${what} on ${on}${holds}`
     }
+    // A job laid out in its venue (ADR 0335).
+    case 'layoutItem.save':
+    case 'layoutItem.remove': {
+      const was = look('layoutItem', a.id)
+      const what = text(a.name ?? was?.name, 'something')
+      return command === 'layoutItem.remove' ? `Took ${what} out of ${job(a.projectId)}'s layout` : `Put ${what} in ${job(a.projectId)}'s layout at ${venue(look('attachment', a.planId ?? was?.planId)?.ownerId)}`
+    }
+    case 'jobRoom.add':
+    case 'jobRoom.remove': {
+      const plan = look('attachment', a.planId ?? look('jobRoom', a.id)?.planId)
+      return `Said ${job(a.projectId)} ${command === 'jobRoom.add' ? 'is' : "isn't"} in ${text(plan?.title, 'a room')} at ${venue(plan?.ownerId)}`
+    }
     // Jobs' debriefs (ADR 0257): who said how a job went, never what they said, which only some readers are sent.
     case 'debrief.save':
       return `Said how ${job(a.jobId)} went`

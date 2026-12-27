@@ -17,6 +17,7 @@ export function VenueFeedCard() {
   const links = changed ?? (loaded.state === 'ready' ? loaded.data.links : undefined)
   const [name, setName] = useState('')
   const [maySave, setMaySave] = useState(false)
+  const [mayReadJobs, setMayReadJobs] = useState(false)
   const [made, setMade] = useState<{ name: string; address: string }>()
   const [stopping, setStopping] = useState<VenueFeedLink>()
   const [busy, setBusy] = useState(false)
@@ -28,11 +29,12 @@ export function VenueFeedCard() {
     if (!called) return refuse('Say where the link will be used, so you know which one to turn off.')
     setBusy(true)
     void run(async () => {
-      const got = await post<VenueFeedMade>('/api/venue-feed-links', { name: called, maySave })
+      const got = await post<VenueFeedMade>('/api/venue-feed-links', { name: called, maySave, mayReadJobs })
       setChanged(got.links)
       setMade({ name: called, address: got.address })
       setName('')
       setMaySave(false)
+      setMayReadJobs(false)
     }).finally(() => setBusy(false))
   }
   const stop = (link: VenueFeedLink) => {
@@ -48,8 +50,7 @@ export function VenueFeedCard() {
       </Heading>
       <p>
         Pixel Map Maker and Throw Calc can open the 3D plans on venues' pages. Make a private link for each place it will be used, and paste it in there once.
-        Whoever has the link sees venues' names and their 3D plans, and nothing else. It can't change
-        anything unless you let it save corrections.
+        Whoever has the link sees venues' names and their 3D plans, and nothing else, unless you let it do more below.
       </p>
       {!links ? (
         <p className="hint" aria-busy={loaded.state === 'loading'}>
@@ -66,6 +67,7 @@ export function VenueFeedCard() {
                     <small>
                       Made {when(l.madeAt)}. {l.lastUsed ? `Last used ${when(l.lastUsed)}.` : 'Not used yet.'}
                       {l.maySave && ' Can save corrections.'}
+                      {l.mayReadJobs && " Reads jobs' layouts."}
                     </small>
                   </span>
                   <button type="button" onClick={() => setStopping(l)} aria-label={`Turn off ${l.name}`}>
@@ -94,6 +96,13 @@ export function VenueFeedCard() {
               <span>
                 Let it save corrections
                 <small>Whoever has the link can put a plan's size, layers and middle right for everyone. They can't change its drawing, or anything else here.</small>
+              </span>
+            </label>
+            <label className="tick wide">
+              <input type="checkbox" checked={mayReadJobs} onChange={(e) => setMayReadJobs(e.target.checked)} />
+              <span>
+                Let it read jobs' layouts
+                <small>Whoever has the link also sees what's marked on each plan, and the names of the jobs laid out in it with what goes where. No client, crew or price.</small>
               </span>
             </label>
             <div className="actions">
