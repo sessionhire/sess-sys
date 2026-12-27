@@ -363,7 +363,8 @@ class VenueRoomsScreen: VenueScanScreen, RoomCaptureViewDelegate, RoomCaptureSes
         case .floor: t["is"] = "floor"
         @unknown default: t["is"] = "other"
         }
-        if let c = s.curve {
+        // Where a curved wall is centred is only told from iOS 17; before it, the wall is drawn straight.
+        if #available(iOS 17.0, *), let c = s.curve {
             t["curve"] = [
                 "x": n(c.center.x), "z": n(c.center.y), "radius": n(c.radius),
                 "from": n(Float(c.startAngle.converted(to: .radians).value)), "to": n(Float(c.endAngle.converted(to: .radians).value))
