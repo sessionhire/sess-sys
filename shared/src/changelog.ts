@@ -28,6 +28,13 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.423.0',
+    date: '2026-12-27',
+    title: "A 3D plan has a page of its own",
+    what: "See in 3D on a venue's or a job's Documents now opens the plan on its own page, with what's marked on it, how it looks, its size and its earlier files under it. Before, all of that opened in the middle of the list of documents. The way back at the top returns to the venue or the job you came from. Once you've opened a plan on a phone or computer, its line in Documents shows a small picture of it there, and a photo or drawing gets one the same way once opened.",
+    prs: [706],
+  },
+  {
     version: '1.422.1',
     date: '2026-12-27',
     title: "The tools leave the full screen 3D plan its room",

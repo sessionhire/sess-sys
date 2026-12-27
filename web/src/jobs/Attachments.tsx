@@ -32,7 +32,7 @@ import {
   type JobView,
   TIME_GROUPS,
 } from '@sh/shared'
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Confirm, Refusal, useAct } from '../act.tsx'
 import { useBoxes } from '../boxes.ts'
 import { ACCEPT, keptFile, refusal, useDocumentStorage } from '../crew/Documents.tsx'
@@ -48,17 +48,15 @@ import { useLate } from '../useLate.ts'
 import { Heading, Icon, type IconName } from '../Icon.tsx'
 import { More } from '../MoreMenu.tsx'
 import { glideTo } from '../glide.ts'
-import { lazyPart } from '../lazyPart.tsx'
+import { keepPictureThumb, useThumb } from '../thumbs.ts'
 import { jobLayoutIn, LAID } from './jobLayout.ts'
-import { planBytes, makePlan } from './plans.ts'
+import { isGlb, planFile, makePlan } from './plans.ts'
+import { planHref } from './VenuePlanScreen.tsx'
 import { PhoneScan } from './PhoneScan.tsx'
 import { dropScan, type UnsentScan } from '../planShelf.ts'
-import { PlanVersions } from './PlanVersions.tsx'
 import { LayoutList } from './VenueLayout.tsx'
 import { MarkList } from './VenueMarks.tsx'
 
-/** The building in 3D (ADR 0311), its code fetched the first time one is looked at. */
-const Venue3D = lazyPart(() => import('./Venue3D.tsx'))
 
 /**
  * What a venue's page and a client's page share (ADR 0032), and a job's
@@ -178,16 +176,6 @@ async function planOf(picked: File, venue: string, onNotes: (notes: string[]) =>
   if (model) await (await import('../venue/draw')).readModel(file)
   onNotes(notes)
   return new File([file], `plan.${model ? 'glb' : 'venue.json'}`)
-}
-
-/** Whether a plan is a model kept as itself (ADR 0334), by how it starts. */
-const isGlb = (file: ArrayBuffer) => new TextDecoder('latin1').decode(new Uint8Array(file, 0, Math.min(4, file.byteLength))) === 'glTF'
-
-/** A plan's file to open elsewhere, named for its venue. */
-async function planFile(doc: AttachmentView, whose: string): Promise<File> {
-  const file = await planBytes(doc)
-  const name = documentFileName(whose, doc.title, 'venue')
-  return isGlb(file) ? new File([file], name.replace(/\.venue\.json$/, '.glb'), { type: 'model/gltf-binary' }) : new File([file], name, { type: 'application/json' })
 }
 
 /** A document just added here: which, what it's called, and anything its file had to say. */
@@ -350,37 +338,24 @@ function AttachmentLine({ owner, doc, onChange, of, job }: { owner: Owner; doc: 
   // Crew look at a plan and what's marked on it (ADR 0330); its file is for whoever keeps plans right and uses them in the other apps.
   const { role } = useAccess()
   const lookOnly = role === 'crew' || role === 'freelancer'
-  const [seen, setSeen] = useState<{ at: string; file: ArrayBuffer }>()
-  const [getting, setGetting] = useState(false)
   const [open, setOpen] = useState(false)
-  const load = () => (plan ? planFile(doc, owner.name) : keptFile('attachments', doc, owner.name))
-  const late = useLate(getting)
+  const load = async () => {
+    if (plan) return planFile(doc, owner.name)
+    const file = await keptFile('attachments', doc, owner.name)
+    // Opened once, a photo or a drawing has its own small picture on its line from then on.
+    if (doc.file) void keepPictureThumb(doc.id, doc.file.at, file)
+    return file
+  }
+  const thumb = useThumb(doc.id, doc.file?.at)
   const view = useView()
   const marks = view.venueMarks.of(doc.id)
-  const sights = view.venueSights.of(doc.id)
   const mayLay = useAccess().can('jobs')
   // Kept until something in the app changes, so a letter typed in the form doesn't draw it all again.
   const layout = useMemo(() => (plan && job ? jobLayoutIn(view, job, doc.id, mayLay) : undefined), [plan, job, view, doc.id, mayLay])
-  const at = JSON.stringify(doc.file)
-  const shown = seen?.file
-  const get = useCallback(async () => {
-    setGetting(true)
-    const got = await run(async () => setSeen({ at, file: await planBytes(doc) }))
-    // The file it was is gone, so what's left of it isn't shown.
-    if (!got) setSeen(undefined)
-    setGetting(false)
-  }, [run, at, doc.id])
-  const see = () => (shown ? setSeen(undefined) : void get())
-  // Open while a new file takes its place, it's the new one that's shown. That's also how it goes for whoever put it there and
-  // opened it before this device had heard: it was put away as the word came.
-  const stale = !!seen && seen.at !== at
-  useEffect(() => {
-    if (stale) void get()
-  }, [stale, get])
   const line = (
     <div className="row doc" data-doc={doc.id}>
       <span className="doc-mark" aria-hidden="true">
-        <Icon name={markOf(doc)} />
+        {thumb ? <img src={thumb} alt="" /> : <Icon name={markOf(doc)} />}
       </span>
       <div>
         <b>{of ? `${of}: ${doc.title}` : doc.title}</b>
@@ -393,10 +368,12 @@ function AttachmentLine({ owner, doc, onChange, of, job }: { owner: Owner; doc: 
       </div>
       <Pending pending={doc.pending} />
       <div className="actions">
+        {/* A plan has a page of its own (design review, 27 December 2026, step 4): the building, what's marked on it and how it
+            looks were a page's worth, opened between two lines of a list. */}
         {doc.file && plan && (
-          <button type="button" onClick={see} disabled={getting} aria-busy={getting} aria-expanded={!!shown} aria-label={shown ? `Hide ${what}` : `See ${what}`}>
-            {late ? 'Getting it…' : shown ? 'Hide the plan' : 'See in 3D'}
-          </button>
+          <a className="button" href={planHref(owner.id, doc.id, job?.id)} aria-label={`See ${what}`}>
+            See in 3D
+          </a>
         )}
         {doc.file && !plan && (
           <button type="button" onClick={() => setOpen(true)} aria-label={`Open ${what}`}>
@@ -438,8 +415,7 @@ function AttachmentLine({ owner, doc, onChange, of, job }: { owner: Owner; doc: 
       <Refusal error={error} />
     </div>
   )
-  if (!shown)
-    return marks.length || layout?.items.length ? (
+  return marks.length || layout?.items.length ? (
       <>
         {line}
         {layout && layout.items.length > 0 && (
@@ -463,25 +439,6 @@ function AttachmentLine({ owner, doc, onChange, of, job }: { owner: Owner; doc: 
     ) : (
       line
     )
-  return (
-    <>
-      {line}
-      <Venue3D
-        file={shown}
-        updated={doc.file!.at}
-        name={owner.name}
-        planId={doc.id}
-        marks={marks}
-        sights={sights}
-        mayMark={!!onChange}
-        lookOnly={lookOnly}
-        layout={layout}
-        waiting={<p className="hint">Drawing it in 3D…</p>}
-        missing={<p className="hint">The 3D drawing comes with signal: it hasn't been opened on this phone before.</p>}
-      />
-      {onChange && <PlanVersions doc={doc} what={what} />}
-    </>
-  )
 }
 
 /** What a link can be on its way in: anything on the web, Google Drive's files and folders the usual. */

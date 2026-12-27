@@ -1,4 +1,4 @@
-import type { AttachmentView } from '@sh/shared'
+import { documentFileName, type AttachmentView } from '@sh/shared'
 import { fetchKept } from '../crew/Documents.tsx'
 import { keptPlan, keepPlan } from '../planShelf.ts'
 import type { ReadPlan } from './readPlan.ts'
@@ -47,4 +47,14 @@ export async function makePlan(picked: File, venue: string): Promise<ReadPlan> {
     throw new Error(NOT_DOWN)
   }
   return part.readPlan(picked.name, await picked.arrayBuffer(), venue)
+}
+
+/** Whether a plan is a model kept as itself (ADR 0334), by how it starts. */
+export const isGlb = (file: ArrayBuffer) => new TextDecoder('latin1').decode(new Uint8Array(file, 0, Math.min(4, file.byteLength))) === 'glTF'
+
+/** A plan's file to open elsewhere, named for its venue. */
+export async function planFile(doc: AttachmentView, whose: string): Promise<File> {
+  const file = await planBytes(doc)
+  const name = documentFileName(whose, doc.title, 'venue')
+  return isGlb(file) ? new File([file], name.replace(/\.venue\.json$/, '.glb'), { type: 'model/gltf-binary' }) : new File([file], name, { type: 'application/json' })
 }

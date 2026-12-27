@@ -77,6 +77,7 @@ import { JobViews, PlanScreen } from './PlanScreen.tsx'
 import { CalendarScreen } from './CalendarScreen.tsx'
 import { ClientScreen } from './ClientScreen.tsx'
 import { jobsAt, VenueScreen } from './VenueScreen.tsx'
+import { VenuePlanScreen } from './VenuePlanScreen.tsx'
 import { VenuesMapCard } from './VenueMaps.tsx'
 import { Heading, Icon } from '../Icon.tsx'
 import { plain, wordsOf } from '../crew/People.tsx'
@@ -150,7 +151,9 @@ export function JobsScreen() {
   if (hash === '#jobs/notes-kit') return <NotesKitListScreen view={view} />
   // A record and the tab it's on: #jobs/venues/<id>/<part> (Move 11 of the sweep of 6 November 2026).
   if (hash.startsWith('#jobs/venues/')) {
-    const [id = '', part] = hash.slice('#jobs/venues/'.length).split('/')
+    const [id = '', part, planId, , planJob] = hash.slice('#jobs/venues/'.length).split('/')
+    // One of its 3D plans on a page of its own, and from a job with that job laid out in it (design review, 27 December 2026, step 4).
+    if (part === 'plan' && planId) return <VenuePlanScreen key={planId} view={view} venueId={decodeURIComponent(id)} id={decodeURIComponent(planId)} jobId={planJob ? decodeURIComponent(planJob) : undefined} />
     return <VenueScreen view={view} id={decodeURIComponent(id)} part={part} />
   }
   if (hash.startsWith('#jobs/clients/')) {
