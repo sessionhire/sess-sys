@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './test.js'
 import { readFileSync } from 'node:fs'
 import { FakeZt411 } from '../server/test/fake-zt411.ts'
 

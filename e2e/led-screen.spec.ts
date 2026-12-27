@@ -1,4 +1,4 @@
-import { expect, test, type APIRequestContext, type Locator, type Page } from '@playwright/test'
+import { expect, test, type APIRequestContext, type Locator, type Page } from './test.js'
 
 /**
  * The LED screen builder on a quote (ADR 0207), end to end: Add LED screen opens a sheet that asks how big, which panel and

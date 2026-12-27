@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './test.js'
 
 /**
  * The quote email as the client will see it (ADR 0187), shown in the compose box before Send: the message as typed,

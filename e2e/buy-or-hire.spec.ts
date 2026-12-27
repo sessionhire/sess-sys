@@ -1,4 +1,4 @@
-import { expect, test, type APIRequestContext } from '@playwright/test'
+import { expect, test, type APIRequestContext } from './test.js'
 
 /**
  * Stock › Buy or hire (ADR 0283): each product we hire in, how often and for how much, beside what buying our own would

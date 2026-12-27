@@ -1,4 +1,4 @@
-import { expect, test, type APIRequestContext, type Browser, type Page } from '@playwright/test'
+import { expect, test, type APIRequestContext, type Browser, type Page } from './test.js'
 
 /**
  * A job that ended and was never billed (ADR 0306; audit of 22 December 2026, finding 3). Nothing in the app said so: Home

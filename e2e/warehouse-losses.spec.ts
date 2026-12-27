@@ -1,4 +1,4 @@
-import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
+import { expect, test, type APIRequestContext, type Page } from './test.js'
 
 /**
  * Losses in the warehouse (ADR 0301). A picker who can't find cables the stock list says are on the shelf says so on the pick

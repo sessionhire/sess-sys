@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './test.js'
 
 /**
  * The device's copy is kept a table at a time (web/src/storage.ts, audit

@@ -1,4 +1,4 @@
-import { expect, test, type APIRequestContext } from '@playwright/test'
+import { expect, test, type APIRequestContext } from './test.js'
 
 /**
  * Saying the van's loaded (ADR 0300): a job going out tomorrow needs 12 cables and 4 stands, and 12 cables and one stand are

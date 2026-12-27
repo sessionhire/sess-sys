@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './test.js'
 
 /**
  * Jobs › Tidy up › The same job, brought in as several (ADR 0053, ADR 0305): two jobs that are one are made one after a

@@ -1,4 +1,4 @@
-import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
+import { expect, test, type APIRequestContext, type Page } from './test.js'
 
 /**
  * The planner end to end (ADR 0010): a week of jobs on a phone, the same

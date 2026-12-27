@@ -1,4 +1,4 @@
-import { expect, test, type APIRequestContext } from '@playwright/test'
+import { expect, test, type APIRequestContext } from './test.js'
 
 /**
  * More: the rest of what can be done to a record, behind one button (audit of 3 December 2026, U4; ADR 0239).

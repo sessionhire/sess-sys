@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './test.js'
 
 /**
  * Freelancers signing in to their own page with a code (ADR 0312): the office's switch, the page it opens, the way to it

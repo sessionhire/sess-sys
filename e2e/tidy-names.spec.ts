@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './test.js'
 
 /**
  * Jobs › Tidy up › People named from their address (ADR 0068): a name typed

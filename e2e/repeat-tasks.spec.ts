@@ -1,4 +1,4 @@
-import { expect, test, type APIRequestContext } from '@playwright/test'
+import { expect, test, type APIRequestContext } from './test.js'
 
 /**
  * Tasks that come round again, and what picks have taken (ADR 0291). A task written as repeating isn't done for good when

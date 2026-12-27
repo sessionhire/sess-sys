@@ -1,4 +1,4 @@
-import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
+import { expect, test, type APIRequestContext, type Page } from './test.js'
 
 /**
  * Finding what to start from (ADR 0129; audit of the quote flow, 8 November 2026, findings 12 and 17): a package is

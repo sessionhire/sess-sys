@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './test.js'
 
 /**
  * Heat-shrink labels on a Brother P-touch (ADR 0277), in a browser: a

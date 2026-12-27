@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './test.js'
 
 /**
  * Bringing jobs in from Google Calendar in the browser (ADR 0011). The test

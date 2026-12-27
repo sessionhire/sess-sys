@@ -60,8 +60,8 @@ async function callDepartments(q: Queryable, offerIds: string[]): Promise<Map<st
   return new Map(rows.map((r) => [r.id, r.department]))
 }
 
-/** What's on a 3D plan, and read by whoever reads the plan: its marks, and what jobs lay out in it (ADR 0335). */
-const ON_PLANS = new Set(['venueMark', 'layoutItem', 'jobRoom'])
+/** What's on a 3D plan, and read by whoever reads the plan: its marks, what it looks like (ADR 0337), and what jobs lay out in it (ADR 0335). */
+const ON_PLANS = new Set(['venueMark', 'layoutItem', 'jobRoom', 'venueSight'])
 
 /** Which of these 3D plans are for the crew now, whose marks go with them (ADR 0330). Marks are sent afresh when that changes. */
 async function crewPlans(q: Queryable, ids: string[]): Promise<Set<string>> {
@@ -115,6 +115,7 @@ export async function asRead<C extends { entity: string; op: 'put' | 'delete'; d
       case 'venueMark':
       case 'layoutItem':
       case 'jobRoom':
+      case 'venueSight':
         return readsVenueMarksOf(reading, { crew: forCrew.has((c.data as { planId: string }).planId) }) ? [c] : [{ ...c, op: 'delete' as const, data: null }]
       case 'debrief':
         return readsDebriefOf(reading, c.data as { by: string | null }) ? [c] : []

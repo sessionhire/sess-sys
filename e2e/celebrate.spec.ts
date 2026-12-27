@@ -1,4 +1,4 @@
-import { expect, test, type APIRequestContext } from '@playwright/test'
+import { expect, test, type APIRequestContext } from './test.js'
 
 /**
  * Sparks when a gig is settled (23 November 2026): a freelancer's yes on their own page plays a burst over the words that

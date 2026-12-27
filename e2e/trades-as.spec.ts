@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './test.js'
 
 /**
  * Sole trader or company (ADR 0184), on a phone: Dara Quinn, from the made-up data, trades through a company; the office

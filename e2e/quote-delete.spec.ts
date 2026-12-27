@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './test.js'
 
 /**
  * Deleting a quote (ADR 0135): an admin opens the dialog at the foot of the quote, reads what makes the version matter,

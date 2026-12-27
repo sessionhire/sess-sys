@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './test.js'
 
 /**
  * A cable's length beside its name (ADR 0202), at phone size: New product

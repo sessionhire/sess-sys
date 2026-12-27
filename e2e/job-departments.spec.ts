@@ -1,4 +1,4 @@
-import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
+import { expect, test, type APIRequestContext, type Page } from './test.js'
 
 /**
  * The departments row end to end (ADR 0137): Audio, Lighting, Video, Lasers

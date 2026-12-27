@@ -1,4 +1,4 @@
-import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
+import { expect, test, type APIRequestContext, type Page } from './test.js'
 
 /**
  * Stock end to end (ADR 0013), at phone size: a product counted at a new

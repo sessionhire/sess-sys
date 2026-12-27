@@ -270,6 +270,9 @@ const ABOUT: Record<string, string> = {
   // Marks on venues' 3D plans (ADR 0325).
   venue_marks:
     "What's marked on venues' 3D plans: the plan (a document in attachments), whether it's a rigging point, a power supply, a door or a load-in route, its name, its place in the drawing's own units, a rigging point's height in metres and the most it holds in kilos with where that figure is from, what a supply gives, a door's opening in metres, a note, and which drawing it was marked on.",
+  // What venues look like (ADR 0337).
+  venue_sights:
+    "360 photos and scans of how venues look: the 3D plan each is on (a document in attachments), which of the two it is, its name, its place in the drawing's own units, how far off the floor in metres, its turn and size, a note, which drawing it was put on, and its file's size and when it was added. The files stay in the storage.",
   // Jobs laid out in their venues (ADR 0335).
   job_rooms: "Which of a venue's rooms a job is in: the job, and the room's 3D plan (a document in attachments).",
   venue_layout_items:

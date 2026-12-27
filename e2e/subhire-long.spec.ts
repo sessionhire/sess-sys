@@ -1,4 +1,4 @@
-import { expect, test, type APIRequestContext } from '@playwright/test'
+import { expect, test, type APIRequestContext } from './test.js'
 
 /**
  * A sub-hire over several shows (ADR 0258): made from New sub-hire on Stock › Sub-hire with no job, its kit counts as ours

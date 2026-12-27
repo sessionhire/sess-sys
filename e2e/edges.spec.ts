@@ -1,4 +1,4 @@
-import { expect, test, type APIRequestContext } from '@playwright/test'
+import { expect, test, type APIRequestContext } from './test.js'
 
 /**
  * Screens across the app (audit, 20 October 2026, findings 13, 58, 60, 61, 74 to 78): what scrolls sideways says there's more

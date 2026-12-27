@@ -5,6 +5,7 @@ import { readVenue } from '../venue/file'
 import { castShadows, daylight, dressVenue } from '../venue/look'
 import { venueTools, type VenueTools } from '../venue/tools'
 import type { VenueDef } from '../venue/types'
+import type { DrawnSplat } from './splat.ts'
 import { FINGERS, wholeScreen, type WholeScreen } from './wholeScreen.ts'
 
 /**
@@ -20,6 +21,9 @@ export const LOOKS: readonly (readonly [Look, string])[] = [
   ['above', 'From above'],
   ['audience', 'From the audience'],
 ]
+
+/** A look of nobody's name: from wherever `standAt` was told. */
+const SEAT = 'seat'
 
 const metres = (n: number) => `${n >= 10 ? Math.round(n) : Math.round(n * 10) / 10} m`
 
@@ -73,8 +77,12 @@ export interface Stage {
   render: () => void
   /** What a job stands in it (ADR 0335), or nothing: drawn, measured to and throwing its shadow as the building does. */
   stand: (kit: THREE.Object3D | undefined) => void
+  /** A scan of how it looks (ADR 0337), in the building's place or, with `both`, over it; or nothing. What's put in it is still put in the building. */
+  asItLooks: (scan: DrawnSplat | undefined, both?: boolean) => void
   /** From one of the three sides, far enough back for all of it. */
   look: (from: string) => void
+  /** As someone there would see it (ADR 0338), until another look is picked. */
+  standAt: (from: readonly [number, number, number], at: readonly [number, number, number]) => void
   /** Run after each drawing, for what is laid over it. */
   after?: (() => void) | undefined
   close: () => void
@@ -123,6 +131,7 @@ export function stageIn(el: HTMLElement, drawn: THREE.Object3D, title: string, o
   // Between the page and the whole screen its shape changes, so a look nobody has moved from is taken again to fit.
   let last: string | undefined
   let refit = false
+  let seat: { from: THREE.Vector3; at: THREE.Vector3 } | undefined
   controls.addEventListener('start', () => (last = undefined))
   const turn = () => {
     hold()
@@ -130,11 +139,18 @@ export function stageIn(el: HTMLElement, drawn: THREE.Object3D, title: string, o
   }
   const render = () => {
     looks.see(camera, controls.target)
+    scan?.sort(camera)
     renderer.render(scene, camera)
     stage.after?.()
     tools.place()
   }
   let kit: THREE.Object3D | undefined
+  let scan: DrawnSplat | undefined
+  /** Not drawn, but still there to be measured to and stood on, which taking it out of sight would stop. */
+  const hide = (o: THREE.Object3D, hidden: boolean) =>
+    o.traverse((c) => {
+      for (const m of [(c as THREE.Mesh).material ?? []].flat()) m.visible = !hidden
+    })
   const tools = venueTools({
     scene,
     camera: () => camera,
@@ -181,10 +197,26 @@ export function stageIn(el: HTMLElement, drawn: THREE.Object3D, title: string, o
       renderer.shadowMap.needsUpdate = true
       render()
     },
+    asItLooks(next, both = false) {
+      if (scan && scan !== next) {
+        scene.remove(scan.mesh)
+        scan.dispose()
+      }
+      scan = next
+      if (scan) scene.add(scan.mesh)
+      hide(drawn, !!scan && !both)
+      hide(day.group, !!scan && !both)
+      renderer.shadowMap.needsUpdate = true
+      render()
+    },
+    standAt(from, at) {
+      seat = { from: new THREE.Vector3(...from), at: new THREE.Vector3(...at) }
+      stage.look(SEAT)
+    },
     look(side) {
       last = side
       whole.set({ look: side })
-      const eye = own?.eye(side)
+      const eye = side === SEAT ? seat : own?.eye(side)
       // Wider from where someone stands, as they'd see it, and as wide across on a phone held upright.
       const shape = holder.clientWidth / Math.max(1, holder.clientHeight)
       camera.fov = eye ? Math.min(100, THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(Math.PI / 6) / Math.min(1, shape)))) : 40
@@ -215,6 +247,8 @@ export function stageIn(el: HTMLElement, drawn: THREE.Object3D, title: string, o
       day.dispose()
       controls.dispose()
       if (kit) letGo(kit)
+      scan?.dispose()
+      hide(drawn, false)
       scene.remove(drawn)
       renderer.dispose()
       whole.dispose()

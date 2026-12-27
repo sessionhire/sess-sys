@@ -1,4 +1,4 @@
-import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
+import { expect, test, type APIRequestContext, type Page } from './test.js'
 import { readFileSync } from 'node:fs'
 import { PDF } from './pdf.ts'
 

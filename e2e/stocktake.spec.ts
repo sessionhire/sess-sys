@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './test.js'
 
 /**
  * How far the stocktake has got, and who's counting where (ADR 0177), on two

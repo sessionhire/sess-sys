@@ -386,6 +386,22 @@ describe('the venue in 3D for the crew (ADR 0330)', () => {
     expect((await app.inject({ url: `/f/${dara}/sheet/sound/documents/hall` })).statusCode).toBe(404)
   })
 
+  it('shows what the venue looks like to whoever has the plan, and to nobody else', async () => {
+    const { app, token } = await withPlan('1')
+    const [dara, fionn] = [await token('dara'), await token('fionn')]
+    const photo = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3])
+    const details = { planId: 'hall', kind: 'photo', name: 'Mix <position>', at: R1.points[0], up: 1.6, turn: 90, size: 1, note: '', drawing: R1.drawing }
+    const added = await app.inject({ method: 'POST', url: `/api/venue-sights/mix/file?${new URLSearchParams({ client: 'office', details: JSON.stringify(details) })}`, headers: { 'content-type': 'application/octet-stream' }, payload: photo })
+    expect(added.statusCode, added.body).toBe(200)
+    expect((await app.inject({ url: `/f/${dara}/sheet/sound/venue/hall` })).body).toContain('data-sight="mix">Mix &lt;position&gt;</button>')
+    expect((await app.inject({ url: `/f/${dara}/sheet/sound/venue/hall/drawing` })).json().sights).toEqual([{ id: 'mix', kind: 'photo', name: 'Mix <position>', up: 1.6, turn: 90, size: 1, bytes: photo.length, x: 5, z: 3 }])
+    const got = await app.inject({ url: `/f/${dara}/sheet/sound/venue/hall/sight/mix` })
+    expect([got.statusCode, got.headers['content-type'], got.rawPayload]).toEqual([200, 'image/jpeg', photo])
+    for (const path of [`/f/${dara}/sheet/hands/venue/hall/sight/mix`, `/f/${fionn}/sheet/lx/venue/hall/sight/mix`, `/f/${dara}/sheet/sound/venue/hall/sight/other`]) expect((await app.inject({ url: path })).statusCode).toBe(404)
+    await ok(app, crewsOwn(false))
+    expect((await app.inject({ url: `/f/${dara}/sheet/sound/venue/hall/sight/mix` })).statusCode).toBe(404)
+  })
+
   it("isn't there for anyone else, nor once the office keeps it for itself", async () => {
     const { app, token } = await withPlan('1')
     const [dara, fionn] = [await token('dara'), await token('fionn')]

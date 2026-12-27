@@ -46,7 +46,7 @@ import { STAGE_LABELS, STEP_LABELS, type JobStage, type JobStep } from '@sh/shar
 import { PURCHASE_STATUS_LABELS, type PurchaseStatus } from '@sh/shared'
 import { aliasesOf, FILLABLE } from '@sh/shared'
 import { RACK_PART_LABELS, type RackPart } from '@sh/shared'
-import { ATTACHMENT_FILE_ACTION, ATTACHMENT_KINDS, ATTACHMENT_TITLES, attachmentTitleInSentence, loadWords, VENUE_CORRECTED_ACTION, VENUE_PUT_BACK_ACTION, VENUE_MARK_KINDS, VENUE_MARK_WORDS } from '@sh/shared'
+import { ATTACHMENT_FILE_ACTION, ATTACHMENT_KINDS, ATTACHMENT_TITLES, attachmentTitleInSentence, loadWords, VENUE_CORRECTED_ACTION, VENUE_PUT_BACK_ACTION, VENUE_MARK_KINDS, VENUE_SIGHT_FILE_ACTION, VENUE_SIGHT_KINDS, VENUE_SIGHT_WORDS, VENUE_MARK_WORDS } from '@sh/shared'
 import { ITEM_CERTIFICATE_FILE_ACTION, ITEM_CERTIFICATE_KINDS, ITEM_CERTIFICATE_LABELS } from '@sh/shared'
 import { JOB_PHOTO_ADD_ACTION } from '@sh/shared'
 import { CABLED_SAYS, type CabledFrom } from '@sh/shared'
@@ -956,6 +956,16 @@ export function describe(command: string, a: Data, look: Look, left?: Data, from
       if (command === 'venueMark.remove') return `Took ${what} off ${on}`
       const holds = kind === 'rigging' ? `: ${loadWords({ loadKg: typeof a.loadKg === 'number' ? a.loadKg : null })}` : ''
       return `Marked ${what} on ${on}${holds}`
+    }
+    // What a venue looks like, on its 3D plan (ADR 0337).
+    case VENUE_SIGHT_FILE_ACTION:
+    case 'venueSight.save':
+    case 'venueSight.remove': {
+      const was = look('venueSight', a.id)
+      const kind = VENUE_SIGHT_KINDS.find((k) => k === (a.kind ?? was?.kind))
+      const what = `the ${kind ? VENUE_SIGHT_WORDS[kind].one : 'view'} ${text(a.name ?? was?.name, '')}`.trim()
+      const on = `${venue(look('attachment', a.planId ?? was?.planId)?.ownerId)}'s 3D plan`
+      return command === 'venueSight.remove' ? `Took ${what} off ${on}` : command === 'venueSight.save' ? `Changed ${what} on ${on}` : `Added ${what} to ${on}`
     }
     // A job laid out in its venue (ADR 0335).
     case 'layoutItem.save':

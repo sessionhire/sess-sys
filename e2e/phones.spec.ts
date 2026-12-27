@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './test.js'
 
 /**
  * Phone numbers with their country beside them (ADR 0190, then system-wide): a number typed as at home is kept in full,

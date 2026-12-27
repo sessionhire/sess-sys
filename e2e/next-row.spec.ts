@@ -1,4 +1,4 @@
-import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
+import { expect, test, type APIRequestContext, type Page } from './test.js'
 
 /**
  * Next and the quiet press beside it, in a phone's foot (ADR 0104): a week out from a job, the crew's press and the pick list's share a

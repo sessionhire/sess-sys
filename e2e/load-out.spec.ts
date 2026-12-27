@@ -1,4 +1,4 @@
-import { expect, test, type APIRequestContext } from '@playwright/test'
+import { expect, test, type APIRequestContext } from './test.js'
 
 /**
  * The load-out check on the crew chief's link (ADR 0302). Whoever ran the day checks the van against the job's kit before

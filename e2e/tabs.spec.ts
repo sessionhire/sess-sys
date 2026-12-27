@@ -1,4 +1,4 @@
-import { expect, test, type Browser } from '@playwright/test'
+import { expect, test, type Browser } from './test.js'
 
 /**
  * The tab bar's spacing on a phone, measured from its drawn pixels: what the eye centres is the picture's strokes and the word's

@@ -105,6 +105,9 @@ export const COMMAND_NEEDS: Record<CommandName, Ability> = {
   // Marks on a venue's 3D plan (ADR 0325) go with its documents.
   'venueMark.save': 'jobs',
   'venueMark.remove': 'jobs',
+  // What a venue looks like, on its 3D plan (ADR 0337).
+  'venueSight.save': 'jobs',
+  'venueSight.remove': 'jobs',
   // A job laid out in its venue (ADR 0335).
   'layoutItem.save': 'jobs',
   'layoutItem.remove': 'jobs',

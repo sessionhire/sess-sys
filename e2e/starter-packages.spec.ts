@@ -1,5 +1,5 @@
 import { STARTER_PACKAGES, STARTER_PRODUCTS } from '../shared/src/starter-packages.ts'
-import { expect, test } from '@playwright/test'
+import { expect, test } from './test.js'
 
 /**
  * The starter packages (ADR 0117): Money's price list offers the packages drawn from Current RMS's quotes, matched to

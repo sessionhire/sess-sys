@@ -184,6 +184,25 @@ const MIGRATIONS: string[] = [
   `
   ALTER TABLE venue_feed_links ADD COLUMN IF NOT EXISTS may_read_jobs boolean NOT NULL DEFAULT false;
   `,
+  // What a venue looks like, on its 3D plan (ADR 0337): 360 photos and scans, each with a file and its place in the drawing's own units.
+  `
+  CREATE TABLE IF NOT EXISTS venue_sights (
+    id          text PRIMARY KEY,
+    plan_id     text NOT NULL REFERENCES attachments(id),
+    kind        text NOT NULL CHECK (kind IN ('photo', 'scan')),
+    name        text NOT NULL,
+    at          jsonb NOT NULL,
+    up_m        double precision NOT NULL,
+    turn        double precision NOT NULL,
+    size        double precision NOT NULL CHECK (size > 0),
+    note        text NOT NULL DEFAULT '',
+    drawing     text NOT NULL,
+    file_key    text NOT NULL UNIQUE,
+    file_bytes  integer NOT NULL,
+    file_at     timestamptz NOT NULL DEFAULT now()
+  );
+  CREATE INDEX IF NOT EXISTS venue_sights_plan ON venue_sights (plan_id);
+  `,
 ]
 
 export const DOCUMENTS: Module = { versionTable: 'documents_schema_version', migrations: MIGRATIONS }

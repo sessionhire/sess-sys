@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './test.js'
 
 /**
  * Venues on the map (ADR 0057), end to end on a phone: the Venues list has

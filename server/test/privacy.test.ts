@@ -53,7 +53,7 @@ const SENT_NOTHING: Record<string, string> = {
 /** Packages that run on our own server or in the app and send nothing to anyone. */
 const RUNS_HERE = [
   '@capacitor/android', '@capacitor/app', '@capacitor/browser', '@capacitor/core', '@capacitor/ios', '@electric-sql/pglite', '@fastify/compress', '@fastify/rate-limit', '@fastify/static',
-  '@fastify/websocket', '@fontsource/archivo', '@fontsource/ibm-plex-mono', '@fontsource/ibm-plex-sans', '@node-projects/acad-ts', '@sh/shared', '@zxing/library', 'aws4fetch', 'fastify', 'fflate', 'ical.js', 'jsqr',
+  '@fastify/websocket', '@fontsource/archivo', '@fontsource/ibm-plex-mono', '@fontsource/ibm-plex-sans', '@node-projects/acad-ts', '@sh/shared', '@zxing/library', 'aws4fetch', 'fastify', 'fflate', 'fzstd', 'ical.js', 'jsqr',
   'leaflet', 'meshoptimizer', 'pdfjs-dist', 'pdfkit', 'pg', 'react', 'react-dom', 'three', 'tsx', 'uqr', 'zod',
 ]
 
@@ -128,7 +128,7 @@ describe('the privacy page', () => {
   it('has moved its date on since its words last changed', () => {
     const said = [ALL_ON, { ...ALL_ON, errors: 'elsewhere' as const }, NOTHING_ON].map(words).join('\n').replace(/Last changed [^.]+\./g, '')
     const now = { changed: PRIVACY_CHANGED, words: createHash('sha256').update(said).digest('hex').slice(0, 12) }
-    expect(now, "The page's words have changed: put today's date in PRIVACY_CHANGED (server/src/privacy/page.ts), then both here").toEqual({ changed: '2026-12-25', words: 'eb3774b45a27' })
+    expect(now, "The page's words have changed: put today's date in PRIVACY_CHANGED (server/src/privacy/page.ts), then both here").toEqual({ changed: '2026-12-27', words: 'b5df62a7e282' })
   })
 })
 
@@ -224,7 +224,7 @@ const INSIDE: Record<string, readonly string[]> = {
   nobody: [
     'assistant_mailbox.scopes', 'counts.items', 'counts.products', 'counts.summary', 'counts.unknown', 'crew_calls.needs_certificates', 'job_photos.tags', 'job_stops.calls', 'job_stops.offers', 'load_outs.short',
     'mail_threads.drafted_lines', 'models.accessories', 'models.aliases', 'models.not_same', 'models.panel', 'packages.items', 'projects.cabled', 'projects.hire', 'quote_emails.seen_ids', 'quote_pictures.about', 'quotes.lines',
-    'rms_opportunities.tags', 'role_prices.by_grade', 'role_prices.needs_certificates', 'settings.cable_colours', 'settings.task_times', 'subhire_orders.got', 'subhire_orders.lines', 'trackers.place', 'vehicles.checks', 'venue_layout_items.at', 'venue_layout_items.hangs_from', 'venue_marks.points',
+    'rms_opportunities.tags', 'role_prices.by_grade', 'role_prices.needs_certificates', 'settings.cable_colours', 'settings.task_times', 'subhire_orders.got', 'subhire_orders.lines', 'trackers.place', 'vehicles.checks', 'venue_layout_items.at', 'venue_layout_items.hangs_from', 'venue_marks.points', 'venue_sights.at',
   ],
 }
 /** Columns named as if they said who, that say something else. */

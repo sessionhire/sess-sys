@@ -1,4 +1,4 @@
-import { expect, test, type APIRequestContext } from '@playwright/test'
+import { expect, test, type APIRequestContext } from './test.js'
 import { dayLabel } from '../shared/src/crew-days.ts'
 
 /**

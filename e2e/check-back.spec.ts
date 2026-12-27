@@ -1,4 +1,4 @@
-import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
+import { expect, test, type APIRequestContext, type Page } from './test.js'
 
 /**
  * Checking kit back against the job's kit list (ADR 0296): a job that ended yesterday took 12 cables, 4 stands and 2 lamps

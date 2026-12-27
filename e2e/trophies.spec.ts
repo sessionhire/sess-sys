@@ -1,5 +1,5 @@
 import { ACHIEVEMENTS, type AchievementsMe } from '@sh/shared'
-import { expect, test } from '@playwright/test'
+import { expect, test } from './test.js'
 
 /**
  * Trophies (ADR 0225): work counted from the history unlocks an achievement, which pops up once at the top with

@@ -1,4 +1,4 @@
-import { expect, test, type Browser, type Page } from '@playwright/test'
+import { expect, test, type Browser, type Page } from './test.js'
 
 /**
  * The bars' glass (web/src/glass.css): the header and the tabs let the page through, blurred, and their words stay readable over

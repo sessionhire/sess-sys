@@ -1,4 +1,4 @@
-import { expect, test, type APIRequestContext } from '@playwright/test'
+import { expect, test, type APIRequestContext } from './test.js'
 import { newId } from '@sh/shared'
 import { settledAt, swipe } from './finger.ts'
 

@@ -1,4 +1,4 @@
-import { expect, test, type APIRequestContext } from '@playwright/test'
+import { expect, test, type APIRequestContext } from './test.js'
 
 /**
  * Grades on skills (ADR 0234): each skill on a person's page is a button with its grade; pressing one opens its five grades

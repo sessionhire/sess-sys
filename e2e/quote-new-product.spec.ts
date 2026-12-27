@@ -1,4 +1,4 @@
-import { expect, test, type APIRequestContext } from '@playwright/test'
+import { expect, test, type APIRequestContext } from './test.js'
 
 /**
  * A new product made from a quote (Colly, 30 November 2026), in a sheet over it as a line's product page opens: Add kit ends

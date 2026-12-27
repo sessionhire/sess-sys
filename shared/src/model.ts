@@ -17,6 +17,7 @@ import { STOCK_ENTITY_NAMES, type StockEntities } from './stock.ts'
 import { TIMESHEET_ENTITY_NAMES, type TimesheetEntities } from './timesheets.ts'
 import { ATTACHMENT_ENTITY_NAMES, type AttachmentEntities } from './attachments.ts'
 import { VENUE_LAYOUT_ENTITY_NAMES, type VenueLayoutEntities } from './venue-layout.ts'
+import { VENUE_SIGHT_ENTITY_NAMES, type VenueSightEntities } from './venue-sights.ts'
 import { VENUE_MARK_ENTITY_NAMES, type VenueMarkEntities } from './venue-marks.ts'
 import { QUOTE_ENTITY_NAMES, type QuoteEntities } from './quotes.ts'
 import { OWN_CALENDAR_ENTITY_NAMES, type OwnCalendarEntities } from './own-calendar.ts'
@@ -57,6 +58,7 @@ export interface Entities
     AttachmentEntities,
     VenueMarkEntities,
     VenueLayoutEntities,
+    VenueSightEntities,
     QuoteEntities,
     OwnCalendarEntities,
     VehicleEntities,
@@ -95,6 +97,7 @@ export const ENTITY_NAMES: readonly EntityName[] = [
   ...ATTACHMENT_ENTITY_NAMES,
   ...VENUE_MARK_ENTITY_NAMES,
   ...VENUE_LAYOUT_ENTITY_NAMES,
+  ...VENUE_SIGHT_ENTITY_NAMES,
   ...QUOTE_ENTITY_NAMES,
   ...OWN_CALENDAR_ENTITY_NAMES,
   ...VEHICLE_ENTITY_NAMES,

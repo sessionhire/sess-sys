@@ -1,4 +1,4 @@
-import { expect, test, type APIRequestContext } from '@playwright/test'
+import { expect, test, type APIRequestContext } from './test.js'
 
 /**
  * Stock › Shortages (ADR 0280), the shortage forecast: what booked jobs need more of than we have, added up across the

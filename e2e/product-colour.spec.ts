@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './test.js'
 
 /**
  * A product's own colour (ADR 0247), at phone size: New product moves a

@@ -1,4 +1,4 @@
-import { expect, test, type BrowserContext, type Page } from '@playwright/test'
+import { expect, test, type BrowserContext, type Page } from './test.js'
 
 /**
  * Error reports from the app (ADR 0005). The test server has no Sentry

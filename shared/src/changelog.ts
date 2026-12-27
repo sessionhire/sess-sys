@@ -28,6 +28,22 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.420.0',
+    date: '2026-12-27',
+    title: "A job's layout says what's too heavy, too far, too big or out of sight",
+    what: "Under a job's layout in its venue there's now Checks on this layout. It says how much lands on each rigging point against the limit you typed for it, with any that are over at the top. It says about how much cable each thing needs from the nearest power and from the control position, what won't fit through a measured door, and how well each block of seats sees the screens. You can also look from the back row or the front row, as someone sitting there would. It changes as you change the layout and works with no signal. It's there to find a problem early: a rigger still has to check every load, and a point with no limit or something with no weight is always said, never guessed.",
+    prs: [700],
+    adrs: [338],
+  },
+  {
+    version: '1.419.0',
+    date: '2026-12-27',
+    title: 'Scan a venue with your iPhone, and keep what it looks like',
+    what: "When you add a venue's 3D plan in the iPhone app on an iPhone Pro, there are two new buttons. Scan the rooms walks you round and gives clean walls at their real size, with the doors already marked. Scan the shape is for halls, stages and balconies. The scan is kept on the phone until you add it, so it can wait for signal. Not sure which to use? Which way is best, on the same form, asks three things and tells you, on any phone or computer. Under a venue's 3D plan there's also What it looks like: add a 360 photo from the spot it was taken and look round from there, or a scan of how the place looks (a Gaussian splat, from an app such as Scaniverse) laid over the plan. Crew who can see the plan can open them from their call sheet. Clients never see them. Scanning needs the newest iPhone app from TestFlight.",
+    prs: [700],
+    adrs: [337],
+  },
+  {
     version: '1.418.0',
     date: '2026-12-27',
     title: 'Clients turn their LED screen in 3D, and stand it in their own room',

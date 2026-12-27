@@ -1951,6 +1951,18 @@ dialog.whole-screen { overflow: hidden; cursor: auto; }
 .whole-foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-space-2); padding: var(--ds-space-2) var(--ds-space-3); padding-bottom: max(var(--ds-space-2), env(safe-area-inset-bottom)); border-top: 1px solid var(--line); }
 .whole-foot > p { flex: 1 1 16rem; margin: 0; }
 
+/* A scan made with this phone, and which way of getting a venue is right (ADR 0337; PhoneScan.tsx). */
+.phone-scan, .phone-scan-kept, .which-way, .which-way-best { display: grid; gap: var(--ds-space-2); justify-items: start; }
+.phone-scan > .fold { width: 100%; }
+.phone-scan p, .which-way h4 { margin: 0; }
+.which-way { gap: var(--ds-space-4); }
+.which-way ul { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--ds-space-4); }
+.which-way > div > p { margin-block-end: var(--ds-space-1); }
+.look-round .whole-holder { cursor: grab; }
+.look-round .whole-holder:active { cursor: grabbing; }
+.look-round .whole-holder canvas { display: block; width: 100%; height: 100%; }
+.look-round .whole-holder:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+
 /* A quote's LED screens in the venue's plan (ADR 0326): the view, the shape of the picture it makes, with what the plan says of
    them and where they are beside it at a desk, under it on a phone. */
 .in-room-body { align-content: start; gap: var(--group); padding-bottom: max(var(--ds-space-6), env(safe-area-inset-bottom)); }
@@ -1987,3 +1999,6 @@ dialog.whole-screen { overflow: hidden; cursor: auto; }
   .in-room { grid-template-columns: minmax(0, 1fr) 20rem; }
   .in-room-scene { position: sticky; top: calc(var(--ds-space-16) + var(--ds-space-2)); }
 }
+/* Checks on a layout (ADR 0338): a problem reads as one inside a row too, and the two lists of cable stand apart. */
+.jobs .layout-checks .row p.warn-line { color: var(--warn); margin-top: var(--ds-space-1); }
+.layout-checks ul + ul { border-top: 1px solid var(--line); padding-top: var(--group); }

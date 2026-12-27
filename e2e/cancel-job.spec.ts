@@ -1,4 +1,4 @@
-import { expect, test, type APIRequestContext, type Locator } from '@playwright/test'
+import { expect, test, type APIRequestContext, type Locator } from './test.js'
 
 /**
  * Stopping a job from its own page (Colly, 27 November 2026: "This UI for cancelling a gig can be improved a lot").

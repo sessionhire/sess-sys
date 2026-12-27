@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './test.js'
 
 /**
  * Made-up data and starting fresh (ADR 0019) from Admin: put it

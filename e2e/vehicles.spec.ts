@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './test.js'
 
 /**
  * Vans and drivers (ADR 0047), end to end on a phone: Stock › Vehicles

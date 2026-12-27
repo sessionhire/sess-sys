@@ -1,4 +1,4 @@
-import { expect, test, type APIRequestContext } from '@playwright/test'
+import { expect, test, type APIRequestContext } from './test.js'
 
 /**
  * Who has the stage a job is in, given on the Board (ADR 0144): from a card's foot, without opening the job, a member of

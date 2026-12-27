@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './test.js'
 import { encode } from 'uqr'
 
 /** A row of the pick list, whether it's still to do or folded under the done ones (audit, 20 October 2026, finding 5). */

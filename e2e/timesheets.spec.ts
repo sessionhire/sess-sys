@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './test.js'
 
 /**
  * Timesheets (ADR 0022): the office checks one sent with extras, changes

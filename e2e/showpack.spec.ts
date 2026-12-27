@@ -1,4 +1,4 @@
-import { expect, test, type Download } from '@playwright/test'
+import { expect, test, type Download } from './test.js'
 import { unzipSync, strFromU8 } from 'fflate'
 import { readFile } from 'node:fs/promises'
 

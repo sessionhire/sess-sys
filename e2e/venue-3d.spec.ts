@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './test.js'
 import { unzipSync } from 'fflate'
 import { readFileSync } from 'node:fs'
 import { crc32, deflateSync } from 'node:zlib'

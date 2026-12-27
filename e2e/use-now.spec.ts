@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './test.js'
 
 /**
  * Admin › Use starts with who's in the app now (ADR 0318): it follows another device from screen to screen, and lets it go.

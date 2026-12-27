@@ -1,4 +1,4 @@
-import { devices, expect, test, type CDPSession, type Page } from '@playwright/test'
+import { devices, expect, test, type CDPSession, type Page } from './test.js'
 
 /**
  * The Board's order on a phone (ADR 0143; Colly, 11 November 2026): a finger held still on a card for a moment picks it up

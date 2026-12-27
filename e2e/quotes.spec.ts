@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs'
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './test.js'
 import { draftBase } from '../shared/src/draft-merge.ts'
 import type { Quote } from '../shared/src/quotes.ts'
 import { showEveryLine } from './client-shows.ts'

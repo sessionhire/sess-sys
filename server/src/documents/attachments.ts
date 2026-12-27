@@ -7,6 +7,7 @@ import type { DocumentFiles } from './files.ts'
 import { claimFile, queueFile } from './store.ts'
 import { jobRoomPlans, removeLayoutsIn, sendLayoutsIn } from './venue-layout.ts'
 import { removeMarksOf, sendMarksOf } from './venue-marks.ts'
+import { removeSightsOf, sendSightsOf } from './venue-sights.ts'
 
 /**
  * Documents kept on venues, clients (ADR 0032) and jobs (ADR 0196): a venue's tech spec or
@@ -90,6 +91,7 @@ async function saveDetails(ctx: Ctx, a: AttachmentDetails, fileComing: boolean):
   if (was?.kind === PLAN_3D && was.crew !== crew) {
     await sendMarksOf(ctx, a.id)
     await sendLayoutsIn(ctx, a.id)
+    await sendSightsOf(ctx, a.id)
   }
   return { added: !was }
 }
@@ -116,6 +118,7 @@ async function removeAttachment(ctx: Ctx, id: string) {
   for (const r of rows) await queueFile(ctx.tx, r.file_key, true)
   await removeMarksOf(ctx, id)
   await removeLayoutsIn(ctx, id)
+  await removeSightsOf(ctx, id)
   await ctx.tx.query('DELETE FROM attachments WHERE id = $1', [id])
   await emitRemoved(ctx, 'attachment', id)
 }

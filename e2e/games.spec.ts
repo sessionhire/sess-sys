@@ -1,5 +1,5 @@
 import { GAMES } from '@sh/shared'
-import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
+import { expect, test, type APIRequestContext, type Page } from './test.js'
 
 /**
  * The hidden games (ADR 0232): each opens from the thing it's hidden behind, on a screen everyone sees, and that

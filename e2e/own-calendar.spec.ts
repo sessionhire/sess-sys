@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './test.js'
 import { callsOf } from './ask.ts'
 import { pickRecord } from './names.ts'
 import { createServer, type Server } from 'node:http'
