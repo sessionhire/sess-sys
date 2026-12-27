@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './test.js'
 
 /**
  * How a job moves on (ADR 0103, ADR 0104): the Next dock in the job's page

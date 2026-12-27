@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './test.js'
 
 /**
  * Home's three views keep still (Colly, 13 December 2026): the title and the Views row sit in the same place on Overview,

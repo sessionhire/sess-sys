@@ -1,4 +1,4 @@
-import { expect, test, type APIRequestContext } from '@playwright/test'
+import { expect, test, type APIRequestContext } from './test.js'
 
 /**
  * The Jobs list's search finds old jobs too (Colly, 14 December 2026): typed on Coming up, it lists the coming jobs it finds,

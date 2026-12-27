@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './test.js'
 
 /**
  * What comes back to a quote's email (ADR 0172): a bounce is said on the quote, on Next, on the Board and on top of Home,

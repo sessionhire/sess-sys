@@ -1,4 +1,4 @@
-import { expect, test, type APIRequestContext } from '@playwright/test'
+import { expect, test, type APIRequestContext } from './test.js'
 
 /**
  * Suppliers (ADR 0253), the first step of sub-hire: Stock › Suppliers lists

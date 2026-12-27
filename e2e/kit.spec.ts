@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from './test.js'
 
 /**
  * Kit on jobs end to end (ADR 0014), at phone size: speakers and cables

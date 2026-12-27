@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './test.js'
 
 /**
  * The 4px grid (GridOverlay.tsx): the switch at the foot of the sidebar is

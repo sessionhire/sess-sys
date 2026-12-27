@@ -1,4 +1,4 @@
-import { expect, test, type APIRequestContext } from '@playwright/test'
+import { expect, test, type APIRequestContext } from './test.js'
 
 /**
  * Consumables (ADR 0285): a job over, its tape gone out and only some back, settles the rest as used in one press, and

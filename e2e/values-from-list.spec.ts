@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './test.js'
 
 /**
  * Replacement values from a list (ADR 0204), at phone size: lines pasted on

@@ -1,4 +1,4 @@
-import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
+import { expect, test, type APIRequestContext, type Page } from './test.js'
 
 /**
  * Stock › Earnings (ADR 0249): what each product has earned from hire on the jobs that went ahead, beside what it would

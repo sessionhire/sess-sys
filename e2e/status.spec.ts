@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './test.js'
 
 /**
  * Admin › Status (ADR 0093). The test server has no sign-in, no backups and no Sentry, keeps its data in a folder, and

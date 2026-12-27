@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './test.js'
 import { MONEY_ENTITY_NAMES } from '../shared/src/quotes.ts'
 import { allCalls, askForCrewOn, asked, jobWithPhase } from './ask.ts'
 

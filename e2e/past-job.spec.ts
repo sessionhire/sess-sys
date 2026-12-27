@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './test.js'
 
 /**
  * Starting a quote from a past job (ADR 0115): once the client and venue are ones worked for before, New quote offers

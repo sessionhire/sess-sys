@@ -1,5 +1,5 @@
 import { createServer, type Server } from 'node:http'
-import { expect, test } from '@playwright/test'
+import { expect, test } from './test.js'
 
 /** The rarer ways to add sit under More, and the terms read as a line with Change, until opened (ADR 0140, part 4). */
 async function openMore(at: import('@playwright/test').Locator) {

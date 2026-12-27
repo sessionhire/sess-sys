@@ -1,4 +1,4 @@
-import { expect, test, type APIRequestContext, type Locator, type Page } from '@playwright/test'
+import { expect, test, type APIRequestContext, type Locator, type Page } from './test.js'
 
 /**
  * Home and finding your way around (ADR 0033): the bare address opens Home,

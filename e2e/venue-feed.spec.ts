@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './test.js'
 
 /**
  * The venue feed (ADR 0314) from Admin: a director makes a private link,

@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './test.js'
 
 /** A freelancer reports a bug and sends an idea from their own page, and the office read them (ADR 0317), with their screenshots (ADR 0319), and says where each is at (ADR 0322). */
 for (const [size, viewport] of [

@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './test.js'
 
 /**
  * Every view of the jobs has New job on its title's line, and Clients and Venues their own add (Colly, 10 November 2026).

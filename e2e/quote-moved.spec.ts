@@ -1,4 +1,4 @@
-import { expect, test, type APIRequestContext, type Browser, type Page } from '@playwright/test'
+import { expect, test, type APIRequestContext, type Browser, type Page } from './test.js'
 import { spanLabel } from '../shared/src/jobs.ts'
 import { moveWords } from '../shared/src/quoted-job.ts'
 

@@ -1,5 +1,5 @@
 import { createServer, type Server } from 'node:http'
-import { expect, test } from '@playwright/test'
+import { expect, test } from './test.js'
 
 /**
  * Looking one product up with Claude from its page (ADR 0309), at phone

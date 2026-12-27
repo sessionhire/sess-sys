@@ -1,4 +1,4 @@
-import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
+import { expect, test, type APIRequestContext, type Page } from './test.js'
 
 /**
  * Function tests end to end (ADR 0243), at phone size: a desk product is set to need a function test every 6 months, with

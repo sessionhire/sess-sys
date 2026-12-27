@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './test.js'
 
 /** What a job's layout means (ADR 0338), end to end: read under the layout, put right by changing it, and looked at from a seat. Uses the made-up data (ADR 0019). */
 

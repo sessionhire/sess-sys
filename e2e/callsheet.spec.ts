@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './test.js'
 
 /**
  * Call sheets (ADR 0021): the office opens a phase's sheet, picks who crew

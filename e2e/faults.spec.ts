@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './test.js'
 import { signalBack } from './signal.ts'
 
 /** A small PNG, as a phone's photo picker would hand one over; the phone makes a JPEG of it. */

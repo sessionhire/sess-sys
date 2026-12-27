@@ -1,4 +1,4 @@
-import { expect, test, type APIRequestContext } from '@playwright/test'
+import { expect, test, type APIRequestContext } from './test.js'
 
 /**
  * Help on site end to end (ADR 0248), at phone size: a desk gets set-up notes and a link to its manual on its product's

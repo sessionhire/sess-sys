@@ -1,4 +1,4 @@
-import { expect, test, type APIRequestContext, type Locator } from '@playwright/test'
+import { expect, test, type APIRequestContext, type Locator } from './test.js'
 
 /**
  * Filter and sort on the long lists (ADR 0099): one shared part under each

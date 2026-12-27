@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './test.js'
 import { allCalls, askForCrewOn, asked, callsOf, jobWithPhase } from './ask.ts'
 import { fillName, pickRecord } from './names.ts'
 

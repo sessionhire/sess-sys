@@ -1,4 +1,4 @@
-import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
+import { expect, test, type APIRequestContext, type Page } from './test.js'
 
 /**
  * The crew's wiring plan for the LED screens on a job's quote (ADR 0212), end to end. The office reads it on the job's Show

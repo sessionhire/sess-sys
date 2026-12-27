@@ -1,4 +1,4 @@
-import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
+import { expect, test, type APIRequestContext, type Page } from './test.js'
 
 /**
  * A job's load weight (ADR 0251), on its Transport tab: what its kit weighs on the day the most of it is out, said as

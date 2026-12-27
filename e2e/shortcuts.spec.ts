@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './test.js'
 
 /**
  * A quote from a day on the planner, and keys at a desk (ADR 0120). Uses the

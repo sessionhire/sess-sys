@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './test.js'
 
 /**
  * A product's hire price on its page, for the office (ADR 0222; Colly, 30 November 2026): only the day price is set,

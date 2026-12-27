@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from './test.js'
 
 /**
  * The Board's order (ADR 0143): the office puts a column's cards in the order that matters, by dragging a card's Move

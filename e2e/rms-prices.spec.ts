@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './test.js'
 import type { RmsPricesStatus } from '../shared/src/rms-prices.ts'
 
 /**

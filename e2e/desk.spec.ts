@@ -1,4 +1,4 @@
-import { expect, test, type APIRequestContext } from '@playwright/test'
+import { expect, test, type APIRequestContext } from './test.js'
 
 /**
  * The desk's own layout (audit of 3 December 2026, U2 and U7; ADR 0240). A desk was the phone stretched: a switcher

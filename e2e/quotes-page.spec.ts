@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './test.js'
 
 /**
  * Quotes isn't a page of its own (Colly, 12 November 2026: "quotes are generated within the context of a Job, and the quote is

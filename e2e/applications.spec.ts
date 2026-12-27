@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './test.js'
 
 /**
  * Applications to join the crew (ADR 0190), as the office and an applicant meet them: the office turns the Apply page on

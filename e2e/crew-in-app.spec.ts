@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './test.js'
 
 /**
  * A freelancer in the iPhone and Android apps (ADR 0315): the app opens on their page while they're signed in on the

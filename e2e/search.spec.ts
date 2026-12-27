@@ -1,4 +1,4 @@
-import { expect, test, type APIRequestContext } from '@playwright/test'
+import { expect, test, type APIRequestContext } from './test.js'
 
 /**
  * One search for everything (review of 11 November 2026, finding 13), as a command palette (ADR 0147): from the magnifier

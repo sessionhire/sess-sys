@@ -1,5 +1,5 @@
 import { createServer, type Server } from 'node:http'
-import { expect, test } from '@playwright/test'
+import { expect, test } from './test.js'
 
 /**
  * Adding products from photos (ADR 0203), at phone size: Claude turned on,

@@ -1,4 +1,4 @@
-import { expect, test, type APIRequestContext } from '@playwright/test'
+import { expect, test, type APIRequestContext } from './test.js'
 import { askForCrewOn, asked, jobWithPhase } from './ask.ts'
 
 /**

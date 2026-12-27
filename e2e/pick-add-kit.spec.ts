@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './test.js'
 
 /**
  * Kit added at the pick list reaches the office (Colly, 3 December 2026): the quote the client said yes to lists it as new

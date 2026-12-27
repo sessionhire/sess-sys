@@ -1,4 +1,4 @@
-import { expect, test, type APIRequestContext } from '@playwright/test'
+import { expect, test, type APIRequestContext } from './test.js'
 
 /**
  * Home › Plan the work (ADR 0289): the to-do list as people by days. A task still to plan is picked up with a press and

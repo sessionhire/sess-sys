@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './test.js'
 
 /**
  * Current RMS's history put to use (ADR 0092): the office matches past quotes to jobs, linking all the sure ones in a

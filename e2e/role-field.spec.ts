@@ -1,4 +1,4 @@
-import { expect, test, type APIRequestContext } from '@playwright/test'
+import { expect, test, type APIRequestContext } from './test.js'
 
 /**
  * The role on a crew call is the combobox the client and venue fields are (13 November 2026): it offers the roles already

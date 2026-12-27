@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './test.js'
 
 /**
  * Where each area was left (leftAt.ts, Colly 23 November 2026): Jobs seen as

@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './test.js'
 
 /**
  * The logo goes Home, and each person chooses the screen the app opens on (ADR 0122). The choice is kept with their
