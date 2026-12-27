@@ -681,6 +681,8 @@ html[data-text='larger'] .app .job-row .side small { white-space: normal; }
 .more { position: relative; display: inline-flex; }
 .more-menu { position: absolute; z-index: var(--ds-layer-popover); inset-block-start: calc(100% + var(--ds-space-1)); inset-inline-start: 0; display: grid; min-width: 12rem; padding: var(--ds-space-1); border: 1px solid var(--ds-line-strong); border-radius: var(--ds-radius-overlay); background: var(--ds-surface-overlay); box-shadow: var(--ds-elevation-menu); }
 .more-menu[data-end] { inset-inline: auto 0; }
+/* More as its three dots alone, on a line that has its own words (a to-do, a document). */
+.more-open.more-icon { min-width: 44px; padding: 0; justify-content: center; border-color: transparent; background-color: transparent; color: var(--muted); }
 .more-menu [role='menuitem'] { justify-content: flex-start; min-height: var(--control); padding: 0 var(--ds-space-3); border: 0; background-color: transparent; color: var(--ink); font-weight: 400; text-align: start; white-space: nowrap; }
 .more-menu [role='menuitem'].loss { color: var(--bad); }
 .more-menu [role='menuitem']:focus-visible { background-image: linear-gradient(var(--ds-wash-hover), var(--ds-wash-hover)); outline-offset: calc(-1 * var(--ds-size-focus-ring)); }

@@ -73,7 +73,7 @@ async function addPlan(page: Page, venue: string) {
   await form.getByLabel('What is it').selectOption('plan-3d')
   await form.getByLabel('The file').setInputFiles({ name: 'hall.dxf', mimeType: 'application/dxf', buffer: DXF })
   await form.getByRole('button', { name: 'Add file' }).click()
-  await expect(form.getByText('Added 3D plan.')).toBeVisible()
+  await expect(docs.getByText('Added 3D plan.')).toBeVisible()
 }
 
 const openQuote = async (page: Page) => {

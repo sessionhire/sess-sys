@@ -97,12 +97,21 @@ export interface OwnLooks {
   plain?: boolean
 }
 
-/** What's drawn, put in `el` to be turned and zoomed. `onLook` is one of the three sides picked on the whole screen. Throws where the browser can't draw in 3D. */
-export function stageIn(el: HTMLElement, drawn: THREE.Object3D, title: string, onLook: (from: Look) => void, onMeasured?: (length: number | null) => void, own?: OwnLooks): Stage {
+/** What's drawn, put in `el` to be turned and zoomed. `onLook` is one of the three sides picked on the whole screen, or nothing once it's been turned away from the one it had. Throws where the browser can't draw in 3D. */
+export function stageIn(el: HTMLElement, drawn: THREE.Object3D, title: string, onLook: (from: Look | undefined) => void, onMeasured?: (length: number | null) => void, own?: OwnLooks): Stage {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true })
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2))
   const canvas = renderer.domElement
-  const whole = wholeScreen(el, { title, looks: own?.looks ?? LOOKS, onLook: (k) => onLook(k as Look), onTurn: () => turn() })
+  const whole = wholeScreen(el, {
+    title,
+    looks: own?.looks ?? LOOKS,
+    // Straight there, lit or not: it may have been turned since, and the page's own state wouldn't know to go again.
+    onLook: (k) => {
+      stage.look(k)
+      onLook(k as Look)
+    },
+    onTurn: () => turn(),
+  })
   whole.set({ say: FINGERS })
   const { holder } = whole
   const over = document.createElement('div')
@@ -132,7 +141,20 @@ export function stageIn(el: HTMLElement, drawn: THREE.Object3D, title: string, o
   let last: string | undefined
   let refit = false
   let seat: { from: THREE.Vector3; at: THREE.Vector3 } | undefined
-  controls.addEventListener('start', () => (last = undefined))
+  // Turned by hand it's no longer the look it had, so none is lit (design review, 27 December 2026). A press that turns nothing,
+  // such as the tape measure's, leaves it lit.
+  let held = false
+  controls.addEventListener('start', () => {
+    last = undefined
+    held = true
+  })
+  controls.addEventListener('end', () => (held = false))
+  controls.addEventListener('change', () => {
+    if (!held) return
+    held = false
+    whole.set({ look: undefined })
+    onLook(undefined)
+  })
   const turn = () => {
     hold()
     refit = true

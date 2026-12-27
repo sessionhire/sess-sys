@@ -171,8 +171,9 @@ test("a venue's floor plan is seen in 3D on its page, and saved for the other ap
   await expect(form.getByRole('alert')).toContainText('Choose a .dwg or .dxf drawing')
   await expect(docs.locator('.row.doc', { hasText: '3D plan' })).toHaveCount(0)
   await add(page, { name: 'hall.dxf', mimeType: 'application/dxf', buffer: DXF })
-  await expect(form.getByText('Added 3D plan.')).toBeVisible()
-  await docs.getByRole('button', { name: 'Close' }).click()
+  await expect(docs.getByText('Added 3D plan.')).toBeVisible()
+  // Its form is put away, and its line is where the page has gone.
+  await expect(form).toBeHidden()
 
   const row = docs.locator('.row.doc', { hasText: '3D plan' })
   await expect(row).toContainText(/3D plan · venue file, \d+ KB$|venue file, \d+ KB/)
@@ -187,17 +188,18 @@ test("a venue's floor plan is seen in 3D on its page, and saved for the other ap
   expect(threeD().length).toBeGreaterThan(0)
 
   const saving = page.waitForEvent('download')
-  await row.getByRole('button', { name: `Save the file of ${NAME}'s 3D plan` }).click()
+  await row.getByRole('button', { name: `More for ${NAME}'s 3D plan` }).click()
+  await row.getByRole('menuitem', { name: 'Download the file' }).click()
   const saved = await saving
   expect(saved.suggestedFilename()).toBe(`${NAME} - 3D plan.venue.json`)
   expect(JSON.parse(readFileSync((await saved.path())!, 'utf8'))).toMatchObject({ format: 'letissier/venue', version: 1, venue: { name: NAME, kind: 'plan', metresPerUnit: 0.001 } })
   const making = page.waitForEvent('download')
-  await docs.getByRole('button', { name: 'Save as MVR, for Light' }).click()
+  await docs.getByRole('button', { name: 'Download as MVR' }).click()
   const mvr = await making
   expect(mvr.suggestedFilename()).toBe(`${NAME}.mvr`)
   expect(Object.keys(unzipSync(readFileSync((await mvr.path())!)))).toContain('GeneralSceneDescription.xml')
 
-  await row.getByRole('button', { name: `Close ${NAME}'s 3D plan` }).click()
+  await row.getByRole('button', { name: `Hide ${NAME}'s 3D plan` }).click()
   await expect(scene).toHaveCount(0)
 })
 
@@ -214,7 +216,7 @@ test('a plan is measured, cut through and taken apart by layers', async ({ brows
   await form.getByLabel('What is it').selectOption('plan-3d')
   await form.getByLabel('The file').setInputFiles({ name: 'hall.dxf', mimeType: 'application/dxf', buffer: DXF })
   await form.getByRole('button', { name: 'Add file' }).click()
-  await expect(form.getByText('Added 3D plan.')).toBeVisible()
+  await expect(docs.getByText('Added 3D plan.')).toBeVisible()
   await docs.getByRole('button', { name: `See ${NAME}'s 3D plan` }).click()
   const scene = docs.getByRole('img', { name: new RegExp(`^${NAME} in 3D`) })
   await expect(scene.locator('canvas')).toBeVisible()
@@ -253,8 +255,8 @@ test('measuring with a finger takes the corner beside it, and an end is dragged 
   const page = await context.newPage()
   const docs = await documentsOf(page)
   await docs.getByRole('button', { name: 'Add a file' }).click()
-  const form = await add(page, { name: 'hall.dxf', mimeType: 'application/dxf', buffer: DXF })
-  await expect(form.getByText('Added 3D plan.')).toBeVisible()
+  await add(page, { name: 'hall.dxf', mimeType: 'application/dxf', buffer: DXF })
+  await expect(docs.getByText('Added 3D plan.')).toBeVisible()
   await docs.getByRole('button', { name: `See ${NAME}'s 3D plan` }).click()
   await docs.getByRole('button', { name: 'Open full screen' }).click()
   const whole = docs.getByRole('dialog')
@@ -293,7 +295,7 @@ test('a plan of the wrong size is put right from one measurement, and the one be
   const docs = await documentsOf(page)
   await docs.getByRole('button', { name: 'Add a file' }).click()
   const form = await add(page, { name: 'hall.dxf', mimeType: 'application/dxf', buffer: DXF })
-  await expect(form.getByText('Added 3D plan.')).toBeVisible()
+  await expect(docs.getByText('Added 3D plan.')).toBeVisible()
   await docs.getByRole('button', { name: `See ${NAME}'s 3D plan` }).click()
   const scene = (wide: number) => docs.getByRole('img', { name: new RegExp(`^${NAME} in 3D: ${wide} m wide`) })
   await expect(scene(40).locator('canvas')).toBeVisible()
@@ -323,7 +325,7 @@ test('a plan of the wrong size is put right from one measurement, and the one be
   await expect(scene(40).locator('canvas')).toBeVisible()
   await expect(before).toContainText('until an earlier file was put back')
 
-  await docs.getByRole('button', { name: `Close ${NAME}'s 3D plan` }).click()
+  await docs.getByRole('button', { name: `Hide ${NAME}'s 3D plan` }).click()
   await context.setOffline(true)
   await docs.getByRole('button', { name: `See ${NAME}'s 3D plan` }).click()
   await expect(scene(40).locator('canvas')).toBeVisible()
@@ -363,7 +365,7 @@ test("a job shows its venue's 3D plan, and leads to adding one", async ({ browse
   await expect(form.getByLabel('What is it')).toHaveValue('plan-3d')
   await form.getByLabel('The file').setInputFiles({ name: 'hall.dxf', mimeType: 'application/dxf', buffer: DXF })
   await form.getByRole('button', { name: 'Add file' }).click()
-  await expect(form.getByText('Added 3D plan.')).toBeVisible()
+  await expect(docs.getByText('Added 3D plan.')).toBeVisible()
 
   await page.goto(`/#jobs/${job}/pack`)
   const row = docs.locator('.row.doc', { hasText: `${NAME}: 3D plan` })
@@ -390,7 +392,8 @@ test("a venue's DWG is added as it was sent, and what reads it comes only then",
   await add(page, { name: 'hall.dxf', mimeType: 'application/dxf', buffer: DXF })
   await expect(docs.locator('.row.doc', { hasText: '3D plan' })).toHaveCount(1)
   expect(reader).toEqual([])
-  // The second is another room, so it's named first.
+  // The second is another room, so it's named first. The form went as the first was added.
+  await docs.getByRole('button', { name: 'Add a file' }).click()
   const second = page.getByRole('form', { name: `Add a file for ${NAME}` })
   await second.getByLabel('What is it').selectOption('plan-3d')
   await second.getByLabel('Which room or level').fill('Annex')
@@ -398,7 +401,6 @@ test("a venue's DWG is added as it was sent, and what reads it comes only then",
   await expect(docs.locator('.row.doc', { hasText: '3D plan' })).toHaveCount(2)
   await expect(form.getByRole('alert')).toHaveCount(0)
   expect(reader).toHaveLength(1)
-  await docs.getByRole('button', { name: 'Close' }).click()
   await docs.getByRole('button', { name: `See ${NAME}'s Annex` }).click()
   await expect(docs.getByRole('img', { name: new RegExp(`^${NAME} in 3D: `) }).locator('canvas')).toBeVisible()
   expect(wrong).toEqual([])
@@ -419,8 +421,9 @@ test("a model with pictures in it draws under the page's policy, and goes in the
   const docs = await documentsOf(page)
   await docs.getByRole('button', { name: 'Add a file' }).click()
   const form = await add(page, { name: 'arena.glb', mimeType: 'model/gltf-binary', buffer: glb() })
-  await expect(form.getByText('Added 3D plan.')).toBeVisible()
-  await docs.getByRole('button', { name: 'Close' }).click()
+  await expect(docs.getByText('Added 3D plan.')).toBeVisible()
+  // Its form is put away, and its line is where the page has gone.
+  await expect(form).toBeHidden()
   await docs.getByRole('button', { name: `See ${NAME}'s 3D plan` }).click()
   await expect(docs.getByRole('img', { name: /20 m wide, 10 m deep, 6 m high/ }).locator('canvas')).toBeVisible()
   expect(wrong).toEqual([])
@@ -461,10 +464,9 @@ test('a phone scan too large to keep is made to fit on the phone, square and at 
   const shots = process.env.SHOTS
   if (shots) await form.screenshot({ path: `${shots}/1-form-phone.png` })
   await add(page, { name: 'Hall.glb', mimeType: 'model/gltf-binary', buffer: room })
-  await expect(form.getByText('Added 3D plan.')).toBeVisible({ timeout: 30_000 })
-  await expect(form.getByText(/^The model was made smaller, from \d+ MB to \d+ MB\. Its size is the same, but details smaller than about \d+ cm are gone and its pictures are less sharp\.$/)).toBeVisible()
-  if (shots) await form.screenshot({ path: `${shots}/2-added-phone.png` })
-  await docs.getByRole('button', { name: 'Close' }).click()
+  await expect(docs.getByText('Added 3D plan.')).toBeVisible({ timeout: 30_000 })
+  await expect(docs.getByText(/^The model was made smaller, from \d+ MB to \d+ MB\. Its size is the same, but details smaller than about \d+ cm are gone and its pictures are less sharp\.$/)).toBeVisible()
+  if (shots) await docs.screenshot({ path: `${shots}/2-added-phone.png` })
 
   const row = docs.locator('.row.doc', { hasText: '3D plan' })
   await row.getByRole('button', { name: `See ${NAME}'s 3D plan` }).click()
@@ -474,7 +476,8 @@ test('a phone scan too large to keep is made to fit on the phone, square and at 
   await expect(scene).toHaveAccessibleName(/: 20 m wide, 12 m deep, 5 m high\.$/)
   if (shots) await scene.screenshot({ path: `${shots}/3-seen-phone.png` })
   const saving = page.waitForEvent('download')
-  await row.getByRole('button', { name: `Save the file of ${NAME}'s 3D plan` }).click()
+  await row.getByRole('button', { name: `More for ${NAME}'s 3D plan` }).click()
+  await row.getByRole('menuitem', { name: 'Download the file' }).click()
   const got = await saving
   expect(got.suggestedFilename()).toBe(`${NAME} - 3D plan.glb`)
   const kept = readFileSync((await got.path())!)
@@ -497,13 +500,14 @@ test('a job is laid out in one of its venue\'s rooms, from its quote or by hand'
   // The second is a second one even before the first has come back from the server.
   await page.route('**/api/sync/pull**', (r) => r.abort())
   const form = await add(page, { name: 'hall.dxf', mimeType: 'application/dxf', buffer: DXF })
-  await expect(form.getByText('Added 3D plan.')).toBeVisible()
+  await expect(docs.getByText('Added 3D plan.')).toBeVisible()
+  await docs.getByRole('button', { name: 'Add a file' }).click()
   await add(page, { name: 'hall.dxf', mimeType: 'application/dxf', buffer: DXF })
   await expect(form.getByRole('alert')).toContainText('Say which room or level it is')
   await page.unroute('**/api/sync/pull**')
   await form.getByLabel('Which room or level').fill('Balcony')
   await form.getByRole('button', { name: 'Add file' }).click()
-  await expect(form.getByText('Added Balcony.')).toBeVisible()
+  await expect(docs.getByText('Added Balcony.')).toBeVisible()
 
   const stamp = Date.now().toString(36)
   const [first, second] = [`gala-${stamp}`, `next-${stamp}`]

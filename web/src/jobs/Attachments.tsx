@@ -45,7 +45,9 @@ import { client } from '../sync.ts'
 import { useToday, useView } from '../view.ts'
 import { JobStatusPill } from './common.tsx'
 import { useLate } from '../useLate.ts'
-import { Heading } from '../Icon.tsx'
+import { Heading, Icon, type IconName } from '../Icon.tsx'
+import { More } from '../MoreMenu.tsx'
+import { glideTo } from '../glide.ts'
 import { lazyPart } from '../lazyPart.tsx'
 import { jobLayoutIn, LAID } from './jobLayout.ts'
 import { planBytes, makePlan } from './plans.ts'
@@ -188,12 +190,35 @@ async function planFile(doc: AttachmentView, whose: string): Promise<File> {
   return isGlb(file) ? new File([file], name.replace(/\.venue\.json$/, '.glb'), { type: 'model/gltf-binary' }) : new File([file], name, { type: 'application/json' })
 }
 
+/** A document just added here: which, what it's called, and anything its file had to say. */
+interface Added {
+  id: string
+  title: string
+  notes: string[]
+}
+
+/** The mark at the start of a document's line, so a plan, a picture, a file and a link are told apart before a word is read. */
+const markOf = (doc: AttachmentView): IconName => (doc.kind === PLAN_3D ? 'venue' : doc.file ? (doc.file.type === 'pdf' ? 'document' : 'image') : 'link')
+
 /** The documents card on a venue's, client's or job's page; `hint` says where those for the crew go. */
 export function Attachments({ owner, hint, venues, job }: { owner: Owner; hint?: string; /** A job's venues, whose 3D plans are shown with its own documents. */ venues?: readonly { id: string; name: string }[]; /** The job itself, laid out in them. */ job?: JobView }) {
   const view = useView()
   const docs = view.attachments.of(owner.owner, owner.id)
   const storage = useDocumentStorage()
   const [changing, setChanging] = useState<string | undefined>()
+  // What was just added: its form is put away and the page goes to its line, so it's seen where it now is (design review, 27 December 2026).
+  const [added, setAdded] = useState<Added>()
+  const [shut, setShut] = useState(0)
+  const onAdded = (a: Added) => {
+    setAdded(a)
+    setShut((n) => n + 1)
+  }
+  const list = useRef<HTMLElement>(null)
+  const there = !!added && docs.some((d) => d.id === added.id)
+  useEffect(() => {
+    const line = there && added ? list.current?.querySelector<HTMLElement>(`[data-doc="${CSS.escape(added.id)}"]`) : null
+    if (line) glideTo(line, { block: 'nearest', mark: line })
+  }, [there, added])
   // Sent here from a job to add this venue's 3D plan: the form is open on it.
   const [plan] = useState(() => owner.owner === 'venue' && planAsked(owner.id))
   // Once: the next visit is only a visit.
@@ -203,8 +228,31 @@ export function Attachments({ owner, hint, venues, job }: { owner: Owner; hint?:
   // A venue's and a client's documents are the jobs' to change (audit finding 9); anyone can open one.
   const mayChange = useAccess().can('jobs')
   return (
-    <section className="card documents" aria-label="Documents">
+    <section className="card documents" aria-label="Documents" ref={list}>
       <Heading icon="document">Documents</Heading>
+      {mayChange && (
+        // A file and a link are each their own way in, side by side, so a Google Drive folder isn't a field found under a
+        // form for a file (Colly, 30 November 2026). Above the list, so they're in one place however long it gets.
+        <div className="doc-adds">
+          {storage?.files !== false && (
+            <Fold label="Add a file" opened={plan ? 1 : undefined} shut={shut}>
+              <AttachmentForm owner={owner} as="file" start={plan ? PLAN_3D : undefined} onAdded={onAdded} />
+            </Fold>
+          )}
+          <Fold label="Add a link" shut={shut}>
+            <AttachmentForm owner={owner} as="link" onAdded={onAdded} />
+          </Fold>
+          {/* What was just added, said here once its form has gone, and its line below is gone to. */}
+          <div aria-live="polite" className="doc-added">
+            {added && <p className="added">Added {added.title}.</p>}
+            {added?.notes.map((n) => (
+              <p key={n} className="hint">
+                {n}
+              </p>
+            ))}
+          </div>
+        </div>
+      )}
       {hint && docs.length > 0 && <p className="hint">{hint}</p>}
       {docs.length === 0 && <Empty>{NONE_YET[owner.owner]}</Empty>}
       {venues?.map((v) => <VenuePlans key={v.id} venue={v} job={job} mayAdd={mayChange && storage?.files !== false} />)}
@@ -216,20 +264,6 @@ export function Attachments({ owner, hint, venues, job }: { owner: Owner; hint?:
         )
       )}
       {storage && !storage.files && <p className="hint">{FILES_WAIT_LINK}</p>}
-      {mayChange && (
-        // A file and a link are each their own way in, side by side, so a Google Drive folder isn't a field found under a
-        // form for a file (Colly, 30 November 2026).
-        <div className="doc-adds">
-          {storage?.files !== false && (
-            <Fold label="Add a file" opened={plan ? 1 : undefined}>
-              <AttachmentForm owner={owner} as="file" start={plan ? PLAN_3D : undefined} />
-            </Fold>
-          )}
-          <Fold label="Add a link">
-            <AttachmentForm owner={owner} as="link" />
-          </Fold>
-        </div>
-      )}
     </section>
   )
 }
@@ -344,11 +378,15 @@ function AttachmentLine({ owner, doc, onChange, of, job }: { owner: Owner; doc: 
     if (stale) void get()
   }, [stale, get])
   const line = (
-    <div className="row doc">
+    <div className="row doc" data-doc={doc.id}>
+      <span className="doc-mark" aria-hidden="true">
+        <Icon name={markOf(doc)} />
+      </span>
       <div>
         <b>{of ? `${of}: ${doc.title}` : doc.title}</b>
         <p>
-          {[doc.kind === 'folder' && doc.link ? undefined : ATTACHMENT_KIND_LABELS[doc.kind], doc.file && fileLabel(doc.file), doc.link && linkLabel(doc.link), owner.owner !== 'client' && (doc.crew ? 'crew see it' : 'office only')]
+          {/* Its kind, unless its title already says it. */}
+          {[(doc.kind === 'folder' && doc.link) || ATTACHMENT_KIND_LABELS[doc.kind].toLowerCase() === doc.title.trim().toLowerCase() ? undefined : ATTACHMENT_KIND_LABELS[doc.kind], doc.file && fileLabel(doc.file), doc.link && linkLabel(doc.link), owner.owner !== 'client' && (doc.crew ? 'crew see it' : 'office only')]
             .filter(Boolean)
             .join(' · ')}
         </p>
@@ -356,13 +394,13 @@ function AttachmentLine({ owner, doc, onChange, of, job }: { owner: Owner; doc: 
       <Pending pending={doc.pending} />
       <div className="actions">
         {doc.file && plan && (
-          <button type="button" onClick={see} disabled={getting} aria-busy={getting} aria-expanded={!!shown} aria-label={shown ? `Close ${what}` : `See ${what}`}>
-            {late ? 'Getting it…' : shown ? 'Close' : 'See in 3D'}
+          <button type="button" onClick={see} disabled={getting} aria-busy={getting} aria-expanded={!!shown} aria-label={shown ? `Hide ${what}` : `See ${what}`}>
+            {late ? 'Getting it…' : shown ? 'Hide the plan' : 'See in 3D'}
           </button>
         )}
-        {doc.file && !(plan && lookOnly) && (
-          <button type="button" onClick={() => (plan ? void run(async () => keepFile(await load())) : setOpen(true))} aria-label={`${plan ? 'Save the file of' : 'Open'} ${what}`}>
-            {plan ? 'Save file' : 'Open'}
+        {doc.file && !plan && (
+          <button type="button" onClick={() => setOpen(true)} aria-label={`Open ${what}`}>
+            Open
           </button>
         )}
         {doc.link && (
@@ -370,15 +408,18 @@ function AttachmentLine({ owner, doc, onChange, of, job }: { owner: Owner; doc: 
             {doc.file ? 'Link' : 'Open'}
           </a>
         )}
-        {onChange && (
-          <button type="button" className="link quiet" onClick={onChange} aria-label={`Change ${what}`}>
-            Change
-          </button>
-        )}
-        {!removing && onChange && (
-          <button type="button" className="link quiet" onClick={() => setRemoving(true)} aria-label={`Remove ${what}`}>
-            Remove
-          </button>
+        {/* What's done to it a few times a year, and what loses it, are one press further (ADR 0239; design review, 27 December 2026).
+            A plan's file is downloaded to open elsewhere: "Save file" read as saving work nobody had done. */}
+        {!removing && (
+          <More
+            iconOnly
+            label={`More for ${what}`}
+            items={[
+              onChange && { key: 'change', label: 'Change', onChoose: onChange },
+              !!doc.file && plan && !lookOnly && { key: 'download', label: 'Download the file', onChoose: () => void run(async () => keepFile(await load())) },
+              onChange && { key: 'remove', label: 'Remove', loss: true, onChoose: () => setRemoving(true) },
+            ]}
+          />
         )}
       </div>
       {open && <DocumentViewer of={owner.name} title={doc.title} about={[doc.file && fileLabel(doc.file)]} load={load} onClose={() => setOpen(false)} />}
@@ -456,7 +497,7 @@ const LINK_HINT: Record<AttachmentOwner, string> = {
  * document can have both. A link alone goes through the outbox like any change, so it works with no signal; a file goes
  * straight to the server.
  */
-function AttachmentForm({ owner, doc, onDone, as, start }: { owner: Owner; doc?: AttachmentView; onDone?: () => void; as?: 'file' | 'link'; /** The kind a new one opens on, where it was asked for by kind. */ start?: AttachmentKind }) {
+function AttachmentForm({ owner, doc, onDone, as, start, onAdded }: { owner: Owner; doc?: AttachmentView; onDone?: () => void; as?: 'file' | 'link'; /** The kind a new one opens on, where it was asked for by kind. */ start?: AttachmentKind; /** A new one was added: the card says so by its line, and this form is put away. */ onAdded?: (added: Added) => void }) {
   const storage = useDocumentStorage()
   // A 3D plan is only ever a file of its own type, so neither it nor another document turns into the other (ADR 0311).
   const kept = useView().attachments.of(owner.owner, owner.id).filter((d) => d.kind === PLAN_3D && d.id !== doc?.id)
@@ -542,18 +583,26 @@ function AttachmentForm({ owner, doc, onDone, as, start }: { owner: Owner; doc?:
     if (theirs) return refuse(theirs)
     setNotes([])
     setBusy(true)
+    let said: string[] = []
+    const note = (notes: string[]) => {
+      said = notes
+      setNotes(notes)
+    }
     const taken = await run(async () => {
       if (!file) return client.mutate('attachment.save', parsed.data, seen)
-      const sent = await sendFile(parsed.data, file, seen, setNotes, owner.name)
+      const sent = await sendFile(parsed.data, file, seen, note, owner.name)
       if (!scan) return
       void dropScan(owner.id)
       // A plan that had a file before has its own marks, which are kept as they are.
-      if (!doc) setNotes(await markDoors(parsed.data.id, sent, scan))
+      if (!doc) note(await markDoors(parsed.data.id, sent, scan))
     })
     setBusy(false)
     if (!taken) return
     if (doc) return onDone?.()
-    setAdded(parsed.data.title)
+    if (onAdded) {
+      onAdded({ id: parsed.data.id, title: parsed.data.title, notes: said })
+      setNotes([])
+    } else setAdded(parsed.data.title)
     if (plan) setFresh({ id: parsed.data.id, title: parsed.data.title })
     reset()
     setFile(null)

@@ -42,7 +42,7 @@ export default function Venue3D({ file, updated, name, planId, marks, sights, ma
   const [scan, setScan] = useState<SeenScan>()
   const [pin, setPin] = useState<SightPin>()
   const [def, setDef] = useState<VenueDef>()
-  const [look, setLook] = useState<Look | 'seat'>('angle')
+  const [look, setLook] = useState<Look | 'seat' | undefined>('angle')
   const [drawn, setDrawn] = useState<THREE.Group>()
   const [wrong, setWrong] = useState<string>()
   const [length, setLength] = useState<number | null>(null)
@@ -109,7 +109,7 @@ export default function Venue3D({ file, updated, name, planId, marks, sights, ma
   }, [drawn, lookOnly, name])
 
   // One of the looks.
-  useEffect(() => (look === 'seat' ? undefined : stage.current?.look(look)), [look, drawn, lookOnly, name])
+  useEffect(() => (look === 'seat' || !look ? undefined : stage.current?.look(look)), [look, drawn, lookOnly, name])
   const sit = (from: [number, number, number], at: [number, number, number]) => {
     setLook('seat')
     stage.current?.standAt(from, at)
@@ -245,7 +245,7 @@ export default function Venue3D({ file, updated, name, planId, marks, sights, ma
           {mayMark && <PlanSize def={def} updated={updated} planId={planId} length={length} />}
           <div className="actions">
             <button type="button" onClick={() => void mvr()}>
-              Save as MVR, for Light
+              Download as MVR
             </button>
           </div>
         </>

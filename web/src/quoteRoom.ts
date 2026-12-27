@@ -118,8 +118,10 @@ async function show() {
     return [look, b] as const
   })
   const move = stage.whole.live() ? 'Drag to turn it, scroll to zoom.' : 'Tap it to turn it and zoom in, full screen.'
-  const from = (look: string) => {
+  const from = (look: string | undefined) => {
     for (const [l, b] of buttons) b.setAttribute('aria-pressed', String(l === look))
+    // Turned by hand: none of them is it any more.
+    if (!look) return
     stage.look(look)
     const away = look === 'front' ? front : look === 'back' ? back : 0
     said.textContent = `${away ? `As you'd see it standing about ${metres(away)} away. ` : ''}The person is 1.8 m tall. ${move}`
