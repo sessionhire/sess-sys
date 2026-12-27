@@ -2001,4 +2001,4 @@ dialog.whole-screen { overflow: hidden; cursor: auto; }
 }
 /* Checks on a layout (ADR 0338): a problem reads as one inside a row too, and the two lists of cable stand apart. */
 .jobs .layout-checks .row p.warn-line { color: var(--warn); margin-top: var(--ds-space-1); }
-.layout-checks ul + ul { border-top: 1px solid var(--line); }
+.layout-checks ul + ul { border-top: 1px solid var(--line); padding-top: var(--group); }
