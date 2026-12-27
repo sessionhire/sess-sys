@@ -17,6 +17,8 @@ import {
 import { useCallback, useEffect, useRef, useState, type FormEvent, type RefObject } from 'react'
 import { Confirm, Refusal, useAct } from '../act.tsx'
 import { useBoxes } from '../boxes.ts'
+import { Icon } from '../Icon.tsx'
+import { More } from '../MoreMenu.tsx'
 import { Pending } from '../StatusPill.tsx'
 import { client } from '../sync.ts'
 import { UnitBox } from '../UnitBox.tsx'
@@ -168,14 +170,32 @@ export function VenueSights({
           return (
             <div key={kind} className="venue-marks-kind">
               <h3 className="group">{VENUE_SIGHT_WORDS[kind].heading}</h3>
-              <ul>
+              {/* A card each, as a venue's documents are (Colly, 27 December 2026); on the inset tone, as they stand inside the plan's panel. */}
+              <ul className="documents">
                 {these.map((s) => (
-                  <li key={s.id} className="row">
-                    <div>
+                  <li key={s.id} className="row doc doc-card">
+                    <span className="doc-mark" aria-hidden="true">
+                      <Icon name={kind === 'photo' ? 'image' : 'venue'} />
+                    </span>
+                    <div className="doc-what">
                       <b>{s.name}</b>
                       {s.note && <p className="lines">{s.note}</p>}
+                      {s.pending && (
+                        <span className="doc-tags">
+                          <Pending pending={s.pending} />
+                        </span>
+                      )}
                     </div>
-                    <Pending pending={s.pending} />
+                    {mayAdd && !form && removing !== s.id && (
+                      <More
+                        iconOnly
+                        label={`More for ${s.name}`}
+                        items={[
+                          { key: 'change', label: 'Change', onChoose: () => open(kind, s) },
+                          { key: 'remove', label: 'Remove', loss: true, onChoose: () => setRemoving(s.id) },
+                        ]}
+                      />
+                    )}
                     <div className="actions">
                       {kind === 'photo' ? (
                         <button type="button" onClick={() => void look(s)} aria-label={`Look round from ${s.name}`}>
@@ -187,16 +207,6 @@ export function VenueSights({
                             {late && getting === s.id ? 'Getting it…' : on === s.id ? 'Showing it' : 'Show it'}
                           </button>
                         )
-                      )}
-                      {mayAdd && !form && removing !== s.id && (
-                        <>
-                          <button type="button" className="link quiet" onClick={() => open(kind, s)} aria-label={`Change ${s.name}`}>
-                            Change
-                          </button>
-                          <button type="button" className="link quiet" onClick={() => setRemoving(s.id)} aria-label={`Remove ${s.name}`}>
-                            Remove
-                          </button>
-                        </>
                       )}
                     </div>
                     {removing === s.id && (

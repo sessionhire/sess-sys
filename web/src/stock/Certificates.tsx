@@ -25,7 +25,8 @@ import { ACCEPT, keptFile, refusal, useDocumentStorage } from '../crew/Documents
 import { DocumentViewer } from '../DocumentViewer.tsx'
 import { Empty } from '../Empty.tsx'
 import { Fold } from '../Fold.tsx'
-import { Heading } from '../Icon.tsx'
+import { Heading, Icon } from '../Icon.tsx'
+import { More } from '../MoreMenu.tsx'
 import { useAccess } from '../role.ts'
 import { Pending } from '../StatusPill.tsx'
 import { client } from '../sync.ts'
@@ -128,7 +129,7 @@ export function CertificatesCard({ view, a }: { view: View; a: AssetView }) {
   const needs = [a.model?.patMonths && 'pat', a.model?.liftingMonths && 'lifting'].filter(Boolean) as ItemCertificateKind[]
   if (certs.length === 0 && !mayChange) return null
   return (
-    <section className="card documents certificates" aria-label="Certificates">
+    <section className="card plain documents certificates" aria-label="Certificates">
       <Heading icon="document">Certificates</Heading>
       {certs.length === 0 && (
         <Empty>
@@ -138,7 +139,9 @@ export function CertificatesCard({ view, a }: { view: View; a: AssetView }) {
       )}
       {certs.map((c) =>
         changing === c.id && mayChange ? (
-          <CertificateForm key={c.id} a={a} cert={c} onDone={() => setChanging(undefined)} />
+          <div key={c.id} className="doc-card">
+            <CertificateForm a={a} cert={c} onDone={() => setChanging(undefined)} />
+          </div>
         ) : (
           <CertificateLine key={c.id} view={view} a={a} c={c} onChange={mayChange ? () => setChanging(c.id) : undefined} />
         )
@@ -159,34 +162,45 @@ function CertificateLine({ view, a, c, onChange }: { view: View; a: AssetView; c
   const [removing, setRemoving] = useState(false)
   const state = view.inspections.certificateState(c)
   const what = `${numberLabel(a)}'s ${c.title}`
+  // A card of its own, as a venue's documents are (Colly, 27 December 2026).
   return (
-    <div className="row doc">
-      <div>
+    <article className="row doc doc-card">
+      <span className="doc-mark" aria-hidden="true">
+        <Icon name={c.file ? (c.file.type === 'pdf' ? 'document' : 'image') : 'link'} />
+      </span>
+      <div className="doc-what">
         <b>{c.title}</b>
         <p>
-          {[c.kind === 'other' ? undefined : ITEM_CERTIFICATE_LABELS[c.kind] === c.title ? undefined : ITEM_CERTIFICATE_LABELS[c.kind], dateLabel(c.day), covers(c), c.file && fileLabel(c.file), c.link && `link to ${linkHost(c.link)}`]
+          {[
+            c.kind === 'other' ? undefined : ITEM_CERTIFICATE_LABELS[c.kind] === c.title ? undefined : ITEM_CERTIFICATE_LABELS[c.kind],
+            dateLabel(c.day),
+            state === 'expired' || state === 'soon' ? undefined : runsOut(view, c),
+            covers(c),
+            c.file && fileLabel(c.file),
+            c.link && `link to ${linkHost(c.link)}`,
+          ]
             .filter(Boolean)
             .join(' · ')}
         </p>
-        {c.expires && (
-          <p className={state === 'expired' ? 'bad' : state === 'soon' ? 'warn' : undefined}>
-            {runsOut(view, c)}
-          </p>
+        {((c.expires && (state === 'expired' || state === 'soon')) || c.pending) && (
+          <span className="doc-tags">
+            {c.expires && (state === 'expired' || state === 'soon') && <span className={`pill ${state === 'expired' ? 'bad' : 'pending warn'}`}>{runsOut(view, c)}</span>}
+            <Pending pending={c.pending} />
+          </span>
         )}
       </div>
-      <Pending pending={c.pending} />
+      {!removing && onChange && (
+        <More
+          iconOnly
+          label={`More for ${what}`}
+          items={[
+            { key: 'change', label: 'Change', onChoose: onChange },
+            { key: 'remove', label: 'Remove', loss: true, onChoose: () => setRemoving(true) },
+          ]}
+        />
+      )}
       <div className="actions">
         <OpenCertificate view={view} a={a} c={c} what={what} />
-        {onChange && (
-          <button type="button" className="link quiet" onClick={onChange} aria-label={`Change ${what}`}>
-            Change
-          </button>
-        )}
-        {!removing && onChange && (
-          <button type="button" className="link quiet" onClick={() => setRemoving(true)} aria-label={`Remove ${what}`}>
-            Remove
-          </button>
-        )}
       </div>
       {removing && (
         <Confirm
@@ -201,7 +215,7 @@ function CertificateLine({ view, a, c, onChange }: { view: View; a: AssetView; c
         />
       )}
       <Refusal error={error} />
-    </div>
+    </article>
   )
 }
 
