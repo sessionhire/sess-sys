@@ -5,6 +5,7 @@ import * as THREE from 'three'
 import { Refusal, useAct } from '../act.tsx'
 import { glideTo } from '../glide.ts'
 import { keepFile } from '../files.ts'
+import { keepThumb } from '../thumbs.ts'
 import { sizeOf } from '../venue/draw'
 import { drawLaidOut } from '../venue/layout'
 import { mvrOf, objectsIn } from '../venue/mvr'
@@ -102,11 +103,17 @@ export default function Venue3D({ file, updated, name, planId, marks, sights, ma
     canvas.addEventListener('pointerdown', down)
     canvas.addEventListener('click', click)
     stage.current = t
+    // A small picture of it for its line in Documents, once it has been drawn and looked at for a moment.
+    const pictured = setTimeout(() => {
+      t.render()
+      keepThumb(planId, updated, canvas, canvas.width, canvas.height)
+    }, 1200)
     return () => {
+      clearTimeout(pictured)
       t.close()
       stage.current = undefined
     }
-  }, [drawn, lookOnly, name])
+  }, [drawn, lookOnly, name, planId, updated])
 
   // One of the looks.
   useEffect(() => (look === 'seat' || !look ? undefined : stage.current?.look(look)), [look, drawn, lookOnly, name])

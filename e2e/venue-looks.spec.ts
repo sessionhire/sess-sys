@@ -235,7 +235,7 @@ for (const colorScheme of ['light', 'dark'] as const)
 
     await documentsOf(page, name)
     if (colorScheme === 'light') await page.getByRole('button', { name: 'Switch to light' }).click()
-    await page.getByRole('button', { name: /^See .*'s 3D plan$/ }).click()
+    await page.getByRole('link', { name: /^See .*'s 3D plan$/ }).click()
     const looks = page.getByRole('region', { name: 'What it looks like' })
     await looks.getByRole('button', { name: 'Add a 360 photo' }).click()
     let form = looks.getByRole('form', { name: 'Add a 360 photo' })

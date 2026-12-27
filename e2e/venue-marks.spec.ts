@@ -41,10 +41,11 @@ async function openPlan(page: Page) {
   await form.getByLabel('The file').setInputFiles(file(hall()))
   await form.getByRole('button', { name: 'Add file' }).click()
   await expect(docs.getByText('Added 3D plan.')).toBeVisible()
-  await docs.getByRole('button', { name: `See ${NAME}'s 3D plan` }).click()
-  const scene = docs.getByRole('img', { name: new RegExp(`^${NAME} in 3D`) })
+  await docs.getByRole('link', { name: `See ${NAME}'s 3D plan` }).click()
+  const plan = page.getByRole('region', { name: '3D plan', exact: true })
+  const scene = plan.getByRole('img', { name: new RegExp(`^${NAME} in 3D`) })
   await expect(scene.locator('canvas')).toBeVisible()
-  return { docs, scene }
+  return { docs, plan, scene }
 }
 
 for (const [device, viewport] of [['phone', { width: 390, height: 844 }], ['desk', { width: 1280, height: 900 }]] as const)
@@ -52,8 +53,8 @@ for (const [device, viewport] of [['phone', { width: 390, height: 844 }], ['desk
     // Proves: a tap places a mark where it lands and typing places one exactly; an unknown load is said; a route takes several taps and one back; the list is read with the plan closed and no signal; a new drawing asks for the places to be checked; removing says what goes.
     const context = await browser.newContext({ viewport, hasTouch: device === 'phone', serviceWorkers: 'block' })
     const page = await context.newPage()
-    const { docs, scene } = await openPlan(page)
-    await expect(docs.getByText('Nothing marked on it yet.')).toBeVisible()
+    const { docs, plan, scene } = await openPlan(page)
+    await expect(plan.getByText('Nothing marked on it yet.')).toBeVisible()
     const press = async (x: number, y: number) => {
       const b = (await scene.boundingBox())!
       const position = { x: b.width * x, y: b.height * y }
@@ -61,17 +62,17 @@ for (const [device, viewport] of [['phone', { width: 390, height: 844 }], ['desk
     }
 
     // Without a place it isn't kept.
-    await docs.getByRole('button', { name: 'Add a rigging point' }).click()
-    let form = docs.getByRole('form', { name: 'Add a rigging point' })
-    await expect(docs.getByRole('button', { name: 'From above' })).toHaveAttribute('aria-pressed', 'true')
+    await plan.getByRole('button', { name: 'Add a rigging point' }).click()
+    let form = plan.getByRole('form', { name: 'Add a rigging point' })
+    await expect(plan.getByRole('button', { name: 'From above' })).toHaveAttribute('aria-pressed', 'true')
     await form.getByRole('button', { name: 'Save rigging point' }).click()
     await expect(form.getByRole('alert')).toContainText('Say where it is first')
 
     // Tapped at the middle of the plan, then further right and nearer the stage.
     await press(0.5, 0.5)
     await expect(form.getByRole('alert')).toHaveCount(0)
-    const right = docs.getByLabel('Metres to the right, facing the stage')
-    const away = docs.getByLabel('Metres away from the stage')
+    const right = plan.getByLabel('Metres to the right, facing the stage')
+    const away = plan.getByLabel('Metres away from the stage')
     await expect.poll(async () => Math.abs(Number(await right.inputValue()))).toBeLessThan(0.5)
     await press(0.6, 0.4)
     await expect.poll(async () => Number(await right.inputValue())).toBeGreaterThan(1)
@@ -83,32 +84,32 @@ for (const [device, viewport] of [['phone', { width: 390, height: 844 }], ['desk
     await form.getByRole('button', { name: 'Save and add another' }).click()
 
     // The next keeps what the last held, and is typed to the centimetre.
-    form = docs.getByRole('form', { name: 'Add a rigging point' })
+    form = plan.getByRole('form', { name: 'Add a rigging point' })
     await expect(form.getByRole('textbox', { name: 'Name' })).toHaveValue('R2')
     await expect(form.getByLabel('Most it holds, in kg')).toHaveValue('500')
     await form.getByLabel('Most it holds, in kg').fill('')
     await right.fill('-3.25')
     await away.fill('-4')
     await form.getByRole('button', { name: 'Save rigging point' }).click()
-    const marked = docs.getByRole('group', { name: 'Marked on it' })
+    const marked = plan.getByRole('group', { name: 'Marked on it' })
     await expect(marked.getByRole('listitem').filter({ hasText: 'R1' })).toContainText('Holds up to 500 kg · 7.5 m up · from the house rigging plan, March 2026')
     await expect(marked.getByRole('listitem').filter({ hasText: 'R2' })).toContainText('Load limit not known · 7.5 m up')
 
-    await docs.getByRole('button', { name: 'Add a power supply' }).click()
-    form = docs.getByRole('form', { name: 'Add a power supply' })
+    await plan.getByRole('button', { name: 'Add a power supply' }).click()
+    form = plan.getByRole('form', { name: 'Add a power supply' })
     await press(0.75, 0.35)
     await form.getByLabel('What it gives').fill('63 A three-phase')
     await form.getByRole('button', { name: 'Save power supply' }).click()
-    await docs.getByRole('button', { name: 'Add a door' }).click()
-    form = docs.getByRole('form', { name: 'Add a door' })
+    await plan.getByRole('button', { name: 'Add a door' }).click()
+    form = plan.getByRole('form', { name: 'Add a door' })
     await right.fill('-20')
     await away.fill('8')
     await form.getByLabel('Width of the opening, in metres').fill('3')
     await form.getByLabel('Height of the opening, in metres').fill('2.4')
     await form.getByRole('button', { name: 'Save door' }).click()
 
-    await docs.getByRole('button', { name: 'Add a load-in route' }).click()
-    form = docs.getByRole('form', { name: 'Add a load-in route' })
+    await plan.getByRole('button', { name: 'Add a load-in route' }).click()
+    form = plan.getByRole('form', { name: 'Add a load-in route' })
     await press(0.3, 0.65)
     await form.getByRole('button', { name: 'Save load-in route' }).click()
     await expect(form.getByRole('alert')).toContainText('at least two points')
@@ -121,15 +122,15 @@ for (const [device, viewport] of [['phone', { width: 390, height: 844 }], ['desk
     await expect(marked.getByRole('listitem')).toHaveCount(5)
     await expect(scene.locator('.venue-pin')).toHaveCount(5)
     // A turn isn't a tap: nothing is being marked, and nothing is added.
-    await docs.getByRole('button', { name: 'At an angle' }).click()
+    await plan.getByRole('button', { name: 'At an angle' }).click()
     // The route starts at the door, and its name isn't under the door's.
     for (const pin of ['D1', 'L1']) await expect(scene.locator('.venue-pin', { hasText: pin })).toBeVisible()
     await shot(page, `${device}-2-marked`)
 
     // On a phone it's moved on the whole screen, where a tap still says where a mark goes (ADR 0331).
     if (device === 'phone') {
-      const whole = docs.getByRole('dialog', { name: NAME })
-      const p1 = docs.locator('.venue-pin', { hasText: 'P1' })
+      const whole = plan.getByRole('dialog', { name: NAME })
+      const p1 = plan.locator('.venue-pin', { hasText: 'P1' })
       const where = () => p1.evaluate((p) => p.style.transform)
       await scene.scrollIntoViewIfNeeded()
       const [top, still] = [await settledAt(page), await where()]
@@ -147,24 +148,24 @@ for (const [device, viewport] of [['phone', { width: 390, height: 844 }], ['desk
       await whole.getByRole('button', { name: 'Close' }).click()
       await expect(whole).toHaveCount(0)
 
-      await docs.getByRole('button', { name: 'Add a door' }).click()
-      await docs.getByRole('button', { name: 'Open full screen' }).click()
+      await plan.getByRole('button', { name: 'Add a door' }).click()
+      await plan.getByRole('button', { name: 'Open full screen' }).click()
       await expect(whole.getByText('Tap where it goes, then Close.')).toBeVisible()
       await press(0.5, 0.5)
       await whole.getByRole('button', { name: 'Close' }).click()
       await expect.poll(async () => Math.abs(Number((await right.inputValue()) || 99))).toBeLessThan(0.5)
-      await docs.getByRole('form', { name: 'Add a door' }).getByRole('button', { name: 'Cancel' }).click()
+      await plan.getByRole('form', { name: 'Add a door' }).getByRole('button', { name: 'Cancel' }).click()
     }
 
     // Changed: the exact place typed for R2 is still there.
     await marked.getByRole('button', { name: 'Change R2' }).click()
-    form = docs.getByRole('form', { name: 'Change R2' })
+    form = plan.getByRole('form', { name: 'Change R2' })
     await expect(right).toHaveValue('-3.25')
     await expect(away).toHaveValue('-4')
     await form.getByRole('button', { name: 'Cancel' }).click()
 
     // Read with the plan closed and no signal.
-    await docs.getByRole('button', { name: `Hide ${NAME}'s 3D plan` }).click()
+    await page.getByRole('link', { name: new RegExp(`^(‹ )?${NAME}$`) }).click()
     await context.setOffline(true)
     await docs.getByRole('button', { name: 'Marked on it: 2 rigging points, 1 power supply, 1 door, 1 load-in route' }).click()
     await expect(docs.getByText('63 A three-phase')).toBeVisible()
@@ -187,18 +188,19 @@ for (const [device, viewport] of [['phone', { width: 390, height: 844 }], ['desk
     })
     await change.getByRole('button', { name: 'Save document' }).click()
     await expect(change).toHaveCount(0)
-    await docs.getByRole('button', { name: `See ${NAME}'s 3D plan` }).click()
+    await docs.getByRole('link', { name: `See ${NAME}'s 3D plan` }).click()
     await expect.poll(() => heard).toBeGreaterThan(0)
     await page.waitForTimeout(500)
-    await expect(docs.getByText('The drawing has changed since these were marked.')).toBeVisible()
+    await expect(plan.getByText('The drawing has changed since these were marked.')).toBeVisible()
     await page.unroute('**/api/sync/pull**')
     await shot(page, `${device}-4-changed`)
-    await docs.getByRole('button', { name: "They're all in the right place" }).click()
-    await expect(docs.getByText('The drawing has changed since')).toHaveCount(0)
+    await plan.getByRole('button', { name: "They're all in the right place" }).click()
+    await expect(plan.getByText('The drawing has changed since')).toHaveCount(0)
 
     await marked.getByRole('button', { name: 'Remove D1' }).click()
     await marked.getByRole('button', { name: 'Remove it' }).click()
     await expect(marked.getByRole('listitem')).toHaveCount(4)
+    await page.getByRole('link', { name: new RegExp(`^(‹ )?${NAME}$`) }).click()
     await docs.getByRole('button', { name: `More for ${NAME}'s 3D plan` }).click()
     await docs.getByRole('menuitem', { name: 'Remove' }).click()
     await expect(docs.getByText('Its file is deleted too, and so is what\'s marked on it: 2 rigging points, 1 power supply, 1 load-in route.')).toBeVisible()

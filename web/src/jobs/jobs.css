@@ -2036,3 +2036,5 @@ dialog.whole-screen { overflow: hidden; cursor: auto; }
 /* Checks on a layout (ADR 0338): a problem reads as one inside a row too, and the two lists of cable stand apart. */
 .jobs .layout-checks .row p.warn-line { color: var(--warn); margin-top: var(--ds-space-1); }
 .layout-checks ul + ul { border-top: 1px solid var(--line); padding-top: var(--group); }
+/* A 3D plan on a page of its own (design review, 27 December 2026, step 4): the plan, then what's kept with it. */
+.plan-page { display: grid; gap: var(--ds-space-3); }
