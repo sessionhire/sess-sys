@@ -3,6 +3,12 @@
 Newest first. Each entry says what changed, what was checked, and what is
 waiting on someone.
 
+## 27 December 2026: the first real room scan, and measuring it
+
+Colly scanned the room they were in with an iPhone, and it "looks okay". The scan buttons had been missing because the app was an older build, so the form now
+says why there are none. Measure now takes corners and edges, and runs square to the walls ([ADR 0333](adr/0333-one-way-to-look-at-a-venue.md), point 8).
+**Waiting on:** Colly measuring a scanned wall with a tape and comparing it.
+
 ## 27 December 2026: the whole 3D review, built
 
 Colly asked for a review of all the 3D work, then said to build every step of it. All eight are in Session Hire:

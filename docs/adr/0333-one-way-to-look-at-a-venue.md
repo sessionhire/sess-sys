@@ -21,6 +21,9 @@ this, what is it without the seating. With every wall a ghost there was no telli
 6. **It is written once,** in the venue code Pixel Map Maker holds, and copied here. The copy is checked by its hash in each app's tests. A package from a private
    registry was looked at and turned down: this repository is public and is built by its host, which would need a key to fetch it.
 7. **On a phone the tools are on the whole screen**, where a press is the drawing's own (ADR 0331).
+8. **An end lands on something** (27 December 2026, after Colly measured the first room they scanned). It takes the nearest corner in sight, else an edge, from
+   every hard edge of the building rather than the triangle under the press. Off a corner, the second end is held along the building's own length, width or height,
+   read from how its walls run, since a scan stands at any angle. An end can be dragged, and its mark says what it's on.
 
 ## Consequences
 
