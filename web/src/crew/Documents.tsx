@@ -32,6 +32,8 @@ import { useBoxes } from '../boxes.ts'
 import { markSignedOut } from '../auth.ts'
 import { DocumentViewer } from '../DocumentViewer.tsx'
 import { Fold } from '../Fold.tsx'
+import { Heading, Icon } from '../Icon.tsx'
+import { More } from '../MoreMenu.tsx'
 import { useAccess } from '../role.ts'
 import { ask } from '../server.ts'
 import { Pending } from '../StatusPill.tsx'
@@ -146,10 +148,8 @@ export function Documents({ person }: { person: PersonView }) {
   const mayChange = useAccess().can('crew')
   const hidden = (view.reading.documents ?? 'all') !== 'all' && person.id !== view.reading.personId
   return (
-    <div className="documents" role="group" aria-label={`Documents: ${person.name}`}>
-      <p className="muted">
-        <b>Documents</b>
-      </p>
+    <section className="card plain documents" role="group" aria-label={`Documents: ${person.name}`}>
+      <Heading icon="document">Documents</Heading>
       {/* Other people's documents aren't sent to staff crew or freelancers (ADR 0062): said, so they aren't taken for none. */}
       {hidden ? (
         <p className="hint">Your role doesn't see {person.name}'s documents. The office, directors and heads of department do.</p>
@@ -158,7 +158,9 @@ export function Documents({ person }: { person: PersonView }) {
       )}
       {docs.map((d) =>
         changing === d.id && mayChange ? (
-          <DocumentForm key={d.id} person={person} doc={d} onDone={() => setChanging(undefined)} />
+          <div key={d.id} className="doc-card">
+            <DocumentForm person={person} doc={d} onDone={() => setChanging(undefined)} />
+          </div>
         ) : (
           <DocumentLine key={d.id} doc={d} onChange={mayChange ? () => setChanging(d.id) : undefined} />
         )
@@ -169,7 +171,7 @@ export function Documents({ person }: { person: PersonView }) {
           <DocumentForm person={person} />
         </Fold>
       )}
-    </div>
+    </section>
   )
 }
 
@@ -181,32 +183,37 @@ function DocumentLine({ doc, onChange }: { doc: DocumentView; onChange?: () => v
   const [removing, setRemoving] = useState(false)
   const when = runsOutLine(doc.runsOut, today)
   const name = doc.person?.name ?? 'Someone'
+  const what = `${name}'s ${titleInSentence(doc.title)}`
+  // A card of its own, as a venue's documents are (Colly, 27 December 2026): what it is and whether it has run out across the top,
+  // Change and Remove under the three dots, and Open at the bottom right.
   return (
-    <div className="row doc">
-      <div>
+    <article className="row doc doc-card">
+      <span className="doc-mark" aria-hidden="true">
+        <Icon name={doc.file && doc.file.type !== 'pdf' ? 'image' : 'document'} />
+      </span>
+      <div className="doc-what">
         <b>{doc.title}</b>
         <p>
-          <span className={when.tone}>{when.text}</span>
-          {' · '}
-          {doc.file ? fileLabel(doc.file) : 'no file yet'}
-          {!doc.checkedAt && ' · sent from their link, waiting for you to check'}
+          {[!when.tone && when.text, doc.file ? fileLabel(doc.file) : 'no file yet', !doc.checkedAt && 'sent from their link, waiting for you to check'].filter(Boolean).join(' · ')}
         </p>
+        {(when.tone || doc.pending) && (
+          <span className="doc-tags">
+            {when.tone && <span className={`pill ${when.tone === 'bad' ? 'bad' : 'pending'} ${when.tone}`}>{when.text}</span>}
+            <Pending pending={doc.pending} />
+          </span>
+        )}
       </div>
-      <Pending pending={doc.pending} />
+      {!removing && onChange && (
+        <More
+          iconOnly
+          label={`More for ${what}`}
+          items={[!!doc.checkedAt && { key: 'change', label: 'Change', onChoose: onChange }, { key: 'remove', label: 'Remove', loss: true, onChoose: () => setRemoving(true) }]}
+        />
+      )}
       <div className="actions">
         {doc.file && (
-          <button type="button" onClick={() => setOpen(true)} aria-label={`Open ${name}'s ${titleInSentence(doc.title)}`}>
+          <button type="button" onClick={() => setOpen(true)} aria-label={`Open ${what}`}>
             Open
-          </button>
-        )}
-        {doc.checkedAt && onChange && (
-          <button type="button" className="link quiet" onClick={onChange} aria-label={`Change ${name}'s ${titleInSentence(doc.title)}`}>
-            Change
-          </button>
-        )}
-        {!removing && onChange && (
-          <button type="button" className="link quiet" onClick={() => setRemoving(true)} aria-label={`Remove ${name}'s ${titleInSentence(doc.title)}`}>
-            Remove
           </button>
         )}
       </div>
@@ -224,7 +231,7 @@ function DocumentLine({ doc, onChange }: { doc: DocumentView; onChange?: () => v
         />
       )}
       <Refusal error={error} />
-    </div>
+    </article>
   )
 }
 

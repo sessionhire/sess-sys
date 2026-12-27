@@ -140,11 +140,13 @@ export function PersonScreen({
           </>
         )}
         {part === 'documents' && (
-          <section className="card" aria-label="Certificates and documents">
-            <Heading icon="certificate">Certificates and documents</Heading>
-            <CertificateLines person={person} />
+          <>
+            <section className="card" aria-label="Certificates">
+              <Heading icon="certificate">Certificates</Heading>
+              <CertificateLines person={person} />
+            </section>
             <Documents person={person} />
-          </section>
+          </>
         )}
         {part === 'worked' && <Worked person={person} />}
         {part === 'link' && <TheirLink person={person} own={own} />}

@@ -28,6 +28,13 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.425.0',
+    date: '2026-12-27',
+    title: 'The same cards for people\'s documents, certificates and 360 photos',
+    what: "A person's documents, an item's certificates, and a 3D plan's 360 photos and scans are now cards like a venue's documents: what it is across the top, a coloured label when it has run out or will soon, Change and Remove under the three dots in the corner, and the button to open it at the bottom right. On a person's page, Documents now stands under Certificates as its own part.",
+    prs: [709],
+  },
+  {
     version: '1.424.1',
     date: '2026-12-27',
     title: "A document card's button is its own size",

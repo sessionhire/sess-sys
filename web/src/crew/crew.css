@@ -508,3 +508,10 @@ dialog.document-viewer { overflow: hidden; }
 /* With room, the cards stand side by side: a card the width of a desk is a row with a very long button. */
 .card.plain.documents { grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr)); align-items: start; }
 .card.plain.documents > :not(.doc-card) { grid-column: 1 / -1; }
+/* The same cards for a person's documents, an item's certificates and a plan's photos and scans (Colly, 27 December 2026). A plan's
+   stand inside its panel, so they take the inset tone and their mark the panel's. */
+.crew .card.plain.documents { gap: var(--group); }
+.venue-sights ul.documents { grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr)); align-items: start; }
+.venue-sights .doc-card { background: var(--ds-surface-inset); }
+.venue-sights .row.doc.doc-card > .doc-mark { background: var(--panel); }
+.venue-sights .row.doc.doc-card > .doc-what p { margin: 0; }
