@@ -9,10 +9,21 @@ import { ask } from '../server.ts'
 const PAGE = 'sh.games.page'
 let told = false
 
-const ownPage = (): string | undefined => {
+/**
+ * The page a guest came from: left in the tab by that page as it opened the game, and kept on the device from then on, so
+ * a table's link opened later, in another tab, still knows whose phone this is (ADR 0339). It is the address their
+ * browser's history already holds, read by this app alone.
+ */
+export const ownPage = (): string | undefined => {
+  const isPage = (page: string | null): page is string => /^\/f\/[\w-]+$/.test(page ?? '')
   try {
-    const page = sessionStorage.getItem(PAGE) ?? ''
-    return /^\/f\/[\w-]+$/.test(page) ? page : undefined
+    const here = sessionStorage.getItem(PAGE)
+    if (isPage(here)) {
+      localStorage.setItem(PAGE, here)
+      return here
+    }
+    const kept = localStorage.getItem(PAGE)
+    return isPage(kept) ? kept : undefined
   } catch {
     return undefined
   }

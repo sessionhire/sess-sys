@@ -28,6 +28,22 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.427.0',
+    date: '2026-12-28',
+    title: 'Many stock changes at once, from a list',
+    what: "Admin › Data has a new card, Stock changes from a list. Choose a sheet of decisions about products (combine this one into that one, take this one out, give these a label each, count these, move this to another department) and it shows every change before anything is made, and any row it can't do with the reason. One press makes them all. A product is matched by its number and its name together, so a row that no longer fits is left alone, and choosing the same sheet again only makes what's still to do.",
+    prs: [712],
+    adrs: [340],
+  },
+  {
+    version: '1.426.0',
+    date: '2026-12-28',
+    title: 'One of the hidden games can be raced',
+    what: "If you've found Get to the gig, you can now race other people at it, each on your own phone or computer. One of you opens a table and gets a four-letter code; the others type the code, or open the link you share. Two to six can race. Everyone runs the same venue at once and sees the others running, first on stage wins, and each race is a harder venue. It works in a browser and in both phone apps, for staff and freelancers. Nothing about a table is kept once everyone has left it. Where the game is, is still for you to find.",
+    prs: [711],
+    adrs: [339],
+  },
+  {
     version: '1.425.1',
     date: '2026-12-28',
     title: 'A shape scan keeps everything you walked past',

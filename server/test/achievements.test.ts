@@ -1,5 +1,5 @@
-import { JOB_PHOTO_ADD_ACTION, NO_COUNTS, newId, newlyEarned, scoreOf, type AchievementsMe, type FirstToPlay, type GameBoard, type LeaderBoard, type Person, type Role } from '@sh/shared'
-import { describe, expect, it } from 'vitest'
+import { JOB_PHOTO_ADD_ACTION, NO_COUNTS, newId, newlyEarned, scoreOf, type AchievementsMe, type FirstToPlay, type GameBoard, type LeaderBoard, type Person, type Role, type TableHeard, type TableSaid } from '@sh/shared'
+import { describe, expect, it, vi } from 'vitest'
 import { countsOf } from '../src/achievements/routes.ts'
 import type { Db } from '../src/db.ts'
 import { onLink, server, staff, WINDOWS, IPHONE } from './people.ts'
@@ -250,5 +250,39 @@ describe('the first to play a hidden game (ADR 0320)', () => {
     await colly.send('person.role', { id: 'colly', role: 'director' })
     await app.inject({ method: 'POST', url: '/api/games/played', cookies: cian.cookies, payload: { game: 'focus' } })
     expect((await app.inject({ url: '/api/games/first', cookies: colly.cookies })).json()).toMatchObject({ first: { name: 'Cian Roe', role: 'crew', game: 'focus' } })
+  })
+})
+
+describe('a table for a hidden game (ADR 0339)', () => {
+  it('seats staff by their account and a freelancer by their own page, each by a first name and an initial, and nobody else', async () => {
+    // Proves: the app's address needs a sign-in; a freelancer's own address seats them at the same table; a link that isn't one
+    // is told so and closed; and nothing of a table is written to the database.
+    const { app, db } = await server()
+    const aoife = await staff(app, db, 'Aoife Byrne', IPHONE, 'phone-a1b2c3')
+    await aoife.send('person.upsert', { id: 'dara', name: 'Dara Kelly', kind: 'freelancer', email: 'dara@example.com', ...PERSON })
+    const token = (await db.query<{ link_token: string }>('SELECT link_token FROM people WHERE id = $1', ['dara'])).rows[0]!.link_token
+    const before = (await db.query<{ n: number }>('SELECT count(*)::int AS n FROM mutations')).rows[0]!.n
+    const cookie = Object.entries(aoife.cookies).map(([k, v]) => `${k}=${v}`).join('; ')
+    const sat = async (url: string, headers: Record<string, string> = {}) => {
+      const heard: TableHeard[] = []
+      const ws = await app.injectWS(url, { headers }, { onInit: (s) => s.on('message', (d) => heard.push(JSON.parse(String(d)))) })
+      return { ws, heard, table: () => heard.filter((h): h is TableSaid => h.t === 'table').at(-1) }
+    }
+    await expect(app.injectWS('/api/games/table?key=a-device-key-0000')).rejects.toThrow()
+
+    const host = await sat('/api/games/table?key=a-device-key-0001', { cookie })
+    await vi.waitFor(() => expect(host.table()).toMatchObject({ you: 1, seats: [{ name: 'Aoife B.' }] }))
+    const code = host.table()!.code
+    const guest = await sat(`/f/${token}/table?key=a-device-key-0002&code=${code}`)
+    await vi.waitFor(() => expect(host.table()!.seats.map((s) => s.name)).toEqual(['Aoife B.', 'Dara K.']))
+    expect(guest.table()).toMatchObject({ you: 2, host: 1 })
+
+    const stranger = await sat(`/f/not-anybodys-link-at-all/table?key=a-device-key-0003&code=${code}`)
+    await vi.waitFor(() => expect(stranger.heard).toEqual([{ t: 'no', why: 'who' }]))
+    const short = await sat(`/f/${token}/table?key=short&code=${code}`)
+    await vi.waitFor(() => expect(short.heard).toEqual([{ t: 'no', why: 'gone' }]))
+
+    expect((await db.query<{ n: number }>('SELECT count(*)::int AS n FROM mutations')).rows[0]!.n).toBe(before)
+    for (const s of [host, guest, stranger, short]) s.ws.terminate()
   })
 })

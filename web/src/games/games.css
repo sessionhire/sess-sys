@@ -52,3 +52,31 @@
 .game-board { display: grid; gap: var(--ds-space-2); padding-block-start: var(--ds-space-3); border-block-start: 1px solid var(--line); }
 .game-board h3 { margin: 0; }
 .game-board .rank-row { padding-inline: var(--ds-space-2); }
+
+/*
+ * A table (ADR 0339, Race.tsx): its code read across a room, who's at it, and a race's places. The same card as a
+ * round's, on the same veil.
+ */
+.table-code { display: flex; align-items: center; justify-content: space-between; gap: var(--ds-space-3); padding: var(--ds-space-3); border-radius: var(--radius-card); background: var(--ds-surface-inset); }
+.table-code p { display: grid; gap: var(--ds-space-1); }
+.table-code b { font: 600 2rem/1 var(--ds-font-mono); letter-spacing: .12em; color: var(--ink); user-select: text; -webkit-user-select: text; }
+.table-join { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: var(--ds-space-2); }
+.table-join input { font-family: var(--ds-font-mono); letter-spacing: .12em; text-transform: uppercase; }
+.table-seat { grid-template-columns: auto minmax(0, 1fr) auto; }
+.table-seat[data-away] { color: var(--muted); }
+/* The colour each person is drawn in to the others. Told apart by name too: the name is over every runner. */
+.table-dot { inline-size: var(--ds-space-3); block-size: var(--ds-space-3); border-radius: 50%; background: var(--ds-neutral-59); }
+.table-seat[data-me] .table-dot { background: var(--accent); }
+.table-time { font: 400 var(--text-body) var(--ds-font-mono); font-variant-numeric: tabular-nums; }
+.table-count .game-score b { font-size: 3.5rem; }
+.table-lost { position: absolute; inset: var(--ds-space-3) var(--ds-space-3) auto; margin: 0; padding: var(--ds-space-2) var(--ds-space-3); border-radius: var(--radius-control); background: var(--panel); border: 1px solid var(--line); text-align: center; }
+.game-sheet > a { justify-self: start; }
+.table-seats { display: grid; gap: var(--ds-space-2); }
+.table-seats h3 { margin: 0; }
+/* The same colours, in the same order, as Race.tsx draws the others in. */
+.table-seat:not([data-me]) .table-dot[data-n='1'] { background: var(--g-audio); }
+.table-seat:not([data-me]) .table-dot[data-n='2'] { background: var(--g-light); }
+.table-seat:not([data-me]) .table-dot[data-n='3'] { background: var(--g-video); }
+.table-seat:not([data-me]) .table-dot[data-n='4'] { background: var(--g-good); }
+.table-seat:not([data-me]) .table-dot[data-n='5'] { background: var(--g-pale); }
+.table-seat:not([data-me]) .table-dot[data-n='6'] { background: var(--g-warn); }
