@@ -85,6 +85,7 @@ import { registerUse } from './use/routes.ts'
 import { registerReports } from './reports/routes.ts'
 import { ReportIssues, type IssuesOptions } from './reports/issues.ts'
 import { registerFirstToPlay, registerGameScores } from './achievements/games.ts'
+import { registerTables } from './achievements/tables.ts'
 import { registerLinkReports } from './reports/link-routes.ts'
 import { registerAchievements } from './achievements/routes.ts'
 import { Todo } from './assistant/todo.ts'
@@ -168,6 +169,8 @@ export interface AppOptions {
   pushLockWaitMs?: number
   /** LIVE_BEAT_MS unless a test wants it shorter. */
   liveBeatMs?: number
+  /** How long a race at a table may run (ADR 0339): two minutes unless the browser tests ask for less. */
+  raceLimitMs?: number
   /** PULL_LIMIT unless a test wants smaller pages. */
   pullLimit?: number
   /** Staff sign-in. Without it the API is open to anyone who can reach it, which is only for tests and trials. */
@@ -831,6 +834,8 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   registerAchievements(app, db, { signIn: !!auth })
   registerGameScores(app, db, { signIn: !!auth })
   registerFirstToPlay(app, db, { admins: auth?.admins })
+  // The tables people play a hidden game at together (ADR 0339): in memory, as who is in the app now is.
+  registerTables(app, db, { signIn: !!auth, raceLimitMs: options.raceLimitMs })
   registerAddProductsLink(app, { db, files: documents, assistant, onChange: changed })
   const mailbox = new Mailbox(db, assistant, google, calendar?.clientSecret, () => void poke(), app.log, options.gmail)
   app.decorate('assistantMailbox', mailbox)
