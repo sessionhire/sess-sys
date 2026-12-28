@@ -201,6 +201,7 @@ export default function Arcade({ info, fresh, guest }: { info: GameInfo; fresh: 
               <button type="button" className="primary" onClick={start} autoFocus>
                 Start
               </button>
+              {info.id === 'gig' && <a href="#play/gig/race">Race others at a table</a>}
             </section>
           </div>
         )}
@@ -245,6 +246,7 @@ export default function Arcade({ info, fresh, guest }: { info: GameInfo; fresh: 
                   Leave the game
                 </button>
               </div>
+              {info.id === 'gig' && <a href="#play/gig/race">Race others at a table</a>}
               {!guest && <GameBoardList state={board} />}
             </section>
           </div>

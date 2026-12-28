@@ -66,6 +66,7 @@ async function main() {
     places: nominatim({ base: process.env.NOMINATIM_URL || undefined }),
     // Admin › Status asks the map search and GitHub's copy of the changelog (ADR 0093); the browser tests point both nowhere.
     outside: outsideLooks({ mapsBase: process.env.NOMINATIM_URL || undefined, latestUrl: process.env.LATEST_VERSION_URL || undefined }),
+    raceLimitMs: Number(process.env.RACE_LIMIT_TEST_MS) > 0 ? Number(process.env.RACE_LIMIT_TEST_MS) : undefined,
     ownCalendars: process.env.OWN_CALENDAR_TEST_HOSTS ? { testHosts: process.env.OWN_CALENDAR_TEST_HOSTS.split(',').map((h) => h.trim()).filter(Boolean) } : undefined,
     // Current RMS, read only (ADR 0078). Colly saved the key as CURRENT_CMS_KEY, 23 October 2026; the subdomain is the company's own.
     currentRms: currentRmsKey() ? { subdomain: process.env.CURRENT_RMS_SUBDOMAIN?.trim() || 'sessionhire', apiKey: currentRmsKey()! } : undefined,
@@ -110,6 +111,7 @@ async function main() {
   watchEventLoop(app.log)
   // Freelancers' own calendars, read again every few hours (ADR 0044).
   app.ownCalendars.start()
+  if (process.env.RACE_LIMIT_TEST_MS) app.log.warn('RACE_LIMIT_TEST_MS is set: races at a table end early. It is for the browser tests only.')
   if (process.env.OWN_CALENDAR_TEST_HOSTS) app.log.warn('OWN_CALENDAR_TEST_HOSTS is set: calendars may be read over plain http from the hosts it names. It is for the browser tests only.')
   // Documents' files no document has any more, deleted, as each day from now on (ADR 0029). Not waited for: it talks to
   // the bucket, which mustn't hold up the server starting, and it says in the log what it couldn't do.

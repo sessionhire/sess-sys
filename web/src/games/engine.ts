@@ -456,6 +456,8 @@ export interface Runner {
   pause(): void
   /** Carry on after a pause, counted in again. */
   resume(): void
+  /** The round is called from outside (a race's doors open): the game stands as it is, hears nothing, and no card is asked for. */
+  stop(): void
   setMuted(on: boolean): void
   /** Leave: stops the loop, the sound and the listening. */
   destroy(): void
@@ -728,6 +730,12 @@ export function createRunner(
       count = 0.9
       setPhase('count')
       sTick()
+    },
+    stop() {
+      letGo()
+      game?.hush?.()
+      ending = null
+      if (phase !== 'ready') setPhase('ready')
     },
     setMuted(on) {
       muted = on
