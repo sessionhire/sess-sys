@@ -32,7 +32,7 @@ export const CHANGELOG: readonly Release[] = [
     date: '2026-12-28',
     title: 'A shape scan keeps everything you walked past',
     what: "Scanning the shape of a big place on an iPhone, the parts scanned first could vanish as you walked on, and were missing from the plan too. The phone only holds what is near it. The app now keeps every part as it is caught, keeps it coloured on the screen, and saves all of it when you press Finish. It needs the next version of the iPhone app.",
-    prs: [0],
+    prs: [710],
     adrs: [337],
   },
   {
