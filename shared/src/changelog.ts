@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.426.0',
+    date: '2026-12-28',
+    title: 'One of the hidden games can be raced',
+    what: "If you've found Get to the gig, you can now race other people at it, each on your own phone or computer. One of you opens a table and gets a four-letter code; the others type the code, or open the link you share. Two to six can race. Everyone runs the same venue at once and sees the others running, first on stage wins, and each race is a harder venue. It works in a browser and in both phone apps, for staff and freelancers. Nothing about a table is kept once everyone has left it. Where the game is, is still for you to find.",
+    prs: [711],
+    adrs: [339],
+  },
+  {
     version: '1.425.1',
     date: '2026-12-28',
     title: 'A shape scan keeps everything you walked past',

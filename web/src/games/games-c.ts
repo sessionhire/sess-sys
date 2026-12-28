@@ -29,8 +29,8 @@ const stripes = (g, x, y, w, h) => {
 /* 12. Get to the gig. The world is in tiles, y going down; a player's (x, y) is the middle of their feet. */
 const VENUES = ['The pub', 'The theatre', 'The arena', 'The festival']
 const RUN = 6.4, LEAP = 14.8, PULL = 40
-function venueRun(level) {
-  const r = seeded(level * 977 + 13), world = { solids: [], plats: [], goods: [], spills: [], dollies: [], stops: [{ x: 1.5, y: 10 }], goal: 0, gy: 10 }
+function venueRun(level, salt = 0) {
+  const r = seeded(level * 977 + 13 + salt), world = { solids: [], plats: [], goods: [], spills: [], dollies: [], stops: [{ x: 1.5, y: 10 }], goal: 0, gy: 10 }
   let x = 0, gy = 10
   const { solids, plats, goods, spills, dollies, stops } = world
   const floor = (n) => { solids.push({ x, y: gy, w: n, h: 24 - gy, k: 'floor' }); x += n }
@@ -62,11 +62,16 @@ function venueRun(level) {
   floor(13); world.goal = x - 7.5; world.gy = gy; world.end = x; world.time = Math.round((x / RUN) * Math.max(1.35, 2.6 - level * 0.11))
   return world
 }
-function makeGig() {
-  let level = 0, W, life = 3, time = 0, T = 0, sec = 99, done = 0, title = 0, stopAt = 0, safe = 0, cam = null
+/**
+ * `race` is a race at a table (ADR 0339, Race.tsx): one venue, built from the table's seed so it's the same for everyone
+ * at it, with no lives to lose and no clock of its own. A fall costs the run back from the last lamp; the table says who
+ * was first and when the doors open. The others are drawn where they last said they were, behind the player.
+ */
+function makeGig(race) {
+  let level = race ? race.level - 1 : 0, said = 0, onStage = false, W, life = 3, time = 0, T = 0, sec = 99, done = 0, title = 0, stopAt = 0, safe = 0, cam = null
   const p = { x: 1.5, y: 10, vx: 0, vy: 0, on: null, face: 1, step: 0, coy: 0, want: 0 }, held = new Map(), keys = new Set()
   const HW = 0.28, HH = 1.45
-  const next = () => { level++; W = venueRun(level); time = W.time; stopAt = 0; done = 0; title = 2.2; sec = 99; place(W.stops[0]); cam = null }
+  const next = () => { level++; W = venueRun(level, race ? race.seed : 0); time = W.time; stopAt = 0; done = 0; title = 2.2; sec = 99; place(W.stops[0]); cam = null }
   const place = (s) => { p.x = s.x; p.y = s.y; p.vx = p.vy = 0; p.on = null; p.face = 1; p.want = 0 }
   const lay = () => { const w = api.w, h = api.h, low = h < 430, bar = low ? 0 : 92, bh = low ? 60 : 68, by = h - bh - 14, bw = Math.min(low ? 78 : 86, (w - 60) / 4); return { w, h, low, field: h - bar, S: low ? clamp((h - 40) / 8.6, 24, 46) : clamp(w / 10.5, 30, 54), left: { x: 14, y: by, w: bw, h: bh }, right: { x: 14 + bw + 10, y: by, w: bw, h: bh }, jump: { x: w - bw * 1.6 - 14, y: by, w: bw * 1.6, h: bh } } }
   const on = (x) => { const L = lay(); return x > L.w * 0.56 ? 'jump' : x < L.right.x - 5 ? 'left' : 'right' }
@@ -74,7 +79,7 @@ function makeGig() {
   const leap = () => { p.want = 0.13 }
   const lost = (say) => {
     if (safe > 0 || done) return
-    life--; sBad(); api.shake(9); api.flash(C.bad); vib(50)
+    if (!race) life--; sBad(); api.shake(9); api.flash(C.bad); vib(50)
     const L = lay(); api.float(say, L.w / 2, L.field * 0.4, C.bad, 21)
     if (life <= 0) { api.end('Off to first aid', `You got as far as ${VENUES[(level - 1) % 4].replace('The', 'the')}, venue ${level}.`); return }
     place(W.stops[stopAt]); safe = 1.6
@@ -103,8 +108,9 @@ function makeGig() {
     update(dt) {
       T += 0; title = Math.max(0, title - dt); safe = Math.max(0, safe - dt)
       for (let i = 0; i < 3; i++) { T += dt / 3; step(dt / 3) }
-      if (done) { if ((done -= dt) <= 0) next(); return }
-      time -= dt; if (time < 10 && Math.ceil(time) < sec) { sec = Math.ceil(time); sTick() }
+      if (race && (said += dt) >= 0.12) { said = 0; race.at(p.x, p.y, (p.face > 0 ? 1 : 0) | (p.on ? 2 : 0) | (onStage ? 4 : 0)) }
+      if (done) { if (!race && (done -= dt) <= 0) next(); return }
+      if (!race) time -= dt; if (time < 10 && Math.ceil(time) < sec) { sec = Math.ceil(time); sTick() }
       const L = lay(), at = (x, y) => [(x - cam.x) * L.S, (y - cam.y) * L.S]
       for (const d of W.dollies) {
         if (d.out) { d.out += dt; continue }
@@ -118,8 +124,9 @@ function makeGig() {
       for (const s of W.spills) if (p.on && Math.abs(p.y - s.y) < 0.05 && p.x > s.x + 0.1 && p.x < s.x + s.w - 0.1) { lost('Slipped on a pint'); return }
       for (let i = stopAt + 1; i < W.stops.length; i++) if (p.x > W.stops[i].x && p.y <= W.stops[i].y + 0.1) { stopAt = i; beep(560, 0.08, 'sine', 0.05) }
       if (p.y > 15.5) { lost('Mind the gap'); return }
+      if (race && p.x > W.goal && p.on) { done = 1; onStage = true; keys.clear(); held.clear(); p.vx = 0; race.done(); race.at(p.x, p.y, 7); sBig(); vib(25); api.float('On stage', L.w / 2, L.field * 0.34, C.good, 26); api.burst(L.w * 0.5, L.field * 0.4, C.you, 34, 280); return }
       if (p.x > W.goal && p.on) { const left = Math.max(0, Math.ceil(time)), pts = 100 + left * 3; done = 2; keys.clear(); p.vx = 0; api.add(pts); sBig(); vib(25); api.float(`On stage  +${pts}`, L.w / 2, L.field * 0.34, C.good, 26); api.burst(L.w * 0.5, L.field * 0.4, C.you, 34, 280); return }
-      if (time <= 0) api.end('Doors are open', `You were ${Math.max(1, Math.round(W.goal - p.x))} metres from the stage at ${VENUES[(level - 1) % 4].replace('The', 'the')}, venue ${level}.`)
+      if (!race && time <= 0) api.end('Doors are open', `You were ${Math.max(1, Math.round(W.goal - p.x))} metres from the stage at ${VENUES[(level - 1) % 4].replace('The', 'the')}, venue ${level}.`)
     },
     down(x, y, id) { const k = on(x); held.set(id, k); if (k === 'jump') leap() },
     move(x, y, id) { if (!held.has(id) || held.get(id) === 'jump') return; const k = on(x); if (k !== 'jump') held.set(id, k) },
@@ -178,11 +185,14 @@ function makeGig() {
         else if (o.k === 1) { g.save(); g.translate(x, y); g.rotate(0.7); box(g, -u * 0.28, -u * 0.2, u * 0.56, u * 1.35, 2, C.warn); disc(g, 0, -u * 0.45, u * 0.55, C.pale); line(g, [[-u * 0.5, -u * 0.4], [u * 0.5, -u * 0.4]], C.mid, 1.5); g.restore() }
         else { box(g, x - u, y - u * 0.55, u * 1.5, u * 1.1, 2, C.warn); poly(g, [[x + u * 0.5, y - u * 0.4], [x + u * 1.1, y - u * 0.8], [x + u * 1.1, y + u * 0.8], [x + u * 0.5, y + u * 0.4]], C.pale); disc(g, x - u * 0.3, y, u * 0.25, C.black) } }
       for (const d of W.dollies) if (d.out < 0.7 && seen(d.x - 1, 2)) { g.save(); g.translate(X(d.x), Y(d.y) + (d.out ? d.out * d.out * 900 - d.out * 180 : 0)); if (d.out) g.rotate(d.out * 3); const rock = still || d.out ? 0 : Math.sin(T * 18 + d.x) * 0.02; g.rotate(rock); caseBox(g, -S * 0.62, -S * 1.12, S * 1.24, S * 0.84, C.bad); box(g, -S * 0.75, -S * 0.3, S * 1.5, S * 0.12, 2, C.warn); for (const k of [-0.55, 0.55]) { disc(g, k * S, -S * 0.1, S * 0.12, C.black); disc(g, k * S, -S * 0.1, S * 0.05, C.muted) } if (!d.out) for (const k of [0.5, 0.75]) line(g, [[-d.d * S * 0.9, -S * k], [-d.d * S * (1.15 + k * 0.3), -S * k]], al(C.pale, 0.5), 2); g.restore() }
+      // The others at the table, where they last said they were: let through, so the player is never lost among them.
+      if (race) for (const o of race.others()) if (seen(o.x - 1, 2)) { const x = X(o.x), y = Y(o.y), air = !(o.f & 2), up = o.f & 4, a = Math.sin(o.step); g.globalAlpha = 0.5; person(g, x, y, S * 1.55, o.col, { face: o.f & 1 ? 1 : -1, step: air ? 1.2 : o.step, arms: up ? [[-1.4, -2.2], [1.4, -2.2]] : air ? [[-1.7, -0.6], [1.7, -0.6]] : [[-0.6 + a * 1.4, 2], [0.6 - a * 1.4, 2]] }); g.globalAlpha = 0.9; mono(g, o.name, x, y - S * 1.85, 11, C.pale, 'center'); g.globalAlpha = 1 }
       // The player: hands up in the air, arms swinging on a run.
       if (!(safe && !still && Math.floor(T * 14) % 2)) { const a = Math.sin(p.step), air = !p.on, x = X(p.x), y = Y(p.y); oval(g, x, Y(p.y) + 1, S * 0.3, 3, al(C.black, p.on ? 0.5 : 0)); person(g, x, y, S * 1.55, C.you, { face: p.face, step: air ? 1.2 : p.step, arms: done ? [[-1.4, -2.2], [1.4, -2.2]] : air ? [[-1.7, -0.6], [1.7, -0.6]] : [[-0.6 + a * 1.4, 2], [0.6 - a * 1.4, 2]] }); const u = (S * 1.55) / 7; g.beginPath(); g.arc(x + p.face * u * 0.15, y - u * 6.45, u * 0.88, Math.PI, 0); g.fillStyle = C.warn; g.fill(); box(g, x + p.face * u * 0.15 - u * (p.face > 0 ? 0.9 : 1.4), y - u * 6.55, u * 2.3, u * 0.28, 1, C.warn); g.fillStyle = al(C.pale, 0.85); g.fillRect(x - u * 0.85, y - u * 4.1, u * 1.7, u * 0.35) }
       g.restore()
       g.fillStyle = fade(g, 0, 48, al(C.bg, 0.9), al(C.bg, 0)); g.fillRect(0, 0, w, 48)
-      hud(g, `Venue ${level}  ·  ${Math.max(0, Math.ceil(time))} s`, { lives: life }, time / W.time, time < 10 ? C.bad : C.you)
+      if (race) { const left = race.left(); hud(g, `${VENUES[v]}  ·  ${Math.max(0, Math.ceil(left))} s`, race.place(Math.max(0, Math.round(W.goal - p.x)), onStage), clamp(p.x / W.goal, 0, 1), left < 10 ? C.bad : C.you) }
+      else hud(g, `Venue ${level}  ·  ${Math.max(0, Math.ceil(time))} s`, { lives: life }, time / W.time, time < 10 ? C.bad : C.you)
       if (title > 0) { g.globalAlpha = Math.min(1, title * 2); text(g, VENUES[v], w / 2, field * 0.26, 30, C.fg, 'center', 800); body(g, 'The stage is to the right', w / 2, field * 0.26 + 27, 15, C.fg); g.globalAlpha = 1 }
       g.globalAlpha = L.low ? 0.72 : 1
       for (const [k, b] of [['left', L.left], ['right', L.right], ['jump', L.jump]]) { const d = has(k); box(g, b.x, b.y + 3, b.w, b.h, 10, C.black); box(g, b.x, b.y + (d ? 2 : 0), b.w, b.h, 10, fade(g, b.y, b.y + b.h, d ? C.line : C.raise, C.panel), d ? C.you : C.muted, 2); const cx = b.x + b.w / 2, cy = b.y + b.h / 2 + (d ? 2 : 0); if (k === 'jump') text(g, 'Jump', cx, cy + 1, 19, C.fg, 'center', 800); else { const q = k === 'left' ? -1 : 1; poly(g, [[cx + q * 11, cy], [cx - q * 8, cy - 11], [cx - q * 8, cy + 11]], C.fg) } }
@@ -531,4 +541,7 @@ function makeRun() {
   }
 }
 
-export const GAMES_C: Record<string, MakeGame> = { gig: makeGig, drive: makeDrive, forklift: makeForklift, rig: makeRig, run: makeRun }
+/** A race at Get to the gig: what the table gives the game, and what the game tells it (Race.tsx). */
+export const makeGigRace = (race): MakeGame => () => makeGig(race)
+export const GIG_VENUES = VENUES
+export const GAMES_C: Record<string, MakeGame> = { gig: () => makeGig(), drive: makeDrive, forklift: makeForklift, rig: makeRig, run: makeRun }

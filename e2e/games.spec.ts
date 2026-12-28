@@ -393,3 +393,67 @@ test('a round pauses, the sound stays off, and the card at the end waits to be r
   await again.click()
   await expect(game).toHaveAttribute('data-phase', /count|play/)
 })
+
+test('Get to the gig is raced at a table: opened by one, joined by code or link, started by the host, and placed when the doors open (ADR 0339)', async ({ browser }) => {
+  // Proves: the game's own card leads to a table; a code that isn't a table's says so; a second device joins by the link and by a typed
+  // code, and only the host is offered Start; a race counts in and runs on both; a reload sits back in the same seat; the doors open
+  // (after nine seconds here) on a result both see, with the one who got furthest first; and leaving gives the seat up.
+  test.setTimeout(90_000)
+  const host = await (await browser.newContext({ viewport: phoneSize })).newPage()
+  const guest = await (await browser.newContext({ viewport: { width: 1280, height: 800 } })).newPage()
+  const faults: string[] = []
+  for (const page of [host, guest]) page.on('pageerror', (err) => faults.push(err.message))
+
+  await host.goto('/#play/gig')
+  await host.getByRole('link', { name: 'Race others at a table' }).click()
+  await host.getByRole('button', { name: 'Open a table' }).click()
+  const code = (await host.getByTestId('table-code').textContent())!
+  expect(code).toMatch(/^[BCDFGHJKLMNPQRSTVWXZ]{4}$/)
+  await expect(host).toHaveURL(new RegExp(`#play/gig/race/${code}$`))
+  await expect(host.getByRole('button', { name: 'Start the race' })).toBeDisabled()
+  await expect(host.getByText('A race needs two.')).toBeVisible()
+
+  // A code typed short is turned down at the field; one no table has says the table has closed.
+  await guest.goto('/#play/gig/race')
+  await guest.getByLabel('Or join one with its code').fill('zz')
+  await guest.getByRole('button', { name: 'Join' }).click()
+  await expect(guest.getByRole('alert')).toContainText('A code is four letters')
+  const other = code === 'ZZZZ' ? 'BBBB' : 'ZZZZ'
+  await guest.getByLabel('Or join one with its code').fill(other)
+  await guest.getByRole('button', { name: 'Join' }).click()
+  await expect(guest.getByRole('heading', { name: 'That table has closed' })).toBeVisible()
+
+  // By the link someone passed on.
+  await guest.goto(`/#play/gig/race/${code}`)
+  await guest.reload()
+  await expect(guest.getByTestId('table-code')).toHaveText(code)
+  await expect(host.getByRole('listitem').filter({ hasText: 'Player 2' })).toBeVisible()
+  await expect(guest.getByText('Waiting for Player 1 to start.')).toBeVisible()
+  await expect(guest.getByRole('button', { name: 'Start the race' })).toHaveCount(0)
+
+  // A reload is the same seat, not a third.
+  await guest.reload()
+  await expect(guest.getByRole('listitem').filter({ hasText: 'Player 2 (you)' })).toBeVisible()
+  await expect(host.getByRole('list', { name: 'At the table' }).getByRole('listitem')).toHaveCount(2)
+
+  await host.getByRole('button', { name: 'Start the race' }).click()
+  await expect(guest.getByRole('heading', { name: 'Race 1: The pub' })).toBeVisible()
+  await expect(host.locator('.game')).toHaveAttribute('data-phase', 'play', { timeout: 10_000 })
+  await expect(guest.locator('.game')).toHaveAttribute('data-phase', 'play', { timeout: 10_000 })
+  // The guest runs for the first gap; the host stands still.
+  await guest.keyboard.down('ArrowRight')
+  await guest.waitForTimeout(700)
+  await guest.keyboard.up('ArrowRight')
+
+  await expect(guest.getByRole('heading', { name: 'You won' })).toBeVisible({ timeout: 20_000 })
+  await expect(host.getByRole('heading', { name: 'You came 2nd' })).toBeVisible()
+  await expect(host.getByRole('list', { name: 'How the race finished' }).getByRole('listitem').first()).toContainText('Player 2')
+  await expect(host.getByRole('listitem').filter({ hasText: 'Player 2' }).filter({ hasText: '1 win' })).toBeVisible()
+  await expect(host.getByRole('button', { name: 'Next race' })).toBeEnabled()
+
+  await guest.getByRole('button', { name: 'Leave the table' }).click()
+  await expect(guest).toHaveURL(/#play\/gig$/)
+  await expect(host.getByRole('list', { name: 'At the table' }).getByRole('listitem')).toHaveCount(1)
+  await expect(host.getByRole('button', { name: 'Next race' })).toBeDisabled()
+  expect(faults).toEqual([])
+})
