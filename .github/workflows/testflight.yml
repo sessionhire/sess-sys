@@ -8,7 +8,7 @@ name: iPhone app to TestFlight
 on:
   push:
     branches: [main]
-    paths: ['app/**', '.github/workflows/testflight.yml']
+    paths: ['app/**', '.github/workflows/testflight.yml', 'scripts/pick-xcode.sh']
   workflow_dispatch:
 
 permissions:
@@ -23,7 +23,7 @@ concurrency:
 jobs:
   testflight:
     name: Sign and upload to TestFlight
-    runs-on: macos-15
+    runs-on: xcode-27
     timeout-minutes: 60
     env:
       ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
@@ -35,12 +35,8 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      # Apple takes uploads built with the newest SDK only: the newest Xcode on the runner.
       - name: Pick Xcode
-        run: |
-          XCODE=$(ls -d /Applications/Xcode_*.app | grep -v -i beta | sort -V | tail -1)
-          sudo xcode-select -s "$XCODE"
-          xcodebuild -version
+        run: scripts/pick-xcode.sh
       - run: npm ci
       - name: Copy the shell's settings and plugins in
         run: npx cap sync ios

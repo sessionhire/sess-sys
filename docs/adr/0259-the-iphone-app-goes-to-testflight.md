@@ -45,6 +45,15 @@ Apple's cloud signing keeps it at Apple, but wants an Admin key.
    to the server over HTTPS only), so TestFlight doesn't stop each build
    to ask. It asks for a 64-bit phone, as all are.
 
+6. **Xcode 27, on GitHub's `xcode-27` runner** (added 28 December 2026).
+   From April 2027 Apple takes only uploads built with the iOS 27 SDK or
+   later (its notice ITMS-90725). `scripts/pick-xcode.sh` picks the newest
+   finished Xcode 27 there, never a beta or release candidate, for this
+   workflow and for the pull request checks in `app.yml`. Those also open
+   the app on a simulated iPhone with iOS 27, which closes an app that
+   isn't put together its way, and check that nothing in it needs a library
+   that older iPhones haven't got.
+
 ## Consequences
 
 - Internal testers (people on the company's App Store Connect team) get
