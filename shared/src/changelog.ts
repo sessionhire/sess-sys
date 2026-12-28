@@ -33,7 +33,15 @@ export const CHANGELOG: readonly Release[] = [
     title: 'Many stock changes at once, from a list',
     what: "Admin › Data has a new card, Stock changes from a list. Choose a sheet of decisions about products (combine this one into that one, take this one out, give these a label each, count these, move this to another department) and it shows every change before anything is made, and any row it can't do with the reason. One press makes them all. A product is matched by its number and its name together, so a row that no longer fits is left alone, and choosing the same sheet again only makes what's still to do.",
     prs: [712],
-    adrs: [339],
+    adrs: [340],
+  },
+  {
+    version: '1.425.1',
+    date: '2026-12-28',
+    title: 'A shape scan keeps everything you walked past',
+    what: "Scanning the shape of a big place on an iPhone, the parts scanned first could vanish as you walked on, and were missing from the plan too. The phone only holds what is near it. The app now keeps every part as it is caught, keeps it coloured on the screen, and saves all of it when you press Finish. It needs the next version of the iPhone app.",
+    prs: [710],
+    adrs: [337],
   },
   {
     version: '1.425.0',

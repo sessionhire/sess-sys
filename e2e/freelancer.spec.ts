@@ -97,11 +97,12 @@ test('a clash is shown before the server says it, a refusal shows in the offer�
   // What's over is two lists, each line with its days: the gala Dara worked, under Work done, and Laoise's no to the load-in.
   await expect(phone.getByRole('heading', { name: 'Earlier' })).toHaveCount(0)
   const past = phone.locator('section', { has: phone.getByRole('heading', { name: 'Work done' }) })
-  await expect(past.locator('li').first()).toContainText(/^Autumn Gala \(Show\) · Sound No\.1 · \w{3} \d{1,2} \w{3} to \w{3} \d{1,2} \w{3} (Booked|Sent €[\d.,]+, with the office ›)$/)
+  // A day in another year is written with its year, so across New Year these lines carry one.
+  await expect(past.locator('li').first()).toContainText(/^Autumn Gala \(Show\) · Sound No\.1 · \w{3} \d{1,2} \w{3}( \d{4})? to \w{3} \d{1,2} \w{3}( \d{4})? (Booked|Sent €[\d.,]+, with the office ›)$/)
   const laoise = changes.find((c) => c.entity === 'person' && c.data.name === 'Laoise Keane')!
   await phone.goto(`/f/${laoise.data.linkToken}`)
   const turned = phone.locator('section', { has: phone.getByRole('heading', { name: 'Offers that ended' }) })
-  await expect(turned.locator('li').first()).toContainText(/^Harbour Lights Festival \(Load in\) · Stagehand · \w{3} \d{1,2} \w{3} to \w{3} \d{1,2} \w{3} You declined on \w{3} \d{1,2} \w{3}$/)
+  await expect(turned.locator('li').first()).toContainText(/^Harbour Lights Festival \(Load in\) · Stagehand · \w{3} \d{1,2} \w{3}( \d{4})? to \w{3} \d{1,2} \w{3}( \d{4})? You declined on \w{3} \d{1,2} \w{3}$/)
 
   // With script, Copy address puts the address on the clipboard and says so.
   const withScript = await browser.newContext({ viewport: phoneSize, permissions: ['clipboard-read', 'clipboard-write'] })

@@ -4,7 +4,7 @@ import { mergeProductsRefusal } from './merge-products.ts'
 import { DEPARTMENT_LABELS, DEPARTMENTS, plural, productCode, type Department, type Model } from './stock.ts'
 
 /**
- * Stock changes from a list (ADR 0339): a sheet of decisions about products
+ * Stock changes from a list (ADR 0340): a sheet of decisions about products
  * already in the stock list, made away from the app: which is part of which,
  * which were never stock, which have a label each and which are counted, and
  * whose department each is. It's read and matched here so Admin can show

@@ -1,7 +1,7 @@
 import { expect, test, type APIRequestContext } from './test.js'
 
 /**
- * Stock changes from a list (ADR 0339), at phone size: a sheet chosen on
+ * Stock changes from a list (ADR 0340), at phone size: a sheet chosen on
  * Admin › Data shows every change it would make and the row it can't, asks
  * once, makes them, and choosing it again finds them done.
  */

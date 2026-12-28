@@ -5,7 +5,7 @@ import { client } from './sync.ts'
 import { Part } from './ValuesFromListCard.tsx'
 
 /**
- * Stock changes from a list, on Admin › Data (ADR 0339): the decisions made
+ * Stock changes from a list, on Admin › Data (ADR 0340): the decisions made
  * about many products at once, before a stock take say. The card shows every
  * change the sheet would make and every row it can't, with why, and one
  * press, after a question, makes them. Each is the same change a product's

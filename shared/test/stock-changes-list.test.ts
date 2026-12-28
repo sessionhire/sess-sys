@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { readStockChanges, stockChangesPlan, type StockChangeModel } from '../src/stock-changes-list.ts'
 
-/** Stock changes from a list (ADR 0339): a sheet of decisions, matched by number and name, with every change shown before any is made. */
+/** Stock changes from a list (ADR 0340): a sheet of decisions, matched by number and name, with every change shown before any is made. */
 
 const m = (codeNumber: number, name: string, more: Partial<StockChangeModel> = {}): StockChangeModel => ({
   id: `p${codeNumber}`,

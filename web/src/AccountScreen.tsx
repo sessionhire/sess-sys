@@ -253,7 +253,7 @@ export function AccountScreen() {
                 {access.can('stock') && <ValuesFromListCard view={view} />}
                 {/* Products typed in twice (ADR 0231): combining moves jobs, quotes and prices too, so it's the office's and directors'. */}
                 {settings && <SameProductsCard view={view} />}
-                {/* Many decisions about the stock list at once, from a sheet (ADR 0339): combining among them, so the same people. */}
+                {/* Many decisions about the stock list at once, from a sheet (ADR 0340): combining among them, so the same people. */}
                 {settings && access.can('stock') && <StockChangesCard view={view} />}
                 {company && <DataCard view={view} />}
               </>

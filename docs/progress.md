@@ -7,7 +7,7 @@ waiting on someone.
 
 Before the first stock take, Colly agreed a list of changes to the stock: doubles to combine, entries to take out, and what gets a label each
 or is counted. Admin › Data now takes such a list, shows every change and makes them in one press
-([ADR 0339](adr/0339-stock-changes-from-a-list.md)). Checked with made-up products at a phone's size.
+([ADR 0340](adr/0340-stock-changes-from-a-list.md)). Checked with made-up products at a phone's size.
 **Waiting on:** Colly choosing the agreed list on the live app and pressing the button.
 
 ## 27 December 2026: the first real room scan, and measuring it

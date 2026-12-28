@@ -1,4 +1,4 @@
-# ADR 0339: Stock changes from a list
+# ADR 0340: Stock changes from a list
 
 - **Status:** accepted
 - **Date:** 28 December 2026

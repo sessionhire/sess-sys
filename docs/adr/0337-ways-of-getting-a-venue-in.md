@@ -19,6 +19,9 @@ can be made with it, and they're good at different things: clean walls, the real
    marks, layouts and the other apps work on it. **Doors it measured are marked** with their width and height, noted as the phone's.
 2. **Scan the shape** keeps the surface the lidar saw, sorted into walls, floor, ceiling and everything else. It's for stages, balconies
    and anything a room scan leaves out. It has no colour.
+   **The app keeps each part as it's caught** (28 December 2026): the phone holds only the surface near where it stands and lets go
+   of the rest as the person walks on, which on a first real venue erased what had been scanned. What's saved, and what stays coloured,
+   is the app's own copy. A part further off than the lidar reaches isn't made smaller by the phone's later word on it.
 3. **What it looks like is kept on the plan, not as a plan:** 360 photos, each where the camera stood, and Gaussian splats, laid over the
    building by whoever adds them. Nothing is measured from either, and the page says so.
 4. **"Which way is best?" is on the form.** Three questions (what's there, what sort of space, what for) give one answer, what it won't do,
