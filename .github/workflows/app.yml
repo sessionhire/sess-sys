@@ -125,7 +125,7 @@ jobs:
     name: iPhone app opens
     if: github.event_name != 'push'
     runs-on: xcode-27
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -135,14 +135,6 @@ jobs:
       - name: Pick Xcode
         run: scripts/pick-xcode.sh
       - run: npm ci
-      # Starts while the app is built: the first start of a simulated iPhone takes minutes.
-      - name: Start a simulated iPhone
-        timeout-minutes: 3
-        run: |
-          xcrun simctl list devices available -j > "$RUNNER_TEMP/devices.json"
-          phone=$(jq -r '[.devices | to_entries[] | select(.key | contains("iOS-27")) | .value[] | select(.name | startswith("iPhone 17"))][0].udid' "$RUNNER_TEMP/devices.json")
-          echo "phone=$phone" | tee -a "$GITHUB_ENV"
-          xcrun simctl boot "$phone"
       - name: Copy the shell's settings and plugins in, without the scanner
         run: |
           npx cap copy ios
@@ -157,21 +149,25 @@ jobs:
           -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/sim"
           ARCHS=arm64 CODE_SIGNING_ALLOWED=NO build
         working-directory: app/ios/App
-      - name: Wait for the simulated iPhone
-        timeout-minutes: 8
-        run: xcrun simctl bootstatus "$phone"
+      # Not before the build is done: the two at once are too much for GitHub's Mac, and the build never ends.
+      - name: Start a simulated iPhone
+        timeout-minutes: 10
+        run: |
+          phone=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[] | select(.key | contains("iOS-27")) | .value[] | select(.name | startswith("iPhone 17"))][0].udid')
+          echo "phone=$phone" | tee -a "$GITHUB_ENV"
+          xcrun simctl bootstatus "$phone" -b
       - name: Install the app
-        timeout-minutes: 5
+        timeout-minutes: 8
         run: xcrun simctl install "$phone" "$RUNNER_TEMP/sim/Build/Products/Debug-iphonesimulator/App.app"
       - name: Open it
-        timeout-minutes: 4
+        timeout-minutes: 8
         run: |
           xcrun simctl launch "$phone" com.sessionhire.app | tee "$RUNNER_TEMP/launched"
           sleep 30
           ps -p "$(awk '{print $NF}' "$RUNNER_TEMP/launched")"
       - name: Picture of it
         if: always()
-        timeout-minutes: 2
+        timeout-minutes: 4
         run: xcrun simctl io "$phone" screenshot "$RUNNER_TEMP/open.png"
       - uses: actions/upload-artifact@v4
         if: always()
