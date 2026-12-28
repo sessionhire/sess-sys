@@ -386,9 +386,35 @@ class VenueRoomsScreen: VenueScanScreen, RoomCaptureViewDelegate, RoomCaptureSes
 
 /// The surface of whatever the lidar has seen (ARKit's scene reconstruction), coloured over the camera's picture as it's
 /// caught, so a gap is seen while there's still time to fill it.
+///
+/// The phone only holds the surface near where it stands, and lets go of the rest as the person walks on. So each part is
+/// copied out as it comes, and what's saved is those copies: a place bigger than the phone's own reach is whole at the end.
 class VenueShapeScreen: VenueScanScreen, ARSessionDelegate {
     private let camera = ARView(frame: .zero, cameraMode: .ar, automaticallyConfigureSession: false)
     private static let walk = "Walk slowly, within 5 m of what matters. What's coloured over is caught."
+    /// Past this the lidar sees nothing, so news of a part this far off isn't from looking at it.
+    private static let reach: Float = 6
+
+    /// One part of the surface as the phone last gave it.
+    private struct Part {
+        /// Its corners, measured from `at`.
+        var points: [SIMD3<Float>]
+        /// Each triangle's three corners.
+        var corners: [UInt32]
+        /// What each triangle is (ARKit's own numbers, 0 for not known), filled up to a multiple of four.
+        var kinds: [UInt8]
+        /// Where it stands.
+        var at: simd_float4x4
+    }
+    /// Every part caught so far, by the phone's name for it. Only touched on the main thread.
+    private var kept: [UUID: Part] = [:]
+    /// The parts the phone has let go of, which it no longer colours, so this does.
+    private var drawn: [UUID: AnchorEntity] = [:]
+    private static let caught: UnlitMaterial = {
+        var look = UnlitMaterial(color: .systemTeal)
+        look.blending = .transparent(opacity: 0.4)
+        return look
+    }()
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -406,9 +432,7 @@ class VenueShapeScreen: VenueScanScreen, ARSessionDelegate {
         camera.session.run(how)
     }
 
-    override fileprivate var lost: String? {
-        camera.session.currentFrame?.anchors.contains { $0 is ARMeshAnchor } == true ? "What you've scanned will be gone." : nil
-    }
+    override fileprivate var lost: String? { kept.isEmpty ? nil : "What you've scanned will be gone." }
 
     override fileprivate func stop() { camera.session.pause() }
 
@@ -424,8 +448,75 @@ class VenueShapeScreen: VenueScanScreen, ARSessionDelegate {
         DispatchQueue.main.async { if self.onward.isEnabled { self.said.text = words } }
     }
 
+    func session(_ session: ARSession, didAdd anchors: [ARAnchor]) { keep(anchors, from: session) }
+
+    func session(_ session: ARSession, didUpdate anchors: [ARAnchor]) { keep(anchors, from: session) }
+
+    func session(_ session: ARSession, didRemove anchors: [ARAnchor]) {
+        // Let go of by the phone, not by us.
+        for case let anchor as ARMeshAnchor in anchors { draw(anchor.identifier) }
+    }
+
+    private func keep(_ anchors: [ARAnchor], from session: ARSession) {
+        guard onward.isEnabled else { return }
+        let stood = session.currentFrame?.camera.transform.columns.3
+        for case let anchor as ARMeshAnchor in anchors {
+            guard let part = Self.copied(anchor) else { continue }
+            let name = anchor.identifier
+            if let was = kept[name] {
+                // The phone thins a part out before it lets go of it. Less of a part that's out of sight isn't news.
+                if let stood = stood, part.corners.count < was.corners.count, simd_distance(stood, part.at.columns.3) > Self.reach { continue }
+            } else {
+                // Walked back to, the phone starts a part again under a new name. The old one would stand twice.
+                for (other, holder) in drawn {
+                    guard let old = kept[other], simd_distance(old.at.columns.3, part.at.columns.3) < 0.05 else { continue }
+                    camera.scene.removeAnchor(holder)
+                    drawn[other] = nil
+                    kept[other] = nil
+                }
+            }
+            kept[name] = part
+            if let holder = drawn.removeValue(forKey: name) { camera.scene.removeAnchor(holder) }
+        }
+    }
+
+    private static func copied(_ anchor: ARMeshAnchor) -> Part? {
+        let mesh = anchor.geometry
+        let (corners, faces) = (mesh.vertices, mesh.faces)
+        guard corners.count > 0, faces.count > 0, faces.bytesPerIndex == 4, faces.indexCountPerPrimitive == 3 else { return nil }
+        var points = [SIMD3<Float>]()
+        points.reserveCapacity(corners.count)
+        let from = corners.buffer.contents().advanced(by: corners.offset)
+        for i in 0..<corners.count {
+            let c = from.advanced(by: i * corners.stride).assumingMemoryBound(to: (Float, Float, Float).self).pointee
+            points.append(SIMD3<Float>(c.0, c.1, c.2))
+        }
+        let joined = Array(UnsafeBufferPointer(start: faces.buffer.contents().assumingMemoryBound(to: UInt32.self), count: faces.count * 3))
+        var kinds = [UInt8](repeating: 0, count: (faces.count + 3) / 4 * 4)
+        if let said = mesh.classification {
+            let from = said.buffer.contents().advanced(by: said.offset)
+            for i in 0..<min(faces.count, said.count) {
+                kinds[i] = from.advanced(by: i * said.stride).assumingMemoryBound(to: UInt8.self).pointee
+            }
+        }
+        return Part(points: points, corners: joined, kinds: kinds, at: anchor.transform)
+    }
+
+    /// Colours a part the phone has stopped colouring.
+    private func draw(_ name: UUID) {
+        guard let part = kept[name], drawn[name] == nil else { return }
+        var shape = MeshDescriptor(name: "caught")
+        shape.positions = MeshBuffers.Positions(part.points)
+        shape.primitives = .triangles(part.corners)
+        guard let mesh = try? MeshResource.generate(from: [shape]) else { return }
+        let holder = AnchorEntity(world: part.at)
+        holder.addChild(ModelEntity(mesh: mesh, materials: [Self.caught]))
+        camera.scene.addAnchor(holder)
+        drawn[name] = holder
+    }
+
     @objc private func finished() {
-        let parts = (camera.session.currentFrame?.anchors ?? []).compactMap { $0 as? ARMeshAnchor }
+        let parts = Array(kept.values)
         guard !parts.isEmpty else {
             said.text = "Nothing's been caught yet. \(Self.walk)"
             return
@@ -442,34 +533,22 @@ class VenueShapeScreen: VenueScanScreen, ARSessionDelegate {
     /// "SHSHAPE1", then for each part: how many corners and how many triangles (UInt32 each), the corners in metres where
     /// they stand (Float32 x, y, z), each triangle's three corners (UInt32), and what each triangle is (a byte, ARKit's own
     /// numbers, 0 for not known) filled up to a multiple of four.
-    private static func written(_ parts: [ARMeshAnchor]) -> Data {
+    private static func written(_ parts: [Part]) -> Data {
         var out = Data("SHSHAPE1".utf8)
         for part in parts {
-            let mesh = part.geometry
-            let (corners, faces) = (mesh.vertices, mesh.faces)
-            guard corners.count > 0, faces.count > 0, faces.bytesPerIndex == 4, faces.indexCountPerPrimitive == 3 else { continue }
-            var counts: [UInt32] = [UInt32(corners.count), UInt32(faces.count)]
+            var counts: [UInt32] = [UInt32(part.points.count), UInt32(part.corners.count / 3)]
             out.append(Data(bytes: &counts, count: 8))
             var placed = [Float]()
-            placed.reserveCapacity(corners.count * 3)
-            let from = corners.buffer.contents().advanced(by: corners.offset)
-            for i in 0..<corners.count {
-                let c = from.advanced(by: i * corners.stride).assumingMemoryBound(to: (Float, Float, Float).self).pointee
-                let p = part.transform * simd_float4(c.0, c.1, c.2, 1)
+            placed.reserveCapacity(part.points.count * 3)
+            for c in part.points {
+                let p = part.at * simd_float4(c.x, c.y, c.z, 1)
                 placed.append(p.x)
                 placed.append(p.y)
                 placed.append(p.z)
             }
             placed.withUnsafeBufferPointer { out.append($0) }
-            out.append(Data(bytes: faces.buffer.contents(), count: faces.count * 12))
-            var kinds = [UInt8](repeating: 0, count: (faces.count + 3) / 4 * 4)
-            if let said = mesh.classification {
-                let from = said.buffer.contents().advanced(by: said.offset)
-                for i in 0..<min(faces.count, said.count) {
-                    kinds[i] = from.advanced(by: i * said.stride).assumingMemoryBound(to: UInt8.self).pointee
-                }
-            }
-            out.append(contentsOf: kinds)
+            part.corners.withUnsafeBufferPointer { out.append($0) }
+            out.append(contentsOf: part.kinds)
         }
         return out
     }
