@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.427.0',
+    date: '2026-12-28',
+    title: 'Many stock changes at once, from a list',
+    what: "Admin › Data has a new card, Stock changes from a list. Choose a sheet of decisions about products (combine this one into that one, take this one out, give these a label each, count these, move this to another department) and it shows every change before anything is made, and any row it can't do with the reason. One press makes them all. A product is matched by its number and its name together, so a row that no longer fits is left alone, and choosing the same sheet again only makes what's still to do.",
+    prs: [712],
+    adrs: [340],
+  },
+  {
     version: '1.426.0',
     date: '2026-12-28',
     title: 'One of the hidden games can be raced',
