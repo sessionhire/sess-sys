@@ -90,30 +90,8 @@ jobs:
         run: >-
           xcodebuild -workspace App.xcworkspace -scheme App -configuration Debug
           -sdk iphonesimulator -destination 'generic/platform=iOS Simulator'
-          -derivedDataPath "$RUNNER_TEMP/sim"
           CODE_SIGNING_ALLOWED=NO build
         working-directory: app/ios/App
-      # An app built with iOS 27's SDK is closed at once by the phone if it isn't put together the way iOS 27 wants (scenes),
-      # which no build shows: so it's opened on a simulated iPhone, and has to be still open a while later.
-      - name: Open it on a simulated iPhone
-        run: |
-          app="$RUNNER_TEMP/sim/Build/Products/Debug-iphonesimulator/App.app"
-          lipo -archs "$app/App"
-          phone=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[] | select(.key | contains("iOS-27")) | .value[] | select(.name | startswith("iPhone"))][0].udid')
-          xcrun simctl boot "$phone"
-          xcrun simctl bootstatus "$phone" -b
-          xcrun simctl install "$phone" "$app"
-          pid=$(xcrun simctl launch "$phone" com.sessionhire.app | awk '{print $NF}')
-          sleep 30
-          xcrun simctl io "$phone" screenshot "$RUNNER_TEMP/open.png"
-          ps -p "$pid"
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: iphone-app-open
-          path: ${{ runner.temp }}/open.png
-          if-no-files-found: ignore
-          retention-days: 14
       # The room scan (ADR 0337) uses parts of the iPhone the simulator hasn't got, so it's left out of the build above and
       # only a real phone's build shows it still compiles. RoomPlan is newer than the oldest iPhone the app runs on: linked
       # so that the app opens without it, or it would close at once on that phone.
@@ -137,3 +115,32 @@ jobs:
             otool -l "$binary" | grep -A2 'cmd LC_LOAD_DYLIB' | grep libswiftWebKit && { echo "$binary needs libswiftWebKit"; exit 1; }
           done
           echo "Nothing needs it"
+      # An app built with iOS 27's SDK is closed at once by the phone if it isn't put together the way iOS 27 wants (scenes),
+      # which no build shows: so it's opened on a simulated iPhone, and has to be still open a while later. Without the
+      # barcode scanner: Google's library has no build for an Apple silicon Mac's simulator, and iOS 27's takes no other.
+      # Last, as it takes the scanner out of the project.
+      - name: Build without the scanner, for the simulated iPhone
+        run: |
+          sed -i '' '/CapacitorMlkitBarcodeScanning/d' Podfile
+          pod install
+          xcodebuild -workspace App.xcworkspace -scheme App -configuration Debug \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/sim" \
+            ARCHS=arm64 CODE_SIGNING_ALLOWED=NO build
+        working-directory: app/ios/App
+      - name: Open it on a simulated iPhone
+        run: |
+          phone=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[] | select(.key | contains("iOS-27")) | .value[] | select(.name | startswith("iPhone"))][0].udid')
+          xcrun simctl boot "$phone"
+          xcrun simctl bootstatus "$phone" -b
+          xcrun simctl install "$phone" "$RUNNER_TEMP/sim/Build/Products/Debug-iphonesimulator/App.app"
+          pid=$(xcrun simctl launch "$phone" com.sessionhire.app | awk '{print $NF}')
+          sleep 30
+          xcrun simctl io "$phone" screenshot "$RUNNER_TEMP/open.png"
+          ps -p "$pid"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: iphone-app-open
+          path: ${{ runner.temp }}/open.png
+          if-no-files-found: ignore
+          retention-days: 14

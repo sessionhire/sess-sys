@@ -50,7 +50,7 @@ Apple's cloud signing keeps it at Apple, but wants an Admin key.
    later (its notice ITMS-90725). `scripts/pick-xcode.sh` picks the newest
    finished Xcode 27 there, never a beta or release candidate, for this
    workflow and for the pull request checks in `app.yml`. Those also open
-   the app on a simulated iPhone with iOS 27, which closes an app that
+   the app, less its barcode scanner, on a simulated iPhone with iOS 27, which closes an app that
    isn't put together its way, and check that nothing in it needs a library
    that older iPhones haven't got.
 
