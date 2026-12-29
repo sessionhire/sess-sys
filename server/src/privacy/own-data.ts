@@ -109,6 +109,9 @@ export const PERSON_PARTS: Readonly<Record<string, Part>> = {
   },
   // The first person to play a hidden game (ADR 0320), when it was them.
   firstToPlayAGame: { from: ['games_first.person_id'], read: `SELECT game, at FROM games_first WHERE person_id = $1` },
+  // Their best at the hidden games from their own page (ADR 0341), and whether they left the boards.
+  bestScoresFromYourPage: { from: ['person_game_scores.person_id'], read: `SELECT game, best, at FROM person_game_scores WHERE person_id = $1 ORDER BY game` },
+  leftTheGamesBoards: { from: ['people_off_board.person_id'], read: `SELECT at FROM people_off_board WHERE person_id = $1` },
   jobPhotos: {
     from: ['job_photos.added_by'],
     read: `SELECT p.name AS job, f.caption, f.tags, f.width, f.height, f.bytes, f.added_at AS "addedAt" FROM job_photos f JOIN projects p ON p.id = f.project_id WHERE f.added_by = $1 ORDER BY f.added_at, f.id`,

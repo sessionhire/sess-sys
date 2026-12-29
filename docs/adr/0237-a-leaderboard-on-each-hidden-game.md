@@ -8,6 +8,7 @@
   ([ADR 0227](0227-a-leaderboard-for-everyone-who-signs-in.md)).
 - **Changes:** ADR 0232's point 5, "kept on the device, and nowhere else": one number a game for each account now goes
   to the server.
+- **Since changed by:** [ADR 0341](0341-freelancers-on-the-games-boards.md): freelancers playing from their own page are on the board too.
 
 ## Context
 

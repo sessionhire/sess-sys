@@ -170,6 +170,8 @@ describe('download everything', () => {
       'packages',
       'payment_details',
       'people',
+      'people_off_board',
+      'person_game_scores',
       'person_merges',
       'phases',
       'places',

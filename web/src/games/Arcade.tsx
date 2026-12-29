@@ -7,7 +7,7 @@ import { createRunner, type Ended, type MakeGame, type Phase, type Runner } from
 import { GAMES_A } from './games-a.ts'
 import { GAMES_B } from './games-b.ts'
 import { GAMES_C } from './games-c.ts'
-import { tellPlayed } from './played.ts'
+import { askOwnPage, tellPlayed } from './played.ts'
 import { cameFrom } from './secrets.ts'
 import { bestOf, keepBest, keepSound, soundKept, useBest } from './store.ts'
 import './games.css'
@@ -33,9 +33,45 @@ function leave() {
  * for it, and what's sent is this device's best, so a best set with no signal gets there the next time a round ends
  * with some. It comes after the buttons, so Play again is where it was when the board arrives.
  */
-type BoardState = { status: 'asking' } | { status: 'here'; board: GameBoard } | { status: 'no-signal' }
+type BoardState = { status: 'asking' } | { status: 'here'; board: GameBoard } | { status: 'no-signal' } | { status: 'nobody' }
 
-function GameBoardList({ state }: { state: BoardState }) {
+/**
+ * A freelancer's way off the boards and back (ADR 0341), under the board itself: they have no You to do it on, and it
+ * is only said to someone who has found a game.
+ */
+function LeaveBoard({ board, onBoard }: { board: GameBoard; onBoard(b: GameBoard): void }) {
+  const [busy, setBusy] = useState(false)
+  const [problem, setProblem] = useState(false)
+  const change = async () => {
+    setBusy(true)
+    setProblem(false)
+    try {
+      const next = await askOwnPage<GameBoard>('board', { game: board.game, off: !board.off })
+      if (next) onBoard(next)
+      else setProblem(true)
+    } catch {
+      setProblem(true)
+    }
+    setBusy(false)
+  }
+  return (
+    <>
+      <p className="hint">
+        {board.off ? "You've left the leaderboards, so nobody sees your score. " : 'Everyone who plays sees this board. '}
+        <button type="button" className="link" onClick={() => void change()} disabled={busy} aria-busy={busy}>
+          {board.off ? 'Join them again' : 'Leave the leaderboards'}
+        </button>
+      </p>
+      {problem && (
+        <p className="alert" role="alert">
+          That didn't go through. Try again when you have signal.
+        </p>
+      )}
+    </>
+  )
+}
+
+function GameBoardList({ state, guest, onBoard }: { state: BoardState; guest: boolean; onBoard(b: GameBoard): void }) {
   if (state.status === 'here' && !state.board.on) return null
   return (
     <div className="game-board">
@@ -44,6 +80,8 @@ function GameBoardList({ state }: { state: BoardState }) {
         <p className="hint">Looking up the leaderboard…</p>
       ) : state.status === 'no-signal' ? (
         <p className="hint">The leaderboard needs signal. Your score is kept on this phone and goes up next time.</p>
+      ) : state.status === 'nobody' ? (
+        <p className="hint">We can't tell who's playing. To be on the leaderboard, open your own Session Hire page in this browser once, then play again.</p>
       ) : (
         <>
           {state.board.top.length === 0 ? (
@@ -63,7 +101,11 @@ function GameBoardList({ state }: { state: BoardState }) {
               )}
             </ol>
           )}
-          {state.board.off && <p className="hint">You've left the leaderboard, so your own score isn't shown on it.</p>}
+          {guest ? (
+            <LeaveBoard board={state.board} onBoard={onBoard} />
+          ) : (
+            state.board.off && <p className="hint">You've left the leaderboard, so your own score isn't shown on it.</p>
+          )}
         </>
       )}
     </div>
@@ -109,18 +151,18 @@ export default function Arcade({ info, fresh, guest }: { info: GameInfo; fresh: 
     }
   }, [info, weighed])
 
-  // A round ended: its score goes up, and the game's board comes back. Not for a guest, who has no account to be on it.
+  // A round ended: its score goes up, and the game's board comes back. A guest's goes by their own page (ADR 0341).
   const [board, setBoard] = useState<BoardState>({ status: 'asking' })
   useEffect(() => {
-    if (phase !== 'over' || !ended || guest) return
+    if (phase !== 'over' || !ended) return
     let live = true
     setBoard({ status: 'asking' })
-    ask<GameBoard>(
-      '/api/games/score',
-      { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ game: info.id, score: Math.max(ended.score, bestOf(info.id)) }) },
-      10_000
-    )
-      .then((b) => live && setBoard({ status: 'here', board: b }))
+    const score = { game: info.id, score: Math.max(ended.score, bestOf(info.id)) }
+    const sent = guest
+      ? askOwnPage<GameBoard>('score', score)
+      : ask<GameBoard>('/api/games/score', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(score) }, 10_000)
+    sent
+      .then((b) => live && setBoard(b ? { status: 'here', board: b } : { status: 'nobody' }))
       .catch(() => live && setBoard({ status: 'no-signal' }))
     return () => {
       live = false
@@ -247,7 +289,7 @@ export default function Arcade({ info, fresh, guest }: { info: GameInfo; fresh: 
                 </button>
               </div>
               {info.id === 'gig' && <a href="#play/gig/race">Race others at a table</a>}
-              {!guest && <GameBoardList state={board} />}
+              <GameBoardList state={board} guest={guest} onBoard={(b) => setBoard({ status: 'here', board: b })} />
             </section>
           </div>
         )}

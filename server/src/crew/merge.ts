@@ -64,7 +64,7 @@ const MOVED: readonly Place[] = [
 /** Every column that says a person, moved as it is or in a way of its own below. */
 export const PERSON_MOVED: readonly string[] = [
   ...MOVED.flatMap((p) => p.columns.map((c) => `${p.table}.${c}`)),
-  ...['offers', 'whatsapp_messages', 'calendar_guests', 'own_calendars', 'leave_allowances', 'purchase_votes', 'payment_details', 'identity_details'].map((t) => `${t}.person_id`),
+  ...['offers', 'whatsapp_messages', 'calendar_guests', 'own_calendars', 'leave_allowances', 'purchase_votes', 'payment_details', 'identity_details', 'person_game_scores', 'people_off_board'].map((t) => `${t}.person_id`),
   'debriefs.by_person',
   ...['link_devices', 'link_code_events', 'link_codes', 'link_lost', 'crew_sessions', 'crew_sign_in_codes'].map((t) => `${t}.person_id`),
 ]
@@ -141,6 +141,14 @@ export const mergeHandlers = {
       [into.id, ids]
     )
     await tx.query('DELETE FROM identity_details WHERE person_id = ANY($1::text[])', [ids])
+    // At the hidden games (ADR 0341) the one person has the best any of them had, and is off the boards if any of them left.
+    await tx.query(
+      `INSERT INTO person_game_scores (person_id, game, best, at) SELECT DISTINCT ON (game) $1, game, best, at FROM person_game_scores WHERE person_id = ANY($2::text[]) ORDER BY game, best DESC, at
+       ON CONFLICT (person_id, game) DO UPDATE SET best = EXCLUDED.best, at = EXCLUDED.at WHERE person_game_scores.best < EXCLUDED.best`,
+      [into.id, ids]
+    )
+    await tx.query('INSERT INTO people_off_board (person_id, at) SELECT $1, min(at) FROM people_off_board WHERE person_id = ANY($2::text[]) HAVING count(*) > 0 ON CONFLICT DO NOTHING', [into.id, ids])
+    for (const table of ['person_game_scores', 'people_off_board']) await tx.query(`DELETE FROM ${table} WHERE person_id = ANY($1::text[])`, [ids])
     const one = mergedPerson(into, from)
     await tx.query('DELETE FROM people WHERE id = ANY($1::text[])', [ids])
     await tx.query(

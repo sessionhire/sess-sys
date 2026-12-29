@@ -46,6 +46,21 @@ const MIGRATIONS: string[] = [
     at         timestamptz NOT NULL DEFAULT now()
   );
   `,
+  // Freelancers on the hidden games' boards (ADR 0341): a person's best at each game played from their own page, where
+  // there is no account, and who of them left the boards.
+  `
+  CREATE TABLE IF NOT EXISTS person_game_scores (
+    person_id  text NOT NULL,
+    game       text NOT NULL,
+    best       integer NOT NULL,
+    at         timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (person_id, game)
+  );
+  CREATE TABLE IF NOT EXISTS people_off_board (
+    person_id  text PRIMARY KEY,
+    at         timestamptz NOT NULL DEFAULT now()
+  );
+  `,
 ]
 
 export const TROPHIES: Module = { versionTable: 'achievements_schema_version', migrations: MIGRATIONS }

@@ -206,6 +206,8 @@ export function registerAchievements(app: FastifyInstance, db: Db, options: { si
     const body = offBody.safeParse(req.body)
     if (!body.success) return reply.code(400).send({ error: 'Say whether to leave the board.' })
     await db.query(`UPDATE users SET off_board = $2 WHERE id = $1`, [req.user.id, body.data.off || null])
+    // Left from a game on their own page (ADR 0341), they come back here too.
+    if (!body.data.off && req.reader?.personId) await db.query(`DELETE FROM people_off_board WHERE person_id = $1`, [req.reader.personId])
     return { off: body.data.off }
   })
 

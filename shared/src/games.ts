@@ -284,7 +284,7 @@ export interface FirstToPlay {
 export const FIRST_COUNTS: readonly Role[] = ['head', 'crew', 'freelancer']
 
 /**
- * A game's leaderboard (ADR 0237): the five best scores at it, each account's best once, and your own place. Shown on
+ * A game's leaderboard (ADR 0237): the five best scores at it, each person's best once, and your own place. Shown on
  * the card a round ends with and nowhere else. It follows the Crew leaderboard's two switches: a director's, for
  * everyone, and your own.
  */

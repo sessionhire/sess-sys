@@ -254,11 +254,56 @@ test("a round ends with the game's leaderboard, under buttons that stay where th
   await expect(again).toBeVisible()
   const board = page.locator('.game-board')
   await expect(board.getByRole('heading', { name: 'Leaderboard' })).toBeVisible()
-  await expect(board.locator('.rank-row')).toHaveCount(1)
-  await expect(board.locator('.rank-row')).toContainText('You')
-  expect(Number((await board.locator('.rank-count').innerText()).replace(/\D/g, ''))).toBeGreaterThanOrEqual(77)
+  const mine = board.locator('.rank-row[data-me]')
+  await expect(mine).toHaveCount(1)
+  await expect(mine).toContainText('You')
+  expect(Number((await mine.locator('.rank-count').innerText()).replace(/\D/g, ''))).toBeGreaterThanOrEqual(77)
   // The board is under the buttons, and the card fits the phone's width.
   expect((await board.boundingBox())!.y).toBeGreaterThan((await again.boundingBox())!.y)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+})
+
+test('a freelancer is on the leaderboard a round ends with, and can leave it there', async ({ browser, request }) => {
+  const run = Math.random().toString(36).replace(/[^a-z]/g, '').slice(0, 6).padEnd(6, 'x')
+  await push(request, `games-b-${run}`, [
+    ['messages.prompt', { on: false }],
+    ['person.upsert', { id: `orla-${run}`, name: `Orla${run} Daly`, kind: 'freelancer', email: `orla.${run}@example.com`, phone: '+353 87 555 0144', skills: ['lighting'], dayRateCents: 25000, notes: '' }],
+  ])
+  const { changes } = (await (await request.get('/api/sync/pull?after=0')).json()) as { changes: { entity: string; id: string; data: { linkToken: string } }[] }
+  const link = `/f/${changes.findLast((c) => c.entity === 'person' && c.id === `orla-${run}`)!.data.linkToken}`
+  const page = await (await browser.newContext({ viewport: phoneSize, hasTouch: true })).newPage()
+  await page.route('**/api/me', (route) => route.fulfill({ status: 401, json: { auth: 'google', error: 'Sign in first.' } }))
+  await page.route(/\/api\/sync\/(push|pull)/, (route) => route.fulfill({ status: 401, json: { error: 'Sign in first.' } }))
+  const round = async () => {
+    const again = page.getByRole('button', { name: 'Play again' })
+    await page.getByRole('button', { name: 'Start' }).click()
+    for (let i = 0; i < 200 && !(await again.isVisible()); i++) {
+      await page.keyboard.press('Space')
+      await page.waitForTimeout(250)
+    }
+    await expect(again).toBeVisible()
+  }
+  const board = page.locator('.game-board')
+  // A link someone passed on, in a browser that has never opened a page of theirs: nobody to put on it, and how to be.
+  await page.goto('/#play/focus')
+  await opened(page, 'Focus')
+  await page.evaluate(() => localStorage.setItem('sh.games.best', JSON.stringify({ focus: 99_000 })))
+  await round()
+  await expect(board).toContainText("We can't tell who's playing.")
+  // Their own page opened once, the same link is them, with the best this phone already had.
+  await page.goto(link)
+  await expect(page.getByRole('heading', { name: `Hi Orla${run}` })).toBeVisible()
+  await page.goto('/#play/focus')
+  await opened(page, 'Focus')
+  await round()
+  const mine = board.locator('.rank-row[data-me]')
+  await expect(mine).toContainText(`Orla${run} D.`)
+  await expect(mine).toContainText('99,000')
+  await board.getByRole('button', { name: 'Leave the leaderboards' }).click()
+  await expect(board).toContainText("You've left the leaderboards, so nobody sees your score.")
+  await expect(mine).toHaveCount(0)
+  await board.getByRole('button', { name: 'Join them again' }).click()
+  await expect(mine).toContainText('99,000')
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
 })
 
@@ -322,13 +367,13 @@ test('a freelancer’s own page hides every one of them, and Back returns to the
     await page.getByRole('button', { name: 'Back' }).click()
     await expect(page).toHaveURL(new RegExp(`${link}$`))
   }
-  // The round played above was the first by anyone who counts (ADR 0320), so Admin › Use names who. This server has no sign-in,
-  // so nobody else's round counts, and only another go at this test can have been there first.
+  // By the round played above someone who counts has been first (ADR 0320), so Admin › Use names who. This server has no sign-in,
+  // so only a freelancer's round counts, here or in another test on it.
   const { first } = (await (await request.get('/api/games/first')).json()) as { first: { name: string; role: string } | null }
-  expect(first).toMatchObject({ role: 'freelancer', name: expect.stringMatching(/^Niamh /) })
+  expect(first).toMatchObject({ role: 'freelancer', name: expect.stringMatching(/\S/) })
   const office = await (await browser.newContext({ viewport: phoneSize, deviceScaleFactor: 2 })).newPage()
   await office.goto('/#admin/use')
-  await expect(office.getByRole('region', { name: 'First to play a hidden game' })).toContainText(`${first!.name} (freelancer) played Follow spot`)
+  await expect(office.getByRole('region', { name: 'First to play a hidden game' })).toContainText(`${first!.name} (freelancer) played `)
   await office.context().close()
   // A part that folds still opens with a press, and the presses that found a game left it shut.
   const mine = page.locator('details#details')
