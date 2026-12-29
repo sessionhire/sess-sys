@@ -51,7 +51,7 @@ test('a device that is signed out sees only the way in, and keeps what it has wa
   await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible()
   await expect(page.getByText(bay)).toHaveCount(0)
   await expect(page.getByText('1 change made on this device is waiting')).toBeVisible()
-  await expect(page.getByRole('link', { name: 'Sign in with Google' })).toHaveAttribute('href', '/api/auth/google/start?next=%23stock%2Fplaces')
+  await expect(page.getByRole('link', { name: 'Sign in as staff with Google' })).toHaveAttribute('href', '/api/auth/google/start?next=%23stock%2Fplaces')
 
   // Once the device is let in again, the waiting change goes through.
   await page.unrouteAll()
@@ -67,7 +67,7 @@ test('says why a sign-in was refused, then tidies the address', async ({ page })
   await page.goto('/?signin=denied#crew')
   await expect(page.getByRole('alert')).toContainText("That Google account isn't set up for Session Hire")
   await expect(page).toHaveURL(/\/#crew$/)
-  await expect(page.getByRole('link', { name: 'Sign in with Google' })).toHaveAttribute('href', '/api/auth/google/start?next=%23crew')
+  await expect(page.getByRole('link', { name: 'Sign in as staff with Google' })).toHaveAttribute('href', '/api/auth/google/start?next=%23crew')
 })
 
 test('how we look after your details is one press from signing in, and from You', async ({ page }) => {

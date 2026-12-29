@@ -87,7 +87,7 @@ test('the app opens straight on a signed-in freelancer’s page, and says so whe
   says.reached = false
   await page.goto('/')
   await expect(page.getByText("You're still signed in")).toBeVisible()
-  await expect(page.getByRole('link', { name: 'Sign in with Google' })).toHaveCount(0)
+  await expect(page.getByRole('link', { name: 'Sign in as staff with Google' })).toHaveCount(0)
   says.reached = true
   await page.getByRole('button', { name: 'Try again' }).click()
   await expect(page).toHaveURL(/\/f\/me$/)

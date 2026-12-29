@@ -36,7 +36,9 @@ no password and nothing to fill in, and the link goes on working for anyone who 
    which codes wait until tomorrow. Six codes a day at most go to one person, a minute apart. Links are never touched by any of it.
    A form posted from another site is refused, so nobody can be signed in as someone else without knowing.
 7. **Behind a switch that starts off**: Admin › Company › Freelancers signing in. While it's on, "Lost your link?" leads to
-   signing in, and the app's own sign-in screen shows freelance crew the way.
+   signing in, and the app's own sign-in screen shows freelance crew the way. (Since 29 December 2026 that screen leads with
+   Open my page for someone signed in as crew, and the Google button says it is for staff. A signed-in freelancer had pressed
+   it, being the filled button at the top, and was stopped by Google's "Access blocked".)
 8. **Sign-ins and codes are secrets**, like staff's: not in Download everything or the backups. After a restore they sign in again.
 
 ## Design

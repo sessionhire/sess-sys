@@ -61,9 +61,15 @@ test("the app's own sign-in shows freelancers the way to theirs, or to their pag
   await page.route(/\/api\/sync\/(push|pull)/, (route) => route.fulfill({ status: 401, json: { error: 'Sign in first.' } }))
   await page.goto('/')
   await expect(page.getByRole('link', { name: 'Sign in as freelance crew' })).toHaveAttribute('href', '/signin')
+  const google = page.getByRole('link', { name: 'Sign in as staff with Google' })
+  await expect(google).toHaveClass(/primary/)
+  // Signed in already: their page comes first and is the filled button, and Google is a plain one under it.
   crew = 'in'
   await page.reload()
   await expect(page.getByRole('link', { name: 'Open my page' })).toHaveAttribute('href', '/f/me')
+  await expect(page.locator('.signin .button')).toHaveText(['Open my page', 'Sign in as staff with Google'])
+  await expect(page.getByRole('link', { name: 'Open my page' })).toHaveClass(/primary/)
+  await expect(google).not.toHaveClass(/primary/)
   crew = undefined
   await page.reload()
   await expect(page.getByRole('button', { name: /Google/ }).or(page.getByRole('link', { name: /Google/ }))).toBeVisible()
