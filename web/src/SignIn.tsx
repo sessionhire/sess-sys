@@ -21,6 +21,7 @@ export function SignIn() {
   const auth = useAuth()
   const passcode = auth.status === 'signed-out' && auth.passcode
   const crew = auth.status === 'signed-out' ? auth.crew : undefined
+  const crewIn = crew === 'in' || crew === 'was'
   const [pending, setPending] = useState(() => client.view().pendingCount)
   useEffect(() => client.subscribe((view) => setPending(view.pendingCount)), [])
   const own = ownPage()
@@ -36,7 +37,7 @@ export function SignIn() {
     }
   }, [])
   // In the phone app, a freelancer signed in on this phone goes straight to their page (ADR 0315).
-  if (inApp() && (crew === 'in' || crew === 'was')) return <OpeningCrewPage sure={crew === 'in'} online={online} />
+  if (inApp() && crewIn) return <OpeningCrewPage sure={crew === 'in'} online={online} />
 
   return (
     <div className="app signin">
@@ -63,11 +64,20 @@ export function SignIn() {
                 {PROBLEMS[signInProblem]}
               </p>
             )}
-            <p>Use your Session Hire Google account.</p>
+            {/* Signed in as freelance crew already: their page is the one thing to do next, so Google can't be pressed for it (ADR 0312). */}
+            {crewIn && (
+              <>
+                <p>You're signed in as freelance crew. Your offers, bookings and days off are on your own page.</p>
+                <a className="button primary" href="/f/me">
+                  Open my page
+                </a>
+              </>
+            )}
+            <p>{crewIn ? 'On the staff instead? Use your Session Hire Google account.' : 'Staff: use your Session Hire Google account.'}</p>
             {/* Back to where they were, or Home, which starts each role on its own view; not the office's Jobs (audit, 5 November 2026, finding 48). */}
             {/* In the phone app, Google opens in the phone's own browser and comes back to the app (ADR 0112). */}
             <a
-              className="button primary"
+              className={crewIn ? 'button' : 'button primary'}
               href={signInUrl(location.hash || '#home')}
               onClick={(e) => {
                 if (!inApp()) return
@@ -75,7 +85,7 @@ export function SignIn() {
                 void signInFromApp(location.hash || '#home')
               }}
             >
-              Sign in with Google
+              Sign in as staff with Google
             </a>
             {/* A freelancer who opened their link in the phone app has no account to sign in with: their page, kept by the phone, is one press away (ADR 0271). */}
             {own && !crew && (
@@ -87,11 +97,11 @@ export function SignIn() {
               </>
             )}
             {/* Freelancers have no account here: their own page, by a code to their email (ADR 0312), a page of the server's own. */}
-            {crew && (
+            {crew === 'on' && (
               <>
                 <p>Freelance crew have a page of their own, with their offers, bookings and days off.</p>
-                <a className="button" href={crew === 'on' ? '/signin' : '/f/me'}>
-                  {crew === 'on' ? 'Sign in as freelance crew' : 'Open my page'}
+                <a className="button" href="/signin">
+                  Sign in as freelance crew
                 </a>
               </>
             )}

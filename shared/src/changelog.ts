@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.427.1',
+    date: '2026-12-29',
+    title: "Freelancers aren't led to the staff sign-in",
+    what: "A freelancer who had signed in and came back to the app's front page saw a big Google button first, which is only for staff, and Google answered \"Access blocked\". Now a freelancer who is signed in sees Open my page first, and the Google button says Sign in as staff with Google for everyone.",
+    prs: [714],
+    adrs: [312],
+  },
+  {
     version: '1.427.0',
     date: '2026-12-28',
     title: 'Many stock changes at once, from a list',
