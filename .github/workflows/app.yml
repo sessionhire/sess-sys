@@ -7,9 +7,9 @@ name: Phone app
 on:
   push:
     branches: [main]
-    paths: ['app/**', 'web/src/native.ts', 'web/src/stock/NativeScanner.tsx', '.github/workflows/app.yml', 'package-lock.json']
+    paths: ['app/**', 'web/src/native.ts', 'web/src/stock/NativeScanner.tsx', '.github/workflows/app.yml', 'scripts/pick-xcode.sh', 'package-lock.json']
   pull_request:
-    paths: ['app/**', 'web/src/native.ts', 'web/src/stock/NativeScanner.tsx', '.github/workflows/app.yml', 'package-lock.json']
+    paths: ['app/**', 'web/src/native.ts', 'web/src/stock/NativeScanner.tsx', '.github/workflows/app.yml', 'scripts/pick-xcode.sh', 'package-lock.json']
   workflow_dispatch:
 
 # Reads the code, nothing more.
@@ -73,13 +73,16 @@ jobs:
 
   ios:
     name: iPhone app builds
-    runs-on: macos-15
+    runs-on: xcode-27
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
+      - name: Pick Xcode
+        run: scripts/pick-xcode.sh
       - run: npm ci
       - name: Copy the shell's settings and plugins in
         run: npx cap sync ios
@@ -102,3 +105,74 @@ jobs:
           otool -l "$app" | grep -B2 'RoomPlan.framework' | tee "$RUNNER_TEMP/linked"
           grep -q LC_LOAD_WEAK_DYLIB "$RUNNER_TEMP/linked"
         working-directory: app/ios/App
+      # Built with Xcode 27, some calls to the web view make the app need a library that only iOS 26 and later have, and it
+      # then closes at once on an older iPhone. Nothing in the app may need it.
+      - name: Still opens on an older iPhone
+        run: |
+          app="$RUNNER_TEMP/phone/Build/Products/Debug-iphoneos/App.app"
+          otool -l "$app/App" | grep -A4 LC_BUILD_VERSION
+          for binary in "$app/App" "$app"/Frameworks/*.framework; do
+            [ -d "$binary" ] && binary="$binary/$(basename "$binary" .framework)"
+            otool -l "$binary" | grep -A2 'cmd LC_LOAD_DYLIB' | grep libswiftWebKit && { echo "$binary needs libswiftWebKit"; exit 1; }
+          done
+          echo "Nothing needs it"
+
+  # An app built with iOS 27's SDK is closed at once by the phone if it isn't put together the way iOS 27 wants (scenes),
+  # which no build shows: so it's opened on a simulated iPhone, and has to be still open a while later. Without the barcode
+  # scanner: Google's library has no build for an Apple silicon Mac's simulator, and iOS 27's takes no other. On pull
+  # requests only, each step with a limit: a simulator that sticks mustn't hold up a deploy, which waits for main's checks.
+  ios-opens:
+    name: iPhone app opens
+    if: github.event_name != 'push'
+    runs-on: xcode-27
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Pick Xcode
+        run: scripts/pick-xcode.sh
+      - run: npm ci
+      - name: Copy the shell's settings and plugins in, without the scanner
+        run: |
+          npx cap copy ios
+          npx cap update ios
+          cd ios/App
+          sed -i '' '/CapacitorMlkitBarcodeScanning/d' Podfile
+          pod install
+        working-directory: app
+      - name: Build
+        run: >-
+          xcodebuild -quiet -workspace App.xcworkspace -scheme App -configuration Debug
+          -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/sim"
+          ARCHS=arm64 CODE_SIGNING_ALLOWED=NO build
+        working-directory: app/ios/App
+      # Not before the build is done: the two at once are too much for GitHub's Mac, and the build never ends.
+      - name: Start a simulated iPhone
+        timeout-minutes: 10
+        run: |
+          phone=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[] | select(.key | contains("iOS-27")) | .value[] | select(.name | startswith("iPhone 17"))][0].udid')
+          echo "phone=$phone" | tee -a "$GITHUB_ENV"
+          xcrun simctl bootstatus "$phone" -b
+      - name: Install the app
+        timeout-minutes: 8
+        run: xcrun simctl install "$phone" "$RUNNER_TEMP/sim/Build/Products/Debug-iphonesimulator/App.app"
+      - name: Open it
+        timeout-minutes: 8
+        run: |
+          xcrun simctl launch "$phone" com.sessionhire.app | tee "$RUNNER_TEMP/launched"
+          sleep 30
+          ps -p "$(awk '{print $NF}' "$RUNNER_TEMP/launched")"
+      - name: Picture of it
+        if: always()
+        timeout-minutes: 4
+        run: xcrun simctl io "$phone" screenshot "$RUNNER_TEMP/open.png"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: iphone-app-open
+          path: ${{ runner.temp }}/open.png
+          if-no-files-found: ignore
+          retention-days: 14
