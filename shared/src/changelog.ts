@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.428.0',
+    date: '2026-12-29',
+    title: "Freelancers are on the hidden games' leaderboards",
+    what: "When a hidden game ends, freelancers now see its leaderboard and are on it, with staff, by first name and initial. A score they already had goes up the next time they finish a round of that game on the same phone. They can leave the leaderboards from the same place. Until now only people signed in to the app were on them.",
+    prs: [0],
+    adrs: [341, 237],
+  },
+  {
     version: '1.427.1',
     date: '2026-12-29',
     title: "Freelancers aren't led to the staff sign-in",

@@ -200,6 +200,60 @@ describe("the hidden games' boards (ADR 0237)", () => {
   })
 })
 
+describe("freelancers on the games' boards (ADR 0341)", () => {
+  it('puts a score from their own page on the same board as staff, once a person, and lets them leave and come back', async () => {
+    const { app, db } = await server()
+    const colly = await staff(app, db, 'Colly Hewson', WINDOWS, 'office-c0ffee')
+    const aoife = await staff(app, db, 'Aoife Byrne', IPHONE, 'phone-a1b2c3')
+    const add = async (id: string, name: string, kind: 'staff' | 'freelancer', email: string) => {
+      expect((await colly.send('person.upsert', { id, name, kind, email, ...PERSON })).status).toBe('applied')
+      return (await db.query<{ link_token: string }>('SELECT link_token FROM people WHERE id = $1', [id])).rows[0]!.link_token
+    }
+    const dara = await add('dara', 'Dara Kelly', 'freelancer', 'dara@example.com')
+    const eoin = await add('eoin', 'Eoin Walsh', 'staff', 'eoin@example.com')
+    const page = (token: string, what: 'score' | 'board', payload: object, cookies: Record<string, string> = {}) => app.inject({ method: 'POST', url: `/f/${token}/${what}`, cookies, payload })
+    const names = (b: GameBoard) => b.top.map((r) => [r.name, r.count, r.me])
+    const collys = async (score = 0): Promise<GameBoard> => (await app.inject({ method: 'POST', url: '/api/games/score', cookies: colly.cookies, payload: { game: 'van', score } })).json()
+
+    await collys(2115)
+    expect(names((await page(dara, 'score', { game: 'van', score: 3010 })).json())).toEqual([['Dara K.', 3010, true], ['Colly H.', 2115, false]])
+    expect(names((await page(dara, 'score', { game: 'van', score: 12 })).json())[0]).toEqual(['Dara K.', 3010, true])
+    expect(names(await collys())).toEqual([['Dara K.', 3010, false], ['Colly H.', 2115, true]])
+
+    // Not a link, not a game, not a score; and staff play with their account.
+    expect((await page('not-a-link-at-all-x', 'score', { game: 'van', score: 5 })).statusCode).toBe(404)
+    expect((await page(eoin, 'score', { game: 'van', score: 5 })).statusCode).toBe(401)
+    expect((await page(dara, 'score', { game: 'pong', score: 5 })).statusCode).toBe(400)
+    expect((await page(dara, 'score', { game: 'van', score: 10_000_000 })).statusCode).toBe(400)
+    // The office playing from a freelancer's page, signed in on that device, is the office.
+    expect(names((await page(dara, 'score', { game: 'focus', score: 70 }, aoife.cookies)).json())).toEqual([['Aoife B.', 70, true]])
+
+    // Off the boards, they see everyone else, nobody sees them, and their best waits for them.
+    expect((await page(dara, 'board', { game: 'van', off: true })).json()).toMatchObject({ off: true, on: true, top: [{ name: 'Colly H.', me: false }] })
+    expect(names(await collys())).toEqual([['Colly H.', 2115, true]])
+    expect((await page(dara, 'score', { game: 'van', score: 3500 })).json()).toMatchObject({ off: true, top: [{ name: 'Colly H.' }] })
+    expect((await page(dara, 'board', { game: 'van', off: false })).json()).toMatchObject({ off: false, top: [{ name: 'Dara K.', count: 3500, me: true }, { name: 'Colly H.' }] })
+
+    // Someone with an account as well is one person: their best of the two, once, and leaving with either leaves with both.
+    const { rows } = await db.query<{ email: string }>('SELECT email FROM users WHERE id = $1', [aoife.id])
+    const link = await add('aoife', 'Aoife Byrne', 'freelancer', rows[0]!.email)
+    await app.inject({ method: 'POST', url: '/api/games/score', cookies: aoife.cookies, payload: { game: 'van', score: 900 } })
+    expect(names((await page(link, 'score', { game: 'van', score: 1000 })).json())).toEqual([['Dara K.', 3500, false], ['Colly H.', 2115, false], ['Aoife B.', 1000, true]])
+    await page(link, 'board', { game: 'van', off: true })
+    expect(names(await collys()).map(([n]) => n)).toEqual(['Dara K.', 'Colly H.'])
+    await app.inject({ method: 'POST', url: '/api/achievements/board/me', cookies: aoife.cookies, payload: { off: false } })
+    // While nobody has a role the app doesn't say who an account is on Crew, so the page brings them back.
+    await page(link, 'board', { game: 'van', off: false })
+    expect(names(await collys()).map(([n]) => n)).toEqual(['Dara K.', 'Colly H.', 'Aoife B.'])
+
+    // Archived, they're off it; and none of it counted as a page opened.
+    expect((await colly.send('person.archive', { id: 'dara', archived: true })).status).toBe('applied')
+    expect(names(await collys()).map(([n]) => n)).toEqual(['Colly H.', 'Aoife B.'])
+    expect((await page(dara, 'score', { game: 'van', score: 9 })).statusCode).toBe(404)
+    expect((await db.query(`SELECT 1 FROM use_screens WHERE screen ~ '(score|board)$'`)).rows).toEqual([])
+  })
+})
+
 describe('the first to play a hidden game (ADR 0320)', () => {
   const link = async (db: Db, id: string) => (await db.query<{ link_token: string }>('SELECT link_token FROM people WHERE id = $1', [id])).rows[0]!.link_token
 

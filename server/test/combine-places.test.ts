@@ -110,6 +110,12 @@ describe('combining two people', () => {
     // A task the app works out for each person is hers now, dismissed or planned as it was.
     expect(await latest<Task>(db, 'task', 'cert.aoife.safe-pass.2031-01-01')).toMatchObject({ dismissedAt: AT, dismissedBy: 'aoife' })
     expect(await latest<Task>(db, 'task', 'debrief.gala.aoife')).toMatchObject({ planOn: DAY })
+    // The best either had at each game, and off the boards, as one of them had left.
+    expect((await db.query('SELECT person_id, game, best FROM person_game_scores ORDER BY game')).rows).toEqual([
+      { person_id: 'aoife', game: 'focus', best: 40 },
+      { person_id: 'aoife', game: 'van', best: 3010 },
+    ])
+    expect((await db.query('SELECT person_id FROM people_off_board')).rows).toEqual([{ person_id: 'aoife' }])
     // One guest a day: her own answer stands.
     const { rows: guests } = await db.query('SELECT day_id, person_id, offer_id, response FROM calendar_guests ORDER BY day_id')
     expect(guests).toEqual([

@@ -76,6 +76,9 @@ export const GONE: readonly Gone[] = [
   // Their own calendar's address and their busy times (ADR 0044): about their life, not their work, so they go at once,
   // and the server stops reading it.
   { table: 'own_calendars', entity: 'ownCalendar' },
+  // Their best scores at the hidden games, and whether they left the boards (ADR 0341).
+  { table: 'person_game_scores' },
+  { table: 'people_off_board' },
   // Claude's to-do lists (ADR 0097), which devices never see: what Claude wrote can name anyone from a job's notes, so
   // every list goes. The next one is written the next weekday morning, or when someone asks.
   { table: 'assistant_lists', theirs: '$1::text IS NOT NULL' },

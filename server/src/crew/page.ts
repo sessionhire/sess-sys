@@ -789,11 +789,14 @@ const held = (game: GameId) => ` data-egg-hold="${game}"`
  * marked as the app marks its own (web/src/games/secrets.ts), by five presses within two and a half seconds or a hold of a
  * second and a half. It opens in the app, which plays it without a sign-in. The press that opens one doesn't also open or
  * shut the part it's on, and nothing on the page says so.
- * It leaves this page's address in the tab, for the game to say to it that a round was played (ADR 0320).
+ * It leaves this page's address in the tab, for the game to say to it that a round was played (ADR 0320), and on the
+ * device the first time the page is opened, so a game opened there later by a link someone passed on knows whose phone
+ * it is, for the board a round ends with (ADR 0341).
  * Named by its hash in the page's policy (app.ts), so it is kept exactly as it is here.
  */
 export const EGG_SCRIPT = `
     (function () {
+      try { if (!localStorage.getItem('sh.games.page')) localStorage.setItem('sh.games.page', location.pathname.split('/').slice(0, 3).join('/')) } catch (e) {}
       var on = function (what, fn) { document.addEventListener(what, fn, true) }
       var marked = function (e, how) { return e.target.closest ? e.target.closest('[data-egg-' + how + ']') : null }
       var play = function (el, how) {

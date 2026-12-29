@@ -11,7 +11,7 @@ import { servicesNow, type PrivacyFacts } from './services.ts'
  */
 
 /** The day these words last changed: server/test/privacy.test.ts asks for it to be moved on whenever they do. */
-export const PRIVACY_CHANGED = '2026-12-27'
+export const PRIVACY_CHANGED = '2026-12-29'
 
 const TITLE = 'How we look after your details'
 
@@ -66,7 +66,7 @@ ${part(
   'What we keep',
   list([
     `<b>If you apply to join our crew:</b> your name, email, mobile, what you do, your day rate, whether you're a sole trader or have a company, where you're based, what you tell us about your experience and, if you give them, your ${numbers}.`,
-    `<b>If you're on our crew list:</b> the same and, once you or we have added them, your photo, home address, who to ring in an emergency, what you can't eat, passport number and date of birth, and documents such as certificates. If you sign in to your page with a code, the phones and computers you signed in on. Then the work we offer you and your answers, the days you're booked and can't work, your hours on site, your timesheets, what you write to us about a job, the messages the app sends you, and our own notes on working with you.`,
+    `<b>If you're on our crew list:</b> the same and, once you or we have added them, your photo, home address, who to ring in an emergency, what you can't eat, passport number and date of birth, and documents such as certificates. If you sign in to your page with a code, the phones and computers you signed in on. Then the work we offer you and your answers, the days you're booked and can't work, your hours on site, your timesheets, what you write to us about a job, the messages the app sends you, and our own notes on working with you. If you play any of the app's games, your best scores, which the others who play see beside your first name and the first letter of your family name; you can leave that board where you see it.`,
     "<b>If you share your own calendar with us:</b> when you're busy, never what you're doing.",
     `<b>If you sign in to our app:</b> your name, email, picture and account number from your Google account and nothing else from it, the phones and computers you signed in on, your leave, and each change you make, with your name on it.${
       f.screens ? ' We record which kinds of screen you open, to see what gets used; only our directors can see whose they were.' : ''

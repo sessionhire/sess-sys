@@ -52,6 +52,8 @@
 .game-board { display: grid; gap: var(--ds-space-2); padding-block-start: var(--ds-space-3); border-block-start: 1px solid var(--line); }
 .game-board h3 { margin: 0; }
 .game-board .rank-row { padding-inline: var(--ds-space-2); }
+/* Leaving the boards is rare, so it's words in the line, as a button in a sentence is in the app: a thumb's height to hit. */
+.game-board .hint button.link { min-height: 44px; padding: 0 var(--ds-space-1); border-color: transparent; background: transparent; color: var(--on-line); text-decoration: underline; text-underline-offset: 2px; }
 
 /*
  * A table (ADR 0339, Race.tsx): its code read across a room, who's at it, and a race's places. The same card as a
