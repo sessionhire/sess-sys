@@ -32,7 +32,7 @@ export const CHANGELOG: readonly Release[] = [
     date: '2026-12-30',
     title: "Rigging points, sockets and doors come off a venue's drawing in one press",
     what: "When a venue's drawing has a layer named for rigging points, power or doors, its 3D plan now has a button for it under Marked on it, such as Add 14 rigging points from RIGGING POINTS. Nothing is marked until you press. A press puts one mark on each symbol on that layer, named R1, R2 and so on in the order you would count them, and Undo takes them all off again. The drawing only says where they are, so a rigging point comes in with its load limit and height not known, a socket with no supply and a door with no size, for you to type in as you learn them. Adding the drawing says which of its layers can be used this way. A layer with more than 100 symbols on it, or one that is the lighting rig or the labels, is left alone.",
-    prs: [0],
+    prs: [717],
     adrs: [325],
   },
   {
