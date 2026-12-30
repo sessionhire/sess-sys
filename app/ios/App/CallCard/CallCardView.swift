@@ -21,6 +21,8 @@ struct CallCardWords {
 /// greys, which it keeps readable over any wallpaper; the time is what's read from a bag strap away.
 struct CallCardView: View {
     var words: CallCardWords
+    /// Off for the picture: a Mac draws a link as a sign that it can't.
+    var pressable = true
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -50,18 +52,15 @@ struct CallCardView: View {
                         Text(words.note).font(.subheadline).lineLimit(2)
                     }
                 }
+                // The time has the room first: it shrinks only when the line is really too long, not to make space beside it.
+                .layoutPriority(1)
                 Spacer(minLength: 0)
                 if let directions = words.directions {
-                    Link(destination: directions) {
-                        Text("Directions")
-                            .font(.subheadline.weight(.semibold))
-                            .lineLimit(1)
-                            .fixedSize()
-                            .padding(.horizontal, 16)
-                            .frame(minHeight: 44)
-                            .background(.quaternary, in: Capsule())
+                    if pressable {
+                        Link(destination: directions) { directionsLabel }.foregroundStyle(.primary)
+                    } else {
+                        directionsLabel
                     }
-                    .foregroundStyle(.primary)
                 }
             }
             if words.stale {
@@ -78,5 +77,15 @@ struct CallCardView: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(16)
+    }
+
+    private var directionsLabel: some View {
+        Text("Directions")
+            .font(.subheadline.weight(.semibold))
+            .lineLimit(1)
+            .fixedSize()
+            .padding(.horizontal, 16)
+            .frame(minHeight: 44)
+            .background(.quaternary, in: Capsule())
     }
 }

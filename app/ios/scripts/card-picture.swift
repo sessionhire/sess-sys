@@ -22,7 +22,7 @@ private struct Sheet: View {
     var body: some View {
         VStack(spacing: 16) {
             ForEach(0..<cards.count, id: \.self) { i in
-                CallCardView(words: cards[i])
+                CallCardView(words: cards[i], pressable: false)
                     .frame(width: 370)
                     .background(scheme == .dark ? Color(white: 0.13) : Color(white: 0.96), in: RoundedRectangle(cornerRadius: 24))
             }
