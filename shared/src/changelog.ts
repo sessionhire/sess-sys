@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.436.0',
+    date: '2026-12-31',
+    title: 'No money missed between the quote, the kit and the margin',
+    what: "Six fixes from the audit of 22 December. A hire on a quote now reaches kit the job already has: the Kit tab says what the quote subhires that the list doesn't, with one button, Mark as subhired, so the job stops reading short and nothing is typed twice. Margin by job has a Sub-hire column and takes what you agreed with suppliers off what's left, and says when an order line has no price yet. Buy or hire counts every hire again, not only the ones with an agreed price. On an order to a supplier, each price sits beside its own product. Before a quote goes, it now questions a venue more than 450 km away by the map and a delivery that costs more than the rest of the quote. Admin, Company, Delivery and collection works your prices through as you type them, at 20, 200 and 400 km. And a quote only says it goes with your terms and how to pay when you have set them: until then the Send section says what's missing, and the client's page no longer asks them to accept terms that aren't there.",
+    prs: [724],
+    adrs: [348],
+  },
+  {
     version: '1.435.0',
     date: '2026-12-30',
     title: "What the seats hear from a job's line arrays",

@@ -67,7 +67,8 @@ export interface AcceptPage {
 
 const ERRORS = {
   name: 'Type your full name, as you would sign it.',
-  agree: 'Tick the box to say you accept the quote and its terms.',
+  agree: 'Tick the box to say you accept the quote.',
+  agreeTerms: 'Tick the box to say you accept the quote and its terms.',
   askName: 'Type your name, so we know who asked.',
   askNote: 'Say what you would like changed.',
   gone: '',
@@ -165,6 +166,8 @@ function form(d: AcceptPage): string {
   const s = d.sheet
   const client = s.job.client?.name
   const wrong = d.wrong === 'name' || d.wrong === 'agree' ? d.wrong : undefined
+  // Its terms are only named when there are some to read on this page (audit of 22 December 2026, finding 9).
+  const hasTerms = !!s.quoting.terms.trim()
   return `<section class="accept" aria-labelledby="accept-head"><h2 id="accept-head">Accept this quote</h2>
 <form method="post" action="${h(d.base)}">
   <div class="field"><label for="name">Your full name</label>
@@ -174,8 +177,8 @@ function form(d: AcceptPage): string {
     <input id="ref" name="ref" autocomplete="off" maxlength="${ACCEPT_REF_LENGTH}" value="${h(d.typed?.ref ?? '')}" aria-describedby="ref-hint">
     <small id="ref-hint" class="small">If your accounts need one on the invoice.</small></div>
   <label class="agree"><input type="checkbox" name="agree" value="yes" required${d.typed?.agreed ? ' checked' : ''}${wrong === 'agree' ? invalid('agree-error') : ''}>
-    <span>I accept this quote, ${money(s.totals.gross)} including VAT, and its terms${client ? `, for ${h(client)}` : ''}.</span></label>
-  ${wrong === 'agree' ? fieldError('agree-error', ERRORS.agree) : ''}
+    <span>I accept this quote, ${money(s.totals.gross)} including VAT${hasTerms ? ', and its terms' : ''}${client ? `, for ${h(client)}` : ''}.</span></label>
+  ${wrong === 'agree' ? fieldError('agree-error', hasTerms ? ERRORS.agreeTerms : ERRORS.agree) : ''}
   <button class="yes">Accept the quote</button>
 </form>
 <p class="small">We're told straight away. To change anything first, ask for changes below.</p></section>`

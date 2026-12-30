@@ -1,3 +1,4 @@
+import type { SubhireOrder, SubhireOrderCost } from '../subhire.ts'
 import { billingOf, billingSettled, quoteStanding, type Billing, type JobBilling, type UnbilledWhy } from '../billing.ts'
 import type { DamageCharge, DamageStatement } from '../damage.ts'
 import type { CommandArgs, Mutation } from '../commands.ts'
@@ -117,7 +118,14 @@ export interface JobMoney {
   costs: number
   /** Freelancers booked on it whose timesheets aren't approved yet, at their booked days and rate. */
   toCome: number
-  /** What's left of the quote once freelancers are paid: quoted less costs and those to come. Null with no quote. */
+  /**
+   * What we agreed to pay suppliers for kit hired in for it (ADR 0254; audit of 22 December 2026, finding 14): every priced
+   * line of its orders that aren't cancelled. A job that lost money on hiring in showed a good margin without it.
+   */
+  hires: number
+  /** Lines on those orders with no price agreed yet, which the margin can't count. */
+  hiresUnpriced: number
+  /** What's left of the quote once freelancers and suppliers are paid: quoted less costs, those to come and hires. Null with no quote. */
   margin: number | null
   /**
    * Why the quote that counts is set aside, so it counts nowhere: not quoted, owed or in the margin. The job is cancelled or
@@ -234,7 +242,7 @@ export interface MoneyView {
 type Tables = { [E in keyof QuoteEntities]: Record<string, QuoteEntities[E]> }
 
 export function moneyView(
-  entities: Partial<Tables>,
+  entities: Partial<Tables> & { subhireOrder?: Record<string, SubhireOrder>; subhireOrderCost?: Record<string, SubhireOrderCost> },
   outbox: readonly (Mutation & { appliedSeq?: number })[],
   cursor: number,
   jobs: JobsView,
@@ -623,7 +631,23 @@ export function moneyView(
   const approved = timesheets.approved.map(costOf)
   const lastDay = (r: TimesheetRow) => [...(r.timesheet?.days ?? r.offer.days)].sort().at(-1) ?? r.call.end
 
-  // Each job's margin: the quote that counts, less what freelancers are paid and are still to be.
+  // What each job's orders to suppliers come to (ADR 0254), from the prices this device was sent: an order that stands, a
+  // line still on it. As the server has them; a price typed a moment ago counts once it's saved.
+  const hired = new Map<string, { cents: number; unpriced: number }>()
+  const orderCosts = entities.subhireOrderCost ?? {}
+  for (const o of Object.values(entities.subhireOrder ?? {})) {
+    if (!o.projectId || o.status === 'cancelled') continue
+    const h = hired.get(o.projectId) ?? { cents: 0, unpriced: 0 }
+    const prices = new Map((orderCosts[o.id]?.lines ?? []).map((l) => [l.modelId, l.cents]))
+    for (const l of o.lines) {
+      const cents = prices.get(l.modelId)
+      if (typeof cents === 'number') h.cents += cents
+      else h.unpriced++
+    }
+    hired.set(o.projectId, h)
+  }
+
+  // Each job's margin: the quote that counts, less what freelancers are paid and are still to be, and what suppliers are.
   const jobMoney = new Map<string, JobMoney>()
   const people = new Map(crew.people.map((p) => [p.id, p]))
   for (const job of jobs.jobs) {
@@ -638,13 +662,15 @@ export function moneyView(
           toCome += (row?.timesheet ? row.total : timesheetTotal({ days: o.days, dayRateCents: o.dayRateCents, extras: [] })).total
       }
     }
-    if (!current && !costs && !toCome && !byJob.has(job.id)) continue
+    const hires = hired.get(job.id)?.cents ?? 0
+    const hiresUnpriced = hired.get(job.id)?.unpriced ?? 0
+    if (!current && !costs && !toCome && !hires && !byJob.has(job.id)) continue
     // A stopped job's quote counts nowhere until it's invoiced, here as in the months and who owes (finding 30), and nor does
     // one there's nothing to charge for (ADR 0306).
     const setAside = !current || current.invoicedOn ? undefined : STOPPED.includes(job.status) ? 'stopped' : billings.get(job.id)?.how === 'nothing' ? 'nothing' : undefined
     const counts = !!current && current.status !== 'declined' && !setAside
     const quoted = counts ? current.totals.net : 0
-    jobMoney.set(job.id, { job, current, quoted, costs, toCome, margin: counts ? quoted - costs - toCome : null, setAside })
+    jobMoney.set(job.id, { job, current, quoted, costs, toCome, hires, hiresUnpriced, margin: counts ? quoted - costs - toCome - hires : null, setAside })
   }
   const jobList = [...jobMoney.values()].sort((a, b) => (a.job.span?.start ?? '9999').localeCompare(b.job.span?.start ?? '9999') || a.job.name.localeCompare(b.job.name))
 
@@ -936,7 +962,7 @@ export function marginsByMonth(jobs: readonly JobMoney[], today: string): { key:
   const now = moneyMonth(today).key
   const months = new Map<string, { key: string; label: string; jobs: JobMoney[] }>()
   for (const j of jobs) {
-    if (!j.current && j.costs <= 0) continue
+    if (!j.current && j.costs <= 0 && j.hires <= 0) continue
     const month = moneyMonth(j.job.span?.start ?? today)
     let m = months.get(month.key)
     if (!m) months.set(month.key, (m = { ...month, jobs: [] }))

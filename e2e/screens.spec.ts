@@ -364,7 +364,7 @@ test("Money's By month and Margin by job read on a phone, every figure under its
   // which it is, with nothing to scroll sideways in the page or in the card; and a desk keeps the table with its heads.
   const tables = {
     'By month': ['Quoted', 'Confirmed', 'Invoiced', 'Freelancers', 'Lost'],
-    'Margin by job': ['Quoted', 'Freelancers', 'After freelancers'],
+    'Margin by job': ['Quoted', 'Freelancers', 'Sub-hire', "What's left"],
   }
   // Each on its own part of Money (review of 11 November 2026, finding 20).
   const at: Record<string, string> = { 'By month': '/#jobs/money', 'Margin by job': '/#jobs/money/margins' }

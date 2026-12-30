@@ -1,4 +1,4 @@
-import { euroText, money, parseEuro, type MoneyView } from '@sh/shared'
+import { DELIVERY_EXAMPLE_KM, euroText, money, parseEuro, vanTripsCents, type MoneyView } from '@sh/shared'
 import type { FormEvent } from 'react'
 import { Refusal, useAct } from './act.tsx'
 import { useBoxes } from './boxes.ts'
@@ -59,6 +59,19 @@ export function DeliveryCard({ money: m }: { money: MoneyView }) {
       : b == null
         ? `Now: every km at ${money(r!)}.`
         : `Now: ${money(b)} a trip for up to ${k ?? 0} km, then ${r == null ? 'no price set for each km after, so a longer delivery is not charged until it is' : `${money(r)} a km`}.`
+  // What the prices as typed come to (audit of 22 December 2026, finding 10): €10 a km where €1 was meant reads as a sum
+  // nobody would charge. Worked from the boxes, so it's seen before Save.
+  const asTyped = (() => {
+    const base = cents(typed.base, '', 10_000_00)
+    const rate = cents(typed.rate, '', 100_00)
+    const km = typed.km.trim() ? Number(typed.km.trim()) : null
+    if ('reason' in base || 'reason' in rate || (km !== null && !Number.isFinite(km))) return []
+    const price = { baseCents: base.cents, baseKm: base.cents === null ? null : km, centsPerKm: rate.cents }
+    return DELIVERY_EXAMPLE_KM.flatMap((d) => {
+      const c = vanTripsCents(price, d)
+      return c === null ? [] : [`${d} km away, ${money(c)}`]
+    })
+  })()
   return (
     <section className="card office" aria-labelledby="delivery-title">
       <h2 id="delivery-title">Delivery and collection</h2>
@@ -89,6 +102,11 @@ export function DeliveryCard({ money: m }: { money: MoneyView }) {
         <small id="delivery-now" className="wide">
           Before VAT, and each for one trip: a delivery or a collection only is one trip, delivery and collection is two. Within the km it covers, the set amount is the Dublin flat fee. With no set amount, every km is charged at the price a km. {now}
         </small>
+        {asTyped.length > 0 && (
+          <p className="hint wide delivery-example" role="status">
+            At these prices, delivery and collection before VAT comes to: {asTyped.join('; ')}.
+          </p>
+        )}
         <div className="actions wide">
           <button type="submit" className="primary">
             Save

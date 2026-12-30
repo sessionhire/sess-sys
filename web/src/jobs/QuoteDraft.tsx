@@ -28,6 +28,7 @@ import {
   moveLine,
   inRacks,
   lineCents,
+  farAway,
   needsPrice,
   MAX_LINES,
   MOST_PACKAGE_ITEMS,
@@ -667,6 +668,33 @@ export function Draft({ q, view, job, onPrint }: { q: QuoteView; view: View; job
     beforeItGoes.push({ key: 'travel', words: "No crew travel: venue not on the map", look: () => openLine(TRAVEL_ROW) })
   if (delivery.shown && delivery.none) beforeItGoes.push({ key: 'delivery', words: `No delivery line: ${delivery.none.replace(/:.*$/, '').replace(/, so .*$/, '').replace(/^\w/, (c) => c.toLowerCase())}`, look: () => openLine(DELIVERY_ROW) })
   if (job.span && job.span.start < today) beforeItGoes.push({ key: 'past', words: `First day, ${dayLabel(job.span.start)}, has passed` })
+  // A price or a pin that looks wrong is questioned before it goes (audit of 22 December 2026, finding 10): a Dublin venue
+  // pinned in London put 559 km and €11,180 of delivery on a quote, and nothing said so.
+  const farKm = [delivery.line ? delivery.km : null, extras.travel.km].find(farAway)
+  if (typeof farKm === 'number')
+    beforeItGoes.push({ key: 'far', words: `${farKm.toLocaleString('en-IE')} km away by the map: check ${delivery.to === 'address' && delivery.line ? 'the delivery address' : "the venue's pin"}`, look: () => openLine(delivery.line && farAway(delivery.km) ? DELIVERY_ROW : TRAVEL_ROW) })
+  const deliveryCents = delivery.line ? lineCents(delivery.line) : 0
+  const restCents = totals.subtotal - deliveryCents
+  if (delivery.line && deliveryCents > restCents)
+    beforeItGoes.push({ key: 'dear', words: `Delivery, ${money(deliveryCents)}, is more than everything else on the quote (${money(restCents)})`, look: () => openLine(DELIVERY_ROW) })
+  // What the client is told they accept, and how they pay (finding 9): said at Send while there's none to print. Not one of
+  // the things to check first, which stop each send: it's the same for every quote until Admin has them.
+  const noTerms = !m.quoting.terms.trim()
+  const noBank = !m.quoting.bank.trim()
+  const without = noTerms && noBank ? 'No terms or bank details are set yet' : noTerms ? 'No terms are set yet' : noBank ? 'No bank details are set yet' : ''
+  const withoutWhat = noTerms && noBank ? 'terms to accept or a way to pay' : noTerms ? 'terms to accept' : 'a way to pay'
+  const sayWithout = without && (
+    <>
+      {without}
+      {boss ? (
+        <>
+          : add them under <a href="#admin/company/quotes">Admin › Company › Printed quotes</a>.
+        </>
+      ) : (
+        `, so the quote goes without ${withoutWhat}.`
+      )}
+    </>
+  )
   // What each line was last charged in Current RMS (ADR 0092), by the names it goes by there.
   const namesOf = (l: LineDraft) => rmsNames(l, (id) => view.warehouse.models.find((x) => x.id === id))
   const last = useLastCharged(boss, job.id, lines.flatMap(namesOf).slice(0, MOST_LAST_CHARGED_NAMES))
@@ -1571,7 +1599,10 @@ export function Draft({ q, view, job, onPrint }: { q: QuoteView; view: View; job
               </div>
             )}
             <DraftPicture q={q} job={job} view={view} onOpen={() => setPlacing({})} />
-            <p className="hint">The PDF, the printed page and the client's link show the same, on your letterhead, with your terms and how to pay.</p>
+            <p className="hint">
+              The PDF, the printed page and the client's link show the same, on your letterhead
+              {noTerms && noBank ? '.' : `, with ${[!noTerms && 'your terms', !noBank && 'how to pay'].filter(Boolean).join(' and ')}.`}
+            </p>
           </div>
         )}
         <div className="quote-edit" hidden={clientSide}>
@@ -2030,6 +2061,11 @@ export function Draft({ q, view, job, onPrint }: { q: QuoteView; view: View; job
                 {canEmail
                   ? `Emails the PDF to the client from the operations mailbox, as quote ${nextNumber}.`
                   : `Marks it sent as quote ${nextNumber} and opens the PDF for you to send. The app sends nothing.`}
+              </p>
+            )}
+            {saved && q.lines.length > 0 && sayWithout && (
+              <p className="warn-line send-without" role="note">
+                {sayWithout}
               </p>
             )}
             {saved && q.lines.length > 0 && !canEmail && (

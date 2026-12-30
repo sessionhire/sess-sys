@@ -66,6 +66,15 @@ test('an order is made from the kit, priced, sent, downloaded, and put right whe
   await from.getByRole('button', { name: 'Make the order' }).click()
   const form = from.getByRole('form', { name: `Order from ${murt}` })
   await expect(form.getByLabel('In at our warehouse')).toHaveValue(day(6))
+  // Each price sits on its own product's line, beside how many (audit of 22 December 2026, finding 12): it had fallen to a
+  // line of its own, under the next product's name.
+  for (const name of [spiider, hazer]) {
+    const line = form.locator('.subhire-line', { hasText: name })
+    const [words, price] = await Promise.all([line.locator('> span').boundingBox(), form.getByLabel(`Price for ${name}`).boundingBox()])
+    expect(price!.y, `${name}'s price starts above the foot of its name`).toBeLessThan(words!.y + words!.height)
+    expect(price!.y + price!.height, `${name}'s price ends below the top of its name`).toBeGreaterThan(words!.y)
+    expect(price!.x, `${name}'s price is to the right of its name`).toBeGreaterThan(words!.x + words!.width - 1)
+  }
   await form.getByLabel(`Price for ${spiider}`).fill('640')
   await form.getByLabel('Notes for them').fill('Deliver to the back gate.')
   await form.getByRole('button', { name: 'Make the order' }).click()
@@ -76,6 +85,16 @@ test('an order is made from the kit, priced, sent, downloaded, and put right whe
   await expect(from.getByText(/PO \d{4} · Ordered/)).toBeVisible()
   await expect(card.getByText('Everything hired in is on an order.')).toBeVisible()
   await expect(page.locator('.conn')).toHaveText('Up to date')
+
+  // What was agreed comes off the job's margin (finding 14), with the line that has no price yet said beside it.
+  await page.goto('/#jobs/money/margins')
+  const row = page.getByRole('region', { name: 'Margin by job' }).getByRole('row', { name: new RegExp(`Kormac ${id}`) })
+  await expect(page.getByRole('region', { name: 'Margin by job' })).toBeVisible()
+  const all = page.getByRole('region', { name: 'Margin by job' }).getByRole('button', { name: /^Show all/ })
+  if (await all.count()) await all.click()
+  await expect(row.locator('td[data-label="Sub-hire"]')).toContainText('€640.00')
+  await expect(row.locator('td[data-label="Sub-hire"]')).toContainText('1 line with no price agreed')
+  await page.goto(`/#jobs/job-${id}/kit`)
 
   // The PDF, on the letterhead.
   const download = page.waitForEvent('download')

@@ -567,7 +567,7 @@ function CountForm({ order, stage, onDone }: { order: OrderView; stage: Extract<
   }
   const which = `${orderNumber(order.number)} from ${order.supplier}`
   return (
-    <form className="grid-form subhire-form" onSubmit={save} aria-label={back ? `Back to ${order.supplier}` : `Book in ${which}`}>
+    <form className="grid-form subhire-form subhire-count" onSubmit={save} aria-label={back ? `Back to ${order.supplier}` : `Book in ${which}`}>
       <fieldset className="wide subhire-lines">
         <legend>{back ? `What's going back to ${order.supplier}` : `What came in from ${order.supplier}`}</legend>
         {/* What each box is, said once above them, as the boxes themselves only have room for a number. */}
