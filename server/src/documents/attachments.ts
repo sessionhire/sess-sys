@@ -1,4 +1,4 @@
-import { ATTACHMENT_FILE_ACTION, CREW_BY_DEFAULT, type Attachment, type AttachmentDetails, type AttachmentOwner, type CommandArgs, type FileType, newId, PLAN_3D, PLAN_3D_KIND, PLAN_VERSIONS_KEPT, type PlanVersion, roomsOf, VENUE_CORRECTED_ACTION, VENUE_PUT_BACK_ACTION } from '@sh/shared'
+import { ARRAYCALC_KIND, ATTACHMENT_FILE_ACTION, isArrayCalc, CREW_BY_DEFAULT, type Attachment, type AttachmentDetails, type AttachmentOwner, type CommandArgs, type FileType, newId, PLAN_3D, PLAN_3D_KIND, PLAN_VERSIONS_KEPT, type PlanVersion, roomsOf, VENUE_CORRECTED_ACTION, VENUE_PUT_BACK_ACTION } from '@sh/shared'
 import type { Db, Queryable } from '../db.ts'
 import { emit, emitRemoved, Refused, serverChange, type Ctx } from '../kernel.ts'
 import { getClient, getProject, getVenue } from '../projects/store.ts'
@@ -81,6 +81,8 @@ async function saveDetails(ctx: Ctx, a: AttachmentDetails, fileComing: boolean):
   // A 3D plan is its file, and only it has one of that type (ADR 0311).
   if (was && (was.kind === PLAN_3D) !== (a.kind === PLAN_3D)) throw new Refused({ code: 'invalid', message: PLAN_3D_KIND })
   if (a.kind === PLAN_3D && !fileComing && !was?.file) throw new Refused({ code: 'invalid', message: 'Choose the file of the building.' })
+  // An ArrayCalc file is only ever a job's rigging plot (ADR 0342); one with another file coming can become anything.
+  if (isArrayCalc(was?.file?.type) && !fileComing && a.kind !== 'rigging') throw new Refused({ code: 'invalid', message: ARRAYCALC_KIND })
   // A change saved before there was a choice keeps what it had, or what the owner's start as (ADR 0196).
   const crew = a.owner !== 'client' && (a.crew ?? was?.crew ?? CREW_BY_DEFAULT[a.owner])
   await ctx.tx.query(

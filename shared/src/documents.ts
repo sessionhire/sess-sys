@@ -45,6 +45,9 @@ export const FILE_TYPES = {
   heic: { mime: 'image/heic', ext: 'heic', label: 'HEIC' },
   /** A building in 3D (ADR 0311): only ever a venue's 3D plan, never taken by `fileTypeOf`. */
   venue: { mime: 'application/json', ext: 'venue.json', label: 'venue file' },
+  /** What d&b's ArrayCalc makes (ADR 0342): only ever a job's rigging plot, never taken by `fileTypeOf`, and only sent on as it came. */
+  dbev: { mime: 'application/octet-stream', ext: 'dbev', label: 'ArrayCalc file' },
+  dbpr: { mime: 'application/octet-stream', ext: 'dbpr', label: 'ArrayCalc file' },
 } as const
 export type FileType = keyof typeof FILE_TYPES
 

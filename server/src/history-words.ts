@@ -932,7 +932,8 @@ export function describe(command: string, a: Data, look: Look, left?: Data, from
     case ATTACHMENT_FILE_ACTION: {
       const d = look('attachment', a.id)
       const kind = ATTACHMENT_KINDS.find((k) => k === (a.kind ?? d?.kind))
-      const owner = (a.owner ?? d?.owner) === 'client' ? client : venue
+      const by = a.owner ?? d?.owner
+      const owner = by === 'client' ? client : by === 'job' ? job : venue
       const whose = `${owner(a.ownerId ?? d?.ownerId)}'s ${attachmentTitleInSentence(text(a.title ?? d?.title, (kind && ATTACHMENT_TITLES[kind]) || 'document'))}`
       const file = typeof a.type === 'string' && a.type in FILE_TYPES && typeof a.bytes === 'number' ? ` (${fileLabel({ type: a.type as FileType, bytes: a.bytes })})` : ''
       if (command === 'attachment.remove') return d ? `Removed ${whose}` : 'Removed a document'

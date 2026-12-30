@@ -307,7 +307,7 @@ function Sheet({ sheet, calls, onSend, print }: { sheet: CallSheet; calls: reado
             {sheet.documents.map((d) => (
               <li key={d.id}>
                 <b>{d.title}</b>
-                <span className="muted"> {[d.kind, d.of === 'venue' && 'from the venue', d.file ? fileLabel(d.file) : d.link ? linkLabel(d.link) : 'a link'].filter(Boolean).join(' · ')}</span>
+                <span className="muted"> {[d.kind, d.of === 'venue' && 'from the venue', d.file ? fileLabel(d.file) : d.link ? linkLabel(d.link) : 'a link', d.added].filter(Boolean).join(' · ')}</span>
               </li>
             ))}
           </ul>

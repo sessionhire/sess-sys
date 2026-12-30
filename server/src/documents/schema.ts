@@ -203,6 +203,11 @@ const MIGRATIONS: string[] = [
   );
   CREATE INDEX IF NOT EXISTS venue_sights_plan ON venue_sights (plan_id);
   `,
+  // A job's rigging plot can be d&b's own ArrayCalc file (ADR 0342), kept as it came.
+  `
+  ALTER TABLE attachments DROP CONSTRAINT IF EXISTS attachments_file_type_check;
+  ALTER TABLE attachments ADD CONSTRAINT attachments_file_type_check CHECK (file_type IN ('pdf', 'jpeg', 'png', 'webp', 'heic', 'venue', 'dbev', 'dbpr'));
+  `,
 ]
 
 export const DOCUMENTS: Module = { versionTable: 'documents_schema_version', migrations: MIGRATIONS }

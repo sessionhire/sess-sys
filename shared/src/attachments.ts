@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { FILE_TOO_BIG, fileTypeOf, MAX_FILE_BYTES, type FileType, type StoredFileInfo } from './documents.ts'
 import { needed } from './plain.ts'
+import { ARRAYCALC_GOES, arrayCalcTypeOf, riggingFileTypeOf } from './rigging-plot.ts'
 
 /**
  * Documents kept on a venue, a client or a job (ADRs 0032 and 0196): a
@@ -24,7 +25,7 @@ export type AttachmentOwner = (typeof ATTACHMENT_OWNERS)[number]
 export const ATTACHMENT_KINDS_OF = {
   venue: ['tech-spec', 'floor-plan', 'plan-3d', 'rigging', 'power', 'access', 'health-safety', 'folder', 'other'],
   client: ['contract', 'purchase-order', 'brief', 'brand', 'insurance-terms', 'folder', 'other'],
-  job: ['stage-plot', 'run-sheet', 'rider', 'site-plan', 'folder', 'other'],
+  job: ['stage-plot', 'rigging', 'run-sheet', 'rider', 'site-plan', 'folder', 'other'],
 } as const satisfies Record<AttachmentOwner, readonly string[]>
 
 export const ATTACHMENT_KINDS = [...new Set([...ATTACHMENT_KINDS_OF.job, ...ATTACHMENT_KINDS_OF.venue, ...ATTACHMENT_KINDS_OF.client])] as [
@@ -53,6 +54,12 @@ export const ATTACHMENT_KIND_LABELS: Record<AttachmentKind, string> = {
   folder: 'Shared folder',
   other: 'Something else',
 }
+
+/** What a kind is called on what it's kept on: a job's rigging is its plot (ADR 0342), a venue's anything about its rigging. */
+export const attachmentKindLabel = (kind: AttachmentKind, owner: AttachmentOwner) => (kind === 'rigging' && owner === 'job' ? ATTACHMENT_TITLES.rigging : ATTACHMENT_KIND_LABELS[kind])
+
+/** Where a kind comes in the list of what it's kept on, in the order they're offered there. */
+export const attachmentKindOrder = (d: Pick<Attachment, 'owner' | 'kind'>) => (ATTACHMENT_KINDS_OF[d.owner] as readonly AttachmentKind[]).indexOf(d.kind)
 
 /** The title each kind starts with, which can be changed; one for something else is typed. */
 export const ATTACHMENT_TITLES: Record<AttachmentKind, string> = {
@@ -105,9 +112,16 @@ export const PLAN_VERSIONS_KEPT = 8
 /** One of them put back, as it's written in the history. */
 export const VENUE_PUT_BACK_ACTION = 'venuePlan.putBack'
 
-/** What a file put on a document of this kind is, by its first bytes: a venue file for a 3D plan, a PDF or a photo for any other. */
-export function attachmentFileTypeOf(kind: string | undefined, head: Uint8Array): { type: FileType } | { refused: string } {
-  if (kind !== PLAN_3D) return fileTypeOf(head)
+/**
+ * What a file put on a document of this kind is, by its first bytes: a venue file for a 3D plan, a PDF or a photo for any other.
+ * A job's rigging plot can be an ArrayCalc file too, which only its name says (ADR 0342).
+ */
+export function attachmentFileTypeOf(kind: string | undefined, head: Uint8Array, { owner, name }: { owner?: string; name?: string } = {}): { type: FileType } | { refused: string } {
+  if (kind === 'rigging' && owner === 'job') return riggingFileTypeOf(head, name)
+  if (kind !== PLAN_3D) {
+    const found = fileTypeOf(head)
+    return 'refused' in found && head.length > 0 && arrayCalcTypeOf(name) ? { refused: ARRAYCALC_GOES } : found
+  }
   const starts = (s: string) => String.fromCharCode(...head.subarray(0, s.length)) === s
   return starts(VENUE_HEAD) || starts(MODEL_HEAD) ? { type: 'venue' } : { refused: NOT_A_PLAN_3D }
 }

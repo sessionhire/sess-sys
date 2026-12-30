@@ -3,6 +3,13 @@
 Newest first. Each entry says what changed, what was checked, and what is
 waiting on someone.
 
+## 30 December 2026: the rigging plot on a job
+
+Colly chose the first step of the crew fly sheet's plan. A job's documents take a Rigging plot, as the PDF or as d&b's own ArrayCalc file, and crew
+get only the latest on their call sheet, with how to open it in d&b's free app ([ADR 0342](adr/0342-the-rigging-plot-on-a-job.md)). Checked with
+made-up files at a phone's size.
+**Waiting on:** a real ArrayCalc file, opened from a call sheet on an iPhone and an Android phone.
+
 ## 28 December 2026: many stock changes at once, from a list
 
 Before the first stock take, Colly agreed a list of changes to the stock: doubles to combine, entries to take out, and what gets a label each

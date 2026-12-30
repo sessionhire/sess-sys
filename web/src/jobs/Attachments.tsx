@@ -1,6 +1,13 @@
 import { keepFile } from '../files.ts'
 import {
-  ATTACHMENT_KIND_LABELS,
+  ARRAYCALC_ACCEPT,
+  ARRAYCALC_VIEWER,
+  arrayCalcTypeOf,
+  attachmentKindLabel,
+  isArrayCalc,
+  plotAdded,
+  plotToReplace,
+  replacedPlots,
   ATTACHMENT_KINDS_OF,
   ATTACHMENT_TITLES,
   attachmentDetails,
@@ -86,7 +93,7 @@ const CREW_SEE_PLAN = "In 3D from the call sheet of everyone who has said yes to
 
 /** What the empty list suggests, for each. */
 const NONE_YET: Record<AttachmentOwner, string> = {
-  job: 'None yet: a stage plot, run sheet, rider or site plan, or a link to where they share them. Those for the crew are on their call sheet.',
+  job: 'None yet: a stage plot, rigging plot, run sheet, rider or site plan, or a link to where they share them. Those for the crew are on their call sheet.',
   venue: "None yet: the venue's tech spec, floor plan, the building in 3D, power and rigging details, or a link to where they share them.",
   client: 'None yet: their contract, purchase orders, a brief or brand guidelines, or a link to where they share them.',
 }
@@ -100,9 +107,11 @@ async function sendFile(details: AttachmentDetails, picked: File, seen: number, 
   const file = details.kind === PLAN_3D ? await planOf(picked, venue, onNotes) : picked
   const { most, tooBig } = mostBytesOf(details.kind)
   if (file.size > most) throw new Error(tooBig)
-  const found = attachmentFileTypeOf(details.kind, new Uint8Array(await file.slice(0, FILE_HEAD_BYTES).arrayBuffer()))
+  const found = attachmentFileTypeOf(details.kind, new Uint8Array(await file.slice(0, FILE_HEAD_BYTES).arrayBuffer()), { owner: details.owner, name: picked.name })
   if ('refused' in found) throw new Error(details.kind !== PLAN_3D && BUILDING.test(picked.name) ? BUILDING_GOES(details.owner, venue) : found.refused)
   const q = new URLSearchParams({ client: client.clientId, owner: details.owner, ownerId: details.ownerId, kind: details.kind, title: details.title, link: details.link ?? '', crew: details.crew ? '1' : '0', seen: String(seen) })
+  // The one kind of file only its name says (ADR 0342).
+  if (isArrayCalc(found.type)) q.set('name', `file.${found.type}`)
   let res: Response
   try {
     res = await fetch(`${base}/api/attachments/${encodeURIComponent(details.id)}/file?${q}`, {
@@ -178,6 +187,13 @@ async function planOf(picked: File, venue: string, onNotes: (notes: string[]) =>
   return new File([file], `plan.${model ? 'glb' : 'venue.json'}`)
 }
 
+/**
+ * What the file field takes for anything else. A job's takes an ArrayCalc file too (ADR 0342), which makes it a rigging plot; for
+ * one of those a phone is told nothing, as it knows neither ending and would grey the file out.
+ */
+const acceptFor = (owner: AttachmentOwner, kind: AttachmentKind) =>
+  owner !== 'job' ? ACCEPT : matchMedia('(pointer: coarse)').matches ? (kind === 'rigging' ? undefined : ACCEPT) : `${ACCEPT},${ARRAYCALC_ACCEPT}`
+
 /** A document just added here: which, what it's called, and anything its file had to say. */
 interface Added {
   id: string
@@ -186,7 +202,7 @@ interface Added {
 }
 
 /** The mark at the start of a document's line, so a plan, a picture, a file and a link are told apart before a word is read. */
-const markOf = (doc: AttachmentView): IconName => (doc.kind === PLAN_3D ? 'venue' : doc.file ? (doc.file.type === 'pdf' ? 'document' : 'image') : 'link')
+const markOf = (doc: AttachmentView): IconName => (doc.kind === PLAN_3D ? 'venue' : doc.file ? (doc.file.type === 'pdf' || isArrayCalc(doc.file.type) ? 'document' : 'image') : 'link')
 
 /** The documents card on a venue's, client's or job's page; `hint` says where those for the crew go. */
 export function Attachments({ owner, hint, venues, job }: { owner: Owner; hint?: string; /** A job's venues, whose 3D plans are shown with its own documents. */ venues?: readonly { id: string; name: string }[]; /** The job itself, laid out in them. */ job?: JobView }) {
@@ -201,6 +217,19 @@ export function Attachments({ owner, hint, venues, job }: { owner: Owner; hint?:
     setAdded(a)
     setShut((n) => n + 1)
   }
+  // A rigging plot another has taken the place of (ADR 0342) is out of the crew's way, and kept for the office.
+  const replaced = replacedPlots(docs)
+  const { role } = useAccess()
+  const lookOnly = role === 'crew' || role === 'freelancer'
+  const earlier = lookOnly ? [] : docs.filter((d) => replaced.has(d.id))
+  const line = (d: AttachmentView) =>
+    changing === d.id && mayChange ? (
+      <div key={d.id} className="doc-card">
+        <AttachmentForm owner={owner} doc={d} onDone={() => setChanging(undefined)} />
+      </div>
+    ) : (
+      <AttachmentLine key={d.id} owner={owner} doc={d} onChange={mayChange ? () => setChanging(d.id) : undefined} by={replaced.get(d.id)} />
+    )
   const list = useRef<HTMLElement>(null)
   const there = !!added && docs.some((d) => d.id === added.id)
   useEffect(() => {
@@ -244,15 +273,8 @@ export function Attachments({ owner, hint, venues, job }: { owner: Owner; hint?:
       {hint && docs.length > 0 && <p className="hint">{hint}</p>}
       {docs.length === 0 && <Empty>{NONE_YET[owner.owner]}</Empty>}
       {venues?.map((v) => <VenuePlans key={v.id} venue={v} job={job} mayAdd={mayChange && storage?.files !== false} />)}
-      {docs.map((d) =>
-        changing === d.id && mayChange ? (
-          <div key={d.id} className="doc-card">
-            <AttachmentForm owner={owner} doc={d} onDone={() => setChanging(undefined)} />
-          </div>
-        ) : (
-          <AttachmentLine key={d.id} owner={owner} doc={d} onChange={mayChange ? () => setChanging(d.id) : undefined} />
-        )
-      )}
+      {docs.filter((d) => !replaced.has(d.id)).map(line)}
+      {earlier.length > 0 && <Fold label={earlier.length === 1 ? 'An earlier rigging plot' : `${earlier.length} earlier rigging plots`}>{earlier.map(line)}</Fold>}
       {storage && !storage.files && <p className="hint">{FILES_WAIT_LINK}</p>}
     </section>
   )
@@ -331,8 +353,10 @@ function VenuePlans({ venue, mayAdd, job }: { venue: { id: string; name: string 
 }
 
 /** One document: what it is, its file or where its link goes, and Open, Change and Remove; without `onChange`, Open alone. */
-function AttachmentLine({ owner, doc, onChange, of, job }: { owner: Owner; doc: AttachmentView; onChange?: () => void; /** Whose it is, said with its title where it's shown among another's documents. */ of?: string; /** The job it's looked at from. */ job?: JobView | undefined }) {
+function AttachmentLine({ owner, doc, onChange, of, job, by }: { owner: Owner; doc: AttachmentView; onChange?: () => void; /** Whose it is, said with its title where it's shown among another's documents. */ of?: string; /** The job it's looked at from. */ job?: JobView | undefined; /** The rigging plot that took its place (ADR 0342). */ by?: AttachmentView | undefined }) {
+  const today = useToday()
   const { run, error } = useAct()
+  const [saving, setSaving] = useState(false)
   const [removing, setRemoving] = useState(false)
   const what = `${owner.name}'s ${attachmentTitleInSentence(doc.title)}`
   // A 3D plan is looked at here, under its line (ADR 0311); its file is saved to open elsewhere.
@@ -348,13 +372,19 @@ function AttachmentLine({ owner, doc, onChange, of, job }: { owner: Owner; doc: 
     if (doc.file) void keepPictureThumb(doc.id, doc.file.at, file)
     return file
   }
+  const download = async () => {
+    setSaving(true)
+    await run(async () => keepFile(await load()))
+    setSaving(false)
+  }
   const thumb = useThumb(doc.id, doc.file?.at)
   const view = useView()
   const marks = view.venueMarks.of(doc.id)
   const mayLay = useAccess().can('jobs')
   // Kept until something in the app changes, so a letter typed in the form doesn't draw it all again.
   const layout = useMemo(() => (plan && job ? jobLayoutIn(view, job, doc.id, mayLay) : undefined), [plan, job, view, doc.id, mayLay])
-  const sees = owner.owner !== 'client' ? (doc.crew ? 'Crew see it' : 'Office only') : undefined
+  const arrayCalc = isArrayCalc(doc.file?.type)
+  const sees = by ? 'Crew see a newer one' : owner.owner !== 'client' ? (doc.crew ? 'Crew see it' : 'Office only') : undefined
   // Each document is a card of its own (Colly, 27 December 2026): its picture, what it is and who sees it across the top, what's
   // in it under that, and the one thing done with it the card's width, where a thumb finds it.
   return (
@@ -366,7 +396,7 @@ function AttachmentLine({ owner, doc, onChange, of, job }: { owner: Owner; doc: 
         <b>{of ? `${of}: ${doc.title}` : doc.title}</b>
         <p>
           {/* Its kind, unless its title already says it. */}
-          {[(doc.kind === 'folder' && doc.link) || ATTACHMENT_KIND_LABELS[doc.kind].toLowerCase() === doc.title.trim().toLowerCase() ? undefined : ATTACHMENT_KIND_LABELS[doc.kind], doc.file && fileLabel(doc.file), doc.link && linkLabel(doc.link)]
+          {[(doc.kind === 'folder' && doc.link) || attachmentKindLabel(doc.kind, doc.owner).toLowerCase() === doc.title.trim().toLowerCase() ? undefined : attachmentKindLabel(doc.kind, doc.owner), doc.file && fileLabel(doc.file), doc.link && linkLabel(doc.link), plotAdded(doc, today)]
             .filter(Boolean)
             .join(' · ')}
         </p>
@@ -407,6 +437,7 @@ function AttachmentLine({ owner, doc, onChange, of, job }: { owner: Owner; doc: 
           </div>
         </Fold>
       )}
+      {arrayCalc && !by && <ViewerHint />}
       <div className="actions">
         {/* A plan has a page of its own (design review, 27 December 2026, step 4): the building, what's marked on it and how it
             looks were a page's worth, opened between two lines of a list. */}
@@ -415,7 +446,13 @@ function AttachmentLine({ owner, doc, onChange, of, job }: { owner: Owner; doc: 
             See in 3D
           </a>
         )}
-        {doc.file && !plan && (
+        {/* Only d&b's app opens one (ADR 0342), so it's handed to the phone, or saved on a desk. */}
+        {doc.file && arrayCalc && (
+          <button type="button" disabled={saving} aria-busy={saving} onClick={() => void download()} aria-label={`Download ${what}, an ArrayCalc file`}>
+            Download
+          </button>
+        )}
+        {doc.file && !plan && !arrayCalc && (
           <button type="button" onClick={() => setOpen(true)} aria-label={`Open ${what}`}>
             Open
           </button>
@@ -444,6 +481,21 @@ function AttachmentLine({ owner, doc, onChange, of, job }: { owner: Owner; doc: 
   )
 }
 
+/** What opens an ArrayCalc file (ADR 0342), and where a phone gets it. */
+const ViewerHint = () => (
+  <p className="hint">
+    Opens in {ARRAYCALC_VIEWER.name}, d&amp;b's free app for{' '}
+    <a href={ARRAYCALC_VIEWER.iphone} target="_blank" rel="noreferrer noopener">
+      iPhone
+    </a>{' '}
+    and{' '}
+    <a href={ARRAYCALC_VIEWER.android} target="_blank" rel="noreferrer noopener">
+      Android
+    </a>
+    . The call sheet tells crew the same.
+  </p>
+)
+
 /** What a link can be on its way in: anything on the web, Google Drive's files and folders the usual. */
 const LINK_HINT: Record<AttachmentOwner, string> = {
   job: "A Google Drive file or folder, a Dropbox, or any web page. Crew open it with their own account, so share it in Drive as Anyone with the link.",
@@ -468,7 +520,7 @@ function AttachmentForm({ owner, doc, onDone, as, start, onAdded }: { owner: Own
     if (back) setFresh(undefined)
   }, [back])
   const rooms: readonly { id: string; title: string }[] = fresh && !back ? [...kept, fresh] : kept
-  const all: readonly AttachmentKind[] = doc?.kind === PLAN_3D ? [PLAN_3D] : ATTACHMENT_KINDS_OF[owner.owner].filter((k) => as === 'file' || k !== PLAN_3D)
+  const all: readonly AttachmentKind[] = doc?.kind === PLAN_3D ? [PLAN_3D] : isArrayCalc(doc?.file?.type) ? ['rigging'] : ATTACHMENT_KINDS_OF[owner.owner].filter((k) => as === 'file' || k !== PLAN_3D)
   // A file is never a folder; a link is most often one, so it's offered first.
   const kinds: readonly AttachmentKind[] =
     as === 'file' ? all.filter((k) => k !== 'folder') : as === 'link' ? ['folder', ...all.filter((k) => k !== 'folder')] : all
@@ -479,7 +531,7 @@ function AttachmentForm({ owner, doc, onDone, as, start, onAdded }: { owner: Own
   const titleOf = (kind: AttachmentKind) => (kind === PLAN_3D && rooms.length ? '' : ATTACHMENT_TITLES[kind])
   const blank = { kind: first, title: titleOf(first), link: '', crew: CREW_BY_DEFAULT[owner.owner] }
   const { f, setF, overtaken, seen, reset } = useBoxes('attachment.save', doc ? { kind: doc.kind, title: doc.title, link: doc.link ?? '', crew: doc.crew } : blank, {
-    says: { kind: (k) => ATTACHMENT_KIND_LABELS[k] },
+    says: { kind: (k) => attachmentKindLabel(k, owner.owner) },
   })
   const [file, setFile] = useState<File | null>(null)
   const [scan, setScan] = useState<UnsentScan>()
@@ -493,6 +545,7 @@ function AttachmentForm({ owner, doc, onDone, as, start, onAdded }: { owner: Own
   const [added, setAdded] = useState('')
   const [notes, setNotes] = useState<string[]>([])
   const plan = f.kind === PLAN_3D
+  const rigging = owner.owner === 'job' && f.kind === 'rigging'
   const picker = useRef<HTMLInputElement>(null)
   const { run, error, refuse } = useAct()
   // The usual title was filled in while there was no other room; now there is one, so it's to be said.
@@ -569,6 +622,10 @@ function AttachmentForm({ owner, doc, onDone, as, start, onAdded }: { owner: Own
     setScan(undefined)
     if (picker.current) picker.current.value = ''
   }
+  // Said before it's added: the same title takes the place of the one there, and another stage or hang needs its own (ADR 0342).
+  const now = useToday()
+  const there = useView().attachments.of(owner.owner, owner.id)
+  const taken = rigging && f.crew && (file || !doc) ? plotToReplace(there, { id: doc?.id, title: f.title, arrayCalc: !!arrayCalcTypeOf(file?.name) }) : undefined
   const linkField = (
     <label className="wide">
       Link{' '}
@@ -588,7 +645,7 @@ function AttachmentForm({ owner, doc, onDone, as, start, onAdded }: { owner: Own
         <select value={f.kind} onChange={(e) => setKind(e.target.value as AttachmentKind)}>
           {kinds.map((k) => (
             <option key={k} value={k}>
-              {ATTACHMENT_KIND_LABELS[k]}
+              {attachmentKindLabel(k, owner.owner)}
             </option>
           ))}
         </select>
@@ -601,14 +658,19 @@ function AttachmentForm({ owner, doc, onDone, as, start, onAdded }: { owner: Own
       {showFile && !(plan && scan) && (
         <label className="wide">
           {doc?.file ? 'A new file, to replace the one it has' : as === 'file' ? 'The file' : 'Or the file'}
-          <input ref={picker} type="file" key={plan ? 'plan' : 'other'} accept={plan ? PLAN_ACCEPT : ACCEPT} onChange={(e) => {
+          <input ref={picker} type="file" key={plan ? 'plan' : 'other'} accept={plan ? PLAN_ACCEPT : acceptFor(owner.owner, f.kind)} onChange={(e) => {
+              const picked = e.target.files?.[0] ?? null
               setScan(undefined)
-              setFile(e.target.files?.[0] ?? null)
+              setFile(picked)
+              // An ArrayCalc file is only ever a rigging plot, so picking one says what it is.
+              if (owner.owner === 'job' && f.kind !== 'rigging' && arrayCalcTypeOf(picked?.name)) setKind('rigging')
             }} />
           <small>
             {plan
               ? `A floor plan as a DWG or DXF, a model or a phone scan as a GLB, or a venue file saved from Pixel Map Maker or Throw Calc. No drawing? Which way is best says how to scan it.${doc?.file ? ' The file it has now is kept, so you can go back to it.' : ''} Sending a file needs signal.`
-              : `A PDF, or a photo (JPEG, PNG, WebP or HEIC), up to 10 MB. Sending a file needs signal.${owner.owner === 'job' ? " A drawing or a 3D model of the building goes on its venue, as a 3D plan." : ''}`}
+              : rigging
+                ? 'The PDF, or the file from ArrayCalc (.dbev or .dbpr), up to 10 MB. Add both if you have them: crew read the PDF anywhere, and open the ArrayCalc file in d&b\'s free app. Sending a file needs signal.'
+                : `A PDF, or a photo (JPEG, PNG, WebP or HEIC), up to 10 MB. Sending a file needs signal.${owner.owner === 'job' ? " A drawing or a 3D model of the building goes on its venue, as a 3D plan." : ''}`}
           </small>
         </label>
       )}
@@ -620,6 +682,11 @@ function AttachmentForm({ owner, doc, onDone, as, start, onAdded }: { owner: Own
             <small>{plan ? CREW_SEE_PLAN : CREW_SEE[owner.owner]}</small>
           </span>
         </label>
+      )}
+      {taken && (
+        <p className="hint wide">
+          Crew will see this one in place of {taken.title}, {plotAdded(taken, now)}. For another stage or hang, give it its own title.
+        </p>
       )}
       <Refusal error={error} className="wide" />
       <button type="submit" className={doc ? 'primary' : 'wide'} disabled={busy} aria-busy={busy}>

@@ -299,6 +299,48 @@ describe('documents for the crew on the call sheet (ADR 0196)', () => {
     expect((await app.inject({ url: `/f/${await token('fionn')}/sheet/lx/documents/plot` })).statusCode).toBe(404)
   })
 
+  it('gives crew the latest rigging plot and its ArrayCalc file, as a download with its own ending, and how to open it (ADR 0342)', async () => {
+    // Proves: an ArrayCalc file is taken by its name on a job's rigging plot and nowhere else; it goes out as it came, never as something a browser would run; one replaced is off the sheet and its file closed to crew; it can't become another kind; the history says whose it is.
+    const { app, token } = await withDocuments()
+    const dara = await token('dara')
+    const bytes = Buffer.from('made up for a test, not how a real one starts')
+    const put = (id: string, name: string, payload: Buffer, over: Record<string, string> = {}) =>
+      app.inject({
+        method: 'POST',
+        url: `/api/attachments/${id}/file?${new URLSearchParams({ client: 'office', owner: 'job', ownerId: 'harbour', kind: 'rigging', title: 'Rigging plot', link: '', name, ...over })}`,
+        headers: { 'content-type': 'application/octet-stream' },
+        payload,
+      })
+    expect((await put('ac-old', 'a.dbev', bytes)).statusCode).toBe(200)
+    expect((await put('ac', 'b.dbpr', bytes)).statusCode).toBe(200)
+    expect((await put('pdf', 'plot.pdf', PDF)).statusCode).toBe(200)
+    expect((await put('x', 'a.dbev', bytes, { kind: 'rider' })).statusCode).toBe(415)
+    expect((await put('x', 'a.dbev', bytes, { owner: 'venue', ownerId: 'riverside' })).statusCode).toBe(415)
+    expect((await put('x', 'a.exe', bytes)).statusCode).toBe(415)
+
+    const { html } = await page(app, `/f/${dara}/sheet/sound`)
+    expect(html).toContain('/sheet/sound/documents/ac"')
+    expect(html).toContain('/sheet/sound/documents/pdf"')
+    expect(html).not.toContain('/sheet/sound/documents/ac-old"')
+    expect(html).toMatch(/Rigging plot · ArrayCalc file, 1 KB · added \w{3} \d{1,2} \w{3}, \d\d:\d\d/)
+    expect(html.split('It opens in ArrayCalc Viewer')).toHaveLength(2)
+
+    const file = await app.inject({ url: `/f/${dara}/sheet/sound/documents/ac` })
+    expect(file.rawPayload.equals(bytes)).toBe(true)
+    expect(file.headers['content-type']).toBe('application/octet-stream')
+    expect(file.headers['content-disposition']).toMatch(/^attachment; filename="Harbour Lights Festival - Rigging plot\.dbpr"/)
+    expect(file.headers['x-content-type-options']).toBe('nosniff')
+    expect((await app.inject({ url: `/f/${dara}/sheet/sound/documents/ac-old` })).statusCode).toBe(404)
+
+    const [changed] = await send(app, m('attachment.save', { id: 'ac', owner: 'job', ownerId: 'harbour', kind: 'rider', title: 'Rider', link: null, crew: true }))
+    expect(changed).toMatchObject({ status: 'rejected' })
+    // The one it replaced comes back once the newer is removed.
+    await ok(app, m('attachment.remove', { id: 'ac' }))
+    expect((await page(app, `/f/${dara}/sheet/sound`)).html).toContain('/sheet/sound/documents/ac-old"')
+    const history: HistoryPage = (await app.inject({ url: '/api/history' })).json()
+    expect(history.entries.map((e) => e.what)).toContain("Added Harbour Lights Festival's rigging plot, with its file (ArrayCalc file, 1 KB)")
+  })
+
   it('takes one off the sheet, and closes its file, once the office keeps it for itself', async () => {
     const { app, token } = await withDocuments()
     const dara = await token('dara')

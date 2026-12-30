@@ -86,7 +86,7 @@ const LINK_ROUTE_LIMIT = 40 * 1024 * 1024 + 256 * 1024
 type Said = 'doc-sent' | 'doc-no-file' | 'doc-too-big' | 'doc-web-page' | 'doc-not-a-file' | 'doc-not-on' | 'doc-not-yours' | 'doc-not-kept' | 'check-the-dates' | 'try-again'
 
 type OfficeReq = FastifyRequest<{ Params: { id: string }; Querystring: { client?: string; seen?: string; personId?: string; kind?: string; title?: string; expires?: string } }>
-type AttachmentReq = FastifyRequest<{ Params: { id: string }; Querystring: { client?: string; seen?: string; owner?: string; ownerId?: string; kind?: string; title?: string; link?: string; crew?: string } }>
+type AttachmentReq = FastifyRequest<{ Params: { id: string }; Querystring: { client?: string; seen?: string; owner?: string; ownerId?: string; kind?: string; title?: string; link?: string; crew?: string; name?: string } }>
 type CertificateReq = FastifyRequest<{
   Params: { id: string }
   Querystring: { client?: string; seen?: string; kind?: string; title?: string; day?: string; expires?: string; link?: string; assets?: string }
@@ -185,7 +185,7 @@ export function registerDocumentRoutes(app: FastifyInstance, { db, files, onChan
       const q = req.query
       const { most, tooBig } = mostBytesOf(q.kind)
       if (body.length > most) return reply.code(413).send({ error: tooBig })
-      const found = attachmentFileTypeOf(q.kind, body.subarray(0, FILE_HEAD_BYTES))
+      const found = attachmentFileTypeOf(q.kind, body.subarray(0, FILE_HEAD_BYTES), { owner: q.owner, name: q.name })
       if ('refused' in found) return reply.code(415).send({ error: found.refused })
       // A model that doesn't say which venue it is came some other way than the app, which writes that in.
       if (isGlb(body) && !saysItsVenue(body)) return reply.code(415).send({ error: NOT_A_PLAN_3D })

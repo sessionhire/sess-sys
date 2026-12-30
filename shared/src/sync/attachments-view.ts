@@ -1,4 +1,5 @@
-import { ATTACHMENT_KINDS, CREW_BY_DEFAULT, type Attachment, type AttachmentOwner } from '../attachments.ts'
+import { attachmentKindOrder, CREW_BY_DEFAULT, type Attachment, type AttachmentOwner } from '../attachments.ts'
+import { readFirst } from '../rigging-plot.ts'
 import type { CommandArgs, Mutation } from '../commands.ts'
 
 /**
@@ -45,7 +46,7 @@ export function attachmentsView(
   const byOwner = new Map<string, AttachmentView[]>()
   // Every order ends on the id, so two devices agree.
   const docs = [...all.values()].sort(
-    (a, b) => ATTACHMENT_KINDS.indexOf(a.kind) - ATTACHMENT_KINDS.indexOf(b.kind) || a.title.localeCompare(b.title) || a.id.localeCompare(b.id)
+    (a, b) => attachmentKindOrder(a) - attachmentKindOrder(b) || a.title.localeCompare(b.title) || readFirst(a, b) || a.id.localeCompare(b.id)
   )
   const key = (owner: AttachmentOwner, ownerId: string) => `${owner}:${ownerId}`
   for (const d of docs) byOwner.set(key(d.owner, d.ownerId), [...(byOwner.get(key(d.owner, d.ownerId)) ?? []), d])

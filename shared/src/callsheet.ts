@@ -2,7 +2,8 @@ import { daysLabel, eachDay, firstName, needsLabel, tidyNeeds, type CertificateK
 import { mapLink, type Contact, type Venue } from './jobs.ts'
 import { HOLD_WORDS } from './words.ts'
 import type { FileType } from './documents.ts'
-import { ATTACHMENT_KINDS, ATTACHMENT_KIND_LABELS, type Attachment } from './attachments.ts'
+import { attachmentKindLabel, attachmentKindOrder, type Attachment } from './attachments.ts'
+import { plotAdded, readFirst, replacedPlots } from './rigging-plot.ts'
 import { DEPARTMENTS, DEPARTMENT_LABELS, type Department } from './stock.ts'
 
 /**
@@ -81,24 +82,30 @@ export interface SheetDocument {
   of: 'job' | 'venue'
   file: { type: FileType; bytes: number } | null
   link: string | null
+  /** "added Wed 30 Dec, 14:05", for a job's rigging plot (ADR 0342). */
+  added?: string
 }
 
 /**
  * The documents for the crew on a sheet (ADR 0196): the job's, then the venue's, each by kind and title; never one for the
  * office alone. A venue's 3D plan is one of them (ADR 0330), and opens on a page of its own, drawn there.
+ * Of a job's rigging plots, only the latest of each (ADR 0342).
  */
-export function sheetDocuments(docs: readonly Pick<Attachment, 'id' | 'owner' | 'kind' | 'title' | 'file' | 'link' | 'crew'>[]): SheetDocument[] {
+export function sheetDocuments(docs: readonly (Pick<Attachment, 'id' | 'owner' | 'kind' | 'title' | 'file' | 'link' | 'crew'> & { addedAt?: string })[]): SheetDocument[] {
   const order = (d: (typeof docs)[number]) => (d.owner === 'job' ? 0 : 1)
-  return docs
-    .filter((d) => d.crew && d.owner !== 'client' && (d.file || d.link))
-    .sort((a, b) => order(a) - order(b) || ATTACHMENT_KINDS.indexOf(a.kind) - ATTACHMENT_KINDS.indexOf(b.kind) || a.title.localeCompare(b.title, 'en-IE') || a.id.localeCompare(b.id))
+  const open = docs.filter((d) => d.crew && d.owner !== 'client' && (d.file || d.link))
+  const replaced = replacedPlots(open)
+  return open
+    .filter((d) => !replaced.has(d.id))
+    .sort((a, b) => order(a) - order(b) || attachmentKindOrder(a) - attachmentKindOrder(b) || a.title.localeCompare(b.title, 'en-IE') || readFirst(a, b) || a.id.localeCompare(b.id))
     .map((d) => ({
       id: d.id,
       title: d.title,
-      kind: d.kind === 'other' || d.kind === 'folder' ? '' : ATTACHMENT_KIND_LABELS[d.kind],
+      kind: d.kind === 'other' || d.kind === 'folder' ? '' : attachmentKindLabel(d.kind, d.owner),
       of: d.owner === 'job' ? ('job' as const) : ('venue' as const),
       file: d.file ? { type: d.file.type, bytes: d.file.bytes } : null,
       link: d.link,
+      ...(plotAdded(d) ? { added: plotAdded(d)! } : {}),
     }))
 }
 
