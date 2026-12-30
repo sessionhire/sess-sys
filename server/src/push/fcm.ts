@@ -1,5 +1,6 @@
 import { createSign } from 'node:crypto'
-import { secondsLeft, type Channel, type PushMessage, type PushResult } from './service.ts'
+import { dayCardText } from '@sh/shared'
+import { secondsLeft, type Channel, type LiveCard, type PushMessage, type PushResult } from './service.ts'
 
 /**
  * Google's push service, Firebase Cloud Messaging, for the Android app (ADR 0270): a notification to one phone, by the
@@ -73,33 +74,60 @@ export class Fcm implements Channel {
   }
 
   async send(token: string, message: PushMessage): Promise<PushResult> {
+    const tag = message.group?.slice(0, 64)
+    return this.post({
+      token,
+      notification: { title: message.title, body: message.body },
+      ...(message.open ? { data: { open: message.open } } : {}),
+      android: {
+        priority: 'high',
+        ttl: `${secondsLeft(message)}s`,
+        ...(tag ? { collapse_key: tag } : {}),
+        notification: { channel_id: message.channel ?? ANDROID_CHANNEL, icon: 'ic_stat_notify', ...(tag ? { tag } : {}) },
+      },
+    })
+  }
+
+  /**
+   * A live card (ADR 0346): only its words, which the app draws (CallCards.java), since Firebase's own notifications can't
+   * be kept beside the clock. The app takes it down by itself once it's over.
+   */
+  live(token: string, card: LiveCard): Promise<PushResult> {
+    if (card.event === 'end') return this.post({ token, data: { card: card.id, event: 'end' }, android: { priority: 'normal', ttl: '14400s' } })
+    const { title, body } = dayCardText(card.face)
+    return this.post({
+      token,
+      data: {
+        card: card.id,
+        event: card.event,
+        title,
+        body,
+        short: card.face.short,
+        state: card.face.state,
+        to: card.face.to,
+        open: card.open,
+        until: String(card.until),
+        alert: card.alert ? '1' : '',
+      },
+      // Asleep, a phone puts off a quiet one; the words of a call have to come.
+      android: { priority: card.alert ? 'high' : 'normal', ttl: `${secondsLeft(card)}s` },
+    })
+  }
+
+  private async post(message: { token: string } & Record<string, unknown>): Promise<PushResult> {
     if (!this.account) return { ok: false, problem: 'Google’s Firebase key isn’t set on the server.' }
-    if (!/^[0-9A-Za-z:_-]{32,4096}$/.test(token)) return { ok: false, gone: true, problem: 'Not a token Firebase gives.' }
+    if (!/^[0-9A-Za-z:_-]{32,4096}$/.test(message.token)) return { ok: false, gone: true, problem: 'Not a token Firebase gives.' }
     let access: string
     try {
       access = await this.accessToken()
     } catch (err) {
       return { ok: false, problem: err instanceof Error ? err.message : String(err) }
     }
-    const tag = message.group?.slice(0, 64)
-    const body = {
-      message: {
-        token,
-        notification: { title: message.title, body: message.body },
-        ...(message.open ? { data: { open: message.open } } : {}),
-        android: {
-          priority: 'high',
-          ttl: `${secondsLeft(message)}s`,
-          ...(tag ? { collapse_key: tag } : {}),
-          notification: { channel_id: message.channel ?? ANDROID_CHANNEL, icon: 'ic_stat_notify', ...(tag ? { tag } : {}) },
-        },
-      },
-    }
     try {
       const res = await this.fetcher(`https://fcm.googleapis.com/v1/projects/${encodeURIComponent(this.account.project_id)}/messages:send`, {
         method: 'POST',
         headers: { authorization: `Bearer ${access}`, 'content-type': 'application/json' },
-        body: JSON.stringify(body),
+        body: JSON.stringify({ message }),
         signal: AbortSignal.timeout(10_000),
       })
       if (res.ok) return { ok: true }

@@ -81,7 +81,7 @@ const shell = (receive: string) => (page: Page) =>
       addListener: (_: string, event: string, fn: (e: unknown) => void) => (on[event] = fn),
       nativePromise: (plugin: string, method: string) => {
         ;(w.asked as string[]).push(`${plugin}.${method}`)
-        if (method === 'ready') return Promise.resolve({ ready: true })
+        if (method === 'ready') return Promise.resolve({ ready: true, live: true })
         if (method === 'checkPermissions') return Promise.resolve({ receive: sessionStorage.getItem('allowed') ?? 'prompt' })
         if (method === 'requestPermissions') {
           sessionStorage.setItem('allowed', receive)
@@ -101,7 +101,7 @@ test('in the app it asks the phone only on a press, stays on, and is not on for 
   expect(await page.evaluate(() => (window as unknown as { asked: string[] }).asked)).toEqual(['PhonePush.ready', 'PushNotifications.checkPermissions'])
   await s.getByRole('button', { name: 'Turn it on' }).click()
   await expect(s).toContainText('On for this phone.')
-  expect(told).toEqual([{ path: '/f/me/phone', body: { token: 'phone-token-'.repeat(4), platform: 'android' } }])
+  expect(told).toEqual([{ path: '/f/me/phone', body: { token: 'phone-token-'.repeat(4), platform: 'android', live: 'yes' } }])
   // Opened again: on, and said to the server again in case the phone's token has changed.
   await page.reload()
   await expect(s.getByRole('button', { name: 'Turn it off' })).toBeVisible()

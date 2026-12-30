@@ -19,6 +19,8 @@ public class PhonePushPlugin extends Plugin {
         int id = getContext().getResources().getIdentifier("google_app_id", "string", getContext().getPackageName());
         JSObject answer = new JSObject();
         answer.put("ready", id != 0);
+        // This build draws a call on the Lock Screen itself (CallCards), so the server sends it one to draw (ADR 0346).
+        answer.put("live", id != 0);
         call.resolve(answer);
     }
 }

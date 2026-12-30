@@ -102,7 +102,8 @@ export function CallsCard({ office }: { office: OfficeView }) {
       </h2>
       <p>
         Two hours before their call, everyone booked is told on their phone: “Call 07:30 · Harbour Lights”, with the part of the job, the venue and what they’re on
-        next. Tapping it opens their call sheet. If you move the call or the venue after that, or the job is cancelled, their phone says so once. It goes only to people you’ve
+        next. Tapping it opens their call sheet. If you move the call or the venue after that, or the job is cancelled, their phone says so once. On an iPhone, and on Android 16, the newest
+        app keeps it on the Lock Screen until they’re on site. It goes only to people you’ve
         confirmed, on jobs the client has said yes to, and only where there’s a call time. It never shows rates, phone numbers or who else is on.
       </p>
       <label className="signal">

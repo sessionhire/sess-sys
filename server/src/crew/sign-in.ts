@@ -247,6 +247,8 @@ export function registerCrewSignIn(app: FastifyInstance, db: Db, { mailbox }: { 
     if (secret) {
       await db.query('DELETE FROM crew_sessions WHERE id = $1', [sha(secret)])
       await forgetPhones(db, { session: sha(secret) })
+      // A live card on that phone goes with it (ADR 0346).
+      void app.dayCards.kick()
     }
     clearCookie(req, reply, COOKIE)
     return reply.header('cache-control', 'no-store').redirect('/signin?out=1', 303)

@@ -13,6 +13,14 @@ data on a desk and at a phone's size, in both themes.
 **Waiting on:** a real job with its plot beside it. L-Acoustics' rigging manuals, for K2, K3 and A10's limits and every L-Acoustics frame's
 weight. Step 2, what the seats hear.
 
+## 30 December 2026: the call as a card on the Lock Screen
+
+Step 3 of today's job on the Lock Screen, the last. The iPhone app has a Live Activity and the Android app a Live Update, put up two hours before the
+call in place of the notification, changed as the job does, and taken down after ([ADR 0346](adr/0346-the-live-card-on-the-lock-screen.md)). Both
+apps' builds and the card's look are checked on GitHub's machines; no card has yet been put up on a real phone.
+**Waiting on Colly:** the new builds on an iPhone (iOS 17.2 or later) and an Android 16 phone, Apple's and Firebase's keys, then Send me a test at
+Admin › Connections › Calls on phones.
+
 ## 30 December 2026: your call on your phone
 
 Step 2 of today's job on the Lock Screen. Two hours before a call, everyone booked can be told when, where and what's next, on the iPhone and Android

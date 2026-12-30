@@ -192,13 +192,13 @@ export async function sendsPush(q: Queryable): Promise<boolean> {
   return rows[0]?.phone_push === true
 }
 
-type DeviceRow = { token: string; platform: PushDevice['platform']; web_keys: PushDevice['keys'] }
-const toDevice = (r: DeviceRow): PushDevice => ({ token: r.token, platform: r.platform, keys: r.web_keys })
+type DeviceRow = { token: string; platform: PushDevice['platform']; web_keys: PushDevice['keys']; live: string | null }
+const toDevice = (r: DeviceRow): PushDevice => ({ token: r.token, platform: r.platform, keys: r.web_keys, live: r.live })
 
 /** The phones and browsers of a person on the Crew tab: the apps and browsers signed in with an account whose email is theirs. */
 export async function phonesOf(q: Queryable, person: string): Promise<PushDevice[]> {
   const { rows } = await q.query<DeviceRow>(
-    `SELECT d.token, d.platform, d.web_keys FROM push_devices d JOIN users u ON u.id = d.user_id JOIN people p ON p.id = $1
+    `SELECT d.token, d.platform, d.web_keys, d.live FROM push_devices d JOIN users u ON u.id = d.user_id JOIN people p ON p.id = $1
       WHERE NOT u.disabled AND (lower(trim(p.email)) = lower(trim(u.email)) OR p.other_emails ? lower(trim(u.email)))`,
     [person],
   )
@@ -207,7 +207,7 @@ export async function phonesOf(q: Queryable, person: string): Promise<PushDevice
 
 /** The phones and browsers an account itself is signed in on. */
 export async function devicesOfAccount(q: Queryable, userId: string): Promise<PushDevice[]> {
-  const { rows } = await q.query<DeviceRow>('SELECT token, platform, web_keys FROM push_devices WHERE user_id = $1', [userId])
+  const { rows } = await q.query<DeviceRow>('SELECT token, platform, web_keys, live FROM push_devices WHERE user_id = $1', [userId])
   return rows.map(toDevice)
 }
 

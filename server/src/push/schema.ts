@@ -11,6 +11,8 @@ import type { Module } from '../migrations.ts'
  *   none waits to go out once the switch is turned on.
  *
  * - `day_cards`: one row for each day of a booking whose call went to its person's phone (ADR 0345), with what it said.
+ * - `live_cards`: each of those cards on a phone that draws it live (ADR 0346), by the phone's token, with what Apple
+ *   gave to change it by, until it's taken down.
  *
  * The switches are the `phone_push` and `day_cards` columns on the settings' "push" row. Versioned on its own (push_schema_version),
  * after the accounts and the settings it names.
@@ -75,6 +77,21 @@ const MIGRATIONS: string[] = [
   CREATE INDEX IF NOT EXISTS day_cards_up ON day_cards (state) WHERE state = 'up';
   CREATE INDEX IF NOT EXISTS day_cards_person ON day_cards (person_id, day);
   ALTER TABLE settings ADD COLUMN IF NOT EXISTS day_cards boolean;
+  `,
+  // ADR 0346: the live card. A phone whose app can draw one says so with `live`: on an iPhone the token Apple starts one
+  // by, on Android just 'yes'. And a row for each card on each such phone, till it's taken down.
+  `
+  ALTER TABLE push_devices ADD COLUMN IF NOT EXISTS live text;
+  CREATE TABLE IF NOT EXISTS live_cards (
+    card_id     text NOT NULL,
+    token       text NOT NULL,
+    platform    text NOT NULL CHECK (platform IN ('ios', 'android')),
+    key_hash    text UNIQUE,
+    live_token  text,
+    until       timestamptz NOT NULL,
+    PRIMARY KEY (card_id, token)
+  );
+  CREATE INDEX IF NOT EXISTS live_cards_until ON live_cards (until);
   `,
 ]
 
