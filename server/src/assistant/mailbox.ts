@@ -31,6 +31,7 @@ import {
   PRODUCT_RULE,
   roleKey,
   stockList,
+  workingDayAfter,
 } from '@sh/shared'
 import type { FastifyBaseLogger } from 'fastify'
 import { open } from '../calendar/crypto.ts'
@@ -70,6 +71,8 @@ const THREAD_LENGTH = 40_000
 const MOST_JOBS = 150
 /** Threads shown on Quotes: those with mail in this many days. */
 const SHOWN_DAYS = 30
+/** A question for the client is wanted this many working days after it's read: time to answer while the enquiry is warm, without being late the next morning. */
+const QUESTION_DAYS = 2
 /** The company's own addresses: mail from them is the office answering, not the client. */
 export const OWN_DOMAIN = 'sessionhire.com'
 /** Where the history says Claude's changes came from. */
@@ -424,7 +427,7 @@ export class Mailbox {
 
   /**
    * A thread's questions as tasks on the to-do list (ADR 0287), as Claude: one for each thing to ask the client, about
-   * the thread's job and wanted the day it's read, as an enquiry is answered while it's warm. A question already there
+   * the thread's job, wanted two working days on and given to whoever has the job's quote. A question already there
    * is left as people have it, with whoever has it; one Claude no longer asks goes, unless it was answered or ticked.
    */
   private async listQuestions(threadId: string, projectId: string, questions: readonly string[]): Promise<void> {
@@ -433,11 +436,14 @@ export class Mailbox {
     const asks = new Set(questions.map(plain))
     for (const r of rows) if (!r.done_at && !asks.has(plain(r.title))) await this.claude('task.remove', { id: r.id })
     const have = new Set(rows.map((r) => plain(r.title)))
-    const today = irishToday(this.now())
+    // Wanted two working days on, and given to whoever has the job's quote (audit of 22 December 2026, finding 16): raised for
+    // the day it was read and for nobody, every question was red by the next morning with no one's name on it.
+    const dueOn = workingDayAfter(irishToday(this.now()), QUESTION_DAYS)
+    const ownerId = (await this.db.reads.query<{ owner_id: string | null }>(`SELECT owner_id FROM job_steps WHERE project_id = $1 AND step = 'quote'`, [projectId])).rows[0]?.owner_id ?? null
     for (const q of questions) {
       if (!q.trim() || have.has(plain(q))) continue
       have.add(plain(q))
-      await this.claude('task.raise', { id: newId(), raised: 'question', title: q, note: '', jobId: projectId, threadId, opens: 'quote', dueOn: today })
+      await this.claude('task.raise', { id: newId(), raised: 'question', title: q, note: '', jobId: projectId, threadId, opens: 'quote', dueOn, ownerId })
     }
     await this.db.query('UPDATE mail_notes SET on_list = true WHERE thread_id = $1', [threadId])
   }

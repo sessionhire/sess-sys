@@ -3,6 +3,14 @@
 Newest first. Each entry says what changed, what was checked, and what is
 waiting on someone.
 
+## 31 December 2026: the audit's findings 15 to 19, the to-do list
+
+The second group ([ADR 0349](adr/0349-a-to-do-list-that-remembers.md)): a follow-up the office dismisses isn't written again the next
+morning; a question for a client is wanted two working days on and goes to whoever has the quote; a finished job isn't asked for crew or a
+de-prep it never had; a job's page says what came back; and To do shows its list the first time a phone opens it. Checked with made-up
+data in the server's and the browser's tests.
+**Waiting on:** nothing.
+
 ## 31 December 2026: the audit's findings 9 to 14, no money missed
 
 Colly asked on 30 December for all the audit's remaining findings to be worked through. These six are the first group

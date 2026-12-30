@@ -188,6 +188,36 @@ describe('Claude’s to-do list (ADR 0097)', () => {
     expect((await app.inject({ method: 'POST', url: '/api/assistant/todo/done', payload: { listId: list.id, key: '1', done: true } })).statusCode).toBe(404)
   })
 
+  it("doesn't bring back what the office dismissed, in any words, until the client writes again (audit of 22 December 2026, finding 15)", async () => {
+    const mine = structuredClone(answer)
+    const { app, db, asked } = await setup({ answer: mine })
+    await ok(app, m('assistant.use', { on: true }), ...jobs)
+    const list = (await app.inject({ method: 'POST', url: '/api/assistant/todo' })).json().list as TodoList
+    await ok(app, m('task.dismiss', { id: `follow-${list.id}-1`, dismissed: true }))
+    const open = async () => (await db.query<{ id: string; title: string }>(`SELECT id, title FROM tasks WHERE done_at IS NULL AND dismissed_at IS NULL ORDER BY id`)).rows
+
+    // The next morning Claude writes the same thing in other words, and something else about another job.
+    mine.items = [
+      { jobId: 'gala', where: 'quote', title: 'Follow up with the gala client about their quote', why: 'Ten days now.' },
+      { jobId: 'launch', where: 'quote', title: 'Send the Harbour launch quote', why: 'They want it by Friday.' },
+    ]
+    const next = (await app.inject({ method: 'POST', url: '/api/assistant/todo' })).json().list as TodoList
+    const told = JSON.parse(asked[1]!.user.replace(/^<facts>\n|\n<\/facts>$/g, ''))
+    expect(told.dealtWithLately).toMatchObject([{ jobId: 'gala', title: 'Chase the Autumn gala quote', how: "dismissed: doesn't need doing" }])
+    expect(asked[1]!.system).toContain('dealtWithLately')
+    // The list and the tasks agree: only the new thing came.
+    expect(next.items.map((i) => i.title)).toEqual(['Send the Harbour launch quote'])
+    expect(await open()).toEqual([{ id: `follow-${next.id}-1`, title: 'Send the Harbour launch quote' }])
+    // The dismissed one is still there to bring back.
+    expect((await db.query(`SELECT 1 FROM tasks WHERE id = $1 AND dismissed_at IS NOT NULL`, [`follow-${list.id}-1`])).rows).toHaveLength(1)
+
+    // The client writes about the job: it's worth raising again.
+    await db.query(`INSERT INTO mail_threads (id, project_id, kind, last_at, last_outside) VALUES ('t9', 'gala', 'job', now() + interval '1 minute', true)`)
+    mine.items = [{ jobId: 'gala', where: 'quote', title: 'Answer the gala client about their quote', why: 'They wrote this morning.' }]
+    const third = (await app.inject({ method: 'POST', url: '/api/assistant/todo' })).json().list as TodoList
+    expect(third.items.map((i) => i.title)).toEqual(['Answer the gala client about their quote'])
+  })
+
   it('is turned down while Claude is off, like the rest', async () => {
     const { app, asked } = await setup({ answer })
     expect((await app.inject({ method: 'POST', url: '/api/assistant/todo' })).statusCode).toBe(409)

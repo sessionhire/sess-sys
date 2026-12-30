@@ -213,10 +213,13 @@ export const taskHandlers: { [N in Name]: Handler<N> } = {
     // Claude's changes come from the server itself, with no account or role behind them; a device's never do once roles are on.
     if (ctx.user || ctx.role || ctx.via !== 'app') throw new Refused({ code: 'forbidden', message: TASK_CLAUDES })
     const jobId = a.jobId && (await getProject(ctx.tx, a.jobId)) ? a.jobId : null
+    // Given to someone only if they can still have a task: staff, not archived, not erased. Otherwise it's nobody's, as before.
+    const owner = a.ownerId ? await getPerson(ctx.tx, a.ownerId) : undefined
+    const ownerId = owner && !stepOwnerRefusal(owner) && !(await readErasure(ctx.tx, owner.id)) ? owner.id : null
     const { rows } = await ctx.tx.query(
-      `INSERT INTO tasks (id, kind, raised, title, note, project_id, thread_id, opens, due_on) VALUES ($1, 'hand', $2, $3, $4, $5, $6, $7, $8)
+      `INSERT INTO tasks (id, kind, raised, title, note, project_id, thread_id, opens, due_on, owner_id) VALUES ($1, 'hand', $2, $3, $4, $5, $6, $7, $8, $9)
        ON CONFLICT (id) DO NOTHING RETURNING id`,
-      [a.id, a.raised, a.title, a.note, jobId, a.threadId, a.opens, a.dueOn],
+      [a.id, a.raised, a.title, a.note, jobId, a.threadId, a.opens, a.dueOn, ownerId],
     )
     if (rows.length) await emit(ctx, 'task', a.id, await getTask(ctx.tx, a.id))
   },

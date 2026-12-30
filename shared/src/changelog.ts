@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.436.1',
+    date: '2026-12-31',
+    title: 'A to-do list that remembers a "no"',
+    what: "Five fixes from the audit of 22 December. A follow-up from Claude that you dismiss stays dismissed: it isn't written again in other words the next morning, unless the client writes about that job in the meantime. A question for a client is now wanted two working days on, not the day it was read, and goes straight to whoever has the job's quote. A job that never had crew stops asking for its crew once it's under way, and a job no kit went out on doesn't ask for its de-prep. A job's page says what came back (\"8 went out, all back\") where it used to go on reading \"8 of 8 out\". And To do on a phone opening it for the first time shows the list, not an empty screen with \"46 new tasks\".",
+    prs: [0],
+    adrs: [349],
+  },
+  {
     version: '1.436.0',
     date: '2026-12-31',
     title: 'No money missed between the quote, the kit and the margin',

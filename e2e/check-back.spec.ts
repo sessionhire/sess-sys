@@ -49,6 +49,9 @@ test("coming back lists every line of the job's kit, and kit never scanned out i
   // The job's Back in task isn't done by the two cables that were scanned: sixteen on its kit have no answer.
   await page.goto(`/#jobs/j-${id}`)
   await expect(page.getByRole('status')).toHaveText('Up to date')
+  // The job's own line says what came back, not that it's out (audit of 22 December 2026, finding 18).
+  await expect(page.locator('.job-facts')).toContainText('2 went out, all back')
+  await expect(page.locator('.job-facts')).not.toContainText('of 18 out')
   await page.getByRole('region', { name: 'Next' }).getByRole('link', { name: 'Check kit is back' }).click()
   await expect(page).toHaveURL(new RegExp(`#jobs/j-${id}/pick$`))
 

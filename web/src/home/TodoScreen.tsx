@@ -198,7 +198,10 @@ export function TodoScreen({ view }: { view: View }) {
   const [, letIn] = useState(0)
   // Asked for with Look again, Claude's own come straight in: they were sent for, so they aren't a surprise.
   const sentFor = useRef(0)
-  if (known.current.key !== key || view.copying || sentFor.current > Date.now()) known.current = { key, ids: new Set(found.map((r) => r.id)) }
+  // An empty list has nothing to slide under a thumb, so what arrives into one is the list (audit of 22 December 2026, finding
+  // 19): a phone opening To do for the first time drew nothing but "46 new tasks · Show" when its first copy landed.
+  const nothingShown = !found.some((r) => known.current.ids.has(r.id) || own.current.has(r.id))
+  if (known.current.key !== key || view.copying || sentFor.current > Date.now() || nothingShown) known.current = { key, ids: new Set(found.map((r) => r.id)) }
   const waiting = found.filter((r) => !known.current.ids.has(r.id) && !own.current.has(r.id))
   const shown = waiting.length ? found.filter((r) => !waiting.includes(r)) : found
   const showWaiting = () => {

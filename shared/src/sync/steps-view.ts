@@ -392,7 +392,11 @@ export function stepsView(
         crewOn.needed === 0
           ? kindOf(job) === 'hire'
             ? { skipped: 'No crew on a dry hire', facts: crewFacts }
-            : { hint: 'No roles added yet', facts: crewFacts }
+            : // Under way or over with no roles, it had none to book (audit of 22 December 2026, finding 17): asking for crew on a
+              // job that's finished was a task someone had to dismiss by hand. Before its first day they may still be coming.
+              on || over
+              ? { skipped: 'No crew were asked for on this job', facts: crewFacts }
+              : { hint: 'No roles added yet', facts: crewFacts }
           : crewOn.booked >= crewOn.needed
             ? { auto: `All ${crewOn.needed} crew booked`, facts: crewFacts }
             : { hint: `${crewOn.booked} of ${crewOn.needed} booked${crewOn.toConfirm ? `, ${crewOn.toConfirm} to confirm` : ''}`, facts: crewFacts },
@@ -434,7 +438,11 @@ export function stepsView(
             : past('on')
                 ? { skipped: 'Nothing went out to come back', facts: backFacts }
                 : { hint: 'Nothing out yet', facts: backFacts },
-      deprep: { hint: openFaults ? `${plural(openFaults, 'fault')} open on its kit` : undefined, facts: { faults: openFaults } },
+      // Over, with nothing that went out or may have, and no fault open: there's nothing to de-prep (finding 17).
+      deprep:
+        over && !finishes && !openFaults
+          ? { skipped: 'No kit went out to de-prep', facts: { faults: 0 } }
+          : { hint: openFaults ? `${plural(openFaults, 'fault')} open on its kit` : undefined, facts: { faults: openFaults } },
     }
     const selling =
       stage === 'selling'
