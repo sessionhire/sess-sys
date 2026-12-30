@@ -38,6 +38,8 @@ struct CallCardView: View {
                             .monospacedDigit()
                             .lineLimit(1)
                             .minimumScaleFactor(0.7)
+                            // Smaller only when the line is too long, never to save height: the time is what's read first.
+                            .fixedSize(horizontal: false, vertical: true)
                         if !words.was.isEmpty {
                             Text("was \(words.was)")
                                 .font(.subheadline)
@@ -52,8 +54,6 @@ struct CallCardView: View {
                         Text(words.note).font(.subheadline).lineLimit(2)
                     }
                 }
-                // The time has the room first: it shrinks only when the line is really too long, not to make space beside it.
-                .layoutPriority(1)
                 Spacer(minLength: 0)
                 if let directions = words.directions {
                     if pressable {
