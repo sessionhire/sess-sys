@@ -29,6 +29,15 @@ already has a page for each venue, with its documents, sign-in, backups and a pa
    no signal the pack is still made, and says which venue's plan it's without.
 7. **The code is a copy** (`web/src/venue`), changed only in Pixel Map Maker and brought over with its `venue:sync`. A test holds
    it to what was copied. Its types are checked there, whose settings are looser than ours, so here they aren't.
+8. **What a drawing says about itself is checked, and what goes out says what it is** (30 December 2026, from a review of
+   ArrayCAD, a tool that turns venue drawings into rooms for sound prediction). A layer's name is read by its whole words,
+   with what is drawn on a building (dimensions, lighting, sockets, doors) checked before walls and stage: letters found
+   anywhere had made a stage of STAGE LIGHTING and walls of WALLPAPER. A drawing's stated units are doubted when they make
+   the building under 5 m or over 300 m across, since AutoCAD writes inches into a drawing made in millimetres unless told
+   otherwise: one line says so and offers the likely units, and the size is never changed for anyone, because a wrong fix is
+   worse than a question. The MVR gets a floor (a floor layer's outline, else the rooms the walls close, else a rectangle
+   named as the guess it is), each wall layer's own name, a class for each kind of thing, and a job's screens, truss and
+   projectors as MVR's own kinds, so a program that sorts a rig by kind can. A plan already kept is not read again.
 
 ## Consequences
 
