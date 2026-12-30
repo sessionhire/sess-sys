@@ -404,7 +404,7 @@ test("a job shows its venue's 3D plan, and leads to adding one", async ({ browse
 })
 
 test("a venue's DWG is added as it was sent, and what reads it comes only then", async ({ browser }) => {
-  // Proves: in the built app, where joining the reader's files up is what can break it, a DWG saved by AutoCAD is read under the page's policy with no error and drawn; the reader isn't fetched with the app or for a DXF.
+  // Proves: in the built app, where joining the reader's files up is what can break it, a DWG saved by AutoCAD is read under the page's policy with no error and drawn; the reader isn't fetched with the app or for a DXF; its stated inches make it 2.8 m across, which no building is, and that is said with the size it would be in feet.
   const page = await (await browser.newContext({ serviceWorkers: 'block' })).newPage()
   const wrong: string[] = []
   page.on('console', (m) => m.type() === 'error' && wrong.push(m.text()))
@@ -424,6 +424,8 @@ test("a venue's DWG is added as it was sent, and what reads it comes only then",
   const form = await add(page, { name: 'hall.dwg', mimeType: 'application/octet-stream', buffer: readFileSync(new URL('./fixtures/saved-by-autocad.dwg', import.meta.url)) })
   await expect(docs.locator('.row.doc', { hasText: '3D plan' })).toHaveCount(2)
   await expect(form.getByRole('alert')).toHaveCount(0)
+  // A sample drawing, not a building: the units it states can't be right, and it's asked about, not changed.
+  await expect(page.getByText('This drawing says it is in inches, which makes it 2.8 m across. Drawn in feet it would be 33 m. Check the size below.')).toBeVisible()
   expect(reader).toHaveLength(1)
   await docs.getByRole('link', { name: `See ${NAME}'s Annex` }).click()
   const plan = page.getByRole('region', { name: '3D plan', exact: true })

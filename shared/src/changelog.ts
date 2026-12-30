@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.428.1',
+    date: '2026-12-30',
+    title: "A venue's drawing stands up right more often, and its MVR says more",
+    what: "Three changes to how a venue's drawing is read and passed on. Layer names are now read by whole words, so a layer called STAGE LIGHTING or WALL SOCKETS is no longer stood up as a stage or as walls; plans you already have stay as they are. If a drawing's own units make the building under 5 m or over 300 m across, which usually means it was drawn in millimetres and saved as inches, a line under the form now says so and gives the size it would be in the likely units; nothing is changed for you, and Measure, then Set the plan's size, puts it right. And Download as MVR now gives a file with a floor, each wall layer under its own name, and groups (walls, stage, screens, truss and so on) that the program opening it can hide as a set, with a job's screens, truss and projectors marked as what they are.",
+    prs: [0],
+    adrs: [311],
+  },
+  {
     version: '1.428.0',
     date: '2026-12-29',
     title: "Freelancers are on the hidden games' leaderboards",
