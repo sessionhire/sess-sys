@@ -1924,6 +1924,16 @@ dialog.screen-sheet .screen-answer > h3 { margin: 0; font-size: var(--text-pill)
 .venue-rooms p { margin: 0; }
 .layout-size { display: grid; grid-template-columns: repeat(auto-fit, minmax(5.5rem, 1fr)); gap: var(--group); align-items: end; }
 .layout-points { margin: 0; padding: 0; border: 0; min-width: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr)); gap: var(--ds-space-2) var(--group); }
+/* A line array's own boxes (ADR 0343). What a stack's frame sets its bottom box to is one choice of a few, so it's one track of equal
+   parts, as where a plan is looked from is; the angle at each joint is a short answer, so the joints sit side by side and wrap. */
+.layout-choice { display: grid; gap: var(--ds-space-1); }
+.layout-choice > small { color: var(--muted); font-size: var(--text-hint); }
+.layout-track { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: var(--ds-space-1); padding: var(--ds-space-1); border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--bg); }
+.app .layout-track button { min-height: 44px; min-width: 0; padding: 0 var(--ds-space-1); border: 0; border-radius: var(--radius-control); background-color: transparent; color: var(--muted); line-height: 1.2; white-space: normal; overflow-wrap: anywhere; }
+.app .layout-track button[aria-pressed='true'] { background-color: var(--ink); color: var(--bg); }
+.layout-joints { display: grid; grid-template-columns: repeat(auto-fill, minmax(5.5rem, 1fr)); gap: var(--ds-space-2) var(--group); align-items: end; }
+.layout-joints > legend { grid-column: 1 / -1; }
+.app .layout-joints select { width: 100%; min-width: 0; }
 .venue-mark-form .venue-mark-ask { margin: 0; }
 .venue-mark-place { margin: 0; padding: 0; border: 0; min-width: 0; display: grid; grid-template-columns: 1fr 1fr; gap: var(--group); align-items: end; }
 .venue-mark-place > :is(legend, small, .actions) { grid-column: 1 / -1; }

@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.434.0',
+    date: '2026-12-30',
+    title: "A speaker on a job's layout can be a line array",
+    what: "On a job's layout in its venue's 3D plan, a speaker can now be a line array. Say which box (d&b J, V, Y, Q1 or T10, or L-Acoustics K2, K3, Kara II or A10), how many, whether it hangs or stands on the ground, and the angle at each joint. It is drawn box by box at its true size and curve, and crew see it that way from their call sheet, with its boxes and how high its top is. Its boxes and frame are added up for its weight, which counts on the rigging point it hangs from. Only the angles a box has can be picked, and no more boxes stand in a stack than the maker allows. Where a quote has PA boxes, the layout offers to place them. It doesn't say whether a hang is safe: that is still for the maker's software and the plot.",
+    prs: [719],
+    adrs: [343],
+  },
+  {
     version: '1.433.0',
     date: '2026-12-30',
     title: 'Your call stays on the Lock Screen',

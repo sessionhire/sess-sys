@@ -1,4 +1,6 @@
 import {
+  arraysToPlace,
+  headsKit,
   layoutInWords,
   pictureStands,
   STOPPED,
@@ -57,6 +59,16 @@ export function screensToPlace(view: View, job: JobView, planId: string): Offere
   })
 }
 
+/** A quote's kit by name, for finding its line array boxes: each line by its product's name where it has one, and never a package's or a screen's own line, whose kit is the lines under it. */
+export function kitNamed(view: View, job: JobView): { name: string; qty: number }[] {
+  // The version being put together, or the one that counts; none for whoever isn't sent the money.
+  const q = view.money.draftOf(job.id) ?? view.money.currentOf(job.id)
+  if (!q) return []
+  return q.lines.flatMap((l) =>
+    l.kind !== 'kit' || l.words || headsKit(l) ? [] : [{ name: (l.modelId && view.warehouse.models.find((m) => m.id === l.modelId)?.name) || l.what, qty: l.qty }],
+  )
+}
+
 /** Everything the open plan needs to lay the job out in it. */
 export function jobLayoutIn(view: View, job: JobView, planId: string, mayLay: boolean): JobLayout {
   const others = view.venueLayout
@@ -69,7 +81,14 @@ export function jobLayoutIn(view: View, job: JobView, planId: string, mayLay: bo
         : []
     })
     .sort((a, b) => b.start.localeCompare(a.start))
-  return { jobId: job.id, items: view.venueLayout.of(job.id, planId), mayLay, screens: mayLay ? screensToPlace(view, job, planId) : [], others }
+  return {
+    jobId: job.id,
+    items: view.venueLayout.of(job.id, planId),
+    mayLay,
+    screens: mayLay ? screensToPlace(view, job, planId) : [],
+    arrays: mayLay ? arraysToPlace(kitNamed(view, job), view.venueLayout.of(job.id)) : [],
+    others,
+  }
 }
 
 export const LAID = (items: readonly LayoutItemView[]) => `Laid out for this job: ${layoutInWords(items)}`

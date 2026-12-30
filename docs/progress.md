@@ -3,6 +3,16 @@
 Newest first. Each entry says what changed, what was checked, and what is
 waiting on someone.
 
+## 30 December 2026: a line array on a job's layout
+
+Colly chose steps 1 and 2 of the plan to bring our own PA array sums into the app. This is step 1. A speaker on a job's layout can be a line
+array: the box, how many, hung or stood on the ground, and its angles. It is drawn a cabinet at a time, its boxes and frame are added up for
+its rigging point, the makers' limits are held, and the quote's PA boxes are offered to place
+([ADR 0343](adr/0343-a-line-array-on-a-jobs-layout.md)). The drawing is in the shared venue code (pixelmapmaker #29). Checked with made-up
+data on a desk and at a phone's size, in both themes.
+**Waiting on:** a real job with its plot beside it. L-Acoustics' rigging manuals, for K2, K3 and A10's limits and every L-Acoustics frame's
+weight. Step 2, what the seats hear.
+
 ## 30 December 2026: the call as a card on the Lock Screen
 
 Step 3 of today's job on the Lock Screen, the last. The iPhone app has a Live Activity and the Android app a Live Update, put up two hours before the

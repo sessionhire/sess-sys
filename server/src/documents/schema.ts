@@ -208,6 +208,10 @@ const MIGRATIONS: string[] = [
   ALTER TABLE attachments DROP CONSTRAINT IF EXISTS attachments_file_type_check;
   ALTER TABLE attachments ADD CONSTRAINT attachments_file_type_check CHECK (file_type IN ('pdf', 'jpeg', 'png', 'webp', 'heic', 'venue', 'dbev', 'dbpr'));
   `,
+  // A speaker in a job's layout can be a line array (ADR 0343): its boxes and the angles between them, as the app gives them. Null for anything else.
+  `
+  ALTER TABLE venue_layout_items ADD COLUMN IF NOT EXISTS pa_array jsonb;
+  `,
 ]
 
 export const DOCUMENTS: Module = { versionTable: 'documents_schema_version', migrations: MIGRATIONS }
