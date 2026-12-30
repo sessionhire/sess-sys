@@ -24,12 +24,27 @@ const box = (layer: string, x: number, y: number, w: number, d: number) =>
 const hall = (along = 0) =>
   Buffer.from(['0', 'SECTION', '2', 'ENTITIES', ...box('WALLS', 0, 0, 40_000, 24_000), ...box('STAGE', 14_000 + along, 15_000, 12_000, 8_000), '0', 'ENDSEC', '0', 'EOF', ''].join('\n'))
 const file = (buffer: Buffer) => ({ name: 'hall.dxf', mimeType: 'application/dxf', buffer })
+const circle = (layer: string, x: number, y: number) => ['0', 'CIRCLE', '8', layer, '10', String(x), '20', String(y), '40', '150']
+/** The same hall as its rigger drew it: six points over the stage on their own layer, two sockets on the back wall, and the truss they hang. */
+const rigged = () =>
+  Buffer.from(
+    [
+      '0', 'SECTION', '2', 'ENTITIES',
+      ...box('WALLS', 0, 0, 40_000, 24_000),
+      ...box('STAGE', 14_000, 15_000, 12_000, 8_000),
+      ...[21_000, 17_000].flatMap((y) => [16_000, 20_000, 24_000].flatMap((x) => circle('RIGGING POINTS', x, y))),
+      '0', 'LINE', '8', 'RIGGING POINTS', '10', '15000', '20', '21000', '11', '25000', '21', '21000',
+      ...circle('WALL SOCKETS', 10_000, 23_800),
+      ...circle('WALL SOCKETS', 30_000, 23_800),
+      '0', 'ENDSEC', '0', 'EOF', '',
+    ].join('\n')
+  )
 
 const shot = async (page: Page, name: string) => {
   if (process.env.MARK_SHOTS) await page.screenshot({ path: `${process.env.MARK_SHOTS}/${name}.png`, fullPage: true })
 }
 
-async function openPlan(page: Page) {
+async function openPlan(page: Page, drawing = hall(), says: string[] = []) {
   await page.goto('/#jobs/venues')
   await expect(page.getByRole('status').first()).toHaveText('Up to date')
   await page.getByRole('link', { name: new RegExp(`^${NAME}`) }).click()
@@ -38,9 +53,10 @@ async function openPlan(page: Page) {
   await docs.getByRole('button', { name: 'Add a file' }).click()
   const form = docs.getByRole('form', { name: `Add a file for ${NAME}` })
   await form.getByLabel('What is it').selectOption('plan-3d')
-  await form.getByLabel('The file').setInputFiles(file(hall()))
+  await form.getByLabel('The file').setInputFiles(file(drawing))
   await form.getByRole('button', { name: 'Add file' }).click()
   await expect(docs.getByText('Added 3D plan.')).toBeVisible()
+  for (const line of says) await expect(docs.getByText(line)).toBeVisible()
   await docs.getByRole('link', { name: `See ${NAME}'s 3D plan` }).click()
   const plan = page.getByRole('region', { name: '3D plan', exact: true })
   const scene = plan.getByRole('img', { name: new RegExp(`^${NAME} in 3D`) })
@@ -206,3 +222,55 @@ for (const [device, viewport] of [['phone', { width: 390, height: 844 }], ['desk
     await expect(docs.getByText('Its file is deleted too, and so is what\'s marked on it: 2 rigging points, 1 power supply, 1 load-in route.')).toBeVisible()
     await context.close()
   })
+
+test("a drawing's layers named for rigging points and sockets are put on as marks in one press, and taken off in one", async ({ browser }) => {
+  // Proves: a drawing with a RIGGING POINTS and a WALL SOCKETS layer says so as it's added; the plan offers each as a button and marks nothing by itself; a press puts one mark on each symbol, the truss line among them left out, named in the order they're read and with nothing said that the drawing doesn't; one press takes them off again and the button is back; once taken up and one removed on purpose, the layer isn't offered again; a drawing without such layers offers nothing.
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, serviceWorkers: 'block' })
+  const page = await context.newPage()
+  const { plan } = await openPlan(page, rigged(), [
+    'Its layer RIGGING POINTS has 6 symbols on it. Open the plan to add them as rigging points.',
+    'Its layer WALL SOCKETS has 2 symbols on it. Open the plan to add them as power supplies.',
+  ])
+  const marked = plan.getByRole('group', { name: 'Marked on it' })
+  await expect(marked.getByText('Nothing marked on it yet.')).toBeVisible()
+  const layers = marked.getByRole('group', { name: "Mark from the drawing's layers" })
+  await expect(layers.getByRole('button')).toHaveText(['Add 6 rigging points from RIGGING POINTS', 'Add 2 power supplies from WALL SOCKETS'])
+  await expect(marked.getByText('Layers of the drawing are named for these. Nothing is added until you press')).toBeVisible()
+  await shot(page, 'layers-1-offered')
+
+  await layers.getByRole('button', { name: 'Add 6 rigging points from RIGGING POINTS' }).click()
+  await expect(marked.getByText('6 rigging points from RIGGING POINTS are on the plan. The drawing says where they are, not how high or what they hold')).toBeVisible()
+  await expect(marked.getByRole('listitem')).toHaveCount(6)
+  await expect(marked.getByRole('listitem').filter({ hasText: 'R1' })).toContainText('Load limit not known · height not known')
+  await expect(marked.getByRole('listitem').filter({ hasText: 'R1' })).toContainText("From the drawing's layer RIGGING POINTS.")
+  await expect(layers.getByRole('button')).toHaveText(['Add 2 power supplies from WALL SOCKETS'])
+  await shot(page, 'layers-2-added')
+  // R1 is the first a person would count: the upstage row's left end, 4 m left of the middle and 9 m toward the stage.
+  await marked.getByRole('button', { name: 'Change R1' }).click()
+  await expect(plan.getByLabel('Metres to the right, facing the stage')).toHaveValue('-4')
+  await expect(plan.getByLabel('Metres away from the stage')).toHaveValue('-9')
+  await plan.getByRole('form', { name: 'Change R1' }).getByRole('button', { name: 'Cancel' }).click()
+
+  // The form put the one press away with what it said: taken up again from the start.
+  await expect(marked.getByRole('button', { name: /^Undo/ })).toHaveCount(0)
+  for (const n of [1, 2, 3, 4, 5, 6]) {
+    await marked.getByRole('button', { name: `Remove R${n}`, exact: true }).click()
+    await marked.getByRole('button', { name: 'Remove it' }).click()
+  }
+  await expect(layers.getByRole('button')).toHaveText(['Add 6 rigging points from RIGGING POINTS', 'Add 2 power supplies from WALL SOCKETS'])
+  await layers.getByRole('button', { name: 'Add 2 power supplies from WALL SOCKETS' }).click()
+  await expect(marked.getByRole('listitem').filter({ hasText: 'P2' })).toContainText('Supply not known')
+  await marked.getByRole('button', { name: 'Undo: take all 2 off again' }).click()
+  await expect(marked.getByText('All 2 are off the plan again.')).toBeVisible()
+  await expect(marked.getByRole('listitem')).toHaveCount(0)
+  await expect(layers.getByRole('button')).toHaveCount(2)
+
+  // Taken up, then one that isn't a real point removed: what's left stands, and the layer isn't offered again.
+  await layers.getByRole('button', { name: 'Add 6 rigging points from RIGGING POINTS' }).click()
+  await expect(marked.getByRole('listitem')).toHaveCount(6)
+  await marked.getByRole('button', { name: 'Remove R6', exact: true }).click()
+  await marked.getByRole('button', { name: 'Remove it' }).click()
+  await expect(marked.getByRole('listitem')).toHaveCount(5)
+  await expect(layers.getByRole('button')).toHaveText(['Add 2 power supplies from WALL SOCKETS'])
+  await context.close()
+})

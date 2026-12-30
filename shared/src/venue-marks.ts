@@ -135,6 +135,54 @@ export function nextMarkName(kind: VenueMarkKind, marks: readonly Pick<VenueMark
   return `${letter}${Math.max(0, ...used) + 1}`
 }
 
+/**
+ * What a drawing's layer offers as marks (ADR 0325, point 9): a layer named for rigging points, power or doors, and where each
+ * symbol on it is, in the drawing's own units. Found by the shared venue code (`marksOnLayers`). It is a place and no more.
+ */
+export interface LayerOffer {
+  layer: string
+  kind: Exclude<VenueMarkKind, 'route'>
+  at: PlanPoint[]
+}
+
+/** Metres: a mark this near a symbol is that symbol's mark. */
+const SAME_PLACE = 0.5
+
+/**
+ * The layers still on offer: those with no mark of their kind on any of their symbols. Once one has, the layer has been taken up
+ * or marked by hand, so it isn't offered again, and a mark removed on purpose doesn't bring the offer back.
+ */
+export function layersToMark(offers: readonly LayerOffer[], marks: readonly Pick<VenueMark, 'kind' | 'points'>[], settings: Pick<PlanSettings, 'metresPerUnit'>): LayerOffer[] {
+  const near = SAME_PLACE / settings.metresPerUnit
+  return offers.filter((o) => !marks.some((m) => m.kind === o.kind && m.points.some(([x, y]) => o.at.some(([ox, oy]) => Math.hypot(x - ox, y - oy) <= near))))
+}
+
+/** A layer's name as it's said in a line: short enough to read, and never the whole of a very long one. */
+const layerName = (layer: string) => (layer.trim().length > 40 ? `${layer.trim().slice(0, 39)}…` : layer.trim())
+const countOf = (o: LayerOffer) => `${o.at.length} ${o.at.length === 1 ? VENUE_MARK_WORDS[o.kind].one : VENUE_MARK_WORDS[o.kind].many}`
+
+/** The button that takes an offer up. */
+export const layerOfferWords = (o: LayerOffer) => `Add ${countOf(o)} from ${layerName(o.layer)}`
+/** Said where a drawing has just been added, of each layer on offer. */
+export const layerOfferNote = (o: LayerOffer) => `Its layer ${layerName(o.layer)} has ${o.at.length === 1 ? '1 symbol' : `${o.at.length} symbols`} on it. Open the plan to add ${o.at.length === 1 ? 'it as a' : 'them as'} ${o.at.length === 1 ? VENUE_MARK_WORDS[o.kind].one : VENUE_MARK_WORDS[o.kind].many}.`
+/** Said once they're on, with what a drawing can't say of them. */
+const NOT_SAID: Record<LayerOffer['kind'], string> = {
+  rigging: 'The drawing says where they are, not how high or what they hold: type those in as you learn them.',
+  power: "The drawing says where they are, not what they give: type that in as you learn it.",
+  door: 'The drawing says where they are, not how wide they open: type that in as you learn it.',
+}
+export const layerOfferTaken = (o: LayerOffer) => `${countOf(o)} from ${layerName(o.layer)} ${o.at.length === 1 ? 'is' : 'are'} on the plan. ${NOT_SAID[o.kind]}`
+
+/** The marks an offer makes: named on from the ones there, each where its symbol is, with nothing said that the drawing doesn't. */
+export function marksFromLayer(o: LayerOffer, plan: { planId: string; drawing: string }, marks: readonly Pick<VenueMark, 'kind' | 'name'>[], ids: readonly string[]): VenueMark[] {
+  const named = [...marks]
+  return o.at.slice(0, ids.length).map((at, i) => {
+    const name = nextMarkName(o.kind, named)
+    named.push({ kind: o.kind, name })
+    return { id: ids[i]!, planId: plan.planId, kind: o.kind, name, points: [at], height: null, loadKg: null, source: '', supply: '', width: null, high: null, note: `From the drawing's layer ${o.layer.trim().slice(0, 200)}.`, drawing: plan.drawing }
+  })
+}
+
 const metresWords = (n: number) => `${n.toLocaleString('en-IE', { maximumFractionDigits: 2 })} m`
 
 /** What a rigging point holds, in words; one not known is said, never left out. */

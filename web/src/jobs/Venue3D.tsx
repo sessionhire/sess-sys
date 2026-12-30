@@ -1,4 +1,4 @@
-import { laidOut, onFloor, type OnFloor, type VenueMarkView, type VenueSightView } from '@sh/shared'
+import { laidOut, onFloor, type LayerOffer, type OnFloor, type VenueMarkView, type VenueSightView } from '@sh/shared'
 import { STEP_UP, underneath } from '@sh/shared/screen-room'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
@@ -43,6 +43,7 @@ export default function Venue3D({ file, updated, name, planId, marks, sights, ma
   const [scan, setScan] = useState<SeenScan>()
   const [pin, setPin] = useState<SightPin>()
   const [def, setDef] = useState<VenueDef>()
+  const [offered, setOffered] = useState<LayerOffer[]>([])
   const [look, setLook] = useState<Look | 'seat' | undefined>('angle')
   const [drawn, setDrawn] = useState<THREE.Group>()
   const [wrong, setWrong] = useState<string>()
@@ -64,6 +65,8 @@ export default function Venue3D({ file, updated, name, planId, marks, sights, ma
         mine = read.drawn
         if (live) {
           setDef(read.def)
+          // Only whoever marks the plan is offered its layers as marks.
+          setOffered(mayMark ? read.offered() : [])
           setDrawn(mine)
         } else letGo(mine)
       } catch (err) {
@@ -74,7 +77,7 @@ export default function Venue3D({ file, updated, name, planId, marks, sights, ma
       live = false
       if (mine) letGo(mine)
     }
-  }, [file])
+  }, [file, mayMark])
 
   // The scene, the camera and the controls, once there's something to show.
   useEffect(() => {
@@ -242,7 +245,7 @@ export default function Venue3D({ file, updated, name, planId, marks, sights, ma
       {layout && <VenueLayout layout={layout} planId={planId} settings={def} marks={marks} tapped={tapped} under={under} onDraft={setPutting} />}
       {layout && !putting && <LayoutChecks settings={def} marks={marks} items={layout.items} onSit={sit} />}
       {layout && marks.length > 0 && <h3>Marked on the building</h3>}
-      {!(layout && !marks.length) && <VenueMarks planId={planId} settings={def} marks={marks} mayMark={mayMark} tapped={tapped} onDraft={setDraft} />}
+      {!(layout && !marks.length) && <VenueMarks planId={planId} settings={def} marks={marks} offered={offered} mayMark={mayMark} tapped={tapped} onDraft={setDraft} />}
       </div>
       {lookOnly ? (
         <p className="hint">{measured}, going by the plan. It's a guide, not a survey.</p>
