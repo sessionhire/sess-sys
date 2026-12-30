@@ -28,7 +28,7 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
-    version: '1.432.0',
+    version: '1.431.0',
     date: '2026-12-30',
     title: 'A role can have a different call time on some days',
     what: "When a role runs over more than one day, press Different on some days under Call time, as you add it or change it, and type the days that start later or earlier. Each day's calendar invite then has its own time, and so do the offer, the crew's own page, the call sheet, the Crewbox pack and the check on rest between days. If the job moves, the times move with it. A new time goes on WhatsApp only to people asked or booked for the day it changed. The to-do list also now has a line for any job with crew booked today or tomorrow and no call time on their role.",
