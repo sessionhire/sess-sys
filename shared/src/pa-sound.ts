@@ -779,21 +779,53 @@ export interface AnglesFound {
  * is stays put: the top of a hung one's top box, and the bottom of a stack's bottom box.
  */
 export function anglesFor({ array: placed, seats }: AnglesAsk): AnglesFound {
-  const { array, hung } = placed
-  const kinds = kindsOf(array)
-  const now = soundArray(placed).boxes
-  // Seen from the edge that stays put: the top of the top box's front, or the bottom of the bottom one's.
-  const last = now.at(-1)!
-  const [out, edge] = hung ? [now[0]!.x, now[0]!.y] : [last.x - last.n * last.h, last.y - last.c * last.h]
-  const [st, ct] = [Math.sin(placed.turn * rad), Math.cos(placed.turn * rad)]
-  const from = { x: placed.x + out * st, z: placed.z + out * ct, turn: placed.turn }
-  const halves = [Math.max(...kinds.map((k) => k.l)), Math.max(...kinds.map((k) => k.r))] as const
-  const fine = rowsFor(from, halves, seats, 1)
+  const { edge, rows } = sideOn(placed, seats)
+  const fine = rows(1)
   if (!fine.length) return { array: null, rows: 0, near: 0, far: 0, forced: false }
   return {
-    ...anglesOver(array, hung, edge, { fine, rough: rowsFor(from, halves, seats, 2), level: oneLevel(fine) }),
+    ...anglesOver(placed.array, placed.hung, edge, { fine, rough: rows(2), level: oneLevel(fine) }),
     rows: fine.length,
     near: tenth(fine[0]![0]),
     far: tenth(fine.at(-1)![0]),
   }
+}
+
+/**
+ * A placed array seen from its side, from the edge of it that stays put: the top of a hung one's top box's front, or
+ * the bottom of a stack's bottom one's. Its boxes as they are now, with how far out and up they are from that edge's
+ * place on the floor, how high the edge is, and the rows of seats in front of it.
+ */
+function sideOn(placed: PlacedArray, seats: readonly SeatBlock[]) {
+  const kinds = kindsOf(placed.array)
+  const now = soundArray(placed).boxes
+  const last = now.at(-1)!
+  const [out, edge] = placed.hung ? [now[0]!.x, now[0]!.y] : [last.x - last.n * last.h, last.y - last.c * last.h]
+  const [st, ct] = [Math.sin(placed.turn * rad), Math.cos(placed.turn * rad)]
+  const from = { x: placed.x + out * st, z: placed.z + out * ct, turn: placed.turn }
+  const halves = [Math.max(...kinds.map((k) => k.l)), Math.max(...kinds.map((k) => k.r))] as const
+  return { boxes: now.map((b) => ({ ...b, x: b.x - out })), edge, rows: (step: number) => rowsFor(from, halves, seats, step) }
+}
+
+export type AimsClear = 'over' | 'under' | 'none'
+/**
+ * Whether an array aims clear of every seat in front of it. 'over': even its bottom box aims above the farthest of
+ * them. 'under': even its top box aims below the nearest, at the floor in front of the first row. 'none': no seat is
+ * in front of it at all. What the seats get from it is then off the edge of its cover, where this sum knows least, and
+ * how even they are says nothing of whether they're played to: that has to be said beside the figures.
+ *
+ * A seat counts as played to within half a box's own cover of where the box aims, and 2 degrees more to be sure. Up
+ * and down a box covers about its biggest joint angle, which its maker sets so that two boxes just meet; a curved box
+ * covers its own angle.
+ */
+export function aimsClear(placed: PlacedArray, seats: readonly SeatBlock[]): AimsClear | null {
+  const { boxes, rows } = sideOn(placed, seats)
+  const all = rows(1)
+  if (!all.length) return 'none'
+  const { angles } = PA_BOXES[placed.array.box]
+  const cover = (b: SoundBox) => (b.arc ? b.arc / rad : angles ? Math.max(...angles) : 10) / 2 + 2
+  const down = (b: SoundBox, s: Row) => Math.atan2(b.y - s[1], s[0] - b.x) / rad
+  const [top, bottom] = [boxes[0]!, boxes.at(-1)!]
+  if (all.every((s) => down(bottom, s) > bottom.a + cover(bottom))) return 'over'
+  if (all.every((s) => down(top, s) < top.a - cover(top))) return 'under'
+  return null
 }

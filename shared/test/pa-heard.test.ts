@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { allSaid, anglesSaid, bandNamed, blockSaid, HEARD_IS, HEARD_STEPS, heardIn, heardNotes, heardStep, heardTable, partSaid, quietestSeat, seatSaid } from '../src/pa-heard.ts'
+import { aimsSaid, allSaid, anglesSaid, bandNamed, blockSaid, HEARD_IS, HEARD_OURS, HEARD_STEPS, heardIn, heardNotes, heardStep, heardTable, partSaid, pinSaid, quietestSeat, seatSaid } from '../src/pa-heard.ts'
 import { anglesFor, heard, type AnglesFound, type Heard, type PlacedArray, type SeatBlock } from '../src/pa-sound.ts'
 import type { SpeakerArray } from '../src/pa-arrays.ts'
 
@@ -117,6 +117,7 @@ describe('what the seats hear, in words', () => {
     expect(seatSaid(made, stalls, made.blocks[0]!, 2, 3)).toBe('Stalls, 4 m back from the front, 1 m to the right of the middle as you sit. Under the loudest seat by 4 dB at 250 Hz, 9 dB at 1 kHz and 16 dB at 4 kHz.')
     expect(seatSaid(made, stalls, made.blocks[0]!, 1, 0)).toBe('Stalls, at the front, in the middle. Under the loudest seat by 0 dB at 250 Hz, 0 dB at 1 kHz and 0 dB at 4 kHz.')
     expect(seatSaid(made, stalls, made.blocks[0]!, 0, 1)).toMatch(/^Stalls, 2 m back from the front, 1 m to the left of the middle as you sit\./)
+    expect([-9.4, -0.4, 0].map(pinSaid)).toEqual(['9 dB under', 'Loudest', 'Loudest'])
   })
 
   it('gives the same figures as a table, front to back, with deep blocks in strips', () => {
@@ -138,7 +139,9 @@ describe('what the seats hear, in words', () => {
   })
 
   it('says what it is and what it leaves out, and what of this layout is not in it', () => {
-    expect(HEARD_IS).toMatch(/^Our own sum, not yet compared with a real design\./)
+    expect(HEARD_OURS).toBe('Our own sum, not yet compared with a real design.')
+    expect(HEARD_IS).toMatch(/^It is the sound straight from the boxes: nothing off a wall, a floor or a roof/)
+    expect(HEARD_IS).toContain("Subs aren't in it.")
     const one = { arrays: [{}] as PlacedArray[] }
     expect(heardNotes({ groups: [{ box: 'J', name: 'J8 or J12', arrays: [] }], others: [], moved: [] }, one, 1)).toEqual(["At ears 1.2 m over each row's floor, a place every metre, in still air at 20 °C."])
     expect(
@@ -177,6 +180,24 @@ describe('the words on the real sums', () => {
     const q = quietestSeat(got, 2)!
     expect(seatSaid(got, hall, got.blocks[0]!, q.ix, q.iz)).toMatch(/^Stalls, .+\. Under the loudest seat by \d+ dB at 250 Hz, \d+ dB at 1 kHz and \d+ dB at 4 kHz\.$/)
     expect(heardTable(got, hall, got.blocks[0]!).rows.length).toBeLessThanOrEqual(12)
+  })
+
+  it('say which arrays aim clear of every seat, before any figure is read as cover', () => {
+    const level = (name: string, more: Partial<PlacedArray> = {}): PlacedArray => ({ ...hang(-6), name, array: { ...j, splays: Array(7).fill(0), tilt: 0 }, ...more })
+    // Aimed at the seats: nothing to say.
+    expect(aimsSaid([hang(-6), hang(6)], [hall])).toEqual([])
+    // Straight and level, as an array is until its angles are set.
+    expect(aimsSaid([level('PA left')], [hall])).toEqual(['PA left aims over the heads of every seat in front of it, so these figures say little. Change it to aim it at the seats.'])
+    expect(aimsSaid([level('PA left'), level('PA right', { x: 6 })], [hall])).toEqual([
+      'PA left and PA right aim over the heads of every seat in front of them, so these figures say little. Change them to aim them at the seats.',
+    ])
+    // Tipped at the floor in front of seats that start far back, and one that faces away, each in its own line.
+    const back: SeatBlock = { ...hall, z: 30, d: 10 }
+    expect(aimsSaid([level('Delay', { array: { ...j, splays: Array(7).fill(0), tilt: 45 } }), level('Spare', { turn: 180 }), level('Other', { turn: 180 })], [back])).toEqual([
+      'Delay aims at the floor in front of the first row, so these figures say little. Change it to aim it at the seats.',
+      'Spare and Other have no seats in front of them. Turn them to face the seats, or move them.',
+    ])
+    expect(aimsSaid([level('Spare', { turn: 180 })], [hall])).toEqual(['Spare has no seats in front of it. Turn it to face the seats, or move it.'])
   })
 
   it('read as a sentence for the angles found', () => {

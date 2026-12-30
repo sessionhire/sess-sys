@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { PA_BOXES, PA_BOX_KEYS, PA_SIDES, arrayShape, type PaBoxKey, type PaSideKey, type SpeakerArray } from '../src/pa-arrays.ts'
 import {
   HEARD_BANDS,
+  aimsClear,
   airLoss,
   anglesFor,
   anglesOver,
@@ -556,6 +557,29 @@ describe('the angles for an array where it is on a plan', () => {
     expect(anglesFor({ array: start, seats: [] }).array).toBeNull()
     // A J8 covers 40° either side: a block 60° off to one side is another array's to cover.
     expect(anglesFor({ array: start, seats: [{ ...stalls, x: 30, z: 10, w: 6, d: 6 }] }).array).toBeNull()
+  })
+
+  it('is said to aim clear of the seats when none of them is between where its top and its bottom box aim', () => {
+    // Straight and level 8 m up, as an array is until its angles are set: the farthest seat is under all of it.
+    const start = hang({ array: straight('J', 8), x: 0, up: 8 - 8 * 0.36 })
+    expect(aimsClear(start, [stalls])).toBe('over')
+    // Aimed at them, it isn't.
+    expect(aimsClear({ ...start, array: anglesFor({ array: start, seats: [stalls] }).array! }, [stalls])).toBeNull()
+    // The same from a higher seat: the back of a rake comes up into where it aims.
+    expect(aimsClear(start, [{ ...stalls, rise: 6 }])).toBeNull()
+    // Tipped at the floor in front of seats that start far back.
+    const back: SeatBlock = { ...stalls, z: 30, d: 10 }
+    expect(aimsClear({ ...start, array: { ...start.array, tilt: 45 } }, [back])).toBe('under')
+    // With rows near enough to be in it, it plays to those.
+    expect(aimsClear({ ...start, array: { ...start.array, tilt: 45 } }, [stalls])).toBeNull()
+    // Facing away, or with no seats.
+    expect(aimsClear({ ...start, turn: 180 }, [stalls])).toBe('none')
+    expect(aimsClear(start, [])).toBe('none')
+    // A stack on the floor, level: its boxes are at the height of the heads.
+    const stack: PlacedArray = { id: 'g', name: 'Stack', array: straight('Y', 4), hung: false, x: 0, z: 0, up: 0.4, turn: 0 }
+    expect(aimsClear(stack, [stalls])).toBeNull()
+    // The same on a tower over a block that ends near it: every head is well under it.
+    expect(aimsClear({ ...stack, up: 6 }, [{ ...stalls, z: 9, d: 12 }])).toBe('over')
   })
 
   it('keep a stack to what its frame sets to, and say when the front row is out of its reach', () => {

@@ -1,4 +1,4 @@
-import { laidOut, onFloor, type LayerOffer, type OnFloor, type VenueMarkView, type VenueSightView } from '@sh/shared'
+import { HEARD_OURS, HEARD_STEPS, laidOut, onFloor, type LayerOffer, type OnFloor, type VenueMarkView, type VenueSightView } from '@sh/shared'
 import { STEP_UP, underneath } from '@sh/shared/screen-room'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
@@ -13,10 +13,12 @@ import type { VenueDef } from '../venue/types'
 import { measureRoom } from './measureRoom.ts'
 import { LayoutChecks } from './LayoutChecks.tsx'
 import { PlanSize } from './PlanSize.tsx'
+import { HEARING, type Hearing } from './SeatsHear.tsx'
 import { VenueLayout, type JobLayout, type LayoutDraft } from './VenueLayout.tsx'
 import { VenueMarks, type MarkDraft } from './VenueMarks.tsx'
 import { VenueSights, type SeenScan, type SightPin } from './VenueSights.tsx'
 import { drawMarks, floorAt } from './venueMarks3d.ts'
+import { drawHeard, type HeardMap, type SeatAt } from './venueSound3d.ts'
 import type { DrawnSplat } from './splat.ts'
 import { FINGERS } from './wholeScreen.ts'
 import { drawVenue, letGo, LOOKS, reach, sizeInWords, stageIn, type Look, type Stage } from './venueStage.ts'
@@ -29,7 +31,8 @@ import { drawVenue, letGo, LOOKS, reach, sizeInWords, stageIn, type Look, type S
  * set to one of three looks, which work from a keyboard. It's drawn by the
  * code Pixel Map Maker and Throw Calc draw it with (web/src/venue), so it's
  * the same building in each. It's measured, cut through and taken apart by layers with the tools all of them share (ADR 0333). What's marked on it (ADR 0325) is drawn over
- * it, and put there by a tap; the drawing itself isn't changed here. Opened from a job, that job is laid out in it (ADR 0335).
+ * it, and put there by a tap; the drawing itself isn't changed here. Opened from a job, that job is laid out in it (ADR 0335),
+ * and what its seats hear from its line arrays can be drawn over them, with a tap on a seat for its figure (ADR 0344).
  */
 
 /** `file` is the venue file as it's kept, put there at `updated`; `name` the venue's; `planId` the document it is, whose marks these are; `lookOnly` for crew, who don't keep plans right or take them elsewhere. */
@@ -38,6 +41,11 @@ export default function Venue3D({ file, updated, name, planId, marks, sights, ma
   const outer = useRef<HTMLDivElement>(null)
   const stage = useRef<Stage>(undefined)
   const tapped = useRef<((at: OnFloor) => void) | undefined>(undefined)
+  // What the seats hear (ADR 0344): what of it is looked at, the map while it's drawn, and where a press on it goes.
+  const [hearing, setHearing] = useState<Hearing>(HEARING)
+  const [heardMap, setHeardMap] = useState<HeardMap>()
+  const seatTapped = useRef<((at: SeatAt) => void) | undefined>(undefined)
+  const seatAt = useRef<((x: number, y: number) => void) | undefined>(undefined)
   const [draft, setDraft] = useState<MarkDraft>()
   const [putting, setPutting] = useState<LayoutDraft>()
   const [scan, setScan] = useState<SeenScan>()
@@ -99,7 +107,10 @@ export default function Venue3D({ file, updated, name, planId, marks, sights, ma
       from = e.isPrimary ? [e.clientX, e.clientY] : undefined
     }
     const click = (e: MouseEvent) => {
-      if (!tapped.current || t.tools.measuring() || !from || Math.hypot(e.clientX - from[0], e.clientY - from[1]) > 6) return
+      if (t.tools.measuring() || !from || Math.hypot(e.clientX - from[0], e.clientY - from[1]) > 6) return
+      // With nothing being placed, a press on a seat whose sound is drawn says that seat. Not a finger's on the page, which
+      // opens it on the whole screen (ADR 0331): there it's zoomed until a seat is big enough to press.
+      if (!tapped.current) return t.whole.live() ? seatAt.current?.(e.clientX, e.clientY) : undefined
       const at = floorAt(camera, canvas, e.clientX, e.clientY, radius)
       if (at) tapped.current({ right: at[0], toward: at[1] })
     }
@@ -159,6 +170,8 @@ export default function Venue3D({ file, updated, name, planId, marks, sights, ma
         return { name: s.name, at: [right, s.up, toward] as [number, number, number], current: false }
       }),
       ...(pin && [pin.x, pin.z, pin.up].every(Number.isFinite) ? [{ name: pin.name, at: [pin.x, pin.up, pin.z] as [number, number, number], current: true }] : []),
+      // The seat whose sound is said: first, so there's always room for it.
+      ...(heardMap?.pin ? [{ name: heardMap.pin.label, at: heardMap.pin.at, current: true, kind: 'seat' }] : []),
     ])
     t.after = place
     t.render()
@@ -166,7 +179,32 @@ export default function Venue3D({ file, updated, name, planId, marks, sights, ma
       t.after = undefined
       clear()
     }
-  }, [marks, draft, standing, sights, pin, drawn, def, lookOnly, name])
+  }, [marks, draft, standing, sights, pin, heardMap?.pin, drawn, def, lookOnly, name])
+
+  // What the seats hear, over them, in the key's own colours.
+  useEffect(() => {
+    const [t, el] = [stage.current, box.current]
+    if (!t || !el || !drawn || !heardMap) return
+    const style = getComputedStyle(el)
+    const map = drawHeard(
+      heardMap,
+      HEARD_STEPS.map((_, i) => style.getPropertyValue(`--ds-chart-seq-${HEARD_STEPS.length - i}`).trim()),
+      style.color,
+    )
+    t.scene.add(map.mesh)
+    seatAt.current = (x, y) => {
+      const at = map.at(t.camera, t.canvas, x, y)
+      if (at) seatTapped.current?.(at)
+    }
+    t.render()
+    return () => {
+      seatAt.current = undefined
+      t.scene.remove(map.mesh)
+      map.dispose()
+      // Not once the plan itself has gone.
+      if (stage.current === t) t.render()
+    }
+  }, [heardMap?.heard, heardMap?.band, heardMap?.picked, heardMap?.seats, drawn, lookOnly, name])
 
   // How it looks, in the building's place or over it while it's lined up. Its file is read once, however often it's moved.
   const [seen, setSeen] = useState<{ file: ArrayBuffer; splat: DrawnSplat }>()
@@ -205,12 +243,19 @@ export default function Venue3D({ file, updated, name, planId, marks, sights, ma
   const marking = !!draft || !!putting || !!pin
   useEffect(() => {
     // A tap is then its place, on the page as on the whole screen.
-    stage.current?.whole.set({ tapIsTaken: marking, say: marking ? `Tap where it goes, then Close. ${FINGERS}` : FINGERS })
+    stage.current?.whole.set({ tapIsTaken: marking })
     if (!marking) return
     stage.current?.tools.stopMeasuring()
     setLook('above')
     if (box.current) glideTo(box.current, { block: 'nearest' })
   }, [marking, drawn])
+  // What's said under it on a phone's whole screen, where the page's own words are out of sight.
+  const heardSaid = heardMap
+    ? `${heardMap.say}${heardMap.pressed ? '' : ' Tap a seat for its figure.'} ${heardMap.title}: each step fainter is 3 dB under the loudest seat. ${HEARD_OURS}`
+    : ''
+  useEffect(() => {
+    stage.current?.whole.set({ say: marking ? `Tap where it goes, then Close. ${FINGERS}` : heardSaid ? `${heardSaid} ${FINGERS}` : FINGERS })
+  }, [marking, heardSaid, drawn, lookOnly, name])
 
   if (wrong) return <Refusal error={wrong} />
   if (!drawn || !size || !def) return <p className="hint">Drawing it in 3D…</p>
@@ -237,13 +282,47 @@ export default function Venue3D({ file, updated, name, planId, marks, sights, ma
         ))}
       </div>
       <div ref={box} className="venue-3d-scene" data-marking={marking || undefined} />
+      {heardMap && (
+        <div className="heard-key">
+          <p>
+            <b>{`What the seats hear: ${heardMap.title}.`}</b> {HEARD_OURS}
+          </p>
+          <ul aria-label="What the colours over the seats mean">
+            {HEARD_STEPS.map((step, i) => (
+              <li key={step}>
+                <span className="heard-swatch" data-step={i} aria-hidden="true" />
+                {step}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {/* Here before there's anything to say in it, so that a seat pressed on the plan is read out. */}
+      <p className="heard-readout" aria-live="polite">
+        {heardMap ? `${heardMap.say}${heardMap.pressed ? '' : matchMedia('(pointer: coarse)').matches ? ' Open it full screen to tap a seat for its figure.' : ' Tap a seat on the plan for its figure.'}` : ''}
+      </p>
       {/* One thing is placed at a time, so what's being put on it has the tap to itself. */}
       <div hidden={!!draft || !!putting}>
         <VenueSights planId={planId} settings={def} sights={sights} mayAdd={mayMark} tapped={tapped} onScan={setScan} onPin={setPin} within={outer} />
       </div>
       <div className="venue-3d" hidden={!!pin}>
       {layout && <VenueLayout layout={layout} planId={planId} settings={def} marks={marks} tapped={tapped} under={under} onDraft={setPutting} />}
-      {layout && !putting && <LayoutChecks settings={def} marks={marks} items={layout.items} onSit={sit} />}
+      {layout && !putting && (
+        <LayoutChecks
+          settings={def}
+          marks={marks}
+          items={layout.items}
+          onSit={sit}
+          hearing={hearing}
+          onHearing={(next) => {
+            // Asked for on the plan, it's brought into sight.
+            if (next.shown && !hearing.shown && box.current) glideTo(box.current, { block: 'nearest' })
+            setHearing(next)
+          }}
+          onHeard={setHeardMap}
+          seatTapped={seatTapped}
+        />
+      )}
       {layout && marks.length > 0 && <h3>Marked on the building</h3>}
       {!(layout && !marks.length) && <VenueMarks planId={planId} settings={def} marks={marks} offered={offered} mayMark={mayMark} tapped={tapped} onDraft={setDraft} />}
       </div>

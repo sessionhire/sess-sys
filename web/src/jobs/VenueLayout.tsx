@@ -8,6 +8,7 @@ import {
   drawingChanged,
   drawingOf,
   flownWords,
+  HEARD_OURS,
   ITEM_NOT_PLACED,
   LAYOUT_KINDS,
   LAYOUT_WORDS,
@@ -793,7 +794,7 @@ function LayoutForm({
           <button ref={workButton} type="button" onClick={() => void workOut()} aria-disabled={working} aria-busy={working} aria-describedby="layout-worked-hint">
             {PA_BOXES[array.box].angles ? 'Work out the angles' : 'Work out its tilt'}
           </button>
-          <small id="layout-worked-hint">From the seats in front of it, so they hear it as evenly as these boxes can manage. Our own sum, not yet compared with a real design.</small>
+          <small id="layout-worked-hint">{`From the seats in front of it, so they hear it as evenly as these boxes can manage. ${HEARD_OURS}`}</small>
           <div aria-live="polite" className={working || worked ? 'added' : undefined}>
             {working ? <p>Working it out…</p> : worked?.said.map((line) => <p key={line}>{line}</p>)}
             {!working && worked?.was && (

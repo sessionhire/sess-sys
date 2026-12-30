@@ -1,5 +1,5 @@
 import { PA_BOXES, upOrDown } from './pa-arrays.ts'
-import { bandSaid, spread, type AnglesFound, type Heard, type HeardBlock, type SeatBlock } from './pa-sound.ts'
+import { aimsClear, bandSaid, spread, type AimsClear, type AnglesFound, type Heard, type HeardBlock, type PlacedArray, type SeatBlock } from './pa-sound.ts'
 import { SEATED_HEAD } from './seats.ts'
 import type { SoundGroup, SoundOf } from './venue-checks.ts'
 
@@ -117,6 +117,9 @@ export function quietestSeat(heard: Heard, band: number): { block: string; ix: n
   return found && { block: found.block, ix: found.ix, iz: found.iz }
 }
 
+/** One place in a few words, for over it on the plan: "9 dB under", or "Loudest". */
+export const pinSaid = (down: number) => (under(down) ? `${under(down)} dB under` : 'Loudest')
+
 /** One place, said in full: where it is in its block, and every band. */
 export function seatSaid(heard: Heard, seat: Pick<SeatBlock, 'name' | 'w' | 'd'>, block: HeardBlock, ix: number, iz: number): string {
   const back = ((iz + 0.5) / block.nz) * seat.d
@@ -153,9 +156,31 @@ export function heardTable(heard: Heard, seat: Pick<SeatBlock, 'name' | 'd'>, bl
   return { caption: `${seat.name}: dB under the loudest seat, by how far back from the front`, head: ['Back from the front', ...heard.bands.map(bandSaid)], rows }
 }
 
-/** What it is and what it leaves out, said under it every time. */
+/**
+ * Arrays that aim clear of every seat in front of them, a line for each way of doing it. The seats are then even only
+ * because none of them is played to, so it's said before the figures: placed straight and level, as an array is until
+ * its angles are set, a hang high over the front rows reads as the evenest there is.
+ */
+export function aimsSaid(arrays: readonly PlacedArray[], seats: readonly SeatBlock[]): string[] {
+  const by: Record<AimsClear, string[]> = { over: [], under: [], none: [] }
+  for (const a of arrays) {
+    const clear = aimsClear(a, seats)
+    if (clear) by[clear].push(a.name)
+  }
+  const one = (names: readonly string[]) => names.length === 1
+  const little = (names: readonly string[]) => `so these figures say little. Change ${one(names) ? 'it to aim it' : 'them to aim them'} at the seats.`
+  return [
+    ...(by.over.length ? [`${and(by.over)} ${one(by.over) ? 'aims' : 'aim'} over the heads of every seat in front of ${one(by.over) ? 'it' : 'them'}, ${little(by.over)}`] : []),
+    ...(by.under.length ? [`${and(by.under)} ${one(by.under) ? 'aims' : 'aim'} at the floor in front of the first row, ${little(by.under)}`] : []),
+    ...(by.none.length ? [`${and(by.none)} ${one(by.none) ? 'has' : 'have'} no seats in front of ${one(by.none) ? 'it' : 'them'}. Turn ${one(by.none) ? 'it' : 'them'} to face the seats, or move ${one(by.none) ? 'it' : 'them'}.`] : []),
+  ]
+}
+
+/** Whose it is, said wherever one of its figures is read: over the check, by the map's key and on an array's form. */
+export const HEARD_OURS = 'Our own sum, not yet compared with a real design.'
+/** What the sum is, and so what it leaves out. */
 export const HEARD_IS =
-  "Our own sum, not yet compared with a real design. It is the sound straight from the boxes: nothing off a wall, a floor or a roof, nothing in the way, and no box measured. Subs aren't in it. It sets one seat against another, and doesn't say how loud anything is."
+  "It is the sound straight from the boxes: nothing off a wall, a floor or a roof, nothing in the way, and no box measured. Subs aren't in it. It sets one seat against another, and doesn't say how loud anything is."
 
 /** The rest of what's under it, which turns on what the layout has. */
 export function heardNotes(sound: Pick<SoundOf, 'groups' | 'others' | 'moved'>, group: Pick<SoundGroup, 'arrays'>, step: number): string[] {
