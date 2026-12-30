@@ -77,6 +77,7 @@ export function LayoutChecks({
                         {[
                           `Holding ${list.format(p.holds)}`,
                           p.unweighed.length > 0 && `no weight given for ${list.format(p.unweighed)}`,
+                          ...p.partly,
                           p.limitKg !== null && p.source && `limit from ${p.source}`,
                         ]
                           .filter(Boolean)

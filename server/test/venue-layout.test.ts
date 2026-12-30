@@ -17,8 +17,11 @@ afterEach(() => {
 const PLAN = Buffer.from(JSON.stringify({ format: 'letissier/venue', version: 1, venue: { id: 'a', name: 'The Heritage', kind: 'plan', metresPerUnit: 0.001, origin: [20_000, 12_000], zUp: false, layers: [] }, plan: [] }))
 const SCREEN: LayoutItem = {
   id: 'i1', projectId: 'gala', planId: 'p1', kind: 'screen', name: 'Main screen', at: [22_000, 17_000], up: 1.2, turn: 10, width: 6, height: 3.5, depth: 0.1,
-  hung: false, weightKg: 610, hangsFrom: [], cols: 12, rows: 7, lineId: null, note: 'Centre on the stage', drawing: 'a',
+  hung: false, weightKg: 610, hangsFrom: [], cols: 12, rows: 7, lineId: null, note: 'Centre on the stage', drawing: 'a', array: null,
 }
+/** A PA hang (ADR 0343): four J from the top down, and the angle at each of the three joints. */
+const J = { box: 'J' as const, boxes: ['J8', 'J8', 'J8', 'J12'], splays: [0, 1, 2], tilt: 2 }
+const HANG: LayoutItem = { ...SCREEN, id: 'h1', kind: 'speaker', name: 'Left hang', up: 5, width: 1.1, height: 1.44, depth: 0.57, hung: true, weightKg: 305, cols: null, rows: null, note: '', array: J }
 
 async function setUp() {
   const dir = mkdtempSync(join(tmpdir(), 'sh-venue-layout-'))
@@ -66,6 +69,36 @@ describe('a job laid out in its venue', () => {
     expect(await colly.record('layoutItem', 'i1')).toBeNull()
     expect(await colly.record('jobRoom', 'r1')).toBeNull()
     expect(await colly.record('layoutItem', 'i2')).toMatchObject({ planId: 'p2' })
+  })
+
+  it("keeps a line array's boxes and angles, leaves them alone for an app that knows of none, and holds its maker's limits", async () => {
+    const { app, colly, link } = await setUp()
+    expect(await colly.send('layoutItem.save', HANG)).toMatchObject({ status: 'applied' })
+    expect(await colly.record<LayoutItem>('layoutItem', 'h1')).toEqual(HANG)
+    // An app from before there were arrays sends none: what's kept stays, with whatever else it changed.
+    const { array: _, ...before } = HANG
+    expect(await colly.send('layoutItem.save', { ...before, name: 'Stage left' })).toMatchObject({ status: 'applied' })
+    expect(await colly.record<LayoutItem>('layoutItem', 'h1')).toEqual({ ...HANG, name: 'Stage left' })
+    // Another app draws it a cabinet at a time: the frame it hangs from, then each box.
+    const got = (await app.inject({ url: `${await link(true)}/p1/layout?job=gala` })).json<VenueLayoutFeed>()
+    expect(got.items.map((i) => [i.name, i.w, i.parts?.length])).toEqual([['Stage left', 1.1, 5]])
+    // Only what the boxes and their maker allow is kept: an angle the joint has, and no more in a stack than may stand.
+    const refused = (message: RegExp) => ({ status: 'rejected', reason: { code: 'invalid', message: expect.stringMatching(message) } })
+    expect(await colly.send('layoutItem.save', { ...HANG, array: { ...J, splays: [0, 9, 2] } })).toMatchObject(refused(/doesn't set to 9°/))
+    const seven = { ...J, boxes: Array<string>(7).fill('J8'), splays: Array<number>(6).fill(0), tilt: 0 }
+    expect(await colly.send('layoutItem.save', { ...HANG, hung: false, array: seven })).toMatchObject(refused(/^Up to 6 J8 or J12 stand in a stack/))
+    expect(await colly.send('layoutItem.save', { ...HANG, array: seven })).toMatchObject({ status: 'applied' })
+    // Nor by standing one that was kept: the older app is told why, in the same words.
+    expect(await colly.send('layoutItem.save', { ...before, hung: false })).toMatchObject(refused(/^Up to 6 J8 or J12 stand in a stack/))
+    expect((await colly.record<LayoutItem>('layoutItem', 'h1'))?.hung).toBe(true)
+    // It's a speaker's alone: said of anything else it's refused, and it goes when the thing is no longer one.
+    expect(await colly.send('layoutItem.save', { ...HANG, kind: 'truss' })).toMatchObject(refused(/^Only a speaker/))
+    expect(await colly.send('layoutItem.save', { ...before, kind: 'other' })).toMatchObject({ status: 'applied' })
+    expect((await colly.record<LayoutItem>('layoutItem', 'h1'))?.array).toBeNull()
+    // And taken off, it's a speaker sized by hand again.
+    await colly.send('layoutItem.save', HANG)
+    expect(await colly.send('layoutItem.save', { ...HANG, array: null })).toMatchObject({ status: 'applied' })
+    expect((await colly.record<LayoutItem>('layoutItem', 'h1'))?.array).toBeNull()
   })
 
   it('is read by another app through a link made for it, and by no other', async () => {

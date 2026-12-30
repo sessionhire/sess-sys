@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { commandSchemas, type Mutation } from '../src/commands.ts'
 import { venueLayoutView } from '../src/sync/venue-layout-view.ts'
 import { onPlan, type PlanSettings } from '../src/venue-marks.ts'
-import { laidOut, layoutFacts, nextLayoutName, roomsOf, type LayoutItem } from '../src/venue-layout.ts'
+import type { SpeakerArray } from '../src/pa-arrays.ts'
+import { arraysToPlace, laidOut, layoutFacts, nextLayoutName, ONLY_A_SPEAKER, roomsOf, sizeOf, type LayoutItem } from '../src/venue-layout.ts'
 
 /** A job laid out in its venue's rooms (ADR 0335): places, words, which rooms, and what a device sees before it's sent. */
 
@@ -48,5 +49,134 @@ describe("a job's layout", () => {
     expect(gone.rooms('j1')).toEqual([{ id: 'r1', planId: 'balcony' }])
     // One the server has already sent back isn't laid over what came after it.
     expect(venueLayoutView(entities, [sent('layoutItem.remove', { id: 'i1', projectId: 'j1' }, 3)], 5).of('j1')).toHaveLength(1)
+  })
+})
+
+/** A speaker that is a line array (ADR 0343): its size is its boxes', and only what its maker allows is kept. */
+describe('a speaker that is a line array', () => {
+  const j = (more: Partial<SpeakerArray> = {}): SpeakerArray => ({ box: 'J', boxes: ['J8', 'J8', 'J8', 'J12'], splays: [0, 0, 0], tilt: 0, ...more })
+  // Typed sizes that are wrong on purpose: an array's own are what count.
+  const hang = (more: Partial<LayoutItem> = {}) => item({ kind: 'speaker', name: 'Left hang', hung: true, up: 5, width: 9, height: 9, depth: 9, cols: null, rows: null, array: j(), ...more })
+  const save = (i: object) => commandSchemas['layoutItem.save'].safeParse(i)
+  const said = (i: object) => {
+    const r = save(i)
+    return r.success ? [] : r.error.issues.map((x) => x.message)
+  }
+
+  it('is the size its boxes make it, whatever was typed, and is drawn a cabinet at a time', () => {
+    // Four J cabinets straight down: 4 × 0.36 m, as wide and as deep as one.
+    const o = laidOut(HALL, hang())
+    expect(o.w).toBeCloseTo(1.1, 9)
+    expect(o.h).toBeCloseTo(1.44, 9)
+    expect(o.d).toBeCloseTo(0.57, 9)
+    expect(sizeOf(hang())).toEqual({ width: o.w, height: o.h, depth: o.d })
+    // The frame it hangs from, then each box from the top down.
+    expect(o.parts!.map((p) => !!p.frame)).toEqual([true, false, false, false, false])
+    expect(o.parts!.slice(1).map((p) => p.up)).toEqual([1.26, 0.9, 0.54, 0.18].map((n) => expect.closeTo(n, 9)))
+    // Stood on the ground it has no frame over it.
+    expect(laidOut(HALL, hang({ hung: false, up: 0 })).parts).toHaveLength(4)
+    // Anything else is as typed and has no cabinets, and so is an array kept on what isn't a speaker.
+    expect(laidOut(HALL, item()).parts).toBeUndefined()
+    expect(laidOut(HALL, item({ array: j() }))).toMatchObject({ w: 6, h: 3.5 })
+    expect(laidOut(HALL, item({ array: j() })).parts).toBeUndefined()
+  })
+
+  it('says its boxes to everyone, and how they are set only to whoever lays it out', () => {
+    // Hung, the height typed is its top's: its lowest point is 5 m up, and it is 1.44 m top to bottom.
+    expect(layoutFacts(hang())).toEqual(['3 J8 and 1 J12', '1.1 m wide, 1.44 m high, 0.57 m deep', 'hung, top 6.44 m up', 'weight not known'])
+    expect(layoutFacts(hang({ weightKg: 305, array: j({ splays: [0, 1, 2], tilt: 2 }) }), { angles: true })).toEqual([
+      '3 J8 and 1 J12',
+      'top box aims 2° down',
+      'angles from the top 0, 1, 2°',
+      expect.stringMatching(/^1\.1 m wide, 1\.\d+ m high, 0\.\d+ m deep$/),
+      expect.stringMatching(/^hung, top 6\.\d+ m up, lowest point 5 m up$/),
+      '305 kg',
+    ])
+    expect(layoutFacts(hang({ hung: false, up: 0, array: j({ tilt: 3 }) }), { angles: true })).toEqual(
+      expect.arrayContaining(['bottom box aims 3° up', 'angles from the top 0, 0, 0°']),
+    )
+    // A page crew read keeps to the boxes.
+    expect(layoutFacts(hang({ array: j({ splays: [0, 1, 2], tilt: 2 }) })).join(' ')).not.toMatch(/aims|angle/)
+  })
+
+  it('is kept only as its maker says it can be', () => {
+    expect(said(hang())).toEqual([])
+    expect(said(hang({ array: null }))).toEqual([])
+    // An app from before there were arrays says nothing of one.
+    const { array: _, ...before } = hang()
+    expect(save(before).success).toBe(true)
+    expect(said(hang({ kind: 'truss' }))).toEqual([ONLY_A_SPEAKER])
+    // A joint sets to what the box has, and there is one between each two boxes.
+    expect(said(hang({ array: j({ splays: [0, 9, 0] }) }))).toEqual(["A J8 joint doesn't set to 9°. It sets to 0 to 7° in whole degrees."])
+    expect(said(hang({ array: j({ splays: [0, 0] }) }))).toEqual(['4 boxes have 3 joints between them, and 2 angles were given.'])
+    expect(said(hang({ array: j({ boxes: ['J8', 'V8'], splays: [0] }) }))).toEqual(["V8 isn't one of J8 or J12."])
+    // More may hang than may stand: seven J are an array in the air and not a stack on the ground.
+    const seven = j({ boxes: Array<string>(7).fill('J8'), splays: Array<number>(6).fill(0) })
+    expect(said(hang({ array: seven }))).toEqual([])
+    expect(said(hang({ hung: false, array: seven }))).toEqual(['Up to 6 J8 or J12 stand in a stack on the J Flying frame. Hang it, or take some out.'])
+    // A stack's bottom box sits at what its frame sets to.
+    expect(said(hang({ hung: false, array: j({ tilt: 3 }) }))).toEqual([])
+    expect(said(hang({ hung: false, array: j({ tilt: 2 }) }))).toEqual(['On the J Flying frame the bottom box sits 3° down, level or 3° up.'])
+    expect(said(hang({ array: j({ tilt: 60 }) }))).toEqual(['How far it tilts is a number of degrees, from 45 down to 45 up.'])
+  })
+
+  it('is left as it was, while it waits, by a save that says nothing of it', () => {
+    const entities = { layoutItem: { i1: hang() } }
+    const { array: _, ...before } = hang({ name: 'Stage left' })
+    const after = (args: object) => venueLayoutView(entities, [sent('layoutItem.save', args)], 0).of('j1')[0]!
+    expect(after(before)).toMatchObject({ name: 'Stage left', array: j(), pending: true })
+    expect(after({ ...before, array: null }).array).toBeNull()
+    // No longer a speaker, it has no boxes.
+    expect(after({ ...before, kind: 'other' }).array).toBeNull()
+    expect(after(item({ id: 'i9' })).array ?? null).toBeNull()
+  })
+
+  it("offers the quote's boxes that aren't placed yet, by the names the stock list gives them", () => {
+    const array = (boxes: string[], box: SpeakerArray['box'] = 'J') => ({ kind: 'speaker' as const, array: { box, boxes, splays: [], tilt: 0 } })
+    const quote = [
+      { name: 'D&B J series J 8', qty: 12 },
+      { name: 'D&B J series J12', qty: 4 },
+      // Named for the family and not one of its boxes.
+      { name: 'D&B J-SUB', qty: 6 },
+      { name: 'D&B J Flying frame', qty: 2 },
+      { name: 'Shure SM58', qty: 8 },
+    ]
+    // A left and a right: the first starts as one side, J8 over J12.
+    expect(arraysToPlace(quote, [])).toEqual([
+      {
+        box: 'J',
+        left: '12 J8 and 4 J12',
+        others: false,
+        start: [...Array<string>(6).fill('J8'), 'J12', 'J12'],
+        why: "It starts as half of the quote's 12 J8 and 4 J12, as one side of a left and a right. Change how many if that isn't it.",
+      },
+    ])
+    // With one side up, the rest is the other.
+    const side = array([...Array<string>(6).fill('J8'), 'J12', 'J12'])
+    expect(arraysToPlace(quote, [side])).toEqual([{ box: 'J', left: '6 J8 and 2 J12', others: true, start: [...Array<string>(6).fill('J8'), 'J12', 'J12'], why: '' }])
+    expect(arraysToPlace(quote, [side, side])).toEqual([])
+    // More placed than quoted asks for nothing, and one placed as the other kind still comes off the count.
+    expect(arraysToPlace(quote, [side, side, side])).toEqual([])
+    expect(arraysToPlace([{ name: 'D&B J series J 8', qty: 4 }], [array(['J12', 'J12', 'J12'])])).toMatchObject([{ left: '1 J8', others: true, start: ['J8'] }])
+    // Another family's array, or something that isn't a speaker, takes none of them.
+    expect(arraysToPlace(quote, [array(['V8', 'V8'], 'V'), { ...side, kind: 'truss' }])[0]).toMatchObject({ left: '12 J8 and 4 J12', others: false })
+    // An odd count isn't halved, and one box is one box.
+    expect(arraysToPlace([{ name: 'D&B Y8', qty: 5 }], [])).toMatchObject([{ box: 'Y', left: '5 Y8', start: Array<string>(5).fill('Y8'), why: '' }])
+    // No more than may hang in one array.
+    expect(arraysToPlace([{ name: 'D&B V Series V8', qty: 60 }], [])).toMatchObject([
+      { box: 'V', start: Array<string>(24).fill('V8'), why: "It starts with 24, the most that hang in one array here, of the quote's 60 V8." },
+    ])
+    // A name that doesn't say which of the family it is.
+    expect(arraysToPlace([{ name: "L'acoustics a10 Speaker", qty: 6 }], [])).toEqual([
+      {
+        box: 'A10',
+        left: '6 A10',
+        others: false,
+        start: ['A10 Focus', 'A10 Focus', 'A10 Focus'],
+        why: "It starts as half of the quote's 6 A10, as one side of a left and a right. Change how many if that isn't it. The quote doesn't say which are A10 Focus and which A10 Wide: set that here.",
+      },
+    ])
+    expect(arraysToPlace([{ name: "L'acoustics a10 Speaker", qty: 6 }], [array(['A10 Wide', 'A10 Focus', 'A10 Focus'], 'A10')])).toMatchObject([{ left: '3 A10', others: true }])
+    expect(arraysToPlace([], [side])).toEqual([])
   })
 })

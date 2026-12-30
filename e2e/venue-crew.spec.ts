@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext } from './test.js'
-import { newId } from '@sh/shared'
+import { arrayShape, newId, type SpeakerArray } from '@sh/shared'
 import { settledAt, swipe } from './finger.ts'
 
 /**
@@ -38,6 +38,10 @@ const MARKS = [
 /** What the job has in it (ADR 0335). */
 const LAID = { id: 'laid1', planId: 'hall', kind: 'truss', name: 'Front truss', at: [20_000, 8_000], up: 5, turn: 0, width: 12, height: 0.29, depth: 0.29, hung: true, weightKg: 240, hangsFrom: ['r1', 'r2'], cols: null, rows: null, lineId: null, note: 'Trim after the screen', drawing: 'hall' }
 
+/** A line array as the office laid it out (ADR 0343): four J8 under R1, the top of the top box 5 m up, at the angles its plot gives. */
+const J: SpeakerArray = { box: 'J', boxes: ['J8', 'J8', 'J8', 'J8'], splays: [1, 2, 4], tilt: 2 }
+const HANG = { ...LAID, id: 'laid2', kind: 'speaker', name: 'Stage left hang', at: [16_000, 13_000], up: Math.round((5 - arrayShape(J, true).top) * 1000) / 1000, width: 1.1, height: 1.5, depth: 0.6, weightKg: 305, hangsFrom: ['r1'], note: '', array: J }
+
 /** Puts the hall on the venue of Dara's booking, marked and with the job laid out in it, and answers with the way to that call sheet. */
 async function sheetWithPlan(request: APIRequestContext) {
   type Row = { entity: string; id: string; data: Record<string, string> }
@@ -51,7 +55,7 @@ async function sheetWithPlan(request: APIRequestContext) {
   const q = new URLSearchParams({ client: 'e2e', owner: 'venue', ownerId: venueId, kind: 'plan-3d', title: '3D plan', link: '', crew: '1' })
   const put = await request.post(`/api/attachments/hall/file?${q}`, { headers: { 'content-type': 'application/octet-stream' }, data: Buffer.from(JSON.stringify(HALL)) })
   expect(put.ok(), await put.text()).toBe(true)
-  const changesMade = [...MARKS.map((args) => ({ name: 'venueMark.save', args })), { name: 'layoutItem.save', args: { ...LAID, projectId: call.data.projectId } }]
+  const changesMade = [...MARKS.map((args) => ({ name: 'venueMark.save', args })), ...[LAID, HANG].map((args) => ({ name: 'layoutItem.save', args: { ...args, projectId: call.data.projectId } }))]
   const pushed = await request.post('/api/sync/push', {
     data: { clientId: `e2e-${newId()}`, mutations: changesMade.map((m, i) => ({ id: newId(), seq: i + 1, ...m, createdAt: new Date().toISOString() })) },
   })
@@ -87,6 +91,12 @@ for (const colorScheme of ['light', 'dark'] as const)
     await expect(page.getByRole('button', { name: 'From above' })).toHaveAttribute('aria-pressed', 'true')
     for (const m of [...MARKS, LAID]) await expect(page.locator('.venue-pin', { hasText: m.name })).toBeVisible()
     for (const words of ['Front truss', '12 m long · hung, 5 m up · 240 kg', 'Trim after the screen']) await expect(page.locator('#layout')).toContainText(words)
+    // A line array is said by its boxes, its size and where its top comes, and drawn a cabinet at a time. Its angles and its lowest
+    // point are the plot's to give, so crew aren't told them here (ADRs 0338 and 0343).
+    await expect(page.locator('#layout li', { hasText: 'Stage left hang' })).toContainText(/4 J8 · 1\.1 m wide, [\d.]+ m high, [\d.]+ m deep · hung, top 5 m up · 305 kg$/)
+    for (const words of ['aims', '°', 'lowest point']) await expect(page.locator('#layout')).not.toContainText(words)
+    const drawn = (await (await context.request.get(`${path}/venue/hall/drawing`)).json()) as { layout: { name: string; parts?: unknown[] }[] }
+    expect(drawn.layout.map((i) => [i.name, i.parts?.length ?? 0]).sort()).toEqual([['Front truss', 0], ['Stage left hang', 5]])
     await shot('3-above')
 
     // On the page a swipe over it scrolls and leaves it as it was; on the whole screen the same swipe turns it and nothing scrolls (ADR 0331).

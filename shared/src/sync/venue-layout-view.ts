@@ -30,7 +30,9 @@ export function venueLayoutView(
     if (m.appliedSeq !== undefined && m.appliedSeq <= cursor) continue
     if (m.name === 'layoutItem.save') {
       const a = m.args as CommandArgs<'layoutItem.save'>
-      items.set(a.id, { ...a, pending: true })
+      // As the server keeps it: only a speaker is an array, and a save that says nothing of one leaves it as it was.
+      const array = a.kind !== 'speaker' ? null : a.array !== undefined ? a.array : (items.get(a.id)?.array ?? null)
+      items.set(a.id, { ...a, array, pending: true })
     } else if (m.name === 'layoutItem.remove') items.delete((m.args as CommandArgs<'layoutItem.remove'>).id)
     else if (m.name === 'jobRoom.add') {
       const a = m.args as CommandArgs<'jobRoom.add'>

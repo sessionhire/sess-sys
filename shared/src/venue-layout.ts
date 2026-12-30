@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { kgWords } from './load.ts'
+import { arrayFacts, arrayShape, boxSaid, limitFaults, mostBoxes, PA_BOXES, paBoxesIn, speakerArray, type ArrayPart, type PaBoxKey, type SpeakerArray } from './pa-arrays.ts'
 import { needed, text, whole, wrongType } from './plain.ts'
 import { onFloor, type PlanPoint, type PlanSettings } from './venue-marks.ts'
 
@@ -66,6 +67,12 @@ export interface LayoutItem {
   note: string
   /** The drawing it was put on (`drawingOf`). */
   drawing: string
+  /**
+   * A speaker that is a line array (ADR 0343): its boxes and the angles between them. Its size is then the array's own,
+   * whatever `width`, `height` and `depth` say, `up` is its lowest point, and a hung one's weight starts from its boxes and
+   * frame. Null, or missing on one from before there were any, for everything else.
+   */
+  array?: SpeakerArray | null
 }
 
 /** That a job is in one of its venue's rooms. */
@@ -90,33 +97,42 @@ const metres = (min: number, max: number, what: string) => {
 /** The most things one job may have in its rooms, which is far more than a show has and few enough to draw. */
 export const MOST_LAID_OUT = 400
 export const ITEM_NOT_PLACED = 'Say where it goes first: tap the plan, or type how far it is from the middle.'
+export const ONLY_A_SPEAKER = 'Only a speaker can be an array of boxes.'
 
 export const venueLayoutCommandSchemas = {
   /** Something put in a job's layout, or changed in full. */
-  'layoutItem.save': z.object({
-    id,
-    projectId: id,
-    planId: id,
-    kind: z.enum(LAYOUT_KINDS),
-    name: needed(60, 'The name', 'A name'),
-    at: z.tuple([coordinate, coordinate]),
-    up: metres(-20, 200, 'How far off the floor it is'),
-    turn: z
-      .number(wrongType('How far it’s turned is a number of degrees.'))
-      .min(-360, 'How far it’s turned is up to 360°.')
-      .max(360, 'How far it’s turned is up to 360°.'),
-    width: metres(0.01, 300, 'How wide it is'),
-    height: metres(0.01, 100, 'How high it is'),
-    depth: metres(0.01, 300, 'How deep it is'),
-    hung: z.boolean(),
-    weightKg: whole(1, 100_000, 'Its weight, in kilos,').nullable(),
-    hangsFrom: z.array(id).max(40, 'Something can hang from up to 40 points.'),
-    cols: whole(1, 500, 'Panels across').nullable(),
-    rows: whole(1, 500, 'Panels down').nullable(),
-    lineId: id.nullable(),
-    note: text(500, 'The note'),
-    drawing: z.string().min(1).max(300),
-  }),
+  'layoutItem.save': z
+    .object({
+      id,
+      projectId: id,
+      planId: id,
+      kind: z.enum(LAYOUT_KINDS),
+      name: needed(60, 'The name', 'A name'),
+      at: z.tuple([coordinate, coordinate]),
+      up: metres(-20, 200, 'How far off the floor it is'),
+      turn: z
+        .number(wrongType('How far it’s turned is a number of degrees.'))
+        .min(-360, 'How far it’s turned is up to 360°.')
+        .max(360, 'How far it’s turned is up to 360°.'),
+      width: metres(0.01, 300, 'How wide it is'),
+      height: metres(0.01, 100, 'How high it is'),
+      depth: metres(0.01, 300, 'How deep it is'),
+      hung: z.boolean(),
+      weightKg: whole(1, 100_000, 'Its weight, in kilos,').nullable(),
+      hangsFrom: z.array(id).max(40, 'Something can hang from up to 40 points.'),
+      cols: whole(1, 500, 'Panels across').nullable(),
+      rows: whole(1, 500, 'Panels down').nullable(),
+      lineId: id.nullable(),
+      note: text(500, 'The note'),
+      drawing: z.string().min(1).max(300),
+      // Left out by an app from before there were arrays, whose save leaves it as it was.
+      array: speakerArray.nullable().optional(),
+    })
+    .superRefine((i, ctx) => {
+      if (!i.array) return
+      if (i.kind !== 'speaker') return ctx.addIssue({ code: 'custom', path: ['array'], message: ONLY_A_SPEAKER })
+      for (const message of limitFaults(i.array, i.hung)) ctx.addIssue({ code: 'custom', path: ['array'], message })
+    }),
   'layoutItem.remove': z.object({ id, projectId: id }),
   /** A job is in this room, or isn't. */
   'jobRoom.add': z.object({ id, projectId: id, planId: id }),
@@ -136,8 +152,25 @@ export function roomsOf<P extends { id: string }>(plans: readonly P[], inRooms: 
 
 const metresWords = (n: number) => `${n.toLocaleString('en-IE', { maximumFractionDigits: 2 })} m`
 
-/** "6 m by 3.5 m · hung, 4 m up · 420 kg". */
-export function layoutFacts(i: Pick<LayoutItem, 'kind' | 'width' | 'height' | 'depth' | 'up' | 'hung' | 'weightKg'>): string[] {
+/** A thing's array, when it's a speaker with one. Kept with anything else, by an app from before there were any, it's nothing. */
+export const arrayOf = (i: Pick<LayoutItem, 'kind' | 'array'>): SpeakerArray | null => (i.kind === 'speaker' ? (i.array ?? null) : null)
+
+/** How big something is, in metres: its array's own size where it has one, or as typed. */
+export function sizeOf(i: Pick<LayoutItem, 'kind' | 'width' | 'height' | 'depth' | 'hung' | 'array'>): { width: number; height: number; depth: number } {
+  const array = arrayOf(i)
+  if (!array) return { width: i.width, height: i.height, depth: i.depth }
+  const { w, h, d } = arrayShape(array, i.hung)
+  return { width: w, height: h, depth: d }
+}
+
+/**
+ * "6 m by 3.5 m · hung, 4 m up · 420 kg". An array says its boxes first; `angles` adds what each is set to, which is for
+ * whoever lays it out and not for a page crew read (ADR 0338: the app says nothing to them of angles).
+ */
+export function layoutFacts(item: Pick<LayoutItem, 'kind' | 'width' | 'height' | 'depth' | 'up' | 'hung' | 'weightKg'> & Pick<Partial<LayoutItem>, 'array'>, { angles = false } = {}): string[] {
+  const array = arrayOf(item)
+  const i = { ...item, ...sizeOf(item) }
+  const said = array ? arrayFacts(array, i.hung) : []
   const size =
     i.kind === 'screen'
       ? `${metresWords(i.width)} by ${metresWords(i.height)}`
@@ -148,8 +181,17 @@ export function layoutFacts(i: Pick<LayoutItem, 'kind' | 'width' | 'height' | 'd
           : i.kind === 'seats'
             ? `${metresWords(i.width)} by ${metresWords(i.depth)}`
             : `${metresWords(i.width)} wide, ${metresWords(i.height)} high, ${metresWords(i.depth)} deep`
-  const stands = i.hung ? `hung, ${metresWords(i.up)} up` : i.up > 0.005 ? `${metresWords(i.up)} off the floor` : ''
-  return [size, stands, i.weightKg === null ? (i.hung ? 'weight not known' : '') : kgWords(i.weightKg)].filter(Boolean)
+  // A hung array is given by its top, which is what's typed; where its lowest point comes is worked out, so it's said with the angles.
+  const top = array && i.hung ? i.up + arrayShape(array, true).top : null
+  const stands =
+    top !== null
+      ? `hung, top ${metresWords(top)} up${angles ? `, lowest point ${metresWords(i.up)} up` : ''}`
+      : i.hung
+        ? `hung, ${metresWords(i.up)} up`
+        : i.up > 0.005
+          ? `${metresWords(i.up)} off the floor`
+          : ''
+  return [...(angles ? said : said.slice(0, 1)), size, stands, i.weightKg === null ? (i.hung ? 'weight not known' : '') : kgWords(i.weightKg)].filter(Boolean)
 }
 
 /** "2 screens, 1 truss": what's laid out, for a line. */
@@ -172,9 +214,13 @@ export interface LaidOut extends Pick<LayoutItem, 'kind' | 'name' | 'up' | 'turn
   w: number
   h: number
   d: number
+  /** An array's cabinets, each where it is within the whole: what's drawn in place of a plain stack. */
+  parts?: ArrayPart[]
 }
 export function laidOut(settings: PlanSettings, i: Omit<LayoutItem, 'id' | 'projectId' | 'planId'>): LaidOut {
   const { right, toward } = onFloor(settings, i.at)
+  const array = arrayOf(i)
+  const shape = array && arrayShape(array, i.hung)
   return {
     kind: i.kind,
     name: i.name,
@@ -182,13 +228,74 @@ export function laidOut(settings: PlanSettings, i: Omit<LayoutItem, 'id' | 'proj
     z: toward,
     up: i.up,
     turn: i.turn,
-    w: i.width,
-    h: i.height,
-    d: i.depth,
+    w: shape ? shape.w : i.width,
+    h: shape ? shape.h : i.height,
+    d: shape ? shape.d : i.depth,
     hung: i.hung,
     weightKg: i.weightKg,
     cols: i.cols,
     rows: i.rows,
     note: i.note,
+    ...(shape ? { parts: shape.parts } : {}),
   }
 }
+
+/** Line array boxes on a job's quote that aren't in an array yet, one family at a time (ADR 0343). */
+export interface OfferedArray {
+  box: PaBoxKey
+  /** Those not placed, as they're said on the button: "12 J8 and 4 J12". */
+  left: string
+  /** Whether some of the quote's are placed already, so these are the others. */
+  others: boolean
+  /** What the form starts with, from the top down, and why that many when it isn't all of them. */
+  start: string[]
+  why: string
+}
+
+const and = (all: readonly string[]) => (all.length < 2 ? all.join('') : `${all.slice(0, -1).join(', ')} and ${all.at(-1)}`)
+
+/**
+ * The line array boxes among a quote's kit that aren't in an array yet, a family at a time: from its kit by name and what
+ * the job has placed in any of the venue's rooms. A quote's boxes are mostly a left and a right, so the first array of a
+ * family starts as half of them where they halve; after that it's whatever is left.
+ */
+export function arraysToPlace(lines: readonly { name: string; qty: number }[], placed: readonly Pick<LayoutItem, 'kind' | 'array'>[]): OfferedArray[] {
+  return paBoxesIn(lines).flatMap((quoted): OfferedArray[] => {
+    const { versions } = PA_BOXES[quoted.box]
+    const inArrays = new Map<string, number>()
+    for (const i of placed) for (const b of arrayOf(i)?.box === quoted.box ? arrayOf(i)!.boxes : []) inArrays.set(b, (inArrays.get(b) ?? 0) + 1)
+    const any = [...inArrays.values()].reduce((n, c) => n + c, 0)
+    const asked = (name: string) => quoted.counts.find(([v]) => v === name)?.[1] ?? 0
+    // By its own kind first. One placed as a kind the quote has fewer of comes off those it doesn't name, then off the rest.
+    const left = versions.map((v) => Math.max(0, asked(v.name) - (inArrays.get(v.name) ?? 0)))
+    let over = versions.reduce((n, v) => n + Math.max(0, (inArrays.get(v.name) ?? 0) - asked(v.name)), 0)
+    const unsaid = Math.max(0, quoted.unsaid - over)
+    over = Math.max(0, over - quoted.unsaid)
+    for (let i = left.length - 1; i >= 0 && over > 0; i--) {
+      const off = Math.min(left[i]!, over)
+      left[i]! -= off
+      over -= off
+    }
+    const total = left.reduce((n, c) => n + c, 0) + unsaid
+    if (!total) return []
+    const all = and([...versions.flatMap((v, i) => (left[i] ? [`${left[i]} ${v.name}`] : [])), ...(unsaid ? [`${unsaid} ${boxSaid(quoted.box)}`] : [])])
+    // One side of two: only of a quote none of which is placed, and only where every kind halves.
+    const halves = !any && total > 1 && [...left, unsaid].every((c) => c % 2 === 0)
+    const share = (c: number) => (halves ? c / 2 : c)
+    // Boxes the quote doesn't name start as the family's first. It starts hung, so it's held to what may hang in one array.
+    const most = mostBoxes(quoted.box, true)
+    const start = versions.flatMap((v, i) => Array<string>(share(left[i]!) + (i ? 0 : share(unsaid))).fill(v.name)).slice(0, most)
+    const why = [
+      start.length < share(total)
+        ? `It starts with ${start.length}, the most that hang in one array here, of the quote's ${all}.`
+        : halves
+          ? `It starts as half of the quote's ${all}, as one side of a left and a right. Change how many if that isn't it.`
+          : '',
+      unsaid && versions[1] ? `The quote doesn't say which are ${versions.map((v) => v.name).join(' and which ')}: set that here.` : '',
+    ]
+      .filter(Boolean)
+      .join(' ')
+    return [{ box: quoted.box, left: all, others: any > 0, start, why }]
+  })
+}
+

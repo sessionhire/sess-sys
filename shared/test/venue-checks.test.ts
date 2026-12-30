@@ -46,6 +46,24 @@ describe('what lands on the rigging points', () => {
     expect(pointInWords(points[0]!)).toBe('At least 10 kg of the 250 kg it holds')
     expect([loose, off, tips]).toEqual([['Loose'], [{ name: 'Lamp', points: ['R1'] }], ['Bar']])
   })
+  it('counts a line array at what its boxes and frame weigh, as the least it can be, until a weight is typed (ADR 0343)', () => {
+    const hang = (array: LayoutItem['array'], more: Partial<LayoutItem> = {}) => item('Left hang', 'speaker', [0, 0], [1, 1, 1], { hung: true, hangsFrom: ['R2'], array, ...more })
+    // Four J at 60 kg and the J Flying frame at 65 kg.
+    const j = { box: 'J' as const, boxes: ['J8', 'J8', 'J8', 'J12'], splays: [0, 1, 2], tilt: 2 }
+    const [p] = weightsOn(PLAN, [r2], [hang(j)]).points
+    expect([p!.kg, p!.is, p!.unweighed]).toEqual([305, 'over', []])
+    expect(p!.partly).toEqual(['Left hang is counted as its boxes and frame alone, as no weight is given for it'])
+    expect(pointInWords(p!)).toBe('At least 305 kg, 55 kg over the 250 kg it holds')
+    // A frame whose weight wasn't read isn't guessed: three K2 are 168 kg and no more is said of them.
+    const k2 = weightsOn(PLAN, [r2], [hang({ box: 'K2', boxes: ['K2', 'K2', 'K2'], splays: [1, 2], tilt: 0 })]).points[0]!
+    expect([k2.kg, k2.is]).toEqual([168, 'unsure'])
+    expect(k2.partly).toEqual(['Left hang is counted as its boxes alone, as no weight is given for it'])
+    expect(pointInWords(k2)).toBe('At least 168 kg of the 250 kg it holds')
+    // A weight typed is the weight, as for anything else.
+    const typed = weightsOn(PLAN, [r2], [hang(j, { weightKg: 240 })]).points[0]!
+    expect([typed.kg, typed.is, typed.partly]).toEqual([240, 'within', []])
+    expect(pointInWords(typed)).toBe('About 240 kg of the 250 kg it holds')
+  })
 })
 
 it('says how far cable goes, from the nearest supply and from control', () => {
@@ -72,6 +90,14 @@ it("says what won't go through a door, or only on its side", () => {
     ],
   })
   expect(throughDoors([door('D1', 0.7, 0.7)], kit).doors[0]).toMatchObject({ never: ['Sub', 'Tower'], turned: [] })
+  // A line array comes in a box at a time (ADR 0343): eight J are nearly 3 m of them, and each is 1.1 m by 0.36 m by 0.57 m.
+  const hang = item('Hang', 'speaker', [0, 0], [1.1, 2.88, 0.57], { hung: true, array: { box: 'J', boxes: Array<string>(8).fill('J8'), splays: Array<number>(7).fill(0), tilt: 0 } })
+  expect(throughDoors([door('D1', 0.9, 2)], [hang]).doors[0]).toMatchObject({ never: [], turned: [] })
+  // The same size in one piece only goes through lying down.
+  expect(throughDoors([door('D1', 0.9, 2)], [{ ...hang, array: null }]).doors[0]).toMatchObject({ never: [], turned: ['Hang'] })
+  // A box is turned for a narrow door, and stopped by one smaller than it any way round.
+  expect(throughDoors([door('D1', 0.5, 2)], [hang]).doors[0]).toMatchObject({ never: [], turned: ['Hang'] })
+  expect(throughDoors([door('D1', 0.3, 0.5)], [hang]).doors[0]).toMatchObject({ never: ['Hang'], turned: [] })
 })
 
 describe('what the seats see', () => {

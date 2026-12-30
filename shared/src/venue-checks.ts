@@ -1,5 +1,6 @@
 import { kgWords } from './load.ts'
-import { laidOut, type LaidOut, type LayoutItem } from './venue-layout.ts'
+import { arrayWeight, PA_BOXES, type SpeakerArray } from './pa-arrays.ts'
+import { arrayOf, laidOut, type LaidOut, type LayoutItem } from './venue-layout.ts'
 import { drawingOf, onFloor, type OnFloor, type PlanSettings, type VenueMark } from './venue-marks.ts'
 
 /**
@@ -12,11 +13,17 @@ import { drawingOf, onFloor, type OnFloor, type PlanSettings, type VenueMark } f
  * it's cheap to fix; a rigger still decides what's hung.
  */
 
-type Item = LaidOut & Pick<LayoutItem, 'id' | 'hangsFrom'> & { /** Put on another drawing of the building, so its place isn't sure. */ moved: boolean }
+type Item = LaidOut &
+  Pick<LayoutItem, 'id' | 'hangsFrom'> & {
+    /** Put on another drawing of the building, so its place isn't sure. */
+    moved: boolean
+    /** Its boxes, where it's a line array. */
+    array: SpeakerArray | null
+  }
 type Spot = OnFloor & { mark: VenueMark; moved: boolean }
 
 const placed = (settings: PlanSettings, items: readonly LayoutItem[]): Item[] =>
-  items.map((i) => ({ ...laidOut(settings, i), id: i.id, hangsFrom: i.hangsFrom, moved: i.drawing !== drawingOf(settings) }))
+  items.map((i) => ({ ...laidOut(settings, i), id: i.id, hangsFrom: i.hangsFrom, moved: i.drawing !== drawingOf(settings), array: arrayOf(i) }))
 const spots = (settings: PlanSettings, marks: readonly VenueMark[]): Spot[] =>
   marks.flatMap((mark) => (mark.points[0] ? [{ ...onFloor(settings, mark.points[0]), mark, moved: mark.drawing !== drawingOf(settings) }] : []))
 
@@ -109,6 +116,11 @@ export interface PointLoad {
   kg: number
   /** What's on it with no weight, so isn't in `kg`. */
   unweighed: string[]
+  /**
+   * A line array on it with no weight typed (ADR 0343), each as it's said: its boxes are in `kg` at their maker's weight,
+   * and its frame where that was read, which is the least it can weigh and not all of it.
+   */
+  partly: string[]
   limitKg: number | null
   source: string
   /** What hangs from it. */
@@ -127,7 +139,7 @@ export interface Weights {
 /** What lands on each rigging point something hangs from, the ones over their limit first. */
 export function weightsOn(settings: PlanSettings, marks: readonly VenueMark[], items: readonly LayoutItem[]): Weights {
   const points = spots(settings, marks).filter((p) => p.mark.kind === 'rigging')
-  const on = new Map<string, { kg: number; unweighed: string[]; holds: string[] }>()
+  const on = new Map<string, { kg: number; unweighed: string[]; partly: string[]; holds: string[] }>()
   const out: Weights = { points: [], loose: [], off: [], tips: [] }
   for (const i of placed(settings, items)) {
     if (!i.hung) continue
@@ -140,10 +152,14 @@ export function weightsOn(settings: PlanSettings, marks: readonly VenueMark[], i
     if (off.length) out.off.push({ name: i.name, points: off })
     if (tips) out.tips.push(i.name)
     for (const [id, part] of parts) {
-      const p = on.get(id) ?? { kg: 0, unweighed: [], holds: [] }
+      const p = on.get(id) ?? { kg: 0, unweighed: [], partly: [], holds: [] }
       p.holds.push(i.name)
-      if (i.weightKg === null) p.unweighed.push(i.name)
-      else p.kg += i.weightKg * part
+      if (i.weightKg !== null) p.kg += i.weightKg * part
+      else if (i.array) {
+        const known = arrayWeight(i.array, true)
+        p.kg += known.kg * part
+        p.partly.push(`${i.name} is counted as its boxes${known.frame ? ' and frame' : ''} alone, as no weight is given for it`)
+      } else p.unweighed.push(i.name)
       on.set(id, p)
     }
   }
@@ -153,8 +169,9 @@ export function weightsOn(settings: PlanSettings, marks: readonly VenueMark[], i
       const p = on.get(mark.id)
       if (!p) return []
       const kg = Math.ceil(p.kg - 1e-6)
-      const is = mark.loadKg !== null && kg > mark.loadKg ? ('over' as const) : mark.loadKg === null || p.unweighed.length ? ('unsure' as const) : ('within' as const)
-      return [{ id: mark.id, name: mark.name, kg, unweighed: p.unweighed, limitKg: mark.loadKg, source: mark.source, holds: p.holds, is }]
+      const short = p.unweighed.length > 0 || p.partly.length > 0
+      const is = mark.loadKg !== null && kg > mark.loadKg ? ('over' as const) : mark.loadKg === null || short ? ('unsure' as const) : ('within' as const)
+      return [{ id: mark.id, name: mark.name, kg, unweighed: p.unweighed, partly: p.partly, limitKg: mark.loadKg, source: mark.source, holds: p.holds, is }]
     })
     .sort((a, b) => order[a.is] - order[b.is] || a.name.localeCompare(b.name, 'en-IE', { numeric: true }))
   return out
@@ -162,7 +179,7 @@ export function weightsOn(settings: PlanSettings, marks: readonly VenueMark[], i
 
 /** "About 312 kg of the 500 kg it holds". */
 export function pointInWords(p: PointLoad): string {
-  const kg = `${p.unweighed.length ? 'at least' : 'about'} ${kgWords(p.kg)}`
+  const kg = `${p.unweighed.length || p.partly.length ? 'at least' : 'about'} ${kgWords(p.kg)}`
   const said =
     p.kg === 0
       ? p.limitKg === null
@@ -233,6 +250,13 @@ export const RUNS_ARE = 'Square across the floor and straight up, from the neare
 
 /** What comes in one piece. Truss, screens, stage, control and seats come in parts, so their size here isn't what's carried. */
 const ONE_PIECE: readonly LaidOut['kind'][] = ['speaker', 'projector', 'other']
+/** What of it is carried in: an array comes in a box at a time, and anything else whole. */
+function carried(i: LayoutItem): [number, number, number] {
+  const array = arrayOf(i)
+  if (!array) return [i.width, i.height, i.depth]
+  const box = PA_BOXES[array.box]
+  return [box.w, Math.max(...box.versions.map((v) => v.h)), box.d]
+}
 export interface DoorCheck {
   id: string
   name: string
@@ -261,8 +285,9 @@ export function throughDoors(marks: readonly VenueMark[], items: readonly Layout
       const never: string[] = []
       const turned: string[] = []
       for (const i of pieces) {
-        if (Math.min(i.width, i.depth) <= wide && i.height <= high) continue
-        const [a, b] = [i.width, i.height, i.depth].sort((x, y) => x - y) as [number, number, number]
+        const [width, height, depth] = carried(i)
+        if (Math.min(width, depth) <= wide && height <= high) continue
+        const [a, b] = [width, height, depth].sort((x, y) => x - y) as [number, number, number]
         ;(a <= Math.min(wide, high) && b <= Math.max(wide, high) ? turned : never).push(i.name)
       }
       return [{ id, name, wide, high, never, turned }]
