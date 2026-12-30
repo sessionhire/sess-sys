@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.432.0',
+    date: '2026-12-30',
+    title: 'Your call on your phone, two hours before',
+    what: "Everyone booked can be told on their phone two hours before their call: the time, the job, the venue and what they're on next. Tapping it opens their call sheet. If the call or the venue then changes, or the job is cancelled, their phone says so once. It's off until you turn it on, at Admin, Connections, Calls on phones, where you can also send yourself a test. Freelancers signed in to their page turn it on there for the phone they're using; staff get it wherever they have notifications on. It only goes to people you've confirmed, where the role has a call time, and never shows rates, phone numbers or who else is on.",
+    prs: [721],
+    adrs: [345],
+  },
+  {
     version: '1.431.0',
     date: '2026-12-30',
     title: 'A role can have a different call time on some days',

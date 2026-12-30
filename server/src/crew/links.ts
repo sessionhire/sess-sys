@@ -13,7 +13,7 @@ import type { Db } from '../db.ts'
 import { describeDevice } from '../devices.ts'
 import { documentsSection } from '../documents/page.ts'
 import { documentsOf } from '../documents/store.ts'
-import { ownPagePath, publicOrigin } from '../http.ts'
+import { ownPagePath, publicOrigin, readCookie } from '../http.ts'
 import { reportError } from '../monitoring.ts'
 import { officeFor, timesheetAsking, usesTimesheets } from '../office/store.ts'
 import { getPhase, getProjects } from '../projects/store.ts'
@@ -45,6 +45,10 @@ import { renderHelp, type HelpPage } from './help-page.ts'
 import { getAsset, getModel, numberUse } from '../stock/store.ts'
 import { offersInvited, readLink } from '../calendar/store.ts'
 import type { WhatsApp } from '../whatsapp/whatsapp.ts'
+import { sendsDayCards } from '../push/day-cards.ts'
+import type { WebPush } from '../push/webpush.ts'
+import { phoneBlock, type PhoneOffer } from './phone-page.ts'
+import { COOKIE, sha } from './sign-in-sessions.ts'
 
 /**
  * A freelancer's private link, /f/<token>: their page, the answers they
@@ -195,7 +199,7 @@ type Refusal = Extract<MutationResult, { status: 'rejected' }>
 const told = (what: Said | Refusal): Record<string, string> => (typeof what === 'string' ? { m: what } : { r: what.id })
 
 /** `demo`: the passcode-locked demo copy (ADR 0033), whose freelancer pages say so and lead back to choosing whose eyes to see the app through. */
-export function registerCrewLinks(app: FastifyInstance, db: Db, onChange: () => void, feeds: Feeds, { demo = false, ownCalendars, whatsapp, paymentKeys }: { demo?: boolean; ownCalendars?: OwnCalendars; whatsapp?: WhatsApp; paymentKeys?: PaymentKeys } = {}) {
+export function registerCrewLinks(app: FastifyInstance, db: Db, onChange: () => void, feeds: Feeds, { demo = false, ownCalendars, whatsapp, paymentKeys, web }: { demo?: boolean; ownCalendars?: OwnCalendars; whatsapp?: WhatsApp; paymentKeys?: PaymentKeys; web?: Pick<WebPush, 'publicKey'> } = {}) {
   app.addContentTypeParser('application/x-www-form-urlencoded', { parseAs: 'string' }, (_req, body, done) =>
     done(null, new URLSearchParams(String(body)))
   )
@@ -350,6 +354,8 @@ export function registerCrewLinks(app: FastifyInstance, db: Db, onChange: () => 
                 }),
             ),
           ),
+      // Their calls sent to the phone they're signed in on (ADR 0345).
+      phone: phoneBlock(base(req, person.linkToken), await phoneFor(req, person)),
       // What the office planned for them (ADR 0290): offered here, never sent.
       tasks: person.archived ? '' : tasksBlock(base(req, person.linkToken), await linkTasks(db, person.id, now), now),
       loadOuts: person.archived ? '' : loadOutsBlock(
@@ -408,6 +414,13 @@ export function registerCrewLinks(app: FastifyInstance, db: Db, onChange: () => 
     if (!whatsapp?.configured || person.archived) return undefined
     const to = await whatsapp.reach(db, { ...person, whatsappOff: false })
     return to ? { on: !person.whatsappOff, to: person.phone ?? '' } : undefined
+  }
+
+  /** Their calls on this phone (ADR 0345): offered while the office sends them, to someone signed in here, never by the link alone. */
+  async function phoneFor(req: Req, person: Person): Promise<PhoneOffer | undefined> {
+    const secret = req.signedInAs && readCookie(req, COOKIE)
+    if (!secret || !web || person.archived || !(await sendsDayCards(db.reads))) return undefined
+    return { key: await web.publicKey(), who: sha(`phone:${sha(secret)}`).slice(0, 16) }
   }
 
   /** Their payment details for their page (ADR 0193): masked, and only while the server can lock new ones. */

@@ -335,6 +335,7 @@ export const COMMAND_NEEDS: Record<CommandName, Ability> = {
   'applications.ppsn': 'settings',
   'use.record': 'company',
   'push.use': 'settings',
+  'push.dayCards': 'settings',
   // Trackers (ADR 0107): using them, and where the warehouse is, are settings; which item each is on is stock's.
   'trackers.use': 'settings',
   'trackers.home': 'settings',

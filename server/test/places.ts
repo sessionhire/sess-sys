@@ -107,6 +107,8 @@ export const everythingOf = (gone: string): Kept[] => [
   ['identity_details', { person_id: gone, sealed: 'sealed' }],
   ['applicant_emails', { id: 'taken', kind: 'taken', person_id: gone, state: 'queued' }],
   ['push_sent', { id: 'told', person_id: gone, state: 'sent' }],
+  ['push_devices', { token: 'secret-crew-token', person_id: gone, crew_session: 'signed-in' }],
+  ['day_cards', { id: siteTimeId('own', DAY), offer_id: 'own', person_id: gone, day: DAY, state: 'over', card: '{"job":"Ball","call":"07:30"}' }],
   ['person_merges', { from_id: 'older', into_id: gone, link_token: 'older-link' }],
   ['whatsapp_messages', { id: 'said', person_id: gone, kind: 'offer', to_number: '+353871234567', state: 'sent', offer_id: 'second' }],
   // Two of the job's days in Google Calendar: both are on the first, and only the one that goes is on the second.

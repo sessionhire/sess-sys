@@ -130,6 +130,7 @@ async function main() {
   void app.applicantEmails.kick()
   // Offers still waiting to be undone as the server went down (ADR 0162): what they held goes as each wait ends.
   void app.offerWaits.watch()
+  void app.dayCards.kick()
   app.log.info({ db: db.kind }, db.kind === 'memory' ? 'Database: in memory (nothing is kept after a restart)' : `Database: ${db.kind}`)
   if (auth) app.log.info({ domains: auth.domains, emails: auth.emails.length }, 'Sign-in: Google, staff only')
   else if (passcode) {

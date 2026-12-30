@@ -88,7 +88,8 @@ describe("a call's time on each of its days", () => {
   it("is on their page: today's at the top, and every day's on the booking's card", async () => {
     const s = await show()
     const html = await s.page()
-    expect(html).toMatch(/Today[\s\S]*Audio tech · call 07:30</)
+    // From six in the evening the same card holds tomorrow too, each day by its own time.
+    expect(html).toMatch(/Today[\s\S]*Audio tech · call 07:30(<| on [^<]*, 14:00 on )/)
     expect(html).toContain('Call 07:30')
     expect(html).toContain(`<dt>Call time</dt><dd>07:30 on ${dayLabel(today, today)} and ${dayLabel(day(2), today)}, 14:00 on ${dayLabel(day(1), today)}</dd>`)
   })

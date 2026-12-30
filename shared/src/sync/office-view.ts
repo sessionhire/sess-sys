@@ -77,6 +77,10 @@ export interface OfficeView {
   phonePush: boolean
   /** That choice changed on this device and not yet on the server. */
   pushPending: boolean
+  /** Everyone booked is sent their call two hours before it (ADR 0345). Off unless the office said. */
+  dayCards: boolean
+  /** That choice changed on this device and not yet on the server. */
+  dayCardsPending: boolean
 }
 
 type Tables = { [E in keyof SettingEntities]: Record<string, SettingEntities[E]> }
@@ -119,6 +123,8 @@ export function officeView(entities: Partial<Tables>, outbox: readonly (Mutation
   let usePending = false
   let phonePush = entities.setting?.[PUSH_SETTING_ID]?.phonePush === true
   let pushPending = false
+  let dayCards = entities.setting?.[PUSH_SETTING_ID]?.dayCards === true
+  let dayCardsPending = false
   for (const m of outbox) {
     if (m.appliedSeq !== undefined && m.appliedSeq <= cursor) continue
     if (m.name === 'reading.heads') {
@@ -170,6 +176,10 @@ export function officeView(entities: Partial<Tables>, outbox: readonly (Mutation
       phonePush = (m.args as CommandArgs<'push.use'>).on
       pushPending = true
     }
+    if (m.name === 'push.dayCards') {
+      dayCards = (m.args as CommandArgs<'push.dayCards'>).on
+      dayCardsPending = true
+    }
     if (m.name === 'use.record') {
       recordUse = (m.args as CommandArgs<'use.record'>).on
       usePending = true
@@ -212,5 +222,5 @@ export function officeView(entities: Partial<Tables>, outbox: readonly (Mutation
     if (args.address === null || args.address === '') delete details.address
     pending = true
   }
-  return { taskTimes, taskTimesPending, workDay, workDayPending, details, pending, headsSeeRates, headsPending, promptMessages, messagesPending, useTimesheets, timesheetsPending, timesheetsFrom, useAssistant, assistantPending, checkLinks, linksPending, crewSignIn, crewSignInPending, whatsapp, whatsappTestTo, whatsappPending, cableColours, cablesPending, ptouchAddress, logo, logoBlackWhite, logoPending, takeApplications, emailApplicants, askPpsn, applicationsPending, recordUse, usePending, phonePush, pushPending }
+  return { taskTimes, taskTimesPending, workDay, workDayPending, details, pending, headsSeeRates, headsPending, promptMessages, messagesPending, useTimesheets, timesheetsPending, timesheetsFrom, useAssistant, assistantPending, checkLinks, linksPending, crewSignIn, crewSignInPending, whatsapp, whatsappTestTo, whatsappPending, cableColours, cablesPending, ptouchAddress, logo, logoBlackWhite, logoPending, takeApplications, emailApplicants, askPpsn, applicationsPending, recordUse, usePending, phonePush, pushPending, dayCards, dayCardsPending }
 }

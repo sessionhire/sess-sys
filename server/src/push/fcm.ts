@@ -1,5 +1,5 @@
 import { createSign } from 'node:crypto'
-import type { Channel, PushMessage, PushResult } from './service.ts'
+import { secondsLeft, type Channel, type PushMessage, type PushResult } from './service.ts'
 
 /**
  * Google's push service, Firebase Cloud Messaging, for the Android app (ADR 0270): a notification to one phone, by the
@@ -89,9 +89,9 @@ export class Fcm implements Channel {
         ...(message.open ? { data: { open: message.open } } : {}),
         android: {
           priority: 'high',
-          ttl: '86400s',
+          ttl: `${secondsLeft(message)}s`,
           ...(tag ? { collapse_key: tag } : {}),
-          notification: { channel_id: ANDROID_CHANNEL, icon: 'ic_stat_notify', ...(tag ? { tag } : {}) },
+          notification: { channel_id: message.channel ?? ANDROID_CHANNEL, icon: 'ic_stat_notify', ...(tag ? { tag } : {}) },
         },
       },
     }

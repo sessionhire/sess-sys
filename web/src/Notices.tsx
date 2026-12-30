@@ -174,7 +174,7 @@ export function NoticesScreen() {
             </small>
           </span>
         </label>
-        {auth.status === 'signed-in' && <BrowserPushSwitch officeOn={view.office.phonePush} />}
+        {auth.status === 'signed-in' && <BrowserPushSwitch officeOn={view.office.phonePush || view.office.dayCards} />}
         {notices.status === 'ready' && !notices.found && auth.status === 'signed-in' && (
           <p className="hint">Your email isn't on anyone on the Crew tab, so only the jobs you made and the offers you sent are yours here.</p>
         )}
