@@ -13,6 +13,13 @@ data on a desk and at a phone's size, in both themes.
 **Waiting on:** a real job with its plot beside it. L-Acoustics' rigging manuals, for K2, K3 and A10's limits and every L-Acoustics frame's
 weight. Step 2, what the seats hear.
 
+## 30 December 2026: your call on your phone
+
+Step 2 of today's job on the Lock Screen. Two hours before a call, everyone booked can be told when, where and what's next, on the iPhone and Android
+apps and in browsers, freelancers too once they're signed in. It has its own switch at Admin › Connections, off
+([ADR 0345](adr/0345-your-call-on-your-phone.md)). Checked in browsers and with stand-ins for the phones; not yet on a real phone.
+**Waiting on Colly:** turning it on, and Apple's and Firebase's keys for the apps. **Next:** the live card on iPhone and Android.
+
 ## 30 December 2026: a call time for each day
 
 Step 1 of today's job on the Lock Screen, on Colly's "Build all this". A role keeps one call time, and any day that starts at another says its

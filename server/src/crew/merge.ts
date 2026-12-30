@@ -54,6 +54,8 @@ const MOVED: readonly Place[] = [
   // Only the server keeps these: an applicant's email still to go carries the link of whoever they are by then.
   { table: 'applicant_emails', columns: ['person_id'] },
   { table: 'push_sent', columns: ['person_id'] },
+  { table: 'push_devices', columns: ['person_id'] },
+  { table: 'day_cards', columns: ['person_id'] },
   { table: 'app_reports', columns: ['person_id'] },
   { table: 'games_first', columns: ['person_id'] },
   { table: 'use_screens', columns: ['person_id'] },

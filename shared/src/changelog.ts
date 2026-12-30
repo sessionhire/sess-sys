@@ -28,12 +28,20 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
-    version: '1.432.0',
+    version: '1.433.0',
     date: '2026-12-30',
     title: "A speaker on a job's layout can be a line array",
     what: "On a job's layout in its venue's 3D plan, a speaker can now be a line array. Say which box (d&b J, V, Y, Q1 or T10, or L-Acoustics K2, K3, Kara II or A10), how many, whether it hangs or stands on the ground, and the angle at each joint. It is drawn box by box at its true size and curve, and crew see it that way from their call sheet, with its boxes and how high its top is. Its boxes and frame are added up for its weight, which counts on the rigging point it hangs from. Only the angles a box has can be picked, and no more boxes stand in a stack than the maker allows. Where a quote has PA boxes, the layout offers to place them. It doesn't say whether a hang is safe: that is still for the maker's software and the plot.",
     prs: [719],
     adrs: [343],
+  },
+  {
+    version: '1.432.0',
+    date: '2026-12-30',
+    title: 'Your call on your phone, two hours before',
+    what: "Everyone booked can be told on their phone two hours before their call: the time, the job, the venue and what they're on next. Tapping it opens their call sheet. If the call or the venue then changes, or the job is cancelled, their phone says so once. It's off until you turn it on, at Admin, Connections, Calls on phones, where you can also send yourself a test. Freelancers signed in to their page turn it on there for the phone they're using; staff get it wherever they have notifications on. It only goes to people you've confirmed, where the role has a call time, and never shows rates, phone numbers or who else is on.",
+    prs: [721],
+    adrs: [345],
   },
   {
     version: '1.431.0',

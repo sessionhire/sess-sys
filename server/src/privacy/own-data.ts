@@ -153,6 +153,12 @@ export const PERSON_PARTS: Readonly<Record<string, Part>> = {
              FROM whatsapp_messages w LEFT JOIN projects p ON p.id = w.project_id LEFT JOIN offers o ON o.id = w.offer_id LEFT JOIN crew_calls c ON c.id = o.call_id WHERE w.person_id = $1 ORDER BY w.made_at, w.id`,
   },
   phoneNotifications: { from: ['push_sent.person_id'], read: `SELECT said, state, phones, at FROM push_sent WHERE person_id = $1 ORDER BY at, id` },
+  // Their calls two hours ahead (ADR 0345): the phones they turned them on for, and each that went.
+  callsSentToYourPhone: {
+    from: ['day_cards.person_id'],
+    read: `SELECT day::text AS day, card->>'job' AS job, card->>'call' AS call, state, phones, sent_at AS "sentAt" FROM day_cards WHERE person_id = $1 ORDER BY day, id`,
+  },
+  phonesYourCallsGoTo: { from: ['push_devices.person_id'], read: `SELECT platform, made_at AS first, seen_at AS last FROM push_devices WHERE person_id = $1 ORDER BY made_at, token` },
   emailsOnJoining: { from: ['applicant_emails.person_id'], read: `SELECT kind AS about, to_email AS "to", state, made_at AS "madeAt", sent_at AS "sentAt" FROM applicant_emails WHERE person_id = $1 ORDER BY made_at, id` },
   calendarInvites: {
     from: ['calendar_guests.person_id'],

@@ -10,10 +10,14 @@ export type Platform = 'ios' | 'android' | 'web'
 export interface PushMessage {
   title: string
   body: string
-  /** Where tapping it takes them in the app: "#jobs/<id>". */
+  /** Where tapping it takes them in the app, "#jobs/<id>", or on a freelancer's own page, "/f/me/sheet/<id>". */
   open?: string
   /** Notifications with the same one replace each other on the phone rather than stack. */
   group?: string
+  /** The Android app's channel for it, which the phone's settings name: 'calls' for when someone is wanted (ADR 0345); jobs given to them unless said. */
+  channel?: 'jobs' | 'calls'
+  /** When it stops being worth showing, for a phone that's off or out of signal: a day from now unless said. */
+  until?: number
 }
 
 export interface PushResult {
@@ -22,6 +26,9 @@ export interface PushResult {
   gone?: boolean
   problem?: string
 }
+
+/** How many seconds a service should go on trying a phone that's off. */
+export const secondsLeft = (m: Pick<PushMessage, 'until'>, now = Date.now()) => (m.until === undefined ? 86_400 : Math.max(60, Math.min(86_400, Math.round((m.until - now) / 1000))))
 
 /** A device as the server keeps it: the token or address its service gave it, and for a browser the keys to write to it with. */
 export interface PushDevice {

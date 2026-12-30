@@ -191,6 +191,8 @@ export interface PageData {
   loadOuts?: string
   /** "On site today" (ADR 0284), drawn by site-time-page.ts: their bookings today, to say when they got there and left. */
   hours?: string
+  /** "Your call on your phone" (ADR 0345), drawn by phone-page.ts: to have each call sent two hours before it. */
+  phone?: string
   /** "Your tasks" (ADR 0290), drawn by tasks-page.ts: what the office planned for them, with Done on each. */
   tasks?: string
   /** Bookings on today, or tomorrow from 6pm, for "Running late?" (ADR 0028). */
@@ -1255,6 +1257,7 @@ ${d.demo ? `<p class="demo-bar" role="note"><span>Seeing it as <b>a freelancer</
   </section>
 
   ${d.hours ?? ''}
+  ${d.phone ?? ''}
   ${d.tasks ?? ''}
   ${d.loadOuts ?? ''}
   ${d.debriefs ?? ''}

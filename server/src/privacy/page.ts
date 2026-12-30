@@ -11,7 +11,7 @@ import { servicesNow, type PrivacyFacts } from './services.ts'
  */
 
 /** The day these words last changed: server/test/privacy.test.ts asks for it to be moved on whenever they do. */
-export const PRIVACY_CHANGED = '2026-12-29'
+export const PRIVACY_CHANGED = '2026-12-30'
 
 const TITLE = 'How we look after your details'
 

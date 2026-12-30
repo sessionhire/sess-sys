@@ -3,6 +3,7 @@ import { asksPpsn } from '../applications/store.ts'
 import type { Queryable } from '../db.ts'
 import { reportsStayInEu } from '../monitoring.ts'
 import { getSetting, usesAssistant, whatsappSetting } from '../office/store.ts'
+import { sendsDayCards } from '../push/day-cards.ts'
 import { sendsPush } from '../push/sender.ts'
 import { getTrackerSettings } from '../trackers/store.ts'
 import { recordsUse } from '../use/routes.ts'
@@ -29,6 +30,8 @@ export interface PrivacyFacts {
   whatsapp: boolean
   /** Staff's phones and browsers are sent notifications. */
   push: boolean
+  /** Everyone booked, freelancers too, can have their call sent to their phone (ADR 0345). */
+  dayCards: boolean
   /** The screens staff open, and freelancers on their own page, are recorded. */
   screens: boolean
   /** Trackers on kit send in where it is. */
@@ -58,6 +61,7 @@ export async function privacyFacts(q: Queryable, set: PrivacySetUp): Promise<Pri
     mailbox,
     whatsapp: (await whatsappSetting(q)).mode === 'on',
     push: await sendsPush(q),
+    dayCards: await sendsDayCards(q),
     screens: await recordsUse(q),
     trackers: !!set.trackers && (await getTrackerSettings(q)).on,
     errors: set.errors ? (reportsStayInEu(set.errors) ? 'eu' : 'elsewhere') : null,
@@ -120,8 +124,9 @@ export const SERVICES: readonly Service[] = [
   },
   {
     name: 'Apple, Google, Microsoft and Mozilla',
-    says: () => 'pass notifications to the phones and browsers of our staff who said yes to them. One can name a job, its days and what needs doing.',
-    when: (f) => f.push,
+    says: (f) =>
+      `pass notifications to the phones and browsers of ${f.dayCards ? 'our staff, and of anyone working with us,' : 'our staff'} who said yes to them. One can name a job, its days and what needs doing${f.dayCards ? ', or say when and where your call is' : ''}.`,
+    when: (f) => f.push || f.dayCards,
     hosts: ['api.push.apple.com', 'web.push.apple.com', 'push.apple.com', 'fcm.googleapis.com', 'android.googleapis.com', 'updates.push.services.mozilla.com', 'notify.windows.com'],
     packages: ['@capacitor/push-notifications'],
   },

@@ -10,7 +10,9 @@ import type { Module } from '../migrations.ts'
  * - `push_sent`: one row for each hand-over the server has dealt with, sent or not and why, so none goes twice and
  *   none waits to go out once the switch is turned on.
  *
- * The switch is the `phone_push` column on the settings' "push" row. Versioned on its own (push_schema_version),
+ * - `day_cards`: one row for each day of a booking whose call went to its person's phone (ADR 0345), with what it said.
+ *
+ * The switches are the `phone_push` and `day_cards` columns on the settings' "push" row. Versioned on its own (push_schema_version),
  * after the accounts and the settings it names.
  */
 const MIGRATIONS: string[] = [
@@ -48,6 +50,31 @@ const MIGRATIONS: string[] = [
     private_key  text NOT NULL,
     made_at      timestamptz NOT NULL DEFAULT now()
   );
+  `,
+  // ADR 0345: a freelancer's phone or browser too, by the sign-in on it (crew_sessions), so it's a staff account's or a
+  // freelancer's and never both. The sign-ins aren't backed up, so it names one without a foreign key and is only sent
+  // to while that sign-in counts. And a row for each day of a booking whose card went, so none goes twice.
+  `
+  ALTER TABLE push_devices ALTER COLUMN user_id DROP NOT NULL;
+  ALTER TABLE push_devices ADD COLUMN IF NOT EXISTS person_id text;
+  ALTER TABLE push_devices ADD COLUMN IF NOT EXISTS crew_session text;
+  ALTER TABLE push_devices ADD CONSTRAINT push_devices_whose CHECK ((user_id IS NULL) <> (person_id IS NULL) AND (person_id IS NULL) = (crew_session IS NULL));
+  CREATE INDEX IF NOT EXISTS push_devices_person ON push_devices (person_id) WHERE person_id IS NOT NULL;
+  CREATE TABLE IF NOT EXISTS day_cards (
+    id          text PRIMARY KEY,
+    offer_id    text NOT NULL,
+    person_id   text NOT NULL,
+    day         date NOT NULL,
+    state       text NOT NULL CHECK (state IN ('up', 'over', 'off')),
+    card        jsonb NOT NULL,
+    phones      integer NOT NULL DEFAULT 0,
+    problem     text,
+    sent_at     timestamptz NOT NULL DEFAULT now(),
+    changed_at  timestamptz NOT NULL DEFAULT now()
+  );
+  CREATE INDEX IF NOT EXISTS day_cards_up ON day_cards (state) WHERE state = 'up';
+  CREATE INDEX IF NOT EXISTS day_cards_person ON day_cards (person_id, day);
+  ALTER TABLE settings ADD COLUMN IF NOT EXISTS day_cards boolean;
   `,
 ]
 

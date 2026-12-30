@@ -15,22 +15,8 @@ import { useLate } from './useLate.ts'
  */
 export function PushCard({ office }: { office: OfficeView }) {
   const { run, error } = useAct()
-  const [asked, setAsked] = useState(0)
-  const status = useAsked(true, 'push', () => getJson<PushStatus>('/api/push/status'), asked)
-  const s = status.state === 'ready' ? status.data : undefined
-  const [busy, setBusy] = useState(false)
-  const late = useLate(busy)
-  const [note, setNote] = useState<{ ok: boolean; text: string }>()
+  const { s, button, said } = useTest('job')
   const on = office.phonePush
-  const test = async () => {
-    setBusy(true)
-    setNote(undefined)
-    const sent = await postJson<{ sent: number }>('/api/push/test', {})
-    setBusy(false)
-    setAsked((n) => n + 1)
-    if (sent.state === 'ready') setNote({ ok: true, text: sent.data.sent === 1 ? 'Sent. It should show in a few seconds.' : `Sent to ${sent.data.sent} of your phones and browsers.` })
-    else setNote({ ok: false, text: sent.state === 'gone' ? sent.error : 'Couldn’t reach the server. Check the signal and try again.' })
-  }
   return (
     <section className="card" aria-label="Phone notifications">
       <h2>
@@ -65,14 +51,75 @@ export function PushCard({ office }: { office: OfficeView }) {
               : `You have them on ${s.phones} phones and browsers.`}
         </p>
       )}
-      <button type="button" className="secondary" onClick={() => void test()} disabled={busy || !s?.phones} aria-busy={busy}>
-        {late ? 'Sending…' : 'Send me a test'}
-      </button>
-      {note && (
-        <p className={note.ok ? 'hint' : 'alert'} role={note.ok ? 'status' : 'alert'}>
-          {note.text}
-        </p>
-      )}
+      {button}
+      {said}
+    </section>
+  )
+}
+
+/** Whether the server can send, and "Send me a test": one of this kind to the presser's own phones and browsers alone. */
+function useTest(what: 'job' | 'call') {
+  const [asked, setAsked] = useState(0)
+  const status = useAsked(true, 'push', () => getJson<PushStatus>('/api/push/status'), asked)
+  const s = status.state === 'ready' ? status.data : undefined
+  const [busy, setBusy] = useState(false)
+  const late = useLate(busy)
+  const [note, setNote] = useState<{ ok: boolean; text: string }>()
+  const test = async () => {
+    setBusy(true)
+    setNote(undefined)
+    const sent = await postJson<{ sent: number }>('/api/push/test', { what })
+    setBusy(false)
+    setAsked((n) => n + 1)
+    if (sent.state === 'ready') setNote({ ok: true, text: sent.data.sent === 1 ? 'Sent. It should show in a few seconds.' : `Sent to ${sent.data.sent} of your phones and browsers.` })
+    else setNote({ ok: false, text: sent.state === 'gone' ? sent.error : 'Couldn’t reach the server. Check the signal and try again.' })
+  }
+  const button = (
+    <button type="button" className="secondary" onClick={() => void test()} disabled={busy || !s?.phones} aria-busy={busy}>
+      {late ? 'Sending…' : 'Send me a test'}
+    </button>
+  )
+  const said = note && (
+    <p className={note.ok ? 'hint' : 'alert'} role={note.ok ? 'status' : 'alert'}>
+      {note.text}
+    </p>
+  )
+  return { s, button, said }
+}
+
+/**
+ * Everyone's call on their phone (ADR 0345), for the office: a switch of its own beside the one above, since it reaches
+ * freelancers, who have said yes to nothing yet. Off to start. The test goes to the presser alone, whatever it says.
+ */
+export function CallsCard({ office }: { office: OfficeView }) {
+  const { run, error } = useAct()
+  const { button, said } = useTest('call')
+  const on = office.dayCards
+  return (
+    <section className="card" aria-label="Calls on phones">
+      <h2>
+        Calls on phones <Pending pending={office.dayCardsPending} />
+      </h2>
+      <p>
+        Two hours before their call, everyone booked is told on their phone: “Call 07:30 · Harbour Lights”, with the part of the job, the venue and what they’re on
+        next. Tapping it opens their call sheet. If you move the call or the venue after that, or the job is cancelled, their phone says so once. It goes only to people you’ve
+        confirmed, on jobs the client has said yes to, and only where there’s a call time. It never shows rates, phone numbers or who else is on.
+      </p>
+      <label className="signal">
+        <input type="checkbox" role="switch" checked={on} onChange={(e) => void run(() => client.mutate('push.dayCards', { on: e.target.checked }))} />
+        <span>
+          <b>Tell everyone booked their call</b>
+          <small>
+            {on
+              ? 'Staff get it wherever they have notifications on. Freelancers signed in to their page turn it on there, for that phone.'
+              : 'Off: nobody is sent their call, and freelancers aren’t asked whether they’d like it.'}
+          </small>
+        </span>
+      </label>
+      <Refusal error={error} />
+      {on && !office.crewSignIn && <p className="hint">Freelancers can’t sign in to their page yet, so only staff are told. Turn that on under Company › Freelancers signing in.</p>}
+      {button}
+      {said}
     </section>
   )
 }

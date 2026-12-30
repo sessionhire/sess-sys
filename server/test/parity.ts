@@ -453,6 +453,7 @@ const CASES: Case[] = [
   c('applications.ppsn', { on: false }),
   c('use.record', { on: false }),
   c('push.use', { on: true }),
+  c('push.dayCards', { on: true }),
 
   // Applications to join (ADR 0190).
   c('application.take', { id: 'fionn', personId: 'fionn-byrne' }, { applied: ['fionn', 'saoirse'], ignore: ['linkToken'] }),

@@ -1,6 +1,6 @@
 import { createECDH, createCipheriv, createPrivateKey, createSign, generateKeyPairSync, hkdfSync, randomBytes } from 'node:crypto'
 import type { Queryable } from '../db.ts'
-import type { Channel, PushDevice, PushMessage, PushResult } from './service.ts'
+import { secondsLeft, type Channel, type PushDevice, type PushMessage, type PushResult } from './service.ts'
 
 /**
  * The web's own push, for the app open in a browser (ADR 0270): a notification to one browser, by the address its
@@ -136,7 +136,7 @@ export class WebPush implements Channel {
           authorization: this.vapid(endpoint),
           'content-encoding': 'aes128gcm',
           'content-type': 'application/octet-stream',
-          ttl: '86400',
+          ttl: String(secondsLeft(message)),
           urgency: 'high',
           // A later one for the same job replaces this, if it hasn't gone yet: the service's word for it is at most 32 letters.
           ...(message.group ? { topic: message.group.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 32) } : {}),

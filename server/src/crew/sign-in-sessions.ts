@@ -35,8 +35,13 @@ export async function crewSignInFor(db: Db, req: FastifyRequest): Promise<'on' |
   return secret && (await sessionOf(db.reads, secret)) ? 'in' : 'on'
 }
 
+/** The phones kept for one sign-in, or for all of someone's, forgotten with it (ADR 0345). */
+export const forgetPhones = (q: Queryable, by: { session: string } | { person: string }) =>
+  'session' in by ? q.query('DELETE FROM push_devices WHERE crew_session = $1', [by.session]) : q.query('DELETE FROM push_devices WHERE person_id = $1', [by.person])
+
 /** Every browser of theirs signed out, and any code waiting: how many there were. */
 export async function endCrewSignIns(q: Queryable, personId: string): Promise<number> {
   await q.query('DELETE FROM crew_sign_in_codes WHERE person_id = $1', [personId])
+  await forgetPhones(q, { person: personId })
   return (await q.query('DELETE FROM crew_sessions WHERE person_id = $1 RETURNING id', [personId])).rows.length
 }

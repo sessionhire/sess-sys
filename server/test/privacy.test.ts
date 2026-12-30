@@ -85,8 +85,8 @@ describe('the companies the privacy page names', () => {
   })
 })
 
-const NOTHING_ON: PrivacyFacts = { office: undefined, ppsn: false, claude: false, mailbox: false, whatsapp: false, push: false, screens: false, trackers: false, errors: null, rms: false }
-const ALL_ON: PrivacyFacts = { office: undefined, ppsn: true, claude: true, mailbox: true, whatsapp: true, push: true, screens: true, trackers: true, errors: 'eu', rms: true }
+const NOTHING_ON: PrivacyFacts = { office: undefined, ppsn: false, claude: false, mailbox: false, whatsapp: false, push: false, dayCards: false, screens: false, trackers: false, errors: null, rms: false }
+const ALL_ON: PrivacyFacts = { office: undefined, ppsn: true, claude: true, mailbox: true, whatsapp: true, push: true, dayCards: true, screens: true, trackers: true, errors: 'eu', rms: true }
 /** The page's words, as someone reads them: what's between the tags of its main part, which has no script or style in it. */
 const words = (f: PrivacyFacts) => {
   const [, main = ''] = /<main[^>]*>([^]*)<\/main>/.exec(renderPrivacy(f)) ?? []
@@ -130,7 +130,7 @@ describe('the privacy page', () => {
   it('has moved its date on since its words last changed', () => {
     const said = [ALL_ON, { ...ALL_ON, errors: 'elsewhere' as const }, NOTHING_ON].map(words).join('\n').replace(/Last changed [^.]+\./g, '')
     const now = { changed: PRIVACY_CHANGED, words: createHash('sha256').update(said).digest('hex').slice(0, 12) }
-    expect(now, "The page's words have changed: put today's date in PRIVACY_CHANGED (server/src/privacy/page.ts), then both here").toEqual({ changed: '2026-12-29', words: '88274a2a6ff3' })
+    expect(now, "The page's words have changed: put today's date in PRIVACY_CHANGED (server/src/privacy/page.ts), then both here").toEqual({ changed: '2026-12-30', words: 'f2985ad26098' })
   })
 })
 
@@ -224,7 +224,7 @@ const INSIDE: Record<string, readonly string[]> = {
   ],
   'left out: it opens something': ['push_devices.web_keys'],
   nobody: [
-    'assistant_mailbox.scopes', 'counts.items', 'counts.products', 'counts.summary', 'counts.unknown', 'crew_calls.call_times', 'crew_calls.needs_certificates', 'job_photos.tags', 'job_stops.calls', 'job_stops.offers', 'load_outs.short',
+    'assistant_mailbox.scopes', 'counts.items', 'counts.products', 'counts.summary', 'counts.unknown', 'crew_calls.call_times', 'crew_calls.needs_certificates', 'day_cards.card', 'job_photos.tags', 'job_stops.calls', 'job_stops.offers', 'load_outs.short',
     'mail_threads.drafted_lines', 'models.accessories', 'models.aliases', 'models.not_same', 'models.panel', 'packages.items', 'projects.cabled', 'projects.hire', 'quote_emails.seen_ids', 'quote_pictures.about', 'quotes.lines',
     'rms_opportunities.tags', 'role_prices.by_grade', 'role_prices.needs_certificates', 'settings.cable_colours', 'settings.task_times', 'subhire_orders.got', 'subhire_orders.lines', 'trackers.place', 'vehicles.checks', 'venue_layout_items.at', 'venue_layout_items.hangs_from', 'venue_layout_items.pa_array', 'venue_marks.points', 'venue_sights.at',
   ],

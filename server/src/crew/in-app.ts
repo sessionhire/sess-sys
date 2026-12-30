@@ -13,6 +13,7 @@ import type { FastifyInstance } from 'fastify'
  *   downloads. PhoneFile is the app's own part, as the staff app uses (web/src/files.ts).
  * - Coming back to the app after five minutes, their page or a call sheet is asked for again, since the phone keeps the app
  *   as it was left for days. Never over something being typed, and only once the server has answered.
+ * - A notification of their call, tapped, opens its call sheet.
  * - With no signal, pressing something says so and leaves the page, and what's typed on it, alone.
  */
 export const IN_APP_SCRIPT = `
@@ -31,6 +32,12 @@ export const IN_APP_SCRIPT = `
       if (cap.getPlatform() === 'android' && has('App') && cap.addListener) cap.addListener('App', 'backButton', function (e) {
         if (location.pathname !== '/f/me' && e && e.canGoBack) history.back()
         else ask('App', 'minimizeApp').catch(quiet)
+      })
+
+      // Their call, tapped on the Lock Screen (ADR 0345): its call sheet. A tap that opened the app waits for this.
+      if (has('PushNotifications') && cap.addListener) cap.addListener('PushNotifications', 'pushNotificationActionPerformed', function (e) {
+        var open = e && e.notification && e.notification.data && e.notification.data.open
+        if (typeof open === 'string' && /^\\/f\\/me(\\/|$)/.test(open)) location.href = open
       })
 
       var said, timer

@@ -46,7 +46,7 @@ export function BrowserPushSwitch({ officeOn }: { officeOn: boolean }) {
               ? 'Blocked in this browser’s settings for this site. Allow notifications there to turn it on.'
               : on
                 ? officeOn
-                  ? 'When someone gives you a job’s stage, this browser shows it, even with the app closed.'
+                  ? 'A job given to you, or your next call, shows in this browser, even with the app closed.'
                   : 'On here. Nothing is sent until the office turns phone notifications on.'
                 : 'Off: a job given to you shows only here and on the bell.'}
           </small>
