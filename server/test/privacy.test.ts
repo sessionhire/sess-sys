@@ -41,6 +41,8 @@ const SENT_NOTHING: Record<string, string> = {
   'www.theaa.ie': "The day's fuel prices, read from its page.",
   'www.dataprotection.ie': 'Whoever is unhappy with us complains to it: a link.',
   'support.google.com': "Google's own steps for making a calendar: a link.",
+  'apps.apple.com': "Where a phone gets d&b's ArrayCalc Viewer (ADR 0342): a link.",
+  'play.google.com': 'The same, for Android.',
   'www.w3.org': "The name of a file's format.",
   'api.github.com': 'Where each bug and idea is at (ADR 0322): that there is one, and which of the two, never who sent it or what they wrote.',
   'schemas.microsoft.com': "The name of a file's format.",

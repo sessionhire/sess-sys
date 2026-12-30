@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.430.0',
+    date: '2026-12-30',
+    title: 'The rigging plot on a job, as the PDF or the ArrayCalc file',
+    what: "A job's documents can now have a Rigging plot: the PDF, the file from d&b's ArrayCalc (.dbev or .dbpr), or both. Crew find it on their call sheet with the day and time it was added, and how to open the ArrayCalc file in d&b's free ArrayCalc Viewer. Put a newer one on with the same title and crew see only that one; the earlier ones stay in the job's documents for the office. For a second stage or another hang, give it a title of its own and crew see both. The history also now names the job when one of its documents changes, where it used to say \"a venue\".",
+    prs: [718],
+    adrs: [342],
+  },
+  {
     version: '1.429.0',
     date: '2026-12-30',
     title: "Rigging points, sockets and doors come off a venue's drawing in one press",

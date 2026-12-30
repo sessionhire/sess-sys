@@ -1,4 +1,4 @@
-import { LOGO_SVG, nameWithLength, phoneShown, callSheet, sheetDocuments, fileLabel, fileSize, linkLabel, HOLDING, irishToday, jobOnHold, lateDayWord, lateLine, roadTimes, vanLine, vehicleName, type CallSheet, type OfficeDetails, type SheetDocument, type SheetKitLine, type SheetPerson } from '@sh/shared'
+import { ARRAYCALC_VIEWER, isArrayCalc, LOGO_SVG, nameWithLength, phoneShown, callSheet, sheetDocuments, fileLabel, fileSize, linkLabel, HOLDING, irishToday, jobOnHold, lateDayWord, lateLine, roadTimes, vanLine, vehicleName, type CallSheet, type OfficeDetails, type SheetDocument, type SheetKitLine, type SheetPerson } from '@sh/shared'
 import type { Queryable } from '../db.ts'
 import { getClient, getPhase, getProject, getVenue } from '../projects/store.ts'
 import { lateOnOffers } from './late.ts'
@@ -98,11 +98,15 @@ const venueContactHtml = (c: { name: string; role: string; phone: string | null 
 const plan3d = (d: SheetDocument, base: string, callId: string) =>
   `<li><a class="sheet-link" href="${h(base)}/sheet/${encodeURIComponent(callId)}/venue/${encodeURIComponent(d.id)}">${d.title === '3D plan' ? 'See it in 3D' : `See it in 3D: ${h(d.title)}`} ›</a><small>The building to turn and look round, with what's marked on it${d.file ? ` · ${fileSize(d.file.bytes)}` : ''}</small></li>`
 
+/** How to open an ArrayCalc file (ADR 0342), said once, under the first. */
+const VIEWER_HTML = `<small>It opens in ${ARRAYCALC_VIEWER.name}, d&amp;b's free app. Get that first (<a href="${ARRAYCALC_VIEWER.iphone}" rel="noreferrer noopener" target="_blank">iPhone</a> or <a href="${ARRAYCALC_VIEWER.android}" rel="noreferrer noopener" target="_blank">Android</a>), then press the file and choose the app to open it with.</small>`
+
 export function renderSheet(s: CallSheet, base: string, office: OfficeDetails | null | undefined, callId: string, screens = 0): string {
   const mine = s.calls.filter((c) => c.crew.some((p) => p.me))
   // The venue's 3D plans are under Where, with its map (ADR 0330); the rest are its documents.
   const plans = s.documents?.filter((d) => d.file?.type === 'venue') ?? []
   const documents = s.documents?.filter((d) => d.file?.type !== 'venue') ?? []
+  const viewer = documents.find((d) => isArrayCalc(d.file?.type))
   return `<!doctype html>
 <html lang="en-IE">
 <head>
@@ -174,8 +178,8 @@ ${STATUS_BAR}
       ? `<section id="documents"><h2>Documents</h2><ul class="docs">${documents
           .map((d) => {
             const href = d.file ? `${h(base)}/sheet/${encodeURIComponent(callId)}/documents/${encodeURIComponent(d.id)}` : h(d.link ?? '')
-            const about = [d.kind, d.of === 'venue' ? 'from the venue' : '', d.file ? fileLabel(d.file) : d.link ? linkLabel(d.link) : 'a link'].filter(Boolean).join(' · ')
-            return `<li><a class="sheet-link" href="${href}"${d.file ? '' : ' rel="noreferrer noopener" target="_blank"'}>${h(d.title)} ›</a><small>${h(about)}</small></li>`
+            const about = [d.kind, d.of === 'venue' ? 'from the venue' : '', d.file ? fileLabel(d.file) : d.link ? linkLabel(d.link) : 'a link', d.added].filter(Boolean).join(' · ')
+            return `<li><a class="sheet-link" href="${href}"${d.file ? '' : ' rel="noreferrer noopener" target="_blank"'}>${h(d.title)}${isArrayCalc(d.file?.type) ? ', for ArrayCalc' : ''} ›</a><small>${h(about)}</small>${d === viewer ? VIEWER_HTML : ''}</li>`
           })
           .join('')}</ul></section>`
       : ''
