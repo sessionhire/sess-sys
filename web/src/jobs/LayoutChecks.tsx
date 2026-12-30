@@ -27,7 +27,7 @@ import type { HeardMap, SeatAt } from './venueSound3d.ts'
  * door, and what the seats see, with a look from one. Worked out as it's changed, so a problem is seen while it's a drawing.
  * Only what there's something to say about shows, and what's missing to say more is asked for by name.
  *
- * Where the job has line arrays it also says what the seats hear from them (ADR 0344, SeatsHear.tsx).
+ * Where the job has line arrays it also says what the seats hear from them (ADR 0347, SeatsHear.tsx).
  */
 
 const m = (n: number) => `${n.toLocaleString('en-IE', { maximumFractionDigits: 1 })} m`

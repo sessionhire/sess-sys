@@ -2,7 +2,7 @@ import type { APIRequestContext } from '@playwright/test'
 import { expect, test } from './test.js'
 
 /**
- * What the seats hear from a job's line arrays (ADR 0344), end to end: seats that rise towards the back, an array's angles
+ * What the seats hear from a job's line arrays (ADR 0347), end to end: seats that rise towards the back, an array's angles
  * worked out from the seats in front of it and put back, the check in words with its table, and the same drawn over the
  * seats on the plan with a press on one for its figure, with a mouse and with a finger. Uses the made-up data (ADR 0019).
  */

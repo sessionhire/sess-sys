@@ -2,7 +2,7 @@ import { earsOver, heardStep, type Heard, type SeatBlock } from '@sh/shared'
 import * as THREE from 'three'
 
 /**
- * What the seats hear, drawn over them in a venue's 3D plan (ADR 0344): a tile for each place the sums were done at, at
+ * What the seats hear, drawn over them in a venue's 3D plan (ADR 0347): a tile for each place the sums were done at, at
  * the height of the ears there, in the colour of the step its level is in. The colour is flat, which no light or shadow
  * changes, so a tile is the colour its swatch in the key is. The picked place has an edge in ink around its own colour.
  */

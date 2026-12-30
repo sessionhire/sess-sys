@@ -1,5 +1,5 @@
 /**
- * A block of seats as it's drawn and counted (ADR 0344): rows a fixed depth apart, the front row on the block's own
+ * A block of seats as it's drawn and counted (ADR 0347): rows a fixed depth apart, the front row on the block's own
  * floor, and each row behind a step higher where the block rises towards the back.
  */
 

@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.435.0',
+    date: '2026-12-30',
+    title: "What the seats hear from a job's line arrays",
+    what: "Where a job's layout has line arrays and seats, Checks on this layout now has What the seats hear. For each block of seats it says how far under the loudest seat it is, where its quietest part is and how even it is, at low, middle and high. Show on the plan draws it over the seats in five steps, and a press on a seat says that seat's figure; on a phone, open the plan on the whole screen first. An array's form has a button, Work out the angles, which sets them from the seats in front of it using only angles the box has. A block of seats can now rise towards the back, and what the seats see counts that too. For L-Acoustics boxes the form asks how wide they are set to cover. This is our own sum and has not yet been compared with a real design, which it says on screen. It is the sound straight from the boxes, with nothing off the walls and no subs, and it sets one seat against another without saying how loud anything is.",
+    prs: [723],
+    adrs: [347],
+  },
+  {
     version: '1.434.0',
     date: '2026-12-30',
     title: "A speaker on a job's layout can be a line array",

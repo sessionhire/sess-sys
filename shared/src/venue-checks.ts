@@ -299,7 +299,7 @@ export function throughDoors(marks: readonly VenueMark[], items: readonly Layout
 
 /** Someone sitting down: their eye off the floor, the top of the head in front over that, and from one row to the next, in metres. */
 export const SEATED = { eye: SEATED_HEAD, over: 0.12, row: SEAT_ROW }
-/** How high the floor is under a place in a block of seats, `front` metres from its middle towards its back: a step up each row where it rises (ADR 0344). */
+/** How high the floor is under a place in a block of seats, `front` metres from its middle towards its back: a step up each row where it rises (ADR 0347). */
 const floorIn = (s: Pick<LaidOut, 'up' | 'd' | 'rise'>, front: number) => s.up + riseAt(s.rise ?? 0, s.d, front / s.d + 0.5)
 
 export interface Sightline {
@@ -422,7 +422,7 @@ export interface SoundGroup {
 }
 export interface SoundOf {
   /**
-   * The line arrays, a family of boxes at a time (ADR 0344). Nothing here says how loud one maker's box is against
+   * The line arrays, a family of boxes at a time (ADR 0347). Nothing here says how loud one maker's box is against
    * another's, so two families are never added together: each is worked out as if it played alone.
    */
   groups: SoundGroup[]

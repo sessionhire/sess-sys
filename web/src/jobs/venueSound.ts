@@ -1,7 +1,7 @@
 import { anglesFor, heard, type AnglesAsk, type AnglesFound, type Heard, type HeardAsk } from '@sh/shared'
 
 /**
- * The sums of what the seats hear (ADR 0344), done off the page where this browser can, so a big room doesn't hold the
+ * The sums of what the seats hear (ADR 0347), done off the page where this browser can, so a big room doesn't hold the
  * app still while they're worked out. Where it can't, or that part hasn't come down, they're done here instead: the
  * same sums, and the same answer.
  */

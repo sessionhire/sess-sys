@@ -19,7 +19,7 @@ const SCREEN: LayoutItem = {
   id: 'i1', projectId: 'gala', planId: 'p1', kind: 'screen', name: 'Main screen', at: [22_000, 17_000], up: 1.2, turn: 10, width: 6, height: 3.5, depth: 0.1,
   hung: false, weightKg: 610, hangsFrom: [], cols: 12, rows: 7, lineId: null, note: 'Centre on the stage', drawing: 'a', array: null, rise: 0,
 }
-/** Seats that rise towards the back (ADR 0344): the back row 5.4 m over the front one. */
+/** Seats that rise towards the back (ADR 0347): the back row 5.4 m over the front one. */
 const STALLS: LayoutItem = { ...SCREEN, id: 's1', kind: 'seats', name: 'Stalls', up: 0, turn: 0, width: 20, height: 0.9, depth: 27, weightKg: null, cols: null, rows: null, note: '', rise: 5.4 }
 /** A PA hang (ADR 0343): four J from the top down, and the angle at each of the three joints. */
 const J = { box: 'J' as const, boxes: ['J8', 'J8', 'J8', 'J12'], splays: [0, 1, 2], tilt: 2 }

@@ -23,7 +23,7 @@ import { heardFor } from './venueSound.ts'
 import type { HeardMap, SeatAt } from './venueSound3d.ts'
 
 /**
- * What the seats hear from a job's line arrays (ADR 0344), among the checks on its layout: how far under the loudest seat
+ * What the seats hear from a job's line arrays (ADR 0347), among the checks on its layout: how far under the loudest seat
  * each block's seats are, band by band, and how even they are among themselves. All of it is in words and a table, so
  * it's read with no colour and no 3D; the same can be drawn over the seats on the plan, where a tap on one says it in full.
  *

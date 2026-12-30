@@ -19,7 +19,7 @@ export interface DrawnMark {
 
 /**
  * Puts them in the scene and over it, with a pin for each thing a job has there too (`kit`, ADR 0335), which venue/layout draws.
- * One of those can be of a `kind` of its own, such as the seat whose sound is being read (ADR 0344). `place` sets the pins where
+ * One of those can be of a `kind` of its own, such as the seat whose sound is being read (ADR 0347). `place` sets the pins where
  * the camera has them now.
  */
 export function drawMarks(scene: THREE.Scene, camera: THREE.Camera, over: HTMLElement, marks: readonly DrawnMark[], radius: number, kit: readonly { name: string; at: [number, number, number]; current: boolean; kind?: string }[] = []) {

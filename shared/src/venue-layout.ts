@@ -75,7 +75,7 @@ export interface LayoutItem {
    */
   array?: SpeakerArray | null
   /**
-   * A block of seats that rises towards the back (ADR 0344): how much higher its back row is than its front one, in
+   * A block of seats that rises towards the back (ADR 0347): how much higher its back row is than its front one, in
    * metres. Its front row is the edge nearest the stage until it's turned, and `up` is that row's floor. Nothing, or
    * missing on one from before seats could rise, for a flat floor and for everything else.
    */

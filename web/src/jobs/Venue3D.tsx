@@ -32,7 +32,7 @@ import { drawVenue, letGo, LOOKS, reach, sizeInWords, stageIn, type Look, type S
  * code Pixel Map Maker and Throw Calc draw it with (web/src/venue), so it's
  * the same building in each. It's measured, cut through and taken apart by layers with the tools all of them share (ADR 0333). What's marked on it (ADR 0325) is drawn over
  * it, and put there by a tap; the drawing itself isn't changed here. Opened from a job, that job is laid out in it (ADR 0335),
- * and what its seats hear from its line arrays can be drawn over them, with a tap on a seat for its figure (ADR 0344).
+ * and what its seats hear from its line arrays can be drawn over them, with a tap on a seat for its figure (ADR 0347).
  */
 
 /** `file` is the venue file as it's kept, put there at `updated`; `name` the venue's; `planId` the document it is, whose marks these are; `lookOnly` for crew, who don't keep plans right or take them elsewhere. */
@@ -41,7 +41,7 @@ export default function Venue3D({ file, updated, name, planId, marks, sights, ma
   const outer = useRef<HTMLDivElement>(null)
   const stage = useRef<Stage>(undefined)
   const tapped = useRef<((at: OnFloor) => void) | undefined>(undefined)
-  // What the seats hear (ADR 0344): what of it is looked at, the map while it's drawn, and where a press on it goes.
+  // What the seats hear (ADR 0347): what of it is looked at, the map while it's drawn, and where a press on it goes.
   const [hearing, setHearing] = useState<Hearing>(HEARING)
   const [heardMap, setHeardMap] = useState<HeardMap>()
   const seatTapped = useRef<((at: SeatAt) => void) | undefined>(undefined)

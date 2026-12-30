@@ -4,7 +4,7 @@ import { wrongType } from './plain.ts'
 
 /**
  * A line array as it's sent and kept (ADR 0343), held to what its boxes can make. It's apart from the boxes themselves
- * (pa-arrays.ts) so that the sums that read them off the page (pa-sound.ts, ADR 0344) carry the boxes and nothing else.
+ * (pa-arrays.ts) so that the sums that read them off the page (pa-sound.ts, ADR 0347) carry the boxes and nothing else.
  */
 
 const TILT_SAID = 'How far it tilts is a number of degrees, from 45 down to 45 up.'

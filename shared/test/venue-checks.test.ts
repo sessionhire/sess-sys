@@ -125,7 +125,7 @@ describe('what the seats see', () => {
     expect(seatIn(PLAN, [screen, seats], 'Seats', 'back')).toEqual({ from: [0, 1.2, 14.5], at: [0, 2.5, -0] })
     expect(seatIn(PLAN, [screen, seats], 'Seats', 'front')!.from[2]).toBeCloseTo(5.5)
   })
-  it('counts rows that rise towards the back (ADR 0344)', () => {
+  it('counts rows that rise towards the back (ADR 0347)', () => {
     const flat = sightlines(PLAN, [screen, seats])[0]!
     // Ten metres deep is eleven rows, so ten steps: 27 cm each, which is 15 cm more than the head in front. Over 15 m that
     // looks 2.5 m further down the screen than the back row's own eyes, and no further.
@@ -157,7 +157,7 @@ describe('what the seats see', () => {
   })
 })
 
-describe('what the sums of what the seats hear are given (ADR 0344)', () => {
+describe('what the sums of what the seats hear are given (ADR 0347)', () => {
   const k2 = { box: 'K2' as const, boxes: ['K2', 'K2', 'K2', 'K2'], splays: [0.25, 1, 2], tilt: 2 }
   const j = { box: 'J' as const, boxes: ['J8', 'J8'], splays: [1], tilt: 0 }
   const hang = (name: string, at: [number, number], more: Partial<LayoutItem> = {}) => item(name, 'speaker', at, [1.3, 1.5, 0.5], { hung: true, up: 6, array: k2, ...more })

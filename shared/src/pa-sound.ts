@@ -2,7 +2,7 @@ import { PA_BOXES, arrayShape, sideHalves, type SpeakerArray } from './pa-arrays
 import { SEATED_HEAD, riseAt } from './seats.ts'
 
 /**
- * What line arrays sound like over the seats (ADR 0344): the sums behind "What the seats hear" on a job's layout, and
+ * What line arrays sound like over the seats (ADR 0347): the sums behind "What the seats hear" on a job's layout, and
  * the angles worked out for an array.
  *
  * Every box is taken as a strip that moves air evenly from top to bottom, cut into short pieces. The level at a seat is

@@ -84,7 +84,7 @@ export default defineConfig({
     },
   },
   // What reads a venue's drawing off the page (ADR 0334) fetches its parts as it needs them, named so no phone downloads them until then.
-  // The sums of what the seats hear (ADR 0344) are done off the page too, and named the same way.
+  // The sums of what the seats hear (ADR 0347) are done off the page too, and named the same way.
   worker: {
     format: 'es',
     rollupOptions: {

@@ -222,7 +222,7 @@ const HANG = {
   array: { box: 'J' as const, boxes: ['J8', 'J8', 'J8', 'J12'], splays: [0, 1, 2], tilt: 2 },
 }
 const { array: _boxes, ...HANG_BEFORE } = HANG
-/** Seats that rise towards the back (ADR 0344), and the same as an app from before they could sends them. */
+/** Seats that rise towards the back (ADR 0347), and the same as an app from before they could sends them. */
 const RAKED = { ...LAID, id: 'st1', kind: 'seats' as const, name: 'Stalls', up: 0, width: 20, height: 0.9, depth: 27, hung: false, weightKg: null, hangsFrom: [], cols: null, rows: null, lineId: null, rise: 5.4 }
 const { rise: _rise, ...RAKED_BEFORE } = RAKED
 const LOAD_OUT = { id: 'out', projectId: 'gala', name: 'Load out', start: day(6), end: day(7), venueId: 'nb', notes: '' }

@@ -3,6 +3,16 @@
 Newest first. Each entry says what changed, what was checked, and what is
 waiting on someone.
 
+## 30 December 2026: what the seats hear from a job's line arrays
+
+Step 2 of the PA array plan. Checks on this layout says how far under the loudest seat each block of seats is, in three bands, and draws it
+on the plan with a press for a seat's figure. An array's angles can be worked out from the seats in front of it, and a block of seats can
+rise towards the back ([ADR 0347](adr/0347-what-the-seats-hear.md)). The stepped seats are drawn by the shared venue code (pixelmapmaker
+#30). It says on screen that it is our own sum, not yet compared with a real design. Checked with made-up data on a desk, at a phone's size
+and with a finger, in both themes.
+**Waiting on:** someone who does our sound designs running one real job through the maker's software, to set beside this. Steps 3 and 4 of
+the plan (other counts and boxes free on the dates, then a PA builder on the quote) haven't been asked for.
+
 ## 30 December 2026: a line array on a job's layout
 
 Colly chose steps 1 and 2 of the plan to bring our own PA array sums into the app. This is step 1. A speaker on a job's layout can be a line

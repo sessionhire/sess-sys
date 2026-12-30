@@ -25,7 +25,7 @@ import {
 } from '../src/pa-sound.ts'
 import { riseAt, rowRise, seatRows } from '../src/seats.ts'
 
-/** What line arrays sound like over the seats, and the angles worked out for one (ADR 0344). */
+/** What line arrays sound like over the seats, and the angles worked out for one (ADR 0347). */
 
 const rad = Math.PI / 180
 const dB = (p: number) => 10 * Math.log10(p + 1e-30)

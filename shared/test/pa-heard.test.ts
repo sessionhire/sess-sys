@@ -3,7 +3,7 @@ import { aimsSaid, allSaid, anglesSaid, bandNamed, blockSaid, HEARD_IS, HEARD_OU
 import { anglesFor, heard, type AnglesFound, type Heard, type PlacedArray, type SeatBlock } from '../src/pa-sound.ts'
 import type { SpeakerArray } from '../src/pa-arrays.ts'
 
-/** What the seats hear, in words (ADR 0344): the lines under the map, which have to stand without it. */
+/** What the seats hear, in words (ADR 0347): the lines under the map, which have to stand without it. */
 
 const j: SpeakerArray = { box: 'J', boxes: Array(8).fill('J8'), splays: [0, 1, 2, 3, 6, 7, 7], tilt: 11.5 }
 const found = (more: Partial<AnglesFound> = {}): AnglesFound => ({ array: j, rows: 30, near: 3.2, far: 30.6, forced: false, ...more })

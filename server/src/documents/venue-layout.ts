@@ -104,7 +104,7 @@ export const venueLayoutHandlers: { [N in VenueLayoutCommand]: Handler<N> } = {
     // Kept that way, it is still held to what its maker allows, hung or stood as it's now said to be.
     const [over] = array && a.array === undefined ? limitFaults(array, a.hung) : []
     if (over) throw new Refused({ code: 'invalid', message: over })
-    // The same of one from before seats could rise towards the back (ADR 0344); only seats do.
+    // The same of one from before seats could rise towards the back (ADR 0347); only seats do.
     const rise = a.kind !== 'seats' ? 0 : a.rise !== undefined ? a.rise : (was?.rise ?? 0)
     await ctx.tx.query(
       `INSERT INTO venue_layout_items (${COLS}) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21)

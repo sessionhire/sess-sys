@@ -4,7 +4,7 @@ import { SEATED_HEAD } from './seats.ts'
 import type { SoundGroup, SoundOf } from './venue-checks.ts'
 
 /**
- * What the seats hear from a job's line arrays, and the angles worked out for one (ADR 0344), in words. Every figure
+ * What the seats hear from a job's line arrays, and the angles worked out for one (ADR 0347), in words. Every figure
  * the map on the plan shows is said here too, so it's read with no colour and no 3D. The sums are in pa-sound.ts.
  */
 

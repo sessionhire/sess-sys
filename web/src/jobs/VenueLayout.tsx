@@ -67,7 +67,7 @@ import { anglesWorkedOut } from './venueSound.ts'
  * Only what its maker's papers allow is offered, and what they weren't read for is said as not known. The quote's line array
  * boxes are offered to place, as its screens are.
  *
- * Its angles can be worked out from the seats in front of it, and a block of seats can rise towards the back (ADR 0344).
+ * Its angles can be worked out from the seats in front of it, and a block of seats can rise towards the back (ADR 0347).
  */
 
 /** A screen on the job's quote, to put in. */
@@ -459,7 +459,7 @@ function LayoutForm({
   // The same of an array's two numbers, its top and how far it tilts, which are worked into its record rather than kept as typed.
   const [topTyped, setTopTyped] = useState<string>()
   const [tiltTyped, setTiltTyped] = useState<string>()
-  // An array's angles worked out from the seats (ADR 0344): what that came to, and the array as it was, to put back.
+  // An array's angles worked out from the seats (ADR 0347): what that came to, and the array as it was, to put back.
   const [working, setWorking] = useState(false)
   const [worked, setWorked] = useState<{ said: string[]; was?: SpeakerArray }>()
   const workButton = useRef<HTMLButtonElement>(null)
@@ -939,7 +939,7 @@ function LayoutForm({
 
 /**
  * A line array's own boxes (ADR 0343): how many, which of the family, how far it tilts, how wide they're set to cover where
- * they can be set (ADR 0344), and the angle at each joint. Every choice is one its maker's papers give, so nothing has to
+ * they can be set (ADR 0347), and the angle at each joint. Every choice is one its maker's papers give, so nothing has to
  * be turned down after it's picked; where they weren't read, the box takes a number and says so.
  */
 function ArrayBoxes({
