@@ -9,7 +9,7 @@ import { serverChange } from '../kernel.ts'
 import { signsInCrew } from '../office/store.ts'
 import { CODE_TRIES, CODES_A_DAY, sendFromMailbox, type LinkMail } from './link-check.ts'
 import { renderSignIn, type SignInState } from './sign-in-page.ts'
-import { COOKIE, crewSignInFor, endCrewSignIns, sessionOf, sha } from './sign-in-sessions.ts'
+import { COOKIE, crewSignInFor, endCrewSignIns, forgetPhones, sessionOf, sha } from './sign-in-sessions.ts'
 import { getPerson, HAS_EMAIL } from './store.ts'
 
 /**
@@ -230,6 +230,7 @@ export function registerCrewSignIn(app: FastifyInstance, db: Db, { mailbox }: { 
     }
     const secret = randomBytes(32).toString('base64url')
     await db.query('DELETE FROM crew_sessions WHERE expires_at < now()')
+    await db.query('DELETE FROM push_devices WHERE crew_session IS NOT NULL AND crew_session NOT IN (SELECT id FROM crew_sessions)')
     await db.query(`INSERT INTO crew_sessions (id, person_id, email, device, expires_at) VALUES ($1, $2, $3, $4, now() + make_interval(days => $5::int))`, [
       sha(secret),
       person.id,
@@ -243,7 +244,10 @@ export function registerCrewSignIn(app: FastifyInstance, db: Db, { mailbox }: { 
 
   app.post('/signin/out', async (req, reply) => {
     const secret = readCookie(req, COOKIE)
-    if (secret) await db.query('DELETE FROM crew_sessions WHERE id = $1', [sha(secret)])
+    if (secret) {
+      await db.query('DELETE FROM crew_sessions WHERE id = $1', [sha(secret)])
+      await forgetPhones(db, { session: sha(secret) })
+    }
     clearCookie(req, reply, COOKIE)
     return reply.header('cache-control', 'no-store').redirect('/signin?out=1', 303)
   })

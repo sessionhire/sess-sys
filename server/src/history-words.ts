@@ -274,6 +274,8 @@ export function describe(command: string, a: Data, look: Look, left?: Data, from
       return a.on === true ? 'Turned on the record of the screens people open' : 'Turned off the record of the screens people open'
     case 'push.use':
       return a.on === true ? 'Turned on notifications on phones' : 'Turned off notifications on phones'
+    case 'push.dayCards':
+      return a.on === true ? 'Turned on telling everyone booked their call on their phone' : 'Turned off telling everyone booked their call on their phone'
     case 'applications.ppsn':
       return a.on === true ? 'Turned on asking for PPS numbers with payment details' : 'Turned off asking for PPS numbers with payment details'
     case 'applications.use':

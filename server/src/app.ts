@@ -34,6 +34,7 @@ import { CELEBRATE_SCRIPT, COPY_SCRIPT, EGG_SCRIPT, TEXT_SIZE_SCRIPT } from './c
 import { PHOTOS_SCRIPT } from './crew/photos-page.ts'
 import { ADD_PHOTOS_SCRIPT } from './crew/add-products-page.ts'
 import { IN_APP_SCRIPT, registerInApp } from './crew/in-app.ts'
+import { PHONE_SCRIPT } from './crew/phone-page.ts'
 import { registerAddProductsLink } from './crew/add-products-link.ts'
 import { PILLS_SCRIPT } from './applications/page.ts'
 import { OPEN_PAYMENT_KEY, registerPaymentRoutes } from './crew/payment.ts'
@@ -100,6 +101,7 @@ import { WhatsAppSender } from './whatsapp/sender.ts'
 import { Apns, apnsFromEnv } from './push/apns.ts'
 import { Fcm, fcmFromEnv } from './push/fcm.ts'
 import { registerPushRoutes } from './push/routes.ts'
+import { DayCards, type DayCardsOptions } from './push/day-cards.ts'
 import { PushSender } from './push/sender.ts'
 import { Pushers, type Channel } from './push/service.ts'
 import { WebPush } from './push/webpush.ts'
@@ -229,6 +231,8 @@ export interface AppOptions {
    * Firebase's from FCM_SERVICE_ACCOUNT, and the web's with the server's own key.
    */
   push?: { ios?: Channel; android?: Channel; web?: WebPush }
+  /** For a test: the clock crew's calls are sent by, and how long a change stands first (ADR 0345). */
+  dayCards?: Pick<DayCardsOptions, 'now' | 'settleMs'>
   /** Gmail for the operations mailbox (ADR 0098), when a test stands one in. */
   gmail?: Gmail
   /** Whether a domain takes email (ADR 0171), when a test stands in for the DNS. */
@@ -286,6 +290,8 @@ declare module 'fastify' {
     applicantEmails: ApplicantEmails
     /** Wakes the calendar and WhatsApp as an offer's wait for Undo ends (ADR 0162); the caller starts it once the server is listening. */
     offerWaits: OfferWaits
+    /** Sends everyone booked their call two hours before it (ADR 0345); the caller starts it once the server is listening. */
+    dayCards: DayCards
   }
 }
 
@@ -458,6 +464,9 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   void web.load().catch((err: unknown) => app.log.warn({ err: err instanceof Error ? err.message : String(err) }, 'The key for browser notifications could not be read'))
   const push = new Pushers({ ios: options.push?.ios ?? new Apns(apnsFromEnv()), android: options.push?.android ?? new Fcm(fcmFromEnv()), web })
   const pushSender = new PushSender(db, push, { log: app.log, report: (err) => reportError(err, { area: 'push' }) })
+  // Everyone's call on their phone two hours before it (ADR 0345), while the office has that on.
+  const dayCards = new DayCards(db, push, { log: app.log, report: (err) => reportError(err, { area: 'day-cards' }), ...options.dayCards })
+  app.decorate('dayCards', dayCards)
   // An offer made by Offer waits so it can be undone (ADR 0162): as the wait ends, its invites and WhatsApp go.
   const offerWaits = new OfferWaits(
     db,
@@ -478,6 +487,7 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
     void whatsappSender.kick()
     // A stage given to someone goes to their phone once the hand-over settles (ADR 0267).
     void pushSender.kick()
+    void dayCards.kick()
     void offerWaits.watch()
     void erasures?.keep()
     void documents.tidy()
@@ -538,7 +548,7 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   // The server's own pages get a strict content security policy (audit finding 24); the app shell sets its own as it's
   // served, below, and a document's file a stricter one of its own (ADR 0029). Anything else isn't a page, and needs only
   // to stay out of other sites' frames.
-  const pages = pagePolicy([COPY_SCRIPT, CELEBRATE_SCRIPT, EGG_SCRIPT, TEXT_SIZE_SCRIPT, PILLS_SCRIPT, PHOTOS_SCRIPT, ADD_PHOTOS_SCRIPT, IN_APP_SCRIPT])
+  const pages = pagePolicy([COPY_SCRIPT, CELEBRATE_SCRIPT, EGG_SCRIPT, TEXT_SIZE_SCRIPT, PILLS_SCRIPT, PHOTOS_SCRIPT, ADD_PHOTOS_SCRIPT, IN_APP_SCRIPT, PHONE_SCRIPT])
   app.addHook('onSend', async (req, reply) => {
     reply.header('x-content-type-options', 'nosniff')
     if (!reply.hasHeader('content-security-policy')) {
@@ -791,7 +801,7 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
 
   // Freelancers' private links: no app or login needed to answer an offer.
   const paymentKey = options.paymentKey || (auth ? undefined : OPEN_PAYMENT_KEY)
-  registerCrewLinks(app, db, changed, feeds, { demo: !auth && !!passcode, ownCalendars, whatsapp, paymentKeys: { current: paymentKey, old: options.paymentOldKeys } })
+  registerCrewLinks(app, db, changed, feeds, { demo: !auth && !!passcode, ownCalendars, whatsapp, paymentKeys: { current: paymentKey, old: options.paymentOldKeys }, web })
   registerOwnCalendarRoutes(app, { ownCalendars })
   registerDocumentRoutes(app, { db, files: documents, onChange: changed })
   registerPhotoRoutes(app, { db, files: documents, onChange: changed })
@@ -829,7 +839,7 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   registerUse(app, db, { here })
   // Bugs and ideas about the app, sent from a freelancer's own page (ADR 0317), for the office and directors.
   registerReports(app, { db, files: documents, issues: app.reportIssues })
-  registerPushRoutes(app, { db, push, web })
+  registerPushRoutes(app, { db, push, web, dayCards })
   // Each person's counts and trophies (ADR 0225), read from the history and the bookings.
   registerAchievements(app, db, { signIn: !!auth })
   registerGameScores(app, db, { signIn: !!auth })
@@ -982,6 +992,7 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
     whatsappSender.stop()
     app.reportIssues.stop()
     pushSender.stop()
+    dayCards.stop()
     applicantEmails?.stop()
     offerWaits.stop()
     documents.stop()

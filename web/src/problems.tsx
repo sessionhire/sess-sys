@@ -302,6 +302,8 @@ function describer(view: View): (m: Mutation) => string {
         return onOff(a.on, 'the record of the screens people open')
       case 'push.use':
         return onOff(a.on, 'notifications on phones')
+      case 'push.dayCards':
+        return onOff(a.on, 'calls on the phones of everyone booked')
       case 'applications.ppsn':
         return onOff(a.on, 'asking for PPS numbers')
       case 'whatsapp.use':

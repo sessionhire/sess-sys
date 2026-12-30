@@ -12,7 +12,7 @@ export function publicOrigin(req: FastifyRequest): string {
 /** The last part of /f/me: a freelancer's own page once they've signed in with a code (ADR 0312), in place of their link. No link is this short. */
 export const OWN_PAGE_TOKEN = 'me'
 /** Where a freelancer's page is, for the addresses written on it: their link, or /f/me when they came by signing in, so the link isn't shown. */
-export const ownPagePath = (req: FastifyRequest, linkToken: string) => `/f/${req.signedInAs ? OWN_PAGE_TOKEN : linkToken}`
+export const ownPagePath = (req: { signedInAs?: string | null }, linkToken: string) => `/f/${req.signedInAs ? OWN_PAGE_TOKEN : linkToken}`
 
 /**
  * Where a request came from. Behind Railway's proxy the socket is the proxy's, and the proxy adds the address it was
@@ -105,6 +105,8 @@ export function pagePolicy(scripts: readonly string[], { draws = false } = {}): 
     `img-src 'self' data:${draws ? ' blob:' : ''}`,
     // Inside the phone apps, a file of theirs fetched to hand to the phone (crew/in-app.ts, ADR 0315).
     `connect-src 'self'${draws ? ' blob:' : ''}`,
+    // The worker that shows a freelancer's calls in their browser (crew/phone-page.ts, ADR 0345): this server's own file.
+    "worker-src 'self'",
     "form-action 'self'",
     "base-uri 'none'",
     "frame-ancestors 'none'",

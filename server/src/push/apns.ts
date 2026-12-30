@@ -10,7 +10,7 @@ import { connect, constants, type ClientHttp2Session } from 'node:http2'
  * Never logs a key or a token: only Apple's reason.
  */
 
-import type { Channel, PushMessage, PushResult } from './service.ts'
+import { secondsLeft, type Channel, type PushMessage, type PushResult } from './service.ts'
 
 const TOPIC = 'com.sessionhire.app'
 /** The app's team in the Apple Developer account (ADR 0259). */
@@ -81,7 +81,7 @@ export class Apns implements Channel {
           'apns-topic': TOPIC,
           'apns-push-type': 'alert',
           'apns-priority': '10',
-          'apns-expiration': String(Math.floor(Date.now() / 1000) + 24 * 3600),
+          'apns-expiration': String(Math.floor(Date.now() / 1000) + secondsLeft(message)),
           ...(message.group ? { 'apns-collapse-id': message.group.slice(0, 64) } : {}),
         })
       } catch (err) {

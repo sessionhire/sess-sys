@@ -1,0 +1,307 @@
+import {
+  dayCard,
+  dayCardDue,
+  dayCardEnds,
+  dayCardMoved,
+  dayCardOffWords,
+  dayCardWords,
+  callTimeOn,
+  irishMoment,
+  irishToday,
+  jobOnHold,
+  PUSH_SETTING_ID,
+  siteTimeId,
+  STOPPED,
+  type DayBooking,
+  type DayCard,
+  type ProjectStatus,
+} from '@sh/shared'
+import type { Db, Queryable } from '../db.ts'
+import { signsInCrew } from '../office/store.ts'
+import { phonesOf } from './sender.ts'
+import type { PushDevice, PushService } from './service.ts'
+
+/**
+ * Today's job on the phone of everyone booked, freelancers too (ADR 0345): two hours before a call, when and where it
+ * is and what's next, once for each day of a booking. If the office then moves the call or the place, one more says so;
+ * if the job or their place on it goes, one says that. Nothing else, and nothing for an offer or a held day.
+ *
+ * Only while the office has its own switch on (Admin › Connections), which is apart from the one for work given to
+ * staff. Nothing is written down while it's off, or for someone with no phone to send to, so neither piles up.
+ *
+ * Nothing polls: each change, and one timer for the next thing due, is all that wakes it, so the database is left to
+ * sleep between.
+ */
+
+/**
+ * A change goes once it has stood this long, so a time typed wrong and put right buzzes nobody twice, and a job stopped
+ * and brought back with Undo (ADR 0220) says nothing.
+ */
+export const CARD_SETTLE_MS = 45_000
+/** With nothing due sooner it looks again after this long: inside the days ahead that a look covers. */
+const LOOK_AGAIN_MS = 20 * 3_600_000
+const DAY_MS = 86_400_000
+
+/** Whether the office has these on (ADR 0345); off unless said. */
+export async function sendsDayCards(q: Queryable): Promise<boolean> {
+  const { rows } = await q.query<{ day_cards: boolean | null }>(`SELECT day_cards FROM settings WHERE id = $1`, [PUSH_SETTING_ID])
+  return rows[0]?.day_cards === true
+}
+
+/** A phone or browser, and where tapping what it's sent goes: a freelancer's own page, or the staff app. */
+type CardDevice = PushDevice & { crew: boolean }
+
+/**
+ * Everywhere a person's call can be shown: the apps and browsers of their staff account, and the ones they're signed in
+ * to their own page on (ADR 0312), while that sign-in still counts as it does for the page itself (sessionOf).
+ */
+export async function cardDevicesOf(q: Queryable, person: string): Promise<CardDevice[]> {
+  const staff = (await phonesOf(q, person)).map((d) => ({ ...d, crew: false }))
+  if (!(await signsInCrew(q))) return staff
+  const { rows } = await q.query<{ token: string; platform: PushDevice['platform']; web_keys: PushDevice['keys'] }>(
+    `SELECT d.token, d.platform, d.web_keys FROM push_devices d JOIN crew_sessions s ON s.id = d.crew_session JOIN people p ON p.id = s.person_id
+      WHERE s.person_id = $1 AND s.expires_at > now() AND p.kind = 'freelancer' AND NOT p.archived AND (lower(trim(p.email)) = s.email OR p.other_emails ? s.email)`,
+    [person],
+  )
+  return [...staff, ...rows.map((r) => ({ token: r.token, platform: r.platform, keys: r.web_keys, crew: true }))]
+}
+
+type Row = {
+  offer: string
+  person: string
+  status: string
+  days: string[]
+  call: string
+  call_status: string
+  call_time: string | null
+  call_times: Record<string, string> | null
+  project: string | null
+  project_status: ProjectStatus | null
+  job: string
+  part: string
+  role: string
+  venue: string
+}
+
+const BOOKINGS = `
+  SELECT o.id AS offer, o.person_id AS person, o.status, o.days, c.id AS call, c.status AS call_status, c.call_time, c.call_times, c.role,
+         c.project_id AS project, p.status AS project_status, coalesce(p.name, c.project) AS job, coalesce(ph.name, c.phase) AS part,
+         coalesce(v.name, c.venue, '') AS venue
+    FROM offers o JOIN crew_calls c ON c.id = o.call_id JOIN people w ON w.id = o.person_id
+    LEFT JOIN projects p ON p.id = c.project_id LEFT JOIN phases ph ON ph.id = c.phase_id
+    LEFT JOIN venues v ON v.id = coalesce(ph.venue_id, p.venue_id)`
+
+/** Theirs for certain: the office has confirmed them, and the client has said yes to the job (ADR 0150). */
+const booked = (r: Row) =>
+  r.status === 'confirmed' && r.call_status === 'open' && !(r.project_status && (jobOnHold(r.project_status) || STOPPED.includes(r.project_status)))
+
+const bookingOn = (r: Row, day: string): DayBooking => ({
+  offerId: r.offer,
+  callId: r.call,
+  day,
+  time: callTimeOn({ callTime: r.call_time, callTimes: r.call_times }, day),
+  job: r.job,
+  part: r.part ?? '',
+  role: r.role,
+  venue: r.venue,
+})
+
+type Kept = { id: string; offer_id: string; person_id: string; day: string; card: DayCard }
+
+export interface DayCardsOptions {
+  now?: () => Date
+  log?: { warn: (o: object, msg: string) => void }
+  report?: (err: unknown) => void
+  settleMs?: number
+}
+
+export class DayCards {
+  private running: Promise<void> | undefined
+  private again = false
+  private stopped = false
+  private wake: NodeJS.Timeout | undefined
+  private readonly now: () => Date
+  private readonly settleMs: number
+  /** A change to a card seen but not told yet, and since when. A restart only starts the wait again. */
+  private readonly settling = new Map<string, { what: string; since: number }>()
+
+  constructor(
+    private readonly db: Db,
+    private readonly push: PushService,
+    private readonly options: DayCardsOptions = {},
+  ) {
+    this.now = options.now ?? (() => new Date())
+    this.settleMs = options.settleMs ?? CARD_SETTLE_MS
+  }
+
+  /** Something changed, or the time has come: send what's due. A kick while it looks goes round once more after. */
+  kick(): Promise<void> {
+    if (this.stopped || !this.push.configured) return Promise.resolve()
+    if (this.running) {
+      this.again = true
+      return this.running
+    }
+    this.running = (async () => {
+      do {
+        this.again = false
+        try {
+          await this.round()
+        } catch (err) {
+          if (this.stopped) return
+          this.options.log?.warn({ err: err instanceof Error ? err.message : String(err) }, 'Calls could not be sent to phones')
+          this.options.report?.(err)
+          // The timer that would have woken it may be the one that failed.
+          this.wakeIn(5 * 60_000)
+        }
+      } while (this.again && !this.stopped)
+    })().finally(() => (this.running = undefined))
+    return this.running
+  }
+
+  stop() {
+    this.stopped = true
+    clearTimeout(this.wake)
+    this.wake = undefined
+  }
+
+  private wakeIn(ms: number) {
+    clearTimeout(this.wake)
+    if (this.stopped) return
+    this.wake = setTimeout(() => void this.kick(), Math.max(ms, 500))
+    this.wake.unref()
+  }
+
+  private async round() {
+    if (!(await sendsDayCards(this.db))) {
+      clearTimeout(this.wake)
+      return
+    }
+    const now = this.now().getTime()
+    /** The moments something is next to be done. */
+    const next: number[] = [now + LOOK_AGAIN_MS]
+
+    const { rows: up } = await this.db.query<Kept>(`SELECT id, offer_id, person_id, to_char(day, 'YYYY-MM-DD') AS day, card FROM day_cards WHERE state = 'up' ORDER BY id`)
+    for (const kept of up) {
+      const at = await this.follow(kept, now)
+      if (at) next.push(at)
+    }
+
+    // Every booking with a call from now to the day after tomorrow: a call just after midnight is due the evening before.
+    const today = irishToday(new Date(now))
+    const last = irishToday(new Date(now + 2 * DAY_MS))
+    const { rows } = await this.db.query<Row & { dealt: string[] | null; here: string[] | null }>(
+      `${BOOKINGS.replace('SELECT', `SELECT (SELECT array_agg(k.id) FROM day_cards k WHERE k.offer_id = o.id) AS dealt,
+              (SELECT array_agg(t.id) FROM site_times t WHERE t.offer_id = o.id AND t.arrived IS NOT NULL) AS here,`)}
+        WHERE o.status = 'confirmed' AND c.status = 'open' AND NOT w.archived AND c.start_day <= $2 AND c.end_day >= $1 ORDER BY o.id`,
+      [today, last],
+    )
+    for (const r of rows.filter(booked))
+      for (const day of r.days.filter((d) => d >= today && d <= last)) {
+        const b = bookingOn(r, day)
+        const id = siteTimeId(r.offer, day)
+        if (!b.time || r.dealt?.includes(id) || r.here?.includes(id) || now >= irishMoment(day, b.time)) continue
+        const due = dayCardDue(b, b.time)
+        if (due > now) next.push(due)
+        else if (await this.start(id, r.person, { ...b, time: b.time }, now)) next.push(dayCardEnds(day, b.time, null))
+      }
+    this.wakeIn(Math.min(...next) - now + 100)
+  }
+
+  /** Everything they're booked on from this day on, for what's next. */
+  private async ahead(person: string, from: string): Promise<DayBooking[]> {
+    const { rows } = await this.db.query<Row>(`${BOOKINGS} WHERE o.person_id = $1 AND o.status = 'confirmed' AND c.status = 'open' AND c.end_day >= $2`, [person, from])
+    return rows.filter(booked).flatMap((r) => r.days.filter((d) => d >= from).map((d) => bookingOn(r, d)))
+  }
+
+  /** The card goes up: written down first, so two servers never both send it. Whether it did. */
+  private async start(id: string, person: string, b: DayBooking & { time: string }, now: number): Promise<boolean> {
+    const devices = await cardDevicesOf(this.db, person)
+    // Nothing to send to, so nothing kept: a phone they turn it on with before the call is still sent it.
+    if (!devices.some((d) => this.push.ready[d.platform])) return false
+    const card = dayCard(b, await this.ahead(person, b.day), now)
+    const claimed = await this.db.query(
+      `INSERT INTO day_cards (id, offer_id, person_id, day, state, card) VALUES ($1, $2, $3, $4, 'up', $5) ON CONFLICT (id) DO NOTHING RETURNING id`,
+      [id, b.offerId, person, b.day, JSON.stringify(card)],
+    )
+    if (claimed.rows.length) await this.tell(id, devices, dayCardWords(card), dayCardEnds(b.day, b.time, null), await this.openOf(b.offerId))
+    return true
+  }
+
+  /** A card that's up: over, off, moved, or as it was. When to look at it again, while it's still up. */
+  private async follow(kept: Kept, now: number): Promise<number | undefined> {
+    const { rows } = await this.db.query<Row & { arrived: string | null }>(
+      `${BOOKINGS.replace('SELECT', 'SELECT (SELECT t.arrived FROM site_times t WHERE t.id = $2) AS arrived,')} WHERE o.id = $1`,
+      [kept.offer_id, kept.id],
+    )
+    const r = rows[0]
+    const over = async () => {
+      this.settling.delete(kept.id)
+      await this.db.query(`UPDATE day_cards SET state = 'over', changed_at = now() WHERE id = $1 AND state = 'up'`, [kept.id])
+      return undefined
+    }
+    // Combined with another booking or erased, or their own Can't make it, which they gave: nothing to tell them.
+    if (!r || r.status === 'pulled-out' || r.status === 'declined') return over()
+    const b = bookingOn(r, kept.day)
+    const time = b.time ?? kept.card.call
+    if (now >= dayCardEnds(kept.day, time, r.arrived)) return over()
+    if (r.status === 'accepted') return over()
+
+    if (!booked(r) || !r.days.includes(kept.day)) {
+      // Past its call there is nobody to turn back.
+      if (r.arrived || now >= irishMoment(kept.day, kept.card.call)) return over()
+      // The job itself, or a call that isn't part of one: a role dropped from a job still going ahead is only theirs.
+      const why = (r.project_status ? STOPPED.includes(r.project_status) : r.call_status !== 'open') ? 'job' : 'booking'
+      const ready = this.settled(kept.id, `off ${why}`, now)
+      if (ready > now) return ready
+      const { rows: mine } = await this.db.query(`UPDATE day_cards SET state = 'off', changed_at = now() WHERE id = $1 AND state = 'up' RETURNING id`, [kept.id])
+      if (mine.length) await this.tell(kept.id, await cardDevicesOf(this.db, kept.person_id), dayCardOffWords(kept.card, why), dayCardEnds(kept.day, kept.card.call, null))
+      return undefined
+    }
+
+    const card = dayCard({ ...b, time }, await this.ahead(kept.person_id, kept.day), now)
+    const said = JSON.stringify(card)
+    const again = dayCardEnds(kept.day, time, r.arrived)
+    if (said === JSON.stringify(sameOrder(kept.card))) {
+      this.settling.delete(kept.id)
+      return again
+    }
+    const ready = this.settled(kept.id, said, now)
+    if (ready > now) return Math.min(ready, again)
+    const { rows: mine } = await this.db.query(`UPDATE day_cards SET card = $2, changed_at = now() WHERE id = $1 AND state = 'up' AND card = $3::jsonb RETURNING id`, [kept.id, said, JSON.stringify(kept.card)])
+    // Already there: when and where are behind them.
+    if (mine.length && !r.arrived && dayCardMoved(kept.card, card)) await this.tell(kept.id, await cardDevicesOf(this.db, kept.person_id), dayCardWords(card, kept.card), again, await this.openOf(kept.offer_id))
+    return again
+  }
+
+  /** When a change seen will have stood long enough to tell: now, once it has. */
+  private settled(id: string, what: string, now: number): number {
+    const seen = this.settling.get(id)
+    if (seen?.what !== what) this.settling.set(id, { what, since: now })
+    const ready = (seen?.what === what ? seen.since : now) + this.settleMs
+    if (ready <= now) this.settling.delete(id)
+    return ready
+  }
+
+  /** Where tapping it goes: their call sheet on their own page, or the job in the staff app. */
+  private async openOf(offer: string): Promise<{ call: string; project: string | null }> {
+    const { rows } = await this.db.query<{ call: string; project: string | null }>('SELECT c.id AS call, c.project_id AS project FROM offers o JOIN crew_calls c ON c.id = o.call_id WHERE o.id = $1', [offer])
+    return rows[0]!
+  }
+
+  /** Sent to each of their phones and browsers, one the service says is gone forgotten, and how it went kept with the card. */
+  private async tell(id: string, devices: readonly CardDevice[], words: { title: string; body: string }, until: number, to?: { call: string; project: string | null }) {
+    let sent = 0
+    let problem: string | undefined
+    for (const d of devices) {
+      const open = d.crew ? (to ? `/f/me/sheet/${encodeURIComponent(to.call)}` : '/f/me') : to?.project ? `#jobs/${to.project}` : '#home'
+      const r = await this.push.send(d, { ...words, open, group: `day-${id}`, channel: 'calls', until })
+      if (r.ok) sent++
+      else problem = r.problem
+      if (r.gone) await this.db.query('DELETE FROM push_devices WHERE token = $1', [d.token])
+    }
+    await this.db.query('UPDATE day_cards SET phones = $2, problem = $3 WHERE id = $1', [id, sent, sent ? null : (problem ?? 'No phone or browser to send it to')])
+  }
+}
+
+/** The database gives a card's parts back in its own order. */
+const sameOrder = (c: DayCard): DayCard => ({ job: c.job, part: c.part, call: c.call, venue: c.venue, next: c.next })

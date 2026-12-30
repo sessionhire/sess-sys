@@ -168,6 +168,8 @@ export const setting = z.object({
    * given to them by someone else. Off until launch, since it reaches people outside the app.
    */
   phonePush: z.boolean().optional(),
+  /** On the "push" setting (ADR 0345): whether everyone booked is sent their call on their phone two hours before it. Off, and missing, unless the office says. */
+  dayCards: z.boolean().optional(),
 })
 export type Setting = z.infer<typeof setting>
 
@@ -256,6 +258,8 @@ export const officeCommandSchemas = {
   'use.record': z.object({ on: z.boolean() }),
   /** Whether the iPhone app is sent a notification when a job's stage is given to someone (ADR 0267). The office's, under Admin › Connections. Off until launch. */
   'push.use': z.object({ on: z.boolean() }),
+  /** Whether everyone booked, freelancers too, is sent their call on their phone two hours before it (ADR 0345). A switch of its own beside push.use. Off until the office says. */
+  'push.dayCards': z.object({ on: z.boolean() }),
 } as const
 
 /** The details when there is a way back in them: a phone or an email. A name alone is nothing to show. */

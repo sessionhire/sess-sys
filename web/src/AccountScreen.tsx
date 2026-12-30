@@ -31,7 +31,7 @@ import { LeaderboardCard } from './Leaderboard.tsx'
 import { OutsideSignInsCard } from './OutsideSignInsCard.tsx'
 import { VenueFeedCard } from './VenueFeedCard.tsx'
 import { WhatsAppCard } from './WhatsAppCard.tsx'
-import { PushCard } from './PushCard.tsx'
+import { CallsCard, PushCard } from './PushCard.tsx'
 import { OnlineCard } from './OnlineCard.tsx'
 import { TravelCard } from './TravelCard.tsx'
 import { OwnKitCard } from './OwnKitCard.tsx'
@@ -225,6 +225,7 @@ export function AccountScreen() {
                 {access.can('money') && <MailboxCard money={view.money} people={view.crew.people} />}
                 {settings && <WhatsAppCard office={view.office} />}
                 {settings && <PushCard office={view.office} />}
+                {settings && <CallsCard office={view.office} />}
                 {access.can('money') && <CurrentRmsCard />}
                 {access.can('money') && <RmsPricesCard view={view} canRead={settings} />}
                 {access.can('jobs') && <RmsMembersCard view={view} canRead={settings} />}

@@ -375,6 +375,9 @@ export async function erasePerson(ctx: Ctx, personId: string, how: EraseHow): Pr
   await tx.query(`DELETE FROM whatsapp_messages WHERE person_id = $1`, [personId])
   // What went to their phone (ADR 0267), with the words it said.
   await tx.query(`DELETE FROM push_sent WHERE person_id = $1`, [personId])
+  // The phones they had their calls sent to, and what each said (ADR 0345).
+  await tx.query(`DELETE FROM push_devices WHERE person_id = $1`, [personId])
+  await tx.query(`DELETE FROM day_cards WHERE person_id = $1`, [personId])
   Object.assign(values, { company_name: null, company_vat_number: null, company_cro_number: null, trades_as: null, vat_registered: null })
   // Their photo (ADR 0065): its file went on the list of files to delete with their documents' (queueFilesOf).
   Object.assign(values, { photo_key: null, photo_type: null, photo_bytes: null, photo_at: null })

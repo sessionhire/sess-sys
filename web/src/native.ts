@@ -290,8 +290,11 @@ export async function startPhoneNotifications() {
       })
     }
     // Android files notifications under the app's channels, which the phone's settings name: this one is for jobs.
-    if (platform === 'android')
+    if (platform === 'android') {
       await push.createChannel({ id: 'jobs', name: 'Jobs given to you', description: 'When someone gives you a job’s stage', importance: 4, visibility: 0 })
+      // Their own call (ADR 0345), shown on the lock screen: it says nothing of anyone else. The same as on a freelancer's page (server/src/crew/phone-page.ts).
+      await push.createChannel({ id: 'calls', name: 'Your calls', description: 'When and where you’re wanted, two hours before', importance: 4, visibility: 1 })
+    }
     let { receive } = await push.checkPermissions()
     if (receive === 'prompt' || receive === 'prompt-with-rationale') receive = (await push.requestPermissions()).receive
     if (receive === 'granted') await push.register()

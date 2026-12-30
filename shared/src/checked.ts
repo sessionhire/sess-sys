@@ -705,6 +705,7 @@ export const NOT_CHECKED: Record<Exclude<CommandName, keyof typeof CHECKED>, str
   'applications.ppsn': PRESS,
   'use.record': PRESS,
   'push.use': PRESS,
+  'push.dayCards': PRESS,
   'leave.request': NEW,
   'leave.cancel': MOVED_ON,
   'leave.decide': MOVED_ON,
