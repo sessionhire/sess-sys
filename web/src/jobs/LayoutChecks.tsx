@@ -1,4 +1,5 @@
 import {
+  arrayOf,
   HALF_AS_WIDE,
   PLACES_TRIED,
   pointInWords,
@@ -16,12 +17,17 @@ import {
   type Sightline,
   type VenueMarkView,
 } from '@sh/shared'
+import type { RefObject } from 'react'
 import { ShowAll } from '../Fold.tsx'
+import { SeatsHear, type Hearing } from './SeatsHear.tsx'
+import type { HeardMap, SeatAt } from './venueSound3d.ts'
 
 /**
  * What a job's layout means (ADR 0338), under it: what lands on each rigging point, how far cable goes, what won't fit a
  * door, and what the seats see, with a look from one. Worked out as it's changed, so a problem is seen while it's a drawing.
  * Only what there's something to say about shows, and what's missing to say more is asked for by name.
+ *
+ * Where the job has line arrays it also says what the seats hear from them (ADR 0347, SeatsHear.tsx).
  */
 
 const m = (n: number) => `${n.toLocaleString('en-IE', { maximumFractionDigits: 1 })} m`
@@ -41,12 +47,23 @@ export function LayoutChecks({
   marks,
   items,
   onSit,
+  hearing,
+  onHearing,
+  onHeard,
+  seatTapped,
 }: {
   settings: PlanSettings
   marks: readonly VenueMarkView[]
   items: readonly LayoutItemView[]
   /** Shows it from a seat. */
   onSit: (from: [number, number, number], at: [number, number, number]) => void
+  /** What of the seats' sound is being looked at, kept by the plan while the layout is changed. */
+  hearing: Hearing
+  onHearing: (next: Hearing) => void
+  /** Draws what the seats hear over them on the plan, or takes it off. */
+  onHeard: (map: HeardMap | undefined) => void
+  /** A seat pressed on the plan while that's drawn. */
+  seatTapped: RefObject<((at: SeatAt) => void) | undefined>
 }) {
   if (!items.length) return null
   const weights = weightsOn(settings, marks, items)
@@ -56,7 +73,8 @@ export function LayoutChecks({
   const views = sightlines(settings, items)
   const seats = items.filter((i) => i.kind === 'seats')
   const stuck = doors.doors.filter((d) => d.never.length || d.turned.length)
-  if (!hung && !runs.power.length && !runs.signal.length && !runs.noPower && !(doors.tried && doors.doors.length) && !seats.length) return null
+  const arrays = items.some((i) => arrayOf(i))
+  if (!hung && !runs.power.length && !runs.signal.length && !runs.noPower && !(doors.tried && doors.doors.length) && !seats.length && !arrays) return null
   const over = weights.points.filter((p) => p.is === 'over')
   return (
     <section className="venue-marks layout-checks" aria-label="Checks on this layout">
@@ -191,9 +209,10 @@ export function LayoutChecks({
               </li>
             ))}
           </ul>
-          <p className="hint">{`Sitting down, eyes ${m(SEATED.eye)} up, on a flat floor with rows ${m(SEATED.row)} apart. Pillars and balconies aren’t counted: look from a seat to see them.`}</p>
+          <p className="hint">{`Sitting down, eyes ${m(SEATED.eye)} up, rows ${m(SEATED.row)} apart, on a flat floor or stepping up evenly where a block rises towards the back. Pillars and balconies aren’t counted: look from a seat to see them.`}</p>
         </div>
       )}
+      {arrays && <SeatsHear settings={settings} items={items} view={hearing} onView={onHearing} onMap={onHeard} tapped={seatTapped} />}
     </section>
   )
 }

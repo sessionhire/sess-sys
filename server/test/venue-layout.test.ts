@@ -17,8 +17,10 @@ afterEach(() => {
 const PLAN = Buffer.from(JSON.stringify({ format: 'letissier/venue', version: 1, venue: { id: 'a', name: 'The Heritage', kind: 'plan', metresPerUnit: 0.001, origin: [20_000, 12_000], zUp: false, layers: [] }, plan: [] }))
 const SCREEN: LayoutItem = {
   id: 'i1', projectId: 'gala', planId: 'p1', kind: 'screen', name: 'Main screen', at: [22_000, 17_000], up: 1.2, turn: 10, width: 6, height: 3.5, depth: 0.1,
-  hung: false, weightKg: 610, hangsFrom: [], cols: 12, rows: 7, lineId: null, note: 'Centre on the stage', drawing: 'a', array: null,
+  hung: false, weightKg: 610, hangsFrom: [], cols: 12, rows: 7, lineId: null, note: 'Centre on the stage', drawing: 'a', array: null, rise: 0,
 }
+/** Seats that rise towards the back (ADR 0347): the back row 5.4 m over the front one. */
+const STALLS: LayoutItem = { ...SCREEN, id: 's1', kind: 'seats', name: 'Stalls', up: 0, turn: 0, width: 20, height: 0.9, depth: 27, weightKg: null, cols: null, rows: null, note: '', rise: 5.4 }
 /** A PA hang (ADR 0343): four J from the top down, and the angle at each of the three joints. */
 const J = { box: 'J' as const, boxes: ['J8', 'J8', 'J8', 'J12'], splays: [0, 1, 2], tilt: 2 }
 const HANG: LayoutItem = { ...SCREEN, id: 'h1', kind: 'speaker', name: 'Left hang', up: 5, width: 1.1, height: 1.44, depth: 0.57, hung: true, weightKg: 305, cols: null, rows: null, note: '', array: J }
@@ -99,6 +101,28 @@ describe('a job laid out in its venue', () => {
     await colly.send('layoutItem.save', HANG)
     expect(await colly.send('layoutItem.save', { ...HANG, array: null })).toMatchObject({ status: 'applied' })
     expect((await colly.record<LayoutItem>('layoutItem', 'h1'))?.array).toBeNull()
+  })
+
+  it('keeps how far a block of seats rises towards the back, and leaves it alone for an app that knows of none', async () => {
+    const { app, colly, link } = await setUp()
+    expect(await colly.send('layoutItem.save', STALLS)).toMatchObject({ status: 'applied' })
+    expect(await colly.record<LayoutItem>('layoutItem', 's1')).toEqual(STALLS)
+    // An app from before seats could rise says nothing of it: it stays, with whatever else was changed.
+    const { rise: _, ...before } = STALLS
+    expect(await colly.send('layoutItem.save', { ...before, name: 'Stalls, block A' })).toMatchObject({ status: 'applied' })
+    expect(await colly.record<LayoutItem>('layoutItem', 's1')).toEqual({ ...STALLS, name: 'Stalls, block A' })
+    // Another app, and the page crew open, draw it up to its back row.
+    const got = (await app.inject({ url: `${await link(true)}/p1/layout?job=gala` })).json<VenueLayoutFeed>()
+    expect(got.items).toMatchObject([{ kind: 'seats', w: 20, d: 27, rise: 5.4, h: expect.closeTo(6.3, 9) }])
+    // Flat again when that's said, and only seats rise: said of anything else it's refused, and it goes when the thing is no longer seats.
+    expect(await colly.send('layoutItem.save', { ...STALLS, rise: 0 })).toMatchObject({ status: 'applied' })
+    expect((await colly.record<LayoutItem>('layoutItem', 's1'))?.rise).toBe(0)
+    const refused = (message: RegExp) => ({ status: 'rejected', reason: { code: 'invalid', message: expect.stringMatching(message) } })
+    expect(await colly.send('layoutItem.save', { ...STALLS, kind: 'deck' })).toMatchObject(refused(/^Only a block of seats rises/))
+    expect(await colly.send('layoutItem.save', { ...STALLS, rise: 80 })).toMatchObject(refused(/How much higher the back row is is a number of metres up to 50/))
+    await colly.send('layoutItem.save', STALLS)
+    expect(await colly.send('layoutItem.save', { ...before, kind: 'deck' })).toMatchObject({ status: 'applied' })
+    expect((await colly.record<LayoutItem>('layoutItem', 's1'))?.rise).toBe(0)
   })
 
   it('is read by another app through a link made for it, and by no other', async () => {

@@ -1,4 +1,5 @@
 import {
+  anglesSaid,
   arrayOf,
   arrayShape,
   arrayWeight,
@@ -7,6 +8,7 @@ import {
   drawingChanged,
   drawingOf,
   flownWords,
+  HEARD_OURS,
   ITEM_NOT_PLACED,
   LAYOUT_KINDS,
   LAYOUT_WORDS,
@@ -14,6 +16,7 @@ import {
   layoutFacts,
   lowerCount,
   MAY_BE_MOVED,
+  MOST_RISE,
   mostBoxes,
   newId,
   nextLayoutName,
@@ -23,6 +26,10 @@ import {
   PA_BOXES,
   plural,
   resized,
+  riseOf,
+  sideOf,
+  sideSaid,
+  soundOf,
   stackWords,
   straightArray,
   upOrDown,
@@ -34,6 +41,7 @@ import {
   type OfferedArray,
   type OnFloor,
   type PaBoxKey,
+  type PaSideKey,
   type PlanPoint,
   type PlanSettings,
   type SpeakerArray,
@@ -47,6 +55,7 @@ import { ShowAll } from '../Fold.tsx'
 import { Pending } from '../StatusPill.tsx'
 import { client } from '../sync.ts'
 import { UnitBox } from '../UnitBox.tsx'
+import { anglesWorkedOut } from './venueSound.ts'
 
 /**
  * A job laid out in one of its venue's rooms (ADR 0335): its screens, stage, truss, sound, projectors, control and seats, each
@@ -57,6 +66,8 @@ import { UnitBox } from '../UnitBox.tsx'
  * A speaker can be a line array (ADR 0343): which box, how many, hung or stood on the ground, and the angle at each joint.
  * Only what its maker's papers allow is offered, and what they weren't read for is said as not known. The quote's line array
  * boxes are offered to place, as its screens are.
+ *
+ * Its angles can be worked out from the seats in front of it, and a block of seats can rise towards the back (ADR 0347).
  */
 
 /** A screen on the job's quote, to put in. */
@@ -225,6 +236,7 @@ export function VenueLayout({
           planId={planId}
           settings={settings}
           kind={form.kind}
+          items={items}
           item={editing ?? form.item}
           screen={form.screen}
           offered={form.offered}
@@ -321,6 +333,8 @@ interface Boxes {
   note: string
   /** A speaker that is a line array; null for one sized by hand, and for anything else. */
   array: SpeakerArray | null
+  /** How much higher a block of seats' back row is than its front one. */
+  rise: string
 }
 
 /** To the millimetre: what an array's size and height are kept to, as they're worked out and not typed. */
@@ -353,6 +367,7 @@ function LayoutForm({
   planId,
   settings,
   kind,
+  items,
   item,
   screen,
   offered,
@@ -368,6 +383,8 @@ function LayoutForm({
   planId: string
   settings: PlanSettings
   kind: LayoutKind
+  /** Everything the job has in this room, for the seats an array plays to. */
+  items: readonly LayoutItemView[]
   item: LayoutItemView | undefined
   screen: OfferedScreen | undefined
   offered: OfferedArray | undefined
@@ -398,6 +415,7 @@ function LayoutForm({
       hangsFrom: [],
       note: '',
       array,
+      rise: '0',
       ...like,
       name,
       at: p ? onPlan(settings, { right: p.x, toward: p.z }) : null,
@@ -419,6 +437,7 @@ function LayoutForm({
           hangsFrom: item.hangsFrom,
           note: item.note,
           array: arrayOf(item),
+          rise: shownNumber(riseOf(item)),
         }
       : start,
     {
@@ -426,6 +445,7 @@ function LayoutForm({
         at: () => 'somewhere else on the plan',
         hung: (v) => (v ? 'hung' : 'standing'),
         array: (v) => (v ? boxesInWords(v) : 'a speaker sized by hand'),
+        rise: (v) => (typedNumber(v) ? `${v} m` : 'flat'),
         hangsFrom: (v) =>
           points
             .filter((p) => v.includes(p.id))
@@ -439,6 +459,12 @@ function LayoutForm({
   // The same of an array's two numbers, its top and how far it tilts, which are worked into its record rather than kept as typed.
   const [topTyped, setTopTyped] = useState<string>()
   const [tiltTyped, setTiltTyped] = useState<string>()
+  // An array's angles worked out from the seats (ADR 0347): what that came to, and the array as it was, to put back.
+  const [working, setWorking] = useState(false)
+  const [worked, setWorked] = useState<{ said: string[]; was?: SpeakerArray }>()
+  const workButton = useRef<HTMLButtonElement>(null)
+  const stopWork = useRef<(() => void) | undefined>(undefined)
+  useEffect(() => () => stopWork.current?.(), [])
   const [busy, setBusy] = useState(false)
   const { run, error, refuse } = useAct()
   const at = f.at && onFloor(settings, f.at)
@@ -452,6 +478,7 @@ function LayoutForm({
   // An array is the size its boxes make it; anything else is as typed.
   const [w, h, d] = shape ? [shape.w, shape.h, shape.d] : [n(f.width, words.size[0]), n(f.height, words.size[1]), n(f.depth, words.size[2])]
   const [up, turn] = [n(f.up, 0), n(f.turn, 0)]
+  const rise = kind === 'seats' ? Math.min(MOST_RISE, Math.max(0, n(f.rise, 0))) : 0
   const onFloorAt = (size: { w: number; h: number }) => (at ? shownNumber(under(at, size, turn, item?.id)) : '0')
   /**
    * An array changed: its size follows its boxes, a hung one's top stays where it is as they come and go, and the weight
@@ -492,6 +519,57 @@ function LayoutForm({
     const v = typedNumber(said)
     if (shape && v !== null && Number.isFinite(v)) set({ up: fine(v - shape.top) })
     setTopTyped(said)
+  }
+
+  // What the angles are worked out from. What was said of them goes once any of it changes, and an answer to a question
+  // that has changed since it was asked is dropped.
+  const asked = JSON.stringify([array, f.hung, f.at, up, turn, f.weightKg])
+  const latest = useRef(asked)
+  latest.current = asked
+  const keepSaid = useRef(false)
+  useEffect(() => {
+    if (keepSaid.current) keepSaid.current = false
+    else setWorked(undefined)
+  }, [asked])
+  const workOut = async () => {
+    if (working || !array) return
+    refuse('')
+    if (!at) return setWorked({ said: ['Tap the plan where it goes first: its angles depend on where it is and where the seats are.'] })
+    const { seats } = soundOf(
+      settings,
+      items.filter((i) => i.id !== item?.id),
+    )
+    if (!seats.length) return setWorked({ said: ['Put the seats in first: its angles are worked out from where they are.'] })
+    const key = asked
+    setWorked(undefined)
+    setWorking(true)
+    const { answer, stop } = anglesWorkedOut({ array: { id: item?.id ?? '', name: f.name, array, hung: f.hung, x: at.right, z: at.toward, up, turn }, seats })
+    stopWork.current = stop
+    const found = await answer.catch(() => undefined)
+    stopWork.current = undefined
+    setWorking(false)
+    if (!found) return setWorked({ said: ["That couldn't be worked out here. Set its angles by hand."] })
+    if (latest.current !== key) return setWorked({ said: ['It was changed while that was being worked out, so nothing was set. Press again.'] })
+    if (!found.array) return setWorked({ said: ['None of the seats are in front of it. Turn it to face them, or move it.'] })
+    const same = found.array.tilt === array.tilt && String(found.array.splays) === String(array.splays)
+    if (!same) {
+      setTiltTyped(undefined)
+      keepSaid.current = true
+      reshape(found.array)
+    }
+    setWorked({
+      said: [...anglesSaid(found, f.hung), same ? 'That is how it is set already.' : `Set here, and not saved until you press ${item ? 'Save changes' : 'Put it in'}.`],
+      ...(same ? {} : { was: array }),
+    })
+  }
+  const putBack = () => {
+    if (!worked?.was) return
+    setTiltTyped(undefined)
+    keepSaid.current = true
+    reshape(worked.was)
+    setWorked({ said: ['Its angles are as they were.'] })
+    // The button that was pressed goes with what it offered.
+    workButton.current?.focus()
   }
 
   // Standing, it's on whatever is there; hung, it stays at the height it was given.
@@ -540,9 +618,10 @@ function LayoutForm({
         note: '',
         drawing: '',
         array,
+        rise,
       }),
     })
-  }, [onDraft, item?.id, kind, f.name, place, up, turn, w, h, d, f.hung, cols, rows, JSON.stringify(array)])
+  }, [onDraft, item?.id, kind, f.name, place, up, turn, w, h, d, f.hung, cols, rows, JSON.stringify(array), rise])
   useEffect(() => () => onDraft(undefined), [onDraft])
 
   const save = async (another: boolean) => {
@@ -584,6 +663,8 @@ function LayoutForm({
       note: f.note,
       drawing: placed ? drawingOf(settings) : item.drawing,
       array,
+      // An empty box is a flat floor.
+      rise: kind === 'seats' ? (typedNumber(f.rise) ?? 0) : 0,
     }
     setBusy(true)
     const taken = await run(() => client.mutate('layoutItem.save', next, item ? seen : undefined))
@@ -652,6 +733,21 @@ function LayoutForm({
           {kind !== 'screen' && kind !== 'truss' && size('depth', 'Deep', 'How deep it is, front to back')}
         </div>
       )}
+      {flat && (
+        <label className="wide">
+          Back row higher than the front row by
+          <UnitBox unit="m">
+            <input
+              inputMode="decimal"
+              value={f.rise}
+              onChange={(e) => set({ rise: e.target.value })}
+              aria-label="How much higher the back row is than the front row, in metres"
+              autoComplete="off"
+            />
+          </UnitBox>
+          <small>Leave it at 0 for a flat floor. The rows step up evenly from the front row, which is the edge nearest the stage and turns with the block.</small>
+        </label>
+      )}
       {words.hangs && (
         <div className="wide layout-choice">
           <label className="tick">
@@ -691,6 +787,23 @@ function LayoutForm({
             reshape(next)
           }}
         />
+      )}
+      {array && shape && (
+        <div className="wide layout-worked">
+          {/* Still pressable while it works, so the focus isn't dropped: a second press does nothing. */}
+          <button ref={workButton} type="button" onClick={() => void workOut()} aria-disabled={working} aria-busy={working} aria-describedby="layout-worked-hint">
+            {PA_BOXES[array.box].angles ? 'Work out the angles' : 'Work out its tilt'}
+          </button>
+          <small id="layout-worked-hint">{`From the seats in front of it, so they hear it as evenly as these boxes can manage. ${HEARD_OURS}`}</small>
+          <div aria-live="polite" className={working || worked ? 'added' : undefined}>
+            {working ? <p>Working it out…</p> : worked?.said.map((line) => <p key={line}>{line}</p>)}
+            {!working && worked?.was && (
+              <button type="button" className="link" onClick={putBack}>
+                Put them back as they were
+              </button>
+            )}
+          </div>
+        </div>
       )}
       {array && shape && (
         <p className="wide hint">
@@ -825,9 +938,9 @@ function LayoutForm({
 }
 
 /**
- * A line array's own boxes (ADR 0343): how many, which of the family, how far it tilts, and the angle at each joint. Every
- * choice is one its maker's papers give, so nothing has to be turned down after it's picked; where they weren't read, the
- * box takes a number and says so.
+ * A line array's own boxes (ADR 0343): how many, which of the family, how far it tilts, how wide they're set to cover where
+ * they can be set (ADR 0347), and the angle at each joint. Every choice is one its maker's papers give, so nothing has to
+ * be turned down after it's picked; where they weren't read, the box takes a number and says so.
  */
 function ArrayBoxes({
   array,
@@ -901,6 +1014,19 @@ function ArrayBoxes({
             />
           </UnitBox>
           <small>{hung ? 'A minus aims it up.' : "A minus aims it down. What its frame sets to isn't known here, so check it can."}</small>
+        </label>
+      )}
+      {box.sides && (
+        <label className="wide">
+          Covers side to side
+          <select value={sideOf(array) ?? box.sides[0]} onChange={(e) => onChange({ ...array, side: e.target.value as PaSideKey })} aria-label="Covers side to side">
+            {box.sides.map((key) => (
+              <option key={key} value={key}>
+                {sideSaid(key)}
+              </option>
+            ))}
+          </select>
+          <small>How its boxes are set. Every box in the array is taken as set the same.</small>
         </label>
       )}
       {box.angles ? (

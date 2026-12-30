@@ -32,7 +32,9 @@ export function venueLayoutView(
       const a = m.args as CommandArgs<'layoutItem.save'>
       // As the server keeps it: only a speaker is an array, and a save that says nothing of one leaves it as it was.
       const array = a.kind !== 'speaker' ? null : a.array !== undefined ? a.array : (items.get(a.id)?.array ?? null)
-      items.set(a.id, { ...a, array, pending: true })
+      // The same of how far a block of seats rises towards the back.
+      const rise = a.kind !== 'seats' ? 0 : a.rise !== undefined ? a.rise : (items.get(a.id)?.rise ?? 0)
+      items.set(a.id, { ...a, array, rise, pending: true })
     } else if (m.name === 'layoutItem.remove') items.delete((m.args as CommandArgs<'layoutItem.remove'>).id)
     else if (m.name === 'jobRoom.add') {
       const a = m.args as CommandArgs<'jobRoom.add'>

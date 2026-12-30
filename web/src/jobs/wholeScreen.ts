@@ -46,6 +46,8 @@ export function wholeScreen(
   bar.append(make('span', '', title), close)
   const foot = make('div', 'whole-foot')
   const say = make('p', 'hint small')
+  // What's said changes with a press on the drawing, as when a seat is asked for its figure, so it's read out.
+  say.setAttribute('aria-live', 'polite')
   // Two kinds of button were drawn alike, in rows that broke where their words did, so nothing said which went together (design
   // review, 27 December 2026). Each kind has its heading, and looks its part: where it's looked from is one choice, in one track.
   const part = (heading: string, of: HTMLElement) => {

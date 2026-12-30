@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { beamShares, pointInWords, runsTo, runInWords, seatIn, sightlines, throughDoors, weightsOn, type LayoutItem, type PlanSettings, type VenueMark } from '../src/index.ts'
+import { beamShares, pointInWords, runsTo, runInWords, seatIn, sightlines, soundOf, throughDoors, weightsOn, type LayoutItem, type PlanSettings, type VenueMark } from '../src/index.ts'
 
 /** What a layout means (ADR 0338). The plan is in metres round its own middle, so a place reads as it's drawn: right, and toward the stage. */
 const PLAN: PlanSettings = { id: 'hall', kind: 'plan', metresPerUnit: 1, origin: [0, 0], zUp: false }
@@ -124,5 +124,70 @@ describe('what the seats see', () => {
   it('sits in the back row, or the front', () => {
     expect(seatIn(PLAN, [screen, seats], 'Seats', 'back')).toEqual({ from: [0, 1.2, 14.5], at: [0, 2.5, -0] })
     expect(seatIn(PLAN, [screen, seats], 'Seats', 'front')!.from[2]).toBeCloseTo(5.5)
+  })
+  it('counts rows that rise towards the back (ADR 0347)', () => {
+    const flat = sightlines(PLAN, [screen, seats])[0]!
+    // Ten metres deep is eleven rows, so ten steps: 27 cm each, which is 15 cm more than the head in front. Over 15 m that
+    // looks 2.5 m further down the screen than the back row's own eyes, and no further.
+    const raked = { ...seats, rise: 2.7 }
+    const [v] = sightlines(PLAN, [screen, raked])
+    expect(v!.clears).toBeCloseTo(2.7 + 1.2 + (Math.hypot(4.5, 14.5) * (0.12 - 0.27)) / 0.9, 6)
+    expect(v!.hidden).toBeCloseTo(v!.clears - 1, 9)
+    expect(v!.hidden).toBeLessThan(flat.hidden / 5)
+    // Half a metre a row sees all of it.
+    expect(sightlines(PLAN, [screen, { ...seats, rise: 5 }])[0]!.hidden).toBe(0)
+    // The front row is on the floor as before, and the back row's eyes are 2.7 m higher.
+    expect(v!.near).toBeCloseTo(flat.near, 9)
+    expect(v!.far).toBeCloseTo(Math.hypot(4.5, 14.5, 2.5 - (2.7 + 1.2)), 6)
+    // A gentle slope, 5 cm a row, hides less than a flat floor and still some.
+    const gentle = sightlines(PLAN, [screen, { ...seats, rise: 0.5 }])[0]!
+    expect(gentle.clears).toBeCloseTo(0.5 + 1.2 + (Math.hypot(4.5, 14.5) * (0.12 - 0.05)) / 0.9, 6)
+    expect(gentle.hidden).toBeGreaterThan(0)
+    expect(gentle.hidden).toBeLessThan(flat.hidden)
+    // Rows that rise towards the screen put the heads in front higher still.
+    expect(sightlines(PLAN, [screen, { ...seats, rise: 0.5, turn: 180 }])[0]!.hidden).toBeGreaterThan(flat.hidden)
+    // From a seat: the back row is up its steps, the front row on the floor.
+    expect(seatIn(PLAN, [screen, raked], 'Seats', 'back')!.from).toEqual([0, 2.7 + 1.2, 14.5])
+    expect(seatIn(PLAN, [screen, raked], 'Seats', 'front')!.from[1]).toBeCloseTo(1.2, 9)
+    // A desk that hid the screen from the back of a flat floor is seen over from up the steps.
+    const desk = item('Desk', 'control', [0, -4.5], [3, 1.8, 1])
+    const hides = (s: LayoutItem) => sightlines(PLAN, [screen, s, desk])[0]!.blocked[0]?.from ?? 0
+    expect(hides(seats)).toBeGreaterThan(0)
+    expect(hides(raked)).toBeLessThan(hides(seats))
+  })
+})
+
+describe('what the sums of what the seats hear are given (ADR 0347)', () => {
+  const k2 = { box: 'K2' as const, boxes: ['K2', 'K2', 'K2', 'K2'], splays: [0.25, 1, 2], tilt: 2 }
+  const j = { box: 'J' as const, boxes: ['J8', 'J8'], splays: [1], tilt: 0 }
+  const hang = (name: string, at: [number, number], more: Partial<LayoutItem> = {}) => item(name, 'speaker', at, [1.3, 1.5, 0.5], { hung: true, up: 6, array: k2, ...more })
+  const stalls = item('Stalls', 'seats', [0, -15], [20, 0.9, 18])
+  it('is each line array where it is drawn, a family of boxes at a time, and the seats with their rise', () => {
+    const got = soundOf(PLAN, [
+      hang('Left', [-6, -1], { turn: 10 }),
+      hang('Right', [6, -1], { turn: -10 }),
+      item('Out fill', 'speaker', [9, -1], [0.7, 0.7, 0.4], { array: j, up: 1.2 }),
+      item('Wedge', 'speaker', [0, 1], [0.6, 0.4, 0.5]),
+      stalls,
+      item('Balcony', 'seats', [0, -30], [20, 0.9, 9], { up: 4, rise: 3, drawing: 'old' }),
+      item('Screen', 'screen', [0, 0], [6, 3, 0.1]),
+    ])
+    // d&b's first, as the list of boxes has them, whatever order they were put in.
+    expect(got.groups.map((g) => [g.box, g.name, g.arrays.map((a) => a.name)])).toEqual([
+      ['J', 'J8 or J12', ['Out fill']],
+      ['K2', 'K2', ['Left', 'Right']],
+    ])
+    expect(got.groups[1]!.arrays[0]).toEqual({ id: 'Left', name: 'Left', array: k2, hung: true, x: -6, z: 1, up: 6, turn: 10 })
+    expect(got.seats).toEqual([
+      { id: 'Stalls', name: 'Stalls', x: 0, z: 15, w: 20, d: 18, turn: 0, up: 0, rise: 0 },
+      { id: 'Balcony', name: 'Balcony', x: 0, z: 30, w: 20, d: 9, turn: 0, up: 4, rise: 3 },
+    ])
+    // A speaker sized by hand isn't in it, and what was put on another drawing may not be where it says.
+    expect(got.others).toEqual(['Wedge'])
+    expect(got.moved).toEqual(['Balcony'])
+  })
+  it('is nothing with no arrays or no seats', () => {
+    expect(soundOf(PLAN, [stalls])).toEqual({ groups: [], seats: [expect.objectContaining({ id: 'Stalls' })], others: [], moved: [] })
+    expect(soundOf(PLAN, [hang('Left', [-6, -1])]).seats).toEqual([])
   })
 })

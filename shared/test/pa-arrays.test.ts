@@ -11,15 +11,19 @@ import {
   mostBoxes,
   PA_BOXES,
   PA_BOX_KEYS,
+  PA_SIDE_KEYS,
   paBoxesIn,
   paBoxNamed,
   resized,
-  speakerArray,
+  sideHalves,
+  sideOf,
+  sideSaid,
   stackWords,
   straightArray,
   weightWords,
   type SpeakerArray,
 } from '../src/pa-arrays.ts'
+import { speakerArray } from '../src/pa-array-schema.ts'
 
 /** Line array boxes, and an array of them hung or stood on the ground (ADR 0343). */
 
@@ -80,6 +84,32 @@ describe('an array', () => {
     expect(speakerArray.safeParse(j([0, 1.5])).error?.issues[0]?.message).toMatch(/doesn't set to 1\.5°/)
     expect(speakerArray.safeParse({ ...j([]), boxes: [] }).success).toBe(false)
     expect(speakerArray.safeParse(j([0], 60)).error?.issues[0]?.message).toBe('How far it tilts is a number of degrees, from 45 down to 45 up.')
+  })
+
+  it('covers side to side as its cabinet does, or as its boxes are set', () => {
+    // d&b's cabinets fix it: a J8 is 80° and a J12 120°, whatever else is said.
+    expect(sideOf(j([0]))).toBeNull()
+    expect(sideHalves(j([0]), 'J8')).toEqual([40, 40])
+    expect(sideHalves(j([0]), 'J12')).toEqual([60, 60])
+    expect(sideHalves({ box: 'T10' }, 'T10')).toEqual([52.5, 52.5])
+    // L-Acoustics' are set on the box, and are wide until someone says.
+    const k2 = straightArray('K2', ['K2', 'K2'])
+    expect(sideOf(k2)).toBe('110')
+    expect(sideHalves(k2, 'K2')).toEqual([55, 55])
+    expect(sideHalves({ ...k2, side: '70' }, 'K2')).toEqual([35, 35])
+    // Left and right are as someone standing in front sees them, facing it.
+    expect(sideHalves({ ...k2, side: '90L' }, 'K2')).toEqual([55, 35])
+    expect(sideHalves({ ...k2, side: '90R' }, 'K2')).toEqual([35, 55])
+    expect(sideHalves({ box: 'A10', side: '70' }, 'A10 Wide')).toEqual([35, 35])
+    // Every box says how wide it covers one way or the other, never both and never neither.
+    for (const key of PA_BOX_KEYS) expect(!!PA_BOXES[key].sides !== PA_BOXES[key].versions.every((v) => v.wide), key).toBe(true)
+    expect(arrayFaults({ ...k2, side: '70' })).toEqual([])
+    expect(arrayFaults({ ...j([0]), side: '70' })).toEqual(["How wide a J8 covers side to side is the cabinet's own: it isn't set."])
+    expect(speakerArray.safeParse({ ...k2, side: '90L' }).data).toEqual({ ...k2, side: '90L' })
+    expect(speakerArray.safeParse({ ...k2, side: '80' }).error?.issues[0]?.message).toBe('Side to side, a box sets to 110°, 70°, or 90° wider to one side.')
+    expect(speakerArray.safeParse({ ...j([0]), side: '70' }).error?.issues[0]?.message).toMatch(/is the cabinet's own/)
+    // It stays as boxes come and go.
+    expect(resized({ ...k2, side: '70' }, 6, 0).side).toBe('70')
   })
 
   it("holds the maker's limits, which turn on whether it hangs", () => {
@@ -234,7 +264,18 @@ describe("an array's weight", () => {
     expect(arrayFacts(resized(j([0, 1, 2], 2), 4, 1), true)).toEqual(['3 J8 and 1 J12', 'top box aims 2° down', 'angles from the top 0, 1, 2°'])
     expect(arrayFacts(j([0], -1.5), true)).toEqual(['2 J8', 'top box aims 1.5° up', 'angle 0°'])
     expect(arrayFacts(j([0], 3), false)).toEqual(['2 J8', 'bottom box aims 3° up', 'angle 0°'])
-    expect(arrayFacts({ box: 'A10', boxes: ['A10 Focus', 'A10 Wide'], splays: [], tilt: 0 }, false)).toEqual(['1 A10 Focus and 1 A10 Wide', 'bottom box aims level'])
+    expect(arrayFacts({ box: 'A10', boxes: ['A10 Focus', 'A10 Wide'], splays: [], tilt: 0 }, false)).toEqual([
+      '1 A10 Focus and 1 A10 Wide',
+      'bottom box aims level',
+      'set to 110° side to side',
+    ])
+    expect(arrayFacts({ box: 'K2', boxes: ['K2', 'K2'], splays: [0.25], tilt: 1, side: '90L' }, true)).toEqual([
+      '2 K2',
+      'top box aims 1° down',
+      'angle 0.25°',
+      'set to 90° side to side, wider to the left as you face it',
+    ])
+    expect(PA_SIDE_KEYS.map(sideSaid)).toEqual(['110°', '70°', '90°, wider to the left as you face it', '90°, wider to the right as you face it'])
   })
 })
 

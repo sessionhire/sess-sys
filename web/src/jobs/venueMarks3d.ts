@@ -17,8 +17,12 @@ export interface DrawnMark {
   current: boolean
 }
 
-/** Puts them in the scene and over it, with a pin for each thing a job has there too (`kit`, ADR 0335), which venue/layout draws. `place` sets the pins where the camera has them now. */
-export function drawMarks(scene: THREE.Scene, camera: THREE.Camera, over: HTMLElement, marks: readonly DrawnMark[], radius: number, kit: readonly { name: string; at: [number, number, number]; current: boolean }[] = []) {
+/**
+ * Puts them in the scene and over it, with a pin for each thing a job has there too (`kit`, ADR 0335), which venue/layout draws.
+ * One of those can be of a `kind` of its own, such as the seat whose sound is being read (ADR 0347). `place` sets the pins where
+ * the camera has them now.
+ */
+export function drawMarks(scene: THREE.Scene, camera: THREE.Camera, over: HTMLElement, marks: readonly DrawnMark[], radius: number, kit: readonly { name: string; at: [number, number, number]; current: boolean; kind?: string }[] = []) {
   const group = new THREE.Group()
   const size = THREE.MathUtils.clamp(radius * 0.008, 0.12, 1)
   const pins: { el: HTMLElement; at: THREE.Vector3 }[] = []
@@ -32,7 +36,7 @@ export function drawMarks(scene: THREE.Scene, camera: THREE.Camera, over: HTMLEl
     return el
   }
   const kitPins = (current: boolean) => {
-    for (const k of kit) if (k.current === current) pins.push({ el: pin(k.name, 'kit', current), at: new THREE.Vector3(...k.at) })
+    for (const k of kit) if (k.current === current) pins.push({ el: pin(k.name, k.kind ?? 'kit', current), at: new THREE.Vector3(...k.at) })
   }
   kitPins(true)
   // The one being placed first, so its pin is the one there's always room for.

@@ -3,7 +3,7 @@ import { commandSchemas, type Mutation } from '../src/commands.ts'
 import { venueLayoutView } from '../src/sync/venue-layout-view.ts'
 import { onPlan, type PlanSettings } from '../src/venue-marks.ts'
 import type { SpeakerArray } from '../src/pa-arrays.ts'
-import { arraysToPlace, laidOut, layoutFacts, nextLayoutName, ONLY_A_SPEAKER, roomsOf, sizeOf, type LayoutItem } from '../src/venue-layout.ts'
+import { arraysToPlace, laidOut, layoutFacts, nextLayoutName, ONLY_A_SPEAKER, ONLY_SEATS_RISE, riseOf, roomsOf, sizeOf, type LayoutItem } from '../src/venue-layout.ts'
 
 /** A job laid out in its venue's rooms (ADR 0335): places, words, which rooms, and what a device sees before it's sent. */
 
@@ -53,6 +53,47 @@ describe("a job's layout", () => {
 })
 
 /** A speaker that is a line array (ADR 0343): its size is its boxes', and only what its maker allows is kept. */
+describe('a block of seats that rises towards the back', () => {
+  const seats = item({ kind: 'seats', name: 'Stalls', width: 20, height: 0.9, depth: 27, up: 0, cols: null, rows: null })
+  it('says so, is drawn up to its back row, and is flat until someone says', () => {
+    expect(layoutFacts(seats)).toEqual(['20 m by 27 m'])
+    expect(layoutFacts({ ...seats, rise: 0 })).toEqual(['20 m by 27 m'])
+    expect(layoutFacts({ ...seats, rise: 5.4 })).toEqual(['20 m by 27 m, the back row 5.4 m higher than the front'])
+    expect(laidOut(HALL, seats)).toMatchObject({ h: 0.9 })
+    expect(laidOut(HALL, seats)).not.toHaveProperty('rise')
+    // What's drawn says the rise, and is as high as the top of its back row.
+    expect(laidOut(HALL, { ...seats, rise: 5.4 })).toMatchObject({ rise: 5.4, h: expect.closeTo(6.3, 9), w: 20, d: 27, up: 0 })
+    expect(riseOf({ ...seats, rise: 5.4 })).toBe(5.4)
+    // Kept with anything else, by an app that didn't know better, it's nothing.
+    expect(riseOf(item({ rise: 2 }))).toBe(0)
+    expect(laidOut(HALL, item({ rise: 2 }))).toMatchObject({ h: 3.5 })
+  })
+
+  it('is a number of metres, and only a block of seats has one', () => {
+    const save = commandSchemas['layoutItem.save']
+    expect(save.safeParse({ ...seats, rise: 5.4 }).success).toBe(true)
+    expect(save.safeParse({ ...seats, rise: 0 }).success).toBe(true)
+    // Left out by an app from before seats could rise.
+    expect(save.safeParse(seats).data).not.toHaveProperty('rise')
+    expect(save.safeParse({ ...seats, rise: -1 }).error?.issues[0]?.message).toBe('How much higher the back row is is a number of metres up to 50.')
+    expect(save.safeParse({ ...seats, rise: 51 }).success).toBe(false)
+    expect(save.safeParse({ ...seats, rise: 'steep' }).success).toBe(false)
+    expect(save.safeParse(item({ rise: 2 })).error?.issues[0]?.message).toBe(ONLY_SEATS_RISE)
+    // Nothing is no rise, whatever it's on.
+    expect(save.safeParse(item({ rise: 0 })).success).toBe(true)
+  })
+
+  it('is left as it was, while it waits, by a save that says nothing of it', () => {
+    const kept = { layoutItem: { i1: { ...seats, rise: 5.4 } } }
+    const { rise: _, ...before } = { ...seats, rise: 0, name: 'Stalls, moved' }
+    expect(venueLayoutView(kept, [sent('layoutItem.save', before)], 0).of('j1')[0]).toMatchObject({ name: 'Stalls, moved', rise: 5.4, pending: true })
+    expect(venueLayoutView(kept, [sent('layoutItem.save', { ...seats, rise: 1 })], 0).of('j1')[0]!.rise).toBe(1)
+    expect(venueLayoutView(kept, [sent('layoutItem.save', { ...seats, rise: 0 })], 0).of('j1')[0]!.rise).toBe(0)
+    // Made something else, it has none.
+    expect(venueLayoutView(kept, [sent('layoutItem.save', { ...before, kind: 'deck' })], 0).of('j1')[0]!.rise).toBe(0)
+  })
+})
+
 describe('a speaker that is a line array', () => {
   const j = (more: Partial<SpeakerArray> = {}): SpeakerArray => ({ box: 'J', boxes: ['J8', 'J8', 'J8', 'J12'], splays: [0, 0, 0], tilt: 0, ...more })
   // Typed sizes that are wrong on purpose: an array's own are what count.
