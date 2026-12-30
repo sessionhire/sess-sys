@@ -962,7 +962,7 @@ export function marginsByMonth(jobs: readonly JobMoney[], today: string): { key:
   const now = moneyMonth(today).key
   const months = new Map<string, { key: string; label: string; jobs: JobMoney[] }>()
   for (const j of jobs) {
-    if (!j.current && j.costs <= 0 && j.hires <= 0) continue
+    if (!j.current && j.costs <= 0 && !(j.hires > 0)) continue
     const month = moneyMonth(j.job.span?.start ?? today)
     let m = months.get(month.key)
     if (!m) months.set(month.key, (m = { ...month, jobs: [] }))
