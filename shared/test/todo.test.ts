@@ -111,7 +111,7 @@ describe('the to-do list', () => {
   it("asks for a call time where someone is booked today or tomorrow with none, a row a job, until it's set (ADR 0344)", async () => {
     const { server, phone } = await company()
     const call = (id: string, over: object) => ({ id, projectId: 'tay', phaseId: null, project: 'Tay Launch', phase: '', venue: '', role: 'Audio tech', start: day(0), end: day(2), callTime: null, needed: 1, dayRateCents: null, details: '', replyBy: null, status: 'open' as const, ...over })
-    const offer = (id: string, callId: string, status: 'confirmed' | 'accepted', days: string[]) => ({ id, callId, personId: 'cian', status, days, dayRateCents: null, counterRateCents: null, note: '', respondedAt: null, respondedVia: null, override: false })
+    const offer = (id: string, callId: string, status: 'confirmed' | 'accepted', days: string[]) => ({ id, callId, personId: 'cian', status, days, dayRateCents: null, counterRateCents: null, note: '', respondedAt: null, respondedVia: null, override: false, seenAt: null })
     server.give('crewCall', call('audio', {}))
     server.give('crewCall', call('lx', { role: 'LX op' }))
     server.give('crewCall', call('later', { role: 'Rigger' }))
