@@ -1,4 +1,4 @@
-import { eachDay, euro, leaveLabel, type CrewCall, type LeaveRequest, type Offer, type Person } from '@sh/shared'
+import { callTimeWords, eachDay, euro, leaveLabel, type CrewCall, type LeaveRequest, type Offer, type Person } from '@sh/shared'
 
 /**
  * A person's private calendar feed: every job they hold, as all-day events
@@ -71,9 +71,10 @@ export function calendarFeed(person: Person, jobs: { offer: Offer; call: CrewCal
     const blocks = runs(offer.days)
     blocks.forEach((block, i) => {
       const title = `${call.project}${call.phase ? ` - ${call.phase}` : ''}${blocks.length > 1 ? ` ${i + 1}/${blocks.length}` : ''}`
+      const times = callTimeWords(call, block)
       const desc = [
         `${call.role}${offer.status === 'accepted' ? ' (accepted, waiting for the office to confirm)' : ''}`,
-        call.callTime ? `Call time ${call.callTime}` : '',
+        times ? `Call time ${times}` : '',
         `${euro(offer.dayRateCents)}${offer.dayRateCents !== null ? ' a day' : ''}`,
         block.length < all.length || blocks.length > 1 ? `Your days: ${block.join(', ')}` : '',
         call.details,

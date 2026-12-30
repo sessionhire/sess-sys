@@ -41,6 +41,7 @@ export const TIME_KINDS = [
   { key: 'count', label: 'Count a place', minutes: 30 },
   { key: 'cert', label: "Get someone's new certificate", minutes: 10 },
   { key: 'answers', label: 'Check answers from crew', minutes: 3, each: 'answer', least: 5 },
+  { key: 'calltime', label: 'Set call times for booked crew', minutes: 5 },
   { key: 'timesheets', label: 'Approve timesheets', minutes: 5, each: 'timesheet' },
   { key: 'leave', label: 'Decide leave requests', minutes: 5, each: 'request' },
   { key: 'applications', label: 'Read applications', minutes: 10, each: 'application' },

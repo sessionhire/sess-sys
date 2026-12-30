@@ -6,7 +6,7 @@ import { sortByIds } from '../projects/store.ts'
 /** Reading crew rows back as the entities devices and pages see. */
 
 const PERSON = `id, name, first_name, last_name, kind, email, other_emails, phone, skills, day_rate_cents, notes, link_token, archived, approves_leave, department, level, skill_grades, known_as, certificates, company_name, company_vat_number, company_cro_number, trades_as, vat_registered, home_address, emergency_contact, dietary, role, photo_at, name_checked, whatsapp_off`
-const CALL = `id, project_id, phase_id, project, phase, venue, role, start_day::text, end_day::text, call_time, needed, day_rate_cents, details, reply_by::text, status, needs_certificates, department, grade_needed, stopped_on::text, finish_time`
+const CALL = `id, project_id, phase_id, project, phase, venue, role, start_day::text, end_day::text, call_time, needed, day_rate_cents, details, reply_by::text, status, needs_certificates, department, grade_needed, stopped_on::text, finish_time, call_times`
 // The offer's own WhatsApp message, newest first (ADR 0125): where Meta says it has got to. And the newest that followed it
 // (ADR 0154): that they're booked, the new call time, no longer needed, the job going ahead or off.
 const OFFER = `id, call_id, person_id, status, days, asked, day_rate_cents, counter_rate_cents, note, responded_at, responded_via, override, seen_at, noted_no, no_own_invite, stopped_on::text, grade,
@@ -87,6 +87,8 @@ export const toCall = (r: Row): CrewCall => ({
   ...(r.stopped_on ? { stoppedOn: r.stopped_on } : {}),
   // Only on a call that has one (ADR 0250), so every other call is sent as before.
   ...(r.finish_time ? { finishTime: r.finish_time } : {}),
+  // Only on a call with a day that starts at another time (ADR 0344), so every other call is sent as before.
+  ...(r.call_times && Object.keys(r.call_times).length ? { callTimes: r.call_times } : {}),
 })
 export const toOffer = (r: Row): Offer => ({
   id: r.id,
@@ -215,7 +217,7 @@ const OFFER_WITH_CALL = `o.id, o.call_id, o.person_id, o.status, o.days, o.asked
             o.responded_at, o.responded_via, o.override, o.seen_at, o.noted_no, o.no_own_invite,
             c.id AS c_id, c.project_id AS c_project_id, c.phase_id AS c_phase_id,
             c.project AS c_project, c.phase AS c_phase, c.venue AS c_venue, c.role AS c_role,
-            c.start_day::text AS c_start_day, c.end_day::text AS c_end_day, c.call_time AS c_call_time,
+            c.start_day::text AS c_start_day, c.end_day::text AS c_end_day, c.call_time AS c_call_time, c.call_times AS c_call_times,
             c.needed AS c_needed, c.day_rate_cents AS c_day_rate_cents, c.details AS c_details,
             c.reply_by::text AS c_reply_by, c.status AS c_status, c.needs_certificates AS c_needs_certificates,
             c.department AS c_department, c.grade_needed AS c_grade_needed`
@@ -310,7 +312,7 @@ export interface YesLog {
 
 /** The facts the link watches in a logged offer or call, or nothing where the log holds a shape these can't read. */
 const offerFacts = offerSchema.pick({ days: true })
-const callFacts = callSchema.pick({ callTime: true, venue: true })
+const callFacts = callSchema.pick({ callTime: true, callTimes: true, venue: true })
 
 /**
  * What the log holds of each of these bookings since its yes, by offer, in one bounded read per page whatever the
@@ -358,7 +360,7 @@ export async function yesLogs(q: Queryable, bookings: readonly { offer: Offer; c
     const days = offerFacts.safeParse(list.find((r) => r.kind === 'yes')?.data)
     const then = callFacts.safeParse(list.find((r) => r.kind === 'then')?.data)
     if (!days.success || !then.success) continue
-    const yes: Watched = { days: days.data.days, callTime: then.data.callTime, venue: then.data.venue }
+    const yes: Watched = { days: days.data.days, callTime: then.data.callTime, callTimes: then.data.callTimes, venue: then.data.venue }
     // A change read is laid over the booking as it stood; one this can't read leaves it as it was.
     const over = (w: Watched, r: (typeof rows)[number]): Watched | undefined => {
       if (r.entity === 'offer') {
@@ -366,7 +368,7 @@ export async function yesLogs(q: Queryable, bookings: readonly { offer: Offer; c
         return o.success ? { ...w, days: o.data.days } : undefined
       }
       const c = callFacts.safeParse(r.data)
-      return c.success ? { ...w, callTime: c.data.callTime, venue: c.data.venue } : undefined
+      return c.success ? { ...w, callTime: c.data.callTime, callTimes: c.data.callTimes, venue: c.data.venue } : undefined
     }
     const before = list.filter((r) => r.kind === 'before').reduce((w, r) => over(w, r) ?? w, yes)
     const steps: WatchedStep[] = []

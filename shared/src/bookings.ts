@@ -1,4 +1,5 @@
 import { dayLabel, daysBetween, daysLabel, eachDay, type CrewCall, type Offer } from './crew.ts'
+import { callTimeOn, callTimeWords } from './call-times.ts'
 import { plural } from './stock.ts'
 
 /**
@@ -25,8 +26,11 @@ const wholeDates = (label: string) => label.replace(/[A-Z][a-z]{2} \d{1,2} [A-Z]
 export const FACT_GAP = '\u00a0· '
 
 /** "Audio tech · Build · Sat 17 Oct · call 08:00": what a row says under the job's name. */
-export function bookingLine(o: Pick<Offer, 'status' | 'days'>, c: Pick<CrewCall, 'role' | 'phase' | 'start' | 'end' | 'callTime'>, today: string): string {
-  return [c.role, c.phase, wholeDates(daysLabel(bookingDays(o, c), today)), c.callTime && wholeFact(`call ${c.callTime}`)].filter(Boolean).join(FACT_GAP)
+export function bookingLine(o: Pick<Offer, 'status' | 'days'>, c: Pick<CrewCall, 'role' | 'phase' | 'start' | 'end' | 'callTime' | 'callTimes'>, today: string): string {
+  const days = bookingDays(o, c)
+  const call = callTimeWords(c, days, today)
+  // One time is kept whole on its line; several, each on its days, wrap between them.
+  return [c.role, c.phase, wholeDates(daysLabel(days, today)), call && (call.includes(' ') ? `call ${wholeDates(call)}` : wholeFact(`call ${call}`))].filter(Boolean).join(FACT_GAP)
 }
 
 /**
@@ -38,7 +42,7 @@ export function nextDayOf(o: Pick<Offer, 'days'>, c: Pick<CrewCall, 'start' | 'e
 }
 
 /** One of someone's bookings or offers in a surface's list: its offer and its call, whatever else the surface keeps with them. */
-export type BookingOf<T> = (t: T) => readonly [Pick<Offer, 'id' | 'days'>, Pick<CrewCall, 'start' | 'end' | 'callTime'>]
+export type BookingOf<T> = (t: T) => readonly [Pick<Offer, 'id' | 'days'>, Pick<CrewCall, 'start' | 'end' | 'callTime' | 'callTimes'>]
 
 /** Ascending, with anything missing after everything there. */
 function ascending(a: string | null | undefined, b: string | null | undefined): number {
@@ -56,7 +60,8 @@ export function soonestFirst<T>(list: readonly T[], today: string, of: BookingOf
   return list
     .map((t) => {
       const [o, c] = of(t)
-      return { t, day: nextDayOf(o, c, today), call: c.callTime, id: o.id }
+      const day = nextDayOf(o, c, today)
+      return { t, day, call: day === undefined ? c.callTime : callTimeOn(c, day), id: o.id }
     })
     .sort((a, b) => ascending(a.day, b.day) || ascending(a.call, b.call) || ascending(a.id, b.id))
     .map(({ t }) => t)
@@ -83,7 +88,8 @@ export function dayWord(day: string, today: string): string {
 export interface Glance {
   offers: number
   timesheets?: number
-  next?: Pick<CrewCall, 'project' | 'callTime'> & { day: string }
+  /** With the call as it is, so the line says the time of the day it names. */
+  next?: Pick<CrewCall, 'project' | 'callTime' | 'callTimes'> & { day: string }
 }
 
 export interface GlancePart {
@@ -100,6 +106,9 @@ export function glanceParts(g: Glance, today: string): GlancePart[] {
   const parts: GlancePart[] = []
   if (g.offers) parts.push({ key: 'offers', text: `${plural(g.offers, 'offer')} to answer` })
   if (g.timesheets) parts.push({ key: 'timesheets', text: `${plural(g.timesheets, 'timesheet')} to send` })
-  if (g.next) parts.push({ key: 'next', text: `Next: ${g.next.project}, ${wholeFact(dayWord(g.next.day, today))}${g.next.callTime ? `, ${wholeFact(`call ${g.next.callTime}`)}` : ''}` })
+  if (g.next) {
+    const call = callTimeOn(g.next, g.next.day)
+    parts.push({ key: 'next', text: `Next: ${g.next.project}, ${wholeFact(dayWord(g.next.day, today))}${call ? `, ${wholeFact(`call ${call}`)}` : ''}` })
+  }
   return parts
 }

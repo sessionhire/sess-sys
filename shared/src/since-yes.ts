@@ -1,4 +1,5 @@
 import { irishToday } from './day.ts'
+import { callTimeOn, callTimeWords, type Timed } from './call-times.ts'
 import { irishClock } from './late.ts'
 
 /**
@@ -17,9 +18,8 @@ import { irishClock } from './late.ts'
 export const CHANGE_SHOWN_DAYS = 7
 
 /** What the link watches on a booking: the days they hold, the call time and the venue. */
-export interface Watched {
+export interface Watched extends Timed {
   days: readonly string[]
-  callTime: string | null
   venue: string
 }
 
@@ -43,24 +43,24 @@ const irishMinute = (at: Date) => `${irishToday(at)} ${irishClock(at)}`
  * whichever comes first. A booking with no call time has its call at the end of its day, so the day itself still says it;
  * one with no call left after the change has nothing to say.
  */
-export function newsUntil(at: Date, booking: Pick<Watched, 'days' | 'callTime'>): string {
+export function newsUntil(at: Date, booking: Pick<Watched, 'days' | 'callTime' | 'callTimes'>): string {
   const made = irishMinute(at)
   const call = [...booking.days]
     .sort()
-    .map((d) => `${d} ${booking.callTime ?? '24:00'}`)
+    .map((d) => `${d} ${callTimeOn(booking, d) ?? '24:00'}`)
     .find((c) => c > made)
   const week = irishMinute(new Date(at.getTime() + CHANGE_SHOWN_DAYS * 86_400_000))
   return call === undefined ? made : call < week ? call : week
 }
 
 /** Whether a change made at `at` is still news to the booking's person. */
-export const isNews = (at: Date, booking: Pick<Watched, 'days' | 'callTime'>, now = new Date()) => irishMinute(now) < newsUntil(at, booking)
+export const isNews = (at: Date, booking: Pick<Watched, 'days' | 'callTime' | 'callTimes'>, now = new Date()) => irishMinute(now) < newsUntil(at, booking)
 
 const FACTS = ['days', 'callTime', 'venue'] as const
 type Fact = (typeof FACTS)[number]
 
 /** A fact as one string to compare, empty when it isn't there. */
-const valueOf = (w: Watched, f: Fact) => (f === 'days' ? [...w.days].sort().join() : (w[f] ?? ''))
+const valueOf = (w: Watched, f: Fact) => (f === 'days' ? [...w.days].sort().join() : f === 'callTime' ? callTimeWords(w, w.days) : w.venue)
 
 /**
  * What the link says of a booking's changes since its yes, `now`. `yes` is the booking as they said yes to it, `before`
@@ -88,7 +88,7 @@ export function sinceYes(yes: Watched, before: Watched, steps: readonly WatchedS
     if (!valueOf(yes, f) || !valueOf(state, f)) unclear = true
     else if (f === 'days') was.days = [...yes.days]
     else if (f === 'venue') was.venue = yes.venue
-    else if (yes.callTime) was.callTime = yes.callTime
+    else was.callTime = callTimeWords(yes, yes.days)
   }
   return unclear || Object.keys(was).length ? { was, unclear } : undefined
 }

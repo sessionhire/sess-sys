@@ -434,6 +434,9 @@ const MIGRATIONS: string[] = [
     tries       integer NOT NULL DEFAULT 0
   );
   `,
+  // The days of a call that start at another time than its call time (ADR 0344), by day: {"2027-01-16": "09:00"}. None is
+  // every day at the call time, as every call before this.
+  `ALTER TABLE crew_calls ADD COLUMN IF NOT EXISTS call_times jsonb;`,
 ]
 
 export const CREW: Module = { versionTable: 'crew_schema_version', migrations: MIGRATIONS }

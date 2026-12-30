@@ -1,4 +1,5 @@
 import { daysLabel, eachDay, firstName, needsLabel, tidyNeeds, type CertificateKind, type OfferStatus } from './crew.ts'
+import { callTimeWords } from './call-times.ts'
 import { mapLink, type Contact, type Venue } from './jobs.ts'
 import { HOLD_WORDS } from './words.ts'
 import type { FileType } from './documents.ts'
@@ -39,6 +40,8 @@ export interface SheetCall {
   start: string
   end: string
   callTime: string | null
+  /** The days that start at another time (ADR 0344). */
+  callTimes?: Readonly<Record<string, string>>
   needed: number
   details: string
   status: 'open' | 'cancelled'
@@ -151,6 +154,7 @@ export interface SheetCallView {
   role: string
   /** Its department (ADR 0046), "Audio", for everyone; only when it has one. */
   department?: string
+  /** The call time, or each day's own where they differ (ADR 0344): "07:30 on Fri 2 Oct, 09:00 on Sat 3 Oct". */
   callTime: string | null
   /** Only when not the phase's days. */
   days?: string
@@ -212,6 +216,9 @@ function addressAfter(name: string, address: string): string {
 
 const statusOf = (s: OfferStatus): CrewStatus => (s === 'confirmed' ? 'booked' : s === 'accepted' ? 'to confirm' : 'offered')
 
+/** The call time ahead of the role in a message or a run of show: "08:00 LX op", set apart where each day has its own. */
+export const callLead = (c: Pick<SheetCallView, 'callTime'>) => (c.callTime ? `${c.callTime}${c.callTime.includes(' ') ? ': ' : ' '}` : '')
+
 export function callSheet(input: SheetInput, reader: SheetReader): CallSheet {
   const calls = input.calls.filter((c) => c.status === 'open')
   const first = calls.reduce<string | undefined>((a, c) => (!a || c.start < a ? c.start : a), undefined)
@@ -250,7 +257,7 @@ export function callSheet(input: SheetInput, reader: SheetReader): CallSheet {
         id: c.id,
         role: c.role,
         ...(c.department?.trim() ? { department: c.department.trim() } : {}),
-        callTime: c.callTime,
+        callTime: callTimeWords(c, callDays) || null,
         ...(c.start !== start || c.end !== end ? { days: daysLabel(callDays) } : {}),
         details: c.details.trim(),
         ...(tidyNeeds(c.needsCertificates).length ? { needs: needsLabel(tidyNeeds(c.needsCertificates)) } : {}),
@@ -342,7 +349,7 @@ export function callSheetText(s: CallSheet): string {
   lines.push('')
   for (const c of s.calls) {
     const booked = c.crew.filter((p) => p.status === 'booked')
-    lines.push(`${c.callTime ? `${c.callTime} ` : ''}${c.role}${c.days ? ` (${c.days})` : ''}${c.needs ? `, needs ${c.needs}` : ''}: ${booked.length ? booked.map((p) => p.name).join(', ') : 'to be confirmed'}`)
+    lines.push(`${callLead(c)}${c.role}${c.days ? ` (${c.days})` : ''}${c.needs ? `, needs ${c.needs}` : ''}: ${booked.length ? booked.map((p) => p.name).join(', ') : 'to be confirmed'}`)
   }
   if (s.vans?.length) {
     lines.push('')

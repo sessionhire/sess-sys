@@ -1,3 +1,4 @@
+import { callTimeOn } from './call-times.ts'
 import { dayLabel } from './crew-days.ts'
 import type { Pin } from './jobs.ts'
 import { DUBLIN_CENTRE, kmBetween, ROAD_FACTOR } from './travel.ts'
@@ -139,16 +140,18 @@ export function roadFor(
  * the whole job, that cover the day.
  */
 export function earliestCall(
-  calls: readonly { projectId: string | null; phaseId: string | null; start: string; end: string; callTime: string | null; status: string }[],
+  calls: readonly { projectId: string | null; phaseId: string | null; start: string; end: string; callTime: string | null; callTimes?: Readonly<Record<string, string>>; status: string }[],
   jobId: string,
   phaseId: string | null,
   day: string
 ): string | null {
   let first: string | null = null
   for (const c of calls) {
-    if (c.projectId !== jobId || c.status === 'cancelled' || !c.callTime || c.start > day || c.end < day) continue
+    if (c.projectId !== jobId || c.status === 'cancelled' || c.start > day || c.end < day) continue
+    const at = callTimeOn(c, day)
+    if (!at) continue
     if (phaseId && c.phaseId && c.phaseId !== phaseId) continue
-    if (first === null || c.callTime < first) first = c.callTime
+    if (first === null || at < first) first = at
   }
   return first
 }

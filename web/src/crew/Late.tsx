@@ -1,4 +1,5 @@
 import {
+  callTimeOn,
   dayLabel,
   firstName,
   HOLDING,
@@ -36,6 +37,7 @@ import { useToday } from '../view.ts'
 export function LateRow({ note, today, onNoted }: { note: LateNote; today: string; onNoted?: () => void }) {
   const name = note.person?.name ?? 'Someone'
   const c = note.call
+  const call = c && callTimeOn(c, note.day)
   return (
     <div className="row late-row">
       <div>
@@ -43,7 +45,7 @@ export function LateRow({ note, today, onNoted }: { note: LateNote; today: strin
         <p>
           {lateLine(note)}
           <br />
-          {[c?.project, c?.role, `${lateDayWord(note.day, today)}${c?.callTime ? `, call ${c.callTime}` : ''}`].filter(Boolean).join(' · ')}
+          {[c?.project, c?.role, `${lateDayWord(note.day, today)}${call ? `, call ${call}` : ''}`].filter(Boolean).join(' · ')}
         </p>
       </div>
       <div className="actions">
