@@ -30,6 +30,14 @@ flight case fits the door. That's in emails, PDFs and people's heads, and is ask
    on call sheets, as the plan isn't.
 8. **The venue feed doesn't give them.** ADR 0314 keeps access details out of it, and doors and routes are that. The show pack, the saved venue
    file and the MVR are as they were too.
+9. **A drawing's own layers are offered as marks, and never taken as them** (30 December 2026, from a review of ArrayCAD). A layer named
+   for rigging points, power or doors, by the whole words of its name, gets a button where the plan is marked: "Add 14 rigging points
+   from RIGGING POINTS". Nothing is marked until it's pressed, since a layer's name is a hint and not a survey. A press makes one mark
+   on each symbol (lines that touch are one symbol; a run of truss or a border is not one), named in the order a person counts them, and
+   one press takes them off again. It gives a place and nothing else: point 6 stands, so a load limit, a height, a supply and an
+   opening's size are not known until someone types them. Once one of a layer's symbols has a mark of its kind the layer isn't offered
+   again, so a mark removed on purpose doesn't bring the button back. A layer with more than 100 symbols, a hidden one, and one named
+   for labels or the lighting rig are left alone. The finding of them is the shared venue code's (`marksOnLayers`); the offer is here.
 
 ## Consequences
 

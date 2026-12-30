@@ -1,17 +1,22 @@
 import {
   drawingChanged,
   drawingOf,
+  layersToMark,
   markFacts,
+  marksFromLayer,
   LOADS_AS_TYPED,
   MARK_NOT_PLACED,
   MAY_BE_MOVED,
   newId,
   nextMarkName,
+  layerOfferTaken,
+  layerOfferWords,
   onFloor,
   onPlan,
   plural,
   VENUE_MARK_KINDS,
   VENUE_MARK_WORDS,
+  type LayerOffer,
   type OnFloor,
   type PlanPoint,
   type PlanSettings,
@@ -118,6 +123,7 @@ export function VenueMarks({
   planId,
   settings,
   marks,
+  offered = [],
   mayMark,
   tapped,
   onDraft,
@@ -125,6 +131,8 @@ export function VenueMarks({
   planId: string
   settings: PlanSettings
   marks: readonly VenueMarkView[]
+  /** What the drawing's layers offer as marks (point 9): none is added until its button is pressed. */
+  offered?: readonly LayerOffer[]
   mayMark: boolean
   /** Set to what a tap on the plan does, while something is being marked. */
   tapped: RefObject<((at: OnFloor) => void) | undefined>
@@ -133,10 +141,14 @@ export function VenueMarks({
   // Each time the form opens it's a new one, so nothing typed for one mark is left in the next.
   const [form, setForm] = useState<{ n: number; kind: VenueMarkKind; mark?: VenueMarkView; like?: Boxes }>()
   const [said, setSaid] = useState('')
+  // The marks a layer's button just added, for as long as they can be taken off again in one press.
+  const [taken, setTaken] = useState<{ ids: string[]; gone: string }>()
+  const [busy, setBusy] = useState(false)
   const { run, error } = useAct()
   const list = useRef<HTMLDivElement>(null)
   const open = (kind: VenueMarkKind, mark?: VenueMarkView, like?: Boxes) => {
     setSaid('')
+    setTaken(undefined)
     setForm((was) => ({ n: (was?.n ?? 0) + 1, kind, ...(mark ? { mark } : {}), ...(like ? { like } : {}) }))
   }
   const close = () => {
@@ -146,6 +158,39 @@ export function VenueMarks({
   }
   const now = drawingOf(settings)
   const moved = marks.filter((m) => m.drawing !== now)
+  const toMark = mayMark ? layersToMark(offered, marks, settings) : []
+  const takeUp = async (o: LayerOffer) => {
+    setBusy(true)
+    setSaid('')
+    setTaken(undefined)
+    const made = marksFromLayer(o, { planId, drawing: now }, marks, o.at.map(() => newId()))
+    const on: string[] = []
+    const all = await run(async () => {
+      for (const m of made) {
+        await client.mutate('venueMark.save', m)
+        on.push(m.id)
+      }
+    })
+    setBusy(false)
+    // Stopped part of the way, what did go on is there to see and to take off.
+    if (on.length) setTaken({ ids: on, gone: `${on.length === 1 ? 'It is' : `All ${on.length} are`} off the plan again.` })
+    if (all) setSaid(layerOfferTaken(o))
+    list.current?.focus({ preventScroll: true })
+  }
+  const takeOff = async () => {
+    if (!taken) return
+    setBusy(true)
+    const here = new Set(marks.map((m) => m.id))
+    const off = await run(async () => {
+      for (const id of taken.ids) if (here.has(id)) await client.mutate('venueMark.remove', { id, planId })
+    })
+    setBusy(false)
+    if (off) {
+      setSaid(taken.gone)
+      setTaken(undefined)
+    }
+    list.current?.focus({ preventScroll: true })
+  }
   const editing = form?.mark && marks.find((m) => m.id === form.mark!.id)
   return (
     <div className="venue-marks">
@@ -171,6 +216,13 @@ export function VenueMarks({
         <p aria-live="polite" className={said ? 'added' : undefined}>
           {said}
         </p>
+        {taken && !form && (
+          <div className="actions">
+            <button type="button" disabled={busy} aria-busy={busy} onClick={() => void takeOff()}>
+              {taken.ids.length === 1 ? 'Undo: take it off again' : `Undo: take all ${taken.ids.length} off again`}
+            </button>
+          </div>
+        )}
         {!form && moved.length > 0 && !mayMark && <p className="warn-line">{`${drawingChanged(moved, marks)} ${MAY_BE_MOVED}`}</p>}
         {!form && moved.length > 0 && mayMark && (
           <div className="warn-line">
@@ -200,6 +252,20 @@ export function VenueMarks({
                 Add a {VENUE_MARK_WORDS[k].one}
               </button>
             ))}
+          </div>
+        )}
+        {!form && toMark.length > 0 && (
+          <div className="venue-marks-offer">
+            <p className="hint">
+              {toMark.length === 1 ? 'A layer of the drawing is' : 'Layers of the drawing are'} named for these. Nothing is added until you press, and each one can be changed or removed after.
+            </p>
+            <div className="filters" role="group" aria-label="Mark from the drawing's layers">
+              {toMark.map((o) => (
+                <button key={`${o.kind} ${o.layer}`} type="button" disabled={busy} aria-busy={busy} onClick={() => void takeUp(o)}>
+                  {layerOfferWords(o)}
+                </button>
+              ))}
+            </div>
           </div>
         )}
         <MarkList marks={marks} onChange={mayMark && !form ? (m) => open(m.kind, m) : undefined} mayRemove={mayMark && !form} />

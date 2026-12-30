@@ -1,8 +1,10 @@
+import type { LayerOffer } from '@sh/shared'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { drawModel, drawPlan, readModel } from '../venue/draw'
 import { readVenue } from '../venue/file'
 import { castShadows, daylight, dressVenue } from '../venue/look'
+import { marksOnLayers } from '../venue/plan'
 import { venueTools, type VenueTools } from '../venue/tools'
 import type { VenueDef } from '../venue/types'
 import type { DrawnSplat } from './splat.ts'
@@ -48,13 +50,13 @@ const around = (drawn: THREE.Object3D) => new THREE.Box3().setFromObject(drawn).
 export const reach = (drawn: THREE.Object3D) => Math.max(around(drawn).radius, 1)
 
 /** The building of a venue file, drawn. */
-export async function drawVenue(file: ArrayBuffer): Promise<{ def: VenueDef; drawn: THREE.Group }> {
+export async function drawVenue(file: ArrayBuffer): Promise<{ def: VenueDef; drawn: THREE.Group; /** What its layers offer as marks (ADR 0325, point 9), worked out when asked for. */ offered: () => LayerOffer[] }> {
   const kept = readVenue(file)
   if (!kept) throw new Error("That file can't be read. Put a new one in its place.")
   const { def, geometry } = kept
   const drawn = geometry.kind === 'plan' ? drawPlan(def, geometry.layers, 1) : drawModel(def, await readModel(geometry.glb), 1)
   castShadows(drawn, geometry.kind)
-  return { def, drawn }
+  return { def, drawn, offered: () => (geometry.kind === 'plan' ? marksOnLayers(def, geometry.layers) : []) }
 }
 
 /** A floor to stand on, a little off whichever ground it's drawn over. */
