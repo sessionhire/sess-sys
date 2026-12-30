@@ -43,10 +43,13 @@ test('the office turns calls on phones on and off, apart from the notifications 
   await expect(on).not.toBeChecked()
 })
 
-test('a freelancer turns it on in their browser with one press, and off again', async ({ page, context }) => {
-  await context.grantPermissions(['notifications'])
-  // The browser's push service can't be reached here: its answer stands in, on the real worker.
+test('a freelancer turns it on in their browser with one press, and off again', async ({ page }) => {
+  // The browser's push service can't be reached here: its answer stands in, on the real worker. So does the person's yes:
+  // a browser with no window of its own, as the checks use, says notifications are blocked whatever it's allowed.
   await page.addInitScript(() => {
+    let allowed: NotificationPermission = 'default'
+    Object.defineProperty(Notification, 'permission', { get: () => allowed })
+    Notification.requestPermission = () => Promise.resolve((allowed = 'granted'))
     let held: unknown = null
     const sub = { toJSON: () => ({ endpoint: 'https://fcm.googleapis.com/fcm/send/theirs', keys: { p256dh: 'p', auth: 'a' } }), unsubscribe: () => ((held = null), Promise.resolve(true)) }
     PushManager.prototype.subscribe = () => Promise.resolve((held = sub) as never)
