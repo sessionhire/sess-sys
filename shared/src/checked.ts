@@ -585,6 +585,7 @@ export const CHECKED = {
       hangsFrom: 'rigging points',
       note: 'note',
       array: 'boxes and angles',
+      rise: 'rise towards the back',
     },
     also: {
       projectId: 'the job it is on, which never changes',
@@ -595,8 +596,8 @@ export const CHECKED = {
       lineId: 'the line of the quote it is, which goes with its size',
     },
     what: (d) => (text(d?.name) ? `${text(d?.name)} in the layout` : 'this part of the layout'),
-    // One from before a speaker could be an array has none.
-    read: (d) => ({ ...d, array: d.array ?? null }),
+    // One from before a speaker could be an array has none, and one from before seats could rise is flat.
+    read: (d) => ({ ...d, array: d.array ?? null, rise: d.rise ?? 0 }),
   },
   'jobPhoto.save': { entity: 'jobPhoto', fields: { caption: 'caption', tags: 'tags' }, what: always('this photo') },
   'jobStep.set': {

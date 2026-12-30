@@ -526,6 +526,11 @@ describe('the angles for an array where it is on a plan', () => {
     expect(got.array!.tilt).toBeLessThan(16)
     expect(got.forced).toBe(false)
     expect(got.rows).toBeGreaterThan(20)
+    // The seats it was worked out for, said by how far from it they are: the stalls start 3 m out and their far corners are 31.6 m out.
+    expect(got.near).toBeGreaterThan(2.5)
+    expect(got.near).toBeLessThan(4)
+    expect(got.far).toBeGreaterThan(29.5)
+    expect(got.far).toBeLessThan(32)
     // Straight and level it plays over every head; as found, the rows it reaches are far more even among themselves.
     const rows: SeatRow[] = Array.from({ length: 20 }, (_, i) => [8 + i, 1.2])
     const uneven = (a: SpeakerArray) => spread(Array.from(levelsAhead(hungAt(a, 8), rows.flat(), tones(4000)), dB))
@@ -547,7 +552,7 @@ describe('the angles for an array where it is on a plan', () => {
 
   it('are for the seats it faces: none behind it or out to its side count', () => {
     const start = hang({ array: straight('J', 6), x: 0, up: 5 })
-    expect(anglesFor({ array: { ...start, turn: 180 }, seats: [stalls] })).toEqual({ array: null, rows: 0, forced: false })
+    expect(anglesFor({ array: { ...start, turn: 180 }, seats: [stalls] })).toEqual({ array: null, rows: 0, near: 0, far: 0, forced: false })
     expect(anglesFor({ array: start, seats: [] }).array).toBeNull()
     // A J8 covers 40° either side: a block 60° off to one side is another array's to cover.
     expect(anglesFor({ array: start, seats: [{ ...stalls, x: 30, z: 10, w: 6, d: 6 }] }).array).toBeNull()

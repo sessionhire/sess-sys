@@ -767,6 +767,9 @@ export interface AnglesFound {
   array: SpeakerArray | null
   /** How many rows of seats, a metre apart, it was worked out over. */
   rows: number
+  /** How far from it the nearest and the farthest of those seats are, in metres along the floor. */
+  near: number
+  far: number
   forced: Forced
 }
 
@@ -786,6 +789,11 @@ export function anglesFor({ array: placed, seats }: AnglesAsk): AnglesFound {
   const from = { x: placed.x + out * st, z: placed.z + out * ct, turn: placed.turn }
   const halves = [Math.max(...kinds.map((k) => k.l)), Math.max(...kinds.map((k) => k.r))] as const
   const fine = rowsFor(from, halves, seats, 1)
-  if (!fine.length) return { array: null, rows: 0, forced: false }
-  return { ...anglesOver(array, hung, edge, { fine, rough: rowsFor(from, halves, seats, 2), level: oneLevel(fine) }), rows: fine.length }
+  if (!fine.length) return { array: null, rows: 0, near: 0, far: 0, forced: false }
+  return {
+    ...anglesOver(array, hung, edge, { fine, rough: rowsFor(from, halves, seats, 2), level: oneLevel(fine) }),
+    rows: fine.length,
+    near: tenth(fine[0]![0]),
+    far: tenth(fine.at(-1)![0]),
+  }
 }

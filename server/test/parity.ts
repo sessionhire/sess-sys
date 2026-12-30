@@ -222,6 +222,9 @@ const HANG = {
   array: { box: 'J' as const, boxes: ['J8', 'J8', 'J8', 'J12'], splays: [0, 1, 2], tilt: 2 },
 }
 const { array: _boxes, ...HANG_BEFORE } = HANG
+/** Seats that rise towards the back (ADR 0344), and the same as an app from before they could sends them. */
+const RAKED = { ...LAID, id: 'st1', kind: 'seats' as const, name: 'Stalls', up: 0, width: 20, height: 0.9, depth: 27, hung: false, weightKg: null, hangsFrom: [], cols: null, rows: null, lineId: null, rise: 5.4 }
+const { rise: _rise, ...RAKED_BEFORE } = RAKED
 const LOAD_OUT = { id: 'out', projectId: 'gala', name: 'Load out', start: day(6), end: day(7), venueId: 'nb', notes: '' }
 const DELIVERY = { id: 'd1', kind: 'other' as const, what: 'Delivery', ref: null, group: '', qty: 1, days: 1, unitCents: 15000, vat: '13.5' as const }
 
@@ -501,6 +504,10 @@ const CASES: Case[] = [
   c('layoutItem.save', { ...HANG_BEFORE, name: 'Stage left' }, { as: 'a line array, by an app from before there were any', plans: ['hall'], before: [m('layoutItem.save', HANG)] }),
   c('layoutItem.save', { ...HANG_BEFORE, kind: 'other' }, { as: 'a line array made something else', plans: ['hall'], before: [m('layoutItem.save', HANG)] }),
   c('layoutItem.save', { ...HANG, array: null }, { as: 'a line array made a speaker sized by hand', plans: ['hall'], before: [m('layoutItem.save', HANG)] }),
+  c('layoutItem.save', RAKED, { as: 'seats that rise', plans: ['hall'] }),
+  c('layoutItem.save', { ...RAKED_BEFORE, name: 'Stalls, moved' }, { as: 'seats that rise, by an app from before they could', plans: ['hall'], before: [m('layoutItem.save', RAKED)] }),
+  c('layoutItem.save', { ...RAKED_BEFORE, kind: 'deck' }, { as: 'seats that rise made a stage', plans: ['hall'], before: [m('layoutItem.save', RAKED)] }),
+  c('layoutItem.save', { ...HANG, array: { ...HANG.array, box: 'K2' as const, boxes: ['K2', 'K2'], splays: [0.25], side: '90L' as const } }, { as: 'a line array set wider to one side', plans: ['hall'] }),
   c('layoutItem.remove', { id: 's1', projectId: 'gala' }, { plans: ['hall'], before: [m('layoutItem.save', LAID)] }),
   c('attachment.remove', { id: 'hall' }, { as: 'a 3D plan with a job laid out in it', plans: ['hall'], before: [m('layoutItem.save', LAID), m('jobRoom.add', { id: 'room1', projectId: 'gala', planId: 'hall' })] }),
 

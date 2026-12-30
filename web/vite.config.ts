@@ -84,7 +84,13 @@ export default defineConfig({
     },
   },
   // What reads a venue's drawing off the page (ADR 0334) fetches its parts as it needs them, named so no phone downloads them until then.
-  worker: { format: 'es', rollupOptions: { output: { entryFileNames: 'assets/venue-reader-[hash].js', chunkFileNames: 'assets/venue-reader-[name]-[hash].js' } } },
+  // The sums of what the seats hear (ADR 0344) are done off the page too, and named the same way.
+  worker: {
+    format: 'es',
+    rollupOptions: {
+      output: { entryFileNames: ({ name }) => (/sound/i.test(name) ? 'assets/venue-sound-[hash].js' : 'assets/venue-reader-[hash].js'), chunkFileNames: 'assets/venue-reader-[name]-[hash].js' },
+    },
+  },
   plugins: [
     react(),
     versionFile(),

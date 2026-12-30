@@ -18,12 +18,12 @@ import {
   sideHalves,
   sideOf,
   sideSaid,
-  speakerArray,
   stackWords,
   straightArray,
   weightWords,
   type SpeakerArray,
 } from '../src/pa-arrays.ts'
+import { speakerArray } from '../src/pa-array-schema.ts'
 
 /** Line array boxes, and an array of them hung or stood on the ground (ADR 0343). */
 

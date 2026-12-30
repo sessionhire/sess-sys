@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { kgWords } from './load.ts'
-import { arrayFacts, arrayShape, boxSaid, limitFaults, mostBoxes, PA_BOXES, paBoxesIn, speakerArray, type ArrayPart, type PaBoxKey, type SpeakerArray } from './pa-arrays.ts'
+import { speakerArray } from './pa-array-schema.ts'
+import { arrayFacts, arrayShape, boxSaid, limitFaults, mostBoxes, PA_BOXES, paBoxesIn, type ArrayPart, type PaBoxKey, type SpeakerArray } from './pa-arrays.ts'
 import { needed, text, whole, wrongType } from './plain.ts'
 import { onFloor, type PlanPoint, type PlanSettings } from './venue-marks.ts'
 
@@ -73,6 +74,12 @@ export interface LayoutItem {
    * frame. Null, or missing on one from before there were any, for everything else.
    */
   array?: SpeakerArray | null
+  /**
+   * A block of seats that rises towards the back (ADR 0344): how much higher its back row is than its front one, in
+   * metres. Its front row is the edge nearest the stage until it's turned, and `up` is that row's floor. Nothing, or
+   * missing on one from before seats could rise, for a flat floor and for everything else.
+   */
+  rise?: number
 }
 
 /** That a job is in one of its venue's rooms. */
@@ -98,6 +105,9 @@ const metres = (min: number, max: number, what: string) => {
 export const MOST_LAID_OUT = 400
 export const ITEM_NOT_PLACED = 'Say where it goes first: tap the plan, or type how far it is from the middle.'
 export const ONLY_A_SPEAKER = 'Only a speaker can be an array of boxes.'
+export const ONLY_SEATS_RISE = 'Only a block of seats rises towards the back.'
+/** The most a block's back row can be over its front one, in metres: more than the top tier of a stadium. */
+export const MOST_RISE = 50
 
 export const venueLayoutCommandSchemas = {
   /** Something put in a job's layout, or changed in full. */
@@ -127,8 +137,11 @@ export const venueLayoutCommandSchemas = {
       drawing: z.string().min(1).max(300),
       // Left out by an app from before there were arrays, whose save leaves it as it was.
       array: speakerArray.nullable().optional(),
+      // The same of one from before seats could rise.
+      rise: metres(0, MOST_RISE, 'How much higher the back row is').optional(),
     })
     .superRefine((i, ctx) => {
+      if (i.rise && i.kind !== 'seats') ctx.addIssue({ code: 'custom', path: ['rise'], message: ONLY_SEATS_RISE })
       if (!i.array) return
       if (i.kind !== 'speaker') return ctx.addIssue({ code: 'custom', path: ['array'], message: ONLY_A_SPEAKER })
       for (const message of limitFaults(i.array, i.hung)) ctx.addIssue({ code: 'custom', path: ['array'], message })
@@ -155,6 +168,9 @@ const metresWords = (n: number) => `${n.toLocaleString('en-IE', { maximumFractio
 /** A thing's array, when it's a speaker with one. Kept with anything else, by an app from before there were any, it's nothing. */
 export const arrayOf = (i: Pick<LayoutItem, 'kind' | 'array'>): SpeakerArray | null => (i.kind === 'speaker' ? (i.array ?? null) : null)
 
+/** How much higher a block of seats' back row is than its front one. Kept with anything else, it's nothing. */
+export const riseOf = (i: Pick<LayoutItem, 'kind'> & Pick<Partial<LayoutItem>, 'rise'>): number => (i.kind === 'seats' ? (i.rise ?? 0) : 0)
+
 /** How big something is, in metres: its array's own size where it has one, or as typed. */
 export function sizeOf(i: Pick<LayoutItem, 'kind' | 'width' | 'height' | 'depth' | 'hung' | 'array'>): { width: number; height: number; depth: number } {
   const array = arrayOf(i)
@@ -167,7 +183,7 @@ export function sizeOf(i: Pick<LayoutItem, 'kind' | 'width' | 'height' | 'depth'
  * "6 m by 3.5 m · hung, 4 m up · 420 kg". An array says its boxes first; `angles` adds what each is set to, which is for
  * whoever lays it out and not for a page crew read (ADR 0338: the app says nothing to them of angles).
  */
-export function layoutFacts(item: Pick<LayoutItem, 'kind' | 'width' | 'height' | 'depth' | 'up' | 'hung' | 'weightKg'> & Pick<Partial<LayoutItem>, 'array'>, { angles = false } = {}): string[] {
+export function layoutFacts(item: Pick<LayoutItem, 'kind' | 'width' | 'height' | 'depth' | 'up' | 'hung' | 'weightKg'> & Pick<Partial<LayoutItem>, 'array' | 'rise'>, { angles = false } = {}): string[] {
   const array = arrayOf(item)
   const i = { ...item, ...sizeOf(item) }
   const said = array ? arrayFacts(array, i.hung) : []
@@ -179,7 +195,7 @@ export function layoutFacts(item: Pick<LayoutItem, 'kind' | 'width' | 'height' |
         : i.kind === 'deck'
           ? `${metresWords(i.width)} by ${metresWords(i.depth)}, ${metresWords(i.height)} high`
           : i.kind === 'seats'
-            ? `${metresWords(i.width)} by ${metresWords(i.depth)}`
+            ? `${metresWords(i.width)} by ${metresWords(i.depth)}${riseOf(item) > 0.005 ? `, the back row ${metresWords(riseOf(item))} higher than the front` : ''}`
             : `${metresWords(i.width)} wide, ${metresWords(i.height)} high, ${metresWords(i.depth)} deep`
   // A hung array is given by its top, which is what's typed; where its lowest point comes is worked out, so it's said with the angles.
   const top = array && i.hung ? i.up + arrayShape(array, true).top : null
@@ -216,11 +232,14 @@ export interface LaidOut extends Pick<LayoutItem, 'kind' | 'name' | 'up' | 'turn
   d: number
   /** An array's cabinets, each where it is within the whole: what's drawn in place of a plain stack. */
   parts?: ArrayPart[]
+  /** How much higher a block of seats' back row is than its front one, where it rises. `h` is then to the top of the back row. */
+  rise?: number
 }
 export function laidOut(settings: PlanSettings, i: Omit<LayoutItem, 'id' | 'projectId' | 'planId'>): LaidOut {
   const { right, toward } = onFloor(settings, i.at)
   const array = arrayOf(i)
   const shape = array && arrayShape(array, i.hung)
+  const rise = riseOf(i)
   return {
     kind: i.kind,
     name: i.name,
@@ -229,7 +248,7 @@ export function laidOut(settings: PlanSettings, i: Omit<LayoutItem, 'id' | 'proj
     up: i.up,
     turn: i.turn,
     w: shape ? shape.w : i.width,
-    h: shape ? shape.h : i.height,
+    h: shape ? shape.h : i.height + rise,
     d: shape ? shape.d : i.depth,
     hung: i.hung,
     weightKg: i.weightKg,
@@ -237,6 +256,7 @@ export function laidOut(settings: PlanSettings, i: Omit<LayoutItem, 'id' | 'proj
     rows: i.rows,
     note: i.note,
     ...(shape ? { parts: shape.parts } : {}),
+    ...(rise ? { rise } : {}),
   }
 }
 

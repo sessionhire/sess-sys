@@ -1,5 +1,7 @@
 import { kgWords } from './load.ts'
-import { arrayWeight, PA_BOXES, type SpeakerArray } from './pa-arrays.ts'
+import { arrayWeight, PA_BOX_KEYS, PA_BOXES, type PaBoxKey, type SpeakerArray } from './pa-arrays.ts'
+import type { PlacedArray, SeatBlock } from './pa-sound.ts'
+import { riseAt, SEAT_ROW, SEATED_HEAD, seatRows } from './seats.ts'
 import { arrayOf, laidOut, type LaidOut, type LayoutItem } from './venue-layout.ts'
 import { drawingOf, onFloor, type OnFloor, type PlanSettings, type VenueMark } from './venue-marks.ts'
 
@@ -296,7 +298,9 @@ export function throughDoors(marks: readonly VenueMark[], items: readonly Layout
 }
 
 /** Someone sitting down: their eye off the floor, the top of the head in front over that, and from one row to the next, in metres. */
-export const SEATED = { eye: 1.2, over: 0.12, row: 0.9 }
+export const SEATED = { eye: SEATED_HEAD, over: 0.12, row: SEAT_ROW }
+/** How high the floor is under a place in a block of seats, `front` metres from its middle towards its back: a step up each row where it rises (ADR 0344). */
+const floorIn = (s: Pick<LaidOut, 'up' | 'd' | 'rise'>, front: number) => s.up + riseAt(s.rise ?? 0, s.d, front / s.d + 0.5)
 
 export interface Sightline {
   seatsId: string
@@ -344,18 +348,23 @@ export function sightlines(settings: PlanSettings, items: readonly LayoutItem[])
     .filter((i) => i.kind === 'seats')
     .flatMap((s) =>
       screens.map((o): Sightline => {
-        const eye = s.up + SEATED.eye
         const middle = o.up + o.h / 2
         // Half a metre in from the edges: where someone's head is, not where the block ends.
         const [x, z] = [Math.max(0, s.w / 2 - 0.5), Math.max(0, s.d / 2 - 0.5)]
-        const from = [-1, 0, 1].flatMap((a) => [-1, 0, 1].map((f) => outOf(s, a * x, f * z)))
+        // Each place with its own eye: where the block rises, the rows behind sit higher.
+        const from = [-1, 0, 1].flatMap((a) => [-1, 0, 1].map((f) => ({ ...outOf(s, a * x, f * z), front: f * z, eye: floorIn(s, f * z) + SEATED.eye })))
         const seen = from.map((p) => {
           const { across, front } = within(o, p)
-          return { p, flat: Math.hypot(across, front), far: Math.hypot(across, front, middle - eye), aside: (Math.atan2(Math.abs(across), front) * 180) / Math.PI }
+          return { p, flat: Math.hypot(across, front), far: Math.hypot(across, front, middle - p.eye), aside: (Math.atan2(Math.abs(across), front) * 180) / Math.PI }
         })
-        const back = Math.max(...seen.map((v) => v.flat))
+        const last = seen.reduce((a, b) => (b.flat > a.flat ? b : a))
+        const back = last.flat
+        // The head in front is a row nearer the screen: a step lower where the rows rise away from it, and a step higher where they rise towards it.
+        const rows = seatRows(s.d)
+        const step = rows > 1 ? (s.rise ?? 0) / (rows - 1) : 0
+        const drop = within(s, { right: o.x, toward: o.z }).front < last.p.front ? step : -step
         // Only with a row in front of the back one.
-        const clears = Math.max(s.w, s.d) >= SEATED.row * 2 && back > 0 ? eye + (back * SEATED.over) / SEATED.row : 0
+        const clears = Math.max(s.w, s.d) >= SEATED.row * 2 && back > 0 ? last.p.eye + (back * (SEATED.over - drop)) / SEATED.row : 0
         const targets = [
           [0, 0],
           ...[-0.45, 0.45].flatMap((a) => [-0.45, 0.45].map((b) => [a, b])),
@@ -366,7 +375,7 @@ export function sightlines(settings: PlanSettings, items: readonly LayoutItem[])
         const blocked = all
           .filter((i) => i.id !== o.id && i.kind !== 'seats' && i.kind !== 'deck')
           .flatMap((i) => {
-            const n = from.filter((p) => targets.some((t) => through(i, [p.right, eye, p.toward], t))).length
+            const n = from.filter((p) => targets.some((t) => through(i, [p.right, p.eye, p.toward], t))).length
             return n ? [{ name: i.name, from: n }] : []
           })
           .sort((a, b) => b.from - a.from || a.name.localeCompare(b.name))
@@ -397,7 +406,42 @@ export function seatIn(settings: PlanSettings, items: readonly LayoutItem[], sea
   const near = screens.sort((a, b) => Math.hypot(a.x - s.x, a.z - s.z) - Math.hypot(b.x - s.x, b.z - s.z))[0]
   // The rows run across the way to the screen; with none, the seats look to the stage.
   const to = near ?? { x: s.x, z: s.z - 100, up: SEATED.eye, h: 0 }
-  const edges = [outOf(s, 0, s.d / 2 - 0.5), outOf(s, 0, 0.5 - s.d / 2)].sort((a, b) => Math.hypot(a.right - to.x, a.toward - to.z) - Math.hypot(b.right - to.x, b.toward - to.z))
+  const edges = [s.d / 2 - 0.5, 0.5 - s.d / 2]
+    .map((front) => ({ ...outOf(s, 0, front), floor: floorIn(s, front) }))
+    .sort((a, b) => Math.hypot(a.right - to.x, a.toward - to.z) - Math.hypot(b.right - to.x, b.toward - to.z))
   const seat = edges[row === 'front' ? 0 : 1]!
-  return { from: [seat.right, s.up + SEATED.eye, seat.toward], at: [to.x, to.up + to.h / 2, to.z] }
+  return { from: [seat.right, seat.floor + SEATED.eye, seat.toward], at: [to.x, to.up + to.h / 2, to.z] }
+}
+
+/** A job's line arrays of one family of boxes, as the sums take them. */
+export interface SoundGroup {
+  box: PaBoxKey
+  /** The family as a list names it: "J8 or J12". */
+  name: string
+  arrays: PlacedArray[]
+}
+export interface SoundOf {
+  /**
+   * The line arrays, a family of boxes at a time (ADR 0344). Nothing here says how loud one maker's box is against
+   * another's, so two families are never added together: each is worked out as if it played alone.
+   */
+  groups: SoundGroup[]
+  seats: SeatBlock[]
+  /** Speakers that aren't line arrays, which aren't in it. */
+  others: string[]
+  /** Arrays and seats put on another drawing of the building, so where they are isn't sure. */
+  moved: string[]
+}
+
+/** What a job's layout gives the sums of what the seats hear: its line arrays and its blocks of seats, each where it's drawn. */
+export function soundOf(settings: PlanSettings, items: readonly LayoutItem[]): SoundOf {
+  const all = placed(settings, items)
+  const of = new Map<PaBoxKey, PlacedArray[]>()
+  for (const i of all) if (i.array) of.set(i.array.box, [...(of.get(i.array.box) ?? []), { id: i.id, name: i.name, array: i.array, hung: i.hung, x: i.x, z: i.z, up: i.up, turn: i.turn }])
+  return {
+    groups: PA_BOX_KEYS.flatMap((box) => (of.has(box) ? [{ box, name: PA_BOXES[box].name, arrays: of.get(box)! }] : [])),
+    seats: all.filter((i) => i.kind === 'seats').map((i) => ({ id: i.id, name: i.name, x: i.x, z: i.z, w: i.w, d: i.d, turn: i.turn, up: i.up, rise: i.rise ?? 0 })),
+    others: all.filter((i) => i.kind === 'speaker' && !i.array).map((i) => i.name),
+    moved: all.filter((i) => i.moved && (i.array || i.kind === 'seats')).map((i) => i.name),
+  }
 }

@@ -212,6 +212,10 @@ const MIGRATIONS: string[] = [
   `
   ALTER TABLE venue_layout_items ADD COLUMN IF NOT EXISTS pa_array jsonb;
   `,
+  // A block of seats can rise towards the back (ADR 0344): how much higher its back row is than its front one, in metres. Nothing for a flat floor.
+  `
+  ALTER TABLE venue_layout_items ADD COLUMN IF NOT EXISTS rise_m double precision NOT NULL DEFAULT 0;
+  `,
 ]
 
 export const DOCUMENTS: Module = { versionTable: 'documents_schema_version', migrations: MIGRATIONS }

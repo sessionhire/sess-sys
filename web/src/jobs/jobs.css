@@ -1934,6 +1934,12 @@ dialog.screen-sheet .screen-answer > h3 { margin: 0; font-size: var(--text-pill)
 .layout-joints { display: grid; grid-template-columns: repeat(auto-fill, minmax(5.5rem, 1fr)); gap: var(--ds-space-2) var(--group); align-items: end; }
 .layout-joints > legend { grid-column: 1 / -1; }
 .app .layout-joints select { width: 100%; min-width: 0; }
+/* An array's angles worked out from the seats (ADR 0344): the button, what it goes by, and what it came to with the way back. */
+.layout-worked { display: grid; gap: var(--ds-space-2); justify-items: start; }
+.layout-worked > small { color: var(--muted); font-size: var(--text-hint); }
+.app .layout-worked > .added { display: grid; gap: var(--ds-space-1); justify-items: start; }
+.app .layout-worked > .added p { margin: 0; }
+.app .layout-worked button[aria-disabled='true'] { opacity: 0.6; cursor: progress; }
 .venue-mark-form .venue-mark-ask { margin: 0; }
 .venue-mark-place { margin: 0; padding: 0; border: 0; min-width: 0; display: grid; grid-template-columns: 1fr 1fr; gap: var(--group); align-items: end; }
 .venue-mark-place > :is(legend, small, .actions) { grid-column: 1 / -1; }

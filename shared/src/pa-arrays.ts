@@ -1,6 +1,3 @@
-import { z } from 'zod'
-import { wrongType } from './plain.ts'
-
 /**
  * Line array boxes, and an array of them hung or stood on the ground (ADR 0343): what a speaker in a job's layout is made
  * of when it's a PA hang or a stack. Anything that needs to know a box, such as a fly sheet for the crew, reads it here.
@@ -352,22 +349,6 @@ export function limitFaults(a: SpeakerArray, hung: boolean): string[] {
   if (base && !base.includes(a.tilt)) said.push(`On ${box.stack!.on} the bottom box sits ${listed(base.map((t) => upOrDown(t).toLowerCase()))}.`)
   return said
 }
-
-const TILT_SAID = 'How far it tilts is a number of degrees, from 45 down to 45 up.'
-export const speakerArray = z
-  .object({
-    box: z.enum(PA_BOX_KEYS),
-    boxes: z
-      .array(z.string().max(20))
-      .min(1, 'An array has at least one box.')
-      .max(MOST_IN_AN_ARRAY, `An array can have up to ${MOST_IN_AN_ARRAY} boxes here.`),
-    splays: z.array(z.number()).max(MOST_IN_AN_ARRAY - 1),
-    tilt: z.number(wrongType(TILT_SAID)).min(-45, TILT_SAID).max(45, TILT_SAID),
-    side: z.enum(PA_SIDE_KEYS, { message: 'Side to side, a box sets to 110°, 70°, or 90° wider to one side.' }).optional(),
-  })
-  .superRefine((a, ctx) => {
-    for (const message of arrayFaults(a)) ctx.addIssue({ code: 'custom', message })
-  })
 
 /** An array of one family with every joint at its smallest angle: straight, which is where one starts. */
 export function straightArray(key: PaBoxKey, boxes: readonly string[], tilt = 0): SpeakerArray {
