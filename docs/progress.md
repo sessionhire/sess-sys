@@ -13,6 +13,13 @@ data on a desk and at a phone's size, in both themes.
 **Waiting on:** a real job with its plot beside it. L-Acoustics' rigging manuals, for K2, K3 and A10's limits and every L-Acoustics frame's
 weight. Step 2, what the seats hear.
 
+## 30 December 2026: a call time for each day
+
+Step 1 of today's job on the Lock Screen, on Colly's "Build all this". A role keeps one call time, and any day that starts at another says its
+own; the invite, the offer, the crew's page, the call sheet and the rest check all say the day's time. The to-do list asks for a call time
+where crew are booked today or tomorrow with none ([ADR 0344](adr/0344-a-call-time-for-each-day.md)).
+**Next:** an ordinary notification before the call on every phone and browser, then the live card on iPhone and Android.
+
 ## 30 December 2026: the rigging plot on a job
 
 Colly chose the first step of the crew fly sheet's plan. A job's documents take a Rigging plot, as the PDF or as d&b's own ArrayCalc file, and crew

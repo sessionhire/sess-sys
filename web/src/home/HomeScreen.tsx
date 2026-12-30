@@ -4,7 +4,7 @@ import { bouncedEmail, hireHandover, canApproveLeave, hasSteps, crewByDay, kindO
 import { lookAgain, moreSince, sinceLabel, stillInBack, type Looks } from '@sh/shared'
 import { drivesOf, type Drive } from '@sh/shared'
 import { DriveRows } from '../crew/DriveRows.tsx'
-import { glanceParts, HOLDING, OFFER_WORDS, nextBooking, OPEN, soonestFirst, type CallView, type OfferView, type ProjectStatus } from '@sh/shared'
+import { callTimeOn, glanceParts, HOLDING, OFFER_WORDS, nextBooking, OPEN, soonestFirst, type CallView, type OfferView, type ProjectStatus } from '@sh/shared'
 import { Fragment, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { asBooking, BookingRow, stoppedBookings } from '../crew/BookingRow.tsx'
 import { useMe } from '../crew/Leave.tsx'
@@ -1130,7 +1130,7 @@ function YourDay({ view, today, me, mine, drives }: { view: View; today: string;
                     {c.venue && ` · ${c.venue}`}
                   </p>
                 </div>
-                <div className="side">{c.callTime && <small>Call {c.callTime}</small>}</div>
+                <div className="side">{callTimeOn(c, today) && <small>Call {callTimeOn(c, today)}</small>}</div>
               </a>
             </li>
           ))}
@@ -1293,7 +1293,7 @@ const jobHref = (c: { projectId?: string | null }) => (c.projectId ? `#jobs/${c.
  * timesheets: Me is a member of staff's, and staff are paid through payroll.
  */
 function MyGlance({ offers, next, link, today }: { offers: number; next: { booking: { c: CallView; o: OfferView }; day: string } | undefined; link: string; today: string }) {
-  const parts = glanceParts({ offers, ...(next ? { next: { project: next.booking.c.project, callTime: next.booking.c.callTime, day: next.day } } : {}) }, today)
+  const parts = glanceParts({ offers, ...(next ? { next: { project: next.booking.c.project, callTime: callTimeOn(next.booking.c, next.day), day: next.day } } : {}) }, today)
   if (parts.length === 0) return null
   return (
     <p className="my-glance">

@@ -187,6 +187,7 @@ export const CHECKED = {
       start: 'first day',
       end: 'last day',
       callTime: 'call time',
+      callTimes: "days' own call times",
       needed: 'number needed',
       dayRateCents: 'rate',
       details: 'details for crew',

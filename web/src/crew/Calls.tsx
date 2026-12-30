@@ -1,6 +1,10 @@
 import { UnitBox } from '../UnitBox.tsx'
 import {
   bookedDaysSaidNo,
+  callTimesDiffer,
+  callTimeWords,
+  sameValue,
+  tidyCallTimes,
   HOLD_WORDS,
   OFFER_WORDS,
   offerWords,
@@ -73,6 +77,7 @@ import {
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Confirm, reasonOf, Refusal, useAct } from '../act.tsx'
 import { useBoxes } from '../boxes.ts'
+import { CallTimesField } from './CallTimes.tsx'
 import { forgetPicksWaiting, offerFormId, picksWaiting, setOfferPicks } from './offerPicks.ts'
 import { refuseField, settleRefusals, wholeIn } from '../required.ts'
 import { Fold } from '../Fold.tsx'
@@ -347,6 +352,7 @@ export function CallCard({
   // than a green Filled with someone still to confirm under it (review of 11 November 2026, finding 3).
   const toConfirm = new Set(call.offers.filter((o) => o.status === 'accepted').map((o) => o.personId)).size
   const live = call.status === 'open'
+  const times = callTimeWords(call, call.days, today)
   // What the app sent each person by itself, and what ending their offer sends (ADR 0149).
   const reach = useReach()
   // Who's on it, a row each (14 November 2026): the first few at rest, then "Show 17 more", which opens the call to list
@@ -392,7 +398,7 @@ export function CallCard({
           <p className="facts-line">
             {[
               daysLabel(call.days),
-              call.callTime && `call ${call.callTime}`,
+              times && `call ${times}`,
               call.finishTime && `finish about ${call.finishTime}`,
               rateText(call.dayRateCents, call.rateHidden),
               departmentOf(call) ?? 'no department',
@@ -450,7 +456,7 @@ export function CallCard({
                 landOnCall(call.id)
               }}
               onSaved={(after, datesMoved) =>
-                onTell?.(promptFor('call-changed', peopleOn(after).map((t) => neededBefore(datesMoved ? forCallDays(t) : t, call)), datesMoved, [], after.callTime !== call.callTime))
+                onTell?.(promptFor('call-changed', peopleOn(after).map((t) => neededBefore(datesMoved ? forCallDays(t) : t, call)), datesMoved, [], callTimesDiffer(call, after)))
               }
             />
           )}
@@ -524,7 +530,7 @@ export function OverOffered({ call, mayOffer }: { call: CallView; mayOffer: bool
 const forCallDays = (t: TellTo): TellTo => ({ ...t, context: { ...t.context, days: undefined } })
 
 /** What the crew would notice; how many are needed and the reply-by date aren't worth a message. */
-const NOTICED = ['role', 'start', 'end', 'callTime', 'dayRateCents', 'details', 'project', 'phase', 'venue', 'needsCertificates'] as const
+const NOTICED = ['role', 'start', 'end', 'callTime', 'callTimes', 'dayRateCents', 'details', 'project', 'phase', 'venue', 'needsCertificates'] as const
 
 /** The same person, told what the call needed before, so the message says what it needs now (ADR 0028). */
 const neededBefore = (t: TellTo, call: CallView): TellTo => ({ ...t, context: { ...t.context, neededBefore: needsOf(call) } })
@@ -534,13 +540,15 @@ function afterChange(call: CallView, changes: CommandInput<'call.update'>): Call
   if (!NOTICED.some((k) => changes[k] !== undefined)) return undefined
   const start = changes.start ?? call.start
   const end = changes.end ?? call.end
+  const callTime = changes.callTime === undefined ? call.callTime : changes.callTime
   return {
     ...call,
     role: changes.role ?? call.role,
     start,
     end,
     days: eachDay(start, end),
-    callTime: changes.callTime === undefined ? call.callTime : changes.callTime,
+    callTime,
+    callTimes: tidyCallTimes({ start, end, callTime, callTimes: changes.callTimes ?? call.callTimes }),
     dayRateCents: changes.dayRateCents === undefined ? call.dayRateCents : changes.dayRateCents,
     details: changes.details ?? call.details,
     project: changes.project ?? call.project,
@@ -582,6 +590,8 @@ function EditCall({
     start: call.start,
     end: call.end,
     callTime: call.callTime ?? '',
+    // The days that start at another time (ADR 0344), by day.
+    callTimes: { ...call.callTimes } as Record<string, string>,
     finishTime: call.finishTime ?? '',
     // Kept as typed, so the box can be cleared to type another number (Colly, 14 November 2026).
     needed: String(call.needed),
@@ -602,6 +612,8 @@ function EditCall({
   const rate = parseEuro(f.rate)
   const rateChanged = rate.cents !== undefined && rate.cents !== call.dayRateCents
   const datesChanged = f.start !== call.start || f.end !== call.end
+  const span = { start: f.start, end: f.end < f.start ? f.start : f.end }
+  const restSaid = ownShortRest({ ...span, callTime: f.callTime || null, callTimes: tidyCallTimes({ ...span, callTime: f.callTime || null, callTimes: f.callTimes }), finishTime: f.finishTime || null })
   const save = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
     const form = e.currentTarget
@@ -624,6 +636,8 @@ function EditCall({
     // Dates moved earlier can leave the reply-by day after the job; it's here to fix, as when a call is made (audit finding 21).
     if (f.replyBy && f.replyBy > end) return void refuseField(form, '[name="replyBy"]', `${REPLY_BY_AFTER} Make it ${dayLabel(end)} or before, or clear it.`)
     if ((f.callTime || null) !== call.callTime) changes.callTime = f.callTime || null
+    const times = tidyCallTimes({ start: f.start, end, callTime: f.callTime || null, callTimes: f.callTimes }) ?? {}
+    if (!sameValue(times, call.callTimes ?? {})) changes.callTimes = times
     if ((f.finishTime || null) !== (call.finishTime ?? null)) changes.finishTime = f.finishTime || null
     if (needed !== call.needed) changes.needed = needed
     if (rateChanged && seesRates) changes.dayRateCents = rate.cents
@@ -711,9 +725,8 @@ function EditCall({
       <p className="hint wide" id={`call-finish-${call.id}`}>
         {FINISH_HINT}
       </p>
-      {ownShortRest({ callTime: f.callTime || null, finishTime: f.finishTime || null, start: f.start, end: f.end < f.start ? f.start : f.end }) && (
-        <p className="hint warn-line wide">{ownShortRest({ callTime: f.callTime || null, finishTime: f.finishTime || null, start: f.start, end: f.end < f.start ? f.start : f.end })}</p>
-      )}
+      <CallTimesField start={f.start} end={f.end} callTime={f.callTime} value={f.callTimes} onChange={(callTimes) => setF((now) => ({ ...now, callTimes }))} today={today} />
+      {restSaid && <p className="hint warn-line wide">{restSaid}</p>}
       {seesRates ? (
         <label>
           Day rate <UnitBox unit="€" before><input aria-label="Day rate €" inputMode="decimal" value={f.rate} onChange={set('rate')} placeholder="250" /></UnitBox>
@@ -793,7 +806,7 @@ export function OfferForm({ call, crew, onShare }: { call: CallView; crew: CrewV
   const inARowOf = (p: PersonView) => tooManyDaysInARow(booked.get(p.id), call.days)
   // And who it would leave under eleven hours between a finish and the next call, where the calls say their times (step 2).
   const shifts = useMemo(() => shiftsByPerson(crew, call.id), [crew, call.id])
-  const shortRestOf = (p: PersonView) => shortRest(shifts.get(p.id), { project: call.project, callTime: call.callTime, finishTime: call.finishTime ?? null }, call.days)
+  const shortRestOf = (p: PersonView) => shortRest(shifts.get(p.id), { project: call.project, callTime: call.callTime, callTimes: call.callTimes, finishTime: call.finishTime ?? null }, call.days)
   // Busy in their own calendar (ADR 0044): said, never in the way. It may be something they can move, and they may still say yes.
   const view = useView()
   const own = view.ownCalendars

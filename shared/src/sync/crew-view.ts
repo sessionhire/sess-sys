@@ -3,6 +3,7 @@ import { irishToday } from '../calendar.ts'
 import { gradesAfter, roleFit, skillKey, withGrade, type Grade } from '../grades.ts'
 import { APPLICANT_LEVEL } from '../crew-departments.ts'
 import { certificatesAfter, companyAfter, daysBetween, emergencyOrNone, DEFAULT_LEVEL, departmentForRole, departmentOf, eachDay, HOLDING, LIVE, movedCallSpan, nameParts, namesAfter, offerDaysAfter, askedAgainFor, OPEN, tidyDepartment, tidyNeeds, type CrewCall, type CrewEntities, type Offer, type Person, type Unavailability } from '../crew.ts'
+import { moveCallTimes, withCallTimes } from '../call-times.ts'
 import { applicantAsPerson, type Application } from '../applications.ts'
 import { certificateOf, type Document } from '../documents.ts'
 import { STOPPED, type Phase, type Project } from '../jobs.ts'
@@ -119,6 +120,8 @@ export function crewView(
   const phaseDates = new Map<string, { start: string; end: string }>()
   for (const p of Object.values(entities.phase ?? {})) phaseDates.set(p.id, { start: p.start, end: p.end })
   /** A call's offers once its days change, by the same rule as the server's: chosen days shift with a phase that moved. */
+  /** A call its phase took along, each day's own call time (ADR 0344) staying on its day of the job. */
+  const movedCall = (c: CrewCall, span: { start: string; end: string }, by: number) => withCallTimes({ ...c, ...span, callTimes: moveCallTimes(c.callTimes, by), pending: true })
   const moveOffers = (callId: string, oldDays: string[], newDays: string[], shift = 0) => {
     for (const o of offers.values()) {
       if (o.callId !== callId || !LIVE.includes(o.status)) continue
@@ -296,7 +299,7 @@ export function crewView(
         // A finish time not given isn't kept, as the server sends a call without one (ADR 0250).
         const { finishTime, ...rest } = a
         if (!calls.has(a.id))
-          calls.set(a.id, { ...rest, ...(finishTime ? { finishTime } : {}), department, needsCertificates: tidyNeeds(a.needsCertificates), projectId: a.projectId ?? null, phaseId: a.phaseId ?? null, status: 'open', pending: true })
+          calls.set(a.id, { ...withCallTimes(rest), ...(finishTime ? { finishTime } : {}), department, needsCertificates: tidyNeeds(a.needsCertificates), projectId: a.projectId ?? null, phaseId: a.phaseId ?? null, status: 'open', pending: true })
         break
       }
       case 'call.department': {
@@ -350,7 +353,7 @@ export function crewView(
         const a = m.args as CommandArgs<'call.update'>
         const c = calls.get(a.id)
         if (!c) break
-        const next = { ...c, ...(changed(a) as Partial<CrewCall>), pending: true }
+        const next = withCallTimes({ ...c, ...(changed(a) as Partial<CrewCall>), pending: true })
         if (a.needsCertificates !== undefined) next.needsCertificates = tidyNeeds(a.needsCertificates)
         if (a.department !== undefined) next.department = a.department ? tidyDepartment(a.department) : null
         if (a.finishTime === null) delete next.finishTime
@@ -380,14 +383,14 @@ export function crewView(
         for (const c of [...calls.values()]) {
           if (c.phaseId !== a.id || c.status !== 'cancelled' || !c.stoppedOn) continue
           const span = movedCallSpan(c, from, to)
-          if (span.start !== c.start || span.end !== c.end) calls.set(c.id, { ...c, ...span, pending: true })
+          if (span.start !== c.start || span.end !== c.end) calls.set(c.id, movedCall(c, span, daysBetween(from.start, to.start)))
         }
         if (!a.moveCrew) break
         for (const c of [...calls.values()]) {
           if (c.phaseId !== a.id || c.status !== 'open') continue
           const span = movedCallSpan(c, from, to)
           if (span.start === c.start && span.end === c.end) continue
-          calls.set(c.id, { ...c, ...span, pending: true })
+          calls.set(c.id, movedCall(c, span, daysBetween(from.start, to.start)))
           moveOffers(c.id, eachDay(c.start, c.end), eachDay(span.start, span.end), daysBetween(from.start, to.start))
         }
         break

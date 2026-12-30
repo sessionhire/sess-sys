@@ -1,6 +1,7 @@
 import { JobPhotosCard } from './JobPhotos.tsx'
 import { UnitBox } from '../UnitBox.tsx'
 import {
+  tidyCallTimes,
   ADD_A_PHASE,
   FINISH_HINT,
   ownShortRest,
@@ -66,6 +67,7 @@ import { refuseField, wholeIn } from '../required.ts'
 import { NeedsField } from '../crew/Certificates.tsx'
 import { GradeNeededField, useReadsGrades } from '../crew/Suggested.tsx'
 import { RoleField } from '../crew/RoleField.tsx'
+import { CallTimesField } from '../crew/CallTimes.tsx'
 import { CallCard, peopleOn, promptFor, SharePanelFor, type Made, type Share } from '../crew/CrewScreen.tsx'
 import { TellHere } from '../crew/Messages.tsx'
 import { Empty } from '../Empty.tsx'
@@ -1346,6 +1348,8 @@ function AskForCrew({ job, onAdded }: { job: JobView; onAdded: (callId: string) 
     // Kept as typed, so the box can be cleared to type another number (Colly, 14 November 2026); read as a number on Add role.
     needed: '1',
     callTime: '',
+    // The days that start at another time (ADR 0344), by day.
+    callTimes: {} as Record<string, string>,
     finishTime: '',
     rate: undefined as string | undefined,
     details: '',
@@ -1387,6 +1391,10 @@ function AskForCrew({ job, onAdded }: { job: JobView; onAdded: (callId: string) 
   const replyBy = f.replyBy ?? (start ? (suggestedReplyBy(start, end < start ? start : end, today) ?? '') : '')
   const { run, error, refuse } = useAct()
 
+  const days = { start, end: end < start ? start : end }
+  const times = tidyCallTimes({ ...days, callTime: f.callTime || null, callTimes: f.callTimes })
+  const restSaid = ownShortRest({ ...days, callTime: f.callTime || null, callTimes: times, finishTime: f.finishTime || null })
+
   if (!job.span) return <p className="empty">Add a phase first: roles are added by phase and day.</p>
   const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
@@ -1427,6 +1435,7 @@ function AskForCrew({ job, onAdded }: { job: JobView; onAdded: (callId: string) 
         department: f.department === undefined ? suggested : f.department,
         ...(readsGrades && need ? { gradeNeeded: need } : {}),
         ...(f.finishTime ? { finishTime: f.finishTime } : {}),
+        ...(times ? { callTimes: times } : {}),
       })
     ).then((ok) => {
       // Said where the person is looking: the new call lands above, out of sight on a phone, so the page goes to it and a pop-up at
@@ -1511,9 +1520,8 @@ function AskForCrew({ job, onAdded }: { job: JobView; onAdded: (callId: string) 
       <p className="hint wide" id={`ask-finish-${job.id}`}>
         {FINISH_HINT}
       </p>
-      {ownShortRest({ callTime: f.callTime || null, finishTime: f.finishTime || null, start, end: end < start ? start : end }) && (
-        <p className="hint warn-line wide">{ownShortRest({ callTime: f.callTime || null, finishTime: f.finishTime || null, start, end: end < start ? start : end })}</p>
-      )}
+      <CallTimesField start={start} end={end} callTime={f.callTime} value={f.callTimes} onChange={(callTimes) => setF((now) => ({ ...now, callTimes }))} today={today} />
+      {restSaid && <p className="hint warn-line wide">{restSaid}</p>}
       {seesRates ? (
         <label>
           {reduced ? 'Standard day rate' : 'Day rate'} <UnitBox unit="€" before><input aria-label="Day rate €" inputMode="decimal" value={rateText} onChange={(e) => setF({ ...f, rate: e.target.value })} placeholder="250" aria-describedby={reduced ? `ask-rate-${job.id}` : undefined} /></UnitBox>

@@ -75,9 +75,10 @@ export async function queueNotNeeded(ctx: Ctx, offerIds: readonly string[]) {
 
 /**
  * A call's call time moved (audit finding 4): everyone asked or booked on it is told the new one. One already waiting to
- * go for someone says the call time as it is when it goes, so none is added beside it.
+ * go for someone says the call time as it is when it goes, so none is added beside it. `days` are the ones whose
+ * time moved (ADR 0344): only those asked or booked for one of them are told.
  */
-export async function queueCallTime(ctx: Ctx, callId: string) {
+export async function queueCallTime(ctx: Ctx, callId: string, days: readonly string[]) {
   const setting = await on(ctx)
   const call = setting && (await getCall(ctx.tx, callId))
   if (!setting || !call || call.status !== 'open' || over(call)) return
@@ -85,6 +86,7 @@ export async function queueCallTime(ctx: Ctx, callId: string) {
   if (job && STOPPED.includes(job.status)) return
   for (const o of await offersForCall(ctx.tx, call.id)) {
     if (!LIVE.includes(o.status)) continue
+    if (o.days.length && !o.days.some((d) => days.includes(d))) continue
     const waiting = await ctx.tx.query(`SELECT 1 FROM whatsapp_messages WHERE offer_id = $1 AND kind = 'call-time' AND state = 'queued' LIMIT 1`, [o.id])
     if (waiting.rows.length) continue
     await queue(ctx, setting, o, 'call-time', `call-time-${newId()}`, call.projectId)

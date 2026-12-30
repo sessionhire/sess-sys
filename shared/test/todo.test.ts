@@ -108,6 +108,29 @@ describe('the to-do list', () => {
     expect(todoDueCount(rows, undefined)).toBe(0)
   })
 
+  it("asks for a call time where someone is booked today or tomorrow with none, a row a job, until it's set (ADR 0344)", async () => {
+    const { server, phone } = await company()
+    const call = (id: string, over: object) => ({ id, projectId: 'tay', phaseId: null, project: 'Tay Launch', phase: '', venue: '', role: 'Audio tech', start: day(0), end: day(2), callTime: null, needed: 1, dayRateCents: null, details: '', replyBy: null, status: 'open' as const, ...over })
+    const offer = (id: string, callId: string, status: 'confirmed' | 'accepted', days: string[]) => ({ id, callId, personId: 'cian', status, days, dayRateCents: null, counterRateCents: null, note: '', respondedAt: null, respondedVia: null, override: false, seenAt: null })
+    server.give('crewCall', call('audio', {}))
+    server.give('crewCall', call('lx', { role: 'LX op' }))
+    server.give('crewCall', call('later', { role: 'Rigger' }))
+    server.give('crewCall', call('asked', { role: 'Stagehand' }))
+    server.give('offer', offer('o1', 'audio', 'confirmed', [day(1)]))
+    server.give('offer', offer('o2', 'lx', 'confirmed', [day(1), day(2)]))
+    // Not till the day after tomorrow, and not booked yet: neither asks.
+    server.give('offer', offer('o3', 'later', 'confirmed', [day(2)]))
+    server.give('offer', offer('o4', 'asked', 'accepted', [day(1)]))
+    await phone.sync()
+    const row = () => todoRows(phone.view(), today, all, NOW.getTime()).find((r) => r.id === 'calltime.tay')
+    expect(row()).toMatchObject({ title: 'Set the call time for Tay Launch', line: 'Audio tech, LX op', why: 'Crew booked tomorrow with no call time', href: '#jobs/tay/crew', band: 'today' })
+    // One day's own time is enough for the day it's for.
+    await phone.mutate('call.update', { id: 'audio', callTimes: { [day(1)]: '09:00' } })
+    expect(row()).toMatchObject({ line: 'LX op' })
+    await phone.mutate('call.update', { id: 'lx', callTime: '08:00' })
+    expect(row()).toBeUndefined()
+  })
+
   it('shows a tick, a name and a mark at once with no signal, and lets a ticked task go after its moment', async () => {
     const { phone } = await company()
     const me = phone.view().crew.people.find((p) => p.id === 'ana')
@@ -483,7 +506,7 @@ describe('a worked-out task when its job or its person becomes part of another (
         found.push(`${parts[0]} ${what}`)
       }
     }
-    expect(found.sort()).toEqual(['amend job', 'answered job', 'cert person', 'debrief job', 'debrief person', 'hire job', 'lapsed job', 'moved job', 'short job', 'step job'])
+    expect(found.sort()).toEqual(['amend job', 'answered job', 'calltime job', 'cert person', 'debrief job', 'debrief person', 'hire job', 'lapsed job', 'moved job', 'short job', 'step job'])
   })
 
   it('is of a kind the server takes a name, a day and a mark for', () => {

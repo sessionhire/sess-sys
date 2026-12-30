@@ -1,4 +1,5 @@
 import {
+  callTimeOn,
   addDays,
   againstPlan,
   dayLabel,
@@ -113,6 +114,7 @@ function SiteRow({
   today: string
 }) {
   const { offer, call, day } = booking
+  const callTime = callTimeOn(call, day)
   const [editing, setEditing] = useState(false)
   const { f, set, overtaken, seen, reset } = useBoxes('siteTime.set', { arrived: said?.arrived ?? '', left: said?.left ?? '' })
   const { arrived, left } = f
@@ -120,7 +122,7 @@ function SiteRow({
   const { run, error, refuse } = useAct()
   const name = own ? 'You' : (offer.person?.name ?? 'Someone')
   const minutes = said ? minutesOnSite(said) : undefined
-  const plan = said ? againstPlan(said, { callTime: call.callTime, finishTime: call.finishTime ?? null }) : {}
+  const plan = said ? againstPlan(said, { callTime, finishTime: call.finishTime ?? null }) : {}
   const long = minutes !== undefined && minutes > LONG_DAY_HOURS * 60
 
   const send = (a: string | null, l: string | null, words: string, seen?: number) =>
@@ -145,7 +147,7 @@ function SiteRow({
           <strong>{name}</strong>{' '}
           <span className="muted">
             {call.role}
-            {call.callTime ? `, call ${call.callTime}` : ''}
+            {callTime ? `, call ${callTime}` : ''}
             {call.finishTime ? ` to about ${call.finishTime}` : ''}
           </span>
         </span>
@@ -246,7 +248,7 @@ export function FreelancerHours({ view }: { view: View }) {
         w.said++
         w.minutes += min
         if (min > LONG_DAY_HOURS * 60) w.long++
-        w.over += againstPlan(t, { callTime: call.callTime, finishTime: call.finishTime ?? null }).over ?? 0
+        w.over += againstPlan(t, { callTime: callTimeOn(call, d), finishTime: call.finishTime ?? null }).over ?? 0
       }
       rows.push(w)
     }

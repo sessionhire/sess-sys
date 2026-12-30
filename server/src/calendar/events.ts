@@ -3,6 +3,7 @@ import {
   ASKED_STATUSES,
   calendarDayId,
   calendarTitles,
+  callTimeOn,
   dayLabel,
   DEPARTMENT_LABELS,
   DEPARTMENTS,
@@ -438,12 +439,17 @@ interface QuoteRow {
   accommodation_provided: boolean
 }
 
+/** When a call starts on a day (ADR 0344): each day's event says its own. */
+const timeOn = (c: Pick<CallRow, 'call_time' | 'call_times'>, day: string) => callTimeOn({ callTime: c.call_time, callTimes: c.call_times }, day)
+
 interface CallRow {
   id: string
   project_id: string
   phase_id: string | null
   role: string
   call_time: string | null
+  /** The days that start at another time (ADR 0344). */
+  call_times: Record<string, string> | null
   needed: number
   start_day: string
   end_day: string
@@ -543,7 +549,7 @@ export async function wantedEvents(
   const projectIds = [...new Set(phases.map((p) => p.project_id))]
   const { rows: calls } = projectIds.length
     ? await q.query<CallRow>(
-        `SELECT cc.id, cc.project_id, cc.phase_id, cc.role, cc.call_time, cc.needed, cc.start_day::text, cc.end_day::text, cc.reply_by::text,
+        `SELECT cc.id, cc.project_id, cc.phase_id, cc.role, cc.call_time, cc.call_times, cc.needed, cc.start_day::text, cc.end_day::text, cc.reply_by::text,
                 coalesce(json_agg(json_build_object('id', o.id, 'status', o.status, 'days', o.days, 'asked', o.asked, 'refused', o.status = 'offered' AND o.counter_rate_cents IS NOT NULL, 'again', o.status = 'offered' AND o.asked_again_at IS NOT NULL, 'personId', pe.id, 'name', pe.name, 'first', pe.first_name,
                                                     'knownAs', pe.known_as, 'kind', pe.kind, 'rate', o.day_rate_cents, 'email', pe.email, 'token', pe.link_token,
                                                     'own', o.no_own_invite IS NULL)
@@ -621,7 +627,7 @@ export async function wantedEvents(
         const on = c.offers.filter((o) => (o.status === 'accepted' || o.status === 'confirmed') && o.days.includes(day))
         return {
           role: c.role,
-          callTime: c.call_time,
+          callTime: timeOn(c, day),
           confirmed: on.filter((o) => o.status === 'confirmed').map((o) => o.name),
           toConfirm: on.filter((o) => o.status === 'accepted').map((o) => o.name),
           missing: Math.max(0, c.needed - on.length),
@@ -715,12 +721,12 @@ export async function wantedEvents(
         // copies of a day isn't the day's answer yet, and its copy asks as before.
         const yesBefore =
           !afresh && !said && pressed?.offer_id === g.offerId && pressed.response === 'accepted' && g.status === 'offered' && !notAllYes.has(`${g.offerId} ${day}`)
-        const hello = greeting({ first, role: g.call.role, callTime: g.call.call_time, status: g.status, day, hold, said, rateRefused: g.offer.refused === true, yesBefore })
+        const hello = greeting({ first, role: g.call.role, callTime: timeOn(g.call, day), status: g.status, day, hold, said, rateRefused: g.offer.refused === true, yesBefore })
         const copyText = personalCopy(facts, {
           hello,
           day,
           role: g.call.role,
-          callTime: g.call.call_time,
+          callTime: timeOn(g.call, day),
           status: g.status,
           // A day to answer by that has gone isn't asked for again.
           replyBy: g.call.reply_by !== null && g.call.reply_by >= today ? g.call.reply_by : null,
@@ -734,7 +740,7 @@ export async function wantedEvents(
         const standing: ToldStanding = g.status === 'confirmed' ? (hold ? 'picked' : 'booked') : g.status === 'accepted' ? 'yes' : 'asked'
         const mine: EventBody = {
           ...body,
-          ...(telling ? { summary: toldTitle(titles[i]!, standing, g.call.call_time) } : {}),
+          ...(telling ? { summary: toldTitle(titles[i]!, standing, timeOn(g.call, day)) } : {}),
           description: copyText,
           extendedProperties: { private: { ...body.extendedProperties.private, shPerson: g.personId } },
         }
@@ -749,7 +755,7 @@ export async function wantedEvents(
           hash: hash(mine),
           guests: [{ personId: g.personId, offerId: g.offerId, email: g.email }],
           noEmail: [],
-          ...(telling ? { told: toldOf(standing, g.call.call_time) } : {}),
+          ...(telling ? { told: toldOf(standing, timeOn(g.call, day)) } : {}),
           ...(afresh ? { afresh: true } : {}),
         })
       }

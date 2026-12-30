@@ -5,7 +5,8 @@
  * and never stops the offer: the office knows the days and the person, and
  * a freelancer's week is theirs to agree.
  */
-import { dayLabel, daysBetween } from './crew-days.ts'
+import { callTimeOn, type Timed } from './call-times.ts'
+import { dayLabel, daysBetween, eachDay } from './crew-days.ts'
 import { HOLDING } from './crew.ts'
 import type { CrewView } from './sync/crew-view.ts'
 
@@ -96,6 +97,9 @@ const minutes = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5)
 export const finishesNextMorning = (s: Pick<Shift, 'callTime' | 'finishTime'>): boolean =>
   !!s.finishTime && (s.callTime ? minutes(s.finishTime) <= minutes(s.callTime) : minutes(s.finishTime) < 6 * 60)
 
+/** A call on one of its days: that day's call time (ADR 0344) and about when it ends. */
+export const shiftOn = (c: Timed & { project: string; finishTime?: string | null | undefined }, day: string): Shift => ({ project: c.project, callTime: callTimeOn(c, day), finishTime: c.finishTime ?? null })
+
 /** Each person's booked days with their times, on calls still going but for the one being offered; the later finish and the earlier call where a day has two. */
 export function shiftsByPerson(view: Pick<CrewView, 'calls'>, exceptCallId?: string): Map<string, Map<string, Shift[]>> {
   const out = new Map<string, Map<string, Shift[]>>()
@@ -105,7 +109,7 @@ export function shiftsByPerson(view: Pick<CrewView, 'calls'>, exceptCallId?: str
       if (!HOLDING.includes(o.status)) continue
       let days = out.get(o.personId)
       if (!days) out.set(o.personId, (days = new Map()))
-      for (const d of o.days) days.set(d, [...(days.get(d) ?? []), { project: c.project, callTime: c.callTime, finishTime: c.finishTime ?? null }])
+      for (const d of o.days) days.set(d, [...(days.get(d) ?? []), shiftOn(c, d)])
     }
   }
   return out
@@ -124,10 +128,10 @@ export interface ShortRest {
  * two is a day of the call being offered that they aren't booked on
  * already. Nothing when every gap is long enough or a time isn't known.
  */
-export function shortRest(booked: ReadonlyMap<string, readonly Shift[]> | undefined, offered: Shift, days: readonly string[], least = LEAST_HOURS_BETWEEN): ShortRest | null {
+export function shortRest(booked: ReadonlyMap<string, readonly Shift[]> | undefined, offered: Shift & Pick<Timed, 'callTimes'>, days: readonly string[], least = LEAST_HOURS_BETWEEN): ShortRest | null {
   const fresh = new Set(days.filter((d) => !booked?.has(d)))
   if (!fresh.size) return null
-  const on = (d: string): readonly Shift[] => (fresh.has(d) ? [offered] : (booked?.get(d) ?? []))
+  const on = (d: string): readonly Shift[] => (fresh.has(d) ? [shiftOn(offered, d)] : (booked?.get(d) ?? []))
   const nextDay = (d: string) => new Date(Date.parse(`${d}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10)
   let worst: ShortRest | null = null
   const pairs = new Set<string>()
@@ -175,7 +179,13 @@ export function shortRestWarning(firstName: string, r: ShortRest, today?: string
 }
 
 /** A call's own days, when they follow each other too closely for anyone: "Each day ends at 23:00 and the next call is 08:00: 9 hours between." */
-export function ownShortRest(call: { callTime: string | null; finishTime?: string | null | undefined; start: string; end: string }, least = LEAST_HOURS_BETWEEN): string {
+export function ownShortRest(call: Timed & { finishTime?: string | null | undefined; start: string; end: string }, least = LEAST_HOURS_BETWEEN): string {
+  // Where the days start at different times (ADR 0344), the shortest night between two of them.
+  if (call.callTimes && Object.keys(call.callTimes).length) {
+    const worst = shortRests(new Map(eachDay(call.start, call.end).map((d) => [d, [shiftOn({ project: '', ...call }, d)]])), least).sort((a, b) => a.minutes - b.minutes)[0]
+    if (!worst) return ''
+    return `A day ends about ${worst.finish.time}${worst.finish.nextMorning ? ' the next morning' : ''} and the call on ${dayLabel(worst.call.day)} is ${worst.call.time}: ${hoursWords(worst.minutes)} between, under the ${least} hours' rest a day should leave.`
+  }
   if (!call.callTime || !call.finishTime || call.start === call.end) return ''
   const late = finishesNextMorning({ callTime: call.callTime, finishTime: call.finishTime })
   const gap = minutes(call.callTime) + (late ? 0 : 24 * 60) - minutes(call.finishTime)

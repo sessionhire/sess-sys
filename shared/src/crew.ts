@@ -5,6 +5,7 @@ import { ROLES } from './roles.ts'
 import { DEFAULT_LEVEL, mostNamed, ROLE_WORDS, roleKey, tidyDepartment } from './crew-departments.ts'
 import { certificates, needs, needsLabel, tidyNeeds, type Certificate, type CertificateKind } from './crew-certificates.ts'
 import { dayLabel, daysLabel, eachDay, euro } from './crew-days.ts'
+import { callTimeWords } from './call-times.ts'
 
 export {
   APPLICANT_LEVEL,
@@ -71,6 +72,8 @@ export {
 
 const id = z.string().min(1).max(64)
 const time = z.string().regex(/^\d{2}:\d{2}$/, 'The call time is a time of day, such as 08:00.')
+/** The days of a call that start at another time than its call time (ADR 0344), by day. */
+const callTimes = z.record(day, z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Each call time is a time of day, such as 08:00.'))
 /** Money in euro cents, so sums never drift. */
 const cents = euroCents(100_000_00, 'A day rate')
 /** About when a call's day ends (ADR 0250): for the office's rest check only, never sent to crew. Null is not known. */
@@ -347,6 +350,8 @@ export const crewCall = z.object({
   start: day,
   end: day,
   callTime: time.nullable(),
+  /** The days that start at another time (ADR 0344); missing when every day starts at the call time. */
+  callTimes: callTimes.optional(),
   needed: whole(1, 100, 'How many'),
   dayRateCents: cents.nullable(),
   /** Everything a freelancer wants up front: travel, food, parking, dress. */
@@ -629,6 +634,8 @@ export const crewCommandSchemas = {
       start: day,
       end: day,
       callTime: time.nullable(),
+      /** The days that start at another time (ADR 0344); left out is none. */
+      callTimes: callTimes.optional(),
       needed: whole(1, 100, 'How many'),
       dayRateCents: cents.nullable(),
       details: text(4000, 'The details for crew'),
@@ -660,6 +667,8 @@ export const crewCommandSchemas = {
       start: day.optional(),
       end: day.optional(),
       callTime: time.nullable().optional(),
+      /** Every day that starts at another time (ADR 0344), in place of those before; empty is none. */
+      callTimes: callTimes.optional(),
       needed: whole(1, 100, 'How many').optional(),
       dayRateCents: cents.nullable().optional(),
       details: text(4000, 'The details for crew').optional(),
@@ -821,7 +830,7 @@ export function offerMessage(p: Addressee, c: CrewCall, link: string, hold = fal
     hold
       ? `Hi ${first}, can you hold ${c.start === c.end ? 'the day' : 'the days'} for ${job}? The client hasn't said yes yet, so nothing is booked until they do.`
       : `Hi ${first}, are you free for ${job}?`,
-    `${c.role}, ${daysLabel(eachDay(c.start, c.end))}${c.callTime ? `, call ${c.callTime}` : ''}`,
+    `${c.role}, ${whenLine(c)}`,
     c.venue ? `At ${c.venue}` : '',
     p.kind === 'staff' ? '' : rateLine(c),
     // Said up front, so nobody says yes without the card (ADR 0028).
@@ -868,7 +877,7 @@ export function offerTemplateValues(p: Addressee, c: CrewCall, hold = false): st
     heldJobWords(c, hold),
     `${c.role}${needs}`,
     daysLabel(eachDay(c.start, c.end)),
-    c.callTime || 'to be confirmed',
+    callTimeWords(c, eachDay(c.start, c.end)) || 'to be confirmed',
     c.venue || 'to be confirmed',
     p.kind === 'staff' ? 'as a member of staff' : rateLine(c),
     c.replyBy ? dayLabel(c.replyBy) : 'as soon as you can',
@@ -883,7 +892,8 @@ const heldJobWords = (c: Pick<CrewCall, 'project' | 'phase'>, hold: boolean) => 
 const oneLine = (s: string) => s.replace(/\s+/g, ' ').trim()
 
 /** Their own days on a call: the days of their offer, or the call's when it names none. */
-const theirDays = (c: Pick<CrewCall, 'start' | 'end'>, days: readonly string[]) => daysLabel(days.length ? [...days] : eachDay(c.start, c.end))
+const ownDays = (c: Pick<CrewCall, 'start' | 'end'>, days: readonly string[] = []) => (days.length ? [...days] : eachDay(c.start, c.end))
+const theirDays = (c: Pick<CrewCall, 'start' | 'end'>, days: readonly string[]) => daysLabel(ownDays(c, days))
 
 /**
  * The blanks in the confirmed and cancelled templates (ADR 0125, HOLD): their first name, the job, and the days they
@@ -897,16 +907,16 @@ export function followUpTemplateValues(p: Addressee, c: Pick<CrewCall, 'project'
  * The blanks in the booked template (ADR 0154), the facts of the offer for the days they're booked: their first name,
  * the job, the role, the days, the call time and the venue, a fact not set yet said in words.
  */
-export function bookedTemplateValues(p: Addressee, c: Pick<CrewCall, 'project' | 'phase' | 'role' | 'start' | 'end' | 'callTime' | 'venue'>, days: readonly string[]): string[] {
-  return [firstName(p), jobWords(c), c.role, theirDays(c, days), c.callTime || 'to be confirmed', c.venue || 'to be confirmed'].map(oneLine)
+export function bookedTemplateValues(p: Addressee, c: Pick<CrewCall, 'project' | 'phase' | 'role' | 'start' | 'end' | 'callTime' | 'callTimes' | 'venue'>, days: readonly string[]): string[] {
+  return [firstName(p), jobWords(c), c.role, theirDays(c, days), callTimeWords(c, ownDays(c, days)) || 'to be confirmed', c.venue || 'to be confirmed'].map(oneLine)
 }
 
 /**
  * The blanks in the call time template (ADR 0154): their first name, the job, the call time as it is now, and their days.
  * Before the client says yes, the job leads with HOLD, as it did in their offer.
  */
-export function callTimeTemplateValues(p: Addressee, c: Pick<CrewCall, 'project' | 'phase' | 'start' | 'end' | 'callTime'>, days: readonly string[], hold = false): string[] {
-  return [firstName(p), heldJobWords(c, hold), c.callTime || 'to be confirmed', theirDays(c, days)].map(oneLine)
+export function callTimeTemplateValues(p: Addressee, c: Pick<CrewCall, 'project' | 'phase' | 'start' | 'end' | 'callTime' | 'callTimes'>, days: readonly string[], hold = false): string[] {
+  return [firstName(p), heldJobWords(c, hold), callTimeWords(c, ownDays(c, days)) || 'to be confirmed', theirDays(c, days)].map(oneLine)
 }
 
 /**
@@ -980,7 +990,7 @@ export type TellEvent =
 
 /** What a message needs besides the person: the call as it stands, and the booking's own figures where they differ. */
 export interface TellContext {
-  call: Pick<CrewCall, 'id' | 'project' | 'phase' | 'role' | 'start' | 'end' | 'callTime' | 'venue' | 'dayRateCents'> & Partial<Pick<CrewCall, 'needsCertificates' | 'rateHidden' | 'projectId'>>
+  call: Pick<CrewCall, 'id' | 'project' | 'phase' | 'role' | 'start' | 'end' | 'callTime' | 'venue' | 'dayRateCents'> & Partial<Pick<CrewCall, 'callTimes' | 'needsCertificates' | 'rateHidden' | 'projectId'>>
   /** The job is one the client hasn't said yes to yet (ADR 0150): the office's pick is a hold on the day, not a booking, and the message says so. */
   hold?: boolean
   /** For a job confirmed while its crew held the day (ADR 0168): the office had picked them, so they're booked now. */
@@ -1012,8 +1022,12 @@ export interface TellContext {
 }
 
 const jobName = (c: TellContext['call']) => `${c.project}${c.phase ? ` (${c.phase})` : ''}`
-const whenLine = (c: TellContext['call'], days?: readonly string[]) =>
-  `${daysLabel(days?.length ? [...days] : eachDay(c.start, c.end))}${c.callTime ? `, call ${c.callTime}` : ''}`
+/** "Fri 2 Oct to Sat 3 Oct, call 08:00", or each day's own time where they differ (ADR 0344). */
+function whenLine(c: Pick<CrewCall, 'start' | 'end' | 'callTime' | 'callTimes'>, days?: readonly string[]) {
+  const on = ownDays(c, days)
+  const call = callTimeWords(c, on)
+  return `${daysLabel(on)}${call ? `, call ${call}` : ''}`
+}
 
 /** The message, its subject for an email, and what it is, for the panel's name ("Send confirmation to …"). */
 export function tellMessage(event: TellEvent, p: Addressee, ctx: TellContext, link: string): { text: string; subject: string; what: string } {
