@@ -1,15 +1,15 @@
-import { DAY_CARD_SAMPLE, dayCardWords, type PushStatus } from '@sh/shared'
+import type { PushStatus } from '@sh/shared'
 import type { FastifyInstance, FastifyRequest } from 'fastify'
 import { personByEmail } from '../crew/store.ts'
 import type { Db } from '../db.ts'
 import { COOKIE, sha } from '../crew/sign-in-sessions.ts'
-import { publicOrigin, readCookie } from '../http.ts'
+import { publicOrigin, readCookie, SIGN_IN_LIMIT } from '../http.ts'
 import { sendsDayCards, type DayCards } from './day-cards.ts'
 import { devicesOfAccount, phonesOf, sendToPhones } from './sender.ts'
 import type { PushDevice, PushService } from './service.ts'
 import { browserKeys, isPushAddress, type WebPush } from './webpush.ts'
 
-type DeviceBody = { token?: unknown; platform?: unknown; keys?: unknown } | null
+type DeviceBody = { token?: unknown; platform?: unknown; keys?: unknown; live?: unknown } | null
 type Device = Required<PushDevice>
 
 /** The phone or browser a page says it's on, or what's wrong with it. */
@@ -17,10 +17,13 @@ function readDevice(body: DeviceBody): Device | { error: string } {
   const token = typeof body?.token === 'string' ? body.token.trim() : ''
   if (body?.platform === 'web') {
     const keys = browserKeys(body.keys)
-    return isPushAddress(token) && keys ? { token, platform: 'web', keys } : { error: 'That isn’t a browser’s push address.' }
+    return isPushAddress(token) && keys ? { token, platform: 'web', keys, live: null } : { error: 'That isn’t a browser’s push address.' }
   }
   if (!/^[0-9A-Za-z:_-]{32,4096}$/.test(token)) return { error: 'That isn’t a phone’s token.' }
-  return { token, platform: body?.platform === 'android' ? 'android' : 'ios', keys: null }
+  const platform = body?.platform === 'android' ? 'android' : 'ios'
+  // Its app can draw a live card (ADR 0346).
+  const live = typeof body?.live === 'string' && (platform === 'android' ? body.live === 'yes' : /^[0-9a-f]{32,400}$/i.test(body.live)) ? body.live : null
+  return { token, platform, keys: null, live }
 }
 
 /**
@@ -34,10 +37,16 @@ export function registerPushRoutes(app: FastifyInstance, { db, push, web, dayCar
   /** Kept as theirs, whoever's it was: a phone belongs to whoever is signed in on it now. */
   const keep = async (d: Device, whose: { user: string } | { person: string; session: string }) => {
     await db.query(
-      `INSERT INTO push_devices (token, platform, web_keys, user_id, person_id, crew_session) VALUES ($1, $2, $3, $4, $5, $6)
+      `INSERT INTO push_devices (token, platform, web_keys, live, user_id, person_id, crew_session) VALUES ($1, $2, $3, $4, $5, $6, $7)
        ON CONFLICT (token) DO UPDATE SET user_id = EXCLUDED.user_id, person_id = EXCLUDED.person_id, crew_session = EXCLUDED.crew_session,
-         platform = EXCLUDED.platform, web_keys = EXCLUDED.web_keys, seen_at = now()`,
-      [d.token, d.platform, d.keys ? JSON.stringify(d.keys) : null, ...('user' in whose ? [whose.user, null, null] : [null, whose.person, whose.session])],
+         platform = EXCLUDED.platform, web_keys = EXCLUDED.web_keys, live = EXCLUDED.live, seen_at = now()`,
+      [
+        d.token,
+        d.platform,
+        d.keys ? JSON.stringify(d.keys) : null,
+        d.live,
+        ...('user' in whose ? [whose.user, null, null] : [null, whose.person, whose.session]),
+      ],
     )
     // Someone booked in the next two hours who has only now turned theirs on.
     void dayCards.kick()
@@ -67,8 +76,26 @@ export function registerPushRoutes(app: FastifyInstance, { db, push, web, dayCar
     if (!whose) return reply.code(404).send({ error: 'Not found' })
     const token = typeof req.body?.token === 'string' ? req.body.token.trim() : ''
     await db.query('DELETE FROM push_devices WHERE token = $1 AND person_id = $2', [token, whose.person])
+    // A live card still up there goes with it.
+    void dayCards.kick()
     return { ok: true }
   })
+
+  /**
+   * An iPhone that has just put up a live card (ADR 0346) says what to change it by. The app is woken to do it with no page
+   * open and so nobody signed in: the key that came with the card is what lets it, and lets it do only this. 404 for a card
+   * that's over, which the app then takes down.
+   */
+  app.post<{ Body: { key?: unknown; token?: unknown } | null }>(
+    '/api/push/card',
+    { config: { public: true, rateLimit: SIGN_IN_LIMIT }, bodyLimit: 4096 },
+    async (req, reply) => {
+      const { key, token } = req.body ?? {}
+      if (typeof key !== 'string' || !/^[\w-]{20,64}$/.test(key) || typeof token !== 'string' || !/^[0-9a-f]{32,400}$/i.test(token))
+        return reply.code(400).send({ error: 'That isn’t a card.' })
+      return (await dayCards.handedBack(key, token)) ? { ok: true } : reply.code(404).send({ error: 'That card is over.' })
+    },
+  )
 
   app.post<{ Body: DeviceBody }>('/api/push/device', async (req, reply) => {
     if (!req.user) return reply.code(401).send({ error: 'Sign in first.' })
@@ -89,6 +116,7 @@ export function registerPushRoutes(app: FastifyInstance, { db, push, web, dayCar
     if (!req.user) return reply.code(401).send({ error: 'Sign in first.' })
     const token = typeof req.body?.token === 'string' ? req.body.token.trim() : ''
     await db.query('DELETE FROM push_devices WHERE token = $1 AND user_id = $2', [token, req.user.id])
+    void dayCards.kick()
     return { ok: true }
   })
 
@@ -106,10 +134,18 @@ export function registerPushRoutes(app: FastifyInstance, { db, push, web, dayCar
     const me = await personByEmail(db, req.user.email)
     const phones = me ? await phonesOf(db, me.id) : await devicesOfAccount(db, req.user.id)
     if (!phones.length) return reply.code(409).send({ error: 'No phone or browser of yours has notifications allowed yet.' })
-    if (!phones.some((d) => push.ready[d.platform])) return reply.code(409).send({ error: 'The key your phone’s push service needs isn’t on the server yet, so nothing can be sent.' })
+    if (!phones.some((d) => push.ready[d.platform]))
+      return reply.code(409).send({ error: 'The key your phone’s push service needs isn’t on the server yet, so nothing can be sent.' })
     // Their call two hours ahead (ADR 0345), or a job given to them.
-    const words = req.body?.what === 'call' ? dayCardWords(DAY_CARD_SAMPLE) : { title: 'Yours now', body: 'This is how a job given to you shows here.' }
-    const { sent, problem } = await sendToPhones(db, push, phones, { ...words, open: '#notifications', group: 'test' })
+    const { sent, problem } =
+      req.body?.what === 'call'
+        ? await dayCards.tryOut(phones)
+        : await sendToPhones(db, push, phones, {
+            title: 'Yours now',
+            body: 'This is how a job given to you shows here.',
+            open: '#notifications',
+            group: 'test',
+          })
     if (!sent) return reply.code(502).send({ error: `It didn’t reach your phone or browser. ${problem ?? ''}`.trim() })
     return { sent }
   })

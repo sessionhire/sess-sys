@@ -10,7 +10,7 @@ import { connect, constants, type ClientHttp2Session } from 'node:http2'
  * Never logs a key or a token: only Apple's reason.
  */
 
-import { secondsLeft, type Channel, type PushMessage, type PushResult } from './service.ts'
+import { secondsLeft, type Channel, type LiveCard, type PushMessage, type PushResult } from './service.ts'
 
 const TOPIC = 'com.sessionhire.app'
 /** The app's team in the Apple Developer account (ADR 0259). */
@@ -26,7 +26,28 @@ export interface ApnsOptions {
 }
 
 export function apnsFromEnv(env: NodeJS.ProcessEnv = process.env): ApnsOptions {
-  return { keyId: env.APNS_KEY_ID?.trim(), key: env.APNS_KEY_P8, teamId: env.APNS_TEAM_ID?.trim() || TEAM_ID, host: env.APNS_HOST?.trim() || 'api.push.apple.com' }
+  return {
+    keyId: env.APNS_KEY_ID?.trim(),
+    key: env.APNS_KEY_P8,
+    teamId: env.APNS_TEAM_ID?.trim() || TEAM_ID,
+    host: env.APNS_HOST?.trim() || 'api.push.apple.com',
+  }
+}
+
+/** What Apple is sent for a live card. Seconds, not Apple's own dates, inside the state: the app reads them as it finds them. */
+export function liveActivity(card: LiveCard, now: number) {
+  if (card.event === 'end') return { aps: { timestamp: now, event: 'end', 'dismissal-date': now } }
+  const until = Math.floor(card.until / 1000)
+  return {
+    aps: {
+      timestamp: now,
+      event: card.event,
+      'content-state': { ...card.face, at: card.at, open: card.open, until },
+      ...(card.event === 'start' ? { 'attributes-type': 'CallCardAttributes', attributes: { id: card.id, key: card.key ?? '' }, 'input-push-token': 1 } : {}),
+      'stale-date': until,
+      ...(card.alert ? { alert: { ...card.alert, sound: 'default' } } : {}),
+    },
+  }
 }
 
 export class Apns implements Channel {
@@ -65,12 +86,38 @@ export class Apns implements Channel {
   }
 
   async send(token: string, message: PushMessage): Promise<PushResult> {
-    if (!this.configured) return { ok: false, problem: 'Apple’s push key isn’t set on the server.' }
-    if (!/^[0-9a-f]{32,200}$/i.test(token)) return { ok: false, gone: true, problem: 'Not a token Apple gives.' }
     const payload = JSON.stringify({
       aps: { alert: { title: message.title, body: message.body }, sound: 'default', ...(message.group ? { 'thread-id': message.group } : {}) },
       ...(message.open ? { open: message.open } : {}),
     })
+    return this.post(token, payload, {
+      'apns-topic': TOPIC,
+      'apns-push-type': 'alert',
+      'apns-priority': '10',
+      'apns-expiration': String(Math.floor(Date.now() / 1000) + secondsLeft(message)),
+      ...(message.group ? { 'apns-collapse-id': message.group.slice(0, 64) } : {}),
+    })
+  }
+
+  /**
+   * A live card (ADR 0346), Apple's Live Activity. Started by the token the phone gives for starting one, then changed and
+   * ended by the token of that card. The names under "attributes" and "content-state" are CallCardAttributes.swift's.
+   */
+  async live(token: string, card: LiveCard): Promise<PushResult> {
+    const now = Math.floor(Date.now() / 1000)
+    const loud = card.event !== 'end' && !!card.alert
+    return this.post(token, JSON.stringify(liveActivity(card, now)), {
+      'apns-topic': `${TOPIC}.push-type.liveactivity`,
+      'apns-push-type': 'liveactivity',
+      // Apple counts the loud ones against the app, so a quiet change goes as a quiet one.
+      'apns-priority': loud ? '10' : '5',
+      'apns-expiration': String(now + (card.event === 'end' ? 4 * 3600 : secondsLeft(card))),
+    })
+  }
+
+  private post(token: string, payload: string, headers: Record<string, string>): Promise<PushResult> {
+    if (!this.configured) return Promise.resolve({ ok: false, problem: 'Apple’s push key isn’t set on the server.' })
+    if (!/^[0-9a-f]{32,400}$/i.test(token)) return Promise.resolve({ ok: false, gone: true, problem: 'Not a token Apple gives.' })
     return new Promise<PushResult>((resolve) => {
       let req
       try {
@@ -78,11 +125,7 @@ export class Apns implements Channel {
           [constants.HTTP2_HEADER_METHOD]: 'POST',
           [constants.HTTP2_HEADER_PATH]: `/3/device/${token}`,
           authorization: `bearer ${this.jwt()}`,
-          'apns-topic': TOPIC,
-          'apns-push-type': 'alert',
-          'apns-priority': '10',
-          'apns-expiration': String(Math.floor(Date.now() / 1000) + secondsLeft(message)),
-          ...(message.group ? { 'apns-collapse-id': message.group.slice(0, 64) } : {}),
+          ...headers,
         })
       } catch (err) {
         return resolve({ ok: false, problem: err instanceof Error ? err.message : String(err) })
@@ -102,7 +145,8 @@ export class Apns implements Channel {
         } catch {
           // No body: the status says it.
         }
-        const gone = status === 410 || reason === 'BadDeviceToken' || reason === 'Unregistered' || reason === 'DeviceTokenNotForTopic'
+        const gone =
+          status === 410 || reason === 'BadDeviceToken' || reason === 'Unregistered' || reason === 'ExpiredToken' || reason === 'DeviceTokenNotForTopic'
         resolve({ ok: false, gone, problem: `Apple said ${status || 'nothing'}${reason ? ` (${reason})` : ''}` })
       })
       req.end(payload)

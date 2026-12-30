@@ -1,6 +1,10 @@
 import { createDecipheriv, createECDH, generateKeyPairSync, hkdfSync, randomBytes } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
+import { dayCardFace, DAY_CARD_SAMPLE, dayCardWords } from '@sh/shared'
+import { readFileSync } from 'node:fs'
+import { liveActivity } from '../src/push/apns.ts'
 import { Fcm, fcmFromEnv } from '../src/push/fcm.ts'
+import type { LiveCardShown } from '../src/push/service.ts'
 import { PushSender, SETTLE_MS } from '../src/push/sender.ts'
 import { Pushers, type Channel, type PushMessage, type PushResult } from '../src/push/service.ts'
 import { isPushAddress, WebPush } from '../src/push/webpush.ts'
@@ -279,6 +283,44 @@ describe('phone notifications on Android and in browsers (ADR 0270)', () => {
     expect(await fcm.send(token, { title: 'Yours now', body: 'x' })).toEqual({ ok: false, gone: true, problem: 'Google said 404 (UNREGISTERED)' })
     // The access is kept: Google was asked once.
     expect(calls.filter((c) => c.url.includes('oauth2'))).toHaveLength(1)
+  })
+
+  /**
+   * The live card (ADR 0346) is read by two apps that aren't built with this: what's sent has to have every name they read,
+   * or an iPhone puts up no card at all and says nothing.
+   */
+  it('send a live card by the names the two apps read it by', async () => {
+    const until = Date.now() + 3 * 3_600_000
+    const card: LiveCardShown = { event: 'start', id: 'o1.2027-01-12', key: 'k', face: dayCardFace(DAY_CARD_SAMPLE), open: '/f/me/sheet/c1', until, at: '05:30', alert: dayCardWords(DAY_CARD_SAMPLE) }
+    const read = (file: string) => readFileSync(new URL(`../../app/${file}`, import.meta.url), 'utf8')
+    const [state, attributes] = read('ios/App/CallCard/CallCardAttributes.swift').split('struct ContentState')[1]!.split('\n    }\n')
+    const vars = (swift: string) => [...swift.matchAll(/^\s*var (\w+): /gm)].map((m) => m[1]!).sort()
+    const { aps } = liveActivity(card, 1) as unknown as { aps: Record<string, object> }
+    expect(Object.keys(aps['content-state']!).sort()).toEqual(vars(state!))
+    expect(Object.keys(aps.attributes!).sort()).toEqual(vars(attributes!))
+    expect(aps).toMatchObject({ timestamp: 1, event: 'start', 'attributes-type': 'CallCardAttributes', 'stale-date': Math.floor(until / 1000), alert: { title: 'Call 07:30 · Test job', sound: 'default' } })
+    // Apple takes 4 KB at most, with every line as long as it can be.
+    const long = 'Ó'.repeat(400)
+    expect(Buffer.byteLength(JSON.stringify(liveActivity({ ...card, face: dayCardFace({ job: long, part: long, call: '07:30', venue: long, next: long }), alert: undefined }, 1)))).toBeLessThan(3000)
+
+    const { privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 })
+    const sent: { message: { data: Record<string, unknown>; android: { priority: string }; notification?: unknown } }[] = []
+    const fcm = new Fcm({ project_id: 'p', client_email: 'e', private_key: privateKey.export({ format: 'pem', type: 'pkcs8' }).toString() }, async (url, init) => {
+      if (String(url).includes('oauth2')) return Response.json({ access_token: 'a', expires_in: 3600 })
+      sent.push(JSON.parse(String(init!.body)))
+      return Response.json({})
+    })
+    const token = 'phone-1:APA91b' + 'y'.repeat(40)
+    await fcm.live(token, card)
+    await fcm.live(token, { event: 'end', id: card.id })
+    const [up, down] = sent.map((s) => s.message)
+    expect(up).toMatchObject({ android: { priority: 'high' }, data: { card: card.id, title: 'Call 07:30 · Test job', short: '07:30', alert: '1', until: String(until) } })
+    // Words only: with a notification of Firebase's own the app would never be asked to draw it. And Firebase takes only text.
+    expect(up!.notification).toBeUndefined()
+    expect(Object.values(up!.data).every((v) => typeof v === 'string')).toBe(true)
+    expect(down!.data).toEqual({ card: card.id, event: 'end' })
+    const java = read('android/app/src/main/java/com/sessionhire/app/CallCards.java')
+    for (const [, name] of java.matchAll(/(?:data\.get\(|text\(data, )"(\w+)"/g)) expect(Object.keys(up!.data), name).toContain(name)
   })
 
   it('know a browser push service from anywhere else', () => {

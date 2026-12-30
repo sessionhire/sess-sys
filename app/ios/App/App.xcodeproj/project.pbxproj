@@ -17,7 +17,37 @@
 		9582B6852FE996820072D4E8 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9582B6842FE996800072D4E8 /* SceneDelegate.swift */; };
 		9582B6872FE996820072D4E8 /* VenueScan.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9582B6862FE996800072D4E8 /* VenueScan.swift */; };
 		A084ECDBA7D38E1E42DFC39D /* Pods_App.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = AF277DCFFFF123FFC6DF26C7 /* Pods_App.framework */; };
+		CA11CA2D0000000000000001 /* CallCards.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA11CA2D0000000000000002 /* CallCards.swift */; };
+		CA11CA2D0000000000000004 /* CallCardAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA11CA2D0000000000000003 /* CallCardAttributes.swift */; };
+		CA11CA2D0000000000000005 /* CallCardAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA11CA2D0000000000000003 /* CallCardAttributes.swift */; };
+		CA11CA2D0000000000000007 /* CallCardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA11CA2D0000000000000006 /* CallCardView.swift */; };
+		CA11CA2D0000000000000009 /* CallCardWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA11CA2D0000000000000008 /* CallCardWidget.swift */; };
+		CA11CA2D000000000000000C /* CallCard.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = CA11CA2D000000000000000B /* CallCard.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		CA11CA2D0000000000000014 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 504EC2FC1FED79650016851F /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = CA11CA2D0000000000000012;
+			remoteInfo = CallCard;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		CA11CA2D0000000000000011 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				CA11CA2D000000000000000C /* CallCard.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		2FAD9762203C412B000D30F8 /* config.xml */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = config.xml; sourceTree = "<group>"; };
@@ -34,6 +64,12 @@
 		AF277DCFFFF123FFC6DF26C7 /* Pods_App.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Pods_App.framework; sourceTree = BUILT_PRODUCTS_DIR; };
 		AF51FD2D460BCFE21FA515B2 /* Pods-App.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-App.release.xcconfig"; path = "Pods/Target Support Files/Pods-App/Pods-App.release.xcconfig"; sourceTree = "<group>"; };
 		FC68EB0AF532CFC21C3344DD /* Pods-App.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-App.debug.xcconfig"; path = "Pods/Target Support Files/Pods-App/Pods-App.debug.xcconfig"; sourceTree = "<group>"; };
+		CA11CA2D0000000000000002 /* CallCards.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CallCards.swift; sourceTree = "<group>"; };
+		CA11CA2D0000000000000003 /* CallCardAttributes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CallCardAttributes.swift; sourceTree = "<group>"; };
+		CA11CA2D0000000000000006 /* CallCardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CallCardView.swift; sourceTree = "<group>"; };
+		CA11CA2D0000000000000008 /* CallCardWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CallCardWidget.swift; sourceTree = "<group>"; };
+		CA11CA2D000000000000000A /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		CA11CA2D000000000000000B /* CallCard.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = CallCard.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -42,6 +78,13 @@
 			buildActionMask = 2147483647;
 			files = (
 				A084ECDBA7D38E1E42DFC39D /* Pods_App.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		CA11CA2D000000000000000F /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -60,6 +103,7 @@
 			isa = PBXGroup;
 			children = (
 				504EC3061FED79650016851F /* App */,
+				CA11CA2D000000000000000D /* CallCard */,
 				504EC3051FED79650016851F /* Products */,
 				7F8756D8B27F46E3366F6CEA /* Pods */,
 				27E2DDA53C4D2A4D1A88CE4A /* Frameworks */,
@@ -70,6 +114,7 @@
 			isa = PBXGroup;
 			children = (
 				504EC3041FED79650016851F /* App.app */,
+				CA11CA2D000000000000000B /* CallCard.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -79,6 +124,7 @@
 			children = (
 				9582B6842FE996800072D4E8 /* SceneDelegate.swift */,
 				9582B6862FE996800072D4E8 /* VenueScan.swift */,
+				CA11CA2D0000000000000002 /* CallCards.swift */,
 				50379B222058CBB4000EE86E /* capacitor.config.json */,
 				504EC3071FED79650016851F /* AppDelegate.swift */,
 				504EC30B1FED79650016851F /* Main.storyboard */,
@@ -100,6 +146,17 @@
 			name = Pods;
 			sourceTree = "<group>";
 		};
+		CA11CA2D000000000000000D /* CallCard */ = {
+			isa = PBXGroup;
+			children = (
+				CA11CA2D0000000000000003 /* CallCardAttributes.swift */,
+				CA11CA2D0000000000000006 /* CallCardView.swift */,
+				CA11CA2D0000000000000008 /* CallCardWidget.swift */,
+				CA11CA2D000000000000000A /* Info.plist */,
+			);
+			path = CallCard;
+			sourceTree = "<group>";
+		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
@@ -111,16 +168,35 @@
 				504EC3001FED79650016851F /* Sources */,
 				504EC3011FED79650016851F /* Frameworks */,
 				504EC3021FED79650016851F /* Resources */,
+				CA11CA2D0000000000000011 /* Embed Foundation Extensions */,
 				9592DBEFFC6D2A0C8D5DEB22 /* [CP] Embed Pods Frameworks */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				CA11CA2D0000000000000013 /* PBXTargetDependency */,
 			);
 			name = App;
 			productName = App;
 			productReference = 504EC3041FED79650016851F /* App.app */;
 			productType = "com.apple.product-type.application";
+		};
+		CA11CA2D0000000000000012 /* CallCard */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = CA11CA2D0000000000000017 /* Build configuration list for PBXNativeTarget "CallCard" */;
+			buildPhases = (
+				CA11CA2D000000000000000E /* Sources */,
+				CA11CA2D000000000000000F /* Frameworks */,
+				CA11CA2D0000000000000010 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = CallCard;
+			productName = CallCard;
+			productReference = CA11CA2D000000000000000B /* CallCard.appex */;
+			productType = "com.apple.product-type.app-extension";
 		};
 /* End PBXNativeTarget section */
 
@@ -134,6 +210,10 @@
 					504EC3031FED79650016851F = {
 						CreatedOnToolsVersion = 9.2;
 						LastSwiftMigration = 1100;
+						ProvisioningStyle = Automatic;
+					};
+					CA11CA2D0000000000000012 = {
+						CreatedOnToolsVersion = 27.0;
 						ProvisioningStyle = Automatic;
 					};
 				};
@@ -154,6 +234,7 @@
 			projectRoot = "";
 			targets = (
 				504EC3031FED79650016851F /* App */,
+				CA11CA2D0000000000000012 /* CallCard */,
 			);
 		};
 /* End PBXProject section */
@@ -169,6 +250,13 @@
 				50379B232058CBB4000EE86E /* capacitor.config.json in Resources */,
 				504EC30D1FED79650016851F /* Main.storyboard in Resources */,
 				2FAD9763203C412B000D30F8 /* config.xml in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		CA11CA2D0000000000000010 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -218,10 +306,30 @@
 				504EC3081FED79650016851F /* AppDelegate.swift in Sources */,
 				9582B6852FE996820072D4E8 /* SceneDelegate.swift in Sources */,
 				9582B6872FE996820072D4E8 /* VenueScan.swift in Sources */,
+				CA11CA2D0000000000000001 /* CallCards.swift in Sources */,
+				CA11CA2D0000000000000004 /* CallCardAttributes.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		CA11CA2D000000000000000E /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				CA11CA2D0000000000000005 /* CallCardAttributes.swift in Sources */,
+				CA11CA2D0000000000000007 /* CallCardView.swift in Sources */,
+				CA11CA2D0000000000000009 /* CallCardWidget.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		CA11CA2D0000000000000013 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = CA11CA2D0000000000000012 /* CallCard */;
+			targetProxy = CA11CA2D0000000000000014 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin PBXVariantGroup section */
 		504EC30B1FED79650016851F /* Main.storyboard */ = {
@@ -390,6 +498,44 @@
 			};
 			name = Release;
 		};
+		CA11CA2D0000000000000015 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				INFOPLIST_FILE = CallCard/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.2;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.sessionhire.app.callcard;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		CA11CA2D0000000000000016 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				INFOPLIST_FILE = CallCard/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.2;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.sessionhire.app.callcard;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -407,6 +553,15 @@
 			buildConfigurations = (
 				504EC3171FED79650016851F /* Debug */,
 				504EC3181FED79650016851F /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		CA11CA2D0000000000000017 /* Build configuration list for PBXNativeTarget "CallCard" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				CA11CA2D0000000000000015 /* Debug */,
+				CA11CA2D0000000000000016 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

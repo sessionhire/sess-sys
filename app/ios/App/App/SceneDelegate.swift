@@ -13,6 +13,7 @@ class AppViewController: CAPBridgeViewController {
         bridge?.registerPluginInstance(PhoneBodyPlugin())
         bridge?.registerPluginInstance(PtouchPlugin())
         bridge?.registerPluginInstance(VenueScanPlugin())
+        bridge?.registerPluginInstance(CallCardPlugin())
     }
 }
 
@@ -369,10 +370,13 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         window?.makeKeyAndVisible()
 
         SceneDelegateProxy.shared.scene(scene, willConnectTo: session, options: connectionOptions)
+        // Opened by a tap on the Lock Screen's card (ADR 0346).
+        for context in connectionOptions.urlContexts { _ = AppLinks.follow(context.url, on: window?.rootViewController as? CAPBridgeViewController) }
     }
 
     func scene(_ scene: UIScene, openURLContexts URLContexts: Set<UIOpenURLContext>) {
-        SceneDelegateProxy.shared.scene(scene, openURLContexts: URLContexts)
+        let others = URLContexts.filter { !AppLinks.follow($0.url, on: window?.rootViewController as? CAPBridgeViewController) }
+        if !others.isEmpty { SceneDelegateProxy.shared.scene(scene, openURLContexts: others) }
     }
 
     /// A link to the app tapped somewhere else on the phone (ADR 0271). The app's own page hears of it and goes there

@@ -32,7 +32,7 @@ const NOT_EXPORTED = new Set(['sessions', 'link_devices', 'link_codes', 'link_lo
  * times stay in. And a quote's link for its client (ADR 0121): whoever held
  * it could accept the quote.
  */
-const SECRET_COLUMNS: Record<string, string[]> = { people: ['link_token'], quotes: ['accept_token'], person_merges: ['link_token'], calendar_link: ['refresh_token'], assistant_mailbox: ['refresh_token'], company_accounts_link: ['refresh_token'], own_calendars: ['address'], label_printers: ['secret_hash'], push_devices: ['token', 'web_keys', 'crew_session'], push_keys: ['private_key'], venue_feed_links: ['code_hash'] }
+const SECRET_COLUMNS: Record<string, string[]> = { people: ['link_token'], quotes: ['accept_token'], person_merges: ['link_token'], calendar_link: ['refresh_token'], assistant_mailbox: ['refresh_token'], company_accounts_link: ['refresh_token'], own_calendars: ['address'], label_printers: ['secret_hash'], push_devices: ['token', 'web_keys', 'live', 'crew_session'], live_cards: ['token', 'key_hash', 'live_token'], push_keys: ['private_key'], venue_feed_links: ['code_hash'] }
 /** Not secret, but no use in a spreadsheet and far too big for one: the PDF that went with each emailed quote (ADR 0101). The backups keep it. */
 SECRET_COLUMNS.quote_emails = ['pdf_base64']
 SECRET_COLUMNS.damage_emails = ['pdf_base64']
@@ -391,6 +391,7 @@ const ABOUT: Record<string, string> = {
   consumable_uses: 'What each job used of its consumables (ADR 0285): the job, the product, how many, who settled it and when.',
   load_outs: "Jobs' load-out checks (ADR 0302): the job, who checked the van at the end of it, how many pieces the list held, each product that wasn't on the van with how many, and when.",
   day_cards: "Each call sent to its person's phone two hours before it (ADR 0345), a booked day each: the booking, the person, the day, what it said, how many phones it reached, and whether it's still up, over or called off.",
+  live_cards: "The calls up as a live card on someone's Lock Screen at this moment (ADR 0346): which card, what kind of phone, and when it comes down.",
   site_times: 'When each person booked on a job got there and when they left, a booked day each: the booking, the day, the two times, who said them and when.',
   // Current RMS, read through its API (ADR 0078).
   assistant_lists: "Claude's to-do lists for the office and directors (ADR 0097), the last two weeks of them: when each was written, whether in the morning or on request, its summary, and each thing on it with when it was ticked done.",

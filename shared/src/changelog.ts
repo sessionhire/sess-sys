@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.433.0',
+    date: '2026-12-30',
+    title: 'Your call stays on the Lock Screen',
+    what: "With the new iPhone and Android apps, the call two hours before stays on the Lock Screen as a card: the call time, the job, the venue, Directions, and what's next. It changes by itself if the call moves. Once someone presses I'm here it says how long they've been on site and when it's likely to finish, and it goes an hour later. Anyone who swipes it away isn't shown it again that day, but still hears of a new time. It needs an iPhone on iOS 17.2 or later, or Android 16; every other phone gets the ordinary notification. It goes by the same switch, Calls on phones at Admin, Connections, which is off until you turn it on.",
+    prs: [722],
+    adrs: [346],
+  },
+  {
     version: '1.432.0',
     date: '2026-12-30',
     title: 'Your call on your phone, two hours before',

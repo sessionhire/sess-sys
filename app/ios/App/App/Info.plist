@@ -19,6 +19,9 @@
 			</array>
 		</dict>
 	</array>
+	<!-- Today's job on the Lock Screen (ADR 0346). -->
+	<key>NSSupportsLiveActivities</key>
+	<true/>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>To print labels on the label printers on your Wi-Fi.</string>
 	<key>WKAppBoundDomains</key>

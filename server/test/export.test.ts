@@ -128,6 +128,7 @@ describe('download everything', () => {
       'damage_emails',
       'damage_statements',
       'day_cards',
+      'live_cards',
       'debriefs',
       'document_files_to_delete',
       'documents',
