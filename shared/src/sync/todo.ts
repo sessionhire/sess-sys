@@ -1,3 +1,4 @@
+import { callTimeOn } from '../call-times.ts'
 import { certificateName } from '../crew-certificates.ts'
 import { dayLabel, HOLDING } from '../crew.ts'
 import { debriefAsked } from '../debriefs.ts'
@@ -318,6 +319,30 @@ export function todoRows(view: View, today: string, { me, can, dismissed = false
   if (can('crew')) {
     const answers = lists.answers.length + lists.late.length
     one('answers', 'crew', answers, `Check ${plural(answers, 'answer')} from crew`, '#crew', STANDING_HEADINGS.answers, today)
+    // Booked for today or tomorrow with no call time on the role (ADR 0344): they can't be told when to be there. One row a job.
+    const noTime = new Map<string, { job: JobView | undefined; name: string; roles: Set<string>; day: string }>()
+    for (const d of [today, addDays(today, 1)])
+      for (const c of view.crew.calls) {
+        const job = c.projectId ? jobs.get(c.projectId) : undefined
+        if (c.status !== 'open' || callTimeOn(c, d) || (job && STOPPED.includes(job.status)) || !c.offers.some((o) => o.status === 'confirmed' && o.days.includes(d))) continue
+        const key = c.projectId ?? c.id
+        const row = noTime.get(key) ?? { job, name: c.project, roles: new Set<string>(), day: d }
+        row.roles.add(c.role)
+        noTime.set(key, row)
+      }
+    for (const [projectId, r] of noTime)
+      add({
+        id: `calltime.${taskIdPart(projectId)}`,
+        time: 'calltime',
+        from: 'auto',
+        about: 'crew',
+        title: `Set the call time for ${r.name}`,
+        line: [...r.roles].join(', '),
+        why: `Crew booked ${r.day === today ? 'today' : 'tomorrow'} with no call time`,
+        href: r.job ? `#jobs/${encodeURIComponent(r.job.id)}/crew` : '#crew',
+        job: r.job,
+        neededBy: today,
+      })
     if (view.office.useTimesheets) one('timesheets', 'crew', lists.timesheets.length, `Approve ${plural(lists.timesheets.length, 'timesheet')}`, '#crew/timesheets', STANDING_HEADINGS.timesheets, today)
     one('applications', 'crew', lists.applications.length, `Read ${plural(lists.applications.length, 'application')}`, '#crew/applications', STANDING_HEADINGS.applications, null)
     for (const r of lists.certificates) {

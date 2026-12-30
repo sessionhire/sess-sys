@@ -119,7 +119,7 @@ one channel each (as step 2 would seed them). `box` is
 | `known_as` | What they go by: their "known as", or else their first name. What they'd type joining the box |
 | `role` | The crew call's role, such as `Sound No.1` |
 | `department` | The crew call's department ([Decision 0046](adr/0046-departments-on-calls-and-what-each-role-reads.md)); for a call with none, theirs as typed on their profile; may be empty |
-| `call_time` | `HH:MM`, or empty |
+| `call_time` | `HH:MM`, or empty. Someone whose days start at different times has a row for each time, with the `days` it's for |
 | `days` | The days they're on, `YYYY-MM-DD` separated by spaces |
 | `status` | `booked` (confirmed by the office) or `to confirm` (they said yes, the office hasn't confirmed) |
 | `phone` | Their number, as held (international form, `+353…`), or empty: see Privacy |

@@ -1,6 +1,7 @@
 import { APPLICANT_LEVEL, LOGO_SVG, DIAL_CODES, phoneShown, splitPhone, dayLabel, daysLabel, eachDay, euro, firstName, HOLDING, irishClock, noTimesheetReason, timesheetDue, timesheetTotal, type TimesheetAsking, type CrewCall, type Offer, type Person, type Timesheet, type Unavailability } from '@sh/shared'
 import { addDays, bookingLine, FACT_GAP, glanceParts, leaveLabel, nextBooking, nextDayOf, soonestFirst, wholeFact, type BookingOf, type GlancePart, type LeaveRequest } from '@sh/shared'
 import { LATE_BY, LATE_BY_LABELS, LATE_NOTE_LENGTH, lateDayWord, lateLine, needsLabel, needsOf, officeContact, telHref, type OfficeDetails, type RunningLate } from '@sh/shared'
+import { bookingDays, callTimeOn, callTimeWords } from '@sh/shared'
 import { driveFacts, driveTitle, type Drive } from '@sh/shared'
 import { REPORT_STATE_LABELS, REPORT_STATES, type ReportState } from '@sh/shared'
 import { dsColor, dsSize, dsSpace, dsText, newId, ownColours, sparks, type GameId, type PaymentDetails, type PaymentField } from '@sh/shared'
@@ -341,10 +342,11 @@ const UNCLEAR = 'Changed since you said yes · check the call'
 function facts(call: CrewCall, offer: Offer, staff: boolean, today: string, since?: SinceYes) {
   const rate = offer.status === 'countered' ? `${euro(offer.counterRateCents)} a day asked (offered ${euro(offer.dayRateCents)})` : `${euro(offer.dayRateCents)}${offer.dayRateCents !== null ? ' a day' : ''}`
   const then = since?.was
+  const times = callTimeWords(call, bookingDays(offer, call), today)
   return `<dl class="facts">
     <dt>Role</dt><dd>${h(call.role)}</dd>
     <dt>Dates</dt><dd>${h(daysLabel(offer.status === 'offered' ? eachDay(call.start, call.end) : offer.days, today))}${was(then?.days && daysLabel(then.days, today))}</dd>
-    ${call.callTime ? `<dt>Call time</dt><dd>${h(call.callTime)}${was(then?.callTime)}</dd>` : ''}
+    ${times ? `<dt>Call time</dt><dd>${h(times)}${was(then?.callTime)}</dd>` : ''}
     ${call.venue ? `<dt>Venue</dt><dd><a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(call.venue)}">${h(call.venue)}</a>${was(then?.venue)}</dd>` : ''}
     ${needsOf(call).length ? `<dt>Needs</dt><dd>${h(capital(needsLabel(needsOf(call))))}</dd>` : ''}
     ${staff ? '' : `<dt>Rate</dt><dd>${h(rate)}</dd>`}
@@ -494,7 +496,9 @@ function todayCard(d: PageData, t: OnTheDay): string {
   // The call time and venue with what they said yes to, and a change that can't be said that way, as on the booking's card, so the two never disagree.
   const since = d.since?.get(offer.id)
   const then = since?.was
-  const facts = [h(call.role), call.callTime && `call ${h(call.callTime)}${was(then?.callTime)}`, call.venue && `${h(call.venue)}${was(then?.venue)}`].filter(Boolean).join(' · ')
+  // On the day, that day's own time (ADR 0344); with what they said yes to beside it, the booking's as its card says them.
+  const times = callTimeWords(call, then?.callTime === undefined ? t.days : offer.days, d.today)
+  const facts = [h(call.role), times && `call ${h(times)}${was(then?.callTime)}`, call.venue && `${h(call.venue)}${was(then?.venue)}`].filter(Boolean).join(' · ')
   const office = officeContact(d.office)
   const ring = t.contact?.phone ? { name: t.contact.name, phone: t.contact.phone } : office?.phone ? { name: 'the office', phone: office.phone } : null
   // With two days open (the evening of one booked day before another), each line says which day it's for.
@@ -627,7 +631,7 @@ function glance(d: PageData, waiting: PageData['jobs'], booked: PageData['jobs']
     : d.jobs.filter((j) => !d.timesheets.get(j.offer.id) && noTimesheetReason(j.offer, j.call, d.person, d.today, d.asking) === null && timesheetDue(j.offer.days, d.today, clock)).length
   const next = nextBooking(booked, d.today, asBooking)
   const parts = glanceParts(
-    { offers: waiting.length, timesheets: toSend, ...(next ? { next: { project: next.booking.call.project, callTime: next.booking.call.callTime, day: next.day } } : {}) },
+    { offers: waiting.length, timesheets: toSend, ...(next ? { next: { project: next.booking.call.project, callTime: callTimeOn(next.booking.call, next.day), day: next.day } } : {}) },
     d.today
   )
   const at: Record<GlancePart['key'], string> = { offers: '#offers', timesheets: '#timesheets', next: next ? nextHref(d, next.booking.offer.id) : '#bookings' }
@@ -942,8 +946,9 @@ function sinceYes(d: PageData, booked: PageData['jobs'], ending: readonly Ending
     const since = d.since?.get(j.offer.id)
     if (!since) continue
     const was = since.was
+    const times = callTimeWords(j.call, j.offer.days, d.today)
     const parts = [
-      was.callTime !== undefined && j.call.callTime ? `call ${j.call.callTime} (was ${was.callTime})` : '',
+      was.callTime !== undefined && times ? `call ${times} (was ${was.callTime})` : '',
       was.days ? `${daysLabel(j.offer.days, d.today)} (was ${daysLabel(was.days, d.today)})` : '',
       was.venue !== undefined && j.call.venue ? `at ${j.call.venue} (was ${was.venue})` : '',
     ].filter(Boolean)
@@ -1182,7 +1187,7 @@ export function renderPage(d: PageData): string {
   // Bookings that ended on the office's side, said in their place while that's news, as a change to one is: a week, or until the call.
   const ending: Ending[] = d.jobs.flatMap((j) => {
     const end = d.ended.get(j.offer.id)
-    return j.offer.status === 'cancelled' && end?.held && isNews(new Date(end.at), { days: j.offer.days, callTime: j.call.callTime }, d.now) ? [{ ...j, end }] : []
+    return j.offer.status === 'cancelled' && end?.held && isNews(new Date(end.at), { days: j.offer.days, callTime: j.call.callTime, callTimes: j.call.callTimes }, d.now) ? [{ ...j, end }] : []
   })
   // Offers that were waiting on them and ended on the office's side, filled, withdrawn or the job stopped, said in their place
   // the same way (ADR 0153; audit of 12 November 2026, finding 8), so the page they open after Google's cancellation says why.
@@ -1192,7 +1197,7 @@ export function renderPage(d: PageData): string {
   const endedWaiting: Ending[] = d.jobs.flatMap((j) => {
     const end = d.ended.get(j.offer.id)
     const days = j.offer.days.length ? j.offer.days : eachDay(j.call.start, j.call.end)
-    return (j.offer.status === 'cancelled' || j.offer.status === 'filled') && end && !end.held && isNews(new Date(end.at), { days, callTime: j.call.callTime }, d.now)
+    return (j.offer.status === 'cancelled' || j.offer.status === 'filled') && end && !end.held && isNews(new Date(end.at), { days, callTime: j.call.callTime, callTimes: j.call.callTimes }, d.now)
       ? [{ ...j, end }]
       : []
   })

@@ -515,3 +515,5 @@ dialog.document-viewer { overflow: hidden; }
 .venue-sights .doc-card { background: var(--ds-surface-inset); }
 .venue-sights .row.doc.doc-card > .doc-mark { background: var(--panel); }
 .venue-sights .row.doc.doc-card > .doc-what p { margin: 0; }
+/* The days of a call that start at another time (ADR 0344): a small box a day, as many across as fit. */
+.call-times-days { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 9rem), 1fr)); gap: var(--group); margin-block-start: var(--ds-space-2); }

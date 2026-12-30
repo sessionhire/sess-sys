@@ -1,4 +1,5 @@
-import { callSheet, type SheetInput } from './callsheet.ts'
+import { callLead, callSheet, type SheetInput } from './callsheet.ts'
+import { daysByCallTime } from './call-times.ts'
 import { eachDay } from './crew.ts'
 import { qrCode } from './labels.ts'
 import { officeContact, type OfficeDetails } from './office.ts'
@@ -227,7 +228,8 @@ export function showPack(input: ShowPackInput): ShowPackFile[] {
         const who = input.people.get(p.personId)
         const offer = call.offers.find((o) => o.personId === p.personId)
         const days = (offer?.days ?? []).filter((d) => callDays.includes(d)).sort()
-        crewRows.push([
+        // A row for each call time where their days differ (ADR 0344), so a row's time holds for all of its days.
+        for (const at of daysByCallTime(call, days.length ? days : callDays)) crewRows.push([
           phase.id ?? '',
           phase.id ? phase.name : 'Across phases',
           p.name,
@@ -235,8 +237,8 @@ export function showPack(input: ShowPackInput): ShowPackFile[] {
           c.role,
           // The call's own department (ADR 0046); a call with none yet goes by the person's profile, as before.
           c.department ?? who?.department ?? '',
-          c.callTime ?? '',
-          (days.length ? days : callDays).join(' '),
+          at.time ?? '',
+          at.days.join(' '),
           p.status === 'booked' ? 'booked' : 'to confirm',
           p.phone ?? '',
         ])
@@ -351,7 +353,7 @@ function runOfShowText(input: ShowPackInput, sheets: Sheets): string {
     if (sheet.contact) out.push(`On the day, ring ${sheet.contact.name}${sheet.contact.phone ? ` on ${sheet.contact.phone}` : ''}`)
     if (sheet.calls.length) {
       out.push('', 'Crew calls')
-      for (const c of sheet.calls) out.push(`${c.callTime ? `${c.callTime} ` : ''}${c.role}${c.days ? ` (${c.days})` : ''}: ${c.crew.map((p) => p.name).join(', ') || 'to be confirmed'}`)
+      for (const c of sheet.calls) out.push(`${callLead(c)}${c.role}${c.days ? ` (${c.days})` : ''}: ${c.crew.map((p) => p.name).join(', ') || 'to be confirmed'}`)
     }
     if (sheet.notes.phase) out.push('', 'Running order', sheet.notes.phase)
     out.push('')

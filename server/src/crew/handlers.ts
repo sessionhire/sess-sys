@@ -3,6 +3,7 @@ import { whatsappSetting } from '../office/store.ts'
 import { reachOf } from '../whatsapp/whatsapp.ts'
 import { queueBooked, queueCallTime, queueNotNeeded } from '../whatsapp/follow-ups.ts'
 import { ADD_A_PHASE, certificateRefusal, certificatesAfter, companyAfter, emergencyOrNone, daysBetween, daysLabel, daysOffPhase, DEFAULT_LEVEL, MOVE_THE_PHASE, phaseDaysRule, departmentForRole, eachDay, RATES_REFUSAL, tidyDepartment, HOLDING, irishToday, LIVE, movedCallSpan, namesAfter, needsOf, offerDaysAfter, askedAgainFor, REPLY_BY_AFTER, STOPPED, tidyNeeds, roleCan, ROLE_LABELS, emailInUseRefusal, emailBackRefusal, hasEmail, holdsARole, OFFER_NOT_YOURS, offerRateFor, ownSharePct, QUOTE_SETTINGS_ID, OFFER_WAIT_GRACE_SECONDS, OFFER_WAIT_SECONDS, MAX_PHASE_DAYS, mayChangeWhoSignsIn, ownAddressRefusal, staffAddressRefusal, sameEmail, whoSignsInRefusal, type CommandArgs, type CrewCall, type Offer, type Person, type Role } from '@sh/shared'
+import { callTimeOn, moveCallTimes, tidyCallTimes } from '@sh/shared'
 import { gradeNeededOf, gradesAfter, MOST_SKILLS, skillKey, withGrade } from '@sh/shared'
 import { emit, emitRemoved, Refused, type Ctx } from '../kernel.ts'
 import type { Queryable } from '../db.ts'
@@ -212,7 +213,9 @@ export async function moveStoppedCallsWithPhase(ctx: Ctx, phaseId: string, from:
   for (const c of rows) {
     const span = movedCallSpan(c, from, to)
     if (span.start === c.start && span.end === c.end) continue
-    await ctx.tx.query('UPDATE crew_calls SET start_day = $2, end_day = $3 WHERE id = $1', [c.id, span.start, span.end])
+    const call = await getCall(ctx.tx, c.id)
+    const times = call && tidyCallTimes({ ...call, ...span, callTimes: moveCallTimes(call.callTimes, daysBetween(from.start, to.start)) })
+    await ctx.tx.query('UPDATE crew_calls SET start_day = $2, end_day = $3, call_times = $4 WHERE id = $1', [c.id, span.start, span.end, times ? JSON.stringify(times) : null])
     await emit(ctx, 'crewCall', c.id, await getCall(ctx.tx, c.id))
   }
 }
@@ -309,16 +312,20 @@ async function changeCall(ctx: Ctx, call: CrewCall, next: CrewCall, shift = 0) {
     const spare = most - next.needed
     throw new Refused({ code: 'conflict', message: `${most} people are booked; release ${spare === 1 ? 'one' : spare} first.` })
   }
+  const times = tidyCallTimes(next)
   await ctx.tx.query(
     `UPDATE crew_calls SET project = $2, phase = $3, venue = $4, role = $5, start_day = $6, end_day = $7, call_time = $8,
-            needed = $9, day_rate_cents = $10, details = $11, reply_by = $12, needs_certificates = $13, department = $14, grade_needed = $15, finish_time = $16 WHERE id = $1`,
-    [call.id, next.project, next.phase, next.venue, next.role, next.start, next.end, next.callTime, next.needed, next.dayRateCents, next.details, next.replyBy, JSON.stringify(needsOf(next)), next.department ?? null, gradeNeededOf(next), next.finishTime ?? null]
+            needed = $9, day_rate_cents = $10, details = $11, reply_by = $12, needs_certificates = $13, department = $14, grade_needed = $15, finish_time = $16, call_times = $17 WHERE id = $1`,
+    [call.id, next.project, next.phase, next.venue, next.role, next.start, next.end, next.callTime, next.needed, next.dayRateCents, next.details, next.replyBy, JSON.stringify(needsOf(next)), next.department ?? null, gradeNeededOf(next), next.finishTime ?? null, times ? JSON.stringify(times) : null]
   )
   await emit(ctx, 'crewCall', call.id, await getCall(ctx.tx, call.id))
   for (const [id, fields] of changes) await setOffer(ctx, id, fields)
   await closeIfFull(ctx, next)
-  // A call time that moved is news to everyone still asked or booked on it, on WhatsApp where it reaches them (ADR 0154).
-  if ((next.callTime ?? '') !== (call.callTime ?? '')) await queueCallTime(ctx, call.id)
+  // A call time that moved is news to everyone still asked or booked on a day it moved on, on WhatsApp where it reaches them
+  // (ADR 0154). Each day's own time going along as the call moves isn't a change of hours (ADR 0344).
+  const was = { ...call, callTimes: shift ? moveCallTimes(call.callTimes, shift) : call.callTimes }
+  const timeMoved = newDays.filter((d) => callTimeOn(was, d) !== callTimeOn(next, d))
+  if (timeMoved.length) await queueCallTime(ctx, call.id, timeMoved)
 }
 
 /**
@@ -331,7 +338,8 @@ export async function moveCallsWithPhase(ctx: Ctx, phaseId: string, from: { star
     const span = movedCallSpan(c, from, to)
     if (span.start === c.start && span.end === c.end) continue
     const call = await getCall(ctx.tx, c.id, true)
-    if (call) await changeCall(ctx, call, { ...call, ...span }, daysBetween(from.start, to.start))
+    const by = daysBetween(from.start, to.start)
+    if (call) await changeCall(ctx, call, { ...call, ...span, callTimes: moveCallTimes(call.callTimes, by) }, by)
   }
 }
 
@@ -668,10 +676,11 @@ export const crewHandlers: { [N in CrewCommand]: Handler<N> } = {
     const job = await callJob(ctx, a)
     // Sent, or else the one its role suggests (ADR 0046), which the office can change.
     const department = a.department !== undefined ? (a.department ? tidyDepartment(a.department) : null) : await guessDepartment(ctx, a.role)
+    const times = tidyCallTimes(a)
     await ctx.tx.query(
-      `INSERT INTO crew_calls (id, project_id, phase_id, project, phase, venue, role, start_day, end_day, call_time, needed, day_rate_cents, details, reply_by, status, needs_certificates, department, grade_needed, finish_time)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, 'open', $15, $16, $17, $18)`,
-      [a.id, job.projectId, job.phaseId, job.project, job.phase, job.venue, a.role, a.start, a.end, a.callTime, a.needed, a.dayRateCents, a.details, a.replyBy, JSON.stringify(tidyNeeds(a.needsCertificates)), department, gradeNeededOf(a), a.finishTime ?? null]
+      `INSERT INTO crew_calls (id, project_id, phase_id, project, phase, venue, role, start_day, end_day, call_time, needed, day_rate_cents, details, reply_by, status, needs_certificates, department, grade_needed, finish_time, call_times)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, 'open', $15, $16, $17, $18, $19)`,
+      [a.id, job.projectId, job.phaseId, job.project, job.phase, job.venue, a.role, a.start, a.end, a.callTime, a.needed, a.dayRateCents, a.details, a.replyBy, JSON.stringify(tidyNeeds(a.needsCertificates)), department, gradeNeededOf(a), a.finishTime ?? null, times ? JSON.stringify(times) : null]
     )
     await emit(ctx, 'crewCall', a.id, await getCall(ctx.tx, a.id))
   },
@@ -690,6 +699,8 @@ export const crewHandlers: { [N in CrewCommand]: Handler<N> } = {
     if (a.gradeNeeded !== undefined) next.gradeNeeded = a.gradeNeeded
     // About when the day ends (ADR 0250): the office's own note for the rest check, so nobody on the call is told of a change.
     if (a.finishTime !== undefined) next.finishTime = a.finishTime
+    // The days that start at another time (ADR 0344): sent whole, in place of those before.
+    if (a.callTimes !== undefined) next.callTimes = a.callTimes
     // One end may have moved on another device, so check the call as it will be.
     if (next.start > next.end) throw new Refused({ code: 'invalid', message: `${next.role} on ${next.project} would end before it starts.` })
     // A call on a phase moves within the phase's days; the phase moves it further, taking its crew along (ADR 0159). A call
