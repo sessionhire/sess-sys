@@ -204,8 +204,9 @@ function openLink(url: string): boolean {
   if (link.origin !== location.origin) return false
   const own = /^\/f\/[A-Za-z0-9_-]+/.exec(link.pathname)
   if (own) {
+    // Their page once signed in is no link to offer again; it opens by itself.
     try {
-      localStorage.setItem(OWN_PAGE_KEY, own[0])
+      if (own[0] !== '/f/me') localStorage.setItem(OWN_PAGE_KEY, own[0])
     } catch {
       // Opened all the same; it just isn't offered next time.
     }
@@ -251,10 +252,16 @@ interface PushPlugin {
   createChannel(channel: { id: string; name: string; description: string; importance: 1 | 2 | 3 | 4 | 5; visibility?: -1 | 0 | 1 }): Promise<void>
 }
 const PHONE_KEY = 'sh.app.push'
-let pushPlugin: { plugin: PushPlugin; platform: 'ios' | 'android' } | undefined
+/** `live`: whether this copy of the app can draw a call on the Lock Screen (ADR 0346): Android's yes, or the token an iPhone's is started by. */
+interface Phone {
+  plugin: PushPlugin
+  platform: 'ios' | 'android'
+  live: () => Promise<string | undefined>
+}
+let pushPlugin: Phone | undefined
 let listening = false
 
-async function pushOf(): Promise<{ plugin: PushPlugin; platform: 'ios' | 'android' } | undefined> {
+async function pushOf(): Promise<Phone | undefined> {
   if (!inApp()) return undefined
   if (pushPlugin) return pushPlugin
   const { Capacitor, registerPlugin } = await import('@capacitor/core')
@@ -262,10 +269,15 @@ async function pushOf(): Promise<{ plugin: PushPlugin; platform: 'ios' | 'androi
   if ((platform !== 'ios' && platform !== 'android') || !Capacitor.isPluginAvailable('PushNotifications')) return undefined
   if (platform === 'android') {
     if (!Capacitor.isPluginAvailable('PhonePush')) return undefined
-    const { ready } = await registerPlugin<{ ready(): Promise<{ ready: boolean }> }>('PhonePush').ready()
+    const { ready, live } = await registerPlugin<{ ready(): Promise<{ ready: boolean; live?: boolean }> }>('PhonePush').ready()
     if (!ready) return undefined
+    return (pushPlugin = { plugin: registerPlugin<PushPlugin>('PushNotifications'), platform, live: () => Promise.resolve(live ? 'yes' : undefined) })
   }
-  return (pushPlugin = { plugin: registerPlugin<PushPlugin>('PushNotifications'), platform })
+  const live = async () => {
+    if (!Capacitor.isPluginAvailable('CallCard')) return undefined
+    return (await registerPlugin<{ ready(): Promise<{ live: string }> }>('CallCard').ready()).live || undefined
+  }
+  return (pushPlugin = { plugin: registerPlugin<PushPlugin>('PushNotifications'), platform, live })
 }
 
 /** Signed in, in the app: ask once, then say which phone this is. Quiet where it can't. */
@@ -273,7 +285,7 @@ export async function startPhoneNotifications() {
   try {
     const found = await pushOf()
     if (!found) return
-    const { plugin: push, platform } = found
+    const { plugin: push, platform, live } = found
     if (!listening) {
       listening = true
       await push.addListener('registration', ({ value }) => {
@@ -282,7 +294,10 @@ export async function startPhoneNotifications() {
         } catch {
           // Sent all the same; only signing out can't forget it.
         }
-        void fetch('/api/push/device', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ token: value, platform }) }).catch(() => undefined)
+        void live()
+          .catch(() => undefined)
+          .then((live) => fetch('/api/push/device', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ token: value, platform, live }) }))
+          .catch(() => undefined)
       })
       await push.addListener('pushNotificationActionPerformed', ({ notification }) => {
         const open = notification.data?.open

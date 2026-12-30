@@ -4,10 +4,12 @@
  * App Store Connect API with the key in the repository's secrets
  * (ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8).
  *
- *   node asc.mjs prepare <dir>   app ID (with push, ADR 0267), a fresh distribution certificate
- *                                from <dir>/dist.csr and an App Store
- *                                profile, written into <dir>
- *   node asc.mjs cleanup <dir>   deletes that profile and revokes that
+ *   node asc.mjs prepare <dir>   app IDs (the app's with push, ADR 0267, and the
+ *                                Lock Screen card's, ADR 0346), a fresh
+ *                                distribution certificate from <dir>/dist.csr
+ *                                and an App Store profile for each, written
+ *                                into <dir>
+ *   node asc.mjs cleanup <dir>   deletes those profiles and revokes that
  *                                certificate
  *
  * Each run makes its own certificate and revokes it at the end, so no
@@ -23,6 +25,8 @@ import { join } from 'node:path'
 
 const BUNDLE_ID = 'com.sessionhire.app'
 const APP_NAME = 'Session Hire'
+/** The card on the Lock Screen, a part of the app that Apple signs by itself (ADR 0346). It needs nothing turned on. */
+const CARD_ID = 'com.sessionhire.app.callcard'
 const API = 'https://api.appstoreconnect.apple.com/v1'
 
 const { ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8 } = process.env
@@ -68,14 +72,22 @@ function output(name, value) {
   console.log(`${name}=${value}`)
 }
 
+/** An app ID by its name, registered here the first time. */
+async function appId(identifier, name) {
+  // The filter also finds longer ones that begin the same.
+  const found = await api('GET', `/bundleIds?filter[identifier]=${identifier}&filter[platform]=IOS&limit=10`)
+  const bundle = found.data.find((b) => b.attributes.identifier === identifier)
+  if (bundle) {
+    console.log(`App ID ${identifier} is registered`)
+    return bundle
+  }
+  console.log(`Registering the app ID ${identifier}`)
+  return (await api('POST', '/bundleIds', { data: { type: 'bundleIds', attributes: { identifier, name, platform: 'IOS' } } })).data
+}
+
 async function prepare(dir) {
-  // The app ID: registered here the first time.
-  let found = await api('GET', `/bundleIds?filter[identifier]=${BUNDLE_ID}&filter[platform]=IOS&limit=10`)
-  let bundle = found.data.find((b) => b.attributes.identifier === BUNDLE_ID)
-  if (!bundle) {
-    console.log(`Registering the app ID ${BUNDLE_ID}`)
-    bundle = (await api('POST', '/bundleIds', { data: { type: 'bundleIds', attributes: { identifier: BUNDLE_ID, name: APP_NAME, platform: 'IOS' } } })).data
-  } else console.log(`App ID ${BUNDLE_ID} is registered`)
+  const bundle = await appId(BUNDLE_ID, APP_NAME)
+  const card = await appId(CARD_ID, `${APP_NAME} Lock Screen card`)
   output('team_id', bundle.attributes.seedId)
 
   // What the app ID may do, so the profile made below lets the app do it: be sent notifications (ADR 0267), and open
@@ -112,25 +124,32 @@ async function prepare(dir) {
   writeFileSync(join(dir, 'dist.cer'), Buffer.from(cert.attributes.certificateContent, 'base64'))
   console.log(`Made certificate ${cert.id}, ${cert.attributes.name}, until ${cert.attributes.expirationDate}`)
 
-  // An App Store profile for the app with that certificate.
-  const name = `Session Hire GitHub ${process.env.GITHUB_RUN_ID ?? Date.now()}`
-  const profile = (
-    await api('POST', '/profiles', {
-      data: {
-        type: 'profiles',
-        attributes: { name, profileType: 'IOS_APP_STORE' },
-        relationships: {
-          bundleId: { data: { type: 'bundleIds', id: bundle.id } },
-          certificates: { data: [{ type: 'certificates', id: cert.id }] },
+  // An App Store profile with that certificate for each part. Each one's id is written down as it's made, so that a run
+  // that stops part way still deletes it.
+  const ids = []
+  for (const [file, id, name] of [
+    ['app', bundle.id, `Session Hire GitHub ${process.env.GITHUB_RUN_ID ?? Date.now()}`],
+    ['card', card.id, `Session Hire card GitHub ${process.env.GITHUB_RUN_ID ?? Date.now()}`],
+  ]) {
+    const profile = (
+      await api('POST', '/profiles', {
+        data: {
+          type: 'profiles',
+          attributes: { name, profileType: 'IOS_APP_STORE' },
+          relationships: {
+            bundleId: { data: { type: 'bundleIds', id } },
+            certificates: { data: [{ type: 'certificates', id: cert.id }] },
+          },
         },
-      },
-    })
-  ).data
-  writeFileSync(join(dir, 'profile-id'), profile.id)
-  writeFileSync(join(dir, 'app.mobileprovision'), Buffer.from(profile.attributes.profileContent, 'base64'))
-  console.log(`Made profile "${name}" (${profile.attributes.uuid})`)
-  output('profile_name', name)
-  output('profile_uuid', profile.attributes.uuid)
+      })
+    ).data
+    ids.push(profile.id)
+    writeFileSync(join(dir, 'profile-id'), ids.join('\n'))
+    writeFileSync(join(dir, `${file}.mobileprovision`), Buffer.from(profile.attributes.profileContent, 'base64'))
+    console.log(`Made profile "${name}" (${profile.attributes.uuid})`)
+    output(`${file}_profile_name`, name)
+    output(`${file}_profile_uuid`, profile.attributes.uuid)
+  }
 }
 
 async function cleanup(dir) {
@@ -138,17 +157,19 @@ async function cleanup(dir) {
     ['profile-id', '/profiles/', 'profile'],
     ['cert-id', '/certificates/', 'certificate'],
   ]) {
-    let id
+    let ids
     try {
-      id = readFileSync(join(dir, file), 'utf8').trim()
+      ids = readFileSync(join(dir, file), 'utf8').split(/\s+/).filter(Boolean)
     } catch {
       continue
     }
-    try {
-      await api('DELETE', `${path}${id}`)
-      console.log(`Removed ${what} ${id}`)
-    } catch (e) {
-      console.log(`::warning::Couldn't remove ${what} ${id}: ${e.message}`)
+    for (const id of ids) {
+      try {
+        await api('DELETE', `${path}${id}`)
+        console.log(`Removed ${what} ${id}`)
+      } catch (e) {
+        console.log(`::warning::Couldn't remove ${what} ${id}: ${e.message}`)
+      }
     }
   }
 }

@@ -7,7 +7,8 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     var window: UIWindow?
 
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
-        // Override point for customization after application launch.
+        // The phone also starts the app, with no screen, when a call goes up on the Lock Screen (ADR 0346).
+        if #available(iOS 17.2, *) { CallCards.listen() }
         return true
     }
 

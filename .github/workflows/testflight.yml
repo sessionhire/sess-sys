@@ -50,13 +50,14 @@ jobs:
           mkdir -p "$SIGN_DIR"
           cd "$SIGN_DIR"
           /usr/bin/openssl req -new -newkey rsa:2048 -nodes -keyout dist.key -out dist.csr -subj "/CN=Session Hire GitHub/O=Session Hire/C=IE"
-      - name: App ID, certificate and profile
+      - name: App IDs, certificate and profiles
         id: asc
         run: node app/ios/scripts/asc.mjs prepare "$SIGN_DIR"
 
-      - name: Put the certificate and profile where Xcode looks
+      - name: Put the certificate and profiles where Xcode looks
         env:
-          PROFILE_UUID: ${{ steps.asc.outputs.profile_uuid }}
+          APP_UUID: ${{ steps.asc.outputs.app_profile_uuid }}
+          CARD_UUID: ${{ steps.asc.outputs.card_profile_uuid }}
         run: |
           cd "$SIGN_DIR"
           PASS=$(uuidgen)
@@ -73,7 +74,8 @@ jobs:
           security list-keychains -d user -s "$KEYCHAIN" $(security list-keychains -d user | tr -d '"')
           security find-identity -v -p codesigning "$KEYCHAIN"
           mkdir -p ~/Library/MobileDevice/"Provisioning Profiles"
-          cp app.mobileprovision ~/Library/MobileDevice/"Provisioning Profiles"/"$PROFILE_UUID".mobileprovision
+          cp app.mobileprovision ~/Library/MobileDevice/"Provisioning Profiles"/"$APP_UUID".mobileprovision
+          cp card.mobileprovision ~/Library/MobileDevice/"Provisioning Profiles"/"$CARD_UUID".mobileprovision
 
       # The version people see is the app's own (the changelog's top entry); the build number only goes up.
       - name: Version and build number
@@ -85,14 +87,14 @@ jobs:
           echo "build=$BUILD" >> "$GITHUB_OUTPUT"
           echo "Session Hire $VERSION ($BUILD)"
 
-      # Signed by hand in the app's own target only, so the plugins' frameworks are left to Xcode.
-      - name: Sign the app target with this run's profile
+      # Signed by hand in the app's own two parts only (the app, and its Lock Screen card), so the plugins' frameworks are left to Xcode.
+      - name: Sign the app and its card with this run's profiles
         env:
           TEAM_ID: ${{ steps.asc.outputs.team_id }}
-          PROFILE_NAME: ${{ steps.asc.outputs.profile_name }}
+          APP_PROFILE: ${{ steps.asc.outputs.app_profile_name }}
+          CARD_PROFILE: ${{ steps.asc.outputs.card_profile_name }}
         run: |
-          sed -i '' "s/CODE_SIGN_STYLE = Automatic;/CODE_SIGN_STYLE = Manual; DEVELOPMENT_TEAM = $TEAM_ID; CODE_SIGN_IDENTITY = \"Apple Distribution\"; PROVISIONING_PROFILE_SPECIFIER = \"$PROFILE_NAME\";/" app/ios/App/App.xcodeproj/project.pbxproj
-          grep -c "PROVISIONING_PROFILE_SPECIFIER" app/ios/App/App.xcodeproj/project.pbxproj
+          node app/ios/scripts/sign-project.mjs app/ios/App/App.xcodeproj/project.pbxproj "$TEAM_ID" "com.sessionhire.app=$APP_PROFILE" "com.sessionhire.app.callcard=$CARD_PROFILE"
 
       - name: Build the archive
         run: >-
@@ -106,7 +108,8 @@ jobs:
       - name: Make the .ipa
         env:
           TEAM_ID: ${{ steps.asc.outputs.team_id }}
-          PROFILE_NAME: ${{ steps.asc.outputs.profile_name }}
+          APP_PROFILE: ${{ steps.asc.outputs.app_profile_name }}
+          CARD_PROFILE: ${{ steps.asc.outputs.card_profile_name }}
         run: |
           cat > "$RUNNER_TEMP/ExportOptions.plist" <<EOF
           <?xml version="1.0" encoding="UTF-8"?>
@@ -117,7 +120,7 @@ jobs:
             <key>teamID</key><string>$TEAM_ID</string>
             <key>signingStyle</key><string>manual</string>
             <key>signingCertificate</key><string>Apple Distribution</string>
-            <key>provisioningProfiles</key><dict><key>com.sessionhire.app</key><string>$PROFILE_NAME</string></dict>
+            <key>provisioningProfiles</key><dict><key>com.sessionhire.app</key><string>$APP_PROFILE</string><key>com.sessionhire.app.callcard</key><string>$CARD_PROFILE</string></dict>
             <key>uploadSymbols</key><true/>
           </dict></plist>
           EOF
@@ -134,7 +137,7 @@ jobs:
             --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID" --output-format normal
           echo "Uploaded Session Hire ${{ steps.version.outputs.version }} (${{ steps.version.outputs.build }}). TestFlight shows it once Apple has processed it, usually 5 to 30 minutes." >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Revoke this run's certificate and profile
+      - name: Revoke this run's certificate and profiles
         if: always()
         run: |
           [ -n "$SIGN_DIR" ] || exit 0

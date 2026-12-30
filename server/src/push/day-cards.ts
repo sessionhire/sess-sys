@@ -1,7 +1,9 @@
 import {
+  DAY_CARD_SAMPLE,
   dayCard,
   dayCardDue,
   dayCardEnds,
+  dayCardFace,
   dayCardMoved,
   dayCardOffWords,
   dayCardWords,
@@ -14,17 +16,22 @@ import {
   STOPPED,
   type DayBooking,
   type DayCard,
+  type DayCardFace,
   type ProjectStatus,
 } from '@sh/shared'
 import type { Db, Queryable } from '../db.ts'
 import { signsInCrew } from '../office/store.ts'
-import { phonesOf } from './sender.ts'
+import { LiveCards } from './live-cards.ts'
+import { phonesOf, sendToPhones } from './sender.ts'
 import type { PushDevice, PushService } from './service.ts'
 
 /**
  * Today's job on the phone of everyone booked, freelancers too (ADR 0345): two hours before a call, when and where it
  * is and what's next, once for each day of a booking. If the office then moves the call or the place, one more says so;
  * if the job or their place on it goes, one says that. Nothing else, and nothing for an offer or a held day.
+ *
+ * A phone whose app can draw a live card (ADR 0346) is shown one instead, the same words at the same times (live-cards.ts):
+ * it also turns to when they got there and what's next without a sound, and is taken down once it's over.
  *
  * Only while the office has its own switch on (Admin › Connections), which is apart from the one for work given to
  * staff. Nothing is written down while it's off, or for someone with no phone to send to, so neither piles up.
@@ -41,6 +48,10 @@ export const CARD_SETTLE_MS = 45_000
 /** With nothing due sooner it looks again after this long: inside the days ahead that a look covers. */
 const LOOK_AGAIN_MS = 20 * 3_600_000
 const DAY_MS = 86_400_000
+/** A live card that says it's off stays this long. */
+const OFF_FOR_MS = 3_600_000
+/** And one sent as a test. */
+const TEST_FOR_MS = 10 * 60_000
 
 /** Whether the office has these on (ADR 0345); off unless said. */
 export async function sendsDayCards(q: Queryable): Promise<boolean> {
@@ -58,12 +69,12 @@ type CardDevice = PushDevice & { crew: boolean }
 export async function cardDevicesOf(q: Queryable, person: string): Promise<CardDevice[]> {
   const staff = (await phonesOf(q, person)).map((d) => ({ ...d, crew: false }))
   if (!(await signsInCrew(q))) return staff
-  const { rows } = await q.query<{ token: string; platform: PushDevice['platform']; web_keys: PushDevice['keys'] }>(
-    `SELECT d.token, d.platform, d.web_keys FROM push_devices d JOIN crew_sessions s ON s.id = d.crew_session JOIN people p ON p.id = s.person_id
+  const { rows } = await q.query<{ token: string; platform: PushDevice['platform']; web_keys: PushDevice['keys']; live: string | null }>(
+    `SELECT d.token, d.platform, d.web_keys, d.live FROM push_devices d JOIN crew_sessions s ON s.id = d.crew_session JOIN people p ON p.id = s.person_id
       WHERE s.person_id = $1 AND s.expires_at > now() AND p.kind = 'freelancer' AND NOT p.archived AND (lower(trim(p.email)) = s.email OR p.other_emails ? s.email)`,
     [person],
   )
-  return [...staff, ...rows.map((r) => ({ token: r.token, platform: r.platform, keys: r.web_keys, crew: true }))]
+  return [...staff, ...rows.map((r) => ({ token: r.token, platform: r.platform, keys: r.web_keys, live: r.live, crew: true }))]
 }
 
 type Row = {
@@ -81,10 +92,13 @@ type Row = {
   part: string
   role: string
   venue: string
+  lat: number | null
+  lng: number | null
+  finish_time: string | null
 }
 
 const BOOKINGS = `
-  SELECT o.id AS offer, o.person_id AS person, o.status, o.days, c.id AS call, c.status AS call_status, c.call_time, c.call_times, c.role,
+  SELECT o.id AS offer, o.person_id AS person, o.status, o.days, c.id AS call, c.status AS call_status, c.call_time, c.call_times, c.finish_time, c.role, v.lat, v.lng,
          c.project_id AS project, p.status AS project_status, coalesce(p.name, c.project) AS job, coalesce(ph.name, c.phase) AS part,
          coalesce(v.name, c.venue, '') AS venue
     FROM offers o JOIN crew_calls c ON c.id = o.call_id JOIN people w ON w.id = o.person_id
@@ -104,6 +118,8 @@ const bookingOn = (r: Row, day: string): DayBooking => ({
   part: r.part ?? '',
   role: r.role,
   venue: r.venue,
+  pin: r.lat === null || r.lng === null ? '' : `${Number(r.lat)},${Number(r.lng)}`,
+  finish: r.finish_time,
 })
 
 type Kept = { id: string; offer_id: string; person_id: string; day: string; card: DayCard }
@@ -122,6 +138,7 @@ export class DayCards {
   private wake: NodeJS.Timeout | undefined
   private readonly now: () => Date
   private readonly settleMs: number
+  private readonly live: LiveCards
   /** A change to a card seen but not told yet, and since when. A restart only starts the wait again. */
   private readonly settling = new Map<string, { what: string; since: number }>()
 
@@ -131,6 +148,7 @@ export class DayCards {
     private readonly options: DayCardsOptions = {},
   ) {
     this.now = options.now ?? (() => new Date())
+    this.live = new LiveCards(db, push)
     this.settleMs = options.settleMs ?? CARD_SETTLE_MS
   }
 
@@ -172,26 +190,38 @@ export class DayCards {
   }
 
   private async round() {
+    const now = this.now().getTime()
     if (!(await sendsDayCards(this.db))) {
       clearTimeout(this.wake)
+      // Turned off: nothing is left on anyone's Lock Screen that nothing would put right. A test runs its few minutes.
+      await this.db.query(`UPDATE live_cards SET until = $1 WHERE until > $1 AND card_id NOT LIKE 'test.%'`, [new Date(now).toISOString()])
+      const next = await this.live.takeDown(now)
+      if (next) this.wakeIn(next - now + 100)
       return
     }
-    const now = this.now().getTime()
     /** The moments something is next to be done. */
     const next: number[] = [now + LOOK_AGAIN_MS]
 
-    const { rows: up } = await this.db.query<Kept>(`SELECT id, offer_id, person_id, to_char(day, 'YYYY-MM-DD') AS day, card FROM day_cards WHERE state = 'up' ORDER BY id`)
+    const { rows: up } = await this.db.query<Kept>(
+      `SELECT id, offer_id, person_id, to_char(day, 'YYYY-MM-DD') AS day, card FROM day_cards WHERE state = 'up' ORDER BY id`,
+    )
     for (const kept of up) {
       const at = await this.follow(kept, now)
       if (at) next.push(at)
     }
 
+    const down = await this.live.takeDown(now)
+    if (down) next.push(down)
+
     // Every booking with a call from now to the day after tomorrow: a call just after midnight is due the evening before.
     const today = irishToday(new Date(now))
     const last = irishToday(new Date(now + 2 * DAY_MS))
     const { rows } = await this.db.query<Row & { dealt: string[] | null; here: string[] | null }>(
-      `${BOOKINGS.replace('SELECT', `SELECT (SELECT array_agg(k.id) FROM day_cards k WHERE k.offer_id = o.id) AS dealt,
-              (SELECT array_agg(t.id) FROM site_times t WHERE t.offer_id = o.id AND t.arrived IS NOT NULL) AS here,`)}
+      `${BOOKINGS.replace(
+        'SELECT',
+        `SELECT (SELECT array_agg(k.id) FROM day_cards k WHERE k.offer_id = o.id) AS dealt,
+              (SELECT array_agg(t.id) FROM site_times t WHERE t.offer_id = o.id AND t.arrived IS NOT NULL) AS here,`,
+      )}
         WHERE o.status = 'confirmed' AND c.status = 'open' AND NOT w.archived AND c.start_day <= $2 AND c.end_day >= $1 ORDER BY o.id`,
       [today, last],
     )
@@ -209,7 +239,10 @@ export class DayCards {
 
   /** Everything they're booked on from this day on, for what's next. */
   private async ahead(person: string, from: string): Promise<DayBooking[]> {
-    const { rows } = await this.db.query<Row>(`${BOOKINGS} WHERE o.person_id = $1 AND o.status = 'confirmed' AND c.status = 'open' AND c.end_day >= $2`, [person, from])
+    const { rows } = await this.db.query<Row>(`${BOOKINGS} WHERE o.person_id = $1 AND o.status = 'confirmed' AND c.status = 'open' AND c.end_day >= $2`, [
+      person,
+      from,
+    ])
     return rows.filter(booked).flatMap((r) => r.days.filter((d) => d >= from).map((d) => bookingOn(r, d)))
   }
 
@@ -223,7 +256,14 @@ export class DayCards {
       `INSERT INTO day_cards (id, offer_id, person_id, day, state, card) VALUES ($1, $2, $3, $4, 'up', $5) ON CONFLICT (id) DO NOTHING RETURNING id`,
       [id, b.offerId, person, b.day, JSON.stringify(card)],
     )
-    if (claimed.rows.length) await this.tell(id, devices, dayCardWords(card), dayCardEnds(b.day, b.time, null), await this.openOf(b.offerId))
+    if (claimed.rows.length)
+      await this.tell(id, devices, {
+        live: 'start',
+        face: dayCardFace(card),
+        words: dayCardWords(card),
+        until: dayCardEnds(b.day, b.time, null),
+        to: await this.openOf(b.offerId),
+      })
     return true
   }
 
@@ -237,6 +277,7 @@ export class DayCards {
     const over = async () => {
       this.settling.delete(kept.id)
       await this.db.query(`UPDATE day_cards SET state = 'over', changed_at = now() WHERE id = $1 AND state = 'up'`, [kept.id])
+      await this.live.over(kept.id, now)
       return undefined
     }
     // Combined with another booking or erased, or their own Can't make it, which they gave: nothing to tell them.
@@ -253,12 +294,22 @@ export class DayCards {
       const why = (r.project_status ? STOPPED.includes(r.project_status) : r.call_status !== 'open') ? 'job' : 'booking'
       const ready = this.settled(kept.id, `off ${why}`, now)
       if (ready > now) return ready
-      const { rows: mine } = await this.db.query(`UPDATE day_cards SET state = 'off', changed_at = now() WHERE id = $1 AND state = 'up' RETURNING id`, [kept.id])
-      if (mine.length) await this.tell(kept.id, await cardDevicesOf(this.db, kept.person_id), dayCardOffWords(kept.card, why), dayCardEnds(kept.day, kept.card.call, null))
+      const { rows: mine } = await this.db.query(`UPDATE day_cards SET state = 'off', changed_at = now() WHERE id = $1 AND state = 'up' RETURNING id`, [
+        kept.id,
+      ])
+      const until = dayCardEnds(kept.day, kept.card.call, null)
+      if (mine.length)
+        await this.tell(kept.id, await cardDevicesOf(this.db, kept.person_id), {
+          live: 'change',
+          face: dayCardFace(kept.card, { off: why }),
+          words: dayCardOffWords(kept.card, why),
+          until,
+          liveUntil: Math.min(until, now + OFF_FOR_MS),
+        })
       return undefined
     }
 
-    const card = dayCard({ ...b, time }, await this.ahead(kept.person_id, kept.day), now)
+    const card = dayCard({ ...b, time }, await this.ahead(kept.person_id, kept.day), now, r.arrived)
     const said = JSON.stringify(card)
     const again = dayCardEnds(kept.day, time, r.arrived)
     if (said === JSON.stringify(sameOrder(kept.card))) {
@@ -267,9 +318,19 @@ export class DayCards {
     }
     const ready = this.settled(kept.id, said, now)
     if (ready > now) return Math.min(ready, again)
-    const { rows: mine } = await this.db.query(`UPDATE day_cards SET card = $2, changed_at = now() WHERE id = $1 AND state = 'up' AND card = $3::jsonb RETURNING id`, [kept.id, said, JSON.stringify(kept.card)])
-    // Already there: when and where are behind them.
-    if (mine.length && !r.arrived && dayCardMoved(kept.card, card)) await this.tell(kept.id, await cardDevicesOf(this.db, kept.person_id), dayCardWords(card, kept.card), again, await this.openOf(kept.offer_id))
+    const { rows: mine } = await this.db.query(
+      `UPDATE day_cards SET card = $2, changed_at = now() WHERE id = $1 AND state = 'up' AND card = $3::jsonb RETURNING id`,
+      [kept.id, said, JSON.stringify(kept.card)],
+    )
+    if (mine.length)
+      await this.tell(kept.id, await cardDevicesOf(this.db, kept.person_id), {
+        live: 'change',
+        face: dayCardFace(card, { was: kept.card }),
+        // Already there: when and where are behind them.
+        ...(!r.arrived && dayCardMoved(kept.card, card) ? { words: dayCardWords(card, kept.card) } : {}),
+        until: again,
+        to: await this.openOf(kept.offer_id),
+      })
     return again
   }
 
@@ -284,24 +345,119 @@ export class DayCards {
 
   /** Where tapping it goes: their call sheet on their own page, or the job in the staff app. */
   private async openOf(offer: string): Promise<{ call: string; project: string | null }> {
-    const { rows } = await this.db.query<{ call: string; project: string | null }>('SELECT c.id AS call, c.project_id AS project FROM offers o JOIN crew_calls c ON c.id = o.call_id WHERE o.id = $1', [offer])
+    const { rows } = await this.db.query<{ call: string; project: string | null }>(
+      'SELECT c.id AS call, c.project_id AS project FROM offers o JOIN crew_calls c ON c.id = o.call_id WHERE o.id = $1',
+      [offer],
+    )
     return rows[0]!
   }
 
-  /** Sent to each of their phones and browsers, one the service says is gone forgotten, and how it went kept with the card. */
-  private async tell(id: string, devices: readonly CardDevice[], words: { title: string; body: string }, until: number, to?: { call: string; project: string | null }) {
+  /**
+   * To each of their phones and browsers: on the live card where there's one, or else as an ordinary notification when
+   * there are words to say. One the service says is gone is forgotten, and how it went is kept with the card.
+   */
+  private async tell(id: string, devices: readonly CardDevice[], what: Telling) {
     let sent = 0
     let problem: string | undefined
+    const at = irishClock(this.now())
     for (const d of devices) {
-      const open = d.crew ? (to ? `/f/me/sheet/${encodeURIComponent(to.call)}` : '/f/me') : to?.project ? `#jobs/${to.project}` : '#home'
-      const r = await this.push.send(d, { ...words, open, group: `day-${id}`, channel: 'calls', until })
+      const open = d.crew ? (what.to ? `/f/me/sheet/${encodeURIComponent(what.to.call)}` : '/f/me') : what.to?.project ? `#jobs/${what.to.project}` : '#home'
+      const shown = { id, face: what.face, open, until: what.liveUntil ?? what.until, at, ...(what.words ? { alert: what.words } : {}) }
+      if (await this.live[what.live](d, shown)) {
+        sent++
+        continue
+      }
+      if (!what.words) continue
+      const r = await this.push.send(d, { ...what.words, open, group: `day-${id}`, channel: 'calls', until: what.until })
       if (r.ok) sent++
       else problem = r.problem
       if (r.gone) await this.db.query('DELETE FROM push_devices WHERE token = $1', [d.token])
     }
-    await this.db.query('UPDATE day_cards SET phones = $2, problem = $3 WHERE id = $1', [id, sent, sent ? null : (problem ?? 'No phone or browser to send it to')])
+    if (what.words)
+      await this.db.query('UPDATE day_cards SET phones = $2, problem = $3 WHERE id = $1', [
+        id,
+        sent,
+        sent ? null : (problem ?? 'No phone or browser to send it to'),
+      ])
+  }
+
+  /**
+   * An iPhone's own token for a card it has just put up (ADR 0346). Anything that changed before it came is put on the card
+   * now. False for a card that's over: the app takes it down.
+   */
+  async handedBack(key: string, liveToken: string): Promise<boolean> {
+    const found = await this.live.handedBack(key, liveToken)
+    if (!found) return false
+    const { rows } = await this.db.query<Kept & { arrived: string | null; state: string }>(
+      `SELECT k.id, k.offer_id, k.person_id, to_char(k.day, 'YYYY-MM-DD') AS day, k.card, k.state, (SELECT t.arrived FROM site_times t WHERE t.id = k.id) AS arrived FROM day_cards k WHERE k.id = $1 AND k.state = 'up' AND k.changed_at > k.sent_at`,
+      [found.card],
+    )
+    const kept = rows[0]
+    const device = kept && (await cardDevicesOf(this.db, kept.person_id)).find((d) => d.token === found.token)
+    if (kept && device)
+      await this.tell(kept.id, [device], {
+        live: 'change',
+        face: dayCardFace(kept.card),
+        until: dayCardEnds(kept.day, kept.card.call, kept.card.here),
+        to: await this.openOf(kept.offer_id),
+      })
+    return true
+  }
+
+  /** "Send me a test": to these phones alone, as a call would come, live where it can be, gone in ten minutes. */
+  async tryOut(devices: readonly PushDevice[]): Promise<{ sent: number; problem?: string }> {
+    const now = this.now()
+    const id = `test.${now.getTime()}`
+    const rest: PushDevice[] = []
+    let live = 0
+    for (const d of devices) {
+      if (
+        await this.live.start(d, {
+          id,
+          face: dayCardFace(DAY_CARD_SAMPLE),
+          open: '#notifications',
+          until: now.getTime() + TEST_FOR_MS,
+          at: irishClock(now),
+          alert: dayCardWords(DAY_CARD_SAMPLE),
+        })
+      )
+        live++
+      else rest.push(d)
+    }
+    const { sent, problem } = await sendToPhones(this.db, this.push, rest, {
+      ...dayCardWords(DAY_CARD_SAMPLE),
+      open: '#notifications',
+      group: 'test',
+      channel: 'calls',
+    })
+    // So that it's taken down again.
+    if (live) void this.kick()
+    return { sent: sent + live, ...(sent + live === 0 && problem ? { problem } : {}) }
   }
 }
 
+/** What to tell someone's phones about a card. */
+interface Telling {
+  live: 'start' | 'change'
+  face: DayCardFace
+  /** Without words there's no news in it: a live card is put right quietly, and nothing else is sent. */
+  words?: { title: string; body: string }
+  until: number
+  /** When a live card is over, where that's sooner. */
+  liveUntil?: number
+  to?: { call: string; project: string | null }
+}
+
+const irishClock = (at: Date) => at.toLocaleTimeString('en-IE', { timeZone: 'Europe/Dublin', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+
 /** The database gives a card's parts back in its own order. */
-const sameOrder = (c: DayCard): DayCard => ({ job: c.job, part: c.part, call: c.call, venue: c.venue, next: c.next })
+const sameOrder = (c: DayCard): DayCard => ({
+  job: c.job,
+  part: c.part,
+  call: c.call,
+  venue: c.venue,
+  next: c.next,
+  ...(c.pin ? { pin: c.pin } : {}),
+  ...(c.here ? { here: c.here } : {}),
+  ...(c.finish ? { finish: c.finish } : {}),
+})

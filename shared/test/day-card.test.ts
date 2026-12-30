@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bookingAfter, dayCard, dayCardDue, dayCardEnds, dayCardMoved, dayCardOffWords, dayCardWords, irishMoment, nextLine, type DayBooking } from '../src/index.ts'
+import { bookingAfter, dayCard, dayCardDue, dayCardEnds, dayCardFace, dayCardMoved, dayCardOffWords, dayCardText, dayCardWords, irishMoment, nextLine, type DayBooking } from '../src/index.ts'
 
 /** Today's job on a phone (ADR 0345): when it's due and over, and what it says. */
 
@@ -66,5 +66,17 @@ describe("a day's card", () => {
     expect(dayCardMoved(was, { ...was, next: 'Next: Thu' })).toBe(false)
     expect(dayCardOffWords(was, 'job').title).toBe('Not going ahead · Harbour Lights')
     expect(dayCardOffWords(was, 'booking').body).toContain('taken off your bookings')
+  })
+
+  it('turns a live card from the call, to being there, to being off', () => {
+    const was = dayCard(b({ pin: '53.3,-6.2', finish: '18:00' }), [], 0)
+    expect(dayCardFace(was)).toMatchObject({ state: 'call', head: 'Call 07:30', short: '07:30', was: '', venue: 'RDS Main Hall', note: '', to: '53.3,-6.2' })
+    expect(dayCardText(dayCardFace({ ...was, call: '09:00' }, { was }))).toEqual({ title: 'Call 09:00 (was 07:30) · Harbour Lights', body: 'Load in · Audio tech\nRDS Main Hall' })
+    expect(dayCardFace({ ...was, venue: 'Hall 4' }, { was }).venue).toBe('Now at Hall 4')
+    const there = dayCard(b({ pin: '53.3,-6.2', finish: '18:00' }), [], 0, '07:20')
+    // There now: when and where are behind them.
+    expect(dayCardText(dayCardFace(there))).toEqual({ title: 'On site since 07:20 · Harbour Lights', body: 'Load in · Audio tech\nFinish about 18:00' })
+    expect(dayCardFace(there).to).toBe('')
+    expect(dayCardFace(was, { off: 'booking' })).toMatchObject({ state: 'off', head: "You're off this job", to: '' })
   })
 })

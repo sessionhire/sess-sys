@@ -2,7 +2,7 @@ import { addDays, DAY_CARD_LEAD_MS, irishMoment, irishToday, siteTimeId } from '
 import { describe, expect, it } from 'vitest'
 import { COOKIE, sha } from '../src/crew/sign-in-sessions.ts'
 import { CARD_SETTLE_MS } from '../src/push/day-cards.ts'
-import type { Channel, PushMessage, PushResult } from '../src/push/service.ts'
+import type { Channel, LiveCard, LiveCardShown, PushMessage, PushResult } from '../src/push/service.ts'
 import { ANDROID, IPHONE, server, staff, WINDOWS } from './people.ts'
 
 /**
@@ -19,6 +19,14 @@ class FakePhones implements Channel {
     this.sent.push({ token, message })
     return { ok: true }
   }
+  /** Live cards (ADR 0346), by the token each went to. */
+  cards: { token: string; card: LiveCard }[] = []
+  async live(token: string, card: LiveCard): Promise<PushResult> {
+    if (this.gone.has(token)) return { ok: false, gone: true, problem: 'Apple said 410 (Unregistered)' }
+    this.cards.push({ token, card })
+    return { ok: true }
+  }
+  takeCards = () => this.cards.splice(0)
   take = () => this.sent.splice(0).map((s) => s.message)
 }
 
@@ -42,14 +50,34 @@ async function setUp({ on = true } = {}) {
   await ok('project.create', { id: 'j1', name: 'Harbour Lights', clientId: null, venueId: 'rds', status: 'confirmed', notes: '' })
   await ok('phase.add', { id: 'in', projectId: 'j1', name: 'Load in', start: today, end: thu, venueId: null, notes: '' })
   const call = (id: string, over: object = {}) =>
-    ok('call.create', { id, projectId: 'j1', phaseId: 'in', project: 'Harbour Lights', phase: 'Load in', venue: '', role: 'Audio tech', start: today, end: thu, callTime: '07:30', callTimes: { [thu]: '14:00' }, needed: 1, dayRateCents: 25000, details: '', replyBy: null, ...over })
+    ok('call.create', {
+      id,
+      projectId: 'j1',
+      phaseId: 'in',
+      project: 'Harbour Lights',
+      phase: 'Load in',
+      venue: '',
+      role: 'Audio tech',
+      start: today,
+      end: thu,
+      callTime: '07:30',
+      callTimes: { [thu]: '14:00' },
+      needed: 1,
+      dayRateCents: 25000,
+      details: '',
+      replyBy: null,
+      ...over,
+    })
   await call('c1')
   /** Booked straight into the table: how someone comes to be booked is tested elsewhere. */
   const book = (id: string, callId: string, days: string[], status = 'confirmed', personId = 'ciara') =>
     db.query(`INSERT INTO offers (id, call_id, person_id, status, days) VALUES ($1, $2, $3, $4, $5)`, [id, callId, personId, status, JSON.stringify(days)])
-  await db.query(`INSERT INTO crew_sessions (id, person_id, email, expires_at) VALUES ($1, 'ciara', 'ciara@example.ie', now() + interval '1 day')`, [sha(CIARA)])
+  await db.query(`INSERT INTO crew_sessions (id, person_id, email, expires_at) VALUES ($1, 'ciara', 'ciara@example.ie', now() + interval '1 day')`, [
+    sha(CIARA),
+  ])
   const cookies = { [COOKIE]: CIARA }
-  const register = (token = HERS) => app.inject({ method: 'POST', url: '/f/me/phone', headers: { 'user-agent': ANDROID }, payload: { token, platform: 'ios' }, cookies })
+  const register = (token = HERS, live?: string) =>
+    app.inject({ method: 'POST', url: '/f/me/phone', headers: { 'user-agent': ANDROID }, payload: { token, platform: 'ios', live }, cookies })
   const look = async (ms?: number) => {
     if (ms !== undefined) clock.at = ms
     await app.dayCards.kick()
@@ -95,7 +123,16 @@ describe('a call on the phone of whoever is booked', () => {
   it('goes to staff in the app, opening the job, whatever the switch for work given to them says', async () => {
     const { app, db, phones, ok, book, look } = await setUp()
     const aoife = await staff(app, db, 'Aoife Byrne', IPHONE, 'phone-a1b2c3')
-    await ok('person.upsert', { id: 'aoife', name: 'Aoife Byrne', kind: 'staff', email: 'aoife@sessionhire.com', phone: null, skills: [], dayRateCents: null, notes: '' })
+    await ok('person.upsert', {
+      id: 'aoife',
+      name: 'Aoife Byrne',
+      kind: 'staff',
+      email: 'aoife@sessionhire.com',
+      phone: null,
+      skills: [],
+      dayRateCents: null,
+      notes: '',
+    })
     await app.inject({ method: 'POST', url: '/api/push/device', payload: { token: STAFFS }, cookies: aoife.cookies })
     await book('o2', 'c1', [today], 'confirmed', 'aoife')
     await look(DUE)
@@ -199,7 +236,17 @@ describe('a call on the phone of whoever is booked', () => {
     expect((await app.inject({ method: 'POST', url: `/f/${link}/phone`, payload: { token: HERS, platform: 'ios' } })).statusCode).toBe(404)
     expect((await app.inject({ url: `/f/${link}` })).body).not.toContain('id="call-here"')
     // From another site's page.
-    expect((await app.inject({ method: 'POST', url: '/f/me/phone', headers: { origin: 'https://elsewhere.example' }, payload: { token: HERS, platform: 'ios' }, cookies })).statusCode).toBe(404)
+    expect(
+      (
+        await app.inject({
+          method: 'POST',
+          url: '/f/me/phone',
+          headers: { origin: 'https://elsewhere.example' },
+          payload: { token: HERS, platform: 'ios' },
+          cookies,
+        })
+      ).statusCode,
+    ).toBe(404)
     expect((await app.inject({ url: '/f/me', cookies })).body).toContain('id="call-here"')
 
     await register()
@@ -225,5 +272,153 @@ describe('a call on the phone of whoever is booked', () => {
     await app.inject({ method: 'POST', url: '/api/push/device', payload: { token: STAFFS }, cookies: colly.cookies })
     expect((await app.inject({ method: 'POST', url: '/api/push/test', payload: { what: 'call' }, cookies: colly.cookies })).json()).toEqual({ sent: 1 })
     expect(phones.sent).toMatchObject([{ token: STAFFS, message: { title: 'Call 07:30 · Test job' } }])
+  })
+})
+
+const STARTS = 'd4'.repeat(32)
+const CHANGES = 'e5'.repeat(40)
+describe('the live card on a phone that can draw one', () => {
+  async function up() {
+    const all = await setUp()
+    const { app, db, book, register, look, phones } = all
+    await db.query(`UPDATE venues SET lat = 53.3283, lng = -6.2297 WHERE id = 'rds'`)
+    await db.query(`UPDATE crew_calls SET finish_time = '18:00' WHERE id = 'c1'`)
+    await book('o1', 'c1', [today, thu])
+    await register(HERS, STARTS)
+    await look(DUE)
+    const [first] = phones.takeCards()
+    const key = (first!.card as LiveCardShown).key!
+    /** As the app does, woken by the card going up. */
+    const handBack = (body: object = { key, token: CHANGES }) => app.inject({ method: 'POST', url: '/api/push/card', payload: body })
+    return { ...all, first: first!, key, handBack }
+  }
+
+  it('goes up in place of the notification, with Directions, and turns quietly to when they got there', async () => {
+    const { db, phones, first, handBack, look, settle, kept } = await up()
+    expect(phones.take()).toEqual([])
+    expect(first).toMatchObject({
+      token: STARTS,
+      card: {
+        event: 'start',
+        id: siteTimeId('o1', today),
+        open: '/f/me/sheet/c1',
+        until: irishMoment(today, '09:30'),
+        at: '05:30',
+        alert: { title: 'Call 07:30 · Harbour Lights' },
+        face: {
+          state: 'call',
+          head: 'Call 07:30',
+          short: '07:30',
+          was: '',
+          job: 'Harbour Lights',
+          part: 'Load in · Audio tech',
+          venue: 'RDS Main Hall',
+          note: '',
+          to: '53.3283,-6.2297',
+        },
+      },
+    })
+    expect(await kept()).toMatchObject([{ state: 'up', phones: 1 }])
+    expect((await handBack()).statusCode).toBe(200)
+    expect(phones.takeCards()).toEqual([])
+
+    await db.query(`INSERT INTO site_times (id, offer_id, day, arrived) VALUES ($1, 'o1', $2, '07:20')`, [siteTimeId('o1', today), today])
+    await settle()
+    const [there] = phones.takeCards()
+    expect(there).toMatchObject({
+      token: CHANGES,
+      card: { event: 'update', until: irishMoment(today, '08:20'), face: { state: 'here', head: 'On site since 07:20', note: 'Finish about 18:00', to: '' } },
+    })
+    expect((there!.card as LiveCardShown).alert).toBeUndefined()
+    expect(phones.take()).toEqual([])
+    // An hour after they got there.
+    await look(irishMoment(today, '08:20'))
+    expect(phones.takeCards()).toEqual([{ token: CHANGES, card: { event: 'end', id: siteTimeId('o1', today) } }])
+    expect((await db.query('SELECT 1 FROM live_cards')).rows).toEqual([])
+    expect((await handBack()).statusCode).toBe(404)
+  })
+
+  it('says a new time on the card with one buzz, and by a notification once it has been swiped away', async () => {
+    const { db, phones, handBack, settle } = await up()
+    // Moved before the phone had said what to change it by: the notification says it, and the card is put right as it does.
+    await db.query(`UPDATE crew_calls SET call_time = '08:00' WHERE id = 'c1'`)
+    await settle()
+    expect(phones.takeCards()).toEqual([])
+    expect(phones.take()).toMatchObject([{ title: 'Call 08:00 (was 07:30) · Harbour Lights' }])
+    await handBack()
+    expect(phones.takeCards()).toMatchObject([{ token: CHANGES, card: { event: 'update', face: { head: 'Call 08:00' } } }])
+
+    await db.query(`UPDATE crew_calls SET call_time = '09:00' WHERE id = 'c1'`)
+    await settle()
+    expect(phones.takeCards()).toMatchObject([
+      {
+        token: CHANGES,
+        card: { alert: { title: 'Call 09:00 (was 08:00) · Harbour Lights' }, until: irishMoment(today, '11:00'), face: { head: 'Call 09:00', was: '08:00' } },
+      },
+    ])
+    expect(phones.take()).toEqual([])
+
+    phones.gone.add(CHANGES)
+    await db.query(`UPDATE crew_calls SET call_time = '10:00' WHERE id = 'c1'`)
+    await settle()
+    expect(phones.takeCards()).toEqual([])
+    expect(phones.take()).toMatchObject([{ title: 'Call 10:00 (was 09:00) · Harbour Lights' }])
+    // Only what's next: nothing is put back on their Lock Screen.
+    await db.query(`UPDATE crew_calls SET call_times = NULL WHERE id = 'c1'`)
+    await settle()
+    expect([...phones.takeCards(), ...phones.take()]).toEqual([])
+  })
+
+  it("says it's off, then goes an hour later", async () => {
+    const { db, clock, phones, handBack, look, settle } = await up()
+    await handBack()
+    await db.query(`UPDATE projects SET status = 'cancelled' WHERE id = 'j1'`)
+    await settle()
+    expect(phones.takeCards()).toMatchObject([
+      { card: { event: 'update', alert: { title: 'Not going ahead · Harbour Lights' }, face: { state: 'off', head: 'Not going ahead', to: '' } } },
+    ])
+    await look(clock.at + 3_600_000)
+    expect(phones.takeCards()).toMatchObject([{ card: { event: 'end' } }])
+  })
+
+  it('goes with the sign-in, and with the switch', async () => {
+    const { app, phones, cookies, handBack, look } = await up()
+    await handBack()
+    await app.inject({ method: 'POST', url: '/signin/out', cookies })
+    await look()
+    expect(phones.takeCards()).toMatchObject([{ card: { event: 'end' } }])
+
+    const other = await up()
+    await other.handBack()
+    await other.ok('push.dayCards', { on: false })
+    await other.look()
+    expect(other.phones.takeCards()).toMatchObject([{ card: { event: 'end' } }])
+  })
+
+  it('falls back to the notification where the phone will not start one, and takes a key only from the card itself', async () => {
+    const { app, db, phones, book, register, look } = await setUp()
+    await book('o1', 'c1', [today])
+    await register(HERS, STARTS)
+    phones.gone.add(STARTS)
+    await look(DUE)
+    expect(phones.take()).toMatchObject([{ title: 'Call 07:30 · Harbour Lights' }])
+    expect((await db.query<{ live: string | null }>('SELECT live FROM push_devices')).rows).toEqual([{ live: null }])
+    const post = (payload: object) => app.inject({ method: 'POST', url: '/api/push/card', payload })
+    expect((await post({ key: 'x'.repeat(32), token: CHANGES })).statusCode).toBe(404)
+    expect((await post({ key: 'short', token: CHANGES })).statusCode).toBe(400)
+    expect((await post({ key: 'x'.repeat(32), token: 'not hex' })).statusCode).toBe(400)
+  })
+
+  it('tests on the phone of whoever presses it, live, gone in ten minutes', async () => {
+    const { app, phones, clock, colly, look } = await setUp({ on: false })
+    await app.inject({ method: 'POST', url: '/api/push/device', payload: { token: STAFFS, live: STARTS }, cookies: colly.cookies })
+    expect((await app.inject({ method: 'POST', url: '/api/push/test', payload: { what: 'call' }, cookies: colly.cookies })).json()).toEqual({ sent: 1 })
+    expect(phones.take()).toEqual([])
+    const card = phones.takeCards()[0]!.card as LiveCardShown
+    await app.inject({ method: 'POST', url: '/api/push/card', payload: { key: card.key, token: CHANGES } })
+    await look()
+    expect(phones.takeCards()).toEqual([])
+    await look(clock.at + 10 * 60_000)
+    expect(phones.takeCards()).toMatchObject([{ card: { event: 'end' } }])
   })
 })

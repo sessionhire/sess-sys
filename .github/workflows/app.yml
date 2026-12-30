@@ -104,7 +104,23 @@ jobs:
           app="$RUNNER_TEMP/phone/Build/Products/Debug-iphoneos/App.app/App"
           otool -l "$app" | grep -B2 'RoomPlan.framework' | tee "$RUNNER_TEMP/linked"
           grep -q LC_LOAD_WEAK_DYLIB "$RUNNER_TEMP/linked"
+          # Live Activities (ADR 0346) are newer than the oldest iPhone too.
+          ! otool -l "$app" | grep -B2 'ActivityKit.framework' | grep -w LC_LOAD_DYLIB
         working-directory: app/ios/App
+      # The card on the Lock Screen (ADR 0346) goes up only by a message from Apple, so no simulator here shows it. Its view is
+      # drawn on this Mac instead, as it would be before the call, after a change, on site, called off, and out of date.
+      - name: Picture of the Lock Screen's card
+        run: |
+          xcrun swiftc -parse-as-library app/ios/App/CallCard/CallCardView.swift app/ios/scripts/card-picture.swift -o "$RUNNER_TEMP/card-picture"
+          "$RUNNER_TEMP/card-picture" "$RUNNER_TEMP/lock-screen-card.png"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lock-screen-card
+          path: ${{ runner.temp }}/lock-screen-card.png
+          retention-days: 14
+      # The card is a part of its own inside the app, or no iPhone would find it.
+      - name: The card is in the app
+        run: test -x "$RUNNER_TEMP/phone/Build/Products/Debug-iphoneos/App.app/PlugIns/CallCard.appex/CallCard"
       # Built with Xcode 27, some calls to the web view make the app need a library that only iOS 26 and later have, and it
       # then closes at once on an older iPhone. Nothing in the app may need it.
       - name: Still opens on an older iPhone

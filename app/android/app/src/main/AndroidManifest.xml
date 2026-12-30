@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <application
         android:allowBackup="false"
@@ -56,6 +57,19 @@
             android:name="com.google.firebase.messaging.default_notification_channel_id"
             android:value="jobs" />
 
+        <!-- What Firebase brings goes to the app's own service first, which draws a call for the Lock Screen (ADR 0346) and
+             hands the notifications plugin everything else. Only one service may hear Firebase, so the plugin's is taken out. -->
+        <service
+            android:name="com.capacitorjs.plugins.pushnotifications.MessagingService"
+            tools:node="remove" />
+        <service
+            android:name=".CallMessagingService"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"
@@ -77,4 +91,6 @@
     <!-- Printing labels on the printers on the warehouse Wi-Fi (PtouchPlugin, ADR 0277): finding which of the phone's
          networks is the Wi-Fi, so the link to a printer goes that way even when that Wi-Fi has no internet. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- A call kept at the top of the Lock Screen on Android 16 (CallCards, ADR 0346). The person can turn it off for the app. -->
+    <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
 </manifest>

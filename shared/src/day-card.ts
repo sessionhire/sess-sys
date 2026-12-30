@@ -26,6 +26,10 @@ export interface DayBooking {
   part: string
   role: string
   venue: string
+  /** Where on the map, "53.3467,-6.2283"; empty where nobody has set the venue's pin. */
+  pin?: string
+  /** The office's rough finish time, if it gave one. */
+  finish?: string | null
 }
 
 /** What a card says. Kept with it once sent, so a change can say what it was. */
@@ -37,9 +41,22 @@ export interface DayCard {
   venue: string
   /** "Next: Thu, call 14:00, same place"; empty with nothing after it. */
   next: string
+  /** The venue's pin, for Directions on a live card; empty without one. */
+  pin?: string
+  /** When they said they were there, and then when it's likely to be over: a live card turns to these. */
+  here?: string
+  finish?: string
 }
 
-const CLOCK = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Dublin', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+const CLOCK = new Intl.DateTimeFormat('sv-SE', {
+  timeZone: 'Europe/Dublin',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+})
 
 /** The moment it's this time on this day in Ireland. In the hour the clocks skip in spring, the same distance past the hour before. */
 export function irishMoment(day: string, time: string): number {
@@ -62,9 +79,7 @@ const order = (b: Pick<DayBooking, 'day' | 'time'>) => `${b.day} ${b.time ?? '99
 
 /** Their booking after this one, today or another day: one with no time yet comes last on its day. */
 export function bookingAfter<B extends DayBooking>(after: Pick<DayBooking, 'offerId' | 'day' | 'time'>, all: readonly B[]): B | undefined {
-  return all
-    .filter((b) => !(b.offerId === after.offerId && b.day === after.day) && order(b) > order(after))
-    .sort((a, b) => (order(a) < order(b) ? -1 : 1))[0]
+  return all.filter((b) => !(b.offerId === after.offerId && b.day === after.day) && order(b) > order(after)).sort((a, b) => (order(a) < order(b) ? -1 : 1))[0]
 }
 
 /** "Next: Thu, call 14:00, same place", as seen on `today`: the day by its name inside a week, with its date past that. */
@@ -77,13 +92,18 @@ export function nextLine(from: Pick<DayBooking, 'venue'>, next: DayBooking | und
 }
 
 /** The card for a day of a booking whose call time is known, with what they're on after it. */
-export function dayCard(b: DayBooking & { time: string }, all: readonly DayBooking[], now: number): DayCard {
+export function dayCard(b: DayBooking & { time: string }, all: readonly DayBooking[], now: number, arrived?: string | null): DayCard {
   return {
     job: b.job.trim() || 'Your job',
-    part: [b.part, b.role].map((s) => s.trim()).filter(Boolean).join(' · '),
+    part: [b.part, b.role]
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .join(' · '),
     call: b.time,
     venue: b.venue.trim(),
     next: nextLine(b, bookingAfter(b, all), irishToday(new Date(now))),
+    ...(b.pin ? { pin: b.pin } : {}),
+    ...(arrived ? { here: arrived, ...(b.finish ? { finish: b.finish } : {}) } : {}),
   }
 }
 
@@ -107,5 +127,86 @@ export function dayCardOffWords(card: DayCard, why: 'job' | 'booking'): { title:
     : { title: `You're off ${card.job}`, body: `The ${card.call} call has been taken off your bookings. Ring the office if you didn't expect it.` }
 }
 
+/**
+ * The live card's words (ADR 0346), worked out here so the iPhone and Android apps only draw them and a change to the
+ * wording needs no new app. The iPhone app's CallCardAttributes.swift and Android's CallCards.java read these by name:
+ * one may be added, but never renamed or dropped while an app that asks for it is on anyone's phone.
+ */
+export interface DayCardFace {
+  state: 'call' | 'here' | 'off'
+  /** The one big line: "Call 07:30", "On site since 08:52". */
+  head: string
+  /** The few characters there's room for beside a phone's clock. */
+  short: string
+  /** The call time it was, when that's the news. */
+  was: string
+  job: string
+  part: string
+  venue: string
+  /** "Finish about 18:00", or what to do when it's off. */
+  note: string
+  next: string
+  /** Where Directions goes; empty draws no button. */
+  to: string
+}
+
+/** Room on a Lock Screen, and Apple's limit of 4 KB for all of it. */
+const clip = (s: string, most = 90) => (s.length > most ? `${s.slice(0, most - 1).trimEnd()}…` : s)
+
+export function dayCardFace(card: DayCard, about: { was?: DayCard; off?: 'job' | 'booking' } = {}): DayCardFace {
+  const { was, off } = about
+  const same = { job: clip(card.job), part: clip(card.part) }
+  if (off)
+    return {
+      ...same,
+      state: 'off',
+      head: off === 'job' ? 'Not going ahead' : "You're off this job",
+      short: 'Off',
+      was: '',
+      venue: '',
+      note: dayCardOffWords(card, off).body,
+      next: clip(card.next),
+      to: '',
+    }
+  if (card.here)
+    return {
+      ...same,
+      state: 'here',
+      head: `On site since ${card.here}`,
+      short: card.here,
+      was: '',
+      venue: '',
+      note: card.finish ? `Finish about ${card.finish}` : '',
+      next: clip(card.next),
+      to: '',
+    }
+  const place = was && was.venue !== card.venue && card.venue
+  return {
+    ...same,
+    state: 'call',
+    head: `Call ${card.call}`,
+    short: card.call,
+    was: was && was.call !== card.call ? was.call : '',
+    venue: clip(place ? `Now at ${card.venue}` : card.venue),
+    note: '',
+    next: clip(card.next),
+    to: card.pin ?? '',
+  }
+}
+
+/** The same card where a phone draws a heading and lines of text, as Android does. */
+export function dayCardText(face: DayCardFace): { title: string; body: string } {
+  return {
+    title: `${face.head}${face.was ? ` (was ${face.was})` : ''} · ${face.job}`,
+    body: [face.part, face.venue, face.note, face.next].filter(Boolean).join('\n'),
+  }
+}
+
 /** What "Send me a test" sends, so it looks as the real one does. */
-export const DAY_CARD_SAMPLE: DayCard = { job: 'Test job', part: 'Load in · Audio tech', call: '07:30', venue: 'This is only a test', next: 'Next: Thu, call 14:00, same place' }
+export const DAY_CARD_SAMPLE: DayCard = {
+  job: 'Test job',
+  part: 'Load in · Audio tech',
+  call: '07:30',
+  venue: 'This is only a test',
+  next: 'Next: Thu, call 14:00, same place',
+}

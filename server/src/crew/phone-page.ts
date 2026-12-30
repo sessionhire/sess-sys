@@ -62,12 +62,12 @@ export const PHONE_SCRIPT = `
       var native = function () {
         var has = function (name) { return (cap.PluginHeaders || []).some(function (p) { return p.name === name }) }
         var ask = function (plugin, method, options) { return Promise.resolve().then(function () { return cap.nativePromise(plugin, method, options || {}) }) }
-        var platform = cap.getPlatform(), PUSH = 'PushNotifications', token, waiting
+        var platform = cap.getPlatform(), PUSH = 'PushNotifications', token, waiting, live = Promise.resolve('')
         if (!has(PUSH) || (platform === 'android' && !has('PhonePush'))) return
         var ready = platform === 'android' ? ask('PhonePush', 'ready') : Promise.resolve({ ready: true })
         cap.addListener(PUSH, 'registration', function (t) {
           token = t && t.value
-          tell('/phone', { token: token, platform: platform }).then(function () { keep(token); clearTimeout(waiting); show('on', busy ? 'It\\'s on.' : '') }, function () { clearTimeout(waiting); if (busy) show('off', FAILED) })
+          live.then(function (l) { return tell('/phone', { token: token, platform: platform, live: l || undefined }) }).then(function () { keep(token); clearTimeout(waiting); show('on', busy ? 'It\\'s on.' : '') }, function () { clearTimeout(waiting); if (busy) show('off', FAILED) })
         })
         cap.addListener(PUSH, 'registrationError', function () { clearTimeout(waiting); if (busy) show('off', FAILED) })
         var register = function () {
@@ -75,6 +75,8 @@ export const PHONE_SCRIPT = `
         }
         ready.then(function (r) {
           if (!r.ready) return
+          // An app that can draw the call on the Lock Screen says so (ADR 0346): Android's yes, or what the iPhone's is started by.
+          live = platform === 'android' ? Promise.resolve(r.live ? 'yes' : '') : has('CallCard') ? ask('CallCard', 'ready').then(function (c) { return c.live }).catch(function () { return '' }) : live
           return ask(PUSH, 'checkPermissions').then(function (p) {
             if (p.receive === 'denied') return show('blocked')
             if (p.receive === 'granted' && kept()) { show('on'); return register() }
