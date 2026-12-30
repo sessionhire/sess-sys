@@ -1517,10 +1517,10 @@ function AskForCrew({ job, onAdded }: { job: JobView; onAdded: (callId: string) 
       <label>
         Finish, about <input type="time" value={f.finishTime} onChange={(e) => setF({ ...f, finishTime: e.target.value })} aria-describedby={`ask-finish-${job.id}`} />
       </label>
-      <CallTimesField start={start} end={end} callTime={f.callTime} value={f.callTimes} onChange={(callTimes) => setF((now) => ({ ...now, callTimes }))} today={today} />
       <p className="hint wide" id={`ask-finish-${job.id}`}>
         {FINISH_HINT}
       </p>
+      <CallTimesField start={start} end={end} callTime={f.callTime} value={f.callTimes} onChange={(callTimes) => setF((now) => ({ ...now, callTimes }))} today={today} />
       {restSaid && <p className="hint warn-line wide">{restSaid}</p>}
       {seesRates ? (
         <label>

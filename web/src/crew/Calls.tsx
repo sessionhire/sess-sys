@@ -722,10 +722,10 @@ function EditCall({
       <label>
         Finish, about <input type="time" value={f.finishTime} onChange={set('finishTime')} aria-describedby={`call-finish-${call.id}`} />
       </label>
-      <CallTimesField start={f.start} end={f.end} callTime={f.callTime} value={f.callTimes} onChange={(callTimes) => setF((now) => ({ ...now, callTimes }))} today={today} />
       <p className="hint wide" id={`call-finish-${call.id}`}>
         {FINISH_HINT}
       </p>
+      <CallTimesField start={f.start} end={f.end} callTime={f.callTime} value={f.callTimes} onChange={(callTimes) => setF((now) => ({ ...now, callTimes }))} today={today} />
       {restSaid && <p className="hint warn-line wide">{restSaid}</p>}
       {seesRates ? (
         <label>
