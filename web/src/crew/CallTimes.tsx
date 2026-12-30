@@ -28,7 +28,7 @@ export function CallTimesField({
   const own = days.some((d) => value[d] && value[d] !== callTime)
   const open = opened || own
   return (
-    <div className="wide call-times" role="group" aria-label="Call time on each day">
+    <div className="wide call-times" role="group" aria-label="When each day starts">
       {!own && (
         <button type="button" className="link quiet" aria-expanded={open} aria-controls={id} onClick={() => setOpened(!opened)}>
           Different on some days
