@@ -35,8 +35,10 @@ prints is enough for a first answer: how tall each box is, what its joints set t
    figures, with what this layout adds to that: speakers that aren't line arrays, and families worked out apart.
 5. **It's drawn on the plan.** A tile sits over each place it was worked out at, at the height of people's ears, in five steps of 3 dB
    under the loudest seat, with the key beside the plan. Three dB is about the least that's heard as louder from one part of a room to
-   another. The quietest seat is marked and said until another is pressed, and a press on a seat says where it is and its figure in each
-   band. Everything the map shows is also said in words, and as a table by how far back, so it reads with no colour and no 3D.
+   another. The steps run opposite ways in light and in dark, the loudest furthest from the ground in each, so the map is drawn again
+   when the app is switched between them and never reads back to front against its key. The quietest seat is marked and said until
+   another is pressed, and a press on a seat says where it is and its figure in each band. Everything the map shows is also said in
+   words, and as a table by how far back, so it reads with no colour and no 3D.
 6. **With a finger, a seat is picked on the whole screen.** A tap on the plan in the page opens it on the whole screen
    ([ADR 0331](0331-a-3d-plan-is-moved-on-the-whole-screen-on-a-phone.md)) and picks nothing. There a tap picks a seat, and the line under
    the plan says it.

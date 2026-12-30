@@ -5,6 +5,7 @@ import * as THREE from 'three'
 import { Refusal, useAct } from '../act.tsx'
 import { glideTo } from '../glide.ts'
 import { keepFile } from '../files.ts'
+import { useTheme } from '../theme.ts'
 import { keepThumb } from '../thumbs.ts'
 import { sizeOf } from '../venue/draw'
 import { drawLaidOut } from '../venue/layout'
@@ -46,6 +47,8 @@ export default function Venue3D({ file, updated, name, planId, marks, sights, ma
   const [heardMap, setHeardMap] = useState<HeardMap>()
   const seatTapped = useRef<((at: SeatAt) => void) | undefined>(undefined)
   const seatAt = useRef<((x: number, y: number) => void) | undefined>(undefined)
+  // Light or dark as the app is shown now. The map's steps run opposite ways in the two, so it's drawn again when that changes.
+  const { shown: lit } = useTheme()
   const [draft, setDraft] = useState<MarkDraft>()
   const [putting, setPutting] = useState<LayoutDraft>()
   const [scan, setScan] = useState<SeenScan>()
@@ -181,7 +184,7 @@ export default function Venue3D({ file, updated, name, planId, marks, sights, ma
     }
   }, [marks, draft, standing, sights, pin, heardMap?.pin, drawn, def, lookOnly, name])
 
-  // What the seats hear, over them, in the key's own colours.
+  // What the seats hear, over them, in the key's own colours as the page has them now.
   useEffect(() => {
     const [t, el] = [stage.current, box.current]
     if (!t || !el || !drawn || !heardMap) return
@@ -204,7 +207,7 @@ export default function Venue3D({ file, updated, name, planId, marks, sights, ma
       // Not once the plan itself has gone.
       if (stage.current === t) t.render()
     }
-  }, [heardMap?.heard, heardMap?.band, heardMap?.picked, heardMap?.seats, drawn, lookOnly, name])
+  }, [heardMap?.heard, heardMap?.band, heardMap?.picked, heardMap?.seats, lit, drawn, lookOnly, name])
 
   // How it looks, in the building's place or over it while it's lined up. Its file is read once, however often it's moved.
   const [seen, setSeen] = useState<{ file: ArrayBuffer; splat: DrawnSplat }>()

@@ -1,4 +1,4 @@
-import type { APIRequestContext } from '@playwright/test'
+import type { APIRequestContext, Locator } from '@playwright/test'
 import { expect, test } from './test.js'
 
 /**
@@ -50,6 +50,24 @@ async function gala(request: APIRequestContext) {
   const res = await request.post('/api/sync/push', { data: { clientId: id, mutations: made.map(([name, args], i) => ({ id: `${id}-${i}`, seq: i + 1, name, args, createdAt: new Date().toISOString() })) } })
   expect(((await res.json()) as { results: { status: string; reason?: { message: string } }[] }).results.map((r) => r.reason?.message ?? r.status)).toEqual(made.map(() => 'applied'))
   return id
+}
+
+/**
+ * How much of the plan is in the colour the key gives its first step, the loudest. A tile is the flat colour of its step, so
+ * a map drawn in the key's colours has plenty of it, and one left in the other theme's colours has none.
+ */
+const loudestOnPlan = async (plan: Locator) => {
+  const png = await plan.locator('.venue-3d-scene canvas').screenshot()
+  return plan.page().evaluate(async (b64) => {
+    const img = await createImageBitmap(new Blob([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))]))
+    const pen = Object.assign(document.createElement('canvas'), { width: img.width, height: img.height }).getContext('2d')!
+    pen.drawImage(img, 0, 0)
+    const d = pen.getImageData(0, 0, img.width, img.height).data
+    const [r = 0, g = 0, b = 0] = (getComputedStyle(document.querySelector('.heard-swatch[data-step="0"]')!).backgroundColor.match(/[\d.]+/g) ?? []).map(Number)
+    let n = 0
+    for (let i = 0; i < d.length; i += 4) if (Math.abs(d[i]! - r) <= 3 && Math.abs(d[i + 1]! - g) <= 3 && Math.abs(d[i + 2]! - b) <= 3) n++
+    return n
+  }, png.toString('base64'))
 }
 
 for (const [colorScheme, width] of [['light', 1280], ['dark', 390]] as const)
@@ -176,6 +194,13 @@ for (const [colorScheme, width] of [['light', 1280], ['dark', 390]] as const)
     await expect(plan.locator('.venue-pin[data-kind="seat"]')).toHaveText(/^(\d+ dB under|Loudest)$/)
     await plan.getByRole('button', { name: 'From above' }).click()
     await shot('map')
+    // It's in the key's colours, and still is when the app is switched between light and dark: the steps run opposite ways
+    // in the two, so a map left as it was would read back to front against its key.
+    await expect.poll(() => loudestOnPlan(plan)).toBeGreaterThan(100)
+    await page.getByRole('button', { name: `Switch to ${colorScheme === 'light' ? 'dark' : 'light'}` }).click()
+    await expect.poll(() => loudestOnPlan(plan)).toBeGreaterThan(100)
+    await page.getByRole('button', { name: `Switch to ${colorScheme}` }).click()
+    await expect.poll(() => loudestOnPlan(plan)).toBeGreaterThan(100)
     // The middle of the plan is in the stalls.
     const scene = await plan.locator('.venue-3d-scene canvas').boundingBox()
     await page.mouse.click(scene!.x + scene!.width / 2, scene!.y + scene!.height / 2)
