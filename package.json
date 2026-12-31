@@ -23,7 +23,7 @@
     "ds:check": "node shared/src/ds/ds-check.mjs shared/src/ds --reads web/src server/src web/index.html"
   },
   "devDependencies": {
-    "@playwright/test": "^1.56.1",
+    "@playwright/test": "^1.66.1",
     "concurrently": "^10.0.6",
     "fflate": "^0.8.3",
     "typescript": "^5.8.3"

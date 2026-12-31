@@ -9,7 +9,8 @@ On Colly's go ("Go for the node and Xcode updates too"). The server, the checks 
 Node 22, which stops getting security fixes on 30 April 2027: `engines`, `.nvmrc` and every workflow. Nothing the app uses is built
 for one Node version, so nothing else changed. The Apple side was already done: the iPhone builds have used Apple's iOS 27 tools
 since 29 December (PR 713). Checked on Node 26.15.1: typecheck, the shared tests, the server's worker, backup, sync and PDF tests,
-the web build and three browser test files.
+the web build and five browser test files. The browser tests' tool, Playwright, moved from 1.56 to 1.66 with it: on Node 26 the old
+one hung while unpacking its browser, which stalled the first run of the checks.
 **Waiting on:** nothing. Merging uploads new builds of both apps, which also carry pinch to zoom and the camera wording.
 
 ## 31 December 2026: the audit's small ones
