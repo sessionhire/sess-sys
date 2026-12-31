@@ -117,7 +117,9 @@ export function lateDays(held: readonly string[], now = new Date()): string[] {
   const today = irishToday(now)
   const out = held.includes(today) ? [today] : []
   const tomorrow = nextDay(today)
-  if (irishClock(now) >= LATE_OPENS && held.includes(tomorrow)) out.push(tomorrow)
+  // Their days first, the clock only for someone booked tomorrow: asked of every person on the crew list as each letter is
+  // typed, the clock was most of half a second a letter (audit of 22 December 2026, finding 26).
+  if (held.includes(tomorrow) && irishClock(now) >= LATE_OPENS) out.push(tomorrow)
   return out
 }
 

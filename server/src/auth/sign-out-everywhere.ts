@@ -4,6 +4,7 @@ import { describeDevice } from '../devices.ts'
 import { SIGNED_OUT_EVERYWHERE_ACTION } from '../history-words.ts'
 import { serverChange } from '../kernel.ts'
 import { getPerson } from '../crew/store.ts'
+import { endSessionsOf } from './sessions.ts'
 
 /**
  * A member of staff signed out of the app on every phone and computer (the breach plan, docs/data-protection.md; the
@@ -21,11 +22,7 @@ export function registerSignOutEverywhere(app: FastifyInstance, db: Db) {
       db,
       { name: SIGNED_OUT_EVERYWHERE_ACTION, args: { personId: person.id }, userId: req.user?.id, device: describeDevice(req.headers['user-agent']) },
       async (ctx) => {
-        const { rows } = await ctx.tx.query<{ n: string }>(
-          `WITH gone AS (DELETE FROM sessions WHERE user_id IN (SELECT id FROM users WHERE lower(email) = ANY($1::text[])) RETURNING 1) SELECT count(*) AS n FROM gone`,
-          [emails]
-        )
-        const n = Number(rows[0]?.n ?? 0)
+        const n = await endSessionsOf(ctx.tx, emails)
         await ctx.tx.query(`UPDATE mutations SET args = $2 WHERE id = $1`, [ctx.mutationId, JSON.stringify({ personId: person.id, count: n })])
         return n
       }

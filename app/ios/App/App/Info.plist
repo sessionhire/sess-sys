@@ -5,7 +5,7 @@
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>NSCameraUsageDescription</key>
-	<string>Session Hire uses the camera to read the labels on kit, and to scan a venue's rooms in 3D when you ask it to.</string>
+	<string>Session Hire uses the camera to read the labels on kit, to take the photos you add to jobs, kit, faults and people, and to scan a venue's rooms in 3D when you ask it to.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>Session Hire saves a photo to your library when you choose Save Image.</string>
 	<key>CFBundleURLTypes</key>

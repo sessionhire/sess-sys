@@ -726,6 +726,24 @@ export class SyncClient {
     this.again = true
   }
 
+  /** Whether this device holds anything the server sent it. */
+  holdsCopy(): boolean {
+    return this.state.cursor > 0 || Object.values(this.state.entities).some((t) => Object.keys(t).length > 0)
+  }
+
+  /**
+   * Forget everything the server sent this device, and keep what this person did here that hasn't gone up (ADR 0350): for
+   * a device whose sign-in was ended on purpose. What's waiting is theirs, and goes once they sign in again; the copy is
+   * read again from the start then.
+   */
+  async forgetCopy() {
+    this.state = { ...emptySnapshot(this.state.clientId), outbox: this.state.outbox.map((m) => ({ ...strip(m) })) as PendingMutation[], problems: [] }
+    this.derived.touchedAll()
+    this.dirty = 'all'
+    this.version++
+    await this.persist()
+  }
+
   private setConnection(c: Connection) {
     this.connection = c
     // Told only if the view has moved on from what the screens hold: the

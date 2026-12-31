@@ -842,3 +842,31 @@ describe('a copy read before the feed was fixed', () => {
     expect(fresh.view().warehouse.places.map((p) => p.id).sort()).toEqual(['b1', 'b2', 'b3'])
   })
 })
+
+describe('a device whose sign-in was ended on purpose (ADR 0350)', () => {
+  it('forgets what the server sent it and keeps what was done on it that has not gone up', async () => {
+    const server = new PretendServer()
+    const storage = new MemoryStorage()
+    const phone = await device(server, storage)
+    await phone.mutate('place.upsert', place('p1'))
+    await phone.sync()
+    expect(phone.holdsCopy()).toBe(true)
+    // Done here since, and not sent yet.
+    await phone.mutate('place.upsert', place('p2'))
+    expect(phone.pendingCount).toBe(1)
+
+    await phone.forgetCopy()
+    expect(phone.holdsCopy()).toBe(false)
+    const kept = (await storage.load())!
+    expect(kept).toMatchObject({ cursor: 0, outbox: [expect.objectContaining({ name: 'place.upsert' })] })
+    expect(kept.sent ?? []).toEqual([])
+    expect(Object.values(kept.entities).every((t) => Object.keys(t).length === 0)).toBe(true)
+    // Opened again it holds only what's waiting, which goes up once they're signed in, and the copy is read again.
+    const again = await device(server, storage)
+    expect(again.pendingCount).toBe(1)
+    await again.sync()
+    expect(again.pendingCount).toBe(0)
+    // Read from the start, as a new device's is.
+    expect(server.pulledAfter.at(-1)).toBe(0)
+  })
+})

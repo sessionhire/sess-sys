@@ -1,4 +1,4 @@
-import { newId, type ClaudeLog, type ClaudeMade, type CommandInput, type CommandName, type EnquiryReading, type MailboxStatus, type MailReading, type MailThread, type Mutation, type QuoteAdvice } from '@sh/shared'
+import { irishToday, newId, workingDayAfter, type ClaudeLog, type ClaudeMade, type CommandInput, type CommandName, type EnquiryReading, type MailboxStatus, type MailReading, type MailThread, type Mutation, type QuoteAdvice } from '@sh/shared'
 import type { FastifyInstance } from 'fastify'
 import { afterEach, describe, expect, it } from 'vitest'
 import { buildApp } from '../src/app.ts'
@@ -208,6 +208,29 @@ describe('Claude reading the operations mailbox (ADR 0098)', () => {
     s.mail({ id: 'm3', threadId: 't1', from: 'Aoife Byrne <aoife@nissan.ie>', subject: 'Re: Launch in March', text: 'There is a lift, and no stage.' })
     await s.mailbox.look()
     expect(await tasks()).toMatchObject([{ id: doors.id, done: true }])
+  })
+
+  it("wants a question two working days on, for whoever has the job's quote (audit of 22 December 2026, finding 16)", async () => {
+    let questions = ['What time are doors?']
+    const s = await setup(() => ({ kind: 'enquiry', enquiry: { ...launch, questions } }))
+    s.mail({ id: 'm1', threadId: 't1', from: 'Aoife Byrne <aoife@nissan.ie>', subject: 'Launch in March', text: 'Hi, could you quote for 8 Y10Ps on 4 and 5 March?' })
+    await s.connect()
+    const tasks = async () => (await s.db.query<{ title: string; due: string; owner_id: string | null }>(`SELECT title, to_char(due_on, 'YYYY-MM-DD') AS due, owner_id FROM tasks ORDER BY title`)).rows
+    const due = workingDayAfter(irishToday(), 2)
+    // Nobody has the quote yet, so it's nobody's; and it isn't late the morning after it's read.
+    expect(await tasks()).toEqual([{ title: 'What time are doors?', due, owner_id: null }])
+    expect(due > irishToday()).toBe(true)
+
+    // Sean takes the quote. The next thing to ask is his from the start.
+    const jobId = (await s.db.query<{ id: string }>('SELECT id FROM projects')).rows[0]!.id
+    await ok(s.app, m('person.upsert', { id: 'sean', name: 'Sean Walsh', kind: 'staff', email: 'sean@sessionhire.com', phone: '+353871234567', skills: [], dayRateCents: null, notes: '' } as never), m('jobStep.set', { projectId: jobId, step: 'quote', ownerId: 'sean' } as never))
+    questions = ['What time are doors?', 'Do they need a stage?']
+    s.mail({ id: 'm2', threadId: 't1', from: 'Aoife Byrne <aoife@nissan.ie>', subject: 'Re: Launch in March', text: 'Also two radio mics please.' })
+    await s.mailbox.look()
+    expect(await tasks()).toEqual([
+      { title: 'Do they need a stage?', due, owner_id: 'sean' },
+      { title: 'What time are doors?', due, owner_id: null },
+    ])
   })
 
   it('lists once the questions it asked before the to-do list took them, and not again when one is taken off', async () => {

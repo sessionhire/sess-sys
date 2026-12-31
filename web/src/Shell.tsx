@@ -38,6 +38,7 @@ import { shortcutHint, ShortcutsSheet, usePaletteKey, useShortcuts } from './sho
 import { ChangesScreen } from './ChangesScreen.tsx'
 import { sayDaysWith } from './required.ts'
 import { useRecordOn, useRecordScreens } from './use.ts'
+import './ended.ts'
 
 // A form's refusals say a day as the rest of the app does; required.ts can't take the shared code itself (it's in the page's first script).
 sayDaysWith((day) => dayLabel(day, irishToday()))

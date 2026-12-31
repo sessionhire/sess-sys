@@ -28,6 +28,29 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.436.3',
+    date: '2026-12-31',
+    title: 'Phones: bigger text, pinch to zoom, a quicker crew list and a tidier Week',
+    what: "Four fixes from the audit of 22 December. With a phone's text set bigger, a draft quote's four boxes (how many, days, price, discount) now take two rows where they no longer fit in one, so nothing runs off the side. Two fingers zoom the page in the iPhone and Android apps, from their next builds. Typing in the crew list's search is quicker, most of all with a long list. And Week on a phone starts with today clear of the faded edge, with a gap between its two rows of buttons.",
+    prs: [725],
+  },
+  {
+    version: '1.436.2',
+    date: '2026-12-31',
+    title: 'Signed out everywhere clears the phone too',
+    what: "From the audit of 22 December. When a director signs someone out everywhere, or someone is archived, their phone or computer now clears the app's copy of the company's details the next time it reaches the server, as it does when they sign out themselves. Anything they'd done on it that hadn't been sent is kept, and goes up when they sign in again. The plan for a lost phone says where the button is and what it does. The iPhone app's request for the camera, and the privacy page, now name every use of it: reading labels, taking photos and measuring a room. And two lists about the calendar connection are kept for people who can change settings.",
+    prs: [725],
+    adrs: [350],
+  },
+  {
+    version: '1.436.1',
+    date: '2026-12-31',
+    title: 'A to-do list that remembers a "no"',
+    what: "Five fixes from the audit of 22 December. A follow-up from Claude that you dismiss stays dismissed: it isn't written again in other words the next morning, unless the client writes about that job in the meantime. A question for a client is now wanted two working days on, not the day it was read, and goes straight to whoever has the job's quote. A job that never had crew stops asking for its crew once it's under way, and a job no kit went out on doesn't ask for its de-prep. A job's page says what came back (\"8 went out, all back\") where it used to go on reading \"8 of 8 out\". And To do on a phone opening it for the first time shows the list, not an empty screen with \"46 new tasks\".",
+    prs: [725],
+    adrs: [349],
+  },
+  {
     version: '1.436.0',
     date: '2026-12-31',
     title: 'No money missed between the quote, the kit and the margin',

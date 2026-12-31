@@ -215,7 +215,9 @@ describe("a job's steps", () => {
     const bare = view.of('bare')!
     expect(bare.finished).toBe(true)
     expect(bare.behind).toEqual([])
-    expect(bare.steps.find((s) => s.key === 'deprep')?.auto).toMatch(/^Taken as done: it ended .+ with nothing still out$/)
+    // Its de-prep was never a task: nothing went out (audit of 22 December 2026, finding 17).
+    expect(bare.steps.find((s) => s.key === 'deprep')?.skipped).toBe('No kit went out to de-prep')
+    expect(bare.steps.find((s) => s.key === 'show')?.auto ?? bare.steps.find((s) => s.key === 'back')?.auto ?? '').toMatch(/^(Finished |Taken as done: it ended .+ with nothing still out$)/)
     // With kit nobody checked back, however long ago, it waits for a person to finish the check back (ADR 0298).
     const old = view.of('old')!
     expect(old.finished).toBe(false)

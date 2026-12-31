@@ -629,7 +629,17 @@ function JobLines({ job, view }: { job: JobView; view: View }) {
   const theirs = crewFill(job.calls.filter((c) => sameDepartment(departmentOf(c), department)))
   const kit = kitSummary(job, view.kit.byJob.get(job.id) ?? [])
   const prep = view.steps.of(job.id)?.steps.find((s) => s.key === 'prep')
-  const out = prep?.facts.of ? ` · ${prep.facts.out} of ${prep.facts.of} out` : ''
+  // Once any of it is back the line says what's back (audit of 22 December 2026, finding 18): a job with all its kit checked
+  // in went on reading "8 of 8 out", beside the task to tick off its de-prep.
+  const back = view.steps.of(job.id)?.steps.find((s) => s.key === 'back')?.facts
+  const wentOut = prep?.facts.out ?? 0
+  const out = !prep?.facts.of
+    ? ''
+    : wentOut > 0 && back?.stillOut === 0
+      ? ` · ${wentOut} went out, ${back.missing ? `${back.missing} missing` : 'all back'}`
+      : wentOut > 0 && back?.stillOut !== undefined && back.stillOut < wentOut
+        ? ` · ${back.stillOut} of ${wentOut} still out`
+        : ` · ${wentOut} of ${prep.facts.of} out`
   const mayPick = useAccess().can('stock')
   // The facts of the job as labelled cells, on the system's facts list (the label over the value), rather than one long dotted line:
   // the eye finds the venue or the dates by their label without reading the rest (Colly, 1 November 2026).

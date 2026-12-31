@@ -143,3 +143,48 @@ test('shows who is signed in, and signing out clears the device', async ({ page 
   expect(await deviceCopy(page)).toBeNull()
   expect(await page.evaluate(() => localStorage.getItem('sh.count'))).toBeNull()
 })
+
+test("a device whose sign-in was ended on purpose clears its copy, and keeps what's waiting (ADR 0350)", async ({ page }) => {
+  await page.goto('/#stock/places')
+  await expect(page.locator('.conn')).toHaveText('Up to date')
+  const tables = () =>
+    page.evaluate(
+      () =>
+        new Promise<number>((resolve) => {
+          const req = indexedDB.open('session-hire', 1)
+          req.onsuccess = () => {
+            const all = req.result.transaction('sync').objectStore('sync').getAll()
+            // How many records the copy's tables hold between them.
+            all.onsuccess = () => resolve((all.result as unknown[]).reduce<number>((n, t) => n + (t && typeof t === 'object' && !('outbox' in t) ? Object.keys(t).length : 0), 0))
+          }
+        })
+    )
+  expect(await tables()).toBeGreaterThan(0)
+
+  // A change waits on the device, and then the server says its sign-in was ended.
+  const bay = `Bay ${Math.random().toString(36).slice(2, 8)}`
+  let signal = false
+  await page.route('**/api/sync/push', (route) => (signal ? route.fallback() : route.abort('internetdisconnected')))
+  await page.getByRole('button', { name: 'New place' }).click()
+  await page.getByLabel('New place').fill(bay)
+  await page.getByRole('button', { name: 'Add place' }).click()
+  await expect(page.locator('.conn')).toHaveText(/1 waiting/)
+  await page.route('**/api/me', (route) => route.fulfill({ status: 401, json: { auth: 'google', error: 'Sign in first.', ended: true } }))
+  await page.route(/\/api\/sync\/(push|pull)/, (route) => route.fulfill({ status: 401, json: { error: 'Sign in first.' } }))
+  signal = true
+  await page.evaluate(() => dispatchEvent(new Event('online')))
+
+  await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible()
+  await expect(page.getByText('1 change made on this device is waiting')).toBeVisible()
+  // Nothing the server sent is left on the device; the change made here is.
+  await expect.poll(tables).toBe(0)
+  const copy = (await deviceCopy(page)) as { cursor: number; outbox: { name: string }[] }
+  expect(copy.cursor).toBe(0)
+  expect(copy.outbox).toHaveLength(1)
+
+  // Let in again, the change goes up and the copy is read again.
+  await page.unrouteAll()
+  await page.reload()
+  await expect(page.locator('.conn')).toHaveText('Up to date')
+  expect(await tables()).toBeGreaterThan(0)
+})

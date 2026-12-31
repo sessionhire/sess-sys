@@ -129,7 +129,7 @@ export function registerCalendarRoutes(app: FastifyInstance, { db, google, sync,
     return reply.code(err.why === 'busy' ? 503 : 409).send({ error: err.problem ?? "Google isn't answering just now. Try again in a minute." })
   }
 
-  app.get('/api/calendar/calendars', async (_req, reply): Promise<CalendarChoice[] | void> => {
+  app.get('/api/calendar/calendars', { config: { needs: 'settings' } }, async (_req, reply): Promise<CalendarChoice[] | void> => {
     reply.header('cache-control', 'no-store')
     if (!sync) return reply.code(409).send({ error: 'Google Calendar needs the Google key on the server first.' })
     try {
@@ -160,7 +160,7 @@ export function registerCalendarRoutes(app: FastifyInstance, { db, google, sync,
   })
 
   /** What turning crew invites on would send straight away, for Admin to ask first. */
-  app.get('/api/calendar/invites', async (_req, reply): Promise<CalendarInvites | void> => {
+  app.get('/api/calendar/invites', { config: { needs: 'settings' } }, async (_req, reply): Promise<CalendarInvites | void> => {
     reply.header('cache-control', 'no-store')
     if (!sync) return reply.code(409).send({ error: 'Google Calendar needs the Google key on the server first.' })
     return sync.invites()

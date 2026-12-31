@@ -298,7 +298,7 @@ function Today({ view, today }: { view: View; today: string }) {
   const ahead = on.length === 0 ? weekAhead(view, today) : undefined
   const next = ahead && [...ahead.work, ...ahead.errands].sort((a, b) => a.span!.start.localeCompare(b.span!.start))[0]
   const copying = useCopying()
-  const finished = justFinished(view, today)
+  const finished = justFinished(view, today, seesMoney)
   return (
     <section className="card">
       <Heading icon="time">Today{on.length > 0 && !copying ? ` (${on.length})` : ''}</Heading>
@@ -333,11 +333,14 @@ function Today({ view, today }: { view: View; today: string }) {
   )
 }
 
-/** Jobs over in the last fortnight that are still in Back with work open on them, the latest first. */
-function justFinished(view: View, today: string): JobView[] {
+/** Jobs over in the last fortnight that are still in Back with work open on them, or still not billed for whoever reads money, the latest first. */
+function justFinished(view: View, today: string, seesMoney: boolean): JobView[] {
   const from = addDays(today, -14)
+  // A job with no kit and no crew now has nothing left to tick once it's over (audit of 22 December 2026, finding 17), and
+  // would leave here the day after it ended: whoever reads money keeps it while it still isn't billed.
+  const owed = (j: JobView) => seesMoney && !view.steps.of(j.id)?.stopped && view.money.billing(j, today).state === 'due'
   return view.jobs.jobs
-    .filter((j) => j.span && j.span.end < today && j.span.end >= from && stillInBack(view.steps.of(j.id)))
+    .filter((j) => j.span && j.span.end < today && j.span.end >= from && (stillInBack(view.steps.of(j.id)) || owed(j)))
     .sort((a, b) => b.span!.end.localeCompare(a.span!.end) || a.name.localeCompare(b.name))
 }
 

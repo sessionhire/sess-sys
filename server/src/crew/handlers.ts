@@ -10,6 +10,7 @@ import type { Queryable } from '../db.ts'
 import { getPhase, getProject, namesForCall } from '../projects/store.ts'
 import { stopOwnCalendar } from './own-calendars.ts'
 import { endCrewSignIns } from './sign-in-sessions.ts'
+import { endSessionsOf } from '../auth/sessions.ts'
 import { awayFor, awayOn, getAway, getCall, getCalls, getOffer, getPerson, HAS_EMAIL, heldElsewhere, holdsFrom, offersForCall, openCallsFor, personByEmail } from './store.ts'
 
 /**
@@ -588,7 +589,7 @@ export const crewHandlers: { [N in CrewCommand]: Handler<N> } = {
       // A member of staff is signed out of the app everywhere in the same step (user flows of 24 November 2026, gap
       // 12): archived alone, their phone stayed signed in, as an account that matches nobody on the Crew tab.
       const emails = [person.email, ...(person.otherEmails ?? [])].map((e) => e?.trim().toLowerCase()).filter((e): e is string => !!e)
-      if (person.kind === 'staff' && emails.length) await ctx.tx.query('DELETE FROM sessions WHERE user_id IN (SELECT id FROM users WHERE lower(email) = ANY($1::text[]))', [emails])
+      if (person.kind === 'staff' && emails.length) await endSessionsOf(ctx.tx, emails)
     } else if (person.email?.trim()) {
       // Back from the archive, their email must still be theirs alone, or an account could find either of them (ADR 0049).
       const { rows } = await ctx.tx.query<{ name: string }>(

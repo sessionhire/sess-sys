@@ -231,3 +231,28 @@ describe("following up a quote with the client (ADR 0194; Colly, 24 November 202
     expect(kitHoldOf('confirmed', hold, '2027-01-01')).toBe('held')
   })
 })
+
+describe('a job that never had crew or kit (audit of 22 December 2026, finding 17)', () => {
+  const at = async (start: number, end: number) => {
+    const server = new Server(true)
+    server.give('project', { id: 'talk', name: 'talk', clientId: null, venueId: null, status: 'confirmed', notes: '' })
+    server.give('phase', { id: 'talk-show', projectId: 'talk', name: 'Show', start: day(start), end: day(end), venueId: null, notes: '' })
+    const device = await new SyncClient({ storage: new MemoryStorage(), transport: server, clientId: 'phone', now: () => TODAY }).open()
+    await device.sync()
+    const steps = device.view().steps.of('talk')!.steps
+    return (key: string) => steps.find((s) => s.key === key)!
+  }
+
+  it("isn't asked for its crew or its de-prep once it's over", async () => {
+    const step = await at(-5, -3)
+    expect(step('crew')).toMatchObject({ skipped: 'No crew were asked for on this job' })
+    expect(step('deprep')).toMatchObject({ skipped: 'No kit went out to de-prep' })
+  })
+
+  it('is still asked for its crew before its first day, when they may yet be needed', async () => {
+    const step = await at(10, 10)
+    expect(step('crew')).toMatchObject({ hint: 'No roles added yet' })
+    expect(step('crew').skipped).toBeUndefined()
+    expect(step('deprep').skipped).toBeUndefined()
+  })
+})

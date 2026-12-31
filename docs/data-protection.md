@@ -92,8 +92,10 @@ into Railway, Neon or the Google account; the database or a backup is copied.
 
 1. **Whoever notices tells a director at once**, by phone. The director decides from here.
 2. **Stop it getting worse within the hour.**
-   - Sign the lost device out: a director opens the person on Crew, then Details › Sign out everywhere.
-     For a freelancer's, whoever books crew can do it, in the same place.
+   - Sign the lost device out: a director opens the person on Crew, then the Details tab, and under **Signed in to
+     the app** presses Sign out everywhere. For a freelancer's, whoever books crew can do it, in the same place.
+     The device clears the app's copy of the company's data the next time it reaches the server (ADR 0350); a device
+     that stays offline keeps what it had until then, so say in the record whether it has been online since.
    - Give the person whose link leaked a new one, on their page on Crew: the old one stops at once.
    - Change passwords, and turn on two-step sign-in where it's missing.
    - If the database and the payment details key could both have been taken, change the key at once. Put the current one in `PAYMENT_DETAILS_KEY_OLD` and a new random one in `PAYMENT_DETAILS_KEY`, and deploy.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isPublicHoliday, publicHolidayName, publicHolidays, publicHolidaysAmong, workingDays } from '../src/holidays.ts'
+import { isPublicHoliday, publicHolidayName, publicHolidays, publicHolidaysAmong, workingDayAfter, workingDays } from '../src/holidays.ts'
 
 /**
  * Irish public holidays by rule (ADR 0024): the dates the rules give match
@@ -54,5 +54,20 @@ describe('Irish public holidays', () => {
     expect(workingDays('2026-10-05', '2026-10-09')).toHaveLength(5)
     expect(workingDays('2026-10-10', '2026-10-11')).toEqual([])
     expect(workingDays('2026-10-09', '2026-10-05')).toEqual([])
+  })
+})
+
+describe('a working day on from a day', () => {
+  it('skips the weekend and a public holiday', () => {
+    // Wednesday 30 December 2026: Thursday is one, New Year's Day is a holiday, so the second is Monday 4 January.
+    expect(workingDayAfter('2026-12-30', 1)).toBe('2026-12-31')
+    expect(workingDayAfter('2026-12-30', 2)).toBe('2027-01-04')
+    // A Friday: two on is the Tuesday.
+    expect(workingDayAfter('2026-11-06', 2)).toBe('2026-11-10')
+  })
+
+  it('is the day itself for none, or the next working day from a weekend', () => {
+    expect(workingDayAfter('2026-11-06', 0)).toBe('2026-11-06')
+    expect(workingDayAfter('2026-11-07', 0)).toBe('2026-11-09')
   })
 })

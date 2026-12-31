@@ -123,3 +123,19 @@ export function workingDays(start: string, end: string): string[] {
   }
   return out
 }
+
+/** The working day this many on from a day: weekends and Irish public holidays aren't counted. A count of 0 is the day itself, or the next working day. */
+export function workingDayAfter(day: string, count: number): string {
+  const d = new Date(`${day}T00:00:00Z`)
+  const working = () => {
+    const s = d.toISOString().slice(0, 10)
+    return isWeekday(s) && !isPublicHoliday(s)
+  }
+  let left = Math.max(0, Math.floor(count))
+  // Bounded as workingDays is, so a wild count can't loop for ever.
+  for (let i = 0; i < 400 && (left > 0 || !working()); i++) {
+    d.setUTCDate(d.getUTCDate() + 1)
+    if (working() && left > 0) left--
+  }
+  return d.toISOString().slice(0, 10)
+}

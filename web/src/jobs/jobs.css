@@ -69,6 +69,9 @@
 /* List, Week and Month: the same jobs three ways (ADR 0010). */
 
 /* The planner: the same width as every other page (ADR 0091), so List, Week and Month don't jump. */
+/* On a phone the moves and the rows' choice are two rows, a step apart (audit of 22 December 2026, finding 27: they touched).
+   A desk lays them side by side, further down. */
+.plan .plan-controls { display: grid; gap: var(--ds-space-2); }
 :is(.plan, .master-cal) .plan-bar { display: flex; justify-content: space-between; align-items: center; gap: var(--ds-space-3); flex-wrap: wrap; }
 :is(.plan, .master-cal) .plan-bar .steps { display: flex; gap: var(--ds-space-2); flex: 1 1 18rem; max-width: 30rem; }
 :is(.plan, .master-cal) .plan-bar .steps .button { flex: 1 1 0; white-space: nowrap; }
@@ -743,8 +746,10 @@ a.blk:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .quote-screen .quick-fields .unit-box.before .unit { padding-inline: var(--ds-space-2) 0; }
 .quote-screen .quick-fields .unit-box.before input { padding-inline-start: var(--ds-space-1); }
 .quote-screen .quote-line-shut.quick + .line-problem { margin: 0 0 var(--ds-space-2); }
-/* The narrowest phones, where the four don't fit side by side, take them in two rows of two. */
-@container (max-width: 315px) {
+/* Where the four don't fit side by side they take two rows of two: the narrowest phones, and any phone with its text set
+   larger, as the boxes grow with the text (audit of 22 December 2026, finding 24: the fourth ran off the side). The
+   measure is the four boxes and the three 4px gaps between them, written out as a query can't read a token. */
+@container (max-width: calc(19.25rem + 12px)) {
   .quote-screen .quick-fields { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); justify-content: stretch; }
 }
 /* Where there's the room, one row: the boxes take their own columns of the line's grid. */

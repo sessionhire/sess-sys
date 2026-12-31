@@ -3,6 +3,30 @@
 Newest first. Each entry says what changed, what was checked, and what is
 waiting on someone.
 
+## 31 December 2026: the audit's findings 24 to 27, phones
+
+A draft quote keeps inside a phone at 15% and 30% bigger text (its four boxes take two rows where they don't fit in one); pinch to zoom
+is on in both apps' shells; the crew list checks a person's days before the clock, which was most of the wait on each letter; and Week
+on a phone starts with today clear of the fade, its two rows of buttons a step apart. The Next button's own words at bigger text were
+already put right on 24 December. Checked in the browser's tests at 393, 360 and 320 px wide, at three text sizes.
+**Waiting on:** new builds of both apps for the zoom, and Colly's choice of the app's final address (finding 28).
+
+## 31 December 2026: the audit's "people's details" group
+
+A sign-in ended on purpose now clears the device it was on, keeping what hadn't been sent
+([ADR 0350](adr/0350-a-sign-in-ended-on-purpose-clears-the-device.md)); the breach plan names the right place for Sign out everywhere;
+the iPhone app's camera request and the privacy page name every use of the camera; and two lists about the calendar connection are kept
+for people who can change settings. Checked in the server's and the device copy's tests.
+**Waiting on:** Colly, for the part of this group that is a setting or a choice, not code; and a new iPhone build for the reworded request.
+
+## 31 December 2026: the audit's findings 15 to 19, the to-do list
+
+The second group ([ADR 0349](adr/0349-a-to-do-list-that-remembers.md)): a follow-up the office dismisses isn't written again the next
+morning; a question for a client is wanted two working days on and goes to whoever has the quote; a finished job isn't asked for crew or a
+de-prep it never had; a job's page says what came back; and To do shows its list the first time a phone opens it. Checked with made-up
+data in the server's and the browser's tests.
+**Waiting on:** nothing.
+
 ## 31 December 2026: the audit's findings 9 to 14, no money missed
 
 Colly asked on 30 December for all the audit's remaining findings to be worked through. These six are the first group

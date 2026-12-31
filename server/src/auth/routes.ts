@@ -6,7 +6,7 @@ import { crewSignInFor } from '../crew/sign-in-sessions.ts'
 import { clearCookie, clientAddress, publicOrigin, readCookie, setCookie, SIGN_IN_LIMIT } from '../http.ts'
 import { isStaff, mayComeInFromOutside, type AuthConfig } from './config.ts'
 import { roleOfAccount } from './roles.ts'
-import { createSession, endSession, SESSION_DAYS, sessionUser, setStartScreen, staffOnCrew, upsertUser } from './sessions.ts'
+import { createSession, endSession, SESSION_DAYS, sessionEnded, sessionUser, setStartScreen, staffOnCrew, upsertUser } from './sessions.ts'
 
 declare module 'fastify' {
   interface FastifyContextConfig {
@@ -215,7 +215,10 @@ export function registerAuth(app: FastifyInstance, db: Db, auth: AuthConfig | un
     if (!user) {
       // Whether freelancers sign in with a code, and whether this browser has (ADR 0312), for the sign-in screen's way to it.
       const crew = await crewSignInFor(db, req)
-      return reply.code(401).send({ auth: 'google', error: 'Sign in first.', ...(crew ? { crew } : {}) })
+      // Ended on purpose, not run out (ADR 0350): the device is told, and clears what it holds.
+      const token = readCookie(req, SESSION_COOKIE)
+      const ended = token ? await sessionEnded(db.reads, token) : false
+      return reply.code(401).send({ auth: 'google', error: 'Sign in first.', ...(crew ? { crew } : {}), ...(ended ? { ended: true } : {}) })
     }
     const { role, on, admin } = await roleOfAccount(db, user.email, auth.admins)
     return { auth: 'google', user, role, rolesOn: on, ...(admin ? { admin: true as const } : {}) }

@@ -240,6 +240,8 @@ export const taskCommandSchemas = {
     threadId: z.string().min(1).max(200).nullable(),
     opens: z.enum(TODO_WHERE).nullable(),
     dueOn: day.nullable(),
+    /** Who it's for from the start: whoever has the job's quote, for a client's question (ADR 0349). Left out, nobody has it. */
+    ownerId: person.nullable().optional(),
   }),
   /** The answer to a question Claude raised: kept on it, and the question is ticked. Said again, the answer is changed. */
   'task.answer': z.object({ id: z.string().min(1).max(64), answer: needed(TASK_ANSWER_LENGTH, 'The answer', 'The answer'), by: person.nullable().optional() }),
