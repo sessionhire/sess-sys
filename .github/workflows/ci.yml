@@ -39,7 +39,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 26
           cache: npm
       - run: npm ci
       # The quick checks once, with the first third.
@@ -63,7 +63,7 @@ jobs:
 
   e2e:
     name: Browser tests (${{ matrix.shard }} of 3)
-    runs-on: ubuntu-24.04 # Playwright 1.56 cannot install its browser on ubuntu-latest (26.04)
+    runs-on: ubuntu-24.04 # Playwright 1.56 could not install its browser on ubuntu-latest (26.04); not tried again since 1.66
     strategy:
       # Every third reports, so one failing doesn't hide another's.
       fail-fast: false
@@ -73,7 +73,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 26
           cache: npm
       - run: npm ci
       - name: Build the web app
