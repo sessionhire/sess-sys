@@ -1,4 +1,4 @@
-import { firstName, stageHolder, type JobSteps, type View } from '@sh/shared'
+import { ownWorkOnly, firstName, stageHolder, type JobSteps, type View } from '@sh/shared'
 import { Refusal, useAct } from '../act.tsx'
 import { useMe } from '../crew/Leave.tsx'
 import { Icon } from '../Icon.tsx'
@@ -26,7 +26,7 @@ export function StageOwner({ view, steps }: { view: View; steps: JobSteps }) {
   const stage = holder.stage.label
   const value = holder.split ? SPLIT : (holder.owner?.id ?? '')
   const said = holder.split ? 'Split' : holder.owner ? firstName(holder.owner) : 'Nobody yet'
-  const mayGive = access.can('steps') && access.role !== 'crew'
+  const mayGive = access.can('steps') && !ownWorkOnly(access.role)
   if (!mayGive) {
     return (
       <p className="stage-owner" data-none={!holder.owner && !holder.split ? '' : undefined}>

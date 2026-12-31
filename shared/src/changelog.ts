@@ -28,6 +28,30 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.438.1',
+    date: '2026-12-31',
+    title: 'Small things from the audit',
+    what: "Eight small things from the audit of 22 December. When an email comes with files attached, the app now names them beside Claude's summary and says they weren't read, so a stage plot or a rider sent as a PDF isn't taken as read; Claude is told the same, so it doesn't guess. A task to renew a certificate names it as the rest of the app does. A quote line's Costs us box says it is the total for all that's hired in. A quote says so when its valid-until date is on or after the job's first day. A stopped job says how much of its kit is still out. The faint grey words on a quote and a damage statement are darker, and their Total is bigger. Holidays on the planner's timeline are easier to read. A starter package of one product says one product.",
+    prs: [726],
+    adrs: [],
+  },
+  {
+    version: '1.438.0',
+    date: '2026-12-31',
+    title: 'Directors are told in the bell when something stops working',
+    what: "From the audit of 22 December. If the nightly backup stops, Google stops letting the app into the calendar or the operations mailbox, or Claude uses up its month's limit, directors now see it in the bell, in plain words with what to do, and it opens Admin › Status. It stays there until it's put right. Before, each showed only under Admin › Status. Something that was never set up isn't mentioned. Nobody is emailed.",
+    prs: [726],
+    adrs: [352],
+  },
+  {
+    version: '1.437.0',
+    date: '2026-12-31',
+    title: 'A Warehouse role, and Offer suggests people near a role',
+    what: "Four things from the audit of 22 December. Warehouse is a role again: pick it on someone's page and they can change kit on jobs, stock, labels, counts and faults, with no rates, no crew bookings and nobody else's details. Their Home opens on the Warehouse view. Nobody's role changes until a director picks it. When too few people have a role as a skill, Offer now also suggests people near it, with why: a skill that is part of the role's words (Audio for Audio tech), or the role's department. Sending an offer to several people now checks each offer as you reach it, and says so if the place has gone or they have answered, in place of a message asking if they're free. And where WhatsApp is switched on but not set up, an offer's row says it wasn't sent and offers their number to ring.",
+    prs: [726],
+    adrs: [351],
+  },
+  {
     version: '1.436.3',
     date: '2026-12-31',
     title: 'Phones: bigger text, pinch to zoom, a quicker crew list and a tidier Week',

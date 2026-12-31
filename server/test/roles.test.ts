@@ -114,10 +114,29 @@ describe('roles', () => {
     await db.query('ALTER TABLE people DROP CONSTRAINT people_role_check')
     await db.query(`UPDATE crew_schema_version SET version = $1`, [CREW.migrations.findIndex((m) => m.includes("SET role = 'head' WHERE role = 'warehouse'"))])
     await db.query(`INSERT INTO people (id, name, kind, link_token, role) VALUES ('w', 'Wes', 'staff', 'tw', 'warehouse'), ('h', 'Áine', 'staff', 'th', 'head')`)
-    await migrateCrew(db)
+    const step = CREW.migrations.findIndex((m) => m.includes("SET role = 'head' WHERE role = 'warehouse'"))
+    await migrateCrew(db, step + 1)
     expect((await db.query(`SELECT id, role FROM people ORDER BY id`)).rows).toEqual([{ id: 'h', role: 'head' }, { id: 'w', role: 'head' }])
     await expect(db.query(`UPDATE people SET role = 'warehouse' WHERE id = 'w'`)).rejects.toThrow()
     await db.query(`UPDATE people SET role = 'freelancer' WHERE id = 'w'`)
+    // The warehouse is a role again (ADR 0351), as the last step: whoever was made a head stays one until someone says otherwise.
+    await migrateCrew(db)
+    expect((await db.query(`SELECT id, role FROM people ORDER BY id`)).rows).toEqual([{ id: 'h', role: 'head' }, { id: 'w', role: 'freelancer' }])
+    await db.query(`UPDATE people SET role = 'warehouse' WHERE id = 'w'`)
+    await expect(db.query(`UPDATE people SET role = 'storeman' WHERE id = 'w'`)).rejects.toThrow()
+  })
+
+  it('let the warehouse change kit and stock and nothing of crew, rates or other people (ADR 0351)', async () => {
+    const { app, signIn, c } = await company()
+    expect((await send(app, c, 'person.role', { id: 'sean', role: 'warehouse' })).status).toBe('applied')
+    const s = { sh_session: await signIn(sean) }
+    expect((await app.inject({ url: '/api/me', cookies: s })).json()).toMatchObject({ role: 'warehouse', rolesOn: true })
+    expect((await send(app, s, 'place.upsert', bay('w1'))).status).toBe('applied')
+    // Not crew or people: that is a head's.
+    const refused = await send(app, s, 'person.upsert', staff('p9', 'Dara', null))
+    expect(refused).toMatchObject({ status: 'rejected', reason: { code: 'forbidden' } })
+    expect(refused.reason!.message).toMatch(/^Only the office, heads of department and directors can /)
+    expect((await send(app, s, 'person.role', { id: 'sean', role: 'head' })).reason?.code).toBe('forbidden')
   })
 
   it('are off until someone is a director, so everyone signed in can do everything as before', async () => {
@@ -140,7 +159,7 @@ describe('roles', () => {
     const refused = await send(app, s, 'place.upsert', bay('a2'))
     expect(refused).toMatchObject({ status: 'rejected', reason: { code: 'forbidden' } })
     expect(refused.reason!.message).toBe(
-      'Only the office, heads of department and directors can change stock and the warehouse. Your role is Staff crew; a director can change it on your person on the Crew tab.'
+      'Only the office, heads of department, warehouse staff and directors can change stock and the warehouse. Your role is Staff crew; a director can change it on your person on the Crew tab.'
     )
 
     // Made a freelancer, he can only report a fault: not stock, not leave (ADR 0051).
@@ -190,7 +209,7 @@ describe('roles', () => {
     expect((await send(app, s, 'jobStep.set', { projectId: 'j1', step: 'deprep', done: false })).reason?.code).toBe('forbidden')
     // A freelancer has no steps at all.
     expect((await send(app, c, 'person.role', { id: 'sean', role: 'freelancer' })).status).toBe('applied')
-    expect((await send(app, s, 'jobStep.set', { projectId: 'j1', step: 'deprep', done: false })).reason?.message).toMatch(/^Only the office, heads of department, staff crew and directors can tick off and give out a job's steps\./)
+    expect((await send(app, s, 'jobStep.set', { projectId: 'j1', step: 'deprep', done: false })).reason?.message).toMatch(/^Only the office, heads of department, warehouse staff, staff crew and directors can tick off and give out a job's steps\./)
   })
 
   it('let staff answer their own offers in the app, and nobody else\'s (ADR 0111)', async () => {
@@ -427,8 +446,8 @@ describe('the demo, seen as someone', () => {
     const none = await see(app, as, null)
     expect(cookie(none, 'sh_preview')!.maxAge).toBe(0)
     expect((await see(app, cookies, 'janitor')).json()).toEqual({ role: null })
-    // Warehouse was a role until ADR 0051: a browser still saying so is held to nothing it chose.
-    expect((await see(app, cookies, 'warehouse')).json()).toEqual({ role: null })
+    // The warehouse is a role again (ADR 0351).
+    expect((await see(app, cookies, 'warehouse')).json()).toEqual({ role: 'warehouse' })
   })
 
   it("isn't there on a copy without a passcode", async () => {

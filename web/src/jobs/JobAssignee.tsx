@@ -1,4 +1,4 @@
-import { firstName, kitKey, stageHolder, type JobSteps, type PersonView, type View } from '@sh/shared'
+import { ownWorkOnly, firstName, kitKey, stageHolder, type JobSteps, type PersonView, type View } from '@sh/shared'
 import { useEffect, useRef, useState } from 'react'
 import { Refusal, useAct } from '../act.tsx'
 import { useMe } from '../crew/Leave.tsx'
@@ -34,7 +34,7 @@ export function JobAssignee({ view, steps }: { view: View; steps: JobSteps }) {
   const split = holder.split ? [...new Set(holder.tasks.map((t) => (t.owner ? firstName(t.owner) : 'nobody')))].join(', ') : ''
   const said = holder.split ? `Split: ${split}` : holder.owner ? holder.owner.name : 'Nobody yet'
   const label = `Who has ${stage}`
-  if (!access.can('steps') || access.role === 'crew')
+  if (!access.can('steps') || ownWorkOnly(access.role))
     return (
       <p className="job-assignee" data-none={!holder.owner && !holder.split ? '' : undefined}>
         <Icon name="person" />

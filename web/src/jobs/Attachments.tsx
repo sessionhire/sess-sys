@@ -1,5 +1,5 @@
 import { keepFile } from '../files.ts'
-import {
+import { ownWorkOnly,
   ARRAYCALC_ACCEPT,
   ARRAYCALC_VIEWER,
   arrayCalcTypeOf,
@@ -220,7 +220,7 @@ export function Attachments({ owner, hint, venues, job }: { owner: Owner; hint?:
   // A rigging plot another has taken the place of (ADR 0342) is out of the crew's way, and kept for the office.
   const replaced = replacedPlots(docs)
   const { role } = useAccess()
-  const lookOnly = role === 'crew' || role === 'freelancer'
+  const lookOnly = ownWorkOnly(role) || role === 'freelancer'
   const earlier = lookOnly ? [] : docs.filter((d) => replaced.has(d.id))
   const line = (d: AttachmentView) =>
     changing === d.id && mayChange ? (
@@ -363,7 +363,7 @@ function AttachmentLine({ owner, doc, onChange, of, job, by }: { owner: Owner; d
   const plan = doc.kind === PLAN_3D
   // Crew look at a plan and what's marked on it (ADR 0330); its file is for whoever keeps plans right and uses them in the other apps.
   const { role } = useAccess()
-  const lookOnly = role === 'crew' || role === 'freelancer'
+  const lookOnly = ownWorkOnly(role) || role === 'freelancer'
   const [open, setOpen] = useState(false)
   const load = async () => {
     if (plan) return planFile(doc, owner.name)

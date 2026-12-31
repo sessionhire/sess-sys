@@ -122,6 +122,8 @@ async function main() {
   app.assistantMailbox.start()
   // Each quote's email watched for a week for a bounce, a delay or a reply (ADR 0172), while the mailbox is connected.
   app.quoteWatch.start()
+  // What has stopped working and needs a director, for their bell (audit of 22 December 2026, finding 35).
+  app.statusWatch.start()
   // Offers on WhatsApp (ADR 0125): anything queued while the server was away goes now, and a look each minute after.
   app.whatsappSender.start()
   app.reportIssues.start()

@@ -1115,6 +1115,7 @@ export function OfferForm({ call, crew, onShare }: { call: CallView; crew: CrewV
       )}
       <SuggestedCrew
         role={call.role}
+        department={call.department}
         need={gradeNeededOf(call)}
         crew={crew}
         people={pickable}

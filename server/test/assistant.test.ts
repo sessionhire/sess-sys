@@ -1,6 +1,7 @@
-import { addDays, irishToday, newId, type AssistantStatus, type TodoList, type CommandInput, type CommandName, type EnquiryReading, type Mutation, type QuoteAdvice } from '@sh/shared'
+import { addDays, irishToday, newId, type AssistantStatus, type NoticesPage, type TodoList, type CommandInput, type CommandName, type EnquiryReading, type Mutation, type QuoteAdvice } from '@sh/shared'
 import type { FastifyInstance } from 'fastify'
 import { afterEach, describe, expect, it } from 'vitest'
+import { keepAlerts } from '../src/status-alerts.ts'
 import { buildApp } from '../src/app.ts'
 import { NoAnswer, type Ask, type Asked } from '../src/assistant/claude.ts'
 import { pgliteDb } from '../src/db.ts'
@@ -107,6 +108,26 @@ describe('Claude inside the app', () => {
     expect(spent.json().error).toMatch(/limit/)
   })
 
+  it("tells directors in the bell once the month's limit is spent, until it's put right (audit of 22 December 2026, finding 35)", async () => {
+    const { app, db } = await setup({ limitCents: 8 })
+    const notices = async () => ((await app.inject({ url: '/api/notices?client=desk' })).json() as NoticesPage).notices
+    await ok(app, m('assistant.use', { on: true }))
+    // Nothing wrong: nothing said, and something never set up (backups, the calendar, the mailbox here) isn't news.
+    await app.statusWatch.look()
+    expect(await notices()).toEqual([])
+    expect((await enquiry(app)).statusCode).toBe(200)
+    await app.statusWatch.look()
+    const [told] = await notices()
+    expect(told).toMatchObject({ why: 'app', about: { entity: 'status', id: 'claude' }, who: { name: 'The app' }, forYou: 'It starts again on the 1st, or raise CLAUDE_MONTHLY_LIMIT_USD in Railway.' })
+    expect(told!.what).toMatch(/^Claude: This month’s limit is used: \$0\.\d\d of \$0\.08 this month/)
+    // A later look keeps when it began, so it isn't new again every five minutes.
+    await app.statusWatch.look()
+    expect((await notices())[0]).toMatchObject({ id: told!.id, madeAt: told!.madeAt })
+    // Put right, it goes.
+    await keepAlerts(db, [], new Date())
+    expect(await notices()).toEqual([])
+  })
+
   it('says why when Claude gives no answer, and counts what it cost', async () => {
     const { app } = await setup({ fail: new NoAnswer('Claude wouldn’t answer that one.', { model: 'claude-opus-5-5', inputTokens: 1_000, outputTokens: 0 }) })
     await ok(app, m('assistant.use', { on: true }))
@@ -167,8 +188,9 @@ describe('Claude’s to-do list (ADR 0097)', () => {
       (await db.query<{ id: string; title: string; raised: string; note: string; project_id: string | null; opens: string; due: string; owner_id: string | null }>(
         `SELECT id, title, raised, note, project_id, opens, to_char(due_on, 'YYYY-MM-DD') AS due, owner_id FROM tasks ORDER BY id`
       )).rows
+    // Due the day it's written: `today` is from when this file loaded, so a run across midnight in Ireland is a day on (audit of 22 December 2026, finding 33).
     expect(await tasks()).toMatchObject([
-      { id: `follow-${list.id}-1`, title: 'Chase the Autumn gala quote', raised: 'follow-up', note: 'Sent nine days ago and not answered.', project_id: 'gala', opens: 'quote', due: today },
+      { id: `follow-${list.id}-1`, title: 'Chase the Autumn gala quote', raised: 'follow-up', note: 'Sent nine days ago and not answered.', project_id: 'gala', opens: 'quote', due: expect.toBeOneOf([today, addDays(today, 1)]) },
       { id: `follow-${list.id}-2`, title: 'Ring the Nissan people', project_id: null, opens: 'job' },
     ])
     const { rows: by } = await db.query<{ device: string }>(`SELECT DISTINCT device FROM mutations WHERE name = 'task.raise'`)

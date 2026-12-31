@@ -209,6 +209,9 @@ function recordPlace({ entity, id }: { entity: string; id: string }, view: View)
   const job = (projectId: string | null | undefined) =>
     projectId && view.jobs.jobs.some((j) => j.id === projectId) ? `#jobs/${projectId}` : undefined
   switch (entity) {
+    // Something the app relies on has stopped: Admin › Status says how it stands and what to do.
+    case 'status':
+      return '#admin/status'
     case 'project':
       return job(id)
     case 'phase':

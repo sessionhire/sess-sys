@@ -127,6 +127,25 @@ export class Status {
     return this.looking
   }
 
+  /**
+   * The checks that need a director now (status-alerts.ts): the nightly backup stopped, Google no longer letting the app
+   * at the calendar or the operations mailbox, Claude at its month's limit. Only what the server knows already: nothing
+   * outside is asked, so it can be looked at every few minutes. Something never set up isn't news, so it isn't here.
+   */
+  async alerts(): Promise<StatusCheck[]> {
+    const out: StatusCheck[] = []
+    const b = this.s.backups.status()
+    if (b.configured && b.lastOk && !b.fresh) out.push(await this.backups())
+    const link = this.s.calendar ? await readLink(this.s.db.reads) : undefined
+    if (link?.state === 'reconnect')
+      out.push({ id: 'calendar', group: 'outside', name: 'Google Calendar', state: 'bad', says: link.problem ?? 'Google no longer accepts the app’s access.', todo: 'Connect again under Admin › Connections.' })
+    const mailbox = await this.mailbox()
+    if (mailbox.state === 'bad') out.push(mailbox)
+    const claude = await this.claude()
+    if (claude.state === 'warn') out.push(claude)
+    return out
+  }
+
   private async look(): Promise<SystemStatus> {
     const looks: Promise<StatusCheck>[] = [
       this.server(),

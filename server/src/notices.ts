@@ -1,3 +1,4 @@
+import { alertNotice, readAlerts } from './status-alerts.ts'
 import {
   ADDED_AT_PICK,
   CLAUDE_CLIENT,
@@ -554,7 +555,7 @@ export async function handOffs(q: Queryable, person: string, user: string | null
           AND m.received_at > now() - make_interval(days => $1::int)
           AND NOT ($2::text IS NOT NULL AND m.user_id IS NOT DISTINCT FROM $2::text) AND m.client_id <> ALL($3::text[])
           AND ($4::boolean OR EXISTS (SELECT 1 FROM job_steps s WHERE s.project_id = f.project_id AND s.owner_id = $5::text AND s.step IN ('back', 'deprep')))`,
-      [NOTICE_DAYS, user, own, role === 'director' || role === 'office' || (role === 'head' && department === 'warehouse'), person],
+      [NOTICE_DAYS, user, own, role === 'director' || role === 'office' || role === 'warehouse' || (role === 'head' && department === 'warehouse'), person],
     )
     out.push(
       ...rows.map((r) => {
@@ -654,7 +655,10 @@ export function registerNoticeRoutes(app: FastifyInstance, { db }: { db: Db }) {
       readNotices(db.reads, reader, readsEveryRate(reading), (reading.details ?? 'all') === 'all', timesheets, documentsRead(reading), roleSeesMoney(req.role)),
       readUpTo(db.reads, reader),
     ])
-    return { notices, readUpTo: upTo, found: reader.personId !== undefined }
+    // What has stopped working, to directors (audit of 22 December 2026, finding 35), newest first with the rest.
+    const alerts = !req.role || req.role === 'director' ? (await readAlerts(db.reads)).map(alertNotice) : []
+    const all = alerts.length ? [...alerts, ...notices].sort((a, b) => b.arrivedAt.localeCompare(a.arrivedAt)) : notices
+    return { notices: all, readUpTo: upTo, found: reader.personId !== undefined }
   })
 
   app.post<{ Body: { upTo?: unknown; client?: unknown } }>('/api/notices/read', async (req, reply) => {

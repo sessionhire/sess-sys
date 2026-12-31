@@ -1,5 +1,7 @@
 import {
   daysLabel,
+  firstName,
+  type OfferStatus,
   offerRateFor,
   ownSharePct,
   daysToCancel,
@@ -687,12 +689,18 @@ function OffersPanel({ people, call, onClose, inJob, wait }: { people: PersonVie
   const [at, setAt] = useState(0)
   const prompts = usePromptsMessages()
   const hold = useHoldTheDay()(call.projectId)
-  const share = ownSharePct(call.phase, useView().money.quoting)
+  const view = useView()
+  const share = ownSharePct(call.phase, view.money.quoting)
+  const calls = view.crew.calls
   const person = people[at]
   if (!person) return null
   if (!prompts) return <OfferSent people={people} call={call} wait={wait} onClose={onClose} />
   const n = people.length
   const next = () => (at + 1 < n ? setAt(at + 1) : onClose())
+  // Their offer as it stands now, not as it was when Offer was pressed (audit of 22 December 2026, finding 31): by the third
+  // of three, someone may have taken the place, or they may have answered already.
+  const moved = movedOn(calls.find((c) => c.id === call.id)?.offers.find((o) => o.personId === person.id)?.status, person)
+  if (moved) return <NothingToSend key={at} person={person} why={moved} more={at + 1 < n} onNext={next} />
   const link = linkFor(person)
   if (!link) return <NoLinkYet key={at} person={person} onClose={next} />
   const text = offerMessage(person, atTheirRate(call, person, share), link, hold)
@@ -701,6 +709,42 @@ function OffersPanel({ people, call, onClose, inJob, wait }: { people: PersonVie
       <textarea readOnly value={text} rows={6} />
       <SendButtons key={person.id} person={person} text={text} subject={offerSubject(call, hold)} inJob={inJob} />
     </TellOne>
+  )
+}
+
+/**
+ * Why an offer's message no longer needs sending, in the office's words, or nothing while it still waits on them. No offer
+ * found is left alone: the call may not have reached this device's copy yet.
+ */
+export function movedOn(status: OfferStatus | undefined, person: Pick<Person, 'name'>): string | null {
+  const first = firstName(person)
+  switch (status) {
+    case 'filled':
+      return `Someone else took the last place, and ${first}'s page already says it's filled. Asking if they're free now would be wrong.`
+    case 'cancelled':
+      return `This offer to ${first} was taken back, so there is nothing to ask them.`
+    case 'accepted':
+    case 'confirmed':
+      return `${first} has already said yes on their page.`
+    case 'declined':
+    case 'pulled-out':
+      return `${first} has already said they can't do it.`
+    default:
+      return null
+  }
+}
+
+/** One of several whose offer moved on before their message was sent: said, with the way to the next. */
+function NothingToSend({ person, why, more, onNext }: { person: Pick<Person, 'name'>; why: string; more: boolean; onNext: () => void }) {
+  const panel = useInView()
+  return (
+    <section className="card share" ref={panel} tabIndex={-1} aria-label={`Nothing to send to ${person.name}`}>
+      <h2>Nothing to send to {person.name}</h2>
+      <p className="empty">{why}</p>
+      <button type="button" onClick={onNext}>
+        {more ? 'Next' : 'Done'}
+      </button>
+    </section>
   )
 }
 

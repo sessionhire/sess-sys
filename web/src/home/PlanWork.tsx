@@ -1,4 +1,4 @@
-import { addDays, cellWords, dayLabel, firstName, isDay, listed, minutesWords, mondayOf, plural, taskPlan, weekOf, type ListFilter, type PersonView, type PlanCell, type TodoRow, type View } from '@sh/shared'
+import { ownWorkOnly, addDays, cellWords, dayLabel, firstName, isDay, listed, minutesWords, mondayOf, plural, taskPlan, weekOf, type ListFilter, type PersonView, type PlanCell, type TodoRow, type View } from '@sh/shared'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Refusal, useAct } from '../act.tsx'
 import { arrive } from '../arrival.ts'
@@ -53,7 +53,7 @@ function weekName(monday: string, today: string): string {
 export function PlanWorkScreen({ view }: { view: View }) {
   const hash = useHash()
   const { rows, me, today, access } = useTodoRows(view)
-  const may = access.can('steps') && access.role !== 'crew'
+  const may = access.can('steps') && !ownWorkOnly(access.role)
   const asked = hash.split('/')[2] ?? ''
   const monday = mondayOf(isDay(asked) ? asked : today)
   const days = useMemo(() => weekOf(monday), [monday])

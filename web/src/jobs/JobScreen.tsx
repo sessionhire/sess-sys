@@ -1,6 +1,6 @@
 import { JobPhotosCard } from './JobPhotos.tsx'
 import { UnitBox } from '../UnitBox.tsx'
-import {
+import { ownWorkOnly,
   tidyCallTimes,
   ADD_A_PHASE,
   FINISH_HINT,
@@ -1310,7 +1310,7 @@ function SettleKit({ job, view }: { job: JobView; view: View }) {
   const { me } = useMe(view)
   const { run, error } = useAct()
   const step = view.steps.of(job.id)?.steps.find((s) => s.key === 'kit')
-  const mayTick = access.can('steps') && (access.role !== 'crew' || (!!access.personId && step?.ownerId === access.personId))
+  const mayTick = access.can('steps') && (!ownWorkOnly(access.role) || (!!access.personId && step?.ownerId === access.personId))
   if (!step || step.done || step.skipped || !mayTick || job.status !== 'confirmed' || step.facts.nothingYet || step.facts.short) return null
   return (
     <section className="card settle-kit" aria-label="Ready to pick">

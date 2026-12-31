@@ -1,5 +1,5 @@
 import { callTimeOn } from '../call-times.ts'
-import { certificateName } from '../crew-certificates.ts'
+import { CERTIFICATE_WORDS } from '../crew-certificates.ts'
 import { dayLabel, HOLDING } from '../crew.ts'
 import { debriefAsked } from '../debriefs.ts'
 import { INSPECTION_NAMES, type InspectionKind } from '../inspections.ts'
@@ -346,7 +346,8 @@ export function todoRows(view: View, today: string, { me, can, dismissed = false
     if (view.office.useTimesheets) one('timesheets', 'crew', lists.timesheets.length, `Approve ${plural(lists.timesheets.length, 'timesheet')}`, '#crew/timesheets', STANDING_HEADINGS.timesheets, today)
     one('applications', 'crew', lists.applications.length, `Read ${plural(lists.applications.length, 'application')}`, '#crew/applications', STANDING_HEADINGS.applications, null)
     for (const r of lists.certificates) {
-      const what = r.what === 'certificate' ? certificateName(r.kind) : r.document.title
+      // "a new manual handling certificate", "a new Safe Pass": the thing itself, never the bare kind ("a new manual handling").
+      const what = r.what === 'certificate' ? CERTIFICATE_WORDS[r.kind] : r.document.title
       add({
         id: `cert.${r.person.id}.${r.what === 'certificate' ? r.kind : r.document.id}.${r.expires}`,
         time: 'cert',

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { freeForRole, type CallView, type CrewView } from '../src/sync/crew-view.ts'
-import { gradeNeededOf, gradeNeededWords, roleFit, gradedCount, gradeFromLevel, gradeLabel, gradeOf, gradesAfter, gradesCombined, NOT_GRADED, skillKey, skillTallies, withGrade, withSkill } from '../src/grades.ts'
+import { gradeNeededOf, gradeNeededWords, nearRole, roleFit, gradedCount, gradeFromLevel, gradeLabel, gradeOf, gradesAfter, gradesCombined, NOT_GRADED, skillKey, skillTallies, withGrade, withSkill } from '../src/grades.ts'
 import { vettingLine } from '../src/crew-departments.ts'
 
 describe('grades on skills (ADR 0234)', () => {
@@ -151,5 +151,21 @@ describe("a role's price and pay by grade (ADR 0236)", () => {
     // One grade changes without the others; clearing both of a grade's figures drops the grade.
     expect(gradeRatesWith(role.byGrade, [{ grade: 5, payCents: 36000 }, { grade: 2, payCents: null }])).toEqual({ 5: { dayCents: 52000, payCents: 36000 } })
     expect(tidyGradeRates({ 1: { dayCents: 5 }, 3: { dayCents: -1 }, 4: { payCents: 1.5 }, 5: {} })).toEqual({})
+  })
+})
+
+describe('near a role', () => {
+  it("finds who has a skill that is part of the role, or works in its department, where nobody's skill says it (audit of 22 December 2026, finding 30)", () => {
+    const p = (skills: string[], department: string | null = null) => ({ skills, department })
+    // A skill that is part of the role, or the role part of a skill: whole words, however they're cased.
+    expect(nearRole(p(['Audio']), 'Audio tech')).toBe('has Audio')
+    expect(nearRole(p(['LX op']), 'lx')).toBe('has LX op')
+    expect(nearRole(p(['Audiovisual']), 'Audio tech')).toBeNull()
+    expect(nearRole(p(['Rigging']), 'Audio tech')).toBeNull()
+    // The department the role is asked for in: theirs, or one of their skills.
+    expect(nearRole(p(['Rigging'], 'Audio'), 'FOH engineer', 'audio')).toBe('in audio')
+    expect(nearRole(p(['audio']), 'FOH engineer', 'Audio')).toBe('has audio')
+    expect(nearRole(p(['Rigging'], 'LX'), 'FOH engineer', 'Audio')).toBeNull()
+    expect(nearRole(p(['Audio']), '  ')).toBeNull()
   })
 })

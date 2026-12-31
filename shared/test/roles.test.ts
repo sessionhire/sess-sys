@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ABILITIES, COMMAND_NAMES, COMMAND_NEEDS, emailTakenBy, holdsARole, isMoneyChange, isSystemAdmin, mayChangeWhoSignsIn, refusalFor, ROLES, ROLE_CAN, roleForEmail, roleMayRun, whoSignsInRefusal, type RolePerson } from '../src/index.ts'
+import { ABILITIES, COMMAND_NAMES, COMMAND_NEEDS, emailTakenBy, holdsARole, isMoneyChange, isSystemAdmin, mayChangeWhoSignsIn, ownWorkOnly, readingFor, refusalFor, roleCan, ROLES, ROLE_CAN, roleForEmail, roleMayRun, whoSignsInRefusal, type RolePerson } from '../src/index.ts'
 
 const p = (id: string, email: string | null, extra: Partial<RolePerson> = {}): RolePerson => ({ id, kind: 'staff', email, archived: false, role: null, ...extra })
 
@@ -70,8 +70,17 @@ describe('roles', () => {
 
   it('say who can, and who to ask', () => {
     expect(refusalFor('freelancer', 'jobs')).toBe('Only the office and directors can change jobs, clients and venues. Your role is Freelancer; a director can change it on your person on the Crew tab.')
-    expect(refusalFor('crew', 'stock')).toMatch(/^Only the office, heads of department and directors can change stock and the warehouse\./)
+    expect(refusalFor('crew', 'stock')).toMatch(/^Only the office, heads of department, warehouse staff and directors can change stock and the warehouse\./)
     expect(refusalFor('office', 'company')).toMatch(/^Only directors can change roles, erase a person, delete a quote or start fresh\./)
+  })
+
+  it('give the warehouse kit and stock, and hold it to its own work as staff crew are (ADR 0351)', () => {
+    expect(ROLES).toEqual(['director', 'office', 'head', 'warehouse', 'crew', 'freelancer'])
+    expect((['kit', 'stock', 'fault', 'photos', 'steps'] as const).map((a) => roleCan('warehouse', a))).toEqual([true, true, true, true, true])
+    expect((['crew', 'jobs', 'settings', 'company'] as const).map((a) => roleCan('warehouse', a))).toEqual([false, false, false, false])
+    expect([undefined, 'director', 'office', 'head', 'warehouse', 'crew', 'freelancer'].map(ownWorkOnly)).toEqual([false, false, false, false, true, true, false])
+    expect(readingFor('warehouse')).toMatchObject({ rates: false, links: 'own', details: 'phones' })
+    expect(refusalFor('warehouse', 'crew')).toMatch(/^Only the office, heads of department and directors can .*Your role is Warehouse;/)
   })
 
   it("keep the email and type of someone who holds a role to the office and directors, and each email to one person (audit finding 12)", () => {

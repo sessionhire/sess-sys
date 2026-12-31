@@ -62,6 +62,9 @@ interface Queued {
   tries: number
 }
 
+/** Why a message didn't go while WhatsApp is on in the app and not set up on the server, as its offer's row says it. */
+export const NOT_SET_UP = "WhatsApp isn't set up yet, so nothing went. See Admin › Connections."
+
 export interface SenderOptions {
   log?: { warn: (o: object, msg: string) => void }
   report?: (err: unknown) => void
@@ -85,7 +88,8 @@ export class WhatsAppSender {
   }
 
   start() {
-    if (this.timer || !this.whatsapp.configured) return
+    // Started whether or not WhatsApp is set up: with it not, what's queued is said not to have gone (notSetUp).
+    if (this.timer) return
     this.timer = setInterval(() => void this.kick(), EVERY_MS)
     this.timer.unref()
     void this.kick()
@@ -98,8 +102,7 @@ export class WhatsAppSender {
 
   /** Something changed: send what's queued. A kick while sending goes round once more after, so nothing waits a minute. */
   kick(): Promise<void> {
-    // Not set up, nothing can go: what's queued waits, and the server takes no look for it.
-    if (!this.whatsapp.configured) return Promise.resolve()
+    if (!this.whatsapp.configured) return this.notSetUp()
     if (this.running) {
       this.again = true
       return this.running
@@ -116,6 +119,29 @@ export class WhatsAppSender {
       } while (this.again)
     })().finally(() => (this.running = undefined))
     return this.running
+  }
+
+  /**
+   * WhatsApp is switched on in the app but not set up on the server (audit of 22 December 2026, finding 32): nothing can
+   * go, so a message queued is said not to have gone once its offer's wait is over, with why. Left queued it read "Going
+   * on WhatsApp." for ever, which hid that nothing had reached the person and that ringing them was the way. Nothing is
+   * sent later either: by the time it is set up, an old offer's message would be stale news.
+   */
+  private async notSetUp(): Promise<void> {
+    try {
+      const { rows } = await this.db.query<{ offer_id: string | null }>(
+        `UPDATE whatsapp_messages w SET state = 'failed', problem = $1, tried_at = $2
+          WHERE state = 'queued'
+            AND NOT EXISTS (SELECT 1 FROM offers o WHERE o.id = w.offer_id AND o.goes_at > now())
+            AND NOT EXISTS (SELECT 1 FROM job_stops s WHERE s.project_id = w.project_id AND s.goes_at > now())
+        RETURNING offer_id`,
+        [NOT_SET_UP, this.now()]
+      )
+      for (const offerId of new Set(rows.map((r) => r.offer_id))) await this.show(offerId)
+    } catch (err) {
+      this.options.log?.warn({ err: err instanceof Error ? err.message : String(err) }, 'WhatsApp messages could not be marked as not sent')
+      this.options.report?.(err)
+    }
   }
 
   /** The offer's row as it now is, for devices: "sent on WhatsApp", or not and why. */

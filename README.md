@@ -6,36 +6,54 @@ Offline-first web app for phone and laptop, coexisting with Google Calendar
 during the move and handing off to [Crewbox](https://github.com/legofsalmon/crewbox)
 on site.
 
-Phase 0 is built, with the phone field test left: the offline sync
-engine, crew booking, staff sign-in, nightly backups and error alerts
-(both switched on 19 October 2026), and a history of every change with a
-download of everything. Everything on
-the Phase 1 list is built too: clients, venues and each job's phases,
-with crew asked for from the job, confirmed jobs written to Google
-Calendar, crew invited to their days there, with their answers read back
-(behind a switch that starts off), a week and month planner by job or by
-person that flags clashes, bringing in the jobs already on Google
-Calendar, and a read-only calendar feed of each person's own bookings.
-Phase 2, the warehouse, has started with the catalogue in the Stock tab:
-products numbered or counted, items with Session Hire numbers, places,
-cases and counts; kit on jobs, with shortages flagged and subhire; and
-printing labels, with numbers set aside for each run and labels put on
-items by scanning them; scanning labels with the phone's camera in
-the app; a pick list for each job, with kit scanned out and back in
-on a phone, with no signal too; and damaged and missing kit reported as
-it comes back, with a repair list; and PAT tests and thorough
-examinations recorded, a batch at a time by scanning, with failed and
-overdue kit kept off jobs; and each job holding its kit a day either
-side to get it ready and check it back in, with kit still out after its
-job kept off the next. Phase 3, crew, has call sheets for each
-phase: in the app, on paper, and on each freelancer's private link,
-with who to ring on the day; and timesheets, the days worked at the day
-rate and the extras, sent from a freelancer's link and approved by the
-office in one step. Until the real stock and crew lists
-are in, Admin puts in made-up data to try every part of the
-app with, and Start fresh clears it all before the real data goes in.
-The app runs on Railway. Start with the
-**Session Hire Blueprint**,
+It has been live since autumn 2026 and, from 1 January 2027, is the
+company's one system for every job quoted from that day. What it does,
+as of the end of December 2026 (version 1.43x; Admin › What's changed in
+the app, and [shared/src/changelog.ts](shared/src/changelog.ts), list
+every version in plain words):
+
+- **Jobs:** enquiries, quotes and confirmed work with their phases,
+  venues and clients; a board, a week and month planner, and a master
+  calendar; each job's stages and tasks with who has them; documents,
+  photos and a 3D plan of the venue.
+- **Quotes:** priced lines for kit, crew, delivery and subsistence, an
+  LED screen builder, a PDF and an email to the client, and a page where
+  the client accepts online.
+- **Crew:** staff and freelancers with skills, grades and documents;
+  calls and offers answered on a private link, by calendar invite or in
+  the app; call sheets, timesheets and leave; roles that decide what each
+  person can change and read.
+- **Stock and warehouse:** the catalogue, numbered items and counts,
+  labels, scanning with a phone's camera, pick lists out and back with no
+  signal, faults, tests and inspections, sub-hire and purchases, vans.
+- **Money:** margins by job and month, what is quoted and not yet
+  billed, hire rates and replacement values. Invoicing stays in the
+  accounts package.
+- **Around it:** a shared to-do list, a history of every change, nightly
+  backups with a test restore, a status page, and Claude reading the
+  operations mailbox and drafting quotes, each behind its own switch.
+
+It runs as one server (Fastify on Node, Postgres) on Railway, with the
+web app as an installable page and thin iPhone and Android shells in
+[app/](app). The same code runs offline on every device and syncs when
+there is signal.
+
+### Working on it
+
+```bash
+npm install
+npm run dev            # the server and the web app, with an in-memory database
+npm run typecheck
+npm test               # shared and server tests (long: the pull request's checks run them too)
+npm run build:web && npx playwright test e2e/<file>   # browser tests, against the built web app
+```
+
+[CLAUDE.md](CLAUDE.md) has the rules for a change: the design system,
+the changelog entry and version every app change carries, and the
+decision records in [docs/adr/](docs/adr). [docs/progress.md](docs/progress.md)
+is the log of what was built and checked, newest first.
+
+Start with the **Session Hire Blueprint**,
 [docs/hub/index.html](docs/hub/index.html): one page that pulls together the
 research, principles, architecture, stock tracking, roadmap and decisions,
 with the full documents embedded. Open it in a browser. After editing any

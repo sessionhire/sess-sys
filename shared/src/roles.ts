@@ -24,13 +24,18 @@ import type { CommandName } from './commands.ts'
  * days off go through their private link; signed in, they can look and
  * report a fault, and read nobody's pay or link but their own.
  */
-export const ROLES = ['director', 'office', 'head', 'crew', 'freelancer'] as const
+/**
+ * The warehouse is a role again (ADR 0351): the people who pick, scan and check kit back change kit and stock without a
+ * head of department's role, which also books crew and can be let see rates. In everything else it is staff crew's.
+ */
+export const ROLES = ['director', 'office', 'head', 'warehouse', 'crew', 'freelancer'] as const
 export type Role = (typeof ROLES)[number]
 
 export const ROLE_LABELS: Record<Role, string> = {
   director: 'Director',
   office: 'Office and production',
   head: 'Head of department',
+  warehouse: 'Warehouse',
   crew: 'Staff crew',
   freelancer: 'Freelancer',
 }
@@ -40,6 +45,7 @@ export const ROLE_LINES: Record<Role, string> = {
   director: 'Everything, and the things only a director does: roles, erasing a person, deleting a quote, starting fresh.',
   office: 'Jobs, crew, kit and stock, money, and the settings: calendar, office details, bringing lists in, downloads.',
   head: "Crew and their bookings, kit on jobs, stock and the warehouse, the purchase list, and jobs' steps. Not jobs themselves, nor settings.",
+  warehouse: "Kit on jobs, stock and the warehouse: pick lists, scanning out and back, labels, counts and faults. Everything else as staff crew: their own leave, offers and tasks, and nobody else's pay, link, email, notes or documents.",
   crew: "Their own leave and days in lieu, answering their own offers, the job steps given to them, putting photos on jobs, saying how a job went, adding new products to the stock list, asking for kit to be bought and voting for it, and reporting a fault. They can look at the rest, but nobody else's pay, link, email, notes or documents.",
   freelancer: "Reporting a fault, adding new products to the stock list, and asking for kit to be bought and voting for it. Their offers, bookings, timesheets, days off and photos of the jobs they're on go through their private link; they can look at the rest, but nobody else's pay, link, phone, email, notes or documents.",
 }
@@ -72,6 +78,8 @@ export const ROLE_CAN: Record<Role, readonly Ability[]> = {
   director: ABILITIES,
   office: ['jobs', 'crew', 'kit', 'stock', 'fault', 'leave', 'steps', 'ask', 'answer', 'photos', 'debrief', 'products', 'money', 'settings'],
   head: ['crew', 'kit', 'stock', 'fault', 'leave', 'steps', 'ask', 'answer', 'photos', 'debrief', 'products'],
+  // The warehouse is staff crew who also change kit on jobs and stock (ADR 0351); held to their own steps and tasks as crew are.
+  warehouse: ['kit', 'stock', 'fault', 'leave', 'steps', 'ask', 'answer', 'photos', 'debrief', 'products'],
   // Staff crew tick or hand on their own steps only (ADR 0073), which the step's handler checks on top.
   // and answer their own offers in the app (ADR 0111), which offer.respond's handler checks on top.
   // Every member of staff puts photos on a job (ADR 0182); taking down someone else's needs jobs, which jobPhoto.remove checks on top.
@@ -372,7 +380,7 @@ export const roleMayRun = (role: Role, name: CommandName) => {
 
 /** "the office and directors", the roles that can, in the order of the list. */
 function whoCan(ability: Ability): string {
-  const names = ROLES.filter((r) => roleCan(r, ability)).map((r) => (r === 'director' ? 'directors' : r === 'crew' ? 'staff crew' : r === 'office' ? 'the office' : r === 'head' ? 'heads of department' : 'freelancers'))
+  const names = ROLES.filter((r) => roleCan(r, ability)).map((r) => (r === 'director' ? 'directors' : r === 'crew' ? 'staff crew' : r === 'office' ? 'the office' : r === 'head' ? 'heads of department' : r === 'warehouse' ? 'warehouse staff' : 'freelancers'))
   // Directors last: "the office and directors".
   const ordered = [...names.filter((n) => n !== 'directors'), ...names.filter((n) => n === 'directors')]
   return ordered.length < 2 ? (ordered[0] ?? 'directors') : `${ordered.slice(0, -1).join(', ')} and ${ordered.at(-1)}`
@@ -447,6 +455,12 @@ export const sameEmail = (a: string | null | undefined, b: string | null | undef
  * finding 12): the email is how their account finds them, and a freelancer
  * has none. Read from the role as kept, so a freelancer who was one counts.
  */
+/**
+ * Staff held to what is theirs: their own steps and tasks, never the Board's order or giving work out (ADR 0073). Staff
+ * crew, and the warehouse (ADR 0351), whose role adds kit and stock and nothing else.
+ */
+export const ownWorkOnly = (role: string | null | undefined) => role === 'crew' || role === 'warehouse'
+
 export const holdsARole = (p: Pick<RolePerson, 'role'>) => p.role !== null && p.role !== 'crew' && p.role !== 'freelancer'
 
 /**

@@ -28,10 +28,17 @@ export interface Mail {
   text: string
   /** Sent to a list (a newsletter, a receipt): never read as an enquiry. */
   bulk: boolean
+  /**
+   * The names of the files attached, which nothing here reads (audit of 22 December 2026, small ones): said beside what
+   * Claude made of the email, so a plot or a rider sent as a PDF isn't taken as read. Not the pictures in a signature.
+   */
+  files?: string[]
 }
 
 interface Part {
   mimeType?: string
+  /** Gmail gives a part its file's name when it is an attachment; empty for the text itself. */
+  filename?: string
   body?: { data?: string }
   parts?: Part[]
   headers?: { name: string; value: string }[]
@@ -159,7 +166,26 @@ function mailOf(m: Message): Mail {
     at: new Date(Number(m.internalDate ?? 0) || Date.now()).toISOString(),
     text: withoutQuoted(bodyOf(p)).slice(0, MAIL_LENGTH),
     bulk: !!header(p, 'list-unsubscribe') || /^(bulk|list|junk)$/i.test(header(p, 'precedence').trim()),
+    files: filesOf(p),
   }
+}
+
+/** The most file names kept for one email, and the longest. */
+const MOST_FILES = 10
+const FILE_NAME_LENGTH = 80
+
+/** The files attached to an email, by name: every part with one, but for pictures set into the text (a signature's logo). */
+export function filesOf(p: Part | undefined): string[] {
+  const out: string[] = []
+  const walk = (at: Part | undefined) => {
+    if (!at) return
+    const name = at.filename?.trim()
+    const inText = !!at.mimeType?.startsWith('image/') && (at.headers ?? []).some((h) => h.name.toLowerCase() === 'content-id')
+    if (name && !inText) out.push(name.slice(0, FILE_NAME_LENGTH))
+    for (const c of at.parts ?? []) walk(c)
+  }
+  walk(p)
+  return [...new Set(out)].slice(0, MOST_FILES)
 }
 
 /** The plain text of an email: its text part, or its HTML part as text. */

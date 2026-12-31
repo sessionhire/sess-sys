@@ -1,5 +1,6 @@
 import { expect, test, type APIRequestContext } from './test.js'
 import { askForCrewOn, asked, jobWithPhase } from './ask.ts'
+import { signalBack } from './signal.ts'
 
 /**
  * The grade a role needs and who Offer suggests for it (ADR 0234, step 3): Add a role asks for a grade, the call says it,
@@ -129,3 +130,74 @@ for (const width of [390, 320, 1280]) {
     await expect(page.getByRole('main')).not.toContainText('Senior or above')
   })
 }
+
+test("a role nobody has as a skill suggests those near it: a skill that is part of it, said as why", async ({ browser, request }) => {
+  // Proves (audit of 22 December 2026, finding 30): suggestions matched a role's words to a skill's exactly, so most roles
+  // suggested nobody. Someone with a skill that is part of the role is offered under "Near it", with why, never a grade,
+  // after the line that says nobody has the role itself; Pick moves them like anyone else and nothing is sent.
+  const id = Date.now().toString(36)
+  const role = `Foldback ${id} engineer`
+  await push(request, `near-${id}`, [person(`f-${id}`, `Fiadh Near-${id}`, [`Foldback ${id}`]), person(`g-${id}`, `Gearóid Far-${id}`, [`Followspot ${id}`])])
+  const job = await jobWithPhase(request, { name: `Near ${id}`, start: day(21) })
+  const page = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage()
+  const form = await askForCrewOn(page, job)
+  await form.getByRole('combobox', { name: 'Role' }).fill(role)
+  await form.getByRole('button', { name: 'Add role' }).click()
+  await asked(page)
+  const call = page.locator('.call-card, li, article').filter({ hasText: role }).filter({ has: page.getByRole('button', { name: 'Offer…' }) }).last()
+  await call.getByRole('button', { name: 'Offer…' }).click()
+  const suggested = page.getByRole('group', { name: `Suggested for ${role}` })
+  await expect(suggested).toContainText(`Nobody left to ask has ${role} as a skill.`)
+  const near = suggested.getByRole('region', { name: 'Near it' })
+  const hers = near.getByRole('listitem').filter({ hasText: `Fiadh Near-${id}` })
+  await expect(hers).toContainText(`has Foldback ${id}`)
+  await expect(hers).not.toContainText('Not graded')
+  await expect(near).not.toContainText(`Gearóid Far-${id}`)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+  await hers.getByRole('button', { name: `Pick Fiadh Near-${id}` }).click()
+  await expect(near.getByRole('listitem').filter({ hasText: `Fiadh Near-${id}` })).toHaveCount(0)
+})
+
+test("sending an offer to several people looks at each offer as it stands, and doesn't ask someone whose place has gone", async ({ browser, request }) => {
+  // Proves (audit of 22 December 2026, finding 31): "Send to 2 people" kept the offers as they were when Offer was pressed, so
+  // the second message still asked "are you free" of someone whose offer had since been taken back or filled. The second
+  // panel now says there is nothing to send, and why.
+  const id = Date.now().toString(36)
+  const role = `Patch ${id}`
+  const [first, second] = [`Aoife Still-${id}`, `Brían Gone-${id}`]
+  await push(request, `several-${id}`, [['messages.prompt', { on: true }], person(`a-${id}`, first, [role]), person(`b-${id}`, second, [role])])
+  try {
+    const job = await jobWithPhase(request, { name: `Several ${id}`, start: day(22) })
+    const page = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage()
+    const form = await askForCrewOn(page, job)
+    await form.getByRole('combobox', { name: 'Role' }).fill(role)
+    await form.getByLabel('How many').fill('2')
+    await form.getByRole('button', { name: 'Add role' }).click()
+    await asked(page)
+    const call = page.locator('.call-card, li, article').filter({ hasText: role }).filter({ has: page.getByRole('button', { name: 'Offer…' }) }).last()
+    await call.getByRole('button', { name: 'Offer…' }).click()
+    await page.getByRole('group', { name: `Suggested for ${role}` }).getByRole('button', { name: /^Pick the top 2/ }).click()
+    await page.getByRole('button', { name: 'Offer to 2 people', exact: true }).click()
+    const one = page.getByRole('region', { name: `Send offer to ${first}` })
+    await expect(one.getByRole('heading', { level: 2 })).toHaveText(`Send to 2 people: ${first} (1 of 2)`)
+    await expect(page.locator('.conn[role="status"]')).toHaveText('Up to date')
+    // The second offer is taken back from somewhere else before its message is reached.
+    let offer: { id: string } | undefined
+    await expect(async () => {
+      const { changes } = (await (await request.get('/api/sync/pull?after=0')).json()) as { changes: { entity: string; data: { id: string; personId?: string } }[] }
+      offer = changes.filter((c) => c.entity === 'offer' && c.data.personId === `b-${id}`).at(-1)?.data
+      expect(offer).toBeTruthy()
+    }).toPass({ timeout: 15_000 })
+    await push(request, `several-back-${id}`, [['offer.cancel', { id: offer!.id }]])
+    await page.context().setOffline(true)
+    await signalBack(page.context(), page)
+    await one.getByRole('button', { name: 'Done, next' }).click()
+    const gone = page.getByRole('region', { name: `Nothing to send to ${second}` })
+    await expect(gone).toContainText(`This offer to Brían was taken back, so there is nothing to ask them.`)
+    await expect(gone.locator('textarea')).toHaveCount(0)
+    await gone.getByRole('button', { name: 'Done' }).click()
+    await expect(gone).toHaveCount(0)
+  } finally {
+    await push(request, `several-quiet-${id}`, [['messages.prompt', { on: false }]])
+  }
+})

@@ -31,7 +31,7 @@ export function StarterPackagesCard({ view }: { view: View }) {
       </p>
       {plan.products.length > 0 && (
         <p className="hint">
-          The mic packages need {plan.products.length} products the stock list doesn't have yet ({plan.products.map((p) => p.name).join(', ')}): they're added too, with nothing counted, for the warehouse to
+          The mic packages need {plan.products.length === 1 ? 'one product' : `${plan.products.length} products`} the stock list doesn't have yet ({plan.products.map((p) => p.name).join(', ')}): {plan.products.length === 1 ? "it's" : "they're"} added too, with nothing counted, for the warehouse to
           count.
         </p>
       )}

@@ -1,4 +1,4 @@
-import {
+import { ownWorkOnly,
   addDays,
   dayLabel,
   dismissesTasks,
@@ -112,7 +112,7 @@ export function HomeViews({ view, current }: { view: View; current: 'overview' |
         { key: 'overview', href: '#home', label: 'Overview' },
         { key: 'todo', href: TODO_HREF, label: 'To do', count: todoDueCount(rows, me?.id) },
         // Sharing the work out is the office's, the heads' and the directors' (ADR 0289).
-        ...(access.role !== 'crew' ? [{ key: 'plan', href: PLAN_HREF, label: 'Plan the work' }] : []),
+        ...(!ownWorkOnly(access.role) ? [{ key: 'plan', href: PLAN_HREF, label: 'Plan the work' }] : []),
       ]}
     />
   )
@@ -140,7 +140,7 @@ export const ABOUT_FILTER: ListFilter<TodoRow> = {
 export function TodoScreen({ view }: { view: View }) {
   const [now, setNow] = useState(() => Date.now())
   const { rows, me, today, access } = useTodoRows(view, now)
-  const isCrew = access.role === 'crew'
+  const isCrew = ownWorkOnly(access.role)
   const may = access.can('steps')
   const mayGive = may && !isCrew
   // The office and the directors say a task doesn't need doing, and bring one back (ADR 0292).

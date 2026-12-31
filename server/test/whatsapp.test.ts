@@ -224,12 +224,18 @@ describe('offers on WhatsApp (ADR 0125)', () => {
     expect((await set.app.inject({ url: '/api/whatsapp' })).json()).toMatchObject({ configured: true, number: '+353 1 555 0100', name: 'Session Hire', quality: 'GREEN', missing: [] })
     const bare = await setUp({ configured: false })
     expect((await bare.app.inject({ url: '/api/whatsapp' })).json()).toMatchObject({ configured: false })
-    // Without the key the switch stays off in practice: nothing is queued that could ever go, and nothing is looked for.
+    // Without the key nothing can go. While the offer waits for Undo its message waits with it; after, it is said not to
+    // have gone, with why, on the offer's row, so it never reads "Going on WhatsApp." for ever (audit of 22 December 2026, finding 32).
     await bare.send('whatsapp.use', { mode: 'on', testTo: [] })
     const aoife = await bare.person('Aoife Byrne', '087 123 4567')
-    await bare.offer(await bare.call(), aoife)
+    const offerId = newId()
+    expect(await bare.send('offer.send', { id: offerId, callId: await bare.call(), personId: aoife, override: false })).toMatchObject({ status: 'applied' })
     expect(await bare.messages()).toEqual([expect.objectContaining({ state: 'queued' })])
+    await bare.waitOver(offerId)
+    expect(await bare.messages()).toEqual([expect.objectContaining({ state: 'failed', problem: "WhatsApp isn't set up yet, so nothing went. See Admin › Connections." })])
     expect(bare.meta.sent).toEqual([])
+    const { changes } = (await bare.app.inject({ url: '/api/sync/pull?after=0' })).json() as { changes: { entity: string; id: string; data: { whatsapp?: { state: string; problem?: string } } }[] }
+    expect(changes.filter((c) => c.entity === 'offer' && c.id === offerId).at(-1)!.data.whatsapp).toMatchObject({ state: 'failed', problem: "WhatsApp isn't set up yet, so nothing went. See Admin › Connections." })
   })
 
   it('refuses a test number with no country code it can work out', async () => {

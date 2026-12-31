@@ -1,4 +1,4 @@
-import { dismissesTasks, TASK_DISMISS_NOT_YOURS, nextRepeat, tickDay, ERASED_REFUSAL, HOLDING, isAutoTaskId, stepOwnerRefusal, TASK_CLAUDES, TASK_FIRST_NOT_YOURS, TASK_GONE, TASK_LINK_NOT_YOURS, taskFreelancerRefusal, irishToday, TASK_NO_ANSWER, TASK_NOT_YOURS, TASK_ON_ITS_JOB, TASK_PLAN_NOT_YOURS, TASK_WORKED_OUT, type CommandArgs, type Task } from '@sh/shared'
+import { ownWorkOnly, dismissesTasks, TASK_DISMISS_NOT_YOURS, nextRepeat, tickDay, ERASED_REFUSAL, HOLDING, isAutoTaskId, stepOwnerRefusal, TASK_CLAUDES, TASK_FIRST_NOT_YOURS, TASK_GONE, TASK_LINK_NOT_YOURS, taskFreelancerRefusal, irishToday, TASK_NO_ANSWER, TASK_NOT_YOURS, TASK_ON_ITS_JOB, TASK_PLAN_NOT_YOURS, TASK_WORKED_OUT, type CommandArgs, type Task } from '@sh/shared'
 import { getPerson, personByEmail } from '../crew/store.ts'
 import { readErasure } from '../erasure/places.ts'
 import { emit, emitRemoved, Refused, type Ctx } from '../kernel.ts'
@@ -69,7 +69,7 @@ export const taskHandlers: { [N in Name]: Handler<N> } = {
     const was = await getTask(ctx.tx, a.id, true)
     if (was && was.kind !== 'hand') throw new Refused({ code: 'conflict', message: TASK_WORKED_OUT })
     const me = await doer(ctx, a.by)
-    if (ctx.role === 'crew') {
+    if (ownWorkOnly(ctx.role)) {
       // Their own to write and to change; given only to themselves or left for someone to take.
       if (was ? !(me && was.madeBy === me) : false) throw new Refused({ code: 'forbidden', message: TASK_NOT_YOURS })
       if (a.ownerId !== null && a.ownerId !== me && a.ownerId !== was?.ownerId) throw new Refused({ code: 'forbidden', message: TASK_NOT_YOURS })
@@ -92,7 +92,7 @@ export const taskHandlers: { [N in Name]: Handler<N> } = {
     // A job's own task has its owner on the job (jobStep.set), where its page, the Board and the bell read it.
     if (a.id.startsWith('step.')) throw new Refused({ code: 'conflict', message: TASK_ON_ITS_JOB })
     const me = await doer(ctx, a.by)
-    if (ctx.role === 'crew') {
+    if (ownWorkOnly(ctx.role)) {
       // Taking one nobody has, or putting their own back.
       const takes = a.ownerId !== null && a.ownerId === me && (was?.ownerId ?? null) === null
       const drops = a.ownerId === null && !!me && was?.ownerId === me
@@ -117,7 +117,7 @@ export const taskHandlers: { [N in Name]: Handler<N> } = {
     const has = step ? await stepOwner(ctx, a.id) : (was?.ownerId ?? null)
     const to = a.ownerId === undefined ? has : a.ownerId
     // Staff crew plan their own day: a task they have, or one nobody has that they take with it.
-    if (ctx.role === 'crew' && !(me && to === me && (has === null || has === me))) throw new Refused({ code: 'forbidden', message: TASK_PLAN_NOT_YOURS })
+    if (ownWorkOnly(ctx.role) && !(me && to === me && (has === null || has === me))) throw new Refused({ code: 'forbidden', message: TASK_PLAN_NOT_YOURS })
     // Given with the plan, or put on another day while a freelancer has it: the day has to be one they're in for.
     if (a.ownerId && a.ownerId !== was?.ownerId) await checkOwner(ctx, a.ownerId, a.planOn)
     else if (to && a.planOn && a.planOn !== was?.planOn && !step) await checkOwner(ctx, to, a.planOn)
@@ -130,7 +130,7 @@ export const taskHandlers: { [N in Name]: Handler<N> } = {
   },
 
   async 'task.first'(ctx, a) {
-    if (ctx.role === 'crew') throw new Refused({ code: 'forbidden', message: TASK_FIRST_NOT_YOURS })
+    if (ownWorkOnly(ctx.role)) throw new Refused({ code: 'forbidden', message: TASK_FIRST_NOT_YOURS })
     const was = await getTask(ctx.tx, a.id, true)
     if (!was && !isAutoTaskId(a.id)) throw new Refused({ code: 'not-found', message: TASK_GONE })
     const me = await doer(ctx, a.by)
@@ -147,7 +147,7 @@ export const taskHandlers: { [N in Name]: Handler<N> } = {
     if (!was && !isAutoTaskId(a.id)) throw new Refused({ code: 'not-found', message: TASK_GONE })
     const me = await doer(ctx, a.by)
     // Staff crew say how long their own takes: one they have or wrote.
-    if (ctx.role === 'crew' && !(was && me && (was.ownerId === me || was.madeBy === me))) throw new Refused({ code: 'forbidden', message: TASK_NOT_YOURS })
+    if (ownWorkOnly(ctx.role) && !(was && me && (was.ownerId === me || was.madeBy === me))) throw new Refused({ code: 'forbidden', message: TASK_NOT_YOURS })
     await ctx.tx.query(
       `INSERT INTO tasks (id, kind, minutes, made_by) VALUES ($1, 'auto', $2, $3)
        ON CONFLICT (id) DO UPDATE SET minutes = $2`,
@@ -164,7 +164,7 @@ export const taskHandlers: { [N in Name]: Handler<N> } = {
     // staff to record: the app still closes it itself.
     if (ctx.via === 'link' && !(me && was.ownerId === me)) throw new Refused({ code: 'forbidden', message: TASK_LINK_NOT_YOURS })
     if (was.kind !== 'hand' && ctx.via !== 'link' && a.done) throw new Refused({ code: 'conflict', message: TASK_WORKED_OUT })
-    if (ctx.role === 'crew' && !theirs(was, me)) throw new Refused({ code: 'forbidden', message: TASK_NOT_YOURS })
+    if (ownWorkOnly(ctx.role) && !theirs(was, me)) throw new Refused({ code: 'forbidden', message: TASK_NOT_YOURS })
     // A repeating task (ADR 0291) moves on to its next day and comes off the plan; not done again puts the last tick back.
     if (was.kind === 'hand' && was.repeat && !was.doneAt) {
       const on = tickDay(a.on, new Date())
@@ -204,7 +204,7 @@ export const taskHandlers: { [N in Name]: Handler<N> } = {
     // Already gone is what was asked for.
     if (!was) return
     if (was.kind !== 'hand') throw new Refused({ code: 'conflict', message: TASK_WORKED_OUT })
-    if (ctx.role === 'crew' && !(was.madeBy && was.madeBy === (await doer(ctx, undefined)))) throw new Refused({ code: 'forbidden', message: TASK_NOT_YOURS })
+    if (ownWorkOnly(ctx.role) && !(was.madeBy && was.madeBy === (await doer(ctx, undefined)))) throw new Refused({ code: 'forbidden', message: TASK_NOT_YOURS })
     await ctx.tx.query('DELETE FROM tasks WHERE id = $1', [a.id])
     await emitRemoved(ctx, 'task', a.id)
   },
@@ -230,7 +230,7 @@ export const taskHandlers: { [N in Name]: Handler<N> } = {
     if (was.raised !== 'question') throw new Refused({ code: 'conflict', message: TASK_NO_ANSWER })
     const me = await doer(ctx, a.by)
     // Claude's tasks are the office's and the directors'; anyone else answers only one given to them.
-    if ((ctx.role === 'crew' || ctx.role === 'head') && !(me && was.ownerId === me)) throw new Refused({ code: 'forbidden', message: TASK_NOT_YOURS })
+    if ((ownWorkOnly(ctx.role) || ctx.role === 'head') && !(me && was.ownerId === me)) throw new Refused({ code: 'forbidden', message: TASK_NOT_YOURS })
     // Answered is done; the tick is the first answer's, and a later answer only changes the words.
     await ctx.tx.query('UPDATE tasks SET answer = $2, done_at = coalesce(done_at, now()), done_by = CASE WHEN done_at IS NULL THEN $3 ELSE done_by END WHERE id = $1', [a.id, a.answer, me])
     await emit(ctx, 'task', a.id, await getTask(ctx.tx, a.id))

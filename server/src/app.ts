@@ -115,6 +115,7 @@ import { registerDamageRoutes } from './finance/damage.ts'
 import { registerDamageEmailRoutes } from './finance/damage-email.ts'
 import { registerOrderRoutes } from './subhire/order-pdf.ts'
 import { registerStatusRoutes, Status, type OutsideLooks } from './status.ts'
+import { StatusWatch } from './status-alerts.ts'
 import { registerTrackerRoutes } from './trackers/routes.ts'
 import { registerPrinterRoutes, type PrinterOptions } from './printer/routes.ts'
 import { registerPtouchRelayRoutes, type PtouchRelayOptions } from './ptouch/routes.ts'
@@ -282,6 +283,8 @@ declare module 'fastify' {
     /** Claude reading the operations mailbox (ADR 0098); the caller starts it once the server is listening. */
     assistantMailbox: Mailbox
     quoteWatch: QuoteWatch
+    /** Looks every few minutes for what has stopped and needs a director (status-alerts.ts); the caller starts it. */
+    statusWatch: StatusWatch
     /** Sends offers on WhatsApp as they're made (ADR 0125); the caller starts its once-a-minute look. */
     whatsappSender: WhatsAppSender
     /** Bugs and ideas kept in step with their issues on GitHub (ADR 0322); the caller starts it. */
@@ -889,10 +892,10 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   registerPrinterRoutes(app, { db, log: app.log, ...options.printer })
   // The Brother relay (ADR 0278): a computer by the PT-P900W asks the app for anything to print.
   registerPtouchRelayRoutes(app, { db, ...options.ptouchRelay })
-  registerStatusRoutes(
-    app,
-    new Status({ db, auth, passcode, errorReporting: errorReporting ? (URL.canParse(errorReporting.dsn) ? new URL(errorReporting.dsn).host : true) : false, backups, backupStore, documents, calendar: calendarSync, rms, assistant, mailbox, whatsapp, issues: app.reportIssues, fuel, outside: options.outside ?? {}, commit, live: () => sockets.size })
-  )
+  const status = new Status({ db, auth, passcode, errorReporting: errorReporting ? (URL.canParse(errorReporting.dsn) ? new URL(errorReporting.dsn).host : true) : false, backups, backupStore, documents, calendar: calendarSync, rms, assistant, mailbox, whatsapp, issues: app.reportIssues, fuel, outside: options.outside ?? {}, commit, live: () => sockets.size })
+  registerStatusRoutes(app, status)
+  // What has stopped and needs a director goes to their bell (audit of 22 December 2026, finding 35); the caller starts its look.
+  app.decorate('statusWatch', new StatusWatch(db, status, { log: app.log }))
 
   // The history (ADR 0006): newest first, a page at a time, for everyone, one person or one record.
   app.get<{ Querystring: { before?: string; limit?: string; who?: string; entity?: string; id?: string; job?: string } }>('/api/history', async (req, reply) => {
@@ -989,6 +992,7 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
     app.assistantTodo.stop()
     app.assistantMailbox.stop()
     app.quoteWatch.stop()
+    app.statusWatch.stop()
     whatsappSender.stop()
     app.reportIssues.stop()
     pushSender.stop()

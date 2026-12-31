@@ -214,7 +214,7 @@ export function KitCard({ job, view, subhireOpened }: { job: JobView; view: View
       <PickLink job={job} view={view} lines={lines} />
       <NotesKitLink job={job} view={view} />
       {lines.length > 0 && !STOPPED.includes(job.status) && <KitDays job={job} mayChange={access.can('jobs')} />}
-      {STOPPED.includes(job.status) && lines.length > 0 && <p className="hint">This job is {job.status}, so its kit is free for other jobs.</p>}
+      {STOPPED.includes(job.status) && lines.length > 0 && <StoppedKit job={job} view={view} />}
       {lines.length === 0 && <Empty>{mayKit && 'Add what the job needs from the stock list, for the whole job or one phase.'}</Empty>}
       {mayKit && !STOPPED.includes(job.status) && <FromQuote job={job} view={view} lines={lines} />}
       {short.length > 0 && <ShortKit job={job} short={short} mayChange={mayKit} opened={subhireOpened} />}
@@ -248,6 +248,21 @@ export function KitCard({ job, view, subhireOpened }: { job: JobView; view: View
         ))}
       </datalist>
     </section>
+  )
+}
+
+/**
+ * A stopped job's kit is free for other jobs, except what already went out and isn't back (audit of 22 December 2026, small
+ * ones): that is still out, and saying it was free sent the next job looking for it on the shelf.
+ */
+function StoppedKit({ job, view }: { job: JobView; view: View }) {
+  const out = view.moves.pickList(job.id)?.stillOut ?? 0
+  return (
+    <p className="hint">
+      {out > 0
+        ? `This job is ${job.status}, but ${out} of its kit ${out === 1 ? 'is' : 'are'} still out. Scan ${out === 1 ? 'it' : 'them'} back on the pick list; the rest is free for other jobs.`
+        : `This job is ${job.status}, so its kit is free for other jobs.`}
+    </p>
   )
 }
 

@@ -89,7 +89,11 @@ function HomeOverview({ view }: { view: View }) {
   // The head of the warehouse lands on the Warehouse view, which is their department's work (Move 10 of the sweep of 6 November 2026).
   // Staff crew and a freelancer signed in have one Home, their own (audit of 3 December 2026, U8): the Company, Department and
   // Warehouse views are the office's and the heads' work read-only, so the switcher isn't drawn for them, whatever was saved before.
-  const shownFor: HomeFor = !mayCrew ? 'me' : (saved?.for ?? (me?.department ? (/^warehouse$/i.test(me.department.trim()) ? 'warehouse' : 'department') : 'company'))
+  // The warehouse's own role (ADR 0351) has two: the Warehouse view, which is its work and where it starts, and Me.
+  const warehouse = useAccess().role === 'warehouse'
+  const shownFor: HomeFor = warehouse
+    ? saved?.for === 'me' ? 'me' : 'warehouse'
+    : !mayCrew ? 'me' : (saved?.for ?? (me?.department ? (/^warehouse$/i.test(me.department.trim()) ? 'warehouse' : 'department') : 'company'))
   const department = saved?.department ?? me?.department ?? departments[0]
   const choose = (next: Saved) => {
     saveHomeFor(next)
@@ -109,7 +113,9 @@ function HomeOverview({ view }: { view: View }) {
           views={
             <>
               <HomeViews view={view} current="overview" />
-              {mayCrew && <ViewChoice label="Show for" choices={FOR} current={shownFor} onChoose={(f) => choose({ for: f, department })} />}
+              {(mayCrew || warehouse) && (
+                <ViewChoice label="Show for" choices={warehouse ? FOR.filter(([f]) => f === 'warehouse' || f === 'me') : FOR} current={shownFor} onChoose={(f) => choose({ for: f, department })} />
+              )}
             </>
           }
         />

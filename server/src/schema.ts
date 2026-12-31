@@ -134,6 +134,17 @@ const MIGRATIONS: string[] = [
     up_to  timestamptz NOT NULL
   );
   `,
+  // What has stopped working and needs a director, and since when (audit of 22 December 2026, finding 35): kept by the
+  // server's own look every few minutes (status-alerts.ts), and listed in a director's bell until it's put right.
+  `
+  CREATE TABLE IF NOT EXISTS status_alerts (
+    id    text PRIMARY KEY,
+    name  text NOT NULL,
+    says  text NOT NULL,
+    todo  text,
+    since timestamptz NOT NULL
+  );
+  `,
 ]
 
 export const CORE: Module = { versionTable: 'schema_version', migrations: MIGRATIONS }

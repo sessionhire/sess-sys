@@ -3,6 +3,32 @@
 Newest first. Each entry says what changed, what was checked, and what is
 waiting on someone.
 
+## 31 December 2026: the audit's small ones
+
+Eight of the audit's small things: an email's attached files are named beside Claude's summary as not read (and Claude is told it
+can't see them); a certificate's task is named as elsewhere; Costs us says it is a total; a quote warns when it is valid past the job's
+first day; a stopped job says what is still out; darker faint text and a bigger Total on the quote and the damage statement; holidays
+readable on the timeline; one product, not "1 products". Checked in the shared and server tests.
+**Not done:** where focus goes after Add to kit, Missing and Send quote; the free count before adding kit; a way from the pick list to
+the damage statement; an over-pick warning; Home's three rows of switches on a phone; one spelling for sub-hire and de-prep.
+
+## 31 December 2026: the audit's findings 33 to 35, steady builds
+
+Directors are told in the bell when the nightly backup stops, Google stops letting the app into the calendar or the mailbox, or
+Claude reaches its month's limit ([ADR 0352](adr/0352-what-has-stopped-goes-to-directors-bells.md)). A browser test that fails in the
+checks is tried once more; the to-do list's test no longer fails across midnight, nor the staff leave test on 31 December (it did,
+on the night this was written). The README describes the app as it is in December. Checked in the server's tests.
+**Waiting on:** Colly, for a Railway token if a green re-run should deploy by itself, and a go for the move to Node 26 and Apple's
+iOS 27 tools, both wanted by April 2027.
+
+## 31 December 2026: the audit's findings 29 to 32, crew and warehouse
+
+Warehouse is a role again ([ADR 0351](adr/0351-the-warehouse-is-a-role-again.md)): kit, stock, labels, counts and faults, and the
+rest as staff crew, with no rates and no crew bookings. Offer suggests people near a role where too few have it as a skill; "Send to N
+people" looks at each offer as it stands; and a WhatsApp that can't go, because it isn't set up, is said not to have gone. Checked in
+the shared and server tests and in the browser's (screens, suggested crew).
+**Waiting on:** a director to pick Warehouse for whoever does that work; nobody's role changed by itself.
+
 ## 31 December 2026: the audit's findings 24 to 27, phones
 
 A draft quote keeps inside a phone at 15% and 30% bigger text (its four boxes take two rows where they don't fit in one); pinch to zoom

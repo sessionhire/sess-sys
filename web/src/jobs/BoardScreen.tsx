@@ -1,4 +1,4 @@
-import { addDays, bouncedEmail, byBoardOrder, dayLabel, rankedAfterDrop, type JobStage, JOB_STAGES, jobPosition, plural, spanLabel, STAGE_LABELS, standing, STANDING_HEADINGS, listHeading, type JobSteps, type JobView, type KitToCheck, type View } from '@sh/shared'
+import { ownWorkOnly, addDays, bouncedEmail, byBoardOrder, dayLabel, rankedAfterDrop, type JobStage, JOB_STAGES, jobPosition, plural, spanLabel, STAGE_LABELS, standing, STANDING_HEADINGS, listHeading, type JobSteps, type JobView, type KitToCheck, type View } from '@sh/shared'
 import { useRef, useState } from 'react'
 import { useMoreEdges } from '../more.tsx'
 import { client } from '../sync.ts'
@@ -48,7 +48,7 @@ export function BoardScreen({ view }: { view: View }) {
   const { picked, setPicked, involves } = useJobDepartments(view)
   // Staff crew see the board but don't put it in order (ADR 0143).
   const access = useAccess()
-  const canOrder = access.role !== 'crew' && access.can('steps')
+  const canOrder = !ownWorkOnly(access.role) && access.can('steps')
   const { run, error } = useAct()
   const [said, say] = useState('')
   /** A card dropped: it and every card above it in its group join the ones already in order, as the column now reads. */

@@ -40,6 +40,8 @@ interface FakeMail {
   text: string
   at: number
   bulk?: boolean
+  /** Files attached, by name. */
+  files?: string[]
 }
 
 function fakeGoogle(mails: FakeMail[]) {
@@ -70,7 +72,12 @@ function fakeGoogle(mails: FakeMail[]) {
                 { name: 'Subject', value: x.subject },
                 ...(x.bulk ? [{ name: 'List-Unsubscribe', value: '<mailto:out@news.ie>' }] : []),
               ],
-              parts: [{ mimeType: 'text/plain', body: { data: b64(x.text) } }],
+              parts: [
+                { mimeType: 'text/plain', body: { data: b64(x.text) } },
+                // A signature's logo, set into the text: not a file anyone sent.
+                { mimeType: 'image/png', filename: 'logo.png', headers: [{ name: 'Content-ID', value: '<logo>' }], body: {} },
+                ...(x.files ?? []).map((filename) => ({ mimeType: 'application/pdf', filename, body: {} })),
+              ],
             },
           })),
       })
@@ -160,6 +167,17 @@ describe('Claude reading the operations mailbox (ADR 0098)', () => {
     // Nothing new: nothing asked again.
     await s.mailbox.look()
     expect(s.asked).toHaveLength(1)
+  })
+
+  it('names the files attached to an email, which it does not read, to Claude and beside its summary (audit of 22 December 2026, small ones)', async () => {
+    const s = await setup(() => ({ kind: 'enquiry', enquiry: launch }))
+    s.mail({ id: 'm1', threadId: 't1', from: 'Aoife Byrne <aoife@nissan.ie>', subject: 'Launch in March', text: 'Hi, the plot and rider are attached.', files: ['Stage plot.pdf', 'Rider v2.pdf'] })
+    await s.connect()
+    // Claude is told they are there and that it can't see them; the logo in the signature isn't one.
+    expect(s.asked[0]!.user).toContain("Attached files (not shown to you, so don't guess what they say): Stage plot.pdf, Rider v2.pdf")
+    expect(s.asked[0]!.user).not.toContain('logo.png')
+    const [thread] = await threads(s.app)
+    expect(thread!.summary).toBe('A car launch for 300. Attached and not read: Stage plot.pdf, Rider v2.pdf. Open the email for them.')
   })
 
   it('puts what it would ask the client on the to-do list, hears the answer on its next reading, and takes off what it no longer asks (ADR 0287)', async () => {
