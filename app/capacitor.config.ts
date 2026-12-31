@@ -32,6 +32,9 @@ const config: CapacitorConfig = {
   backgroundColor: '#141415',
   // So a phone the app is signed in on is named as the app, not as a browser (server/src/devices.ts).
   appendUserAgent: 'SessionHireApp',
+  // Two fingers zoom the page, as in a browser (audit of 22 December 2026, finding 25): the app stops text growing at 30%
+  // bigger, counting on zoom past that, and the shell turned zoom off unless told.
+  zoomEnabled: true,
   plugins: {
     // Pale clock and battery from the start, for the dark theme the app opens in; the page corrects it for a light one (web/src/theme.ts).
     SystemBars: { style: 'DARK' },

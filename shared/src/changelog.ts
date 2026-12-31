@@ -28,6 +28,13 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.436.3',
+    date: '2026-12-31',
+    title: 'Phones: bigger text, pinch to zoom, a quicker crew list and a tidier Week',
+    what: "Four fixes from the audit of 22 December. With a phone's text set bigger, a draft quote's four boxes (how many, days, price, discount) now take two rows where they no longer fit in one, so nothing runs off the side. Two fingers zoom the page in the iPhone and Android apps, from their next builds. Typing in the crew list's search is quicker, most of all with a long list. And Week on a phone starts with today clear of the faded edge, with a gap between its two rows of buttons.",
+    prs: [0],
+  },
+  {
     version: '1.436.2',
     date: '2026-12-31',
     title: 'Signed out everywhere clears the phone too',

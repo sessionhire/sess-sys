@@ -3,6 +3,14 @@
 Newest first. Each entry says what changed, what was checked, and what is
 waiting on someone.
 
+## 31 December 2026: the audit's findings 24 to 27, phones
+
+A draft quote keeps inside a phone at 15% and 30% bigger text (its four boxes take two rows where they don't fit in one); pinch to zoom
+is on in both apps' shells; the crew list checks a person's days before the clock, which was most of the wait on each letter; and Week
+on a phone starts with today clear of the fade, its two rows of buttons a step apart. The Next button's own words at bigger text were
+already put right on 24 December. Checked in the browser's tests at 393, 360 and 320 px wide, at three text sizes.
+**Waiting on:** new builds of both apps for the zoom, and Colly's choice of the app's final address (finding 28).
+
 ## 31 December 2026: the audit's "people's details" group
 
 A sign-in ended on purpose now clears the device it was on, keeping what hadn't been sent

@@ -172,7 +172,9 @@ export function PlanScreen({ view, hash, home = 'jobs' }: { view: View; hash: st
     const el = scroller.current
     const names = el?.querySelector<HTMLElement>('thead th')
     const first = el?.querySelector<HTMLElement>('thead .today')
-    if (el && names && first) el.scrollLeft = Math.max(0, first.offsetLeft - names.offsetWidth)
+    // Today starts where the fade ends (audit of 22 December 2026, finding 27): flush against the names, its first half sat
+    // under the fade that says there are days before it. The fade is 48px (.more-edges, app.css), over the end of yesterday.
+    if (el && names && first) el.scrollLeft = Math.max(0, first.offsetLeft - names.offsetWidth - 48)
   }, [hash, shown])
   const head = (
       <thead>
