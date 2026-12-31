@@ -10,7 +10,7 @@
     "app"
   ],
   "engines": {
-    "node": "22.x"
+    "node": "26.x"
   },
   "scripts": {
     "build": "npm run build:hub",

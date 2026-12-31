@@ -3,6 +3,15 @@
 Newest first. Each entry says what changed, what was checked, and what is
 waiting on someone.
 
+## 31 December 2026: the audit's finding 34, Node 26
+
+On Colly's go ("Go for the node and Xcode updates too"). The server, the checks and both apps' builds run on Node 26 in place of
+Node 22, which stops getting security fixes on 30 April 2027: `engines`, `.nvmrc` and every workflow. Nothing the app uses is built
+for one Node version, so nothing else changed. The Apple side was already done: the iPhone builds have used Apple's iOS 27 tools
+since 29 December (PR 713). Checked on Node 26.15.1: typecheck, the shared tests, the server's worker, backup, sync and PDF tests,
+the web build and three browser test files.
+**Waiting on:** nothing. Merging uploads new builds of both apps, which also carry pinch to zoom and the camera wording.
+
 ## 31 December 2026: the audit's small ones
 
 Eight of the audit's small things: an email's attached files are named beside Claude's summary as not read (and Claude is told it

@@ -73,7 +73,7 @@ jobs:
       - uses: actions/setup-node@v4
         if: steps.key.outputs.state == 'ready'
         with:
-          node-version: 22
+          node-version: 26
           cache: npm
       # As in app.yml: Gradle's download host turns requests away for a minute or more at a time.
       - name: Fetch Gradle
