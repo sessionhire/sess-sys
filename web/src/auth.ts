@@ -78,8 +78,10 @@ export async function checkAuth() {
   try {
     const res = await fetch(`${base}/api/me`, { cache: 'no-store', signal: AbortSignal.timeout(8_000) })
     if (res.status === 401) {
-      const body = (await res.json().catch(() => ({}))) as { auth?: string; crew?: unknown }
+      const body = (await res.json().catch(() => ({}))) as { auth?: string; crew?: unknown; ended?: unknown }
       const crew = body.crew === 'on' || body.crew === 'in' ? body.crew : undefined
+      // Ended on purpose, by a director or because they've left (ADR 0350): what this device holds goes too.
+      if (body.ended === true) void ended()
       return set(body.auth === 'passcode' ? { status: 'signed-out', passcode: true } : { status: 'signed-out', ...(crew ? { crew } : {}) })
     }
     if (!res.ok) return
@@ -92,6 +94,19 @@ export async function checkAuth() {
   } catch {
     // No signal or server down: carry on as before.
   }
+}
+
+/**
+ * What clears this device when the server says its sign-in was ended on purpose. Set by sync.ts, which has the copy:
+ * nothing here may load it (see the top of this file).
+ */
+let clear: (() => Promise<void>) | undefined
+let endedBeforeItLoaded = false
+const ended = () => (clear ? clear() : void (endedBeforeItLoaded = true))
+export function whenEnded(fn: () => Promise<void>) {
+  clear = fn
+  // The server's answer can come before the copy has loaded.
+  if (endedBeforeItLoaded) void fn()
 }
 
 /** The server turned a sync away because this device isn't signed in (any more). */

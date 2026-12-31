@@ -94,3 +94,32 @@ export async function setStartScreen(db: Queryable, userId: string, start: unkno
 export async function endSession(db: Queryable, token: string) {
   await db.query('DELETE FROM sessions WHERE id = $1', [hash(token)])
 }
+
+/**
+ * End every sign-in of the accounts with these addresses, on purpose (ADR 0350): each is remembered as ended, so the
+ * device it was on is told so when it next asks. Says how many there were.
+ */
+export async function endSessionsOf(q: Queryable, emails: readonly string[]): Promise<number> {
+  await q.query(`DELETE FROM ended_sessions WHERE ended_at < now() - make_interval(days => $1::int)`, [SESSION_DAYS])
+  const { rows } = await q.query<{ n: string }>(
+    `WITH gone AS (DELETE FROM sessions WHERE user_id IN (SELECT id FROM users WHERE lower(email) = ANY($1::text[])) RETURNING id),
+          kept AS (INSERT INTO ended_sessions (id) SELECT id FROM gone ON CONFLICT (id) DO NOTHING)
+     SELECT count(*) AS n FROM gone`,
+    [emails]
+  )
+  return Number(rows[0]?.n ?? 0)
+}
+
+/**
+ * Whether the sign-in this cookie was for was ended on purpose (ADR 0350): someone ended it, or its account was switched
+ * off or is no longer staff on Crew. One that ran out, or that the person signed out of themselves, wasn't.
+ */
+export async function sessionEnded(q: Queryable, token: string): Promise<boolean> {
+  const { rows } = await q.query<{ ended: boolean }>(
+    `SELECT (EXISTS (SELECT 1 FROM ended_sessions WHERE id = $1)
+          OR EXISTS (SELECT 1 FROM sessions s JOIN users u ON u.id = s.user_id
+                     WHERE s.id = $1 AND s.expires_at > now() AND (u.disabled OR (u.outside AND NOT ${ON_CREW_AS_STAFF('lower(u.email)')})))) AS ended`,
+    [hash(token)]
+  )
+  return rows[0]?.ended === true
+}

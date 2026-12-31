@@ -337,6 +337,19 @@ describe('connecting a calendar', () => {
     for (const url of ['/api/calendar/connect', '/api/calendar/calendars', '/api/calendar/callback?code=x&state=y']) expect((await s.app.inject({ url })).statusCode).toBe(401)
     for (const url of ['/api/calendar/use', '/api/calendar/check', '/api/calendar/disconnect']) expect((await s.app.inject({ method: 'POST', url })).statusCode).toBe(401)
   })
+
+  it("keeps what's set up for people who can change settings", async () => {
+    const s = await setup()
+    await s.colly.send('person.upsert', { id: 'colly', name: 'Colly Hewson', kind: 'staff', email: 'colly@sessionhire.com', phone: null, skills: [], dayRateCents: null, notes: '' } as never)
+    await s.colly.send('person.role', { id: 'colly', role: 'director' } as never)
+    await s.colly.send('person.upsert', { id: 'orla', name: 'Orla Kenny', kind: 'staff', email: 'orla@sessionhire.com', phone: null, skills: [], dayRateCents: null, notes: '' } as never)
+    await s.colly.send('person.role', { id: 'orla', role: 'crew' } as never)
+    const orla = await staff(s.app, s.db, 'Orla Kenny', WINDOWS, 'orla-laptop')
+    for (const url of ['/api/calendar/calendars', '/api/calendar/invites']) {
+      expect((await s.app.inject({ url, cookies: orla.cookies })).statusCode).toBe(403)
+      expect((await s.app.inject({ url, cookies: s.colly.cookies })).statusCode).not.toBe(403)
+    }
+  })
 })
 
 describe('what goes on the calendar', () => {

@@ -51,6 +51,14 @@ const MIGRATIONS: string[] = [
   // Accounts let in as staff on Crew rather than by the company's Workspace (ADR 0226): their sessions hold only while
   // someone on Crew is staff with that address, so archiving them, making them a freelancer or taking it off signs them out.
   `ALTER TABLE users ADD COLUMN IF NOT EXISTS outside boolean NOT NULL DEFAULT false;`,
+  // Sign-ins ended on purpose (ADR 0350), by what the server keeps of their cookie: so a device that comes back with one
+  // can be told its sign-in was ended, apart from one that only ran out. Kept as long as a cookie can last.
+  `
+  CREATE TABLE IF NOT EXISTS ended_sessions (
+    id        text PRIMARY KEY,
+    ended_at  timestamptz NOT NULL DEFAULT now()
+  );
+  `,
 ]
 
 export const AUTH: Module = { versionTable: 'auth_schema_version', migrations: MIGRATIONS }

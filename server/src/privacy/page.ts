@@ -179,7 +179,7 @@ ${part(
 ${part(
   'apps',
   'Our phone apps',
-  `<p>On iPhone and Android the app uses the camera to read the labels on kit, and to measure a venue's rooms when someone asks it to: that stays on the phone until they add it to the venue. It saves a photo or a file when you choose to, finds our label printers on the same Wi-Fi, and sends notifications if you say yes. It doesn't know where you are, look through your contacts or photos, show adverts or follow what you do anywhere else.</p>
+  `<p>On iPhone and Android the app uses the camera to read the labels on kit, to take a photo when you add one to a job, kit, a fault or a person, and to measure a venue's rooms when someone asks it to: that stays on the phone until they add it to the venue. It saves a photo or a file when you choose to, finds our label printers on the same Wi-Fi, and sends notifications if you say yes. It doesn't know where you are, look through your contacts or photos, show adverts or follow what you do anywhere else.</p>
 <p>The part that reads labels is made by Google. It tells Google how well it ran and what kind of phone it was on, never what the camera saw.</p>`
 )}
 ${officeBlock(office)}</main>

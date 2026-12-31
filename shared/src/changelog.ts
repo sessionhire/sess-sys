@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.436.2',
+    date: '2026-12-31',
+    title: 'Signed out everywhere clears the phone too',
+    what: "From the audit of 22 December. When a director signs someone out everywhere, or someone is archived, their phone or computer now clears the app's copy of the company's details the next time it reaches the server, as it does when they sign out themselves. Anything they'd done on it that hadn't been sent is kept, and goes up when they sign in again. The plan for a lost phone says where the button is and what it does. The iPhone app's request for the camera, and the privacy page, now name every use of it: reading labels, taking photos and measuring a room. And two lists about the calendar connection are kept for people who can change settings.",
+    prs: [0],
+    adrs: [350],
+  },
+  {
     version: '1.436.1',
     date: '2026-12-31',
     title: 'A to-do list that remembers a "no"',

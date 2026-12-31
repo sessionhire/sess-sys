@@ -3,6 +3,14 @@
 Newest first. Each entry says what changed, what was checked, and what is
 waiting on someone.
 
+## 31 December 2026: the audit's "people's details" group
+
+A sign-in ended on purpose now clears the device it was on, keeping what hadn't been sent
+([ADR 0350](adr/0350-a-sign-in-ended-on-purpose-clears-the-device.md)); the breach plan names the right place for Sign out everywhere;
+the iPhone app's camera request and the privacy page name every use of the camera; and two lists about the calendar connection are kept
+for people who can change settings. Checked in the server's and the device copy's tests.
+**Waiting on:** Colly, for the part of this group that is a setting or a choice, not code; and a new iPhone build for the reworded request.
+
 ## 31 December 2026: the audit's findings 15 to 19, the to-do list
 
 The second group ([ADR 0349](adr/0349-a-to-do-list-that-remembers.md)): a follow-up the office dismisses isn't written again the next
