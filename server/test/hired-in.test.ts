@@ -67,7 +67,7 @@ it('adds up what each product was hired in for, from Current RMS and from here, 
 
   const sums = await hiredInNow(db, '2026-12-12')
   expect(sums.products).toEqual([
-    { modelId: 'hazer', jobs: 2, units: 4, last: '2026-09-30', year: { jobs: 2, units: 4, peak: 2, chargedCents: 9000, paidCents: 18_000, unpriced: 0 } },
+    { modelId: 'hazer', jobs: 2, units: 4, last: '2026-09-30', year: { jobs: 2, units: 4, peak: 2, chargedCents: 9000, paidCents: 18_000, restCents: 9000, unpriced: 0 } },
   ])
 
   // Money, so only for whoever sees it; open here, as sign-in is off.

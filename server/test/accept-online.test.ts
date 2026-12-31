@@ -74,6 +74,14 @@ describe("a quote's own link for the client (ADR 0121)", () => {
     expect(page.headers['cache-control']).toBe('no-store')
     expect(page.body).toContain('Autumn Gala')
     expect(page.body).toContain('Accept the quote')
+    // Its terms are named only when there are some to read (audit of 22 December 2026, finding 9).
+    expect(page.body).toContain('including VAT, for Brightwater Events.</span>')
+    expect(page.body).not.toContain('its terms')
+    await ok(app, m('quoting.update', { nextNumber: null, terms: 'Payment within 30 days.', bank: '' }))
+    const withTerms = (await app.inject({ url: `/q/${token}` })).body
+    expect(withTerms).toContain('including VAT, and its terms, for Brightwater Events.</span>')
+    expect(withTerms).toContain('Payment within 30 days.')
+    await ok(app, m('quoting.update', { nextNumber: null, terms: '', bank: '' }))
     expect((await app.inject({ url: `/q/${token}/pdf` })).headers['content-type']).toBe('application/pdf')
 
     // Said under the field, with what was typed kept.

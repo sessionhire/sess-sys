@@ -3,6 +3,15 @@
 Newest first. Each entry says what changed, what was checked, and what is
 waiting on someone.
 
+## 31 December 2026: the audit's findings 9 to 14, no money missed
+
+Colly asked on 30 December for all the audit's remaining findings to be worked through. These six are the first group
+([ADR 0348](adr/0348-no-money-missed.md)): a quote's hire reaches kit the job already has; Margin by job takes off what was agreed with
+suppliers; Buy or hire counts every hire; an order's price sits beside its product; a far pin and a dear delivery are questioned before a
+quote goes, and Admin works the delivery prices through; and terms and a way to pay are named only when there are some. Checked with
+made-up data on a desk and at a phone's size.
+**Waiting on:** the quote terms and bank details, and the price a km, which only the office can put in on live.
+
 ## 30 December 2026: what the seats hear from a job's line arrays
 
 Step 2 of the PA array plan. Checks on this layout says how far under the loudest seat each block of seats is, in three bands, and draws it

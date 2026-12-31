@@ -198,6 +198,57 @@ export function kitFromQuote(
   return out
 }
 
+/** A line on the job's kit list that the quote hires more of in than the list says, and what it should say. */
+export interface HireToCarry {
+  id: string
+  modelId: string
+  /** How many of the line are hired in once it's carried, and who from. */
+  subhireQty: number
+  supplier: string
+  /** How many more than the line says now. */
+  more: number
+}
+
+/**
+ * The hires on a quote that the job's kit list doesn't say yet (audit of 22 December 2026, finding 11): "Hire 6 in" on a
+ * quote line reached the list only with kit the list hadn't got (`kitFromQuote`), so where the product was already there
+ * the job went on reading 6 short and the hire was typed a second time. For each product, how many more the quote hires
+ * in than the list does, once what `kitFromQuote` would add has gone on with its own, put on the lines that have room:
+ * one already from that supplier first, then one with no supplier, and never one hired from somebody else. Only ever
+ * more, as with the kit itself.
+ */
+export function hiresFromQuote(
+  lines: readonly WantLine[],
+  packageItems: (packageId: string) => readonly { modelId: string; qty: number }[] | undefined,
+  kit: readonly { id: string; modelId: string; qty: number; subhireQty: number; supplier?: string; under?: string | null; package?: string }[]
+): HireToCarry[] {
+  const adds = kitFromQuote(lines, packageItems, kit)
+  const wants = new Map<string, { hired: number; supplier: string }>()
+  for (const w of kitWants(lines, packageItems)) {
+    const was = wants.get(w.modelId) ?? { hired: 0, supplier: '' }
+    wants.set(w.modelId, { hired: was.hired + w.subhireQty, supplier: was.supplier || w.supplier })
+  }
+  const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase()
+  const out: HireToCarry[] = []
+  for (const [modelId, want] of wants) {
+    if (want.hired <= 0) continue
+    const have = kit.filter((k) => k.modelId === modelId)
+    let more = want.hired - have.reduce((n, k) => n + k.subhireQty, 0) - adds.filter((a) => a.modelId === modelId).reduce((n, a) => n + a.subhireQty, 0)
+    if (more <= 0) continue
+    const named = (k: (typeof have)[number]) => (k.supplier ?? '').trim()
+    const room = have
+      .filter((k) => k.qty > k.subhireQty && (!named(k) || !want.supplier || same(named(k), want.supplier)))
+      .sort((a, b) => Number(!!named(b)) - Number(!!named(a)) || a.id.localeCompare(b.id))
+    for (const k of room) {
+      if (more <= 0) break
+      const n = Math.min(more, k.qty - k.subhireQty)
+      more -= n
+      out.push({ id: k.id, modelId, subhireQty: k.subhireQty + n, supplier: named(k) || want.supplier, more: n })
+    }
+  }
+  return out
+}
+
 /**
  * How many of a product are free on a job's days (research/quoting.md, feature 2), for the product picker on a quote:
  * the fewest of our own that no confirmed job or sent quote holds on any of the days, with the job's days to get kit ready and check

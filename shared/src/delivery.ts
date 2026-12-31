@@ -181,3 +181,26 @@ export function deliveryFor(o: {
     : lineOf(`${FLAT_FEE}${over > 0 ? `, then ${each(over)}` : ''}${oneWay ? only : ', delivery and collection'}${daily}`, trips_, baseCents + over * (rate ?? 0))
   return { shown: true, by, trips, eachDay, days, line, km, fromWarehouse: from.set, to, none: null, how }
 }
+
+/**
+ * What a van's trips to a place so far away come to at Admin's prices (audit of 22 December 2026, finding 10): said beside
+ * the prices as they're typed, so a price a km that's ten times too much shows as a sum nobody would charge. Null while
+ * no price is set, or none for the km past the set amount's.
+ */
+export function vanTripsCents(price: DeliveryPrice, km: number, trips = 2): number | null {
+  const { baseCents, centsPerKm: rate } = price
+  if (baseCents == null && rate == null) return null
+  const over = Math.max(0, km - (baseCents == null ? 0 : (price.baseKm ?? 0)))
+  if (over > 0 && rate == null) return null
+  return ((baseCents ?? 0) + over * (rate ?? 0)) * trips
+}
+
+/** The distances the prices are worked through at, beside them: across Dublin, to Galway or Cork, and the far end of the country. */
+export const DELIVERY_EXAMPLE_KM = [20, 200, 400] as const
+
+/**
+ * Further by road than anywhere on the island is from Dublin (Mizen Head is about 390 km): a pin this far away is far more
+ * often in the wrong place than a real job (finding 10: a Dublin venue pinned in London put 559 km on a quote).
+ */
+export const FAR_KM = 450
+export const farAway = (km: number | null | undefined): km is number => typeof km === 'number' && km > FAR_KM

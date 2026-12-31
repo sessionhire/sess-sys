@@ -542,7 +542,7 @@ describe("own kit in a quote's margin (finding 19 of the quote flow audit)", () 
 
 describe('margin by job (audit finding 31)', () => {
   const jm = (name: string, start: string | null, margin: number | null, costs = 0) =>
-    ({ job: { id: name, name, span: start ? { start, end: start } : undefined }, current: margin === null ? undefined : {}, costs, margin }) as unknown as JobMoney
+    ({ job: { id: name, name, span: start ? { start, end: start } : undefined }, current: margin === null ? undefined : {}, costs, hires: 0, margin }) as unknown as JobMoney
 
   it('groups by the month each job starts: this month, then those coming, then those gone, the latest first', () => {
     const jobs = [jm('Jan', '2026-01-10', 100), jm('Oct', '2026-10-05', 100), jm('Dec', '2026-12-01', 100), jm('Sep', '2026-09-30', 100), jm('Nov', '2026-11-02', 100), jm('Costs only', '2026-08-01', null, 500), jm('Nothing', '2026-08-01', null)]

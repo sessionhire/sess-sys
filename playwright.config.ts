@@ -25,6 +25,9 @@ export default defineConfig({
   // CI splits the files three ways (--shard), each third with a server of its own.
   workers: 1,
   timeout: 60_000,
+  // In the checks a test that fails is tried once more (audit of 22 December 2026, finding 33): a stalled runner failed a
+  // good main and its deploy was skipped. A test that passes second time is listed as flaky in the run, so it is still seen.
+  retries: process.env.CI ? 1 : 0,
   use: {
     baseURL: `http://localhost:${port}`,
     launchOptions: process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {},

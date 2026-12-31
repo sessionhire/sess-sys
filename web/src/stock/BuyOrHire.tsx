@@ -156,7 +156,7 @@ function BuyOrHireItem({ r, view }: { r: BuyOrHireRow; view: View }) {
     const why = [
       y && y.jobs > 0 && `hired in for ${plural(y.jobs, 'job')} in the last 12 months, up to ${y.peak} at once`,
       r.short > 0 && `short ${r.short} ahead`,
-      a.months !== undefined && `would pay for itself in ${a.basis === 'charged' ? 'at best ' : 'about '}${plural(a.months, 'month')}`,
+      a.months !== undefined && `would pay for itself in ${a.basis === 'paid' ? 'about ' : 'at best '}${plural(a.months, 'month')}`,
     ]
       .filter(Boolean)
       .join('; ')
@@ -191,7 +191,9 @@ function BuyOrHireItem({ r, view }: { r: BuyOrHireRow; view: View }) {
         <p>
           {a.basis === 'paid'
             ? `${wholeEuros(a.yearCents)} paid to suppliers for it in the last 12 months${y && y.unpriced ? `, and ${plural(y.unpriced, 'order')} not priced yet` : ''}.`
-            : `${wholeEuros(a.yearCents)} charged to clients for it hired in, in the last 12 months: what we paid was less.`}
+            : a.basis === 'both'
+              ? `${wholeEuros(a.paidCents)} paid to suppliers for it in the last 12 months, and ${wholeEuros(a.yearCents - a.paidCents)} charged to clients for the hires with no price agreed: what we paid for those was less${y && y.unpriced ? `. ${plural(y.unpriced, 'order')} not priced yet` : ''}.`
+              : `${wholeEuros(a.yearCents)} charged to clients for it hired in, in the last 12 months: what we paid was less.`}
         </p>
       )}
       {r.short > 0 && (
@@ -204,7 +206,7 @@ function BuyOrHireItem({ r, view }: { r: BuyOrHireRow; view: View }) {
       <p className="verdict">
         {a.buyCents === undefined
           ? `No replacement value: set one on the product to compare buying ${a.buy}.`
-          : `${a.buy} to buy would cost ${wholeEuros(a.buyCents)}${a.months !== undefined ? `, paid back in ${a.basis === 'charged' ? 'at best' : 'about'} ${plural(a.months, 'month')}` : ''}.`}
+          : `${a.buy} to buy would cost ${wholeEuros(a.buyCents)}${a.months !== undefined ? `, paid back in ${a.basis === 'paid' ? 'about' : 'at best'} ${plural(a.months, 'month')}` : ''}.`}
       </p>
       <div className="actions">
         {asking ? (

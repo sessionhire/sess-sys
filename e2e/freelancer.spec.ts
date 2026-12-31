@@ -193,16 +193,23 @@ test("a member of staff's link lists their leave, with the way to ask for it in 
   // before, the form still on it, has its days off turned down in the app's words where it lands, with nothing marked.
   expect((await request.post('/api/data/start-fresh', fresh)).ok()).toBe(true)
   expect((await request.post('/api/data/made-up')).ok()).toBe(true)
-  const { changes } = (await (await request.get('/api/sync/pull?after=0')).json()) as { changes: { entity: string; data: { name: string; linkToken: string } }[] }
+  const { changes } = (await (await request.get('/api/sync/pull?after=0')).json()) as { changes: { entity: string; data: { id: string; name: string; linkToken: string; personId?: string; end?: string } }[] }
   const cian = changes.find((c) => c.entity === 'person' && c.data.name === 'Cian Murphy')!
+  // His made-up week is kept inside this year, so in the year's last days it is already over and the page, which lists
+  // leave still to come, has none (it failed every 31 December; audit of 22 December 2026, finding 33).
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Dublin' }).format(new Date())
+  const toCome = changes.filter((c) => c.entity === 'leaveRequest' && c.data.personId === cian.data.id && c.data.end! >= today).length
+  expect(toCome).toBeLessThanOrEqual(1)
 
   // On his phone with no script: his week away, asked for in the app and waiting on Aoife, and no form to mark days off.
   const phone = await (await browser.newContext({ viewport: phoneSize, javaScriptEnabled: false })).newPage()
   await phone.goto(`/f/${cian.data.linkToken}`)
   const leave = phone.locator('section', { has: phone.getByRole('heading', { level: 2, name: 'Leave', exact: true }) })
-  await expect(leave.getByRole('listitem')).toHaveCount(1)
-  await expect(leave.getByRole('listitem')).toContainText(/^\w{3} \d{1,2} \w{3}.* to \w{3} \d{1,2} \w{3}.* Annual leave · Flights booked, if that suits\./)
-  await expect(leave.locator('.tag')).toHaveText('Waiting for approval')
+  await expect(leave.getByRole('listitem')).toHaveCount(toCome)
+  if (toCome) {
+    await expect(leave.getByRole('listitem')).toContainText(/^\w{3} \d{1,2} \w{3}.* to \w{3} \d{1,2} \w{3}.* Annual leave · Flights booked, if that suits\./)
+    await expect(leave.locator('.tag')).toHaveText('Waiting for approval')
+  } else await expect(leave).toContainText('No leave coming up.')
   await expect(leave.getByRole('link', { name: 'Ask for leave in the app ›' })).toHaveAttribute('href', /^http:\/\/localhost:\d+\/#crew\/leave$/)
   await expect(phone.getByRole('heading', { name: "Days you can't work" })).toHaveCount(0)
   await expect(phone.getByRole('button', { name: 'Add days off' })).toHaveCount(0)
@@ -226,7 +233,7 @@ test("a member of staff's link lists their leave, with the way to ask for it in 
   const said = kept.locator('section', { has: kept.getByRole('heading', { level: 2, name: 'Leave', exact: true }) })
   await expect(said.getByRole('alert')).toHaveText('Staff ask for leave in the app, under Leave, where whoever approves time off sees it.')
   await expect(said.getByRole('alert')).toBeInViewport()
-  await expect(said.getByRole('listitem')).toHaveCount(1)
+  await expect(said.getByRole('listitem')).toHaveCount(toCome)
   await expect(said.getByRole('button', { name: 'Add days off' })).toHaveCount(0)
 
   // Ask for leave in the app opens the app's Leave, where he asks and Aoife approves.

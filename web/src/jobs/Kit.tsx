@@ -1,6 +1,8 @@
 import {
   FROM_THE_QUOTE,
+  hiresFromQuote,
   kitFromQuote,
+  type HireToCarry,
   kitToMatch,
   quoteLinesToFold,
   packageIncludes,
@@ -694,6 +696,20 @@ export async function matchKitToQuote(view: View, jobId: string, lines: readonly
     await client.mutate('kit.update', { ...c, ...(moves ? place : {}) })
   }
   for (const id of m.remove) await client.mutate('kit.remove', { id })
+  // The quote's hires on kit it had already put on (audit of 22 December 2026, finding 11); kit put on by hand is offered them.
+  const now = client.view().kit.byJob.get(jobId) ?? []
+  const ours = new Set(now.filter((l) => l.notes === FROM_THE_QUOTE && !l.phaseId).map((l) => l.id))
+  await carryHires(hiresToCarry(view, lines, jobId).filter((h) => ours.has(h.id)))
+}
+
+/** The hires on the quote that the job's kit list doesn't say yet (`hiresFromQuote`). */
+export function hiresToCarry(view: View, lines: readonly QuoteLine[], jobId: string): HireToCarry[] {
+  return hiresFromQuote(lines, (id) => view.money.package(id)?.items, client.view().kit.byJob.get(jobId) ?? view.kit.byJob.get(jobId) ?? [])
+}
+
+/** Says on each kit line how many of it the quote hires in, and who from. */
+export async function carryHires(hires: readonly HireToCarry[]): Promise<void> {
+  for (const h of hires) await client.mutate('kit.update', { id: h.id, subhireQty: Math.min(MAX_QTY, h.subhireQty), supplier: h.supplier })
 }
 
 /** A product the quote put on more than once, made one line again (`quoteLinesToFold`). */
@@ -727,8 +743,25 @@ function FromQuote({ job, view, lines }: { job: JobView; view: View; lines: read
   const quote = view.money.quotesOf(job.id)[0]
   if (!quote) return null
   const adds = kitToAdd(view, quote.lines, job.id)
-  if (adds.length === 0) return null
+  // What the quote hires in of kit the list already has (audit of 22 December 2026, finding 11): the list went on reading
+  // short, and the hire was typed again. Offered once the kit itself is on, which brings its own hires with it.
+  const hires = adds.length ? [] : hiresFromQuote(quote.lines, (id) => view.money.package(id)?.items, lines)
+  if (adds.length === 0 && hires.length === 0) return null
   const name = (id: string) => view.warehouse.models.find((m) => m.id === id)?.name ?? 'a product'
+  if (adds.length === 0)
+    return (
+      <div className="kit-from-quote" role="group" aria-label="Subhired on the quote">
+        <p>
+          Subhired on the quote, and the kit list doesn't say so yet:{' '}
+          {hires.map((h) => `${h.more} × ${name(h.modelId)}${h.supplier ? ` from ${h.supplier}` : ''}`).join(', ')}.
+        </p>
+        <Refusal error={error} />
+        <button type="button" className="secondary" onClick={() => void run(() => carryHires(hires))}>
+          Mark as subhired
+        </button>
+        <p className="hint">The job then stops reading short of them, and they're ready to order under Sub-hire.</p>
+      </div>
+    )
   return (
     <div className="kit-from-quote" role="group" aria-label="Kit on the quote">
       <p>

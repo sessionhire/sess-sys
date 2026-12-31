@@ -29,6 +29,7 @@ import {
   quoteMargin,
   suggestionLine,
   workDays,
+  plural,
 } from '@sh/shared'
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
@@ -73,13 +74,20 @@ export { InStep, QuotePill } from './QuoteStatus.tsx'
 /** "€1,250.00 before VAT": what a quote is talked about as. */
 const netWords = (t: QuoteTotals) => `${money(t.net)} before VAT`
 
-function MarginLine({ margin, costs }: { margin: number; costs: number }) {
+function MarginLine({ margin, costs, hires, unpriced }: { margin: number; costs: number; hires: number; unpriced: number }) {
   return (
     <p className={`margin-line${margin < 0 ? ' bad' : ''}`}>
       {/* What's left once the freelancers booked or approved so far are paid, as Money counts it; not the quote's own
           expected margin, which is worked from its lines' costs, so the two are named apart (audit, 5 November 2026, finding 24). */}
-      Left after freelancers so far: <b>{money(margin)}</b>
-      {costs > 0 && <span className="muted"> ({money(costs)} of freelancers booked or approved)</span>}
+      {/* Sub-hire too, from the prices agreed on its orders (audit of 22 December 2026, finding 14), and said when one has none yet. */}
+      Left after freelancers{hires > 0 || unpriced > 0 ? ' and sub-hire' : ''} so far: <b>{money(margin)}</b>
+      {(costs > 0 || hires > 0) && (
+        <span className="muted">
+          {' '}
+          ({[costs > 0 && `${money(costs)} of freelancers booked or approved`, hires > 0 && `${money(hires)} agreed with suppliers`].filter(Boolean).join(', ')})
+        </span>
+      )}
+      {unpriced > 0 && <span className="muted"> {plural(unpriced, 'sub-hire line')} with no price agreed yet.</span>}
     </p>
   )
 }
@@ -179,7 +187,7 @@ export function QuotePart({ view, job }: { view: View; job: JobView }) {
           </div>
         )}
         {q && !q.latest && <p className="hint">An older version, kept as it went to the client. The newest is version {versions[0]!.version}.</p>}
-        {jm && jm.margin !== null && q?.id === current?.id && <MarginLine margin={jm.margin} costs={jm.costs + jm.toCome} />}
+        {jm && jm.margin !== null && q?.id === current?.id && <MarginLine margin={jm.margin} costs={jm.costs + jm.toCome} hires={jm.hires} unpriced={jm.hiresUnpriced} />}
       </section>
       )}
 

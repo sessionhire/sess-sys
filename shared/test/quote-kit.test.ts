@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { lineCostOf, linesFor, quoteMargin, type QuoteLine } from '../src/quotes.ts'
 import type { KitLineView, KitView } from '../src/sync/kit-view.ts'
-import { kitFree, kitFromQuote, kitPencilled, quoteKit, quoteWants } from '../src/sync/quote-kit.ts'
+import { hiresFromQuote, kitFree, kitFromQuote, kitPencilled, quoteKit, quoteWants } from '../src/sync/quote-kit.ts'
 import type { ModelView } from '../src/sync/stock-view.ts'
 
 /**
@@ -102,5 +102,36 @@ describe("filling a job's kit list from its quote (ADR 0102)", () => {
     const lines = [{ kind: 'kit', modelId: 'y10', qty: 6 }, { kind: 'kit', modelId: 'sm58', qty: 2 }]
     const kit = [{ modelId: 'y10', qty: 2, subhireQty: 0 }, { modelId: 'y10', qty: 1, subhireQty: 0 }, { modelId: 'sm58', qty: 5, subhireQty: 0 }]
     expect(kitFromQuote(lines, pkg, kit)).toEqual([{ modelId: 'y10', qty: 3, subhireQty: 0, supplier: '' }])
+  })
+})
+
+describe("a quote's hires on kit the list already has (audit of 22 December 2026, finding 11)", () => {
+  const none = () => undefined
+  const line = (qty: number, subhireQty: number, supplier = '') => ({ kind: 'kit', modelId: 'y10', qty, subhireQty, supplier })
+  const kit = (id: string, qty: number, subhireQty = 0, supplier = '') => ({ id, modelId: 'y10', qty, subhireQty, supplier })
+
+  it('carries the hire and its supplier to a line that has the kit and no hire', () => {
+    const quote = [line(6, 6, 'PSI')]
+    // The kit itself is all there, so nothing is added, which is why the hire never arrived.
+    expect(kitFromQuote(quote, none, [kit('a', 6)])).toEqual([])
+    expect(hiresFromQuote(quote, none, [kit('a', 6)])).toEqual([{ id: 'a', modelId: 'y10', subhireQty: 6, supplier: 'PSI', more: 6 }])
+  })
+
+  it("counts what the list already hires, and what's about to go on with its own hire", () => {
+    expect(hiresFromQuote([line(6, 6, 'PSI')], none, [kit('a', 6, 6, 'PSI')])).toEqual([])
+    expect(hiresFromQuote([line(6, 4, 'PSI')], none, [kit('a', 6, 1, 'PSI')])).toEqual([{ id: 'a', modelId: 'y10', subhireQty: 4, supplier: 'PSI', more: 3 }])
+    // Eight on the quote, six hired in; the list has two of our own. The six to add bring the hire with them.
+    expect(kitFromQuote([line(8, 6, 'PSI')], none, [kit('a', 2)])).toMatchObject([{ qty: 6, subhireQty: 6 }])
+    expect(hiresFromQuote([line(8, 6, 'PSI')], none, [kit('a', 2)])).toEqual([])
+    expect(hiresFromQuote([line(6, 0)], none, [kit('a', 6)])).toEqual([])
+  })
+
+  it('fills the line from that supplier first, then one with none, and never one hired from someone else', () => {
+    const quote = [line(10, 7, 'PSI')]
+    expect(hiresFromQuote(quote, none, [kit('a', 4), kit('b', 3, 1, 'psi'), kit('c', 3, 1, 'Audiotek')])).toEqual([
+      { id: 'b', modelId: 'y10', subhireQty: 3, supplier: 'psi', more: 2 },
+      { id: 'a', modelId: 'y10', subhireQty: 3, supplier: 'PSI', more: 3 },
+    ])
+    expect(hiresFromQuote([line(3, 3, 'PSI')], none, [kit('c', 3, 0, 'Audiotek')])).toEqual([])
   })
 })

@@ -38,6 +38,11 @@ export interface HiredInProduct {
     peak: number
     chargedCents: number
     paidCents: number
+    /**
+     * Of what was charged, the part for hires we have no agreed price for (audit of 22 December 2026, finding 13): the
+     * most those can have cost us, counted beside what we paid for the rest. Left out by a sum from before it.
+     */
+    restCents?: number
     /** Hires in the year with no agreed price yet. */
     unpriced: number
   }
@@ -76,7 +81,7 @@ export function hiredInSums(hires: readonly HiredInHire[], today: string): Hired
       jobs: 0,
       units: 0,
       last: null,
-      year: { jobs: 0, units: 0, peak: 0, chargedCents: 0, paidCents: 0, unpriced: 0 },
+      year: { jobs: 0, units: 0, peak: 0, chargedCents: 0, paidCents: 0, restCents: 0, unpriced: 0 },
     }
     p.jobs++
     p.units += h.qty
@@ -87,12 +92,16 @@ export function hiredInSums(hires: readonly HiredInHire[], today: string): Hired
       p.year.peak = Math.max(p.year.peak, h.qty)
       p.year.chargedCents += Math.round(h.chargedCents ?? 0)
       p.year.paidCents += h.paidCents ?? 0
+      if (!h.priced) p.year.restCents = (p.year.restCents ?? 0) + Math.round(h.chargedCents ?? 0)
       if (h.unpriced && !h.priced) p.year.unpriced++
     }
     products.set(h.modelId, p)
   }
   return { products: [...products.values()].sort((a, b) => b.year.jobs - a.year.jobs || b.jobs - a.jobs || a.modelId.localeCompare(b.modelId)), since, today }
 }
+
+/** What a year's hiring in is counted from: what we paid, what clients were charged (the most it can have cost), or some of each. */
+export type HireBasis = 'paid' | 'charged' | 'both'
 
 export type HireAdvice = 'buy' | 'weigh' | 'hire' | 'value'
 
@@ -117,9 +126,15 @@ export interface HireAdvised {
   buy: number
   /** What buying them would cost, from the replacement value; undefined without one. */
   buyCents: number | undefined
-  /** A year's hiring in, and whether that's what we paid or the most it can have been (what the client was charged). */
+  /**
+   * A year's hiring in: what we paid where a price was agreed, and for every other hire what the client was charged, which
+   * is the most it can have cost. Both are counted (finding 13): once one order had a price, only the priced hires were,
+   * so four hires at €500 read as one at €50.
+   */
   yearCents: number
-  basis: 'paid' | 'charged' | undefined
+  basis: HireBasis | undefined
+  /** Of `yearCents`, what we paid; the rest is what clients were charged. */
+  paidCents: number
   /** How long buying would take to pay for itself at the year's rate. */
   months: number | undefined
 }
@@ -131,19 +146,23 @@ export function buyOrHire(
 ): HireAdvised {
   const year = p?.year ?? { jobs: 0, units: 0, peak: 0, chargedCents: 0, paidCents: 0, unpriced: 0 }
   const buy = Math.max(year.peak, short, 1)
-  const basis = year.paidCents > 0 ? 'paid' : year.chargedCents > 0 ? 'charged' : undefined
-  const yearCents = basis === 'paid' ? year.paidCents : basis === 'charged' ? year.chargedCents : 0
-  if (!valueCents) return { advice: 'value', buy, buyCents: undefined, yearCents, basis, months: undefined }
+  // With nothing paid, everything charged is the most it can have cost; with some paid, only the hires that have no price.
+  const rest = year.paidCents > 0 ? (year.restCents ?? 0) : year.chargedCents
+  const basis: HireBasis | undefined = year.paidCents > 0 ? (rest > 0 ? 'both' : 'paid') : rest > 0 ? 'charged' : undefined
+  const paidCents = year.paidCents
+  const yearCents = paidCents + rest
+  if (!valueCents) return { advice: 'value', buy, buyCents: undefined, yearCents, basis, paidCents, months: undefined }
   const buyCents = valueCents * buy
   const months = yearCents > 0 ? Math.max(1, Math.ceil((buyCents / yearCents) * 12)) : undefined
-  // Said "at best" when it's from what the client was charged: what we paid can only have been less, so it pays back slower.
+  // Said "at best" when any of it is from what the client was charged: what we paid can only have been less, so it pays back
+  // slower, and it's worth buying only on what we know we paid.
   const advice: HireAdvice =
     months !== undefined && months <= BUY_WITHIN_MONTHS && basis === 'paid'
       ? 'buy'
       : (months !== undefined && months <= WEIGH_WITHIN_MONTHS) || year.jobs >= OFTEN_JOBS
         ? 'weigh'
         : 'hire'
-  return { advice, buy, buyCents, yearCents, basis, months }
+  return { advice, buy, buyCents, yearCents, basis, paidCents, months }
 }
 
 /** A row of Stock › Buy or hire: the product's hiring in, what's short ahead, and the advice. */

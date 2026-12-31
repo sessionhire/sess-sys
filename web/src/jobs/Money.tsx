@@ -913,7 +913,8 @@ function Margins({ m, today }: { m: MoneyView; today: string }) {
                   <th scope="col">Job</th>
                   <th scope="col" className="n">Quoted</th>
                   <th scope="col" className="n">Freelancers</th>
-                  <th scope="col" className="n">After freelancers</th>
+                  <th scope="col" className="n">Sub-hire</th>
+                  <th scope="col" className="n">What's left</th>
                 </tr>
               </thead>
               <tbody>
@@ -921,7 +922,7 @@ function Margins({ m, today }: { m: MoneyView; today: string }) {
                   ...(i === 0 || rows[i - 1]!.month.key !== month.key
                     ? [
                         <tr key={`month-${month.key}`} className="group">
-                          <th scope="colgroup" colSpan={4}>
+                          <th scope="colgroup" colSpan={5}>
                             {month.key === now ? `This month, ${month.label}` : month.label}
                           </th>
                         </tr>,
@@ -939,7 +940,11 @@ function Margins({ m, today }: { m: MoneyView; today: string }) {
                       {money(j.costs)}
                       {j.toCome > 0 && <small>+ {money(j.toCome)} to come</small>}
                     </td>
-                    <td className={`n${j.margin !== null && j.margin < 0 ? ' bad' : ''}`} data-label="After freelancers">
+                    <td className="n" data-label="Sub-hire">
+                      {money(j.hires)}
+                      {j.hiresUnpriced > 0 && <small>+ {plural(j.hiresUnpriced, 'line')} with no price agreed</small>}
+                    </td>
+                    <td className={`n${j.margin !== null && j.margin < 0 ? ' bad' : ''}`} data-label="What's left">
                       {j.margin === null ? '–' : money(j.margin)}
                     </td>
                   </tr>,
