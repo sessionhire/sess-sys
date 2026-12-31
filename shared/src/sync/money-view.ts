@@ -54,6 +54,7 @@ import type { CrewView } from './crew-view.ts'
 import type { JobsView, JobView } from './jobs-view.ts'
 import type { KitView } from './kit-view.ts'
 import type { TimesheetRow, TimesheetsView } from './timesheets-view.ts'
+import { ordersOf } from './subhire-view.ts'
 
 /**
  * Money on a device (ADR 0042): the price list, each job's quotes and the
@@ -631,14 +632,14 @@ export function moneyView(
   const approved = timesheets.approved.map(costOf)
   const lastDay = (r: TimesheetRow) => [...(r.timesheet?.days ?? r.offer.days)].sort().at(-1) ?? r.call.end
 
-  // What each job's orders to suppliers come to (ADR 0254), from the prices this device was sent: an order that stands, a
-  // line still on it. As the server has them; a price typed a moment ago counts once it's saved.
+  // What each job's orders to suppliers come to (ADR 0254), from the prices this device was sent and the changes still
+  // waiting to go: an order that stands, a line still on it. So an order made a moment ago is in the margin at once.
   const hired = new Map<string, { cents: number; unpriced: number }>()
-  const orderCosts = entities.subhireOrderCost ?? {}
-  for (const o of Object.values(entities.subhireOrder ?? {})) {
+  const standing = ordersOf(entities, outbox, cursor, true)
+  for (const o of standing.orders.values()) {
     if (!o.projectId || o.status === 'cancelled') continue
     const h = hired.get(o.projectId) ?? { cents: 0, unpriced: 0 }
-    const prices = new Map((orderCosts[o.id]?.lines ?? []).map((l) => [l.modelId, l.cents]))
+    const prices = new Map((standing.costs.get(o.id)?.lines ?? []).map((l) => [l.modelId, l.cents]))
     for (const l of o.lines) {
       const cents = prices.get(l.modelId)
       if (typeof cents === 'number') h.cents += cents
