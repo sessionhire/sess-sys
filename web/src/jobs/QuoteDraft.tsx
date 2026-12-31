@@ -1975,7 +1975,7 @@ export function Draft({ q, view, job, onPrint }: { q: QuoteView; view: View; job
             {termNote('validFor', `Printed as valid until ${dayLabel(validUntil({ sentOn: null, validDays: validOk ? valid : DEFAULT_VALID_DAYS }, today))} if sent today.`)}
             {/* The day to answer by can fall after the job itself (audit of 22 December 2026, small ones): said, never changed for them. */}
             {!termErr('validFor') && job.span && job.span.start >= today && validUntil({ sentOn: null, validDays: validOk ? valid : DEFAULT_VALID_DAYS }, today) >= job.span.start && (
-              <small className="warn-line">
+              <small className="warn-line valid-note">
                 That is on or after the job's first day, {dayLabel(job.span.start)}. Fewer days here asks for an answer before it.
               </small>
             )}

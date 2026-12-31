@@ -192,13 +192,15 @@ test('the office quotes a job, records the answer and the invoice, and sees who 
   // Nothing faults the line while it's still being typed (design system rule 18): the readout says it's not saved, quietly.
   await expect(draft.locator('.save-state')).toHaveText('Line 4 not saved')
   await expect(draft.locator('.line-problem')).toHaveCount(0)
-  await expect(draft.locator('.warn-line:not(.kit-note)')).toHaveCount(0)
+  // The job is days away, so the note that the quote is valid past its first day is there; it's about the dates, not the line.
+  await expect(draft.locator('.warn-line:not(.kit-note):not(.valid-note)')).toHaveCount(0)
+  await expect(draft.locator('.valid-note')).toContainText("on or after the job's first day")
   await office.goto('/#crew')
   await office.goBack()
   // Back, the line was left, so what stops it saving is said. Send stays in the strip and says what stops it (ADR 0140,
   // part 2), and leads to the line.
   await expect(draft.getByRole('button', { name: 'Line 4: not named yet, change it' })).toBeVisible()
-  await expect(draft.locator('.warn-line:not(.kit-note)')).toContainText("Line 4: say what it's for. The rest is saved")
+  await expect(draft.locator('.warn-line:not(.kit-note):not(.valid-note)')).toContainText("Line 4: say what it's for. The rest is saved")
   await expect(draft.getByRole('group', { name: 'What it comes to' }).getByRole('button', { name: 'Send: 1 line to finish' })).toBeVisible()
   await draft.getByRole('button', { name: 'Send: 1 line to finish' }).click()
   await expect(draft.getByLabel('Line 4: price')).toHaveValue('400')
