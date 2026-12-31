@@ -83,7 +83,8 @@ const KIND_WORDS: Record<LineKind, string> = { kit: 'Kit', crew: 'Crew', other: 
 export const BRAND = '#ee3744'
 export const INK = '#16181d'
 export const MUTED = '#5c636e'
-export const FAINT = '#868d97'
+/** The small print and the labels over a block: 4.9 to 1 on the page and 4.5 on a panel. It was #868d97, 3.35 to 1 (audit of 22 December 2026, small ones). */
+export const FAINT = '#6a717b'
 export const RULE = '#e2e4e8'
 export const PANEL = '#f4f5f7'
 
@@ -428,7 +429,8 @@ export function quotePdf(d: Sheet): Promise<Buffer> {
   }
   ys += 2
   doc.save().rect(sumsX, ys, sumsW, 36).fill(BRAND).restore()
-  put('Total', sumsX + 12, ys + 12, 80, { size: 10, font: F.bold, color: '#ffffff' })
+  // White on the brand red is 3.99 to 1: enough for large words (14 point bold and up), not for 10 point, so the word is set at 14.
+  put('Total', sumsX + 12, ys + 10, 80, { size: 14, font: F.bold, color: '#ffffff' })
   put(money(totals.gross), sumsX + 70, ys + 8, sumsW - 82, { size: 17, font: F.display, color: '#ffffff', align: 'right' })
   ys += 36
   if (asideH) {

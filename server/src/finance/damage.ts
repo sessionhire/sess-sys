@@ -318,7 +318,8 @@ export function damagePdf(d: DamageSheet): Promise<Buffer> {
     .rect(right - sumsW, y, sumsW, 36)
     .fill(BRAND)
     .restore()
-  put(d.vat ? 'Total with VAT' : 'Total', right - sumsW + 12, y + 13, 120, { size: 10, font: F.bold, color: '#ffffff' })
+  // White on the brand red wants large words (quote-pdf.ts): 14 point where the word is short enough to clear the figure.
+  put(d.vat ? 'Total with VAT' : 'Total', right - sumsW + 12, y + (d.vat ? 13 : 11), 120, { size: d.vat ? 10 : 14, font: F.bold, color: '#ffffff' })
   put(money(sums.gross), right - sumsW + 90, y + 8, sumsW - 102, { size: 17, font: F.display, color: '#ffffff', align: 'right' })
   y += 44
   if (notYet) y += put(notYet, right - sumsW, y, sumsW, { size: SMALL, color: MUTED, align: 'right' }) + 4

@@ -321,7 +321,8 @@ export class Mailbox {
           await tx.query(
             `INSERT INTO mail_notes (thread_id, subject, sender, summary, questions, advice) VALUES ($1, $2, $3, $4, $5, $6)
              ON CONFLICT (thread_id) DO UPDATE SET subject = $2, sender = $3, summary = $4, questions = $5, advice = $6`,
-            [threadId, notes.subject, notes.sender, notes.summary, JSON.stringify(notes.questions), notes.advice ? JSON.stringify(notes.advice) : null]
+            // Files nothing here reads are named after Claude's summary, so it isn't taken as the whole of what was sent.
+            [threadId, notes.subject, notes.sender, [notes.summary, attachedLine(mails)].filter(Boolean).join(' '), JSON.stringify(notes.questions), notes.advice ? JSON.stringify(notes.advice) : null]
           )
         await tx.query('INSERT INTO mail_seen (id, thread_id) SELECT unnest($1::text[]), $2 ON CONFLICT DO NOTHING', [mails.map((m) => m.id), threadId])
       })
@@ -600,8 +601,20 @@ export const senderOf = (from: string) => (from.match(/^\s*"?([^"<]+?)"?\s*</)?.
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 const withoutId = ({ id: _, ...l }: QuoteLine) => l
 
+/** "Attached and not read: plot.pdf, rider.docx." for the office, or nothing when the thread has no files. */
+export function attachedLine(mails: readonly Pick<Mail, 'files'>[]): string {
+  const files = [...new Set(mails.flatMap((m) => m.files ?? []))]
+  return files.length ? `Attached and not read: ${files.join(', ')}. Open the email for ${files.length === 1 ? 'it' : 'them'}.` : ''
+}
+
 function threadText(mails: Mail[]): string {
-  const text = mails.map((m) => [`From: ${m.from}`, m.cc ? `Cc: ${m.cc}` : '', `Date: ${m.at}`, `Subject: ${m.subject}`, '', m.text].filter((l) => l !== '').join('\n')).join('\n\n---\n\n')
+  const text = mails
+    .map((m) =>
+      [`From: ${m.from}`, m.cc ? `Cc: ${m.cc}` : '', `Date: ${m.at}`, `Subject: ${m.subject}`, m.files?.length ? `Attached files (not shown to you, so don't guess what they say): ${m.files.join(', ')}` : '', '', m.text]
+        .filter((l) => l !== '')
+        .join('\n')
+    )
+    .join('\n\n---\n\n')
   // The latest mail matters most, so a long thread loses its start.
   return text.length > THREAD_LENGTH ? text.slice(-THREAD_LENGTH) : text
 }

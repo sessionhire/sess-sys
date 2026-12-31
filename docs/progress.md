@@ -3,6 +3,15 @@
 Newest first. Each entry says what changed, what was checked, and what is
 waiting on someone.
 
+## 31 December 2026: the audit's small ones
+
+Eight of the audit's small things: an email's attached files are named beside Claude's summary as not read (and Claude is told it
+can't see them); a certificate's task is named as elsewhere; Costs us says it is a total; a quote warns when it is valid past the job's
+first day; a stopped job says what is still out; darker faint text and a bigger Total on the quote and the damage statement; holidays
+readable on the timeline; one product, not "1 products". Checked in the shared and server tests.
+**Not done:** where focus goes after Add to kit, Missing and Send quote; the free count before adding kit; a way from the pick list to
+the damage statement; an over-pick warning; Home's three rows of switches on a phone; one spelling for sub-hire and de-prep.
+
 ## 31 December 2026: the audit's findings 33 to 35, steady builds
 
 Directors are told in the bell when the nightly backup stops, Google stops letting the app into the calendar or the mailbox, or

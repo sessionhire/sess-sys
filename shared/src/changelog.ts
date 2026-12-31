@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.438.1',
+    date: '2026-12-31',
+    title: 'Small things from the audit',
+    what: "Eight small things from the audit of 22 December. When an email comes with files attached, the app now names them beside Claude's summary and says they weren't read, so a stage plot or a rider sent as a PDF isn't taken as read; Claude is told the same, so it doesn't guess. A task to renew a certificate names it as the rest of the app does. A quote line's Costs us box says it is the total for all that's hired in. A quote says so when its valid-until date is on or after the job's first day. A stopped job says how much of its kit is still out. The faint grey words on a quote and a damage statement are darker, and their Total is bigger. Holidays on the planner's timeline are easier to read. A starter package of one product says one product.",
+    prs: [0],
+    adrs: [],
+  },
+  {
     version: '1.438.0',
     date: '2026-12-31',
     title: 'Directors are told in the bell when something stops working',

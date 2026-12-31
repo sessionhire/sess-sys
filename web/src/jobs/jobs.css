@@ -135,6 +135,9 @@
 /* A public holiday (ADR 0024): a faint band in the off tone, a shade deeper than a weekend, named under its date. */
 .plan .timeline .holiday { background-color: color-mix(in srgb, var(--line) 55%, var(--panel)); }
 .plan .timeline thead th.holiday { color: var(--ink); }
+/* On the band, the quiet ink falls under 4.5 to 1 in the light theme (4.07 and 4.16; audit of 22 December 2026, small ones):
+   the column's small words take the next ink up, which clears it in both themes. */
+.plan .timeline .holiday { --muted: var(--ds-ink-secondary); }
 .plan .timeline .holiday-name { display: block; font-size: var(--text-hint); font-weight: 600; color: var(--muted); white-space: normal; line-height: 1.2; }
 .plan .legend .swatch.holiday { background: color-mix(in srgb, var(--line) 55%, var(--panel)); box-shadow: inset 0 0 0 1px var(--line); }
 .plan .timeline th.today { color: var(--ink); box-shadow: inset 0 -3px 0 var(--ink); }
@@ -1027,7 +1030,7 @@ a.blk:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
    because they're the document's, not the app's roles, and match server/src/finance/quote-pdf.ts. */
 @media print {
   .print-sheet.quote-sheet {
-    --sheet-ink: #16181d; --sheet-muted: #5c636e; --sheet-faint: #868d97; --sheet-rule: #e2e4e8; --sheet-panel: #f4f5f7; --sheet-brand: #ee3744;
+    --sheet-ink: #16181d; --sheet-muted: #5c636e; --sheet-faint: #6a717b; --sheet-rule: #e2e4e8; --sheet-panel: #f4f5f7; --sheet-brand: #ee3744;
     color: var(--sheet-ink); background: #fff; font: 9pt/1.4 var(--ds-font-sans); display: grid; gap: 14pt;
     -webkit-print-color-adjust: exact; print-color-adjust: exact; font-variant-numeric: tabular-nums;
   }

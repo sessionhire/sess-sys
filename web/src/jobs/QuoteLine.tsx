@@ -275,6 +275,8 @@ export function CostFields({
             <input inputMode="decimal" value={l.cost} onChange={(e) => set({ cost: e.target.value })} placeholder={worked !== undefined ? euroText(worked) : ''} aria-label={`Line ${n}: costs us`} onBlur={left('cost')} {...mark('cost')} />
           </UnitBox>
           {typed && <small>As typed. Clear it to work it out again.</small>}
+          {/* The box takes the whole cost of what's hired in, which the price of one read as a far better margin (audit of 22 December 2026, small ones). */}
+          {l.kind === 'kit' && hiring && Number(l.subhire) > 1 && <small>The total for all {l.subhire.trim()} hired in, for the whole hire: not the price of one.</small>}
         </label>
         {l.kind === 'kit' && hiring && agreed && l.cost.trim() !== euroText(agreed.cents) && (
           <button type="button" className="link agreed" onClick={() => set({ cost: euroText(agreed.cents) })}>
