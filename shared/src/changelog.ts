@@ -32,7 +32,7 @@ export const CHANGELOG: readonly Release[] = [
     date: '2026-12-31',
     title: 'The app runs on the current long-term Node',
     what: "Upkeep from the audit of 22 December, on Colly's go. The server, the checks and the builds of both apps now run on Node 26, the current long-term version, in place of Node 22, which stops getting security fixes on 30 April 2027. Nothing looks or works differently. The iPhone app has been built with Apple's iOS 27 tools since 29 December, which Apple asks for from April.",
-    prs: [0],
+    prs: [727],
     adrs: [],
   },
   {
