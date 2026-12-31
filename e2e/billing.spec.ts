@@ -127,8 +127,9 @@ test('a job that ended and was never billed waits on Money and Home until the of
   await expect(page.locator('.money-facts').getByRole('link', { name: /jobs? ended, not billed/ })).toHaveText(new RegExp(`^${waiting - 1} jobs? ended, not billed$`))
   const finished = page.locator('.job-list li')
   await expect(finished.filter({ hasText: `Harbour launch ${id}` })).toContainText('Not billed yet')
-  await expect(finished.filter({ hasText: `Rowing club PA ${id}` })).not.toContainText('Not billed yet')
-  await expect(finished.filter({ hasText: `New Year ceilidh ${id}` })).not.toContainText('Not billed yet')
+  // The answered one and the one billed in the old system have nothing left to do, so they aren't listed at all (finding 17).
+  await expect(finished.filter({ hasText: `Rowing club PA ${id}` })).toHaveCount(0)
+  await expect(finished.filter({ hasText: `New Year ceilidh ${id}` })).toHaveCount(0)
   await page.locator('.standing').getByRole('link', { name: /jobs? ended, not billed/ }).click()
   await openAll(page)
   await expect(rows).toHaveCount(2)
@@ -192,7 +193,12 @@ test("the job's own Quote tab asks the same, and marking it invoiced or saying w
 test('a head of department, who is not sent money, is never told a job was not billed', async ({ browser, request }) => {
   // This server isn't told the persona, so the device holds the quotes as a director's would: the app's own checks keep it back.
   const id = tag()
-  await push(request, `head-${id}`, job(`ball-${id}`, `Spring ball ${id}`, [day(-6), day(-5)], { cents: 246000, sent: day(-10), accepted: day(-9) }))
+  // Its kit was never checked back, so it is still someone's: a job with nothing left to do isn't listed for a head (finding 17).
+  await push(request, `head-${id}`, [
+    ...job(`ball-${id}`, `Spring ball ${id}`, [day(-6), day(-5)], { cents: 246000, sent: day(-10), accepted: day(-9) }),
+    ['model.create', { id: `wash-${id}`, name: `Wash light ${id}`, department: 'lighting', category: '', tracking: 'bulk', isCase: false, valueCents: null, notes: '' }],
+    ['kit.add', { id: `k-${id}`, projectId: `ball-${id}`, phaseId: null, modelId: `wash-${id}`, qty: 2, subhireQty: 0, supplier: '', notes: '' }],
+  ])
   const page = await phone(browser)
   await page.route('**/api/me', (route) => route.fulfill({ json: { auth: 'passcode', role: 'head' } }))
   await page.route('**/api/auth/preview', (route) => route.fulfill({ json: { role: 'head' } }))

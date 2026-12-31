@@ -262,6 +262,7 @@ describe('download everything', () => {
       expect(text, name).not.toMatch(/link_?token/i)
     }
     expect(Object.keys(files)).not.toContain('tables/sessions.csv')
+    expect(Object.keys(files)).not.toContain('tables/ended_sessions.csv')
     expect(Object.keys(files).filter((f) => /schema_version|server_meta/.test(f))).toEqual([])
     // The JSON for scripts leaves out the same.
     const res = await app.inject({ url: '/api/export', cookies: colly.cookies })
