@@ -335,7 +335,7 @@ export interface HistoryPage {
  * 2026, move 12): a job confirmed, to the heads of its departments and the
  * warehouse's, and a job's first kit out, to the office.
  */
-export const NOTICE_WHY = ['you', 'sent', 'on', 'made', 'turn'] as const
+export const NOTICE_WHY = ['you', 'sent', 'on', 'made', 'turn', 'app'] as const
 /**
  * The tables a notification can be about: the server's notifications are changes to these (server/src/notices.ts). A pull
  * that lands a change in none of them can't have brought one, so a phone needn't ask (audit, 20 October 2026, finding 14).
@@ -369,6 +369,8 @@ export const NOTICE_WHY_WORDS: Record<NoticeWhy, string> = {
   on: "A job you're on",
   made: 'A job you made',
   turn: "Your department's turn",
+  // Something the app relies on has stopped, said to directors (audit of 22 December 2026, finding 35).
+  app: 'The app needs someone',
 }
 
 /** A change someone else made to something of theirs: a history entry, with why it's theirs. */

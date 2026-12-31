@@ -3,6 +3,15 @@
 Newest first. Each entry says what changed, what was checked, and what is
 waiting on someone.
 
+## 31 December 2026: the audit's findings 33 to 35, steady builds
+
+Directors are told in the bell when the nightly backup stops, Google stops letting the app into the calendar or the mailbox, or
+Claude reaches its month's limit ([ADR 0352](adr/0352-what-has-stopped-goes-to-directors-bells.md)). A browser test that fails in the
+checks is tried once more; the to-do list's test no longer fails across midnight, nor the staff leave test on 31 December (it did,
+on the night this was written). The README describes the app as it is in December. Checked in the server's tests.
+**Waiting on:** Colly, for a Railway token if a green re-run should deploy by itself, and a go for the move to Node 26 and Apple's
+iOS 27 tools, both wanted by April 2027.
+
 ## 31 December 2026: the audit's findings 29 to 32, crew and warehouse
 
 Warehouse is a role again ([ADR 0351](adr/0351-the-warehouse-is-a-role-again.md)): kit, stock, labels, counts and faults, and the

@@ -1,3 +1,4 @@
+import { alertNotice, readAlerts } from './status-alerts.ts'
 import {
   ADDED_AT_PICK,
   CLAUDE_CLIENT,
@@ -654,7 +655,10 @@ export function registerNoticeRoutes(app: FastifyInstance, { db }: { db: Db }) {
       readNotices(db.reads, reader, readsEveryRate(reading), (reading.details ?? 'all') === 'all', timesheets, documentsRead(reading), roleSeesMoney(req.role)),
       readUpTo(db.reads, reader),
     ])
-    return { notices, readUpTo: upTo, found: reader.personId !== undefined }
+    // What has stopped working, to directors (audit of 22 December 2026, finding 35), newest first with the rest.
+    const alerts = !req.role || req.role === 'director' ? (await readAlerts(db.reads)).map(alertNotice) : []
+    const all = alerts.length ? [...alerts, ...notices].sort((a, b) => b.arrivedAt.localeCompare(a.arrivedAt)) : notices
+    return { notices: all, readUpTo: upTo, found: reader.personId !== undefined }
   })
 
   app.post<{ Body: { upTo?: unknown; client?: unknown } }>('/api/notices/read', async (req, reply) => {

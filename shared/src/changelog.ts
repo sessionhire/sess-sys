@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.438.0',
+    date: '2026-12-31',
+    title: 'Directors are told in the bell when something stops working',
+    what: "From the audit of 22 December. If the nightly backup stops, Google stops letting the app into the calendar or the operations mailbox, or Claude uses up its month's limit, directors now see it in the bell, in plain words with what to do, and it opens Admin › Status. It stays there until it's put right. Before, each showed only under Admin › Status. Something that was never set up isn't mentioned. Nobody is emailed.",
+    prs: [0],
+    adrs: [352],
+  },
+  {
     version: '1.437.0',
     date: '2026-12-31',
     title: 'A Warehouse role, and Offer suggests people near a role',
