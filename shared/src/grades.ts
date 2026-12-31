@@ -138,3 +138,28 @@ export function roleFit(p: Graded, role: string, need: Grade | null): RoleFit {
   const grade = gradeOf(p, skill)
   return { does: true, grade, meets: need === null || (grade !== null && grade >= need) }
 }
+
+const wordsIn = (s: string) => s.toLowerCase().split(/[^\p{L}\p{N}&+]+/u).filter(Boolean)
+
+/**
+ * Near a role without having it as a skill (audit of 22 December 2026, finding 30): suggestions matched a role's words to a
+ * skill's exactly, so "Audio tech" found nobody while 28 people had "Audio". Someone is near it when a skill of theirs is
+ * part of the role ("Audio" in "Audio tech") or the role part of a skill ("LX" in "LX op"), whole words only, or when they
+ * work in, or have as a skill, the department the role is asked for in. Says why, in a few words, or nothing: never a
+ * grade, since nobody has graded them at this.
+ */
+export function nearRole(p: { skills: readonly string[]; department?: string | null }, role: string, department?: string | null): string | null {
+  const want = wordsIn(role)
+  if (!want.length) return null
+  const within = (a: string[], b: string[]) => a.length > 0 && a.every((w) => b.includes(w))
+  const close = p.skills.find((s) => {
+    const have = wordsIn(s)
+    return within(have, want) || within(want, have)
+  })
+  if (close) return `has ${close.trim()}`
+  const dept = department?.trim().toLowerCase()
+  if (!dept) return null
+  if (p.department?.trim().toLowerCase() === dept) return `in ${department!.trim()}`
+  const skill = p.skills.find((s) => s.trim().toLowerCase() === dept)
+  return skill ? `has ${skill.trim()}` : null
+}

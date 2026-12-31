@@ -437,6 +437,11 @@ const MIGRATIONS: string[] = [
   // The days of a call that start at another time than its call time (ADR 0344), by day: {"2027-01-16": "09:00"}. None is
   // every day at the call time, as every call before this.
   `ALTER TABLE crew_calls ADD COLUMN IF NOT EXISTS call_times jsonb;`,
+  // The warehouse is a role again (ADR 0351): kit and stock, and the rest as staff crew.
+  `
+  ALTER TABLE people DROP CONSTRAINT IF EXISTS people_role_check;
+  ALTER TABLE people ADD CONSTRAINT people_role_check CHECK (role IN ('director', 'office', 'head', 'warehouse', 'crew', 'freelancer'));
+  `,
 ]
 
 export const CREW: Module = { versionTable: 'crew_schema_version', migrations: MIGRATIONS }

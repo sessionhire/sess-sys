@@ -183,7 +183,7 @@ test('Show all on a long catalogue draws only the products near the screen', asy
 })
 
 /** The demo copy, seen as one of its personas: this server has no passcode, so the test answers for it as a demo copy would. */
-async function as(page: Page, role: 'crew' | 'head', button: RegExp) {
+async function as(page: Page, role: 'crew' | 'head' | 'warehouse', button: RegExp) {
   await page.route('**/api/me', (route) => route.fulfill({ json: { auth: 'passcode', role } }))
   await page.route('**/api/auth/preview', (route) => route.fulfill({ json: { role } }))
   await page.goto('/')
@@ -259,9 +259,13 @@ test("staff crew are not shown how to do stock work that is the warehouse's or t
 })
 
 test('the warehouse can add kit to a job, but not change the job itself', async ({ browser }) => {
-  // Proves: the warehouse, held to a head of department's role since ADR 0051, are offered Add kit and the kit lines' Change, and nothing of the job's own.
+  // Proves: the warehouse, a role of its own again (ADR 0351, audit of 22 December 2026, finding 29), are offered Add kit and the kit
+  // lines' Change, start on Home's Warehouse view, and are offered nothing of the job's own nor of its crew.
   const page = await (await browser.newContext({ viewport: phoneSize })).newPage()
-  await as(page, 'head', /^Warehouse/)
+  await as(page, 'warehouse', /^Warehouse/)
+  const showFor = page.getByRole('group', { name: 'Show for' })
+  await expect(showFor.getByRole('button', { name: 'Warehouse' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(showFor.getByRole('button')).toHaveText(['Warehouse', 'Me'])
   await openJob(page, 'Harbour Lights Festival')
   const main = page.getByRole('main')
   await main.getByRole('tab', { name: 'Kit', exact: true }).click()
@@ -272,6 +276,11 @@ test('the warehouse can add kit to a job, but not change the job itself', async 
   const phases = main.getByRole('region', { name: 'Phases' })
   for (const name of ['Change', 'Add phase']) await expect(phases.getByRole('button', { name, exact: true })).toHaveCount(0)
   await expect(main.getByRole('button', { name: 'Change details', exact: true })).toHaveCount(0)
+  await main.getByRole('tab', { name: /^Crew/ }).click()
+  for (const name of ['Add a role', 'Offer…']) await expect(main.getByRole('button', { name, exact: true })).toHaveCount(0)
+  // Counting is theirs, as the screen has always told staff crew.
+  await page.goto('/#stock/count')
+  await expect(page.getByRole('main')).not.toContainText('The warehouse and heads of department do the counts.')
 })
 
 test('Crew needed lists only the calls short of people, with the filled ones folded under them', async ({ browser }) => {

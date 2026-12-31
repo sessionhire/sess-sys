@@ -1,4 +1,4 @@
-import { BILLED_FROM, BILLING_LABELS, dayLabel, firstName, irishToday, jobPosition, letterDay, ownerByRole, plural, STAGE_OF, type JobStep, type JobView, type StageView, type StepView, type View } from '@sh/shared'
+import { ownWorkOnly, BILLED_FROM, BILLING_LABELS, dayLabel, firstName, irishToday, jobPosition, letterDay, ownerByRole, plural, STAGE_OF, type JobStep, type JobView, type StageView, type StepView, type View } from '@sh/shared'
 import { useEffect, useRef, useState } from 'react'
 import { Confirm, Refusal, useAct } from '../act.tsx'
 import { promptFor, type Share } from '../crew/CrewScreen.tsx'
@@ -265,7 +265,7 @@ function OpenStep({
     glideTo(box.current, { block: 'nearest', focus: name ?? undefined })
   }, [])
   // Staff crew change only their own tasks (ADR 0073); the server says the same.
-  const mayChange = access.can('steps') && (access.role !== 'crew' || (!!access.personId && step.ownerId === access.personId)) && !stopped
+  const mayChange = access.can('steps') && (!ownWorkOnly(access.role) || (!!access.personId && step.ownerId === access.personId)) && !stopped
   const staff = view.leave.staff
   const set = (change: { ownerId?: string | null; dueOn?: string | null; done?: boolean }) =>
     run(async () => {
@@ -314,7 +314,7 @@ function OpenStep({
               ))}
             </select>
           </label>
-          {me && step.ownerId !== me.id && access.role !== 'crew' && staff.some((p) => p.id === me.id) && (
+          {me && step.ownerId !== me.id && !ownWorkOnly(access.role) && staff.some((p) => p.id === me.id) && (
             <button type="button" onClick={() => void set({ ownerId: me.id })}>
               Give it to me
             </button>

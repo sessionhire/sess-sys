@@ -1,4 +1,4 @@
-import { attachmentTitleInSentence, PLAN_3D, type View } from '@sh/shared'
+import { ownWorkOnly, attachmentTitleInSentence, PLAN_3D, type View } from '@sh/shared'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Refusal, useAct } from '../act.tsx'
 import { keepFile } from '../files.ts'
@@ -30,7 +30,7 @@ export function VenuePlanScreen({ view, venueId, id, jobId }: { view: View; venu
   const { can, role } = useAccess()
   const mayChange = can('jobs')
   // Crew look at a plan and what's marked on it (ADR 0330); its file is for whoever keeps plans right and uses them in the other apps.
-  const lookOnly = role === 'crew' || role === 'freelancer'
+  const lookOnly = ownWorkOnly(role) || role === 'freelancer'
   const { run, error } = useAct()
   const [seen, setSeen] = useState<{ at: string; file: ArrayBuffer }>()
   const [getting, setGetting] = useState(false)

@@ -281,7 +281,7 @@ export interface FirstToPlay {
 }
 
 /** Whose play counts as the first (ADR 0320): not the office's, a director's or a system admin's, who act as directors. */
-export const FIRST_COUNTS: readonly Role[] = ['head', 'crew', 'freelancer']
+export const FIRST_COUNTS: readonly Role[] = ['head', 'warehouse', 'crew', 'freelancer']
 
 /**
  * A game's leaderboard (ADR 0237): the five best scores at it, each person's best once, and your own place. Shown on

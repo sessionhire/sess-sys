@@ -3,6 +3,14 @@
 Newest first. Each entry says what changed, what was checked, and what is
 waiting on someone.
 
+## 31 December 2026: the audit's findings 29 to 32, crew and warehouse
+
+Warehouse is a role again ([ADR 0351](adr/0351-the-warehouse-is-a-role-again.md)): kit, stock, labels, counts and faults, and the
+rest as staff crew, with no rates and no crew bookings. Offer suggests people near a role where too few have it as a skill; "Send to N
+people" looks at each offer as it stands; and a WhatsApp that can't go, because it isn't set up, is said not to have gone. Checked in
+the shared and server tests and in the browser's (screens, suggested crew).
+**Waiting on:** a director to pick Warehouse for whoever does that work; nobody's role changed by itself.
+
 ## 31 December 2026: the audit's findings 24 to 27, phones
 
 A draft quote keeps inside a phone at 15% and 30% bigger text (its four boxes take two rows where they don't fit in one); pinch to zoom

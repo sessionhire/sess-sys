@@ -554,7 +554,7 @@ export async function handOffs(q: Queryable, person: string, user: string | null
           AND m.received_at > now() - make_interval(days => $1::int)
           AND NOT ($2::text IS NOT NULL AND m.user_id IS NOT DISTINCT FROM $2::text) AND m.client_id <> ALL($3::text[])
           AND ($4::boolean OR EXISTS (SELECT 1 FROM job_steps s WHERE s.project_id = f.project_id AND s.owner_id = $5::text AND s.step IN ('back', 'deprep')))`,
-      [NOTICE_DAYS, user, own, role === 'director' || role === 'office' || (role === 'head' && department === 'warehouse'), person],
+      [NOTICE_DAYS, user, own, role === 'director' || role === 'office' || role === 'warehouse' || (role === 'head' && department === 'warehouse'), person],
     )
     out.push(
       ...rows.map((r) => {

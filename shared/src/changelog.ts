@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.437.0',
+    date: '2026-12-31',
+    title: 'A Warehouse role, and Offer suggests people near a role',
+    what: "Four things from the audit of 22 December. Warehouse is a role again: pick it on someone's page and they can change kit on jobs, stock, labels, counts and faults, with no rates, no crew bookings and nobody else's details. Their Home opens on the Warehouse view. Nobody's role changes until a director picks it. When too few people have a role as a skill, Offer now also suggests people near it, with why: a skill that is part of the role's words (Audio for Audio tech), or the role's department. Sending an offer to several people now checks each offer as you reach it, and says so if the place has gone or they have answered, in place of a message asking if they're free. And where WhatsApp is switched on but not set up, an offer's row says it wasn't sent and offers their number to ring.",
+    prs: [0],
+    adrs: [351],
+  },
+  {
     version: '1.436.3',
     date: '2026-12-31',
     title: 'Phones: bigger text, pinch to zoom, a quicker crew list and a tidier Week',

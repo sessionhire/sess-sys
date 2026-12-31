@@ -1,4 +1,4 @@
-import { ERASED_REFUSAL, kindOf, RANK_NOT_YOURS, STAGE_OF, STATUS_LABELS, STEP_NOT_YOURS, stepId, stepOwnerRefusal, STOPPED, type CommandArgs, type JobStep } from '@sh/shared'
+import { ownWorkOnly, ERASED_REFUSAL, kindOf, RANK_NOT_YOURS, STAGE_OF, STATUS_LABELS, STEP_NOT_YOURS, stepId, stepOwnerRefusal, STOPPED, type CommandArgs, type JobStep } from '@sh/shared'
 import { getPerson, personByEmail } from '../crew/store.ts'
 import { readErasure } from '../erasure/places.ts'
 import { emit, emitAll, emitRemovedAll, Refused, type Ctx } from '../kernel.ts'
@@ -22,7 +22,7 @@ import { getRanks, getStep } from './store.ts'
  * It tells nobody: the one it's given to is the one who did it.
  */
 export async function giveQuotingToWhoStartedIt(ctx: Ctx, projectId: string) {
-  if (!ctx.user || ctx.role === 'crew') return
+  if (!ctx.user || ownWorkOnly(ctx.role)) return
   const job = await getProject(ctx.tx, projectId)
   if (!job || (job.status !== 'enquiry' && job.status !== 'quoted')) return
   if (kindOf(job) !== 'gig' && kindOf(job) !== 'hire') return
@@ -52,7 +52,7 @@ export const stepHandlers: { 'jobStep.set': Handler<'jobStep.set'>; 'jobRank.set
    * is still in that stage, so one put in the wrong column is simply back in date order.
    */
   async 'jobRank.set'(ctx, a) {
-    if (ctx.role === 'crew') throw new Refused({ code: 'forbidden', message: RANK_NOT_YOURS })
+    if (ownWorkOnly(ctx.role)) throw new Refused({ code: 'forbidden', message: RANK_NOT_YOURS })
     const ids = [...new Set(a.ids)]
     if (a.clear) {
       const { rows } = await ctx.tx.query<{ project_id: string }>('DELETE FROM job_ranks WHERE project_id = ANY($1::text[]) RETURNING project_id', [ids])
@@ -82,7 +82,7 @@ export const stepHandlers: { 'jobStep.set': Handler<'jobStep.set'>; 'jobRank.set
 
     // Who is doing it: the signed-in person; with sign-in off, whoever the device says, if they're in the app.
     const me = ctx.user ? await personByEmail(ctx.tx, ctx.user.email) : undefined
-    if (ctx.role === 'crew' && (!me || was?.ownerId !== me.id)) throw new Refused({ code: 'forbidden', message: STEP_NOT_YOURS })
+    if (ownWorkOnly(ctx.role) && (!me || was?.ownerId !== me.id)) throw new Refused({ code: 'forbidden', message: STEP_NOT_YOURS })
 
     if (a.ownerId && a.ownerId !== was?.ownerId) {
       const owner = await getPerson(ctx.tx, a.ownerId)

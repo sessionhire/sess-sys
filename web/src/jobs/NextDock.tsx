@@ -1,4 +1,4 @@
-import { bouncedEmail, crewNext, dayLabel, firstName, deliveredTo, kindOf, plural, ratesClosedBy, STATUS_LABELS, yesWithNoRate, STOPPED, stoppedCrew, waitingClosedBy, whoDoes, type JobStep, type JobSteps, type JobView, type Person, type View } from '@sh/shared'
+import { ownWorkOnly, bouncedEmail, crewNext, dayLabel, firstName, deliveredTo, kindOf, plural, ratesClosedBy, STATUS_LABELS, yesWithNoRate, STOPPED, stoppedCrew, waitingClosedBy, whoDoes, type JobStep, type JobSteps, type JobView, type Person, type View } from '@sh/shared'
 import type { CSSProperties } from 'react'
 import { Refusal, useAct } from '../act.tsx'
 import { useAccess } from '../role.ts'
@@ -107,7 +107,7 @@ export function NextDock({
   const href = `#jobs/${encodeURIComponent(job.id)}`
   const task = steps.current
   const stage = steps.stage
-  const mayTask = access.can('steps') && (access.role !== 'crew' || (!!access.personId && task?.ownerId === access.personId))
+  const mayTask = access.can('steps') && (!ownWorkOnly(access.role) || (!!access.personId && task?.ownerId === access.personId))
 
   const rest = (words: string, link?: { href: string; label: string } | { label: string; onPress: () => void }) => (
     <div className="next-dock" role="region" aria-label="Next" data-rest="true">

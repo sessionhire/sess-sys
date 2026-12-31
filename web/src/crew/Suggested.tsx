@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { firstName, GRADE_LABELS, GRADES_NEEDED, gradeNeededWords, namesInWords, roleFit, withSkill, type CrewView, type Grade, type PersonView, type RoleFit } from '@sh/shared'
+import { firstName, GRADE_LABELS, GRADES_NEEDED, gradeNeededWords, namesInWords, nearRole, roleFit, withSkill, type CrewView, type Grade, type PersonView, type RoleFit } from '@sh/shared'
 import { dayOf } from '../format.ts'
 import { useAccess } from '../role.ts'
 import { useToday } from '../view.ts'
@@ -73,16 +73,21 @@ interface Row {
   fit: RoleFit
   jobs: number
   last: string | null
+  /** Not theirs as a skill, but near it: why, in a few words (audit of 22 December 2026, finding 30). */
+  near?: string
 }
 
 /**
  * Who suits a call, in its Offer form above the search (ADR 0234, step 3). One job: pick who to ask. Those who do the role
  * at the grade it needs and are free on its days come first, the highest grade on top, then those who have done it most
  * with us; under them those who do it below the grade or not graded yet, and those who suit it but aren't free. Nobody is
+ * Where too few have the role as a skill to fill it, those near it follow (finding 30 of the audit of 22 December 2026): a
+ * skill that is part of the role, or the call's department. Nobody is
  * ever picked for the office: Pick only moves someone to "To offer it to", and nothing goes to anyone until Offer is pressed.
  */
 export function SuggestedCrew({
   role,
+  department,
   need,
   crew,
   people,
@@ -94,6 +99,8 @@ export function SuggestedCrew({
   onPick,
 }: {
   role: string
+  /** The department the call is asked for in, which those near the role are found by. */
+  department?: string | null
   need: Grade | null
   crew: CrewView
   /** Who can still be picked: not yet offered it, not already picked. */
@@ -122,7 +129,18 @@ export function SuggestedCrew({
   const busy = rows.filter((r) => !isFree(r.p))
   const needWords = gradeNeededWords(need)
   const top = suggested.slice(0, Math.max(0, places))
-  if (rows.length === 0) {
+  // Near the role, only while those who have it can't fill the places, and only the free: a way on, not a second list.
+  const near: Row[] =
+    suggested.length >= Math.max(1, places)
+      ? []
+      : people
+          .filter((p) => isFree(p) && !blocked(p) && !rows.some((r) => r.p.id === p.id))
+          .flatMap((p) => {
+            const why = nearRole(p, role, department)
+            return why ? [{ p, fit: { does: false, grade: null, meets: false }, ...jobsAs(crew, p.id, role, today), near: why }] : []
+          })
+          .sort((a, b) => Number(b.near!.startsWith('has')) - Number(a.near!.startsWith('has')) || a.p.name.localeCompare(b.p.name))
+  if (rows.length === 0 && near.length === 0) {
     // Only said where it can be acted on: the page that adds people to a skill is the office's.
     if (!reads || !role.trim() || people.length === 0) return null
     return (
@@ -140,11 +158,12 @@ export function SuggestedCrew({
           {title} <small>{sub}</small>
         </h4>
         <ul>
-          {shown.map(({ p, fit, jobs, last }) => (
+          {shown.map(({ p, fit, jobs, last, near }) => (
             <li key={p.id}>
               <span className="suggested-who">
                 <b>{p.name}</b>
-                {reads && (
+                {near && <span className="suggested-grade" data-graded="no">{near}</span>}
+                {reads && !near && (
                   <span className="suggested-grade" data-graded={fit.grade ? 'yes' : 'no'}>
                     {fit.grade ? (
                       <>
@@ -173,7 +192,12 @@ export function SuggestedCrew({
   }
   return (
     <div className="suggested" role="group" aria-label={`Suggested for ${role}`}>
-      {suggested.length === 0 && picked === 0 && (
+      {rows.length === 0 && reads && (
+        <p className="hint suggested-none">
+          Nobody left to ask has {role} as a skill. <a href={skillHref(role)}>Add the people who do it</a>, and they are suggested first.
+        </p>
+      )}
+      {rows.length > 0 && suggested.length === 0 && picked === 0 && (
         <p className="hint suggested-none">
           {needWords ? `Nobody graded ${needWords} at ${role} is free on its days.` : `Nobody who does ${role} is free on its days.`}
         </p>
@@ -185,6 +209,7 @@ export function SuggestedCrew({
         </button>
       )}
       {group('could', 'Could do it', need ? `they do ${role}, below ${GRADE_LABELS[need]} or not graded yet` : '', could)}
+      {group('near', 'Near it', `free on its days, without ${role} as a skill`, near)}
       {group('busy', 'Not free', 'they suit it, but something is in the way on its days', busy)}
       <p className="hint">Picking tells nobody anything. Nothing goes to anyone until you press Offer.</p>
     </div>

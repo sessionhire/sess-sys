@@ -104,7 +104,7 @@ export function readingFor(role: Role | null | undefined, who: ReaderOf = {}): R
     const rates = who.headsSeeRates === true
     return { rates, ...(rates ? { ratesBy: 'department' as const } : {}), links: 'department', ...own, department: who.department?.trim() || null }
   }
-  return { rates: false, links: 'own', ...own, details: role === 'crew' ? 'phones' : 'own', documents: 'own', clientDocuments: false, clientTerms: false }
+  return { rates: false, links: 'own', ...own, details: role === 'crew' || role === 'warehouse' ? 'phones' : 'own', documents: 'own', clientDocuments: false, clientTerms: false }
 }
 
 /** Whether this reader reads the rates of a person or call in this department: every one, their own department's, or none. */
