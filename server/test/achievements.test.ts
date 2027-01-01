@@ -1,6 +1,7 @@
 import { JOB_PHOTO_ADD_ACTION, NO_COUNTS, newId, newlyEarned, scoreOf, type AchievementsMe, type FirstToPlay, type GameBoard, type LeaderBoard, type Person, type Role, type TableHeard, type TableSaid } from '@sh/shared'
 import { describe, expect, it, vi } from 'vitest'
 import { countsOf } from '../src/achievements/routes.ts'
+import { LIVE_MESSAGE_BYTES } from '../src/app.ts'
 import type { Db } from '../src/db.ts'
 import { onLink, server, staff, WINDOWS, IPHONE } from './people.ts'
 
@@ -309,8 +310,9 @@ describe('the first to play a hidden game (ADR 0320)', () => {
 
 describe('a table for a hidden game (ADR 0339)', () => {
   it('seats staff by their account and a freelancer by their own page, each by a first name and an initial, and nobody else', async () => {
-    // Proves: the app's address needs a sign-in; a freelancer's own address seats them at the same table; a link that isn't one
-    // is told so and closed; and nothing of a table is written to the database.
+    // Proves: the app's address needs a sign-in; a freelancer's own address seats them at the same table; an address that is
+    // nobody's page is answered like any other page under it, with no connection made; a seat asked for wrongly is told so
+    // and let go; and nothing of a table is written to the database.
     const { app, db } = await server()
     const aoife = await staff(app, db, 'Aoife Byrne', IPHONE, 'phone-a1b2c3')
     await aoife.send('person.upsert', { id: 'dara', name: 'Dara Kelly', kind: 'freelancer', email: 'dara@example.com', ...PERSON })
@@ -331,12 +333,36 @@ describe('a table for a hidden game (ADR 0339)', () => {
     await vi.waitFor(() => expect(host.table()!.seats.map((s) => s.name)).toEqual(['Aoife B.', 'Dara K.']))
     expect(guest.table()).toMatchObject({ you: 2, host: 1 })
 
-    const stranger = await sat(`/f/not-anybodys-link-at-all/table?key=a-device-key-0003&code=${code}`)
-    await vi.waitFor(() => expect(stranger.heard).toEqual([{ t: 'no', why: 'who' }]))
+    await expect(app.injectWS(`/f/not-anybodys-link-at-all/table?key=a-device-key-0003&code=${code}`)).rejects.toThrow('404')
+    expect(host.table()!.seats).toHaveLength(2)
     const short = await sat(`/f/${token}/table?key=short&code=${code}`)
     await vi.waitFor(() => expect(short.heard).toEqual([{ t: 'no', why: 'gone' }]))
+    // Let go from this end, whether or not the device says goodbye.
+    await vi.waitFor(() => expect(short.ws.readyState).toBe(short.ws.CLOSED))
 
     expect((await db.query<{ n: number }>('SELECT count(*)::int AS n FROM mutations')).rows[0]!.n).toBe(before)
-    for (const s of [host, guest, stranger, short]) s.ws.terminate()
+    for (const s of [host, guest, short]) s.ws.terminate()
+  })
+
+  it('takes a line of JSON from a device and no more, on every live connection', async () => {
+    // Proves: what a device may say at once has a size, far above anything the app says, and a device that goes past it is let go.
+    const { app, db } = await server()
+    const aoife = await staff(app, db, 'Aoife Byrne', IPHONE, 'phone-a1b2c3')
+    const cookie = Object.entries(aoife.cookies).map(([k, v]) => `${k}=${v}`).join('; ')
+    await app.ready()
+    const ended: (string | undefined)[] = []
+    app.websocketServer.on('connection', (line) => line.on('error', (err: Error & { code?: string }) => ended.push(err.code)))
+    const open = () => [...app.websocketServer.clients].filter((line) => line.readyState === line.OPEN).length
+    for (const url of ['/api/games/table?key=a-device-key-0001', '/api/sync/live']) {
+      const device = await app.injectWS(url, { headers: { cookie } })
+      device.send(JSON.stringify({ t: 'at', x: 1, y: 2, f: 0, pad: 'x'.repeat(2_000) }))
+      device.send('x'.repeat(LIVE_MESSAGE_BYTES))
+      await new Promise((later) => setTimeout(later, 50))
+      expect([open(), ended], url).toEqual([1, []])
+      device.send('x'.repeat(LIVE_MESSAGE_BYTES + 1))
+      await vi.waitFor(() => expect([open(), ended], url).toEqual([0, ['WS_ERR_UNSUPPORTED_MESSAGE_LENGTH']]))
+      ended.length = 0
+      device.terminate()
+    }
   })
 })

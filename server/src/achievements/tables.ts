@@ -17,7 +17,7 @@ import {
   type TableSaid,
   type TableState,
 } from '@sh/shared'
-import type { FastifyInstance, FastifyRequest } from 'fastify'
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import { randomInt } from 'node:crypto'
 import type { WebSocket } from 'ws'
 import { SESSION_COOKIE } from '../auth/routes.ts'
@@ -359,6 +359,14 @@ export class Tables {
 const KEY = /^[\w-]{16,64}$/
 /** How often each connection is asked if it's still there, and told this end is. */
 const BEAT_MS = 15_000
+/** How long a connection that was told no has to say goodbye before it's ended from this end. */
+const TOLD_NO_MS = 2_000
+/**
+ * How often one address may ask for a seat by a page's address (ADR 0105): a phone whose signal comes and goes asks
+ * again every few seconds, and a whole crew can be behind one address, so it's a generous allowance and still a floor
+ * under what one address can ask of the server.
+ */
+const SEAT_LIMIT = { max: 240, timeWindow: 60_000 }
 
 /**
  * The ways to a table. Staff come by `/api/games/table`, which the sign-in guards as it does every `/api` address, and
@@ -366,7 +374,7 @@ const BEAT_MS = 15_000
  * else too, and is named from their page. Both are shown as the boards show people: a first name and an initial.
  * `?code=` joins a table; without one a new table is opened.
  */
-export function registerTables(app: FastifyInstance, db: Db, options: { signIn: boolean; beatMs?: number; raceLimitMs?: number }): Tables {
+export function registerTables(app: FastifyInstance, db: Db, options: { signIn: boolean; beatMs?: number; raceLimitMs?: number; toldNoMs?: number }): Tables {
   const tables = new Tables(Date.now, options.raceLimitMs)
   // A phone that drops off says nothing: each connection is pinged, and one that missed the last ping is let go, which
   // starts the minute its seat is held for. The beat is the same the other way, for a device to know this end is here.
@@ -393,7 +401,11 @@ export function registerTables(app: FastifyInstance, db: Db, options: { signIn: 
   const seat = (ws: WebSocket, req: FastifyRequest, name: string | undefined, numbered = false) => {
     const { code, key } = req.query as { code?: string; key?: string }
     if (!name || typeof key !== 'string' || !KEY.test(key) || (code !== undefined && !TABLE_CODE.test(code))) {
+      // Told why, and not kept: nothing it says after this is listened to, and it's ended from here if it lingers.
       ws.send(JSON.stringify({ t: 'no', why: !name ? 'who' : 'gone' } satisfies TableNo))
+      const linger = setTimeout(() => ws.terminate(), options.toldNoMs ?? TOLD_NO_MS)
+      linger.unref()
+      ws.on('close', () => clearTimeout(linger))
       return ws.close()
     }
     answered.set(ws, true)
@@ -412,12 +424,20 @@ export function registerTables(app: FastifyInstance, db: Db, options: { signIn: 
     else seat(socket, req, options.signIn ? undefined : 'Player', true)
   })
 
-  app.get<{ Params: { token: string } }>('/f/:token/table', { websocket: true }, async (socket, req) => {
+  // By a page's address, who it is is settled before the connection is taken, as it is for the app's own address: an
+  // address that is nobody's page is answered as any other page under it is, and no connection is made.
+  const named = new WeakMap<FastifyRequest['raw'], string>()
+  const whose = async (req: FastifyRequest<{ Params: { token: string } }>, reply: FastifyReply) => {
     // Someone signed in to the app on this device is who is playing, as with a round played (ADR 0320).
     const session = options.signIn ? readCookie(req, SESSION_COOKIE) : undefined
     const staff = session ? (await sessionUser(db.reads, session))?.user : undefined
     const person = staff ? undefined : await personByToken(db.reads, req.params.token)
-    seat(socket, req, staff ? boardName(staff.name) : person ? boardName(person.name) : undefined)
+    const name = staff ? boardName(staff.name) : person ? boardName(person.name) : undefined
+    if (!name) return reply.code(404).send({ error: 'Not found' })
+    named.set(req.raw, name)
+  }
+  app.get<{ Params: { token: string } }>('/f/:token/table', { websocket: true, preValidation: whose, config: { rateLimit: SEAT_LIMIT } }, (socket, req) => {
+    seat(socket, req, named.get(req.raw))
   })
 
   return tables

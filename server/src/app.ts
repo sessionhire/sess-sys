@@ -142,6 +142,8 @@ export const PUSH_LOCK_WAIT_MS = 3_000
  * missed, and then polls again and reconnects (web/src/transport.ts).
  */
 export const LIVE_BEAT_MS = 25_000
+/** The longest message taken on a live connection (the screens', a table's, the label printer's): each says a line of JSON. */
+export const LIVE_MESSAGE_BYTES = 256 * 1024
 /**
  * A request is logged only when it fails or takes at least this long (audit finding 15): every device's pull and the
  * uptime checks made two lines each, and the ones worth reading were lost among them.
@@ -387,7 +389,9 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   }
   const backups = await new Backups(db, backupStore, { log: app.log, commit, watch: backupWatch, key: backupKey }).load()
   app.decorate('backups', backups)
-  await app.register(websocket)
+  // What a device says on a live connection is a line of JSON (the screen it has open, where a runner is, how a printer
+  // is): a quarter of a megabyte is hundreds of times the longest of them, and anything past it ends the connection.
+  await app.register(websocket, { options: { maxPayload: LIVE_MESSAGE_BYTES } })
   // The API's answers go compressed to a device that takes it (audit finding 6): a phone's first pull is a few megabytes
   // of JSON, a tenth of that compressed, and on a weak signal that's the difference between finishing and not. Only the
   // API: the app's own files are compressed once, when it's built (scripts/compress-web.mjs), and served as they are.
