@@ -1,7 +1,7 @@
 import { MONEY_CHANGE_PATTERN, MONEY_COMMANDS, newId, OFFLINE_AFTER_SECONDS, type HistoryEntry, type HistoryPage } from '@sh/shared'
 import { CLAUDE_CLIENT } from '@sh/shared'
 import type { Queryable } from './db.ts'
-import { describe, EXPORT_COMMAND, type Data, type DocumentsRead, type Look } from './history-words.ts'
+import { describe, EXPORT_COMMAND, type Data, type DocumentsRead, type HistoryReads, type Look } from './history-words.ts'
 
 export {
   describe,
@@ -14,6 +14,7 @@ export {
   LATE_CLEARED_ACTION,
   QUOTE_EMAIL_ACTION,
   type DocumentsRead,
+  type HistoryReads,
 } from './history-words.ts'
 
 /**
@@ -89,7 +90,7 @@ export const SELECT = `
 
 /** One page of the history, newest first. */
 
-export async function readHistory(q: Queryable, query: HistoryQuery = {}, rates = true, notes = true, docs: DocumentsRead = true, money = true): Promise<HistoryPage> {
+export async function readHistory(q: Queryable, query: HistoryQuery = {}, rates = true, notes = true, docs: DocumentsRead = true, money = true, reads?: HistoryReads): Promise<HistoryPage> {
   const limit = Math.min(Math.max(1, Math.floor(Number(query.limit) || PAGE)), MAX_PAGE)
   const where: string[] = []
   const params: unknown[] = []
@@ -142,7 +143,7 @@ export async function readHistory(q: Queryable, query: HistoryQuery = {}, rates 
   const page = rows.slice(0, limit)
   const last = page.at(-1)
   return {
-    entries: await toEntries(q, page, rates, notes, docs),
+    entries: await toEntries(q, page, rates, notes, docs, reads),
     ...(rows.length > limit && last ? { next: writeCursor(last.received, last.id) } : {}),
     ...(query.before ? {} : { people: await historyPeople(q) }),
   }
@@ -196,7 +197,7 @@ function readCursor(text: string): { at: string; id: string } {
   throw new BadCursor('That page of the history no longer exists; start again from the newest.')
 }
 
-export async function toEntries(q: Queryable, rows: Row[], rates = true, notes = true, docs: DocumentsRead = true): Promise<HistoryEntry[]> {
+export async function toEntries(q: Queryable, rows: Row[], rates = true, notes = true, docs: DocumentsRead = true, reads?: HistoryReads): Promise<HistoryEntry[]> {
   const look = await lookup(q, rows)
   const left = await itemsAsLeft(q, rows)
   return rows.map((r) => {
@@ -207,7 +208,7 @@ export async function toEntries(q: Queryable, rows: Row[], rates = true, notes =
     const waited = r.waited === null ? undefined : Math.round(r.waited)
     return {
       id: r.id,
-      what: describe(r.name, args, look, left.get(r.id), link ? 'link' : calendar ? 'calendar' : whatsapp ? 'whatsapp' : 'app', rates, notes, docs),
+      what: describe(r.name, args, look, left.get(r.id), link ? 'link' : calendar ? 'calendar' : whatsapp ? 'whatsapp' : 'app', rates, notes, docs, reads),
       command: r.name,
       outcome: r.status === 'applied' ? 'done' : 'turned-down',
       ...(r.status === 'rejected' ? { reason: r.result?.reason?.message ?? 'No reason given.' } : {}),

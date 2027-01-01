@@ -114,6 +114,39 @@ describe('the to-do list', () => {
     expect(await colly.send('task.give', { id: 'step.gala.prep', ownerId: 'sean' })).toMatchObject({ status: 'rejected', reason: { message: TASK_ON_ITS_JOB } })
   })
 
+  it("tells the history a task's words only to those who are sent the task (ADR 0357)", async () => {
+    // Proves: what the to-do list keeps from a role, the history keeps from it too, whatever was done to the task.
+    const { app, db, colly, sean, aoife } = await company()
+    const claude = (args: Record<string, unknown>) => applyMutation(db, CLAUDE_CLIENT, { id: newId(), name: 'task.raise', args: args as never, createdAt: new Date().toISOString() }, { device: 'Claude, from the operations mailbox' })
+    expect(await colly.send('task.save', task('ring', { title: 'Ring Acme about the unpaid invoice', ownerId: 'aoife', by: 'colly' }))).toMatchObject({ status: 'applied' })
+    expect(await colly.send('task.first', { id: 'ring', first: true })).toMatchObject({ status: 'applied' })
+    expect(await claude({ id: 'ask', raised: 'question', title: 'Can the quote drop to 12,000?', note: '', jobId: 'gala', threadId: 'thread-1', opens: 'quote', dueOn: day(0) })).toMatchObject({ status: 'applied' })
+    expect(await colly.send('task.give', { id: 'ask', ownerId: 'aoife' })).toMatchObject({ status: 'applied' })
+    expect(await colly.send('task.save', task('haze', { by: 'colly' }))).toMatchObject({ status: 'applied' })
+    const told = async (cookies: Record<string, string>) => ((await app.inject({ url: '/api/history', cookies })).json().entries as { command: string; what: string }[]).filter((e) => e.command.startsWith('task.')).map((e) => e.what)
+
+    // A director reads every word, and Aoife the two that are hers.
+    const all = (await told(colly.cookies)).join('\n')
+    expect(all).toContain('“Ring Acme about the unpaid invoice”')
+    expect(all).toContain('Gave “Can the quote drop to 12,000?” to Aoife Brennan')
+    const hers = (await told(aoife.cookies)).join('\n')
+    expect(hers).toContain('Marked “Ring Acme about the unpaid invoice” to do first')
+    expect(hers).toContain('Gave “Can the quote drop to 12,000?” to Aoife Brennan')
+    // Seán is sent neither, so the history tells him that something was done and to whom, and never the words; the one
+    // nobody has is his to read, as it is on his list.
+    const his = await told(sean.cookies)
+    expect(his).toContain('Marked a task on the to-do list to do first')
+    expect(his).toContain('Gave a task on the to-do list to Aoife Brennan')
+    expect(his).toContain('Changed “Order haze fluid” on the to-do list')
+    expect(JSON.stringify((await app.inject({ url: '/api/history', cookies: sean.cookies })).json())).not.toMatch(/Acme|12,000/)
+    // Given to him, it's his to read from then on, in what was done before as well.
+    expect(await colly.send('task.give', { id: 'ring', ownerId: 'sean' })).toMatchObject({ status: 'applied' })
+    expect((await told(sean.cookies)).join('\n')).toContain('Gave “Ring Acme about the unpaid invoice” to Sean Walsh')
+    // The bell says it the same way.
+    const bell = (await app.inject({ url: '/api/notices', cookies: sean.cookies })).json() as NoticesPage
+    expect(JSON.stringify(bell)).not.toMatch(/12,000/)
+  })
+
   it("keeps what Claude raises for the office and directors, and whoever they give one to, and takes a question's answer (ADR 0287)", async () => {
     const { app, db, colly, sean, aoife } = await company()
     const question = { id: 'ask-1', raised: 'question' as const, title: 'What time is load-in?', note: '', jobId: 'gala', threadId: 'thread-1', opens: 'quote' as const, dueOn: day(0) }

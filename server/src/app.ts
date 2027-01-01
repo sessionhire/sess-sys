@@ -67,7 +67,7 @@ import { registerNoticeRoutes } from './notices.ts'
 import { registerAdrLink } from './adr-link.ts'
 import { reportError, reportNowAndThen, type ErrorReporting } from './monitoring.ts'
 import { keptSyncTestTables } from './schema.ts'
-import { asRead, readingOf } from './reading.ts'
+import { asRead, historyReads, readingOf } from './reading.ts'
 import { registerStockImportRoutes, type StockImportRound } from './stock/import.ts'
 import { takeTurns } from './turns.ts'
 import { registerItemLogRoutes } from './stock/log.ts'
@@ -903,9 +903,10 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
     try {
       // Read by every member of staff, so in words without crew pay for a role that doesn't see it (ADR 0046), nor for a
       // head who sees only their department's (ADR 0062): the history names everyone's.
-      // And without money's changes for a role that isn't sent money (ADR 0042; audit of 3 December 2026, S1).
+      // And without money's changes for a role that isn't sent money (ADR 0042; audit of 3 December 2026, S1), nor the words
+      // of a task or someone's hours on site for a reader whose device isn't sent them (ADR 0357).
       const reading = await readingOf(db, req.role, req.reader ?? {})
-      return await readHistory(db, { ...req.query, limit: Number(req.query.limit) || undefined }, readsEveryRate(reading), (reading.details ?? 'all') === 'all', documentsRead(reading), roleSeesMoney(req.role))
+      return await readHistory(db, { ...req.query, limit: Number(req.query.limit) || undefined }, readsEveryRate(reading), (reading.details ?? 'all') === 'all', documentsRead(reading), roleSeesMoney(req.role), historyReads(reading))
     } catch (err) {
       if (err instanceof BadCursor) return reply.code(400).send({ error: err.message })
       throw err

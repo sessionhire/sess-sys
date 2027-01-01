@@ -101,4 +101,18 @@ describe('hours on site', () => {
       reason: { message: SITE_TIME_NOT_YOURS },
     })
   })
+
+  it('are told in the history to the person and the office, and to anyone else only that they changed (ADR 0357)', async () => {
+    // Proves: the history holds back the same times the feed does, so it can't be read around.
+    const { app, colly, sean, aoife } = await company()
+    expect(await colly.send('siteTime.set', { offerId: 'sean-crew', day: day(-1), arrived: '07:45', left: '23:55' })).toMatchObject({ status: 'applied' })
+    const told = async (cookies: Record<string, string>) => ((await app.inject({ url: '/api/history', cookies })).json().entries as { command: string; what: string }[]).filter((e) => e.command === 'siteTime.set').map((e) => e.what)
+    const whole = [expect.stringMatching(/^Said Sean Walsh's hours on site on .+: got there 07:45, left 23:55$/)]
+    expect(await told(colly.cookies)).toEqual(whole)
+    expect(await told(sean.cookies)).toEqual(whole)
+    // Aoife is on the same job and is sent none of Sean's hours; the history says they changed, and no more.
+    const hers = await told(aoife.cookies)
+    expect(hers).toEqual([expect.stringMatching(/^Changed Sean Walsh's hours on site on \S+ \d+ \S+$/)])
+    expect(JSON.stringify((await app.inject({ url: '/api/history', cookies: aoife.cookies })).json())).not.toMatch(/07:45|23:55/)
+  })
 })

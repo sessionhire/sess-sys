@@ -30,7 +30,20 @@ import {
   type Timesheet,
 } from '@sh/shared'
 import type { Queryable } from './db.ts'
+import type { HistoryReads } from './history-words.ts'
 import { headsSeeRates } from './office/store.ts'
+
+/**
+ * Whose to-do tasks and hours on site the history says in full to this reader (ADR 0357): the ones the feed sends their
+ * device, by the same two rules. None is held back for a reader who is sent everything.
+ */
+export const historyReads = (reading: Reading): HistoryReads | undefined =>
+  readsEverything(reading)
+    ? undefined
+    : {
+        task: (t) => readsTaskOf(reading, t as Parameters<typeof readsTaskOf>[1]),
+        hoursOf: (personId) => typeof personId === 'string' && readsSiteTimeOf(reading, { personId }),
+      }
 
 /**
  * The change feed narrowed to what a role reads of crew rates and private

@@ -117,6 +117,16 @@ export const RMS_DATES_ACTION = 'rms.dates'
  */
 export type DocumentsRead = true | string | null
 
+/**
+ * Whose to-do tasks and hours on site the history says in full: those the reader is sent on their device (ADR 0284, 0286,
+ * 0287), as it follows them for rates, notes and documents. For anyone else's, that a task changed and not its words, and
+ * that hours were said and not the times (ADR 0357). Absent is every one, as the export and the office read it.
+ */
+export interface HistoryReads {
+  task: (task: Data) => boolean
+  hoursOf: (personId: unknown) => boolean
+}
+
 export type Data = Record<string, unknown>
 export type Look = (entity: string, id: unknown) => Data | undefined
 
@@ -158,7 +168,7 @@ function cabledWords(list: unknown): string {
  * role doesn't see it: the history says a rate changed, never to what.
  * `docs` says whose documents it names in full (DocumentsRead).
  */
-export function describe(command: string, a: Data, look: Look, left?: Data, from?: 'app' | 'link' | 'calendar' | 'whatsapp', rates = true, notes = true, docs: DocumentsRead = true): string {
+export function describe(command: string, a: Data, look: Look, left?: Data, from?: 'app' | 'link' | 'calendar' | 'whatsapp', rates = true, notes = true, docs: DocumentsRead = true, reads?: HistoryReads): string {
   const person = (id: unknown) => text(look('person', id)?.name, 'someone')
   const call = (id: unknown) => {
     const c = look('crewCall', id)
@@ -170,9 +180,14 @@ export function describe(command: string, a: Data, look: Look, left?: Data, from
   }
   const job = (id: unknown) => text(look('project', id)?.name, 'a job')
   /** A to-do task by its words (ADR 0286); one the app works out has none kept, so it's "a task". */
+  /** Whether this reader is sent the task, as it stands now or last stood; one the app has no record of is nobody's to read. */
+  const readsTask = (id: unknown) => {
+    const t = look('task', id)
+    return !reads || (!!t && reads.task(t))
+  }
   const task = (id: unknown) => {
     const t = look('task', id)
-    return typeof t?.title === 'string' && t.title ? `“${t.title}”` : 'a task on the to-do list'
+    return readsTask(id) && typeof t?.title === 'string' && t.title ? `“${t.title}”` : 'a task on the to-do list'
   }
   const client = (id: unknown) => text(look('client', id)?.name, 'a client')
   const venue = (id: unknown) => text(look('venue', id)?.name, 'a venue')
@@ -990,7 +1005,7 @@ export function describe(command: string, a: Data, look: Look, left?: Data, from
     // The shared to-do list (ADR 0286): "Added “Ring the Marker about the lift” to the to-do list, for Aoife Byrne".
     case 'task.save': {
       const was = look('task', a.id)
-      const what = `“${text(a.title ?? was?.title, 'a task')}”`
+      const what = readsTask(a.id) ? `“${text(a.title ?? was?.title, 'a task')}”` : 'a task'
       return was ? `Changed ${what} on the to-do list` : `Added ${what} to the to-do list${a.ownerId ? `, for ${person(a.ownerId)}` : ''}`
     }
     case 'task.give':
@@ -1007,7 +1022,7 @@ export function describe(command: string, a: Data, look: Look, left?: Data, from
       return `Took ${task(a.id)} off the to-do list`
     // What Claude raises (ADR 0287), and a question's answer: that it was answered, never what was said.
     case 'task.raise':
-      return `Put “${text(a.title, 'a task')}” on the to-do list${a.raised === 'question' ? ', to ask the client' : ', to follow up'}`
+      return `Put ${readsTask(a.id) ? `“${text(a.title, 'a task')}”` : 'a task'} on the to-do list${a.raised === 'question' ? ', to ask the client' : ', to follow up'}`
     case 'task.answer':
       return `Wrote the answer to ${task(a.id)}`
     case 'task.plan': {
@@ -1025,7 +1040,10 @@ export function describe(command: string, a: Data, look: Look, left?: Data, from
     case 'siteTime.set': {
       const o = look('offer', a.offerId)
       const said = [a.arrived && `got there ${a.arrived}`, a.left && `left ${a.left}`].filter(Boolean).join(', ')
-      return `Said ${person(o?.personId)}'s hours on site on ${typeof a.day === 'string' ? dayLabel(a.day) : 'a day'}${said ? `: ${said}` : ', cleared'}`
+      const on = `${person(o?.personId)}'s hours on site on ${typeof a.day === 'string' ? dayLabel(a.day) : 'a day'}`
+      // The times are theirs and the office's (ADR 0284): anyone else reads that they were said.
+      if (reads && !reads.hoursOf(o?.personId)) return `Changed ${on}`
+      return `Said ${on}${said ? `: ${said}` : ', cleared'}`
     }
     // Consumables (ADR 0285).
     case 'consumable.set':
