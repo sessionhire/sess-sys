@@ -24,7 +24,7 @@ import { buildApp } from '../src/app.ts'
 import { migrateAuth } from '../src/auth/schema.ts'
 import { createSession, upsertUser } from '../src/auth/sessions.ts'
 import { backupKeyFromEnv, isEncrypted } from '../src/backup/crypto.ts'
-import { fieldOrder, newGeneration, readGeneration, restoreBackup, writeBackup } from '../src/backup/format.ts'
+import { fieldOrder, newGeneration, readGeneration, referredToFirst, restoreBackup, writeBackup } from '../src/backup/format.ts'
 import { backupKey, Backups, Busy, checkRestores, keyDate, latestKey, restoreFrom, STOPPED_BY_RESTART, toThin } from '../src/backup/service.ts'
 import { takeTurns } from '../src/turns.ts'
 import { dirStore, s3Store, s3Url, storeFromEnv, type BackupStore } from '../src/backup/store.ts'
@@ -238,6 +238,62 @@ describe('the backup file', () => {
     const copy = await database()
     await restoreBackup(copy, backup.data)
     expect((await copy.query(`SELECT ptouch_address FROM settings WHERE id = 'cables'`)).rows).toEqual([{ ptouch_address: '192.168.1.40' }])
+  })
+
+  it('puts back a product combined into one added later, and a rack slot inside a later slot, past 500 rows (audit, 1 January 2027, finding 1)', async () => {
+    // A restore puts rows back 500 to a statement in the order of their ids, and the database checks each statement's
+    // references as it ends. A stock list of over 500 products with an early one combined into a late one stopped there.
+    const db = await database()
+    const app = await server(db)
+    await seed(app, db)
+    const results = await push(
+      app,
+      'office',
+      m('model.create', { id: 'zz-kept', name: 'd&b Y10P', department: 'audio', category: 'Speakers', tracking: 'bulk', isCase: false, valueCents: 1250000, notes: '' }),
+      m('model.create', { id: 'rack', name: 'Amp rack 12U', department: 'audio', category: 'Racks', tracking: 'serialised', isCase: true, isRack: true, units: 12, valueCents: null, notes: '' }),
+      m('model.create', { id: 'shelf', name: 'Rack shelf 1U', department: 'audio', category: 'Rack parts', tracking: 'bulk', isCase: false, rackMount: true, rackPart: 'shelf', units: 1, valueCents: null, notes: '' })
+    )
+    expect(results.map((r) => r.status)).toEqual(['applied', 'applied', 'applied'])
+    // 600 more products between the two, as a stock list brought in from the old system has.
+    await db.query(
+      `INSERT INTO models SELECT (jsonb_populate_record(NULL::models, to_jsonb(m) || jsonb_build_object('id', 'y10p-' || lpad(n::text, 4, '0'), 'name', 'Filler product ' || n, 'code', '', 'code_number', NULL))).*
+         FROM models m, generate_series(1, 600) n WHERE m.id = 'y10p'`
+    )
+    const SLOT = { rackId: 'rack', side: 'front', qty: 1, notes: '', across: 'left', label: '', group: '', colour: null } as const
+    expect((await push(app, 'office', m('rackSlot.set', { ...SLOT, id: 'a-loose', modelId: 'y10p', top: null, inSlotId: null })))[0]).toMatchObject({ status: 'applied' })
+    await db.query(`INSERT INTO rack_slots (id, rack_id, model_id, top, side, qty, notes) SELECT 'a-loose-' || lpad(n::text, 4, '0'), 'rack', 'y10p', NULL, 'front', 1, '' FROM generate_series(1, 600) n`)
+    const later = await push(
+      app,
+      'office',
+      // The older product into the newer one, and the older loose thing into a shelf put on the rails after it.
+      m('model.merge', { id: 'zz-kept', from: ['y10p'] }),
+      m('rackSlot.set', { ...SLOT, id: 'zz-shelf', modelId: 'shelf', top: 1, inSlotId: null }),
+      m('rackSlot.set', { ...SLOT, id: 'a-loose', modelId: 'zz-kept', top: null, inSlotId: 'zz-shelf' })
+    )
+    expect(later.map((r) => r.status)).toEqual(['applied', 'applied', 'applied'])
+    expect((await db.query(`SELECT merged_into FROM models WHERE id = 'y10p'`)).rows).toEqual([{ merged_into: 'zz-kept' }])
+    expect((await db.query(`SELECT in_slot_id FROM rack_slots WHERE id = 'a-loose'`)).rows).toEqual([{ in_slot_id: 'zz-shelf' }])
+
+    const backup = await writeBackup(db)
+    const copy = await database()
+    const report = await restoreBackup(copy, backup.data)
+    expect(report.rows).toBe(backup.rows)
+    for (const table of ['models', 'rack_slots']) expect(await contents(copy, table)).toEqual(await contents(db, table))
+  })
+
+  it('orders rows that refer to each other so each comes after the one it refers to', () => {
+    const row = (id: string, inside: string | null) => JSON.stringify({ id, inside })
+    const refs = [{ columns: ['inside'], refers: ['id'] }]
+    const ids = (rows: string[]) => rows.map((r) => (JSON.parse(r) as { id: string }).id)
+    // Nothing to move: the order given is kept.
+    expect(ids(referredToFirst([row('a', null), row('b', 'a'), row('c', null)], refs))).toEqual(['a', 'b', 'c'])
+    // A chain written the wrong way round, and a row that refers to one the table doesn't hold.
+    expect(ids(referredToFirst([row('a', 'b'), row('b', 'c'), row('c', null), row('d', 'gone')], refs))).toEqual(['c', 'b', 'a', 'd'])
+    // A row that refers to itself, and two that refer to each other, still all come back.
+    expect(ids(referredToFirst([row('a', 'a'), row('b', 'c'), row('c', 'b')], refs)).sort()).toEqual(['a', 'b', 'c'])
+    // A long chain doesn't run out of stack.
+    const chain = Array.from({ length: 20_000 }, (_, i) => row(`n${i}`, i < 19_999 ? `n${i + 1}` : null))
+    expect(ids(referredToFirst(chain, refs))[0]).toBe('n19999')
   })
 
   it('reads the fields of a backed-up row in the order they were written', () => {
