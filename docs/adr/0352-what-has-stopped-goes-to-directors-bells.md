@@ -1,6 +1,6 @@
 # ADR 0352: What has stopped working goes to the directors' bell
 
-- **Status:** accepted
+- **Status:** accepted; a run of failed sends to phones, a calendar stopped while still connected ([ADR 0363](0363-how-sending-to-phones-is-going-and-a-stopped-calendar-in-the-bell.md)) and Claude not reachable ([ADR 0364](0364-mail-waits-for-claude-and-reading-carries-on.md)) added
 - **Date:** 31 December 2026
 - **Asked for by:** Colly, 30 December 2026: "work through all the audit findings", of the audit of 22 December 2026 (findings 33
   to 35, "steady builds").

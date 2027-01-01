@@ -1,6 +1,6 @@
 # ADR 0199: A thread Claude can't read is set aside
 
-- **Status:** accepted
+- **Status:** accepted; a try is counted only when Claude was there and couldn't read the email, by [ADR 0364](0364-mail-waits-for-claude-and-reading-carries-on.md)
 - **Date:** 26 November 2026
 - **Asked for by:** Colly, 26 November 2026, "The integration is quite opaque
   at the moment. Can you look into ways to improve that." Looking into it

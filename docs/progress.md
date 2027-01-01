@@ -3,6 +3,33 @@
 Newest first. Each entry says what changed, what was checked, and what is
 waiting on someone.
 
+## 1 January 2027: an email goes once, and what stops says so
+
+On Colly's go ("All of reliability"), the first four of the ten reliability findings of the audit of 1 January; the other six follow
+in two more pull requests.
+
+- **An email goes once, and only what is known of it is said**
+  ([ADR 0362](adr/0362-an-email-goes-once-and-only-what-is-known-is-said.md)): every email the app sends carries a mark; a send
+  Gmail doesn't answer is looked for in the mailbox's Sent folder, recorded as sent if it is there, and otherwise said as "may have
+  gone" with when to press again. The next press looks first. "Nothing was sent" is said only when Gmail said so. The same for a
+  damage statement, the emails to people who applied, and a sign-in code.
+- **How sending to phones is going** ([ADR 0363](adr/0363-how-sending-to-phones-is-going-and-a-stopped-calendar-in-the-bell.md)):
+  each answer from Apple's, Google's and the browsers' services is counted; Admin › Status has a Phone notifications line; three
+  failures in a row go to the directors' bell; a call that reached no phone through the service's own trouble is told again while
+  it is still ahead. A calendar stopped while still connected is in the bell too.
+- **Mail waits for Claude, and reading carries on** ([ADR 0364](adr/0364-mail-waits-for-claude-and-reading-carries-on.md)): Claude
+  not being there stops the look with no try counted, and is said on Status, under Admin › Claude and, once it lasts, in the bell.
+  The mailbox's starting point moves on as it reads, so a long stop is caught up oldest first. A long conversation counts as read
+  whole. What the mailbox itself sent and nobody has answered isn't sent to Claude.
+
+Checked: the typecheck; the server's tests for quote and damage emails, emails to applicants, signing in with a code, the link
+check, calls on phones, phone notifications, the calendar, Status, the mailbox, Claude, look-ups, prices, adding products, the
+export, backups and the schema, a file at a time; the browser test of quoting and sending, with the new "may have gone" step. The
+whole suite ran in the pull request's checks.
+
+Waiting on: nothing. Nothing is switched on or off by this. The look in the Sent folder needs no new permission from Google: it
+reads with the access the mailbox already gave.
+
 ## 1 January 2027: who can change what, tightened in seven places
 
 On Colly's go, the next set from the audit of 1 January. Each is a rule written down and held to in one place, on the server and on

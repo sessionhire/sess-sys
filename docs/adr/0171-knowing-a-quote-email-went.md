@@ -1,6 +1,6 @@
 # ADR 0171: Knowing a quote's email went
 
-- **Status:** accepted
+- **Status:** accepted; a send Gmail doesn't answer is looked for in the Sent folder, and said as not known until it is, by [ADR 0362](0362-an-email-goes-once-and-only-what-is-known-is-said.md)
 - **Date:** 13 November 2026
 - **Asked for by:** Colly, 13 November 2026 ("On the quote send button we
   need to put in the maximum level of feedback to ensure that the quote
