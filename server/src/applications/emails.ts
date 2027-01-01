@@ -2,6 +2,7 @@ import { TRADING_NAME, type OfficeDetails } from '@sh/shared'
 import type { Db } from '../db.ts'
 import type { Mailbox } from '../assistant/mailbox.ts'
 import { mime } from '../finance/quote-email.ts'
+import { handOver, newMark } from '../finance/send-once.ts'
 import { officeFor } from '../office/store.ts'
 import { emailsApplicants } from './store.ts'
 
@@ -12,7 +13,8 @@ import { emailsApplicants } from './store.ts'
  * from the operations mailbox just after, as the link codes are (ADR 0114). Plain text, as a person would write it.
  *
  * Each is taken under a row lock another server skips, so it goes once. One the mailbox can't send yet waits, and is
- * tried again each minute for a day; turned off before it went, it doesn't go. Once it has gone or been given up on,
+ * tried again each minute for a day, looked for in the mailbox's Sent folder first in case an earlier try went without
+ * Gmail saying so (ADR 0362); turned off before it went, it doesn't go. Once it has gone or been given up on,
  * the address and name it was for are cleared, so nothing of a turned-down applicant stays.
  */
 
@@ -28,6 +30,8 @@ interface Queued {
   first_name: string
   made_at: Date
   tries: number
+  /** Its own mark (ADR 0362), by which it's looked for in Sent before it's tried again. */
+  mark: string | null
   link_token: string | null
 }
 
@@ -118,10 +122,15 @@ export class ApplicantEmails {
     if (!any.length) return false
     // Asked before the row is taken: the mailbox reads the database itself, which a held change would keep waiting.
     const sender = await this.mailbox.sender().catch(() => ({ ok: false as const, why: 'The mailbox didn’t answer.' }))
+    // Each one waiting gets its own mark (ADR 0362), kept before Gmail is handed it, so it can be looked for in Sent.
+    if (sender.ok) {
+      const { rows: bare } = await this.db.query<{ id: string }>(`SELECT id FROM applicant_emails WHERE state = 'queued' AND mark IS NULL`)
+      for (const r of bare) await this.db.query(`UPDATE applicant_emails SET mark = $2 WHERE id = $1 AND mark IS NULL`, [r.id, newMark(sender.account)])
+    }
     let refused: unknown
     const went = await this.db.transaction(async (tx) => {
       const { rows } = await tx.query<Queued>(
-        `SELECT e.id, e.kind, e.person_id, e.to_email, e.first_name, e.made_at, e.tries, p.link_token FROM applicant_emails e
+        `SELECT e.id, e.kind, e.person_id, e.to_email, e.first_name, e.made_at, e.tries, e.mark, p.link_token FROM applicant_emails e
          LEFT JOIN people p ON p.id = e.person_id
          WHERE e.state = 'queued' ORDER BY e.made_at LIMIT 1 FOR UPDATE OF e SKIP LOCKED`
       )
@@ -152,13 +161,29 @@ export class ApplicantEmails {
       }
       const link = e.kind === 'taken' ? `${this.options.appUrl}/f/${e.link_token}` : null
       const { subject, text } = applicantEmail(e.kind, e.first_name, link, await officeFor(tx))
+      const again = async (problem: string) => {
+        if (e.tries + 1 >= TRIES) await end('failed', problem)
+        else await tx.query(`UPDATE applicant_emails SET tries = tries + 1, problem = $2 WHERE id = $1`, [e.id, problem])
+        return false
+      }
+      // Given its mark just now, by another server: next round.
+      if (!e.mark) return false
+      // Looked for in Sent first (ADR 0362): a try Gmail never answered, or one a stopping server was in the middle of, may
+      // have gone, and then it isn't sent again.
+      const since = new Date(e.made_at)
       try {
-        await this.mailbox.gmail.send(sender.token, mime({ from: { name: TRADING_NAME, address: sender.account }, to: [e.to_email], replyTo: [], subject, text, date: now }))
+        if (await this.mailbox.gmail.sentWith(sender.token, e.mark, since)) {
+          await end('sent', null)
+          return true
+        }
       } catch (err) {
         refused = err
-        if (e.tries + 1 >= TRIES) await end('failed', 'Gmail didn’t take it.')
-        else await tx.query(`UPDATE applicant_emails SET tries = tries + 1, problem = 'Gmail didn’t take it.' WHERE id = $1`, [e.id])
-        return false
+        return again('Gmail couldn’t be asked whether it had gone.')
+      }
+      const sent = await handOver(this.mailbox.gmail, sender.token, mime({ from: { name: TRADING_NAME, address: sender.account }, to: [e.to_email], replyTo: [], subject, text, date: now, mark: e.mark }), e.mark, since, [0])
+      if (sent.went !== 'yes') {
+        refused = sent.err
+        return again(sent.went === 'unsure' ? 'Gmail didn’t confirm it took it, so it may have gone.' : 'Gmail didn’t take it.')
       }
       await end('sent', null)
       return true

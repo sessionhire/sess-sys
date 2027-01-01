@@ -1549,9 +1549,13 @@ export type QuoteEmailSend = z.infer<typeof quoteEmailSend>
 
 /**
  * Where one press of Send is (ADR 0171), asked by its key when the phone stopped waiting for the answer: gone (with the
- * record), still going, not gone (send again, safely), or not known (the server stopped part way: look in Sent first).
+ * record), still going, not gone (send again, safely), or not known (Gmail never answered, or the server stopped part way:
+ * the next press looks in Sent first, ADR 0362).
  */
 export type QuoteSendState = { state: 'sent'; email: QuoteEmail } | { state: 'sending' } | { state: 'none' } | { state: 'unsure' }
+
+/** Said when Gmail left a press of Send unanswered and its email isn't in Sent yet (ADR 0362): what is known, and what to do. */
+export const SEND_UNSURE = 'Gmail didn’t confirm that it took this email, so it may have gone. Press Send again in a minute: the app looks in the mailbox’s Sent folder first, so it only goes once.'
 
 /** Each address as the mail system sees it (ADR 0171): whether its domain takes email, and a likely spelling if it looks mistyped. */
 export interface QuoteAddressCheck {

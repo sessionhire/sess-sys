@@ -15,18 +15,26 @@ const FORM = { 'content-type': 'application/x-www-form-urlencoded' }
 
 function fakeGmail() {
   const sent: string[] = []
+  /** What Gmail answers a send with, and whether it takes the email first, as one that has it and doesn't say so. */
+  let answer = 200
+  let takes = true
   const fetch = (async (input: string | URL | Request, init?: RequestInit) => {
     const url = String(input)
     const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
     if (url.startsWith('https://oauth2.googleapis.com/token')) return json({ access_token: 'access', expires_in: 3600 })
     if (url === 'https://gmail.test/messages/send') {
       const { raw } = JSON.parse(String(init?.body)) as { raw: string }
-      sent.push(Buffer.from(raw, 'base64url').toString('utf8'))
+      if (takes) sent.push(Buffer.from(raw, 'base64url').toString('utf8'))
+      if (answer !== 200) return json({ error: { message: 'no' } }, answer)
       return json({ id: `g${sent.length}`, threadId: `t${sent.length}` })
     }
+    // A look in Sent for an email's own mark (ADR 0362), by its Message-ID.
+    const asked = url.startsWith('https://gmail.test/messages?') ? new URL(url).searchParams.get('q') : null
+    if (asked?.startsWith('rfc822msgid:'))
+      return json({ messages: sent.flatMap((raw, i) => (raw.includes(`Message-ID: <${asked.slice('rfc822msgid:'.length)}>`) ? [{ id: `g${i + 1}`, threadId: `t${i + 1}` }] : [])) })
     return json({ messages: [] })
   }) as typeof globalThis.fetch
-  return { fetch, sent }
+  return { fetch, sent, answer: (status: number, taking = true) => ((answer = status), (takes = taking)) }
 }
 
 /** The email as read: its headers, and its text decoded. */
@@ -97,6 +105,35 @@ describe('emailing people who apply (ADR 0193)', () => {
       { state: 'sent', to_email: null, first_name: null },
     ])
     expect(JSON.stringify(await colly.history())).toContain('Turned on emailing people who apply')
+  })
+
+  it('sends one email when Gmail takes it without saying so, and tries again one Gmail turned down (ADR 0362)', async () => {
+    const { app, db, colly, gmail, apply, idOf } = await setUp()
+    await colly.send('applications.email', { on: true })
+    await apply('Aoife', 'aoife@example.com')
+    await apply('Cian', 'cian@example.com')
+
+    // Gmail has it and answers with trouble of its own: found in Sent, so it's sent, once, however often it's gone round.
+    gmail.answer(503)
+    await colly.send('application.take', { id: await idOf('aoife@example.com'), personId: 'aoife' })
+    await app.applicantEmails.kick()
+    await app.applicantEmails.kick()
+    expect(gmail.sent).toHaveLength(1)
+    expect(gmail.sent[0]).toMatch(/^Message-ID: <sh\.[0-9a-f]{32}@sessionhire\.com>$/m)
+    expect((await db.query<{ state: string; tries: number }>('SELECT state, tries FROM applicant_emails')).rows).toEqual([{ state: 'sent', tries: 0 }])
+
+    // Turned down before it was taken: it waits, says why, and goes on a later round.
+    gmail.answer(429, false)
+    await colly.send('application.drop', { id: await idOf('cian@example.com') })
+    await app.applicantEmails.kick()
+    expect(gmail.sent).toHaveLength(1)
+    const waiting = (await db.query<{ state: string; tries: number; problem: string | null }>(`SELECT state, tries, problem FROM applicant_emails WHERE kind = 'declined'`)).rows
+    expect(waiting).toMatchObject([{ state: 'queued', problem: 'Gmail didn’t take it.' }])
+    expect(waiting[0]!.tries).toBeGreaterThan(0)
+    gmail.answer(200)
+    await app.applicantEmails.kick()
+    expect(gmail.sent).toHaveLength(2)
+    expect((await db.query<{ state: string }>(`SELECT state FROM applicant_emails WHERE kind = 'declined'`)).rows).toEqual([{ state: 'sent' }])
   })
 
   it("says which emails haven't gone, by who was taken on, and never an address (user flows of 24 November 2026, gap 7)", async () => {

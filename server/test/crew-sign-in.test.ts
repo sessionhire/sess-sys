@@ -1,3 +1,4 @@
+import { GoogleError } from '../src/calendar/google.ts'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { IN_APP_SCRIPT } from '../src/crew/in-app.ts'
 import { WRONG_A_DAY, WRONG_A_DAY_ALL } from '../src/crew/sign-in.ts'
@@ -305,10 +306,20 @@ describe('freelancers signing in with a code (ADR 0312)', () => {
     expect(res.statusCode).toBe(503)
     expect(res.body).toContain("can't send codes just now")
 
+    // Gmail turned it down before taking it: it didn't go, so the minute is freed.
     const { app, browser, db } = await setUp()
-    vi.spyOn(app.assistantMailbox.gmail, 'send').mockRejectedValue(new Error('down'))
+    vi.spyOn(app.assistantMailbox.gmail, 'send').mockRejectedValue(new GoogleError('busy', 429, '', 'Gmail answered 429'))
     await browser().post('/signin', { who: 'dara@example.com' })
     await vi.waitFor(async () => expect((await db.query('SELECT 1 FROM crew_sign_in_codes')).rows).toEqual([]))
+  })
+
+  it('keeps a code whose email Gmail never answered for, since it may arrive (ADR 0362)', async () => {
+    const { app, browser, db } = await setUp()
+    const send = vi.spyOn(app.assistantMailbox.gmail, 'send').mockRejectedValue(new GoogleError('busy', 0, 'unanswered', "Gmail didn't answer"))
+    await browser().post('/signin', { who: 'dara@example.com' })
+    await vi.waitFor(() => expect(send).toHaveBeenCalled())
+    await new Promise((r) => setTimeout(r, 200))
+    expect((await db.query('SELECT 1 FROM crew_sign_in_codes')).rows).toHaveLength(1)
   })
 
   it('takes no form posted from another site, which could sign a browser in as someone else', async () => {

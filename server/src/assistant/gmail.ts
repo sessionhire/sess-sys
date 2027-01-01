@@ -63,6 +63,11 @@ export interface ThreadMessage {
   snippet: string
 }
 
+/** The header that carries an email's mark beside its Message-ID (ADR 0362), for a mailbox that gives it an id of its own. */
+export const MARK_HEADER = 'X-Session-Hire-Mark'
+/** How many of the newest sent emails are looked through for a mark. */
+const SENT_LOOK = 25
+
 /** Longer than this, an email is cut: the start of an enquiry says what's wanted. */
 const MAIL_LENGTH = 6_000
 
@@ -116,6 +121,27 @@ export class Gmail {
   }
 
   /**
+   * The email that carries this mark of the app's own, if Gmail has it in Sent (ADR 0362): for a send whose answer never
+   * came. Asked for by its Message-ID first; and, should Gmail have given it an id of its own, looked for among the newest
+   * sent since `since` by the header that says the same. Nothing when it isn't there; trouble asking is thrown, since
+   * "couldn't look" is not "isn't there".
+   */
+  async sentWith(token: string, mark: string, since: Date): Promise<{ id: string; threadId: string } | undefined> {
+    const byId = await this.get<{ messages?: { id: string; threadId: string }[] }>(token, `/messages?${new URLSearchParams({ q: `rfc822msgid:${mark}`, maxResults: '1' })}`)
+    if (byId.messages?.[0]) return byId.messages[0]
+    const newest = await this.get<{ messages?: { id: string; threadId: string }[] }>(token, `/messages?${new URLSearchParams({ labelIds: 'SENT', maxResults: String(SENT_LOOK) })}`)
+    const q = new URLSearchParams({ format: 'metadata' })
+    for (const h of [MARK_HEADER, 'Message-ID']) q.append('metadataHeaders', h)
+    for (const m of newest.messages ?? []) {
+      const head = await this.get<Message>(token, `/messages/${encodeURIComponent(m.id)}?${q}`)
+      // Newest first: one from before the send began ends the look (a minute's grace for two clocks).
+      if (Number(head.internalDate ?? 0) < since.getTime() - 60_000) break
+      if (header(head.payload, MARK_HEADER.toLowerCase()) === mark || header(head.payload, 'message-id') === `<${mark}>`) return m
+    }
+    return undefined
+  }
+
+  /**
    * Sends a whole message, as the bytes of an email with its headers and parts (ADR 0101), from the connected account;
    * Gmail keeps it in the account's Sent. Says what Gmail called it and its thread.
    */
@@ -128,8 +154,9 @@ export class Gmail {
         body: JSON.stringify({ raw: raw.toString('base64url') }),
         signal: AbortSignal.timeout(30_000),
       })
-    } catch {
-      throw new GoogleError('busy', 0, 'unreachable', "Couldn't reach Gmail")
+    } catch (err) {
+      // Never reached, nothing was handed over; reached and then silent, it may have been (ADR 0362).
+      throw new GoogleError('busy', 0, neverReached(err) ? 'unreachable' : 'unanswered', neverReached(err) ? "Couldn't reach Gmail" : "Gmail didn't answer")
     }
     if (res.ok) return (await res.json()) as { id: string; threadId: string }
     throw answered(res.status)
@@ -146,6 +173,10 @@ export class Gmail {
     throw answered(res.status)
   }
 }
+
+/** The ways a connection fails before anything is sent down it: no such host, refused, no route, never opened. */
+const NEVER_REACHED = new Set(['ENOTFOUND', 'EAI_AGAIN', 'ECONNREFUSED', 'ENETUNREACH', 'EHOSTUNREACH', 'UND_ERR_CONNECT_TIMEOUT'])
+const neverReached = (err: unknown) => NEVER_REACHED.has(String((err as { cause?: { code?: unknown } } | undefined)?.cause?.code ?? ''))
 
 /** Gmail's answer as the app's own kinds of trouble: a key gone stale, too busy, not allowed, nothing there. */
 const answered = (status: number) =>

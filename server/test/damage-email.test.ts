@@ -21,6 +21,10 @@ function m<N extends CommandName>(name: N, args: CommandInput<N>): Mutation {
 function fakeGmail() {
   const sent: Buffer[] = []
   let answer = 200
+  /** Takes what it's handed and then answers with trouble of its own, as a Gmail that has the email and doesn't say so. */
+  let lost = 0
+  /** Whether a look in Sent shows what was taken. */
+  let shown = true
   const fetch = (async (input: string | URL | Request, init?: RequestInit) => {
     const url = String(input)
     const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
@@ -29,12 +33,17 @@ function fakeGmail() {
       if (answer !== 200) return json({ error: { message: 'no' } }, answer)
       const { raw } = JSON.parse(String(init?.body)) as { raw: string }
       sent.push(Buffer.from(raw, 'base64url'))
+      if (lost) return json({ error: { message: 'backend error' } }, lost)
       return json({ id: `g${sent.length}`, threadId: `t${sent.length}` })
     }
+    // A look in Sent for an email's own mark (ADR 0362), by its Message-ID.
+    const asked = url.startsWith('https://gmail.test/messages?') ? new URL(url).searchParams.get('q') : null
+    if (asked?.startsWith('rfc822msgid:'))
+      return json({ messages: sent.flatMap((raw, i) => (shown && raw.toString('utf8').includes(`Message-ID: <${asked.slice('rfc822msgid:'.length)}>`) ? [{ id: `g${i + 1}`, threadId: `t${i + 1}` }] : [])) })
     if (url.startsWith('https://gmail.test/messages')) return json({ messages: [] })
     return new Response('{}', { status: 404 })
   }) as typeof globalThis.fetch
-  return { fetch, sent, fail: (status: number) => (answer = status) }
+  return { fetch, sent, fail: (status: number) => (answer = status), lose: (status: number) => (lost = status), show: (on: boolean) => (shown = on) }
 }
 
 async function setup() {
@@ -193,10 +202,53 @@ describe('emailing the damage statement (ADR 0252, step 3)', () => {
     const s = await setup()
     await s.connect()
     await s.send(m('quoting.damageEmail', { on: true }), m('damage.charge', { id: 'blown', ask: 'none', cents: null }))
-    s.gmail.fail(503)
+    s.gmail.fail(429)
     const res = await s.post(body())
     expect(res.statusCode).toBe(502)
     expect(res.json().error).toMatch(/Nothing was sent/)
     expect(await getDamageStatement(s.db.reads, 'launch')).toBeUndefined()
+    // Turned down, the press is let go: it can go again.
+    s.gmail.fail(200)
+    expect((await s.post(body())).statusCode).toBe(200)
+    expect(s.gmail.sent).toHaveLength(1)
+  })
+
+  it('says it may have gone when Gmail never answers, and looks in Sent before another goes (ADR 0362)', async () => {
+    const s = await setup()
+    await s.connect()
+    await s.send(m('quoting.damageEmail', { on: true }), m('damage.charge', { id: 'blown', ask: 'none', cents: null }))
+    // Gmail has it, doesn't say so, and hasn't filed it where a look finds it.
+    s.gmail.lose(503)
+    s.gmail.show(false)
+    const first = await s.post(body())
+    expect(first.statusCode).toBe(502)
+    expect(first.json().error).toContain('Gmail didn’t confirm that it took this email, so it may have gone.')
+    expect(first.json().error).not.toMatch(/Nothing was sent/)
+    expect(await getDamageStatement(s.db.reads, 'launch')).toBeUndefined()
+    // Pressed again at once: too soon to tell, nothing goes.
+    s.gmail.lose(0)
+    const soon = await s.post(body())
+    expect(soon.statusCode).toBe(409)
+    expect(soon.json().error).toContain('Give it a minute')
+    expect(s.gmail.sent).toHaveLength(1)
+    // It shows in Sent: the next press is answered with it, written down, and no second one goes.
+    s.gmail.show(true)
+    const found = await s.post(body())
+    expect(found.statusCode, found.body).toBe(200)
+    expect(s.gmail.sent).toHaveLength(1)
+    expect((await getDamageStatement(s.db.reads, 'launch'))?.emailed).toMatchObject({ to: ['ruairi@example.com'] })
+    expect((await s.db.query('SELECT 1 FROM damage_emails')).rows).toHaveLength(1)
+    expect((await s.db.query('SELECT 1 FROM damage_email_sends')).rows).toHaveLength(0)
+  })
+
+  it('finds in Sent at once an email Gmail took without saying so (ADR 0362)', async () => {
+    const s = await setup()
+    await s.connect()
+    await s.send(m('quoting.damageEmail', { on: true }), m('damage.charge', { id: 'blown', ask: 'none', cents: null }))
+    s.gmail.lose(503)
+    const res = await s.post(body())
+    expect(res.statusCode, res.body).toBe(200)
+    expect(s.gmail.sent).toHaveLength(1)
+    expect((await s.db.query('SELECT 1 FROM damage_emails')).rows).toHaveLength(1)
   })
 })

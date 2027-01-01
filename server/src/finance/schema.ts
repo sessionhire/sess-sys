@@ -424,6 +424,16 @@ const MIGRATIONS: string[] = [
     jpeg_base64 text NOT NULL
   );
   `,
+  // An email goes once (ADR 0362): a press keeps the mark its email carries and what is written down once it has gone, before
+  // Gmail is handed it, and when Gmail left it unanswered; so it can be looked for in the mailbox's Sent folder.
+  `
+  ALTER TABLE quote_email_sends ADD COLUMN IF NOT EXISTS mark text;
+  ALTER TABLE quote_email_sends ADD COLUMN IF NOT EXISTS held jsonb;
+  ALTER TABLE quote_email_sends ADD COLUMN IF NOT EXISTS unsure_at timestamptz;
+  ALTER TABLE damage_email_sends ADD COLUMN IF NOT EXISTS mark text;
+  ALTER TABLE damage_email_sends ADD COLUMN IF NOT EXISTS held jsonb;
+  ALTER TABLE damage_email_sends ADD COLUMN IF NOT EXISTS unsure_at timestamptz;
+  `,
 ]
 
 export const FINANCE: Module = { versionTable: 'finance_schema_version', migrations: MIGRATIONS }

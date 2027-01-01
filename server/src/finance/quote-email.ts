@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto'
 import { Resolver } from 'node:dns/promises'
 import { acceptPath, likelyAddress, depositCents, irishToday, letterDay, money, newId, OFFICE_SETTING_ID, pictureStands, printedJob, quoteTotals, spanLabel, validUntil, type Quote, type QuoteEmail, type QuoteEmailPrefill, type QuoteEmailSend, type QuoteAddressCheck, type QuoteSendState, type QuoteSettings, type StaffUser } from '@sh/shared'
+import { MARK_HEADER } from '../assistant/gmail.ts'
 import { GoogleError } from '../calendar/google.ts'
 import { applyMutation, type From } from '../commands.ts'
 import { numberIt } from './handlers.ts'
@@ -13,6 +14,7 @@ import { getClient, getProject } from '../projects/store.ts'
 import { quotePdf, type Sheet } from './quote-pdf.ts'
 import { EMAIL_PICTURE_TYPES, LOGO_CID, pictureSize, quoteEmailHtml } from './quote-email-html.ts'
 import { keepJob, quotedJobNow } from './quoted.ts'
+import { handOver, keepPress, letGo, LOOKS_MS, newMark, pressState, pressUnsure, settlePresses, UNSURE, UNSURE_WAIT_MS, type Presses } from './send-once.ts'
 import { getQuote, getQuoteEmail, getQuoteEmailByKey, getQuotePicture, getQuoteSettings, highestNumber, quotesOf } from './store.ts'
 
 /**
@@ -164,16 +166,17 @@ export async function previewFor(m: Mailer, quote: Quote, message: string, origi
   return quoteEmailHtml({ sheet, number, message, fileName: fileNameFor(number, sheet.job.name), acceptUrl, logoSrc: logo && type ? `data:${type};base64,${logo.data.toString('base64')}` : null, logoSize: logo && type ? pictureSize(logo.data) : null })
 }
 
-/** A press of Send not heard of for this long, with no email from it, stopped part way: whether it went can't be told. */
-export const SEND_HELD_MS = 2 * 60_000
+/** Where a quote's presses of Send are held while they go, and after Gmail leaves one unanswered (ADR 0171, ADR 0362). */
+const PRESSES: Presses = { table: 'quote_email_sends', of: 'quote_id' }
 
-/** Where one press of Send is (ADR 0171), by its key: for a phone that stopped waiting for the answer. */
+/**
+ * Where one press of Send is (ADR 0171), by its key: for a phone that stopped waiting for the answer. Unsure is a press
+ * Gmail never answered, or one the server stopped part way through: the next press looks in Sent before anything goes.
+ */
 export async function sendState(q: Queryable, quoteId: string, key: string, now: Date): Promise<QuoteSendState> {
   const email = await getQuoteEmailByKey(q, quoteId, key)
   if (email) return { state: 'sent', email }
-  const { rows } = await q.query<{ started_at: Date }>('SELECT started_at FROM quote_email_sends WHERE key = $1 AND quote_id = $2', [key, quoteId])
-  if (!rows[0]) return { state: 'none' }
-  return now.getTime() - new Date(rows[0].started_at).getTime() < SEND_HELD_MS ? { state: 'sending' } : { state: 'unsure' }
+  return { state: await pressState(q, PRESSES, quoteId, key, now) }
 }
 
 /**
@@ -259,23 +262,50 @@ export async function sendQuote(m: Mailer, quoteId: string, body: QuoteEmailSend
   if (!quote) return { ok: false, code: 404, error: 'That quote is no longer here.' }
   if (quote.lines.length === 0) return { ok: false, code: 422, error: 'This quote has no lines yet. Add what it is for first.' }
 
-  // The same press asked again (ADR 0171): what it made, or that it's still going, never a second email.
-  const key = body.key
-  if (key) {
-    const state = await sendState(m.db.reads, quote.id, key, now)
-    if (state.state === 'sent') return { ok: true, email: state.email }
-    if (state.state === 'sending') return { ok: false, code: 409, error: 'That Send is still going. Give it a moment: it shows here once Gmail has it.' }
-    if (state.state === 'unsure')
-      return { ok: false, code: 409, error: 'The server stopped while sending this, so it can’t tell whether it went. Look in the operations mailbox’s Sent folder; if it isn’t there, start the email again.' }
-    const held = await m.db.query('INSERT INTO quote_email_sends (key, quote_id, started_at) VALUES ($1, $2, $3) ON CONFLICT (key) DO NOTHING RETURNING key', [key, quote.id, now])
-    if (!held.rows.length) return { ok: false, code: 409, error: 'That Send is still going. Give it a moment: it shows here once Gmail has it.' }
-  }
+  // An earlier press for this quote that Gmail never answered (ADR 0362): looked for in Sent before anything more goes. There,
+  // it is the email, written down now, and this press is answered with it; not there a minute on, it never went.
+  const earlier = await settlePresses<Held, QuoteEmail>(m, PRESSES, quote.id, sender.token, now, (held, sent) => recordSent(m, held, sent, sender.token), true)
+  if (earlier && 'wait' in earlier) return { ok: false, code: earlier.code, error: earlier.wait }
+  if (earlier) return { ok: true, email: earlier.went }
+
+  // The same press asked again (ADR 0171): what it made, or that it's still going, never a second email. Every press is
+  // held by a key, its own or one made here, so one Gmail leaves unanswered is there to look for.
+  const key = body.key ?? `auto-${newId()}`
+  const state = await sendState(m.db.reads, quote.id, key, now)
+  if (state.state === 'sent') return { ok: true, email: state.email }
+  const going = { ok: false as const, code: 409, error: 'That Send is still going. Give it a moment: it shows here once Gmail has it.' }
+  if (state.state !== 'none') return going
+  const held = await m.db.query('INSERT INTO quote_email_sends (key, quote_id, started_at) VALUES ($1, $2, $3) ON CONFLICT (key) DO NOTHING RETURNING key', [key, quote.id, now])
+  if (!held.rows.length) return going
   try {
-    return await sendHeld(m, quote, body, who, sender, now)
+    return await sendHeld(m, quote, { ...body, key }, who, sender, now)
   } finally {
-    // Gone or not, the press is no longer held: its email answers for it, or there is none and it can go again.
-    if (key) await m.db.query('DELETE FROM quote_email_sends WHERE key = $1', [key]).catch(() => undefined)
+    // Answered, the press is no longer held: its email answers for it, or Gmail turned it down and it can go again. One
+    // Gmail left unanswered stays held until it's found in Sent or a minute has passed without it.
+    await letGo(m.db, PRESSES, key)
   }
+}
+
+/** What is kept of a press before Gmail is handed its email (ADR 0362): all that is written down once it's known to have gone. */
+interface Held {
+  quoteId: string
+  /** Whether the quote was a draft when it went, so it's marked sent on the day it went. */
+  draft: boolean
+  today: string
+  at: string
+  device: string
+  from: From
+  userId: string | null
+  deviceName: string | null
+  account: string
+  to: string[]
+  subject: string
+  message: string
+  cc: string[]
+  copyTo: string | null
+  key: string
+  forJob: Quote['forJob'] | null
+  pdf: string
 }
 
 /** The send itself, once the press is held: number, PDF, Gmail, then the record. */
@@ -322,6 +352,12 @@ async function sendHeld(m: Mailer, quoteIn: Quote, body: QuoteEmailSend, who: Se
   const acceptUrl = settings?.acceptOnline && going.acceptToken && who.origin ? `${who.origin}${acceptPath(going.acceptToken)}` : null
   const picture = logo && EMAIL_PICTURE_TYPES[logo.type] ? { cid: LOGO_CID, name: `logo.${logo.type === 'jpeg' ? 'jpg' : logo.type}`, type: EMAIL_PICTURE_TYPES[logo.type]!, bytes: logo.data } : null
   const html = quoteEmailHtml({ sheet, number: quote.number ?? number, message: body.message, fileName, acceptUrl, logoSrc: picture ? `cid:${LOGO_CID}` : null, logoSize: picture ? pictureSize(picture.bytes) : null })
+  // Its own mark (ADR 0362), kept with what is written down once it has gone, before Gmail is handed it: so a send Gmail
+  // never answers, or one the server stops part way through, can be looked for in Sent.
+  const mark = newMark(sender.account)
+  const key = body.key!
+  const held: Held = { quoteId, draft, today, at: now.toISOString(), device, from, userId: who.userId ?? null, deviceName: who.device ?? null, account: sender.account, to: body.to, subject: body.subject, message: body.message, cc, copyTo, key, forJob: forJob ?? null, pdf: pdf.toString('base64') }
+  await keepPress(m.db, PRESSES, key, mark, held)
   const raw = mime({
     from: { name: COMPANY, address: sender.account },
     to: body.to,
@@ -335,56 +371,81 @@ async function sendHeld(m: Mailer, quoteIn: Quote, body: QuoteEmailSend, who: Se
     ...(picture ? { inline: [picture] } : {}),
     attachment: { name: fileName, type: 'application/pdf', bytes: pdf },
     date: now,
+    mark,
   })
-  let sent: { id: string; threadId: string }
-  try {
-    sent = await m.mailbox.gmail.send(sender.token, raw)
-  } catch (err) {
-    await m.mailbox.stopped(err, 'send')
+  const sent = await handOver(m.mailbox.gmail, sender.token, raw, mark, now, m.recheckMs === 0 ? [0] : LOOKS_MS)
+  if (sent.went !== 'yes') {
+    await m.mailbox.stopped(sent.err, 'send')
     m.onChange?.()
+    if (sent.went === 'unsure') {
+      // Gmail never said, and it isn't in Sent yet: the press stays held, and it's looked for once more by itself.
+      await pressUnsure(m.db, PRESSES, key, now)
+      if (m.recheckMs !== 0) setTimeout(() => void settleLater(m, quoteId).catch(() => undefined), UNSURE_WAIT_MS).unref?.()
+      return { ok: false, code: 502, error: `${UNSURE}${draft && quote.number ? ` It has number ${quote.number} and stays a draft until it’s known.` : ''}` }
+    }
     // Said as it stands (ADR 0130): numbered, still a draft, nothing gone.
     const kept = draft && quote.number ? ` It keeps number ${quote.number} and is still a draft: send it again, or print it.` : ''
-    return { ok: false, code: 502, error: `${err instanceof GoogleError ? googleWords(err) : 'Gmail didn’t take it. Nothing was sent; try again in a minute.'}${kept}` }
+    return { ok: false, code: 502, error: `${sent.err instanceof GoogleError ? googleWords(sent.err) : 'Gmail didn’t take it. Nothing was sent; try again in a minute.'}${kept}` }
   }
+  const email = await recordSent(m, held, sent, sender.token)
+  return email ? { ok: true, email } : { ok: false, code: 404, error: 'That quote is no longer here.' }
+}
 
+/**
+ * Writes down an email Gmail has (ADR 0130, ADR 0362), from what was kept of its press: at once when Gmail answers, or
+ * later when an unanswered one is found in Sent. Asked twice, the second is told what the first wrote.
+ */
+async function recordSent(m: Mailer, h: Held, sent: { id: string; threadId: string }, token: string): Promise<QuoteEmail | undefined> {
+  const made = await getQuoteEmailByKey(m.db.reads, h.quoteId, h.key)
+  if (made) return made
+  let quote = await getQuote(m.db.reads, h.quoteId)
+  if (!quote) return undefined
+  const at = new Date(h.at)
   // Gmail has it: now it's sent, as the person's own change, so the history reads as it would had they pressed Mark as
   // sent, and an enquiry becomes quoted (ADR 0081).
-  if (draft) {
-    const marked = await applyMutation(m.db, device, { id: newId(), name: 'quote.sent', args: { id: quote.id, on: today }, createdAt: now.toISOString() }, from)
+  if (h.draft && quote.status === 'draft') {
+    const marked = await applyMutation(m.db, h.device, { id: newId(), name: 'quote.sent', args: { id: quote.id, on: h.today }, createdAt: h.at }, h.from)
     if (marked.status === 'applied') {
       const project = await getProject(m.db.reads, quote.projectId)
-      if (project?.status === 'enquiry') await applyMutation(m.db, device, { id: newId(), name: 'project.update', args: { id: project.id, status: 'quoted' }, createdAt: now.toISOString() }, from)
-      quote = (await getQuote(m.db.reads, quoteId)) ?? quote
+      if (project?.status === 'enquiry') await applyMutation(m.db, h.device, { id: newId(), name: 'project.update', args: { id: project.id, status: 'quoted' }, createdAt: h.at }, h.from)
+      quote = (await getQuote(m.db.reads, h.quoteId)) ?? quote
     }
   }
-
+  const sentQuote = quote
   const before = await m.db.reads.query<{ n: number }>('SELECT count(*)::int AS n FROM quote_emails WHERE quote_id = $1', [quote.id])
   const id = newId()
   const email = await serverChange(
     m.db,
-    { name: QUOTE_EMAIL_ACTION, args: { id: quote.id, projectId: quote.projectId, to: body.to.length, again: (before.rows[0]?.n ?? 0) > 0 }, clientId: device, userId: who.userId, device: who.device },
+    { name: QUOTE_EMAIL_ACTION, args: { id: quote.id, projectId: quote.projectId, to: h.to.length, again: (before.rows[0]?.n ?? 0) > 0 }, clientId: h.device, userId: h.userId ?? undefined, device: h.deviceName ?? undefined },
     async (ctx) => {
       await ctx.tx.query(
         `INSERT INTO quote_emails (id, quote_id, project_id, version, number, sent_at, sent_by, from_address, to_addresses, subject, message, gmail_id, thread_id, pdf_base64, send_key, copy_to, cc_addresses)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)`,
-        [id, quote.id, quote.projectId, quote.version, quote.number ?? null, now, who.userId ?? null, sender.account, body.to, body.subject, body.message, sent.id, sent.threadId, pdf.toString('base64'), body.key ?? null, copyTo, cc]
+        [id, sentQuote.id, sentQuote.projectId, sentQuote.version, sentQuote.number ?? null, at, h.userId, h.account, h.to, h.subject, h.message, sent.id, sent.threadId, h.pdf, h.key, h.copyTo, h.cc]
       )
       const record = (await getQuoteEmail(ctx.tx, id))!
       await emit(ctx, 'quoteEmail', id, record)
       // Kept as the PDF that went has it, should the job have moved while Gmail was taking it.
-      if (forJob && (await keepJob(ctx.tx, quote.id, forJob))) await emit(ctx, 'quote', quote.id, await getQuote(ctx.tx, quote.id))
+      if (h.forJob && (await keepJob(ctx.tx, sentQuote.id, h.forJob))) await emit(ctx, 'quote', sentQuote.id, await getQuote(ctx.tx, sentQuote.id))
       return record
     }
   )
   m.onChange?.()
   // Read back from Sent before answering, so the office sees it there at once; Gmail can take a moment, so once more later.
-  if (await confirmSent(m, id, sender.token, sent.id)) return { ok: true, email: (await getQuoteEmail(m.db.reads, id)) ?? email }
+  if (await confirmSent(m, id, token, sent.id)) return (await getQuoteEmail(m.db.reads, id)) ?? email
   const later = m.recheckMs ?? 10_000
-  if (later > 0) setTimeout(() => void confirmSent(m, id, sender.token, sent.id).catch(() => undefined), later).unref?.()
-  return { ok: true, email }
+  if (later > 0) setTimeout(() => void confirmSent(m, id, token, sent.id).catch(() => undefined), later).unref?.()
+  return email
 }
 
-/** Gmail's trouble in the words the person sees. Nothing has gone when these are said. */
+/** A minute after Gmail left a press unanswered: one more look in Sent, by itself, so an email that did go is written down without anyone pressing again. */
+async function settleLater(m: Mailer, quoteId: string): Promise<void> {
+  const sender = await m.mailbox.sender()
+  if (!sender.ok) return
+  await settlePresses<Held, QuoteEmail>(m, PRESSES, quoteId, sender.token, m.now?.() ?? new Date(), (held, sent) => recordSent(m, held, sent, sender.token), false)
+}
+
+/** Gmail's trouble in the words the person sees. Nothing has gone when these are said: a refusal, or trouble before a send. */
 export function googleWords(err: GoogleError): string {
   switch (err.problem) {
     case 'busy':
@@ -423,7 +484,12 @@ export interface Message {
   /** Left out for a plain email, such as a freelancer's code (ADR 0114). */
   attachment?: { name: string; type: string; bytes: Buffer }
   date: Date
+  /** The app's own mark on it (ADR 0362): its Message-ID, and a header that says the same, so it can be looked for in Sent. */
+  mark?: string
 }
+
+/** The two headers that carry an email's mark. */
+const marked = (mark: string | undefined) => (mark ? [`Message-ID: <${mark}>`, `${MARK_HEADER}: ${mark}`] : [])
 
 /** An email with a text part, an HTML part beside it when there is one, and, when there is one, an attachment, headers folded and encoded as the standards ask. */
 export function mime(msg: Message): Buffer {
@@ -437,6 +503,7 @@ export function mime(msg: Message): Buffer {
     msg.bcc?.length ? fold('Bcc: ', msg.bcc.map((a) => addressLine({ address: a }))) : '',
     `Subject: ${encodedWord(msg.subject)}`,
     `Date: ${msg.date.toUTCString()}`,
+    ...marked(msg.mark),
     'MIME-Version: 1.0',
   ].filter(Boolean)
   /** A part made of parts, as its head and body. */
@@ -477,6 +544,7 @@ function plainMime(msg: Message): Buffer {
     msg.bcc?.length ? fold('Bcc: ', msg.bcc.map((a) => addressLine({ address: a }))) : '',
     `Subject: ${encodedWord(msg.subject)}`,
     `Date: ${msg.date.toUTCString()}`,
+    ...marked(msg.mark),
     'MIME-Version: 1.0',
     'Content-Type: text/plain; charset=UTF-8',
     'Content-Transfer-Encoding: base64',
