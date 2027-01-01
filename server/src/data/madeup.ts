@@ -246,7 +246,8 @@ export function madeUpData(today: string): Mutation[] {
   add('leave.decide', { id: orlaLeave, approved: true, reason: '', by: aoife })
   const [cianStart, cianEnd] = week(25)
   add('leave.request', { id: newId(), personId: cian, type: 'annual', start: cianStart, end: cianEnd, note: 'Flights booked, if that suits.' })
-  add('lieu.log', { id: newId(), personId: cian, day: day(-9), days: 1, note: 'Drove the gala kit back.' })
+  // In this leave year too, in the first days of January.
+  add('lieu.log', { id: newId(), personId: cian, day: [day(-9), `${year}-01-01`].sort().at(-1)!, days: 1, note: 'Drove the gala kit back.' })
 
   // Crew asked for from the jobs, and what each person said.
   const venues = new Map([riverside, northbank, granary, pier3, clonmore].map((v) => [v.id, venueLabel(v)]))
