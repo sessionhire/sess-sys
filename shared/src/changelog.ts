@@ -32,7 +32,7 @@ export const CHANGELOG: readonly Release[] = [
     date: '2027-01-01',
     title: 'A QR code for the inside of each vehicle',
     what: "Every vehicle has a page of its own on the web, opened by a QR code to print and put inside it. Whoever has the vehicle scans it with their phone and, with no sign-in, opens its documents (the insurance certificate, the CVRT, the tax), takes photos of a receipt or a new certificate to send in, and logs a fault, saying whether it's safe to drive. Photos arrive as one PDF. What's sent waits on the vehicle's page in Stock › Vehicles, and on the to-do list, until someone files it; filing a certificate can move that check's date on, and a tick says whether the document shows in the vehicle, so a receipt with prices stays in the office. Faults stay on the vehicle until they're marked as fixed, and one said not to be safe is flagged on the jobs the vehicle is booked on. Print one code from the vehicle's page, or all of them from the list. If a code gets out, make a new one and the old one stops working.",
-    prs: [],
+    prs: [728],
     adrs: [353],
   },
   {
