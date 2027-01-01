@@ -34,7 +34,8 @@ code, a link sent again) was read by Claude like anything else.
    six conversations with Claude a look as before. Mail that came while Claude was switched off is still left alone (ADR 0198).
 6. **Every email of a conversation counts as read** once Claude has been shown its latest twenty.
 7. **What the mailbox itself sent and nobody has answered isn't sent to Claude.** Nothing of it is kept or logged. An answer to
-   it is new mail, and the conversation is read whole then. A colleague writing from their own address is read as before.
+   it is new mail, and the conversation is read whole then, with the links in the mailbox's own emails left out of what Claude
+   is shown: a link is for whoever it was sent to. A colleague writing from their own address is read as before.
 8. Mail passed over without asking (this, a newsletter) doesn't count toward the six, so it doesn't keep an enquiry waiting.
 
 ## Consequences

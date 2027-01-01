@@ -392,7 +392,10 @@ export class Mailbox {
     const system = mailSystem(today, names, job ? { id: job.id, name: job.name } : undefined, jobs)
     // What it asked before and what the office found out (ADR 0287), so an answer is used and nothing is asked twice.
     const asked = known ? await this.asked(threadId) : []
-    const user = [`<thread>\n${threadText(mails)}\n</thread>`, asked.length ? `<asked>\n${JSON.stringify(asked)}\n</asked>` : '', shown ? `<quote>\n${JSON.stringify({ status: quote!.status, discountPct: quote!.discountPct, lines: shown })}\n</quote>` : ''].filter(Boolean).join('\n')
+    // An answered email of the mailbox's own is read with the conversation, without its links: those are for whoever it
+    // was sent to (ADR 0364).
+    const shownMails = mails.map((m) => (account && addressOf(m.from) === account ? { ...m, text: m.text.replace(/https?:\/\/\S+/gi, '[link]') } : m))
+    const user = [`<thread>\n${threadText(shownMails)}\n</thread>`, asked.length ? `<asked>\n${JSON.stringify(asked)}\n</asked>` : '', shown ? `<quote>\n${JSON.stringify({ status: quote!.status, discountPct: quote!.discountPct, lines: shown })}\n</quote>` : ''].filter(Boolean).join('\n')
     reading = await this.assistant.run('mail', { stock: stockBlock(names.stock), system, user, schema: MAIL_SCHEMA, maxTokens: 10_000 }, mailReading, log.tally)
 
     const notes = (advice: QuoteAdvice | null): Notes => ({

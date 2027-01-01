@@ -556,7 +556,7 @@ describe('Claude not there, and mail waiting for it (ADR 0364)', () => {
     const s = await setup((a) => (a.user.includes('quote for') ? { kind: 'enquiry', enquiry: launch } : { kind: 'other' }))
     // Sign-in codes and a quote, sent by the app from operations@, then an enquiry.
     for (let i = 0; i < 8; i++) s.mail({ id: `code${i}`, threadId: `code${i}`, from: 'Session Hire <operations@sessionhire.com>', subject: 'Your sign-in code', text: `Your code is 12345${i}.` })
-    s.mail({ id: 'q1', threadId: 'quote', from: 'Session Hire <Operations@SessionHire.com>', subject: 'Quote Q-0042', text: 'Your quote is attached.' })
+    s.mail({ id: 'q1', threadId: 'quote', from: 'Session Hire <Operations@SessionHire.com>', subject: 'Quote Q-0042', text: 'Your quote is attached. Say yes at https://app.example/a/s3cr3t-t0ken when you are ready.' })
     s.mail({ id: 'e1', threadId: 'enquiry', from: 'Aoife Byrne <aoife@nissan.ie>', subject: 'Launch in March', text: 'Could you quote for 8 Y10Ps?' })
     await s.connect()
     // One look: only the enquiry went to Claude, and nothing of the rest is kept or logged.
@@ -571,7 +571,9 @@ describe('Claude not there, and mail waiting for it (ADR 0364)', () => {
     s.mail({ id: 'q2', threadId: 'quote', from: 'Aoife Byrne <aoife@nissan.ie>', subject: 'Re: Quote Q-0042', text: 'Thanks, can we add two more?' })
     await s.mailbox.look()
     expect(s.asked).toHaveLength(2)
-    expect(s.asked[1]!.user).toContain('Your quote is attached.')
+    expect(s.asked[1]!.user).toContain('Your quote is attached. Say yes at [link] when you are ready.')
+    // A link in the mailbox's own email is for whoever it was sent to: Claude is shown that there was one, not the link.
+    expect(s.asked[1]!.user).not.toContain('s3cr3t')
     // A colleague writing from their own address is read as before.
     s.mail({ id: 'a1', threadId: 'adam', from: 'Adam <adam@sessionhire.com>', subject: 'As discussed', text: 'Following our call.' })
     await s.mailbox.look()
