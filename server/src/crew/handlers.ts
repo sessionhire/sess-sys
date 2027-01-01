@@ -512,6 +512,8 @@ export const crewHandlers: { [N in CrewCommand]: Handler<N> } = {
       if (a.keepEmail && before && before !== after && !others.includes(before)) others.push(before)
       await ctx.tx.query('UPDATE people SET other_emails = $2 WHERE id = $1', [a.id, JSON.stringify(others)])
     }
+    // A freelancer whose email changes signs in again, with a code to an address that is theirs now (ADR 0356).
+    if (was?.kind === 'freelancer' && !sameEmail(was.email, a.email)) await endCrewSignIns(ctx.tx, a.id)
     await emit(ctx, 'person', a.id, await getPerson(ctx.tx, a.id))
   },
 
@@ -629,6 +631,7 @@ export const crewHandlers: { [N in CrewCommand]: Handler<N> } = {
     if (a.phone !== undefined) fields.push(['phone', a.phone])
     if (!fields.length) return
     await ctx.tx.query(`UPDATE people SET ${fields.map(([k], i) => `${k} = $${i + 2}`).join(', ')} WHERE id = $1`, [person.id, ...fields.map(([, v]) => v)])
+    if (person.kind === 'freelancer' && a.email !== undefined && !sameEmail(person.email, a.email)) await endCrewSignIns(ctx.tx, person.id)
     await emit(ctx, 'person', person.id, await getPerson(ctx.tx, person.id))
   },
 
