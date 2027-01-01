@@ -168,7 +168,8 @@ export function registerVenueFeed(app: FastifyInstance, { db, files }: { db: Db;
     reply.header('access-control-allow-methods', 'GET, POST').header('access-control-allow-headers', 'content-type').header('access-control-max-age', '600').code(204).send()
   )
 
-  app.post<{ Params: { code: string; id: string } }>(`${VENUE_FEED_PATH}/:code/:id`, { onRequest: open, config: { rateLimit: FEED_LIMIT } }, async (req, reply): Promise<{ updated: string } | void> => {
+  // Another app's page sends this, with the link's own code and nothing this browser holds for us (ADR 0358).
+  app.post<{ Params: { code: string; id: string } }>(`${VENUE_FEED_PATH}/:code/:id`, { onRequest: open, config: { rateLimit: FEED_LIMIT, anySite: true } }, async (req, reply): Promise<{ updated: string } | void> => {
     const link = await letIn(req.params.code)
     if (!link) return reply.code(404).send({ error: NOT_A_LINK })
     if (!link.maySave) return reply.code(403).send({ error: "That link can only read. A director can make one that may save corrections, in Session Hire under Admin, Connections." })

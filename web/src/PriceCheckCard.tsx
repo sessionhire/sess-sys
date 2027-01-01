@@ -175,7 +175,7 @@ export function PriceCheckCard({ view, onList }: { view: View; onList: (sheet: s
           </label>
           <p className="hint">
             {products.length
-              ? `${plural(products.length, 'product')}, about ${dollars(about)} of Claude’s monthly limit${s ? ` (${dollars(s.leftCents)} left this month)` : ''}. It takes about a minute for every ${PRICE_CHECKS_AT_ONCE * 2}, and the app has to stay open while it runs.`
+              ? `${plural(products.length, 'product')}, about ${dollars(about)} of Claude’s monthly limit${s ? ` (${dollars(s.leftCents)} left for kit this month)` : ''}. It takes about a minute for every ${PRICE_CHECKS_AT_ONCE * 2}, and the app has to stay open while it runs.`
               : 'No products to check.'}
           </p>
           {tooMuch && (

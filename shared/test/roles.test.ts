@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { JOB_STEPS, mayTickStep, stepNotYours, STEP_NOT_YOURS, type JobStep, ABILITIES, COMMAND_NAMES, COMMAND_NEEDS, emailTakenBy, holdsARole, isMoneyChange, isSystemAdmin, mayChangeWhoSignsIn, ownWorkOnly, readingFor, refusalFor, roleCan, ROLES, ROLE_CAN, roleForEmail, roleMayRun, whoSignsInRefusal, type RolePerson } from '../src/index.ts'
+import { archiveRefusal, clientStepRefusal, mayArchive, mayTickByHand, JOB_STEPS, mayTickStep, stepNotYours, STEP_NOT_YOURS, type JobStep, ABILITIES, COMMAND_NAMES, COMMAND_NEEDS, emailTakenBy, holdsARole, isMoneyChange, isSystemAdmin, mayChangeWhoSignsIn, ownWorkOnly, readingFor, refusalFor, roleCan, ROLES, ROLE_CAN, roleForEmail, roleMayRun, whoSignsInRefusal, type RolePerson } from '../src/index.ts'
 
 const p = (id: string, email: string | null, extra: Partial<RolePerson> = {}): RolePerson => ({ id, kind: 'staff', email, archived: false, role: null, ...extra })
 
@@ -83,6 +83,19 @@ describe('roles', () => {
     expect(refusalFor('warehouse', 'crew')).toMatch(/^Only the office, heads of department and directors can .*Your role is Warehouse;/)
   })
 
+
+  it("keeps the tick on the quote gone out and the client's answer to roles that can change jobs (ADR 0361)", () => {
+    for (const step of JOB_STEPS) {
+      const client = step === 'quote' || step === 'confirmed'
+      for (const role of ROLES) expect(mayTickByHand(role, step), `${role} ${step}`).toBe(!client || roleCan(role, 'jobs'))
+      // With nobody held to a role, as before roles are on, every tick is offered.
+      expect(mayTickByHand(undefined, step)).toBe(true)
+    }
+    expect(mayTickByHand('head', 'confirmed')).toBe(false)
+    expect(mayTickByHand('office', 'confirmed')).toBe(true)
+    expect(clientStepRefusal('quote', 'warehouse')).toBe('Only the office and directors can tick Quote sent, or take its tick off: it says where the job stands with its client. Your role is Warehouse.')
+  })
+
   it("lets the warehouse tick the two tasks a pick list closes on any job, and holds staff crew to their own (ADR 0355)", () => {
     const may = (role: string | undefined, step: JobStep, mine = false) => mayTickStep(role, step, mine)
     // Roles off, and everyone above, tick any task.
@@ -104,6 +117,12 @@ describe('roles', () => {
     expect(whoSignsInRefusal('Seán', 'head', 'crew')).toBe("Only the office and directors can change Seán's email or type: it's how they sign in as Head of department. Your role is Staff crew.")
     // A director's needs a director (audit, 20 October 2026, finding 10).
     expect(['director', 'office', 'head'].map((r) => mayChangeWhoSignsIn('office', r as RolePerson['role']))).toEqual([false, true, true])
+    // And someone who holds a role is archived by the same hands (ADR 0356); staff crew and freelancers by anyone who changes crew.
+    const held = (role: RolePerson['role'], kind: RolePerson['kind'] = 'staff') => ({ kind, role })
+    expect(['director', 'office', 'head', 'warehouse', 'crew', null].map((r) => mayArchive('head', held(r as RolePerson['role'])))).toEqual([false, false, false, false, true, true])
+    expect(['director', 'office', 'head'].map((r) => mayArchive('office', held(r as RolePerson['role'])))).toEqual([false, true, true])
+    expect([mayArchive('director', held('director')), mayArchive(undefined, held('director')), mayArchive('head', held('office', 'freelancer'))]).toEqual([true, true, true])
+    expect(archiveRefusal('Colly', 'director', 'head')).toBe('Only directors can archive Colly, who signs in as Director. Your role is Head of department.')
     const people = [p('a', ' Colly@SessionHire.com '), p('b', 'sean@sessionhire.com', { archived: true }), p('c', null)]
     expect(emailTakenBy(people, 'x', 'colly@sessionhire.com')?.id).toBe('a')
     expect(emailTakenBy(people, 'a', 'colly@sessionhire.com')).toBeUndefined()

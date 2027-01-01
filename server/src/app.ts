@@ -60,14 +60,14 @@ import { DueErasures } from './erasure/due.ts'
 import { ErasureList } from './erasure/list.ts'
 import { everythingJson, everythingZip, exportRowCount, readEverything, zipName } from './export.ts'
 import { BadCursor, readHistory, recordExport } from './history.ts'
-import { appShellPolicy, clientAddress, inlineScripts, pagePolicy, publicOrigin, requestForLog, TOO_MANY } from './http.ts'
+import { ANOTHER_SITE, appShellPolicy, clientAddress, fromAnotherSite, inlineScripts, pagePolicy, publicOrigin, requestForLog, TOO_MANY } from './http.ts'
 import { CHARACTERS, isCharacterError, isLockBusy } from './kernel.ts'
 import { migrateAll } from './modules.ts'
 import { registerNoticeRoutes } from './notices.ts'
 import { registerAdrLink } from './adr-link.ts'
 import { reportError, reportNowAndThen, type ErrorReporting } from './monitoring.ts'
 import { keptSyncTestTables } from './schema.ts'
-import { asRead, readingOf } from './reading.ts'
+import { asRead, historyReads, readingOf } from './reading.ts'
 import { registerStockImportRoutes, type StockImportRound } from './stock/import.ts'
 import { takeTurns } from './turns.ts'
 import { registerItemLogRoutes } from './stock/log.ts'
@@ -568,6 +568,16 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
     if (publicOrigin(req).startsWith('https:')) reply.header('strict-transport-security', 'max-age=31536000; includeSubDomains')
   })
 
+  // A change, or a live line, is taken only from the app's own pages (ADR 0358): first, so it's settled before anyone is
+  // looked up. Reading is left as it is, so a link from an email or another site still opens.
+  app.addHook('onRequest', async (req, reply) => {
+    const changes = req.method !== 'GET' && req.method !== 'HEAD' && req.method !== 'OPTIONS'
+    const live = req.headers.upgrade?.toLowerCase() === 'websocket'
+    if (!(changes || live) || req.routeOptions.config?.anySite || !fromAnotherSite(req)) return
+    req.log.warn({ req, site: req.headers['sec-fetch-site'], origin: req.headers.origin }, 'Turned down: from another site')
+    return String(req.headers.accept ?? '').includes('text/html') ? reply.code(403).type('text/plain; charset=utf-8').send(ANOTHER_SITE) : reply.code(403).send({ error: ANOTHER_SITE })
+  })
+
   registerAuth(app, db, auth, passcode)
   // The mailbox that sends freelancers' codes is made further down, so it's looked up when one is asked for.
   const codeMailbox = { mailbox: () => (app.hasDecorator('assistantMailbox') ? app.assistantMailbox : undefined) }
@@ -903,9 +913,10 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
     try {
       // Read by every member of staff, so in words without crew pay for a role that doesn't see it (ADR 0046), nor for a
       // head who sees only their department's (ADR 0062): the history names everyone's.
-      // And without money's changes for a role that isn't sent money (ADR 0042; audit of 3 December 2026, S1).
+      // And without money's changes for a role that isn't sent money (ADR 0042; audit of 3 December 2026, S1), nor the words
+      // of a task or someone's hours on site for a reader whose device isn't sent them (ADR 0357).
       const reading = await readingOf(db, req.role, req.reader ?? {})
-      return await readHistory(db, { ...req.query, limit: Number(req.query.limit) || undefined }, readsEveryRate(reading), (reading.details ?? 'all') === 'all', documentsRead(reading), roleSeesMoney(req.role))
+      return await readHistory(db, { ...req.query, limit: Number(req.query.limit) || undefined }, readsEveryRate(reading), (reading.details ?? 'all') === 'all', documentsRead(reading), roleSeesMoney(req.role), historyReads(reading))
     } catch (err) {
       if (err instanceof BadCursor) return reply.code(400).send({ error: err.message })
       throw err

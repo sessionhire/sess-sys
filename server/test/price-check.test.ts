@@ -97,6 +97,7 @@ describe('checking prices with Claude (ADR 0206)', () => {
         payload: { modelId },
       })
 
+    // Four fifths of the month’s $50 is for kit (ADR 0359).
     expect(
       (
         await app.inject({
@@ -104,7 +105,7 @@ describe('checking prices with Claude (ADR 0206)', () => {
           cookies: colly.cookies,
         })
       ).json()
-    ).toMatchObject({ ok: false, leftCents: 5_000 })
+    ).toMatchObject({ ok: false, leftCents: 4_000 })
     expect((await check(colly)).statusCode).toBe(409)
     expect(asked).toHaveLength(0)
 
@@ -118,7 +119,7 @@ describe('checking prices with Claude (ADR 0206)', () => {
           cookies: colly.cookies,
         })
       ).json()
-    ).toEqual({ ok: true, leftCents: 5_000 })
+    ).toEqual({ ok: true, leftCents: 4_000 })
     const res = await check(colly)
     expect(res.statusCode).toBe(200)
     const got = res.json() as PriceCheck

@@ -95,12 +95,13 @@ describe('filling in To finish with Claude (ADR 0230)', () => {
     const look = (who: typeof colly, modelId = 'dm3') =>
       app.inject({ method: 'POST', url: '/api/stock/finish/look-up', cookies: who.cookies, payload: { modelId } })
 
-    expect((await app.inject({ url: '/api/stock/finish/look-up', cookies: colly.cookies })).json()).toMatchObject({ ok: false, leftCents: 5_000 })
+    // Four fifths of the month’s $50 is for kit (ADR 0359).
+    expect((await app.inject({ url: '/api/stock/finish/look-up', cookies: colly.cookies })).json()).toMatchObject({ ok: false, leftCents: 4_000 })
     expect((await look(colly)).statusCode).toBe(409)
     expect(asked).toHaveLength(0)
 
     expect(await colly.send('assistant.use', { on: true })).toMatchObject({ status: 'applied' })
-    expect((await app.inject({ url: '/api/stock/finish/look-up', cookies: colly.cookies })).json()).toEqual({ ok: true, leftCents: 5_000 })
+    expect((await app.inject({ url: '/api/stock/finish/look-up', cookies: colly.cookies })).json()).toEqual({ ok: true, leftCents: 4_000 })
     const res = await look(colly)
     expect(res.statusCode).toBe(200)
     expect(res.json() as FinishLookup).toMatchObject({

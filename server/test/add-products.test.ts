@@ -1,10 +1,11 @@
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { newId, type ProductRead, type ProductReading } from '@sh/shared'
-import { afterEach, describe, expect, it } from 'vitest'
+import { KIT_LIMIT_USED, newId, READ_ENOUGH_TODAY, READS_A_DAY, STILL_READING, type ProductRead, type ProductReading } from '@sh/shared'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { dirStore } from '../src/backup/store.ts'
 import type { Ask, Asked } from '../src/assistant/claude.ts'
+import { ReadPace } from '../src/assistant/routes.ts'
 import { flashOf, IPHONE, server, staff } from './people.ts'
 
 /**
@@ -49,12 +50,13 @@ const reading: ProductReading = {
 
 const add = (id: string, name: string, more: Record<string, unknown> = {}) => ({ id, name, department: 'audio' as const, category: 'Microphones', tracking: 'serialised' as const, isCase: false, valueCents: null, notes: '', ...more })
 
-async function company({ answer = reading as unknown, claude = true } = {}) {
+async function company({ answer = reading as unknown, claude = true, wait = undefined as { until?: Promise<void> } | undefined } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'sh-add-products-'))
   folders.push(dir)
   const asked: Asked[] = []
   const ask: Ask = async (a) => {
     asked.push(a)
+    await wait?.until
     return { json: answer, model: 'claude-opus-5-5', inputTokens: 6_000, outputTokens: 800, searches: 2 }
   }
   const { app, db } = await server({ documentStore: dirStore(dir), ...(claude ? { claude: { apiKey: 'test', model: 'claude-opus-5-5', limitCents: 5_000, ask } } : {}) })
@@ -318,5 +320,107 @@ describe('adding products from a freelancer’s link (ADR 0203)', () => {
     const fields = { id, name: 'Shure SM58', department: 'audio', tracking: 'serialised' }
     expect((await app.inject({ method: 'POST', url: `${dara}/add`, headers: FORM, payload: new URLSearchParams(fields).toString() })).statusCode).toBe(303)
     expect((await model(id))?.photo_key).toBeTruthy()
+  })
+})
+
+describe('one person’s photos, and the month (ADR 0359)', () => {
+  const FORM = { 'content-type': 'application/x-www-form-urlencoded', 'user-agent': IPHONE }
+  const typed = (app: Awaited<ReturnType<typeof company>>['app'], dara: string, id: string, what: string) =>
+    app.inject({ method: 'POST', url: `${dara}/add/read`, headers: FORM, payload: new URLSearchParams({ id, typed: what }).toString() })
+  const photo = (app: Awaited<ReturnType<typeof company>>['app'], dara: string, id: string, file: Buffer) => {
+    const boundary = '----add' + newId()
+    const part = (head: string, body: Buffer | string) => Buffer.concat([Buffer.from(`--${boundary}\r\n${head}\r\n\r\n`), Buffer.isBuffer(body) ? body : Buffer.from(body), Buffer.from('\r\n')])
+    const payload = Buffer.concat([
+      part('Content-Disposition: form-data; name="id"', id),
+      part('Content-Disposition: form-data; name="typed"', ''),
+      part('Content-Disposition: form-data; name="file"; filename="photo.jpg"\r\nContent-Type: image/jpeg', file),
+      Buffer.from(`--${boundary}--\r\n`),
+    ])
+    return app.inject({ method: 'POST', url: `${dara}/add/read`, headers: { 'content-type': `multipart/form-data; boundary=${boundary}`, 'user-agent': IPHONE }, payload })
+  }
+
+  it('keeps a share of the month for the office’s email: kit stops first', async () => {
+    const { app, colly, dara, asked, db } = await company()
+    await colly.send('person.role', { id: 'colly', role: 'director' })
+    await colly.send('assistant.use', { on: true })
+    const read = () => app.inject({ method: 'POST', url: '/api/products/read', cookies: colly.cookies, payload: { photos: [], typed: 'shure 58' } })
+    expect((await read()).statusCode).toBe(200)
+    // Four fifths of the month's $50 is used: photos, look-ups and prices wait, and the office is still read for.
+    await db.query(`INSERT INTO assistant_uses (kind, model, cost_cents) VALUES ('product', 'claude-opus-5-5', 3994)`)
+    expect((await app.inject({ url: '/api/products/read', cookies: colly.cookies })).json()).toEqual({ ok: false, why: KIT_LIMIT_USED })
+    const no = await read()
+    expect(no.statusCode).toBe(429)
+    expect(no.json()).toEqual({ error: KIT_LIMIT_USED })
+    expect((await app.inject({ url: '/api/assistant/price', cookies: colly.cookies })).json()).toMatchObject({ ok: false, leftCents: 0 })
+    expect((await app.inject({ url: `${dara}/add` })).body).toContain("Photos can't be read just now")
+    const before = asked.length
+    await app.inject({ method: 'POST', url: '/api/assistant/enquiry', cookies: colly.cookies, payload: { text: 'Can we hire a PA for Saturday the 14th in Galway?' } })
+    expect(asked).toHaveLength(before + 1)
+  })
+
+  it('reads one at a time for each person: a form sent twice is read once, and another waits', async () => {
+    let done = () => {}
+    const wait = { until: new Promise<void>((r) => (done = r)) }
+    const { app, colly, dara, asked } = await company({ wait })
+    await colly.send('assistant.use', { on: true })
+    const id = newId()
+    const first = typed(app, dara, id, 'shure 58')
+    await vi.waitFor(() => expect(asked).toHaveLength(1))
+    const again = typed(app, dara, id, 'shure 58')
+    const other = await typed(app, dara, newId(), 'sennheiser e935')
+    expect(other.statusCode).toBe(200)
+    expect(other.body).toContain(`${STILL_READING} Fill it in yourself, or go back and try again.`)
+    expect(other.body).toContain('value="sennheiser e935"')
+    // Someone signed in is read for all the while: it's each person's own.
+    const theirs = app.inject({ method: 'POST', url: '/api/products/read', cookies: colly.cookies, payload: { photos: [], typed: 'shure 58' } })
+    await vi.waitFor(() => expect(asked).toHaveLength(2))
+    const second = await app.inject({ method: 'POST', url: '/api/products/read', cookies: colly.cookies, payload: { photos: [], typed: 'shure 58' } })
+    expect(second.statusCode).toBe(429)
+    expect(second.json().error).toContain(STILL_READING)
+    done()
+    const [a, b] = await Promise.all([first, again])
+    expect(a.body).toContain('value="Shure SM58"')
+    expect(b.body).toBe(a.body)
+    expect((await theirs).statusCode).toBe(200)
+    expect(asked).toHaveLength(2)
+    // Answered, the next is read.
+    expect((await typed(app, dara, newId(), 'sennheiser e935')).body).toContain('Suggested by Claude.')
+  })
+
+  it('reads so many for one person in a day, and starts again the next', () => {
+    const pace = new ReadPace()
+    for (let n = 0; n < READS_A_DAY; n++) {
+      expect(pace.begin('link:dara', '2027-01-04')).toBeUndefined()
+      pace.end('link:dara')
+    }
+    expect(pace.begin('link:dara', '2027-01-04')).toEqual({ why: READ_ENOUGH_TODAY, wait: false })
+    expect(pace.enough('link:dara', '2027-01-04')).toBe(READ_ENOUGH_TODAY)
+    expect(pace.enough('user:colly', '2027-01-04')).toBeUndefined()
+    expect(pace.begin('link:dara', '2027-01-05')).toBeUndefined()
+  })
+
+  it('takes so many forms from one link in ten minutes, and says so on the page', async () => {
+    const { app, dara } = await company({ claude: false })
+    for (let n = 0; n < 120; n++) expect((await typed(app, dara, newId(), '')).headers.location).toMatch(/\/add$/)
+    const slow = await typed(app, dara, newId(), 'shure 58')
+    expect(slow.statusCode).toBe(303)
+    expect(slow.headers.location).toMatch(/\/add\?m=slow$/)
+    const fields = { id: newId(), name: 'Shure SM58', department: 'audio', tracking: 'serialised' }
+    expect((await app.inject({ method: 'POST', url: `${dara}/add`, headers: FORM, payload: new URLSearchParams(fields).toString() })).headers.location).toMatch(/\/add\?m=slow$/)
+    expect(flashOf((await app.inject({ url: `${dara}/add?m=slow` })).body)).toMatchObject({ ok: false, message: expect.stringContaining("That's a lot in a short while") })
+  })
+
+  it('holds one send’s worth of photos for each link: the oldest is let go, and its product added without one', async () => {
+    const { app, dara, model } = await company({ claude: false })
+    const big = Buffer.concat([JPEG, Buffer.alloc(7 * 1024 * 1024)])
+    const ids = [newId(), newId(), newId()]
+    for (const id of ids) expect((await photo(app, dara, id, big)).body).toContain('Its photo goes on it too.')
+    for (const [n, id] of ids.entries()) {
+      const fields = { id, name: `Shure SM58 number ${n + 1}`, department: 'audio', tracking: 'serialised' }
+      expect((await app.inject({ method: 'POST', url: `${dara}/add`, headers: FORM, payload: new URLSearchParams(fields).toString() })).statusCode).toBe(303)
+    }
+    expect((await model(ids[0]!))?.photo_key).toBeNull()
+    expect((await model(ids[1]!))?.photo_key).toBeTruthy()
+    expect((await model(ids[2]!))?.photo_key).toBeTruthy()
   })
 })

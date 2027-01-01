@@ -217,7 +217,9 @@ function ApplicationCard({ a, mayDecide, emails }: { a: ApplicationView; mayDeci
         // One email is one application, and only the email has to match for a later one to replace it (user flows of
         // 24 November 2026, gap 9): other bank details than the first time are said, as a change on their own page is.
         <p className="warn-line" role="note">
-          Sent again with different payment details from the first time. Before paying them, ring on a number you trust to check they’re theirs.
+          {a.phoneChanged
+            ? 'Sent again with different payment details from the first time, and a different mobile, so the number here may not be theirs. Before paying them, check the details are theirs another way: a number you had before, or in person.'
+            : 'Sent again with different payment details from the first time. Before paying them, ring on a number you trust to check they’re theirs.'}
         </p>
       )}
       <dl className="facts">

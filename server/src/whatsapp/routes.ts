@@ -31,7 +31,8 @@ export function registerWhatsAppRoutes(app: FastifyInstance, { whatsapp, answers
       return reply.header('content-type', 'text/plain').send(q['hub.challenge'] ?? '')
     })
 
-    scope.post('/whatsapp/hook', async (req, reply) => {
+    // Meta's servers, let in by their signature (ADR 0358).
+    scope.post('/whatsapp/hook', { config: { anySite: true } }, async (req, reply) => {
       const secret = whatsapp.config?.appSecret
       const raw = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0)
       if (!secret || !signedByMeta(secret, raw, req.headers['x-hub-signature-256'] as string | undefined)) return reply.code(403).send('Not signed.')

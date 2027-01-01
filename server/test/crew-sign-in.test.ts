@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { IN_APP_SCRIPT } from '../src/crew/in-app.ts'
 import { WRONG_A_DAY, WRONG_A_DAY_ALL } from '../src/crew/sign-in.ts'
 import { describeDevice } from '../src/devices.ts'
-import { scriptHash } from '../src/http.ts'
+import { ANOTHER_SITE, scriptHash } from '../src/http.ts'
 import { IPHONE, server, staff, WINDOWS } from './people.ts'
 
 /**
@@ -245,8 +245,15 @@ describe('freelancers signing in with a code (ADR 0312)', () => {
     await db.query(`UPDATE people SET email = 'other@example.com' WHERE id = 'dara'`)
     expect(await open(four)).toBe(false)
     const five = await signIn('other@example.com')
-    await colly.send('person.archive', { id: 'dara', archived: true })
+    // A new phone number leaves them in. A new address from the office, with the old one kept as one they're found by, and
+    // they sign in again all the same (ADR 0356).
+    expect(await colly.send('person.contact', { id: 'dara', phone: '+353 87 765 4321' })).toMatchObject({ status: 'applied' })
+    expect(await open(five)).toBe(true)
+    expect(await colly.send('person.upsert', { id: 'dara', name: 'Dara Kelly', kind: 'freelancer', email: 'dara.kelly@example.com', keepEmail: true, ...PERSON, phone: '+353 87 765 4321' })).toMatchObject({ status: 'applied' })
     expect(await open(five)).toBe(false)
+    const six = await signIn('other@example.com')
+    await colly.send('person.archive', { id: 'dara', archived: true })
+    expect(await open(six)).toBe(false)
   })
 
   it('stops guessing: five tries a code, ten wrong a day for one person, a hundred for everyone', async () => {
@@ -313,5 +320,46 @@ describe('freelancers signing in with a code (ADR 0312)', () => {
     const res = await b.post('/signin/code', { who, code: sent[0]!.code }, { origin: 'https://elsewhere.example' })
     expect(res.statusCode).toBe(403)
     expect(b.jar.has('sh_crew')).toBe(false)
+  })
+
+  it("takes a change, or a live line, only from the app's own pages (ADR 0358)", async () => {
+    // Proves: a page on another site, a sister address included, can't have a signed-in browser change anything here.
+    const { app, db, signIn, colly } = await setUp()
+    const b = await signIn()
+    const phone = async () => (await db.query<{ phone: string }>(`SELECT phone FROM people WHERE id = 'dara'`)).rows[0]!.phone
+    const was = await phone()
+    // A form on a page, as a browser sends it: it wants a page back, so the refusal is words and not the app's JSON.
+    const details = (headers: Record<string, string>) => b.post('/f/me/details', { phone: '087 765 4321', country: 'IE' }, { accept: 'text/html,application/xhtml+xml', ...headers })
+
+    // What a browser says of a page that isn't ours: a sister address, another site, a frame with no address of its own.
+    for (const site of ['same-site', 'cross-site']) {
+      const res = await details({ 'sec-fetch-site': site, origin: 'https://other.letissier.ie' })
+      expect([site, res.statusCode]).toEqual([site, 403])
+      expect(res.body).toBe(ANOTHER_SITE)
+    }
+    expect((await details({ 'sec-fetch-site': 'cross-site', origin: 'null' })).statusCode).toBe(403)
+    // An older browser names the page's address instead.
+    expect((await details({ origin: 'https://other.letissier.ie' })).statusCode).toBe(403)
+    expect((await details({ origin: 'not an address' })).statusCode).toBe(403)
+    expect(await phone()).toBe(was)
+    // The app's own send says so as JSON, as its other refusals are.
+    const push = await app.inject({ method: 'POST', url: '/api/sync/push', cookies: colly.cookies, headers: { 'sec-fetch-site': 'same-site' }, payload: { clientId: 'office-c0ffee', mutations: [] } })
+    expect(push.statusCode).toBe(403)
+    expect(push.json()).toEqual({ error: ANOTHER_SITE })
+    await expect(app.injectWS('/api/sync/live', { headers: { cookie: Object.entries(colly.cookies).map(([k, v]) => `${k}=${v}`).join('; '), origin: 'https://other.letissier.ie' } })).rejects.toThrow('403')
+
+    // Reading is as it was, so a link in an email or on another site still opens.
+    expect((await app.inject({ url: '/f/me', headers: { cookie: [...b.jar].map(([k, v]) => `${k}=${v}`).join('; '), 'sec-fetch-site': 'cross-site' } })).statusCode).toBe(200)
+    // What another app sends with a code of its own isn't a page of ours, and is judged by the code.
+    const feed = await app.inject({ method: 'POST', url: '/venue-feed/not-a-code/plan', headers: { 'sec-fetch-site': 'cross-site', origin: 'https://pixels.example' }, payload: {} })
+    expect(feed.statusCode).toBe(404)
+
+    // Our own page, however the browser says it: by name, as typed or bookmarked, by its address, or as a page that gives no referrer.
+    expect((await details({ 'sec-fetch-site': 'none' })).statusCode).toBe(303)
+    expect(await phone()).not.toBe(was)
+    for (const headers of [{ 'sec-fetch-site': 'same-origin', origin: 'null' }, { origin: 'http://localhost:80', host: 'localhost:80' }, { origin: 'null' }, {}] as Record<string, string>[])
+      expect((await b.post('/f/me/details', { phone: '087 111 2222', country: 'IE' }, headers)).statusCode).toBe(303)
+    const ws = await app.injectWS('/api/sync/live', { headers: { cookie: Object.entries(colly.cookies).map(([k, v]) => `${k}=${v}`).join('; '), 'sec-fetch-site': 'same-origin' } })
+    ws.terminate()
   })
 })

@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { ownWorkOnly } from './roles.ts'
+import { ownWorkOnly, ROLE_LABELS, roleCan, whoCan, type Role } from './roles.ts'
 
 /**
  * A job's way through the company (ADR 0073, ADR 0104): five stages every
@@ -201,3 +201,15 @@ export const PICK_LIST_STEPS: readonly JobStep[] = ['prep', 'back']
  * whoever it is down to, and those above.
  */
 export const mayTickStep = (role: string | null | undefined, step: JobStep, mine: boolean) => !ownWorkOnly(role) || mine || (role === 'warehouse' && PICK_LIST_STEPS.includes(step))
+
+/**
+ * The two tasks that say where a job stands with its client (ADR 0361): the quote gone out, and the client's answer.
+ * A tick given by hand on either reads as the job itself having moved on, so it is given, and taken off, only by a role
+ * that can change jobs; anyone else is told whose it is. Giving the task to someone and its day are as for any task.
+ */
+export const CLIENT_STEPS: readonly JobStep[] = ['quote', 'confirmed']
+export const mayTickByHand = (role: Role | null | undefined, step: JobStep) => !CLIENT_STEPS.includes(step) || !role || roleCan(role, 'jobs')
+/** Said in place of the tick, to someone who can't give it. */
+export const clientStepNote = (step: JobStep) => (step === 'confirmed' ? 'The office records the client’s answer, so there is no tick to give here.' : 'The office ticks this once the quote has gone to the client.')
+export const clientStepRefusal = (step: JobStep, role?: Role | null) =>
+  `Only ${whoCan('jobs')} can tick ${STEP_LABELS[step]}, or take its tick off: it says where the job stands with its client.${role ? ` Your role is ${ROLE_LABELS[role]}.` : ''}`

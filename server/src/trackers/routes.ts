@@ -85,7 +85,8 @@ export async function takeReports(db: Db, reports: readonly TrackerReport[], now
 }
 
 export function registerTrackerRoutes(app: FastifyInstance, { db, key, onChange }: { db: Db; key: string | undefined; onChange: () => void }) {
-  app.post(DIGITAL_MATTER_PATH, { config: { public: true } }, async (req, reply) => {
+  // The trackers' own service, let in by the key (ADR 0358).
+  app.post(DIGITAL_MATTER_PATH, { config: { public: true, anySite: true } }, async (req, reply) => {
     if (!key) return reply.code(503).send({ error: 'Trackers are not set up on this server: TRACKERS_KEY is not set.' })
     if (!carriesKey(req, key)) return reply.code(401).send({ error: 'That is not the trackers key.' })
     if (!(await getTrackerSettings(db.reads)).on) return reply.code(503).send({ error: 'Trackers are off in the app. Turn them on under Admin › Connections.' })

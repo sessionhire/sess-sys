@@ -305,6 +305,7 @@ export async function applyMutationIn(tx: Queryable, clientId: string, m: Mutati
     ...(from.user ? { user: from.user } : {}),
     ...(from.role ? { role: from.role } : {}),
     ...(seesRates ? {} : { seesRates: false }),
+    ...(reading.links === 'all' ? {} : { readsLinkOf: (person: { id: string; department?: string | null }) => readsLinkOf(reading, person) }),
   }
   let result: MutationResult
   if (!seesRates && setsRates(m.name, parsed.data)) {

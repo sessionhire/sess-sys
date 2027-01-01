@@ -14,6 +14,11 @@ declare module 'fastify' {
     public?: boolean
     /** What a role has to be able to do to use it, once roles are on (ADR 0034). */
     needs?: Ability
+    /**
+     * Taken from any site's page (ADR 0358): for what another app or a device sends with a code of its own and no
+     * sign-in, so nothing a browser holds for this address is what lets it in.
+     */
+    anySite?: boolean
   }
   interface FastifyRequest {
     /** The signed-in member of staff; null when sign-in is off or on a public route. */

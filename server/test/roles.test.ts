@@ -414,8 +414,12 @@ describe('roles', () => {
     expect((await send(app, s, 'person.upsert', staff('dara', 'Dara Kelly', null))).status).toBe('applied')
     expect((await send(app, s, 'person.contact', { id: 'dara', email: 'dara@gmail.com' })).reason?.code).toBe('forbidden')
     expect((await send(app, s, 'person.upsert', staff('dara', 'Dara Kelly', 'dara@gmail.com', { kind: 'freelancer' }))).reason?.code).toBe('forbidden')
-    expect((await send(app, s, 'person.upsert', staff('free', 'Fia Doyle', 'fia@gmail.com', { kind: 'freelancer' }))).status).toBe('applied')
+    // (One of his own department's, since ADR 0356: the email of a freelancer outside it is the office's and directors' to change.)
+    expect((await send(app, c, 'person.upsert', staff('sean', 'Seán Ó Briain', 'sean@sessionhire.com', { department: 'Audio' }))).status).toBe('applied')
+    expect((await send(app, s, 'person.upsert', staff('free', 'Fia Doyle', 'fia@gmail.com', { kind: 'freelancer', department: 'Audio' }))).status).toBe('applied')
     expect((await send(app, s, 'person.contact', { id: 'free', email: 'fia.doyle@gmail.com' })).status).toBe('applied')
+    expect((await send(app, s, 'person.upsert', staff('lone', 'Lorcan Daly', 'lorcan@gmail.com', { kind: 'freelancer' }))).status).toBe('applied')
+    expect((await send(app, s, 'person.contact', { id: 'lone', email: 'lorcan.daly@gmail.com' })).reason?.code).toBe('forbidden')
     expect((await send(app, c, 'person.upsert', staff('dara', 'Dara Kelly', 'dara@sessionhire.com'))).status).toBe('applied')
     expect((await send(app, c, 'person.contact', { id: 'dara', email: 'dara.kelly@sessionhire.com' })).status).toBe('applied')
     expect((await send(app, c, 'person.contact', { id: 'dara', email: 'sean@sessionhire.com' })).reason?.code).toBe('conflict')
@@ -432,6 +436,20 @@ describe('roles', () => {
     expect((await send(app, c, 'person.role', { id: 'dara2', role: 'office' })).status).toBe('applied')
     expect((await send(app, c, 'person.upsert', staff('dara2', 'Dara Kelly', 'dara.kelly@sessionhire.com', { kind: 'freelancer' }))).status).toBe('applied')
     expect((await send(app, s, 'person.upsert', staff('dara2', 'Dara Kelly', 'dara.kelly@sessionhire.com'))).reason?.code).toBe('forbidden')
+
+    // Someone who holds a role is archived by whoever could change how they sign in (ADR 0356): a director by a director, the
+    // office and heads by the office or a director. A head still archives staff crew and freelancers, as above.
+    const gone = await send(app, s, 'person.archive', { id: 'colly', archived: true })
+    expect(gone).toMatchObject({ status: 'rejected', reason: { code: 'forbidden' } })
+    expect(said(gone)).toBe('Only directors can archive Colly, who signs in as Director. Your role is Head of department.')
+    expect((await app.inject({ url: '/api/me', cookies: c })).json()).toMatchObject({ role: 'director' })
+    expect((await send(app, c, 'person.upsert', staff('orla', 'Orla Byrne', 'orla@sessionhire.com'))).status).toBe('applied')
+    expect((await send(app, c, 'person.role', { id: 'orla', role: 'office' })).status).toBe('applied')
+    expect(said(await send(app, s, 'person.archive', { id: 'orla', archived: true }))).toBe('Only the office and directors can archive Orla Byrne, who signs in as Office and production. Your role is Head of department.')
+    const o = { sh_session: await signIn(account('Orla Byrne', 'orla@sessionhire.com')) }
+    expect((await send(app, o, 'person.archive', { id: 'colly', archived: true })).reason?.code).toBe('forbidden')
+    expect((await send(app, s, 'person.archive', { id: 'free', archived: true })).status).toBe('applied')
+    expect((await send(app, c, 'person.archive', { id: 'orla', archived: true })).status).toBe('applied')
 
     // Which of the director's addresses is the main one is the office's too (ADR 0064), though she signs in by either.
     expect((await send(app, c, 'person.upsert', staff('colly2', 'Colly Hewson', 'colly.hewson@sessionhire.com'))).status).toBe('applied')
@@ -640,6 +658,52 @@ describe('what each role reads', () => {
       expect(sent.contacts[0]!.name).toBe('Niamh Walsh')
       expect(sent).not.toHaveProperty('paymentTerms')
     }
+  })
+
+  it("keeps a freelancer's email, and anyone's department, to a role that is sent their link (ADR 0356)", async () => {
+    // Proves: what gets a freelancer in to their own page, and what decides whose head is sent their link, change only where the link already is.
+    const { app, c, signIn, ok, pull } = await crewed()
+    const h = { sh_session: await signIn(aine) }
+    const niamh = (extra: object = {}) => ({ ...staff('niamh', 'Niamh Byrne', null, { kind: 'freelancer', department: 'LX', ...extra }), dayRateCents: undefined })
+    const said = (r: { reason?: { message: string } }) => r.reason?.message
+
+    // Niamh is in LX and Áine heads Audio: her email isn't Áine's to change, from the form or on its own.
+    const moved = await send(app, h, 'person.upsert', niamh({ email: 'another@example.net' }))
+    expect(moved).toMatchObject({ status: 'rejected', reason: { code: 'forbidden' } })
+    expect(said(moved)).toBe("Only the office, directors and the head of their own department can change Niamh Byrne's email: it's how a freelancer gets in to their own page.")
+    expect((await send(app, h, 'person.contact', { id: 'niamh', email: 'another@example.net' })).reason?.code).toBe('forbidden')
+    // Nor is her department, which would send Áine her link and her rate.
+    const claimed = await send(app, h, 'person.upsert', niamh({ department: 'Audio' }))
+    expect(claimed).toMatchObject({ status: 'rejected', reason: { code: 'forbidden' } })
+    expect(said(claimed)).toBe('Only the office and directors can change the department of someone outside your own, such as Niamh Byrne: a head of department is sent the links and rates of their own people.')
+    expect((await send(app, h, 'person.upsert', niamh({ department: null }))).reason?.code).toBe('forbidden')
+    expect((await pull(h)).of('person', 'niamh')).toMatchObject({ email: null, department: 'LX', linkHidden: true })
+    // The rest of her page still is, her phone too; and her department as written another way is no change.
+    expect(await send(app, h, 'person.upsert', niamh({ notes: 'Has a harness', department: 'lx ' }))).toMatchObject({ status: 'applied' })
+    expect(await send(app, h, 'person.contact', { id: 'niamh', phone: '+353871234567' })).toMatchObject({ status: 'applied' })
+
+    // Combining gives one person the other's addresses, so neither way round is hers with Niamh in it.
+    await ok('person.upsert', staff('niamh2', 'Niamh Byrne', 'another@example.net', { kind: 'freelancer', department: 'Audio' }))
+    const combined = await send(app, h, 'person.merge', { id: 'niamh2', from: ['niamh'] })
+    expect(combined).toMatchObject({ status: 'rejected', reason: { code: 'forbidden' } })
+    expect(said(combined)).toBe("Only the office and directors can combine Niamh Byrne with someone: they aren't in your department, and combining gives one person the other's email.")
+    expect((await send(app, h, 'person.merge', { id: 'niamh', from: ['niamh2'] })).reason?.code).toBe('forbidden')
+    // Nor which of her addresses is the main one.
+    await ok('person.upsert', { ...niamh({ email: 'niamh@example.ie', notes: 'Has a harness' }), dayRateCents: 28000 })
+    await ok('person.upsert', { ...niamh({ email: 'niamh.byrne@example.ie', notes: 'Has a harness', keepEmail: true }), dayRateCents: 28000 })
+    expect((await send(app, h, 'person.mainEmail', { id: 'niamh', email: 'niamh@example.ie' })).reason?.code).toBe('forbidden')
+    expect(await send(app, c, 'person.mainEmail', { id: 'niamh', email: 'niamh@example.ie' })).toMatchObject({ status: 'applied' })
+
+    // Her own department's people are hers: Dara's email, and moving Dara out of Audio, after which Dara's aren't.
+    expect(await send(app, h, 'person.contact', { id: 'dara', email: 'dara@example.ie' })).toMatchObject({ status: 'applied' })
+    const dara = (extra: object = {}) => ({ ...staff('dara', 'Dara Quinn', 'dara@example.ie', { kind: 'freelancer', ...extra }), dayRateCents: undefined })
+    expect(await send(app, h, 'person.upsert', dara({ email: 'dara.quinn@example.ie' }))).toMatchObject({ status: 'applied' })
+    expect(await send(app, h, 'person.upsert', dara({ email: 'dara.quinn@example.ie', department: 'Video' }))).toMatchObject({ status: 'applied' })
+    expect((await send(app, h, 'person.upsert', dara({ email: 'dara.quinn@example.ie', department: 'Audio' }))).reason?.code).toBe('forbidden')
+    expect((await send(app, h, 'person.contact', { id: 'dara', email: 'dara@example.ie' })).reason?.code).toBe('forbidden')
+    // Someone she adds is hers to place, and her own page is always hers.
+    expect(await send(app, h, 'person.upsert', staff('fia', 'Fia Doyle', 'fia@example.ie', { kind: 'freelancer', department: 'Audio' }))).toMatchObject({ status: 'applied' })
+    expect(await send(app, h, 'person.contact', { id: 'aine', phone: '+353861234567' })).toMatchObject({ status: 'applied' })
   })
 
   it("sends a head of department their own department's links, and rates only once a director lets them", async () => {

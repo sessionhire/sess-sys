@@ -409,3 +409,35 @@ test('kit more than a month overdue folds away under Long overdue, and is settle
   await expect(page.locator('.job-row', { hasText: fair })).toHaveCount(0)
   await expect(page.locator('.job-row', { hasText: show })).toHaveCount(0)
 })
+
+test("a head of department reads whose the client's answer is, in place of a tick (ADR 0361)", async ({ browser, request }) => {
+  const id = Date.now().toString(36)
+  const job = `Quay Street Launch ${id}`
+  await push(request, id, [
+    ['project.create', { id: `q-${id}`, name: job, clientId: null, venueId: null, status: 'quoted', notes: '' }],
+    ['phase.add', { id: `qp-${id}`, projectId: `q-${id}`, name: 'Show', start: '2030-07-04', end: '2030-07-04', venueId: null, notes: '' }],
+  ])
+  const page = await (await browser.newContext({ viewport: phoneSize })).newPage()
+  // The demo copy's persona, answered for here as a demo copy would: this server has no passcode.
+  await page.route('**/api/me', (route) => route.fulfill({ json: { auth: 'passcode', role: 'head' } }))
+  await page.route('**/api/auth/preview', (route) => route.fulfill({ json: { role: 'head' } }))
+  await page.goto('/')
+  await expect(page.getByRole('heading', { name: 'See it as…' })).toBeVisible()
+  await page.getByRole('button', { name: /^Head of department/ }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Home' })).toBeVisible()
+
+  await page.goto(`/#jobs/q-${id}`)
+  const where = page.getByRole('region', { name: 'Status', exact: true })
+  await where.getByRole('button', { name: /tasks? to do in Quoting/ }).click()
+  await where.getByRole('button', { name: /^Confirmed/ }).click()
+  await expect(where.getByRole('heading', { name: 'Confirmed', exact: true })).toBeVisible()
+  // Whose it is, said where the tick would be; giving it to someone and its day are theirs to set as for any task.
+  await expect(where).toContainText('The office records the client’s answer, so there is no tick to give here.')
+  await expect(where.getByRole('button', { name: 'Mark it done' })).toHaveCount(0)
+  await expect(where.getByRole('button', { name: 'Confirm job' })).toHaveCount(0)
+  await expect(where.getByLabel('Due by')).toBeVisible()
+  if (process.env.SHOTS_DIR) await page.screenshot({ path: `${process.env.SHOTS_DIR}/confirmed-as-head.png` })
+  // Quote sent is the other of the two, and says so in its own words.
+  await where.getByRole('button', { name: /^Quote sent/ }).click()
+  await expect(where).toContainText('The office ticks this once the quote has gone to the client.')
+})

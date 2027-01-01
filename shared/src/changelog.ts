@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.439.2',
+    date: '2027-01-01',
+    title: 'Who can change what, tightened in seven places',
+    what: "On Colly's go, from the audit of 1 January. Someone who holds a role is archived only by whoever could change how they sign in: a director by a director, the office, a head or the warehouse by the office or a director. A freelancer's email, which is how they get in to their own page, is changed by the office, a director or the head of their own department, and they are asked to sign in again when it changes. A head of department moves people within their own department; someone in another, or in none, is moved by the office. Where you can't change one of these the box is fixed, with the reason under it; and the two folds at the foot of that form now open with their heading above their fields, so they read properly on a phone. History and Notifications now say of a to-do task or someone's hours on site only what you are sent of them elsewhere: anyone else reads that a task changed, without its words. The app takes changes only from its own pages. Claude reads one photo at a time for each person and 60 for one person in a day, and reading kit (photos of new products, look-ups and prices) stops at four fifths of the month's limit, so the office's email and the morning list are the last to stop; Admin › Claude says where that is. An application to join that is sent again is flagged when payment details were added or taken off, not only when they were swapped, and the card says when the mobile changed too. And on a job, the ticks on Quote sent and Confirmed are the office's and directors': anyone else who opens those tasks reads that the office records the client's answer.",
+    prs: [730],
+    adrs: [356, 357, 358, 359, 360, 361],
+  },
+  {
     version: '1.439.1',
     date: '2027-01-01',
     title: 'Seven fixes from the audit of 1 January',

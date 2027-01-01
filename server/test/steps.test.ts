@@ -68,6 +68,34 @@ describe("a job's steps", () => {
 
   })
 
+  it("keep the tick on the quote gone out and on the client's answer to those who can change jobs (ADR 0361)", async () => {
+    const { colly, aoife } = await office()
+    await colly.send('person.role', { id: 'colly', role: 'director' })
+    await colly.send('person.upsert', { id: 'aoife', name: 'Aoife Byrne', kind: 'staff', email: 'aoife@sessionhire.com', ...PERSON, department: 'Audio' })
+    expect(await colly.send('person.role', { id: 'aoife', role: 'head' })).toMatchObject({ status: 'applied' })
+    await colly.send('project.create', { id: 'j2', name: 'Dodder Workshop', clientId: null, venueId: null, status: 'quoted', notes: '' })
+    await colly.send('phase.add', { id: 'day', projectId: 'j2', name: 'Show', start: '2026-10-09', end: '2026-10-09', venueId: null, notes: '' })
+
+    // A head is given either, and sets its day, as any task; the tick isn't theirs, on or off.
+    expect(await aoife.send('jobStep.set', { projectId: 'j2', step: 'confirmed', ownerId: 'aoife', dueOn: '2026-10-01' })).toMatchObject({ status: 'applied' })
+    for (const [step, label] of [
+      ['confirmed', 'Confirmed'],
+      ['quote', 'Quote sent'],
+    ] as const)
+      expect(await aoife.send('jobStep.set', { projectId: 'j2', step, done: true })).toMatchObject({
+        status: 'rejected',
+        reason: { code: 'forbidden', message: `Only the office and directors can tick ${label}, or take its tick off: it says where the job stands with its client. Your role is Head of department.` },
+      })
+    expect(await aoife.record<StepRecord>('jobStep', 'j2.confirmed')).toMatchObject({ ownerId: 'aoife', doneAt: null })
+    expect(await aoife.send('jobStep.set', { projectId: 'j2', step: 'crew', done: true })).toMatchObject({ status: 'applied' })
+
+    expect(await colly.send('jobStep.set', { projectId: 'j2', step: 'quote', done: true })).toMatchObject({ status: 'applied' })
+    expect(await aoife.send('jobStep.set', { projectId: 'j2', step: 'quote', done: false })).toMatchObject({ status: 'rejected', reason: { code: 'forbidden' } })
+    // Sent with the tick as it stands, by a device that sends everything it shows, it changes nothing and is taken.
+    expect(await aoife.send('jobStep.set', { projectId: 'j2', step: 'quote', done: true, dueOn: '2026-10-02' })).toMatchObject({ status: 'applied' })
+    expect(await colly.record<StepRecord>('jobStep', 'j2.quote')).toMatchObject({ dueOn: '2026-10-02', doneBy: 'colly' })
+  })
+
   it("stop with the job: nothing new on a cancelled job or an errand, though a name or a tick can still come off", async () => {
     const { colly } = await office()
     await colly.send('jobStep.set', { projectId: 'j1', step: 'kit', ownerId: 'aoife' })

@@ -1,4 +1,4 @@
-import { hasEmail, holdsARole, mayChangeWhoSignsIn, mergedPerson, ownAddressRefusal, staffAddressRefusal, signInAbility, mergeRefusal, nameParts, offerKept, ROLE_LABELS, voteId, whoSignsInRefusal, siteTimeId, withMainEmail, type CommandArgs, type Offer, type Person } from '@sh/shared'
+import { combineNotYours, emailNotYours, hasEmail, holdsARole, mayChangeWhoSignsIn, mergedPerson, ownAddressRefusal, staffAddressRefusal, signInAbility, mergeRefusal, nameParts, offerKept, ROLE_LABELS, voteId, whoSignsInRefusal, siteTimeId, withMainEmail, type CommandArgs, type Offer, type Person } from '@sh/shared'
 import { dayEntity, readDaysById } from '../calendar/store.ts'
 import { as, movePlaces, type Place } from '../combine.ts'
 import { getConsumableUse } from '../consumables/store.ts'
@@ -103,6 +103,10 @@ export const mergeHandlers = {
         code: 'forbidden',
         message: `${holder.name} signs in as ${ROLE_LABELS[holder.role!]}, so only ${signInAbility(holder.role) === 'company' ? 'directors' : 'the office and directors'} can combine them with someone.${ctx.role ? ` Your role is ${ROLE_LABELS[ctx.role]}.` : ''}`,
       })
+    // Combining gives one person the other's addresses, and a freelancer's get them in to their own page (ADR 0312), so each
+    // freelancer among them is one whose link the sender is sent (ADR 0356).
+    const outside = ctx.readsLinkOf && all.find((p) => p.kind === 'freelancer' && !ctx.readsLinkOf!(p))
+    if (outside) throw new Refused({ code: 'forbidden', message: combineNotYours(outside.name) })
     // A staff person given someone else's addresses signs in with them too (ADR 0226), so that's the office's and directors'.
     const gains = from.some((p) => !!p.email?.trim() || (p.otherEmails ?? []).length > 0)
     if (into.kind === 'staff' && gains && !mayChangeWhoSignsIn(ctx.role)) throw new Refused({ code: 'forbidden', message: staffAddressRefusal(into.name, ctx.role ?? undefined) })
@@ -210,6 +214,8 @@ export const mergeHandlers = {
     const next = withMainEmail(person, a.email)
     if (!next) throw new Refused({ code: 'conflict', message: `${person.name} isn't found by that address any more. Look at their page again.` })
     if (holdsARole(person) && !mayChangeWhoSignsIn(ctx.role, person.role)) throw new Refused({ code: 'forbidden', message: whoSignsInRefusal(person.name, person.role!, ctx.role) })
+    // Which address a freelancer's mail goes to is changed by whoever could change the addresses (ADR 0356).
+    if (person.kind === 'freelancer' && ctx.readsLinkOf && !ctx.readsLinkOf(person)) throw new Refused({ code: 'forbidden', message: emailNotYours(person.name) })
     await tx.query('UPDATE people SET email = $2, other_emails = $3 WHERE id = $1', [person.id, next.email, JSON.stringify(next.otherEmails)])
     await emit(ctx, 'person', person.id, await getPerson(tx, person.id))
   },

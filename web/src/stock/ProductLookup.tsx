@@ -77,7 +77,7 @@ export function ProductLookup({ m, view, mayChange, onStay, onClose }: { m: Mode
           {status.state === 'offline' && <p className="hint wide">Needs signal to ask Claude.</p>}
           {ok?.ok && (
             <p className="hint wide">
-              About {dollars(FINISH_LOOKUP_ABOUT_CENTS)} of Claude’s monthly limit ({dollars(ok.leftCents)} left this month).
+              About {dollars(FINISH_LOOKUP_ABOUT_CENTS)} of Claude’s monthly limit ({dollars(ok.leftCents)} left for kit this month).
             </p>
           )}
           <div className="actions wide">

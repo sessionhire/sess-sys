@@ -66,6 +66,11 @@ const MIGRATIONS: string[] = [
   ALTER TABLE applications ADD COLUMN IF NOT EXISTS first_applied_at timestamptz;
   ALTER TABLE applications ADD COLUMN IF NOT EXISTS payment_changed boolean NOT NULL DEFAULT false;
   `,
+  // Whether a later one came with another mobile than the one it replaced (ADR 0360), said on the card beside changed
+  // payment details: the number on it may then not be the one to ring.
+  `
+  ALTER TABLE applications ADD COLUMN IF NOT EXISTS phone_changed boolean NOT NULL DEFAULT false;
+  `,
 ]
 
 export const APPLICATIONS: Module = { versionTable: 'applications_schema_version', migrations: MIGRATIONS }

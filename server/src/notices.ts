@@ -33,10 +33,10 @@ import type { FastifyInstance, FastifyRequest } from 'fastify'
 import { HAS_EMAIL } from './crew/store.ts'
 import type { Db, Queryable } from './db.ts'
 import { jobHasMoved } from './finance/quoted.ts'
-import { SELECT, toEntries, type DocumentsRead, type Row } from './history.ts'
+import { SELECT, toEntries, type DocumentsRead, type HistoryReads, type Row } from './history.ts'
 import { PAYMENT_DETAILS_ACTION, QUOTE_CHANGES_ACTION, QUOTE_ONLINE_ACTION, REPORT_SENT_ACTION } from './history-words.ts'
 import { usesTimesheets } from './office/store.ts'
-import { readingOf } from './reading.ts'
+import { historyReads, readingOf } from './reading.ts'
 
 /**
  * Notifications (ADR 0058): the changes other people made, lately, to what
@@ -115,7 +115,7 @@ interface Hit {
 }
 
 /** The changes, newest first, that others made to what's this reader's own. */
-export async function readNotices(q: Queryable, reader: NoticeReader, rates = true, notes = true, timesheets = true, docs: DocumentsRead = true, money = true): Promise<Notice[]> {
+export async function readNotices(q: Queryable, reader: NoticeReader, rates = true, notes = true, timesheets = true, docs: DocumentsRead = true, money = true, reads?: HistoryReads): Promise<Notice[]> {
   const user = reader.userId ?? null
   const person = reader.personId ?? null
   // What they did themselves, wherever they did it.
@@ -198,7 +198,7 @@ export async function readNotices(q: Queryable, reader: NoticeReader, rates = tr
   if (hits.length === 0) return []
   const { rows } = await q.query<Row>(`${SELECT} WHERE m.id = ANY($1::text[]) ORDER BY m.received_at DESC, m.id DESC`, [hits.map((h) => h.id)])
   const byId = new Map(hits.map((h) => [h.id, h]))
-  const entries = await toEntries(q, rows, rates, notes, docs)
+  const entries = await toEntries(q, rows, rates, notes, docs, reads)
   // What others did to the reader's own offers, said to them first, with the history's words under it (finding 17).
   const toThem = person ? await offerNewsFor(q, hits.map((h) => h.id), person) : new Map<string, string>()
   return entries.map((e) => {
@@ -675,7 +675,7 @@ export function registerNoticeRoutes(app: FastifyInstance, { db }: { db: Db }) {
     const reading = await readingOf(db.reads, req.role, req.reader ?? {})
     const timesheets = await usesTimesheets(db.reads)
     const [notices, upTo] = await Promise.all([
-      readNotices(db.reads, reader, readsEveryRate(reading), (reading.details ?? 'all') === 'all', timesheets, documentsRead(reading), roleSeesMoney(req.role)),
+      readNotices(db.reads, reader, readsEveryRate(reading), (reading.details ?? 'all') === 'all', timesheets, documentsRead(reading), roleSeesMoney(req.role), historyReads(reading)),
       readUpTo(db.reads, reader),
     ])
     // What has stopped working, to directors (audit of 22 December 2026, finding 35), newest first with the rest.

@@ -71,6 +71,11 @@ export interface Ctx {
    * agreeing one, or deciding a timesheet, is turned down; absent otherwise.
    */
   seesRates?: boolean
+  /**
+   * Whether the sender is sent this person's private link (ADR 0046); absent when they're sent everyone's. What gets someone
+   * in as that person, or decides who is sent their link, is changed only by a sender who is (ADR 0356).
+   */
+  readsLinkOf?: (person: { id: string; department?: string | null }) => boolean
 }
 
 /**

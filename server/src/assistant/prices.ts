@@ -78,12 +78,11 @@ export function registerPriceCheckRoutes(app: FastifyInstance, { assistant }: { 
   // Whether prices can be checked now, and what's left of the month's limit, for the estimate before it starts.
   app.get('/api/assistant/price', { config: { needs: 'stock' } }, async (_req, reply): Promise<PriceCheckStatus> => {
     reply.header('cache-control', 'no-store')
-    const no = await assistant.refusal()
-    const s = await assistant.status()
+    const no = await assistant.refusal('kit')
     return {
       ok: !no,
       ...(no ? { why: no.error } : {}),
-      leftCents: Math.max(0, s.limitCents - s.spentCents),
+      leftCents: await assistant.leftForKit(),
     }
   })
 
@@ -91,7 +90,7 @@ export function registerPriceCheckRoutes(app: FastifyInstance, { assistant }: { 
     reply.header('cache-control', 'no-store')
     const body = priceCheckAsk.safeParse(req.body)
     if (!body.success) return reply.code(400).send({ error: body.error.issues[0]?.message ?? 'Which product?' })
-    const no = await assistant.refusal()
+    const no = await assistant.refusal('kit')
     if (no) return reply.code(no.code).send({ error: no.error })
     try {
       const got = await checkPrice(assistant, body.data.modelId)

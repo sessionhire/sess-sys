@@ -88,7 +88,8 @@ export function registerPushRoutes(app: FastifyInstance, { db, push, web, dayCar
    */
   app.post<{ Body: { key?: unknown; token?: unknown } | null }>(
     '/api/push/card',
-    { config: { public: true, rateLimit: SIGN_IN_LIMIT }, bodyLimit: 4096 },
+    // The phone itself, with no page open, let in by the card's key (ADR 0358).
+    { config: { public: true, rateLimit: SIGN_IN_LIMIT, anySite: true }, bodyLimit: 4096 },
     async (req, reply) => {
       const { key, token } = req.body ?? {}
       if (typeof key !== 'string' || !/^[\w-]{20,64}$/.test(key) || typeof token !== 'string' || !/^[0-9a-f]{32,400}$/i.test(token))

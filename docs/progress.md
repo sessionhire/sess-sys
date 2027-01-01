@@ -3,6 +3,35 @@
 Newest first. Each entry says what changed, what was checked, and what is
 waiting on someone.
 
+## 1 January 2027: who can change what, tightened in seven places
+
+On Colly's go, the next set from the audit of 1 January. Each is a rule written down and held to in one place, on the server and on
+the device.
+
+- **Who changes what gets someone in** ([ADR 0356](adr/0356-who-changes-what-gets-someone-in.md)): someone who holds a role is
+  archived by whoever could change how they sign in; a freelancer's email and anyone's department are changed by a role that is
+  sent their link; combining two people needs both to be yours to read; a freelancer whose email changes signs in again. The form
+  fixes what you can't change and says who can, and its two folds stack (heading, then fields) so the reason can be read on a phone.
+- **History follows the reading rules** ([ADR 0357](adr/0357-history-follows-the-reading-rules.md)): a to-do task or someone's hours
+  on site are said in History and Notifications as far as the reader is sent them elsewhere.
+- **A change comes from the app's own pages** ([ADR 0358](adr/0358-a-change-comes-from-the-apps-own-pages.md)): one rule for every
+  route that changes something and for the live lines; the systems let in by their own key are marked as such.
+- **Photos are paced, and part of Claude's month is kept for the office**
+  ([ADR 0359](adr/0359-photos-paced-and-a-share-of-claudes-month-kept-back.md)): one read at a time and 60 a day for each person,
+  kit stops at four fifths of the month, a link sends 120 forms in ten minutes, and photos waiting are counted by size.
+- **An application sent again says every change to its payment details**
+  ([ADR 0360](adr/0360-an-application-sent-again-says-every-change-to-its-payment-details.md)): added and taken off as well as
+  swapped, and whether the mobile changed with them.
+- **Quote sent and Confirmed are ticked by those who can change jobs**
+  ([ADR 0361](adr/0361-the-client-tasks-are-ticked-by-those-who-change-jobs.md)): anyone else reads whose the task is in place of
+  the tick.
+
+Checked: the typecheck; the shared tests for roles and reading; the server's tests for roles, combining people, signing in with a
+code, tasks, hours on site, adding products, Claude, look-ups, prices, the mailbox, applications and a job's tasks, with every
+route another system calls; and in a browser, the person form as a head of department and a job's Confirmed task as a head.
+**Waiting on:** Colly, to say whether 60 photos a day for one person and a fifth of Claude's month kept for the office suit the
+stock take; both are one number each.
+
 ## 1 January 2027: seven fixes from the audit of 1 January
 
 On Colly's go ("begin one doing the fixes from the audit"): the six the audit put first and one more.

@@ -22,7 +22,9 @@ import {
   type View,
   fullName,
   nameParts,
+  departmentNotYours,
   emailInUseRefusal,
+  emailNotYours,
   emailTakenBy,
   holdsARole,
   staffAddressRefusal,
@@ -224,6 +226,10 @@ export function PersonForm({
   // Every staff address signs in to the app, a Gmail too (ADR 0226), so a staff person's email and type are the office's and
   // directors' as well: fixed here for anyone else, as the server would refuse them.
   const staffFixed = !whoFixed && initial?.kind === 'staff' && !access.can('settings')
+  // A freelancer's email gets them in to their own page, and a department decides whose head is sent their link, so for someone
+  // whose link this device isn't sent both stay as they are (ADR 0356): shown and fixed, as the server would refuse them.
+  const outside = !!initial?.linkHidden
+  const emailFixed = outside && initial!.kind === 'freelancer'
   const people = useView().crew.people
   // A rate this device isn't sent (ADR 0046) isn't in the form, and the server keeps the one it has.
   const seesRates = useSeesRates() && !initial?.rateHidden
@@ -388,7 +394,7 @@ export function PersonForm({
             }
             set('email')(e)
           }}
-          readOnly={!!whoFixed || staffFixed}
+          readOnly={!!whoFixed || staffFixed || emailFixed}
           aria-invalid={badEmail || undefined}
           // Said in a line that stays, with the form's other refusals, not in the browser's bubble that goes as soon as it's read
           // (audit, 20 October 2026, finding 60a).
@@ -399,6 +405,7 @@ export function PersonForm({
           }}
         />
       </label>
+      {emailFixed && <p className="hint wide">{emailNotYours(initial!.name)}</p>}
       <SkillsField
         className="wide"
         value={f.skills}
@@ -501,7 +508,7 @@ export function PersonForm({
         <summary>More: department, certificates</summary>
         <div className="more-grid">
           <label>
-            Department <input list={listId} value={f.department} onChange={set('department')} placeholder="Audio, LX…" maxLength={60} />
+            Department <input list={listId} value={f.department} onChange={set('department')} placeholder="Audio, LX…" maxLength={60} readOnly={outside} />
             <datalist id={listId}>
               {CREW_DEPARTMENTS.map((d) => (
                 <option key={d} value={d} />
@@ -511,6 +518,7 @@ export function PersonForm({
           <label>
             Known as <input value={f.knownAs} onChange={set('knownAs')} placeholder="The name they go by" maxLength={100} />
           </label>
+          {outside && <p className="hint wide">{departmentNotYours(initial!.name)}</p>}
           {/* What is left of the level since grades on skills took its place (ADR 0234): vetted or not. Unticking keeps the level they had. */}
           <label className="wide tick">
             <input

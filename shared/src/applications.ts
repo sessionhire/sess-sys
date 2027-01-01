@@ -71,6 +71,8 @@ export interface Application {
   firstAppliedAt?: string
   /** One sent again whose payment details aren't the ones it replaced: the office rings before paying. Never what changed. */
   paymentChanged?: boolean
+  /** One sent again with another mobile than the one it replaced (ADR 0360): said with changed payment details, as the number here may not be theirs. */
+  phoneChanged?: boolean
   /** Set by the server for a reader who doesn't read this rate (ADR 0046): rate and trading left out. Never stored. */
   rateHidden?: boolean
 }

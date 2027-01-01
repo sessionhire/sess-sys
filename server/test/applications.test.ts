@@ -197,6 +197,29 @@ describe('applying to join the crew (ADR 0190)', () => {
     expect(await sean.send('application.drop', { id: 'anything' })).toMatchObject({ status: 'rejected', reason: { code: 'forbidden' } })
   })
 
+  it('says when one sent again adds payment details, or takes them off, and when its mobile changed (ADR 0360)', async () => {
+    const { colly, apply, waiting } = await setUp({ paymentKey: 'a test key' })
+    await colly.send('applications.use', { on: true })
+    const PAY = { ppsn: '1234567 fa', vatNumber: '', accountName: 'Aoife Ní Bhriain', iban: 'IE29 AIBK 9311 5212 3456 78', bic: 'aibkie2d' }
+    // None is a value like any other: details added to an application that had none are said, and taken off one that
+    // had some; and the card is told when the mobile isn't the one it had, as that is the number to ring.
+    const NONE = { email: 'cian@example.com', firstName: 'Cian', lastName: 'Byrne' }
+    await apply({ ...FILLED, ...NONE })
+    const cian = (await waiting()).find((w) => w.email === 'cian@example.com')!
+    await apply({ ...FILLED, ...NONE })
+    expect(await colly.record('application', cian.id)).not.toHaveProperty('paymentChanged')
+    await apply({ ...FILLED, ...NONE, ...PAY, phone: '085 555 0199' })
+    expect(await colly.record('application', cian.id)).toMatchObject({ paymentChanged: true, phoneChanged: true, paymentGiven: true })
+    const NIAMH = { email: 'niamh@example.com', firstName: 'Niamh', lastName: 'Daly' }
+    await apply({ ...FILLED, ...NIAMH, ...PAY })
+    const niamh = (await waiting()).find((w) => w.email === 'niamh@example.com')!
+    await apply({ ...FILLED, ...NIAMH })
+    const off = await colly.record('application', niamh.id)
+    expect(off).toMatchObject({ paymentChanged: true })
+    expect(off).not.toHaveProperty('phoneChanged')
+    expect(off).not.toHaveProperty('paymentGiven')
+  })
+
   it('asks for payment details only while they can be locked, keeps them locked and out of the feed, and moves them to the person taken on (ADR 0193)', async () => {
     const without = await setUp()
     await without.colly.send('applications.use', { on: true })
@@ -240,6 +263,7 @@ describe('applying to join the crew (ADR 0190)', () => {
     expect(await colly.record('application', a!.id)).toMatchObject({ paymentChanged: true })
     expect(await feed()).not.toMatch(/1234567 ?fa|aibk|bofi|93115212|90001712/i)
     await apply({ ...FILLED, ...PAY })
+    expect(await colly.record('application', a!.id)).not.toHaveProperty('phoneChanged')
 
     await colly.send('application.take', { id: a!.id, personId: 'aoife' })
     const ask = (full = false) => app.inject({ url: `/api/people/aoife/payment${full ? '?full=1' : ''}`, cookies: colly.cookies })

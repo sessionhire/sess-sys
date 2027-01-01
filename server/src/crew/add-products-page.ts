@@ -36,6 +36,8 @@ export interface AddCheck {
   reading?: ProductReading
   /** Why it couldn't be read, when it couldn't. */
   unread?: string
+  /** Trying again may get it read: not so once the day's reads are used (ADR 0359). */
+  again?: boolean
   alike: { id: string; name: string; what: string }[]
   categories: readonly string[]
   office?: OfficeDetails | null
@@ -296,7 +298,7 @@ export function renderAddCheck(d: AddCheck): string {
   ${officeBlock(d.office)}
   <a class="back" href="${h(d.base)}/add">‹ Another item</a>
   ${d.flash ? `<div${landing(refusal)}>${flash(d.flash)}</div>` : ''}
-  ${d.unread ? `<p class="flash bad" role="alert">${h(d.unread)} Fill it in yourself, or go back and try again.</p>` : ''}
+  ${d.unread ? `<p class="flash bad" role="alert">${h(d.unread)} ${d.again === false ? 'Fill it in yourself.' : 'Fill it in yourself, or go back and try again.'}</p>` : ''}
   ${
     r
       ? `<section class="by-claude"><p><b>Suggested by Claude.</b> ${h(sure)} ${h(r.said)}${r.photoToTake ? ` A photo of ${h(r.photoToTake)} would help.` : ''}</p>${

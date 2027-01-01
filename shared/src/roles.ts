@@ -384,7 +384,7 @@ export const roleMayRun = (role: Role, name: CommandName) => {
 }
 
 /** "the office and directors", the roles that can, in the order of the list. */
-function whoCan(ability: Ability): string {
+export function whoCan(ability: Ability): string {
   const names = ROLES.filter((r) => roleCan(r, ability)).map((r) => (r === 'director' ? 'directors' : r === 'crew' ? 'staff crew' : r === 'office' ? 'the office' : r === 'head' ? 'heads of department' : r === 'warehouse' ? 'warehouse staff' : 'freelancers'))
   // Directors last: "the office and directors".
   const ordered = [...names.filter((n) => n !== 'directors'), ...names.filter((n) => n === 'directors')]
@@ -482,6 +482,19 @@ export const mayChangeWhoSignsIn = (role: Role | null | undefined, held?: Role |
 /** Why someone can't change the email or kind of a person who holds a role. */
 export function whoSignsInRefusal(name: string, held: Role, role?: Role): string {
   return `Only ${whoCan(signInAbility(held))} can change ${name}'s email or type: it's how they sign in as ${ROLE_LABELS[held]}.${role ? ` Your role is ${ROLE_LABELS[role]}.` : ''}`
+}
+
+/**
+ * Who may archive someone: a member of staff who holds a role leaves by the hands that could change how they sign in, a
+ * director by a director and anyone else above staff crew by the office or a director (ADR 0356). Archiving ends their
+ * sessions and deletes their payment details, so it's no smaller a step than moving their account. Everyone else, by anyone
+ * who changes crew.
+ */
+export const mayArchive = (role: Role | null | undefined, p: Pick<RolePerson, 'kind' | 'role'>) => p.kind !== 'staff' || !holdsARole(p) || mayChangeWhoSignsIn(role, p.role)
+
+/** Why someone can't archive a person who holds a role. */
+export function archiveRefusal(name: string, held: Role, role?: Role): string {
+  return `Only ${whoCan(signInAbility(held))} can archive ${name}, who signs in as ${ROLE_LABELS[held]}.${role ? ` Your role is ${ROLE_LABELS[role]}.` : ''}`
 }
 
 /**

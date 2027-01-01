@@ -106,7 +106,8 @@ export function registerPrinterRoutes(app: FastifyInstance, { db, log, findCa = 
     if (!secretMatches(basicPassword(req.headers.authorization) ?? '', row.secretHash))
       return reply.code(401).header('www-authenticate', 'Basic realm="Session Hire label printer"').send({ error: 'The printer needs its password.' })
   }
-  app.get(WEBLINK_PATH, { websocket: true, preValidation: letIn, config: { public: true, rateLimit: WEBLINK_LIMIT } }, (socket) => hub.take(socket))
+  // A printer, let in by its own password: whatever it says of where it is, it isn't a page (ADR 0358).
+  app.get(WEBLINK_PATH, { websocket: true, preValidation: letIn, config: { public: true, rateLimit: WEBLINK_LIMIT, anySite: true } }, (socket) => hub.take(socket))
 
   app.get('/api/printer', async (req): Promise<PrinterState> => state(req))
 

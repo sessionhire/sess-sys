@@ -1,5 +1,5 @@
 import type { CommandName } from './commands.ts'
-import { DEFAULT_LEVEL } from './crew-departments.ts'
+import { DEFAULT_LEVEL, tidyDepartment } from './crew-departments.ts'
 import { sameDepartment, type CrewCall, type Offer, type Person } from './crew.ts'
 import type { Document } from './documents.ts'
 import type { Application } from './applications.ts'
@@ -332,6 +332,29 @@ export function readsLinkOf(r: Reading, person: { id: string; department?: strin
 /** Why a role can't make a new link for someone whose link it isn't sent, and who can. */
 export const LINKS_REFUSAL =
   "Only the office and directors see every freelancer's private link, and a head of department those of people in their own department, so a new link for this person is theirs to make and send."
+
+/**
+ * What a reader who isn't sent someone's link leaves as it is (ADR 0356), and why, or nothing for a change that's theirs to
+ * make. A freelancer's email gets them in to their own page, by a code sent to it (ADR 0312), as their link does; and anyone's
+ * department decides which head is sent their link and their rate (ADR 0046, 0062). So both are changed by a role that is
+ * sent that person's link already: the office and directors for anyone, a head for their own department's people.
+ */
+export function linkReadersOnly(was: Pick<Person, 'name' | 'kind' | 'email' | 'department'>, next: { email?: string | null; department?: string | null }): string | undefined {
+  const key = (s: string | null | undefined) => (s ?? '').trim().toLowerCase()
+  if (was.kind === 'freelancer' && next.email !== undefined && key(was.email) !== key(next.email)) return emailNotYours(was.name)
+  if (next.department !== undefined && key(tidyDepartment(next.department ?? '')) !== key(tidyDepartment(was.department ?? ''))) return departmentNotYours(was.name)
+  return undefined
+}
+
+/** Why a role can't change the email of a freelancer whose link it isn't sent, and who can. */
+export const emailNotYours = (name: string) => `Only the office, directors and the head of their own department can change ${name}'s email: it's how a freelancer gets in to their own page.`
+
+/** Why a head can't change the department of someone outside their own, and who can. */
+export const departmentNotYours = (name: string) =>
+  `Only the office and directors can change the department of someone outside your own, such as ${name}: a head of department is sent the links and rates of their own people.`
+
+/** Why a head can't combine a freelancer outside their department with someone, and who can. */
+export const combineNotYours = (name: string) => `Only the office and directors can combine ${name} with someone: they aren't in your department, and combining gives one person the other's email.`
 
 /** Why a role that doesn't read rates can't set one, and who can. */
 export const RATES_REFUSAL_DEPARTMENT =

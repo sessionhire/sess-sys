@@ -40,6 +40,15 @@ export interface AssistantStatus {
   uses: number
 }
 
+/**
+ * The part of the month's limit that reading kit may use (ADR 0359): photos of new products, looking products up and
+ * checking prices, which anyone who works with stock can ask for. The rest is kept for the office's email and the
+ * morning list, so they are the last to stop.
+ */
+export const KIT_SHARE = 0.8
+export const kitLimitCents = (limitCents: number) => Math.floor(limitCents * KIT_SHARE)
+export const KIT_LIMIT_USED = 'Claude has read as much kit as this month allows, so photos, look-ups and prices wait until the 1st. The rest of the month is kept for the office’s email.'
+
 /** Why Claude can't be asked now, in the office's words; null when it can. */
 export function assistantBlocked(s: AssistantStatus | undefined): string | null {
   if (!s) return 'Claude needs signal.'
