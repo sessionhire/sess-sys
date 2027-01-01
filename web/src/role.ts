@@ -69,7 +69,7 @@ client.guard = (name, args) => {
   const { role, personId } = accessOf(currentAuth(), view, previewKey())
   if (role && !roleCan(role, COMMAND_NEEDS[name])) return refusalFor(role, COMMAND_NEEDS[name])
   // Staff crew and the warehouse change only the tasks that are theirs (ADR 0073), but for the tick on the two a pick list
-  // closes, which is the warehouse's to give (ADR 0354); the server says the same.
+  // closes, which is the warehouse's to give (ADR 0355); the server says the same.
   if (ownWorkOnly(role) && name === 'jobStep.set') {
     const a = args as CommandArgs<'jobStep.set'>
     const step = view.steps.of(a.projectId)?.steps.find((s) => s.key === a.step)

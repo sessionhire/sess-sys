@@ -4,7 +4,7 @@ import { expect, test, type APIRequestContext, type Page } from './test.js'
  * Saying the van's loaded (ADR 0300): a job going out tomorrow needs 12 cables and 4 stands, and 12 cables and one stand are
  * counted out. Going out names the three stands not counted, and one press says the van's loaded without them, with a name and
  * the day; the job's Picked and loaded task is done by it. Reopened, it's a load still being picked again. The press is
- * the warehouse's on any job (ADR 0354), and staff crew's only on a job whose task is theirs. To take the screens, run
+ * the warehouse's on any job (ADR 0355), and staff crew's only on a job whose task is theirs. To take the screens, run
  * with SHOTS=<folder>.
  */
 
@@ -79,7 +79,7 @@ async function as(page: Page, role: 'crew' | 'warehouse', button: RegExp) {
 }
 
 test("the warehouse says the van's loaded on a job whose tasks are nobody's, and staff crew aren't offered a press that isn't theirs", async ({ browser, request }) => {
-  // Proves (ADR 0354): the one who counted the kit out closes the load on the phone they counted with, whoever the job's tasks
+  // Proves (ADR 0355): the one who counted the kit out closes the load on the phone they counted with, whoever the job's tasks
   // are down to, and the press is shown only to someone it will work for.
   const id = `w${Date.now().toString(36)}`
   const [job, cable] = [`Quay Stage ${id}`, `XLR 5 m ${id}`]

@@ -3,7 +3,7 @@ import { addArgsOf, blankDraft } from '../src/new-products.ts'
 import { numberTyped } from '../src/typed-number.ts'
 
 /**
- * A number that isn't money, as typed (ADR 0353): a comma with three digits after it splits thousands, as the app writes
+ * A number that isn't money, as typed (ADR 0354): a comma with three digits after it splits thousands, as the app writes
  * them and as a price box reads them; any other comma is a decimal point (audit, 1 January 2027, finding 4).
  */
 describe('a number as typed', () => {

@@ -1,14 +1,14 @@
 import { expect, test } from './test.js'
 
 /**
- * A number typed with a comma the way the app writes thousands (ADR 0353): on a quote line, "1,000" in how many is a
+ * A number typed with a comma the way the app writes thousands (ADR 0354): on a quote line, "1,000" in how many is a
  * thousand, as "1,000" in the price box beside it always was, and "1,5" in days is still one and a half. Uses the
  * made-up data (ADR 0019), so it starts fresh before and after: the other tests share this server.
  */
 
 const fresh = { data: { confirm: 'delete everything' } }
 
-test('a thousand typed with its comma on a quote line is a thousand, as it is in the price box (ADR 0353)', async ({ browser, request }) => {
+test('a thousand typed with its comma on a quote line is a thousand, as it is in the price box (ADR 0354)', async ({ browser, request }) => {
   expect((await request.post('/api/data/start-fresh', fresh)).ok()).toBe(true)
   expect((await request.post('/api/data/made-up')).ok()).toBe(true)
   const office = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage()

@@ -214,7 +214,7 @@ describe('roles', () => {
     expect((await send(app, s, 'jobStep.set', { projectId: 'j1', step: 'deprep', done: false })).reason?.message).toMatch(/^Only the office, heads of department, warehouse staff, staff crew and directors can tick off and give out a job's steps\./)
   })
 
-  it("let the warehouse say the van's loaded and finish a check back on any job, and nothing more of tasks that aren't theirs (ADR 0354)", async () => {
+  it("let the warehouse say the van's loaded and finish a check back on any job, and nothing more of tasks that aren't theirs (ADR 0355)", async () => {
     const { app, signIn, c } = await company()
     expect((await send(app, c, 'person.role', { id: 'sean', role: 'warehouse' })).status).toBe('applied')
     const s = { sh_session: await signIn(sean) }

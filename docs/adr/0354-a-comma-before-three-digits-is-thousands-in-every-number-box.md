@@ -1,4 +1,4 @@
-# ADR 0353: A comma before three digits is thousands in every number box
+# ADR 0354: A comma before three digits is thousands in every number box
 
 - **Status:** accepted
 - **Date:** 1 January 2027

@@ -83,7 +83,7 @@ export const stepHandlers: { 'jobStep.set': Handler<'jobStep.set'>; 'jobRank.set
     // Who is doing it: the signed-in person; with sign-in off, whoever the device says, if they're in the app.
     const me = ctx.user ? await personByEmail(ctx.tx, ctx.user.email) : undefined
     // Held to their own tasks (ADR 0073), but for the tick on the two a pick list closes, which is the warehouse's to give
-    // whoever the task is down to (ADR 0354): the tick alone, never who it is down to or its day.
+    // whoever the task is down to (ADR 0355): the tick alone, never who it is down to or its day.
     const mine = !!me && was?.ownerId === me.id
     const tickOnly = a.ownerId === undefined && a.dueOn === undefined
     if (ownWorkOnly(ctx.role) && !mine && !(tickOnly && mayTickStep(ctx.role, a.step, false))) throw new Refused({ code: 'forbidden', message: stepNotYours(ctx.role) })

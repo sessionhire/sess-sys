@@ -91,7 +91,7 @@ for (const [colorScheme, width] of [['light', 1280], ['dark', 390]] as const)
     await expect(checks).toContainText('About 375 kg of the 400 kg it holds')
     await expect(checks.getByText('more on it than it holds')).toBeHidden()
 
-    // Over a tonne, typed with its comma as the app writes it: kept as that, so the point reads over (ADR 0353), where it
+    // Over a tonne, typed with its comma as the app writes it: kept as that, so the point reads over (ADR 0354), where it
     // was kept as a kilo and a bit and the point read as fine.
     await plan.getByRole('button', { name: 'Change Front truss' }).click()
     await plan.getByRole('form', { name: 'Change Front truss' }).getByLabel('Its weight, in kg').fill('1,200')

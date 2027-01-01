@@ -107,7 +107,7 @@ const sameScreen = (a: LineScreen | undefined, b: LineScreen | undefined) =>
       !a.backup === !b.backup &&
       (a.hz ?? USUAL_SCREEN_HZ) === (b.hz ?? USUAL_SCREEN_HZ) &&
       (a.bits ?? USUAL_SCREEN_BITS) === (b.bits ?? USUAL_SCREEN_BITS)
-/** A number typed on a quote line: how many, days, a percentage. "1,000" is a thousand, as the app writes it (ADR 0353). */
+/** A number typed on a quote line: how many, days, a percentage. "1,000" is a thousand, as the app writes it (ADR 0354). */
 export const num = (s: string) => numberTyped(s)
 
 /** The field of a typed line that stops it saving, so the error can sit by its cause (design system rule 18). */

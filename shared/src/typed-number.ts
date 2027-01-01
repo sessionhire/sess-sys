@@ -1,5 +1,5 @@
 /**
- * A number that isn't money, as people type it into a box: how many, a weight, a length, a percentage (ADR 0353). The
+ * A number that isn't money, as people type it into a box: how many, a weight, a length, a percentage (ADR 0354). The
  * app writes thousands with a comma ("from 1 to 10,000", "1,240 kg"), so a comma with three digits after it splits
  * thousands here as it does in a price (ADR 0023): "1,000" is a thousand and "12,500" twelve and a half thousand. Read
  * as a decimal point, a tonne of truss typed the way the app writes it was kept as one kilo, and a thousand of

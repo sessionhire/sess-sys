@@ -83,7 +83,7 @@ describe('roles', () => {
     expect(refusalFor('warehouse', 'crew')).toMatch(/^Only the office, heads of department and directors can .*Your role is Warehouse;/)
   })
 
-  it("lets the warehouse tick the two tasks a pick list closes on any job, and holds staff crew to their own (ADR 0354)", () => {
+  it("lets the warehouse tick the two tasks a pick list closes on any job, and holds staff crew to their own (ADR 0355)", () => {
     const may = (role: string | undefined, step: JobStep, mine = false) => mayTickStep(role, step, mine)
     // Roles off, and everyone above, tick any task.
     for (const role of [undefined, 'director', 'office', 'head']) expect(JOB_STEPS.every((s) => may(role, s)), String(role)).toBe(true)
