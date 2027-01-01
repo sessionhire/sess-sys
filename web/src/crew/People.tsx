@@ -514,11 +514,11 @@ export function PersonForm({
                 <option key={d} value={d} />
               ))}
             </datalist>
-            {outside && <small className="hint">{departmentNotYours(initial!.name)}</small>}
           </label>
           <label>
             Known as <input value={f.knownAs} onChange={set('knownAs')} placeholder="The name they go by" maxLength={100} />
           </label>
+          {outside && <p className="hint wide">{departmentNotYours(initial!.name)}</p>}
           {/* What is left of the level since grades on skills took its place (ADR 0234): vetted or not. Unticking keeps the level they had. */}
           <label className="wide tick">
             <input
