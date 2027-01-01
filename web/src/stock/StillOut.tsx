@@ -1,4 +1,4 @@
-import { dsTiming, newId, plural, type KitToCheck, type View } from '@sh/shared'
+import { dsTiming, mayTickStep, newId, plural, type KitToCheck, type View } from '@sh/shared'
 import { useState } from 'react'
 import { Confirm, Refusal, useAct } from '../act.tsx'
 import { useMe } from '../crew/Leave.tsx'
@@ -92,7 +92,7 @@ function LongOverdueRow({ view, k }: { view: View; k: KitToCheck }) {
   const out = k.out
   const tick = () => {
     const step = view.steps.of(job.id)?.steps.find((s) => s.key === 'back')
-    return step && !step.done && !step.skipped && access.can('steps')
+    return step && !step.done && !step.skipped && access.can('steps') && mayTickStep(access.role, 'back', !!access.personId && step.ownerId === access.personId)
       ? client.mutate('jobStep.set', {
           projectId: job.id,
           step: 'back',

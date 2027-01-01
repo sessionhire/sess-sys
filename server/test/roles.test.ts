@@ -207,9 +207,39 @@ describe('roles', () => {
     // Handed on, it isn't his to change any more.
     expect((await send(app, s, 'jobStep.set', { projectId: 'j1', step: 'deprep', ownerId: 'colly' })).status).toBe('applied')
     expect((await send(app, s, 'jobStep.set', { projectId: 'j1', step: 'deprep', done: false })).reason?.code).toBe('forbidden')
+    // Nor are the two a pick list closes, which nobody has given him.
+    for (const step of ['prep', 'back']) expect((await send(app, s, 'jobStep.set', { projectId: 'j1', step, done: true })).reason?.message, step).toMatch(/^Staff crew can change only a task that is theirs\./)
     // A freelancer has no steps at all.
     expect((await send(app, c, 'person.role', { id: 'sean', role: 'freelancer' })).status).toBe('applied')
     expect((await send(app, s, 'jobStep.set', { projectId: 'j1', step: 'deprep', done: false })).reason?.message).toMatch(/^Only the office, heads of department, warehouse staff, staff crew and directors can tick off and give out a job's steps\./)
+  })
+
+  it("let the warehouse say the van's loaded and finish a check back on any job, and nothing more of tasks that aren't theirs (ADR 0354)", async () => {
+    const { app, signIn, c } = await company()
+    expect((await send(app, c, 'person.role', { id: 'sean', role: 'warehouse' })).status).toBe('applied')
+    const s = { sh_session: await signIn(sean) }
+    expect((await send(app, c, 'project.create', { id: 'j1', name: 'Culture Night', clientId: null, venueId: null, status: 'confirmed', notes: '' })).status).toBe('applied')
+    // Down to nobody, as a job's tasks are until someone gives them out: the two presses that close a pick list work, with his name.
+    for (const step of ['prep', 'back']) {
+      expect(await send(app, s, 'jobStep.set', { projectId: 'j1', step, done: true }), step).toMatchObject({ status: 'applied' })
+      expect(await send(app, s, 'jobStep.set', { projectId: 'j1', step, done: false }), `reopen ${step}`).toMatchObject({ status: 'applied' })
+      expect(await send(app, s, 'jobStep.set', { projectId: 'j1', step, done: true }), step).toMatchObject({ status: 'applied' })
+    }
+    const pulled = (await app.inject({ url: '/api/sync/pull?after=0', cookies: c })).json() as { changes: { entity: string; id: string; data: { step: string; doneBy: string | null; ownerId: string | null } }[] }
+    const kept = new Map(pulled.changes.filter((x) => x.entity === 'jobStep').map((x) => [x.data.step, x.data]))
+    expect([kept.get('prep'), kept.get('back')]).toMatchObject([{ doneBy: 'sean', ownerId: null }, { doneBy: 'sean', ownerId: null }])
+    // Down to someone else, the press still works: scanning kit out and back is the warehouse's own work.
+    expect((await send(app, c, 'jobStep.set', { projectId: 'j1', step: 'back', ownerId: 'colly', done: false })).status).toBe('applied')
+    expect(await send(app, s, 'jobStep.set', { projectId: 'j1', step: 'back', done: true })).toMatchObject({ status: 'applied' })
+    // The tick alone: who a task is down to and its day stay with whoever has it and those above, and so does every other task.
+    const words = "The warehouse can say the van's loaded and finish a check back on any job, and change only a task that is theirs. Ask the office or a head of department to give it to you."
+    expect((await send(app, s, 'jobStep.set', { projectId: 'j1', step: 'back', ownerId: 'sean' })).reason?.message).toBe(words)
+    expect((await send(app, s, 'jobStep.set', { projectId: 'j1', step: 'prep', dueOn: '2027-02-01' })).reason?.message).toBe(words)
+    expect((await send(app, s, 'jobStep.set', { projectId: 'j1', step: 'prep', done: false, ownerId: null })).reason?.message).toBe(words)
+    for (const step of ['kit', 'crew', 'deprep', 'quote']) expect((await send(app, s, 'jobStep.set', { projectId: 'j1', step, done: true })).reason?.message, step).toBe(words)
+    // One given to him is his, as for staff crew.
+    expect((await send(app, c, 'jobStep.set', { projectId: 'j1', step: 'deprep', ownerId: 'sean' })).status).toBe('applied')
+    expect((await send(app, s, 'jobStep.set', { projectId: 'j1', step: 'deprep', done: true })).status).toBe('applied')
   })
 
   it('let staff answer their own offers in the app, and nobody else\'s (ADR 0111)', async () => {

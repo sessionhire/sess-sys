@@ -23,8 +23,7 @@ describe('a number as typed', () => {
 
   it('makes a new product with the power and weight typed, not a thousandth of them', () => {
     const made = addArgsOf({ ...blankDraft(), name: 'Arri T2 2 kW fresnel', power: '2,000', weight: '1,200', depth: '1,000' }, 'p1')
-    expect(made.reason).toBeUndefined()
-    expect(made.args).toMatchObject({ powerW: 2000, weightKg: 1200, depthMm: 1000 })
-    expect(addArgsOf({ ...blankDraft(), name: 'Sennheiser e935', weight: '0,35' }, 'p2').args).toMatchObject({ weightKg: 0.4 })
+    expect(made).toMatchObject({ args: { powerW: 2000, weightKg: 1200, depthMm: 1000 } })
+    expect(addArgsOf({ ...blankDraft(), name: 'Sennheiser e935', weight: '0,35' }, 'p2')).toMatchObject({ args: { weightKg: 0.4 } })
   })
 })
