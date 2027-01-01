@@ -1,6 +1,6 @@
 import type { ModelView, PanelFacts } from '@sh/shared'
 import { numberTyped } from '@sh/shared'
-import { wholeIn } from '../required.ts'
+import { wholeIn } from '../whole.ts'
 
 /**
  * An LED panel's facts as they're typed and as they're read (ADR 0207), for the two places that ask for them: the screen

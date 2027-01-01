@@ -29,7 +29,8 @@ import {
   listHeading,
 } from '@sh/shared'
 import { useEffect, useState, type FormEvent } from 'react'
-import { refuseField, wholeIn } from '../required.ts'
+import { refuseField } from '../required.ts'
+import { wholeIn } from '../whole.ts'
 import { Confirm, Refusal, useAct } from '../act.tsx'
 import { useBoxes } from '../boxes.ts'
 import { useAuth } from '../auth.ts'
