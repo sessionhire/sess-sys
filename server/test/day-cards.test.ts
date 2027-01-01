@@ -235,7 +235,7 @@ describe('a call on the phone of whoever is booked', () => {
     const link = rows[0]!.link_token
     expect((await app.inject({ method: 'POST', url: `/f/${link}/phone`, payload: { token: HERS, platform: 'ios' } })).statusCode).toBe(404)
     expect((await app.inject({ url: `/f/${link}` })).body).not.toContain('id="call-here"')
-    // From another site's page.
+    // From another site's page: refused before it reaches the page, as every change is (ADR 0358).
     expect(
       (
         await app.inject({
@@ -246,7 +246,7 @@ describe('a call on the phone of whoever is booked', () => {
           cookies,
         })
       ).statusCode,
-    ).toBe(404)
+    ).toBe(403)
     expect((await app.inject({ url: '/f/me', cookies })).body).toContain('id="call-here"')
 
     await register()
