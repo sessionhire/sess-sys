@@ -442,6 +442,8 @@ const MIGRATIONS: string[] = [
   ALTER TABLE people DROP CONSTRAINT IF EXISTS people_role_check;
   ALTER TABLE people ADD CONSTRAINT people_role_check CHECK (role IN ('director', 'office', 'head', 'warehouse', 'crew', 'freelancer'));
   `,
+  // What a combined person's row holds once their old link is stopped is made new for each, as a link is (person.newLink).
+  `UPDATE person_merges SET link_token = 'stopped:' || replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', '') WHERE link_token LIKE 'stopped:%';`,
 ]
 
 export const CREW: Module = { versionTable: 'crew_schema_version', migrations: MIGRATIONS }

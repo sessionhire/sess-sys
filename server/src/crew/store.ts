@@ -138,13 +138,16 @@ export async function getPeople(q: Queryable, ids: readonly string[]) {
   const { rows } = await q.query(`SELECT ${PERSON} FROM people WHERE id = ANY($1::text[])`, [ids])
   return sortByIds(rows.map(toPerson), ids)
 }
+/** What stands in place of a combined person's old link once a new link has been asked for: never a link, whatever follows it. */
+export const STOPPED_LINK = 'stopped:'
+
 /**
  * The person a private link belongs to: theirs, or the link of someone
  * they were combined with (ADR 0055), which opens the one person. An
- * archived person's link is gone with them.
+ * archived person's link is gone with them, and a stopped one opens nobody.
  */
 export async function personByToken(q: Queryable, token: string) {
-  if (!token || token.length < 16) return undefined
+  if (!token || token.length < 16 || token.startsWith(STOPPED_LINK)) return undefined
   const { rows } = await q.query(
     `SELECT ${PERSON} FROM people WHERE NOT archived AND (link_token = $1 OR id = (SELECT into_id FROM person_merges WHERE link_token = $1)) ORDER BY link_token = $1 DESC LIMIT 1`,
     [token]

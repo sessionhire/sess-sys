@@ -11,7 +11,7 @@ import { getPhase, getProject, namesForCall } from '../projects/store.ts'
 import { stopOwnCalendar } from './own-calendars.ts'
 import { endCrewSignIns } from './sign-in-sessions.ts'
 import { endSessionsOf } from '../auth/sessions.ts'
-import { awayFor, awayOn, getAway, getCall, getCalls, getOffer, getPerson, HAS_EMAIL, heldElsewhere, holdsFrom, offersForCall, openCallsFor, personByEmail } from './store.ts'
+import { awayFor, awayOn, getAway, getCall, getCalls, getOffer, getPerson, HAS_EMAIL, heldElsewhere, holdsFrom, offersForCall, openCallsFor, personByEmail, STOPPED_LINK } from './store.ts'
 
 /**
  * The crew rules the server enforces, whatever device or link a request
@@ -556,8 +556,10 @@ export const crewHandlers: { [N in CrewCommand]: Handler<N> } = {
     const { rows } = await ctx.tx.query('UPDATE people SET link_token = $2 WHERE id = $1 RETURNING id', [a.id, newLinkToken()])
     if (!rows.length) throw new Refused({ code: 'not-found', message: 'That person no longer exists.' })
     // The links of anyone they were combined with (ADR 0055) stop with theirs: a new link is asked for when one has leaked.
-    // The rows stay, saying who was made part of them, for the history.
-    await ctx.tx.query(`UPDATE person_merges SET link_token = 'stopped:' || from_id WHERE into_id = $1`, [a.id])
+    // The rows stay, saying who was made part of them, for the history; what each holds in place of its link is made
+    // new, like a link, so it says nothing and matches nothing.
+    const { rows: old } = await ctx.tx.query<{ from_id: string }>('SELECT from_id FROM person_merges WHERE into_id = $1 ORDER BY from_id', [a.id])
+    for (const o of old) await ctx.tx.query('UPDATE person_merges SET link_token = $2 WHERE from_id = $1', [o.from_id, STOPPED_LINK + newLinkToken()])
     // And wherever they're signed in with a code (ADR 0312): a new link has always been how a lost phone is shut out.
     await endCrewSignIns(ctx.tx, a.id)
     await emit(ctx, 'person', a.id, await getPerson(ctx.tx, a.id))
