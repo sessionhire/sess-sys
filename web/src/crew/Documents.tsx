@@ -113,8 +113,11 @@ async function sendFile(details: DocumentDetails, file: File, seen: number) {
   if (!res.ok) throw await refusal(res)
 }
 
-/** A kept file, from the server: a person's document's, or a venue's, client's, job's or item's. */
-export async function fetchKept(from: 'documents' | 'attachments' | 'item-certificates', id: string): Promise<Blob> {
+/** Where a file is kept: on a person's document, on a venue's, client's or job's, on an item's certificate, or with a vehicle. */
+type KeptFrom = 'documents' | 'attachments' | 'item-certificates' | 'vehicle-documents' | 'vehicle-faults'
+
+/** A kept file, from the server. */
+export async function fetchKept(from: KeptFrom, id: string): Promise<Blob> {
   let res: Response
   try {
     res = await fetch(`${base}/api/${from}/${encodeURIComponent(id)}/file`, { cache: 'no-store', signal: AbortSignal.timeout(60_000) })
@@ -126,7 +129,7 @@ export async function fetchKept(from: 'documents' | 'attachments' | 'item-certif
 }
 
 /** The same as a file, named for whose and what it is. */
-export async function keptFile(from: 'documents' | 'attachments' | 'item-certificates', doc: { id: string; title: string; file: { type: FileType } | null }, whose: string): Promise<File> {
+export async function keptFile(from: KeptFrom, doc: { id: string; title: string; file: { type: FileType } | null }, whose: string): Promise<File> {
   if (!doc.file) throw new Error("There's no file for this document yet.")
   return new File([await fetchKept(from, doc.id)], documentFileName(whose, doc.title, doc.file.type), { type: FILE_TYPES[doc.file.type].mime })
 }

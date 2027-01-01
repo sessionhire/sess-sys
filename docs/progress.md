@@ -27,6 +27,15 @@ line and the venue's checks with "1,000", the pick list as the Warehouse and as 
 phone, the crew's plan page and a race at a table.
 **Waiting on:** nothing. Nobody has the Warehouse role yet; a director picks it on a person's page.
 
+## 1 January 2027: a QR code for the inside of each vehicle
+
+Asked for by one of the team, and by Colly the same day. Every vehicle has a page on the web, opened by the QR code printed for it, with no
+sign-in: log a fault, open its documents, and send in a document as photos or a PDF ([ADR 0353](adr/0353-a-page-and-a-qr-code-for-each-vehicle.md)).
+In Stock › Vehicles each vehicle has its faults, its documents and its code to print, and the list prints them all, four to a page. Checked in
+the shared and server tests, and from scan to filed in a browser at a phone's size, with and without the page's script and with the signal gone.
+**Waiting on:** Colly, to put the real documents on each vehicle, print the codes and scan one with a phone. The codes carry the app's address,
+so decide on system.sessionhire.com before printing a lot of them, or keep the old address working.
+
 ## 31 December 2026: the audit's finding 34, Node 26
 
 On Colly's go ("Go for the node and Xcode updates too"). The server, the checks and both apps' builds run on Node 26 in place of

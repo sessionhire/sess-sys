@@ -254,6 +254,11 @@ export const COMMAND_NEEDS: Record<CommandName, Ability> = {
   'vehicle.save': 'stock',
   'vehicle.offRoad': 'stock',
   'vehicle.archive': 'stock',
+  // Their documents, and a fault fixed (ADR 0353); anyone who drives one can say what's wrong with it.
+  'vehicleDocument.save': 'stock',
+  'vehicleDocument.remove': 'stock',
+  'vehicleFault.close': 'stock',
+  'vehicleFault.report': 'fault',
 
   'fault.report': 'fault',
 

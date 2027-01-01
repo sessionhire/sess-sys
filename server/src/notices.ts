@@ -28,6 +28,7 @@ import {
   type JobStage,
   type JobStep,
 } from '@sh/shared'
+import { VEHICLE_DOCUMENT_SENT_ACTION, VEHICLE_FAULT_SENT_ACTION } from '@sh/shared'
 import type { FastifyInstance, FastifyRequest } from 'fastify'
 import { HAS_EMAIL } from './crew/store.ts'
 import type { Db, Queryable } from './db.ts'
@@ -563,6 +564,28 @@ export async function handOffs(q: Queryable, person: string, user: string | null
         const what = r.number ? `${r.number} ${r.product}` : `${r.qty} × ${r.product}`
         return { id: r.id, project: r.project ?? '', about: `fault:${r.fault}`, say: `Missing: ${what}${r.job ? ` from ${r.job}` : ''}${worth ? `, ${worth}` : ''}. Find it, or write it off.` }
       }),
+    )
+  }
+  // From a vehicle's own page (ADR 0353), to whoever looks after the vehicles: a fault until it's fixed, and a document until it's
+  // checked. Whoever sent it isn't signed in, and there's nobody at a desk to have seen it come in.
+  if (role === 'director' || role === 'office' || role === 'warehouse' || (role === 'head' && department === 'warehouse')) {
+    const { rows } = await q.query<{ id: string; vehicle: string; name: string; note: string | null; safe: boolean | null; title: string | null }>(
+      `SELECT m.id, v.id AS vehicle, v.name, f.note, f.safe, d.title
+         FROM mutations m LEFT JOIN vehicle_faults f ON f.id = m.args->>'id' AND m.name <> $4 AND f.closed_at IS NULL
+         LEFT JOIN vehicle_documents d ON d.id = m.args->>'id' AND m.name = $4 AND d.checked_at IS NULL
+         JOIN vehicles v ON v.id = coalesce(f.vehicle_id, d.vehicle_id)
+        WHERE m.name IN ('vehicleFault.report', $4, $5) AND m.status = 'applied' AND NOT v.archived
+          AND m.received_at > now() - make_interval(days => $1::int)
+          AND NOT ($2::text IS NOT NULL AND m.user_id IS NOT DISTINCT FROM $2::text) AND m.client_id <> ALL($3::text[])`,
+      [NOTICE_DAYS, user, own, VEHICLE_DOCUMENT_SENT_ACTION, VEHICLE_FAULT_SENT_ACTION],
+    )
+    out.push(
+      ...rows.map((r) => ({
+        id: r.id,
+        project: '',
+        about: `vehicle:${r.vehicle}`,
+        say: r.note !== null ? `${r.safe ? 'Fault' : 'Not safe to drive'}: ${r.name}. ${r.note.length > 80 ? `${r.note.slice(0, 79)}…` : r.note}` : `Document sent from ${r.name}: ${r.title}. Check it and file it.`,
+      })),
     )
   }
   if (!head && role !== 'office') return out

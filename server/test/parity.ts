@@ -607,6 +607,13 @@ const CASES: Case[] = [
   c('vehicle.offRoad', { id: 'van', out: { since: day(3), until: day(4), note: 'Clutch' } }),
   c('jobPhoto.save', { id: 'stage', caption: 'Main stage at dusk', tags: ['Stage', 'Lighting'] }, { photos: ['stage'] }),
   c('jobPhoto.remove', { id: 'stage' }, { photos: ['stage', 'crowd'] }),
+  // A vehicle's papers and faults (ADR 0353).
+  c('vehicleDocument.save', { id: 'cert', vehicleId: 'van', kind: 'insurance', title: ' Insurance certificate ', link: 'https://example.com/ins.pdf', shown: true, runsOut: day(300) }, { as: 'which moves its check on' }),
+  c('vehicleDocument.save', { id: 'cert', vehicleId: 'van', kind: 'receipt', title: 'Receipt', link: 'https://example.com/r.pdf', shown: false }, { as: 'changed', before: [m('vehicleDocument.save', { id: 'cert', vehicleId: 'van', kind: 'insurance', title: 'Insurance', link: 'https://example.com/ins.pdf', shown: true })] }),
+  c('vehicleDocument.remove', { id: 'cert' }, { before: [m('vehicleDocument.save', { id: 'cert', vehicleId: 'van', kind: 'insurance', title: 'Insurance', link: 'https://example.com/ins.pdf', shown: true })] }),
+  c('vehicleFault.report', { id: 'bulb', vehicleId: 'van', note: ' Brake light out ', safe: false, reporter: ' Aoife ' }),
+  c('vehicleFault.close', { id: 'bulb', closed: true, repair: ' New bulb ' }, { before: [m('vehicleFault.report', { id: 'bulb', vehicleId: 'van', note: 'Brake light out', safe: true, reporter: 'Aoife' })] }),
+  c('vehicleFault.close', { id: 'bulb', closed: false, repair: '' }, { as: 'open again', before: [m('vehicleFault.report', { id: 'bulb', vehicleId: 'van', note: 'Brake light out', safe: true, reporter: 'Aoife' }), m('vehicleFault.close', { id: 'bulb', closed: true, repair: 'New bulb' })] }),
   c('vehicle.archive', { id: 'van', archived: true }, { before: [m('vehicleBooking.remove', { id: 'run' })] }),
   c('vehicleBooking.add', { id: 'run2', vehicleId: 'van', projectId: 'gala', phaseId: 'show', start: day(5), end: day(5), driverId: null, notes: '', override: false }),
   c('vehicleBooking.update', { id: 'run', start: day(4), end: day(4), driverId: null, notes: 'Collect from Bay A1' }),

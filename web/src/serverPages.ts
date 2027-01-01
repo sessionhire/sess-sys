@@ -1,6 +1,6 @@
 /**
  * Addresses the server answers itself, never the app (ADR 0186): the API,
- * a freelancer's link (ADR 0002), their lost-link page (ADR 0114), where they
+ * a freelancer's link (ADR 0002), a vehicle's page (ADR 0353), their lost-link page (ADR 0114), where they
  * sign in with a code (ADR 0312), a
  * client's quote (ADR 0121), calendar feeds, the venue
  * feed (ADR 0314), the decision records and the
@@ -9,7 +9,7 @@
  * or laptop that has opened the app before still gets the page a client
  * or freelancer gets, with no sign-in.
  */
-export const SERVER_PAGES: RegExp[] = [/^\/api\//, /^\/f\//, /^\/q\//, /^\/cal\//, /^\/venue-feed\//, /^\/adr\//, /^\/link(\/|\?|$)/, /^\/signin(\/|\?|$)/, /^\/join(\/|\?|$)/, /^\/privacy(\/|\?|$)/]
+export const SERVER_PAGES: RegExp[] = [/^\/api\//, /^\/f\//, /^\/v\//, /^\/q\//, /^\/cal\//, /^\/venue-feed\//, /^\/adr\//, /^\/link(\/|\?|$)/, /^\/signin(\/|\?|$)/, /^\/join(\/|\?|$)/, /^\/privacy(\/|\?|$)/]
 
 const SHELL_LEFT = 'sh.shellLeftFor'
 

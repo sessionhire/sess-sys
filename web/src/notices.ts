@@ -237,6 +237,9 @@ function recordPlace({ entity, id }: { entity: string; id: string }, view: View)
     // Kit reported missing (ADR 0299): on Repairs, where it's found or written off.
     case 'fault':
       return '#stock/repairs'
+    // A fault or a document sent from a vehicle's own page (ADR 0353): on the vehicle.
+    case 'vehicle':
+      return `#stock/vehicles/${encodeURIComponent(id)}`
     // A bug or an idea about the app (ADR 0317): in the office's list of them.
     case 'appReport':
       return '#admin/reports'

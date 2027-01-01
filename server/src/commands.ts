@@ -56,6 +56,7 @@ import { countHandlers } from './stock/counts.ts'
 import { financeHandlers } from './finance/handlers.ts'
 import { ownCalendarHandlers } from './crew/own-calendars.ts'
 import { vehicleHandlers } from './vehicles/handlers.ts'
+import { vehiclePaperHandlers } from './vehicles/papers.ts'
 import { stepHandlers } from './steps/handlers.ts'
 import { rackHandlers } from './stock/racks.ts'
 import { purchaseHandlers } from './purchases/handlers.ts'
@@ -110,6 +111,7 @@ const handlers: { [N in CommandName]: Handler<N> } = {
   ...financeHandlers,
   ...ownCalendarHandlers,
   ...vehicleHandlers,
+  ...vehiclePaperHandlers,
   ...stepHandlers,
   ...rackHandlers,
   ...purchaseHandlers,

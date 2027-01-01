@@ -470,6 +470,26 @@ describe('the to-do list', () => {
     expect(ids('van.')).toEqual([])
   })
 
+  it('raises a fault on a vehicle until it is fixed, and the documents sent from it until they are filed (ADR 0353)', async () => {
+    const { server, phone } = await company()
+    server.give('vehicle', { id: 'luton', name: 'The Luton', registration: '', kind: 'van', seats: 3, payloadKg: null, notes: '', checks: {}, outOfService: null, archived: false })
+    await phone.sync()
+    const rows = (can: (a: string) => boolean = () => true) => todoRows(phone.view(), today, { me: phone.view().crew.people.find((p) => p.id === 'ana'), can }, NOW.getTime()).filter((r) => r.id.startsWith('van-'))
+    await phone.mutate('vehicleFault.report', { id: 'brakes', vehicleId: 'luton', note: 'Brakes grinding', safe: false, reporter: 'Cian' })
+    expect(rows()).toMatchObject([{ id: 'van-fault.brakes', title: 'Sort out a fault on The Luton', line: 'Brakes grinding', neededBy: today, stops: true, href: '#stock/vehicles/luton' }])
+    await phone.mutate('vehicleFault.close', { id: 'brakes', closed: true, repair: 'New pads' })
+    expect(rows()).toEqual([])
+    const sent = { vehicleId: 'luton', kind: 'receipt' as const, title: 'Receipt', link: null, shown: false, file: { type: 'pdf' as const, bytes: 9, at: NOW.toISOString() }, sender: 'Cian', checkedAt: null, addedAt: NOW.toISOString() }
+    server.give('vehicleDocument', { id: 'r1', ...sent })
+    server.give('vehicleDocument', { id: 'r2', ...sent })
+    await phone.sync()
+    expect(rows()).toMatchObject([{ id: 'van-papers.luton', title: 'Check 2 documents sent from The Luton' }])
+    expect(rows((a) => a === 'steps')).toEqual([])
+    await phone.mutate('vehicleDocument.save', { id: 'r1', vehicleId: 'luton', kind: 'receipt', title: 'Tyres', link: null, shown: false })
+    await phone.mutate('vehicleDocument.remove', { id: 'r2' })
+    expect(rows()).toEqual([])
+  })
+
   it('chases missing kit: found or written off within a week of the report, late after, with what it is worth (ADR 0299)', async () => {
     const { server, phone } = await company()
     const model: Model = { ...PLAIN_PRODUCT, aliases: [], id: 'xlr', name: 'XLR 10 m', department: 'audio', category: '', tracking: 'bulk', isCase: false, valueCents: 2000, notes: '', patMonths: null, liftingMonths: null, mistake: false }

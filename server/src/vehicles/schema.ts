@@ -46,6 +46,43 @@ const MIGRATIONS: string[] = [
   ALTER TABLE vehicle_bookings ADD COLUMN IF NOT EXISTS arrive_by text;
   ALTER TABLE vehicle_bookings ADD COLUMN IF NOT EXISTS leave_at text;
   `,
+  // Each vehicle's own page, its documents and its faults (ADR 0353). The page's code is a key to the page, as a freelancer's
+  // link is, and every vehicle has one from the start: the default is worked out row by row.
+  `
+  ALTER TABLE vehicles ADD COLUMN IF NOT EXISTS page_code text NOT NULL DEFAULT replace(gen_random_uuid()::text, '-', '');
+  CREATE UNIQUE INDEX IF NOT EXISTS vehicles_page_code ON vehicles (page_code);
+  CREATE TABLE IF NOT EXISTS vehicle_documents (
+    id          text PRIMARY KEY,
+    vehicle_id  text NOT NULL REFERENCES vehicles(id),
+    kind        text NOT NULL,
+    title       text NOT NULL,
+    link        text,
+    shown       boolean NOT NULL DEFAULT false,
+    sender      text NOT NULL DEFAULT '',
+    checked_at  timestamptz,
+    added_at    timestamptz NOT NULL DEFAULT now(),
+    file_key    text,
+    file_type   text,
+    file_bytes  integer,
+    file_at     timestamptz
+  );
+  CREATE INDEX IF NOT EXISTS vehicle_documents_vehicle ON vehicle_documents (vehicle_id);
+  CREATE TABLE IF NOT EXISTS vehicle_faults (
+    id          text PRIMARY KEY,
+    vehicle_id  text NOT NULL REFERENCES vehicles(id),
+    note        text NOT NULL,
+    safe        boolean NOT NULL,
+    reporter    text NOT NULL DEFAULT '',
+    at          timestamptz NOT NULL DEFAULT now(),
+    closed_at   timestamptz,
+    repair      text NOT NULL DEFAULT '',
+    file_key    text,
+    file_type   text,
+    file_bytes  integer,
+    file_at     timestamptz
+  );
+  CREATE INDEX IF NOT EXISTS vehicle_faults_vehicle ON vehicle_faults (vehicle_id);
+  `,
 ]
 
 export const VEHICLES: Module = { versionTable: 'vehicles_schema_version', migrations: MIGRATIONS }

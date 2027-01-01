@@ -32,7 +32,7 @@ const NOT_EXPORTED = new Set(['sessions', 'ended_sessions', 'status_alerts', 'li
  * times stay in. And a quote's link for its client (ADR 0121): whoever held
  * it could accept the quote.
  */
-const SECRET_COLUMNS: Record<string, string[]> = { people: ['link_token'], quotes: ['accept_token'], person_merges: ['link_token'], calendar_link: ['refresh_token'], assistant_mailbox: ['refresh_token'], company_accounts_link: ['refresh_token'], own_calendars: ['address'], label_printers: ['secret_hash'], push_devices: ['token', 'web_keys', 'live', 'crew_session'], live_cards: ['token', 'key_hash', 'live_token'], push_keys: ['private_key'], venue_feed_links: ['code_hash'] }
+const SECRET_COLUMNS: Record<string, string[]> = { people: ['link_token'], quotes: ['accept_token'], person_merges: ['link_token'], calendar_link: ['refresh_token'], assistant_mailbox: ['refresh_token'], company_accounts_link: ['refresh_token'], own_calendars: ['address'], label_printers: ['secret_hash'], push_devices: ['token', 'web_keys', 'live', 'crew_session'], live_cards: ['token', 'key_hash', 'live_token'], vehicles: ['page_code'], push_keys: ['private_key'], venue_feed_links: ['code_hash'] }
 /** Not secret, but no use in a spreadsheet and far too big for one: the PDF that went with each emailed quote (ADR 0101). The backups keep it. */
 SECRET_COLUMNS.quote_emails = ['pdf_base64']
 SECRET_COLUMNS.damage_emails = ['pdf_base64']
@@ -433,6 +433,10 @@ const ABOUT: Record<string, string> = {
   job_ranks: "Each job put in order by hand on the Board (ADR 0143): the job, the stage whose column it was put in order in, and its place there. A job nobody put in order isn't kept, and goes by its days.",
   // Vans and drivers (ADR 0047).
   vehicle_bookings: 'Vehicles booked on jobs: the vehicle, the job and the phase (blank for the whole job), the days, who drives, a note, and whether it was booked despite a clash.',
+  vehicle_documents:
+    "Vehicles' documents, such as the insurance certificate and the CVRT: the vehicle, what kind, the title, a link, whether it shows on the page its QR code opens, who sent it from that page and when it was checked, and the file's type and size. The files stay in the storage: see Left out on purpose.",
+  vehicle_faults:
+    "What was wrong with a vehicle: who said so and when, whether it was safe to drive, when it was fixed and what was done, and the type and size of its photos. The photos stay in the storage: see Left out on purpose.",
   vehicles:
     "The company's vehicles: name, registration, kind, seats, payload in kg, notes, each check (NCT or CVRT, motor tax, insurance, service, tachograph) with whether it's needed and the day it runs out, and when one is off the road and why.",
   venues: "Where jobs happen: addresses, notes on access, load-in, power and parking, who to ask for on site (name, role, mobile and email), and where each is on the map (lat and lng, in degrees) once someone has put it there.",
@@ -481,7 +485,9 @@ Left out on purpose
   pages: people and models say when each was put up. And photos of jobs, which show on each job's
   Photos tab and under Jobs › Photos: job_photos lists their captions and tags.
   And screenshots sent with a bug or an idea about the app, which show under
-  Admin › Reports: app_report_shots lists them.
+  Admin › Reports: app_report_shots lists them. And vehicles' documents and
+  photos of their faults, which open from each vehicle's page:
+  vehicle_documents and vehicle_faults list their details.
 
 Good to know
 ------------
