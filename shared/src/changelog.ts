@@ -32,7 +32,7 @@ export const CHANGELOG: readonly Release[] = [
     date: '2027-01-01',
     title: 'Seven fixes from the audit of 1 January',
     what: "On Colly's go. A backup now puts everything back after two products have been combined, whichever of them was added first; before, it could stop part way. A number typed with a comma for thousands is read as thousands in every box, as prices already were: \"1,000\" as how many on a quote line, a weight on a venue's layout, the most a rigging point holds, or a new product's weight, power or size is a thousand, and \"7,5\" is still seven and a half. Someone with the Warehouse role can say the van's loaded and finish a check back on any job without the task being given to them first, and staff crew are shown those buttons only where the task is theirs. On a phone, a 3D plan opened full screen starts on the plan: the list of layers waits behind its Layers button, and the tools take half the screen at most. Bringing in a crew list keeps the email a member of staff with a role signs in with, and says so on the row; only a director changes those, as on their page. New link on a person's page replaces every link they have had. And the part that keeps screens up to date by themselves was brought up to date.",
-    prs: [0],
+    prs: [729],
     adrs: [354, 355],
   },
   {
