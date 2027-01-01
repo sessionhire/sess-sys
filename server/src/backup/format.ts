@@ -72,10 +72,12 @@ export class BackupError extends Error {}
  *   bringing back a session that was ended after the backup was made; and,
  *   for the same reason, the phones freelancers' links remember and their
  *   codes (ADR 0114): a restore asks each phone again, if checking is on;
- * - the copy's own bookkeeping (its generation and the backup log);
+ * - the copy's own bookkeeping (its generation and the backup log), and what
+ *   this server has noticed about itself for now (what has stopped, how
+ *   sending to phones is going, ADR 0363);
  * - schema versions, which travel in the header instead.
  */
-const NOT_BACKED_UP = new Set(['sessions', 'ended_sessions', 'status_alerts', 'link_devices', 'link_codes', 'link_lost', 'crew_sessions', 'crew_sign_in_codes', 'server_meta', 'backup_runs', ...MODULES.map((m) => m.versionTable)])
+const NOT_BACKED_UP = new Set(['sessions', 'ended_sessions', 'status_alerts', 'push_health', 'link_devices', 'link_codes', 'link_lost', 'crew_sessions', 'crew_sign_in_codes', 'server_meta', 'backup_runs', ...MODULES.map((m) => m.versionTable)])
 
 const INSERT_BATCH = 500
 

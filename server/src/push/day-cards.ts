@@ -21,6 +21,7 @@ import {
 } from '@sh/shared'
 import type { Db, Queryable } from '../db.ts'
 import { signsInCrew } from '../office/store.ts'
+import { serviceFailed } from './health.ts'
 import { LiveCards } from './live-cards.ts'
 import { phonesOf, sendToPhones } from './sender.ts'
 import type { PushDevice, PushService } from './service.ts'
@@ -48,6 +49,8 @@ export const CARD_SETTLE_MS = 45_000
 /** With nothing due sooner it looks again after this long: inside the days ahead that a look covers. */
 const LOOK_AGAIN_MS = 20 * 3_600_000
 const DAY_MS = 86_400_000
+/** A call that reached no phone through the service's own trouble is told again after this long, each time (ADR 0363). */
+const RETRY_MS = [5 * 60_000, 15 * 60_000, 3_600_000]
 /** A live card that says it's off stays this long. */
 const OFF_FOR_MS = 3_600_000
 /** And one sent as a test. */
@@ -202,12 +205,15 @@ export class DayCards {
     /** The moments something is next to be done. */
     const next: number[] = [now + LOOK_AGAIN_MS]
 
-    const { rows: up } = await this.db.query<Kept>(
-      `SELECT id, offer_id, person_id, to_char(day, 'YYYY-MM-DD') AS day, card FROM day_cards WHERE state = 'up' ORDER BY id`,
+    const { rows: up } = await this.db.query<Kept & { retry_at: Date | string | null }>(
+      `SELECT id, offer_id, person_id, to_char(day, 'YYYY-MM-DD') AS day, card, retry_at FROM day_cards WHERE state = 'up' ORDER BY id`,
     )
     for (const kept of up) {
       const at = await this.follow(kept, now)
       if (at) next.push(at)
+      // Still up, and it reached no phone through the service's own trouble: told again when that's due.
+      const again = at && kept.retry_at ? await this.retry(kept, new Date(kept.retry_at).getTime(), now) : undefined
+      if (again) next.push(again)
     }
 
     const down = await this.live.takeDown(now)
@@ -334,6 +340,31 @@ export class DayCards {
     return again
   }
 
+  /**
+   * A call that reached no phone because Apple's, Google's or the browser's service failed (ADR 0363), and not because the
+   * phone has gone: told again while the call is still ahead, further apart each time. Taken by one server at a time. When
+   * it's next due, if it still hasn't got through.
+   */
+  private async retry(kept: Kept, due: number, now: number): Promise<number | undefined> {
+    if (due > now) return due
+    const { rows } = await this.db.query<{ card: DayCard }>(
+      `UPDATE day_cards SET retry_at = NULL WHERE id = $1 AND state = 'up' AND phones = 0 AND retry_at IS NOT NULL RETURNING card`,
+      [kept.id],
+    )
+    const card = rows[0]?.card
+    // Past its call there is nobody to bring in.
+    if (!card || now >= irishMoment(kept.day, card.call)) return undefined
+    await this.tell(kept.id, await cardDevicesOf(this.db, kept.person_id), {
+      live: 'start',
+      face: dayCardFace(card),
+      words: dayCardWords(card),
+      until: dayCardEnds(kept.day, card.call, null),
+      to: await this.openOf(kept.offer_id),
+    })
+    const { rows: after } = await this.db.query<{ retry_at: Date | string | null }>('SELECT retry_at FROM day_cards WHERE id = $1', [kept.id])
+    return after[0]?.retry_at ? new Date(after[0].retry_at).getTime() : undefined
+  }
+
   /** When a change seen will have stood long enough to tell: now, once it has. */
   private settled(id: string, what: string, now: number): number {
     const seen = this.settling.get(id)
@@ -359,6 +390,8 @@ export class DayCards {
   private async tell(id: string, devices: readonly CardDevice[], what: Telling) {
     let sent = 0
     let problem: string | undefined
+    /** The service failed for one of them, which another try may get past; a phone that has gone is not that. */
+    let trouble = false
     const at = irishClock(this.now())
     for (const d of devices) {
       const open = d.crew ? (what.to ? `/f/me/sheet/${encodeURIComponent(what.to.call)}` : '/f/me') : what.to?.project ? `#jobs/${what.to.project}` : '#home'
@@ -371,13 +404,20 @@ export class DayCards {
       const r = await this.push.send(d, { ...what.words, open, group: `day-${id}`, channel: 'calls', until: what.until })
       if (r.ok) sent++
       else problem = r.problem
+      if (serviceFailed(r)) trouble = true
       if (r.gone) await this.db.query('DELETE FROM push_devices WHERE token = $1', [d.token])
     }
-    if (what.words)
-      await this.db.query('UPDATE day_cards SET phones = $2, problem = $3 WHERE id = $1', [
+    if (!what.words) return
+    // None got it, and the service was why (ADR 0363): due again in five minutes, then a quarter of an hour, then each hour.
+    const again = sent === 0 && trouble
+    const { rows } = await this.db.query<{ tries: number }>(
+      'UPDATE day_cards SET phones = $2, problem = $3, tries = tries + $4, retry_at = NULL WHERE id = $1 RETURNING tries',
+      [id, sent, sent ? null : (problem ?? 'No phone or browser to send it to'), again ? 1 : 0],
+    )
+    if (again && rows[0])
+      await this.db.query('UPDATE day_cards SET retry_at = $2 WHERE id = $1', [
         id,
-        sent,
-        sent ? null : (problem ?? 'No phone or browser to send it to'),
+        new Date(this.now().getTime() + RETRY_MS[Math.min(Number(rows[0].tries) - 1, RETRY_MS.length - 1)]!).toISOString(),
       ])
   }
 

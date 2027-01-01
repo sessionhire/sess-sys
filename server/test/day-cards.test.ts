@@ -1,7 +1,8 @@
-import { addDays, DAY_CARD_LEAD_MS, irishMoment, irishToday, siteTimeId } from '@sh/shared'
+import { addDays, DAY_CARD_LEAD_MS, irishMoment, irishToday, siteTimeId, type SystemStatus } from '@sh/shared'
 import { describe, expect, it } from 'vitest'
 import { COOKIE, sha } from '../src/crew/sign-in-sessions.ts'
 import { CARD_SETTLE_MS } from '../src/push/day-cards.ts'
+import { readAlerts } from '../src/status-alerts.ts'
 import type { Channel, LiveCard, LiveCardShown, PushMessage, PushResult } from '../src/push/service.ts'
 import { ANDROID, IPHONE, server, staff, WINDOWS } from './people.ts'
 
@@ -14,8 +15,11 @@ class FakePhones implements Channel {
   configured = true
   sent: { token: string; message: PushMessage }[] = []
   gone = new Set<string>()
+  /** Apple turning the app itself down, in these words, until it's lifted: nothing to do with any one phone. */
+  refused: string | undefined
   async send(token: string, message: PushMessage): Promise<PushResult> {
     if (this.gone.has(token)) return { ok: false, gone: true, problem: 'Apple said 410 (Unregistered)' }
+    if (this.refused) return { ok: false, problem: this.refused }
     this.sent.push({ token, message })
     return { ok: true }
   }
@@ -420,5 +424,76 @@ describe('the live card on a phone that can draw one', () => {
     expect(phones.takeCards()).toEqual([])
     await look(clock.at + 10 * 60_000)
     expect(phones.takeCards()).toMatchObject([{ card: { event: 'end' } }])
+  })
+})
+
+describe("a call that reached no phone through the service's own trouble (ADR 0363)", () => {
+  const MIN = 60_000
+  const phonesCheck = async (app: Awaited<ReturnType<typeof setUp>>['app'], cookies: Record<string, string>) =>
+    ((await app.inject({ url: '/api/status?again=1', cookies })).json() as SystemStatus).checks.find((c) => c.id === 'phones')!
+
+  it('is told again, further apart each time, until it gets there; Admin › Status says how sending is going, and a run of failures goes to the bell', async () => {
+    const { app, db, phones, colly, book, register, look } = await setUp()
+    await book('o1', 'c1', [today])
+    expect((await register()).statusCode).toBe(200)
+    const tries = async () => (await db.query<{ phones: number; tries: number; due: number | null }>(`SELECT phones, tries, (extract(epoch FROM retry_at) * 1000)::float8 AS due FROM day_cards`)).rows[0]!
+    expect(await phonesCheck(app, colly.cookies)).toMatchObject({ state: 'ok', says: 'Ready to send to iPhones; none sent yet. Not set up for Android phones.' })
+
+    phones.refused = 'Apple said 403 (InvalidProviderToken)'
+    await look(DUE)
+    expect(await tries()).toMatchObject({ phones: 0, tries: 1, due: DUE + 5 * MIN })
+    expect(await phonesCheck(app, colly.cookies)).toMatchObject({ state: 'warn', says: 'The last one to an iPhone failed: Apple said 403 (InvalidProviderToken).' })
+    await app.statusWatch.look()
+    expect(await readAlerts(db)).toEqual([])
+    // Not before it's due.
+    await look(DUE + 4 * MIN)
+    expect(await tries()).toMatchObject({ tries: 1 })
+    await look(DUE + 5 * MIN)
+    expect(await tries()).toMatchObject({ phones: 0, tries: 2, due: DUE + 20 * MIN })
+    await look(DUE + 20 * MIN)
+    expect(await tries()).toMatchObject({ phones: 0, tries: 3, due: DUE + 80 * MIN })
+    // Three in a row with none working between: a stop, and a director's bell says so with what to look at.
+    const stopped = await phonesCheck(app, colly.cookies)
+    expect(stopped).toMatchObject({ state: 'bad', says: 'The last 3 to iPhones all failed: Apple said 403 (InvalidProviderToken).' })
+    expect(stopped.todo).toMatch(/APNS_KEY_ID.*Send me a test/)
+    await app.statusWatch.look()
+    expect(await readAlerts(db)).toMatchObject([{ id: 'phones', name: 'Phone notifications', says: stopped.says }])
+    expect(phones.take()).toEqual([])
+
+    // Apple takes the key again: the call gets there, forty minutes before it, and that's the end of it.
+    phones.refused = undefined
+    await look(DUE + 80 * MIN)
+    expect(phones.take()).toMatchObject([{ title: 'Call 07:30 · Harbour Lights', open: '/f/me/sheet/c1' }])
+    expect(await tries()).toMatchObject({ phones: 1, tries: 3, due: null })
+    await look(DUE + 100 * MIN)
+    expect(phones.take()).toEqual([])
+    expect(await phonesCheck(app, colly.cookies)).toMatchObject({ state: 'ok', says: 'Ready to send to iPhones. Not set up for Android phones.' })
+    await app.statusWatch.look()
+    expect(await readAlerts(db)).toEqual([])
+  })
+
+  it("isn't told again once the call has come, nor to a phone that has gone", async () => {
+    const { db, phones, book, register, look } = await setUp()
+    await book('o1', 'c1', [today])
+    await register()
+    phones.refused = 'Apple said 503 (ServiceUnavailable)'
+    await look(DUE)
+    await look(DUE + 5 * MIN)
+    await look(DUE + 20 * MIN)
+    await look(DUE + 80 * MIN)
+    phones.refused = undefined
+    // Due next after the call itself: nobody is brought in by it then.
+    await look(irishMoment(today, '07:30') + 21 * MIN)
+    expect(phones.take()).toEqual([])
+
+    // A phone the app was taken off is the phone's own: forgotten, nothing counted against Apple, nothing tried again.
+    const other = await setUp()
+    await other.book('o1', 'c1', [today])
+    await other.register()
+    other.phones.gone.add(HERS)
+    await other.look(DUE)
+    expect((await other.db.query(`SELECT phones, tries, retry_at FROM day_cards`)).rows).toEqual([{ phones: 0, tries: 0, retry_at: null }])
+    expect((await other.db.query(`SELECT * FROM push_health`)).rows).toEqual([])
+    expect((await db.query<{ failures: number }>(`SELECT failures FROM push_health`)).rows).toEqual([{ failures: 4 }])
   })
 })

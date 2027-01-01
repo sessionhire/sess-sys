@@ -104,6 +104,7 @@ import { Apns, apnsFromEnv } from './push/apns.ts'
 import { Fcm, fcmFromEnv } from './push/fcm.ts'
 import { registerPushRoutes } from './push/routes.ts'
 import { DayCards, type DayCardsOptions } from './push/day-cards.ts'
+import { WatchedPush } from './push/health.ts'
 import { PushSender } from './push/sender.ts'
 import { Pushers, type Channel } from './push/service.ts'
 import { WebPush } from './push/webpush.ts'
@@ -471,7 +472,11 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   // A job's stage given to someone, on their iPhone (ADR 0267), while the office has that on.
   const web = options.push?.web ?? new WebPush(db, process.env.PUBLIC_URL?.trim().replace(/\/$/, '') || 'mailto:operations@sessionhire.com')
   void web.load().catch((err: unknown) => app.log.warn({ err: err instanceof Error ? err.message : String(err) }, 'The key for browser notifications could not be read'))
-  const push = new Pushers({ ios: options.push?.ios ?? new Apns(apnsFromEnv()), android: options.push?.android ?? new Fcm(fcmFromEnv()), web })
+  // Each answer from Apple, Google or a browser's service is counted as it comes (ADR 0363), for Admin › Status and the bell.
+  const push = new WatchedPush(new Pushers({ ios: options.push?.ios ?? new Apns(apnsFromEnv()), android: options.push?.android ?? new Fcm(fcmFromEnv()), web }), db, {
+    log: app.log,
+    report: (err) => reportError(err, { area: 'push' }),
+  })
   const pushSender = new PushSender(db, push, { log: app.log, report: (err) => reportError(err, { area: 'push' }) })
   // Everyone's call on their phone two hours before it (ADR 0345), while the office has that on.
   const dayCards = new DayCards(db, push, { log: app.log, report: (err) => reportError(err, { area: 'day-cards' }), ...options.dayCards })
@@ -903,7 +908,7 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   registerPrinterRoutes(app, { db, log: app.log, ...options.printer })
   // The Brother relay (ADR 0278): a computer by the PT-P900W asks the app for anything to print.
   registerPtouchRelayRoutes(app, { db, ...options.ptouchRelay })
-  const status = new Status({ db, auth, passcode, errorReporting: errorReporting ? (URL.canParse(errorReporting.dsn) ? new URL(errorReporting.dsn).host : true) : false, backups, backupStore, documents, calendar: calendarSync, rms, assistant, mailbox, whatsapp, issues: app.reportIssues, fuel, outside: options.outside ?? {}, commit, live: () => sockets.size })
+  const status = new Status({ db, auth, passcode, push, errorReporting: errorReporting ? (URL.canParse(errorReporting.dsn) ? new URL(errorReporting.dsn).host : true) : false, backups, backupStore, documents, calendar: calendarSync, rms, assistant, mailbox, whatsapp, issues: app.reportIssues, fuel, outside: options.outside ?? {}, commit, live: () => sockets.size })
   registerStatusRoutes(app, status)
   // What has stopped and needs a director goes to their bell (audit of 22 December 2026, finding 35); the caller starts its look.
   app.decorate('statusWatch', new StatusWatch(db, status, { log: app.log }))

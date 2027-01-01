@@ -4,12 +4,15 @@ import type { AuthConfig } from './auth/config.ts'
 import { PREFIX as BACKUPS, type Backups } from './backup/service.ts'
 import type { BackupStore } from './backup/store.ts'
 import { readLink } from './calendar/store.ts'
+import { problems } from './calendar/sync-problems.ts'
 import { Halt, type CalendarSync } from './calendar/sync.ts'
 import type { Db, Queryable } from './db.ts'
 import type { DocumentFiles } from './documents/files.ts'
 import type { FuelLookup } from './finance/fuel.ts'
 import { getQuoteSettings } from './finance/store.ts'
 import { reportsStayInEu } from './monitoring.ts'
+import { PUSH_FAILS, readPushHealth } from './push/health.ts'
+import type { PushService } from './push/service.ts'
 import type { RmsReader } from './rms/reader.ts'
 import type { ReportIssues } from './reports/issues.ts'
 import type { Mailbox } from './assistant/mailbox.ts'
@@ -80,6 +83,8 @@ export interface StatusSources {
   assistant?: Assistant
   /** The operations mailbox Claude reads (ADR 0098). */
   mailbox?: Mailbox
+  /** Notifications to phones and browsers (ADR 0267); how each way of sending is going is read from the database (ADR 0363). */
+  push?: Pick<PushService, 'configured' | 'ready'>
   /** Offers on WhatsApp (ADR 0125); a test without it has no WhatsApp check. */
   whatsapp?: WhatsApp
   /** Bugs and ideas as issues on GitHub (ADR 0322). */
@@ -107,6 +112,14 @@ async function timed<T>(look: () => Promise<T>): Promise<{ value: T; ms: number 
   return { value, ms: Math.round(performance.now() - t) }
 }
 
+/** Each way of sending to a phone, in the office's words, and what to look at when it keeps failing. */
+const PUSH_WAYS = {
+  ios: { one: 'an iPhone', many: 'iPhones', todo: 'Check Apple still accepts the push key: APNS_KEY_ID and APNS_KEY_P8 in Railway, and the key under Keys in the Apple developer account.' },
+  android: { one: 'an Android phone', many: 'Android phones', todo: 'Check Google still accepts the Firebase key: FCM_SERVICE_ACCOUNT in Railway, and the service account in the Firebase project.' },
+  web: { one: 'a browser', many: 'browsers', todo: 'It is tried again with the next one; if it keeps failing, the browsers’ push services may be having trouble.' },
+} as const
+const listOf = (words: readonly string[]) => (words.length < 2 ? (words[0] ?? '') : `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`)
+
 const why = (err: unknown) => (err instanceof Error && err.message ? err.message : 'no reason given')
 const mb = (bytes: number) => (bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toFixed(bytes < 100 * 1024 * 1024 ? 1 : 0)} MB`)
 const iso = (v: Date | string | null | undefined) => (v ? new Date(v).toISOString() : null)
@@ -129,8 +142,9 @@ export class Status {
 
   /**
    * The checks that need a director now (status-alerts.ts): the nightly backup stopped, Google no longer letting the app
-   * at the calendar or the operations mailbox, Claude at its month's limit. Only what the server knows already: nothing
-   * outside is asked, so it can be looked at every few minutes. Something never set up isn't news, so it isn't here.
+   * at the calendar or the operations mailbox, the calendar stopped while still connected, Claude at its month's limit,
+   * a run of failed sends to phones. Only what the server knows already: nothing outside is asked, so it can be looked at
+   * every few minutes. Something never set up isn't news, so it isn't here.
    */
   async alerts(): Promise<StatusCheck[]> {
     const out: StatusCheck[] = []
@@ -139,10 +153,17 @@ export class Status {
     const link = this.s.calendar ? await readLink(this.s.db.reads) : undefined
     if (link?.state === 'reconnect')
       out.push({ id: 'calendar', group: 'outside', name: 'Google Calendar', state: 'bad', says: link.problem ?? 'Google no longer accepts the app’s access.', todo: 'Connect again under Admin › Connections.' })
+    else if (link?.state === 'on' && link.problem && link.problem !== problems.writesOff)
+      // Still connected, and stopped all the same (ADR 0363): the calendar gone or no longer shared, the Calendar API switched
+      // off, Google not answering past the third try. Writing switched off on purpose is not news.
+      out.push({ id: 'calendar', group: 'outside', name: 'Google Calendar', state: 'bad', says: link.problem, todo: 'Admin › Connections has the way to put it right.' })
     const mailbox = await this.mailbox()
     if (mailbox.state === 'bad') out.push(mailbox)
     const claude = await this.claude()
     if (claude.state === 'warn') out.push(claude)
+    // A run of failed sends to phones (ADR 0363); one that failed is a warning under Admin › Status and no more.
+    const phones = await this.phones()
+    if (phones.state === 'bad') out.push(phones)
     return out
   }
 
@@ -162,6 +183,7 @@ export class Status {
       this.currentRms(),
       this.claude(),
       this.mailbox(),
+      this.phones(),
       this.whatsapp(),
       this.issues(),
       this.fuel(),
@@ -363,6 +385,39 @@ export class Status {
     if (!s.on) return { ...base, state: 'off', says: `Set up, and turned off. ${spent}.`, todo: 'Turn it on under Admin › Claude to offer it.' }
     if (s.spentCents >= s.limitCents) return { ...base, state: 'warn', says: `This month’s limit is used: ${spent}.`, todo: 'It starts again on the 1st, or raise CLAUDE_MONTHLY_LIMIT_USD in Railway.' }
     return { ...base, state: 'ok', says: `On, using ${s.model}: ${spent}.` }
+  }
+
+  /**
+   * Notifications to phones and browsers (ADR 0363): how the last sends went by each way of sending, from what the server
+   * kept as they went. Nothing is sent here. A phone that has gone is not a failure, and isn't counted.
+   */
+  private async phones(): Promise<StatusCheck> {
+    const base = { id: 'phones', group: 'outside' as const, name: 'Phone notifications' }
+    const push = this.s.push
+    if (!push?.configured)
+      return {
+        ...base,
+        state: 'off',
+        says: 'Not set up: the server has no key to send to phones with.',
+        todo: 'Set APNS_KEY_ID and APNS_KEY_P8 (iPhones) or FCM_SERVICE_ACCOUNT (Android phones) in Railway, for work and calls to reach phones.',
+      }
+    const health = (await readPushHealth(this.s.db.reads)).filter((h) => push.ready[h.platform])
+    const worst = health.filter((h) => h.failures > 0).sort((a, b) => b.failures - a.failures)[0]
+    const ways = (['ios', 'android', 'web'] as const).filter((p) => push.ready[p]).map((p) => PUSH_WAYS[p].many)
+    const lastOk = health.map((h) => h.okAt).filter((a): a is string => !!a).sort().at(-1) ?? null
+    // A kind of phone with no key is said, and isn't a fault: nothing was ever sent that way.
+    const without = (['ios', 'android'] as const).filter((p) => !push.ready[p]).map((p) => PUSH_WAYS[p].many)
+    if (!worst)
+      return { ...base, state: 'ok', says: `Ready to send to ${listOf(ways)}${lastOk ? '' : '; none sent yet'}.${without.length ? ` Not set up for ${listOf(without)}.` : ''}`, at: lastOk }
+    const way = PUSH_WAYS[worst.platform]
+    const why = (worst.problem ?? 'no reason given').replace(/\.$/, '')
+    return {
+      ...base,
+      state: worst.failures >= PUSH_FAILS ? 'bad' : 'warn',
+      says: worst.failures >= PUSH_FAILS ? `The last ${worst.failures} to ${way.many} all failed: ${why}.` : `The last one to ${way.one} failed: ${why}.`,
+      todo: `${way.todo} Then press Send me a test under Admin › Connections › Phone notifications.`,
+      at: worst.failedAt,
+    }
   }
 
   /** The operations mailbox (ADR 0098): connected, and when Claude last read it. Nothing is read here. */

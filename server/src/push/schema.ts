@@ -13,6 +13,7 @@ import type { Module } from '../migrations.ts'
  * - `day_cards`: one row for each day of a booking whose call went to its person's phone (ADR 0345), with what it said.
  * - `live_cards`: each of those cards on a phone that draws it live (ADR 0346), by the phone's token, with what Apple
  *   gave to change it by, until it's taken down.
+ * - `push_health`: one row for each way of sending (Apple's, Google's, the web's), with how it has been going (ADR 0363).
  *
  * The switches are the `phone_push` and `day_cards` columns on the settings' "push" row. Versioned on its own (push_schema_version),
  * after the accounts and the settings it names.
@@ -92,6 +93,20 @@ const MIGRATIONS: string[] = [
     PRIMARY KEY (card_id, token)
   );
   CREATE INDEX IF NOT EXISTS live_cards_until ON live_cards (until);
+  `,
+  // ADR 0363: how sending is going by each way of sending (the run of failures since the last that worked, and what was
+  // said), for Admin › Status and the directors' bell; and a call that reached no phone through the service's own trouble
+  // is tried again before its time: how often it has been, and when it's next due.
+  `
+  CREATE TABLE IF NOT EXISTS push_health (
+    platform   text PRIMARY KEY,
+    failures   integer NOT NULL DEFAULT 0,
+    ok_at      timestamptz,
+    failed_at  timestamptz,
+    problem    text
+  );
+  ALTER TABLE day_cards ADD COLUMN IF NOT EXISTS tries integer NOT NULL DEFAULT 0;
+  ALTER TABLE day_cards ADD COLUMN IF NOT EXISTS retry_at timestamptz;
   `,
 ]
 

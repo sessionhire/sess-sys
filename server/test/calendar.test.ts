@@ -29,6 +29,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { buildApp } from '../src/app.ts'
 import type { IdentityProvider } from '../src/auth/google.ts'
 import { seal } from '../src/calendar/crypto.ts'
+import { readAlerts } from '../src/status-alerts.ts'
 import { allowancesText, greeting, personalCopy, SHEET_LATER } from '../src/calendar/events.ts'
 import { CREW, migrateCrew } from '../src/crew/schema.ts'
 import { pgliteDb, type Db } from '../src/db.ts'
@@ -751,6 +752,40 @@ describe('when access goes wrong', () => {
     expect((await feed(s)).link!.problem).toBe(
       "ops@sessionhire.com can't change Test calendar any more: it may have been deleted, or its sharing changed. Choose another calendar, or give that account permission to change it again."
     )
+  })
+
+  it('tells directors in the bell when the calendar stops while still connected, until it is put right (ADR 0363)', async () => {
+    const s = await setup()
+    const job = await nissan(s)
+    await connect(s)
+    await use(s, TEST_CAL)
+    await s.sync()
+    await s.app.statusWatch.look()
+    expect(await readAlerts(s.db)).toEqual([])
+
+    s.google.apiEnabled = false
+    await send(s, 'project.update', { id: job.jobId, notes: 'Changed.' })
+    await s.sync()
+    await s.app.statusWatch.look()
+    expect(await readAlerts(s.db)).toMatchObject([
+      { id: 'calendar', name: 'Google Calendar', says: expect.stringContaining('The Google Calendar API is switched off'), todo: 'Admin › Connections has the way to put it right.' },
+    ])
+
+    s.google.apiEnabled = true
+    await s.app.inject({ method: 'POST', url: '/api/calendar/check', cookies: s.colly.cookies })
+    await s.app.statusWatch.look()
+    expect(await readAlerts(s.db)).toEqual([])
+  })
+
+  it("says nothing in the bell while writing to the calendar is switched off on purpose", async () => {
+    const s = await setup({ writes: false })
+    await nissan(s)
+    await connect(s)
+    await use(s, TEST_CAL)
+    await s.check()
+    expect((await feed(s)).link?.problem).toContain('CALENDAR_WRITES')
+    await s.app.statusWatch.look()
+    expect(await readAlerts(s.db)).toEqual([])
   })
 })
 
