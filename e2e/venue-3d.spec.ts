@@ -310,6 +310,50 @@ test('measuring with a finger takes the corner beside it, and an end is dragged 
   await context.close()
 })
 
+test("full screen on a phone opens on the plan: the layers of a big drawing wait for Layers, and the tools take half the screen at most", async ({ browser }) => {
+  // Proves: a panel put away is away on the whole screen too, so the plan opens at its full height; with forty layers listed the
+  // tools take half the screen at most, the foot is what scrolls, and the last layer is reached and switched off.
+  const layers = Array.from({ length: 40 }, (_, i) => `A-LAYER-${String(i + 1).padStart(2, '0')}`)
+  const many = Buffer.from(['0', 'SECTION', '2', 'ENTITIES', ...box('WALLS', 0, 0, 40_000, 24_000), ...layers.flatMap((l, i) => box(l, 1_000 + i * 900, 2_000, 600, 600)), '0', 'ENDSEC', '0', 'EOF', ''].join('\n'))
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, serviceWorkers: 'block' })
+  const page = await context.newPage()
+  const docs = await documentsOf(page)
+  await docs.getByRole('button', { name: 'Add a file' }).click()
+  await add(page, { name: 'hall.dxf', mimeType: 'application/dxf', buffer: many })
+  await expect(docs.getByText('Added 3D plan.')).toBeVisible()
+  await docs.getByRole('link', { name: `See ${NAME}'s 3D plan` }).click()
+  const plan = page.getByRole('region', { name: '3D plan', exact: true })
+  await plan.getByRole('button', { name: 'Open full screen' }).click()
+  const whole = plan.getByRole('dialog')
+  const scene = whole.getByRole('img', { name: new RegExp(`^${NAME} in 3D`) })
+  const high = async () => (await scene.boundingBox())!.height
+  const foot = whole.locator('.whole-foot')
+  // Opened: no layer is listed until Layers is pressed, and the plan has most of the screen.
+  await expect(whole.getByRole('button', { name: 'Layers' })).toHaveAttribute('aria-expanded', 'false')
+  await expect(whole.getByRole('checkbox')).toHaveCount(0)
+  await expect(whole.locator('.venue-tools-layers')).toBeHidden()
+  expect(await high()).toBeGreaterThan(844 * 0.55)
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/10-whole-phone.png` })
+  // Layers: all forty-one are there, the plan keeps its half, and the foot scrolls to the last.
+  await whole.getByRole('button', { name: 'Layers' }).click()
+  await expect(whole.getByRole('checkbox')).toHaveCount(41)
+  expect((await foot.boundingBox())!.height).toBeLessThanOrEqual(844 / 2)
+  expect(await high()).toBeGreaterThan(844 * 0.4)
+  expect(await foot.evaluate((el) => [getComputedStyle(el).overflowY, el.scrollHeight > el.clientHeight, getComputedStyle(el.querySelector('.venue-tools-layers')!).overflowY])).toEqual(['auto', true, 'visible'])
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/11-whole-phone-layers-top.png` })
+  const last = whole.getByRole('checkbox', { name: 'A-LAYER-40' })
+  await last.scrollIntoViewIfNeeded()
+  await last.uncheck()
+  await expect(last).not.toBeChecked()
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/11-whole-phone-layers.png` })
+  // Put away again, the plan has its room back.
+  await foot.evaluate((el) => el.scrollTo(0, 0))
+  await whole.getByRole('button', { name: 'Layers' }).click()
+  await expect(whole.locator('.venue-tools-layers')).toBeHidden()
+  expect(await high()).toBeGreaterThan(844 * 0.55)
+  await context.close()
+})
+
 test('a plan of the wrong size is put right from one measurement, and the one before can be gone back to', async ({ browser }) => {
   // Proves (ADR 0334): measuring says what to type; the whole plan follows; the earlier file is listed with why it went, and comes back; a building seen before is there with no signal.
   const context = await browser.newContext({ viewport: { width: 1280, height: 1000 } })
