@@ -47,6 +47,7 @@ import { PURCHASE_STATUS_LABELS, type PurchaseStatus } from '@sh/shared'
 import { aliasesOf, FILLABLE } from '@sh/shared'
 import { RACK_PART_LABELS, type RackPart } from '@sh/shared'
 import { ATTACHMENT_FILE_ACTION, ATTACHMENT_KINDS, ATTACHMENT_TITLES, attachmentTitleInSentence, loadWords, VENUE_CORRECTED_ACTION, VENUE_PUT_BACK_ACTION, VENUE_MARK_KINDS, VENUE_SIGHT_FILE_ACTION, VENUE_SIGHT_KINDS, VENUE_SIGHT_WORDS, VENUE_MARK_WORDS } from '@sh/shared'
+import { VEHICLE_DOCUMENT_FILE_ACTION, VEHICLE_DOCUMENT_KINDS, VEHICLE_DOCUMENT_SENT_ACTION, VEHICLE_FAULT_SENT_ACTION, VEHICLE_PAGE_ACTION, vehicleDocumentLabel } from '@sh/shared'
 import { ITEM_CERTIFICATE_FILE_ACTION, ITEM_CERTIFICATE_KINDS, ITEM_CERTIFICATE_LABELS } from '@sh/shared'
 import { JOB_PHOTO_ADD_ACTION } from '@sh/shared'
 import { CABLED_SAYS, type CabledFrom } from '@sh/shared'
@@ -1222,6 +1223,34 @@ export function describe(command: string, a: Data, look: Look, left?: Data, from
     }
     case 'vehicle.archive':
       return a.archived ? `Retired ${vehicle(a.id)}` : `Brought back ${vehicle(a.id)}`
+    // A vehicle's papers and its page (ADR 0353): "Aoife sent a CVRT for Big Van from its page". Nobody is signed in there, so the
+    // words name whoever they said they were.
+    case 'vehicleDocument.save':
+    case 'vehicleDocument.remove':
+    case VEHICLE_DOCUMENT_FILE_ACTION: {
+      const d = look('vehicleDocument', a.id)
+      const of = vehicle(a.vehicleId ?? d?.vehicleId)
+      const what = `“${clip(text(a.title ?? d?.title, 'a document'))}”`
+      if (command === 'vehicleDocument.remove') return d ? `Removed ${what} from ${of}` : "Removed a vehicle's document"
+      const where = a.shown ? ', shown in the vehicle' : ''
+      if (command === 'vehicleDocument.save') return `Saved ${what} for ${of}${where}`
+      const file = typeof a.type === 'string' && a.type in FILE_TYPES && typeof a.bytes === 'number' ? ` (${fileLabel({ type: a.type as FileType, bytes: a.bytes })})` : ''
+      return `${a.added ? 'Added' : a.replaced ? 'Put a new file on' : 'Put a file on'} ${what} for ${of}${file}${where}`
+    }
+    case VEHICLE_DOCUMENT_SENT_ACTION: {
+      const kind = VEHICLE_DOCUMENT_KINDS.find((k) => k === a.kind)
+      return `${text(a.sender, 'Someone')} sent a document for ${vehicle(a.vehicleId)} from its page${kind && kind !== 'other' ? `: ${vehicleDocumentLabel(kind, 'van')}` : ''}`
+    }
+    case 'vehicleFault.report':
+    case VEHICLE_FAULT_SENT_ACTION:
+      return `${command === 'vehicleFault.report' ? 'Logged' : `${text(a.reporter, 'Someone')} logged`} a fault on ${vehicle(a.vehicleId)}${command === 'vehicleFault.report' ? '' : ' from its page'}: “${clip(text(a.note, 'no words'))}”${a.safe ? '' : ', not safe to drive'}`
+    case 'vehicleFault.close': {
+      const f = look('vehicleFault', a.id)
+      const what = `a fault on ${vehicle(f?.vehicleId)}${f ? `: “${clip(text(f.note, 'no words'))}”` : ''}`
+      return a.closed ? `Marked as fixed ${what}` : `Opened again ${what}`
+    }
+    case VEHICLE_PAGE_ACTION:
+      return `Made a new QR code for ${vehicle(a.vehicleId)}, so the one before it stops working`
     case 'vehicleBooking.add': {
       const driver = a.driverId ? `, ${person(a.driverId)} driving` : ', no driver yet'
       return `Booked ${vehicle(a.vehicleId)} for ${job(a.projectId)} (${a.phaseId ? phaseName(a.phaseId) : 'whole job'}), ${dates(a.start, a.end)}${driver}${a.override ? ', though it clashed' : ''}`

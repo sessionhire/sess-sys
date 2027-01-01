@@ -28,6 +28,7 @@ import { jobPhotoCommandSchemas } from './job-photos.ts'
 import { quoteCommandSchemas } from './quotes.ts'
 import { ownCalendarCommandSchemas } from './own-calendar.ts'
 import { vehicleCommandSchemas } from './vehicles.ts'
+import { vehiclePaperCommandSchemas } from './vehicle-papers.ts'
 import { stepCommandSchemas } from './steps.ts'
 import { rackCommandSchemas } from './racks.ts'
 import { supplierCommandSchemas } from './suppliers.ts'
@@ -80,6 +81,7 @@ export const commandSchemas = {
   ...billingCommandSchemas,
   ...ownCalendarCommandSchemas,
   ...vehicleCommandSchemas,
+  ...vehiclePaperCommandSchemas,
   ...stepCommandSchemas,
   ...rackCommandSchemas,
   ...purchaseCommandSchemas,

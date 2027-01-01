@@ -326,9 +326,11 @@ describe('notifications', () => {
     await colly.send('project.update', { id: 'j3', status: 'confirmed' })
     const confirmed = (n: { forYou?: string }) => n.forYou?.startsWith('Confirmed: Harbour')
     const seans = (await notices(sean)).notices.filter(confirmed)
+    // The year is said once it isn't this one, which it stopped being on 1 January 2027.
+    const named = expect.stringMatching(/^Confirmed: Harbour Lights Festival, Mon 9 Nov( 2026)?$/)
     expect(seans.map((n) => [n.forYou, n.why])).toEqual([
-      ['Confirmed: Harbour Lights Festival, Mon 9 Nov', 'turn'],
-      ['Confirmed: Harbour Lights Festival, Mon 9 Nov', 'turn'],
+      [named, 'turn'],
+      [named, 'turn'],
     ])
     expect((await notices(nora)).notices.filter(confirmed)).toHaveLength(2)
     // Video has nothing on it.
@@ -418,6 +420,8 @@ describe('notifications', () => {
     const read = new Set([
       ...[...readNotices.toString().matchAll(/SELECT '(\w+)'/g)].map((m) => m[1]),
       ...[...handOffs.toString().matchAll(/c\.entity = '(\w+)'/g)].map((m) => m[1]),
+      // What came from a vehicle's page is read by the command that sent it, with the table it's in beside it (ADR 0353).
+      ...[...handOffs.toString().matchAll(/JOIN vehicle_(\w)(\w+)s /g)].map((m) => `vehicle${m[1]!.toUpperCase()}${m[2]}`),
     ])
     expect(read).toEqual(new Set(NOTICE_ENTITIES))
   })

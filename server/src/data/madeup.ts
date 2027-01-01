@@ -246,7 +246,8 @@ export function madeUpData(today: string): Mutation[] {
   add('leave.decide', { id: orlaLeave, approved: true, reason: '', by: aoife })
   const [cianStart, cianEnd] = week(25)
   add('leave.request', { id: newId(), personId: cian, type: 'annual', start: cianStart, end: cianEnd, note: 'Flights booked, if that suits.' })
-  add('lieu.log', { id: newId(), personId: cian, day: day(-9), days: 1, note: 'Drove the gala kit back.' })
+  // In this leave year too, in the first days of January.
+  add('lieu.log', { id: newId(), personId: cian, day: [day(-9), `${year}-01-01`].sort().at(-1)!, days: 1, note: 'Drove the gala kit back.' })
 
   // Crew asked for from the jobs, and what each person said.
   const venues = new Map([riverside, northbank, granary, pier3, clonmore].map((v) => [v.id, venueLabel(v)]))
@@ -507,6 +508,13 @@ export function madeUpData(today: string): Mutation[] {
     checks: { test: check(25), tax: check(100), insurance: check(150), service: check(60), tacho: not },
   }).id
   add('vehicle.offRoad', { id: luton, out: { since: day(-1), until: day(4), note: 'In for a new clutch' } })
+  // Its documents and a fault (ADR 0353), as links: made-up data has no files.
+  const paper = (vehicleId: string, kind: 'insurance' | 'test' | 'receipt', title: string, shown: boolean) => add('vehicleDocument.save', { id: newId(), vehicleId, kind, title, link: 'https://example.com/made-up-document.pdf', shown })
+  paper(bigVan, 'insurance', 'Insurance certificate', true)
+  paper(bigVan, 'test', 'CVRT certificate', true)
+  paper(bigVan, 'receipt', 'New tyres, front', false)
+  paper(luton, 'insurance', 'Insurance certificate', true)
+  add('vehicleFault.report', { id: newId(), vehicleId: bigVan, note: 'Brake light out, back left.', safe: true, reporter: 'Cian Murphy' })
   const errand = add('project.create', { id: newId(), name: 'Collect stage decks from Murt', clientId: null, venueId: null, status: 'confirmed', kind: 'errand', notes: '20 decks and legs, ready from 10:00.' }).id
   const errandDay = phase(errand, 'Errand', 1, 1)
   const book = (vehicleId: string, p: { id: string; projectId: string; start: string; end: string }, driverId: string | null, notes = '', override = false) =>

@@ -340,6 +340,12 @@ export const CHECKED = {
     what: named('vehicle'),
   },
   'vehicle.offRoad': { entity: 'vehicle', fields: { out: 'time off the road' }, what: named('vehicle'), joined: 'for', read: (d) => ({ ...d, out: d.outOfService }) },
+  'vehicleDocument.save': {
+    entity: 'vehicleDocument',
+    fields: { kind: 'kind', title: 'title', link: 'link', shown: 'choice to show it in the vehicle' },
+    also: { vehicleId: WHOSE, runsOut: "the day the vehicle's check moves on to, which is kept on the vehicle" },
+    what: titled('document'),
+  },
   'vehicleBooking.update': {
     entity: 'vehicleBooking',
     fields: { vehicleId: 'vehicle', phaseId: 'phase', start: 'first day', end: 'last day', driverId: 'driver', notes: 'note', driveMinutes: 'drive time', arriveBy: 'time at the venue', leaveAt: 'time it leaves the venue' },
@@ -745,6 +751,9 @@ export const NOT_CHECKED: Record<Exclude<CommandName, keyof typeof CHECKED>, str
   'billing.said': PRESS,
   'ownCalendar.stop': GONE,
   'vehicle.archive': PRESS,
+  'vehicleDocument.remove': GONE,
+  'vehicleFault.report': NEW,
+  'vehicleFault.close': PRESS,
   'vehicleBooking.add': NEW,
   'vehicleBooking.remove': GONE,
   'jobRank.set': 'An order moved by hand: the last move is the order, and only the jobs named take new places.',

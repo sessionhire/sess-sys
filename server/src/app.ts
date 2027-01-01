@@ -53,6 +53,8 @@ import { DocumentFiles } from './documents/files.ts'
 import { registerDocumentRoutes } from './documents/routes.ts'
 import { readLogo, registerPhotoRoutes } from './documents/photos.ts'
 import { registerJobPhotoRoutes } from './documents/job-photo-routes.ts'
+import { VEHICLE_SCRIPT } from './vehicles/page.ts'
+import { registerVehiclePages } from './vehicles/page-routes.ts'
 import { registerLinkPhotoRoutes } from './documents/link-photo-routes.ts'
 import { DueErasures } from './erasure/due.ts'
 import { ErasureList } from './erasure/list.ts'
@@ -397,7 +399,7 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   // that compressed, and it is opened from a text on site or in a van. Not the calendar feed under the link (calendar
   // apps fetch it on their own and it is kept as it always was), nor the documents' files.
   // Set before the plugin, so its own look at each route sees it.
-  const linkPage = (url: string) => url.startsWith('/f/:token') && url !== '/f/:token/calendar.ics' && !url.startsWith('/f/:token/documents')
+  const linkPage = (url: string) => url === '/v/:code' || url.startsWith('/f/:token') && url !== '/f/:token/calendar.ics' && !url.startsWith('/f/:token/documents')
   app.addHook('onRoute', (route) => {
     if (!(route.url.startsWith('/api/') || linkPage(route.url)) || route.websocket) route.compress = false
   })
@@ -551,7 +553,7 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   // The server's own pages get a strict content security policy (audit finding 24); the app shell sets its own as it's
   // served, below, and a document's file a stricter one of its own (ADR 0029). Anything else isn't a page, and needs only
   // to stay out of other sites' frames.
-  const pages = pagePolicy([COPY_SCRIPT, CELEBRATE_SCRIPT, EGG_SCRIPT, TEXT_SIZE_SCRIPT, PILLS_SCRIPT, PHOTOS_SCRIPT, ADD_PHOTOS_SCRIPT, IN_APP_SCRIPT, PHONE_SCRIPT])
+  const pages = pagePolicy([COPY_SCRIPT, CELEBRATE_SCRIPT, EGG_SCRIPT, TEXT_SIZE_SCRIPT, PILLS_SCRIPT, PHOTOS_SCRIPT, ADD_PHOTOS_SCRIPT, IN_APP_SCRIPT, PHONE_SCRIPT, VEHICLE_SCRIPT])
   app.addHook('onSend', async (req, reply) => {
     reply.header('x-content-type-options', 'nosniff')
     if (!reply.hasHeader('content-security-policy')) {
@@ -810,6 +812,7 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   registerPhotoRoutes(app, { db, files: documents, onChange: changed })
   registerJobPhotoRoutes(app, { db, files: documents, onChange: changed })
   registerLinkPhotoRoutes(app, { db, files: documents, onChange: changed })
+  registerVehiclePages(app, { db, files: documents, onChange: changed })
   registerLinkReports(app, { db, files: documents, issues: app.reportIssues })
   registerBackupRoutes(app, backups)
   registerDataRoutes(app, { db, backups, documents, onChange: changed })

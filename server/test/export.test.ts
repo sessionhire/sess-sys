@@ -219,6 +219,8 @@ describe('download everything', () => {
       'use_screens',
       'users',
       'vehicle_bookings',
+      'vehicle_documents',
+      'vehicle_faults',
       'vehicles',
       'venue_feed_links',
       'venue_layout_items',

@@ -16,6 +16,7 @@ import {
   type VehicleBooking,
   type VehicleEntities,
 } from '../vehicles.ts'
+import { checkOfDocument, faultOrder, toCheck, vehicleDocumentOrder, type VehicleDocument, type VehicleFault, type VehiclePaperEntities } from '../vehicle-papers.ts'
 import { earliestCall, roadFor, roadTimes, warehouseFrom, type Drive, type Road } from '../road.ts'
 import type { Pin } from '../jobs.ts'
 import type { CrewView, PersonView } from './crew-view.ts'
@@ -37,6 +38,17 @@ export interface VehicleView extends Vehicle {
   pending: boolean
   /** Its bookings on jobs going ahead or pencilled in, soonest first. */
   bookings: BookingView[]
+  /** Its documents (ADR 0353), as they're offered: the ones this reader is sent. */
+  documents: VehicleDocumentView[]
+  /** What's wrong with it: the open ones first, the ones not safe to drive before the rest. */
+  faults: VehicleFaultView[]
+}
+
+export interface VehicleDocumentView extends VehicleDocument {
+  pending: boolean
+}
+export interface VehicleFaultView extends VehicleFault {
+  pending: boolean
 }
 
 export type BookingTone = 'bad' | 'warn' | 'quiet'
@@ -72,13 +84,18 @@ export interface VehiclesView {
   clashesWith(vehicleId: string, start: string, end: string, except?: string): { booking: BookingView; days: string[] }[]
   /** Checks run out, or running out in the next 30 days, for every vehicle not retired, soonest first. */
   reminders: CheckReminder<VehicleView>[]
+  /** With a fault still open (ADR 0353), by name. */
+  withFaults: VehicleView[]
+  /** With a document sent from its page that nobody has checked, by name. */
+  toCheck: VehicleView[]
   /** Where the drives are measured from (ADR 0179): the warehouse's pin, or Dublin city centre while it isn't set. */
   from: { pin: Pin; set: boolean }
   /** The road a booking as it stands or as it's being changed would take: for the booking form, before it's sent. */
   roadOf(b: Pick<VehicleBooking, 'vehicleId' | 'projectId' | 'phaseId' | 'start' | 'end' | 'driveMinutes' | 'arriveBy' | 'leaveAt'>): Road
 }
 
-type Tables = { [E in keyof VehicleEntities]: Record<string, VehicleEntities[E]> }
+type Records = VehicleEntities & VehiclePaperEntities
+type Tables = { [E in keyof Records]: Record<string, Records[E]> }
 
 const soonest = (a: Pick<BookingView, 'start' | 'end' | 'id'>, b: Pick<BookingView, 'start' | 'end' | 'id'>) =>
   a.start.localeCompare(b.start) || a.end.localeCompare(b.end) || a.id.localeCompare(b.id)
@@ -104,6 +121,10 @@ export function vehiclesView(
   for (const v of Object.values(entities.vehicle ?? {})) vehicles.set(v.id, { ...v, pending: false })
   const bookings = new Map<string, VehicleBooking & { pending: boolean }>()
   for (const b of Object.values(entities.vehicleBooking ?? {})) bookings.set(b.id, { ...b, pending: false })
+  const documents = new Map<string, VehicleDocumentView>()
+  for (const d of Object.values(entities.vehicleDocument ?? {})) documents.set(d.id, { ...d, pending: false })
+  const faults = new Map<string, VehicleFaultView>()
+  for (const f of Object.values(entities.vehicleFault ?? {})) faults.set(f.id, { ...f, pending: false })
 
   for (const m of outbox) {
     if (m.appliedSeq !== undefined && m.appliedSeq <= cursor) continue
@@ -125,6 +146,29 @@ export function vehiclesView(
         const a = m.args as CommandArgs<'vehicle.archive'>
         const v = vehicles.get(a.id)
         if (v) vehicles.set(a.id, { ...v, archived: a.archived, pending: true })
+        break
+      }
+      case 'vehicleDocument.save': {
+        const { runsOut, ...a } = m.args as CommandArgs<'vehicleDocument.save'>
+        const was = documents.get(a.id)
+        documents.set(a.id, { ...a, file: was?.file ?? null, sender: was?.sender ?? '', checkedAt: was?.checkedAt ?? m.createdAt, addedAt: was?.addedAt ?? m.createdAt, pending: true })
+        const check = checkOfDocument(a.kind)
+        const v = vehicles.get(a.vehicleId)
+        if (runsOut && check && v) vehicles.set(v.id, { ...v, checks: { ...v.checks, [check]: { needed: true, expires: runsOut } }, pending: true })
+        break
+      }
+      case 'vehicleDocument.remove':
+        documents.delete((m.args as CommandArgs<'vehicleDocument.remove'>).id)
+        break
+      case 'vehicleFault.report': {
+        const a = m.args as CommandArgs<'vehicleFault.report'>
+        if (!faults.has(a.id)) faults.set(a.id, { ...a, at: m.createdAt, file: null, closedAt: null, repair: '', pending: true })
+        break
+      }
+      case 'vehicleFault.close': {
+        const a = m.args as CommandArgs<'vehicleFault.close'>
+        const f = faults.get(a.id)
+        if (f) faults.set(a.id, { ...f, closedAt: a.closed ? (f.closedAt ?? m.createdAt) : null, repair: a.repair, pending: true })
         break
       }
       case 'vehicleBooking.add': {
@@ -151,7 +195,9 @@ export function vehiclesView(
   const jobById = new Map(jobs.jobs.map((j) => [j.id, j]))
   const people = new Map(crew.people.map((p) => [p.id, p]))
   const views = new Map<string, VehicleView>()
-  for (const v of vehicles.values()) views.set(v.id, { ...v, bookings: [] })
+  for (const v of vehicles.values()) views.set(v.id, { ...v, bookings: [], documents: [], faults: [] })
+  for (const d of [...documents.values()].sort(vehicleDocumentOrder)) views.get(d.vehicleId)?.documents.push(d)
+  for (const f of [...faults.values()].sort(faultOrder)) views.get(f.vehicleId)?.faults.push(f)
 
   const from = warehouseFrom(warehouse)
   const roadOf: VehiclesView['roadOf'] = (b) => {
@@ -220,6 +266,8 @@ export function vehiclesView(
       ;(c.booking.hold === 'held' ? clashTone : warn).push(words)
     }
     if (offRoadOn(v, b.start, b.end, today)) clashTone.push(offRoadLine(v))
+    // Someone who had it says it shouldn't be driven (ADR 0353): said until whoever looks after it says it's fixed.
+    for (const f of v.faults) if (!f.closedAt && !f.safe) clashTone.push(`${v.name} is reported not safe to drive: ${f.note}`)
     if (b.driver) {
       const no = driverRefusal(b.driver, b.start, b.end, today)
       if (no) bad.push(no)
@@ -254,6 +302,8 @@ export function vehiclesView(
         .map((o) => ({ booking: o, days: shared({ start, end }, o.road) }))
         .filter((c) => c.days.length > 0),
     reminders: checkReminders(kept, today),
+    withFaults: kept.filter((v) => v.faults.some((f) => !f.closedAt)),
+    toCheck: kept.filter((v) => v.documents.some(toCheck)),
     from,
     roadOf,
   }

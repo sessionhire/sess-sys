@@ -555,7 +555,7 @@ describe('what each role reads', () => {
     await ok('offer.send', { id: 'sean-lx', callId: 'lx', personId: 'sean', override: false })
     const s = { sh_session: await signIn(sean) }
     const feed = await pull(s)
-    expect(feed.reading).toEqual({ rates: false, links: 'own', personId: 'sean', details: 'phones', documents: 'own', clientDocuments: false, clientTerms: false })
+    expect(feed.reading).toEqual({ rates: false, links: 'own', personId: 'sean', details: 'phones', documents: 'own', clientDocuments: false, clientTerms: false, vehicleDocuments: false })
     expect(leaks(feed, 'sean')).toEqual({ rates: [], links: [] })
     // The records are all there, so the screens work, and say what's left out.
     expect(feed.of('crewCall', 'lx')).toMatchObject({ role: 'Stagehand', dayRateCents: null, rateHidden: true })

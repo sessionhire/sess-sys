@@ -190,6 +190,28 @@ describe('the bookings as a device sees them', () => {
     expect(b3.problems.find((p) => /off the road/.test(p.text))?.tone).toBe('warn')
   })
 
+  it('shows its documents and faults, and warns a booking off a vehicle said not to be safe until it is fixed (ADR 0353)', () => {
+    const say = (name: string, args: unknown) => ({ id: `${name}-${JSON.stringify(args)}`, name, args, createdAt: '2026-10-05T09:00:00Z' }) as Mutation
+    const faults = [
+      say('vehicleFault.report', { id: 'bulb', vehicleId: 'van', note: 'Brake light out', safe: true, reporter: 'Aoife' }),
+      say('vehicleFault.report', { id: 'brakes', vehicleId: 'van', note: 'Brakes grinding', safe: false, reporter: 'Cian' }),
+    ]
+    const insurance = say('vehicleDocument.save', { id: 'ins', vehicleId: 'van', kind: 'insurance', title: 'Insurance certificate', link: 'https://example.com/i.pdf', shown: true, runsOut: '2028-01-01' })
+    const { vehicles } = seen([...faults, insurance])
+    const v = vehicles.get('van')!
+    expect(v.faults.map((f) => f.id)).toEqual(['brakes', 'bulb'])
+    expect(vehicles.withFaults.map((x) => x.id)).toEqual(['van'])
+    expect(v.documents).toMatchObject([{ id: 'ins', shown: true, pending: true }])
+    // Saved here, so there's nothing to check; and the check moved on with it.
+    expect(vehicles.toCheck).toEqual([])
+    expect(v.checks.insurance).toEqual({ needed: true, expires: '2028-01-01' })
+    const words = (all: typeof vehicles) => all.bookings.find((b) => b.id === 'b1')!.problems.map((p) => p.text)
+    expect(words(vehicles)).toContain('Big Van is reported not safe to drive: Brakes grinding')
+    const fixed = seen([...faults, say('vehicleFault.close', { id: 'brakes', closed: true, repair: 'New pads' })]).vehicles
+    expect(words(fixed).join()).not.toContain('not safe to drive')
+    expect(fixed.get('van')!.faults.map((f) => f.id)).toEqual(['bulb', 'brakes'])
+  })
+
   it('lays this device’s waiting changes over what the server sent', () => {
     const out = seen([
       { id: 'm1', name: 'vehicleBooking.remove', args: { id: 'b2' }, createdAt: '2026-10-05T09:00:00Z' } as Mutation,

@@ -35,6 +35,11 @@ import {
   attachmentDetails,
   attachmentFileTypeOf,
   itemCertificateDetails,
+  readsVehicleDocumentOf,
+  VEHICLE_DOCUMENTS_REFUSAL,
+  vehicleDocumentDetails,
+  vehicleName,
+  type VehicleDocument,
 } from '@sh/shared'
 import type { FastifyError, FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import { REFUSED, renderGone } from '../crew/page.ts'
@@ -58,6 +63,9 @@ import { fileKeyOf, getDocument } from './store.ts'
 import { corrected } from './venue-feed.ts'
 import { isGlb, saysItsVenue } from './venue-file.ts'
 import { attachmentFile, attachmentFileKeyOf, correctedPlanFile, getAttachment, ownerName, planVersions, putPlanBack } from './attachments.ts'
+import { getVehicleDocument, getVehicleFault, paperFileKeyOf, vehicleDocumentFile } from '../vehicles/papers.ts'
+import { asOneFile } from '../vehicles/photos-pdf.ts'
+import { getVehicle } from '../vehicles/store.ts'
 import { certificateItemName, getItemCertificate, itemCertificateFile, itemCertificateFileKeyOf } from '../stock/certificates.ts'
 
 /**
@@ -91,10 +99,14 @@ type CertificateReq = FastifyRequest<{
   Params: { id: string }
   Querystring: { client?: string; seen?: string; kind?: string; title?: string; day?: string; expires?: string; link?: string; assets?: string }
 }>
+type VehicleDocumentReq = FastifyRequest<{
+  Params: { id: string }
+  Querystring: { client?: string; seen?: string; vehicleId?: string; kind?: string; title?: string; link?: string; shown?: string; runsOut?: string }
+}>
 type LinkReq = FastifyRequest<{ Params: { token: string; id?: string } }>
 
 /** Who's sending a file from the app, and how far their copy had read when they opened the form it came with (seen.ts). */
-const whoFrom = (req: OfficeReq | AttachmentReq | CertificateReq): Who => ({
+const whoFrom = (req: OfficeReq | AttachmentReq | CertificateReq | VehicleDocumentReq): Who => ({
   clientId: req.query.client,
   userId: req.user?.id,
   device: describeDevice(req.headers['user-agent']),
@@ -365,6 +377,65 @@ export function registerDocumentRoutes(app: FastifyInstance, { db, files, onChan
         if (err instanceof FileLocked) return reply.code(409).send({ error: err.message })
         throw err
       }
+    })
+
+    /**
+     * A file put on a vehicle's document (ADR 0353), with its details, as for a venue's. A photo of it becomes a PDF, as one
+     * sent from the vehicle's page does, so they all open the same way.
+     */
+    scope.post('/api/vehicle-documents/:id/file', { bodyLimit: ROUTE_LIMIT, config: { needs: 'stock' } }, async (req: VehicleDocumentReq, reply) => {
+      if (!files.on) return reply.code(409).send({ error: FILES_WAIT_LINK })
+      const body = req.body
+      if (!Buffer.isBuffer(body) || body.length === 0) return reply.code(400).send({ error: NO_FILE })
+      if (body.length > MAX_FILE_BYTES) return reply.code(413).send({ error: FILE_TOO_BIG })
+      const q = req.query
+      const details = vehicleDocumentDetails.safeParse({
+        id: req.params.id,
+        vehicleId: q.vehicleId,
+        kind: q.kind,
+        title: q.title,
+        link: q.link || null,
+        shown: q.shown === 'yes',
+        runsOut: q.runsOut || undefined,
+      })
+      if (!details.success) return reply.code(400).send({ error: details.error.issues[0]?.message ?? 'Check the details and try again.' })
+      const file = await asOneFile([body], details.data.title)
+      if ('refused' in file) return reply.code(415).send({ error: file.refused })
+      try {
+        await vehicleDocumentFile(db, files, details.data, file.data, file.type, whoFrom(req))
+      } catch (err) {
+        if (err instanceof Refused) return reply.code(409).send({ error: err.reason.message })
+        if (err instanceof NotKept) return reply.code(502).send({ error: err.message })
+        throw err
+      }
+      onChange()
+      return { ok: true }
+    })
+
+    /** A vehicle's document, or the photos of a fault on one, as a file. */
+    const vehicleFile = async (reply: FastifyReply, table: 'vehicle_documents' | 'vehicle_faults', of: { id: string; vehicleId: string; title: string; file: VehicleDocument['file'] }) => {
+      const key = await paperFileKeyOf(db, table, of.id)
+      if (!key || !of.file) return reply.code(404).send({ error: "There's no file for this one." })
+      if (!files.on) return reply.code(409).send({ error: "The file is in the storage bucket, which isn't set up on this server." })
+      const v = await getVehicle(db, of.vehicleId)
+      try {
+        return sendFile(reply, await files.read(key), of.file.type, documentFileName(v ? vehicleName(v) : '', of.title, of.file.type))
+      } catch (err) {
+        if (err instanceof FileGone) return reply.code(404).send({ error: err.message })
+        if (err instanceof FileLocked) return reply.code(409).send({ error: err.message })
+        throw err
+      }
+    }
+    scope.get('/api/vehicle-documents/:id/file', async (req: VehicleDocumentReq, reply) => {
+      const doc = await getVehicleDocument(db, req.params.id)
+      if (!doc) return reply.code(404).send({ error: 'That document is no longer there.' })
+      if (!readsVehicleDocumentOf(await readingOf(db.reads, req.role, req.reader ?? {}), doc)) return reply.code(403).send({ error: VEHICLE_DOCUMENTS_REFUSAL })
+      return vehicleFile(reply, 'vehicle_documents', doc)
+    })
+    scope.get('/api/vehicle-faults/:id/file', async (req: VehicleDocumentReq, reply) => {
+      const fault = await getVehicleFault(db, req.params.id)
+      if (!fault) return reply.code(404).send({ error: 'That fault is no longer there.' })
+      return vehicleFile(reply, 'vehicle_faults', { ...fault, title: 'Photos of a fault' })
     })
 
     const noStore = (reply: FastifyReply) => reply.header('cache-control', 'no-store').header('x-robots-tag', 'noindex')

@@ -43,3 +43,23 @@ p.van-state.bad, p.van-state.warn { font-weight: 600; }
 .drives-from { margin: 0 0 var(--ds-space-3); }
 .van-day p.problem { display: block; }
 .vans-plan .plan-controls { row-gap: var(--ds-space-2); }
+
+/* A vehicle's documents, faults and QR code (ADR 0353). */
+.van-fault b { overflow-wrap: anywhere; white-space: pre-line; }
+.app .grid-form .van-safe { display: flex; flex-wrap: wrap; gap: var(--ds-space-2) var(--ds-space-5); align-items: center; margin: 0; padding: 0; border: 0; }
+.vehicle-qr { display: block; width: 176px; height: 176px; border: 1px solid var(--line); border-radius: var(--radius-control); background: #fff; }
+.vehicle-code-card { display: flex; flex-wrap: wrap; gap: var(--ds-space-3) var(--ds-space-4); align-items: flex-end; }
+.print-codes { display: grid; gap: var(--ds-space-1); justify-items: start; }
+.print-codes small { color: var(--muted); font-size: var(--text-hint); }
+/* On paper: black on white whatever the theme, a card a quarter of the page with a line to cut along. */
+@media print {
+  .print-sheet.vehicle-codes { display: flex; flex-wrap: wrap; align-content: flex-start; gap: 0; color: #000; background: #fff; }
+  .vehicle-code { width: 95mm; height: 136mm; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2mm; padding: 5mm; border: 1px dashed #999; text-align: center; break-inside: avoid; overflow: hidden; }
+  .vehicle-code .logo svg { display: block; height: 11mm; width: auto; color: #000; }
+  .vehicle-code h1 { margin: 0; font-size: 20pt; line-height: 1.15; color: #000; overflow-wrap: anywhere; }
+  .vehicle-code p { margin: 0; color: #000; }
+  .vehicle-code .reg { font-size: 13pt; font-weight: 600; }
+  .vehicle-code .vehicle-qr { width: 62mm; height: 62mm; border: 0; border-radius: 0; }
+  .vehicle-code .say { font-size: 14pt; font-weight: 700; }
+  .vehicle-code ul { list-style: none; margin: 0; padding: 0; font-size: 11pt; line-height: 1.4; }
+}

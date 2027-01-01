@@ -38,6 +38,8 @@ export const TIME_KINDS = [
   { key: 'fault', label: 'Fix or find an item', minutes: 30 },
   { key: 'test', label: 'Test kit', minutes: 5, each: 'item', least: 10 },
   { key: 'check', label: "Renew a vehicle's check", minutes: 30 },
+  { key: 'van-fault', label: 'Sort out a fault on a vehicle', minutes: 30 },
+  { key: 'van-papers', label: 'Check documents sent from a vehicle', minutes: 5, each: 'document' },
   { key: 'count', label: 'Count a place', minutes: 30 },
   { key: 'cert', label: "Get someone's new certificate", minutes: 10 },
   { key: 'answers', label: 'Check answers from crew', minutes: 3, each: 'answer', least: 5 },

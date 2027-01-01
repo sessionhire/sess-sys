@@ -22,6 +22,7 @@ import { VENUE_MARK_ENTITY_NAMES, type VenueMarkEntities } from './venue-marks.t
 import { QUOTE_ENTITY_NAMES, type QuoteEntities } from './quotes.ts'
 import { OWN_CALENDAR_ENTITY_NAMES, type OwnCalendarEntities } from './own-calendar.ts'
 import { VEHICLE_ENTITY_NAMES, type VehicleEntities } from './vehicles.ts'
+import { VEHICLE_PAPER_ENTITY_NAMES, type VehiclePaperEntities } from './vehicle-papers.ts'
 import { STEP_ENTITY_NAMES, type StepEntities } from './steps.ts'
 import { RACK_ENTITY_NAMES, type RackEntities } from './racks.ts'
 import { PURCHASE_ENTITY_NAMES, type PurchaseEntities } from './purchases.ts'
@@ -62,6 +63,7 @@ export interface Entities
     QuoteEntities,
     OwnCalendarEntities,
     VehicleEntities,
+    VehiclePaperEntities,
     StepEntities,
     RackEntities,
     PurchaseEntities,
@@ -101,6 +103,7 @@ export const ENTITY_NAMES: readonly EntityName[] = [
   ...QUOTE_ENTITY_NAMES,
   ...OWN_CALENDAR_ENTITY_NAMES,
   ...VEHICLE_ENTITY_NAMES,
+  ...VEHICLE_PAPER_ENTITY_NAMES,
   ...STEP_ENTITY_NAMES,
   ...RACK_ENTITY_NAMES,
   ...PURCHASE_ENTITY_NAMES,

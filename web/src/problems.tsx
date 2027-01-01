@@ -210,6 +210,15 @@ function describer(view: View): (m: Mutation) => string {
         return `Save the vehicle ${str(a.name, 'a vehicle')}`
       case 'vehicle.offRoad':
         return a.out ? `Take ${vehicle(a.id)} off the road` : `Put ${vehicle(a.id)} back on the road`
+      // A vehicle's papers (ADR 0353): a file goes straight to the server, so only links, details and faults wait here.
+      case 'vehicleDocument.save':
+        return `Save ${str(a.title, 'a document')} for ${vehicle(a.vehicleId)}`
+      case 'vehicleDocument.remove':
+        return "Remove a vehicle's document"
+      case 'vehicleFault.report':
+        return `Log a fault on ${vehicle(a.vehicleId)}: ${str(a.note, 'no words')}`
+      case 'vehicleFault.close':
+        return a.closed ? 'Mark a fault on a vehicle as fixed' : 'Open a fault on a vehicle again'
       case 'vehicle.archive':
         return a.archived ? `Put ${vehicle(a.id)} away as sold or gone` : `Bring ${vehicle(a.id)} back`
       case 'purchase.ask':
