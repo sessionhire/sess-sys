@@ -38,7 +38,7 @@ import { open } from '../calendar/crypto.ts'
 import { GoogleError, type Google } from '../calendar/google.ts'
 import { applyMutation } from '../commands.ts'
 import type { Db, Queryable } from '../db.ts'
-import { NoAnswer } from './claude.ts'
+import { NoAnswer, Unreachable } from './claude.ts'
 import { Gmail, GMAIL_SEND_SCOPE, type Mail } from './gmail.ts'
 import { COMPANY, enquiryRules, adviceRules, NOT_INSTRUCTIONS, stockBlock, stockModels, type Assistant, type Names } from './routes.ts'
 
@@ -58,12 +58,22 @@ import { COMPANY, enquiryRules, adviceRules, NOT_INSTRUCTIONS, stockBlock, stock
 
 /** How often the mailbox is looked at. */
 const LOOK_MS = 5 * 60_000
-/** At most this many threads are read in one look, so a full mailbox is caught up over a few looks, not one long one. */
+/** At most this many threads are read with Claude in one look, so a full mailbox is caught up over a few looks, not one long one. */
 const MOST_THREADS = 6
+/** And this many opened in all, with those passed over without asking (a newsletter, what the mailbox itself sent). */
+const MOST_OPENED = 40
 /** A thread Claude can't read is tried this many times at the same mail, then set aside until new mail comes on it (ADR 0199). */
 const MOST_TRIES = 3
 /** Claude's log keeps this many days (ADR 0200). */
 export const LOG_DAYS = 90
+/**
+ * A look lists at most this much mail since where reading had got to. Only after a long stop is there anything like it:
+ * the start moves on as mail is read (ADR 0364), and the oldest waiting is read first.
+ */
+const MOST_LISTED = 3_000
+/** The start is left this far behind what has been read: nothing is lost to an email Gmail files a little out of order, and what's seen is skipped anyway. */
+const START_BACK_MS = 24 * 3_600_000
+const OLDEST_BACK_MS = 3_600_000
 /** A thread is cut to its latest mails, and Claude's ask to this many characters of them. */
 const MOST_MAILS = 20
 const THREAD_LENGTH = 40_000
@@ -208,27 +218,49 @@ export class Mailbox {
     let read = 0
     try {
       const token = await this.token(r)
-      const ids = await this.gmail.since(token, new Date(r.read_after ?? r.connected_at))
-      const seen = new Set((await this.db.reads.query<{ id: string }>('SELECT id FROM mail_seen WHERE id = ANY($1)', [ids.map((m) => m.id)])).rows.map((x) => x.id))
-      const fresh = ids.filter((m) => !seen.has(m.id))
+      const began = this.now()
+      const from = new Date(r.read_after ?? r.connected_at)
+      const ids = await this.gmail.since(token, from, MOST_LISTED)
+      if (ids.length >= MOST_LISTED) this.log?.warn({ listed: ids.length }, 'More mail came to the operations mailbox since it was last read than one look lists; what is older than the list is left unread')
+      const unseen = async () => {
+        const seen = new Set((await this.db.query<{ id: string }>('SELECT id FROM mail_seen WHERE id = ANY($1)', [ids.map((m) => m.id)])).rows.map((x) => x.id))
+        return ids.filter((m) => !seen.has(m.id))
+      }
+      const fresh = await unseen()
       // Oldest first, so a thread's job is made before a later thread about it is read.
-      const threads = [...new Set(fresh.map((m) => m.threadId).reverse())].slice(0, MOST_THREADS)
+      const threads = [...new Set(fresh.map((m) => m.threadId).reverse())].slice(0, MOST_OPENED)
+      let asked = 0
       for (const t of threads) {
-        if (await this.assistant.refusal()) break
+        if (asked >= MOST_THREADS || (await this.assistant.refusal())) break
         const log: ReadLog = { did: [], tally: { cents: 0 } }
         try {
-          await this.readThread(token, t, log)
+          // One passed over without asking doesn't keep an enquiry behind it waiting for the next look.
+          if (await this.readThread(token, t, log)) asked++
           await this.db.query('DELETE FROM mail_failures WHERE thread_id = $1', [t])
         } catch (err) {
-          // Google turning the app away stops the look; anything else is this thread's, and the rest are read (ADR 0199).
-          if (err instanceof GoogleError) throw err
+          // Google turning the app away stops the look, and so does Claude not being there (ADR 0364): neither is about
+          // this thread, so no try is counted against it. Anything else is this thread's, and the rest are read (ADR 0199).
+          if (err instanceof GoogleError || err instanceof Unreachable) throw err
           await this.failed(t, err, log)
+          asked++
         }
         read++
       }
+      // Reading carries on from here next time (ADR 0364): a day behind this look when nothing is left waiting, or just
+      // behind the oldest email still waiting (more threads than one look reads, or one to try again). Never backwards.
+      const waiting = fresh.length ? await unseen() : []
+      const oldest = waiting.length ? await this.gmail.when(token, waiting[waiting.length - 1]!.id).catch(() => undefined) : undefined
+      const next = waiting.length ? (oldest ? Math.min(oldest.getTime() - OLDEST_BACK_MS, began.getTime() - START_BACK_MS) : from.getTime()) : began.getTime() - START_BACK_MS
+      if (next > from.getTime()) await this.db.query('UPDATE assistant_mailbox SET read_after = $2 WHERE id = $1 AND read_after < $2', [MAILBOX_ID, new Date(next)])
       await this.db.query('UPDATE assistant_mailbox SET looked_at = $2, problem = NULL WHERE id = $1', [MAILBOX_ID, this.now()])
       await this.db.query(`DELETE FROM mail_reads WHERE at < $1::timestamptz - make_interval(days => $2::int)`, [this.now(), LOG_DAYS])
     } catch (err) {
+      // Claude not there: the mail waits as it is, said on Admin › Status until a look gets through (ADR 0364).
+      if (err instanceof Unreachable) {
+        this.log?.warn({ why: err.why }, 'Claude could not be reached, so the operations mailbox was not read')
+        await this.db.query(`UPDATE assistant_mailbox SET problem = $2 WHERE id = $1 AND state = 'on'`, [MAILBOX_ID, `Claude couldn’t be reached, so the mail is waiting for it. ${err.why}`])
+        return read
+      }
       await this.stopped(err, 'read')
       throw err
     } finally {
@@ -244,20 +276,21 @@ export class Mailbox {
   private async failed(threadId: string, err: unknown, log: ReadLog): Promise<void> {
     const why = err instanceof NoAnswer ? err.message : 'The app turned down what Claude made from it.'
     this.log?.warn({ err: err instanceof Error ? err.message : String(err), threadId }, 'Claude could not read a thread from the operations mailbox')
-    let mails: Mail[] = []
+    let all: Mail[] = []
     try {
-      mails = (await this.gmail.thread(await this.token((await this.row()) ?? {}), threadId)).slice(-MOST_MAILS)
+      all = await this.gmail.thread(await this.token((await this.row()) ?? {}), threadId)
     } catch {
       // Counted all the same.
     }
+    const mails = all.slice(-MOST_MAILS)
     const { rows } = await this.db.query<{ tries: number }>(
       `INSERT INTO mail_failures (thread_id, messages, tries, problem, at) VALUES ($1, $2, 1, $3, $4)
        ON CONFLICT (thread_id) DO UPDATE SET tries = CASE WHEN mail_failures.messages = $2 THEN mail_failures.tries + 1 ELSE 1 END, messages = $2, problem = $3, at = $4, set_aside = false
        RETURNING tries`,
-      [threadId, mails.length, why.slice(0, 500), this.now()]
+      [threadId, all.length, why.slice(0, 500), this.now()]
     )
     const tries = rows[0]?.tries ?? 0
-    const aside = tries >= MOST_TRIES && mails.length > 0
+    const aside = tries >= MOST_TRIES && all.length > 0
     const reason = aside
       ? `Couldn’t be read ${tries} times, so it’s set aside until new mail comes on it. Quote it by hand, or paste it into New quote.`
       : `Couldn’t be read (try ${tries} of ${MOST_TRIES}); it’s tried again at the next look.`
@@ -265,7 +298,7 @@ export class Mailbox {
       await this.logRead(tx, { threadId, mails, decision: aside ? 'set-aside' : 'failed', projectId: null, reason, log, problem: why })
       if (!aside) return
       await tx.query('UPDATE mail_failures SET set_aside = true WHERE thread_id = $1', [threadId])
-      await tx.query('INSERT INTO mail_seen (id, thread_id) SELECT unnest($1::text[]), $2 ON CONFLICT DO NOTHING', [mails.map((m) => m.id), threadId])
+      await tx.query('INSERT INTO mail_seen (id, thread_id) SELECT unnest($1::text[]), $2 ON CONFLICT DO NOTHING', [all.map((m) => m.id), threadId])
     })
   }
 
@@ -293,19 +326,25 @@ export class Mailbox {
     )
   }
 
-  /** Reads a whole thread with Claude and acts on it: a new job and its draft, a draft kept up to date, or changes offered. */
-  async readThread(token: string, threadId: string, log: ReadLog = { did: [], tally: { cents: 0 } }): Promise<void> {
+  /**
+   * Reads a whole thread with Claude and acts on it: a new job and its draft, a draft kept up to date, or changes offered.
+   * False when it was passed over without asking Claude.
+   */
+  async readThread(token: string, threadId: string, log: ReadLog = { did: [], tally: { cents: 0 } }): Promise<boolean> {
     this.doing = log
     try {
-      await this.readThreadNow(token, threadId, log)
+      return await this.readThreadNow(token, threadId, log)
     } finally {
       this.doing = undefined
     }
   }
 
-  private async readThreadNow(token: string, threadId: string, log: ReadLog): Promise<void> {
-    const mails = (await this.gmail.thread(token, threadId)).slice(-MOST_MAILS)
-    if (!mails.length) return
+  private async readThreadNow(token: string, threadId: string, log: ReadLog): Promise<boolean> {
+    // Claude is shown the latest of a long conversation; every email of it counts as read all the same (ADR 0364), or
+    // the ones it wasn't shown would bring the whole conversation back at every look.
+    const all = await this.gmail.thread(token, threadId)
+    const mails = all.slice(-MOST_MAILS)
+    if (!mails.length) return false
     const known = (await this.db.reads.query<Row>('SELECT * FROM mail_threads WHERE id = $1', [threadId])).rows[0]
     const last = mails[mails.length - 1]!
     const outside = !isOwn(last.from)
@@ -324,15 +363,24 @@ export class Mailbox {
             // Files nothing here reads are named after Claude's summary, so it isn't taken as the whole of what was sent.
             [threadId, notes.subject, notes.sender, [notes.summary, attachedLine(mails)].filter(Boolean).join(' '), JSON.stringify(notes.questions), notes.advice ? JSON.stringify(notes.advice) : null]
           )
-        await tx.query('INSERT INTO mail_seen (id, thread_id) SELECT unnest($1::text[]), $2 ON CONFLICT DO NOTHING', [mails.map((m) => m.id), threadId])
+        await tx.query('INSERT INTO mail_seen (id, thread_id) SELECT unnest($1::text[]), $2 ON CONFLICT DO NOTHING', [all.map((m) => m.id), threadId])
       })
       // What Claude would ask the client goes on the to-do list (ADR 0287). The reading stands whether or not that works.
       if (notes && projectId)
         await this.listQuestions(threadId, projectId, notes.questions).catch((err) => this.log?.warn({ err: err instanceof Error ? err.message : String(err), threadId }, 'Claude’s questions could not be put on the to-do list'))
+      // Whether Claude was asked about it.
+      return decision !== 'skipped'
     }
     // A newsletter or a receipt is never an enquiry, and isn't worth asking about.
     let reading: MailReading | undefined
     if (!known && mails.every((m) => m.bulk)) return done('other', null, null, undefined, 'skipped', 'A newsletter or receipt, so it wasn’t sent to Claude.')
+    // Nor is what this mailbox itself sent and nobody has answered yet (ADR 0364): a quote, a statement, a sign-in code,
+    // a link sent again. Nothing is asked, kept or logged; an answer to it is new mail, and the conversation is read then.
+    const account = String((await this.row())?.account_email ?? '').toLowerCase()
+    if (!known && account && all.every((m) => addressOf(m.from) === account)) {
+      await this.db.query('INSERT INTO mail_seen (id, thread_id) SELECT unnest($1::text[]), $2 ON CONFLICT DO NOTHING', [all.map((m) => m.id), threadId])
+      return false
+    }
 
     const job = known?.project_id ? await jobOf(this.db.reads, known.project_id) : undefined
     const quote = job ? await currentQuote(this.db.reads, job.id) : undefined
@@ -595,6 +643,8 @@ interface Notes {
 
 /** Whether the connection was made with sending allowed (ADR 0101); one from before scopes were kept wasn't. */
 const maySend = (r: Row) => Array.isArray(r.scopes) && r.scopes.includes(GMAIL_SEND_SCOPE)
+/** The address alone of "Session Hire <operations@sessionhire.com>", in small letters. */
+const addressOf = (from: string) => (from.match(/<([^<>]+)>\s*$/)?.[1] ?? from).trim().toLowerCase()
 const isOwn = (from: string) => new RegExp(`@${OWN_DOMAIN.replace('.', '\\.')}>?\\s*$`, 'i').test(from.trim())
 /** "Aoife Byrne <aoife@liffey.ie>" as Aoife Byrne, or the address when there's no name. */
 export const senderOf = (from: string) => (from.match(/^\s*"?([^"<]+?)"?\s*</)?.[1] ?? from.replace(/[<>]/g, '')).trim().slice(0, 200)

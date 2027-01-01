@@ -2,11 +2,12 @@ import { irishToday, newId, workingDayAfter, type ClaudeLog, type ClaudeMade, ty
 import type { FastifyInstance } from 'fastify'
 import { afterEach, describe, expect, it } from 'vitest'
 import { buildApp } from '../src/app.ts'
-import type { Ask, Asked } from '../src/assistant/claude.ts'
+import { NoAnswer, unreachable, type Ask, type Asked } from '../src/assistant/claude.ts'
 import { bodyOf, Gmail, withoutQuoted } from '../src/assistant/gmail.ts'
 import { seal } from '../src/calendar/crypto.ts'
 import { pgliteDb } from '../src/db.ts'
 import { handOffs } from '../src/notices.ts'
+import { readAlerts } from '../src/status-alerts.ts'
 
 /**
  * Claude reading the operations mailbox (ADR 0098): a new enquiry becomes
@@ -46,13 +47,28 @@ interface FakeMail {
 
 function fakeGoogle(mails: FakeMail[]) {
   const asked: string[] = []
+  /** `real`: the list keeps to its `after:` and comes a hundred at a time, as Gmail's does. Left off, every email is listed at once. */
+  const as = { real: false }
   const fetch = (async (input: string | URL | Request) => {
     const url = String(input)
     asked.push(url)
     const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } })
     if (url.startsWith('https://oauth2.googleapis.com/token')) return json({ access_token: 'access', expires_in: 3600 })
     if (url.startsWith('https://oauth2.googleapis.com/revoke')) return json({})
-    if (url.startsWith('https://gmail.test/messages')) return json({ messages: [...mails].sort((a, b) => b.at - a.at).map((x) => ({ id: x.id, threadId: x.threadId })) })
+    const one = url.match(/^https:\/\/gmail\.test\/messages\/([^?/]+)\?format=minimal/)?.[1]
+    if (one) {
+      const x = mails.find((y) => y.id === one)
+      return x ? json({ id: x.id, threadId: x.threadId, internalDate: String(x.at) }) : new Response('{}', { status: 404 })
+    }
+    if (url.startsWith('https://gmail.test/messages')) {
+      const newest = [...mails].sort((a, b) => b.at - a.at)
+      const ids = (list: FakeMail[]) => list.map((x) => ({ id: x.id, threadId: x.threadId }))
+      if (!as.real) return json({ messages: ids(newest) })
+      const q = new URL(url).searchParams
+      const listed = newest.filter((x) => x.at >= Number(q.get('q')!.replace('after:', '')) * 1000)
+      const from = Number(q.get('pageToken') ?? 0)
+      return json({ messages: ids(listed.slice(from, from + 100)), ...(from + 100 < listed.length ? { nextPageToken: String(from + 100) } : {}) })
+    }
     const thread = url.match(/^https:\/\/gmail\.test\/threads\/([^?]+)/)?.[1]
     if (thread)
       return json({
@@ -83,7 +99,7 @@ function fakeGoogle(mails: FakeMail[]) {
       })
     return new Response('{}', { status: 404 })
   }) as typeof globalThis.fetch
-  return { fetch, asked }
+  return { fetch, asked, as }
 }
 
 const empty = { name: '', client: '', venue: '', start: '', end: '', phases: [], kit: [], crew: [], other: [], questions: [], summary: '', asker: '', quoteBy: '' }
@@ -127,7 +143,7 @@ async function setup(answer: (a: Asked) => Partial<MailReading>) {
     await mailbox.look()
   }
   const mail = (x: Omit<FakeMail, 'at'>) => mails.push({ ...x, at: Date.now() + mails.length * 1000 })
-  return { app, db, asked, mailbox, connect, mail, google }
+  return { app, db, asked, mailbox, connect, mail, mails, google }
 }
 
 const threads = async (app: FastifyInstance, projectId?: string) =>
@@ -385,7 +401,7 @@ describe('Claude reading the operations mailbox (ADR 0098)', () => {
 describe('a thread Claude can’t read (ADR 0199)', () => {
   it('is tried three times without holding the rest back, then set aside until new mail comes on it', async () => {
     const s = await setup((a) => {
-      if (a.user.includes('Broken')) throw new Error('overloaded')
+      if (a.user.includes('Broken')) throw new NoAnswer('Claude wouldn’t answer that one.')
       return { kind: 'other' }
     })
     s.mail({ id: 'm1', threadId: 'broken', from: 'a@b.ie', subject: 'Broken', text: 'Broken thread' })
@@ -394,7 +410,7 @@ describe('a thread Claude can’t read (ADR 0199)', () => {
     // The broken thread, read first, doesn't stop the one after it.
     expect(s.asked.map((a) => a.user.includes('Broken'))).toEqual([true, false])
     const status = async () => (await s.app.inject({ url: '/api/assistant/mailbox' })).json() as MailboxStatus
-    expect((await status()).failing).toMatchObject([{ tries: 1, setAside: false, problem: 'Claude didn’t answer. Try again in a minute.' }])
+    expect((await status()).failing).toMatchObject([{ tries: 1, setAside: false, problem: 'Claude wouldn’t answer that one.' }])
     const check = async () => ((await s.app.inject({ url: '/api/status?again=1' })).json() as { checks: { id: string; state: string; says: string }[] }).checks.find((c) => c.id === 'mailbox')!
     expect(await check()).toMatchObject({ state: 'warn' })
 
@@ -418,7 +434,7 @@ describe('a thread Claude can’t read (ADR 0199)', () => {
   it('is forgotten once it reads', async () => {
     let broken = true
     const s = await setup((a) => {
-      if (broken && a.user.includes('Broken')) throw new Error('overloaded')
+      if (broken && a.user.includes('Broken')) throw new NoAnswer('Claude’s answer couldn’t be read. Try again.')
       return { kind: 'other' }
     })
     s.mail({ id: 'm1', threadId: 'broken', from: 'a@b.ie', subject: 'Broken', text: 'Broken thread' })
@@ -426,6 +442,140 @@ describe('a thread Claude can’t read (ADR 0199)', () => {
     broken = false
     await s.mailbox.look()
     expect((await (await s.app.inject({ url: '/api/assistant/mailbox' })).json()).failing).toEqual([])
+  })
+})
+
+describe('Claude not there, and mail waiting for it (ADR 0364)', () => {
+  const statusOf = async (app: FastifyInstance, id: string) =>
+    ((await app.inject({ url: '/api/status?again=1' })).json() as { checks: { id: string; state: string; says: string; todo?: string }[] }).checks.find((c) => c.id === id)!
+  const mailboxOf = async (app: FastifyInstance) => (await app.inject({ url: '/api/assistant/mailbox' })).json() as MailboxStatus
+
+  it('holds nothing against the mail: no try is counted, nothing is set aside, and it is read once Claude is back', async () => {
+    let there = false
+    const s = await setup(() => {
+      if (!there) throw Object.assign(new Error('Overloaded'), { status: 529 })
+      return { kind: 'enquiry', enquiry: launch }
+    })
+    s.mail({ id: 'm1', threadId: 't1', from: 'Aoife Byrne <aoife@nissan.ie>', subject: 'Launch in March', text: 'Could you quote for 8 Y10Ps?' })
+    s.mail({ id: 'm2', threadId: 't2', from: 'c@d.ie', subject: 'Another', text: 'And another thing.' })
+    await s.connect()
+    // The look stopped at the first: the second wasn't asked about while Claude wasn't there.
+    expect(s.asked).toHaveLength(1)
+    for (let i = 0; i < 4; i++) await s.mailbox.look()
+    expect(s.asked).toHaveLength(5)
+    expect(await mailboxOf(s.app)).toMatchObject({ state: 'on', failing: [], problem: 'Claude couldn’t be reached, so the mail is waiting for it. Anthropic is having trouble (529).' })
+    expect((await s.db.query('SELECT 1 FROM mail_failures')).rows).toEqual([])
+    expect((await s.db.query('SELECT 1 FROM mail_seen')).rows).toEqual([])
+    // Said as Claude's own trouble, with nothing for anyone to do yet; on the mailbox's line too.
+    const claude = await statusOf(s.app, 'claude')
+    expect(claude).toMatchObject({ state: 'warn', todo: expect.stringContaining('no email is set aside') })
+    expect(claude.says).toMatch(/^On, but it couldn’t be asked the last 5 times, since \d{4}-\d\d-\d\d \d\d:\d\d UTC\. Anthropic is having trouble \(529\)\.$/)
+    expect(await statusOf(s.app, 'mailbox')).toMatchObject({ state: 'warn', says: expect.stringContaining('Claude couldn’t be reached') })
+    // A few minutes of it is a blip, not news for the bell.
+    await s.app.statusWatch.look()
+    expect(await readAlerts(s.db)).toEqual([])
+
+    there = true
+    await s.mailbox.look()
+    expect(s.asked).toHaveLength(7)
+    expect((await s.db.query('SELECT name FROM projects')).rows).toEqual([{ name: 'Nissan launch' }, { name: 'Nissan launch' }])
+    expect(await mailboxOf(s.app)).toMatchObject({ state: 'on', failing: [], problem: null })
+    expect(await statusOf(s.app, 'claude')).toMatchObject({ state: 'ok' })
+  })
+
+  it('tells a key that is turned down, an account out of credit and a busy moment from an ask Claude can’t take', () => {
+    const said = (status: number | undefined, message = 'x') => unreachable(status === undefined ? new Error(message) : Object.assign(new Error(message), { status }))
+    expect(said(401)).toMatchObject({ key: true, why: 'Anthropic didn’t accept the key (401).' })
+    expect(said(400, 'Your credit balance is too low to access the Anthropic API.')).toMatchObject({ key: true, why: 'Anthropic says the account is out of credit.' })
+    expect(said(429)).toMatchObject({ key: false })
+    expect(said(500)).toMatchObject({ key: false })
+    expect(said(undefined, 'Request timed out.')).toMatchObject({ key: false, why: 'Anthropic took too long to answer.' })
+    expect(said(undefined, 'Connection error.')).toMatchObject({ key: false, why: 'Anthropic couldn’t be reached.' })
+    // Too long, or badly made: the same next time, so it is the ask's own.
+    expect(said(400, 'prompt is too long')).toBeUndefined()
+    expect(said(413)).toBeUndefined()
+    expect(unreachable(new NoAnswer('Claude wouldn’t answer that one.'))).toBeUndefined()
+  })
+
+  it('goes to the directors’ bell at once when the key is turned down', async () => {
+    const s = await setup(() => {
+      throw Object.assign(new Error('invalid x-api-key'), { status: 401 })
+    })
+    s.mail({ id: 'm1', threadId: 't1', from: 'a@b.ie', subject: 'Hello', text: 'Hi' })
+    await s.connect()
+    expect(await statusOf(s.app, 'claude')).toMatchObject({ state: 'bad', todo: expect.stringContaining('ANTHROPIC_API_KEY') })
+    await s.app.statusWatch.look()
+    expect(await readAlerts(s.db)).toMatchObject([{ id: 'claude', says: expect.stringContaining('Anthropic didn’t accept the key (401).') }])
+  })
+
+  it('reads on from where it stopped after a long stop, oldest first, and moves its start on as it goes', async () => {
+    const s = await setup(() => ({ kind: 'other' }))
+    s.google.as.real = true
+    const readAfter = async () => new Date((await s.db.query<{ read_after: Date }>('SELECT read_after FROM assistant_mailbox')).rows[0]!.read_after).getTime()
+    await s.connect()
+    // Three days' stop: 230 emails came, a conversation each, and all but the ten oldest are already dealt with.
+    const start = Date.now() - 3 * 86_400_000
+    await s.db.query(`UPDATE assistant_mailbox SET read_after = $1`, [new Date(start - 60_000)])
+    const at = (i: number) => start + i * 600_000
+    for (let i = 0; i < 230; i++) s.mail({ id: `m${i}`, threadId: `t${i}`, from: 'a@b.ie', subject: `Mail ${i}`, text: `Number ${i}` })
+    for (const [i, x] of s.mails.entries()) x.at = at(i)
+    await s.db.query(`INSERT INTO mail_seen (id, thread_id) SELECT 'm' || i, 't' || i FROM generate_series(10, 229) AS i`)
+
+    await s.mailbox.look()
+    // The oldest six, which the newest two hundred don't reach.
+    expect(s.asked.map((a) => a.user.match(/Number \d+/)![0])).toEqual(['Number 0', 'Number 1', 'Number 2', 'Number 3', 'Number 4', 'Number 5'])
+    // Four wait for the next look, and the start is just behind the oldest of them.
+    expect(await readAfter()).toBe(at(6) - 3_600_000)
+    await s.mailbox.look()
+    expect(s.asked).toHaveLength(10)
+    // Nothing waiting: the next look lists the last day of mail in one page, not three days of it in three.
+    expect(await readAfter()).toBeGreaterThan(Date.now() - 86_400_000 - 60_000)
+    const lists = () => s.google.asked.filter((u) => u.startsWith('https://gmail.test/messages?')).length
+    const before = lists()
+    expect(before).toBe(1 + 3 + 3)
+    await s.mailbox.look()
+    expect(s.asked).toHaveLength(10)
+    expect(lists() - before).toBe(1)
+  })
+
+  it('counts every email of a long conversation as read, so it is asked about once', async () => {
+    const s = await setup(() => ({ kind: 'other' }))
+    for (let i = 0; i < 25; i++) s.mail({ id: `m${i}`, threadId: 'long', from: i % 2 ? 'Adam <adam@sessionhire.com>' : 'a@b.ie', subject: 'Re: The long one', text: `Round ${i}` })
+    await s.connect()
+    expect(s.asked).toHaveLength(1)
+    // Claude is shown the latest twenty.
+    expect(s.asked[0]!.user).toContain('Round 24')
+    expect(s.asked[0]!.user).not.toContain('Round 4\n')
+    await s.mailbox.look()
+    await s.mailbox.look()
+    expect(s.asked).toHaveLength(1)
+    expect((await s.db.query('SELECT 1 FROM mail_seen')).rows).toHaveLength(25)
+  })
+
+  it('isn’t sent what the mailbox itself sent until someone answers it, and that doesn’t hold an enquiry back', async () => {
+    const s = await setup((a) => (a.user.includes('quote for') ? { kind: 'enquiry', enquiry: launch } : { kind: 'other' }))
+    // Sign-in codes and a quote, sent by the app from operations@, then an enquiry.
+    for (let i = 0; i < 8; i++) s.mail({ id: `code${i}`, threadId: `code${i}`, from: 'Session Hire <operations@sessionhire.com>', subject: 'Your sign-in code', text: `Your code is 12345${i}.` })
+    s.mail({ id: 'q1', threadId: 'quote', from: 'Session Hire <Operations@SessionHire.com>', subject: 'Quote Q-0042', text: 'Your quote is attached.' })
+    s.mail({ id: 'e1', threadId: 'enquiry', from: 'Aoife Byrne <aoife@nissan.ie>', subject: 'Launch in March', text: 'Could you quote for 8 Y10Ps?' })
+    await s.connect()
+    // One look: only the enquiry went to Claude, and nothing of the rest is kept or logged.
+    expect(s.asked).toHaveLength(1)
+    expect(s.asked[0]!.user).toContain('quote for 8 Y10Ps')
+    expect((await threads(s.app)).map((t) => t.id)).toEqual(['enquiry'])
+    expect((await s.db.query<{ thread_id: string }>('SELECT thread_id FROM mail_reads')).rows).toEqual([{ thread_id: 'enquiry' }])
+    await s.mailbox.look()
+    expect(s.asked).toHaveLength(1)
+
+    // The client answers the quote: the conversation is new mail, and is read whole.
+    s.mail({ id: 'q2', threadId: 'quote', from: 'Aoife Byrne <aoife@nissan.ie>', subject: 'Re: Quote Q-0042', text: 'Thanks, can we add two more?' })
+    await s.mailbox.look()
+    expect(s.asked).toHaveLength(2)
+    expect(s.asked[1]!.user).toContain('Your quote is attached.')
+    // A colleague writing from their own address is read as before.
+    s.mail({ id: 'a1', threadId: 'adam', from: 'Adam <adam@sessionhire.com>', subject: 'As discussed', text: 'Following our call.' })
+    await s.mailbox.look()
+    expect(s.asked).toHaveLength(3)
   })
 })
 
@@ -482,7 +632,7 @@ describe('what Claude did, for the office to see (ADR 0200)', () => {
 
   it('logs a thread it couldn’t read, with why, under Problems', async () => {
     const s = await setup(() => {
-      throw new Error('overloaded')
+      throw new NoAnswer('Claude’s answer was too long to finish. Try a shorter enquiry, or part of it.')
     })
     s.mail({ id: 'm1', threadId: 'broken', from: 'Aoife <a@b.ie>', subject: 'Broken', text: 'Broken thread' })
     await s.connect()
@@ -490,9 +640,9 @@ describe('what Claude did, for the office to see (ADR 0200)', () => {
     await s.mailbox.look()
     const problems = await log(s.app, 'problems')
     expect(problems.reads.map((r) => [r.decision, r.subject, r.problem])).toEqual([
-      ['set-aside', 'Broken', 'Claude didn’t answer. Try again in a minute.'],
-      ['failed', 'Broken', 'Claude didn’t answer. Try again in a minute.'],
-      ['failed', 'Broken', 'Claude didn’t answer. Try again in a minute.'],
+      ['set-aside', 'Broken', 'Claude’s answer was too long to finish. Try a shorter enquiry, or part of it.'],
+      ['failed', 'Broken', 'Claude’s answer was too long to finish. Try a shorter enquiry, or part of it.'],
+      ['failed', 'Broken', 'Claude’s answer was too long to finish. Try a shorter enquiry, or part of it.'],
     ])
     expect(problems.reads[0]!.reason).toContain('set aside')
   })

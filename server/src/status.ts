@@ -112,6 +112,9 @@ async function timed<T>(look: () => Promise<T>): Promise<{ value: T; ms: number 
   return { value, ms: Math.round(performance.now() - t) }
 }
 
+/** Claude not answering for less than this is a blip, said under Admin › Status alone; longer goes to the bell (ADR 0364). */
+const CLAUDE_BLIP_MS = 15 * 60_000
+
 /** Each way of sending to a phone, in the office's words, and what to look at when it keeps failing. */
 const PUSH_WAYS = {
   ios: { one: 'an iPhone', many: 'iPhones', todo: 'Check Apple still accepts the push key: APNS_KEY_ID and APNS_KEY_P8 in Railway, and the key under Keys in the Apple developer account.' },
@@ -142,8 +145,8 @@ export class Status {
 
   /**
    * The checks that need a director now (status-alerts.ts): the nightly backup stopped, Google no longer letting the app
-   * at the calendar or the operations mailbox, the calendar stopped while still connected, Claude at its month's limit,
-   * a run of failed sends to phones. Only what the server knows already: nothing outside is asked, so it can be looked at
+   * at the calendar or the operations mailbox, the calendar stopped while still connected, Claude at its month's limit
+   * or not reachable, a run of failed sends to phones. Only what the server knows already: nothing outside is asked, so it can be looked at
    * every few minutes. Something never set up isn't news, so it isn't here.
    */
   async alerts(): Promise<StatusCheck[]> {
@@ -159,8 +162,11 @@ export class Status {
       out.push({ id: 'calendar', group: 'outside', name: 'Google Calendar', state: 'bad', says: link.problem, todo: 'Admin › Connections has the way to put it right.' })
     const mailbox = await this.mailbox()
     if (mailbox.state === 'bad') out.push(mailbox)
+    // Claude at its month's limit, with its key turned down, or not reachable for longer than a blip (ADR 0364).
     const claude = await this.claude()
-    if (claude.state === 'warn') out.push(claude)
+    const down = this.s.assistant?.unreached
+    const blip = claude.state === 'warn' && !!down && claude.at === down.since.toISOString() && this.now().getTime() - down.since.getTime() < CLAUDE_BLIP_MS
+    if ((claude.state === 'warn' || claude.state === 'bad') && !blip) out.push(claude)
     // A run of failed sends to phones (ADR 0363); one that failed is a warning under Admin › Status and no more.
     const phones = await this.phones()
     if (phones.state === 'bad') out.push(phones)
@@ -384,6 +390,20 @@ export class Status {
     const spent = `$${(s.spentCents / 100).toFixed(2)} of $${(s.limitCents / 100).toFixed(2)} this month, asked ${plural(s.uses, 'time')}`
     if (!s.on) return { ...base, state: 'off', says: `Set up, and turned off. ${spent}.`, todo: 'Turn it on under Admin › Claude to offer it.' }
     if (s.spentCents >= s.limitCents) return { ...base, state: 'warn', says: `This month’s limit is used: ${spent}.`, todo: 'It starts again on the 1st, or raise CLAUDE_MONTHLY_LIMIT_USD in Railway.' }
+    // Not reachable (ADR 0364): Claude's own trouble, said here and not held against the mail it was asked about.
+    const down = a.unreached
+    if (down) {
+      const since = `${down.since.toISOString().slice(0, 16).replace('T', ' ')} UTC`
+      return {
+        ...base,
+        state: down.key ? 'bad' : 'warn',
+        says: `On, but it couldn’t be asked the last ${plural(down.asks, 'time')}, since ${since}. ${down.why}`,
+        todo: down.key
+          ? 'Check ANTHROPIC_API_KEY in Railway against the key in the Anthropic console, and that the account has credit.'
+          : 'Nothing to do yet: the mailbox is tried again every five minutes and no email is set aside meanwhile. Anthropic’s status page says whether it is having trouble.',
+        at: down.since.toISOString(),
+      }
+    }
     return { ...base, state: 'ok', says: `On, using ${s.model}: ${spent}.` }
   }
 

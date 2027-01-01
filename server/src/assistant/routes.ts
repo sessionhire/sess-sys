@@ -22,7 +22,7 @@ import type { z } from 'zod'
 import type { Db, Queryable } from '../db.ts'
 import { usesAssistant } from '../office/store.ts'
 import type { Todo } from './todo.ts'
-import { anthropicAsk, NoAnswer, type Answer, type Ask, type ClaudeConfig } from './claude.ts'
+import { anthropicAsk, NoAnswer, unreachable, type Answer, type Ask, type ClaudeConfig } from './claude.ts'
 
 /**
  * Claude for the office and directors (ADR 0096). Every ask is money, and
@@ -88,6 +88,15 @@ export class Assistant {
     this.ask = config && (config.ask ?? anthropicAsk(config.apiKey, config.model))
   }
 
+  private down: { since: Date; asks: number; why: string; key: boolean } | undefined
+  /**
+   * Since when Claude hasn't been reachable, over how many asks in a row, and why (ADR 0364); nothing while it answers.
+   * In this server's memory: a restart finds out again at its first ask.
+   */
+  get unreached(): { since: Date; asks: number; why: string; key: boolean } | undefined {
+    return this.down
+  }
+
   /** Where what Claude is told is read from. */
   get reads(): Queryable {
     return this.db.reads
@@ -136,8 +145,16 @@ export class Assistant {
       answer = await this.ask!(asked)
     } catch (err) {
       if (err instanceof NoAnswer && err.used) await this.count(kind, err.used, false, tally)
-      throw err instanceof NoAnswer ? err : new NoAnswer('Claude didn’t answer. Try again in a minute.')
+      // Not there at all is told apart from not able to answer this one (ADR 0364).
+      const gone = unreachable(err)
+      if (gone) {
+        this.down = { since: this.down?.since ?? new Date(), asks: (this.down?.asks ?? 0) + 1, why: gone.why, key: gone.key }
+        throw gone
+      }
+      this.down = undefined
+      throw err instanceof NoAnswer ? err : new NoAnswer('Claude couldn’t take that one as it was sent.')
     }
+    this.down = undefined
     const read = reading.safeParse(answer.json)
     await this.count(kind, answer, read.success, tally)
     if (!read.success) throw new NoAnswer('Claude’s answer couldn’t be read. Try again.')

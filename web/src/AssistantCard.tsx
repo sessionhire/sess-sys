@@ -81,6 +81,8 @@ function nowLine(on: boolean, s: AssistantStatus | undefined, mailbox: Loaded<Ma
   if (!m.available || m.state === 'off') return { word: 'Not reading', tone: 'pending', says: 'The operations mailbox isn’t connected, so Claude has nothing to read. Connect it under Connections.' }
   if (m.state === 'reconnect') return { word: 'Not reading', tone: 'bad', says: `${m.problem ?? 'Google stopped letting the app read the mailbox.'} Connect it again under Connections.` }
   const looked = m.lookedAt ? `last looked ${when(m.lookedAt)}` : 'not looked yet: the first look is within five minutes'
+  // Claude itself not there (ADR 0364): the mail waits for it, and nothing is held against an email meanwhile.
+  if (m.problem) return { word: 'Waiting', tone: 'pending', says: `${m.problem} It is tried again every five minutes and no email is set aside meanwhile; ${looked}.` }
   const failing = m.failing.length
   if (failing)
     return {

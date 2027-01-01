@@ -77,7 +77,10 @@ export class Gmail {
     private readonly api: string = API
   ) {}
 
-  /** The ids of mail that came after `after`, newest first, up to `most`. */
+  /**
+   * The ids of mail that came after `after`, newest first: all of it, page after page, up to `most`. A caller that moves
+   * `after` on as it reads (ADR 0364) is only ever given a long list after a long stop.
+   */
   async since(token: string, after: Date, most = 200): Promise<{ id: string; threadId: string }[]> {
     const out: { id: string; threadId: string }[] = []
     let page: string | undefined
@@ -89,6 +92,13 @@ export class Gmail {
       page = r.nextPageToken
     } while (page && out.length < most)
     return out.slice(0, most)
+  }
+
+  /** When Gmail took an email in; undefined when it doesn't say. */
+  async when(token: string, id: string): Promise<Date | undefined> {
+    const r = await this.get<{ internalDate?: string }>(token, `/messages/${encodeURIComponent(id)}?format=minimal`)
+    const at = Number(r.internalDate)
+    return at > 0 ? new Date(at) : undefined
   }
 
   /** A whole thread, oldest first. */
