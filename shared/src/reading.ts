@@ -74,6 +74,11 @@ export interface Reading {
    * either (audit of 3 December 2026, S5). A client's contacts stay: crew ring them on site. Absent is all.
    */
   clientTerms?: false
+  /**
+   * A vehicle's documents that don't show in it (ADR 0353): false for staff crew and freelancers, as a receipt has prices on
+   * it and one just sent hasn't been looked at. The ones shown in the vehicle are everyone's. Absent is all.
+   */
+  vehicleDocuments?: false
 }
 
 /** What a device reads with roles off, sign-in off, or for the office and directors. */
@@ -104,7 +109,7 @@ export function readingFor(role: Role | null | undefined, who: ReaderOf = {}): R
     const rates = who.headsSeeRates === true
     return { rates, ...(rates ? { ratesBy: 'department' as const } : {}), links: 'department', ...own, department: who.department?.trim() || null }
   }
-  return { rates: false, links: 'own', ...own, details: role === 'crew' || role === 'warehouse' ? 'phones' : 'own', documents: 'own', clientDocuments: false, clientTerms: false }
+  return { rates: false, links: 'own', ...own, details: role === 'crew' || role === 'warehouse' ? 'phones' : 'own', documents: 'own', clientDocuments: false, clientTerms: false, ...(role === 'warehouse' ? {} : { vehicleDocuments: false as const }) }
 }
 
 /** Whether this reader reads the rates of a person or call in this department: every one, their own department's, or none. */
@@ -149,6 +154,7 @@ export function sameReading(a: Reading | undefined, b: Reading | undefined): boo
           r!.documents ?? 'all',
           // Added on 3 December 2026: a device that last read without it reads its copy again, once, which takes the terms it holds away.
           r!.clientTerms !== false,
+          r!.vehicleDocuments !== false,
         ])
   return key(a) === key(b)
 }
@@ -249,6 +255,12 @@ export const readsTaskOf = (r: Reading, t: { ownerId: string | null; madeBy: str
 
 /** Whether this reader is sent someone's document: all of them, or their own only (ADR 0062). */
 export const readsDocumentOf = (r: Reading, doc: Pick<Document, 'personId'>) => (r.documents ?? 'all') === 'all' || doc.personId === r.personId
+
+/** Whether this reader is sent a vehicle's document: every one for whoever keeps the vehicles, for the rest those shown in it (ADR 0353). */
+export const readsVehicleDocumentOf = (r: Reading, doc: { shown: boolean }) => r.vehicleDocuments !== false || doc.shown
+
+/** Why someone can't open a vehicle's document, and who can. */
+export const VEHICLE_DOCUMENTS_REFUSAL = 'That one is for whoever looks after the vehicles. The ones shown in the vehicle are open to everyone.'
 
 /** Whose documents the history names in full for this reader: everyone's, their own (their id), or nobody's (null). */
 export const documentsRead = (r: Reading): true | string | null => ((r.documents ?? 'all') === 'all' ? true : (r.personId ?? null))

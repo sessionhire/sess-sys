@@ -26,7 +26,7 @@ export interface Who {
 }
 
 /** A file's details as they're to be saved, never over someone else's newer ones: as for the same change with no file (seen.ts). */
-export const detailsToSave = <D extends Record<string, unknown>>(ctx: Ctx, who: Who, name: 'document.save' | 'attachment.save' | 'itemCertificate.save', details: D) =>
+export const detailsToSave = <D extends Record<string, unknown>>(ctx: Ctx, who: Who, name: 'document.save' | 'attachment.save' | 'itemCertificate.save' | 'vehicleDocument.save', details: D) =>
   notOverwriting(ctx.tx, who.clientId ?? '', { name, seen: who.seen }, details, { seesRates: true })
 
 /** The history's record of the action, filled in once the change knows whether the document was new and had a file. */

@@ -145,8 +145,10 @@ describe('what each role reads', () => {
     for (const role of ['director', 'office', null] as const) expect(readsEverything(readingFor(role))).toBe(true)
     expect(head).toEqual({ rates: false, links: 'department', personId: own, department: 'Audio' })
     expect(readingFor('head', { department: 'Audio', headsSeeRates: true })).toMatchObject({ rates: true, ratesBy: 'department' })
-    expect(readingFor('freelancer')).toEqual({ rates: false, links: 'own', details: 'own', documents: 'own', clientDocuments: false, clientTerms: false })
-    expect(crew).toEqual({ rates: false, links: 'own', personId: own, details: 'phones', documents: 'own', clientDocuments: false, clientTerms: false })
+    expect(readingFor('freelancer')).toEqual({ rates: false, links: 'own', details: 'own', documents: 'own', clientDocuments: false, clientTerms: false, vehicleDocuments: false })
+    expect(crew).toEqual({ rates: false, links: 'own', personId: own, details: 'phones', documents: 'own', clientDocuments: false, clientTerms: false, vehicleDocuments: false })
+    // A vehicle's receipts are the warehouse's too (ADR 0353): they look after the vehicles.
+    expect(readingFor('warehouse', { personId: own }).vehicleDocuments).toBeUndefined()
   })
 
   it('leaves a rate and link out of a person, saying so, and never out of their own', () => {

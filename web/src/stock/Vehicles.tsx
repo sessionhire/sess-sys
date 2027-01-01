@@ -26,6 +26,7 @@ import {
   STANDING_HEADINGS,
   listHeading,
   TIME_GROUPS,
+  toCheck,
 } from '@sh/shared'
 import { useState, type FormEvent, type MouseEvent } from 'react'
 import { vansPlanHref } from '../jobs/PlanScreen.tsx'
@@ -42,6 +43,7 @@ import { STOCK, VEHICLES } from '../Up.tsx'
 import { useToday, useWide } from '../view.ts'
 import { StockViews } from '../Views.tsx'
 import { Split } from '../Split.tsx'
+import { PrintVehicleCodes, VehicleCode, VehicleDocuments, VehicleFaults } from './VehiclePapers.tsx'
 import './vehicles.css'
 
 /**
@@ -98,6 +100,7 @@ export function VehiclesScreen({ view }: { view: View }) {
               <VehicleRow key={v.id} v={v} today={today} />
             ))}
           </ul>
+          {mayChange && view.vehicles.vehicles.length > 0 && <PrintVehicleCodes vehicles={view.vehicles.vehicles} />}
           {retired.length > 0 && (
             <details className="retired">
               <summary>Retired ({retired.length})</summary>
@@ -174,14 +177,23 @@ function VehicleRow({ v, today }: { v: VehicleView; today: string }) {
   const lapsed = ranOut(v, today)
   const next = v.bookings.find((b) => b.end >= today)
   const off = v.outOfService && (v.outOfService.until === null || v.outOfService.until >= today)
+  const open = v.faults.filter((f) => !f.closedAt)
+  const unsafe = open.some((f) => !f.safe)
+  const papers = v.documents.filter(toCheck).length
   return (
     <li>
-      <a className={`vehicle-row ${lapsed.length ? 'bad' : off ? 'warn' : ''}`} href={vehicleHref(v.id)}>
+      <a className={`vehicle-row ${lapsed.length || unsafe ? 'bad' : off || open.length || papers ? 'warn' : ''}`} href={vehicleHref(v.id)}>
         <div>
           <b>{vehicleName(v)}</b> <Pending pending={v.pending} />
           <p>{aboutLine(v)}</p>
           {lapsed.length > 0 && <p className="van-state bad">{lapsed.map((k) => checkLabel(k, v.kind)).join(', ')} run out: it can't be booked until updated.</p>}
           {off && <p className="van-state warn">{offRoadLine(v)}</p>}
+          {open.length > 0 && (
+            <p className={`van-state ${unsafe ? 'bad' : 'warn'}`}>
+              {unsafe ? 'Reported not safe to drive' : plural(open.length, 'fault')}: {open[0]!.note}
+            </p>
+          )}
+          {papers > 0 && <p className="van-state warn">{plural(papers, 'document')} to check</p>}
           {next && (
             <p>
               Next: {next.job?.name ?? 'a job'}, {spanLabel(next)}
@@ -371,8 +383,11 @@ export function VehicleScreen({ view, id, bare }: { view: View; id: string; bare
       sub={<p>{vehicleLine(v)}</p>}
     >
       <Summary v={v} />
+      <VehicleFaults v={v} />
       <Checks v={v} />
+      <VehicleDocuments v={v} />
       <Bookings v={v} />
+      <VehicleCode v={v} />
     </Page>
   )
 }

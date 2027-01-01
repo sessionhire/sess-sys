@@ -11,6 +11,7 @@ import type { Ability } from '../roles.ts'
 import type { JobStep } from '../steps.ts'
 import { plural } from '../stock.ts'
 import { checkLabel } from '../vehicles.ts'
+import { toCheck } from '../vehicle-papers.ts'
 import type { View } from './client-types.ts'
 import type { PersonView } from './crew-view.ts'
 import type { JobView } from './jobs-view.ts'
@@ -536,6 +537,39 @@ export function todoRows(view: View, today: string, { me, can, dismissed = false
         part: STANDING_HEADINGS.vehicles,
         neededBy: r.expires,
         stops: road,
+      })
+    }
+
+    // What came from the page a vehicle's QR code opens (ADR 0353): each fault until it's fixed, and its documents to check together.
+    for (const v of view.vehicles.withFaults)
+      for (const f of v.faults) {
+        if (f.closedAt) continue
+        add({
+          id: `van-fault.${taskIdPart(f.id)}`,
+          time: 'van-fault',
+          from: 'auto',
+          about: 'vans',
+          title: `Sort out a fault on ${v.name}`,
+          line: f.note,
+          why: f.safe ? `Reported ${dayLabel(irishToday(new Date(f.at)), today)}` : 'Reported not safe to drive',
+          href: `#stock/vehicles/${encodeURIComponent(v.id)}`,
+          neededBy: f.safe ? null : today,
+          stops: !f.safe,
+        })
+      }
+    for (const v of view.vehicles.toCheck) {
+      const n = v.documents.filter(toCheck).length
+      add({
+        id: `van-papers.${taskIdPart(v.id)}`,
+        time: 'van-papers',
+        count: n,
+        from: 'auto',
+        about: 'vans',
+        title: `Check ${plural(n, 'document')} sent from ${v.name}`,
+        line: '',
+        why: 'Waiting to be filed',
+        href: `#stock/vehicles/${encodeURIComponent(v.id)}`,
+        neededBy: null,
       })
     }
 

@@ -507,6 +507,13 @@ export function madeUpData(today: string): Mutation[] {
     checks: { test: check(25), tax: check(100), insurance: check(150), service: check(60), tacho: not },
   }).id
   add('vehicle.offRoad', { id: luton, out: { since: day(-1), until: day(4), note: 'In for a new clutch' } })
+  // Its documents and a fault (ADR 0353), as links: made-up data has no files.
+  const paper = (vehicleId: string, kind: 'insurance' | 'test' | 'receipt', title: string, shown: boolean) => add('vehicleDocument.save', { id: newId(), vehicleId, kind, title, link: 'https://example.com/made-up-document.pdf', shown })
+  paper(bigVan, 'insurance', 'Insurance certificate', true)
+  paper(bigVan, 'test', 'CVRT certificate', true)
+  paper(bigVan, 'receipt', 'New tyres, front', false)
+  paper(luton, 'insurance', 'Insurance certificate', true)
+  add('vehicleFault.report', { id: newId(), vehicleId: bigVan, note: 'Brake light out, back left.', safe: true, reporter: 'Cian Murphy' })
   const errand = add('project.create', { id: newId(), name: 'Collect stage decks from Murt', clientId: null, venueId: null, status: 'confirmed', kind: 'errand', notes: '20 decks and legs, ready from 10:00.' }).id
   const errandDay = phase(errand, 'Errand', 1, 1)
   const book = (vehicleId: string, p: { id: string; projectId: string; start: string; end: string }, driverId: string | null, notes = '', override = false) =>

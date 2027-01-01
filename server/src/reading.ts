@@ -14,6 +14,7 @@ import {
   projectAsRead,
   readsAttachmentOf,
   readsDebriefOf,
+  readsVehicleDocumentOf,
   readsVenueMarksOf,
   readsTaskOf,
   readsSiteTimeOf,
@@ -117,6 +118,9 @@ export async function asRead<C extends { entity: string; op: 'put' | 'delete'; d
       case 'jobRoom':
       case 'venueSight':
         return readsVenueMarksOf(reading, { crew: forCrew.has((c.data as { planId: string }).planId) }) ? [c] : [{ ...c, op: 'delete' as const, data: null }]
+      case 'vehicleDocument':
+        // One that no longer shows in the vehicle is taken off a staff crew device, rather than left as it was (ADR 0353).
+        return readsVehicleDocumentOf(reading, c.data as { shown: boolean }) ? [c] : [{ ...c, op: 'delete' as const, data: null }]
       case 'debrief':
         return readsDebriefOf(reading, c.data as { by: string | null }) ? [c] : []
       // A kept task given to someone else is taken off a staff crew device, rather than left as nobody's (ADR 0286).

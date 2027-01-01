@@ -350,6 +350,9 @@ export const NOTICE_ENTITIES: readonly EntityName[] = [
   'unavailability',
   'document',
   'vehicleBooking',
+  // What's sent from a vehicle's own page, or said to be wrong with it (ADR 0353), to whoever looks after them.
+  'vehicleDocument',
+  'vehicleFault',
   'jobStep',
   'purchaseRequest',
   'project',
