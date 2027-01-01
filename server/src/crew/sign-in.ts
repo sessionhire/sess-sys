@@ -4,7 +4,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import type { Db, Queryable } from '../db.ts'
 import { describeDevice } from '../devices.ts'
 import { SIGNED_OUT_EVERYWHERE_ACTION } from '../history-words.ts'
-import { clearCookie, OWN_PAGE_TOKEN, publicOrigin, readCookie, setCookie, SIGN_IN_LIMIT } from '../http.ts'
+import { clearCookie, fromAnotherSite, OWN_PAGE_TOKEN, publicOrigin, readCookie, setCookie, SIGN_IN_LIMIT } from '../http.ts'
 import { serverChange } from '../kernel.ts'
 import { signsInCrew } from '../office/store.ts'
 import { CODE_TRIES, CODES_A_DAY, sendFromMailbox, type LinkMail } from './link-check.ts'
@@ -67,16 +67,7 @@ async function whose(q: Queryable, email: string): Promise<{ id: string; name: s
 }
 
 /** A form posted from somewhere else, which could sign this browser in as someone else and have their details typed into it. */
-function fromElsewhere(req: FastifyRequest): boolean {
-  const origin = req.headers.origin
-  if (!origin) return false
-  if (origin === publicOrigin(req)) return false
-  try {
-    return new URL(origin).host !== (req.headers['x-forwarded-host'] ?? req.headers.host)
-  } catch {
-    return true
-  }
-}
+const fromElsewhere = fromAnotherSite
 
 type FormReq = FastifyRequest<{ Body: URLSearchParams }>
 

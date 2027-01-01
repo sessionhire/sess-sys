@@ -101,7 +101,8 @@ export function registerPtouchRelayRoutes(app: FastifyInstance, { db, ...options
 
   app.post<{ Body: { hello?: unknown; answer?: unknown } }>(
     PTOUCH_RELAY_PATH,
-    { preValidation: letIn, config: { public: true, rateLimit: RELAY_LIMIT }, bodyLimit: 64 * 1024 },
+    // The relay program, let in by its key (ADR 0358).
+    { preValidation: letIn, config: { public: true, rateLimit: RELAY_LIMIT, anySite: true }, bodyLimit: 64 * 1024 },
     async (req, reply) => {
       const hello = helloFrom(req.body?.hello)
       if (!hello) return reply.code(400).send({ error: 'Say which relay this is.' })

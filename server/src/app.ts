@@ -60,7 +60,7 @@ import { DueErasures } from './erasure/due.ts'
 import { ErasureList } from './erasure/list.ts'
 import { everythingJson, everythingZip, exportRowCount, readEverything, zipName } from './export.ts'
 import { BadCursor, readHistory, recordExport } from './history.ts'
-import { appShellPolicy, clientAddress, inlineScripts, pagePolicy, publicOrigin, requestForLog, TOO_MANY } from './http.ts'
+import { ANOTHER_SITE, appShellPolicy, clientAddress, fromAnotherSite, inlineScripts, pagePolicy, publicOrigin, requestForLog, TOO_MANY } from './http.ts'
 import { CHARACTERS, isCharacterError, isLockBusy } from './kernel.ts'
 import { migrateAll } from './modules.ts'
 import { registerNoticeRoutes } from './notices.ts'
@@ -566,6 +566,16 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
     }
     reply.header('referrer-policy', 'strict-origin-when-cross-origin')
     if (publicOrigin(req).startsWith('https:')) reply.header('strict-transport-security', 'max-age=31536000; includeSubDomains')
+  })
+
+  // A change, or a live line, is taken only from the app's own pages (ADR 0358): first, so it's settled before anyone is
+  // looked up. Reading is left as it is, so a link from an email or another site still opens.
+  app.addHook('onRequest', async (req, reply) => {
+    const changes = req.method !== 'GET' && req.method !== 'HEAD' && req.method !== 'OPTIONS'
+    const live = req.headers.upgrade?.toLowerCase() === 'websocket'
+    if (!(changes || live) || req.routeOptions.config?.anySite || !fromAnotherSite(req)) return
+    req.log.warn({ req, site: req.headers['sec-fetch-site'], origin: req.headers.origin }, 'Turned down: from another site')
+    return String(req.headers.accept ?? '').includes('text/html') ? reply.code(403).type('text/plain; charset=utf-8').send(ANOTHER_SITE) : reply.code(403).send({ error: ANOTHER_SITE })
   })
 
   registerAuth(app, db, auth, passcode)

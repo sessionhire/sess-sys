@@ -9,6 +9,27 @@ export function publicOrigin(req: FastifyRequest): string {
   return `${proto}://${req.headers['x-forwarded-host'] ?? req.headers.host}`
 }
 
+/**
+ * Whether a browser says a request came from a page that isn't this server's own (ADR 0358). A browser of the last few
+ * years says so in Sec-Fetch-Site: the app's own pages are "same-origin", and an address typed or a bookmark is "none". An
+ * older one names the page's address in Origin, or "null" from a page that gives no referrer, as our own pages ask. What
+ * isn't a browser (a webhook, a printer, a script) sends neither, and is taken or not by what it carries.
+ */
+export function fromAnotherSite(req: FastifyRequest): boolean {
+  const site = req.headers['sec-fetch-site']
+  if (typeof site === 'string') return site !== 'same-origin' && site !== 'none'
+  const origin = req.headers.origin
+  if (!origin || origin === 'null' || origin === publicOrigin(req)) return false
+  try {
+    return new URL(origin).host !== (req.headers['x-forwarded-host'] ?? req.headers.host)
+  } catch {
+    return true
+  }
+}
+
+/** Said to a change, or a live line, that came from another site's page. */
+export const ANOTHER_SITE = "That came from a page that isn't Session Hire's, so nothing was changed. Open Session Hire and do it there."
+
 /** The last part of /f/me: a freelancer's own page once they've signed in with a code (ADR 0312), in place of their link. No link is this short. */
 export const OWN_PAGE_TOKEN = 'me'
 /** Where a freelancer's page is, for the addresses written on it: their link, or /f/me when they came by signing in, so the link isn't shown. */
