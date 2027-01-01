@@ -433,6 +433,20 @@ describe('roles', () => {
     expect((await send(app, c, 'person.upsert', staff('dara2', 'Dara Kelly', 'dara.kelly@sessionhire.com', { kind: 'freelancer' }))).status).toBe('applied')
     expect((await send(app, s, 'person.upsert', staff('dara2', 'Dara Kelly', 'dara.kelly@sessionhire.com'))).reason?.code).toBe('forbidden')
 
+    // Someone who holds a role is archived by whoever could change how they sign in (ADR 0356): a director by a director, the
+    // office and heads by the office or a director. A head still archives staff crew and freelancers, as above.
+    const gone = await send(app, s, 'person.archive', { id: 'colly', archived: true })
+    expect(gone).toMatchObject({ status: 'rejected', reason: { code: 'forbidden' } })
+    expect(said(gone)).toBe('Only directors can archive Colly, who signs in as Director. Your role is Head of department.')
+    expect((await app.inject({ url: '/api/me', cookies: c })).json()).toMatchObject({ role: 'director' })
+    expect((await send(app, c, 'person.upsert', staff('orla', 'Orla Byrne', 'orla@sessionhire.com'))).status).toBe('applied')
+    expect((await send(app, c, 'person.role', { id: 'orla', role: 'office' })).status).toBe('applied')
+    expect(said(await send(app, s, 'person.archive', { id: 'orla', archived: true }))).toBe('Only the office and directors can archive Orla Byrne, who signs in as Office and production. Your role is Head of department.')
+    const o = { sh_session: await signIn(account('Orla Byrne', 'orla@sessionhire.com')) }
+    expect((await send(app, o, 'person.archive', { id: 'colly', archived: true })).reason?.code).toBe('forbidden')
+    expect((await send(app, s, 'person.archive', { id: 'free', archived: true })).status).toBe('applied')
+    expect((await send(app, c, 'person.archive', { id: 'orla', archived: true })).status).toBe('applied')
+
     // Which of the director's addresses is the main one is the office's too (ADR 0064), though she signs in by either.
     expect((await send(app, c, 'person.upsert', staff('colly2', 'Colly Hewson', 'colly.hewson@sessionhire.com'))).status).toBe('applied')
     expect((await send(app, c, 'person.merge', { id: 'colly', from: ['colly2'] })).status).toBe('applied')

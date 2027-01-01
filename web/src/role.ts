@@ -1,4 +1,4 @@
-import { ownWorkOnly, changesLinkOf, COMMAND_NEEDS, mayTickStep, PURCHASE_NOT_YOURS, RANK_NOT_YOURS, stepNotYours, departmentForRole, RATES_REFUSAL_DEPARTMENT, readsRatesIn, LINKS_REFUSAL, personForEmail, RATES_REFUSAL, refusalFor, roleCan, roleForEmail, setsRates, type Ability, type CommandArgs, type Role, type View } from '@sh/shared'
+import { archiveRefusal, mayArchive, ownWorkOnly, changesLinkOf, COMMAND_NEEDS, mayTickStep, PURCHASE_NOT_YOURS, RANK_NOT_YOURS, stepNotYours, departmentForRole, RATES_REFUSAL_DEPARTMENT, readsRatesIn, LINKS_REFUSAL, personForEmail, RATES_REFUSAL, refusalFor, roleCan, roleForEmail, setsRates, type Ability, type CommandArgs, type Role, type View } from '@sh/shared'
 import { currentAuth, useAuth, type Auth } from './auth.ts'
 import { previewKey, usePreview } from './home/Preview.tsx'
 import { client } from './sync.ts'
@@ -76,6 +76,11 @@ client.guard = (name, args) => {
     const mine = !!personId && step?.ownerId === personId
     const tickOnly = a.ownerId === undefined && a.dueOn === undefined
     if (!mine && !(tickOnly && mayTickStep(role, a.step, false))) return stepNotYours(role)
+  }
+  // Someone who holds a role is archived by whoever could change how they sign in (ADR 0356); the server says the same.
+  if (name === 'person.archive' && (args as CommandArgs<'person.archive'>).archived) {
+    const p = view.crew.people.find((x) => x.id === (args as CommandArgs<'person.archive'>).id)
+    if (p && !mayArchive(role, p)) return archiveRefusal(p.name, p.role!, role)
   }
   // The Board's order is the office's and the heads' (ADR 0143); the server says the same.
   if (ownWorkOnly(role) && name === 'jobRank.set') return RANK_NOT_YOURS

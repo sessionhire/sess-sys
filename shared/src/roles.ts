@@ -485,6 +485,19 @@ export function whoSignsInRefusal(name: string, held: Role, role?: Role): string
 }
 
 /**
+ * Who may archive someone: a member of staff who holds a role leaves by the hands that could change how they sign in, a
+ * director by a director and anyone else above staff crew by the office or a director (ADR 0356). Archiving ends their
+ * sessions and deletes their payment details, so it's no smaller a step than moving their account. Everyone else, by anyone
+ * who changes crew.
+ */
+export const mayArchive = (role: Role | null | undefined, p: Pick<RolePerson, 'kind' | 'role'>) => p.kind !== 'staff' || !holdsARole(p) || mayChangeWhoSignsIn(role, p.role)
+
+/** Why someone can't archive a person who holds a role. */
+export function archiveRefusal(name: string, held: Role, role?: Role): string {
+  return `Only ${whoCan(signInAbility(held))} can archive ${name}, who signs in as ${ROLE_LABELS[held]}.${role ? ` Your role is ${ROLE_LABELS[role]}.` : ''}`
+}
+
+/**
  * Said beside a row of a list being brought in, where the file has another address for someone who holds a role and
  * whoever brings it in couldn't change theirs on the Crew tab: the rest of the row still goes in.
  */

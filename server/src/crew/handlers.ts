@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto'
 import { whatsappSetting } from '../office/store.ts'
 import { reachOf } from '../whatsapp/whatsapp.ts'
 import { queueBooked, queueCallTime, queueNotNeeded } from '../whatsapp/follow-ups.ts'
-import { ADD_A_PHASE, certificateRefusal, certificatesAfter, companyAfter, emergencyOrNone, daysBetween, daysLabel, daysOffPhase, DEFAULT_LEVEL, MOVE_THE_PHASE, phaseDaysRule, departmentForRole, eachDay, RATES_REFUSAL, tidyDepartment, HOLDING, irishToday, LIVE, movedCallSpan, namesAfter, needsOf, offerDaysAfter, askedAgainFor, REPLY_BY_AFTER, STOPPED, tidyNeeds, roleCan, ROLE_LABELS, emailInUseRefusal, emailBackRefusal, hasEmail, holdsARole, OFFER_NOT_YOURS, offerRateFor, ownSharePct, QUOTE_SETTINGS_ID, OFFER_WAIT_GRACE_SECONDS, OFFER_WAIT_SECONDS, MAX_PHASE_DAYS, mayChangeWhoSignsIn, ownAddressRefusal, staffAddressRefusal, sameEmail, whoSignsInRefusal, type CommandArgs, type CrewCall, type Offer, type Person, type Role } from '@sh/shared'
+import { ADD_A_PHASE, certificateRefusal, certificatesAfter, companyAfter, emergencyOrNone, daysBetween, daysLabel, daysOffPhase, DEFAULT_LEVEL, MOVE_THE_PHASE, phaseDaysRule, departmentForRole, eachDay, RATES_REFUSAL, tidyDepartment, HOLDING, irishToday, LIVE, movedCallSpan, namesAfter, needsOf, offerDaysAfter, askedAgainFor, REPLY_BY_AFTER, STOPPED, tidyNeeds, roleCan, ROLE_LABELS, emailInUseRefusal, emailBackRefusal, hasEmail, holdsARole, OFFER_NOT_YOURS, offerRateFor, ownSharePct, QUOTE_SETTINGS_ID, OFFER_WAIT_GRACE_SECONDS, OFFER_WAIT_SECONDS, MAX_PHASE_DAYS, archiveRefusal, mayArchive, mayChangeWhoSignsIn, ownAddressRefusal, staffAddressRefusal, sameEmail, whoSignsInRefusal, type CommandArgs, type CrewCall, type Offer, type Person, type Role } from '@sh/shared'
 import { callTimeOn, moveCallTimes, tidyCallTimes } from '@sh/shared'
 import { gradeNeededOf, gradesAfter, MOST_SKILLS, skillKey, withGrade } from '@sh/shared'
 import { emit, emitRemoved, Refused, type Ctx } from '../kernel.ts'
@@ -575,6 +575,8 @@ export const crewHandlers: { [N in CrewCommand]: Handler<N> } = {
     if (!a.archived && person.kind === 'staff' && addresses && (ctx.via === 'link' || !mayChangeWhoSignsIn(ctx.role)))
       throw new Refused({ code: 'forbidden', message: staffAddressRefusal(person.name, ctx.role ?? undefined) })
     if (a.archived) {
+      // Someone who holds a role leaves by the hands that could change how they sign in (ADR 0356).
+      if (!mayArchive(ctx.role, person)) throw new Refused({ code: 'forbidden', message: archiveRefusal(person.name, person.role!, ctx.role ?? undefined) })
       // Archiving the last director would switch roles off for everyone (ADR 0034).
       if (person.role === 'director' && person.kind === 'staff') await keepADirector(ctx, person.id)
       // Nothing is left hanging: an offer waiting on them, or days they hold from today on, is settled first.

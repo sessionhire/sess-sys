@@ -19,7 +19,7 @@ import {
 } from '@sh/shared'
 import { DriveRows } from './DriveRows.tsx'
 import { bookedDaysByPerson, restOutlook, shiftsByPerson, drivesOf, DEFAULT_LEVEL, firstName, notVetted, TRADING_NAME, welcomeWords, CERTIFICATE_SOON_DAYS, certificateName, daysBetween, dayLabel, whatsappNumber } from '@sh/shared'
-import { holdsARole, ROLE_LABELS, ROLE_LINES, ROLES, roleOfPerson, signInAbility, soonestFirst, type Role } from '@sh/shared'
+import { archiveRefusal, holdsARole, mayArchive, ROLE_LABELS, ROLE_LINES, ROLES, roleOfPerson, signInAbility, soonestFirst, type Role } from '@sh/shared'
 import { useEffect, useId, useRef, useState } from 'react'
 import { Confirm, Refusal, useAct } from '../act.tsx'
 import { Empty } from '../Empty.tsx'
@@ -577,12 +577,16 @@ function ComingUp({ person, view, own, onArchived }: { person: PersonView; view:
           <a href={heldOn.href}>Open {heldOn.name}'s crew</a>
         </p>
       )}
-      {mayEdit && (
-        // Reversible, so done at once: the list it goes back to says who was archived, with the way back (rule 10).
-        <button type="button" className="link" onClick={archive}>
-          Archive
-        </button>
-      )}
+      {mayEdit &&
+        (mayArchive(access.role, person) ? (
+          // Reversible, so done at once: the list it goes back to says who was archived, with the way back (rule 10).
+          <button type="button" className="link" onClick={archive}>
+            Archive
+          </button>
+        ) : (
+          // Said in its place, not left out, so a head who looks for it knows who to ask (ADR 0356).
+          <p className="hint">{archiveRefusal(person.name, person.role!)}</p>
+        ))}
     </section>
   )
 }
