@@ -1,4 +1,4 @@
-import { finishGaps, finishGapWords, nameFromEmail, personForEmail, toFinish, type ModelView, type View } from '@sh/shared'
+import { numberTyped, finishGaps, finishGapWords, nameFromEmail, personForEmail, toFinish, type ModelView, type View } from '@sh/shared'
 import { useState, type FormEvent } from 'react'
 import { Refusal, useAct } from '../act.tsx'
 import { Empty } from '../Empty.tsx'
@@ -108,7 +108,7 @@ export function FinishNote({ m, view }: { m: ModelView; view: View }) {
     const form = e.currentTarget
     settleRefusals(form)
     refuse('')
-    const kilos = weight.trim() ? Number(weight.replace(',', '.')) : undefined
+    const kilos = weight.trim() ? numberTyped(weight) : undefined
     if (kilos !== undefined && !(kilos > 0 && kilos <= 10_000)) return refuseField(form, '[name=weight]', 'A weight in kg, such as 2.5.')
     const watts = power.trim() ? wholeIn(power, 0, 100_000) : undefined
     if (power.trim() && watts === undefined) return refuseField(form, '[name=power]', 'The power in whole watts, or 0 if it draws none.')

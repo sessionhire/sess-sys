@@ -1,3 +1,4 @@
+import { numberTyped } from '@sh/shared'
 import { glideTo } from './glide.ts'
 
 /**
@@ -247,6 +248,6 @@ export function refuseEmptyFieldsInWords() {
  */
 export function wholeIn(typed: string, min: number, max: number): number | undefined {
   if (!typed.trim()) return undefined
-  const n = Number(typed)
+  const n = numberTyped(typed)
   return Number.isInteger(n) && n >= min && n <= max ? n : undefined
 }

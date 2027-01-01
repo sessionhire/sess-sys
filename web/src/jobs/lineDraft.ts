@@ -1,4 +1,4 @@
-import { euroText, parseEuro, type LinePer, type LineKind, type LineScreen, type QuoteLine, type VatRate, chargedFor, type RateRule, SUPPLIER_LENGTH, RATE_LABELS, USUAL_SCREEN_BITS, USUAL_SCREEN_HZ } from '@sh/shared'
+import { numberTyped, euroText, parseEuro, type LinePer, type LineKind, type LineScreen, type QuoteLine, type VatRate, chargedFor, type RateRule, SUPPLIER_LENGTH, RATE_LABELS, USUAL_SCREEN_BITS, USUAL_SCREEN_HZ } from '@sh/shared'
 
 /**
  * A quote's line as it's being typed (ADR 0042): the numbers as text until
@@ -107,7 +107,8 @@ const sameScreen = (a: LineScreen | undefined, b: LineScreen | undefined) =>
       !a.backup === !b.backup &&
       (a.hz ?? USUAL_SCREEN_HZ) === (b.hz ?? USUAL_SCREEN_HZ) &&
       (a.bits ?? USUAL_SCREEN_BITS) === (b.bits ?? USUAL_SCREEN_BITS)
-export const num = (s: string) => Number(s.trim().replace(',', '.'))
+/** A number typed on a quote line: how many, days, a percentage. "1,000" is a thousand, as the app writes it (ADR 0353). */
+export const num = (s: string) => numberTyped(s)
 
 /** The field of a typed line that stops it saving, so the error can sit by its cause (design system rule 18). */
 export type LineField = 'what' | 'price' | 'qty' | 'out' | 'days' | 'discount' | 'subhire' | 'cost'

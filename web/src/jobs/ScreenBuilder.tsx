@@ -1,4 +1,4 @@
-import { daysWord, money, nameWithLength, newId, NO_CHARGE, panelPitch, panelWords, plural, SCREEN_BITS, SCREEN_HZ, SCREEN_STANDS, SCREEN_STANDS_LABELS, type ModelView, type PanelFacts, type ScreenBits, type ScreenHz, type ScreenStands, type View } from '@sh/shared'
+import { numberTyped, daysWord, money, nameWithLength, newId, NO_CHARGE, panelPitch, panelWords, plural, SCREEN_BITS, SCREEN_HZ, SCREEN_STANDS, SCREEN_STANDS_LABELS, type ModelView, type PanelFacts, type ScreenBits, type ScreenHz, type ScreenStands, type View } from '@sh/shared'
 import { gridFor, metresWords, panelChoices, partsKept, screenIncludes, screenPlan, screenWhat, showKept, showOf, showSaid, showWords, USUAL_SHOW, usualShow, type PlanRow, type ScreenFacts, type ScreenPart, type ScreenPicks, type ScreenShow } from '@sh/shared/led-screen'
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Refusal, useAct } from '../act.tsx'
@@ -122,9 +122,9 @@ const MOST_SCREENS = 20
 
 /** Metres as typed: "5", "4.5", "4,5" or "5 m". */
 function readMetres(typed: string, most: number): number | undefined {
-  const t = typed.trim().replace(/\s*m$/i, '').replace(',', '.')
+  const t = typed.trim().replace(/\s*m$/i, '')
   if (!t) return undefined
-  const n = Number(t)
+  const n = numberTyped(t)
   return n > 0 && n <= most ? n : undefined
 }
 

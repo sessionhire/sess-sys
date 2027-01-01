@@ -1,4 +1,4 @@
-import { isCable, lengthFromName, lengthLabel, lengthTidies, nameWithLength, nameWithoutLength, plural, productNameKey, type LengthTidy, type ModelView, type View } from '@sh/shared'
+import { numberTyped, isCable, lengthFromName, lengthLabel, lengthTidies, nameWithLength, nameWithoutLength, plural, productNameKey, type LengthTidy, type ModelView, type View } from '@sh/shared'
 import { useId, useMemo, useState, type FormEvent } from 'react'
 import { Confirm, Refusal, useAct } from '../act.tsx'
 import { Empty } from '../Empty.tsx'
@@ -20,9 +20,9 @@ import { UnitBox } from '../UnitBox.tsx'
 
 /** A length typed in metres: null for blank, NaN when it isn't one from 0.1 to 1,000. */
 export function metresTyped(text: string): number | null {
-  const t = text.trim().replace(',', '.').replace(/\s*m$/i, '')
+  const t = text.trim().replace(/\s*m$/i, '')
   if (!t) return null
-  const n = Number(t)
+  const n = numberTyped(t)
   return Number.isFinite(n) && n >= 0.1 && n <= 1000 ? Math.round(n * 10) / 10 : NaN
 }
 

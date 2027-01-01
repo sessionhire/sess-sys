@@ -1,4 +1,5 @@
 import type { ModelView, PanelFacts } from '@sh/shared'
+import { numberTyped } from '@sh/shared'
 import { wholeIn } from '../required.ts'
 
 /**
@@ -57,7 +58,7 @@ export function readPanel(t: PanelTyped): PanelRead {
   }
   let weightKg: number | null = null
   if (t.weightKg.trim()) {
-    const kg = Number(t.weightKg.trim().replace(',', '.'))
+    const kg = numberTyped(t.weightKg)
     if (!(kg >= 0.1 && kg <= 5000)) return fault('weightKg', "A panel's weight is a number of kilos, such as 8.5.")
     weightKg = Math.round(kg * 10) / 10
   }

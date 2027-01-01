@@ -1,5 +1,5 @@
 import { keepText } from './files.ts'
-import { PRINTER_DARKEST, PRINTER_SPEEDS, printerWords, type PrinterOutput, type PrinterSetup, type PrinterState } from '@sh/shared'
+import { numberTyped, PRINTER_DARKEST, PRINTER_SPEEDS, printerWords, type PrinterOutput, type PrinterSetup, type PrinterState } from '@sh/shared'
 import { useState, type FormEvent } from 'react'
 import { Confirm, Refusal, useAct } from './act.tsx'
 import { when } from './format.ts'
@@ -204,7 +204,7 @@ function Output({ printer, set }: { printer: PrinterState; set: (s: PrinterState
   const [darkness, setDarkness] = useState(kept.darkness === undefined ? '' : String(kept.darkness))
   const [speed, setSpeed] = useState(kept.speed === undefined ? '' : String(kept.speed))
   const [saved, setSaved] = useState(false)
-  const typed = darkness.trim() === '' ? undefined : Number(darkness.trim().replace(',', '.'))
+  const typed = darkness.trim() === '' ? undefined : numberTyped(darkness)
   const changed = mode !== kept.mode || typed !== kept.darkness || (speed === '' ? undefined : Number(speed)) !== kept.speed
   const save = (e: FormEvent) => {
     e.preventDefault()

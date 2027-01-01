@@ -46,6 +46,7 @@ import {
   type PlanSettings,
   type SpeakerArray,
   type VenueMarkView,
+  numberTyped,
 } from '@sh/shared'
 import { useEffect, useRef, useState, type FormEvent, type RefObject } from 'react'
 import { Confirm, Refusal, useAct } from '../act.tsx'
@@ -103,7 +104,7 @@ export interface LayoutDraft {
   item: LaidOut
 }
 
-const typedNumber = (s: string) => (s.trim() ? Number(s.trim().replace(',', '.')) : null)
+const typedNumber = (s: string) => (s.trim() ? numberTyped(s) : null)
 const shownNumber = (n: number | null) => (n === null ? '' : String(Math.round(n * 100) / 100 || 0))
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 

@@ -23,6 +23,7 @@ import {
   type PhotoBox,
   type PhotoItem,
   type View,
+  numberTyped,
 } from '@sh/shared'
 import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from 'react'
 import { act, Refusal, useAct } from '../act.tsx'
@@ -466,7 +467,7 @@ function CheckItem({ view, item }: { view: View; item: Item }) {
   const webcam = useWebcam()
   const [camOn, setCamOn] = useState(false)
   // What Claude's reading found, and what the name as it is now finds (ADR 0203): a name typed or changed can be one on the list.
-  const typedLength = Number(f.length.replace(',', '.'))
+  const typedLength = numberTyped(f.length)
   const byName = f.name.trim().length >= 3 ? alikeProducts(w.models, { name: f.name, lengthM: f.length.trim() && Number.isFinite(typedLength) ? typedLength : null }) : []
   const alike = [...new Set([...byName.slice(0, 2).map((m) => m.id), ...item.alike, ...byName.map((m) => m.id)])]
     .map((id) => w.models.find((m) => m.id === id))

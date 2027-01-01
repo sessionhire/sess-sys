@@ -8,6 +8,7 @@ import {
   type CableColour,
   type CableColourStep,
   type OfficeView,
+  numberTyped,
 } from '@sh/shared'
 import { useState, type FormEvent } from 'react'
 import { Refusal, useAct } from './act.tsx'
@@ -42,7 +43,7 @@ function Colours({ office }: { office: OfficeView }) {
   const setRows = (colours: Row[]) => set({ colours })
   const save = (e: FormEvent) => {
     e.preventDefault()
-    const typed = rows.map((r) => ({ upToM: Number(r.upTo.trim().replace(',', '.')), colour: r.colour }))
+    const typed = rows.map((r) => ({ upToM: numberTyped(r.upTo), colour: r.colour }))
     if (typed.some((t) => !Number.isFinite(t.upToM) || t.upToM <= 0)) return refuse('Each length is a number of metres, such as 10 or 0.5.')
     const sorted = [...typed].sort((a, b) => a.upToM - b.upToM)
     const checked = cableColourList.safeParse(sorted)
