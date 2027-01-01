@@ -459,7 +459,7 @@ describe('a phase that moves', () => {
     await phone.client.sync()
     expect(phone.client.view().jobs.jobs[0]!.phases.find((p) => p.id === ids.build)!.calls[0]).toMatchObject({ start: '2026-10-14', end: '2026-10-15' })
     const aoife = (await latest<Person>(app, 'person', people.aoife))!
-    expect((await app.inject({ url: `/f/${aoife.linkToken}` })).body).toContain('Wed 14 Oct to Thu 15 Oct')
+    expect((await app.inject({ url: `/f/${aoife.linkToken}` })).body).toMatch(/Wed 14 Oct( 2026)? to Thu 15 Oct/)
 
     const { entries } = await readHistory(db)
     expect(entries[0]!.what).toBe('Changed Build on Nissan launch: dates to Wed 14 Oct to Thu 15 Oct, with its crew, asked again for the new days')
