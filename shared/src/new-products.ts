@@ -31,6 +31,10 @@ export const MAX_READ_PHOTO_BYTES = 2_500_000
 export const MOST_SEARCHES = 3
 /** At most this many web searches for one photo however much is in it: about two for each item, kit already on the list included. */
 export const MOST_PHOTO_SEARCHES = 20
+/** The most photos Claude reads for one person in a day (ADR 0359): more than a day at the shelves, and not the month. */
+export const READS_A_DAY = 60
+export const READ_ENOUGH_TODAY = `Claude has read ${READS_A_DAY} for you today, which is the most for one person in a day. It reads for you again tomorrow.`
+export const STILL_READING = 'Claude is still reading the last one you sent.'
 /** At most this many kinds of item read off one photo, such as a shelf or a case opened up. */
 export const MOST_IN_A_PHOTO = 12
 /** What one web search costs, in US cents ($10 a thousand). */

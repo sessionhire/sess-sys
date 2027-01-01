@@ -5,7 +5,12 @@ import {
   enquiryAsk,
   enquiryReading,
   irishToday,
+  KIT_LIMIT_USED,
+  kitLimitCents,
+  READ_ENOUGH_TODAY,
+  READS_A_DAY,
   SEARCH_CENTS,
+  STILL_READING,
   stockList,
   type AssistantStatus,
   type ListedProduct,
@@ -35,8 +40,47 @@ const MOST_NAMES = 300
 type Row = Record<string, any>
 const month = (now = new Date()) => irishToday(now).slice(0, 7)
 
+/**
+ * Who Claude is reading a photo for, and how many it has read for each person today (ADR 0359): one at a time for each
+ * person, and READS_A_DAY in a day, so one person's photos can't be the whole month. Kept in the server's memory, so a
+ * restart starts the day's count again; the month's limit, and the share of it kept back, are counted for good.
+ */
+export class ReadPace {
+  private day = ''
+  private readonly asked = new Map<string, number>()
+  private readonly busy = new Set<string>()
+
+  private today(day: string) {
+    if (day === this.day) return
+    this.day = day
+    this.asked.clear()
+  }
+
+  /** Why no more is read for this person today; nothing while there is. */
+  enough(who: string, day = irishToday()): string | undefined {
+    this.today(day)
+    return (this.asked.get(who) ?? 0) >= READS_A_DAY ? READ_ENOUGH_TODAY : undefined
+  }
+
+  /** Why this person can't have one read now; nothing when they can, and it is then theirs until `end`. */
+  begin(who: string, day = irishToday()): { why: string; wait: boolean } | undefined {
+    if (this.busy.has(who)) return { why: STILL_READING, wait: true }
+    const enough = this.enough(who, day)
+    if (enough) return { why: enough, wait: false }
+    this.asked.set(who, (this.asked.get(who) ?? 0) + 1)
+    this.busy.add(who)
+    return undefined
+  }
+
+  end(who: string) {
+    this.busy.delete(who)
+  }
+}
+
 export class Assistant {
   readonly ask: Ask | undefined
+  /** Photos of kit, paced for each person (ADR 0359). */
+  readonly pace = new ReadPace()
   constructor(
     private readonly db: Db,
     readonly config: ClaudeConfig | undefined
@@ -66,13 +110,23 @@ export class Assistant {
     }
   }
 
-  /** Why it can't be asked now, as an HTTP answer; undefined when it can. */
-  async refusal(): Promise<{ code: number; error: string } | undefined> {
+  /**
+   * Why it can't be asked now, as an HTTP answer; undefined when it can. Asked about kit (a photo, a look-up, a price),
+   * it stops at that share of the month (ADR 0359), leaving the rest for the office's email and the morning list.
+   */
+  async refusal(what: 'office' | 'kit' = 'office'): Promise<{ code: number; error: string } | undefined> {
     const s = await this.status()
     if (!s.configured) return { code: 409, error: 'Claude isn’t set up on the server yet: it needs ANTHROPIC_API_KEY in Railway.' }
     if (!s.on) return { code: 409, error: 'Claude is turned off. The office can turn it on under Admin › Claude.' }
     if (s.spentCents >= s.limitCents) return { code: 429, error: 'Claude has used this month’s limit, so it can’t be asked again until the 1st.' }
+    if (what === 'kit' && s.spentCents >= kitLimitCents(s.limitCents)) return { code: 429, error: KIT_LIMIT_USED }
     return undefined
+  }
+
+  /** What is left of the month for kit (ADR 0359), in US cents. */
+  async leftForKit(): Promise<number> {
+    const s = await this.status()
+    return Math.max(0, kitLimitCents(s.limitCents) - s.spentCents)
   }
 
   /** Asks, counts what it cost whatever came back, and reads the answer against the schema leniently. */

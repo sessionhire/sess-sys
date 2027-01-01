@@ -1,4 +1,4 @@
-import type { AssistantStatus, MailboxStatus, OfficeView } from '@sh/shared'
+import { kitLimitCents, type AssistantStatus, type MailboxStatus, type OfficeView } from '@sh/shared'
 import { Refusal, useAct } from './act.tsx'
 import { when } from './format.ts'
 import { getJson, useAsked, type Loaded } from './jobs/rms.ts'
@@ -57,7 +57,8 @@ export function AssistantCard({ office }: { office: OfficeView }) {
       {s?.configured && (
         <p className="hint">
           This month: {dollars(s.spentCents)} of {dollars(s.limitCents)}, asked {s.uses === 1 ? 'once' : `${s.uses} times`}. In US dollars, as Anthropic bills it. It
-          stops for the month at the limit.
+          stops for the month at the limit. Reading kit (photos of new products, look-ups and prices) stops at {dollars(kitLimitCents(s.limitCents))}, so the rest
+          is there for the office’s email and the morning list.
         </p>
       )}
       <p className="hint">

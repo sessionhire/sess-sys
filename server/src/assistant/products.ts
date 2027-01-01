@@ -72,7 +72,7 @@ async function onTheList(q: Queryable): Promise<{ names: string[]; categories: s
 
 /** Why photos can't be read now, or nothing when they can. */
 export async function productReadStatus(assistant: Assistant): Promise<ProductReadStatus> {
-  const no = await assistant.refusal()
+  const no = await assistant.refusal('kit')
   return no ? { ok: false, why: no.error } : { ok: true }
 }
 
@@ -105,13 +105,19 @@ export function registerProductReadRoutes(app: FastifyInstance, { assistant }: {
     reply.header('cache-control', 'no-store')
     const body = productReadAsk.safeParse(req.body)
     if (!body.success) return reply.code(400).send({ error: body.error.issues[0]?.message ?? 'Take a photo of it, or type what it is.' })
-    const no = await assistant.refusal()
+    const no = await assistant.refusal('kit')
     if (no) return reply.code(no.code).send({ error: no.error })
+    // One at a time for each person, and so many in a day (ADR 0359).
+    const who = `user:${req.user?.id ?? ''}`
+    const paced = assistant.pace.begin(who)
+    if (paced) return reply.code(429).send({ error: paced.wait ? `${paced.why} Send this one when it has answered.` : paced.why })
     try {
       return await readProduct(assistant, body.data)
     } catch (err) {
       if (err instanceof NoAnswer) return reply.code(502).send({ error: err.message })
       throw err
+    } finally {
+      assistant.pace.end(who)
     }
   })
 }

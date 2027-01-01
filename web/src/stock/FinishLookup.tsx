@@ -165,7 +165,7 @@ export function FinishLookupCard({ list, status }: { list: ModelView[]; status: 
         ok?.ok && (
           <>
             <p className="hint">
-              About {dollars(about)} of Claude’s monthly limit{ok ? ` (${dollars(ok.leftCents)} left this month)` : ''}. Keep the app open while it looks.
+              About {dollars(about)} of Claude’s monthly limit{ok ? ` (${dollars(ok.leftCents)} left for kit this month)` : ''}. Keep the app open while it looks.
               {ok && about > ok.leftCents ? ' That’s more than is left, so it will stop part way.' : ''}
             </p>
             <div className="row">

@@ -176,16 +176,15 @@ export function registerFinishLookupRoutes(app: FastifyInstance, { assistant }: 
   // Whether products can be looked up now, and what's left of the month's limit, for the estimate before it starts.
   app.get('/api/stock/finish/look-up', { config: { needs: 'products' } }, async (_req, reply): Promise<FinishLookupStatus> => {
     reply.header('cache-control', 'no-store')
-    const no = await assistant.refusal()
-    const s = await assistant.status()
-    return { ok: !no, ...(no ? { why: no.error } : {}), leftCents: Math.max(0, s.limitCents - s.spentCents) }
+    const no = await assistant.refusal('kit')
+    return { ok: !no, ...(no ? { why: no.error } : {}), leftCents: await assistant.leftForKit() }
   })
 
   app.post('/api/stock/finish/look-up', { config: { needs: 'products' } }, async (req, reply): Promise<FinishLookup | void> => {
     reply.header('cache-control', 'no-store')
     const body = finishLookupAsk.safeParse(req.body)
     if (!body.success) return reply.code(400).send({ error: body.error.issues[0]?.message ?? 'Which product?' })
-    const no = await assistant.refusal()
+    const no = await assistant.refusal('kit')
     if (no) return reply.code(no.code).send({ error: no.error })
     try {
       const got = await lookUpProduct(assistant, body.data.modelId)
@@ -202,7 +201,7 @@ export function registerFinishLookupRoutes(app: FastifyInstance, { assistant }: 
     reply.header('cache-control', 'no-store')
     const body = productLookupAsk.safeParse(req.body)
     if (!body.success) return reply.code(400).send({ error: body.error.issues[0]?.message ?? 'Which product?' })
-    const no = await assistant.refusal()
+    const no = await assistant.refusal('kit')
     if (no) return reply.code(no.code).send({ error: no.error })
     try {
       const got = await lookUpDetails(assistant, body.data.modelId, body.data.said)

@@ -57,6 +57,19 @@ const ROUTE_LIMIT = 16 * 1024 * 1024
 const HELD_MS = 60 * 60 * 1000
 /** At most this many photos (or lists from one) wait at once across every link, the oldest let go first. */
 const MOST_HELD = 200
+/**
+ * What waits is counted by its size as well (ADR 0359): this much across every link, and one send's worth for each
+ * link, the oldest let go first. A photo let go is one the product is added without, as after a restart.
+ */
+const MOST_HELD_BYTES = 96 * 1024 * 1024
+const MOST_HELD_A_LINK = ROUTE_LIMIT
+/**
+ * The most forms one link sends here in ten minutes (ADR 0359): a product every ten seconds, which nobody keeps up,
+ * and few enough that a link passed on can't keep the server busy.
+ */
+const MOST_SENDS = 120
+const SENDS_MS = 10 * 60 * 1000
+const TOO_FAST = "That's a lot in a short while, so that one wasn't taken. Wait a few minutes, then carry on."
 
 type Req = FastifyRequest<{ Params: { token: string }; Querystring: { m?: string; p?: string; k?: string; s?: string } }>
 type Form = URLSearchParams
@@ -99,11 +112,34 @@ export function registerAddProductsLink(app: FastifyInstance, { db, files, assis
   const groups = new Map<string, { personId: string; items: PhotoItem[]; drafts: ProductDraft[]; until: number }>()
   /** What each link added this hour, to say on the first page. */
   const done = new Map<string, { name: string; already: boolean; at: number }[]>()
+  /** When each link sent a form here, for the ten minutes (ADR 0359). */
+  const sends = new Map<string, number[]>()
+  /** Whether this link has sent its ten minutes' worth; counts this send when it hasn't. */
+  const tooFast = (personId: string, now = Date.now()) => {
+    const recent = (sends.get(personId) ?? []).filter((t) => t > now - SENDS_MS)
+    const over = recent.length >= MOST_SENDS
+    if (!over) recent.push(now)
+    sends.set(personId, recent)
+    return over
+  }
+  const bytesOf = (v: { photos: Buffer[] }) => v.photos.reduce((n, p) => n + p.length, 0)
+  /** Lets go of the oldest photos, of one link or of all, until what's held is within `most` (ADR 0359). What was read of each stays. */
+  const letGo = (most: number, personId?: string) => {
+    const theirs = [...held.values()].filter((v) => !personId || v.personId === personId)
+    let total = theirs.reduce((n, v) => n + bytesOf(v), 0)
+    for (const v of theirs) {
+      if (total <= most) break
+      total -= bytesOf(v)
+      v.photos = []
+    }
+  }
   const tidy = (now = Date.now()) => {
     for (const [k, v] of held) if (v.until < now) held.delete(k)
     // Counted in photos, as an item can hold a few (ADR 0233).
     const photosHeld = () => [...held.values()].reduce((n, v) => n + Math.max(1, v.photos.length), 0)
     while (held.size && photosHeld() > MOST_HELD) held.delete(held.keys().next().value!)
+    letGo(MOST_HELD_BYTES)
+    for (const [k, v] of sends) if (!v.some((t) => t > now - SENDS_MS)) sends.delete(k)
     for (const [k, v] of groups) if (v.until < now) groups.delete(k)
     while (groups.size > MOST_HELD) groups.delete(groups.keys().next().value!)
     for (const [k, v] of done) {
@@ -123,17 +159,22 @@ export function registerAddProductsLink(app: FastifyInstance, { db, files, assis
   const what = (m: { department: Department; category: string; lengthM: number | null }) =>
     [DEPARTMENT_LABELS[m.department], m.category, m.lengthM ? `${m.lengthM} m` : ''].filter(Boolean).join(', ')
 
-  const checkPage = async (req: FastifyRequest, person: Person, o: { id: string; draft: ProductDraft; reading?: ProductReading; unread?: string; flash?: { ok: boolean; text: string } }) => {
+  const checkPage = async (
+    req: FastifyRequest,
+    person: Person,
+    o: { id: string; draft: ProductDraft; reading?: ProductReading; unread?: string; again?: boolean; flash?: { ok: boolean; text: string } }
+  ) => {
     const all = await models()
     const r = o.reading
     const alike = alikeProducts(all, { name: r?.name || o.draft.name, maker: r?.maker, model: r?.model, sameAs: r?.sameAs, lengthM: r?.lengthM ?? null })
     return renderAddCheck({
       base: base(req, person.linkToken),
       id: o.id,
-      hasPhoto: held.has(o.id),
+      hasPhoto: !!held.get(o.id)?.photos.length,
       draft: o.draft,
       reading: r,
       unread: o.unread,
+      again: o.again,
       alike: alike.map((m) => ({ id: m.id, name: m.lengthM ? `${m.name} (${m.lengthM} m)` : m.name, what: what(m) })),
       categories: [...new Set(all.map((m) => m.category.trim()).filter(Boolean))],
       office: await officeFor(db),
@@ -149,6 +190,7 @@ export function registerAddProductsLink(app: FastifyInstance, { db, files, assis
     let flash: { ok: boolean; text: string } | undefined
     const { m, p, k, s } = req.query
     if (m === 'several' && s) flash = { ok: true, text: `${s.slice(0, 300)}. On to the next.` }
+    if (m === 'slow') flash = { ok: false, text: TOO_FAST }
     if ((m === 'added' || m === 'already') && p) {
       const model = await getModel(db.reads, p)
       if (model) {
@@ -164,10 +206,15 @@ export function registerAddProductsLink(app: FastifyInstance, { db, files, assis
       }
     }
     const status = await productReadStatus(assistant)
+    const enough = status.ok ? assistant.pace.enough(reader(person)) : undefined
     return reply.type('text/html').send(
-      renderAddStart({ base: base(req, person.linkToken), reads: status.ok, why: status.why, office: await officeFor(db), flash, added: done.get(person.id) })
+      renderAddStart({ base: base(req, person.linkToken), reads: status.ok && !enough, why: enough ?? status.why, office: await officeFor(db), flash, added: done.get(person.id) })
     )
   })
+
+  /** Whose reads a link's are counted as (ADR 0359). */
+  const reader = (person: Person) => `link:${person.id}`
+  const slow = (reply: FastifyReply, person: Person) => reply.redirect(`/f/${person.linkToken}/add?m=slow`, 303)
 
   const inWords = (parts: string[]) => (parts.length < 2 ? (parts[0] ?? '') : `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}`)
 
@@ -236,12 +283,19 @@ export function registerAddProductsLink(app: FastifyInstance, { db, files, assis
   const sender = new WeakMap<FastifyRequest, Person>()
 
   // The first page's form: photos and what's typed (multipart from the photo form, plain from the typed one), read by Claude.
-  const read = async (req: Req, reply: FastifyReply, person: Person, id: string, photos: Buffer[], typed: string) => {
-    tidy()
+  const readPage = async (req: Req, person: Person, id: string, photos: Buffer[], typed: string): Promise<string> => {
+    // Put last, as its newest, also when the same form is sent again.
+    if (photos[0]) held.delete(id)
     if (photos[0]) held.set(id, { personId: person.id, photos, until: Date.now() + HELD_MS })
+    // This link's older photos are let go for its new ones, and the oldest of all when there's too much (ADR 0359).
+    letGo(MOST_HELD_A_LINK, person.id)
+    tidy()
     const draft = { ...blankDraft('other'), name: typed }
     const status = await productReadStatus(assistant)
-    if (!status.ok) return noStore(reply).type('text/html').send(await checkPage(req, person, { id, draft }))
+    if (!status.ok) return checkPage(req, person, { id, draft })
+    // One at a time for each person, and so many in a day (ADR 0359): past that, it's filled in by hand.
+    const paced = assistant.pace.begin(reader(person))
+    if (paced) return checkPage(req, person, { id, draft, unread: paced.why, again: paced.wait })
     try {
       const r = await readProduct(assistant, { photos: photos.map((b) => ({ type: 'image/jpeg' as const, data: b.toString('base64') })), typed })
       const all = await models()
@@ -250,18 +304,31 @@ export function registerAddProductsLink(app: FastifyInstance, { db, files, assis
       if (r.items.length > 1) {
         held.delete(id)
         groups.set(id, { personId: person.id, items: r.items, drafts: r.items.map((x) => draftOf(x, categories)), until: Date.now() + HELD_MS })
-        return noStore(reply).type('text/html').send(await severalPage(req, person, id))
+        return await severalPage(req, person, id)
       }
       const filled = draftOf(r.reading, categories)
       const kept = held.get(id)
       // What Claude found, to fill in a product on the list should it be one.
       held.set(id, { ...(kept ?? { personId: person.id, photos: [] }), draft: filled, until: Date.now() + HELD_MS })
-      return noStore(reply).type('text/html').send(await checkPage(req, person, { id, draft: { ...filled, name: filled.name || typed }, reading: r.reading }))
+      return await checkPage(req, person, { id, draft: { ...filled, name: filled.name || typed }, reading: r.reading })
     } catch (err) {
       if (!(err instanceof NoAnswer)) reportError(err, { route: '/f/:token/add/read', method: 'POST' })
       const unread = err instanceof NoAnswer ? err.message : 'Claude couldn’t read it just now.'
-      return noStore(reply).type('text/html').send(await checkPage(req, person, { id, draft, unread }))
+      return await checkPage(req, person, { id, draft, unread, again: true })
+    } finally {
+      assistant.pace.end(reader(person))
     }
+  }
+  /** A form being read now, by whose it is and its id: sent twice (a double tap), it is read once and both are answered with it. */
+  const reading = new Map<string, Promise<string>>()
+  const read = async (req: Req, reply: FastifyReply, person: Person, id: string, photos: Buffer[], typed: string) => {
+    const key = `${person.id}:${id}`
+    let page = reading.get(key)
+    if (!page) {
+      page = readPage(req, person, id, photos, typed).finally(() => reading.delete(key))
+      reading.set(key, page)
+    }
+    return noStore(reply).type('text/html').send(await page)
   }
 
   void app.register(async (scope) => {
@@ -274,6 +341,8 @@ export function registerAddProductsLink(app: FastifyInstance, { db, files, assis
         onRequest: async (req: Req, reply) => {
           const person = await personByToken(db, req.params.token)
           if (!person) return reply.code(404).type('text/html').send(renderGone())
+          // Said before the photos are read in, so a link sending again and again is turned away at the door (ADR 0359).
+          if (tooFast(person.id)) return slow(reply, person)
           sender.set(req, person)
         },
         errorHandler: (err: FastifyError, req: Req, reply) => {
@@ -328,6 +397,7 @@ export function registerAddProductsLink(app: FastifyInstance, { db, files, assis
   app.post('/f/:token/add/several', async (req: Req, reply) => {
     const person = await personByToken(db, req.params.token)
     if (!person) return reply.code(404).type('text/html').send(renderGone())
+    if (tooFast(person.id)) return slow(reply, person)
     tidy()
     const form = (req.body ?? new URLSearchParams()) as Form
     const g = form.get('id') ?? ''
@@ -398,6 +468,7 @@ export function registerAddProductsLink(app: FastifyInstance, { db, files, assis
   app.post('/f/:token/add', async (req: Req, reply) => {
     const person = await personByToken(db, req.params.token)
     if (!person) return reply.code(404).type('text/html').send(renderGone())
+    if (tooFast(person.id)) return slow(reply, person)
     const form = (req.body ?? new URLSearchParams()) as Form
     const given = form.get('id') ?? ''
     const id = /^[\w-]{8,40}$/.test(given) ? given : newId()
