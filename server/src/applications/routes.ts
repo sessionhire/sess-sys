@@ -1,4 +1,4 @@
-import { APPLICANT_EMAIL_NEWS_DAYS, APPLICATIONS_MOST, AV_ROLES, hasPaymentDetails, newId, quotedCrewRole, readApplyForm, rolesInUse, type ApplicantEmailNotGone, type Application, type ApplyForm } from '@sh/shared'
+import { APPLICANT_EMAIL_NEWS_DAYS, APPLICATIONS_MOST, AV_ROLES, hasPaymentDetails, newId, NO_PAYMENT_DETAILS, quotedCrewRole, readApplyForm, rolesInUse, type ApplicantEmailNotGone, type Application, type ApplyForm } from '@sh/shared'
 import type { Queryable } from '../db.ts'
 import type { FastifyInstance, FastifyReply } from 'fastify'
 import type { Db } from '../db.ts'
@@ -91,7 +91,7 @@ export function registerJoin(app: FastifyInstance, db: Db, opts: { now?: () => n
     if (!read.ok) return page(reply, 'ask', { typed, errors: read.errors, issued: String(issued) }, 422)
     const a = read.application
     // One email is one application: the id of the one already in, if there is one, which this replaces.
-    const { rows: was } = await db.reads.query<{ id: string; payment_sealed: string | null }>('SELECT id, payment_sealed FROM applications WHERE lower(email) = $1', [a.email])
+    const { rows: was } = await db.reads.query<{ id: string; payment_sealed: string | null; phone: string }>('SELECT id, payment_sealed, phone FROM applications WHERE lower(email) = $1', [a.email])
     const again = was[0]?.id
     if (!again) {
       const { rows } = await db.reads.query<{ n: string }>('SELECT count(*) AS n FROM applications')
@@ -102,10 +102,14 @@ export function registerJoin(app: FastifyInstance, db: Db, opts: { now?: () => n
     const sealed = opts.paymentKey && hasPaymentDetails(read.payment) ? sealPayment(opts.paymentKey, read.payment) : null
     // Sent again with other payment details than the ones it replaces (user flows of 24 November 2026, gap 9): only the
     // email has to match for one to replace another, so the card says so and the office rings before paying. Ones that
-    // can't be unlocked to compare count as different.
-    const before = was[0]?.payment_sealed && opts.paymentKey ? openPayment(opts.paymentKey, was[0].payment_sealed) : undefined
-    const differs = !!again && (was[0]?.payment_sealed ? !before || (['ppsn', 'vatNumber', 'accountName', 'iban', 'bic'] as const).some((f) => (before[f] ?? '') !== (read.payment[f] ?? '')) : false)
-    await keepApplication(db, a, id, !!again, sealed, differs)
+    // can't be unlocked to compare count as different, and none is a value like any other (ADR 0360): details added to
+    // one that had none, or taken off one that had some, are a change too.
+    const before = !was[0]?.payment_sealed ? NO_PAYMENT_DETAILS : opts.paymentKey ? openPayment(opts.paymentKey, was[0].payment_sealed) : undefined
+    const differs = !!again && (!before || (['ppsn', 'vatNumber', 'accountName', 'iban', 'bic'] as const).some((f) => (before[f] ?? '') !== (read.payment[f] ?? '')))
+    // The mobile too (ADR 0360): the card then says the number on it may not be the one to ring.
+    const digits = (s: string) => s.replace(/\D/g, '')
+    const phoneDiffers = !!again && digits(was[0]!.phone ?? '') !== digits(a.phone)
+    await keepApplication(db, a, id, !!again, sealed, differs, phoneDiffers)
     // The office's devices hear of it at once.
     opts.onChange?.()
     return reply.redirect('/join/thanks', 303)
@@ -118,7 +122,15 @@ export function registerJoin(app: FastifyInstance, db: Db, opts: { now?: () => n
  * An application kept, or the one with its email replaced: in the history as the server's own change, by nobody signed
  * in, with only the id kept there.
  */
-export async function keepApplication(db: Db, a: Omit<Application, 'id' | 'appliedAt'>, id: string, again = false, paymentSealed: string | null = null, paymentDiffers = false) {
+export async function keepApplication(
+  db: Db,
+  a: Omit<Application, 'id' | 'appliedAt'>,
+  id: string,
+  again = false,
+  paymentSealed: string | null = null,
+  paymentDiffers = false,
+  phoneDiffers = false
+) {
   await serverChange(db, { name: APPLICATION_IN_ACTION, args: { id, ...(again ? { again: true } : {}) } }, async (ctx) => {
     const { rows } = await ctx.tx.query<{ id: string }>(
       `INSERT INTO applications (id, first_name, last_name, email, phone, department, skills, day_rate_cents, trades_as, based_in, about, payment_sealed, applied_at)
@@ -126,9 +138,10 @@ export async function keepApplication(db: Db, a: Omit<Application, 'id' | 'appli
        ON CONFLICT (lower(email)) DO UPDATE SET first_name = EXCLUDED.first_name, last_name = EXCLUDED.last_name, email = EXCLUDED.email, phone = EXCLUDED.phone,
          department = EXCLUDED.department, skills = EXCLUDED.skills, day_rate_cents = EXCLUDED.day_rate_cents, trades_as = EXCLUDED.trades_as,
          based_in = EXCLUDED.based_in, about = EXCLUDED.about, payment_sealed = EXCLUDED.payment_sealed, applied_at = now(),
-         first_applied_at = COALESCE(applications.first_applied_at, applications.applied_at), payment_changed = applications.payment_changed OR $13
+         first_applied_at = COALESCE(applications.first_applied_at, applications.applied_at), payment_changed = applications.payment_changed OR $13,
+         phone_changed = applications.phone_changed OR $14
        RETURNING id`,
-      [id, a.firstName, a.lastName, a.email, a.phone, a.department, JSON.stringify(a.skills), a.dayRateCents, a.tradesAs, a.basedIn, a.about, paymentSealed, paymentDiffers]
+      [id, a.firstName, a.lastName, a.email, a.phone, a.department, JSON.stringify(a.skills), a.dayRateCents, a.tradesAs, a.basedIn, a.about, paymentSealed, paymentDiffers, phoneDiffers]
     )
     const got = await getApplication(ctx.tx, rows[0]!.id)
     if (got) await emit(ctx, 'application', got.id, got)
