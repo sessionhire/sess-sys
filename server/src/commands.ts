@@ -26,6 +26,7 @@ import { lateHandlers } from './crew/late.ts'
 import { mergeHandlers } from './crew/merge.ts'
 import { timesheetHandlers } from './crew/timesheets.ts'
 import { faultForLog, type Db, type Queryable } from './db.ts'
+import { describeDevice } from './devices.ts'
 import { documentHandlers } from './documents/handlers.ts'
 import { attachmentHandlers } from './documents/attachments.ts'
 import { venueLayoutHandlers } from './documents/venue-layout.ts'
@@ -187,6 +188,20 @@ export interface From {
   sentAt?: string
   /** The kind of device, such as "Safari on iPhone". */
   device?: string
+}
+
+/**
+ * Who is asking, as a signed-in request says it: the account, and once roles are on its role and who they are on the Crew
+ * tab. The one way a route that runs commands says it, so a change is held to the same role whichever screen sent it: a
+ * push, or a list brought in (audit, 1 January 2027, finding 2). Nobody while sign-in is off, and no role while roles are.
+ */
+export function askerOf(req: { user?: { id: string; email: string } | null; role?: Role | null; reader?: ReaderOf | null; headers: { 'user-agent'?: string | undefined } }): From {
+  return {
+    userId: req.user?.id,
+    ...(req.user ? { user: { id: req.user.id, email: req.user.email } } : {}),
+    ...(req.role ? { role: req.role, reader: req.reader ?? {} } : {}),
+    device: describeDevice(req.headers['user-agent']),
+  }
 }
 
 export async function applyMutation(db: Db, clientId: string, m: Mutation, from: From = {}): Promise<MutationResult> {

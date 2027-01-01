@@ -18,7 +18,7 @@ import { Google } from './calendar/google.ts'
 import { registerImportRoutes } from './calendar/import.ts'
 import { registerCalendarRoutes } from './calendar/routes.ts'
 import { CalendarSync, type CalendarSyncOptions } from './calendar/sync.ts'
-import { applyMutationIn, currentSeq, recordRefusal, refusedOnSight } from './commands.ts'
+import { applyMutationIn, askerOf, currentSeq, recordRefusal, refusedOnSight } from './commands.ts'
 import { clearedSince, startedFresh } from './data/fresh.ts'
 import { registerDataRoutes } from './data/routes.ts'
 import { Feeds, type FeedsOptions } from './crew/feeds.ts'
@@ -621,14 +621,8 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
     const { clientId, mutations, sentAt, generation, partial } = parsed.data
     const started = Date.now()
     // Who is asking, for the history and for the handlers that check it (ADR 0024); nobody while sign-in is off.
-    const from = {
-      userId: req.user?.id,
-      ...(req.user ? { user: { id: req.user.id, email: req.user.email } } : {}),
-      // What they may change (ADR 0034); nothing is checked while roles are off.
-      ...(req.role ? { role: req.role, reader: req.reader ?? {} } : {}),
-      sentAt,
-      device: describeDevice(req.headers['user-agent']),
-    }
+    // What they may change goes with it (ADR 0034); nothing is checked while roles are off.
+    const from = { ...askerOf(req), sentAt }
     const results: MutationResult[] = []
     let stale = false
     let busy = false

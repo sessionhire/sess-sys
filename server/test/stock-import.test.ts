@@ -201,6 +201,21 @@ describe('bringing the list in', () => {
     expect(said).toHaveLength(1 + 4 + 9 + 12 + 2 + 4)
   })
 
+  it('comes in for the office once roles are on, each change held to their role as it is from a screen (audit, 1 January 2027, finding 2)', async () => {
+    const { app, db, colly } = await office()
+    const aoife = await staff(app, db, 'Aoife Byrne', IPHONE, 'phone-a0a0a0')
+    const member = (id: string, name: string, email: string) => colly.send('person.upsert', { id, name, kind: 'staff', email, phone: null, skills: [], dayRateCents: null, notes: '' })
+    expect(await member('colly', 'Colly Hewson', colly.email)).toMatchObject({ status: 'applied' })
+    expect(await member('aoife', 'Aoife Byrne', aoife.email)).toMatchObject({ status: 'applied' })
+    expect(await colly.send('person.role', { id: 'colly', role: 'director' })).toMatchObject({ status: 'applied' })
+    expect(await colly.send('person.role', { id: 'aoife', role: 'office' })).toMatchObject({ status: 'applied' })
+    const res = await bringIn(app, aoife.cookies, choices(await preview(app, aoife.cookies, FIXED)))
+    expect(res.statusCode, res.body).toBe(200)
+    expect(res.json()).toMatchObject({ rows: 10, products: 9, items: 12, places: 4 })
+    // The history says who, as for any change of theirs.
+    expect((await db.query<{ n: number }>(`SELECT count(*)::int AS n FROM mutations WHERE user_id = $1 AND status = 'applied' AND name <> 'person.upsert'`, [aoife.id])).rows[0]!.n).toBeGreaterThan(20)
+  })
+
   it('changes nothing the second time the same file comes in', async () => {
     const { app, db, colly } = await office()
     expect((await bringIn(app, colly.cookies, choices(await preview(app, colly.cookies, FIXED)))).statusCode).toBe(200)

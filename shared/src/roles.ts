@@ -480,6 +480,17 @@ export function whoSignsInRefusal(name: string, held: Role, role?: Role): string
 }
 
 /**
+ * Said beside a row of a list being brought in, where the file has another address for someone who holds a role and
+ * whoever brings it in couldn't change theirs on the Crew tab: the rest of the row still goes in.
+ */
+export function signInAddressKept(held: Role, theirs: string | null, files: string): string {
+  const who = whoCan(signInAbility(held))
+  return theirs?.trim()
+    ? `Keeps ${theirs.trim()} as their email: it's how they sign in as ${ROLE_LABELS[held]}, and only ${who} can change it. ${files} isn't added.`
+    : `${files} isn't added: an email is how they'd sign in as ${ROLE_LABELS[held]}, and only ${who} can give them one.`
+}
+
+/**
  * Why someone can't change a staff person's addresses or type, or put
  * someone on Crew as staff with an address (ADR 0226): any staff address
  * signs in to the app, a personal Gmail as well as a company one, so it's
