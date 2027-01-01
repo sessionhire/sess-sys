@@ -1,4 +1,4 @@
-import { ownWorkOnly, BILLED_FROM, BILLING_LABELS, dayLabel, firstName, irishToday, jobPosition, letterDay, ownerByRole, plural, STAGE_OF, type JobStep, type JobView, type StageView, type StepView, type View } from '@sh/shared'
+import { ownWorkOnly, BILLED_FROM, BILLING_LABELS, clientStepNote, dayLabel, firstName, irishToday, jobPosition, letterDay, mayTickByHand, ownerByRole, plural, STAGE_OF, type JobStep, type JobView, type StageView, type StepView, type View } from '@sh/shared'
 import { useEffect, useRef, useState } from 'react'
 import { Confirm, Refusal, useAct } from '../act.tsx'
 import { promptFor, type Share } from '../crew/CrewScreen.tsx'
@@ -273,6 +273,7 @@ function OpenStep({
       // A quote sent another way (by hand, from Current RMS) moves an enquiry on, as marking one sent here does (ADR 0081).
       if (step.key === 'quote' && change.done && job.status === 'enquiry' && access.can('jobs')) await client.mutate('project.update', { id: job.id, status: 'quoted' })
     })
+  const ticks = mayTickByHand(access.role, step.key)
   // The client's answer is the job's own status, not a tick (ADR 0103).
   const answering = step.key === 'confirmed' && !step.ticked && job.status !== 'confirmed' && !stopped && access.can('jobs')
   const where = step.part === 'pick' ? undefined : step.part && PART_NAMES[step.part]
@@ -327,8 +328,11 @@ function OpenStep({
             </label>
           )}
           {/* What the app ticks itself has no tick to give or take; a tick given by hand on top of it stays, out of the way. */}
+          {/* The quote gone out and the client's answer are ticked by those who can change jobs (ADR 0361): anyone else is told whose it is. */}
+          {!step.auto && !answering && !ticks && !step.skipped && <p className="hint">{clientStepNote(step.key)}</p>}
           {!step.auto &&
             !answering &&
+            ticks &&
             (step.ticked ? (
               <button type="button" onClick={() => void set({ done: false })}>
                 Untick

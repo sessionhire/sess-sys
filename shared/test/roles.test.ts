@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { archiveRefusal, mayArchive, JOB_STEPS, mayTickStep, stepNotYours, STEP_NOT_YOURS, type JobStep, ABILITIES, COMMAND_NAMES, COMMAND_NEEDS, emailTakenBy, holdsARole, isMoneyChange, isSystemAdmin, mayChangeWhoSignsIn, ownWorkOnly, readingFor, refusalFor, roleCan, ROLES, ROLE_CAN, roleForEmail, roleMayRun, whoSignsInRefusal, type RolePerson } from '../src/index.ts'
+import { archiveRefusal, clientStepRefusal, mayArchive, mayTickByHand, JOB_STEPS, mayTickStep, stepNotYours, STEP_NOT_YOURS, type JobStep, ABILITIES, COMMAND_NAMES, COMMAND_NEEDS, emailTakenBy, holdsARole, isMoneyChange, isSystemAdmin, mayChangeWhoSignsIn, ownWorkOnly, readingFor, refusalFor, roleCan, ROLES, ROLE_CAN, roleForEmail, roleMayRun, whoSignsInRefusal, type RolePerson } from '../src/index.ts'
 
 const p = (id: string, email: string | null, extra: Partial<RolePerson> = {}): RolePerson => ({ id, kind: 'staff', email, archived: false, role: null, ...extra })
 
@@ -81,6 +81,19 @@ describe('roles', () => {
     expect([undefined, 'director', 'office', 'head', 'warehouse', 'crew', 'freelancer'].map(ownWorkOnly)).toEqual([false, false, false, false, true, true, false])
     expect(readingFor('warehouse')).toMatchObject({ rates: false, links: 'own', details: 'phones' })
     expect(refusalFor('warehouse', 'crew')).toMatch(/^Only the office, heads of department and directors can .*Your role is Warehouse;/)
+  })
+
+
+  it("keeps the tick on the quote gone out and the client's answer to roles that can change jobs (ADR 0361)", () => {
+    for (const step of JOB_STEPS) {
+      const client = step === 'quote' || step === 'confirmed'
+      for (const role of ROLES) expect(mayTickByHand(role, step), `${role} ${step}`).toBe(!client || roleCan(role, 'jobs'))
+      // With nobody held to a role, as before roles are on, every tick is offered.
+      expect(mayTickByHand(undefined, step)).toBe(true)
+    }
+    expect(mayTickByHand('head', 'confirmed')).toBe(false)
+    expect(mayTickByHand('office', 'confirmed')).toBe(true)
+    expect(clientStepRefusal('quote', 'warehouse')).toBe('Only the office and directors can tick Quote sent, or take its tick off: it says where the job stands with its client. Your role is Warehouse.')
   })
 
   it("lets the warehouse tick the two tasks a pick list closes on any job, and holds staff crew to their own (ADR 0355)", () => {

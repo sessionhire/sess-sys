@@ -384,7 +384,7 @@ export const roleMayRun = (role: Role, name: CommandName) => {
 }
 
 /** "the office and directors", the roles that can, in the order of the list. */
-function whoCan(ability: Ability): string {
+export function whoCan(ability: Ability): string {
   const names = ROLES.filter((r) => roleCan(r, ability)).map((r) => (r === 'director' ? 'directors' : r === 'crew' ? 'staff crew' : r === 'office' ? 'the office' : r === 'head' ? 'heads of department' : r === 'warehouse' ? 'warehouse staff' : 'freelancers'))
   // Directors last: "the office and directors".
   const ordered = [...names.filter((n) => n !== 'directors'), ...names.filter((n) => n === 'directors')]

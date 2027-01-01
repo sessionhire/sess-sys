@@ -1,4 +1,4 @@
-import { ownWorkOnly, ERASED_REFUSAL, kindOf, mayTickStep, RANK_NOT_YOURS, STAGE_OF, STATUS_LABELS, stepId, stepNotYours, stepOwnerRefusal, STOPPED, type CommandArgs, type JobStep } from '@sh/shared'
+import { clientStepRefusal, mayTickByHand, ownWorkOnly, ERASED_REFUSAL, kindOf, mayTickStep, RANK_NOT_YOURS, STAGE_OF, STATUS_LABELS, stepId, stepNotYours, stepOwnerRefusal, STOPPED, type CommandArgs, type JobStep } from '@sh/shared'
 import { getPerson, personByEmail } from '../crew/store.ts'
 import { readErasure } from '../erasure/places.ts'
 import { emit, emitAll, emitRemovedAll, Refused, type Ctx } from '../kernel.ts'
@@ -87,6 +87,9 @@ export const stepHandlers: { 'jobStep.set': Handler<'jobStep.set'>; 'jobRank.set
     const mine = !!me && was?.ownerId === me.id
     const tickOnly = a.ownerId === undefined && a.dueOn === undefined
     if (ownWorkOnly(ctx.role) && !mine && !(tickOnly && mayTickStep(ctx.role, a.step, false))) throw new Refused({ code: 'forbidden', message: stepNotYours(ctx.role) })
+
+    // The quote gone out and the client's answer are ticked by those who can change jobs (ADR 0361).
+    if (a.done !== undefined && a.done !== !!was?.doneAt && !mayTickByHand(ctx.role, a.step)) throw new Refused({ code: 'forbidden', message: clientStepRefusal(a.step, ctx.role) })
 
     if (a.ownerId && a.ownerId !== was?.ownerId) {
       const owner = await getPerson(ctx.tx, a.ownerId)
