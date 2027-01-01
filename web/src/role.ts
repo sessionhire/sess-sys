@@ -1,4 +1,4 @@
-import { archiveRefusal, mayArchive, ownWorkOnly, changesLinkOf, COMMAND_NEEDS, mayTickStep, PURCHASE_NOT_YOURS, RANK_NOT_YOURS, stepNotYours, departmentForRole, RATES_REFUSAL_DEPARTMENT, readsRatesIn, LINKS_REFUSAL, personForEmail, RATES_REFUSAL, refusalFor, roleCan, roleForEmail, setsRates, type Ability, type CommandArgs, type Role, type View } from '@sh/shared'
+import { archiveRefusal, combineNotYours, linkReadersOnly, mayArchive, ownWorkOnly, changesLinkOf, COMMAND_NEEDS, mayTickStep, PURCHASE_NOT_YOURS, RANK_NOT_YOURS, stepNotYours, departmentForRole, RATES_REFUSAL_DEPARTMENT, readsRatesIn, LINKS_REFUSAL, personForEmail, RATES_REFUSAL, refusalFor, roleCan, roleForEmail, setsRates, type Ability, type CommandArgs, type Role, type View } from '@sh/shared'
 import { currentAuth, useAuth, type Auth } from './auth.ts'
 import { previewKey, usePreview } from './home/Preview.tsx'
 import { client } from './sync.ts'
@@ -92,6 +92,18 @@ client.guard = (name, args) => {
   // A new link is for a role that is sent the person's link (ADR 0046); the server says the same.
   const relinked = changesLinkOf(name, args)
   if (relinked && view.crew.people.some((p) => p.id === relinked && p.linkHidden)) return LINKS_REFUSAL
+  // So is what gets a freelancer in to their own page, and what decides whose head is sent their link (ADR 0356).
+  if (name === 'person.upsert' || name === 'person.contact' || name === 'person.mainEmail') {
+    const a = args as { id: string; email?: string | null; department?: string | null }
+    const was = view.crew.people.find((p) => p.id === a.id)
+    const why = was?.linkHidden ? linkReadersOnly(was, name === 'person.mainEmail' ? { email: a.email } : a) : undefined
+    if (why) return why
+  }
+  if (name === 'person.merge') {
+    const a = args as CommandArgs<'person.merge'>
+    const outside = view.crew.people.find((p) => (p.id === a.id || a.from.includes(p.id)) && p.kind === 'freelancer' && p.linkHidden)
+    if (outside) return combineNotYours(outside.name)
+  }
   // Crew pay is for a role that reads it (ADR 0046): setting a rate, agreeing a counter-offer or deciding a timesheet.
   // A head who reads their own department's (ADR 0062) sets those alone; the server says the same.
   if (view.reading.rates && view.reading.ratesBy === 'department' && setsRates(name, args)) {

@@ -243,7 +243,8 @@ function Who({ person, view }: { person: PersonView; view: View }) {
   const mayEdit = access.can('crew') && !person.archived
   const role = roleOfPerson(person)
   // Their main email is how they're written to; for someone with a role, only who changes settings changes it, as with the email itself.
-  const mayMakeMain = mayEdit && (!holdsARole(person) || access.can(signInAbility(person.role)))
+  // And a freelancer's by whoever is sent their link (ADR 0356).
+  const mayMakeMain = mayEdit && (!holdsARole(person) || access.can(signInAbility(person.role))) && !(person.kind === 'freelancer' && person.linkHidden)
   const [editing, setEditing] = useState(false)
   // Saved or left, the focus goes back to Change details, which the form stood in for.
   const change = useRef<HTMLButtonElement>(null)

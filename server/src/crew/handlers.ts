@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto'
 import { whatsappSetting } from '../office/store.ts'
 import { reachOf } from '../whatsapp/whatsapp.ts'
 import { queueBooked, queueCallTime, queueNotNeeded } from '../whatsapp/follow-ups.ts'
-import { ADD_A_PHASE, certificateRefusal, certificatesAfter, companyAfter, emergencyOrNone, daysBetween, daysLabel, daysOffPhase, DEFAULT_LEVEL, MOVE_THE_PHASE, phaseDaysRule, departmentForRole, eachDay, RATES_REFUSAL, tidyDepartment, HOLDING, irishToday, LIVE, movedCallSpan, namesAfter, needsOf, offerDaysAfter, askedAgainFor, REPLY_BY_AFTER, STOPPED, tidyNeeds, roleCan, ROLE_LABELS, emailInUseRefusal, emailBackRefusal, hasEmail, holdsARole, OFFER_NOT_YOURS, offerRateFor, ownSharePct, QUOTE_SETTINGS_ID, OFFER_WAIT_GRACE_SECONDS, OFFER_WAIT_SECONDS, MAX_PHASE_DAYS, archiveRefusal, mayArchive, mayChangeWhoSignsIn, ownAddressRefusal, staffAddressRefusal, sameEmail, whoSignsInRefusal, type CommandArgs, type CrewCall, type Offer, type Person, type Role } from '@sh/shared'
+import { ADD_A_PHASE, certificateRefusal, certificatesAfter, companyAfter, emergencyOrNone, daysBetween, daysLabel, daysOffPhase, DEFAULT_LEVEL, MOVE_THE_PHASE, phaseDaysRule, departmentForRole, eachDay, RATES_REFUSAL, tidyDepartment, HOLDING, irishToday, LIVE, movedCallSpan, namesAfter, needsOf, offerDaysAfter, askedAgainFor, REPLY_BY_AFTER, STOPPED, tidyNeeds, roleCan, ROLE_LABELS, emailInUseRefusal, emailBackRefusal, hasEmail, holdsARole, OFFER_NOT_YOURS, offerRateFor, ownSharePct, QUOTE_SETTINGS_ID, OFFER_WAIT_GRACE_SECONDS, OFFER_WAIT_SECONDS, MAX_PHASE_DAYS, archiveRefusal, linkReadersOnly, mayArchive, mayChangeWhoSignsIn, ownAddressRefusal, staffAddressRefusal, sameEmail, whoSignsInRefusal, type CommandArgs, type CrewCall, type Offer, type Person, type Role } from '@sh/shared'
 import { callTimeOn, moveCallTimes, tidyCallTimes } from '@sh/shared'
 import { gradeNeededOf, gradesAfter, MOST_SKILLS, skillKey, withGrade } from '@sh/shared'
 import { emit, emitRemoved, Refused, type Ctx } from '../kernel.ts'
@@ -402,7 +402,7 @@ async function openCall(ctx: Ctx, callId: string) {
  * role are changed only by a role that changes settings, so a head can't
  * move a director's account, or take one.
  */
-async function checkWhoSignsIn(ctx: Ctx, was: Person | undefined, next: { id: string; name: string; email: string | null; kind: Person['kind'] }) {
+async function checkWhoSignsIn(ctx: Ctx, was: Person | undefined, next: { id: string; name: string; email: string | null; kind: Person['kind']; department?: string | null }) {
   const emailChanged = !sameEmail(was?.email, next.email)
   if (was && (emailChanged || was.kind !== next.kind) && (ctx.via === 'link' || !mayChangeWhoSignsIn(ctx.role, 'director'))) {
     // The role as kept, which a freelancer who held one still has, and would have again as staff.
@@ -417,6 +417,10 @@ async function checkWhoSignsIn(ctx: Ctx, was: Person | undefined, next: { id: st
   const changesWhoGetsIn = was ? (emailChanged && (!!next.email?.trim() || !!was.email?.trim())) || was.kind !== next.kind : !!next.email?.trim()
   if (staff && changesWhoGetsIn && (ctx.via === 'link' || !mayChangeWhoSignsIn(ctx.role)))
     throw new Refused({ code: 'forbidden', message: staffAddressRefusal(was?.name ?? next.name, ctx.role ?? undefined) })
+  // A freelancer's email gets them in to their own page (ADR 0312), and a department decides whose head is sent their link, so
+  // both are changed by a sender who is sent that person's link already (ADR 0356).
+  const notTheirs = was && ctx.readsLinkOf && !ctx.readsLinkOf(was) ? linkReadersOnly(was, next) : undefined
+  if (notTheirs) throw new Refused({ code: 'forbidden', message: notTheirs })
   if (!emailChanged || !next.email?.trim()) return
   // The address the sender signs in with goes to nobody else here, even once they've let it go in the same push (audit, 20 October
   // 2026, finding 10); a person made new with it holds no role, so putting yourself on the Crew tab is still yours to do.

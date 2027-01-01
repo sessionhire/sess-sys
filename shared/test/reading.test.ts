@@ -5,6 +5,9 @@ import type { PullResponse, PushRequest, PushResponse } from '../src/protocol.ts
 import {
   callAsRead,
   changesLinkOf,
+  departmentNotYours,
+  emailNotYours,
+  linkReadersOnly,
   notesAsRead,
   offerAsRead,
   readsDocumentOf,
@@ -216,6 +219,18 @@ describe('what each role reads', () => {
     expect(readsLinkOf(head, { id: own, department: null })).toBe(true)
     expect(readsLinkOf(crew, { id: 'x', department: 'Audio' })).toBe(false)
     expect(readsLinkOf(READS_EVERYTHING, { id: 'x' })).toBe(true)
+    // What a reader who isn't sent someone's link leaves as it is (ADR 0356): a freelancer's email and anyone's department.
+    const fia = { name: 'Fia Doyle', kind: 'freelancer' as const, email: 'fia@example.ie', department: 'LX' }
+    expect(linkReadersOnly(fia, { email: ' FIA@example.ie ', department: 'lx' })).toBeUndefined()
+    expect(linkReadersOnly(fia, {})).toBeUndefined()
+    expect(linkReadersOnly(fia, { email: 'other@example.ie' })).toBe(emailNotYours('Fia Doyle'))
+    expect(linkReadersOnly(fia, { email: null })).toBe(emailNotYours('Fia Doyle'))
+    expect(linkReadersOnly(fia, { department: 'Audio' })).toBe(departmentNotYours('Fia Doyle'))
+    expect(linkReadersOnly({ ...fia, department: null }, { department: '' })).toBeUndefined()
+    expect(linkReadersOnly({ ...fia, department: null }, { department: 'Audio' })).toBe(departmentNotYours('Fia Doyle'))
+    // A member of staff's email is the office's already (ADR 0226); their department is held the same way.
+    expect(linkReadersOnly({ ...fia, kind: 'staff' }, { email: 'other@example.ie' })).toBeUndefined()
+    expect(linkReadersOnly({ ...fia, kind: 'staff' }, { department: 'Audio' })).toBe(departmentNotYours('Fia Doyle'))
   })
 
   it('compares readings by what they leave out', () => {
