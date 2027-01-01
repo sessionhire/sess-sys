@@ -26,6 +26,7 @@ import {
   type View,
   nameWithLength,
   shownName,
+  numberTyped,
 } from '@sh/shared'
 import { useState, type FormEvent } from 'react'
 import { Refusal, useAct } from '../act.tsx'
@@ -142,14 +143,14 @@ function RackRow({ r }: { r: RackView }) {
 function wholeTyped(text: string, max: number): number | null {
   const t = text.trim()
   if (!t) return null
-  const n = Number(t)
+  const n = numberTyped(t)
   return Number.isInteger(n) && n >= 0 && n <= max ? n : NaN
 }
 
 function kilosTyped(text: string): number | null {
-  const t = text.trim().replace(',', '.')
+  const t = text.trim()
   if (!t) return null
-  const n = Number(t)
+  const n = numberTyped(t)
   return Number.isFinite(n) && n >= 0 && n <= 5000 ? Math.round(n * 10) / 10 : NaN
 }
 

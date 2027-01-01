@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { ownWorkOnly } from './roles.ts'
 
 /**
  * A job's way through the company (ADR 0073, ADR 0104): five stages every
@@ -184,3 +185,19 @@ export function stepOwnerRefusal(p: { name: string; kind: 'staff' | 'freelancer'
 
 /** Staff crew may tick or hand on only a step that's theirs; everyone above them, any step (ADR 0073). */
 export const STEP_NOT_YOURS = 'Staff crew can change only a task that is theirs. Ask the office or a head of department to give it to you.'
+/** The same for the warehouse (ADR 0351), which closes a pick list's load and check back whoever they are down to (ADR 0355). */
+export const STEP_NOT_YOURS_WAREHOUSE =
+  "The warehouse can say the van's loaded and finish a check back on any job, and change only a task that is theirs. Ask the office or a head of department to give it to you."
+/** Why a role held to its own work can't change a task that isn't theirs, in words that name the role. */
+export const stepNotYours = (role: string | null | undefined) => (role === 'warehouse' ? STEP_NOT_YOURS_WAREHOUSE : STEP_NOT_YOURS)
+
+/** The two tasks a pick list closes with a press and a name: the load going out (ADR 0300) and the check back (ADR 0298). */
+export const PICK_LIST_STEPS: readonly JobStep[] = ['prep', 'back']
+
+/**
+ * Whether someone may tick a task, or take the tick off. Anyone above staff crew ticks any (ADR 0073); staff crew and the
+ * warehouse tick one that is theirs (`mine`); and the warehouse also ticks the two a pick list closes, whoever they are down
+ * to, as scanning kit out and back is its own work (ADR 0355). Giving a task to someone or setting its day stays with
+ * whoever it is down to, and those above.
+ */
+export const mayTickStep = (role: string | null | undefined, step: JobStep, mine: boolean) => !ownWorkOnly(role) || mine || (role === 'warehouse' && PICK_LIST_STEPS.includes(step))

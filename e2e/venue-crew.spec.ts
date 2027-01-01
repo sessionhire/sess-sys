@@ -122,6 +122,10 @@ for (const colorScheme of ['light', 'dark'] as const)
     // turned away from isn't lit, here or on the page behind, and pressing it goes back there.
     await expect(whole.locator('.whole-part-word')).toHaveText(['Look from', 'Tools'])
     await expect(whole.getByRole('group', { name: 'Look from' }).getByRole('button')).toHaveText(['Angle', 'Above', 'Audience'])
+    // A tool's panel waits for its button here as on the page, and the tools take half the screen at most.
+    await expect(whole.locator('.venue-tools-layers')).toBeHidden()
+    await expect(whole.getByRole('checkbox')).toHaveCount(0)
+    expect((await whole.locator('.whole-foot').boundingBox())!.height).toBeLessThanOrEqual(844 / 2)
     await expect(whole.getByRole('button', { pressed: true })).toHaveCount(0)
     await whole.getByRole('button', { name: 'At an angle' }).click()
     await expect(whole.getByRole('button', { name: 'At an angle' })).toHaveAttribute('aria-pressed', 'true')

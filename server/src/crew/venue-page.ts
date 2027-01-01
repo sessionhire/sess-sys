@@ -154,13 +154,14 @@ main.venue-page{max-width:880px}
 .venue-tools .venue-tools-ways button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 .venue-tools input[type=range],.venue-tools input[type=checkbox]{accent-color:var(--ink)}
 .venue-tools-layers input[type=checkbox]{flex:none;width:1.25rem;height:1.25rem;margin:0}
-.whole-part .venue-tools-layers{display:grid;grid-template-columns:repeat(auto-fill,minmax(9rem,1fr));gap:0 12px;max-height:none;overflow:visible}
+.whole-part .venue-tools-layers:not([hidden]){display:grid;grid-template-columns:repeat(auto-fill,minmax(9rem,1fr));gap:0 12px;max-height:none;overflow:visible}
+.whole-screen .whole-foot{max-height:50%;overflow-y:auto;overscroll-behavior:contain}
 .whole-part .venue-tools-layers label{min-width:0;overflow-wrap:anywhere}
 .whole-part .venue-tools-slide input{min-height:44px}
 @media (orientation:landscape) and (max-height:540px){
 .whole-screen[open]{display:grid;grid-template:auto minmax(0,1fr)/minmax(0,1fr) minmax(15rem,38%)}
 .whole-screen .photo-viewer-bar{grid-column:1/-1}
-.whole-screen .whole-foot{flex-direction:column;flex-wrap:nowrap;align-items:stretch;overflow-y:auto;border-top:0;border-left:1px solid var(--line)}
+.whole-screen .whole-foot{flex-direction:column;flex-wrap:nowrap;align-items:stretch;max-height:none;overflow-y:auto;border-top:0;border-left:1px solid var(--line)}
 .whole-screen .whole-foot>p,.whole-screen .whole-part{flex:none}
 }
 .look-round .whole-holder canvas{display:block;width:100%;height:100%}

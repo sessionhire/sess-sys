@@ -22,6 +22,7 @@ import {
   type PlanSettings,
   type VenueMarkKind,
   type VenueMarkView,
+  numberTyped,
 } from '@sh/shared'
 import { useEffect, useRef, useState, type FormEvent, type RefObject } from 'react'
 import { Confirm, Refusal, useAct } from '../act.tsx'
@@ -48,7 +49,7 @@ export interface MarkDraft {
 }
 
 /** A number as someone types it: null for a box left empty, not a number for anything else, which the schema refuses in words. */
-const typedNumber = (s: string) => (s.trim() ? Number(s.trim().replace(',', '.')) : null)
+const typedNumber = (s: string) => (s.trim() ? numberTyped(s) : null)
 const shownNumber = (n: number | null) => (n === null ? '' : String(n))
 const twoPlaces = (n: number) => String(Math.round(n * 100) / 100 || 0)
 

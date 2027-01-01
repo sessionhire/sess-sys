@@ -242,7 +242,12 @@ export async function restoreChecked(db: Db, { header, sections, summary }: Chec
     // are back, so it's told which tables the backup holds, and leaves those for them.
     await tx.query(`SELECT set_config('session_hire.restoring', $1, true)`, [header.tables.join(',')])
     await migrateAllTo(tx, header.schemas)
-    for (const { table, rows } of sections) {
+    const inside = await rowsInsideRows(tx)
+    for (const { table, rows: written } of sections) {
+      // A table whose rows refer to each other goes back with each row after the one it refers to. The file lists rows
+      // by their key, and the database checks a reference at the end of each statement: a product combined into one
+      // added later, 500 rows on, stopped the whole restore (audit, 1 January 2027, finding 1).
+      const rows = inside.has(table) ? referredToFirst(written, inside.get(table)!) : written
       for (let i = 0; i < rows.length; i += INSERT_BATCH) {
         await tx.query(`INSERT INTO ${ident(table)} SELECT * FROM json_populate_recordset(NULL::${ident(table)}, $1::json)`, [
           `[${rows.slice(i, i + INSERT_BATCH).join(',')}]`,
@@ -266,6 +271,86 @@ export async function restoreChecked(db: Db, { header, sections, summary }: Chec
 
   const tables = Object.fromEntries(header.tables.map((t) => [t, summary.tables[t]!.rows]))
   return { header, tables, rows: Object.values(tables).reduce((n, r) => n + r, 0) }
+}
+
+/** One way a table's rows refer to other rows of the same table: these columns hold those columns of another row. */
+export interface InsideRef {
+  columns: string[]
+  refers: string[]
+}
+
+/**
+ * The tables whose rows refer to rows of the same table (a product combined
+ * into another, a rack slot inside a slot, a case inside a case), read from
+ * the database itself so a new one is covered from its first day.
+ */
+async function rowsInsideRows(tx: Queryable): Promise<Map<string, InsideRef[]>> {
+  const { rows } = await tx.query<{ tbl: string; columns: string[]; refers: string[] }>(
+    `SELECT c.relname AS tbl,
+            (SELECT array_agg(a.attname::text ORDER BY k.ord)
+               FROM unnest(co.conkey) WITH ORDINALITY AS k(attnum, ord)
+               JOIN pg_attribute a ON a.attrelid = co.conrelid AND a.attnum = k.attnum) AS columns,
+            (SELECT array_agg(a.attname::text ORDER BY k.ord)
+               FROM unnest(co.confkey) WITH ORDINALITY AS k(attnum, ord)
+               JOIN pg_attribute a ON a.attrelid = co.confrelid AND a.attnum = k.attnum) AS refers
+       FROM pg_constraint co
+       JOIN pg_class c ON c.oid = co.conrelid
+       JOIN pg_namespace n ON n.oid = c.relnamespace
+      WHERE co.contype = 'f' AND co.conrelid = co.confrelid AND n.nspname = current_schema()
+      ORDER BY c.relname, co.conname`
+  )
+  const inside = new Map<string, InsideRef[]>()
+  for (const { tbl, columns, refers } of rows) inside.set(tbl, [...(inside.get(tbl) ?? []), { columns, refers }])
+  return inside
+}
+
+/**
+ * A table's rows with every row after the rows it refers to, and otherwise
+ * in the order given. Rows that refer to each other in a ring can't be put
+ * in such an order and stay together where the first of them stood.
+ */
+export function referredToFirst(rows: readonly string[], refs: readonly InsideRef[]): string[] {
+  if (refs.length === 0 || rows.length < 2) return [...rows]
+  const read = rows.map((row) => JSON.parse(row) as Record<string, unknown>)
+  const keyOf = (row: Record<string, unknown>, columns: readonly string[]) => {
+    const values = columns.map((c) => row[c])
+    return values.some((v) => v === null || v === undefined) ? null : JSON.stringify(values)
+  }
+  // Where each row is, by the columns other rows point at.
+  const at = refs.map(({ refers }) => {
+    const index = new Map<string, number>()
+    read.forEach((row, i) => {
+      const key = keyOf(row, refers)
+      if (key !== null) index.set(key, i)
+    })
+    return index
+  })
+  const order: string[] = []
+  const state = new Uint8Array(rows.length) // 0 not reached, 1 on the way to it, 2 placed
+  for (let start = 0; start < rows.length; start++) {
+    if (state[start]) continue
+    // By hand rather than by a function calling itself: a long chain of slots inside slots mustn't run out of stack.
+    const path = [start]
+    state[start] = 1
+    while (path.length) {
+      const i = path[path.length - 1]!
+      let next = -1
+      for (let r = 0; r < refs.length && next < 0; r++) {
+        const key = keyOf(read[i]!, refs[r]!.columns)
+        const to = key === null ? undefined : at[r]!.get(key)
+        if (to !== undefined && state[to] === 0) next = to
+      }
+      if (next >= 0) {
+        state[next] = 1
+        path.push(next)
+      } else {
+        state[i] = 2
+        order.push(rows[i]!)
+        path.pop()
+      }
+    }
+  }
+  return order
 }
 
 /** Which copy of the data this database holds; see the `server_meta` migration. */

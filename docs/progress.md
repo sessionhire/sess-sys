@@ -3,6 +3,30 @@
 Newest first. Each entry says what changed, what was checked, and what is
 waiting on someone.
 
+## 1 January 2027: seven fixes from the audit of 1 January
+
+On Colly's go ("begin one doing the fixes from the audit"): the six the audit put first and one more.
+
+- **A backup restores after products are combined.** Rows that point at another row of their own table (a product combined into
+  another, a rack slot inside another) go back after the one they point at, whatever order they were written in, so backups
+  already taken restore too.
+- **"1,000" is a thousand in every number box** ([ADR 0354](adr/0354-a-comma-before-three-digits-is-thousands-in-every-number-box.md)):
+  one reader for every number that isn't money, with the price boxes' rule. "7,5" is still seven and a half.
+- **The warehouse closes the load and the check back on any job**
+  ([ADR 0355](adr/0355-the-warehouse-closes-the-load-and-the-check-back.md)): Van's loaded, Finish check back and It's all back
+  work for the Warehouse role whoever the task is down to; staff crew are offered them only where it is theirs.
+- **Full screen on a phone opens on the 3D plan**: the list of layers waits for its button, and the tools take half the screen at
+  most, in the app and on the pages crew and clients open.
+- **A crew list brought in** changes no more than the person bringing it in could on a person's page, and says so on the row.
+- **New link** on a person's page replaces every link they have had.
+- **Live connections**: the package behind them brought up to date, and a size for what a device says on one.
+
+Checked: the typecheck; the shared tests for the number reader and the roles; the server's tests for backups, bringing people and
+stock in, combining people, the kept schema steps, roles and everything that opens a live connection; and in a browser, the quote
+line and the venue's checks with "1,000", the pick list as the Warehouse and as staff crew, a 41-layer drawing full screen on a
+phone, the crew's plan page and a race at a table.
+**Waiting on:** nothing. Nobody has the Warehouse role yet; a director picks it on a person's page.
+
 ## 1 January 2027: a QR code for the inside of each vehicle
 
 Asked for by one of the team, and by Colly the same day. Every vehicle has a page on the web, opened by the QR code printed for it, with no

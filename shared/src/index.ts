@@ -1,6 +1,7 @@
 export * from './ids.ts'
 export * from './day.ts'
 export * from './money.ts'
+export * from './typed-number.ts'
 export { cleanText, joinedText } from './plain.ts'
 export * from './model.ts'
 export * from './crew.ts'

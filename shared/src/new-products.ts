@@ -4,6 +4,7 @@ import type { CommandArgs } from './commands.ts'
 import { findProducts } from './find-product.ts'
 import { kitKey } from './kit-notes.ts'
 import { parseEuro } from './money.ts'
+import { numberTyped } from './typed-number.ts'
 import { aliasesOf, DEPARTMENTS, MAX_UNITS, MOST_ALIASES, type Department, type Model, type Tracking } from './stock.ts'
 
 /**
@@ -263,9 +264,9 @@ export function draftOf(r: ProductReading, categories: readonly string[] = []): 
 export const withoutLength = (name: string) => (lengthFromName(name) === null ? name.trim() : nameWithoutLength(name))
 
 const number = (typed: string, what: string): { n: number | null; reason?: string } => {
-  const t = typed.trim().replace(',', '.')
+  const t = typed.trim()
   if (!t) return { n: null }
-  const n = Number(t)
+  const n = numberTyped(t)
   return Number.isFinite(n) ? { n } : { n: null, reason: `${what} is a number, such as ${what === 'The length' ? '10' : '12.5'}.` }
 }
 

@@ -1,4 +1,4 @@
-import { ownWorkOnly, ERASED_REFUSAL, kindOf, RANK_NOT_YOURS, STAGE_OF, STATUS_LABELS, STEP_NOT_YOURS, stepId, stepOwnerRefusal, STOPPED, type CommandArgs, type JobStep } from '@sh/shared'
+import { ownWorkOnly, ERASED_REFUSAL, kindOf, mayTickStep, RANK_NOT_YOURS, STAGE_OF, STATUS_LABELS, stepId, stepNotYours, stepOwnerRefusal, STOPPED, type CommandArgs, type JobStep } from '@sh/shared'
 import { getPerson, personByEmail } from '../crew/store.ts'
 import { readErasure } from '../erasure/places.ts'
 import { emit, emitAll, emitRemovedAll, Refused, type Ctx } from '../kernel.ts'
@@ -82,7 +82,11 @@ export const stepHandlers: { 'jobStep.set': Handler<'jobStep.set'>; 'jobRank.set
 
     // Who is doing it: the signed-in person; with sign-in off, whoever the device says, if they're in the app.
     const me = ctx.user ? await personByEmail(ctx.tx, ctx.user.email) : undefined
-    if (ownWorkOnly(ctx.role) && (!me || was?.ownerId !== me.id)) throw new Refused({ code: 'forbidden', message: STEP_NOT_YOURS })
+    // Held to their own tasks (ADR 0073), but for the tick on the two a pick list closes, which is the warehouse's to give
+    // whoever the task is down to (ADR 0355): the tick alone, never who it is down to or its day.
+    const mine = !!me && was?.ownerId === me.id
+    const tickOnly = a.ownerId === undefined && a.dueOn === undefined
+    if (ownWorkOnly(ctx.role) && !mine && !(tickOnly && mayTickStep(ctx.role, a.step, false))) throw new Refused({ code: 'forbidden', message: stepNotYours(ctx.role) })
 
     if (a.ownerId && a.ownerId !== was?.ownerId) {
       const owner = await getPerson(ctx.tx, a.ownerId)

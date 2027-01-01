@@ -13,6 +13,7 @@ import {
   type PlanSettings,
   type VenueSightKind,
   type VenueSightView,
+  numberTyped,
 } from '@sh/shared'
 import { useCallback, useEffect, useRef, useState, type FormEvent, type RefObject } from 'react'
 import { Confirm, Refusal, useAct } from '../act.tsx'
@@ -51,7 +52,7 @@ export interface SightPin {
   up: number
 }
 
-const typedNumber = (s: string) => (s.trim() ? Number(s.trim().replace(',', '.')) : NaN)
+const typedNumber = (s: string) => (s.trim() ? numberTyped(s) : NaN)
 const shownNumber = (n: number) => String(Math.round(n * 1000) / 1000 || 0)
 
 export function VenueSights({

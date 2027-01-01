@@ -21,7 +21,7 @@ export const ownPagePath = (req: { signedInAs?: string | null }, linkToken: stri
 export function clientAddress(req: FastifyRequest): string {
   const forwarded = req.headers['x-forwarded-for']
   const last = (Array.isArray(forwarded) ? forwarded.at(-1) : forwarded)?.split(',').at(-1)?.trim()
-  return last || req.socket.remoteAddress || 'unknown'
+  return last || req.socket?.remoteAddress || 'unknown'
 }
 
 /**

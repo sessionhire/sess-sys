@@ -18,7 +18,7 @@ import { Google } from './calendar/google.ts'
 import { registerImportRoutes } from './calendar/import.ts'
 import { registerCalendarRoutes } from './calendar/routes.ts'
 import { CalendarSync, type CalendarSyncOptions } from './calendar/sync.ts'
-import { applyMutationIn, currentSeq, recordRefusal, refusedOnSight } from './commands.ts'
+import { applyMutationIn, askerOf, currentSeq, recordRefusal, refusedOnSight } from './commands.ts'
 import { clearedSince, startedFresh } from './data/fresh.ts'
 import { registerDataRoutes } from './data/routes.ts'
 import { Feeds, type FeedsOptions } from './crew/feeds.ts'
@@ -144,6 +144,8 @@ export const PUSH_LOCK_WAIT_MS = 3_000
  * missed, and then polls again and reconnects (web/src/transport.ts).
  */
 export const LIVE_BEAT_MS = 25_000
+/** The longest message taken on a live connection (the screens', a table's, the label printer's): each says a line of JSON. */
+export const LIVE_MESSAGE_BYTES = 256 * 1024
 /**
  * A request is logged only when it fails or takes at least this long (audit finding 15): every device's pull and the
  * uptime checks made two lines each, and the ones worth reading were lost among them.
@@ -389,7 +391,9 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   }
   const backups = await new Backups(db, backupStore, { log: app.log, commit, watch: backupWatch, key: backupKey }).load()
   app.decorate('backups', backups)
-  await app.register(websocket)
+  // What a device says on a live connection is a line of JSON (the screen it has open, where a runner is, how a printer
+  // is): a quarter of a megabyte is hundreds of times the longest of them, and anything past it ends the connection.
+  await app.register(websocket, { options: { maxPayload: LIVE_MESSAGE_BYTES } })
   // The API's answers go compressed to a device that takes it (audit finding 6): a phone's first pull is a few megabytes
   // of JSON, a tenth of that compressed, and on a weak signal that's the difference between finishing and not. Only the
   // API: the app's own files are compressed once, when it's built (scripts/compress-web.mjs), and served as they are.
@@ -623,14 +627,8 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
     const { clientId, mutations, sentAt, generation, partial } = parsed.data
     const started = Date.now()
     // Who is asking, for the history and for the handlers that check it (ADR 0024); nobody while sign-in is off.
-    const from = {
-      userId: req.user?.id,
-      ...(req.user ? { user: { id: req.user.id, email: req.user.email } } : {}),
-      // What they may change (ADR 0034); nothing is checked while roles are off.
-      ...(req.role ? { role: req.role, reader: req.reader ?? {} } : {}),
-      sentAt,
-      device: describeDevice(req.headers['user-agent']),
-    }
+    // What they may change goes with it (ADR 0034); nothing is checked while roles are off.
+    const from = { ...askerOf(req), sentAt }
     const results: MutationResult[] = []
     let stale = false
     let busy = false

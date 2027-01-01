@@ -2,7 +2,7 @@ import { archivedHint, gradeOf, readCrewList, type CrewListPreview, type CrewLis
 import { unzipSync } from 'fflate'
 import type { FastifyInstance } from 'fastify'
 import { describe, expect, it } from 'vitest'
-import { IPHONE, server, staff } from './people.ts'
+import { IPHONE, server, staff, WINDOWS } from './people.ts'
 
 /**
  * Crew profiles and bringing in the crew list (ADR 0025): the preview
@@ -272,6 +272,45 @@ describe('a new email for someone matched by phone', () => {
     expect((await bringIn(app, colly.cookies, (await preview(app, colly.cookies, file)).rows.map((r) => ({ ...r, skip: false })))).json()).toMatchObject({ unchanged: 1 })
     const back = [HEADER, 'Dara,Quinn,Audio,,dara@example.ie,,,,,,,,,,,,'].join('\r\n')
     expect((await preview(app, colly.cookies, back)).rows[0]!.matched).toEqual({ id: 'dara', name: 'Dara Quinn', by: 'email' })
+  })
+})
+
+describe('the list brought in by someone with a role', () => {
+  it('changes no more than they could on the Crew tab: a director keeps their address, said beside the row, and the rest of the row goes in (audit, 1 January 2027, finding 2)', async () => {
+    const { app, db, colly } = await company()
+    const aoife = await staff(app, db, 'Aoife Byrne', WINDOWS, 'desk-aoife')
+    const member = (id: string, name: string, email: string, phone: string) =>
+      colly.send('person.upsert', { id, name, kind: 'staff', email, phone, skills: [], dayRateCents: null, notes: '' })
+    expect(await member('colly', 'Colly Hewson', colly.email, '+353 87 000 0001')).toMatchObject({ status: 'applied' })
+    expect(await member('aoife', 'Aoife Byrne', aoife.email, '+353 87 000 0002')).toMatchObject({ status: 'applied' })
+    // Roles are on from the first director.
+    expect(await colly.send('person.role', { id: 'colly', role: 'director' })).toMatchObject({ status: 'applied' })
+    expect(await colly.send('person.role', { id: 'aoife', role: 'office' })).toMatchObject({ status: 'applied' })
+    // On the Crew tab the office can't change the address a director signs in with.
+    expect(refused(await aoife.send('person.upsert', { id: 'colly', name: 'Colly Hewson', kind: 'staff', email: 'someone@example.ie', phone: '+353 87 000 0001', skills: [], dayRateCents: null, notes: '' }))).toMatch(
+      /^Only directors can change Colly Hewson's email or type/
+    )
+
+    // The same from a list, whatever the office email says: the address stays, the row says so, and the skill still comes in.
+    expect(await aoife.send('office.update', { name: 'Session Hire office', phone: null, email: null })).toMatchObject({ status: 'applied' })
+    const list = [HEADER, 'Colly,Hewson,Production,+353 87 000 0001,someone@example.ie,,,,,,,,,,,,Production: Crew chief'].join('\r\n')
+    const p = await preview(app, aoife.cookies, list)
+    expect(p.asker).toBe('office')
+    expect(p.rows[0]).toMatchObject({ matched: { id: 'colly', by: 'phone' }, problems: [] })
+    expect(p.rows[0]!.warnings).toEqual([`Keeps ${colly.email} as their email: it's how they sign in as Director, and only directors can change it. someone@example.ie isn't added.`])
+    const brought = await bringIn(app, aoife.cookies, p.rows.map((r) => ({ ...r, skip: false })))
+    expect(brought.statusCode, brought.body).toBe(200)
+    expect(brought.json()).toMatchObject({ added: 0, updated: 1 })
+    expect((await db.query<{ email: string; other: string[]; role: string; skills: string[] }>(`SELECT email, other_emails AS other, role, skills FROM people WHERE id = 'colly'`)).rows).toEqual([
+      { email: colly.email, other: [], role: 'director', skills: ['Production: Crew chief'] },
+    ])
+
+    // A director brings the same list in, and the address changes as it would on their page.
+    const again = await preview(app, colly.cookies, list)
+    expect(again.asker).toBe('director')
+    expect(again.rows[0]!.warnings ?? []).toEqual([])
+    expect((await bringIn(app, colly.cookies, again.rows.map((r) => ({ ...r, skip: false })))).json()).toMatchObject({ updated: 1 })
+    expect((await db.query<{ email: string; other: string[] }>(`SELECT email, other_emails AS other FROM people WHERE id = 'colly'`)).rows).toEqual([{ email: 'someone@example.ie', other: [colly.email] }])
   })
 })
 

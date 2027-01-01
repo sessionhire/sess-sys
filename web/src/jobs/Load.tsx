@@ -14,6 +14,7 @@ import {
   type OneWeighs,
   type Unweighed,
   type View,
+  numberTyped,
 } from '@sh/shared'
 import { useState, type FormEvent } from 'react'
 import { Refusal, useAct } from '../act.tsx'
@@ -131,7 +132,7 @@ function Unweighed({ u, mayWeigh }: { u: Unweighed; mayWeigh: boolean }) {
   const { run, error, refuse } = useAct()
   const save = (e: FormEvent) => {
     e.preventDefault()
-    const n = Number(kg.trim().replace(',', '.'))
+    const n = numberTyped(kg)
     if (!kg.trim() || !Number.isFinite(n) || n <= 0 || n > MOST_KG)
       return refuse(`The weight of one, in kilos, such as 12.5, up to ${MOST_KG.toLocaleString('en-IE')}.`)
     void run(() => client.mutate('model.update', { id: u.modelId, weightKg: n }))

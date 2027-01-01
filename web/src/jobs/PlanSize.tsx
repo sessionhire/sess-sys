@@ -1,4 +1,5 @@
 import type { VenueCorrection } from '@sh/shared'
+import { numberTyped } from '@sh/shared'
 import { useState, type FormEvent } from 'react'
 import { Refusal, useAct } from '../act.tsx'
 import { refusal } from '../crew/Documents.tsx'
@@ -40,7 +41,7 @@ export function PlanSize({ def, updated, planId, length }: { def: VenueDef; upda
     if (await run(() => saveSettings(planId, updated, def, change))) setReal('')
     setBusy(false)
   }
-  const typed = Number(real.trim().replace(',', '.'))
+  const typed = numberTyped(real)
   const by = length && typed > 0 ? typed / length : undefined
   const submit = (e: FormEvent) => {
     e.preventDefault()

@@ -1,4 +1,4 @@
-import { plural, type ScreenAt } from '@sh/shared'
+import { numberTyped, plural, type ScreenAt } from '@sh/shared'
 import { round, roomMetres, roomRound, roomSays, SCREEN_DEPTH, settled, startAt, type Platform, type Room, type RoomStands, type ScreenSize } from '@sh/shared/screen-room'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
@@ -525,7 +525,7 @@ export default function ScreenInRoom({ plan: file, venue, words, screens, first,
 function Where({ id, f, value, set }: { id: string; f: (typeof FIELDS)[number]; value: number; set: (n: number) => void }) {
   const [typed, setTyped] = useState<string>()
   const read = (s: string) => {
-    const n = Number(s.trim().replace(',', '.').replace('−', '-'))
+    const n = numberTyped(s.trim().replace('−', '-'))
     return s.trim() && Number.isFinite(n) && Math.abs(n) <= (f.key === 'turn' ? 360 : 5000) ? round(n) : undefined
   }
   const by = (d: number) => {

@@ -8,6 +8,7 @@ import {
   emergencyContact,
   keepsName,
   roleCan,
+  signInAddressKept,
   TRADES_AS,
   importCounts,
   matchRows,
@@ -26,11 +27,12 @@ import {
   type CrewListRow,
   type KnownPerson,
   type Person,
+  type Role,
 } from '@sh/shared'
 import type { FastifyInstance, FastifyRequest } from 'fastify'
 import type { PaymentDetails } from '@sh/shared'
 import { z } from 'zod'
-import { applyMutationIn } from '../commands.ts'
+import { applyMutationIn, askerOf } from '../commands.ts'
 import { recordAction, type Who } from '../data/fresh.ts'
 import type { Db, Queryable } from '../db.ts'
 import { describeDevice } from '../devices.ts'
@@ -83,7 +85,7 @@ const importBody = z.object({ rows: z.array(choice).max(10_000) })
 
 /** Everyone on the Crew tab, archived or not: a row for a leaver is marked, never applied. */
 async function knownPeople(q: Queryable): Promise<KnownPerson[]> {
-  const { rows } = await q.query<KnownPerson>('SELECT id, name, email, other_emails AS "otherEmails", phone, archived, name_checked AS "nameChecked" FROM people ORDER BY id')
+  const { rows } = await q.query<KnownPerson>('SELECT id, name, email, other_emails AS "otherEmails", phone, archived, name_checked AS "nameChecked", role FROM people ORDER BY id')
   return rows
 }
 
@@ -97,7 +99,7 @@ function withNotes(was: string, added: string): string {
 }
 
 /** A matched person as the file updates them: the file's values where it has them, the app's otherwise, and what the office owns kept. */
-function updated(r: CrewListRow, was: Person, officeDomain: string | null): CommandInput<'person.upsert'> {
+function updated(r: CrewListRow, was: Person, officeDomain: string | null, asker: Role | null): CommandInput<'person.upsert'> {
   const skills = [...was.skills]
   for (const s of r.skills) if (!skills.some((k) => k.toLowerCase() === s.toLowerCase())) skills.push(s)
   // The file only knows whether a certificate is held; the expiry and the note the office typed stay.
@@ -118,8 +120,9 @@ function updated(r: CrewListRow, was: Person, officeDomain: string | null): Comm
   // Their name stays the app's unless it's only what their address spelt (ADR 0228).
   const named = keepsName(was) ? {} : { name: r.name, ...namesOfRow(r) }
   // A new address from the file replaces the main one, and the old one still finds them (audit, 5 November 2026, finding
-  // 10); one they're already found by, or a sign-in address at the office's domain, stays main (ADR 0228).
-  const mail = emailFromFile(r.email, was, officeDomain)
+  // 10); one they're already found by, or a sign-in address at the office's domain, stays main (ADR 0228), as does the
+  // address of someone whose role the bringer couldn't change it for.
+  const mail = emailFromFile(r.email, was, officeDomain, asker)
   return {
     id: was.id,
     name: was.name,
@@ -205,14 +208,18 @@ async function lockedHeld(q: Queryable): Promise<{ payment: Set<string>; identit
  * a reader who doesn't see money, or someone who has theirs already. What the file changes about someone already here
  * that the row wouldn't otherwise show (their name or email kept) is said too.
  */
-function forDevice(rows: (CrewListRow & { matched: CrewListMatch | null })[], o: { key?: string; money: boolean; held: { payment: Set<string>; identity: Set<string> }; known: Map<string, KnownPerson>; officeDomain: string | null }) {
+function forDevice(
+  rows: (CrewListRow & { matched: CrewListMatch | null })[],
+  o: { key?: string; money: boolean; held: { payment: Set<string>; identity: Set<string> }; known: Map<string, KnownPerson>; officeDomain: string | null; asker: Role | null }
+) {
   return rows.map(({ payment, identity, ...r }) => {
     const warnings = [...(r.warnings ?? [])]
     const sealed: { payment?: string; identity?: string } = {}
     const was = r.matched ? o.known.get(r.matched.id) : undefined
     if (was && r.name && keepsName(was) && r.name !== was.name) warnings.push(`Keeps the name ${was.name}.`)
-    const mail = was && emailFromFile(r.email, was, o.officeDomain)
+    const mail = was && emailFromFile(r.email, was, o.officeDomain, o.asker)
     if (mail?.kept === 'office') warnings.push(`Keeps ${was!.email} as their email, as they sign in with it; ${r.email} isn't added.`)
+    if (mail?.kept === 'role') warnings.push(signInAddressKept(was!.role!, was!.email, r.email!))
     for (const [what, details, words] of [
       ['payment', payment, 'Bank details'],
       ['identity', identity, 'The passport number and date of birth'],
@@ -252,8 +259,9 @@ export function registerPeopleImportRoutes(app: FastifyInstance, { db, onChange,
       held: await lockedHeld(db),
       known: new Map(known.map((k) => [k.id, k])),
       officeDomain: domain,
+      asker: req.role ?? null,
     })
-    return { rows, counts: importCounts(rows), officeDomain: domain }
+    return { rows, counts: importCounts(rows), officeDomain: domain, asker: req.role ?? null }
   })
 
   /** Bring the rows in as the office fixed them, all in one go or not at all. */
@@ -269,6 +277,8 @@ export function registerPeopleImportRoutes(app: FastifyInstance, { db, onChange,
     if (live.length === 0) return reply.code(400).send({ error: 'Every row is skipped, so there is nothing to bring in.' })
     const shown = new Map(parsed.data.rows.map((r) => [r.row, r.matched]))
     const by = who(req)
+    // Who is asking goes with each change, as it does from the Crew tab, so a row changes no more than its bringer may.
+    const asker = askerOf(req)
     const clientId = by.clientId && /^[a-z0-9]{1,64}$/.test(by.clientId) ? by.clientId : 'server'
     let result: CrewListResult
     try {
@@ -286,7 +296,7 @@ export function registerPeopleImportRoutes(app: FastifyInstance, { db, onChange,
           const seen = shown.get(r.row) ?? null
           if ((r.matched?.id ?? null) !== (seen?.id ?? null)) throw new BadRow(changedMatch(r, r.matched, seen))
           const was = r.matched ? await getPerson(tx, r.matched.id) : undefined
-          const args = was ? updated(r, was, domain) : added(r)
+          const args = was ? updated(r, was, domain, req.role ?? null) : added(r)
           const ok = commandSchemas['person.upsert'].safeParse(args)
           if (!ok.success) throw new BadRow(`${rowSaid(r)}: ${ok.error.issues[0]?.message ?? "Something in it can't be saved as it is."}`)
           // Bank details, date of birth and passport (ADR 0228): kept locked, only for someone who has none kept yet, and only
@@ -305,12 +315,7 @@ export function registerPeopleImportRoutes(app: FastifyInstance, { db, onChange,
             await keepLocked()
             continue
           }
-          const applied = await applyMutationIn(
-            tx,
-            clientId,
-            { id: newId(), name: 'person.upsert', args: ok.data, createdAt: new Date().toISOString() },
-            { userId: by.userId, device: by.device }
-          )
+          const applied = await applyMutationIn(tx, clientId, { id: newId(), name: 'person.upsert', args: ok.data, createdAt: new Date().toISOString() }, asker)
           if (applied.status !== 'applied') throw new BadRow(`${rowSaid(r)}: ${applied.reason.message}`)
           await keepLocked()
           if (was) counts.updated++

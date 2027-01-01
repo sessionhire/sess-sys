@@ -47,6 +47,7 @@ import {
   waitingHeading,
   listHeading,
   KIND_PHASE,
+  numberTyped,
 } from '@sh/shared'
 import { Fragment, useId, useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import { Refusal, useAct } from '../act.tsx'
@@ -1176,8 +1177,8 @@ function DiscountRow({ label, pct, pending, clientId }: { label: string; pct: nu
   const { run, error, refuse } = useAct()
   const save = (e: FormEvent) => {
     e.preventDefault()
-    const t = text.trim().replace(',', '.').replace(/%$/, '')
-    const n = Number(t)
+    const t = text.trim().replace(/%$/, '')
+    const n = numberTyped(t)
     if (t && !(n >= 0 && n <= 100 && Number.isInteger(n * 10))) return refuse('A discount is a percentage from 0 to 100, such as 10 or 12.5.')
     const theirs = overtaken()
     if (theirs) return refuse(theirs)

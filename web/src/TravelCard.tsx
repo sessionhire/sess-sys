@@ -1,4 +1,4 @@
-import { AA_FUEL_PAGE, euroText, FUEL_PRICE_FRESH_DAYS, type FuelPriceFound, irishToday, money, parseEuro, travelSettingsOf, type MoneyView, type TravelSettings } from '@sh/shared'
+import { numberTyped, AA_FUEL_PAGE, euroText, FUEL_PRICE_FRESH_DAYS, type FuelPriceFound, irishToday, money, parseEuro, travelSettingsOf, type MoneyView, type TravelSettings } from '@sh/shared'
 import { useState, type FormEvent } from 'react'
 import { Refusal, useAct } from './act.tsx'
 import { useBoxes } from './boxes.ts'
@@ -10,7 +10,7 @@ type Fields = { from: string; fuel: string; use: string; perCar: string; perDiem
 /** The fuel price as the pumps write it: €1.749 a litre. */
 const litreText = (cents: number | null) => (cents === null ? '' : (cents / 100).toFixed(3))
 const fieldsOf = (t: TravelSettings): Fields => ({ from: String(t.fromKm), fuel: litreText(t.fuelCentsPerLitre), use: String(t.litresPer100Km), perCar: String(t.crewPerCar), perDiem: t.perDiemCents === null ? '' : euroText(t.perDiemCents), stayFrom: String(t.stayFromKm), room: t.roomCents === null ? '' : euroText(t.roomCents) })
-const num = (s: string) => Number(s.trim().replace(',', '.').replace(/^€\s*/, ''))
+const num = (s: string) => numberTyped(s.trim().replace(/^€\s*/, ''))
 
 /** "1.749" or "€1.75" a litre, or "174.9" cent a litre, as cent a litre to one place; NaN for neither. */
 function readFuel(s: string): number {

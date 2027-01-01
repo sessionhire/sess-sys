@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ABILITIES, COMMAND_NAMES, COMMAND_NEEDS, emailTakenBy, holdsARole, isMoneyChange, isSystemAdmin, mayChangeWhoSignsIn, ownWorkOnly, readingFor, refusalFor, roleCan, ROLES, ROLE_CAN, roleForEmail, roleMayRun, whoSignsInRefusal, type RolePerson } from '../src/index.ts'
+import { JOB_STEPS, mayTickStep, stepNotYours, STEP_NOT_YOURS, type JobStep, ABILITIES, COMMAND_NAMES, COMMAND_NEEDS, emailTakenBy, holdsARole, isMoneyChange, isSystemAdmin, mayChangeWhoSignsIn, ownWorkOnly, readingFor, refusalFor, roleCan, ROLES, ROLE_CAN, roleForEmail, roleMayRun, whoSignsInRefusal, type RolePerson } from '../src/index.ts'
 
 const p = (id: string, email: string | null, extra: Partial<RolePerson> = {}): RolePerson => ({ id, kind: 'staff', email, archived: false, role: null, ...extra })
 
@@ -81,6 +81,20 @@ describe('roles', () => {
     expect([undefined, 'director', 'office', 'head', 'warehouse', 'crew', 'freelancer'].map(ownWorkOnly)).toEqual([false, false, false, false, true, true, false])
     expect(readingFor('warehouse')).toMatchObject({ rates: false, links: 'own', details: 'phones' })
     expect(refusalFor('warehouse', 'crew')).toMatch(/^Only the office, heads of department and directors can .*Your role is Warehouse;/)
+  })
+
+  it("lets the warehouse tick the two tasks a pick list closes on any job, and holds staff crew to their own (ADR 0355)", () => {
+    const may = (role: string | undefined, step: JobStep, mine = false) => mayTickStep(role, step, mine)
+    // Roles off, and everyone above, tick any task.
+    for (const role of [undefined, 'director', 'office', 'head']) expect(JOB_STEPS.every((s) => may(role, s)), String(role)).toBe(true)
+    // The warehouse: Picked and loaded and Back in, and whatever else is given to it.
+    expect(JOB_STEPS.filter((s) => may('warehouse', s))).toEqual(['prep', 'back'])
+    expect(JOB_STEPS.every((s) => may('warehouse', s, true))).toBe(true)
+    // Staff crew: only their own.
+    expect(JOB_STEPS.filter((s) => may('crew', s))).toEqual([])
+    expect(JOB_STEPS.every((s) => may('crew', s, true))).toBe(true)
+    expect(stepNotYours('warehouse')).toMatch(/^The warehouse can say the van's loaded and finish a check back on any job/)
+    expect(stepNotYours('crew')).toBe(STEP_NOT_YOURS)
   })
 
   it("keep the email and type of someone who holds a role to the office and directors, and each email to one person (audit finding 12)", () => {

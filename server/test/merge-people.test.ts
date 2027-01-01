@@ -233,6 +233,17 @@ describe('combining people brought in twice', () => {
     ok(await send(app, 'person.merge', { id: a.id, from: [b.id] }))
     ok(await send(app, 'person.newLink', { id: a.id }))
     expect((await app.inject({ url: `/f/${b.linkToken}` })).statusCode).toBe(404)
+    // What's kept in place of the old link is new and long, says nothing of who it was, and opens nobody, whatever it holds.
+    const kept = (await db.query<{ link_token: string }>('SELECT link_token FROM person_merges WHERE from_id = $1', [b.id])).rows[0]!.link_token
+    expect(kept).toMatch(/^stopped:[\w-]{24}$/)
+    expect(kept).not.toContain(b.id)
+    for (const tried of [kept, `stopped:${b.id}`]) {
+      expect((await app.inject({ url: `/f/${encodeURIComponent(tried)}` })).statusCode).toBe(404)
+      expect((await app.inject({ url: `/f/${tried}` })).statusCode).toBe(404)
+    }
+    await db.query('UPDATE person_merges SET link_token = $2 WHERE from_id = $1', [b.id, `stopped:${b.id}`])
+    expect((await app.inject({ url: `/f/${encodeURIComponent(`stopped:${b.id}`)}` })).statusCode).toBe(404)
+    expect((await app.inject({ url: `/f/${a.linkToken}` })).statusCode).toBe(404)
 
     ok(await send(app, 'person.archive', { id: a.id, archived: true }))
     ok(await send(app, 'person.erase', { id: a.id }))

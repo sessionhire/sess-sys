@@ -191,6 +191,21 @@ describe('someone already here', () => {
     expect(emailFromFile('New@Example.com', { email: 'old@example.com' }, 'sessionhire.com')).toEqual({ email: 'new@example.com', keepEmail: true })
     expect(emailFromFile(null, { email: 'old@example.com' }, 'sessionhire.com')).toEqual({ email: 'old@example.com' })
   })
+
+  it('keeps the address of someone who holds a role where whoever brings the list in could not change it on the Crew tab', () => {
+    const director = { email: 'colly@sessionhire.com', role: 'director' as const }
+    // Whatever the office domain is, or isn't.
+    for (const domain of ['sessionhire.com', null]) {
+      expect(emailFromFile('other@example.com', director, domain, 'office')).toEqual({ email: 'colly@sessionhire.com', kept: 'role' })
+      expect(emailFromFile('other@sessionhire.com', director, domain, 'office')).toEqual({ email: 'colly@sessionhire.com', kept: 'role' })
+    }
+    expect(emailFromFile('first@example.com', { email: null, role: 'director' }, null, 'office')).toEqual({ email: null, kept: 'role' })
+    // A director changes a director's, the office a head's, and while roles are off nobody is held.
+    expect(emailFromFile('other@example.com', director, null, 'director')).toEqual({ email: 'other@example.com', keepEmail: true })
+    expect(emailFromFile('other@example.com', { email: 'head@example.com', role: 'head' }, null, 'office')).toEqual({ email: 'other@example.com', keepEmail: true })
+    expect(emailFromFile('other@example.com', director, null, null)).toEqual({ email: 'other@example.com', keepEmail: true })
+    expect(emailFromFile('other@example.com', director, null)).toEqual({ email: 'other@example.com', keepEmail: true })
+  })
 })
 
 describe('a date of birth and a passport number', () => {

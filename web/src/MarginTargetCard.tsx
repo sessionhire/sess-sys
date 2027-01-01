@@ -1,4 +1,4 @@
-import { MARGIN_TARGET_HINT, marginTargetPct, type MoneyView } from '@sh/shared'
+import { numberTyped, MARGIN_TARGET_HINT, marginTargetPct, type MoneyView } from '@sh/shared'
 import type { FormEvent } from 'react'
 import { Refusal, useAct } from './act.tsx'
 import { useBoxes } from './boxes.ts'
@@ -10,9 +10,9 @@ export const pctText = (n: number | null | undefined) => (n == null ? '' : Strin
 
 /** What's typed in a percentage box: a number, null for blank, or NaN when it isn't one. */
 export function pctTyped(typed: string): number | null {
-  const t = typed.trim().replace(/%$/, '').trim().replace(',', '.')
+  const t = typed.trim().replace(/%$/, '').trim()
   if (!t) return null
-  const n = Number(t)
+  const n = numberTyped(t)
   return marginTargetPct.safeParse(n).success ? n : NaN
 }
 

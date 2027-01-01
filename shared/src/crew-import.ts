@@ -6,6 +6,7 @@ import { parseEuro } from './money.ts'
 import { isPpsn, readPaymentDetails, type PaymentDetails } from './payment.ts'
 import { nameKey } from './import.ts'
 import { namedFromAddress } from './tidy.ts'
+import { holdsARole, mayChangeWhoSignsIn, type Role } from './roles.ts'
 
 /**
  * Bringing in the crew list (ADR 0025): a spreadsheet of staff, freelancers
@@ -68,6 +69,8 @@ export interface KnownPerson {
   archived: boolean
   /** Their name was given or checked in Tidy up (ADR 0068), so it's theirs even where their address spells it. */
   nameChecked?: boolean
+  /** The role they hold, which decides who may change the address they sign in with. */
+  role?: Role | null
 }
 
 /** Someone already on the Crew tab that a row would update. */
@@ -98,6 +101,8 @@ export interface CrewListPreview {
   counts: CrewListCounts
   /** The office email's domain, which makes a row staff; null while no office email is set, when everyone comes in as a freelancer. */
   officeDomain: string | null
+  /** The role of whoever asked for the preview, once roles are on: a row keeps an address they couldn't change on the Crew tab. */
+  asker?: Role | null
 }
 
 
@@ -520,17 +525,21 @@ export const keepsName = (was: Pick<Person, 'name' | 'email' | 'archived'> & Par
 /**
  * The email someone already here ends up with when the file gives one (audit, 5 November 2026, finding 10; ADR 0228):
  * the file's becomes their main one and the old one still finds them, except where the file's is one they're already
- * found by, or theirs is at the office's own domain, which is how they sign in: then theirs stays main.
+ * found by, or theirs is at the office's own domain, which is how they sign in: then theirs stays main. So does the
+ * address of someone who holds a role, where whoever brings the list in (`asker`, their role once roles are on) couldn't
+ * change it on the Crew tab either: a list changes no more than its bringer may (audit, 1 January 2027, finding 2).
  */
 export function emailFromFile(
   file: string | null,
-  was: { email: string | null; otherEmails?: readonly string[] },
-  officeDomain: string | null
-): { email: string | null; keepEmail?: true; kept?: 'theirs' | 'office' } {
+  was: { email: string | null; otherEmails?: readonly string[]; role?: Role | null },
+  officeDomain: string | null,
+  asker?: Role | null
+): { email: string | null; keepEmail?: true; kept?: 'theirs' | 'office' | 'role' } {
   const typed = file?.trim().toLowerCase() || null
   const theirs = was.email?.trim().toLowerCase() || null
   if (!typed || typed === theirs) return { email: was.email ?? typed }
   if ((was.otherEmails ?? []).includes(typed)) return { email: was.email, kept: 'theirs' }
+  if (holdsARole({ role: was.role ?? null }) && !mayChangeWhoSignsIn(asker, was.role)) return { email: was.email, kept: 'role' }
   if (theirs && officeDomain && domainOf(theirs) === officeDomain && domainOf(typed) !== officeDomain) return { email: was.email, kept: 'office' }
   return { email: typed, ...(theirs ? { keepEmail: true as const } : {}) }
 }

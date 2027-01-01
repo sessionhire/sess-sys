@@ -2009,15 +2009,18 @@ dialog.whole-screen { overflow: hidden; cursor: auto; }
 .app .venue-tools-ways button[aria-pressed='true'] { background-color: var(--ink); color: var(--bg); }
 .venue-tools input[type='range'], .venue-tools input[type='checkbox'] { accent-color: var(--ink); }
 .venue-tools-layers input[type='checkbox'] { flex: none; width: 1.25rem; height: 1.25rem; min-height: 0; margin: 0; }
-/* On the whole screen the layers are a list in two columns that the foot grows to hold: nothing scrolls inside it. */
-.whole-part .venue-tools-layers { display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: 0 var(--ds-space-3); max-height: none; overflow: visible; }
+/* On the whole screen the layers, once Layers is pressed, are a list in two columns that the foot grows to hold: nothing scrolls
+   inside the list. Put away, it's away here too (a panel's own `display` mustn't outrank `hidden`). The tools take half the
+   screen at most, whatever the drawing holds: past that the foot is the one thing that scrolls, in an overlay that doesn't. */
+.whole-part .venue-tools-layers:not([hidden]) { display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: 0 var(--ds-space-3); max-height: none; overflow: visible; }
+.whole-screen .whole-foot { max-height: 50%; overflow-y: auto; overscroll-behavior: contain; }
 .whole-part .venue-tools-layers label { min-height: 44px; min-width: 0; overflow-wrap: anywhere; }
 .whole-part .venue-tools-slide input { min-height: 44px; }
 /* A phone on its side: the buttons are a rail beside the plan, which keeps the height. */
 @media (orientation: landscape) and (max-height: 540px) {
   dialog.whole-screen[open] { display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) minmax(15rem, 38%); }
   .whole-screen .photo-viewer-bar { grid-column: 1 / -1; }
-  .whole-screen .whole-foot { flex-direction: column; flex-wrap: nowrap; align-items: stretch; overflow-y: auto; border-top: 0; border-inline-start: 1px solid var(--line); padding-inline-end: max(var(--ds-space-3), env(safe-area-inset-right)); }
+  .whole-screen .whole-foot { flex-direction: column; flex-wrap: nowrap; align-items: stretch; max-height: none; overflow-y: auto; border-top: 0; border-inline-start: 1px solid var(--line); padding-inline-end: max(var(--ds-space-3), env(safe-area-inset-right)); }
   .whole-screen .whole-foot > p, .whole-screen .whole-part { flex: none; }
 }
 

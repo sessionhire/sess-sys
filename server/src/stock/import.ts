@@ -21,7 +21,7 @@ import {
 } from '@sh/shared'
 import type { FastifyInstance, FastifyRequest } from 'fastify'
 import { z } from 'zod'
-import { applyMutationIn } from '../commands.ts'
+import { applyMutationIn, askerOf } from '../commands.ts'
 import { recordAction, type Who } from '../data/fresh.ts'
 import type { Db, Queryable } from '../db.ts'
 import { describeDevice } from '../devices.ts'
@@ -235,6 +235,7 @@ export function registerStockImportRoutes(app: FastifyInstance, { db, onChange, 
     const shown = new Map(parsed.data.rows.map((r) => [r.row, r.does]))
     const going = parsed.data.going === true
     const by = who(req)
+    const asker = askerOf(req)
     const clientId = by.clientId && /^[a-z0-9]{1,64}$/.test(by.clientId) ? by.clientId : 'server'
     let result: StockListResult
     try {
@@ -262,7 +263,8 @@ export function registerStockImportRoutes(app: FastifyInstance, { db, onChange, 
           if (done > 0 && (done >= round.commands || Date.now() - started >= round.ms)) break
           const ok = commandSchemas[name].safeParse(args)
           if (!ok.success) throw new BadRow(`${rowSaid(row)}: ${ok.error.issues[0]?.message ?? "Something in it can't be saved as it is."}`)
-          const applied = await applyMutationIn(tx, clientId, { id: newId(), name, args: ok.data as never, createdAt: now }, { userId: by.userId, device: by.device })
+          // Each change is held to the role of whoever brings the list in, as the same change from a screen is.
+          const applied = await applyMutationIn(tx, clientId, { id: newId(), name, args: ok.data as never, createdAt: now }, asker)
           if (applied.status !== 'applied') throw new BadRow(`${rowSaid(row)}: ${applied.reason.message}`)
           done++
           if (adds === 'changed') changed.add((args as { id: string }).id)

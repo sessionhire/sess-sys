@@ -15,6 +15,7 @@ import {
   type CrewListPreviewRow,
   type CrewListResult,
   type KnownPerson,
+  type Role,
   type View,
 } from '@sh/shared'
 import { useEffect, useRef, useState, type ChangeEvent } from 'react'
@@ -236,6 +237,7 @@ function Preview(p: {
               key={r.row}
               row={r}
               officeDomain={p.preview.officeDomain}
+              asker={p.preview.asker ?? null}
               person={r.matched ? p.view.crew.people.find((x) => x.id === r.matched!.id) : undefined}
               onTyped={(field, value) => typed(r.row, field, value)} onSkip={(on) => skip(r.row, on)} />
           ))}
@@ -281,19 +283,23 @@ function RowCard({
   row: r,
   person,
   officeDomain,
+  asker,
   onTyped,
   onSkip,
 }: {
   row: Row
   officeDomain: string | null
+  /** The role of whoever is bringing the list in, once roles are on. */
+  asker: Role | null
   /** The matched person as they are now, to say what the file changes and what it keeps. */
   person: PersonView | undefined
   onTyped: (field: keyof Row['typed'], value: string) => void
   onSkip: (on: boolean) => void
 }) {
   const was = person?.email
-  // As the server lays it: one they're found by already, or a sign-in address at the office's domain, stays main (ADR 0228).
-  const newEmail = r.matched && person && was && emailFromFile(r.email, person, officeDomain).keepEmail ? r.email : undefined
+  // As the server lays it: one they're found by already, a sign-in address at the office's domain, or the address of someone
+  // whose role whoever is bringing the list in couldn't change it for, stays main (ADR 0228).
+  const newEmail = r.matched && person && was && emailFromFile(r.email, person, officeDomain, asker).keepEmail ? r.email : undefined
   const by = (field: 'name' | 'email' | 'phone' | null) => r.problems.filter((x) => fieldOf(x) === field)
   const rate = parseEuro(r.dayRate)
   // Someone already here keeps the office's kind, level and rate, whatever the file says (server/src/crew/import.ts), so their
