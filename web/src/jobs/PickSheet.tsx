@@ -17,10 +17,12 @@ import {
   type PickList,
   type PickRow,
   type View,
+  runNamed,
   shownName,
   vanFitWords,
+  worstRun,
 } from '@sh/shared'
-import { jobLoad, jobVanFit, loadKg } from './Load.tsx'
+import { jobLoad, jobVanRuns, loadKg } from './Load.tsx'
 import { createPortal } from 'react-dom'
 import { usePrintSheet } from '../printing.ts'
 import { departmentOfRow, heldText, notInStockList, rowDone, rowSplitAndNotes, walk } from './pickRows.ts'
@@ -102,9 +104,10 @@ function briefLines(view: View, job: JobView, today: string): string[] {
   // What it weighs (ADR 0251, step 3), as the screen says it.
   const load = jobLoad(view, job.id)
   if (load && load.kg > 0) {
-    const fit = jobVanFit(view, job.id, load, today)
+    const runs = jobVanRuns(view, job.id, today)
+    const run = worstRun(runs)
     lines.push(
-      `Load: ${loadKg(load).replace(/^At least/, 'at least')}${load.missing ? `, ${n(load.missing)} not weighed` : ''}${fit && fit.kind === 'over' ? `. ${vanFitWords(fit, load)}` : ''}`
+      `Load: ${loadKg(load).replace(/^At least/, 'at least')}${load.missing ? `, ${n(load.missing)} not weighed` : ''}${run && run.fit.kind === 'over' ? `. ${vanFitWords(run.fit, run.load, runNamed(run, runs, load, today))}` : ''}`
     )
   }
   return lines

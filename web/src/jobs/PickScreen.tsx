@@ -35,7 +35,9 @@ import {
   STOPPED,
   ADDED_AT_PICK,
   kgWords,
+  runNamed,
   vanFitWords,
+  worstRun,
   irishClock,
   shortOf,
 } from '@sh/shared'
@@ -67,7 +69,7 @@ import { useUnderTop } from '../useUnderTop.ts'
 import { HiredIn } from './Subhire.tsx'
 import { departmentOfRow, heldText, notInStockList, rowDone, rowSplitAndNotes, walk } from './pickRows.ts'
 import { PrintPickList } from './PickSheet.tsx'
-import { jobLoad, jobVanFit, loadKg } from './Load.tsx'
+import { jobLoad, jobVanRuns, loadKg } from './Load.tsx'
 import { useCelebrateWhen } from '../celebrate.ts'
 import { Fold } from '../Fold.tsx'
 import { AddKit } from './Kit.tsx'
@@ -788,12 +790,18 @@ function Brief({ view, job, today, short }: { view: View; job: JobView; today: s
   const who = job.client?.contacts[0]
   // What it all weighs, against the vans still to go (ADR 0251, step 3): the warehouse loads the van from this screen.
   const load = jobLoad(view, job.id)
-  const fit = load && load.kg > 0 ? jobVanFit(view, job.id, load, today) : undefined
+  const runs = load && load.kg > 0 ? jobVanRuns(view, job.id, today) : []
+  const run = worstRun(runs)
+  const named = run && load ? runNamed(run, runs, load, today) : undefined
   const loadWords = load && (
     <>
       <b>Load</b>: {load.kg > 0 ? `${loadKg(load).replace(/^At least/, 'at least')}` : 'no weights on the stock list yet'}
       {load.missing > 0 && load.kg > 0 ? `, ${plural(load.missing, 'thing')} not weighed` : ''}
-      {fit && fit.kind !== 'unknown' ? (fit.kind === 'over' ? `. ${vanFitWords(fit, load)}` : `, ${kgWords(fit.byKg)} under the payload`) : ''}
+      {run && run.fit.kind !== 'unknown'
+        ? run.fit.kind === 'over'
+          ? `. ${vanFitWords(run.fit, run.load, named)}`
+          : `, ${kgWords(run.fit.byKg)} under the payload${named ? ` on ${named.days}${named.travels ? `, when ${named.travels} travels` : ''}` : ''}`
+        : ''}
     </>
   )
   return (
