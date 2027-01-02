@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { HOLDING, type OfferStatus } from './crew.ts'
 import { kgWords } from './load.ts'
 import { MOST_IN_AN_ARRAY, PA_BOX_KEYS, PA_BOXES, anglesInWords, boxSaid, makerSaid, type PaBoxKey } from './pa-arrays.ts'
 import { needed, text, wrongType } from './plain.ts'
@@ -297,6 +298,26 @@ export function otherSide(name: string): string {
 
 /** A sheet as someone who doesn't read what's still being typed is sent it: what was issued, or nothing. */
 export const sheetForCrew = (s: FlySheet): FlySheet | undefined => (s.issued ? { ...s, ...contentOf(s.issued.sheet), rev: 0, opened: [] } : undefined)
+
+/**
+ * Who a job's fly sheets are for, of the people booked on it: those on its audio calls, or everyone where no call says audio.
+ * Each once, in the order they were asked.
+ */
+export function flyReaders(calls: readonly { status: string; department?: string | null | undefined; offers: readonly { personId: string; status: string }[] }[]): string[] {
+  const open = calls.filter((c) => c.status === 'open')
+  const audio = open.filter((c) => c.department === 'audio')
+  return [...new Set((audio.length ? audio : open).flatMap((c) => c.offers.flatMap((o) => (HOLDING.includes(o.status as OfferStatus) ? [o.personId] : []))))]
+}
+/** Of them, who hasn't had the version that's out in front of them. */
+export const notOpened = (s: Pick<FlySheet, 'issued' | 'opened'>, readers: readonly string[]): string[] =>
+  s.issued ? readers.filter((id) => !s.opened.some((o) => o.personId === id && o.version >= s.issued!.version)) : []
+
+/** The newest rigging plot on a job, by when its file last changed: what a sheet is typed from, and what may have moved on since. */
+export function newestPlot<T extends { kind: string; title: string; addedAt?: string; file: { at: string } | null }>(docs: readonly T[]): { plot: T; at: string } | undefined {
+  return docs
+    .flatMap((plot) => (plot.kind === 'rigging' && (plot.file?.at ?? plot.addedAt) ? [{ plot, at: (plot.file?.at ?? plot.addedAt)! }] : []))
+    .sort((a, b) => b.at.localeCompare(a.at))[0]
+}
 
 /** "12 d&b J8 and J12": the boxes in a few words. */
 export const hangInWords = (s: Pick<FlyContent, 'box' | 'boxes'>) => `${s.boxes.length} ${makerSaid(s.box)} ${[...new Set(s.boxes)].join(' and ')}`

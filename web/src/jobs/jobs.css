@@ -2160,3 +2160,45 @@ dialog.whole-screen { overflow: hidden; cursor: auto; }
    the building first. One that's out of sight while something else is placed keeps what's typed in it. */
 .plan-parts { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--section); min-width: 0; }
 .plan-parts > section.card[hidden] { display: none; }
+
+/* A fly sheet (ADR 0390), as the crew's own page draws it (server/src/crew/fly-page.ts): a line a box, its number the largest thing on it
+   for reading at arm's length, a whole line to press, and one that's done gone quiet so the next stands out. */
+.fly-sheets .fly-sheet > div:first-child { flex: 1 1 14rem; min-width: 0; }
+.fly-sheets .fly-sheet > :is(.fly-read, form, .warn-line, .confirm, .alert) { flex: 1 1 100%; min-width: 0; }
+.fly-sheets .warn-line :is(p, ul) { margin: 0; }
+.fly-sheets :is(.warn-line, .fly-issue) ul { padding-left: var(--ds-space-5); }
+.fly-read { display: grid; gap: var(--ds-space-3); }
+.fly-read > p { margin: 0; }
+.fly-rows { list-style: none; margin: 0; padding: 0; }
+.fly-rows li { border-top: 1px solid var(--line); }
+.fly-rows :is(label, li > div) { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--ds-space-3); row-gap: var(--ds-space-half); align-items: center; min-height: 48px; padding: var(--ds-space-2) 0; color: var(--ink); font-size: var(--text-body); }
+.app .fly-rows label { grid-template-columns: 28px minmax(0, 1fr) auto; cursor: pointer; }
+.app .fly-rows input[type='checkbox'] { width: 26px; height: 26px; margin: 0; accent-color: var(--accent); }
+.fly-rows strong { white-space: nowrap; font-size: var(--text-title); line-height: 1.2; text-align: right; font-variant-numeric: tabular-nums; }
+.fly-rows strong.fly-was { font-size: var(--text-body); }
+.fly-rows :is(small, .fly-what span) { color: var(--muted); }
+.fly-rows .fly-was { color: var(--warn); }
+.fly-rows small { grid-column: 1 / -1; font-size: var(--text-hint); }
+.fly-rows label small { grid-column: 2 / -1; }
+.fly-rows .done :is(b, strong, .fly-was) { color: var(--muted); font-weight: 500; }
+@media (hover: hover) { .fly-rows label:hover { background: var(--ds-wash-hover); } }
+.fly-rows label:active { background: var(--ds-wash-pressed); }
+.fly-form :is(fieldset) { margin: 0; padding: 0; border: 0; min-width: 0; display: grid; gap: var(--ds-space-2); }
+.fly-form fieldset > small { color: var(--muted); font-size: var(--text-hint); }
+.fly-boxes ol { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--ds-space-2); max-width: 24rem; }
+.fly-boxes li { display: grid; grid-template-columns: 2ch minmax(0, 1fr) minmax(0, 1fr); gap: var(--ds-space-3); align-items: center; min-height: 44px; font-variant-numeric: tabular-nums; }
+.app .fly-boxes select { width: 100%; min-width: 0; }
+.fly-point { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 8rem) auto; gap: var(--ds-space-2); align-items: center; max-width: 32rem; }
+@media print {
+  .print-sheet.fly-paper { color-scheme: light; --ink: CanvasText; --muted: CanvasText; --line: GrayText; --warn: CanvasText; color: var(--ink); background: Canvas; font: 10pt/1.3 var(--ds-font-sans); display: grid; gap: 6pt; }
+  .fly-paper :is(h1, h3, p) { margin: 0; }
+  .fly-paper h1 { font-size: 17pt; }
+  .fly-paper h3 { font-size: 9pt; text-transform: uppercase; letter-spacing: .06em; border-bottom: 1px solid var(--line); }
+  .fly-paper .fly-rows li { break-inside: avoid; }
+  .fly-paper .fly-rows li > div { min-height: 0; padding: 2pt 0; font-size: 10pt; }
+  .fly-paper .fly-rows li > .fly-paper-tick { grid-template-columns: 11pt minmax(0, 1fr) auto; }
+  .fly-paper .fly-paper-tick::before { content: ''; width: 9pt; height: 9pt; border: 1px solid var(--ink); }
+  .fly-paper .fly-rows strong { font-size: 13pt; }
+  .fly-paper .fly-paper-tick small { grid-column: 2 / -1; }
+  .fly-paper footer { font-size: 9pt; border-top: 1px solid var(--line); padding-top: 4pt; }
+}

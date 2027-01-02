@@ -37,6 +37,7 @@ import { client } from '../sync.ts'
 import { Top } from './common.tsx'
 import { Heading } from '../Icon.tsx'
 import { JOBS } from '../Up.tsx'
+import { FlySheetsCard } from './FlySheets.tsx'
 import { ShowPackCard } from './ShowPack.tsx'
 
 /**
@@ -154,6 +155,7 @@ export function SheetScreen({ view, jobId, phaseId }: { view: View; jobId: strin
 
       <Contact view={view} phase={phase} sheet={sheet} />
       <Sheet sheet={sheet} calls={phase.calls} onSend={mayTell ? send : undefined} />
+      <FlySheetsCard view={view} job={job} reading />
       <ShowPackCard view={view} job={job} phase={phase} />
       {share && (
         <SharePanel

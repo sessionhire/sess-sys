@@ -190,9 +190,9 @@ html:has(.fly-bar){scroll-padding-top:96px}
 .fly-rows{list-style:none;margin:0;padding:0}
 .fly-rows li{border-top:1px solid var(--line)}.fly-rows li:first-child{border-top:0}
 .fly-rows :is(label,.fly-read){display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:12px;row-gap:2px;align-items:center;min-height:56px;padding:8px 0;font-size:1rem}
-.fly-rows label{grid-template-columns:28px minmax(0,1fr) auto;cursor:pointer}
+.fly-rows[class] li>label{grid-template-columns:28px minmax(0,1fr) auto;cursor:pointer}
 .fly-rows input[type=checkbox]{width:28px;height:28px;margin:0;padding:0;accent-color:var(--accent);cursor:inherit}
-.fly-rows strong{font-size:1.4rem;line-height:1.2;text-align:right;font-variant-numeric:tabular-nums}.fly-rows strong.was{font-size:1rem}
+.fly-rows strong{white-space:nowrap;font-size:1.4rem;line-height:1.2;text-align:right;font-variant-numeric:tabular-nums}.fly-rows strong.was{font-size:1rem}
 .fly-what span{color:var(--muted)}.fly-rows small{color:var(--muted);font-size:.875rem}.fly-rows small.was{color:var(--warn)}
 .fly-rows label small{grid-column:2/-1}.fly-rows .fly-read small{grid-column:1/-1}.fly-rows small:empty{display:none}
 .fly-rows .done :is(b,strong){color:var(--muted);font-weight:500}.fly-rows .done small.was{color:var(--muted);font-weight:500}
@@ -204,8 +204,8 @@ html:has(.fly-bar){scroll-padding-top:96px}
   .fly-bar{display:none}.fly-paper{display:block}footer [data-kept]{display:none}
   .sheet.fly{gap:8px;font-size:11px}.sheet.fly section{padding:6px 10px;gap:2px}.sheet.fly section.head{padding:0}
   .sheet.fly .fly-rows :is(label,.fly-read){min-height:0;padding:2px 0;font-size:11px}.sheet.fly .fly-rows strong{font-size:14px}
-  .sheet.fly .fly-rows input[type=checkbox]{width:14px;height:14px}.fly-rows label{grid-template-columns:16px minmax(0,1fr) auto}
-  .sheet.fly .fly-rows small{font-size:10px}
+  .sheet.fly .fly-rows input[type=checkbox]{width:14px;height:14px}.sheet.fly .fly-rows li>label{grid-template-columns:16px minmax(0,1fr) auto}
+  .sheet.fly :is(.small,.fly-rows small){font-size:10px}
 }
 `
 

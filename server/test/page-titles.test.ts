@@ -1,5 +1,7 @@
+import { issuedRows, type FlyContent } from '@sh/shared'
 import { describe, expect, it } from 'vitest'
 import { renderDebrief } from '../src/crew/debrief-page.ts'
+import { renderFly } from '../src/crew/fly-page.ts'
 import { renderLoadOut } from '../src/crew/load-out-page.ts'
 import { renderPhotos } from '../src/crew/photos-page.ts'
 
@@ -13,9 +15,13 @@ describe('a page opened from a link', () => {
   const base = 'https://example.test/f/abc'
   const today = '2027-01-02'
   const span = { start: '2027-01-01', end: '2027-01-02' }
+  const hang: FlyContent = { name: 'Main left', design: 'Plot', box: 'J', boxes: ['J8'], splays: [], frame: '', frameAngle: null, top: null, bottom: null, weightKg: null, points: [], note: '' }
+  const issue = { ...issuedRows(hang, null), at: '2027-01-02T10:00:00Z', by: null, sheet: hang }
+  const fly = { ...hang, id: 's1', jobId: 'j1', rev: 1, issued: issue, ticks: [], opened: [] }
   const pages: Record<string, (flash?: { ok: boolean; text: string }) => string> = {
     'Add photos': (flash) => renderPhotos({ base, offerId: 'o1', job: NAME, until: '2027-01-09', today, mine: 0, flash }),
     'How it went': (flash) => renderDebrief({ base, job: { id: 'j1', name: NAME, span }, today, flash }),
+    'Fly sheet': () => renderFly({ job: NAME, sheet: fly, issue, by: 'Aoife', state: { at: issue.at, version: 1, ticks: [] }, keepUntil: today }, base, 'c1'),
     'Load-out': (flash) => renderLoadOut({ base, job: { id: 'j1', name: NAME, span }, lines: [], today, flash }),
   }
 
