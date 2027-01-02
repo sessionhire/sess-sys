@@ -32,7 +32,7 @@ export const CHANGELOG: readonly Release[] = [
     date: '2027-01-02',
     title: 'A long quote has more of a laptop’s screen for its lines',
     what: "On a computer or a tablet, what stays at the top of a long quote as you go down it took two fifths of a small laptop's screen. Now only one row stays: Edit and Client, Add kit, Add crew and the dots for more to add, with what the quote comes to before VAT and whether it's saved at the end of the row. The total with VAT, the margin and the amber notes, such as “2 lines with no price”, are where they were at the top of the quote, and go up with the page; each line still says in amber what it needs. On the Client side the row has who the quote goes to and the button that sends it. On a small laptop the More button is just its dots. Nothing changes on a phone.",
-    prs: [747],
+    prs: [748],
     adrs: [389],
   },
   {
