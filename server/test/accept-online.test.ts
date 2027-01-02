@@ -1,4 +1,4 @@
-import { addDays, irishToday, jobMark, newId, quotedJob, spanLabel, type CommandInput, type CommandName, type HistoryPage, type Mutation, type Quote, type QuoteLine } from '@sh/shared'
+import { addDays, changeAsks, irishToday, jobMark, MOST_CHANGE_ASKS, newId, quotedJob, spanLabel, type CommandInput, type CommandName, type HistoryPage, type Mutation, type Quote, type QuoteLine } from '@sh/shared'
 import type { FastifyInstance } from 'fastify'
 import { afterEach, describe, expect, it } from 'vitest'
 import { buildApp } from '../src/app.ts'
@@ -146,12 +146,48 @@ describe("a quote's own link for the client (ADR 0121)", () => {
     expect(after.body).toContain('Accept the quote</button>')
     expect(after.body).toContain('Ask for more changes</summary>')
     const history: HistoryPage = (await app.inject({ url: '/api/history?limit=10' })).json()
-    expect(history.entries.map((e) => e.what)).toContain('Aoife Byrne asked for changes to version 1 of the quote for Autumn Gala on their link')
+    expect(history.entries.map((e) => e.what)).toContain('Aoife Byrne asked for changes to version 1 of the quote for Autumn Gala on their link: “Two more wedges please, and a start at 9.”')
+
+    // Asked again, the first is kept (audit of 1 January 2027, finding 31; ADR 0375): the page offers more changes, and a second
+    // request took the place of the first on the quote, the To do line and their own page, with only their name in the history.
+    expect((await ask({ name: 'Cathal Byrne', note: 'And can the get-in move to 7am?' })).statusCode).toBe(303)
+    const twice = await quote('v1')
+    expect(twice.changesAsked).toMatchObject({ name: 'Cathal Byrne', note: 'And can the get-in move to 7am?', earlier: [{ name: 'Aoife Byrne', note: 'Two more wedges please,\nand a start at 9.' }] })
+    expect(changeAsks(twice).map((a) => a.name)).toEqual(['Aoife Byrne', 'Cathal Byrne'])
+    const both = (await app.inject({ url: `/q/${token}` })).body
+    expect(both).toContain('Changes were asked for 2 times.')
+    expect(both.indexOf('Two more wedges please')).toBeGreaterThan(-1)
+    expect(both.indexOf('Two more wedges please')).toBeLessThan(both.indexOf('And can the get-in move to 7am?'))
+    expect(both).toContain("It's added to what you've asked already.")
+    const again: HistoryPage = (await app.inject({ url: '/api/history?limit=10' })).json()
+    expect(again.entries.map((e) => e.what)).toEqual(
+      expect.arrayContaining([
+        'Cathal Byrne asked for changes to version 1 of the quote for Autumn Gala on their link: “And can the get-in move to 7am?”',
+        'Aoife Byrne asked for changes to version 1 of the quote for Autumn Gala on their link: “Two more wedges please, and a start at 9.”',
+      ]),
+    )
 
     // A new version sent answers it: the old link points to the new one and takes nothing more.
     await ok(app, m('quote.save', { id: 'v2', projectId: 'gala', lines: [line({ qty: 10 })], discountPct: 0, notes: '' }), m('quote.sent', { id: 'v2', on: today }))
     expect((await quote('v2')).changesAsked).toBeUndefined()
     expect((await ask({ name: 'Aoife Byrne', note: 'And another thing' })).statusCode).toBe(409)
+  })
+
+  it('keeps so many requests for changes on one version, and says so rather than drop one (ADR 0375)', async () => {
+    const { app, quote } = await sent()
+    await ok(app, m('quoting.online', { on: true }))
+    const token = (await quote('v1')).acceptToken!
+    const ask = (note: string) =>
+      app.inject({ method: 'POST', url: `/q/${token}/changes`, headers: { 'content-type': 'application/x-www-form-urlencoded' }, payload: new URLSearchParams({ name: 'Aoife Byrne', note }).toString() })
+    for (let i = 1; i <= MOST_CHANGE_ASKS; i++) expect((await ask(`Change number ${i}`)).statusCode, `request ${i}`).toBe(303)
+    expect(changeAsks(await quote('v1')).map((a) => a.note)).toEqual(Array.from({ length: MOST_CHANGE_ASKS }, (_, i) => `Change number ${i + 1}`))
+    const over = await ask('One more')
+    expect(over.statusCode).toBe(422)
+    expect(over.body.replace(/&#39;/g, "'")).toContain("That's more requests than this page keeps on one quote. Ring or email us with this one, so it isn't lost.")
+    // Read out with the field: its hint and the refusal, in one attribute.
+    expect(over.body).toContain('required aria-invalid="true" aria-describedby="ask-note-hint ask-note-error" autofocus>One more</textarea>')
+    expect(over.body).toContain('One more</textarea>')
+    expect(changeAsks(await quote('v1'))).toHaveLength(MOST_CHANGE_ASKS)
   })
 
   it('shows an LED screen as one line that comes to its kit, with its panels and pixels and what makes it (ADR 0207)', async () => {

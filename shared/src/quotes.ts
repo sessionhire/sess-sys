@@ -373,7 +373,7 @@ export interface Quote {
    * The client asked for changes on their link (user flows of 14 December 2026, finding 5): the name they typed, when, and
    * what they want changed. Stays on this version; the office answers by sending a new one, which has none.
    */
-  changesAsked?: { name: string; at: string; note: string } | null
+  changesAsked?: (ChangesAsk & { /** What they asked before that on this version, oldest first (ADR 0375): a second request never takes the place of the first. */ earlier?: ChangesAsk[] }) | null
   /**
    * What the client is shown of the lines (ADR 0295), on the client's side of the draft, the PDF, the printed page and
    * their link: each group's total alone, the lines without their price each, or the lines and their prices. Set on the
@@ -474,6 +474,20 @@ export function quoteContact<C extends { name: string }>(contacts: readonly C[],
   if (!name) return contacts[0]
   return contacts.find((c) => c.name.trim() === name) ?? { name }
 }
+
+/** One request for changes from the client's link: the name they typed, when, and what they want changed. */
+export interface ChangesAsk {
+  name: string
+  at: string
+  note: string
+}
+
+/** The most requests for changes one version of a quote keeps: past it the client is asked to ring or write, so none is dropped. */
+export const MOST_CHANGE_ASKS = 20
+
+/** Every request for changes on this version of a quote, oldest first (ADR 0375). */
+export const changeAsks = (q: { changesAsked?: (ChangesAsk & { earlier?: ChangesAsk[] }) | null }): ChangesAsk[] =>
+  q.changesAsked ? [...(q.changesAsked.earlier ?? []), { name: q.changesAsked.name, at: q.changesAsked.at, note: q.changesAsked.note }] : []
 
 /** The client's link to a quote (ADR 0121), as a path on the app's own address. */
 export const acceptPath = (token: string) => `/q/${token}`

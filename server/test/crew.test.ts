@@ -1118,6 +1118,49 @@ describe('answers the office settles (ADR 0152)', () => {
     expect((await entity<Offer>(app, 'offer', n.id)).status).toBe('filled')
   })
 
+  it('draws an offer someone else has taken as one with nothing to answer but No, and leaves it out of the count', async () => {
+    // Proves (audit of 1 January 2027, finding 29): the rate asked for keeps the offer on the page once someone else's yes has
+    // every day, but the card still drew Accept and Send rate over days that couldn't be ticked, each refused with "Tick at
+    // least one day", and the line at the top counted it as an offer to answer. It says what happened now, and asks only No.
+    const app = await server()
+    const aoife = await person(app, 'Aoife Byrne')
+    const niall = await person(app, 'Niall Kerr')
+    const both = ['2026-10-10', '2026-10-11']
+    const c = await call(app, { start: both[0]!, end: both[1]! })
+    const a = await offer(app, c, aoife.id)
+    const n = await offer(app, c, niall.id)
+    // Another offer of Niall's, still his to answer.
+    const open = await offer(app, await call(app, { project: 'Olympia', start: '2026-10-20', end: '2026-10-20' }), niall.id)
+    expect(await answer(app, niall.linkToken, n.id, { answer: 'counter', picker: '1', days: both, rate: '320' })).toMatchObject({ ok: true })
+
+    // One of the two days taken: the card still asks, and says which day is filled, in ink that can be read.
+    expect(await answer(app, aoife.linkToken, a.id, { answer: 'accept', picker: '1', days: [both[0]!] })).toMatchObject({ ok: true })
+    let body = said((await app.inject({ url: `/f/${niall.linkToken}` })).body)
+    let card = cardOf(body, n.id)
+    expect(card).toContain('<small>filled</small>')
+    expect(card).toContain('name="answer" value="counter"')
+    expect(body).toMatch(/aria-label="At a glance"><a href="#offers">2 offers to answer<\/a>/)
+    expect(body).not.toContain('label.gone{opacity')
+
+    // Both taken: nothing of it is open to him.
+    expect(await answer(app, aoife.linkToken, a.id, { answer: 'accept', picker: '1', days: both })).toMatchObject({ ok: true })
+    expect(await entity<Offer>(app, 'offer', n.id)).toMatchObject({ status: 'countered', counterRateCents: 32000 })
+    body = said((await app.inject({ url: `/f/${niall.linkToken}` })).body)
+    card = cardOf(body, n.id)
+    expect(body).toContain(`<article class="offer countered taken" id="o-${n.id}">`)
+    expect(card).toContain('<p class="news">Someone else has said yes to these days first. The rate you asked for is still with the office, who will be in touch if they need you.</p>')
+    expect(card).toContain('€320 a day asked')
+    for (const gone of ['value="accept"', 'value="counter"', 'name="days"', 'name="rate"', 'Tick at least one day']) expect(card).not.toContain(gone)
+    expect(card).toContain('<button class="no" name="answer" value="decline">Decline Electric Picnic</button>')
+    // Counted out of what waits on him, and drawn under the one that does.
+    expect(body).toMatch(/aria-label="At a glance"><a href="#offers">1 offer to answer<\/a>/)
+    expect(body.indexOf(`id="o-${open.id}"`)).toBeLessThan(body.indexOf(`id="o-${n.id}"`))
+
+    // No is still his to say, and takes it off the page's offers.
+    expect(await answer(app, niall.linkToken, n.id, { answer: 'decline' })).toMatchObject({ ok: true, message: "Thanks for letting us know. You're off this one." })
+    expect((await entity<Offer>(app, 'offer', n.id)).status).toBe('declined')
+  })
+
   it('closes the other rates asked for when agreeing one fills the call', async () => {
     const app = await server()
     const niall = await person(app, 'Niall Kerr')

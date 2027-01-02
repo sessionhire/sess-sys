@@ -1,4 +1,5 @@
 import {
+  changeAsks,
   pictureStands,
   lastTimeHere,
   clientShowsOf,
@@ -297,18 +298,42 @@ export function QuotePart({ view, job }: { view: View; job: JobView }) {
  * version they asked it of. The answer is a new version: once one has gone, this one says it was asked, and no more.
  */
 function ChangesAsked({ q }: { q: QuoteView }) {
-  if (!q.changesAsked) return null
-  const at = new Date(q.changesAsked.at)
-  const day = at.toLocaleDateString('sv-SE', { timeZone: 'Europe/Dublin' })
+  // Every request on this version, oldest first (ADR 0375): a second one adds to the first.
+  const asks = changeAsks(q)
+  if (!asks.length) return null
+  const when = (iso: string) => {
+    const at = new Date(iso)
+    return `${dayLabel(at.toLocaleDateString('sv-SE', { timeZone: 'Europe/Dublin' }))} at ${at.toLocaleTimeString('en-IE', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Dublin' })}`
+  }
   const open = q.latest && q.status === 'sent'
+  const next = open ? '. Amend the quote and send them the new version.' : '.'
   return (
     <div className={open ? 'warn-line changes-asked' : 'hint changes-asked'}>
-      <p>
-        <b>{q.changesAsked.name}</b> asked for changes on their link, {dayLabel(day)} at{' '}
-        {at.toLocaleTimeString('en-IE', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Dublin' })}
-        {open ? '. Amend the quote and send them the new version.' : '.'}
-      </p>
-      <p className="changes-note">{q.changesAsked.note}</p>
+      {asks.length === 1 ? (
+        <>
+          <p>
+            <b>{asks[0]!.name}</b> asked for changes on their link, {when(asks[0]!.at)}
+            {next}
+          </p>
+          <p className="changes-note">{asks[0]!.note}</p>
+        </>
+      ) : (
+        <>
+          <p>
+            The client asked for changes on their link {asks.length} times{next}
+          </p>
+          <ol className="changes-asks">
+            {asks.map((a) => (
+              <li key={a.at}>
+                <p>
+                  <b>{a.name}</b>, {when(a.at)}
+                </p>
+                <p className="changes-note">{a.note}</p>
+              </li>
+            ))}
+          </ol>
+        </>
+      )}
     </div>
   )
 }

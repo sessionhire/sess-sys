@@ -133,6 +133,44 @@ describe('personal calendar feeds', () => {
     expect((await app.inject({ method: 'GET', url: `/f/${aoife.linkToken}/calendar.ics` })).body).toBe(feed.body)
   })
 
+  it('says a day that is only held is held, and firms it up when the client says yes', async () => {
+    // Proves (audit of 1 January 2027, finding 30): their page said "Hold the day … Nothing is booked until they do", and the
+    // feed on their phone showed the same day as a confirmed booking. The feed says it in the title and first, as the page does.
+    const { app } = await server()
+    const aoife = await person(app, 'Aoife Byrne')
+    await send(app, 'project.create', { id: 'gala', name: 'Autumn Gala', clientId: null, venueId: null, status: 'quoted', notes: '' })
+    const o = await offer(app, aoife.id, { projectId: 'gala', project: 'Autumn Gala' })
+    // She takes two of the three days, and the office picks her.
+    const res = await app.inject({
+      method: 'POST',
+      url: `/f/${aoife.linkToken}/offers/${o}`,
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      payload: 'answer=accept&picker=1&days=2026-10-02&days=2026-10-03',
+    })
+    expect(new URL(res.headers.location as string, 'http://x').searchParams.get('m')).toBe('accepted')
+    expect((await send(app, 'offer.confirm', { id: o })).status).toBe('applied')
+    const path = await feedOf(aoife)
+    const read = async () => (await app.inject({ method: 'GET', url: path })).body.replace(/\r\n /g, '')
+
+    const held = await read()
+    expect(held).toContain('SUMMARY:Hold the day: Autumn Gala - Build')
+    expect(held).toContain("DESCRIPTION:Hold the day: the client hasn't said yes yet\\, so please keep your days free. Nothing is booked until they do.\\nAudio tech\\n")
+    expect(held).toContain('STATUS:TENTATIVE')
+    expect(held).not.toContain('STATUS:CONFIRMED')
+    // Her days as her page writes them, and no word of a link: she may sign in with a code.
+    expect(held).toContain('Your days: Fri 2 Oct to Sat 3 Oct\\n')
+    expect(held).toContain('Full details and any changes are on your Session Hire page.')
+    expect(held).not.toContain('link the office sent')
+    for (const line of (await app.inject({ method: 'GET', url: path })).body.split('\r\n')) expect(Buffer.byteLength(line)).toBeLessThanOrEqual(75)
+
+    // The client says yes: it is a booking, and reads as one.
+    expect((await send(app, 'project.update', { id: 'gala', status: 'confirmed' })).status).toBe('applied')
+    const firm = await read()
+    expect(firm).toContain('SUMMARY:Autumn Gala - Build')
+    expect(firm).not.toContain('Hold the day')
+    expect(firm).toContain('STATUS:CONFIRMED')
+  })
+
   it('answers calendar apps from memory, and builds the feeds again after any change', async () => {
     const { app, reads } = await server()
     const aoife = await person(app, 'Aoife Byrne')

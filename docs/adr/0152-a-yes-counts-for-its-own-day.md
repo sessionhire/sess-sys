@@ -1,6 +1,6 @@
 # ADR 0152: A Yes counts for its own day, and saying no to a rate keeps the offer
 
-- **Status:** accepted
+- **Status:** accepted; an offer kept for its rate after someone else has every day says so on the freelancer's page and asks only No, by [ADR 0374](0374-an-offer-someone-else-has-taken-asks-only-no.md)
 - **Date:** 12 November 2026
 - **Asked for by:** Colly, 12 November 2026, who answered the seven
   questions of the [audit of crew offers](../audit-crew-offers-2026-11-12.md)

@@ -219,7 +219,7 @@ const INSIDE: Record<string, readonly string[]> = {
   'said at its end: every change, one by one': ['changes.data', 'mutations.args', 'mutations.result'],
   'said at its end: emails, and what our notes on a job say': ['assistant_lists.items', 'mail_notes.advice', 'mail_notes.questions', 'mail_reads.did'],
   'said at its end: as a contact at a client, a venue or a supplier': [
-    'clients.contacts', 'suppliers.contacts', 'venues.contact', 'quotes.for_job', 'damage_emails.to_addresses', 'damage_statements.emailed_to', 'quote_emails.to_addresses', 'quote_emails.bounced_to',
+    'clients.contacts', 'suppliers.contacts', 'venues.contact', 'quotes.changes_earlier', 'quotes.for_job', 'damage_emails.to_addresses', 'damage_statements.emailed_to', 'quote_emails.to_addresses', 'quote_emails.bounced_to',
     'quote_emails.delayed_to',
   ],
   'left out: it opens something': ['push_devices.web_keys'],

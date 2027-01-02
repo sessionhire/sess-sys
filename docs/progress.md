@@ -3,6 +3,32 @@
 Newest first. Each entry says what changed, what was checked, and what is
 waiting on someone.
 
+## 2 January 2027: names keep their colour words, a taken offer says so, a held day reads held, and every request for changes is kept
+
+On Colly's go ("You can continue working through that list"), findings 27, 29, 30 and 31 of the audit of 1 January.
+
+- **A colour word that is part of a name is left in it**
+  ([ADR 0373](adr/0373-a-colour-word-in-a-name-is-left-in-it.md)): Stock › Colours in names no longer offers Clear-Com,
+  ROE Black Pearl, Green-GO, Gold Mount and the like, or any colour word joined by a hyphen. A name where the word sits
+  between two capitalised words is listed, says it may be part of the name, and starts unticked.
+- **An offer someone else has taken asks only No**
+  ([ADR 0374](adr/0374-an-offer-someone-else-has-taken-asks-only-no.md)): on a freelancer's page, an offer kept for its
+  rate after every day has a yes says what happened, keeps its facts, and offers only "Rather come off it?". It is not
+  counted as an offer to answer. A filled day on an offer with others open is muted ink with a dashed edge, not faded.
+- **A held day reads as held in a person's own calendar**
+  ([ADR 0376](adr/0376-a-held-day-reads-as-held-in-a-persons-own-calendar.md)): in the feed, a day on a job the client
+  hasn't agreed is titled "Hold the day:", says what that means in the first line, and is tentative until the client
+  says yes, when it firms up by itself.
+- **A client's second request for changes is kept beside the first**
+  ([ADR 0375](adr/0375-a-second-request-for-changes-is-kept-beside-the-first.md)): each request on a quote's link is
+  kept with who asked and when, and listed on the client's page, the Quote tab and To do's line. The history keeps the
+  words. A version keeps twenty; past that the page asks them to ring or email.
+
+Checked: the types; the rule for names on the trade's own and on doubtful ones; in a browser at a phone's size, the
+Colours in names list with a doubtful line unticked, a taken offer's card and the page's count, and two requests for
+changes read back on the client's page, the Quote tab and To do; the feed's words while a job is held and after the
+client's yes; the older tests of the freelancer's page, the feeds, held days, quotes and To do.
+
 ## 2 January 2027: a slip on Can't find them is taken back with Undo, and Answer it goes to the answer
 
 On Colly's go ("You can continue working through that list"), findings 25 and 26 of the audit of 1 January, the first of

@@ -1,4 +1,4 @@
-import { ACCEPT_NAME_LENGTH, ACCEPT_REF_LENGTH, CHANGES_NOTE_LENGTH, irishToday, STOPPED, validUntil, type Quote } from '@sh/shared'
+import { ACCEPT_NAME_LENGTH, ACCEPT_REF_LENGTH, changeAsks, CHANGES_NOTE_LENGTH, irishToday, MOST_CHANGE_ASKS, STOPPED, validUntil, type Quote } from '@sh/shared'
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import type { Db, Queryable } from '../db.ts'
 import type { DocumentFiles } from '../documents/files.ts'
@@ -33,6 +33,8 @@ import { getQuote, getQuoteSettings, quoteByToken, quotesOf } from './store.ts'
  */
 
 class NotOpen extends Error {}
+/** More requests for changes on one version than it keeps (MOST_CHANGE_ASKS). */
+class TooMany extends Error {}
 
 type Req = FastifyRequest<{ Params: { token: string } }>
 
@@ -184,7 +186,8 @@ export function registerAcceptRoutes(app: FastifyInstance, db: Db, { files, onCh
   /**
    * The client asks for changes (user flows of 14 December 2026, finding 5): their name and what they want changed, kept
    * on this version, on the office's To do as Amend the quote and on the bell of whoever has its Quoting step. Only while
-   * the version is open to answer; the office answers with a new version, which the old link then points to.
+   * the version is open to answer; the office answers with a new version, which the old link then points to. Asked again,
+   * what they asked before is kept under it (ADR 0375): the page offers "Ask for more changes", which is more, not instead.
    */
   app.post<{ Params: { token: string }; Body: URLSearchParams }>('/q/:token/changes', { config: { rateLimit: SIGN_IN_LIMIT } }, async (req, reply) => {
     const found = await opened(req)
@@ -198,21 +201,25 @@ export function registerAcceptRoutes(app: FastifyInstance, db: Db, { files, onCh
     if (note.replace(/[^\p{L}\p{N}]/gu, '').length < 3) return show(req, reply, found.quote, { asking, wrong: 'askNote' }, 422)
 
     const quote = found.quote
+    // The words go in the history too, so what was asked can be read there whatever came after it.
     const took = await serverChange(
       db,
-      { name: QUOTE_CHANGES_ACTION, args: { id: quote.id, projectId: quote.projectId, name }, clientId: 'server', device: describeDevice(req.headers['user-agent']) },
+      { name: QUOTE_CHANGES_ACTION, args: { id: quote.id, projectId: quote.projectId, name, note }, clientId: 'server', device: describeDevice(req.headers['user-agent']) },
       async (ctx) => {
         const now = await getQuote(ctx.tx, quote.id, true)
         if (!now || (await standingOf(ctx.tx, now, today, true)) !== 'open') throw new NotOpen()
-        await ctx.tx.query(`UPDATE quotes SET changes_name = $2, changes_at = now(), changes_note = $3 WHERE id = $1`, [quote.id, name, note])
+        const earlier = changeAsks(now)
+        if (earlier.length >= MOST_CHANGE_ASKS) throw new TooMany()
+        await ctx.tx.query(`UPDATE quotes SET changes_name = $2, changes_at = now(), changes_note = $3, changes_earlier = $4::jsonb WHERE id = $1`, [quote.id, name, note, JSON.stringify(earlier)])
         await emit(ctx, 'quote', quote.id, await getQuote(ctx.tx, quote.id))
-        return true
+        return 'took' as const
       },
     ).catch((err: unknown) => {
-      if (err instanceof NotOpen) return false
+      if (err instanceof NotOpen) return 'gone' as const
+      if (err instanceof TooMany) return 'askMany' as const
       throw err
     })
-    if (!took) return show(req, reply, (await getQuote(db.reads, quote.id)) ?? quote, { asking, wrong: 'gone' }, 409)
+    if (took !== 'took') return show(req, reply, (await getQuote(db.reads, quote.id)) ?? quote, { asking, wrong: took }, took === 'gone' ? 409 : 422)
     onChange?.()
     return reply.redirect(`/q/${req.params.token}#asked`, 303)
   })

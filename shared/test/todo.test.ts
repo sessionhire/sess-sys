@@ -420,6 +420,12 @@ describe('the to-do list', () => {
     const rows = (can: (a: string) => boolean = () => true) => todoRows(phone.view(), today, { me, can }, NOW.getTime()).filter((r) => r.id.startsWith('amend.'))
     expect(rows()).toMatchObject([{ id: 'amend.gala', title: 'Amend the quote for Autumn Gala', line: 'Aoife Byrne asked for changes: “Two more wedges”', href: '#jobs/gala/quote' }])
     expect(rows((a) => a !== 'money')).toEqual([])
+    // Asked again, both are on the line, oldest first (audit of 1 January 2027, finding 31; ADR 0375).
+    quote('v1', 1, {
+      changesAsked: { name: 'Cathal Byrne', at: '2026-10-19T11:00:00Z', note: 'And a 7am get-in', earlier: [{ name: 'Aoife Byrne', at: '2026-10-19T10:00:00Z', note: 'Two more wedges' }] },
+    })
+    await phone.sync()
+    expect(rows()).toMatchObject([{ id: 'amend.gala', line: 'Cathal Byrne asked for changes 2 times: “Two more wedges”, then “And a 7am get-in”' }])
     quote('v2', 2)
     await phone.sync()
     expect(rows()).toEqual([])

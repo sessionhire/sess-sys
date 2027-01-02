@@ -52,10 +52,30 @@ describe("a product's colour", () => {
       { id: 'e', name: 'Shure SM58' },
     ]
     expect(colourTidies(live)).toEqual([
-      { id: 'a', name: 'Pipe & Drape Black', to: 'Pipe & Drape', colour: 'Black', differs: false, bracketed: false },
-      { id: 'b', name: 'black a type truss', to: 'a type truss', colour: 'Black', differs: false, bracketed: false },
-      { id: 'c', name: 'DI box (blue rubber housing)', to: 'DI box (rubber housing)', colour: 'Blue', differs: false, bracketed: true },
-      { id: 'd', name: 'Sennheiser e 609 Silver', to: 'Sennheiser e 609', colour: 'Silver', differs: true, bracketed: false },
+      { id: 'a', name: 'Pipe & Drape Black', to: 'Pipe & Drape', colour: 'Black', differs: false, bracketed: false, named: false },
+      { id: 'b', name: 'black a type truss', to: 'a type truss', colour: 'Black', differs: false, bracketed: false, named: false },
+      { id: 'c', name: 'DI box (blue rubber housing)', to: 'DI box (rubber housing)', colour: 'Blue', differs: false, bracketed: true, named: false },
+      { id: 'd', name: 'Sennheiser e 609 Silver', to: 'Sennheiser e 609', colour: 'Silver', differs: true, bracketed: false, named: false },
+    ])
+  })
+
+  it('leaves a colour word alone inside a name, and does not pick a doubtful one to start with', () => {
+    // Proves (audit of 1 January 2027, finding 27): Clear-Com and ROE Black Pearl were offered, ticked, as "Com …, in clear" and
+    // "ROE Pearl …, in black". A word joined by a hyphen, or inside a name the trade knows, is not a colour at all.
+    for (const name of ['Clear-Com FreeSpeak II base', 'Clear Com RS-701 beltpack', 'ROE Black Pearl BP2V2 panel', 'Green-GO MCX', 'Gold Mount battery 150 Wh', 'Infra-Red emitter', 'Green screen 3 x 3 m']) {
+      expect(colourFromName(name), name).toBeNull()
+      expect(nameWithoutColour(name), name).toBe(name)
+    }
+    expect(colourTidies([{ id: 'a', name: 'Clear-Com FreeSpeak II base' }, { id: 'b', name: 'ROE Black Pearl BP2V2 panel' }])).toEqual([])
+    // The colour after such a name is still found: a black Clear-Com beltpack is black.
+    expect(colourFromName('Clear-Com RS-701 beltpack Black')).toBe('Black')
+    expect(nameWithoutColour('Clear-Com RS-701 beltpack Black')).toBe('Clear-Com RS-701 beltpack')
+    expect(colourFromName('Pipe & Drape - Black')).toBe('Black')
+    // Between two capitalised name words it may be the thing's name: offered, and not picked to start with.
+    expect(colourTidies([{ id: 'c', name: 'Martin Blue Whale' }, { id: 'd', name: 'Truss Black F34' }, { id: 'e', name: 'Black Pipe & Drape' }])).toEqual([
+      { id: 'c', name: 'Martin Blue Whale', to: 'Martin Whale', colour: 'Blue', differs: false, bracketed: false, named: true },
+      { id: 'd', name: 'Truss Black F34', to: 'Truss F34', colour: 'Black', differs: false, bracketed: false, named: false },
+      { id: 'e', name: 'Black Pipe & Drape', to: 'Pipe & Drape', colour: 'Black', differs: false, bracketed: false, named: false },
     ])
   })
 

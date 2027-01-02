@@ -1,6 +1,6 @@
 # ADR 0247: A product's own colour
 
-- **Status:** accepted
+- **Status:** accepted; Colours in names leaves a colour word that is part of a name where it is, and starts a doubtful one unticked, by [ADR 0373](0373-a-colour-word-in-a-name-is-left-in-it.md)
 - **Date:** 7 December 2026
 - **Asked for by:** Colly, who asked on 7 December whether colour could be a product and stock property where the same
   item is held in more than one colour, and chose "each colour its own product" over one product with colours inside it.

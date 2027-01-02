@@ -1156,7 +1156,9 @@ export function describe(command: string, a: Data, look: Look, left?: Data, from
     case QUOTE_CHANGES_ACTION: {
       const q = look('quote', a.id)
       const version = typeof q?.version === 'number' ? `version ${q.version} of ` : ''
-      return `${text(a.name, 'The client')} asked for changes to ${version}the quote for ${job(q?.projectId ?? a.projectId)} on their link`
+      // In their words (ADR 0375), so what was asked is read here whatever they asked after it. Entries from before carry none.
+      const words = typeof a.note === 'string' ? a.note.replace(/\s+/g, ' ').trim() : ''
+      return `${text(a.name, 'The client')} asked for changes to ${version}the quote for ${job(q?.projectId ?? a.projectId)} on their link${words ? `: “${words.length > 300 ? `${words.slice(0, 299)}…` : words}”` : ''}`
     }
     case 'quoting.update':
       return `Set what printed quotes say: ${typeof a.nextNumber === 'number' ? `the next is number ${a.nextNumber}` : 'numbers carry on from the highest'}, with the terms and bank details`

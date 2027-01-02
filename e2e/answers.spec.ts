@@ -105,3 +105,59 @@ test("the office answers a yes and a rate on the job's own rows, and saying no t
   await expect(row('conor').getByRole('button', { name: 'Confirm', exact: true })).toBeVisible()
   await expect(row('conor')).not.toContainText('Said no to')
 })
+
+test('an offer someone else has said yes to asks nothing on its page but No', async ({ browser, request }) => {
+  // Proves (audit of 1 January 2027, finding 29): a rate asked for keeps the offer on the freelancer's page after someone else's yes
+  // has every day. Its card drew Accept and Send rate over days that couldn't be ticked, and the page counted it as an offer to
+  // answer. It says what happened and asks only No; a day that is filled while another is open reads at full contrast.
+  const run = Math.random().toString(36).replace(/[^a-z]/g, '').slice(0, 6).padEnd(6, 'x')
+  const surname = `${run[0]!.toUpperCase()}${run.slice(1)}`
+  const job = `Taken check ${run}`
+  const on = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10)
+  const [day, next] = [on(40), on(41)]
+  const freelancer = (who: string) =>
+    ['person.upsert', { id: `${who}-${run}`, name: `${who} ${surname}`, kind: 'freelancer', email: null, phone: '+353 87 555 0143', skills: ['audio'], dayRateCents: 25000, notes: '' }] as [string, Record<string, unknown>]
+  await push(request, `taken-${run}`, [
+    ['messages.prompt', { on: false }],
+    freelancer('Conor'),
+    freelancer('Niamh'),
+    ['project.create', { id: `job-${run}`, name: job, clientId: null, venueId: null, status: 'confirmed', notes: '' }],
+    ['call.create', { id: `call-${run}`, projectId: `job-${run}`, phaseId: null, project: job, phase: '', venue: '', role: 'Audio tech', start: day, end: next, callTime: '08:00', needed: 1, dayRateCents: 25000, details: '', replyBy: null }],
+    ['offer.send', { id: `conor-o-${run}`, callId: `call-${run}`, personId: `Conor-${run}`, override: false }],
+    ['offer.respond', { id: `conor-o-${run}`, answer: 'counter', counterRateCents: 32000, days: null, note: '' }],
+    ['offer.send', { id: `niamh-o-${run}`, callId: `call-${run}`, personId: `Niamh-${run}`, override: false }],
+    // Niamh takes the first day only: the second is still open to Conor.
+    ['offer.respond', { id: `niamh-o-${run}`, answer: 'accept', days: [day], note: '' }],
+  ])
+  const { changes } = (await (await request.get('/api/sync/pull?after=0')).json()) as { changes: { entity: string; id: string; data: { linkToken: string } }[] }
+  const conor = changes.find((c) => c.entity === 'person' && c.id === `Conor-${run}`)!
+  const phone = await (await browser.newContext({ viewport: phoneSize, javaScriptEnabled: false })).newPage()
+  await phone.goto(`/f/${conor.data.linkToken}`)
+  const card = phone.locator(`#o-conor-o-${run}`)
+  await expect(phone.getByRole('navigation', { name: 'At a glance' })).toContainText('1 offer to answer')
+  const filled = card.locator('fieldset.days label.gone')
+  await expect(filled).toContainText('filled')
+  // The word is read at the page's muted ink, not through a faded label.
+  expect(await filled.evaluate((el) => getComputedStyle(el).opacity)).toBe('1')
+  await expect(card.getByRole('button', { name: 'Send rate' })).toBeVisible()
+
+  // She takes the other day too: nothing of it is open to him.
+  await push(request, `taken-${run}-b`, [['offer.respond', { id: `niamh-o-${run}`, answer: 'accept', days: [day, next], note: '' }]])
+  await phone.goto(`/f/${conor.data.linkToken}`)
+  await expect(card).toContainText('Someone else has said yes to these days first. The rate you asked for is still with the office, who will be in touch if they need you.')
+  await expect(card.getByText('Rate sent to the office')).toBeVisible()
+  await expect(card.getByRole('button', { name: /Accept/ })).toHaveCount(0)
+  await expect(card.getByRole('button', { name: 'Send rate' })).toHaveCount(0)
+  await expect(card.getByRole('checkbox')).toHaveCount(0)
+  await expect(phone.getByRole('navigation', { name: 'At a glance' })).toHaveCount(0)
+  await expect(phone.locator('#offers')).toContainText('Nothing else waiting right now.')
+  if (process.env.TMP_SHOT) await phone.screenshot({ path: `${process.env.TMP_SHOT}/29-taken-phone.png`, fullPage: true })
+
+  // No is still his to say.
+  await card.getByText('Rather come off it?').click()
+  await card.getByRole('button', { name: `Decline ${job}` }).click()
+  await expect(phone.getByRole('status').first()).toContainText("You're off this one.")
+  await expect(phone.locator(`#o-conor-o-${run}`)).toHaveCount(0)
+  // Nothing of this is left waiting in the office's Answers to check, where a later test reads the first few.
+  await push(request, `taken-${run}-c`, [['offer.confirm', { id: `niamh-o-${run}` }]])
+})
