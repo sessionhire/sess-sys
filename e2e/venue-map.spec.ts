@@ -137,3 +137,34 @@ test('a map first opened with no signal says it comes with signal, and comes whe
   await expect(pins(page)).toHaveCount(4)
   await expect(page.locator('.map-missing')).toHaveCount(0)
 })
+
+test("the warehouse's map is there to see, and Find it on the map says what it found", async ({ browser }) => {
+  // Proves: Admin › Company › Warehouse draws its map at a height, as a venue's (it had none outside Jobs, so a find looked like nothing
+  // happened); one place found is named and its pin brought into view, from a press with the map still under the tabs; found again once saved, it says the pin is already there; nothing found says so.
+  const at = { lat: 53.1822502, lng: -6.115003 }
+  const page = await office(browser, (url) =>
+    url.searchParams.get('address')!.startsWith('IDA Business Park')
+      ? { status: 200, body: { found: [{ ...at, label: 'IDA Business Park, Southern Cross Road, Ballywaltrim' }], searched: 'IDA Business Park, Bray' } }
+      : { status: 200, body: { found: [] } }
+  )
+  await page.goto('/#admin/company/warehouse')
+  const card = page.getByRole('region', { name: 'Warehouse', exact: true })
+  const map = card.getByRole('region', { name: /^Map for placing the warehouse/ })
+  await expect.poll(async () => (await map.boundingBox())?.height ?? 0).toBeGreaterThan(200)
+
+  await card.getByLabel('Address').fill('IDA Business Park, Bray, Co.Wicklow')
+  await card.getByRole('button', { name: 'Find it on the map' }).click()
+  await expect(card.getByText('Found: IDA Business Park, Southern Cross Road, Ballywaltrim. Check the pin, then save.')).toBeVisible()
+  await expect(map.locator('.map-pin.here')).toBeInViewport()
+  await expect(card).toContainText('Now at 53.18225, -6.11500.')
+
+  await card.getByRole('button', { name: 'Save the warehouse' }).click()
+  await expect(card.getByRole('button', { name: 'Save the warehouse' })).toBeDisabled()
+  await card.getByRole('button', { name: 'Find it on the map' }).click()
+  await expect(card.getByText('The pin is already there.')).toBeVisible()
+
+  await card.getByLabel('Address').fill('Nowhere at all')
+  await card.getByRole('button', { name: 'Find it on the map' }).click()
+  await expect(card.getByText('Nothing found for that address.')).toBeVisible()
+  await expect(card.getByText(/^Found:/)).toHaveCount(0)
+})

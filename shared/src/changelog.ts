@@ -28,12 +28,26 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
-    version: '1.439.19',
+    version: '1.439.21',
     date: '2027-01-02',
     title: 'A long quote has more of a laptop’s screen for its lines',
     what: "On a computer or a tablet, what stays at the top of a long quote as you go down it took two fifths of a small laptop's screen. Now only one row stays: Edit and Client, Add kit, Add crew and the dots for more to add, with what the quote comes to before VAT and whether it's saved at the end of the row. The total with VAT, the margin and the amber notes, such as “2 lines with no price”, are where they were at the top of the quote, and go up with the page; each line still says in amber what it needs. On the Client side the row has who the quote goes to and the button that sends it. On a small laptop the More button is just its dots. Nothing changes on a phone.",
     prs: [748],
     adrs: [389],
+  },
+  {
+    version: '1.439.20',
+    date: '2027-01-02',
+    title: 'The tools that build Session Hire are brought up to date',
+    what: "On Colly's go, the last of the small findings from the audit of 1 January. The tools that build and test Session Hire are moved up to their newest small releases, and the checks that run on every change are given leave to read the code and nothing more. Nothing changes in how the app looks or works.",
+    prs: [749],
+  },
+  {
+    version: '1.439.19',
+    date: '2027-01-02',
+    title: "The warehouse's map shows again, and Find it on the map says what it found",
+    what: "On Admin › Company › Warehouse the map was there but had no height, so “Find it on the map” found the address, moved the pin, and nothing could be seen to happen. The map now shows, as it does on a venue's page. The button also brings the map into view, names the place it found, and says so when the pin is already there. The map of where a tracked item is, on its page in Stock, had the same fault and shows again too. “Use it” no longer sits hard against the box above it.",
+    prs: [747],
   },
   {
     version: '1.439.18',

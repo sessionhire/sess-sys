@@ -1,7 +1,8 @@
 import { pinFromText, WAREHOUSE_ADDRESS_LENGTH, type Pin, type PlacesFound, type TrackersView } from '@sh/shared'
-import { useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Refusal, useAct } from './act.tsx'
 import { useBoxes } from './boxes.ts'
+import { glideTo } from './glide.ts'
 import { Heading } from './Icon.tsx'
 import { LazyMap, pinText } from './jobs/VenueMaps.tsx'
 import { ask } from './server.ts'
@@ -46,6 +47,7 @@ function WarehouseForm({ trackers }: { trackers: TrackersView }) {
   const look = async () => {
     setLooking(true)
     setProblem('')
+    setFound(undefined)
     try {
       const answer = await ask<PlacesFound>(`/api/places?${new URLSearchParams({ address: address.trim() })}`)
       setFound(answer)
@@ -56,6 +58,11 @@ function WarehouseForm({ trackers }: { trackers: TrackersView }) {
       setLooking(false)
     }
   }
+  // On a phone the map can be under the tabs as the button is pressed: what was found is brought into view with it.
+  const map = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (found?.found.length && map.current) glideTo(map.current, { block: 'nearest' })
+  }, [found])
   const usePasted = (e: FormEvent) => {
     e.preventDefault()
     const p = pinFromText(pasted)
@@ -84,6 +91,11 @@ function WarehouseForm({ trackers }: { trackers: TrackersView }) {
       {looking && <p className="hint" aria-live="polite">{late ? 'Looking for the address…' : ' '}</p>}
       {problem && <p className="alert">{problem}</p>}
       {found && found.found.length === 0 && <p className="hint">Nothing found for that address. Tap the map where the warehouse is, or paste a link to it.</p>}
+      {found?.found.length === 1 && (
+        <p className="hint" role="status">
+          Found: {found.found[0]!.label}. {samePin(draft, saved.home) ? 'The pin is already there.' : 'Check the pin, then save.'}
+        </p>
+      )}
       {found && found.found.length > 1 && (
         <fieldset className="choices">
           <legend>Found for “{found.searched}”</legend>
@@ -95,7 +107,9 @@ function WarehouseForm({ trackers }: { trackers: TrackersView }) {
           ))}
         </fieldset>
       )}
-      <LazyMap marks={[]} placing={draft} onPlace={setDraft} label="Map for placing the warehouse: tap where it is" />
+      <div ref={map}>
+        <LazyMap marks={[]} placing={draft} onPlace={setDraft} label="Map for placing the warehouse: tap where it is" />
+      </div>
       <p className="hint">{draft ? `Tap the map or drag the pin to move it. Now at ${pinText(draft)}.` : 'Not on the map yet: find the address, tap the map where it is, or paste a link.'}</p>
       <form className="paste-pin" onSubmit={usePasted} aria-label="Paste a map link">
         <label className="field">
