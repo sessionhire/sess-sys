@@ -321,8 +321,8 @@ function pullOut(d: PageData, action: string) {
  * folded away as "Can't make it" is, never a tap beside Accept. Any note
  * typed above goes with it.
  */
-function decline(call: CrewCall) {
-  return `<details class="decline"><summary>Can't do this one?</summary>
+function decline(call: CrewCall, ask = "Can't do this one?") {
+  return `<details class="decline"><summary>${ask}</summary>
         <p class="small">Once declined, it's off your page: only the office can offer it to you again.</p>
         <button class="no" name="answer" value="decline">Decline ${h(call.project)}</button>
       </details>`
@@ -357,6 +357,19 @@ function facts(call: CrewCall, offer: Offer, staff: boolean, today: string, sinc
   ${call.details ? `<p class="details">${h(call.details).replace(/\n/g, '<br>')}</p>` : ''}`
 }
 
+/**
+ * An offer still theirs with no day of it left open to them (audit of 1 January 2027, finding 29): someone else said yes to
+ * every day first. One at the rate offered ends for them then; one they asked a different rate for waits for the office
+ * (ADR 0152), so it stays on their page. There is nothing in it to answer but No, so it isn't counted as waiting on them.
+ */
+export const isTaken = (j: Pick<PageData['jobs'][number], 'offer' | 'openDays'>) => (j.offer.status === 'offered' || j.offer.status === 'countered') && j.openDays.length === 0
+
+/** What the card of such an offer says in place of its answers. */
+const takenWords = (offer: Offer, staff: boolean, days: number) =>
+  `Someone else has said yes to ${days === 1 ? 'this day' : 'these days'} first. ${
+    offer.status === 'countered' && !staff ? 'The rate you asked for is still with the office, who will be in touch if they need you.' : 'The office will be in touch if that changes.'
+  }`
+
 function offerCard(d: PageData, job: PageData['jobs'][number]) {
   const { offer, call, openDays, busy } = job
   const days = eachDay(call.start, call.end)
@@ -375,6 +388,15 @@ function offerCard(d: PageData, job: PageData['jobs'][number]) {
   const mine = d.flash?.offer === offer.id && !d.flash.section ? d.flash : undefined
   // What changed since they said yes, while it's news (UX sweep, 6 November 2026, move 6).
   const since = d.since?.get(offer.id)
+  // No day of it is open to them: the card says so and asks nothing, with No still there. Accept and Send rate could only be refused.
+  if (isTaken(job))
+    return `<article class="offer ${offer.status} taken${job.hold ? ' hold' : ''}" id="o-${h(offer.id)}">
+    ${mine ? flash(mine) : ''}
+    <header><h3>${title}</h3>${standing(job)}</header>
+    <p class="news">${h(takenWords(offer, staff, days.length))}</p>
+    ${facts(call, offer, staff, d.today, since)}
+    <form method="post" action="${action}">${decline(call, 'Rather come off it?')}</form>
+  </article>`
   const rateError = mine?.field === 'rate' && canAnswer && !staff ? `rate-error-${h(offer.id)}` : undefined
   const daysError = mine?.field === 'days' && canAnswer && days.length > 1 ? `days-error-${h(offer.id)}` : undefined
   // Someone who said yes gives the place back with "Can't make it", not Decline.
@@ -1184,7 +1206,10 @@ function reportsBlock(base: string, news: PageData['reportNews'] = {}): string {
 
 export function renderPage(d: PageData): string {
   const current = d.jobs.filter((j) => j.call.end >= d.today && j.call.status === 'open')
-  const waiting = current.filter((j) => j.offer.status === 'offered' || j.offer.status === 'countered')
+  const asked = current.filter((j) => j.offer.status === 'offered' || j.offer.status === 'countered')
+  // Those with an answer to give, which is what the page counts, and those someone else has taken, drawn under them (finding 29).
+  const waiting = asked.filter((j) => !isTaken(j))
+  const taken = asked.filter(isTaken)
   const booked = current.filter((j) => j.offer.status === 'accepted' || j.offer.status === 'confirmed')
   // Bookings that ended on the office's side, said in their place while that's news, as a change to one is: a week, or until the call.
   const ending: Ending[] = d.jobs.flatMap((j) => {
@@ -1206,13 +1231,13 @@ export function renderPage(d: PageData): string {
   const endingIds = new Set([...ending, ...endedWaiting].map((j) => j.offer.id))
   // Jobs they held that are over, apart from offers that ended another way: declined, withdrawn, filled, can't make it, or never answered. Latest first, all of them.
   const past = d.jobs.filter((j) => !booked.includes(j) && HOLDING.includes(j.offer.status)).reverse()
-  const turned = d.jobs.filter((j) => !waiting.includes(j) && !booked.includes(j) && !endingIds.has(j.offer.id) && !HOLDING.includes(j.offer.status)).reverse()
+  const turned = d.jobs.filter((j) => !asked.includes(j) && !booked.includes(j) && !endingIds.has(j.offer.id) && !HOLDING.includes(j.offer.status)).reverse()
   const first = firstName(d.person)
   // A message about an offer sits in that offer's card, one about their details in that section, one about running late in today's card; any other at the top.
   const inCard =
     d.flash?.section === 'late'
       ? (d.onTheDay ?? []).some((t) => t.offer.id === d.flash?.offer)
-      : [...waiting, ...booked, ...ending, ...endedWaiting].some((j) => j.offer.id === d.flash?.offer) || d.flash?.section === 'details' || d.flash?.section === 'documents' || d.flash?.section === 'away' || d.flash?.section === 'calendar' || d.flash?.section === 'payment'
+      : [...asked, ...booked, ...ending, ...endedWaiting].some((j) => j.offer.id === d.flash?.offer) || d.flash?.section === 'details' || d.flash?.section === 'documents' || d.flash?.section === 'away' || d.flash?.section === 'calendar' || d.flash?.section === 'payment'
 
   return `<!doctype html>
 <html lang="en-IE">
@@ -1242,8 +1267,9 @@ ${d.demo ? `<p class="demo-bar" role="note"><span>Seeing it as <b>a freelancer</
     <h2${taps('ringout')}>Offers waiting on you</h2>
     ${waiting.length ? `${endedNote(endedWaiting)}${offers(d, waiting)}` : ''}
     ${waiting.some((j) => d.invites?.offers.has(j.offer.id)) ? invitesNote(d) : ''}
+    ${taken.map((j) => offerCard(d, j)).join('')}
     ${endedOffers(d, endedWaiting)}
-    ${waiting.length ? '' : `<p class="empty">Nothing ${endedWaiting.length ? 'else ' : ''}waiting right now.</p>`}
+    ${waiting.length ? '' : `<p class="empty">Nothing ${endedWaiting.length || taken.length ? 'else ' : ''}waiting right now.</p>`}
   </section>
 
   ${sinceYes(d, booked, ending)}
@@ -1410,7 +1436,7 @@ h2{font-size:${sized(dsText.touch.caption.size)};text-transform:uppercase;letter
 section{display:grid;gap:12px}
 [data-egg-taps],[data-egg-hold]{touch-action:manipulation;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 .offer{background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--line);border-radius:12px;padding:16px;display:grid;gap:12px}
-.offer.offered{border-left-color:var(--accent)}.offer.confirmed{border-left-color:var(--ink)}.offer.accepted,.offer.countered{border-left-color:var(--warn)}
+.offer.offered{border-left-color:var(--accent)}.offer.confirmed{border-left-color:var(--ink)}.offer.accepted,.offer.countered{border-left-color:var(--warn)}.offer.taken{border-left-color:var(--line)}
 .office{margin:0;font-size:${sized(dsText.touch.body.size)};color:var(--muted)}.office a{font-weight:600;white-space:nowrap}
 .pull-out summary,.decline summary{color:var(--bad)}.decline[open]{display:grid;gap:8px}.pull-out[open]{display:grid;gap:8px}.tag.pulled-out{background:var(--bad-soft);color:var(--bad)}
 .buttons.one{grid-template-columns:1fr}
@@ -1423,7 +1449,7 @@ h3{margin:0;font-size:${sized(dsText.touch.title.size)}}h3 span{font-weight:500;
 form{display:grid;gap:12px;margin:0}
 fieldset.days{border:0;padding:0;margin:0;display:flex;flex-wrap:wrap;gap:8px}fieldset.days legend{font-size:${sized(dsText.touch.caption.size)};color:var(--muted);margin-bottom:4px}
 fieldset.days label{display:flex;gap:8px;align-items:center;min-height:${CONTROL};padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
-fieldset.days label.gone{opacity:.55}fieldset.days label{flex-wrap:wrap}fieldset.days .day{white-space:nowrap}fieldset.days small{flex-basis:100%;padding-left:28px;color:var(--muted)}fieldset.days input{width:20px;height:20px;accent-color:var(--accent)}
+fieldset.days label.gone .day{color:var(--muted)}fieldset.days label.gone{border-style:dashed}fieldset.days label{flex-wrap:wrap}fieldset.days .day{white-space:nowrap}fieldset.days small{flex-basis:100%;padding-left:28px;color:var(--muted)}fieldset.days input{width:20px;height:20px;accent-color:var(--accent)}
 .buttons{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 button{font:600 ${sized(dsText.touch.control.size)}/${dsText.touch.control.leading} ${FONT_STACK};padding:${CONTROL_PAD};border-radius:8px;border:1px solid var(--field-line);background:var(--panel);color:var(--ink);cursor:pointer;min-height:${CONTROL}}
 .on-enter{position:absolute;width:1px;height:1px;min-height:0;margin:-1px;padding:0;border:0;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap}
