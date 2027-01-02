@@ -383,6 +383,8 @@ function AttachmentLine({ owner, doc, onChange, of, job, by }: { owner: Owner; d
   const mayLay = useAccess().can('jobs')
   // Kept until something in the app changes, so a letter typed in the form doesn't draw it all again.
   const layout = useMemo(() => (plan && job ? jobLayoutIn(view, job, doc.id, mayLay) : undefined), [plan, job, view, doc.id, mayLay])
+  // Opened from a job by someone who lays jobs out, its page is where that's done.
+  const laysOut = !!layout && mayLay && !!doc.file
   const arrayCalc = isArrayCalc(doc.file?.type)
   const sees = by ? 'Crew see a newer one' : owner.owner !== 'client' ? (doc.crew ? 'Crew see it' : 'Office only') : undefined
   // Each document is a card of its own (Colly, 27 December 2026): its picture, what it is and who sees it across the top, what's
@@ -420,11 +422,13 @@ function AttachmentLine({ owner, doc, onChange, of, job, by }: { owner: Owner; d
           ]}
         />
       )}
+      {/* From a job this is where it's laid out, which "See in 3D" didn't say: the words promised a look (audit of 1 January 2027). */}
+      {laysOut && layout!.items.length === 0 && <p className="hint">Nothing of {job!.name} is laid out in it yet.</p>}
       {layout && layout.items.length > 0 && (
         <Fold label={LAID(layout.items)}>
           <div className="venue-marks">
             <LayoutList items={layout.items} marks={marks} />
-            <p className="hint">See it in 3D for where each goes{mayLay ? ', and to add or change them' : ''}.</p>
+            <p className="hint">{mayLay ? 'Lay it out in 3D to see where each goes, and to add or change them.' : 'See it in 3D for where each goes.'}</p>
           </div>
         </Fold>
       )}
@@ -432,7 +436,7 @@ function AttachmentLine({ owner, doc, onChange, of, job, by }: { owner: Owner; d
       {marks.length > 0 && (
         <Fold label={`Marked on it: ${marksInWords(marks)}`}>
           <div className="venue-marks">
-            <MarkList marks={marks} />
+            <MarkList marks={marks} forCrew={lookOnly} />
             <p className="hint">{LOADS_AS_TYPED} See it in 3D for where each is{onChange ? ', and to add or change them' : ''}.</p>
           </div>
         </Fold>
@@ -442,8 +446,8 @@ function AttachmentLine({ owner, doc, onChange, of, job, by }: { owner: Owner; d
         {/* A plan has a page of its own (design review, 27 December 2026, step 4): the building, what's marked on it and how it
             looks were a page's worth, opened between two lines of a list. */}
         {doc.file && plan && (
-          <a className="button" href={planHref(owner.id, doc.id, job?.id)} aria-label={`See ${what}`}>
-            See in 3D
+          <a className="button" href={planHref(owner.id, doc.id, job?.id)} aria-label={`See ${what}${laysOut ? `, and lay ${job!.name} out in it` : ''}`}>
+            {laysOut ? 'Lay it out in 3D' : 'See in 3D'}
           </a>
         )}
         {/* Only d&b's app opens one (ADR 0342), so it's handed to the phone, or saved on a desk. */}

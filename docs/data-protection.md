@@ -71,7 +71,7 @@ accepts that the United Kingdom protects details as the EU does.
 
 | They ask to | What to do |
 | --- | --- |
-| See what we have, or have a copy | Crew download theirs from their own page: "Download everything we hold on you". The file ends with what isn't in it, which the office gives on request: passport and payment details in full, emails, notes on jobs, changes one by one. For anyone else, look in the app and in the mailbox. |
+| See what we have, or have a copy | Crew see theirs from their own page: "See everything we hold on you" opens it as a page in words, with the same as a file to download beside it. Both end with what isn't in them, which the office gives on request: passport and payment details in full, emails, notes on jobs, changes one by one. For anyone else, look in the app and in the mailbox. |
 | Correct it | Crew change their own contact details on their page; the office changes the rest. |
 | Delete it | Archive them, then Erase details ([ADR 0027](adr/0027-erasing-a-person-on-request.md)): it says what the law makes us keep, and until when. |
 | Stop something | On their page: offers on WhatsApp, and sharing their calendar. Where a game ends: its leaderboard. On You: the leaderboard. Anything else, the office. |

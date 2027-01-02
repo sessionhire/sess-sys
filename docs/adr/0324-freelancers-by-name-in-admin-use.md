@@ -1,6 +1,6 @@
 # ADR 0324: Freelancers by name in Admin › Use
 
-- **Status:** accepted
+- **Status:** accepted; the link pages have their names, and what a 3D page fetches for itself isn't counted as a page, by [ADR 0384](0384-a-3d-plans-page-in-cards-and-a-freelancers-data-in-words.md)
 - **Date:** 25 December 2026
 - **Asked for by:** Colly, 25 December 2026: "I can't see the names of freelancers in the stats section. Is that by
   design? I'd like to be able to see them".

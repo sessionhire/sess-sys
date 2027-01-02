@@ -1,6 +1,19 @@
-import { plural, readStockChanges, stillOutReason, stockChangesPlan, type StockChange, type StockChangeKind, type View } from '@sh/shared'
+import {
+  namesInWords,
+  plural,
+  readStockChanges,
+  stillOutReason,
+  STOCK_CHANGE_COLUMNS,
+  STOCK_CHANGE_WORDS,
+  STOCK_CHANGES_EMPTY,
+  stockChangesPlan,
+  type StockChange,
+  type StockChangeKind,
+  type View,
+} from '@sh/shared'
 import { useMemo, useState, type ChangeEvent } from 'react'
 import { Confirm, Refusal, useAct } from './act.tsx'
+import { keepText } from './files.ts'
 import { client } from './sync.ts'
 import { Part } from './ValuesFromListCard.tsx'
 
@@ -39,6 +52,8 @@ const make = (c: StockChange) => {
 
 export function StockChangesCard({ view }: { view: View }) {
   const [sheet, setSheet] = useState<{ name: string; text: string }>()
+  // Rows pasted in place of a file, as the card beside this one takes them (audit of 1 January 2027).
+  const [pasted, setPasted] = useState('')
   const [problem, setProblem] = useState('')
   const [asking, setAsking] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -70,6 +85,7 @@ export function StockChangesCard({ view }: { view: View }) {
     setProblem('')
     setAsking(false)
     setSent(new Set())
+    setPasted('')
     try {
       setSheet({ name: file.name, text: await file.text() })
     } catch {
@@ -106,10 +122,38 @@ export function StockChangesCard({ view }: { view: View }) {
         counted. Every change shows below before anything is made. A product is matched by its number and its name together, so a row that no longer fits is
         left alone.
       </p>
+      {/* What the sheet has to look like, said before one is chosen: it was only said once a sheet was refused. */}
+      <p className="hint">
+        Its columns are called {namesInWords(STOCK_CHANGE_COLUMNS.slice(0, 3))}, then {namesInWords(STOCK_CHANGE_COLUMNS.slice(3))}. Change says one of{' '}
+        {STOCK_CHANGE_WORDS.slice(0, -1).join(', ')} or {STOCK_CHANGE_WORDS.at(-1)}. For Combine into, Into number and Into are the product it becomes part of;
+        for Department, Into is the department.
+      </p>
+      <div className="actions">
+        <button type="button" className="link" onClick={() => void run(() => keepText('stock-changes.csv', STOCK_CHANGES_EMPTY))}>
+          Download an empty sheet
+        </button>
+      </div>
       <label className="field">
         Sheet of changes <input type="file" accept=".csv,text/csv,text/plain" onChange={(e) => void choose(e)} disabled={saving} />
       </label>
-      {sheet && <p className="hint">Read from {sheet.name}.</p>}
+      <label className="field">
+        Or paste its rows, with the column names first
+        <textarea
+          rows={4}
+          value={pasted}
+          onChange={(e) => {
+            const text = e.target.value
+            setPasted(text)
+            setProblem('')
+            setAsking(false)
+            setSent(new Set())
+            setSheet(text.trim() ? { name: '', text } : undefined)
+          }}
+          placeholder={`${STOCK_CHANGE_COLUMNS.join(', ')}\n0012, Par can 64, Take out`}
+          disabled={saving}
+        />
+      </label>
+      {sheet?.name && <p className="hint">Read from {sheet.name}.</p>}
       {(problem || read?.problem) && (
         <p className="alert" role="alert">
           {problem || read?.problem}
@@ -182,6 +226,7 @@ export function StockChangesCard({ view }: { view: View }) {
 
               onClick={() => {
                 setSheet(undefined)
+                setPasted('')
                 setSent(new Set())
               }}
               disabled={saving}

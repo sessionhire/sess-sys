@@ -1,6 +1,6 @@
 # ADR 0340: Stock changes from a list
 
-- **Status:** accepted
+- **Status:** accepted; the card says its columns and the five words for Change at rest, gives an empty sheet and takes pasted rows, by [ADR 0384](0384-a-3d-plans-page-in-cards-and-a-freelancers-data-in-words.md)
 - **Date:** 28 December 2026
 - **Asked for by:** Colly, 28 December 2026, before the first stock take: shown a page of suggested changes to the stock
   list (products typed in twice, entries that were never stock, what gets a label each and what is counted), "Go with

@@ -1,4 +1,4 @@
-import { fileSize, LAYOUT_KINDS, LAYOUT_WORDS, layoutFacts, LOADS_AS_TYPED, LOGO_SVG, markFacts, VENUE_MARK_KINDS, VENUE_MARK_WORDS, type LayoutItem, type SheetDocument, SIGHT_IS_TO_LOOK_AT, type VenueMark, VENUE_SIGHT_KINDS, VENUE_SIGHT_WORDS, type VenueSight } from '@sh/shared'
+import { fileSize, LAYOUT_KINDS, LAYOUT_WORDS, layoutFacts, LOADS_AS_TYPED, LOGO_SVG, markFacts, noteForCrew, VENUE_MARK_KINDS, VENUE_MARK_WORDS, type LayoutItem, type SheetDocument, SIGHT_IS_TO_LOOK_AT, type VenueMark, VENUE_SIGHT_KINDS, VENUE_SIGHT_WORDS, type VenueSight } from '@sh/shared'
 import { pagePolicy } from '../http.ts'
 import { IN_APP_SCRIPT } from './in-app.ts'
 import { CSS, h, keepLine, STATUS_BAR, TEXT_SIZE_META, TEXT_SIZE_SCRIPT } from './page.ts'
@@ -101,7 +101,7 @@ ${STATUS_BAR}
     <div class="call"><h3>${VENUE_MARK_WORDS[kind].heading}</h3>${kind === 'rigging' ? `<p class="check"><b>${LOADS_AS_TYPED}</b></p>` : ''}<ul>${these
       .map((m) => {
         const facts = markFacts(m).join(' · ')
-        return `<li><b>${h(m.name)}</b>${facts ? `<br>${h(capital(facts))}` : ''}${m.note ? `<br><small>${lines(m.note)}</small>` : ''}</li>`
+        return `<li><b>${h(m.name)}</b>${facts ? `<br>${h(capital(facts))}` : ''}${noteForCrew(m.note) ? `<br><small>${lines(noteForCrew(m.note))}</small>` : ''}</li>`
       })
       .join('')}</ul></div>`
     }).join('')}

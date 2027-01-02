@@ -197,6 +197,7 @@ export function VenueLayout({
   tapped,
   under,
   onDraft,
+  hidden = false,
 }: {
   layout: JobLayout
   planId: string
@@ -206,6 +207,8 @@ export function VenueLayout({
   /** The height of what's under something standing there: the floor, a stage in the plan, or a deck of this job's. */
   under: (at: OnFloor, size: { w: number; h: number }, turn: number, but: string | undefined) => number
   onDraft: (draft: LayoutDraft | undefined) => void
+  /** Out of sight while something else is being placed on the plan, with what's typed in it kept. */
+  hidden?: boolean
 }) {
   // Each time the form opens it's a new one, so nothing typed for one thing is left in the next.
   const [form, setForm] = useState<{ n: number; kind: LayoutKind; item?: LayoutItemView; screen?: OfferedScreen; offered?: OfferedArray; like?: Boxes }>()
@@ -230,8 +233,8 @@ export function VenueLayout({
     }).finally(() => setCopying(false))
   }
   return (
-    <div className="venue-marks venue-layout">
-      <h3>This job in the room</h3>
+    <section className="card venue-marks venue-layout" aria-label="This job in the room" hidden={hidden}>
+      <h2>This job in the room</h2>
       {form && (
         <LayoutForm
           key={form.n}
@@ -317,7 +320,7 @@ export function VenueLayout({
         )}
         <LayoutList items={[...items].sort(byLayoutKind)} marks={marks} onChange={mayLay && !form ? (i) => open(i.kind, { item: i }) : undefined} />
       </div>
-    </div>
+    </section>
   )
 }
 
@@ -412,6 +415,8 @@ function LayoutForm({
   onDone: (saved?: string, another?: Boxes) => void
 }) {
   const words = LAYOUT_WORDS[kind]
+  // The same words as a mark's form beside it ends on: "Save rigging point" there, "Save screen" here (audit of 1 January 2027).
+  const saveWords = kind === 'other' ? 'Save it' : `Save ${words.one}`
   const [start] = useState<Boxes>(() => {
     const [w, h, d] = words.size
     const p = screen?.place
@@ -574,7 +579,7 @@ function LayoutForm({
       reshape(found.array)
     }
     setWorked({
-      said: [...anglesSaid(found, f.hung), same ? 'That is how it is set already.' : `Set here, and not saved until you press ${item ? 'Save changes' : 'Put it in'}.`],
+      said: [...anglesSaid(found, f.hung), same ? 'That is how it is set already.' : `Set here, and not saved until you press ${item ? 'Save changes' : saveWords}.`],
       ...(same ? {} : { was: array }),
     })
   }
@@ -942,11 +947,11 @@ function LayoutForm({
       <Refusal error={error} className="wide" />
       <div className="wide actions">
         <button type="submit" className="primary" disabled={busy} aria-busy={busy}>
-          {item ? 'Save changes' : 'Put it in'}
+          {item ? 'Save changes' : saveWords}
         </button>
         {!item && !screen && (
           <button type="button" disabled={busy} onClick={() => void save(true)}>
-            Put it in and add another
+            Save and add another
           </button>
         )}
         <button type="button" className="link quiet" onClick={() => onDone()}>

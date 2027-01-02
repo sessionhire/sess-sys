@@ -30,6 +30,7 @@ import { Refused } from '../kernel.ts'
 import { getOwnCalendar, type OwnCalendars } from './own-calendars.ts'
 import { leaveAheadFor } from '../leave/store.ts'
 import { ownData } from '../privacy/own-data.ts'
+import { renderOwnData } from '../privacy/own-data-page.ts'
 import { getPurchase, openPurchases, purchasesFor } from '../purchases/store.ts'
 import { renderPurchases } from './purchase-page.ts'
 import { renderBroken, type BrokenPage } from './broken-page.ts'
@@ -1119,11 +1120,23 @@ export function registerCrewLinks(app: FastifyInstance, db: Db, onChange: () => 
     return sendFeed(req, reply, token.length >= 16 ? await feeds.byLink(token) : undefined)
   })
 
-  /** Everything kept with this person's name to it (ADR 0308), as the "Download everything we hold on you" on their page says. */
+  /** Everything kept with this person's name to it (ADR 0308), as a file: "Download it as a file" on the page below. */
   app.get('/f/:token/data.json', async (req: Req, reply) => {
     noStore(reply)
     const person = await personByToken(db, req.params.token)
     if (!person) return reply.code(404).send({ error: 'Not found' })
     return reply.header('content-disposition', 'attachment; filename="session-hire-my-data.json"').send(await ownData(db.reads, person, paymentKeys))
+  })
+
+  /**
+   * The same in words, on a page (audit of 1 January 2027): what "See everything we hold on you" opens, with the file beside
+   * it. Drawn from the file as it would be sent, so the page never says more or less than it.
+   */
+  app.get('/f/:token/data', async (req: Req, reply) => {
+    noStore(reply)
+    const person = await personByToken(db, req.params.token)
+    if (!person) return gone(reply)
+    const file = JSON.parse(JSON.stringify(await ownData(db.reads, person, paymentKeys))) as Record<string, unknown>
+    return reply.type('text/html').send(renderOwnData({ base: base(req, person.linkToken), office: await officeFor(db), file, you: person.id }))
   })
 }

@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { firstName, GRADE_LABELS, GRADES_NEEDED, gradeNeededWords, namesInWords, nearRole, roleFit, withSkill, type CrewView, type Grade, type PersonView, type RoleFit } from '@sh/shared'
+import { firstName, GRADE_LABELS, GRADES_NEEDED, gradeNeededWords, namesInWords, nearRoleBy, roleFit, withSkill, type CrewView, type Grade, type PersonView, type RoleFit } from '@sh/shared'
 import { dayOf } from '../format.ts'
 import { useAccess } from '../role.ts'
 import { useToday } from '../view.ts'
@@ -75,6 +75,8 @@ interface Row {
   last: string | null
   /** Not theirs as a skill, but near it: why, in a few words (audit of 22 December 2026, finding 30). */
   near?: string
+  /** How many of the role's words their nearest skill shares: the most first. */
+  shares?: number
 }
 
 /**
@@ -136,10 +138,11 @@ export function SuggestedCrew({
       : people
           .filter((p) => isFree(p) && !blocked(p) && !rows.some((r) => r.p.id === p.id))
           .flatMap((p) => {
-            const why = nearRole(p, role, department)
-            return why ? [{ p, fit: { does: false, grade: null, meets: false }, ...jobsAs(crew, p.id, role, today), near: why }] : []
+            const by = nearRoleBy(p, role, department)
+            return by ? [{ p, fit: { does: false, grade: null, meets: false }, ...jobsAs(crew, p.id, role, today), near: by.why, shares: by.shares }] : []
           })
-          .sort((a, b) => Number(b.near!.startsWith('has')) - Number(a.near!.startsWith('has')) || a.p.name.localeCompare(b.p.name))
+          // The nearest first: whoever's skill shares most of the role's name, so "Audio tech" stands above plain "Audio" for an "Audio tech No.2".
+          .sort((a, b) => b.shares! - a.shares! || Number(b.near!.startsWith('has')) - Number(a.near!.startsWith('has')) || a.p.name.localeCompare(b.p.name))
   if (rows.length === 0 && near.length === 0) {
     // Only said where it can be acted on: the page that adds people to a skill is the office's.
     if (!reads || !role.trim() || people.length === 0) return null

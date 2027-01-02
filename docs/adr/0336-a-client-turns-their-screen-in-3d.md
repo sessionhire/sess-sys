@@ -1,6 +1,6 @@
 # ADR 0336: A client turns their screen in 3D, and stands it in their own room
 
-- **Status:** accepted
+- **Status:** accepted; what the client can turn is said on the sheet before the picture is put on, and on the quote's Edit side after, by [ADR 0384](0384-a-3d-plans-page-in-cards-and-a-freelancers-data-in-words.md)
 - **Date:** 27 December 2026
 - **Asked for by:** Colly, on step 6 of the review of the 3D work: "Do all recommendations to the full extent."
 - **Changes:** [ADR 0326](0326-a-quotes-led-screen-in-the-venue.md), decision 4, which said a client's link shows nothing of the plan.

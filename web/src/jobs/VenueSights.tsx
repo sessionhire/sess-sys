@@ -64,6 +64,7 @@ export function VenueSights({
   onScan,
   onPin,
   within,
+  hidden = false,
 }: {
   planId: string
   settings: PlanSettings
@@ -75,6 +76,8 @@ export function VenueSights({
   onPin: (pin: SightPin | undefined) => void
   /** Where a photo's own screen goes. */
   within: RefObject<HTMLElement | null>
+  /** Out of sight while something else is being placed on the plan. */
+  hidden?: boolean
 }) {
   const [form, setForm] = useState<{ n: number; kind: VenueSightKind; sight?: VenueSightView }>()
   const [on, setOn] = useState<string>()
@@ -143,8 +146,8 @@ export function VenueSights({
   const editing = form?.sight && sights.find((s) => s.id === form.sight!.id)
   if (!sights.length && !mayAdd) return null
   return (
-    <section className="venue-marks venue-sights" aria-label="What it looks like">
-      <h3>What it looks like</h3>
+    <section className="card venue-marks venue-sights" aria-label="What it looks like" hidden={hidden}>
+      <h2>What it looks like</h2>
       {form && (
         <SightForm key={form.n} planId={planId} settings={settings} kind={form.kind} sight={editing ?? form.sight} name={nextSightName(form.kind, sights)} tapped={tapped} onScan={onScan} onPin={onPin} onDone={close} />
       )}
@@ -161,7 +164,7 @@ export function VenueSights({
               Add a 360 photo
             </button>
             <button type="button" onClick={() => open('scan')}>
-              Add how it looks
+              Add a scan of how it looks
             </button>
           </div>
         )}
@@ -386,9 +389,9 @@ function SightForm({
     </label>
   )
   return (
-    <form className="grid-form venue-mark-form" aria-label={sight ? `Change ${sight.name}` : scan ? 'Add how it looks' : 'Add a 360 photo'} onSubmit={submit}>
+    <form className="grid-form venue-mark-form" aria-label={sight ? `Change ${sight.name}` : scan ? 'Add a scan of how it looks' : 'Add a 360 photo'} onSubmit={submit}>
       <p className="wide venue-mark-ask">
-        <b>{sight ? `Change ${sight.name}` : scan ? 'Add how it looks' : 'Add a 360 photo'}.</b>{' '}
+        <b>{sight ? `Change ${sight.name}` : scan ? 'Add a scan of how it looks' : 'Add a 360 photo'}.</b>{' '}
         {scan ? "It's shown over the plan as you line it up: tap where its middle goes, then turn it until the walls meet." : 'Tap the plan where the camera stood.'}
       </p>
       {!sight && (
@@ -433,7 +436,7 @@ function SightForm({
       <Refusal error={error} className="wide" />
       <div className="wide actions">
         <button type="submit" className="primary" disabled={busy} aria-busy={busy}>
-          {sight ? 'Save changes' : scan ? 'Save how it looks' : 'Save 360 photo'}
+          {sight ? 'Save changes' : scan ? 'Save scan' : 'Save 360 photo'}
         </button>
         <button type="button" className="link quiet" onClick={() => onDone()}>
           Cancel

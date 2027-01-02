@@ -9,6 +9,7 @@ import {
   MAY_BE_MOVED,
   newId,
   nextMarkName,
+  noteForCrew,
   layerOfferTaken,
   layerOfferWords,
   onFloor,
@@ -54,7 +55,7 @@ const shownNumber = (n: number | null) => (n === null ? '' : String(n))
 const twoPlaces = (n: number) => String(Math.round(n * 100) / 100 || 0)
 
 /** The marks in words, kind by kind. `onChange` and `mayRemove` for whoever can. */
-export function MarkList({ marks, onChange, mayRemove = false }: { marks: readonly VenueMarkView[]; onChange?: ((m: VenueMarkView) => void) | undefined; mayRemove?: boolean }) {
+export function MarkList({ marks, onChange, mayRemove = false, forCrew = false }: { marks: readonly VenueMarkView[]; onChange?: ((m: VenueMarkView) => void) | undefined; mayRemove?: boolean; /** Read by crew, who aren't shown the office's note of which layer a mark came from. */ forCrew?: boolean }) {
   return VENUE_MARK_KINDS.map((kind) => {
     const these = marks.filter((m) => m.kind === kind)
     if (!these.length) return null
@@ -66,7 +67,7 @@ export function MarkList({ marks, onChange, mayRemove = false }: { marks: readon
           {(shown) => (
             <ul>
               {shown.map((m) => (
-                <MarkRow key={m.id} mark={m} onChange={onChange} mayRemove={mayRemove} />
+                <MarkRow key={m.id} mark={m} onChange={onChange} mayRemove={mayRemove} forCrew={forCrew} />
               ))}
             </ul>
           )}
@@ -76,16 +77,17 @@ export function MarkList({ marks, onChange, mayRemove = false }: { marks: readon
   })
 }
 
-function MarkRow({ mark: m, onChange, mayRemove }: { mark: VenueMarkView; onChange?: ((m: VenueMarkView) => void) | undefined; mayRemove: boolean }) {
+function MarkRow({ mark: m, onChange, mayRemove, forCrew }: { mark: VenueMarkView; onChange?: ((m: VenueMarkView) => void) | undefined; mayRemove: boolean; forCrew: boolean }) {
   const [removing, setRemoving] = useState(false)
   const { run, error } = useAct()
   const facts = markFacts(m).join(' · ')
+  const note = forCrew ? noteForCrew(m.note) : m.note
   return (
     <li className="row">
       <div>
         <b>{m.name}</b>
         {facts && <p>{facts.charAt(0).toUpperCase() + facts.slice(1)}</p>}
-        {m.note && <p className="lines">{m.note}</p>}
+        {note && <p className="lines">{note}</p>}
       </div>
       <Pending pending={m.pending} />
       {!removing && (onChange || mayRemove) && (
@@ -126,8 +128,11 @@ export function VenueMarks({
   marks,
   offered = [],
   mayMark,
+  forCrew = false,
   tapped,
   onDraft,
+  hidden = false,
+  keptOn,
 }: {
   planId: string
   settings: PlanSettings
@@ -135,9 +140,15 @@ export function VenueMarks({
   /** What the drawing's layers offer as marks (point 9): none is added until its button is pressed. */
   offered?: readonly LayerOffer[]
   mayMark: boolean
+  /** Read by crew. */
+  forCrew?: boolean
   /** Set to what a tap on the plan does, while something is being marked. */
   tapped: RefObject<((at: OnFloor) => void) | undefined>
   onDraft: (draft: MarkDraft | undefined) => void
+  /** Out of sight while something else is being placed on the plan. */
+  hidden?: boolean
+  /** Opened from a job: the venue these are kept on, said so nobody takes them for the job's own. */
+  keptOn?: string | undefined
 }) {
   // Each time the form opens it's a new one, so nothing typed for one mark is left in the next.
   const [form, setForm] = useState<{ n: number; kind: VenueMarkKind; mark?: VenueMarkView; like?: Boxes }>()
@@ -194,7 +205,9 @@ export function VenueMarks({
   }
   const editing = form?.mark && marks.find((m) => m.id === form.mark!.id)
   return (
-    <div className="venue-marks">
+    <section className="card venue-marks" aria-label="Marked on the building" hidden={hidden}>
+      <h2>Marked on the building</h2>
+      {keptOn && <p className="hint">The building's own, kept on {keptOn}: every job there has them.</p>}
       {form && (
         <MarkForm
           key={form.n}
@@ -269,10 +282,10 @@ export function VenueMarks({
             </div>
           </div>
         )}
-        <MarkList marks={marks} onChange={mayMark && !form ? (m) => open(m.kind, m) : undefined} mayRemove={mayMark && !form} />
+        <MarkList marks={marks} onChange={mayMark && !form ? (m) => open(m.kind, m) : undefined} mayRemove={mayMark && !form} forCrew={forCrew} />
         {marks.some((m) => m.kind === 'rigging') && <p className="hint">{LOADS_AS_TYPED}</p>}
       </div>
-    </div>
+    </section>
   )
 }
 

@@ -344,10 +344,11 @@ describe("staff's own pages (ADR 0052)", () => {
     expect(page.body).toContain('Sign in with Google')
     expect(page.body).toContain(`/api/auth/google/start?next=%2Ff%2F${niamhLink}`)
     // Nothing of hers shows, and nothing can be sent from it.
-    expect(page.body).not.toContain('data.json')
+    expect(page.body).not.toContain('everything we hold')
     const post = await app.inject({ method: 'POST', url: `/f/${niamhLink}/details`, payload: 'phone=0871234567', headers: { 'content-type': 'application/x-www-form-urlencoded' } })
     expect(post.statusCode).toBe(401)
     expect((await app.inject(`/f/${niamhLink}/data.json`)).statusCode).toBe(401)
+    expect((await app.inject(`/f/${niamhLink}/data`)).statusCode).toBe(401)
     // A calendar app can't sign in, so the feed stays as it was.
     expect((await app.inject(`/f/${niamhLink}/calendar.ics`)).statusCode).not.toBe(401)
 

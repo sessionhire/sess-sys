@@ -65,10 +65,11 @@ for (const [colorScheme, width] of [['light', 1280], ['dark', 390]] as const)
       'Power to LED screen',
       'Signal to LED screen',
       'Only on its side: Delay stack.',
-      'Straight behind another head, the back row loses the bottom',
-      'Delay stack hides some of it from',
     ])
       await expect(checks).toContainText(words)
+    // What the people in the room see is a card of its own, under what the building has to carry (audit of 1 January 2027).
+    const seats = page.getByRole('region', { name: 'What the seats see and hear' })
+    for (const words of ['Straight behind another head, the back row loses the bottom', 'Delay stack hides some of it from']) await expect(seats).toContainText(words)
     const shot = async (n: string, of = checks) => {
       if (!process.env.SHOTS) return
       await of.scrollIntoViewIfNeeded()
@@ -77,7 +78,7 @@ for (const [colorScheme, width] of [['light', 1280], ['dark', 390]] as const)
     await shot('all')
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
 
-    await checks.getByRole('button', { name: 'See it from the back row of Seats' }).click()
+    await seats.getByRole('button', { name: 'See it from the back row of Seats' }).click()
     for (const look of ['At an angle', 'From above', 'From the audience']) await expect(plan.getByRole('button', { name: look })).toHaveAttribute('aria-pressed', 'false')
     await expect(plan.locator('.venue-pin', { hasText: 'LED screen' })).toBeVisible()
     await shot('seat', plan.locator('.venue-3d-scene'))
@@ -147,7 +148,7 @@ test("the quote's hung screen is never counted at its panels alone without sayin
   await form.getByLabel('Metres away from the stage').fill('-4')
   await form.getByRole('checkbox', { name: /^S1/ }).check()
   await form.getByRole('checkbox', { name: /^S2/ }).check()
-  await form.getByRole('button', { name: 'Put it in', exact: true }).click()
+  await form.getByRole('button', { name: 'Save screen', exact: true }).click()
 
   const layout = plan.getByRole('group', { name: "This job's layout" })
   await expect(layout).toContainText('at least 672 kg, its panels alone')

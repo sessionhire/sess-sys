@@ -12,8 +12,8 @@ import { listedInSettings } from '../office/listed.ts'
 import { purchasesFor } from '../purchases/store.ts'
 
 /**
- * Everything the app keeps with a person's name to it, in the file "Download everything we hold on you" on their own page
- * gives them (ADR 0308; GDPR articles 15 and 20). Each part says which places in the database it holds, and
+ * Everything the app keeps with a person's name to it, in the file "See everything we hold on you" on their own page
+ * gives them, and says in words first (own-data-page.ts; ADR 0308; GDPR articles 15 and 20). Each part says which places in the database it holds, and
  * server/test/privacy.test.ts fails for a place that names a person, or the account they sign in with, and is in no part
  * here nor in LEFT_OUT with why: a table made later is in the file or the build stops, as for combining two people (ADR
  * 0305) and erasing one (ADR 0027).

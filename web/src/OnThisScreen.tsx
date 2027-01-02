@@ -25,9 +25,10 @@ interface Part {
 
 /**
  * Cards straight in the screen, in either column beside each other on a laptop, or in the open tab of a screen in tabs (Admin's
- * Company tab is eight cards: audit, 5 November 2026, finding 50).
+ * Company tab is eight cards: audit, 5 November 2026, finding 50), or the cards of a venue's 3D plan (audit of 1 January 2027).
  */
-const PARTS = '.app > section.card > h2, .app > .home-board > .home-column > section.card > h2, .app > .columns > .column > section.card > h2, .app > .split > * > section.card > h2, .app > .tab-part > section.card > h2'
+const PARTS =
+  '.app > section.card > h2, .app > .home-board > .home-column > section.card > h2, .app > .columns > .column > section.card > h2, .app > .split > * > section.card > h2, .app > .tab-part > section.card > h2, .app > .plan-parts > section.card > h2'
 const FEWEST = 3
 
 function partsIn(app: Element): Part[] {
@@ -119,7 +120,8 @@ export function OnThisScreen() {
     anchor.current!.after(strip)
     look()
     const watch = new MutationObserver(look)
-    watch.observe(app, { childList: true, subtree: true, characterData: true })
+    // A card put out of sight and back, as a 3D plan's are while one thing is placed on it, is a part that went and came.
+    watch.observe(app, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['hidden'] })
     // It stops under the bar, whose height changes with what it holds (the list of what wasn't done, the way up).
     const bar = app.querySelector(':scope > .top')
     const hold = () => (strip.style.top = `${underBar(app)}px`)

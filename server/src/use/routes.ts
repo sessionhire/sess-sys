@@ -46,6 +46,9 @@ export async function tidyUse(db: Db, now = new Date()): Promise<void> {
 /** The server's own pages, by the route as the code names it (never the address, which holds a private link), and whose they are. */
 function serverPage(route: string | undefined): 'link' | 'client' | 'public' | undefined {
   if (!route) return undefined
+  // Not what a page fetches for itself: a 3D page's drawing, model, photos and scans were each counted as a page of their own,
+  // so one look at a venue in 3D showed as two or three (audit of 1 January 2027).
+  if (/\/(?:drawing|model|sight\/:sight|picture)$/.test(route)) return undefined
   if (route.startsWith('/f/:token')) return /calendar\.ics$|data\.json$|\/played$|\/score$|\/board$|\/table$|\/documents|\/photos\/|\/code/.test(route) ? undefined : 'link'
   if (route.startsWith('/q/:token')) return 'client'
   if (route === '/join' || route === '/join/thanks' || route === '/privacy' || route === '/link' || route === '/signin') return 'public'

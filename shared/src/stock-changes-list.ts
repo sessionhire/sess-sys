@@ -73,7 +73,13 @@ const COLUMNS = {
   into: /^(into|to)$/i,
 } as const
 
-/** The rows of a sheet with columns called Number, Product, Change, Into number and Into. */
+/** The sheet's columns and what its Change column can say, as the card says them before a sheet is chosen (audit of 1 January 2027: they were only said once a sheet was refused). */
+export const STOCK_CHANGE_COLUMNS = ['Number', 'Product', 'Change', 'Into number', 'Into'] as const
+export const STOCK_CHANGE_WORDS = ['Combine into', 'Take out', 'Own label', 'Counted', 'Department'] as const
+/** A sheet to fill in: the columns, and nothing under them. */
+export const STOCK_CHANGES_EMPTY = `${STOCK_CHANGE_COLUMNS.join(',')}\r\n`
+
+/** The rows of a sheet with columns called Number, Product, Change, Into number and Into: a CSV file, or rows copied out of a spreadsheet, which come split by tabs. */
 export function readStockChanges(text: string): { rows: StockChangeRow[]; problem?: undefined } | { rows?: undefined; problem: string } {
   if (text.includes('\uFFFD')) return { problem: "The file's letters didn't come through: save it from the spreadsheet as CSV UTF-8 and try again." }
   if (!text.trim()) return { problem: 'Nothing to read in that file.' }
@@ -81,7 +87,15 @@ export function readStockChanges(text: string): { rows: StockChangeRow[]; proble
     .replace(/^\uFEFF/, '')
     .split(/\r?\n/)
     .find((l) => l.trim())!
-  const records = parseCsv(text, (firstLine.match(/;/g) ?? []).length > (firstLine.match(/,/g) ?? []).length ? ';' : ',')
+  const count = (re: RegExp) => (firstLine.match(re) ?? []).length
+  const [tabs, semicolons, commas] = [count(/\t/g), count(/;/g), count(/,/g)]
+  const records =
+    tabs > semicolons && tabs > commas
+      ? text
+          .replace(/^\uFEFF/, '')
+          .split(/\r?\n/)
+          .map((l) => l.split('\t'))
+      : parseCsv(text, semicolons > commas ? ';' : ',')
   const headAt = records.findIndex((r) => r.some((c) => c.trim()))
   const head = records[headAt]!.map((c) => c.trim())
   const at = Object.fromEntries(Object.entries(COLUMNS).map(([k, re]) => [k, head.findIndex((h) => re.test(h))])) as Record<keyof typeof COLUMNS, number>

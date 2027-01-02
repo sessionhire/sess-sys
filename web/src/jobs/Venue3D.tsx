@@ -1,10 +1,9 @@
 import { HEARD_OURS, HEARD_STEPS, laidOut, onFloor, type LayerOffer, type OnFloor, type VenueMarkView, type VenueSightView } from '@sh/shared'
 import { STEP_UP, underneath } from '@sh/shared/screen-room'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import * as THREE from 'three'
 import { Refusal, useAct } from '../act.tsx'
 import { glideTo } from '../glide.ts'
-import { keepFile } from '../files.ts'
 import { useTheme } from '../theme.ts'
 import { keepThumb } from '../thumbs.ts'
 import { sizeOf } from '../venue/draw'
@@ -13,6 +12,7 @@ import { mvrOf, objectsIn } from '../venue/mvr'
 import type { VenueDef } from '../venue/types'
 import { measureRoom } from './measureRoom.ts'
 import { LayoutChecks } from './LayoutChecks.tsx'
+import { PlanCard } from './PlanCard.tsx'
 import { PlanSize } from './PlanSize.tsx'
 import { HEARING, type Hearing } from './SeatsHear.tsx'
 import { VenueLayout, type JobLayout, type LayoutDraft } from './VenueLayout.tsx'
@@ -36,10 +36,16 @@ import { drawVenue, letGo, LOOKS, reach, sizeInWords, stageIn, type Look, type S
  * and what its seats hear from its line arrays can be drawn over them, with a tap on a seat for its figure (ADR 0347).
  */
 
-/** `file` is the venue file as it's kept, put there at `updated`; `name` the venue's; `planId` the document it is, whose marks these are; `lookOnly` for crew, who don't keep plans right or take them elsewhere. */
-export default function Venue3D({ file, updated, name, planId, marks, sights, mayMark, lookOnly, layout }: { file: ArrayBuffer; updated: string; name: string; planId: string; marks: readonly VenueMarkView[]; sights: readonly VenueSightView[]; mayMark: boolean; lookOnly: boolean; /** The job it's opened from, laid out in it. */ layout?: JobLayout }) {
+/**
+ * `file` is the venue file as it's kept, put there at `updated`; `name` the venue's; `planId` the document it is, whose marks these are; `lookOnly` for crew, who don't keep plans right or take them elsewhere.
+ *
+ * It draws the page's cards, one for each thing on it (audit of 1 January 2027): the building, then from a job that job in the
+ * room and the checks on it, what the place looks like, and what's marked on the building. `foot` is the page's last card, the
+ * file, given the building with this job's kit as an MVR once there's a building drawn.
+ */
+export default function Venue3D({ file, updated, name, planId, marks, sights, mayMark, lookOnly, layout, foot }: { file: ArrayBuffer; updated: string; name: string; planId: string; marks: readonly VenueMarkView[]; sights: readonly VenueSightView[]; mayMark: boolean; lookOnly: boolean; /** The job it's opened from, laid out in it. */ layout?: JobLayout; foot?: (mvr: (() => File) | undefined) => ReactNode }) {
   const box = useRef<HTMLDivElement>(null)
-  const outer = useRef<HTMLDivElement>(null)
+  const outer = useRef<HTMLElement>(null)
   const stage = useRef<Stage>(undefined)
   const tapped = useRef<((at: OnFloor) => void) | undefined>(undefined)
   // What the seats hear (ADR 0347): what of it is looked at, the map while it's drawn, and where a press on it goes.
@@ -99,7 +105,7 @@ export default function Venue3D({ file, updated, name, planId, marks, sights, ma
       t = stageIn(el, drawn, name, setLook, setLength)
       t.whole.set({ label: `${name} in 3D: ${sizeInWords(sizeOf(drawn))}.` })
     } catch {
-      setWrong(`This browser can't draw in 3D. ${lookOnly ? 'Try on another phone or computer.' : 'Save the file and open it in Pixel Map Maker or Throw Calc on another machine.'}`)
+      setWrong(`This browser can't draw in 3D. ${lookOnly ? 'Try on another phone or computer.' : 'Download the file and open it in Pixel Map Maker or Throw Calc on another machine.'}`)
       return
     }
     const { camera, canvas } = t
@@ -260,8 +266,13 @@ export default function Venue3D({ file, updated, name, planId, marks, sights, ma
     stage.current?.whole.set({ say: marking ? `Tap where it goes, then Close. ${FINGERS}` : heardSaid ? `${heardSaid} ${FINGERS}` : FINGERS })
   }, [marking, heardSaid, drawn, lookOnly, name])
 
-  if (wrong) return <Refusal error={wrong} />
-  if (!drawn || !size || !def) return <p className="hint">Drawing it in 3D…</p>
+  if (wrong || !drawn || !size || !def)
+    return (
+      <>
+        <PlanCard>{wrong ? <Refusal error={wrong} /> : <p className="hint">Drawing it in 3D…</p>}</PlanCard>
+        {foot?.(undefined)}
+      </>
+    )
   const measured = sizeInWords(size)
   // The floor, a stage in the plan, or one of this job's own decks.
   const under = (at: OnFloor, foot: { w: number; h: number }, turn: number, but: string | undefined) => {
@@ -274,42 +285,43 @@ export default function Venue3D({ file, updated, name, planId, marks, sights, ma
     return Math.max(room ? underneath(room, foot, { x: at.right, z: at.toward, up: 0, turn }, STEP_UP).high : 0, ...decks)
   }
   const whole = () => (standing.length ? [drawn, ...standing.map((i) => drawLaidOut(i))] : [drawn])
-  const mvr = () => run(async () => keepFile(new File([mvrOf(name, crypto.randomUUID(), whole().flatMap(objectsIn)) as BlobPart], `${name.replace(/[\\/:*?"<>|]+/g, ' ')}.mvr`, { type: 'application/octet-stream' })))
+  const mvr = () => new File([mvrOf(name, crypto.randomUUID(), whole().flatMap(objectsIn)) as BlobPart], `${name.replace(/[\\/:*?"<>|]+/g, ' ')}.mvr`, { type: 'application/octet-stream' })
+  // One thing is placed at a time, so what's being put on it has the tap to itself: its card is then the one under the building.
   return (
-    <div className="venue-3d" ref={outer}>
-      <div className="filters" role="group" aria-label="Look at it">
-        {LOOKS.map(([k, label]) => (
-          <button key={k} type="button" aria-pressed={look === k} onClick={() => setLook(k)}>
-            {label}
-          </button>
-        ))}
-      </div>
-      <div ref={box} className="venue-3d-scene" data-marking={marking || undefined} />
-      {heardMap && (
-        <div className="heard-key">
-          <p>
-            <b>{`What the seats hear: ${heardMap.title}.`}</b> {HEARD_OURS}
-          </p>
-          <ul aria-label="What the colours over the seats mean">
-            {HEARD_STEPS.map((step, i) => (
-              <li key={step}>
-                <span className="heard-swatch" data-step={i} aria-hidden="true" />
-                {step}
-              </li>
-            ))}
-          </ul>
+    <>
+      <PlanCard at={outer}>
+        <div className="filters" role="group" aria-label="Look at it">
+          {LOOKS.map(([k, label]) => (
+            <button key={k} type="button" aria-pressed={look === k} onClick={() => setLook(k)}>
+              {label}
+            </button>
+          ))}
         </div>
-      )}
-      {/* Here before there's anything to say in it, so that a seat pressed on the plan is read out. */}
-      <p className="heard-readout" aria-live="polite">
-        {heardMap ? `${heardMap.say}${heardMap.pressed ? '' : matchMedia('(pointer: coarse)').matches ? ' Open it full screen to tap a seat for its figure.' : ' Tap a seat on the plan for its figure.'}` : ''}
-      </p>
-      {/* One thing is placed at a time, so what's being put on it has the tap to itself. */}
-      <div hidden={!!draft || !!putting}>
-        <VenueSights planId={planId} settings={def} sights={sights} mayAdd={mayMark} tapped={tapped} onScan={setScan} onPin={setPin} within={outer} />
-      </div>
-      <div className="venue-3d" hidden={!!pin}>
-      {layout && <VenueLayout layout={layout} planId={planId} settings={def} marks={marks} tapped={tapped} under={under} onDraft={setPutting} />}
+        <div ref={box} className="venue-3d-scene" data-marking={marking || undefined} />
+        {heardMap && (
+          <div className="heard-key">
+            <p>
+              <b>{`What the seats hear: ${heardMap.title}.`}</b> {HEARD_OURS}
+            </p>
+            <ul aria-label="What the colours over the seats mean">
+              {HEARD_STEPS.map((step, i) => (
+                <li key={step}>
+                  <span className="heard-swatch" data-step={i} aria-hidden="true" />
+                  {step}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+        {/* Here before there's anything to say in it, so that a seat pressed on the plan is read out. */}
+        <p className="heard-readout" aria-live="polite">
+          {heardMap ? `${heardMap.say}${heardMap.pressed ? '' : matchMedia('(pointer: coarse)').matches ? ' Open it full screen to tap a seat for its figure.' : ' Tap a seat on the plan for its figure.'}` : ''}
+        </p>
+        <p className="hint">{lookOnly ? `${measured}, going by the plan. It's a guide, not a survey.` : `${measured}, going by the plan.`}</p>
+        {!lookOnly && mayMark && <PlanSize def={def} updated={updated} planId={planId} length={length} />}
+        <Refusal error={error} />
+      </PlanCard>
+      {layout && <VenueLayout layout={layout} planId={planId} settings={def} marks={marks} tapped={tapped} under={under} onDraft={setPutting} hidden={!!pin || !!draft} />}
       {layout && !putting && (
         <LayoutChecks
           settings={def}
@@ -324,25 +336,13 @@ export default function Venue3D({ file, updated, name, planId, marks, sights, ma
           }}
           onHeard={setHeardMap}
           seatTapped={seatTapped}
+          hidden={!!pin || !!draft}
         />
       )}
-      {layout && marks.length > 0 && <h3>Marked on the building</h3>}
-      {!(layout && !marks.length) && <VenueMarks planId={planId} settings={def} marks={marks} offered={offered} mayMark={mayMark} tapped={tapped} onDraft={setDraft} />}
-      </div>
-      {lookOnly ? (
-        <p className="hint">{measured}, going by the plan. It's a guide, not a survey.</p>
-      ) : (
-        <>
-          <p className="hint">{measured}, going by the plan.</p>
-          {mayMark && <PlanSize def={def} updated={updated} planId={planId} length={length} />}
-          <div className="actions">
-            <button type="button" onClick={() => void mvr()}>
-              Download as MVR
-            </button>
-          </div>
-        </>
-      )}
-      <Refusal error={error} />
-    </div>
+      <VenueSights planId={planId} settings={def} sights={sights} mayAdd={mayMark} tapped={tapped} onScan={setScan} onPin={setPin} within={outer} hidden={!!draft || !!putting} />
+      {/* From a job with nothing marked on the building there's nothing of it to read, and marking is begun on the venue's own page. */}
+      {!(layout && !marks.length) && <VenueMarks planId={planId} settings={def} marks={marks} offered={offered} mayMark={mayMark} tapped={tapped} onDraft={setDraft} hidden={!!pin} forCrew={lookOnly} keptOn={layout ? name : undefined} />}
+      {foot?.(lookOnly ? undefined : mvr)}
+    </>
   )
 }

@@ -163,11 +163,18 @@ for (const at of [
       await across.fill('0')
     }
 
+    // What the client will be able to turn is said before the picture goes on, and on the screen's line after (audit of 1 January 2027).
+    await expect(sheet).toContainText('On their link the client can turn the room and the screens in 3D. That is changed on the quote’s Client side.')
     await sheet.getByRole('button', { name: 'Put this picture on the quote' }).click()
     await expect(sheet).toHaveCount(0)
     await expect(page.getByText('The picture is on the quote')).toBeVisible()
+    const pictured = draft.locator('.screen-pictured')
+    await expect(pictured).toContainText('A picture of it in the venue is on the quote. On their link the client can turn the room and the screens in 3D.')
+    await pictured.scrollIntoViewIfNeeded()
+    await shot(page, `${at.name}-line-pictured`)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true)
 
-    await draft.getByRole('button', { name: 'Client', exact: false }).first().click()
+    await pictured.getByRole('button', { name: 'See or change it on the Client side' }).click()
     const picture = draft.getByRole('img', { name: `The LED screen in ${NAME}, drawn in 3D` })
     await expect(picture).toBeVisible()
     await expect.poll(() => picture.evaluate((i: HTMLImageElement) => i.naturalWidth)).toBe(1600)
@@ -254,7 +261,7 @@ test("the quote's screen is offered for the job's layout, with its size and wher
   await form.getByLabel('Metres away from the stage').fill('-7')
   // Ground stacked, it stands on the stage the plan has there.
   await expect(form.getByLabel('Its bottom edge off the floor, in metres')).not.toHaveValue('0')
-  await form.getByRole('button', { name: 'Put it in', exact: true }).click()
+  await form.getByRole('button', { name: 'Save screen', exact: true }).click()
   await expect(plan.getByRole('group', { name: "This job's layout" })).toContainText('6 m by 2.5 m')
   await expect(offer).toHaveCount(0)
   await shot(page, 'layout-from-quote', true)

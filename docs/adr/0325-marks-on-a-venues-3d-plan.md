@@ -1,6 +1,6 @@
 # ADR 0325: Marks on a venue's 3D plan
 
-- **Status:** proposed; point 7 replaced by [ADR 0330](0330-crew-see-the-venue-in-3d.md): crew see them too
+- **Status:** proposed; point 7 replaced by [ADR 0330](0330-crew-see-the-venue-in-3d.md): crew see them too; on the plan's page they are a card of their own, which from a job says they are the building's and kept on the venue, and crew don't read the note of which layer one came from, by [ADR 0384](0384-a-3d-plans-page-in-cards-and-a-freelancers-data-in-words.md)
 - **Date:** 26 December 2026
 - **Asked for by:** Colly, offered "add rigging points with their load limits, power, doors and the load-in route, once per venue, for every
   later job": "Start on these."

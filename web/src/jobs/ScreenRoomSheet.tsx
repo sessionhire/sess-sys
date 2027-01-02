@@ -1,11 +1,11 @@
-import { clientTurns, PLAN_3D, screensMark, venueLabel, type AttachmentView, type JobView, type QuoteView, type ScreenAt, type View } from '@sh/shared'
+import { clientTurns, PLAN_3D, screensMark, venueLabel, type AttachmentView, type ClientTurns, type JobView, type QuoteView, type ScreenAt, type View } from '@sh/shared'
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Refusal, useAct } from '../act.tsx'
 import { planBytes } from './plans.ts'
 import { Icon } from '../Icon.tsx'
 import { lazyPart } from '../lazyPart.tsx'
 import type { LineDraft } from './lineDraft.ts'
-import { sendQuotePicture } from './quotePicture.ts'
+import { sendQuotePicture, TURNS_SAID } from './quotePicture.ts'
 import type { RoomScreen } from './ScreenInRoom.tsx'
 import { useVeil } from '../veil.ts'
 import { thisDevice } from '../thisDevice.ts'
@@ -73,6 +73,9 @@ export function ScreenRoomSheet({ q, job, view, lines, line, onClose }: { q: Quo
   const key = `${q.id} ${plan?.id} ${mark}`
   const places = left.get(key) ?? (q.picture && q.picture.plan === plan?.id && q.picture.mark === mark ? q.picture.places : undefined)
 
+  // A drawing shows walls and a stage and no more, so the client gets the room; a model or a scan can show anything, so that's for the office to say (ADR 0336).
+  const turnsFor = (kind: 'plan' | 'model'): ClientTurns => (q.picture?.screens && q.picture.plan === plan?.id ? clientTurns(q.picture) : kind === 'plan' ? 'room' : 'screens')
+
   const body = () => {
     if (!venue || !plan)
       return (
@@ -115,11 +118,10 @@ export function ScreenRoomSheet({ q, job, view, lines, line, onClose }: { q: Quo
         first={Math.max(0, screens.findIndex((s) => s.line === line))}
         places={places}
         onPlaces={(ps) => left.set(key, ps)}
+        turnsSaid={(kind) => TURNS_SAID[turnsFor(kind)]}
         onPicture={async (jpeg, ps, kind) => {
           const drawn = screens.map((s) => ({ ...s.size, cols: s.cols, rows: s.rows, hung: s.stands === 'hung' }))
-          // A drawing shows walls and a stage and no more, so the client gets the room; a model or a scan can show anything, so that's for the office to say (ADR 0336).
-          const turns = q.picture?.screens && q.picture.plan === plan.id ? clientTurns(q.picture) : kind === 'plan' ? 'room' : 'screens'
-          await sendQuotePicture(q.id, { plan: plan.id, mark, places: ps, screens: drawn, turns }, jpeg)
+          await sendQuotePicture(q.id, { plan: plan.id, mark, places: ps, screens: drawn, turns: turnsFor(kind) }, jpeg)
           shut()
           void import('../notices.ts').then(({ showToast }) => showToast({ id: `picture-${q.id}-${Date.now()}`, title: 'The picture is on the quote', body: 'The client sees it under the totals: look at the Client side.' }))
         }}

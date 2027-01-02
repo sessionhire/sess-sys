@@ -138,9 +138,11 @@ export interface ScreenInRoomProps {
   onPicture: (jpeg: Blob, places: ScreenAt[], kind: 'plan' | 'model') => Promise<void>
   /** Whether there's one on it already. */
   again: boolean
+  /** What the client will be able to turn in 3D once the picture is on, by what the plan is: said beside the button. */
+  turnsSaid: (kind: 'plan' | 'model') => string
 }
 
-export default function ScreenInRoom({ plan: file, venue, words, screens, first, places: were, onPlaces, onPicture, again }: ScreenInRoomProps) {
+export default function ScreenInRoom({ plan: file, venue, words, screens, first, places: were, onPlaces, onPicture, again, turnsSaid }: ScreenInRoomProps) {
   const id = useId()
   const box = useRef<HTMLDivElement>(null)
   const stage = useRef<Stage>(undefined)
@@ -478,6 +480,7 @@ export default function ScreenInRoom({ plan: file, venue, words, screens, first,
             {late ? 'Putting it on…' : again ? 'Replace the picture on the quote' : 'Put this picture on the quote'}
           </button>
         </div>
+        <p className="hint">{turnsSaid(plan.kind)} That is changed on the quote’s Client side.</p>
         <Refusal error={error} />
       </div>
       <div className="in-room-side">

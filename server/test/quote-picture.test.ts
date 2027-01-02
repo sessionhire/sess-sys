@@ -153,7 +153,7 @@ describe('what the client can turn in 3D (ADR 0336)', () => {
   })
 
   it('opens from the quote while it stands, and stops when the office says', async () => {
-    const { app, quote, put } = await draft()
+    const { app, db, quote, put } = await draft()
     expect((await put('v1', { turns: 'screens' })).statusCode).toBe(200)
     const link = `/q/${(await quote('v1')).acceptToken}`
     const drawing = () => app.inject({ url: `${link}/3d/drawing` })
@@ -166,6 +166,10 @@ describe('what the client can turn in 3D (ADR 0336)', () => {
     // With no room round it, it stands on the floor.
     expect((await drawing()).json()).toMatchObject({ room: null, model: false, screens: [{ name: 'Autumn Gala', w: 5, h: 3, up: 0 }] })
     expect((await app.inject({ url: `${link}/3d/model` })).statusCode).toBe(404)
+    // The 3D page is one page opened: what it fetches for itself, its drawing and the quote's picture, isn't another (audit of 1 January 2027).
+    expect((await app.inject({ url: `${link}/picture` })).statusCode).toBe(200)
+    await new Promise((r) => setTimeout(r, 50))
+    expect((await db.query<{ screen: string }>(`SELECT DISTINCT screen FROM use_screens WHERE who = 'client' ORDER BY screen`)).rows.map((r) => r.screen)).toEqual(['/q/:token', '/q/:token/3d'])
 
     // On a version that has gone, too.
     const say = (turns: string) => app.inject({ method: 'POST', url: '/api/quotes/v1/picture/turns?client=office', payload: { turns } })

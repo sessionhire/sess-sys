@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.439.13',
+    date: '2027-01-02',
+    title: 'The 3D plan page in cards, your own data as a page you can read, and the December screens say what they do',
+    what: "On Colly's go, the small findings from the audit of 1 January about the 3D screens and the others built in December. A venue's 3D plan opened from a job was one card, six screens long on a phone: it is now a card for each thing on it (the building in 3D, this job in the room, the checks, what the seats see and hear, what it looks like, what's marked on the building, and the file), so “On this screen” appears and each part can be jumped to. From a job, the job's own cards come straight after the building. While one thing is being placed on the plan the other cards step out of the way. The file's two downloads are behind one Download button, and from a job the page says what is kept on the venue (the file and the marks) and what on the job (its layout). On a job's Show pack the link to the plan now reads “Lay it out in 3D”, and says when nothing is laid out yet. On a quote, an LED screen's line now says when a picture of it in the venue is on the quote and what the client can turn in 3D, with a press to the Client side; “See it in the venue” is a proper button, and with no venue the line says to choose one. The 3D forms all end on Save (“Save stage deck”, “Save and add another”), and crew no longer see the office's note of which layer of the drawing a mark came from. Admin › Data's “Stock changes from a list” says its columns and the five words for Change before a sheet is chosen, gives an empty sheet to download, and takes rows pasted from a spreadsheet. On the Offer form, people near a role are listed nearest first. Admin › Use names the pages opened from a link (Call sheet, The venue in 3D, The screen in 3D, Report a bug or idea), and one look at a 3D page counts once. And a freelancer's “Download everything we hold on you” is now “See everything we hold on you”: a page in plain words, with money as euro and dates as dates, and the file beside it for passing on.",
+    prs: [741],
+    adrs: [384],
+  },
+  {
     version: '1.439.12',
     date: '2027-01-02',
     title: 'At a desk: the sidebar fits the screen, a printed list is every row, and buttons are as wide as their words',

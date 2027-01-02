@@ -85,7 +85,6 @@ for (const [colorScheme, width] of [['light', 1280], ['dark', 390]] as const)
     await page.getByRole('region', { name: 'Documents' }).getByRole('link', { name: "See Northbank Conference Centre's 3D plan" }).click()
     const plan = page.getByRole('region', { name: '3D plan', exact: true })
     const laid = plan.getByRole('group', { name: "This job's layout" })
-    const checks = page.getByRole('region', { name: 'Checks on this layout' })
     const shot = async (n: string) => {
       if (!process.env.SHOTS) return
       await page.waitForTimeout(600)
@@ -104,7 +103,7 @@ for (const [colorScheme, width] of [['light', 1280], ['dark', 390]] as const)
     await seats.getByLabel('Metres to the right, facing the stage').fill('0')
     await seats.getByLabel('Metres away from the stage').fill('8')
     await shot('seats')
-    await seats.getByRole('button', { name: 'Put it in', exact: true }).click()
+    await seats.getByRole('button', { name: 'Save block of seats', exact: true }).click()
     await expect(laid).toContainText('16 m by 6 m, the back row 2 m higher than the front')
 
     // An array's angles, worked out from the seats in front of it: set on the form, said, and not saved until it's saved.
@@ -140,7 +139,7 @@ for (const [colorScheme, width] of [['light', 1280], ['dark', 390]] as const)
     expect(workers.some((url) => /\/assets\/venue-sound-/.test(url))).toBe(true)
 
     // The check, in words: the band that shows the angles first, all the seats and each block, what it leaves out and what isn't in it.
-    const hear = checks.locator('.heard')
+    const hear = page.getByRole('region', { name: 'What the seats see and hear' }).locator('.heard')
     await expect(hear.getByRole('heading', { name: 'What the seats hear' })).toBeVisible()
     // Whose sum it is comes before any figure of it.
     await expect(hear.locator('h3 + p')).toHaveText('Our own sum, not yet compared with a real design.')
@@ -224,7 +223,7 @@ for (const [colorScheme, width] of [['light', 1280], ['dark', 390]] as const)
     await k2.getByLabel('Metres to the right, facing the stage').fill('0')
     await k2.getByLabel('Metres away from the stage').fill('-9')
     await shot('k2')
-    await k2.getByRole('button', { name: 'Put it in', exact: true }).click()
+    await k2.getByRole('button', { name: 'Save speaker', exact: true }).click()
     await expect(laid).toContainText('set to 90° side to side, wider to the left as you face it')
     // Still shown, as it was left.
     await expect(key).toContainText('from the J8 or J12')
@@ -248,7 +247,7 @@ test('on a phone a tap opens the plan on the whole screen, and a tap on a seat t
   await page.goto(`/#jobs/${id}/pack`)
   await page.getByRole('region', { name: 'Documents' }).getByRole('link', { name: "See Northbank Conference Centre's 3D plan" }).click()
   const plan = page.getByRole('region', { name: '3D plan', exact: true })
-  const hear = page.getByRole('region', { name: 'Checks on this layout' }).locator('.heard')
+  const hear = page.getByRole('region', { name: 'What the seats see and hear' }).locator('.heard')
   // Straight and level, as they are until their angles are set, the hangs play over everyone: said before any figure.
   await expect(hear.locator('.warn-line').first()).toHaveText('PA left and PA right aim over the heads of every seat in front of them, so these figures say little. Change them to aim them at the seats.')
   await hear.getByRole('button', { name: 'Show on the plan' }).click()

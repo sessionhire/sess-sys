@@ -63,6 +63,12 @@ test('a sheet of decisions shows every change, asks once and makes them', async 
 
   await page.goto('/#admin/data')
   const card = page.getByRole('region', { name: 'Stock changes from a list' })
+  // Before any sheet is chosen the card says what one has to look like, and gives an empty one to fill in (audit of 1 January 2027).
+  await expect(card).toContainText('Its columns are called Number, Product and Change, then Into number and Into.')
+  await expect(card).toContainText('Change says one of Combine into, Take out, Own label, Counted or Department.')
+  const empty = page.waitForEvent('download')
+  await card.getByRole('button', { name: 'Download an empty sheet' }).click()
+  expect((await empty).suggestedFilename()).toBe('stock-changes.csv')
   await card.getByLabel('Sheet of changes').setInputFiles(file)
   await expect(card.getByText(`Helix typed twice ${id}: becomes part of Helix ${id}`)).toBeVisible()
   await expect(card.getByText(`Test desk ${id}: comes out of the list`)).toBeVisible()
@@ -84,4 +90,10 @@ test('a sheet of decisions shows every change, asks once and makes them', async 
   await page.goto('/#admin/data')
   await card.getByLabel('Sheet of changes').setInputFiles(file)
   await expect(card.getByText('5 already as the list says')).toBeVisible()
+  // The same rows copied out of a spreadsheet and pasted, which come split by tabs, are read as the file is.
+  await card.getByRole('button', { name: 'Clear' }).click()
+  await expect(card.getByText('5 already as the list says')).toHaveCount(0)
+  await card.getByLabel('Or paste its rows, with the column names first').fill(csv.replace(/,/g, '\t'))
+  await expect(card.getByText('5 already as the list says')).toBeVisible()
+  await expect(card.getByText(/^Read from/)).toHaveCount(0)
 })

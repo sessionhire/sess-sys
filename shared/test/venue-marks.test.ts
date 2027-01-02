@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { commandSchemas } from '../src/commands.ts'
 import { READS_EVERYTHING, readsVenueMarksOf } from '../src/reading.ts'
 import { venueMarksView } from '../src/sync/venue-marks-view.ts'
-import { drawingOf, layerOfferNote, layerOfferTaken, layerOfferWords, layersToMark, loadWords, markFacts, marksFromLayer, marksInWords, nextMarkName, onFloor, onPlan, type LayerOffer, type PlanSettings, type VenueMark } from '../src/venue-marks.ts'
+import { drawingOf, layerOfferNote, layerOfferTaken, layerOfferWords, layersToMark, loadWords, markFacts, marksFromLayer, marksInWords, nextMarkName, noteForCrew, onFloor, onPlan, type LayerOffer, type PlanSettings, type VenueMark } from '../src/venue-marks.ts'
 
 /** Marks on a venue's 3D plan (ADR 0325): their places on a drawing, their words, and what's refused. */
 
@@ -104,6 +104,10 @@ describe("marks from a drawing's layers (point 9)", () => {
     expect(made.map((m) => m.points)).toEqual(POINTS.at.map((p) => [p]))
     expect(made.every((m) => m.loadKg === null && m.height === null && m.source === '' && m.drawing === 'hall' && m.planId === 'p1')).toBe(true)
     expect(made[0]!.note).toBe("From the drawing's layer RIGGING POINTS.")
+    // That is the office's working note: crew aren't shown it, and are shown what's typed after it, or in its place (audit of 1 January 2027).
+    expect(noteForCrew(made[0]!.note)).toBe('')
+    expect(noteForCrew("From the drawing's layer RIG.1 POINTS. Above the bar, ask the house rigger.")).toBe('Above the bar, ask the house rigger.')
+    expect(noteForCrew('Behind the curtain, left.')).toBe('Behind the curtain, left.')
     expect(markFacts(made[0]!)).toEqual(['load limit not known', 'height not known'])
     // Each is one the server takes as it is.
     for (const m of [...made, ...marksFromLayer(SOCKETS, { planId: 'p1', drawing: 'hall' }, [], ['x', 'y'])]) expect(save.safeParse(m).success).toBe(true)

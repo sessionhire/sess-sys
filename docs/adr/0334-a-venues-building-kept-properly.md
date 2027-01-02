@@ -1,6 +1,6 @@
 # ADR 0334: A venue's building, kept properly
 
-- **Status:** proposed
+- **Status:** proposed; the earlier files are a fold in the page's last card, The file, by [ADR 0384](0384-a-3d-plans-page-in-cards-and-a-freelancers-data-in-words.md)
 - **Date:** 27 December 2026
 - **Asked for by:** Colly, after the review of the 3D work: "Do all recommendations to the full extent."
 - **Builds on:** [ADR 0311](0311-a-venue-in-3d.md), [ADR 0323](0323-corrections-to-a-venue-from-the-other-apps.md) and [ADR 0329](0329-a-phone-scan-of-a-venue.md).
