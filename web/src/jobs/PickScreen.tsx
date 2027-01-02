@@ -1571,11 +1571,24 @@ function Count({ row, job, mode, say }: { row: PickRow; job: JobView; mode: Dire
   const lose = () => {
     const n = qty.trim() ? Number(qty) : cantFind
     if (!Number.isInteger(n) || n < 1) return refuse('How many? A whole number, please.')
-    if (n > onShelf) return refuse(`The stock list has ${onShelf.toLocaleString('en-IE')} on the shelf, so that's the most that can be missing from it.`)
-    void run(() => reportFault({ kind: 'missing', assetId: null, modelId: row.modelId, qty: n, projectId: null, usable: false, note: `Couldn't be found on the shelf, picking for ${job.name}.` })).then((ok) => {
+    if (n > findable)
+      return refuse(
+        findable > 0
+          ? `The stock list has ${findable.toLocaleString('en-IE')} on the shelf that ${findable === 1 ? "isn't" : "aren't"} reported already, so that's the most that can be missing from it.`
+          : `All ${onShelf.toLocaleString('en-IE')} on the shelf ${onShelf === 1 ? 'is' : 'are'} reported already.`,
+      )
+    const id = newId()
+    void run(() => reportFault({ id, kind: 'missing', assetId: null, modelId: row.modelId, qty: n, projectId: null, usable: false, note: `Couldn't be found on the shelf, picking for ${job.name}.` })).then((ok) => {
       if (!ok) return
       setQty('')
-      say('warn', `${n.toLocaleString('en-IE')} × ${name} can't be found. ${n === 1 ? "It's" : "They're"} on Repairs, to be found or written off, and off what's free for jobs.`, { about: { projectId: job.id, modelId: row.modelId } })
+      const many = `${n.toLocaleString('en-IE')} × ${name}`
+      // One press reports every one the job still needs, so it's taken back in one (audit of 1 January 2027, finding 25): the
+      // report is closed as found, which puts them back on what's free for jobs, as the opposite is how a slip is undone (ADR 0072).
+      const undo: Undo = {
+        run: () => client.mutate('fault.close', { id, outcome: 'found', at: new Date().toISOString() }),
+        said: `${many} ${n === 1 ? "isn't" : "aren't"} reported missing: back on what's free for jobs.`,
+      }
+      say('warn', `${many} can't be found. ${n === 1 ? "It's" : "They're"} on Repairs, to be found or written off, and off what's free for jobs.`, { undo, about: { projectId: job.id, modelId: row.modelId } })
     })
   }
   const go = (what: Direction | 'missing', all?: number) => {
@@ -1584,14 +1597,26 @@ function Count({ row, job, mode, say }: { row: PickRow; job: JobView; mode: Dire
     const moved = newId()
     void run(() =>
       what === 'missing'
-        ? reportFault({ kind: 'missing', assetId: null, modelId: row.modelId, qty: n, projectId: job.id, usable: false, note: '' })
+        ? reportFault({ id: moved, kind: 'missing', assetId: null, modelId: row.modelId, qty: n, projectId: job.id, usable: false, note: '' })
         : record(job.id, what, { modelId: row.modelId, qty: n }, { id: moved })
     ).then((ok) => {
       if (!ok) return
       setQty('')
       const many = `${n.toLocaleString('en-IE')} × ${name}`
       const about = { projectId: job.id, modelId: row.modelId }
-      if (what === 'missing') return say('warn', `${many} marked missing.`, { about })
+      if (what === 'missing')
+        return say('warn', `${many} marked missing.`, {
+          about,
+          // Taken back as a numbered item's is (ADR 0072): the report is closed as found, and a count that names it as what it
+          // undoes puts the kit out with the job again, so it reads as neither missing nor back.
+          undo: {
+            run: async () => {
+              await client.mutate('fault.close', { id: moved, outcome: 'found', at: new Date().toISOString() })
+              await record(job.id, 'out', { modelId: row.modelId, qty: n }, { undoes: moved })
+            },
+            said: `${many} ${n === 1 ? "isn't" : "aren't"} missing: out with ${job.name} again.`,
+          },
+        })
       const undo: Undo = { run: () => record(job.id, what === 'out' ? 'in' : 'out', { modelId: row.modelId, qty: n }, { undoes: moved }), said: what === 'out' ? `${many} not counted out.` : `${many} not counted back.` }
       say('ok', what === 'out' ? `${many} counted out.` : `${many} counted back.`, { undo, about })
     })
@@ -1613,8 +1638,10 @@ function Count({ row, job, mode, say }: { row: PickRow; job: JobView; mode: Dire
   const unlisted = notInStockList(row)
   const left = Math.max(0, row.need - row.out)
   const rest = mode === 'out' ? (row.lines.length ? (unlisted ? left : Math.min(left, onShelf)) : 0) : row.counted
-  // What the job still needs that the stock list says is on the shelf: the most a picker can fail to find.
-  const cantFind = mode === 'out' && row.lines.length ? Math.min(left, onShelf) : 0
+  // What the job still needs that the stock list says is on the shelf: the most a picker can fail to find. What is reported
+  // missing or unfit already isn't offered again, so a second press can't report more than the shelf holds (finding 25).
+  const findable = Math.max(0, onShelf - row.unusableCounted)
+  const cantFind = mode === 'out' && row.lines.length ? Math.min(left, findable) : 0
   return (
     <form className="count-row" onSubmit={submit} aria-label={`${label} ${name}`}>
       <p>
@@ -1648,13 +1675,15 @@ function Count({ row, job, mode, say }: { row: PickRow; job: JobView; mode: Dire
         aria-label={`How many to ${label.toLowerCase()}`}
         placeholder="How many"
       />
+      {/* The quiet one of the pair sits at the far end of a line of its own, twice the row's gap under Count out, so a gloved
+          miss for one isn't the other (the design system's row actions; finding 25). */}
       {mode === 'in' && row.counted > 0 && (
-        <button type="button" ref={missingRef} className="link" onClick={() => go('missing')}>
+        <button type="button" ref={missingRef} className="link quiet apart" onClick={() => go('missing')}>
           Missing
         </button>
       )}
       {cantFind > 0 && (
-        <button type="button" ref={missingRef} className="link" onClick={lose}>
+        <button type="button" ref={missingRef} className="link quiet apart" onClick={lose}>
           Can't find {cantFind === 1 ? 'it' : 'them'}
           <span className="sr-only">: {name}</span>
         </button>

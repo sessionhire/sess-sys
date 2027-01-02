@@ -77,6 +77,8 @@ export interface PickRow {
   unanswered: number
   /** How many of the product can't go out, anywhere: missing, not fit to use, or not passed an inspection. */
   unusable: number
+  /** Of those, the counted ones (none numbered): what a report has already taken off the shelf's count. */
+  unusableCounted: number
   /** Where to find the ones that aren't out, by place: items that can't go out left out. */
   from: PickFrom[]
   /**
@@ -247,9 +249,10 @@ export function moveTallies(
       else c.back += m.qty
     }
   }
-  // Counted kit reported missing from a job: missing until found, then back.
+  // Counted kit reported missing from a job: missing until found, then back. A report taken back with Undo (the count that
+  // names it as what it undoes) was a slip: the kit is neither missing nor back, but out with the job as it was.
   for (const f of faults?.all ?? []) {
-    if (f.kind !== 'missing' || f.assetId || !f.projectId) continue
+    if (f.kind !== 'missing' || f.assetId || !f.projectId || undone.has(f.id)) continue
     const c = tally(f.projectId, f.modelId)
     if (f.outcome === 'found') c.back += f.qty
     else c.missing += f.qty
@@ -356,6 +359,7 @@ export function movesView(
           stayed: 0,
           unanswered: 0,
           unusable: faults?.unusable(modelId) ?? 0,
+          unusableCounted: faults?.unusableCounted(modelId) ?? 0,
           from: [],
           held: [],
         }

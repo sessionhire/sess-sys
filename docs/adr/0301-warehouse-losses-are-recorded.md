@@ -1,6 +1,6 @@
 # ADR 0301: Warehouse losses are recorded
 
-- **Status:** accepted
+- **Status:** accepted; point 1 now has an Undo, a limit at what the shelf holds and room from Count out, by [ADR 0371](0371-a-slip-on-missing-is-taken-back-with-undo.md)
 - **Date:** 14 December 2026
 - **Asked for by:** Colly, 14 December 2026: "Go with 5 and 6, merge as I go" of the missing-kit plan (step 5:
   "Can't find it going out, a short count recorded as missing, and a yearly loss total").

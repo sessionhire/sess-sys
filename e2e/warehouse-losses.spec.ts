@@ -90,3 +90,67 @@ test("kit that can't be found picking, or is short at a count, is recorded missi
   await page.locator('.lost-year').scrollIntoViewIfNeeded()
   await page.screenshot(shot('11-lost-this-year-phone'))
 })
+
+test('a slip on Can’t find them or Missing is taken back with Undo, and what is reported already is not offered again', async ({ browser, request }) => {
+  const id = Date.now().toString(36)
+  const [going, ended, mic, cable, bay] = [`Pier Sessions ${id}`, `Mill Sessions ${id}`, `Vocal mic ${id}`, `Powercon 5 m ${id}`, `Bay D4 ${id}`]
+  const today = new Date(`${new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Dublin' })}T12:00:00Z`)
+  const day = (n: number) => new Date(today.getTime() + n * 86_400_000).toISOString().slice(0, 10)
+  const product = (key: string, name: string) =>
+    ['model.create', { id: `${key}-${id}`, name, department: 'audio', category: '', tracking: 'bulk', isCase: false, valueCents: 4500, notes: '' }] as [string, Record<string, unknown>]
+  await push(request, `u-${id}`, [
+    ['place.upsert', { id: `d-${id}`, name: bay, notes: '' }],
+    product('m', mic),
+    product('p', cable),
+    ['stock.set', { modelId: `m-${id}`, placeId: `d-${id}`, caseId: null, qty: 8 }],
+    ['stock.set', { modelId: `p-${id}`, placeId: `d-${id}`, caseId: null, qty: 20 }],
+    ['project.create', { id: `g-${id}`, name: going, clientId: null, venueId: null, status: 'confirmed', notes: '' }],
+    ['phase.add', { id: `gp-${id}`, projectId: `g-${id}`, name: 'Show', start: day(1), end: day(1), venueId: null, notes: '' }],
+    ['kit.add', { id: `gk-${id}`, projectId: `g-${id}`, phaseId: null, modelId: `m-${id}`, qty: 8, subhireQty: 0, supplier: '', notes: '' }],
+    ['project.create', { id: `e-${id}`, name: ended, clientId: null, venueId: null, status: 'confirmed', notes: '' }],
+    ['phase.add', { id: `ep-${id}`, projectId: `e-${id}`, name: 'Show', start: day(-1), end: day(-1), venueId: null, notes: '' }],
+    ['kit.add', { id: `ek-${id}`, projectId: `e-${id}`, phaseId: null, modelId: `p-${id}`, qty: 6, subhireQty: 0, supplier: '', notes: '' }],
+    ['move.record', { id: `eo-${id}`, projectId: `e-${id}`, direction: 'out', assetId: null, modelId: `p-${id}`, qty: 6, at: `${day(-1)}T08:00:00Z` }],
+  ])
+
+  const page = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage()
+  const said = page.getByRole('status', { name: 'Last scan' })
+
+  // Picking. The quiet button isn't where a near miss for Count out lands: under it by twice the row's gap, and off to the far end.
+  await page.goto(`/#jobs/g-${id}/pick`)
+  await expect(page.locator('.conn')).toHaveText('Up to date')
+  const row = pickRow(page, mic)
+  const cant = row.getByRole('button', { name: /^Can't find them/ })
+  const [out, lost] = await Promise.all([row.getByRole('button', { name: 'Count out 8' }).boundingBox(), cant.boundingBox()])
+  expect(lost!.y - (out!.y + out!.height), 'the gap under Count out').toBeGreaterThanOrEqual(16)
+  expect(lost!.x, "Can't find them starts past the end of Count out").toBeGreaterThanOrEqual(out!.x + out!.width)
+  expect(lost!.height).toBeGreaterThanOrEqual(44)
+
+  // One press, with nothing typed, reports all eight: it says so with an Undo, and the eight aren't offered a second time.
+  await cant.click()
+  await expect(said).toContainText(`8 × ${mic} can't be found. They're on Repairs, to be found or written off, and off what's free for jobs.`)
+  await expect(row.locator('.lost-counted')).toHaveText('8 of these are reported missing, so fewer are on the shelf than it says.')
+  await expect(cant).toHaveCount(0)
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect(said).toHaveText(`Undone: 8 × ${mic} aren't reported missing: back on what's free for jobs.`)
+  await expect(row.locator('.lost-counted')).toHaveCount(0)
+  await expect(cant).toBeVisible()
+  await expect(page.locator('.conn')).toHaveText('Up to date')
+  // Nothing is left open on Repairs for it.
+  await page.goto('/#stock/repairs')
+  await expect(page.getByRole('heading', { level: 1, name: 'Repairs' })).toBeVisible()
+  await expect(page.locator('.fault-list > li').filter({ hasText: mic })).toHaveCount(0)
+
+  // Checking back: Missing on a counted line is taken back the same way, and the cables are out with the job again.
+  await page.goto(`/#jobs/e-${id}/pick`)
+  await expect(page.getByRole('heading', { name: 'Kit coming back' })).toBeVisible()
+  const back = pickRow(page, cable)
+  const before = await page.locator('.pick-total').textContent()
+  await back.getByLabel('How many to count back').fill('2')
+  await back.getByRole('button', { name: 'Missing' }).click()
+  await expect(said).toContainText(`2 × ${cable} marked missing.`)
+  await expect(page.locator('.pick-total')).not.toHaveText(before!)
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect(said).toHaveText(`Undone: 2 × ${cable} aren't missing: out with ${ended} again.`)
+  await expect(page.locator('.pick-total')).toHaveText(before!)
+})
