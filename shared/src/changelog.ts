@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.439.4',
+    date: '2027-01-02',
+    title: 'A change that is turned down changes nothing else, and what was removed stays removed',
+    what: "On Colly's go, the second of the reliability set from the audit of 1 January. When a quote is saved and its kit list follows, and the save is turned down because someone else changed the quote first, the kit changes that went with it are now turned down too, so a quote and its kit list don't come apart. Not done lists the one change, with what you typed. When someone removes a supplier, a storage place, a package, a document, a mark or something placed on a venue's plan, a task, an item's certificate, a place in a rack or a vehicle's document, a change made to it on a phone that was out of signal no longer brings it back: the phone is told it was removed, what was typed is kept beside the message, and it can be added again if it is still wanted. Whoever removed it can still put it back with Undo. A person who was combined with another is not made again by an old copy either. And Start fresh, with backups on, now keeps documents, plans and photos for 35 days, as long as the backup made first is kept, so putting that backup back finds its files. The card says so, and says that with backups off they are deleted straight away.",
+    prs: [732],
+    adrs: [365, 366, 367],
+  },
+  {
     version: '1.439.3',
     date: '2027-01-01',
     title: 'An email goes once, and what stops now says so',
