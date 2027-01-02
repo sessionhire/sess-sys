@@ -70,6 +70,11 @@ the live bucket, not even to practise putting a backup back: it would
 work through its own list of files to delete. Practise with a bucket of
 its own.
 
+A backup holds the details, not these files. So after **Start fresh**
+(Admin › Data) the files stay in the bucket for 35 days, as long as the
+backup made first is kept, and that backup put back within those days
+finds them ([Decision 0367](adr/0367-after-a-fresh-start-the-files-wait-as-long-as-the-backup.md)).
+
 ## Encrypting the backups
 
 A backup holds everything, every freelancer's private link included, so

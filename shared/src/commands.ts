@@ -120,6 +120,11 @@ export interface Mutation<N extends CommandName = CommandName> {
    * in the order they arrive, as before.
    */
   seen?: number
+  /**
+   * The change this one follows, by its id: it's made only if that one was. A job's kit is made to follow its quote as
+   * the quote saves, in changes of its own, so a save the server turns down leaves the kit as it was too (ADR 0365).
+   */
+  after?: string
 }
 
 export const mutationSchema = z.object({
@@ -130,6 +135,8 @@ export const mutationSchema = z.object({
   createdAt: z.string().max(40),
   // Anything but a change number counts as not said, so the change applies as from an older version rather than failing the push.
   seen: z.number().int().nonnegative().optional().catch(undefined),
+  // Anything but an id counts as not said, as with `seen`.
+  after: id.optional().catch(undefined),
 })
 
 /** Why the server turned a command down, in words for the person who sent it. */
@@ -138,4 +145,9 @@ export interface Rejection {
   message: string
   /** For `short`: how many more would be needed. */
   short?: number
+  /**
+   * Turned down only because the change it followed was (`Mutation.after`): that one's id. Its own refusal already says
+   * why, so a device doesn't list this one as well.
+   */
+  follows?: string
 }

@@ -3,6 +3,8 @@
 - **Status:** Accepted, 3 October 2026. Built in the fifth round, after
   the certificates a call needs
   ([ADR 0028](0028-certificates-a-call-needs-and-running-late.md)).
+  After Start fresh with a backup made first, the files wait 35 days before they are deleted, by
+  [ADR 0367](0367-after-a-fresh-start-the-files-wait-as-long-as-the-backup.md).
 - **Decides:** what a person's documents are, where their files are kept
   and who can read them, how a freelancer sends a new one from their
   private link and the office checks it, how a document's expiry joins

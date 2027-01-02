@@ -3,6 +3,32 @@
 Newest first. Each entry says what changed, what was checked, and what is
 waiting on someone.
 
+## 2 January 2027: a change turned down changes nothing else, and what was removed stays removed
+
+On Colly's go ("All of reliability"), findings 18 to 20 of the ten reliability findings of the audit of 1 January; the last three
+follow in one more pull request.
+
+- **A change that follows another** ([ADR 0365](adr/0365-a-change-that-follows-another.md)): a change can name the change it
+  follows, and the server turns it down when that one was turned down. The kit changes sent after a quote save follow it, from
+  the draft, from a quote started from a past job and from the quote's lines on Money, so a save refused as a clash no longer
+  leaves the kit list ahead of the quote. Not done lists the first refusal only.
+- **Something removed is not brought back by an older copy**
+  ([ADR 0366](adr/0366-something-removed-is-not-brought-back-by-an-older-copy.md)): eleven kinds of save now say what removes
+  their record (a supplier, a place, a package, a person's document, a document on a venue or client, a mark on a plan,
+  something in a layout, a task, an item's certificate, a place in a rack, a vehicle's document). A save from a device that
+  hadn't read the removal is turned down and said in words, with what was typed kept. Whoever removed it, or anyone who has
+  read that it's gone, can put it back. A person combined into another isn't made again.
+- **After a fresh start the files wait as long as the backup**
+  ([ADR 0367](adr/0367-after-a-fresh-start-the-files-wait-as-long-as-the-backup.md)): with a backup made first, stored files
+  are deleted 35 days on, which is how long that backup is kept; with backups off, at once, as before. The card says which.
+
+Checked: the typecheck; the shared tests of the list of what is checked for a clash and of the device's copy; the server's tests
+of clashes, quotes, documents and starting fresh, and the older files that hold the same saves (suppliers, places, packages,
+tasks, racks, attachments, venue marks and layouts, certificates, vehicles, combining people and places), a file at a time; the
+browser tests of two people on one record and of a quote's plan. The whole suite ran in the pull request's checks.
+
+Waiting on: nothing. Nothing is switched on or off by this.
+
 ## 1 January 2027: an email goes once, and what stops says so
 
 On Colly's go ("All of reliability"), the first four of the ten reliability findings of the audit of 1 January; the other six follow

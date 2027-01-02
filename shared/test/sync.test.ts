@@ -437,6 +437,30 @@ describe('the view', () => {
   })
 })
 
+describe('a change that follows another (ADR 0365)', () => {
+  it('is sent naming the one it follows, and is not listed when it is turned down only because that one was', async () => {
+    // Proves: the kit changes that follow a quote's save go up tied to it, and a refused save shows once in Not done, not once per kit line.
+    const server = new PretendServer()
+    const storage = new MemoryStorage()
+    const phone = await device(server, storage)
+    const first = await phone.mutate('place.upsert', place('p1'))
+    const then = await phone.mutate('place.upsert', place('p2'), { after: first.id })
+    const alone = await phone.mutate('place.upsert', place('p3'))
+    expect((await storage.load())?.outbox.map((m) => m.after)).toEqual([undefined, first.id, undefined])
+    server.refuse = (m) => {
+      const sent = m as { id?: string; after?: string }
+      if (sent.id === first.id) return { code: 'conflict', message: 'Bay p1 was changed while you had it open.' }
+      return sent.after === first.id ? { code: 'conflict', message: 'The change this followed was turned down, so this one wasn’t made either.', follows: first.id } : undefined
+    }
+    await phone.sync()
+    expect(server.pushes[0]!.mutations.map((m) => m.after)).toEqual([undefined, first.id, undefined])
+    expect(phone.view().problems.map((p) => p.mutation.id)).toEqual([first.id])
+    expect(phone.pendingCount).toBe(0)
+    expect(server.answered.get(then.id)).toMatchObject({ status: 'rejected' })
+    expect(server.answered.get(alone.id)).toMatchObject({ status: 'applied' })
+  })
+})
+
 describe('a device that cannot save', () => {
   it('takes a change of their own back and says why, and still shows what the server sends', async () => {
     const server = new PretendServer()

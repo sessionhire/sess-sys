@@ -3,14 +3,16 @@ import { randomBytes } from 'node:crypto'
 import { connect, type AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { addDays, dayLabel, FILE_TOO_BIG, FILES_WAIT, irishToday, MAX_FILE_BYTES, START_FRESH_WORDS, WEB_FILE, WRONG_FILE, type Document, type HistoryPage, type Person } from '@sh/shared'
+import { addDays, BACKUP_KEPT_DAYS, dayLabel, FILE_TOO_BIG, FILES_WAIT, irishToday, MAX_FILE_BYTES, START_FRESH_WORDS, WEB_FILE, WRONG_FILE, type Document, type HistoryPage, type Person } from '@sh/shared'
 import type { FastifyInstance } from 'fastify'
 import { afterEach, describe, expect, it } from 'vitest'
 import type { AppOptions } from '../src/app.ts'
+import { restoreBackup } from '../src/backup/format.ts'
 import { dirStore, type BackupStore } from '../src/backup/store.ts'
 import type { Db } from '../src/db.ts'
 import { DocumentFiles, FILE_GONE, FileLocked } from '../src/documents/files.ts'
 import { ANDROID, flashOf, IPHONE, server, staff, typedOnly } from './people.ts'
+import { scratchDb } from './scratch-db.ts'
 
 /**
  * People's documents (ADR 0029): the office adds, opens, replaces and
@@ -563,5 +565,41 @@ describe('made-up data and starting fresh', () => {
     expect((await db.query('SELECT 1 FROM document_files_to_delete')).rows).toHaveLength(0)
     const history: HistoryPage = await colly.history()
     expect(history.entries).toHaveLength(1)
+  })
+
+  it('keeps the files as long as the backup made first is kept, so putting that backup back finds them (ADR 0367)', async () => {
+    // Proves: a backup holds the details and not the files, so with backups on a fresh start leaves the files in the storage
+    // for the 35 days that backup is kept; the backup, put back, names a file that is still there; after that they go.
+    const backupsIn = folder()
+    const { app, db, colly, dir, upload, files } = await office({ backupStore: dirStore(backupsIn) })
+    expect((await upload('ipaf', { personId: 'padraig', kind: 'ipaf', title: 'IPAF card' }, PDF)).statusCode).toBe(200)
+    const [stored] = await files()
+    expect(stored).toBeDefined()
+
+    expect((await app.inject({ method: 'POST', url: '/api/data/start-fresh', cookies: colly.cookies, payload: { confirm: START_FRESH_WORDS } })).statusCode).toBe(200)
+    expect((await db.query('SELECT 1 FROM documents')).rows).toHaveLength(0)
+    expect(await files()).toEqual([stored])
+    const { rows: waiting } = await db.query<{ key: string; days: number }>(`SELECT key, extract(epoch FROM after - now()) / 86400 AS days FROM document_files_to_delete`)
+    expect(waiting).toHaveLength(1)
+    expect(Number(waiting[0]!.days)).toBeGreaterThan(BACKUP_KEPT_DAYS - 0.01)
+    expect(Number(waiting[0]!.days)).toBeLessThanOrEqual(BACKUP_KEPT_DAYS)
+
+    // The backup made first, put back into an empty database: its document names the file the storage still holds.
+    const { rows: runs } = await db.query<{ key: string }>(`SELECT key FROM backup_runs WHERE trigger = 'fresh' AND status = 'ok'`)
+    const copy = await scratchDb()
+    try {
+      await restoreBackup(copy, readFileSync(join(backupsIn, ...runs[0]!.key.split('/'))))
+      const { rows: back } = await copy.query<{ title: string; file_key: string }>(`SELECT title, file_key FROM documents`)
+      expect(back).toEqual([{ title: 'IPAF card', file_key: waiting[0]!.key }])
+      expect(existsSync(join(dir, ...back[0]!.file_key.split('/')))).toBe(true)
+      expect((await copy.query('SELECT 1 FROM document_files_to_delete')).rows).toHaveLength(0)
+    } finally {
+      await copy.close()
+    }
+
+    // Once that backup has aged out, nothing could put the details back, and the files go.
+    await db.query(`UPDATE document_files_to_delete SET after = now()`)
+    expect(await files()).toEqual([])
+    expect((await db.query('SELECT 1 FROM document_files_to_delete')).rows).toHaveLength(0)
   })
 })

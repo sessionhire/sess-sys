@@ -679,11 +679,14 @@ export function kitToAdd(view: View, lines: readonly QuoteLine[], jobId: string)
   return kitFromQuote(lines, (id) => view.money.package(id)?.items, view.kit.byJob.get(jobId) ?? [])
 }
 
-/** Puts what the quote wants on the job's kit list, for the whole job, each as a line of its own. */
-export async function addKitFromQuote(jobId: string, adds: readonly KitToAdd[]): Promise<void> {
+/**
+ * Puts what the quote wants on the job's kit list, for the whole job, each as a line of its own. `after` is the quote's
+ * save this follows, when it does: a save the server turns down then leaves the kit list as it was (ADR 0365).
+ */
+export async function addKitFromQuote(jobId: string, adds: readonly KitToAdd[], after?: string): Promise<void> {
   // Products before what goes with them, so each accessory finds its product's line to go under.
   for (const a of [...adds.filter((x) => !x.with), ...adds.filter((x) => x.with)])
-    await client.mutate('kit.add', { id: newId(), projectId: jobId, phaseId: null, modelId: a.modelId, qty: Math.min(MAX_QTY, a.qty), subhireQty: Math.min(MAX_QTY, a.subhireQty), supplier: a.supplier, notes: FROM_THE_QUOTE, ...placeOf(jobId, a) })
+    await client.mutate('kit.add', { id: newId(), projectId: jobId, phaseId: null, modelId: a.modelId, qty: Math.min(MAX_QTY, a.qty), subhireQty: Math.min(MAX_QTY, a.subhireQty), supplier: a.supplier, notes: FROM_THE_QUOTE, ...placeOf(jobId, a) }, { after })
 }
 
 /** Where a line from the quote goes on the list as it is now (ADR 0310): in its package, under its product's line, or on its own. */
@@ -697,10 +700,10 @@ function placeOf(jobId: string, to: { package?: string; with?: string }): { unde
  * The job's kit list made to follow its draft quote while the job is pencilled in (ADR 0126): what the quote wants goes
  * on, and what the quote put on and no longer wants comes off. Kit added or changed by hand stays as it is.
  */
-export async function matchKitToQuote(view: View, jobId: string, lines: readonly QuoteLine[]): Promise<void> {
-  await foldQuoteLines(view.kit.byJob.get(jobId) ?? [])
+export async function matchKitToQuote(view: View, jobId: string, lines: readonly QuoteLine[], after?: string): Promise<void> {
+  await foldQuoteLines(view.kit.byJob.get(jobId) ?? [], after)
   const m = kitToMatch(lines, (id) => view.money.package(id)?.items, view.kit.byJob.get(jobId) ?? [])
-  await addKitFromQuote(jobId, m.add)
+  await addKitFromQuote(jobId, m.add, after)
   const kit = new Map((client.view().kit.byJob.get(jobId) ?? []).map((l) => [l.id, l]))
   for (const { to, ...c } of m.change) {
     const was = kit.get(c.id)
@@ -708,13 +711,13 @@ export async function matchKitToQuote(view: View, jobId: string, lines: readonly
     const moves = place && (place.under !== (was?.under ?? null) || place.package !== (was?.package ?? ''))
     // Nothing to send for a line that's where it can be: its product may be on the list only inside a package.
     if (!moves && was?.qty === c.qty && was.subhireQty === c.subhireQty) continue
-    await client.mutate('kit.update', { ...c, ...(moves ? place : {}) })
+    await client.mutate('kit.update', { ...c, ...(moves ? place : {}) }, { after })
   }
-  for (const id of m.remove) await client.mutate('kit.remove', { id })
+  for (const id of m.remove) await client.mutate('kit.remove', { id }, { after })
   // The quote's hires on kit it had already put on (audit of 22 December 2026, finding 11); kit put on by hand is offered them.
   const now = client.view().kit.byJob.get(jobId) ?? []
   const ours = new Set(now.filter((l) => l.notes === FROM_THE_QUOTE && !l.phaseId).map((l) => l.id))
-  await carryHires(hiresToCarry(view, lines, jobId).filter((h) => ours.has(h.id)))
+  await carryHires(hiresToCarry(view, lines, jobId).filter((h) => ours.has(h.id)), after)
 }
 
 /** The hires on the quote that the job's kit list doesn't say yet (`hiresFromQuote`). */
@@ -723,15 +726,15 @@ export function hiresToCarry(view: View, lines: readonly QuoteLine[], jobId: str
 }
 
 /** Says on each kit line how many of it the quote hires in, and who from. */
-export async function carryHires(hires: readonly HireToCarry[]): Promise<void> {
-  for (const h of hires) await client.mutate('kit.update', { id: h.id, subhireQty: Math.min(MAX_QTY, h.subhireQty), supplier: h.supplier })
+export async function carryHires(hires: readonly HireToCarry[], after?: string): Promise<void> {
+  for (const h of hires) await client.mutate('kit.update', { id: h.id, subhireQty: Math.min(MAX_QTY, h.subhireQty), supplier: h.supplier }, { after })
 }
 
 /** A product the quote put on more than once, made one line again (`quoteLinesToFold`). */
-async function foldQuoteLines(kit: readonly KitLineView[]): Promise<void> {
+async function foldQuoteLines(kit: readonly KitLineView[], after?: string): Promise<void> {
   const f = quoteLinesToFold(kit)
-  for (const c of f.change) await client.mutate('kit.update', { id: c.id, qty: Math.min(MAX_QTY, c.qty), subhireQty: Math.min(MAX_QTY, c.subhireQty) })
-  for (const id of f.remove) await client.mutate('kit.remove', { id })
+  for (const c of f.change) await client.mutate('kit.update', { id: c.id, qty: Math.min(MAX_QTY, c.qty), subhireQty: Math.min(MAX_QTY, c.subhireQty) }, { after })
+  for (const id of f.remove) await client.mutate('kit.remove', { id }, { after })
 }
 
 /**

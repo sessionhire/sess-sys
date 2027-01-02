@@ -1,6 +1,7 @@
 # ADR 0019: Made-up data, and starting fresh
 
-- **Status:** Accepted, 30 September 2026.
+- **Status:** Accepted, 30 September 2026. With a backup made first, the stored files now wait 35 days, by
+  [ADR 0367](0367-after-a-fresh-start-the-files-wait-as-long-as-the-backup.md).
 - **Decides:** how the app can be tried with made-up data before the real
   jobs, crew and stock go in, and how it's all cleared afterwards, on the
   server and on every phone, without anything coming back.

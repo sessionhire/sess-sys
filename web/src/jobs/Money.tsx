@@ -488,9 +488,9 @@ function NewQuote({ view, on, onCancel }: { view: View; on?: string | undefined;
       for (const ph of phases.length && !hire ? phases : [{ name: KIND_PHASE[kind], start: f.start, end: f.end < f.start ? f.start : f.end }])
         await client.mutate('phase.add', { id: newId(), projectId: id, name: ph.name, start: ph.start, end: ph.end, venueId: null, notes: '' })
       const quoteLines = taking.map((x) => suggestionLine(x.s, newId())).slice(0, MAX_LINES)
-      await client.mutate('quote.save', { id: newId(), projectId: id, lines: quoteLines, discountPct: view.money.discountOf(clientId) ?? 0, notes: '', ...(clientId && asked.by.trim() ? { forName: asked.by.trim() } : {}) })
+      const saved = await client.mutate('quote.save', { id: newId(), projectId: id, lines: quoteLines, discountPct: view.money.discountOf(clientId) ?? 0, notes: '', ...(clientId && asked.by.trim() ? { forName: asked.by.trim() } : {}) })
       // Its kit on the job's kit list as well (ADR 0102), to change there as any kit is.
-      await addKitFromQuote(id, kitToAdd(view, quoteLines, id))
+      await addKitFromQuote(id, kitToAdd(view, quoteLines, id), saved.id)
     }).then((ok) => ok && (location.hash = `#jobs/${encodeURIComponent(id)}/quote`))
   }
   return (

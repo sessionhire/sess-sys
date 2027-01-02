@@ -158,6 +158,72 @@ describe('a quote', () => {
   })
 })
 
+describe("a job's kit, following its quote (ADR 0365)", () => {
+  const kitOn = async (app: FastifyInstance) => {
+    const kit = new Map<string, { qty: number }>()
+    for (const c of (await app.inject({ url: '/api/sync/pull?after=0' })).json().changes as { entity: string; id: string; op: string; data: { qty: number } }[]) {
+      if (c.entity !== 'kitLine') continue
+      if (c.op === 'delete') kit.delete(c.id)
+      else kit.set(c.id, c.data)
+    }
+    return Object.fromEntries([...kit].map(([id, l]) => [id, l.qty]))
+  }
+  const after = (first: Mutation, then: Mutation): Mutation => ({ ...then, after: first.id })
+
+  it('stays as it was when the save it followed is turned down, and changes when the save is made', async () => {
+    const { app, quote } = await gala()
+    await ok(
+      app,
+      m('model.create', { id: 'y10p', name: 'd&b Y10P', department: 'audio', category: '', tracking: 'bulk', isCase: false, valueCents: null, notes: '' }),
+      m('model.create', { id: 'sub', name: 'd&b B6', department: 'audio', category: '', tracking: 'bulk', isCase: false, valueCents: null, notes: '' })
+    )
+    // The draft, and its kit on the job's list, each change following the save that asked for it.
+    const first = save('v1', [line({ ref: 'y10p', qty: 8 })])
+    await ok(app, first, after(first, m('kit.add', { id: 'tops', projectId: 'gala', phaseId: null, modelId: 'y10p', qty: 8, subhireQty: 0, supplier: '', notes: 'From the quote' })))
+    expect(await kitOn(app)).toEqual({ tops: 8 })
+
+    // A colleague sends the quote while this device still has the draft open: its next save is turned down,
+    // and so is every change to the kit that followed that save, each saying which change it followed.
+    await ok(app, m('quote.sent', { id: 'v1', on: day(-10) }))
+    const late = save('v1', [line({ ref: 'y10p', qty: 12 }), line({ ref: 'sub', what: 'd&b B6', qty: 4 })])
+    const results = await send(
+      app,
+      late,
+      after(late, m('kit.update', { id: 'tops', qty: 12 })),
+      after(late, m('kit.add', { id: 'subs', projectId: 'gala', phaseId: null, modelId: 'sub', qty: 4, subhireQty: 0, supplier: '', notes: 'From the quote' })),
+      after(late, m('kit.remove', { id: 'tops' }))
+    )
+    expect(results.map((r) => r.status)).toEqual(['rejected', 'rejected', 'rejected', 'rejected'])
+    expect(results.map((r) => (r.status === 'rejected' ? r.reason.follows : 'made'))).toEqual([undefined, late.id, late.id, late.id])
+    expect(results[0]).toMatchObject({ reason: { message: 'Version 1 has gone to the client, so it stays as it was. Start a new version to change it.' } })
+    expect(await kitOn(app)).toEqual({ tops: 8 })
+    expect((await quote('v1')).lines[0]).toMatchObject({ qty: 8 })
+
+    // Sent again, as a phone does after a dropped answer: the same answers, and the kit still as it was.
+    expect((await send(app, late, after(late, m('kit.update', { id: 'tops', qty: 12 })))).map((r) => r.status)).toEqual(['rejected', 'rejected'])
+    expect(await kitOn(app)).toEqual({ tops: 8 })
+
+    // A change to the kit made by hand follows nothing, and is made; so is one that follows a save that was made.
+    await ok(app, m('kit.update', { id: 'tops', qty: 10 }))
+    const next = save('v2', [line({ ref: 'y10p', qty: 6 })])
+    await ok(app, next, after(next, m('kit.update', { id: 'tops', qty: 6 })))
+    expect(await kitOn(app)).toEqual({ tops: 6 })
+  })
+
+  it("is changed by a change that names one the server never had, or another device's", async () => {
+    const { app } = await gala()
+    await ok(app, m('model.create', { id: 'y10p', name: 'd&b Y10P', department: 'audio', category: '', tracking: 'bulk', isCase: false, valueCents: null, notes: '' }))
+    await ok(app, { ...m('kit.add', { id: 'tops', projectId: 'gala', phaseId: null, modelId: 'y10p', qty: 8, subhireQty: 0, supplier: '', notes: '' }), after: 'never-sent' })
+    // Another device's refused change is not this one's to follow.
+    const theirs = save('v1', [])
+    await ok(app, m('quote.save', { id: 'v1', projectId: 'gala', lines: [line()], discountPct: 0, notes: '' }), m('quote.sent', { id: 'v1', on: day(-10) }))
+    const res = await app.inject({ method: 'POST', url: '/api/sync/push', payload: { clientId: 'phone', mutations: [theirs] } })
+    expect(res.json().results[0].status).toBe('rejected')
+    await ok(app, after(theirs, m('kit.update', { id: 'tops', qty: 9 })))
+    expect(await kitOn(app)).toEqual({ tops: 9 })
+  })
+})
+
 describe('a quote number (ADR 0084)', () => {
   it('is given when a quote first goes, kept on every version, and carries on from the number Admin sets', async () => {
     const { app, quote } = await gala()

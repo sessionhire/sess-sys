@@ -171,6 +171,12 @@ export interface DataStatus {
 /** POST /api/data/start-fresh: typed, so it can't be done by a slip. */
 export const START_FRESH_WORDS = 'delete everything'
 
+/**
+ * How many days each night's backup is kept, and the one made before starting fresh. A backup holds the details and not
+ * the files, so after a fresh start the stored files wait this long before they're deleted (ADR 0367).
+ */
+export const BACKUP_KEPT_DAYS = 35
+
 export interface Poke {
   type: 'poke'
   cursor: number

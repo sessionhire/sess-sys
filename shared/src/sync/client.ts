@@ -275,8 +275,11 @@ export class SyncClient {
    * `from` is how far the copy had read that the person made it from, for a
    * form that has compared what was typed with the view it was drawn from
    * (`View.seen`, ADR 0304). Left out, it's as far as the device has read now.
+   *
+   * `after` is the change this one follows (`Mutation.after`): the server makes it only if that one was made.
    */
-  async mutate<N extends CommandName>(name: N, args: CommandInput<N>, from?: number): Promise<Mutation<N>> {
+  async mutate<N extends CommandName>(name: N, args: CommandInput<N>, how?: number | { from?: number; after?: string }): Promise<Mutation<N>> {
+    const { from, after } = typeof how === 'object' ? how : { from: how }
     const parsed = commandSchemas[name].safeParse(args)
     // A change this person's role can't make is said so here, before it's kept, as the server would (ADR 0034, ADR 0046).
     const refused = this.guard?.(name, parsed.success ? parsed.data : args)
@@ -285,7 +288,7 @@ export class SyncClient {
     // What the person was looking at, so the server can tell an edit to something changed elsewhere since (audit, 18 October 2026).
     // Never further than the copy has got: a view drawn before the server's data was put back counted from another copy.
     const seen = Math.min(from ?? Infinity, this.seenTo())
-    const mutation: Mutation<N> = { id: newId(), name, args: parsed.data as CommandArgs<N>, createdAt: this.now().toISOString(), seen }
+    const mutation: Mutation<N> = { id: newId(), name, args: parsed.data as CommandArgs<N>, createdAt: this.now().toISOString(), seen, ...(after ? { after } : {}) }
     this.state.outbox.push(mutation)
     this.version++
     const takeBack = () => {
@@ -548,7 +551,7 @@ export class SyncClient {
       const slice = waiting.slice(from, from + PUSH_SLICE)
       const { results, stale, busy } = await this.transport.push({
         clientId: this.state.clientId,
-        mutations: slice.map(({ id, name, args, createdAt, seen }) => ({ id, name, args, createdAt, ...(seen !== undefined ? { seen } : {}) })),
+        mutations: slice.map(({ id, name, args, createdAt, seen, after }) => ({ id, name, args, createdAt, ...(seen !== undefined ? { seen } : {}), ...(after ? { after } : {}) })),
         // On the same clock as each createdAt, so the server can tell how long each waited here.
         sentAt: this.now().toISOString(),
         ...(this.state.generation ? { generation: this.state.generation } : {}),
@@ -563,7 +566,8 @@ export class SyncClient {
         const r = byId.get(m.id)
         if (!r) kept.push(m)
         else if (r.status === 'applied') kept.push({ ...m, appliedSeq: r.seq })
-        else this.state.problems.push({ mutation: strip(m), reason: r.reason, at: this.now().toISOString() })
+        // Turned down only because the change it followed was: that one is in the list already, and says why.
+        else if (!r.reason.follows) this.state.problems.push({ mutation: strip(m), reason: r.reason, at: this.now().toISOString() })
       }
       this.state.outbox = kept
       this.version++
@@ -818,5 +822,5 @@ function missingFrom(faults: FaultsView): string {
  * lost, so it applies in the order it arrives, as from an older version.
  */
 function strip(m: PendingMutation): Mutation {
-  return { id: m.id, name: m.name, args: m.args, createdAt: m.createdAt }
+  return { id: m.id, name: m.name, args: m.args, createdAt: m.createdAt, ...(m.after ? { after: m.after } : {}) }
 }

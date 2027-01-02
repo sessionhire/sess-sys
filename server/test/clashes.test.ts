@@ -1,10 +1,12 @@
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { type CommandInput, type CommandName, type Phase, type Project } from '@sh/shared'
+import { CHECKED, checkedOf, type CommandInput, type CommandName, type Phase, type Project } from '@sh/shared'
 import type { FastifyInstance } from 'fastify'
 import { afterEach, describe, expect, it } from 'vitest'
 import { dirStore } from '../src/backup/store.ts'
+import { nowPartOf } from '../src/crew/handlers.ts'
+import { removedSince } from '../src/seen.ts'
 import { company, day, m, ok, phone, today, year } from './company.ts'
 
 /**
@@ -161,5 +163,127 @@ describe('every box (shared/src/checked.ts)', () => {
     await van.client.sync()
     const said = van.client.view().problems.map((p) => /^Someone changed the (.*) on another device before/.exec(p.reason.message)?.[1] ?? p.reason.message)
     expect(said).toEqual(BOXES.map((b) => b.says))
+  })
+})
+
+/** Something one person removes while another, out of signal, saves the copy they still have (ADR 0366). */
+interface Gone {
+  save: CommandName
+  args: Record<string, unknown>
+  /** What the phone changed on its copy. */
+  mine: Record<string, unknown>
+  /** What the change that removes it is sent. */
+  remove: Record<string, unknown>
+  /** The record in words, as the phone is told. */
+  what: string
+  before?: ReturnType<typeof m>[]
+}
+const gone = <N extends CommandName>(save: N, args: CommandInput<N>, mine: Partial<CommandInput<N>>, remove: Record<string, unknown>, what: string, before?: Gone['before']): Gone => ({ save, args, mine, remove, what, before }) as Gone
+
+const MARK = { id: 'r1', planId: 'hall', kind: 'rigging', name: 'R1', points: [[25_000, 9_000]] as [number, number][], height: 7.5, loadKg: 500, source: '', supply: '', width: null, high: null, note: '', drawing: 'a' } as const
+const LAID = { id: 'scr', projectId: 'gala', planId: 'hall', kind: 'screen', name: 'Main screen', at: [12_000, 4_000] as [number, number], up: 1.2, turn: 0, width: 6, height: 3.5, depth: 0.1, hung: false, weightKg: 640, hangsFrom: [] as string[], cols: 12, rows: 7, lineId: null, note: '', drawing: 'a' } as const
+
+/** Every save that makes its record when it isn't there, with the change that takes the record away. */
+const REMOVED: Gone[] = [
+  gone('supplier.upsert', { id: 'murt', name: 'Murt Hire', contacts: [], address: '', website: '', hires: '', notes: '' }, { notes: 'Collect before 4' }, { id: 'murt' }, 'the supplier Murt Hire'),
+  gone('place.upsert', { id: 'bay9', name: 'Bay 9', notes: '' }, { notes: 'Top shelf' }, { id: 'bay9' }, 'the place Bay 9'),
+  gone('package.save', { id: 'mics', name: 'Mic package', department: 'audio', dayCents: 10000, rate: 'weekly', items: [{ modelId: 'xlr', qty: 4 }], notes: '' }, { notes: 'With clips' }, { id: 'mics' }, 'the package Mic package'),
+  gone('document.save', { id: 'ins', personId: 'dara', kind: 'other', title: 'Insurance', expires: null }, { title: 'Insurance, 2027' }, { id: 'ins' }, 'the document “Insurance”'),
+  gone('attachment.save', { id: 'ra', owner: 'venue', ownerId: 'nb', kind: 'other', title: 'Risk assessment', link: 'https://example.com/ra' }, { title: 'Risk assessment, v2' }, { id: 'ra' }, 'the document “Risk assessment”'),
+  gone('venueMark.save', { ...MARK, points: [...MARK.points] }, { note: 'Ask the house first' }, { id: 'r1', planId: 'hall' }, 'the mark R1'),
+  gone('layoutItem.save', { ...LAID, at: [...LAID.at], hangsFrom: [] }, { note: 'Upstage centre' }, { id: 'scr', projectId: 'gala' }, 'Main screen in the layout'),
+  gone('task.save', { id: 'haze', title: 'Order haze', note: '', jobId: null, ownerId: null, dueOn: null }, { note: 'Two cans' }, { id: 'haze' }, 'the task “Order haze”'),
+  gone('itemCertificate.save', { id: 'pat', kind: 'pat', title: 'PAT certificate', day: today, expires: null, assetIds: ['a1'], link: 'https://example.com/pat' }, { title: 'PAT certificate, 2027' }, { id: 'pat' }, 'the certificate “PAT certificate”'),
+  gone('rackSlot.set', { ...SLOT, top: 1 }, { notes: 'Spare amp' }, { id: 's1' }, 'this place in the rack', [m('model.update', { id: 'rack', isRack: true, units: 6 })]),
+  gone('vehicleDocument.save', { id: 'cert', vehicleId: 'van', kind: 'insurance', title: 'Insurance certificate', link: 'https://example.com/ins.pdf', shown: true }, { title: 'Insurance, 2027' }, { id: 'cert' }, 'the document “Insurance certificate”'),
+]
+
+/** What the feed last said of each: there, or gone. */
+async function there(app: FastifyInstance, of: readonly Gone[]): Promise<boolean[]> {
+  const changes: { entity: string; id: string; op: string }[] = (await app.inject({ url: '/api/sync/pull?after=0' })).json().changes
+  return of.map((g) => changes.filter((c) => c.entity === checkedOf(g.save)!.entity && c.id === g.args.id).at(-1)?.op === 'put')
+}
+
+/** A company with a 3D plan on Northbank, which a mark and a layout go on. */
+async function withAPlan() {
+  const dir = mkdtempSync(join(tmpdir(), 'sh-clashes-'))
+  folders.push(dir)
+  const made = await company({ documentStore: dirStore(dir) })
+  const q = new URLSearchParams({ client: 'office', owner: 'venue', ownerId: 'nb', kind: 'plan-3d', title: 'Main hall', link: '', crew: '0' })
+  const file = Buffer.from(JSON.stringify({ format: 'letissier/venue', version: 1, venue: { id: 'a', name: 'Northbank', kind: 'plan' }, plan: [] }))
+  const res = await made.app.inject({ method: 'POST', url: `/api/attachments/hall/file?${q}`, headers: { 'content-type': 'application/octet-stream' }, payload: file })
+  expect(res.statusCode, res.body).toBe(200)
+  return made
+}
+
+describe('something removed while a phone was out of signal (ADR 0366)', () => {
+  it('has every save that would make its record again, each with the change that removes it', () => {
+    const makes = (Object.keys(CHECKED) as CommandName[]).filter((n) => checkedOf(n)!.removedBy)
+    expect(REMOVED.map((g) => g.save).sort(), 'Give each save with removedBy in shared/src/checked.ts a row in REMOVED').toEqual([...makes].sort())
+  })
+
+  it('is not brought back by a save of the copy the phone still had, and the phone is told in words', async () => {
+    const { app } = await withAPlan()
+    for (const g of REMOVED) await ok(app, ...(g.before ?? []), m(g.save, g.args as never))
+    const van = await phone(app, 'van')
+    van.signal.on = false
+    for (const g of REMOVED) await van.client.mutate(g.save, { ...g.args, ...g.mine } as never)
+    for (const g of REMOVED) await ok(app, m(checkedOf(g.save)!.removedBy!, g.remove as never))
+    expect(await there(app, REMOVED)).toEqual(REMOVED.map(() => false))
+
+    van.signal.on = true
+    await van.client.sync()
+    expect(van.client.view().problems.map((p) => p.reason.message)).toEqual(REMOVED.map((g) => removedSince(g.what)))
+    expect(await there(app, REMOVED)).toEqual(REMOVED.map(() => false))
+    // What was typed is kept with each, to copy.
+    expect(van.client.view().problems.map((p) => p.mutation.args)).toMatchObject(REMOVED.map((g) => g.mine))
+  })
+
+  it('is put back by a save made knowing it had gone, and by whoever removed it themselves', async () => {
+    const { app } = await company()
+    const task = REMOVED.find((g) => g.save === 'task.save')!
+    const van = await phone(app, 'van')
+    const office = await phone(app, 'office-desk')
+    await van.client.mutate('task.save', task.args as never)
+    await van.client.sync()
+    await office.client.sync()
+
+    // Removed on this phone with no signal, then written again from the copy it had before: its own to put back.
+    van.signal.on = false
+    const before = van.client.view().seen
+    await van.client.mutate('task.remove', { id: 'haze' })
+    await van.client.mutate('task.save', { ...task.args, note: 'Back on the list' } as never, before)
+    van.signal.on = true
+    await van.client.sync()
+    expect(van.client.view().problems).toEqual([])
+    expect(await there(app, [task])).toEqual([true])
+
+    // Removed by the office; the phone hears of it, and a save after that is one made knowing.
+    await office.client.sync()
+    await office.client.mutate('task.remove', { id: 'haze' })
+    await office.client.sync()
+    await van.client.sync()
+    await van.client.mutate('task.save', { ...task.args, note: 'Wanted after all' } as never)
+    await van.client.sync()
+    expect(van.client.view().problems).toEqual([])
+    expect(await there(app, [task])).toEqual([true])
+  })
+
+  it('does not make a second person of someone combined into another, whatever the phone says it had read', async () => {
+    const { app } = await company()
+    const twice: CommandInput<'person.upsert'> = { id: 'dara2', name: 'Dara Quin', kind: 'freelancer', email: null, phone: '+353870000001', skills: [], notes: '' }
+    await ok(app, m('person.upsert', twice))
+    const van = await phone(app, 'van')
+    van.signal.on = false
+    await van.client.mutate('person.upsert', { ...twice, notes: 'Has a van' })
+    await ok(app, m('person.merge', { id: 'dara', from: ['dara2'] }))
+    van.signal.on = true
+    await van.client.sync()
+    expect(van.client.view().problems.map((p) => p.reason.message)).toEqual([nowPartOf('Dara Quinn')])
+    // From an older copy of the app, which says nothing of what it had read: the same answer.
+    const res = await app.inject({ method: 'POST', url: '/api/sync/push', payload: { clientId: 'old-phone', mutations: [m('person.upsert', { ...twice, notes: 'Has a van' })] } })
+    expect(res.json().results[0]).toMatchObject({ status: 'rejected', reason: { message: nowPartOf('Dara Quinn') } })
+    const people: { entity: string; id: string; op: string }[] = (await app.inject({ url: '/api/sync/pull?after=0' })).json().changes.filter((c: { entity: string; id: string }) => c.entity === 'person' && c.id === 'dara2')
+    expect(people.at(-1)?.op).toBe('delete')
   })
 })

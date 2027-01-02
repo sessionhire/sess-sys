@@ -52,6 +52,35 @@ describe('what is checked for a clash', () => {
     for (const name of checked) for (const [f, words] of Object.entries(checkedOf(name)!.fields)) expect(words, `${name}.${f}`).not.toMatch(/^$|^(the|a|an|what|where|when|how|whether|who|their|our|my|this) |\.$/i)
   })
 
+  it('says of every save that can make its record how the record goes, so one removed is not made again (ADR 0366)', () => {
+    /** Saves that need no such rule, and why: nothing takes the record away, or the save has its own answer when it has gone. */
+    const NEVER_BACK: Partial<Record<CommandName, string>> = {
+      'venue.upsert': 'A venue is never removed.',
+      'client.upsert': 'A client is never removed.',
+      'vehicle.save': 'A vehicle is archived, which keeps it.',
+      'person.upsert': 'A person is archived, which keeps them; one combined into another is refused by name (server/src/crew/handlers.ts).',
+      'quote.save': 'A deleted draft is kept, and a save of it is refused (ADR 0135).',
+      'venueSight.save': 'Changes one that is there, and never makes one.',
+      'jobPhoto.save': 'Changes one that is there, and never makes one.',
+      'debrief.save': 'Goes only with its job, and a job that has gone is refused.',
+      'jobStep.set': 'Goes only with its job, and a job that has gone is refused.',
+      'siteTime.set': 'Goes only with its booking, and a booking that has gone is refused.',
+      'stock.set': 'A count, not a record: none left is how it goes, and a count said is how it comes back.',
+    }
+    const saves = checked.filter((n) => /\.(save|upsert|set)$/.test(n))
+    const unsaid = saves.filter((n) => !checkedOf(n)!.removedBy && !checkedOf(n)!.clears && !NEVER_BACK[n])
+    expect(unsaid, 'Give each removedBy (the change that removes its record) in shared/src/checked.ts, or say here why it needs none').toEqual([])
+    expect(Object.keys(NEVER_BACK).filter((n) => !saves.includes(n as never) || checkedOf(n as CommandName)!.removedBy)).toEqual([])
+    for (const n of checked) {
+      const by = checkedOf(n)!.removedBy
+      if (!by) continue
+      expect(COMMAND_NAMES, `${n} is removed by ${by}`).toContain(by)
+      // The record a removal takes is found by the same id the save carries.
+      expect(argsOf(by), `${by} names its record by id`).toContain('id')
+      expect(argsOf(n), `${n} names its record by id`).toContain('id')
+    }
+  })
+
   it('knows which boxes hold words someone typed, to give them back', () => {
     // Picked, not typed: a record by its id, a day, a time, and the survey the server read the fuel price from.
     const PICKED = /Id$|(Day|On|By|At|Time)$|^(start|end|on|from|day|expires|patDue|arrived|left|fuelMonth)$/

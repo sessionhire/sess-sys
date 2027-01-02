@@ -717,9 +717,10 @@ export function Draft({ q, view, job, onPrint }: { q: QuoteView; view: View; job
     if (!p) return
     waiting.current = undefined
     void run(async () => {
-      await client.mutate('quote.save', p)
+      const saved = await client.mutate('quote.save', p)
       const f = following.current
-      if (f.mayKit && holdOf(f.job.status) === 'pencilled') await matchKitToQuote(f.view, f.job.id, p.lines)
+      // Following this save: the kit stays as it was if the server turns the save down (ADR 0365).
+      if (f.mayKit && holdOf(f.job.status) === 'pencilled') await matchKitToQuote(f.view, f.job.id, p.lines, saved.id)
     })
   }
   const key = payload ? JSON.stringify(payload) : ''

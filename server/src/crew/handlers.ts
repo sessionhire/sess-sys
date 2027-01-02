@@ -432,11 +432,21 @@ async function checkWhoSignsIn(ctx: Ctx, was: Person | undefined, next: { id: st
   if (rows[0]) throw new Refused({ code: 'conflict', message: emailInUseRefusal(rows[0].name) })
 }
 
+/** Said to whoever saves a person who is part of another's record now. */
+export const nowPartOf = (name: string) => `This person was combined with ${name}, so they're one record now and this wasn't saved. Open ${name} to change their details.`
+
+async function refuseIfCombined(ctx: Ctx, id: string) {
+  const { rows } = await ctx.tx.query<{ name: string }>('SELECT p.name FROM person_merges m JOIN people p ON p.id = m.into_id WHERE m.from_id = $1', [id])
+  if (rows[0]) throw new Refused({ code: 'conflict', message: nowPartOf(rows[0].name) })
+}
+
 export const crewHandlers: { [N in CrewCommand]: Handler<N> } = {
   async 'person.upsert'(ctx, a) {
     // Only staff approve time off (ADR 0024); an edit from a version of the app that doesn't know the flag keeps it as it is,
     // and one that says nothing about the profile (ADR 0025) keeps that as it is too.
     const was = await getPerson(ctx.tx, a.id)
+    // Someone combined into another since (ADR 0055) isn't made a second person again by a copy saved from before (ADR 0366).
+    if (!was) await refuseIfCombined(ctx, a.id)
     const approvesLeave = a.kind === 'staff' ? (a.approvesLeave ?? was?.approvesLeave ?? false) : false
     // Who approves time off is a permission, so once roles are on only a director sets it (ADR 0034).
     if (ctx.role && !roleCan(ctx.role, 'company') && approvesLeave !== (was?.approvesLeave ?? false))

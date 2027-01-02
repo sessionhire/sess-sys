@@ -87,3 +87,51 @@ test("a draft's kit is pencilled on its job for other quotes to see, its days ar
   await ready(office, `#jobs/job-${id}/kit`)
   await expect(office.getByRole('region', { name: 'Kit' })).not.toContainText(`Shure SM58 ${id}`)
 })
+
+test('a draft a colleague sent meanwhile is turned down whole: the kit list stays as it was, and it is said once (ADR 0365)', async ({ browser, request }) => {
+  const id = `late${Date.now().toString(36)}`
+  const show = dayFromNow(31)
+  const mic = `Shure SM58 ${id}`
+  await push(request, id, [
+    ['model.create', { id: `mic-${id}`, name: mic, department: 'audio', category: 'Sound', tracking: 'bulk', isCase: false, valueCents: null, notes: '' }],
+    ['price.product', { modelId: `mic-${id}`, dayCents: 1_000 }],
+    ['project.create', { id: `job-${id}`, name: `Launch ${id}`, clientId: null, venueId: null, status: 'enquiry', notes: '' }],
+    ['phase.add', { id: `show-${id}`, projectId: `job-${id}`, name: 'Show', start: show, end: show, venueId: null, notes: '' }],
+    ['quote.save', { id: `q-${id}`, projectId: `job-${id}`, lines: [{ id: `l-${id}`, kind: 'kit', what: mic, ref: `mic-${id}`, group: 'Audio', qty: 4, days: 1, unitCents: 1_000, vat: '23' }], discountPct: 0, notes: '' }],
+    ['kit.add', { id: `k-${id}`, projectId: `job-${id}`, phaseId: null, modelId: `mic-${id}`, qty: 4, subhireQty: 0, supplier: '', notes: 'From the quote' }],
+  ])
+
+  const context = await browser.newContext({ viewport: phoneSize })
+  const office = await context.newPage()
+  await ready(office, `#jobs/job-${id}/quote`)
+  const draft = office.getByRole('form', { name: 'Version 1, a draft' })
+  await expect(draft).toContainText(mic)
+
+  // With no signal here, a colleague sends the quote as it stands. Then six more go on this copy of the draft,
+  // and the kit list on this device follows it, as it does while a job is pencilled in.
+  await context.setOffline(true)
+  await push(request, `${id}-sent`, [['quote.sent', { id: `q-${id}`, on: dayFromNow(0) }]])
+  await draft.getByRole('button', { name: 'Add kit', exact: true }).click()
+  await office.keyboard.type(`6 SM58 ${id}`)
+  await office.keyboard.press('Enter')
+  await draft.getByRole('button', { name: 'Done', exact: true }).click()
+  // Leaving the quote saves what's waiting; this device's kit list has followed it, and no longer reads four.
+  await office.evaluate((hash) => void (location.hash = hash), `#jobs/job-${id}/kit`)
+  const kit = office.getByRole('region', { name: 'Kit' })
+  await expect(kit).toContainText(mic)
+  await expect(kit.getByRole('article', { name: `4 × ${mic}` })).toHaveCount(0)
+
+  // Back in signal: the save is turned down, once, in words, and the kit changes that followed it are not listed beside it.
+  await context.setOffline(false)
+  const count = office.getByRole('button', { name: /not done$/ })
+  await expect(count).toHaveText('1 not done')
+  await count.click()
+  await expect(office.getByRole('region', { name: 'Not done' })).toContainText('Version 1 has gone to the client, so it stays as it was. Start a new version to change it.')
+
+  // The job's kit is what the quote the client has says: four again here, and four on the server.
+  await expect(office.locator('.conn')).toHaveText('Up to date')
+  await expect(kit.getByRole('article', { name: `4 × ${mic}` })).toBeVisible()
+  await ready(office, `#jobs/job-${id}/kit`)
+  await expect(office.getByRole('region', { name: 'Kit' }).getByRole('article', { name: `4 × ${mic}` })).toBeVisible()
+  await expect(office.getByRole('region', { name: 'Kit' }).getByRole('article')).toHaveCount(1)
+})
