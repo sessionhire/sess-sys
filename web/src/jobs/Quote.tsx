@@ -56,7 +56,8 @@ import { FromPastGig } from './PastJobs.tsx'
 import { addKitFromQuote, kitToAdd } from './Kit.tsx'
 import { DeleteQuote } from './QuoteDelete.tsx'
 import { PastDebriefsList } from './Debrief.tsx'
-import { Emails, SendQuote } from './QuoteEmail.tsx'
+import { Emails, quoteEmailForm, SendQuote } from './QuoteEmail.tsx'
+import { hasKept } from '../typed.ts'
 import { useEmailAgainAsked } from './quoteSend.ts'
 import { useQuotesByEmail } from '../MailboxCard.tsx'
 
@@ -124,7 +125,8 @@ export function QuotePart({ view, job }: { view: View; job: JobView }) {
   // Printed in the press itself, or by the iPhone app's own print (Colly, 9 December 2026: on an iPhone it spun and never printed).
   const sheet = usePrintSheet()
   const printing = !!sheet.printing
-  const [composing, setComposing] = useState<string>()
+  // The email box opens again on a version whose email was left part written (ADR 0380).
+  const [composing, setComposing] = useState<string | undefined>(() => versions.find((v) => hasKept(quoteEmailForm(v.id)))?.id)
   // The versions printed here since the page opened: one sent today and not printed yet keeps Print as its one red press
   // (audit of the quote flow, 8 November 2026, finding 14), since getting it to the client comes before their answer.
   const [printed, setPrinted] = useState<ReadonlySet<string>>(() => new Set())

@@ -15,6 +15,7 @@ import { renewBrowser } from './webPush.ts'
 import { currentAuth, onAuth, type Auth } from './auth.ts'
 import { openOnStart } from './start.ts'
 import { keepPlaces } from './places.ts'
+import { watchBack } from './back.ts'
 import { watchMoves } from './move.ts'
 import { followTextSize } from './textSize.ts'
 import { noteViews } from './leftAt.ts'
@@ -32,6 +33,7 @@ function start() {
   followMovedAddresses()
   openOnStart()
   keepPlaces()
+  watchBack()
   watchMoves()
   followTextSize()
   noteViews()

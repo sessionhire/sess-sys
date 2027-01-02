@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.439.9',
+    date: '2027-01-02',
+    title: 'Back closes what is open before it leaves the page, and a form keeps what was typed in it',
+    what: "On Colly's go, the last of the numbered design findings from the audit of 1 January. With a sheet open over a page (the search, the LED screen builder, a product's page from a quote line, a job's photos, a document, a plan on the whole screen, fourteen in all), the browser's Back, a phone's back gesture and the iPhone's swipe from the edge left the page altogether: with sizes typed into the LED screen builder, Back went to the Jobs list. Back now closes what is open first, one at a time if one thing is open over another, and only the next Back leaves the page; closing a sheet by its own Close or Escape leaves Back as it was. It works the same at a desk and in both apps, and the Android back button now puts away any of the fourteen rather than two of them. And what is typed in a form is no longer lost by leaving it. A job's details, a person's, a product's, a new job, a new person, a quote's email to the client and the LED screen builder keep what was typed on the phone or laptop it was typed on, so Back, a stray press on the bar at the foot, or the phone loading the page again opens the form as it was left, with a line that says so and Start again beside it. It is kept for a day, for the person who typed it, and let go once the form is saved or cancelled and when they sign out. A quote whose email was left part written opens on its Client side, where the email is. One thing to know: opening a sheet now drops the browser's Forward, as following a link always has.",
+    prs: [737],
+    adrs: [379, 380],
+  },
+  {
     version: '1.439.8',
     date: '2027-01-02',
     title: 'Jobs is one line a job on a laptop, Tab moves on, link pages follow larger text, and a thousand has its comma',

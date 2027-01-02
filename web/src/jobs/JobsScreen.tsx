@@ -54,6 +54,8 @@ import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncEx
 import { Refusal, useAct } from '../act.tsx'
 import { Empty } from '../Empty.tsx'
 import { Fold, ShowAll } from '../Fold.tsx'
+import { LeftTyped } from '../LeftTyped.tsx'
+import { hasKept, useTyped } from '../typed.ts'
 import { Pending } from '../StatusPill.tsx'
 import { useAccess } from '../role.ts'
 import { useMyDepartment } from '../Narrowed.tsx'
@@ -238,12 +240,14 @@ function JobSearch() {
 /** Beside the list on a laptop: the new job's form once New job is pressed. Tidying up and kit in the notes live under Menu and Admin, not here (Colly, 10 November 2026). */
 function JobsRest({ view, phone = false }: { view: View; phone?: boolean }) {
   const mayAdd = useAccess().can('jobs')
+  // Open again when it was left with something typed and not added (ADR 0380).
+  const [left] = useState(() => hasKept(NEW_JOB_FORM))
   return (
     <>
       {mayAdd && !phone && (
         // Beside the list, where there's room for it, as it was before New job moved to the title's line; nothing until it's pressed.
         <section className="card new-job-card" aria-label="New job">
-          <Fold label="New job" from="job">
+          <Fold label="New job" from="job" left={left}>
             <Heading icon="add">New</Heading>
             <NewJob view={view} />
           </Fold>
@@ -518,6 +522,8 @@ function JobsCard({ view, phone = false, table = false }: { view: View; phone?: 
   const [search] = useJobSearch()
   const [all, setAll] = useState(showingAll)
   const mayAdd = useAccess().can('jobs')
+  // The New job form opens again when it was left with something typed and not added (ADR 0380).
+  const [newJobLeft] = useState(() => hasKept(NEW_JOB_FORM))
   const card = useUnderTop(phone || table)
   const day = useToday()
   // The departments picked (ADR 0137), as on the calendar, the planner and the Board.
@@ -636,7 +642,7 @@ function JobsCard({ view, phone = false, table = false }: { view: View; phone?: 
   return (
     <section className="card plain jobs-card" aria-label="Jobs" ref={card}>
       {mayAdd && phone && (
-        <Fold label="New job" from="job">
+        <Fold label="New job" from="job" left={newJobLeft}>
           <NewJob view={view} />
         </Fold>
       )}
@@ -848,16 +854,31 @@ const KIND_FORM: Record<ProjectKind, { about: string; example: string; add: stri
  *
  * Clients and venues not yet known are added as typed. What's typed is kept when the kind is changed, so a slip costs nothing.
  */
+/** The name the New job form keeps its unsaved typing under (typed.ts). */
+const NEW_JOB_FORM = 'job:new'
+
 function NewJob({ view }: { view: View }) {
   const { clients, venues } = view.jobs
   const today = useToday()
   const kindId = useId()
   const first = (): PhaseDraft => ({ key: newId(), name: 'Show', start: today, end: today })
   const blank = () => ({ name: '', client: '', venue: '', status: 'enquiry' as ProjectStatus, kind: 'gig' as ProjectKind, notes: '', start: today, end: today })
-  const [f, setF] = useState(blank)
-  const [phases, setPhases] = useState<PhaseDraft[]>(() => [first()])
-  // A dry hire's delivery or collection, its times and where it goes (ADR 0183).
-  const [handover, setHandover] = useState<HireDraft>(() => hireDraftOf(undefined))
+  // What's typed is kept on the device until the job is added (ADR 0380): a name, a client, a venue or a note is worth
+  // keeping, a form only looked at isn't. `handover` is a dry hire's delivery or collection, its times and where it goes (ADR 0183).
+  const {
+    typed: { f, phases, handover },
+    setTyped,
+    back,
+    letGo,
+  } = useTyped(
+    NEW_JOB_FORM,
+    () => ({ f: blank(), phases: [first()], handover: hireDraftOf(undefined) }),
+    ({ f }) => ![f.name, f.client, f.venue, f.notes].some((words) => words.trim())
+  )
+  type Boxes = ReturnType<typeof blank>
+  const setF = (next: Boxes | ((now: Boxes) => Boxes)) => setTyped((all) => ({ ...all, f: typeof next === 'function' ? next(all.f) : next }))
+  const setPhases = (next: PhaseDraft[] | ((now: PhaseDraft[]) => PhaseDraft[])) => setTyped((all) => ({ ...all, phases: typeof next === 'function' ? next(all.phases) : next }))
+  const setHandover = (next: HireDraft | ((now: HireDraft) => HireDraft)) => setTyped((all) => ({ ...all, handover: typeof next === 'function' ? next(all.handover) : next }))
   const { run, error } = useAct()
   const form = KIND_FORM[f.kind]
   // A gig and a dry hire are sold; an errand or a meeting is just done, so it has no status to ask about.
@@ -920,6 +941,7 @@ function NewJob({ view }: { view: View }) {
 
   return (
     <form className="grid-form new-job" onSubmit={submit} aria-label={`New ${KIND_LABELS[f.kind].toLowerCase()}`}>
+      <LeftTyped back={back} onStartAgain={() => letGo()} />
       {/* The kind first: everything under it is asked for that kind (Colly, 12 November 2026). */}
       <fieldset className="choices new-job-kind wide">
         <legend>What is it?</legend>

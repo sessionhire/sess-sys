@@ -1,6 +1,6 @@
 # ADR 0262: On a phone the quote's page follows the bar's side: Edit, or the quote as the client gets it
 
-- **Status:** accepted
+- **Status:** accepted; a quote whose email was left part written opens on Client, by [ADR 0380](0380-a-form-keeps-what-is-typed-until-it-is-saved.md)
 - **Date:** 9 December 2026
 - **Asked for by:** Colly, 9 December 2026. Shown a mock-up of the Client side as the quote the client gets, with Send
   under it, on the canvas "Quote action bar: build and client modes": "Yes you can build that client mode. Looks good."

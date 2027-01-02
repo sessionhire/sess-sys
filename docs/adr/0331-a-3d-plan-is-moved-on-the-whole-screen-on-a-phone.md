@@ -1,6 +1,6 @@
 # ADR 0331: A 3D plan is moved on the whole screen on a phone
 
-- **Status:** proposed
+- **Status:** proposed; Back, in the browser and on the Android button, puts away whatever is open over the page, by [ADR 0379](0379-back-closes-what-is-open-before-it-leaves-the-page.md)
 - **Date:** 26 December 2026
 - **Asked for by:** Colly, with a venue's own drawing open on an iPhone: "it is hard to navigate it as it moves and the page scrolls."
 - **Builds on:** [ADR 0311](0311-a-venue-in-3d.md), [ADR 0325](0325-marks-on-a-venues-3d-plan.md), [ADR 0326](0326-a-quotes-led-screen-in-the-venue.md) and [ADR 0330](0330-crew-see-the-venue-in-3d.md).

@@ -69,6 +69,20 @@ export function touch<F extends object>(record: F, touches: Touches<F>, next: F)
 }
 
 /**
+ * Typing kept from before (ADR 0380) as a form opens on it again: a box that now says what the record does follows the
+ * record again, and one the form no longer has is dropped. The rest keep what the record said as the typing began, so a
+ * change made by somebody else meanwhile is still said before it's written over.
+ */
+export function stillTyped<F extends object>(record: F, touches: Touches<F>): Touches<F> {
+  const out: { [K in keyof F]?: Touch<F[K]> } = {}
+  for (const k of boxesIn(touches as F)) {
+    const t = touches[k]
+    if (t && typeof t === 'object' && 'typed' in t && k in record && !toTheLetter(t.typed, record[k])) out[k] = t
+  }
+  return out
+}
+
+/**
  * The boxes somebody else has changed since the person began on them, to something other than what they've put there. One
  * they've been told of isn't here again, unless it's been changed since then too.
  */

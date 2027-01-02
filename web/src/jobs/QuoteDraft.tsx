@@ -110,7 +110,8 @@ import { ScreenSheet } from './ScreenSheet.tsx'
 import { ScreenRoomSheet } from './ScreenRoomSheet.tsx'
 import { DraftPicture } from './QuotePicture.tsx'
 import type { ScreenSet } from './screenLines.ts'
-import { SendQuote } from './QuoteEmail.tsx'
+import { quoteEmailForm, SendQuote } from './QuoteEmail.tsx'
+import { hasKept, keepTyped as keepOnDevice, keptOf } from '../typed.ts'
 import { setDraftSend, takeAskToSend, useQuoteMode, type QuoteAdd, type QuoteMode } from './quoteSend.ts'
 import { serverUrl } from '../server.ts'
 import { useQuotesByEmailKnown } from '../MailboxCard.tsx'
@@ -304,7 +305,8 @@ export function Draft({ q, view, job, onPrint }: { q: QuoteView; view: View; job
   // Sending by email (ADR 0101), once the office has turned it on: the compose box, or the quiet way to say it went another way.
   const emailKnown = useQuotesByEmailKnown(m)
   const canEmail = emailKnown ?? false
-  const [sending, setSending] = useState<'email'>()
+  // Open again when the email was left part written (ADR 0380).
+  const [sending, setSending] = useState<'email' | undefined>(() => (hasKept(quoteEmailForm(q.id)) ? 'email' : undefined))
   // One row is open to change at a time, a line's or a worked-out one's; the rest read as a list, as they'll print.
   const [open, setOpen] = useState<string>()
   // Which field the open line starts on, and whether its cost fold is wanted open: set by whatever opened it.
@@ -320,8 +322,15 @@ export function Draft({ q, view, job, onPrint }: { q: QuoteView; view: View; job
   const [screening, setScreening] = useState<{ was?: string; count?: number }>()
   // The quote's LED screens in the venue's 3D plan (ADR 0326), and the line they were asked for from.
   const [placing, setPlacing] = useState<{ line?: string }>()
-  // What was typed of a new screen when the sheet was last shut without adding it, opened on again while this quote is open.
-  const keptScreen = useRef<ScreenDraft | undefined>(undefined)
+  // What was typed of a new screen when the sheet was last shut without adding it, opened on again: kept on the device as any
+  // form's unsaved typing is (ADR 0380), so leaving the quote or the page loading again doesn't lose it either.
+  const screenForm = `screen:${q.id}`
+  const [screenLeft] = useState(() => keptOf<ScreenDraft>(screenForm)?.typed)
+  const keptScreen = useRef<ScreenDraft | undefined>(screenLeft)
+  const keepScreen = (draft: ScreenDraft | undefined) => {
+    keptScreen.current = draft
+    keepOnDevice(screenForm, draft)
+  }
   // The screen just put on the quote, or changed there: the page goes to its line and says what was done.
   const [landed, setLanded] = useState<{ id: string; title: string; body: string }>()
   // The line just shut, which keeps the focus so the keyboard carries on from it.
@@ -476,7 +485,7 @@ export function Draft({ q, view, job, onPrint }: { q: QuoteView; view: View; job
   // Client is the quote as the client gets it, read only, with Send under it. Whatever leads to a line or a term brings Edit
   // out first, and a Send brings Client, so neither is ever a press into something hidden. A quote opens on Edit, where it's
   // changed, and the side then stays as it's left for the visit.
-  const [mode, setMode] = useQuoteMode(job.id, q.id)
+  const [mode, setMode] = useQuoteMode(job.id, q.id, hasKept(quoteEmailForm(q.id)) ? 'client' : undefined)
   const clientSide = mode === 'client' && lines.length > 0
   const sendAway = !clientSide && lines.length > 0
   const toContact = job.client ? quoteContact(job.client.contacts, q.forName) : undefined
@@ -1083,7 +1092,7 @@ export function Draft({ q, view, job, onPrint }: { q: QuoteView; view: View; job
       const before = ls.slice(0, at).filter((l) => l.under !== was!.head.id).length
       return [...rest.slice(0, before), set.head, ...set.under, ...rest.slice(before)]
     })
-    keptScreen.current = undefined
+    keepScreen(undefined)
     // Its kit is shown under it, and its group open, so what went on the quote is seen.
     setShownSets((now) => new Set(now).add(set.head.id))
     fold(set.head.group, false)
@@ -2221,7 +2230,7 @@ export function Draft({ q, view, job, onPrint }: { q: QuoteView; view: View; job
         was={screenWas}
         count={screening.count}
         kept={screenWas ? undefined : keptScreen.current}
-        onKeep={(draft) => (keptScreen.current = draft)}
+        onKeep={keepScreen}
         onDone={landScreen}
         onRemove={screenWas ? () => remove(screenWas.head) : undefined}
         onClose={() => setScreening(undefined)}

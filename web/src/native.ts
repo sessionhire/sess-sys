@@ -3,6 +3,7 @@
  * pages, given a few things a browser can't do. Everything here is fetched
  * only inside the app; in a browser none of it loads and nothing changes.
  */
+import { closeTop } from './back.ts'
 
 interface Bridge {
   isNativePlatform?: () => boolean
@@ -390,8 +391,9 @@ export async function keepScreenOn(): Promise<(() => void) | undefined> {
 /**
  * Android's back, by its gesture or button, goes back a screen as the iPhone's swipe does, and from the first screen
  * steps out to the phone's home screen, as every Android app does; left alone, back at the first screen did nothing.
- * A document or a 3D view open over the page is put away by it, leaving the page where it was (ADRs 0321, 0331).
- * The iPhone has no such button, and nothing changes there.
+ * Whatever is open over the page (a sheet, the search, a document, a 3D view) is put away by it first, leaving the page
+ * where it was (ADRs 0321, 0331, 0379; back.ts answers the browser's own Back the same way). The iPhone has no such
+ * button, and nothing changes there.
  */
 export async function listenForBack() {
   if (!inApp()) return
@@ -400,9 +402,8 @@ export async function listenForBack() {
     if (Capacitor.getPlatform() !== 'android') return
     const { App } = await import('@capacitor/app')
     await App.addListener('backButton', ({ canGoBack }) => {
-      const over = document.querySelector<HTMLDialogElement>('dialog.document-viewer[open], dialog.whole-screen[open]')
-      if (over) over.close()
-      else if (canGoBack) history.back()
+      if (closeTop()) return
+      if (canGoBack) history.back()
       else void App.minimizeApp().catch(() => undefined)
     })
   } catch {

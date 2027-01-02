@@ -60,7 +60,8 @@ import { Split } from '../Split.tsx'
 import { ImportPeopleScreen } from './ImportPeople.tsx'
 import { Heading } from '../Icon.tsx'
 import { CallCard, OfferForm } from './Calls.tsx'
-import { NewPerson, PersonRow, found, wordsOf } from './People.tsx'
+import { NewPerson, PersonRow, found, personForm, wordsOf } from './People.tsx'
+import { hasKept } from '../typed.ts'
 import { type Share, SharePanelFor, promptFor } from './Messages.tsx'
 import { AnswerActions, BookedNoActions } from './AnswerActions.tsx'
 import { LeaderboardScreen } from '../Leaderboard.tsx'
@@ -227,6 +228,8 @@ export function CrewScreen() {
   // search, filter or fold, until the tab is next opened: on a phone the form pushes the list out of sight, so it says so too.
   const [find, setFind] = useState('')
   const [added, setAdded] = useState<readonly { id: string; name: string }[]>([])
+  // The New person form opens again when it was left with something typed and not saved (ADR 0380).
+  const [newPersonLeft] = useState(() => hasKept(personForm()))
   const justAdded = (p: PersonView) => added.some((a) => a.id === p.id)
   const words = wordsOf(find)
   const archivedFound = words.length ? archived.filter((p) => found(p, words)) : archived
@@ -705,7 +708,7 @@ export function CrewScreen() {
             {active.length === 0 && archived.length === 0 && <Empty>Add your crew with New person, at the top.</Empty>}
             {/* First in the list, under anything said about it, as every list's add is (UX sweep, 6 November 2026, move 1). */}
             {mayCrew && (
-              <Fold label="New person" from="person">
+              <Fold label="New person" from="person" left={newPersonLeft}>
                 <NewPerson onAdded={(p) => setAdded((was) => [...was, p])} />
                 {/* Read out as it changes, as it's there from the form's opening; not a second "status", which is the top bar's. */}
                 <div aria-live="polite">{added.length > 0 && <p className="added">Added {added.at(-1)!.name}.</p>}</div>
