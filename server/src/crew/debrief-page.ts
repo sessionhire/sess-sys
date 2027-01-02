@@ -54,7 +54,7 @@ export function renderDebrief(d: DebriefPage): string {
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
 ${STATUS_BAR}
-<title>${titled(`Session Hire: how ${d.job.name} went`, d.flash)}</title>
+<title>${h(titled(`Session Hire: how ${d.job.name} went`, d.flash))}</title>
 <style>${CSS}${DEBRIEF_CSS}</style>
 </head>
 <body>

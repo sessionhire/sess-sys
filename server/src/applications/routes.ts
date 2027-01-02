@@ -1,9 +1,11 @@
 import { APPLICANT_EMAIL_NEWS_DAYS, APPLICATIONS_MOST, AV_ROLES, hasPaymentDetails, newId, NO_PAYMENT_DETAILS, quotedCrewRole, readApplyForm, rolesInUse, type ApplicantEmailNotGone, type Application, type ApplyForm } from '@sh/shared'
+import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
 import type { Queryable } from '../db.ts'
 import type { FastifyInstance, FastifyReply } from 'fastify'
 import type { Db } from '../db.ts'
 import { APPLICATION_IN_ACTION } from '../history-words.ts'
 import { emit, serverChange } from '../kernel.ts'
+import { clientAddress, Knocks, SIGN_IN_LIMIT, tooMany } from '../http.ts'
 import { officeFor } from '../office/store.ts'
 import { renderJoin, type JoinState } from './page.ts'
 import { openPayment, sealPayment } from '../crew/payment.ts'
@@ -18,13 +20,37 @@ import { asksPpsn, emailsApplicants, getApplication, takesApplications } from '.
 
 /** Fewer seconds than this between opening the page and sending it is a bot: nobody types ten fields that fast. */
 export const FASTEST_SECONDS = 4
-/** How often one address can send it: plenty for a family sharing wifi, too few to fill the list. */
+/**
+ * How many one address can send in an hour: plenty for a family sharing wifi, too few to fill the list. Counted by the
+ * route itself (ADR 0388): only a form that was kept, or caught as a bot's, counts, so fixing a field costs nothing, and
+ * the one too many gets the form back as typed with how long to wait.
+ */
 export const JOIN_LIMIT = { max: 10, timeWindow: 60 * 60_000 }
+/** How long a page stays good to send from. One left open longer is drawn again as typed, to be sent once more. */
+export const OPEN_FOR_HOURS = 24
+export const OPEN_TOO_LONG = 'This page had been open a while, so we’ve started it again with what you typed. Check it over and press Send once more.'
 
 const field = (b: URLSearchParams | undefined, name: string, max: number) => String(b?.get?.(name) ?? '').slice(0, max)
 
 export function registerJoin(app: FastifyInstance, db: Db, opts: { now?: () => number; onChange?: () => void; paymentKey?: string } = {}) {
   const now = opts.now ?? (() => Date.now())
+  /**
+   * The time a page was opened goes out with the server's mark on it and is read back only with that mark (ADR 0388), so
+   * the time the form took is the server's own reckoning. The key is made as the server starts: a page opened before a
+   * restart is one left open too long, and is drawn again as typed.
+   */
+  const key = randomBytes(32)
+  const mark = (at: string) => createHmac('sha256', key).update(at).digest('base64url')
+  const stamp = (at: number) => `${Math.round(at)}.${mark(String(Math.round(at)))}`
+  const opened = (t: string): number | undefined => {
+    const [at = '', sig = ''] = t.split('.')
+    const want = Buffer.from(mark(at))
+    const got = Buffer.from(sig)
+    if (!/^\d{1,16}$/.test(at) || got.length !== want.length || !timingSafeEqual(got, want)) return undefined
+    const time = Number(at)
+    return time <= now() && now() - time <= OPEN_FOR_HOURS * 3_600_000 ? time : undefined
+  }
+  const sends = new Knocks(JOIN_LIMIT.max, JOIN_LIMIT.timeWindow, now)
 
   /**
    * The emails to people who applied that haven't gone, lately (user flows of 24 November 2026, gap 7), for Crew ›
@@ -55,16 +81,21 @@ export function registerJoin(app: FastifyInstance, db: Db, opts: { now?: () => n
     noStore(reply)
       .code(code)
       .type('text/html')
-      .send(renderJoin({ state, office: await officeFor(db.reads), issued: String(now()), roles: state === 'ask' ? await rolesForApplicants(db.reads) : [], payment: !!opts.paymentKey, ppsn: await asksPpsn(db.reads), emails: await emailsApplicants(db.reads), ...more }))
+      .send(renderJoin({ state, office: await officeFor(db.reads), issued: stamp(now()), roles: state === 'ask' ? await rolesForApplicants(db.reads) : [], payment: !!opts.paymentKey, ppsn: await asksPpsn(db.reads), emails: await emailsApplicants(db.reads), ...more }))
 
   app.get('/join', async (_req, reply) => page(reply, (await takesApplications(db.reads)) ? 'ask' : 'off'))
 
-  app.post<{ Body: URLSearchParams }>('/join', { config: { rateLimit: JOIN_LIMIT } }, async (req, reply) => {
+  app.post<{ Body: URLSearchParams }>('/join', { config: { rateLimit: SIGN_IN_LIMIT } }, async (req, reply) => {
     if (!(await takesApplications(db.reads))) return page(reply, 'off')
     const b = req.body
-    // A bot: the hidden field filled, or sent back sooner than a person could, or with no time from the page at all.
-    const issued = Number(field(b, 't', 20))
-    if (field(b, 'website', 200).trim() || !Number.isFinite(issued) || issued <= 0 || now() - issued < FASTEST_SECONDS * 1000) return page(reply, 'thanks')
+    const from = clientAddress(req)
+    const t = field(b, 't', 80)
+    const issued = opened(t)
+    // A bot: the hidden field filled, or sent back sooner than a person could. Shown the thanks a person gets, and counted.
+    if (field(b, 'website', 200).trim() || (issued !== undefined && now() - issued < FASTEST_SECONDS * 1000)) {
+      sends.add(from)
+      return page(reply, 'thanks')
+    }
     const ppsn = await asksPpsn(db.reads)
     const typed: ApplyForm = {
       firstName: field(b, 'firstName', 200),
@@ -86,9 +117,15 @@ export function registerJoin(app: FastifyInstance, db: Db, opts: { now?: () => n
       bic: opts.paymentKey ? field(b, 'bic', 30) : '',
       agree: field(b, 'agree', 10) === 'yes',
     }
+    // No time from a page of ours, or one from long ago: drawn again as typed, to be sent once more. Its new time is
+    // already old enough, so pressing Send straight away isn't taken for a bot; nothing of theirs is lost either way.
+    if (issued === undefined) return page(reply, 'ask', { typed, said: OPEN_TOO_LONG, issued: stamp(now() - FASTEST_SECONDS * 1000) }, 422)
+    // One too many from here this hour: the form as typed, and how long the wait really is.
+    const wait = sends.wait(from)
+    if (wait) return page(reply.header('retry-after', wait), 'ask', { typed, said: tooMany(wait), issued: t }, 429)
     const read = readApplyForm(typed)
     // Drawn again with what they typed, and the time it was first opened, so fixing a field isn't taken for a bot.
-    if (!read.ok) return page(reply, 'ask', { typed, errors: read.errors, issued: String(issued) }, 422)
+    if (!read.ok) return page(reply, 'ask', { typed, errors: read.errors, issued: t }, 422)
     const a = read.application
     // One email is one application: the id of the one already in, if there is one, which this replaces.
     const { rows: was } = await db.reads.query<{ id: string; payment_sealed: string | null; phone: string }>('SELECT id, payment_sealed, phone FROM applications WHERE lower(email) = $1', [a.email])
@@ -110,6 +147,7 @@ export function registerJoin(app: FastifyInstance, db: Db, opts: { now?: () => n
     const digits = (s: string) => s.replace(/\D/g, '')
     const phoneDiffers = !!again && digits(was[0]!.phone ?? '') !== digits(a.phone)
     await keepApplication(db, a, id, !!again, sealed, differs, phoneDiffers)
+    sends.add(from)
     // The office's devices hear of it at once.
     opts.onChange?.()
     return reply.redirect('/join/thanks', 303)

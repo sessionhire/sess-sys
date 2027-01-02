@@ -3,6 +3,51 @@
 Newest first. Each entry says what changed, what was checked, and what is
 waiting on someone.
 
+## 2 January 2027: Every way in says who it is for, and keeps its own count
+
+On Colly's go ("You can continue working through that list"), the last batch of the audit's small findings: the
+ways in ([ADR 0388](adr/0388-every-way-in-says-who-it-is-for.md)). 1.439.17.
+
+- **Who is sent each kind of record** (`shared/src/read-by.ts`, `server/src/reading.ts`): `READ_BY` names every
+  kind as `all`, `money` or `rule`, and the types fail when one is missing or when `asRead` has no case for a
+  `rule`. A kind the app does not know goes only to someone sent everything. A leave allowance's note follows the
+  rest of time off.
+- **The doors with a key** (`Knocks`, `WRONG_KEYS` and `tooMany` in `server/src/http.ts`; `server/src/trackers/routes.ts`,
+  `server/src/printer/routes.ts`, `server/src/ptouch/routes.ts`): the key is asked for first, and ten wrong ones
+  in a minute from one address wait the minute out. `secretMatches` in `server/src/printer/setup.ts` works off the
+  main path and knows a matched password again. `trackersKeyWarning` speaks at start-up (`server/src/index.ts`).
+- **The health address** (`server/src/app.ts`): `/api/health` answers `ok`, `version` and `commit`;
+  `/api/health/full` has the set-up, for the settings role. The guides point at Admin › Status
+  (`docs/monitoring.md`, `docs/backups.md`, `docs/sign-in-setup.md`, `docs/field-test.md`).
+- **Pages from a freelancer's link**: the three titles with a job's name go through `h` (`photos-page.ts`,
+  `debrief-page.ts`, `load-out-page.ts` in `server/src/crew/`); a code on a new phone takes its try in the same
+  statement that reads it, and a lost link is answered before its email is sent, with `link_lost` kept first
+  (`server/src/crew/link-check.ts`, `linkEmailsGone` for the tests and for closing down).
+- **Freelancers' sign-in** (`server/src/crew/sign-in.ts`, `sign-in-page.ts`): `WRONG_A_DAY_FROM` (20) by address,
+  with a page of its own (`stopped-here`); `crewSignIn` in `server/src/status.ts` is a check under the app's
+  group and an alert for a director's bell when everyone's pause is reached.
+- **The Apply page** (`server/src/applications/routes.ts`, `page.ts`, `shared/src/applications.ts`): the time a
+  page was opened is signed (`stamp`, `opened`), good for `OPEN_FOR_HOURS`; the hour's ten are counted by the
+  route, only for a form kept or caught; the form comes back as typed with `said`; `NOT_A_NAME` on both names.
+- **A limit on a page opened from a link** answers with `renderTooMany` (`server/src/crew/link-check-page.ts`)
+  from the one handler in `server/src/app.ts`, and every limit's words carry the real wait (`tooMany`).
+- **The morning list** (`server/src/assistant/todo.ts`): `todoFacts` wraps the facts in `<facts>`, and
+  `TODO_NOT_ORDERS` is one of its rules.
+- **The privacy page** (`server/src/privacy/page.ts`, `services.ts`): `locked` from whether the server has the
+  key; the line about an email's files; `PRIVACY_CHANGED` is 2 January 2027.
+- **Erasing someone** (`server/src/erasure/places.ts`): `cleanReports` and `withoutTheirs` take the person's
+  name, emails and phone numbers out of the words of the reports they sent.
+- **The iPhone app's own link** (`app/ios/App/App/CallCards.swift`): `ownPage` reads the link as written and as
+  the address it makes.
+
+**Checked:** both type checks; the shared tests for `read-by` and the Apply names; the server's tests for each
+part, run one file at a time (`roles`, `auth`, `db`, `monitoring`, `backup`, `status`, `crew-sign-in`,
+`link-check`, `applications`, `applicant-emails`, `standing`, `privacy`, `page-titles`, `todo-facts`,
+`erased-words`, `app-reports`, `erasure`, `trackers`, `ptouch-relay`, `printer`, `calendar`, `feeds`,
+`resilience`, `web`); the whole suite and the iPhone build in the pull request's checks.
+
+**Left:** what ADR 0388 lists under Left. The iPhone change has been built, not tried on a phone.
+
 ## 2 January 2027: A phone says what is really wrong, and keeps what it was told
 
 On Colly's go ("You can continue working through that list"), the fifth batch of the audit's small findings:

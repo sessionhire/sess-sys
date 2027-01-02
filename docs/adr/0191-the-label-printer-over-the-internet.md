@@ -1,6 +1,6 @@
 # ADR 0191: The label printer over the internet
 
-- **Status:** accepted
+- **Status:** accepted; its way in asks for the password first and counts wrong ones, by [ADR 0388](0388-every-way-in-says-who-it-is-for.md)
 - **Date:** 23 November 2026
 - **Asked for by:** Colly, 23 November 2026: a more direct way to print on the
   ZT411 than Zebra Browser Print, with the printer connecting to the app,

@@ -1,6 +1,6 @@
 # ADR 0190: Applications to join the crew
 
-- **Status:** accepted
+- **Status:** accepted; the time a form took is told by the page’s own mark, the hour’s ten count only forms that were kept, and a name holds no web or email address, by [ADR 0388](0388-every-way-in-says-who-it-is-for.md)
 - **Date:** 23 November 2026
 - **Asked for by:** Colly, 23 November 2026: "I need a way for new applicants to submit themselves onto our system". Asked
   where an application should land, Colly chose **applications to review** over straight into People.

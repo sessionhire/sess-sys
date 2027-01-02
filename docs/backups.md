@@ -42,15 +42,18 @@ buckets do), also add `BACKUP_S3_PATH_STYLE=true`.
 
 ## 3. Check it
 
-1. Wait a minute, then open
-   [shserver-production.up.railway.app/api/health](https://shserver-production.up.railway.app/api/health).
-   It should say `"backups":{"last":"…","fresh":true}`: with no backup yet,
-   the server makes the first one a minute after it starts.
-   - `"backups":"off"` means the variables haven't reached the server;
-     check they were saved and deployed.
-   - No mention of `backups` at all means an older version is still
-     running: in the **shserver** service press **Cmd+K** (Mac) or
-     **Ctrl+K** (Windows), type **Deploy Latest Commit** and choose it.
+1. Wait a minute, then open **Admin › Status** in the app. **Nightly
+   backups** should say when the last one was made: with no backup yet, the
+   server makes the first one a minute after it starts. (The same is at
+   `/api/health/full` on the app's own address, as
+   `"backups":{"last":"…","fresh":true}`, for someone signed in who can
+   change the app's settings.)
+   - "Off: nothing is being backed up" means the variables haven't reached
+     the server; check they were saved and deployed.
+   - If **Updates** on the same page says the server is behind, an older
+     version is still running: in the **shserver** service press **Cmd+K**
+     (Mac) or **Ctrl+K** (Windows), type **Deploy Latest Commit** and
+     choose it.
    - If the deploy fails, its log names the setting that is missing.
 2. In the app, the **Account** tab now has a **Backups** card saying when
    the last backup was made and how big it was, with a **Back up now**
@@ -108,7 +111,7 @@ aren't.
   and the Backups card shows what went wrong.
 - Backups are kept for 35 days, then the first of each month for a year,
   and never fewer than the newest seven.
-- The health check's `fresh` turns `false` when the last good backup is
+- `fresh` at `/api/health/full` turns `false` when the last good backup is
   more than 26 hours old. Once error alerts are on, Sentry also emails you
   when a night's backup fails or doesn't happen
   ([error alerts](monitoring.md)).

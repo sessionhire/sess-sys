@@ -2,7 +2,7 @@ import { printerOutputCommands, readPrinterOutput, WEBLINK_PATH, zplIsLabels, ty
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import type { IncomingMessage } from 'node:http'
 import type { Db } from '../db.ts'
-import { publicOrigin } from '../http.ts'
+import { clientAddress, Knocks, publicOrigin, tooMany, WRONG_KEYS } from '../http.ts'
 import { basicPassword, findRootCa, hashSecret, newSecret, secretMatches, setupFile, weblinkAddress } from './setup.ts'
 import { forgetPrinter, getPrinter, lockSerial, pairPrinter, printerOutputSent, printerSeen, setPrinterOutput, setPrinterUsed } from './store.ts'
 import { PrinterAway, WebLink } from './weblink.ts'
@@ -100,11 +100,20 @@ export function registerPrinterRoutes(app: FastifyInstance, { db, log, findCa = 
 
   // The printer's way in. A request without the password is asked for it (401), as the printer expects; it answers
   // with the user name and password from its setup file.
+  const wrong = new Knocks(WRONG_KEYS.max, WRONG_KEYS.windowMs)
   const letIn = async (req: FastifyRequest, reply: FastifyReply) => {
     const row = await getPrinter(db.reads)
     if (!row.used) return reply.code(503).send({ error: 'Printing over the internet is off in the app.' })
-    if (!secretMatches(basicPassword(req.headers.authorization) ?? '', row.secretHash))
+    const given = basicPassword(req.headers.authorization)
+    // The printer's first knock carries no password, and is asked for one: that isn't a wrong one. An address that
+    // keeps giving a wrong one waits out the minute (ADR 0388).
+    const from = clientAddress(req)
+    const wait = given === undefined ? 0 : wrong.wait(from)
+    if (wait) return reply.code(429).header('retry-after', String(wait)).send({ error: tooMany(wait) })
+    if (!(await secretMatches(given ?? '', row.secretHash))) {
+      if (given !== undefined) wrong.add(from)
       return reply.code(401).header('www-authenticate', 'Basic realm="Session Hire label printer"').send({ error: 'The printer needs its password.' })
+    }
   }
   // A printer, let in by its own password: whatever it says of where it is, it isn't a page (ADR 0358).
   app.get(WEBLINK_PATH, { websocket: true, preValidation: letIn, config: { public: true, rateLimit: WEBLINK_LIMIT, anySite: true } }, (socket) => hub.take(socket))

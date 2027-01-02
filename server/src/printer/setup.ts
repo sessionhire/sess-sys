@@ -1,4 +1,5 @@
-import { randomBytes, scryptSync, timingSafeEqual, X509Certificate } from 'node:crypto'
+import { createHash, randomBytes, scrypt, scryptSync, timingSafeEqual, X509Certificate } from 'node:crypto'
+import { promisify } from 'node:util'
 import { connect, rootCertificates, type DetailedPeerCertificate, type PeerCertificate } from 'node:tls'
 import { printerOutputCommands, WEBLINK_PATH, WEBLINK_USER, type PrinterOutput } from '@sh/shared'
 
@@ -43,13 +44,33 @@ export function hashSecret(secret: string): string {
   return ['scrypt', salt.toString('hex'), scryptSync(secret, salt, 32).toString('hex')].join(':')
 }
 
-/** Whether the password given is the one whose hash is kept, compared in constant time. */
-export function secretMatches(given: string, kept: string | null | undefined): boolean {
+/**
+ * The password last found right for each kept hash, as a plain digest. The kept hash is slow on purpose, which suits a
+ * password a person chose and not a door a machine knocks at every few seconds: the password here is 32 random bytes
+ * the app made, so once it has been seen right, a plain digest compared in constant time says as much, at once.
+ */
+const foundRight = new Map<string, Buffer>()
+const slowHash = promisify(scrypt) as (password: string, salt: Buffer, length: number) => Promise<Buffer>
+
+/**
+ * Whether the password given is the one whose hash is kept, compared in constant time. The slow sum is done off the
+ * server's one thread, and only until the right password has been seen once (ADR 0388).
+ */
+export async function secretMatches(given: string, kept: string | null | undefined): Promise<boolean> {
   const [kind, salt, hash] = (kept ?? '').split(':')
-  if (kind !== 'scrypt' || !salt || !hash) return false
-  const a = scryptSync(given, Buffer.from(salt, 'hex'), 32)
+  if (!kept || kind !== 'scrypt' || !salt || !hash) return false
+  const digest = createHash('sha256').update(given, 'utf8').digest()
+  const right = foundRight.get(kept)
+  if (right) return timingSafeEqual(digest, right)
+  const a = await slowHash(given, Buffer.from(salt, 'hex'), 32)
   const b = Buffer.from(hash, 'hex')
-  return a.length === b.length && timingSafeEqual(a, b)
+  const ok = a.length === b.length && timingSafeEqual(a, b)
+  if (ok) {
+    // One for the printer and one for the relay, and a new one each time either is paired again.
+    if (foundRight.size >= 8) foundRight.clear()
+    foundRight.set(kept, digest)
+  }
+  return ok
 }
 
 /** The password from a request's basic sign-in, "Basic base64(user:password)", whatever the user name. */

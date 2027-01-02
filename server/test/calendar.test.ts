@@ -563,7 +563,7 @@ describe('with writing switched off (CALENDAR_WRITES)', () => {
 
     // The calendars can still be listed, to bring jobs in.
     expect((await s.app.inject({ url: '/api/calendar/import/calendars', cookies: s.colly.cookies })).statusCode).toBe(200)
-    const health = await s.app.inject({ url: '/api/health' })
+    const health = await s.app.inject({ url: '/api/health/full', cookies: s.colly.cookies })
     expect(health.json().calendar).toBe('read-only')
 
     // Disconnecting still finishes, without touching Google's events.
@@ -582,7 +582,7 @@ describe('with nothing said about writing', () => {
     await connectTo(s)
     expect(await s.check()).toMatchObject({ written: 0, problem: expect.stringContaining('switched off') })
     expect(eventWrites(s.google.calls)).toEqual([])
-    expect((await s.app.inject({ url: '/api/health' })).json().calendar).toBe('read-only')
+    expect((await s.app.inject({ url: '/api/health/full', cookies: s.colly.cookies })).json().calendar).toBe('read-only')
   })
 })
 

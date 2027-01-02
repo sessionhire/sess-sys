@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.439.17',
+    date: '2027-01-02',
+    title: 'Each way into Session Hire says who it is for, keeps its own count of wrong tries, and says how long to wait',
+    what: "On Colly's go, the last of the small findings from the audit of 1 January: the ways in. Nothing changes in how anyone signs in or works. A freelancer's sign-in with a code now counts wrong codes from each Wi-Fi or network as well: after twenty in a day, codes stop there until the next day and the page says to use the link the office sent. Codes stopping for everyone stays as it was, at a hundred, and if it ever happens Admin › Status now says so under “Freelancers' sign-in”, with what to tell anyone who rings, and it is on a director's bell. The Apply page counts ten applications an hour from one place, not every press of Send, so someone putting a field right is never turned away; past ten they get their form back as they typed it, with how long to wait. A form left open for more than a day asks to be sent once more, with nothing lost, and a name on it can't hold a web or email address. Any page opened from a link that is asked too often now answers with a page that says how long to wait and gives the way back. When someone is erased, their name, emails and phone numbers are also taken out of the words of any bug or idea they sent. The privacy page says backups and files are locked only when they are, and that Claude is sent the names of an email's files, never what is in them. The label printers and the vehicle trackers are asked for their key before anything else, and wrong keys are counted. The address that says the server is up says that and its version; how the server is set up is under Admin › Status.",
+    prs: [745],
+    adrs: [388],
+  },
+  {
     version: '1.439.16',
     date: '2027-01-02',
     title: 'The top bar says what is really wrong, a refused quote is one entry that shows what changed, and a wrong clock on a phone no longer misplaces a scan',

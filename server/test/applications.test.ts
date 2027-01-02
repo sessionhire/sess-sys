@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { server, staff, WINDOWS } from './people.ts'
+import { FASTEST_SECONDS, JOIN_LIMIT, OPEN_FOR_HOURS, OPEN_TOO_LONG } from '../src/applications/routes.ts'
+import { sendJoin, server, staff, WINDOWS } from './people.ts'
 
 /**
  * Applications to join the crew (ADR 0190): anyone can send one from /join while the office has it on; it waits for the
@@ -28,10 +29,7 @@ const FILLED = {
 async function setUp(more: Parameters<typeof server>[0] = {}) {
   const { app, db } = await server(more)
   const colly = await staff(app, db, 'Colly Hewson', WINDOWS, 'office-c0ffee')
-  /** The time the page was opened, as the form carries it: a minute ago, so a person's pace. */
-  const opened = () => String(Date.now() - 60_000)
-  const apply = async (fields: Record<string, string>) =>
-    app.inject({ method: 'POST', url: '/join', headers: FORM, payload: new URLSearchParams({ t: opened(), ...fields }).toString() })
+  const apply = async (fields: Record<string, string>) => sendJoin(app, fields)
   const waiting = async () => (await db.query<{ id: string; email: string; phone: string; skills: string[]; day_rate_cents: number | null }>('SELECT id, email, phone, skills, day_rate_cents FROM applications ORDER BY applied_at')).rows
   return { app, db, colly, apply, waiting }
 }
@@ -124,11 +122,74 @@ describe('applying to join the crew (ADR 0190)', () => {
     const { app, colly, apply, waiting } = await setUp()
     await colly.send('applications.use', { on: true })
     expect((await apply({ ...FILLED, website: 'https://spam.example' })).body).toContain('Thanks for applying')
-    const fast = await app.inject({ method: 'POST', url: '/join', headers: FORM, payload: new URLSearchParams({ t: String(Date.now()), ...FILLED }).toString() })
+    // Sent from the page the moment it opened.
+    const t = /name="t" value="([^"]+)"/.exec((await app.inject({ url: '/join' })).body)![1]!
+    const fast = await app.inject({ method: 'POST', url: '/join', headers: FORM, payload: new URLSearchParams({ ...FILLED, t }).toString() })
     expect(fast.body).toContain('Thanks for applying')
-    const none = await app.inject({ method: 'POST', url: '/join', headers: FORM, payload: new URLSearchParams(FILLED).toString() })
-    expect(none.body).toContain('Thanks for applying')
     expect(await waiting()).toEqual([])
+  })
+
+  it('tells the time a form took by its own mark on the page, and gives the form back as typed where there is none (ADR 0388)', async () => {
+    let ahead = 0
+    const { app, colly, waiting } = await setUp({ join: { now: () => Date.now() + ahead } })
+    await colly.send('applications.use', { on: true })
+    const open = async () => /name="t" value="([^"]+)"/.exec((await app.inject({ url: '/join' })).body)![1]!
+    const send = (t: string | undefined, fields: Record<string, string> = FILLED) =>
+      app.inject({ method: 'POST', url: '/join', headers: FORM, payload: new URLSearchParams({ ...fields, ...(t === undefined ? {} : { t }) }).toString() })
+
+    // A person's pace: opened, and sent once there has been time to type it.
+    const fresh = await open()
+    ahead += FASTEST_SECONDS * 1000
+    expect((await send(fresh)).statusCode).toBe(303)
+    expect(await waiting()).toHaveLength(1)
+
+    // A time the page never gave, none at all, another's mark, or a page left open past a day: the form again as typed,
+    // with nothing kept and nothing lost.
+    const other = { ...FILLED, email: 'niamh@example.com', firstName: 'Niamh' }
+    const old = await open()
+    ahead += OPEN_FOR_HOURS * 3_600_000 + 1000
+    for (const t of [String(Date.now() - 60_000), undefined, '', `${Date.now() - 60_000}.${fresh.split('.')[1]}`, `${fresh.split('.')[0]}.`, old]) {
+      const back = await send(t, other)
+      expect(back.statusCode, String(t)).toBe(422)
+      expect(back.body).toContain('<title>Error: Apply to join our crew</title>')
+      expect(back.body).toContain(OPEN_TOO_LONG)
+      expect(back.body).toContain('value="Niamh"')
+      expect(back.body).toContain('value="niamh@example.com"')
+      expect(back.body).not.toContain('things to fix')
+    }
+    expect(await waiting()).toHaveLength(1)
+    // Sent again straight from that page, it goes: the page's new time is already a person's pace.
+    const again = /name="t" value="([^"]+)"/.exec((await send('', other)).body)![1]!
+    expect((await send(again, other)).statusCode).toBe(303)
+    expect((await waiting()).map((a) => a.email)).toEqual(['aoife.nibhriain@example.com', 'niamh@example.com'])
+  })
+
+  it(`keeps ${JOIN_LIMIT.max} from one address in an hour, and gives the next its form back with how long to wait (ADR 0388)`, async () => {
+    let ahead = 0
+    const { app, colly, waiting } = await setUp({ join: { now: () => Date.now() + ahead } })
+    await colly.send('applications.use', { on: true })
+    const from = (address: string) => ({ 'x-forwarded-for': address })
+    const person = (n: number) => ({ ...FILLED, firstName: `Person${n}`, email: `person${n}@example.com` })
+    // Fixing a field is not a send: any number of those, and the ten still go.
+    for (let n = 0; n < 12; n++) expect((await sendJoin(app, { ...person(0), agree: '' }, from('203.0.113.7'))).statusCode).toBe(422)
+    for (let n = 1; n <= JOIN_LIMIT.max; n++) expect((await sendJoin(app, person(n), from('203.0.113.7'))).statusCode, `person ${n}`).toBe(303)
+    const next = await sendJoin(app, person(11), from('203.0.113.7'))
+    expect(next.statusCode).toBe(429)
+    expect(Number(next.headers['retry-after'])).toBeGreaterThan(3500)
+    expect(next.headers['content-type']).toContain('text/html')
+    expect(next.body).toContain('Too many tries from here just now. Wait an hour and try again.')
+    expect(next.body).toContain('value="Person11"')
+    expect(next.body).toContain('value="person11@example.com"')
+    expect(await waiting()).toHaveLength(JOIN_LIMIT.max)
+    // Someone elsewhere is not held up by it, and the hour passes.
+    expect((await sendJoin(app, person(12), from('198.51.100.9'))).statusCode).toBe(303)
+    ahead += 40 * 60_000
+    const later = await sendJoin(app, person(11), from('203.0.113.7'))
+    expect(later.statusCode).toBe(429)
+    expect(later.body).toMatch(/Wait (20|21) minutes and try again\./)
+    ahead += 21 * 60_000
+    expect((await sendJoin(app, person(11), from('203.0.113.7'))).statusCode).toBe(303)
+    expect(await waiting()).toHaveLength(JOIN_LIMIT.max + 2)
   })
 
   it('keeps one application an email: sent again, the newer replaces it', async () => {

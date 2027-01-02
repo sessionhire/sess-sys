@@ -15,6 +15,7 @@ import {
   type PtouchRelayState,
 } from '@sh/shared'
 import { afterEach, describe, expect, it } from 'vitest'
+import { TOO_MANY, WRONG_KEYS } from '../src/http.ts'
 import { RelayAway, RelayHub } from '../src/ptouch/relay.ts'
 import { relayProgram } from '../src/ptouch/routes.ts'
 import { FakeP900w } from './fake-p900w.ts'
@@ -140,6 +141,28 @@ describe('the Brother relay', () => {
     expect(await state()).toMatchObject({ on: true, paired: false })
     // Checking needs one set up.
     expect((await call('POST', '/api/ptouch/relay/check')).status).toBe(409)
+  })
+
+  it('has an address that keeps giving a key that isn’t the one wait out the minute, and lets the relay in from its own (ADR 0388)', async () => {
+    const { app, pair } = await setUp()
+    const ask = (key: string, from: string) =>
+      app.inject({
+        method: 'POST',
+        url: PTOUCH_RELAY_PATH,
+        headers: { authorization: `Bearer ${key}`, 'x-forwarded-for': from },
+        payload: { hello: { name: 'pi', printer: '10.0.0.9' } },
+      })
+    const { key } = await pair()
+    // Let in, again and again: the second time on the digest of the key found right, with no slow sum.
+    for (let i = 0; i < 3; i++) expect((await ask(key, '203.0.113.5')).statusCode).toBe(200)
+    for (let i = 0; i < WRONG_KEYS.max; i++) expect((await ask(`wrong-${i}`, '198.51.100.9')).statusCode).toBe(401)
+    const shut = await ask('wrong-again', '198.51.100.9')
+    expect(shut.statusCode).toBe(429)
+    expect(Number(shut.headers['retry-after'])).toBeGreaterThan(0)
+    expect(shut.json().error).toBe(TOO_MANY)
+    // Not even the right key from there, for the rest of the minute; the relay's own address is let in as before.
+    expect((await ask(key, '198.51.100.9')).statusCode).toBe(429)
+    expect((await ask(key, '203.0.113.5')).statusCode).toBe(200)
   })
 })
 
