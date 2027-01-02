@@ -226,7 +226,8 @@ test('staff apply for leave, an approver approves it, and the planner and offers
   // On her own device, which says it's her, her page in the app calls her link hers, as Home › Me does.
   const hers = await nora.context().newPage()
   await hers.goto(`/#crew/person/${k('nora')}/link`)
-  await expect(hers.getByRole('status')).toHaveText('Up to date')
+  // A second tab beside the one she has open: it shows the copy as it was and says so (ADR 0387).
+  await expect(hers.locator('.conn')).toHaveText('Not updating here')
   await hers.goto((await hers.getByRole('region', { name: 'Your page' }).getByRole('link', { name: 'Open your page' }).getAttribute('href'))!)
   const onHerLink = hers.locator('section', { has: hers.getByRole('heading', { level: 2, name: 'Leave', exact: true }) })
   await expect(onHerLink.getByRole('listitem')).toHaveCount(1)
