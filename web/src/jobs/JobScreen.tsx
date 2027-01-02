@@ -162,7 +162,7 @@ function partOf(p: 'phases' | 'crew' | 'kit' | 'quote' | 'pick' | undefined): Jo
   return p === 'pick' ? 'kit' : p
 }
 
-export function JobScreen({ view, id, part: asked, task: askedTask }: { view: View; id: string; part?: JobPart; task?: JobStep }) {
+export function JobScreen({ view, id, part: asked, task: askedTask, answer = false }: { view: View; id: string; part?: JobPart; task?: JobStep; answer?: boolean }) {
   const job = view.jobs.jobs.find((j) => j.id === id)
   // An offer to send, or the people to tell after a withdrawal or a stopped job (audit finding 9): one panel at a time.
   const [share, setShare] = useState<Share | undefined>()
@@ -215,7 +215,14 @@ export function JobScreen({ view, id, part: asked, task: askedTask }: { view: Vi
         const row = tab?.closest<HTMLElement>('[role="tablist"]')
         return tab && row ? { top: row, focus: tab } : undefined
       })
-  }, [id, askedTask, named])
+    // Their own offer to answer: "You on this job" comes under the bar, with the focus on Yes (finding 26 of the audit of 1 January 2027).
+    else if (answer)
+      landOn(() => {
+        const card = document.getElementById('you-on-job')
+        const yes = card?.querySelector<HTMLElement>('.you-answer button')
+        return card && yes ? { top: card, focus: yes } : undefined
+      })
+  }, [id, askedTask, named, answer])
   const pick = (p: JobPart) => {
     setPicked(p)
     try {

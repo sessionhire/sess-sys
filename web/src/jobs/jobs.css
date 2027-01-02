@@ -409,6 +409,9 @@ a.blk:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 /* How many sits beside Count out on one line and takes the rest of it, typed in place and saved on leaving (Colly, 13 November 2026). */
 .pick .count-row > input { flex: 1 1 0; width: auto; min-width: 6rem; }
 .pick .count-row > button { flex: none; }
+/* Missing and Can't find them: the quiet one of the pair, on a line of its own at the far end, twice the row's gap under Count out, so a
+   gloved miss for one isn't the other (the design system's row actions; audit of 1 January 2027, finding 25). */
+.pick .count-row > button.apart { margin: var(--ds-space-2) 0 0 auto; }
 /* Numbers already back, each with Report damage, folded under one line on the row (audit, 5 November 2026, finding 33); its form opens under the row. */
 .pick .back-damage li { flex-wrap: wrap; }
 .pick .back-damage li > form { flex: 1 0 100%; }

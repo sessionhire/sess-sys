@@ -1,6 +1,6 @@
 # ADR 0111: Staff answer their own offers in the app
 
-- **Status:** accepted
+- **Status:** accepted; the row that says Answer it now lands on the answer, and the bar asks it, by [ADR 0372](0372-an-offer-is-answered-where-answer-it-lands.md)
 - **Date:** 7 November 2026
 - **Asked for by:** Colly, 7 November 2026 ("move on to the next batch"),
   batch 5 of the [UX sweep of 6 November](../ux-sweep-2026-11-06.md),

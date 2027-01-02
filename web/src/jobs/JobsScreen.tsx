@@ -169,6 +169,10 @@ export function JobsScreen() {
   // A job's page with one of its tasks open, as Your tasks on Home links it (audit, 5 November 2026, finding 17).
   const [, taskOf, taskKey] = /^#jobs\/([^/]+)\/task\/([a-z]+)$/.exec(hash) ?? []
   if (taskOf && JOB_STEPS.includes(taskKey as JobStep)) return <JobScreen key={taskOf} view={view} id={decodeURIComponent(taskOf)} task={taskKey as JobStep} />
+  // A job's page at the person's own offer to answer, as "Answer it" on Home and on their own page links it (audit of 1 January
+  // 2027, finding 26): it opened the top of the page, with Yes and No out of sight under the bar.
+  const [, answerOf] = /^#jobs\/([^/]+)\/answer$/.exec(hash) ?? []
+  if (answerOf) return <JobScreen key={answerOf} view={view} id={decodeURIComponent(answerOf)} answer />
   // A job's page, at a part of it when the address names one.
   // The quote is the job's Quote tab (ADR 0140, part 4); #jobs/<id>/money, its tab's old address, opens it too.
   const [, partOf, named] = /^#jobs\/([^/]+)\/([a-z]+)$/.exec(hash) ?? []

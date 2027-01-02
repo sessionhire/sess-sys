@@ -30,7 +30,7 @@ export function YouOnThisJob({ job, view }: { job: JobView; view: View }) {
   const link = linkFor(me)
   const answers = access.can('answer')
   return (
-    <section className="card you-on-job" aria-label="You on this job">
+    <section className="card you-on-job" id="you-on-job" aria-label="You on this job">
       <Heading icon="person">You on this job</Heading>
       <ul>
         {mine.map(({ c, o }) => {

@@ -1,4 +1,4 @@
-import { ownWorkOnly, bouncedEmail, crewNext, dayLabel, firstName, deliveredTo, kindOf, plural, ratesClosedBy, STATUS_LABELS, yesWithNoRate, STOPPED, stoppedCrew, waitingClosedBy, whoDoes, type JobStep, type JobSteps, type JobView, type Person, type View } from '@sh/shared'
+import { ownWorkOnly, bookingDays, bouncedEmail, crewNext, dayLabel, daysLabel, firstName, OPEN, deliveredTo, kindOf, plural, ratesClosedBy, STATUS_LABELS, yesWithNoRate, STOPPED, stoppedCrew, waitingClosedBy, whoDoes, type JobStep, type JobSteps, type JobView, type Person, type View } from '@sh/shared'
 import type { CSSProperties } from 'react'
 import { Refusal, useAct } from '../act.tsx'
 import { useAccess } from '../role.ts'
@@ -17,6 +17,8 @@ import { serverUrl } from '../server.ts'
 import { GetFile } from '../GetFile.tsx'
 import { celebrateBooked } from '../celebrate.ts'
 import { usePhone } from '../foot.tsx'
+import { useMe } from '../crew/Leave.tsx'
+import { glideTo } from '../glide.ts'
 import { QuoteBar } from './QuoteBar.tsx'
 
 /** Where a press of Next lands on the job page (ADR 0140): a call, with its Offer open or not, or the short kit's Subhire. */
@@ -88,6 +90,7 @@ export function NextDock({
   // While the email goes, Next says where it is, as its own Send does (ADR 0171).
   const sendingWords = useSendingWords(job.id)
   const byEmail = useQuotesByEmail(view.money)
+  const { me } = useMe(view)
   const steps = view.steps.of(job.id)
   if (!steps) return null
   // Errands and meetings have no stages, so no Next to press: the dock says who's going instead, and where to add them (user flows
@@ -129,6 +132,21 @@ export function NextDock({
     </div>
   )
 
+  // Their own offer on this job, still waiting on their yes or no (ADR 0111), is theirs to press whoever the job's next task is
+  // down to: the dock asks it, and goes to the answer under "You on this job" (audit of 1 January 2027, finding 26). It said
+  // "Nothing here for you to press" over the very buttons that answer it.
+  const mine = me && access.can('answer') ? job.calls.flatMap((c) => (c.status === 'open' ? c.offers.filter((o) => o.personId === me.id && OPEN.includes(o.status)).map((o) => ({ c, o })) : [])) : []
+  const toMine = () => {
+    const card = document.getElementById('you-on-job')
+    if (card) glideTo(card, { mark: card, focus: card.querySelector<HTMLElement>('.you-answer button') ?? undefined })
+  }
+  const asked = mine.length
+    ? rest(
+        mine.length === 1 ? `Can you do ${mine[0]!.c.role}, ${daysLabel(bookingDays(mine[0]!.o, mine[0]!.c), today)}?` : `You have ${mine.length} offers to answer on this job.`,
+        { label: mine.length === 1 ? 'Answer it' : 'Answer them', onPress: toMine },
+      )
+    : undefined
+
   // The steps card says the tasks are stopped; the dock says how to take the job up again, rather than the same words twice (audit,
   // 5 November 2026, finding 88).
   if (steps.stopped)
@@ -148,6 +166,7 @@ export function NextDock({
     return rest(`${all} Nothing left to press.`)
   }
   if (!task) {
+    if (asked) return asked
     // The stage's tasks are done and nothing is left behind: the job waits on its dates.
     const show = steps.steps.find((s) => s.key === 'show')
     return rest(`${stage?.label ?? 'This stage'} is done. ${show?.hint ?? ''}`.trim())
@@ -400,6 +419,7 @@ export function NextDock({
       : undefined
   // Someone else's, said in the one shape the word table writes (UX sweep, 6 November 2026, move 4): who does it, and nothing to press.
   if (!press) {
+    if (asked) return asked
     const aside = answers ?? pickSoon
     return rest(why ?? `Next is ${task.label.toLowerCase()}. ${task.owner ? `It's down to ${task.owner.name}.` : whoDoes(task.key)} ${aside ? '' : 'Nothing here for you to press.'}`.trim(), aside)
   }

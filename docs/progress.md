@@ -3,6 +3,27 @@
 Newest first. Each entry says what changed, what was checked, and what is
 waiting on someone.
 
+## 2 January 2027: a slip on Can't find them is taken back with Undo, and Answer it goes to the answer
+
+On Colly's go ("You can continue working through that list"), findings 25 and 26 of the audit of 1 January, the first of
+its design findings.
+
+- **A slip on Missing or Can't find them is taken back with Undo**
+  ([ADR 0371](adr/0371-a-slip-on-missing-is-taken-back-with-undo.md)): both say what they did in the pick bar with an
+  Undo, as Count out does. Undo closes the report as found; for kit counted Missing off a job it also puts the kit back
+  out with the job, so the line reads as it did. Can't find them takes at most what the stock list has on the shelf that
+  isn't reported already, and says so past that. The quiet button is on its own line at the far end, twice the row's gap
+  under Count out.
+- **An offer is answered where "Answer it" lands, and the bar asks it**
+  ([ADR 0372](adr/0372-an-offer-is-answered-where-answer-it-lands.md)): the row on Home and on a person's own page opens
+  the job at "You on this job", above the bar, with the focus on Yes, I can. While an offer on the job waits on whoever
+  is looking and the job's next task isn't theirs, the bar reads "Can you do Audio tech, Fri 8 Jan?" with Answer it, in
+  place of "Nothing here for you to press."
+
+Checked: the types; in a browser at a phone's size, a slip on each button undone with the totals back as they were, the
+limit at what the shelf holds, the gap and height of the quiet button, the landing on Yes above the bar, and the bar's
+question as staff crew; the older browser tests of pick lists, check back, faults, Home, a person's page and offers.
+
 ## 2 January 2027: a hung screen's weight, the vans' load and a hire's cost are no longer counted short
 
 On Colly's go ("All of reliability"), findings 21 to 23, the last of the ten reliability findings of the audit of 1 January.

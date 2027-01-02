@@ -49,6 +49,8 @@ export interface FaultsView {
   cantGoOut(assetId: string): boolean
   /** How many of a product can't go out: items stopped, and counted kit reported, at most what's counted. */
   unusable(modelId: string): number
+  /** The counted part of that alone: counted kit reported missing or unfit, at most what's counted. */
+  unusableCounted(modelId: string): number
 }
 
 type Tables = { [E in keyof FaultEntities]: Record<string, FaultEntities[E]> }
@@ -161,12 +163,16 @@ export function faultsView(
     return undefined
   }
   const cantGoOut = (assetId: string) => !!stopping(assetId) || blocked(assetId)
+  const unusableCounted = (modelId: string) => {
+    const m = modelById.get(modelId)
+    if (!m) return 0
+    const counted = (byModel.get(modelId) ?? []).filter((f) => f.stops).reduce((n, f) => n + f.qty, 0)
+    return Math.min(counted, m.countedTotal)
+  }
   const unusable = (modelId: string) => {
     const m = modelById.get(modelId)
     if (!m) return 0
-    const items = m.items.filter((a) => cantGoOut(a.id)).length
-    const counted = (byModel.get(modelId) ?? []).filter((f) => f.stops).reduce((n, f) => n + f.qty, 0)
-    return items + Math.min(counted, m.countedTotal)
+    return m.items.filter((a) => cantGoOut(a.id)).length + unusableCounted(modelId)
   }
 
   return {
@@ -178,5 +184,6 @@ export function faultsView(
     stopping,
     cantGoOut,
     unusable,
+    unusableCounted,
   }
 }
