@@ -503,7 +503,7 @@ function ComingUp({ person, view, own, onArchived }: { person: PersonView; view:
         <ul className="job-list">
           {lines.map(({ c, o, job }) => (
             <li key={o.id}>
-              <BookingRow c={c} o={o} today={today} {...(c.projectId ? { href: `#jobs/${c.projectId}/crew` } : {})} {...(own ? { link: linkFor(person) } : {})} {...(own && answers && c.projectId ? { answerAt: `#jobs/${c.projectId}` } : {})} {...(job ? { job } : {})} hold={holdTheDay(c.projectId)} />
+              <BookingRow c={c} o={o} today={today} {...(c.projectId ? { href: `#jobs/${c.projectId}/crew` } : {})} {...(own ? { link: linkFor(person) } : {})} {...(own && answers && c.projectId ? { answerAt: `#jobs/${c.projectId}/answer` } : {})} {...(job ? { job } : {})} hold={holdTheDay(c.projectId)} />
             </li>
           ))}
         </ul>

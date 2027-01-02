@@ -1035,7 +1035,7 @@ function ForMe({ view, today, me, onPick }: { view: View; today: string; me: Per
                           today={today}
                           href={jobHref(c)}
                           link={link}
-                          {...(answers && c.projectId ? { answerAt: jobHref(c) } : {})}
+                          {...(answers && c.projectId ? { answerAt: `${jobHref(c)}/answer` } : {})}
                           {...(job ? { job } : {})}
                           hold={holdTheDay(c.projectId)}
                         />
@@ -1176,7 +1176,7 @@ function MyOffers({ view, today, me }: { view: View; today: string; me: PersonVi
       <ul className="job-list">
         {waiting.map(({ c, o }) => (
           <li key={o.id}>
-            <BookingRow c={c} o={o} today={today} href={jobHref(c)} link={link} {...(answers && c.projectId ? { answerAt: jobHref(c) } : {})} hold={holdTheDay(c.projectId)} />
+            <BookingRow c={c} o={o} today={today} href={jobHref(c)} link={link} {...(answers && c.projectId ? { answerAt: `${jobHref(c)}/answer` } : {})} hold={holdTheDay(c.projectId)} />
           </li>
         ))}
       </ul>

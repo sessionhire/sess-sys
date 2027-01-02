@@ -687,7 +687,7 @@ test('an offer waiting on you is on top of Home whichever view is open, and answ
   await expect(row).toContainText(/Audio tech\s·\sShow\s·/)
   await expect(row.locator('.pill')).toHaveText('Offered')
   await expect(row).toContainText('Answer it ›')
-  await expect(row).toHaveAttribute('href', `#jobs/j-${id}`)
+  await expect(row).toHaveAttribute('href', `#jobs/j-${id}/answer`)
 
   // Me has it in Your bookings, with the glance line counting it, and no second card.
   await views.getByRole('button', { name: 'Me', exact: true }).click()
@@ -698,10 +698,55 @@ test('an offer waiting on you is on top of Home whichever view is open, and answ
   await views.getByRole('button', { name: 'Company', exact: true }).click()
   await row.click()
   await expect(page.getByRole('heading', { level: 1, name: job })).toBeVisible()
-  await page.getByRole('region', { name: 'You on this job' }).getByRole('button', { name: 'Yes, I can' }).click()
+  // It opens at the answer, not the top of the job (audit of 1 January 2027, finding 26): Yes has the focus, clear of the bar at the foot.
+  const yes = page.getByRole('region', { name: 'You on this job' }).getByRole('button', { name: 'Yes, I can' })
+  await expect(yes).toBeFocused()
+  await settled(page)
+  const [button, bar] = await Promise.all([yes.boundingBox(), page.getByRole('region', { name: 'Next' }).boundingBox()])
+  expect(button!.y, 'Yes is on the screen').toBeGreaterThanOrEqual(0)
+  expect(button!.y + button!.height, 'Yes is above the bar at the foot').toBeLessThanOrEqual(bar!.y)
+  await yes.click()
   await page.goto('/#home')
   await expect(page.getByRole('heading', { level: 1, name: 'Home' })).toBeVisible()
   await expect(page.getByRole('region', { name: /^Offers waiting on you/ })).toHaveCount(0)
+})
+
+test("for staff crew with an offer to answer, the bar at the foot of the job asks it and goes to the answer", async ({ browser, request }) => {
+  // Proves (audit of 1 January 2027, finding 26): the job's next task is the office's, so the bar read "Nothing here for you to
+  // press" over the very buttons that answer the offer. It asks the person's own question now, and its press goes to Yes and No.
+  const id = Date.now().toString(36)
+  const job = `Asking Gala ${id}`
+  const soon = new Date(Date.now() + 6 * 86_400_000).toISOString().slice(0, 10)
+  await push(request, `ask-${id}`, [
+    ['person.upsert', { id: `p-${id}`, name: `Tadhg Asked${id}`, kind: 'staff', email: null, phone: null, skills: [], dayRateCents: null, notes: '' }],
+    ['project.create', { id: `j-${id}`, name: job, clientId: null, venueId: null, status: 'confirmed', notes: '' }],
+    ['phase.add', { id: `ph-${id}`, projectId: `j-${id}`, name: 'Show', start: soon, end: soon, venueId: null, notes: '' }],
+    [
+      'call.create',
+      { id: `c-${id}`, projectId: `j-${id}`, phaseId: `ph-${id}`, project: job, phase: 'Show', venue: '', role: 'Audio tech', start: soon, end: soon, callTime: '08:00', needed: 1, dayRateCents: null, details: '', replyBy: null },
+    ],
+    ['offer.send', { id: `o-${id}`, callId: `c-${id}`, personId: `p-${id}`, override: false }],
+  ])
+  const page = await (await browser.newContext({ viewport: phoneSize })).newPage()
+  await as(page, 'crew', /^Staff crew/)
+  await expect(page.getByRole('heading', { level: 1, name: 'Home' })).toBeVisible()
+  // The persona stands in for someone in the made-up data; this device says it is the person the offer went to.
+  await page.evaluate((me) => localStorage.setItem('sh.leave.me', me), `p-${id}`)
+  await page.reload()
+
+  // Opened at the top, as from the Jobs list: the bar asks, with one thing to press.
+  await page.goto(`/#jobs/j-${id}`)
+  await expect(page.getByRole('heading', { level: 1, name: job })).toBeVisible()
+  const dock = page.getByRole('region', { name: 'Next' })
+  await expect(dock).toContainText(/^Can you do Audio tech, .+\? Answer it$/)
+  await expect(dock).not.toContainText('Nothing here for you to press')
+  await dock.getByRole('button', { name: 'Answer it' }).click()
+  const yes = page.getByRole('region', { name: 'You on this job' }).getByRole('button', { name: 'Yes, I can' })
+  await expect(yes).toBeFocused()
+  await settled(page)
+  const [button, bar] = await Promise.all([yes.boundingBox(), dock.boundingBox()])
+  expect(button!.y + button!.height, 'Yes is above the bar at the foot').toBeLessThanOrEqual(bar!.y)
+  if (process.env.TMP_SHOT) await page.screenshot({ path: `${process.env.TMP_SHOT}/26-answer-phone.png` })
 })
 
 test("a row on Home that names a job's part lands on that part, in view, with its tab open", async ({ browser, request }) => {
@@ -803,7 +848,7 @@ test('staff answer an offer on the job in the app: its row on Home opens the job
   const card = page.locator('section', { has: page.getByRole('heading', { name: /^Your bookings/ }) })
   const offered = card.getByRole('link', { name: new RegExp(`^${job}.*Stage manager`) })
   await expect(offered).toContainText('Answer it ›')
-  await expect(offered).toHaveAttribute('href', `#jobs/job-${run}`)
+  await expect(offered).toHaveAttribute('href', `#jobs/job-${run}/answer`)
   await offered.click()
 
   const you = page.getByRole('region', { name: 'You on this job' })
