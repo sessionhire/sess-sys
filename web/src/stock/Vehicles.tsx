@@ -43,7 +43,7 @@ import { STOCK, VEHICLES } from '../Up.tsx'
 import { useToday, useWide } from '../view.ts'
 import { StockViews } from '../Views.tsx'
 import { Split } from '../Split.tsx'
-import { PrintVehicleCodes, VehicleCode, VehicleDocuments, VehicleFaults } from './VehiclePapers.tsx'
+import { VehicleCode, VehicleDocuments, VehicleFaults } from './VehiclePapers.tsx'
 import './vehicles.css'
 
 /**
@@ -100,7 +100,6 @@ export function VehiclesScreen({ view }: { view: View }) {
               <VehicleRow key={v.id} v={v} today={today} />
             ))}
           </ul>
-          {mayChange && view.vehicles.vehicles.length > 0 && <PrintVehicleCodes vehicles={view.vehicles.vehicles} />}
           {retired.length > 0 && (
             <details className="retired">
               <summary>Retired ({retired.length})</summary>

@@ -49,8 +49,6 @@ p.van-state.bad, p.van-state.warn { font-weight: 600; }
 .app .grid-form .van-safe { display: flex; flex-wrap: wrap; gap: var(--ds-space-2) var(--ds-space-5); align-items: center; margin: 0; padding: 0; border: 0; }
 .vehicle-qr { display: block; width: 176px; height: 176px; border: 1px solid var(--line); border-radius: var(--radius-control); background: #fff; }
 .vehicle-code-card { display: flex; flex-wrap: wrap; gap: var(--ds-space-3) var(--ds-space-4); align-items: flex-end; }
-.print-codes { display: grid; gap: var(--ds-space-1); justify-items: start; }
-.print-codes small { color: var(--muted); font-size: var(--text-hint); }
 /* On paper: black on white whatever the theme, a card a quarter of the page with a line to cut along. */
 @media print {
   .print-sheet.vehicle-codes { display: flex; flex-wrap: wrap; align-content: flex-start; gap: 0; color: #000; background: #fff; }
