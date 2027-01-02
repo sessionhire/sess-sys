@@ -28,11 +28,18 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
-    version: '1.439.19',
+    version: '1.439.20',
     date: '2027-01-02',
     title: 'The tools that build Session Hire are brought up to date',
     what: "On Colly's go, the last of the small findings from the audit of 1 January. The tools that build and test Session Hire are moved up to their newest small releases, and the checks that run on every change are given leave to read the code and nothing more. Nothing changes in how the app looks or works.",
     prs: [749],
+  },
+  {
+    version: '1.439.19',
+    date: '2027-01-02',
+    title: "The warehouse's map shows again, and Find it on the map says what it found",
+    what: "On Admin › Company › Warehouse the map was there but had no height, so “Find it on the map” found the address, moved the pin, and nothing could be seen to happen. The map now shows, as it does on a venue's page. The button also brings the map into view, names the place it found, and says so when the pin is already there. The map of where a tracked item is, on its page in Stock, had the same fault and shows again too. “Use it” no longer sits hard against the box above it.",
+    prs: [747],
   },
   {
     version: '1.439.18',

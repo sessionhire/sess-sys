@@ -5,7 +5,7 @@ waiting on someone.
 
 ## 2 January 2027: The build tools brought up to date
 
-On Colly's go ("You can continue working through that list"), the last of the audit's small findings. 1.439.19.
+On Colly's go ("You can continue working through that list"), the last of the audit's small findings. 1.439.20.
 Nothing a person sees or touches changes, and nothing was decided that needs a record of its own.
 
 - **The lock file** (`package-lock.json`, `web/package.json`): Vite 8.3.5 to 8.3.8, and Rolldown 1.2.16 to 1.2.19
