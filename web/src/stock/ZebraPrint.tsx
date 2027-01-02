@@ -6,6 +6,7 @@ import { StatusPill } from '../StatusPill.tsx'
 import { checkPrinter, printOnline, usePrinter } from './printer.ts'
 import { sendToZebra, useZebra, useZplLogo } from './zebra.ts'
 import { sendOnWifi, zebraWifiHere, zebraWifiOk, zebraWifiRemember, zebraWifiSaved } from './zebra-wifi.ts'
+import { handheld, thisDevice } from '../thisDevice.ts'
 
 /**
  * Printing on the Zebra label printer (ADR 0178): the labels in the printer's own
@@ -295,7 +296,7 @@ export function ZebraSend({
         )}
         {zebra && (
           <button type="button" className={online ? undefined : 'primary'} disabled={none || !!sending} aria-busy={!online && !!sending} onClick={() => void send()}>
-            {online ? 'Print from this computer' : `Print ${count}`}
+            {online ? `Print from ${thisDevice()}` : `Print ${count}`}
           </button>
         )}
         {wifiHere && wifiAt && typing === undefined && (
@@ -336,23 +337,29 @@ export function ZebraSend({
         ) : (
           <p className="hint">
             {wifiAt
-              ? `With the internet down, this phone prints straight to the printer at ${wifiAt} while it’s on the warehouse Wi-Fi. `
-              : 'With the internet down, this phone can print straight to the printer over the warehouse Wi-Fi. '}
+              ? `With the internet down, ${thisDevice()} prints straight to the printer at ${wifiAt} while it’s on the warehouse Wi-Fi. `
+              : `With the internet down, ${thisDevice()} can print straight to the printer over the warehouse Wi-Fi. `}
             <button type="button" className="link" onClick={() => setTyping(wifiAt)}>
               {wifiAt ? 'Change the printer’s address' : 'Give the printer’s address'}
             </button>
           </p>
         ))}
-      {!zebra && !looking && !online && !set && !wifiHere && (
-        <p className="hint">
-          To print straight from this computer, install Zebra Browser Print on it with the label printer as its default printer, then{' '}
-          <button type="button" className="link" onClick={again}>
-            look again
-          </button>
-          . Chrome asks once whether this site may look for devices on your local network: press Allow, or Browser Print can't be found. The file prints
-          from Zebra's own tools, or from a phone with Zebra's printing app.
-        </p>
-      )}
+      {!zebra && !looking && !online && !set && !wifiHere &&
+        (handheld() ? (
+          // Held in the hand there is nothing to install: the file is the way, or a computer that has the printer (audit, 1 January 2027).
+          <p className="hint">
+            To print from {thisDevice()}, download the file and open it in Zebra's printing app. A computer with Zebra Browser Print prints straight from this page.
+          </p>
+        ) : (
+          <p className="hint">
+            To print straight from this computer, install Zebra Browser Print on it with the label printer as its default printer, then{' '}
+            <button type="button" className="link" onClick={again}>
+              look again
+            </button>
+            . Chrome asks once whether this site may look for devices on your local network: press Allow, or Browser Print can't be found. The file prints
+            from Zebra's own tools, or from a phone with Zebra's printing app.
+          </p>
+        ))}
     </div>
   )
 }

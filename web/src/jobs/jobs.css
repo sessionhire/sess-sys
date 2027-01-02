@@ -106,6 +106,14 @@
 /* A desk has room for a job's name on one line; a month's days then fit a laptop without scrolling sideways. */
 @media (min-width: 900px) { .plan .timeline { --names: 12rem; } }
 .plan .timeline.week { min-width: calc(var(--names) + 7 * 6.5rem); }
+/* The largest text on a small phone (audit of 1 January 2027): the names and a day both grow with the text, and today opened with
+   its end off the side. The names give way, and a day is no wider than the room beside them and the fade (48px, and 68px for the
+   page's and the card's edges), so today opens whole. At the usual text neither changes. */
+@media (max-width: 639px) {
+  .plan .scroller { --more-from: min(7rem, 34vw); }
+  .plan .timeline { --names: min(7rem, 34vw); }
+  .plan .timeline.week { min-width: calc(var(--names) + 7 * min(6.5rem, 100vw - var(--names) - 116px)); }
+}
 .plan .timeline.month { --pad: var(--ds-space-half); min-width: calc(var(--names) + var(--days) * 1.9rem); }
 .plan .timeline col.names { width: var(--names); }
 .plan .timeline th, .plan .timeline td { padding: var(--pad); text-align: left; vertical-align: top; border-top: 1px solid var(--line); border-left: 1px solid var(--line); }
@@ -350,7 +358,8 @@ a.blk:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 /* A fold inside a line of words is drawn as the link it reads as, with no chevron (audit, 20 October 2026, finding 5). */
 .pick .from details > summary { display: inline; min-height: 0; padding: 0; color: var(--accent-ink); font-weight: inherit; text-decoration: underline; text-underline-offset: 2px; }
 .pick .from details > summary::before { content: none; }
-.pick .from details > p { margin: var(--ds-space-1) 0 0; color: var(--muted); }
+/* An item's number is a code to be read off a label, so it is in the ink: it was the greyest text on the row (audit, 1 January 2027). */
+.pick .from details > p { margin: var(--ds-space-1) 0 0; color: var(--ink); }
 .pick .pick-total { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
 /* While what it says is still only on this phone, the answer ends in Waiting to sync (UX sweep, 6 November 2026, move 3), on the panel
    so its ink keeps its contrast on the answer's wash; under the words when they need the width. */
@@ -378,7 +387,10 @@ a.blk:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .pick .out-items .back-or-missing { flex: none; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: calc(2 * var(--inline)); }
 /* Going out, the number is the quieter thing and sits apart from Not going, so a gloved miss doesn't open the item (audit, 5 November 2026,
    finding 92); Waiting to sync stays beside it. */
-.warehouse.pick .numbers.out-items a { border-color: transparent; padding-inline: 0; color: var(--muted); font-weight: 400; }
+/* Quieter by its weight and by having no outline, not by being small and grey: it is a code read against a label (audit,
+   1 January 2027). Under a finger each number has its own line, so a miss of one's Not going can't land on the next number. */
+.warehouse.pick .numbers.out-items a { border-color: transparent; padding-inline: 0; color: var(--ink); font-weight: 400; font-size: var(--text-small); }
+@media (pointer: coarse) { .pick .numbers.out-items li { flex: 1 1 100%; } }
 .pick .numbers.out-items button { margin-inline-start: auto; }
 /* Not going is a line's own way out, said in words in the ink (ADR 0239): a red link beside every number scanned read as a
    list of things gone wrong. */

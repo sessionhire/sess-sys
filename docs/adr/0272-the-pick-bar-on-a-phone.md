@@ -1,6 +1,6 @@
 # ADR 0272: The pick bar on a phone: Scan, the answer and Add kit at the foot
 
-- **Status:** accepted
+- **Status:** accepted; when the camera can't be turned on the number box comes out and the bar's button reads "Put the camera away", by [ADR 0382](0382-a-small-phone-opens-on-what-it-is-there-for.md)
 - **Date:** 10 December 2026
 - **Asked for by:** Colly, 10 December 2026: "a more thorough design check of the pick list flow, especially on mobile
   which is more likely to be used when picking. Things like using a similar sticky footer for the common actions, with

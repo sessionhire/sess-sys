@@ -300,6 +300,9 @@ function itemsFound(w: View['warehouse'], search: string) {
  * The catalogue: the search, the camera, the department filters, the products and adding one; `current` marks the one open beside
  * it, and `onSearching` hears whether anything is typed in the search.
  */
+/** Where a number is typed on the catalogue when the camera can't be used: its search box, which a phone may have scrolled past. */
+const FIND_ABOVE = 'in the Find box above'
+
 function StockCard({ view, current, onSearching }: { view: View; current?: string; onSearching?: (searching: boolean) => void }) {
   const w = view.warehouse
   const access = useAccess()
@@ -327,6 +330,7 @@ function StockCard({ view, current, onSearching }: { view: View; current?: strin
   const memory = useRef<ClaimMemory>({ product: '', where: '' })
   const [claimed, setClaimed] = useState('')
   const [camera, setCamera] = useState(false)
+  const [cameraFailed, setCameraFailed] = useState(false)
   // The item the camera last read, shown under it while it stays on for the next (audit finding 18).
   const [scanned, setScanned] = useState('')
   const lastRead = camera && scanned ? w.assets.get(scanned) : undefined
@@ -486,14 +490,14 @@ function StockCard({ view, current, onSearching }: { view: View; current?: strin
       </form>
       {band.open ? (
         <div ref={band.ref} className={band.className}>
-          {camera ? <CameraScanner onRead={onRead} onStop={closeCamera} /> : <BandShut />}
+          {camera ? <CameraScanner onRead={onRead} onStop={closeCamera} typeWhere={FIND_ABOVE} onProblem={setCameraFailed} /> : <BandShut />}
         </div>
       ) : (
-        camera && <CameraScanner onRead={onRead} onStop={closeCamera} small={!!unclaimed} />
+        camera && <CameraScanner onRead={onRead} onStop={closeCamera} small={!!unclaimed} typeWhere={FIND_ABOVE} />
       )}
       {phone && (
         <PageAction>
-          <ScanBar className="stock-bar" scanLabel="Scan a label" camera={camera} onScan={switchCamera}>
+          <ScanBar className="stock-bar" scanLabel="Scan a label" camera={camera} cameraFailed={cameraFailed} onScan={switchCamera}>
             {answer}
           </ScanBar>
         </PageAction>

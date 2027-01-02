@@ -167,16 +167,19 @@ const soundOn = () => {
 const noCameraHere = () => !window.isSecureContext || !navigator.mediaDevices?.getUserMedia
 const ELSEWHERE = 'Open this page in Safari or Chrome to use the camera.'
 
-/** What went wrong turning the camera on, in words that say what to do. */
-function cameraProblem(err: unknown): string {
+/** Where the number is typed instead, as the screen the camera is on has it: most have a field over the camera. */
+const FIELD_ABOVE = 'in the field above'
+
+/** What went wrong turning the camera on, in words that say what to do. `where` is where a number is typed on this screen. */
+function cameraProblem(err: unknown, where: string): string {
   const name = err instanceof DOMException || err instanceof Error ? err.name : ''
   if (name === 'NotAllowedError' || name === 'SecurityError')
     return "The camera is blocked for this app. Allow the camera for this site in the browser's settings, then turn it on again."
   // Every screen with a camera has a field beside it, not always a search (audit, 20 October 2026, finding 94).
   if (name === 'NotFoundError' || name === 'OverconstrainedError')
-    return 'There is no camera on this device. A scanner that types, or typing the number in the field above, works instead.'
+    return `There is no camera on this device. A scanner that types, or typing the number ${where}, works instead.`
   if (name === 'NotReadableError' || name === 'AbortError') return 'Another app is using the camera. Close it, then turn the camera on again.'
-  return "The camera didn't start. Turn it on again, or type the number in the field above."
+  return `The camera didn't start. Turn it on again, or type the number ${where}.`
 }
 
 /**
@@ -184,7 +187,15 @@ function cameraProblem(err: unknown): string {
  * new code as it's read. Small, when there's a form under it to fill in.
  * It turns itself off while the app is out of sight, and back on when it's back.
  */
-export function CameraScanner(props: { onRead: (code: string) => void; onStop: () => void; small?: boolean }) {
+export function CameraScanner(props: {
+  onRead: (code: string) => void
+  onStop: () => void
+  small?: boolean
+  /** Where a number is typed on this screen when the camera can't be used, to end "type the number …": "in the field above" unless said. */
+  typeWhere?: string
+  /** Told when the camera couldn't be turned on, and again when that is over: no camera is running then, whatever a switch says. */
+  onProblem?: (failed: boolean) => void
+}) {
   // In the iPhone or Android app, the phone's own reader (ADR 0112).
   // A label that holds a web address ending in its number reads as the number (numberFromScan).
   const onRead = (code: string) => props.onRead(numberFromScan(code))
@@ -192,11 +203,33 @@ export function CameraScanner(props: { onRead: (code: string) => void; onStop: (
 }
 
 /** The camera in the page, for a browser. */
-function PageScanner({ onRead, onStop, small = false }: { onRead: (code: string) => void; onStop: () => void; small?: boolean }) {
+function PageScanner({
+  onRead,
+  onStop,
+  small = false,
+  typeWhere = FIELD_ABOVE,
+  onProblem,
+}: {
+  onRead: (code: string) => void
+  onStop: () => void
+  small?: boolean
+  typeWhere?: string
+  onProblem?: (failed: boolean) => void
+}) {
   const video = useRef<HTMLVideoElement>(null)
   const latest = useRef(onRead)
   latest.current = onRead
+  const where = useRef(typeWhere)
+  where.current = typeWhere
+  const told = useRef(onProblem)
+  told.current = onProblem
   const [problem, setProblem] = useState('')
+  // The screen is told while there's a problem and when it's over, and when the camera is put away with one showing.
+  useEffect(() => {
+    if (!problem) return
+    told.current?.(true)
+    return () => told.current?.(false)
+  }, [problem])
   const [starting, setStarting] = useState(true)
   const [read, setRead] = useState<{ code: string; at: number }>()
   const [torch, setTorch] = useState<{ track: MediaStreamTrack; on: boolean }>()
@@ -274,7 +307,7 @@ function PageScanner({ onRead, onStop, small = false }: { onRead: (code: string)
       } catch (err) {
         if (alive) {
           setStarting(false)
-          setProblem(err instanceof DOMException && err.name === 'NotSupportedError' ? ELSEWHERE : cameraProblem(err))
+          setProblem(err instanceof DOMException && err.name === 'NotSupportedError' ? ELSEWHERE : cameraProblem(err, where.current))
         }
       }
     })()

@@ -49,6 +49,7 @@ export function Chart({
   empty,
   more,
   pages = WEEKS,
+  pagesLabel,
 }: {
   title: string
   icon: IconName
@@ -61,6 +62,8 @@ export function Chart({
   more?: ReactNode
   /** What each screenful of seven columns is called on a phone: weeks of days unless said. */
   pages?: readonly string[]
+  /** What the buttons between screenfuls choose, for a screen reader: "Which week" unless said. */
+  pagesLabel?: string
 }) {
   const copying = useCopying()
   const totals = columns.map((c) => c.parts.reduce((s, n) => s + n, 0))
@@ -140,7 +143,7 @@ export function Chart({
             </div>
           </div>
           {paged && (
-            <div className="filters chart-weeks" role="group" aria-label={pages === WEEKS ? 'Which week' : 'Which part'}>
+            <div className="filters chart-weeks" role="group" aria-label={pagesLabel ?? (pages === WEEKS ? 'Which week' : 'Which part')}>
               {pages.slice(0, Math.ceil(columns.length / WEEK)).map((name, w) => (
                 <button key={name} type="button" aria-pressed={from === w * WEEK} onClick={() => setPicked(w * WEEK)}>
                   {name}
@@ -160,29 +163,32 @@ export function Chart({
           )}
           <details className="chart-table">
             <summary>Show as table</summary>
-            <table>
-              <caption className="sr-only">{title}</caption>
-              <thead>
-                <tr>
-                  <td />
-                  {series.map((s) => (
-                    <th key={s.name} scope="col">
-                      {s.name}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {columns.map((c) => (
-                  <tr key={c.key} className={c.now ? 'now' : undefined}>
-                    <th scope="row">{c.name}</th>
-                    {c.parts.map((n, p) => (
-                      <td key={p}>{n > 0 ? format(n) : '–'}</td>
+            {/* Its own sideways scroller, reached by the keyboard, so a wide table never widens the page (audit, 1 January 2027). */}
+            <div className="chart-table-scroll" role="region" tabIndex={0} aria-label={`${title}, as a table`}>
+              <table>
+                <caption className="sr-only">{title}</caption>
+                <thead>
+                  <tr>
+                    <td />
+                    {series.map((s) => (
+                      <th key={s.name} scope="col">
+                        {s.name}
+                      </th>
                     ))}
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {columns.map((c) => (
+                    <tr key={c.key} className={c.now ? 'now' : undefined}>
+                      <th scope="row">{c.name}</th>
+                      {c.parts.map((n, p) => (
+                        <td key={p}>{n > 0 ? format(n) : '–'}</td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </details>
         </>
       )}

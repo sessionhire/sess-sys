@@ -49,6 +49,12 @@ test('the Venues list has a map of them all, and finds the rest for the office t
   await page.goto('/#jobs/venues')
   await expect(page.getByRole('status')).toHaveText('Up to date')
   const map = page.getByRole('region', { name: 'Map', exact: true })
+  // On a phone the map is a press away (ADR 0382): the search box and the first venues are on the first screen, where the map
+  // filled it, and the map's own code isn't asked for until then.
+  await expect(pins(page)).toHaveCount(0)
+  await expect(page.getByLabel('Find a venue')).toBeInViewport()
+  await expect(page.getByRole('link', { name: /^Clonmore House/ })).toBeInViewport()
+  await map.getByRole('button', { name: 'Map of 4 venues' }).click()
   await expect(map.getByRole('region', { name: 'Map of 4 venues' })).toBeVisible()
   await expect(pins(page)).toHaveCount(4)
   await expect(map).toContainText('4 of 5 venues on the map. One isn’t yet')
@@ -123,8 +129,9 @@ test('a map first opened with no signal says it comes with signal, and comes whe
   await expect(page.getByRole('status')).toHaveText('Up to date')
   await page.context().setOffline(true)
   await page.goto('/#jobs/venues')
+  await page.getByRole('button', { name: 'Map of 4 venues' }).click()
   const map = page.getByRole('region', { name: 'Map of 4 venues' })
-  await expect(map).toContainText("The map comes with signal: it hasn't been opened on this phone before.")
+  await expect(map).toContainText("The map comes with signal: it hasn't been opened on this computer before.")
   await expect(page.getByRole('link', { name: /^Clonmore House/ })).toBeVisible()
   await page.context().setOffline(false)
   await expect(pins(page)).toHaveCount(4)

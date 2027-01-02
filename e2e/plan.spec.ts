@@ -215,6 +215,41 @@ test('a week by job on a phone, then by person with its clashes', async ({ brows
   await phone.screenshot(shot('plan-week-people'))
   await clash.getByRole('link', { name: 'Open job' }).click()
   await expect(phone.getByRole('heading', { name: named('Web Summit') })).toBeVisible()
+
+  // The largest text on the smallest phone (audit of 1 January 2027): the names and a day both grow with the text, and this week opened
+  // with today's end off the side. The names give way and a day is no wider than the room beside them, so today opens whole, clear of
+  // the fade over the day before it.
+  const todayIs = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Dublin' })
+  const sent = await phone.request.post('/api/sync/push', {
+    data: {
+      clientId: `plan-today-${id}`,
+      mutations: (
+        [
+          ['project.create', { id: k('today'), name: named('On today'), clientId: null, venueId: null, status: 'confirmed', notes: '' }],
+          ['phase.add', { id: k('today-show'), projectId: k('today'), name: 'Show', start: todayIs, end: todayIs, venueId: null, notes: '' }],
+        ] as const
+      ).map(([name, args], i) => ({ id: `plan-today-${id}-${i}`, name, args, createdAt: new Date().toISOString() })),
+    },
+  })
+  expect(((await sent.json()) as { results: { status: string }[] }).results.map((r) => r.status)).toEqual(['applied', 'applied'])
+  await phone.setViewportSize({ width: 360, height: 740 })
+  await phone.reload()
+  await expect(phone.getByRole('status')).toHaveText('Up to date')
+  await phone.evaluate((hash) => {
+    document.documentElement.style.setProperty('--text-asked', '1.3')
+    location.hash = hash
+  }, `#jobs/plan/week/${todayIs}`)
+  await expect(phone.getByRole('rowheader', { name: named('On today') })).toBeVisible()
+  await expect
+    .poll(() =>
+      phone.locator('.plan .scroller').evaluate((el) => {
+        const box = el.getBoundingClientRect()
+        const names = el.querySelector('thead th')!.getBoundingClientRect()
+        const today = el.querySelector('thead .today')!.getBoundingClientRect()
+        return { clearOfTheFade: today.left - names.right >= 47, whole: today.right <= box.right + 1 }
+      })
+    )
+    .toEqual({ clearOfTheFade: true, whole: true })
 })
 
 test('a month on a laptop, whose dates open their week', async ({ browser }) => {

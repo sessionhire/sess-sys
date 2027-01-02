@@ -489,6 +489,30 @@ test('picking on the phone: whose kit, a walk round the warehouse, notes, Undo a
   const first = page.locator('.pick-list .pick-row:not(.done)').first()
   await expect(first).toBeInViewport()
   await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(0)
+
+  // On a narrower phone the row of whose kit runs past the edge, and that edge fades as every Views row's does, so a department out of
+  // sight is known to be there (audit of 1 January 2027).
+  await page.setViewportSize({ width: 320, height: 640 })
+  const row = page.getByRole('group', { name: 'Whose kit' })
+  await expect(row).toHaveAttribute('data-more', 'right')
+  await row.evaluate((el) => (el.scrollLeft = el.scrollWidth))
+  await expect(row).toHaveAttribute('data-more', 'left')
+  await page.setViewportSize(phoneSize)
+
+  // The camera can't be turned on (audit of 1 January 2027): the number box comes out over the message that says to type in it,
+  // where it waited out of sight, and the bar's button puts the message away, as no camera is running to stop.
+  await page.evaluate(() => Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: { getUserMedia: () => Promise.reject(new DOMException('No camera', 'NotFoundError')) } }))
+  const bar = page.getByRole('region', { name: 'Next' })
+  await bar.getByRole('button', { name: 'Scan out' }).click()
+  const problem = page.getByLabel('Camera').getByRole('alert')
+  await expect(problem).toContainText('There is no camera on this device. A scanner that types, or typing the number in the field above, works instead.')
+  const box = page.getByLabel('Number or serial')
+  await expect(box).toBeInViewport()
+  expect((await box.boundingBox())!.y).toBeLessThan((await problem.boundingBox())!.y)
+  await expect(bar.getByRole('button', { name: 'Stop camera' })).toHaveCount(0)
+  await bar.getByRole('button', { name: 'Put the camera away' }).click()
+  await expect(problem).toHaveCount(0)
+  await expect(bar.getByRole('button', { name: 'Scan out' })).toBeVisible()
   await context.close()
 })
 

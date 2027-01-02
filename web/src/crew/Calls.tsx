@@ -792,6 +792,7 @@ export function OfferForm({ call, crew, onShare }: { call: CallView; crew: CrewV
   const [override, setOverride] = useState(false)
   const [applicants, setApplicants] = useState(false)
   const formRef = useRef<HTMLFormElement>(null)
+  const today = useToday()
   // Someone who declined, couldn't make it or was told it's filled can be offered it again.
   const offered = new Set(call.offers.filter((o) => !['declined', 'filled', 'cancelled', 'pulled-out'].includes(o.status)).map((o) => o.personId))
   const everyone = crew.people.filter((p) => !offered.has(p.id) && !p.archived)
@@ -799,7 +800,7 @@ export function OfferForm({ call, crew, onShare }: { call: CallView; crew: CrewV
   const hidden = everyone.filter((p) => p.level === APPLICANT_LEVEL).length
   const candidates = everyone.filter((p) => applicants || p.level !== APPLICANT_LEVEL).sort(byDepartmentThenLevel)
   const chosen = ids.map((id) => candidates.find((p) => p.id === id)).filter((p): p is PersonView => !!p)
-  const clashOf = (p: PersonView) => personConflicts(crew, p.id, call.days, call.id)
+  const clashOf = (p: PersonView) => personConflicts(crew, p.id, call.days, call.id, today)
   const clashing = chosen.filter((p) => clashOf(p).length > 0)
   // The rest guard (ADR 0250): who this would leave working more days in a row than is good for them, across every job
   // they're booked on. Said, never in the way: the office knows the days and the person.
@@ -875,7 +876,6 @@ export function OfferForm({ call, crew, onShare }: { call: CallView; crew: CrewV
   }
   const { run, error, refuse } = useAct()
   // What the call needs (ADR 0028): those who hold it first, then those not known, then those missing one, each in the order above.
-  const today = useToday()
   const needs = needsOf(call)
   const gapsOf = (p: PersonView) => certificateGaps(p, needs, call.days, today)
   const byNeeds = (people: PersonView[]) =>

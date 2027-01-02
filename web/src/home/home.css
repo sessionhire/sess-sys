@@ -72,7 +72,11 @@
 /* The same numbers as a table, folded under the chart in the one fold (app.css; charts.md: a table is one press away). */
 :is(.home, .use) .chart-table table { width: 100%; border-collapse: collapse; font-size: var(--text-small); font-variant-numeric: tabular-nums; }
 :is(.home, .use) .chart-table th, :is(.home, .use) .chart-table td { padding: var(--ds-space-1) var(--ds-space-2); border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
-:is(.home, .use) .chart-table th[scope='row'] { text-align: left; font-weight: 400; }
+/* A day's name and a column's head wrap, and the table has a scroller of its own: on a phone it ran past its card and pushed Menu off the bar (audit, 1 January 2027). */
+:is(.home, .use) .chart-table-scroll { overflow-x: auto; max-width: 100%; }
+:is(.home, .use) .chart-table-scroll:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+:is(.home, .use) .chart-table th[scope='row'] { text-align: left; font-weight: 400; white-space: normal; }
+:is(.home, .use) .chart-table thead th { white-space: normal; }
 :is(.home, .use) .chart-table thead th { color: var(--muted); font-weight: 600; }
 :is(.home, .use) .chart-table tr.now th[scope='row'] { font-weight: 700; }
 /* Working this week on a phone (audit, 20 October 2026, finding 80): the days go under the name, so the role and job aren't squeezed to a word a line beside them. */

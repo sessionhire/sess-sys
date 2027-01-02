@@ -668,7 +668,7 @@ function JobsCard({ view, phone = false, table = false }: { view: View; phone?: 
       )}
       {shownCount === 0 && searched.length > 0 && <p className="empty">No job here matches those filters.</p>}
       {searched.length === 0 && picked.length > 0 && jobs.length > 0 && alsoCount === 0 && <p className="empty">No job here involves {jobDepartmentsInWords(picked)}.</p>}
-      {searched.length === 0 && picked.length === 0 && alsoCount === 0 && <Empty>{jobs.length === 0 && 'Add the first one under New job.'}</Empty>}
+      {searched.length === 0 && picked.length === 0 && alsoCount === 0 && <Empty>{jobs.length === 0 && (mayAdd ? 'Add the first one with New, at the top.' : 'The office adds jobs.')}</Empty>}
       {searched.length === 0 && alsoCount > 0 && <p className="hint">{NONE_HERE[filter]}</p>}
       {shownCount > 0 && listedCount === 0 && alsoCount === 0 && <p className="hint">Nothing in the next fortnight.</p>}
       {/* A long list (audit finding 11, ADR 0050): only the rows near the screen are drawn, and Back finds its place by them (places.ts). */}

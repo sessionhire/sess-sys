@@ -7,6 +7,7 @@ import { OnTheBoard } from './Leaderboard.tsx'
 import { Top } from './jobs/common.tsx'
 import { MENU } from './Up.tsx'
 import { useView } from './view.ts'
+import { thisDevice } from './thisDevice.ts'
 
 /**
  * Trophies (ADR 0225): a person's own score, what they've unlocked and what's next, on You, and every trophy there
@@ -202,7 +203,7 @@ function FoundGames() {
           )
         })}
       </ul>
-      <p className="hint">{found.length < GAMES.length ? 'Found on this phone. The rest are around the app somewhere.' : 'Every one found, on this phone.'}</p>
+      <p className="hint">{found.length < GAMES.length ? `Found on ${thisDevice()}. The rest are around the app somewhere.` : `Every one found, on ${thisDevice()}.`}</p>
     </section>
   )
 }

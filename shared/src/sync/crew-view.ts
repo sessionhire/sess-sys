@@ -2,7 +2,7 @@ import type { CommandArgs, Mutation } from '../commands.ts'
 import { irishToday } from '../calendar.ts'
 import { gradesAfter, roleFit, skillKey, withGrade, type Grade } from '../grades.ts'
 import { APPLICANT_LEVEL } from '../crew-departments.ts'
-import { certificatesAfter, companyAfter, daysBetween, emergencyOrNone, DEFAULT_LEVEL, departmentForRole, departmentOf, eachDay, HOLDING, LIVE, movedCallSpan, nameParts, namesAfter, offerDaysAfter, askedAgainFor, OPEN, tidyDepartment, tidyNeeds, type CrewCall, type CrewEntities, type Offer, type Person, type Unavailability } from '../crew.ts'
+import { certificatesAfter, companyAfter, daysBetween, daysLabel, emergencyOrNone, DEFAULT_LEVEL, departmentForRole, departmentOf, eachDay, HOLDING, LIVE, movedCallSpan, nameParts, namesAfter, offerDaysAfter, askedAgainFor, OPEN, tidyDepartment, tidyNeeds, type CrewCall, type CrewEntities, type Offer, type Person, type Unavailability } from '../crew.ts'
 import { moveCallTimes, withCallTimes } from '../call-times.ts'
 import { applicantAsPerson, type Application } from '../applications.ts'
 import { certificateOf, type Document } from '../documents.ts'
@@ -644,14 +644,15 @@ export function shortSoon(crew: CrewView, today: string): ShortSoon[] {
 /**
  * Why a person might not be right for these days: marked unavailable, or
  * already holding another call. Shown as a warning before an offer goes out;
- * the server checks again when it arrives.
+ * the server checks again when it arrives. The days are written as crew write them, "Sun 24 Jan" and a run as
+ * "Sun 24 Jan to Tue 26 Jan", with the year when today is given and the day is far from it.
  */
-export function personConflicts(view: CrewView, personId: string, days: string[], exceptCallId?: string): string[] {
+export function personConflicts(view: CrewView, personId: string, days: string[], exceptCallId?: string, today?: string): string[] {
   const out: string[] = []
   for (const u of view.unavailability) {
     if (u.personId !== personId) continue
     const hit = days.filter((d) => d >= u.start && d <= u.end)
-    if (hit.length) out.push(`Marked unavailable ${hit.length === 1 ? hit[0] : `${hit[0]} to ${hit[hit.length - 1]}`}${u.note ? ` (${u.note})` : ''}`)
+    if (hit.length) out.push(`Marked unavailable ${daysLabel(hit, today)}${u.note ? ` (${u.note})` : ''}`)
   }
   for (const c of view.calls) {
     if (c.id === exceptCallId || c.status !== 'open') continue
@@ -659,8 +660,8 @@ export function personConflicts(view: CrewView, personId: string, days: string[]
       if (o.personId !== personId) continue
       const hit = o.days.filter((d) => days.includes(d))
       if (!hit.length) continue
-      if (HOLDING.includes(o.status)) out.push(`Booked on ${c.project} (${hit.join(', ')})`)
-      else if (OPEN.includes(o.status)) out.push(`Also offered ${c.project} (${hit.join(', ')})`)
+      if (HOLDING.includes(o.status)) out.push(`Booked on ${c.project} (${daysLabel(hit, today)})`)
+      else if (OPEN.includes(o.status)) out.push(`Also offered ${c.project} (${daysLabel(hit, today)})`)
     }
   }
   return out

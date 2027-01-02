@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { Heading } from '../Icon.tsx'
 import { ShowAll } from '../Fold.tsx'
 import { time } from './countWords.ts'
+import { thisDevice } from '../thisDevice.ts'
 
 /**
  * How far the stocktake has got (ADR 0177), on the Counting page: who's
@@ -77,7 +78,7 @@ export function Stocktake({ view, mine }: { view: View; mine: string | undefined
                     <div>
                       <b>{u.what}</b>
                       <p>
-                        {u.id === mine ? 'You, on this phone' : (u.person?.name ?? 'Someone not named')}, since {time(u.startedAt)}
+                        {u.id === mine ? `You, on ${thisDevice()}` : (u.person?.name ?? 'Someone not named')}, since {time(u.startedAt)}
                       </p>
                     </div>
                   </a>

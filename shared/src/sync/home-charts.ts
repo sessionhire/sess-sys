@@ -1,4 +1,5 @@
 import { sameDepartment, departmentOf } from '../crew.ts'
+import { MONTH_WORDS } from '../dates.ts'
 import { kindOf, STOPPED } from '../jobs.ts'
 import type { CallView } from './crew-view.ts'
 import type { JobView } from './jobs-view.ts'
@@ -55,6 +56,20 @@ function monthFrom(day: string, n: number): string {
   const d = new Date(`${day.slice(0, 7)}-01T12:00:00Z`)
   d.setUTCMonth(d.getUTCMonth() + n)
   return d.toISOString().slice(0, 10)
+}
+
+/**
+ * What each screenful of a chart of months is called on a phone, which shows seven columns at a time: "Jul to Jan",
+ * "Feb to Jun". The fortnight charts' screenfuls are weeks, and borrowing their names called a half-year a week.
+ */
+export function monthPages(columns: readonly Column[], size = 7): string[] {
+  const word = (c: Column) => MONTH_WORDS[Number(c.key.slice(5, 7)) - 1] ?? c.tick
+  const out: string[] = []
+  for (let i = 0; i < columns.length; i += size) {
+    const part = columns.slice(i, i + size)
+    out.push(part.length === 1 ? word(part[0]!) : `${word(part[0]!)} to ${word(part[part.length - 1]!)}`)
+  }
+  return out
 }
 
 /** Jobs on in each month around this one, confirmed and not: the shape of the season. */

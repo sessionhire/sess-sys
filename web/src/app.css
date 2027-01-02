@@ -400,6 +400,11 @@ html { scroll-padding-top: calc(var(--top-bar, 0px) + var(--on-screen, 0px) + va
 @media (min-width: 900px) { .page-title-row { min-height: var(--control); } }
 /* A list's add on its title's line (pageAdd.ts), at the right, so the page says what it is and how to add to it in one look. */
 .app .page-add { margin-left: auto; flex: none; display: inline-flex; align-items: center; gap: var(--ds-space-1); white-space: nowrap; }
+/* A title and its add that don't fit one line (the largest text on a small phone, audit of 1 January 2027): the add goes under the
+   title, still at the right, where it ran past the edge of the screen. Only when the title's longest word and the add can't share
+   the line: a title of several words still wraps beside the add, as it did. */
+.page-title-row:has(> .page-add) { flex-wrap: wrap; }
+.page-title-row:has(> .page-add) > .page-title { flex: 1 1 0; }
 /* The area's views under a small heading of their own (Colly, 10 November 2026), after the title and the search, so the row reads as a choice
    of how to see the page rather than as its title. The heading is the label face, as a week's head in a list is. */
 .views-part { display: grid; gap: var(--ds-space-1); }

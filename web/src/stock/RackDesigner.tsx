@@ -27,6 +27,7 @@ import { contentsOf, Groups, NEW_SLOT, slotArgs, SlotDetails, type Op } from './
 import { Palette } from './RackPalette.tsx'
 import { DropSide, Loose } from './RackDrop.tsx'
 import { glideTo } from '../glide.ts'
+import { thisDevice } from '../thisDevice.ts'
 
 export { Groups } from './RackSlots.tsx'
 
@@ -338,7 +339,7 @@ function Designer({ view, r }: { view: View; r: RackView }) {
               onHold={setHeld}
               onPlace={place}
               waiting={<p className="hint">Drawing it in 3D…</p>}
-              missing={<p className="hint">The 3D drawing comes with signal: it hasn't been opened on this phone before. Front and back, and From the side, work without.</p>}
+              missing={<p className="hint">The 3D drawing comes with signal: it hasn't been opened on {thisDevice()} before. Front and back, and From the side, work without.</p>}
             />
           )}
           {drawn === 'side' && <SideCut r={r} bad={bad} />}

@@ -27,6 +27,7 @@ import { client } from '../sync.ts'
 import { useView } from '../view.ts'
 import { drawPtouchCableLabel, paintPtouchDots, ptouchTypeReady, type PtouchCableLabel } from './ptouch-draw.ts'
 import { netPrinter, printOnPtouch, ptouchPlugin, ptouchWhere, RELAY_PRINTER, type PtouchPrinter } from './ptouch-link.ts'
+import { thisDevice } from '../thisDevice.ts'
 
 /**
  * The parts both Brother P-touch cards share (ADR 0277): one product's
@@ -349,7 +350,7 @@ export function PtouchPrint({
     ) : (
       <div className="ptouch-none">
         <p className="hint" role="note">
-          Plug the Brother into this computer with its USB cable and turn it on, then choose it here. Chrome asks once.
+          Plug the Brother into {thisDevice()} with its USB cable and turn it on, then choose it here. Chrome asks once.
         </p>
         <button type="button" onClick={choose}>
           Choose the printer

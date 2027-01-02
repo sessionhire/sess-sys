@@ -1,6 +1,6 @@
 # ADR 0057: Venues on the map
 
-- **Status:** accepted
+- **Status:** accepted; on a phone the Venues list's map is a shut fold above the list, a press away, by [ADR 0382](0382-a-small-phone-opens-on-what-it-is-there-for.md)
 - **Date:** 19 October 2026
 - **Asked for by:** Colly, 19 October 2026 ("Can you add a map interface for
   the individual venue pages and a overall map for the /jobs/venues page")

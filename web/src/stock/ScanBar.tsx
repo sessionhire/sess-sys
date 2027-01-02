@@ -11,12 +11,14 @@ import './scan.css'
 
 /**
  * The scan bar: Next, in the foot. Over the buttons, the answer to the last read (`children`), or with nothing answered yet the
- * screen's `state` (which way, how far along). Then Scan, the one filled button, which reads Stop camera while the camera is on;
+ * screen's `state` (which way, how far along). Then Scan, the one filled button, which reads Stop camera while the camera is on
+ * (Put the camera away when it couldn't be turned on);
  * any other buttons (`actions`); and More for what's rare. A thin line along its top edge is how far along, where there's a `line`.
  */
 export function ScanBar({
   scanLabel,
   camera,
+  cameraFailed,
   onScan,
   state,
   line,
@@ -27,6 +29,8 @@ export function ScanBar({
 }: {
   scanLabel: string
   camera: boolean
+  /** The camera was asked for and couldn't be turned on: nothing is running to stop, so the button puts its message away. */
+  cameraFailed?: boolean
   onScan: () => void
   state?: ReactNode
   /** How much of the work is done, 0 to 1, drawn along the bar's top edge. */
@@ -53,7 +57,7 @@ export function ScanBar({
       <div className="scan-bar-row">
         <button type="button" className="primary" onClick={onScan} ref={scan}>
           <Icon name={camera ? 'close' : 'scan'} />
-          <span>{camera ? 'Stop camera' : scanLabel}</span>
+          <span>{camera ? (cameraFailed ? 'Put the camera away' : 'Stop camera') : scanLabel}</span>
         </button>
         {actions}
         {more && <More items={more} />}

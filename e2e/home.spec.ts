@@ -281,7 +281,7 @@ test('each count says how many more there are since the last look at Home on an 
   await expect(page.getByRole('status')).toHaveText('Up to date')
   await expect(answers.locator('.delta')).toHaveText(/^2 more since Mon 5 Jan( 2026)?$/)
   await expect(page.locator('.standing .delta')).toHaveCount(1)
-  await expect(page.locator('.standing .hint')).toContainText('"More since" counts from your last look at Home on this phone.')
+  await expect(page.locator('.standing .hint')).toContainText('"More since" counts from your last look at Home on this computer.')
 })
 
 test("a job whose dates passed stays in reach while its Back is open: Just finished on Home, Still in Back first on Past", async ({ browser }) => {
@@ -502,9 +502,23 @@ test('Home draws the weeks, days and months ahead as charts, each column said in
   await expect(days.first()).toHaveAttribute('aria-pressed', 'true')
   await weeks.getByRole('button', { name: 'First week' }).click()
   await expect(crew.locator('.chart-readout')).toHaveText(/^Today: /)
+  // The table of a fortnight is wider than a phone: it moves sideways inside its own box, which the keyboard reaches, and the page
+  // stays the phone's width (audit of 1 January 2027: it pushed Menu off the bar at the foot).
+  await crew.getByText('Show as table').click()
+  const tableBox = crew.getByRole('region', { name: 'Crew, the next fortnight, as a table' })
+  await expect(tableBox).toBeVisible()
+  await expect(tableBox).toHaveAttribute('tabindex', '0')
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0)
+  await expect(page.getByRole('navigation', { name: 'Areas' }).getByRole('link', { name: 'Menu' })).toBeInViewport()
+  await crew.getByText('Show as table').click()
 
   await expect(page.getByRole('heading', { name: 'Jobs by week' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'The season' })).toBeVisible()
+  // The season's two screenfuls are called by the months they show, never as weeks (audit of 1 January 2027).
+  const season = page.locator('section', { has: page.getByRole('heading', { name: 'The season' }) })
+  const halves = season.getByRole('group', { name: 'Which months' }).getByRole('button')
+  await expect(halves).toHaveText([/^[A-Z][a-z]{2} to [A-Z][a-z]{2}$/, /^[A-Z][a-z]{2} to [A-Z][a-z]{2}$/])
+  await expect(season.getByRole('button', { name: /week/i })).toHaveCount(0)
   await expect(page.getByRole('heading', { name: 'Money' })).toBeVisible()
 
   // The warehouse: kit booked out each day.

@@ -43,6 +43,7 @@ import { holdingPlace } from './countSource.ts'
 import { Stocktake } from './Stocktake.tsx'
 import { celebrateDone } from '../celebrate.ts'
 import { SearchField } from '../SearchField.tsx'
+import { thisDevice } from '../thisDevice.ts'
 
 export { CountPage } from './CountPage.tsx'
 
@@ -166,7 +167,7 @@ export function StartCount({ view, where, label, className }: { view: View; wher
     return (
       <Confirm
         className="wide"
-        question={`A count of ${other} is under way on this phone${d.scanned.length ? `, with ${plural(d.scanned.length, 'item')} scanned` : ''}. Discard it to count ${targetName(w, where)}?`}
+        question={`A count of ${other} is under way on ${thisDevice()}${d.scanned.length ? `, with ${plural(d.scanned.length, 'item')} scanned` : ''}. Discard it to count ${targetName(w, where)}?`}
         yes="Discard it and start"
         loss
         no={`Carry on with ${other}`}
@@ -215,7 +216,7 @@ export function CountsCard({ view }: { view: View }) {
   // Someone counting it now says so first (ADR 0177): it's taken.
   const dueWords = (x: { place: { id: string }; last: CountView | undefined }) => {
     const u = view.counts.underWayAt({ placeId: x.place.id })[0]
-    if (u) return u.id === d?.id ? 'Being counted on this phone' : `${u.person?.name ?? 'Someone'} is counting it, since ${time(u.startedAt)}`
+    if (u) return u.id === d?.id ? `Being counted on ${thisDevice()}` : `${u.person?.name ?? 'Someone'} is counting it, since ${time(u.startedAt)}`
     return x.last ? `Last counted ${dayLabel(x.last.day)} ${x.last.day.slice(0, 4)}` : 'Never counted'
   }
   const due = (x: { place: { id: string; name: string }; last: CountView | undefined }) => (
@@ -235,7 +236,7 @@ export function CountsCard({ view }: { view: View }) {
       {d && (
         <div className="under-way">
           <p>
-            A count of <b>{targetName(w, d)}</b> is under way on this phone{d.scanned.length ? `: ${plural(d.scanned.length, 'item')} scanned` : ''}.
+            A count of <b>{targetName(w, d)}</b> is under way on {thisDevice()}{d.scanned.length ? `: ${plural(d.scanned.length, 'item')} scanned` : ''}.
           </p>
           <a className="button primary" href="#stock/count">
             Keep counting
@@ -353,8 +354,8 @@ export function CountScreen({ view }: { view: View }) {
           {/* Only those who can count are told how to start one (audit, 5 November 2026, finding 74). */}
           <p className="empty">
             {mayCount
-              ? "No count is under way on this phone. Start one from a place's page or a case's page, or from a place due below."
-              : `No count is under way on this phone. ${NOT_YOURS.counts}`}
+              ? `No count is under way on ${thisDevice()}. Start one from a place's page or a case's page, or from a place due below.`
+              : `No count is under way on ${thisDevice()}. ${NOT_YOURS.counts}`}
           </p>
         </section>
         <Stocktake view={view} mine={undefined} />
@@ -550,10 +551,10 @@ function Counting({ view, d }: { view: View; d: CountDraft }) {
       <Top view={view} title="Stock" up={{ steps: [STOCK, { href: d.placeId ? `#stock/place/${d.placeId}` : `#stock/item/${d.caseId}`, label: name }], here: 'Counting' }} heading={`Counting ${name}`} />
       <section className="card" aria-label="Scanning">
         <p className="hint">
-          Started {time(d.startedAt)}. Kept on this phone until you finish, with or without signal.
+          Started {time(d.startedAt)}. Kept on {thisDevice()} until you finish, with or without signal.
           {!kept && ' This phone isn’t keeping it: its storage is full or blocked, so a reload would lose it.'}
         </p>
-        {!known && <p className="warn-line">{d.placeId ? 'That place' : 'That case'} isn't on this phone. It may still be on its way, or it was removed.</p>}
+        {!known && <p className="warn-line">{d.placeId ? 'That place' : 'That case'} isn't on {thisDevice()}. It may still be on its way, or it was removed.</p>}
         <Who view={view} d={d} signedIn={signedIn} me={me?.name} onPick={(id) => (update({ by: id || null }), id && pick(id))} />
         <p className="count-tally">
           {result.summary.expected ? `${result.summary.found} of ${result.summary.expected} found` : 'No numbered items expected'}

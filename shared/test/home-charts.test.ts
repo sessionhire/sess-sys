@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { CallView } from '../src/sync/crew-view.ts'
-import { crewByDay, jobsByMonth, jobsByWeek, kitByDay, moneyByMonth, myWeeks } from '../src/sync/home-charts.ts'
+import { crewByDay, jobsByMonth, jobsByWeek, kitByDay, moneyByMonth, monthPages, myWeeks } from '../src/sync/home-charts.ts'
 import type { JobView } from '../src/sync/jobs-view.ts'
 import type { KitLineView } from '../src/sync/kit-view.ts'
 
@@ -44,6 +44,13 @@ describe('jobs by month', () => {
     expect(cols[0]!.key).toBe('2026-04')
     expect(cols[6]).toMatchObject({ key: '2026-10', now: true, name: 'October 2026' })
     expect(cols.filter((c) => c.parts[0] === 1).map((c) => c.key)).toEqual(['2026-05', '2026-06'])
+  })
+  it('names each screenful of a phone by its months, not as a week', () => {
+    // Proves: a phone's two halves of the season are called by the months they show (audit of 1 January 2027: they were "First week" and "Second week").
+    const cols = jobsByMonth([], today)
+    expect(monthPages(cols)).toEqual(['Apr to Oct', 'Nov to Mar'])
+    expect(monthPages(cols.slice(0, 8))).toEqual(['Apr to Oct', 'Nov'])
+    expect(monthPages(cols, 12)).toEqual(['Apr to Mar'])
   })
 })
 
