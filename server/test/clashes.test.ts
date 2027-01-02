@@ -204,15 +204,20 @@ async function there(app: FastifyInstance, of: readonly Gone[]): Promise<boolean
   return of.map((g) => changes.filter((c) => c.entity === checkedOf(g.save)!.entity && c.id === g.args.id).at(-1)?.op === 'put')
 }
 
-/** A company with a 3D plan on Northbank, which a mark and a layout go on. */
+/** A 3D plan on Northbank, which a mark and a layout go on. */
+async function addPlan(app: FastifyInstance, id: string, title: string) {
+  const q = new URLSearchParams({ client: 'office', owner: 'venue', ownerId: 'nb', kind: 'plan-3d', title, link: '', crew: '0' })
+  const file = Buffer.from(JSON.stringify({ format: 'letissier/venue', version: 1, venue: { id: 'a', name: 'Northbank', kind: 'plan' }, plan: [] }))
+  const res = await app.inject({ method: 'POST', url: `/api/attachments/${id}/file?${q}`, headers: { 'content-type': 'application/octet-stream' }, payload: file })
+  expect(res.statusCode, res.body).toBe(200)
+}
+
+/** A company with a 3D plan on Northbank. */
 async function withAPlan() {
   const dir = mkdtempSync(join(tmpdir(), 'sh-clashes-'))
   folders.push(dir)
   const made = await company({ documentStore: dirStore(dir) })
-  const q = new URLSearchParams({ client: 'office', owner: 'venue', ownerId: 'nb', kind: 'plan-3d', title: 'Main hall', link: '', crew: '0' })
-  const file = Buffer.from(JSON.stringify({ format: 'letissier/venue', version: 1, venue: { id: 'a', name: 'Northbank', kind: 'plan' }, plan: [] }))
-  const res = await made.app.inject({ method: 'POST', url: `/api/attachments/hall/file?${q}`, headers: { 'content-type': 'application/octet-stream' }, payload: file })
-  expect(res.statusCode, res.body).toBe(200)
+  await addPlan(made.app, 'hall', 'Main hall')
   return made
 }
 
@@ -287,3 +292,124 @@ describe('something removed while a phone was out of signal (ADR 0366)', () => {
     expect(people.at(-1)?.op).toBe('delete')
   })
 })
+
+describe('what travels with a box (audit, 1 January 2027)', () => {
+  // Proves: a save of an older copy keeps the other person's place with the room and drawing it was given in, and their
+  // size with its panels, instead of taking those from the older copy and leaving the record half each one's.
+  const laid = { ...LAID, at: [...LAID.at] as [number, number], hangsFrom: [] as string[] }
+  const mark = { ...MARK, points: MARK.points.map((p) => [...p] as [number, number]) }
+
+  async function twoOnALayout() {
+    const made = await withAPlan()
+    await addPlan(made.app, 'foyer', 'Foyer')
+    await ok(made.app, m('layoutItem.save', laid), m('venueMark.save', mark))
+    const van = await phone(made.app, 'van')
+    const office = await phone(made.app, 'office-desk')
+    van.signal.on = false
+    return { ...made, van, office }
+  }
+
+  it("keeps a colleague's room and drawing with the place they moved a thing to, and their panels with its size", async () => {
+    const { app, van, office } = await twoOnALayout()
+    // With no signal, the phone saves the whole record from its copy with only a note typed.
+    await van.client.mutate('layoutItem.save', { ...laid, note: 'Upstage centre' })
+    await van.client.mutate('venueMark.save', { ...mark, note: 'Ask the house first' })
+    // Meanwhile the office moves the screen to the foyer and makes it wider, and moves the point on another drawing.
+    await office.client.mutate('layoutItem.save', { ...laid, planId: 'foyer', at: [3_000, 1_000], drawing: 'b', width: 8, cols: 16, panelsKg: 850 })
+    await office.client.mutate('venueMark.save', { ...mark, points: [[31_000, 4_000]], drawing: 'b' })
+    await office.client.sync()
+    expect(office.client.view().problems).toEqual([])
+
+    van.signal.on = true
+    await van.client.sync()
+    expect(van.client.view().problems).toEqual([])
+    expect(await latest(app, 'layoutItem', 'scr')).toMatchObject({ planId: 'foyer', at: [3_000, 1_000], drawing: 'b', width: 8, cols: 16, panelsKg: 850, height: 3.5, rows: 7, note: 'Upstage centre' })
+    expect(await latest(app, 'venueMark', 'r1')).toMatchObject({ points: [[31_000, 4_000]], drawing: 'b', note: 'Ask the house first' })
+  })
+
+  it('turns down a change to what travels with a box the other person changed, in words, as it would the box', async () => {
+    const { app, van, office } = await twoOnALayout()
+    // The phone sets the panels across, and the room, each without touching the box it goes with.
+    await van.client.mutate('layoutItem.save', { ...laid, cols: 10 })
+    await office.client.mutate('layoutItem.save', { ...laid, width: 8, cols: 16 })
+    await office.client.sync()
+    van.signal.on = true
+    await van.client.sync()
+    expect(van.client.view().problems.map((p) => p.reason.message)).toEqual([expect.stringMatching(/^Someone changed the width of Main screen in the layout on another device/)])
+    expect(await latest(app, 'layoutItem', 'scr')).toMatchObject({ width: 8, cols: 16 })
+
+    await van.client.dismissProblem(van.client.view().problems.map((p) => p.mutation.id))
+    van.signal.on = false
+    await van.client.mutate('layoutItem.save', { ...laid, width: 8, cols: 16, planId: 'foyer' })
+    await office.client.mutate('layoutItem.save', { ...laid, width: 8, cols: 16, at: [1_000, 1_000] })
+    await office.client.sync()
+    van.signal.on = true
+    await van.client.sync()
+    expect(van.client.view().problems.map((p) => p.reason.message)).toEqual([expect.stringMatching(/^Someone changed the place of Main screen in the layout on another device/)])
+    expect(await latest(app, 'layoutItem', 'scr')).toMatchObject({ planId: 'hall', at: [1_000, 1_000] })
+  })
+
+  it('still takes both when each changed something of their own', async () => {
+    const { app, van, office } = await twoOnALayout()
+    await van.client.mutate('layoutItem.save', { ...laid, height: 4, rows: 8 })
+    await office.client.mutate('layoutItem.save', { ...laid, width: 8, cols: 16 })
+    await office.client.sync()
+    van.signal.on = true
+    await van.client.sync()
+    expect(van.client.view().problems).toEqual([])
+    expect(await latest(app, 'layoutItem', 'scr')).toMatchObject({ width: 8, cols: 16, height: 4, rows: 8 })
+  })
+})
+
+describe('what a save is said never to change (shared/src/checked.ts)', () => {
+  /** Another value for each, sent in a save of the record once it is there. */
+  const OTHER: Partial<Record<CommandName, Record<string, unknown>>> = {
+    'document.save': { personId: 'eimear' },
+    'attachment.save': { owner: 'client', ownerId: 'bw' },
+    'venueMark.save': { planId: 'foyer' },
+    'layoutItem.save': { projectId: 'past' },
+    'rackSlot.set': { rackId: 'y10p' },
+    'vehicleDocument.save': { vehicleId: 'car' },
+    'debrief.save': { jobId: 'past' },
+  }
+  /** Proved where the record is made, since it takes more than a change to make one; or true by how the record is found. */
+  const ELSEWHERE: Partial<Record<CommandName, string>> = {
+    'venueSight.save': 'venue-sights.test.ts: a save that names another plan is refused',
+    'quote.save': "quotes.test.ts: 'That quote belongs to another job.'",
+    'leave.allowance': "Found by whose it is and the year (its idOf), so another person's is another record.",
+  }
+  const never = (Object.keys(CHECKED) as CommandName[]).flatMap((name) =>
+    Object.entries(checkedOf(name)!.also ?? {})
+      .filter(([, why]) => /never changes/.test(why as string))
+      .map(([f]) => ({ name, f }))
+  )
+
+  it('has a row for every one', () => {
+    const rows = [...Object.entries(OTHER).flatMap(([name, other]) => Object.keys(other!).map((f) => `${name}.${f}`)), ...Object.keys(ELSEWHERE)]
+    const needed = never.map(({ name, f }) => (ELSEWHERE[name] ? name : `${name}.${f}`))
+    expect([...new Set(rows)].sort(), 'Each box said never to change in shared/src/checked.ts has a row here that tries to change it').toEqual([...new Set(needed)].sort())
+  })
+
+  it('is refused, or leaves it as it was', async () => {
+    const { app } = await withAPlan()
+    await addPlan(app, 'foyer', 'Foyer')
+    const debrief = BOXES.find((b) => b.name === 'debrief.save')!
+    const made: { name: CommandName; args: Record<string, unknown> }[] = [
+      ...REMOVED.filter((g) => OTHER[g.save]).map((g) => ({ name: g.save, args: g.args })),
+      { name: 'debrief.save', args: debrief.before![0]!.args as Record<string, unknown> },
+    ]
+    for (const g of REMOVED.filter((r) => OTHER[r.save])) await ok(app, ...(g.before ?? []), m(g.save, g.args as never))
+    await ok(app, ...debrief.before!)
+    expect(made.map((r) => r.name).sort()).toEqual(Object.keys(OTHER).sort())
+
+    for (const { name, args } of made) {
+      const other = OTHER[name]!
+      const res = await app.inject({ method: 'POST', url: '/api/sync/push', payload: { clientId: 'office', mutations: [m(name, { ...args, ...other } as never)] } })
+      const [result] = res.json().results as { status: string }[]
+      const now = await latest<Record<string, unknown>>(app, checkedOf(name)!.entity, args.id as string)
+      // Whatever it answered, the record is whose it was.
+      for (const f of Object.keys(other)) expect(now?.[f], `${name} changed ${f} (${result!.status})`).toEqual(args[f])
+    }
+  })
+})
+

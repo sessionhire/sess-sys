@@ -61,6 +61,9 @@ describe('what a venue looks like', () => {
     expect((await app.inject({ url: '/api/venue-sights/mix/file' })).statusCode).toBe(401)
     const { kind: _, ...rest } = SPOT
     expect(await colly.send('venueSight.save', { ...rest, id: 'gone' })).toMatchObject({ status: 'rejected' })
+    // The plan it is on never changes (shared/src/checked.ts): a save that names another is refused, and it stays where it was.
+    expect(await colly.send('venueSight.save', { ...rest, id: 'mix', planId: 'another' })).toMatchObject({ status: 'rejected' })
+    expect(await colly.record('venueSight', 'mix')).toMatchObject({ planId: 'p1' })
   })
 
   it('goes with its plan, and is held back from whoever the plan is', async () => {

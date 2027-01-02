@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { commandSchemas, type Rejection } from '../src/commands.ts'
 import type { EntityName } from '../src/model.ts'
 import { FEED, PUSH_LIMIT, PUSH_SLICE, type MutationResult, type PullResponse, type PushRequest, type PushResponse } from '../src/protocol.ts'
-import { applyChange, emptySnapshot, MemoryStorage, ServerBusy, SyncClient, type Transport } from '../src/sync/client.ts'
+import { applyChange, emptySnapshot, MemoryStorage, REFUSED_RUNS, ServerBusy, ServerFault, SyncClient, TOO_BIG, type Transport } from '../src/sync/client.ts'
 import { keepSyncing } from '../src/sync/retry.ts'
 
 /**
@@ -61,11 +61,22 @@ class PretendServer implements Transport {
   busyAfter?: number
   /** How it reads the feed (`FEED`); undefined plays a server from before. */
   feed?: number
+  /** Reached, and answers every push with this status rather than taking it. */
+  answers?: number
+  /** A push it says is too big to take (413), as the real one does past its limit. */
+  tooBig?: (req: PushRequest) => boolean
+  /** How many changes were in each push it called too big. */
+  turnedBack: number[] = []
 
   async push(req: PushRequest): Promise<PushResponse> {
     await this.wait
     if (this.down) throw new Error('No signal')
     if (this.pushFails) throw new Error('The server took too long')
+    if (this.answers !== undefined) throw new ServerFault(this.answers)
+    if (this.tooBig?.(req)) {
+      this.turnedBack.push(req.mutations.length)
+      throw new ServerFault(413)
+    }
     this.pushes.push(req)
     if (this.pushes.length === this.staleAt) return { results: [], stale: true }
     if (this.staleFor !== undefined && req.generation === this.staleFor) return { results: [], stale: true }
@@ -773,6 +784,78 @@ describe('a push that fails', () => {
   })
 })
 
+describe('a server that answers, but not with what was asked (audit, 1 January 2027)', () => {
+  it('is said as a fault of the server’s, not as no signal, and clears when it answers again', async () => {
+    const server = new PretendServer()
+    const phone = await device(server)
+    await phone.mutate('place.upsert', place('van1', 'Van 1'))
+    server.answers = 503
+    await expect(phone.sync()).rejects.toThrow('Server answered 503')
+    expect(phone.view()).toMatchObject({ connection: 'fault', pendingCount: 1 })
+    // Nothing answering at all is still the signal.
+    server.answers = undefined
+    server.down = true
+    await expect(phone.sync()).rejects.toThrow('No signal')
+    expect(phone.view().connection).toBe('offline')
+    server.down = false
+    await phone.sync()
+    expect(phone.view()).toMatchObject({ connection: 'idle', pendingCount: 0 })
+  })
+
+  it(`says it isn't sending once the whole send has been turned away ${REFUSED_RUNS} times running, and counts again from the start after one goes`, async () => {
+    const server = new PretendServer()
+    const phone = await device(server)
+    await phone.mutate('place.upsert', place('van1', 'Van 1'))
+    server.answers = 403
+    for (let run = 1; run < REFUSED_RUNS; run++) {
+      await expect(phone.sync()).rejects.toBeInstanceOf(ServerFault)
+      expect(phone.view().connection).toBe('fault')
+    }
+    // A fault of the server's own between them neither counts nor starts the count again.
+    server.answers = 502
+    await expect(phone.sync()).rejects.toBeInstanceOf(ServerFault)
+    expect(phone.view().connection).toBe('fault')
+    server.answers = 403
+    await expect(phone.sync()).rejects.toBeInstanceOf(ServerFault)
+    expect(phone.view()).toMatchObject({ connection: 'refused', pendingCount: 1 })
+    expect(phone.unsent.map((m) => (m.args as { id: string }).id)).toEqual(['van1'])
+
+    server.answers = undefined
+    await phone.sync()
+    expect(phone.view()).toMatchObject({ connection: 'idle', pendingCount: 0 })
+    await phone.mutate('place.upsert', place('van2', 'Van 2'))
+    server.answers = 403
+    await expect(phone.sync()).rejects.toBeInstanceOf(ServerFault)
+    expect(phone.view().connection).toBe('fault')
+  })
+
+  it('sends a push the server says is too big again in halves, in order, rather than the same fifty for ever', async () => {
+    const server = new PretendServer()
+    server.tooBig = (req) => req.mutations.length > 10
+    const phone = await device(server)
+    for (let i = 0; i < PUSH_SLICE + 5; i++) await phone.mutate('place.upsert', place(`p${i}`))
+    await phone.sync()
+    expect(server.turnedBack).toEqual([PUSH_SLICE, 25, 13])
+    expect(server.pushes.every((p) => p.mutations.length <= 10)).toBe(true)
+    expect(server.pushes.flatMap((p) => p.mutations.map((m) => (m.args as { id: string }).id))).toEqual(Array.from({ length: PUSH_SLICE + 5 }, (_, i) => `p${i}`))
+    expect(phone.view()).toMatchObject({ connection: 'idle', pendingCount: 0, problems: [] })
+  })
+
+  it('sets aside one change that is too big alone, with what was typed, and sends the ones behind it', async () => {
+    const server = new PretendServer()
+    server.tooBig = (req) => req.mutations.some((m) => (m.args as { id: string }).id === 'big')
+    const storage = new MemoryStorage()
+    const phone = await device(server, storage)
+    for (const id of ['a', 'b', 'big', 'c', 'd']) await phone.mutate('place.upsert', { ...place(id), notes: id === 'big' ? 'A very long note' : '' })
+    await phone.sync()
+    expect(server.pushes.flatMap((p) => p.mutations.map((m) => (m.args as { id: string }).id))).toEqual(['a', 'b', 'c', 'd'])
+    expect(phone.view()).toMatchObject({ connection: 'idle', pendingCount: 0 })
+    expect(phone.view().problems).toEqual([expect.objectContaining({ reason: { code: 'invalid', message: TOO_BIG }, mutation: expect.objectContaining({ args: expect.objectContaining({ id: 'big', notes: 'A very long note' }) }) })])
+    // Kept that way: opened again, it isn't waiting to go.
+    expect((await storage.load())?.outbox.filter((m) => m.appliedSeq === undefined)).toEqual([])
+  })
+})
+
 describe('a push the server is too busy to take', () => {
   it('keeps what is waiting without showing a problem, still pulls, and sends it again shortly', async () => {
     // Proves (audit finding 7): while a long change holds the server's write lock, a push answered "busy" keeps the rest
@@ -892,5 +975,33 @@ describe('a device whose sign-in was ended on purpose (ADR 0350)', () => {
     expect(again.pendingCount).toBe(0)
     // Read from the start, as a new device's is.
     expect(server.pulledAfter.at(-1)).toBe(0)
+  })
+
+  it('keeps what each waiting change had seen, and the list of what was turned down (audit, 1 January 2027)', async () => {
+    // Proves: a change kept through an ended sign-in still says how far the copy had read when it was made, which is what
+    // lets the server turn it down over a colleague's newer change rather than save over it; and a refusal the person
+    // hasn't read yet, with what they typed, is still there after.
+    const server = new PretendServer()
+    const storage = new MemoryStorage()
+    const phone = await device(server, storage)
+    await phone.mutate('place.upsert', place('p1'))
+    server.refuse = (m) => (m.name === 'place.remove' ? { code: 'conflict', message: 'Bay p1 still has 4 counted. Move them first.' } : undefined)
+    await phone.mutate('place.remove', { id: 'p1' })
+    await phone.sync()
+    expect(phone.view().problems).toHaveLength(1)
+    const seenThen = phone.view().seen
+    expect(seenThen).toBeGreaterThan(0)
+    await phone.mutate('place.upsert', place('p2', 'Typed with no signal'))
+
+    await phone.forgetCopy()
+    const kept = (await storage.load())!
+    expect(kept.outbox).toEqual([expect.objectContaining({ name: 'place.upsert', seen: seenThen })])
+    expect(kept.outbox[0]).not.toHaveProperty('appliedSeq')
+    expect(kept.problems).toEqual([expect.objectContaining({ reason: expect.objectContaining({ message: 'Bay p1 still has 4 counted. Move them first.' }) })])
+    // Signed in again, the change goes up saying what it had seen.
+    const again = await device(server, storage)
+    expect(again.view().problems).toHaveLength(1)
+    await again.sync()
+    expect(server.pushes.at(-1)!.mutations).toEqual([expect.objectContaining({ name: 'place.upsert', seen: seenThen })])
   })
 })

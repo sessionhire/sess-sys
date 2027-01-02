@@ -7,6 +7,7 @@ import { useNotDone } from '../problems.tsx'
 import { NoticesButton, SearchButton } from '../NoticesButton.tsx'
 import { OnThisScreen } from '../OnThisScreen.tsx'
 import { StatusPill, type PillTone } from '../StatusPill.tsx'
+import { useTabRole } from '../StorageBanner.tsx'
 import { client } from '../sync.ts'
 import { ThemeButton } from '../ThemeButton.tsx'
 import { CREW, JOBS, STOCK, Up, type Step, type Trail } from '../Up.tsx'
@@ -118,6 +119,7 @@ export function Top({
 }) {
   const waiting = view.pendingCount
   const notDone = useNotDone(view)
+  const reader = useTabRole() === 'reader'
   const seenAs = useSeenAs()
   const bar = useTopBar()
   const hash = useHash()
@@ -156,8 +158,8 @@ export function Top({
         <div className="state">
           {aside}
           {notDone.count}
-          <span className={`conn ${view.connection === 'offline' ? 'offline' : waiting || view.copying ? 'syncing' : 'online'}`} role="status">
-            {connWords(view)}
+          <span className={`conn ${reader ? 'syncing' : unreached(view) ? 'offline' : waiting || view.copying ? 'syncing' : 'online'}`} role="status">
+            {reader ? NOT_UPDATING : connWords(view)}
           </span>
           <SearchButton />
           <NoticesButton view={view} />
@@ -198,6 +200,24 @@ function alsoHereUp(hash: string, views: ReactNode, heading: ReactNode): Trail |
 }
 
 /**
+ * The top bar's word in a tab that isn't the one keeping and sending (tabs.ts): what it shows is the copy as it was when
+ * the tab opened, and nothing brings it up to date. It said "Up to date" (audit, 1 January 2027). The line under the bar
+ * says why, with "Use this tab" (StorageBanner.tsx).
+ */
+export const NOT_UPDATING = 'Not updating here'
+
+/**
+ * Why the copy isn't in step with the server, where it isn't. Three things that were all "No signal" (audit, 1 January
+ * 2027): nothing answered, which is the signal; the server answered with a fault of its own, in the sign-in page's
+ * words for that; and it has said no to what this device sends several times running, which the "not done" list
+ * explains (problems.tsx).
+ */
+const NOT_REACHED: Partial<Record<View['connection'], string>> = { offline: 'No signal', fault: "Can't reach Session Hire", refused: 'Not sending' }
+
+/** The copy here isn't being kept in step just now, for any of those reasons. */
+export const unreached = (view: Pick<View, 'connection'>): boolean => NOT_REACHED[view.connection] !== undefined
+
+/**
  * The top bar's word for the connection. "Up to date" only once the copy has
  * arrived in full: before that, "Catching up" with how far it has got, so a
  * new phone's counts aren't vouched for while they're still climbing (audit,
@@ -206,7 +226,8 @@ function alsoHereUp(hash: string, views: ReactNode, heading: ReactNode): Trail |
 export function connWords(view: Pick<View, 'connection' | 'pendingCount' | 'copying'>): string {
   const waiting = view.pendingCount
   const share = view.copying && view.copying.share !== undefined ? ` · ${Math.floor(view.copying.share * 100)}%` : ''
-  if (view.connection === 'offline') return `No signal${view.copying ? ' · not caught up' : ''}${waiting ? ` · ${waiting} waiting` : ''}`
+  const why = NOT_REACHED[view.connection]
+  if (why) return `${why}${view.copying ? ' · not caught up' : ''}${waiting ? ` · ${waiting} waiting` : ''}`
   if (view.copying) return `Catching up${share}`
   return waiting ? `${waiting} waiting` : 'Up to date'
 }

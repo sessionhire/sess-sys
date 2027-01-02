@@ -1,10 +1,11 @@
 import { dayLabel, DEPARTMENT_LABELS, GRADE_LABELS, isGrade, levelLabel, normaliseNumber, quoteNumberLabel, ROLE_LABELS, spanLabel, STEP_LABELS, type JobStep, type Department, type Mutation, type Role, type View, shownName } from '@sh/shared'
 import { attachmentTitleInSentence, titleInSentence } from '@sh/shared'
-import { orderNumber, typedInto } from '@sh/shared'
+import { foldProblems, orderNumber, quoteChanges, typedInto } from '@sh/shared'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { reasonOf } from './act.tsx'
 import { when } from './format.ts'
 import { client } from './sync.ts'
+import { thisDevice } from './thisDevice.ts'
 
 /**
  * Changes that weren't done (audit finding 11). A change the server turns
@@ -21,53 +22,97 @@ import { client } from './sync.ts'
  * it, to copy, until it's dismissed (audit, 18 October 2026, finding 5): a
  * job sheet typed with no signal that met a newer one from the office is
  * turned down rather than saved over it, and the words aren't lost.
+ *
+ * A form that saves itself is one entry however many of its saves were
+ * turned down, and a quote's says what it would have changed (audit,
+ * 1 January 2027; shared/src/not-done.ts).
  */
 
 /** The count for the top bar and the list for under it, wired together: the count opens and closes the list. */
 export function useNotDone(view: View): { count: ReactNode; list: ReactNode } {
   const [open, setOpen] = useState(false)
-  const n = view.problems.length
+  // Counted as they're listed: eight saves of one quote turned down for one reason are one thing not done.
+  const n = foldProblems(view.problems).length
+  // The server keeps saying no to everything this device sends: the same list says so, with what's waiting there to copy.
+  const stuck = view.connection === 'refused' && view.pendingCount > 0
   // Dismissing the last one closes the list, so the next refusal doesn't pop it open unasked.
   useEffect(() => {
-    if (n === 0) setOpen(false)
-  }, [n])
+    if (n === 0 && !stuck) setOpen(false)
+  }, [n, stuck])
   // The count sits in a live region that's there before any refusal arrives, which is what a screen reader needs to read the change out (audit finding 22).
   return {
     count: (
       <span className="not-done-live" aria-live="polite">
-        {n > 0 && (
-          <button type="button" className="not-done" aria-expanded={open} onClick={() => setOpen(!open)}>
-            {n} not done
+        {(n > 0 || stuck) && (
+          <button type="button" className="not-done" aria-expanded={open} aria-label={n > 0 ? undefined : 'Why it isn’t sending'} onClick={() => setOpen(!open)}>
+            {n > 0 ? `${n} not done` : 'Why?'}
           </button>
         )}
       </span>
     ),
-    list: open && n > 0 ? <NotDoneList view={view} /> : null,
+    list: open && (n > 0 || stuck) ? <NotDoneList view={view} stuck={stuck} /> : null,
   }
 }
 
-function NotDoneList({ view }: { view: View }) {
+/** Changes listed under "Not sent" before the rest are counted: the list is for copying what was typed, not for reading a day's work. */
+const NOT_SENT_SHOWN = 20
+
+/**
+ * What's waiting while the server says no to every send (audit, 1 January 2027). The bar said "No signal" and the phone
+ * tried for ever; now it says it isn't sending, and here is what that means for the person: nothing is lost, it's the
+ * office's to put right, and what they typed can be copied out meanwhile.
+ */
+function NotSent({ view, say }: { view: View; say: (m: Mutation) => string }) {
+  // Read as the view changes: the count in it is of these.
+  const waiting = view.pendingCount ? client.unsent : []
+  const shown = waiting.slice(0, NOT_SENT_SHOWN)
+  const many = waiting.length !== 1
+  return (
+    <div className="row not-sent">
+      <div>
+        <b>{many ? `${waiting.length} changes` : 'A change'} not sent yet</b>
+        <p>
+          Session Hire has turned down what {thisDevice()} sent, several times running, so this isn’t the signal. {many ? 'They are' : 'It is'} kept here, and {thisDevice()} keeps trying. Tell the office: it’s theirs
+          to put right. Anything you typed is under each, to copy.
+        </p>
+        <ul>
+          {shown.map((m) => (
+            <li key={m.id}>
+              {say(m)}
+              <Typed m={m} view={view} />
+            </li>
+          ))}
+        </ul>
+        {waiting.length > shown.length && <p className="meta">And {waiting.length - shown.length} more.</p>}
+      </div>
+    </div>
+  )
+}
+
+function NotDoneList({ view, stuck }: { view: View; stuck: boolean }) {
   const say = describer(view)
   // Newest first: the one that just arrived is the one to read.
-  const problems = [...view.problems].reverse()
+  const problems = foldProblems(view.problems).reverse()
   return (
     <section className="card attention not-done-list" aria-label="Not done" aria-live="polite">
       <h2>Not done</h2>
-      <p className="hint">The server turned these down, so they weren't made. Sort out what each says and ask again, or dismiss it. Anything you typed stays here to copy until you do.</p>
-      {problems.map((p) => {
-        const what = say(p.mutation)
+      {stuck && <NotSent view={view} say={say} />}
+      {problems.length > 0 && <p className="hint">The server turned these down, so they weren't made. Sort out what each says and ask again, or dismiss it. Anything you typed stays here to copy until you do.</p>}
+      {problems.map(({ newest: p, oldest, ids }) => {
+        const times = ids.length
+        const what = times > 1 ? `${say(p.mutation)}, ${times.toLocaleString('en-IE')} times` : say(p.mutation)
         return (
           <div className="row" key={p.mutation.id}>
             <div>
               <b>{what}</b>
               <p>{reasonOf(p.reason.message)}</p>
-              <Typed m={p.mutation} />
+              <Typed m={p.mutation} view={view} />
               <p className="meta">
-                Asked {when(p.mutation.createdAt)}
+                {times > 1 ? `Asked from ${when(oldest.mutation.createdAt)} to ${when(p.mutation.createdAt)}` : `Asked ${when(p.mutation.createdAt)}`}
                 {p.at.slice(0, 16) !== p.mutation.createdAt.slice(0, 16) && `, turned down ${when(p.at)}`}
               </p>
             </div>
-            <button type="button" className="link quiet" onClick={() => void client.dismissProblem(p.mutation.id)} aria-label={`Dismiss: ${what}`}>
+            <button type="button" className="link quiet" onClick={() => void client.dismissProblem(ids)} aria-label={`Dismiss: ${what}`}>
               Dismiss
             </button>
           </div>
@@ -78,14 +123,19 @@ function NotDoneList({ view }: { view: View }) {
 }
 
 /** What was typed, ready to paste: the text alone when there's one piece, each under its name when there are more. */
-function typedOf(m: Mutation): string {
-  const typed = typedInto(m.name, (m.args ?? {}) as Record<string, unknown>)
+function typedOf(m: Mutation, view: View): string {
+  const args = (m.args ?? {}) as Record<string, unknown>
+  // A quote is lines and figures more than words: what the save would have changed in the quote as it stands, a line each.
+  if (m.name === 'quote.save') return quoteChanges(args, typeof args.id === 'string' ? view.money.quote(args.id) : undefined).join('\n')
+  const typed = typedInto(m.name, args)
   return typed.length === 1 ? typed[0]!.text : typed.map(({ label, text }) => `${label}:\n${text}`).join('\n\n')
 }
 
 /** What was typed into a change that wasn't made, folded away, to copy. Where the browser won't copy, the text is selected for the person to. */
-function Typed({ m }: { m: Mutation }) {
-  const text = typedOf(m)
+function Typed({ m, view }: { m: Mutation; view: View }) {
+  const text = typedOf(m, view)
+  // A quote's is what was changed, which is more than was typed: lines added and taken off, a price, a count.
+  const name = m.name === 'quote.save' ? 'What you changed' : 'What you typed'
   const [copied, setCopied] = useState(false)
   const box = useRef<HTMLTextAreaElement>(null)
   if (!text) return null
@@ -96,10 +146,10 @@ function Typed({ m }: { m: Mutation }) {
   }
   return (
     <details className="typed">
-      <summary>What you typed</summary>
-      <textarea ref={box} readOnly value={text} rows={Math.min(8, text.split('\n').length + 1)} aria-label="What you typed" onFocus={select} />
+      <summary>{name}</summary>
+      <textarea ref={box} readOnly value={text} rows={Math.min(8, text.split('\n').length + 1)} aria-label={name} onFocus={select} />
       <button type="button" onClick={copy}>
-        {copied ? 'Copied' : 'Copy what you typed'}
+        {copied ? 'Copied' : `Copy ${name.toLowerCase()}`}
       </button>
     </details>
   )

@@ -1,6 +1,6 @@
 # ADR 0112: The phone app, warehouse first
 
-- **Status:** accepted
+- **Status:** accepted; the apps' own "No signal" page doesn't show as decision 3 says, and is left as it is for now, by [ADR 0387](0387-a-phone-says-what-is-really-wrong-and-keeps-what-it-was-told.md)
 - **Date:** 8 November 2026
 - **Asked for by:** Colly, 7 and 8 November 2026 ("Can we start to
   investigate a native iPhone and android app for this?"; one app for

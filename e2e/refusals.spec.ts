@@ -75,6 +75,90 @@ test('a change the server turns down is counted in the top bar and listed from i
   await expect(count).toHaveCount(0)
 })
 
+test('a server that answers with a fault is not called no signal, and one that keeps turning a send away says so with what is waiting', async ({ browser }) => {
+  // Proves (audit, 1 January 2027): the bar tells a server at fault from no signal, says when the server keeps saying no to
+  // what this phone sends, and lists what is waiting with what was typed, to copy, until it goes.
+  const id = tag()
+  const page = await (await browser.newContext()).newPage()
+  await page.goto('/#stock/places')
+  const conn = page.locator('.conn')
+  await expect(conn).toHaveText('Up to date')
+
+  let answer = 503
+  await page.route(/\/api\/sync\/push/, (route) => route.fulfill({ status: answer, json: { error: 'Not just now.' } }))
+  await page.getByRole('button', { name: 'New place' }).click()
+  await page.getByLabel('New place').fill(`Bay ${id}`)
+  await page.getByRole('button', { name: 'Add place' }).click()
+  await expect(conn).toHaveText("Can't reach Session Hire · 1 waiting")
+  await expect(page.getByRole('button', { name: 'Why it isn’t sending' })).toHaveCount(0)
+
+  // The server now says no to the whole send, each time it is tried: a few of those running and the bar says so.
+  answer = 403
+  await expect
+    .poll(
+      async () => {
+        await page.evaluate(() => dispatchEvent(new Event('online')))
+        return conn.textContent()
+      },
+      { timeout: 40_000 }
+    )
+    .toBe('Not sending · 1 waiting')
+  const why = page.getByRole('button', { name: 'Why it isn’t sending' })
+  await expect(why).toHaveText('Why?')
+  await why.click()
+  const list = page.getByRole('region', { name: 'Not done' })
+  await expect(list).toContainText('A change not sent yet')
+  await expect(list).toContainText('Session Hire has turned down what this computer sent, several times running, so this isn’t the signal.')
+  await expect(list).toContainText(`Save the place Bay ${id}`)
+  await list.getByText('What you typed', { exact: true }).click()
+  await expect(list.getByRole('textbox', { name: 'What you typed' })).toHaveValue(`Bay ${id}`)
+
+  // Put right, it goes by itself, and the bar and the list with it.
+  await page.unroute(/\/api\/sync\/push/)
+  await page.evaluate(() => dispatchEvent(new Event('online')))
+  await expect(conn).toHaveText('Up to date', { timeout: 20_000 })
+  await expect(why).toHaveCount(0)
+  await expect(list).toHaveCount(0)
+})
+
+test('the same change to one record turned down for one reason is one entry, however many times it was saved', async ({ browser, request }) => {
+  // Proves (audit, 1 January 2027): a form saved again and again isn't a list of identical entries, each to dismiss by hand.
+  const id = tag()
+  const name = `Folded ${id}`
+  const job = await jobWithPhase(request, { name, start: '2027-03-01' })
+  const page = await (await browser.newContext()).newPage()
+  await page.goto(`/#jobs/${job}`)
+  await expect(page.getByRole('status')).toHaveText('Up to date')
+  await page.route(/\/api\/sync\/push/, async (route) => {
+    const { mutations } = route.request().postDataJSON() as { mutations: { id: string }[] }
+    await route.fulfill({ json: { results: mutations.map((m) => ({ id: m.id, status: 'rejected', reason: { code: 'conflict', message: 'Pretend the server said no.' } })) } })
+  })
+  const count = page.getByRole('button', { name: /not done$/ })
+  for (const notes of ['Deposit chased', 'Deposit chased twice', 'Deposit in']) {
+    await page.getByRole('button', { name: 'Change details' }).click()
+    await page.getByLabel('Office notes', { exact: true }).fill(notes)
+    await page.getByRole('button', { name: 'Save job' }).click()
+    await expect(count).toHaveText('1 not done')
+  }
+  await count.click()
+  const list = page.getByRole('region', { name: 'Not done' })
+  const row = list.locator('.row')
+  await expect(row).toHaveCount(1)
+  await expect(row).toContainText(`Change the job ${name}, 3 times`)
+  await expect(row).toContainText('Pretend the server said no.')
+  await expect(row).toContainText(/Asked from today at \d\d:\d\d to today at \d\d:\d\d/)
+  // What was typed the last time is what is kept to copy.
+  await row.getByText('What you typed', { exact: true }).click()
+  await expect(row.getByRole('textbox', { name: 'What you typed' })).toHaveValue('Deposit in')
+  // One Dismiss takes all three.
+  await row.getByRole('button', { name: `Dismiss: Change the job ${name}, 3 times` }).click()
+  await expect(list).toHaveCount(0)
+  await expect(count).toHaveCount(0)
+  await page.reload()
+  await expect(page.getByRole('status')).toHaveText('Up to date')
+  await expect(count).toHaveCount(0)
+})
+
 test('a price is read as meant, nonsense is refused beside the field, and cancelling asks first in the card', async ({ browser, request }) => {
   const id = tag()
   const page = await (await browser.newContext({ viewport: phoneSize })).newPage()

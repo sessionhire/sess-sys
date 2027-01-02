@@ -20,6 +20,12 @@ import { Refused } from './kernel.ts'
  *   turned down as a conflict, in words, and the device keeps what was
  *   typed for the person to copy.
  *
+ * A field is settled together with what travels with it (`with` in
+ * shared/src/checked.ts): a place with the room and the drawing it was given
+ * on, a screen's width with its panels across. Kept or turned down as one,
+ * so a record is never left half one person's and half the other's (audit,
+ * 1 January 2027).
+ *
  * The device's own earlier changes, in the feed after what it had read,
  * are what it was showing, so they never count against it. A change from an
  * older version of the app says nothing, and applies in arrival order as it
@@ -107,13 +113,20 @@ export async function notOverwriting<A extends Data>(tx: Queryable, clientId: st
 
   const out: Data = { ...args }
   const clash: string[] = []
+  // A field with what travels with it: one thing to the person who set them, so one thing here. One the change doesn't
+  // carry (an app from before it existed) is left as the record has it, which the command does itself.
+  const withIts = (f: string) => [f, ...((checked.with as Record<string, readonly string[]> | undefined)?.[f] ?? []).filter((c) => args[c] !== undefined)]
   const settle = (of: readonly string[], since: Awaited<ReturnType<typeof sinceTheirCopy>>) => {
     if (!since) return
     for (const f of of) {
-      if (!since.theirs.has(f) || sameValue(args[f], since.now[f])) continue
-      if (!sameValue(args[f], since.saw[f])) clash.push(checked.fields[f]!)
-      else if (since.now[f] === undefined) delete out[f]
-      else out[f] = since.now[f]
+      const all = withIts(f)
+      if (!all.some((g) => since.theirs.has(g)) || all.every((g) => sameValue(args[g], since.now[g]))) continue
+      if (all.some((g) => !sameValue(args[g], since.saw[g]))) clash.push(checked.fields[f]!)
+      else
+        for (const g of all) {
+          if (since.now[g] === undefined) delete out[g]
+          else out[g] = since.now[g]
+        }
     }
   }
   let record: Data | undefined
@@ -127,7 +140,8 @@ export async function notOverwriting<A extends Data>(tx: Queryable, clientId: st
       settle([at.field], await sinceTheirCopy(tx, clientId, seen, at, [at.field], (d) => (d ? { [at.field]: at.read(d) } : undefined)))
     }
   }
-  const since = await sinceTheirCopy(tx, clientId, seen, { entity: checked.entity, id }, fields, (d) => readFor(checked, d, args))
+  const watched = [...new Set(fields.flatMap(withIts))]
+  const since = await sinceTheirCopy(tx, clientId, seen, { entity: checked.entity, id }, watched, (d) => readFor(checked, d, args))
   settle(fields, since)
   if (clash.length)
     throw new Refused({

@@ -3,6 +3,39 @@
 Newest first. Each entry says what changed, what was checked, and what is
 waiting on someone.
 
+## 2 January 2027: A phone says what is really wrong, and keeps what it was told
+
+On Colly's go ("You can continue working through that list"), the fifth batch of the audit's small findings:
+reliability, the device's half ([ADR 0387](adr/0387-a-phone-says-what-is-really-wrong-and-keeps-what-it-was-told.md)).
+1.439.16. Eight findings fixed and one left.
+
+- **Three things that were "No signal"** (`shared/src/sync/client-types.ts`, `client.ts`, `web/src/transport.ts`,
+  `web/src/jobs/common.tsx`): a `ServerFault` carries the server's answer, and `Connection` gains `fault` ("Can't
+  reach Session Hire") and `refused` ("Not sending", after `REFUSED_RUNS` whole sends turned away). The "not done"
+  button reads **Why?** then, and its list has a Not sent part with what is waiting and what was typed
+  (`web/src/problems.tsx`, `client.unsent`).
+- **A send too big** (413) goes in halves down to one; one too big alone is set aside on the list (`TOO_BIG`).
+- **Device times on the server's clock** (`server/src/device-time.ts`): `clockBehind` from the send's `sentAt`, and
+  `onServerClock` moves the times in `DEVICE_TIMES` by it and keeps none later than now; `CHOSEN_TIMES` are a day a
+  person picked. `web/src/ClockOff.tsx` says so on the pick list, from the `Date` of the server's answers.
+- **A sign-in ended** keeps `seen` on each waiting change and the "not done" list (`forgetCopy`).
+- **A second tab** says "Not updating here" (`useTabRole` in the top bar), and Sign out there counts what is waiting
+  from the store (`IndexedDbStorage.unsent`).
+- **A file gone after a deploy** (`web/src/update.tsx`): with a version waiting, `loadNew` as the button; with none
+  heard of, the service worker is asked to look and nothing reloads. The bar's words only when the version changed.
+- **The "not done" list folded** (`shared/src/not-done.ts`): `foldProblems` by change, record and reason;
+  `quoteChanges` for what a quote's save would have changed. `dismissProblem` takes several.
+- **What travels with a box** (`with` in `shared/src/checked.ts`, settled as one in `server/src/seen.ts`): a layout
+  item's place with its room and drawing, its width and height with its panels, quote line and weight; a mark's and
+  a saved view's place with its drawing.
+
+**Checked:** shared tests of the sync client, the folded list and the checked boxes; server tests of device times,
+two people on a layout and a mark, what never changes, and the older-copy tests; browser tests of the bar's three
+states, a second tab, signing out from one, a change refused three times, a quote's changes, and a part opened after
+a deploy. The whole suite runs in the pull request's checks.
+
+**Left:** the phone apps' own "No signal" page, which needs each app's own code and real phones (ADR 0387, Left).
+
 ## 2 January 2027: The server's own work is done once, tried again when only held up, and asleep while nothing waits
 
 On Colly's go ("You can continue working through that list"), the fifth batch of the audit's small findings:

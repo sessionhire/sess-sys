@@ -83,8 +83,13 @@ test('a second tab says the app is open in the first, its one button as tall as 
   await expect(line).toContainText('The app is open in another tab.')
   const use = line.getByRole('button', { name: 'Use this tab' })
   expect((await use.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+  // Its bar doesn't vouch for a copy it isn't keeping in step (audit, 1 January 2027): the first tab's does.
+  await expect(second.locator('.conn')).toHaveText('Not updating here')
+  await expect(first.locator('.conn')).toHaveText('Up to date')
   await use.click()
   await expect(line).toHaveCount(0)
+  await expect(second.locator('.conn')).toHaveText('Up to date')
+  await expect(first.locator('.conn')).toHaveText('Not updating here')
   await context.close()
 })
 

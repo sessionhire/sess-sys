@@ -95,6 +95,23 @@ export class IndexedDbStorage implements Storage {
     })
   }
 
+  /**
+   * How many changes the kept copy holds that haven't gone up, read from the store itself and without its tables: what
+   * the tab doing the writing last saved, which is more than a second tab knows from the copy it loaded when it opened.
+   */
+  async unsent(): Promise<number> {
+    return new Promise((resolve, reject) => {
+      const store = this.db.transaction(STORE).objectStore(STORE)
+      const whole = store.get(WHOLE)
+      const rest = store.get(REST)
+      rest.onsuccess = () => {
+        const kept = (whole.result ?? rest.result) as Pick<Snapshot, 'outbox'> | undefined
+        resolve((kept?.outbox ?? []).filter((m) => m.appliedSeq === undefined).length)
+      }
+      for (const req of [whole, rest]) req.onerror = () => reject(req.error)
+    })
+  }
+
   async save(snapshot: Snapshot, changed?: ReadonlySet<string> | 'all'): Promise<void> {
     if (this.wiped) return
     // The tables of saves not finished yet go again with this one: should one of those fail, this one, which writes the
@@ -209,6 +226,15 @@ export class DeviceStorage implements Storage {
       this.set({ problem: err instanceof Error ? err.message : String(err) })
       throw err
     }
+  }
+
+  /**
+   * How many changes are kept here that haven't gone up, as the store has them now; nothing when that can't be read, or
+   * nothing is kept between reloads. For a tab that isn't the one writing: the count in its own copy is from when it opened.
+   */
+  async unsent(): Promise<number | undefined> {
+    if (!(this.inner instanceof IndexedDbStorage)) return undefined
+    return this.inner.unsent().catch(() => undefined)
   }
 
   /** Forget this device's copy and stop saving, in every tab, ahead of reloading the app signed out. */

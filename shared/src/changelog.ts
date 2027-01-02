@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.439.16',
+    date: '2027-01-02',
+    title: 'The top bar says what is really wrong, a refused quote is one entry that shows what changed, and a wrong clock on a phone no longer misplaces a scan',
+    what: "On Colly's go, the rest of the small findings about reliability from the audit of 1 January: what a phone, or a second tab, says and keeps. The top bar used to say “No signal” for three different things. It still does when nothing answers. When Session Hire itself answers with a fault it now says “Can't reach Session Hire”, and when Session Hire has said no to what the phone sends several times running it says “Not sending”, with a Why? button that lists what is waiting, says it is kept and is the office's to put right, and gives back what was typed to copy. A send too big to take in one go is now sent in smaller parts, where it was turned away whole for ever with everything behind it. A scan, a fault or a count from a phone whose clock is wrong is kept at the right time, by Session Hire's clock, and the pick list says so when the phone's clock is more than three minutes out. A second tab now says “Not updating here” where it said “Up to date”, and signing out from it asks first when the other tab has changes waiting. When a sign-in is ended on purpose, the phone keeps its list of what wasn't done. After an update, a part opened for the first time (a map, a rack in 3D) no longer restarts the page onto the old version while saying it is the new one: it loads the new version, or offers it within a few seconds. On the “not done” list, a quote turned down eight times as it saved itself is one entry, “8 times”, with one Dismiss, and it shows what you changed: the lines added, changed and taken off, and the figures. And when two people change the same thing in a job's layout or a mark on a venue's plan, the one saving from an older copy no longer puts back half of the other's change: a place keeps its room and drawing, and a screen's size keeps its panels.",
+    prs: [744],
+    adrs: [387],
+  },
+  {
     version: '1.439.15',
     date: '2027-01-02',
     title: 'A job back to Quoted no longer tells crew “You’re off”, an enquiry is read once, and the server rests when nothing is waiting',

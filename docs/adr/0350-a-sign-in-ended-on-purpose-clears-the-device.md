@@ -1,6 +1,6 @@
 # ADR 0350: A sign-in ended on purpose clears the device
 
-- **Status:** accepted; unsaved typing kept on the device goes with it, by [ADR 0380](0380-a-form-keeps-what-is-typed-until-it-is-saved.md)
+- **Status:** accepted; unsaved typing kept on the device goes with it, by [ADR 0380](0380-a-form-keeps-what-is-typed-until-it-is-saved.md); what each waiting change had seen, and the list of what was turned down, are kept too, by [ADR 0387](0387-a-phone-says-what-is-really-wrong-and-keeps-what-it-was-told.md)
 - **Date:** 31 December 2026
 - **Asked for by:** Colly, 30 December 2026: "work through all the audit findings", of the audit of 22 December 2026 (its group
   "people's details").
