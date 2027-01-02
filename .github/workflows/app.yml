@@ -185,6 +185,13 @@ jobs:
         if: always()
         timeout-minutes: 4
         run: xcrun simctl io "$phone" screenshot "$RUNNER_TEMP/open.png"
+      # Left running, it is the runner's to stop at the end of the job, and GitHub's Mac has taken longer over that
+      # than the job is given: every step passed and the job was still called off at forty minutes.
+      - name: Put the simulated iPhone away
+        if: always()
+        timeout-minutes: 5
+        continue-on-error: true
+        run: xcrun simctl shutdown all
       - uses: actions/upload-artifact@v4
         if: always()
         with:

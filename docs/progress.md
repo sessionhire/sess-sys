@@ -14,6 +14,10 @@ Nothing a person sees or touches changes, and nothing was decided that needs a r
   version moved and nothing was forced. The lock file was written with npm 11; npm 10's
   `npm update --package-lock-only` stops with an error on this repository.
 - **The checks** (`.github/workflows/ci.yml`): `permissions: contents: read`, as the other four workflows have.
+- **The iPhone app's check** (`.github/workflows/app.yml`): "iPhone app opens" puts its simulated iPhone away once
+  the picture is taken. On this pull request every step of it passed in ten minutes and the job was still called off
+  at forty, waiting for GitHub's Mac to finish the job with the simulated phone running; on the push before, the same
+  ending took six minutes.
 - **Checked:** `npm ci` from the new lock file, the type check, the web app's build (72 files kept for offline, as
   before), `server/test/web.test.ts` (10) and the browser specs `offline`, `signin` and `status` (11) here; the
   whole suite and both phone apps' builds in the pull request's checks.
