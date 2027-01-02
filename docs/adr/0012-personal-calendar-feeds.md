@@ -1,6 +1,6 @@
 # ADR 0012: Personal calendar feeds
 
-- **Status:** Accepted, 30 September 2026. The sixth and last part of Phase 1.
+- **Status:** Accepted, 30 September 2026. The sixth and last part of Phase 1. A day that is only held reads as held in the feed, by [ADR 0376](0376-a-held-day-reads-as-held-in-a-persons-own-calendar.md).
 - **Decides:** what a person's own calendar feed shows, the address it
   lives at, how it stays private and cheap to serve, and where people find
   it.

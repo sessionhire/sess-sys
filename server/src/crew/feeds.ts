@@ -4,14 +4,14 @@ import type { FastifyReply, FastifyRequest } from 'fastify'
 import type { Queryable } from '../db.ts'
 import { approvedLeave } from '../leave/store.ts'
 import { calendarFeed } from './ical.ts'
-import { everyonesBookings } from './store.ts'
+import { everyonesBookings, jobsNotYetAgreed } from './store.ts'
 
 /**
  * Everyone's calendar feed, kept in memory (ADR 0012). Calendar apps look
  * at a feed every hour or so whether anything changed or not; answering
  * from memory keeps them from waking the database. Anything that changes
  * in the app marks the feeds out of date, and the next look builds them
- * all again from two reads. They are rebuilt every 6 hours anyway, for the
+ * all again from three reads. They are rebuilt every 6 hours anyway, for the
  * few minutes of a deploy when a change can land on the other server.
  */
 
@@ -89,8 +89,10 @@ export class Feeds {
   private async build(version: number): Promise<Built> {
     const now = this.now()
     const { people, bookings } = await everyonesBookings(this.db)
-    const jobsOf = new Map<string, { offer: Offer; call: CrewCall }[]>()
-    for (const b of bookings) jobsOf.set(b.offer.personId, [...(jobsOf.get(b.offer.personId) ?? []), b])
+    // Jobs the client hasn't said yes to yet: a day on one is held, not booked, and the feed says so (ADR 0150).
+    const holds = await jobsNotYetAgreed(this.db, bookings.map((b) => b.call.projectId))
+    const jobsOf = new Map<string, Job[]>()
+    for (const b of bookings) jobsOf.set(b.offer.personId, [...(jobsOf.get(b.offer.personId) ?? []), { ...b, hold: !!b.call.projectId && holds.has(b.call.projectId) }])
     // Staff see their approved leave beside their bookings (ADR 0024).
     const leaveOf = new Map<string, LeaveRequest[]>()
     for (const r of await approvedLeave(this.db)) leaveOf.set(r.personId, [...(leaveOf.get(r.personId) ?? []), r])
@@ -129,7 +131,9 @@ export class Feeds {
   }
 }
 
-function make(person: Person, jobs: { offer: Offer; call: CrewCall }[], leave: LeaveRequest[], key: string, now: Date): Feed {
+type Job = { offer: Offer; call: CrewCall; hold: boolean }
+
+function make(person: Person, jobs: Job[], leave: LeaveRequest[], key: string, now: Date): Feed {
   const changedAt = new Date(Math.floor(now.getTime() / 1000) * 1000)
   const ics = calendarFeed(person, jobs, changedAt, leave)
   return { personId: person.id, ics, etag: `"${hash(ics).slice(0, 27)}"`, changedAt, key }

@@ -1,4 +1,4 @@
-import { callTimeWords, eachDay, euro, leaveLabel, type CrewCall, type LeaveRequest, type Offer, type Person } from '@sh/shared'
+import { callTimeWords, daysLabel, eachDay, euro, HOLD_WORDS, leaveLabel, type CrewCall, type LeaveRequest, type Offer, type Person } from '@sh/shared'
 
 /**
  * A person's private calendar feed: every job they hold, as all-day events
@@ -53,7 +53,12 @@ export function runs(days: string[]): string[][] {
   return out
 }
 
-export function calendarFeed(person: Person, jobs: { offer: Offer; call: CrewCall }[], now = new Date(), leave: readonly LeaveRequest[] = []): string {
+/**
+ * `hold` marks a job the client hasn't said yes to yet (ADR 0150): its days are asked to be kept free, not booked, and the
+ * feed says so where a calendar shows it, in the title and the first line under it, as their page does (audit of 1 January
+ * 2027, finding 30). The feed is where most people look to see what they are doing, so it can't read firmer than the page.
+ */
+export function calendarFeed(person: Person, jobs: { offer: Offer; call: CrewCall; hold?: boolean }[], now = new Date(), leave: readonly LeaveRequest[] = []): string {
   const stamp = now.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '')
   const lines = [
     'BEGIN:VCALENDAR',
@@ -65,20 +70,23 @@ export function calendarFeed(person: Person, jobs: { offer: Offer; call: CrewCal
     'X-WR-TIMEZONE:Europe/Dublin',
     'REFRESH-INTERVAL;VALUE=DURATION:PT1H',
   ]
-  for (const { offer, call } of jobs) {
+  for (const { offer, call, hold } of jobs) {
     if (call.status !== 'open' || (offer.status !== 'accepted' && offer.status !== 'confirmed')) continue
     const all = eachDay(call.start, call.end)
     const blocks = runs(offer.days)
     blocks.forEach((block, i) => {
-      const title = `${call.project}${call.phase ? ` - ${call.phase}` : ''}${blocks.length > 1 ? ` ${i + 1}/${blocks.length}` : ''}`
+      const title = `${hold ? `${HOLD_WORDS.name}: ` : ''}${call.project}${call.phase ? ` - ${call.phase}` : ''}${blocks.length > 1 ? ` ${i + 1}/${blocks.length}` : ''}`
       const times = callTimeWords(call, block)
       const desc = [
+        hold ? HOLD_WORDS.toYou(block.length) : '',
         `${call.role}${offer.status === 'accepted' ? ' (accepted, waiting for the office to confirm)' : ''}`,
         times ? `Call time ${times}` : '',
         `${euro(offer.dayRateCents)}${offer.dayRateCents !== null ? ' a day' : ''}`,
-        block.length < all.length || blocks.length > 1 ? `Your days: ${block.join(', ')}` : '',
+        // As their page writes days, "Mon 22 Mar to Tue 23 Mar". No year: the event's own date carries it.
+        block.length < all.length || blocks.length > 1 ? `Your days: ${daysLabel(block)}` : '',
         call.details,
-        'Full details and any changes are on your Session Hire page, from the link the office sent you.',
+        // However they get to it: the link the office sent, or signing in with a code.
+        'Full details and any changes are on your Session Hire page.',
       ]
         .filter(Boolean)
         .join('\n')
@@ -91,7 +99,7 @@ export function calendarFeed(person: Person, jobs: { offer: Offer; call: CrewCal
         `SUMMARY:${esc(title)}`,
         call.venue ? `LOCATION:${esc(call.venue)}` : '',
         `DESCRIPTION:${esc(desc)}`,
-        `STATUS:${offer.status === 'confirmed' ? 'CONFIRMED' : 'TENTATIVE'}`,
+        `STATUS:${offer.status === 'confirmed' && !hold ? 'CONFIRMED' : 'TENTATIVE'}`,
         'TRANSP:OPAQUE',
         'END:VEVENT'
       )

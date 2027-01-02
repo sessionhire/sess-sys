@@ -1,6 +1,6 @@
 # ADR 0150: HOLD means "hold the day", and it is said wherever a person reads where they stand
 
-- **Status:** accepted
+- **Status:** accepted; a person's own calendar feed says it too, by [ADR 0376](0376-a-held-day-reads-as-held-in-a-persons-own-calendar.md)
 - **Date:** 12 November 2026
 - **Asked for by:** Colly, 12 November 2026, who picked "The two batches
   with no decisions" from the
