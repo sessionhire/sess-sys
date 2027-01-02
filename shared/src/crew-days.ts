@@ -2,6 +2,7 @@
  * Crew's days: every day of a call, how far apart two days are, how calls
  * and offers move with their phase, and days and rates in words.
  */
+import { euroWords } from './money.ts'
 
 /** Every day from start to end, inclusive. */
 export function eachDay(start: string, end: string): string[] {
@@ -177,5 +178,5 @@ export function daysLabel(days: string[], today?: string): string {
 
 export function euro(c: number | null | undefined): string {
   if (c === null || c === undefined) return 'rate to agree'
-  return `€${(c / 100).toFixed(c % 100 === 0 ? 0 : 2)}`
+  return euroWords(c)
 }

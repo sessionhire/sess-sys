@@ -151,3 +151,54 @@ test('on a desk Home’s cards stand in two columns that each read down, with no
   expect(Math.abs(n2!.x - t2!.x)).toBeLessThan(2)
   expect(t2!.y).toBeGreaterThan(n2!.y + n2!.height)
 })
+
+test('on a laptop-width window a job is one line of the Jobs table, and Tab past an empty Client goes to the next box', async ({ browser }) => {
+  // Proves (audit of 1 January 2027, findings 32 and 33). Between 960 and 1200px the table's Venue column was kept at no
+  // width and only hidden, so a venue's name wrapped a letter to a line and stood its row 230 to 620px tall. And a pick
+  // list long enough to scroll was itself a stop for Tab: the focus went to it, the list shut, and the next letters typed
+  // were read as the desk's shortcuts.
+  const id = tag()
+  const page = await (await browser.newContext({ viewport: { width: 1024, height: 768 } })).newPage()
+  // Enough clients that the Client box's list scrolls, and a job at a venue with a long name.
+  await push(page.request, [
+    ...Array.from({ length: 14 }, (_, i) => ({ name: 'client.upsert', args: { id: `lc-${id}-${i}`, name: `Laptop Client ${id} ${String(i).padStart(2, '0')}`, contacts: [], notes: '' } })),
+    { name: 'venue.upsert', args: { id: `lv-${id}`, name: `Northbank Conference Centre and Exhibition Hall ${id}`, address: '', notes: '' } },
+    { name: 'project.create', args: { id: `lj-${id}`, name: `Laptop Summit ${id}`, clientId: `lc-${id}-0`, venueId: `lv-${id}`, status: 'confirmed', notes: '' } },
+  ])
+  await page.goto('/#jobs')
+  await expect(page.locator('.conn')).toHaveText('Up to date')
+  await page.getByRole('searchbox', { name: 'Find', exact: true }).fill(`Laptop Summit ${id}`)
+  const row = page.locator('.job-row.in-table').filter({ hasText: `Laptop Summit ${id}` })
+  await expect(row).toBeVisible()
+  // The venue is out of the table at this width, head and cell; the row is a line or two of text, not a column of letters.
+  await expect(row.locator('.c-venue')).toBeHidden()
+  await expect(page.getByRole('group', { name: 'Sort by a column' }).getByText('Venue', { exact: true })).toBeHidden()
+  expect((await row.boundingBox())!.height).toBeLessThan(120)
+  if (process.env.TMP_SHOT) await page.screenshot({ path: `${process.env.TMP_SHOT}/32-jobs-1024.png` })
+  await page.getByRole('searchbox', { name: 'Find', exact: true }).fill('')
+  // At 1200px and up the venue is back in its column.
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await page.getByRole('searchbox', { name: 'Find', exact: true }).fill(`Laptop Summit ${id}`)
+  await expect(row.locator('.c-venue')).toContainText('Northbank Conference Centre')
+  await page.getByRole('searchbox', { name: 'Find', exact: true }).fill('')
+  await page.setViewportSize({ width: 1024, height: 768 })
+
+  // New job: a name, Tab to Client and leave it empty with its list open, Tab again.
+  await page.getByRole('button', { name: 'New', exact: true }).click()
+  const form = page.locator('form').filter({ has: page.getByRole('button', { name: 'Add gig' }) })
+  await form.getByLabel('Name', { exact: true }).fill(`Laptop gala ${id}`)
+  const client = form.getByRole('combobox', { name: 'Client' })
+  await client.focus()
+  const list = form.locator(`#${await client.getAttribute('aria-controls')}`)
+  await expect(list).toBeVisible()
+  // The list does scroll, which is what made it a stop for Tab.
+  expect(await list.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true)
+  await page.keyboard.press('Tab')
+  // The focus is on a box of the form, not on nothing; letters typed go into it and fire no shortcut.
+  expect(await page.evaluate(() => document.activeElement?.tagName)).not.toBe('BODY')
+  expect(await form.evaluate((el) => el.contains(document.activeElement))).toBe(true)
+  await page.keyboard.type('gs')
+  await expect(page).toHaveURL(/#jobs/)
+  await expect(form.getByLabel('Name', { exact: true })).toHaveValue(`Laptop gala ${id}`)
+  await expect(page.getByRole('searchbox', { name: 'Find', exact: true })).toHaveValue('')
+})

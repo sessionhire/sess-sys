@@ -8,7 +8,7 @@ import {
   DEPARTMENT_LABELS,
   DEPARTMENTS,
   eachDay,
-  euroText,
+  euroWords,
   firstName,
   HOLD_WORDS,
   holdTitle,
@@ -334,7 +334,7 @@ export function stageOf(j: { status: string; start: string; end: string; hasKit:
   return j.kitOut ? 'going' : 'planning'
 }
 
-const euro = (cents: number) => `€${euroText(cents)}`
+const euro = (cents: number) => euroWords(cents)
 
 /** Per diems and fuel in words for crew: what the quote covers, never what the client is charged for anything else. */
 export function allowancesText(a: Allowances): string {

@@ -1,4 +1,5 @@
 import { expect, test, type APIRequestContext, type Page } from './test.js'
+import { keepsAtLargerText } from './larger-text.ts'
 
 /**
  * The crew's wiring plan for the LED screens on a job's quote (ADR 0212), end to end. The office reads it on the job's Show
@@ -316,6 +317,7 @@ test('whoever said yes to a call opens the plan from their call sheet, and nobod
 
   await expect(phone).toHaveURL(new RegExp(`${link}/sheet/${k('call')}/wiring$`))
   await expect(phone.getByRole('heading', { level: 1 })).toHaveText(job)
+  await keepsAtLargerText(phone, 'the wiring plan')
   const sheet = phone.getByRole('region', { name: SCREEN })
   for (const fact of FACTS()) await expect(sheet).toContainText(fact)
   await expect(sheet.getByRole('img')).toHaveCount(2)

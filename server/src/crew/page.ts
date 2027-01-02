@@ -1322,10 +1322,10 @@ ${d.flash?.celebrate ? `<script>${CELEBRATE_SCRIPT}</script>` : ''}
 
 /** A link that no longer works, with the office's number and email, once set, so they know who to ask (rule 15). */
 export function renderGone(office?: OfficeDetails | null): string {
-  return `<!doctype html><html lang="en-IE"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  return `<!doctype html><html lang="en-IE"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">${TEXT_SIZE_META}
 <meta name="robots" content="noindex"><title>Session Hire</title><style>${CSS}</style></head>
 <body><main><header class="top"><span class="mark">${LOGO_SVG}</span><div><b>Session Hire</b></div></header>
-<p class="flash bad">This link doesn't work any more. Ask the office to send you a new one.</p>${officeBlock(office)}<p class="small"><a href="/link">Lost your link?</a></p></main></body></html>`
+<p class="flash bad">This link doesn't work any more. Ask the office to send you a new one.</p>${officeBlock(office)}<p class="small"><a href="/link">Lost your link?</a></p></main><script>${TEXT_SIZE_SCRIPT}</script></body></html>`
 }
 
 /** Why a member of staff's page didn't open, and what to do (ADR 0052). */
@@ -1350,11 +1350,11 @@ export function renderStaffSignIn(name: string, start: string, said: StaffSignIn
           : said.why === 'cancelled'
             ? `<p class="flash warn">Signing in was stopped before it finished.</p>`
             : ''
-  return `<!doctype html><html lang="en-IE"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  return `<!doctype html><html lang="en-IE"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">${TEXT_SIZE_META}
 <meta name="robots" content="noindex"><title>Session Hire</title><style>${CSS}</style></head>
 <body><main><header class="top"><span class="mark">${LOGO_SVG}</span><div><b>Session Hire</b><small>${first}'s page</small></div></header>
 ${line}<p>Sign in with your Session Hire Google account, or the Google account whose address the office has for you, to see your calls and your leave. You'll stay signed in on this device.</p>
-<a class="button yes" href="${h(start)}">Sign in with Google</a>${officeBlock(office)}</main></body></html>`
+<a class="button yes" href="${h(start)}">Sign in with Google</a>${officeBlock(office)}</main><script>${TEXT_SIZE_SCRIPT}</script></body></html>`
 }
 
 /**
@@ -1512,6 +1512,8 @@ button:not(.yes,.no):active,a.button:not(.yes):active{background-image:linear-gr
 .pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,12em),1fr));gap:12px}.pair>div{display:grid;gap:12px;align-content:start}
 footer form{display:grid;gap:8px;justify-items:start}footer{display:grid;gap:8px;font-size:${sized(dsText.touch.caption.size)};color:var(--muted);border-top:1px solid var(--line);padding-top:16px}
 .sheet-link{font-weight:600;padding:12px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);text-decoration:none}
+/* The way back at the top of every page a press away from this one: as tall as a thumb, as it is on the call sheet and in the app (audit of 1 January 2027, finding 35). */
+.back{display:inline-flex;align-items:center;min-height:${CONTROL};justify-self:start;font-weight:600;text-decoration:none}
 /* Debriefs on the link (ADR 0257, step 3): a job they ran the day on, its days under its name. */
 #tasks .link-task{margin-bottom:12px}#tasks .link-task p{margin:0 0 8px}#tasks .link-task small{display:block;color:var(--muted)}#hours .site-day{margin-bottom:12px}#hours .site-day p{margin:0 0 8px}#hours .site-day small{display:block;color:var(--muted)}#loadouts .sheet-link{display:block;margin-bottom:8px}#loadouts .sheet-link small{display:block;font-weight:400;color:var(--muted)}#loadouts .sheet-link small.inline{display:inline}#debriefs .sheet-link{display:block;margin-bottom:8px}#debriefs .sheet-link small{display:block;font-weight:400;color:var(--muted)}#debriefs .sheet-link small.inline{display:inline}
 .me details{border:1px solid var(--line);border-radius:12px;background:var(--panel);padding:4px 16px}.me details[open]{padding-bottom:16px}

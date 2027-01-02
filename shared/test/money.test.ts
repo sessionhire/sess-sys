@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { EURO_HINT, euroText, parseEuro } from '../src/money.ts'
+import { euro } from '../src/crew-days.ts'
+import { EURO_HINT, euroText, euroWords, parseEuro } from '../src/money.ts'
+import { money } from '../src/quotes.ts'
+import { valueLabel } from '../src/stock.ts'
 
 /**
  * Money as people type it (audit finding 15): what each way of writing a
@@ -72,5 +75,27 @@ describe('a price typed in', () => {
     expect(euroText(25050)).toBe('250.50')
     expect(euroText(5)).toBe('0.05')
     expect(euroText(0)).toBe('0')
+  })
+})
+
+describe('an amount as a person reads it', () => {
+  it('has a comma in its thousands wherever it is written, and its cents when there are some', () => {
+    // Proves (audit of 1 January 2027, finding 35): a week's timesheet at €320 a day read "Approve €1600" to the office and
+    // "€1600" to the freelancer, against "€1,600.00" on the money pages: a rate, a timesheet's total and a stock value were
+    // each written by a rule of their own, and two of the three had no comma.
+    expect(euroWords(160000)).toBe('€1,600')
+    expect(euroWords(123450)).toBe('€1,234.50')
+    expect(euroWords(32000)).toBe('€320')
+    expect(euroWords(1250)).toBe('€12.50')
+    expect(euroWords(0)).toBe('€0')
+    expect(euroWords(-160000)).toBe('−€1,600')
+    // A rate, a timesheet's total and a stock value are the one rule.
+    for (const cents of [32000, 160000, 123450, 673500]) {
+      expect(euro(cents)).toBe(euroWords(cents))
+      expect(valueLabel(cents)).toBe(euroWords(cents))
+    }
+    expect(euro(null)).toBe('rate to agree')
+    // A quote, an invoice and the money pages write to the cent, with the same comma.
+    expect(money(160000)).toBe('€1,600.00')
   })
 })

@@ -1,4 +1,5 @@
 import { expect, test, type APIRequestContext } from './test.js'
+import { keepsAtLargerText } from './larger-text.ts'
 
 /**
  * The load-out check on the crew chief's link (ADR 0302). Whoever ran the day checks the van against the job's kit before
@@ -61,6 +62,8 @@ test('the crew chief checks the van at the load-out on their link, and the wareh
   const page = await phone.newPage()
   await page.goto(link)
   await page.getByRole('link', { name: `Check the van at the load-out of ${job}` }).click()
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+  await keepsAtLargerText(page, 'the load-out page')
   await expect(page.getByRole('heading', { name: `Load-out: ${job}` })).toBeVisible()
   await expect(page.getByText('18 pieces on our list for this job.')).toBeVisible()
   // Nothing is ticked for them, and a line left unanswered is asked for again.

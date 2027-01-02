@@ -84,7 +84,7 @@ test('a clash is shown before the server says it, a refusal shows in the offer�
   await rate.press('Enter')
   await expect(card.getByRole('status')).toHaveText('Thanks, your rate has gone to the office.')
   await expect(card.locator('.tag')).toHaveText('Rate sent to the office')
-  await expect(card.getByText('€1250 a day asked (offered €320)')).toBeVisible()
+  await expect(card.getByText('€1,250 a day asked (offered €320)')).toBeVisible()
 
   // The calendar address is a field to copy by hand, with Subscribe for the calendar apps that take a webcal: link. Without script there's no Copy button to press for nothing.
   await phone.locator('details.feed-fold > summary').click()

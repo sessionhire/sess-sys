@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.439.8',
+    date: '2027-01-02',
+    title: 'Jobs is one line a job on a laptop, Tab moves on, link pages follow larger text, and a thousand has its comma',
+    what: "On Colly's go, more of the design set from the audit of 1 January. On a laptop-width window (between about 960 and 1,200 pixels) the Jobs list hid its venue column but kept its place at no width, so a venue's name wrapped a letter to a line and stood each job several times its height, two to a screen; the column is now out of the table at that width, so a job is one line again and the venue is still on the job. In a form, pressing Tab in an empty Client, Venue or person box dropped the keyboard rather than going to the next box, and the desk shortcuts then fired on whatever was typed next; Tab now goes to the next box, and the same in the search that opens with the keyboard. Every page opened from a link now follows a phone's larger-text setting, as the app and a freelancer's own page already did: the call sheet, timesheet, photos, buy, help, broken kit, add products, debrief, load-out, wiring and venue plans, documents, join, sign-in and the client's quote. The way back to their page, on the eight pages where it was a thin line of text, is now a full-height press like the call sheet's. And money is written by one rule: a thousand always has its comma, so a week's timesheet reads €1,600 rather than €1600 to the office and to the freelancer, and a day rate of €1,250 reads that way on an offer, a call, an invite and their page. Quotes, invoices and the money pages still write to the cent. Where search sits on People, Catalogue and Earnings is left as it is and written down for Colly to say, since their call for Home's views points the other way from Jobs.",
+    prs: [736],
+    adrs: [377, 378],
+  },
+  {
     version: '1.439.7',
     date: '2027-01-02',
     title: 'Names keep their colour words, a taken offer says so, a held day reads held, and every request for changes is kept',

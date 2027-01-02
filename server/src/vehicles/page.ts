@@ -177,7 +177,7 @@ export function renderVehicle(d: VehiclePageData): string {
 export function renderNoVehicle(office?: OfficeDetails | null, text = "This code doesn't open a vehicle any more. It may have a newer one: look for another inside it, or ring the office."): string {
   return `${head('Session Hire')}
 <body><main><header class="top"><span class="mark">${LOGO_SVG}</span><div><b>Session Hire</b></div></header>
-<p class="flash bad">${h(text)}</p>${officeBlock(office)}</main></body></html>`
+<p class="flash bad">${h(text)}</p>${officeBlock(office)}</main><script>${TEXT_SIZE_SCRIPT}</script></body></html>`
 }
 
 const VEHICLE_CSS = `

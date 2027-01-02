@@ -1,5 +1,5 @@
 import { dsSpace, dsText, LOGO_SVG, TRADES_AS, TRADES_AS_LABELS, APPLICATION_ABOUT_LENGTH, APPLICATION_BASED_LENGTH, APPLICATION_SKILLS_LENGTH, type ApplyField, type ApplyForm, type OfficeDetails } from '@sh/shared'
-import { CONTROL, CSS, dialSelect, fieldError, h, invalid, officeBlock } from '../crew/page.ts'
+import { CONTROL, CSS, dialSelect, fieldError, h, invalid, officeBlock, TEXT_SIZE_META, TEXT_SIZE_SCRIPT, sized } from '../crew/page.ts'
 import { NOTICE_CSS, privacyNotice } from '../privacy/page.ts'
 
 /**
@@ -9,17 +9,17 @@ import { NOTICE_CSS, privacyNotice } from '../privacy/page.ts'
  * back to them (ADR 0048): the thank-you page says the office will be in touch.
  */
 
-const head = (title: string, heading: string, small?: string) => `<!doctype html><html lang="en-IE"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+const head = (title: string, heading: string, small?: string) => `<!doctype html><html lang="en-IE"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">${TEXT_SIZE_META}
 <meta name="robots" content="noindex"><title>${h(title)}</title><style>${CSS}${JOIN_CSS}</style></head>
 <body><main><header class="top"><span class="mark">${LOGO_SVG}</span><div><b>Session Hire</b><h1>${heading}</h1>${small ? `<small>${small}</small>` : ''}</div></header>`
-const foot = '</main></body></html>'
+const foot = `</main><script>${TEXT_SIZE_SCRIPT}</script></body></html>`
 
 /** The field a bot fills and a person never sees: off the page, out of the tab order, and named so no browser fills it. */
 const JOIN_CSS = `.trap{position:absolute;left:-10000px;width:1px;height:1px;overflow:hidden}fieldset.choice.agree label{align-items:flex-start}fieldset.choice input{flex:none}
 .pills{display:flex;flex-wrap:wrap;align-items:center;gap:${dsSpace[1]}px;min-height:${CONTROL};padding:${dsSpace[1]}px;border-radius:8px;border:1px solid var(--field-line);background:var(--bg);cursor:text}
 .pills:focus-within{outline:2px solid var(--accent);outline-offset:2px}.pills input{flex:1 1 8em;min-height:34px;border:0;padding:${dsSpace[1]}px ${dsSpace[2]}px;background:transparent}.pills input:focus-visible{outline:none}
-.pills ul{display:contents;list-style:none;margin:0;padding:0}.pill{display:inline-flex;align-items:center;padding-inline-start:${dsSpace[3]}px;border:1px solid var(--line);border-radius:999px;background:var(--panel);color:var(--ink);font-size:${dsText.touch.caption.size}px}
-.pill button{display:grid;place-items:center;width:34px;height:34px;min-height:0;padding:0;border:0;border-radius:999px;background:transparent;color:var(--muted);font-size:18px;line-height:1}
+.pills ul{display:contents;list-style:none;margin:0;padding:0}.pill{display:inline-flex;align-items:center;padding-inline-start:${dsSpace[3]}px;border:1px solid var(--line);border-radius:999px;background:var(--panel);color:var(--ink);font-size:${sized(dsText.touch.caption.size)}}
+.pill button{display:grid;place-items:center;width:34px;height:34px;min-height:0;padding:0;border:0;border-radius:999px;background:transparent;color:var(--muted);font-size:${sized(18)};line-height:1}
 .pills-anchor{position:relative}.offers{position:absolute;z-index:2;left:0;right:0;top:calc(100% + ${dsSpace[1]}px);margin:0;padding:${dsSpace[1]}px;list-style:none;max-height:${dsSpace[16] * 4}px;overflow-y:auto;background:var(--panel);border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 24px rgb(0 0 0 / .18)}
 .offers li{padding:${dsSpace[2]}px ${dsSpace[3]}px;min-height:${CONTROL};display:flex;align-items:center;border-radius:6px;cursor:pointer}.offers li[aria-selected=true]{background:var(--wash-hover);outline:2px solid var(--accent);outline-offset:-2px}.offers[hidden]{display:none}
 ${NOTICE_CSS}

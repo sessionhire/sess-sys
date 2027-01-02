@@ -1,6 +1,6 @@
 # ADR 0141: A list page tells its story in order
 
-- **Status:** accepted
+- **Status:** accepted; see "Later: where search sits on the other lists" at the foot (2 January 2027)
 - **Date:** 10 November 2026
 - **Asked for by:** Colly ("The order of information on this page can be made
   more clear in terms of telling the narrative of the page", on the Jobs list on
@@ -76,3 +76,16 @@ the list, and that the add sit in the same place on each.
 - **Clients and Venues have their own add**: New client and New venue, a name
   (and a venue's address), then its own page to fill in the rest. A name
   already there is said rather than made twice. Money has no add.
+
+## Later: where search sits on the other lists (2 January 2027)
+
+The audit of 1 January 2027 (finding 35) counted five list pages where the Views row comes before search: People,
+Catalogue, To do, Plan the work and Earnings. Jobs has search first, as this record says.
+
+- **To do and Plan the work are so by Colly's call** of 13 December 2026: Home's three views keep their title and
+  Views row in one place, so moving between them doesn't shift the screen, and the search sits under the views there.
+- **People, Catalogue and Earnings are left as built**, and are Colly's to say. Two of their own calls point different
+  ways (search first on Jobs, Views first on Home), Catalogue's search is tied to its camera band
+  ([ADR 0276](0276-the-stock-catalogue-scans-as-the-pick-list-does.md)), and moving a search box is a change a person feels
+  every day, so it waits for their word rather than being done to make a count come out even.
+

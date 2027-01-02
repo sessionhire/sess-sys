@@ -1,5 +1,5 @@
 import { LOGO_SVG, firstName, type OfficeDetails } from '@sh/shared'
-import { CSS, fieldError, h, invalid, officeBlock, STATUS_BAR } from './page.ts'
+import { CSS, fieldError, h, invalid, officeBlock, STATUS_BAR, TEXT_SIZE_META, TEXT_SIZE_SCRIPT } from './page.ts'
 
 /**
  * The two pages a freelancer meets when their link checks a phone
@@ -7,10 +7,10 @@ import { CSS, fieldError, h, invalid, officeBlock, STATUS_BAR } from './page.ts'
  * your link?". Plain HTML with ordinary forms, as their page is (ADR 0002).
  */
 
-export const pageHead = (title: string, heading: string, small?: string) => `<!doctype html><html lang="en-IE"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+export const pageHead = (title: string, heading: string, small?: string) => `<!doctype html><html lang="en-IE"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">${TEXT_SIZE_META}
 <meta name="robots" content="noindex">${STATUS_BAR}<title>${h(title)}</title><style>${CSS}</style></head>
 <body><main><header class="top"><span class="mark">${LOGO_SVG}</span><div><b>Session Hire</b><h1>${heading}</h1>${small ? `<small>${small}</small>` : ''}</div></header>`
-export const pageFoot = '</main></body></html>'
+export const pageFoot = `</main><script>${TEXT_SIZE_SCRIPT}</script></body></html>`
 
 /** Where the check stands on this phone. */
 export type PhoneCheck =

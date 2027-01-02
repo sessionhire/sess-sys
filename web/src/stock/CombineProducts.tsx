@@ -1,5 +1,5 @@
 import {
-  euroText,
+  euroWords,
   keptProductOf,
   mergeProductsRefusal,
   money,
@@ -92,7 +92,7 @@ export function usesLine(m: ModelView, u: ProductUses): string {
     u.jobs ? `on ${plural(u.jobs, 'job')}` : '',
     u.quotes ? `on ${plural(u.quotes, 'quote')}` : '',
     u.packages ? `in ${plural(u.packages, 'package')}` : '',
-    u.price !== undefined ? `€${euroText(u.price)} a day` : '',
+    u.price !== undefined ? `${euroWords(u.price)} a day` : '',
     u.faults ? plural(u.faults, 'fault') : '',
   ]
     .filter(Boolean)

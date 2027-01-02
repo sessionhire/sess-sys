@@ -26,7 +26,7 @@ import {
   VAT_LABELS,
   venueLabel,
   type OfficeDetails, dsText } from '@sh/shared'
-import { CSS, fieldError, h, invalid, officeBlock } from '../crew/page.ts'
+import { CSS, fieldError, h, invalid, officeBlock, TEXT_SIZE_META, TEXT_SIZE_SCRIPT, sized } from '../crew/page.ts'
 import type { Sheet } from './quote-pdf.ts'
 
 /**
@@ -76,17 +76,17 @@ const ERRORS = {
   gone: '',
 } as const
 
-const page = (title: string, body: string) => `<!doctype html><html lang="en-IE"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="robots" content="noindex"><title>${h(title)}</title><style>${CSS}${QUOTE_CSS}</style></head><body><main>${body}</main></body></html>`
+const page = (title: string, body: string) => `<!doctype html><html lang="en-IE"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">${TEXT_SIZE_META}
+<meta name="robots" content="noindex"><title>${h(title)}</title><style>${CSS}${QUOTE_CSS}</style></head><body><main>${body}</main><script>${TEXT_SIZE_SCRIPT}</script></body></html>`
 
 const QUOTE_CSS = `
-.quote-lines{width:100%;border-collapse:collapse;font-size:${dsText.touch.body.size}px}.quote-lines th,.quote-lines td{padding:8px 0;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
-.quote-lines th{font-size:${dsText.touch.caption.size}px;color:var(--muted);font-weight:600}.quote-lines .n{text-align:right;white-space:nowrap;padding-left:12px}
+.quote-lines{width:100%;border-collapse:collapse;font-size:${sized(dsText.touch.body.size)}}.quote-lines th,.quote-lines td{padding:8px 0;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+.quote-lines th{font-size:${sized(dsText.touch.caption.size)};color:var(--muted);font-weight:600}.quote-lines .n{text-align:right;white-space:nowrap;padding-left:12px}
 .quote-lines small{display:block;color:var(--muted)}.quote-lines tr.group-total th{text-align:left;font-weight:400;color:var(--muted)}.quote-lines tr.group-total td{font-weight:700}.quote-lines tr.group th{padding-top:16px;text-transform:uppercase;letter-spacing:.06em}.quote-lines tr.group-only th{color:var(--ink);font-size:inherit;font-weight:600}
 .totals{display:grid;grid-template-columns:1fr auto;gap:4px 16px;margin:0}.totals dt{color:var(--muted)}.totals dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
-.totals .total{font-weight:700;font-size:${dsText.touch.title.size}px;color:var(--ink)}
+.totals .total{font-weight:700;font-size:${sized(dsText.touch.title.size)};color:var(--ink)}
 .accept{background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:12px;padding:16px}
-.agree{display:flex;gap:12px;align-items:flex-start;font-size:${dsText.touch.body.size}px}.agree input{width:22px;height:22px;flex:none;margin-top:2px;accent-color:var(--accent)}
+.agree{display:flex;gap:12px;align-items:flex-start;font-size:${sized(dsText.touch.body.size)}}.agree input{width:22px;height:22px;flex:none;margin-top:2px;accent-color:var(--accent)}
 .in-venue{margin:0}.in-venue img{display:block;width:100%;height:auto;border-radius:12px;border:1px solid var(--line)}.in-venue figcaption{margin-top:8px}.in-venue figcaption span{display:block}.in-venue p{margin:12px 0 0}
 .lines-text{white-space:pre-line}.flash p{margin:0}.flash p+p{margin-top:8px}
 .asks{margin:8px 0 0;padding-left:24px}.asks li+li{margin-top:12px}.asks li p+p{margin-top:4px}`

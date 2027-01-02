@@ -1,6 +1,6 @@
 import { JOB_PHOTO_SIDE, JOB_PHOTO_THUMB_SIDE, LINK_PHOTOS_AT_ONCE, LOGO_SVG, newId, type OfficeDetails } from '@sh/shared'
 import { dayLabel } from '@sh/shared'
-import { CSS, flash, h, officeBlock, titled, STATUS_BAR, keepLine } from './page.ts'
+import { CSS, flash, h, officeBlock, titled, STATUS_BAR, keepLine, TEXT_SIZE_META, TEXT_SIZE_SCRIPT } from './page.ts'
 
 /**
  * Photos of a job, put up from a freelancer's private link,
@@ -102,7 +102,7 @@ export function renderPhotos(d: PhotosPage): string {
 <html lang="en-IE">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">${TEXT_SIZE_META}
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
 ${STATUS_BAR}
@@ -136,7 +136,7 @@ ${STATUS_BAR}
     ${keepLine(d.base, 'add photos as you')}
   </footer>
 </main>
-</body>
+<script>${TEXT_SIZE_SCRIPT}</script></body>
 </html>`
 }
 
@@ -159,7 +159,6 @@ export const photosSent = (added: number, left: number) => ({
 })
 
 const PHOTOS_CSS = `
-.back{font-weight:600}
 #add-photos[hidden],#no-script[hidden]{display:none}
 #add-photos:not([hidden]){display:grid;gap:12px}
 #add-photos input[type=file]:not([hidden]){min-height:44px;width:100%}

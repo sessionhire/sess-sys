@@ -1,4 +1,5 @@
 import { expect, test, type APIRequestContext, type Locator, type Page } from './test.js'
+import { keepsAtLargerText } from './larger-text.ts'
 
 /**
  * Ways of getting a venue in, and what it looks like (ADR 0337), end to end: its rooms scanned with an iPhone (its scanner
@@ -275,6 +276,7 @@ for (const colorScheme of ['light', 'dark'] as const)
     listen(phone)
     await phone.goto(`${sheet}/venue/room`)
     await expect(phone.getByRole('img', { name: /in 3D/ })).toBeVisible()
+    await keepsAtLargerText(phone, "the venue's plan on a call sheet")
     const crew = phone.locator('#sights')
     await crew.getByRole('button', { name: 'As it was in May' }).click()
     await expect(crew.getByRole('button', { name: 'As it was in May' })).toHaveAttribute('aria-pressed', 'true')

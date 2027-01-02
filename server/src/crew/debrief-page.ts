@@ -1,5 +1,5 @@
 import { DEBRIEF_ANSWER_LENGTH, DEBRIEF_QUESTIONS, LOGO_SVG, spanLabel, wentToPlan, type Debrief, type OfficeDetails } from '@sh/shared'
-import { CSS, flash, h, officeBlock, REFUSED, titled, STATUS_BAR, keepLine } from './page.ts'
+import { CSS, flash, h, officeBlock, REFUSED, titled, STATUS_BAR, keepLine, TEXT_SIZE_META, TEXT_SIZE_SCRIPT } from './page.ts'
 
 /**
  * A job's debrief from the crew chief's own link, /f/<token>/debrief/<job>
@@ -50,7 +50,7 @@ export function renderDebrief(d: DebriefPage): string {
 <html lang="en-IE">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">${TEXT_SIZE_META}
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
 ${STATUS_BAR}
@@ -78,12 +78,11 @@ ${STATUS_BAR}
     ${keepLine(d.base, 'answer as you')}
   </footer>
 </main>
-</body>
+<script>${TEXT_SIZE_SCRIPT}</script></body>
 </html>`
 }
 
 const DEBRIEF_CSS = `
-.back{font-weight:600}
 #debrief form{display:grid;gap:12px}
 #debrief label{font-weight:600}
 #debrief .hint{display:block;font-weight:400;color:var(--muted)}

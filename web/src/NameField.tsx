@@ -187,7 +187,15 @@ export function NameField<T extends Named>({
             close()
           }}
         />
-        <ul ref={list} className="skill-options picker-options" id={`${id}-list`} role="listbox" aria-label={typed ? 'Found' : firstLabel} hidden={!shown}>
+        <ul
+          ref={list}
+          className="skill-options picker-options"
+          id={`${id}-list`}
+          role="listbox"
+          aria-label={typed ? 'Found' : firstLabel}
+          hidden={!shown}
+          tabIndex={-1}
+        >
           {!typed && offers.length > 0 && (
             <li className="note" role="presentation">
               {firstLabel}
