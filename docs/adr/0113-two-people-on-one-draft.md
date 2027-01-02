@@ -1,6 +1,6 @@
 # ADR 0113: Two people on one draft keep both their changes
 
-- **Status:** accepted
+- **Status:** accepted; a draft's saves turned down for one reason are one entry on the "not done" list, which shows what was changed, by [ADR 0387](0387-a-phone-says-what-is-really-wrong-and-keeps-what-it-was-told.md)
 - **Date:** 8 November 2026
 - **Asked for by:** Colly, 8 November 2026, picking "Six small ones + draft
   fix" from the [quoting research](../research/quoting.md) (feature 7).

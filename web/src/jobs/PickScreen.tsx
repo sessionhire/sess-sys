@@ -48,6 +48,7 @@ import { inApp, keepScreenOn } from '../native.ts'
 import { glideTo } from '../glide.ts'
 import { useScanKeys } from '../scanKeys.ts'
 import { act, Refusal, useAct } from '../act.tsx'
+import { ClockOff } from '../ClockOff.tsx'
 import { Empty } from '../Empty.tsx'
 import { mistakeLabel } from '../stock/common.tsx'
 import { closeFault, faultState, reportFault, ReportFault, usableFault } from '../stock/Faults.tsx'
@@ -457,6 +458,7 @@ function Pick({ view, job }: { view: View; job: JobView }) {
         {mode === 'out' && <VansLoaded view={view} job={job} pick={pick} />}
         {mode === 'out' && <Brief view={view} job={job} today={today} short={bar} />}
         {!mayMove && <p className="hint">{NOT_YOURS.scanning}</p>}
+        <ClockOff view={view} />
         {/* The job page's dock, in the floor's words (Move 8 of the sweep of 6 November 2026): in the foot on a phone. */}
         {bar ? (
           <PageAction>

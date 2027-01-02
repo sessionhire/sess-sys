@@ -1,6 +1,6 @@
 # ADR 0001: Build our own sync engine on the Crewbox pattern
 
-- **Status:** Accepted, 29 September 2026. Field test on real phones still to do once the app is hosted.
+- **Status:** Accepted, 29 September 2026. Field test on real phones still to do once the app is hosted.; a server that answers with a fault, or keeps saying no, is told from no signal, a send too big goes in halves, and a time a device gives is put on the server's clock when the device's is wrong, by [ADR 0387](0387-a-phone-says-what-is-really-wrong-and-keeps-what-it-was-told.md)
 - **Decides:** the open question "own sync or PowerSync" from [architecture.md](../architecture.md).
 - **Amended:** 2 October 2026, from the [audit](../audit-2026-09-30.md)'s
   P3 list: the sync test this was decided with is gone. Its screen under

@@ -144,6 +144,37 @@ test('shows who is signed in, and signing out clears the device', async ({ page 
   expect(await page.evaluate(() => localStorage.getItem('sh.count'))).toBeNull()
 })
 
+test('signing out from a second tab asks first when the first tab has a change waiting', async ({ browser }) => {
+  // Proves (audit, 1 January 2027): a tab that isn't the one keeping the data counts what is waiting from the device's
+  // store, so signing out there doesn't delete another tab's unsent change without a word.
+  const context = await browser.newContext()
+  await context.route('**/api/me', (route) => route.fulfill({ json: { auth: 'google', user: { id: 'u1', email: 'aoife@sessionhire.com', name: 'Aoife Byrne' } } }))
+  const first = await context.newPage()
+  await first.goto('/#stock/places')
+  await expect(first.locator('.conn')).toHaveText('Up to date')
+  // A change made in the first tab that can't be sent yet.
+  await context.route('**/api/sync/push', (route) => route.abort('internetdisconnected'))
+  const bay = `Bay ${Math.random().toString(36).slice(2, 8)}`
+  await first.getByRole('button', { name: 'New place' }).click()
+  await first.getByLabel('New place').fill(bay)
+  await first.getByRole('button', { name: 'Add place' }).click()
+  await expect(first.locator('.conn')).toHaveText(/1 waiting/)
+
+  const second = await context.newPage()
+  await second.goto('/#me')
+  await expect(second.locator('.keep')).toContainText('The app is open in another tab.')
+  await expect(second.getByText('Aoife Byrne')).toBeVisible()
+  await second.getByRole('button', { name: 'Sign out' }).click()
+  await expect(second.getByText("1 change hasn't synced yet. Signing out deletes it from this device.")).toBeVisible()
+  await expect(second.getByRole('button', { name: 'Sign out and delete it' })).toBeVisible()
+  // Staying signed in leaves it where it was, still waiting in the first tab.
+  await second.getByRole('button', { name: 'Stay signed in' }).click()
+  await expect(second.getByRole('button', { name: 'Sign out' })).toBeVisible()
+  await expect(first.locator('.conn')).toHaveText(/1 waiting/)
+  await expect(first.getByRole('link', { name: bay, exact: true })).toBeVisible()
+  await context.close()
+})
+
 test("a device whose sign-in was ended on purpose clears its copy, and keeps what's waiting (ADR 0350)", async ({ page }) => {
   await page.goto('/#stock/places')
   await expect(page.locator('.conn')).toHaveText('Up to date')

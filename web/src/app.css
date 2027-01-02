@@ -162,6 +162,8 @@ body { margin: 0; background: var(--bg); color: var(--ink); }
 .not-done-list { grid-column: 1 / -1; max-height: 60vh; overflow: auto; }
 .not-done-list .row > div { flex: 1; min-width: 60%; }
 .not-done-list .meta { font-size: var(--text-hint); }
+/* What's waiting while the server says no to every send: each change on a line of its own, with what was typed under it. */
+.not-done-list .not-sent ul { margin: var(--ds-space-2) 0 0; padding-left: var(--ds-space-5); display: grid; gap: var(--ds-space-2); }
 /* What was typed into a change turned down, folded under its reason, to copy (problems.tsx). */
 .not-done-list .typed { display: grid; gap: var(--ds-space-2); margin-top: var(--ds-space-2); }
 .not-done-list .typed button { justify-self: start; }

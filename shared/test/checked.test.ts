@@ -48,6 +48,24 @@ describe('what is checked for a clash', () => {
     expect(c.what({})).toBeTruthy()
   })
 
+  it('names what travels with a box, rather than excusing it in words (audit, 1 January 2027)', () => {
+    // A room and a drawing were excused as "going with the place", and the server took them from the older copy while it
+    // kept the other person's place. One that goes with a box is named under it, and is kept or turned down with it.
+    for (const name of checked) {
+      const c = checkedOf(name)!
+      const goes = Object.entries(c.with ?? {}) as [string, readonly string[]][]
+      const companions = new Set(goes.flatMap(([, its]) => its))
+      for (const [f, its] of goes) {
+        expect(Object.keys(c.fields), `${name}.${f} has things that travel with it, so it is a box`).toContain(f)
+        for (const g of its) expect(Object.keys(c.also ?? {}), `${name}.${g} travels with ${f}: say so under also, in words`).toContain(g)
+      }
+      for (const [f, why] of Object.entries(c.also ?? {})) {
+        const saysSo = /\bgo(es)? with\b/.test(why)
+        expect(companions.has(f), saysSo ? `${name}.${f} is said to go with a box: name it under that box in 'with' in shared/src/checked.ts` : `${name}.${f} travels with a box: its words under also say which`).toBe(saysSo)
+      }
+    }
+  })
+
   it('says each box in words that follow "the"', () => {
     for (const name of checked) for (const [f, words] of Object.entries(checkedOf(name)!.fields)) expect(words, `${name}.${f}`).not.toMatch(/^$|^(the|a|an|what|where|when|how|whether|who|their|our|my|this) |\.$/i)
   })

@@ -19,6 +19,7 @@ import { registerImportRoutes } from './calendar/import.ts'
 import { registerCalendarRoutes } from './calendar/routes.ts'
 import { CalendarSync, type CalendarSyncOptions } from './calendar/sync.ts'
 import { applyMutationIn, askerOf, currentSeq, recordRefusal, refusedOnSight } from './commands.ts'
+import { clockBehind } from './device-time.ts'
 import { clearedSince, startedFresh } from './data/fresh.ts'
 import { registerDataRoutes } from './data/routes.ts'
 import { Feeds, type FeedsOptions } from './crew/feeds.ts'
@@ -643,7 +644,7 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
     const started = Date.now()
     // Who is asking, for the history and for the handlers that check it (ADR 0024); nobody while sign-in is off.
     // What they may change goes with it (ADR 0034); nothing is checked while roles are off.
-    const from = { ...askerOf(req), sentAt }
+    const from = { ...askerOf(req), sentAt, clockBehind: clockBehind(sentAt, started) }
     const results: MutationResult[] = []
     let stale = false
     let busy = false

@@ -42,11 +42,14 @@ import { applicationsView } from './applications-view.ts'
 import { trackersView } from './trackers-view.ts'
 import { MONEY_ENTITY_NAMES } from '../quotes.ts'
 import { READS_EVERYTHING, sameReading } from '../reading.ts'
-import { ServerBusy, type Connection, type PendingMutation, type Snapshot, type Storage, type Transport, type View } from './client-types.ts'
+import { REFUSED_RUNS, ServerBusy, ServerFault, TOO_BIG, turnedAway, type Connection, type PendingMutation, type Snapshot, type Storage, type Transport, type View } from './client-types.ts'
 import { applyChange, emptySnapshot, floorAll } from './client-snapshot.ts'
 
 export {
+  REFUSED_RUNS,
   ServerBusy,
+  ServerFault,
+  TOO_BIG,
   type Connection,
   type PendingMutation,
   type Problem,
@@ -136,6 +139,8 @@ export interface SyncClientOptions {
 export class SyncClient {
   private state!: Snapshot
   private connection: Connection = 'idle'
+  /** Whole sends the server has turned away, one after another (`turnedAway`). */
+  private refusals = 0
   /** The server's latest change number, as the last pull said: how far a copy still arriving has to go. */
   private head: number | undefined
   /**
@@ -262,6 +267,11 @@ export class SyncClient {
     return pulled
   }
 
+  /** The changes not yet sent, oldest first: what `pendingCount` counts. */
+  get unsent(): readonly Mutation[] {
+    return this.state.outbox.filter((m) => m.appliedSeq === undefined)
+  }
+
   /** Changes waiting to be sent, without building the view. */
   get pendingCount() {
     return this.state.outbox.filter((m) => m.appliedSeq === undefined).length
@@ -347,8 +357,10 @@ export class SyncClient {
     return this.running
   }
 
-  async dismissProblem(mutationId: string) {
-    const kept = this.state.problems.filter((p) => p.mutation.id !== mutationId)
+  /** Take a change that wasn't done off the list; or several, where the list shows them as one (not-done.ts). */
+  async dismissProblem(mutationId: string | readonly string[]) {
+    const gone = new Set(typeof mutationId === 'string' ? [mutationId] : mutationId)
+    const kept = this.state.problems.filter((p) => !gone.has(p.mutation.id))
     if (kept.length === this.state.problems.length) return
     this.state.problems = kept
     this.version++
@@ -523,8 +535,13 @@ export class SyncClient {
       let failed: { err: unknown } | undefined
       try {
         await this.push()
+        this.refusals = 0
       } catch (err) {
         failed = { err }
+        // Counted only while the server keeps saying no to the whole send: an answer of any other kind starts it again,
+        // and no answer at all says nothing either way.
+        if (turnedAway(err)) this.refusals++
+        else if (err instanceof ServerBusy) this.refusals = 0
       }
       // When both fail, the push's failure is the one said, so being signed out still stops the retries; unless the
       // push was only told the server was busy, which says nothing of the signal, so then it's the pull's.
@@ -538,7 +555,9 @@ export class SyncClient {
       // outbox is untouched, and every mutation carries its own id, so
       // sending it all again later is safe. A busy server answered, and the
       // pull came through: nothing is wrong to show, and the changes wait.
-      this.setConnection(err instanceof ServerBusy ? 'idle' : 'offline')
+      // An answer that wasn't the one asked for is the server's doing, not the signal's, and is said as that (audit, 1
+      // January 2027): "No signal" on a phone with full Wi-Fi sent people looking for the wrong fault.
+      this.setConnection(err instanceof ServerBusy ? 'idle' : !(err instanceof ServerFault) ? 'offline' : this.refusals >= REFUSED_RUNS ? 'refused' : 'fault')
       throw err
     }
   }
@@ -547,17 +566,42 @@ export class SyncClient {
     const waiting = this.state.outbox.filter((m) => m.appliedSeq === undefined)
     // A long day with no signal, or a replay after a restore, goes up PUSH_SLICE at a time,
     // each answered and saved before the next is sent.
-    for (let from = 0; from < waiting.length; from += PUSH_SLICE) {
-      const slice = waiting.slice(from, from + PUSH_SLICE)
-      const { results, stale, busy } = await this.transport.push({
-        clientId: this.state.clientId,
-        mutations: slice.map(({ id, name, args, createdAt, seen, after }) => ({ id, name, args, createdAt, ...(seen !== undefined ? { seen } : {}), ...(after ? { after } : {}) })),
-        // On the same clock as each createdAt, so the server can tell how long each waited here.
-        sentAt: this.now().toISOString(),
-        ...(this.state.generation ? { generation: this.state.generation } : {}),
-        // A slow server answers the first of them and leaves the rest, which go again, first, next time.
-        partial: true,
-      })
+    let size = PUSH_SLICE
+    for (let from = 0; from < waiting.length; ) {
+      const slice = waiting.slice(from, from + size)
+      const answer = await this.transport
+        .push({
+          clientId: this.state.clientId,
+          mutations: slice.map(({ id, name, args, createdAt, seen, after }) => ({ id, name, args, createdAt, ...(seen !== undefined ? { seen } : {}), ...(after ? { after } : {}) })),
+          // On the same clock as each createdAt, so the server can tell how long each waited here, and how far this
+          // device's clock is from its own (device-time.ts).
+          sentAt: this.now().toISOString(),
+          ...(this.state.generation ? { generation: this.state.generation } : {}),
+          // A slow server answers the first of them and leaves the rest, which go again, first, next time.
+          partial: true,
+        })
+        .catch((err: unknown) => {
+          // Too big to take in one send: the same fifty again would be turned away for ever, with everything behind them.
+          if (err instanceof ServerFault && err.status === 413) return 'too-big' as const
+          throw err
+        })
+      if (answer === 'too-big') {
+        if (slice.length > 1) {
+          // In halves, down to one at a time, for the rest of this round.
+          size = Math.ceil(slice.length / 2)
+          continue
+        }
+        // Too big alone, so it can never go: set aside with what was typed, and the ones after it are sent.
+        const one = slice[0]!
+        this.state.outbox = this.state.outbox.filter((m) => m.id !== one.id)
+        this.state.problems.push({ mutation: strip(one), reason: { code: 'invalid', message: TOO_BIG }, at: this.now().toISOString() })
+        this.version++
+        await this.persist()
+        from += 1
+        continue
+      }
+      const { results, stale, busy } = answer
+      from += slice.length
       // The app started fresh after this device's copy: the pull that follows starts it afresh, dropping these.
       if (stale) return
       const byId = new Map<string, MutationResult>(results.map((r) => [r.id, r]))
@@ -739,9 +783,14 @@ export class SyncClient {
    * Forget everything the server sent this device, and keep what this person did here that hasn't gone up (ADR 0350): for
    * a device whose sign-in was ended on purpose. What's waiting is theirs, and goes once they sign in again; the copy is
    * read again from the start then.
+   *
+   * Each change keeps what the person had seen when they made it (`seen`): it is the server's own number for a change, as
+   * good once the copy is read again, and it is what lets the server turn down a change made over a colleague's newer
+   * one rather than save over it. And what was turned down before stays on the list, with what was typed, until the
+   * person has read it: that is theirs as well (audit, 1 January 2027).
    */
   async forgetCopy() {
-    this.state = { ...emptySnapshot(this.state.clientId), outbox: this.state.outbox.map((m) => ({ ...strip(m) })) as PendingMutation[], problems: [] }
+    this.state = { ...emptySnapshot(this.state.clientId), outbox: this.state.outbox.map(unsent), problems: this.state.problems }
     this.derived.touchedAll()
     this.dirty = 'all'
     this.version++
@@ -821,6 +870,11 @@ function missingFrom(faults: FaultsView): string {
  * back (`restart`) was made against change numbers from the copy that was
  * lost, so it applies in the order it arrives, as from an older version.
  */
+/** A change as it was before any of it went up: with what the person had seen, and without where the server put it. */
+function unsent({ appliedSeq: _applied, ...m }: PendingMutation): PendingMutation {
+  return m
+}
+
 function strip(m: PendingMutation): Mutation {
   return { id: m.id, name: m.name, args: m.args, createdAt: m.createdAt, ...(m.after ? { after: m.after } : {}) }
 }

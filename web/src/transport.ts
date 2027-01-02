@@ -1,4 +1,4 @@
-import type { Beat, LatestOnly, Poke, PullResponse, PushRequest, PushResponse, Transport } from '@sh/shared'
+import { ServerFault, type Beat, type LatestOnly, type Poke, type PullResponse, type PushRequest, type PushResponse, type Transport } from '@sh/shared'
 
 /** The server wants a signed-in person, and this device isn't one (any more). */
 export class SignedOutError extends Error {}
@@ -17,6 +17,12 @@ export class HttpTransport implements Transport {
   private silence: ReturnType<typeof setTimeout> | undefined
   /** The live connection is up and the server was heard from lately, so a change anywhere reaches this device as a poke. */
   live = false
+  /**
+   * How far this device's clock is ahead of the server's, in milliseconds (behind, below zero), by the time on the
+   * server's last answer; not known until it has answered. To the second, which is all a line about a wrong clock needs
+   * (ClockOff.tsx).
+   */
+  clockAhead: number | undefined
 
   constructor(private readonly base = '') {}
 
@@ -31,9 +37,14 @@ export class HttpTransport implements Transport {
   }
 
   private async call<T>(path: string, init?: RequestInit, timeoutMs = 10_000): Promise<T> {
+    const asked = Date.now()
     const res = await fetch(this.base + path, { ...init, signal: AbortSignal.timeout(timeoutMs) })
+    // Every answer says what time the server makes it. Set against the middle of the wait, so a slow answer isn't read as a slow clock.
+    const said = Date.parse(res.headers.get('date') ?? '')
+    if (Number.isFinite(said)) this.clockAhead = (asked + Date.now()) / 2 - said
     if (res.status === 401) throw new SignedOutError('Not signed in')
-    if (!res.ok) throw new Error(`Server answered ${res.status}`)
+    // It answered, so this isn't the signal: said apart from no answer at all (audit, 1 January 2027).
+    if (!res.ok) throw new ServerFault(res.status)
     return res.json() as Promise<T>
   }
 

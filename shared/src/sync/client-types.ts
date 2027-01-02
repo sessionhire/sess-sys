@@ -136,7 +136,33 @@ export interface Problem {
   at: string
 }
 
-export type Connection = 'idle' | 'syncing' | 'offline'
+/**
+ * How the last try at reaching the server went:
+ * - offline: nothing answered (no signal, or the answer never came back);
+ * - fault: the server answered, with a fault of its own or with no to the whole send (it is down or starting, or the
+ *   send was one it wouldn't read), which says nothing about the device's signal;
+ * - refused: it has said no to what this device sends `REFUSED_RUNS` times running, so more signal won't put it right.
+ */
+export type Connection = 'idle' | 'syncing' | 'offline' | 'fault' | 'refused'
+
+/** Whole sends turned away in a row before the device says so, rather than that the server can't be reached. */
+export const REFUSED_RUNS = 4
+
+/**
+ * The server was reached, and answered with something other than what was asked: `status` is its answer. Apart from "No
+ * signal", which is the device's to wait out (audit, 1 January 2027).
+ */
+export class ServerFault extends Error {
+  constructor(readonly status: number) {
+    super(`Server answered ${status}`)
+  }
+}
+
+/** A no to the whole send that sending again won't change: not "try later" (408, 425, 429), and not too big, which is sent in halves. */
+export const turnedAway = (err: unknown): boolean => err instanceof ServerFault && err.status >= 400 && err.status < 500 && ![408, 413, 425, 429].includes(err.status)
+
+/** Said of one change the server says is too big to take even alone: it can never go, so it is set aside for the person to make in parts. */
+export const TOO_BIG = 'This change is too big for Session Hire to take in one go, so it was set aside and the ones after it sent. Make it again in smaller parts.'
 
 /**
  * The server answered, but was in the middle of a long change and couldn't take

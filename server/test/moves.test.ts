@@ -144,7 +144,10 @@ async function device(app: FastifyInstance, day = '2026-10-01') {
   const transport: Transport = {
     async push(req: PushRequest): Promise<PushResponse> {
       if (!signal.on) throw new Error('offline')
-      return (await app.inject({ method: 'POST', url: '/api/sync/push', payload: req })).json()
+      // Its clock is stopped on `day`, so its screens read that day. It doesn't say when it sent, as an older version of
+      // the app doesn't: said, every time in its changes would be taken for a wrong clock's and moved (device-time.ts).
+      const { sentAt: _stopped, ...sent } = req
+      return (await app.inject({ method: 'POST', url: '/api/sync/push', payload: sent })).json()
     },
     async pull(after: number): Promise<PullResponse> {
       if (!signal.on) throw new Error('offline')

@@ -11,7 +11,7 @@ import type { StorageState } from './storage.ts'
  * always.
  */
 
-function useTabRole(): TabRole {
+export function useTabRole(): TabRole {
   const [role, setRole] = useState(tabRole)
   useEffect(() => onTabRole(setRole), [])
   return role

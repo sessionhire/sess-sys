@@ -39,6 +39,14 @@ interface Checked<N extends CommandName = CommandName> {
   fields: Partial<Record<FieldOf<N>, string>>
   /** What else it carries, and why that isn't a field to check. */
   also?: Partial<Record<FieldOf<N>, string>>
+  /**
+   * What travels with a field: set in the one gesture and meaning nothing apart from it, as a place and the drawing it
+   * was given on, or a screen's width and its panels across. They're named here rather than excused in words (audit,
+   * 1 January 2027): where the server keeps somebody else's value of the field it keeps theirs of these with it, and a
+   * person who changed one of these has changed the field (server/src/seen.ts). Before, it took these from the older
+   * copy, and the record came out half one person's and half the other's.
+   */
+  with?: Partial<Record<FieldOf<N>, readonly FieldOf<N>[]>>
   /** The record, in a few words, from what it holds now: "the job Electric Picnic". */
   what: (data: Data | undefined) => string
   /** What joins a field's words to the record's: "of" unless said. */
@@ -243,7 +251,10 @@ export const CHECKED = {
   'kit.update': {
     entity: 'kitLine',
     fields: { phaseId: 'phase', modelId: 'product', qty: 'quantity', subhireQty: 'quantity hired in', supplier: 'supplier', notes: 'notes' },
-    also: { under: 'the product it is shown under', package: 'the package it is shown under' },
+    also: {
+      under: 'the product it is listed under, which the app works out from the quote the list follows and nobody types',
+      package: 'the package it is listed under, which the app works out from the quote the list follows and nobody types',
+    },
     what: always('this line of kit'),
   },
   'stock.set': {
@@ -580,12 +591,14 @@ export const CHECKED = {
       note: 'note',
     },
     also: { planId: 'the plan it is on, which never changes', drawing: 'which drawing its place was given on, which goes with the place' },
+    with: { points: ['drawing'] },
     what: (d) => (text(d?.name) ? `the mark ${text(d?.name)}` : 'this mark'),
   },
   'venueSight.save': {
     entity: 'venueSight',
     fields: { name: 'name', at: 'place', up: 'height off the floor', turn: 'turn', size: 'size', note: 'note' },
     also: { planId: 'the plan it is on, which never changes', drawing: 'which drawing its place was given on, which goes with the place' },
+    with: { at: ['drawing'] },
     what: (d) => (text(d?.name) ? `the view ${text(d?.name)}` : 'this view'),
   },
   'layoutItem.save': {
@@ -614,8 +627,9 @@ export const CHECKED = {
       cols: 'its panels, which go with its size',
       rows: 'its panels, which go with its size',
       lineId: 'the line of the quote it is, which goes with its size',
-      panelsKg: 'what its panels weigh, which comes from their product and is never typed',
+      panelsKg: 'what its panels weigh, which goes with its size',
     },
+    with: { at: ['planId', 'drawing'], width: ['cols', 'lineId', 'panelsKg'], height: ['rows', 'lineId', 'panelsKg'] },
     what: (d) => (text(d?.name) ? `${text(d?.name)} in the layout` : 'this part of the layout'),
     // One from before a speaker could be an array has none, and one from before seats could rise is flat.
     read: (d) => ({ ...d, array: d.array ?? null, rise: d.rise ?? 0 }),

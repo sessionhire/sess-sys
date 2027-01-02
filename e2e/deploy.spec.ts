@@ -1,5 +1,5 @@
 import { expect, test } from './test.js'
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { brotliCompressSync, gzipSync } from 'node:zlib'
 import { APP_VERSION, CHANGELOG } from '../shared/src/changelog.ts'
@@ -22,9 +22,15 @@ const put = (file: string, text: string) => {
   if (existsSync(`${file}.br`)) writeFileSync(`${file}.br`, brotliCompressSync(text))
   if (existsSync(`${file}.gz`)) writeFileSync(`${file}.gz`, gzipSync(text))
 }
+/** The map's files gone from the server, as the old version's are once a new one is deployed; and back again. */
+const assets = join(dist, 'assets')
+const AWAY = '.away'
+const takeAway = (which: RegExp) => readdirSync(assets).filter((f) => which.test(f) && !f.endsWith(AWAY)).forEach((f) => renameSync(join(assets, f), join(assets, f + AWAY)))
+const bringBack = () => readdirSync(assets).filter((f) => f.endsWith(AWAY)).forEach((f) => renameSync(join(assets, f), join(assets, f.slice(0, -AWAY.length))))
 const putBack = () => {
   put(files.page, before.page)
   put(files.sw, before.sw)
+  bringBack()
 }
 test.afterEach(putBack)
 
@@ -115,6 +121,83 @@ test('a tab brought back to the front looks for a new version, without waiting f
   await tab.evaluate(() => window.dispatchEvent(new Event('focus')))
   await expect(tab.getByText('A new version is ready.')).toBeVisible({ timeout: 20_000 })
   await context.close()
+})
+
+test('a part first opened after a deploy waits for the new version, then starts the page again on it (audit, 1 January 2027)', async ({ browser, request }) => {
+  // Proves: a page whose file has gone doesn't reload onto the version it was on and call that the new one. It looks for the
+  // new version at once; and once that is down, the next time the file is asked for the page starts again on it by itself.
+  const id = Math.random().toString(36).slice(2, 8)
+  const venue = `Deploy Hall ${id}`
+  const pushed = await request.post('/api/sync/push', {
+    data: {
+      clientId: `deploy-${id}`,
+      mutations: [
+        ['venue.upsert', { id: `dv-${id}`, name: venue, address: 'North Wall Quay, Dublin', notes: '' }],
+        ['venue.pin', { id: `dv-${id}`, pin: { lat: 53.3478, lng: -6.2297 } }],
+      ].map(([name, args], i) => ({ id: `dv-${id}-${i}`, name, args, createdAt: new Date().toISOString() })),
+    },
+  })
+  expect(((await pushed.json()) as { results: { status: string }[] }).results.map((r) => r.status)).toEqual(['applied', 'applied'])
+
+  const context = await browser.newContext()
+  const tab = await context.newPage()
+  await tab.goto('/#stock/places')
+  await expect(tab.locator('.conn')).toHaveText('Up to date')
+  await tab.waitForFunction(() => navigator.serviceWorker?.controller != null, null, { timeout: 15_000 }).catch(() => tab.reload())
+  await tab.waitForFunction(() => navigator.serviceWorker?.controller != null)
+  const build = () => tab.evaluate(() => document.querySelector('meta[name="build"]')?.getAttribute('content') ?? null)
+
+  // The deploy: a new page and service worker, and the old version's map gone from the server. Nothing tells this tab.
+  put(files.page, before.page.replace('</head>', '<meta name="build" content="five"></head>'))
+  put(files.sw, before.sw.replace(/(\{url:"index\.html",revision:")[^"]*(")/, '$1deploy-five$2'))
+  takeAway(/^(Map|leaflet)-/)
+
+  // A venue's page draws its map, whose code comes the first time it is shown: it can't come, and says so in its place.
+  await tab.evaluate((hash) => void (location.hash = hash), `#jobs/venues/dv-${id}`)
+  await expect(tab.getByRole('heading', { name: venue, level: 1 })).toBeVisible()
+  const onTheMap = tab.getByRole('tab', { name: 'On the map' })
+  await onTheMap.click()
+  await expect(tab.getByText('The map comes with signal')).toBeVisible({ timeout: 20_000 })
+  // The page is where it was, on the version it was on, and has looked for a new one by itself: the bar offers it.
+  await expect(tab.getByText('A new version is ready.')).toBeVisible({ timeout: 30_000 })
+  expect(await build()).toBeNull()
+  await expect(tab.getByText('Started again on the new version')).toHaveCount(0)
+
+  // Asked for again with the new version waiting, the page starts again on it, as Load new version would have it.
+  await tab.evaluate(() => dispatchEvent(new Event('online')))
+  await tab.waitForFunction(() => document.querySelector('meta[name="build"]')?.getAttribute('content') === 'five', null, { timeout: 30_000 })
+  // The new version's map is on the server, as a real deploy's is, and the venue's page draws it: the map itself, not
+  // the box that holds its place while it comes.
+  bringBack()
+  await expect(tab.getByRole('heading', { name: venue, level: 1 })).toBeVisible()
+  await onTheMap.click()
+  await expect(tab.locator('.map:not(.waiting)')).toHaveCount(1, { timeout: 20_000 })
+  // The same version number either side (only the page changed here), so the bar has no new version to claim.
+  await expect(tab.getByText('Started again on the new version')).toHaveCount(0)
+  await context.close()
+})
+
+test('the bar says the page started again on the new version only when the version changed', async ({ page }) => {
+  await page.goto('/#stock/places')
+  await expect(page.locator('.conn')).toHaveText('Up to date')
+  // As a restart leaves it: the page was on an older version.
+  await page.evaluate((v) => {
+    sessionStorage.setItem('sh.restarted', '1')
+    sessionStorage.setItem('sh.loadedFrom', v)
+  }, CHANGELOG[1]!.version)
+  await page.reload()
+  const bar = page.locator('.update')
+  await expect(bar).toContainText("Started again on the new version: the old one's files had gone.")
+  await bar.getByRole('button', { name: 'Dismiss' }).click()
+  await expect(bar).toHaveCount(0)
+  // Back on the version it left, there is no new version to speak of.
+  await page.evaluate((v) => {
+    sessionStorage.setItem('sh.restarted', '1')
+    sessionStorage.setItem('sh.loadedFrom', v)
+  }, APP_VERSION)
+  await page.reload()
+  await expect(page.locator('.conn')).toHaveText('Up to date')
+  await expect(bar).toHaveCount(0)
 })
 
 test('a deploy downloads the app and the QR code reader, and leaves the map and the rack in 3D until they are first shown', () => {

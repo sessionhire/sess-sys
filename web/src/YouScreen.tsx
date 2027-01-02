@@ -32,6 +32,8 @@ export function YouScreen() {
   // Signing out with changes still waiting sends them first, and asks only if some are still here.
   const [asking, setAsking] = useState(false)
   const [sending, setSending] = useState(false)
+  // How many would go with signing out, as counted when Sign out was pressed.
+  const [still, setStill] = useState(0)
   const late = useLate(sending)
   const waiting = view.pendingCount
   const out = async () => {
@@ -63,10 +65,15 @@ export function YouScreen() {
       }
       setSending(false)
     }
-    if (client.pendingCount > 0) setAsking(true)
+    // Another tab is doing the keeping and sending (tabs.ts), and what it has waiting isn't in the copy this one loaded
+    // when it opened: signing out here wipes the device for both, so the count is read from the store itself, and the
+    // same question asked (audit, 1 January 2027).
+    const kept = tabRole() === 'writer' ? undefined : await storage.unsent()
+    const left = Math.max(client.pendingCount, kept ?? 0)
+    setStill(left)
+    if (left > 0) setAsking(true)
     else void out()
   }
-  const still = client.pendingCount
 
   return (
     <div className="app you">

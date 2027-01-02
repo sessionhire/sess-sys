@@ -38,6 +38,7 @@ import { CHARACTERS, isCharacterError, isHeldUp, Refused, type Ctx } from './ker
 import { leaveHandlers } from './leave/handlers.ts'
 import { reportError } from './monitoring.ts'
 import { notOverwriting } from './seen.ts'
+import { onServerClock } from './device-time.ts'
 import { officeHandlers } from './office/handlers.ts'
 import { headsSeeRates } from './office/store.ts'
 import { projectHandlers } from './projects/handlers.ts'
@@ -188,6 +189,8 @@ export interface From {
   reader?: ReaderOf
   /** When the device sent it, by the device's own clock. */
   sentAt?: string
+  /** How far behind the server's clock that is, in milliseconds, when it's far enough to be the clock (device-time.ts). */
+  clockBehind?: number
   /** The kind of device, such as "Safari on iPhone". */
   device?: string
 }
@@ -323,7 +326,8 @@ export async function applyMutationIn(tx: Queryable, clientId: string, m: Mutati
       await refuseIfErased(tx, m.name, parsed.data)
       // An edit made against an older copy isn't saved over what someone else has changed since (seen.ts).
       // A phone offline while products were combined (ADR 0231) still names the ones made part of another: its change is for the kept one.
-      const kept = (await toKeptProducts(tx, parsed.data)) as Record<string, unknown>
+      // The times it carries are put on the server's clock, and none is kept later than now (device-time.ts).
+      const kept = onServerClock(m.name, (await toKeptProducts(tx, parsed.data)) as Record<string, unknown>, from.clockBehind ?? 0, Date.now())
       const args = await notOverwriting(tx, clientId, m, kept, { seesRates })
       await (handlers[m.name] as Handler<CommandName>)(ctx, args as never)
       // A transaction of its own commits what's under the savepoint anyway: one trip fewer.

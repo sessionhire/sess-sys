@@ -126,7 +126,11 @@ test('a draft a colleague sent meanwhile is turned down whole: the kit list stay
   const count = office.getByRole('button', { name: /not done$/ })
   await expect(count).toHaveText('1 not done')
   await count.click()
-  await expect(office.getByRole('region', { name: 'Not done' })).toContainText('Version 1 has gone to the client, so it stays as it was. Start a new version to change it.')
+  const notDone = office.getByRole('region', { name: 'Not done' })
+  await expect(notDone).toContainText('Version 1 has gone to the client, so it stays as it was. Start a new version to change it.')
+  // What the save would have changed in the quote that stands is there to copy (audit, 1 January 2027): the six more.
+  await notDone.getByText('What you changed', { exact: true }).click()
+  await expect(notDone.getByRole('textbox', { name: 'What you changed' })).toHaveValue(new RegExp(`^(Added ${mic}: 6|Changed ${mic}: 10) × €10\\.00 a day × 1 day`))
 
   // The job's kit is what the quote the client has says: four again here, and four on the server.
   await expect(office.locator('.conn')).toHaveText('Up to date')
