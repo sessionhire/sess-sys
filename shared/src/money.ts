@@ -84,3 +84,17 @@ function groupedBy(digits: string, sep: string): boolean {
 export function euroText(cents: number): string {
   return (cents / 100).toFixed(cents % 100 === 0 ? 0 : 2)
 }
+
+// Made once: making one for every amount was most of what checking a long stock list again cost (ADR 0026).
+const WHOLE_EUROS = new Intl.NumberFormat('en-IE', { minimumFractionDigits: 0, maximumFractionDigits: 2 })
+const EUROS_AND_CENTS = new Intl.NumberFormat('en-IE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+
+/**
+ * An amount as a person reads it where it isn't a line of a quote or an invoice: "€320", "€1,250" or "€12.50". The
+ * thousands always have their comma, and the cents are written when there are some (audit of 1 January 2027, finding 35:
+ * a rate, a timesheet's total and a stock value were each written by a rule of their own, and two lost the comma). A
+ * quote, an invoice and the money pages write to the cent with `money`.
+ */
+export function euroWords(cents: number): string {
+  return `${cents < 0 ? '−' : ''}€${(cents % 100 === 0 ? WHOLE_EUROS : EUROS_AND_CENTS).format(Math.abs(cents) / 100)}`
+}

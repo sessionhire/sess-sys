@@ -4,7 +4,7 @@ import {
   adviceSuggestions,
   assistantBlocked,
   changeWords,
-  euroText,
+  euroWords,
   matcherFor,
   stockList,
   money,
@@ -283,7 +283,7 @@ export function AdviceCard({
   const changes = a.advice.change.filter((c) => by.has(c.lineId))
   const count = a.add.filter((x) => x.take).length + removes.filter((id) => a.remove[id]).length + changes.filter((c) => a.change[c.lineId]).length + (a.discount ? 1 : 0)
   const nothing = !a.add.length && !removes.length && !changes.length && a.advice.discountPct === null
-  const euro = (c: number) => `€${euroText(c)}`
+  const euro = (c: number) => euroWords(c)
   return (
     <section className="claude-advice" aria-label="Suggested by Claude">
       <ByClaude>Suggested by Claude</ByClaude>

@@ -104,7 +104,7 @@ test('a price is read as meant, nonsense is refused beside the field, and cancel
   await allCalls(page)
   const call = (await callsOf(page, `Galway Arts ${id}`)).getByRole('article', { name: '1 × Rigger' })
   await call.getByRole('button', { name: '1 × Rigger' }).click()
-  await expect(call).toContainText('€1250')
+  await expect(call).toContainText('€1,250')
 
   // Cancelling the call asks in the card, with what will happen and who hears of it (ADR 0149); Keep it leaves it be.
   await call.getByRole('button', { name: 'Cancel crew call' }).click()

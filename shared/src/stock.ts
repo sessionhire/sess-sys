@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { day } from './day.ts'
 import { months } from './inspections.ts'
+import { euroWords } from './money.ts'
 import { euroCents, needed, text, whole, wrongType } from './plain.ts'
 import { colourText } from './product-colour.ts'
 import { manualLink, setupNotes } from './product-help.ts'
@@ -728,13 +729,9 @@ export const stockCommandSchemas = {
     .refine((m) => (m.fromPlaceId ?? m.fromCaseId) !== (m.toPlaceId ?? m.toCaseId), { message: "That's where they are already." }),
 } as const
 
-// Made once: making one for every value was most of what checking a long stock list again cost (ADR 0026).
-const WHOLE_EUROS = new Intl.NumberFormat('en-IE', { minimumFractionDigits: 0, maximumFractionDigits: 2 })
-const EUROS_AND_CENTS = new Intl.NumberFormat('en-IE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-
-/** "€1,250", or "€12.50". */
+/** "€1,250", or "€12.50": the one rule for an amount that isn't a quote's line (money.ts). */
 export function valueLabel(c: number): string {
-  return `€${(c % 100 === 0 ? WHOLE_EUROS : EUROS_AND_CENTS).format(c / 100)}`
+  return euroWords(c)
 }
 
 /** "1 item", "12 items". */

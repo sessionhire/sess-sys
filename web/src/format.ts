@@ -1,4 +1,5 @@
 /** How the app writes sizes and times, the same on every screen. */
+import { euroWords } from '@sh/shared'
 
 export function size(bytes = 0) {
   return bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`
@@ -33,5 +34,5 @@ export const RATE_HIDDEN = 'rate hidden for your role'
 export function rateText(cents: number | null | undefined, hidden: boolean | undefined): string {
   if (hidden) return RATE_HIDDEN
   if (cents === null || cents === undefined) return 'rate to agree'
-  return `€${(cents / 100).toFixed(cents % 100 === 0 ? 0 : 2)}`
+  return euroWords(cents)
 }
