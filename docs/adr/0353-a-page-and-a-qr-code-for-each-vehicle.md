@@ -40,8 +40,9 @@ sign-in.
    from one address at a time, and only so many waiting on one vehicle.
 9. **Everyone signed in sees the faults and the documents shown in the vehicle.** Staff crew aren't sent the rest, for the
    prices; the office, heads and the warehouse are.
-10. **Cards print four to an A4 page**, to cut out: the vehicle's name, its registration, the code and what it's for. One
-    from the vehicle's page, or all of them from the list.
+10. **A vehicle's card prints from its own page, and only that one.** A quarter of an A4 page, to cut out: the vehicle's
+    name, its registration, the code and what it's for. The list first had a button for every vehicle's at once; Colly had
+    it taken away on 2 January 2027.
 
 ## Consequences
 
