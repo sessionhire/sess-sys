@@ -311,7 +311,8 @@ describe('everything we hold on you', () => {
     expect(res.statusCode).toBe(200)
     expect(res.headers['content-type']).toContain('text/html')
     expect(res.headers['cache-control']).toBe('no-store')
-    const text = res.body.replace(/<style>[\s\S]*?<\/style>|<script>[\s\S]*?<\/script>|<svg[\s\S]*?<\/svg>/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')
+    // What a person reads is all inside <main>: the styles are before it and the script after.
+    const text = res.body.slice(res.body.indexOf('<main>'), res.body.indexOf('</main>')).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')
     // Each part under a heading a person would say, and what is in it as they'd read it.
     for (const said of ['Everything we hold on you', 'Your details', 'Ciara Walsh', '087 555 0110', 'Timesheets', 'Parked in town.', 'Payment details', '•••••67T', 'Changes made from your link', 'Offer: respond', 'Asked by You', 'Your own page', 'Answer Needs action', 'Platform iPhone or iPad', 'First to play a game', 'WhatsApp messages', "What isn't here, and how to get it", 'ask the office'])
       expect(text, said).toContain(said)
