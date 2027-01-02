@@ -184,11 +184,11 @@ function LongOverdueRow({ view, k }: { view: View; k: KitToCheck }) {
         />
       ) : may ? (
         <div className="actions">
-          <button type="button" className="secondary" onClick={() => setAsking('back')} aria-label={`It's all back: ${job.name}`}>
+          <button type="button" onClick={() => setAsking('back')} aria-label={`It's all back: ${job.name}`}>
             It's all back
           </button>
           {!k.neverScanned && out > 0 && (
-            <button type="button" className="secondary" onClick={() => setAsking('missing')} aria-label={`Mark missing: ${job.name}`}>
+            <button type="button" onClick={() => setAsking('missing')} aria-label={`Mark missing: ${job.name}`}>
               Mark missing
             </button>
           )}

@@ -1,4 +1,4 @@
-import { fileSize, type AttachmentView, type PlanVersion } from '@sh/shared'
+import { stampLabel, fileSize, type AttachmentView, type PlanVersion } from '@sh/shared'
 import { useEffect, useState } from 'react'
 import { Confirm, Refusal, useAct } from '../act.tsx'
 import { refusal } from '../crew/Documents.tsx'
@@ -25,7 +25,7 @@ const WHY: Record<PlanVersion['why'], string> = {
   'put-back': 'until an earlier file was put back',
 }
 
-const when = (iso: string) => new Date(iso).toLocaleString('en-IE', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+const when = (iso: string) => stampLabel(iso)
 
 /** A 3D plan's earlier files (ADR 0334): the last few are kept, so a correction or a new drawing can be undone. */
 export function PlanVersions({ doc, what }: { doc: AttachmentView; what: string }) {

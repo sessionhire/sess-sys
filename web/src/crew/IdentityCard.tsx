@@ -1,4 +1,4 @@
-import { dateOfBirthShown, type IdentityDetails, type IdentityDetailsShown, type IdentityField, type PersonView } from '@sh/shared'
+import { fullDate, irishDay, dateOfBirthShown, type IdentityDetails, type IdentityDetailsShown, type IdentityField, type PersonView } from '@sh/shared'
 import { useId, useState, type FormEvent } from 'react'
 import { Refusal } from '../act.tsx'
 import { markSignedOut } from '../auth.ts'
@@ -64,7 +64,7 @@ export function IdentityCard({ person }: { person: PersonView }) {
           )}
           {shown.kept && shown.changedAt && (
             <p className="hint">
-              Given or changed {new Date(shown.changedAt).toLocaleDateString('en-IE', { day: 'numeric', month: 'long', year: 'numeric' })}
+              Given or changed {fullDate(irishDay(shown.changedAt))}
               {shown.changedBy ? ` by ${shown.changedBy}` : ''}.
             </p>
           )}

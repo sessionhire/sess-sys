@@ -1150,7 +1150,7 @@ function Row({ view, row, job, mode, say, mayMove, mayAdd }: { view: View; row: 
         <div className="actions">
           <button
             type="button"
-            className="secondary"
+           
             onClick={() => {
               const put = putOnKit(job, row, say)
               void run(put.run).then((ok) => ok && put.said())
@@ -1534,7 +1534,7 @@ function NotCounted({ row, job, say }: { row: PickRow; job: JobView; say: Say })
       <button type="submit" className="all">
         {ok ? (n === all && all > 1 ? `Count back all ${label}` : `Count back ${label}`) : 'Count back'}
       </button>
-      <button type="button" className="secondary" onClick={() => go('stayed')}>
+      <button type="button" onClick={() => go('stayed')}>
         {ok ? `${label} didn't go` : "Didn't go"}
       </button>
       <button type="button" className="link" onClick={() => go('missing')}>

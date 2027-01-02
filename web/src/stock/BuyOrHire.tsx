@@ -221,7 +221,7 @@ function BuyOrHireItem({ r, view }: { r: BuyOrHireRow; view: View }) {
         {asking ? (
           <a href={`#stock/buy/${encodeURIComponent(asking.id)}`}>On the purchase list</a>
         ) : (
-          <button type="button" className="secondary" onClick={ask}>
+          <button type="button" onClick={ask}>
             Ask to buy {a.buy}
           </button>
         )}

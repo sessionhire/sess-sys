@@ -156,7 +156,7 @@ export function FinishLookupCard({ list, status }: { list: ModelView[]; status: 
           <span>
             {s.done} of {s.total} looked up{s.stopping ? ', stopping…' : ''}
           </span>
-          <button type="button" className="secondary" onClick={() => change({ stopping: true })} disabled={s.stopping}>
+          <button type="button" onClick={() => change({ stopping: true })} disabled={s.stopping}>
             Stop
           </button>
         </div>
@@ -210,7 +210,7 @@ export function FinishSuggestion({ m, canAsk }: { m: ModelView; canAsk: boolean 
     // The card above the list says why Claude can't be asked; until it can, there's no button.
     if (!canAsk) return null
     return (
-      <button type="button" className="secondary finish-ask" onClick={() => void lookUp(m.id)} aria-label={`Look ${m.name} up with Claude`}>
+      <button type="button" className="finish-ask" onClick={() => void lookUp(m.id)} aria-label={`Look ${m.name} up with Claude`}>
         Look it up with Claude
       </button>
     )

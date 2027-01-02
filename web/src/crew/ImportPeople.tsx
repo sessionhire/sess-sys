@@ -106,12 +106,16 @@ export function ImportPeopleScreen({ view }: { view: View }) {
   return (
     <div className="app crew jobs import import-people">
       <Top view={view} title="Crew" up={{ steps: [CREW], here: 'Bring in the crew list' }} />
-      <header className="title">
-        {/* Where it's up to (rule 13): choosing the file, then checking every row before anything is saved. */}
+      {/* Its own title, since the focus goes to it as each step opens, drawn as every page's head is (common.tsx PageHead, ADR 0381):
+          the step stood beside it in the same row, which put the title at the far edge of a desk. */}
+      <header className="page-head">
+        <div className="page-title-row">
+          <h1 className="page-title" ref={heading} tabIndex={-1}>
+            {step.at === 'done' ? 'Brought in' : 'Bring in the crew list'}
+          </h1>
+        </div>
+        {/* Where it's up to (rule 13): choosing the file, then checking every row before anything is saved. Under the title, so the title stays put. */}
         {step.at !== 'done' && <p className="kicker">{step.at === 'preview' ? 'Step 2 of 2: check every row' : 'Step 1 of 2: choose the file'}</p>}
-        <h1 ref={heading} tabIndex={-1}>
-          {step.at === 'done' ? 'Brought in' : 'Bring in the crew list'}
-        </h1>
       </header>
       {step.at === 'choose' || step.at === 'reading' ? (
         <Choose reading={step.at === 'reading'} offline={offline} problem={step.at === 'choose' ? step.problem : undefined} onChoose={choose} />

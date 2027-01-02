@@ -1,4 +1,4 @@
-import { ownWorkOnly, addDays, cellWords, dayLabel, firstName, isDay, listed, minutesWords, mondayOf, plural, taskPlan, weekOf, type ListFilter, type PersonView, type PlanCell, type TodoRow, type View } from '@sh/shared'
+import { weekdayLabel, ownWorkOnly, addDays, cellWords, dayLabel, firstName, isDay, listed, minutesWords, mondayOf, plural, taskPlan, weekOf, type ListFilter, type PersonView, type PlanCell, type TodoRow, type View } from '@sh/shared'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Refusal, useAct } from '../act.tsx'
 import { arrive } from '../arrival.ts'
@@ -38,7 +38,7 @@ import './todo.css'
  * inside the page.
  */
 
-const WEEKDAY = (day: string) => new Date(`${day}T12:00:00Z`).toLocaleDateString('en-IE', { weekday: 'short', timeZone: 'UTC' })
+const WEEKDAY = (day: string) => weekdayLabel(day)
 const DATE = (day: string) => String(Number(day.slice(8)))
 
 /** "This week", "Next week", "Last week", or "Week of Mon 3 Nov". */

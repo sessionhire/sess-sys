@@ -466,3 +466,49 @@ test('every page is the same width as every other, on a phone, a laptop and a bi
     await context.close()
   }
 })
+
+test("at a desk the page's title is in one place from screen to screen: one height under the bar, one under the trail, and never inside a card", async ({ browser }) => {
+  // It sat at seven heights (audit of 1 January 2027, finding 35): 6px higher where its line had no button, and further down
+  // and in another face where a screen drew its own inside its first card (ADR 0381).
+  const page = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage()
+  await page.goto('/#stock')
+  await expect(page.getByRole('status')).toHaveText('Up to date')
+  const top = async (hash: string, heading: string) => {
+    await page.evaluate((h) => (location.hash = h), hash)
+    const h1 = page.getByRole('heading', { level: 1, name: heading, exact: true })
+    await expect(h1).toBeVisible()
+    // In the page's own head, in the title's face, and in no card.
+    await expect(h1).toHaveClass(/\bpage-title\b/)
+    return h1.evaluate((e) => ({ top: Math.round(e.getBoundingClientRect().top + scrollY), card: !!e.closest('.card') }))
+  }
+  const heights = async (pages: readonly (readonly [string, string])[]) => {
+    const found = new Map<string, number>()
+    for (const [hash, heading] of pages) {
+      const at = await top(hash, heading)
+      expect(at.card, `${hash}: its title is in a card`).toBe(false)
+      found.set(hash, at.top)
+    }
+    expect(new Set(found.values()), JSON.stringify(Object.fromEntries(found))).toHaveProperty('size', 1)
+    return [...found.values()][0]!
+  }
+  // An area's own screens: Calls has no button on its title's line, and the others do.
+  const first = await heights([
+    ['#crew', 'Calls'],
+    ['#crew/people', 'People'],
+    ['#jobs', 'Jobs'],
+    ['#stock', 'Catalogue'],
+    ['#stock/places', 'Places'],
+  ])
+  // The screens under them, with the trail above the title: with a button, without one, and the ones that drew their own.
+  const under = await heights([
+    ['#jobs/clients', 'Clients'],
+    ['#stock/repairs', 'Repairs'],
+    ['#jobs/money/prices', 'Price list'],
+    ['#jobs/tidy', 'Tidy up what came in'],
+    ['#jobs/notes-kit', 'Kit in the notes'],
+    ['#jobs/import', 'Bring in from Google Calendar'],
+    ['#crew/import', 'Bring in the crew list'],
+    ['#stock/import', 'Bring in the stock list'],
+  ])
+  expect(under).toBeGreaterThan(first)
+})

@@ -1,4 +1,4 @@
-import { cabledKey, CABLED_SAYS, dsTiming, quoteToWire, spanLabel, type JobView, type ScreenCabling, type View } from '@sh/shared'
+import { fullDate, irishToday, cabledKey, CABLED_SAYS, dsTiming, quoteToWire, spanLabel, type JobView, type ScreenCabling, type View } from '@sh/shared'
 import {
   CABLED_FROM,
   CABLED_LABEL,
@@ -193,7 +193,7 @@ function WiringPaper({ job, sheets }: { job: JobView; sheets: readonly WiringShe
         <h1>{job.name}</h1>
         <p>
           {job.span ? spanLabel(job.span) : 'No dates yet'}
-          {job.client && ` · for ${job.client.name}`} · printed {new Date().toLocaleDateString('en-IE', { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' })}
+          {job.client && ` · for ${job.client.name}`} · printed {fullDate(irishToday(), true)}
         </p>
       </header>
       {sheets.map((s) => (

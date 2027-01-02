@@ -54,6 +54,8 @@ test('the same person under two addresses is combined from her page, and another
   await expect(office.getByRole('checkbox', { name: new RegExp(`aoife\\.${id}@example\\.net`) })).toBeChecked()
   await office.getByRole('button', { name: 'Combine 2 people' }).click()
   await expect(office.getByText(`Combine 2 people called ${name} into one?`)).toBeVisible()
+  // One of the two is gone for good: its yes is drawn as a loss, as combining two products is (ADR 0381).
+  await expect(office.getByRole('button', { name: 'Combine them' })).toHaveClass(/\bdanger\b/)
   await expect(office.getByText("It can't be split again in one go.", { exact: false })).toBeVisible()
   await office.getByRole('button', { name: 'Combine them' }).click()
   await expect(office.getByRole('status').filter({ hasText: `${name} is one person now.` })).toBeVisible()

@@ -75,7 +75,7 @@ function useTest(what: 'job' | 'call') {
     else setNote({ ok: false, text: sent.state === 'gone' ? sent.error : 'Couldn’t reach the server. Check the signal and try again.' })
   }
   const button = (
-    <button type="button" className="secondary" onClick={() => void test()} disabled={busy || !s?.phones} aria-busy={busy}>
+    <button type="button" onClick={() => void test()} disabled={busy || !s?.phones} aria-busy={busy}>
       {late ? 'Sending…' : 'Send me a test'}
     </button>
   )

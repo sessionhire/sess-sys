@@ -108,7 +108,7 @@ test('brings the made-up stock list in, fixing a row in place, and shows its ite
   await expect(office.getByRole('heading', { level: 1, name: '0001-002' })).toBeVisible()
   await expect(office.locator('.facts')).toContainText('Old numberA-0102')
   await office.getByRole('tab', { name: 'Tests and certificates' }).click()
-  await expect(office.getByRole('region', { name: 'Inspections' })).toContainText('PAT due 30 Sept 2027, as the stock list says')
+  await expect(office.getByRole('region', { name: 'Inspections' })).toContainText('PAT due 30 Sep 2027, as the stock list says')
 
   // An old tag puts its item in a case too, typed or scanned.
   // The case's own number, whole, opens it with nothing to press (UX sweep, 6 November 2026, move 8).

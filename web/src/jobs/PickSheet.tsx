@@ -1,4 +1,6 @@
 import {
+  fullDate,
+  irishToday,
   dayLabel,
   daysBetween,
   DEPARTMENT_LABELS,
@@ -41,7 +43,7 @@ import { departmentOfRow, heldText, notInStockList, rowDone, rowSplitAndNotes, w
  */
 
 const n = (x: number) => x.toLocaleString('en-IE')
-const printedOn = () => new Date().toLocaleDateString('en-IE', { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' })
+const printedOn = () => fullDate(irishToday(), true)
 const rowName = (r: PickRow) => shownName(r.model) ?? 'A product since removed'
 
 interface Props {

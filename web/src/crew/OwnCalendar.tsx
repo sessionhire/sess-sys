@@ -1,4 +1,4 @@
-import { dayLabel, firstName, tidyCalendarAddress, type OwnCalendar, type PersonView, type View } from '@sh/shared'
+import { irishDay, dayLabel, firstName, tidyCalendarAddress, type OwnCalendar, type PersonView, type View } from '@sh/shared'
 import { useState, type FormEvent } from 'react'
 import { Confirm, Refusal, useAct } from '../act.tsx'
 import { Empty } from '../Empty.tsx'
@@ -21,7 +21,7 @@ import { useToday } from '../view.ts'
 /** Read today, or the day it last was, in Ireland. */
 function readLine(cal: OwnCalendar, today: string): string {
   if (!cal.readAt) return 'not read yet'
-  const day = new Date(cal.readAt).toLocaleDateString('sv-SE', { timeZone: 'Europe/Dublin' })
+  const day = irishDay(cal.readAt)
   return day === today ? 'last read today' : `last read ${dayLabel(day)}`
 }
 

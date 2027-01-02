@@ -1,4 +1,4 @@
-import { ibanShown, type PaymentDetails, type PaymentDetailsShown, type PaymentField, type PersonView } from '@sh/shared'
+import { fullDate, irishDay, ibanShown, type PaymentDetails, type PaymentDetailsShown, type PaymentField, type PersonView } from '@sh/shared'
 import { useId, useState, type FormEvent } from 'react'
 import { Refusal } from '../act.tsx'
 import { markSignedOut } from '../auth.ts'
@@ -77,7 +77,7 @@ export function PaymentCard({ person }: { person: PersonView }) {
           )}
           {shown.kept && shown.changedAt && (
             <p className="hint">
-              Given or changed {new Date(shown.changedAt).toLocaleDateString('en-IE', { day: 'numeric', month: 'long', year: 'numeric' })}
+              Given or changed {fullDate(irishDay(shown.changedAt))}
               {shown.changedBy ? (/apply page/i.test(shown.changedBy) ? ' on the Apply page' : ` by ${shown.changedBy}`) : ''}.
             </p>
           )}

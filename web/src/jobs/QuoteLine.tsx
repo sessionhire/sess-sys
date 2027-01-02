@@ -1,5 +1,6 @@
 import { UnitBox } from '../UnitBox.tsx'
 import {
+  dateLabel,
   NO_CHARGE,
   dayLabel,
   daysWord,
@@ -701,7 +702,7 @@ export const lastOf = (last: RmsLastCharged, names: readonly string[]) => {
 }
 
 /** A day in Current RMS's past, with its year, since it may be years back. */
-export const pastDay = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('en-IE', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Europe/Dublin' })
+export const pastDay = (d: string) => dateLabel(d)
 
 const chargeLine = (c: RmsCharge) =>
   [

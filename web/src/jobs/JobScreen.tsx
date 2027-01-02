@@ -1365,7 +1365,7 @@ function CrewFromQuote({ job, view }: { job: JobView; view: View }) {
         {toMake.map((c) => `${c.needed} × ${c.role}`).join(', ')}.
       </p>
       <Refusal error={error} />
-      <button type="button" className="secondary" onClick={() => void run(make)}>
+      <button type="button" onClick={() => void run(make)}>
         {toMake.length === 1 ? 'Make call' : `Make ${toMake.length} calls`}
       </button>
       <p className="hint">For {only ? only.name : "the job's days"}, with nobody offered yet. Change the days, time or rate on each after.</p>

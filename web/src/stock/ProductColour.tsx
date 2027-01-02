@@ -258,7 +258,7 @@ export function AnotherColour({ m, view, onClose }: { m: ModelView; view: View; 
         <button type="submit" className="primary">
           Make it
         </button>
-        <button type="button" className="link" onClick={onClose}>
+        <button type="button" className="link quiet" onClick={onClose}>
           Cancel
         </button>
       </div>
@@ -314,11 +314,8 @@ export function ColourTidyScreen({ view }: { view: View }) {
   }
   return (
     <div className="app warehouse colour-tidy">
-      <Top view={view} title="Stock" up={{ steps: [STOCK], here: COLOURS.label }} />
+      <Top view={view} title="Stock" up={{ steps: [STOCK], here: COLOURS.label }} heading={COLOURS.label} />
       <section className="card">
-        <header className="title">
-          <h1>{COLOURS.label}</h1>
-        </header>
         <p className="hint">
           A product's colour has its own field, shown after its name everywhere: on lists, pick lists, quotes and labels. These products still have it in their
           name. Moving it takes the word out of the name and says it after the name instead. Each line shows how it would read: leave any unticked where the

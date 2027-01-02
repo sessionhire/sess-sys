@@ -328,7 +328,7 @@ export function ZebraSend({
               <button type="submit" disabled={!!typing.trim() && !zebraWifiOk(typing)}>
                 Use this address
               </button>
-              <button type="button" className="link" onClick={() => setTyping(undefined)}>
+              <button type="button" className="link quiet" onClick={() => setTyping(undefined)}>
                 Cancel
               </button>
             </div>

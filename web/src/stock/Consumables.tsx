@@ -191,7 +191,7 @@ export function ConsumableCard({ view, m }: { view: View; m: ModelView }) {
           <p className="hint">For tape, batteries, fluid and the like: what goes out with a job and doesn't come back is settled as used, not left out late.</p>
           {mayChange && (
             <div className="actions">
-              <button type="button" className="secondary" onClick={() => set(true)}>
+              <button type="button" onClick={() => set(true)}>
                 Mark as used up on jobs
               </button>
             </div>
@@ -211,9 +211,7 @@ export function ConsumableCard({ view, m }: { view: View; m: ModelView }) {
                 <input type="number" inputMode="numeric" min={0} value={level} onChange={(e) => put({ reorderAt: e.target.value })} placeholder="None" />
               </label>
               <div className="actions">
-                <button type="submit" className="secondary">
-                  Save level
-                </button>
+                <button type="submit">Save level</button>
                 <button type="button" className="link quiet" onClick={() => set(false)}>
                   It comes back
                 </button>

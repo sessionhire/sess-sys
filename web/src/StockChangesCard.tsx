@@ -179,7 +179,7 @@ export function StockChangesCard({ view }: { view: View }) {
             </button>
             <button
               type="button"
-              className="secondary"
+
               onClick={() => {
                 setSheet(undefined)
                 setSent(new Set())

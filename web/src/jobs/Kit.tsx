@@ -774,7 +774,7 @@ function FromQuote({ job, view, lines }: { job: JobView; view: View; lines: read
           {hires.map((h) => `${h.more} × ${name(h.modelId)}${h.supplier ? ` from ${h.supplier}` : ''}`).join(', ')}.
         </p>
         <Refusal error={error} />
-        <button type="button" className="secondary" onClick={() => void run(() => carryHires(hires))}>
+        <button type="button" onClick={() => void run(() => carryHires(hires))}>
           Mark as subhired
         </button>
         <p className="hint">The job then stops reading short of them, and they're ready to order under Sub-hire.</p>
@@ -787,7 +787,7 @@ function FromQuote({ job, view, lines }: { job: JobView; view: View; lines: read
         {adds.map((a) => `${a.qty} × ${name(a.modelId)}`).join(', ')}.
       </p>
       <Refusal error={error} />
-      <button type="button" className="secondary" onClick={() => void run(() => addKitFromQuote(job.id, adds))}>
+      <button type="button" onClick={() => void run(() => addKitFromQuote(job.id, adds))}>
         {adds.length === 1 ? 'Add to kit' : `Add ${adds.length} to kit`}
       </button>
       <p className="hint">For the whole job. Change or take off any of them after, as with kit added by hand.</p>

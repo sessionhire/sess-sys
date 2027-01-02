@@ -1,4 +1,5 @@
 import {
+  irishDay,
   dayLabel,
   daysLabel,
   eachDay,
@@ -43,7 +44,7 @@ import { inDepartment, Narrowed, useNarrowed } from '../Narrowed.tsx'
  * private link; the office can put one in for someone who doesn't.
  */
 
-const on = (iso: string) => dayLabel(new Date(iso).toLocaleDateString('sv-SE', { timeZone: 'Europe/Dublin' }))
+const on = (iso: string) => dayLabel(irishDay(iso))
 const job = (r: TimesheetRow) => `${r.call.project}${r.call.phase ? ` · ${r.call.phase}` : ''}`
 
 /** For the Crew tab: what's waiting on the office. */

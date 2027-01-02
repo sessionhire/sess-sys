@@ -157,7 +157,8 @@ dialog.quick-quote[open] { animation: quick-in var(--ds-duration-base) var(--ds-
 .quick-quote form { display: grid; gap: var(--stack); }
 .quick-quote .quick-head { display: flex; justify-content: space-between; align-items: center; gap: var(--ds-space-2); }
 .quick-quote h2 { margin: 0; font-size: var(--text-small); font-weight: 600; color: var(--muted); }
-.quick-quote .quick-close { min-width: 36px; min-height: 36px; padding: 0; border: 0; background: transparent; color: var(--muted); font-size: 1.25rem; line-height: 1; }
+/* A fingertip's size, as every sheet's close is (ADR 0381): it was 36px. Drawn in from the card's edge by what the extra adds, so the cross stays where it was. */
+.quick-quote .quick-close { min-width: var(--control); min-height: var(--control); margin: calc(-1 * var(--ds-space-1)); padding: 0; border: 0; background: transparent; color: var(--muted); font-size: 1.25rem; line-height: 1; }
 .quick-quote .quick-title { width: 100%; padding: var(--ds-space-1) 0; border: 0; border-bottom: 2px solid var(--line); border-radius: 0; background: transparent; font-size: var(--text-heading); font-weight: 700; }
 .quick-quote .quick-title:focus-visible { outline: none; border-bottom-color: var(--accent); }
 .quick-quote .quick-dates { display: grid; grid-template-columns: 1fr 1fr; gap: var(--ds-space-2); }
@@ -232,6 +233,8 @@ a.blk:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 @media (pointer: coarse) {
   .plan .timeline.month { min-width: calc(var(--names) + var(--days) * 2.25rem); }
   .plan .month .blk { min-height: 44px; }
+  /* A week's block is as tall as a month's under a finger (ADR 0242; a one-line block was 34px, audit of 1 January 2027, finding 35). */
+  .plan .week .blk { min-height: 44px; }
 }
 .plan .month .blk.solid:not(.stray) { border-width: 1px 1px 1px 3px; }
 /* The days of one phase, or of one job for a person or a van, join into one bar over the lines between them: square where they meet,
@@ -1452,6 +1455,8 @@ body:has(.foot-dock:not(:empty)) .cancel-job { scroll-margin-bottom: 112px; }
 .quote-screen .group-head .group .fold { all: unset; cursor: pointer; display: inline-flex; align-items: baseline; gap: var(--ds-space-1); min-height: 32px; }
 .quote-screen .group-head .group .fold::after { content: ''; width: .45em; height: .45em; margin-left: var(--ds-space-1); border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: translateY(-.15em) rotate(45deg); transition: transform var(--ds-duration-fast) var(--ds-ease-standard); }
 .quote-screen .group-head .group .fold[aria-expanded='false']::after { transform: rotate(-45deg); }
+/* Under a finger a group's name is a control's height to fold by, where it was 32px (audit of 1 January 2027, finding 35): the line under it is pressed too, so the room is real rather than an unseen area over that line. */
+@media (pointer: coarse) { .quote-screen .group-head .group .fold { min-height: var(--control); } }
 .quote-screen .group-head .group .fold:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .quote-screen .group-head .group .fold small { font-weight: 400; color: var(--muted); text-transform: none; letter-spacing: 0; font-variant-numeric: tabular-nums; }
 .quote-screen .quote-group.folded .group-head { border-bottom: 0; }

@@ -174,7 +174,7 @@ export function CompanyAccountsCard() {
                 </a>
               )}
               {s.state === 'on' && (
-                <button type="button" className="secondary" onClick={() => setAgain((n) => n + 1)}>
+                <button type="button" onClick={() => setAgain((n) => n + 1)}>
                   Read the list again
                 </button>
               )}

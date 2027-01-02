@@ -1,6 +1,7 @@
 import type { Department, View } from '@sh/shared'
 import { useEffect, useRef } from 'react'
 import { Icon } from '../Icon.tsx'
+import { useVeil } from '../veil.ts'
 import { NewProduct } from './StockScreen.tsx'
 
 /**
@@ -30,19 +31,15 @@ export function NewProductSheet({
     const d = ref.current
     if (d && !d.open) d.showModal()
   }, [])
+  const veil = useVeil(ref)
   return (
     <dialog
       className="product-sheet new-product-sheet"
       ref={ref}
       aria-labelledby="new-product-sheet-title"
       onClose={onClose}
-      // A press on the veil (outside the sheet's box) closes it, as the system's sheet() does.
-      onClick={(e) => {
-        if (e.target === ref.current) {
-          const r = ref.current.getBoundingClientRect()
-          if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) ref.current.close()
-        }
-      }}
+      // A press on the veil (outside the sheet's box) closes it, as every sheet's does (veil.ts).
+      {...veil}
     >
       <div className="product-sheet-bar screen-sheet-bar">
         <h2 id="new-product-sheet-title">New product</h2>

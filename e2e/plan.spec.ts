@@ -308,4 +308,7 @@ test('a phone on its side keeps the planner in the page, with no box to scroll u
     const frame = await side.locator('.scroller').evaluate(el => ({ cap: getComputedStyle(el).maxHeight, upDown: getComputedStyle(el).overflowY }))
     expect(frame).toEqual({ cap: 'none', upDown: 'hidden' })
   }
+  // A job's block is a fingertip tall where there's only a thumb (ADR 0381): it was 34px, and it's what opens the job.
+  await ready(side, '#jobs/plan/week/2031-03-05')
+  expect((await side.locator('.plan .week .blk').first().boundingBox())!.height).toBeGreaterThanOrEqual(44)
 })

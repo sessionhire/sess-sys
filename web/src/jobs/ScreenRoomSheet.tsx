@@ -7,6 +7,7 @@ import { lazyPart } from '../lazyPart.tsx'
 import type { LineDraft } from './lineDraft.ts'
 import { sendQuotePicture } from './quotePicture.ts'
 import type { RoomScreen } from './ScreenInRoom.tsx'
+import { useVeil } from '../veil.ts'
 
 /**
  * A quote's LED screens in the venue's 3D plan (ADR 0326), in the design system's sheet over the quote, as the screen builder
@@ -50,6 +51,9 @@ export function ScreenRoomSheet({ q, job, view, lines, line, onClose }: { q: Quo
     return () => removeEventListener('hashchange', away)
   }, [])
   const shut = () => ref.current?.close()
+  // A press on the veil closes it, as the screen builder's sheet beside it does (veil.ts): where the screens were put is
+  // kept for the next time it's opened, so nothing is lost by it.
+  const veil = useVeil(ref)
 
   const venue = job.venue
   const plans = plansOf(view, venue?.id)
@@ -125,7 +129,7 @@ export function ScreenRoomSheet({ q, job, view, lines, line, onClose }: { q: Quo
     )
   }
   return (
-    <dialog className="product-sheet screen-sheet" ref={ref} aria-labelledby={id} onClose={onClose}>
+    <dialog className="product-sheet screen-sheet" ref={ref} aria-labelledby={id} onClose={onClose} {...veil}>
       <div className="product-sheet-bar screen-sheet-bar">
         <h2 id={id}>{screens.length > 1 ? 'The LED screens' : 'The LED screen'} in the venue</h2>
         <button type="button" onClick={shut}>

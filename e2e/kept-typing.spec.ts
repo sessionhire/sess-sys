@@ -60,8 +60,14 @@ test('a job’s details are kept through a reload, Back and the bar, and let go 
   await expect(name).toHaveValue(`Kept ${id} at the Marquee`)
   await expect(left(page)).toBeVisible()
 
-  // Start again puts the boxes back to what is saved, and stays in the form.
-  await page.getByRole('button', { name: 'Start again' }).click()
+  // On a phone the words are a fingertip tall to hit, though the line they're in stays as it was (ADR 0381): a press a little
+  // above or below them still lands on them.
+  const again = (await page.getByRole('button', { name: 'Start again' }).boundingBox())!
+  expect(again.height).toBeLessThan(44)
+  for (const y of [again.y - 8, again.y + again.height + 8])
+    expect(await page.evaluate(([x, y]) => document.elementFromPoint(x!, y!)?.textContent?.trim(), [again.x + again.width / 2, y])).toBe('Start again')
+  // Start again puts the boxes back to what is saved, and stays in the form: pressed by a finger that lands just above the words.
+  await page.touchscreen.tap(again.x + again.width / 2, again.y - 8)
   await expect(name).toHaveValue(`Kept ${id}`)
   await expect(left(page)).toHaveCount(0)
   await page.reload()

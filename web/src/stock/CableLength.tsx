@@ -193,11 +193,8 @@ export function LengthTidyScreen({ view }: { view: View }) {
   const others = all.filter((t) => !t.cable)
   return (
     <div className="app warehouse length-tidy">
-      <Top view={view} title="Stock" up={{ steps: [STOCK], here: LENGTHS.label }} />
+      <Top view={view} title="Stock" up={{ steps: [STOCK], here: LENGTHS.label }} heading={LENGTHS.label} />
       <section className="card">
-        <header className="title">
-          <h1>{LENGTHS.label}</h1>
-        </header>
         <p className="hint">
           A cable's length has its own field, shown after its name everywhere: on lists, pick lists, quotes and labels. These products still have it in their name. Moving it changes how the name is
           stored, not how it reads.

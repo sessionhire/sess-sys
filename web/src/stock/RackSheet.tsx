@@ -1,4 +1,4 @@
-import { acrossFor, RACK_ACROSS_LABELS, RACK_SIDE_LABELS, TAPE_COLOUR_LABELS, TAPE_COLOUR_SWATCHES, unitsAt, type RackView, type SlotView, nameWithLength, shownName } from '@sh/shared'
+import { fullDate, irishToday, acrossFor, RACK_ACROSS_LABELS, RACK_SIDE_LABELS, TAPE_COLOUR_LABELS, TAPE_COLOUR_SWATCHES, unitsAt, type RackView, type SlotView, nameWithLength, shownName } from '@sh/shared'
 import { type CSSProperties } from 'react'
 import { usePrintSheet } from '../printing.ts'
 import { createPortal } from 'react-dom'
@@ -15,7 +15,7 @@ import { caseLabel, Elevation, LayoutTotals, sizeLabel } from './Racks.tsx'
  * colours and photos print as they show, being what crew match against.
  */
 
-const today = () => new Date().toLocaleDateString('en-IE', { day: 'numeric', month: 'long', year: 'numeric' })
+const today = () => fullDate(irishToday())
 
 /** Where a thing sits, in words: "U3–4 front, left". */
 const placeOf = (s: SlotView) =>

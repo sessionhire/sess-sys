@@ -92,11 +92,8 @@ export function TidyScreen({ view }: { view: View }) {
   const nothing = tidyCount(t) === 0 && t.words.length === 0 && phones.fixes.length === 0 && phones.unread === 0
   return (
     <div className="app crew jobs import tidy">
-      <Top view={view} up={{ steps: [JOBS], here: TIDY.label }} />
+      <Top view={view} up={{ steps: [JOBS], here: TIDY.label }} heading="Tidy up what came in" />
       <section className="card intro">
-        <header className="title">
-          <h1>Tidy up what came in</h1>
-        </header>
         <p className="hint">
           What the calendars couldn't say, found in the jobs and people already in the app. Nothing changes until you choose, and each change is in the history like any
           other.

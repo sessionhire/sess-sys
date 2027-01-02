@@ -547,11 +547,8 @@ function Counting({ view, d }: { view: View; d: CountDraft }) {
 
   return (
     <div className="app warehouse counting">
-      <Top view={view} title="Stock" up={{ steps: [STOCK, { href: d.placeId ? `#stock/place/${d.placeId}` : `#stock/item/${d.caseId}`, label: name }], here: 'Counting' }} />
+      <Top view={view} title="Stock" up={{ steps: [STOCK, { href: d.placeId ? `#stock/place/${d.placeId}` : `#stock/item/${d.caseId}`, label: name }], here: 'Counting' }} heading={`Counting ${name}`} />
       <section className="card" aria-label="Scanning">
-        <header className="title">
-          <h1>Counting {name}</h1>
-        </header>
         <p className="hint">
           Started {time(d.startedAt)}. Kept on this phone until you finish, with or without signal.
           {!kept && ' This phone isn’t keeping it: its storage is full or blocked, so a reload would lose it.'}

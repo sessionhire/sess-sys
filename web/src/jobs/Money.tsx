@@ -1035,9 +1035,8 @@ export function PricesScreen({ view }: { view: View }) {
   const priced = view.warehouse.models.filter((x) => m.productPrice(x.id) !== undefined).length
   return (
     <div className="app crew jobs money prices">
-      <Top view={view} up={{ steps: [JOBS, MONEY], here: 'Price list' }} />
+      <Top view={view} up={{ steps: [JOBS, MONEY], here: 'Price list' }} heading="Price list" />
       <section className="card">
-        <h1>Price list</h1>
         <p className="hint">
           Prices before VAT, which a new quote is built from. Changing one here changes no quote already made: open a quote's draft to change its lines.
         </p>

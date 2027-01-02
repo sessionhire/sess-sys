@@ -122,7 +122,10 @@ export function useAnswerActions({ o, call, run, onDone, onPress }: AnswerProps)
           className="answer"
           question={`${o.status === 'countered' ? `Agree ${euro(o.counterRateCents)} a day for ${who}` : `Confirm ${who}`}? ${parts.join(' ')}`}
           yes={o.status === 'countered' ? `Agree ${euro(o.counterRateCents)}` : asked.length ? `Confirm ${daysLabel(o.days)}` : noRate ? `Confirm with no rate` : `Confirm ${first}`}
-          loss
+          // The bad tone only when the yes takes something from somebody else: a rate they asked for, or an offer still
+          // waiting, closed as the call fills. Booking someone with nobody else put out is good news, and drawn as it
+          // (ADR 0239, 0381).
+          loss={closing.length > 0 || waiting.length > 0}
           no="Not yet"
           onYes={confirm}
           onNo={() => setAsking(undefined)}

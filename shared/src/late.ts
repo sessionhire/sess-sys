@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { dayLabel } from './crew.ts'
+import { irishClock } from './dates.ts'
 import { day, irishToday } from './day.ts'
 import { text } from './plain.ts'
 
@@ -103,9 +104,6 @@ export function lateDayWord(d: string, today: string): string {
 
 const daysAfter = (d: string, n: number) => new Date(Date.parse(`${d}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10)
 const nextDay = (d: string) => daysAfter(d, 1)
-
-/** The time in Ireland as 18:05. */
-export const irishClock = (now = new Date()) => now.toLocaleTimeString('en-GB', { timeZone: 'Europe/Dublin', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
 
 /**
  * Of the days someone holds, the ones they can say they're running late

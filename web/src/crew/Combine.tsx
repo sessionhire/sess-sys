@@ -66,7 +66,7 @@ export function CombineButton({ into, from, onDone }: { into: PersonView | undef
     <>
       <Refusal error={error} />
       {asking && into && one ? (
-        <Confirm question={same ? `Combine ${plural(from.length + 1, 'person', 'people')} called ${into.name} into one?` : `Make ${listed} part of ${into.name}, as one person?`} yes="Combine them" no="Not now" onYes={combine} onNo={() => setAsking(false)}>
+        <Confirm question={same ? `Combine ${plural(from.length + 1, 'person', 'people')} called ${into.name} into one?` : `Make ${listed} part of ${into.name}, as one person?`} yes="Combine them" no="Not now" loss onYes={combine} onNo={() => setAsking(false)}>
           <p>
             Their bookings, offers, timesheets, hours on site, days off, leave, documents, tasks and history become {one.name}'s, and {one.name} is found by{' '}
             {emailsOf(one).length ? emailsOf(one).join(', ') : 'no email yet'} when bringing in a calendar or signing in.

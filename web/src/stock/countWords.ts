@@ -1,4 +1,4 @@
-import { shownName } from '@sh/shared'
+import { irishClock, shownName } from '@sh/shared'
 import type { AssetView, View, WarehouseView, Where } from '@sh/shared'
 import { atLabel, numberLabel } from './common.tsx'
 
@@ -23,7 +23,7 @@ export const isHere = (a: AssetView, x: Where) => (x.placeId ? a.placeId === x.p
 /** An item's open missing report: the oldest, standing for any others (audit, 20 October 2026, finding 45). */
 export const openMissing = (view: View, id: string) => view.faults.ofAsset(id).find((f) => f.open && f.kind === 'missing' && !f.merged)
 /** "10:05", in Irish time. */
-export const time = (iso: string) => new Date(iso).toLocaleTimeString('en-IE', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Dublin' })
+export const time = (iso: string) => irishClock(iso)
 
 /** What's become of an item since, for a fix that's no longer to do; undefined while it is. */
 export function since(view: View, a: AssetView | undefined, missingIsDone: boolean): string | undefined {

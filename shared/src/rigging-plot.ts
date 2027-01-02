@@ -2,7 +2,7 @@ import type { Attachment } from './attachments.ts'
 import { dayLabel } from './crew-days.ts'
 import { irishToday } from './day.ts'
 import { fileTypeOf, NO_FILE, WEB_FILE, type FileType } from './documents.ts'
-import { irishClock } from './late.ts'
+import { irishClock } from './dates.ts'
 
 /**
  * A job's rigging plot (ADR 0342): the PDF the array was designed on, d&b's own ArrayCalc file, or both. The app keeps the

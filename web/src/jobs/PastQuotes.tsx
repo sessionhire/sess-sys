@@ -1,4 +1,6 @@
 import {
+  dateLabel,
+  irishDay,
   irishToday,
   matchOpportunities,
   MAX_LINES,
@@ -53,7 +55,7 @@ import { SearchField } from '../SearchField.tsx'
 
 const PAST: Step = { href: '#jobs/money/current-rms', label: 'Past quotes', up: 'All past quotes' }
 
-const dayOf = (at: string | null) => (at ? new Date(at).toLocaleDateString('en-IE', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Europe/Dublin' }) : '')
+const dayOf = (at: string | null) => (at ? dateLabel(irishDay(at)) : '')
 const span = (o: Pick<RmsOpportunity, 'startsAt' | 'endsAt'>) => {
   const a = dayOf(o.startsAt)
   const b = dayOf(o.endsAt)
@@ -88,9 +90,8 @@ export function PastQuotesScreen({ view }: { view: View }) {
   if (!can) return <NotYours view={view} here="Past quotes" />
   return (
     <div className="app crew jobs money past-quotes">
-      <Top view={view} up={{ steps: [JOBS, MONEY], here: 'Past quotes' }} />
+      <Top view={view} up={{ steps: [JOBS, MONEY], here: 'Past quotes' }} heading="Past quotes from Current RMS" />
       <section className="card">
-        <h1>Past quotes from Current RMS</h1>
         <p className="hint">
           Every opportunity read from Current RMS, as it was there: quotes, orders, lost and dead ones. Read only. To read them again, go to{' '}
           <a href="#admin/connections">Admin › Connections</a>.
@@ -140,13 +141,13 @@ export function PastQuotesScreen({ view }: { view: View }) {
             </ul>
             {loaded.data.total > 50 && (
               <div className="row">
-                <button type="button" className="secondary" disabled={page === 1} onClick={() => setPage(page - 1)}>
+                <button type="button" disabled={page === 1} onClick={() => setPage(page - 1)}>
                   Newer
                 </button>
                 <span className="hint">
                   Page {page} of {Math.ceil(loaded.data.total / 50)}
                 </span>
-                <button type="button" className="secondary" disabled={page * 50 >= loaded.data.total} onClick={() => setPage(page + 1)}>
+                <button type="button" disabled={page * 50 >= loaded.data.total} onClick={() => setPage(page + 1)}>
                   Older
                 </button>
               </div>
@@ -767,9 +768,8 @@ export function MatchScreen({ view }: { view: View }) {
 
   return (
     <div className="app crew jobs money past-quotes rms-match">
-      <Top view={view} up={{ steps: [JOBS, MONEY, PAST], here: 'Match to jobs' }} />
+      <Top view={view} up={{ steps: [JOBS, MONEY, PAST], here: 'Match to jobs' }} heading="Match past quotes to our jobs" />
       <section className="card">
-        <h1>Match past quotes to our jobs</h1>
         <p className="hint">
           Each past quote from Current RMS beside the job of ours it looks like, from its days, its client and its name. Link the ones that are right, and the job's
           quote shows what was quoted and charged before. Nothing changes in Current RMS or on the job.
@@ -890,7 +890,7 @@ function MatchRow({ r, jobs, busy, onLink }: { r: RmsMatchRow; jobs: RmsMatches[
                 )
               })}
             </select>
-            <button type="button" className="secondary" disabled={busy || !pick} onClick={() => void onLink([{ opportunityId: o.id, projectId: pick }], `Linked ${name}.`)}>
+            <button type="button" disabled={busy || !pick} onClick={() => void onLink([{ opportunityId: o.id, projectId: pick }], `Linked ${name}.`)}>
               Link
             </button>
             {r.suggested.sure && pick === r.suggested.projectId && <span className="hint">Sure</span>}

@@ -50,6 +50,8 @@ test('the office lets freelancers sign in, and signs one out everywhere', async 
   await page.goto(`/#crew/person/${id}/details`)
   const signedIn = page.getByRole('region', { name: 'Signed in to their page' })
   await expect(signedIn).toContainText('Safari on iPhone')
+  // It signs them out of every phone they use: drawn as a loss before it's pressed, as its yes is (ADR 0239, 0381).
+  await expect(signedIn.getByRole('button', { name: 'Sign out everywhere' })).toHaveClass(/\bdanger\b/)
   await signedIn.getByRole('button', { name: 'Sign out everywhere' }).click()
   await signedIn.getByRole('button', { name: 'Sign out everywhere' }).click()
   await expect(signedIn).toContainText('Not signed in anywhere')

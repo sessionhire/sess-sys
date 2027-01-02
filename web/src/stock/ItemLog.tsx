@@ -1,4 +1,4 @@
-import { deviceItemLog, itemLogWords, joinItemLog, type AssetView, type ItemLogEntry, type ItemLogPage, type View } from '@sh/shared'
+import { stampLabel, deviceItemLog, itemLogWords, joinItemLog, type AssetView, type ItemLogEntry, type ItemLogPage, type View } from '@sh/shared'
 import { useEffect, useMemo, useState } from 'react'
 import { Empty } from '../Empty.tsx'
 import { ShowAll } from '../Fold.tsx'
@@ -15,8 +15,7 @@ import { Heading } from '../Icon.tsx'
  */
 
 /** "2 Oct 2026, 14:05", in Irish time. */
-const logWhen = (iso: string) =>
-  new Date(iso).toLocaleString('en-IE', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Dublin' })
+const logWhen = (iso: string) => stampLabel(iso)
 
 const NO_SIGNAL = 'With no signal, this shows the scans, faults and tests on this phone. Who did each, and when it was added, moved or relabelled, come with signal.'
 

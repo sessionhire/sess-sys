@@ -163,11 +163,8 @@ export function NotesKitScreen({ view, jobId }: { view: View; jobId: string }) {
 
   return (
     <div className="app crew jobs notes-kit">
-      <Top view={view} up={up} />
+      <Top view={view} up={up} heading="Kit from the notes" />
       <section className="card">
-        <header className="title">
-          <h1>Kit from the notes</h1>
-        </header>
         <p className="hint">
           The lines of {job.name}'s notes that look like kit, each matched to the stock list. Nothing goes on the job until you add it, what's on it already isn't added again,
           and the notes stay as written.
@@ -402,11 +399,8 @@ export function NotesKitListScreen({ view }: { view: View }) {
 
   return (
     <div className="app crew jobs notes-kit">
-      <Top view={view} up={{ steps: [JOBS], here: NOTES_KIT.label }} />
+      <Top view={view} up={{ steps: [JOBS], here: NOTES_KIT.label }} heading="Kit in the notes" />
       <section className="card">
-        <header className="title">
-          <h1>Kit in the notes</h1>
-        </header>
         <p className="hint">
           Jobs brought in from Google Calendar keep each event's description in their notes. Where it lists kit, it can go on the job as kit lines. The notes stay as written.
         </p>
