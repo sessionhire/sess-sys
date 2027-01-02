@@ -120,12 +120,20 @@ export interface JobMoney {
   /** Freelancers booked on it whose timesheets aren't approved yet, at their booked days and rate. */
   toCome: number
   /**
-   * What we agreed to pay suppliers for kit hired in for it (ADR 0254; audit of 22 December 2026, finding 14): every priced
-   * line of its orders that aren't cancelled. A job that lost money on hiring in showed a good margin without it.
+   * What kit hired in for it costs (ADR 0254; audit of 22 December 2026, finding 14): every priced line of its orders to
+   * suppliers that aren't cancelled, and, for kit with no price agreed yet, what the quote says it costs us (ADR 0370).
+   * A job that lost money on hiring in showed a good margin without it.
    */
   hires: number
-  /** Lines on those orders with no price agreed yet, which the margin can't count. */
+  /**
+   * Of `hires`, what isn't agreed with a supplier yet (ADR 0370): the quote's own "Costs us" for kit hired in that has no
+   * order, or an order with no price. It stands in until a supplier's price replaces it, and is said as from the quote.
+   */
+  hiresAtQuoteCost: number
+  /** Lines on those orders with no price agreed yet and no cost on the quote, which the margin can't count. */
   hiresUnpriced: number
+  /** Products hired in on the job's kit with no order to a supplier and no cost on the quote, which the margin can't count either (ADR 0370). */
+  hiresUnordered: number
   /** What's left of the quote once freelancers and suppliers are paid: quoted less costs, those to come and hires. Null with no quote. */
   margin: number | null
   /**
@@ -634,16 +642,18 @@ export function moneyView(
 
   // What each job's orders to suppliers come to (ADR 0254), from the prices this device was sent and the changes still
   // waiting to go: an order that stands, a line still on it. So an order made a moment ago is in the margin at once.
-  const hired = new Map<string, { cents: number; unpriced: number }>()
+  const hired = new Map<string, { cents: number; priced: Set<string>; unpriced: string[] }>()
   const standing = ordersOf(entities, outbox, cursor, true)
   for (const o of standing.orders.values()) {
     if (!o.projectId || o.status === 'cancelled') continue
-    const h = hired.get(o.projectId) ?? { cents: 0, unpriced: 0 }
+    const h = hired.get(o.projectId) ?? { cents: 0, priced: new Set<string>(), unpriced: [] }
     const prices = new Map((standing.costs.get(o.id)?.lines ?? []).map((l) => [l.modelId, l.cents]))
     for (const l of o.lines) {
       const cents = prices.get(l.modelId)
-      if (typeof cents === 'number') h.cents += cents
-      else h.unpriced++
+      if (typeof cents === 'number') {
+        h.cents += cents
+        h.priced.add(l.modelId)
+      } else h.unpriced.push(l.modelId)
     }
     hired.set(o.projectId, h)
   }
@@ -663,15 +673,42 @@ export function moneyView(
           toCome += (row?.timesheet ? row.total : timesheetTotal({ days: o.days, dayRateCents: o.dayRateCents, extras: [] })).total
       }
     }
-    const hires = hired.get(job.id)?.cents ?? 0
-    const hiresUnpriced = hired.get(job.id)?.unpriced ?? 0
+    // Kit hired in with no price agreed yet (ADR 0370): the quote's own "Costs us" for it stands in, once a product, until
+    // a supplier's price replaces it. Where the quote says no cost either, it is counted, so the margin never reads as if
+    // the hire were free. A job that isn't going ahead owes only what was agreed.
+    const ordered = hired.get(job.id)
+    const quoteCost = new Map<string, number>()
+    for (const l of current?.lines ?? []) {
+      if (l.kind === 'kit' && l.modelId && l.subhireQty && l.costCents !== undefined) quoteCost.set(l.modelId, (quoteCost.get(l.modelId) ?? 0) + l.costCents)
+    }
+    let hiresAtQuoteCost = 0
+    let hiresUnpriced = 0
+    let hiresUnordered = 0
+    const goingAhead = !STOPPED.includes(job.status)
+    const counted = new Set(ordered?.priced)
+    for (const modelId of ordered?.unpriced ?? []) {
+      const cents = !goingAhead || ordered!.priced.has(modelId) ? undefined : quoteCost.get(modelId)
+      if (cents === undefined) hiresUnpriced++
+      else if (!counted.has(modelId)) hiresAtQuoteCost += cents
+      counted.add(modelId)
+    }
+    if (goingAhead) {
+      for (const l of kit.byJob.get(job.id) ?? []) {
+        if (l.subhireQty <= 0 || counted.has(l.modelId)) continue
+        counted.add(l.modelId)
+        const cents = quoteCost.get(l.modelId)
+        if (cents === undefined) hiresUnordered++
+        else hiresAtQuoteCost += cents
+      }
+    }
+    const hires = (ordered?.cents ?? 0) + hiresAtQuoteCost
     if (!current && !costs && !toCome && !hires && !byJob.has(job.id)) continue
     // A stopped job's quote counts nowhere until it's invoiced, here as in the months and who owes (finding 30), and nor does
     // one there's nothing to charge for (ADR 0306).
     const setAside = !current || current.invoicedOn ? undefined : STOPPED.includes(job.status) ? 'stopped' : billings.get(job.id)?.how === 'nothing' ? 'nothing' : undefined
     const counts = !!current && current.status !== 'declined' && !setAside
     const quoted = counts ? current.totals.net : 0
-    jobMoney.set(job.id, { job, current, quoted, costs, toCome, hires, hiresUnpriced, margin: counts ? quoted - costs - toCome - hires : null, setAside })
+    jobMoney.set(job.id, { job, current, quoted, costs, toCome, hires, hiresAtQuoteCost, hiresUnpriced, hiresUnordered, margin: counts ? quoted - costs - toCome - hires : null, setAside })
   }
   const jobList = [...jobMoney.values()].sort((a, b) => (a.job.span?.start ?? '9999').localeCompare(b.job.span?.start ?? '9999') || a.job.name.localeCompare(b.job.name))
 

@@ -1,6 +1,6 @@
 # ADR 0283: Buy or hire
 
-- **Status:** accepted
+- **Status:** accepted; a job's hire with no order is counted as a hire with no price agreed, by [ADR 0370](0370-kit-hired-in-is-never-counted-as-costing-nothing.md)
 - **Date:** 12 December 2026
 - **Asked for by:** Colly, idea B4 of the gap analysis of 6 December 2026 ("Go with 1 then 2": the shortage forecast,
   then the buy or sub-hire adviser; "Continue on with the others straight away after").

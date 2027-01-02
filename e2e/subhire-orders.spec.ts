@@ -132,3 +132,99 @@ test('an order is made from the kit, priced, sent, downloaded, and put right whe
   await deskCard.getByRole('form').scrollIntoViewIfNeeded()
   await desk.screenshot(shot('subhire-desk'))
 })
+
+test("kit hired in comes off the margin at the quote's own cost until a supplier's price is agreed (ADR 0370)", async ({ browser, request }) => {
+  const id = Date.now().toString(36)
+  const day = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10)
+  const model = (key: string, name: string) =>
+    [
+      'model.create',
+      { id: `${key}-${id}`, name, department: 'lighting', category: 'Moving heads', tracking: 'bulk', isCase: false, valueCents: null, notes: '' },
+    ] as [string, Record<string, unknown>]
+  const line = (key: string, what: string, more: Record<string, unknown>) => ({
+    id: `l-${key}-${id}`,
+    kind: 'kit',
+    what,
+    ref: null,
+    group: 'Lighting',
+    modelId: `${key}-${id}`,
+    qty: 2,
+    days: 1,
+    unitCents: 50_000,
+    vat: '23',
+    subhireQty: 2,
+    ...more,
+  })
+  await push(request, `m-${id}`, [
+    model('wash', `Robe Tetra ${id}`),
+    model('strobe', `Atomic 3000 ${id}`),
+    ['project.create', { id: `gig-${id}`, name: `Ardent ${id}`, clientId: null, venueId: null, status: 'confirmed', notes: '', prepDays: 0, returnDays: 0 }],
+    ['phase.add', { id: `gig-show-${id}`, projectId: `gig-${id}`, name: 'Show', start: day(9), end: day(9), venueId: null, notes: '' }],
+    [
+      'kit.add',
+      { id: `gig-wash-${id}`, projectId: `gig-${id}`, phaseId: null, modelId: `wash-${id}`, qty: 2, subhireQty: 2, supplier: `Lightco ${id}`, notes: '' },
+    ],
+    ['kit.add', { id: `gig-strobe-${id}`, projectId: `gig-${id}`, phaseId: null, modelId: `strobe-${id}`, qty: 2, subhireQty: 2, supplier: '', notes: '' }],
+    // The quote says what the washes cost us to hire in; nobody has said what the strobes do.
+    [
+      'quote.save',
+      {
+        id: `gq-${id}`,
+        projectId: `gig-${id}`,
+        lines: [line('wash', `Robe Tetra ${id}`, { costCents: 60_000 }), line('strobe', `Atomic 3000 ${id}`, {})],
+        discountPct: 0,
+        notes: '',
+      },
+    ],
+    ['quote.sent', { id: `gq-${id}`, on: day(-1) }],
+  ])
+
+  const page = await (await browser.newContext({ viewport: phoneSize })).newPage()
+  const cell = async () => {
+    await page.goto('/#jobs/money/margins')
+    const card = page.getByRole('region', { name: 'Margin by job' })
+    await expect(card).toBeVisible()
+    await expect(page.locator('.conn')).toHaveText('Up to date')
+    const all = card.getByRole('button', { name: /^Show all/ })
+    if (await all.count()) await all.click()
+    return card.getByRole('row', { name: new RegExp(`Ardent ${id}`) })
+  }
+
+  // No order yet: the quote's own cost stands in, said as such, and the product with no cost is counted.
+  let row = await cell()
+  const hire = row.locator('td[data-label="Sub-hire"]')
+  await expect(hire).toContainText('€600.00')
+  await expect(hire).toContainText('from the quote, no price agreed yet')
+  await expect(hire).toContainText('+ 1 product hired in with no order or cost')
+  await expect(row.locator('td[data-label="What\'s left"]')).toHaveText('€1,400.00')
+
+  // The quote says the same, in words.
+  await page.goto(`/#jobs/gig-${id}/quote`)
+  const left = page.locator('.margin-line')
+  await expect(left).toContainText(
+    "Left after freelancers and sub-hire so far: €1,400.00 (€600.00 of kit hired in at this quote's own cost, with no price agreed yet)",
+  )
+  await expect(left).toContainText("1 product hired in with no order or cost yet, so it isn't taken off.")
+
+  // A supplier's price is agreed for the washes: it takes the place of the quote's, and the words go.
+  await push(request, `o-${id}`, [
+    [
+      'subhireOrder.create',
+      {
+        id: `gpo-${id}`,
+        projectId: `gig-${id}`,
+        supplier: `Lightco ${id}`,
+        delivery: 'deliver',
+        inDay: day(8),
+        backDay: day(10),
+        lines: [{ modelId: `wash-${id}`, qty: 2, cents: 64_000 }],
+        notes: '',
+      },
+    ],
+  ])
+  row = await cell()
+  await expect(row.locator('td[data-label="Sub-hire"]')).toContainText('€640.00')
+  await expect(row.locator('td[data-label="Sub-hire"]')).not.toContainText('from the quote')
+  await expect(row.locator('td[data-label="Sub-hire"]')).toContainText('+ 1 product hired in with no order or cost')
+  await expect(row.locator('td[data-label="What\'s left"]')).toHaveText('€1,360.00')
+})

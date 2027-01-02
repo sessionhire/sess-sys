@@ -51,6 +51,10 @@ export function BuyOrHireScreen({ view }: { view: View }) {
   )
 }
 
+/** "4 hires have no price agreed yet": orders not priced, and kit hired in on a job with no order to a supplier (ADR 0370). */
+const noPrice = (n: number) => `${plural(n, 'hire')} ${n === 1 ? 'has' : 'have'} no price agreed yet`
+const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
+
 function BuyOrHireCard({ view }: { view: View }) {
   const today = useToday()
   const asked = useAsked<HiredInSums>(true, 'hired-in', () => getJson('/api/hired-in'))
@@ -190,10 +194,15 @@ function BuyOrHireItem({ r, view }: { r: BuyOrHireRow; view: View }) {
       {a.basis && (
         <p>
           {a.basis === 'paid'
-            ? `${wholeEuros(a.yearCents)} paid to suppliers for it in the last 12 months${y && y.unpriced ? `, and ${plural(y.unpriced, 'order')} not priced yet` : ''}.`
+            ? `${wholeEuros(a.yearCents)} paid to suppliers for it in the last 12 months${y && y.unpriced ? `, and ${noPrice(y.unpriced)}` : ''}.`
             : a.basis === 'both'
-              ? `${wholeEuros(a.paidCents)} paid to suppliers for it in the last 12 months, and ${wholeEuros(a.yearCents - a.paidCents)} charged to clients for the hires with no price agreed: what we paid for those was less${y && y.unpriced ? `. ${plural(y.unpriced, 'order')} not priced yet` : ''}.`
+              ? `${wholeEuros(a.paidCents)} paid to suppliers for it in the last 12 months, and ${wholeEuros(a.yearCents - a.paidCents)} charged to clients for the hires with no price agreed: what we paid for those was less${y && y.unpriced ? `. ${capital(noPrice(y.unpriced))}` : ''}.`
               : `${wholeEuros(a.yearCents)} charged to clients for it hired in, in the last 12 months: what we paid was less.`}
+        </p>
+      )}
+      {!a.basis && y && y.unpriced > 0 && (
+        <p>
+          {capital(noPrice(y.unpriced))}, and no quote charged for {y.unpriced === 1 ? 'it' : 'them'}, so what hiring it in cost isn't known.
         </p>
       )}
       {r.short > 0 && (

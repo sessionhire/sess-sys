@@ -65,6 +65,25 @@ describe('the advice', () => {
     expect(buyOrHire(year({ jobs: 3, peak: 1, paidCents: 100_000, restCents: 100_000 }), { valueCents: 100_000 })).toMatchObject({ advice: 'weigh', basis: 'both', months: 6 })
   })
 
+  it("counts a job's hire with no order as not priced, at what its quote charged for it (ADR 0370)", () => {
+    // Four jobs here hired four in with no order to a supplier; a fifth has an order at an agreed €50.
+    const here = (charged: number) => [1, 2, 3, 4].map((n) => ({ modelId: 'm', job: `job-${n}`, on: `2026-0${n + 1}-01`, qty: 4, paidCents: null, chargedCents: charged }))
+    const fifth = [
+      { modelId: 'm', job: 'job-5', on: '2026-11-01', qty: 4, paidCents: null, chargedCents: 40_000 },
+      { modelId: 'm', job: 'job-5', on: '2026-11-01', qty: 4, paidCents: 5_000 },
+    ]
+    // Their quotes charged €400 each for it: that is the most those four can have cost, beside the €50 we know we paid.
+    const quoted = hiredInSums([...here(40_000), ...fifth], TODAY).products[0]!
+    expect(quoted.year).toEqual({ jobs: 5, units: 20, peak: 4, chargedCents: 200_000, paidCents: 5_000, restCents: 160_000, unpriced: 4 })
+    expect(buyOrHire(quoted, { valueCents: 50_000 })).toMatchObject({ advice: 'weigh', yearCents: 165_000, paidCents: 5_000, basis: 'both' })
+    // With nothing charged for them on a quote, the cost stays what we paid, and the four are still said to have no price.
+    const bare = hiredInSums([...here(0), ...fifth], TODAY).products[0]!
+    expect(bare.year).toMatchObject({ jobs: 5, paidCents: 5_000, restCents: 0, unpriced: 4 })
+    expect(buyOrHire(bare, { valueCents: 50_000 })).toMatchObject({ yearCents: 5_000, basis: 'paid' })
+    // An order's price for the same job takes the place of "not priced".
+    expect(hiredInSums(fifth, TODAY).products[0]!.year).toMatchObject({ jobs: 1, paidCents: 5_000, restCents: 0, unpriced: 0 })
+  })
+
   it('counts what is short ahead in how many to buy', () => {
     expect(buyOrHire(undefined, { valueCents: 10_000, short: 3 })).toMatchObject({ buy: 3, buyCents: 30_000, months: undefined, advice: 'hire' })
   })

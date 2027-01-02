@@ -207,6 +207,34 @@ export function quoteHires(q: { projectId: string; lines: readonly EarningLine[]
   return { hires, unplacedCents: Math.round(unplaced) }
 }
 
+/**
+ * What a quote accepted here charged for the part of each product it hired in (ADR 0370): each kit line's share of the
+ * quote's total, by how many of it were hired in, a package shared among the kit under it as above. It is the most
+ * hiring them in can have cost, for Buy or hire to count while no price is agreed with a supplier.
+ */
+export function quoteHiredIn(q: { lines: readonly EarningLine[]; discountPct: number; agreedCents?: number | null }): Map<string, number> {
+  const totals = quoteTotals(q)
+  const share = totals.subtotal > 0 ? totals.net / totals.subtotal : 1
+  const hired = (l: EarningLine) => (l.qty > 0 ? Math.min(l.qty, l.subhireQty ?? 0) / l.qty : 0)
+  const out = new Map<string, number>()
+  const add = (modelId: string, cents: number) => {
+    if (cents > 0) out.set(modelId, (out.get(modelId) ?? 0) + cents)
+  }
+  for (const l of q.lines) {
+    if (l.kind !== 'kit' || l.words) continue
+    const cents = lineCents(l) * share
+    if (l.modelId) {
+      add(l.modelId, cents * hired(l))
+      continue
+    }
+    if (cents <= 0) continue
+    const kit = l.packageId ? linesUnder(q.lines, l.id).filter((x) => x.kind === 'kit' && x.modelId && x.qty > 0) : []
+    const pieces = kit.reduce((n, x) => n + x.qty, 0)
+    if (pieces) for (const x of kit) add(x.modelId!, (cents * x.qty * hired(x)) / pieces)
+  }
+  return out
+}
+
 /** "€12,340": to the euro, as a sum over years is read. */
 export const wholeEuros = (cents: number) => `€${Math.round(cents / 100).toLocaleString('en-IE')}`
 

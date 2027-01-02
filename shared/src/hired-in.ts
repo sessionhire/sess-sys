@@ -6,8 +6,9 @@ import type { ListFilter, ListSort } from './lists.ts'
  * and how much, set beside what buying enough of our own would cost, with a plain piece of advice. Worked out from
  * what we hired in: Current RMS's orders back to 2021 (the lines it marks as sub-rent, with what the client was
  * charged for them) and, here, the jobs' kit hired in and the orders to suppliers with what we agreed to pay
- * (ADR 0254). What we paid is only known from the app's own orders; before them, what the client was charged for the
- * hired-in kit is the most it can have cost us, and is said as that.
+ * (ADR 0254). What we paid is only known from the app's own orders; before them, and for a job here with no price
+ * agreed yet (ADR 0370), what the client was charged for the hired-in kit is the most it can have cost us, and is said
+ * as that.
  */
 
 /** One product hired in for one job, or on one sub-hire over several shows. */
@@ -20,7 +21,7 @@ export interface HiredInHire {
   qty: number
   /** What the client was charged for it hired in, before VAT, where known. */
   chargedCents?: number
-  /** What we agreed to pay the supplier for it; null for an order not priced yet. */
+  /** What we agreed to pay the supplier for it; null while no price is agreed: an order not priced yet, or kit hired in on a job with no order (ADR 0370). */
   paidCents?: number | null
 }
 
@@ -43,7 +44,7 @@ export interface HiredInProduct {
      * most those can have cost us, counted beside what we paid for the rest. Left out by a sum from before it.
      */
     restCents?: number
-    /** Hires in the year with no agreed price yet. */
+    /** Hires in the year with no agreed price yet: an order not priced, or a job's kit hired in with no order at all (ADR 0370). */
     unpriced: number
   }
 }

@@ -1,6 +1,6 @@
 # ADR 0348: No money missed between the quote, the kit and the margin
 
-- **Status:** accepted
+- **Status:** accepted; points 5 and 6 now also count kit hired in with no price agreed, by [ADR 0370](0370-kit-hired-in-is-never-counted-as-costing-nothing.md)
 - **Date:** 31 December 2026
 - **Asked for by:** Colly, 30 December 2026: "work through all the audit findings", of the audit of 22 December 2026. These are its findings 9 to 14.
 - **Builds on:** [ADR 0126](0126-the-quote-is-the-job-s-plan.md) (the quote is the job's plan), [ADR 0254](0254-orders-to-suppliers.md) (orders to suppliers),
