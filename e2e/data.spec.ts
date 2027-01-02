@@ -46,7 +46,12 @@ test('puts in made-up data, then starts fresh on every phone', async ({ browser,
 
   // Deleting everything takes the words typed.
   await office.goto('/#admin/data')
-  await expect(card.getByText('Backups are off, so it can\'t be undone. Download everything first, above, to keep a copy.')).toBeVisible()
+  // With no backup to put it back from, the card says what the download holds and what goes at once (ADR 0367).
+  await expect(
+    card.getByText(
+      "Backups are off, so it can't be undone. Download everything first, above, to keep a copy of the details. Documents, plans and photos aren't in that download, and are deleted straight away.",
+    ),
+  ).toBeVisible()
   const remove = card.getByRole('button', { name: 'Delete everything' })
   await card.getByLabel('Type “delete everything” to confirm').fill('delete')
   await expect(remove).toBeDisabled()
