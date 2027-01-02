@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { freeForRole, type CallView, type CrewView } from '../src/sync/crew-view.ts'
-import { gradeNeededOf, gradeNeededWords, nearRole, roleFit, gradedCount, gradeFromLevel, gradeLabel, gradeOf, gradesAfter, gradesCombined, NOT_GRADED, skillKey, skillTallies, withGrade, withSkill } from '../src/grades.ts'
+import { gradeNeededOf, gradeNeededWords, nearRole, nearRoleBy, roleFit, gradedCount, gradeFromLevel, gradeLabel, gradeOf, gradesAfter, gradesCombined, NOT_GRADED, skillKey, skillTallies, withGrade, withSkill } from '../src/grades.ts'
 import { vettingLine } from '../src/crew-departments.ts'
 
 describe('grades on skills (ADR 0234)', () => {
@@ -167,5 +167,18 @@ describe('near a role', () => {
     expect(nearRole(p(['audio']), 'FOH engineer', 'Audio')).toBe('has audio')
     expect(nearRole(p(['Rigging'], 'LX'), 'FOH engineer', 'Audio')).toBeNull()
     expect(nearRole(p(['Audio']), '  ')).toBeNull()
+  })
+
+  it("says how near, so the nearest are listed first (audit of 1 January 2027)", () => {
+    const p = (skills: string[], department: string | null = null) => ({ skills, department })
+    // For "Audio tech No.2", "Audio tech" shares two of its words and plain "Audio" one: of someone's skills, the nearest is the one said.
+    expect(nearRoleBy(p(['Audio']), 'Audio tech No.2')).toEqual({ why: 'has Audio', shares: 1 })
+    expect(nearRoleBy(p(['Audio tech']), 'Audio tech No.2')).toEqual({ why: 'has Audio tech', shares: 2 })
+    expect(nearRoleBy(p(['Audio', 'Rigging', 'Audio tech']), 'Audio tech No.2')).toEqual({ why: 'has Audio tech', shares: 2 })
+    // The role inside a longer skill shares all of the role's words.
+    expect(nearRoleBy(p(['LX op']), 'lx')).toEqual({ why: 'has LX op', shares: 1 })
+    // The department alone shares none, so it comes after any skill that does.
+    expect(nearRoleBy(p(['Rigging'], 'Audio'), 'FOH engineer', 'audio')).toEqual({ why: 'in audio', shares: 0 })
+    expect(nearRoleBy(p(['Rigging']), 'Audio tech')).toBeNull()
   })
 })

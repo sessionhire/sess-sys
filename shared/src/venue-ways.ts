@@ -43,7 +43,7 @@ export const WAY_WORDS: Record<WayIn, WayWords> = {
   },
   look: {
     title: 'Scan how it looks',
-    how: 'Scan it as a splat in Scaniverse, export it as PLY or SPZ, then open the 3D plan here and choose Add how it looks.',
+    how: 'Scan it as a splat in Scaniverse, export it as PLY or SPZ, then open the 3D plan here and choose Add a scan of how it looks.',
     good: 'As real as standing there: light, materials, sightlines and clutter. Best for showing a client or crew who have never been.',
     not: "It isn't solid, so nothing is measured from it or placed on it. It lies over a plan, so the plan comes first.",
   },

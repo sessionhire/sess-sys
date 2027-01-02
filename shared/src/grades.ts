@@ -149,17 +149,29 @@ const wordsIn = (s: string) => s.toLowerCase().split(/[^\p{L}\p{N}&+]+/u).filter
  * grade, since nobody has graded them at this.
  */
 export function nearRole(p: { skills: readonly string[]; department?: string | null }, role: string, department?: string | null): string | null {
+  return nearRoleBy(p, role, department)?.why ?? null
+}
+
+/**
+ * The same, with how near: how many of the role's words the skill shares, so those nearest are listed first (audit of 1 January
+ * 2027: for "Audio tech No.2", people with plain "Audio" stood above the one with "Audio tech"). Of someone's skills, the
+ * nearest is the one said. The department alone shares none.
+ */
+export function nearRoleBy(p: { skills: readonly string[]; department?: string | null }, role: string, department?: string | null): { why: string; shares: number } | null {
   const want = wordsIn(role)
   if (!want.length) return null
   const within = (a: string[], b: string[]) => a.length > 0 && a.every((w) => b.includes(w))
-  const close = p.skills.find((s) => {
+  let best: { why: string; shares: number } | null = null
+  for (const s of p.skills) {
     const have = wordsIn(s)
-    return within(have, want) || within(want, have)
-  })
-  if (close) return `has ${close.trim()}`
+    // The role inside a skill shares all of the role's words; a skill inside the role, its own.
+    const shares = within(want, have) ? want.length : within(have, want) ? have.length : 0
+    if (shares > (best?.shares ?? 0)) best = { why: `has ${s.trim()}`, shares }
+  }
+  if (best) return best
   const dept = department?.trim().toLowerCase()
   if (!dept) return null
-  if (p.department?.trim().toLowerCase() === dept) return `in ${department!.trim()}`
+  if (p.department?.trim().toLowerCase() === dept) return { why: `in ${department!.trim()}`, shares: 0 }
   const skill = p.skills.find((s) => s.trim().toLowerCase() === dept)
-  return skill ? `has ${skill.trim()}` : null
+  return skill ? { why: `has ${skill.trim()}`, shares: 0 } : null
 }

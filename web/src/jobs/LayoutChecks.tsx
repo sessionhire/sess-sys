@@ -42,6 +42,9 @@ function seen(s: Sightline): { said: string; warn: string[] } {
   return { said: `${m(Math.round(s.near))} to ${m(Math.round(s.far))} away`, warn }
 }
 
+/** The second card's name, the same whichever of the two it holds, so "On this screen" names it once. */
+const SEATS_CARD = 'What the seats see and hear'
+
 export function LayoutChecks({
   settings,
   marks,
@@ -51,6 +54,7 @@ export function LayoutChecks({
   onHearing,
   onHeard,
   seatTapped,
+  hidden = false,
 }: {
   settings: PlanSettings
   marks: readonly VenueMarkView[]
@@ -64,6 +68,8 @@ export function LayoutChecks({
   onHeard: (map: HeardMap | undefined) => void
   /** A seat pressed on the plan while that's drawn. */
   seatTapped: RefObject<((at: SeatAt) => void) | undefined>
+  /** Out of sight while something else is being placed on the plan. */
+  hidden?: boolean
 }) {
   if (!items.length) return null
   const weights = weightsOn(settings, marks, items)
@@ -76,9 +82,14 @@ export function LayoutChecks({
   const arrays = items.some((i) => arrayOf(i))
   if (!hung && !runs.power.length && !runs.signal.length && !runs.noPower && !(doors.tried && doors.doors.length) && !seats.length && !arrays) return null
   const over = weights.points.filter((p) => p.is === 'over')
+  const cable = runs.power.length > 0 || runs.signal.length > 0 || runs.noPower
+  const through = doors.tried > 0 && doors.doors.length > 0
+  // Two cards (audit of 1 January 2027): what the building has to carry, reach and let through, then what the people in it see and hear.
   return (
-    <section className="venue-marks layout-checks" aria-label="Checks on this layout">
-      <h3>Checks on this layout</h3>
+    <>
+      {(hung || cable || through) && (
+    <section className="card venue-marks layout-checks" aria-label="Checks on this layout" hidden={hidden}>
+      <h2>Checks on this layout</h2>
       {hung && (
         <div className="venue-marks-kind">
           <h3 className="group">On the rigging points</h3>
@@ -117,7 +128,7 @@ export function LayoutChecks({
           {weights.points.length > 0 && <p className="hint">{WEIGHTS_ARE}</p>}
         </div>
       )}
-      {(runs.power.length > 0 || runs.signal.length > 0 || runs.noPower) && (
+      {cable && (
         <div className="venue-marks-kind">
           <h3 className="group">Cable</h3>
           {runs.noPower && <p className="hint">Mark the building’s power on its 3D plan to see how far each thing is from it.</p>}
@@ -143,7 +154,7 @@ export function LayoutChecks({
           {(runs.power.length > 0 || runs.signal.length > 0) && <p className="hint">{RUNS_ARE}</p>}
         </div>
       )}
-      {doors.tried > 0 && doors.doors.length > 0 && (
+      {through && (
         <div className="venue-marks-kind">
           <h3 className="group">Through the doors</h3>
           {stuck.length === 0 ? (
@@ -167,6 +178,11 @@ export function LayoutChecks({
           </p>
         </div>
       )}
+    </section>
+      )}
+      {(seats.length > 0 || arrays) && (
+    <section className="card venue-marks layout-checks" aria-label={SEATS_CARD} hidden={hidden}>
+      <h2>{SEATS_CARD}</h2>
       {seats.length > 0 && (
         <div className="venue-marks-kind">
           <h3 className="group">What the seats see</h3>
@@ -214,5 +230,7 @@ export function LayoutChecks({
       )}
       {arrays && <SeatsHear settings={settings} items={items} view={hearing} onView={onHearing} onMap={onHeard} tapped={seatTapped} />}
     </section>
+      )}
+    </>
   )
 }

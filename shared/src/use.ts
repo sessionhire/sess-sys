@@ -164,10 +164,32 @@ const SERVER_PAGES: [RegExp, string][] = [
   [/^\/link/, 'The lost link page'],
 ]
 const sentence = (word: string) => (word ? word[0]!.toUpperCase() + word.slice(1).replace(/-/g, ' ') : word)
+/**
+ * A page under a freelancer's or a client's link whose address isn't what the app calls it (audit of 1 January 2027: a call
+ * sheet read "Sheet", the venue in 3D "Sheet, Venue, Drawing", the client's 3D view "3d" and the bugs and ideas page "App").
+ * By what follows the link, with whichever one it is written `:id`. The fetches a 3D page makes for its own drawing and
+ * pictures aren't counted as pages any more (server/src/use/routes.ts); the ones counted before that are named here until
+ * they're 90 days old.
+ */
+const SERVER_TAILS: Record<string, readonly string[]> = {
+  'sheet/:id': ['Call sheet'],
+  'sheet/:id/wiring': ['Call sheet', 'Wiring'],
+  'sheet/:id/venue/:id': ['Call sheet', 'The venue in 3D'],
+  'sheet/:id/venue/:id/drawing': ['Call sheet', 'The venue in 3D', 'its drawing'],
+  'sheet/:id/venue/:id/model': ['Call sheet', 'The venue in 3D', 'its model'],
+  'sheet/:id/venue/:id/sight/:id': ['Call sheet', 'The venue in 3D', 'a photo or scan'],
+  '3d': ['The screen in 3D'],
+  '3d/drawing': ['The screen in 3D', 'its drawing'],
+  '3d/model': ['The screen in 3D', 'its model'],
+  picture: ['The picture of the screen'],
+  pdf: ['The quote as a PDF'],
+  app: ['Report a bug or idea'],
+  data: ['Everything we hold on them'],
+}
 
 /**
  * A screen's shape in words: "#jobs/:id/crew" is "Jobs › a job › Crew", and
- * the server's "/f/:token/sheet/:id" is "A freelancer’s page › Sheet". The
+ * the server's "/f/:token/sheet/:id" is "A freelancer’s page › Call sheet". The
  * shape itself stays the key; this is only how it's said. Beside their name,
  * a freelancer's page is "Their own page".
  */
@@ -176,12 +198,11 @@ export function screenWords(shape: string, theirs = false): string {
   const path = sent ? shape.slice(5) : shape
   if (path.startsWith('/')) {
     const page = SERVER_PAGES.find(([re]) => re.test(path))
-    const rest = path
+    const after = path
       .split('/')
       .filter(Boolean)
       .slice(page && /^\/[fq]\//.test(path) ? 2 : 1)
-      .filter((p) => !p.startsWith(':'))
-      .map(sentence)
+    const rest = (page && SERVER_TAILS[after.map((p) => (p.startsWith(':') ? ':id' : p)).join('/')]) || after.filter((p) => !p.startsWith(':')).map(sentence)
     return [theirs && path.startsWith('/f/') ? 'Their own page' : (page?.[1] ?? path), ...rest, ...(sent ? ['sent'] : [])].join(' › ')
   }
   const parts = path.replace(/^#/, '').split('/').filter(Boolean)

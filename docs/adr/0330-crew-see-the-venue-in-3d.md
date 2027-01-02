@@ -1,6 +1,6 @@
 # ADR 0330: Crew see the venue in 3D
 
-- **Status:** proposed
+- **Status:** proposed; crew don't read the office's note of which layer a mark came from, by [ADR 0384](0384-a-3d-plans-page-in-cards-and-a-freelancers-data-in-words.md)
 - **Date:** 26 December 2026
 - **Asked for by:** Colly, offered a simple 3D view of the venue for crew on their call sheet: "So both." Asked which marks crew should see: "All of
   them, with rigging", load limits included, with the note to check with the venue before hanging anything.

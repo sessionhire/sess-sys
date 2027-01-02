@@ -173,6 +173,13 @@ const NOT_SAID: Record<LayerOffer['kind'], string> = {
 }
 export const layerOfferTaken = (o: LayerOffer) => `${countOf(o)} from ${layerName(o.layer)} ${o.at.length === 1 ? 'is' : 'are'} on the plan. ${NOT_SAID[o.kind]}`
 
+/**
+ * A mark's note as crew read it. One taken from a drawing's layer starts with which layer it came from: the office's working
+ * note, which says nothing to someone standing at a rigging point (audit of 1 January 2027). That sentence is left off for
+ * them, and anything typed after it is kept.
+ */
+export const noteForCrew = (note: string) => note.trim().replace(/^From the drawing's layer [^\n]*?\.(?:\s+|$)/, '')
+
 /** The marks an offer makes: named on from the ones there, each where its symbol is, with nothing said that the drawing doesn't. */
 export function marksFromLayer(o: LayerOffer, plan: { planId: string; drawing: string }, marks: readonly Pick<VenueMark, 'kind' | 'name'>[], ids: readonly string[]): VenueMark[] {
   const named = [...marks]

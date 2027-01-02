@@ -189,12 +189,15 @@ test("a venue's floor plan is seen in 3D on its page, and saved for the other ap
   expect(threeD().length).toBeGreaterThan(0)
 
   const saving = page.waitForEvent('download')
-  await plan.getByRole('button', { name: `Download the file of ${NAME}'s 3D plan` }).click()
+  // The file and the MVR are two choices behind one button, in the page's last card (audit of 1 January 2027).
+  await plan.getByRole('region', { name: 'The file' }).getByRole('button', { name: 'Download' }).click()
+  await plan.getByRole('menuitem', { name: 'The file, as it was put here' }).click()
   const saved = await saving
   expect(saved.suggestedFilename()).toBe(`${NAME} - 3D plan.venue.json`)
   expect(JSON.parse(readFileSync((await saved.path())!, 'utf8'))).toMatchObject({ format: 'letissier/venue', version: 1, venue: { name: NAME, kind: 'plan', metresPerUnit: 0.001 } })
   const making = page.waitForEvent('download')
-  await plan.getByRole('button', { name: 'Download as MVR' }).click()
+  await plan.getByRole('region', { name: 'The file' }).getByRole('button', { name: 'Download' }).click()
+  await plan.getByRole('menuitem', { name: 'As MVR' }).click()
   const mvr = await making
   expect(mvr.suggestedFilename()).toBe(`${NAME}.mvr`)
   expect(Object.keys(unzipSync(readFileSync((await mvr.path())!)))).toContain('GeneralSceneDescription.xml')
@@ -549,7 +552,8 @@ test('a phone scan too large to keep is made to fit on the phone, square and at 
   await expect(scene).toHaveAccessibleName(/: 20 m wide, 12 m deep, 5 m high\.$/)
   if (shots) await scene.screenshot({ path: `${shots}/3-seen-phone.png` })
   const saving = page.waitForEvent('download')
-  await plan.getByRole('button', { name: `Download the file of ${NAME}'s 3D plan` }).click()
+  await plan.getByRole('region', { name: 'The file' }).getByRole('button', { name: 'Download' }).click()
+  await plan.getByRole('menuitem', { name: 'The file, as it was put here' }).click()
   const got = await saving
   expect(got.suggestedFilename()).toBe(`${NAME} - 3D plan.glb`)
   const kept = readFileSync((await got.path())!)
@@ -604,12 +608,12 @@ test('a job is laid out in one of its venue\'s rooms, from its quote or by hand'
   await expect(scene.locator('canvas')).toBeVisible()
   await plan.getByRole('button', { name: 'Add a stage deck' }).click()
   const deck = plan.getByRole('form', { name: 'Add a stage deck' })
-  await deck.getByRole('button', { name: 'Put it in', exact: true }).click()
+  await deck.getByRole('button', { name: 'Save stage deck', exact: true }).click()
   await expect(deck.getByRole('alert')).toContainText('Say where it goes first')
   await scene.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }))
   await scene.click()
   await expect(deck.getByLabel('Metres to the right, facing the stage')).not.toHaveValue('')
-  await deck.getByRole('button', { name: 'Put it in', exact: true }).click()
+  await deck.getByRole('button', { name: 'Save stage deck', exact: true }).click()
   const laid = plan.getByRole('group', { name: "This job's layout" })
   await expect(laid).toContainText('6 m by 4 m, 0.6 m high')
 
@@ -618,7 +622,7 @@ test('a job is laid out in one of its venue\'s rooms, from its quote or by hand'
   await truss.getByLabel('Metres to the right, facing the stage').fill('0')
   await truss.getByLabel('Metres away from the stage').fill('-3')
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/8-layout-form.png`, fullPage: true })
-  await truss.getByRole('button', { name: 'Put it in', exact: true }).click()
+  await truss.getByRole('button', { name: 'Save truss', exact: true }).click()
   await expect(laid).toContainText('10 m long · hung, 4 m up · weight not known')
   for (const name of ['Stage deck', 'Truss']) await expect(plan.locator('.venue-pin', { hasText: name })).toBeVisible()
   await laid.getByRole('button', { name: 'Change Truss' }).click()

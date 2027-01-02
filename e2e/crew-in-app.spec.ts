@@ -120,11 +120,18 @@ test('inside the Android app their page hands files to the phone, goes back, and
   await page.goto(own)
   expect(await asked(page, 'setStyle')).toEqual([{ plugin: 'SystemBars', method: 'setStyle', options: { style: 'LIGHT' } }])
 
-  await page.getByRole('link', { name: 'Download everything we hold on you' }).click()
+  // Everything held on them is a page in words, with the file beside it for passing on (audit of 1 January 2027).
+  await page.getByRole('link', { name: 'See everything we hold on you' }).click()
+  await expect(page.getByRole('heading', { name: 'Everything we hold on you' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Your details' })).toBeVisible()
+  await expect(page.locator('main')).not.toContainText(/linkToken|dayRateCents|"id"/)
+  await page.getByRole('link', { name: 'Download it as a file' }).click()
   await expect.poll(async () => (await asked(page, 'give'))[0]?.options.name).toBe('session-hire-my-data.json')
   const file = (await asked(page, 'give'))[0]!.options
   expect(file).toMatchObject({ type: 'application/json', open: false })
   expect(Buffer.from(String(file.data), 'base64').toString()).toContain('Dara')
+  await expect(page).toHaveURL(new RegExp(`${own}/data$`))
+  await page.getByRole('link', { name: 'Your work' }).click()
   await expect(page).toHaveURL(new RegExp(`${own}$`))
 
   // Back with nothing behind it steps out to the phone's home screen.

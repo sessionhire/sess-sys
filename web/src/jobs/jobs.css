@@ -721,8 +721,8 @@ a.blk:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .quote-screen .quote-line-row > .kit-note { margin: 0 0 var(--ds-space-2); }
 /* What can be done with an LED screen, under its line and in line with its words (ADR 0326, ADR 0328): side by side, or under one
    another where there's no room. What a press said is under them, and takes no room until there's something to say. */
-.quote-screen .screen-does { display: flex; flex-wrap: wrap; min-width: 0; margin: 0 0 var(--ds-space-2) calc(-1 * var(--ds-space-3)); }
-.quote-screen .screen-does > :is(.alert, .pixel-map-said) { flex: 1 0 100%; min-width: 0; margin-left: var(--ds-space-3); max-width: calc(100% - var(--ds-space-3)); }
+.quote-screen .screen-does { display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--ds-space-1); min-width: 0; margin: 0 0 var(--ds-space-2); }
+.quote-screen .screen-does > :is(.alert, .pixel-map-said, .screen-pictured) { flex: 1 0 100%; min-width: 0; margin: 0; }
 .pixel-map-said { margin: 0; }
 .pixel-map-said:empty { display: none; }
 .quote-screen .quote-line-shut { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: 'what amount mark' 'how amount mark'; column-gap: var(--ds-space-3); row-gap: var(--ds-space-half); align-items: center; width: calc(100% + 2 * var(--ds-space-2)); margin-inline: calc(-1 * var(--ds-space-2)); min-height: 44px; padding: var(--ds-space-2); border: 0; border-radius: var(--radius-control); background: none; color: var(--ink); font: inherit; text-align: left; }
@@ -1965,8 +1965,6 @@ dialog.screen-sheet .screen-answer > h3 { margin: 0; font-size: var(--text-pill)
 .venue-marks .warn-line p { margin: 0; }
 .venue-marks-offer { display: grid; gap: var(--ds-space-2); justify-items: start; }
 .venue-marks-offer p { margin: 0; }
-.venue-layout { padding-block-end: var(--ds-space-4); }
-.venue-layout > h3 { margin: 0; }
 .venue-rooms { display: grid; gap: var(--ds-space-2); padding-block: var(--ds-space-2); }
 .venue-rooms p { margin: 0; }
 .layout-size { display: grid; grid-template-columns: repeat(auto-fit, minmax(5.5rem, 1fr)); gap: var(--group); align-items: end; }
@@ -2129,5 +2127,7 @@ dialog.whole-screen { overflow: hidden; cursor: auto; }
 /* A figure stays whole on a phone: only the first column's heading gives way. */
 .heard-table thead th:first-child { white-space: normal; }
 .heard-table thead th { color: var(--muted); font-weight: 600; }
-/* A 3D plan on a page of its own (design review, 27 December 2026, step 4): the plan, then what's kept with it. */
-.plan-page { display: grid; gap: var(--ds-space-3); }
+/* A 3D plan on a page of its own (design review, 27 December 2026, step 4): a card for each thing on it (audit of 1 January 2027),
+   the building first. One that's out of sight while something else is placed keeps what's typed in it. */
+.plan-parts { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--section); min-width: 0; }
+.plan-parts > section.card[hidden] { display: none; }

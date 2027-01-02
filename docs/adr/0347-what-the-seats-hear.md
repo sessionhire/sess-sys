@@ -1,6 +1,6 @@
 # ADR 0347: What the seats hear from a job's line arrays
 
-- **Status:** accepted
+- **Status:** accepted; what the seats see and hear is a card of its own on the plan's page, apart from the other checks, by [ADR 0384](0384-a-3d-plans-page-in-cards-and-a-freelancers-data-in-words.md)
 - **Date:** 30 December 2026
 - **Asked for by:** Colly, 30 December 2026, choosing "Build steps 1 and 2" of the plan to bring our own PA array sums into the app, where
   step 2 "says on screen that it is not yet compared with a real design". This is step 2.

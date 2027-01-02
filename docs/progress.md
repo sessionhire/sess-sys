@@ -3,6 +3,53 @@
 Newest first. Each entry says what changed, what was checked, and what is
 waiting on someone.
 
+## 2 January 2027: A 3D plan's page in cards, a freelancer's data in words, and the December screens say what they do
+
+On Colly's go ("You can continue working through that list"), the third batch of the audit's small findings: the
+eight about the 3D screens and the others built in December
+([ADR 0384](adr/0384-a-3d-plans-page-in-cards-and-a-freelancers-data-in-words.md)). 1.439.13.
+
+- **A 3D plan's page is in cards.** `web/src/jobs/VenuePlanScreen.tsx` draws a wrapper that is still the "3D plan"
+  region, and `Venue3D.tsx` draws a card for each thing: The building in 3D (`PlanCard.tsx`), This job in the room
+  (`VenueLayout.tsx`), Checks on this layout and What the seats see and hear (`LayoutChecks.tsx`, now two), What it
+  looks like (`VenueSights.tsx`), Marked on the building (`VenueMarks.tsx`) and The file. "On this screen"
+  (`web/src/OnThisScreen.tsx`) finds them, and looks again when a card goes out of sight or comes back. While one
+  thing is placed, the others are hidden and not taken down, so what's typed in them is kept. The file's Download
+  button has two choices, and what goes wrong with either is said in that card.
+- **A quote's LED screen line** (`web/src/jobs/QuoteDraft.tsx`) says when a picture is on the quote and what the
+  client can turn, in the words the sheet uses (`TURNS_SAID`, `web/src/jobs/quotePicture.ts`), and with no venue
+  says to choose one. The sheet says what the client will be able to turn under its button.
+- **From a job the plan's link is "Lay it out in 3D"** (`web/src/jobs/Attachments.tsx`), with "Nothing of the job
+  is laid out in it yet." until something is.
+- **Stock changes from a list** (`web/src/StockChangesCard.tsx`, `shared/src/stock-changes-list.ts`) says its
+  columns and words at rest, gives `stock-changes.csv` with the column names, and reads rows separated by tabs, as
+  a spreadsheet copies them.
+- **Everything held on a person, in words.** `/f/<link>/data` (`server/src/privacy/own-data-page.ts`) draws the
+  file from `own-data.ts` part by part with no list of parts of its own: a name in a program's form is put in words,
+  record numbers are left out by the name they're under and by their shape, a moment is its day and time, cents are
+  euro, and the person's own record number is "You". `/f/<link>/data.json` is the file, as before.
+- **People near a role** are ordered by `nearRoleBy` (`shared/src/grades.ts`): the words the skill and the role
+  share, most first.
+- **Admin › Use** (`shared/src/use.ts`, `server/src/use/routes.ts`): the link pages' names, and a drawing, a model,
+  a photo, a scan or a picture fetched by a page is not a page opened.
+- **Words.** "Save" and the thing on every 3D form; "Download the file" where 3D can't be drawn; `noteForCrew`
+  (`shared/src/venue-marks.ts`) takes the layer's note off what crew read, in the app and on their call sheet's
+  page; "Add a scan of how it looks".
+
+Checked: the type check of all four parts; the shared tests of the styles' counts, the changelog, grades, use,
+a venue's marks and the stock changes sheet; the server's tests of privacy, sign-in, use, a quote's picture, a
+venue's marks and the docs' links; and here, 96 browser tests over 21 screens: the eight of the 3D plan page
+(`venue-3d`, `venue-checks`, `venue-marks`, `venue-looks`, `venue-sound`, `venue-array`, `screen-in-venue`,
+`venue-crew`), then `stock-changes-list`, `crew-in-app`, `suggested-crew`, `use-now`, `pixel-map`, `led-screen`,
+`link-pages`, `shell`, `freelancer`, `quotes`, `showpack`, `callsheet` and `screens`. The page of a person's data
+was photographed at 390px and 1,100px, in both themes between them, with nothing off the side. The full suite
+runs in the pull request's checks.
+
+Waiting on nobody. The choices that were Claude's, for Colly to see: the order of a job's plan page (the job's own
+cards before what the place looks like); one Download button with two choices, and earlier files left as a fold;
+"Save" and the thing rather than "Put it in"; the page of a person's data drawn from the file with record numbers
+left out; "Lay it out in 3D".
+
 ## 2 January 2027: At a desk the sidebar fits the screen, paper gets every row, and a button is as wide as its words
 
 On Colly's go ("You can continue working through that list"), the second batch of the audit's small findings: the

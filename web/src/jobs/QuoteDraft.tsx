@@ -1,5 +1,7 @@
 import {
   NO_CHARGE,
+  clientTurns,
+  pictureStands,
   agreedCost,
   behindRows,
   orderNumber,
@@ -109,6 +111,7 @@ import { PixelMapButton } from './PixelMapButton.tsx'
 import { ScreenSheet } from './ScreenSheet.tsx'
 import { ScreenRoomSheet } from './ScreenRoomSheet.tsx'
 import { DraftPicture } from './QuotePicture.tsx'
+import { PICTURE_NOT_SHOWN, TURNS_SAID } from './quotePicture.ts'
 import type { ScreenSet } from './screenLines.ts'
 import { quoteEmailForm, SendQuote } from './QuoteEmail.tsx'
 import { hasKept, keepTyped as keepOnDevice, keptOf } from '../typed.ts'
@@ -1309,12 +1312,26 @@ export function Draft({ q, view, job, onPrint }: { q: QuoteView; view: View; job
         <div key={l.id} className="quote-line-row">
           <ScreenRow l={l} n={n} total={underDone.every(Boolean) ? underDone.reduce((t, u) => t + lineCents(u!), 0) : undefined} onOpen={() => setScreening({ was: l.id })} />
           <div className="screen-does">
-            {job.venue && (
-              <button type="button" className="link quiet" onClick={() => setPlacing({ line: l.id })} aria-haspopup="dialog" aria-label={`See ${l.what} in the venue`}>
+            {/* Drawn as a button, and there with no venue to say why it isn't (audit of 1 January 2027: it was grey words that read as a caption, and went without a word). */}
+            {job.venue ? (
+              <button type="button" className="link" onClick={() => setPlacing({ line: l.id })} aria-haspopup="dialog" aria-label={`See ${l.what} in the venue`}>
                 See it in the venue
               </button>
+            ) : (
+              <p className="hint screen-pictured">
+                <a href={`#jobs/${encodeURIComponent(job.id)}`}>Choose a venue</a> to see the screen in it.
+              </p>
             )}
             <PixelMapButton quiet name={job.name} line={l} lines={() => lines.map((x) => ({ id: x.id, what: x.what, qty: num(x.qty), modelId: x.modelId, under: x.under ?? undefined, screen: x.screen }))} models={view.warehouse.models} />
+            {/* The picture put on the quote from that sheet shows on the Client side only: said here too, once, where the screens are. */}
+            {q.picture && lines.find((x) => x.screen)?.id === l.id && (
+              <p className="hint screen-pictured">
+                {pictureStands(q, job.venue?.id) ? `A picture of ${q.picture.places.length === 1 ? 'it' : 'the screens'} in the venue is on the quote. ${TURNS_SAID[clientTurns(q.picture)]}` : PICTURE_NOT_SHOWN}{' '}
+                <button type="button" className="link" onClick={() => turnTo('client')}>
+                  {pictureStands(q, job.venue?.id) ? 'See or change it on the Client side' : 'See why on the Client side'}
+                </button>
+              </p>
+            )}
           </div>
         </div>
       )

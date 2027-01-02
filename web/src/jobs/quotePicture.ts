@@ -70,3 +70,14 @@ export const dropQuotePicture = (quoteId: string) => ask(`${at(quoteId)}?client=
 
 /** What of it the client can turn in 3D on their link (ADR 0336). */
 export const letClientTurn = (quoteId: string, turns: ClientTurns) => postJson(`${at(quoteId)}/turns?client=${encodeURIComponent(client.clientId)}`, { turns })
+
+/**
+ * What the client can turn, in a line: on the quote's Edit side and in the sheet the picture is taken in, so it isn't chosen
+ * for the office without being said (audit of 1 January 2027: it was only on the Client side).
+ */
+export const TURNS_SAID: Record<ClientTurns, string> = {
+  room: 'On their link the client can turn the room and the screens in 3D.',
+  screens: 'On their link the client can turn the screens in 3D, without the venue.',
+  nothing: 'The client gets the picture, with nothing to turn in 3D.',
+}
+export const PICTURE_NOT_SHOWN = 'The picture of the screens in the venue isn’t shown to the client any more.'

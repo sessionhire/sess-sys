@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { readStockChanges, stockChangesPlan, type StockChangeModel } from '../src/stock-changes-list.ts'
+import {
+  readStockChanges,
+  STOCK_CHANGE_COLUMNS,
+  STOCK_CHANGE_WORDS,
+  STOCK_CHANGES_EMPTY,
+  stockChangesPlan,
+  type StockChangeModel,
+} from '../src/stock-changes-list.ts'
 
 /** Stock changes from a list (ADR 0340): a sheet of decisions, matched by number and name, with every change shown before any is made. */
 
@@ -29,6 +36,25 @@ describe('reading a sheet of stock changes', () => {
     const want = [{ row: 3, number: '0012', name: 'Desk', change: 'Counted', intoNumber: '', into: '' }]
     expect(readStockChanges('Number,Product,Change,Into number,Into\n\n0012,Desk,Counted,,\n').rows).toEqual(want)
     expect(readStockChanges('Number;Product;Change;Into number;Into\n\n0012;Desk;Counted;;\n').rows).toEqual(want)
+    // Rows copied out of a spreadsheet and pasted come split by tabs, and a name with a comma in it stays one name.
+    expect(readStockChanges('Number\tProduct\tChange\tInto number\tInto\n\n0012\tDesk\tCounted\t\t\n').rows).toEqual(want)
+    expect(readStockChanges('Number\tProduct\tChange\n0012\tDesk, small\tTake out\n').rows).toEqual([
+      { row: 2, number: '0012', name: 'Desk, small', change: 'Take out', intoNumber: '', into: '' },
+    ])
+  })
+
+  it('says its columns and its Change words the way the sheet is read, and an empty sheet has the columns', () => {
+    expect(readStockChanges(STOCK_CHANGES_EMPTY).problem).toMatch(/no rows/)
+    const rows = STOCK_CHANGE_WORDS.map(
+      (w, i) => `${i + 1},P${i + 1},${w},${w === 'Combine into' ? '9' : ''},${w === 'Combine into' ? 'P9' : w === 'Department' ? 'Lighting' : ''}`,
+    ).join('\n')
+    const p = plan(
+      rows,
+      [1, 2, 3, 4, 5, 9].map((n) => m(n, `P${n}`, n === 3 ? { tracking: 'bulk' } : n === 4 ? { tracking: 'serialised' } : {})),
+    )
+    // Not one of the five is refused as "isn't a change".
+    expect(p.refused.filter((r) => /isn't a change/.test(r.reason))).toEqual([])
+    expect(STOCK_CHANGE_COLUMNS.join(',')).toBe(HEAD.trim())
   })
 
   it('says what is wrong with a sheet it can’t read', () => {

@@ -1308,7 +1308,7 @@ ${d.demo ? `<p class="demo-bar" role="note"><span>Seeing it as <b>a freelancer</
   ${turned.length ? `<section><h2>Offers that ended</h2>${overList(turned.map((j) => earlierLine(j, ended(j.offer, d.ended.get(j.offer.id), d.today), d.today)))}</section>` : ''}
 
   <footer>
-    <a href="${d.base}/data.json">Download everything we hold on you</a>
+    <a href="${d.base}/data">See everything we hold on you</a>
     <a href="/privacy">How we look after your details</a>
     ${d.signedInAs ? `<form method="post" action="/signin/out"><span>You're signed in on this device as ${h(d.signedInAs)}.</span><button>Sign out</button></form>` : '<span>Keep this link to yourself: anyone with it can answer for you. Ask the office for a new one if it gets shared.</span>'}
   </footer>

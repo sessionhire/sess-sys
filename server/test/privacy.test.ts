@@ -305,6 +305,25 @@ describe('everything we hold on you', () => {
     expect((await app.inject({ url: `/f/${LINK}/data.json` })).json().paymentDetails).toContain("the app can't open them just now")
   })
 
+  it('says the same on a page in words, with the file beside it (audit of 1 January 2027)', async () => {
+    const { app } = await ciara()
+    const res = await app.inject({ url: `/f/${LINK}/data` })
+    expect(res.statusCode).toBe(200)
+    expect(res.headers['content-type']).toContain('text/html')
+    expect(res.headers['cache-control']).toBe('no-store')
+    const text = res.body.replace(/<style>[\s\S]*?<\/style>|<script>[\s\S]*?<\/script>|<svg[\s\S]*?<\/svg>/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')
+    // Each part under a heading a person would say, and what is in it as they'd read it.
+    for (const said of ['Everything we hold on you', 'Your details', 'Ciara Walsh', '087 555 0110', 'Timesheets', 'Parked in town.', 'Payment details', '•••••67T', 'Changes made from your link', 'Offer: respond', 'Asked by You', 'Your own page', 'Answer Needs action', 'Platform iPhone or iPad', 'First to play a game', 'WhatsApp messages', "What isn't here, and how to get it", 'ask the office'])
+      expect(text, said).toContain(said)
+    // A program's names, a record's own number and a moment as a computer writes it are left to the file.
+    for (const programs of ['dayRateCents', 'respondedVia', 'linkToken', 'offer.respond', 'needsAction', 'T00:00', '.000Z', GONE]) expect(text, programs).not.toContain(programs)
+    expect(text).not.toMatch(/\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}\b/)
+    // Nothing more than the file has: what is locked is masked here too, and nobody else is named. Their link is where the page's own links go, and nowhere in its words.
+    for (const secret of ['older-link', 'secret-', 'calendar.example', PAY.iban, PAY.ppsn, PASSPORT.passport, 'Aoife', 'Dara', 'aoife', 'dara', 'client@example.com']) expect(res.body, secret).not.toContain(secret)
+    expect(text).not.toContain(LINK)
+    expect(res.body).toMatch(/<a class="button" href="[^"]*\/data\.json" download>Download it as a file<\/a>/)
+  })
+
   it('has nothing of what isn’t kept, for someone just added', async () => {
     const { db } = await server()
     await put(db, GONE, [['people', { id: 'dara', kind: 'freelancer', name: 'Dara Quinn', link_token: 'dara-link' }]])
