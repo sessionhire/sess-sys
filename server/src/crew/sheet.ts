@@ -101,7 +101,17 @@ const plan3d = (d: SheetDocument, base: string, callId: string) =>
 /** How to open an ArrayCalc file (ADR 0342), said once, under the first. */
 const VIEWER_HTML = `<small>It opens in ${ARRAYCALC_VIEWER.name}, d&amp;b's free app. Get that first (<a href="${ARRAYCALC_VIEWER.iphone}" rel="noreferrer noopener" target="_blank">iPhone</a> or <a href="${ARRAYCALC_VIEWER.android}" rel="noreferrer noopener" target="_blank">Android</a>), then press the file and choose the app to open it with.</small>`
 
-export function renderSheet(s: CallSheet, base: string, office: OfficeDetails | null | undefined, callId: string, screens = 0): string {
+/** What the job has beside its call sheet, drawn by the pages that show it. */
+export interface SheetExtras {
+  /** How many LED screens, for the way to their wiring plan. */
+  screens?: number
+  /** The links to its fly sheets (fly-page.ts). */
+  fly?: string
+  /** What keeps those on the phone, as a script of the page's. */
+  keeps?: string
+}
+
+export function renderSheet(s: CallSheet, base: string, office: OfficeDetails | null | undefined, callId: string, { screens = 0, fly = '', keeps = '' }: SheetExtras = {}): string {
   const mine = s.calls.filter((c) => c.crew.some((p) => p.me))
   // The venue's 3D plans are under Where, with its map (ADR 0330); the rest are its documents.
   const plans = s.documents?.filter((d) => d.file?.type === 'venue') ?? []
@@ -172,6 +182,11 @@ ${STATUS_BAR}
   ${s.notes.job ? `<section><h2>About the job</h2><p class="details">${lines(s.notes.job)}</p></section>` : ''}
 
   ${
+    // The job's PA hangs (ADR 0390), over the documents: what a rigger opens this page for.
+    fly
+  }
+
+  ${
     // Under the notes, as the stage plot or run sheet is what they read them against (ADR 0196). A file opens through
     // this link, so it's theirs alone to open; a link alone opens where it's shared.
     documents.length
@@ -229,7 +244,7 @@ ${STATUS_BAR}
     ${keepLine(base, 'answer for you')}
   </footer>
 </main>
-<script>${TEXT_SIZE_SCRIPT}</script></body>
+<script>${TEXT_SIZE_SCRIPT}</script>${keeps}</body>
 </html>`
 }
 

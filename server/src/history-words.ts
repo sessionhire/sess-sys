@@ -1036,6 +1036,22 @@ export function describe(command: string, a: Data, look: Look, left?: Data, from
       const short = Array.isArray(a.short) ? a.short.reduce((n: number, s: Data) => n + (typeof s?.qty === 'number' ? s.qty : 0), 0) : 0
       return `Checked the van at the load-out of ${job(a.jobId)}: ${short ? `${short} of ${a.pieces} ${a.pieces === 1 ? 'piece' : 'pieces'} not on it` : `all ${a.pieces} ${a.pieces === 1 ? 'piece' : 'pieces'} on it`}`
     }
+    // A job's fly sheets (ADR 0390): "Issued version 2 of the fly sheet Main left on Gala".
+    case 'flySheet.save':
+    case 'flySheet.issue':
+    case 'flySheet.remove':
+    case 'flySheet.tick':
+    case 'flySheet.open': {
+      const s = look('flySheet', a.id)
+      const sheet = `the fly sheet ${text(a.name ?? s?.name, '')}`.trim()
+      const on = ` on ${job(a.jobId ?? s?.jobId)}`
+      if (command === 'flySheet.save') return `Saved ${sheet}${on}`
+      if (command === 'flySheet.remove') return `Took ${sheet} off ${job(s?.jobId)}`
+      if (command === 'flySheet.issue') return `Checked and issued ${sheet}${on} to the crew`
+      if (command === 'flySheet.open') return `Opened version ${a.version} of ${sheet}${on}`
+      const row = ((s?.issued as Data | undefined)?.rows as Data[] | undefined)?.find((r) => r.key === a.row)
+      return `${a.on ? 'Ticked' : 'Took the tick off'} ${text(row?.label, 'a line').toLowerCase()} on ${sheet}${on}`
+    }
     // Hours on site (ADR 0284): "Said Aoife Byrne's hours on site on Fri 18 Dec: 08:00 to 23:30".
     case 'siteTime.set': {
       const o = look('offer', a.offerId)

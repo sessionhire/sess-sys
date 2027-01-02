@@ -129,6 +129,7 @@ export const TYPED: Record<string, string> = {
   bank: 'Bank details',
   link: 'Link',
   reason: 'Reason',
+  design: 'The design it is from',
 }
 /** Typed too, in a word or two: quick to type again, so a form says them back and a change turned down doesn't list them. */
 const SHORT = [
@@ -136,6 +137,8 @@ const SHORT = [
   'colour', 'vatNumber', 'croNumber', 'tradingName', 'legalName', 'directors', 'label', 'group', 'project', 'phase', 'ref', 'forName', 'supply', 'source',
   // Found by its name as it's typed, or added.
   'client',
+  // Which frame a hang is on, as its rigging plot has it.
+  'frame',
 ] as const
 const TYPED_IN: ReadonlySet<string> = new Set([...Object.keys(TYPED), ...SHORT])
 /** Whether a box is one people type words into, rather than pick from. */

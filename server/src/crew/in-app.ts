@@ -85,7 +85,9 @@ export const IN_APP_SCRIPT = `
         if (!a || e.defaultPrevented || a.origin !== location.origin) return
         // A place on this same page needs no signal.
         if (a.pathname === location.pathname && a.search === location.search && a.hash) return
-        if (!navigator.onLine) { e.preventDefault(); say(NO_SIGNAL); return }
+        // A fly sheet is kept on the phone, and opens from there (ADR 0390).
+        var here = /\\/fly\\/[^/]+$/.test(a.pathname) && navigator.serviceWorker && navigator.serviceWorker.controller
+        if (!navigator.onLine && !here) { e.preventDefault(); say(NO_SIGNAL); return }
         if (FILE.test(a.pathname) && has('PhoneFile')) { e.preventDefault(); give(a.href) }
       })
       document.addEventListener('submit', function (e) {

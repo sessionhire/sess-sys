@@ -8,6 +8,7 @@ import { getAttachment } from '../documents/attachments.ts'
 import { getJobPhoto } from '../documents/job-photos.ts'
 import { getDamageStatement, getJobBilling, getQuote, getQuoteEmail, jobBillingFor } from '../finance/store.ts'
 import { emit, emitAll, emitRemoved, emitRemovedAll, Refused, type Ctx } from '../kernel.ts'
+import { getFlySheet } from '../fly-sheets/store.ts'
 import { getLoadOut } from '../load-outs/store.ts'
 import { getSiteTime } from '../site-times/store.ts'
 import { getStep } from '../steps/store.ts'
@@ -46,6 +47,7 @@ const MOVED: readonly Place[] = [
   // What it has laid out in its venue and the rooms it's in (ADR 0335). A room two of them are in is said twice, which reads as once.
   { table: 'venue_layout_items', columns: ['project_id'], told: as('layoutItem', getLayoutItem) },
   { table: 'job_rooms', columns: ['project_id'], told: as('jobRoom', getJobRoom) },
+  { table: 'fly_sheets', columns: ['project_id'], told: as('flySheet', getFlySheet) },
   { table: 'attachments', columns: ['project_id'], told: as('attachment', getAttachment) },
   { table: 'quotes', columns: ['project_id'], told: as('quote', getQuote) },
   // The emails of a deleted version aren't on devices, as the version isn't (ADR 0135).

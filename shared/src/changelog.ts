@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.440.0',
+    date: '2027-01-02',
+    title: 'Fly sheets for PA hangs, on the crew’s phones with no signal',
+    what: "On a job's Show pack tab, under its documents, Fly sheets now takes a sheet for each PA hang: every box from the top down with its angle, the frame, the heights, the weight and the load on each point, typed in from the design. Someone checks it against the design and issues it with their name on it, and until then only the office sees it. Nothing is worked out or filled in: a number that wasn't typed reads “Not given”, and a sheet with an angle missing can't be issued. Once issued it's on the call sheet of everyone who has said yes to a call on the job. They tick each line as it's done, and everyone on the hang sees who did it. The sheet is kept on their phone from when they open their call sheet until the job is over, so it opens and can be ticked with no signal. Change a sheet and issue it again and each changed line says what it was and needs ticking again, anyone with the old one open is told to stop and load the new one, and the card says who hasn't opened it yet. Nobody is messaged. A sheet can be copied for the other side, and prints on one page. Ticks don't sign a hang off: whoever is responsible for the rigging still checks it.",
+    prs: [750],
+    adrs: [390],
+  },
+  {
     version: '1.439.21',
     date: '2027-01-02',
     title: 'A long quote has more of a laptop’s screen for its lines',

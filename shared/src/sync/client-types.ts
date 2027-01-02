@@ -34,6 +34,7 @@ import type { SubhireView } from './subhire-view.ts'
 import type { DebriefsView } from './debriefs-view.ts'
 import type { TasksView } from './tasks-view.ts'
 import type { SiteTimesView } from './site-times-view.ts'
+import type { FlySheetsView } from './fly-sheets-view.ts'
 import type { LoadOutsView } from './load-outs-view.ts'
 import type { ConsumablesView } from './consumables-view.ts'
 import type { PurchasesView } from './purchases-view.ts'
@@ -241,6 +242,8 @@ export interface View {
   siteTimes: SiteTimesView
   /** Jobs' load-out checks: who checked the van at the end of the job, and what wasn't on it (ADR 0302). */
   loadOuts: LoadOutsView
+  /** Jobs' fly sheets: each PA hang box by box, as typed in and as issued, with what's ticked (ADR 0390). */
+  flySheets: FlySheetsView
   /** Products used up on jobs, and what each job used (ADR 0285). */
   consumables: ConsumablesView
   /** Kit the crew ask to be bought, with everyone's votes, and where each is at (ADR 0077). */

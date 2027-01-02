@@ -8,6 +8,7 @@ import { getJobPhoto } from '../documents/job-photos.ts'
 import { emit, emitAll, emitRemoved, emitRemovedAll, Refused, type Ctx } from '../kernel.ts'
 import { getAllowanceById, getEntry, getRequest } from '../leave/store.ts'
 import { combineInSettings } from '../office/listed.ts'
+import { moveFlySheetPeople } from '../fly-sheets/store.ts'
 import { getLoadOut } from '../load-outs/store.ts'
 import { getPhase } from '../projects/store.ts'
 import { getSiteTime, siteTimesOf } from '../site-times/store.ts'
@@ -68,6 +69,7 @@ export const PERSON_MOVED: readonly string[] = [
   ...MOVED.flatMap((p) => p.columns.map((c) => `${p.table}.${c}`)),
   ...['offers', 'whatsapp_messages', 'calendar_guests', 'own_calendars', 'leave_allowances', 'purchase_votes', 'payment_details', 'identity_details', 'person_game_scores', 'people_off_board'].map((t) => `${t}.person_id`),
   'debriefs.by_person',
+  ...['fly_sheets.issued_by', 'fly_sheet_ticks.by_person', 'fly_sheet_opened.person_id'],
   ...['link_devices', 'link_code_events', 'link_codes', 'link_lost', 'crew_sessions', 'crew_sign_in_codes'].map((t) => `${t}.person_id`),
 ]
 /** The ones left as they are, and why. */
@@ -120,6 +122,7 @@ export const mergeHandlers = {
     await moveOneEach(ctx, into.id, ids)
     await moveVotes(ctx, into.id, ids)
     await moveDebriefs(ctx, 'by_person', into.id, ids)
+    await moveFlySheetPeople(ctx, into.id, ids)
     // Theirs to do (ADR 0286): the tasks the app works out for each person know them by their id.
     await moveTaskIds(ctx, 'person', into.id, ids)
     await movePlaces(ctx, MOVED, into.id, ids)

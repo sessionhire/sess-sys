@@ -83,6 +83,7 @@ import { useAccess, useSeesRates } from '../role.ts'
 import { client } from '../sync.ts'
 import { useToday, useView } from '../view.ts'
 import { ClientField, clientNamed, NewOrNear, JobStatusPill, Page, VenueField, venueNamed } from './common.tsx'
+import { FlySheetsCard } from './FlySheets.tsx'
 import { KitCard, kitSummary } from './Kit.tsx'
 import { VansCard } from './Vans.tsx'
 import { LoadCard } from './Load.tsx'
@@ -421,6 +422,8 @@ export function JobScreen({ view, id, part: asked, task: askedTask, answer = fal
         {/* The crew's wiring plan for an LED screen on its quote (ADR 0212), with its documents as what crew build by: only
             where this device holds the quote. */}
         {part === 'pack' && <WiringCard view={view} job={job} />}
+        {/* Its PA hangs for the crew who fly them (ADR 0390), typed in from the rigging plot above. */}
+        {part === 'pack' && <FlySheetsCard view={view} job={job} />}
         {part === 'pack' &&
           (job.phases.length > 0 ? (
             <ShowPackCard view={view} job={job} />

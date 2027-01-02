@@ -225,6 +225,12 @@ const { array: _boxes, ...HANG_BEFORE } = HANG
 /** Seats that rise towards the back (ADR 0347), and the same as an app from before they could sends them. */
 const RAKED = { ...LAID, id: 'st1', kind: 'seats' as const, name: 'Stalls', up: 0, width: 20, height: 0.9, depth: 27, hung: false, weightKg: null, hangsFrom: [], cols: null, rows: null, lineId: null, rise: 5.4 }
 const { rise: _rise, ...RAKED_BEFORE } = RAKED
+/** A hang of three boxes, as it's typed in from a design. */
+const FLY = {
+  id: 'hang', jobId: 'gala', name: 'Main left', design: 'Rigging plot v1', box: 'J' as const, boxes: ['J8', 'J8', 'J12'], splays: [1, 3],
+  frame: 'J Flying frame, hole 7', frameAngle: 2.5, top: 9.2, bottom: null, weightKg: 245, points: [{ name: 'Front', loadKg: 140 }, { name: 'Rear', loadKg: null }], note: '',
+}
+const TICKED = '2026-01-02T09:00:00.000Z'
 const LOAD_OUT = { id: 'out', projectId: 'gala', name: 'Load out', start: day(6), end: day(7), venueId: 'nb', notes: '' }
 const DELIVERY = { id: 'd1', kind: 'other' as const, what: 'Delivery', ref: null, group: '', qty: 1, days: 1, unitCents: 15000, vat: '13.5' as const }
 
@@ -648,6 +654,17 @@ const CASES: Case[] = [
   // Jobs' debriefs (ADR 0257): a new one, and one changed; who wrote it stays theirs.
   c('debrief.save', { id: 'gala-aoife', jobId: 'gala', by: 'aoife', wrong: '  A DI box   failed ', unused: '2 of the 8 XLRs', venue: 'Lift is out of order' }),
   c('debrief.save', { id: 'gala-aoife', jobId: 'gala', wrong: '', unused: '', venue: 'Lift fixed' }, { as: 'changed', before: [m('debrief.save', { id: 'gala-aoife', jobId: 'gala', by: 'aoife', wrong: 'A DI box failed', unused: '', venue: '' })] }),
+  // A job's fly sheets (ADR 0390): saved, changed, issued, issued again with a tick that no longer counts, ticked, opened and removed.
+  c('flySheet.save', { ...FLY, name: '  Main   left ', note: ' Keep clear of the truss ' }),
+  c('flySheet.save', { ...FLY, splays: [1, 4] }, { as: 'changed once issued', before: [m('flySheet.save', FLY), m('flySheet.issue', { id: 'hang', rev: 1, checked: true, by: 'aoife' })] }),
+  c('flySheet.issue', { id: 'hang', rev: 1, checked: true, by: 'aoife' }, { before: [m('flySheet.save', FLY)] }),
+  c('flySheet.issue', { id: 'hang', rev: 2, checked: true, by: 'aoife' }, {
+    as: 'again, with a line changed',
+    before: [m('flySheet.save', FLY), m('flySheet.issue', { id: 'hang', rev: 1, checked: true, by: 'aoife' }), m('flySheet.tick', { id: 'hang', row: 'b3', on: true, version: 1, by: 'aoife', at: TICKED }), m('flySheet.save', { ...FLY, splays: [1, 4] })],
+  }),
+  c('flySheet.tick', { id: 'hang', row: 'b2', on: true, version: 1, by: 'aoife', at: TICKED }, { before: [m('flySheet.save', FLY), m('flySheet.issue', { id: 'hang', rev: 1, checked: true, by: 'aoife' })] }),
+  c('flySheet.open', { id: 'hang', version: 1, by: 'aoife', at: TICKED }, { before: [m('flySheet.save', FLY), m('flySheet.issue', { id: 'hang', rev: 1, checked: true, by: 'aoife' })] }),
+  c('flySheet.remove', { id: 'hang' }, { before: [m('flySheet.save', FLY)] }),
   // The shared to-do list (ADR 0286): a task written, changed, given, marked, ticked and removed; and a worked-out one given.
   c('task.save', { id: 'haze', title: '  Order   haze fluid ', note: ' Two 5 litre drums ', jobId: 'gala', ownerId: 'aoife', dueOn: day(2), by: 'aoife' }),
   c('task.save', { id: 'haze', title: 'Order haze', note: '', jobId: null, ownerId: null, dueOn: null }, { as: 'changed', before: [m('task.save', { id: 'haze', title: 'Order haze fluid', note: '', jobId: 'gala', ownerId: null, dueOn: null, by: 'aoife' })] }),

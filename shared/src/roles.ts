@@ -140,6 +140,12 @@ export const COMMAND_NEEDS: Record<CommandName, Ability> = {
   'siteTime.set': 'steps',
   // A job's load-out check (ADR 0302) reports what wasn't on the van, so it asks what a report does.
   'loadOut.check': 'fault',
+  // A job's fly sheets (ADR 0390): made and issued by whoever changes the job; ticked and opened by anyone working from one.
+  'flySheet.save': 'jobs',
+  'flySheet.issue': 'jobs',
+  'flySheet.remove': 'jobs',
+  'flySheet.tick': 'fault',
+  'flySheet.open': 'fault',
   // Consumables (ADR 0285): whoever runs the stock marks them and settles what a job used.
   'consumable.set': 'stock',
   'consumable.used': 'stock',

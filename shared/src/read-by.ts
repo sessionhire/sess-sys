@@ -37,6 +37,8 @@ export const READ_BY = {
   attachment: 'rule',
   debrief: 'rule',
   task: 'rule',
+  // A fly sheet still being typed, and who hasn't opened one (ADR 0390).
+  flySheet: 'rule',
   // What is on a 3D plan goes with the plan (ADR 0330).
   venueMark: 'rule',
   layoutItem: 'rule',

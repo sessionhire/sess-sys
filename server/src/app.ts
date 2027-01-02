@@ -35,6 +35,8 @@ import { CELEBRATE_SCRIPT, COPY_SCRIPT, EGG_SCRIPT, TEXT_SIZE_SCRIPT } from './c
 import { PHOTOS_SCRIPT } from './crew/photos-page.ts'
 import { ADD_PHOTOS_SCRIPT } from './crew/add-products-page.ts'
 import { IN_APP_SCRIPT, registerInApp } from './crew/in-app.ts'
+import { KEEP_SCRIPT } from './crew/fly-keep.ts'
+import { FLY_SCRIPT } from './crew/fly-page.ts'
 import { PHONE_SCRIPT } from './crew/phone-page.ts'
 import { registerAddProductsLink } from './crew/add-products-link.ts'
 import { PILLS_SCRIPT } from './applications/page.ts'
@@ -576,7 +578,7 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   // The server's own pages get a strict content security policy (audit finding 24); the app shell sets its own as it's
   // served, below, and a document's file a stricter one of its own (ADR 0029). Anything else isn't a page, and needs only
   // to stay out of other sites' frames.
-  const pages = pagePolicy([COPY_SCRIPT, CELEBRATE_SCRIPT, EGG_SCRIPT, TEXT_SIZE_SCRIPT, PILLS_SCRIPT, PHOTOS_SCRIPT, ADD_PHOTOS_SCRIPT, IN_APP_SCRIPT, PHONE_SCRIPT, VEHICLE_SCRIPT])
+  const pages = pagePolicy([COPY_SCRIPT, CELEBRATE_SCRIPT, EGG_SCRIPT, TEXT_SIZE_SCRIPT, PILLS_SCRIPT, PHOTOS_SCRIPT, ADD_PHOTOS_SCRIPT, IN_APP_SCRIPT, PHONE_SCRIPT, VEHICLE_SCRIPT, FLY_SCRIPT, KEEP_SCRIPT])
   app.addHook('onSend', async (req, reply) => {
     reply.header('x-content-type-options', 'nosniff')
     if (!reply.hasHeader('content-security-policy')) {

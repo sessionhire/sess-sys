@@ -238,7 +238,7 @@ const INSIDE: Record<string, readonly string[]> = {
   // The email as it was handed to Gmail, kept until Gmail says whether it went (ADR 0362), a week at most: once it has gone it is a quote email or a damage statement, above.
   'left out: an email while it is being sent': ['damage_email_sends.held', 'quote_email_sends.held'],
   nobody: [
-    'assistant_mailbox.scopes', 'counts.items', 'counts.products', 'counts.summary', 'counts.unknown', 'crew_calls.call_times', 'crew_calls.needs_certificates', 'day_cards.card', 'job_photos.tags', 'job_stops.calls', 'job_stops.offers', 'load_outs.short',
+    'assistant_mailbox.scopes', 'counts.items', 'counts.products', 'counts.summary', 'counts.unknown', 'crew_calls.call_times', 'crew_calls.needs_certificates', 'day_cards.card', 'job_photos.tags', 'job_stops.calls', 'job_stops.offers', 'load_outs.short', 'fly_sheets.content', 'fly_sheets.issued',
     'mail_threads.drafted_lines', 'models.accessories', 'models.aliases', 'models.not_same', 'models.panel', 'packages.items', 'projects.cabled', 'projects.hire', 'quote_emails.seen_ids', 'quote_pictures.about', 'quotes.lines',
     'rms_opportunities.tags', 'role_prices.by_grade', 'role_prices.needs_certificates', 'settings.cable_colours', 'settings.task_times', 'subhire_orders.got', 'subhire_orders.lines', 'trackers.place', 'vehicles.checks', 'venue_layout_items.at', 'venue_layout_items.hangs_from', 'venue_layout_items.pa_array', 'venue_marks.points', 'venue_sights.at',
   ],

@@ -1,4 +1,5 @@
 import { LOGO_SVG, firstName, type OfficeDetails } from '@sh/shared'
+import { KEEP_SCRIPT } from './fly-keep.ts'
 import { CSS, fieldError, h, invalid, officeBlock, STATUS_BAR, TEXT_SIZE_META, TEXT_SIZE_SCRIPT } from './page.ts'
 
 /**
@@ -10,7 +11,7 @@ import { CSS, fieldError, h, invalid, officeBlock, STATUS_BAR, TEXT_SIZE_META, T
 export const pageHead = (title: string, heading: string, small?: string) => `<!doctype html><html lang="en-IE"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">${TEXT_SIZE_META}
 <meta name="robots" content="noindex">${STATUS_BAR}<title>${h(title)}</title><style>${CSS}</style></head>
 <body><main><header class="top"><span class="mark">${LOGO_SVG}</span><div><b>Session Hire</b><h1>${heading}</h1>${small ? `<small>${small}</small>` : ''}</div></header>`
-export const pageFoot = `</main><script>${TEXT_SIZE_SCRIPT}</script></body></html>`
+export const pageFoot = `</main><script>${TEXT_SIZE_SCRIPT}</script><script>${KEEP_SCRIPT}</script></body></html>`
 
 /**
  * What a page opened from a link answers one send too many with (ADR 0388): a page, as everything else there is, saying
