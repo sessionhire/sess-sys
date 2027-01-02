@@ -61,6 +61,7 @@ import { Heading } from '../Icon.tsx'
 import { Sideways } from '../more.tsx'
 import { useAccess } from '../role.ts'
 import { lastPaidBy, PaymentLine, usePaymentStanding } from '../crew/PaymentLine.tsx'
+import { InvoiceLine } from '../crew/TimesheetPapers.tsx'
 import { Pending } from '../StatusPill.tsx'
 import { client } from '../sync.ts'
 import { JOBS, MONEY } from '../Up.tsx'
@@ -830,6 +831,7 @@ function Freelancers({ m }: { m: MoneyView }) {
           {paid && c.paidOn && ` · paid ${dayLabel(c.paidOn)}`}
         </p>
         {!paid && <PaymentLine standing={standing} personId={c.row.person?.id} lastPaid={c.row.person ? lastPaid.get(c.row.person.id) : undefined} />}
+        <InvoiceLine r={c.row} paid={paid} open />
       </div>
       <div className="actions">
         <span className="amount">{money(c.cents)}</span>

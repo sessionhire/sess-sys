@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { dayLabel, daysLabel, euro, firstName, type CrewCall, type Offer, type Person } from './crew.ts'
 import { day } from './day.ts'
+import type { FileType } from './documents.ts'
 import { EURO_HINT } from './money.ts'
 import { cleanText, euroCents, text, wrongType } from './plain.ts'
 
@@ -56,6 +57,83 @@ export interface Timesheet {
    * screen says the amounts are hidden rather than adding them up. Never stored.
    */
   amountsHidden?: boolean
+  /** The receipts behind its extras, and the freelancer's invoice for it (ADR 0390), in the order they came. Left out when there are none. */
+  papers?: TimesheetPaper[]
+}
+
+/** What's kept with a timesheet: a receipt for an extra, or the freelancer's invoice. */
+export const TIMESHEET_PAPER_KINDS = ['receipt', 'invoice'] as const
+export type TimesheetPaperKind = (typeof TIMESHEET_PAPER_KINDS)[number]
+
+export interface TimesheetPaper {
+  id: string
+  kind: TimesheetPaperKind
+  /** The file's type and size, never its name or where it's kept. */
+  type: FileType
+  bytes: number
+  at: string
+  /** Sent by the freelancer on their link, or added by the office. */
+  via: 'link' | 'app'
+  /** An invoice's own number, as they gave it. */
+  number?: string
+  /** What an invoice comes to before VAT, as they gave it, to hold against what was approved. */
+  cents?: number
+}
+
+/** A timesheet has room for this many receipts, and one invoice. */
+export const MAX_RECEIPTS = 20
+/** How many receipts go in one send from the link: one form, of a size a phone on site can send. */
+export const RECEIPTS_AT_ONCE = 5
+
+/** What a paper is sent with. Its file goes beside it, so it needs signal and isn't a command. */
+export const timesheetPaperDetails = z
+  .object({
+    id,
+    offerId: id,
+    kind: z.enum(TIMESHEET_PAPER_KINDS),
+    number: text(60, 'The invoice number').default(''),
+    cents: z.number(wrongType(EURO_HINT)).int(EURO_HINT).min(1, EURO_HINT).max(10_000_000_00, EURO_HINT).nullable().default(null),
+  })
+  .refine((p) => p.kind !== 'invoice' || p.cents !== null, { message: 'Put in what the invoice comes to before VAT, in euro.', path: ['cents'] })
+export type TimesheetPaperDetails = z.infer<typeof timesheetPaperDetails>
+
+/** What the server records a paper sent as: not a command, as it carries the file. */
+export const TIMESHEET_PAPER_ACTION = 'timesheet.paper'
+
+/** Said where there is nowhere to keep files yet. */
+export const PAPERS_WAIT = "Receipts and invoices wait on the storage bucket, which isn't set up on this server."
+
+export const receiptsOf = (t: Pick<Timesheet, 'papers'> | undefined): TimesheetPaper[] => (t?.papers ?? []).filter((p) => p.kind === 'receipt')
+export const invoiceOf = (t: Pick<Timesheet, 'papers'> | undefined): TimesheetPaper | undefined => (t?.papers ?? []).find((p) => p.kind === 'invoice')
+
+/**
+ * Why a receipt or an invoice can't go on a timesheet (now), or null when it can. Receipts go with what was sent, until
+ * it's paid. An invoice is for what the office approved, so it waits for that; one still to come can follow a payment,
+ * as accounts need it either way, but the one a payment was made on stays.
+ */
+export function noPaperReason(kind: TimesheetPaperKind, t: Pick<Timesheet, 'status' | 'papers'> | undefined, paid: boolean): string | null {
+  if (!t) return kind === 'receipt' ? 'Send the timesheet first, then its receipts.' : 'An invoice goes with an approved timesheet, and there is none for this booking yet.'
+  if (kind === 'receipt') {
+    if (paid) return 'This one is paid, so its receipts are settled.'
+    return receiptsOf(t).length >= MAX_RECEIPTS ? `A timesheet has room for ${MAX_RECEIPTS} receipts.` : null
+  }
+  if (t.status !== 'approved') return 'The office checks the timesheet first. Once it is approved, the invoice is for that amount.'
+  return paid && invoiceOf(t) ? 'This one is paid, so its invoice is settled.' : null
+}
+
+/** How an invoice stands against what was approved, before VAT: the same, or so many cents over (or under, as a minus). */
+export function invoiceAgainst(t: Pick<Timesheet, 'days' | 'dayRateCents' | 'extras' | 'papers'>): { over: number } | undefined {
+  const invoice = invoiceOf(t)
+  return invoice?.cents === undefined ? undefined : { over: invoice.cents - timesheetTotal(t).total }
+}
+
+/** "Invoice 0042 for €678, as approved", "Invoice for €700: €22 more than approved". Before VAT, both. */
+export function invoiceLine(t: Pick<Timesheet, 'days' | 'dayRateCents' | 'extras' | 'papers'>): string | undefined {
+  const invoice = invoiceOf(t)
+  const against = invoiceAgainst(t)
+  if (!invoice || !against) return undefined
+  const what = `Invoice${invoice.number ? ` ${invoice.number}` : ''} for ${euro(invoice.cents ?? 0)}`
+  return against.over === 0 ? `${what}, as approved` : `${what}: ${euro(Math.abs(against.over))} ${against.over > 0 ? 'more' : 'less'} than approved`
 }
 
 export interface TimesheetEntities {
@@ -73,6 +151,8 @@ export const timesheetCommandSchemas = {
   'timesheet.approve': z.object({ id, days, dayRateCents: rate, extras, officeNote: text(1000, 'The note') }),
   /** Take an approval back, to change it. */
   'timesheet.reopen': z.object({ id }),
+  /** Take a receipt or the invoice off it; its file is deleted from the storage. */
+  'timesheet.paperRemove': z.object({ id, paper: id }),
 } as const
 
 /** The days at the rate, the extras, and both. */

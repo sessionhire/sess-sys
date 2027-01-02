@@ -1178,7 +1178,7 @@ export function tellMessage(event: TellEvent, p: Addressee, ctx: TellContext, li
           `Hi ${first}, your timesheet for ${job} is approved${ctx.summary ? `: ${ctx.summary}` : ''}.`,
           ctx.changes?.length && `We changed what you sent: ${ctx.changes.join('; ')}.`,
           `It's here, with any note from us: ${timesheet}`,
-          'Payment follows the usual way.',
+          'You can send your invoice from the same page. Payment follows the usual way.',
         ]),
         subject: `Timesheet approved: ${job}`,
         what: 'timesheet approval',

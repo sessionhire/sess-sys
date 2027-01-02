@@ -79,7 +79,7 @@ export const IN_APP_SCRIPT = `
         }).catch(function () { say(navigator.onLine ? "The file couldn't be opened. Try again." : NO_SIGNAL) })
       }
 
-      var FILE = /^\\/f\\/[^/]+(\\/sheet\\/[^/]+)?\\/documents\\/[^/]+$|^\\/f\\/[^/]+\\/data\\.json$/
+      var FILE = /^\\/f\\/[^/]+(\\/sheet\\/[^/]+)?\\/documents\\/[^/]+$|^\\/f\\/[^/]+\\/timesheet\\/[^/]+\\/papers\\/[^/]+$|^\\/f\\/[^/]+\\/data\\.json$/
       document.addEventListener('click', function (e) {
         var a = e.target.closest && e.target.closest('a[href]')
         if (!a || e.defaultPrevented || a.origin !== location.origin) return

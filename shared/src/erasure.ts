@@ -5,6 +5,7 @@ import { irishToday } from './day.ts'
 import { DOCUMENT_ACTIONS, type DocumentAction } from './documents.ts'
 import { OWN_CALENDAR_ACTIONS, type OwnCalendarAction } from './own-calendar.ts'
 import { PHOTO_ACTIONS, type PhotoAction } from './photos.ts'
+import { TIMESHEET_PAPER_ACTION } from './timesheets.ts'
 import { yearOf, type LeaveAllowance, type LeaveRequest, type LeaveStatus, type LieuEntry } from './leave.ts'
 
 /**
@@ -216,7 +217,7 @@ const only =
  * what it carried after the person is erased. The test beside this file
  * checks every command naming a person is listed.
  */
-export const PERSON_COMMANDS: Partial<Record<CommandName | DocumentAction | OwnCalendarAction | PhotoAction, PersonCommand>> = {
+export const PERSON_COMMANDS: Partial<Record<CommandName | DocumentAction | OwnCalendarAction | PhotoAction | typeof TIMESHEET_PAPER_ACTION, PersonCommand>> = {
   // The name is the one they have now: "Erased person", or the name kept with their pay or leave records.
   'person.upsert': { names: { field: 'id' }, refused: true, keep: (a, name) => ({ ...only('id', 'kind')(a), name }) },
   // Which details changed, never what to: the history's words need only that.
@@ -245,6 +246,8 @@ export const PERSON_COMMANDS: Partial<Record<CommandName | DocumentAction | OwnC
   // Their answer stays as a record of work; what they wrote with it goes.
   'offer.respond': { names: { field: 'id', via: 'offer' }, refused: true, keep: (a) => ({ ...a, note: '' }) },
   'timesheet.send': { names: { field: 'id', via: 'offer' }, refused: true, keep: (a) => ({ ...a, note: '' }) },
+  // A receipt or an invoice with it (ADR 0390): which booking and what kind stay, never the number they gave the invoice.
+  [TIMESHEET_PAPER_ACTION]: { names: { field: 'id', via: 'offer' }, refused: true, keep: only('id', 'paper', 'kind', 'type', 'bytes') },
   // Leave keeps no dates, notes or reasons here. A record kept under the Working Time Act holds its own dates, days and
   // decision, which the history reads from it; once its three years are up it goes, and nothing here names a day.
   'leave.request': { names: { field: 'personId' }, refused: true, keep: only('id', 'personId', 'type') },
@@ -282,7 +285,7 @@ export const PERSON_COMMANDS: Partial<Record<CommandName | DocumentAction | OwnC
  * the caller holds (the server's tables, or a device's copy).
  */
 export function personNamedBy(name: string, args: unknown, personOf: (record: PersonRecord, id: string) => string | undefined): string | undefined {
-  const rule = PERSON_COMMANDS[name as CommandName | DocumentAction | OwnCalendarAction | PhotoAction]
+  const rule = PERSON_COMMANDS[name as CommandName | DocumentAction | OwnCalendarAction | PhotoAction | typeof TIMESHEET_PAPER_ACTION]
   if (!rule || !args || typeof args !== 'object') return undefined
   const value = (args as Args)[rule.names.field]
   if (typeof value !== 'string') return undefined
@@ -291,7 +294,7 @@ export function personNamedBy(name: string, args: unknown, personOf: (record: Pe
 
 /** A command's arguments with only what erasing keeps, or as they are when it isn't about a person. */
 export function keptArgs(name: string, args: unknown, personName: string): unknown {
-  const rule = PERSON_COMMANDS[name as CommandName | DocumentAction | OwnCalendarAction | PhotoAction]
+  const rule = PERSON_COMMANDS[name as CommandName | DocumentAction | OwnCalendarAction | PhotoAction | typeof TIMESHEET_PAPER_ACTION]
   if (!rule || !args || typeof args !== 'object') return args
   return rule.keep(args as Args, personName)
 }

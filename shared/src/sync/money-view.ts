@@ -48,7 +48,7 @@ import { mergeDraft } from '../draft-merge.ts'
 import { jobForDraft, jobMark, jobMoves, moveWords, quotedJob, type MoveKind, type QuotedJob } from '../quoted-job.ts'
 import { atPickWhy, notCharged } from '../kit.ts'
 import { DEPARTMENT_LABELS } from '../stock.ts'
-import { timesheetTotal } from '../timesheets.ts'
+import { invoiceOf, timesheetTotal } from '../timesheets.ts'
 import type { View } from './client-types.ts'
 import type { CrewView } from './crew-view.ts'
 import type { JobsView, JobView } from './jobs-view.ts'
@@ -1122,10 +1122,11 @@ export function costsCsv(money: MoneyView, period: Period): string {
     .filter(({ on }) => on >= period.start && on <= period.end)
     .sort((a, b) => a.on.localeCompare(b.on) || (a.c.row.person?.name ?? '').localeCompare(b.c.row.person?.name ?? ''))
   return csvText(
-    ['Approved on', 'Freelancer', 'Trading as', 'VAT number', 'Job', 'Role', 'Days', 'Day rate (EUR)', 'Fees (EUR)', 'Extras (EUR)', 'Total (EUR)', 'Paid on'],
+    ['Approved on', 'Freelancer', 'Trading as', 'VAT number', 'Job', 'Role', 'Days', 'Day rate (EUR)', 'Fees (EUR)', 'Extras (EUR)', 'Total (EUR)', 'Paid on', 'Invoice number', 'Invoice before VAT (EUR)'],
     all.map(({ c, on }) => {
       const t = c.row.timesheet
       const p = c.row.person
+      const invoice = invoiceOf(t)
       return [
         on,
         p?.name ?? '',
@@ -1139,6 +1140,8 @@ export function costsCsv(money: MoneyView, period: Period): string {
         amount(c.row.total.extras),
         amount(c.row.total.total),
         c.paidOn ?? '',
+        invoice?.number ?? '',
+        invoice?.cents === undefined ? '' : amount(invoice.cents),
       ]
     })
   )

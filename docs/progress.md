@@ -3,6 +3,18 @@
 Newest first. Each entry says what changed, what was checked, and what is
 waiting on someone.
 
+## 2 January 2027: Receipts and invoices from a freelancer's own link
+
+The first of the five features picked from the review of other companies' software of 1 January ("Work on all of these"):
+[ADR 0390](adr/0390-receipts-and-an-invoice-with-a-timesheet.md). 1.440.0.
+
+- **From the link:** receipts once the timesheet is in, the invoice once it's approved, with the amount and who to make
+  it out to. No script is needed.
+- **In the office:** the receipts above the extras being checked; under Money › Owed each row says whether the invoice is
+  in and as approved, and opens it.
+- **The accountant's file** of freelancers' costs has the invoice's number and its total before VAT as its last columns.
+- **Waiting on Colly:** it all goes with timesheets, which are off in live.
+
 ## 2 January 2027: The build tools brought up to date
 
 On Colly's go ("You can continue working through that list"), the last of the audit's small findings. 1.439.20.

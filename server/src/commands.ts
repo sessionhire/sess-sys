@@ -159,6 +159,7 @@ async function rateDepartmentOf(q: Queryable, name: CommandName, args: unknown):
     case 'timesheet.send':
     case 'timesheet.approve':
     case 'timesheet.reopen':
+    case 'timesheet.paperRemove':
       return one('SELECT c.department FROM offers o JOIN crew_calls c ON c.id = o.call_id WHERE o.id = $1')
     case 'person.upsert':
       return (await one('SELECT department FROM people WHERE id = $1')) ?? { department: a.department ?? null }

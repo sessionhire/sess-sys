@@ -80,6 +80,7 @@ export function timesheetsView(
           sentAt: was?.sentAt ?? m.createdAt,
           sentVia: was?.sentVia ?? 'app',
           approvedAt: null,
+          ...(was?.papers ? { papers: was.papers } : {}),
           pending: true,
         })
         break
@@ -94,6 +95,16 @@ export function timesheetsView(
       case 'timesheet.reopen': {
         const was = sheets.get((m.args as CommandArgs<'timesheet.reopen'>).id)
         if (was?.status === 'approved') sheets.set(was.id, { ...was, status: 'sent', approvedAt: null, pending: true })
+        break
+      }
+      case 'timesheet.paperRemove': {
+        const a = m.args as CommandArgs<'timesheet.paperRemove'>
+        const was = sheets.get(a.id)
+        if (was?.papers) {
+          const { papers, ...rest } = was
+          const left = papers.filter((p) => p.id !== a.paper)
+          sheets.set(was.id, { ...rest, ...(left.length ? { papers: left } : {}), pending: true })
+        }
         break
       }
     }

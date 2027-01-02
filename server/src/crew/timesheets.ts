@@ -1,5 +1,6 @@
-import { daysLabel, eachDay, irishToday, noTimesheetReason, type CommandArgs, type CrewCall, type Timesheet } from '@sh/shared'
+import { daysLabel, eachDay, irishToday, noTimesheetReason, type CommandArgs, type CrewCall, type Timesheet, type TimesheetPaper } from '@sh/shared'
 import type { Queryable } from '../db.ts'
+import { queueFile } from '../documents/store.ts'
 import { emit, Refused, type Ctx } from '../kernel.ts'
 import { timesheetAsking } from '../office/store.ts'
 import { getCall, getOffer, getPerson } from './store.ts'
@@ -19,7 +20,21 @@ import { getCall, getOffer, getPerson } from './store.ts'
 
 type Row = Record<string, any>
 
-const TIMESHEET = `id, status, days, day_rate_cents, extras, sent, note, office_note, sent_at, sent_via, approved_at`
+const TIMESHEET = `t.id, t.status, t.days, t.day_rate_cents, t.extras, t.sent, t.note, t.office_note, t.sent_at, t.sent_via, t.approved_at,
+  (SELECT jsonb_agg(jsonb_build_object('id', p.id, 'kind', p.kind, 'type', p.file_type, 'bytes', p.file_bytes, 'at', p.added_at, 'via', p.sent_via, 'number', p.number, 'cents', p.cents) ORDER BY p.added_at, p.id)
+     FROM timesheet_papers p WHERE p.timesheet_id = t.id) AS papers`
+
+/** A receipt or an invoice as devices are sent it: what an invoice says of itself only on an invoice, and never where the file is kept. */
+const toPaper = (r: Row): TimesheetPaper => ({
+  id: r.id,
+  kind: r.kind,
+  type: r.type,
+  bytes: r.bytes,
+  at: new Date(r.at).toISOString(),
+  via: r.via,
+  ...(r.number ? { number: r.number } : {}),
+  ...(r.cents === null ? {} : { cents: r.cents }),
+})
 
 const toTimesheet = (r: Row): Timesheet => ({
   id: r.id,
@@ -33,17 +48,18 @@ const toTimesheet = (r: Row): Timesheet => ({
   sentAt: new Date(r.sent_at).toISOString(),
   sentVia: r.sent_via,
   approvedAt: r.approved_at ? new Date(r.approved_at).toISOString() : null,
+  ...(r.papers ? { papers: r.papers.map(toPaper) } : {}),
 })
 
 export async function getTimesheet(q: Queryable, id: string) {
-  const { rows } = await q.query(`SELECT ${TIMESHEET} FROM timesheets WHERE id = $1`, [id])
+  const { rows } = await q.query(`SELECT ${TIMESHEET} FROM timesheets t WHERE t.id = $1`, [id])
   return rows[0] ? toTimesheet(rows[0]) : undefined
 }
 
 /** A person's timesheets, by their booking's offer. */
 export async function timesheetsFor(q: Queryable, personId: string): Promise<Map<string, Timesheet>> {
   const { rows } = await q.query(
-    `SELECT ${TIMESHEET.split(', ').map((c) => `t.${c}`).join(', ')}
+    `SELECT ${TIMESHEET}
        FROM timesheets t JOIN offers o ON o.id = t.id WHERE o.person_id = $1`,
     [personId]
   )
@@ -82,11 +98,14 @@ function checkDays(days: string[], allowed: string[], notAllowed: (d: string[]) 
 const figures = (t: Pick<Timesheet, 'days' | 'dayRateCents' | 'extras' | 'officeNote'>) =>
   JSON.stringify([[...new Set(t.days)].sort(), t.dayRateCents, t.extras.map((e) => [e.what, e.cents]), t.officeNote.trim()])
 
-async function emitTimesheet(ctx: Ctx, id: string) {
+/** Whether it's marked paid on Money (ADR 0042), which settles it. */
+export const isPaid = async (q: Queryable, id: string) => (await q.query('SELECT 1 FROM cost_payments WHERE timesheet_id = $1', [id])).rows.length > 0
+
+export async function emitTimesheet(ctx: Ctx, id: string) {
   await emit(ctx, 'timesheet', id, await getTimesheet(ctx.tx, id))
 }
 
-type TimesheetCommand = 'timesheet.send' | 'timesheet.approve' | 'timesheet.reopen'
+type TimesheetCommand = 'timesheet.send' | 'timesheet.approve' | 'timesheet.reopen' | 'timesheet.paperRemove'
 type Handler<N extends TimesheetCommand> = (ctx: Ctx, args: CommandArgs<N>) => Promise<void>
 
 export const timesheetHandlers: { [N in TimesheetCommand]: Handler<N> } = {
@@ -142,9 +161,22 @@ export const timesheetHandlers: { [N in TimesheetCommand]: Handler<N> } = {
     if (!was) throw new Refused({ code: 'not-found', message: "There's no timesheet for this booking." })
     if (was.status !== 'approved') return
     // Paid is settled for good (ADR 0042): the figures it was paid on stay as approved.
-    const { rows: paid } = await ctx.tx.query('SELECT 1 FROM cost_payments WHERE timesheet_id = $1', [a.id])
-    if (paid.length) throw new Refused({ code: 'conflict', message: 'This timesheet is marked paid, so it stays as approved. Take the payment back on Money first.' })
+    if (await isPaid(ctx.tx, a.id)) throw new Refused({ code: 'conflict', message: 'This timesheet is marked paid, so it stays as approved. Take the payment back on Money first.' })
     await ctx.tx.query(`UPDATE timesheets SET status = 'sent', approved_at = NULL WHERE id = $1`, [a.id])
+    await emitTimesheet(ctx, a.id)
+  },
+
+  async 'timesheet.paperRemove'(ctx, a) {
+    const was = await getTimesheet(ctx.tx, a.id)
+    const paper = was?.papers?.find((p) => p.id === a.paper)
+    // Taken off once is taken off: a second device's Remove finds nothing to do.
+    if (!was || !paper) return
+    if (await isPaid(ctx.tx, a.id)) throw new Refused({ code: 'conflict', message: 'This timesheet is marked paid, so what it was paid on stays with it. Take the payment back on Money first.' })
+    // What the office has approved on stays as it saw it, unless the office takes it off.
+    if (ctx.via === 'link' && paper.kind === 'receipt' && was.status === 'approved')
+      throw new Refused({ code: 'conflict', message: 'The office has approved this timesheet with that receipt on it. Ask them to take it off if it is wrong.' })
+    const { rows } = await ctx.tx.query<{ file_key: string }>('DELETE FROM timesheet_papers WHERE id = $1 AND timesheet_id = $2 RETURNING file_key', [a.paper, a.id])
+    for (const r of rows) await queueFile(ctx.tx, r.file_key, true)
     await emitTimesheet(ctx, a.id)
   },
 }

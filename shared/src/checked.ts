@@ -734,6 +734,7 @@ export const NOT_CHECKED: Record<Exclude<CommandName, keyof typeof CHECKED>, str
   'timesheet.send': "Someone's own hours for a booking, sent again as often as they like until the office approves them.",
   'timesheet.approve': 'Its own form says when a newer version has come in, and the server approves once.',
   'timesheet.reopen': MOVED_ON,
+  'timesheet.paperRemove': GONE,
   'reading.heads': PRESS,
   'messages.prompt': PRESS,
   'assistant.use': PRESS,

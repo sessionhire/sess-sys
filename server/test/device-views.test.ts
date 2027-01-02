@@ -22,8 +22,8 @@ describe('money on a device', () => {
     const { client, signal } = await phone(app)
     const money = client.view().money
     expect(money.costsOwed.map((c) => [c.row.offer.id, c.cents, c.paidOn])).toEqual([['dara-then', 65500, undefined]])
-    const header = 'Approved on,Freelancer,Trading as,VAT number,Job,Role,Days,Day rate (EUR),Fees (EUR),Extras (EUR),Total (EUR),Paid on'
-    expect(rows(costsCsv(money, whole))).toEqual([header, `${today},Dara Quinn,Quinn Audio Ltd,IE1234567T,Harbour Lights,Sound No.1,2,320.00,640.00,15.00,655.00,`])
+    const header = 'Approved on,Freelancer,Trading as,VAT number,Job,Role,Days,Day rate (EUR),Fees (EUR),Extras (EUR),Total (EUR),Paid on,Invoice number,Invoice before VAT (EUR)'
+    expect(rows(costsCsv(money, whole))).toEqual([header, `${today},Dara Quinn,Quinn Audio Ltd,IE1234567T,Harbour Lights,Sound No.1,2,320.00,640.00,15.00,655.00,,,`])
     // Only what was approved within the period.
     expect(rows(costsCsv(money, { start: day(1), end: day(30), label: 'Later' }))).toEqual([header])
     // By the month of the last day worked.
@@ -35,7 +35,7 @@ describe('money on a device', () => {
     const paid = client.view().money
     expect(paid.costsOwed).toEqual([])
     expect(paid.costsPaid.map((c) => [c.row.offer.id, c.paidOn, c.pending])).toEqual([['dara-then', today, true]])
-    expect(rows(costsCsv(paid, whole))[1]!.endsWith(`,655.00,${today}`)).toBe(true)
+    expect(rows(costsCsv(paid, whole))[1]!.endsWith(`,655.00,${today},,`)).toBe(true)
     // Taken back, it's owed again.
     await client.mutate('cost.paid', { id: 'dara-then', on: null })
     expect(client.view().money.costsOwed.map((c) => [c.row.offer.id, c.paidOn, c.pending])).toEqual([['dara-then', undefined, true]])

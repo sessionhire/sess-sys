@@ -22,7 +22,7 @@ import { linkEntity, readLink, saveLink } from '../calendar/store.ts'
 import { getOffer, getPerson } from '../crew/store.ts'
 import { getTimesheet } from '../crew/timesheets.ts'
 import type { Queryable } from '../db.ts'
-import { queueFilesOf } from '../documents/store.ts'
+import { queueFile, queueFilesOf } from '../documents/store.ts'
 import { queueShotsOf } from '../reports/store.ts'
 import { getDamageStatement, getJobBilling, getQuote, getQuoteEmail } from '../finance/store.ts'
 import { emit, emitAll, emitRemoved, type Ctx } from '../kernel.ts'
@@ -351,6 +351,15 @@ export async function erasePerson(ctx: Ctx, personId: string, how: EraseHow): Pr
     const stay = new Set(kept === null ? [] : rows.filter((r) => leaveRecordKept(r, how.today)).map((r) => r.id))
     await remove(ctx, personId, l, (await idsOf(tx, `SELECT id FROM ${l.table} WHERE ${BY_PERSON}`, personId, l.entity)).filter((id) => !stay.has(id)))
     await strip(ctx, l, [...stay])
+  }
+
+  // Their receipts and invoices (ADR 0390) are the pay records Revenue asks for, with their name and bank on them: kept while
+  // their name is, and gone with it, files and all.
+  if (kept === null) {
+    const { rows: papers } = await tx.query<{ file_key: string; timesheet_id: string }>(`DELETE FROM timesheet_papers WHERE ${BY_BOOKING('timesheet_id')} RETURNING file_key, timesheet_id`, [personId])
+    for (const p of papers) await queueFile(tx, p.file_key, true)
+    await tx.query(`UPDATE changes SET data = data - 'papers' WHERE entity = 'timesheet' AND ${BY_BOOKING('entity_id')} AND op = 'put' AND data ? 'papers'`, [personId])
+    for (const id of [...new Set(papers.map((p) => p.timesheet_id))].sort()) await emit(ctx, 'timesheet', id, await getTimesheet(tx, id))
   }
 
   for (const s of STRIPPED) await strip(ctx, s, await idsOf(tx, `SELECT id FROM ${s.table} WHERE ${s.theirs ?? BY_PERSON}`, personId))

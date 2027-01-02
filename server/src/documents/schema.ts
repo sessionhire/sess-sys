@@ -220,6 +220,23 @@ const MIGRATIONS: string[] = [
   `
   ALTER TABLE venue_layout_items ADD COLUMN IF NOT EXISTS panels_kg integer;
   `,
+  // Receipts and the freelancer's invoice, with a booking's timesheet (ADR 0390): each a file, and an invoice its number and what it comes to before VAT.
+  `
+  CREATE TABLE IF NOT EXISTS timesheet_papers (
+    id            text PRIMARY KEY,
+    timesheet_id  text NOT NULL REFERENCES timesheets(id) ON DELETE CASCADE,
+    kind          text NOT NULL CHECK (kind IN ('receipt', 'invoice')),
+    file_key      text NOT NULL UNIQUE,
+    file_type     text NOT NULL CHECK (file_type IN ('pdf', 'jpeg', 'png', 'webp', 'heic')),
+    file_bytes    integer NOT NULL,
+    added_at      timestamptz NOT NULL DEFAULT now(),
+    sent_via      text NOT NULL CHECK (sent_via IN ('link', 'app')),
+    number        text NOT NULL DEFAULT '',
+    cents         integer CHECK (cents > 0)
+  );
+  CREATE INDEX IF NOT EXISTS timesheet_papers_timesheet ON timesheet_papers (timesheet_id);
+  CREATE UNIQUE INDEX IF NOT EXISTS timesheet_papers_one_invoice ON timesheet_papers (timesheet_id) WHERE kind = 'invoice';
+  `,
 ]
 
 export const DOCUMENTS: Module = { versionTable: 'documents_schema_version', migrations: MIGRATIONS }
