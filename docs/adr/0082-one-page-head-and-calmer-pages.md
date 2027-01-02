@@ -1,6 +1,6 @@
 # ADR 0082: One page head on every screen, and calmer pages
 
-- **Status:** accepted
+- **Status:** accepted; the title's line is one height at a desk, and the eleven titles still drawn inside a card moved to the page's head, by [ADR 0381](0381-the-same-thing-is-drawn-and-written-one-way.md)
 - **Date:** 27 October 2026
 - **Asked for by:** Colly, 27 October 2026 (chose option A of the proposal)
 

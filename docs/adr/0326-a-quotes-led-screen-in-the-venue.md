@@ -1,6 +1,6 @@
 # ADR 0326: A quote's LED screen in the venue
 
-- **Status:** accepted
+- **Status:** accepted; its sheet closes on a press outside, as the screen builder's does, by [ADR 0381](0381-the-same-thing-is-drawn-and-written-one-way.md)
 - **Date:** 26 December 2026
 - **Asked for by:** Colly, on the next steps offered for the venues' 3D plans: "Start on these."
 - **Builds on:** [ADR 0207](0207-an-led-screen-built-on-a-quote.md) (the LED screen builder), [ADR 0311](0311-a-venue-in-3d.md) (a venue
