@@ -1,6 +1,6 @@
 # ADR 0231: Combining products typed in twice
 
-- **Status:** accepted
+- **Status:** accepted; the consumable setting, a load-out's short list and two more places follow the kept product, a test searches every table for the old one, and a product others were combined into can't be removed, by [ADR 0386](0386-done-once-tried-again-and-asleep-while-nothing-waits.md)
 - **Date:** 30 November 2026
 - **Asked for by:** Colly, 30 November 2026: "Can you create a function in the admin area to merge similar products
   together?" and "There are a few that look like duplicates". Colly agreed the plan the same evening ("yes to all").

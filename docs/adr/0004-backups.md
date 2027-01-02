@@ -127,3 +127,8 @@ server needs no key at all.
   inside the 30 s `drainingSeconds` in `railway.json`; one that doesn't
   finish is marked "stopped partway by a restart", which doesn't hold up
   "Back up now", and the next server makes it up a minute after it starts.
+- Later (2 January 2027, audit of 1 January,
+  [ADR 0386](0386-done-once-tried-again-and-asleep-while-nothing-waits.md)): the wait for a backup under way is
+  18 s and the server answers for 8 s at most first, so the two end inside the 30 s, where 25 and 5 ended exactly on
+  it. A run an older server left marked as under way is marked stopped two minutes after a newer server starts, and
+  made up at two and a half; each night starts its own count of retries.

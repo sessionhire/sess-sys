@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.439.15',
+    date: '2027-01-02',
+    title: 'A job back to Quoted no longer tells crew “You’re off”, an enquiry is read once, and the server rests when nothing is waiting',
+    what: "On Colly's go, the small findings about reliability from the audit of 1 January, the ones on the server's side. None of them lost anything anyone had typed. When a job is put back to Quoted, its booked crew's phones now say “Not confirmed yet” and to ring the office before setting out, where they said “You're off”; and if the job is confirmed again before the call, their call comes back (“Back on: call 07:30”), where it used to stay gone. While a new version is going live two copies of the server run for a few seconds: a new enquiry is now read by one of them only, so it can't become two jobs and two draft quotes, and the morning list is made once. A backup that a new version cut off is made up a couple of minutes after the new one starts; before, that night could be left without one. A change that arrives while the database is busy is tried again by itself, where it was turned down with the words for a fault in the app. A crew call sent twice is refused as “This call already exists”, not “This job”. The server no longer asks the database something every minute for ever: the watch on a quote's email, the emails to people who applied and the WhatsApp sender now wake only when something is waiting, so the database can rest overnight, which is what it's charged by. Combining two products now carries “used up on jobs” and its level to order more at to the one that's kept, and a van's load-out check that named the old product as short names the kept one; a product that another was combined into says why it can't be removed. Kit on a job longer than 400 days counts as out for the whole job, not just its first 400 days. The check for eleven hours' rest between days is right on the two nights the clocks change. And “Ended, not billed” on Money says which jobs it lists: those quoted from 1 January, and those put in since with no quote.",
+    prs: [743],
+    adrs: [386],
+  },
+  {
     version: '1.439.14',
     date: '2027-01-02',
     title: 'The client’s quote link says as much as the PDF, a tap on a freelancer’s page lands on the link pressed, and small red words read on white',

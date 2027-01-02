@@ -91,6 +91,18 @@ describe('the shortage forecast', () => {
     expect(s.weeks.find((w) => w.monday === '2026-10-12')!.short).toBe(0)
   })
 
+  it('counts kit on a job longer than 400 days as out for all of it (audit of 1 January 2027)', () => {
+    // A residency with a part this month and a part sixteen months on holds its kit throughout. Another job inside its last weeks is short.
+    const list = forecast(
+      [project('a', 'Residency'), project('b', 'Castle Gig')],
+      [phase('p1', 'a', '2026-10-20', '2026-10-21'), phase('p2', 'a', '2028-02-01', '2028-02-02'), phase('p3', 'b', '2028-01-10', '2028-01-11')],
+      [line('k1', 'a', 3), line('k2', 'b', 3)],
+    )
+    expect(list).toHaveLength(1)
+    expect(list[0]).toMatchObject({ short: 2, first: '2028-01-09' })
+    expect(list[0]!.jobs.map((j) => j.name)).toEqual(['Castle Gig', 'Residency'])
+  })
+
   it('groups by the day to order by: now once it has come, a fortnight, or later', () => {
     const at = (start: string) => forecast([project('a', 'A')], [phase('p1', 'a', start, start)], [line('k1', 'a', 6)])[0]!
     expect(at('2026-10-05').group).toBe('now')

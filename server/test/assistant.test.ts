@@ -262,4 +262,45 @@ describe('Claude’s to-do list (ADR 0097)', () => {
     now = new Date('2026-11-09T07:00:00Z') // the next Monday
     expect(await todo.due()).toBe(true)
   })
+
+  it('is made by one server when two look at once, as during a deploy (audit, 1 January 2027)', async () => {
+    // Proves: the server going and the one coming, each on its own timer, no longer both write the morning's list, which
+    // put every follow-up on the shared to-do list twice and asked Claude twice.
+    const { app, db } = await setup({ answer })
+    await ok(app, m('assistant.use', { on: true }))
+    const now = new Date('2026-11-02T07:05:00Z')
+    let asked = 0
+    const server = () =>
+      new Todo(
+        db,
+        new Assistant(db, {
+          apiKey: 'test',
+          model: 'claude-opus-5-5',
+          limitCents: 5_000,
+          ask: async () => {
+            asked++
+            await new Promise((r) => setTimeout(r, 20))
+            return { json: answer, model: 'claude-opus-5-5', inputTokens: 1, outputTokens: 1 }
+          },
+        }),
+        undefined,
+        () => now,
+      )
+    const [going, coming] = [server(), server()]
+    const made = await Promise.all([going.morning(), coming.morning()])
+    expect(made.filter(Boolean)).toHaveLength(1)
+    expect(asked).toBe(1)
+    expect((await db.query('SELECT 1 FROM assistant_lists')).rows).toHaveLength(1)
+    // Whichever looks next finds it made.
+    expect(await coming.morning()).toBeUndefined()
+    expect(await going.morning()).toBeUndefined()
+    expect(asked).toBe(1)
+
+    // One that fails is let go at once, for the next look to try.
+    const next = new Date('2026-11-03T07:05:00Z')
+    const failing = new Todo(db, new Assistant(db, { apiKey: 'test', model: 'claude-opus-5-5', limitCents: 5_000, ask: async () => Promise.reject(new NoAnswer('Claude gave no answer.')) }), undefined, () => next)
+    await expect(failing.morning()).rejects.toThrow('Claude gave no answer.')
+    const after = new Todo(db, new Assistant(db, { apiKey: 'test', model: 'claude-opus-5-5', limitCents: 5_000, ask: async () => ({ json: answer, model: 'claude-opus-5-5', inputTokens: 1, outputTokens: 1 }) }), undefined, () => next)
+    expect(await after.morning()).toMatchObject({ how: 'morning' })
+  })
 })

@@ -108,6 +108,11 @@ const MIGRATIONS: string[] = [
   ALTER TABLE day_cards ADD COLUMN IF NOT EXISTS tries integer NOT NULL DEFAULT 0;
   ALTER TABLE day_cards ADD COLUMN IF NOT EXISTS retry_at timestamptz;
   `,
+  // A card that said it's off is looked at again while its day lasts, in case the job is put back (day-cards.ts): found by
+  // its day, as the ones that are up are found by being up.
+  `
+  CREATE INDEX IF NOT EXISTS day_cards_off ON day_cards (day) WHERE state = 'off';
+  `,
 ]
 
 export const PUSH: Module = { versionTable: 'push_schema_version', migrations: MIGRATIONS }

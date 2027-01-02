@@ -1,5 +1,5 @@
 import { dayLabel, irishToday, newId, spanLabel, type CommandInput, type CommandName, type HistoryPage, type Mutation, type Quote, type QuoteEmail, type QuoteEmailPrefill } from '@sh/shared'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { GMAIL_READ_SCOPE, GMAIL_SEND_SCOPE, Gmail } from '../src/assistant/gmail.ts'
 import { seal } from '../src/calendar/crypto.ts'
 import { encodedWord, mime } from '../src/finance/quote-email.ts'
@@ -628,5 +628,54 @@ describe('sending a quote to the client by email (ADR 0101)', () => {
     expect(mail.parts[1]!.head).toContain(`filename="Quote 1 - Failte.pdf"; filename*=UTF-8''Quote%201%20-%20F%C3%A1ilte.pdf`)
     expect(mail.parts[1]!.body.toString()).toBe('%PDF-1.7')
   })
-})
 
+  it('looks at an email when its next look is due, and asks the database nothing with none being watched (ADR 0008; audit of 1 January 2027)', async () => {
+    const s = await setup()
+    await s.send(m('quoting.email', { on: true }))
+    await s.connect([GMAIL_READ_SCOPE, GMAIL_SEND_SCOPE])
+    const watch = s.app.quoteWatch
+    const look = vi.spyOn(watch, 'look')
+    const settle = async () => {
+      await Promise.all(look.mock.results.map((r) => r.value))
+      await new Promise((r) => setImmediate(r))
+    }
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true })
+    try {
+      // No quote has been emailed: one look as the server starts, and no more however long it runs.
+      watch.start()
+      await vi.advanceTimersByTimeAsync(1_000)
+      await settle()
+      expect(look).toHaveBeenCalledTimes(1)
+      await vi.advanceTimersByTimeAsync(6 * 60 * 60_000)
+      await settle()
+      expect(look).toHaveBeenCalledTimes(1)
+
+      // A quote goes: its email is looked at a few seconds later.
+      const start = (await s.prefill()).json() as QuoteEmailPrefill
+      const res = await s.post({ to: ['ruairi@example.com'], subject: start.subject, message: 'Attached.', number: start.number, key: 'press-sleeps-1' })
+      expect(res.statusCode).toBe(200)
+      await vi.advanceTimersByTimeAsync(6_000)
+      await settle()
+      expect(look).toHaveBeenCalledTimes(2)
+      // Then when its five minutes are up, and not each minute until then.
+      await vi.advanceTimersByTimeAsync(4 * 60_000)
+      await settle()
+      expect(look).toHaveBeenCalledTimes(2)
+      await vi.advanceTimersByTimeAsync(61_000)
+      await settle()
+      expect(look).toHaveBeenCalledTimes(3)
+
+      // Its week is over: the next look finds nothing to watch, and there is no look after it.
+      await s.db.query(`UPDATE quote_emails SET sent_at = now() - interval '8 days'`)
+      await vi.advanceTimersByTimeAsync(5 * 60_000 + 1_000)
+      await settle()
+      expect(look).toHaveBeenCalledTimes(4)
+      await vi.advanceTimersByTimeAsync(24 * 60 * 60_000)
+      await settle()
+      expect(look).toHaveBeenCalledTimes(4)
+    } finally {
+      watch.stop()
+      vi.useRealTimers()
+    }
+  })
+})

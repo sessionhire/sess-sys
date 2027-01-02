@@ -25,7 +25,7 @@ import { migrateAuth } from '../src/auth/schema.ts'
 import { createSession, upsertUser } from '../src/auth/sessions.ts'
 import { backupKeyFromEnv, isEncrypted } from '../src/backup/crypto.ts'
 import { fieldOrder, newGeneration, readGeneration, referredToFirst, restoreBackup, writeBackup } from '../src/backup/format.ts'
-import { backupKey, Backups, Busy, checkRestores, keyDate, latestKey, restoreFrom, STOPPED_BY_RESTART, toThin } from '../src/backup/service.ts'
+import { backupKey, Backups, Busy, checkRestores, keyDate, latestKey, restoreFrom, SHUTDOWN_WAIT, STOPPED_BY_RESTART, toThin } from '../src/backup/service.ts'
 import { takeTurns } from '../src/turns.ts'
 import { dirStore, s3Store, s3Url, storeFromEnv, type BackupStore } from '../src/backup/store.ts'
 import { CREW, migrateCrew } from '../src/crew/schema.ts'
@@ -509,6 +509,64 @@ describe('the nightly backup', () => {
     const made = quick.run('nightly')
     await quick.close()
     expect(await made).toMatchObject({ status: 'ok', trigger: 'nightly' })
+  })
+
+  it('makes up a run an earlier server left marked running, once that server has gone for certain (audit, 1 January 2027)', async () => {
+    // Proves: a server stopped before it could say its backup was cut short no longer costs the night. Before, the run it
+    // left stood as "one is under way" for half an hour, the catch-up a minute after the start was refused, and the next
+    // backup was the following night's.
+    const db = await database()
+    await server(db)
+    await db.query(`INSERT INTO backup_runs (id, started_at, status, trigger) VALUES ('left', now() - interval '3 minutes', 'running', 'nightly')`)
+    let now = new Date()
+    const after = await new Backups(db, dirStore(folder()), { now: () => now }).load()
+    cleanup.push(() => after.stop())
+    after.start()
+    // Given until the server before has gone for certain, as it may yet finish the run itself.
+    expect(after.status().next).toBe(new Date(now.getTime() + 150_000).toISOString())
+    await expect(after.run('catch-up')).rejects.toThrow(Busy)
+    now = new Date(now.getTime() + 150_000)
+    expect(await after.run('catch-up')).toMatchObject({ status: 'ok', trigger: 'catch-up' })
+    const { rows } = await db.query(`SELECT status, error FROM backup_runs WHERE id = 'left'`)
+    expect(rows[0]).toEqual({ status: 'failed', error: STOPPED_BY_RESTART })
+  })
+
+  it('leaves room inside the 30 seconds the host gives a server to stop for the note that a backup was cut short (audit, 1 January 2027)', () => {
+    // The server keeps answering for 5 seconds (8 at most) before it waits for a backup under way: the two came to 30 exactly.
+    const draining = JSON.parse(readFileSync(new URL('../../railway.json', import.meta.url), 'utf8')).deploy.drainingSeconds as number
+    expect(8_000 + SHUTDOWN_WAIT).toBeLessThanOrEqual(draining * 1000 - 4_000)
+  })
+
+  it('gives a backup that keeps failing its three hourly tries every night, not only the first (audit, 1 January 2027)', async () => {
+    const db = await database()
+    await server(db)
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true })
+    cleanup.push(() => {
+      vi.useRealTimers()
+    })
+    let now = new Date('2027-01-04T10:00:00Z')
+    const broken: BackupStore = {
+      ...dirStore(folder()),
+      put: async () => {
+        throw new Error('The backup storage answered 503')
+      },
+    }
+    const backups = await new Backups(db, broken, { now: () => now }).load()
+    cleanup.push(() => backups.stop())
+    backups.start()
+    /** On to the next run, and through it. */
+    const on = async () => {
+      const next = backups.status().next!
+      const wait = Date.parse(next) - now.getTime()
+      now = new Date(next)
+      await vi.advanceTimersByTimeAsync(wait + 5)
+      await vi.waitFor(() => expect(backups.status().next).not.toBe(next), { timeout: 10_000 })
+    }
+    for (let i = 0; i < 6; i++) await on()
+    const { rows } = await db.query<{ trigger: string }>('SELECT trigger FROM backup_runs ORDER BY started_at, id')
+    // The first night: the catch-up and three more tries. The next night starts again: before, it had the one.
+    expect(rows.map((r) => r.trigger)).toEqual(['catch-up', 'retry', 'retry', 'retry', 'nightly', 'retry'])
+    expect(backups.status().next).toBe('2027-01-05T04:00:00.000Z')
   })
 
   it('runs at 2am UTC, and soon after start-up when the last good one is over a day old', async () => {

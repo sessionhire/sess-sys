@@ -42,6 +42,16 @@ export function isLockBusy(err: unknown): boolean {
   return (err as { code?: unknown } | null)?.code === '55P03'
 }
 
+/**
+ * The database held a change up for a moment, and a second try would go through: a row someone else's change was
+ * holding (55P03), a statement stopped by its own time limit (57014), two changes waiting on each other (40P01), or
+ * one that has to be run again after another (40001). Nothing is wrong with what was sent.
+ */
+export function isHeldUp(err: unknown): boolean {
+  const code = (err as { code?: unknown } | null)?.code
+  return code === '55P03' || code === '57014' || code === '40P01' || code === '40001'
+}
+
 export interface Ctx {
   tx: Queryable
   /** The command the changes belong to, for the history; null for the server's own bookkeeping. */

@@ -1,6 +1,6 @@
 # ADR 0250: A rest guard on crew offers
 
-- **Status:** accepted
+- **Status:** accepted; the hours between two days are the time that really passes, so the two nights the clocks change are right, by [ADR 0386](0386-done-once-tried-again-and-asleep-while-nothing-waits.md)
 - **Date:** 7 December 2026
 - **Asked for by:** Colly, who on 7 December picked the "rest guard on offers" from the gap analysis of 6 December
   (idea B2): a warning when an offer would give someone too many days in a row, or an early call after a late de-rig.

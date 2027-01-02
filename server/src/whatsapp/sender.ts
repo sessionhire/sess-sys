@@ -75,6 +75,7 @@ export interface SenderOptions {
 
 export class WhatsAppSender {
   private timer: NodeJS.Timeout | undefined
+  private started = false
   private running: Promise<void> | undefined
   private again = false
   private readonly now: () => Date
@@ -89,20 +90,20 @@ export class WhatsAppSender {
 
   start() {
     // Started whether or not WhatsApp is set up: with it not, what's queued is said not to have gone (notSetUp).
-    if (this.timer) return
-    this.timer = setInterval(() => void this.kick(), EVERY_MS)
-    this.timer.unref()
+    if (this.started) return
+    this.started = true
     void this.kick()
   }
 
   stop() {
-    clearInterval(this.timer)
+    this.started = false
+    clearTimeout(this.timer)
     this.timer = undefined
   }
 
   /** Something changed: send what's queued. A kick while sending goes round once more after, so nothing waits a minute. */
   kick(): Promise<void> {
-    if (!this.whatsapp.configured) return this.notSetUp()
+    if (!this.whatsapp.configured) return this.notSetUp().then(() => this.later())
     if (this.running) {
       this.again = true
       return this.running
@@ -117,8 +118,29 @@ export class WhatsAppSender {
           this.options.report?.(err)
         }
       } while (this.again)
+      await this.later()
     })().finally(() => (this.running = undefined))
     return this.running
+  }
+
+  /**
+   * With a message still queued (waiting out its offer's undo, or to be tried again after a passing problem), it looks
+   * again in a minute. With none, nothing wakes this but a change, so the database is left to sleep when nobody is working
+   * (ADR 0008). Before, it ran every minute for ever, an update each time while WhatsApp wasn't even set up (audit of
+   * 1 January 2027).
+   */
+  private async later() {
+    clearTimeout(this.timer)
+    this.timer = undefined
+    if (!this.started) return
+    const waiting = await this.db.query(`SELECT 1 FROM whatsapp_messages WHERE state = 'queued' LIMIT 1`).then(
+      (r) => r.rows.length > 0,
+      () => true
+    )
+    if (!waiting || !this.started) return
+    clearTimeout(this.timer)
+    this.timer = setTimeout(() => void this.kick(), EVERY_MS)
+    this.timer.unref()
   }
 
   /**

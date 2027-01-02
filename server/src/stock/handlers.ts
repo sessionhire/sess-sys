@@ -579,6 +579,10 @@ export const stockHandlers: { [N in StockCommand]: Handler<N> } = {
     const { rows: runs } = await ctx.tx.query('SELECT 1 FROM label_runs WHERE model_id = $1 LIMIT 1', [a.id])
     if (runs.length)
       throw new Refused({ code: 'conflict', message: `${m.name} has had labels set aside, which may be printed with its codes, so it can't be removed. Mark it as added by mistake instead.` })
+    // Another product was combined into it (ADR 0231): that one's printed codes and records are read by this one, so it stays.
+    const { rows: part } = await ctx.tx.query('SELECT 1 FROM models WHERE merged_into = $1 LIMIT 1', [a.id])
+    if (part.length)
+      throw new Refused({ code: 'conflict', message: `${m.name} has had another product combined into it, and that one's codes and records now open this one, so it can't be removed. Mark it as added by mistake instead.` })
     // Its photo (ADR 0083) goes on the list of files to delete with it.
     const { rows: photo } = await ctx.tx.query<{ photo_key: string | null }>('SELECT photo_key FROM models WHERE id = $1', [a.id])
     if (photo[0]?.photo_key) await queueFile(ctx.tx, photo[0].photo_key, true)

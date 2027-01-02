@@ -10,7 +10,7 @@ import { ident } from '../src/tables.ts'
  */
 
 /** The columns that say one: those with a foreign key to it, and those named for it without one (another system's own ids are numbers). */
-export async function saying(db: Db, table: 'people' | 'projects' | 'users', named: string): Promise<string[]> {
+export async function saying(db: Db, table: 'people' | 'projects' | 'users' | 'models', named: string): Promise<string[]> {
   const { rows } = await db.query<{ at: string }>(
     `SELECT c.conrelid::regclass::text || '.' || a.attname AS at
        FROM pg_constraint c JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = ANY(c.conkey)

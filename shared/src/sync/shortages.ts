@@ -1,4 +1,5 @@
 import { dayLabel, eachDay } from '../crew.ts'
+import { MOST_HOLD_DAYS } from '../crew-days.ts'
 import type { ProjectStatus } from '../jobs.ts'
 import { byName, type ListFilter, type ListSort } from '../lists.ts'
 import { DEPARTMENT_LABELS, DEPARTMENTS, plural } from '../stock.ts'
@@ -154,7 +155,7 @@ export function shortages(
     const days = new Map<string, Day>()
     for (const l of lines) {
       if (l.own <= 0) continue
-      for (const d of eachDay(l.held!.start < today ? today : l.held!.start, l.held!.end)) {
+      for (const d of eachDay(l.held!.start < today ? today : l.held!.start, l.held!.end, MOST_HOLD_DAYS)) {
         let x = days.get(d)
         if (!x) days.set(d, (x = { held: 0, pencilled: 0, lines: [] }))
         if (l.hold === 'held') x.held += l.own

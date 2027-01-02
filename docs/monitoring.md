@@ -149,5 +149,6 @@ each, and whether the server runs the newest version merged into main.
   database is down fails its health check and leaves the running copy in
   place.
 - When Railway tells a copy to stop, it keeps answering for 5 seconds
-  (`STOP_LINGER_MS` to change it) before it closes, so requests already on
-  their way to it are answered.
+  (`STOP_LINGER_MS` to change it, 8 at most) before it closes, so requests
+  already on their way to it are answered. Then it waits up to 18 seconds
+  for a backup under way, which ends inside Railway's 30.

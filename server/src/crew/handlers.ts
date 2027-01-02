@@ -694,7 +694,7 @@ export const crewHandlers: { [N in CrewCommand]: Handler<N> } = {
   },
 
   async 'call.create'(ctx, a) {
-    if (await getCall(ctx.tx, a.id)) throw new Refused({ code: 'conflict', message: 'This job already exists.' })
+    if (await getCall(ctx.tx, a.id)) throw new Refused({ code: 'conflict', message: 'This call already exists.' })
     const job = await callJob(ctx, a)
     // Sent, or else the one its role suggests (ADR 0046), which the office can change.
     const department = a.department !== undefined ? (a.department ? tidyDepartment(a.department) : null) : await guessDepartment(ctx, a.role)

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bookedDaysByPerson, hoursWords, ordinal, ownShortRest, restNotesByDay, restOutlook, restWarning, shiftsByPerson, shortRest, shortRestWarning, shortRestWords, tooManyDaysInARow } from '../src/rest.ts'
+import { bookedDaysByPerson, hoursWords, ordinal, ownShortRest, restNotesByDay, restOutlook, restWarning, shiftsByPerson, shortRest, shortRests, shortRestWarning, shortRestWords, tooManyDaysInARow } from '../src/rest.ts'
 import { eachDay } from '../src/crew-days.ts'
 
 const set = (start: string, end: string) => new Set(eachDay(start, end))
@@ -99,6 +99,32 @@ describe('the hours between days', () => {
     expect(by.get('p')?.get('2026-12-07')).toEqual([{ project: 'A', callTime: '08:00', finishTime: '23:00' }])
     expect(by.get('p')?.get('2026-12-08')).toEqual([{ project: 'B', callTime: null, finishTime: null }])
     expect(by.has('q')).toBe(false)
+  })
+
+  it('counts the night the clocks change as the hours it really is (audit of 1 January 2027)', () => {
+    // Sunday 28 March 2027: 01:00 becomes 02:00, so 21:00 to 08:00 is ten hours, not the eleven the clock says.
+    const spring = shortRest(booked([['2027-03-27', shift('Build', '08:00', '21:00')]]), shift('Show', '08:00', null), ['2027-03-28'])
+    expect(spring).toMatchObject({ minutes: 600, finish: { day: '2027-03-27', time: '21:00' }, call: { day: '2027-03-28', time: '08:00' } })
+    // The week before, the same times leave the full eleven.
+    expect(shortRest(booked([['2027-03-20', shift('Build', '08:00', '21:00')]]), shift('Show', '08:00', null), ['2027-03-21'])).toBeNull()
+    // Sunday 31 October 2027: 02:00 becomes 01:00, so 22:00 to 08:00 is eleven hours, and nothing is said.
+    expect(shortRest(booked([['2027-10-30', shift('Build', '08:00', '22:00')]]), shift('Show', '08:00', null), ['2027-10-31'])).toBeNull()
+    expect(shortRest(booked([['2027-10-23', shift('Build', '08:00', '22:00')]]), shift('Show', '08:00', null), ['2027-10-24'])).toMatchObject({ minutes: 600 })
+    // A finish the next morning is after the change already: 03:00 to 12:00 that Sunday is nine hours either way.
+    expect(shortRest(booked([['2027-03-27', shift('Late show', '16:00', '03:00')]]), shift('Get-out', '12:00', null), ['2027-03-28'])).toMatchObject({ minutes: 540 })
+    // Someone's booked days, read the same way.
+    expect(
+      shortRests(
+        booked([
+          ['2027-03-27', shift('Build', '08:00', '21:00')],
+          ['2027-03-28', shift('Show', '08:00', '18:00')],
+        ]),
+      ),
+    ).toMatchObject([{ minutes: 600 }])
+    // And a call's own days: the short night is named, as the other nights are longer.
+    expect(ownShortRest({ callTime: '08:00', finishTime: '21:00', start: '2027-03-26', end: '2027-03-29' })).toMatch(/^Each day ends about 21:00 and the next call is 08:00: 10 hours between on the night the clocks go forward, under the 11 hours' rest/)
+    expect(ownShortRest({ callTime: '08:00', finishTime: '21:00', start: '2027-03-22', end: '2027-03-25' })).toBe('')
+    expect(ownShortRest({ callTime: '08:00', finishTime: '22:00', start: '2027-10-30', end: '2027-10-31' })).toBe('')
   })
 
   it("says a call's own days are too close, on the call", () => {

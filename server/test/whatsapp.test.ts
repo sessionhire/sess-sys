@@ -1,7 +1,7 @@
 import { createHmac } from 'node:crypto'
 import { daysLabel, newId, type CommandInput, type CommandName, type MutationResult } from '@sh/shared'
 import type { FastifyInstance } from 'fastify'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { buildApp } from '../src/app.ts'
 import { pgliteDb, type Db } from '../src/db.ts'
 import type { WhatsAppConfig } from '../src/whatsapp/api.ts'
@@ -623,5 +623,72 @@ describe('what happens next, on WhatsApp (ADR 0154)', () => {
     await s.app.whatsappSender.kick()
     expect(s.since(before)).toEqual([[s.AOIFE, 'job_not_needed']])
     expect((await s.kinds()).find((k) => k.kind === 'booked')).toMatchObject({ state: 'failed', problem: 'They were released, or the call was cancelled, before it went.' })
+  })
+})
+
+describe('the sender asks the database only while a message waits (ADR 0008; audit of 1 January 2027)', () => {
+  /** Lets what a timer started finish, and whatever it set going after. */
+  const settle = async (kick: { mock: { results: { value: unknown }[] } }) => {
+    await Promise.all(kick.mock.results.map((r) => r.value))
+    await new Promise((r) => setImmediate(r))
+  }
+
+  it('looks once as the server starts and then not again with nothing queued, set up or not', async () => {
+    for (const configured of [true, false]) {
+      const { app } = await setUp({ configured })
+      const kick = vi.spyOn(app.whatsappSender, 'kick')
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true })
+      try {
+        app.whatsappSender.start()
+        await settle(kick)
+        expect(kick).toHaveBeenCalledTimes(1)
+        await vi.advanceTimersByTimeAsync(60 * 60_000)
+        await settle(kick)
+        expect(kick).toHaveBeenCalledTimes(1)
+      } finally {
+        app.whatsappSender.stop()
+        vi.useRealTimers()
+      }
+    }
+  })
+
+  it('looks again each minute while a message waits out its offer, and stops once it has gone', async () => {
+    const { app, db, meta, send, person, call, messages } = await setUp()
+    await send('whatsapp.use', { mode: 'on', testTo: [] })
+    const aoife = await person('Aoife Byrne', '087 123 4567')
+    const c = await call()
+    const kick = vi.spyOn(app.whatsappSender, 'kick')
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true })
+    try {
+      app.whatsappSender.start()
+      await settle(kick)
+      // Offered: its message waits while the offer can still be undone (ADR 0162).
+      const id = newId()
+      expect(await send('offer.send', { id, callId: c, personId: aoife, override: false })).toMatchObject({ status: 'applied' })
+      await settle(kick)
+      expect(await messages()).toEqual([expect.objectContaining({ offer_id: id, state: 'queued' })])
+      const before = kick.mock.calls.length
+      // It looks again by itself within the minute, and again within the minute after (the end of the offer's wait wakes it too).
+      await vi.advanceTimersByTimeAsync(61_000)
+      await settle(kick)
+      const first = kick.mock.calls.length
+      expect(first).toBeGreaterThan(before)
+      await vi.advanceTimersByTimeAsync(61_000)
+      await settle(kick)
+      expect(kick.mock.calls.length).toBeGreaterThan(first)
+      // The wait is over: it goes on the next look, and with nothing left waiting there is no look after that.
+      await db.query(`UPDATE offers SET goes_at = now() - interval '1 second' WHERE id = $1`, [id])
+      await vi.advanceTimersByTimeAsync(61_000)
+      await settle(kick)
+      expect(meta.sent).toHaveLength(1)
+      expect(await messages()).toEqual([expect.objectContaining({ offer_id: id, state: 'sent' })])
+      const after = kick.mock.calls.length
+      await vi.advanceTimersByTimeAsync(60 * 60_000)
+      await settle(kick)
+      expect(kick.mock.calls.length).toBe(after)
+    } finally {
+      app.whatsappSender.stop()
+      vi.useRealTimers()
+    }
   })
 })

@@ -232,6 +232,48 @@ describe('a call on the phone of whoever is booked', () => {
     expect((await kept()).map((k) => k.state).sort()).toEqual(['off', 'off', 'over'])
   })
 
+  it("says a job back to waiting on the client isn't confirmed yet, never that they're off it, and tells the call again once the job is put back (audit, 1 January 2027)", async () => {
+    // Proves: someone still booked on a job moved back to Quoted is not told "You're off", which wasn't true; and a card
+    // that said it was off is no longer finished for the day, so a job stopped by mistake and put back an hour later
+    // still brings its crew in.
+    const { phones, clock, db, book, register, look, settle, kept } = await setUp()
+    await book('o1', 'c1', [today])
+    await register()
+    await look(DUE)
+    phones.take()
+    await db.query(`UPDATE projects SET status = 'quoted' WHERE id = 'j1'`)
+    await settle()
+    expect(phones.take()).toMatchObject([{ title: 'Not confirmed yet · Harbour Lights', body: expect.stringContaining("the client hasn't said yes yet") }])
+    expect((await kept()).map((k) => k.state)).toEqual(['off'])
+
+    // Put back, and stopped again before that had stood: nothing said.
+    await db.query(`UPDATE projects SET status = 'confirmed' WHERE id = 'j1'`)
+    await look()
+    await db.query(`UPDATE projects SET status = 'quoted' WHERE id = 'j1'`)
+    await look(clock.at + CARD_SETTLE_MS)
+    expect(phones.take()).toEqual([])
+
+    // Put back and left: the call comes again as it now stands, and is followed from there like any other.
+    await db.query(`UPDATE projects SET status = 'confirmed' WHERE id = 'j1'`)
+    await db.query(`UPDATE crew_calls SET call_time = '08:00' WHERE id = 'c1'`)
+    await settle()
+    expect(phones.take()).toMatchObject([{ title: 'Back on: call 08:00 · Harbour Lights', body: expect.stringContaining('RDS Main Hall'), group: `day-${siteTimeId('o1', today)}` }])
+    expect((await kept()).map((k) => k.state)).toEqual(['up'])
+    await db.query(`UPDATE crew_calls SET call_time = '08:30' WHERE id = 'c1'`)
+    await settle()
+    expect(phones.take()).toMatchObject([{ title: 'Call 08:30 (was 08:00) · Harbour Lights' }])
+
+    // Off, and put back after its call has passed: there is nobody to bring in.
+    await db.query(`UPDATE projects SET status = 'cancelled' WHERE id = 'j1'`)
+    await settle()
+    expect(phones.take()).toMatchObject([{ title: 'Not going ahead · Harbour Lights' }])
+    await db.query(`UPDATE projects SET status = 'confirmed' WHERE id = 'j1'`)
+    await look(irishMoment(today, '08:30') + 60_000)
+    await look(clock.at + CARD_SETTLE_MS)
+    expect(phones.take()).toEqual([])
+    expect((await kept()).map((k) => k.state)).toEqual(['off'])
+  })
+
   it('needs the sign-in, not the link, and forgets the phone with it', async () => {
     const { app, db, phones, book, cookies, register, look } = await setUp()
     await book('o1', 'c1', [today])
@@ -383,6 +425,32 @@ describe('the live card on a phone that can draw one', () => {
     ])
     await look(clock.at + 3_600_000)
     expect(phones.takeCards()).toMatchObject([{ card: { event: 'end' } }])
+  })
+
+  it("turns a card that said it's off back to the call when the job is put back, and puts one up afresh once it has been taken down (audit, 1 January 2027)", async () => {
+    const { db, clock, phones, handBack, look, settle } = await up()
+    await handBack()
+    await db.query(`UPDATE projects SET status = 'cancelled' WHERE id = 'j1'`)
+    await settle()
+    phones.takeCards()
+    await db.query(`UPDATE projects SET status = 'confirmed' WHERE id = 'j1'`)
+    await settle()
+    expect(phones.takeCards()).toMatchObject([
+      { card: { event: 'update', alert: { title: 'Back on: call 07:30 · Harbour Lights' }, face: { state: 'call', head: 'Call 07:30' } } },
+    ])
+    // It stays past the hour a card that's off is given.
+    await look(clock.at + 3_600_000 - 2 * CARD_SETTLE_MS)
+    expect(phones.takeCards()).toEqual([])
+
+    // Off again, and taken down; put back: a new card goes up.
+    await db.query(`UPDATE projects SET status = 'cancelled' WHERE id = 'j1'`)
+    await settle()
+    await db.query(`UPDATE live_cards SET until = now() - interval '1 day'`)
+    await look()
+    expect(phones.takeCards().map((c) => (c.card as LiveCardShown).event)).toEqual(['update', 'end'])
+    await db.query(`UPDATE projects SET status = 'confirmed' WHERE id = 'j1'`)
+    await settle()
+    expect(phones.takeCards()).toMatchObject([{ card: { event: 'start', alert: { title: 'Back on: call 07:30 · Harbour Lights' }, face: { state: 'call' } } }])
   })
 
   it('goes with the sign-in, and with the switch', async () => {

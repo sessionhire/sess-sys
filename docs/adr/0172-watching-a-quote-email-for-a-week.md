@@ -1,6 +1,6 @@
 # ADR 0172: Watching a quote's email for a week
 
-- **Status:** accepted
+- **Status:** accepted; the watcher wakes when a quote is sent and when its next email is due a look, and not at all with none being watched, by [ADR 0386](0386-done-once-tried-again-and-asleep-while-nothing-waits.md)
 - **Date:** 13 November 2026
 - **Asked for by:** Colly, 13 November 2026 (stage 2 of the investigation
   into the quote's Send, picked with stage 1)

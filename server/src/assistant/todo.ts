@@ -4,6 +4,7 @@ import type { Db, Queryable } from '../db.ts'
 import { jobBillingFor } from '../finance/store.ts'
 import { asClaude } from './mailbox.ts'
 import type { Assistant } from './routes.ts'
+import { Work } from './work.ts'
 
 /**
  * Claude's to-do list for the office and directors (ADR 0097). Claude is
@@ -41,6 +42,8 @@ const DONE_QUIET_DAYS = 2
 const DISMISSED_KEPT_DAYS = 30
 /** How often the morning list is looked for. */
 const LOOK_MS = 10 * 60_000
+/** A morning's list being made is this server's for this long (work.ts): past three tries at Claude and the tasks made from its answer. */
+const MAKE_FOR_MS = 10 * 60_000
 
 type Row = Record<string, any>
 const day = (v: unknown) => (v ? new Date(v as string).toISOString().slice(0, 10) : null)
@@ -142,6 +145,7 @@ const toList = (r: Row): TodoList => ({ id: Number(r.id), madeAt: new Date(r.mad
 export class Todo {
   private timer: NodeJS.Timeout | undefined
   private making: Promise<TodoList> | undefined
+  private readonly work: Work
 
   constructor(
     private readonly db: Db,
@@ -150,7 +154,9 @@ export class Todo {
     private readonly now: () => Date = () => new Date(),
     /** Tells devices there are changes to fetch: the tasks a new list raises and takes away. */
     private readonly onChange: () => void = () => {}
-  ) {}
+  ) {
+    this.work = new Work(db, now)
+  }
 
   async latest(q: Queryable = this.db.reads): Promise<TodoList | null> {
     const { rows } = await q.query<Row>(`SELECT * FROM assistant_lists ORDER BY made_at DESC, id DESC LIMIT 1`)
@@ -213,15 +219,32 @@ export class Todo {
   }
 
   /** Whether this morning's list is due: a weekday, from 7am in Ireland, Claude on and able, and none made today yet. */
-  async due(): Promise<boolean> {
+  async due(q: Queryable = this.db.reads): Promise<boolean> {
     const now = this.now()
     const parts = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Dublin', weekday: 'short', hour: '2-digit', hourCycle: 'h23' }).formatToParts(now)
     const weekday = parts.find((p) => p.type === 'weekday')?.value ?? ''
     const hour = Number(parts.find((p) => p.type === 'hour')?.value ?? '0')
     if (weekday === 'Sat' || weekday === 'Sun' || hour < 7) return false
     if (await this.assistant.refusal()) return false
-    const last = await this.latest()
+    const last = await this.latest(q)
     return !last || irishToday(new Date(last.madeAt)) !== irishToday(now)
+  }
+
+  /**
+   * The morning's list, made by one server (work.ts): during a deploy the one going and the one coming each look, and
+   * before this both could make it, with every follow-up on the shared list twice (audit of 1 January 2027). Undefined
+   * when the other one has it in hand. One that fails is let go, for the next look to try.
+   */
+  async morning(): Promise<TodoList | undefined> {
+    const claim = `list:${irishToday(this.now())}`
+    if (!(await this.work.take(claim, MAKE_FOR_MS))) return undefined
+    try {
+      // Made by the other one between this look's question and its claim: that one stands.
+      if (!(await this.due(this.db))) return undefined
+      return await this.make('morning')
+    } finally {
+      await this.work.left(claim).catch(() => {})
+    }
   }
 
   /** Looks every ten minutes for the morning's list; one that fails is tried again on the next look. */
@@ -229,7 +252,7 @@ export class Todo {
     if (this.timer || !this.assistant.config) return
     const look = () =>
       void this.due()
-        .then((yes) => (yes ? this.make('morning') : undefined))
+        .then((yes) => (yes ? this.morning() : undefined))
         .catch((err) => this.log?.warn({ err: err instanceof Error ? err.message : String(err) }, 'Claude’s morning to-do list could not be made'))
     this.timer = setInterval(look, LOOK_MS)
     this.timer.unref()

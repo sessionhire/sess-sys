@@ -120,11 +120,27 @@ export function dayCardWords(card: DayCard, was?: DayCard): { title: string; bod
 /** Whether a change is one to tell them of: when, or where. What's next is put right without a word. */
 export const dayCardMoved = (was: DayCard, card: DayCard) => was.call !== card.call || (was.venue !== card.venue && !!card.venue)
 
-/** The word that it's off: the job itself, or only their place on it. */
-export function dayCardOffWords(card: DayCard, why: 'job' | 'booking'): { title: string; body: string } {
-  return why === 'job'
-    ? { title: `Not going ahead · ${card.job}`, body: `The ${card.call} call is off. Ring the office if you're already on your way.` }
-    : { title: `You're off ${card.job}`, body: `The ${card.call} call has been taken off your bookings. Ring the office if you didn't expect it.` }
+/**
+ * Why a card is off: the job itself is stopped, only their place on it has gone, or the job has gone back to waiting on the
+ * client's yes (`hold`: they're still on it, and it isn't booked until the client says so).
+ */
+export type DayCardOff = 'job' | 'booking' | 'hold'
+
+/** The word that it's off, by why. */
+export function dayCardOffWords(card: DayCard, why: DayCardOff): { title: string; body: string } {
+  if (why === 'job') return { title: `Not going ahead · ${card.job}`, body: `The ${card.call} call is off. Ring the office if you're already on your way.` }
+  // Before, this said "You're off", which wasn't true of someone still on a job the client hasn't confirmed (audit of 1 January 2027).
+  if (why === 'hold')
+    return {
+      title: `Not confirmed yet · ${card.job}`,
+      body: `The ${card.call} call is off for now: the client hasn't said yes yet. Ring the office before you set out.`,
+    }
+  return { title: `You're off ${card.job}`, body: `The ${card.call} call has been taken off your bookings. Ring the office if you didn't expect it.` }
+}
+
+/** The word that it's on again, after a card said it was off: the call as it now stands. */
+export function dayCardBackWords(card: DayCard): { title: string; body: string } {
+  return { title: `Back on: call ${card.call} · ${card.job}`, body: dayCardWords(card).body }
 }
 
 /**
@@ -153,14 +169,14 @@ export interface DayCardFace {
 /** Room on a Lock Screen, and Apple's limit of 4 KB for all of it. */
 const clip = (s: string, most = 90) => (s.length > most ? `${s.slice(0, most - 1).trimEnd()}…` : s)
 
-export function dayCardFace(card: DayCard, about: { was?: DayCard; off?: 'job' | 'booking' } = {}): DayCardFace {
+export function dayCardFace(card: DayCard, about: { was?: DayCard; off?: DayCardOff } = {}): DayCardFace {
   const { was, off } = about
   const same = { job: clip(card.job), part: clip(card.part) }
   if (off)
     return {
       ...same,
       state: 'off',
-      head: off === 'job' ? 'Not going ahead' : "You're off this job",
+      head: off === 'job' ? 'Not going ahead' : off === 'hold' ? 'Not confirmed yet' : "You're off this job",
       short: 'Off',
       was: '',
       venue: '',

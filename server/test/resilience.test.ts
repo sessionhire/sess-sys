@@ -120,6 +120,39 @@ describe('a fault the server did not expect', () => {
     expect((await db.query('SELECT id FROM places')).rows).toEqual([{ id: 'van1' }])
   })
 
+  it('sends back a change the database only held up, for the device to try again, and drops one held up every time (audit, 1 January 2027)', async () => {
+    // Proves: a wait for a row another change holds, inside a handler, is not written down as a fault in the app. The push
+    // answers busy with nothing kept, the resend is made, and a change held up four times running is dropped as before,
+    // so nothing behind it waits for ever.
+    const HELD = `DO $$ BEGIN RAISE EXCEPTION 'canceling statement due to lock timeout' USING ERRCODE = '55P03'; END $$`
+    const db = withFault(await pgliteDb(), (sql) => sql.startsWith('INSERT INTO places'), HELD)
+    const app = await server(db)
+
+    db.failNext = true
+    const held = mutation('place.upsert', A3)
+    const after = mutation('place.upsert', VAN1)
+    expect((await push(app, [held, after])).json()).toEqual({ results: [], busy: true })
+    expect((await db.query('SELECT 1 FROM mutations')).rows).toHaveLength(0)
+    expect(reportError).not.toHaveBeenCalled()
+
+    // The device sends both again, in order, and both are made.
+    expect((await push(app, [held, after])).json().results).toMatchObject([
+      { id: held.id, status: 'applied' },
+      { id: after.id, status: 'applied' },
+    ])
+    expect((await db.query('SELECT id FROM places ORDER BY id')).rows).toEqual([{ id: 'a3' }, { id: 'van1' }])
+
+    // Held up every time: sent back three times, then dropped with the words for it, and reported.
+    const stuck = mutation('place.upsert', VAN2)
+    for (let i = 0; i < 3; i++) {
+      db.failNext = true
+      expect((await push(app, [stuck])).json()).toEqual({ results: [], busy: true })
+    }
+    db.failNext = true
+    expect((await push(app, [stuck])).json().results).toMatchObject([{ id: stuck.id, status: 'rejected', reason: { code: 'invalid', message: expect.stringContaining('dropped') } }])
+    expect(reportError).toHaveBeenCalledTimes(1)
+  })
+
   it("logs the dropped change's fault without the row it was about", async () => {
     // Proves: a database error's detail ("Key (email)=(…) already exists") doesn't reach the log Railway keeps on the path
     // of a dropped change, as it doesn't on a failed request's (audit, 20 October 2026, finding 88).

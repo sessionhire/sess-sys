@@ -22,8 +22,16 @@ import { getQuoteEmail } from './store.ts'
 
 /** How long an email is watched. */
 export const WATCH_DAYS = 7
-/** How often the watcher wakes; each email is looked at less often as it ages. */
+/**
+ * How soon the watcher looks again with more waiting than one look takes; each email is looked at less often as it
+ * ages. With no email being watched nothing wakes it but a change (ADR 0008: nothing asks the database on a clock, so
+ * it's left to sleep when nobody is working). Before, it asked every minute for ever (audit of 1 January 2027).
+ */
 const TICK_MS = 60_000
+/** How soon it looks again after Gmail couldn't be read. */
+const AGAIN_MS = 5 * 60_000
+/** A change may be a quote just sent: looked at this soon after, the changes of one moment as one. */
+const KICK_MS = 5_000
 /** At most this many emails looked at a tick, so a busy week is caught up over a few. */
 const MOST_A_TICK = 10
 
@@ -115,7 +123,12 @@ interface Row {
 }
 
 export class QuoteWatch {
-  private timer?: ReturnType<typeof setInterval>
+  private timer?: ReturnType<typeof setTimeout>
+  /** When the timer goes, by the clock the timer runs on. */
+  private wakeAt = Infinity
+  private started = false
+  /** When the next email is due a look, as the last look found it; undefined with none being watched. */
+  private nextDue?: number
   private looking?: Promise<number>
 
   constructor(
@@ -141,9 +154,16 @@ export class QuoteWatch {
         ORDER BY coalesce(looked_at, sent_at)`,
       [new Date(now.getTime() - WATCH_DAYS * 24 * 60 * 60_000)]
     )
-    const due = rows.filter((r) => !r.looked_at || now.getTime() - new Date(r.looked_at).getTime() >= lookEvery(now.getTime() - new Date(r.sent_at).getTime())).slice(0, MOST_A_TICK)
+    const every = (r: { sent_at: Date }) => lookEvery(now.getTime() - new Date(r.sent_at).getTime())
+    const waiting = rows.filter((r) => !r.looked_at || now.getTime() - new Date(r.looked_at).getTime() >= every(r))
+    const due = waiting.slice(0, MOST_A_TICK)
+    // When the next is due: each of the rest at its own time, and the ones looked at now after their own wait.
+    const later = rows.filter((r) => !waiting.includes(r)).map((r) => new Date(r.looked_at!).getTime() + every(r))
+    const soon = now.getTime() + TICK_MS
+    this.nextDue = rows.length ? Math.min(...later, ...due.map((r) => now.getTime() + every(r)), ...(waiting.length > due.length ? [soon] : [])) : undefined
     if (!due.length) return 0
     const sender = await this.mailbox.sender().catch(() => ({ ok: false as const }))
+    // The mailbox isn't connected: each is tried again at its own time, and a quote sent once it's back wakes this sooner.
     if (!sender.ok) return 0
     let read = 0
     for (const r of due) {
@@ -153,6 +173,7 @@ export class QuoteWatch {
       } catch (err) {
         await this.mailbox.stopped(err, 'read')
         this.log?.warn({ err: err instanceof Error ? err.message : String(err) }, 'A quote email could not be looked at')
+        this.nextDue = now.getTime() + AGAIN_MS
         break
       }
       await this.take(r, hear(messages, { gmailId: r.gmail_id!, sentAt: new Date(r.sent_at), to: r.to_addresses }), now)
@@ -217,15 +238,42 @@ export class QuoteWatch {
   }
 
   start() {
-    if (this.timer) return
-    const look = () => void this.look().catch((err) => this.log?.warn({ err: err instanceof Error ? err.message : String(err) }, 'Quote emails could not be looked at'))
-    this.timer = setInterval(look, TICK_MS)
-    this.timer.unref()
-    look()
+    if (this.started) return
+    this.started = true
+    this.wakeIn(0)
   }
 
   stop() {
-    clearInterval(this.timer)
+    this.started = false
+    clearTimeout(this.timer)
     this.timer = undefined
+    this.wakeAt = Infinity
+  }
+
+  /** Something changed, which may be a quote just sent: looked at in a few seconds, unless a look is due sooner anyway. */
+  kick() {
+    if (this.started) this.wakeIn(KICK_MS)
+  }
+
+  /** One timer, for the soonest look wanted. After each look it is set for when the next email is due one, if any is watched. */
+  private wakeIn(ms: number) {
+    const at = Date.now() + ms
+    if (at >= this.wakeAt) return
+    clearTimeout(this.timer)
+    this.wakeAt = at
+    this.timer = setTimeout(() => {
+      this.timer = undefined
+      this.wakeAt = Infinity
+      void this.look()
+        .catch((err) => {
+          this.log?.warn({ err: err instanceof Error ? err.message : String(err) }, 'Quote emails could not be looked at')
+          // The look itself failed, so nothing says when the next is due: tried again in a few minutes.
+          this.nextDue = this.now().getTime() + AGAIN_MS
+        })
+        .then(() => {
+          if (this.started && this.nextDue !== undefined) this.wakeIn(Math.max(1_000, this.nextDue - this.now().getTime()))
+        })
+    }, ms)
+    this.timer.unref()
   }
 }

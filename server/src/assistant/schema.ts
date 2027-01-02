@@ -117,6 +117,17 @@ const MIGRATIONS: string[] = [
   `
   ALTER TABLE mail_notes ADD COLUMN IF NOT EXISTS on_list boolean NOT NULL DEFAULT false;
   `,
+  // A piece of Claude's work taken by one server at a time (work.ts): a thread being read ("mail:" and its id) or a
+  // morning's list being made ("list:" and its day), held until a time, with the job a new enquiry's reading has made
+  // so far. Two servers run side by side during a deploy. Nothing about anyone: ids only.
+  `
+  CREATE TABLE IF NOT EXISTS assistant_work (
+    id      text PRIMARY KEY,
+    holder  text NOT NULL,
+    until   timestamptz NOT NULL,
+    made    text
+  );
+  `,
 ]
 
 export const ASSISTANT: Module = { versionTable: 'assistant_schema_version', migrations: MIGRATIONS }

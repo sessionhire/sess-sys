@@ -124,7 +124,7 @@ async function main() {
   app.quoteWatch.start()
   // What has stopped working and needs a director, for their bell (audit of 22 December 2026, finding 35).
   app.statusWatch.start()
-  // Offers on WhatsApp (ADR 0125): anything queued while the server was away goes now, and a look each minute after.
+  // Offers on WhatsApp (ADR 0125): anything queued while the server was away goes now, and a look each minute while any waits.
   app.whatsappSender.start()
   app.reportIssues.start()
   // Emails to people who applied (ADR 0193): anything queued while the server was away goes now.
@@ -184,10 +184,13 @@ async function main() {
   }
 }
 
-/** How long the server keeps answering after it's told to stop: five seconds, or STOP_LINGER_MS (0 in tests). */
+/**
+ * How long the server keeps answering after it's told to stop: five seconds, or STOP_LINGER_MS (0 in tests), and never
+ * more than eight, so that with the wait for a backup under way (SHUTDOWN_WAIT, 18 s) it ends inside the host's 30.
+ */
 function stopLingerMs(): number {
   const given = Number(process.env.STOP_LINGER_MS)
-  return process.env.STOP_LINGER_MS !== undefined && Number.isFinite(given) && given >= 0 ? Math.min(given, 25_000) : 5_000
+  return process.env.STOP_LINGER_MS !== undefined && Number.isFinite(given) && given >= 0 ? Math.min(given, 8_000) : 5_000
 }
 
 /** The Current RMS API key, by the name it was saved under on Railway or the name it was meant to have. */
