@@ -47,14 +47,15 @@ body:has(.foot-dock:not(:empty)) { padding-bottom: calc(68px + 112px + var(--foo
 @media (min-width: 900px) {
   body { padding-bottom: 0; padding-left: var(--rail); }
   :root { --rail: 208px; }
-  .foot { inset: 0 auto 0 0; width: var(--rail); border-top: 0; border-right: 1px solid var(--line); overflow-y: auto; }
+  /* The rail is as tall as the screen and no taller: the five areas are always on it, and the open area's list takes what is left
+     and scrolls in its own box when there are more places than room (Stock has nineteen; audit of 1 January 2027, ADR 0383). */
+  .foot { inset: 0 auto 0 0; width: var(--rail); border-top: 0; border-right: 1px solid var(--line); display: flex; flex-direction: column; overflow-y: auto; }
   .foot-dock { display: none; }
-  .tabs { flex-direction: column; justify-content: flex-start; gap: var(--ds-space-1); padding: max(var(--ds-space-4), env(safe-area-inset-top)) var(--ds-space-3) var(--ds-space-4) max(var(--ds-space-3), env(safe-area-inset-left)); }
+  .tabs { flex: 1 1 auto; min-height: 0; flex-direction: column; justify-content: flex-start; gap: var(--ds-space-1); padding: max(var(--ds-space-4), env(safe-area-inset-top)) var(--ds-space-3) var(--ds-space-4) max(var(--ds-space-3), env(safe-area-inset-left)); }
   .tabs > a { flex: none; max-width: none; min-height: 48px; display: flex; align-items: center; justify-content: flex-start; gap: var(--ds-space-3); padding: 0 var(--ds-space-3); font-size: var(--text-body); }
   .tabs > a .badge { position: static; margin-left: auto; }
   /* The 4px grid's switch (GridOverlay.tsx), for the one account that has it, at the sidebar's foot, drawn as a place is. */
-  .foot:has(.grid-button) { display: flex; flex-direction: column; }
-  .grid-button { margin: auto var(--ds-space-3) max(var(--ds-space-4), env(safe-area-inset-bottom)); min-height: 48px; display: flex; align-items: center; justify-content: flex-start; gap: var(--ds-space-3); padding: 0 var(--ds-space-3); border-radius: var(--radius-tab); border-color: transparent; background: transparent; color: var(--muted); font-weight: 700; font-size: var(--text-body); text-align: left; }
+  .grid-button { flex: none; margin: auto var(--ds-space-3) max(var(--ds-space-4), env(safe-area-inset-bottom)); min-height: 48px; display: flex; align-items: center; justify-content: flex-start; gap: var(--ds-space-3); padding: 0 var(--ds-space-3); border-radius: var(--radius-tab); border-color: transparent; background: transparent; color: var(--muted); font-weight: 700; font-size: var(--text-body); text-align: left; }
   .grid-button[aria-pressed='true'] { color: var(--ink); background: var(--ds-accent-soft); }
   /* The open area's views and its other places, under its place (Views.tsx draws them here on a desk; ADR 0240; audit of 3 December
      2026, U2): the design system's expanded rail with places within a place, so the page starts with its title and its list and not
@@ -62,7 +63,15 @@ body:has(.foot-dock:not(:empty)) { padding-bottom: calc(68px + 112px + var(--foo
      accent on that line, the app's "here". Rows are 36px for a mouse and a thumb's 44px where the pointer is a finger (a tablet on
      its side). Nothing here on a screen without views, so the slot takes no room. */
   .tabs-sub:empty { display: none; }
-  .tabs-sub { margin: 0 0 var(--ds-space-2) calc(var(--ds-space-3) + 11px); border-inline-start: 1px solid var(--line); }
+  /* The line is drawn inside the box, not as its border, so the accent of the place that's open still sits over it when the list
+     scrolls: a box that scrolls cuts off what overlaps its border. */
+  .tabs-sub { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; margin: 0 0 var(--ds-space-2) calc(var(--ds-space-3) + 11px); padding-inline-start: var(--ds-space-hairline); background: linear-gradient(var(--line), var(--line)) left / var(--ds-space-hairline) 100% no-repeat; }
+  .tabs-sub .views a:focus-visible, .tabs-sub .views-more a:focus-visible { outline-offset: calc(-1 * var(--ds-size-focus-ring)); }
+  /* A window too short for the areas and a few places under one (a browser squashed to a strip): the whole rail moves, as it did. */
+  @media (max-height: 479px) {
+    .tabs { flex: none; }
+    .tabs-sub { flex: none; overflow: visible; }
+  }
   .tabs-sub .views-nav { gap: var(--ds-space-1); }
   .tabs-sub .views, .tabs-sub .views-more { display: grid; justify-self: stretch; gap: 0; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; overflow: visible; mask-image: none; }
   .tabs-sub .views a, .tabs-sub .views-more a { display: flex; align-items: center; justify-content: flex-start; gap: var(--ds-space-2); min-height: 36px; margin-inline-start: -1px; padding: 0 var(--ds-space-3); border-inline-start: 2px solid transparent; border-radius: 0 var(--radius-control) var(--radius-control) 0; background: none; color: var(--muted); font-size: var(--text-small); font-weight: 600; text-decoration: none; white-space: nowrap; }
@@ -174,6 +183,8 @@ body:has(.foot-dock:not(:empty)) { padding-bottom: calc(68px + 112px + var(--foo
 
 /* The office's details on the Account tab (audit finding 10), laid out like the crew forms. */
 .account .office-form { display: grid; grid-template-columns: 1fr 1fr; gap: var(--ds-space-2); align-items: end; }
+/* A phone number is a country and a number, which half a phone's screen can't hold: it has the row to itself there. */
+@media (max-width: 639px) { .account .office-form .phone-field { grid-column: 1 / -1; } }
 .account .office-form label { display: grid; gap: var(--ds-space-1); font-size: var(--text-hint); color: var(--muted); }
 .account .office-form .wide { grid-column: 1 / -1; }
 .account .office-form button { justify-self: start; }

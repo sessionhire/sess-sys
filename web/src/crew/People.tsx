@@ -570,19 +570,27 @@ export function PersonForm({
       <Refusal error={error} className="wide" />
       {/* Red either way, as the page's one next thing: a change being saved, or a new person once Add person has opened the form,
           as every list's add opens onto (UX sweep, 6 November 2026, move 1). */}
-      <button type="submit" className={initial ? 'primary' : 'primary wide'}>
-        {submitLabel}
-      </button>
-      {initial && (
-        <button
-          type="button"
-          className="link quiet"
-          onClick={() => {
-            reset()
-            onDone?.()
-          }}
-        >
-          Cancel
+      {initial ? (
+        // A change's Save with its Cancel beside it, each as wide as its words: loose in the form's two columns, Save ran
+        // 560px across a desk with Cancel adrift in the other half (audit of 1 January 2027).
+        <div className="actions wide">
+          <button type="submit" className="primary">
+            {submitLabel}
+          </button>
+          <button
+            type="button"
+            className="link quiet"
+            onClick={() => {
+              reset()
+              onDone?.()
+            }}
+          >
+            Cancel
+          </button>
+        </div>
+      ) : (
+        <button type="submit" className="primary wide">
+          {submitLabel}
         </button>
       )}
     </form>

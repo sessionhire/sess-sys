@@ -1,5 +1,7 @@
 /* Jobs. The screens also carry the crew class, so crew call cards and forms look the same here; what every area shares (the way back, titles, facts, rows, forms) is in app.css. */
 .jobs .phase-rows { display: grid; gap: var(--ds-space-2); }
+/* With room beside it, Add a phase is as wide as its words: across a desk it ran the width of the form, 1,134px. */
+@media (min-width: 640px) { .jobs .phase-rows > button { justify-self: start; } }
 .jobs .phase-row { display: grid; grid-template-columns: 1.3fr 1fr 1fr auto; gap: var(--ds-space-2); align-items: center; }
 .jobs .contact { display: grid; grid-template-columns: 1fr 1fr; gap: var(--ds-space-2); }
 .jobs .contact > small { grid-column: 1 / -1; }
@@ -1090,6 +1092,8 @@ a.blk:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
   .quote-sheet .quote-table tr.set-line td:first-child::before { content: ""; position: absolute; left: 8pt; top: 2pt; bottom: 2pt; border-left: 1pt solid var(--sheet-rule); }
   .quote-sheet .quote-table tr.set-line:has(+ tr:not(.set-line)) td, .quote-sheet .quote-table tr.set-line:last-child td { border-bottom: .75pt solid var(--sheet-rule); padding-bottom: 5pt; }
   .quote-sheet .quote-table tr { break-inside: avoid; }
+  /* A group's subtotal stays with its last line, never alone at the top of the next page. */
+  .quote-sheet .quote-table tr.group-total { break-before: avoid; }
   .quote-sheet .sheet-sums { display: grid; grid-template-columns: minmax(0, 1fr) 81mm; gap: 28pt; align-items: start; break-inside: avoid; }
   .quote-sheet .sheet-sums > .quote-totals { grid-column: 2; }
   .quote-sheet .sheet-aside { background: var(--sheet-panel); border-radius: 4pt; padding: 10pt 12pt; display: grid; gap: 3pt; }

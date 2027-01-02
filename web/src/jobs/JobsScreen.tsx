@@ -247,8 +247,8 @@ function JobsRest({ view, phone = false }: { view: View; phone?: boolean }) {
       {mayAdd && !phone && (
         // Beside the list, where there's room for it, as it was before New job moved to the title's line; nothing until it's pressed.
         <section className="card new-job-card" aria-label="New job">
+          {/* The fold's own head says what it is: a second heading under it, "New", said it twice (audit of 1 January 2027). */}
           <Fold label="New job" from="job" left={left}>
-            <Heading icon="add">New</Heading>
             <NewJob view={view} />
           </Fold>
         </section>

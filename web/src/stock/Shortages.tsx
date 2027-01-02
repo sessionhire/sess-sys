@@ -345,12 +345,14 @@ function HireIn({ s, view, today, onDone }: { s: Shortage; view: View; today: st
         <p className="wide hint">Made as a draft and opened, to send from there. It counts as ours for its days once it's marked as ordered.</p>
       )}
       <Refusal error={error} className="wide" />
-      <button type="submit" className="primary">
-        {how === 'one' && jobs > 1 ? 'Make the sub-hire' : 'Hire them in'}
-      </button>
-      <button type="button" className="link quiet" onClick={onDone}>
-        Cancel
-      </button>
+      <div className="actions wide">
+        <button type="submit" className="primary">
+          {how === 'one' && jobs > 1 ? 'Make the sub-hire' : 'Hire them in'}
+        </button>
+        <button type="button" className="link quiet" onClick={onDone}>
+          Cancel
+        </button>
+      </div>
     </form>
   )
 }

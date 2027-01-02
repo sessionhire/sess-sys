@@ -1,6 +1,6 @@
 # ADR 0240: A layout for the desk: views in the sidebar, settings as a list of sections, fields at a form's width
 
-- **Status:** accepted
+- **Status:** accepted; the sidebar is the screen's height and the open area's list of pages scrolls inside it, and a form's buttons are as wide as their words, by [ADR 0383](0383-at-a-desk-the-sidebar-fits-the-screen-and-paper-gets-every-row.md)
 - **Date:** 3 December 2026
 - **Asked for by:** Colly, 3 December 2026, who read the [full audit](../progress.md) of that day and said to build its
   five steps in order. This is step 4, findings U2 and U7.

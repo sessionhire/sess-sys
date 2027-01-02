@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 import { flushSync } from 'react-dom'
 import { inApp } from './native.ts'
 
@@ -48,7 +48,11 @@ export function usePrintSheet({ ownPrint = false }: { ownPrint?: boolean } = {})
     // Drawn before the browser takes its picture of the page.
     const before = () => flushSync(() => setPrinting((p) => p || 'browser'))
     addEventListener('beforeprint', before)
-    return () => removeEventListener('beforeprint', before)
+    ownSheets++
+    return () => {
+      removeEventListener('beforeprint', before)
+      ownSheets--
+    }
   }, [ownPrint])
   useEffect(() => {
     if (!printing) return
@@ -65,4 +69,45 @@ export function usePrintSheet({ ownPrint = false }: { ownPrint?: boolean } = {})
     return printed
   }
   return { printing, press }
+}
+
+/** How many screens on the page answer the browser's own Print with a sheet of theirs. */
+let ownSheets = 0
+
+/**
+ * Whether the screen itself is going to paper: the browser's own Print on a screen with no sheet of its own (audit of 1 January
+ * 2027: a list printed its first rows and then blank pages).
+ *
+ * Kept for the whole page and not by each part, and drawn at once as printing begins, before the browser lays the page out and
+ * counts its pages. Two things follow it. A long list draws every row (windowed.ts), since on paper there is no screen to be near.
+ * And a screen that picks its layout by the window's width (foot.tsx, view.ts) takes the layout of a tablet held upright, which is
+ * about what a sheet of paper is: left to the window's own width, a desk's layout was laid out first and changed for paper's after
+ * the pages were counted, so the last page came out blank. A sheet the app draws is none of this: the screen under it isn't printed.
+ */
+let onPaper = false
+const paperWatchers = new Set<() => void>()
+
+function setOnPaper(on: boolean) {
+  if (onPaper === on) return
+  onPaper = on
+  flushSync(() => paperWatchers.forEach((tell) => tell()))
+}
+
+if (typeof addEventListener === 'function') {
+  addEventListener('beforeprint', () => {
+    if (ownSheets === 0 && !document.querySelector('.print-sheet')) setOnPaper(true)
+  })
+  addEventListener('afterprint', () => setOnPaper(false))
+}
+
+function watchPaper(tell: () => void) {
+  paperWatchers.add(tell)
+  return () => {
+    paperWatchers.delete(tell)
+  }
+}
+
+/** True from the moment the screen starts to print until it is back on the screen. */
+export function usePrinting(): boolean {
+  return useSyncExternalStore(watchPaper, () => onPaper)
 }

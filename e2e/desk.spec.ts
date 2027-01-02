@@ -202,3 +202,102 @@ test('on a laptop-width window a job is one line of the Jobs table, and Tab past
   await expect(form.getByLabel('Name', { exact: true })).toHaveValue(`Laptop gala ${id}`)
   await expect(page.getByRole('searchbox', { name: 'Find', exact: true })).toHaveValue('')
 })
+
+test('on a laptop the sidebar is the screen’s height: an area’s long list scrolls inside it, every place stays on the screen and the open page in sight', async ({ browser }) => {
+  // Proves (audit of 1 January 2027, ADR 0383): at 1280 × 720 with Stock open, whose pages run past the foot of the screen, Crew and
+  // Menu are on the screen and not under the fold; Stock's own list is what scrolls, fading at the edge where there is more; a page
+  // at the foot of the list is brought into sight when it is the open one; and on a screen tall enough nothing scrolls or fades.
+  const page = await (await browser.newContext({ viewport: { width: 1280, height: 720 } })).newPage()
+  await page.goto('/#stock')
+  await expect(page.getByRole('status')).toHaveText('Up to date')
+  const areas = page.getByRole('navigation', { name: 'Areas' })
+  const pages = areas.locator('.tabs-sub').filter({ has: page.getByRole('link', { name: 'Catalogue' }) })
+  await expect(pages.getByRole('link', { name: 'Catalogue' })).toHaveAttribute('aria-current', 'page')
+  const places = areas.locator(':scope > a')
+  expect(await places.count()).toBeGreaterThanOrEqual(5)
+  for (const place of await places.all()) await expect(place).toBeInViewport({ ratio: 1 })
+  expect(await pages.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true)
+  await expect(pages).toHaveAttribute('data-more', 'down')
+  // The sidebar itself is no taller than the screen, so nothing of it is below the fold.
+  expect(await page.locator('footer.foot').evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1)
+
+  // The last page of the list, opened: it is in sight in the list, and the list says there is more above it now.
+  const last = pages.getByRole('link').last()
+  await expect(last).not.toBeInViewport()
+  await page.goto(`/${await last.getAttribute('href')}`)
+  await expect(last).toHaveAttribute('aria-current', 'page')
+  await expect(last).toBeInViewport({ ratio: 1 })
+  await expect(pages).toHaveAttribute('data-more', 'up')
+  for (const place of await places.all()) await expect(place).toBeInViewport({ ratio: 1 })
+
+  // A screen tall enough for the whole list: nothing scrolls, and nothing fades.
+  await page.setViewportSize({ width: 1280, height: 1300 })
+  await expect(pages).toHaveAttribute('data-more', '')
+  expect(await pages.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1)
+})
+
+test('at a desk a form’s buttons are as wide as their words, New job says its name once, and a phone number and a line of text have the room to be read', async ({ browser }) => {
+  // Proves (audit of 1 January 2027, ADR 0383): New job's card is headed once and Add a phase is not a bar across the form; a change's
+  // Save and Cancel stand side by side; a label run's page has one filled button and its two short boxes are short; the office's phone
+  // box shows a ten-digit number whole at 1280px; and an entry in What's changed holds about 75 characters to a line, not the screen's width.
+  const id = tag()
+  const page = await (await browser.newContext({ viewport: deskSize })).newPage()
+  await page.goto('/#jobs')
+  await expect(page.getByRole('status')).toHaveText('Up to date')
+  await push(page.request, [
+    { name: 'client.upsert', args: { id: `cw-${id}`, name: `Wide Client ${id}`, contacts: [], notes: '' } },
+    { name: 'labels.reserve', args: { id: `run-${id}`, count: 20, name: `Desk roll ${id}`, notes: '' } },
+  ])
+
+  // New job: its name once, in the fold's own head, and Add a phase as wide as its words.
+  await page.getByRole('button', { name: 'New', exact: true }).click()
+  const card = page.getByRole('region', { name: 'New job' })
+  await expect(card.getByRole('button', { name: 'Add gig' })).toBeVisible()
+  await expect(card.getByRole('heading')).toHaveCount(0)
+  expect((await card.getByRole('button', { name: 'Add a phase' }).boundingBox())!.width).toBeLessThan(200)
+
+  // A client's details: Save beside Cancel, on one line, neither a bar.
+  await page.goto(`/#jobs/clients/cw-${id}`)
+  await page.getByRole('button', { name: 'Change details' }).click()
+  const save = (await page.getByRole('button', { name: 'Save client' }).boundingBox())!
+  const cancel = (await page.getByRole('button', { name: 'Cancel', exact: true }).boundingBox())!
+  expect(save.width).toBeLessThan(200)
+  expect(Math.abs(cancel.y - save.y)).toBeLessThan(8)
+  expect(cancel.x - (save.x + save.width)).toBeLessThan(24)
+
+  // A label run: the label printer's button is the one filled one, and From and How many are short, side by side.
+  await page.goto(`/#stock/labels/run-${id}`)
+  const other = page.getByRole('region', { name: 'On another printer' })
+  await expect(other.getByRole('button', { name: 'Print 20 labels' })).toBeVisible()
+  await expect(page.locator('main button.primary:visible')).toHaveCount(1)
+  await expect(other.getByRole('button', { name: 'Print 20 labels' })).not.toHaveClass(/primary/)
+  const from = (await other.getByLabel('From').boundingBox())!
+  const many = (await other.getByLabel('How many').boundingBox())!
+  expect(from.width).toBeLessThanOrEqual(170)
+  expect(many.width).toBeLessThanOrEqual(170)
+  expect(many.x - (from.x + from.width)).toBeLessThan(32)
+
+  // The office's phone: ten digits whole in the box at a laptop's width.
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await page.goto('/#admin/company')
+  const office = page.getByRole('region', { name: 'Office details' })
+  const number = office.locator('.phone-field input[type="tel"]').first()
+  await number.fill('2079460999')
+  expect(await number.evaluate((el: HTMLInputElement) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0)
+
+  // What's changed: an entry's words are a column to read.
+  await page.setViewportSize(deskSize)
+  await page.goto('/#admin/changes')
+  const words = page.locator('.release > p').first()
+  await expect(words).toBeVisible()
+  const line = await words.evaluate((p) => {
+    const probe = document.createElement('span')
+    probe.textContent = '0'.repeat(75)
+    probe.style.cssText = 'position:absolute;visibility:hidden;white-space:nowrap'
+    p.append(probe)
+    const most = probe.getBoundingClientRect().width
+    probe.remove()
+    return { width: p.getBoundingClientRect().width, most }
+  })
+  expect(line.width).toBeLessThanOrEqual(line.most + 1)
+})

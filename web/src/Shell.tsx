@@ -13,6 +13,7 @@ import { PreviewSplash, useHoldPersona, usePreview } from './home/Preview.tsx'
 // Holds every change to the person's role (ADR 0034).
 import './role.ts'
 import { FootContext, RailContext, useDesk } from './foot.tsx'
+import { useMoreUpDown } from './more.tsx'
 import { screenDrawn } from './move.ts'
 import { canSeeGrid, GridButton, GridOverlay, useGrid } from './GridOverlay.tsx'
 import { JobsScreen } from './jobs/JobsScreen.tsx'
@@ -70,6 +71,9 @@ const AREAS = [
   { hash: '#crew', label: 'Crew', Screen: CrewScreen },
   { hash: '#menu', label: 'Menu', Screen: MenuScreen },
 ] as const
+
+/** The place that's open, in the list under its area in the sidebar. */
+const HERE = "a[aria-current='page']"
 
 /** Places reached from the Menu, which keep its tab. */
 const UNDER_MENU = [
@@ -143,6 +147,11 @@ export function Shell() {
   const [dock, setDock] = useState<HTMLElement | null>(null)
   // On a desk the open area's views are drawn under its place in the sidebar (foot.tsx's RailContext, ADR 0240).
   const [sub, setSub] = useState<HTMLElement | null>(null)
+  // The sidebar's own row, drawn when the screen draws none. Either list scrolls in its own box when the screen is too short for
+  // it, with the place that's open kept in sight, so the five areas never leave the screen (more.tsx; ADR 0383).
+  const [own, setOwn] = useState<HTMLElement | null>(null)
+  useMoreUpDown(sub, HERE)
+  useMoreUpDown(own, HERE)
   // How many rows the screen has drawn there: with none, the sidebar draws the area's own (AreaViews), so the places under an area
   // stay where they are from its list to a record in it.
   const [claimed, setClaimed] = useState(0)
@@ -299,9 +308,9 @@ export function Shell() {
               </a>
               {/* The open area's views and other places, on a desk (Views.tsx draws them here): straight after its place, so a
                   keyboard meets them there too. Empty, and so not shown, for an area or a screen without any. */}
-              {desk && a === lit && <div className="tabs-sub" ref={setSub} />}
+              {desk && a === lit && <div className="tabs-sub more-edges more-y" ref={setSub} />}
               {desk && a === lit && claimed === 0 && signedIn && (
-                <div className="tabs-sub">
+                <div className="tabs-sub more-edges more-y" ref={setOwn}>
                   <AreaViews area={a.hash} />
                 </div>
               )}

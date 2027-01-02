@@ -3,6 +3,36 @@
 Newest first. Each entry says what changed, what was checked, and what is
 waiting on someone.
 
+## 2 January 2027: At a desk the sidebar fits the screen, paper gets every row, and a button is as wide as its words
+
+On Colly's go ("You can continue working through that list"), the second batch of the audit's small findings: the
+ones about a desk ([ADR 0383](adr/0383-at-a-desk-the-sidebar-fits-the-screen-and-paper-gets-every-row.md)). 1.439.12.
+
+- **The sidebar on a laptop.** It is the screen's height, and the open area's list of pages scrolls inside it with a
+  fade where there is more (`useMoreUpDown`, `web/src/more.tsx`; `web/src/crew/crew.css`). Measured on the bench copy
+  at 1280 by 720 with Stock open: the sidebar was 1,018px tall with Crew at 902px; Crew is now at 604px and Menu at
+  656px, and the list scrolls in 420px. The open page is brought clear of the fade when it changes.
+- **Printing a screen from the browser.** `web/src/printing.ts` knows when the browser is printing a screen (and not
+  one of the app's own sheets), and the screen is laid out for paper before pages are counted: a long list draws
+  every row (`web/src/windowed.ts`), the layout is a tablet's (`web/src/foot.tsx`, `web/src/view.ts`), and nothing
+  sticks (`web/src/app.css`). Measured as A4 from a 1280 by 720 desk: Jobs opened in full was 10 pages with rows on 2
+  and is 17 pages of rows; Earnings 14 with 2 of rows, now 16; the catalogue 4 pages holding 53 of 209 products, now
+  18 holding all of them. A list not opened in full prints its first rows and the line "Not all of these are
+  printed. On the screen, press “Show all 209 products” first to print the rest." A printed quote keeps a group's
+  subtotal with its last line (`web/src/jobs/jobs.css`).
+- **The office's phone box.** At 1280px the number box is 144px and shows ten digits whole, where it was 112px and
+  showed nine. On a phone a phone box in one of Admin's two-column forms takes the whole row.
+- **Long lines.** A card's paragraphs, the line under a title, a hint and an entry in What's changed stop at 75
+  characters' width. Twenty screens at 1,440px have no text over 100 characters to a line, where they had 150 to 200.
+- **Buttons as wide as their words.** New job's second heading is gone and Add a phase is 117px where it was 1,134px.
+  Eleven forms put Save and Cancel in the shared row of actions: Save was 561px with Cancel in the middle of the
+  other half. A label run's page has one filled button, and From and How many are 160px each where they were 553px.
+
+Checked: the type check, the rules that hold the styles, and the browser tests of every screen touched, with new ones
+for the sidebar at 1280 by 720, a list on paper, and the forms at a desk. Left as they are, and said in the ADR: a
+long quote's header, which takes 287px of a 720px laptop (the bar settled with Colly in ADRs 0261 to 0264), the
+1,200px page, and the way back up that an area's quieter pages have and its views do not (ADR 0189).
+
 ## 2 January 2027: A small phone opens on what it is there for, and a line names the device in the hand
 
 On Colly's go ("You can continue working through that list"), the first of the audit's small findings: the ones about a

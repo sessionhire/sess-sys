@@ -146,12 +146,14 @@ function IdentityForm(p: { person: PersonView; was: IdentityDetails; changedAt: 
       {field('passport', 'PA1234567')}
       <p className="hint wide">{afresh ? 'Type them both as they are now: what you save replaces what’s kept.' : 'Clear them both and save to take them off.'}</p>
       <Refusal error={error} className="wide" />
-      <button type="submit" className="primary" aria-busy={busy || undefined} disabled={busy}>
-        Save
-      </button>
-      <button type="button" className="link quiet" onClick={onCancel}>
-        Cancel
-      </button>
+      <div className="actions wide">
+        <button type="submit" className="primary" aria-busy={busy || undefined} disabled={busy}>
+          Save
+        </button>
+        <button type="button" className="link quiet" onClick={onCancel}>
+          Cancel
+        </button>
+      </div>
     </form>
   )
 }

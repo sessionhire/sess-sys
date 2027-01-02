@@ -6,6 +6,7 @@ import { drivesOf, type Drive } from '@sh/shared'
 import { DriveRows } from '../crew/DriveRows.tsx'
 import { callTimeOn, glanceParts, HOLDING, OFFER_WORDS, nextBooking, OPEN, soonestFirst, type CallView, type OfferView, type ProjectStatus } from '@sh/shared'
 import { Fragment, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { usePrinting } from '../printing.ts'
 import { asBooking, BookingRow, stoppedBookings } from '../crew/BookingRow.tsx'
 import { useMe } from '../crew/Leave.tsx'
 import { linkFor } from '../crew/Messages.tsx'
@@ -431,13 +432,15 @@ function errandsLine(jobs: readonly JobView[], after: boolean): string {
 /** Two columns from 1100px: the width at which, beside the sidebar, a card's chart and its rows still read at half the page. */
 const twoAcross = typeof matchMedia === 'function' ? matchMedia('(min-width: 1100px)') : undefined
 function useTwoAcross(): boolean {
-  return useSyncExternalStore(
+  const is = useSyncExternalStore(
     (onChange) => {
       twoAcross?.addEventListener('change', onChange)
       return () => twoAcross?.removeEventListener('change', onChange)
     },
     () => twoAcross?.matches ?? false,
   )
+  // One column on paper (printing.ts).
+  return usePrinting() ? false : is
 }
 
 /**

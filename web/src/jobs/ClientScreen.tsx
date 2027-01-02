@@ -196,12 +196,14 @@ function EditClient({ c, onDone }: { c: ClientView; onDone: () => void }) {
         Notes <textarea rows={2} value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} />
       </label>
       <Refusal error={error} className="wide" />
-      <button type="submit" className="primary">
-        Save client
-      </button>
-      <button type="button" className="link quiet" onClick={onDone}>
-        Cancel
-      </button>
+      <div className="actions wide">
+        <button type="submit" className="primary">
+          Save client
+        </button>
+        <button type="button" className="link quiet" onClick={onDone}>
+          Cancel
+        </button>
+      </div>
     </form>
   )
 }

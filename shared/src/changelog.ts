@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.439.12',
+    date: '2027-01-02',
+    title: 'At a desk: the sidebar fits the screen, a printed list is every row, and buttons are as wide as their words',
+    what: "On Colly's go, the small findings about a desk from the audit of 1 January. With Stock open, the sidebar listed its nineteen pages and ran past the foot of most laptops, so Crew and Menu were below the screen with nothing to say the sidebar moved: the sidebar is now the height of the screen, Stock's own list scrolls inside it with a fade where there is more, and the page you are on is kept in sight. Printing a list from the browser (Ctrl+P) gave mostly blank pages: Jobs opened in full came out as ten pages with rows on two. A list opened in full now prints every row, a list that is cut short says so on the sheet with the button to press first (“Show all 209 products”), a week's heading prints in its place and not over the rows, and the catalogue is no longer cut off part way. A printed quote keeps a group's subtotal with the group's last line. Quotes, call sheets and labels print as they did. In Admin › Company › Office details, the phone box showed nine digits of ten; the number now has the room and the country's name gives way. Text that ran the width of a wide screen, 150 to 200 characters to a line in What's changed, under forms and under titles, is held to a column that reads. New job no longer says “New” a second time under its name, and Add a phase is a button and not a bar across the form. Save and Cancel stand side by side, each as wide as its word, on eleven forms where Save was a bar across half the screen: a person's details, payment details and passport, a client, a venue, a supplier, a sub-hire order and its steps, hiring in from Shortages, and a vehicle's fault. A label run's page has one red button, the label printer's, and its From and How many boxes are the size of what goes in them. Left for Colly: a long quote's header still takes a third of a laptop's screen while its lines scroll under it, because changing that reshapes the bar agreed in December.",
+    prs: [740],
+    adrs: [383],
+  },
+  {
     version: '1.439.11',
     date: '2027-01-02',
     title: 'On a phone: Venues opens on its list, a camera that will not start says what to do, and the largest text fits the smallest phones',

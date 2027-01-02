@@ -337,9 +337,11 @@ html { scroll-padding-top: calc(var(--top-bar, 0px) + var(--on-screen, 0px) + va
    20 October 2026, finding 13). A fade, not a shadow, so it reads the same on any surface. --more-from keeps a column that stays put (the
    planner's names) out of the left fade. */
 .more-edges { --more-at: var(--more-from, 0px); }
-.more-edges[data-more='right'] { mask-image: linear-gradient(to right, #000 calc(100% - 48px), transparent); }
-.more-edges[data-more='left'] { mask-image: linear-gradient(to right, #000 var(--more-at), transparent var(--more-at), #000 calc(var(--more-at) + 48px)); }
-.more-edges[data-more='both'] { mask-image: linear-gradient(to right, #000 var(--more-at), transparent var(--more-at), #000 calc(var(--more-at) + 48px), #000 calc(100% - 48px), transparent); }
+.more-edges:is([data-more='right'], [data-more='down']) { mask-image: linear-gradient(var(--more-to, to right), #000 calc(100% - 48px), transparent); }
+.more-edges:is([data-more='left'], [data-more='up']) { mask-image: linear-gradient(var(--more-to, to right), #000 var(--more-at), transparent var(--more-at), #000 calc(var(--more-at) + 48px)); }
+.more-edges[data-more='both'] { mask-image: linear-gradient(var(--more-to, to right), #000 var(--more-at), transparent var(--more-at), #000 calc(var(--more-at) + 48px), #000 calc(100% - 48px), transparent); }
+/* The same cue down a list that scrolls in its own box (more.tsx's useMoreUpDown: the sidebar's places on a short screen). */
+.more-edges.more-y { --more-to: to bottom; }
 .views a, .views button { flex: 1 0 auto; display: grid; grid-auto-flow: column; place-items: center; place-content: center; gap: var(--ds-space-2); min-height: 44px; min-width: 44px; padding-inline: var(--ds-space-3); border-radius: var(--radius-control); font-weight: 700; color: var(--muted); text-decoration: none; white-space: nowrap; }
 /* On a phone a view's word has less room round it, so Jobs' five fit the width without the row scrolling. */
 @media (max-width: 599px) {
@@ -548,7 +550,9 @@ html[data-text='larger'] .app .job-row .side small { white-space: normal; }
 .app .grid-form label { display: grid; gap: var(--stack); font-size: var(--text-hint); color: var(--muted); }
 .app .grid-form .wide { grid-column: 1 / -1; }
 .app .phone-field { display: grid; gap: var(--stack); font-size: var(--text-hint); color: var(--muted); min-width: 0; }
-.app .phone-field .dial { display: grid; grid-template-columns: fit-content(11.5rem) minmax(7rem, 1fr); gap: var(--stack); }
+/* The number has the room its digits need first (9rem, which grows with the phone's text size), and the country gives way: in half a row of a desk's form
+   the country took 184px and left the number 112, a digit short of a ten-digit number (audit of 1 January 2027). */
+.app .phone-field .dial { display: grid; grid-template-columns: minmax(0, 11.5rem) minmax(min(9rem, 60%), 1fr); gap: var(--stack); }
 .app .phone-field select { min-width: 0; width: 100%; }
 /*
  * One form family (UX sweep, 6 November 2026, move 5). On a phone every form is one column: two inputs share a line
@@ -847,7 +851,10 @@ input:not([type='checkbox']):not([type='radio']), select { min-height: 44px; }
   .app :is(input:not([type='checkbox'], [type='radio'], [type='range'], [type='file'], [type='color']), select, textarea) { max-inline-size: var(--form-measure); }
   .account .tab-part > section.card { max-inline-size: calc(var(--form-measure) + 2 * var(--inset) + 96px); }
 }
-.app .card > p { max-width: 75ch; }
+/* Running text is held to a line a person can read, about 75 characters, wherever it sits: a card's paragraphs, the line under a
+   page's title, a hint in a form or a list, and an entry in What's changed, which is read as a column (audit of 1 January 2027: on
+   a wide screen these ran 150 to 200 characters to a line). A table, a chart and a sheet for paper keep their own widths. */
+.app .card > p, .app > p, .app :is(p, small).hint:not(.print-sheet *), .app :is(.kit-days, .buy-or-hire-row) > p, .release > :is(h2, h3, p, .release-refs) { max-width: 75ch; }
 @media (min-width: 1200px) {
   .menu .places { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
 }
@@ -1010,9 +1017,24 @@ button[aria-busy='true']:not(.who, .past-job, .personas button) > :is(.icon, .ne
   html, body { background: #fff; }
   :root, :root[data-theme] { color-scheme: light; }
   .foot { display: none !important; }
+  /* The room kept for the bar at the foot, or the sidebar, is the page's on paper: it had put a blank page after the last one. */
+  body { padding: 0 !important; }
   /* The browser's own Print (Ctrl+P, Share › Print) on a screen gives the screen's content, not its way round it: no skip link, top bar,
      strip of views or buttons (audit, 5 November 2026, finding 101). A print sheet keeps whatever it draws. */
-  .skip-to-content, .app > .top, .app .views, .app .views-more, .on-screen, button:not(.print-sheet *) { display: none !important; }
+  .skip-to-content, .app > .top, .app .views, .app .views-more, .app .views-heading, .on-screen, button:not(.print-sheet *) { display: none !important; }
+  /* A list cut short on the screen is cut short on paper, and paper says so, since its Show all can't be pressed there (audit of
+     1 January 2027: the first 20 of 209 products printed with nothing to say there were more). A list opened in full prints in full
+     (windowed.ts). */
+  /* Nothing stays put on paper: a heading that follows the scroll on the screen was printed where the screen had been scrolled to,
+     over the rows under it. Each is back in its own place. */
+  .jobs .jobs-card .week-head, .jobs-wide .job-table-head, .sections-list, .quote-screen .quote-summary, .warehouse .repairs .repair-group h3, .plan-work .plan-held, :is(.import, .notes-kit) .bring, .warehouse .finish-bar, .screen-foot { position: static !important; }
+  /* A list beside something on a desk scrolls in a column of its own, which paper would cut off at the column's height: on paper the
+     two are one under the other at the page's width, each as long as it is. */
+  .app.beside .columns { display: block; }
+  .app.beside .column.list { position: static; max-height: none; overflow: visible; }
+  .app button.show-all:not(.print-sheet *) { display: block !important; min-height: 0; padding: 0; border: 0; background: none; color: inherit; font-weight: 400; text-align: left; text-decoration: none; }
+  .app button.show-all:not(.print-sheet *)::before { content: 'Not all of these are printed. On the screen, press “'; }
+  .app button.show-all:not(.print-sheet *)::after { content: '” first to print the rest.'; }
   :focus { outline: none !important; }
 }
 

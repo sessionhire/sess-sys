@@ -394,12 +394,14 @@ export function OrderForm({
         <textarea value={notes} onChange={(e) => set({ notes: e.target.value })} rows={2} placeholder="Printed on the order, such as where to deliver to" />
       </label>
       <Refusal error={error} className="wide" />
-      <button type="submit" className="primary">
-        {order ? 'Save the order' : long ? 'Make the sub-hire' : 'Make the order'}
-      </button>
-      <button type="button" className="link quiet" onClick={onDone}>
-        Cancel
-      </button>
+      <div className="actions wide">
+        <button type="submit" className="primary">
+          {order ? 'Save the order' : long ? 'Make the sub-hire' : 'Make the order'}
+        </button>
+        <button type="button" className="link quiet" onClick={onDone}>
+          Cancel
+        </button>
+      </div>
     </form>
   )
 }
@@ -421,12 +423,14 @@ function ConfirmForm({ order, onDone }: { order: OrderView; onDone: () => void }
         <input value={f.supplierRef} onChange={(e) => set({ supplierRef: e.target.value })} placeholder="From their confirmation" />
       </label>
       <Refusal error={error} className="wide" />
-      <button type="submit" className="primary">
-        Mark as confirmed
-      </button>
-      <button type="button" className="link quiet" onClick={onDone}>
-        Cancel
-      </button>
+      <div className="actions wide">
+        <button type="submit" className="primary">
+          Mark as confirmed
+        </button>
+        <button type="button" className="link quiet" onClick={onDone}>
+          Cancel
+        </button>
+      </div>
     </form>
   )
 }
@@ -603,12 +607,14 @@ function CountForm({ order, stage, onDone }: { order: OrderView; stage: Extract<
       </fieldset>
       {back && <p className="hint wide">Tell them yourself about anything short or damaged: the app sends nothing.</p>}
       <Refusal error={error} className="wide" />
-      <button type="submit" className="primary">
-        {back ? 'Back to the supplier' : 'Book in'}
-      </button>
-      <button type="button" className="link quiet" onClick={onDone}>
-        Cancel
-      </button>
+      <div className="actions wide">
+        <button type="submit" className="primary">
+          {back ? 'Back to the supplier' : 'Book in'}
+        </button>
+        <button type="button" className="link quiet" onClick={onDone}>
+          Cancel
+        </button>
+      </div>
     </form>
   )
 }
