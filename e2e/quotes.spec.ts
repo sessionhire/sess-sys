@@ -308,10 +308,18 @@ test('the office quotes a job, records the answer and the invoice, and sees who 
   let answerSend = (_: unknown) => {}
   await office.route('**/api/quotes/*/email?*', (route) => {
     keys.push((route.request().postDataJSON() as { key: string }).key)
-    if (keys.length === 1) return route.abort()
+    if (keys.length <= 2) return route.abort()
     answerSend = (json) => void route.fulfill({ json })
   })
-  await office.route('**/api/quotes/*/email/sends/*', (route) => route.fulfill({ json: { state: 'none' } }))
+  // First the server can't tell either, because Gmail never said whether it took the email (ADR 0362): said as it is,
+  // with when to press again, and never as "nothing was sent". The next press finds it didn't go.
+  let asks = 0
+  await office.route('**/api/quotes/*/email/sends/*', (route) => route.fulfill({ json: { state: asks++ ? 'none' : 'unsure' } }))
+  await compose.getByRole('button', { name: 'Send' }).click()
+  await expect(compose.getByRole('alert')).toHaveText(
+    'Gmail didn’t confirm that it took this email, so it may have gone. Press Send again in a minute: the app looks in the mailbox’s Sent folder first, so it only goes once.',
+  )
+  if (process.env.SHOTS_DIR) await compose.screenshot({ path: `${process.env.SHOTS_DIR}/quote-email-may-have-gone.png` })
   await compose.getByRole('button', { name: 'Send' }).click()
   await expect(compose.getByRole('alert')).toHaveText('It didn’t go: nothing reached the client. Press Send to try again.')
   if (process.env.SHOTS_DIR) await compose.screenshot({ path: `${process.env.SHOTS_DIR}/quote-email-did-not-go.png` })
@@ -320,8 +328,8 @@ test('the office quotes a job, records the answer and the invoice, and sees who 
   await expect(compose.getByRole('button', { name: 'Sending…' })).toHaveAttribute('aria-busy', 'true')
   await expect(compose.getByLabel('To')).toHaveAttribute('readonly', '')
   if (process.env.SHOTS_DIR) await compose.screenshot({ path: `${process.env.SHOTS_DIR}/quote-email-sending.png` })
-  expect(keys).toHaveLength(2)
-  expect(keys[1]).toBe(keys[0])
+  expect(keys).toHaveLength(3)
+  expect(new Set(keys).size).toBe(1)
   const went = { id: 'e1', quoteId: 'x', projectId: 'x', version: 1, number: 1115, at: new Date().toISOString(), by: 'Office', from: 'operations@sessionhire.com', to: ['ruairi@example.com'], subject: prefill.subject, copyTo: null, inSentAt: new Date().toISOString() }
   answerSend({ email: went })
   // Gone: the box closes, and a toast says where it went and that it's in the mailbox's Sent folder.

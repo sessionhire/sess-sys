@@ -5,6 +5,7 @@ import type { Mailbox } from '../assistant/mailbox.ts'
 import type { Db, Queryable } from '../db.ts'
 import { describeDevice } from '../devices.ts'
 import { mime } from '../finance/quote-email.ts'
+import { mayHaveGone, newMark } from '../finance/send-once.ts'
 import { publicOrigin, readCookie, setCookie, SIGN_IN_LIMIT } from '../http.ts'
 import { checksLinks, officeFor, signsInCrew } from '../office/store.ts'
 import { getPerson, HAS_EMAIL, personByToken } from './store.ts'
@@ -56,18 +57,29 @@ type Req = FastifyRequest<{ Params: { token: string } }>
 /** What sends the code and the lost link: the operations mailbox (ADR 0098), when it's connected and may send. */
 export type LinkMail = Pick<Mailbox, 'sender' | 'stopped'> & { gmail: Pick<Mailbox['gmail'], 'send'> }
 
-/** Sends one plain email from the operations mailbox. False when it couldn't go; nothing is said to the person about why. */
+/**
+ * Sends one plain email from the operations mailbox. False only when it's known not to have gone: the mailbox can't send,
+ * or Gmail turned it down. A send Gmail never answered may have gone (ADR 0362), so it counts as sent: the code in it has
+ * to work if it arrives, and a second one isn't sent on top of it. Nothing is said to the person about why.
+ */
 export async function sendFromMailbox(app: FastifyInstance, m: LinkMail | undefined, to: string, subject: string, text: string): Promise<boolean> {
   if (!m) return false
+  let sender: Awaited<ReturnType<LinkMail['sender']>>
   try {
-    const sender = await m.sender()
-    if (!sender.ok) return false
-    await m.gmail.send(sender.token, mime({ from: { name: 'Session Hire', address: sender.account }, to: [to], replyTo: [], subject, text, date: new Date() }))
-    return true
+    sender = await m.sender()
   } catch (err) {
     await m.stopped(err, 'send').catch(() => undefined)
     app.log.warn({ err }, 'A link email could not be sent')
     return false
+  }
+  if (!sender.ok) return false
+  try {
+    await m.gmail.send(sender.token, mime({ from: { name: 'Session Hire', address: sender.account }, to: [to], replyTo: [], subject, text, date: new Date(), mark: newMark(sender.account) }))
+    return true
+  } catch (err) {
+    await m.stopped(err, 'send').catch(() => undefined)
+    app.log.warn({ err }, mayHaveGone(err) ? 'Gmail did not confirm a link email' : 'A link email could not be sent')
+    return mayHaveGone(err)
   }
 }
 

@@ -24,6 +24,14 @@ function m<N extends CommandName>(name: N, args: CommandInput<N>): Mutation {
 function fakeGmail() {
   const sent: { raw: Buffer; auth: string | null }[] = []
   let answer = 200
+  /** Takes what it's handed and then answers with trouble of its own, as a Gmail that has the email and doesn't say so. */
+  let lost = 0
+  /** Whether a look in Sent shows what was taken: not yet, while Gmail is still filing it. */
+  let shown = true
+  /** Gmail gave each email an id of its own, so only the header beside it still carries the app's mark. */
+  let ownIds = false
+  /** What a look in Sent answers with, when Gmail can't be asked. */
+  let looks = 200
   /** Whether Gmail has filed what was sent in Sent yet, as a read-back finds it. */
   let filed = true
   /** Each conversation's messages after the sent one, as the quote watcher reads them (ADR 0172). */
@@ -42,7 +50,22 @@ function fakeGmail() {
       const { raw } = JSON.parse(String(init?.body)) as { raw: string }
       sent.push({ raw: Buffer.from(raw, 'base64url'), auth: new Headers(init?.headers).get('authorization') })
       sentAt.set(`g${sent.length}`, Date.now())
+      if (lost) return json({ error: { message: 'backend error' } }, lost)
       return json({ id: `g${sent.length}`, threadId: `t${sent.length}` })
+    }
+    // A look in Sent for an email's own mark (ADR 0362): by its Message-ID, then among the newest sent by the header beside it.
+    const markOf = (raw: Buffer) => raw.toString('utf8').match(/^X-Session-Hire-Mark: (.+)$/m)?.[1] ?? ''
+    const q = url.startsWith('https://gmail.test/messages?') ? new URL(url).searchParams : undefined
+    if (q?.get('q')?.startsWith('rfc822msgid:') || q?.get('labelIds') === 'SENT') {
+      if (looks !== 200) return json({ error: { message: 'no' } }, looks)
+      const all = shown ? sent.map((e, i) => ({ id: `g${i + 1}`, threadId: `t${i + 1}`, mark: markOf(e.raw) })) : []
+      const found = q.get('labelIds') ? all.reverse() : ownIds ? [] : all.filter((e) => e.mark === q.get('q')!.slice('rfc822msgid:'.length))
+      return json({ messages: found.map(({ id, threadId }) => ({ id, threadId })) })
+    }
+    const heads = url.match(/^https:\/\/gmail\.test\/messages\/g(\d+)\?format=metadata/)
+    if (heads) {
+      const mark = markOf(sent[Number(heads[1]) - 1]!.raw)
+      return json({ id: `g${heads[1]}`, internalDate: String(sentAt.get(`g${heads[1]}`)), payload: { headers: [{ name: 'X-Session-Hire-Mark', value: mark }, { name: 'Message-ID', value: ownIds ? '<CAown@mail.gmail.com>' : `<${mark}>` }] } })
     }
     const thread = url.match(/^https:\/\/gmail\.test\/threads\/(t\d+)\?format=metadata/)
     if (thread) {
@@ -59,6 +82,10 @@ function fakeGmail() {
     fetch,
     sent,
     fail: (status: number) => (answer = status),
+    lose: (status: number) => (lost = status),
+    show: (on: boolean) => (shown = on),
+    ownIds: (on: boolean) => (ownIds = on),
+    failLooks: (status: number) => (looks = status),
     file: (on: boolean) => (filed = on),
     /** Something comes back into a conversation: a message with these headers and preview, now. */
     reply: (thread: string, id: string, headers: Record<string, string>, snippet: string, labels: string[] = ['INBOX']) =>
@@ -261,9 +288,9 @@ describe('sending a quote to the client by email (ADR 0101)', () => {
     expect(s.gmail.sent).toHaveLength(0)
     expect(await s.adam.record('quote', 'q1')).toMatchObject({ status: 'draft', number: null })
 
-    // Gmail down (ADR 0130): the quote has its number but is still a draft, nothing went and no record is kept, and it says
-    // so, so Send again or printing it uses the same number.
-    s.gmail.fail(503)
+    // Gmail turns it down before taking it (ADR 0130): the quote has its number but is still a draft, nothing went and no
+    // record is kept, and it says so, so Send again or printing it uses the same number.
+    s.gmail.fail(429)
     const down = await s.post(body)
     expect(down.statusCode).toBe(502)
     expect(down.json().error).toContain('Nothing was sent')
@@ -341,13 +368,13 @@ describe('sending a quote to the client by email (ADR 0101)', () => {
     expect(readMail(s.gmail.sent[1]!.raw).headers.bcc).toBeUndefined()
     expect(s.gmail.sent).toHaveLength(2)
 
-    // A press the server stopped part way through (held long ago, no email): it can't say whether it went.
+    // A press the server stopped before Gmail was handed anything (held long ago, no mark kept, no email): asked about, it
+    // can't say; pressed again, there is nothing to look for in Sent, so it goes (ADR 0362).
     await s.db.query(`INSERT INTO quote_email_sends (key, quote_id, started_at) VALUES ('press-lost-1234', 'q1', now() - interval '10 minutes')`)
     expect((await s.app.inject({ url: '/api/quotes/q1/email/sends/press-lost-1234', cookies: s.adam.cookies })).json()).toEqual({ state: 'unsure' })
     const lost = await s.post({ ...body, key: 'press-lost-1234' })
-    expect(lost.statusCode).toBe(409)
-    expect(lost.json().error).toContain('Sent folder')
-    expect(s.gmail.sent).toHaveLength(2)
+    expect(lost.statusCode, lost.body).toBe(200)
+    expect(s.gmail.sent).toHaveLength(3)
   })
 
   it('a press Gmail turns down can be pressed again, and goes once', async () => {
@@ -356,12 +383,137 @@ describe('sending a quote to the client by email (ADR 0101)', () => {
     await s.connect([GMAIL_READ_SCOPE, GMAIL_SEND_SCOPE])
     const start = (await s.prefill()).json() as QuoteEmailPrefill
     const body = { to: ['ruairi@example.com'], subject: start.subject, message: 'Attached.', number: start.number, key: 'press-retry-12' }
-    s.gmail.fail(503)
-    expect((await s.post(body)).statusCode).toBe(502)
+    s.gmail.fail(429)
+    const refused = await s.post(body)
+    expect(refused.statusCode).toBe(502)
+    expect(refused.json().error).toContain('Nothing was sent')
     expect((await s.app.inject({ url: '/api/quotes/q1/email/sends/press-retry-12', cookies: s.adam.cookies })).json()).toEqual({ state: 'none' })
     s.gmail.fail(200)
     expect((await s.post(body)).statusCode).toBe(200)
     expect(s.gmail.sent).toHaveLength(1)
+  })
+
+  describe('an email goes once, and only what is known is said (ADR 0362)', () => {
+    const ready = async () => {
+      const s = await setup()
+      await s.send(m('quoting.email', { on: true }))
+      await s.connect([GMAIL_READ_SCOPE, GMAIL_SEND_SCOPE])
+      const start = (await s.prefill()).json() as QuoteEmailPrefill
+      const body = { to: ['ruairi@example.com'], subject: start.subject, message: 'Attached.', number: start.number, key: 'press-once-123' }
+      const state = async (key = body.key) => (await s.app.inject({ url: `/api/quotes/q1/email/sends/${key}`, cookies: s.adam.cookies })).json()
+      return { s, body, state }
+    }
+
+    it('carries a mark of its own, as its Message-ID and in a header beside it', async () => {
+      const { s, body } = await ready()
+      expect((await s.post(body)).statusCode).toBe(200)
+      const { headers } = readMail(s.gmail.sent[0]!.raw)
+      expect(headers['message-id']).toMatch(/^<sh\.[0-9a-f]{32}@sessionhire\.com>$/)
+      expect(`<${headers['x-session-hire-mark']}>`).toBe(headers['message-id'])
+    })
+
+    it('finds in Sent an email Gmail took without saying so, and records it: sent, once', async () => {
+      const { s, body, state } = await ready()
+      s.gmail.lose(503)
+      const res = await s.post(body)
+      expect(res.statusCode, res.body).toBe(200)
+      expect((res.json() as { email: QuoteEmail }).email).toMatchObject({ to: ['ruairi@example.com'], number: 1115 })
+      expect(s.gmail.sent).toHaveLength(1)
+      expect(await s.adam.record('quote', 'q1')).toMatchObject({ status: 'sent', number: 1115 })
+      expect(await state()).toMatchObject({ state: 'sent' })
+      expect((await s.db.query('SELECT 1 FROM quote_email_sends')).rows).toHaveLength(0)
+      // Pressed again all the same: the same email back, nothing more sent.
+      s.gmail.lose(0)
+      expect((await s.post(body)).statusCode).toBe(200)
+      expect(s.gmail.sent).toHaveLength(1)
+    })
+
+    it('says it may have gone when Gmail never answers and it is not in Sent yet, holds the press, and looks before another goes', async () => {
+      const { s, body, state } = await ready()
+      // Gmail has it but hasn't filed it where a look finds it.
+      s.gmail.lose(503)
+      s.gmail.show(false)
+      const first = await s.post(body)
+      expect(first.statusCode).toBe(502)
+      expect(first.json().error).toContain('Gmail didn’t confirm that it took this email, so it may have gone.')
+      expect(first.json().error).toContain('It has number 1115 and stays a draft until it’s known.')
+      expect(first.json().error).not.toContain('Nothing was sent')
+      expect(await state()).toEqual({ state: 'unsure' })
+      expect(await s.adam.record('quote', 'q1')).toMatchObject({ status: 'draft', number: 1115 })
+      expect((await s.db.query('SELECT 1 FROM quote_emails')).rows).toHaveLength(0)
+
+      // Pressed again at once, from this box or a new one: too soon to tell, and nothing goes.
+      s.gmail.lose(0)
+      for (const key of [body.key, 'press-other-12']) {
+        const soon = await s.post({ ...body, key })
+        expect(soon.statusCode).toBe(409)
+        expect(soon.json().error).toContain('Give it a minute')
+      }
+      expect(s.gmail.sent).toHaveLength(1)
+
+      // It shows in Sent after all: the next press is answered with it, written down as it went, and no second one goes.
+      s.gmail.show(true)
+      const found = await s.post({ ...body, key: 'press-other-12', message: 'Typed over since.' })
+      expect(found.statusCode, found.body).toBe(200)
+      expect((found.json() as { email: QuoteEmail }).email).toMatchObject({ to: ['ruairi@example.com'], number: 1115 })
+      expect((await s.db.query('SELECT message, send_key FROM quote_emails')).rows).toEqual([{ message: 'Attached.', send_key: 'press-once-123' }])
+      expect(s.gmail.sent).toHaveLength(1)
+      expect(await s.adam.record('quote', 'q1')).toMatchObject({ status: 'sent', number: 1115 })
+      expect(await state()).toMatchObject({ state: 'sent' })
+      expect((await s.db.query('SELECT 1 FROM quote_email_sends')).rows).toHaveLength(0)
+    })
+
+    it('finds it by the header beside it when Gmail gave the email an id of its own', async () => {
+      const { s, body } = await ready()
+      s.gmail.lose(503)
+      s.gmail.ownIds(true)
+      const res = await s.post(body)
+      expect(res.statusCode, res.body).toBe(200)
+      expect(s.gmail.sent).toHaveLength(1)
+      expect((await s.db.query('SELECT gmail_id FROM quote_emails')).rows).toEqual([{ gmail_id: 'g1' }])
+    })
+
+    it('lets a press go a minute on when its email never reached Sent, and sends then', async () => {
+      const { s, body, state } = await ready()
+      s.gmail.fail(503)
+      expect((await s.post(body)).statusCode).toBe(502)
+      expect(await state()).toEqual({ state: 'unsure' })
+      await s.db.query(`UPDATE quote_email_sends SET unsure_at = now() - interval '2 minutes'`)
+      s.gmail.fail(200)
+      const res = await s.post(body)
+      expect(res.statusCode, res.body).toBe(200)
+      expect(s.gmail.sent).toHaveLength(1)
+      expect((await s.db.query('SELECT 1 FROM quote_emails')).rows).toHaveLength(1)
+    })
+
+    it('sends nothing more while Gmail cannot be asked whether the last one went', async () => {
+      const { s, body } = await ready()
+      s.gmail.lose(503)
+      s.gmail.show(false)
+      expect((await s.post(body)).statusCode).toBe(502)
+      await s.db.query(`UPDATE quote_email_sends SET unsure_at = now() - interval '2 minutes'`)
+      s.gmail.lose(0)
+      s.gmail.failLooks(503)
+      const res = await s.post({ ...body, key: 'press-other-12' })
+      expect(res.statusCode).toBe(502)
+      expect(res.json().error).toContain('can’t tell whether the last one went')
+      expect(s.gmail.sent).toHaveLength(1)
+    })
+
+    it('looks in Sent for a press the server stopped part way through, before anything more goes', async () => {
+      const { s, body } = await ready()
+      s.gmail.lose(503)
+      s.gmail.show(false)
+      expect((await s.post(body)).statusCode).toBe(502)
+      // As a server that stopped mid-send leaves it: held, its mark kept, never marked unsure.
+      await s.db.query(`UPDATE quote_email_sends SET unsure_at = NULL, started_at = now() - interval '10 minutes'`)
+      s.gmail.lose(0)
+      s.gmail.show(true)
+      const res = await s.post({ ...body, key: 'press-other-12' })
+      expect(res.statusCode, res.body).toBe(200)
+      expect(s.gmail.sent).toHaveLength(1)
+      expect(await s.adam.record('quote', 'q1')).toMatchObject({ status: 'sent' })
+    })
   })
 
   it('checks the addresses before Send: a domain that takes no email, and a slip in a common one', async () => {

@@ -1,5 +1,5 @@
 import { lookInApp } from '../files.ts'
-import { dayLabel, gmailThreadUrl, likelyAddress, newId, QUOTE_EMAIL_LIMITS, QUOTE_EMAIL_WATCH_DAYS, type QuoteAddressCheck, type QuoteEmail, type QuoteEmailPrefill, type QuoteSendState, type QuoteView } from '@sh/shared'
+import { dayLabel, gmailThreadUrl, likelyAddress, newId, QUOTE_EMAIL_LIMITS, QUOTE_EMAIL_WATCH_DAYS, SEND_UNSURE, type QuoteAddressCheck, type QuoteEmail, type QuoteEmailPrefill, type QuoteSendState, type QuoteView } from '@sh/shared'
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { when } from '../format.ts'
 import { Icon } from '../Icon.tsx'
@@ -164,7 +164,7 @@ function Compose({ q, start, after, onSent, onCancel, onAgain }: { q: QuoteView;
           return setGoing('idle')
         }
         if (state.state === 'unsure') {
-          setError('The server stopped while sending this, so it can’t tell whether it went. Look in the operations mailbox’s Sent folder; if it isn’t there, start the email again.')
+          setError(SEND_UNSURE)
           return setGoing('idle')
         }
       } catch {

@@ -71,6 +71,11 @@ const MIGRATIONS: string[] = [
   `
   ALTER TABLE applications ADD COLUMN IF NOT EXISTS phone_changed boolean NOT NULL DEFAULT false;
   `,
+  // An email goes once (ADR 0362): each one waiting carries a mark of the app's own, so it's looked for in the mailbox's Sent
+  // folder before it's tried again.
+  `
+  ALTER TABLE applicant_emails ADD COLUMN IF NOT EXISTS mark text;
+  `,
 ]
 
 export const APPLICATIONS: Module = { versionTable: 'applications_schema_version', migrations: MIGRATIONS }

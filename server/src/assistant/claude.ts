@@ -48,6 +48,41 @@ export class NoAnswer extends Error {
   }
 }
 
+/**
+ * Claude couldn't be asked at all (ADR 0364): Anthropic not there, busy, or not taking the key. Nothing to do with what
+ * was asked, so whoever asked hears the same words as before, while a reader working through mail stops and waits
+ * instead of holding it against the mail in front of it.
+ */
+export class Unreachable extends NoAnswer {
+  override name = 'Unreachable'
+  constructor(
+    /** Why, for Admin › Status. */
+    readonly why: string,
+    /** The key itself was turned down, which waiting won't mend. */
+    readonly key = false
+  ) {
+    super('Claude didn’t answer. Try again in a minute.')
+  }
+}
+
+/**
+ * What went wrong asking, as not being reachable; undefined when Anthropic answered that this one ask can't be taken
+ * (too long, badly made), which is the ask's own and would be the same next time.
+ */
+export function unreachable(err: unknown): Unreachable | undefined {
+  if (err instanceof NoAnswer) return err instanceof Unreachable ? err : undefined
+  const status = typeof (err as { status?: unknown } | null)?.status === 'number' ? (err as { status: number }).status : undefined
+  const said = err instanceof Error ? err.message : String(err)
+  if (status === 401 || status === 403) return new Unreachable(`Anthropic didn’t accept the key (${status}).`, true)
+  // Out of credit comes back as a bad request, though nothing is wrong with what was asked.
+  if (/credit balance/i.test(said)) return new Unreachable('Anthropic says the account is out of credit.', true)
+  if (status === 429) return new Unreachable('Anthropic said it is being asked too often just now (429).')
+  if (status !== undefined && status >= 500) return new Unreachable(`Anthropic is having trouble (${status}).`)
+  if (status === 408 || status === 409) return new Unreachable(`Anthropic didn’t finish answering (${status}).`)
+  if (status !== undefined) return undefined
+  return new Unreachable(/tim(e|ed)[ -]?out/i.test(said) ? 'Anthropic took too long to answer.' : 'Anthropic couldn’t be reached.')
+}
+
 export interface ClaudeConfig {
   apiKey: string
   model: string

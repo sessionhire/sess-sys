@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.439.3',
+    date: '2027-01-01',
+    title: 'An email goes once, and what stops now says so',
+    what: "On Colly's go, the first of the reliability set from the audit of 1 January. When Gmail doesn't say whether it took a quote or a damage statement, the app no longer says that nothing was sent. It looks in the mailbox's Sent folder itself: if the email is there the quote is marked sent, and if not you read that it may have gone and to press Send again in a minute, when the app looks again first, so a client never gets the same quote twice. Admin › Status has a new line, Phone notifications, which says whether Apple, Google and browsers are taking what the app sends; three failures in a row go to the directors' bell with which key to look at. A call that could reach no phone because of that is tried again after five minutes, a quarter of an hour and then each hour until the call. A calendar that stops while it is still connected is in the bell too, not only under Connections. When Claude can't be reached, the emails it was to read now wait for it in place of being set aside after three tries, and Status and Admin › Claude say so; after a long stop the mailbox is read on from where it stopped, oldest first. Claude is no longer sent what the app itself sends from operations@ (quotes, sign-in codes, links sent again) until someone answers it, and a long conversation is read once in place of at every look.",
+    prs: [731],
+    adrs: [362, 363, 364],
+  },
+  {
     version: '1.439.2',
     date: '2027-01-01',
     title: 'Who can change what, tightened in seven places',

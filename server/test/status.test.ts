@@ -43,7 +43,7 @@ describe('the status of everything the app relies on (ADR 0093)', () => {
     const app = await server({ outside: { maps: async () => {}, latest: async () => APP_VERSION } })
     const s = await read(app)
     expect(s.version).toBe(APP_VERSION)
-    expect(s.checks.map((c) => c.id)).toEqual(['server', 'updates', 'database', 'sign-in', 'roles', 'errors', 'live', 'backups', 'storage', 'calendar', 'own-calendars', 'current-rms', 'claude', 'mailbox', 'whatsapp', 'issues', 'fuel', 'maps'])
+    expect(s.checks.map((c) => c.id)).toEqual(['server', 'updates', 'database', 'sign-in', 'roles', 'errors', 'live', 'backups', 'storage', 'calendar', 'own-calendars', 'current-rms', 'claude', 'mailbox', 'phones', 'whatsapp', 'issues', 'fuel', 'maps'])
     expect(check(s, 'updates')).toMatchObject({ state: 'ok' })
     // Offers on WhatsApp (ADR 0125): not set up without Meta's token, and said what to set.
     expect(check(s, 'whatsapp')).toMatchObject({ state: 'off', todo: expect.stringMatching(/WHATSAPP_TOKEN/) })
@@ -57,6 +57,8 @@ describe('the status of everything the app relies on (ADR 0093)', () => {
     expect(check(s, 'own-calendars')).toMatchObject({ state: 'off' })
     expect(check(s, 'current-rms')).toMatchObject({ state: 'off', todo: expect.stringMatching(/CURRENT_RMS_API_KEY/) })
     expect(check(s, 'claude')).toMatchObject({ state: 'off', todo: expect.stringMatching(/ANTHROPIC_API_KEY/) })
+    // Sending to phones (ADR 0363): with no key from Apple or Google, said with what to set.
+    expect(check(s, 'phones')).toMatchObject({ state: 'off', todo: expect.stringMatching(/APNS_KEY_ID.*FCM_SERVICE_ACCOUNT/) })
     expect(check(s, 'fuel')).toMatchObject({ state: 'ok' })
     expect(check(s, 'maps')).toMatchObject({ state: 'ok' })
     for (const c of s.checks) if (c.state === 'bad' || c.state === 'warn') expect(c.todo, c.id).toBeTruthy()

@@ -184,6 +184,9 @@ describe.skipIf(!url)('real Postgres, many devices at once', () => {
 
       // Everything at one moment, with no link secret in it, and the download itself in the history:
       // the app records it as it asks for the file (audit finding 20), so the file holds the record too.
+      // A freelancer's page is counted a moment after it has answered (ADR 0215), on a connection of its own here, so the
+      // two visits above may still be on their way: the count below is of a file that holds both.
+      await vi.waitFor(async () => expect(Number((await db.query<{ n: string }>('SELECT count(*) AS n FROM use_screens')).rows[0]!.n)).toBe(2))
       const recorded = await app.inject({
         method: 'POST',
         url: '/api/export/record?client=phonec0ffee',

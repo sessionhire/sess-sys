@@ -19,6 +19,7 @@ import { DAMAGE_EMAIL_ACTION } from '../history-words.ts'
 import { emit, serverChange } from '../kernel.ts'
 import { damagePdf, damageSheetFor, type DamageSheet } from './damage.ts'
 import { googleWords, mime, type Mailer, type Sender } from './quote-email.ts'
+import { handOver, keepPress, letGo, LOOKS_MS, newMark, pressState, pressUnsure, settlePresses, UNSURE, UNSURE_WAIT_MS, type Presses } from './send-once.ts'
 import { getDamageStatement, getQuoteSettings } from './store.ts'
 import type { DocumentFiles } from '../documents/files.ts'
 
@@ -44,6 +45,27 @@ export interface DamageMailer extends Mailer {
 }
 
 export type DamageSendResult = { ok: true; emailed: DamageEmailed } | { ok: false; code: number; error: string }
+
+/** Where a statement's presses of Send are held while they go, and after Gmail leaves one unanswered (ADR 0362). */
+const PRESSES: Presses = { table: 'damage_email_sends', of: 'project_id' }
+
+/** What is kept of a press before Gmail is handed its email (ADR 0362): all that is written down once it's known to have gone. */
+interface Held {
+  projectId: string
+  at: string
+  device: string
+  userId: string | null
+  deviceName: string | null
+  account: string
+  to: string[]
+  copyTo: string | null
+  subject: string
+  message: string
+  gross: number
+  vat: boolean
+  key: string
+  pdf: string
+}
 
 /** Why the statement can't go yet, in words, or null when it can: every line priced. */
 export function notReady(sheet: DamageSheet): string | null {
@@ -106,23 +128,38 @@ export async function sendDamage(m: DamageMailer, projectId: string, body: Damag
   }
   if (!sender.ok) return { ok: false, code: 409, error: sender.why }
 
+  // An earlier press for this statement that Gmail never answered (ADR 0362): looked for in Sent before anything more goes.
+  // There, it is the email, written down now, and this press is answered with it; not there a minute on, it never went.
+  const earlier = await settlePresses<Held, DamageEmailed>(m, PRESSES, projectId, sender.token, now, (held, sent) => recordSent(m, held, sent), true)
+  if (earlier && 'wait' in earlier) return { ok: false, code: earlier.code, error: earlier.wait }
+  if (earlier) return { ok: true, emailed: earlier.went }
+
   // The same press asked again: what it made, or that it's still going, never a second email.
-  const made = await m.db.reads.query<{ sent_at: Date; to_addresses: string[]; by: string | null }>(
-    'SELECT e.sent_at, e.to_addresses, u.name AS by FROM damage_emails e LEFT JOIN users u ON u.id = e.sent_by WHERE e.send_key = $1 AND e.project_id = $2',
-    [body.key, projectId],
-  )
-  if (made.rows[0]) return { ok: true, emailed: { at: new Date(made.rows[0].sent_at).toISOString(), to: made.rows[0].to_addresses, by: made.rows[0].by } }
+  const made = await madeBy(m, projectId, body.key)
+  if (made) return { ok: true, emailed: made }
+  const going = { ok: false as const, code: 409, error: 'That Send is still going. Give it a moment: it shows on the statement once Gmail has it.' }
+  if ((await pressState(m.db.reads, PRESSES, projectId, body.key, now)) !== 'none') return going
   const held = await m.db.query('INSERT INTO damage_email_sends (key, project_id, started_at) VALUES ($1, $2, $3) ON CONFLICT (key) DO NOTHING RETURNING key', [
     body.key,
     projectId,
     now,
   ])
-  if (!held.rows.length) return { ok: false, code: 409, error: 'That Send is still going. Give it a moment: it shows on the statement once Gmail has it.' }
+  if (!held.rows.length) return going
   try {
     return await sendHeld(m, projectId, body, who, sender, now)
   } finally {
-    await m.db.query('DELETE FROM damage_email_sends WHERE key = $1', [body.key]).catch(() => undefined)
+    // Answered, the press is let go; one Gmail left unanswered stays held until it's found in Sent or a minute has passed.
+    await letGo(m.db, PRESSES, body.key)
   }
+}
+
+/** The email one press made, if it made one. */
+async function madeBy(m: DamageMailer, projectId: string, key: string): Promise<DamageEmailed | undefined> {
+  const { rows } = await m.db.reads.query<{ sent_at: Date; to_addresses: string[]; by: string | null }>(
+    'SELECT e.sent_at, e.to_addresses, u.name AS by FROM damage_emails e LEFT JOIN users u ON u.id = e.sent_by WHERE e.send_key = $1 AND e.project_id = $2',
+    [key, projectId],
+  )
+  return rows[0] ? { at: new Date(rows[0].sent_at).toISOString(), to: rows[0].to_addresses, by: rows[0].by } : undefined
 }
 
 async function sendHeld(
@@ -148,6 +185,28 @@ async function sendHeld(
     !body.to.some((a) => a.toLowerCase() === staff.email.toLowerCase())
       ? staff.email
       : null
+  const { clientId = 'server' } = who
+  const device = /^[a-z0-9]{1,64}$/.test(clientId) ? clientId : 'server'
+  // Its own mark (ADR 0362), kept with what is written down once it has gone, before Gmail is handed it: so a send Gmail
+  // never answers, or one the server stops part way through, can be looked for in Sent.
+  const mark = newMark(sender.account)
+  const held: Held = {
+    projectId,
+    at: now.toISOString(),
+    device,
+    userId: who.userId ?? null,
+    deviceName: who.device ?? null,
+    account: sender.account,
+    to: body.to,
+    copyTo,
+    subject: body.subject,
+    message: body.message,
+    gross: damageSums(sheet.damage.askedCents, sheet.vat).gross,
+    vat: sheet.vat,
+    key: body.key,
+    pdf: pdf.toString('base64'),
+  }
+  await keepPress(m.db, PRESSES, body.key, mark, held)
   const raw = mime({
     from: { name: COMPANY, address: sender.account },
     to: body.to,
@@ -159,63 +218,67 @@ async function sendHeld(
     text: body.message,
     attachment: { name: fileName, type: 'application/pdf', bytes: pdf },
     date: now,
+    mark,
   })
-  let sent: { id: string; threadId: string }
-  try {
-    sent = await m.mailbox.gmail.send(sender.token, raw)
-  } catch (err) {
-    await m.mailbox.stopped(err, 'send')
+  const sent = await handOver(m.mailbox.gmail, sender.token, raw, mark, now, m.recheckMs === 0 ? [0] : LOOKS_MS)
+  if (sent.went !== 'yes') {
+    await m.mailbox.stopped(sent.err, 'send')
     m.onChange?.()
-    return { ok: false, code: 502, error: err instanceof GoogleError ? googleWords(err) : 'Gmail didn’t take it. Nothing was sent; try again in a minute.' }
+    if (sent.went === 'unsure') {
+      // Gmail never said, and it isn't in Sent yet: the press stays held, and it's looked for once more by itself.
+      await pressUnsure(m.db, PRESSES, body.key, now)
+      if (m.recheckMs !== 0) setTimeout(() => void settleLater(m, projectId).catch(() => undefined), UNSURE_WAIT_MS).unref?.()
+      return { ok: false, code: 502, error: UNSURE }
+    }
+    return { ok: false, code: 502, error: sent.err instanceof GoogleError ? googleWords(sent.err) : 'Gmail didn’t take it. Nothing was sent; try again in a minute.' }
   }
+  const emailed = await recordSent(m, held, sent)
+  return { ok: true, emailed }
+}
 
-  const { clientId = 'server' } = who
-  const device = /^[a-z0-9]{1,64}$/.test(clientId) ? clientId : 'server'
-  const before = await m.db.reads.query<{ n: number }>('SELECT count(*)::int AS n FROM damage_emails WHERE project_id = $1', [projectId])
-  const gross = damageSums(sheet.damage.askedCents, sheet.vat).gross
+/**
+ * Writes down an email Gmail has (ADR 0362), from what was kept of its press: at once when Gmail answers, or later when an
+ * unanswered one is found in Sent. Asked twice, the second is told what the first wrote.
+ */
+async function recordSent(m: DamageMailer, h: Held, sent: { id: string; threadId: string }): Promise<DamageEmailed> {
+  const made = await madeBy(m, h.projectId, h.key)
+  if (made) return made
+  const at = new Date(h.at)
+  const before = await m.db.reads.query<{ n: number }>('SELECT count(*)::int AS n FROM damage_emails WHERE project_id = $1', [h.projectId])
   const emailed = await serverChange(
     m.db,
     {
       name: DAMAGE_EMAIL_ACTION,
-      args: { projectId, to: body.to.length, again: (before.rows[0]?.n ?? 0) > 0 },
-      clientId: device,
-      userId: who.userId,
-      device: who.device,
+      args: { projectId: h.projectId, to: h.to.length, again: (before.rows[0]?.n ?? 0) > 0 },
+      clientId: h.device,
+      userId: h.userId ?? undefined,
+      device: h.deviceName ?? undefined,
     },
     async (ctx) => {
       await ctx.tx.query(
         `INSERT INTO damage_emails (id, project_id, sent_at, sent_by, from_address, to_addresses, copy_to, subject, message, gross_cents, vat, gmail_id, thread_id, send_key, pdf_base64)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)`,
-        [
-          newId(),
-          projectId,
-          now,
-          who.userId ?? null,
-          sender.account,
-          body.to,
-          copyTo,
-          body.subject,
-          body.message,
-          gross,
-          sheet.vat,
-          sent.id,
-          sent.threadId,
-          body.key,
-          pdf.toString('base64'),
-        ],
+        [newId(), h.projectId, at, h.userId, h.account, h.to, h.copyTo, h.subject, h.message, h.gross, h.vat, sent.id, sent.threadId, h.key, h.pdf],
       )
       await ctx.tx.query(
         `INSERT INTO damage_statements (project_id, emailed_at, emailed_to, emailed_by) VALUES ($1, $2, $3, $4)
          ON CONFLICT (project_id) DO UPDATE SET emailed_at = EXCLUDED.emailed_at, emailed_to = EXCLUDED.emailed_to, emailed_by = EXCLUDED.emailed_by`,
-        [projectId, now, body.to, who.userId ?? null],
+        [h.projectId, at, h.to, h.userId],
       )
-      const statement = await getDamageStatement(ctx.tx, projectId)
-      await emit(ctx, 'damageStatement', projectId, statement)
+      const statement = await getDamageStatement(ctx.tx, h.projectId)
+      await emit(ctx, 'damageStatement', h.projectId, statement)
       return statement!.emailed!
     },
   )
   m.onChange?.()
-  return { ok: true, emailed }
+  return emailed
+}
+
+/** A minute after Gmail left a press unanswered: one more look in Sent, by itself, so an email that did go is written down without anyone pressing again. */
+async function settleLater(m: DamageMailer, projectId: string): Promise<void> {
+  const sender = await m.mailbox.sender()
+  if (!sender.ok) return
+  await settlePresses<Held, DamageEmailed>(m, PRESSES, projectId, sender.token, m.now?.() ?? new Date(), (held, sent) => recordSent(m, held, sent), false)
 }
 
 /** The compose box's start, and the send, for whoever sees money. */
