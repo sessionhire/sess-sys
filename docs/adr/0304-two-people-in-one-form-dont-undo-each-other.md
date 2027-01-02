@@ -1,6 +1,6 @@
 # ADR 0304: Two people in one form don't undo each other
 
-- **Status:** accepted
+- **Status:** accepted; a save of an older copy doesn't bring back a record someone else removed since, by [ADR 0366](0366-something-removed-is-not-brought-back-by-an-older-copy.md)
 - **Date:** 23 December 2026
 - **Asked for by:** Colly, 23 December 2026, choosing the first eight findings of the audit of 22 December 2026 to build.
   This is findings 1 and 2.

@@ -49,6 +49,11 @@ interface Checked<N extends CommandName = CommandName> {
   idOf?: (args: Data) => string | undefined
   /** The record goes when its fields are cleared, so one that isn't there is an empty one (which `read` says in nulls) rather than one removed. */
   clears?: true
+  /**
+   * What takes the record away, for a change that would make it again if it weren't there. A copy saved from before someone
+   * else took it away is turned down rather than bringing it back (ADR 0366, server/src/seen.ts).
+   */
+  removedBy?: CommandName
   /** A field kept with another record, from this one as the change leaves it: the day on a certificate's card. */
   elsewhere?: (data: Data) => Elsewhere | undefined
 }
@@ -110,6 +115,7 @@ export const CHECKED = {
   'venue.pin': { entity: 'venue', fields: { pin: 'place on the map' }, what: named('venue') },
   'supplier.upsert': {
     entity: 'supplier',
+    removedBy: 'supplier.remove',
     fields: { name: 'name', contacts: 'contacts', address: 'address', website: 'website', hires: 'list of what we hire from them', notes: 'notes', noticeDays: 'days of notice' },
     also: { from: 'the name it goes by on orders, when this is the first time its details are kept' },
     what: named('supplier'),
@@ -308,6 +314,7 @@ export const CHECKED = {
   },
   'itemCertificate.save': {
     entity: 'itemCertificate',
+    removedBy: 'itemCertificate.remove',
     fields: { kind: 'kind', title: 'title', day: 'day on it', expires: 'day it runs out', assetIds: 'items it covers', link: 'link' },
     what: titled('certificate'),
   },
@@ -319,6 +326,7 @@ export const CHECKED = {
   },
   'rackSlot.set': {
     entity: 'rackSlot',
+    removedBy: 'rackSlot.remove',
     fields: {
       modelId: 'product',
       top: 'place on the rails',
@@ -342,6 +350,7 @@ export const CHECKED = {
   'vehicle.offRoad': { entity: 'vehicle', fields: { out: 'time off the road' }, what: named('vehicle'), joined: 'for', read: (d) => ({ ...d, out: d.outOfService }) },
   'vehicleDocument.save': {
     entity: 'vehicleDocument',
+    removedBy: 'vehicleDocument.remove',
     fields: { kind: 'kind', title: 'title', link: 'link', shown: 'choice to show it in the vehicle' },
     also: { vehicleId: WHOSE, runsOut: "the day the vehicle's check moves on to, which is kept on the vehicle" },
     what: titled('document'),
@@ -446,6 +455,7 @@ export const CHECKED = {
   'damage.charge': { entity: 'damageCharge', fields: { ask: 'charge', cents: 'amount' }, what: always('this damage'), joined: 'for', read: (d) => ({ ...d, ask: d.ask ?? null, cents: d.cents ?? null }), clears: true },
   'package.save': {
     entity: 'package',
+    removedBy: 'package.remove',
     fields: { name: 'name', department: 'department', dayCents: 'price', rate: 'rate', items: 'contents', notes: 'notes' },
     what: named('package'),
   },
@@ -527,7 +537,7 @@ export const CHECKED = {
   'quoting.ownKit': { entity: 'quoteSettings', fields: { costPct: 'running cost' }, what: always('our own kit'), read: (d) => ({ costPct: d.ownKitCostPct }), idOf: () => QUOTE_SETTINGS_ID },
   'quoting.marginTarget': { entity: 'quoteSettings', fields: { pct: 'margin target' }, what: always('every product'), joined: 'for', read: (d) => ({ pct: d.marginTargetPct }), idOf: () => QUOTE_SETTINGS_ID },
   'quoting.reducedDays': { entity: 'quoteSettings', fields: { pct: 'share of a day rate' }, what: always('travel and warehouse days'), joined: 'for', read: (d) => ({ pct: d.reducedDayPct }), idOf: () => QUOTE_SETTINGS_ID },
-  'place.upsert': { entity: 'place', fields: { name: 'name', notes: 'notes' }, what: named('place') },
+  'place.upsert': { entity: 'place', removedBy: 'place.remove', fields: { name: 'name', notes: 'notes' }, what: named('place') },
   'purchase.update': {
     entity: 'purchaseRequest',
     fields: { title: 'title', details: 'details', link: 'link', department: 'department' },
@@ -540,6 +550,7 @@ export const CHECKED = {
   },
   'document.save': {
     entity: 'document',
+    removedBy: 'document.remove',
     fields: { kind: 'kind', title: 'title', expires: 'day it runs out' },
     also: { personId: WHOSE },
     what: titled('document'),
@@ -548,12 +559,14 @@ export const CHECKED = {
   'document.check': { entity: 'document', fields: { expires: 'day it runs out' }, what: titled('document'), elsewhere: certificateDay },
   'attachment.save': {
     entity: 'attachment',
+    removedBy: 'attachment.remove',
     fields: { kind: 'kind', title: 'title', link: 'link', crew: 'crew setting' },
     also: { owner: 'what it is kept on, which never changes', ownerId: 'which one it is kept on, which never changes' },
     what: titled('document'),
   },
   'venueMark.save': {
     entity: 'venueMark',
+    removedBy: 'venueMark.remove',
     fields: {
       kind: 'kind',
       name: 'name',
@@ -577,6 +590,7 @@ export const CHECKED = {
   },
   'layoutItem.save': {
     entity: 'layoutItem',
+    removedBy: 'layoutItem.remove',
     fields: {
       kind: 'kind',
       name: 'name',
@@ -616,6 +630,7 @@ export const CHECKED = {
   },
   'task.save': {
     entity: 'task',
+    removedBy: 'task.remove',
     fields: { title: 'words', note: 'note', jobId: 'job', ownerId: 'person', dueOn: 'day', minutes: 'time it takes', repeat: 'repeat' },
     also: { by: WHO_DOES_IT },
     what: titled('task'),

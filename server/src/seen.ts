@@ -25,6 +25,11 @@ import { Refused } from './kernel.ts'
  * older version of the app says nothing, and applies in arrival order as it
  * always did.
  *
+ * A record someone else took away since the device's copy isn't brought back by a save of that copy (ADR 0366; audit of
+ * 1 January 2027): most saves make the record when it isn't there, so a rigging point, a task or a supplier removed by one
+ * person came back, answered as saved, when another saved what they still had open. Such a save is turned down in words.
+ * One the device itself took away, or took away before the copy it was looking at, is the person's to put back.
+ *
  * Which fields each command sets, and what they're called, is in
  * shared/src/checked.ts, with every command that has none and why. A form
  * left open while the device heard of someone else's change is the device's
@@ -64,6 +69,27 @@ async function sinceTheirCopy(tx: Queryable, clientId: string, seen: number, at:
 }
 
 /**
+ * Turns a save down when someone else has taken its record away since the device's copy of it: the newest word on it in the
+ * feed, after what the device had read, is that it went, and not by this device. Only for a save that would make the record
+ * again (`removedBy`); the rest say it has gone themselves.
+ */
+async function refuseIfRemovedSince(tx: Queryable, clientId: string, seen: number, checked: NonNullable<ReturnType<typeof checkedOf>>, id: string) {
+  const { rows } = await tx.query<{ op: string; own: boolean }>(
+    `SELECT c.op, coalesce(m.client_id = $3, false) AS own
+       FROM changes c LEFT JOIN mutations m ON m.id = c.mutation_id
+      WHERE c.entity_id = $2 AND c.entity = $1 AND c.seq > $4
+      ORDER BY c.seq DESC LIMIT 1`,
+    [checked.entity, id, clientId, seen]
+  )
+  if (rows[0]?.op !== 'delete' || rows[0].own) return
+  const { rows: was } = await tx.query<{ data: Data | null }>(`SELECT data FROM changes WHERE entity_id = $2 AND entity = $1 AND op = 'put' ORDER BY seq DESC LIMIT 1`, [checked.entity, id])
+  throw new Refused({ code: 'conflict', message: removedSince(checked.what(was[0]?.data ?? undefined)) })
+}
+
+/** Said to whoever saved a copy of something that someone else had removed. `what` is the record in words: "the task “Order gaffer”". */
+export const removedSince = (what: string) => `Someone removed ${what} on another device before your change got here, so it wasn't put back. Add it again if it's still wanted.`
+
+/**
  * The change's arguments as they should be applied: as sent, or with a field
  * the person didn't touch given what someone else has put there since.
  * Throws `Refused` when the person changed a field someone else changed too.
@@ -75,6 +101,7 @@ export async function notOverwriting<A extends Data>(tx: Queryable, clientId: st
   if (!checked || seen === undefined || typeof id !== 'string') return args
   // A draft's save that says what it began from is merged with what changed since, line by line (ADR 0113), not turned down.
   if (m.name === 'quote.save' && args.base !== undefined) return args
+  if (checked.removedBy) await refuseIfRemovedSince(tx, clientId, seen, checked, id)
   const fields = Object.keys(checked.fields).filter((f) => args[f] !== undefined && (f !== 'dayRateCents' || opts.seesRates))
   if (!fields.length) return args
 

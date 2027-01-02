@@ -119,3 +119,31 @@ test('a change saved with no signal, over one made meanwhile, is turned down wit
   await list.getByText('What you typed', { exact: true }).click()
   await expect(list.getByRole('textbox', { name: 'What you typed' })).toHaveValue('Deposit promised for Friday')
 })
+
+test('a place removed meanwhile is not put back by a change saved with no signal, and the phone is told (ADR 0366)', async ({ browser, request }) => {
+  // Proves: a save that would make its record again. The phone changes the notes of a place the office has since removed.
+  const id = tag()
+  await push(request, `gone-${id}`, [['place.upsert', { id: `gone-${id}`, name: `Bay ${id}`, notes: '' }]])
+  const pocket = await browser.newContext({ viewport: { width: 390, height: 844 } })
+  const phone = await pocket.newPage()
+  await phone.goto(`/#stock/place/gone-${id}`)
+  await expect(phone.getByRole('status')).toHaveText('Up to date')
+  await pocket.setOffline(true)
+  await details(phone).getByRole('button', { name: 'Change details' }).click()
+  await details(phone).getByLabel('Notes').fill('Top shelf is for spares')
+  await details(phone).getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(details(phone)).toContainText('Top shelf is for spares')
+  await push(request, `gone-office-${id}`, [['place.remove', { id: `gone-${id}` }]])
+  await signalBack(pocket, phone)
+
+  await phone.getByRole('button', { name: '1 not done' }).click()
+  const list = phone.getByRole('region', { name: 'Not done' })
+  await expect(list).toContainText(`Someone removed the place Bay ${id} on another device before your change got here, so it wasn't put back. Add it again if it's still wanted.`)
+  await list.getByText('What you typed', { exact: true }).click()
+  await expect(list.getByRole('textbox', { name: 'What you typed' })).toHaveValue(`Name:\nBay ${id}\n\nNotes:\nTop shelf is for spares`)
+  // It stays gone, here and on the server.
+  await phone.goto('/#stock')
+  await expect(phone.getByRole('status')).toHaveText('Up to date')
+  const pull = (await (await request.get('/api/sync/pull?after=0')).json()) as { changes: { entity: string; id: string; op: string }[] }
+  expect(pull.changes.filter((c) => c.entity === 'place' && c.id === `gone-${id}`).at(-1)?.op).toBe('delete')
+})
