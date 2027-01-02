@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.439.7',
+    date: '2027-01-02',
+    title: 'Names keep their colour words, a taken offer says so, a held day reads held, and every request for changes is kept',
+    what: "On Colly's go, four more of the design set from the audit of 1 January. Stock › Colours in names took any colour word in a product's name as its colour, so Clear-Com would have lost \"Clear\" and ROE Black Pearl its \"Black\", with every line ticked and one press to move them all. Names the trade knows are now left alone, and a name where the word may be what the thing is called (Martin Blue Whale) is listed but starts unticked and says why. On a freelancer's page, an offer whose rate was still with the office when someone else took every day kept its Accept and Send rate buttons over days that couldn't be ticked, and was counted as an offer to answer. It now says someone else has said yes to those days first and that the rate is still with the office, asks only whether they would rather come off it, and isn't counted; a day that is filled on an offer with others open is easier to read. In a person's own calendar feed, a day on a job the client hasn't said yes to read the same as a booked one. It is now titled \"Hold the day:\", says underneath to keep it free and that nothing is booked until the client says yes, and is marked tentative until they do. And when a client used Ask for more changes on a quote's link, the second request took the place of the first. Each one is now kept with who asked and when, and all of them are shown to the client, on the Quote tab and on To do, with the words in the job's history; a version keeps twenty, and past that the page asks them to ring or email.",
+    prs: [735],
+    adrs: [373, 374, 375, 376],
+  },
+  {
     version: '1.439.6',
     date: '2027-01-02',
     title: "A slip on Can't find them is taken back with Undo, and Answer it goes to the answer",
