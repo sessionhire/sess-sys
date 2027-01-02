@@ -1,6 +1,6 @@
 # ADR 0335: Rooms, and a job's layout in its venue
 
-- **Status:** proposed
+- **Status:** proposed; a screen's panels are kept apart from its weight and never taken for all that hangs, by [ADR 0368](0368-a-screens-panels-are-never-taken-for-all-that-hangs.md)
 - **Date:** 27 December 2026
 - **Asked for by:** Colly, after the review of the 3D work: "Do all recommendations to the full extent."
 - **Builds on:** [ADR 0311](0311-a-venue-in-3d.md), [ADR 0325](0325-marks-on-a-venues-3d-plan.md), [ADR 0326](0326-a-quotes-led-screen-in-the-venue.md) and [ADR 0334](0334-a-venues-building-kept-properly.md).

@@ -80,6 +80,12 @@ export interface LayoutItem {
    * missing on one from before seats could rise, for a flat floor and for everything else.
    */
   rise?: number
+  /**
+   * What an LED screen's panels weigh by themselves, in kilos, as their product had it when the screen was placed from
+   * the quote (ADR 0368). Kept so a hung screen with no weight typed, or one typed at no more than this, is never read
+   * as all that hangs: see `hangingWeight`. Nothing, or missing on one from before this, for everything else.
+   */
+  panelsKg?: number | null
 }
 
 /** That a job is in one of its venue's rooms. */
@@ -106,6 +112,7 @@ export const MOST_LAID_OUT = 400
 export const ITEM_NOT_PLACED = 'Say where it goes first: tap the plan, or type how far it is from the middle.'
 export const ONLY_A_SPEAKER = 'Only a speaker can be an array of boxes.'
 export const ONLY_SEATS_RISE = 'Only a block of seats rises towards the back.'
+export const ONLY_A_SCREEN = 'Only an LED screen has panels.'
 /** The most a block's back row can be over its front one, in metres: more than the top tier of a stadium. */
 export const MOST_RISE = 50
 
@@ -139,9 +146,12 @@ export const venueLayoutCommandSchemas = {
       array: speakerArray.nullable().optional(),
       // The same of one from before seats could rise.
       rise: metres(0, MOST_RISE, 'How much higher the back row is').optional(),
+      // The same of one from before a screen kept what its panels weigh.
+      panelsKg: whole(1, 100_000, 'What its panels weigh, in kilos,').nullable().optional(),
     })
     .superRefine((i, ctx) => {
       if (i.rise && i.kind !== 'seats') ctx.addIssue({ code: 'custom', path: ['rise'], message: ONLY_SEATS_RISE })
+      if (i.panelsKg && i.kind !== 'screen') ctx.addIssue({ code: 'custom', path: ['panelsKg'], message: ONLY_A_SCREEN })
       if (!i.array) return
       if (i.kind !== 'speaker') return ctx.addIssue({ code: 'custom', path: ['array'], message: ONLY_A_SPEAKER })
       for (const message of limitFaults(i.array, i.hung)) ctx.addIssue({ code: 'custom', path: ['array'], message })
@@ -171,6 +181,23 @@ export const arrayOf = (i: Pick<LayoutItem, 'kind' | 'array'>): SpeakerArray | n
 /** How much higher a block of seats' back row is than its front one. Kept with anything else, it's nothing. */
 export const riseOf = (i: Pick<LayoutItem, 'kind'> & Pick<Partial<LayoutItem>, 'rise'>): number => (i.kind === 'seats' ? (i.rise ?? 0) : 0)
 
+/** What a screen's panels weigh by themselves, where that was known when it was placed. Kept with anything else, it's nothing. */
+export const panelsOf = (i: Pick<LayoutItem, 'kind'> & Pick<Partial<LayoutItem>, 'panelsKg'>): number | null => (i.kind === 'screen' ? (i.panelsKg ?? null) : null)
+
+/**
+ * What a thing is counted at (ADR 0368). A screen's panels are never taken for all of it: with no weight typed it is
+ * counted at its panels, and one typed at no more than its panels is counted as typed, both as "at least"
+ * (`panelsAlone`), since the bars, truss and motors can't be in it. Anything else is as typed, or not known.
+ */
+export function hangingWeight(i: Pick<LayoutItem, 'kind' | 'weightKg'> & Pick<Partial<LayoutItem>, 'panelsKg'>): { kg: number | null; panelsAlone: boolean } {
+  const panels = panelsOf(i)
+  if (panels === null) return { kg: i.weightKg, panelsAlone: false }
+  if (i.weightKg === null) return { kg: panels, panelsAlone: true }
+  return { kg: i.weightKg, panelsAlone: i.weightKg <= panels }
+}
+/** Said beside a weight that is a screen's panels and nothing more. */
+export const PANELS_ALONE = 'its panels alone'
+
 /** How big something is, in metres: its array's own size where it has one, or as typed. */
 export function sizeOf(i: Pick<LayoutItem, 'kind' | 'width' | 'height' | 'depth' | 'hung' | 'array'>): { width: number; height: number; depth: number } {
   const array = arrayOf(i)
@@ -183,7 +210,7 @@ export function sizeOf(i: Pick<LayoutItem, 'kind' | 'width' | 'height' | 'depth'
  * "6 m by 3.5 m · hung, 4 m up · 420 kg". An array says its boxes first; `angles` adds what each is set to, which is for
  * whoever lays it out and not for a page crew read (ADR 0338: the app says nothing to them of angles).
  */
-export function layoutFacts(item: Pick<LayoutItem, 'kind' | 'width' | 'height' | 'depth' | 'up' | 'hung' | 'weightKg'> & Pick<Partial<LayoutItem>, 'array' | 'rise'>, { angles = false } = {}): string[] {
+export function layoutFacts(item: Pick<LayoutItem, 'kind' | 'width' | 'height' | 'depth' | 'up' | 'hung' | 'weightKg'> & Pick<Partial<LayoutItem>, 'array' | 'rise' | 'panelsKg'>, { angles = false } = {}): string[] {
   const array = arrayOf(item)
   const i = { ...item, ...sizeOf(item) }
   const said = array ? arrayFacts(array, i.hung) : []
@@ -207,7 +234,10 @@ export function layoutFacts(item: Pick<LayoutItem, 'kind' | 'width' | 'height' |
         : i.up > 0.005
           ? `${metresWords(i.up)} off the floor`
           : ''
-  return [...(angles ? said : said.slice(0, 1)), size, stands, i.weightKg === null ? (i.hung ? 'weight not known' : '') : kgWords(i.weightKg)].filter(Boolean)
+  // A screen at its panels' weight says so: all of it is more (ADR 0368).
+  const hangs = hangingWeight(item)
+  const weight = hangs.kg === null ? (i.hung ? 'weight not known' : '') : hangs.panelsAlone ? `at least ${kgWords(hangs.kg)}, ${PANELS_ALONE}` : kgWords(hangs.kg)
+  return [...(angles ? said : said.slice(0, 1)), size, stands, weight].filter(Boolean)
 }
 
 /** "2 screens, 1 truss": what's laid out, for a line. */

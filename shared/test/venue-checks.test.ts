@@ -64,6 +64,31 @@ describe('what lands on the rigging points', () => {
     expect([typed.kg, typed.is, typed.partly]).toEqual([240, 'within', []])
     expect(pointInWords(typed)).toBe('About 240 kg of the 250 kg it holds')
   })
+  it("never takes a screen's panels for all that hangs (ADR 0368)", () => {
+    // 84 panels at 8 kg are 672 kg, from two points that hold 350 kg each: with the truss on, each is over.
+    const [s1, s2] = [mark('S1', 'rigging', [-2.5, 0], { loadKg: 350 }), mark('S2', 'rigging', [2.5, 0], { loadKg: 350 })]
+    const screen = (more: Partial<LayoutItem> = {}) => item('LED screen', 'screen', [0, 0], [6, 3.5, 0.1], { hung: true, hangsFrom: ['S1', 'S2'], cols: 12, rows: 7, panelsKg: 672, ...more })
+    const on = (i: LayoutItem) => weightsOn(PLAN, [s1, s2], [i]).points[0]!
+    // No weight typed: counted at its panels, as the least it could be, and the point is never called fine.
+    const empty = on(screen())
+    expect([empty.kg, empty.is, empty.unweighed]).toEqual([336, 'unsure', []])
+    expect(empty.partly).toEqual(['LED screen is counted as its panels alone, with no bars, truss or motors'])
+    expect(pointInWords(empty)).toBe('At least 336 kg of the 350 kg it holds')
+    // The panels' own figure typed in, or less: the same, as typed.
+    expect(pointInWords(on(screen({ weightKg: 672 })))).toBe('At least 336 kg of the 350 kg it holds')
+    expect(on(screen({ weightKg: 672 })).is).toBe('unsure')
+    expect([on(screen({ weightKg: 600 })).kg, on(screen({ weightKg: 600 })).is]).toEqual([300, 'unsure'])
+    // More than the panels is a weight someone worked out: said as any other, and it can be over or fine.
+    const whole = on(screen({ weightKg: 711 }))
+    expect([whole.kg, whole.is, whole.partly]).toEqual([356, 'over', []])
+    expect(pointInWords(whole)).toBe('About 356 kg, 6 kg over the 350 kg it holds')
+    expect(on(screen({ weightKg: 690 })).is).toBe('within')
+    // One from before this, or whose panel has no weight: as typed, and not known when nothing is.
+    expect(on(screen({ panelsKg: null, weightKg: 672 })).is).toBe('within')
+    expect(on(screen({ panelsKg: undefined })).unweighed).toEqual(['LED screen'])
+    // Panels are a screen's: the figure on anything else counts for nothing.
+    expect(on(item('Truss', 'truss', [0, 0], [6, 0.3, 0.3], { hung: true, hangsFrom: ['S1', 'S2'], weightKg: 100, panelsKg: 672 })).partly).toEqual([])
+  })
 })
 
 it('says how far cable goes, from the nearest supply and from control', () => {

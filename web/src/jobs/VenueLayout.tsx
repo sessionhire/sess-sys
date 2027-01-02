@@ -10,6 +10,7 @@ import {
   flownWords,
   HEARD_OURS,
   ITEM_NOT_PLACED,
+  kgWords,
   LAYOUT_KINDS,
   LAYOUT_WORDS,
   laidOut,
@@ -24,6 +25,7 @@ import {
   onPlan,
   PA_BOX_KEYS,
   PA_BOXES,
+  panelsOf,
   plural,
   resized,
   riseOf,
@@ -345,6 +347,18 @@ const startCount = (box: PaBoxKey, hung: boolean) => Math.min(mostBoxes(box, hun
 /** Where a hung array's top starts: on a half metre, with its lowest point clear of people's heads. */
 const startTop = (high: number) => Math.max(6, Math.ceil((3 + high) * 2) / 2)
 /** What the weight box starts at: the boxes and the frame. Left empty where the frame's weight isn't known, so a sum that is short isn't taken for all of it. */
+/**
+ * Under a screen's weight box (ADR 0368): what its panels weigh, which is said and never put in the box, and what the
+ * rigging check makes of a box left empty or filled with no more than that.
+ */
+export function panelsHint(panels: number, typed: number | null, hung: boolean): string {
+  const alone = `Its panels alone weigh ${kgWords(panels)}, from their product.`
+  if (!hung) return alone
+  if (typed !== null && typed <= panels) return `${alone} That is no more than the panels, so the rigging check counts it as “at least”. Type all that hangs: panels, bars, truss and motors.`
+  if (typed !== null) return alone
+  return `${alone} Type all that hangs: panels, bars, truss and motors. Left empty, the rigging check counts the panels and says “at least”.`
+}
+
 const sumOf = (a: SpeakerArray, hung: boolean) => {
   const { kg, frameKnown } = arrayWeight(a, hung)
   return frameKnown ? String(Math.ceil(kg - 1e-9)) : ''
@@ -412,7 +426,8 @@ function LayoutForm({
       height: screen ? String(screen.height) : shape ? fine(shape.h) : String(h),
       depth: shape ? fine(shape.d) : String(d),
       hung,
-      weightKg: screen?.weightKg ? String(Math.round(screen.weightKg)) : array ? sumOf(array, true) : '',
+      // A screen's box starts empty: its panels' weight is said beside it, and isn't all that hangs (ADR 0368).
+      weightKg: array ? sumOf(array, true) : '',
       hangsFrom: [],
       note: '',
       array,
@@ -625,6 +640,9 @@ function LayoutForm({
   }, [onDraft, item?.id, kind, f.name, place, up, turn, w, h, d, f.hung, cols, rows, JSON.stringify(array), rise])
   useEffect(() => () => onDraft(undefined), [onDraft])
 
+  // What the screen's panels weigh alone: as kept with one already placed, or from the quote's panels for a new one.
+  const panels = item ? panelsOf(item) : screen?.weightKg ? Math.max(1, Math.ceil(screen.weightKg)) : null
+
   const save = async (another: boolean) => {
     if (typed) {
       const [right, toward] = [typedNumber(typed.right), typedNumber(typed.toward)]
@@ -661,6 +679,7 @@ function LayoutForm({
       cols: sized ? cols : null,
       rows: sized ? rows : null,
       lineId: sized ? (item ? item.lineId : (screen?.lineId ?? null)) : null,
+      panelsKg: sized ? panels : null,
       note: f.note,
       drawing: placed ? drawingOf(settings) : item.drawing,
       array,
@@ -865,8 +884,8 @@ function LayoutForm({
               autoComplete="off"
             />
           </UnitBox>
-          {screen?.weightKg ? (
-            <small>The panels alone, from their product. Add the bars, truss and motors.</small>
+          {panels !== null ? (
+            <small>{panelsHint(panels, typedNumber(f.weightKg), f.hung)}</small>
           ) : array ? (
             <small>{weightWords(array, f.hung)}</small>
           ) : (

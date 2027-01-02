@@ -3,7 +3,7 @@ import { commandSchemas, type Mutation } from '../src/commands.ts'
 import { venueLayoutView } from '../src/sync/venue-layout-view.ts'
 import { onPlan, type PlanSettings } from '../src/venue-marks.ts'
 import type { SpeakerArray } from '../src/pa-arrays.ts'
-import { arraysToPlace, laidOut, layoutFacts, nextLayoutName, ONLY_A_SPEAKER, ONLY_SEATS_RISE, riseOf, roomsOf, sizeOf, type LayoutItem } from '../src/venue-layout.ts'
+import { arraysToPlace, hangingWeight, laidOut, layoutFacts, nextLayoutName, ONLY_A_SCREEN, ONLY_A_SPEAKER, ONLY_SEATS_RISE, riseOf, roomsOf, sizeOf, type LayoutItem } from '../src/venue-layout.ts'
 
 /** A job laid out in its venue's rooms (ADR 0335): places, words, which rooms, and what a device sees before it's sent. */
 
@@ -27,6 +27,25 @@ describe("a job's layout", () => {
     expect(nextLayoutName('truss', [{ name: 'Truss' }, { name: 'Truss 4' }])).toBe('Truss 5')
     expect(commandSchemas['layoutItem.save'].safeParse(item({ name: ' ' })).success).toBe(false)
     expect(commandSchemas['layoutItem.save'].safeParse(item({ width: 0 })).success).toBe(false)
+  })
+
+  it("says a screen's panels are the least it weighs, and never all of it (ADR 0368)", () => {
+    const screen = (i: Partial<LayoutItem> = {}) => item({ hung: true, up: 4, panelsKg: 672, ...i })
+    expect(layoutFacts(screen())).toEqual(['6 m by 3.5 m', 'hung, 4 m up', 'at least 672 kg, its panels alone'])
+    expect(layoutFacts(screen({ weightKg: 672 }))).toContain('at least 672 kg, its panels alone')
+    expect(layoutFacts(screen({ weightKg: 760 }))).toEqual(['6 m by 3.5 m', 'hung, 4 m up', '760 kg'])
+    // Standing too: what holds it up isn't in its panels.
+    expect(layoutFacts(screen({ hung: false, up: 0 }))).toEqual(['6 m by 3.5 m', 'at least 672 kg, its panels alone'])
+    expect(hangingWeight(screen())).toEqual({ kg: 672, panelsAlone: true })
+    expect(hangingWeight(screen({ panelsKg: null }))).toEqual({ kg: null, panelsAlone: false })
+    // Only a screen has panels, and the figure is whole kilos.
+    const save = commandSchemas['layoutItem.save']
+    expect(save.safeParse(screen()).success).toBe(true)
+    expect(save.safeParse(item({ kind: 'truss', cols: null, rows: null, panelsKg: 672 })).error?.issues[0]?.message).toBe(ONLY_A_SCREEN)
+    expect(save.safeParse(screen({ panelsKg: 0 })).success).toBe(false)
+    // While a save waits to be sent, one that says nothing of the panels leaves them as they were.
+    const { panelsKg: _, ...older } = screen({ weightKg: null, note: 'Upstage' })
+    expect(venueLayoutView({ layoutItem: { i1: screen() } }, [sent('layoutItem.save', older)], 0).of('j1')[0]).toMatchObject({ note: 'Upstage', panelsKg: 672, pending: true })
   })
 
   it('is in the rooms said, or in any of them until one is', () => {

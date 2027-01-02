@@ -216,6 +216,10 @@ const MIGRATIONS: string[] = [
   `
   ALTER TABLE venue_layout_items ADD COLUMN IF NOT EXISTS rise_m double precision NOT NULL DEFAULT 0;
   `,
+  // An LED screen placed from a quote keeps what its panels weigh alone (ADR 0368), so its weight is never read as less than that, nor that as all that hangs. Null for anything else.
+  `
+  ALTER TABLE venue_layout_items ADD COLUMN IF NOT EXISTS panels_kg integer;
+  `,
 ]
 
 export const DOCUMENTS: Module = { versionTable: 'documents_schema_version', migrations: MIGRATIONS }

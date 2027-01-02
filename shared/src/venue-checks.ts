@@ -2,7 +2,7 @@ import { kgWords } from './load.ts'
 import { arrayWeight, PA_BOX_KEYS, PA_BOXES, type PaBoxKey, type SpeakerArray } from './pa-arrays.ts'
 import type { PlacedArray, SeatBlock } from './pa-sound.ts'
 import { riseAt, SEAT_ROW, SEATED_HEAD, seatRows } from './seats.ts'
-import { arrayOf, laidOut, type LaidOut, type LayoutItem } from './venue-layout.ts'
+import { arrayOf, hangingWeight, laidOut, PANELS_ALONE, panelsOf, type LaidOut, type LayoutItem } from './venue-layout.ts'
 import { drawingOf, onFloor, type OnFloor, type PlanSettings, type VenueMark } from './venue-marks.ts'
 
 /**
@@ -21,11 +21,13 @@ type Item = LaidOut &
     moved: boolean
     /** Its boxes, where it's a line array. */
     array: SpeakerArray | null
+    /** What its panels weigh alone, where it's a screen placed from a quote. */
+    panelsKg: number | null
   }
 type Spot = OnFloor & { mark: VenueMark; moved: boolean }
 
 const placed = (settings: PlanSettings, items: readonly LayoutItem[]): Item[] =>
-  items.map((i) => ({ ...laidOut(settings, i), id: i.id, hangsFrom: i.hangsFrom, moved: i.drawing !== drawingOf(settings), array: arrayOf(i) }))
+  items.map((i) => ({ ...laidOut(settings, i), id: i.id, hangsFrom: i.hangsFrom, moved: i.drawing !== drawingOf(settings), array: arrayOf(i), panelsKg: panelsOf(i) }))
 const spots = (settings: PlanSettings, marks: readonly VenueMark[]): Spot[] =>
   marks.flatMap((mark) => (mark.points[0] ? [{ ...onFloor(settings, mark.points[0]), mark, moved: mark.drawing !== drawingOf(settings) }] : []))
 
@@ -156,7 +158,12 @@ export function weightsOn(settings: PlanSettings, marks: readonly VenueMark[], i
     for (const [id, part] of parts) {
       const p = on.get(id) ?? { kg: 0, unweighed: [], partly: [], holds: [] }
       p.holds.push(i.name)
-      if (i.weightKg !== null) p.kg += i.weightKg * part
+      const hangs = hangingWeight(i)
+      if (hangs.panelsAlone) {
+        // A screen at its panels' weight: the bars, truss and motors can't be in it, so this is the least it could be (ADR 0368).
+        p.kg += hangs.kg! * part
+        p.partly.push(`${i.name} is counted as ${PANELS_ALONE}, with no bars, truss or motors`)
+      } else if (i.weightKg !== null) p.kg += i.weightKg * part
       else if (i.array) {
         const known = arrayWeight(i.array, true)
         p.kg += known.kg * part

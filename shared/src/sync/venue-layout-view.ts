@@ -34,7 +34,9 @@ export function venueLayoutView(
       const array = a.kind !== 'speaker' ? null : a.array !== undefined ? a.array : (items.get(a.id)?.array ?? null)
       // The same of how far a block of seats rises towards the back.
       const rise = a.kind !== 'seats' ? 0 : a.rise !== undefined ? a.rise : (items.get(a.id)?.rise ?? 0)
-      items.set(a.id, { ...a, array, rise, pending: true })
+      // And of what a screen's panels weigh.
+      const panelsKg = a.kind !== 'screen' ? null : a.panelsKg !== undefined ? a.panelsKg : (items.get(a.id)?.panelsKg ?? null)
+      items.set(a.id, { ...a, array, rise, panelsKg, pending: true })
     } else if (m.name === 'layoutItem.remove') items.delete((m.args as CommandArgs<'layoutItem.remove'>).id)
     else if (m.name === 'jobRoom.add') {
       const a = m.args as CommandArgs<'jobRoom.add'>

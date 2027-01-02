@@ -100,3 +100,76 @@ for (const [colorScheme, width] of [['light', 1280], ['dark', 390]] as const)
     await expect(checks).toContainText('About 750 kg, 350 kg over the 400 kg it holds')
     expect(wrong).toEqual([])
   })
+
+test("the quote's hung screen is never counted at its panels alone without saying so (ADR 0368)", async ({ browser, request }) => {
+  // Proves: the weight box starts empty with the panels' weight beside it; left empty, or filled with no more than the
+  // panels, the point reads "at least" with why and is never called fine; all that hangs typed in reads as any weight.
+  const page = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage()
+  const { changes } = (await (await request.get('/api/sync/pull?after=0')).json()) as { changes: { entity: string; id: string; data: Record<string, string> }[] }
+  const venue = changes.findLast((c) => c.entity === 'venue' && c.data?.name === 'Northbank Conference Centre')!
+  const q = new URLSearchParams({ client: 'e2e', owner: 'venue', ownerId: venue.id, kind: 'plan-3d', title: '3D plan', link: '', crew: '1' })
+  const put = await request.post(`/api/attachments/hall/file?${q}`, { headers: { 'content-type': 'application/octet-stream' }, data: Buffer.from(JSON.stringify(HALL)) })
+  expect(put.ok(), await put.text()).toBe(true)
+  const id = `wall-${Date.now().toString(36)}`
+  const day = new Date(Date.now() + 20 * 86_400_000).toISOString().slice(0, 10)
+  // 84 panels at 8 kg are 672 kg, under two points 5 m apart that hold 350 kg each.
+  const made: [string, object][] = [
+    ['model.create', { id: `${id}-panel`, name: `Absen PL 3.9 ${id}`, tracking: 'bulk', isCase: false, valueCents: null, notes: '', department: 'video', category: 'Video equipment', weightKg: 8, panel: { widthMm: 500, heightMm: 500, pixelsW: 128, pixelsH: 128 } }],
+    ['project.create', { id, name: 'Spring awards', clientId: null, venueId: venue.id, status: 'enquiry', notes: '' }],
+    ['phase.add', { id: `${id}-show`, projectId: id, name: 'Show', start: day, end: day, venueId: null, notes: '' }],
+    ...[17_500, 22_500].map((x, i): [string, object] => ['venueMark.save', { ...mark, id: `s${i + 1}`, kind: 'rigging', name: `S${i + 1}`, points: [[x, 16_000]], height: 8, loadKg: 350, source: 'the house plan' }]),
+    [
+      'quote.save',
+      {
+        id: `${id}-quote`,
+        projectId: id,
+        discountPct: 0,
+        notes: '',
+        lines: [
+          { id: `${id}-screen`, kind: 'kit', what: 'LED screen 6 × 3.5 m, hung', ref: null, group: 'LED screen', qty: 1, days: 1, unitCents: 0, vat: '23', includes: '12 panels wide by 7 high', screen: { panel: `${id}-panel`, cols: 12, rows: 7, stands: 'hung' } },
+          { id: `${id}-panels`, kind: 'kit', what: `Absen PL 3.9 ${id}`, ref: null, group: 'LED screen', qty: 84, days: 1, unitCents: 2000, vat: '23', modelId: `${id}-panel`, under: `${id}-screen` },
+        ],
+      },
+    ],
+  ]
+  const res = await request.post('/api/sync/push', { data: { clientId: id, mutations: made.map(([name, args], i) => ({ id: `${id}-${i}`, seq: i + 1, name, args, createdAt: new Date().toISOString() })) } })
+  expect(((await res.json()) as { results: { status: string; reason?: { message: string } }[] }).results.map((r) => r.reason?.message ?? r.status)).toEqual(made.map(() => 'applied'))
+
+  await page.goto(`/#jobs/${id}/pack`)
+  await page.getByRole('region', { name: 'Documents' }).getByRole('link', { name: "See Northbank Conference Centre's 3D plan" }).click()
+  const plan = page.getByRole('region', { name: '3D plan', exact: true })
+  await plan.getByRole('button', { name: "Place the quote's 6 by 3.5 m screen" }).click()
+  const form = plan.getByRole('form', { name: 'Add a screen' })
+  // Nothing is offered as the answer: the panels' figure is beside the box, with what to add and what an empty box means.
+  await expect(form.getByLabel('Its weight, in kg')).toHaveValue('')
+  await expect(form).toContainText('Its panels alone weigh 672 kg, from their product. Type all that hangs: panels, bars, truss and motors. Left empty, the rigging check counts the panels and says “at least”.')
+  await form.getByLabel('Metres to the right, facing the stage').fill('0')
+  await form.getByLabel('Metres away from the stage').fill('-4')
+  await form.getByRole('checkbox', { name: /^S1/ }).check()
+  await form.getByRole('checkbox', { name: /^S2/ }).check()
+  await form.getByRole('button', { name: 'Put it in', exact: true }).click()
+
+  const layout = plan.getByRole('group', { name: "This job's layout" })
+  await expect(layout).toContainText('at least 672 kg, its panels alone')
+  const checks = page.getByRole('region', { name: 'Checks on this layout' })
+  await expect(checks).toContainText('At least 336 kg of the 350 kg it holds')
+  await expect(checks).toContainText('LED screen is counted as its panels alone, with no bars, truss or motors')
+  await expect(checks).not.toContainText('About 336 kg')
+
+  // The panels' own figure typed in says the same, before it's saved and after.
+  await plan.getByRole('button', { name: 'Change LED screen' }).click()
+  const change = plan.getByRole('form', { name: 'Change LED screen' })
+  await change.getByLabel('Its weight, in kg').fill('672')
+  await expect(change).toContainText('That is no more than the panels, so the rigging check counts it as “at least”.')
+  await change.getByRole('button', { name: 'Save changes' }).click()
+  await expect(checks).toContainText('At least 336 kg of the 350 kg it holds')
+
+  // With its 6 m of truss and its bars on, it is over, and is said as any weight is.
+  await plan.getByRole('button', { name: 'Change LED screen' }).click()
+  await plan.getByRole('form', { name: 'Change LED screen' }).getByLabel('Its weight, in kg').fill('740')
+  await plan.getByRole('form', { name: 'Change LED screen' }).getByRole('button', { name: 'Save changes' }).click()
+  await expect(checks).toContainText('About 370 kg, 20 kg over the 350 kg it holds')
+  await expect(checks.getByText('have more on them than they hold.')).toBeVisible()
+  await expect(layout).toContainText('740 kg')
+  await expect(layout).not.toContainText('panels alone')
+})
