@@ -126,3 +126,54 @@ test('another colour of a product is made from its page, and each says the other
   await another.getByRole('button', { name: 'Make it' }).click()
   await expect(another.getByText(`There's already a product called Mic ${id} Silver.`)).toBeVisible()
 })
+
+test('a colour word inside a name is not offered, and a doubtful one is offered unticked', async ({ browser, request }) => {
+  // Proves (audit of 1 January 2027, finding 27): Colours in names offered, ticked, to make Clear-Com kit "Com …, in clear" and
+  // ROE Black Pearl "ROE Pearl …, in black", under a line that said a name reads the same after. Neither is offered now; a colour
+  // word between two name words is offered and left for a person to tick; and the page says what moving does.
+  const id = tag()
+  const bulk = { department: 'audio', category: 'Sound', tracking: 'bulk', isCase: false, valueCents: null, notes: '' }
+  const res = await request.post('/api/sync/push', {
+    data: {
+      clientId: `colour-${id}`,
+      mutations: (
+        [
+          [`Clear-Com FreeSpeak ${id}`, 'com'],
+          [`ROE Black Pearl ${id}`, 'roe'],
+          [`Apex Blue Whale ${id}`, 'whale'],
+          [`Velvet ${id} Black`, 'velvet'],
+        ] as const
+      ).map(([name, key], i) => ({
+        id: `colour-${id}-${i}`,
+        name: 'model.create',
+        args: { id: `${key}-${id}`, name, ...bulk },
+        createdAt: new Date().toISOString(),
+      })),
+    },
+  })
+  expect(((await res.json()) as { results: { status: string }[] }).results.map((r) => r.status)).toEqual(['applied', 'applied', 'applied', 'applied'])
+
+  const page = await (await browser.newContext({ viewport: phoneSize, deviceScaleFactor: shots ? 2 : 1 })).newPage()
+  await page.goto('/#stock')
+  await expect(page.locator('.conn')).toHaveText('Up to date')
+  await page.goto('/#stock/colours')
+  await expect(page.getByRole('heading', { level: 1, name: 'Colours in names' })).toBeVisible()
+  await expect(page.locator('.colour-tidy .hint').first()).toContainText('Moving it takes the word out of the name and says it after the name instead.')
+  await expect(page.locator('.colour-tidy .hint').first()).not.toContainText('not how it reads')
+
+  const rows = page.locator('.length-list li')
+  await expect(rows.filter({ hasText: `Velvet ${id} Black` }).getByRole('checkbox')).toBeChecked()
+  await expect(rows.filter({ hasText: `Clear-Com FreeSpeak ${id}` })).toHaveCount(0)
+  await expect(rows.filter({ hasText: `ROE Black Pearl ${id}` })).toHaveCount(0)
+  const whale = rows.filter({ hasText: `Apex Blue Whale ${id}` })
+  await expect(whale.getByRole('checkbox')).not.toBeChecked()
+  await expect(whale).toContainText(`Becomes Apex Whale ${id}, in blue. Blue may be part of its name, so it isn't ticked to start with`)
+  if (process.env.TMP_SHOT) await whale.scrollIntoViewIfNeeded()
+  if (process.env.TMP_SHOT) await page.screenshot({ path: `${process.env.TMP_SHOT}/27-colours-phone.png` })
+
+  // Their pages don't call them clear or black either.
+  await page.goto(`/#stock/product/com-${id}`)
+  await expect(page.getByRole('heading', { level: 1, name: `Clear-Com FreeSpeak ${id}` })).toBeVisible()
+  await page.getByRole('tab', { name: 'Details' }).click()
+  await expect(page.getByRole('button', { name: /out of the name$/ })).toHaveCount(0)
+})

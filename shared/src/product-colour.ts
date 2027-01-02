@@ -35,20 +35,42 @@ export const colourText = z
   .transform((s) => tidyColour(s))
 
 /** The words a name says a colour with, as the live list writes them: "Pipe & Drape Black", "black a type truss", "e 609 Silver". */
-const COLOUR_WORD = /(?<![\p{L}\p{N}])(black|white|silver|chrome|grey|gray|red|blue|green|yellow|orange|pink|purple|gold|brown|clear)(?![\p{L}\p{N}])/iu
+const COLOUR_WORD = /(?<![\p{L}\p{N}])(black|white|silver|chrome|grey|gray|red|blue|green|yellow|orange|pink|purple|gold|brown|clear)(?![\p{L}\p{N}])/giu
+
+/**
+ * Names in this trade that hold a colour word and aren't that colour (audit of 1 January 2027, finding 27): a maker, a
+ * range or what the thing is called. The word stays in the name.
+ */
+const NAMES_WITH_A_COLOUR = /(?<![\p{L}\p{N}])(clear[\s-]?com|black\s+pearl|black\s+magic|green[\s-]?go|gold\s+mount|yellow\s+jacket|(?:green|blue)\s+screen|black\s+wrap|red\s+head)(?![\p{L}\p{N}])/giu
 
 /** One spelling a colour, so "Grey" and "gray" are one, and "Black" and "black". */
 export const colourKey = (c: string | null | undefined) => (c ?? '').trim().toLowerCase().replace(/\bgray\b/g, 'grey')
 
-/** The colour a name says, with where: the first colour word in it. */
-export function colourIn(name: string): { colour: string; start: number; end: number; bracketed: boolean } | null {
-  const m = COLOUR_WORD.exec(name)
-  if (!m) return null
-  const start = m.index
-  const end = start + m[0].length
-  const before = name.slice(0, start)
-  const bracketed = (before.match(/\(/g)?.length ?? 0) > (before.match(/\)/g)?.length ?? 0)
-  return { colour: tidyColour(m[0].toLowerCase() === 'gray' ? 'grey' : m[0].toLowerCase())!, start, end, bracketed }
+const isWordChar = (c: string | undefined) => !!c && /[\p{L}\p{N}]/u.test(c)
+/** A word of a name as makers write one: a capital first, letters only after it, as Pearl, Streak or ROE. */
+const isNameWord = (w: string | undefined) => !!w && /^\p{Lu}\p{L}+$/u.test(w)
+
+/**
+ * The colour a name says, with where: the first colour word in it that is a colour. A word joined to the next or the last
+ * by a hyphen is part of a longer name ("Clear-Com", "Infra-Red"), and so is one inside a name the trade knows ("ROE
+ * Black Pearl", "Gold Mount"): neither is a colour. `named` says the word sits between capitalised name words, as in
+ * "Martin Blue Whale": it may be the thing's name, so a tidy doesn't pick it to start with.
+ */
+export function colourIn(name: string): { colour: string; start: number; end: number; bracketed: boolean; named: boolean } | null {
+  const known = [...name.matchAll(NAMES_WITH_A_COLOUR)].map((k) => [k.index, k.index + k[0].length] as const)
+  for (const m of name.matchAll(COLOUR_WORD)) {
+    const start = m.index
+    const end = start + m[0].length
+    if (known.some(([from, to]) => start >= from && end <= to)) continue
+    if ((name[end] === '-' && isWordChar(name[end + 1])) || (name[start - 1] === '-' && isWordChar(name[start - 2]))) continue
+    const before = name.slice(0, start)
+    const bracketed = (before.match(/\(/g)?.length ?? 0) > (before.match(/\)/g)?.length ?? 0)
+    const last = /(\S+) $/.exec(before)?.[1]
+    const next = /^ (\S+)/.exec(name.slice(end))?.[1]
+    const named = /^\p{Lu}/u.test(m[0]) && isNameWord(last) && isNameWord(next)
+    return { colour: tidyColour(m[0].toLowerCase() === 'gray' ? 'grey' : m[0].toLowerCase())!, start, end, bracketed, named }
+  }
+  return null
 }
 
 /** The colour a name says, or null. */
@@ -99,6 +121,8 @@ export interface ColourTidy {
   differs: boolean
   /** The colour word is in brackets, as in "DI box (blue rubber housing)": more likely a description, so not picked to start with. */
   bracketed: boolean
+  /** The colour word sits between capitalised name words, as in "Martin Blue Whale": it may be the thing's name, so not picked to start with. */
+  named: boolean
 }
 
 /**
@@ -114,7 +138,7 @@ export function colourTidies(models: readonly Coloured[]): ColourTidy[] {
     if (!at) continue
     const to = nameWithoutColour(m.name)
     if (to === m.name.trim()) continue
-    out.push({ id: m.id, name: m.name, to, colour: at.colour, differs: !!m.colour && colourKey(m.colour) !== colourKey(at.colour), bracketed: at.bracketed })
+    out.push({ id: m.id, name: m.name, to, colour: at.colour, differs: !!m.colour && colourKey(m.colour) !== colourKey(at.colour), bracketed: at.bracketed, named: at.named })
   }
   return out
 }

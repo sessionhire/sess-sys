@@ -279,18 +279,20 @@ export const COLOURS: Step = { href: '#stock/colours', label: 'Colours in names'
 /**
  * Colours in names (ADR 0247): every product whose name holds a colour, with
  * what it would be with the colour moved to its own field, "Pipe & Drape
- * Black" to "Pipe & Drape" in black. It reads the same after; nothing changes
- * until a person picks which and presses Move. A colour in brackets, as in
- * "DI box (blue rubber housing)", is more likely a description, so it isn't
+ * Black" to "Pipe & Drape" in black. Each line says how it would read; nothing
+ * changes until a person picks which and presses Move. A colour in brackets, as
+ * in "DI box (blue rubber housing)", is more likely a description, and one
+ * between two capitalised name words may be the thing's name, so neither is
  * picked to start with; one whose Colour already says something else is
- * shown but can't be picked.
+ * shown but can't be picked. A colour word inside a maker's or a range's name
+ * ("Clear-Com", "ROE Black Pearl") isn't offered at all (colourIn).
  */
 export function ColourTidyScreen({ view }: { view: View }) {
   const w = view.warehouse
   const mayChange = useAccess().can('stock')
   const all = useMemo(() => colourTidies(w.models), [w.models])
   const movable = (t: ColourTidy) => !t.differs
-  const [picked, setPicked] = useState<ReadonlySet<string>>(() => new Set(all.filter((t) => movable(t) && !t.bracketed).map((t) => t.id)))
+  const [picked, setPicked] = useState<ReadonlySet<string>>(() => new Set(all.filter((t) => movable(t) && !t.bracketed && !t.named).map((t) => t.id)))
   const [asking, setAsking] = useState(false)
   const [done, setDone] = useState('')
   const { run, error } = useAct()
@@ -304,7 +306,7 @@ export function ColourTidyScreen({ view }: { view: View }) {
   const move = (e?: FormEvent) => {
     e?.preventDefault()
     setAsking(false)
-    const said = `Moved the colour out of ${plural(chosen.length, 'name')}. Each shows its colour after its name, as before.`
+    const said = `Moved the colour out of ${plural(chosen.length, 'name')}. Each says its colour after its name now.`
     // One change a product, as Change details would make it, so each is in its history.
     void run(async () => {
       for (const t of chosen) await client.mutate('model.update', { id: t.id, name: t.to, colour: t.colour })
@@ -319,7 +321,8 @@ export function ColourTidyScreen({ view }: { view: View }) {
         </header>
         <p className="hint">
           A product's colour has its own field, shown after its name everywhere: on lists, pick lists, quotes and labels. These products still have it in their
-          name. Moving it changes how the name is stored, not how it reads.
+          name. Moving it takes the word out of the name and says it after the name instead. Each line shows how it would read: leave any unticked where the
+          word is part of what the thing is called.
         </p>
         {all.length === 0 && !done && <Empty>No product has a colour in its name.</Empty>}
         {done && (
@@ -347,7 +350,13 @@ export function ColourTidyScreen({ view }: { view: View }) {
                             {why} <a href={`#stock/product/${encodeURIComponent(t.id)}`}>Open it</a>
                           </>
                         ) : (
-                          `Becomes ${t.to}, in ${t.colour.toLowerCase()}${t.bracketed ? '. The colour is in brackets, so it may be a description' : ''}`
+                          `Becomes ${t.to}, in ${t.colour.toLowerCase()}${
+                            t.bracketed
+                              ? '. The colour is in brackets, so it may be a description'
+                              : t.named
+                                ? `. ${t.colour} may be part of its name, so it isn't ticked to start with`
+                                : ''
+                          }`
                         )}
                       </small>
                     </span>
