@@ -28,6 +28,13 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.439.19',
+    date: '2027-01-02',
+    title: 'The tools that build Session Hire are brought up to date',
+    what: "On Colly's go, the last of the small findings from the audit of 1 January. The tools that build and test Session Hire are moved up to their newest small releases, and the checks that run on every change are given leave to read the code and nothing more. Nothing changes in how the app looks or works.",
+    prs: [749],
+  },
+  {
     version: '1.439.18',
     date: '2027-01-02',
     title: 'Each way into Session Hire says who it is for, keeps its own count of wrong tries, and says how long to wait',
