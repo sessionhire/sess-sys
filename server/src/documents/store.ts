@@ -68,23 +68,27 @@ export async function queueFilesOf(q: Queryable, personId: string) {
   )
 }
 
-/** Every document's file, people's and those on venues and clients (ADR 0032), people's photos (ADR 0065) and products' (ADR 0083, 0233), items' certificates (ADR 0094), photos of jobs (ADR 0182) screenshots with a report (ADR 0319), and vehicles' documents and photos of their faults (ADR 0353), on the list at once: everything is going (starting fresh, ADR 0019). */
-export async function queueAllFiles(q: Queryable) {
+/**
+ * Every document's file, people's and those on venues and clients (ADR 0032), people's photos (ADR 0065) and products' (ADR 0083, 0233), items' certificates (ADR 0094), photos of jobs (ADR 0182) screenshots with a report (ADR 0319), and vehicles' documents and photos of their faults (ADR 0353), on the list: everything is going (starting fresh, ADR 0019).
+ * At once where nothing could put the details back; with a backup made first, after as many days as that backup is
+ * kept, so a restore of it still finds its files (ADR 0367). One already due sooner keeps its time. */
+export async function queueAllFiles(q: Queryable, keptDays = 0) {
   await q.query(
     `INSERT INTO document_files_to_delete (key, since, after)
-       SELECT file_key, now(), now() FROM documents WHERE file_key IS NOT NULL
-       UNION SELECT file_key, now(), now() FROM attachments WHERE file_key IS NOT NULL
-       UNION SELECT file_key, now(), now() FROM venue_plan_versions
-       UNION SELECT file_key, now(), now() FROM venue_sights
-       UNION SELECT file_key, now(), now() FROM item_certificates WHERE file_key IS NOT NULL
-       UNION SELECT photo_key, now(), now() FROM people WHERE photo_key IS NOT NULL
-       UNION SELECT photo_key, now(), now() FROM models WHERE photo_key IS NOT NULL
-       UNION SELECT photo_key, now(), now() FROM model_photos
-       UNION SELECT file_key, now(), now() FROM job_photos
-       UNION SELECT thumb_key, now(), now() FROM job_photos
-       UNION SELECT file_key, now(), now() FROM app_report_shots
-       UNION SELECT file_key, now(), now() FROM vehicle_documents WHERE file_key IS NOT NULL
-       UNION SELECT file_key, now(), now() FROM vehicle_faults WHERE file_key IS NOT NULL
-     ON CONFLICT (key) DO UPDATE SET after = now()`
+       SELECT file_key, now(), now() + $1::interval FROM documents WHERE file_key IS NOT NULL
+       UNION SELECT file_key, now(), now() + $1::interval FROM attachments WHERE file_key IS NOT NULL
+       UNION SELECT file_key, now(), now() + $1::interval FROM venue_plan_versions
+       UNION SELECT file_key, now(), now() + $1::interval FROM venue_sights
+       UNION SELECT file_key, now(), now() + $1::interval FROM item_certificates WHERE file_key IS NOT NULL
+       UNION SELECT photo_key, now(), now() + $1::interval FROM people WHERE photo_key IS NOT NULL
+       UNION SELECT photo_key, now(), now() + $1::interval FROM models WHERE photo_key IS NOT NULL
+       UNION SELECT photo_key, now(), now() + $1::interval FROM model_photos
+       UNION SELECT file_key, now(), now() + $1::interval FROM job_photos
+       UNION SELECT thumb_key, now(), now() + $1::interval FROM job_photos
+       UNION SELECT file_key, now(), now() + $1::interval FROM app_report_shots
+       UNION SELECT file_key, now(), now() + $1::interval FROM vehicle_documents WHERE file_key IS NOT NULL
+       UNION SELECT file_key, now(), now() + $1::interval FROM vehicle_faults WHERE file_key IS NOT NULL
+     ON CONFLICT (key) DO UPDATE SET after = LEAST(document_files_to_delete.after, EXCLUDED.after)`,
+    [`${keptDays} days`]
   )
 }

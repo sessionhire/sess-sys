@@ -1,4 +1,4 @@
-import { START_FRESH_WORDS, type DataStatus, type View } from '@sh/shared'
+import { BACKUP_KEPT_DAYS, START_FRESH_WORDS, type DataStatus, type View } from '@sh/shared'
 import { useEffect, useState } from 'react'
 import { when } from './format.ts'
 import { ask, post } from './server.ts'
@@ -122,8 +122,8 @@ export function DataCard({ view }: { view: View }) {
           </p>
           <p className="hint">
             {status.backups
-              ? 'A backup is made first, so it can be put back if need be.'
-              : "Backups are off, so it can't be undone. Download everything first, above, to keep a copy."}
+              ? `A backup is made first, so it can be put back if need be. Documents, plans and photos aren't in a backup, so they're kept for ${BACKUP_KEPT_DAYS} days, as long as that backup is, and then deleted.`
+              : "Backups are off, so it can't be undone. Download everything first, above, to keep a copy of the details. Documents, plans and photos aren't in that download, and are deleted straight away."}
           </p>
           {waiting > 0 && (
             <p className="alert" role="alert">

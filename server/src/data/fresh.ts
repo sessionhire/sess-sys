@@ -127,9 +127,11 @@ async function personOfOffer(q: Queryable, offerId: string): Promise<string | un
 /**
  * Delete everything but the staff accounts, and start a new generation that
  * tells every device to empty its copy and drop what it has waiting. The one
- * entry left in the history says who did it and how much went.
+ * entry left in the history says who did it and how much went. The stored
+ * files go at once, or after `filesKeptDays` where a backup made first could
+ * put their details back (ADR 0367).
  */
-export async function startFresh(db: Db, who: Who, now = new Date()): Promise<{ rows: number; generation: string }> {
+export async function startFresh(db: Db, who: Who, now = new Date(), filesKeptDays = 0): Promise<{ rows: number; generation: string }> {
   return db.transaction(async (tx) => {
     // After every command in progress, and before the next.
     await tx.query('SELECT pg_advisory_xact_lock(7331)')
@@ -141,7 +143,7 @@ export async function startFresh(db: Db, who: Who, now = new Date()): Promise<{ 
       const { rows: counted } = await tx.query<{ n: string }>(`SELECT count(*) AS n FROM ${ident(t)}`)
       rows += Number(counted[0]!.n)
     }
-    await queueAllFiles(tx)
+    await queueAllFiles(tx, filesKeptDays)
     await tx.query(`TRUNCATE ${tables.map(ident).join(', ')} RESTART IDENTITY`)
     const generation = await newGeneration(tx)
     await tx.query(`DELETE FROM server_meta WHERE key = 'made_up'`)

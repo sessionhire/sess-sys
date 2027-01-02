@@ -1,4 +1,4 @@
-import { newId, type BackupRun, type BackupStatus } from '@sh/shared'
+import { BACKUP_KEPT_DAYS, newId, type BackupRun, type BackupStatus } from '@sh/shared'
 import { fork } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { faultForLog, type Db } from '../db.ts'
@@ -43,7 +43,7 @@ export interface Retention {
   /** Never thin below this many, whatever the clock says. */
   atLeast: number
 }
-export const RETENTION: Retention = { days: 35, months: 12, atLeast: 7 }
+export const RETENTION: Retention = { days: BACKUP_KEPT_DAYS, months: 12, atLeast: 7 }
 
 interface Log {
   info(obj: object, msg: string): void

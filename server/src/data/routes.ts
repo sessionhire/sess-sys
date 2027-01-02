@@ -1,6 +1,6 @@
 import { irishToday, START_FRESH_WORDS, type DataStatus } from '@sh/shared'
 import type { FastifyInstance, FastifyRequest } from 'fastify'
-import { Busy, type Backups } from '../backup/service.ts'
+import { Busy, RETENTION, type Backups } from '../backup/service.ts'
 import { faultForLog, type Db } from '../db.ts'
 import { describeDevice } from '../devices.ts'
 import { putMadeUpFiles } from '../documents/actions.ts'
@@ -43,7 +43,8 @@ export function registerDataRoutes(app: FastifyInstance, { db, backups, document
   app.post<{ Querystring: { client?: string }; Body: { confirm?: unknown } }>('/api/data/start-fresh', { config: { needs: 'company' } }, async (req, reply): Promise<DataStatus | void> => {
     const typed = typeof req.body?.confirm === 'string' ? req.body.confirm.trim().toLowerCase() : ''
     if (typed !== START_FRESH_WORDS) return reply.code(400).send({ error: `Type “${START_FRESH_WORDS}” to start fresh.` })
-    // A backup first, where there's somewhere to keep it, so starting fresh can be undone.
+    // A backup first, where there's somewhere to keep it, so starting fresh can be undone. It holds the details and not
+    // the files, so those stay in the storage for as long as the backup is kept (ADR 0367).
     if (backups.store) {
       try {
         const run = await backups.run('fresh')
@@ -55,7 +56,7 @@ export function registerDataRoutes(app: FastifyInstance, { db, backups, document
       }
     }
     try {
-      await startFresh(db, who(req))
+      await startFresh(db, who(req), new Date(), backups.store ? RETENTION.days : 0)
     } catch (err) {
       if (err instanceof DataRefused) return reply.code(409).send({ error: err.message })
       throw err
