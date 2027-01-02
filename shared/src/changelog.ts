@@ -32,7 +32,7 @@ export const CHANGELOG: readonly Release[] = [
     date: '2027-01-02',
     title: "The warehouse's map shows again, and Find it on the map says what it found",
     what: "On Admin › Company › Warehouse the map was there but had no height, so “Find it on the map” found the address, moved the pin, and nothing could be seen to happen. The map now shows, as it does on a venue's page. The button also brings the map into view, names the place it found, and says so when the pin is already there. The map of where a tracked item is, on its page in Stock, had the same fault and shows again too. “Use it” no longer sits hard against the box above it.",
-    prs: [],
+    prs: [747],
   },
   {
     version: '1.439.16',
