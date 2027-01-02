@@ -628,6 +628,8 @@ function describer(view: View): (m: Mutation) => string {
         return `Approve ${offer(a.id).who}'s timesheet for ${offer(a.id).what}`
       case 'timesheet.reopen':
         return `Reopen ${offer(a.id).who}'s timesheet for ${offer(a.id).what}`
+      case 'timesheet.paperRemove':
+        return `Take a receipt or an invoice off ${offer(a.id).who}'s timesheet for ${offer(a.id).what}`
       case 'leave.request':
         return `Ask for ${a.type === 'lieu' ? 'days in lieu' : 'annual leave'} for ${person(a.personId)}${span(a)}`
       case 'leave.cancel':

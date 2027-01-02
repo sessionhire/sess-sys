@@ -19,6 +19,7 @@ import {
   STAGE_OF,
   roleSeesMoney,
   STOPPED,
+  TIMESHEET_PAPER_ACTION,
   worthToReplace,
   type Notice,
   type NoticesPage,
@@ -94,7 +95,7 @@ const QUIET = ['offer.seen']
  */
 export const COMBINING = ['person.merge', 'project.merge']
 /** Timesheets' changes, which aren't news while the company doesn't use timesheets (ADR 0090). */
-const TIMESHEET_CHANGES = ['timesheet.send', 'timesheet.approve', 'timesheet.reopen']
+const TIMESHEET_CHANGES = ['timesheet.send', 'timesheet.approve', 'timesheet.reopen', TIMESHEET_PAPER_ACTION, 'timesheet.paperRemove']
 
 export interface NoticeReader {
   /** The signed-in account; none on a demo copy or while sign-in is off. */

@@ -347,6 +347,8 @@ const ABOUT: Record<string, string> = {
   running_late: "People saying on their private link that they're running late on a day they're booked, or the office noting it when they rang: how late or when they'll be there, their note, when they said they'd arrived, and when the office noted it. Shown only until the day is over, and deleted 30 days after it.",
   settings: "The office's own details: the name, phone and email shown to freelancers on their pages, and the VAT number and address printed on quotes; whether heads of department see crew rates; and whether the app prompts messages to crew; the colour for each cable length, how long each kind of task on the to-do list usually takes and the working day tasks are planned against, and the company logo printed on quotes and labels (its file kept with documents' files); and whether the public Apply page takes applications to join the crew.",
   stock: 'Counted stock: how many of a product are at a place or in a case.',
+  timesheet_papers:
+    "Receipts and invoices kept with freelancers' timesheets: which timesheet, the storage each takes, who sent it and when, and an invoice's number and what it comes to before VAT. The files stay in the storage: see Left out on purpose.",
   timesheets: "Freelancers' timesheets, one for each booking: the days worked at the day rate, extras such as parking or mileage, what was sent and what the office approved.",
   unavailability: "Days people can't work.",
   // Trackers on expensive kit (ADR 0107).
@@ -488,7 +490,9 @@ Left out on purpose
   And screenshots sent with a bug or an idea about the app, which show under
   Admin › Reports: app_report_shots lists them. And vehicles' documents and
   photos of their faults, which open from each vehicle's page:
-  vehicle_documents and vehicle_faults list their details.
+  vehicle_documents and vehicle_faults list their details. And receipts and
+  invoices with timesheets, which open from each timesheet under Crew:
+  timesheet_papers lists them.
 
 Good to know
 ------------

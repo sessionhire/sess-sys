@@ -210,7 +210,9 @@ export function timesheetAsRead(t: Timesheet, mine: boolean, r: Reading, callDep
   const words = (r.details ?? 'all') === 'all' ? t : { ...t, note: '', officeNote: '' }
   if (readsRatesIn(r, callDepartment)) return words
   const none = (extras: Timesheet['extras']) => extras.map((e) => ({ ...e, cents: 0 }))
-  return { ...words, dayRateCents: null, extras: none(t.extras), sent: { ...t.sent, dayRateCents: null, extras: none(t.sent.extras) }, amountsHidden: true }
+  // A receipt and an invoice are amounts too (ADR 0390), so none of them is sent, nor that there are any.
+  const { papers: _, ...rest } = words
+  return { ...rest, dayRateCents: null, extras: none(t.extras), sent: { ...t.sent, dayRateCents: null, extras: none(t.sent.extras) }, amountsHidden: true }
 }
 
 /**
@@ -309,6 +311,7 @@ export function setsRates(name: CommandName, args: unknown): boolean {
     case 'timesheet.send':
     case 'timesheet.approve':
     case 'timesheet.reopen':
+    case 'timesheet.paperRemove':
       return true
     default:
       return false

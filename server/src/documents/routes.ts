@@ -10,7 +10,6 @@ import {
   documentFileName,
   FILE_HEAD_BYTES,
   FILE_TOO_BIG,
-  FILE_TYPES,
   fileTypeOf,
   FILES_WAIT,
   FILES_WAIT_LINK,
@@ -53,6 +52,7 @@ import { linkSend, officeFile, type Who } from './actions.ts'
 import { FileGone, FileLocked, NotKept, type DocumentFiles } from './files.ts'
 import { NotAForm, readForm } from './form.ts'
 import { renderNoFile } from './page.ts'
+import { sendFile } from './send-file.ts'
 import { renderNoSheet, sheetFor } from '../crew/sheet.ts'
 import { renderVenuePlan, VENUE_PAGE_POLICY } from '../crew/venue-page.ts'
 import { crewPlan, planForCrew } from './crew-plan.ts'
@@ -112,30 +112,6 @@ const whoFrom = (req: OfficeReq | AttachmentReq | CertificateReq | VehicleDocume
   device: describeDevice(req.headers['user-agent']),
   seen: /^\d{1,15}$/.test(req.query.seen ?? '') ? Number(req.query.seen) : undefined,
 })
-
-/**
- * A file on its way out: downloaded, never shown in the page that asked,
- * as the type its bytes say it is, with nothing a browser could guess
- * from, and its name made safe ("Pádraig Kenny - IPAF card.pdf", and the
- * same without the fada for browsers that want plain letters). Should a
- * browser show it anyway, the policy lets it load and run nothing, as if
- * from another site: a PDF or a photo can carry a web page after its
- * first bytes.
- */
-function sendFile(reply: FastifyReply, data: Buffer, type: FileType, called: string) {
-  // A model kept as itself (ADR 0334) is a GLB by name too, so whatever opens one opens it.
-  const model = type === 'venue' && isGlb(data)
-  const name = model ? called.replace(/\.venue\.json$/, '.glb') : called
-  const plain = name.normalize('NFD').replace(/\p{M}/gu, '').replace(/[^\x20-\x7e]|["\\]/g, '_')
-  const encoded = encodeURIComponent(name).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`)
-  return reply
-    .type(model ? 'model/gltf-binary' : FILE_TYPES[type].mime)
-    .header('content-disposition', `attachment; filename="${plain}"; filename*=UTF-8''${encoded}`)
-    .header('x-content-type-options', 'nosniff')
-    .header('content-security-policy', "default-src 'none'; sandbox; frame-ancestors 'none'")
-    .header('cache-control', 'no-store')
-    .send(data)
-}
 
 export function registerDocumentRoutes(app: FastifyInstance, { db, files, onChange }: { db: Db; files: DocumentFiles; onChange: () => void }) {
   // In a scope of their own, so only these routes take a file's bytes as they are, or a form with a file.

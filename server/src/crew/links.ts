@@ -1,7 +1,7 @@
 import { dayLabel, irishClock, siteTimeId, commandSchemas, nameWithLength, pastFixes, readProductCode, eachDay, EURO_HINT, sinceYes, type SinceYes, normaliseNumber, PURCHASE_OPEN, feedCodeFor, feedPath, HOLDING, isDay, LATE_BY, lateDays, MAX_EXTRAS, newId, noTimesheetReason, OPEN, parseEuro, type CommandArgs, type CommandName, type LateBy, type CrewCall, type MutationResult, type Offer, type Person, type TimesheetExtra } from '@sh/shared'
 import { drivesFor } from '../vehicles/drives.ts'
 import { reportNews } from '../reports/store.ts'
-import { callTimeOn, kindOf, linkPhotosUntil, FILE_TOO_BIG, hasPaymentDetails, maskPaymentDetails, NO_FILE, phoneWithCountry, readPaymentDetails, WEB_FILE, WRONG_FILE, type PaymentDetails, type PaymentField } from '@sh/shared'
+import { isVatRegistered, OFFICE_SETTING_ID, RECEIPTS_AT_ONCE, TIMESHEET_PAPER_KINDS, callTimeOn, kindOf, linkPhotosUntil, FILE_TOO_BIG, hasPaymentDetails, maskPaymentDetails, NO_FILE, phoneWithCountry, readPaymentDetails, WEB_FILE, WRONG_FILE, type PaymentDetails, type PaymentField } from '@sh/shared'
 import { asksPpsn } from '../applications/store.ts'
 import { PAYMENT_DETAILS_ACTION } from '../history-words.ts'
 import { OWN_PAGE } from './payment.ts'
@@ -15,7 +15,7 @@ import { documentsSection } from '../documents/page.ts'
 import { documentsOf } from '../documents/store.ts'
 import { ownPagePath, publicOrigin, readCookie } from '../http.ts'
 import { reportError } from '../monitoring.ts'
-import { officeFor, timesheetAsking, usesTimesheets } from '../office/store.ts'
+import { getSetting, officeFor, timesheetAsking, usesTimesheets } from '../office/store.ts'
 import { getPhase, getProjects } from '../projects/store.ts'
 import { sendFeed, type Feeds } from './feeds.ts'
 import { getLate, lateFor } from './late.ts'
@@ -69,7 +69,7 @@ type Form = URLSearchParams
  * the refusal of the change just made (r), and where: the offer's card (o)
  * or their details (s). None of it is ever drawn as words.
  */
-type Req = FastifyRequest<{ Params: { token: string; id?: string }; Querystring: { m?: string; r?: string; o?: string; s?: string; c?: string; number?: string; product?: string } }>
+type Req = FastifyRequest<{ Params: { token: string; id?: string }; Querystring: { m?: string; r?: string; o?: string; s?: string; c?: string; number?: string; total?: string; product?: string } }>
 
 /** Where a post's message goes: a section of its own, the running-late card (ADR 0028), their documents (ADR 0029), their days off, their own calendar (ADR 0044), or else the offer's card. */
 const SECTIONS = ['details', 'late', 'documents', 'away', 'calendar', 'payment'] as const
@@ -129,6 +129,16 @@ const SAID = {
   'say-what-for': { ok: false, text: 'Say what each extra is for.' },
   'extra-amount': { ok: false, text: 'Put in the amount for each extra, in euro.' },
   'too-many-extras': { ok: false, text: `There's room for ${MAX_EXTRAS} extras: put the rest together, or in the note.` },
+  // Receipts and an invoice with a timesheet (ADR 0390), from server/src/documents/timesheet-paper-routes.ts.
+  'receipts-sent': { ok: true, text: 'Thanks, the office has them.' },
+  'invoice-sent': { ok: true, text: 'Thanks, the office has your invoice.' },
+  'invoice-total': { ok: false, text: 'Put in what your invoice comes to before VAT, in euro, and choose the file again.' },
+  'paper-removed': { ok: true, text: 'Taken off.' },
+  'paper-stays': { ok: false, text: "The office has settled this one, so it can't be taken off here. Ask them if it's wrong." },
+  'paper-not-now': { ok: false, text: "That can't go with this timesheet now. Ask the office if it still needs it." },
+  'papers-too-big': { ok: false, text: 'That was too much to send at once. Send them one at a time.' },
+  'papers-too-many': { ok: false, text: `Up to ${RECEIPTS_AT_ONCE} receipts go at a time, and one invoice. Choose fewer, then send the rest after.` },
+  'papers-some': { ok: false, text: 'Only some of those could be kept. Look at the list, and send the others again in a minute.' },
   // Running late (ADR 0028).
   'late-sent': { ok: true, text: "Thanks. The office, and whoever's running the day, can see it now." },
   'late-how': { ok: false, text: "Tap roughly how late you'll be, or put in the time you'll be there." },
@@ -174,6 +184,8 @@ const SAID = {
   'broken-no-product': { ok: false, text: "There's no product called that. Give its number from the label, or the name as it's on our kit lists." },
 } satisfies Record<string, { ok: boolean; text: string }>
 type Said = keyof typeof SAID
+/** What a receipt or an invoice sent from the link comes back to the page with. */
+export type PaperSaid = Said
 /**
  * A sent document comes back to the page by address (server/src/documents/routes.ts), so a refusal about its file or
  * the day it runs out is said under that field by its code (UX sweep, 6 November 2026, move 5).
@@ -528,6 +540,7 @@ export function registerCrewLinks(app: FastifyInstance, db: Db, onChange: () => 
 
   /** A booking's timesheet page, with a message, and with what a refused post typed drawn back into the form. */
   async function timesheetPage(req: Req, person: Person, offer: Offer, call: CrewCall, flash: TimesheetPage['flash'], kept?: URLSearchParams) {
+    const setting = await getSetting(db, OFFICE_SETTING_ID)
     return renderTimesheet({
       offer,
       call,
@@ -539,6 +552,9 @@ export function registerCrewLinks(app: FastifyInstance, db: Db, onChange: () => 
       flash,
       kept,
       office: await officeFor(db),
+      files: app.documents.on,
+      billTo: { name: setting?.legalName?.trim() || setting?.tradingName?.trim() || 'Session Hire', address: (setting?.registeredAddress ?? setting?.address)?.trim() || null, vatNumber: setting?.vatNumber?.trim() || null },
+      vatRegistered: isVatRegistered(person),
     })
   }
 
@@ -552,7 +568,10 @@ export function registerCrewLinks(app: FastifyInstance, db: Db, onChange: () => 
     const offer = await getOffer(db, req.params.id ?? '')
     const call = offer && offer.personId === person.id ? await getCall(db, offer.callId) : undefined
     if (!offer || !call) return reply.code(404).type('text/html').send(renderNoSheet(base(req, person.linkToken), 'timesheet'))
-    return reply.type('text/html').send(await timesheetPage(req, person, offer, call, await flashFor(person.id, req.query)))
+    const said = await flashFor(person.id, req.query)
+    // What's said of a receipt or an invoice is said where they are on the page.
+    const paper = TIMESHEET_PAPER_KINDS.find((k) => k === req.query.s)
+    return reply.type('text/html').send(await timesheetPage(req, person, offer, call, said && { ...said, ...(paper ? { paper, typed: { number: req.query.number ?? '', total: req.query.total ?? '' } } : {}) }))
   })
 
   app.post('/f/:token/timesheet/:id', async (req: Req, reply) => {

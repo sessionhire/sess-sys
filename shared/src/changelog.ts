@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.440.0',
+    date: '2027-01-02',
+    title: 'Freelancers send their receipts and invoice with their timesheet',
+    what: "From their own link, a freelancer adds photos or PDFs of their receipts once their timesheet is in, and their invoice once the office has approved it. The page tells them the amount to make it out for and who to make it out to. The office sees the receipts above the extras it is checking, and opens them there. Under Money › Owed, each person waiting to be paid now says whether their invoice is in and whether it matches what was approved, in amber when it doesn't; press it to open the invoice. One that came by email can be added by the office. The accountant's file of freelancers' costs has two new columns at its end: the invoice number and what it comes to before VAT. All of this goes with timesheets, so nothing shows while those are switched off in Admin.",
+    prs: [751],
+    adrs: [390],
+  },
+  {
     version: '1.439.21',
     date: '2027-01-02',
     title: 'A long quote has more of a laptop’s screen for its lines',

@@ -264,7 +264,7 @@ describe('the message after what the office did', () => {
         'Hi Aoife, your timesheet for Harbour Lights Festival (Show) is approved: 1 day at €320, and €18.10 of extras: €338.10.',
         'We changed what you sent: Parking: €15, not €18; Left out: Dinner €22.',
         `It's here, with any note from us: ${link}/timesheet/o1`,
-        'Payment follows the usual way.',
+        'You can send your invoice from the same page. Payment follows the usual way.',
       ].join('\n')
     )
     const reopened = tellMessage('timesheet-reopened', aoife, { call: show, offerId: 'o1' }, link)

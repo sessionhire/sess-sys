@@ -114,8 +114,8 @@ async function sendFile(details: DocumentDetails, file: File, seen: number) {
   if (!res.ok) throw await refusal(res)
 }
 
-/** Where a file is kept: on a person's document, on a venue's, client's or job's, on an item's certificate, or with a vehicle. */
-type KeptFrom = 'documents' | 'attachments' | 'item-certificates' | 'vehicle-documents' | 'vehicle-faults'
+/** Where a file is kept: on a person's document, on a venue's, client's or job's, on an item's certificate, or with a vehicle or a timesheet. */
+type KeptFrom = 'documents' | 'attachments' | 'item-certificates' | 'vehicle-documents' | 'vehicle-faults' | 'timesheet-papers'
 
 /** A kept file, from the server. */
 export async function fetchKept(from: KeptFrom, id: string): Promise<Blob> {

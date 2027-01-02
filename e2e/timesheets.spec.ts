@@ -11,6 +11,7 @@ import { expect, test } from './test.js'
 
 const shot = (name: string) => (process.env.SHOTS ? { path: `docs/hub/img/${name}.png` } : undefined)
 const phoneSize = { width: 390, height: 844 }
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR4nGM4YWRDEmIY1TCqYfhqAABa5TYQf4CqjAAAAABJRU5ErkJggg==', 'base64')
 const fresh = { data: { confirm: 'delete everything' } }
 
 test('the office approves timesheets, and a freelancer sends theirs from their link', async ({ browser, request }) => {
@@ -62,6 +63,14 @@ test('the office approves timesheets, and a freelancer sends theirs from their l
   await expect(phone.getByRole('status')).toContainText('€412 in all')
   await expect(phone.getByText("Thanks, it's gone to the office.")).toHaveCount(0)
 
+  // Her receipt goes with it, from the same page (ADR 0390), with no script.
+  const receipts = phone.locator('#receipt')
+  await receipts.getByLabel("For parking, tolls or anything else you paid for").setInputFiles({ name: 'parking.png', mimeType: 'image/png', buffer: PNG })
+  await receipts.getByRole('button', { name: 'Send receipts' }).click()
+  await expect(receipts.getByRole('status')).toHaveText('Thanks, the office has them.')
+  await expect(receipts.getByRole('link', { name: 'Receipt 1' })).toBeVisible()
+  await phone.screenshot({ path: 'test-results/timesheet-receipts-phone.png', fullPage: true })
+
   // The office sees it arrive.
   await expect(card.getByRole('group', { name: 'To approve' })).toContainText('Laoise Keane')
 
@@ -80,6 +89,38 @@ test('the office approves timesheets, and a freelancer sends theirs from their l
   await expect(dara.getByRole('heading', { name: 'Approved: €678' })).toBeVisible()
   await expect(dara.getByText('Mileage: €20, not €25.50')).toBeVisible()
   await expect(dara.getByText('Mileage at the civil service rate.')).toBeVisible()
+
+  // Dara sends the invoice for it from there. It comes to more than was approved, which the office is told where it pays.
+  const invoice = dara.locator('#invoice')
+  await expect(invoice).toContainText('Make it out for €678')
+  await invoice.getByLabel('Invoice number (if it has one)').fill('0042')
+  await invoice.getByLabel('What it comes to before VAT, in euro').fill('683.50')
+  await invoice.getByLabel('The invoice').setInputFiles({ name: 'invoice.png', mimeType: 'image/png', buffer: PNG })
+  await dara.screenshot({ path: 'test-results/timesheet-invoice-phone.png', fullPage: true })
+  await invoice.getByRole('button', { name: 'Send invoice' }).click()
+  await expect(invoice.getByText('Invoice 0042 for €683.50: €5.50 more than approved.')).toBeVisible()
+  expect(await dara.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(phoneSize.width)
+  await office.goto('/#jobs/money/owed')
+  const owed = office.getByRole('region', { name: 'Owed to freelancers' })
+  await owed.getByRole('button', { name: 'Invoice 0042 for €683.50: €5.50 more than approved' }).click()
+  const viewer = office.getByRole('dialog')
+  await expect(viewer.getByRole('img')).toBeVisible()
+  await viewer.getByRole('button', { name: 'Close' }).click()
+  await office.screenshot({ path: 'test-results/money-freelancers-phone.png', fullPage: true })
+
+  // And on Laoise's timesheet her receipt is above the figures it's checked against, where the office can add one too.
+  await office.goto('/#crew/timesheets')
+  await card.getByRole('group', { name: 'To approve' }).getByRole('link', { name: 'Check' }).click()
+  const papers = office.getByRole('region', { name: 'Receipts and invoice' })
+  await expect(papers.getByText('Receipt 1')).toBeVisible()
+  await papers.getByText('Add a receipt').click()
+  await papers.getByLabel('The file').setInputFiles({ name: 'toll.png', mimeType: 'image/png', buffer: PNG })
+  await papers.getByRole('button', { name: 'Add receipt' }).click()
+  await expect(papers.getByText('Receipt 2')).toBeVisible()
+  await office.screenshot({ path: 'test-results/timesheet-papers-office.png', fullPage: true })
+  await papers.getByRole('button', { name: 'Remove Receipt 2' }).click()
+  await papers.getByRole('button', { name: 'Remove it' }).click()
+  await expect(papers.getByText('Receipt 2')).toHaveCount(0)
 
   expect((await request.post('/api/data/start-fresh', fresh)).ok()).toBe(true)
 })

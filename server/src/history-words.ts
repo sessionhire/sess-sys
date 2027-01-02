@@ -49,7 +49,7 @@ import { RACK_PART_LABELS, type RackPart } from '@sh/shared'
 import { ATTACHMENT_FILE_ACTION, ATTACHMENT_KINDS, ATTACHMENT_TITLES, attachmentTitleInSentence, loadWords, VENUE_CORRECTED_ACTION, VENUE_PUT_BACK_ACTION, VENUE_MARK_KINDS, VENUE_SIGHT_FILE_ACTION, VENUE_SIGHT_KINDS, VENUE_SIGHT_WORDS, VENUE_MARK_WORDS } from '@sh/shared'
 import { VEHICLE_DOCUMENT_FILE_ACTION, VEHICLE_DOCUMENT_KINDS, VEHICLE_DOCUMENT_SENT_ACTION, VEHICLE_FAULT_SENT_ACTION, VEHICLE_PAGE_ACTION, vehicleDocumentLabel } from '@sh/shared'
 import { ITEM_CERTIFICATE_FILE_ACTION, ITEM_CERTIFICATE_KINDS, ITEM_CERTIFICATE_LABELS } from '@sh/shared'
-import { JOB_PHOTO_ADD_ACTION } from '@sh/shared'
+import { JOB_PHOTO_ADD_ACTION, TIMESHEET_PAPER_ACTION } from '@sh/shared'
 import { CABLED_SAYS, type CabledFrom } from '@sh/shared'
 import { REPORT_STATE_LABELS, type ReportState } from '@sh/shared'
 
@@ -877,6 +877,17 @@ export function describe(command: string, a: Data, look: Look, left?: Data, from
     case 'timesheet.reopen': {
       const o = offer(a.id)
       return `Reopened ${o.who}'s timesheet for ${o.what}, to change it`
+    }
+    // Receipts and the freelancer's invoice (ADR 0390): an invoice's amount only for a reader of rates.
+    case TIMESHEET_PAPER_ACTION: {
+      const o = offer(a.id)
+      if (a.kind !== 'invoice') return `Put a receipt with ${o.who}'s timesheet for ${o.what}`
+      const number = typeof a.number === 'string' && a.number ? ` ${text(a.number, '')}` : ''
+      return `${a.replaced ? 'Put a new invoice' : 'Put an invoice'}${rates ? number : ''} with ${o.who}'s timesheet for ${o.what}${rates && typeof a.cents === 'number' ? `: ${euro(a.cents)} before VAT` : ''}`
+    }
+    case 'timesheet.paperRemove': {
+      const o = offer(a.id)
+      return `Took a receipt or an invoice off ${o.who}'s timesheet for ${o.what}`
     }
     case 'leave.request': {
       // An erased person's request keeps no dates here (ADR 0027): kept under the Working Time Act, the record has its

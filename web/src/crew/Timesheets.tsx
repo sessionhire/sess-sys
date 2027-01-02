@@ -34,6 +34,7 @@ import { Heading } from '../Icon.tsx'
 import { lastPaidBy, PaymentLine, usePaymentStanding } from './PaymentLine.tsx'
 import { CREW, TIMESHEETS } from '../Up.tsx'
 import { Empty } from '../Empty.tsx'
+import { TimesheetPapers } from './TimesheetPapers.tsx'
 import { inDepartment, Narrowed, useNarrowed } from '../Narrowed.tsx'
 
 /**
@@ -232,6 +233,7 @@ function Timesheet({ view, r, onTell, onRestart }: { view: View; r: TimesheetRow
   const why = t ? null : noTimesheetReason(r.offer, r.call, r.person, today)
   // Checking, approving and reopening are crew's (audit finding 9): a role without it reads it as one without rates does.
   const mayDecide = useAccess().can('crew')
+  const isPaid = view.money.costsPaid.some((c) => c.row.offer.id === r.offer.id)
   return (
     <>
       <section className="card">
@@ -268,11 +270,24 @@ function Timesheet({ view, r, onTell, onRestart }: { view: View; r: TimesheetRow
       </section>
       {asking && r.person && <Ask r={r} person={r.person} onClose={() => setAsking(false)} />}
       {t?.status === 'approved' ? (
-        mayDecide ? <Approved r={r} onTell={onTell} /> : <Unpriced r={r} />
+        mayDecide ? (
+          <>
+            <Approved r={r} onTell={onTell} />
+            <TimesheetPapers r={r} paid={isPaid} />
+          </>
+        ) : (
+          <Unpriced r={r} />
+        )
       ) : r.amountsHidden || !mayDecide ? (
         t && <Unpriced r={r} />
       ) : (
-        !why && <Check view={view} r={r} onTell={onTell} onRestart={onRestart} />
+        !why && (
+          <>
+            {/* Above the figures, as its receipts are what the extras are checked against. */}
+            <TimesheetPapers r={r} paid={isPaid} />
+            <Check view={view} r={r} onTell={onTell} onRestart={onRestart} />
+          </>
+        )
       )}
     </>
   )

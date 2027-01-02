@@ -57,6 +57,7 @@ import { registerJobPhotoRoutes } from './documents/job-photo-routes.ts'
 import { VEHICLE_SCRIPT } from './vehicles/page.ts'
 import { registerVehiclePages } from './vehicles/page-routes.ts'
 import { registerLinkPhotoRoutes } from './documents/link-photo-routes.ts'
+import { registerTimesheetPaperRoutes } from './documents/timesheet-paper-routes.ts'
 import { DueErasures } from './erasure/due.ts'
 import { ErasureList } from './erasure/list.ts'
 import { everythingJson, everythingZip, exportRowCount, readEverything, zipName } from './export.ts'
@@ -850,6 +851,7 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   registerPhotoRoutes(app, { db, files: documents, onChange: changed })
   registerJobPhotoRoutes(app, { db, files: documents, onChange: changed })
   registerLinkPhotoRoutes(app, { db, files: documents, onChange: changed })
+  registerTimesheetPaperRoutes(app, { db, files: documents, onChange: changed })
   registerVehiclePages(app, { db, files: documents, onChange: changed })
   registerLinkReports(app, { db, files: documents, issues: app.reportIssues })
   registerBackupRoutes(app, backups)

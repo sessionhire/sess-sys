@@ -138,6 +138,8 @@ interface Case<N extends CommandName = CommandName> {
   plans?: string[]
   /** 360 photos put on the plan called hall first, by their ids (ADR 0337), as those are made by sending a file too. */
   sights?: string[]
+  /** Receipts put with Dara's timesheet after `before`, by their ids (ADR 0390), made by sending a file. */
+  receipts?: string[]
   /** Fields only the server can fill in, left out of the comparison. */
   ignore?: string[]
   /** What it sends that the server leaves as it was, on purpose, so the feed won't say it back. */
@@ -158,7 +160,7 @@ const SPOT = { id: 'mix', planId: 'hall', name: 'Mix position', at: [0, 9_000] a
 const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10])
 
 async function run(k: Case) {
-  const folder = k.photos || k.plans ? mkdtempSync(join(tmpdir(), 'sh-parity-')) : undefined
+  const folder = k.photos || k.plans || k.receipts ? mkdtempSync(join(tmpdir(), 'sh-parity-')) : undefined
   const { app, db } = await company(folder ? { documentStore: dirStore(folder) } : {})
   for (const id of k.plans ?? []) {
     const q = new URLSearchParams({ client: 'office', owner: 'venue', ownerId: 'nb', kind: 'plan-3d', title: 'Main hall', link: '', crew: '0' })
@@ -176,6 +178,10 @@ async function run(k: Case) {
   for (const id of k.photos ?? []) {
     const q = new URLSearchParams({ client: 'office', jobId: 'gala', caption: 'Main stage', tags: '["Stage"]', thumb: String(JPEG.length), width: '2560', height: '1707' })
     const res = await app.inject({ method: 'POST', url: `/api/job-photos/${id}?${q}`, headers: { 'content-type': 'application/octet-stream' }, payload: Buffer.concat([JPEG, JPEG]) })
+    expect(res.statusCode, res.body).toBe(200)
+  }
+  for (const id of k.receipts ?? []) {
+    const res = await app.inject({ method: 'POST', url: `/api/timesheet-papers/${id}/file?client=office&offerId=dara-then&kind=receipt`, headers: { 'content-type': 'application/octet-stream' }, payload: JPEG })
     expect(res.statusCode, res.body).toBe(200)
   }
   for (const payload of k.reports ?? []) {
@@ -443,6 +449,8 @@ const CASES: Case[] = [
   c('company.details', { tradingName: 'Session Hire', legalName: null, croNumber: null, registeredAddress: null, directors: null, vatNumber: null, address: 'Unit 9\nDublin 24' }, { as: 'over the office', before: [m('office.update', { name: 'Session Hire', phone: '+35315551234', email: 'office@sessionhire.com', vatNumber: 'IE 1234567T' })] }),
   c('reading.heads', { rates: true }),
   c('messages.prompt', { on: false }),
+  c('timesheet.paperRemove', { id: 'dara-then', paper: 'parking' }, { before: [m('timesheet.send', { id: 'dara-then', days: [day(-3)], extras: [], note: '' })], receipts: ['parking'] }),
+  c('timesheet.send', { id: 'dara-then', days: [day(-3), day(-2)], extras: [], note: '' }, { as: 'again, with a receipt already in', before: [m('timesheet.send', { id: 'dara-then', days: [day(-3)], extras: [], note: '' })], receipts: ['parking'] }),
   c('timesheets.use', { on: true }),
   c('assistant.use', { on: true }),
   c('links.check', { on: true }),

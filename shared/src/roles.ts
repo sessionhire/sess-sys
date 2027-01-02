@@ -183,6 +183,7 @@ export const COMMAND_NEEDS: Record<CommandName, Ability> = {
   'timesheet.send': 'crew',
   'timesheet.approve': 'crew',
   'timesheet.reopen': 'crew',
+  'timesheet.paperRemove': 'crew',
   'late.say': 'crew',
   'late.arrived': 'crew',
   'late.seen': 'crew',
