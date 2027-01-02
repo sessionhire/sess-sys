@@ -3,6 +3,27 @@
 Newest first. Each entry says what changed, what was checked, and what is
 waiting on someone.
 
+## 2 January 2027: The build tools brought up to date
+
+On Colly's go ("You can continue working through that list"), the last of the audit's small findings. 1.439.20.
+Nothing a person sees or touches changes, and nothing was decided that needs a record of its own.
+
+- **The lock file** (`package-lock.json`, `web/package.json`): Vite 8.3.5 to 8.3.8, and Rolldown 1.2.16 to 1.2.19
+  with it; cross-spawn, tar, terser, semver, minimatch, brace-expansion, glob, rimraf and
+  `@isaacs/nonrecursive-glob-match` to their newest patch release. 42 entries move. Patch releases only: no major
+  version moved and nothing was forced. The lock file was written with npm 11; npm 10's
+  `npm update --package-lock-only` stops with an error on this repository.
+- **The checks** (`.github/workflows/ci.yml`): `permissions: contents: read`, as the other four workflows have.
+- **The iPhone app's check** (`.github/workflows/app.yml`): "iPhone app opens" puts its simulated iPhone away once
+  the picture is taken. On this pull request every step of it passed in ten minutes and the job was still called off
+  at forty, waiting for GitHub's Mac to finish the job with the simulated phone running; on the push before, the same
+  ending took six minutes.
+- **Checked:** `npm ci` from the new lock file, the type check, the web app's build (72 files kept for offline, as
+  before), `server/test/web.test.ts` (10) and the browser specs `offline`, `signin` and `status` (11) here; the
+  whole suite and both phone apps' builds in the pull request's checks.
+- **Left:** two tools stay at the release they are on, because what uses them doesn't take a newer one yet. Vite
+  8.4 is left for a change of its own: it brings a much newer builder.
+
 ## 2 January 2027: Every way in says who it is for, and keeps its own count
 
 On Colly's go ("You can continue working through that list"), the last batch of the audit's small findings: the
