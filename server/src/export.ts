@@ -17,9 +17,10 @@ import { forEachRow, ident, tableLayout, tablesInOrder, useCanonicalOutput } fro
  * Left out on purpose: sign-in sessions and the phones a freelancer's link
  * remembers, with any code waiting for one and the day's count of codes (ADR 0114), which are secrets, and the server's
  * own bookkeeping (schema versions, which copy of the data this is, a quote's
- * email while it's being sent, ADR 0171; how sending to phones is going, ADR 0363).
+ * email while it's being sent, ADR 0171; how sending to phones is going, ADR 0363; which of Claude's work a server has
+ * in hand at this moment, ADR 0386).
  */
-const NOT_EXPORTED = new Set(['sessions', 'ended_sessions', 'status_alerts', 'push_health', 'link_devices', 'link_codes', 'link_lost', 'link_code_events', 'crew_sessions', 'crew_sign_in_codes', 'server_meta', 'quote_email_sends', 'damage_email_sends', ...MODULES.map((m) => m.versionTable)])
+const NOT_EXPORTED = new Set(['sessions', 'ended_sessions', 'status_alerts', 'push_health', 'link_devices', 'link_codes', 'link_lost', 'link_code_events', 'crew_sessions', 'crew_sign_in_codes', 'server_meta', 'quote_email_sends', 'damage_email_sends', 'assistant_work', ...MODULES.map((m) => m.versionTable)])
 
 /**
  * The secret in each freelancer's private link, wherever it turns up: in

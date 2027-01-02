@@ -7,6 +7,7 @@
  */
 import { callTimeOn, type Timed } from './call-times.ts'
 import { dayLabel, daysBetween, eachDay } from './crew-days.ts'
+import { irishMoment } from './day-card.ts'
 import { HOLDING } from './crew.ts'
 import type { CrewView } from './sync/crew-view.ts'
 
@@ -90,6 +91,18 @@ export interface Shift {
 
 const minutes = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5))
 
+const dayAfter = (d: string) => new Date(Date.parse(`${d}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10)
+
+/**
+ * The minutes between a day's finish and the call on the day after, as they really pass (audit of 1 January 2027).
+ * By the clock alone it was an hour out twice a year: the night the clocks go forward is an hour shorter than the
+ * clock says, and the night they go back an hour longer. A finish the next morning is on the call's own day.
+ */
+function restMinutes(day: string, finishTime: string, callTime: string, late: boolean): number {
+  const next = dayAfter(day)
+  return Math.round((irishMoment(next, callTime) - irishMoment(late ? next : day, finishTime)) / 60_000)
+}
+
 /**
  * Whether a finish time is the morning after: at or before the call time
  * (call 14:00, finish 02:00), or, with no call time, before six.
@@ -147,7 +160,7 @@ export function shortRest(booked: ReadonlyMap<string, readonly Shift[]> | undefi
       for (const b of on(next)) {
         if (!b.callTime) continue
         // From the finish to the call: a finish the next morning is on the call's own day.
-        const gap = minutes(b.callTime) + (late ? 0 : 24 * 60) - minutes(a.finishTime)
+        const gap = restMinutes(d, a.finishTime, b.callTime, late)
         if (gap >= least * 60 || (worst && gap >= worst.minutes)) continue
         worst = { minutes: Math.max(0, gap), finish: { day: late ? next : d, time: a.finishTime, project: a.project, nextMorning: late }, call: { day: next, time: b.callTime, project: b.project } }
       }
@@ -188,9 +201,11 @@ export function ownShortRest(call: Timed & { finishTime?: string | null | undefi
   }
   if (!call.callTime || !call.finishTime || call.start === call.end) return ''
   const late = finishesNextMorning({ callTime: call.callTime, finishTime: call.finishTime })
-  const gap = minutes(call.callTime) + (late ? 0 : 24 * 60) - minutes(call.finishTime)
+  // The shortest of its nights: they're all the same but for one the clocks change on, which is said.
+  const byClock = minutes(call.callTime) + (late ? 0 : 24 * 60) - minutes(call.finishTime)
+  const gap = Math.min(...eachDay(call.start, call.end).slice(0, -1).map((d) => restMinutes(d, call.finishTime!, call.callTime!, late)))
   if (gap >= least * 60) return ''
-  return `Each day ends about ${call.finishTime}${late ? ' the next morning' : ''} and the next call is ${call.callTime}: ${hoursWords(Math.max(0, gap))} between, under the ${least} hours' rest a day should leave.`
+  return `Each day ends about ${call.finishTime}${late ? ' the next morning' : ''} and the next call is ${call.callTime}: ${hoursWords(Math.max(0, gap))} between${gap < byClock ? ' on the night the clocks go forward' : gap > byClock ? ' on the night the clocks go back' : ''}, under the ${least} hours' rest a day should leave.`
 }
 
 /** Under the Finish box on a call's forms: what it's for, and that it isn't sent. */
@@ -226,7 +241,7 @@ export function shortRests(shifts: ReadonlyMap<string, readonly Shift[]> | undef
       const late = finishesNextMorning(a)
       for (const b of shifts!.get(next) ?? []) {
         if (!b.callTime) continue
-        const gap = minutes(b.callTime) + (late ? 0 : 24 * 60) - minutes(a.finishTime)
+        const gap = restMinutes(d, a.finishTime, b.callTime, late)
         if (gap >= least * 60 || (worst && gap >= worst.minutes)) continue
         worst = { minutes: Math.max(0, gap), finish: { day: late ? next : d, time: a.finishTime, project: a.project, nextMorning: late }, call: { day: next, time: b.callTime, project: b.project } }
       }

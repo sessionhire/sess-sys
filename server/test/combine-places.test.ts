@@ -1,4 +1,4 @@
-import { newId, QUOTE_SETTINGS_ID, siteTimeId, TODO_SETTING_ID, type CommandInput, type CommandName, type Debrief, type EntityName, type LoadOut, type MutationResult, type Person, type QuoteSettings, type Setting, type SiteTime, type Task } from '@sh/shared'
+import { newId, QUOTE_SETTINGS_ID, siteTimeId, stockId, TODO_SETTING_ID, type CommandInput, type CommandName, type Consumable, type Debrief, type EntityName, type LoadOut, type Model, type MutationResult, type Person, type QuoteSettings, type Setting, type SiteTime, type Task } from '@sh/shared'
 import type { FastifyInstance } from 'fastify'
 import { afterEach, describe, expect, it } from 'vitest'
 import { buildApp } from '../src/app.ts'
@@ -6,8 +6,9 @@ import { linkHash } from '../src/crew/link-check.ts'
 import { PERSON_LEFT, PERSON_MOVED } from '../src/crew/merge.ts'
 import { pgliteDb, type Db } from '../src/db.ts'
 import { JOB_LEFT, JOB_MOVED } from '../src/projects/merge.ts'
+import { PRODUCT_LEFT, PRODUCT_MOVED } from '../src/stock/merge.ts'
 import { ident, tablesInOrder } from '../src/tables.ts'
-import { AT, callRow, DAY, everythingOf, jobRow, LATER, model, NAMES_A_PERSON, NEXT, put, saying } from './places.ts'
+import { AT, callRow, DAY, everythingOf, jobRow, LATER, model, NAMES_A_PERSON, NEXT, put, saying, type Kept, type Values } from './places.ts'
 
 /**
  * Combining two people, or two jobs, leaves nothing behind (ADR 0305). Every column in the database that says a person or a
@@ -238,3 +239,128 @@ describe('making two jobs one', () => {
     expect(await latest(db, 'quoteEmail', 'mail1')).toBeUndefined()
   })
 })
+
+/**
+ * Combining two products (ADR 0231) had a list kept by hand of where a product's id is, and two places were missing from
+ * it (audit of 1 January 2027). The same two checks as for people and jobs: every column that says a product has a way,
+ * and after a combine nothing names the one that went but its own line, which says what it is now, and the history.
+ */
+describe('combining two products', () => {
+  const line = (modelId: string) => ({ id: 'l1', kind: 'kit', what: 'Gaffa tape', ref: null, group: 'Audio', qty: 1, days: 1, unitCents: 500, vat: '23', modelId })
+  const product = (id: string, name: string, more: Values = {}): Values => ({ id, name, department: 'audio', tracking: 'bulk', ...more })
+  const rack = (id: string, name: string): Values => ({ id, name, department: 'audio', tracking: 'serialised', is_case: true, is_rack: true })
+
+  /** A counted product with a row in every place that names one, beside the tape it was typed in twice as. */
+  const counted = (gone: string): Kept[] => [
+    ['projects', jobRow('gala', 'Gala')],
+    ['places', { id: 'bay', name: 'Bay 4' }],
+    ['models', product('tape', 'Gaffer tape')],
+    ['models', product('stand', 'Mic stand', { accessories: JSON.stringify([{ modelId: gone, qty: 1 }]), not_same: JSON.stringify([gone]) }), 'model'],
+    ['models', rack('rack', 'Wedge rack')],
+    ['models', product(gone, 'Gaffa tape', { not_same: '["stand"]' })],
+    ['stock', { id: stockId(gone, { placeId: 'bay', caseId: null }), model_id: gone, place_id: 'bay', qty: 2 }, 'stock'],
+    ['kit_lines', { id: 'kit', project_id: 'gala', model_id: gone, qty: 2 }, 'kitLine'],
+    ['movements', { id: 'out', project_id: 'gala', direction: 'out', model_id: gone, qty: 2, at: AT }, 'movement'],
+    ['consumables', { model_id: gone, reorder_at: 6, set_at: AT }, 'consumable', gone],
+    ['consumable_uses', { id: 'used', project_id: 'gala', model_id: gone, qty: 1 }, 'consumableUse'],
+    ['faults', { id: 'fault', kind: 'missing', model_id: gone, qty: 1, at: AT }, 'fault'],
+    ['label_runs', { id: 'run', model_id: gone, prefix: '0123', first_number: 1, count: 2 }, 'labelRun'],
+    ['rack_slots', { id: 'in-rack', rack_id: 'rack', model_id: gone, side: 'front', qty: 1 }, 'rackSlot'],
+    ['kit_names', { id: 'name', text: 'gaffa', model_id: gone }, 'kitName'],
+    ['product_prices', { model_id: gone, day_cents: 500 }, 'productPrice', gone],
+    ['model_photos', { id: 'photo', model_id: gone, photo_key: 'k', photo_type: 'jpeg', photo_bytes: 1 }],
+    ['rms_accessories_dropped', { model_id: gone, accessory_id: 'stand' }],
+    ['rms_accessories_dropped', { model_id: 'stand', accessory_id: gone }],
+    ['packages', { id: 'pack', name: 'Stage kit', department: 'audio', day_cents: 1000, items: JSON.stringify([{ modelId: gone, qty: 2 }]) }, 'package'],
+    ['quotes', { id: 'quote', project_id: 'gala', version: 1, status: 'draft', lines: JSON.stringify([line(gone)]) }, 'quote'],
+    ['counts', { id: 'count', place_id: 'bay', started_at: AT, finished_at: AT, summary: '{}', products: JSON.stringify([{ modelId: gone, recorded: 2, counted: 2, away: 0 }]) }, 'count'],
+    ['load_outs', { id: 'gala.loadout', project_id: 'gala', pieces: 4, short: JSON.stringify([{ modelId: gone, qty: 1 }, { modelId: 'tape', qty: 2 }]) }, 'loadOut'],
+    ['subhire_orders', { id: 'order', project_id: 'gala', supplier: 'PSI', number: 1, lines: JSON.stringify([{ modelId: gone, qty: 1, cents: null }]) }, 'subhireOrder'],
+    ['mail_threads', { id: 'thread', kind: 'enquiry', last_at: AT, project_id: 'gala', drafted_lines: JSON.stringify([line(gone)]) }],
+  ]
+  /** And a rack with numbered items and a layout, which a counted product can't take. */
+  const numbered = (gone: string): Kept[] => [
+    ['models', rack('amps', 'Amp rack')],
+    ['models', rack(gone, 'Amprack')],
+    ['assets', { id: 'a1', model_id: gone, status: 'active' }, 'asset'],
+    ['rack_slots', { id: 'its-own', rack_id: gone, model_id: 'stand', side: 'front', qty: 1 }, 'rackSlot'],
+  ]
+
+  /** What else in the stock list names it: the rest of the products, apart from its own line. */
+  const otherProducts = async (db: Db, gone: string) =>
+    (await db.query<{ id: string }>(`SELECT id FROM models r WHERE id <> $1 AND strpos(row_to_json(r)::text, $1) > 0 ORDER BY id`, [gone])).rows.map((r) => r.id)
+
+  it('has a way for every column in the database that says a product', async () => {
+    const { db } = await server()
+    const places = await saying(db, 'models', '(^|_)model_id$|^rack_id$')
+    expect(places.filter((p) => !PRODUCT_MOVED.includes(p) && !(p in PRODUCT_LEFT)), 'Say how these move in server/src/stock/merge.ts').toEqual([])
+    expect([...PRODUCT_MOVED, ...Object.keys(PRODUCT_LEFT)].filter((p) => !places.includes(p))).toEqual([])
+    expect(new Set(PRODUCT_MOVED).size).toBe(PRODUCT_MOVED.length)
+  })
+
+  it('moves everything the one that goes had, and leaves nothing naming it but its own line', async () => {
+    const { app, db } = await server()
+    const gone = 'gone-7a3f'
+    const item = 'gone-51c2'
+    await put(db, gone, counted(gone))
+    await put(db, item, numbered(item))
+    const [ofOne, ofOther] = [await naming(db, PRODUCT_MOVED, gone), await naming(db, PRODUCT_MOVED, item)]
+    expect(PRODUCT_MOVED.filter((p) => !ofOne[p] && !ofOther[p]), 'Give each of these a row above').toEqual([])
+
+    await send(app, 'model.merge', { id: 'tape', from: [gone] })
+    await send(app, 'model.merge', { id: 'amps', from: [item] })
+
+    for (const id of [gone, item]) {
+      expect(await tablesWith(db, id)).toEqual(['changes', 'models', 'mutations'])
+      expect(await otherProducts(db, id)).toEqual([])
+      // Devices keep its own line, which says what it is now, and nothing else that names it.
+      expect(await copiesWith(db, id)).toEqual([`model:${id}`])
+      expect(await latest<Model>(db, 'model', id)).toMatchObject({ mistake: true, mergedInto: id === gone ? 'tape' : 'amps' })
+    }
+
+    // Used up on jobs, with its level, is the kept one's now (it had no setting of its own), and devices are told both ways.
+    expect((await db.query('SELECT model_id, reorder_at FROM consumables')).rows).toEqual([{ model_id: 'tape', reorder_at: 6 }])
+    expect(await latest<Consumable>(db, 'consumable', 'tape')).toMatchObject({ id: 'tape', reorderAt: 6 })
+    expect(await latest<Consumable>(db, 'consumable', gone)).toBeUndefined()
+    // The van's check names the kept one, once, with what was short of both added up.
+    expect(await latest<LoadOut>(db, 'loadOut', 'gala.loadout')).toMatchObject({ short: [{ modelId: 'tape', qty: 3 }] })
+    // What the office said isn't an accessory is said of the kept one, on either side.
+    expect((await db.query('SELECT model_id, accessory_id FROM rms_accessories_dropped ORDER BY 1, 2')).rows).toEqual([
+      { model_id: 'stand', accessory_id: 'tape' },
+      { model_id: 'tape', accessory_id: 'stand' },
+    ])
+    // The stand's accessory and what it isn't the same as are the kept one.
+    expect(await latest<Model>(db, 'model', 'stand')).toMatchObject({ accessories: [{ modelId: 'tape', qty: 1 }], notSame: ['tape'] })
+    // Claude's draft still reads as the quote does.
+    const { rows: drafted } = await db.query<{ same: boolean }>(`SELECT t.drafted_lines = q.lines AS same FROM mail_threads t JOIN quotes q ON q.project_id = t.project_id`)
+    expect(drafted).toEqual([{ same: true }])
+    // Its items and its layout are the kept rack's.
+    expect((await db.query('SELECT model_id FROM assets')).rows).toEqual([{ model_id: 'amps' }])
+    expect((await db.query(`SELECT rack_id FROM rack_slots WHERE id = 'its-own'`)).rows).toEqual([{ rack_id: 'amps' }])
+  })
+
+  it('keeps its own setting for what is used up, and says why a product others were combined into can’t be removed', async () => {
+    const { app, db } = await server()
+    const gone = 'gone-2d9e'
+    await put(db, gone, [
+      ['models', product('tape', 'Gaffer tape')],
+      ['models', product(gone, 'Gaffa tape')],
+      ['consumables', { model_id: 'tape', reorder_at: 10, set_at: AT }],
+      ['consumables', { model_id: gone, reorder_at: 6, set_at: AT }, 'consumable', gone],
+    ])
+    await send(app, 'model.merge', { id: 'tape', from: [gone] })
+    expect((await db.query('SELECT model_id, reorder_at FROM consumables')).rows).toEqual([{ model_id: 'tape', reorder_at: 10 }])
+    expect(await latest<Consumable>(db, 'consumable', gone)).toBeUndefined()
+
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/sync/push',
+      payload: { clientId: 'office-laptop', mutations: [{ id: newId(), name: 'model.remove', args: { id: 'tape' }, createdAt: new Date().toISOString() }] },
+    })
+    expect(res.json().results[0]).toMatchObject({
+      status: 'rejected',
+      reason: { code: 'conflict', message: "Gaffer tape has had another product combined into it, and that one's codes and records now open this one, so it can't be removed. Mark it as added by mistake instead." },
+    })
+  })
+})
+

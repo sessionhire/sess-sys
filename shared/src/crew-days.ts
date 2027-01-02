@@ -5,11 +5,20 @@
 import { MONTH_WORDS as MONTHS, WEEKDAY_WORDS as WEEKDAYS } from './dates.ts'
 import { euroWords } from './money.ts'
 
-/** Every day from start to end, inclusive. */
-export function eachDay(start: string, end: string): string[] {
+/** The most days listed where nothing says otherwise: past it, an end day is more likely a typing slip. */
+const MOST_DAYS = 400
+/**
+ * The most days a job's kit is listed as out for, from today on (audit of 1 January 2027). One part of a job is a year
+ * at most, but a job with parts far apart, or two year-long ones, is longer than 400 days, and its kit read as free
+ * from the 401st though the job still had it. Three years is past any job there has been, and still stops a year typed wrong.
+ */
+export const MOST_HOLD_DAYS = 1_100
+
+/** Every day from start to end, inclusive, up to `most` of them. */
+export function eachDay(start: string, end: string, most = MOST_DAYS): string[] {
   const out: string[] = []
   const d = new Date(`${start}T00:00:00Z`)
-  for (let i = 0; i < 400; i++) {
+  for (let i = 0; i < most; i++) {
     const s = d.toISOString().slice(0, 10)
     if (s > end) break
     out.push(s)

@@ -3,6 +3,44 @@
 Newest first. Each entry says what changed, what was checked, and what is
 waiting on someone.
 
+## 2 January 2027: The server's own work is done once, tried again when only held up, and asleep while nothing waits
+
+On Colly's go ("You can continue working through that list"), the fifth batch of the audit's small findings:
+reliability, the server's half ([ADR 0386](adr/0386-done-once-tried-again-and-asleep-while-nothing-waits.md)).
+1.439.15. What a phone or a second tab says and keeps follows in its own change.
+
+- **Day cards** (`server/src/push/day-cards.ts`, `shared/src/day-card.ts`): a job back to Quoted with the booking
+  standing takes the card down as "Not confirmed yet" (`DayCardOff` gains `hold`), and a card that is off is looked at
+  again until its day is over: booked again with the call ahead and nobody arrived, it goes back up as "Back on: call
+  07:30 · job" (`backOn`, `dayCardBackWords`), the live card shown again. A partial index finds the off cards.
+- **One server at a time** (`server/src/assistant/work.ts`, table `assistant_work`): a conversation is taken for ten
+  minutes before it is read, and the morning list for its day before it is made. The job made for an enquiry is
+  written on the claim, so a later try carries on with it and makes no second job or quote.
+- **Backups** (`server/src/backup/service.ts`, `server/src/index.ts`): the wait for a backup under way is 18 seconds
+  and the server answers for 8 at most first, inside the host's 30. A run an older server left marked as going is
+  marked stopped two minutes after a newer one starts and made up at two and a half. Each night has its own retries.
+- **Held up, not refused** (`server/src/kernel.ts` `isHeldUp`, `server/src/commands.ts`, the push route): a lock not
+  given in time, a statement out of time, a deadlock or a clash of two changes answers "busy", and the device sends
+  the change again; three times for one change.
+- **Three timers** (`server/src/finance/quote-watch.ts`, `server/src/applications/emails.ts`,
+  `server/src/whatsapp/sender.ts`): the quote watcher has one timer for the next email due a look and is woken when
+  a quote is sent; the two senders keep a one-minute timer only while something is queued.
+- **Combining products** (`server/src/stock/merge.ts`): the consumable setting, a load-out's short list, what isn't an
+  accessory, Claude's drafted lines and other products' "not the same as" follow the kept product. `PRODUCT_MOVED`
+  and `PRODUCT_LEFT` list every column that says a product, and `server/test/combine-places.test.ts` searches every
+  table and device copy for the old one after a combine. Remove product says why when another was combined into it.
+- **Sums at the edges**: a kit hold's days are listed for 1,100 days from today (`MOST_HOLD_DAYS`), and the rest
+  between two days is worked from the two real moments (`restMinutes` in `shared/src/rest.ts`).
+- **Words**: "This call already exists."; "Ended, not billed" says it lists jobs put in since 1 January with no quote too.
+
+**Checked:** the server and the web app typecheck; all 1,708 shared tests pass; the server files for these parts
+pass here (293 tests over 18 files, with new ones for each fix, the timers' run on a stood-in clock); the new
+shortage test fails with the old 400-day stop. The full suite ran in the pull request's checks.
+
+**Left, and why:** which jobs are followed for billing stays as Colly decided on 23 December (ADR 0306), with the
+audit's ask of one look at this winter's shows quoted before New Year. The line under Margin by job was already put
+right in 1.439.5.
+
 ## 2 January 2027: A link page says what the app says, and a tap lands on the link that was pressed
 
 On Colly's go ("You can continue working through that list"), the fourth batch of the audit's small findings: the

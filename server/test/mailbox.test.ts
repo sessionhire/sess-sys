@@ -1,6 +1,6 @@
 import { irishToday, newId, workingDayAfter, type ClaudeLog, type ClaudeMade, type CommandInput, type CommandName, type EnquiryReading, type MailboxStatus, type MailReading, type MailThread, type Mutation, type QuoteAdvice } from '@sh/shared'
 import type { FastifyInstance } from 'fastify'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { buildApp } from '../src/app.ts'
 import { NoAnswer, unreachable, type Ask, type Asked } from '../src/assistant/claude.ts'
 import { bodyOf, Gmail, withoutQuoted } from '../src/assistant/gmail.ts'
@@ -126,16 +126,23 @@ async function setup(answer: (a: Asked) => Partial<MailReading>) {
     return { json: { kind: 'other', jobId: '', enquiry: empty, advice: noAdvice, ...answer(a) }, model: 'claude-opus-5-5', inputTokens: 8_000, outputTokens: 1_500 }
   }
   const db = await pgliteDb()
-  const app = await buildApp({
+  const options = {
     db,
     claude: { apiKey: 'test', model: 'claude-opus-5-5', limitCents: 5_000, ask },
     calendar: { clientId: 'client', clientSecret: SECRET, fetch: google.fetch, gapMs: 0, settleMs: 3_600_000, pollMs: 0 },
     gmail: new Gmail(google.fetch, 'https://gmail.test'),
-  })
+  }
+  const app = await buildApp(options)
   cleanup.push(async () => {
     await app.close()
     await db.close()
   })
+  /** Another server on the same database, as the one coming is to the one going during a deploy. */
+  const second = async () => {
+    const other = await buildApp(options)
+    cleanup.push(() => other.close())
+    return other
+  }
   await ok(app, m('assistant.use', { on: true }), m('model.create', { id: 'y10p', name: 'd&b Y10P', department: 'audio', category: '', tracking: 'bulk', isCase: false, valueCents: null, notes: '' } as never), m('price.product', { modelId: 'y10p', dayCents: 4_000 } as never))
   const mailbox = app.assistantMailbox
   const connect = async () => {
@@ -143,7 +150,7 @@ async function setup(answer: (a: Asked) => Partial<MailReading>) {
     await mailbox.look()
   }
   const mail = (x: Omit<FakeMail, 'at'>) => mails.push({ ...x, at: Date.now() + mails.length * 1000 })
-  return { app, db, asked, mailbox, connect, mail, mails, google }
+  return { app, db, asked, mailbox, connect, mail, mails, google, second }
 }
 
 const threads = async (app: FastifyInstance, projectId?: string) =>
@@ -395,6 +402,68 @@ describe('Claude reading the operations mailbox (ADR 0098)', () => {
     await ok(s.app, m('assistant.use', { on: true }))
     const { rows: still } = await s.db.query<{ read_after: Date }>('SELECT read_after FROM assistant_mailbox')
     expect(still[0]!.read_after).toEqual(before[0]!.read_after)
+  })
+})
+
+describe('two servers side by side, as during a deploy (audit, 1 January 2027)', () => {
+  it('read one new enquiry once: one job, one draft, and Claude asked once', async () => {
+    // Proves: the server going and the one coming no longer each ask Claude about the same email and make their own job
+    // and quote from it. A thread is one server's while it's read, written down where the other sees it.
+    const s = await setup(() => ({ kind: 'enquiry', enquiry: launch }))
+    await s.connect()
+    const coming = await s.second()
+    s.mail({ id: 'm1', threadId: 't1', from: 'Aoife Byrne <aoife@nissan.ie>', subject: 'Launch in March', text: 'Could you quote for 8 Y10Ps on 4 and 5 March?' })
+    s.mail({ id: 'm2', threadId: 't2', from: 'Dara Quinn <dara@rte.ie>', subject: 'Studio day', text: 'Could you quote for 8 Y10Ps for a studio day?' })
+    await Promise.all([s.mailbox.look(), coming.assistantMailbox.look()])
+    expect(s.asked).toHaveLength(2)
+    expect((await s.db.query('SELECT 1 FROM projects')).rows).toHaveLength(2)
+    expect((await s.db.query('SELECT 1 FROM quotes')).rows).toHaveLength(2)
+    expect((await s.db.query('SELECT thread_id FROM mail_reads ORDER BY thread_id')).rows).toEqual([{ thread_id: 't1' }, { thread_id: 't2' }])
+    // Nothing is left held once it's read.
+    expect((await s.db.query('SELECT 1 FROM assistant_work')).rows).toHaveLength(0)
+
+    // One the other server has in hand is left to it, and read by whoever looks once its time is up.
+    s.mail({ id: 'm3', threadId: 't3', from: 'Niamh Daly <niamh@aviva.ie>', subject: 'Awards night', text: 'Could you quote for 8 Y10Ps for our awards?' })
+    await s.db.query(`INSERT INTO assistant_work (id, holder, until) VALUES ('mail:t3', 'the-server-going', now() + interval '5 minutes')`)
+    await s.mailbox.look()
+    expect(s.asked).toHaveLength(2)
+    await s.db.query(`UPDATE assistant_work SET until = now() - interval '1 second' WHERE id = 'mail:t3'`)
+    await s.mailbox.look()
+    expect(s.asked).toHaveLength(3)
+    expect((await s.db.query('SELECT 1 FROM projects')).rows).toHaveLength(3)
+  })
+
+  it('carry on with the job a try made before it was stopped, where each try used to make another', async () => {
+    // Proves: a server stopped between making an enquiry's job and its quote, or a quote the app turned down, no longer
+    // leaves a job behind for the next try to make again: up to three jobs for one email. The next try finds the job the
+    // thread already has and gives it what it lacks.
+    const s = await setup(() => ({ kind: 'enquiry', enquiry: launch }))
+    const real = (s.mailbox as any).claude.bind(s.mailbox) as (name: string, args: unknown) => Promise<void>
+    let stop = true
+    vi.spyOn(s.mailbox as any, 'claude').mockImplementation(async (...a: unknown[]) => {
+      if (a[0] === 'quote.save' && stop) throw new Error('The server stopped here.')
+      return real(a[0] as string, a[1])
+    })
+    s.mail({ id: 'm1', threadId: 't1', from: 'Aoife Byrne <aoife@nissan.ie>', subject: 'Launch in March', text: 'Could you quote for 8 Y10Ps on 4 and 5 March?' })
+    await s.connect()
+    expect((await s.db.query('SELECT 1 FROM projects')).rows).toHaveLength(1)
+    expect((await s.db.query('SELECT 1 FROM quotes')).rows).toHaveLength(0)
+    const { rows: held } = await s.db.query<{ made: string }>(`SELECT made FROM assistant_work WHERE id = 'mail:t1'`)
+    expect(held).toEqual([{ made: expect.any(String) }])
+
+    // The next look, by the server coming: the same job, now with its quote, and the thread is its.
+    stop = false
+    const coming = await s.second()
+    await coming.assistantMailbox.look()
+    const { rows: jobs } = await s.db.query<{ id: string }>('SELECT id FROM projects')
+    expect(jobs).toEqual([{ id: held[0]!.made }])
+    expect((await s.db.query('SELECT 1 FROM phases')).rows).toHaveLength(1)
+    const { rows: quotes } = await s.db.query<{ project_id: string; status: string }>('SELECT project_id, status FROM quotes')
+    expect(quotes).toEqual([{ project_id: held[0]!.made, status: 'draft' }])
+    expect(await threads(s.app)).toMatchObject([{ id: 't1', kind: 'enquiry', projectId: held[0]!.made, drafting: true }])
+    const { rows: made } = await s.db.query<{ name: string }>(`SELECT name FROM mutations WHERE client_id = 'claude' AND name IN ('project.create', 'phase.add', 'quote.save') AND status = 'applied' ORDER BY received_at`)
+    expect(made.map((x) => x.name)).toEqual(['project.create', 'phase.add', 'quote.save'])
+    expect((await s.db.query('SELECT 1 FROM assistant_work')).rows).toHaveLength(0)
   })
 })
 

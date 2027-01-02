@@ -10,7 +10,8 @@ import { getFault } from './faults.ts'
 import { adjust, moveAccessories } from './handlers.ts'
 import { getKitLine } from './kit.ts'
 import { getMovement } from './moves.ts'
-import { getConsumableUse } from '../consumables/store.ts'
+import { getConsumable, getConsumableUse } from '../consumables/store.ts'
+import { getLoadOut } from '../load-outs/store.ts'
 import { getSlot } from './racks.ts'
 import { getAsset, getLabelRun, getModel, keptProduct, productTaken } from './store.ts'
 import { moveOrderLines } from '../subhire/store.ts'
@@ -37,6 +38,26 @@ const MOVED: readonly { table: string; column: string; entity: EntityName; read:
   { table: 'rack_slots', column: 'model_id', entity: 'rackSlot', read: getSlot },
   { table: 'rack_slots', column: 'rack_id', entity: 'rackSlot', read: getSlot },
 ]
+
+/**
+ * Every column in the database that says a product, and that combining moves to the one kept: the list above and the
+ * ones with a way of their own below. A test asks the database for them all (combine-places.test.ts), so a table made
+ * later can't be forgotten (audit of 1 January 2027); what's kept inside a record's JSON has no such list, and the same
+ * test searches every table for the old product after a combine.
+ */
+export const PRODUCT_MOVED: readonly string[] = [
+  ...MOVED.map((m) => `${m.table}.${m.column}`),
+  'consumables.model_id',
+  'kit_names.model_id',
+  'model_photos.model_id',
+  'product_prices.model_id',
+  'rms_accessories_dropped.model_id',
+  'stock.model_id',
+]
+/** And the ones that stay, each with why. */
+export const PRODUCT_LEFT: Record<string, string> = {
+  'models.merged_into': 'Which product the one going is now: what every old code and record of it is read by.',
+}
 
 /** The fields of a command that name a product, which a phone offline since a combining still sends the old product's id in. */
 const NAMES_A_PRODUCT = new Set(['modelId', 'rackId', 'panel'])
@@ -172,6 +193,10 @@ export const mergeProductHandlers = {
     await moveQuotes(ctx, into.id, ids)
     await moveCabling(ctx, into.id, ids)
     await moveCounts(ctx, into.id, ids)
+    await moveConsumable(ctx, into, ids)
+    await moveLoadOuts(ctx, into.id, ids)
+    await moveDrafted(ctx, into.id, ids)
+    await moveDropped(ctx, into.id, ids)
     // Orders to suppliers (ADR 0254).
     await moveOrderLines(ctx, into.id, ids)
     await movePhoto(ctx, into.id, ids)
@@ -229,6 +254,15 @@ export const mergeProductHandlers = {
        WHERE id = $1`,
       [into.id, ids]
     )
+    // And where another product said it isn't the same as one of them, it says so of the kept one.
+    const { rows: said } = await tx.query<{ id: string; not_same: string[] }>(
+      `SELECT id, not_same FROM models WHERE id <> $1 AND NOT id = ANY($2::text[]) AND EXISTS (SELECT 1 FROM jsonb_array_elements_text(not_same) x WHERE x = ANY($2::text[])) ORDER BY id`,
+      [into.id, ids]
+    )
+    for (const m of said) {
+      await tx.query('UPDATE models SET not_same = $2 WHERE id = $1', [m.id, JSON.stringify([...new Set(m.not_same.map((x) => (ids.includes(x) ? into.id : x)))])])
+      await emit(ctx, 'model', m.id, await getModel(tx, m.id))
+    }
     for (const id of ids) await emit(ctx, 'model', id, await getModel(tx, id))
     await emit(ctx, 'model', into.id, await getModel(tx, into.id))
   },
@@ -362,6 +396,83 @@ async function moveCounts(ctx: Ctx, intoId: string, ids: readonly string[]) {
     await tx.query('UPDATE counts SET products = $2 WHERE id = $1', [c.id, JSON.stringify(products)])
     await emit(ctx, 'count', c.id, await getCount(tx, c.id))
   }
+}
+
+/**
+ * Used up on jobs (ADR 0285): the kept one's own setting stands. With none, and counted as a consumable has to be, it
+ * takes the first of the others' that has one, with its level to order more at. The others' go, as they're out of every
+ * list now. Before, the setting stayed on the hidden product and the kept one stopped being one (audit of 1 January 2027).
+ */
+async function moveConsumable(ctx: Ctx, into: Model, ids: readonly string[]) {
+  const { tx } = ctx
+  const { rows } = await tx.query<{ model_id: string; reorder_at: number | null; set_at: Date }>(
+    'SELECT model_id, reorder_at, set_at FROM consumables WHERE model_id = ANY($1::text[]) ORDER BY array_position($1::text[], model_id)',
+    [ids]
+  )
+  if (!rows.length) return
+  if (into.tracking === 'bulk' && !(await getConsumable(tx, into.id))) {
+    await tx.query('INSERT INTO consumables (model_id, reorder_at, set_at) VALUES ($1, $2, $3)', [into.id, rows[0]!.reorder_at, rows[0]!.set_at])
+    await emit(ctx, 'consumable', into.id, await getConsumable(tx, into.id))
+  }
+  await tx.query('DELETE FROM consumables WHERE model_id = ANY($1::text[])', [ids])
+  for (const r of [...rows].sort((x, y) => x.model_id.localeCompare(y.model_id))) await emitRemoved(ctx, 'consumable', r.model_id)
+}
+
+/** A van's load-out check (ADR 0302) says what was short, by product: theirs is the kept one's, one with both as one, added up. */
+async function moveLoadOuts(ctx: Ctx, intoId: string, ids: readonly string[]) {
+  const { tx } = ctx
+  const { rows } = await tx.query<{ id: string; short: { modelId: string; qty: number }[] }>(
+    `SELECT id, short FROM load_outs WHERE EXISTS (SELECT 1 FROM jsonb_array_elements(short) s WHERE s->>'modelId' = ANY($1::text[])) ORDER BY id`,
+    [ids]
+  )
+  for (const l of rows) {
+    const short: { modelId: string; qty: number }[] = []
+    for (const s of l.short) {
+      const modelId = ids.includes(s.modelId) ? intoId : s.modelId
+      const same = short.find((x) => x.modelId === modelId)
+      if (same) same.qty += s.qty
+      else short.push({ ...s, modelId })
+    }
+    await tx.query('UPDATE load_outs SET short = $2 WHERE id = $1', [l.id, JSON.stringify(short)])
+    await emit(ctx, 'loadOut', l.id, await getLoadOut(tx, l.id))
+  }
+}
+
+/**
+ * The lines Claude drafted from an enquiry (ADR 0098) are kept beside its conversation, to tell whether the quote is
+ * still as drafted: changed as the quote's own lines are (moveQuotes), so it still is. The server's own; no device has them.
+ */
+async function moveDrafted(ctx: Ctx, intoId: string, ids: readonly string[]) {
+  const { rows } = await ctx.tx.query<{ id: string; drafted_lines: QuoteLine[] }>(
+    `SELECT id, drafted_lines FROM mail_threads
+      WHERE jsonb_typeof(drafted_lines) = 'array'
+        AND EXISTS (SELECT 1 FROM jsonb_array_elements(drafted_lines) l WHERE l->>'modelId' = ANY($1::text[]) OR l->'screen'->>'panel' = ANY($1::text[]))
+      ORDER BY id`,
+    [ids]
+  )
+  for (const t of rows) {
+    const lines = t.drafted_lines.map((l) => ({
+      ...l,
+      ...(l.modelId && ids.includes(l.modelId) ? { modelId: intoId } : {}),
+      ...(l.screen && ids.includes(l.screen.panel) ? { screen: { ...l.screen, panel: intoId } } : {}),
+    }))
+    await ctx.tx.query('UPDATE mail_threads SET drafted_lines = $2 WHERE id = $1', [t.id, JSON.stringify(lines)])
+  }
+}
+
+/**
+ * An accessory the past quotes in Current RMS suggested and the office said isn't one: said of the kept one now, on
+ * either side, so it isn't suggested again. One that would be a product's own accessory is dropped.
+ */
+async function moveDropped(ctx: Ctx, intoId: string, ids: readonly string[]) {
+  await ctx.tx.query(
+    `INSERT INTO rms_accessories_dropped (model_id, accessory_id, set_by, set_at)
+     SELECT CASE WHEN model_id = ANY($2::text[]) THEN $1 ELSE model_id END, CASE WHEN accessory_id = ANY($2::text[]) THEN $1 ELSE accessory_id END, set_by, set_at
+       FROM rms_accessories_dropped WHERE model_id = ANY($2::text[]) OR accessory_id = ANY($2::text[])
+     ON CONFLICT (model_id, accessory_id) DO NOTHING`,
+    [intoId, ids]
+  )
+  await ctx.tx.query('DELETE FROM rms_accessories_dropped WHERE model_id = ANY($1::text[]) OR accessory_id = ANY($1::text[]) OR model_id = accessory_id', [ids])
 }
 
 /**

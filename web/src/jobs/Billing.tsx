@@ -66,7 +66,10 @@ export function EndedNotBilled({ view, toBill, limit }: { view: View; toBill: To
   return (
     <div className="follow-group">
       <h3 className="group">{listHeading(STANDING_HEADINGS['not-billed'], toBill.due)}</h3>
-      <p className="hint">Jobs quoted from {letterDay(BILLED_FROM)} that are over, with no invoice marked. Open one to mark its quote invoiced, or say here why it has none.</p>
+      <p className="hint">
+        Jobs that are over with no invoice marked: those quoted from {letterDay(BILLED_FROM)}, and those put in since with no quote. Open one to mark its quote invoiced,
+        or say here why it has none.
+      </p>
       <ShowAll items={toBill.rows} limit={limit} what="jobs" name="follow not billed">
         {(shown) => (
           <ul className="plain">

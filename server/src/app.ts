@@ -61,7 +61,7 @@ import { ErasureList } from './erasure/list.ts'
 import { everythingJson, everythingZip, exportRowCount, readEverything, zipName } from './export.ts'
 import { BadCursor, readHistory, recordExport } from './history.ts'
 import { ANOTHER_SITE, appShellPolicy, clientAddress, fromAnotherSite, inlineScripts, pagePolicy, publicOrigin, requestForLog, TOO_MANY } from './http.ts'
-import { CHARACTERS, isCharacterError, isLockBusy } from './kernel.ts'
+import { CHARACTERS, isCharacterError, isHeldUp, isLockBusy } from './kernel.ts'
 import { migrateAll } from './modules.ts'
 import { registerNoticeRoutes } from './notices.ts'
 import { registerAdrLink } from './adr-link.ts'
@@ -692,8 +692,9 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
           onSight ? {} : { writeLockMs: pushLockWaitMs }
         )
         .catch((err: unknown): MutationResult | 'busy' => {
-          // A long change holds the write lock: this one and the rest go again shortly, and what's done is answered now.
-          if (isLockBusy(err)) return 'busy'
+          // A long change holds the write lock, or the database held this one up inside it (commands.ts): this one and
+          // the rest go again shortly, and what's done is answered now.
+          if (isLockBusy(err) || isHeldUp(err)) return 'busy'
           // A character the database can't hold where it can't be cleaned, such as in the change's own id or the
           // device's: nothing of it can be recorded, so it's answered here, as a refusal, and the rest of the push
           // carries on rather than failing with it and stranding the phone. A resend gets the same answer.
@@ -706,7 +707,7 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
         break
       }
       if (result === 'busy') {
-        req.log.info({ answered: results.length, waiting: mutations.length - results.length }, 'Push answered busy: the write lock is held by a long change')
+        req.log.info({ answered: results.length, waiting: mutations.length - results.length }, 'Push answered busy: another change has the database for the moment')
         busy = true
         break
       }
@@ -871,11 +872,17 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   applicantEmails = new ApplicantEmails(db, mailbox, { appUrl: calendar?.appUrl ?? null, log: app.log })
   app.decorate('applicantEmails', applicantEmails)
   registerMailboxRoutes(app, { mailbox, google, secret: calendar?.clientSecret })
-  registerQuoteEmailRoutes(app, { db, mailbox, onChange: () => void poke(), logo: () => readLogo(db.reads, documents), ...(options.mx ? { mx: options.mx } : {}), ...(options.recheckMs !== undefined ? { recheckMs: options.recheckMs } : {}) })
+  // What comes back to each quote's email in its first week (ADR 0172): bounces, delays and the client's replies. It is
+  // woken as a quote is sent and when its next email is due a look, and not at all with none being watched.
+  const quoteWatch = new QuoteWatch(db, mailbox, () => void poke(), app.log)
+  app.decorate('quoteWatch', quoteWatch)
+  const quoteSent = () => {
+    void poke()
+    quoteWatch.kick()
+  }
+  registerQuoteEmailRoutes(app, { db, mailbox, onChange: quoteSent, logo: () => readLogo(db.reads, documents), ...(options.mx ? { mx: options.mx } : {}), ...(options.recheckMs !== undefined ? { recheckMs: options.recheckMs } : {}) })
   // A picture of a quote's LED screens in the venue's plan (ADR 0326).
   registerQuotePictureRoutes(app, { db, files: documents, onChange: changed })
-  // What comes back to each quote's email in its first week (ADR 0172): bounces, delays and the client's replies.
-  app.decorate('quoteWatch', new QuoteWatch(db, mailbox, () => void poke(), app.log))
   // What comes back from WhatsApp (ADR 0125, part 3): receipts, and Yes and No pressed on an offer.
   registerWhatsAppRoutes(app, { whatsapp, answers: new WhatsAppAnswers(db, whatsapp, { onChange: changed, log: app.log }) })
   // The client accepts a quote on its own link (ADR 0121), while the office has it on.
@@ -996,14 +1003,16 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   } else app.setNotFoundHandler((_req, reply) => reply.code(404).send({ error: 'Not found' }))
 
   app.addHook('onClose', async () => {
+    // A backup under way is given a while to finish, or marked stopped so the next server makes it up (audit finding 54).
+    // Its wait starts now, beside the others below and not after them, so its note is written before the host's time is up.
+    const backedUp = backups.close()
     rms.stop()
     await rms.done?.catch(() => {})
     rmsPrices.stop()
     rmsMembers.stop()
     await rmsPrices.done?.catch(() => {})
     await rmsMembers.done?.catch(() => {})
-    // A backup under way is given a while to finish, or marked stopped so the next server makes it up (audit finding 54).
-    await backups.close()
+    await backedUp
     app.dueErasures.stop()
     app.fuelUpdates.stop()
     app.assistantTodo.stop()

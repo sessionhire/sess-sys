@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { GMAIL_READ_SCOPE, GMAIL_SEND_SCOPE, Gmail } from '../src/assistant/gmail.ts'
 import { seal } from '../src/calendar/crypto.ts'
 import { applicantEmail } from '../src/applications/emails.ts'
@@ -178,5 +178,46 @@ describe('emailing people who apply (ADR 0193)', () => {
     const e = applicantEmail('taken', 'Aoife', 'https://app.example/f/abc', { name: 'Session Hire office', phone: '+353 1 234 5678', email: 'office@sessionhire.com' })
     expect(e.subject).toBe("You're on the Session Hire crew list")
     expect(e.text).toContain('ring +353 1 234 5678 or email office@sessionhire.com')
+  })
+
+  it('asks the database again only while an email waits to go (ADR 0008; audit of 1 January 2027)', async () => {
+    const { app, db, colly, gmail, apply, idOf } = await setUp()
+    await colly.send('applications.email', { on: true })
+    await apply('Cian', 'cian@example.com')
+    const kick = vi.spyOn(app.applicantEmails, 'kick')
+    const settle = async () => {
+      await Promise.all(kick.mock.results.map((r) => r.value))
+      await new Promise((r) => setImmediate(r))
+    }
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true })
+    try {
+      // As the server starts, with nothing to send: one look, and no more however long it runs.
+      app.applicantEmails.start()
+      await app.applicantEmails.kick()
+      await settle()
+      await vi.advanceTimersByTimeAsync(60 * 60_000)
+      await settle()
+      expect(kick).toHaveBeenCalledTimes(1)
+
+      // Gmail turns one down: it waits, and is tried again a minute on, by itself.
+      gmail.answer(429, false)
+      await colly.send('application.drop', { id: await idOf('cian@example.com') })
+      await settle()
+      expect((await db.query<{ state: string }>('SELECT state FROM applicant_emails')).rows).toEqual([{ state: 'queued' }])
+      const before = kick.mock.calls.length
+      gmail.answer(200)
+      await vi.advanceTimersByTimeAsync(61_000)
+      await settle()
+      expect(kick.mock.calls.length).toBe(before + 1)
+      expect(gmail.sent).toHaveLength(1)
+      expect((await db.query<{ state: string }>('SELECT state FROM applicant_emails')).rows).toEqual([{ state: 'sent' }])
+      // Gone: nothing waits, so nothing looks again.
+      await vi.advanceTimersByTimeAsync(60 * 60_000)
+      await settle()
+      expect(kick.mock.calls.length).toBe(before + 1)
+    } finally {
+      app.applicantEmails.stop()
+      vi.useRealTimers()
+    }
   })
 })

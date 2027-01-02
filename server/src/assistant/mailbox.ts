@@ -41,6 +41,7 @@ import type { Db, Queryable } from '../db.ts'
 import { NoAnswer, Unreachable } from './claude.ts'
 import { Gmail, GMAIL_SEND_SCOPE, type Mail } from './gmail.ts'
 import { COMPANY, enquiryRules, adviceRules, NOT_INSTRUCTIONS, stockBlock, stockModels, type Assistant, type Names } from './routes.ts'
+import { Work } from './work.ts'
 
 /**
  * Claude reading the operations mailbox (ADR 0098). Every few minutes,
@@ -64,6 +65,11 @@ const MOST_THREADS = 6
 const MOST_OPENED = 40
 /** A thread Claude can't read is tried this many times at the same mail, then set aside until new mail comes on it (ADR 0199). */
 const MOST_TRIES = 3
+/**
+ * A thread being read is this server's for this long (work.ts): past three tries at Claude of a minute and a half each,
+ * and what is made from the answer. A server stopped part way leaves it to the next look after that.
+ */
+const READ_FOR_MS = 10 * 60_000
 /** Claude's log keeps this many days (ADR 0200). */
 export const LOG_DAYS = 90
 /**
@@ -97,6 +103,8 @@ export class Mailbox {
   private doing: ReadLog | undefined
   private looking: Promise<number> | undefined
   private access: { token: string; until: number } | undefined
+  /** Which threads this server has in hand, written down where the other one of a deploy sees it (work.ts). */
+  private readonly work: Work
 
   constructor(
     private readonly db: Db,
@@ -107,7 +115,9 @@ export class Mailbox {
     private readonly log?: FastifyBaseLogger,
     readonly gmail: Gmail = new Gmail(),
     private readonly now: () => Date = () => new Date()
-  ) {}
+  ) {
+    this.work = new Work(db, now)
+  }
 
   get available(): boolean {
     return !!this.google && !!this.secret
@@ -232,12 +242,27 @@ export class Mailbox {
       let asked = 0
       for (const t of threads) {
         if (asked >= MOST_THREADS || (await this.assistant.refusal())) break
+        // One server reads a thread (work.ts): during a deploy the one going and the one coming both look, and before
+        // this each asked Claude about the same new enquiry and made its own job and draft (audit of 1 January 2027).
+        const claim = `mail:${t}`
+        const mine = await this.work.take(claim, READ_FOR_MS)
+        if (!mine) continue
+        // Read by the other one between this look's list and now: there's nothing left of it to read.
+        const listed = fresh.filter((m) => m.threadId === t).map((m) => m.id)
+        const { rows: since } = await this.db.query<{ n: number }>('SELECT count(*)::int AS n FROM mail_seen WHERE id = ANY($1)', [listed])
+        if (since[0]!.n >= listed.length) {
+          await this.work.done(claim)
+          continue
+        }
         const log: ReadLog = { did: [], tally: { cents: 0 } }
         try {
           // One passed over without asking doesn't keep an enquiry behind it waiting for the next look.
-          if (await this.readThread(token, t, log)) asked++
+          if (await this.readThread(token, t, log, mine.made)) asked++
           await this.db.query('DELETE FROM mail_failures WHERE thread_id = $1', [t])
+          await this.work.done(claim)
         } catch (err) {
+          // Open to the next try, with the job it made (if it got that far) still written down for that try to carry on with.
+          await this.work.left(claim).catch(() => {})
           // Google turning the app away stops the look, and so does Claude not being there (ADR 0364): neither is about
           // this thread, so no try is counted against it. Anything else is this thread's, and the rest are read (ADR 0199).
           if (err instanceof GoogleError || err instanceof Unreachable) throw err
@@ -254,6 +279,7 @@ export class Mailbox {
       if (next > from.getTime()) await this.db.query('UPDATE assistant_mailbox SET read_after = $2 WHERE id = $1 AND read_after < $2', [MAILBOX_ID, new Date(next)])
       await this.db.query('UPDATE assistant_mailbox SET looked_at = $2, problem = NULL WHERE id = $1', [MAILBOX_ID, this.now()])
       await this.db.query(`DELETE FROM mail_reads WHERE at < $1::timestamptz - make_interval(days => $2::int)`, [this.now(), LOG_DAYS])
+      await this.work.tidy()
     } catch (err) {
       // Claude not there: the mail waits as it is, said on Admin › Status until a look gets through (ADR 0364).
       if (err instanceof Unreachable) {
@@ -328,18 +354,19 @@ export class Mailbox {
 
   /**
    * Reads a whole thread with Claude and acts on it: a new job and its draft, a draft kept up to date, or changes offered.
-   * False when it was passed over without asking Claude.
+   * False when it was passed over without asking Claude. `begun` is the job an earlier try at this thread made before it
+   * was stopped or turned down (work.ts): a new enquiry carries on with that one.
    */
-  async readThread(token: string, threadId: string, log: ReadLog = { did: [], tally: { cents: 0 } }): Promise<boolean> {
+  async readThread(token: string, threadId: string, log: ReadLog = { did: [], tally: { cents: 0 } }, begun: string | null = null): Promise<boolean> {
     this.doing = log
     try {
-      return await this.readThreadNow(token, threadId, log)
+      return await this.readThreadNow(token, threadId, log, begun)
     } finally {
       this.doing = undefined
     }
   }
 
-  private async readThreadNow(token: string, threadId: string, log: ReadLog): Promise<boolean> {
+  private async readThreadNow(token: string, threadId: string, log: ReadLog, begun: string | null): Promise<boolean> {
     // Claude is shown the latest of a long conversation; every email of it counts as read all the same (ADR 0364), or
     // the ones it wasn't shown would bring the whole conversation back at every look.
     const all = await this.gmail.thread(token, threadId)
@@ -388,7 +415,8 @@ export class Mailbox {
     const shown = quote && !drafting ? askedLines(quote.lines) : undefined
     const today = irishToday(this.now())
     const names = await this.assistant.names()
-    const jobs = job ? [] : await openJobs(this.db.reads, today)
+    // Without the job an earlier try at this same thread made: it isn't another job the thread could be about.
+    const jobs = job ? [] : (await openJobs(this.db.reads, today)).filter((j) => j.id !== begun)
     const system = mailSystem(today, names, job ? { id: job.id, name: job.name } : undefined, jobs)
     // What it asked before and what the office found out (ADR 0287), so an answer is used and nothing is asked twice.
     const asked = known ? await this.asked(threadId) : []
@@ -425,22 +453,36 @@ export class Mailbox {
       return done('job', reading.jobId, notes(null))
     }
     if (reading.kind !== 'enquiry') return done('other', null, notes(null))
-    const made = await this.draft(reading.enquiry, mails)
-    return done('enquiry', made.projectId, notes(null), await linesOf(this.db.reads, made.quoteId))
+    const made = await this.draft(reading.enquiry, mails, threadId, begun)
+    return done('enquiry', made.projectId, notes(null), await linesOf(this.db, made.quoteId))
   }
 
-  /** A new enquiry: its client and venue (found by name, or added), the job with its days, and its quote drafted. */
-  private async draft(r: EnquiryReading, mails: Mail[]): Promise<{ projectId: string; quoteId: string }> {
+  /**
+   * A new enquiry: its client and venue (found by name, or added), the job with its days, and its quote drafted.
+   *
+   * The job is written down against the thread as soon as it's made (work.ts). A try that got no further, because the
+   * server was stopped for a deploy or the app turned the quote down, left a job behind, and the next try made another:
+   * up to three jobs for one email. Now the next try carries on with the one that's there: its days if it has none, and
+   * its quote if it has none (audit of 1 January 2027).
+   */
+  private async draft(r: EnquiryReading, mails: Mail[], threadId: string, begun: string | null): Promise<{ projectId: string; quoteId: string }> {
     const clientId = r.client ? await this.named('clients', 'client.upsert', r.client) : null
     const venueId = r.venue ? await this.named('venues', 'venue.upsert', r.venue) : null
     const did = this.doing?.did
-    const id = newId()
+    // Asked of the database itself, not a copy of it a moment behind: it was written seconds ago.
+    const had = begun ? await jobOf(this.db, begun) : undefined
+    const id = had?.id ?? newId()
     const first = mails[0]!
-    const notes = `Enquiry by email to operations@ from ${first.from}, ${irishToday(new Date(first.at))}: “${first.subject}”. Job and quote drafted by Claude; check both.`.slice(0, 4000)
-    await this.claude('project.create', { id, name: r.name || first.subject.slice(0, 200) || 'Enquiry by email', clientId, venueId, status: 'enquiry', kind: 'gig', notes })
-    did?.push({ what: 'job', id })
-    const days = await this.addPhases(id, r)
-    if (days) did?.push({ what: 'days', id })
+    if (!had) {
+      const notes = `Enquiry by email to operations@ from ${first.from}, ${irishToday(new Date(first.at))}: “${first.subject}”. Job and quote drafted by Claude; check both.`.slice(0, 4000)
+      await this.claude('project.create', { id, name: r.name || first.subject.slice(0, 200) || 'Enquiry by email', clientId, venueId, status: 'enquiry', kind: 'gig', notes })
+      await this.work.made(`mail:${threadId}`, id)
+      did?.push({ what: 'job', id })
+    }
+    const days = had?.days || (await this.addPhases(id, r))
+    if (days && !had?.days) did?.push({ what: 'days', id })
+    const drafted = had ? await currentQuote(this.db, id) : undefined
+    if (drafted) return { projectId: id, quoteId: drafted.id }
     const quoteId = newId()
     const discount = clientId ? (await this.db.reads.query<{ pct: string }>('SELECT pct FROM client_discounts WHERE client_id = $1', [clientId])).rows[0]?.pct : undefined
     await this.claude('quote.save', { id: quoteId, projectId: id, lines: await this.linesFor(r, days), discountPct: discount === undefined ? 0 : Number(discount), notes: '' })

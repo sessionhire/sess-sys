@@ -1,6 +1,6 @@
 # ADR 0285: Consumables
 
-- **Status:** accepted
+- **Status:** accepted; combining two products carries the setting to the one kept, by [ADR 0386](0386-done-once-tried-again-and-asleep-while-nothing-waits.md)
 - **Date:** 12 December 2026
 - **Asked for by:** Colly, gap A12 of the gap analysis of 6 December 2026 ("Then hours on site and consumables";
   "Continue on with the others straight away after").

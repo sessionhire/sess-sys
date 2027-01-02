@@ -1,6 +1,6 @@
 # ADR 0345: Your call on your phone, two hours before
 
-- **Status:** accepted
+- **Status:** accepted; a job back to Quoted takes the card down as "Not confirmed yet", and a card that is off goes back up when the booking stands again before its call, by [ADR 0386](0386-done-once-tried-again-and-asleep-while-nothing-waits.md)
 - **Date:** 30 December 2026
 - **Asked for by:** Colly, 30 December 2026: "Build all this", of the plan to show today's job on the Lock Screen. This is its second step: an
   ordinary notification, on every phone and browser. The live card on iPhones and Android phones is the third, and says the same words at the

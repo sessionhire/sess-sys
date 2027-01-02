@@ -1,6 +1,7 @@
 import {
   DAY_CARD_SAMPLE,
   dayCard,
+  dayCardBackWords,
   dayCardDue,
   dayCardEnds,
   dayCardFace,
@@ -17,6 +18,7 @@ import {
   type DayBooking,
   type DayCard,
   type DayCardFace,
+  type DayCardOff,
   type ProjectStatus,
 } from '@sh/shared'
 import type { Db, Queryable } from '../db.ts'
@@ -216,6 +218,16 @@ export class DayCards {
       if (again) next.push(again)
     }
 
+    // One that said it's off, with its day not over: put back, it's told again (audit of 1 January 2027).
+    const { rows: off } = await this.db.query<Kept>(
+      `SELECT id, offer_id, person_id, to_char(day, 'YYYY-MM-DD') AS day, card FROM day_cards WHERE state = 'off' AND day >= $1::date - 1 ORDER BY id`,
+      [irishToday(new Date(now))],
+    )
+    for (const kept of off) {
+      const at = await this.backOn(kept, now)
+      if (at) next.push(at)
+    }
+
     const down = await this.live.takeDown(now)
     if (down) next.push(down)
 
@@ -296,8 +308,14 @@ export class DayCards {
     if (!booked(r) || !r.days.includes(kept.day)) {
       // Past its call there is nobody to turn back.
       if (r.arrived || now >= irishMoment(kept.day, kept.card.call)) return over()
-      // The job itself, or a call that isn't part of one: a role dropped from a job still going ahead is only theirs.
-      const why = (r.project_status ? STOPPED.includes(r.project_status) : r.call_status !== 'open') ? 'job' : 'booking'
+      // The job itself, or a call that isn't part of one: a role dropped from a job still going ahead is only theirs. A job
+      // back to waiting on the client's yes is neither: they're still on it, and it isn't booked until the client says so.
+      const theirs = r.status === 'confirmed' && r.call_status === 'open' && r.days.includes(kept.day)
+      const why: DayCardOff = (r.project_status ? STOPPED.includes(r.project_status) : r.call_status !== 'open')
+        ? 'job'
+        : theirs && r.project_status && jobOnHold(r.project_status)
+          ? 'hold'
+          : 'booking'
       const ready = this.settled(kept.id, `off ${why}`, now)
       if (ready > now) return ready
       const { rows: mine } = await this.db.query(`UPDATE day_cards SET state = 'off', changed_at = now() WHERE id = $1 AND state = 'up' RETURNING id`, [
@@ -338,6 +356,45 @@ export class DayCards {
         to: await this.openOf(kept.offer_id),
       })
     return again
+  }
+
+  /**
+   * A card that said it's off, whose job or place on it has been put back with the call still ahead: told that it's on
+   * again, with the call as it now stands, once that has stood as long as any other change. Before, a card once off was
+   * finished for the day, so a job stopped by mistake and put back an hour later sent nobody their call (audit of
+   * 1 January 2027). The Undo straight after a stop never got this far: the "off" itself waits out the same time. When to
+   * look again, while it's waiting to be told.
+   */
+  private async backOn(kept: Kept, now: number): Promise<number | undefined> {
+    const { rows } = await this.db.query<Row & { arrived: string | null }>(
+      `${BOOKINGS.replace('SELECT', 'SELECT (SELECT t.arrived FROM site_times t WHERE t.id = $2) AS arrived,')} WHERE o.id = $1`,
+      [kept.offer_id, kept.id],
+    )
+    const r = rows[0]
+    const b = r && booked(r) && r.days.includes(kept.day) ? bookingOn(r, kept.day) : undefined
+    const time = b?.time
+    // Still off, or nothing left to bring anyone in for: a call with no time, one that has passed, or someone already there.
+    if (!b || !time || r!.arrived || now >= irishMoment(kept.day, time)) {
+      this.settling.delete(kept.id)
+      return undefined
+    }
+    const ready = this.settled(kept.id, 'back on', now)
+    if (ready > now) return ready
+    const card = dayCard({ ...b, time }, await this.ahead(kept.person_id, kept.day), now)
+    const { rows: mine } = await this.db.query(
+      `UPDATE day_cards SET state = 'up', card = $2, changed_at = now() WHERE id = $1 AND state = 'off' RETURNING id`,
+      [kept.id, JSON.stringify(card)],
+    )
+    const until = dayCardEnds(kept.day, time, null)
+    if (mine.length)
+      await this.tell(kept.id, await cardDevicesOf(this.db, kept.person_id), {
+        live: 'back',
+        face: dayCardFace(card),
+        words: dayCardBackWords(card),
+        until,
+        to: await this.openOf(kept.offer_id),
+      })
+    return until
   }
 
   /**
@@ -396,7 +453,9 @@ export class DayCards {
     for (const d of devices) {
       const open = d.crew ? (what.to ? `/f/me/sheet/${encodeURIComponent(what.to.call)}` : '/f/me') : what.to?.project ? `#jobs/${what.to.project}` : '#home'
       const shown = { id, face: what.face, open, until: what.liveUntil ?? what.until, at, ...(what.words ? { alert: what.words } : {}) }
-      if (await this.live[what.live](d, shown)) {
+      // Back on: the card that says it's off is changed where it's still up, and put up afresh where it has been taken down.
+      const live = what.live === 'back' ? (await this.live.change(d, shown)) || (await this.live.start(d, shown)) : await this.live[what.live](d, shown)
+      if (live) {
         sent++
         continue
       }
@@ -478,7 +537,7 @@ export class DayCards {
 
 /** What to tell someone's phones about a card. */
 interface Telling {
-  live: 'start' | 'change'
+  live: 'start' | 'change' | 'back'
   face: DayCardFace
   /** Without words there's no news in it: a live card is put right quietly, and nothing else is sent. */
   words?: { title: string; body: string }

@@ -31,9 +31,18 @@ const MANUAL_GAP = 5 * 60_000
 /**
  * How long a server shutting down (a deploy, say) waits for a backup under
  * way to finish, inside the 30 s Railway gives it (railway.json's
- * drainingSeconds) before stopping it for good.
+ * drainingSeconds) before stopping it for good. The server keeps answering
+ * for 5 s before this wait begins (index.ts), so 25 s came to the 30 exactly
+ * and the note that a run was stopped was written as the server was killed,
+ * or not at all (audit of 1 January 2027): 18 s leaves room to write it.
  */
-const SHUTDOWN_WAIT = 25_000
+export const SHUTDOWN_WAIT = 18_000
+/**
+ * After this long, no server older than this one is left: Railway tells the one before to stop 10 s after this one
+ * answers and stops it for good 30 s later (railway.json). A run still marked running from before this server
+ * started is then nobody's, and is made up.
+ */
+const OLDER_SERVER_GONE = 2 * 60_000
 /** What a run cut short by a restart says, so the server that starts next makes it up. */
 export const STOPPED_BY_RESTART = 'Stopped partway by a restart. The server makes it up a minute after it starts again.'
 
@@ -86,6 +95,8 @@ export class Backups {
   private stopped = false
   /** The run under way on this server, if any. */
   private running: { id: string; done: Promise<unknown> } | undefined
+  /** When this server began looking after backups: a run marked running from before it is an older server's. */
+  private began: Date | undefined
   private readonly now: () => Date
 
   constructor(
@@ -135,6 +146,10 @@ export class Backups {
           WHERE status = 'running' AND started_at < now() - make_interval(secs => $1)`,
         [STALE_RUN / 1000]
       )
+      // One left running by a server that has since gone: it was stopped before it could say so (audit of 1 January 2027).
+      // Before, it stood as "one is under way" for half an hour, the catch-up was refused, and that night had no backup.
+      if (this.began && this.now().getTime() - this.began.getTime() >= OLDER_SERVER_GONE)
+        await tx.query(`UPDATE backup_runs SET status = 'failed', finished_at = now(), error = $2 WHERE status = 'running' AND started_at < $1`, [this.began, STOPPED_BY_RESTART])
       // One stopped by a restart doesn't count as recent: it made nothing (finding 54).
       const { rows } = await tx.query<{ status: string; recent: boolean }>(
         `SELECT status, started_at > now() - make_interval(secs => $1) AND error IS DISTINCT FROM $2 AS recent FROM backup_runs ORDER BY started_at DESC LIMIT 1`,
@@ -192,11 +207,15 @@ export class Backups {
   start() {
     if (!this.store || this.timer) return
     this.stopped = false
+    this.began = this.now()
     const lastOk = this.lastOk?.finishedAt ? Date.parse(this.lastOk.finishedAt) : 0
     // A run the server before this one was finishing as it started, or stopped by a restart, is made up too (finding 54).
-    const cutShort = this.last?.status === 'running' || (this.last?.status === 'failed' && this.last.error === STOPPED_BY_RESTART)
+    const left = this.last?.status === 'running'
+    const cutShort = left || (this.last?.status === 'failed' && this.last.error === STOPPED_BY_RESTART)
     const overdue = this.now().getTime() - lastOk > DAY || cutShort
-    this.schedule(overdue ? new Date(this.now().getTime() + 60_000) : this.nextNightly(), overdue ? 'catch-up' : 'nightly')
+    // One still marked running is given until the server before this one has gone for certain: it may yet finish it.
+    const soon = left ? OLDER_SERVER_GONE + 30_000 : 60_000
+    this.schedule(overdue ? new Date(this.now().getTime() + soon) : this.nextNightly(), overdue ? 'catch-up' : 'nightly')
   }
 
   stop() {
@@ -254,6 +273,9 @@ export class Backups {
           this.failuresInARow = 0
           return this.schedule(this.nextNightly(), 'nightly')
         }
+        // Each night starts its own count (audit of 1 January 2027): before, a backup that failed all of one night's four
+        // tries got one try a night from then on, as the count of failures was never put back.
+        if (trigger === 'nightly') this.failuresInARow = 0
         void this.run(trigger)
           .then((run) => run.status === 'ok')
           .catch((err) => {

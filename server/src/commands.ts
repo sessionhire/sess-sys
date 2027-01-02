@@ -34,7 +34,7 @@ import { venueSightHandlers } from './documents/venue-sights.ts'
 import { venueMarkHandlers } from './documents/venue-marks.ts'
 import { jobPhotoHandlers } from './documents/job-photos.ts'
 import { argsToStore, erasureHandlers, refuseIfErased } from './erasure/handlers.ts'
-import { CHARACTERS, isCharacterError, Refused, type Ctx } from './kernel.ts'
+import { CHARACTERS, isCharacterError, isHeldUp, Refused, type Ctx } from './kernel.ts'
 import { leaveHandlers } from './leave/handlers.ts'
 import { reportError } from './monitoring.ts'
 import { notOverwriting } from './seen.ts'
@@ -347,6 +347,12 @@ export async function applyMutationIn(tx: Queryable, clientId: string, m: Mutati
         // The calendar sync runs an answer inside its own round and tries
         // again next time: it wants the fault, not a change dropped for good.
         if (ctx.via === 'calendar') throw err
+        // The database only held it up (audit of 1 January 2027): a push's change is not written down as dropped, with
+        // the words for a fault in the app, when the same change a few seconds on would have been made. Thrown, the
+        // push answers "busy" and the device sends it again shortly, as it does when the write lock is held. Three
+        // times at most for one change: one that is held up every time is dropped as before, so it can't keep every
+        // change behind it waiting for ever.
+        if (opts.own && isHeldUp(err) && heldUpAgain(m.id)) throw err
         // The server's fault, not the device's: a database error the handler
         // didn't see coming, or a bug. Thrown, it would fail the whole push,
         // and the phone would show "No signal" and resend the same batch for
@@ -362,6 +368,20 @@ export async function applyMutationIn(tx: Queryable, clientId: string, m: Mutati
   }
   await tx.query('UPDATE mutations SET status = $2, result = $3 WHERE id = $1', [m.id, result.status, JSON.stringify(result)])
   return result
+}
+
+/** How many times a change has been sent back as held up, on this server: a few hundred at most are remembered. */
+const heldUp = new Map<string, number>()
+const MOST_HELD_UP = 3
+
+/** Counts a change the database held up, and whether it is to be sent back for another try (the first three times). */
+function heldUpAgain(id: string): boolean {
+  const times = (heldUp.get(id) ?? 0) + 1
+  heldUp.delete(id)
+  if (times > MOST_HELD_UP) return false
+  heldUp.set(id, times)
+  if (heldUp.size > 500) heldUp.delete(heldUp.keys().next().value!)
+  return true
 }
 
 /** Said of a change turned down with the one it followed. A device that knows `follows` doesn't list it: the first one's refusal says why. */

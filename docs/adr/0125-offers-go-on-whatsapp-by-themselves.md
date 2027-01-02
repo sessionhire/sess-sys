@@ -1,6 +1,6 @@
 # ADR 0125: Offers go on WhatsApp by themselves
 
-- **Status:** accepted; built in three parts (the last, answers, on 9 November 2026)
+- **Status:** accepted; built in three parts (the last, answers, on 9 November 2026); the sender looks each minute only while a message is queued, by [ADR 0386](0386-done-once-tried-again-and-asleep-while-nothing-waits.md)
 - **Date:** 9 November 2026
 - **Asked for by:** Colly, 9 November 2026 ("I would like it that the system
   does this automatically"), after the research in

@@ -1,5 +1,6 @@
 import type { CommandArgs, Mutation } from '../commands.ts'
 import { eachDay } from '../crew.ts'
+import { MOST_HOLD_DAYS } from '../crew-days.ts'
 import { kitDaysOf, STOPPED, type ProjectStatus, type QuoteHold } from '../jobs.ts'
 import type { KitEntities, KitLine } from '../kit.ts'
 import { DEPARTMENTS } from '../stock.ts'
@@ -58,7 +59,7 @@ function daysFrom(start: string, end: string): readonly string[] {
   let out = spans.get(key)
   if (!out) {
     if (spans.size >= KEEP_DAYS) spans.clear()
-    spans.set(key, (out = eachDay(start, end)))
+    spans.set(key, (out = eachDay(start, end, MOST_HOLD_DAYS)))
   }
   return out
 }

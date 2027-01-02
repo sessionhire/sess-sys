@@ -13,7 +13,7 @@ import { emailsApplicants } from './store.ts'
  * from the operations mailbox just after, as the link codes are (ADR 0114). Plain text, as a person would write it.
  *
  * Each is taken under a row lock another server skips, so it goes once. One the mailbox can't send yet waits, and is
- * tried again each minute for a day, looked for in the mailbox's Sent folder first in case an earlier try went without
+ * tried again each minute for a day (a timer set only while one is waiting: with none, nothing asks the database, ADR 0008), looked for in the mailbox's Sent folder first in case an earlier try went without
  * Gmail saying so (ADR 0362); turned off before it went, it doesn't go. Once it has gone or been given up on,
  * the address and name it was for are cleared, so nothing of a turned-down applicant stays.
  */
@@ -74,6 +74,7 @@ export function applicantEmail(
 
 export class ApplicantEmails {
   private timer: NodeJS.Timeout | undefined
+  private started = false
   private running: Promise<void> | undefined
   private again = false
 
@@ -83,15 +84,33 @@ export class ApplicantEmails {
     private readonly options: { appUrl?: string | null; log?: { warn: (o: object, msg: string) => void }; now?: () => Date } = {}
   ) {}
 
+  /** From here on, one left waiting is tried again in a minute. The caller kicks it once, for what was queued before a restart. */
   start() {
-    if (this.timer) return
-    this.timer = setInterval(() => void this.kick(), EVERY_MS)
-    this.timer.unref()
+    this.started = true
   }
 
   stop() {
-    clearInterval(this.timer)
+    this.started = false
+    clearTimeout(this.timer)
     this.timer = undefined
+  }
+
+  /**
+   * With one still waiting (the mailbox couldn't send it, or Gmail didn't take it), it's tried again in a minute. With
+   * none, nothing wakes this but a change: before, it asked the database every minute for ever (audit of 1 January 2027).
+   */
+  private async later() {
+    clearTimeout(this.timer)
+    this.timer = undefined
+    if (!this.started) return
+    const waiting = await this.db.query(`SELECT 1 FROM applicant_emails WHERE state = 'queued' LIMIT 1`).then(
+      (r) => r.rows.length > 0,
+      () => true
+    )
+    if (!waiting || !this.started) return
+    clearTimeout(this.timer)
+    this.timer = setTimeout(() => void this.kick(), EVERY_MS)
+    this.timer.unref()
   }
 
   /** Something changed: send what's queued. A kick while sending goes round once more after. */
@@ -111,6 +130,7 @@ export class ApplicantEmails {
           this.options.log?.warn({ err: err instanceof Error ? err.message : String(err) }, 'Emails to people who applied could not be sent')
         }
       } while (this.again)
+      await this.later()
     })().finally(() => (this.running = undefined))
     return this.running
   }
