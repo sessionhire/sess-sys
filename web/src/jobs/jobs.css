@@ -1490,9 +1490,11 @@ body:has(.foot-dock:not(:empty)) .cancel-job { scroll-margin-bottom: 112px; }
 .app .job-row.in-table .muted { color: var(--muted); }
 .app .job-row.in-table:hover { background: var(--ds-wash-hover); --muted: var(--ds-ink-secondary); /* tertiary steps up to secondary on a wash (design system 0.12.0) */ }
 .jobs-wide .jobs-card .week-head { top: calc(var(--under-top, 0px) + 40px); }
+/* Under 1200px the venue is out of the table, head and cell, with a column fewer (audit of 1 January 2027, finding 32). It
+   was kept at no width and only hidden, so a venue's name wrapped a letter to a line and stood each row several times its height. */
 @media (max-width: 1199px) {
-  .jobs-wide { --job-columns: minmax(0, 2.4fr) minmax(0, 1.5fr) minmax(0, 1.5fr) 0 minmax(0, 1.8fr) minmax(0, 1.1fr) minmax(0, 0.9fr); }
-  .jobs-wide .job-table-head > :nth-child(4), .app .job-row.in-table .c-venue { visibility: hidden; overflow: hidden; }
+  .jobs-wide { --job-columns: minmax(0, 2.4fr) minmax(0, 1.5fr) minmax(0, 1.5fr) minmax(0, 1.8fr) minmax(0, 1.1fr) minmax(0, 0.9fr); }
+  .jobs-wide .job-table-head > :nth-child(4), .app .job-row.in-table .c-venue { display: none; }
 }
 
 /* Quotes at a desk as a table (finding 14): the amounts in one column, lined up on the right. */

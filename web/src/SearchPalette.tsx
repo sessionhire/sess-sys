@@ -441,7 +441,7 @@ export function SearchPalette({ onGo, onClose, desk }: { onGo: (hash: string) =>
         <p className="sr-only" role="status">
           {asked ? (total ? plural(total, 'result', 'results') : 'Nothing found') : ''}
         </p>
-        <div className="palette-list" id={list} role="listbox" aria-label="Results">
+        <div className="palette-list" id={list} role="listbox" aria-label="Results" tabIndex={-1}>
           {groups.map((g) => (
             <div key={g.key} role="group" aria-labelledby={`${id}-${g.key}`}>
               <div className="palette-group" id={`${id}-${g.key}`} role="presentation">
