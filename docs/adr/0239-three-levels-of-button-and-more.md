@@ -1,6 +1,6 @@
 # ADR 0239: Three levels of button, a tone for a loss, and More for what is done once
 
-- **Status:** accepted
+- **Status:** accepted; where Close is a button and where it is words, which removals are drawn as a loss, and a yes that takes nothing not being one, are said by [ADR 0381](0381-the-same-thing-is-drawn-and-written-one-way.md)
 - **Date:** 3 December 2026
 - **Asked for by:** Colly, 3 December 2026, who read the [full audit](../progress.md) of that day and said to build its
   five steps in order. This is step 3, findings U3 and U4.

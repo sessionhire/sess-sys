@@ -37,11 +37,8 @@ export function CountPage({ view, id }: { view: View; id: string }) {
   if (!c)
     return (
       <div className="app warehouse counting">
-        <Top view={view} title="Stock" up={up} />
+        <Top view={view} title="Stock" up={up} heading="A count" />
         <section className="card">
-          <header className="title">
-            <h1>A count</h1>
-          </header>
           <p className="empty">This count isn't on this device. It may still be on its way: check again once it says “Up to date”.</p>
         </section>
       </div>
@@ -50,12 +47,8 @@ export function CountPage({ view, id }: { view: View; id: string }) {
   const items = (...kinds: CountItem['said'][]) => c.items.filter((i) => kinds.includes(i.said))
   return (
     <div className="app warehouse counting">
-      <Top view={view} title="Stock" up={up} />
+      <Top view={view} title="Stock" up={up} heading={`Count of ${c.what}`} badge={<Pending pending={c.pending} />} />
       <section className="card">
-        <header className="title">
-          <h1>Count of {c.what}</h1>
-          <Pending pending={c.pending} />
-        </header>
         <dl className="facts">
           <div>
             <dt>When</dt>

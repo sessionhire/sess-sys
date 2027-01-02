@@ -1,4 +1,5 @@
 import {
+  dateLabel,
   dayLabel,
   listed,
   plural,
@@ -238,7 +239,7 @@ function WeekStrip({ weeks, after, today, name }: { weeks: readonly ShortageWeek
 }
 
 /** "12 Oct": a week's Monday under its cell, short enough to fit. */
-const shortDate = (day: string) => new Date(`${day}T12:00:00Z`).toLocaleDateString('en-IE', { day: 'numeric', month: 'short', timeZone: 'UTC' })
+const shortDate = (day: string) => dateLabel(day, false)
 
 /** Days apart, for whether one sub-hire over them all reads as one hire. */
 const daysApart = (a: string, b: string) => Math.round((Date.parse(`${b}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`)) / 86_400_000)

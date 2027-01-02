@@ -1,5 +1,7 @@
 import { giveToPhone, saveAsDownload } from '../files.ts'
 import {
+  fullDate,
+  irishDay,
   JOB_PHOTO_CAPTION,
   JOB_PHOTO_SIDE,
   JOB_PHOTO_TAG,
@@ -366,7 +368,7 @@ export function PhotoViewer({ photos, id, onPick, onClose, withJob = false }: { 
           </p>
         )}
         <p className="hint">
-          Put up{by ? ` by ${by}` : ''} on {new Date(p.addedAt).toLocaleDateString('en-IE', { day: 'numeric', month: 'long', year: 'numeric' })}
+          Put up{by ? ` by ${by}` : ''} on {fullDate(irishDay(p.addedAt))}
           {p.pending && ', changes waiting to sync'}
         </p>
         {editing ? (
@@ -404,7 +406,7 @@ export function PhotoViewer({ photos, id, onPick, onClose, withJob = false }: { 
               </button>
             )}
             {mayRemove && (
-              <button type="button" onClick={() => setRemoving(true)}>
+              <button type="button" className="link danger" onClick={() => setRemoving(true)}>
                 Take photo off
               </button>
             )}

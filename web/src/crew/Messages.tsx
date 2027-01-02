@@ -572,7 +572,7 @@ function NoLinkYet({ person, onClose }: { person: Pick<Person, 'name'> & Partial
           ? `Your role doesn't see ${person.name}'s private link, so the office sends this one. It's already on their page.`
           : 'Their private link is made when this device next syncs. Try again once it says “Up to date”.'}
       </p>
-      <button type="button" onClick={onClose}>
+      <button type="button" className="link quiet" onClick={onClose}>
         Close
       </button>
     </section>

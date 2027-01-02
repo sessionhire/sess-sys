@@ -170,7 +170,7 @@ function EarningsCard({ view }: { view: View }) {
               {/* The list as it stands, in its order and with its filters, for a spreadsheet (step 3). */}
               <button
                 type="button"
-                className="secondary"
+               
                 onClick={() =>
                   download(
                     `session-hire-earnings-${data.today}.csv`,

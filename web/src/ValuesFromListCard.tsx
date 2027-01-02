@@ -153,7 +153,7 @@ export function ValuesFromListCard({ view }: { view: View }) {
           </button>
           <button
             type="button"
-            className="secondary"
+           
             onClick={() => {
               setText('')
               setFileName('')

@@ -96,6 +96,8 @@ test('a product holds several photos in a row across its Details, and any of the
 
   // One taken off, after a question.
   await row.getByRole('button', { name: 'Open photo 4 of 4' }).click()
+  // Drawn as the loss it is, as taking a person's photo off is (ADR 0239, 0381).
+  await expect(viewer.getByRole('button', { name: 'Take photo off' })).toHaveClass(/\bdanger\b/)
   await viewer.getByRole('button', { name: 'Take photo off' }).click()
   await viewer.getByRole('button', { name: 'Take it off' }).click()
   await expect(row.getByRole('button', { name: /^Open photo/ })).toHaveCount(3)

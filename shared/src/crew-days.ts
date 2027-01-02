@@ -2,6 +2,7 @@
  * Crew's days: every day of a call, how far apart two days are, how calls
  * and offers move with their phase, and days and rates in words.
  */
+import { MONTH_WORDS as MONTHS, WEEKDAY_WORDS as WEEKDAYS } from './dates.ts'
 import { euroWords } from './money.ts'
 
 /** Every day from start to end, inclusive. */
@@ -150,8 +151,6 @@ export function askedAgainFor(offer: { status: string; days: readonly string[] }
   return offer.status !== 'offered' && days.length > 0 && days.some((d) => !offer.days.includes(d))
 }
 
-const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 
 /**
  * "Fri 3 Oct", the way crew write dates. Built by hand so it reads the same on every phone. Given today, a day outside

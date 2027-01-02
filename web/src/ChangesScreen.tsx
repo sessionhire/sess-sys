@@ -1,4 +1,4 @@
-import { CHANGELOG, APP_VERSION, isNewerVersion as newer, type Release } from '@sh/shared'
+import { fullDate, monthLabel, CHANGELOG, APP_VERSION, isNewerVersion as newer, type Release } from '@sh/shared'
 import { useEffect, useState } from 'react'
 import { Top } from './jobs/common.tsx'
 import { useAccess } from './role.ts'
@@ -16,8 +16,7 @@ const REPO = 'https://github.com/sessionhire/sess-sys'
 
 export const pad = (n: number) => String(n).padStart(4, '0')
 
-export const day = (date: string) =>
-  new Date(`${date}T12:00:00Z`).toLocaleDateString('en-IE', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
+export const day = (date: string) => fullDate(date)
 
 export function ReleaseEntry({ release, heading: H = 'h2', fresh }: { release: Release; heading?: 'h2' | 'h3'; fresh?: boolean }) {
   return (
@@ -51,7 +50,7 @@ const SEEN = 'sh.changesSeen'
 /** How many versions are drawn before the rest fold by month. */
 const SHOWN = 5
 
-const monthOf = (date: string) => new Date(`${date}T12:00:00Z`).toLocaleDateString('en-IE', { month: 'long', year: 'numeric', timeZone: 'UTC' })
+const monthOf = (date: string) => monthLabel(date)
 
 /**
  * The latest few, then the rest folded by month, with what's new since this

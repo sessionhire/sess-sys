@@ -394,6 +394,10 @@ html { scroll-padding-top: calc(var(--top-bar, 0px) + var(--on-screen, 0px) + va
 .page-head { display: grid; gap: var(--ds-space-1); margin-top: var(--ds-space-1); }
 .page-words { display: grid; gap: var(--ds-space-1); min-width: 0; flex: 1; }
 .page-title-row { display: flex; justify-content: space-between; align-items: center; gap: var(--ds-space-3); min-height: 32px; }
+/* At a desk the title's line is as tall as one with a button on it, whether or not it has one, so the title is in the same place from
+   screen to screen (ADR 0381): Calls, with no button, sat 6px higher than People beside it. A phone keeps the shorter line where there's
+   no button, since its height is what's short there. */
+@media (min-width: 900px) { .page-title-row { min-height: var(--control); } }
 /* A list's add on its title's line (pageAdd.ts), at the right, so the page says what it is and how to add to it in one look. */
 .app .page-add { margin-left: auto; flex: none; display: inline-flex; align-items: center; gap: var(--ds-space-1); white-space: nowrap; }
 /* The area's views under a small heading of their own (Colly, 10 November 2026), after the title and the search, so the row reads as a choice
@@ -672,6 +676,24 @@ html[data-text='larger'] .app .job-row .side small { white-space: normal; }
 /* After the words-in-a-sentence rule: on a warning's amber a link is in the ink (the red is 4.1:1 there), and a loss keeps its own. */
 .app .warn-line button.link { color: var(--ink); }
 .app button.link.danger { border-color: currentColor; color: var(--bad); }
+/*
+ * Under a finger a button drawn as words is as tall to hit as a link in a line is (Links, below; the design system's touch density:
+ * 44px to hit, a small thing keeping its size with an unseen area round it). The area is above and below the words, as much as
+ * makes the control's height of it, so nothing on the page moves; on one already that tall it adds nothing. "Change", "Remove",
+ * "Add a photo" and "Start again" were 20 to 24px to hit (audit of 1 January 2027, finding 35; ADR 0381). The list of places is
+ * the words-in-a-sentence rule's own, above: a place added to one is added to both.
+ *
+ * The same for the few other small things that keep their size: the count of what wasn't done in the top bar, the fold of a pick
+ * row's numbers and the link under a quote's margin.
+ */
+@media (pointer: coarse) {
+  :where(.app :is(p, span, small, dd, td, th, h2, h3, .warn-line, .alert, .hint, .form-problems, .vat-cell, .included-word, .amount, .kit-note, .save-state, .out-items, .sheet-call, .group-head) button.link),
+  :where(.top .not-done, .pick .from details > summary, .quote-screen .quote-summary .figure a.pct) { position: relative; }
+  .app :is(p, span, small, dd, td, th, h2, h3, .warn-line, .alert, .hint, .form-problems, .vat-cell, .included-word, .amount, .kit-note, .save-state, .out-items, .sheet-call, .group-head) button.link::after,
+  .top .not-done::after, .pick .from details > summary::after, .quote-screen .quote-summary .figure a.pct::after {
+    content: ''; position: absolute; inset: min(0px, calc((100% - var(--control)) / 2)) 0;
+  }
+}
 /*
  * More (MoreMenu.tsx): the rest of a record's presses behind one button, as the design system's menu is drawn (its overlay surface, edge
  * and shadow, a row a control high, the hover wash on the item under the pointer or the keys). It hangs from the button's start edge,

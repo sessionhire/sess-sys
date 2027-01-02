@@ -3,6 +3,38 @@
 Newest first. Each entry says what changed, what was checked, and what is
 waiting on someone.
 
+## 2 January 2027: The same thing is drawn and written one way, and a check holds it
+
+On Colly's go ("You can continue working through that list"), the rest of finding 35 of the audit of 1 January
+([ADR 0381](adr/0381-the-same-thing-is-drawn-and-written-one-way.md)). 1.439.8 took its first four counts.
+
+- **Small things to press.** Where the pointer is a finger, a word-button inside a sentence gets an unseen area that
+  makes its height up to 44px (`web/src/app.css`), so the line it is in does not move. A week's block and a quote
+  group's name are 44px tall themselves, and the quick quote's cross is 44px where it was 36. Measured on a phone-sized
+  test copy over about 110 screens: nothing the audit named is under 44px to hit, and no unseen area overlaps another
+  thing to press.
+- **Close and taking away** (ADR 0239's levels): a Close or Cancel outside a sheet's bar is words; taking a photo off a
+  job or a product, turning a venue's link off and Sign out everywhere are drawn as losses; combining two people asks
+  in the tone of a loss, and confirming a freelancer only when it closes somebody else's offer. The class `secondary`,
+  which no stylesheet draws, is off the buttons that carried it.
+- **Sheets.** `web/src/veil.ts` is the one rule for a press outside a sheet, taken by the four sheets that open over a
+  quote. The sheet that puts a screen in the venue had none.
+- **Dates.** `shared/src/dates.ts` writes them, with `dayLabel`: 28 calls to the phone's own formatter now go through
+  it, in the day in Ireland.
+- **The page title at a desk.** Its line is one height with or without a button (from 900px wide), and eleven titles
+  moved from a card into the page's head. Measured on the test copy over 38 screens: two heights, 106px and 150px,
+  where there were seven.
+- **The check.** `shared/test/held-by-rule.test.ts` fails on a date written by hand, a level of button with no rule,
+  something that opens over a page without a kind, or one more layer, gap, corner, colour or text size written as a
+  plain number.
+
+Checked: types; the shared tests for dates, days, late, rigging and since-yes, and the new check; the touched browser
+tests on a private test copy. Left out and said in the ADR: one shared Sheet part, the "nothing here yet" lines, Home's
+chart marks, the picker's toggle at 42px.
+
+Waiting on Colly: nothing. Two of these were Claude's picks and are easy to turn: September as "Sep", and the title's
+line kept shorter on a phone.
+
 ## 2 January 2027: Back closes what is open before it leaves the page, and a form keeps what was typed in it
 
 On Colly's go ("You can continue working through that list"), finding 24 of the audit of 1 January, in its two halves.

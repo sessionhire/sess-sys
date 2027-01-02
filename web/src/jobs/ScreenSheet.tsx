@@ -1,5 +1,6 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { Icon } from '../Icon.tsx'
+import { useVeil } from '../veil.ts'
 import { ScreenBuilder, type ScreenBuilderProps } from './ScreenBuilder.tsx'
 
 /**
@@ -28,29 +29,10 @@ export function ScreenSheet({ kept, onKeep, onDone, onRemove, onClose, ...rest }
   }, [])
   // Shut the browser's way, so the focus goes back to what opened it before the quote moves it on.
   const shut = () => ref.current?.close()
-  // A press on the veil closes it, as the system's sheet() does: one that both starts and ends there, so text selected by a
-  // drag that runs off the sheet's edge doesn't.
-  const onVeil = (e: MouseEvent) => {
-    const d = ref.current
-    if (!d || e.target !== d) return false
-    const r = d.getBoundingClientRect()
-    return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom
-  }
-  const pressed = useRef(false)
+  // A press on the veil closes it, as every sheet's does (veil.ts).
+  const veil = useVeil(ref)
   return (
-    <dialog
-      className="product-sheet screen-sheet"
-      ref={ref}
-      aria-labelledby={id}
-      onClose={onClose}
-      onMouseDown={(e) => {
-        pressed.current = onVeil(e)
-      }}
-      onClick={(e) => {
-        if (pressed.current && onVeil(e)) shut()
-        pressed.current = false
-      }}
-    >
+    <dialog className="product-sheet screen-sheet" ref={ref} aria-labelledby={id} onClose={onClose} {...veil}>
       <div className="product-sheet-bar screen-sheet-bar">
         <h2 id={id}>{rest.was ? 'Change the LED screen' : 'Add an LED screen'}</h2>
         <button type="button" onClick={shut}>

@@ -1,6 +1,6 @@
 import { irishToday } from './day.ts'
 import { callTimeOn, callTimeWords, type Timed } from './call-times.ts'
-import { irishClock } from './late.ts'
+import { irishClock } from './dates.ts'
 
 /**
  * What changed on someone's booking since they said yes to it, as their link says it (UX sweep, 6 November 2026, move 6).

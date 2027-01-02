@@ -693,7 +693,7 @@ export function HiredIn({ view, jobId, mode, say, mayMove }: { view: View; jobId
                 </header>
                 {mayMove && left > 0 && (
                   <div className="actions">
-                    <button type="button" className="secondary" onClick={() => count(o, l, mode === 'out' ? g.in : g.out)}>
+                    <button type="button" onClick={() => count(o, l, mode === 'out' ? g.in : g.out)}>
                       {mode === 'out' ? `Count out ${left > 1 ? n(left) : '1'}` : left > 1 ? `Count back all ${n(left)}` : 'Count back 1'}
                     </button>
                   </div>

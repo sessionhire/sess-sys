@@ -1,4 +1,4 @@
-import { DEFAULT_LEVEL, notVetted, type ApplicantEmailNotGone, listHeading, STANDING_HEADINGS, APPLICATION_KEPT_MONTHS, APPLICATION_WARN_DAYS, applicationGoesOn, irishToday, newId, phoneShown, TRADES_AS_LABELS, type ApplicationView, type OfficeView, type View } from '@sh/shared'
+import { dayLabel, irishDay, DEFAULT_LEVEL, notVetted, type ApplicantEmailNotGone, listHeading, STANDING_HEADINGS, APPLICATION_KEPT_MONTHS, APPLICATION_WARN_DAYS, applicationGoesOn, irishToday, newId, phoneShown, TRADES_AS_LABELS, type ApplicationView, type OfficeView, type View } from '@sh/shared'
 import { useState } from 'react'
 import { Confirm, Refusal, useAct } from '../act.tsx'
 import { Empty } from '../Empty.tsx'
@@ -27,10 +27,9 @@ function GoesSoon({ appliedAt }: { appliedAt: string }) {
   const today = irishToday()
   const left = Math.round((Date.parse(goes) - Date.parse(today)) / 86_400_000)
   if (left > APPLICATION_WARN_DAYS) return null
-  const day = new Date(`${goes}T12:00:00Z`).toLocaleDateString('en-IE', { weekday: 'long', day: 'numeric', month: 'long' })
   return (
     <p className="warn-line" role="note">
-      Waiting {APPLICATION_KEPT_MONTHS} months: it’s deleted {left <= 0 ? 'today' : `on ${day}`} unless you take them on or turn them down first.
+      Waiting {APPLICATION_KEPT_MONTHS} months: it’s deleted {left <= 0 ? 'today' : `on ${dayLabel(goes, today)}`} unless you take them on or turn them down first.
     </p>
   )
 }
@@ -38,7 +37,7 @@ function GoesSoon({ appliedAt }: { appliedAt: string }) {
 /** The page's address for crew to apply at, as the app is open on: the server's own page (ADR 0186). */
 export const applyAddress = () => `${location.origin}/join`
 
-const when = (iso: string) => new Date(iso).toLocaleDateString('en-IE', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Europe/Dublin' })
+const when = (iso: string) => dayLabel(irishDay(iso), irishToday())
 
 export function ApplicationsScreen({ view }: { view: View }) {
   const mayCrew = useAccess().can('crew')

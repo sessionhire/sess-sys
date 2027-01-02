@@ -184,7 +184,7 @@ export function RmsMembersCard({ view, canRead }: { view: View; canRead: boolean
             </button>
           )}
           {canRead && (
-            <button type="button" className={plan ? 'secondary' : 'primary'} onClick={() => void post('read')} disabled={busy} aria-busy={busy}>
+            <button type="button" className={plan ? undefined : 'primary'} onClick={() => void post('read')} disabled={busy} aria-busy={busy}>
               {plan ? 'Read again' : 'Read clients and venues'}
             </button>
           )}

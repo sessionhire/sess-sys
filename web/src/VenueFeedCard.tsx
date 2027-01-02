@@ -70,7 +70,7 @@ export function VenueFeedCard() {
                       {l.mayReadJobs && " Reads jobs' layouts."}
                     </small>
                   </span>
-                  <button type="button" onClick={() => setStopping(l)} aria-label={`Turn off ${l.name}`}>
+                  <button type="button" className="link danger" onClick={() => setStopping(l)} aria-label={`Turn off ${l.name}`}>
                     Turn off
                   </button>
                 </li>
@@ -81,6 +81,7 @@ export function VenueFeedCard() {
             <Confirm
               question={`Turn off the link for ${stopping.name}? It stops working at once. Venues already opened there stay in that browser.`}
               yes="Turn it off"
+              loss
               onYes={() => stop(stopping)}
               onNo={() => setStopping(undefined)}
             />

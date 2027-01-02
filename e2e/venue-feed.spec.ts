@@ -39,7 +39,10 @@ test('a link for another app is made, shown once, works from another site and ca
   await page.reload()
   await expect(card.getByRole('listitem')).toContainText('Last used')
   await expect(card.getByLabel('The link for Pixel Map Maker')).toHaveCount(0)
+  // Turning a link off takes it from whoever reads it: drawn as a loss, and its yes too (ADR 0239, 0381).
+  await expect(card.getByRole('button', { name: 'Turn off Pixel Map Maker' })).toHaveClass(/\bdanger\b/)
   await card.getByRole('button', { name: 'Turn off Pixel Map Maker' }).click()
+  await expect(card.getByRole('button', { name: 'Turn it off' })).toHaveClass(/\bdanger\b/)
   await card.getByRole('button', { name: 'Turn it off' }).click()
   await expect(card.getByRole('listitem')).toHaveCount(0)
   expect(await read()).toMatchObject({ status: 404, body: { error: expect.stringContaining('turned off') } })

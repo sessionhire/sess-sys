@@ -1,4 +1,4 @@
-import { dayLabel, ERASED_NAME, eraseRefusal, irishToday, LEAVE_RECORD_YEARS, PAID_WORK_YEARS, type NameKept, type PersonView } from '@sh/shared'
+import { dayDateLabel, dayLabel, ERASED_NAME, eraseRefusal, irishToday, LEAVE_RECORD_YEARS, PAID_WORK_YEARS, type NameKept, type PersonView } from '@sh/shared'
 import { useState } from 'react'
 import { Confirm, Refusal, useAct } from '../act.tsx'
 import { useAccess } from '../role.ts'
@@ -17,7 +17,7 @@ import { personHref } from './PersonScreen.tsx'
  * the day the app erases it.
  */
 
-const dateLabel = (d: string) => `${dayLabel(d)} ${d.slice(0, 4)}`
+const dateLabel = (d: string) => dayDateLabel(d)
 /** In words, as a person would say it: "six years". */
 const years = (n: number) => `${['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'][n] ?? n} years`
 

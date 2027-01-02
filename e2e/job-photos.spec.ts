@@ -60,6 +60,8 @@ test('photos go on a job several at a time, open whole, show under Jobs › Phot
 
   await page.goto(`/#jobs/${jobId}/photos`)
   await grid.getByRole('button', { name: /^Open photo 2 of 2/ }).click()
+  // Drawn as the loss it is, as taking a person's photo off is (ADR 0239, 0381).
+  await expect(viewer.getByRole('button', { name: 'Take photo off' })).toHaveClass(/\bdanger\b/)
   await viewer.getByRole('button', { name: 'Take photo off' }).click()
   await viewer.getByRole('button', { name: 'Take it off' }).click()
   await expect(grid.getByRole('listitem')).toHaveCount(1)

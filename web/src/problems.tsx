@@ -67,7 +67,7 @@ function NotDoneList({ view }: { view: View }) {
                 {p.at.slice(0, 16) !== p.mutation.createdAt.slice(0, 16) && `, turned down ${when(p.at)}`}
               </p>
             </div>
-            <button type="button" onClick={() => void client.dismissProblem(p.mutation.id)} aria-label={`Dismiss: ${what}`}>
+            <button type="button" className="link quiet" onClick={() => void client.dismissProblem(p.mutation.id)} aria-label={`Dismiss: ${what}`}>
               Dismiss
             </button>
           </div>

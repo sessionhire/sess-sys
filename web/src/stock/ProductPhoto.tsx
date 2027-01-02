@@ -263,7 +263,7 @@ function ProductPhotoViewer({
                   {late ? 'Making it the cover…' : 'Make it the cover'}
                 </button>
               )}
-              <button type="button" onClick={() => setRemoving(true)} disabled={busy}>
+              <button type="button" className="link danger" onClick={() => setRemoving(true)} disabled={busy}>
                 Take photo off
               </button>
             </div>

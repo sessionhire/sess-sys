@@ -1,4 +1,5 @@
 import {
+  dayDateLabel,
   phoneShown,
   CERTIFICATE_KINDS,
   CERTIFICATE_LABELS,
@@ -62,7 +63,7 @@ import { SkillGrades, showsGrades } from './SkillGrades.tsx'
 export const personHref = (id: string) => `#crew/person/${encodeURIComponent(id)}`
 
 /** "Fri 3 Oct 2027": a certificate's expiry wants its year. */
-const dateLabel = (d: string) => `${dayLabel(d)} ${d.slice(0, 4)}`
+const dateLabel = (d: string) => dayDateLabel(d)
 
 /** A person's page in parts (ADR 0082), one at a time under their name. */
 export type PersonPart = 'coming' | 'details' | 'documents' | 'worked' | 'link'

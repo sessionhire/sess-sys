@@ -1,4 +1,4 @@
-import type { RmsClientStats, RmsLastCharged, RmsOpportunity } from '@sh/shared'
+import { dateLabel, type RmsClientStats, type RmsLastCharged, type RmsOpportunity } from '@sh/shared'
 import { useEffect, useState } from 'react'
 import { markSignedOut } from '../auth.ts'
 
@@ -72,7 +72,7 @@ export function clientWords(c: RmsClientStats): string {
   return [
     c.winPct === null ? `${c.quotes} quote${c.quotes === 1 ? '' : 's'}, none decided yet` : `Went ahead with ${c.ahead} of ${c.decided} (${c.winPct}%)`,
     c.discountPct ? `usually ${c.discountPct.toLocaleString('en-IE')}% off` : c.ahead ? 'usually no discount' : '',
-    c.lastOn ? `last ${new Date(`${c.lastOn}T12:00:00Z`).toLocaleDateString('en-IE', { day: 'numeric', month: 'short', year: 'numeric' })}` : '',
+    c.lastOn ? `last ${dateLabel(c.lastOn)}` : '',
   ]
     .filter(Boolean)
     .join(' · ')

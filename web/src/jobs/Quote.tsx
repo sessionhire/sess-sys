@@ -1,4 +1,6 @@
 import {
+  irishClock,
+  irishDay,
   changeAsks,
   pictureStands,
   lastTimeHere,
@@ -303,10 +305,7 @@ function ChangesAsked({ q }: { q: QuoteView }) {
   // Every request on this version, oldest first (ADR 0375): a second one adds to the first.
   const asks = changeAsks(q)
   if (!asks.length) return null
-  const when = (iso: string) => {
-    const at = new Date(iso)
-    return `${dayLabel(at.toLocaleDateString('sv-SE', { timeZone: 'Europe/Dublin' }))} at ${at.toLocaleTimeString('en-IE', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Dublin' })}`
-  }
+  const when = (iso: string) => `${dayLabel(irishDay(iso))} at ${irishClock(iso)}`
   const open = q.latest && q.status === 'sent'
   const next = open ? '. Amend the quote and send them the new version.' : '.'
   return (
@@ -348,11 +347,11 @@ function ChangesAsked({ q }: { q: QuoteView }) {
 function ClientLink({ q, on }: { q: QuoteView; on: boolean }) {
   const [copied, setCopied] = useState(false)
   if (q.acceptedOnline) {
-    const at = new Date(q.acceptedOnline.at)
-    const day = at.toLocaleDateString('sv-SE', { timeZone: 'Europe/Dublin' })
+    const at = q.acceptedOnline.at
+    const day = irishDay(at)
     return (
       <p className="accepted-online">
-        Accepted online by <b>{q.acceptedOnline.name}</b>, {dayLabel(day)} at {at.toLocaleTimeString('en-IE', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Dublin' })}.
+        Accepted online by <b>{q.acceptedOnline.name}</b>, {dayLabel(day)} at {irishClock(at)}.
         {/* Their own reference, typed with their yes (user flows of 24 November 2026, gap 13): what their accounts want on the invoice. */}
         {q.acceptedOnline.ref && (
           <>

@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.439.10',
+    date: '2027-01-02',
+    title: 'The same thing is drawn and written one way: small words to press, Close, taking away, sheets, dates and the page title',
+    what: "On Colly's go, the rest of finding 35 from the audit of 1 January: things the app drew or wrote more than one way. On a phone, a word to press inside a sentence (Start again, Change, Remove, a count that opens its list) was 20 to 24 pixels tall; it now has a fingertip's height to hit without the line moving, and a week's blocks, a quote group's name and the quick quote's cross are a fingertip tall too. Taking a photo off a job or a product, turning a venue's link off and Sign out everywhere now look like the losses they are before they are pressed, and combining two people asks in the same tone as combining two products; confirming a freelancer asks in that tone only when it closes somebody else's offer. A Close or Cancel outside a sheet's own bar is plain words everywhere. A press outside closes the sheet that puts an LED screen in the venue, as it closes the screen builder beside it, and no longer closes a sheet when text picked by a drag runs off its edge. Every date is written by one rule and in Ireland's day, so a phone set to another country no longer puts a late evening on the day after, and September reads Sep wherever it is written. At a desk the page's title sat at seven heights from screen to screen; it now sits at one on an area's own screens and one other on the screens under them, and eleven screens that drew their title inside a card (Price list, Past quotes, Tidy up, Kit in the notes, a count, the Bring in screens) have it in the page's head with the rest. A new automatic check stops these drifting again. Nothing to set.",
+    prs: [738],
+    adrs: [381],
+  },
+  {
     version: '1.439.9',
     date: '2027-01-02',
     title: 'Back closes what is open before it leaves the page, and a form keeps what was typed in it',

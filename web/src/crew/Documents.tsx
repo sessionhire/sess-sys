@@ -1,4 +1,5 @@
 import {
+  dayDateLabel,
   CERTIFICATE_SOON_DAYS,
   certificateFollows,
   certificateOf,
@@ -55,7 +56,7 @@ const base = import.meta.env.VITE_API_BASE ?? ''
 export const ACCEPT = DOCUMENT_ACCEPT
 
 /** "Fri 23 Oct 2026": a document's day wants its year. */
-const dateLabel = (d: string) => `${dayLabel(d)} ${d.slice(0, 4)}`
+const dateLabel = (d: string) => dayDateLabel(d)
 
 /** Whether the server can keep files, asked once while the app is open; unknown with no signal. */
 let known: DocumentStorage | undefined

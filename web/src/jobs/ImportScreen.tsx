@@ -98,10 +98,13 @@ export function ImportScreen({ view }: { view: View }) {
   return (
     <div className="app crew jobs import">
       <Top view={view} up={{ steps: [JOBS], here: 'Bring in from Google Calendar' }} />
-      <header className="title">
-        <h1 ref={heading} tabIndex={-1}>
-          {step.at === 'done' ? 'Brought in' : 'Bring in from Google Calendar'}
-        </h1>
+      {/* Its own title, since the focus goes to it as each step opens, drawn as every page's head is (common.tsx PageHead, ADR 0381). */}
+      <header className="page-head">
+        <div className="page-title-row">
+          <h1 className="page-title" ref={heading} tabIndex={-1}>
+            {step.at === 'done' ? 'Brought in' : 'Bring in from Google Calendar'}
+          </h1>
+        </div>
       </header>
       {connected && step.at !== 'done' && (
         <p className="hint step">

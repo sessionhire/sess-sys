@@ -63,7 +63,7 @@ export function CrewSignedIn({ person, on }: { person: PersonView; on: boolean }
             </Confirm>
           ) : (
             <div className="actions">
-              <button type="button" aria-busy={busy || undefined} disabled={busy} onClick={() => setAsking(true)}>
+              <button type="button" className="link danger" aria-busy={busy || undefined} disabled={busy} onClick={() => setAsking(true)}>
                 Sign out everywhere
               </button>
             </div>

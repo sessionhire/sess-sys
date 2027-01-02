@@ -197,7 +197,7 @@ export function PriceCheckCard({ view, onList }: { view: View; onList: (sheet: s
           <span>
             {r.done} of {r.total} looked up{r.stopping ? ', stopping…' : ''}
           </span>
-          <button type="button" className="secondary" onClick={() => change({ stopping: true })} disabled={r.stopping}>
+          <button type="button" onClick={() => change({ stopping: true })} disabled={r.stopping}>
             Stop
           </button>
         </div>
@@ -255,7 +255,7 @@ export function PriceCheckCard({ view, onList }: { view: View; onList: (sheet: s
             >
               {chosen.length ? `Use ${plural(chosen.length, 'price')}` : 'No prices chosen'}
             </button>
-            <button type="button" className="secondary" disabled={r.going} onClick={() => download(`replacement-values-${day}.csv`, priceCheckCsv(r.rows))}>
+            <button type="button" disabled={r.going} onClick={() => download(`replacement-values-${day}.csv`, priceCheckCsv(r.rows))}>
               Download the results
             </button>
           </div>
