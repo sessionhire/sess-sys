@@ -307,7 +307,9 @@ describe('erasing someone with no paid work', () => {
     // The old link says it doesn't work any more; both feed addresses answer as gone.
     const page = await app.inject({ url: `/f/${token}` })
     expect(page.statusCode).toBe(404)
-    expect(flashOf(page.body).message).toBe("This link doesn't work any more. Ask the office to send you a new one.")
+    expect(page.body).toContain("<h1>This link doesn't work any more</h1>")
+    expect(page.body).toContain("<title>Session Hire: this link doesn't work any more</title>")
+    expect(flashOf(page.body).message).toBe('Ask the office to send you a new one.')
     expect((await app.inject({ url: `/cal/${feed}.ics` })).statusCode).toBe(404)
     expect((await app.inject({ url: `/f/${token}/calendar.ics` })).statusCode).toBe(404)
     expect((await app.inject({ url: `/f/${token}/data.json` })).statusCode).toBe(404)

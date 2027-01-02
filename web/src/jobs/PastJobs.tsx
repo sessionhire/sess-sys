@@ -87,6 +87,7 @@ export function FromPastJob({
   chosen,
   onPick,
   heading = 'Start from a past job or quote',
+  top = false,
 }: {
   view: View
   client: string
@@ -100,6 +101,11 @@ export function FromPastJob({
   chosen: string | undefined
   onPick: (key: string | undefined, lines: Offered[]) => void
   heading?: string
+  /**
+   * Straight under the page's title, in a card with no title of its own (New quote): then its heading is the page's second
+   * level, drawn as the section it is, so a screen reader hears no level skipped (audit of 1 January 2027).
+   */
+  top?: boolean
 }) {
   const [search, setSearch] = useState('')
   const typed = search.trim().toLowerCase()
@@ -169,7 +175,7 @@ export function FromPastJob({
   const rmsDay = (o: RmsOpportunity) => (o.startsAt ? spanLabel({ start: irishDayOf(o.startsAt)!, end: irishDayOf(o.endsAt ?? o.startsAt)! }, today) : '')
   return (
     <section className="wide past-jobs" aria-label="Start from">
-      <h3>{heading}</h3>
+      {top ? <h2 className="section">{heading}</h2> : <h3>{heading}</h3>}
       <SearchField
         className="search"
         type="search"

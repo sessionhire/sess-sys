@@ -1,4 +1,5 @@
 import {
+  CODE_EXAMPLE,
   addressOnOneLine,
   batteryWords,
   DEFAULT_TRACKER_RADIUS_M,
@@ -367,7 +368,7 @@ function TrackerRow({ t, view }: { t: TrackerView; view: View }) {
           <form className="paste-pin" onSubmit={putOn} aria-label={`Put ${t.label} on an item`}>
             <label className="field">
               Put it on item number
-              <input value={number} onChange={(e) => setNumber(e.target.value)} placeholder="0123-004" autoComplete="off" />
+              <input value={number} onChange={(e) => setNumber(e.target.value)} placeholder={CODE_EXAMPLE} autoComplete="off" />
             </label>
             <button type="submit" disabled={!number.trim()}>
               Put it on

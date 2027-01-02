@@ -1637,8 +1637,9 @@ export function Draft({ q, view, job, onPrint }: { q: QuoteView; view: View; job
         {bothChanged.length > 0 && (
           <p className="warn-line both-changed" role="status">
             Someone else changed {bothChanged.length === 1 ? `“${bothChanged[0]}”` : `${bothChanged.length} of the same lines`} while you were on it. Yours is kept, and the rest of their changes are in.{' '}
+            {/* Named for what it does, as every other press is (audit of 1 January 2027): the app's own word for putting a notice away. */}
             <button type="button" className="link quiet" onClick={() => setBothChanged([])}>
-              OK
+              Dismiss
             </button>
           </p>
         )}

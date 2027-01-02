@@ -1,4 +1,4 @@
-import { LOGO_SVG, newId, type OfficeDetails } from '@sh/shared'
+import { CODE_EXAMPLE, LOGO_SVG, newId, type OfficeDetails } from '@sh/shared'
 import { CSS, fieldError, flash, h, invalid, landing, officeBlock, REFUSED, titled, STATUS_BAR, keepLine, TEXT_SIZE_META, TEXT_SIZE_SCRIPT } from './page.ts'
 
 /**
@@ -55,7 +55,7 @@ ${STATUS_BAR}
   <section id="report">
     <form method="post" action="${h(d.base)}/broken#${REFUSED}">
       <input type="hidden" name="id" value="${h(k?.get('id') || newId())}">
-      <label${landing(number)}>Its number, from the label <input name="number" autocomplete="off" placeholder="e.g. SH-001234"${number ? invalid(number) : ''} value="${h(k?.get('number'))}"></label>${number ? fieldError(number, d.flash!.text) : ''}
+      <label${landing(number)}>Its number, from the label <input name="number" autocomplete="off" placeholder="e.g. ${CODE_EXAMPLE}"${number ? invalid(number) : ''} value="${h(k?.get('number'))}"></label>${number ? fieldError(number, d.flash!.text) : ''}
       <label${landing(product)}>Or, with no label, the product <input name="product" autocomplete="off" placeholder="e.g. Shure SM58"${product ? invalid(product) : ''} value="${h(k?.get('product'))}"></label>${product ? fieldError(product, d.flash!.text) : ''}
       <fieldset>
         <legend>What's wrong</legend>

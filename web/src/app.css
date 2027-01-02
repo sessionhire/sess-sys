@@ -200,6 +200,9 @@ body { margin: 0; background: var(--bg); color: var(--ink); }
  * largest (ADR 0073, steps.css), and a version on What's changed (below).
  */
 .card h3 { font-size: var(--text-small); font-weight: 700; }
+/* A section straight under the page's title, in a card with no title of its own (New quote): the page's second level, drawn as the
+   section it is, so the levels run one, two and a screen reader hears none skipped (audit of 1 January 2027). */
+.card h2.section { margin: var(--ds-space-4) 0; font-size: var(--text-small); line-height: inherit; }
 /* A group can head a run of cards too, as To read heads the applications: then it's the page's h2, in the same label capitals. */
 .card :is(h2, h3).group { font-size: var(--text-pill); font-weight: 700; line-height: var(--ds-text-label-leading); text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
 /* The page's own main thing (its list, its form) stands straight on the page under its title, not in a box of its own: a box is for a part

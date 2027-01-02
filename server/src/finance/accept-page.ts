@@ -14,6 +14,8 @@ import {
   anyLineDiscount,
   linesByGroup,
   clientShowsOf,
+  chargeWords,
+  headsKit,
   linesUnder,
   money,
   paymentTermsLine,
@@ -82,7 +84,7 @@ const page = (title: string, body: string) => `<!doctype html><html lang="en-IE"
 const QUOTE_CSS = `
 .quote-lines{width:100%;border-collapse:collapse;font-size:${sized(dsText.touch.body.size)}}.quote-lines th,.quote-lines td{padding:8px 0;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
 .quote-lines th{font-size:${sized(dsText.touch.caption.size)};color:var(--muted);font-weight:600}.quote-lines .n{text-align:right;white-space:nowrap;padding-left:12px}
-.quote-lines small{display:block;color:var(--muted)}.quote-lines tr.group-total th{text-align:left;font-weight:400;color:var(--muted)}.quote-lines tr.group-total td{font-weight:700}.quote-lines tr.group th{padding-top:16px;text-transform:uppercase;letter-spacing:.06em}.quote-lines tr.group-only th{color:var(--ink);font-size:inherit;font-weight:600}
+.quote-lines small{display:block;color:var(--muted)}.quote-lines tr.has-under td,.quote-lines tr.under:not(.last) td{border-bottom:0}.quote-lines tr.under td{padding-top:0;color:var(--muted)}.quote-lines tr.under td:first-child{padding-left:12px}.quote-lines tr.group-total th{text-align:left;font-weight:400;color:var(--muted)}.quote-lines tr.group-total td{font-weight:700}.quote-lines tr.group th{padding-top:16px;text-transform:uppercase;letter-spacing:.06em}.quote-lines tr.group-only th{color:var(--ink);font-size:inherit;font-weight:600}
 .totals{display:grid;grid-template-columns:1fr auto;gap:4px 16px;margin:0}.totals dt{color:var(--muted)}.totals dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
 .totals .total{font-weight:700;font-size:${sized(dsText.touch.title.size)};color:var(--ink)}
 .accept{background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:12px;padding:16px}
@@ -101,13 +103,18 @@ function lines(s: Sheet): string {
       .filter((g) => g.lines.some((l) => !l.words))
       .map((g) => `<tr class="group-only"><th scope="row">${h(g.group)}</th><td class="n">${money(groupCents(g.lines, s.q.lines))}</td></tr>`)
       .join('')}</tbody></table>`
+  // Each line with what the printed quote has in its columns (ADR 0295, decision 4: the same everywhere the client looks; audit
+  // of 1 January 2027): how many, for how long and the VAT, with its price each when the office chose that, in one line under its
+  // name as the app has it on a phone. This page is a phone's width at its widest, so a column each would crowd the name out.
+  const prices = clientShowsOf(s.q) === 'prices'
+  const vat = (l: { vat: keyof typeof VAT_LABELS }) => ` · VAT\u00a0${VAT_LABELS[l.vat]}`
   const rows = groups.map(
     ({ group: g, lines: ls }) =>
-      `<tr class="group"><th colspan="3" scope="rowgroup">${h(g)}</th></tr>` +
+      `<tr class="group"><th colspan="2" scope="rowgroup">${h(g)}</th></tr>` +
       ls
         .map((l) => {
           // Words only (ADR 0128): as written, across the row.
-          if (l.words) return `<tr class="words"><td colspan="3">${h(l.what)}</td></tr>`
+          if (l.words) return `<tr class="words"><td colspan="2">${h(l.what)}</td></tr>`
           const under = linesUnder(s.q.lines, l.id)
           const off = lineDiscountCents(l)
           // A line's own discount under its amount (Colly, 26 November 2026), as the printed quote has it in its own column.
@@ -116,14 +123,34 @@ function lines(s: Sheet): string {
             (off ? `<small>${pctWord(l.discountPct!)} off, −${money(off)}</small>` : '')
           // An LED screen (ADR 0207) says what it is, its panels and pixels, before the kit that makes it.
           const about = l.screen && l.includes ? `<small>${h(l.includes)}</small>` : ''
-          const inIt = under.length ? `<small>With ${h(under.map((u) => `${u.qty} × ${u.what}`).join(', '))}</small>` : l.includes && !about ? `<small>${h(l.includes)}</small>` : ''
-          return `<tr><td>${h(l.what)}${about}${inIt}</td><td class="n">${l.qty}</td><td class="n">${amount}</td></tr>`
+          // A package or a screen charged by its kit (ADRs 0116, 0207): each of its kit under it with its own sum, as on paper.
+          // Kit that comes in the line's own price is named in a sentence, as before.
+          const byKit = under.length > 0 && !l.unitCents && headsKit(l)
+          const priced = (u: (typeof under)[number]) => u.unitCents > 0 && !u.included
+          const sums = under.some(priced)
+          const inIt =
+            under.length && !sums ? `<small>With ${h(under.map((u) => `${u.qty} × ${u.what}`).join(', '))}</small>` : l.includes && !about ? `<small>${h(l.includes)}</small>` : ''
+          const sum = `<small class="line-sum">${h((byKit ? (prices ? 'Its kit, priced below' : 'Its kit, below') : chargeWords(l, prices)) + vat(l))}</small>`
+          return (
+            `<tr${sums ? ' class="has-under"' : ''}><td>${h(l.what)}${about}${inIt}${sum}</td><td class="n">${amount}</td></tr>` +
+            (sums
+              ? under
+                  .map(
+                    (u, i) =>
+                      // One that comes with it at no price of its own says how many beside its name, and Included where its amount would be.
+                      `<tr class="under${i === under.length - 1 ? ' last' : ''}"><td>${
+                        priced(u) ? `${h(u.what)}<small class="line-sum">${h(chargeWords(u, prices))}</small>` : h(`${u.qty} × ${u.what}`)
+                      }</td><td class="n">${priced(u) ? money(lineCents(u)) : 'Included'}</td></tr>`
+                  )
+                  .join('')
+              : '')
+          )
         })
         .join('') +
       // Each department's subtotal at its end (Colly, 18 November 2026); with one group it's the quote's subtotal.
-      (groups.length > 1 ? `<tr class="group-total"><th colspan="2" scope="row">${h(g)} subtotal</th><td class="n">${money(groupCents(ls, s.q.lines))}</td></tr>` : '')
+      (groups.length > 1 ? `<tr class="group-total"><th scope="row">${h(g)} subtotal</th><td class="n">${money(groupCents(ls, s.q.lines))}</td></tr>` : '')
   )
-  return `<table class="quote-lines"><thead><tr><th scope="col">What</th><th scope="col" class="n">How many</th><th scope="col" class="n">Amount</th></tr></thead><tbody>${rows.join('')}</tbody></table>`
+  return `<table class="quote-lines"><thead><tr><th scope="col">What</th><th scope="col" class="n">Amount</th></tr></thead><tbody>${rows.join('')}</tbody></table>`
 }
 
 function totals(s: Sheet): string {

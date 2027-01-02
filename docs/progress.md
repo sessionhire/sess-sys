@@ -3,6 +3,56 @@
 Newest first. Each entry says what changed, what was checked, and what is
 waiting on someone.
 
+## 2 January 2027: A link page says what the app says, and a tap lands on the link that was pressed
+
+On Colly's go ("You can continue working through that list"), the fourth batch of the audit's small findings: the
+seven about pages opened from a link and the last small ones about words
+([ADR 0385](adr/0385-a-link-page-says-what-the-app-says-and-a-tap-lands-where-it-was-pressed.md)). 1.439.14.
+
+- **The client's quote link** (`server/src/finance/accept-page.ts`) draws each line as its name, its sum in words
+  under it and its amount, two columns at every width. The words are `chargeWords`, moved from
+  `web/src/jobs/QuoteLine.tsx` to `shared/src/quotes.ts` so the app's phone layout and the link say the same. At
+  "prices" the sum has the price each; at "lines" how many and the days. A package or LED screen charged by its kit
+  lists the kit in rows of its own, as `quote-pdf.ts` does.
+- **The quote email** (`server/src/finance/quote-email-html.ts`): the white tile is drawn only round a picture, and
+  the company's name in words takes the email's ink in light and dark.
+- **Small red words** use `BRAND_INK`, the app's own `accent-ink` for a light page (`#c8202e`, 5.7 to 1 on white):
+  the quote's number, a group's head and the discount and package notes (`quote-pdf.ts`), "Statement"
+  (`damage.ts`), and links in the email. `BRAND` stays for the band, the rule and the total's fill.
+- **Add products from a link** (`server/src/crew/add-products-link.ts`) passes on only the person's own daily limit
+  as a reason. The refusal for a Claude that isn't set up (`server/src/assistant/routes.ts`) points to Admin ›
+  Claude and names no setting.
+- **`CODE_EXAMPLE`** (`shared/src/stock.ts`) is the one example of a label's number: the two link pages
+  (`broken-page.ts`, `help-page.ts`), the pick list, counts, inspections, trackers and the stock search, and the two
+  messages that say what a number looks like.
+- **A link that no longer works** (`renderGone`, `server/src/crew/page.ts`) has an `h1` and the same words as its
+  title.
+- **Links that sit one over another** in the link pages' shared CSS (`.glance a`, `.office a`, `footer a`, a phone
+  number in a list) are boxes 44 px tall, in place of an unseen area round each, which overlapped. `.glance` and
+  `.office` are flex rows that wrap. The page's scroll padding follows the taller line at the top. Print keeps them
+  tight.
+- **In the app:** New quote's three headings are `h2` (`h2.section` in `web/src/app.css` draws one as a section;
+  `FromPastJob` takes `top`). `web/src/AccountScreen.tsx` titles a Company section's own page on a phone. "sign-in"
+  in three lines, "Dismiss" for "OK" (`QuoteDraft.tsx`). Chrome on a phone says where the Brother prints from
+  (`web/src/stock/ptouch-parts.tsx`).
+
+Checked: `e2e/link-pages.spec.ts` now presses just inside the top and bottom edge of every link on every page
+reached from a freelancer's link, at standard and the largest text, and checks the link under the press is that
+link. Against the old styles it failed on the freelancer's page (both pairs) and the call sheet (two pairs of phone
+numbers); it passes on the new ones. New server tests for the client's link at "lines" and "prices", the email's name
+cell and link colour, the two reds' contrast on white, the Add products page's words and the dead link's heading;
+shared tests for a line's sum in words. Run here: 103 browser tests over the 32
+spec files that read the touched pages, 189 server tests in 11 files and 54 shared tests, and the type checks. The
+full suite runs in the pull request's checks. Looked at on a phone: the freelancer's page and a call sheet at standard
+and the largest text, and a Company section's page.
+
+Left as it is, with the reasons in the ADR: signing in by an emailed code (Colly's decision of 24 December), a WebP
+logo in the email, an item's Print label as the filled button on a phone (ADR 0239), and three links that finish a
+sentence with a small letter.
+
+Learning for the design system, in the ADR: an unseen tap area suits one link in a sentence, and overlaps where links
+stack.
+
 ## 2 January 2027: A 3D plan's page in cards, a freelancer's data in words, and the December screens say what they do
 
 On Colly's go ("You can continue working through that list"), the third batch of the audit's small findings: the

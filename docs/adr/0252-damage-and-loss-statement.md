@@ -1,6 +1,6 @@
 # ADR 0252: A job's damage and loss statement for the client
 
-- **Status:** accepted
+- **Status:** accepted; the word "Statement" is in the darker red that reads on white, by [ADR 0385](0385-a-link-page-says-what-the-app-says-and-a-tap-lands-where-it-was-pressed.md)
 - **Date:** 8 December 2026
 - **Asked for by:** Colly, who on 8 December said yes to damage statements from the gap analysis of 6 December
   (gap 5, A3 on the work list): a note of what was damaged or lost on a job, to send the client.

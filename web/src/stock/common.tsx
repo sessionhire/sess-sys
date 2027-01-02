@@ -1,4 +1,5 @@
 import {
+  CODE_EXAMPLE,
   dateLabel as dateWords,
   itemByCode,
   MAX_QTY,
@@ -303,7 +304,7 @@ export function PutByNumber({ w, heading, label, button, why, to, done }: {
           <input
             value={number}
             onChange={(e) => setNumber(e.target.value)}
-            placeholder="e.g. 0123-004"
+            placeholder={`e.g. ${CODE_EXAMPLE}`}
             autoComplete="off"
             autoCapitalize="characters"
             enterKeyHint="done"

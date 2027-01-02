@@ -208,7 +208,9 @@ export function registerAddProductsLink(app: FastifyInstance, { db, files, assis
     const status = await productReadStatus(assistant)
     const enough = status.ok ? assistant.pace.enough(reader(person)) : undefined
     return reply.type('text/html').send(
-      renderAddStart({ base: base(req, person.linkToken), reads: status.ok && !enough, why: enough ?? status.why, office: await officeFor(db), flash, added: done.get(person.id) })
+      // Why it can't is said only when it is theirs (as many as a day allows): how the office has Claude set up, switched or
+      // limited is for the office's own screens (audit of 1 January 2027).
+      renderAddStart({ base: base(req, person.linkToken), reads: status.ok && !enough, why: enough, office: await officeFor(db), flash, added: done.get(person.id) })
     )
   })
 

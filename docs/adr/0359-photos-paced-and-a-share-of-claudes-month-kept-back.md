@@ -1,6 +1,6 @@
 # ADR 0359: One person's photos are paced, and part of Claude's month is kept for the office
 
-- **Status:** accepted
+- **Status:** accepted; a freelancer's Add products page says only that photos can't be read, and the office's reason stays on the office's screens, by [ADR 0385](0385-a-link-page-says-what-the-app-says-and-a-tap-lands-where-it-was-pressed.md)
 - **Date:** 1 January 2027
 - **Asked for by:** Colly, 1 January 2027, choosing what to fix next from the audit of 1 January 2027 (finding 12).
 - **Changes:** ADR 0203 (adding many products from photos), which set no pace for one person and counted a read at "a few cents".

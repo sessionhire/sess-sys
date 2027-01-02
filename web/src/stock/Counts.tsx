@@ -1,4 +1,5 @@
 import {
+  CODE_EXAMPLE,
   compareCount,
   countSummaryWords,
   dayLabel,
@@ -564,7 +565,7 @@ function Counting({ view, d }: { view: View; d: CountDraft }) {
             type="search"
             enterKeyHint="go"
             autoComplete="off"
-            placeholder="0123-004"
+            placeholder={CODE_EXAMPLE}
             value={typed}
             onChange={(e) => setTyped(e.target.value)}
             aria-label="Number or serial"

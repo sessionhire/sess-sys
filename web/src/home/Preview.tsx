@@ -33,7 +33,7 @@ export const PERSONAS: readonly Persona[] = [
   { key: 'head', name: 'Head of department', who: 'Audio, LX, video or rigging', sees: 'Home for one department: its people, its kit, its leave and certificates.' },
   { key: 'warehouse', name: 'Warehouse', who: 'Getting the kit out and back', sees: "Home for the warehouse: what's going out, what's still out, what's broken." },
   { key: 'staff', name: 'Staff crew', who: 'Employed technicians', sees: 'Home for me: my bookings and offers to answer, my leave.' },
-  { key: 'freelancer', name: 'Freelancer', who: 'Their own phone, no app, no login', sees: 'Their private page: offers to answer, bookings, timesheets.' },
+  { key: 'freelancer', name: 'Freelancer', who: 'Their own phone, no app, no sign-in', sees: 'Their private page: offers to answer, bookings, timesheets.' },
 ]
 
 const KEY = 'sh.preview'

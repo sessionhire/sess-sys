@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.439.14',
+    date: '2027-01-02',
+    title: 'The client’s quote link says as much as the PDF, a tap on a freelancer’s page lands on the link pressed, and small red words read on white',
+    what: "On Colly's go, the small findings from the audit of 1 January about the pages a client or a freelancer opens from a link, and the last small ones about words. The client's quote link now says as much as the PDF: each line has its sum in words under its name, with the price each when the quote is set to show prices (“10 × €15.00 a day × 2 days”) and how many and the days when it shows lines only, and a package or an LED screen charged by its kit lists that kit with each part's sum, as the PDF does. In the quote email, a company name written in words (when there is no logo picture) no longer sits on a white box, so it reads when a mail program is in dark colours. Small red words on the printed quote, the damage statement and the email (the quote's number, a group's heading, discount notes, “Statement”, links) are in a darker red that reads properly on white; the bands and the total keep the brand red. When photos can't be read, a freelancer's Add products page says so and to type it in, without the office's reason. “Its number, from the label” shows the same example everywhere, 0123-004. A link that no longer works has a heading and a name in its tab. On a freelancer's page, a tap on a link now opens the link that was pressed: the line at the top (“1 offer to answer”, “Next: …”), the office's phone and email, the two lines at the foot and the phone numbers on a call sheet were close enough that the lower half of one opened the next, so a tap on one person's number could ring the person under them. Each is now a full thumb's height by itself, and a test presses the edges of every link on every page. In the app: New quote's headings are at the right level for a screen reader, a section under Admin › Company is titled by its own name on a phone, three lines say “sign-in” where they said “login”, a button that said “OK” says “Dismiss”, and Chrome on a phone says where the Brother printer prints from. Left as they are, with the reasons in the decision record: signing in by an emailed code (Colly's decision of 24 December), and an item's Print label as the main button on a phone while items are still being labelled.",
+    prs: [742],
+    adrs: [385],
+  },
+  {
     version: '1.439.13',
     date: '2027-01-02',
     title: 'The 3D plan page in cards, your own data as a page you can read, and the December screens say what they do',

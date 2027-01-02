@@ -67,7 +67,9 @@ test('archived, then erased through the question in place: the card says so and 
   const phone = await (await browser.newContext({ viewport: phoneSize, javaScriptEnabled: false })).newPage()
   const gone = await phone.goto(link!)
   expect(gone?.status()).toBe(404)
-  await expect(phone.getByText("This link doesn't work any more. Ask the office to send you a new one.")).toBeVisible()
+  await expect(phone.getByRole('heading', { level: 1, name: "This link doesn't work any more" })).toBeVisible()
+  await expect(phone).toHaveTitle("Session Hire: this link doesn't work any more")
+  await expect(phone.getByText('Ask the office to send you a new one.')).toBeVisible()
 
   // The history says it happened, with no name. It's grouped (ADR 0006): this laptop's changes one after another are one line, the newest, opened on a tap.
   await office.goto('/#history')

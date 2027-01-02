@@ -27,7 +27,7 @@ import { client } from '../sync.ts'
 import { useView } from '../view.ts'
 import { drawPtouchCableLabel, paintPtouchDots, ptouchTypeReady, type PtouchCableLabel } from './ptouch-draw.ts'
 import { netPrinter, printOnPtouch, ptouchPlugin, ptouchWhere, RELAY_PRINTER, type PtouchPrinter } from './ptouch-link.ts'
-import { thisDevice } from '../thisDevice.ts'
+import { handheld, thisDevice } from '../thisDevice.ts'
 
 /**
  * The parts both Brother P-touch cards share (ADR 0277): one product's
@@ -347,6 +347,17 @@ export function PtouchPrint({
   const none = () =>
     wifi ? (
       <PtouchAddress now={address} onDone={() => void look()} />
+    ) : handheld() ? (
+      // Chrome on a phone or tablet can reach a printer on its own cable, but that is nobody's way of working: it says where the
+      // Brother does print from, and keeps the cable as the quiet second thing (audit of 1 January 2027).
+      <div className="ptouch-none">
+        <p className="hint" role="note">
+          The Brother prints from the Session Hire app on {thisDevice()}, or from Chrome on a computer with the printer on its USB cable.
+        </p>
+        <button type="button" className="link quiet" onClick={choose}>
+          It’s on {thisDevice()}’s USB cable
+        </button>
+      </div>
     ) : (
       <div className="ptouch-none">
         <p className="hint" role="note">

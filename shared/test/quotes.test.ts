@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Billing } from '../src/billing.ts'
 import type { PullResponse, PushRequest, PushResponse } from '../src/protocol.ts'
 import { paymentTerms, paymentTermsLabel, paymentTermsLine } from '../src/jobs.ts'
-import { chargedFor, hireRates, lineCostOf, ownKitUncosted, quoteMargin, packageIncludes, changesFromJob, csvText, depositCents, quoteNumberLabel, validUntil, versionChanges, lineCents, linesFor, quoteLine, linesByGroup, money, quoteTotals, vatPeriodOf, type Quote, type QuoteLine } from '../src/quotes.ts'
+import { chargeWords, chargedFor, hireRates, lineCostOf, ownKitUncosted, quoteMargin, packageIncludes, changesFromJob, csvText, depositCents, quoteNumberLabel, validUntil, versionChanges, lineCents, linesFor, quoteLine, linesByGroup, money, quoteTotals, vatPeriodOf, type Quote, type QuoteLine } from '../src/quotes.ts'
 import { dayPriceFromRms } from '../src/rms-prices.ts'
 import { MemoryStorage, SyncClient, type Transport } from '../src/sync/client.ts'
 import { belowZero, invoicesCsv, marginsByMonth, quoteRows, quoteRowShown, quotesToFollow, vatSummaryCsv, type JobMoney, type QuoteView } from '../src/sync/money-view.ts'
@@ -47,6 +47,27 @@ describe('the printed quote (ADR 0084)', () => {
     expect(c.changed.map((x) => [x.line.qty, x.was.qty])).toEqual([[10, 8]])
     expect(c.discount).toEqual({ was: 0, now: 10 })
     expect(versionChanges(was, { ...was, lines: was.lines.map((l) => ({ ...l, id: `${l.id}2` })) })).toEqual({ added: [], removed: [], changed: [], discount: null, agreed: null })
+  })
+})
+
+describe("a line's sum in words, under its name (ADR 0295; the app on a phone and the client's link)", () => {
+  it('says how many, at what price and for how long, and leaves the price out when the client is shown lines alone', () => {
+    const mics = line({ kind: 'kit', what: 'Shure SM58', qty: 10, days: 2, unitCents: 1500 })
+    expect(chargeWords(mics)).toBe('10 × €15.00 a day × 2 days')
+    expect(chargeWords(mics, false)).toBe('10 × 2 days')
+    expect(chargeWords({ ...mics, discountPct: 10 })).toBe('10 × €15.00 a day × 2 days, less 10%')
+    expect(chargeWords({ ...mics, discountPct: 10 }, false)).toBe('10 × 2 days, less 10%')
+    expect(chargeWords({ ...mics, rate: 'weekly', days: 1 })).toBe('10 × €15.00 a week × 1 week')
+    expect(chargeWords({ ...mics, rate: 'weekly', days: 2 }, false)).toBe('10 × 2 weeks')
+    expect(chargeWords({ ...mics, rate: 'week3', days: 3, out: 5 })).toBe('10 × €15.00 a day × 3 days (5 days out, 3 Day Week)')
+  })
+  it('says once for what is charged once, and no charge for what is given', () => {
+    expect(chargeWords(line({ per: 'once' }))).toBe('€100.00 once')
+    expect(chargeWords(line({ per: 'once', qty: 2 }))).toBe('2 × €100.00 once')
+    expect(chargeWords(line({ per: 'once' }), false)).toBe('Once')
+    expect(chargeWords(line({ per: 'once', qty: 2 }), false)).toBe('2, once')
+    expect(chargeWords(line({ included: true }))).toBe('No charge')
+    expect(chargeWords(line({ included: true, qty: 3 }), false)).toBe('3, no charge')
   })
 })
 

@@ -125,7 +125,9 @@ export class Assistant {
    */
   async refusal(what: 'office' | 'kit' = 'office'): Promise<{ code: number; error: string } | undefined> {
     const s = await this.status()
-    if (!s.configured) return { code: 409, error: 'Claude isn’t set up on the server yet: it needs ANTHROPIC_API_KEY in Railway.' }
+    // What it needs is named under Admin › Claude and on the status page, for whoever looks after the server: this line is
+    // read on the floor too, by whoever is adding products (audit of 1 January 2027).
+    if (!s.configured) return { code: 409, error: 'Claude isn’t set up on the server yet. Admin › Claude says what it needs.' }
     if (!s.on) return { code: 409, error: 'Claude is turned off. The office can turn it on under Admin › Claude.' }
     if (s.spentCents >= s.limitCents) return { code: 429, error: 'Claude has used this month’s limit, so it can’t be asked again until the 1st.' }
     if (what === 'kit' && s.spentCents >= kitLimitCents(s.limitCents)) return { code: 429, error: KIT_LIMIT_USED }

@@ -763,7 +763,7 @@ export function CrewScreen() {
 
       {page === 'people' && (
         <p className="hint">
-          Freelancers answer from their own private link: no app or login. Send it with an offer by WhatsApp, text or email.
+          Freelancers answer from their own private link: no app or sign-in. Send it with an offer by WhatsApp, text or email.
           {people.size > 0 && ' Their bookings also appear in their own calendar if they subscribe from that page.'}
         </p>
       )}
