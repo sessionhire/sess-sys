@@ -1,6 +1,6 @@
 # ADR 0312: Freelancers sign in to their own page with a code
 
-- **Status:** accepted
+- **Status:** accepted; wrong codes are counted by the address they came from as well, twenty in a day, and the office is told when everyone’s pause is reached, by [ADR 0388](0388-every-way-in-says-who-it-is-for.md)
 - **Date:** 23 December 2026
 - **Asked for by:** Colly, 23 December 2026: "freelancers being able to login using their own emails / phone numbers might be a
   good idea to have", signed in for good in the phone apps once they're released, and on the web until then. Of four steps

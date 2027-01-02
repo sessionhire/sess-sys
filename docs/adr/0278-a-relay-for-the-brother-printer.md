@@ -1,6 +1,6 @@
 # ADR 0278: A relay for the Brother printer, on a spare computer by it
 
-- **Status:** accepted
+- **Status:** accepted; its way in asks for the key first and counts wrong ones, by [ADR 0388](0388-every-way-in-says-who-it-is-for.md)
 - **Date:** 11 December 2026
 - **Asked for by:** Colly, 11 December 2026: "Can we put another machine on the network that acts as the proxy for the
   printer if needed?", "Yes" to the plan, then "Could you make it for a raspberry pi and for macOS and windows too? I

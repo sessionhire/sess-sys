@@ -5,7 +5,9 @@ import { buildApp } from '../src/app.ts'
 import { pgliteDb } from '../src/db.ts'
 import { readHistory } from '../src/history.ts'
 import { asRead } from '../src/reading.ts'
+import { WRONG_KEYS } from '../src/http.ts'
 import { readDigitalMatter } from '../src/trackers/digital-matter.ts'
+import { DIGITAL_MATTER_PATH, TRACKERS_KEY_LENGTH, trackersKeyWarning } from '../src/trackers/routes.ts'
 
 /**
  * Trackers on kit (ADR 0107): Digital Matter's server posts each report,
@@ -108,6 +110,28 @@ async function company() {
 }
 
 describe('reports coming in', () => {
+  it('asks for the key before a report is read, and has an address that keeps giving a wrong one wait out the minute (ADR 0388)', async () => {
+    const { app } = await server()
+    const knock = (authorization: string, from: string, payload: string | object = edge('1', new Date(), WAREHOUSE)) =>
+      app.inject({ method: 'POST', url: DIGITAL_MATTER_PATH, headers: { authorization, 'x-forwarded-for': from, 'content-type': 'application/json' }, payload })
+    // Turned away on what it carries: what it sent is never read, so it isn't told its report was the wrong shape.
+    expect((await knock('Bearer nope', '198.51.100.9', '{"not json')).statusCode).toBe(401)
+    for (let i = 1; i < WRONG_KEYS.max; i++) expect((await knock(`Bearer nope-${i}`, '198.51.100.9')).statusCode).toBe(401)
+    const shut = await knock('Bearer nope-again', '198.51.100.9')
+    expect(shut.statusCode).toBe(429)
+    expect(Number(shut.headers['retry-after'])).toBeGreaterThan(0)
+    expect((await knock(`Bearer ${KEY}`, '198.51.100.9')).statusCode).toBe(429)
+    // The service itself, from its own address, is never counted: only wrong keys are.
+    await ok(app, 'trackers.use', { on: true })
+    for (let i = 0; i < WRONG_KEYS.max + 5; i++) expect((await knock(`Bearer ${KEY}`, '203.0.113.5')).statusCode).toBe(200)
+  })
+
+  it('says at start-up when the key is short', () => {
+    expect(trackersKeyWarning(undefined)).toBeUndefined()
+    expect(trackersKeyWarning('x'.repeat(TRACKERS_KEY_LENGTH))).toBeUndefined()
+    expect(trackersKeyWarning('trackers')).toMatch(/^TRACKERS_KEY is 8 characters: change it to one of at least 24/)
+  })
+
   it('are taken only with the key, while trackers are on, in a shape Digital Matter sends', async () => {
     const none = await server(undefined)
     expect((await post(none.app, edge('1', new Date(), WAREHOUSE))).statusCode).toBe(503)

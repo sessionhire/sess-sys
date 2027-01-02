@@ -57,7 +57,7 @@ describe('choosing the database', () => {
   it('reports the database in the health check', async () => {
     const app = await buildApp({ db: await open({}) })
     try {
-      const health = (await app.inject('/api/health')).json()
+      const health = (await app.inject('/api/health/full')).json()
       expect(health).toMatchObject({ ok: true, db: 'memory', cursor: 0 })
     } finally {
       await app.close()

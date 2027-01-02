@@ -1,6 +1,6 @@
 # ADR 0317: Bugs and ideas from a freelancer's own page
 
-- **Status:** accepted
+- **Status:** accepted; erasing the sender takes their name, emails and phone numbers out of a report’s words, by [ADR 0388](0388-every-way-in-says-who-it-is-for.md)
 - **Date:** 24 December 2026
 - **Asked for by:** Colly, 24 December 2026 ("add in the freelancers page a way to request a feature or report a bug")
 - **Builds on:** [ADR 0002](0002-crew-booking-links.md) (their page is plain HTML), [ADR 0058](0058-notifications.md)

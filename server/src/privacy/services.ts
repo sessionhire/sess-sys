@@ -40,6 +40,8 @@ export interface PrivacyFacts {
   errors: 'eu' | 'elsewhere' | null
   /** Current RMS is read. */
   rms: boolean
+  /** Backups and people's files are locked where they are kept: the server has its key for them (docs/backups.md). */
+  locked: boolean
 }
 
 /** What the server was started with, beside the switches in Admin. */
@@ -49,6 +51,8 @@ export interface PrivacySetUp {
   trackers?: boolean
   /** Sentry's address for the project, where error reports go. */
   errors?: string
+  /** The key that locks backups and files is set. The page says they are locked only while it is (ADR 0388). */
+  locked?: boolean
 }
 
 export async function privacyFacts(q: Queryable, set: PrivacySetUp): Promise<PrivacyFacts> {
@@ -66,6 +70,7 @@ export async function privacyFacts(q: Queryable, set: PrivacySetUp): Promise<Pri
     trackers: !!set.trackers && (await getTrackerSettings(q)).on,
     errors: set.errors ? (reportsStayInEu(set.errors) ? 'eu' : 'elsewhere') : null,
     rms: !!set.rms,
+    locked: !!set.locked,
   }
 }
 
@@ -89,8 +94,8 @@ export const SERVICES: readonly Service[] = [
   },
   {
     name: 'Railway',
-    says: () =>
-      "runs the app and keeps its files and its locked backups, in the Netherlands. It's an American company, and its own log of visits (the time, the address opened and the visitor's internet address) is kept in the United States for up to 90 days.",
+    says: (f) =>
+      `runs the app and keeps its files and its ${f.locked ? 'locked ' : ''}backups, in the Netherlands. It's an American company, and its own log of visits (the time, the address opened and the visitor's internet address) is kept in the United States for up to 90 days.`,
     hosts: ['t3.storageapi.dev'],
   },
   {

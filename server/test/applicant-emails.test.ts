@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { GMAIL_READ_SCOPE, GMAIL_SEND_SCOPE, Gmail } from '../src/assistant/gmail.ts'
 import { seal } from '../src/calendar/crypto.ts'
 import { applicantEmail } from '../src/applications/emails.ts'
-import { WINDOWS, server, staff } from './people.ts'
+import { WINDOWS, sendJoin, server, staff } from './people.ts'
 
 /**
  * Emails to people who applied (ADR 0193): off until the office turns them on; then one goes from the operations
@@ -11,7 +11,6 @@ import { WINDOWS, server, staff } from './people.ts'
  */
 
 const SECRET = 'google-secret'
-const FORM = { 'content-type': 'application/x-www-form-urlencoded' }
 
 function fakeGmail() {
   const sent: string[] = []
@@ -52,13 +51,7 @@ async function setUp() {
   const colly = await staff(app, db, 'Colly Hewson', WINDOWS, 'office-c0ffee')
   await app.assistantMailbox.connected({ email: 'operations@sessionhire.com', sub: 'ops-sub', sealedKey: seal(SECRET, 'refresh', 'ops-sub'), by: colly.id, scopes: [GMAIL_READ_SCOPE, GMAIL_SEND_SCOPE] })
   await colly.send('applications.use', { on: true })
-  const apply = (first: string, email: string) =>
-    app.inject({
-      method: 'POST',
-      url: '/join',
-      headers: FORM,
-      payload: new URLSearchParams({ t: String(Date.now() - 60_000), firstName: first, lastName: 'Test', email, phone: '087 123 4567', skills: 'Rigger', agree: 'yes' }).toString(),
-    })
+  const apply = (first: string, email: string) => sendJoin(app, { firstName: first, lastName: 'Test', email, phone: '087 123 4567', skills: 'Rigger', agree: 'yes' })
   const idOf = async (email: string) => (await db.query<{ id: string }>('SELECT id FROM applications WHERE email = $1', [email])).rows[0]!.id
   return { app, db, colly, gmail, apply, idOf }
 }

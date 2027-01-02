@@ -1,6 +1,6 @@
 # ADR 0046: A department on every call, and what each role reads
 
-- **Status:** accepted
+- **Status:** accepted; every kind of record says who is sent it, in one table, by [ADR 0388](0388-every-way-in-says-who-it-is-for.md)
 - **Date:** 17 October 2026
 - **Asked for by:** Colly, 17 October 2026 (the two open rows of the
   [personas](../personas.md): "Crew needed can't be narrowed to a

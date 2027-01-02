@@ -6,6 +6,7 @@ import {
   clientAsRead,
   offerAsRead,
   personAsRead,
+  isKnownEntity,
   readingFor,
   readsDocumentOf,
   readsEverything,
@@ -21,12 +22,14 @@ import {
   timesheetAsRead,
   type CrewCall,
   type Document,
+  type EntityName,
   type Offer,
   type Person,
   type Project,
   type ReaderOf,
   type Reading,
   type Role,
+  type RuledEntity,
   type Timesheet,
 } from '@sh/shared'
 import type { Queryable } from './db.ts'
@@ -88,6 +91,9 @@ async function crewPlans(q: Queryable, ids: string[]): Promise<Set<string>> {
  * A page of the feed as this reader is sent it: people, calls, offers,
  * timesheets and time off cut down, other people's documents left out, and
  * everything else as it is. A document left out still moves the cursor on.
+ *
+ * Every kind of record says who is sent it (READ_BY, ADR 0388): the ones with a rule each have their case here, and
+ * this doesn't build while one is missing. A kind the app doesn't know is sent to nobody who isn't sent everything.
  */
 export async function asRead<C extends { entity: string; op: 'put' | 'delete'; data: unknown }>(q: Queryable, changes: C[], reading: Reading): Promise<C[]> {
   if (readsEverything(reading)) return changes
@@ -99,7 +105,9 @@ export async function asRead<C extends { entity: string; op: 'put' | 'delete'; d
   const forCrew = await crewPlans(q, changes.flatMap((c) => (c.op === 'put' && ON_PLANS.has(c.entity) && c.data ? [(c.data as { planId: string }).planId] : [])))
   return changes.flatMap((c) => {
     if (c.op !== 'put' || !c.data) return [c]
-    switch (c.entity) {
+    if (!isKnownEntity(c.entity)) return []
+    const kind: EntityName = c.entity
+    switch (kind) {
       case 'person':
         return [{ ...c, data: personAsRead(c.data as Person, reading) }]
       case 'crewCall':
@@ -120,6 +128,8 @@ export async function asRead<C extends { entity: string; op: 'put' | 'delete'; d
       case 'lieuEntry':
       case 'unavailability':
       case 'runningLate':
+      // What an approver wrote on someone's allowance for a year, as what is written on their time off.
+      case 'leaveAllowance':
         return [{ ...c, data: notesAsRead(c.data as { personId: string; note: string; reason?: string }, reading) }]
       case 'document':
         return readsDocumentOf(reading, c.data as Document) ? [c] : []
@@ -147,8 +157,12 @@ export async function asRead<C extends { entity: string; op: 'put' | 'delete'; d
       case 'tracker':
       case 'trackerSettings':
         return readsTrackers(reading) ? [c] : []
-      default:
+      default: {
+        // Everyone's, or money's, which the feed has already held back from a role that isn't sent it. Checked as it
+        // is built: a kind with a rule and no case above is left in `kind` here, and doesn't fit.
+        const _rest: Exclude<EntityName, RuledEntity> = kind
         return [c]
+      }
     }
   })
 }

@@ -108,11 +108,26 @@ enum AppLinks {
                let map = URL(string: "https://www.google.com/maps/dir/?api=1&destination=\(asked)") {
                 UIApplication.shared.open(map)
             }
-        } else if asked.range(of: #"^(/f/me(/[A-Za-z0-9_/%.-]*)?|#[A-Za-z0-9_/%.-]+)$"#, options: .regularExpression) != nil, let server,
-                  let page = URL(string: asked.hasPrefix("#") ? "/\(asked)" : asked, relativeTo: server) {
+        } else if let server, let page = ownPage(asked, on: server) {
             screen?.loadViewIfNeeded()
-            screen?.webView?.load(URLRequest(url: page.absoluteURL))
+            screen?.webView?.load(URLRequest(url: page))
         }
         return true
+    }
+
+    /// The page a link asks for, when it is one the app opens: the person's own page, or one of the app's screens.
+    /// Any app can send one of these links, so it is read twice (ADR 0388): as it is written, where a step back up
+    /// (".."), a doubled slash, or a dot, a slash, a backslash or a percent sign written as a code is never one of
+    /// ours; and as the address it makes, which must still be the person's own page on the app's own server.
+    static func ownPage(_ asked: String, on server: URL) -> URL? {
+        guard asked.range(of: #"^(/f/me(/[A-Za-z0-9_/%.-]*)?|#[A-Za-z0-9_/%.-]+)$"#, options: .regularExpression) != nil else { return nil }
+        let written = asked.lowercased()
+        for never in ["..", "//", "%2e", "%2f", "%5c", "%25"] where written.contains(never) { return nil }
+        guard let page = URL(string: asked.hasPrefix("#") ? "/\(asked)" : asked, relativeTo: server)?.absoluteURL,
+              page.scheme == server.scheme, page.host == server.host, page.port == server.port
+        else { return nil }
+        let path = page.standardized.path
+        let own = asked.hasPrefix("#") ? (path.isEmpty || path == "/") : (path == "/f/me" || path.hasPrefix("/f/me/"))
+        return own ? page : nil
     }
 }

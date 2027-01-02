@@ -11,7 +11,7 @@ import { servicesNow, type PrivacyFacts } from './services.ts'
  */
 
 /** The day these words last changed: server/test/privacy.test.ts asks for it to be moved on whenever they do. */
-export const PRIVACY_CHANGED = '2026-12-31'
+export const PRIVACY_CHANGED = '2027-01-02'
 
 const TITLE = 'How we look after your details'
 
@@ -130,7 +130,7 @@ ${
           f.mailbox ? 'sort the emails that come to our office address, add new jobs and draft their quotes' : 'draft quotes'
         }, list what needs doing, and read photos of kit. A person checks what it drafts, and it can't write to anyone.</p>${list([
           "It's sent the words of an email and who it's from and to, our notes on a job, and the names of clients, venues and jobs.",
-          "It isn't sent our crew list, anyone's payment or passport details, their documents, or the files on an email.",
+          "It isn't sent our crew list, anyone's payment or passport details, their documents, or what's in the files on an email, only the files' names.",
           "Anthropic keeps what it's sent in the United States and deletes it within 30 days, or later only where its safety rules or the law need it. It doesn't use it to train its AI.",
         ])}`
       )
@@ -155,13 +155,15 @@ ${part(
     'What we keep about clients, venues and suppliers stays while we do business together, and quotes and bills for 6 years after.',
     logs.length > 0 && `Our records of ${names(logs)} are deleted after 90 days.`,
     "Everything else stays until you ask us to delete it, even if you've left our crew list by then.",
-    "Backups are locked, and each is deleted within 13 months. If we ever went back to one, we'd delete again whatever had been deleted since.",
+    `${f.locked ? 'Backups are locked, and each' : 'Each backup'} is deleted within 13 months. If we ever went back to one, we'd delete again whatever had been deleted since.`,
   ])
 )}
 ${part(
   'safe',
   'How we keep it safe',
-  `<p>Everything is encrypted on its way. Payment and passport details are locked with a key kept apart from them. People see what their role needs and no more, every change is recorded with who made it, and a private link that gets shared can be replaced.</p>`
+  `<p>Everything is encrypted on its way. Payment and passport details are locked with a key kept apart from them.${
+    f.locked ? ' The documents and photos we keep are locked where they are kept, as our backups are.' : ''
+  } People see what their role needs and no more, every change is recorded with who made it, and a private link that gets shared can be replaced.</p>`
 )}
 ${part(
   'ask',

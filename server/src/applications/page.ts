@@ -57,6 +57,8 @@ export function renderJoin(d: {
   typed?: Partial<ApplyForm>
   errors?: Partial<Record<ApplyField, string>>
   issued?: string
+  /** Why the form is back with nothing to fix in it: sent once too often from here, or the page had been open too long (ADR 0388). */
+  said?: string
   /** The roles offered as they type (rolesForApplicants): the trade's usual ones, the price list's and those quoted in Current RMS. */
   roles?: readonly string[]
   /** Whether to ask for payment details: only while the server can lock them (ADR 0193). */
@@ -96,13 +98,15 @@ export function renderJoin(d: {
       .map(([value, label]) => `<label><input type="radio" name="${f}" value="${h(value)}"${(t[f] ?? '') === value ? ' checked' : ''}> ${h(label)}</label>`)
       .join('')}</fieldset>${err(f)}`
 
-  const summary = wrong.length
+  const summary = d.said
+    ? `<p class="flash bad" role="alert">${h(d.said)}</p>`
+    : wrong.length
     ? `<div class="flash bad" role="alert"><p><b>${wrong.length === 1 ? 'One thing to fix' : `${wrong.length} things to fix`} before it can go</b></p><ul>${wrong
         .map((f) => `<li><a href="#${f}">${h(e[f])}</a></li>`)
         .join('')}</ul></div>`
     : ''
 
-  return `${head(wrong.length ? `Error: ${title}` : title, title)}
+  return `${head(wrong.length || d.said ? `Error: ${title}` : title, title)}
 <p>Tell us who you are and what you do, and the office will be in touch when we have work that suits you. It takes about five minutes.</p>
 ${summary}
 <form method="post" action="/join" class="apply" novalidate>

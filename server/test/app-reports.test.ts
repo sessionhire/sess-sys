@@ -164,12 +164,18 @@ describe("bugs and ideas from a freelancer's page", () => {
     await colly.send('person.role', { id: 'sean', role: 'crew' })
     const sean = await staff(app, db, 'Sean Crew', IPHONE, 'sean-phone')
     expect((await app.inject({ url: urls[0]!, cookies: sean.cookies })).statusCode).toBe(403)
-    // Erased: the words stay with no name, and the screenshots go from the storage too.
+    // One about their own details, as a bug with them is: who they are, and how to reach them.
+    await colly.send('person.upsert', { ...PERSON, id: 'dara', name: 'Dara Kelly', email: 'dara@example.com', phone: '+353871234567' })
+    await app.inject({ method: 'POST', url: `${dara}/app`, ...withFiles({ id: 'bcdefa2345', kind: 'bug', what: 'Dara Kelly here. My page has 087 123 4567 and Dara@Example.com, both right, but won’t save.' }, []) })
+    // Erased: the words stay, less what they say of who wrote them (ADR 0388), and the screenshots go from the storage too.
     await colly.send('person.archive', { id: 'dara', archived: true })
     expect(await colly.send('person.erase', { id: 'dara' })).toMatchObject({ status: 'applied' })
     const after = await list()
-    expect(after).toMatchObject([{ what: 'The map is blank', shots: [] }])
-    expect(JSON.stringify(after)).not.toContain('Dara')
+    expect(after.map((r) => ({ what: r.what, shots: r.shots })).sort((a, b) => a.what.localeCompare(b.what))).toEqual([
+      { what: 'Erased person here. My page has  and , both right, but won’t save.', shots: [] },
+      { what: 'The map is blank', shots: [] },
+    ])
+    expect(JSON.stringify(after)).not.toMatch(/Dara|dara@|4567/)
     await vi.waitFor(() => expect(count()).toBe(0))
   })
 

@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto'
-import { MemoryStorage, newId, SyncClient, type LatestOnly, type PullResponse, type Transport } from '@sh/shared'
+import { MemoryStorage, newId, readingFor, SyncClient, type LatestOnly, type PullResponse, type Transport } from '@sh/shared'
 import type { FastifyInstance, LightMyRequestResponse } from 'fastify'
 import { afterEach, describe, expect, it } from 'vitest'
 import { buildApp, type AppOptions } from '../src/app.ts'
@@ -8,6 +8,7 @@ import type { Identity, IdentityProvider } from '../src/auth/google.ts'
 import { CREW, migrateCrew } from '../src/crew/schema.ts'
 import { pgliteDb } from '../src/db.ts'
 import { migrateAll } from '../src/modules.ts'
+import { asRead } from '../src/reading.ts'
 
 /**
  * Roles (ADR 0034), as the people involved meet them: off until someone is
@@ -156,6 +157,10 @@ describe('roles', () => {
     const s = { sh_session: await signIn(sean) }
     expect((await app.inject({ url: '/api/me', cookies: s })).json()).toMatchObject({ role: 'crew', rolesOn: true })
     expect((await app.inject({ url: '/api/sync/pull?after=0', cookies: s })).statusCode).toBe(200)
+    // How the server is set up is for whoever looks after it (ADR 0388): health tells everyone else that it's up, and the version.
+    expect((await app.inject({ url: '/api/health/full', cookies: s })).statusCode).toBe(403)
+    expect((await app.inject({ url: '/api/health/full', cookies: c })).json()).toMatchObject({ ok: true, auth: 'google', backups: 'off' })
+    expect(Object.keys((await app.inject({ url: '/api/health', cookies: c })).json()).sort()).toEqual(['commit', 'ok', 'version'])
     const refused = await send(app, s, 'place.upsert', bay('a2'))
     expect(refused).toMatchObject({ status: 'rejected', reason: { code: 'forbidden' } })
     expect(refused.reason!.message).toBe(
@@ -787,8 +792,15 @@ describe('what each role reads', () => {
     await ok('document.save', { id: 'd-dara', personId: 'dara', kind: 'insurance', title: 'Public liability insurance', expires: null })
     await ok('document.save', { id: 'd-sean', personId: 'sean', kind: 'insurance', title: 'Public liability insurance', expires: null })
     await ok('unavailability.add', { id: 'away', personId: 'dara', start: day(5), end: day(6), note: 'Hospital' })
+    // What an approver wrote on a colleague's allowance, and on Seán's own (ADR 0388).
+    const year = Number(day(0).slice(0, 4))
+    await ok('person.upsert', staff('colly', 'Colly', 'colly@sessionhire.com', { approvesLeave: true }))
+    await ok('leave.allowance', { personId: 'aine', year, days: 22, carriedOver: 2, note: 'Two days kept back after her operation', by: 'colly' })
+    await ok('leave.allowance', { personId: 'sean', year, days: 21, carriedOver: 0, note: 'A day for the move', by: 'colly' })
     const s = { sh_session: await signIn(sean) }
     const feed = await pull(s)
+    expect(feed.of('leaveAllowance', `aine-${year}`)).toMatchObject({ days: 22, carriedOver: 2, note: '' })
+    expect(feed.of('leaveAllowance', `sean-${year}`)).toMatchObject({ days: 21, note: 'A day for the move' })
     expect(feed.of('person', 'dara')).toMatchObject({ name: 'Dara Quinn', phone: '+353871234567', email: null, notes: '', detailsHidden: true })
     // Her level is the office's: sent as the default, said to be hidden (audit, 5 November 2026, finding 44).
     expect(feed.of('person', 'dara')).toMatchObject({ level: 1, levelHidden: true })
@@ -808,6 +820,16 @@ describe('what each role reads', () => {
     expect((await pull(s)).of('person', 'dara')).toMatchObject({ phone: null, email: null })
     expect((await pull(c)).of('person', 'dara')).toMatchObject({ email: 'dara@example.com', notes: 'Bad back' })
     expect((await pull(c)).of('document', 'd-dara')).toBeDefined()
+    expect((await pull(c)).of('leaveAllowance', `aine-${year}`)).toMatchObject({ note: 'Two days kept back after her operation' })
+  })
+
+  it('sends a kind of record the app doesn’t know to nobody who isn’t sent everything (ADR 0388)', async () => {
+    const change = { entity: 'somethingNew', op: 'put' as const, data: { id: 'x', secret: 'not for crew' } }
+    const known = { entity: 'venue', op: 'put' as const, data: { id: 'v', name: 'The Point' } }
+    const none = { query: async () => ({ rows: [] }) } as never
+    expect(await asRead(none, [change, known], readingFor('crew', { personId: 'sean' }))).toEqual([known])
+    expect(await asRead(none, [change, known], readingFor('head', { personId: 'aine', department: 'Audio' }))).toEqual([known])
+    expect(await asRead(none, [change, known], readingFor('office'))).toEqual([change, known])
   })
 
   it('gives a new device of each role the same copy reading only the latest of each record as reading every change (audit finding 17)', async () => {

@@ -20,7 +20,7 @@ import {
 } from '@sh/shared'
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import type { Db } from '../db.ts'
-import { publicOrigin } from '../http.ts'
+import { clientAddress, Knocks, publicOrigin, tooMany, WRONG_KEYS } from '../http.ts'
 import { hashSecret, newSecret, secretMatches } from '../printer/setup.ts'
 import { forgetPrinter, getPrinter, pairPrinter, RELAY_ID, relaySeen, setPrinterUsed } from '../printer/store.ts'
 import { RelayAway, RelayHub, type RelayHubOptions } from './relay.ts'
@@ -92,11 +92,18 @@ export function registerPtouchRelayRoutes(app: FastifyInstance, { db, ...options
     }
   }
 
+  const wrong = new Knocks(WRONG_KEYS.max, WRONG_KEYS.windowMs)
   const letIn = async (req: FastifyRequest, reply: FastifyReply) => {
     const row = await getPrinter(db.reads, RELAY_ID)
     if (!row.used) return reply.code(503).send({ error: 'The Brother relay is off in the app: turn it on under Admin › Connections.' })
-    if (!secretMatches(bearer(req.headers.authorization), row.secretHash))
+    // An address that keeps giving a key that isn't the one waits out the minute (ADR 0388).
+    const from = clientAddress(req)
+    const wait = wrong.wait(from)
+    if (wait) return reply.code(429).header('retry-after', String(wait)).send({ error: tooMany(wait) })
+    if (!(await secretMatches(bearer(req.headers.authorization), row.secretHash))) {
+      wrong.add(from)
       return reply.code(401).send({ error: 'This relay program’s key isn’t the one the app has: download it again from Admin › Connections.' })
+    }
   }
 
   app.post<{ Body: { hello?: unknown; answer?: unknown } }>(

@@ -76,15 +76,13 @@ would be closed to the people it's for.
 
 ## 3. Check it
 
-1. Open
-   [shserver-production.up.railway.app/api/health](https://shserver-production.up.railway.app/api/health).
-   It should say `"auth":"google"`. If it doesn't mention `auth` at all,
-   an older version is still running: in the **shserver** service press
-   **Cmd+K** (Mac) or **Ctrl+K** (Windows), type **Deploy Latest Commit**
-   and choose it.
-2. Open the app. It shows **Sign in**; tap **Sign in with Google** and pick
-   your account. You land back in the app, and **You** (in the Menu) shows
-   your name.
+1. Open the app. It should show **Sign in**. If it opens straight into the
+   app, the variables haven't reached the server, or an older version is
+   still running: in the **shserver** service press **Cmd+K** (Mac) or
+   **Ctrl+K** (Windows), type **Deploy Latest Commit** and choose it.
+2. Tap **Sign in with Google** and pick your account. You land back in the
+   app, and **You** (in the Menu) shows your name. **Admin › Status** now
+   says, beside **Sign-in**, who can sign in with Google.
 3. On an iPhone, sign in from the home-screen app itself, not Safari: the
    two keep separate cookies.
 

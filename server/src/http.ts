@@ -54,6 +54,64 @@ export function clientAddress(req: FastifyRequest): string {
 export const SIGN_IN_LIMIT = { max: 60, timeWindow: 60_000 }
 export const CONNECT_LIMIT = { max: 20, timeWindow: 60_000 }
 export const TOO_MANY = 'Too many tries from here just now. Wait a minute and try again.'
+/** The same, with how long the wait really is: a limit counted over an hour isn't over in a minute. */
+export const tooMany = (seconds: number) => {
+  const minutes = Math.ceil(seconds / 60)
+  return minutes <= 1 ? TOO_MANY : `Too many tries from here just now. Wait ${minutes >= 55 ? 'an hour' : `${minutes} minutes`} and try again.`
+}
+
+/**
+ * A count by the address a request came from, kept by the route itself, for the two cases the limits above don't fit
+ * (ADR 0388): a door a machine is let in by with a key, where only the wrong keys count, so the machine's own busy
+ * minute is never turned away; and a form whose answer to one too many is the form again, as typed. In memory, as the
+ * passcode's own count is: a restart forgets it, which costs a guesser more than it gives. Kept small: windows that are
+ * over are dropped as new ones start, and past a few thousand addresses the oldest go first.
+ */
+export class Knocks {
+  private readonly from = new Map<string, { since: number; count: number }>()
+  constructor(
+    private readonly max: number,
+    private readonly windowMs: number,
+    private readonly now: () => number = Date.now
+  ) {}
+
+  /** How many seconds this address must wait, or 0 while it may knock. */
+  wait(address: string): number {
+    const entry = this.from.get(address)
+    if (!entry) return 0
+    const left = entry.since + this.windowMs - this.now()
+    if (left <= 0) {
+      this.from.delete(address)
+      return 0
+    }
+    return entry.count >= this.max ? Math.ceil(left / 1000) : 0
+  }
+
+  /** One fewer: a knock counted before it was known to be a right one. */
+  back(address: string) {
+    const entry = this.from.get(address)
+    if (entry && entry.count > 0) entry.count--
+  }
+
+  /** One more from this address. */
+  add(address: string) {
+    const at = this.now()
+    const entry = this.from.get(address)
+    if (entry && entry.since + this.windowMs > at) {
+      entry.count++
+      return
+    }
+    this.from.delete(address)
+    for (const [key, e] of this.from) {
+      if (this.from.size < 5_000 && e.since + this.windowMs > at) break
+      this.from.delete(key)
+    }
+    this.from.set(address, { since: at, count: 1 })
+  }
+}
+
+/** Wrong keys one address may give at a keyed door in a minute before it is turned away unread for the rest of it. */
+export const WRONG_KEYS = { max: 10, windowMs: 60_000 }
 
 export function readCookie(req: FastifyRequest, name: string): string | undefined {
   for (const part of (req.headers.cookie ?? '').split(';')) {

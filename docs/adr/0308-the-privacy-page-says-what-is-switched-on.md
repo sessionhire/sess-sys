@@ -1,6 +1,6 @@
 # ADR 0308: The privacy page says what's switched on, and the download has everything
 
-- **Status:** accepted; everything held on a person is a page in words first, with the file beside it, by [ADR 0384](0384-a-3d-plans-page-in-cards-and-a-freelancers-data-in-words.md)
+- **Status:** accepted; everything held on a person is a page in words first, with the file beside it, by [ADR 0384](0384-a-3d-plans-page-in-cards-and-a-freelancers-data-in-words.md); backups and files are said to be locked only while the server has the key, by [ADR 0388](0388-every-way-in-says-who-it-is-for.md)
 - **Date:** 23 December 2026
 - **Asked for by:** Colly, 23 December 2026, choosing the first eight findings of the audit of 22 December 2026 to build.
   This is finding 7.

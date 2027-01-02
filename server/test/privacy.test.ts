@@ -85,8 +85,8 @@ describe('the companies the privacy page names', () => {
   })
 })
 
-const NOTHING_ON: PrivacyFacts = { office: undefined, ppsn: false, claude: false, mailbox: false, whatsapp: false, push: false, dayCards: false, screens: false, trackers: false, errors: null, rms: false }
-const ALL_ON: PrivacyFacts = { office: undefined, ppsn: true, claude: true, mailbox: true, whatsapp: true, push: true, dayCards: true, screens: true, trackers: true, errors: 'eu', rms: true }
+const NOTHING_ON: PrivacyFacts = { office: undefined, ppsn: false, claude: false, mailbox: false, whatsapp: false, push: false, dayCards: false, screens: false, trackers: false, errors: null, rms: false, locked: false }
+const ALL_ON: PrivacyFacts = { office: undefined, ppsn: true, claude: true, mailbox: true, whatsapp: true, push: true, dayCards: true, screens: true, trackers: true, errors: 'eu', rms: true, locked: true }
 /** The page's words, as someone reads them: what's between the tags of its main part, which has no script or style in it. */
 const words = (f: PrivacyFacts) => {
   const [, main = ''] = /<main[^>]*>([^]*)<\/main>/.exec(renderPrivacy(f)) ?? []
@@ -121,6 +121,18 @@ describe('the privacy page', () => {
     for (const s of SERVICES) expect(all).toContain(s.name)
     for (const said of ['deletes it within 30 days', 'offers of work the app sends by itself', 'PPS number', 'passport number and date of birth', 'home address', "what you can't eat"]) expect(all).toContain(said)
     expect(words({ ...ALL_ON, errors: 'elsewhere' })).toContain('those reports are kept in the United States')
+    // Backups and files are said to be locked only while the server has the key that locks them (ADR 0388).
+    expect(await privacyFacts(db.reads, {})).toMatchObject({ locked: false })
+    expect(await privacyFacts(db.reads, { locked: true })).toMatchObject({ locked: true })
+    for (const said of ['keeps its files and its locked backups', 'Backups are locked, and each is deleted within 13 months', 'The documents and photos we keep are locked where they are kept, as our backups are.']) {
+      expect(all).toContain(said)
+      expect(quiet).not.toContain(said)
+    }
+    expect(quiet).toContain('keeps its files and its backups, in the Netherlands')
+    expect(quiet).toContain('Each backup is deleted within 13 months')
+    expect(quiet).not.toMatch(/\block(ed)? (backup|where)/)
+    // What Claude is sent of an email's files: their names, and never what is in them.
+    expect(all).toContain("or what's in the files on an email, only the files' names")
     // The page anyone reads is that one, read afresh each time.
     const res = await app.inject({ url: '/privacy' })
     expect(res.headers['cache-control']).toBe('no-cache')
@@ -130,7 +142,7 @@ describe('the privacy page', () => {
   it('has moved its date on since its words last changed', () => {
     const said = [ALL_ON, { ...ALL_ON, errors: 'elsewhere' as const }, NOTHING_ON].map(words).join('\n').replace(/Last changed [^.]+\./g, '')
     const now = { changed: PRIVACY_CHANGED, words: createHash('sha256').update(said).digest('hex').slice(0, 12) }
-    expect(now, "The page's words have changed: put today's date in PRIVACY_CHANGED (server/src/privacy/page.ts), then both here").toEqual({ changed: '2026-12-31', words: '1ff7e94af2ab' })
+    expect(now, "The page's words have changed: put today's date in PRIVACY_CHANGED (server/src/privacy/page.ts), then both here").toEqual({ changed: '2027-01-02', words: '5b39beabf991' })
   })
 })
 
