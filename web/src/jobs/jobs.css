@@ -638,7 +638,10 @@ a.blk:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .quote-screen .quote-sides:not([data-side='edit']) .quote-side-thing[data-for='edit'] > *, .quote-screen .quote-sides:not([data-side='client']) .quote-side-thing[data-for='client'] > * { opacity: 0; visibility: hidden; translate: calc(-1 * var(--ds-space-4)) 0; scale: .94; transition-duration: 110ms, 200ms, 200ms, 0s; transition-timing-function: var(--qb-out), var(--qb-move), var(--qb-move), linear; transition-delay: calc(var(--nth, 0) * 15ms), calc(var(--nth, 0) * 15ms), calc(var(--nth, 0) * 15ms), calc(200ms + var(--nth, 0) * 15ms); }
 .quote-screen .quote-side-thing > :nth-child(2) { --nth: 1; }
 .quote-screen .quote-side-thing > :nth-child(3) { --nth: 2; }
-.quote-screen .quote-side-to { color: var(--muted); font-weight: 600; }
+/* Who it goes to takes two lines at most beside the Send, so the row is as tall on this side as on Edit (ADR 0389). */
+.quote-screen .quote-side-thing[data-for='client'] { flex: 1 1 0; flex-wrap: nowrap; min-width: 0; }
+.quote-screen .quote-side-to { min-width: 0; color: var(--muted); font-weight: 600; line-height: 1.25; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
+.quote-screen .quote-side-thing .send-now { flex: none; }
 /*
  * The page between the sides on a desk (ADR 0264), the system's shared axis: Client is to the right of Edit, as on the switch.
  * The side that's out gives way toward where it lives, over the fast step, while the switch's fill is already on its way; the
@@ -876,6 +879,30 @@ a.blk:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .quote-screen .quote-summary .chips { display: flex; flex-wrap: wrap; gap: var(--ds-space-2); }
 .quote-screen .quote-summary .chip { position: relative; min-height: 32px; padding: var(--ds-space-half) var(--ds-space-3); border: 1px solid var(--warn); border-radius: var(--radius-full); background: var(--warn-soft); color: var(--warn); font-size: var(--text-pill); font-weight: 700; }
 .quote-screen .quote-summary .chip::before { content: ''; position: absolute; inset: -6px 0; }
+/*
+ * On a long quote a desk's strip keeps one row in view, the switch's (ADR 0389): it's held by that row (useHeldStrip.ts), and the
+ * figures and chips above it go up with the page, out of sight behind the bar. What it comes to and how it stands then show at the
+ * row's end, where room is kept for them, so nothing in the row moves.
+ */
+.quote-screen .quote-summary:has(.quote-sides) { top: calc(var(--under-top, 0px) - var(--above, 0px)); }
+.quote-screen .quote-summary[data-held] > :not(.quote-sides) { opacity: 0; }
+/* Nor can what's pressed up there be tabbed to behind the bar; the figures and the save state are still read out. */
+.quote-screen .quote-summary[data-held] :is(.chips, .figures a, .send-state .send-now) { visibility: hidden; }
+/* On Client the Send is in the row, beside who it goes to; the one above keeps its room, so the switch stays where it is. */
+.quote-screen .quote-summary:has(.quote-sides[data-side='client']) .send-state .send-now { visibility: hidden; }
+.quote-screen .quote-held { flex: none; align-self: center; display: grid; justify-items: end; margin: 0; opacity: 0; line-height: 1.25; white-space: nowrap; transition: opacity var(--ds-duration-fast) var(--ds-ease-standard); }
+.quote-screen .quote-summary[data-held] .quote-held { opacity: 1; }
+.quote-screen .quote-held small { color: var(--muted); font-size: var(--text-pill); }
+/* Room for it beside the ways to add on a small laptop: More is its dots there, its name kept for a pointer's hover and a screen reader. */
+.quote-screen .quote-sides { container-type: inline-size; }
+@container (max-width: 720px) {
+  .quote-screen .quote-side-thing .more-word { display: none; }
+  .quote-screen .quote-side-thing { column-gap: var(--ds-space-2); }
+}
+/* On a tablet held upright the plus signs go too, as they do on a narrow phone's quote bar. */
+@container (max-width: 620px) {
+  .quote-screen .quote-side-thing[data-for='edit'] .icon:first-child { display: none; }
+}
 /* The figures on the left and the save state with Send on the right, on one row, and the chips under both. */
 @media (min-width: 640px) {
   .quote-screen .quote-summary { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
