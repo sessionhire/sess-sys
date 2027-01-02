@@ -1,4 +1,5 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react'
+import { usePrinting } from './printing.ts'
 
 /**
  * A long list drawn only where it can be seen (audit finding 11, ADR 0050):
@@ -56,6 +57,11 @@ export function useWindowed<T>(name: string, items: readonly T[], keyOf: (item: 
   const [range, setRange] = useState(() => ({ start: 0, end: Math.min(items.length, Math.ceil((2 * innerHeight) / guess)) }))
   const latest = useRef({ items, keyOf, guess })
   latest.current = { items, keyOf, guess }
+  // On paper there is no screen to be near: every row is drawn, with no space standing in for any (audit of 1 January 2027: a list
+  // opened in full printed its first rows and then the space as blank pages). What a row measures on paper is not kept.
+  const printing = usePrinting()
+  const onPaper = useRef(printing)
+  onPaper.current = printing
 
   const heightOf = useCallback((key: string) => sizes.get(key) ?? latest.current.guess, [sizes])
 
@@ -93,7 +99,7 @@ export function useWindowed<T>(name: string, items: readonly T[], keyOf: (item: 
   if (!observer.current && typeof ResizeObserver !== 'undefined')
     observer.current = new ResizeObserver((entries) => {
       const el = listEl.current
-      if (!el) return
+      if (!el || onPaper.current) return
       const scroller = scrollerOf(el)
       const top = scroller ? scroller.getBoundingClientRect().top : 0
       let moved = 0
@@ -162,6 +168,7 @@ export function useWindowed<T>(name: string, items: readonly T[], keyOf: (item: 
   useLayoutEffect(place, [place, items])
   useLayoutEffect(() => () => observer.current?.disconnect(), [])
 
+  if (printing) return { rows: items, start: 0, style: { paddingTop: 0, paddingBottom: 0 }, list, row }
   const start = Math.min(range.start, items.length)
   const end = Math.min(Math.max(range.end, start), items.length)
   let above = 0

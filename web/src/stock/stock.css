@@ -106,6 +106,8 @@
 /* A range that takes in labels printed already (ADR 0279): why it matters, and the tick that says they replace spoilt ones. */
 /* A product's labels printed straight from its own card: the printer's part under the form, set off by the form's own gap. */
 .warehouse .print-at-once { display: grid; gap: var(--ds-space-3); margin-block-start: var(--ds-space-4); }
+/* A run's From and How many hold a label's number and a count: side by side at the start with room beside them, not half the card each (audit of 1 January 2027). */
+@media (min-width: 640px) { .app .grid-form.run-range { grid-template-columns: 10em 10em minmax(0, 1fr); } }
 .warehouse .printed-already { display: grid; gap: var(--ds-space-2); }
 .warehouse .printed-already .tick { min-height: 44px; align-items: center; }
 .warehouse .printed-already .tick input { margin: 0; }

@@ -434,12 +434,14 @@ function EditSupplier({ view, s, onDone }: { view: View; s: SupplierView; onDone
         Notes <textarea rows={2} value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} maxLength={2000} />
       </label>
       <Refusal error={error} className="wide" />
-      <button type="submit" className="primary">
-        Save supplier
-      </button>
-      <button type="button" className="link quiet" onClick={onDone}>
-        Cancel
-      </button>
+      <div className="actions wide">
+        <button type="submit" className="primary">
+          Save supplier
+        </button>
+        <button type="button" className="link quiet" onClick={onDone}>
+          Cancel
+        </button>
+      </div>
     </form>
   )
 }

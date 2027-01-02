@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
+import { usePrinting } from './printing.ts'
 
 /**
  * The foot of the screen (Shell.tsx): on a phone one fixed footer that holds
@@ -36,7 +37,8 @@ export function usePhone(): boolean {
     phoneWide.addEventListener('change', look)
     return () => phoneWide.removeEventListener('change', look)
   }, [])
-  return phone
+  // On paper a screen is laid out as on a tablet held upright, whatever the window's width (printing.ts).
+  return usePrinting() ? false : phone
 }
 
 /** A page's one action (ADR 0104): into the foot on a phone, in place (the page head) otherwise. */
@@ -56,5 +58,5 @@ export function useDesk(): boolean {
     deskWide?.addEventListener('change', on)
     return () => deskWide?.removeEventListener('change', on)
   }, [])
-  return desk
+  return usePrinting() ? false : desk
 }

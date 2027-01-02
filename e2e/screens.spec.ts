@@ -155,6 +155,63 @@ test('a long list draws only the rows near the screen, and Back finds a place de
   await expect.poll(() => row.evaluate((a) => Math.round(a.getBoundingClientRect().top))).toBe(top)
 })
 
+test('on paper a long list is every row, one cut short says so, and nothing is stuck to the top', async ({ browser, request }) => {
+  // Proves (audit of 1 January 2027, ADR 0383): printed from the browser, Jobs opened in full draws every row with no space standing in
+  // for any, where the screen draws only those near it and the rest used to print as blank pages; the screen is laid out for paper as
+  // a tablet held upright, so the list is a list and not the desk's table; a heading that sticks on the screen is in its place on
+  // paper; a list not opened in full says so on the sheet, round its own button's words; and after the print the screen is as it was.
+  const mutations = Array.from({ length: 70 }, (_, i) => {
+    const day = new Date(Date.UTC(2032, 0, 1 + i)).toISOString().slice(0, 10)
+    return [
+      { id: `paper-${i}-a`, name: 'project.create', args: { id: `paper-${i}`, name: `Paper job ${i}`, clientId: null, venueId: null, status: 'confirmed', notes: '' } },
+      { id: `paper-${i}-b`, name: 'phase.add', args: { id: `paper-${i}-show`, projectId: `paper-${i}`, name: 'Show', start: day, end: day, venueId: null, notes: '' } },
+    ]
+  }).flat()
+  const res = await request.post('/api/sync/push', { data: { clientId: 'paper-list', mutations: mutations.map((m) => ({ ...m, createdAt: new Date().toISOString() })) } })
+  expect((await res.json()).results.every((r: { status: string }) => r.status === 'applied')).toBe(true)
+
+  const page = await (await browser.newContext({ viewport: { width: 1280, height: 720 } })).newPage()
+  await page.goto('/#jobs')
+  await expect(page.getByRole('status')).toHaveText('Up to date')
+  // What the browser does round a print: paper's styles, and the two events either side of it.
+  const paper = async (on: boolean) => {
+    await page.emulateMedia({ media: on ? 'print' : 'screen' })
+    await page.evaluate((on) => void dispatchEvent(new Event(on ? 'beforeprint' : 'afterprint')), on)
+  }
+  const region = page.getByRole('region', { name: 'Jobs' })
+  const list = region.locator('ul.job-list')
+  const rows = list.locator('li[aria-posinset]')
+  const showAll = region.getByRole('button', { name: /^Show all [\d,]+ coming up$/ })
+
+  // Cut short: the sheet says so, and how to print the rest, round the button's own words.
+  await expect(list).toHaveClass(/job-table/)
+  await paper(true)
+  // On paper the button's name is the whole sentence, so it is found as the part it is.
+  const cut = region.locator('button.show-all')
+  await expect(cut).toBeVisible()
+  expect(await cut.evaluate((b) => `${getComputedStyle(b, '::before').content}${b.textContent}${getComputedStyle(b, '::after').content}`)).toMatch(
+    /Not all of these are printed\. On the screen, press “.*Show all [\d,]+ coming up.*” first to print the rest\./
+  )
+  await paper(false)
+
+  // Opened in full: the screen draws the rows near it, paper draws them all.
+  await showAll.click()
+  await expect(rows.first()).toBeVisible()
+  const total = Number(await rows.first().getAttribute('aria-setsize'))
+  expect(total).toBeGreaterThanOrEqual(70)
+  expect(await rows.count()).toBeLessThan(total)
+  await paper(true)
+  await expect(rows).toHaveCount(total)
+  await expect(list).not.toHaveClass(/job-table/)
+  expect(await list.evaluate((l) => [getComputedStyle(l).paddingTop, getComputedStyle(l).paddingBottom])).toEqual(['0px', '0px'])
+  expect(await list.locator('li.week-head').first().evaluate((h) => getComputedStyle(h).position)).toBe('static')
+
+  // And back: the desk's table, drawn where it can be seen.
+  await paper(false)
+  await expect(list).toHaveClass(/job-table/)
+  await expect.poll(() => rows.count()).toBeLessThan(total)
+})
+
 test('Show all on a long catalogue draws only the products near the screen', async ({ browser, request }) => {
   // Proves (audit, 20 October 2026, finding 97): three hundred products under Show all build a few dozen rows, each saying where it
   // is in the whole list, and the ones further down are built as the page comes near them. On a short screen the button is below

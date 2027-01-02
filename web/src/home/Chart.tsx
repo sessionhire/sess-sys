@@ -1,5 +1,6 @@
 import type { Column } from '@sh/shared'
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { usePrinting } from '../printing.ts'
 import { Heading, type IconName } from '../Icon.tsx'
 import { STILL_ARRIVING, useCopying } from './copying.ts'
 
@@ -21,13 +22,15 @@ import { STILL_ARRIVING, useCopying } from './copying.ts'
  */
 const narrow = typeof matchMedia === 'function' ? matchMedia('(max-width: 719px)') : undefined
 function useNarrow(): boolean {
-  return useSyncExternalStore(
+  const is = useSyncExternalStore(
     (onChange) => {
       narrow?.addEventListener('change', onChange)
       return () => narrow?.removeEventListener('change', onChange)
     },
     () => narrow?.matches ?? false
   )
+  // Paper has the width for all of a chart's columns (printing.ts).
+  return usePrinting() ? false : is
 }
 const WEEK = 7
 const WEEKS = ['First week', 'Second week', 'Third week', 'Fourth week', 'Fifth week']

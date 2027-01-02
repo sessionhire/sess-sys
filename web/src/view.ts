@@ -1,5 +1,6 @@
 import { irishToday, type View } from '@sh/shared'
 import { useEffect, useState, useSyncExternalStore } from 'react'
+import { usePrinting } from './printing.ts'
 import { client } from './sync.ts'
 
 /**
@@ -67,11 +68,13 @@ export function useToday(): string {
 /** Laptop or phone: two columns are worth it from 960px (audit finding 25). */
 const wide = typeof matchMedia === 'function' ? matchMedia('(min-width: 960px)') : undefined
 export function useWide(): boolean {
-  return useSyncExternalStore(
+  const is = useSyncExternalStore(
     (onChange) => {
       wide?.addEventListener('change', onChange)
       return () => wide?.removeEventListener('change', onChange)
     },
     () => wide?.matches ?? false
   )
+  // On paper a list and its record are one under the other, whatever the window's width (printing.ts).
+  return usePrinting() ? false : is
 }

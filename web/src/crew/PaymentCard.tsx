@@ -171,12 +171,14 @@ function PaymentForm(p: { person: PersonView; was: PaymentDetails; changedAt: st
       {field('bic', { placeholder: 'AIBKIE2D' })}
       <p className="hint wide">{afresh ? 'Type them all as they are now: what you save replaces what’s kept.' : 'Clear them all and save to take them off.'}</p>
       <Refusal error={error} className="wide" />
-      <button type="submit" className="primary" aria-busy={busy || undefined} disabled={busy}>
-        Save payment details
-      </button>
-      <button type="button" className="link quiet" onClick={onCancel}>
-        Cancel
-      </button>
+      <div className="actions wide">
+        <button type="submit" className="primary" aria-busy={busy || undefined} disabled={busy}>
+          Save payment details
+        </button>
+        <button type="button" className="link quiet" onClick={onCancel}>
+          Cancel
+        </button>
+      </div>
     </form>
   )
 }

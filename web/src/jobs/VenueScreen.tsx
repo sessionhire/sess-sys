@@ -198,12 +198,14 @@ function EditVenue({ venue, onDone }: { venue: VenueView; onDone: () => void }) 
         <small>On every call sheet for a job here, for the crew. Clear the name to take them off.</small>
       </fieldset>
       <Refusal error={error} className="wide" />
-      <button type="submit" className="primary">
-        Save venue
-      </button>
-      <button type="button" className="link quiet" onClick={onDone}>
-        Cancel
-      </button>
+      <div className="actions wide">
+        <button type="submit" className="primary">
+          Save venue
+        </button>
+        <button type="button" className="link quiet" onClick={onDone}>
+          Cancel
+        </button>
+      </div>
     </form>
   )
 }

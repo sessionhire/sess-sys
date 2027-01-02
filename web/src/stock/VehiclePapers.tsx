@@ -390,12 +390,14 @@ function FaultLine({ v, f, mayClose }: { v: VehicleView; f: VehicleFaultView; ma
           <label className="wide">
             What was done <input value={repair} maxLength={1500} onChange={(e) => setRepair(e.target.value)} placeholder="e.g. New bulb, Kelly's garage" autoFocus />
           </label>
-          <button type="submit" className="primary">
-            Mark as fixed
-          </button>
-          <button type="button" className="link quiet" onClick={() => setFixing(false)}>
-            Cancel
-          </button>
+          <div className="actions wide">
+            <button type="submit" className="primary">
+              Mark as fixed
+            </button>
+            <button type="button" className="link quiet" onClick={() => setFixing(false)}>
+              Cancel
+            </button>
+          </div>
         </form>
       ) : (
         (f.file || mayClose) && (

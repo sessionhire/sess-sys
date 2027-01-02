@@ -1,6 +1,6 @@
 # ADR 0050: Long lists drawn in a window
 
-- **Status:** accepted
+- **Status:** accepted; printed from the browser a long list draws every row, by [ADR 0383](0383-at-a-desk-the-sidebar-fits-the-screen-and-paper-gets-every-row.md)
 - **Date:** 18 October 2026
 - **Asked for by:** Colly, 18 October 2026 ("First two on the still to
   build please": faster long lists, only drawing the rows on screen)

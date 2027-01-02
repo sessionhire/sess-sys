@@ -173,6 +173,7 @@ export function PrintLabels({
   caption,
   code,
   hold = false,
+  other = false,
   onPrinted,
 }: {
   numbers: readonly string[]
@@ -180,6 +181,8 @@ export function PrintLabels({
   code?: string
   /** Not to be printed as it stands: something on the card has to be answered first. */
   hold?: boolean
+  /** One of several ways on the page, and not the first: its button is a plain one, so the page keeps one filled button (ADR 0239). */
+  other?: boolean
   /** The print was asked for, with these labels on the page. */
   onPrinted?: () => void
 }) {
@@ -215,7 +218,7 @@ export function PrintLabels({
         ))}
       </div>
       <p className="hint">Print at actual size, not fitted to the page.</p>
-      <button type="button" className="primary" disabled={numbers.length === 0 || hold} onClick={startPrint}>
+      <button type="button" className={other ? undefined : 'primary'} disabled={numbers.length === 0 || hold} onClick={startPrint}>
         {`Print ${plural(numbers.length, 'label')}`}
       </button>
       {printing && (
@@ -569,7 +572,7 @@ function useRunRange(r: LabelRunView, max: number, tooMany: string) {
     void run(() => client.mutate('labels.printed', { id: r.id, upTo: offset + labels }))
   }
   const fields = (
-    <div className="grid-form">
+    <div className="grid-form run-range">
       <label>
         From <input value={from} onChange={(e) => setFrom(e.target.value)} autoComplete="off" autoCapitalize="characters" />
       </label>
@@ -629,7 +632,7 @@ function PrintRun({ r, caption }: { r: LabelRunView; caption?: string }) {
       <h2>On another printer</h2>
       <p className="hint">Another label printer, or A4 sheets of labels in an office printer, through this device's print dialog.</p>
       {fields}
-      <PrintLabels numbers={numbers} caption={caption} hold={hold} onPrinted={() => printed(numbers.length)} />
+      <PrintLabels numbers={numbers} caption={caption} hold={hold} other onPrinted={() => printed(numbers.length)} />
     </section>
   )
 }
