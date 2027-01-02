@@ -308,7 +308,10 @@ export async function applyMutationIn(tx: Queryable, clientId: string, m: Mutati
     ...(reading.links === 'all' ? {} : { readsLinkOf: (person: { id: string; department?: string | null }) => readsLinkOf(reading, person) }),
   }
   let result: MutationResult
-  if (!seesRates && setsRates(m.name, parsed.data)) {
+  if (await followsRefused(tx, clientId, m)) {
+    // It followed a change that wasn't made (ADR 0365): a job's kit isn't changed for a quote that wasn't saved.
+    result = { id: m.id, status: 'rejected', reason: { code: 'conflict', message: FOLLOWED_REFUSED, follows: m.after! } }
+  } else if (!seesRates && setsRates(m.name, parsed.data)) {
     // Setting crew pay, or deciding a timesheet, is for a role that reads rates (ADR 0046).
     result = { id: m.id, status: 'rejected', reason: { code: 'forbidden', message: reading.rates ? RATES_REFUSAL_DEPARTMENT : RATES_REFUSAL } }
   } else if (!(await mayChangeLink(tx, reading, m.name, parsed.data))) {
@@ -359,6 +362,19 @@ export async function applyMutationIn(tx: Queryable, clientId: string, m: Mutati
   }
   await tx.query('UPDATE mutations SET status = $2, result = $3 WHERE id = $1', [m.id, result.status, JSON.stringify(result)])
   return result
+}
+
+/** Said of a change turned down with the one it followed. A device that knows `follows` doesn't list it: the first one's refusal says why. */
+export const FOLLOWED_REFUSED = 'The change this followed was turned down, so this one wasn’t made either.'
+
+/**
+ * Whether the change this one follows (`Mutation.after`) was turned down: the same device's, as only it can name one. One
+ * the history doesn't have is no reason to refuse: nothing is known of it.
+ */
+async function followsRefused(tx: Queryable, clientId: string, m: Mutation): Promise<boolean> {
+  if (!m.after) return false
+  const { rows } = await tx.query<{ status: string }>('SELECT status FROM mutations WHERE id = $1 AND client_id = $2', [m.after, clientId])
+  return rows[0]?.status === 'rejected'
 }
 
 /**

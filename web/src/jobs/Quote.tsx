@@ -448,8 +448,8 @@ function FirstQuote({ view, job, plain }: { view: View; job: JobView; plain?: bo
         adding={(words) => `Start quote with ${words}`}
         onAdd={async (picked) => {
           const lines = picked.map((x) => suggestionLine(x.s, newId())).slice(0, MAX_LINES)
-          await client.mutate('quote.save', { id: newId(), projectId: job.id, lines, discountPct: discount ?? 0, notes: '' })
-          await addKitFromQuote(job.id, kitToAdd(view, lines, job.id))
+          const saved = await client.mutate('quote.save', { id: newId(), projectId: job.id, lines, discountPct: discount ?? 0, notes: '' })
+          await addKitFromQuote(job.id, kitToAdd(view, lines, job.id), saved.id)
         }}
       />
     </section>

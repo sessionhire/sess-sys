@@ -535,7 +535,7 @@ function MakeJob({
       await client.mutate('project.create', { id, name: f.name.trim(), clientId, venueId, status: f.status, kind: 'gig', notes })
       await client.mutate('phase.add', { id: newId(), projectId: id, name: 'Show', start: f.start, end: f.end < f.start ? f.start : f.end, venueId: null, notes: '' })
       const quoteLines = taking.map((x) => suggestionLine(x.s, newId()))
-      await client.mutate('quote.save', {
+      const saved = await client.mutate('quote.save', {
         id: newId(),
         projectId: id,
         lines: quoteLines,
@@ -544,7 +544,7 @@ function MakeJob({
         ...(agree && f.agreedCents !== null ? { agreedCents: f.agreedCents } : {}),
       })
       // The kit quoted goes on the job's kit list too, to change there as any kit is.
-      await addKitFromQuote(id, kitToAdd(view, quoteLines, id))
+      await addKitFromQuote(id, kitToAdd(view, quoteLines, id), saved.id)
       // Linked once the job is on the server, so the quote shows what Current RMS charged; Match to jobs can do it after if not.
       if (!past.job) {
         await client.sync().catch(() => undefined)
