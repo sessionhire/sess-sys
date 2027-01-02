@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.439.5',
+    date: '2027-01-02',
+    title: "A hung screen's weight, the vans' load and a hire's cost are no longer counted short",
+    what: "On Colly's go, the last of the reliability set from the audit of 1 January. A screen placed on a venue's plan from the quote brought only its panels' weight, and the rigging check read that as everything on the points. Its weight box now starts empty, with what the panels weigh said beside it, and until all that hangs is typed (panels, bars, truss and motors) the rigging check and the crew's page say “at least” and that it is the panels alone, rather than a figure that looks complete. A job's Load weight card now sets the load against the vans a day at a time: a van for the way out and another for the way back are no longer added together as though both carried the load at once, and each run is said with its day where there is more than one. Kit goes out with the vans booked on or just before its first day and comes back with those booked on or just after its last, and the card says so. The pick list reads the run that most needs looking at. In Money › Margins and on a quote, kit hired in no longer counts as costing nothing until a supplier's price is agreed: what the quote says it costs us is taken off in the meantime, said as “from the quote, no price agreed yet”, and a hire with no order and no cost is counted beside the figure. A price agreed on an order takes the quote's place. Stock › Buy or hire says when a hire has no price agreed, rather than passing over it. Some jobs will read over on their vans, or a smaller margin, the day this arrives: those are the figures they should have read.",
+    prs: [733],
+    adrs: [368, 369, 370],
+  },
+  {
     version: '1.439.4',
     date: '2027-01-02',
     title: 'A change that is turned down changes nothing else, and what was removed stays removed',
