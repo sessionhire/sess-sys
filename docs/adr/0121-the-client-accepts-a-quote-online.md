@@ -1,7 +1,8 @@
 # ADR 0121: The client accepts a quote online
 
 - **Status:** accepted; amended by [ADR 0307](0307-a-quote-keeps-the-job-it-went-for.md) (the page has the days, the venue
-  and the client the version went with, whatever the job does after)
+  and the client the version went with, whatever the job does after) and by
+  [ADR 0375](0375-a-second-request-for-changes-is-kept-beside-the-first.md) (each request for changes is kept)
 - **Date:** 9 November 2026
 - **Asked for by:** Colly, 8 November 2026, picking idea 6 from
   [Rentdeck, set beside the app](../research/competitor-rentdeck.md)

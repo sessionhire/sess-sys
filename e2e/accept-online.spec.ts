@@ -62,3 +62,67 @@ test('a client accepts a quote on its link, once the office has turned it on', a
   await expect(office.getByRole('heading', { name: /^Answered: put the job in step \(\d+\)$/ })).toBeVisible()
   expect((await request.post('/api/data/start-fresh', fresh)).ok()).toBe(true)
 })
+
+test('a client who asks for changes twice sees both, and so does the office', async ({ browser, request }) => {
+  // Proves (audit of 1 January 2027, finding 31; ADR 0375): after one request the page offers "Ask for more changes", and a second
+  // took the place of the first on their page, the Quote tab and To do. Both are kept and shown, oldest first.
+  const id = Math.random().toString(36).slice(2, 8)
+  const job = `Changes check ${id}`
+  const today = new Date().toISOString().slice(0, 10)
+  const push = async (mutations: [string, Record<string, unknown>][]) => {
+    const res = await request.post('/api/sync/push', {
+      data: { clientId: `changes-${id}`, mutations: mutations.map(([name, args], i) => ({ id: `changes-${id}-${i}-${Date.now()}`, name, args, createdAt: new Date().toISOString() })) },
+    })
+    expect(((await res.json()) as { results: { status: string }[] }).results.map((r) => r.status)).toEqual(mutations.map(() => 'applied'))
+  }
+  await push([
+    ['quoting.online', { on: true }],
+    ['project.create', { id: `job-${id}`, name: job, clientId: null, venueId: null, status: 'quoted', notes: '' }],
+    ['quote.save', { id: `q-${id}`, projectId: `job-${id}`, lines: [{ id: `l-${id}`, kind: 'kit', what: 'd&b Y10P', ref: null, group: 'Audio', qty: 8, days: 2, unitCents: 4500, vat: '23' }], discountPct: 0, notes: '' }],
+    ['quote.sent', { id: `q-${id}`, on: today }],
+  ])
+  const { changes } = (await (await request.get('/api/sync/pull?after=0')).json()) as { changes: { entity: string; id: string; data: { acceptToken?: string } | null }[] }
+  const token = changes.filter((c) => c.entity === 'quote' && c.id === `q-${id}`).at(-1)!.data!.acceptToken!
+
+  const client = await (await browser.newContext({ viewport: phoneSize })).newPage()
+  await client.goto(`/q/${token}`)
+  const ask = async (summary: string, note: string, name: string) => {
+    await client.getByText(summary, { exact: true }).click()
+    await client.getByLabel('What would you like changed?').fill(note)
+    await client.getByLabel('Your name', { exact: true }).fill(name)
+    await client.getByRole('button', { name: 'Send what to change' }).click()
+  }
+  await ask('Ask for changes', 'Please take the second screen off and add two radio mics.', 'Aoife Byrne')
+  await expect(client.locator('#asked')).toContainText('Aoife Byrne asked for changes on')
+  // More, not instead: the form says so before it is sent.
+  await client.getByText('Ask for more changes', { exact: true }).click()
+  await expect(client.locator('#ask-note-hint')).toContainText("It's added to what you've asked already.")
+  await client.getByText('Ask for more changes', { exact: true }).click()
+  await ask('Ask for more changes', 'And can the get-in move to 7am?', 'Cathal Byrne')
+  const asked = client.locator('#asked')
+  await expect(asked).toContainText('Changes were asked for 2 times.')
+  await expect(asked.getByRole('listitem')).toHaveCount(2)
+  await expect(asked.getByRole('listitem').first()).toContainText('Please take the second screen off and add two radio mics.')
+  await expect(asked.getByRole('listitem').last()).toContainText('And can the get-in move to 7am?')
+  if (process.env.TMP_SHOT) await asked.screenshot({ path: `${process.env.TMP_SHOT}/31-client-phone.png` })
+
+  // The office: both on the quote, and both on the To do line.
+  const office = await (await browser.newContext({ viewport: phoneSize })).newPage()
+  await office.goto(`/#jobs/job-${id}/quote`)
+  await expect(office.locator('.conn')).toHaveText('Up to date')
+  const note = office.locator('.changes-asked')
+  await expect(note).toContainText('The client asked for changes on their link 2 times. Amend the quote and send them the new version.')
+  await expect(note.getByRole('listitem')).toHaveCount(2)
+  await expect(note.getByRole('listitem').first()).toContainText('Aoife Byrne')
+  await expect(note.getByRole('listitem').first()).toContainText('Please take the second screen off and add two radio mics.')
+  await expect(note.getByRole('listitem').last()).toContainText('And can the get-in move to 7am?')
+  if (process.env.TMP_SHOT) {
+    await office.setViewportSize({ width: 390, height: 1700 })
+    await note.screenshot({ path: `${process.env.TMP_SHOT}/31-quote-tab-phone.png` })
+    await office.setViewportSize(phoneSize)
+  }
+  await office.goto('/#home/todo')
+  const row = office.locator('.todo-row').filter({ hasText: `Amend the quote for ${job}` })
+  await expect(row).toContainText('Cathal Byrne asked for changes 2 times: “Please take the second screen off and add two radio mics.”, then “And can the get-in move to 7am?”')
+  await push([['quoting.online', { on: false }]])
+})

@@ -434,6 +434,11 @@ const MIGRATIONS: string[] = [
   ALTER TABLE damage_email_sends ADD COLUMN IF NOT EXISTS held jsonb;
   ALTER TABLE damage_email_sends ADD COLUMN IF NOT EXISTS unsure_at timestamptz;
   `,
+  // What a client asked to change before their latest request on a version (ADR 0375), oldest first: a second request on
+  // their link is kept beside the first, which it used to take the place of.
+  `
+  ALTER TABLE quotes ADD COLUMN IF NOT EXISTS changes_earlier jsonb NOT NULL DEFAULT '[]';
+  `,
 ]
 
 export const FINANCE: Module = { versionTable: 'finance_schema_version', migrations: MIGRATIONS }

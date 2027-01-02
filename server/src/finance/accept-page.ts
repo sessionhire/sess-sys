@@ -6,6 +6,7 @@ import {
   ACCEPT_NAME_LENGTH,
   ACCEPT_REF_LENGTH,
   CHANGES_NOTE_LENGTH,
+  changeAsks,
   depositCents,
   letterDay,
   lineCents,
@@ -62,7 +63,7 @@ export interface AcceptPage {
   typed?: { name: string; agreed: boolean; ref?: string }
   /** What was typed asking for changes, after a post that couldn't be taken. */
   asking?: { name: string; note: string }
-  wrong?: 'name' | 'agree' | 'askName' | 'askNote' | 'gone'
+  wrong?: 'name' | 'agree' | 'askName' | 'askNote' | 'askMany' | 'gone'
 }
 
 const ERRORS = {
@@ -71,6 +72,7 @@ const ERRORS = {
   agreeTerms: 'Tick the box to say you accept the quote and its terms.',
   askName: 'Type your name, so we know who asked.',
   askNote: 'Say what you would like changed.',
+  askMany: "That's more requests than this page keeps on one quote. Ring or email us with this one, so it isn't lost.",
   gone: '',
 } as const
 
@@ -86,7 +88,8 @@ const QUOTE_CSS = `
 .accept{background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:12px;padding:16px}
 .agree{display:flex;gap:12px;align-items:flex-start;font-size:${dsText.touch.body.size}px}.agree input{width:22px;height:22px;flex:none;margin-top:2px;accent-color:var(--accent)}
 .in-venue{margin:0}.in-venue img{display:block;width:100%;height:auto;border-radius:12px;border:1px solid var(--line)}.in-venue figcaption{margin-top:8px}.in-venue figcaption span{display:block}.in-venue p{margin:12px 0 0}
-.lines-text{white-space:pre-line}.flash p{margin:0}.flash p+p{margin-top:8px}`
+.lines-text{white-space:pre-line}.flash p{margin:0}.flash p+p{margin-top:8px}
+.asks{margin:8px 0 0;padding-left:24px}.asks li+li{margin-top:12px}.asks li p+p{margin-top:4px}`
 
 /** The quote's lines as on the printed page: each line, a package's kit under it, by group. */
 function lines(s: Sheet): string {
@@ -152,11 +155,18 @@ function standingLine(d: AcceptPage, until: string): string {
     case 'draft':
       return `<p class="flash warn">This quote hasn't been sent yet.</p>`
     default: {
-      const asked = q.changesAsked
-      if (!asked) return ''
-      const when = new Date(asked.at)
-      const at = `${letterDay(when.toLocaleDateString('sv-SE', { timeZone: 'Europe/Dublin' }))} at ${when.toLocaleTimeString('en-IE', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Dublin' })}`
-      return `<div class="flash ok" id="asked" role="status"><p>${h(asked.name)} asked for changes on ${at}. We've been told, and we'll send you a new version. You can still accept this one as it is.</p><p class="lines-text small">${h(asked.note)}</p></div>`
+      // Every request on this version, oldest first (ADR 0375): asking again adds to what was asked, and the page shows it has.
+      const asks = changeAsks(q)
+      if (!asks.length) return ''
+      const at = (iso: string) => {
+        const when = new Date(iso)
+        return `${letterDay(when.toLocaleDateString('sv-SE', { timeZone: 'Europe/Dublin' }))} at ${when.toLocaleTimeString('en-IE', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Dublin' })}`
+      }
+      const told = "We've been told, and we'll send you a new version. You can still accept this one as it is."
+      if (asks.length === 1) return `<div class="flash ok" id="asked" role="status"><p>${h(asks[0]!.name)} asked for changes on ${at(asks[0]!.at)}. ${told}</p><p class="lines-text small">${h(asks[0]!.note)}</p></div>`
+      return `<div class="flash ok" id="asked" role="status"><p>Changes were asked for ${asks.length} times. ${told}</p><ol class="asks">${asks
+        .map((a) => `<li><p class="small">${h(a.name)}, ${at(a.at)}</p><p class="lines-text small">${h(a.note)}</p></li>`)
+        .join('')}</ol></div>`
     }
   }
 }
@@ -189,14 +199,14 @@ function form(d: AcceptPage): string {
  * anything different had to find the email and reply. Folded, so accepting stays the one next thing; open after a refusal.
  */
 function changesForm(d: AcceptPage): string {
-  const wrong = d.wrong === 'askName' || d.wrong === 'askNote' ? d.wrong : undefined
+  const wrong = d.wrong === 'askName' || d.wrong === 'askNote' || d.wrong === 'askMany' ? d.wrong : undefined
   const asked = d.sheet.q.changesAsked
   return `<details class="changes"${wrong ? ' open' : ''}><summary>${asked ? 'Ask for more changes' : 'Ask for changes'}</summary>
 <form method="post" action="${h(d.base)}/changes">
   <div class="field"><label for="ask-note">What would you like changed?</label>
-    <textarea id="ask-note" name="note" rows="4" maxlength="${CHANGES_NOTE_LENGTH}" required aria-describedby="ask-note-hint"${wrong === 'askNote' ? `${invalid('ask-note-error')} autofocus` : ''}>${h(d.asking?.note ?? '')}</textarea>
-    <small id="ask-note-hint" class="small">Days, times, kit, crew or anything else. We'll send you a new version to accept.</small>
-    ${wrong === 'askNote' ? fieldError('ask-note-error', ERRORS.askNote) : ''}</div>
+    <textarea id="ask-note" name="note" rows="4" maxlength="${CHANGES_NOTE_LENGTH}" required${wrong === 'askNote' || wrong === 'askMany' ? `${invalid('ask-note-error', 'ask-note-hint')} autofocus` : ' aria-describedby="ask-note-hint"'}>${h(d.asking?.note ?? '')}</textarea>
+    <small id="ask-note-hint" class="small">Days, times, kit, crew or anything else. ${asked ? "It's added to what you've asked already. " : ''}We'll send you a new version to accept.</small>
+    ${wrong === 'askNote' || wrong === 'askMany' ? fieldError('ask-note-error', ERRORS[wrong]) : ''}</div>
   <div class="field"><label for="ask-name">Your name</label>
     <input id="ask-name" name="name" autocomplete="name" maxlength="${ACCEPT_NAME_LENGTH}" required value="${h(d.asking?.name ?? '')}"${wrong === 'askName' ? `${invalid('ask-name-error')} autofocus` : ''}>
     ${wrong === 'askName' ? fieldError('ask-name-error', ERRORS.askName) : ''}</div>

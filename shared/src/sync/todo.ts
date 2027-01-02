@@ -4,6 +4,7 @@ import { dayLabel, HOLDING } from '../crew.ts'
 import { debriefAsked } from '../debriefs.ts'
 import { INSPECTION_NAMES, type InspectionKind } from '../inspections.ts'
 import { kitDaysOf, STOPPED } from '../jobs.ts'
+import { changeAsks } from '../quotes.ts'
 import { MISSING_DECIDE_DAYS, worthToReplace } from '../faults.ts'
 import { irishToday } from '../day.ts'
 import { canApproveLeave } from '../leave.ts'
@@ -398,14 +399,20 @@ export function todoRows(view: View, today: string, { me, can, dismissed = false
     for (const jm of view.money.jobs) {
       const q = jm.current
       if (!q?.changesAsked || q.status !== 'sent' || STOPPED.includes(jm.job.status)) continue
-      const note = q.changesAsked.note.replace(/\s+/g, ' ').trim()
+      // Every request on this version, oldest first (ADR 0375): a second one is more to do, not instead. Each is cut to share the line.
+      const asks = changeAsks(q)
+      const room = Math.max(40, Math.floor(140 / asks.length))
+      const said = (note: string) => {
+        const words = note.replace(/\s+/g, ' ').trim()
+        return `“${words.length > room ? `${words.slice(0, room - 1)}…` : words}”`
+      }
       add({
         id: `amend.${taskIdPart(jm.job.id)}`,
         time: 'amend',
         from: 'auto',
         about: 'jobs',
         title: `Amend the quote for ${jm.job.name}`,
-        line: `${q.changesAsked.name} asked for changes: “${note.length > 140 ? `${note.slice(0, 139)}…` : note}”`,
+        line: asks.length === 1 ? `${q.changesAsked.name} asked for changes: ${said(q.changesAsked.note)}` : `${q.changesAsked.name} asked for changes ${asks.length} times: ${asks.map((a) => said(a.note)).join(', then ')}`,
         why: jobWhen(jm.job, today),
         href: `#jobs/${encodeURIComponent(jm.job.id)}/quote`,
         job: jm.job,
