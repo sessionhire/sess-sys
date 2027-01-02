@@ -36,6 +36,14 @@ export const CHANGELOG: readonly Release[] = [
     adrs: [389],
   },
   {
+    version: '1.439.17',
+    date: '2027-01-02',
+    title: "A vehicle's QR code prints on its own",
+    what: "A vehicle's QR code is printed from that vehicle's page in Stock › Vehicles, and prints only that one. The button under the list that printed every vehicle's code at once is gone.",
+    prs: [745],
+    adrs: [353],
+  },
+  {
     version: '1.439.16',
     date: '2027-01-02',
     title: 'The top bar says what is really wrong, a refused quote is one entry that shows what changed, and a wrong clock on a phone no longer misplaces a scan',
