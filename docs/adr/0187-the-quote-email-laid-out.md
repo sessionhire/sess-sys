@@ -1,6 +1,6 @@
 # ADR 0187: The quote email, laid out as the company's
 
-- **Status:** accepted
+- **Status:** accepted; the white tile is drawn round a picture only, so the name in words reads in dark colours, and links are in the darker red, by [ADR 0385](0385-a-link-page-says-what-the-app-says-and-a-tap-lands-where-it-was-pressed.md)
 - **Date:** 15 November 2026
 - **Asked for by:** Colly, 15 November 2026: "Can we do something to improve the look of the quote email that gets
   sent. It's very basic." Then: "The pdf is fine."

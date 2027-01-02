@@ -1,4 +1,5 @@
 import {
+  CODE_EXAMPLE,
   hireHandover,
   mayTickStep,
   mapLink,
@@ -501,7 +502,7 @@ function Pick({ view, job }: { view: View; job: JobView }) {
               enterKeyHint="go"
               autoComplete="off"
               // An example that fits at phone width, where a sentence was cut short (audit, 20 October 2026, finding 95).
-              placeholder="0123-004"
+              placeholder={CODE_EXAMPLE}
               value={typed}
               onChange={(e) => setTyped(e.target.value)}
               // Under the bar the box comes out for a number typed by hand, and goes again when the field is left empty; a scanner's

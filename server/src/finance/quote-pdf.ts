@@ -34,6 +34,7 @@ import {
   validUntil,
   VAT_LABELS,
   venueLabel,
+  ownColours,
   type LineKind,
   type PrintedJob,
   type Quote,
@@ -79,8 +80,13 @@ export interface Sheet {
 
 const KIND_WORDS: Record<LineKind, string> = { kit: 'Kit', crew: 'Crew', other: 'Other' }
 
-/** Session Hire's red: the band, the group heads and the total, as on the printed page. */
+/** Session Hire's red, for what is filled or large: the band, the rule under a group's head and the total. */
 export const BRAND = '#ee3744'
+/**
+ * The same red as small words on white: the quote's number, a group's head, a discount's note. The brand red is 4.0 to 1 there,
+ * under the 4.5 small words need; this is the app's own red for words on a light page, 5.7 to 1 (audit of 1 January 2027).
+ */
+export const BRAND_INK = ownColours.light['accent-ink']
 export const INK = '#16181d'
 export const MUTED = '#5c636e'
 /** The small print and the labels over a block: 4.9 to 1 on the page and 4.5 on a panel. It was #868d97, 3.35 to 1 (audit of 22 December 2026, small ones). */
@@ -221,7 +227,7 @@ export function quotePdf(d: Sheet): Promise<Buffer> {
   if (!drawn) headBottom = y + put(trade, left, y + 4, width / 2, { size: 22, font: F.display }) + 4
   const kicker = draft ? 'Draft quote' : 'Quote'
   const titleH = put(kicker, left + width / 2, y - 2, width / 2, { size: 26, font: F.display, align: 'right' })
-  put(number || (draft ? 'Not sent yet' : ''), left + width / 2, y - 2 + titleH, width / 2, { size: 10, font: F.medium, color: draft ? MUTED : BRAND, align: 'right' })
+  put(number || (draft ? 'Not sent yet' : ''), left + width / 2, y - 2 + titleH, width / 2, { size: 10, font: F.medium, color: draft ? MUTED : BRAND_INK, align: 'right' })
   y = Math.max(headBottom, y + titleH + 16) + 16
   rule(y, INK, 0.9)
   y += 12
@@ -290,7 +296,7 @@ export function quotePdf(d: Sheet): Promise<Buffer> {
     if (!discounts) return []
     const off = lineDiscountCents(l)
     // The percentage first: a minus sign before the amount would let a long one break after it.
-    return [off ? { s: `${pctWord(l.discountPct!)} off\n${money(off)}`, st: { color: BRAND, ...st } } : { s: '' }]
+    return [off ? { s: `${pctWord(l.discountPct!)} off\n${money(off)}`, st: { color: BRAND_INK, ...st } } : { s: '' }]
   }
   const pad = 6
   cols[0]!.w = width - cols.slice(1).reduce((s, c) => s + c.w, 0)
@@ -341,7 +347,7 @@ export function quotePdf(d: Sheet): Promise<Buffer> {
     // A group's name in the brand's red, kept with its first line.
     room(16 + 26)
     y += 8
-    y += label(g.group || KIND_WORDS[g.lines[0]!.kind], left + pad, y + 4, width - pad * 2, { color: BRAND, size: 7.2 }) + 6
+    y += label(g.group || KIND_WORDS[g.lines[0]!.kind], left + pad, y + 4, width - pad * 2, { color: BRAND_INK, size: 7.2 }) + 6
     rule(y, BRAND, 0.8, left + pad, left + pad + 18)
     for (const l of g.lines) {
       // Words only (ADR 0128): a heading or a note as written, across the row, with no numbers.
@@ -360,7 +366,7 @@ export function quotePdf(d: Sheet): Promise<Buffer> {
       const saved = lineSaving(l)
       const second: Cell[] = []
       if (l.includes) second.push({ s: l.includes })
-      if (saved) second.push({ s: `${money(saved)} off its items’ ${money(lineCents({ ...l, discountPct: undefined, unitCents: l.fullCents! }))}`, st: { color: BRAND } })
+      if (saved) second.push({ s: `${money(saved)} off its items’ ${money(lineCents({ ...l, discountPct: undefined, unitCents: l.fullCents! }))}`, st: { color: BRAND_INK } })
       const amount: Cell = { s: free ? NO_CHARGE : money(under.length ? setCents(l, q.lines) : lineCents(l)), st: free ? { color: MUTED } : { font: F.medium } }
       row(
         [

@@ -1,4 +1,5 @@
 import { useAuth } from './auth.ts'
+import { useDesk } from './foot.tsx'
 import { BackupsCard } from './BackupsCard.tsx'
 import { CalendarCard } from './CalendarCard.tsx'
 import { ChangesCard } from './ChangesScreen.tsx'
@@ -175,6 +176,10 @@ export function AccountScreen() {
     },
   ]
   const open = part === 'company' ? sectionAsked(companyGroups, section) : undefined
+  // On a phone a section is a page of its own (ADR 0240, decision 6), so the page's title is the section's, as the tab's name and
+  // the bar's trail already were (audit of 1 January 2027). On a desk it stands beside the list of them, on the page called Admin.
+  const desk = useDesk()
+  const own = open && !desk ? open.label : undefined
 
   return (
     <div className="app account">
@@ -183,7 +188,7 @@ export function AccountScreen() {
         view={view}
         title="Admin"
         up={open ? { steps: [MENU, ADMIN, { href: '#admin/company', label: 'Company', up: 'All of Company' }], here: open.label } : { steps: [MENU], here: 'Admin' }}
-        heading="Admin"
+        heading={own ?? 'Admin'}
       />
 
       {auth.status === 'open' && auth.passcode && (

@@ -508,7 +508,7 @@ function NewQuote({ view, on, onCancel }: { view: View; on?: string | undefined;
           {read.summary && <p>{read.summary}</p>}
           {read.questions.length > 0 && (
             <>
-              <h3 className="group">To ask the client</h3>
+              <h2 className="group">To ask the client</h2>
               <ul>
                 {read.questions.map((q) => (
                   <li key={q}>{q}</li>
@@ -522,6 +522,7 @@ function NewQuote({ view, on, onCancel }: { view: View; on?: string | undefined;
       <ClientField jobs={view.jobs} optional autoFocus value={f.client} onChange={(client) => setF((now) => ({ ...now, client }))} />
       <NewOrNear value={f.client} names={clients} what="client" onPick={(n) => setF({ ...f, client: n })} />
       <FromPastJob
+        top
         view={view}
         client={f.client}
         venue={f.venue}
@@ -615,7 +616,7 @@ function NewQuote({ view, on, onCancel }: { view: View; on?: string | undefined;
       </details>
       {offered.length > 0 && (
         <section className="wide" aria-label="Lines for the quote">
-          <h3>Lines for the quote</h3>
+          <h2 className="section">Lines for the quote</h2>
           <Suggestions view={view} items={offered} onChange={(next) => setLines(hire ? [...next, ...lines.filter((x) => x.s.kind === 'crew')] : next)} />
         </section>
       )}

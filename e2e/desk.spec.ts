@@ -73,10 +73,12 @@ test('Admin › Company is a list of sections that each open: a page each on a p
   await expect(list.getByRole('link', { name: /^Messages to crew/ })).toContainText('Off')
   await expect(page.getByRole('region', { name: 'Printed quotes' })).toHaveCount(0)
   // One opens alone at an address of its own: the move lands on its heading and names the tab, and the bar goes back to the list.
+  // It is a page of its own there, so the page's title is the section's too, as the tab's name is (audit of 1 January 2027).
   await list.getByRole('link', { name: /^Printed quotes/ }).click()
   await expect(page).toHaveURL(/#admin\/company\/quotes$/)
   await expect(page.getByRole('region', { name: 'Printed quotes' })).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'Printed quotes' })).toBeFocused()
+  await expect(page.getByRole('heading', { level: 2, name: 'Printed quotes' })).toBeFocused()
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Printed quotes')
   await expect(page).toHaveTitle('Printed quotes · Session Hire')
   await expect(list).toHaveCount(0)
   await page.getByRole('link', { name: /All of Company/ }).click()
@@ -94,6 +96,8 @@ test('Admin › Company is a list of sections that each open: a page each on a p
   await expect(margin).toBeVisible()
   await expect(page.getByRole('region', { name: 'Office details' })).toHaveCount(0)
   await expect(list.getByRole('link', { name: /^Margin target/ })).toHaveAttribute('aria-current', 'page')
+  // Beside its list the section is part of the one page, which is still called Admin.
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Admin')
   // The list never moves when the section changes; the section is beside it, at a width its fields read well at.
   const after = (await list.boundingBox())!
   expect([after.x, after.width]).toEqual([before.x, before.width])

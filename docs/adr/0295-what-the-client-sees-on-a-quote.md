@@ -1,6 +1,6 @@
 # ADR 0295: What the client sees on a quote
 
-- **Status:** accepted
+- **Status:** accepted; the client's link shows a line's sum in words under its name at "lines" and at "prices", and a package's kit in rows of its own, so decision 4 holds there too, by [ADR 0385](0385-a-link-page-says-what-the-app-says-and-a-tap-lands-where-it-was-pressed.md)
 - **Date:** 14 December 2026
 - **Asked for by:** Colly, 14 December 2026, on the Client side of a draft: "can we have toggles to set what gets
   shown to the client on their quote email before we send the quote? Particularly the unit cost, and if we just want

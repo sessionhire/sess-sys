@@ -198,6 +198,22 @@ test('Chrome on a desk prints to the P900W on its USB cable, once it has been ch
 
   // None chosen yet: say how, and let Chrome ask.
   await expect(card.getByText('Plug the Brother into this computer with its USB cable')).toBeVisible()
+
+  // Chrome on a phone can reach a printer on its own cable too, but nobody works that way: there it says where the Brother
+  // prints from, and the cable is the quiet second thing (audit of 1 January 2027).
+  const held = await (await browser.newContext({ viewport: phoneSize, hasTouch: true, isMobile: true })).newPage()
+  await held.addInitScript(pretendPrinter)
+  await held.goto(page.url())
+  await held.getByRole('tab', { name: 'Cable labels' }).click()
+  const heldCard = held.getByRole('region', { name: 'Heat-shrink labels' })
+  await expect(
+    heldCard.getByText('The Brother prints from the Session Hire app on this phone, or from Chrome on a computer with the printer on its USB cable.'),
+  ).toBeVisible()
+  await expect(heldCard.getByText('Plug the Brother into')).toHaveCount(0)
+  await heldCard.getByRole('button', { name: 'It’s on this phone’s USB cable' }).click()
+  await expect(heldCard.getByRole('button', { name: /^Print 2 labels on PT-P900W/ })).toBeVisible()
+  await held.context().close()
+
   await card.getByRole('button', { name: 'Choose the printer' }).click()
   // The pretend printer has the 8.8 mm tube in it.
   await card.getByLabel('Tube or tape in the printer').selectOption('p900w:hs2-8.8')

@@ -2,6 +2,13 @@ import { describe, expect, it } from 'vitest'
 import { quoteTotals } from '@sh/shared'
 import { datesLine, logoBox, messageParagraphs, pictureSize, quoteEmailHtml } from '../src/finance/quote-email-html.ts'
 import { mime } from '../src/finance/quote-email.ts'
+import { BRAND, BRAND_INK } from '../src/finance/quote-pdf.ts'
+
+/** How far a colour stands from white, as WCAG counts it: 4.5 for small words. */
+const onWhite = (hex: string) => {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))
+  return 1.05 / (0.2126 * r! + 0.7152 * g! + 0.0722 * b! + 0.05)
+}
 
 const q = {
   id: 'q1', projectId: 'p', version: 1, status: 'sent', number: 1115, sentOn: '2026-11-15', validDays: 30, depositPct: 50, discountPct: 0, notes: '',
@@ -23,7 +30,11 @@ describe('the quote email laid out (ADR 0187)', () => {
     expect(html).toContain('Hi &lt;Ruairí&gt;,')
     expect(html).toContain('Launch &lt;b&gt;party&lt;/b&gt;')
     expect(html).not.toContain('<b>party')
-    expect(html).toContain('<a href="https://example.ie/x" style=')
+    // A link is small red words on the white card: the app's own red for words, 5.7 to 1, which a dark mail program turns light
+    // with the total (audit of 1 January 2027: the brand red is 4.0 to 1 there).
+    expect(html).toContain('<a href="https://example.ie/x" class="sh-red" style="color:#c8202e;')
+    expect(onWhite(BRAND_INK)).toBeGreaterThanOrEqual(4.5)
+    expect(onWhite(BRAND)).toBeLessThan(4.5)
     expect(html).toContain('Line two')
     // The link's own paragraph gives way to the button.
     expect(html).not.toContain('To accept it, use this link')
@@ -42,6 +53,11 @@ describe('the quote email laid out (ADR 0187)', () => {
     const html = quoteEmailHtml({ sheet, number: 1115, message: 'Hi', fileName: 'Q.pdf' })
     expect(html).not.toContain('View and accept')
     expect(html).toContain('font-weight:800;color:#16181d;">Session Hire</span>')
+    // The name has no white behind it: in a mail program's dark colours it turns pale, and on white it could not be read
+    // (audit of 1 January 2027). A logo keeps its white, which it was drawn for.
+    expect(html).toContain('<td style="padding:0;"><span class="sh-ink"')
+    const pictured = quoteEmailHtml({ sheet, number: 1115, message: 'Hi', fileName: 'Q.pdf', logoSrc: 'cid:logo@sessionhire', logoSize: { w: 800, h: 100 } })
+    expect(pictured).toContain('<td bgcolor="#ffffff" style="background-color:#ffffff;border-radius:6px;padding:6px;"><img src="cid:logo@sessionhire"')
   })
 
   it('says the days with the month and year once', () => {

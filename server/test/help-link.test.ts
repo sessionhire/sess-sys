@@ -54,7 +54,7 @@ describe('help with kit from a freelancer’s link', () => {
     expect(res.body).not.toMatch(/SECRET-SERIAL|bought from Dave|2,?500/)
     // On to reporting it, with its number already in the form.
     expect(res.body).toMatch(/href="[^"]*\/broken\?number=SH-000042">It's broken or missing: tell the warehouse ›<\/a>/)
-    expect((await app.inject({ url: `${dara}/broken?number=SH-000042` })).body).toContain('name="number" autocomplete="off" placeholder="e.g. SH-001234" value="SH-000042"')
+    expect((await app.inject({ url: `${dara}/broken?number=SH-000042` })).body).toContain('name="number" autocomplete="off" placeholder="e.g. 0123-004" value="SH-000042"')
   })
 
   it('finds a product by its name or part of it, offers a choice when several match, and says so when nothing does', async () => {

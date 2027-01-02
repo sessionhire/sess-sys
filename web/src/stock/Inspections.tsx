@@ -1,4 +1,5 @@
 import {
+  CODE_EXAMPLE,
   CERTIFIED_KINDS,
   INSPECTION_KINDS,
   INSPECTION_LABELS,
@@ -621,7 +622,7 @@ export function TestingScreen({ view }: { view: View }) {
                   type="search"
                   enterKeyHint="go"
                   autoComplete="off"
-                  placeholder="0123-004"
+                  placeholder={CODE_EXAMPLE}
                   value={typed}
                   onChange={(e) => setTyped(e.target.value)}
                   aria-label="Number or serial"

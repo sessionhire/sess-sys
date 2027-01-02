@@ -1,4 +1,4 @@
-import { FIXES_SHOWN, LOGO_SVG, manualWhere, type OfficeDetails, type PastFix } from '@sh/shared'
+import { CODE_EXAMPLE, FIXES_SHOWN, LOGO_SVG, manualWhere, type OfficeDetails, type PastFix } from '@sh/shared'
 import { CSS, fieldError, h, invalid, landing, officeBlock, REFUSED, titled, STATUS_BAR, keepLine, TEXT_SIZE_META, TEXT_SIZE_SCRIPT } from './page.ts'
 
 /**
@@ -91,7 +91,7 @@ ${STATUS_BAR}
   <section id="look-up">
     ${d.found || d.choices?.length ? '<h2>Look up something else</h2>' : ''}
     <form method="get" action="${h(d.base)}/help#${d.refusal ? REFUSED : 'found'}">
-      <label${landing(number)}>Its number, from the label <input name="number" autocomplete="off" inputmode="text" placeholder="e.g. 0123-004"${number ? invalid(number) : ''} value="${h(d.found ? '' : d.typed?.number)}"></label>${number ? fieldError(number, d.refusal!.text) : ''}
+      <label${landing(number)}>Its number, from the label <input name="number" autocomplete="off" inputmode="text" placeholder="e.g. ${CODE_EXAMPLE}"${number ? invalid(number) : ''} value="${h(d.found ? '' : d.typed?.number)}"></label>${number ? fieldError(number, d.refusal!.text) : ''}
       <label${landing(product)}>Or, with no label, the product <input name="product" autocomplete="off" placeholder="e.g. Shure SM58"${product ? invalid(product) : ''} value="${h(d.found ? '' : d.typed?.product)}"></label>${product ? fieldError(product, d.refusal!.text) : ''}
       <button class="yes">Look it up</button>
     </form>

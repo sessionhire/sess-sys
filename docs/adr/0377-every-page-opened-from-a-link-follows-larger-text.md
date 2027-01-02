@@ -1,6 +1,6 @@
 # ADR 0377: Every page opened from a link follows the phone's larger text, and its way back is a full press
 
-- **Status:** accepted
+- **Status:** accepted; links that sit one over another on these pages are 44 px boxes of their own, and the walk presses the edges of every link, by [ADR 0385](0385-a-link-page-says-what-the-app-says-and-a-tap-lands-where-it-was-pressed.md)
 - **Date:** 2 January 2027
 - **Asked for by:** Colly, 2 January 2027: "You can continue working through that list", the audit of 1 January 2027
   (finding 35, two of its counts).

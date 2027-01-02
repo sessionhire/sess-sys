@@ -1320,12 +1320,16 @@ ${d.flash?.celebrate ? `<script>${CELEBRATE_SCRIPT}</script>` : ''}
 </html>`
 }
 
-/** A link that no longer works, with the office's number and email, once set, so they know who to ask (rule 15). */
+/**
+ * A link that no longer works, with the office's number and email, once set, so they know who to ask (rule 15). What
+ * happened is the page's heading and its name in the tab, as every other page has one (audit of 1 January 2027); what to do
+ * about it is the line under.
+ */
 export function renderGone(office?: OfficeDetails | null): string {
   return `<!doctype html><html lang="en-IE"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">${TEXT_SIZE_META}
-<meta name="robots" content="noindex"><title>Session Hire</title><style>${CSS}</style></head>
-<body><main><header class="top"><span class="mark">${LOGO_SVG}</span><div><b>Session Hire</b></div></header>
-<p class="flash bad">This link doesn't work any more. Ask the office to send you a new one.</p>${officeBlock(office)}<p class="small"><a href="/link">Lost your link?</a></p></main><script>${TEXT_SIZE_SCRIPT}</script></body></html>`
+<meta name="robots" content="noindex"><title>Session Hire: this link doesn't work any more</title><style>${CSS}</style></head>
+<body><main><header class="top"><span class="mark">${LOGO_SVG}</span><div><b>Session Hire</b><h1>This link doesn't work any more</h1></div></header>
+<p class="flash bad">Ask the office to send you a new one.</p>${officeBlock(office)}<p class="small"><a href="/link">Lost your link?</a></p></main><script>${TEXT_SIZE_SCRIPT}</script></body></html>`
 }
 
 /** Why a member of staff's page didn't open, and what to do (ADR 0052). */
@@ -1437,7 +1441,7 @@ section{display:grid;gap:12px}
 [data-egg-taps],[data-egg-hold]{touch-action:manipulation;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 .offer{background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--line);border-radius:12px;padding:16px;display:grid;gap:12px}
 .offer.offered{border-left-color:var(--accent)}.offer.confirmed{border-left-color:var(--ink)}.offer.accepted,.offer.countered{border-left-color:var(--warn)}.offer.taken{border-left-color:var(--line)}
-.office{margin:0;font-size:${sized(dsText.touch.body.size)};color:var(--muted)}.office a{font-weight:600;white-space:nowrap}
+.office{display:flex;flex-wrap:wrap;align-items:center;gap:0 4px;margin:0;font-size:${sized(dsText.touch.body.size)};color:var(--muted)}.office a{font-weight:600;white-space:nowrap}
 .pull-out summary,.decline summary{color:var(--bad)}.decline[open]{display:grid;gap:8px}.pull-out[open]{display:grid;gap:8px}.tag.pulled-out{background:var(--bad-soft);color:var(--bad)}
 .buttons.one{grid-template-columns:1fr}
 .offer header{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap}
@@ -1482,8 +1486,8 @@ input[type=checkbox],input[type=radio]{min-height:0}fieldset.days input{width:20
 .demo-bar a{color:inherit;font-weight:700;white-space:nowrap}
 /* A jump down the page (an answer's card, a section) lands under the glance, which sticks at the top: room for it as it wraps on a
    phone to two or three lines, and for one line on a wider screen (audit, 5 November 2026, finding 7). */
-html:has(.glance){scroll-padding-top:104px}@media (min-width:600px){html:has(.glance){scroll-padding-top:76px}}
-.glance{display:flex;flex-wrap:wrap;gap:4px;font-weight:600;font-size:${sized(dsText.touch.body.size)};position:sticky;top:0;z-index:1;margin:0 -16px;padding:8px 16px;background:var(--bg);border-bottom:1px solid var(--line)}
+html:has(.glance){scroll-padding-top:140px}@media (min-width:600px){html:has(.glance){scroll-padding-top:96px}}
+.glance{display:flex;flex-wrap:wrap;align-items:center;gap:0 4px;font-weight:600;font-size:${sized(dsText.touch.body.size)};position:sticky;top:0;z-index:1;margin:0 -16px;padding:0 16px;background:var(--bg);border-bottom:1px solid var(--line)}
 details.later{border:1px solid var(--line);border-radius:12px;background:var(--panel);padding:0 12px}details.later[open]{padding-bottom:12px}
 details.later summary{color:var(--ink);font-size:${sized(dsText.touch.body.size)};padding:12px 0}details.later summary .tag{margin-left:4px}details.later .offer{border:0;padding:0;background:none}
 /* Giving a job up keeps its bad tone inside a folded booking too, where the row's summary rule would draw it in ink. */
@@ -1531,6 +1535,13 @@ fieldset.choice input{width:20px;height:20px;accent-color:var(--accent)}
 .share-cal{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px}
 .where ul{margin:0;padding-left:24px;display:grid;gap:8px;font-size:${sized(dsText.touch.body.size)}}
 .again{border:0;padding:0}
-.glance a,.office a,a[href^="tel:"],.facts a,.demo-bar a,footer a{position:relative}.glance a::after,.office a::after,a[href^="tel:"]::after,.facts a::after,.demo-bar a::after,footer a::after{content:'';position:absolute;inset:-12px -4px}
+/* A link in a line of words is a thing to press 44px tall: an unseen area reaching past it, where it stands alone in its line. */
+.facts a,.demo-bar a,p:not(.office) a[href^="tel:"]{position:relative}.facts a::after,.demo-bar a::after,p:not(.office) a[href^="tel:"]::after{content:'';position:absolute;inset:-12px -4px}
+/* Links that can sit one over another (the glance as it wraps, the office's phone and email, the foot's two) take that height as
+   a box of their own, and so does a phone number in a list, one person's under another's on a call sheet. Given the unseen
+   area, each reached over the one above it: a tap on the lower part of "3 offers to answer" opened the next booking, and the
+   lower part of one number was the next person's (audit of 1 January 2027). */
+.glance a,.office a,footer a,li a[href^="tel:"]{display:inline-flex;align-items:center;min-height:44px}footer a{justify-self:start}
+@media print{.glance a,.office a,footer a,li a[href^="tel:"]{min-height:0}}
 .dial{display:grid;gap:${dsSpace[2]}px;grid-template-columns:fit-content(11.5rem) minmax(7rem,1fr)}.dial select{min-width:0;width:100%}
 `

@@ -1208,6 +1208,28 @@ export const daysWord = (n: number) => `${n.toLocaleString('en-IE')} day${n === 
 /** "12.5%". */
 export const pctWord = (n: number) => `${n.toLocaleString('en-IE')}%`
 
+/**
+ * "4 × €45.00 a day × 3 days", "12 × €55.00 a week × 1 week", "€150.00 once", with a line's discount after: a line's sum in
+ * words, under its name where there is no room for a column each (the app on a phone, the client's link).
+ */
+export function chargeWords(r: QuoteLine, prices = true): string {
+  // Given at no charge on purpose (audit of the quote flow, 8 November 2026, finding 1).
+  if (r.included) return r.qty === 1 ? NO_CHARGE : `${r.qty}, ${NO_CHARGE.toLowerCase()}`
+  // Without its price each (ADR 0295): how many, for how long, and any discount, the amount saying what it comes to.
+  if (!prices) {
+    const less = r.discountPct ? `, less ${pctWord(r.discountPct)}` : ''
+    if (r.per === 'once') return `${r.qty === 1 ? 'Once' : `${r.qty}, once`}${less}`
+    if (r.rate === 'weekly') return `${r.qty} × ${r.days} week${r.days === 1 ? '' : 's'}${less}`
+    return `${r.qty} × ${daysWord(r.days)}${less}`
+  }
+  const each = r.unitCents ? money(r.unitCents) : 'no price'
+  const off = r.discountPct ? `, less ${pctWord(r.discountPct)}` : ''
+  if (r.per === 'once') return `${r.qty === 1 ? '' : `${r.qty} × `}${each} once${off}`
+  if (r.rate === 'weekly') return `${r.qty} × ${each} a week × ${r.days} week${r.days === 1 ? '' : 's'}${off}`
+  const rule = (r.rate === 'week3' || r.rate === 'month8') && r.out !== undefined && r.out !== r.days ? ` (${daysWord(r.out)} out, ${RATE_LABELS[r.rate]})` : ''
+  return `${r.qty} × ${each} a day × ${daysWord(r.days)}${rule}${off}`
+}
+
 // Building a quote from a job.
 
 /** A kit line as a quote needs it. */

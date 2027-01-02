@@ -22,7 +22,6 @@ import {
   type QuoteMargin,
   type RmsCharge,
   type RmsLastCharged,
-  RATE_LABELS,
   RATE_UNIT,
   lineSaving,
 } from '@sh/shared'
@@ -80,25 +79,6 @@ export function GroupDiscount({ group, onApply, onCancel, refuse }: { group: str
       </button>
     </div>
   )
-}
-
-/** "4 × €45.00 a day × 3 days", "12 × €55.00 a week × 1 week", "€150.00 once", with a line's discount after. */
-export function chargeWords(r: QuoteLine, prices = true) {
-  // Given at no charge on purpose (audit of the quote flow, 8 November 2026, finding 1).
-  if (r.included) return r.qty === 1 ? NO_CHARGE : `${r.qty}, ${NO_CHARGE.toLowerCase()}`
-  // Without its price each (ADR 0295): how many, for how long, and any discount, the amount saying what it comes to.
-  if (!prices) {
-    const less = r.discountPct ? `, less ${pctWord(r.discountPct)}` : ''
-    if (r.per === 'once') return `${r.qty === 1 ? 'Once' : `${r.qty}, once`}${less}`
-    if (r.rate === 'weekly') return `${r.qty} × ${r.days} week${r.days === 1 ? '' : 's'}${less}`
-    return `${r.qty} × ${daysWord(r.days)}${less}`
-  }
-  const each = r.unitCents ? money(r.unitCents) : 'no price'
-  const off = r.discountPct ? `, less ${pctWord(r.discountPct)}` : ''
-  if (r.per === 'once') return `${r.qty === 1 ? '' : `${r.qty} × `}${each} once${off}`
-  if (r.rate === 'weekly') return `${r.qty} × ${each} a week × ${r.days} week${r.days === 1 ? '' : 's'}${off}`
-  const rule = (r.rate === 'week3' || r.rate === 'month8') && r.out !== undefined && r.out !== r.days ? ` (${daysWord(r.out)} out, ${RATE_LABELS[r.rate]})` : ''
-  return `${r.qty} × ${each} a day × ${daysWord(r.days)}${rule}${off}`
 }
 
 /** A line's margin (ADR 0089): what it's charged, after its own discount, less what it costs; undefined while its cost isn't known. */

@@ -294,7 +294,9 @@ describe('adding products from a freelancer’s link (ADR 0203)', () => {
   it('keeps what was typed when it is refused, and says why', async () => {
     const { app, dara, db } = await company({ claude: false })
     const page = await app.inject({ url: `${dara}/add` })
-    expect(page.body).toContain("Photos can't be read just now")
+    // What a freelancer reads says what to do, and nothing of how the office has Claude set up (audit of 1 January 2027).
+    expect(page.body).toContain("Photos can't be read just now. Type what it is and fill it in yourself.")
+    for (const offices of ['ANTHROPIC', 'Railway', 'Admin ›', 'turned off', 'set up on the server']) expect(page.body, offices).not.toContain(offices)
     const refused = await app.inject({ method: 'POST', url: `${dara}/add`, headers: FORM, payload: new URLSearchParams({ id: newId(), name: 'XLR 10m', department: 'audio', tracking: 'bulk', length: '' }).toString() })
     expect(refused.statusCode).toBe(422)
     expect(flashOf(refused.body).message).toMatch(/Length box/)
@@ -352,7 +354,10 @@ describe('one person’s photos, and the month (ADR 0359)', () => {
     expect(no.statusCode).toBe(429)
     expect(no.json()).toEqual({ error: KIT_LIMIT_USED })
     expect((await app.inject({ url: '/api/assistant/price', cookies: colly.cookies })).json()).toMatchObject({ ok: false, leftCents: 0 })
-    expect((await app.inject({ url: `${dara}/add` })).body).toContain("Photos can't be read just now")
+    // The month's limit is the office's to know: the link says only that photos can't be read.
+    const limited = (await app.inject({ url: `${dara}/add` })).body
+    expect(limited).toContain("Photos can't be read just now. Type what it is and fill it in yourself.")
+    expect(limited).not.toContain('this month')
     const before = asked.length
     await app.inject({ method: 'POST', url: '/api/assistant/enquiry', cookies: colly.cookies, payload: { text: 'Can we hire a PA for Saturday the 14th in Galway?' } })
     expect(asked).toHaveLength(before + 1)

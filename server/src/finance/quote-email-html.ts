@@ -1,4 +1,4 @@
-import { addressOnOneLine, depositCents, legalLine, money, tradingNameOf, validUntil, letterDay, VAT_LABELS } from '@sh/shared'
+import { addressOnOneLine, depositCents, legalLine, money, ownColours, tradingNameOf, validUntil, letterDay, VAT_LABELS } from '@sh/shared'
 import type { Sheet } from './quote-pdf.ts'
 
 /**
@@ -17,6 +17,8 @@ import type { Sheet } from './quote-pdf.ts'
 
 /** Session Hire's red, as on the PDF's band and total. */
 const BRAND = '#ee3744'
+/** The same red as small words on the white card: the app's own red for words on a light page, 5.7 to 1 where the brand red is 4.0. */
+const BRAND_INK = ownColours.light['accent-ink']
 const INK = '#16181d'
 const MUTED = '#5c636e'
 const RULE = '#e2e4e8'
@@ -105,7 +107,7 @@ function linked(text: string): string {
     out.push(esc(text.slice(at, m.index)))
     const [whole, url, mail] = m
     const href = url ?? `mailto:${mail}`
-    out.push(`<a href="${esc(href)}" style="color:${BRAND};text-decoration:underline;">${esc(whole)}</a>`)
+    out.push(`<a href="${esc(href)}" class="sh-red" style="color:${BRAND_INK};text-decoration:underline;">${esc(whole)}</a>`)
     at = m.index! + whole.length
   }
   out.push(esc(text.slice(at)))
@@ -152,6 +154,11 @@ export function quoteEmailHtml(e: QuoteEmailHtml): string {
   const logo = e.logoSrc
     ? `<img src="${esc(e.logoSrc)}" alt="${esc(trade)}" height="${box.h}"${box.w ? ` width="${box.w}"` : ''} style="display:block;height:${box.h}px;width:${box.w ? `${box.w}px` : 'auto'};max-width:200px;border:0;outline:none;text-decoration:none;">`
     : `<span class="sh-ink" style="font-family:${DISPLAY};font-size:22px;line-height:28px;font-weight:800;color:${INK};">${esc(trade)}</span>`
+
+  // A picture sits on white, which it was drawn for, so it reads in a mail program's dark colours. The name in words has no
+  // backing: it takes the ink of whichever colours the email is shown in, where on white it turned pale on white (audit of
+  // 1 January 2027).
+  const logoCell = e.logoSrc ? `<td bgcolor="#ffffff" style="background-color:#ffffff;border-radius:6px;padding:6px;">${logo}</td>` : `<td style="padding:0;">${logo}</td>`
 
   const facts = [fact('The job', esc(job.name)), dates ? fact(job.span && job.span.start !== job.span.end ? 'Dates' : 'Date', esc(dates)) : '', venue ? fact('Venue', esc(venue)) : '']
     .filter(Boolean)
@@ -229,7 +236,7 @@ a[x-apple-data-detectors] { color:inherit !important; text-decoration:none !impo
 <tr><td height="6" bgcolor="${BRAND}" style="height:6px;line-height:6px;font-size:6px;background-color:${BRAND};">&nbsp;</td></tr>
 <tr><td class="sh-px" style="padding:24px 32px 20px 32px;">
 <table role="presentation" width="100%" border="0" cellpadding="0" cellspacing="0"><tr>
-<td valign="middle" align="left"><table role="presentation" border="0" cellpadding="0" cellspacing="0"><tr><td bgcolor="#ffffff" style="background-color:#ffffff;border-radius:6px;padding:${e.logoSrc ? '6px' : '0'};">${logo}</td></tr></table></td>
+<td valign="middle" align="left"><table role="presentation" border="0" cellpadding="0" cellspacing="0"><tr>${logoCell}</tr></table></td>
 <td valign="middle" align="right" style="text-align:right;">
 <div class="sh-muted" style="font-family:${FONT};font-size:12px;line-height:16px;letter-spacing:0.08em;text-transform:uppercase;color:${MUTED};">Quote</div>
 <div class="sh-ink" style="font-family:${DISPLAY};font-size:24px;line-height:30px;font-weight:800;color:${INK};">${number}</div>

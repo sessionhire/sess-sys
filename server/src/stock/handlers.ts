@@ -1,4 +1,5 @@
 import {
+  CODE_EXAMPLE,
   type Accessory,
   aliasesOf,
   fillOf,
@@ -202,7 +203,7 @@ async function numberFor(ctx: Ctx, typed: string | null, modelId: string): Promi
   if (!number)
     throw new Refused({
       code: 'invalid',
-      message: `“${typed.trim()}” isn't a Session Hire number: they're a code such as 0123-004, or SH- and six digits, such as SH-000123.`,
+      message: `“${typed.trim()}” isn't a Session Hire number: they're a code such as ${CODE_EXAMPLE}, or SH- and six digits, such as SH-000123.`,
     })
   const code = readCode(number)
   if (code) {

@@ -649,7 +649,7 @@ function TheirLink({ person, own }: { person: PersonView; own: boolean }) {
             {person.kind === 'staff'
               ? // Staff sign in with Google only (ADR 0052): their page asks for it, so the link alone opens nothing.
                 'Where they answer calls and send documents. It asks for their Google sign-in first, so it only opens for them, the office or a director.'
-              : 'Where they answer offers, mark days off and send documents, with no app or login.'}{' '}
+              : 'Where they answer offers, mark days off and send documents, with no app or sign-in.'}{' '}
             Their bookings go to their own calendar from there too.
           </>
         )}

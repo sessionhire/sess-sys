@@ -29,7 +29,7 @@ import { sendPdf } from './email-routes.ts'
 import { spanOf } from './quote-email.ts'
 import { damageChargesFor, getDamageStatement } from './store.ts'
 import { FileGone, FileLocked, type DocumentFiles } from '../documents/files.ts'
-import { BRAND, drawable, FAINT, INK, MUTED, PANEL, readFaces, RULE } from './quote-pdf.ts'
+import { BRAND, BRAND_INK, drawable, FAINT, INK, MUTED, PANEL, readFaces, RULE } from './quote-pdf.ts'
 
 /**
  * A job's damage and loss statement (ADR 0252): the kit that came back from
@@ -221,7 +221,7 @@ export function damagePdf(d: DamageSheet): Promise<Buffer> {
   }
   if (!drawn) headBottom = y + put(trade, left, y + 4, width / 2, { size: 22, font: F.display }) + 4
   const kickerH = put('Damage and loss', left + width / 2, y - 2, width / 2, { size: 22, font: F.display, align: 'right' })
-  put('Statement', left + width / 2, y - 2 + kickerH, width / 2, { size: 10, font: F.medium, color: BRAND, align: 'right' })
+  put('Statement', left + width / 2, y - 2 + kickerH, width / 2, { size: 10, font: F.medium, color: BRAND_INK, align: 'right' })
   y = Math.max(headBottom, y + kickerH + 16) + 16
   rule(y, INK, 0.9)
   y += 12

@@ -515,6 +515,11 @@ export function wholeNumber(text: string): string | undefined {
  * day, 24 November 2026), so a label printed then still reads as its code.
  */
 const LETTERS_ONCE = /^(?:AUD|LGT|VID|LAS|STG|RIG|PWR|GEN)[\s-]*/
+/**
+ * The one example of a label's number shown wherever a person is asked for one, in the app and on the pages opened from a
+ * link: a code as the labels read now. One page showed an SH- number of a length no label has (audit of 1 January 2027).
+ */
+export const CODE_EXAMPLE = '0123-004'
 /** The most products there can be codes for, since their numbers are four digits. */
 export const MAX_PRODUCT_NUMBER = 9999
 /** The most items of one product there can be codes for, since their numbers are three digits. */

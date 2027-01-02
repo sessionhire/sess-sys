@@ -39,13 +39,13 @@ import {
   quoteContact,
   clientShowsOf,
   pricesInWords,
+  chargeWords,
   type ClientShows,
 } from '@sh/shared'
 import { logoOf } from '../Picture.tsx'
 import { Fragment, useState } from 'react'
 import { Empty } from '../Empty.tsx'
 import { Sideways } from '../more.tsx'
-import { chargeWords } from './QuoteLine.tsx'
 
 /**
  * The quote as the client is sent it (ADR 0042): the A4 page, its lines and

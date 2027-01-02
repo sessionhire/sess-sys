@@ -196,9 +196,46 @@ describe("a quote's own link for the client (ADR 0121)", () => {
     const kit = [line({ what: 'Absen NT 3.9', group: 'LED screen', qty: 60, unitCents: 2000, under: 'screen' }), line({ what: 'Absen fly bar', group: 'LED screen', qty: 10, unitCents: 500, under: 'screen' })]
     await ok(app, m('quoting.online', { on: true }), m('quote.save', { id: 'v2', projectId: 'gala', lines: [screen, ...kit], discountPct: 0, notes: '' }), m('quote.shows', { id: 'v2', shows: 'lines' }), m('quote.sent', { id: 'v2', on: today }))
     const page = (await app.inject({ url: `/q/${(await quote('v2')).acceptToken!}` })).body
-    expect(page).toContain('LED screen 5 × 3 m, hung<small>10 panels wide by 6 high · 1,280 × 768 pixels</small><small>With 60 × Absen NT 3.9, 10 × Absen fly bar</small>')
-    // Sixty panels and ten bars for two days, on the screen's own line.
-    expect(page).toContain('<td class="n">1</td><td class="n">€2,500.00</td>')
+    // Sixty panels and ten bars for two days, on the screen's own line, which says its kit is what it comes to.
+    expect(page).toContain(
+      'LED screen 5 × 3 m, hung<small>10 panels wide by 6 high · 1,280 × 768 pixels</small><small class="line-sum">Its kit, below · VAT\u00a023%</small></td><td class="n">€2,500.00</td>'
+    )
+    // Its kit under it, each with how many, for how long and what it comes to, as the printed quote has them (audit of 1 January 2027).
+    expect(page).toContain('<tr class="under"><td>Absen NT 3.9<small class="line-sum">60 × 2 days</small></td><td class="n">€2,400.00</td></tr>')
+    expect(page).toContain('<tr class="under last"><td>Absen fly bar<small class="line-sum">10 × 2 days</small></td><td class="n">€100.00</td></tr>')
+    expect(page).not.toContain('€20.00')
+  })
+
+  it('shows each line as the printed quote does for what the office chose: how many, for how long and the VAT, and its price each only when asked (ADR 0295; audit of 1 January 2027)', async () => {
+    const { app, quote } = await sent()
+    const rack = line({ id: 'rack', what: 'Wireless rack', qty: 1, unitCents: 20000, packageId: 'p1', includes: 'Four channels, racked' })
+    const lines = [
+      line({ what: 'Shure SM58', qty: 10, unitCents: 1500, discountPct: 10 }),
+      line({ what: 'Delivery', qty: 1, days: 1, per: 'once', unitCents: 15000, vat: '13.5' }),
+      line({ what: 'Gaffer tape', qty: 3, unitCents: 0, included: true }),
+      rack,
+      line({ what: 'Shure ULX-D', qty: 4, unitCents: 0, under: 'rack' }),
+    ]
+    // What the client sees is chosen on the draft and stays as it went (ADR 0295), so each choice is its own version, sent.
+    const shown = async (id: string, shows: 'lines' | 'prices') => {
+      await ok(app, m('quote.save', { id, projectId: 'gala', lines, discountPct: 0, notes: '' }), m('quote.shows', { id, shows }), m('quote.sent', { id, on: today }))
+      return (await app.inject({ url: `/q/${(await quote(id)).acceptToken!}` })).body
+    }
+    await ok(app, m('quoting.online', { on: true }))
+    const plain = await shown('v2', 'lines')
+    expect(plain).toContain('<th scope="col">What</th><th scope="col" class="n">Amount</th>')
+    expect(plain).toContain('Shure SM58<small class="line-sum">10 × 2 days, less 10% · VAT\u00a023%</small></td><td class="n">€270.00<small>10% off, −€30.00</small></td>')
+    expect(plain).toContain('Delivery<small class="line-sum">Once · VAT\u00a013.5%</small></td><td class="n">€150.00</td>')
+    expect(plain).toContain('Gaffer tape<small class="line-sum">3, no charge · VAT\u00a023%</small></td><td class="n">No charge</td>')
+    // A package at its own price names what is in it in a sentence, as before.
+    expect(plain).toContain('Wireless rack<small>With 4 × Shure ULX-D</small><small class="line-sum">1 × 2 days · VAT\u00a023%</small></td><td class="n">€400.00</td>')
+    // No price each anywhere: the amounts say what each comes to.
+    expect(plain).not.toContain('€15.00')
+    expect(plain).not.toContain('€200.00')
+    const priced = await shown('v3', 'prices')
+    expect(priced).toContain('Shure SM58<small class="line-sum">10 × €15.00 a day × 2 days, less 10% · VAT\u00a023%</small></td><td class="n">€270.00<small>10% off, −€30.00</small></td>')
+    expect(priced).toContain('Delivery<small class="line-sum">€150.00 once · VAT\u00a013.5%</small></td><td class="n">€150.00</td>')
+    expect(priced).toContain('Wireless rack<small>With 4 × Shure ULX-D</small><small class="line-sum">1 × €200.00 a day × 2 days · VAT\u00a023%</small></td><td class="n">€400.00</td>')
   })
 
   it("shows each group's total alone when the office chose that for the client (ADR 0295)", async () => {
