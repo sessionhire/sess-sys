@@ -1,6 +1,6 @@
 # ADR 0321: Documents open in the app
 
-- **Status:** accepted
+- **Status:** accepted; Back, in the browser and on the Android button, puts away whatever is open over the page, by [ADR 0379](0379-back-closes-what-is-open-before-it-leaves-the-page.md)
 - **Date:** 24 December 2026
 - **Asked for by:** Colly, 24 December 2026 ("I would like to be able to open them in the app. So I can view them in Lightbox or another viewer like that")
 - **Builds on:** [ADR 0029](0029-documents.md) (people's documents) and [ADR 0062](0062-what-crew-and-freelancers-read-of-other-people.md) (who reads them)
