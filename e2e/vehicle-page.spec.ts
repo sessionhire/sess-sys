@@ -7,7 +7,7 @@ import { expect, test, type Page } from './test.js'
  * photos go as one document and wait in the app until they're filed, when
  * the certificate shows on the page; a fault logged there is in the app
  * until it's marked as fixed; with no signal the page keeps everything;
- * and the codes print, one or all. Uses the made-up data (ADR 0019).
+ * and the code prints, for the vehicle that's open. Uses the made-up data (ADR 0019).
  */
 
 const phoneSize = { width: 390, height: 844 }
@@ -155,18 +155,17 @@ test('without its script the page still sends a photo, and a refusal keeps what 
   await expect(van.getByText('Sent, thank you.')).toBeVisible()
 })
 
-test('the codes print on cards, every vehicle at once from the list', async ({ browser }) => {
+test('the code prints on a card, for the vehicle that is open and no other', async ({ browser }) => {
   const page = await (await browser.newContext()).newPage()
   // Kept on the page while the sheet is up, as a print that never says it's done would.
   await page.addInitScript(() => (window.print = () => {}))
-  await page.goto('/#stock/vehicles')
-  await expect(page.getByRole('button', { name: 'Print all 2 QR codes' })).toBeVisible()
-  await page.getByRole('button', { name: 'Print all 2 QR codes' }).click()
+  await openVan(page)
+  await page.getByRole('region', { name: 'QR code for the vehicle' }).getByRole('button', { name: 'Print it' }).click()
   const sheet = page.locator('.print-sheet.vehicle-codes')
-  await expect(sheet.locator('.vehicle-code')).toHaveCount(2)
+  await expect(sheet.locator('.vehicle-code')).toHaveCount(1)
   await page.emulateMedia({ media: 'print' })
   await expect(sheet.getByRole('heading', { name: 'Big Van' })).toBeVisible()
   // Big enough to scan from arm's length in a cab: 62 mm.
-  expect((await sheet.locator('.vehicle-qr').first().boundingBox())!.width).toBeGreaterThan(220)
-  if (SHOTS) await page.pdf({ path: join(SHOTS, 'qr-cards.pdf'), preferCSSPageSize: true, printBackground: true })
+  expect((await sheet.locator('.vehicle-qr').boundingBox())!.width).toBeGreaterThan(220)
+  if (SHOTS) await page.pdf({ path: join(SHOTS, 'qr-card.pdf'), preferCSSPageSize: true, printBackground: true })
 })

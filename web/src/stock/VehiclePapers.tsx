@@ -510,25 +510,23 @@ function Qr({ url, label }: { url: string; label: string }) {
   )
 }
 
-/** What's printed: a card for each, four to an A4 page, to cut out and stick inside the vehicle. */
-function CodeSheet({ cards }: { cards: { v: VehicleView; url: string }[] }) {
+/** What's printed: this vehicle's card alone, a quarter of an A4 page, to cut out and stick inside it. */
+function CodeSheet({ v, url }: { v: VehicleView; url: string }) {
   return createPortal(
     <div className="print-sheet vehicle-codes">
       <style>{'@page { size: A4; margin: 10mm; }'}</style>
-      {cards.map(({ v, url }) => (
-        <section key={v.id} className="vehicle-code">
-          <span className="logo" dangerouslySetInnerHTML={{ __html: LOGO_SVG }} />
-          <h1>{v.name}</h1>
-          {v.registration && <p className="reg">{v.registration}</p>}
-          <Qr url={url} label={`QR code for ${v.name}`} />
-          <p className="say">Scan me</p>
-          <ul>
-            <li>Open its documents</li>
-            <li>Send in a receipt or certificate</li>
-            <li>Log a fault</li>
-          </ul>
-        </section>
-      ))}
+      <section className="vehicle-code">
+        <span className="logo" dangerouslySetInnerHTML={{ __html: LOGO_SVG }} />
+        <h1>{v.name}</h1>
+        {v.registration && <p className="reg">{v.registration}</p>}
+        <Qr url={url} label={`QR code for ${v.name}`} />
+        <p className="say">Scan me</p>
+        <ul>
+          <li>Open its documents</li>
+          <li>Send in a receipt or certificate</li>
+          <li>Log a fault</li>
+        </ul>
+      </section>
     </div>,
     document.body
   )
@@ -586,28 +584,7 @@ function CodeCard({ v }: { v: VehicleView }) {
       )}
       <div aria-live="polite">{renewed && <p className="added">New code made. Print it and swap it for the old one.</p>}</div>
       <Refusal error={error} />
-      {printing && url && <CodeSheet cards={[{ v, url }]} />}
+      {printing && url && <CodeSheet v={v} url={url} />}
     </section>
-  )
-}
-
-/** Every vehicle's code in one print, from the list. */
-export function PrintVehicleCodes({ vehicles }: { vehicles: readonly VehicleView[] }) {
-  const { pages, failed } = useVehiclePages()
-  const { printing, press } = usePrintSheet()
-  const { error, refuse } = useAct()
-  const cards = vehicles.flatMap((v) => {
-    const url = pages?.find((p) => p.vehicleId === v.id)?.url
-    return url ? [{ v, url }] : []
-  })
-  return (
-    <div className="print-codes">
-      <button type="button" onClick={() => (cards.length ? void press().then((ok) => !ok && refuse(CANNOT)) : refuse(failed || 'Getting the codes. Press it again in a moment.'))}>
-        Print {cards.length > 1 ? `all ${plural(cards.length, 'QR code')}` : 'the QR code'}
-      </button>
-      <small>One to put inside each vehicle, which opens its documents and logs a fault.</small>
-      <Refusal error={error} />
-      {printing && <CodeSheet cards={cards} />}
-    </div>
   )
 }
