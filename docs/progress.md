@@ -15,7 +15,7 @@ ways in ([ADR 0388](adr/0388-every-way-in-says-who-it-is-for.md)). 1.439.17.
 - **The doors with a key** (`Knocks`, `WRONG_KEYS` and `tooMany` in `server/src/http.ts`; `server/src/trackers/routes.ts`,
   `server/src/printer/routes.ts`, `server/src/ptouch/routes.ts`): the key is asked for first, and ten wrong ones
   in a minute from one address wait the minute out. `secretMatches` in `server/src/printer/setup.ts` works off the
-  main path and knows a matched password again. `trackersKeyWarning` speaks at start-up (`server/src/index.ts`).
+  main path. `trackersKeyWarning` speaks at start-up (`server/src/index.ts`).
 - **The health address** (`server/src/app.ts`): `/api/health` answers `ok`, `version` and `commit`;
   `/api/health/full` has the set-up, for the settings role. The guides point at Admin › Status
   (`docs/monitoring.md`, `docs/backups.md`, `docs/sign-in-setup.md`, `docs/field-test.md`).

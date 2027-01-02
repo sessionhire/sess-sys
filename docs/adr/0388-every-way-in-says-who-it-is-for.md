@@ -34,8 +34,8 @@ it says no. This writes one answer down for each kind, so the next one built fol
 2. **A door a machine is let in by asks for its key first and counts the wrong ones.** The trackers, the label printer and the
    Brother relay each ask for the key before anything sent is read, and count wrong keys by the address they came from: ten in a
    minute, and that address waits out the minute (`Knocks` and `WRONG_KEYS` in `server/src/http.ts`). A right key is never
-   counted, so a machine's own busy minute is never turned away. The label printer's password is checked off the server's main
-   path, and one already matched is known again without the slow work. The server's log says at start-up when the trackers' key
+   counted, so a machine's own busy minute is never turned away. The label printer's password and the relay's key are checked off
+   the server's main path, so the rest of the app answers meanwhile. The server's log says at start-up when the trackers' key
    is shorter than 24 characters.
 3. **The health address says that the server is up, and which version.** `/api/health` answers `ok`, `version` and `commit`,
    and still asks the database before it does. How the server is set up (its database, sign-in, error reports, calendar, backups

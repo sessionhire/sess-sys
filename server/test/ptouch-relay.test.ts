@@ -153,7 +153,7 @@ describe('the Brother relay', () => {
         payload: { hello: { name: 'pi', printer: '10.0.0.9' } },
       })
     const { key } = await pair()
-    // Let in, again and again: the second time on the digest of the key found right, with no slow sum.
+    // Let in, again and again: a right key is never counted.
     for (let i = 0; i < 3; i++) expect((await ask(key, '203.0.113.5')).statusCode).toBe(200)
     for (let i = 0; i < WRONG_KEYS.max; i++) expect((await ask(`wrong-${i}`, '198.51.100.9')).statusCode).toBe(401)
     const shut = await ask('wrong-again', '198.51.100.9')
