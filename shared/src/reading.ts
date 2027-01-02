@@ -275,6 +275,9 @@ export const readsAttachmentOf = (r: Reading, doc: { owner: string; crew?: boole
 /** Whether this reader is sent the marks on a venue's 3D plan (ADR 0325): whoever reads the plan, crew only one that's for them (ADR 0330). */
 export const readsVenueMarksOf = (r: Reading, plan: { crew: boolean }) => readsAttachmentOf(r, { owner: 'venue', crew: plan.crew })
 
+/** Whether this reader is sent a fly sheet still being typed, and who has opened one (ADR 0390): the office, directors and heads. */
+export const readsFlyDrafts = (r: Reading) => r.clientDocuments !== false
+
 /** Why someone can't open a client's document, and who can. */
 export const CLIENT_DOCUMENTS_REFUSAL =
   "Only the office, directors and heads of department see clients' documents, as they can carry the prices agreed, and the documents on a job or venue kept for the office. The ones for the crew are open to everyone."

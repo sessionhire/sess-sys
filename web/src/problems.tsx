@@ -423,6 +423,16 @@ function describer(view: View): (m: Mutation) => string {
         return a.clear ? 'Put a column of the Board back in date order' : 'Change the order on the Board'
       case 'loadOut.check':
         return `Check the van at the load-out of ${job(a.jobId)}`
+      case 'flySheet.save':
+        return `Save the fly sheet ${a.name}`
+      case 'flySheet.issue':
+        return 'Issue a fly sheet to the crew'
+      case 'flySheet.remove':
+        return 'Take a fly sheet off a job'
+      case 'flySheet.tick':
+        return a.on ? 'Tick a line of a fly sheet' : 'Take a tick off a fly sheet'
+      case 'flySheet.open':
+        return 'Say a fly sheet has been opened'
       case 'siteTime.set':
         return `Say someone's hours on site on ${typeof a.day === 'string' ? dayLabel(a.day) : 'a day'}`
       case 'consumable.set':

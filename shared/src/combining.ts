@@ -28,7 +28,7 @@ export function keptJob<J extends Pick<JobView, 'name' | 'status'>>(jobs: readon
 export const quotedTwice = (names: readonly string[]) => `${namesInWords(names)} each have a quote. A job has one quote, so make them one by hand.`
 
 /** Everything the count is made from. */
-type OnJobs = Pick<View, 'kit' | 'vehicles' | 'subhire' | 'jobPhotos' | 'attachments' | 'siteTimes' | 'debriefs' | 'loadOuts' | 'consumables' | 'faults' | 'tasks'>
+type OnJobs = Pick<View, 'kit' | 'vehicles' | 'subhire' | 'jobPhotos' | 'attachments' | 'siteTimes' | 'debriefs' | 'loadOuts' | 'flySheets' | 'consumables' | 'faults' | 'tasks'>
 
 /** What a job has that goes across, each thing counted: the day-to-day of it first, and nothing said of what it has none of. */
 export function jobHas(view: OnJobs, job: JobView): string[] {
@@ -47,6 +47,7 @@ export function jobHas(view: OnJobs, job: JobView): string[] {
     ...(view.consumables.usesOf(job.id).length ? ['what it used up'] : []),
     ...(view.loadOuts.of(job.id) ? ['a load-out check'] : []),
     ...some(view.debriefs.of(job.id).length, 'debrief'),
+    ...some(view.flySheets.of(job.id).length, 'fly sheet'),
   ]
 }
 

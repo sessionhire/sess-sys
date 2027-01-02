@@ -176,6 +176,10 @@ export const POINTERS: readonly { table: string; column: string }[] = [
   { table: 'site_times', column: 'by_person' },
   // Who checked a job's load-out (ADR 0302): the job's record.
   { table: 'load_outs', column: 'by_person' },
+  // Who issued a fly sheet, ticked a line of it or opened it (ADR 0390): the job's record of who was told what.
+  { table: 'fly_sheets', column: 'issued_by' },
+  { table: 'fly_sheet_ticks', column: 'by_person' },
+  { table: 'fly_sheet_opened', column: 'person_id' },
   // Who sent a bug or an idea about the app (ADR 0317): what they wrote is about the app, reading "Erased person" once their name goes.
   { table: 'app_reports', column: 'person_id' },
   // The first to play a hidden game (ADR 0320): that someone was first stays true, reading "Erased person" once their name goes.

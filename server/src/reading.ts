@@ -15,6 +15,9 @@ import {
   projectAsRead,
   readsAttachmentOf,
   readsDebriefOf,
+  readsFlyDrafts,
+  sheetForCrew,
+  type FlySheet,
   readsVehicleDocumentOf,
   readsVenueMarksOf,
   readsTaskOf,
@@ -146,6 +149,12 @@ export async function asRead<C extends { entity: string; op: 'put' | 'delete'; d
         return readsVehicleDocumentOf(reading, c.data as { shown: boolean }) ? [c] : [{ ...c, op: 'delete' as const, data: null }]
       case 'debrief':
         return readsDebriefOf(reading, c.data as { by: string | null }) ? [c] : []
+      // Crew are sent a fly sheet as it was issued, and none that hasn't been (ADR 0390).
+      case 'flySheet': {
+        if (readsFlyDrafts(reading)) return [c]
+        const data = sheetForCrew(c.data as FlySheet)
+        return data ? [{ ...c, data }] : [{ ...c, op: 'delete' as const, data: null }]
+      }
       // A kept task given to someone else is taken off a staff crew device, rather than left as nobody's (ADR 0286).
       case 'task':
         return readsTaskOf(reading, c.data as { ownerId: string | null; madeBy: string | null; raised?: string | null; kind?: string; dismissedAt?: string | null }) ? [c] : [{ ...c, op: 'delete' as const, data: null }]

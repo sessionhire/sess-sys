@@ -69,6 +69,7 @@ import { orderHandlers, supplierHandlers } from './subhire/handlers.ts'
 import { debriefHandlers } from './debriefs/handlers.ts'
 import { taskHandlers } from './tasks/handlers.ts'
 import { siteTimeHandlers } from './site-times/handlers.ts'
+import { flySheetHandlers } from './fly-sheets/handlers.ts'
 import { loadOutHandlers } from './load-outs/handlers.ts'
 import { consumableHandlers } from './consumables/handlers.ts'
 
@@ -125,6 +126,7 @@ const handlers: { [N in CommandName]: Handler<N> } = {
   ...taskHandlers,
   ...siteTimeHandlers,
   ...loadOutHandlers,
+  ...flySheetHandlers,
   ...consumableHandlers,
   ...orderHandlers,
 }

@@ -15,6 +15,8 @@ export const DEVICE_TIMES: Partial<Record<CommandName, readonly string[]>> = {
   'count.begin': ['startedAt'],
   'count.record': ['startedAt', 'finishedAt'],
   'loadOut.check': ['at'],
+  'flySheet.tick': ['at'],
+  'flySheet.open': ['at'],
 }
 
 /**

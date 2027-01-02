@@ -1,4 +1,4 @@
-import { QUOTE_SETTINGS_ID, siteTimeId, TODO_SETTING_ID, voteId, type EntityName } from '@sh/shared'
+import { QUOTE_SETTINGS_ID, siteTimeId, TODO_SETTING_ID, voteId, type EntityName, type FlyContent } from '@sh/shared'
 import { linkHash } from '../src/crew/link-check.ts'
 import type { Db } from '../src/db.ts'
 import { ident } from '../src/tables.ts'
@@ -48,6 +48,8 @@ export const jobRow = (id: string, name: string): Values => ({ id, name, status:
 export const callRow = (id: string, job: string, phase: string): Values => ({ id, project: job, role: 'Audio tech', start_day: DAY, end_day: NEXT, needed: 2, status: 'open', project_id: job, phase_id: phase })
 export const model: Kept = ['models', { id: 'sm58', name: 'SM58', department: 'audio', tracking: 'bulk' }]
 
+export const hang: FlyContent = { name: 'Main left', design: 'Plot v1', box: 'J', boxes: ['J8'], splays: [], frame: '', frameAngle: 0, top: 9, bottom: 8, weightKg: 125, points: [], note: '' }
+
 /** Someone with a row in every place that names a person, beside Aoife Byrne, who has the same name and shares some of the work. Their link is `gone-link`, hers `aoife-link`. */
 export const everythingOf = (gone: string): Kept[] => [
   ['people', { id: 'aoife', kind: 'freelancer', name: 'Aoife Byrne', link_token: 'aoife-link' }],
@@ -77,6 +79,11 @@ export const everythingOf = (gone: string): Kept[] => [
   model,
   ['load_outs', { id: 'gala.loadout', project_id: 'gala', pieces: 4, by_person: gone }, 'loadOut'],
   ['consumable_uses', { id: 'tape', project_id: 'gala', model_id: 'sm58', qty: 2, by_person: gone }, 'consumableUse'],
+  // Both had the fly sheet open, and the one that goes had the later version of it.
+  ['fly_sheets', { id: 'hang', project_id: 'gala', content: JSON.stringify(hang), issued: JSON.stringify({ sheet: hang, rows: [], changes: [] }), issued_version: 2, issued_at: AT, issued_by: gone }, 'flySheet'],
+  ['fly_sheet_ticks', { sheet_id: 'hang', line: 'b1', ticked: true, version: 2, by_person: gone, at: AT }],
+  ['fly_sheet_opened', { sheet_id: 'hang', person_id: 'aoife', version: 1, at: AT }],
+  ['fly_sheet_opened', { sheet_id: 'hang', person_id: gone, version: 2, at: LATER }],
   ['vehicles', { id: 'van', name: 'Crafter', kind: 'van' }],
   ['vehicle_bookings', { id: 'drive', vehicle_id: 'van', project_id: 'gala', start_day: DAY, end_day: DAY, driver_id: gone }, 'vehicleBooking'],
   ['job_steps', { id: 'gala.quote', project_id: 'gala', step: 'quote', owner_id: gone, done_at: AT, done_by: gone }, 'jobStep'],

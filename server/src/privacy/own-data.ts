@@ -124,6 +124,18 @@ export const PERSON_PARTS: Readonly<Record<string, Part>> = {
     from: ['load_outs.by_person'],
     read: `SELECT p.name AS job, l.pieces, jsonb_array_length(l.short) AS "productsShort", l.saved_at AS "savedAt" FROM load_outs l JOIN projects p ON p.id = l.project_id WHERE l.by_person = $1 ORDER BY l.saved_at, l.id`,
   },
+  flySheetsIssued: {
+    from: ['fly_sheets.issued_by'],
+    read: `SELECT p.name AS job, s.issued->'sheet'->>'name' AS sheet, s.issued_version AS version, s.issued_at AS "issuedAt" FROM fly_sheets s JOIN projects p ON p.id = s.project_id WHERE s.issued_by = $1 ORDER BY s.issued_at, s.id`,
+  },
+  flySheetTicks: {
+    from: ['fly_sheet_ticks.by_person'],
+    read: `SELECT p.name AS job, s.issued->'sheet'->>'name' AS sheet, t.line, t.ticked, t.at FROM fly_sheet_ticks t JOIN fly_sheets s ON s.id = t.sheet_id JOIN projects p ON p.id = s.project_id WHERE t.by_person = $1 ORDER BY t.at, t.sheet_id, t.line`,
+  },
+  flySheetsOpened: {
+    from: ['fly_sheet_opened.person_id'],
+    read: `SELECT p.name AS job, s.issued->'sheet'->>'name' AS sheet, o.version, o.at FROM fly_sheet_opened o JOIN fly_sheets s ON s.id = o.sheet_id JOIN projects p ON p.id = s.project_id WHERE o.person_id = $1 ORDER BY o.at, o.sheet_id`,
+  },
   consumables: {
     from: ['consumable_uses.by_person'],
     read: `SELECT p.name AS job, m.name AS product, u.qty, u.at FROM consumable_uses u JOIN projects p ON p.id = u.project_id JOIN models m ON m.id = u.model_id WHERE u.by_person = $1 ORDER BY u.at, u.id`,

@@ -30,6 +30,7 @@ import { APPLICATION_ENTITY_NAMES, type ApplicationEntities } from './applicatio
 import { TRACKER_ENTITY_NAMES, type TrackerEntities } from './trackers.ts'
 import { JOB_PHOTO_ENTITY_NAMES, type JobPhotoEntities } from './job-photos.ts'
 import { SUPPLIER_ENTITY_NAMES, type SupplierEntities } from './suppliers.ts'
+import { FLY_SHEET_ENTITY_NAMES, type FlySheetEntities } from './fly-sheet.ts'
 import { DEBRIEF_ENTITY_NAMES, type DebriefEntities } from './debriefs.ts'
 import { TASK_ENTITY_NAMES, type TaskEntities } from './tasks.ts'
 import { SITE_TIME_ENTITY_NAMES, type SiteTimeEntities } from './site-times.ts'
@@ -75,6 +76,7 @@ export interface Entities
     TaskEntities,
     SiteTimeEntities,
     LoadOutEntities,
+    FlySheetEntities,
     ConsumableEntities,
     SubhireEntities {}
 export type EntityName = keyof Entities
@@ -115,6 +117,7 @@ export const ENTITY_NAMES: readonly EntityName[] = [
   ...TASK_ENTITY_NAMES,
   ...SITE_TIME_ENTITY_NAMES,
   ...LOAD_OUT_ENTITY_NAMES,
+  ...FLY_SHEET_ENTITY_NAMES,
   ...CONSUMABLE_ENTITY_NAMES,
   ...SUBHIRE_ENTITY_NAMES,
 ]

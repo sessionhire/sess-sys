@@ -1,4 +1,4 @@
-import { dayLabel, irishClock, siteTimeId, commandSchemas, nameWithLength, pastFixes, readProductCode, eachDay, EURO_HINT, sinceYes, type SinceYes, normaliseNumber, PURCHASE_OPEN, feedCodeFor, feedPath, HOLDING, isDay, LATE_BY, lateDays, MAX_EXTRAS, newId, noTimesheetReason, OPEN, parseEuro, type CommandArgs, type CommandName, type LateBy, type CrewCall, type MutationResult, type Offer, type Person, type TimesheetExtra } from '@sh/shared'
+import { FLY_GONE, dayLabel, irishClock, siteTimeId, commandSchemas, nameWithLength, pastFixes, readProductCode, eachDay, EURO_HINT, sinceYes, type SinceYes, normaliseNumber, PURCHASE_OPEN, feedCodeFor, feedPath, HOLDING, isDay, LATE_BY, lateDays, MAX_EXTRAS, newId, noTimesheetReason, OPEN, parseEuro, type CommandArgs, type CommandName, type LateBy, type CrewCall, type MutationResult, type Offer, type Person, type TimesheetExtra } from '@sh/shared'
 import { drivesFor } from '../vehicles/drives.ts'
 import { reportNews } from '../reports/store.ts'
 import { callTimeOn, kindOf, linkPhotosUntil, FILE_TOO_BIG, hasPaymentDetails, maskPaymentDetails, NO_FILE, phoneWithCountry, readPaymentDetails, WEB_FILE, WRONG_FILE, type PaymentDetails, type PaymentField } from '@sh/shared'
@@ -48,6 +48,9 @@ import { offersInvited, readLink } from '../calendar/store.ts'
 import type { WhatsApp } from '../whatsapp/whatsapp.ts'
 import { sendsDayCards } from '../push/day-cards.ts'
 import type { WebPush } from '../push/webpush.ts'
+import { clockBehind, onServerClock } from '../device-time.ts'
+import { KEEP_SCRIPT } from './fly-keep.ts'
+import { flyFor, flyLinks, flySheetsOfCall, renderFly } from './fly-page.ts'
 import { phoneBlock, type PhoneOffer } from './phone-page.ts'
 import { COOKIE, sha } from './sign-in-sessions.ts'
 
@@ -198,6 +201,21 @@ type Refusal = Extract<MutationResult, { status: 'rejected' }>
 
 /** The address's part for a message: its code, or the id of the change that was refused. */
 const told = (what: Said | Refusal): Record<string, string> => (typeof what === 'string' ? { m: what } : { r: what.id })
+
+interface FlyParams {
+  token: string
+  id: string
+  fly: string
+}
+/** What a fly sheet's page sends (FLY_SCRIPT): its ticks by the command's own rules, or nothing where it isn't that. */
+function flySaid(body: unknown, id: string, by: string) {
+  const b = (body ?? {}) as { sentAt?: unknown; version?: unknown; openedAt?: unknown; ticks?: unknown }
+  if (!Array.isArray(b.ticks) || b.ticks.length > 100) return undefined
+  const ticks = b.ticks.map((t) => commandSchemas['flySheet.tick'].safeParse({ ...(t as object), id, by }))
+  const open = b.openedAt === undefined ? undefined : commandSchemas['flySheet.open'].safeParse({ id, by, version: b.version, at: b.openedAt })
+  if (open?.success === false || ticks.some((t) => !t.success)) return undefined
+  return { sentAt: typeof b.sentAt === 'string' ? b.sentAt : undefined, open: open?.data, ticks: ticks.flatMap((t) => t.data ?? []) }
+}
 
 /** `demo`: the passcode-locked demo copy (ADR 0033), whose freelancer pages say so and lead back to choosing whose eyes to see the app through. */
 export function registerCrewLinks(app: FastifyInstance, db: Db, onChange: () => void, feeds: Feeds, { demo = false, ownCalendars, whatsapp, paymentKeys, web }: { demo?: boolean; ownCalendars?: OwnCalendars; whatsapp?: WhatsApp; paymentKeys?: PaymentKeys; web?: Pick<WebPush, 'publicKey'> } = {}) {
@@ -509,7 +527,48 @@ export function registerCrewLinks(app: FastifyInstance, db: Db, onChange: () => 
     if (!person) return gone(reply)
     const sheet = await sheetFor(db, person.id, req.params.id ?? '')
     if (!sheet) return reply.code(404).type('text/html').send(renderNoSheet(base(req, person.linkToken)))
-    return reply.type('text/html').send(renderSheet(sheet, base(req, person.linkToken), await officeFor(db), req.params.id ?? '', await screensOfCall(db, req.params.id ?? '')))
+    const callId = req.params.id ?? ''
+    const own = base(req, person.linkToken)
+    const extras = {
+      screens: await screensOfCall(db, callId),
+      fly: flyLinks(await flySheetsOfCall(db, callId), own, callId, person.id),
+      // On every call sheet, so one that had a fly sheet lets go of the copy on the phone.
+      keeps: `<script>${KEEP_SCRIPT}</script>`,
+    }
+    return reply.type('text/html').send(renderSheet(sheet, own, await officeFor(db), callId, extras))
+  })
+
+  // One of the job's fly sheets (ADR 0390), for whoever the call sheet is for. What it's kept on the phone by goes with it.
+  app.get<{ Params: FlyParams }>('/f/:token/sheet/:id/fly/:fly', async (req, reply) => {
+    noStore(reply)
+    const person = await personByToken(db, req.params.token)
+    if (!person) return gone(reply)
+    const own = base(req, person.linkToken)
+    const page = await flyFor(db, person.id, req.params.id, req.params.fly)
+    if (!page) return reply.code(404).type('text/html').send(renderNoSheet(own, 'call sheet', "That fly sheet isn't here for you: it may have been taken down, or you may not be booked on the job any more."))
+    return reply
+      .header('x-fly-version', String(page.issue.version))
+      .header('x-fly-name', encodeURIComponent(`${page.sheet.name}, ${page.job}`))
+      .header('x-keep-until', page.keepUntil)
+      .type('text/html')
+      .send(renderFly(page, own, req.params.id))
+  })
+
+  // What the page has to say, and where the sheet stands now: ticks made since it last got through, each at the time it was
+  // made, and that they have this version. Asked every half a minute while the page is open, so with nothing to say it only reads.
+  app.post<{ Params: FlyParams; Body: unknown }>('/f/:token/sheet/:id/fly/:fly', { bodyLimit: 32 * 1024 }, async (req, reply) => {
+    noStore(reply)
+    const person = await personByToken(db, req.params.token)
+    const page = person && (await flyFor(db, person.id, req.params.id, req.params.fly))
+    if (!person || !page) return reply.code(404).send({ error: FLY_GONE })
+    const said = flySaid(req.body, page.sheet.id, person.id)
+    if (!said) return reply.code(400).send({ error: "That didn't read as ticks on a fly sheet." })
+    const now = Date.now()
+    const behind = clockBehind(said.sentAt, now)
+    if (said.open) await run(req, person.id, 'flySheet.open', onServerClock('flySheet.open', said.open, behind, now))
+    for (const t of said.ticks) await run(req, person.id, 'flySheet.tick', onServerClock('flySheet.tick', t, behind, now))
+    const after = said.ticks.length ? await flyFor(db, person.id, req.params.id, page.sheet.id) : page
+    return after ? after.state : reply.code(404).send({ error: FLY_GONE })
   })
 
   // The wiring plan of the LED screens on that job's quote (ADR 0212): for whoever the call sheet is for, drawn here

@@ -1,4 +1,5 @@
 import { APPLICANT_LEVEL, LOGO_SVG, DIAL_CODES, phoneShown, splitPhone, dayLabel, daysLabel, eachDay, euro, firstName, HOLDING, irishClock, noTimesheetReason, timesheetDue, timesheetTotal, type TimesheetAsking, type CrewCall, type Offer, type Person, type Timesheet, type Unavailability } from '@sh/shared'
+import { KEEP_SCRIPT } from './fly-keep.ts'
 import { addDays, bookingLine, FACT_GAP, glanceParts, leaveLabel, nextBooking, nextDayOf, soonestFirst, wholeFact, type BookingOf, type GlancePart, type LeaveRequest } from '@sh/shared'
 import { LATE_BY, LATE_BY_LABELS, LATE_NOTE_LENGTH, lateDayWord, lateLine, needsLabel, needsOf, officeContact, telHref, type OfficeDetails, type RunningLate } from '@sh/shared'
 import { bookingDays, callTimeOn, callTimeWords } from '@sh/shared'
@@ -1316,6 +1317,7 @@ ${d.demo ? `<p class="demo-bar" role="note"><span>Seeing it as <b>a freelancer</
 ${d.flash?.celebrate ? `<script>${CELEBRATE_SCRIPT}</script>` : ''}
 <script>${EGG_SCRIPT}</script>
 <script>${TEXT_SIZE_SCRIPT}</script>
+<script>${KEEP_SCRIPT}</script>
 </body>
 </html>`
 }

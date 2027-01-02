@@ -391,6 +391,10 @@ const ABOUT: Record<string, string> = {
   consumables: 'Products used up on jobs (ADR 0285), such as tape and batteries: the product and the level to order more at.',
   consumable_uses: 'What each job used of its consumables (ADR 0285): the job, the product, how many, who settled it and when.',
   load_outs: "Jobs' load-out checks (ADR 0302): the job, who checked the van at the end of it, how many pieces the list held, each product that wasn't on the van with how many, and when.",
+  fly_sheets:
+    "Jobs' fly sheets (ADR 0390), a PA hang each: the job, what's typed in (its name, the design it's from, the boxes from the top down and the angle of each, the frame, heights, weight and points), and the version last issued to the crew with who issued it, when, and what it changed.",
+  fly_sheet_ticks: 'What the crew ticked on a fly sheet: the line, on or off, the version it was ticked on, by whom and when.',
+  fly_sheet_opened: 'Who has opened a fly sheet: the latest version they had in front of them, and when.',
   day_cards: "Each call sent to its person's phone two hours before it (ADR 0345), a booked day each: the booking, the person, the day, what it said, how many phones it reached, and whether it's still up, over or called off.",
   live_cards: "The calls up as a live card on someone's Lock Screen at this moment (ADR 0346): which card, what kind of phone, and when it comes down.",
   site_times: 'When each person booked on a job got there and when they left, a booked day each: the booking, the day, the two times, who said them and when.',

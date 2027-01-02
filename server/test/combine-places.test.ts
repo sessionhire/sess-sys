@@ -1,4 +1,4 @@
-import { newId, QUOTE_SETTINGS_ID, siteTimeId, stockId, TODO_SETTING_ID, type CommandInput, type CommandName, type Consumable, type Debrief, type EntityName, type LoadOut, type Model, type MutationResult, type Person, type QuoteSettings, type Setting, type SiteTime, type Task } from '@sh/shared'
+import { newId, QUOTE_SETTINGS_ID, siteTimeId, stockId, TODO_SETTING_ID, type CommandInput, type CommandName, type Consumable, type Debrief, type EntityName, type FlySheet, type LoadOut, type Model, type MutationResult, type Person, type QuoteSettings, type Setting, type SiteTime, type Task } from '@sh/shared'
 import type { FastifyInstance } from 'fastify'
 import { afterEach, describe, expect, it } from 'vitest'
 import { buildApp } from '../src/app.ts'
@@ -8,7 +8,7 @@ import { pgliteDb, type Db } from '../src/db.ts'
 import { JOB_LEFT, JOB_MOVED } from '../src/projects/merge.ts'
 import { PRODUCT_LEFT, PRODUCT_MOVED } from '../src/stock/merge.ts'
 import { ident, tablesInOrder } from '../src/tables.ts'
-import { AT, callRow, DAY, everythingOf, jobRow, LATER, model, NAMES_A_PERSON, NEXT, put, saying, type Kept, type Values } from './places.ts'
+import { AT, callRow, DAY, everythingOf, hang, jobRow, LATER, model, NAMES_A_PERSON, NEXT, put, saying, type Kept, type Values } from './places.ts'
 
 /**
  * Combining two people, or two jobs, leaves nothing behind (ADR 0305). Every column in the database that says a person or a
@@ -104,6 +104,8 @@ describe('combining two people', () => {
     // One debrief a job: what each said of Gala, once, with hers first; Ball's as it was.
     expect(await latest<Debrief>(db, 'debrief', 'gala-kept')).toMatchObject({ by: 'aoife', wrong: 'The lift was small.\n\nParking was tight.', unused: '', venue: 'Load in at the back.' })
     expect(await latest<Debrief>(db, 'debrief', 'ball-gone')).toMatchObject({ by: 'aoife', jobId: 'ball', unused: 'Two spare desks.' })
+    // One open of the fly sheet, at the later version either had.
+    expect(await latest<FlySheet>(db, 'flySheet', 'hang')).toMatchObject({ issued: { by: 'aoife' }, ticks: [{ row: 'b1', by: 'aoife' }], opened: [{ personId: 'aoife', version: 2, at: LATER }] })
     // The hours of a booking they both had are the kept booking's, with what it lacked from the other.
     expect(await latest<SiteTime>(db, 'siteTime', siteTimeId('first', DAY))).toMatchObject({ personId: 'aoife', arrived: '07:55', left: '18:00', by: 'aoife' })
     expect(await latest<SiteTime>(db, 'siteTime', siteTimeId('first', NEXT))).toMatchObject({ personId: 'aoife', arrived: '09:00', left: null })
@@ -190,6 +192,7 @@ describe('making two jobs one', () => {
       ['debriefs', { id: 'dara-lx', project_id: gone, by_person: 'dara', venue: 'Bring a ladder.', saved_at: LATER }, 'debrief'],
       ['load_outs', { id: 'gala.loadout', project_id: 'gala', by_person: 'aoife', pieces: 4, short: '[{"modelId":"sm58","qty":1}]', saved_at: AT }],
       ['load_outs', { id: `${gone}.loadout`, project_id: gone, by_person: 'dara', pieces: 6, short: '[{"modelId":"par","qty":2},{"modelId":"sm58","qty":1}]', saved_at: LATER }, 'loadOut'],
+      ['fly_sheets', { id: 'hang', project_id: gone, content: JSON.stringify(hang) }, 'flySheet'],
       ['damage_statements', { project_id: 'gala', vat: false }],
       ['damage_statements', { project_id: gone, vat: true, emailed_at: AT, emailed_to: '{c@example.com}' }, 'damageStatement', gone],
       // Said of the one that goes and of nobody else: the whole is asked about again.

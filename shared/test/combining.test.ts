@@ -98,6 +98,7 @@ describe('what goes across', () => {
     server.give('consumableUse', { id: 'u1', projectId: 'audio', modelId: 'desk', qty: 2, by: null, at: '2026-08-22T09:00:00Z' })
     server.give('loadOut', { id: 'audio.loadout', jobId: 'audio', by: null, pieces: 36, short: [], savedAt: '2026-08-22T09:00:00Z' })
     server.give('debrief', { id: 'd1', jobId: 'audio', by: null, wrong: '', unused: '', venue: 'Lift is out', savedAt: '2026-08-23T09:00:00Z' })
+    server.give('flySheet', { id: 'hang', jobId: 'audio', name: 'Main left', design: '', box: 'J', boxes: ['J8'], splays: [], frame: '', frameAngle: null, top: null, bottom: null, weightKg: null, points: [], note: '', rev: 1, issued: null, ticks: [], opened: [] })
     const view = await phone(server)
     const [audio, lx] = ['audio', 'lx'].map((id) => view.jobs.jobs.find((j) => j.id === id)!)
     expect(jobHas(view, audio!)).toEqual([
@@ -114,6 +115,7 @@ describe('what goes across', () => {
       'what it used up',
       'a load-out check',
       '1 debrief',
+      '1 fly sheet',
     ])
     expect(jobHas(view, lx!)).toEqual(['2 days'])
   })
