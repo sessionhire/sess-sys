@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.439.6',
+    date: '2027-01-02',
+    title: "A slip on Can't find them is taken back with Undo, and Answer it goes to the answer",
+    what: "On Colly's go, the first of the design set from the audit of 1 January. On a pick list, one press of Can't find them reported every one the job still needed as missing, right under Count out, and there was no way to take it back. It now says what it did with an Undo, as Count out does, and so does Missing on a counted line coming back. Undo puts the kit back on what is free for jobs, or back out with the job, and Repairs holds nothing for it. It can no longer report more missing than the stock list has on the shelf, and it sits on its own line, clear of Count out. For staff offered work, Answer it on Home and on their own page opened the top of the job, with the answer further down and a bar at the foot that read \"Nothing here for you to press\". It now opens the job at You on this job, with Yes, I can ready to press, and the bar asks the question itself, such as \"Can you do Audio tech, Fri 8 Jan?\", with Answer it beside it.",
+    prs: [734],
+    adrs: [371, 372],
+  },
+  {
     version: '1.439.5',
     date: '2027-01-02',
     title: "A hung screen's weight, the vans' load and a hire's cost are no longer counted short",
