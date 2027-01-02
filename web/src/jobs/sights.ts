@@ -2,6 +2,7 @@ import { MAX_SIGHT_BYTES, type VenueSight, type VenueSightDetails } from '@sh/sh
 import { refusal } from '../crew/Documents.tsx'
 import { keepPlan, keptPlan } from '../planShelf.ts'
 import { client } from '../sync.ts'
+import { thisDevice } from '../thisDevice.ts'
 
 /** A plan's 360 photos and scans of how it looks (ADR 0337), to and from the server. Seen once, they're kept on this phone as the plan is. */
 
@@ -14,7 +15,7 @@ export async function sightBytes(s: Pick<VenueSight, 'id' | 'fileAt'>): Promise<
   try {
     res = await fetch(`${base}/api/venue-sights/${encodeURIComponent(s.id)}/file`, { cache: 'no-store', signal: AbortSignal.timeout(120_000) })
   } catch {
-    throw new Error("It didn't come. It opens with signal the first time, and is kept on this phone after.")
+    throw new Error(`It didn't come. It opens with signal the first time, and is kept on ${thisDevice()} after.`)
   }
   if (!res.ok) throw await refusal(res)
   const got = await res.arrayBuffer()

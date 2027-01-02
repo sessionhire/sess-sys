@@ -76,6 +76,11 @@ test("a week out, the crew's press and the pick list's share the foot on one lin
         if (second!.top === first!.top) expect(second!.height, at).toBe(first!.height)
         // The words that fit side by side stay so: the dock takes one row of the screen.
         if (key === 'a' && text === '1') expect(second!.top, at).toBe(first!.top)
+        // The five stage names above never run into each other (audit of 1 January 2027: "QuotingPlanningGoing out" at the largest
+        // text): a name wider than its fifth takes the room its word needs, and the others share what is left.
+        const names = await page.locator('.stages-flow .stage-label').evaluateAll((labels) => labels.map((l) => [Math.round(l.getBoundingClientRect().left), Math.round(l.getBoundingClientRect().right)]))
+        expect(names, at).toHaveLength(5)
+        expect(names.every(([, right], i) => i === names.length - 1 || right! + 2 <= names[i + 1]![0]!), `${at}: ${JSON.stringify(names)}`).toBe(true)
         if (process.env.LOOK) await page.screenshot({ path: `${process.env.LOOK}/${key}-${width}-${text}.png` })
       }
     // On a desk the counts are in sight, each beside its pie.

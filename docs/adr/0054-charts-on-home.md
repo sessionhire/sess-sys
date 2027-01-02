@@ -1,6 +1,6 @@
 # ADR 0054: Charts on Home
 
-- **Status:** accepted
+- **Status:** accepted; a chart's screenfuls on a phone are named by what they show, and its table scrolls sideways in its own box, by [ADR 0382](0382-a-small-phone-opens-on-what-it-is-there-for.md)
 - **Date:** 18 October 2026
 - **Asked for by:** Colly, 18 October 2026 ("Can you add some more visuals
   and graphs to the dashboard?")

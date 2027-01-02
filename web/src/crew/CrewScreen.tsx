@@ -705,7 +705,7 @@ export function CrewScreen() {
                 </p>
               )}
             </div>
-            {active.length === 0 && archived.length === 0 && <Empty>Add your crew with New person, at the top.</Empty>}
+            {active.length === 0 && archived.length === 0 && <Empty>{mayCrew ? 'Add your crew with New person, at the top.' : 'The office adds crew.'}</Empty>}
             {/* First in the list, under anything said about it, as every list's add is (UX sweep, 6 November 2026, move 1). */}
             {mayCrew && (
               <Fold label="New person" from="person" left={newPersonLeft}>

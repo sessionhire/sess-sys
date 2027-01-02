@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Mutation } from '../src/commands.ts'
 import type { CrewCall, Offer, Person, Unavailability } from '../src/crew.ts'
-import { crewView, type CrewView } from '../src/sync/crew-view.ts'
+import { crewView, personConflicts, type CrewView } from '../src/sync/crew-view.ts'
 import { jobsView } from '../src/sync/jobs-view.ts'
 import { plan } from '../src/sync/plan.ts'
 import { timesheetsView } from '../src/sync/timesheets-view.ts'
@@ -258,5 +258,30 @@ describe('the order on two devices', () => {
     const order = (v: CrewView) => ({ people: v.people.map((p) => p.id), calls: v.calls.map((c) => c.id), offers: v.calls[0]!.offers.map((o) => o.id), away: v.unavailability.map((u) => u.id) })
     expect(order(first)).toEqual({ people: ['p1', 'p2'], calls: ['c1', 'c2'], offers: ['o1', 'o2'], away: ['u1', 'u2'] })
     expect(order(second)).toEqual(order(first))
+  })
+})
+
+describe('why a person might not be free, on the Offer form', () => {
+  it('writes the days as crew write them, a run as its ends, never as a date from a database', () => {
+    // Proves: a clash names its days "Sat 24 Oct", a run "Sat 24 Oct to Mon 26 Oct", for time marked off, a booking and another offer alike.
+    const off: Unavailability = { id: 'u1', personId: 'p1', start: '2026-10-24', end: '2026-10-26', note: 'Wedding', source: 'ops' }
+    const nissan: CrewCall = { ...call('c2', '2026-10-24', '2026-10-25'), project: 'Nissan' }
+    const opera: CrewCall = { ...call('c3', '2026-10-26', '2026-10-26'), project: 'Opera' }
+    const view = crewView(
+      {
+        person: { p1: aoife },
+        crewCall: { c2: nissan, c3: opera },
+        offer: { o2: offer('o2', 'c2', 'confirmed', ['2026-10-24', '2026-10-25']), o3: offer('o3', 'c3', 'offered', ['2026-10-26']) },
+        unavailability: { u1: off },
+      },
+      [],
+      0,
+      today,
+    )
+    const said = personConflicts(view, 'p1', ['2026-10-24', '2026-10-25', '2026-10-26'], 'c9', today)
+    expect(said).toEqual(['Marked unavailable Sat 24 Oct to Mon 26 Oct (Wedding)', 'Booked on Nissan (Sat 24 Oct to Sun 25 Oct)', 'Also offered Opera (Mon 26 Oct)'])
+    expect(said.join(' ')).not.toMatch(/\d{4}-\d{2}-\d{2}/)
+    // One day of the time off is one day, not a run.
+    expect(personConflicts(view, 'p1', ['2026-10-25'], 'c2', today)).toEqual(['Marked unavailable Sun 25 Oct (Wedding)'])
   })
 })

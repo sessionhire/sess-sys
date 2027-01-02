@@ -8,6 +8,7 @@ import type { LineDraft } from './lineDraft.ts'
 import { sendQuotePicture } from './quotePicture.ts'
 import type { RoomScreen } from './ScreenInRoom.tsx'
 import { useVeil } from '../veil.ts'
+import { thisDevice } from '../thisDevice.ts'
 
 /**
  * A quote's LED screens in the venue's 3D plan (ADR 0326), in the design system's sheet over the quote, as the screen builder
@@ -124,7 +125,7 @@ export function ScreenRoomSheet({ q, job, view, lines, line, onClose }: { q: Quo
         }}
         again={!!q.picture}
         waiting={<p className="hint">Drawing it in 3D…</p>}
-        missing={<p className="hint">The 3D drawing comes with signal: it hasn’t been opened on this phone before.</p>}
+        missing={<p className="hint">The 3D drawing comes with signal: it hasn’t been opened on {thisDevice()} before.</p>}
       />
     )
   }

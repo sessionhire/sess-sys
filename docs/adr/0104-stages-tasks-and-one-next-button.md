@@ -1,6 +1,6 @@
 # ADR 0104: Stages, the tasks inside them, and one Next button
 
-- **Status:** accepted; amended by [ADR 0109](0109-next-and-the-stages-tell-the-truth.md) (Next checks the role and brings what it opens into view; unscanned kit, past jobs and past sales read truthfully), and by Move 3 of the [UX sweep of 6 November 2026](../ux-sweep-2026-11-06.md) (kit late back is drawn amber, not bad)
+- **Status:** accepted; amended by [ADR 0109](0109-next-and-the-stages-tell-the-truth.md) (Next checks the role and brings what it opens into view; unscanned kit, past jobs and past sales read truthfully), and by Move 3 of the [UX sweep of 6 November 2026](../ux-sweep-2026-11-06.md) (kit late back is drawn amber, not bad); the five stages are equal parts unless a name's longest word needs more room (the largest text on a small phone), by [ADR 0382](0382-a-small-phone-opens-on-what-it-is-there-for.md)
 - **Date:** 1 November 2026
 - **Asked for by:** Colly ("The multistep flow (of the enquiry to quote, to
   quote confirmed, to crew booking, to logistics planning, pick lists, to

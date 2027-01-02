@@ -11,6 +11,7 @@ import { Page } from './common.tsx'
 import { jobLayoutIn } from './jobLayout.ts'
 import { planBytes, planFile } from './plans.ts'
 import { PlanVersions } from './PlanVersions.tsx'
+import { thisDevice } from '../thisDevice.ts'
 
 /** The building in 3D (ADR 0311), its code fetched the first time one is looked at. */
 const Venue3D = lazyPart(() => import('./Venue3D.tsx'))
@@ -81,7 +82,7 @@ export function VenuePlanScreen({ view, venueId, id, jobId }: { view: View; venu
             lookOnly={lookOnly}
             layout={layout}
             waiting={<p className="hint">Drawing it in 3D…</p>}
-            missing={<p className="hint">The 3D drawing comes with signal: it hasn't been opened on this phone before.</p>}
+            missing={<p className="hint">The 3D drawing comes with signal: it hasn't been opened on {thisDevice()} before.</p>}
           />
         )}
         <Refusal error={error} />

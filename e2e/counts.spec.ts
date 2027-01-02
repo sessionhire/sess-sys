@@ -344,6 +344,26 @@ test('two tabs of the app on one phone count the same count', async ({ browser }
   await expect(one.locator('.count-tally')).toHaveText('2 of 2 found')
   await one.getByRole('button', { name: 'Finish the count' }).click()
   await expect(one.locator('.facts')).toContainText('All 2 found, as recorded')
-  await expect(two.locator('.empty')).toHaveText("No count is under way on this phone. Start one from a place's page or a case's page, or from a place due below.")
+  await expect(two.locator('.empty')).toHaveText("No count is under way on this computer. Start one from a place's page or a case's page, or from a place due below.")
   await context.close()
+})
+
+test('a line about what is kept here names what the app is open on: a phone, a tablet or a computer', async ({ browser }) => {
+  // Proves: the same line says "this phone" in a hand, "this tablet" on a tablet, which is told by its finger-only screen as an iPad says it is a Mac, and "this computer" at a desk; and only a hand is told to hold a card a moment before dragging it (audit of 1 January 2027: a desk was told about "this phone", and a phone to plug a printer into "this computer").
+  for (const [word, options] of [
+    ['phone', { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }],
+    ['tablet', { viewport: { width: 820, height: 1180 }, hasTouch: true, isMobile: true }],
+    ['computer', { viewport: { width: 1280, height: 800 } }],
+  ] as const) {
+    const context = await browser.newContext(options)
+    const page = await context.newPage()
+    await page.goto('/#stock/count')
+    await expect(page.locator('.empty', { hasText: 'No count is under way' }), word).toContainText(`No count is under way on this ${word}.`)
+    await page.goto('/#jobs/board')
+    const hint = page.getByText('A column a stage.')
+    await expect(hint, word).toContainText('Drag a card up or down its column to put it in order')
+    if (word === 'computer') await expect(hint).not.toContainText('hold it a moment first')
+    else await expect(hint, word).toContainText('put it in order: hold it a moment first.')
+    await context.close()
+  }
 })

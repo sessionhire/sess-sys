@@ -1,6 +1,7 @@
 import { irishClock, shownName } from '@sh/shared'
 import type { AssetView, View, WarehouseView, Where } from '@sh/shared'
 import { atLabel, numberLabel } from './common.tsx'
+import { thisDevice } from '../thisDevice.ts'
 
 /**
  * How a count (ADR 0030) names what it found: places and cases, items, where
@@ -27,7 +28,7 @@ export const time = (iso: string) => irishClock(iso)
 
 /** What's become of an item since, for a fix that's no longer to do; undefined while it is. */
 export function since(view: View, a: AssetView | undefined, missingIsDone: boolean): string | undefined {
-  if (!a) return 'Not on this phone.'
+  if (!a) return `Not on ${thisDevice()}.`
   if (a.status !== 'active') return 'Retired since.'
   const out = view.moves.outOf(a.id)
   if (out) return `Out with ${jobName(view, out.projectId)} now.`

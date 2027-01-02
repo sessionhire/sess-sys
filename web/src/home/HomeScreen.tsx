@@ -1,4 +1,4 @@
-import { bouncedEmail, hireHandover, canApproveLeave, hasSteps, crewByDay, kindOf, crewFill, departmentOf, jobsByMonth, jobsByWeek, kitByDay, kitOf, moneyByMonth, myWeeks, dayLabel, daysLabel, eachDay, firstName, leaveDaysLabel, money, moneyMonth, narrower, plural, spanLabel, standing, STANDING_HEADINGS, listHeading, STATUS_LABELS, type Department, type JobView, type PersonView, type StandingKey, type View,
+import { bouncedEmail, hireHandover, canApproveLeave, hasSteps, crewByDay, kindOf, crewFill, departmentOf, jobsByMonth, jobsByWeek, monthPages, kitByDay, kitOf, moneyByMonth, myWeeks, dayLabel, daysLabel, eachDay, firstName, leaveDaysLabel, money, moneyMonth, narrower, plural, spanLabel, standing, STANDING_HEADINGS, listHeading, STATUS_LABELS, type Department, type JobView, type PersonView, type StandingKey, type View,
   minutesWords,
 } from '@sh/shared'
 import { lookAgain, moreSince, sinceLabel, stillInBack, type Looks } from '@sh/shared'
@@ -27,6 +27,7 @@ import { Copying, STILL_ARRIVING, useCopying } from './copying.ts'
 import { PlanWorkScreen } from './PlanWork.tsx'
 import { HomeViews, PLAN_HREF, TODO_HREF, TodoScreen, useTodoRows } from './TodoScreen.tsx'
 import { LongOverdue, splitStillOut, StillOutRow } from '../stock/StillOut.tsx'
+import { thisDevice } from '../thisDevice.ts'
 
 /**
  * Home (ADR 0033): how things stand, for whoever is looking. One screen,
@@ -209,7 +210,7 @@ function Tiles({
         <>
           <p className="hint">
             {first.hint}
-            {since?.any && ' "More since" counts from your last look at Home on this phone.'}
+            {since?.any && ` "More since" counts from your last look at Home on ${thisDevice()}.`}
           </p>
           {soon.length > 0 && (
             <>
@@ -471,6 +472,7 @@ function ForCompany({ view, today, me }: { view: View; today: string; me: Person
   const { keys, first } = companyTiles(role)
   const confirmed = view.jobs.jobs.filter((j) => j.status === 'confirmed' && j.span && j.span.end >= today).length
   const pencilled = view.jobs.jobs.filter((j) => (j.status === 'enquiry' || j.status === 'quoted') && (!j.span || j.span.end >= today)).length
+  const season = jobsByMonth(view.jobs.jobs, today)
   const all = tiles(view, today, me, can)
   // Something in the first group stopping work turns the week's line into a notice.
   const bad = keys.some((k) => first.keys.has(k) && (all[k]?.count ?? 0) > 0 && all[k]?.tone === 'bad')
@@ -517,7 +519,9 @@ function ForCompany({ view, today, me }: { view: View; today: string; me: Person
               title="The season"
               icon="calendar"
               series={JOBS}
-              columns={jobsByMonth(view.jobs.jobs, today)}
+              columns={season}
+              pages={monthPages(season)}
+              pagesLabel="Which months"
               empty="No gigs or hires in the six months either side of this one."
               more={
                 <p className="hint">

@@ -2,6 +2,8 @@ import { directionsLink, pinFromText, plural, type FoundPlace, type Pin, type Pl
 import { useEffect, useRef, useState, type ComponentProps, type FormEvent } from 'react'
 import { Refusal, useAct } from '../act.tsx'
 import { useBoxes } from '../boxes.ts'
+import { Fold } from '../Fold.tsx'
+import { usePhone } from '../foot.tsx'
 import { Heading } from '../Icon.tsx'
 import { lazyPart } from '../lazyPart.tsx'
 import { useAccess } from '../role.ts'
@@ -9,6 +11,7 @@ import { ask } from '../server.ts'
 import { client } from '../sync.ts'
 import { useLate } from '../useLate.ts'
 import type { default as MapPart, Mark } from './Map.tsx'
+import { thisDevice } from '../thisDevice.ts'
 
 /**
  * Venues on the map (ADR 0057): a venue's own map on its page, and every
@@ -29,7 +32,7 @@ export function LazyMap(props: ComponentProps<typeof MapPart>) {
       {words && <p className="hint map-missing">{words}</p>}
     </div>
   )
-  return <MapView {...props} waiting={box()} missing={box("The map comes with signal: it hasn't been opened on this phone before.")} />
+  return <MapView {...props} waiting={box()} missing={box(`The map comes with signal: it hasn't been opened on ${thisDevice()} before.`)} />
 }
 
 const markOf = (v: VenueView & { pin: Pin }, line?: string): Mark => ({ id: v.id, name: v.name, pin: v.pin, href: `#jobs/venues/${encodeURIComponent(v.id)}`, line })
@@ -202,14 +205,12 @@ const pinOf = (f: FoundPlace): Pin => ({ lat: f.lat, lng: f.lng })
 export function VenuesMapCard({ venues, jobsAt }: { venues: VenueView[]; jobsAt: (id: string) => number }) {
   const mayChange = useAccess().can('jobs')
   const [finding, setFinding] = useState(false)
+  const phone = usePhone()
   const placed = venues.filter((v): v is VenueView & { pin: Pin } => !!v.pin)
   const rest = venues.filter((v) => !v.pin)
   if (venues.length === 0) return null
-  return (
-    <section className="card" aria-labelledby="venues-map">
-      <Heading icon="venue" id="venues-map">
-        Map
-      </Heading>
+  const map = (
+    <>
       <LazyMap
         tall
         marks={placed.map((v) => {
@@ -229,6 +230,22 @@ export function VenuesMapCard({ venues, jobsAt }: { venues: VenueView[]; jobsAt:
         </div>
       )}
       {finding && <FindTheRest venues={rest} onDone={() => setFinding(false)} />}
+    </>
+  )
+  // On a phone the map is a press away (ADR 0382): open, it filled the first screen and left the search box and every venue under
+  // it. Shut, it is one line above them, and the map's own code isn't fetched until it is asked for.
+  if (phone)
+    return (
+      <section className="card plain" aria-label="Map">
+        <Fold label={`Map of ${plural(placed.length, 'venue')}`}>{map}</Fold>
+      </section>
+    )
+  return (
+    <section className="card" aria-labelledby="venues-map">
+      <Heading icon="venue" id="venues-map">
+        Map
+      </Heading>
+      {map}
     </section>
   )
 }

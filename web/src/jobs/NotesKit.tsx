@@ -68,7 +68,7 @@ export function NotesKitLink({ job, view }: { job: JobView; view: View }) {
       </a>
       <span>
         {open
-          ? `The notes list ${plural(kit, 'line')} of kit${toAdd ? `; ${toAdd === kit ? (toAdd === 1 ? "it isn't" : "none are") : `${toAdd} aren't`} on the job yet` : ''}${n.plan.choosing ? `, ${n.plan.choosing} with no product found` : ''}.`
+          ? `The notes list ${plural(kit, 'line')} of kit${toAdd ? `; ${toAdd === kit ? (toAdd === 1 ? "it isn't" : "none are") : `${toAdd} ${toAdd === 1 ? "isn't" : "aren't"}`} on the job yet` : ''}${n.plan.choosing ? `, ${n.plan.choosing} with no product found` : ''}.`
           : 'What the notes list is on the job.'}
       </span>
     </div>

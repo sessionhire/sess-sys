@@ -1,5 +1,6 @@
 import { expect, test, type APIRequestContext, type Page } from './test.js'
 import { callsOf } from './ask.ts'
+import { daysLabel } from '../shared/src/crew-days.ts'
 import { pickRecord } from './names.ts'
 
 /**
@@ -281,7 +282,8 @@ test('staff apply for leave, an approver approves it, and the planner and offers
   await call.getByRole('combobox', { name: 'Offer to' }).fill(`Nora Walsh ${id}`)
   await expect(call.getByRole('option', { name: new RegExp(`^Nora Walsh ${id}`) })).toContainText('⚠ not free then')
   await pickRecord(call, 'Offer to', `Nora Walsh ${id}`)
-  await expect(call.locator('.warn')).toContainText(`Marked unavailable ${FROM} to ${MIDDLE} (Annual leave)`)
+  // The days are written as crew write them, not as the record keeps them (audit of 1 January 2027).
+  await expect(call.locator('.warn')).toContainText(`Marked unavailable ${daysLabel([FROM, MIDDLE], today)} (Annual leave)`)
   await call.getByRole('button', { name: /^Offer to / }).click()
   await expect(call.getByRole('alert')).toContainText('Tick Offer anyway first, or take Nora')
   // Said on the box it's about, and by the button that was pressed (Colly, 11 November 2026).

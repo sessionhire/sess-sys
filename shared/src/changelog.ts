@@ -28,6 +28,14 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.439.11',
+    date: '2027-01-02',
+    title: 'On a phone: Venues opens on its list, a camera that will not start says what to do, and the largest text fits the smallest phones',
+    what: "On Colly's go, the small findings about a phone from the audit of 1 January. Venues opened on a map that filled a phone's screen, with the search and the first venue under the bar at the foot; on a phone the map is now one press above the list (“Map of 52 venues”), and a desk keeps it open as before. When a phone's camera can't be turned on at a pick list, the message said to type the number “in the field above” with no field there and the button still read “Stop camera”: the number box now comes out with the cursor in it, the button reads “Put the camera away”, and on the catalogue the message points at the Find box. A line about what is kept or done here names what the app is open on, “this phone”, “this tablet” or “this computer”, where a phone was told to plug a printer into “this computer” and a desk that a count was “kept on this phone”. With the text at its largest on the smallest phones, Week opens with the whole of today on the screen, the five stage names on a job no longer run into each other, Stock's New product goes under the title where it had run off the side, and the pick list's row of departments fades at the edge when there are more. With nothing in the app yet, the warehouse and staff crew were told to press New job and New person, which they don't have; they now read that the office adds them. On the Offer form, the reasons a person isn't free write the day as “Sun 24 Jan” where they wrote 2027-01-24. Home's season chart calls its two halves by their months where it said “First week” and “Second week”, and “Show as table” scrolls sideways in its own box where it pushed Menu off the bar. On a pick row, the item numbers are darker and one to a line on a phone, each beside its own Not going. And “1 isn't on the job yet” where it said “1 aren't”.",
+    prs: [739],
+    adrs: [382],
+  },
+  {
     version: '1.439.10',
     date: '2027-01-02',
     title: 'The same thing is drawn and written one way: small words to press, Close, taking away, sheets, dates and the page title',

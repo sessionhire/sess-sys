@@ -67,7 +67,8 @@ export function Fold({
   const box = useRef<HTMLDivElement>(null)
   const opener = useRef<HTMLButtonElement>(null)
   const closed = useRef(false)
-  const first = () => box.current?.querySelector<HTMLElement>('input, select, textarea')?.focus()
+  // Its first field, or its Close where it has none (a map, a list): the button pressed has gone, and the focus isn't left on nothing.
+  const first = () => (box.current?.querySelector<HTMLElement>('input, select, textarea') ?? box.current?.querySelector<HTMLElement>('.fold-head button'))?.focus()
   useEffect(() => {
     if (asked <= askedBefore) return
     tookPending(from)

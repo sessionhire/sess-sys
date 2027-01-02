@@ -42,6 +42,7 @@ import {
   shortOf,
 } from '@sh/shared'
 import { useEffect, useRef, useState, type FocusEvent, type FormEvent, type ReactNode } from 'react'
+import { useMoreEdges } from '../more.tsx'
 import { inApp, keepScreenOn } from '../native.ts'
 import { glideTo } from '../glide.ts'
 import { useScanKeys } from '../scanKeys.ts'
@@ -198,6 +199,7 @@ function Pick({ view, job }: { view: View; job: JobView }) {
   // kit and More. The scan box then keeps out of the way at the top until a number is typed by hand or the camera is on.
   const bar = usePhone() && mayMove
   const [typing, setTyping] = useState(false)
+  const [cameraFailed, setCameraFailed] = useState(false)
   const [addAsked, setAddAsked] = useState(0)
   /** The answer (by its time) whose item damage is being reported from the bar. */
   const [damageAt, setDamageAt] = useState<number>()
@@ -321,6 +323,9 @@ function Pick({ view, job }: { view: View; job: JobView }) {
   const [prefs, setPrefs] = usePickPrefs()
   const wanted = prefs.part ?? mine ?? 'all'
   const part: Department | 'all' = parts.length > 1 && wanted !== 'all' && parts.includes(wanted) ? wanted : 'all'
+  // The switcher scrolls sideways on a narrow phone: the edge with more past it fades, as every Views row's does (more.tsx).
+  const partsRow = useRef<HTMLDivElement>(null)
+  useMoreEdges(partsRow, parts.length)
   const shown = part === 'all' ? inMode : inMode.filter((r) => departmentOfRow(r) === part)
   const byPlace = mode === 'out' && prefs.order === 'place'
   const total = totalLine(pick, shown, mode, part)
@@ -408,6 +413,13 @@ function Pick({ view, job }: { view: View; job: JobView }) {
     if (!camera) primeSound()
     setCamera(!camera)
   }
+  // The camera couldn't be turned on: its message says to type the number in the field above, so under the bar the number box
+  // comes out over it with the cursor in it, as More's Type a number brings it, where it otherwise waits out of sight (audit,
+  // 1 January 2027).
+  const cameraProblem = (failed: boolean) => {
+    setCameraFailed(failed)
+    if (failed && bar) setTyping(true)
+  }
 
   return (
     <div className="app jobs warehouse pick" data-bar={bar ? '' : undefined}>
@@ -453,6 +465,7 @@ function Pick({ view, job }: { view: View; job: JobView }) {
               // On its days with kit still to go, it's due out, as the job's own Next says it (ADR 0140, part 6).
               due={job.span && job.span.start <= today ? (job.span.start === today ? 'Due out today' : `Due out since ${dayLabel(job.span.start)}`) : undefined}
               camera={camera}
+              cameraFailed={cameraFailed}
               onScan={switchCamera}
               onAdd={mode === 'out' && mayAdd ? () => setAddAsked((n) => n + 1) : undefined}
               more={[
@@ -510,7 +523,7 @@ function Pick({ view, job }: { view: View; job: JobView }) {
               )
             )}
           </form>
-          {camera && <CameraScanner onRead={read} onStop={() => setCamera(false)} small />}
+          {camera && <CameraScanner onRead={read} onStop={() => setCamera(false)} small onProblem={cameraProblem} />}
           {shutting && <BandShut />}
           {!bar && answer}
           {!bar && scansFailed}
@@ -533,7 +546,7 @@ function Pick({ view, job }: { view: View; job: JobView }) {
         {/* Whose kit, as the app's Views buttons, each saying how much of it is left (ADR 0275): one press, where the choice in a
             list was two and hid the counts until it was opened. */}
         {parts.length > 1 && rows.length > 0 && (
-          <div className="views pick-parts" role="group" aria-label="Whose kit">
+          <div className="views pick-parts more-edges" role="group" aria-label="Whose kit" ref={partsRow}>
             {(['all', ...parts] as const).map((d) => {
               const left = inMode.filter((r) => (d === 'all' || departmentOfRow(r) === d) && !rowDone(r, mode)).length
               return (
@@ -645,6 +658,7 @@ function PickBar({
   pick,
   due,
   camera,
+  cameraFailed,
   onScan,
   onAdd,
   more,
@@ -654,6 +668,7 @@ function PickBar({
   pick: PickList
   due?: string
   camera: boolean
+  cameraFailed?: boolean
   onScan: () => void
   onAdd?: () => void
   more: Parameters<typeof More>[0]['items']
@@ -680,6 +695,7 @@ function PickBar({
       className="pick-bar"
       scanLabel={mode === 'out' ? 'Scan out' : 'Scan back'}
       camera={camera}
+      cameraFailed={cameraFailed}
       onScan={onScan}
       line={part}
       state={

@@ -100,7 +100,7 @@ describe('held by a rule, not by habit', () => {
       // Text is a --text-* role, so it follows the phone's larger text (ADR 0242).
       textSizes: count(/font-size:\s*[\d.]+px/g),
     }
-    const today = { layers: 36, gaps: 14, spacing: 38, corners: 33, colours: 99, textSizes: 1 }
+    const today = { layers: 36, gaps: 14, spacing: 38, corners: 32, colours: 99, textSizes: 1 }
     for (const [what, n] of Object.entries(held))
       expect(n, `${what}: ${n} written as plain numbers, ${today[what as keyof typeof today]} allowed`).toBeLessThanOrEqual(today[what as keyof typeof today])
   })

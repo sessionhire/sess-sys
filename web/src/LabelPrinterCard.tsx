@@ -8,6 +8,7 @@ import { post } from './server.ts'
 import { usePrinter } from './stock/printer.ts'
 import { sendToZebra, useZebra } from './stock/zebra.ts'
 import { StatusPill } from './StatusPill.tsx'
+import { thisDevice } from './thisDevice.ts'
 
 /**
  * The label printer over the internet (ADR 0191), under Admin › Connections:
@@ -52,7 +53,7 @@ export function LabelPrinterCard() {
           <input type="checkbox" role="switch" checked={on} onChange={(e) => turn(e.target.checked)} />
           <span>
             <b>Print over the internet</b>
-            <small>{on ? 'The paired printer may connect, and Print sends labels to it.' : 'Off: no printer may connect, and Print uses this computer or the file.'}</small>
+            <small>{on ? 'The paired printer may connect, and Print sends labels to it.' : `Off: no printer may connect, and Print uses ${thisDevice()} or the file.`}</small>
           </span>
         </label>
       )}

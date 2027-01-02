@@ -3,6 +3,36 @@
 Newest first. Each entry says what changed, what was checked, and what is
 waiting on someone.
 
+## 2 January 2027: A small phone opens on what it is there for, and a line names the device in the hand
+
+On Colly's go ("You can continue working through that list"), the first of the audit's small findings: the ones about a
+phone ([ADR 0382](adr/0382-a-small-phone-opens-on-what-it-is-there-for.md)). 1.439.11.
+
+- **Venues on a phone.** The map is a shut fold above the list, "Map of 52 venues" (`web/src/jobs/VenueMaps.tsx`).
+  Measured on a 390 by 844 test copy with 52 venues: the search box starts at 308px and the first venue at 428px,
+  where they started at 780px and 900px. A desk keeps the map open. A fold with no field in it now puts the focus on
+  its Close (`web/src/Fold.tsx`).
+- **A camera that can't be turned on.** `Scanner` tells its screen (`onProblem`) and is told where a number is typed
+  there (`typeWhere`). The pick list brings the number box out with the cursor in it and its bar reads "Put the camera
+  away"; the catalogue's message says "in the Find box above".
+- **The device in the hand.** `web/src/thisDevice.ts` says "this phone", "this tablet" or "this computer", and the 17
+  screens that wrote one by hand take it from there.
+- **The largest text on the smallest phones** (360px and 320px across, text at 1.3 times). The five stage names have
+  4px between them where they ran together, and the rule between the dots is drawn in halves
+  (`web/src/jobs/steps.css`). Week opens with the whole of today on the screen (`web/src/jobs/jobs.css`). A title's
+  add goes under the title when the two can't share a line (`web/src/app.css`), so Stock's page is the phone's width
+  where it was 38px wider. The pick list's row of departments fades at the edge with more.
+- **Words.** "Nothing here yet" names the add only to someone who has it. The Offer form's "why not free" lines write
+  days through `daysLabel`. The season chart's two screenfuls are named by their months (`monthPages`,
+  `shared/src/sync/home-charts.ts`). "1 isn't on the job yet".
+- **"Show as table"** on Home scrolls sideways in its own box, which a keyboard reaches, and the page keeps the
+  phone's width.
+- **A pick row's item numbers** are in the ink, one to a line where the pointer is a finger.
+
+Checked: the shared tests for the two helpers, and the browser tests of every screen touched, with new ones at 320px,
+360px and 390px across and at the largest text. Left as they are, and said in the ADR: the add on Jobs still says
+"New" (Colly's decision of 12 November 2026), and the pick list's height on a 360px phone at the largest text.
+
 ## 2 January 2027: The same thing is drawn and written one way, and a check holds it
 
 On Colly's go ("You can continue working through that list"), the rest of finding 35 of the audit of 1 January

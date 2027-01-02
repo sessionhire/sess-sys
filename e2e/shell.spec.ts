@@ -129,6 +129,24 @@ test('an empty list that says so in its own words says it once', async ({ browse
   await expect(page.locator('.empty', { hasText: /^Nothing here yet\. (No|Nothing|Nobody)\b/ })).toHaveCount(0)
   await ready(page, '#jobs/clients')
   await expect(page.locator('.empty')).toHaveText('Nothing here yet. Add one with New client, at the top, or type a new one into a job.')
+  // The first press is named to whoever has it, and nobody is told to press what they aren't given (audit of 1 January 2027: the
+  // warehouse and staff crew were told to press New job and New person).
+  const nothing = (p: typeof page) => p.locator('.empty', { hasText: 'Nothing here yet.' })
+  await ready(page, '#jobs')
+  await expect(nothing(page)).toHaveText('Nothing here yet. Add the first one with New, at the top.')
+  await ready(page, '#crew/people')
+  await expect(nothing(page)).toHaveText('Nothing here yet. Add your crew with New person, at the top.')
+  const floor = await (await browser.newContext({ viewport: phoneSize })).newPage()
+  await floor.route('**/api/me', (route) => route.fulfill({ json: { auth: 'passcode', role: 'crew' } }))
+  await floor.route('**/api/auth/preview', (route) => route.fulfill({ json: { role: 'crew' } }))
+  await floor.goto('/')
+  await floor.getByRole('button', { name: /^Staff crew/ }).click()
+  await expect(floor.getByRole('heading', { level: 1, name: 'Home' })).toBeVisible()
+  await floor.goto('/#jobs')
+  await expect(nothing(floor)).toHaveText('Nothing here yet. The office adds jobs.')
+  await floor.goto('/#crew/people')
+  await expect(nothing(floor)).toHaveText('Nothing here yet. The office adds crew.')
+  await floor.context().close()
   expect((await request.post('/api/data/made-up')).ok()).toBe(true)
 })
 
@@ -183,7 +201,7 @@ test('while the app opens it draws the places and the shape of the screen, and p
   await expect(bar.getByRole('link', { name: 'Jobs' })).toHaveAttribute('aria-current', 'page')
   await expect(page.locator('main [aria-busy="true"] .skeleton').first()).toBeVisible()
   await expect(page.getByText('Loading…')).toHaveCount(0)
-  await expect(page.getByRole('status')).toHaveText("Reading this phone's copy…", { timeout: 5_000 })
+  await expect(page.getByRole('status')).toHaveText("Reading this computer's copy…", { timeout: 5_000 })
   const { barAt, wordsAt } = await page.evaluate(() => {
     const w = window as unknown as { barAt: number; wordsAt: number }
     return { barAt: w.barAt, wordsAt: w.wordsAt }

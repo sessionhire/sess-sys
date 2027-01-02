@@ -6,6 +6,7 @@ import { ask } from '../server.ts'
 import { Pending } from '../StatusPill.tsx'
 import { client } from '../sync.ts'
 import { Heading } from '../Icon.tsx'
+import { thisDevice } from '../thisDevice.ts'
 
 /**
  * An item's log (ADR 0026): everything that happened to it, newest first.
@@ -17,7 +18,7 @@ import { Heading } from '../Icon.tsx'
 /** "2 Oct 2026, 14:05", in Irish time. */
 const logWhen = (iso: string) => stampLabel(iso)
 
-const NO_SIGNAL = 'With no signal, this shows the scans, faults and tests on this phone. Who did each, and when it was added, moved or relabelled, come with signal.'
+const NO_SIGNAL = `With no signal, this shows the scans, faults and tests on ${thisDevice()}. Who did each, and when it was added, moved or relabelled, come with signal.`
 
 type Server = { state: 'asking' } | { state: 'failed' } | { state: 'got'; entries: ItemLogEntry[]; next?: string }
 

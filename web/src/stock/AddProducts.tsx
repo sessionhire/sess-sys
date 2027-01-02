@@ -39,6 +39,7 @@ import { StockViews } from '../Views.tsx'
 import { TrackingChoice } from './common.tsx'
 import { departmentIcon } from './kitIcon.ts'
 import { glideTo } from '../glide.ts'
+import { thisDevice } from '../thisDevice.ts'
 
 /**
  * Stock › Add products (ADR 0203): many new products, quickly, by anyone.
@@ -135,7 +136,7 @@ const base64Of = (blob: Blob) =>
   new Promise<string>((done, fail) => {
     const r = new FileReader()
     r.onload = () => done(String(r.result).replace(/^data:[^,]*,/, ''))
-    r.onerror = () => fail(new Error('That photo couldn’t be read on this phone. Take it again.'))
+    r.onerror = () => fail(new Error(`That photo couldn’t be read on ${thisDevice()}. Take it again.`))
     r.readAsDataURL(blob)
   })
 
@@ -276,7 +277,7 @@ export function AddProductsScreen({ view }: { view: View }) {
     try {
       photos = await Promise.all(files.slice(0, MOST_PRODUCT_PHOTOS).map(photoOf))
     } catch (err) {
-      setProblem(err instanceof Error ? err.message : 'That photo couldn’t be read on this phone. Take it again.')
+      setProblem(err instanceof Error ? err.message : `That photo couldn’t be read on ${thisDevice()}. Take it again.`)
       return
     }
     const key = newId()
@@ -494,7 +495,7 @@ function CheckItem({ view, item }: { view: View; item: Item }) {
       update(item.key, { photos: [...item.photos, ...photos] })
       void read(item.key, view)
     } catch (err) {
-      refuse(err instanceof Error ? err.message : 'That photo couldn’t be read on this phone. Take it again.')
+      refuse(err instanceof Error ? err.message : `That photo couldn’t be read on ${thisDevice()}. Take it again.`)
     }
   }
 

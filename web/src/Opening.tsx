@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { currentAuth } from './auth.ts'
 import { AreaIcon } from './home/icons.tsx'
+import { thisDevice } from './thisDevice.ts'
 
 /**
  * What the app draws while it reads this phone's copy of the data, before
@@ -133,7 +134,7 @@ export function Opening() {
           </div>
           {/* Under the bar, where the eye starts, rather than below a long shape. */}
           <p className="hint" role="status">
-            {late ? "Reading this phone's copy…" : ''}
+            {late ? `Reading ${thisDevice()}'s copy…` : ''}
           </p>
           <div className="opening-shape" aria-hidden="true">
             <Body shape={shape} />

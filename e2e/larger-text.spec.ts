@@ -57,3 +57,28 @@ test('a draft quote keeps inside a phone at every text size', async ({ browser, 
   await page.evaluate(() => document.documentElement.style.setProperty('--text-asked', '1'))
   expect(await fields.evaluate((f) => new Set([...f.children].map((b) => Math.round(b.getBoundingClientRect().top))).size)).toBe(1)
 })
+
+test("a list's add stays on the screen at the largest text on the smallest phones", async ({ browser }) => {
+  // Proves: where a title and its add can't share a line (Catalogue and New product at 360px with the text at 1.3), the add goes under the title, inside the page's margin, and nothing is wider than the phone; at the usual text the two still share the line (audit of 1 January 2027).
+  const page = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage()
+  await page.goto('/#stock')
+  const add = page.getByRole('button', { name: 'New product' })
+  const title = page.getByRole('heading', { level: 1 })
+  await expect(add).toBeVisible()
+  const boxes = async () => [(await title.boundingBox())!, (await add.boundingBox())!] as const
+  const [titleAt, addAt] = await boxes()
+  expect(addAt.y, 'one line at the usual text').toBeLessThan(titleAt.y + titleAt.height)
+  for (const width of [390, 360, 320])
+    for (const text of ['1', '1.3']) {
+      await page.setViewportSize({ width, height: 844 })
+      await page.evaluate((t) => document.documentElement.style.setProperty('--text-asked', t), text)
+      const at = `${width}px, text ${text}`
+      await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), { message: at }).toBe(0)
+      const [, button] = await boxes()
+      expect(button.x + button.width, at).toBeLessThanOrEqual(width - 15)
+    }
+  // At the largest text on the narrowest, the add is under the title and still at the right.
+  const [under, button] = await boxes()
+  expect(button.y).toBeGreaterThanOrEqual(under.y + under.height)
+  expect(button.x + button.width).toBeGreaterThan(320 - 20)
+})

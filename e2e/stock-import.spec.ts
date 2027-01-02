@@ -162,7 +162,7 @@ test('shows an item’s log: scanned out and back, a fault with no signal, and w
   await page.evaluate(() => (location.hash = '#stock'))
   await page.evaluate((id) => (location.hash = `#stock/item/${id}`), speaker)
   await expect(log.locator('.hint')).toHaveText(
-    'With no signal, this shows the scans, faults and tests on this phone. Who did each, and when it was added, moved or relabelled, come with signal.'
+    'With no signal, this shows the scans, faults and tests on this computer. Who did each, and when it was added, moved or relabelled, come with signal.'
   )
   await expect(entries).toHaveText(["Reported damaged, can't go out: Grille dented", 'Back in from Harbour gig', 'Out to Harbour gig'])
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)

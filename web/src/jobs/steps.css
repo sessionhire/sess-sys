@@ -13,12 +13,18 @@
 .app .job-steps .stage-fold, .app .job-steps .stage-fold:hover, .app .job-steps .stage-fold:active { display: flex; align-items: center; gap: var(--ds-space-2); justify-self: start; min-height: 44px; margin: 0; padding: var(--ds-space-2) 0; border: 0; background: none; color: var(--ink); font: inherit; font-weight: 600; cursor: pointer; }
 .clients-answer { display: grid; gap: var(--ds-space-2); justify-items: start; }
 .clients-answer > p { margin: 0; }
-.stages-flow { --dot: 30px; --gap: 4px; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); margin: 0; padding: 0; list-style: none; }
+/* Five equal parts, unless a name's longest word is wider than its fifth (the largest text on a small phone, audit of 1 January
+   2027): that stage then takes the room its word needs and the others share what is left, so no name runs into the next. */
+.stages-flow { --dot: 30px; --gap: 4px; display: grid; grid-template-columns: repeat(5, minmax(min-content, 1fr)); margin: 0; padding: 0; list-style: none; }
 .stages-flow li { position: relative; min-width: 0; }
-/* The rule joining each dot to the next, behind the dots, a little clear of each and never through a number. The way already come is
-   drawn thicker, in the done tone, up to the stage the job is in, so how far along the job is reads at a glance. */
-.stages-flow li + li::before { content: ''; position: absolute; z-index: 0; top: calc(var(--ds-space-1) + var(--dot) / 2 - 1px); right: calc(50% + var(--dot) / 2 + var(--gap)); width: calc(100% - var(--dot) - 2 * var(--gap)); height: 2px; border-radius: 2px; background: var(--line); }
-.stages-flow li[data-come] + li::before { top: calc(var(--ds-space-1) + var(--dot) / 2 - 1.5px); height: 3px; background: var(--accent); }
+/* The rule joining each dot to the next, behind the dots, a little clear of each and never through a number. Each stage draws its
+   own half either side of its dot, so the halves meet where two stages do however wide each is. The way already come is drawn
+   thicker, in the done tone, up to the stage the job is in, so how far along the job is reads at a glance. */
+.stages-flow li::before, .stages-flow li::after { content: ''; position: absolute; z-index: 0; top: calc(var(--ds-space-1) + var(--dot) / 2 - 1px); width: calc(50% - var(--dot) / 2 - var(--gap)); height: 2px; background: var(--line); }
+.stages-flow li::before { left: 0; border-radius: 0 var(--radius-full) var(--radius-full) 0; }
+.stages-flow li::after { right: 0; border-radius: var(--radius-full) 0 0 var(--radius-full); }
+.stages-flow li:first-child::before, .stages-flow li:last-child::after { content: none; }
+.stages-flow li[data-come]::after, .stages-flow li[data-come] + li::before { top: calc(var(--ds-space-1) + var(--dot) / 2 - 1.5px); height: 3px; background: var(--accent); }
 .app .stages-flow button {
   position: relative; z-index: 1; display: grid; justify-items: center; align-content: start; gap: var(--ds-space-1); width: 100%; min-height: 44px;
   padding: var(--ds-space-1) var(--ds-space-half) var(--ds-space-2); border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; color: var(--muted); text-align: center;
@@ -43,7 +49,7 @@
 .stages-flow[data-stopped] .stage-dot { box-shadow: none; border-color: var(--field-line); color: var(--muted); }
 /* A stopped job isn't going anywhere, so it keeps no colour of progress: what it got through is grey, as it was. */
 .stages-flow[data-stopped] [data-state='done'] .stage-dot { border-color: var(--muted); background: var(--muted); color: var(--panel); }
-.stages-flow[data-stopped] li[data-come] + li::before { background: var(--muted); }
+.stages-flow[data-stopped] li[data-come]::after, .stages-flow[data-stopped] li[data-come] + li::before { background: var(--muted); }
 .stage-label { font-size: var(--text-hint); font-weight: 700; line-height: 1.2; }
 .stages-flow [data-state='now'] .stage-label { color: var(--now-ink); font-weight: 800; }
 .stages-flow [data-state='done'] .stage-label { font-weight: 600; }
@@ -90,7 +96,8 @@
    job") wrapping to a second line rather than going under it (UX sweep, 6 November 2026, ds-f1). */
 @media (max-width: 639px) {
   .stages-flow { --dot: 26px; --gap: 2px; }
-  .stage-label { font-size: var(--text-pill); }
+  /* Under about 340px across the name stops growing with the phone's text, so five of them still fit the width. */
+  .stage-label { font-size: min(var(--text-pill), 4.6vw); }
   /* The two tags that ask for something stay, Next and Late, so the word for the task to do is there on a phone too (audit,
      5 November 2026, finding 56). Done, To do and Not needed go: the ring says those. */
   .task-list li:not([data-state='now'], [data-late]) .task-tag { display: none; }
