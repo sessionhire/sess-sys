@@ -3,6 +3,34 @@
 Newest first. Each entry says what changed, what was checked, and what is
 waiting on someone.
 
+## 2 January 2027: Jobs is one line a job on a laptop, Tab moves on, link pages follow larger text, and a thousand has its comma
+
+On Colly's go ("You can continue working through that list"), findings 32 and 33 of the audit of 1 January and four
+of the counts of finding 35.
+
+- **Jobs on a laptop-width window** (32): under 1200 px the venue column is out of the table, head and cell, rather
+  than kept at no width, so a venue's name no longer wraps a letter to a line and a job is one line.
+- **Tab past an empty picker** (33): the list of suggestions under Client, Venue, a person's name and the keyboard
+  search is no longer a stop for Tab, so the keyboard goes to the next box and typing doesn't fire the desk shortcuts.
+- **Larger text on every page opened from a link, and the way back a full press**
+  ([ADR 0377](adr/0377-every-page-opened-from-a-link-follows-larger-text.md)): each of those pages carries the
+  text-scale line and script the freelancer's page has, its few fixed sizes go through the scale, and `.back` is one
+  shared rule, 44 px tall.
+- **An amount has a comma in its thousands wherever it is written**
+  ([ADR 0378](adr/0378-an-amount-has-a-comma-in-its-thousands-wherever-it-is-written.md)): a rate, a timesheet's total
+  and a stock value are one rule (€320, €1,600, €1,234.50). Quotes, invoices and the money pages stay to the cent.
+- **Where search sits** on People, Catalogue and Earnings is left as built and noted on
+  [ADR 0141](adr/0141-a-list-page-tells-its-story-in-order.md) as Colly's to say: their call of 13 December for Home's
+  views points the other way from Jobs.
+
+Checked: the types; in a browser, a job's row at 1024 px (under 120 px tall, venue back at 1280) and Tab from an empty
+Client box (the test fails with the fix taken out); every page under a freelancer's link, the client's quote, join,
+link check, sign in, privacy and two dead links at the largest text on a phone, with the way back 44 px on each that
+has one; the wiring plan, venue plan, 3D room and load-out with the same check; the one rule for an amount against a
+rate, a stock value and a quote; the older server and browser tests of the pages, pickers, offers and timesheets.
+
+Waiting on Colly: whether search should move above Views on People, Catalogue and Earnings.
+
 ## 2 January 2027: names keep their colour words, a taken offer says so, a held day reads held, and every request for changes is kept
 
 On Colly's go ("You can continue working through that list"), findings 27, 29, 30 and 31 of the audit of 1 January.
