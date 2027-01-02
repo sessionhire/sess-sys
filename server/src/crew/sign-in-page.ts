@@ -20,6 +20,8 @@ export type SignInState =
   | 'not-sent'
   /** Too many wrong codes across everyone today. */
   | 'paused'
+  /** Too many wrong codes from the address this came from today (ADR 0388). */
+  | 'stopped-here'
   /** The office hasn't turned it on. */
   | 'off'
 
@@ -27,9 +29,16 @@ const STAFF = '<p class="small">On the staff? <a href="/">Sign in with Google</a
 
 export function renderSignIn(d: { state: SignInState; who?: string }): string {
   const title = 'Sign in'
-  if (d.state === 'off' || d.state === 'paused')
-    return `${pageHead(title, title, 'For freelance crew')}
-<p${d.state === 'paused' ? ' class="flash warn" role="status"' : ''}>${d.state === 'paused' ? 'Signing in with a code is stopped until tomorrow.' : "Signing in with a code isn't switched on."} Use the link the office sent you.</p>${STAFF}${pageFoot}`
+  if (d.state === 'off' || d.state === 'paused' || d.state === 'stopped-here') {
+    const said =
+      d.state === 'paused'
+        ? 'Signing in with a code is stopped until tomorrow.'
+        : d.state === 'stopped-here'
+          ? 'Too many wrong codes have been typed from this Wi-Fi or network today, so signing in with a code is stopped here until tomorrow.'
+          : "Signing in with a code isn't switched on."
+    return `${pageHead(d.state === 'off' ? title : `Error: ${title}`, title, 'For freelance crew')}
+<p${d.state === 'off' ? '' : ' class="flash warn" role="status"'}>${said} Use the link the office sent you.</p>${STAFF}${pageFoot}`
+  }
   if (d.state === 'sent' || d.state === 'wrong') {
     const wrong = d.state === 'wrong'
     const who = `<input type="hidden" name="who" value="${h(d.who ?? '')}">`

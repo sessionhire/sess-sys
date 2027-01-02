@@ -1,6 +1,6 @@
 # ADR 0114: Freelancers' links remember their phones, and can check a new one
 
-- **Status:** accepted
+- **Status:** accepted; a try at the code is counted before the code is looked at, and a lost link is answered before its email goes, by [ADR 0388](0388-every-way-in-says-who-it-is-for.md)
 - **Date:** 8 November 2026
 - **Asked for by:** Colly, 8 November 2026 ("Just want to sort out the access
   process for freelancers. What do the current rules allow?"), then "Link,

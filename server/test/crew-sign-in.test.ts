@@ -1,8 +1,9 @@
 import { GoogleError } from '../src/calendar/google.ts'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { IN_APP_SCRIPT } from '../src/crew/in-app.ts'
-import { WRONG_A_DAY, WRONG_A_DAY_ALL } from '../src/crew/sign-in.ts'
+import { WRONG_A_DAY, WRONG_A_DAY_ALL, WRONG_A_DAY_FROM } from '../src/crew/sign-in.ts'
 import { describeDevice } from '../src/devices.ts'
+import { readAlerts } from '../src/status-alerts.ts'
 import { ANOTHER_SITE, scriptHash } from '../src/http.ts'
 import { IPHONE, server, staff, WINDOWS } from './people.ts'
 
@@ -285,6 +286,52 @@ describe('freelancers signing in with a code (ADR 0312)', () => {
     await db.query(`INSERT INTO link_code_events (person_id, link_hash, kind) SELECT 'p' || n, 'sign-in', 'wrong' FROM generate_series(1, ${WRONG_A_DAY_ALL}) n`)
     expect((await b.post('/signin/code', { who, code: sent[2]!.code })).body).toContain('stopped until tomorrow')
     expect((await b.post('/signin', { who })).body).toContain('stopped until tomorrow')
+  })
+
+  it('stops the wrong codes from one address well before everyone’s, and tells the office when everyone’s has stopped (ADR 0388)', async () => {
+    const { app, browser, sent, db, colly } = await setUp()
+    await colly.send('person.upsert', { id: 'noel', name: 'Noel Byrne', kind: 'freelancer', email: 'noel@example.com', ...PERSON })
+    await colly.send('person.upsert', { id: 'una', name: 'Úna Daly', kind: 'freelancer', email: 'una@example.com', ...PERSON })
+    const check = async () => (await app.inject({ url: '/api/status?again=1', cookies: colly.cookies })).json().checks.find((c: { id: string }) => c.id === 'crew-sign-in')
+    const bell = async () => {
+      await app.statusWatch.look()
+      return readAlerts(db)
+    }
+    expect(await check()).toMatchObject({ state: 'ok', says: 'With a code by email.' })
+    const later = () => db.query(`UPDATE crew_sign_in_codes SET sent_at = sent_at - interval '2 minutes'`)
+    const venue = { 'x-forwarded-for': '203.0.113.7' }
+    const b = browser()
+    // Two people's ten each from the one address: twenty, and that address is stopped.
+    for (const who of ['dara@example.com', 'noel@example.com']) {
+      for (let code = 0; code < WRONG_A_DAY / 5; code++) {
+        await b.post('/signin', { who }, venue)
+        const wrong = await Promise.all(Array.from({ length: 5 }, () => b.post('/signin/code', { who, code: not(sent.at(-1)!.code) }, venue)))
+        expect(wrong.map((r) => r.statusCode)).toEqual([422, 422, 422, 422, 422])
+        await later()
+      }
+    }
+    expect(WRONG_A_DAY_FROM).toBe(2 * WRONG_A_DAY)
+    await b.post('/signin', { who: 'una@example.com' }, venue)
+    const stopped = await b.post('/signin/code', { who: 'una@example.com', code: sent.at(-1)!.code }, venue)
+    expect(stopped.statusCode).toBe(429)
+    expect(Number(stopped.headers['retry-after'])).toBeGreaterThan(80_000)
+    expect(stopped.body).toContain('Too many wrong codes have been typed from this Wi-Fi or network today')
+    expect(stopped.body).toContain('Use the link the office sent you')
+    // Her code was never looked at, so it still signs her in from anywhere else; a right code never counts against an address.
+    const elsewhere = await browser().post('/signin/code', { who: 'una@example.com', code: sent.at(-1)!.code }, { 'x-forwarded-for': '198.51.100.9' })
+    expect(elsewhere.statusCode).toBe(303)
+    expect(await check()).toMatchObject({ state: 'ok', says: 'With a code by email. 20 wrong codes typed in the last day.' })
+    expect(await bell()).not.toContainEqual(expect.objectContaining({ id: 'crew-sign-in' }))
+
+    // Everyone's, reached from many addresses: the office is told under Admin › Status and on a director's bell.
+    await db.query(`INSERT INTO link_code_events (person_id, link_hash, kind) SELECT 'p' || n, 'sign-in', 'wrong' FROM generate_series(1, ${WRONG_A_DAY_ALL - 20}) n`)
+    const said = await check()
+    expect(said).toMatchObject({ state: 'bad' })
+    expect(said.says).toContain('Stopped until tomorrow: 100 wrong codes were typed in a day')
+    expect(said.todo).toContain('It starts again by itself')
+    expect(await bell()).toContainEqual(expect.objectContaining({ id: 'crew-sign-in', name: 'Freelancers’ sign-in' }))
+    await colly.send('links.signIn', { on: false })
+    expect(await check()).toMatchObject({ state: 'off' })
   })
 
   it('sends six codes a day at most, and a code lasts 15 minutes', async () => {

@@ -1,4 +1,5 @@
-import { randomBytes, scryptSync, timingSafeEqual, X509Certificate } from 'node:crypto'
+import { randomBytes, scrypt, scryptSync, timingSafeEqual, X509Certificate } from 'node:crypto'
+import { promisify } from 'node:util'
 import { connect, rootCertificates, type DetailedPeerCertificate, type PeerCertificate } from 'node:tls'
 import { printerOutputCommands, WEBLINK_PATH, WEBLINK_USER, type PrinterOutput } from '@sh/shared'
 
@@ -43,11 +44,16 @@ export function hashSecret(secret: string): string {
   return ['scrypt', salt.toString('hex'), scryptSync(secret, salt, 32).toString('hex')].join(':')
 }
 
-/** Whether the password given is the one whose hash is kept, compared in constant time. */
-export function secretMatches(given: string, kept: string | null | undefined): boolean {
+const slowHash = promisify(scrypt) as (password: string, salt: Buffer, length: number) => Promise<Buffer>
+
+/**
+ * Whether the password given is the one whose hash is kept, compared in constant time. The slow sum is done off the
+ * server's one thread, so the rest of the app answers while it is worked out (ADR 0388).
+ */
+export async function secretMatches(given: string, kept: string | null | undefined): Promise<boolean> {
   const [kind, salt, hash] = (kept ?? '').split(':')
-  if (kind !== 'scrypt' || !salt || !hash) return false
-  const a = scryptSync(given, Buffer.from(salt, 'hex'), 32)
+  if (!kept || kind !== 'scrypt' || !salt || !hash) return false
+  const a = await slowHash(given, Buffer.from(salt, 'hex'), 32)
   const b = Buffer.from(hash, 'hex')
   return a.length === b.length && timingSafeEqual(a, b)
 }

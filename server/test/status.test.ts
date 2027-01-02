@@ -43,13 +43,15 @@ describe('the status of everything the app relies on (ADR 0093)', () => {
     const app = await server({ outside: { maps: async () => {}, latest: async () => APP_VERSION } })
     const s = await read(app)
     expect(s.version).toBe(APP_VERSION)
-    expect(s.checks.map((c) => c.id)).toEqual(['server', 'updates', 'database', 'sign-in', 'roles', 'errors', 'live', 'backups', 'storage', 'calendar', 'own-calendars', 'current-rms', 'claude', 'mailbox', 'phones', 'whatsapp', 'issues', 'fuel', 'maps'])
+    expect(s.checks.map((c) => c.id)).toEqual(['server', 'updates', 'database', 'sign-in', 'crew-sign-in', 'roles', 'errors', 'live', 'backups', 'storage', 'calendar', 'own-calendars', 'current-rms', 'claude', 'mailbox', 'phones', 'whatsapp', 'issues', 'fuel', 'maps'])
     expect(check(s, 'updates')).toMatchObject({ state: 'ok' })
     // Offers on WhatsApp (ADR 0125): not set up without Meta's token, and said what to set.
     expect(check(s, 'whatsapp')).toMatchObject({ state: 'off', todo: expect.stringMatching(/WHATSAPP_TOKEN/) })
     // Tests keep the database in memory, which the live app never should.
     expect(check(s, 'database')).toMatchObject({ state: 'bad', says: expect.stringMatching(/memory/), todo: expect.stringMatching(/DATABASE_URL/) })
     expect(check(s, 'sign-in')).toMatchObject({ state: 'bad', todo: expect.stringMatching(/GOOGLE_CLIENT_ID/) })
+    // Freelancers signing in with a code (ADR 0312) is the office's to turn on; what it says when it stops itself is in crew-sign-in.test.ts.
+    expect(check(s, 'crew-sign-in')).toEqual({ id: 'crew-sign-in', group: 'app', name: 'Freelancers’ sign-in', state: 'off', says: 'Turned off: freelancers open their page with their own link.' })
     expect(check(s, 'errors')).toMatchObject({ state: 'warn', todo: expect.stringMatching(/SENTRY_DSN/) })
     expect(check(s, 'backups')).toMatchObject({ state: 'bad', todo: expect.stringMatching(/BACKUP_S3_/) })
     expect(check(s, 'storage').state).toBe('bad')

@@ -91,7 +91,7 @@ export function renderLoadOut(d: LoadOutPage): string {
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
 ${STATUS_BAR}
-<title>${titled(`Session Hire: load-out of ${d.job.name}`, d.flash)}</title>
+<title>${h(titled(`Session Hire: load-out of ${d.job.name}`, d.flash))}</title>
 <style>${CSS}${LOAD_OUT_CSS}</style>
 </head>
 <body>

@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto'
-import { newId } from '@sh/shared'
+import { APP_VERSION, newId } from '@sh/shared'
 import type { FastifyInstance, LightMyRequestResponse } from 'fastify'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { buildApp } from '../src/app.ts'
@@ -93,7 +93,9 @@ describe('staff sign-in', () => {
   it('is off until Google is set up, and says so', async () => {
     const { app } = await server({ signIn: false })
     expect((await app.inject('/api/me')).json()).toEqual({ auth: 'off' })
-    expect((await app.inject('/api/health')).json()).toMatchObject({ ok: true, auth: 'off' })
+    // With no sign-in to ask for, the fuller answer is anyone's, as everything is.
+    expect((await app.inject('/api/health/full')).json()).toMatchObject({ ok: true, auth: 'off' })
+    expect((await app.inject('/api/health')).json()).toEqual({ ok: true, version: APP_VERSION, commit: null })
     expect((await pull(app)).statusCode).toBe(200)
   })
 
@@ -103,7 +105,9 @@ describe('staff sign-in', () => {
     expect((await push(app, undefined, 'place.upsert', { id: 'a3', name: 'Bay A3', notes: '' })).statusCode).toBe(401)
     expect((await app.inject('/api/export')).statusCode).toBe(401)
     expect((await app.inject('/api/me')).statusCode).toBe(401)
-    expect((await app.inject('/api/health')).json()).toMatchObject({ ok: true, auth: 'google' })
+    // Health answers anyone, and says only that it is up and on which version: how the server is set up is behind sign-in (ADR 0388).
+    expect((await app.inject('/api/health')).json()).toEqual({ ok: true, version: APP_VERSION, commit: null })
+    expect((await app.inject('/api/health/full')).statusCode).toBe(401)
 
     // Ops add a freelancer; the freelancer's link works with no sign-in.
     const { session } = await signIn(app, google, aoife)
@@ -471,7 +475,8 @@ describe('demo passcode', () => {
     expect((await push(app, undefined, 'place.upsert', { id: 'a3', name: 'Bay A3', notes: '' })).statusCode).toBe(401)
     expect((await app.inject('/api/export')).statusCode).toBe(401)
     expect((await app.inject('/api/me')).json()).toEqual({ auth: 'passcode', error: 'Enter the passcode first.' })
-    expect((await app.inject('/api/health')).json()).toMatchObject({ ok: true, auth: 'passcode' })
+    expect((await app.inject('/api/health')).json()).toEqual({ ok: true, version: APP_VERSION, commit: null })
+    expect((await app.inject('/api/health/full')).statusCode).toBe(401)
     await app.ready()
     await expect(app.injectWS('/api/sync/live')).rejects.toThrow('401')
   })
@@ -533,7 +538,7 @@ describe('demo passcode', () => {
   it('steps aside once Google sign-in is on', async () => {
     const { app } = await demo({ signIn: true })
     expect((await enter(app, 'loud-speakers-42')).statusCode).toBe(404)
-    expect((await app.inject('/api/health')).json()).toMatchObject({ auth: 'google' })
+    expect((await app.inject('/api/me')).json()).toMatchObject({ auth: 'google' })
   })
 
   it('is read from DEMO_PASSCODE, and refuses a short one', () => {
@@ -608,6 +613,29 @@ describe('the ways in, limited by address (ADR 0105)', () => {
     expect((await app.inject({ url: '/api/auth/google/start', headers: { 'x-forwarded-for': '198.51.100.9, 203.0.113.7' } })).statusCode).toBe(429)
     // Routes that don't ask for a limit have none: every phone in the warehouse shares one address.
     expect((await app.inject({ url: '/api/health', headers: { 'x-forwarded-for': '203.0.113.7' } })).statusCode).toBe(200)
+  })
+
+  it('answers a page opened from a link with a page, and the app with its words (ADR 0388)', async () => {
+    const { app } = await server()
+    const lost = (accept?: string) =>
+      app.inject({
+        method: 'POST',
+        url: '/link',
+        headers: { 'content-type': 'application/x-www-form-urlencoded', 'x-forwarded-for': '203.0.113.7', ...(accept ? { accept } : {}) },
+        payload: 'email=dara%40example.com',
+      })
+    for (let i = 0; i < SIGN_IN_LIMIT.max; i++) expect((await lost()).statusCode).toBe(200)
+    // A browser asks for a page, and gets one: the words, and the way back to where it was.
+    const page = await lost('text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8')
+    expect(page.statusCode).toBe(429)
+    expect(page.headers['content-type']).toContain('text/html')
+    expect(page.headers['retry-after']).toBeDefined()
+    expect(page.body).toContain('<title>Error: Too many tries</title>')
+    expect(page.body).toContain(TOO_MANY)
+    expect(page.body).toContain('href="/link"')
+    expect(page.body).not.toContain('{"error"')
+    // Anything else that asks is answered as before.
+    expect((await lost()).json()).toEqual({ error: TOO_MANY })
   })
 })
 

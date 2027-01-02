@@ -168,11 +168,11 @@ describe('error reporting settings', () => {
   it('tells the app on each device where to report, and the health check says whether it is on', async () => {
     const off = await server(await database())
     expect((await off.inject({ method: 'GET', url: '/api/config' })).json()).toEqual({ errors: null })
-    expect((await off.inject({ method: 'GET', url: '/api/health' })).json().errors).toBe('off')
+    expect((await off.inject({ method: 'GET', url: '/api/health/full' })).json().errors).toBe('off')
 
     const on = await server(await database(), { errorReporting: { dsn: 'https://abc@o1.ingest.de.sentry.io/2', environment: 'trial' } })
     expect((await on.inject({ method: 'GET', url: '/api/config' })).json()).toEqual({ errors: { dsn: 'https://abc@o1.ingest.de.sentry.io/2', environment: 'trial' } })
-    expect((await on.inject({ method: 'GET', url: '/api/health' })).json().errors).toBe('sentry')
+    expect((await on.inject({ method: 'GET', url: '/api/health/full' })).json().errors).toBe('sentry')
   })
 
   it('sends nothing while it is off', async () => {

@@ -1,6 +1,6 @@
 # ADR 0346: The live card on the Lock Screen
 
-- **Status:** accepted
+- **Status:** accepted; the app’s own link is read as written and as the address it makes, which must be the person’s own page, by [ADR 0388](0388-every-way-in-says-who-it-is-for.md)
 - **Date:** 30 December 2026
 - **Asked for by:** Colly, 30 December 2026: "Build all this", of the plan to show today's job on the Lock Screen. This is its third step.
 - **Builds on:** [ADR 0345](0345-your-call-on-your-phone.md) (when a call is sent, to whom, and the switch),

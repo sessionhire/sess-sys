@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { CODE_TRIES, linkEmailsGone } from '../src/crew/link-check.ts'
 import { server, staff, WINDOWS } from './people.ts'
 
 /**
@@ -127,6 +128,24 @@ describe('a freelancer’s link, made safer (ADR 0114)', () => {
     expect((await other.post(`${dara}/code`, { code: code! })).body).toContain('That code has run out')
   })
 
+  it('takes a try for every code typed, however many are sent together (ADR 0388)', async () => {
+    const { colly, token, phone, lastCode } = await setUp()
+    await colly.send('links.check', { on: true })
+    const dara = `/f/${await token('dara')}`
+    const mine = phone()
+    await mine.get(dara)
+    await mine.get(dara)
+    const other = phone()
+    await other.post(`${dara}/code/send`)
+    const { code } = lastCode()
+    const bad = code === '000000' ? '111111' : '000000'
+    // Five tries a code: the sixth sent with them finds none left, right as it is.
+    const together = await Promise.all([...Array.from({ length: CODE_TRIES }, () => other.post(`${dara}/code`, { code: bad })), other.post(`${dara}/code`, { code: code! })])
+    expect(together.map((r) => r.statusCode)).toEqual([...Array.from({ length: CODE_TRIES }, () => 422), 401])
+    expect(together.at(-1)!.body).toContain('That code has run out')
+    expect((await other.get(dara)).statusCode).toBe(401)
+  })
+
   it('sends a link six codes in a day and no more, and locks it for the day after fifteen wrong codes (audit of 3 December 2026, S2)', async () => {
     // Proves: a leaked link can't fill its freelancer's inbox or keep guessing: the day's cap and the lock hold across codes, and a new link from the office starts clean.
     const { db, colly, token, phone, sent, lastCode } = await setUp()
@@ -196,6 +215,8 @@ describe('a freelancer’s link, made safer (ADR 0114)', () => {
     for (let n = 0; n < 6; n++) {
       // The same answer every time, whether it went or not.
       expect((await ask()).body).toContain('Check your email')
+      // It goes once the page has been answered (ADR 0388).
+      await linkEmailsGone()
       await db.query(`UPDATE link_lost SET sent_at = sent_at - interval '11 minutes'`)
     }
     expect(sent).toHaveLength(4)
@@ -244,10 +265,12 @@ describe('a freelancer’s link, made safer (ADR 0114)', () => {
     const dara = await ask(' Dara@Example.com ')
     expect(nobody.body).toContain('Check your email')
     expect(dara.body).toBe(nobody.body)
+    await linkEmailsGone()
     expect(sent).toHaveLength(1)
     expect(lastCode().body).toContain(`/f/${await token('dara')}`)
-    // Asked again straight away: nothing more goes.
-    await ask('dara@example.com')
+    // Asked again straight away, twice at once: nothing more goes.
+    await Promise.all([ask('dara@example.com'), ask('dara@example.com')])
+    await linkEmailsGone()
     expect(sent).toHaveLength(1)
   })
 

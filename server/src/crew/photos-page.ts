@@ -106,7 +106,7 @@ export function renderPhotos(d: PhotosPage): string {
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
 ${STATUS_BAR}
-<title>${titled(`Session Hire: photos of ${d.job}`, d.flash)}</title>
+<title>${h(titled(`Session Hire: photos of ${d.job}`, d.flash))}</title>
 <style>${CSS}${PHOTOS_CSS}</style>
 </head>
 <body>

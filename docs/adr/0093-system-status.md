@@ -1,6 +1,6 @@
 # ADR 0093: A status page for everything the app relies on
 
-- **Status:** accepted
+- **Status:** accepted; the health address says that the server is up and its version, and how the server is set up is here, under Admin › Status, by [ADR 0388](0388-every-way-in-says-who-it-is-for.md)
 - **Date:** 28 October 2026
 - **Asked for by:** Colly, 28 October 2026: "Could you include a systems
   status checker also in the app to monitor the various connections and

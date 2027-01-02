@@ -83,7 +83,18 @@ export async function sendFromMailbox(app: FastifyInstance, m: LinkMail | undefi
   }
 }
 
+/** Emails going out once their page has been answered: the server waits for them as it closes, and a test before it looks. */
+const going = new Set<Promise<unknown>>()
+export async function linkEmailsGone(): Promise<void> {
+  while (going.size) await Promise.allSettled([...going])
+}
+function afterAnswer(work: Promise<unknown>) {
+  going.add(work)
+  void work.finally(() => going.delete(work))
+}
+
 export function registerLinkCheck(app: FastifyInstance, db: Db, { mailbox }: { mailbox: () => LinkMail | undefined }) {
+  app.addHook('onClose', linkEmailsGone)
   const noStore = (reply: FastifyReply) => reply.header('cache-control', 'no-store').header('x-robots-tag', 'noindex')
 
   /** This phone's row for the person's current link, if its cookie names one. */
@@ -218,24 +229,25 @@ export function registerLinkCheck(app: FastifyInstance, db: Db, { mailbox }: { m
       await db.query(`DELETE FROM link_codes WHERE person_id = $1`, [person.id])
       return checkPage(req, reply, person, 'locked', 429)
     }
-    const { rows } = await db.reads.query<{ code_hash: string; link_hash: string; expired: boolean; tries: number }>(
-      `SELECT code_hash, link_hash, expires_at < now() AS expired, tries FROM link_codes WHERE person_id = $1`,
-      [person.id]
+    // A try is taken before the code is looked at, in the one step, so each of several sent together is counted (ADR 0388),
+    // as signing in with a code does (ADR 0312). The right code ends the tries, so taking one for it costs nothing.
+    const { rows } = await db.query<{ code_hash: string; tries: number }>(
+      `UPDATE link_codes SET tries = tries + 1 WHERE person_id = $1 AND tries < $2 AND expires_at > now() AND link_hash = $3 RETURNING code_hash, tries`,
+      [person.id, CODE_TRIES, linkHash(person.linkToken)]
     )
     const waiting = rows[0]
-    if (!waiting || waiting.expired || waiting.tries >= CODE_TRIES || waiting.link_hash !== linkHash(person.linkToken)) {
-      if (waiting) await db.query(`DELETE FROM link_codes WHERE person_id = $1`, [person.id])
+    if (!waiting) {
+      await db.query(`DELETE FROM link_codes WHERE person_id = $1`, [person.id])
       return checkPage(req, reply, person, 'expired')
     }
     if (typed.length !== 6 || !same(sha(`${person.id}:${typed}`), waiting.code_hash)) {
-      await db.query(`UPDATE link_codes SET tries = tries + 1 WHERE person_id = $1`, [person.id])
       await note(person, 'wrong')
       if ((await lately(person)).wrong >= WRONG_A_DAY) {
         await db.query(`DELETE FROM link_codes WHERE person_id = $1`, [person.id])
         app.log.warn({ person: person.id }, "A freelancer's link is locked for a day after too many wrong codes")
         return checkPage(req, reply, person, 'locked', 429)
       }
-      return checkPage(req, reply, person, waiting.tries + 1 >= CODE_TRIES ? 'expired' : 'wrong', 422)
+      return checkPage(req, reply, person, waiting.tries >= CODE_TRIES ? 'expired' : 'wrong', 422)
     }
     await db.query(`DELETE FROM link_codes WHERE person_id = $1`, [person.id])
     await remember(req, reply, person, true)
@@ -248,6 +260,27 @@ export function registerLinkCheck(app: FastifyInstance, db: Db, { mailbox }: { m
       .type('text/html')
       .send(renderLost({ state, office: await officeFor(db.reads), typed }))
 
+  /** Emails someone their link: once in LOST_MINUTES and LOST_A_DAY times a day. Kept before it goes, so two asks at once send one. */
+  const sendLost = async (id: string, email: string, origin: string) => {
+    const person = await getPerson(db.reads, id)
+    if (!person || !hasEmail(person, email) || (await lately(person)).lost >= LOST_A_DAY) return
+    const { rows } = await db.query(
+      `INSERT INTO link_lost (person_id, sent_at) VALUES ($1, now())
+       ON CONFLICT (person_id) DO UPDATE SET sent_at = now() WHERE link_lost.sent_at <= now() - make_interval(mins => $2::int)
+       RETURNING person_id`,
+      [person.id, LOST_MINUTES]
+    )
+    if (!rows.length) return
+    const sent = await mail(
+      email,
+      'Your Session Hire link',
+      `Hi ${person.name.split(' ')[0]},\n\nHere's your Session Hire page, with your offers, bookings and days off:\n\n${origin}/f/${person.linkToken}\n\nKeep it to yourself: it's your way in. If you didn't ask for it, you can ignore this email.\n\nSession Hire`
+    )
+    // Not sent: forgotten, so asking again needn't wait out the ten minutes.
+    if (sent) await note(person, 'lost')
+    else await db.query(`DELETE FROM link_lost WHERE person_id = $1`, [person.id])
+  }
+
   /** Lost your link? (ADR 0114): asked for by email, while checking is on. */
   // Once freelancers sign in with a code (ADR 0312), that is the way back to their page, link or no link.
   app.get('/link', async (_req, reply) => ((await signsInCrew(db.reads)) ? reply.redirect('/signin', 303) : lost(reply, (await checksLinks(db.reads)) ? 'ask' : 'off')))
@@ -259,22 +292,8 @@ export function registerLinkCheck(app: FastifyInstance, db: Db, { mailbox }: { m
     // The same answer whether the address is ours or not, and whether it went, so the page tells nobody who works here.
     // Only when the address is one freelancer's: two people sharing one address get neither's link, and the office sorts it.
     const { rows } = await db.reads.query<{ id: string }>(`SELECT id FROM people WHERE NOT archived AND kind = 'freelancer' AND ${HAS_EMAIL('$1')} LIMIT 2`, [email])
-    const person = rows.length === 1 ? await getPerson(db.reads, rows[0]!.id) : undefined
-    if (person && hasEmail(person, email)) {
-      const { rows: recent } = await db.reads.query(`SELECT 1 FROM link_lost WHERE person_id = $1 AND sent_at > now() - make_interval(mins => $2)`, [person.id, LOST_MINUTES])
-      if (!recent.length && (await lately(person)).lost < LOST_A_DAY) {
-        const sent = await mail(
-          email,
-          'Your Session Hire link',
-          `Hi ${person.name.split(' ')[0]},\n\nHere's your Session Hire page, with your offers, bookings and days off:\n\n${publicOrigin(req)}/f/${person.linkToken}\n\nKeep it to yourself: it's your way in. If you didn't ask for it, you can ignore this email.\n\nSession Hire`
-        )
-        // Kept, so asking again within the ten minutes sends nothing more.
-        if (sent) {
-          await db.query(`INSERT INTO link_lost (person_id, sent_at) VALUES ($1, now()) ON CONFLICT (person_id) DO UPDATE SET sent_at = now()`, [person.id])
-          await note(person, 'lost')
-        }
-      }
-    }
+    // Answered before anything is kept or sent, so the answer takes no longer for an address that is ours (ADR 0388).
+    if (rows.length === 1) afterAnswer(sendLost(rows[0]!.id, email, publicOrigin(req)).catch((err) => app.log.warn({ err }, 'A lost link could not be sent')))
     return lost(reply, 'sent')
   })
 }

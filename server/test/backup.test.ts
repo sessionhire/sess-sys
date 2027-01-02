@@ -428,7 +428,7 @@ describe('the nightly backup', () => {
     const db = await database()
     const app = await server(db, { backupStore: dirStore(dir) })
     await seed(app, db)
-    expect((await app.inject({ method: 'GET', url: '/api/health' })).json().backups).toEqual({ last: null, fresh: false })
+    expect((await app.inject({ method: 'GET', url: '/api/health/full' })).json().backups).toEqual({ last: null, fresh: false })
 
     const run = await app.backups.run('nightly')
     expect(run).toMatchObject({ status: 'ok', trigger: 'nightly' })
@@ -437,7 +437,7 @@ describe('the nightly backup', () => {
     expect(existsSync(file)).toBe(true)
     expect((await checkRestores(readFileSync(file))).rows).toBe(run.rows)
 
-    expect((await app.inject({ method: 'GET', url: '/api/health' })).json().backups).toEqual({ last: run.finishedAt, fresh: true })
+    expect((await app.inject({ method: 'GET', url: '/api/health/full' })).json().backups).toEqual({ last: run.finishedAt, fresh: true })
     const status = (await app.inject({ method: 'GET', url: '/api/backups' })).json()
     expect(status).toMatchObject({ configured: true, fresh: true, where: `folder ${dir}`, lastOk: { id: run.id }, last: { id: run.id } })
   })
@@ -453,7 +453,7 @@ describe('the nightly backup', () => {
 
   it('says plainly when backups are off', async () => {
     const app = await server(await database())
-    expect((await app.inject({ method: 'GET', url: '/api/health' })).json().backups).toBe('off')
+    expect((await app.inject({ method: 'GET', url: '/api/health/full' })).json().backups).toBe('off')
     expect((await app.inject({ method: 'GET', url: '/api/backups' })).json()).toEqual({ configured: false, fresh: false })
     expect((await app.inject({ method: 'POST', url: '/api/backups/run' })).statusCode).toBe(409)
   })
@@ -472,7 +472,7 @@ describe('the nightly backup', () => {
     const run = await app.backups.run('nightly')
     expect(run).toMatchObject({ status: 'failed', error: 'The backup storage answered 404: The specified bucket does not exist' })
     expect(app.backups.status()).toMatchObject({ fresh: false, last: { status: 'failed' } })
-    expect((await app.inject({ method: 'GET', url: '/api/health' })).json().backups).toEqual({ last: null, fresh: false })
+    expect((await app.inject({ method: 'GET', url: '/api/health/full' })).json().backups).toEqual({ last: null, fresh: false })
     const { rows } = await db.query(`SELECT status, error FROM backup_runs WHERE id = 'crashed'`)
     expect(rows[0]).toEqual({ status: 'failed', error: 'Stopped partway (the server restarted).' })
   })

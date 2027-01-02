@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto'
 import {
   CALENDAR_LINK_ID,
+  DIAL_CODES,
   ERASED_NAME,
   erasedPerson,
   keptArgs,
@@ -395,7 +396,67 @@ export async function erasePerson(ctx: Ctx, personId: string, how: EraseHow): Pr
   details.phones.push(...(await forgetInSettings(ctx, personId, details.phones)))
   const name = kept === null && before.name !== ERASED_NAME ? before.name : undefined
   for (const id of [personId, ...merged]) await stripHistory(tx, id, records, nameNow, { name: id === personId ? name : undefined, ...details })
+  await cleanReports(tx, [personId, ...merged], { name, ...details })
   return erasure
+}
+
+/**
+ * The bugs and ideas they sent about the app stay (ADR 0317): what they say is about the app. What the words say of
+ * whoever wrote them does not (ADR 0388): their name reads "Erased person" once it goes, as it does beside the report,
+ * and their emails and phones go, however they typed them.
+ */
+async function cleanReports(tx: Queryable, ids: readonly string[], details: TheirDetails) {
+  const { rows } = await tx.query<{ id: string; what: string }>(`SELECT id, what FROM app_reports WHERE person_id = ANY($1::text[])`, [ids])
+  for (const r of rows) {
+    const what = withoutTheirs(r.what, details)
+    if (what !== r.what) await tx.query(`UPDATE app_reports SET what = $2 WHERE id = $1`, [r.id, what])
+  }
+}
+
+interface TheirDetails {
+  /** Their name, once it goes; nothing while it is kept. */
+  name?: string
+  emails: readonly string[]
+  phones: readonly string[]
+}
+
+/** Spaces, dots, dashes and brackets, as people put between the digits of a phone number. */
+const BETWEEN_DIGITS = '[\\s().-]*'
+
+/**
+ * A phone as people type it in a sentence: with its country code, after a + or 00 or neither, or as dialled at home
+ * with a 0 in the code's place, and with anything people put between the digits. As a whole number: never part of a
+ * longer one.
+ */
+function typedPhone(phone: string): RegExp | undefined {
+  const digits = phoneDigits(phone)
+  if (digits.length < 7) return undefined
+  const spaced = (d: string) => d.split('').join(BETWEEN_DIGITS)
+  const forms = [`(?:(?:\\+|00)${BETWEEN_DIGITS})?${spaced(digits)}`]
+  const code = DIAL_CODES.map(([c]) => c)
+    .filter((c) => digits.startsWith(c) && digits.length - c.length >= 6)
+    .sort((a, b) => b.length - a.length)[0]
+  if (code) forms.push(`\\(?0\\)?${BETWEEN_DIGITS}${spaced(digits.slice(code.length))}`)
+  return new RegExp(`(?<![0-9+])(?:${forms.join('|')})(?![0-9])`, 'g')
+}
+
+/** Words someone typed, less what they say of who typed them. Exported for its test. */
+export function withoutTheirs(words: string, d: TheirDetails): string {
+  let out = words
+  // Their name as a whole name, in any case and with any space between its words: "Mary Kelly" is not in "Mary Kelly-Byrne".
+  if (d.name?.trim()) {
+    const name = d.name.trim().split(/\s+/).map(literally).join('\\s+')
+    out = out.replace(new RegExp(`(?<![\\p{L}\\p{N}'’-])${name}(?![\\p{L}\\p{N}-]|['’](?!s(?![\\p{L}\\p{N}]))[\\p{L}\\p{N}])`, 'giu'), ERASED_NAME)
+  }
+  for (const email of d.emails) {
+    if (!email.trim()) continue
+    out = out.replace(new RegExp(`(?<![\\p{L}\\p{N}._%+-])${literally(email.trim())}(?![\\p{L}\\p{N}_%+-]|\\.[\\p{L}\\p{N}])`, 'giu'), '')
+  }
+  for (const phone of d.phones) {
+    const typed = typedPhone(phone)
+    if (typed) out = out.replace(typed, '')
+  }
+  return out
 }
 
 /**

@@ -5,10 +5,9 @@ and when the signal comes back it sorts out clashes with a plain reason
 instead of losing or doubling anything. This takes about ten minutes with
 one phone and one laptop (or two phones).
 
-**Before you start:** open
-[shserver-production.up.railway.app/api/health](https://shserver-production.up.railway.app/api/health).
-It should say `"db":"postgres"`. If it says `memory` or has no `db` at all,
-stop and tell Claude: anything entered would be lost on the next restart.
+**Before you start:** open **Admin › Status** in the app. **Database**
+should say Neon is answering. If it says "Kept in memory only", stop and
+tell Claude: anything entered would be lost on the next restart.
 
 Sign in on both, with your Google address (staff) or your own link
 (a freelancer). The app holds the company's real jobs, crew and stock

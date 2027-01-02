@@ -22,6 +22,10 @@
   [ADR 0308](0308-the-privacy-page-says-what-is-switched-on.md): the
   lists of people inside a setting, the log of codes sent to check a
   phone, and a staff member's name and address on what went to a client.
+- **Amended:** 2 January 2027 by
+  [ADR 0388](0388-every-way-in-says-who-it-is-for.md): the
+  person's name, emails and phone numbers are taken out of the words of
+  the bugs and ideas they sent.
 - **Decides:** how someone's details are erased when they ask (GDPR's
   right to erasure, Article 17), what is kept and why, where a person's
   details live and what erasing does to each place, and how a restore

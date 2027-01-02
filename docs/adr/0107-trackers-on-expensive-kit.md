@@ -1,6 +1,6 @@
 # ADR 0107: Trackers on expensive kit
 
-- **Status:** accepted
+- **Status:** accepted; its way in asks for the key first and counts wrong ones, by [ADR 0388](0388-every-way-in-says-who-it-is-for.md)
 - **Date:** 1 November 2026
 - **Asked for by:** Colly ("What are the options for trackers also to put on
   expensive equipment?", then "Something that we could integrate into the
