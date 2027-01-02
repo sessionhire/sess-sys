@@ -2,6 +2,7 @@ import { whenEnded } from './auth.ts'
 import { forgetPlans } from './planShelf.ts'
 import { client } from './sync.ts'
 import { tabRole } from './tabs.ts'
+import { forgetTyped } from './typed.ts'
 
 /**
  * A sign-in ended on purpose takes this device's copy with it (ADR 0350): the server says so the next time the device
@@ -17,6 +18,7 @@ whenEnded(async () => {
   const [{ forgetCountDraft }, { forgetRecent }] = await Promise.all([import('./stock/Counts.tsx'), import('./recent.ts')])
   forgetCountDraft()
   forgetRecent()
+  forgetTyped()
   await forgetPlans().catch(() => undefined)
   await client.forgetCopy()
 })

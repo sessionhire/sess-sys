@@ -10,6 +10,7 @@ import { TrophiesCard } from './Trophies.tsx'
 import { forgetRecent } from './recent.ts'
 import { useAccess } from './role.ts'
 import { forgetCountDraft } from './stock/Counts.tsx'
+import { forgetTyped } from './typed.ts'
 import { client, storage } from './sync.ts'
 import { tabRole } from './tabs.ts'
 import { setTheme, useTheme, type Theme } from './theme.ts'
@@ -46,6 +47,7 @@ export function YouScreen() {
     // A shared or handed-back phone shouldn't keep the company's data.
     forgetCountDraft()
     forgetRecent()
+    forgetTyped()
     await storage.wipe()
     location.replace('/')
   }

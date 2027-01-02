@@ -41,7 +41,8 @@ import { CombineWith } from './Combine.tsx'
 import { asBooking, BookingRow, stoppedBookings } from './BookingRow.tsx'
 import { useMe } from './Leave.tsx'
 import { linkFor, SendButtons } from './Messages.tsx'
-import { PersonForm } from './People.tsx'
+import { PersonForm, personForm } from './People.tsx'
+import { hasKept } from '../typed.ts'
 import { Documents } from './Documents.tsx'
 import { useFeedAddress } from './feed.ts'
 import { OwnCalendarCard } from './OwnCalendar.tsx'
@@ -245,10 +246,11 @@ function Who({ person, view }: { person: PersonView; view: View }) {
   // Their main email is how they're written to; for someone with a role, only who changes settings changes it, as with the email itself.
   // And a freelancer's by whoever is sent their link (ADR 0356).
   const mayMakeMain = mayEdit && (!holdsARole(person) || access.can(signInAbility(person.role))) && !(person.kind === 'freelancer' && person.linkHidden)
-  const [editing, setEditing] = useState(false)
+  // Open again when it was left with something typed and not saved (ADR 0380): as it was, without taking the focus.
+  const [editing, setEditing] = useState<boolean | 'left'>(() => (hasKept(personForm(person.id)) ? 'left' : false))
   // Saved or left, the focus goes back to Change details, which the form stood in for.
   const change = useRef<HTMLButtonElement>(null)
-  const wasEditing = useRef(false)
+  const wasEditing = useRef<boolean | 'left'>(false)
   useEffect(() => {
     if (wasEditing.current && !editing) change.current?.focus()
     wasEditing.current = editing
@@ -274,7 +276,7 @@ function Who({ person, view }: { person: PersonView; view: View }) {
         <PersonForm
           initial={person}
           submitLabel="Save"
-          focusFirst
+          focusFirst={editing === true}
           onSubmit={(fields, seen) => client.mutate('person.upsert', { id: person.id, ...fields }, seen)}
           onDone={() => setEditing(false)}
         />

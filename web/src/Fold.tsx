@@ -22,6 +22,7 @@ export function Fold({
   opened,
   shut,
   from,
+  left,
 }: {
   label: string
   children: ReactNode
@@ -38,14 +39,20 @@ export function Fold({
    * title's is pressed. Only presses from now on: one made on an earlier visit doesn't open it as the page comes back.
    */
   from?: string
+  /**
+   * Its form was left with something typed and not saved (typed.ts, ADR 0380): it is open as the page is drawn, without
+   * taking the focus, which on a phone would bring the keyboard up over a page just arrived at.
+   */
+  left?: boolean
 }) {
   const asked = useAddAsked(from)
   // Pressed on another view on the way here: open, as if pressed here (pageAdd.ts). Taken once it has opened, as the list can be
   // drawn more than once as it arrives.
   const [askedBefore] = useState(() => asked - (isPending(from) ? 1 : 0))
-  const [open, setOpen] = useState(!!opened)
+  const [open, setOpen] = useState(!!opened || !!left)
   // Opened at least once: from then on the form is kept, open or not.
-  const [kept, setKept] = useState(!!opened)
+  const [kept, setKept] = useState(!!opened || !!left)
+  const quiet = useRef(!!left && !opened)
   useEffect(() => {
     if (!opened) return
     setKept(true)
@@ -70,7 +77,8 @@ export function Fold({
     first()
   }, [asked, askedBefore, from])
   useEffect(() => {
-    if (open) first()
+    if (open && quiet.current) quiet.current = false
+    else if (open) first()
     // Close goes as the form does, so on a keyboard the focus goes back to the button rather than being lost.
     else if (closed.current) (from ? addButton(from) : opener.current)?.focus()
   }, [open, from])

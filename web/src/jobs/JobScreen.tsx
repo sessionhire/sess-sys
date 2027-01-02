@@ -73,6 +73,8 @@ import { CallCard, peopleOn, promptFor, SharePanelFor, type Made, type Share } f
 import { TellHere } from '../crew/Messages.tsx'
 import { Empty } from '../Empty.tsx'
 import { Fold } from '../Fold.tsx'
+import { LeftTyped } from '../LeftTyped.tsx'
+import { hasKept } from '../typed.ts'
 import { Pending } from '../StatusPill.tsx'
 import { DepartmentField } from '../crew/Department.tsx'
 import { useReach } from '../crew/reach.tsx'
@@ -704,7 +706,8 @@ function JobLines({ job, view }: { job: JobView; view: View }) {
  * details, under its name.
  */
 function Summary({ job, view, onTell }: { job: JobView; view: View; onTell: (share: Share | undefined) => void }) {
-  const [editing, setEditing] = useState(false)
+  // Open again when it was left with something typed and not saved (ADR 0380).
+  const [editing, setEditing] = useState(() => hasKept(detailsForm(job.id)))
   // Stopping the job opens in the buttons' place, as a card of its own (CancelJob.tsx); a job stopped meanwhile, from here or
   // another device, has nothing left to stop.
   const [stopping, setStopping] = useState(false)
@@ -763,10 +766,13 @@ function Summary({ job, view, onTell }: { job: JobView; view: View; onTell: (sha
   )
 }
 
+/** The name a job's Details form keeps its unsaved typing under (typed.ts). */
+const detailsForm = (id: string) => `job:${id}`
+
 /** Only what was changed is sent, so someone else's change to another detail stands (ADR 0007), and one to the same detail is said first (ADR 0304). */
 function EditJob({ job, view, onDone, onTell }: { job: JobView; view: View; onDone: () => void; onTell: (share: Share | undefined) => void }) {
   const { clients, venues } = view.jobs
-  const { f, setF, overtaken, seen } = useBoxes(
+  const { f, setF, overtaken, seen, back, reset } = useBoxes(
     'project.update',
     {
       name: job.name,
@@ -779,7 +785,9 @@ function EditJob({ job, view, onDone, onTell }: { job: JobView; view: View; onDo
       // A dry hire's delivery or collection, its times and where it goes (ADR 0183).
       hire: hireDraftOf(job.hire),
     },
-    { as: { client: 'clientId', venue: 'venueId' }, says: { status: (s) => STATUS_LABELS[s], kind: (k) => KIND_LABELS[k] } }
+    { as: { client: 'clientId', venue: 'venueId' }, says: { status: (s) => STATUS_LABELS[s], kind: (k) => KIND_LABELS[k] } },
+    // What's typed is kept on the device until it's saved or cancelled (ADR 0380).
+    detailsForm(job.id)
   )
   // Stopping a job with crew out, or confirming one its crew hold the day for, waits here until the office says so, with the
   // fields held still.
@@ -816,6 +824,7 @@ function EditJob({ job, view, onDone, onTell }: { job: JobView; view: View; onDo
       if (Object.keys(changes).length > 1) await client.mutate('project.update', changes, seen)
     }).then((ok) => {
       if (!ok) return
+      reset()
       onDone()
       if (stopping) onTell(promptFor('job-stopped', people))
       else if (confirming) onTell(promptFor('job-confirmed', holding))
@@ -832,6 +841,7 @@ function EditJob({ job, view, onDone, onTell }: { job: JobView; view: View; onDo
   }
   return (
     <form className="grid-form" onSubmit={save}>
+      <LeftTyped back={back} onStartAgain={reset} />
       <label className="wide">
         Job <input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} required disabled={asking} />
       </label>
@@ -902,7 +912,14 @@ function EditJob({ job, view, onDone, onTell }: { job: JobView; view: View; onDo
           <button type="submit">
             Save job
           </button>
-          <button type="button" className="link quiet" onClick={onDone}>
+          <button
+            type="button"
+            className="link quiet"
+            onClick={() => {
+              reset()
+              onDone()
+            }}
+          >
             Cancel
           </button>
         </div>

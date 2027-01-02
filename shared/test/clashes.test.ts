@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { boxesOf, clashesIn, clashLine, nowTold, sameValue, touch, typedInto, type Touches } from '../src/index.ts'
+import { boxesOf, clashesIn, clashLine, nowTold, sameValue, stillTyped, touch, typedInto, type Touches } from '../src/index.ts'
 
 const was = { name: 'Vicar Street', address: '58 Thomas St', notes: 'Load in from the lane' }
 type Venue = typeof was
@@ -57,6 +57,27 @@ describe('a form, while somebody else changes the record under it', () => {
     expect(touch(record, {}, { skills: ['Audio'], hire: { how: 'delivery', on: null } })).toEqual({})
     const touches = touch(record, {}, { ...record, skills: ['Audio', 'Rigging'] })
     expect(clashesIn(touches, { ...record, skills: ['Audio', 'Lighting'] })).toEqual(['skills'])
+  })
+})
+
+describe('typing kept from before, as the form opens on it again', () => {
+  it('keeps the boxes that still differ, with what the record said as the typing began', () => {
+    // Proves (audit of 1 January 2027, finding 24): typing kept on the device and read back (as text, so through JSON)
+    // opens in the form it was typed in, and a box somebody else changed meanwhile is still said first.
+    const left = JSON.parse(JSON.stringify(typing(was, { name: 'Vicar St', notes: 'Use the lane' }))) as Touches<Venue>
+    const now = { ...was, notes: 'Load in from Vicar Street' }
+    const touches = stillTyped(now, left)
+    expect(boxesOf(now, touches)).toEqual({ name: 'Vicar St', address: '58 Thomas St', notes: 'Use the lane' })
+    expect(clashesIn(touches, now)).toEqual(['notes'])
+  })
+
+  it('lets a box follow the record again once the record says the same, and drops one the form no longer has', () => {
+    const left = { ...typing(was, { name: 'Vicar St', notes: 'Use the lane' }), capacity: { typed: '1,500', was: '' } } as Touches<Venue>
+    const saved = { ...was, name: 'Vicar St' }
+    expect(Object.keys(stillTyped(saved, left))).toEqual(['notes'])
+    expect(stillTyped({ ...saved, notes: 'Use the lane' }, left)).toEqual({})
+    // Anything on the device that isn't typing is nothing typed.
+    expect(stillTyped(was, { name: 'Vicar St' } as unknown as Touches<Venue>)).toEqual({})
   })
 })
 

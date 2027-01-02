@@ -3,8 +3,10 @@ import { dayLabel, gmailThreadUrl, likelyAddress, newId, QUOTE_EMAIL_LIMITS, QUO
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { when } from '../format.ts'
 import { Icon } from '../Icon.tsx'
+import { LeftTyped } from '../LeftTyped.tsx'
 import { ask, NoAnswer, post, serverUrl } from '../server.ts'
 import { client, syncSoon } from '../sync.ts'
+import { useTyped } from '../typed.ts'
 import { useLate } from '../useLate.ts'
 import { setSendingWords } from './quoteSend.ts'
 import { getJson, useAsked } from './rms.ts'
@@ -49,6 +51,9 @@ export function SendQuote({ q, onSent, onCancel, after }: { q: QuoteView; onSent
   )
 }
 
+/** The name a quote's email keeps its unsaved typing under (typed.ts). */
+export const quoteEmailForm = (quoteId: string) => `quote-email:${quoteId}`
+
 type Field = 'to' | 'subject'
 
 /** Where Send is (ADR 0171): open, saving this device's changes, with Gmail, or asking whether a press with no answer went. */
@@ -65,9 +70,21 @@ const CHECKS = 20
 const pause = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
 function Compose({ q, start, after, onSent, onCancel, onAgain }: { q: QuoteView; start: QuoteEmailPrefill; after?: QuoteEmail; onSent: (email: QuoteEmail) => void; onCancel: () => void; onAgain: () => void }) {
-  const [to, setTo] = useState(start.to.join(', '))
-  const [subject, setSubject] = useState(start.subject)
-  const [message, setMessage] = useState(start.message)
+  // Who it goes to, its subject and its words are kept on the device as they're typed, until it's sent or cancelled (ADR
+  // 0380): Back or the page loading again opens the box as it was left.
+  const fresh = () => ({ to: start.to.join(', '), subject: start.subject, message: start.message })
+  const {
+    typed: { to, subject, message },
+    setTyped,
+    back,
+    letGo,
+  } = useTyped(quoteEmailForm(q.id), fresh, (t) => {
+    const was = fresh()
+    return t.to === was.to && t.subject === was.subject && t.message === was.message
+  })
+  const setTo = (to: string) => setTyped((t) => ({ ...t, to }))
+  const setSubject = (subject: string) => setTyped((t) => ({ ...t, subject }))
+  const setMessage = (message: string) => setTyped((t) => ({ ...t, message }))
   // A copy to whoever sends it, on unless they take it off (ADR 0171): the proof in their own inbox, at no cost.
   const [copy, setCopy] = useState(true)
   // The staff the office copies in on every quote (Colly, 14 December 2026), each ticked as it opens, like the copy to you.
@@ -126,14 +143,14 @@ function Compose({ q, start, after, onSent, onCancel, onAgain }: { q: QuoteView;
     }
   }
 
-  // Nothing typed here outlives the box, so the browser's own Back or a reload takes it away; that's said once something has changed.
-  const changed = to !== start.to.join(', ') || subject !== start.subject || message !== start.message
+  // What's typed here is kept (ADR 0380), so leaving the page loses none of it; a Send on its way is another matter, and the
+  // browser asks before a reload or a closed tab cuts that short.
   useEffect(() => {
-    if (!changed && !busy) return
+    if (!busy) return
     const warn = (e: BeforeUnloadEvent) => e.preventDefault()
     addEventListener('beforeunload', warn)
     return () => removeEventListener('beforeunload', warn)
-  }, [changed, busy])
+  }, [busy])
   // The client's own addresses are asked about as the box opens, so a dead one is said before anyone presses Send.
   useEffect(() => {
     void check(start.to)
@@ -149,6 +166,7 @@ function Compose({ q, start, after, onSent, onCancel, onAgain }: { q: QuoteView;
       title: `${email.number ? `Quote ${email.number}` : 'The quote'} sent to ${email.to.length === 1 ? email.to[0] : `${email.to.length} people`}`,
       body: `${email.inSentAt ? 'In the Sent folder of ' : 'From '}${email.from}${email.copyTo ? `, with a copy to you` : ''}.`,
     }))
+    letGo()
     onSent(email)
   }
 
@@ -238,6 +256,7 @@ function Compose({ q, start, after, onSent, onCancel, onAgain }: { q: QuoteView;
         </a>
         {draft ? `. Sending marks it sent, as quote ${start.number}, and it then stays as it is.` : '.'}
       </p>
+      <LeftTyped back={back} onStartAgain={() => letGo()} />
       {after?.bounced && (
         <p className="warn-line">
           The last one bounced for {after.bounced.to.join(', ')}: {after.bounced.why}. Put the address right below, then send it again.
@@ -316,11 +335,26 @@ function Compose({ q, start, after, onSent, onCancel, onAgain }: { q: QuoteView;
             </>
           )}
         </button>
-        <button type="button" className="link quiet" onClick={onCancel} disabled={busy}>
+        <button
+          type="button"
+          className="link quiet"
+          onClick={() => {
+            letGo()
+            onCancel()
+          }}
+          disabled={busy}
+        >
           Cancel
         </button>
         {error && !busy && (
-          <button type="button" className="link quiet" onClick={onAgain}>
+          <button
+            type="button"
+            className="link quiet"
+            onClick={() => {
+              letGo()
+              onAgain()
+            }}
+          >
             Start the email again
           </button>
         )}

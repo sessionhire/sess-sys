@@ -44,6 +44,7 @@ import {
 import { Fragment, useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { Refusal, useAct } from '../act.tsx'
 import { useBoxes } from '../boxes.ts'
+import { LeftTyped } from '../LeftTyped.tsx'
 import { Pending } from '../StatusPill.tsx'
 import { useAccess, useSeesRates } from '../role.ts'
 import { client } from '../sync.ts'
@@ -199,6 +200,9 @@ const PERSON_WORDS = {
   says: { kind: (k: string) => k, level: () => undefined },
 }
 
+/** The name a person's form keeps its unsaved typing under (typed.ts): theirs, or the one for somebody new. */
+export const personForm = (id?: string) => `person:${id ?? 'new'}`
+
 export function PersonForm({
   initial,
   submitLabel,
@@ -283,7 +287,8 @@ export function PersonForm({
     emergencyPhone: p.emergencyContact?.phone ?? '',
     dietary: p.dietary ?? '',
   })
-  const { f, setF, overtaken, seen } = useBoxes('person.upsert', initial ? from(initial) : blank, PERSON_WORDS)
+  // What's typed is kept on the device until it's saved or cancelled (ADR 0380).
+  const { f, setF, overtaken, seen, back, reset } = useBoxes('person.upsert', initial ? from(initial) : blank, PERSON_WORDS, personForm(initial?.id))
   // The profile (ADR 0025) folds away on a phone, open when any of it is set; once open or shut by hand it stays so.
   // Where they live, who to ring and what they can't eat (ADR 0228): read as their email is, so a device not sent them
   // neither shows nor sends them, and the server keeps what it has.
@@ -350,12 +355,13 @@ export function PersonForm({
       }, seen)
     ).then((taken) => {
       if (!taken) return
+      reset()
       if (initial) onDone?.()
-      else setF(blank)
     })
   }
   return (
     <form className="grid-form" ref={form} onSubmit={submit} aria-label={initial ? `Edit ${initial.name}` : 'Add person'}>
+      <LeftTyped back={back} onStartAgain={reset} />
       <div className="pair">
         <label>
           First name <input value={f.firstName} onChange={set('firstName')} autoComplete="off" spellCheck={false} maxLength={100} required />
@@ -568,7 +574,14 @@ export function PersonForm({
         {submitLabel}
       </button>
       {initial && (
-        <button type="button" className="link quiet" onClick={onDone}>
+        <button
+          type="button"
+          className="link quiet"
+          onClick={() => {
+            reset()
+            onDone?.()
+          }}
+        >
           Cancel
         </button>
       )}

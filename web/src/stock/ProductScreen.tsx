@@ -38,6 +38,8 @@ import {
 import { useRef, useState, type FormEvent } from 'react'
 import { Confirm, Refusal, useAct } from '../act.tsx'
 import { useBoxes } from '../boxes.ts'
+import { LeftTyped } from '../LeftTyped.tsx'
+import { hasKept } from '../typed.ts'
 import { Empty } from '../Empty.tsx'
 import { JobStatusPill, Page } from '../jobs/common.tsx'
 import { forLabel, kitState } from '../jobs/Kit.tsx'
@@ -196,7 +198,8 @@ export function ProductScreen({ view, id, part: asked, bare, inSheet }: { view: 
 }
 
 function Summary({ m, w, view }: { m: ModelView; w: WarehouseView; view: View }) {
-  const [editing, setEditing] = useState(false)
+  // Open again when it was left with something typed and not saved (ADR 0380).
+  const [editing, setEditing] = useState(() => hasKept(productForm(m.id)))
   const [removing, setRemoving] = useState(false)
   const [mistaking, setMistaking] = useState(false)
   const [combining, setCombining] = useState(false)
@@ -548,10 +551,13 @@ const PRODUCT_BOXES = {
   hire: 'hireDayCents',
 }
 
-function EditProduct({ m, w, view, onDone }: { m: ModelView; w: WarehouseView; view: View; onDone: () => void }) {
+/** The name a product's form keeps its unsaved typing under (typed.ts). */
+const productForm = (id: string) => `product:${id}`
+
+function EditProduct({ m, w, view, onDone: leave }: { m: ModelView; w: WarehouseView; view: View; onDone: () => void }) {
   const money = useAccess().can('money')
   const office = view.money.quoting.marginTargetPct ?? null
-  const { f, setF, overtaken, seen } = useBoxes('model.update', {
+  const { f, setF, overtaken, seen, back, reset } = useBoxes('model.update', {
     name: m.name,
     aliases: m.aliases.join(', '),
     department: m.department,
@@ -569,7 +575,13 @@ function EditProduct({ m, w, view, onDone }: { m: ModelView; w: WarehouseView; v
     margin: pctText(m.marginPct),
     ...sizeTypedOf(m),
     ...whoseTypedOf(m),
-  }, { as: PRODUCT_BOXES, says: { department: (d) => DEPARTMENT_LABELS[d] } })
+    // What's typed is kept on the device until it's saved or cancelled (ADR 0380).
+  }, { as: PRODUCT_BOXES, says: { department: (d) => DEPARTMENT_LABELS[d] } }, productForm(m.id))
+  // Saved, or cancelled: nothing of it is kept.
+  const onDone = () => {
+    reset()
+    leave()
+  }
   const [openedWith] = useState(f.length)
   const cable = !(f.isRack && f.isCase) && asksLength(f.name, f.category, openedWith)
   const { run, error, refuse } = useAct()
@@ -643,6 +655,7 @@ function EditProduct({ m, w, view, onDone }: { m: ModelView; w: WarehouseView; v
   const categories = [...new Set([...w.categories, ...CATEGORY_IDEAS])]
   return (
     <form className="grid-form" onSubmit={save}>
+      <LeftTyped back={back} onStartAgain={reset} />
       <label className="wide">
         Name <input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} required />
       </label>

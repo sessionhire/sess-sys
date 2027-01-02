@@ -123,14 +123,16 @@ const draftOf = new Map<string, string>()
 
 /**
  * The side a job's quote is on, on a phone: the bar's and the page's (ADR 0262). It starts on Edit, where the quote is changed,
- * and stays as it's left for the visit; a Send brings Client out.
+ * and stays as it's left for the visit; a Send brings Client out. A draft whose email to the client was left part written
+ * (`startOn`, ADR 0380) opens on Client, where that email is.
  */
-export function useQuoteMode(jobId: string, draftId?: string): [QuoteMode, (mode: QuoteMode) => void] {
+export function useQuoteMode(jobId: string, draftId?: string, startOn?: QuoteMode): [QuoteMode, (mode: QuoteMode) => void] {
   // Another draft of the job's, its next version say, opens on Edit as any quote does. Said by the draft's page as it's drawn,
   // before the side is read, so the page and the bar never draw the last draft's side.
   if (draftId !== undefined && draftOf.get(jobId) !== draftId) {
     draftOf.set(jobId, draftId)
-    modes.delete(jobId)
+    if (startOn && startOn !== 'edit') modes.set(jobId, startOn)
+    else modes.delete(jobId)
   }
   const mode = useSyncExternalStore(
     (f) => (heard.add(f), () => void heard.delete(f)),

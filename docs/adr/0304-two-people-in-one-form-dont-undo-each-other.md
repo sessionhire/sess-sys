@@ -1,6 +1,6 @@
 # ADR 0304: Two people in one form don't undo each other
 
-- **Status:** accepted; a save of an older copy doesn't bring back a record someone else removed since, by [ADR 0366](0366-something-removed-is-not-brought-back-by-an-older-copy.md)
+- **Status:** accepted; a save of an older copy doesn't bring back a record someone else removed since, by [ADR 0366](0366-something-removed-is-not-brought-back-by-an-older-copy.md); a form with a name of its own keeps its typed boxes on the device until it is saved, by [ADR 0380](0380-a-form-keeps-what-is-typed-until-it-is-saved.md)
 - **Date:** 23 December 2026
 - **Asked for by:** Colly, 23 December 2026, choosing the first eight findings of the audit of 22 December 2026 to build.
   This is findings 1 and 2.

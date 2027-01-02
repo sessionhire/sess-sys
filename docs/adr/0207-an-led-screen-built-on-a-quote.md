@@ -1,6 +1,6 @@
 # ADR 0207: An LED screen built on a quote
 
-- **Status:** accepted
+- **Status:** accepted; a new screen's answers are kept on the device past the quote being left, by [ADR 0380](0380-a-form-keeps-what-is-typed-until-it-is-saved.md)
 - **Date:** 27 November 2026
 - **Asked for by:** Colly, 27 November 2026: "Can we make a LED Screen builder function within the quote form? Using the
   learnings from the pixel map project and the tipping point project. After selecting to add an LED screen a popover
