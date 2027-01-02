@@ -4,7 +4,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import type { Db, Queryable } from '../db.ts'
 import { describeDevice } from '../devices.ts'
 import { SIGNED_OUT_EVERYWHERE_ACTION } from '../history-words.ts'
-import { clearCookie, fromAnotherSite, OWN_PAGE_TOKEN, publicOrigin, readCookie, setCookie, SIGN_IN_LIMIT } from '../http.ts'
+import { clearCookie, clientAddress, fromAnotherSite, Knocks, OWN_PAGE_TOKEN, publicOrigin, readCookie, setCookie, SIGN_IN_LIMIT } from '../http.ts'
 import { serverChange } from '../kernel.ts'
 import { signsInCrew } from '../office/store.ts'
 import { CODE_TRIES, CODES_A_DAY, sendFromMailbox, type LinkMail } from './link-check.ts'
@@ -37,6 +37,11 @@ export const WRONG_A_DAY = 10
  * which this never touches, go on opening.
  */
 export const WRONG_A_DAY_ALL = 100
+/**
+ * And from one internet address, well under everyone's, so no one address's wrong codes add up to the pause for all
+ * (ADR 0388). A venue's Wi-Fi is one address for a whole crew, and a crew's slips in a day are a handful.
+ */
+export const WRONG_A_DAY_FROM = 20
 /** What sign-in's codes are counted under in link_code_events, where a link's are counted under its hash. */
 const EVENTS = 'sign-in'
 
@@ -49,6 +54,12 @@ declare module 'fastify' {
     /** The freelancer whose own page this is, when the browser has shown it's theirs: signed in with a code, or a phone that has opened their link before (ADR 0324). */
     pageOwner: string | null
   }
+}
+
+/** How many wrong codes were typed at sign-in in the last day, everyone's together: at WRONG_A_DAY_ALL it has paused itself. */
+export async function wrongSignInCodes(q: Queryable): Promise<number> {
+  const { rows } = await q.query<{ n: number }>(`SELECT count(*)::int AS n FROM link_code_events WHERE link_hash = $1 AND kind = 'wrong' AND at > now() - interval '24 hours'`, [EVENTS])
+  return rows[0]!.n
 }
 
 /** The email that was typed, in small letters, or nothing if it isn't one. A mobile isn't, until codes can go to one. */
@@ -122,6 +133,9 @@ export function registerCrewSignIn(app: FastifyInstance, db: Db, { mailbox }: { 
     if (now === 'in') return reply.header('cache-control', 'no-store').redirect(`/f/${OWN_PAGE_TOKEN}`, 303)
     return signInPage(reply, !now ? 'off' : req.query.out ? 'signed-out' : 'ask')
   })
+
+  /** Wrong codes by the address they came from, in memory as the keyed doors' are: a restart forgets it. */
+  const wrongFrom = new Knocks(WRONG_A_DAY_FROM, 86_400_000)
 
   /** How many wrong codes there have been in a day: this person's, and everyone's. */
   async function wrongToday(personId?: string): Promise<{ theirs: number; all: number }> {
@@ -201,36 +215,48 @@ export function registerCrewSignIn(app: FastifyInstance, db: Db, { mailbox }: { 
     if (!email) return signInPage(reply, 'ask')
     const wrong = () => signInPage(reply, 'wrong', { who: typed, code: 422 })
     if ((await wrongToday()).all >= WRONG_A_DAY_ALL) return signInPage(reply, 'paused', { code: 503 })
-    const person = await whose(db.reads, email)
-    if (!person || code.length !== 6 || (await wrongToday(person.id)).theirs >= WRONG_A_DAY) return wrong()
-    // The try is counted before it's looked at, so guesses sent all at once are counted one by one.
-    const { rows } = await db.query<{ code_hash: string }>(
-      `UPDATE crew_sign_in_codes SET tries = tries + 1 WHERE person_id = $1 AND tries < $2 AND expires_at > now() RETURNING code_hash`,
-      [person.id, CODE_TRIES]
-    )
-    if (!rows.length) return wrong()
-    const hash = sha(`${person.id}:${code}`)
-    // Taken as it's used, so it signs one browser in.
-    const { rows: used } = await db.query<{ email: string }>(`DELETE FROM crew_sign_in_codes WHERE person_id = $1 AND code_hash = $2 RETURNING email`, [person.id, hash])
-    if (!used.length) {
-      await note(person.id, 'wrong')
-      const { theirs, all } = await wrongToday(person.id)
-      if (theirs === WRONG_A_DAY) app.log.warn({ person: person.id }, "A freelancer's sign-in is locked for a day after too many wrong codes")
-      if (all === WRONG_A_DAY_ALL) app.log.warn("Freelancers' sign-in is paused for a day after too many wrong codes")
-      return wrong()
+    // One address's wrong codes stop that address first (ADR 0388). Counted here, before anything is looked at, and given
+    // back unless the code turns out wrong, so codes sent together from one address are counted one by one.
+    const from = clientAddress(req)
+    const wait = wrongFrom.wait(from)
+    if (wait) return signInPage(reply.header('retry-after', wait), 'stopped-here', { code: 429 })
+    wrongFrom.add(from)
+    let noted = false
+    try {
+      const person = await whose(db.reads, email)
+      if (!person || code.length !== 6 || (await wrongToday(person.id)).theirs >= WRONG_A_DAY) return wrong()
+      // The try is counted before it's looked at, so guesses sent all at once are counted one by one.
+      const { rows } = await db.query<{ code_hash: string }>(
+        `UPDATE crew_sign_in_codes SET tries = tries + 1 WHERE person_id = $1 AND tries < $2 AND expires_at > now() RETURNING code_hash`,
+        [person.id, CODE_TRIES]
+      )
+      if (!rows.length) return wrong()
+      const hash = sha(`${person.id}:${code}`)
+      // Taken as it's used, so it signs one browser in.
+      const { rows: used } = await db.query<{ email: string }>(`DELETE FROM crew_sign_in_codes WHERE person_id = $1 AND code_hash = $2 RETURNING email`, [person.id, hash])
+      if (!used.length) {
+        await note(person.id, 'wrong')
+        noted = true
+        const { theirs, all } = await wrongToday(person.id)
+        if (theirs === WRONG_A_DAY) app.log.warn({ person: person.id }, "A freelancer's sign-in is locked for a day after too many wrong codes")
+        if (all === WRONG_A_DAY_ALL) app.log.warn("Freelancers' sign-in is paused for a day after too many wrong codes")
+        return wrong()
+      }
+      const secret = randomBytes(32).toString('base64url')
+      await db.query('DELETE FROM crew_sessions WHERE expires_at < now()')
+      await db.query('DELETE FROM push_devices WHERE crew_session IS NOT NULL AND crew_session NOT IN (SELECT id FROM crew_sessions)')
+      await db.query(`INSERT INTO crew_sessions (id, person_id, email, device, expires_at) VALUES ($1, $2, $3, $4, now() + make_interval(days => $5::int))`, [
+        sha(secret),
+        person.id,
+        used[0]!.email,
+        (describeDevice(req.headers['user-agent']) ?? '').slice(0, 200),
+        SIGN_IN_DAYS,
+      ])
+      setCookie(req, reply, COOKIE, secret, { maxAge: SIGN_IN_DAYS * 86_400 })
+      return reply.header('cache-control', 'no-store').redirect(`/f/${OWN_PAGE_TOKEN}`, 303)
+    } finally {
+      if (!noted) wrongFrom.back(from)
     }
-    const secret = randomBytes(32).toString('base64url')
-    await db.query('DELETE FROM crew_sessions WHERE expires_at < now()')
-    await db.query('DELETE FROM push_devices WHERE crew_session IS NOT NULL AND crew_session NOT IN (SELECT id FROM crew_sessions)')
-    await db.query(`INSERT INTO crew_sessions (id, person_id, email, device, expires_at) VALUES ($1, $2, $3, $4, now() + make_interval(days => $5::int))`, [
-      sha(secret),
-      person.id,
-      used[0]!.email,
-      (describeDevice(req.headers['user-agent']) ?? '').slice(0, 200),
-      SIGN_IN_DAYS,
-    ])
-    setCookie(req, reply, COOKIE, secret, { maxAge: SIGN_IN_DAYS * 86_400 })
-    return reply.header('cache-control', 'no-store').redirect(`/f/${OWN_PAGE_TOKEN}`, 303)
   })
 
   app.post('/signin/out', async (req, reply) => {

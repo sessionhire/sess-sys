@@ -1,6 +1,7 @@
 import { answersHeading, BILLED_FROM, jobFilters, jobSorts, listed, quotesToFollow, standing, STOPPED, waitingHeading, type StandingKey } from '@sh/shared'
 import { describe, expect, it } from 'vitest'
 import { call, checks, company, day, m, ok, person, phone, today } from './company.ts'
+import { sendJoin } from './people.ts'
 
 /**
  * How things stand (ADR 0033; Move 3 of the sweep of 6 November 2026): every
@@ -83,12 +84,7 @@ async function everythingWaiting() {
     // The Apply page turned on, and someone has applied.
     m('applications.use', { on: true })
   )
-  const applied = await app.inject({
-    method: 'POST',
-    url: '/join',
-    headers: { 'content-type': 'application/x-www-form-urlencoded' },
-    payload: new URLSearchParams({ t: String(Date.now() - 60_000), firstName: 'Fionn', lastName: 'Walsh', email: 'fionn@example.com', phone: '087 123 4567', skills: 'LX', agree: 'yes' }).toString(),
-  })
+  const applied = await sendJoin(app, { firstName: 'Fionn', lastName: 'Walsh', email: 'fionn@example.com', phone: '087 123 4567', skills: 'LX', agree: 'yes' })
   expect(applied.statusCode, applied.body.slice(0, 400)).toBe(303)
   const { client } = await phone(app)
   return client.view()

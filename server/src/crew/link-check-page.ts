@@ -12,6 +12,14 @@ export const pageHead = (title: string, heading: string, small?: string) => `<!d
 <body><main><header class="top"><span class="mark">${LOGO_SVG}</span><div><b>Session Hire</b><h1>${heading}</h1>${small ? `<small>${small}</small>` : ''}</div></header>`
 export const pageFoot = `</main><script>${TEXT_SIZE_SCRIPT}</script></body></html>`
 
+/**
+ * What a page opened from a link answers one send too many with (ADR 0388): a page, as everything else there is, saying
+ * how long the wait really is and giving the way back, where the app itself would say the same words in a toast.
+ */
+export const renderTooMany = (words: string, back: string) => `${pageHead('Error: Too many tries', 'Too many tries')}
+<p class="flash bad" role="alert">${h(words)}</p>
+<p><a class="sheet-link" href="${h(back)}">Back to the page ›</a></p>${pageFoot}`
+
 /** Where the check stands on this phone. */
 export type PhoneCheck =
   /** Nothing asked yet. */

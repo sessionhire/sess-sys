@@ -155,6 +155,12 @@ export type ApplyField = keyof ApplyForm
 
 
 /** The page's form read: the application it makes, or what's wrong with each field, in the page's own order. */
+/**
+ * A name is a name: nothing that reads as a web or an email address. It opens the email the office may send them
+ * ("Hi Aoife,"), to an address the form gave, so it says nothing but who they are (ADR 0388).
+ */
+const NOT_A_NAME = /:\/\/|www\.|[/@:\\]|\.[a-z]{2,}/i
+
 export function readApplyForm(
   f: ApplyForm
 ): { ok: true; application: Omit<Application, 'id' | 'appliedAt'>; payment: PaymentDetails } | { ok: false; errors: Partial<Record<ApplyField, string>> } {
@@ -167,7 +173,9 @@ export function readApplyForm(
   const read = phoneWithCountry(f.country, f.phone)
   const phone = read.phone ?? ''
   if (!firstName) errors.firstName = 'Put in your first name.'
+  else if (NOT_A_NAME.test(firstName)) errors.firstName = 'Put in your first name on its own, with no web or email address in it.'
   if (!lastName) errors.lastName = 'Put in your last name.'
+  else if (NOT_A_NAME.test(lastName)) errors.lastName = 'Put in your last name on its own, with no web or email address in it.'
   if (!isEmailShape(email)) errors.email = "That doesn't look like an email address. Check it and try again."
   if (!phone || read.problem !== undefined || !PHONE_SHAPE.test(phone)) errors.phone = 'Put in a mobile number we can ring, such as 087 123 4567 with Ireland picked beside it.'
   const rate = rateFrom(f.rate)

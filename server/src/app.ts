@@ -61,7 +61,8 @@ import { DueErasures } from './erasure/due.ts'
 import { ErasureList } from './erasure/list.ts'
 import { everythingJson, everythingZip, exportRowCount, readEverything, zipName } from './export.ts'
 import { BadCursor, readHistory, recordExport } from './history.ts'
-import { ANOTHER_SITE, appShellPolicy, clientAddress, fromAnotherSite, inlineScripts, pagePolicy, publicOrigin, requestForLog, TOO_MANY } from './http.ts'
+import { ANOTHER_SITE, appShellPolicy, clientAddress, fromAnotherSite, inlineScripts, pagePolicy, publicOrigin, requestForLog, tooMany } from './http.ts'
+import { renderTooMany } from './crew/link-check-page.ts'
 import { CHARACTERS, isCharacterError, isHeldUp, isLockBusy } from './kernel.ts'
 import { migrateAll } from './modules.ts'
 import { registerNoticeRoutes } from './notices.ts'
@@ -208,6 +209,8 @@ export interface AppOptions {
   printer?: Omit<PrinterOptions, 'db' | 'log'>
   /** For tests: how long the Brother relay's question is held, and steps waited for. */
   ptouchRelay?: Omit<PtouchRelayOptions, 'db'>
+  /** For tests: the clock the Apply page tells the time a form took by (ADR 0388). */
+  join?: { now?: () => number }
   /** Where errors are reported (ADR 0005), which the app on each device needs to know too. */
   errorReporting?: ErrorReporting
   /** Watches the nightly backup from outside, such as Sentry (ADR 0005). */
@@ -423,7 +426,8 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   await app.register(rateLimit, {
     global: false,
     keyGenerator: clientAddress,
-    errorResponseBuilder: (_req, context) => Object.assign(new Error(TOO_MANY), { statusCode: context.statusCode }),
+    // With how long the wait really is: a limit counted over an hour isn't over in a minute (ADR 0388).
+    errorResponseBuilder: (_req, context) => Object.assign(new Error(tooMany(Math.ceil(context.ttl / 1000))), { statusCode: context.statusCode }),
   })
 
   const sockets = new Set<WebSocket>()
@@ -542,6 +546,15 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
         reply.redirect(`/?${visit}=busy#admin/connections`, 303)
         return
       }
+      // A page someone opened from a link, or sent a form from (ADR 0388): the answer is a page too, never a line of JSON.
+      // A browser asks for a page by name; the app's own calls and the machines with a key don't.
+      const url = req.routeOptions.url ?? ''
+      if (!url.startsWith('/api/') && /\btext\/html\b/.test(String(req.headers.accept ?? ''))) {
+        const [, first = '', second = ''] = (req.url.split('?')[0] ?? '').split('/')
+        const back = (first === 'f' || first === 'q') && second ? `/${first}/${second}` : `/${first}`
+        reply.code(429).header('cache-control', 'no-store').header('x-robots-tag', 'noindex').type('text/html').send(renderTooMany(err.message, back))
+        return
+      }
       reply.code(429).send({ error: err.message })
       return
     }
@@ -599,11 +612,21 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   // The face the server's own pages are set in (crew/fonts.ts).
   registerPageFonts(app)
 
+  // Open to anyone, so it says only that the server and its database answer, and which version is live (ADR 0388).
+  // Asked of the database each time, on the reads' own connections: a deploy whose database doesn't answer fails its
+  // check, and the check answers while a long change holds the write lock.
   app.get('/api/health', { config: { public: true } }, async () => {
+    await currentSeq(db.reads)
+    // Which version is live, so a merge Railway hasn't deployed yet shows (ADR 0093).
+    return { ok: true, version: APP_VERSION, commit: commit ?? null }
+  })
+
+  // How the server is set up, for whoever looks after it: the same as Admin › Status tells in words.
+  app.get('/api/health/full', { config: { needs: 'settings' } }, async (_req, reply) => {
+    reply.header('cache-control', 'no-store')
     const backup = backups.status()
     return {
       ok: true,
-      // Which version is live, so a merge Railway hasn't deployed yet shows (ADR 0093).
       version: APP_VERSION,
       commit: commit ?? null,
       db: db.kind,
@@ -896,9 +919,9 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   registerDamageEmailRoutes(app, { db, mailbox, files: documents, onChange: () => void poke(), logo: () => readLogo(db.reads, documents) })
   registerOrderRoutes(app, { db, logo: () => readLogo(db.reads, documents) })
   // The public Apply page (ADR 0190): anyone can apply to join the crew, while the office has it on.
-  registerJoin(app, db, { onChange: () => void poke(), paymentKey })
+  registerJoin(app, db, { onChange: () => void poke(), paymentKey, now: options.join?.now })
   // How we look after people's details (ADRs 0193, 0308), for anyone, with no sign-in: the website, the app stores and the app link to it.
-  registerPrivacy(app, db, { claude: !!options.claude, rms: !!options.currentRms, trackers: !!options.trackersKey, ...(errorReporting ? { errors: errorReporting.dsn } : {}) })
+  registerPrivacy(app, db, { claude: !!options.claude, rms: !!options.currentRms, trackers: !!options.trackersKey, locked: !!options.backupKey, ...(errorReporting ? { errors: errorReporting.dsn } : {}) })
   // Links to this address open the phone app (ADR 0271): the two files a phone's maker reads to allow it.
   registerAppLinks(app)
   registerPaymentRoutes(app, db, { keys: { current: paymentKey, old: options.paymentOldKeys } })

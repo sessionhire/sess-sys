@@ -1,6 +1,6 @@
 # ADR 0105: What the Security tab found, and limits on the ways in
 
-- **Status:** accepted
+- **Status:** accepted; a door a machine is let in by counts its wrong keys, and a limit on a page opened from a link answers with a page that says the real wait, by [ADR 0388](0388-every-way-in-says-who-it-is-for.md)
 - **Date:** 1 November 2026
 - **Asked for by:** Colly ("Can you review the security tab and find any
   changes you can implement?", 1 November 2026).

@@ -6,6 +6,7 @@ import type { ClaudeConfig } from './assistant/claude.ts'
 import { DEFAULT_MODEL } from '@sh/shared'
 import { assertPublicAddress, assertSignInKept, authFromEnv, googleClientFromEnv, passcodeFromEnv, passcodeWarning } from './auth/config.ts'
 import { backupKeyFromEnv } from './backup/crypto.ts'
+import { trackersKeyWarning } from './trackers/routes.ts'
 import { restoreFrom } from './backup/service.ts'
 import { dirStore, storeFromEnv } from './backup/store.ts'
 import { dbFromEnv, faultForLog, waitForDatabase } from './db.ts'
@@ -134,6 +135,8 @@ async function main() {
   void app.offerWaits.watch()
   void app.dayCards.kick()
   app.log.info({ db: db.kind }, db.kind === 'memory' ? 'Database: in memory (nothing is kept after a restart)' : `Database: ${db.kind}`)
+  const shortKey = trackersKeyWarning(process.env.TRACKERS_KEY?.trim() || undefined)
+  if (shortKey) app.log.warn(shortKey)
   if (auth) app.log.info({ domains: auth.domains, emails: auth.emails.length }, 'Sign-in: Google, staff only')
   else if (passcode) {
     app.log.info('Sign-in: a shared passcode (DEMO_PASSCODE), for made-up data only')

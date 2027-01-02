@@ -17,8 +17,8 @@ export interface Queryable {
 }
 
 /**
- * Where the data actually lives. Reported by /api/health so a deploy can be
- * checked from outside: `memory` means everything is lost on restart.
+ * Where the data actually lives. Reported by /api/health/full so a deploy can be
+ * checked: `memory` means everything is lost on restart.
  */
 export type DbKind = 'postgres' | 'file' | 'memory'
 

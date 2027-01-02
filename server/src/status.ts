@@ -18,7 +18,8 @@ import type { ReportIssues } from './reports/issues.ts'
 import type { Mailbox } from './assistant/mailbox.ts'
 import type { Assistant } from './assistant/routes.ts'
 import type { WhatsApp } from './whatsapp/whatsapp.ts'
-import { whatsappSetting } from './office/store.ts'
+import { signsInCrew, whatsappSetting } from './office/store.ts'
+import { WRONG_A_DAY_ALL, wrongSignInCodes } from './crew/sign-in.ts'
 
 /**
  * Admin › Status (ADR 0093): everything the app relies on, looked at together, each in words with what to do when it
@@ -146,7 +147,7 @@ export class Status {
   /**
    * The checks that need a director now (status-alerts.ts): the nightly backup stopped, Google no longer letting the app
    * at the calendar or the operations mailbox, the calendar stopped while still connected, Claude at its month's limit
-   * or not reachable, a run of failed sends to phones. Only what the server knows already: nothing outside is asked, so it can be looked at
+   * or not reachable, a run of failed sends to phones, freelancers' sign-in stopped by wrong codes. Only what the server knows already: nothing outside is asked, so it can be looked at
    * every few minutes. Something never set up isn't news, so it isn't here.
    */
   async alerts(): Promise<StatusCheck[]> {
@@ -170,6 +171,9 @@ export class Status {
     // A run of failed sends to phones (ADR 0363); one that failed is a warning under Admin › Status and no more.
     const phones = await this.phones()
     if (phones.state === 'bad') out.push(phones)
+    // Freelancers' sign-in stopped for the day by wrong codes (ADR 0388): the office hears of it here, not from the phone ringing.
+    const crew = await this.crewSignIn()
+    if (crew.state === 'bad') out.push(crew)
     return out
   }
 
@@ -179,6 +183,7 @@ export class Status {
       this.updates(),
       this.database(),
       this.signIn(),
+      this.crewSignIn(),
       this.roles(),
       this.errors(),
       this.liveConnections(),
@@ -261,6 +266,22 @@ export class Status {
     }
     if (passcode) return { ...base, state: 'warn', says: 'A shared passcode, as for a demo copy, so anyone with it can get in.', todo: 'For real data, set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in Railway.' }
     return { ...base, state: 'bad', says: 'Off: anyone with the address can use the app.', todo: 'Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in Railway (docs/sign-in-setup.md).' }
+  }
+
+  /** Freelancers signing in with a code (ADR 0312): it stops itself for a day after too many wrong codes, and says so here (ADR 0388). */
+  private async crewSignIn(): Promise<StatusCheck> {
+    const base = { id: 'crew-sign-in', group: 'app' as const, name: 'Freelancers’ sign-in' }
+    const q = this.s.db.reads
+    if (!(await signsInCrew(q))) return { ...base, state: 'off', says: 'Turned off: freelancers open their page with their own link.' }
+    const wrong = await wrongSignInCodes(q)
+    if (wrong >= WRONG_A_DAY_ALL)
+      return {
+        ...base,
+        state: 'bad',
+        says: `Stopped until tomorrow: ${wrong} wrong codes were typed in a day, more than a crew’s slips, so someone may be guessing. Nobody can sign in with a code; everyone’s own link still opens their page.`,
+        todo: 'Anyone who rings can use the link on their offer emails, or send them a new one from their page under Crew. It starts again by itself a day after the wrong codes.',
+      }
+    return { ...base, state: 'ok', says: wrong ? `With a code by email. ${plural(wrong, 'wrong code', 'wrong codes')} typed in the last day.` : 'With a code by email.' }
   }
 
   private roles(): Promise<StatusCheck> {

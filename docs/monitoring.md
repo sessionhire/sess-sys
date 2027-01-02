@@ -60,14 +60,17 @@ three turn up as issues in the project.
 
 ## 6. Check it
 
-1. Wait a minute, then open
-   [shserver-production.up.railway.app/api/health](https://shserver-production.up.railway.app/api/health).
-   It should say `"errors":"sentry"`.
-   - `"errors":"off"` means the variable hasn't reached the server; check
-     it was saved and deployed.
-   - No mention of `errors` at all means an older version is still
-     running: in the **shserver** service press **Cmd+K** (Mac) or
-     **Ctrl+K** (Windows), type **Deploy Latest Commit** and choose it.
+1. Wait a minute, then open **Admin › Status** in the app. **Error
+   reports** should say that anything that goes wrong is reported to Sentry.
+   (The same is at `/api/health/full` on the app's own address, as
+   `"errors":"sentry"`, for someone signed in who can change the app's
+   settings.)
+   - "Off" means the variable hasn't reached the server; check it was
+     saved and deployed.
+   - If **Updates** on the same page says the server is behind, an older
+     version is still running: in the **shserver** service press **Cmd+K**
+     (Mac) or **Ctrl+K** (Windows), type **Deploy Latest Commit** and
+     choose it.
    - If the deploy fails, its log says what is wrong with the DSN.
 2. In Sentry, the uptime check shows its first results within a few
    minutes.
@@ -117,7 +120,10 @@ are replaced in it by `[email]` and `[secret]`.
 Admin › Status ([ADR 0093](adr/0093-system-status.md)) shows how error
 reports, backups and every other connection stand, with what to do about
 each, and whether the server runs the newest version merged into main.
-`/api/health` also gives the running `version` and `commit`.
+`/api/health`, which anyone can open, says only that the server is up and
+gives the running `version` and `commit`; `/api/health/full` says how the
+server is set up, to someone signed in who can change its settings
+([ADR 0388](adr/0388-every-way-in-says-who-it-is-for.md)).
 
 ## Good to know
 

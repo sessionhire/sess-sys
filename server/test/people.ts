@@ -32,6 +32,19 @@ export async function server(more: Partial<AppOptions> = {}) {
   return { app, db }
 }
 
+/**
+ * The Apply form sent from a page that had been open a while, the plainest way a test has of sending one: the server
+ * reads the time a form took from its own mark on the page (ADR 0388), so the form comes back once as typed, with a
+ * time of its own, and goes on the second press. Whatever comes back that isn't the form again is the answer.
+ */
+export async function sendJoin(app: FastifyInstance, fields: Record<string, string>, headers: Record<string, string> = {}) {
+  const post = (t: string) =>
+    app.inject({ method: 'POST', url: '/join', headers: { 'content-type': 'application/x-www-form-urlencoded', ...headers }, payload: new URLSearchParams({ ...fields, t }).toString() })
+  const back = await post('')
+  const t = /name="t" value="([^"]+)"/.exec(back.body)?.[1]
+  return t ? post(t) : back
+}
+
 interface SendOptions {
   /** Made this long before it was sent, as when there's no signal. */
   hoursWaiting?: number
