@@ -130,7 +130,7 @@ test('a person’s and a product’s details are kept, and open again without th
   await push(request, id, [
     [
       'person.upsert',
-      { id: `p-${id}`, name: `Orla Typed${id}`, kind: 'freelancer', email: null, phone: '087 111 2222', skills: ['Audio'], dayRateCents: 25000, notes: '' },
+      { id: `p-${id}`, name: `Orla Typed${id}`, kind: 'freelancer', email: null, phone: '087 111 2222', skills: [], dayRateCents: 25000, notes: '' },
     ],
     [
       'model.create',
