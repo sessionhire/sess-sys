@@ -6,7 +6,7 @@ waiting on someone.
 ## 2 January 2027: Every way in says who it is for, and keeps its own count
 
 On Colly's go ("You can continue working through that list"), the last batch of the audit's small findings: the
-ways in ([ADR 0388](adr/0388-every-way-in-says-who-it-is-for.md)). 1.439.17.
+ways in ([ADR 0388](adr/0388-every-way-in-says-who-it-is-for.md)). 1.439.18.
 
 - **Who is sent each kind of record** (`shared/src/read-by.ts`, `server/src/reading.ts`): `READ_BY` names every
   kind as `all`, `money` or `rule`, and the types fail when one is missing or when `asRead` has no case for a
