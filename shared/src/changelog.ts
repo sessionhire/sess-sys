@@ -28,6 +28,13 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '1.439.17',
+    date: '2027-01-02',
+    title: "The warehouse's map shows again, and Find it on the map says what it found",
+    what: "On Admin › Company › Warehouse the map was there but had no height, so “Find it on the map” found the address, moved the pin, and nothing could be seen to happen. The map now shows, as it does on a venue's page. The button also brings the map into view, names the place it found, and says so when the pin is already there. The map of where a tracked item is, on its page in Stock, had the same fault and shows again too. “Use it” no longer sits hard against the box above it.",
+    prs: [],
+  },
+  {
     version: '1.439.16',
     date: '2027-01-02',
     title: 'The top bar says what is really wrong, a refused quote is one entry that shows what changed, and a wrong clock on a phone no longer misplaces a scan',

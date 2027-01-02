@@ -1144,44 +1144,46 @@ a.blk:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .tidy > .card.intro { grid-column: 1 / -1; }
 
 /*
- * Venues on the map (ADR 0057). Leaflet's own styles load with the map, after these, so each rule here starts at .jobs
- * to win. The map is content, not chrome: in the dark theme its pictures are turned to night colours, so a bright
- * white map never lights up a dark room. Its box keeps the map's own layers (a thousand deep) under the page's bar.
+ * Venues on the map (ADR 0057). Leaflet's own styles load with the map, after these, so each rule here starts at .app
+ * to win. Not at .jobs: the warehouse (Admin) and a tracked item (Stock) have a map too, and a map these rules miss has
+ * no height, so it isn't there to see. The map is content, not chrome: in the dark theme its pictures are turned to
+ * night colours, so a bright white map never lights up a dark room. Its box keeps the map's own layers (a thousand
+ * deep) under the page's bar.
  */
-.jobs .map { isolation: isolate; height: 240px; border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--ds-surface-inset); font: inherit; }
+.app .map { isolation: isolate; height: 240px; border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--ds-surface-inset); font: inherit; }
 /* The map's code not on this phone yet, with no signal to fetch it (lazyPart.tsx): said where the map would be. */
-.jobs .map .map-missing { margin: 0; padding: var(--ds-space-4); }
-.jobs .map.tall { height: 320px; }
+.app .map .map-missing { margin: 0; padding: var(--ds-space-4); }
+.app .map.tall { height: 320px; }
 @media (min-width: 900px) {
-  .jobs .map { height: 300px; }
-  .jobs .map.tall { height: 440px; }
+  .app .map { height: 300px; }
+  .app .map.tall { height: 440px; }
 }
-.jobs .map-box { display: grid; gap: var(--ds-space-2); }
-:root[data-theme='dark'] .jobs .map .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(.9) contrast(.85); }
+.app .map-box { display: grid; gap: var(--ds-space-2); }
+:root[data-theme='dark'] .app .map .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(.9) contrast(.85); }
 @media (prefers-color-scheme: dark) {
-  :root[data-theme='auto'] .jobs .map .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(.9) contrast(.85); }
+  :root[data-theme='auto'] .app .map .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(.9) contrast(.85); }
 }
 /* The design system's venue icon as the pin: neutral at rest (the page's ink, edged in its ground, so it reads on either map), the "you" colour for the pin being placed. */
-.jobs .map .map-pin { background: none; border: 0; }
-.jobs .map .map-pin svg { display: block; fill: var(--ink); stroke: var(--bg); }
-.jobs .map .map-pin.here svg { fill: var(--accent-fill); stroke: var(--on-accent); }
-.jobs .map .map-pin:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--radius-full); }
-.jobs .map.placing { cursor: crosshair; }
-.jobs .map .leaflet-bar { border: 1px solid var(--line); box-shadow: none; }
-.jobs .map .leaflet-bar a { background: var(--panel); color: var(--ink); border-bottom-color: var(--line); }
+.app .map .map-pin { background: none; border: 0; }
+.app .map .map-pin svg { display: block; fill: var(--ink); stroke: var(--bg); }
+.app .map .map-pin.here svg { fill: var(--accent-fill); stroke: var(--on-accent); }
+.app .map .map-pin:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--radius-full); }
+.app .map.placing { cursor: crosshair; }
+.app .map .leaflet-bar { border: 1px solid var(--line); box-shadow: none; }
+.app .map .leaflet-bar a { background: var(--panel); color: var(--ink); border-bottom-color: var(--line); }
 @media (hover: hover) {
-  .jobs .map .leaflet-bar a:hover { background: var(--ds-surface-inset); }
+  .app .map .leaflet-bar a:hover { background: var(--ds-surface-inset); }
 }
 /* The zoom buttons as big as a thumb on a touch screen, where Leaflet draws them 30px (audit, 5 November 2026, finding 86). */
-.jobs .map.leaflet-touch .leaflet-bar a { width: 44px; height: 44px; line-height: 44px; }
-.jobs .map .leaflet-control-attribution { background: var(--panel); color: var(--muted); font-size: var(--text-footer); }
-.jobs .map .leaflet-control-attribution a, .jobs .map .leaflet-popup-content a { color: var(--ink); }
-.jobs .map .leaflet-popup-content-wrapper, .jobs .map .leaflet-popup-tip { background: var(--panel); color: var(--ink); border: 1px solid var(--line); }
-.jobs .map .leaflet-popup-content { margin: var(--ds-space-3) var(--ds-space-4); font-size: var(--text-small); line-height: 1.4; }
-.jobs .map .leaflet-popup-content a { font-weight: 600; }
-.jobs .map .leaflet-popup-content p { margin: var(--ds-space-half) 0 0; color: var(--muted); }
-.jobs .map a.leaflet-popup-close-button { color: var(--muted); }
-.jobs .paste-pin { display: grid; grid-template-columns: 1fr auto; gap: var(--ds-space-2); align-items: end; }
+.app .map.leaflet-touch .leaflet-bar a { width: 44px; height: 44px; line-height: 44px; }
+.app .map .leaflet-control-attribution { background: var(--panel); color: var(--muted); font-size: var(--text-footer); }
+.app .map .leaflet-control-attribution a, .app .map .leaflet-popup-content a { color: var(--ink); }
+.app .map .leaflet-popup-content-wrapper, .app .map .leaflet-popup-tip { background: var(--panel); color: var(--ink); border: 1px solid var(--line); }
+.app .map .leaflet-popup-content { margin: var(--ds-space-3) var(--ds-space-4); font-size: var(--text-small); line-height: 1.4; }
+.app .map .leaflet-popup-content a { font-weight: 600; }
+.app .map .leaflet-popup-content p { margin: var(--ds-space-half) 0 0; color: var(--muted); }
+.app .map a.leaflet-popup-close-button { color: var(--muted); }
+.app .paste-pin { display: grid; grid-template-columns: 1fr auto; gap: var(--ds-space-2); align-items: end; }
 .jobs .find-rest { display: grid; gap: var(--ds-space-2); }
 
 /*
