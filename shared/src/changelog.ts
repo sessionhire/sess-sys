@@ -32,7 +32,7 @@ export const CHANGELOG: readonly Release[] = [
     date: '2027-01-02',
     title: "A vehicle's QR code prints on its own",
     what: "A vehicle's QR code is printed from that vehicle's page in Stock › Vehicles, and prints only that one. The button under the list that printed every vehicle's code at once is gone.",
-    prs: [],
+    prs: [745],
     adrs: [353],
   },
   {
