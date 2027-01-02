@@ -1,5 +1,5 @@
 import { LOGO_SVG, newId, type OfficeDetails } from '@sh/shared'
-import { CSS, fieldError, flash, h, invalid, landing, officeBlock, REFUSED, titled, STATUS_BAR, keepLine } from './page.ts'
+import { CSS, fieldError, flash, h, invalid, landing, officeBlock, REFUSED, titled, STATUS_BAR, keepLine, TEXT_SIZE_META, TEXT_SIZE_SCRIPT } from './page.ts'
 
 /**
  * Broken or missing kit, reported from a freelancer's private link,
@@ -39,7 +39,7 @@ export function renderBroken(d: BrokenPage): string {
 <html lang="en-IE">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">${TEXT_SIZE_META}
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
 ${STATUS_BAR}
@@ -77,12 +77,11 @@ ${STATUS_BAR}
     ${keepLine(d.base, 'report as you')}
   </footer>
 </main>
-</body>
+<script>${TEXT_SIZE_SCRIPT}</script></body>
 </html>`
 }
 
 const BROKEN_CSS = `
-.back{font-weight:600}
 #report form{display:grid;gap:12px}
 fieldset{border:1px solid var(--line);border-radius:12px;padding:8px 16px;margin:0;display:grid;gap:4px}
 legend{font-weight:600;padding:0 4px}

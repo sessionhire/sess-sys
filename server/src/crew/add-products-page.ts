@@ -1,5 +1,5 @@
 import { CATEGORY_IDEAS, DEPARTMENT_LABELS, DEPARTMENTS, LOGO_SVG, MOST_PRODUCT_PHOTOS, newId, READ_PHOTO_SIDE, type OfficeDetails, type ProductDraft, type ProductReading } from '@sh/shared'
-import { CSS, flash, h, landing, officeBlock, REFUSED, titled, STATUS_BAR, keepLine } from './page.ts'
+import { CSS, flash, h, landing, officeBlock, REFUSED, titled, STATUS_BAR, keepLine, TEXT_SIZE_META, TEXT_SIZE_SCRIPT } from './page.ts'
 
 /**
  * Add products from a private link, /f/<token>/add (ADR 0203; Colly, 27
@@ -48,7 +48,7 @@ const head = (title: string, f?: { ok: boolean }) => `<!doctype html>
 <html lang="en-IE">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">${TEXT_SIZE_META}
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
 ${STATUS_BAR}
@@ -64,7 +64,7 @@ const foot = (base: string) => `
     ${keepLine(base, 'add products as you')}
   </footer>
 </main>
-</body>
+<script>${TEXT_SIZE_SCRIPT}</script></body>
 </html>`
 
 /**
@@ -350,7 +350,6 @@ export function renderAddCheck(d: AddCheck): string {
 }
 
 const ADD_CSS = `
-.back{font-weight:600}
 #add-item[hidden],#no-script[hidden]{display:none}
 #add-item:not([hidden]),.typed-only,#check form{display:grid;gap:12px}
 .typed-only{margin-top:16px}

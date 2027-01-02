@@ -1,5 +1,5 @@
 import { FIXES_SHOWN, LOGO_SVG, manualWhere, type OfficeDetails, type PastFix } from '@sh/shared'
-import { CSS, fieldError, h, invalid, landing, officeBlock, REFUSED, titled, STATUS_BAR, keepLine } from './page.ts'
+import { CSS, fieldError, h, invalid, landing, officeBlock, REFUSED, titled, STATUS_BAR, keepLine, TEXT_SIZE_META, TEXT_SIZE_SCRIPT } from './page.ts'
 
 /**
  * Help with kit from a freelancer's private link, /f/<token>/help (ADR 0248, step 2): the person on site with kit that
@@ -68,7 +68,7 @@ export function renderHelp(d: HelpPage): string {
 <html lang="en-IE">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">${TEXT_SIZE_META}
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
 ${STATUS_BAR}
@@ -100,12 +100,11 @@ ${STATUS_BAR}
     ${keepLine(d.base, 'answer for you')}
   </footer>
 </main>
-</body>
+<script>${TEXT_SIZE_SCRIPT}</script></body>
 </html>`
 }
 
 const HELP_CSS = `
-.back{font-weight:600}
 #look-up form{display:grid;gap:12px}
 #found{gap:12px}.before{margin:0}
 .setup-notes{margin:0;overflow-wrap:anywhere}

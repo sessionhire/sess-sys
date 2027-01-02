@@ -4,7 +4,7 @@ import type { Queryable } from '../db.ts'
 import { quotesOf } from '../finance/store.ts'
 import { getProject } from '../projects/store.ts'
 import { liveModels } from '../stock/store.ts'
-import { CSS, h, STATUS_BAR, keepLine } from './page.ts'
+import { CSS, h, STATUS_BAR, keepLine, TEXT_SIZE_META, TEXT_SIZE_SCRIPT } from './page.ts'
 import { SHEET_CSS } from './sheet.ts'
 import { getCall, offersForCall } from './store.ts'
 
@@ -127,7 +127,7 @@ export function renderWiring(w: WiringPage, base: string, callId: string, wiring
 <html lang="en-IE">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">${TEXT_SIZE_META}
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
 ${STATUS_BAR}
@@ -166,7 +166,7 @@ ${STATUS_BAR}
     ${keepLine(base, 'answer for you')}
   </footer>
 </main>
-</body>
+<script>${TEXT_SIZE_SCRIPT}</script></body>
 </html>`
 }
 

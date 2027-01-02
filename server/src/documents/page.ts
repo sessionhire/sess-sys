@@ -1,5 +1,5 @@
 import { LOGO_SVG, CERTIFICATE_SOON_DAYS, dayLabel, daysBetween, DOCUMENT_KIND_LABELS, DOCUMENT_KINDS, documentRunsOut, fileLabel, DOCUMENT_ACCEPT, type Document, type Person } from '@sh/shared'
-import { CSS, fieldError, flash, h, invalid, landing, type Flash } from '../crew/page.ts'
+import { CSS, fieldError, flash, h, invalid, landing, type Flash, TEXT_SIZE_META, TEXT_SIZE_SCRIPT } from '../crew/page.ts'
 
 /**
  * "Your documents" on a freelancer's private link (ADR 0029): what the
@@ -127,8 +127,8 @@ export function documentsSection(d: LinkDocuments): string {
 
 /** A file that can't be shown, in words, with the way back to their page. */
 export function renderNoFile(base: string, text: string): string {
-  return `<!doctype html><html lang="en-IE"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  return `<!doctype html><html lang="en-IE"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">${TEXT_SIZE_META}
 <meta name="robots" content="noindex"><title>Session Hire</title><style>${CSS}</style></head>
 <body><main><header class="top"><span class="mark">${LOGO_SVG}</span><div><b>Session Hire</b></div></header>
-<p class="flash bad">${h(text)}</p><a class="sheet-link" href="${h(base)}#documents">‹ Back to your page</a></main></body></html>`
+<p class="flash bad">${h(text)}</p><a class="sheet-link" href="${h(base)}#documents">‹ Back to your page</a></main><script>${TEXT_SIZE_SCRIPT}</script></body></html>`
 }

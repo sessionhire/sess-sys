@@ -1,6 +1,6 @@
 import { dayLabel, irishClock, LOGO_SVG, shortOf, spanLabel, type OfficeDetails } from '@sh/shared'
 import type { LinkLoadOutJob, LoadOutLine } from '../load-outs/store.ts'
-import { CSS, flash, h, officeBlock, REFUSED, titled, STATUS_BAR, keepLine } from './page.ts'
+import { CSS, flash, h, officeBlock, REFUSED, titled, STATUS_BAR, keepLine, TEXT_SIZE_META, TEXT_SIZE_SCRIPT } from './page.ts'
 
 /**
  * A job's load-out check from the crew chief's own link, /f/<token>/loadout/<job> (ADR 0302): what the job has with it,
@@ -87,7 +87,7 @@ export function renderLoadOut(d: LoadOutPage): string {
 <html lang="en-IE">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">${TEXT_SIZE_META}
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
 ${STATUS_BAR}
@@ -105,12 +105,11 @@ ${STATUS_BAR}
     ${keepLine(d.base, 'answer as you')}
   </footer>
 </main>
-</body>
+<script>${TEXT_SIZE_SCRIPT}</script></body>
 </html>`
 }
 
 const LOAD_OUT_CSS = `
-.back{font-weight:600}
 .lo-list{list-style:none;margin:0 0 16px;padding:0}
 .lo-line{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px;padding:12px 0;border-bottom:1px solid var(--line)}
 .lo-line.todo{border-left:4px solid var(--bad);padding-left:12px}

@@ -2,7 +2,7 @@ import { ARRAYCALC_VIEWER, isArrayCalc, LOGO_SVG, nameWithLength, phoneShown, ca
 import type { Queryable } from '../db.ts'
 import { getClient, getPhase, getProject, getVenue } from '../projects/store.ts'
 import { lateOnOffers } from './late.ts'
-import { CSS, officeBlock, STATUS_BAR, keepLine } from './page.ts'
+import { CSS, officeBlock, STATUS_BAR, keepLine, TEXT_SIZE_META, TEXT_SIZE_SCRIPT } from './page.ts'
 import { getCall, getPerson, offersForCall, openCallsFor } from './store.ts'
 import { toBooking, vehiclesFor } from '../vehicles/store.ts'
 import { roadOf } from '../vehicles/drives.ts'
@@ -111,7 +111,7 @@ export function renderSheet(s: CallSheet, base: string, office: OfficeDetails | 
 <html lang="en-IE">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">${TEXT_SIZE_META}
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
 ${STATUS_BAR}
@@ -229,21 +229,20 @@ ${STATUS_BAR}
     ${keepLine(base, 'answer for you')}
   </footer>
 </main>
-</body>
+<script>${TEXT_SIZE_SCRIPT}</script></body>
 </html>`
 }
 
 /** Not this person's, or the job's changed since the link was sent. */
 export function renderNoSheet(base: string, what: 'call sheet' | 'timesheet' = 'call sheet', words?: string): string {
-  return `<!doctype html><html lang="en-IE"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  return `<!doctype html><html lang="en-IE"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">${TEXT_SIZE_META}
 <meta name="robots" content="noindex"><title>Session Hire</title><style>${CSS}${SHEET_CSS}</style></head>
 <body><main><header class="top"><span class="mark">${LOGO_SVG}</span><div><b>Session Hire</b></div></header>
 <p class="flash warn">${words ? h(words) : `There's no ${what} here for you: you may not be booked on it any more, or the job has changed.`}</p>
-<a class="back" href="${h(base)}">‹ Your work</a></main></body></html>`
+<a class="back" href="${h(base)}">‹ Your work</a></main><script>${TEXT_SIZE_SCRIPT}</script></body></html>`
 }
 
 export const SHEET_CSS = `
-.back{display:inline-flex;align-items:center;min-height:44px;justify-self:start;font-weight:600;text-decoration:none}
 .sheet h1{margin:0;font-size:1.4rem;line-height:1.2}.sheet h1 span{font-weight:500;color:var(--muted)}
 .head{gap:4px}.when{margin:0;font-weight:600}
 .sheet section{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px;gap:8px}

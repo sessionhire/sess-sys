@@ -1,5 +1,5 @@
 import { LOGO_SVG, dayLabel, daysLabel, euro, irishToday, MAX_EXTRAS, timesheetChanges, timesheetTotal, type CrewCall, type Offer, type OfficeDetails, type Timesheet, dsText } from '@sh/shared'
-import { CSS, fieldError, flash, invalid, landing, officeBlock, REFUSED, titled, STATUS_BAR, keepLine } from './page.ts'
+import { CSS, fieldError, flash, invalid, landing, officeBlock, REFUSED, titled, STATUS_BAR, keepLine, TEXT_SIZE_META, TEXT_SIZE_SCRIPT, sized } from './page.ts'
 import { SHEET_CSS } from './sheet.ts'
 
 /**
@@ -51,7 +51,7 @@ export function renderTimesheet(d: TimesheetPage): string {
 <html lang="en-IE">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">${TEXT_SIZE_META}
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
 ${STATUS_BAR}
@@ -78,7 +78,7 @@ ${STATUS_BAR}
     ${keepLine(d.base, 'answer for you')}
   </footer>
 </main>
-</body>
+<script>${TEXT_SIZE_SCRIPT}</script></body>
 </html>`
 }
 
@@ -142,6 +142,6 @@ function form(d: TimesheetPage, action: string): string {
 const TIMESHEET_CSS = `
 .timesheet .extra{display:grid;grid-template-columns:1fr 7.5em;gap:8px}
 .timesheet .extra+.extra label span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-fieldset.extras{border:0;padding:0;margin:0;display:grid;gap:8px}fieldset.extras legend{font-size:${dsText.touch.caption.size}px;color:var(--muted);margin-bottom:4px}
+fieldset.extras{border:0;padding:0;margin:0;display:grid;gap:8px}fieldset.extras legend{font-size:${sized(dsText.touch.caption.size)};color:var(--muted);margin-bottom:4px}
 .extras-list,.changes{margin:0;padding-left:1.1em;display:grid;gap:2px}.extras-list span{color:var(--muted);white-space:nowrap}
 `

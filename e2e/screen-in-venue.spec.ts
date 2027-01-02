@@ -1,4 +1,5 @@
 import { expect, test, type APIRequestContext, type Page } from './test.js'
+import { keepsAtLargerText } from './larger-text.ts'
 import { swipe } from './finger.ts'
 
 /**
@@ -283,6 +284,7 @@ test('on an iPhone, the client is offered the screen in their own room', async (
   })
   await client.goto(`/q/${token}/3d`)
   await expect(client.locator('#room-scene canvas')).toBeVisible()
+  await keepsAtLargerText(client, "the client's screen in the room")
   const link = client.getByRole('link', { name: 'Point your camera at the floor' })
   await expect(link).toHaveAttribute('rel', 'ar')
   // The iPhone opens it only from a link with one picture and no other element in it.

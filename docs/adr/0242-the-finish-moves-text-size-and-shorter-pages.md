@@ -1,6 +1,6 @@
 # ADR 0242: The finish: a move between screens, text that follows a larger-text setting, and shorter pages for crew
 
-- **Status:** accepted
+- **Status:** accepted; every page opened from a link follows larger text too, by [ADR 0377](0377-every-page-opened-from-a-link-follows-larger-text.md)
 - **Date:** 3 December 2026
 - **Asked for by:** Colly, 3 December 2026, who read the [full audit](../progress.md) of that day and said to build its
   five steps in order. This is the last of them: findings U5, U6, U8 and U9.

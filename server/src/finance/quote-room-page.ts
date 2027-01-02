@@ -1,5 +1,5 @@
 import { LOGO_SVG, PICTURE_WORDS, pictureHeading, quoteNumberLabel, type QuotePicture } from '@sh/shared'
-import { CSS, h } from '../crew/page.ts'
+import { CSS, h, TEXT_SIZE_META, TEXT_SIZE_SCRIPT } from '../crew/page.ts'
 import { STAGE_CSS } from '../crew/venue-page.ts'
 import { pagePolicy } from '../http.ts'
 import type { Sheet } from './quote-pdf.ts'
@@ -27,7 +27,7 @@ const START_SCRIPT = `
     })()
     `
 
-export const QUOTE_ROOM_POLICY = pagePolicy([START_SCRIPT], { draws: true })
+export const QUOTE_ROOM_POLICY = pagePolicy([START_SCRIPT, TEXT_SIZE_SCRIPT], { draws: true })
 
 export function renderQuoteRoom(sheet: Sheet, picture: QuotePicture, base: string): string {
   const heading = pictureHeading(picture)
@@ -37,7 +37,7 @@ export function renderQuoteRoom(sheet: Sheet, picture: QuotePicture, base: strin
 <html lang="en-IE">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">${TEXT_SIZE_META}
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
 <title>${h(heading)}</title>
@@ -68,7 +68,7 @@ export function renderQuoteRoom(sheet: Sheet, picture: QuotePicture, base: strin
   <div class="looks"><button type="button" id="room-ar-size" aria-pressed="false">Small, on a table</button><button type="button" id="room-ar-close">Close</button></div>
 </div>
 <script>${START_SCRIPT}</script>
-</body>
+<script>${TEXT_SIZE_SCRIPT}</script></body>
 </html>`
 }
 

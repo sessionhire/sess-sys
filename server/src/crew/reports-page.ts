@@ -1,5 +1,5 @@
 import { dayLabel, dsText, LOGO_SVG, newId, REPORT_KIND_ASKS, REPORT_KIND_LABELS, REPORT_KINDS, REPORT_LENGTH, REPORT_SHOTS, REPORT_STATE_LABELS, FILE_TYPES, SHOT_TYPES, type AppReport, type OfficeDetails } from '@sh/shared'
-import { CSS, fieldError, flash, h, invalid, keepLine, landing, officeBlock, REFUSED, STATUS_BAR, titled } from './page.ts'
+import { CSS, fieldError, flash, h, invalid, keepLine, landing, officeBlock, REFUSED, STATUS_BAR, titled, TEXT_SIZE_META, TEXT_SIZE_SCRIPT, sized } from './page.ts'
 
 /**
  * A bug in the app, or an idea for it, from a freelancer's own page, /f/<token>/app (ADR 0317): which of the two, what it
@@ -29,7 +29,7 @@ export function renderReports(d: ReportsPage): string {
 <html lang="en-IE">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">${TEXT_SIZE_META}
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
 ${STATUS_BAR}
@@ -77,19 +77,18 @@ ${STATUS_BAR}
     ${keepLine(d.base, 'report as you')}
   </footer>
 </main>
-</body>
+<script>${TEXT_SIZE_SCRIPT}</script></body>
 </html>`
 }
 
 const REPORTS_CSS = `
-.back{font-weight:600}
 fieldset{border:1px solid var(--line);border-radius:12px;padding:8px 16px;margin:0;display:grid;gap:4px}
 legend{font-weight:600;padding:0 4px}
 .pick{display:flex;gap:12px;align-items:center;min-height:44px;font-weight:400}
 .pick input{flex:none;width:20px;height:20px;accent-color:var(--accent)}
 .sent{list-style:none;margin:0;padding:0;display:grid;gap:8px}
 .sent li{display:grid;gap:4px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px}
-.sent p{margin:0;font-size:${dsText.touch.body.size}px;overflow-wrap:anywhere}
+.sent p{margin:0;font-size:${sized(dsText.touch.body.size)};overflow-wrap:anywhere}
 .sent .with{color:var(--muted)}
 #shots{min-height:44px;width:100%}
 .sent .meta{display:flex;justify-content:space-between;align-items:baseline;gap:8px;color:var(--muted)}
