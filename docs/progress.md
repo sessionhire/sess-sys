@@ -3,6 +3,35 @@
 Newest first. Each entry says what changed, what was checked, and what is
 waiting on someone.
 
+## 2 January 2027: Back closes what is open before it leaves the page, and a form keeps what was typed in it
+
+On Colly's go ("You can continue working through that list"), finding 24 of the audit of 1 January, in its two halves.
+
+- **Back closes what is open first** ([ADR 0379](adr/0379-back-closes-what-is-open-before-it-leaves-the-page.md)):
+  `web/src/back.ts` gives anything opened as a modal dialog a step of its own in the browser's history, at the page's
+  address. Back closes it as Escape would; a dialog closed any other way steps back off its own step, so the next Back
+  leaves the page. One over another closes one at a time, a move to another address from inside one closes it, and a
+  step left with no dialog is passed over in the direction of travel. None of the fourteen dialogs says anything of its
+  own, and the Android app's back button asks the same place (`closeTop`) in place of its list of two.
+- **A form keeps what is typed until it is saved**
+  ([ADR 0380](adr/0380-a-form-keeps-what-is-typed-until-it-is-saved.md)): `web/src/typed.ts` keeps a form's unsaved
+  typing in the device's storage, by the rules in `shared/src/kept-typing.ts` (a day, the person who typed it, the
+  latest thirty forms). A job's Details, a person's and a product's details keep it through `useBoxes` (only the boxes
+  typed in, each with what the record said as the typing began); New job, New person, a quote's email and the LED
+  screen builder through `useTyped` or `keepTyped`. A form left this way opens again as the page is drawn, without
+  taking the focus, and says "Opened as you left it. Start again". Saved, cancelled, started again or signed out lets
+  it go. A quote whose email was left opens on its Client side.
+
+Checked: the types; the rules of keeping (who, how long, how many, what isn't kept typing at all) and a kept box
+against a record changed meanwhile, in the shared tests; in a browser, eleven new tests: Back closing the search, the
+LED screen builder with its sizes kept and a quote line's product page, a place gone to from the search coming back in
+one press and going forward again, a reload with a sheet up, a move that gets in before the app's own step back lands,
+one thing open over another, and each of the seven forms through a reload, Back and Forward, the bar, Start again,
+Cancel and Save; the older browser tests of the sheets, search, Back and the forms.
+
+Left as it is: a sheet closing by Back keeps or loses its typing as its own Close does, rather than asking; the short
+forms (a place, a note, a new product) keep nothing; opening a sheet drops the browser's Forward.
+
 ## 2 January 2027: Jobs is one line a job on a laptop, Tab moves on, link pages follow larger text, and a thousand has its comma
 
 On Colly's go ("You can continue working through that list"), findings 32 and 33 of the audit of 1 January and four
