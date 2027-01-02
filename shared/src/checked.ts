@@ -614,6 +614,7 @@ export const CHECKED = {
       cols: 'its panels, which go with its size',
       rows: 'its panels, which go with its size',
       lineId: 'the line of the quote it is, which goes with its size',
+      panelsKg: 'what its panels weigh, which comes from their product and is never typed',
     },
     what: (d) => (text(d?.name) ? `${text(d?.name)} in the layout` : 'this part of the layout'),
     // One from before a speaker could be an array has none, and one from before seats could rise is flat.

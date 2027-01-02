@@ -3,6 +3,35 @@
 Newest first. Each entry says what changed, what was checked, and what is
 waiting on someone.
 
+## 2 January 2027: a hung screen's weight, the vans' load and a hire's cost are no longer counted short
+
+On Colly's go ("All of reliability"), findings 21 to 23, the last of the ten reliability findings of the audit of 1 January.
+
+- **A screen's panels are never taken for all that hangs**
+  ([ADR 0368](adr/0368-a-screens-panels-are-never-taken-for-all-that-hangs.md)): a screen placed from the quote keeps what
+  its panels weigh apart from the weight typed for it. The box starts empty with the panels' weight said beside it. Until
+  more than the panels is typed, the rigging check, the list beside the plan and the crew's page count the panels and say
+  "at least", and a point is never called within its limit on that figure alone.
+- **The load is set against the vans a day at a time**
+  ([ADR 0369](adr/0369-the-load-is-set-against-the-vans-a-day-at-a-time.md)): kit goes out with the vans booked on or just
+  before its first day and comes back with those booked on or just after its last. Each run is set against its own vans and
+  said with its day; vans booked on different days are never added together. The pick list reads the run that most wants
+  looking at.
+- **Kit hired in is never counted as costing nothing**
+  ([ADR 0370](adr/0370-kit-hired-in-is-never-counted-as-costing-nothing.md)): until a supplier's price is agreed, a job's
+  margin takes off what the quote says the hire costs us, said as from the quote; a hire with no order and no cost is counted
+  beside the figure. Buy or hire counts a job's hire with no order as one with no price agreed, at what its accepted quote
+  charged for it, and says when nothing is known.
+
+Checked: the typecheck; the shared tests of venue layouts and checks, the load, earnings and hired-in sums; the server's
+tests of venue layouts, call sheets, the export, backups, kept schema steps, what a device is sent about money, orders to
+suppliers and hired-in sums, a file at a time; the browser tests of a screen in a venue, the venue checks, arrays, marks and
+sound, the Load weight card, the pick list, kit, margins, orders to suppliers and Buy or hire, on a phone and a desk. The
+whole suite ran in the pull request's checks. Read on live first: no screen is placed on a plan yet, and one job hires in
+one product with no order and no cost on its quote, so nothing there changes figure.
+
+Waiting on: nothing. Nothing is switched on or off by this.
+
 ## 2 January 2027: a change turned down changes nothing else, and what was removed stays removed
 
 On Colly's go ("All of reliability"), findings 18 to 20 of the ten reliability findings of the audit of 1 January; the last three

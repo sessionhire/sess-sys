@@ -897,6 +897,10 @@ export function BelowZero({ jobs }: { jobs: readonly JobMoney[] }) {
  * scrolls: the table sits in a box that scrolls sideways when it's wider than the card, and a head can't stick inside that.
  * On a phone each job is a stacked row, its figures under its name, each saying which it is (UX sweep, 6 November 2026).
  */
+/** Under a job's sub-hire figure: how much of it is the quote's own cost, standing in until a supplier's price is agreed (ADR 0370). */
+export const atQuoteCostWords = (j: Pick<JobMoney, 'hires' | 'hiresAtQuoteCost'>) =>
+  j.hiresAtQuoteCost === j.hires ? 'from the quote, no price agreed yet' : `${money(j.hiresAtQuoteCost)} of it from the quote, no price agreed yet`
+
 function Margins({ m, today }: { m: MoneyView; today: string }) {
   const now = moneyMonth(today).key
   const shown = marginsByMonth(m.jobs, today).flatMap((month) => month.jobs.map((j) => ({ j, month })))
@@ -943,7 +947,9 @@ function Margins({ m, today }: { m: MoneyView; today: string }) {
                     </td>
                     <td className="n" data-label="Sub-hire">
                       {money(j.hires)}
+                      {j.hiresAtQuoteCost > 0 && <small>{atQuoteCostWords(j)}</small>}
                       {j.hiresUnpriced > 0 && <small>+ {plural(j.hiresUnpriced, 'line')} with no price agreed</small>}
+                      {j.hiresUnordered > 0 && <small>+ {plural(j.hiresUnordered, 'product')} hired in with no order or cost</small>}
                     </td>
                     <td className={`n${j.margin !== null && j.margin < 0 ? ' bad' : ''}`} data-label="What's left">
                       {j.margin === null ? '–' : money(j.margin)}
@@ -956,8 +962,9 @@ function Margins({ m, today }: { m: MoneyView; today: string }) {
         )}
       </ShowAll>
       <p className="hint">
-        The quote that stands, before VAT, less freelancers' approved timesheets and those booked and still to come at their booked rate. Staff and subhire aren't in it. A
-        quote is set aside, until it's invoiced, once its job is cancelled or lost or marked as nothing to charge.
+        The quote that stands, before VAT, less freelancers' approved timesheets and those booked and still to come at their booked rate, and less kit hired in: what's
+        agreed on its orders to suppliers, or what the quote says it costs us until a price is agreed. Staff aren't in it. A quote is set aside, until it's invoiced, once
+        its job is cancelled or lost or marked as nothing to charge.
       </p>
     </section>
   )

@@ -1,6 +1,6 @@
 # ADR 0251: Load weight of a job's kit
 
-- **Status:** accepted
+- **Status:** accepted; step 2 is now a day at a time, by [ADR 0369](0369-the-load-is-set-against-the-vans-a-day-at-a-time.md)
 - **Date:** 8 December 2026
 - **Asked for by:** Colly, who on 8 December picked load weight from the gap analysis of 6 December (gap 8, A2 on the
   work list): the total weight of a job's kit, for the van.

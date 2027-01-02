@@ -17,7 +17,7 @@ afterEach(() => {
 const PLAN = Buffer.from(JSON.stringify({ format: 'letissier/venue', version: 1, venue: { id: 'a', name: 'The Heritage', kind: 'plan', metresPerUnit: 0.001, origin: [20_000, 12_000], zUp: false, layers: [] }, plan: [] }))
 const SCREEN: LayoutItem = {
   id: 'i1', projectId: 'gala', planId: 'p1', kind: 'screen', name: 'Main screen', at: [22_000, 17_000], up: 1.2, turn: 10, width: 6, height: 3.5, depth: 0.1,
-  hung: false, weightKg: 610, hangsFrom: [], cols: 12, rows: 7, lineId: null, note: 'Centre on the stage', drawing: 'a', array: null, rise: 0,
+  hung: false, weightKg: 610, hangsFrom: [], cols: 12, rows: 7, lineId: null, note: 'Centre on the stage', drawing: 'a', array: null, rise: 0, panelsKg: null,
 }
 /** Seats that rise towards the back (ADR 0347): the back row 5.4 m over the front one. */
 const STALLS: LayoutItem = { ...SCREEN, id: 's1', kind: 'seats', name: 'Stalls', up: 0, turn: 0, width: 20, height: 0.9, depth: 27, weightKg: null, cols: null, rows: null, note: '', rise: 5.4 }
@@ -123,6 +123,22 @@ describe('a job laid out in its venue', () => {
     await colly.send('layoutItem.save', STALLS)
     expect(await colly.send('layoutItem.save', { ...before, kind: 'deck' })).toMatchObject({ status: 'applied' })
     expect((await colly.record<LayoutItem>('layoutItem', 's1'))?.rise).toBe(0)
+  })
+
+  it("keeps what a screen's panels weigh alone, and leaves it for an app that knows of none (ADR 0368)", async () => {
+    const { colly } = await setUp()
+    // Placed from the quote with no weight typed: its 84 panels at 8 kg, kept beside an empty weight.
+    const HUNG: LayoutItem = { ...SCREEN, hung: true, up: 4, weightKg: null, panelsKg: 672 }
+    expect(await colly.send('layoutItem.save', HUNG)).toMatchObject({ status: 'applied' })
+    expect(await colly.record<LayoutItem>('layoutItem', 'i1')).toEqual(HUNG)
+    // An app from before this says nothing of the panels: they stay, with whatever else was changed.
+    const { panelsKg: _, ...before } = HUNG
+    expect(await colly.send('layoutItem.save', { ...before, note: 'Upstage centre' })).toMatchObject({ status: 'applied' })
+    expect(await colly.record<LayoutItem>('layoutItem', 'i1')).toEqual({ ...HUNG, note: 'Upstage centre' })
+    // Only a screen has panels: said of anything else it's refused, and it goes when the thing is no longer a screen.
+    expect(await colly.send('layoutItem.save', { ...HUNG, kind: 'truss', cols: null, rows: null })).toMatchObject({ status: 'rejected', reason: { code: 'invalid', message: 'Only an LED screen has panels.' } })
+    expect(await colly.send('layoutItem.save', { ...before, kind: 'truss', cols: null, rows: null })).toMatchObject({ status: 'applied' })
+    expect((await colly.record<LayoutItem>('layoutItem', 'i1'))?.panelsKg).toBeNull()
   })
 
   it('is read by another app through a link made for it, and by no other', async () => {

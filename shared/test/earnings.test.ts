@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { daysInYearTo, daysWithin, earningsCsv, percentWords, productEarned, productEarnings, productFinder, quoteHires, rmsHires, shareOut, timesItsValue, timesWords, yearBefore, type HireJob, type QuoteLine } from '../src/index.ts'
+import { daysInYearTo, daysWithin, earningsCsv, percentWords, productEarned, productEarnings, productFinder, quoteHiredIn, quoteHires, rmsHires, shareOut, timesItsValue, timesWords, yearBefore, type HireJob, type QuoteLine } from '../src/index.ts'
 
 /** What each product has earned from hire (ADR 0249). */
 describe('what each product has earned', () => {
@@ -100,6 +100,32 @@ describe('what each product has earned', () => {
       { modelId: 'cable', ...at, cents: 0 },
     ])
     expect(unplacedCents).toBe(4_500)
+  })
+
+  it('says what a quote charged for the part of each product it hired in, the most that hire can have cost (ADR 0370)', () => {
+    const line = (l: Partial<QuoteLine> & { id: string }): QuoteLine => ({ kind: 'kit', what: l.id, ref: null, group: 'Audio', qty: 1, days: 1, unitCents: 0, vat: '23', ...l })
+    const charged = quoteHiredIn({
+      discountPct: 10,
+      lines: [
+        // Four desks for two days at €100, one of them hired in: a quarter of the line, less the discount.
+        line({ id: 'desks', modelId: 'desk', qty: 4, days: 2, unitCents: 10_000, subhireQty: 1 }),
+        // All ours: nothing hired in.
+        line({ id: 'amps', modelId: 'amp', qty: 2, unitCents: 4_000 }),
+        // A package at €90 of three mics and a stand, the stand hired in: its quarter of the package.
+        line({ id: 'pack', packageId: 'p1', unitCents: 9_000 }),
+        line({ id: 'mics', modelId: 'mic', qty: 3, under: 'pack' }),
+        line({ id: 'stand', modelId: 'stand', qty: 1, under: 'pack', subhireQty: 1 }),
+        // More said to be hired in than are on the line counts the line once, not more.
+        line({ id: 'haze', modelId: 'hazer', qty: 1, unitCents: 6_000, subhireQty: 3 }),
+        // Typed in by hand: no product to count it for.
+        line({ id: 'typed', unitCents: 5_000, subhireQty: 1 }),
+      ],
+    })
+    expect([...charged].map(([id, cents]) => [id, Math.round(cents)])).toEqual([
+      ['desk', 18_000],
+      ['stand', 2_025],
+      ['hazer', 5_400],
+    ])
   })
 
   it('shares an agreed price as it does a discount', () => {

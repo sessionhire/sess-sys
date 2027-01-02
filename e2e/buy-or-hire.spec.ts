@@ -31,11 +31,14 @@ test('what we keep hiring in is set beside buying our own, and goes on the purch
   await push(request, id, [
     ['model.create', { id: `blind-${id}`, name: `Audience blinder ${id}`, ...bulk, valueCents: 30_000 }],
     ['model.create', { id: `fan-${id}`, name: `Wind machine ${id}`, ...bulk, valueCents: 400_000 }],
+    ['model.create', { id: `snow-${id}`, name: `Snow machine ${id}`, ...bulk, valueCents: 90_000 }],
     ...job('Gala', -60),
     ...job('Ball', -20),
     ['kit.add', { id: `k1-${id}`, projectId: `Gala-${id}`, phaseId: null, modelId: `blind-${id}`, qty: 4, subhireQty: 4, supplier: 'Lightco', notes: '' }],
     ['kit.add', { id: `k2-${id}`, projectId: `Ball-${id}`, phaseId: null, modelId: `blind-${id}`, qty: 4, subhireQty: 4, supplier: 'Lightco', notes: '' }],
     ['kit.add', { id: `k3-${id}`, projectId: `Ball-${id}`, phaseId: null, modelId: `fan-${id}`, qty: 1, subhireQty: 1, supplier: 'Lightco', notes: '' }],
+    // Hired in with no order to a supplier and no quote: nothing says what it cost (ADR 0370).
+    ['kit.add', { id: `k4-${id}`, projectId: `Ball-${id}`, phaseId: null, modelId: `snow-${id}`, qty: 2, subhireQty: 2, supplier: '', notes: '' }],
     // €600 a time for four blinders: two jobs pay for four of our own (€1,200) in a year.
     [
       'subhireOrder.create',
@@ -74,7 +77,7 @@ test('what we keep hiring in is set beside buying our own, and goes on the purch
   await expect(page.getByRole('heading', { level: 1, name: 'Buy or hire' })).toBeVisible()
   await page.getByRole('searchbox', { name: 'Find a product' }).fill(id)
   const rows = page.locator('.buy-or-hire-row')
-  await expect(rows).toHaveCount(2)
+  await expect(rows).toHaveCount(3)
   const blinder = rows.filter({ hasText: `Audience blinder ${id}` })
   await expect(blinder.locator('.pill')).toHaveText('Worth buying')
   await expect(blinder).toContainText('Hired in for 2 jobs in the last 12 months, up to 4 at once.')
@@ -82,6 +85,11 @@ test('what we keep hiring in is set beside buying our own, and goes on the purch
   await expect(blinder).toContainText('4 to buy would cost €1,200, paid back in about 12 months.')
   const fan = rows.filter({ hasText: `Wind machine ${id}` })
   await expect(fan.locator('.pill')).toHaveText('Keep hiring in')
+  // A hire nobody has priced is said, not passed over as though it cost nothing.
+  const snow = rows.filter({ hasText: `Snow machine ${id}` })
+  await expect(snow).toContainText('Hired in for 1 job in the last 12 months, up to 2 at once.')
+  await expect(snow).toContainText("1 hire has no price agreed yet, and no quote charged for it, so what hiring it in cost isn't known.")
+  await expect(snow.locator('.pill')).toHaveText('Keep hiring in')
   await page.screenshot(shot('buy-or-hire-phone'))
 
   await blinder.getByRole('button', { name: 'Ask to buy 4' }).click()

@@ -8,7 +8,7 @@ import { emit, emitRemoved, emitRemovedAll, Refused, type Ctx } from '../kernel.
  * Whoever reads the plan reads them, as its marks are.
  */
 
-const COLS = 'id, project_id, plan_id, kind, name, at, up_m, turn, width_m, height_m, depth_m, hung, weight_kg, hangs_from, cols, rows, line_id, note, drawing, pa_array, rise_m'
+const COLS = 'id, project_id, plan_id, kind, name, at, up_m, turn, width_m, height_m, depth_m, hung, weight_kg, hangs_from, cols, rows, line_id, note, drawing, pa_array, rise_m, panels_kg'
 
 type Row = Record<string, any>
 
@@ -34,6 +34,7 @@ const toItem = (r: Row): LayoutItem => ({
   drawing: r.drawing,
   array: r.pa_array ?? null,
   rise: r.rise_m ?? 0,
+  panelsKg: r.panels_kg ?? null,
 })
 const toRoom = (r: Row): JobRoom => ({ id: r.id, projectId: r.project_id, planId: r.plan_id })
 
@@ -106,10 +107,12 @@ export const venueLayoutHandlers: { [N in VenueLayoutCommand]: Handler<N> } = {
     if (over) throw new Refused({ code: 'invalid', message: over })
     // The same of one from before seats could rise towards the back (ADR 0347); only seats do.
     const rise = a.kind !== 'seats' ? 0 : a.rise !== undefined ? a.rise : (was?.rise ?? 0)
+    // And of one from before a screen kept what its panels weigh (ADR 0368); only a screen has panels.
+    const panelsKg = a.kind !== 'screen' ? null : a.panelsKg !== undefined ? a.panelsKg : (was?.panelsKg ?? null)
     await ctx.tx.query(
-      `INSERT INTO venue_layout_items (${COLS}) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21)
+      `INSERT INTO venue_layout_items (${COLS}) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22)
        ON CONFLICT (id) DO UPDATE SET plan_id = $3, kind = $4, name = $5, at = $6, up_m = $7, turn = $8, width_m = $9, height_m = $10, depth_m = $11, hung = $12, weight_kg = $13, hangs_from = $14,
-         cols = $15, rows = $16, line_id = $17, note = $18, drawing = $19, pa_array = $20, rise_m = $21`,
+         cols = $15, rows = $16, line_id = $17, note = $18, drawing = $19, pa_array = $20, rise_m = $21, panels_kg = $22`,
       [
         a.id,
         a.projectId,
@@ -132,6 +135,7 @@ export const venueLayoutHandlers: { [N in VenueLayoutCommand]: Handler<N> } = {
         a.drawing,
         array && JSON.stringify(array),
         rise,
+        panelsKg,
       ],
     )
     await emit(ctx, 'layoutItem', a.id, await getLayoutItem(ctx.tx, a.id))

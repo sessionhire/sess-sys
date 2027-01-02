@@ -3,9 +3,10 @@ import {
   kgWords,
   loadOf,
   plural,
+  runNamed,
   shownName,
-  vanFit,
   vanFitWords,
+  vanRuns,
   vehicleName,
   type JobView,
   type Load,
@@ -13,6 +14,7 @@ import {
   type ModelView,
   type OneWeighs,
   type Unweighed,
+  type VanRun,
   type View,
   numberTyped,
 } from '@sh/shared'
@@ -38,32 +40,46 @@ export function weighsIn(models: ReadonlyMap<string, ModelView>, racks: View['ra
   }
 }
 
-/** A job's load (ADR 0251), from its kit lines and the stock list; undefined with no kit. */
-export function jobLoad(view: Pick<View, 'kit' | 'racks'>, jobId: string): Load | undefined {
+/** A job's kit lines as the load weighs them, with what one of each weighs. */
+function jobLines(view: Pick<View, 'kit' | 'racks'>, jobId: string) {
   const kit = view.kit.byJob.get(jobId) ?? []
   const models = new Map(kit.flatMap((l) => (l.model ? [[l.modelId, l.model] as const] : [])))
   const lines: LoadLine[] = kit.map((l) => ({ modelId: l.modelId, qty: l.qty, span: l.span }))
-  return loadOf(lines, weighsIn(models, view.racks))
+  return { lines, weighs: weighsIn(models, view.racks) }
 }
 
-/** The load against the vans booked on the job (step 2), from today on when `from` is given, as the pick list wants it. */
-export function jobVanFit(view: Pick<View, 'vehicles'>, jobId: string, load: Load, from?: string) {
+/** A job's load (ADR 0251), from its kit lines and the stock list; undefined with no kit. */
+export function jobLoad(view: Pick<View, 'kit' | 'racks'>, jobId: string): Load | undefined {
+  const { lines, weighs } = jobLines(view, jobId)
+  return loadOf(lines, weighs)
+}
+
+/**
+ * The job's load against the vans booked on it, day by day (ADR 0369): each
+ * run with the kit that rides it. From today on when `from` is given, as the
+ * pick list wants it.
+ */
+export function jobVanRuns(view: Pick<View, 'kit' | 'racks' | 'vehicles'>, jobId: string, from?: string): VanRun[] {
+  const { lines, weighs } = jobLines(view, jobId)
   const booked = view.vehicles
     .ofJob(jobId)
     .filter((b) => b.vehicle && (!from || b.end >= from))
     .map((b) => ({ vehicleId: b.vehicleId, name: vehicleName(b.vehicle!), payloadKg: b.vehicle!.payloadKg, days: b.days }))
-  return vanFit(load, booked)
+  return vanRuns(lines, weighs, booked)
 }
+
+/** How kit is matched to vans, said when a job has more than one run (ADR 0369). */
+export const RIDES = 'Kit goes out with the vans booked on or just before its first day, and comes back with those booked on or just after its last.'
 
 /** "At least 180 kg" while some of it has no weight, "180 kg" once it's all weighed. */
 export const loadKg = (load: Load) => (load.missing ? `At least ${kgWords(load.kg)}` : kgWords(load.kg))
 
 /**
  * A job's load weight (ADR 0251), on the tab where its vans are booked: what
- * its kit weighs on the day the most of it is out, set against the vans
- * booked that day, and which products have no weight, so the figure is never
- * read as the whole load when it isn't. Those who keep the stock list weigh
- * them here, a product at a time.
+ * its kit weighs on the day the most of it is out, what rides with the vans
+ * booked each day against what they carry (ADR 0369), and which products have
+ * no weight, so the figure is never read as the whole load when it isn't.
+ * Those who keep the stock list weigh them here, a product at a time.
  */
 export function LoadCard({ job, view }: { job: JobView; view: View }) {
   const today = useToday()
@@ -71,7 +87,8 @@ export function LoadCard({ job, view }: { job: JobView; view: View }) {
   const load = jobLoad(view, job.id)
   if (!load) return null
   const none = load.missing > 0 && load.kg === 0
-  const fit = none ? undefined : jobVanFit(view, job.id, load)
+  const runs = none ? [] : jobVanRuns(view, job.id)
+  const named = runs.map((run) => runNamed(run, runs, load, today))
   return (
     <section className="card load" aria-label="Load weight">
       <Heading icon="case">Load weight</Heading>
@@ -84,9 +101,9 @@ export function LoadCard({ job, view }: { job: JobView; view: View }) {
           {load.missing ? `: ${plural(load.missing, 'thing')} on it ${load.missing === 1 ? 'has' : 'have'} no weight.` : '.'}
         </p>
       )}
-      {fit && (
-        <p className={`load-fit${fit.kind === 'over' ? ' warn' : ''}`}>
-          {vanFitWords(fit, load)}
+      {runs.map(({ fit, load: rides, days }, i) => (
+        <p key={days[0]} className={`load-fit${fit.kind === 'over' ? ' warn' : ''}`}>
+          {vanFitWords(fit, rides, named[i])}
           {fit.kind === 'unknown' && (
             <>
               {' '}
@@ -101,7 +118,8 @@ export function LoadCard({ job, view }: { job: JobView; view: View }) {
             </>
           )}
         </p>
-      )}
+      ))}
+      {named.some(Boolean) && <p className="hint">{RIDES}</p>}
       <p className="hint">
         {load.missing
           ? mayWeigh

@@ -428,6 +428,19 @@ describe('the venue in 3D for the crew (ADR 0330)', () => {
     expect((await app.inject({ url: `/f/${dara}/sheet/sound/documents/hall` })).statusCode).toBe(404)
   })
 
+  it("says a screen with no weight typed as at least its panels, never as the screen's weight (ADR 0368)", async () => {
+    const { app, token } = await withPlan('1')
+    const screen = { id: 'scr', projectId: 'harbour', planId: 'hall', kind: 'screen' as const, name: 'Main screen', at: R1.points[0]!, up: 4, turn: 0, width: 6, height: 3.5, depth: 0.1, hung: true, weightKg: null, hangsFrom: ['r1'], cols: 12, rows: 7, lineId: null, note: '', drawing: R1.drawing, panelsKg: 672 }
+    await ok(app, m('layoutItem.save', screen))
+    const at = `/f/${await token('dara')}/sheet/sound/venue/hall`
+    expect((await app.inject({ url: at })).body).toContain('6 m by 3.5 m · hung, 4 m up · at least 672 kg, its panels alone')
+    // All that hangs, once someone has worked it out and typed it.
+    await ok(app, m('layoutItem.save', { ...screen, weightKg: 760 }))
+    const typed = (await app.inject({ url: at })).body
+    expect(typed).toContain('6 m by 3.5 m · hung, 4 m up · 760 kg')
+    expect(typed).not.toContain('panels alone')
+  })
+
   it('shows what the venue looks like to whoever has the plan, and to nobody else', async () => {
     const { app, token } = await withPlan('1')
     const [dara, fionn] = [await token('dara'), await token('fionn')]

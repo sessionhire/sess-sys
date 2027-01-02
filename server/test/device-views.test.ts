@@ -53,6 +53,66 @@ describe('money on a device', () => {
     expect(money.months.find((mo) => mo.quoted)).toMatchObject({ key: today.slice(0, 7), quoted: 27000, confirmed: 0, invoiced: 0 })
   })
 
+  it("takes kit hired in off a job's margin at what its quote says it costs until a supplier's price is agreed, and counts what has no cost (ADR 0370)", async () => {
+    const { app } = await company()
+    const bulk = { department: 'lighting', category: 'Effects', tracking: 'bulk', isCase: false, valueCents: null, notes: '' } as const
+    const line = (id: string, modelId: string, more: Record<string, unknown>) => ({ id, kind: 'kit' as const, what: modelId, ref: null, group: 'Lighting', modelId, qty: 2, days: 1, unitCents: 50_000, vat: '23' as const, ...more })
+    await ok(
+      app,
+      m('model.create', { id: 'spiider', name: 'Robe Spiider', ...bulk }),
+      m('model.create', { id: 'hazer', name: 'MDG ATMe', ...bulk }),
+      m('model.create', { id: 'strobe', name: 'Atomic 3000', ...bulk }),
+      m('project.create', { id: 'tour', name: 'Winter Tour', clientId: null, venueId: null, status: 'confirmed', notes: '' }),
+      m('phase.add', { id: 'tour-show', projectId: 'tour', name: 'Show', start: day(8), end: day(8), venueId: null, notes: '' }),
+      // Three products hired in. The quote says what two of them cost us; nobody has said what the strobes do.
+      m('kit.add', { id: 't-spiider', projectId: 'tour', phaseId: null, modelId: 'spiider', qty: 2, subhireQty: 2, supplier: 'Murt Hire', notes: '' }),
+      m('kit.add', { id: 't-hazer', projectId: 'tour', phaseId: null, modelId: 'hazer', qty: 2, subhireQty: 1, supplier: 'Murt Hire', notes: '' }),
+      m('kit.add', { id: 't-strobe', projectId: 'tour', phaseId: null, modelId: 'strobe', qty: 2, subhireQty: 2, supplier: '', notes: '' }),
+      m('quote.save', {
+        id: 'qt',
+        projectId: 'tour',
+        lines: [line('a', 'spiider', { subhireQty: 2, costCents: 60_000 }), line('b', 'hazer', { subhireQty: 1, costCents: 30_000 }), line('c', 'strobe', { subhireQty: 2 })],
+        discountPct: 0,
+        notes: '',
+      }),
+      m('quote.sent', { id: 'qt', on: day(-1) })
+    )
+    const { client } = await phone(app)
+    const tour = () => client.view().money.job('tour')
+    // No order yet: the quote's own costs stand in, and the strobes are counted as having none.
+    expect(tour()).toMatchObject({ quoted: 300_000, hires: 90_000, hiresAtQuoteCost: 90_000, hiresUnpriced: 0, hiresUnordered: 1, margin: 210_000 })
+
+    // An order to the supplier with a price for the Spiiders and none yet for the hazer: the agreed price takes the place
+    // of the quote's for the Spiiders, and the hazer keeps the quote's until its own is agreed.
+    await client.mutate('subhireOrder.create', {
+      id: 'po-tour',
+      projectId: 'tour',
+      supplier: 'Murt Hire',
+      delivery: 'deliver',
+      inDay: day(7),
+      backDay: day(9),
+      lines: [
+        { modelId: 'spiider', qty: 2, cents: 64_000 },
+        { modelId: 'hazer', qty: 1 },
+      ],
+      notes: '',
+    })
+    expect(tour()).toMatchObject({ hires: 94_000, hiresAtQuoteCost: 30_000, hiresUnpriced: 0, hiresUnordered: 1, margin: 206_000 })
+
+    // An order line with no price and no cost on the quote is said as no price agreed, as before; once the strobes'
+    // supplier has a price, nothing is left uncounted.
+    await client.mutate('subhireOrder.create', { id: 'po-strobe', projectId: 'tour', supplier: 'Lightco', delivery: 'collect', inDay: day(7), backDay: day(9), lines: [{ modelId: 'strobe', qty: 2 }], notes: '' })
+    expect(tour()).toMatchObject({ hires: 94_000, hiresAtQuoteCost: 30_000, hiresUnpriced: 1, hiresUnordered: 0 })
+    await client.mutate('subhireOrder.update', { id: 'po-strobe', lines: [{ modelId: 'strobe', qty: 2, cents: 20_000 }] })
+    expect(tour()).toMatchObject({ hires: 114_000, hiresAtQuoteCost: 30_000, hiresUnpriced: 0, hiresUnordered: 0, margin: 186_000 })
+
+    // A job that isn't going ahead owes only what was agreed: the quote's cost no longer stands in.
+    await client.mutate('project.update', { id: 'tour', status: 'cancelled' })
+    expect(tour()).toMatchObject({ hires: 84_000, hiresAtQuoteCost: 0, hiresUnpriced: 1, hiresUnordered: 0, margin: null })
+    // The gala has nothing hired in, and reads as it did.
+    expect(client.view().money.job('gala')).toMatchObject({ hires: 0, hiresAtQuoteCost: 0, hiresUnpriced: 0, hiresUnordered: 0 })
+  })
+
   it("builds a new quote from the job's kit and its open calls", async () => {
     const { app } = await company()
     const { client } = await phone(app)

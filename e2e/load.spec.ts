@@ -1,3 +1,4 @@
+import { dayLabel } from '../shared/src/crew-days.ts'
 import { expect, test, type APIRequestContext, type Page } from './test.js'
 
 /**
@@ -155,4 +156,72 @@ test('the load is set against the vans booked, weighed where it is short of weig
   await ready(office, `#jobs/job-${id}/pick`)
   await expect(office.getByRole('list', { name: 'Before you start' })).toContainText('Load: 335 kg, 865 kg under the payload')
   if (process.env.E2E_SHOTS) await office.screenshot({ path: `${process.env.E2E_SHOTS}/4-pick-list-load-phone.png` })
+})
+
+test('a van for the way out and another for the way back are each set against the load, a day at a time (ADR 0369)', async ({ browser, request }) => {
+  const id = `d${Date.now().toString(36)}`
+  const day = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10)
+  const on = (n: number) => dayLabel(day(n), day(0))
+  const bulk = { department: 'audio', category: 'Sound', tracking: 'bulk', isCase: false, notes: '', valueCents: null }
+  const van = (n: number, payloadKg: number) => ({
+    id: `van${n}-${id}`,
+    name: `Van ${n} ${id}`,
+    registration: '',
+    kind: 'van',
+    seats: 3,
+    payloadKg,
+    notes: '',
+    checks: {},
+  })
+  const booked = (n: number, on: number) => ({
+    id: `vb${n}-${id}`,
+    vehicleId: `van${n}-${id}`,
+    projectId: `job-${id}`,
+    phaseId: null,
+    start: day(on),
+    end: day(on),
+    driverId: null,
+    notes: '',
+    override: false,
+  })
+  await push(request, id, [
+    ['model.create', { id: `sub-${id}`, name: `Sub ${id}`, ...bulk, weightKg: 65 }],
+    ['vehicle.save', van(1, 1000)],
+    ['vehicle.save', van(2, 1000)],
+    ['project.create', { id: `job-${id}`, name: `Two runs ${id}`, clientId: null, venueId: null, status: 'confirmed', notes: '' }],
+    ['phase.add', { id: `show-${id}`, projectId: `job-${id}`, name: 'Show', start: day(10), end: day(13), venueId: null, notes: '' }],
+    ['kit.add', { id: `sub-line-${id}`, projectId: `job-${id}`, phaseId: null, modelId: `sub-${id}`, qty: 28, subhireQty: 0, supplier: '', notes: '' }],
+    ['vehicleBooking.add', booked(1, 10)],
+    ['vehicleBooking.add', booked(2, 13)],
+  ])
+
+  const office = await (await browser.newContext({ viewport: phoneSize })).newPage()
+  await ready(office, `#jobs/job-${id}`)
+  await office.getByRole('tab', { name: /^Transport/ }).click()
+  const card = office.getByRole('region', { name: 'Load weight' })
+  await expect(card.locator('.load-figure')).toHaveText('1,820 kg.')
+  // Each van carries all of it on its own day: neither is helped by the other.
+  await expect(card.locator('.load-fit')).toHaveText([
+    `Over by 820 kg on ${on(10)}: Van 1 ${id} carries 1,000 kg.`,
+    `Over by 820 kg on ${on(13)}: Van 2 ${id} carries 1,000 kg.`,
+  ])
+  await expect(card.locator('.load-fit.warn')).toHaveCount(2)
+  await expect(card).toContainText('Kit goes out with the vans booked on or just before its first day')
+  if (process.env.E2E_SHOTS) {
+    await card.evaluate((e) => e.scrollIntoView({ block: 'center' }))
+    await office.screenshot({ path: `${process.env.E2E_SHOTS}/5-two-runs-phone.png` })
+  }
+
+  // The warehouse reads the worse of the two where it loads the van.
+  await ready(office, `#jobs/job-${id}/pick`)
+  await expect(office.getByRole('list', { name: 'Before you start' })).toContainText(
+    `Load: 1,820 kg. Over by 820 kg on ${on(10)}: Van 1 ${id} carries 1,000 kg.`,
+  )
+
+  // Booked for the same day, the two share it, and there is one run to say.
+  await push(request, `${id}-2`, [['vehicleBooking.update', { id: `vb2-${id}`, start: day(10), end: day(10) }]])
+  await ready(office, `#jobs/job-${id}`)
+  await office.getByRole('tab', { name: /^Transport/ }).click()
+  await expect(card.locator('.load-fit')).toHaveText([`Van 1 ${id} and Van 2 ${id} carry 2,000 kg between them: 180 kg to spare.`])
+  await expect(card).not.toContainText('Kit goes out with the vans')
 })
