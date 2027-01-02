@@ -115,6 +115,7 @@ import { PICTURE_NOT_SHOWN, TURNS_SAID } from './quotePicture.ts'
 import type { ScreenSet } from './screenLines.ts'
 import { quoteEmailForm, SendQuote } from './QuoteEmail.tsx'
 import { hasKept, keepTyped as keepOnDevice, keptOf } from '../typed.ts'
+import { useHeldStrip } from './useHeldStrip.ts'
 import { setDraftSend, takeAskToSend, useQuoteMode, type QuoteAdd, type QuoteMode } from './quoteSend.ts'
 import { serverUrl } from '../server.ts'
 import { useQuotesByEmailKnown } from '../MailboxCard.tsx'
@@ -508,6 +509,9 @@ export function Draft({ q, view, job, onPrint }: { q: QuoteView; view: View; job
   const settle = useRef<ReturnType<typeof setTimeout>>(undefined)
   useEffect(() => () => (clearTimeout(giveWay.current), clearTimeout(settle.current)), [])
   const strip = useRef<HTMLDivElement>(null)
+  /** A desk's strip has the switch between the sides, and keeps that row in view (ADR 0263, 0389). */
+  const onDesk = !phone && lines.length > 0
+  useHeldStrip(strip, onDesk)
   // Each side keeps its place down the page for the visit, as two sheets of paper would: back on Edit, the line that was being
   // changed is where it was. And the switch never moves from under the pointer that pressed it: if the strip was stuck to the top
   // of the window it stays stuck, the side coming out starting no higher than its own top under the strip.
@@ -1452,6 +1456,13 @@ export function Draft({ q, view, job, onPrint }: { q: QuoteView; view: View; job
   const swappedIn = swappedNow ? linesByGroup([swappedNow])[0]!.group : undefined
   const removedGroup = removed ? linesByGroup([removed.line])[0]!.group : undefined
 
+  // The strip's Send. Plain: the job's Next is the same press and holds the page's one red (ADR 0166), docked over the bar on a phone.
+  const sendNow = lines.length > 0 && (
+    <button type="button" className="send-now" disabled={!problem && sendSaved} aria-busy={(!problem && marking) || undefined} onClick={problem ? goToProblem : pressSend}>
+      {sendLabel}
+    </button>
+  )
+
   return (
     <>
     <form
@@ -1503,17 +1514,8 @@ export function Draft({ q, view, job, onPrint }: { q: QuoteView; view: View; job
             <span className="save-state" aria-live="polite">
               {saveWords}
             </span>
-            {lines.length > 0 &&
-              // Plain: the job's Next is the same press and holds the page's one red (ADR 0166), docked over the bar on a phone.
-              (problem ? (
-                <button type="button" className="send-now" onClick={goToProblem}>
-                  {sendLabel}
-                </button>
-              ) : (
-                <button type="button" className="send-now" disabled={sendSaved} aria-busy={marking || undefined} onClick={pressSend}>
-                  {sendLabel}
-                </button>
-              ))}
+            {/* On a desk's Client side it's out of sight, its room kept so the switch under it doesn't move: that side's is in the row (ADR 0389). */}
+            {sendNow}
           </span>
           {unpricedLines.length + shortLines.length + noCostLines.length > 0 && (
             <div className="chips">
@@ -1537,7 +1539,7 @@ export function Draft({ q, view, job, onPrint }: { q: QuoteView; view: View; job
           {/* A desk's way between the two sides (ADR 0263), on the strip that stays in view: Edit with the ways to add beside it,
               Client with who it goes to. A phone has the quote bar for this (ADR 0261). Both sides' things are drawn all the time
               and the one away is hidden, as on the phone's bar, so one can leave as the other comes (ADR 0264). */}
-          {!phone && lines.length > 0 && (
+          {onDesk && (
             <div className="quote-sides" data-side={want} data-pop={presses === 0 ? undefined : presses % 2 ? 'a' : 'b'}>
               <div className="views quote-side-switch" role="group" aria-label="Side of the quote">
                 <button type="button" aria-pressed={want === 'edit'} onClick={() => turnTo('edit')} title={want === 'edit' ? 'Editing the quote: its lines, terms and notes' : 'Press to edit the quote: its lines, terms and notes'}>
@@ -1564,16 +1566,23 @@ export function Draft({ q, view, job, onPrint }: { q: QuoteView; view: View; job
                     <Icon name="add" />
                     Add crew
                   </button>
-                  <button type="button" onClick={() => addRef.current('more')} aria-label="More to add">
-                    More
+                  <button type="button" onClick={() => addRef.current('more')} aria-label="More to add" title="More to add">
+                    <span className="more-word">More</span>
                     <Icon name="more" />
                   </button>
                 </div>
-                {/* Its Send is beside the figures above, and the PDF with the Send section: one of each on the page. */}
+                {/* The strip's Send is here on this side, so it's in view with the quote it sends (ADR 0389); the PDF is with the Send section. */}
                 <div className="quote-side-thing" data-for="client" inert={want !== 'client'}>
                   {job.client && <span className="quote-side-to">To {[toContact?.name, job.client.name].filter(Boolean).join(', ')}</span>}
+                  {want === 'client' && sendNow}
                 </div>
               </div>
+              {/* What it comes to and how it stands, at the row's end once the figures above have gone up with the page (ADR 0389).
+                  The strip's own are still there to a screen reader, so these aren't read twice. */}
+              <p className="quote-held" aria-hidden="true">
+                <b>{money(totals.net)}</b>
+                <small>{saveWords === 'Saved' ? 'Before VAT · Saved' : saveWords || 'Before VAT'}</small>
+              </p>
             </div>
           )}
         </div>

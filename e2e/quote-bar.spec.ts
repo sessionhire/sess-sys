@@ -193,3 +193,51 @@ test('on a phone the quote bar turns between Edit and Client with one press, and
   expect(await desk.evaluate(() => Math.round(window.scrollY))).toBe(left.y)
   await desk.context().close()
 })
+
+test("on a small laptop a long quote keeps one row at the top: the switch, the ways to add and what it comes to", async ({ browser, request }) => {
+  const id = Date.now().toString(36)
+  const show = dayFromNow(30)
+  const lines = Array.from({ length: 24 }, (_, i) => ({ id: `r${i}-${id}`, kind: 'other', what: `Row ${i + 1}`, ref: null, group: 'Other', qty: 1, days: 1, unitCents: i === 0 ? 0 : 10_000, vat: '23', per: 'once' }))
+  await push(request, id, [
+    ['project.create', { id: `job-${id}`, name: `Long ${id}`, clientId: null, venueId: null, status: 'enquiry', notes: '' }],
+    ['phase.add', { id: `show-${id}`, projectId: `job-${id}`, name: 'Show', start: show, end: show, venueId: null, notes: '' }],
+    ['quote.save', { id: `q-${id}`, projectId: `job-${id}`, lines, discountPct: 0, notes: '' }],
+  ])
+  const page = await (await browser.newContext({ viewport: { width: 1280, height: 720 } })).newPage()
+  await ready(page, `#jobs/job-${id}/quote`)
+  const draft = page.getByRole('form', { name: 'Version 1, a draft' })
+  const strip = draft.getByRole('group', { name: 'What it comes to' })
+  const chip = strip.getByRole('button', { name: '1 line with no price' })
+  const held = strip.locator('.quote-held')
+  // At the top of the page the whole strip is there, and the row has no second copy of the figure showing.
+  await expect(chip).toBeVisible()
+  await expect(held).toHaveCSS('opacity', '0')
+
+  // Down the lines only its last row stays: under a quarter of the screen, where the whole strip took two fifths (ADR 0389).
+  await draft.getByLabel('Line 14: how many').scrollIntoViewIfNeeded()
+  await page.mouse.move(500, 500)
+  await page.mouse.wheel(0, 500)
+  await expect(held).toHaveCSS('opacity', '1')
+  await expect(held).toContainText('€2,300.00')
+  await expect(held).toContainText('Saved')
+  const foot = async () => Math.round(await strip.evaluate((el) => el.getBoundingClientRect().bottom))
+  expect(await foot()).toBeLessThan(190)
+  await expect(strip.getByRole('button', { name: 'Add kit', exact: true })).toBeInViewport()
+  // What has gone up behind the bar can't be tabbed to there; the figures are still said.
+  await expect(chip).toBeHidden()
+  await expect(strip.getByRole('button', { name: 'Generate PDF' })).toHaveCount(0)
+  await expect(strip).toContainText('Total')
+
+  // Client has its Send in the row, beside who it goes to, and the row is the same height.
+  const edit = await foot()
+  await strip.getByRole('button', { name: 'Client' }).click()
+  await expect(strip.getByRole('button', { name: 'Generate PDF' })).toBeInViewport()
+  expect(await foot()).toBe(edit)
+  await strip.getByRole('button', { name: 'Edit' }).click()
+
+  // Back at the top, the whole strip again.
+  await page.evaluate(() => window.scrollTo(0, 0))
+  await expect(chip).toBeVisible()
+  await expect(held).toHaveCSS('opacity', '0')
+  await page.context().close()
+})

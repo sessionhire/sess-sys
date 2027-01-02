@@ -1,6 +1,7 @@
 # ADR 0263: On a desk the quote's strip has the Edit and Client switch, and the page follows it
 
-- **Status:** accepted
+- **Status:** accepted; what of the strip stays in view, and where its Send is on the Client side, changed by
+  [ADR 0389](0389-a-long-quote-keeps-one-row-in-view.md)
 - **Date:** 9 December 2026
 - **Asked for by:** Colly, 9 December 2026. The mock-up approved for the phone's Client side showed a desk's strip with
   the switch; after the phone's went live: "Build that now please".
